@@ -832,13 +832,15 @@ local function askerBots(w, from, n)
 	return out
 end
 
-test("rings upkeep: a ring of 30 whose members all asked me lately: a price change reaches each of them exactly once, by today's push; the ring offers them nothing", function()
+test("rings upkeep: a ring of 30 whose members all asked me lately: a price change reaches each of them exactly once (the ring tells them; today's push skips them)", function()
 	local w, a = lone()
 	local members = crowd(w, a, 1, 30)
 	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end -- they all ask: today's asker list
 	w:advance(100) -- answered and told; the first minute is over
 	eq(rings(a).size(), 30, "a ring of 30")
 	local fb = a.W.Mod("Net.Base").fb
+	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end -- they ask again, and are answered
+	w:advance(120) -- (30 answers go at the outbox's pace)
 	for _, nm in ipairs(members) do ok(fb.riders[a.W.Key(nm)], nm .. " is in the asker list") end
 	local at = w.time
 	a.W.Char().price = 7000
@@ -847,46 +849,124 @@ test("rings upkeep: a ring of 30 whose members all asked me lately: a price chan
 		eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change")
 		local offered = 0
 		for _, o in ipairs(a.offers) do if o.at >= at and o.key == a.W.Key(nm) and o.class == "push" then offered = offered + 1 end end
-		eq(offered, 0, "the ring offered nothing to " .. nm .. " (today's push tells her)")
+		eq(offered, 1, "the ring offered " .. nm .. " one D (and took her off today's push list, so today's push says nothing)")
 	end
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
 	T.clean(w)
 end)
 
--- 20 ring members who are askers too, and 100 other askers who asked a little later: today's push (newest first, at the
--- outbox's pace and the 30-a-minute budget) cannot reach the members before they age out of the asker list. RIDER_KEEP is
--- 60 s here instead of 330 s: the same rule at a smaller scale.
-local function slowPush(what)
+-- 20 ring members who are askers too and 30 riders who asked: members first, riders follow within the budget
+local function membersAndRiders(what)
 	local w, a = lone()
-	local NETK = a.W.Mod("Net.Base").NETK
-	NETK.RIDER_KEEP = 60
 	local members = crowd(w, a, 1, 20)
 	w:advance(70) -- the ring told them; the first minute is over
-	local others = askerBots(w, 1, 100)
+	local riders = askerBots(w, 1, 30)
 	local at = w.time
-	for _, nm in ipairs(members) do asker(a, nm, at) end
-	for _, nm in ipairs(others) do asker(a, nm, at + 0.5) end
+	for _, nm in ipairs(riders) do asker(a, nm, at) end
+	for _, nm in ipairs(members) do asker(a, nm, at + 0.5) end -- newer than the riders: today's push would serve them first anyway
 	if what == "close" then T.goOffline(a) else a.W.Char().price = 7000 end
-	return w, a, members, at
+	return w, a, members, riders, at
 end
 
-test("rings upkeep: a ring member who is an asker but whom today's push does not reach before she ages out of the asker list is told by the ring then, once; before that the ring leaves her to the push", function()
-	local w, a, members, at = slowPush("change")
-	w:advance(50) -- still inside the asker window
-	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 0, nm .. ": not yet told, and the ring waits for today's push") end
-	w:advance(100)
-	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
+test("rings upkeep: on a change the ring members who also asked hear it first (the outbox's one whisper a second: 15 of 20 within 15 s, all 20 within 25 s), exactly once; the 30 riders who asked follow within the budget, once each", function()
+	local w, a, members, riders, at = membersAndRiders("change")
+	w:advance(15)
+	local early, riderEarly = 0, 0
+	for _, nm in ipairs(members) do early = early + countSince(w, "D", nm, at) end
+	for _, nm in ipairs(riders) do riderEarly = riderEarly + countSince(w, "D", nm, at) end
+	ok(early >= 15, "15 of the 20 members have my D within 15 s (" .. early .. ")")
+	eq(riderEarly, 0, "no rider before the members")
+	w:advance(10)
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " has my D within 25 s, once") end
+	w:advance(175)
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D in all") end
+	for _, nm in ipairs(riders) do eq(countSince(w, "D", nm, at), 1, nm .. " (a rider) got exactly one D") end
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
 	T.clean(w)
 end)
 
-test("rings upkeep: the same for my close: a member who asked and whom today's push of the X does not reach gets my X from the ring once she has aged out of the asker list, once", function()
-	local w, a, members, at = slowPush("close")
-	w:advance(50)
-	for _, nm in ipairs(members) do eq(countSince(w, "X", nm, at), 0, nm .. ": no X yet, the ring waits for today's push") end
-	w:advance(100)
-	for _, nm in ipairs(members) do eq(countSince(w, "X", nm, at), 1, nm .. " got exactly one X") end
+test("rings upkeep: the same for my close: the ring members who also asked hear it first (all 20 within 25 s), exactly once; the riders follow within the budget, once each", function()
+	local w, a, members, riders, at = membersAndRiders("close")
+	w:advance(25)
+	for _, nm in ipairs(members) do eq(countSince(w, "X", nm, at), 1, nm .. " has my X within 25 s, once") end
+	w:advance(175)
+	for _, nm in ipairs(members) do eq(countSince(w, "X", nm, at), 1, nm .. " got exactly one X in all") end
+	for _, nm in ipairs(riders) do eq(countSince(w, "X", nm, at), 1, nm .. " (a rider) got exactly one X") end
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w)
+end)
+
+test("rings upkeep: a ring member in my group who asked me gets my D once and my X once (today's push holds back only a rider with a ride, not a group member)", function()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 3)
+	w:advance(70)
+	local inGroup = a.W.Key(members[1])
+	a.W.InGroupWith = function(k) return k == inGroup end
+	local at = w.time
+	for _, nm in ipairs(members) do asker(a, nm, at) end
+	a.W.Char().price = 7000
+	w:advance(60)
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
+	local at2 = w.time
+	T.goOffline(a)
+	w:advance(60)
+	for _, nm in ipairs(members) do eq(countSince(w, "X", nm, at2), 1, nm .. " got exactly one X") end
+	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w)
+end)
+
+test("rings upkeep: a ring member who asked and has a ride with me gets nothing from the ring that today's push holds back", function()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 3)
+	w:advance(70)
+	local fb = a.W.Mod("Net.Base").fb
+	local at = w.time
+	for _, nm in ipairs(members) do asker(a, nm, at) end
+	fb.booked[a.W.Key(members[1])] = at -- she has a ride with me
+	a.W.Char().price = 7000
+	w:advance(60)
+	eq(countSince(w, "D", members[1], at), 0, "no D to the one with a ride")
+	for i = 2, 3 do eq(countSince(w, "D", members[i], at), 1, members[i] .. " got exactly one D") end
+	local at2 = w.time
+	T.goOffline(a)
+	w:advance(60)
+	eq(countSince(w, "X", members[1], at2), 0, "no X to the one with a ride")
+	for i = 2, 3 do eq(countSince(w, "X", members[i], at2), 1, members[i] .. " got exactly one X") end
+	T.clean(w)
+end)
+
+test("rings upkeep: a rider who asked and was answered with my D, and only then showed up as a driver, is not told the same D again", function()
+	local w, a = lone()
+	w:advance(70)
+	local nm = nameOf(1)
+	w:addBot(nm, { spot = SPOT })
+	local at = w.time
+	w:inject(nm, "Q~1~0", "WHISPER", a) -- she asks: today's answer carries my D
+	w:advance(10)
+	eq(countSince(w, "D", nm, at), 1, "her question was answered with my D")
+	w:inject(nm, dText(a.W.VERSION, SPOT), "WHISPER", a) -- now I hear her as a driver
+	w:advance(30)
+	ok(rings(a).isMember(a.W.Key(nm)), "she is a ring member")
+	eq(countSince(w, "D", nm, at), 1, "still one D: the ring does not tell her again")
+	T.clean(w)
+end)
+
+-- The ring module carries a copy of the push's own "has a ride" test (today's push holds back askerBooked: a ride only,
+-- not W.RiderBooked, which also counts my group). This pins the copy to the addon's own on a grid (no group in play).
+test("rings upkeep: the ring's 'has a ride' test equals the addon's for every rider who is not in my group (drift guard)", function()
+	local w, a = lone()
+	local fb = a.W.Mod("Net.Base").fb
+	local now = a.W.Mod("Net.Base").now()
+	local n = 0
+	for _, age in ipairs({ false, 1, 300, 599, 601, 5000 }) do
+		for _, inc in ipairs({ false, "accepted", "pending" }) do
+			n = n + 1
+			local key = "rider" .. n
+			if age then fb.booked[key] = now - age end
+			if inc then a.W.incoming[#a.W.incoming + 1] = { buyerKey = key, state = inc } end
+			eq(rings(a).hasRide(key), a.W.RiderBooked(key), key .. ": the same answer (booked " .. tostring(age) .. ", request " .. tostring(inc) .. ")")
+		end
+	end
 	T.clean(w)
 end)
 
