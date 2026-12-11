@@ -2733,6 +2733,50 @@ screen({ id = "console_first_shift", side = "driver",
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
+screen({ id = "sheet_trophy_driving", side = "rider",
+	title = "Trophy shelf: Driving medals row",
+	need = gate("Trophy shelf (UI.OpenShelf, the tour's trips)", function(W)
+		return type(W.UI) == "table" and type(W.UI.OpenShelf) == "function" and haveTour("trips")
+	end),
+	run = function(w)
+		local r = runOf("trips")(w)
+		if r ~= true then return r end
+		w.UI.OpenShelf()
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("trips")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
+-- tests/layout/riders_helped_screens.lua: 2.6.4 step 06b (Riders helped)
+---------------------------------------------------------------------------
+
+screen({ id = "shift_one_rider", side = "driver",
+	title = "Shift complete card: 1 rider helped (+1 tonight)",
+	need = gate("riders helped (Drive.RidersHelped, the tour's shift)", function(W)
+		return type(W.Drive) == "table" and type(W.Drive.RidersHelped) == "function"
+			and haveTour("shift")
+	end),
+	run = function(w)
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "RidersHelped", function() return 1, 1 end) == false then return "no shot stub (L.PhotoKit)" end
+		local r = runOf("shift")(w)
+		if r ~= true then return r end
+		if type(d.lastShift) == "table" then
+			shotStub(d.lastShift, "rides", 1)
+			shotStub(d.lastShift, "cut", nil)
+			if type(d.ShowSheet) == "function" then d.ShowSheet("shift") end
+			if type(d.RefreshNow) == "function" then d.RefreshNow() end
+		end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("shift")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
 do
 	screen({ id = "pioneer_console", side = "driver",
 		title = "Drive console: Pioneer Driver No. 7",
