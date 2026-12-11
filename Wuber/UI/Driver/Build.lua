@@ -1361,12 +1361,12 @@ local function pioneerRaceText()
 	local first = W.Lf("Pioneer Driver: %d of %d confirmed summons.", count, PIONEER_TARGET)
 	local second = W.Plural(left, "%d of %d place was left when this version came out.",
 		"%d of %d places were left when this version came out.", total)
-	return first .. " " .. second
+	return first, second
 end
 
 local function drawPioneerRace(v, y)
-	local text = pioneerRaceText()
-	if not text then
+	local first, second = pioneerRaceText()
+	if not first then
 		if v.pioneerRace then v.pioneerRace:Hide() end
 		return y
 	end
@@ -1385,11 +1385,18 @@ local function drawPioneerRace(v, y)
 		box.text = T.Text(box, "caption", "muted", "LEFT", "regular")
 		box.text:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2)
 		box.text:SetWidth(SLOT_W - 30)
-		T.Lines(box.text, 4)
+		T.Lines(box.text, 2)
+		box.sub = T.Text(box, "caption", "muted", "LEFT", "regular")
+		box.sub:SetPoint("TOPLEFT", box.text, "BOTTOMLEFT", 0, -2)
+		box.sub:SetWidth(SLOT_W - 30)
+		T.Lines(box.sub, 2)
 		v.pioneerRace = box
 	end
-	box.text:SetText(text)
-	local h = math.max(22, math.ceil(N(box.text:GetStringHeight()) or 22) + 4)
+	box.text:SetText(first)
+	box.sub:SetText(second)
+	local h1 = math.max(14, math.ceil(N(box.text:GetStringHeight()) or 14))
+	local h2 = math.max(14, math.ceil(N(box.sub:GetStringHeight()) or 14))
+	local h = math.max(22, 2 + h1 + 2 + h2 + 4)
 	box:SetSize(SLOT_W, h)
 	box:ClearAllPoints()
 	box:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
