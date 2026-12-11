@@ -683,6 +683,7 @@ end
 -- The drivers we heard directly in the last 30 min, latest first, as names for a K (not
 -- `except`, not ourselves, not hidden), fitting one message.
 local function gossipNames(except)
+	if W.RINGS_ON then return W.Mod("Net.Rings").names(except) end -- rings
 	local t, me, list = now(), myKey(), {}
 	for key, e in pairs(fb.direct) do
 		if t - e.at > NETK.GOSSIP_FRESH then
