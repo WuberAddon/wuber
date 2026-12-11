@@ -261,6 +261,7 @@ local function sendCheck(s, t)
 	fb.qAt[s.key], fb.qAddr[s.key] = t, s.addr
 	fb.qSent[#fb.qSent + 1] = t
 	s.sending = true
+	S.checksSent = S.checksSent + 1 -- (checks handed to the outbox, one per VERIFY_GAP; a lost one is handed over again)
 	-- sentAt only from the outbox's word that the whisper left; any other outcome sends the check back to the queue
 	local staged = stage("check", s.key, ":v", s.addr, "Q", function()
 		return W.Mod("Net.Rings").qArgs()
@@ -268,9 +269,7 @@ local function sendCheck(s, t)
 		s.sending = nil
 		if outcome == "sent" then
 			s.sentAt = now()
-			S.checksSent = S.checksSent + 1
 		else
-			S.lastSend = 0 -- the check did not go: it comes again at the next free moment
 			local queued = false
 			for _, k in ipairs(S.queue) do if k == s.key then queued = true end end
 			if not queued and S.suspects[s.key] == s and #S.queue < K.VERIFY_QUEUE then S.queue[#S.queue + 1] = s.key end
