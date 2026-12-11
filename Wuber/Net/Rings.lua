@@ -85,6 +85,7 @@ local K = {
 	SILENT_CYCLES = 2,   -- one cycle is the longest wait for her next check (size x interval x (1 + JITTER)), one for a lost check
 	TAKEN_MAX = 600,     -- a row taken off today's push list whose offer was never answered by the budget goes back after this long
 	NAMES_FRESH = 150,   -- a rider's K names only drivers heard first-hand this recently
+	PUSH_HOLD = 0,       -- seconds a changed signature must stay as it is before the ring pushes it (0: at once, as before); at most 2x this from the first change; opening and closing never wait
 }
 Mod.K = K
 
@@ -106,6 +107,7 @@ local S = {
 	taken = {},             -- key -> { row, at, outcome, token, kind }: her row taken off today's push list while my offer is on its way
 	told = {},              -- key -> the last time today's push or answer told her (fb.replyAt is forgotten after a minute; this is not)
 	sig = nil, sigAt = nil, -- my beacon's signature and when I first saw it
+	holdFrom = nil,         -- K.PUSH_HOLD: when the first change of the change being held was seen (nil: nothing is held)
 	lastAt = {},            -- key -> her last first-hand word, as of the last tick (for telling silence from an X)
 	bounced = {},           -- key -> true: she bounced and has not been counted gone yet
 	errors = 0, lastError = nil,
@@ -389,7 +391,7 @@ local function closeAll()
 	for key, s in pairs(S.sent) do
 		if mayTell(key) and sendFirst("close", key, s.addr, "X", xArgs()) then S.stats.pushes = S.stats.pushes + 1 end
 	end
-	S.sent, S.told, S.checkAt, S.sig, S.sigAt = {}, {}, nil, nil, nil
+	S.sent, S.told, S.checkAt, S.sig, S.sigAt, S.holdFrom = {}, {}, nil, nil, nil, nil
 	compute(nil)
 end
 
@@ -435,11 +437,19 @@ local function step(b, signature, beaconArgs)
 	b.queue = queue
 	if not okSig then error(sig, 0) end
 	local changed = sig ~= S.sig
-	if changed then S.sig, S.sigAt = sig, t end
+	if changed then
+		S.sig, S.sigAt = sig, t
+		if K.PUSH_HOLD > 0 and not opening then S.holdFrom = S.holdFrom or t end
+	end
+	if opening then S.holdFrom = nil end
+	if S.holdFrom and (K.PUSH_HOLD <= 0 or t - S.sigAt >= K.PUSH_HOLD or t - S.holdFrom >= 2 * K.PUSH_HOLD) then
+		S.holdFrom = nil -- stable long enough (or held long enough): the change goes now, as a fresh one
+		changed = true
+	end
 	noteTold(ring)
 	-- (a change is told at once, not at the next round: today's push of it runs right after this tick and would otherwise
 	-- tell the members who asked before the ring does)
-	if changed or t - S.roundAt >= base().NETK.BEACON_GAP then
+	if not S.holdFrom and (changed or t - S.roundAt >= base().NETK.BEACON_GAP) then -- (a change still moving is held: K.PUSH_HOLD)
 		local sent = false
 		local fb = base().fb
 		for _, d in ipairs(ring.targets) do
