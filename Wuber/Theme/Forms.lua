@@ -1292,9 +1292,11 @@ function Row:SetValue(t)
 			self.buttonMinW = bw
 			if self.button.label and self.button.label.wuberBox then
 				self.button.label.wuberBox.min = bw
-				self.button.label.wuberBox.keep = nil
 			end
 			self.button:SetWidth(bw)
+			if self.button.label and self.button.label.wuberBox then
+				self.button.label.wuberBox.keep = nil
+			end
 		end
 		if self.button.label then self.button.label:SetText(t) end
 		self.rightW = math.max(self.buttonMinW or 0, tonumber((self.button:GetWidth())) or 0)
