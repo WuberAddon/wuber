@@ -2253,6 +2253,7 @@ end
 local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider = rider, eq = eq, ok = ok, list = list,
 	readFile = readFile, dir = dir })
 for _, part in ipairs({ "core/registry_test", "core/base_test",
+	"net/many_clients_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
 	"net/portal_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_beacon_first_test",
 	"net/rings_switch_test", -- rings build: the switch, the hook guard, off = unchanged
