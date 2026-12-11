@@ -59,8 +59,10 @@
 --      member must hear a change first, because everybody else learns it from her. So the ring tells every target at once (a change
 --      in the same tick, ahead of today's push) and takes her off fb.riders while the offer is on its way: today's push then has nobody
 --      to tell twice. The row goes back (with its own time) a tick after the offer left, at once if she stops being a target or
---      leaves my record of her, and if the offer is lost (refused by the outbox, or never handed over within K.STAGED_WAIT:
---      evicted) it goes back and the ring offers again; a refused offer leaves her on the list from the start. A rider with a ride is held back by today's push and is held back here (Mod.hasRide, a copy of that test; a
+--      leaves my record of her, and if the offer is lost (the budget tells each offer's maker what became of it: refused by the
+--      outbox, cancelled, dropped) it goes back and the ring offers again; a refused offer leaves her on the list from the start.
+--      A bounce of mine drops her taken row (she is not put back). A rider with a ride is held back by today's push and is
+--      held back here (Mod.hasRide, a copy of that test; a
 --      member of my group is NOT held back there, so not here). A target who joins later and was answered or pushed with this
 --      signature (fb.replyAt, kept in S.told) is not told again.
 --   6. The names of a K: an open driver passes on her ring members at her place heard first-hand inside the window, freshest first; any
@@ -81,7 +83,7 @@ local K = {
 	JITTER = 0.2,        -- each interval is stretched or shrunk by up to this fraction
 	SILENT_MIN = 150,    -- a member silent for the longer of this and SILENT_CYCLES worst-case check cycles is gone
 	SILENT_CYCLES = 2,   -- one cycle is the longest wait for her next check (size x interval x (1 + JITTER)), one for a lost check
-	STAGED_WAIT = 180,   -- a staged D or X not handed to the outbox after this long is taken as lost (evicted): the row goes back
+	TAKEN_MAX = 600,     -- a row taken off today's push list whose offer was never answered by the budget goes back after this long
 	NAMES_FRESH = 150,   -- a rider's K names only drivers heard first-hand this recently
 }
 Mod.K = K
@@ -101,7 +103,7 @@ local S = {
 	ring = nil,             -- the ring as of the last tick: { members, set, targets, place, size, window, interval, rows }
 	ringAt = nil,
 	checkAt = nil,          -- when the next check is due
-	taken = {},             -- key -> { row, at, handed, mark, kind }: her row taken off today's push list while my offer is on its way
+	taken = {},             -- key -> { row, at, outcome, token, kind }: her row taken off today's push list while my offer is on its way
 	told = {},              -- key -> the last time today's push or answer told her (fb.replyAt is forgotten after a minute; this is not)
 	sig = nil, sigAt = nil, -- my beacon's signature and when I first saw it
 	lastAt = {},            -- key -> her last first-hand word, as of the last tick (for telling silence from an X)
@@ -229,39 +231,20 @@ end
 -- Sending (through the outbox budget; direct only while the budget is not there)
 ---------------------------------------------------------------------------
 
-local function rbFailed()
+-- done(outcome), optional: told what became of the offer ("sent", "refused", "cancelled", "replaced", "dropped"; the budget says it).
+local function send(class, key, addr, kind, argsFn, done)
 	local rb = W.Mod("Net.RingBudget")
-	return rb and type(rb.stats) == "function" and (rb.stats().failed or 0) or 0
-end
-
--- The outcome of the last offer handed to the outbox: the budget counts a send the outbox refused (stats().failed), and
--- every offer of this module passes here, so the count between two hand-overs is the outcome of the earlier one.
-local function settle()
-	local m = S.mark
-	if m then
-		if rbFailed() > m.failed0 then m.refused = true end
-		S.mark = nil
-	end
-end
-
--- onHand(mark) is called when the fields are made (the offer is handed over): mark.refused says later whether it was refused.
-local function send(class, key, addr, kind, argsFn, onHand)
-	local rb = W.Mod("Net.RingBudget")
-	local function hand()
-		local args = argsFn()
-		settle()
-		if args ~= nil then
-			S.mark = { failed0 = rbFailed() }
-			if onHand then onHand(S.mark) end
-		end
-		return args
-	end
 	if rb and type(rb.offer) == "function" then
-		return rb.offer(class, key, addr, kind, hand) ~= false
+		return rb.offer(class, key, addr, kind, argsFn, done) ~= false
 	end
-	local args = hand()
-	if args == nil then return false end
-	return W.Mod("Net.Transport").whisperKind(addr, kind, unpack(args)) ~= false
+	local args = argsFn()
+	if args == nil then
+		if done then done("cancelled") end
+		return false
+	end
+	local sentOk = W.Mod("Net.Transport").whisperKind(addr, kind, unpack(args)) ~= false
+	if done then done(sentOk and "sent" or "refused") end
+	return sentOk
 end
 
 -- My D as it is when it goes (what the whisper path of today sends: the fields of beaconArgs for the beacon this
@@ -320,13 +303,16 @@ local function mayTell(key)
 	return not (row and hasRide(key))
 end
 
--- Her row goes back on today's push list (with its own time), unless she has asked again meanwhile or it has aged out.
+-- Her row goes back on today's push list (with its own time), unless she has asked again meanwhile, it has aged out, or her
+-- whisper bounced (the list is for people who can be reached).
 local function putBack(key)
 	local e = S.taken[key]
 	S.taken[key] = nil
 	if not e then return end
 	local B = base()
-	if not B.fb.riders[key] and B.now() - e.row.at <= B.NETK.RIDER_KEEP then B.fb.riders[key] = e.row end
+	local off, t = B.fb.offlineUntil[key], B.now()
+	if off and t < off then return end
+	if not B.fb.riders[key] and t - e.row.at <= B.NETK.RIDER_KEEP then B.fb.riders[key] = e.row end
 end
 
 -- The offer of my D or X to a target. If she is on today's push list, she is taken off it while my offer is on its way (the
@@ -336,14 +322,15 @@ local function sendFirst(class, key, addr, kind, argsFn)
 	local fb = B.fb
 	local e, row = S.taken[key], fb.riders[key]
 	if row then fb.riders[key] = nil end
+	local token = {}
 	if row or e then
 		e = e or {}
-		e.row, e.at, e.handed, e.mark, e.kind = row or e.row, B.now(), false, nil, kind
+		e.row, e.at, e.outcome, e.token, e.kind = row or e.row, B.now(), nil, token, kind
 		S.taken[key] = e
 	end
-	local ok = send(class, key, addr, kind, argsFn, function(mark)
+	local ok = send(class, key, addr, kind, argsFn, function(outcome)
 		local c = S.taken[key]
-		if c then c.handed, c.mark = true, mark end
+		if c and c.token == token then c.outcome = outcome end -- (an older offer that was replaced says nothing)
 	end)
 	if not ok then putBack(key) end
 	return ok
@@ -351,19 +338,19 @@ end
 
 -- Every tick: the rows taken off today's push list go back once my offer has left (today's push of that change has run by
 -- then, so it will not tell her twice, and her later news is today's push's again), or at once when she is no longer in what
--- I told (she left my targets, or my record of her), or when the offer is lost: refused by the outbox (the budget counts it)
--- or never handed over within K.STAGED_WAIT (evicted). A lost D is offered again by the round.
+-- I told (she left my targets, or my record of her), or when the offer was lost: the budget said "refused", "cancelled" or
+-- "dropped" for exactly this offer. A lost D is offered again by the round.
 local function restoreTaken(t, ring)
-	settle()
 	for key, e in pairs(S.taken) do
-		if e.handed then
-			local refused = e.mark and e.mark.refused
+		local o = e.outcome
+		if o == "sent" then
 			putBack(key)
-			if refused and e.kind == "D" then S.sent[key] = nil end
-		elseif t - e.at > K.STAGED_WAIT then
+		elseif o then
 			putBack(key)
 			if e.kind == "D" then S.sent[key] = nil end
 		elseif e.kind == "D" and not (S.online and S.sent[key] and ring.tset[key]) then
+			putBack(key)
+		elseif t - e.at > K.TAKEN_MAX then
 			putBack(key)
 		end
 	end
@@ -510,7 +497,10 @@ end
 -- Hook 3 (Net.Rides, "No player named"): the game said our whisper to her bounced. The existing code drops her row.
 function Mod.bounced(key, mine)
 	if not W.RINGS_ON or not key then return end
-	if mine then S.stats.bounces = S.stats.bounces + 1 end
+	if mine then
+		S.stats.bounces = S.stats.bounces + 1
+		S.taken[key] = nil -- (the existing code clears her from today's push list: she is not put back)
+	end
 	S.sent[key] = nil
 	if S.ring and S.ring.set[key] then S.bounced[key] = true end
 end

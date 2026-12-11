@@ -49,11 +49,11 @@ local function budget(c)
 		if args ~= nil then c.W.SendTo(item.addr, item.kind, unpack(args)) end
 		if #hi > 0 or #lo > 0 then running = true c.W.After(1, pump) end
 	end
-	RB.offer = function(class, key, addr, kind, argsFn)
+	RB.offer = function(class, key, addr, kind, argsFn, done)
 		seq = seq + 1
 		local rec = { class = class, key = key, addr = addr, kind = kind, at = c.world.time, seq = seq }
 		c.offers[#c.offers + 1] = rec
-		if real then return real(class, key, addr, kind, argsFn) end
+		if real then return real(class, key, addr, kind, argsFn, done) end
 		local group = (class == "push" or class == "close") and "p" or "a"
 		local item = { rec = rec, k = key .. "/" .. group, addr = addr, kind = kind, argsFn = argsFn }
 		if staged[item.k] then staged[item.k].dead = true end
@@ -1057,12 +1057,15 @@ end)
 test("rings upkeep: a ring member whose staged D was lost (evicted from the budget's staging) is told again by the ring, once", function()
 	local w, a, members = askedAndTold()
 	local victim = members[2]
-	rings(a).K.STAGED_WAIT = 60 -- (180 s in the build: the silent test members would be gone from the ring by then)
 	local RB = a.W.Mod("Net.RingBudget")
 	local prev, dropped = RB.offer, false
-	RB.offer = function(class, key, addr, kind, argsFn)
-		if class == "push" and key == a.W.Key(victim) and not dropped then dropped = true return true end -- taken, never sent
-		return prev(class, key, addr, kind, argsFn)
+	RB.offer = function(class, key, addr, kind, argsFn, done)
+		if class == "push" and key == a.W.Key(victim) and not dropped then
+			dropped = true
+			if done then done("dropped") end -- what the budget says when it evicts a staged offer
+			return true
+		end
+		return prev(class, key, addr, kind, argsFn, done)
 	end
 	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end -- they ask again: today's push list
 	w:advance(30)
@@ -1084,7 +1087,7 @@ test("rings upkeep: a ring member whose D went out of the budget but was refused
 	local victim = members[2]
 	local RB = a.W.Mod("Net.RingBudget")
 	local prev, failed = RB.offer, false
-	RB.offer = function(class, key, addr, kind, argsFn)
+	RB.offer = function(class, key, addr, kind, argsFn, done)
 		if class == "push" and key == a.W.Key(victim) and not failed then
 			return prev(class, key, addr, kind, function()
 				local args = argsFn()
@@ -1094,9 +1097,9 @@ test("rings upkeep: a ring member whose D went out of the budget but was refused
 					a.W.SendTo = function() a.W.SendTo = old return false end -- the outbox refuses this one
 				end
 				return args
-			end)
+			end, done)
 		end
-		return prev(class, key, addr, kind, argsFn)
+		return prev(class, key, addr, kind, argsFn, done)
 	end
 	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end
 	w:advance(30)
@@ -1106,4 +1109,101 @@ test("rings upkeep: a ring member whose D went out of the budget but was refused
 	ok(failed, "the send to her was refused once")
 	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
 	T.clean(w)
+end)
+
+test("rings upkeep: a taken member whose whisper bounces is not put back on today's push list and gets no further D or X", function()
+	local w, a, members = askedAndTold()
+	local gone = members[2]
+	local key = a.W.Key(gone)
+	local at = w.time
+	a.W.Char().price = 7000 -- the ring tells her and takes her off today's push list
+	local fb = a.W.Mod("Net.Base").fb
+	local offered
+	for _ = 1, 100 do -- the game's answer comes in the very second my D was offered, before my next tick
+		w:advance(0.05)
+		for _, o in ipairs(a.offers) do if o.key == key and o.class == "push" and o.at >= at then offered = true end end
+		if offered then break end
+	end
+	ok(offered, "my D to her was offered")
+	-- (she is logged off: the game's answer, here said by hand so that it comes before my next tick, as it can in a busy second)
+	a:fire("CHAT_MSG_SYSTEM", ("No player named '%s' is currently playing."):format(gone))
+	ok(fb.offlineUntil[key], "her whisper bounced")
+	w:advance(15)
+	ok(not fb.riders[key], "she is not on today's push list after the bounce")
+	at = w.time + 0.5
+	a.W.Char().price = 8000
+	w:advance(60)
+	T.goOffline(a)
+	w:advance(60)
+	local n = 0
+	for _, m in ipairs(w.addonLog) do
+		if m.from == ANITA and type(m.target) == "string" and m.target:lower() == gone:lower() and m.at >= at then n = n + 1 end
+	end
+	eq(n, 0, "nothing went to her after the bounce (D or X): " .. n)
+	eq(countSince(w, "X", gone, at), 0, "no X to her")
+	T.clean(w, { violations = true })
+end)
+
+test("rings upkeep: a send of another part of the build that the outbox refuses does not make me offer a member's D again", function()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 2)
+	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end
+	w:advance(40)
+	if a.standIn then
+		print("SKIPPED: a refused send is only counted by the real outbox budget")
+		T.clean(w)
+		return
+	end
+	local at = w.time
+	a.W.Char().price = 7000
+	local n = 0
+	for _ = 1, 100 do -- up to the tick that hands my D's over
+		w:advance(0.05)
+		n = 0
+		for _, o in ipairs(a.offers) do if o.class == "push" and o.at >= at then n = n + 1 end end
+		if n >= 2 then break end
+	end
+	eq(n, 2, "my D was offered to both")
+	local old = a.W.SendTo
+	a.W.SendTo = function() a.W.SendTo = old return false end -- somebody else's whisper is refused, before my next tick
+	a.W.Mod("Net.RingBudget").offer("answer", "someone", members[1], "Q", function() return { "x" } end)
+	a.W.SendTo = old
+	w:advance(30)
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
+	T.clean(w)
+end)
+
+test("rings upkeep: the budget tells the offering part what became of each offer: sent, refused, cancelled, replaced, dropped", function()
+	local w, a = lone()
+	local RB = a.W.Mod("Net.RingBudget")
+	if a.standIn then
+		print("SKIPPED: the outcome of an offer is a feature of the real outbox budget")
+		T.clean(w)
+		return
+	end
+	local names = crowd(w, a, 1, 4)
+	w:advance(70) -- the first minute is over, the outbox is quiet
+	local got = {}
+	local function done(tag) return function(o) got[tag] = (got[tag] or "") .. o .. " " end end
+	RB.offer("push", "k-sent", names[1], "Q", function() return { "1" } end, done("sent"))
+	eq(got.sent, "sent ", "sent")
+	local old = a.W.SendTo
+	a.W.SendTo = function() a.W.SendTo = old return false end
+	RB.offer("push", "k-refused", names[2], "Q", function() return { "1" } end, done("refused"))
+	a.W.SendTo = old
+	eq(got.refused, "refused ", "refused by the outbox")
+	RB.offer("push", "k-cancel", names[3], "Q", function() return nil end, done("cancelled"))
+	eq(got.cancelled, "cancelled ", "cancelled by argsFn returning nil")
+	-- nothing is handed over now (AHEAD 0) and only three offers fit: a newer offer replaces an older, the fourth evicts one
+	RB.K.AHEAD, RB.K.STAGED_MAX = 0, 3
+	RB.offer("push", "k-replaced", names[4], "Q", function() return { "old" } end, done("replaced"))
+	RB.offer("push", "k-replaced", names[4], "Q", function() return { "new" } end, done("replacedNew"))
+	eq(got.replaced, "replaced ", "the older staged offer is told it was replaced")
+	eq(got.replacedNew, nil, "the newer one is told nothing yet")
+	RB.offer("push", "k-b", names[4], "Q", function() return { "b" } end, done("b"))
+	RB.offer("push", "k-c", names[4], "Q", function() return { "c" } end, done("c"))
+	RB.offer("push", "k-d", names[4], "Q", function() return { "d" } end, done("d"))
+	local dropped = 0
+	for _, k in ipairs({ "replacedNew", "b", "c", "d" }) do if (got[k] or ""):find("dropped") then dropped = dropped + 1 end end
+	ok(dropped >= 1, "an evicted staged offer is told it was dropped (" .. dropped .. ")")
 end)
