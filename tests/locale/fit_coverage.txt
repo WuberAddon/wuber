@@ -108,6 +108,7 @@ drawn	%s to %s · whisper word: %s
 drawn	%s verified summons
 drawn	%s yours · %s crew
 drawn	%s · %s of %s to %s
+drawn	%s · Set by you.
 drawn	%s · level %d+
 drawn	%s · no flight
 drawn	%s, or %s
@@ -196,6 +197,7 @@ drawn	Cancel request
 drawn	Cancel ride
 drawn	Casters %d%%, clickers %d%%.
 drawn	Casters' part
+drawn	Change
 drawn	Change price limit
 drawn	Chat box
 drawn	Chat channels
@@ -252,6 +254,7 @@ drawn	Drivers: while a clicker relogs, Wuber says whom you are waiting for, and 
 drawn	Drivers: you can close the Wuber window while you host. The big button stays on screen.
 drawn	Driving
 drawn	Driving: %s · %s · %s today
+drawn	EU
 drawn	Each ruleset is its own world. You only see your own.
 drawn	Each window says yes once.
 drawn	Earnings
@@ -292,6 +295,7 @@ drawn	Got an idea?
 drawn	Got it
 drawn	Greeting
 drawn	Happy to click for Warlocks?
+drawn	Hardcore
 drawn	Heard by riders: %d asked in the last 10 minutes
 drawn	Heard with the game's Sound Effects off.
 drawn	Help: finding drivers
@@ -392,6 +396,7 @@ drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
 drawn	None set
 drawn	Not a rider (a helper)
+drawn	Not known
 drawn	Not now
 drawn	Not paid, so no level progress.
 drawn	Note for riders
@@ -456,9 +461,13 @@ drawn	Price and place
 drawn	Public chat channels you read, not whispers.
 drawn	Public chat: "wtb tp" now counts as a summon request, and "wts tp" as a summon seller.
 drawn	Put %s in the trade window for %s.
+drawn	PvE
+drawn	PvP
 drawn	PvP nearby · riders are warned
 drawn	RIDERS CANNOT SEE YOU: crew not complete.
 drawn	RIDERS SEE YOU AS BUSY: crew on call
+drawn	RP
+drawn	RP-PvP
 drawn	Raid summons
 drawn	Raid summons - nobody waiting
 drawn	Raid summons are done. Open to everyone for 15 minutes?
@@ -466,6 +475,7 @@ drawn	Raid summons stopped
 drawn	Raincheck
 drawn	Read these
 drawn	Ready to teleport to %s
+drawn	Realm type
 drawn	Regulars: percent off
 drawn	Regulars: rides needed
 drawn	Remove
@@ -617,6 +627,7 @@ drawn	Type %s
 drawn	Type %s, click Trade
 drawn	Typed commands: /wuber drive help
 drawn	Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you.
+drawn	US
 drawn	Unblock
 drawn	Undo
 drawn	Unpaid Intern

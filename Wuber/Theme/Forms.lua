@@ -1291,7 +1291,19 @@ function Row:SetValue(t)
 	if t == self.valueText then return end
 	self.valueText = t
 	if self.button then
+		if not self.buttonFixedW then
+			local bw = math.max(56, math.ceil(T.MeasureText(t, "body", "bold")) + 28)
+			self.buttonMinW = bw
+			if self.button.label and self.button.label.wuberBox then
+				self.button.label.wuberBox.min = bw
+			end
+			self.button:SetWidth(bw)
+			if self.button.label and self.button.label.wuberBox then
+				self.button.label.wuberBox.keep = nil
+			end
+		end
 		if self.button.label then self.button.label:SetText(t) end
+		self.rightW = math.max(self.buttonMinW or 0, tonumber((self.button:GetWidth())) or 0)
 	elseif self.value then
 		self.valueRaw(self.value, t)
 		local w = math.ceil(T.MeasureText(t, ROW.title, self.kind == "price" and "bold" or "medium")) + 2
@@ -1395,11 +1407,13 @@ function Group:Row(opts)
 		local words = row.valueText
 		local bw = tonumber(opts.buttonW) or math.max(56, math.ceil(T.MeasureText(words, "body", "bold")) + 28)
 		row.button = T.Pill(row, words, "dark", bw, ROW.button)
+		row.buttonFixedW = tonumber(opts.buttonW) ~= nil
+		row.buttonMinW = bw
 		row.button.row = row
 		-- (text fit) the button grows from bw in another language; the row's words then get the room that is left
 		T.Box(row.button.label, row.button, { min = bw, pad = ROW.button, onGrow = function(b)
 			local was = row.rightW
-			row.rightW = math.max(bw, tonumber((b:GetWidth())) or bw)
+			row.rightW = math.max(row.buttonMinW or bw, tonumber((b:GetWidth())) or bw)
 			if was ~= row.rightW and type(row.group) == "table" and row.group.Layout then row.group:Layout() end
 		end })
 		if opts.onClick then

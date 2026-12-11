@@ -489,7 +489,7 @@ local function build(win)
 	end)
 	T.Tip(resetBtn, W.L["Reset"], W.L["Puts the window back at its usual place and size: the middle of the screen, or beside the chat box when the middle would cover it."])
 	st.controls.resetPos = resetBtn
-	y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
+	y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) y = PagesMod.realmTypeRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
 
 	-- This window: Advanced (Wide pages), then Check my game and its results card in a frame of their own,
 	-- so the check is the last row of the page in both modes, directly above the footer
@@ -588,12 +588,14 @@ function UI.LayoutSettings()
 
 	-- (#295) a Driving page is as tall as its lowest card really stands: a note that wraps at a big Wuber size makes a card taller
 	-- than the y its builder counted, and the page under it (Advanced Driving's first heading) lay 3 px inside it
-	for _, pg in ipairs({ st.drive, st.driveAdv }) do
+	for _, pg in ipairs({ st.drive, st.driveAdv, st.winSec }) do
 		local need = 0
 		for _, g in ipairs(st.groups or {}) do
 			if g.topY and g:GetParent() == pg then need = math.max(need, g.topY + (N(g:GetHeight()) or 0)) end
 		end
-		if need + 6 > (N(pg.baseH) or 0) then pg.baseH = need + 6 end
+		if need + 6 > (N(pg.baseH) or 0) or pg == st.winSec then
+			if need > 0 then pg.baseH = need + 6 end
+		end
 	end
 
 	local top = 0
@@ -641,7 +643,7 @@ function UI.UpdateSettings()
 	if c.scale and not c.scale.pending then
 		local v = scaleNow()
 		if math.abs((c.scale.value or 0) - v) > 0.001 then c.scale:Set(v) end
-	end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end
+	end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end
 	local n = hiddenCount()
 	if st.hiddenRow then
 		st.hiddenRow:SetActive(n > 0)
@@ -725,8 +727,8 @@ function UI.UpdateSettings()
 end
 
 W.Listen("SETTINGS", function(key)
-	if key == "advanced" and st.panel then
-		if (st.query or "") ~= "" and st.find then FindMod.paint(st.query) end
+	if (key == "advanced" or key == "ruleset") and st.panel then
+		if key == "advanced" and (st.query or "") ~= "" and st.find then FindMod.paint(st.query) end
 		UI.UpdateSettings()
 	end
 end)
