@@ -4338,4 +4338,9 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kenns
 
 
 
+-- [02b] waiting room (translated in 08t)
+-- L["%d rider looked in the last %d minutes"] = "%d rider looked in the last %d minutes"
+-- L["%d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
+-- L["Tap Advertise above to post in chat."] = "Tap Advertise above to post in chat."
+
 end

@@ -760,8 +760,7 @@ function D.PaintAdvert(v, online)
 	end
 end
 
--- (2.6.3, step 08a) Quiet stay line & [Just 10 more minutes] state (in-memory per quiet spell / open shift)
-local QUIET_SECS = 600
+-- (2.6.3, step 08a) [Just 10 more minutes] state (in-memory per open shift)
 local TEN_MORE_SECS = 600
 local stayState = {}
 
@@ -812,40 +811,31 @@ function D.TenMoreInfo(t)
 	return nil
 end
 
--- Returns the ONE stay line after 10 quiet minutes while open, or nil before 10 minutes / when riders are present.
-function D.StayLine(hasRiders, t)
+-- Returns the waiting-room lines while open with an empty queue, or nil when closed, paused, in raid mode, or riders are present.
+function D.StayLine(hasRiders)
 	if not IsOpen() or IsPaused() or RaidMode() or D.Role() ~= "driver" then
-		stayState.quietSince, stayState.line = nil, nil
 		return nil
 	end
 	if hasRiders then
-		stayState.quietSince, stayState.line = nil, nil
 		return nil
 	end
-	t = t or now()
-	if not stayState.quietSince then
-		stayState.quietSince = t
-		return nil
-	end
-	if t - stayState.quietSince < QUIET_SECS then return nil end
-	if stayState.line then return stayState.line end
 
 	local BZ = W.BusyZones
 	local s = type(BZ) == "table" and call(BZ.Summary) or nil
 	local asking = type(s) == "table" and N(s.asking) or 0
+	local mins = N(dr("BusySoon"))
+	local base = mins
+		and W.Plural(mins, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.")
+		or W.L["It can take a while. That is normal."]
+	local lines = { base }
 	if asking > 0 then
-		stayState.line = W.Plural(asking, "%d rider asked for a summon in the last 10 minutes", "%d riders asked for a summon in the last 10 minutes")
-	else
-		local mins = N(dr("BusySoon"))
-		if mins then
-			local busyPara = W.Plural(mins, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.")
-			stayState.line = busyPara
-		else
-			local quietPara = W.L["It can take a while. That is normal."]
-			stayState.line = quietPara
-		end
+		local winMins = math.max(1, math.floor((type(BZ) == "table" and N(BZ.WINDOW) or 600) / 60))
+		lines[#lines + 1] = W.Plural(asking, "%d rider looked in the last %d minutes", "%d riders looked in the last %d minutes", winMins)
 	end
-	return stayState.line
+	if D.AdvertPlan and D.AdvertPlan() then
+		lines[#lines + 1] = W.L["Tap Advertise above to post in chat."]
+	end
+	return table.concat(lines, "\n")
 end
 
 ---------------------------------------------------------------------------

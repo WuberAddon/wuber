@@ -9,6 +9,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Your first shift" },
 		-- [02a]
 		-- [02b]
+		{ k = "s", n = 22, t = "Stay open with no rider for a minute: the line says it can take a while, with how many riders looked in the last 10 minutes." },
 		{ k = "h", t = "Pioneer Drivers" },
 		-- [04a]
 		-- [04b]
