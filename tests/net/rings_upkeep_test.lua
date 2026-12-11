@@ -1000,7 +1000,9 @@ test("rings upkeep: a driver with 100 askers and a ring of 40 who changes her pr
 	ok(worst <= 30, "never more than 30 discovery whispers in a rolling minute (worst " .. worst .. ")")
 	local told = 0
 	for _, nm in ipairs(askers) do if countSince(w, "D", nm, t0) >= 1 then told = told + 1 end end
-	ok(told >= 20, "today's push really went to askers, at the budget's pace (" .. told .. " of 100 told in 5 minutes)")
+	-- (changed by the ring closure part, was 20: with the budget binding, ring work goes before answers to plain questions and
+	-- today's push to plain askers keeps about a quarter of the sends; here 40 members change price every 20 s)
+	ok(told >= 10, "today's push really went to askers, at the budget's pace (" .. told .. " of 100 told in 5 minutes)")
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
 	T.clean(w)
 end)

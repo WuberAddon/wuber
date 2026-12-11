@@ -32,6 +32,8 @@ local K = {
 	TICK = 1,          -- seconds between looks while something is staged and only whispers held for the game's answer may block it
 	SERVED_MAX = 300,  -- remembered turns at most (older ones are forgotten first)
 	SERVED_KEEP = 600, -- seconds a turn is remembered
+	RING_RUN = 3,      -- ring work goes first at most this many sends in a row; then one answer to a plain question goes (so they keep
+	                   -- at least a quarter of a full budget)
 	HELD_WAIT = 2,     -- a hand-over held for the whisper check is waited for this long (the check gives its answer within 1 s)
 	LOW_MAX = 12,      -- whispers the outbox keeps waiting at most (its own NETK.MAX_LOW): past it an answer to a plain question
 	                   -- is given up so that ring work (a list, a check, a change for the ring or a subscribed rider) still fits
@@ -149,7 +151,7 @@ local function tight(t)
 end
 
 -- The outbox keeps at most LOW_MAX whispers of its low kind waiting and drops a new one past that. Before ring work is handed
--- over, the oldest waiting answer to a plain question is given up instead (counted as dropped, as the outbox counts its own);
+-- over, the newest waiting answer to a plain question is given up instead (counted as dropped, as the outbox counts its own);
 -- a ride message is never touched (it is not budgeted).
 local function makeRoom()
 	local queue = S.queue
@@ -159,7 +161,7 @@ local function makeRoom()
 		local it = queue[i]
 		if it.chan == "WHISPER" and it.prio == 2 then
 			low = low + 1
-			if not victim and i > 1 and budgeted(it) and not ringWork(it) then victim = i end
+			if i > 1 and budgeted(it) and not ringWork(it) then victim = i end -- (the newest: the older ones keep their turn)
 		end
 	end
 	if low >= K.LOW_MAX and victim then
@@ -371,7 +373,7 @@ function Mod.arrange(queue)
 	S.queue = queue
 	local head = queue[1]
 	local t = now()
-	local isTight = budgeted(head) and tight(t)
+	local isTight = budgeted(head) and tight(t) and (S.ringRun or 0) < K.RING_RUN
 	if isTight and not ringWork(head) then
 		-- the budget is the limit: ring work goes before answers to plain questions (and before the client's own rounds)
 		for i = 2, #queue do
@@ -379,6 +381,7 @@ function Mod.arrange(queue)
 			if budgeted(it) and ringWork(it) then
 				table.insert(queue, 1, table.remove(queue, i))
 				head = it
+				S.jumped = true
 				break
 			end
 		end
@@ -389,6 +392,7 @@ function Mod.arrange(queue)
 	if isTight and budgeted(head) and not ringWork(head) and (S.n > 0 or next(S.held)) and room(t) > 0 and waiting(true) < K.AHEAD then
 		-- staged ring work and room for it: it is handed over first (a moment later, never inside the outbox's own loop), and
 		-- the answers to plain questions wait for it
+		S.jumped = true
 		arm(0) -- (only while something is staged; work held for the check: the outbox's own next look finds it)
 		return true
 	end
@@ -407,6 +411,9 @@ end
 function Mod.sent(item, queue)
 	S.queue = queue
 	if not budgeted(item) then return end
+	if not ringWork(item) then S.ringRun = 0
+	elseif S.jumped then S.ringRun = (S.ringRun or 0) + 1 end -- (counted only when it went ahead of a waiting plain answer)
+	S.jumped = false
 	S.sentAt[#S.sentAt + 1] = now()
 	if S.n > 0 and not S.pumping then arm(0) end
 end

@@ -75,6 +75,7 @@ local K = {
 	SEND_WAIT = 30,                -- a question that the outbox has not sent after this long counts as failed
 	TRY_GAP = 1,                   -- seconds between two searches for a home
 	OLD_SCAN = 5,                  -- seconds between two looks for older-version drivers in the list
+	BURST_WAIT = 12,               -- with lists on the window-opening burst waits this long for a home before it goes
 	-- the closed window (section A and B: the switch alone)
 	CLOSED_GAP = 600,              -- with the window closed only favourites and seen drivers last at a watched place are asked, each at most this often
 }
@@ -229,6 +230,12 @@ function Mod.hold(scope, force, t, opening)
 		track(t)
 		return false
 	end
+	-- the window-opening burst (every known driver at once): with lists on it waits for a home (her last home is asked first);
+	-- only if none answers within K.BURST_WAIT does it go (step releases it)
+	if opening and not S.burstGo and Mod.listsOn() and uiShown() and not (W.BeaconFor and W.BeaconFor(nil)) and Mod.burstWaits() then
+		S.burstAt = t
+		return true
+	end
 	-- the login round of a closed window (the first round of the session that is not forced, the window not open): the
 	-- closed-window rule applies to it (Mod.skip); rounds run by hand later are not that round
 	if scope == "full" and not S.loginSeen and not uiShown() then
@@ -345,6 +352,16 @@ function Mod.want(place)
 	else
 		L.explicit, L.useExplicit = tostring(place), true
 	end
+end
+
+-- Does the window-opening burst wait for a home? Only when one is likely to answer: her last home, or a ring-capable open
+-- driver she holds first-hand. With nobody like that the burst goes at once, as the addon builds it.
+function Mod.burstWaits()
+	if L.lastHome then return true end
+	for _, d in pairs(W.drivers) do
+		if not d.told and d.state == "open" and d.ver ~= nil and W.VerAtLeast(d.ver, minVer()) then return true end
+	end
+	return false
 end
 
 -- The key of my home driver once she has answered, else nil.
@@ -701,6 +718,7 @@ end
 local function loseHome(t)
 	local h = L.home
 	if not h then return end
+	if h.state == "home" then L.lastHome = { key = h.key, name = h.name, addr = h.addr } end -- (asked first at the next opening)
 	L.lost[h.key] = t
 	if h.secondKey then L.lost[h.secondKey] = t end
 	L.home, L.second = nil, nil
@@ -720,7 +738,9 @@ end
 
 local function chooseHome(t, place)
 	L.lastTry = t
-	local e = pickCandidate(place, t, nil)
+	local last = L.lastHome
+	local e = last and usable(last.key, t) and last or pickCandidate(place, t, nil)
+	L.lastHome = nil
 	if not e then return end
 	local rec = {}
 	local codes = codesFor(place, true)
@@ -840,6 +860,15 @@ end
 
 local function step()
 	local t = now()
+	if S.burstAt then
+		if Mod.home() or not uiShown() then
+			S.burstAt = nil -- a home answered (or the window closed): no burst
+		elseif t - S.burstAt >= K.BURST_WAIT then
+			S.burstAt, S.burstGo = nil, true
+			pcall(W.WhisperRound, "full", false, true)
+			S.burstGo = false
+		end
+	end
 	if amOpen() then
 		if next(L.told) ~= nil then dropAllTold() end
 		L.lost = {}

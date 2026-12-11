@@ -752,7 +752,7 @@ local function clearQs(r)
 	for k in pairs(fb.qSent) do fb.qSent[k] = nil end
 end
 
-test("rings list rider: the window opening, lists on: closing the window ends the home, so the burst goes to every known driver, and the home is found again", function()
+test("rings list rider: the window opening, lists on: closing the window ends the home; at the next opening her last home is asked first and, as she answers, the burst does not go", function()
 	local w, r = handHome(111, LH)
 	local Mod = r.W.Mod("Net.RingRider")
 	dFrom(w, r, LH)
@@ -770,7 +770,9 @@ test("rings list rider: the window opening, lists on: closing the window ends th
 	local asked = {}
 	local qs = qsFrom(w, TESTCHAR)
 	for i = before + 1, #qs do asked[qs[i].to] = true end
-	for i = 1, 20 do ok(asked[sname(i)], sname(i) .. " is asked in the burst: there is no home at the opening") end
+	-- (changed by the ring closure part: it was "every known driver is asked in the burst")
+	ok(asked[LH], "her last home is asked")
+	for i = 1, 20 do ok(not asked[sname(i)], sname(i) .. " is not asked: the home answered, so the burst never went") end
 	eq(Mod.home(), r.W.Key(LH), "and the home is found again")
 	T.clean(w)
 end)
