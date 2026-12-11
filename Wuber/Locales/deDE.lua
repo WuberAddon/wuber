@@ -4338,4 +4338,6 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kenns
 
 
 
+-- L["Thank-yous"] = "Thank-yous"
+-- L["%s: %s"] = "%s: %s"
 end

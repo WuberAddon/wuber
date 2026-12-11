@@ -559,6 +559,57 @@ function D.PaintIou(s, c, y, from)
 	return y + 28
 end
 
+local function paintThanks(s, c, y)
+	local list = dr("RecentThanks", 5)
+	if type(list) ~= "table" or #list == 0 then
+		if s.thanks then s.thanks:Hide() end
+		return y
+	end
+	if not s.thanks then
+		local card = T.Card(c, INNER, 60, { colour = "card", radius = 14, shadow = false })
+		card.title = T.Text(card, "body", "white", "LEFT", "bold")
+		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -10)
+		card.title:SetWidth(INNER - 28)
+		card.title:SetText(W.L["Thank-yous"])
+		card.rows = {}
+		for i = 1, 5 do
+			local row = T.Text(card, "caption", "muted", "LEFT", "regular")
+			row:SetWidth(INNER - 28)
+			D.WrapLines(row, 2)
+			row:Hide()
+			card.rows[i] = row
+		end
+		s.thanks = card
+	end
+	if s.thanks:GetParent() ~= c then s.thanks:SetParent(c) end
+	local w = (s.side ~= nil and c == s.side.content) and SIDE_W or INNER
+	s.thanks:SetWidth(w)
+	s.thanks.title:SetWidth(w - 28)
+	local ry = 32
+	for i = 1, 5 do
+		local row = s.thanks.rows[i]
+		local entry = list[i]
+		if entry then
+			row:SetWidth(w - 28)
+			row:SetText(W.Lf("%s: %s", entry.name, entry.text))
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", s.thanks, "TOPLEFT", 14, -ry)
+			row:Show()
+			local rh = math.max(14, math.ceil(N(row:GetStringHeight()) or 14))
+			ry = ry + rh + 4
+		else
+			row:SetText("")
+			row:Hide()
+		end
+	end
+	local cardH = ry + 8
+	s.thanks:SetHeight(cardH)
+	s.thanks:ClearAllPoints()
+	s.thanks:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+	s.thanks:Show()
+	return y + cardH + 12
+end
+
 -- Today | 7 days | 30 days and Me | Crew: the chosen part is lit by its own opaque pill,
 -- shown or hidden; the parts' own fills stay hidden. In the game (tour #47-#52) a part's fill kept the
 -- alpha it was made with (T.Pill paints a clear part with alpha 0): Today stayed lit and 7 days clear
@@ -651,12 +702,13 @@ local function applyStrip(s, c, bottom, contentH)
 	if need then
 		-- (speed) the lift walks every text on the page asking the layout for its edges; the page only moves when its data, words
 		-- or sizes do, so the answer is kept under a stamp of what they are and asked again only when the stamp changes
-		local iou, cut = s.iou, s.cutW or s.cut
+		local iou, cut, thanks = s.iou, s.cutW or s.cut, s.thanks
 		local heat = s.heatW or s.heat
 		local stamp = table.concat({ dataVer, full, bottom, tostring(contentH), s.range, s.scope, tostring(adv()), tostring(c == (s.side and s.side.content)),
 			tostring(s.stats:GetText()), tostring(s.allTime and s.allTime:GetText()), tostring(s.bestShift and s.bestShift:GetText()),
 			tostring(s.topText), tostring(s.tryText), tostring(iou and iou:IsShown() and iou.text:GetText()),
-			tostring(cut and cut:IsShown() and cut:GetHeight()), tostring(N(s.dash and s.dash:GetHeight())), tostring(heat and heat.picked),
+			tostring(cut and cut:IsShown() and cut:GetHeight()), tostring(thanks and thanks:IsShown() and thanks:GetHeight()),
+			tostring(N(s.dash and s.dash:GetHeight())), tostring(heat and heat.picked),
 			tostring(heat and N(heat:GetHeight())) }, "|")
 		if s.liftStamp ~= stamp then
 			s.liftValue = sliceLift(c, full - CUE_STRIP)
@@ -983,7 +1035,7 @@ D.screens.earnings = function(parent)
 			local rc = wide and s.side.content or c
 			if s.rc ~= rc then
 				s.rc = rc
-				for _, f in pairs({ s.top, s.try, s.iou or false }) do if f then f:SetParent(rc) end end
+				for _, f in pairs({ s.top, s.try, s.iou or false, s.thanks or false }) do if f then f:SetParent(rc) end end
 			end
 			-- the chips under the heatmap: the top window, the first busy hour you missed
 			local y = (wide and 4 or (2 + (N(dash:GetHeight()) or 300) + 12)) + (N(heat:GetHeight()) or 200) + 12
@@ -1043,6 +1095,7 @@ D.screens.earnings = function(parent)
 			-- (2.3.2, S4) folded too: the fair split with its shares, as unfolded
 			y = D.PaintCut(s, rc, y, true, true)
 			y = D.PaintIou(s, rc, y, since(s.range))
+			y = paintThanks(s, rc, y)
 			if wide then
 				s.side.scroll:SetContentHeight(y)
 			else
@@ -1070,6 +1123,7 @@ D.screens.earnings = function(parent)
 			D.PaintIou(s, c, 0, since(s.range))
 			local y = 2 + (N(dash:GetHeight()) or 144) + 12
 			y = D.PaintCut(s, c, y, true, true) -- (#174) a clicker's own share this shift (nothing for the captain)
+			y = paintThanks(s, c, y)
 			if (s.strip or 0) ~= 0 then
 				s.strip = 0
 				s.scroll:ClearAllPoints()

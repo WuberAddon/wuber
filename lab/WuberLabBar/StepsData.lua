@@ -24,6 +24,7 @@ WuberLabBarSteps = {
 		-- [06a]
 		-- [06b]
 		-- [06c]
+		{ k = "s", n = 63, t = "Needs a second account as a rider: take one paid ride and whisper thanks from the rider. Earnings shows the thank-you." },
 		{ k = "h", t = "Your realm type" },
 		-- [07]
 		{ k = "h", t = "Your Wuber Helper" },

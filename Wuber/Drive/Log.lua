@@ -8,7 +8,7 @@
 --   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
 --   DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid),
---   DR.LogRating, DR.RatingSummary
+--   DR.LogRating, DR.RatingSummary, DR.LogThankYou, DR.HearThank, DR.RecentThanks
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -53,13 +53,17 @@ local DR = W.Drive
 -- Caps (2.2, review #27: a smaller WuberDB, so logout and /reload stay quick): rides keep the
 -- earnings history; crew lines and public asks are only for the recent views. The hourly maps
 -- keep 120 days.
-local MAX_LINES = { rides = 10000, team = 2500, asks = 2500, ratings = 500 }
+local MAX_LINES = { rides = 10000, team = 2500, asks = 2500, ratings = 500, thanks = 50 }
 local MAX_DAYS = 120
 local MAX_HOURS = 24 * MAX_DAYS
 DR.LOG_MAX_LINES, DR.LOG_MAX_DAYS = MAX_LINES, MAX_DAYS
-local LISTS = { "rides", "team", "asks", "ratings" }
+local LISTS = { "rides", "team", "asks", "ratings", "thanks" }
 local MAPS = { "open", "seen", "wreq", "wdec", "rivals", "raid" }
 local MINUTE = 60
+local THANKS_DAYS = 30
+local THANKS_WINDOW = 120
+local THANKS_MAX = 80
+local recentPaid = {}
 
 local function now()
 	if type(time) == "function" then
@@ -128,7 +132,7 @@ local function session()
 end
 
 function DR.Log()
-	return log() or { v = 1, rides = {}, team = {}, asks = {}, ratings = {}, open = {}, seen = {}, wreq = {}, wdec = {}, rivals = {}, raid = {} }
+	return log() or { v = 1, rides = {}, team = {}, asks = {}, ratings = {}, thanks = {}, open = {}, seen = {}, wreq = {}, wdec = {}, rivals = {}, raid = {} }
 end
 
 -- No commas, bars or line breaks inside a field.
@@ -234,6 +238,69 @@ function DR.RatingSummary()
 	end
 	if n == 0 then return nil, 0 end
 	return math.floor((sum / n) * 10 + 0.5) / 10, n
+end
+
+-- Thank-yous kept (2.6.4): last five whispers from riders after a paid ride, kept 30 days on this PC only.
+local function cleanThank(text)
+	text = tostring(text or "")
+	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	text = text:gsub("|H[^|]*|h(.-)|h", "%1")
+	text = text:gsub("|T[^|]*|t", "")
+	return W.Clean(text, THANKS_MAX)
+end
+
+local function pruneThanks(list)
+	if type(list) ~= "table" then return end
+	local cutoff = now() - THANKS_DAYS * 86400
+	local out = {}
+	for i = 1, #list do
+		local e = list[i]
+		if type(e) == "table" and (tonumber(e.at) or 0) >= cutoff then
+			out[#out + 1] = e
+		end
+	end
+	trim(out, MAX_LINES.thanks)
+	for i = 1, #list do list[i] = nil end
+	for i = 1, #out do list[i] = out[i] end
+end
+
+function DR.LogThankYou(sender, text)
+	local s = W.Str(sender)
+	local raw = W.Str(text)
+	if not s or not raw then return false end
+	local cleaned = cleanThank(raw)
+	if cleaned == "" then return false end
+	local short = W.Short(s)
+	if short == "" or short == "?" then return false end
+	local l = log()
+	if not l then return false end
+	local rs = type(W.Ruleset) == "function" and W.Ruleset() or nil
+	l.thanks[#l.thanks + 1] = { at = now(), name = short, text = cleaned, ruleset = rs }
+	pruneThanks(l.thanks)
+	changed()
+	return true
+end
+
+function DR.RecentThanks(limit)
+	limit = tonumber(limit) or 5
+	local l = log()
+	local list = l and l.thanks
+	if type(list) ~= "table" or #list == 0 or limit <= 0 then return {} end
+	local cutoff = now() - THANKS_DAYS * 86400
+	local out = {}
+	for i = #list, 1, -1 do
+		local e = list[i]
+		if type(e) == "table" and (tonumber(e.at) or 0) >= cutoff
+			and (type(W.SeenHere) ~= "function" or W.SeenHere(e)) then
+			local name = W.Str(e.name)
+			local text = W.Str(e.text)
+			if name and text then
+				out[#out + 1] = { at = e.at, name = name, text = text }
+				if #out >= limit then break end
+			end
+		end
+	end
+	return out
 end
 
 -- Raid mode (2.1): one raider summoned (free). Counted once per raider per 10 minutes.
@@ -390,6 +457,21 @@ local function findCustomer(name)
 	return nil
 end
 
+function DR.HearThank(text, sender)
+	if locked() then return false end
+	local s, raw = W.Str(sender), W.Str(text)
+	if not s or not raw then return false end
+	local key = W.Key(s)
+	if not key or key == (W.myKey or W.Key(W.Me())) then return false end
+	local c = findCustomer(s)
+	local paidAt = recentPaid[key] or (c and tonumber(c.paidAt))
+	if not paidAt then return false end
+	local t = now()
+	if t - paidAt < 0 or t - paidAt > THANKS_WINDOW then return false end
+	if type(DR.Classify) == "function" and DR.Classify(raw) == "request" then return false end
+	return DR.LogThankYou(s, raw)
+end
+
 -- gold counted from a hand mark, per ride row, still to be covered by a later trade (HUNT-45)
 local handPaid = setmetatable({}, { __mode = "k" })
 
@@ -408,6 +490,8 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 	local theirs = mine and byHand and payee and payee ~= me
 	local st = stats()
 	if mine and st and not theirs then
+		local pk = W.Key(name)
+		if pk then recentPaid[pk] = now() end
 		-- a ride marked paid by hand counts its gold too; a later trade for the same ride only counts
 		-- what the hand mark did not already cover (HUNT-45)
 		local credit = copper
@@ -1252,6 +1336,7 @@ function DR.LogPrune()
 	if not l then return end
 	for _, k in ipairs(MAPS) do prune(l[k]) end
 	for _, k in ipairs(LISTS) do trim(l[k], MAX_LINES[k]) end
+	pruneThanks(l.thanks)
 end
 
 W.OnLogin(function()
