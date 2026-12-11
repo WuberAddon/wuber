@@ -1225,7 +1225,7 @@ local function drawStayCard(v, y, stayText, tip)
 		sc.text:SetPoint("TOPLEFT", sc, "TOPLEFT", 14, -12)
 		sc.text:SetPoint("TOPRIGHT", sc, "TOPRIGHT", -14, -12)
 		sc.text:SetWidth(SLOT_W - 28)
-		D.WrapLines(sc.text, 5)
+		D.WrapLines(sc.text, 8)
 		v.stayCard = sc
 	end
 	v.stayCard.text:SetText(stayText)

@@ -92,6 +92,32 @@ function X.install(L, W)
 		end,
 	})
 
+	addAfter("console_waiting_room", {
+		id = "console_waiting_room_one",
+		side = "driver",
+		unfold = false,
+		title = "Driver console (Simple): waiting room with one rider looking",
+		run = function(w)
+			local r = base.run(w)
+			if r ~= true then return r end
+			local dr, d = w.Drive, w.Driver
+			if shotStub(w.db, "advanced", false) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(dr, "IsOpen", function() return true end)
+			shotStub(dr, "IsPaused", function() return false end)
+			shotStub(dr, "Sorted", function() return {} end)
+			shotStub(dr, "Crew", function() return {} end)
+			if type(w.Bounty) == "table" then
+				shotStub(w.Bounty, "Demand", function() return nil end)
+			end
+			if type(w.BusyZones) == "table" then
+				shotStub(w.BusyZones, "Summary", function() return { riders = 1, asking = 1, checking = 0, zones = {} } end)
+			end
+			shotStub(d, "AdvertPlan", function() return { text = "[Wuber] Summoning!" } end)
+			if type(d.RefreshNow) == "function" then d.RefreshNow() elseif type(d.Refresh) == "function" then d.Refresh(true) end
+			return true
+		end,
+	})
+
 	return added
 end
 

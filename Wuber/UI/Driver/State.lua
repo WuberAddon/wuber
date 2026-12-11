@@ -835,7 +835,7 @@ function D.StayLine(hasRiders)
 	if D.AdvertPlan and D.AdvertPlan() then
 		lines[#lines + 1] = W.L["Tap Advertise above to post in chat."]
 	end
-	return table.concat(lines, "\n")
+	return table.concat(lines, "\n\n")
 end
 
 ---------------------------------------------------------------------------
@@ -938,9 +938,6 @@ function D.ConsoleHasCard(v, t)
 		for _, sc in ipairs(v.scrollCards) do
 			if frameShown(sc) then return true end
 		end
-	end
-	if D.Role() ~= "helper" and #Queue() == 0 and D.StayLine and D.StayLine(false, t) ~= nil then
-		return true
 	end
 	return false
 end
