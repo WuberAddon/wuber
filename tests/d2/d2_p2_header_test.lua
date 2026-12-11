@@ -118,6 +118,7 @@ test("d2 p2: folded console with three riders: the page visibly goes on (the Cre
 	end
 	W.Char().wizard = true
 	W.db.holdTip = true
+	W.db.drive.stats.rides = 16
 	DR.SkipTarget = function() return cs[1], "cast" end
 	DR.Active = function() return true end
 	DR.RideCount = function(n) return n == "Dan Rider" and 2 or 0 end
