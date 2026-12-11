@@ -22,10 +22,9 @@ end
 
 test("rings list: the check code is two base-36 characters from one function, and changes with key, state and price", function()
 	local w, c, RL = codecWorld()
-	eq(RL.code("anita lift", "o", 5000), "vh", "a fixed vector")
-	eq(RL.code("anita lift", "o", 6000), "lq", "a fixed vector, other price")
-	eq(RL.code("anita lift", "b", 5000), "1c", "a fixed vector, other state")
-	eq(RL.code("bob test", "g", 0), "0n", "a fixed vector, a gone row")
+	eq(table.concat({ RL.code("anita lift", "o", 5000), RL.code("anita lift", "o", 6000), RL.code("anita lift", "b", 5000), RL.code("bob test", "g", 0), RL.code("anita lift", "o", 5000, "Ratchet"), RL.code("anita lift", "o", 5000, "Orgrimmar") }, ","), "vv,ym,kp,5b,5l,n4", "the fixed vectors (no place, then Ratchet and Orgrimmar)")
+	eq(RL.code("anita lift", "o", 5000, "ratchet!"), RL.code("anita lift", "o", 5000, "Ratchet"), "the place is compared by W.NormPlace")
+	eq(RL.code("anita lift", "o", 5000, nil), RL.code("anita lift", "o", 5000, ""), "no place is an empty place")
 	eq(RL.code("anita lift", "open", 5000), RL.code("anita lift", "o", 5000), "the state word and its letter give one code")
 	eq(RL.code("anita lift", "o", 5000.7), RL.code("anita lift", "o", 5000), "the price is whole copper")
 	local seen, n = {}, 0
@@ -36,7 +35,7 @@ test("rings list: the check code is two base-36 characters from one function, an
 	end
 	ok(n > 250, "400 rows spread over many codes (" .. n .. ")")
 	eq(#RL.codesOf({ { name = "Anita Lift", state = "o", price = 5000 }, { key = "bob test", state = "g", price = 0 } }), 2, "codesOf: one per row")
-	eq(RL.codesOf({ { name = "Anita Lift", state = "o", price = 5000 } })[1], "vh", "codesOf uses the same code")
+	eq(RL.codesOf({ { name = "Anita Lift", state = "o", price = 5000, place = "Ratchet" } })[1], RL.code("anita lift", "o", 5000, "Ratchet"), "codesOf uses the same code, with the place")
 	T.clean(w)
 end)
 
@@ -366,7 +365,7 @@ test("rings list lighthouse: a renewal sends only the rows she lacks; with every
 	for i = 1, 14 do rows[#rows + 1] = { name = dname(i), state = "open", price = 6000 + i * 100 } end
 	local function codesOf(from, to)
 		local list = {}
-		for i = from, to do list[#list + 1] = RL.code(c.W.Key(dname(i)), "open", 6000 + i * 100) end
+		for i = from, to do list[#list + 1] = RL.code(c.W.Key(dname(i)), "open", 6000 + i * 100, SPOT) end
 		return list
 	end
 	-- she holds the twelve freshest
@@ -537,7 +536,7 @@ test("rings list lighthouse: a second opinion: the rows she lacks and her codes 
 	local c, RL = lighthouse(w)
 	ring(w, c, 8)
 	w:advance(2)
-	local mine = RL.code(c.W.Key(dname(1)), "open", 6100)
+	local mine = RL.code(c.W.Key(dname(1)), "open", 6100, SPOT)
 	local codes = mine .. "zz" .. "yy"
 	ask(w, c, rname(1), SPOT, "s", codes)
 	w:advance(6)
@@ -560,7 +559,7 @@ test("rings list lighthouse: a second opinion: the rows she lacks and her codes 
 	eq(#listsTo(w, c, rname(1), "s"), 2, "after a minute again")
 	-- she holds everything and nothing is unknown: nothing to say
 	local all = {}
-	for i = 1, 8 do all[#all + 1] = RL.code(c.W.Key(dname(i)), "open", 6000 + i * 100) end
+	for i = 1, 8 do all[#all + 1] = RL.code(c.W.Key(dname(i)), "open", 6000 + i * 100, SPOT) end
 	w:advance(61)
 	ask(w, c, rname(3), SPOT, "s", table.concat(all))
 	w:advance(6)
@@ -625,7 +624,7 @@ test("rings list check: with lists on the ring check asks with fields 4-6 (place
 	eq(q1.q.ask, "d", "field 5 is d") eq(q1.q.place, "", "field 4: my ring is everybody: no place")
 	eq(#q1.q.list, 2, "field 6: the codes of the two rows I hold")
 	local RL = c1.W.Mod("Net.RingList")
-	ok(q1.q.codes[RL.code(c1.W.Key(dname(1)), "open", 6100)] and q1.q.codes[RL.code(c1.W.Key(dname(2)), "open", 6200)], "the right codes")
+	ok(q1.q.codes[RL.code(c1.W.Key(dname(1)), "open", 6100, SPOT)] and q1.q.codes[RL.code(c1.W.Key(dname(2)), "open", 6200, SPOT)], "the right codes")
 	eq(#q1.f, 6, "six fields: chan, emblem, vig, place, ask, codes")
 	T.clean(w1)
 	local w2, c2, q2 = checkFrom(R.on)
@@ -641,7 +640,7 @@ test("rings list check: I answer a member's check with my D and up to 6 first-ha
 	w:advance(2)
 	local function codes(list)
 		local out = {}
-		for _, i in ipairs(list) do out[#out + 1] = RL.code(c.W.Key(dname(i)), "open", 6000 + i * 100) end
+		for _, i in ipairs(list) do out[#out + 1] = RL.code(c.W.Key(dname(i)), "open", 6000 + i * 100, SPOT) end
 		return table.concat(out)
 	end
 	-- plant a provisional row at me: the first check of mine is answered by a member with a row about Zed Peer
@@ -1497,6 +1496,62 @@ test("rings list owed rows: what is owed is rebuilt when its message is built: a
 	T.clean(w)
 end)
 
+test("rings list lighthouse: a member who only moves to another place is news: told gone at the old place, with her new place at the new one and to everything; a renewal after a lost push repairs it", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	local X, Y = SPOT, "Orgrimmar"
+	for i = 1, 3 do member(w, c, dname(i), 6000 + i * 100, "open", X) w:advance(1) end
+	for i = 4, 5 do member(w, c, dname(i), 6000 + i * 100, "open", Y) w:advance(1) end
+	w:advance(2)
+	local mover = dname(2)
+	ask(w, c, rname(1), X, "l", "") ask(w, c, rname(2), Y, "l", "") ask(w, c, rname(3), "", "l", "")
+	w:advance(8)
+	local function lastRow(rider)
+		local last
+		for _, l in ipairs(listsTo(w, c, rname(rider))) do
+			for _, r in ipairs(l.m.rows) do if r.name == mover then last = r end end
+		end
+		return last
+	end
+	eq(lastRow(1) and lastRow(1).place, X, "the rider of X was given her at X")
+	eq(lastRow(2), nil, "the rider of Y was not")
+	eq(lastRow(3).place, X, "the rider of everything was given her at X")
+	local oldCodes = {}
+	for i = 1, 3 do oldCodes[#oldCodes + 1] = RL.code(c.W.Key(dname(i)), "open", 6000 + i * 100, X) end
+	local oldAll = table.concat(oldCodes) .. RL.code(c.W.Key(dname(4)), "open", 6400, Y) .. RL.code(c.W.Key(dname(5)), "open", 6500, Y)
+	member(w, c, mover, 6200, "open", Y) -- the same state, the same price: only her destination changed
+	w:advance(8)
+	local r1, r2, r3 = lastRow(1), lastRow(2), lastRow(3)
+	eq(r1.state, "g", "the rider of X is told she is gone") eq(r1.place, X, "at the place she was")
+	eq(r2 and r2.state, "o", "the rider of Y is given her row") eq(r2.place, Y, "at the new place")
+	eq(r3.state, "o", "the rider of everything is given her row") eq(r3.place, Y, "at the new place")
+	-- the pushes were lost: both renew with the codes of what they held before
+	local n1, n3 = #listsTo(w, c, rname(1)), #listsTo(w, c, rname(3))
+	w:advance(15)
+	ask(w, c, rname(1), X, "l", table.concat(oldCodes))
+	ask(w, c, rname(3), "", "l", oldAll)
+	w:advance(8)
+	ok(#listsTo(w, c, rname(1)) > n1, "a renewal that still holds her at X is answered") eq(lastRow(1).state, "g", "with the g row again")
+	ok(#listsTo(w, c, rname(3)) > n3, "a renewal that holds her at X is answered") eq(lastRow(3).place, Y, "with her row at Y")
+	T.clean(w)
+end)
+
+test("rings list lighthouse: a renewal that spells the place another way refreshes the same subscription", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	for i = 1, 3 do member(w, c, dname(i), 6000 + i * 100, "open", "Orgrimmar") w:advance(1) end
+	w:advance(2)
+	ask(w, c, rname(1), "Orgrimmar", "l", "")
+	w:advance(5)
+	ask(w, c, rname(1), "orgrimmar!", "l", "") -- inside the gap: only a refresh
+	w:advance(247) -- 252 s after the first question, 247 after the refresh
+	ok(RL.subscribed(c.W.Key(rname(1))), "still subscribed: the refresh counted")
+	eq(RL.subscribers(), 1, "one subscriber")
+	w:advance(10)
+	ok(not RL.subscribed(c.W.Key(rname(1))), "and gone 250 s after the refresh")
+	T.clean(w)
+end)
+
 test("rings list owed rows: a pulled row that bounced before its turn is not sent to a rider", function()
 	local w = T.newWorld({ seed = 5 })
 	local c, RL = lighthouse(w)
@@ -1538,8 +1593,8 @@ test("rings list check codes: the check carries the codes of my ring rows and of
 	local q = RL.parseQ({ "1", "", "", f[1], f[2], f[3] })
 	eq(q.ask, "d", "a check")
 	local want = {}
-	for _, m in ipairs(c.W.Mod("Net.Rings").members()) do want[RL.code(m.key, m.state, m.price)] = true end
-	for _, p in ipairs(RL.provisional()) do want[RL.code(p.key, p.state, p.price)] = true end
+	for _, m in ipairs(c.W.Mod("Net.Rings").members()) do want[RL.code(m.key, m.state, m.price, m.place)] = true end
+	for _, p in ipairs(RL.provisional()) do want[RL.code(p.key, p.state, p.price, p.place)] = true end
 	local n = 0
 	for code in pairs(want) do
 		n = n + 1
@@ -1559,17 +1614,22 @@ end)
 local TOWNS = { "Alpha Town", "Bravo Town", "Charlie Town", "Delta Town", "Echo Town", "Foxtrot Town", "Golf Town", "Hotel Town",
 	"India Town", "Juliet Town", "Kilo Town", "Lima Town", "Mike Town", "November Town", "Oscar Town" }
 
-test("rings list budget: 30 drivers over 15 places, 20 riders ask for everything in the same minute: all of them hold all 30 rows in time, never more than 30 whispers in a minute", function()
+-- nDrivers drivers over nPlaces places, nRiders riders ask for everything in the same minute (after the free first minute) and
+-- renew every 100 s with the codes of their 30 freshest rows (the most recently told). The ring keeps talking (a driver's word
+-- is stale after a while). Returns when every rider holds every row (nil when not within 900 s), the most whispers in any 60 s
+-- window, the rows sent to riders in all and how many of them were sent to a rider who already held them.
+local function spread(nDrivers, nPlaces, nRiders)
 	local w = T.newWorld({ seed = 5 })
 	local c, RL = lighthouse(w)
 	local RB = c.W.Mod("Net.RingBudget")
-	for i = 1, 30 do
-		member(w, c, dname(i), 6000 + i * 10, "open", TOWNS[(i - 1) % 15 + 1])
-		w:advance(0.5)
+	local function talk()
+		for i = 1, nDrivers do member(w, c, dname(i), 6000 + i * 10, "open", TOWNS[(i - 1) % nPlaces + 1]) end
 	end
+	talk()
 	w:advance(75) -- the free first minute after opening is over
-	local have, upto = {}, 0
-	for i = 1, 20 do have[rname(i):lower()] = { names = {}, codes = {}, n = 0 } end
+	talk()
+	local have, upto, seq, sent, again = {}, 0, 0, 0, 0
+	for i = 1, nRiders do have[rname(i):lower()] = { names = {}, at = {}, code = {}, n = 0 } end
 	local function absorb()
 		local list = w:messages("M", c.player.name, "WHISPER")
 		for idx = upto + 1, #list do
@@ -1579,49 +1639,48 @@ test("rings list budget: 30 drivers over 15 places, 20 riders ask for everything
 				local kind, _, f = c.W.Decode(e.text)
 				local m = kind == "M" and RL.parseM(f) or nil
 				for _, r in ipairs(m and m.rows or {}) do
-					if r.state ~= "g" and not h.names[r.name] then
-						h.names[r.name] = true
-						h.n = h.n + 1
+					if r.state ~= "g" then
+						seq = seq + 1
+						sent = sent + 1
+						if h.names[r.name] then again = again + 1 else h.names[r.name] = true h.n = h.n + 1 end
+						h.at[r.key], h.code[r.key] = seq, RL.code(r.key, r.state, r.price, r.place)
 					end
-					if r.state ~= "g" then h.codes[r.key] = RL.code(r.key, r.state, r.price) end
 				end
 			end
 		end
 		upto = #list
 	end
 	local function codesOfRider(i)
+		local h, keys = have[rname(i):lower()], {}
+		for key in pairs(h.at) do keys[#keys + 1] = key end
+		table.sort(keys, function(a, b) return h.at[a] > h.at[b] end)
 		local out = {}
-		for _, code in pairs(have[rname(i):lower()].codes) do out[#out + 1] = code end
-		table.sort(out)
-		return table.concat(out, ""):sub(1, 60)
+		for j = 1, math.min(30, #keys) do out[j] = h.code[keys[j]] end
+		return table.concat(out)
 	end
 	local t0 = w.time
-	for i = 1, 20 do
+	for i = 1, nRiders do
 		ask(w, c, rname(i), "", "l", "")
 		w:advance(0.5)
 	end
 	local fullAt
 	local renew = t0 + 100 -- a rider renews at 100 s: her subscription lasts 250 s, so one lost renewal is survived
-	for step = 1, 160 do
+	for step = 1, 180 do
 		w:advance(5)
 		absorb()
+		if step % 8 == 0 then talk() end
 		if w.time >= renew then
 			renew = renew + 100
-			for i = 1, 20 do ask(w, c, rname(i), "", "l", codesOfRider(i)) end
+			for i = 1, nRiders do ask(w, c, rname(i), "", "l", codesOfRider(i)) end
 		end
 		local all = true
-		for i = 1, 20 do
-			if have[rname(i):lower()].n < 30 then all = false break end
+		for i = 1, nRiders do
+			if have[rname(i):lower()].n < nDrivers then all = false break end
 		end
 		if all then fullAt = w.time - t0 break end
 	end
 	local dist = {}
-	for i = 1, 20 do dist[#dist + 1] = have[rname(i):lower()].n end
-	local held = table.concat(dist, " ")
-	ok(fullAt, "every rider holds all 30 rows: " .. held .. " at " .. (w.time - t0) .. " s")
-	-- the floor is 20 riders x (my D + 2 first messages + 3 more of 6 rows) = 120 whispers at 30 a minute = 240 s; measured 365 s
-	-- with renewals every 100 s (the renewals' own answers cost whispers too). With renewals every 60 s it does not finish in 10 minutes.
-	ok(fullAt and fullAt <= 420, "all 20 riders hold all 30 rows within 420 s (" .. tostring(fullAt) .. ")")
+	for i = 1, nRiders do dist[#dist + 1] = have[rname(i):lower()].n end
 	local ride = { R = true, A = true, N = true, C = true, S = true, T = true, P = true, B = true, G = true, V = true, L = true, Y = true, J = true }
 	local times = {}
 	for _, e in ipairs(w.addonLog) do
@@ -1638,7 +1697,28 @@ test("rings list budget: 30 drivers over 15 places, 20 riders ask for everything
 			worst = math.max(worst, n)
 		end
 	end
-	ok(worst <= 30, "in no 60 s window more than 30: " .. worst)
-	eq(RB.stats().dropped, 0, "nothing was dropped")
+	local dropped = RB.stats().dropped
 	T.clean(w)
+	return { fullAt = fullAt, worst = worst, sent = sent, again = again, held = table.concat(dist, " "), dropped = dropped }
+end
+
+test("rings list budget: 30 drivers over 15 places, 20 riders ask for everything in the same minute: all of them hold all 30 rows in time, never more than 30 whispers in a minute", function()
+	local r = spread(30, 15, 20)
+	ok(r.fullAt, "every rider holds all 30 rows: " .. r.held)
+	-- the floor is 20 riders x (my D + 2 first messages + 3 more of 6 rows) = 120 whispers at 30 a minute = 240 s
+	ok(r.fullAt and r.fullAt <= 420, "all 20 riders hold all 30 rows within 420 s (" .. tostring(r.fullAt) .. ")")
+	ok(r.worst <= 30, "in no 60 s window more than 30: " .. r.worst)
+	eq(r.dropped, 0, "nothing was dropped")
+end)
+
+-- A ring is "everybody" up to 39 members (at 40 it narrows to my place, Net.Rings K.RING_MAX), so 39 is the biggest list.
+test("rings list budget: a ring of 39 (more rows than the 30 codes a rider can send), 20 riders: never more than 30 a minute, every rider holds all 39, no row is sent twice to the same rider", function()
+	local r = spread(39, 13, 20)
+	ok(r.fullAt, "every rider holds all 39 rows: " .. r.held)
+	-- the floor is 20 x (my D + 2 + 4 messages of 6 rows) = 140 whispers = 280 s; measured 495 s
+	ok(r.fullAt and r.fullAt <= 560, "all 20 riders hold all 39 rows within 560 s (" .. tostring(r.fullAt) .. ")")
+	ok(r.worst <= 30, "in no 60 s window more than 30: " .. r.worst)
+	eq(r.dropped, 0, "nothing was dropped")
+	eq(r.sent, 39 * 20, "each row went to each rider once")
+	eq(r.again, 0, "no row was sent to a rider who held it")
 end)
