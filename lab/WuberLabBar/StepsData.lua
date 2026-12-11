@@ -33,6 +33,12 @@ WuberLabBarSteps = {
 		{ k = "s", n = 71, t = "Open Settings: the Realm type row shows the realm type Wuber uses for this character. Only if it says Not known: choose yours, and the Ride tab lists drivers from your own world." },
 		{ k = "h", t = "Your Wuber Helper" },
 		-- [07h]
+		{ k = "h", t = "Leylines (finding drivers)" },
+		-- [leylines]
+		{ k = "s", n = 81, t = "Needs two accounts on this build (three if you can), in the same city, not grouped and not in one guild. On EVERY account type /lab leylines on (this window only; a /reload turns it off)." },
+		{ k = "s", n = 82, t = "Account 1: open as a driver at any place. Account 2: open Wuber as a rider within a minute. The rider sees account 1, and no \"blocked from an action\" pop-up shows on either window." },
+		{ k = "s", n = 83, t = "If you have a third account: open it as a driver at the SAME place as account 1. Within about two minutes the rider on account 2 sees both drivers." },
+		{ k = "s", n = 84, t = "Leave every window as it is for 10 minutes. Then: the rider still sees the driver(s); no window shows a disconnect, a \"too many messages\" line or any other chat warning. Take a screenshot of each window's chat." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so WoW saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },
