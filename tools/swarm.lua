@@ -9,6 +9,7 @@
 --   --founder [off: one more player, a creator character, open all run]  --famous S [0.9]  --warlocks S [0.25]
 --   --addon-dir <folder that holds Wuber.toc>  the code under test [this checkout's Wuber folder]
 --   --old-dir <folder> --old-share S [0]  that share of the players load the addon from the old folder (mixed versions)
+--   --old-as-built                        the old folder runs with its own switches (a release with Leylines on), floor lowered as for the new
 --   --rings on|off|lists [off]  load the others with W.RINGS_ON = true (lists: and W.RINGS_LISTS_ON = true; off: both false); harmless on code
 --   without the switches.  --set NAME=VALUE (repeatable)  any other switch: W.NAME = VALUE at the end of Core/Base.lua
 --   --want S [0.5]  with --rings: this share of the riders look for their own place (RingRider.want), the rest for everything
@@ -65,6 +66,7 @@ do
 		elseif a == "--addon-dir" then o.addonDir = (value():gsub("\\", "/"):gsub("/+$", ""))
 		elseif a == "--old-dir" then o.oldDir = (value():gsub("\\", "/"):gsub("/+$", ""))
 		elseif a == "--old-share" then o.oldShare = num(a)
+		elseif a == "--old-as-built" then o.oldAsBuilt = true -- the old folder's own switches (a release that has Leylines on), not forced off
 		elseif a == "--rings" then
 			local v = value()
 			if v ~= "on" and v ~= "off" and v ~= "lists" then io.stderr:write("swarm: --rings is on, off or lists\n") os.exit(2) end
