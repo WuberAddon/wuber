@@ -167,7 +167,9 @@ local function compute(b)
 				if d.ver and W.VerAtLeast(d.ver, K.MIN_VER) then
 					updated[#updated + 1] = d
 				elseif W.SamePlace(d.dest, mine) then
-					olds[#olds + 1] = d
+					-- (an older version who posted on the channel lately hears my D and my X there: no whisper to her)
+					local heardOn = B.fb.chanHeard[d.key]
+					if not (heardOn and t - heardOn < B.NETK.CHANNEL_FRESH) then olds[#olds + 1] = d end
 				end
 			end
 		end, t, B.fb)
@@ -425,7 +427,13 @@ local function step(b, signature, beaconArgs)
 		pcall(W.WhisperRound, "full")
 	end
 	-- tell the targets who do not yet hold my D of this signature: all of them after a change, the new ones at any time
-	local sig = signature(b)
+	-- (a change of my queue alone is not news to my ring: no member needs it, and every ride request would otherwise cost a D to each of
+	-- up to 40 targets. The queue is left out of the signature here only; today's push keeps its own, and my next D carries the queue as it is)
+	local queue = b.queue
+	b.queue = nil
+	local okSig, sig = pcall(signature, b)
+	b.queue = queue
+	if not okSig then error(sig, 0) end
 	local changed = sig ~= S.sig
 	if changed then S.sig, S.sigAt = sig, t end
 	noteTold(ring)
