@@ -40,12 +40,12 @@ NETK.DRIVER_TTL_WHISPER = 660 -- whisper/guild/group drivers stay listed past on
 NETK.PRICE_GRACE_WHISPER = 360 -- how long a whispered price counts; not tied to how long a driver is listed
 
 local function driverTTL(d)
-	if W.RINGS_ON then local t = W.Mod("Net.Rings").ttl(d) if t then return t end end -- rings
 	return (d and d.via ~= nil and d.via ~= "CHANNEL") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
 end
 
 -- Drops drivers not heard from for 150 s (and 660 s since whisperAt when heard by whisper). Fires "DRIVERS" if any went.
 function W.ExpireDrivers()
+	if W.RINGS_ON then return W.Mod("Net.Rings").expire() end -- rings
 	local t, gone = now(), false
 	for key, d in pairs(W.drivers) do
 		if t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER) then
