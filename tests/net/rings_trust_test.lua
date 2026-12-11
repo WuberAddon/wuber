@@ -11,6 +11,10 @@ local R = dofile(T.dir .. "/lib/rings.lua")(T)
 
 local SPOT = "Ratchet"
 
+-- The random draws of a run differ between platforms (the hosted runners draw other numbers than a Windows PC), so a test must
+-- not depend on one of them: WUBER_LIST_SEED=n runs the whole file with another seed (a sweep before a push).
+local SEED = tonumber(os.getenv("WUBER_LIST_SEED")) or 5
+
 local function alpha(i)
 	local s = ""
 	repeat
@@ -189,7 +193,7 @@ end
 ---------------------------------------------------------------------------
 
 test("rings trust strikes: six strikes distrust an informant only when at least four in five of the rows I checked were dead; an answer costs nothing; the guard is never asked", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	local G = c.W.Mod("Net.RingGuard")
 	local row = { key = "x y", name = "X Y", state = "o", price = 6000 }
@@ -231,7 +235,7 @@ test("rings trust strikes: six strikes distrust an informant only when at least 
 end)
 
 test("rings trust strikes: a driver who answers every check of hers with invented names is distrusted after six, each name checked once by the asker's own whisper, nobody else asked", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	RL.K.PROV_CHECK_AFTER = 5 -- (the 45 s of the list part is its own test; here the checks come quicker)
 	local liar = dname(1)
@@ -272,7 +276,7 @@ test("rings trust strikes: a driver who answers every check of hers with invente
 end)
 
 test("rings trust strikes: a check whisper that never left (the outbox replaced or refused it) is no check: no row marked checked, no strike for the informant", function()
-	local w = T.newWorld({ seed = 6 })
+	local w = T.newWorld({ seed = SEED + 1 })
 	local c, RL, TR = lighthouse(w)
 	RL.K.PROV_CHECK_AFTER = 5
 	local RB = c.W.Mod("Net.RingBudget")
@@ -307,7 +311,7 @@ test("rings trust strikes: a check whisper that never left (the outbox replaced 
 end)
 
 test("rings trust strikes: three real drivers and a liar: only the one who was asked ever whispers an invented name, once", function()
-	local w = T.newWorld({ seed = 9 })
+	local w = T.newWorld({ seed = SEED + 4 })
 	local names = { T.BOB, T.ANA, T.BEA }
 	local cs = {}
 	for i, n in ipairs(names) do cs[i] = lighthouse(w, n) end
@@ -358,7 +362,7 @@ test("rings trust strikes: three real drivers and a liar: only the one who was a
 end)
 
 test("rings trust strikes: an honest informant whose row closed between her word and my check gets one strike and is not distrusted; what the strikes mean for honest drivers is in the note", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	RL.K.PROV_CHECK_AFTER = 5
 	local inf = dname(1)
@@ -393,7 +397,7 @@ end)
 -- A ring of the informants I1 and I2 (who say "gone"), the target T (alive: she answers my plain Q with her D unless held
 -- back), and one more driver. The informants answer my ring checks with a g row about T when their turn says so.
 local function goneWorld(opts)
-	local w = T.newWorld({ seed = opts.seed or 5 })
+	local w = T.newWorld({ seed = opts.seed or SEED })
 	local c, RL, TR = lighthouse(w)
 	local I1, I2, TG, X = dname(1), dname(2), dname(3), dname(4)
 	for i, n in ipairs({ I1, I2, TG, X }) do member(w, c, n, 6000 + i * 100) end
@@ -443,7 +447,8 @@ test("rings trust gone: two different drivers say it before the check finished: 
 	-- the first voice
 	run(w, 90, tick, function() return state.said[n.I1] ~= nil end)
 	ok(state.said[n.I1], "the first voice spoke")
-	run(w, 60, tick, function() return plainQs(w, c, n.T) >= 1 end)
+	-- (a ring question that went to her just before the report keeps mine away for Q_GAP: the check goes within a Q_GAP and a gap)
+	run(w, 100, tick, function() return plainQs(w, c, n.T) >= 1 end)
 	eq(TR.stats().suspicions, 1, "one suspicion open")
 	ok(c.W.drivers[key], "one voice removes nobody")
 	eq(plainQs(w, c, n.T), 1, "my own whisper to her went (she does not answer)")
@@ -465,7 +470,7 @@ test("rings trust gone: two different drivers say it before the check finished: 
 	-- the liar who repeats
 	state.said = {}
 	state.says[n.I2] = false
-	run(w, 240, tick, function() return ignored(c, n.I1) end)
+	run(w, 600, tick, function() return ignored(c, n.I1) end) -- (her next turn in the ring's rotation and my check's Q_GAP depend on the draws)
 	ok(ignored(c, n.I1), "she said it again about a live driver: distrusted (two false reports, both false)")
 	eq(TR.stats().falseGone[c.W.Key(n.I1)], 2, "two of her reports were false")
 	ok(not ignored(c, n.I2), "the other voice has one strike only")
@@ -510,7 +515,7 @@ test("rings trust gone: when my own whisper to her bounces she is gone, and the 
 	eq(TR.stats().confirmed, 1, "one report confirmed")
 	T.clean(w)
 	-- the queue: many "gone" voices at once never hold more than 8 waiting, and the whispers go out one every few seconds
-	local w2 = T.newWorld({ seed = 6 })
+	local w2 = T.newWorld({ seed = SEED + 1 })
 	local c2, RL2, TR2 = lighthouse(w2)
 	local I = dname(1)
 	member(w2, c2, I, 6100)
@@ -534,7 +539,7 @@ test("rings trust gone: when my own whisper to her bounces she is gone, and the 
 end)
 
 test("rings trust gone: a suspicion older than 150 s is forgotten: a second voice after that is a first voice again; a g row about a driver I do not hold is nothing", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	c.W.Mod("Net.Rings").K.SILENT_MIN = 600 -- (her row stays listed without a word from her for the whole test)
 	local I1, I2, T1 = dname(1), dname(2), dname(3)
@@ -559,7 +564,7 @@ test("rings trust gone: a suspicion older than 150 s is forgotten: a second voic
 end)
 
 test("rings trust gone: the same voice twice is one voice, and the voice of a driver who was ignored meanwhile counts for nothing", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	ring(w, c, 4)
 	local function k(i) return c.W.Key(dname(i)) end
@@ -581,7 +586,7 @@ test("rings trust gone: the same voice twice is one voice, and the voice of a dr
 end)
 
 test("rings trust gone: two false reports among eight checked are not enough to distrust a reporter; the share counts the reports that were true", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	local I1 = dname(1)
 	member(w, c, I1, 6100)
@@ -612,7 +617,7 @@ end)
 ---------------------------------------------------------------------------
 
 test("rings trust hearsay: three drivers: a row a driver was told is not in an M to another driver, a K, her ring, and removes no first-hand row", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	RL.K.PROV_CHECK_AFTER = 100000 -- the row stays provisional the whole time
 	ring(w, c, 3)
@@ -662,7 +667,7 @@ local LH, LH2, SO = "Lig Housea", "Lig Houseb", "Sec Opinion"
 
 -- The rider: lists on, cut off from the channel, knows only the named bot; her window is open and she wants Ratchet.
 local function riderWorld(seed, known)
-	local w = T.newWorld({ seed = seed })
+	local w = T.newWorld({ seed = seed + SEED - 5 })
 	local r = R.rider(w, T.TESTCHAR, { rewrite = R.onLists })
 	w:splitChannel(r, "lonely")
 	if r.W.RINGS_ON then r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION end
@@ -941,7 +946,7 @@ end)
 ---------------------------------------------------------------------------
 
 test("rings trust audit: the second opinion says rehome when it knew three open drivers the home hid from a short list, or three of the home's rows are unknown to it", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	eq(TR.marked("home one"), false, "nobody is marked at the start")
 	eq(TR.audit("home one", "second a", 3, 0, 8), "rehome", "three hidden open drivers, a list of 8 (not full)")
@@ -973,7 +978,7 @@ test("rings trust audit: the second opinion says rehome when it knew three open 
 end)
 
 test("rings trust told rows: none from an ignored sender, at most 6 to a message, at most 40 live from one sender; they die after 150 s", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	local G = c.W.Mod("Net.RingGuard")
 	local function row(i) return { name = pname(i), key = c.W.Key(pname(i)), state = "o", price = 6000, mark = 0 } end
@@ -1013,7 +1018,7 @@ end)
 ---------------------------------------------------------------------------
 
 test("rings trust fall-back: malformed lists from three different senders inside 600 s switch the lists off for the session; one sender cannot: today's questions go on, no error", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	local G = c.W.Mod("Net.RingGuard")
 	local bad = "Nobody:o:6000:5:1" -- not a name to whisper: a malformed row
@@ -1069,7 +1074,7 @@ test("rings trust fall-back: malformed lists from three different senders inside
 end)
 
 test("rings trust fall-back: an M that is garbage never raises an error, and a driver answering with the right fields still counts once per message", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	ring(w, c, 2)
 	math.randomseed(77)
@@ -1090,13 +1095,13 @@ end)
 ---------------------------------------------------------------------------
 
 test("rings trust unasked: an M of every kind (f, c, s, d) that nobody asked for changes nothing at a driver or at a rider", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	ring(w, c, 3)
 	local r = R.rider(w, T.TESTCHAR, { rewrite = R.onLists })
 	w:splitChannel(r, "rider copy")
 	T.settle(w)
-	bot(w, dname(1)) bot(w, "Zed Peer") bot(w, "Nonmember Peer")
+	bot(w, dname(1)) bot(w, "Zed Peer") bot(w, "Nonmember Peer") bot(w, "Quiet Stranger")
 	local function snapshot(cl)
 		local keys = {}
 		for k, d in pairs(cl.W.drivers) do keys[#keys + 1] = k .. "=" .. tostring(d.price) .. tostring(d.state) end
@@ -1104,12 +1109,14 @@ test("rings trust unasked: an M of every kind (f, c, s, d) that nobody asked for
 		return table.concat(keys, ",")
 	end
 	local beforeC, beforeR = snapshot(c), snapshot(r)
-	for _, q in ipairs(qsFrom(w, c)) do ok(not q.q, "(no check of mine has gone yet: nothing was asked)") end
+	-- (a ring upkeep question or an ordinary round may have gone to somebody by now: that is not a check of an unasked name)
+	for _, q in ipairs(qsFrom(w, c)) do ok(q.to:lower() ~= "zed peer" and q.to:lower() ~= "nonmember peer", "(nobody has asked about the names of the unasked lists yet)") end
 	local sentC, sentR = #w.addonLog, #w.addonLog
 	for _, what in ipairs({ "f", "c", "s", "d" }) do
 		local text = mText(c, what, SPOT, { mrow("Zed Peer", "open", 6500, 4, 1), mrow(dname(1), "gone", 0, 4, 1) }, what == "s" and { "aa" } or nil)
-		w:inject(dname(1), text, "WHISPER", c)
-		w:inject(dname(1), text, "WHISPER", r)
+		-- (from a name nobody has asked: a ring member may really have been asked by the ring upkeep, and then her M is an answer)
+		w:inject("Quiet Stranger", text, "WHISPER", c)
+		w:inject("Quiet Stranger", text, "WHISPER", r)
 		w:inject(rname(1), text, "WHISPER", c) -- from a rider too
 	end
 	w:advance(3)
@@ -1130,7 +1137,7 @@ end)
 ---------------------------------------------------------------------------
 
 test("rings trust: the stats are plain numbers, the module saves nothing and prints nothing", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL, TR = lighthouse(w)
 	local s = TR.stats()
 	for _, k in ipairs({ "strikes", "distrusted", "suspicions", "twoVoices", "listsOff", "homesMarked", "queued", "checksSent", "confirmed", "falseGone", "told" }) do
@@ -1151,7 +1158,7 @@ end)
 
 test("rings trust switches: with the first switch only or none, nothing of it happens: no strike, no suspicion, no list switch-off, and the stripped addon's traffic is the same", function()
 	for _, rewrite in ipairs({ R.on, R.keep }) do
-		local w = T.newWorld({ seed = 5 })
+		local w = T.newWorld({ seed = SEED })
 		local c = R.driver(w, T.BOB, { netOnly = true, rewrite = rewrite, spot = SPOT })
 		w:splitChannel(c, "copy")
 		if c.W.RINGS_ON then c.W.Mod("Net.Rings").K.MIN_VER = c.W.VERSION end

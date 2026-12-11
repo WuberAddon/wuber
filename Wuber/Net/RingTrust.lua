@@ -258,6 +258,7 @@ local function sendCheck(s, t)
 	if q and t - q < NETK.Q_GAP then return false end
 	local D = W.Mod("Net.Discovery")
 	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
+	local prevAt, prevAddr = fb.qAt[s.key], fb.qAddr[s.key]
 	fb.qAt[s.key], fb.qAddr[s.key] = t, s.addr
 	fb.qSent[#fb.qSent + 1] = t
 	s.sending = true
@@ -270,6 +271,11 @@ local function sendCheck(s, t)
 		if outcome == "sent" then
 			s.sentAt = now()
 		else
+			-- nothing went out: the booking (which keeps every other question to her away for Q_GAP) is undone
+			if fb.qAt[s.key] == t then fb.qAt[s.key], fb.qAddr[s.key] = prevAt, prevAddr end
+			for i = #fb.qSent, 1, -1 do
+				if fb.qSent[i] == t then table.remove(fb.qSent, i) break end
+			end
 			local queued = false
 			for _, k in ipairs(S.queue) do if k == s.key then queued = true end end
 			if not queued and S.suspects[s.key] == s and #S.queue < K.VERIFY_QUEUE then S.queue[#S.queue + 1] = s.key end

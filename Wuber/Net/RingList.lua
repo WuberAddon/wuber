@@ -979,12 +979,21 @@ function Mod.provSlot(t)
 	-- (replaced by an answer to the same key, dropped, refused, cancelled) puts the row back to be checked later: an unsent
 	-- whisper is no check and its silence is no strike
 	best.waiting, S.provSkip = true, true
+	local prevAt, prevAddr = fb.qAt[best.key], fb.qAddr[best.key]
 	fb.qAt[best.key], fb.qAddr[best.key] = t, best.name
 	fb.qSent[#fb.qSent + 1] = t
 	local row = best
 	local staged = stage("check", best.key, "", best.name, "Q", function() return rings().qArgs() end, function(outcome)
 		row.waiting = nil
-		if outcome == "sent" then row.checked = true end
+		if outcome == "sent" then
+			row.checked = true
+		else
+			-- nothing went out: the booking is undone, so the row is asked at the next free slot
+			if fb.qAt[row.key] == t then fb.qAt[row.key], fb.qAddr[row.key] = prevAt, prevAddr end
+			for i = #fb.qSent, 1, -1 do
+				if fb.qSent[i] == t then table.remove(fb.qSent, i) break end
+			end
+		end
 	end)
 	if not staged then row.waiting = nil end
 	return true
