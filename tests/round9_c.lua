@@ -538,7 +538,8 @@ test("r9 c review: unfolded, open, nobody waiting: the side pane gives the whisp
 	ok(W.Driver.Wide("console"), "unfolded")
 	local word = W.Driver.WhisperWord()
 	ok(word and word ~= "", "a whisper word: " .. tostring(word))
-	ok(hasText(a, "Whisper word: " .. word .. " · or the Wuber app"), "the left card says how to ask: " .. table.concat(vis(a), " | "))
+	ok(hasText(a, "whisper word: " .. word), "the status line gives the whisper word: " .. table.concat(vis(a), " | "))
+	ok(hasText(a, "It can take a while. That is normal."), "the left card shows the waiting room: " .. table.concat(vis(a), " | "))
 	T.clean(w)
 end)
 

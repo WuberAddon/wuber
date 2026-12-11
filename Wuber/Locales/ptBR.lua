@@ -4224,6 +4224,11 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Conhe
 -- L["%s needs a clicker."] = "%s needs a clicker."
 -- L["Click to help"] = "Click to help"
 
+-- [02b] waiting room (translated in 08t)
+-- L["%d rider looked in the last %d minutes"] = "%d rider looked in the last %d minutes"
+-- L["%d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
+-- L["Tap Advertise above to post in chat."] = "Tap Advertise above to post in chat."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"

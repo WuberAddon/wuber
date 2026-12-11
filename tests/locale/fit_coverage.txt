@@ -35,9 +35,11 @@ drawn	%d player
 drawn	%d raiders want a summon
 drawn	%d ride
 drawn	%d rider asked for a summon in the last 10 minutes
+drawn	%d rider looked in the last %d minutes
 drawn	%d riders
 drawn	%d riders asked
 drawn	%d riders asked for a summon in the last 10 minutes
+drawn	%d riders looked in the last %d minutes
 drawn	%d riders want %s
 drawn	%d rides
 drawn	%d sec
@@ -574,6 +576,7 @@ drawn	Summons
 drawn	Take down
 drawn	Take off the list
 drawn	Taking turns
+drawn	Tap Advertise above to post in chat.
 drawn	Tap a square for its numbers.
 drawn	Tell %s
 drawn	Tell a Warlock
