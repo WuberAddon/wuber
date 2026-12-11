@@ -58,6 +58,7 @@ local K = {
 	PROV_MAX = 60,        -- provisional rows held
 	PROV_PER_SENDER = 6,  -- ... from one informant
 	PROV_LIFE = 180,      -- ... and how long one lives unchecked
+	BUSY_NO_LIST = true,  -- a busy or paused driver turns a new list asker away like a full lighthouse (a K, no subscription); subscribers are still served
 	NAMES_MAX = 3,        -- names in the K a full or other-place lighthouse gives
 	MAX_ROWS = 6,         -- rows in one M
 	MAX_BYTES = 250,      -- bytes of one M
@@ -373,6 +374,11 @@ local function now() return B().now() end
 local function rings() return W.Mod("Net.Rings") end
 local function myKey() return B().myKey() end
 local function openDriver() return W.BeaconFor and W.BeaconFor(nil) or nil end
+-- my own state is busy or paused (a driver who is not "open")
+local function notOpen()
+	local b = openDriver()
+	return b ~= nil and b.state ~= "open"
+end
 
 local function hidden(key)
 	return W.IsHidden and W.IsHidden(key) or false
@@ -660,7 +666,7 @@ local function lighthouse(addr, name, key, q, t)
 		stageNames(key, addr, namesOf(heldRows(q.place, key, false)))
 		return "turned away"
 	end
-	if not sub and S.nSubs >= K.SUBS_MAX then
+	if not sub and (S.nSubs >= K.SUBS_MAX or (K.BUSY_NO_LIST and notOpen())) then
 		stageNames(key, addr, namesOf(sortRows(ringRows(filter, key))))
 		return "turned away"
 	end
