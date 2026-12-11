@@ -67,6 +67,8 @@ local K = {
 	SECOND_WINDOW = 3,             -- the second opinion may come in two M: judged this long after the first
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
 	SOLE_KEEP = 150,               -- a row only the home vouches for, and the second driver does not know, lives this long
+	REHOME_DROP = true,            -- a home the second opinion caught: the rows only she vouches for go at once (not TOLD_KEEP later)
+	SECOND_KEEP = 0,               -- rows only the second opinion vouches for live this long after her answer (0: while she is the second)
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
 	TOLD_MAX = 60,                 -- told rows held at most
@@ -288,7 +290,7 @@ local L = {
 	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0 }, errors = 0, notTaken = 0 },
+		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0 }, errors = 0, notTaken = 0 },
 	lastError = nil,
 }
 
@@ -438,7 +440,12 @@ end
 -- Is this informant still my home or second opinion, or lost less than TOLD_KEEP ago?
 local function vouching(v, t)
 	local h = L.home
-	if h and (h.key == v or h.secondKey == v) then return true end
+	if h and h.key == v then return true end
+	if h and h.secondKey == v then
+		local s = L.second
+		if K.SECOND_KEEP <= 0 or not (s and s.gotAt) or t - s.gotAt < K.SECOND_KEEP then return true end
+		return false
+	end
 	local at = L.lost[v]
 	return at ~= nil and t - at < K.TOLD_KEEP
 end
@@ -876,7 +883,18 @@ local function auditSecond(t)
 	if trust("audit", h.key, s.key, s.added or 0, flagged, given, mine) == "rehome" then
 		L.tried[h.key] = t + K.RETRY_SAME
 		L.st.rehomed = L.st.rehomed + 1
+		local caught = h.key
 		loseHome(t)
+		if K.REHOME_DROP then
+			-- her word is what the second opinion caught: what only she vouches for goes now, and she vouches for nothing more
+			L.lost[caught] = nil
+			for rk, meta in pairs(L.told) do
+				if meta.vouchers[caught] then
+					meta.vouchers[caught] = nil
+					if next(meta.vouchers) == nil then dropTold(rk, "rehome") end
+				end
+			end
+		end
 	end
 end
 
@@ -1082,7 +1100,7 @@ function Mod.listStats()
 	local s = L.st
 	return { questions = { l = s.l, s = s.s }, failures = s.failures, fails = L.fails, nextAt = L.nextAt,
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
-		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open },
+		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open, rehome = s.dropped.rehome },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
 		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, home = Mod.home() }
 end
