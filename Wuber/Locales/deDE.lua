@@ -4171,6 +4171,21 @@ L["Open the Drive tab to see how selling summons works."] = "Öffne den Tab Fahr
 L["Tell a Warlock"] = "Einem Hexenmeister erzählen"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Sendet eine Zeile im Gilden- oder Gruppenchat und fragt, ob jemand einen Hexenmeister kennt, der fahren möchte."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kennst du einen Hexenmeister? Wuber sucht Beschwörungsfahrer auf diesem Realm."
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
+
+-- [05a] TODO: translate
+-- L["You have clicked %d portal."] = "You have clicked %d portal."
+-- L["You have clicked %d portals."] = "You have clicked %d portals."
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
@@ -4332,7 +4347,6 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kenns
 -- L["tells the price, "] = "nennt den Preis, "
 -- L["the summoning spell"] = "der Beschwörungszauber"
 -- L["would cost "] = "würde kosten "
-
 
 
 

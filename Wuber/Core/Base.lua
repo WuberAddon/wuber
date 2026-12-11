@@ -5,7 +5,7 @@
 -- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
 --   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.MIN_PRICE,
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.OnFounderRuleset, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
---   W.IsSeed, W.PIONEERS, W.PioneerKind, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
+--   W.IsSeed, W.PIONEERS, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced
 -- Internals: (none)
 -- Uses: (none)
@@ -295,6 +295,8 @@ end
 -- (W.Ruleset() nil) does the player's own character count on any list. Empty lists:
 -- nothing shows anywhere. The founders' look (W.IsCreator) is separate and wins where both apply.
 W.PIONEERS = { riders = {}, drivers = {} }
+W.PIONEER_PLACES = 100
+W.PIONEER_LEFT = 100
 
 local pCache = nil
 
@@ -513,6 +515,7 @@ W.CHAR_DEFAULTS = {
 	shiftEndsAt = 0,        -- 2.6.3 part-time clock: wall-clock time() when the timed shift ends (0 = none)
 	raidCardDay = "",       -- 2.6.3 raid end card: server day ("%Y%m%d") the card last showed
 	forYouDismissed = {},   -- 2.6.3 05a: { ["kind:place"] = "YYYYMMDD" } hidden until next server day
+	pioneerRaceHidden = false, -- 2.6.4 04a: true once the driver clicks close on the Pioneer race line
 }
 
 local function fill(db, defaults)
