@@ -138,3 +138,56 @@ test("06c: thank-yous kept: Earnings shows Thank-yous card in Simple and Advance
 
 	T.clean(w)
 end)
+
+test("06c: thank-yous kept: HearThank keeps thank-yous naming summon/ride while rejecting requests", function()
+	local w, d, W, DR = mkDriver()
+	W.Fire("DRIVE_PAID", "Dan", 5000, 0, W.myKey, true, "t", 5000)
+
+	eq(DR.HearThank("thanks for the summon!", "Dan"), true, "thanks for the summon! kept")
+	eq(DR.HearThank("fast summon!", "Dan"), true, "fast summon! kept")
+	eq(DR.HearThank("ty for the ride!", "Dan"), true, "ty for the ride! kept")
+
+	eq(DR.HearThank("can I get a summon?", "Dan"), false, "question request rejected")
+	eq(DR.HearThank("summon to Org please, thanks", "Dan"), false, "request with trailing thanks rejected")
+	eq(DR.HearThank("wtb summon", "Dan"), false, "wtb request rejected")
+
+	eq(#DR.RecentThanks(5), 3, "only the three thank-yous were saved")
+	T.clean(w)
+end)
+
+test("06c: thank-yous kept: Simple mode applies More-below strip when 5 wrapped thank-yous overflow", function()
+	local w, d, W, DR = mkDriver()
+	W.SetAdvanced(false)
+	T.openDrive(d)
+	W.UI.ShowDrive("earnings")
+	local e = W.UI.drive.screens.earnings
+	local D = W.Driver
+	local origOwnCut = D.OwnCutRows
+	D.OwnCutRows = function()
+		return {
+			{ key = W.myKey, name = "Anita", casts = 0, clicks = 5, owes = 0, gets = 5000 },
+			{ key = "clicker2", name = "Bob", casts = 0, clicks = 3, owes = 0, gets = 3000 },
+			{ key = "clicker3", name = "Carl", casts = 2, clicks = 0, owes = 2000, gets = 0 },
+			{ key = "clicker4", name = "Dana", casts = 1, clicks = 2, owes = 0, gets = 2000 },
+			{ key = "clicker5", name = "Eli", casts = 0, clicks = 1, owes = 0, gets = 1000 },
+			{ key = "clicker6", name = "Fay", casts = 1, clicks = 0, owes = 1000, gets = 0 },
+		}
+	end
+
+	for i = 1, 5 do
+		DR.LogThankYou("Rider" .. i, "Thank you so much for the super fast summon to Orgrimmar today, appreciate it!")
+	end
+	e.update()
+	eq(W.Advanced(), false, "in Simple mode")
+	ok((e.strip or 0) > 0, "Simple mode reserves bottom strip when 5 wrapped thank-yous overflow")
+	ok(e.cue and e.cue:IsShown(), "Simple mode shows More below cue when overflowing")
+
+	-- Clearing thank-yous resets strip back to 0
+	DR.Log().thanks = {}
+	D.OwnCutRows = origOwnCut
+	e.update()
+	eq(e.strip or 0, 0, "strip resets to 0 when thank-yous are cleared")
+	eq(e.cue and e.cue:IsShown() or false, false, "More below cue hides when content fits")
+
+	T.clean(w)
+end)

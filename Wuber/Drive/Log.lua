@@ -457,6 +457,32 @@ local function findCustomer(name)
 	return nil
 end
 
+local THANK_REQUEST_WORDS = {
+	wtb = true, lf = true, lfs = true, lfg = true, need = true, want = true,
+	buying = true, pay = true, paying = true, pls = true, plz = true, please = true,
+	can = true, could = true, anyone = true, anybody = true, someone = true, somebody = true,
+	inv = true, invite = true,
+}
+local THANK_WORDS = {
+	ty = true, thx = true, thanks = true, thank = true, tyvm = true, tysm = true, tysvm = true,
+	cheers = true, appreciate = true, appreciated = true,
+	fast = true, quick = true, quickie = true, great = true, best = true, awesome = true,
+	amazing = true, nice = true, good = true, smooth = true, clean = true, clutch = true,
+	legend = true, lifesaver = true, saved = true, love = true, loved = true,
+}
+
+local function looksLikeThank(text)
+	if type(DR.WuberLine) == "function" and DR.WuberLine(text) then return false end
+	local cleaned = cleanThank(text)
+	if cleaned == "" or cleaned:find("?", 1, true) then return false end
+	local praised = false
+	for w in cleaned:lower():gmatch("%a+") do
+		if THANK_REQUEST_WORDS[w] then return false end
+		if THANK_WORDS[w] then praised = true end
+	end
+	return praised
+end
+
 function DR.HearThank(text, sender)
 	if locked() then return false end
 	local s, raw = W.Str(sender), W.Str(text)
@@ -483,7 +509,7 @@ function DR.HearThank(text, sender)
 		end
 	end
 	if not okWindow then return false end
-	if type(DR.Classify) == "function" and DR.Classify(raw) == "request" then return false end
+	if type(DR.Classify) == "function" and DR.Classify(raw) == "request" and not looksLikeThank(raw) then return false end
 	return DR.LogThankYou(s, raw)
 end
 

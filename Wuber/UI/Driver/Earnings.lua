@@ -1124,13 +1124,9 @@ D.screens.earnings = function(parent)
 			local y = 2 + (N(dash:GetHeight()) or 144) + 12
 			y = D.PaintCut(s, c, y, true, true) -- (#174) a clicker's own share this shift (nothing for the captain)
 			y = paintThanks(s, c, y)
-			if (s.strip or 0) ~= 0 then
-				s.strip = 0
-				s.scroll:ClearAllPoints()
-				s.scroll:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -s.scrollY)
-				s.scroll:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 6)
-			end
-			s.scroll:SetContentHeight(y)
+			local bottom = (s.thanks and s.thanks:IsShown()) and (y - 12) or (y - 8)
+			local pad = applyStrip(s, c, bottom, y)
+			s.scroll:SetContentHeight(y + pad)
 		end
 		moreCue(s)
 	end
