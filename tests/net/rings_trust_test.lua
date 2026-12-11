@@ -188,7 +188,7 @@ end
 -- Rule 1: strikes for invented drivers
 ---------------------------------------------------------------------------
 
-test("rings trust strikes: four strikes distrust an informant only when at least half of the rows I checked were dead; an answer costs nothing; the guard is never asked", function()
+test("rings trust strikes: six strikes distrust an informant only when at least four in five of the rows I checked were dead; an answer costs nothing; the guard is never asked", function()
 	local w = T.newWorld({ seed = 5 })
 	local c, RL, TR = lighthouse(w)
 	local G = c.W.Mod("Net.RingGuard")
@@ -196,29 +196,31 @@ test("rings trust strikes: four strikes distrust an informant only when at least
 	-- a liar: every row I checked was dead
 	local liar = c.W.Key(dname(1))
 	eq(TR.provisional(liar, row), true, "a row from a driver in good standing is taken")
-	TR.checked(liar, "a b", false) TR.checked(liar, "c d", false) TR.checked(liar, "e f", false)
-	eq(TR.stats().strikes[liar], 3, "three strikes counted")
-	ok(not TR.distrusted(liar), "three strikes: not distrusted yet")
+	TR.checked(liar, "a b", false) TR.checked(liar, "c d", false) TR.checked(liar, "e f", false) TR.checked(liar, "e g", false) TR.checked(liar, "e h", false)
+	eq(TR.stats().strikes[liar], 5, "five strikes counted")
+	ok(not TR.distrusted(liar), "five strikes: not distrusted yet")
 	eq(TR.provisional(liar, row), true, "and her rows are still taken")
 	TR.checked(liar, "g h", false)
-	eq(TR.stats().strikes[liar], 4, "four")
-	ok(TR.distrusted(liar), "four strikes, every checked row dead: distrusted")
+	eq(TR.stats().strikes[liar], 6, "six")
+	ok(TR.distrusted(liar), "six strikes, every checked row dead: distrusted")
 	ok(TR.marked(liar), "and she is not chosen as home or second opinion")
 	eq(TR.provisional(liar, row), false, "no more rows about others from her")
 	eq(TR.toldRow(liar, { key = "z z", name = "Z Z" }, 1), false, "no told rows from her")
 	eq(TR.stats().distrusted, 1, "the stats say one distrusted")
 	ok(not G.ignored(liar), "the guard was not asked: her own word still comes in")
 	eq(next(G.cutOff(liar)), nil, "no class of hers is cut off")
-	-- an honest informant: 4 dead out of 12 checked
+	-- an honest informant: 6 dead out of 14 checked
 	local honest = c.W.Key(dname(2))
 	for _ = 1, 8 do TR.checked(honest, "x y", true) end
-	for _ = 1, 4 do TR.checked(honest, "a b", false) end
-	eq(TR.stats().strikes[honest], 4, "four strikes")
-	ok(not TR.distrusted(honest), "but only 4 of 12 checked rows were dead: not distrusted")
+	for _ = 1, 6 do TR.checked(honest, "a b", false) end
+	eq(TR.stats().strikes[honest], 6, "six strikes")
+	ok(not TR.distrusted(honest), "but only 6 of 14 checked rows were dead: not distrusted")
 	eq(TR.provisional(honest, row), true, "her rows are still taken")
 	ok(not TR.marked(honest), "and she may be a home")
-	for _ = 1, 4 do TR.checked(honest, "a b", false) end
-	ok(TR.distrusted(honest), "8 dead of 16 checked: half: distrusted")
+	for _ = 1, 20 do TR.checked(honest, "a b", false) end
+	ok(not TR.distrusted(honest), "26 dead of 34 checked: three in four is still not four in five")
+	for _ = 1, 6 do TR.checked(honest, "a b", false) end
+	ok(TR.distrusted(honest), "32 dead of 40 checked: four in five: distrusted")
 	-- the session: no timer ends it
 	w:advance(3600)
 	ok(TR.distrusted(liar), "an hour later she is still distrusted (until the session ends)")
@@ -228,7 +230,7 @@ test("rings trust strikes: four strikes distrust an informant only when at least
 	T.clean(w)
 end)
 
-test("rings trust strikes: a driver who answers every check of hers with invented names is distrusted after four, each name checked once by the asker's own whisper, nobody else asked", function()
+test("rings trust strikes: a driver who answers every check of hers with invented names is distrusted after six, each name checked once by the asker's own whisper, nobody else asked", function()
 	local w = T.newWorld({ seed = 5 })
 	local c, RL, TR = lighthouse(w)
 	RL.K.PROV_CHECK_AFTER = 5 -- (the 45 s of the list part is its own test; here the checks come quicker)
@@ -246,7 +248,7 @@ test("rings trust strikes: a driver who answers every check of hers with invente
 	end, function() return ignored(c, liar) end)
 	ok(done, "she is distrusted in the end")
 	ok(not guardIgnored(c, liar), "the guard was not asked")
-	eq(TR.stats().strikes[c.W.Key(liar)], 4, "after exactly four strikes")
+	eq(TR.stats().strikes[c.W.Key(liar)], 6, "after exactly six strikes")
 	eq(#RL.provisional(), 0, "her rows are dropped")
 	local checked = 0
 	for i = 1, n do
@@ -254,7 +256,7 @@ test("rings trust strikes: a driver who answers every check of hers with invente
 		ok(count <= 1, pname(i) .. " was whispered at most once (" .. count .. ")")
 		checked = checked + count
 	end
-	eq(checked, 4, "four names were checked, each once, by the asker herself")
+	eq(checked, 6, "six names were checked, each once, by the asker herself")
 	local before = RL.stats().pulled
 	w:inject(liar, mText(c, "d", "", { mrow("Pz Ghost", "open", 6000, 3, 1) }), "WHISPER", c)
 	w:advance(2)
@@ -265,6 +267,41 @@ test("rings trust strikes: a driver who answers every check of hers with invente
 	ok(c.W.drivers[c.W.Key(liar)], "her own D is still listed")
 	eq(c.W.drivers[c.W.Key(liar)].price, 6900, "with her new price")
 	ok(c.W.Mod("Net.Rings").isMember(c.W.Key(liar)), "and she is still a ring member")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings trust strikes: a check whisper that never left (the outbox replaced or refused it) is no check: no row marked checked, no strike for the informant", function()
+	local w = T.newWorld({ seed = 6 })
+	local c, RL, TR = lighthouse(w)
+	RL.K.PROV_CHECK_AFTER = 5
+	local RB = c.W.Mod("Net.RingBudget")
+	local realOffer, offered = RB.offer, 0
+	RB.offer = function(class, key, addr, kind, argsFn, done)
+		if class == "check" and kind == "Q" and key ~= c.W.Key(dname(1)) and not key:find(":v$", 1) then
+			offered = offered + 1
+			if done then done("replaced") end -- (an answer to the same key took its place: nothing went out)
+			return true
+		end
+		return realOffer(class, key, addr, kind, argsFn, done)
+	end
+	local liar = dname(1)
+	member(w, c, liar, 6100)
+	local n = 0
+	local step = answers(w, c, { [liar] = function()
+		local rows = {}
+		for _ = 1, 3 do n = n + 1 rows[#rows + 1] = mrow(pname(n), "open", 6000, 3, 1) end
+		return rows
+	end })
+	run(w, 500, function()
+		if w.time % 15 < 1 and n < 6 then member(w, c, liar, 6100) end
+		step()
+	end)
+	RB.offer = realOffer
+	ok(offered >= 3, "the provisional rows were offered for a check (" .. offered .. ")")
+	for i = 1, n do eq(whispersTo(w, pname(i)), 0, pname(i) .. " was never whispered to") end
+	eq(TR.stats().strikes[c.W.Key(liar)], nil, "no strike for an informant whose rows I never really asked")
+	ok(not ignored(c, liar), "not distrusted")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)
@@ -438,6 +475,29 @@ test("rings trust gone: two different drivers say it before the check finished: 
 	T.clean(w)
 end)
 
+test("rings trust gone: a removal by two voices whose own check never left (the outbox dropped the offer twice) is queued again until my whisper really goes", function()
+	local w, c, RL, TR, n, state, tick = goneWorld({ says1 = true, says2 = true, targetAnswers = false })
+	local key = c.W.Key(n.T)
+	local RB = c.W.Mod("Net.RingBudget")
+	local realOffer, lost = RB.offer, 0
+	RB.offer = function(class, k, addr, kind, argsFn, done)
+		if k == key .. ":v" and lost < 2 then
+			lost = lost + 1
+			if done then done("dropped") end
+			return true
+		end
+		return realOffer(class, k, addr, kind, argsFn, done)
+	end
+	run(w, 120, tick, function() return c.W.drivers[key] == nil end)
+	ok(c.W.drivers[key] == nil, "removed by the two voices")
+	run(w, 200, tick, function() return plainQs(w, c, n.T) >= 1 end)
+	RB.offer = realOffer
+	ok(lost >= 1, "the first offer was lost (" .. lost .. ")")
+	ok(plainQs(w, c, n.T) >= 1, "my own whisper to her went in the end (" .. plainQs(w, c, n.T) .. ")")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
 test("rings trust gone: when my own whisper to her bounces she is gone, and the informant was right: no strike; the queue of checks is at most 8, one every few seconds", function()
 	local w, c, RL, TR, n, state, tick = goneWorld({ targetAnswers = false })
 	local key = c.W.Key(n.T)
@@ -469,7 +529,7 @@ test("rings trust gone: when my own whisper to her bounces she is gone, and the 
 		sent[i] = TR2.stats().checksSent
 	end
 	ok(sent[40] - first >= 2, "the checks do go out (" .. (sent[40] - first) .. " in 40 s)")
-	ok(sent[40] - first <= 10, "but one every few seconds, not at once (" .. (sent[40] - first) .. " in 40 s)")
+	ok(sent[40] - first <= 11, "but one every few seconds, not at once (" .. (sent[40] - first) .. " in 40 s)")
 	T.clean(w2)
 end)
 
@@ -506,7 +566,7 @@ test("rings trust gone: the same voice twice is one voice, and the voice of a dr
 	TR.goneSaid(k(1), k(3)) TR.goneSaid(k(1), k(3))
 	eq(TR.stats().twoVoices, 0, "one voice said twice removes nobody")
 	ok(c.W.drivers[k(3)], "she is still listed")
-	for _ = 1, 4 do TR.checked(k(1), "x y", false) end
+	for _ = 1, 6 do TR.checked(k(1), "x y", false) end
 	ok(ignored(c, dname(1)), "the first voice is distrusted for the session now")
 	TR.goneSaid(k(2), k(3))
 	eq(TR.stats().twoVoices, 0, "her voice is gone: the second voice is the only one")
@@ -690,15 +750,11 @@ test("rings trust lying home: a home who lists drivers that are not there is fou
 		end
 	end)
 	ok(answered, "she asked another driver for a second opinion")
-	ok(TR.distrusted(lhKey), "the home is distrusted: eleven of her rows were not known to the second driver")
-	eq(TR.stats().strikes[lhKey], 11, "a strike for every row")
+	ok(not TR.distrusted(lhKey), "one audit alone never distrusts a home (six dead rows and four in five are needed): she is left and marked")
+	eq(TR.stats().strikes[lhKey], 4, "a strike for each of the four rows she asked, all bounced")
 	ok(TR.marked(lhKey), "marked: not asked as home again")
 	ok(Mod.home() ~= lhKey, "she has left the lying home")
 	ok(Mod.home() ~= nil, "and has another home (" .. tostring(Mod.home()) .. ")")
-	-- her lists are ignored from now on
-	rM(w, r, LH, "c", { rrow("Fk Newone", "o", 5600) })
-	w:advance(2)
-	eq(listed(r, "Fk Newone"), nil, "a new invented row from her is refused")
 	-- she is never asked as home again this session
 	local before = 0
 	for _, q in ipairs(rQs(w, r)) do if q.to == LH and q.ask == "l" then before = before + 1 end end
@@ -713,6 +769,93 @@ test("rings trust lying home: a home who lists drivers that are not there is fou
 	local ride = r.W.RequestRide(lhKey)
 	ok(ride, "and she can be booked")
 	if ride then r.W.ClearRide() end
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings trust honest home (rider): a home whose rows the second driver does not know, because she hears other drivers, is left but is not distrusted: the rider asks the rows herself and they answer", function()
+	local w, r = riderWorld(16, { LH })
+	local Mod, TR = r.W.Mod("Net.RingRider"), r.W.Mod("Net.RingTrust")
+	local codec = r.W.Mod("Net.RingList")
+	local lhKey = r.W.Key(LH)
+	local alive = { [LH] = 6000, [LH2] = 6300, [SO] = 6200 }
+	rD(w, r, LH)
+	local names = {}
+	for i = 1, 8 do
+		names[i] = "Hn" .. alpha(i) .. " Honest"
+		alive[names[i]] = 6000 + i
+		w:addBot(names[i], { spot = SPOT })
+	end
+	local rows = {}
+	for i, n in ipairs(names) do rows[i] = rrow(n, "o", 6000 + i) end
+	rM(w, r, LH, "f", { rows[1], rows[2], rows[3], rows[4], rows[5], rows[6] })
+	rM(w, r, LH, "f", { rows[7], rows[8] })
+	w:advance(2)
+	eq(#Mod.told(), 8, "eight told rows")
+	rD(w, r, LH2, 6300) rD(w, r, SO, 6200)
+	local answered
+	serve(w, r, alive, 150, function(q)
+		if q and q.ask == "s" and not answered then
+			answered = q.to
+			local unknown = {}
+			for i = 1, 6 do
+				local d = listed(r, names[i])
+				if d then unknown[#unknown + 1] = codec.code(r.W.Key(names[i]), d.state, d.price, d.dest) end
+			end
+			rM(w, r, q.to, "s", {}, unknown)
+		end
+	end)
+	ok(answered, "she asked another driver for a second opinion")
+	ok(TR.marked(lhKey), "the home is marked: not asked as home again")
+	ok(Mod.home() ~= lhKey, "she has left the home")
+	ok(not TR.distrusted(lhKey), "but she is not distrusted: the drivers she named are there")
+	eq((TR.stats().invented or {})[lhKey], nil, "not a single strike")
+	local asked = 0
+	for _, q in ipairs(rQs(w, r)) do
+		for i = 1, 6 do if q.to == names[i] and not q.ask then asked = asked + 1 end end
+	end
+	ok(asked >= 1 and asked <= 4, "the rider asked some of the unknown rows herself, at most four (" .. asked .. ")")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings trust honest home (rider): rows an honest home marks as told (her own hearsay, from a liar) are not hers to answer for: the second driver does not know them, the rider asks none, no strike", function()
+	local w, r = riderWorld(17, { LH })
+	local Mod, TR = r.W.Mod("Net.RingRider"), r.W.Mod("Net.RingTrust")
+	local codec = r.W.Mod("Net.RingList")
+	local lhKey = r.W.Key(LH)
+	local alive = { [LH] = 6000, [LH2] = 6300, [SO] = 6200 }
+	rD(w, r, LH)
+	local fakes, rows = {}, {}
+	for i = 1, 8 do
+		fakes[i] = "Hs" .. alpha(i) .. " Heard"
+		rows[i] = { name = fakes[i], state = "o", price = 5000 + i, age = 5, mark = 0 }
+	end
+	rM(w, r, LH, "f", { rows[1], rows[2], rows[3], rows[4], rows[5], rows[6] })
+	rM(w, r, LH, "f", { rows[7], rows[8] })
+	w:advance(2)
+	eq(#Mod.told(), 8, "eight told rows, all marked told by the home")
+	rD(w, r, LH2, 6300) rD(w, r, SO, 6200)
+	local answered
+	serve(w, r, alive, 150, function(q)
+		if q and q.ask == "s" and not answered then
+			answered = q.to
+			local unknown = {}
+			for _, n in ipairs(fakes) do
+				local d = listed(r, n)
+				if d then unknown[#unknown + 1] = codec.code(r.W.Key(n), d.state, d.price, d.dest) end
+			end
+			rM(w, r, q.to, "s", {}, unknown)
+		end
+	end)
+	ok(answered, "she asked another driver for a second opinion")
+	ok(not TR.distrusted(lhKey), "the home is not distrusted: she said these rows were hearsay")
+	eq((TR.stats().invented or {})[lhKey], nil, "not a single strike")
+	local asked = 0
+	for _, q in ipairs(rQs(w, r)) do
+		for _, n in ipairs(fakes) do if q.to == n then asked = asked + 1 end end
+	end
+	eq(asked, 0, "and the rider did not ask them")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)
@@ -814,11 +957,10 @@ test("rings trust audit: the second opinion says rehome when it knew three open 
 	eq(TR.audit("home twelve", "second a", 1e9, 0, 8), "rehome", "a huge count is only a count")
 	eq(TR.marked("home one"), true, "the mark lasts")
 	eq(TR.stats().homesMarked >= 5, true, "the stats count the marks")
-	-- strikes: a home whose rows were nearly all unknown to the second is distrusted; a new one with a few unknown rows is not
+	-- "unknown to the second" alone is never a strike (her ring may just be another one): only the rider's own checks are
 	eq(TR.audit("liar home", "second a", 0, 11, 11), "rehome", "eleven of eleven rows unknown")
-	ok(TR.distrusted("liar home"), "eleven strikes, all rows dead: distrusted")
-	eq(TR.audit("new home", "second a", 0, 4, 12), "rehome", "four of twelve unknown")
-	ok(not TR.distrusted("new home"), "four strikes but a third of her rows: not distrusted")
+	ok(not TR.distrusted("liar home"), "no strike without a check of my own")
+	eq(TR.stats().strikes["liar home"], nil, "not one")
 	-- she is still shown and bookable: a mark is not an ignore
 	ok(not c.W.Mod("Net.RingGuard").ignored("home one"), "a marked home is not ignored: she may simply be new")
 	w:advance(3600)
@@ -855,8 +997,8 @@ test("rings trust told rows: none from an ignored sender, at most 6 to a message
 	eq(TR.toldRow("sender e", row(500), 1), false, "a sender the guard ignores (flood)")
 	w:advance(61)
 	eq(TR.toldRow("sender e", row(500), 1), true, "when her ignoring ends she is heard again")
-	for i = 1, 4 do TR.checked("sender f", "k" .. i, false) end
-	eq(TR.toldRow("sender f", row(501), 1), false, "four strikes, all rows dead: nothing she tells is taken")
+	for i = 1, 6 do TR.checked("sender f", "k" .. i, false) end
+	eq(TR.toldRow("sender f", row(501), 1), false, "six strikes, all rows dead: nothing she tells is taken")
 	eq(TR.toldRow(nil, row(502), 1), false, "no sender") eq(TR.toldRow("sender g", nil, 1), false, "no row")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)

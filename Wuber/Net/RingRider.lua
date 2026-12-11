@@ -66,6 +66,7 @@ local K = {
 	SECOND_MIN = 20,               -- the second opinion is asked this long ...
 	SECOND_WINDOW = 3,             -- the second opinion may come in two M: judged this long after the first
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
+	SOLE_BAN = 600,                -- a row that died as "only the home vouches for it" is not taken again for this long
 	SOLE_KEEP = 150,               -- a row only the home vouches for, and the second driver does not know, lives this long
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
@@ -284,6 +285,7 @@ local L = {
 	asked = {},       -- key -> { what "l" | "s", at, place }: the questions of mine that an M may answer
 	told = {},        -- key -> { vouchers = { key -> time }, soleSince }
 	lost = {},        -- key -> when that informant stopped being my home or second opinion
+	soleOut = {},     -- key -> when a row only my home vouched for (and the second did not know) died: not taken again from her for SOLE_BAN
 	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
@@ -420,6 +422,7 @@ local function dropTold(key, why)
 		L.changed = true
 	end
 	L.told[key] = nil
+	if why == "sole" then L.soleOut[key] = now() end
 	if why then L.st.dropped[why] = L.st.dropped[why] + 1 end
 end
 
@@ -455,15 +458,21 @@ local function applyRow(row, from, place, t, me)
 		setPlace(d, place) -- (she may have moved: the place of the M she came in)
 		if t - row.age > (d.heard or 0) then d.heard, d.whisperAt = t - row.age, t - row.age end -- only a newer word makes her fresher
 		meta.vouchers[from] = t
-		meta.soleSince = nil
-		L.changed = true
+		if row.mark == 1 then
+			meta.firsts = meta.firsts or {}
+			meta.firsts[from] = true
+		end
+		for v in pairs(meta.vouchers) do
+			if v ~= from then meta.soleSince = nil break end -- (a second voucher ends the sole clock; her own renewals never do)
+		end		L.changed = true
 		return false
 	end
+	if L.soleOut[key] and t - L.soleOut[key] < K.SOLE_BAN then return false end -- (her renewals cannot bring a dead sole row back)
 	if toldCount() >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return false end
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return false end
 	local nd = buildRow(row, place, from, t)
 	W.drivers[key] = nd
-	L.told[key] = { vouchers = { [from] = t } }
+	L.told[key] = { vouchers = { [from] = t }, firsts = row.mark == 1 and { [from] = true } or {} } -- (firsts: who gave her as heard first-hand; "told" by an honest driver is her honest hearsay, never a strike)
 	L.st.toldTotal = L.st.toldTotal + 1
 	L.changed = true
 	return true -- (no "is online" toast from hearsay: her own D gives it)
@@ -627,6 +636,9 @@ local function expireTold(t)
 	end
 	for v, at in pairs(L.lost) do
 		if t - at >= K.TOLD_KEEP then L.lost[v] = nil end
+	end
+	for key, at in pairs(L.soleOut) do
+		if t - at >= K.SOLE_BAN then L.soleOut[key] = nil end
 	end
 end
 
@@ -836,11 +848,12 @@ local function auditSecond(t)
 	s.audited = true
 	local flagged = 0
 	for _ in pairs(s.flagged or {}) do flagged = flagged + 1 end
-	local given = 0 -- the rows my home told me (the trust part judges "unknown to the second" against them)
-	for _, meta in pairs(L.told) do
-		if meta.vouchers[h.key] then given = given + 1 end
+	local given, mine = 0, {} -- the rows my home gave as heard first-hand; only those she answers for (a row she marked "told" is her honest hearsay)
+	for rk, meta in pairs(L.told) do
+		if meta.vouchers[h.key] then given = given + 1 end -- (her whole list: a full list must not look short)
+		if meta.firsts and meta.firsts[h.key] and s.flagged and s.flagged[rk] then mine[rk] = true end
 	end
-	if trust("audit", h.key, s.key, s.added or 0, flagged, given) == "rehome" then
+	if trust("audit", h.key, s.key, s.added or 0, flagged, given, mine) == "rehome" then
 		L.tried[h.key] = t + K.RETRY_SAME
 		L.st.rehomed = L.st.rehomed + 1
 		loseHome(t)
@@ -972,6 +985,7 @@ function Mod.heardM(addr, name, key, m)
 				if d and d.told and only and (a.place == "" or (placeOf(d) and W.SamePlace(placeOf(d), a.place)))
 					and unknown[codec.code(rk, d.state, d.price, placeOf(d))] then
 					if not meta.soleSince then meta.soleSince = t end
+					if not L.soleOut[rk] then L.soleOut[rk] = t end -- (once it is gone, her renewals do not bring it back as a new row)
 					sec.flagged[rk] = true
 				end
 			end

@@ -53,7 +53,9 @@ local Mod = W.Module("Net.RingTrust", { "Core.Base" })
 
 -- The one table of tunable numbers of this module.
 local K = {
-	STRIKES = 4,           -- strikes for invented drivers (with STRIKE_SHARE) that make an informant distrusted for the session
+	AUDIT_CHECKS = 4,      -- rows the second driver did not know that this client asks itself, at most
+	STRIKES = 6,           -- dead rows (with DEAD_SHARE) that make an informant distrusted for the session (was 4 and half)
+	DEAD_SHARE = 0.8,      -- ... and the share of the rows I checked of hers that were dead (the unambiguous case: nearly none lived)
 	FALSE_GONE = 2,        -- false "she is gone" reports (with STRIKE_SHARE) that make a reporter distrusted
 	VERIFY_QUEUE = 8,      -- checks of "gone" reports waiting at most
 	VERIFY_GAP = 4,        -- seconds between two such checks
@@ -100,14 +102,19 @@ local function rowOf(key)
 	return W.drivers[key] or (W.hiddenDrivers and W.hiddenDrivers[key])
 end
 
-local function stage(class, key, suffix, addr, kind, argsFn)
+local function stage(class, key, suffix, addr, kind, argsFn, done)
 	local rb = W.Mod("Net.RingBudget")
 	if rb and type(rb.offer) == "function" then
-		return rb.offer(class, key .. suffix, addr, kind, argsFn) ~= false
+		return rb.offer(class, key .. suffix, addr, kind, argsFn, done) ~= false
 	end
 	local args = argsFn()
-	if args == nil then return false end
-	return W.SendTo(addr, kind, unpack(args, 1, table.maxn(args))) ~= false
+	if args == nil then
+		if done then done("cancelled") end
+		return false
+	end
+	local sent = W.SendTo(addr, kind, unpack(args, 1, table.maxn(args))) ~= false
+	if done then done(sent and "sent" or "refused") end
+	return sent
 end
 
 local function goodKey(key)
@@ -161,7 +168,7 @@ end
 
 -- Enough strikes AND at least K.STRIKE_SHARE of what this client checked of hers was dead (or false, for "gone" reports).
 local function judge(key, s)
-	if s.invented >= K.STRIKES and s.invented >= K.STRIKE_SHARE * s.checked then distrust(key)
+	if s.invented >= K.STRIKES and s.invented >= K.DEAD_SHARE * s.checked then distrust(key)
 	elseif s.falseGone >= K.FALSE_GONE and s.falseGone >= K.STRIKE_SHARE * s.goneChecked then distrust(key) end
 end
 
@@ -254,11 +261,22 @@ local function sendCheck(s, t)
 	fb.qAt[s.key], fb.qAddr[s.key] = t, s.addr
 	fb.qSent[#fb.qSent + 1] = t
 	s.sending = true
-	S.checksSent = S.checksSent + 1
-	stage("check", s.key, ":v", s.addr, "Q", function()
-		s.sentAt = now()
+	-- sentAt only from the outbox's word that the whisper left; any other outcome sends the check back to the queue
+	local staged = stage("check", s.key, ":v", s.addr, "Q", function()
 		return W.Mod("Net.Rings").qArgs()
+	end, function(outcome)
+		s.sending = nil
+		if outcome == "sent" then
+			s.sentAt = now()
+			S.checksSent = S.checksSent + 1
+		else
+			S.lastSend = 0 -- the check did not go: it comes again at the next free moment
+			local queued = false
+			for _, k in ipairs(S.queue) do if k == s.key then queued = true end end
+			if not queued and S.suspects[s.key] == s and #S.queue < K.VERIFY_QUEUE then S.queue[#S.queue + 1] = s.key end
+		end
 	end)
+	if not staged then s.sending = nil return false end
 	return true
 end
 
@@ -276,6 +294,20 @@ end
 local function resolve(s, t)
 	local row = rowOf(s.key)
 	if t - s.at > K.SUSPECT_KEEP then return close(s) end
+	if s.audit then
+		-- a row the second driver did not know, asked by my own whisper: her word after it (alive) or a bounce (dead)
+		if row and row.heard and row.heard > (s.sentAt or s.at) then
+			close(s)
+			return Mod.checked(s.audit, s.key, true)
+		end
+		local off = s.sentAt and base().fb.offlineUntil[s.key]
+		if off and t < off then
+			close(s)
+			return Mod.checked(s.audit, s.key, false)
+		end
+		if not row then close(s) end
+		return
+	end
 	if row and row.heard and row.heard > (s.sentAt or s.at) then
 		-- her own word, after the check went (alive: the report was false) or after the report (it clears the suspicion)
 		if s.sentAt then credit(s, false) end
@@ -305,6 +337,14 @@ function Mod.tick()
 	local ok = pcall(function()
 		local t = now()
 		for _, s in pairs(S.suspects) do resolve(s, t) end
+		-- a suspicion that found the queue full, or whose check never left, goes in again when there is room
+		for key, s in pairs(S.suspects) do
+			if not s.sentAt and not s.sending and #S.queue < K.VERIFY_QUEUE then
+				local queued = false
+				for _, k in ipairs(S.queue) do if k == key then queued = true end end
+				if not queued then S.queue[#S.queue + 1] = key end
+			end
+		end
 		if #S.queue > 0 and t - S.lastSend >= K.VERIFY_GAP then
 			for i, key in ipairs(S.queue) do
 				local s = S.suspects[key]
@@ -368,20 +408,33 @@ local function markHome(key)
 	S.nHomes = S.nHomes + 1
 end
 
+-- "Not known to the second driver" is no proof that a row is dead (her ring may simply be another one), so it is not a
+-- strike. Up to K.AUDIT_CHECKS of the rows the second did not know (flagged: key -> true, rows only the home vouches for) get
+-- a plain question of this client's own, as a suspicion does; the outcome counts as a row checked, and a dead one as a strike,
+-- for the home: the same share rule judges her (4 dead rows and half of those checked).
+local function verifyRows(homeKey, flagged)
+	if type(flagged) ~= "table" then return end
+	local n = 0
+	for key in pairs(flagged) do
+		if n >= K.AUDIT_CHECKS then break end
+		local row = rowOf(key)
+		if row and not S.suspects[key] and S.nSuspects < K.SUSPECT_MAX then
+			S.suspects[key] = { key = key, name = row.name, addr = row.addr or row.name, voices = {}, nVoices = 0, at = now(), audit = homeKey }
+			S.nSuspects = S.nSuspects + 1
+			if #S.queue < K.VERIFY_QUEUE then S.queue[#S.queue + 1] = key end
+			n = n + 1
+		end
+	end
+end
+
 -- The second opinion of a rider about her home lighthouse. added: the open drivers the second knew and the home did not
 -- give (a number or a list), unknown: the home's rows the second does not know (a number or a list), homeRows: the rows
 -- of the home's first list (a number or a list; when left out the caller says the list was short). "rehome" or nil.
-function Mod.audit(homeKey, secondKey, added, unknown, homeRows)
+function Mod.audit(homeKey, secondKey, added, unknown, homeRows, flagged)
 	if not goodKey(homeKey) or not goodKey(secondKey) or homeKey == secondKey then return nil end
 	local full = homeRows ~= nil and count(homeRows) >= K.FIRST_FULL
 	local u = count(unknown)
-	if u > 0 and not S.out[homeKey] then
-		-- every row of hers the second driver does not know is a dead row suspected: a strike, out of the rows judged
-		local e = entry(homeKey)
-		e.invented = e.invented + u
-		e.checked = e.checked + math.max(u, count(homeRows))
-		judge(homeKey, e)
-	end
+	if u > 0 and not S.out[homeKey] then verifyRows(homeKey, flagged) end
 	if (count(added) >= K.HIDDEN_MIN and not full) or count(unknown) >= K.UNKNOWN_MIN then
 		markHome(homeKey)
 		return "rehome"

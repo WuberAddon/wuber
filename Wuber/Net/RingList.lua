@@ -404,14 +404,19 @@ end
 
 -- Stages one whisper through the budget (key gets a suffix so a list never replaces the ring upkeep's own message to the
 -- same player); direct only while the budget is not there.
-local function stage(class, key, suffix, addr, kind, argsFn)
+local function stage(class, key, suffix, addr, kind, argsFn, done)
 	local rb = W.Mod("Net.RingBudget")
 	if rb and type(rb.offer) == "function" then
-		return rb.offer(class, key .. suffix, addr, kind, argsFn) ~= false
+		return rb.offer(class, key .. suffix, addr, kind, argsFn, done) ~= false
 	end
 	local args = argsFn()
-	if args == nil then return false end
-	return W.SendTo(addr, kind, unpack(args, 1, table.maxn(args))) ~= false
+	if args == nil then
+		if done then done("cancelled") end
+		return false
+	end
+	local sent = W.SendTo(addr, kind, unpack(args, 1, table.maxn(args))) ~= false
+	if done then done(sent and "sent" or "refused") end
+	return sent
 end
 
 ---------------------------------------------------------------------------
@@ -535,7 +540,7 @@ end
 local function noteHeld(sub, r)
 	local h = sub.held[r.key]
 	if r.state ~= "g" then
-		sub.told[r.key] = true
+		sub.told[r.key] = rowCode(r) -- the version told (a row that has changed since is news again)
 		sub.held[r.key] = { code = rowCode(r), place = r.place or "", at = now() }
 	elseif h then
 		sub.held[r.key] = { code = h.code, place = h.place, gone = true, at = now() }
@@ -697,15 +702,24 @@ local function lighthouse(addr, name, key, q, t)
 		end
 	end
 	rows = sortRows(rows)
-	-- the rows I never told her go first (a row she may hold beyond her 30 codes and that I sent before waits behind them: sent
-	-- first it could keep the missing ones out of an answer of two messages for good)
+	-- order of the answer: g rows, then rows she was told that have changed since (she may act on an old price), then rows I
+	-- never told her, then rows I told her in this very version (she may hold them beyond her 30 codes, or have lost them): those
+	-- last, so that they cannot keep the missing ones out of an answer of two messages for good
 	do
-		local fresh, again = {}, {}
+		local news, fresh, again = {}, {}, {}
 		for _, r in ipairs(rows) do
-			if sub.told[r.key] and r.state ~= "g" then again[#again + 1] = r else fresh[#fresh + 1] = r end
+			local was = r.state ~= "g" and sub.told[r.key]
+			if not was then fresh[#fresh + 1] = r
+			elseif was ~= rowCode(r) then news[#news + 1] = r
+			else again[#again + 1] = r end
 		end
-		for _, r in ipairs(again) do fresh[#fresh + 1] = r end
-		rows = fresh
+		-- (a g row has no told version: it sits in fresh, and is put in front of everything below)
+		local out = {}
+		for _, r in ipairs(rows) do if r.state == "g" then out[#out + 1] = r end end
+		for _, r in ipairs(news) do out[#out + 1] = r end
+		for _, r in ipairs(fresh) do if r.state ~= "g" then out[#out + 1] = r end end
+		for _, r in ipairs(again) do out[#out + 1] = r end
+		rows = out
 	end
 	if #rows > 0 then
 		-- two messages now, whatever the places; every other row she lacks is owed to her and follows in her turns
@@ -955,7 +969,7 @@ function Mod.provSlot(t)
 	local best
 	for key, p in pairs(S.prov) do
 		local q = fb.qAt[key]
-		if not p.checked and t - p.at >= K.PROV_CHECK_AFTER and (not q or t - q >= NETK.Q_GAP)
+		if not p.checked and not p.waiting and t - p.at >= K.PROV_CHECK_AFTER and (not q or t - q >= NETK.Q_GAP)
 			and (not best or p.at < best.at or (p.at == best.at and key < best.key)) then
 			best = p
 		end
@@ -963,10 +977,18 @@ function Mod.provSlot(t)
 	if not best then return false end
 	local D = W.Mod("Net.Discovery")
 	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
-	best.checked, S.provSkip = true, true
+	-- the row counts as checked only when the outbox really sent the whisper (its done function says so); any other outcome
+	-- (replaced by an answer to the same key, dropped, refused, cancelled) puts the row back to be checked later: an unsent
+	-- whisper is no check and its silence is no strike
+	best.waiting, S.provSkip = true, true
 	fb.qAt[best.key], fb.qAddr[best.key] = t, best.name
 	fb.qSent[#fb.qSent + 1] = t
-	stage("check", best.key, "", best.name, "Q", function() return rings().qArgs() end)
+	local row = best
+	local staged = stage("check", best.key, "", best.name, "Q", function() return rings().qArgs() end, function(outcome)
+		row.waiting = nil
+		if outcome == "sent" then row.checked = true end
+	end)
+	if not staged then row.waiting = nil end
 	return true
 end
 
