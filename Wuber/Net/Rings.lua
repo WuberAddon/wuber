@@ -132,7 +132,7 @@ end
 local function eachRow(fn, t, fb)
 	local function visit(key, d)
 		local off = fb.offlineUntil[key]
-		if not (off and t < off) then fn(d) end
+		if not (off and t < off) and not d.told then fn(d) end -- (a told row is hearsay: never a member or a target)
 	end
 	for key, d in pairs(W.drivers) do visit(key, d) end
 	for key, d in pairs(W.hiddenDrivers or {}) do
@@ -167,7 +167,9 @@ local function compute(b)
 				if d.ver and W.VerAtLeast(d.ver, K.MIN_VER) then
 					updated[#updated + 1] = d
 				elseif W.SamePlace(d.dest, mine) then
-					olds[#olds + 1] = d
+					-- (an older version who posted on the channel lately hears my D and my X there: no whisper to her)
+					local heardOn = B.fb.chanHeard[d.key]
+					if not (heardOn and t - heardOn < B.NETK.CHANNEL_FRESH) then olds[#olds + 1] = d end
 				end
 			end
 		end, t, B.fb)
@@ -361,6 +363,7 @@ local function doCheck(t, ring)
 	local B, D = base(), W.Mod("Net.Discovery")
 	local NETK, fb = B.NETK, B.fb
 	if W.RideActive and W.RideActive() then return false end -- a rider with a ride under way sends no Q (as the ordinary round)
+	if W.Mod("Net.RingList").provSlot(t) then return true end -- the slot of a pulled row waiting for my own check
 	local best, bestTouch
 	for _, d in ipairs(ring.members) do
 		local q, off = fb.qAt[d.key], fb.offlineUntil[d.key]
@@ -375,7 +378,7 @@ local function doCheck(t, ring)
 	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
 	fb.qAt[best.key], fb.qAddr[best.key] = t, best.addr
 	fb.qSent[#fb.qSent + 1] = t
-	send("check", best.key, best.addr, "Q", function() return qArgs() end)
+	send("check", best.key, best.addr, "Q", function() return W.Mod("Net.RingList").checkQ(qArgs(), best.key) end)
 	S.stats.checks = S.stats.checks + 1
 	return true
 end
@@ -407,14 +410,30 @@ local function step(b, signature, beaconArgs)
 		if not S.online and S.ring ~= EMPTY then compute(nil) end
 		return
 	end
+	local opening = false
 	if not S.online then
 		S.online, S.sent, S.told = true, {}, {}
 		local rb = W.Mod("Net.RingBudget")
 		if rb and type(rb.opened) == "function" then rb.opened() end
+		opening = true
 	end
 	local ring = compute(b)
+	if opening and ring.size == 0 and W.WhisperRound then
+		-- her ring starts from the drivers she knows: when she opens knowing no ring member first-hand, one round to her
+		-- favourites and seen drivers (Net.RingRider.openRound). A closed window asks almost nobody with the switch on, so
+		-- without it a new driver would wait for the next 5-minute round to know anybody first-hand.
+		local rr = W.Mod("Net.RingRider")
+		if rr and type(rr.openRound) == "function" then rr.openRound() end
+		pcall(W.WhisperRound, "full")
+	end
 	-- tell the targets who do not yet hold my D of this signature: all of them after a change, the new ones at any time
-	local sig = signature(b)
+	-- (a change of my queue alone is not news to my ring: no member needs it, and every ride request would otherwise cost a D to each of
+	-- up to 40 targets. The queue is left out of the signature here only; today's push keeps its own, and my next D carries the queue as it is)
+	local queue = b.queue
+	b.queue = nil
+	local okSig, sig = pcall(signature, b)
+	b.queue = queue
+	if not okSig then error(sig, 0) end
 	local changed = sig ~= S.sig
 	if changed then S.sig, S.sigAt = sig, t end
 	noteTold(ring)
@@ -473,6 +492,7 @@ end
 -- W.ExpireDrivers (the listed drivers and the kept-aside ones); a test pins it to the addon's own on a grid of rows.
 local function lives(d, t, NETK)
 	local ttl = Mod.ttl(d)
+	if ttl == nil then ttl = W.Mod("Net.RingRider").ttl(d) end -- (a told row's life is the rider's: 0 when nobody tracks it)
 	if ttl then return t - (d.heard or 0) <= ttl end
 	return not (t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER))
 end
@@ -534,7 +554,7 @@ end
 -- The time of her last first-hand word (her own D), or nil: no row of hers.
 function Mod.firstHand(key)
 	local d = key and (W.drivers[key] or (W.hiddenDrivers and W.hiddenDrivers[key]))
-	return d and d.heard or nil
+	return d and not d.told and d.heard or nil
 end
 
 function Mod.stats()

@@ -115,7 +115,7 @@ local HONEST = {
 	                      -- (GAP 60 s, ask and verb), Eats courier beacon E 1 (BEACON_EVERY 60 s)
 	ROUTE_PER_MIN = 3,    -- Q and K to a guild and a group, each at most once per GROUP_SOON_GAP 120 s
 	RIDE_PER_MIN = 15,    -- R with its resends (RESEND_AFTER 8 s) and C, a driver's A, S stages and P
-	LIST_PER_MIN = 3,     -- a list asked for, retried 3 quick (not built yet: to be proven by the list module)
+	LIST_PER_MIN = 21,    -- one lighthouse to one rider: first answer 2, 5 more owed rows of 39, a second answer 2, a push per 5 s 12
 }
 
 test("rings inbox: every limit is at least twice the honest maximum", function()
@@ -504,11 +504,11 @@ test("rings inbox: the guild and group road is guarded, a road the inbox refuses
 	local n = 0
 	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 		if line:find("RINGS_ON", 1, true) then
-			n = n + 1
+			if line:find("RingGuard", 1, true) then n = n + 1 end -- (the list part has a hook line of its own here)
 			ok(R.isHookLine(line), "a hook line: " .. line)
 		end
 	end
-	eq(n, 2, "two hook lines in Net/Inbox.lua")
+	eq(n, 2, "two guard hook lines in Net/Inbox.lua")
 	T.clean(w)
 end)
 

@@ -577,6 +577,7 @@ function W.WhisperRound(scope, force, opening)
 	if W.RINGS_ON and W.Mod("Net.RingRider").hold(scope, force, t, opening) then return 0 end -- rings
 	local list = {}
 	local function consider(e)
+		if W.RINGS_ON and W.Mod("Net.RingRider").skip(e, scope, force) then return end -- rings
 		local adv = fb.advertHeard[e.key]
 		local advFresh = adv ~= nil and t - adv.at < NETK.ADVERT_FRESH and not W.drivers[e.key]
 		local rh = fb.routeHeard[e.key]
@@ -901,6 +902,7 @@ local function health(t)
 	for _, d in pairs(W.drivers) do
 		if d.via == "WHISPER" then n = n + 1 end
 	end
+	if W.RINGS_ON then n = n - W.Mod("Net.RingRider").whisperTold() end -- rings
 	W.net.byWhisper = n
 	local since = fb.joinedAt
 	local quiet = since ~= nil and t - since >= 180 and (fb.chanOthersAt == nil or t - fb.chanOthersAt >= 180) and W.OnNetwork()

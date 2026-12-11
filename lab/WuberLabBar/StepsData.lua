@@ -10,6 +10,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Your first shift" },
 		-- [02a]
 		-- [02b]
+		{ k = "s", n = 22, t = "Stay open with no rider for a minute: the line says it can take a while, with how many riders looked in the last 10 minutes." },
 		{ k = "h", t = "Pioneer Drivers" },
 		-- [04a]
 		{ k = "s", n = 41, t = "On a Warlock that has been paid once: set the Lab's pretend confirmed summons to 417. The Drive tab shows the Pioneer Driver line with your count and the places left; its close button hides it." },
