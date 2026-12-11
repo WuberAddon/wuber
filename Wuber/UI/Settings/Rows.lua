@@ -198,7 +198,7 @@ local function row(parent, y, label, desc, tip, height, textW, more)
 		-- (design 3) a caption too long to stand beside its name (it left "Group / size" two words on two lines) goes under the
 		-- name as the row's second line instead, whole; a short one stays at the right
 		local need = math.ceil((N(T.MeasureText(label, "body", "bold")) or 0) * 1.04) + math.ceil(N(T.MeasureText(desc or "", "body", "medium")) or 0) + 2
-		local fits = need + T.ROW.gap + T.ROW.pad * 2 + 4 <= INNER
+		local fits = (T.poppins ~= false) and (need + T.ROW.gap + T.ROW.pad * 2 + 4 <= INNER)
 		if fits then
 			o.sub, o.right, o.value = nil, "value", desc or ""
 		else
