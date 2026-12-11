@@ -149,6 +149,10 @@ G.rider3 = {
 	{ id = "(long text) <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "[icons] <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	-- (2.6.4 05c) Helper's end-of-shift card
+	{ id = "Closed <Frame> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "Shift complete <Frame> @Sheets.lua", action = "click", on = "helper_shift", expect = "changed" },
+	{ id = "Nice <Button> @Sheets.lua", action = "click", on = "helper_shift", expect = "changed" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },

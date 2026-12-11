@@ -4170,6 +4170,18 @@ L["Open the Drive tab to see how selling summons works."] = "開啟駕駛分頁�
 L["Tell a Warlock"] = "告訴術士朋友"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "在公會或隊伍頻道發一句話，詢問是否有人認識想接單的術士。"
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "認識術士嗎？Wuber 正在本服尋找召喚司機。"
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
+
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+
 
 -- [2.6.4 09a] translated in 08t
 -- L["Got an idea?"] = "Got an idea?"
