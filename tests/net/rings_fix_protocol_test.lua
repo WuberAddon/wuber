@@ -2,7 +2,7 @@
 -- ring-capable driver as her home only after an M from her (an empty f is the lighthouse's "subscribed, nothing to send"); a driver
 -- who answers with her D alone (full, wrong place) is "not taken" and the search goes on without a failure; an empty destination has one
 -- code on both sides; a place ring gives no other place's pulled rows to a rider of the place, and gives "everything" her other
--- first-hand rows; a g row needs mark 1 before it can count as a voice; the "Where to?" place of the simple screen is the wanted place.
+-- first-hand rows; a g row needs mark 1 before it can count as a voice; the simple "Where to?" screen asks for every place.
 -- Helpers: tests/lib/rings.lua (R.onLists: both switches on); the scene helpers are the same as in rings_list_rider_test.lua and
 -- rings_list_test.lua.
 local T = ...
@@ -402,7 +402,7 @@ end)
 -- P0 3: the place picked in "Where to?"
 ---------------------------------------------------------------------------
 
-test("rings fix protocol: the place picked on the simple 'Where to?' screen is the place she asks her home for", function()
+test("rings fix protocol: the simple 'Where to?' screen asks her home for every place, whatever tile it shows picked", function()
 	local w = T.newWorld({ seed = 35 })
 	local r = listRider(w, { LH })
 	w:addBot(LH, { spot = SPOT })
@@ -422,7 +422,7 @@ test("rings fix protocol: the place picked on the simple 'Where to?' screen is t
 		if x.to:lower() == LH:lower() and x.ask == "l" and not q then q = x end
 	end
 	ok(q, "a list question went to her home")
-	eq(q and q.fields[4], SPOT, "for the place picked")
+	eq(q and q.fields[4], "", "for every place (its tiles show several)")
 	T.clean(w)
 end)
 

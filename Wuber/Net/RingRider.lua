@@ -40,7 +40,11 @@
 --   6. Net.Beacons heardBeacon, after the old row is found:  Mod.firstHand(old)  -> a driver's own D makes her row first-hand.
 -- The wanted place: Mod.want(place) sets it (tests and the many-clients harness). In real play it is read, once a second
 --   and only while the window is open, from the place filter of the rider list (the state table of UI.Kit, never written):
---   the place the rider typed or tapped in "Where to?". No place, no lists: the rounds run as in section A.
+--   the place the rider typed. The simple "Where to?" screen asks for every place (""): its tiles show several places at
+--   once. No place, no lists: the rounds run as in section A.
+-- "Where to?" offers first-hand drivers only (a told row cannot be booked): while it shows a tile with no driver, or no open
+--   driver at all, and the home has told her of open drivers, one or two of them get a plain Q (whereAsk); her own D makes
+--   her row first-hand. A told driver who does not answer stays hearsay.
 -- The wire: Q with fields 4-6 (Net.RingList.qFields) through the outbox budget, M f / c / s read through Mod.heardM, which
 --   Net.RingList calls (it has already cleaned them). An M is taken only from the driver this module asked (its own record,
 --   L.asked) and, for c, only while her subscription runs (150 s after the last renewal).
@@ -77,6 +81,9 @@ local K = {
 	OLD_SCAN = 5,                  -- seconds between two looks for older-version drivers in the list
 	BURST_WAIT = 12,               -- with lists on the window-opening burst waits this long for a home before it goes
 	M_WAIT = 12,                   -- a ring-capable driver who answered a first list question with her D alone: her M may still come this long after the question; then she did not take me
+	WHERE_MAX = 2,                 -- "Where to?": told open drivers asked with a plain Q at most this many ...
+	WHERE_EVERY = 30,              -- ... in this many seconds
+	WHERE_GAP = 300,               -- and each of them at most once in this long
 	-- the closed window (section A and B: the switch alone)
 	CLOSED_GAP = 600,              -- with the window closed only favourites and seen drivers last at a watched place are asked, each at most this often
 }
@@ -286,9 +293,10 @@ local L = {
 	told = {},        -- key -> { vouchers = { key -> time }, soleSince }
 	lost = {},        -- key -> when that informant stopped being my home or second opinion
 	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
+	whereAt = -1000, whereAsked = {}, -- "Where to?": when told drivers were last asked, and when each was
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0 }, errors = 0, notTaken = 0 },
+		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0 }, errors = 0, notTaken = 0, whereQ = 0 },
 	lastError = nil,
 }
 
@@ -333,7 +341,8 @@ local function spread(seconds, fraction)
 end
 
 -- The place the rider wants: what Mod.want set, else the place of the rider list's filter (read only), else "" (everything:
--- she has no place picked and looks at all drivers; her home is asked for every place).
+-- she has no place picked and looks at all drivers, or the simple "Where to?" screen shows several places at once; her home
+-- is asked for every place, so a home narrowed to another place does not turn her away).
 local function wantedPlace()
 	if L.useExplicit then return L.explicit end
 	local ok, place = pcall(function()
@@ -343,18 +352,23 @@ local function wantedPlace()
 		return type(f) == "table" and f.place or nil
 	end)
 	if ok and type(place) == "string" and place ~= "" then return place end
-	-- the simple "Where to?" screen (no filter, not the list view, not Advanced): the place picked there
-	local picked = pcall(function()
-		local ui = W.Mod("UI.Kit").ui
-		if type(ui) == "table" and not ui.filter and not ui.homeList and type(ui.wherePlace) == "string" and ui.wherePlace ~= ""
-			and not (W.Advanced and W.Advanced()) then
-			place = ui.wherePlace
-			return
-		end
-		place = nil
-	end)
-	if picked and type(place) == "string" and place ~= "" then return place end
 	return ""
+end
+
+-- The simple "Where to?" screen when it is up (no place filter, not the driver list, not Advanced, its frame visible): the
+-- state table of UI.Kit (read only), where the screen keeps its tiles (whereTiles: { place, served }) and how many first-hand
+-- open drivers it counted (whereOpen). nil when it is not up.
+local function whereScreen()
+	local out
+	pcall(function()
+		local ui = W.Mod("UI.Kit").ui
+		if type(ui) ~= "table" or ui.filter or ui.homeList or type(ui.whereTiles) ~= "table" or (W.Advanced and W.Advanced()) then return end
+		local home = W.UI.state.screens.home
+		local f = home and home.where
+		local shown = f and (f.IsVisible or f.IsShown)
+		if shown and shown(f) then out = ui end
+	end)
+	return out
 end
 
 -- Sets the place this rider is looking for ("": everything; nil: go back to reading the rider list's filter).
@@ -891,6 +905,48 @@ local function dropAllTold()
 	end
 end
 
+-- "Where to?" shows no told row: while one of its tiles has no driver (or it counts no open driver at all) and the home told her
+-- of open drivers there (anywhere, when none is open), the cheapest of them (favourites first) get a plain Q, as a round asks;
+-- her own D makes her first-hand and bookable. At most K.WHERE_MAX every K.WHERE_EVERY s, each at most once in K.WHERE_GAP,
+-- and inside the whispered-Q cap of the minute. Nothing changes on screen until a driver answers herself.
+local function whereAsk(t)
+	if t - L.whereAt < K.WHERE_EVERY then return end
+	local ui = whereScreen()
+	if not ui then return end
+	local empty, anywhere = {}, (tonumber(ui.whereOpen) or 0) == 0
+	for _, tile in ipairs(ui.whereTiles) do
+		if type(tile) == "table" and not tile.served then empty[#empty + 1] = tile.place end
+	end
+	if #empty == 0 and not anywhere then return end
+	local fb, me, list = base().fb, W.Key(W.Me()), {}
+	for key, d in pairs(W.drivers) do
+		local at, off = L.whereAsked[key], fb.offlineUntil and fb.offlineUntil[key]
+		if type(d) == "table" and d.told and d.state == "open" and d.addr and key ~= me and not W.IsHidden(key)
+			and not (at and t - at < K.WHERE_GAP) and not (off and t < off) then
+			local shown = false
+			for _, p in ipairs(empty) do
+				if d.dest and W.SamePlace(d.dest, p) then shown = true break end
+			end
+			if shown or anywhere then list[#list + 1] = { d = d, shown = shown, fav = W.IsFav and W.IsFav(key) == true or false } end
+		end
+	end
+	if #list == 0 then return end
+	table.sort(list, function(a, b)
+		if a.shown ~= b.shown then return a.shown end
+		if a.fav ~= b.fav then return a.fav end
+		local pa, pb = W.Num(a.d.price) or 0, W.Num(b.d.price) or 0
+		if pa ~= pb then return pa < pb end
+		return a.d.key < b.d.key
+	end)
+	local Disc, sent = W.Mod("Net.Discovery"), 0
+	for _, e in ipairs(list) do
+		if sent >= K.WHERE_MAX or not Disc.sendMentionQ(e.d.key, e.d.addr) then break end -- (false: the whispered-Q cap is full)
+		L.whereAsked[e.d.key] = t
+		sent = sent + 1
+	end
+	if sent > 0 then L.whereAt, L.st.whereQ = t, L.st.whereQ + sent end
+end
+
 local function step()
 	local t = now()
 	if S.burstAt then
@@ -922,7 +978,7 @@ local function step()
 	end
 	-- (a home made for everything keeps its home when a place is picked: its list covers every place)
 	expireTold(t)
-	if on then scanOld(t) end
+	if on then scanOld(t) whereAsk(t) end
 	if on and place then
 		if L.home then
 			advanceHome(t)
@@ -1084,5 +1140,5 @@ function Mod.listStats()
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
 		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
-		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, home = Mod.home() }
+		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, whereQ = s.whereQ, home = Mod.home() }
 end
