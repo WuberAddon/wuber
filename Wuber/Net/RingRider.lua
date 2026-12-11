@@ -166,8 +166,9 @@ local function track(t)
 	end)
 end
 
--- The hook in W.WhisperRound, after the round's time is recorded. True: this round must wait (the caller returns 0).
-function Mod.hold(scope, force, t)
+-- The hook in W.WhisperRound, after the round's time is recorded. True: this round must wait (the caller returns 0). opening: the
+-- other team's window-opening burst; it is delayed like any first round of an opening window and then goes out with opening intact.
+function Mod.hold(scope, force, t, opening)
 	if not Mod.on() then return false end
 	local Disc = W.Mod("Net.Discovery")
 	local round = Disc.round
@@ -193,7 +194,7 @@ function Mod.hold(scope, force, t)
 		W.After(K.OPEN_DELAY_MIN + math.random() * (K.OPEN_DELAY_MAX - K.OPEN_DELAY_MIN), function()
 			if not uiShown() then return end
 			S.replaying = true
-			pcall(W.WhisperRound, scope, force)
+			pcall(W.WhisperRound, scope, force, opening) -- (the window-opening burst goes out as it is: only its start is delayed)
 			S.replaying = false
 		end)
 		return true

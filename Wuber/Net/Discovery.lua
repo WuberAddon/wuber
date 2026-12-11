@@ -574,7 +574,7 @@ function W.WhisperRound(scope, force, opening)
 	if opening then round.lastOpen = t end
 	if scope == "full" then round.lastFull = t end
 	if scope ~= "confirm" then round.lastCore = t end
-	if W.RINGS_ON and W.Mod("Net.RingRider").hold(scope, force, t) then return 0 end -- rings
+	if W.RINGS_ON and W.Mod("Net.RingRider").hold(scope, force, t, opening) then return 0 end -- rings
 	local list = {}
 	local function consider(e)
 		local adv = fb.advertHeard[e.key]

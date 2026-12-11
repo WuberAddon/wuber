@@ -243,14 +243,19 @@ test("rings rider: with a silent crowd the per-minute Q cap holds and the build 
 		local w, r = makeRider(21, 60, { rewrite = rewrite })
 		T.settle(w, 12)
 		r.W.UI.Toggle(true)
+		local t0 = w.time
 		w:advance(900)
-		local times = {}
-		for _, m in ipairs(T.msgs(w, "Q", TESTCHAR, "WHISPER")) do times[#times + 1] = m.at end
+		local times, all = {}, {}
+		for _, m in ipairs(T.msgs(w, "Q", TESTCHAR, "WHISPER")) do
+			all[#all + 1] = m.at
+			-- (the first minute is the window-opening burst of the addon, paced by its own rule: not an ordinary round)
+			if m.at >= t0 + 60 then times[#times + 1] = m.at end
+		end
 		T.clean(w)
-		return times, r.W.Mod("Net.Base").NETK.Q_CAP
+		return times, r.W.Mod("Net.Base").NETK.Q_CAP, all
 	end
-	local on, cap = run(R.on)
-	local off = run(R.keep)
+	local on, cap, onAll = run(R.on)
+	local _, _, off = run(R.keep)
 	local worst = 0
 	for i = 1, #on do
 		local n = 0
@@ -259,7 +264,8 @@ test("rings rider: with a silent crowd the per-minute Q cap holds and the build 
 		end
 		worst = math.max(worst, n)
 	end
-	ok(worst <= cap, "never more than " .. cap .. " questions in any 60 s (worst " .. worst .. ")")
+	on = onAll
+	ok(worst <= cap, "never more than " .. cap .. " questions in any 60 s after the opening burst (worst " .. worst .. ")")
 	ok(#on > 0 and #on <= #off, "no more questions than without the build: " .. #on .. " / " .. #off)
 end)
 
@@ -305,4 +311,37 @@ test("rings rider: the first question when the window opens waits 0.1 to 1.0 s, 
 	local a, b = firstQ(R.on), firstQ(R.keep)
 	ok(a ~= nil, "a question went")
 	eq(a, b, "the closed window's first question is not delayed")
+end)
+
+-- The window opening: the other team's burst (a question to every known driver, up to 40, when the window opens) is not taken over by the
+-- build: it goes out to the same names as without the build, 0.1 to 1.0 s later (the delay of the first question), paced by the budget.
+test("rings rider: the window opening: the burst goes out to the same names as without the build, 0.1 to 1.0 s later", function()
+	local function opened(rewrite)
+		local w, r = makeRider(33, 20, { rewrite = rewrite })
+		T.settle(w, 40) -- (the login round and its spaced questions are over before the window opens)
+		local fb = r.W.Mod("Net.Base").fb
+		emptyList(fb.qAt)
+		emptyList(fb.qSent)
+		local before = #T.msgs(w, "Q", TESTCHAR, "WHISPER")
+		r.W.UI.Toggle(true)
+		local t0 = w.time
+		w:advance(30)
+		local qs, names, n = T.msgs(w, "Q", TESTCHAR, "WHISPER"), {}, 0
+		for i = before + 1, #qs do
+			if not names[qs[i].target] then names[qs[i].target] = true n = n + 1 end
+		end
+		local first = qs[before + 1] and (qs[before + 1].at - t0)
+		T.clean(w)
+		return names, n, first
+	end
+	local offNames, offN, offFirst = opened(R.keep)
+	ok(offN >= 20, "without the build all twenty seen drivers (and the founders) are asked at the opening (" .. offN .. ")")
+	local onNames, onN, onFirst = opened(R.on)
+	ok(onN >= 20, "with the build the burst goes out too (" .. onN .. ")")
+	for name in pairs(offNames) do
+		if name:find("^Seen Driver") then ok(onNames[name], name .. " is asked with the build too") end
+	end
+	ok(onFirst and offFirst, "both asked")
+	local lag = onFirst - offFirst
+	ok(lag >= 0.1 - 1e-6 and lag <= 1.05, "the build's first question comes " .. tostring(lag) .. " s after today's")
 end)
