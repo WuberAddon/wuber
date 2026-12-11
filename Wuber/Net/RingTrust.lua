@@ -479,8 +479,13 @@ end
 function Mod.toldRow(fromKey, row, index)
 	if not goodKey(fromKey) or type(row) ~= "table" then return false end
 	if S.out[fromKey] then return false end
+	-- (the guard's cut-offs for the channel and for the guild, party and raid roads say nothing about her whispered lists: only the
+	-- ignore list and a cut-off of whispers, lists or everything do)
 	local g = guard()
-	if g and type(g.ignored) == "function" and g.ignored(fromKey) then return false end
+	if g and type(g.cutOff) == "function" then
+		local cut = g.cutOff(fromKey)
+		if cut.ignore or cut.whisper or cut.list or cut.all then return false end
+	end
 	local key = row.key or (row.name and W.Key(row.name))
 	if not goodKey(key) then return false end
 	local t = now()

@@ -161,8 +161,9 @@ local function tight(t)
 end
 
 -- The outbox keeps at most LOW_MAX whispers of its low kind waiting and drops a new one past that. Before ring work is handed
--- over, the newest waiting answer to a plain question is given up instead (counted as dropped, as the outbox counts its own);
--- a ride message is never touched (it is not budgeted).
+-- over, the newest waiting plain question is given up instead (counted as dropped, as the outbox counts its own); a ride message
+-- is never touched (it is not budgeted), and neither is a D or an X: Net.Beacons marked her asker as told when it queued it and
+-- would not answer her again, so the one thing she asked for would be lost without a word.
 local function makeRoom()
 	local queue = S.queue
 	if not queue then return end
@@ -171,7 +172,7 @@ local function makeRoom()
 		local it = queue[i]
 		if it.chan == "WHISPER" and it.prio == 2 then
 			low = low + 1
-			if i > 1 and budgeted(it) and not ringWork(it) then victim = i end -- (the newest: the older ones keep their turn)
+			if i > 1 and budgeted(it) and not ringWork(it) and it.kind ~= "D" and it.kind ~= "X" then victim = i end -- (the newest: the older ones keep their turn)
 		end
 	end
 	if low >= K.LOW_MAX and victim then
