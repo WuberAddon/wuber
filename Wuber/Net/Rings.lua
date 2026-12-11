@@ -57,8 +57,12 @@
 --   5. Who hears first: today's push tells every rider in fb.riders (a Q within NETK.RIDER_KEEP) my D of a change and my X of a
 --      close, newest first at the outbox's own pace (the 30-a-minute budget), so with many riders it can take minutes. A ring
 --      member must hear a change first, because everybody else learns it from her. So the ring tells every target at once (a change
---      in the same tick, ahead of today's push) and takes her off fb.riders when the offer was taken: today's push then has nobody
---      to tell twice. A rider with a ride is held back by today's push and is held back here (Mod.hasRide, a copy of that test; a
+--      in the same tick, ahead of today's push) and takes her off fb.riders while the offer is on its way: today's push then has nobody
+--      to tell twice. The row goes back (with its own time) a tick after the offer left, at once if she stops being a target or
+--      leaves my record of her, and if the offer is lost (the budget tells each offer's maker what became of it: refused by the
+--      outbox, cancelled, dropped) it goes back and the ring offers again; a refused offer leaves her on the list from the start.
+--      A bounce of mine drops her taken row (she is not put back). A rider with a ride is held back by today's push and is
+--      held back here (Mod.hasRide, a copy of that test; a
 --      member of my group is NOT held back there, so not here). A target who joins later and was answered or pushed with this
 --      signature (fb.replyAt, kept in S.told) is not told again.
 --   6. The names of a K: an open driver passes on her ring members at her place heard first-hand inside the window, freshest first; any
@@ -79,6 +83,7 @@ local K = {
 	JITTER = 0.2,        -- each interval is stretched or shrunk by up to this fraction
 	SILENT_MIN = 150,    -- a member silent for the longer of this and SILENT_CYCLES worst-case check cycles is gone
 	SILENT_CYCLES = 2,   -- one cycle is the longest wait for her next check (size x interval x (1 + JITTER)), one for a lost check
+	TAKEN_MAX = 600,     -- a row taken off today's push list whose offer was never answered by the budget goes back after this long
 	NAMES_FRESH = 150,   -- a rider's K names only drivers heard first-hand this recently
 }
 Mod.K = K
@@ -98,6 +103,7 @@ local S = {
 	ring = nil,             -- the ring as of the last tick: { members, set, targets, place, size, window, interval, rows }
 	ringAt = nil,
 	checkAt = nil,          -- when the next check is due
+	taken = {},             -- key -> { row, at, outcome, token, kind }: her row taken off today's push list while my offer is on its way
 	told = {},              -- key -> the last time today's push or answer told her (fb.replyAt is forgotten after a minute; this is not)
 	sig = nil, sigAt = nil, -- my beacon's signature and when I first saw it
 	lastAt = {},            -- key -> her last first-hand word, as of the last tick (for telling silence from an X)
@@ -106,7 +112,7 @@ local S = {
 	stats = { pushes = 0, checks = 0, bounces = 0, silent = 0 },
 }
 
-local EMPTY = { members = {}, set = {}, targets = {}, place = nil, size = 0, window = K.SILENT_MIN, interval = K.CHECK_EVERY, rows = {} }
+local EMPTY = { members = {}, set = {}, targets = {}, tset = {}, place = nil, size = 0, window = K.SILENT_MIN, interval = K.CHECK_EVERY, rows = {} }
 
 ---------------------------------------------------------------------------
 -- Who is in my ring
@@ -176,7 +182,7 @@ local function compute(b)
 		end
 		table.sort(members, order)
 		while #members > K.RING_MAX do table.remove(members) end
-		local set, targets = {}, {}
+		local set, targets, tset = {}, {}, {}
 		for _, d in ipairs(members) do
 			set[d.key] = d
 			targets[#targets + 1] = d
@@ -186,9 +192,10 @@ local function compute(b)
 			if #targets >= K.RING_MAX then break end
 			targets[#targets + 1] = d
 		end
+		for _, d in ipairs(targets) do tset[d.key] = true end
 		local size = #members
 		local iv = interval(size)
-		ring = { members = members, set = set, targets = targets, place = place, size = size, interval = iv,
+		ring = { members = members, set = set, targets = targets, tset = tset, place = place, size = size, interval = iv,
 			window = math.max(K.SILENT_MIN, math.ceil(K.SILENT_CYCLES * size * iv * (1 + K.JITTER))), rows = all }
 	end
 	-- members that went: a bounce is counted at the hook; the rest left by her X or by silence
@@ -224,14 +231,20 @@ end
 -- Sending (through the outbox budget; direct only while the budget is not there)
 ---------------------------------------------------------------------------
 
-local function send(class, key, addr, kind, argsFn)
+-- done(outcome), optional: told what became of the offer ("sent", "refused", "cancelled", "replaced", "dropped"; the budget says it).
+local function send(class, key, addr, kind, argsFn, done)
 	local rb = W.Mod("Net.RingBudget")
 	if rb and type(rb.offer) == "function" then
-		return rb.offer(class, key, addr, kind, argsFn) ~= false
+		return rb.offer(class, key, addr, kind, argsFn, done) ~= false
 	end
 	local args = argsFn()
-	if args == nil then return false end
-	return W.Mod("Net.Transport").whisperKind(addr, kind, unpack(args)) ~= false
+	if args == nil then
+		if done then done("cancelled") end
+		return false
+	end
+	local sentOk = W.Mod("Net.Transport").whisperKind(addr, kind, unpack(args)) ~= false
+	if done then done(sentOk and "sent" or "refused") end
+	return sentOk
 end
 
 -- My D as it is when it goes (what the whisper path of today sends: the fields of beaconArgs for the beacon this
@@ -285,7 +298,62 @@ Mod.hasRide = hasRide
 -- it first, so the ring tells her at once and takes her off that list: the push then has nobody to tell twice. A rider whom
 -- today's push holds back (a ride with me) is held back here too. Returns whether the ring may tell her.
 local function mayTell(key)
-	return not (base().fb.riders[key] and hasRide(key))
+	local e = S.taken[key]
+	local row = base().fb.riders[key] or (e and e.row)
+	return not (row and hasRide(key))
+end
+
+-- Her row goes back on today's push list (with its own time), unless she has asked again meanwhile, it has aged out, or her
+-- whisper bounced (the list is for people who can be reached).
+local function putBack(key)
+	local e = S.taken[key]
+	S.taken[key] = nil
+	if not e then return end
+	local B = base()
+	local off, t = B.fb.offlineUntil[key], B.now()
+	if off and t < off then return end
+	if not B.fb.riders[key] and t - e.row.at <= B.NETK.RIDER_KEEP then B.fb.riders[key] = e.row end
+end
+
+-- The offer of my D or X to a target. If she is on today's push list, she is taken off it while my offer is on its way (the
+-- push then has nobody to tell twice) and put back by restoreTaken; if the offer is refused she stays on it.
+local function sendFirst(class, key, addr, kind, argsFn)
+	local B = base()
+	local fb = B.fb
+	local e, row = S.taken[key], fb.riders[key]
+	if row then fb.riders[key] = nil end
+	local token = {}
+	if row or e then
+		e = e or {}
+		e.row, e.at, e.outcome, e.token, e.kind = row or e.row, B.now(), nil, token, kind
+		S.taken[key] = e
+	end
+	local ok = send(class, key, addr, kind, argsFn, function(outcome)
+		local c = S.taken[key]
+		if c and c.token == token then c.outcome = outcome end -- (an older offer that was replaced says nothing)
+	end)
+	if not ok then putBack(key) end
+	return ok
+end
+
+-- Every tick: the rows taken off today's push list go back once my offer has left (today's push of that change has run by
+-- then, so it will not tell her twice, and her later news is today's push's again), or at once when she is no longer in what
+-- I told (she left my targets, or my record of her), or when the offer was lost: the budget said "refused", "cancelled" or
+-- "dropped" for exactly this offer. A lost D is offered again by the round.
+local function restoreTaken(t, ring)
+	for key, e in pairs(S.taken) do
+		local o = e.outcome
+		if o == "sent" then
+			putBack(key)
+		elseif o then
+			putBack(key)
+			if e.kind == "D" then S.sent[key] = nil end
+		elseif e.kind == "D" and not (S.online and S.sent[key] and ring.tset[key]) then
+			putBack(key)
+		elseif t - e.at > K.TAKEN_MAX then
+			putBack(key)
+		end
+	end
 end
 
 -- One Q to the member longest without a word or a check, who has not been asked inside today's gap. True when it went.
@@ -316,12 +384,8 @@ end
 -- I closed: my X to everybody who holds my D.
 local function closeAll()
 	S.online = false
-	local fb = base().fb
 	for key, s in pairs(S.sent) do
-		if mayTell(key) and send("close", key, s.addr, "X", xArgs()) then
-			S.stats.pushes = S.stats.pushes + 1
-			fb.riders[key] = nil -- (today's push of the close would tell her again)
-		end
+		if mayTell(key) and sendFirst("close", key, s.addr, "X", xArgs()) then S.stats.pushes = S.stats.pushes + 1 end
 	end
 	S.sent, S.told, S.checkAt, S.sig, S.sigAt = {}, {}, nil, nil, nil
 	compute(nil)
@@ -338,6 +402,7 @@ end
 
 local function step(b, signature, beaconArgs)
 	local t = base().now()
+	restoreTaken(t, S.ring or EMPTY)
 	if not b then
 		if S.online then closeAll() end
 		if not S.online and S.ring ~= EMPTY then compute(nil) end
@@ -368,10 +433,9 @@ local function step(b, signature, beaconArgs)
 					-- a question of hers was answered with my D of this signature (or today's push told her) after the change
 					S.sent[d.key] = { sig = sig, addr = d.addr }
 				elseif mayTell(d.key) then
-					if send("push", d.key, d.addr, "D", dArgs(d.key, beaconArgs)) then
+					if sendFirst("push", d.key, d.addr, "D", dArgs(d.key, beaconArgs)) then
 						S.sent[d.key] = { sig = sig, addr = d.addr }
 						S.stats.pushes = S.stats.pushes + 1
-						fb.riders[d.key] = nil -- (today's push of this change would tell her again)
 					end
 					sent = true
 				end
@@ -434,7 +498,10 @@ end
 -- Hook 3 (Net.Rides, "No player named"): the game said our whisper to her bounced. The existing code drops her row.
 function Mod.bounced(key, mine)
 	if not W.RINGS_ON or not key then return end
-	if mine then S.stats.bounces = S.stats.bounces + 1 end
+	if mine then
+		S.stats.bounces = S.stats.bounces + 1
+		S.taken[key] = nil -- (the existing code clears her from today's push list: she is not put back)
+	end
 	S.sent[key] = nil
 	if S.ring and S.ring.set[key] then S.bounced[key] = true end
 end
