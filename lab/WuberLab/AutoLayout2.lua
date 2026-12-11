@@ -3098,6 +3098,74 @@ screen({ id = "welcome_own_service_nudge", side = "driver",
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/pioneer_claim_screens.lua: Pioneer Driver claim card at 420
+---------------------------------------------------------------------------
+
+do
+	local activeClaimCard
+	local function pioneerClaimNeed(W)
+		return type(W.UI) == "table" and type(W.UI.PioneerClaimCard) == "function"
+			and type(W.Drive) == "table" and type(W.PIONEER_LEFT) == "number"
+			and haveTour("console_closed")
+	end
+	local function makePioneerClaimRun(mode)
+		return function(w)
+			if activeClaimCard and type(activeClaimCard.Close) == "function" then pcall(activeClaimCard.Close, activeClaimCard, true) end
+			activeClaimCard = nil
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			if shotStub(w, "PIONEER_LEFT", 50) == false then return "no shot stub (L.PhotoKit)" end
+			if type(w.SetAdvanced) == "function" then
+				local wasAdv = type(w.Advanced) == "function" and w.Advanced()
+				undo(function() pcall(w.SetAdvanced, wasAdv) end)
+				pcall(w.SetAdvanced, false)
+			end
+			shotStub(w.Drive, "RankInfo", function() return { n = 420 } end)
+			if mode == "unknown" then
+				shotStub(w, "Ruleset", function() return nil end)
+			elseif mode == "details" then
+				shotStub(w, "Ruleset", function() return "EU-PvE" end)
+			end
+			local ch = type(w.Char) == "function" and w.Char()
+			if type(ch) == "table" then
+				local wasSeen = ch.pioneerClaimSeen
+				undo(function() ch.pioneerClaimSeen = wasSeen end)
+				ch.pioneerClaimSeen = nil
+			end
+			local f = w.UI.PioneerClaimCard()
+			if not (f and f.IsShown and f:IsShown()) then return "the Pioneer claim card did not show" end
+			activeClaimCard = f
+			if mode ~= "prompt" then
+				if type(f.showDetails) ~= "function" then return "the Pioneer claim card has no showDetails" end
+				f:showDetails()
+			end
+			return true
+		end
+	end
+	local function hidePioneerClaim()
+		if activeClaimCard and type(activeClaimCard.Close) == "function" then pcall(activeClaimCard.Close, activeClaimCard, true) end
+		activeClaimCard = nil
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end
+	screen({ id = "pioneer_claim_card", side = "driver", simple = true, unfold = false,
+		title = "Pioneer Driver claim card at 420 confirmed summons",
+		need = gate("Pioneer claim card (UI.PioneerClaimCard, the tour's console_closed)", pioneerClaimNeed),
+		run = makePioneerClaimRun("prompt"),
+		hide = hidePioneerClaim })
+	screen({ id = "pioneer_claim_details", side = "driver", simple = true, unfold = false,
+		title = "Pioneer Driver claim card details (known realm type)",
+		need = gate("Pioneer claim card details (UI.PioneerClaimCard, the tour's console_closed)", pioneerClaimNeed),
+		run = makePioneerClaimRun("details"),
+		hide = hidePioneerClaim })
+	screen({ id = "pioneer_claim_unknown", side = "driver", simple = true, unfold = false,
+		title = "Pioneer Driver claim card details (unknown realm type)",
+		need = gate("Pioneer claim card unknown realm type (UI.PioneerClaimCard, the tour's console_closed)", pioneerClaimNeed),
+		run = makePioneerClaimRun("unknown"),
+		hide = hidePioneerClaim })
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

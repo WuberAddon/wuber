@@ -16,6 +16,7 @@ WuberLabBarSteps = {
 		-- [04a]
 		{ k = "s", n = 41, t = "On a Warlock that has been paid once: set the Lab's pretend confirmed summons to 417. The Drive tab shows the Pioneer Driver line with your count and the places left; its close button hides it." },
 		-- [04b]
+		{ k = "s", n = 42, t = "Set the Lab's pretend confirmed summons to 419, then take one more confirmed summon (or set 420): the claim card shows; Show my claim shows your name, realm type, count and date." },
 		-- [04c]
 		{ k = "s", n = 43, t = "On a character in the Pioneer list (or the Lab's pretend list): the console says Pioneer Driver No. N, and Settings shows the Pioneer Drivers as a count with a scrolling box." },
 		{ k = "h", t = "Your clicks" },

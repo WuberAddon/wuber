@@ -21,6 +21,8 @@ Words.TABLE = {
 	-- pop-up that opens by itself is a card (its title, [See my week], [Not now]), as the What's new card's
 	{ "Reading", "^weekly_list",  150, 150 },
 	{ "Reading", "^weekly_empty", 150, 150 },
+	{ "Reading", "^pioneer_claim_details", 150, 150 },
+	{ "Reading", "^pioneer_claim_unknown", 150, 150 },
 	{ "Card",    "^weekly",       12, 12 },
 	{ "Card",    "^bird",         12, 12 },
 	{ "Card",    "^cant_fly_card", 12, 12 },
