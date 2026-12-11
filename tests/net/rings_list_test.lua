@@ -978,7 +978,7 @@ test("rings list budget: a lighthouse with 20 subscribers and a ring of 40 where
 		end
 		if n == 20 then gotAll = w.time - t0 break end
 	end
-	MEASUREDTURN = tostring(gotAll)
+	local MEASUREDTURN = tostring(gotAll)
 	-- whispers the lighthouse sent that the outbox budget counts: every addon whisper that is not a ride message
 	local ride = { R = true, A = true, N = true, C = true, S = true, T = true, P = true, B = true, G = true, V = true, L = true, Y = true, J = true }
 	local times, kindsAt = {}, {}
@@ -1562,6 +1562,46 @@ test("rings list lighthouse: a renewal that spells the place another way refresh
 	eq(RL.subscribers(), 1, "one subscriber")
 	w:advance(10)
 	ok(not RL.subscribed(c.W.Key(rname(1))), "and gone 250 s after the refresh")
+	T.clean(w)
+end)
+
+test("rings list lighthouse: a renewal's answer sends a row she was told that has changed since before the rows never told to her", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	ring(w, c, 20)
+	w:advance(75) -- the free first minute is over: the budget is the limit now
+	for i = 1, 12 do
+		ask(w, c, rname(i), "", "l", "")
+		w:advance(0.2)
+	end
+	local last = rname(12)
+	for _ = 1, 600 do
+		if #listsTo(w, c, last, "f") >= 2 then break end
+		w:advance(0.5)
+	end
+	eq(#listsTo(w, c, last, "f"), 2, "her two first messages are out")
+	eq(#listsTo(w, c, last, "c"), 0, "her owed rows wait for the budget")
+	local told, codes = {}, {}
+	for _, l in ipairs(listsTo(w, c, last, "f")) do
+		for _, r in ipairs(l.m.rows) do told[#told + 1] = r.name codes[#codes + 1] = RL.code(r.key, r.state, r.price, r.place) end
+	end
+	eq(#told, 12, "she was told twelve rows")
+	local changed = told[1]
+	member(w, c, changed, 9000) -- a row she holds changes while its push waits
+	w:advance(1.5)
+	local before = #listsTo(w, c, last)
+	w:advance(10) -- (a renewal inside the gap of her first question would only refresh)
+	ask(w, c, last, "", "l", table.concat(codes))
+	for _ = 1, 400 do
+		if #listsTo(w, c, last) > before then break end
+		w:advance(0.5)
+	end
+	local ls = listsTo(w, c, last)
+	ok(#ls > before, "a message came after her renewal")
+	local first = ls[before + 1]
+	local at
+	for i, r in ipairs(first.m.rows) do if r.name == changed then at = i end end
+	eq(at, 1, "the row she holds with a new price is the first of the answer (the eight she never saw follow)")
 	T.clean(w)
 end)
 
