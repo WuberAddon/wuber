@@ -414,7 +414,7 @@ local function drawReady(v, y)
 			bad[#bad + 1] = { ok = false, text = W.L["Your crew isn't set up yet"], fix = { label = W.L["Set up my crew"], run = function() D.ShowScreen("wizard") end } }
 		end
 	end
-	local ticks = (runner and not raid and not running) and dr("FirstShiftTicks") or nil
+	local ticks = (runner and not raid and not running and not BuildMod.hasActiveAlertOrQueue()) and dr("FirstShiftTicks") or nil
 	if #bad == 0 and not (type(ticks) == "table" and #ticks > 0) then
 		BuildMod.hideFirstShift(card)
 		card:Hide()
@@ -424,7 +424,7 @@ local function drawReady(v, y)
 	card.title:SetTextColor(T.RGB(#bad > 0 and "red" or "white"))
 	T.Fit(card.title)
 	if card.border then card.border:SetColor(#bad > 0 and "red" or "line") end
-	local ly = 36
+	local ly = 20 + math.max(16, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 16))
 	local function makeReadyFixPill(line)
 		local pill = T.Pill(line, W.L["Fix"], "primary", 104, 26)
 		safeScript(pill, "OnClick", function(self)
@@ -1899,6 +1899,7 @@ local function drawConsole(v)
 		y = drawCommunity(v, y)
 	end
 	y = drawBusiness(v, y)
+	y = BuildMod.drawFirstShiftCard(v, y, (not RaidMode() and D.Role() == "driver" and BuildMod.hasActiveAlertOrQueue()) and dr("FirstShiftTicks") or nil)
 	v.scroll:SetContentHeight(y + BUSINESS.foot)
 	-- (look 2.6, whole rows) the page ends on a whole row and rests at the top of one (the raid page too: its cue reads the clip's height)
 	v.scroll:Snap()

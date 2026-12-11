@@ -17,9 +17,9 @@ function X.install(L, W)
 	local function screen(id)
 		for i, s in ipairs(L.PHOTO_SCREENS) do if s.id == id then return s, i end end
 	end
-	local base = screen("console_open")
+	local base = screen("console_closed")
 	if base and type(base.run) == "function" then
-		local _, at = screen("console_open")
+		local _, at = screen("console_closed")
 		table.insert(L.PHOTO_SCREENS, (at or #L.PHOTO_SCREENS) + 1, {
 			id = "console_first_shift",
 			side = "driver",

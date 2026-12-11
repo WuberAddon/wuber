@@ -163,3 +163,38 @@ test("first_shift: driver with prior rides, raid mode, and helpers never see tic
 
 	T.clean(w)
 end)
+
+test("first_shift: active alerts or riders move ticks below business without pushing ready card; 2-line headings never overlap", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
+	w:advance(15)
+	local W, DR, D = a.W, a.W.Drive, a.W.Driver
+	T.openDrive(a)
+	local v = D.ui.console
+
+	-- Idle with #bad > 0: ticks live inside v.ready and v.firstShift stays hidden
+	ok(v.ready and v.ready:IsShown(), "v.ready shown when idle")
+	ok(not (v.firstShift and v.firstShift:IsShown()), "v.firstShift hidden when idle")
+	local idleReadyH = v.ready:GetHeight()
+
+	-- Simulate a 2-line card.title and 2-line card.shiftHead via GetStringHeight
+	local origTitleH = v.ready.title.GetStringHeight
+	local origHeadH = v.ready.shiftHead and v.ready.shiftHead.GetStringHeight
+	v.ready.title.GetStringHeight = function() return 40 end
+	if v.ready.shiftHead then v.ready.shiftHead.GetStringHeight = function() return 36 end end
+	D.RefreshNow()
+	ok(v.ready:GetHeight() > idleReadyH + 20, "v.ready expands for 2-line title and shiftHead (was " .. tostring(idleReadyH) .. ", now " .. tostring(v.ready:GetHeight()) .. ")")
+	v.ready.title.GetStringHeight = origTitleH
+	if v.ready.shiftHead then v.ready.shiftHead.GetStringHeight = origHeadH end
+
+	-- With an active rider, v.ready drops its ticks (shrinking) and v.firstShift draws below
+	D.RefreshNow()
+	local baseReadyWithTicksH = v.ready:GetHeight()
+	DR.customers["bob rider"] = { name = "Bob Rider", key = "bob rider", state = "queued", source = "whisper" }
+	D.RefreshNow()
+	ok(not v.ready:IsShown() or v.ready:GetHeight() < baseReadyWithTicksH - 50, "v.ready hides or shrinks when active rider moves ticks to v.firstShift")
+	ok(v.firstShift and v.firstShift:IsShown(), "v.firstShift shown below when rider is queued")
+	ok(has(a, "Your first shift"), "Your first shift still visible with active rider")
+
+	T.clean(w)
+end)

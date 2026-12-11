@@ -1363,7 +1363,8 @@ local function drawFirstShift(card, ticks, hasBad, ly)
 		card.shiftHead:SetPoint("RIGHT", card, "RIGHT", -14, 0)
 		T.Fit(card.shiftHead)
 		card.shiftHead:Show()
-		ly = ly + 22
+		local headH = math.max(14, math.ceil(N(T.Try(card.shiftHead, "GetStringHeight")) or 14))
+		ly = ly + 4 + headH + 4
 	elseif card.shiftHead then
 		card.shiftHead:Hide()
 	end
@@ -1397,16 +1398,65 @@ local function drawFirstShift(card, ticks, hasBad, ly)
 	return ly
 end
 
+local function hasActiveAlertOrQueue()
+	local unpaid = dr("LeftUnpaidList")
+	if type(unpaid) == "table" and #unpaid > 0 then return true end
+	local left = dr("LeftEarlyList")
+	if type(left) == "table" and #left > 0 then return true end
+	if type(DR.scrollAbuse) == "table" then
+		for _, a in pairs(DR.scrollAbuse) do
+			if type(a) == "table" and not a.dismissed then return true end
+		end
+	end
+	if type(DR.customers) == "table" and next(DR.customers) ~= nil then return true end
+	if type(W.CommunityInvite) == "function" and W.CommunityInvite() ~= nil then return true end
+	return false
+end
+
+local function hideFirstShiftCard(v)
+	if v.firstShift then v.firstShift:Hide() end
+end
+
+local function drawFirstShiftCard(v, y, ticks)
+	if type(ticks) ~= "table" or #ticks == 0 then
+		hideFirstShiftCard(v)
+		return y
+	end
+	local card = v.firstShift
+	if not card then
+		card = T.Card(v.scroll.content, SLOT_W, 60, { colour = "card", radius = 14, shadow = false, border = "line" })
+		card.title = T.Text(card, "body", "white", "LEFT", "bold")
+		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+		card.title:SetPoint("RIGHT", card, "RIGHT", -14, 0)
+		T.Lines(card.title, 2)
+		card.title:SetText(W.L["Your first shift"])
+		v.firstShift = card
+	end
+	card.title:SetText(W.L["Your first shift"])
+	T.Fit(card.title)
+	local titleH = math.max(16, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 16))
+	local ly = 12 + titleH + 8
+	ly = drawFirstShift(card, ticks, false, ly)
+	card:SetHeight(ly + 8)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	card:Show()
+	return y + ly + 8 + 12
+end
+
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.buildConsole = buildConsole
 Mod.buildProvider = buildProvider
 Mod.buildWelcome = buildWelcome
 Mod.crewChip = crewChip
 Mod.drawFirstShift = drawFirstShift
+Mod.drawFirstShiftCard = drawFirstShiftCard
 Mod.drawStayCard = drawStayCard
 Mod.drawTenMore = drawTenMore
 Mod.FLAT = FLAT
+Mod.hasActiveAlertOrQueue = hasActiveAlertOrQueue
 Mod.hideFirstShift = hideFirstShift
+Mod.hideFirstShiftCard = hideFirstShiftCard
 Mod.layStatus = layStatus
 Mod.planStatus = planStatus
 Mod.paintWelcome = paintWelcome
