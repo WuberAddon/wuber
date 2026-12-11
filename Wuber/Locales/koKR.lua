@@ -3800,7 +3800,7 @@ L["%d Mage delivering"] = "배달 중인 마법사 %d명"
 L["%d Mages delivering"] = "배달 중인 마법사 %d명"
 
 -- UI/Eats/Console.lua
-L["Sign up as a Mage courier"] = "마법사 배달원으로 등록"
+-- L["Start delivering"] = "Start delivering"
 L["Delivering: on"] = "배달: 켜짐"
 L["Delivering: off"] = "배달: 꺼짐"
 L["Water ready"] = "물 준비됨"
