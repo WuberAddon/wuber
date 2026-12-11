@@ -9,6 +9,8 @@ drawn	More
 drawn	Tell a Warlock
 drawn	Wuber is looking for drivers. Got a Warlock, or a friend with one?
 drawn	%d Mages delivering
+drawn	%d Pioneer Driver
+drawn	%d Pioneer Drivers
 drawn	%d Warlock
 drawn	%d Wuber player checked for drivers
 drawn	%d Wuber players checked for drivers

@@ -2,7 +2,7 @@
 -- Purpose: The pages frame that Settings and Help are pushed into, the moves of a page and of a section, and the
 --   small helpers split out of UI.Settings.Panel (a pure move, no change in what anything does).
 -- API: UI.HELP_TITLE, UI.HELP, UI.HELP_FOOTER (the text of the Help page)
--- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.creditsInfo, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
+-- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.creditsInfo, Mod.layoutCredits, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
 --   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, buildOptionsPage
 -- Pages (design 2, N): st.pages is one frame the size of the window that cuts its children off; Settings, Help and
 --   a section are pushed into it (A.Push) and popped (A.PopPage). In combat the swap is at once (opts.secure).
@@ -19,6 +19,7 @@ local _, W = ...
 local Mod = W.Module("UI.Settings.Pages", { "UI.Settings.Rows" })
 local RowsMod = W.Mod("UI.Settings.Rows")
 local N = RowsMod.N
+local INNER = RowsMod.INNER
 local WIN_W = RowsMod.WIN_W
 local db = RowsMod.db
 local safeScript = RowsMod.safeScript
@@ -344,6 +345,67 @@ end
 function Mod.creditsText()
 	local info = Mod.creditsInfo()
 	return info and (info.head .. "\n" .. info.body) or nil
+end
+
+function Mod.layoutCredits()
+	local fy = 0
+	local info = Mod.creditsInfo()
+	if info and not st.creditsBox then
+		st.creditsHead = T.Text(st.winFoot, "caption", "glow", "CENTER", "regular")
+		st.creditsHead:SetWidth(INNER)
+		st.creditsCount = T.Text(st.winFoot, "caption", "teal", "CENTER", "bold")
+		st.creditsCount:SetWidth(INNER)
+		st.creditsBox = T.Scroll(st.winFoot, { colour = "panel", size = 14, lift = 8 })
+		st.creditsBox:SetWidth(INNER)
+		st.credits = T.Text(st.creditsBox.content, "caption", "muted", "CENTER", "regular")
+		st.credits:SetWidth(INNER - 8)
+		Try(st.credits, "SetWordWrap", true)
+		st.credits:SetPoint("TOP", st.creditsBox.content, "TOP", 0, -2)
+	end
+	if st.creditsBox then
+		if info then
+			st.creditsHead:SetText(info.head)
+			st.creditsHead:Show()
+			st.creditsHead:ClearAllPoints()
+			st.creditsHead:SetPoint("TOP", st.about, "BOTTOM", 0, -10)
+			local okHead, hh = pcall(st.creditsHead.GetStringHeight, st.creditsHead)
+			local headH = math.max(N(okHead and hh) or 0, 14)
+			fy = fy + 10 + headH
+			local anchor = st.creditsHead
+			if info.count then
+				st.creditsCount:SetText(info.count)
+				st.creditsCount:Show()
+				st.creditsCount:ClearAllPoints()
+				st.creditsCount:SetPoint("TOP", st.creditsHead, "BOTTOM", 0, -4)
+				local okCnt, ch = pcall(st.creditsCount.GetStringHeight, st.creditsCount)
+				local cntH = math.max(N(okCnt and ch) or 0, 14)
+				fy = fy + 4 + cntH
+				anchor = st.creditsCount
+			else
+				st.creditsCount:Hide()
+			end
+			st.credits:SetText(info.body)
+			st.credits:Show()
+			local okBody, bh = pcall(st.credits.GetStringHeight, st.credits)
+			local paraLines = type(T.ParaLines) == "function" and N(T.ParaLines(info.body, "caption", "regular", INNER - 8)) or nil
+			local lines = math.max(paraLines or 0, 1 + select(2, info.body:gsub("\n", "")))
+			local contentH = math.max(N(okBody and bh) or 0, 14 * lines) + 6
+			local boxH = math.min(88, math.max(24, contentH))
+			st.creditsBox:SetSize(INNER, boxH)
+			st.creditsBox:SetContentHeight(contentH)
+			Try(st.creditsBox, "EnableMouseWheel", contentH > boxH)
+			st.creditsBox:ClearAllPoints()
+			st.creditsBox:SetPoint("TOP", anchor, "BOTTOM", 0, -6)
+			st.creditsBox:Show()
+			fy = fy + 6 + boxH
+		else
+			st.creditsHead:Hide()
+			st.creditsCount:Hide()
+			st.creditsBox:Hide()
+			st.credits:Hide()
+		end
+	end
+	return fy
 end
 
 -- the sections, top to bottom (Driving only while it shows): key, label, tip

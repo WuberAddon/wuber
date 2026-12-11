@@ -4261,6 +4261,13 @@ L["Tell a Warlock"] = "Позвать чернокнижника"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Отправляет строку в чат гильдии или группы с вопросом, знает ли кто-то чернокнижника, желающего водить."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Знаете чернокнижника? Wuber ищет водителей призыва на этом сервере."
 
+-- 2.6.4 04c (translated in 08t)
+-- L["Pioneer Driver No. %d"] = "Pioneer Driver No. %d"
+-- L["Pioneer Driver No. %d: one of Wuber's first drivers"] = "Pioneer Driver No. %d: one of Wuber's first drivers"
+-- L["%d Pioneer Driver"] = "%d Pioneer Driver"
+-- L["%d Pioneer Drivers"] = "%d Pioneer Drivers"
+-- L["plural few: %d Pioneer Drivers"] = "%d Pioneer Drivers"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"
@@ -4426,11 +4433,5 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Зн�
 
 
 
--- 2.6.4 04c (translated in 08t)
--- L["Pioneer Driver No. %d"] = "Pioneer Driver No. %d"
--- L["Pioneer Driver No. %d: one of Wuber's first drivers"] = "Pioneer Driver No. %d: one of Wuber's first drivers"
--- L["%d Pioneer Driver"] = "%d Pioneer Driver"
--- L["%d Pioneer Drivers"] = "%d Pioneer Drivers"
--- L["plural few: %d Pioneer Drivers"] = "%d Pioneer Drivers"
 
 end

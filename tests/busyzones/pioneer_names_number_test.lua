@@ -118,3 +118,96 @@ test("pioneer credits: 100 names fit at all three sizes in English in a scrollin
 	W.PIONEERS = shippedP
 	T.clean(w)
 end)
+
+test("pioneer surfaces: claim number appears on Trips medal, rider Cards, HomeMap pin, Driver Rows/RaidTip and Menu sheet; creditsBox wheel only when overflowing", function()
+	local S = T.H.state
+	local function tipOf(c, f)
+		local gt = c.env.GameTooltip
+		S[gt].tipLines = {}
+		local fn = S[f].scripts and S[f].scripts.OnEnter
+		ok(fn, "frame has OnEnter")
+		fn(f)
+		local out = {}
+		for _, l in ipairs(S[gt].tipLines or {}) do
+			out[#out + 1] = type(l) == "table" and tostring(l.text or l[1]) or tostring(l)
+		end
+		return table.concat(out, "\n")
+	end
+
+	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
+	local d = T.driver(w, T.BOB, { spot = "Crossroads", netOnly = true })
+	local r = T.rider(w, T.TESTCHAR, { spot = "Crossroads" })
+	T.settle(w)
+
+	local dW, rW = d.W, r.W
+	local dShippedP, dShippedNo = dW.PIONEERS, dW.PIONEER_NO
+	local rShippedP, rShippedNo = rW.PIONEERS, rW.PIONEER_NO
+	local p = { drivers = { ["EU-PvE"] = { T.BOB, T.TESTCHAR } }, riders = {} }
+	local pNo = { ["EU-PvE"] = { [T.BOB] = 7, [T.TESTCHAR] = 9 } }
+	dW.PIONEERS, dW.PIONEER_NO = p, pNo
+	rW.PIONEERS, rW.PIONEER_NO = p, pNo
+
+	T.goOnline(d)
+	rW.db.coach = true
+	rW.UI.Toggle(true)
+	w:advance(3)
+
+	-- 1. Rider Cards.lua:322
+	local card = rW.UI.state.cards["bob stone"]
+	ok(card, "Bob card exists")
+	local cardTip = tipOf(r, card)
+	ok(cardTip:find("Pioneer Driver No. 7", 1, true), "Cards tooltip has Pioneer Driver No. 7: " .. cardTip)
+
+	-- 2. Rider HomeMap.lua:200
+	rW.UI.Show("confirm", "bob stone")
+	w:advance(2)
+	local s = rW.UI.state.screens.confirm
+	rW.Mod("UI.Rider.HomeMap").updateMap(s.map, rW.UI.Drivers())
+	local hit
+	for _, pin in ipairs((s.map and s.map.pins) or {}) do if pin.key == "bob stone" then hit = pin end end
+	ok(hit, "HomeMap pin exists")
+	local mapTip = tipOf(r, hit)
+	ok(mapTip:find("Pioneer Driver No. 7", 1, true), "HomeMap pin tooltip has Pioneer Driver No. 7: " .. mapTip)
+
+	-- 3. Rider Trips.lua:509 (own Pioneer Driver medal badge)
+	rW.UI.Show("trips")
+	w:advance(2)
+	local lv = rW.UI.trips and rW.UI.trips.level
+	ok(lv and lv.pioneer and lv.pioneer:IsShown(), "Trips pioneer badge shown")
+	ok((lv.pioneer.tipText or ""):find("Pioneer Driver No. 9", 1, true), "Trips badge tip has Pioneer Driver No. 9: " .. tostring(lv.pioneer.tipText))
+
+	-- 4. Driver Rows.lua:147,435 and Sheets.lua:695
+	local DR = dW.Drive
+	local D = dW.Driver
+	local bobCust = { key = "bob stone", name = T.BOB, state = "waiting", asked = 0, wuber = true }
+	DR.Sorted = function() return { bobCust } end
+	DR.customers = { ["bob stone"] = bobCust }
+	DR.IsOpen = function() return true end
+	T.openDrive(d)
+	w:advance(1)
+	ok(D.RowTip(bobCust):find("Pioneer Driver No. 7", 1, true), "Driver RowTip has Pioneer Driver No. 7: " .. D.RowTip(bobCust))
+	ok(D.RaidTip({ name = T.BOB, state = "asked" }):find("Pioneer Driver No. 7", 1, true), "Driver RaidTip has Pioneer Driver No. 7: " .. D.RaidTip({ name = T.BOB, state = "asked" }))
+	ok(D.OpenMenu(bobCust), "Driver menu opens")
+	w:advance(1)
+	local sh = D.ui.sheets.menu
+	ok((sh.frame.sub:GetText() or ""):find("Pioneer Driver No. 7", 1, true), "Menu sheet header has Pioneer Driver No. 7: " .. tostring(sh.frame.sub:GetText()))
+
+	-- 5. Settings creditsBox mouse wheel: disabled when not overflowing, enabled when overflowing
+	rW.PIONEERS = { drivers = { ["EU-PvE"] = { "Driver001" } }, riders = {} }
+	rW.UI.OpenSettings("window")
+	local st = rW.UI.settings
+	ok(st.creditsBox and st.creditsBox:IsVisible(), "creditsBox visible for 1 driver")
+	eq(st.creditsBox.max or 0, 0, "1 driver does not overflow")
+	eq(S[st.creditsBox].wheel, false, "mouseWheel disabled when creditsBox does not overflow")
+
+	local many = {}
+	for i = 1, 100 do many[i] = string.format("Driver%03d", i) end
+	rW.PIONEERS = { drivers = { ["EU-PvE"] = many }, riders = {} }
+	rW.UI.UpdateSettings()
+	ok((st.creditsBox.max or 0) > 0, "100 drivers overflow")
+	eq(S[st.creditsBox].wheel, true, "mouseWheel enabled when creditsBox overflows")
+
+	dW.PIONEERS, dW.PIONEER_NO = dShippedP, dShippedNo
+	rW.PIONEERS, rW.PIONEER_NO = rShippedP, rShippedNo
+	T.clean(w)
+end)

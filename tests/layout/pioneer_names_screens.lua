@@ -49,11 +49,35 @@ function X.install(L, W)
 		w.UI.OpenSettings("window")
 		local st = w.UI.settings
 		if st and st.content and st.clip and st.scrollMax then
-			local target = st.scrollMax - 10
+			local target = st.scrollMax
 			st.scroll = math.max(st.scrollMin or 0, math.min(st.scrollMax, target))
 			st.scrollTarget = st.scroll
 			st.content:ClearAllPoints()
 			st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+			local clipTop = st.clip:GetTop()
+			if clipTop then
+				local nudge = 0
+				local function scan(f)
+					for _, r in ipairs({ f:GetRegions() }) do
+						if r:IsVisible() and r:GetObjectType() == "FontString" then
+							local rt, rb = r:GetTop(), r:GetBottom()
+							if rt and rb and rt > clipTop and rb < clipTop then
+								nudge = math.max(nudge, rt - clipTop)
+							end
+						end
+					end
+					for _, c in ipairs({ f:GetChildren() }) do
+						if c:IsVisible() then scan(c) end
+					end
+				end
+				scan(st.content)
+				if nudge > 0 then
+					st.scroll = math.max(st.scrollMin or 0, st.scroll - nudge)
+					st.scrollTarget = st.scroll
+					st.content:ClearAllPoints()
+					st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+				end
+			end
 		end
 	end
 
