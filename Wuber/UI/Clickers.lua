@@ -79,6 +79,12 @@ local function needText(n)
 	return W.Plural(n, "needs %d clicker", "needs %d clickers")
 end
 
+local function clickCountLine()
+	local n = type(W.ClickTotal) == "function" and W.ClickTotal() or 0
+	if n < 1 then return nil end
+	return W.Plural(n, "You have clicked %d portal.", "You have clicked %d portals.")
+end
+
 -- (2.6.0) The Warlock's suggested split as the board says it, or nil (none heard: a 2.5.x Warlock). Never a promise:
 -- Wuber cannot make anyone pay.
 function UB.SplitText(sp)
@@ -129,6 +135,7 @@ local function buildBoard(body)
 	b.intro = T.Para(c, "caption", "muted", WIDTH - 40)
 	b.intro:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -4)
 	b.intro:SetPara(WORDS.intro)
+	b.clickCount = T.Para(c, "caption", "muted", WIDTH - 40)
 	b.group = T.RowGroup(c, WIDTH - 32)
 	b.rows = {} -- (made as they are needed: nothing is built at login)
 	b.empty = T.Para(c, "body", "muted", WIDTH - 40)
@@ -157,6 +164,16 @@ function UB.Update()
 		y = UB.DrawNeed(b, cl, y)
 		y = UB.DrawAvail(b, cl, y)
 		y = UB.DrawCan(b, cl, y)
+	end
+	local countText = clickCountLine()
+	if countText then
+		b.clickCount:SetPara(countText)
+		b.clickCount:ClearAllPoints()
+		b.clickCount:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
+		setShown(b.clickCount, true)
+		y = y + math.max(14, tonumber(b.clickCount.paraH) or 14) + 12
+	else
+		setShown(b.clickCount, false)
 	end
 	-- (2.5.3) a Warlock asking sees their own ask, its offers and the clickers available: the board of other Warlocks
 	-- asking is not for them then (the tab stays within its word budget)
@@ -501,13 +518,20 @@ local function canCard(c)
 		if cl then cl.Available(true) end
 		UB.Update()
 	end)
+	T.Tip(card.btn, WORDS.canBtn, function()
+		local line = clickCountLine()
+		return line and (WORDS.canOff .. "\n" .. line) or WORDS.canOff
+	end)
 	card.toggle = T.Toggle(card, true, function(on)
 		local cl = CL()
 		if cl then cl.Available(on) end
 		UB.Update()
 	end)
 	card.toggle:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -12)
-	T.Tip(card.toggle, WORDS.canBtn, WORDS.canOn)
+	T.Tip(card.toggle, WORDS.canBtn, function()
+		local line = clickCountLine()
+		return line and (WORDS.canOn .. "\n" .. line) or WORDS.canOn
+	end)
 	return card
 end
 
@@ -704,6 +728,9 @@ local function wire()
 		end
 		if board and board.body:IsVisible() then UB.Update() end
 		if what ~= "board" and what ~= "avail" and D.Refresh then D.Refresh(true) end
+	end)
+	W.Listen("DRIVE_RITUAL", function(_, phase)
+		if phase == "h" and board and board.body:IsVisible() then UB.Update() end
 	end)
 	W.Listen("SETTINGS", function(key)
 		if key == "clickersBoard" and board then UB.Update() end

@@ -625,7 +625,7 @@ GATE.up = {
 	rank = function() return visibleUp(ui.rankCard) end,
 	raincheck = function() return visibleUp(ui.rcOffer) end,
 	crew = function() return visibleUp(rawget(_G, "WuberCrewOffer")) end,
-	bug = function() return visibleUp(rawget(_G, "WuberBug")) end,
+	bug = function() return visibleUp(rawget(_G, "WuberBug")) or visibleUp(rawget(_G, "WuberFeedback")) end,
 	wrapped = function()
 		local m = W.Mod("UI.Rider.Wrapped")
 		return type(m) == "table" and type(m.Shown) == "function" and call(m.Shown) == true or false

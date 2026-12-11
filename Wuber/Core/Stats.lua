@@ -2,7 +2,7 @@
 -- Purpose: trips, lifetime totals, W.Stats, rider tiers and milestones (data only).
 -- API: W.DayInfo, W.PlaceKey, W.RebuildTotals, W.AddTrip, W.Stats, W.TIERS, W.Tier, W.TierName,
 --   W.TierProgress, W.RiderLabel, W.RANKS, W.RankOf, W.MILESTONES, W.MilestoneInfo, W.CheckMilestones,
---   W.PlaceFamily, W.AddClick, W.CLICK_VIA_DAYS, W.RodeWith
+--   W.PlaceFamily, W.AddClick, W.ClickTotal, W.CLICK_VIA_DAYS, W.RodeWith
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -22,8 +22,8 @@ local Mod = W.Module("Core.Stats", {})
 --   { rides, spent, saved, savedValue, places = { [placeKey] = true }, placeCount,
 --     drivers = { [driverKey] = { name, n } }, firstAt, lastAt, lastDay, streak,
 --     nightOwl, weekend, satDay, bestStreak (2.6.0: the longest run of days in a row) }
--- (2.6.0) W.db.clicker = { n = portal clicks counted, via = { [warlockKey] = time() } }: made on the first offer
--- through the Clickers board (Net.Clickers); a missing table reads as 0 clicks.
+-- (2.6.0) W.db.clicker = { n = board portal clicks counted, all = every portal click made, via = { [warlockKey] = time() } }:
+-- a missing table reads as 0 clicks; old saved data without `all` starts `all` at `n`.
 
 -- A local calendar day number, the hour and the weekday (1 Sunday .. 7 Saturday) of a
 -- time() value. Without date(): UTC days, no hour or weekday.
@@ -226,15 +226,34 @@ end
 -- one of the board's clicks.
 W.CLICK_VIA_DAYS = 7
 
+local function clickNum(v)
+	return math.max(0, math.floor(tonumber(v) or 0))
+end
+
+-- (2.6.4) Every portal click this character has made (account-wide); old saved data without `all` reads `n`.
+function W.ClickTotal()
+	local c = W.db and W.db.clicker
+	if type(c) ~= "table" then return 0 end
+	local n = clickNum(c.n)
+	if c.all == nil then return n end
+	return math.max(n, clickNum(c.all))
+end
+
 -- (2.6.0) One portal click this character really made (its own HELP during a summon: Drive.Queue's DRIVE_RITUAL
--- "h" with this character as the helper) for a Warlock it offered to click for through the Clickers board. Counts
--- it and records any milestone it earns. Net.Clickers calls it; nothing else does.
-function W.AddClick()
+-- "h" with this character as the helper). `onBoard ~= false` also raises the Clickers-board count `n` and checks
+-- milestones; `onBoard == false` raises only the total `all`. Net.Clickers calls it; nothing else does.
+function W.AddClick(onBoard)
 	local db = W.db or W.InitDB()
 	if type(db.clicker) ~= "table" then db.clicker = { n = 0, via = {} } end
-	db.clicker.n = math.max(0, math.floor(tonumber(db.clicker.n) or 0)) + 1
-	if W.CheckMilestones then W.Safe("milestones", W.CheckMilestones) end
-	return db.clicker.n
+	local n = clickNum(db.clicker.n)
+	local all = db.clicker.all ~= nil and math.max(n, clickNum(db.clicker.all)) or n
+	db.clicker.all = all + 1
+	if onBoard ~= false then
+		db.clicker.n = n + 1
+		if W.CheckMilestones then W.Safe("milestones", W.CheckMilestones) end
+		return db.clicker.n
+	end
+	return db.clicker.all
 end
 
 -- Rider levels: Bronze from 3 rides, Silver from 10, Gold from 25.

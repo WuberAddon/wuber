@@ -570,16 +570,32 @@ function Clickers.Via(key)
 	return t - at <= (tonumber(W.CLICK_VIA_DAYS) or 7) * 86400
 end
 
--- DRIVE_RITUAL "h": a helper's click during a rider's summon. Only this character's own click, for a crew whose
--- caster or captain it offered to through the board.
+local seenClicks, seenClickOrder = {}, {}
+
+local function seenClick(id)
+	if id == nil then return false end
+	local k = tostring(id)
+	if seenClicks[k] then return true end
+	seenClicks[k] = true
+	seenClickOrder[#seenClickOrder + 1] = k
+	if #seenClickOrder > 200 then
+		local old = table.remove(seenClickOrder, 1)
+		seenClicks[old] = nil
+	end
+	return false
+end
+
+-- DRIVE_RITUAL "h": a helper's click during a rider's summon. Counts every own portal click toward the total,
+-- once per summon, and also toward the Clickers-board count when the caster or captain was offered to via the board.
 function Mod.clicked(_, phase, data)
 	if phase ~= "h" or type(data) ~= "table" then return false end
 	local me = myKey()
 	if not me or data.helper ~= me or data.caster == me then return false end
+	if seenClick(data.ride) then return false end
 	local DR = driver()
 	local captain = call(DR, "CaptainKey")
-	if not (Clickers.Via(data.caster) or Clickers.Via(captain)) then return false end
-	if type(W.AddClick) == "function" then W.Safe("clicker medal", W.AddClick) end
+	local onBoard = Clickers.Via(data.caster) or Clickers.Via(captain)
+	if type(W.AddClick) == "function" then W.Safe("clicker medal", W.AddClick, onBoard and true or false) end
 	return true
 end
 

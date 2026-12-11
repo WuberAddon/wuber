@@ -132,3 +132,33 @@ test("Theme.Tokens: T.SetIcon returns SetTexture boolean on both atlas and stand
 	eq(Th.SetIcon(failTex, "radar"), false, "standalone icon returns false when SetTexture returns false")
 	T.clean(w)
 end)
+
+test("Theme.Tokens: T.Fit and realFit step only to distinct snapped sizes with no redundant SetFont calls", function()
+	local W, w = T.contract("Theme.Tokens", "tests/theme/tokens_test.lua", { ["W.Theme"] = "table", ["T.Fit"] = "function" })
+	local Th = W.Theme
+	local env = w.clients[1].env
+	local f = env.CreateFrame("Frame", nil, env.UIParent)
+	f:SetSize(80, 30)
+	local fs = Th.Text(f, 17, "text", "LEFT", "regular")
+	fs:SetPoint("LEFT", f, "LEFT", 0, 0)
+	fs:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+	local fontCalls, seenSizes = 0, {}
+	local origSetFont = fs.SetFont
+	fs.SetFont = function(self, path, sz, flags)
+		fontCalls = fontCalls + 1
+		seenSizes[#seenSizes + 1] = sz
+		return origSetFont(self, path, sz, flags)
+	end
+	-- Force realFit path via IsTruncated returning true until size <= 14
+	fs.IsTruncated = function(self)
+		local _, sz = self:GetFont()
+		return (sz or 17) > 14
+	end
+	fontCalls = 0
+	seenSizes = {}
+	fs:SetText("A moderately long label")
+	ok(fontCalls <= 3, "SetFont called at most once per distinct snapped step, got " .. fontCalls)
+	local _, finalPx = fs:GetFont()
+	eq(finalPx, 14, "final snapped size matches 14")
+	T.clean(w)
+end)
