@@ -116,8 +116,8 @@ test("net.findlog: driver silent for 150s is dropped, then heard again logs back
 	r:fire("CHAT_MSG_ADDON", W.PREFIX, dLine, "WHISPER", BOB)
 	eq(#findEvents(W.db.findLog, "heard", W.Key(BOB)), 1, "heard initially")
 
-	-- Silent for > 360s (DRIVER_TTL_WHISPER = 360) + expire tick
-	w:advance(370)
+	-- Silent for > 660s (DRIVER_TTL_WHISPER = 660) + expire tick
+	w:advance(670)
 	local dropped = findEvents(W.db.findLog, "dropped", W.Key(BOB))
 	eq(#dropped, 1, "dropped logged after 150s silence")
 	eq(dropped[1].how, "whisper", "dropped preserves how")
