@@ -41,6 +41,7 @@ local GROUPS = W.LWords(function() return {
 	{ id = "places", title = W.L["Places"] },
 	{ id = "time", title = W.L["Time saved"] },
 	{ id = "extras", title = W.L["Extras"] },
+	{ id = "driving", title = W.L["Driving"] },
 	{ id = "titles", title = W.L["Driver titles"] },
 	{ id = "levels", title = W.L["Rider levels"] },
 } end)

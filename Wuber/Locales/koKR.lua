@@ -4215,6 +4215,9 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑�
 -- L["%s needs a clicker."] = "%s needs a clicker."
 -- L["Click to help"] = "Click to help"
 
+-- (2.6.4 06b: riders helped, English TODO; translated in 08t)
+-- L["Riders you've helped: %d"] = "Riders you've helped: %d"
+-- L["Riders you've helped: %d (+%d tonight)"] = "Riders you've helped: %d (+%d tonight)"
 -- 2.6.4 04c (translated in 08t)
 -- L["Pioneer Driver No. %d"] = "Pioneer Driver No. %d"
 -- L["Pioneer Driver No. %d: one of Wuber's first drivers"] = "Pioneer Driver No. %d: one of Wuber's first drivers"
@@ -4224,6 +4227,28 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑�
 -- L["%d rider looked in the last %d minutes"] = "%d rider looked in the last %d minutes"
 -- L["%d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
 -- L["Tap Advertise above to post in chat."] = "Tap Advertise above to post in chat."
+
+-- TODO (2.6.4 06a, translated in 08t)
+-- L["First Fare"] = "First Fare"
+-- L["Complete your first paid summon."] = "Complete your first paid summon."
+-- L["First Shift"] = "First Shift"
+-- L["Finish a paid summon during a shift."] = "Finish a paid summon during a shift."
+-- L["Five in a Shift"] = "Five in a Shift"
+-- L["Complete 5 paid summons in one shift."] = "Complete 5 paid summons in one shift."
+-- L["First Tip"] = "First Tip"
+-- L["Receive your first tip from a rider."] = "Receive your first tip from a rider."
+-- L["First Five Stars"] = "First Five Stars"
+-- L["Earn your first 5-star rider rating."] = "Earn your first 5-star rider rating."
+-- L["Ten Riders"] = "Ten Riders"
+-- L["Summon 10 different paying riders."] = "Summon 10 different paying riders."
+-- L["Night Shift"] = "Night Shift"
+-- L["Complete a paid summon between midnight and 5 am server time."] = "Complete a paid summon between midnight and 5 am server time."
+-- L["Far Post"] = "Far Post"
+-- L["Complete a paid summon outside the capital cities."] = "Complete a paid summon outside the capital cities."
+-- L["Pathfinder"] = "Pathfinder"
+-- L["Complete paid summons at 5 different places."] = "Complete paid summons at 5 different places."
+-- L["Rush Hour"] = "Rush Hour"
+-- L["Complete 3 paid summons within 20 minutes."] = "Complete 3 paid summons within 20 minutes."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."

@@ -6,7 +6,8 @@
 --   D.Stations, D.StationReady, D.PayeeName, D.Role, D.Mode, D.OPEN_WHY, D.ShiftEnded, D.SetOnline,
 --   (D.SetOnline(false) asks "N riders are still with you. Close anyway?" when riders are listed),
 --   D.CanPause, D.SetPaused, D.AdvertPlan, D.AdvertWhy, D.AdvertTarget, D.AdvertClicked, D.PaintAdvert,
---   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer
+--   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer,
+--   D.RidersHelpedText
 -- Internals: Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
 --   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, S, SLOT_H, SLOT_W,
 --   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
@@ -953,6 +954,19 @@ function D.PraiseLine(t)
 	streakUi.praiseN = nil
 	streakUi.praiseAt = nil
 	return nil
+end
+
+function D.RidersHelpedText(total, tonight)
+	if total == nil and type(DR.RidersHelped) == "function" then
+		total, tonight = DR.RidersHelped()
+	end
+	total = math.max(0, math.floor(N(total) or 0))
+	tonight = math.max(0, math.floor(N(tonight) or 0))
+	if total <= 0 then return nil end
+	if tonight > 0 then
+		return W.Lf("Riders you've helped: %d (+%d tonight)", total, tonight)
+	end
+	return W.Lf("Riders you've helped: %d", total)
 end
 
 local function frameShown(f)
