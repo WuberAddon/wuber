@@ -441,3 +441,18 @@ test("swarm tool: --help prints the options and it refuses to write a result fil
 	ok(not T.H.exists(T.dir .. "/../tools/swarm-result.jsonl"), "and not written")
 	ok(run("--bogus"):find("unknown option", 1, true), "an unknown option is refused")
 end)
+
+test("swarm rings: --rings lowers the version floor for the clients under test, rings and homes form, and a run in which no ring forms fails", function()
+	local Swarm = lib()
+	local o = { players = 60, minutes = 8, warm = 0, seed = 5, rings = "lists", driverShare = 0.1, noChannel = 0, founder = false }
+	local M, scn = Swarm.simulate(o)
+	local c = scn.clients[1]
+	eq(c.W.Mod("Net.Rings").K.MIN_VER, c.W.VERSION, "the version floor of a client under test is its own version")
+	ok((M.ringMax or 0) >= 1, "an open driver had a ring member (largest ring " .. tostring(M.ringMax) .. ")")
+	ok((M.homes or 0) >= 1, "a rider got a home (" .. tostring(M.homes) .. ")")
+	local keep = {}
+	for k, v in pairs(o) do keep[k] = v end
+	keep.keepVersionFloor = true -- the floor as built (above the clients' version): nobody is ever a ring member
+	local good, err = pcall(Swarm.simulate, keep)
+	ok(not good and tostring(err):find("no ring ever formed", 1, true) ~= nil, "a rings run without a ring fails loudly: " .. tostring(err))
+end)

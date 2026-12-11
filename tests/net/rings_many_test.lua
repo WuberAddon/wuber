@@ -13,15 +13,15 @@ local function lib() return dofile(T.dir .. "/lib/swarm.lua")(H) end
 -- The scene: PLAYERS light clients on the founders' realm, 70% of them refused the channel (they find drivers by whisper
 -- only), drivers open, change place, close and open again, half of them crash without a word, riders look, the founder is
 -- online. Sized so that both passes together run in under 25 s of CPU.
-local SCENE = { players = 50, minutes = 10, warm = 2, seed = 4, driverShare = 0.06, riderShare = 0.12, stay = 4, look = 2,
+local SCENE = { players = 50, minutes = 10, warm = 2, seed = 4, driverShare = 0.06, riderShare = 0.12, stay = 6, look = 2,
 	noChannel = 0.7, mode = "refused", crashShare = 0.5, founder = true, keepLog = true }
 
--- scripted actors on top of the scenario: an open driver moves to another place every 100 s, another one closes and opens
--- again 40 s later every 130 s
+-- scripted actors on top of the scenario: an open driver moves to another place every 150 s, another one closes and opens
+-- again 40 s later every 200 s (the first ones at 330 s and 400 s: rings need a few minutes to form)
 local function actors()
 	local moves, closes = 0, 0
 	return {
-		{ every = 100, start = 150, fn = function(scn)
+		{ every = 150, start = 330, fn = function(scn)
 			local list = {}
 			for _, c in ipairs(scn.open) do if c.alive and c.swarmRole == "driver" then list[#list + 1] = c end end
 			if #list == 0 then return end
@@ -29,7 +29,7 @@ local function actors()
 			moves = moves + 1
 			scn.w:placePlayer(c.player, scn.places[scn.rng.int(1, #scn.places)].spot)
 		end },
-		{ every = 130, start = 200, fn = function(scn)
+		{ every = 200, start = 400, fn = function(scn)
 			local list = {}
 			for _, c in ipairs(scn.open) do if c.alive and c.swarmRole == "driver" then list[#list + 1] = c end end
 			if #list == 0 then return end
@@ -138,6 +138,10 @@ test("rings on: the same scene with the switches ON plays differently, so the sc
 		end
 	end
 	ok(n > 0, "at least one whisper differs with the switches on")
-	ok(on.json ~= p.off.json or n > 0, "and the measurements may differ")
+	-- the scene must really form rings and homes with the switches on (the clients are at or above the version floor), or
+	-- "plays differently" would only mean the sending limit changed
+	ok((on.metrics.ringMax or 0) > 0, "rings formed: the largest ring an open driver had is " .. tostring(on.metrics.ringMax))
+	ok((on.metrics.homes or 0) > 0, "riders got a home with the lists on: " .. tostring(on.metrics.homes))
+	print(string.format("      rings in the scene: largest ring %s, riders with a home %s", tostring(on.metrics.ringMax), tostring(on.metrics.homes)))
 	print(string.format("      switches on: %d messages against %d; %d lines differ in place; first: %s", #on.traffic, #p.off.traffic, n, first or "-"))
 end)
