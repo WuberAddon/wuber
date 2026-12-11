@@ -465,6 +465,7 @@ test("swarm rings: --rings lowers the version floor for the clients under test, 
 	local keep = {}
 	for k, v in pairs(o) do keep[k] = v end
 	keep.keepVersionFloor = true -- the floor as built (above the clients' version): nobody is ever a ring member
+	keep.versionFloor = "9.9.9" -- above W.VERSION even on 2.6.4+ release builds
 	local good, err = pcall(Swarm.simulate, keep)
 	ok(not good and tostring(err):find("no ring ever formed", 1, true) ~= nil, "a rings run without a ring fails loudly: " .. tostring(err))
 end)

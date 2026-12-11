@@ -108,6 +108,12 @@ notes["2.6.3"] = {
 	W.L["Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
+notes["2.6.4"] = {
+	title = W.L["What's new in Wuber 2.6"],
+	W.L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."],
+	W.L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."],
+	W.L["Exit the game completely and start it again once: this update adds new files."],
+}
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 

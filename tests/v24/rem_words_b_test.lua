@@ -141,7 +141,7 @@ test("v24 words b: 4 waiting for the portal: no sub line, one short step text, n
 end)
 
 test("v24 words b: 5 the passphrase line is short and its tooltip carries the rest", function()
-	local w = T.newWorld()
+	local w = dofile(T.dir .. "/lib/rings_off.lua")(T)(T.newWorld())
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)

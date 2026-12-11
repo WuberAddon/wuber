@@ -60,7 +60,10 @@ end
 local function newDriver(w, opts)
 	opts = opts or {}
 	opts.rewrite = opts.rewrite or R.on
-	return R.driver(w, T.ANITA, opts)
+	local d = R.driver(w, T.ANITA, opts)
+	local RB = d.W.Mod and d.W.Mod("Net.RingBudget")
+	if RB and RB.K then RB.K.PER_MIN = 30 end
+	return d
 end
 
 local function budget(c) return c.W.Mod("Net.RingBudget") end
@@ -96,6 +99,7 @@ end
 -- A driver with 60 riders asking by whisper, four times 20 seconds apart; a rider asks for a ride in the middle.
 local function flood(w, co)
 	local d = R.driver(w, T.ANITA, { rewrite = co.rewrite, netOnly = true })
+	if co.rewrite == R.on then budget(d).K.PER_MIN = 30 end
 	local r = R.rider(w, T.TESTCHAR, { rewrite = co.rewrite })
 	for i = 1, 60 do w:addBot(riderName(i)) end
 	T.settle(w)
@@ -151,6 +155,7 @@ end)
 test("rings outbox: the first minute after opening is free, then 30 again, and no second first minute within 300 s", function()
 	local w = T.newWorld({ seed = 7 })
 	local d = R.driver(w, T.ANITA, { rewrite = R.on, netOnly = true })
+	budget(d).K.PER_MIN = 30
 	for i = 1, 60 do w:addBot(riderName(i)) end
 	T.settle(w)
 	T.goOnline(d)
@@ -449,6 +454,7 @@ end)
 
 local function ride(w, co)
 	local d = R.driver(w, T.ANITA, { rewrite = co.rewrite, netOnly = true })
+	if co.rewrite == R.on then budget(d).K.PER_MIN = 30 end
 	local r = R.rider(w, T.TESTCHAR, { rewrite = co.rewrite, money = 100000 })
 	T.settle(w)
 	T.goOnline(d)
@@ -494,6 +500,7 @@ end)
 -- message are queued. With the switch off nothing is held: the whispers go, and the F goes once the whole burst is back.
 local function flightScenario(w, co)
 	local d = R.driver(w, T.ANITA, { rewrite = co.rewrite })
+	if co.rewrite == R.on then budget(d).K.PER_MIN = 30 end
 	T.settle(w)
 	local names = bots(w, "Fl", 7)
 	for i = 1, 30 do

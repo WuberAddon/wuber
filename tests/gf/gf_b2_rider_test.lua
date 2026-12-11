@@ -7,7 +7,7 @@ local NOTE = "Wuber summons to Ashenvale"
 local W_SEARCH = "Search the Group Finder"
 
 local function world(on)
-	local w = T.newWorld()
+	local w = dofile(T.dir .. "/lib/rings_off.lua")(T)(T.newWorld())
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)

@@ -6,10 +6,11 @@ return function(T)
 
 	function M.key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
+	local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T)
 	-- n open Warlock windows (one account each) in Orgrimmar; returns the world and the list of windows
 	function M.windows(names, opts)
 		opts = opts or {}
-		local w = T.newWorld()
+		local w = opts.rings and T.newWorld() or ringsOff(T.newWorld())
 		local cs = {}
 		for i, name in ipairs(names) do cs[i] = T.driver(w, name, { spot = "Orgrimmar" }) end
 		T.settle(w)

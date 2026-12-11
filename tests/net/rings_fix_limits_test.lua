@@ -176,6 +176,7 @@ test("rings fix limits: to make room for ring work the budget gives up a plain q
 	local a = ringDriver(w, ANITA)
 	T.settle(w)
 	local RB = a.W.Mod("Net.RingBudget")
+	RB.K.PER_MIN = 30
 	local realArr, queue = RB.arrange, nil
 	RB.arrange = function(q) queue = q return realArr(q) end
 	local bots = {}

@@ -4368,6 +4368,8 @@ L["Rush Hour"] = "Час пик"
 L["Complete 3 paid summons within 20 minutes."] = "3 оплаченных призыва за 20 минут."
 
 L["Your Wuber Helper is out of date: wuber.io/helper"] = "Ваш Wuber Helper устарел: wuber.io/helper"
+L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "Новые водители видят первую смену в пять шагов, десять медалей вождения, счётчик пассажиров, прогресс первопроходца и сохранённый тип мира в настройках."
+L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Кликеры видят число кликов, итоги смены, уведомления о поиске кликера и кнопку Остаться между порталами, а пассажиры быстрее видят открытых водителей."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

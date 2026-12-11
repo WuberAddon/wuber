@@ -262,7 +262,10 @@ end
 local function lighthouse(w, name, rewrite)
 	local c = R.driver(w, name or T.BOB, { netOnly = true, rewrite = rewrite or R.onLists, spot = SPOT })
 	w:splitChannel(c, "copy " .. c.player.name)
-	if c.W.RINGS_ON then c.W.Mod("Net.Rings").K.MIN_VER = c.W.VERSION end
+	if c.W.RINGS_ON then
+		c.W.Mod("Net.Rings").K.MIN_VER = c.W.VERSION
+		c.W.Mod("Net.RingBudget").K.PER_MIN = 30
+	end
 	T.settle(w)
 	T.goOnline(c)
 	return c, c.W.Mod("Net.RingList")
