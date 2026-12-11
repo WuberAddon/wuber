@@ -3,7 +3,7 @@
 --   W.SEEDS block tools/build-seeds.js rewrites), secret-value guards (W.Plain/Str/Num), saved-settings
 --   defaults and W.InitDB / W.Char.
 -- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
---   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.MIN_PRICE,
+--   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.VIG_CODES, W.VIG_REVOKED, W.MIN_PRICE,
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.SetRuleset, W.RulesetChosen, W.OnFounderRuleset, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced
@@ -73,6 +73,67 @@ end
 -- VIG (cosmetic gold look, unlocked account-wide by a secret code; never affects price, order, trust or counts).
 local vigHeard = {}
 local VIG_H1, VIG_H2 = 263776935, 472934790
+W.VIG_CODES = {
+	[1]  = { 61443288, 1316188537 },
+	[2]  = { 144907238, 967656196 },
+	[3]  = { 704289770, 176655952 },
+	[4]  = { 1697831725, 1132572056 },
+	[5]  = { 794958207, 1473503240 },
+	[6]  = { 1982387072, 301143000 },
+	[7]  = { 583452719, 1585815331 },
+	[8]  = { 717852466, 87241078 },
+	[9]  = { 1916384854, 702295368 },
+	[10] = { 1095899805, 1499097729 },
+	[11] = { 1111202089, 146616017 },
+	[12] = { 96813435, 189676697 },
+	[13] = { 1419662864, 684174015 },
+	[14] = { 2081006517, 1103358311 },
+	[15] = { 1323783397, 1291125663 },
+	[16] = { 675452286, 1146242441 },
+	[17] = { 615819478, 667743544 },
+	[18] = { 2069238855, 1314661360 },
+	[19] = { 934727588, 1985101685 },
+	[20] = { 955345602, 1574282989 },
+	[21] = { 1689344914, 429808693 },
+	[22] = { 2127207388, 1085101008 },
+	[23] = { 546783303, 445301823 },
+	[24] = { 218970654, 1445116882 },
+	[25] = { 937089487, 1695583653 },
+	[26] = { 1323983784, 1023324636 },
+	[27] = { 897052651, 1833598055 },
+	[28] = { 1830563139, 2059588815 },
+	[29] = { 469756024, 86485444 },
+	[30] = { 1503438188, 1684808469 },
+	[31] = { 2038695608, 1344855432 },
+	[32] = { 1647117043, 1719230368 },
+	[33] = { 2033673639, 303868123 },
+	[34] = { 1399728895, 440405581 },
+	[35] = { 1233460977, 2143838530 },
+	[36] = { 1594603127, 1332202442 },
+	[37] = { 2031009237, 661677684 },
+	[38] = { 1356144036, 171420045 },
+	[39] = { 373218190, 464007577 },
+	[40] = { 775545175, 768268771 },
+	[41] = { 362611710, 780502786 },
+	[42] = { 50914061, 2049780470 },
+	[43] = { 483900693, 1040642547 },
+	[44] = { 972839614, 1312783185 },
+	[45] = { 2056217636, 1857107477 },
+	[46] = { 201294422, 2062823543 },
+	[47] = { 420522417, 148061676 },
+	[48] = { 2005290603, 421816549 },
+	[49] = { 416295063, 1983178314 },
+	[50] = { 961887366, 656641865 },
+}
+W.VIG_REVOKED = {}
+local function isVigRevoked(n)
+	if n == nil or type(W.VIG_REVOKED) ~= "table" then return false end
+	if W.VIG_REVOKED[n] == true then return true end
+	for _, v in ipairs(W.VIG_REVOKED) do
+		if v == n then return true end
+	end
+	return false
+end
 function W.CheckVigCode(code, t1, t2)
 	if type(code) ~= "string" then return false end
 	local norm = code:upper():gsub("[^A-Z0-9]", "")
@@ -84,7 +145,18 @@ function W.CheckVigCode(code, t1, t2)
 		h1 = (h1 * 131 + b) % 2147483647
 		h2 = (h2 * 137 + b) % 2147483629
 	end
-	return h1 == (t1 or VIG_H1) and h2 == (t2 or VIG_H2)
+	if t1 or t2 then
+		return (h1 == (t1 or VIG_H1) and h2 == (t2 or VIG_H2)) and 0 or false
+	end
+	if h1 == VIG_H1 and h2 == VIG_H2 then
+		return not isVigRevoked(0) and 0 or false
+	end
+	for n, pair in pairs(W.VIG_CODES) do
+		if type(pair) == "table" and h1 == pair[1] and h2 == pair[2] then
+			return not isVigRevoked(n) and n or false
+		end
+	end
+	return false
 end
 function W.IsVig(nameOrKey)
 	local k = W.Key and W.Key(nameOrKey)
@@ -106,10 +178,12 @@ function W.VigHeard(nameOrKey, flag)
 	if flag == "1" then vigHeard[k] = true end
 end
 function W.UnlockVig(code, t1, t2)
-	if not W.CheckVigCode(code, t1, t2) then return false end
+	local no = W.CheckVigCode(code, t1, t2)
+	if not no then return false end
 	local db = W.db or (W.InitDB and W.InitDB())
 	if type(db) ~= "table" then return false end
 	db.vig = true
+	db.vigNo = no
 	local inFight = type(W.InCombat) == "function" and W.InCombat() == true
 	if W.Plates and type(W.Plates.EnsureSelf) == "function" then
 		if not inFight then
@@ -775,6 +849,9 @@ function W.InitDB()
 	if db.heardSellersFor ~= "2.6.3" then
 		db.heardSellersFor = "2.6.3"
 		db.heardSellers = true
+	end
+	if db.vigNo ~= nil and isVigRevoked(db.vigNo) then
+		db.vig = nil
 	end
 	return db
 end

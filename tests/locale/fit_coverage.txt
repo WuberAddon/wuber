@@ -352,6 +352,7 @@ drawn	Keep this window open to summon. The big button is set to show only in Wub
 drawn	Key for the big button
 drawn	Last ride: %d rider to go
 drawn	Last ride: %d riders to go
+drawn	Leave
 drawn	Leave group
 drawn	Leave it empty to use where you stand.
 drawn	Leave the driver's group after I pay
@@ -580,6 +581,8 @@ drawn	Sound and effects
 drawn	Sounds
 drawn	Spent %s
 drawn	Start
+drawn	Stay
+drawn	Stay a minute for the next portal?
 drawn	Stay put
 drawn	Stronger
 drawn	Summon
@@ -759,6 +762,7 @@ drawn	You've arrived
 drawn	Your %s in Azeroth
 drawn	Your %s in short
 drawn	Your Mage comes to you. Your spot is shared with them until the order ends.
+drawn	Your Wuber Helper is out of date: wuber.io/helper
 drawn	Your badge
 drawn	Your bounty is up: drivers see you want it.
 drawn	Your bounty: %s for %s

@@ -22,6 +22,7 @@ WuberLabBarSteps = {
 		-- [05a]
 		{ k = "s", n = 51, t = "On a character that has clicked portals before: the Clickers tab says how many." },
 		-- [05b]
+		{ k = "s", n = 52, t = "Needs two accounts: one opens as a driver with the other as crew. On the crew account, the Stay for the next portal choice is there and can be switched on and off." },
 		-- [05c]
 		{ k = "s", n = 53, t = "Needs a driver with you as crew: after a shift the helper's card shows your clicks and the suggested share." },
 		-- [05d]
@@ -40,6 +41,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 71, t = "Open Settings: the Realm type row shows the realm type Wuber uses for this character. Only if it says Not known: choose yours, and the Ride tab lists drivers from your own world." },
 		{ k = "h", t = "Your Wuber Helper" },
 		-- [07h]
+		{ k = "s", n = 57, t = "With a Wuber Helper older than 1.0.7: open Settings. Under List me it says, Your Wuber Helper is out of date: wuber.io/helper. Nothing popped up at login." },
 		{ k = "h", t = "Leylines (finding drivers)" },
 		-- [leylines]
 		{ k = "s", n = 81, t = "Needs two accounts on this build (three if you can), in the same city, not grouped and not in one guild. On EVERY account type /lab leylines on (this window only; a /reload goes back to this build's own setting). On account 2, the rider, also type /lab leylines nochannel: it leaves the Wuber channel until a /reload, so drivers can reach it only by whisper." },
