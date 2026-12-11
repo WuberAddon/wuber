@@ -17,6 +17,7 @@ WuberLabBarSteps = {
 		-- [04c]
 		{ k = "h", t = "Your clicks" },
 		-- [05a]
+		{ k = "s", n = 51, t = "On a character that has clicked portals before: the Clickers tab says how many." },
 		-- [05b]
 		-- [05c]
 		{ k = "s", n = 53, t = "Needs a driver with you as crew: after a shift the helper's card shows your clicks and the suggested share." },

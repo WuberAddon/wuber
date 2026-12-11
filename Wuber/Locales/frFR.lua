@@ -4175,6 +4175,9 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous 
 -- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
 -- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 
+-- [05a] TODO: translate
+-- L["You have clicked %d portal."] = "You have clicked %d portal."
+-- L["You have clicked %d portals."] = "You have clicked %d portals."
 -- [2.6.4 05c] translated in 08t
 -- L["Suggested share: %s"] = "Suggested share: %s"
 -- L["%d portal clicked this shift"] = "%d portal clicked this shift"
@@ -4182,6 +4185,15 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous 
 -- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
 -- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
 
+
+-- [2.6.4 09a] translated in 08t
+-- L["Got an idea?"] = "Got an idea?"
+-- L["Tell us what would make Wuber better."] = "Tell us what would make Wuber better."
+-- L["Send feedback"] = "Send feedback"
+-- L["What would make Wuber better?"] = "What would make Wuber better?"
+-- L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."] = "The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."
+-- L["Sent next time the Wuber Helper runs."] = "Sent next time the Wuber Helper runs."
+-- L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] = "Send an idea or feedback from inside the game. The Wuber Helper delivers it."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
@@ -4341,5 +4353,9 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous 
 -- L["tells the price, "] = "annonce le prix, "
 -- L["the summoning spell"] = "le sort d'invocation"
 -- L["would cost "] = "coûterait "
+
+
+
+
 
 end
