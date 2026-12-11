@@ -4270,6 +4270,14 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Зн�
 -- L["You have clicked %d portal."] = "You have clicked %d portal."
 -- L["You have clicked %d portals."] = "You have clicked %d portals."
 -- L["plural few: You have clicked %d portals."] = "You have clicked %d portals."
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+-- L["plural few: %d portals clicked this shift"] = "%d portals clicked this shift"
+
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
