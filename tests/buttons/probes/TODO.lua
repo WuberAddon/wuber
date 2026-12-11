@@ -2657,6 +2657,38 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Trips.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trophy shelf <Frame> @Shelf.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Shelf.lua", screen = "sheet_trophy_driving" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sort: Price <Button> @ListBar.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Free only <Button> @ListBar.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Mia needs a clicker. <Button> @Toasts.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Button> @Cards.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Click to help <Button> @Toasts.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[signal] <Frame> @Phone.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[circle] <Button> @Window.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line

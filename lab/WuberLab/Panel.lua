@@ -419,6 +419,52 @@ local function runSay(ok, why)
 	return ok
 end
 
+-- /lab leylines on|off (2.6.4 live check): Wuber's Leylines switches (W.RINGS_ON and W.RINGS_LISTS_ON) in this window only.
+-- Nothing is saved; a /reload goes back to this build's own setting (ON from 2.6.4). Refused when the ring files did not load
+-- (the game was not restarted after updating). A build whose version is still below the first Leylines version (Net.Rings
+-- K.MIN_VER, before the release's version bump) would form no ring and send no list: "on" also lowers that floor to this
+-- build's version in this window, and "off" puts it back.
+function L.LeylinesSet(on)
+	local W = _G.Wuber
+	if type(W) ~= "table" or type(W.modules) ~= "table" or not W.modules["Net.Rings"] or not W.modules["Net.RingList"] then
+		L.Say("Leylines: the ring files are not loaded here (restart the game after updating)")
+		return false
+	end
+	W.RINGS_ON, W.RINGS_LISTS_ON = on and true or false, on and true or false
+	local K = type(W.Mod) == "function" and W.Mod("Net.Rings").K or nil
+	local lowered = false
+	if type(K) == "table" and on and type(W.VerAtLeast) == "function" and type(W.VERSION) == "string" and not W.VerAtLeast(W.VERSION, K.MIN_VER) then
+		L.leyMinVer = L.leyMinVer or K.MIN_VER
+		K.MIN_VER, lowered = W.VERSION, true
+	elseif type(K) == "table" and not on and L.leyMinVer then
+		K.MIN_VER, L.leyMinVer = L.leyMinVer, nil
+	end
+	L.Say("Leylines test " .. (on and "ON" or "off") .. " in this window until a /reload (then this build's own setting)"
+		.. (lowered and ("; rings allowed from version " .. W.VERSION) or ""))
+	return true
+end
+
+-- /lab leylines nochannel (2.6.4 live check, the rider account): this window leaves WuberNet and stays off it until a /reload,
+-- so drivers reach it only by whisper (a working channel would show every driver even with Leylines dead). Wuber's own
+-- channel check is held (it would join again); nothing is saved.
+function L.LeylinesNoChannel()
+	local W = _G.Wuber
+	if type(W) ~= "table" or type(W.CheckChannel) ~= "function" or type(_G.LeaveChannelByName) ~= "function" then
+		L.Say("Leylines: cannot leave the channel here")
+		return false
+	end
+	if not L.leyCheckChannel then
+		local orig = W.CheckChannel
+		L.leyCheckChannel = orig
+		W.CheckChannel = function() return false end
+		pcall(_G.LeaveChannelByName, W.CHANNEL)
+		local after = type(W.After) == "function" and W.After or function(_, f) f() end
+		after(3, function() pcall(orig, false) end) -- (Wuber notices it is gone, and does not join again)
+	end
+	L.Say("Leylines: this window left " .. tostring(W.CHANNEL) .. " until a /reload; drivers reach it by whisper only")
+	return true
+end
+
 local TOOL_BUTTONS = {
 	{ "run", "Start test run", function()
 		if L.RunActive() then L.RunStop("stopped by the tester") else runSay(L.RunStart()) end
@@ -1064,6 +1110,12 @@ function L.Slash(msg)
 				L.Say("usage: /lab pioneer <n> | stop")
 			end
 		end
+	elseif cmd == "leylines" then
+		local r = rest:lower()
+		if r == "on" then L.LeylinesSet(true)
+		elseif r == "off" or r == "stop" then L.LeylinesSet(false)
+		elseif r == "nochannel" then L.LeylinesNoChannel()
+		else L.Say("usage: /lab leylines on | off | nochannel") end
 	elseif cmd == "logincheck" or cmd == "login" then
 		L.Say("login checks again: " .. L.RunLoginChecks() .. " started (see the log)")
 	elseif cmd == "results" and rest:lower() == "reset" then

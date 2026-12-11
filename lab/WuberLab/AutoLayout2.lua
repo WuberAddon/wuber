@@ -2267,6 +2267,64 @@ screen({ id = "console_stay_done", side = "driver", unfold = true,
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
+screen({ id = "console_waiting_room", side = "driver",
+	title = "Driver console (Simple): waiting room with live rider count and Advertise pointer",
+	need = gate("waiting room (Driver.StayLine, BusyZones.Summary, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.StayLine) == "function" and type(W.BusyZones) == "table"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(w.db, "advanced", false) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsOpen", function() return true end)
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "Sorted", function() return {} end)
+		shotStub(dr, "Crew", function() return {} end)
+		if type(w.Bounty) == "table" then
+			shotStub(w.Bounty, "Demand", function() return nil end)
+		end
+		shotStub(w.BusyZones, "Summary", function() return { riders = 4, asking = 4, checking = 0, zones = {} } end)
+		shotStub(d, "AdvertPlan", function() return { text = "[Wuber] Summoning!" } end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_waiting_room_one", side = "driver",
+	title = "Driver console (Simple): waiting room with one rider looking",
+	need = gate("waiting room singular (Driver.StayLine, BusyZones.Summary, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.StayLine) == "function" and type(W.BusyZones) == "table"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(w.db, "advanced", false) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsOpen", function() return true end)
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "Sorted", function() return {} end)
+		shotStub(dr, "Crew", function() return {} end)
+		if type(w.Bounty) == "table" then
+			shotStub(w.Bounty, "Demand", function() return nil end)
+		end
+		shotStub(w.BusyZones, "Summary", function() return { riders = 1, asking = 1, checking = 0, zones = {} } end)
+		shotStub(d, "AdvertPlan", function() return { text = "[Wuber] Summoning!" } end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
 ---------------------------------------------------------------------------
 -- tests/layout/streak_records_screens.lua: day streak, keep-streak nudge, 10th rider praise, and shift best night
 ---------------------------------------------------------------------------
@@ -2641,6 +2699,262 @@ do
 	end
 	moreScreen("home_empty_more", "Rider home, nobody online: More menu open (2.6.3 10c)", false)
 	moreScreen("simple_home_empty_more", "Simple rider home, nobody online: More menu open (2.6.3 10c)", true)
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/first_shift_screens.lua: Your first shift (five ticks)
+---------------------------------------------------------------------------
+
+screen({ id = "console_first_shift", side = "driver",
+	title = "Driver console: Your first shift (five ticks)",
+	need = gate("first shift ticks (Drive.FirstShiftTicks, the tour's console_closed)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Drive.FirstShiftTicks) == "function" and haveTour("console_closed")
+	end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if shotStub(dr, "Readiness", function() return {} end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "FirstShiftTicks", function()
+			return {
+				{ id = "crew",       label = w.L["Crew"],            done = true },
+				{ id = "pricePlace", label = w.L["Price and place"], done = true },
+				{ id = "open",       label = w.L["Open"],            done = true },
+				{ id = "firstRider", label = w.L["First rider"],     done = false },
+				{ id = "firstFare",  label = w.L["First fare"],      done = false },
+			}
+		end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "sheet_trophy_driving", side = "rider",
+	title = "Trophy shelf: Driving medals row",
+	need = gate("Trophy shelf (UI.OpenShelf, the tour's trips)", function(W)
+		return type(W.UI) == "table" and type(W.UI.OpenShelf) == "function" and haveTour("trips")
+	end),
+	run = function(w)
+		local r = runOf("trips")(w)
+		if r ~= true then return r end
+		w.UI.OpenShelf()
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("trips")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
+-- tests/layout/riders_helped_screens.lua: 2.6.4 step 06b (Riders helped)
+---------------------------------------------------------------------------
+
+screen({ id = "shift_one_rider", side = "driver",
+	title = "Shift complete card: 1 rider helped (+1 tonight)",
+	need = gate("riders helped (Drive.RidersHelped, the tour's shift)", function(W)
+		return type(W.Drive) == "table" and type(W.Drive.RidersHelped) == "function"
+			and haveTour("shift")
+	end),
+	run = function(w)
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "RidersHelped", function() return 1, 1 end) == false then return "no shot stub (L.PhotoKit)" end
+		local r = runOf("shift")(w)
+		if r ~= true then return r end
+		if type(d.lastShift) == "table" then
+			shotStub(d.lastShift, "rides", 1)
+			shotStub(d.lastShift, "cut", nil)
+			if type(d.ShowSheet) == "function" then d.ShowSheet("shift") end
+			if type(d.RefreshNow) == "function" then d.RefreshNow() end
+		end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("shift")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+do
+	screen({ id = "pioneer_console", side = "driver",
+		title = "Drive console: Pioneer Driver No. 7",
+		need = gate("Pioneer number (W.PioneerNo)", function(W)
+			return type(W.PioneerNo) == "function" and type(W.Driver) == "table" and haveTour("console_closed")
+		end),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			local rs = type(w.Ruleset) == "function" and w.Ruleset() or "EU-PvE"
+			local me = w.myKey or "anita lift"
+			if shotStub(w, "PIONEERS", { drivers = { [rs] = { "Alpha One", "Beta Two", me } }, riders = {} }) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			shotStub(w, "PIONEER_NO", { [rs] = { [me] = 7 } })
+			shotStub(w, "IsCreator", function() return false end)
+			if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+			return true
+		end })
+
+	screen({ id = "pioneer_credits", side = "rider",
+		title = "Settings: 100 Pioneer Drivers in a scrolling credits box",
+		need = gate("Pioneer credits (W.PIONEERS)", function(W)
+			return type(W.PIONEERS) == "table" and type(W.UI) == "table"
+		end),
+		run = function(w)
+			local rs = type(w.Ruleset) == "function" and w.Ruleset() or "EU-PvE"
+			local drivers = {}
+			for i = 1, 100 do drivers[i] = string.format("Driver%03d", i) end
+			if shotStub(w, "PIONEERS", { drivers = { [rs] = drivers }, riders = { [rs] = { "Rider001", "Rider002" } } }) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			w.UI.OpenSettings("window")
+			local function scrollCredits(st)
+				if not (st and st.content and st.clip and st.scrollMax) then return end
+				local target = st.scrollMax
+				st.scroll = math.max(st.scrollMin or 0, math.min(st.scrollMax, target))
+				st.scrollTarget = st.scroll
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+				local clipTop = st.clip:GetTop()
+				if clipTop then
+					local nudge = 0
+					local function scan(f)
+						for _, r in ipairs({ f:GetRegions() }) do
+							if r:IsVisible() and r:GetObjectType() == "FontString" then
+								local rt, rb = r:GetTop(), r:GetBottom()
+								if rt and rb and rt > clipTop and rb < clipTop then
+									nudge = math.max(nudge, rt - clipTop)
+								end
+							end
+						end
+						for _, c in ipairs({ f:GetChildren() }) do
+							if c:IsVisible() then scan(c) end
+						end
+					end
+					scan(st.content)
+					if nudge > 0 then
+						st.scroll = math.max(st.scrollMin or 0, st.scroll - nudge)
+						st.scrollTarget = st.scroll
+						st.content:ClearAllPoints()
+						st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+					end
+				end
+			end
+			scrollCredits(w.UI.settings)
+			return true
+		end })
+
+	screen({ id = "pioneer_credits_one", side = "rider",
+		title = "Settings: 1 Pioneer Driver in credits box",
+		need = gate("Pioneer credits (W.PIONEERS)", function(W)
+			return type(W.PIONEERS) == "table" and type(W.UI) == "table"
+		end),
+		run = function(w)
+			local rs = type(w.Ruleset) == "function" and w.Ruleset() or "EU-PvE"
+			if shotStub(w, "PIONEERS", { drivers = { [rs] = { "Driver001" } }, riders = {} }) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			w.UI.OpenSettings("window")
+			local st = w.UI.settings
+			if st and st.content and st.clip and st.scrollMax then
+				local target = st.scrollMax
+				st.scroll = math.max(st.scrollMin or 0, math.min(st.scrollMax, target))
+				st.scrollTarget = st.scroll
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+				local clipTop = st.clip:GetTop()
+				if clipTop then
+					local nudge = 0
+					local function scan(f)
+						for _, r in ipairs({ f:GetRegions() }) do
+							if r:IsVisible() and r:GetObjectType() == "FontString" then
+								local rt, rb = r:GetTop(), r:GetBottom()
+								if rt and rb and rt > clipTop and rb < clipTop then
+									nudge = math.max(nudge, rt - clipTop)
+								end
+							end
+						end
+						for _, c in ipairs({ f:GetChildren() }) do
+							if c:IsVisible() then scan(c) end
+						end
+					end
+					scan(st.content)
+					if nudge > 0 then
+						st.scroll = math.max(st.scrollMin or 0, st.scroll - nudge)
+						st.scrollTarget = st.scroll
+						st.content:ClearAllPoints()
+						st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+					end
+				end
+			end
+			return true
+		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/thank_yous_screens.lua: Earnings with recent rider thank-yous
+---------------------------------------------------------------------------
+
+screen({ id = "earnings_thanks", side = "driver",
+	title = "Earnings: recent rider thank-yous",
+	need = gate("recent thank-yous on Earnings (Drive.RecentThanks, the tour's earnings)", function(W)
+		return type(W.Drive) == "table" and type(W.Drive.RecentThanks) == "function" and haveTour("earnings")
+	end),
+	run = function(w)
+		local dr, d = w.Drive, w.Driver
+		if shotStub(w, "Advanced", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "RecentThanks", function()
+			return {
+				{ name = "Dan", text = "thanks, you saved my raid." },
+				{ name = "Bea", text = "fast summon!" },
+			}
+		end)
+		local r = runOf("earnings")(w)
+		if r ~= true then return r end
+		local e = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.earnings
+		if e and e.update then e.update() end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("earnings")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+-- tests/layout/clicker_toast_screens.lua: 2.6.4 step 05d (clicker_toast)
+---------------------------------------------------------------------------
+
+do
+	local up = {}
+	local function drop()
+		local list = up
+		up = {}
+		for _, t in ipairs(list) do
+			local click = t.GetScript and t:GetScript("OnClick")
+			if click and t:IsShown() then pcall(click, t, "LeftButton", false) end
+		end
+	end
+	screen({ id = "clicker_toast", side = "rider", unfold = true,
+		title = "Rider home: Mia needs a clicker toast with Click to help button",
+		need = gate("the toast (UI.Toast, the tour's home)", function(W)
+			return type(W.UI) == "table" and type(W.UI.Toast) == "function" and haveTour("home")
+		end),
+		run = function(w)
+			undo(drop)
+			return runOf("home")(w)
+		end,
+		post = function(w)
+			local sunk = w.UI.Toast
+			local real = realOf(w.UI, "Toast") or sunk
+			w.UI.Toast = real
+			local okT, t = pcall(real, w.Lf("%s needs a clicker.", "Mia"), "ask", function() end, nil,
+				{ label = w.L["Click to help"], fn = function() end })
+			w.UI.Toast = sunk
+			if not okT or type(t) ~= "table" then return "the clicker toast did not show" end
+			up[#up + 1] = t
+			return true
+		end,
+		afterShot = drop })
 end
 
 screen({ id = "helper_shift", side = "driver",

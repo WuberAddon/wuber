@@ -3,6 +3,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, BOB, ANA, BEA = T.ANITA, T.BOB, T.ANA, T.BEA
+local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T) -- these pin the unbudgeted pace (Leylines: 30 whispers a minute)
 
 local function whispered(w, from, kind, since)
 	local out = {}
@@ -23,7 +24,7 @@ local function isOpenD(text)
 end
 
 test("hotfix 02: 130 askers while offline all get open D within 140 s when driver opens, newest first, watermark <= 2", function()
-	local w = T.newWorld()
+	local w = ringsOff(T.newWorld())
 	local d = T.driver(w, ANITA, { spot = "Ratchet" })
 	T.settle(w)
 	local TM = d.W.Mod("Net.Transport")
@@ -65,7 +66,7 @@ test("hotfix 02: 130 askers while offline all get open D within 140 s when drive
 end)
 
 test("hotfix 02: 3 new askers/s for 2 min then 4 min quiet has 0 drops, >= 100 fast answers, >= 300 total, watermark <= 2", function()
-	local w = T.newWorld()
+	local w = ringsOff(T.newWorld())
 	local d = T.driver(w, ANITA, { spot = "Ratchet" })
 	T.settle(w)
 	T.goOnline(d)
@@ -152,7 +153,7 @@ test("hotfix 02: order serves untold before already-told, and newer untold befor
 end)
 
 test("hotfix 02: going offline with 60 askers sends X to all 60", function()
-	local w = T.newWorld()
+	local w = ringsOff(T.newWorld())
 	local d = T.driver(w, ANITA, { spot = "Ratchet" })
 	T.settle(w)
 	T.goOnline(d)

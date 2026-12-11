@@ -11,7 +11,7 @@ local KEYS = {
 	"%s left without paying: blocked. Click to undo.", "%s is unblocked", "Couldn't offer a raincheck to %s",
 	"No raincheck for this ride: only a ride paid by trade that failed before %s arrived",
 	"Raiders (%d)", "Not here (%d)", "Summoned tonight: %s", "%d waiting", "Today's takings · %s", "Open", "Paused", "you",
-	"Nobody at %s right now", "Blocked (%d)", "Blocked",
+	"Nobody at %s right now", "Blocked (%d)", "Blocked", "It can take a while. That is normal.",
 }
 
 local function germanPack(L) for _, k in ipairs(KEYS) do L[k] = "[de] " .. k end end
@@ -58,8 +58,14 @@ test("locale k driverA: words built from pieces read the client's language, plac
 	local fuel = D.ui.console.status.fuel
 	ok(shows(d, "10") and not shows(d, "[de] 10 shards"), "Draw: the shard count on the strip is the number alone (" .. seen(d) .. ")")
 	eq(fuel.wuberTip.title(fuel), "[de] 10 shards", "Draw: the translated count words are the gauge's tooltip title")
-	ok(shows(d, "[de] Whisper word: summon · or the Wuber app"), "Draw: the waiting line (" .. seen(d) .. ")")
+	ok(shows(d, "[de] It can take a while. That is normal."), "Draw: the waiting room (" .. seen(d) .. ")")
 	ok(shows(d, "[de] Blocked"), "Draw: the Blocked link (" .. seen(d) .. ")")
+	local origRole = W.Drive.Role
+	W.Drive.Role = function() return "helper" end
+	D.Refresh(true)
+	w:advance(1)
+	ok(shows(d, "[de] Whisper word: summon · or the Wuber app"), "Draw: the waiting line (" .. seen(d) .. ")")
+	W.Drive.Role = origRole
 	T.clean(w)
 end)
 
@@ -85,7 +91,15 @@ test("locale k driverA: the same words on an English client are the old English,
 	local fuel = D.ui.console.status.fuel
 	ok(shows(d, "10") and not shows(d, "10 shards"), "Draw: the shard count is the number alone (" .. seen(d) .. ")")
 	eq(fuel.wuberTip.title(fuel), "10 shards", "Draw: the count words are the gauge's tooltip title, the old English")
+	ok(shows(d, "It can take a while. That is normal."), "Draw: the waiting room (" .. seen(d) .. ")")
+	local origRole = W.Drive.Role
+	W.Drive.Role = function() return "helper" end
+	D.Refresh(true)
+	w:advance(1)
 	ok(shows(d, "Whisper word: summon · or the Wuber app"), "Draw: the waiting line (" .. seen(d) .. ")")
+	W.Drive.Role = origRole
+	D.Refresh(true)
+	w:advance(1)
 	ok(shows(d, "(0)"), "Build: the take's short count (" .. seen(d) .. ")")
 	T.clean(w)
 end)

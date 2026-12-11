@@ -3,6 +3,7 @@
 -- directory, the "How Wuber finds drivers" page and the OpenMap hint. Loaded by run.lua.
 
 local T = ...
+local ringsOff = dofile((T.dir or "tests") .. "/lib/rings_off.lua")(setmetatable({ dir = T.dir or "tests" }, { __index = T }))
 local H, test, eq, ok, list = T.H, T.test, T.eq, T.ok, T.list
 local newWorld, driver, rider, settle, goOnline, clean = T.newWorld, T.driver, T.rider, T.settle, T.goOnline, T.clean
 local msgs, fields, needUI, openDrive, HAVE_UI = T.msgs, T.fields, T.needUI, T.openDrive, T.HAVE_UI
@@ -177,7 +178,7 @@ end)
 ---------------------------------------------------------------------------
 
 test("tagged line: its sender is asked (Q) and listed once he answers with his own D; untagged adverts never", function()
-	local w = newWorld({ realm = T.H.FOUNDER_REALM })
+	local w = ringsOff(newWorld({ realm = T.H.FOUNDER_REALM }))
 	local d = driver(w, BOB)
 	d.W.Drive.opts().autoPublic = true -- (2.3.2: off by default, on after a warning)
 	local r = rider(w)
@@ -234,7 +235,7 @@ end)
 ---------------------------------------------------------------------------
 
 test("ruleset: parsed from the realm name; founders whispered only on EU-PvE; seeds by ruleset", function()
-	local w = newWorld({ realm = T.H.FOUNDER_REALM })
+	local w = ringsOff(newWorld({ realm = T.H.FOUNDER_REALM }))
 	local d = driver(w)
 	settle(w)
 	local W = d.W
@@ -280,7 +281,7 @@ end)
 ---------------------------------------------------------------------------
 
 test("announce: a driver whispers his D to the founders online at once and every 15 min; offline ones back off; never off-ruleset", function()
-	local w = newWorld({ realm = T.H.FOUNDER_REALM })
+	local w = ringsOff(newWorld({ realm = T.H.FOUNDER_REALM }))
 	local hay = w:addClient(HAYLEY, { spot = "Orgrimmar", class = "MAGE", allowMissing = true })
 	local d = driver(w, BOB)
 	local us = w:addClient("Usa Lock", { spot = "Ratchet", class = "WARLOCK", realm = "CAMWOW US2 Realm 1 PvP", allowMissing = true })
@@ -311,7 +312,7 @@ test("announce: a driver whispers his D to the founders online at once and every
 end)
 
 test("directory: opt-out respected; 30 days and 300 at most; a Q to a founder gets rotating names in a K", function()
-	local w = newWorld({ realm = T.H.FOUNDER_REALM })
+	local w = ringsOff(newWorld({ realm = T.H.FOUNDER_REALM }))
 	local hay = w:addClient(HAYLEY, { spot = "Orgrimmar", class = "MAGE", allowMissing = true })
 	local shy = driver(w, "Shy Lock")
 	settle(w)
