@@ -2657,6 +2657,34 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Somewhere else <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Summon me <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See all drivers <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Somewhere else <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Summon me <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See all drivers <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Somewhere else <Button> @Home.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Summon me <Button> @Home.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See all drivers <Button> @Home.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[signal] <Frame> @Phone.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Wide <Button> @Phone.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line

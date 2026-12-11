@@ -3800,7 +3800,7 @@ L["%d Mage delivering"] = "%d 位法师正在送餐"
 L["%d Mages delivering"] = "%d 位法师正在送餐"
 
 -- UI/Eats/Console.lua
-L["Sign up as a Mage courier"] = "注册成为法师送餐员"
+-- L["Start delivering"] = "Start delivering"
 L["Delivering: on"] = "配送：开"
 L["Delivering: off"] = "配送：关"
 L["Water ready"] = "水已备好"
@@ -4197,6 +4197,20 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认�
 
 -- L["Thank-yous"] = "Thank-yous"
 -- L["%s: %s"] = "%s: %s"
+-- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
+-- L["Realm type"] = "Realm type"
+-- L["realm server region eu us pve pvp rp rppvp hardcore"] = "realm server region eu us pve pvp rp rppvp hardcore"
+-- L["Not known"] = "Not known"
+-- L["EU"] = "EU"
+-- L["US"] = "US"
+-- L["PvE"] = "PvE"
+-- L["PvP"] = "PvP"
+-- L["RP"] = "RP"
+-- L["RP-PvP"] = "RP-PvP"
+-- L["Hardcore"] = "Hardcore"
+-- L["%s · Set by you."] = "%s · Set by you."
+-- L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"

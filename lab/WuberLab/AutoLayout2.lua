@@ -1007,6 +1007,104 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/realm_type_screens.lua: Settings > This window, Realm type row (2.6.4 step 07)
+---------------------------------------------------------------------------
+do
+	local savedState
+	local function saveAndSetUnknown(w)
+		local env = w.env or _G
+		local db = w.db or {}
+		local c = type(db.chars) == "table" and w.myKey and db.chars[w.myKey] or nil
+		savedState = {
+			env = env,
+			GetRealmName = rawget(env, "GetRealmName"),
+			GetNormalizedRealmName = rawget(env, "GetNormalizedRealmName"),
+			UnitFullName = rawget(env, "UnitFullName"),
+			UnitGUID = rawget(env, "UnitGUID"),
+			charRuleset = c and c.ruleset,
+			charChosen = c and c.rulesetChosen,
+			serverRuleset = db.serverRuleset,
+			serverRulesetChosen = db.serverRulesetChosen,
+			advanced = type(w.Advanced) == "function" and w.Advanced() == true or false,
+		}
+		if type(w.SetAdvanced) == "function" then w.SetAdvanced(false) end
+		rawset(env, "GetRealmName", function() return "" end)
+		rawset(env, "GetNormalizedRealmName", function() return "" end)
+		rawset(env, "UnitFullName", function() return w.myName or "Player", "" end)
+		rawset(env, "UnitGUID", function() return "Player-" .. "9876-00000001" end)
+		if c then c.ruleset, c.rulesetChosen = nil, nil end
+		db.serverRuleset = {}
+		db.serverRulesetChosen = {}
+	end
+	local function restoreState(w)
+		local s = savedState
+		if not s then return end
+		savedState = nil
+		local env = s.env
+		rawset(env, "GetRealmName", s.GetRealmName)
+		rawset(env, "GetNormalizedRealmName", s.GetNormalizedRealmName)
+		rawset(env, "UnitFullName", s.UnitFullName)
+		rawset(env, "UnitGUID", s.UnitGUID)
+		local db = w.db or {}
+		local c = type(db.chars) == "table" and w.myKey and db.chars[w.myKey] or nil
+		if c then
+			c.ruleset = s.charRuleset
+			c.rulesetChosen = s.charChosen
+		end
+		db.serverRuleset = s.serverRuleset
+		db.serverRulesetChosen = s.serverRulesetChosen
+		if type(w.SetAdvanced) == "function" then w.SetAdvanced(s.advanced) end
+		local Pages = type(w.Mod) == "function" and w.Mod("UI.Settings.Pages") or nil
+		if Pages and type(Pages.SetRealmTypePickerOpen) == "function" then
+			Pages.SetRealmTypePickerOpen(false)
+		end
+		if w.UI and type(w.UI.UpdateSettings) == "function" then pcall(w.UI.UpdateSettings) end
+		if w.UI and type(w.UI.LayoutSettings) == "function" then pcall(w.UI.LayoutSettings) end
+	end
+	local function scrollToRealmRow(w)
+		local st = w.UI and w.UI.settings
+		if not st then return end
+		local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, 150))
+		st.scrollTarget = target
+		st.scroll = target
+		if st.content and st.clip then
+			st.content:ClearAllPoints()
+			st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+		end
+	end
+	screen({ id = "settings_realm_type_unknown", side = "settings",
+		title = "Settings: This window, Realm type Not known with picker open",
+		need = gate("SetRuleset (2.6.4 step 07)", function(W) return type(W.SetRuleset) == "function" end),
+		run = function(w)
+			saveAndSetUnknown(w)
+			w.UI.OpenSettings("window")
+			local st = w.UI.settings
+			if not (st and st.controls and st.controls.realmTypeBtn) then return "no realmTypeBtn" end
+			local Pages = type(w.Mod) == "function" and w.Mod("UI.Settings.Pages") or nil
+			if not (Pages and type(Pages.SetRealmTypePickerOpen) == "function") then return "no SetRealmTypePickerOpen" end
+			Pages.SetRealmTypePickerOpen(true)
+			scrollToRealmRow(w)
+			return true
+		end,
+		afterShot = restoreState })
+	screen({ id = "settings_realm_type_chosen", side = "settings",
+		title = "Settings: This window, Realm type set by player (US RP-PvP)",
+		need = gate("SetRuleset (2.6.4 step 07)", function(W) return type(W.SetRuleset) == "function" end),
+		run = function(w)
+			saveAndSetUnknown(w)
+			if type(w.SetRuleset) == "function" then w.SetRuleset("US-RPPvP") end
+			w.UI.OpenSettings("window")
+			local Pages = type(w.Mod) == "function" and w.Mod("UI.Settings.Pages") or nil
+			if Pages and type(Pages.SetRealmTypePickerOpen) == "function" then
+				Pages.SetRealmTypePickerOpen(false)
+			end
+			scrollToRealmRow(w)
+			return true
+		end,
+		afterShot = restoreState })
+end
+
+---------------------------------------------------------------------------
 -- tests/layout/dec_n_screens.lua: the "What Wuber sends" row and the Undo toast
 ---------------------------------------------------------------------------
 
