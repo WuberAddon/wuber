@@ -2657,4 +2657,36 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Panel.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ask or search: how do I mute sounds? <Frame> @Find.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Find.lua <EditBox> @Find.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[pill] <Button> @Find.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Riding <Button> @Find.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driving <Button> @Find.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Map <Button> @Find.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sound and effects <Button> @Find.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @WhatsNew.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See what's new <Button> @WhatsNew.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Not now <Button> @WhatsNew.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undo <Button> @Toasts.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "curseforge.com/wow/addons/wuber <Frame> @Panel.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "curseforge.com/wow/addons/wuber <EditBox> @Panel.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Show a tip <Button> @Panel.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Report a bug <Button> @Panel.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Send feedback <Button> @Panel.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Bug.lua <Frame> @Bug.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Bug.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[rounded] <Frame> @Bug.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Bug.lua <EditBox> @Bug.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Send <Button> @Bug.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

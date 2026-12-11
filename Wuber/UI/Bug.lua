@@ -714,6 +714,7 @@ end
 
 -- Opens the report with a fresh text, the report selected (Ctrl+C copies it). The window opens first when it is closed.
 function Bug.Open()
+	if Bug.FeedbackShown() then Bug.CloseFeedback() end
 	local ui = KitMod.ui
 	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
 	local f = frame()
@@ -860,6 +861,7 @@ local function makeFeedbackFrame()
 end
 
 function Bug.OpenFeedback()
+	if Bug.Shown() then Bug.Close() end
 	local ui = KitMod.ui
 	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
 	local f = makeFeedbackFrame()

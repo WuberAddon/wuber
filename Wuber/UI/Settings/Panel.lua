@@ -969,47 +969,23 @@ local function buildHelp(win)
 	help.urlBox = urlBox
 	local _, footE = paragraph(c, 0, UI.HELP_FOOTER, "caption", "muted", "regular", INNER, PAD)
 	help.footer = footE
-	-- (round 26) a tip row: brings the Ride tab's tip card back (UI.Tips, loaded later)
-	local tipRow = T.Card(c, INNER, 60, { colour = "card", radius = 12, shadow = false })
-	local _, tipHead = paragraph(tipRow, 12, W.L["Tips"], HELP_HEAD_PX, "white", "bold", INNER - 140, 14)
-	local _, tipBody = paragraph(tipRow, 12, W.L["A short hint on the Ride tab."], HELP_PX, "muted", "regular", INNER - 140, 14)
-	help.tipRow, help.tipHead, help.tipBody = tipRow, tipHead, tipBody
-	help.tipW = RowsMod.pillW(W.L["Show a tip"], 112, 30) -- (k4) the words beside it keep to the room it leaves (helpLayout)
-	local tipBtn = T.Pill(tipRow, W.L["Show a tip"], "dark", help.tipW, 30)
-	tipBtn:SetPoint("RIGHT", tipRow, "RIGHT", -10, 0)
-	tipBtn.fill:SetColor("raised")
-	tipBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
-	safeScript(tipBtn, "OnClick", function() Mod.showTip() end)
-	T.Tip(tipBtn, W.L["Show a tip"], W.L["Shows a short Wuber tip again on the Ride tab."])
-	help.tip = tipBtn
-	-- (2.3.2, R3) the last row: Report a bug (UI.Bug)
-	local bugRow = T.Card(c, INNER, 60, { colour = "card", radius = 12, shadow = false })
-	local _, bugHead = paragraph(bugRow, 12, W.L["Something not working?"], HELP_HEAD_PX, "white", "bold", INNER - 140, 14)
-	local _, bugBody = paragraph(bugRow, 12, W.L["Make a report to copy. Nothing is sent."], HELP_PX, "muted", "regular", INNER - 140, 14)
-	help.bugHead, help.bugBody = bugHead, bugBody
-	help.bugW = RowsMod.pillW(W.L["Report a bug"], 112, 30)
-	local bugBtn = T.Pill(bugRow, W.L["Report a bug"], "dark", help.bugW, 30)
-	bugBtn:SetPoint("RIGHT", bugRow, "RIGHT", -10, 0)
-	bugBtn.fill:SetColor("raised")
-	bugBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
-	safeScript(bugBtn, "OnClick", function() Mod.openBug() end)
-	T.Tip(bugBtn, W.L["Report a bug"], W.L["Opens a short report to copy. Other players' names are left out and nothing is sent: you paste it in the comments on Wuber's CurseForge page."])
-	help.bug = bugBtn
-	help.bugRow = bugRow
-	-- (2.6.4, 09a) Send feedback row directly under Report a bug
-	local fbRow = T.Card(c, INNER, 60, { colour = "card", radius = 12, shadow = false })
-	local _, fbHead = paragraph(fbRow, 12, W.L["Got an idea?"], HELP_HEAD_PX, "white", "bold", INNER - 140, 14)
-	local _, fbBody = paragraph(fbRow, 12, W.L["Tell us what would make Wuber better."], HELP_PX, "muted", "regular", INNER - 140, 14)
-	help.feedbackHead, help.feedbackBody = fbHead, fbBody
-	help.feedbackW = RowsMod.pillW(W.L["Send feedback"], 112, 30)
-	local fbBtn = T.Pill(fbRow, W.L["Send feedback"], "dark", help.feedbackW, 30)
-	fbBtn:SetPoint("RIGHT", fbRow, "RIGHT", -10, 0)
-	fbBtn.fill:SetColor("raised")
-	fbBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
-	safeScript(fbBtn, "OnClick", function() Mod.openFeedback() end)
-	T.Tip(fbBtn, W.L["Send feedback"], W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."])
-	help.feedback = fbBtn
-	help.feedbackRow = fbRow
+	local function helpRow(prefix, headKey, bodyKey, btnKey, tipText, onClick)
+		local r = T.Card(c, INNER, 60, { colour = "card", radius = 12, shadow = false })
+		local _, h = paragraph(r, 12, W.L[headKey], HELP_HEAD_PX, "white", "bold", INNER - 140, 14)
+		local _, b = paragraph(r, 12, W.L[bodyKey], HELP_PX, "muted", "regular", INNER - 140, 14)
+		local w = RowsMod.pillW(W.L[btnKey], 112, 30)
+		local btn = T.Pill(r, W.L[btnKey], "dark", w, 30)
+		btn:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+		btn.fill:SetColor("raised")
+		btn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
+		safeScript(btn, "OnClick", onClick)
+		T.Tip(btn, W.L[btnKey], W.L[tipText])
+		help[prefix .. "Row"], help[prefix .. "Head"], help[prefix .. "Body"] = r, h, b
+		help[prefix .. "W"], help[prefix] = w, btn
+	end
+	helpRow("tip", "Tips", "A short hint on the Ride tab.", "Show a tip", "Shows a short Wuber tip again on the Ride tab.", function() Mod.showTip() end)
+	helpRow("bug", "Something not working?", "Make a report to copy. Nothing is sent.", "Report a bug", "Opens a short report to copy. Other players' names are left out and nothing is sent: you paste it in the comments on Wuber's CurseForge page.", function() Mod.openBug() end)
+	helpRow("feedback", "Got an idea?", "Tell us what would make Wuber better.", "Send feedback", "Send an idea or feedback from inside the game. The Wuber Helper delivers it.", function() Mod.openFeedback() end)
 	Mod.helpLayout(WIN_W)
 end
 
