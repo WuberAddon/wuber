@@ -28,6 +28,7 @@ local money = KitMod.money
 local now = KitMod.now
 local rideActive = KitMod.rideActive
 local rideView = KitMod.rideView
+local function setShown(f, on) if on then f:Show() else f:Hide() end end
 local safeScript = KitMod.safeScript
 local ui = KitMod.ui
 local invitePending = RideMod.invitePending
@@ -857,9 +858,9 @@ local function buildClaimCard()
 		self.note:Hide()
 		self.head:SetText(W.Plural(count, "%d confirmed summon.", "%d confirmed summons."))
 		self.sub:SetText(W.L["You can claim a Pioneer Driver place."])
-		self.head:Show()
-		self.sub:Show()
-		self.claimBtn:Show()
+		setShown(self.head, true)
+		setShown(self.sub, true)
+		setShown(self.claimBtn, true)
 	end
 	function f.showDetails(self)
 		self:SetHeight(CLAIM_OPEN_H)
@@ -879,11 +880,11 @@ local function buildClaimCard()
 		self.count:SetText(W.Plural(n, "Confirmed summon: %d", "Confirmed summons: %d"))
 		self.when:SetText(today)
 		self.note:SetText(W.L["Post a picture of this card in the Wuber Discord's pioneers channel."])
-		self.who:Show()
-		self.ruleset:Show()
-		self.count:Show()
-		self.when:Show()
-		self.note:Show()
+		setShown(self.who, true)
+		setShown(self.ruleset, true)
+		setShown(self.count, true)
+		setShown(self.when, true)
+		setShown(self.note, true)
 		placeRank(self, CLAIM_OPEN_H)
 	end
 	safeScript(f, "OnShow", function() UI.Refresh(true) end)
