@@ -57,7 +57,8 @@ local K = {
 	PROV_CHECK_AFTER = 45, -- a pulled (provisional) row is checked by me once it is this old
 	PROV_MAX = 60,        -- provisional rows held
 	PROV_PER_SENDER = 6,  -- ... from one informant
-	PROV_LIFE = 180,      -- ... and how long one lives unchecked
+	PROV_LIFE = 360,      -- ... and how long one lives unchecked (2.6.5: was 180; a ring check comes about every 60 s now, and only every
+	                      -- other one checks a pulled row, so 180 s let most of them lapse unchecked)
 	NAMES_MAX = 3,        -- names in the K a full or other-place lighthouse gives
 	MAX_ROWS = 6,         -- rows in one M
 	MAX_BYTES = 250,      -- bytes of one M
