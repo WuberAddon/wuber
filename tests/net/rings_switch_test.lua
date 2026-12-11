@@ -101,6 +101,25 @@ local function sceneLeave(w, co)
 		bounced = w.failedAddonWhispers or 0 }
 end
 
+-- (vi) the readers of the driver table that sit outside Core/Net: the booking list, the rival count, the other-addon list,
+-- the bounty pin and the watch, all asked while a driver is open (Net/DriverList, Drive/Log, Net/Provider, Net/Bounty, Net/Favourites)
+local function sceneReaders(w, co)
+	local d = R.driver(w, ANITA, co)
+	local r = R.rider(w, TESTCHAR, co)
+	T.settle(w)
+	T.goOnline(d)
+	w:advance(20)
+	local open = r.W.DriverList.OpenFor(d.W.Me and d.W.Dest and d.W.Dest() or "Ratchet", 1000000)
+	local api = r.env.WuberAPI and r.env.WuberAPI.Drivers and r.env.WuberAPI.Drivers() or {}
+	local pin, why = r.W.Bounty.Pin("Ratchet", 5000)
+	local pin2, why2 = r.W.Bounty.Pin("Orgrimmar", 5000)
+	local watch = r.W.ToggleWatch("Ratchet")
+	local plan = r.W.Booking.Plan("Ratchet", 1000000)
+	w:advance(30)
+	return { open = #open, api = #api, rivals = r.W.Drive and r.W.Drive.Rivals and r.W.Drive.Rivals(), pin = tostring(pin) .. tostring(why),
+		pin2 = tostring(pin2) .. tostring(why2), watch = watch, planned = #plan.drivers }
+end
+
 local function problems(list) return table.concat(list, "\n") end
 
 ---------------------------------------------------------------------------
@@ -127,8 +146,12 @@ test("rings switch: no setting, slash command or saved value turns it on", funct
 				if line:find("RINGS_ON", 1, true) then named = named + 1 end
 			end
 			-- no setting row, slash command or saved default talks about rings
+			-- (a one-line hook is not a setting: the /reload guard in UI/Commands.lua is made of hooks only)
 			if rel:find("^UI/Settings/") or rel == "UI/Commands.lua" or rel == "Drive/Commands.lua" then
-				if text:lower():find("rings_on", 1, true) or text:lower():find("ringson", 1, true) then mentionsInUI[#mentionsInUI + 1] = rel end
+				local rest = {}
+				for line in (text .. "\n"):gmatch("([^\n]*)\n") do if not R.isHookLine(line) then rest[#rest + 1] = line end end
+				local plain = table.concat(rest, "\n"):lower()
+				if plain:find("rings_on", 1, true) or plain:find("ringson", 1, true) then mentionsInUI[#mentionsInUI + 1] = rel end
 			end
 		end
 	end
@@ -367,6 +390,16 @@ proven("a driver who closes, and a driver who logs out without closing, with a w
 	ok(x, "an X was sent when she closed")
 end)
 
+proven("the booking list, the rival count, the other-addon list, the bounty pin and the watch (the UI and Drive hooks)", sceneReaders, function(res, s)
+	ok(res.api >= 1, "the other-addon list names the driver")
+	eq(res.watch, true, "the watch is on")
+	eq(res.open, 1, "the booking list has her")
+	eq(res.planned, 1, "the plan has her")
+	eq(res.rivals, 1, "one rival is counted")
+	eq(res.pin, "falseserved", "no bounty for a place she serves (Net/Bounty)")
+	eq(res.pin2, "truenil", "a bounty for a place nobody serves")
+end)
+
 test("rings off = unchanged: the proof sees a message that only one run sent (fixture)", function()
 	local function extra(w, co)
 		local res = sceneOpen(w, co)
@@ -421,4 +454,192 @@ test("rings switch ON: a driver and a rider load and settle for a minute with no
 	local off = R.run(minute, R.keep)
 	eq(R.firstDiff(on.traffic, off.traffic), "", "switch ON = switch off, while the ring files are empty")
 	eq(R.digest(on.clients), R.digest(off.clients), "the same drivers and saved data")
+end)
+
+---------------------------------------------------------------------------
+-- e. /reload with the ring files not loaded, Simple mode, the hook guard reads strings first (fix round C)
+---------------------------------------------------------------------------
+
+-- both switches on, and the named ring files (default: all six) loaded as empty chunks, as after a /reload with the old file list
+local function reloadWithout(which)
+	local gone = {}
+	for _, f in ipairs(which or R.RING_FILES) do gone[f] = true end
+	return function(addon, file, text)
+		text = R.onAll(addon, file, text)
+		if addon == "Wuber" and gone[(file:gsub("\\", "/"))] then return "" end
+		return text
+	end
+end
+
+local function toastOnLogin(c, w)
+	local said
+	local keep = c.W.UI.Toast
+	c.W.UI.Toast = function(text) said = text end
+	c:fire("PLAYER_LOGIN")
+	w:advance(5)
+	c.W.UI.Toast = keep
+	return said
+end
+
+local function names(W)
+	local s = ","
+	for _, n in ipairs(W.MissingParts()) do s = s .. n .. "," end
+	return s
+end
+
+test("rings reload: with the ring files not loaded and the switches on, MissingParts names all six and the switches are forced off", function()
+	local w = T.newWorld()
+	local d = R.driver(w, ANITA, { rewrite = reloadWithout() })
+	local r = R.rider(w, TESTCHAR, { rewrite = reloadWithout() })
+	T.settle(w)
+	for _, c in ipairs({ d, r }) do
+		local list = names(c.W)
+		for _, n in ipairs({ "Net_Rings", "Net_RingBudget", "Net_RingGuard", "Net_RingRider", "Net_RingList", "Net_RingTrust" }) do
+			ok(list:find("," .. n .. ",", 1, true), n .. " is named: " .. list)
+		end
+		eq(c.W.RINGS_ON, false, "the first switch is forced off")
+		eq(c.W.RINGS_LISTS_ON, false, "the second switch is forced off")
+	end
+	T.clean(w)
+end)
+
+test("rings reload: no Lua error on login, a message in, a tick and a flush; the restart toast shows", function()
+	local w = T.newWorld()
+	local d = R.driver(w, ANITA, { rewrite = reloadWithout() })
+	local r = R.rider(w, TESTCHAR, { rewrite = reloadWithout() })
+	T.settle(w)
+	T.goOnline(d)
+	w:advance(30)
+	r.W.Ping()
+	w:advance(60)
+	ok(r.W.drivers["anita lift"] ~= nil, "the rider still sees the driver")
+	local said = toastOnLogin(r, w)
+	eq(said, "Restart the game to finish updating Wuber.", "the existing restart text")
+	r.W.RequestRide("anita lift")
+	w:advance(30)
+	T.clean(w)
+end)
+
+test("rings reload: one missing ring file is enough to force the switches off", function()
+	local w = T.newWorld()
+	local r = R.rider(w, TESTCHAR, { rewrite = reloadWithout({ "Net/RingTrust.lua" }) })
+	T.settle(w)
+	eq(names(r.W), ",Net_RingTrust,", "only the missing one is named")
+	eq(r.W.RINGS_ON, false, "switch one off")
+	eq(r.W.RINGS_LISTS_ON, false, "switch two off")
+	w:advance(30)
+	T.clean(w)
+end)
+
+test("rings reload: with every ring file loaded the switches stay on and nothing is named", function()
+	local w = T.newWorld()
+	local r = R.rider(w, TESTCHAR, { rewrite = R.onAll })
+	T.settle(w)
+	eq(#r.W.MissingParts(), 0, "nothing missing: " .. names(r.W))
+	eq(r.W.RINGS_ON, true, "switch one stays on")
+	eq(r.W.RINGS_LISTS_ON, true, "switch two stays on")
+	T.clean(w)
+end)
+
+test("rings reload: with the switches off a missing ring file changes nothing (no name, no toast)", function()
+	local w = T.newWorld()
+	local r = R.rider(w, TESTCHAR, { rewrite = R.strip })
+	T.settle(w)
+	eq(#r.W.MissingParts(), 0, "the stripped addon names nothing: " .. names(r.W))
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- b. Simple mode
+---------------------------------------------------------------------------
+
+local PLACE = "Booty Bay"
+
+local function row(c, name, told)
+	local key = c.W.Key(name)
+	local d = { key = key, name = name, addr = name, state = "open", price = 5000, dest = PLACE, destWire = PLACE, destOk = true,
+		heard = c.env.time(), ver = c.W.VERSION, proto = c.W.PROTO, via = "WHISPER" }
+	if told then d.told, d.toldBy, d.toldAt, d.toldAge = true, "x", c.env.time(), 5 end
+	c.W.drivers[key] = d
+	return d
+end
+
+local function simpleHome(w, c)
+	local W = c.W
+	W.db.coach, W.db.advanced = true, false
+	W.UI.Show("home")
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	W.UI.RefreshNow()
+	return W.UI.state.screens.home
+end
+
+test("rings simple mode: a told row alone is not offered as 'Summon me', and the booking agrees", function()
+	local w = T.newWorld()
+	local r = R.rider(w, TESTCHAR, { rewrite = R.onAll })
+	T.settle(w)
+	row(r, "Told Driver", true)
+	local home = simpleHome(w, r)
+	ok(home.where and home.where:IsShown(), "Simple mode shows Where to?")
+	eq(home.where.count:GetText(), "No driver is open right now.", "a told row is not counted as an open driver")
+	for i = 1, 3 do
+		local t = home.where.tiles[i]
+		ok(not (t:IsShown() and t.place == PLACE and not t.grey), "no tile offers " .. PLACE .. " as served")
+	end
+	ok(home.where.go.grey ~= false and home.where.go.title:GetText() ~= "Summon me", "no 'Summon me' for a told row: " .. tostring(home.where.go.title:GetText()))
+	eq(#r.W.Booking.Plan(PLACE, 100000).drivers, 0, "the booking finds nobody either")
+	T.clean(w)
+end)
+
+test("rings simple mode: a first-hand row is offered as 'Summon me' and the booking finds her", function()
+	local w = T.newWorld()
+	local r = R.rider(w, TESTCHAR, { rewrite = R.onAll })
+	T.settle(w)
+	local d = row(r, "Direct Driver", false)
+	row(r, "Told Driver", true)
+	r.W.db.bookMaxGold = 10
+	r.W.UI.wherePlace = PLACE
+	local home = simpleHome(w, r)
+	eq(home.where.count:GetText(), "1 driver open right now", "only the first-hand row is counted")
+	local served
+	for i = 1, 3 do if home.where.tiles[i]:IsShown() and home.where.tiles[i].place == PLACE then served = home.where.tiles[i] end end
+	ok(served and not served.grey, "the place is a served tile")
+	eq(home.where.go.title:GetText(), "Summon me", "the button offers a summon")
+	local plan = r.W.Booking.Plan(PLACE, 100000)
+	eq(#plan.drivers, 1, "the booking finds one driver")
+	eq(plan.drivers[1].key, d.key, "and it is the first-hand one")
+	T.clean(w)
+end)
+
+test("rings simple mode: with the switches off a told row is counted as today", function()
+	local w = T.newWorld()
+	local r = R.rider(w, TESTCHAR)
+	T.settle(w)
+	row(r, "Told Driver", true)
+	local home = simpleHome(w, r)
+	eq(home.where.count:GetText(), "1 driver open right now", "off = today's count")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- c. the hook guard reads strings last
+---------------------------------------------------------------------------
+
+test("rings hook guard: a 'then' or an 'or' inside a string cannot hide an 'or' in the condition", function()
+	local bad = {
+		"if W.RINGS_ON and f(\"then\") or evil() then X() end -- rings",
+		"if W.RINGS_ON and f('then') or evil() then X() end -- rings",
+		"if W.RINGS_ON and f(\"a then b\") or evil() then X() end -- rings",
+	}
+	for _, line in ipairs(bad) do
+		ok(not R.isHookLine(line), "fails: " .. line)
+	end
+	local good = {
+		"if W.RINGS_ON and f(\"x or y\") then X() end -- rings",
+		"if W.RINGS_ON and f(\"then\") then X() end -- rings",
+		"if W.RINGS_ON and W.Mod(\"Net.Rings\").on() then X() end -- rings",
+	}
+	for _, line in ipairs(good) do
+		local ok1, why = R.isHookLine(line)
+		ok(ok1, "passes: " .. line .. " (" .. tostring(why) .. ")")
+	end
 end)

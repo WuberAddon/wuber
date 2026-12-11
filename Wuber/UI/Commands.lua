@@ -667,10 +667,13 @@ function W.MissingParts()
 		local ok, mod = pcall(W.Mod, p[1])
 		if not ok or type(mod) ~= "table" or type(mod[p[2]]) ~= "function" then out[#out + 1] = p[1]:gsub("%.", "_") end
 	end
+	if W.RINGS_WAS_ON then for _, p in ipairs({ { "Rings", "tick" }, { "RingBudget", "arrange" }, { "RingGuard", "drop" }, { "RingRider", "tick" }, { "RingList", "tick" }, { "RingTrust", "tick" } }) do if not (W.modules["Net." .. p[1]] and type(W.Mod("Net." .. p[1])[p[2]]) == "function") then out[#out + 1] = "Net_" .. p[1] end end end -- rings
 	return out
 end
+if W.RINGS_ON then W.RINGS_WAS_ON = true; for _, n in ipairs(W.MissingParts()) do if n:find("^Net_Ring") then W.RINGS_ON, W.RINGS_LISTS_ON = false, false end end end -- rings
 
 W.OnLogin(function()
+	if W.RINGS_ON then W.RINGS_WAS_ON = true; for _, n in ipairs(W.MissingParts()) do if n:find("^Net_Ring") then W.RINGS_ON, W.RINGS_LISTS_ON = false, false end end end -- rings
 	if not testSecure and not W.InCombat() then
 		local ok, b = pcall(CreateFrame, "Button", nil, UIParent, "SecureActionButtonTemplate")
 		if ok and b then
