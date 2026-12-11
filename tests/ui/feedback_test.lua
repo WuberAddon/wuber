@@ -31,7 +31,7 @@ test("ui.feedback: Help has Got an idea? row in Simple and Advanced modes; click
 	ok(UI.settings.help.feedbackHead and UI.settings.help.feedbackHead.fs:GetText() == W.L["Got an idea?"], "Got an idea? heading")
 	ok(UI.settings.help.feedbackBody and UI.settings.help.feedbackBody.fs:GetText() == W.L["Tell us what would make Wuber better."], "row body")
 	ok(r:scrollIntoView(fb), "player scrolls to the Send feedback row")
-	r:click(fb)
+	r:clickOn(fb)
 	ok(UI.Bug.FeedbackShown(), "clicking Send feedback opens the feedback sheet")
 	w:advance(3)
 	local f = UI.Bug.feedbackFrame
@@ -45,7 +45,7 @@ test("ui.feedback: Help has Got an idea? row in Simple and Advanced modes; click
 	w:advance(1)
 	ok(H.visible(UI.settings.help.feedback), "Send feedback button is visible in Advanced mode")
 	ok(r:scrollIntoView(UI.settings.help.feedback), "player scrolls to Send feedback in Advanced mode")
-	r:click(UI.settings.help.feedback)
+	r:clickOn(UI.settings.help.feedback)
 	ok(UI.Bug.FeedbackShown(), "clicking Send feedback opens the sheet in Advanced mode")
 	w:advance(3)
 	-- UI.MayOpen popups are suppressed while the feedback sheet is open
@@ -61,7 +61,7 @@ test("ui.feedback: Help has Got an idea? row in Simple and Advanced modes; click
 	ok(UI.Bug.FeedbackShown(), "Feedback sheet is shown")
 	ok(not UI.Bug.Shown(), "Bug report closed when Feedback sheet opened")
 	w:advance(3)
-	r:click(UI.Bug.feedbackFrame.close)
+	r:clickOn(UI.Bug.feedbackFrame.close)
 	ok(not UI.Bug.FeedbackShown(), "Close button closes the feedback sheet")
 	T.clean(w)
 end)
@@ -76,11 +76,11 @@ test("ui.feedback: typing and pressing Send saves {id, at, ver, text}, shows sta
 	w:advance(1)
 	r:scrollIntoView(UI.settings.help.feedback)
 	ok(r:scrollIntoView(UI.settings.help.feedback), "player scrolls to Send feedback in Advanced mode")
-	r:click(UI.settings.help.feedback)
+	r:clickOn(UI.settings.help.feedback)
 	w:advance(3)
 	local f = UI.Bug.feedbackFrame
 	r:type(f.note.edit, "  Add a sound when a driver is near.  ", false)
-	r:click(f.send)
+	r:clickOn(f.send)
 	eq(sent(w), before, "nothing sent to chat, whispers or addon messages")
 	eq(f.note:Text(), "", "field clears after Send")
 	ok(f.status:IsShown() and f.status:GetText() == W.L["Sent next time the Wuber Helper runs."], "status line shown after Send")
@@ -109,24 +109,24 @@ test("ui.feedback: empty/all-space saves nothing; over 500 chars is cut to 500; 
 	local f = UI.Bug.feedbackFrame
 	-- Empty
 	r:type(f.note.edit, "", false)
-	r:click(f.send)
+	r:clickOn(f.send)
 	eq(#(r.env.WuberDB.feedback or {}), 0, "empty message saves nothing")
 	ok(not f.status:IsShown(), "status stays hidden on empty send")
 	-- All-space
 	r:type(f.note.edit, "   \t\n  ", false)
-	r:click(f.send)
+	r:clickOn(f.send)
 	eq(#(r.env.WuberDB.feedback or {}), 0, "all-space message saves nothing")
 	ok(not f.status:IsShown(), "status stays hidden on all-space send")
 	-- Over 500 chars
 	local long = string.rep("a", 550)
 	r:type(f.note.edit, long, false)
-	r:click(f.send)
+	r:clickOn(f.send)
 	eq(#r.env.WuberDB.feedback, 1, "long message saved")
 	eq(#r.env.WuberDB.feedback[1].text, 500, "message over 500 chars is cut to 500")
 	-- 6th message drops oldest
 	for i = 2, 6 do
 		r:type(f.note.edit, "msg " .. i, false)
-		r:click(f.send)
+		r:clickOn(f.send)
 	end
 	local list = r.env.WuberDB.feedback
 	eq(#list, 5, "at most 5 waiting")
@@ -186,4 +186,21 @@ test("ui.feedback: missing, older (no feedbackSent), or non-string WuberHelperDa
 		eq(r.env.WuberDB.feedback[1].id, "500-555555", c.name .. ": same entry")
 		T.clean(w)
 	end
+end)
+
+test("ui.feedback: multi-byte UTF-8 text is cut by codepoints (max 500 chars), never splitting a sequence", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+	local UI = r.W.UI
+	UI.Bug.OpenFeedback()
+	w:advance(3)
+	local f = UI.Bug.feedbackFrame
+	local ch = "\195\164" -- 2-byte UTF-8 'ä'
+	r:type(f.note.edit, string.rep(ch, 505), false)
+	r:clickOn(f.send)
+	local list = r.env.WuberDB and r.env.WuberDB.feedback
+	eq(#list, 1, "UTF-8 message saved")
+	eq(list[1].text, string.rep(ch, 500), "505 2-byte chars truncated to 500 UTF-8 characters (1000 bytes), not 500 bytes")
+	T.clean(w)
 end)

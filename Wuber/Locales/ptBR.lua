@@ -4180,6 +4180,15 @@ L["Tell a Warlock"] = "Avisar um bruxo"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Envia uma linha no chat de guilda ou grupo perguntando se alguém conhece um bruxo que queira dirigir."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Conhece um bruxo? O Wuber procura motoristas de evocação neste reino."
 
+-- [2.6.4 09a] translated in 08t
+-- L["Got an idea?"] = "Got an idea?"
+-- L["Tell us what would make Wuber better."] = "Tell us what would make Wuber better."
+-- L["Send feedback"] = "Send feedback"
+-- L["What would make Wuber better?"] = "What would make Wuber better?"
+-- L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."] = "The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."
+-- L["Sent next time the Wuber Helper runs."] = "Sent next time the Wuber Helper runs."
+-- L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] = "Send an idea or feedback from inside the game. The Wuber Helper delivers it."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"
@@ -4339,17 +4348,4 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Conhe
 -- L["the summoning spell"] = "o feitiço de evocação"
 -- L["would cost "] = "custaria "
 
-
-
-
-
-
--- [2.6.4 09a] translated in 08t
--- L["Got an idea?"] = "Got an idea?"
--- L["Tell us what would make Wuber better."] = "Tell us what would make Wuber better."
--- L["Send feedback"] = "Send feedback"
--- L["What would make Wuber better?"] = "What would make Wuber better?"
--- L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."] = "The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."
--- L["Sent next time the Wuber Helper runs."] = "Sent next time the Wuber Helper runs."
--- L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] = "Send an idea or feedback from inside the game. The Wuber Helper delivers it."
 end

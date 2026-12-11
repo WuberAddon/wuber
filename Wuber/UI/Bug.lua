@@ -749,11 +749,25 @@ local FEEDBACK_MAX = 500
 local FEEDBACK_KEEP = 5
 local FEEDBACK_TTL = 30 * 86400
 
+local function trimUtf8(s, maxChars)
+	if #s <= maxChars then return s end
+	local count, i, n = 0, 1, #s
+	while i <= n do
+		local b = s:byte(i)
+		if b < 128 or b >= 192 then
+			count = count + 1
+			if count > maxChars then return s:sub(1, i - 1) end
+		end
+		i = i + 1
+	end
+	return s
+end
+
 local function saveFeedback(raw)
 	if type(raw) ~= "string" then return false end
 	local text = raw:gsub("^%s+", ""):gsub("%s+$", "")
 	if text == "" then return false end
-	if #text > FEEDBACK_MAX then text = text:sub(1, FEEDBACK_MAX) end
+	text = trimUtf8(text, FEEDBACK_MAX)
 	local now = type(time) == "function" and time() or 0
 	local id = string.format("%d-%06d", now, math.random(100000, 999999))
 	if type(WuberDB) ~= "table" then WuberDB = {} end

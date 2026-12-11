@@ -18,6 +18,10 @@ function X.install(L, W)
 		run = function(w)
 			local r = base.run(w)
 			if r ~= true then return r end
+			if w.UI and type(w.UI.CloseHelp) == "function" then pcall(w.UI.CloseHelp, true) end
+			if w.UI and type(w.UI.CloseSettings) == "function" then pcall(w.UI.CloseSettings, true) end
+			if w.UI and type(w.UI.OpenHelp) == "function" then w.UI.OpenHelp("home") end
+			if w.UI and type(w.UI.ScrollHelp) == "function" then w.UI.ScrollHelp(-60) end
 			local B = w.UI.Bug
 			if type(B) ~= "table" or type(B.OpenFeedback) ~= "function" then return "W.UI.Bug.OpenFeedback is missing" end
 			B.OpenFeedback()
@@ -27,7 +31,8 @@ function X.install(L, W)
 		end,
 		hide = function()
 			local B = W.UI and W.UI.Bug
-			if type(B) == "table" and type(B.CloseFeedback) == "function" then pcall(B.CloseFeedback) end
+			if type(B) == "table" and type(B.CloseFeedback) == "function" then pcall(B.CloseFeedback, true) end
+			if W.UI and type(W.UI.CloseHelp) == "function" then pcall(W.UI.CloseHelp, true) end
 			if type(base.hide) == "function" then pcall(base.hide) end
 		end,
 	}
