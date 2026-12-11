@@ -4336,6 +4336,8 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kenns
 
 
 
-
+-- [05a] TODO: translate
+-- L["You have clicked %d portal."] = "You have clicked %d portal."
+-- L["You have clicked %d portals."] = "You have clicked %d portals."
 
 end
