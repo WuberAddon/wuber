@@ -980,6 +980,15 @@ function Mod.provSlot(t)
 	-- whisper is no check and its silence is no strike
 	best.waiting, S.provSkip = true, true
 	local prevAt, prevAddr = fb.qAt[best.key], fb.qAddr[best.key]
+	local undone = false
+	local function undo() -- nothing went out: the booking is given back, so the row is asked at the next free slot
+		if undone then return end
+		undone = true
+		if fb.qAt[best.key] == t then fb.qAt[best.key], fb.qAddr[best.key] = prevAt, prevAddr end
+		for i = #fb.qSent, 1, -1 do
+			if fb.qSent[i] == t then table.remove(fb.qSent, i) break end
+		end
+	end
 	fb.qAt[best.key], fb.qAddr[best.key] = t, best.name
 	fb.qSent[#fb.qSent + 1] = t
 	local row = best
@@ -988,14 +997,10 @@ function Mod.provSlot(t)
 		if outcome == "sent" then
 			row.checked = true
 		else
-			-- nothing went out: the booking is undone, so the row is asked at the next free slot
-			if fb.qAt[row.key] == t then fb.qAt[row.key], fb.qAddr[row.key] = prevAt, prevAddr end
-			for i = #fb.qSent, 1, -1 do
-				if fb.qSent[i] == t then table.remove(fb.qSent, i) break end
-			end
+			undo()
 		end
 	end)
-	if not staged then row.waiting = nil end
+	if not staged then row.waiting = nil undo() end
 	return true
 end
 

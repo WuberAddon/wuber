@@ -470,7 +470,22 @@ test("rings trust gone: two different drivers say it before the check finished: 
 	-- the liar who repeats
 	state.said = {}
 	state.says[n.I2] = false
-	run(w, 600, tick, function() return ignored(c, n.I1) end) -- (her next turn in the ring's rotation and my check's Q_GAP depend on the draws)
+	-- (her next turn in the ring's rotation depends on the draws, so the wait is long; but each report must get my check within
+	-- a Q_GAP and a VERIFY_GAP, or the suspicion would age out unchecked)
+	local startAt, worst, qsSeen = nil, 0, plainQs(w, c, n.T)
+	local limit = c.W.Mod("Net.Base").NETK.Q_GAP + TR.K.VERIFY_GAP + 12
+	run(w, 600, function()
+		tick()
+		local susp, qs = TR.stats().suspicions, plainQs(w, c, n.T)
+		if susp > 0 and not startAt then startAt = w.time end
+		if qs > qsSeen then
+			if startAt then worst = math.max(worst, w.time - startAt) end
+			qsSeen, startAt = qs, nil
+		end
+		if susp == 0 then startAt = nil end
+		if startAt then worst = math.max(worst, w.time - startAt) end
+	end, function() return ignored(c, n.I1) end)
+	ok(worst <= limit, "every report got my check within Q_GAP + VERIFY_GAP (+12 s of ring rotation): the worst wait was " .. worst .. " s (limit " .. limit .. ")")
 	ok(ignored(c, n.I1), "she said it again about a live driver: distrusted (two false reports, both false)")
 	eq(TR.stats().falseGone[c.W.Key(n.I1)], 2, "two of her reports were false")
 	ok(not ignored(c, n.I2), "the other voice has one strike only")
@@ -499,6 +514,60 @@ test("rings trust gone: a removal by two voices whose own check never left (the 
 	RB.offer = realOffer
 	ok(lost >= 1, "the first offer was lost (" .. lost .. ")")
 	ok(plainQs(w, c, n.T) >= 1, "my own whisper to her went in the end (" .. plainQs(w, c, n.T) .. ")")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings trust gone: an offer the outbox does not even stage (full or refused, done never called) gives its booking back at once: the retry is not held off for the gap", function()
+	local w, c, RL, TR, n, state, tick = goneWorld({ says1 = true, says2 = true, targetAnswers = false })
+	local key = c.W.Key(n.T)
+	local RB = c.W.Mod("Net.RingBudget")
+	local fb = c.W.Mod("Net.Base").fb
+	local realOffer, attempt = RB.offer, nil
+	RB.offer = function(class, k, addr, kind, argsFn, done)
+		if k == key .. ":v" and not attempt then
+			attempt = w.time
+			return false -- not staged: no done call
+		end
+		return realOffer(class, k, addr, kind, argsFn, done)
+	end
+	run(w, 200, tick, function() return attempt ~= nil end)
+	RB.offer = realOffer
+	ok(attempt, "the first check was offered and refused")
+	ok(fb.qAt[key] ~= attempt, "the booking of the check that never went is gone (" .. tostring(fb.qAt[key]) .. " vs " .. tostring(attempt) .. ")")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings trust strikes: a provisional row's check the outbox does not stage gives its booking back at once", function()
+	local w = T.newWorld({ seed = SEED + 1 })
+	local c, RL, TR = lighthouse(w)
+	RL.K.PROV_CHECK_AFTER = 5
+	local RB = c.W.Mod("Net.RingBudget")
+	local fb = c.W.Mod("Net.Base").fb
+	local realOffer, attempt, attemptKey = RB.offer, nil, nil
+	RB.offer = function(class, key, addr, kind, argsFn, done)
+		if class == "check" and kind == "Q" and key ~= c.W.Key(dname(1)) and not key:find(":v$", 1) and not attempt then
+			attempt, attemptKey = w.time, key
+			return false
+		end
+		return realOffer(class, key, addr, kind, argsFn, done)
+	end
+	local liar = dname(1)
+	member(w, c, liar, 6100)
+	local n = 0
+	local step = answers(w, c, { [liar] = function()
+		local rows = {}
+		for _ = 1, 3 do n = n + 1 rows[#rows + 1] = mrow(pname(n), "open", 6000, 3, 1) end
+		return rows
+	end })
+	run(w, 300, function()
+		if w.time % 15 < 1 and n < 3 then member(w, c, liar, 6100) end
+		step()
+	end, function() return attempt ~= nil end)
+	RB.offer = realOffer
+	ok(attempt, "a provisional check was offered and refused")
+	ok(fb.qAt[attemptKey] ~= attempt, "its booking is gone (" .. tostring(fb.qAt[attemptKey]) .. " vs " .. tostring(attempt) .. ")")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)
@@ -1108,6 +1177,8 @@ test("rings trust unasked: an M of every kind (f, c, s, d) that nobody asked for
 		table.sort(keys)
 		return table.concat(keys, ",")
 	end
+	-- a ring member with no question of mine outstanding: she has just joined my ring (the upkeep asks a member every 20 s or so)
+	member(w, c, "Quiet Member", 6200)
 	local beforeC, beforeR = snapshot(c), snapshot(r)
 	-- (a ring upkeep question or an ordinary round may have gone to somebody by now: that is not a check of an unasked name)
 	for _, q in ipairs(qsFrom(w, c)) do ok(q.to:lower() ~= "zed peer" and q.to:lower() ~= "nonmember peer", "(nobody has asked about the names of the unasked lists yet)") end
@@ -1117,6 +1188,7 @@ test("rings trust unasked: an M of every kind (f, c, s, d) that nobody asked for
 		-- (from a name nobody has asked: a ring member may really have been asked by the ring upkeep, and then her M is an answer)
 		w:inject("Quiet Stranger", text, "WHISPER", c)
 		w:inject("Quiet Stranger", text, "WHISPER", r)
+		w:inject("Quiet Member", text, "WHISPER", c) -- the harder case: a ring member who was not asked
 		w:inject(rname(1), text, "WHISPER", c) -- from a rider too
 	end
 	w:advance(3)
