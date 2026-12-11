@@ -318,13 +318,14 @@ local function dTo(w, c, to)
 end
 
 -- My D answer to a question is owed: it goes to the outbox at its own pace behind whatever waits there, so how soon it
--- arrives depends on the run's random timing (another platform draws other numbers). A test waits for it, up to a minute, and
--- then counts.
+-- arrives depends on the run's random timing (another platform draws other numbers). A test waits for the n-th one, up to a
+-- minute, then waits 15 s more so that a duplicate would be counted too, and then counts (exactly n).
 local function waitD(w, c, to, n)
 	for _ = 1, 60 do
-		if dTo(w, c, to) >= n then return end
+		if dTo(w, c, to) >= n then break end
 		w:advance(1)
 	end
+	w:advance(15)
 end
 
 local function rowNames(lists)
@@ -504,15 +505,16 @@ test("rings list lighthouse: another place than my ring's is a K of first-hand d
 	eq(#kTo(w, c, rname(2)), 0, "no K when nobody is known there")
 	-- my D, as today: now an owed answer, handed to the outbox at its own pace behind the whispers already waiting (the ring's
 	-- first D to its members is still draining here), so it comes some seconds later than the K
-	for _ = 1, 12 do
-		if dTo(w, c, rname(2)) >= 1 then break end
-		w:advance(5)
-	end
 	waitD(w, c, rname(2), 1)
 	eq(dTo(w, c, rname(2)), 1, "my D, as today (within a minute)")
-	-- my own place: a list
+	-- my own place: a list (the minute spent waiting for the D made the ring's words old, so its drivers talk again)
+	for i = 1, 41 do member(w, c, dname(i), 6000 + i * 10) end
+	w:advance(3)
 	ask(w, c, rname(3), SPOT, "l", "")
-	w:advance(8)
+	for _ = 1, 60 do
+		if #rowNames(listsTo(w, c, rname(3), "f")) >= 12 then break end
+		w:advance(1)
+	end
 	eq(#rowNames(listsTo(w, c, rname(3), "f")), 12, "my place: a first list of twelve")
 	eq(RL.subscribers(), 1, "and a subscriber")
 	T.clean(w)
