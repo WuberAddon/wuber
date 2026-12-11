@@ -140,10 +140,14 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		fb.offlineUntil[key] = nil
 		local good = goodName(name)
 		if good then rememberPeer(key, good, addr) end
-		maybeGossip(addr, key, kind)
+		if kind ~= "F" then maybeGossip(addr, key, kind) end
 	end
-	-- shared flight prices ride on the same exchanges (and on a 2.2.1 driver's beacon)
-	if chan == "WHISPER" or (kind == "D" and W.drivers[key]) then W.Safe("flight share", CX.flyMaybe, addr, key) end
+	-- shared flight prices ride on the same exchanges (and on a 2.2.1 driver's beacon, spread out)
+	if chan == "WHISPER" then
+		W.Safe("flight share", CX.flyMaybe, addr, key)
+	elseif kind == "D" and W.drivers[key] then
+		W.Safe("flight share", CX.flyLater, addr, key)
+	end
 end)
 
 -- A request by chat only ("WTB summon to Ratchet for 50s"): a rider whose account can't
