@@ -4335,4 +4335,9 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "í‘ë§
 
 
 
+-- (2.6.4 06b: riders helped, English TODO; translated in 08t)
+-- L["You have brought %d rider where they needed to be."] = "You have brought %d rider where they needed to be."
+-- L["You have brought %d riders where they needed to be."] = "You have brought %d riders where they needed to be."
+-- L["+%d tonight."] = "+%d tonight."
+
 end

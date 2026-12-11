@@ -6,7 +6,8 @@
 --   D.Stations, D.StationReady, D.PayeeName, D.Role, D.Mode, D.OPEN_WHY, D.ShiftEnded, D.SetOnline,
 --   (D.SetOnline(false) asks "N riders are still with you. Close anyway?" when riders are listed),
 --   D.CanPause, D.SetPaused, D.AdvertPlan, D.AdvertWhy, D.AdvertTarget, D.AdvertClicked, D.PaintAdvert,
---   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer
+--   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer,
+--   D.RidersHelpedText
 -- Internals: Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
 --   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, S, SLOT_H, SLOT_W,
 --   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
@@ -119,6 +120,20 @@ local function Char()
 	local ok, c = pcall(W.Char)
 	if ok and type(c) == "table" then return c end
 	return nil
+end
+
+function D.RidersHelpedText(total, tonight)
+	if total == nil and type(DR.RidersHelped) == "function" then
+		total, tonight = DR.RidersHelped()
+	end
+	total = math.max(0, math.floor(N(total) or 0))
+	tonight = math.max(0, math.floor(N(tonight) or 0))
+	if total <= 0 then return nil end
+	local line = W.Plural(total, "You have brought %d rider where they needed to be.", "You have brought %d riders where they needed to be.")
+	if tonight > 0 then
+		line = line .. " " .. W.Plural(tonight, "+%d tonight.", "+%d tonight.")
+	end
+	return line
 end
 
 local function IsWarlock()
@@ -498,6 +513,20 @@ function D.ShiftTimerText()
 	return nil
 end
 
+function D.RidersHelpedText(total, tonight)
+	if total == nil and type(DR.RidersHelped) == "function" then
+		total, tonight = DR.RidersHelped()
+	end
+	total = math.max(0, math.floor(N(total) or 0))
+	tonight = math.max(0, math.floor(N(tonight) or 0))
+	if total <= 0 then return nil end
+	local line = W.Plural(total, "You have brought %d rider where they needed to be.", "You have brought %d riders where they needed to be.")
+	if tonight > 0 then
+		line = line .. " " .. W.Plural(tonight, "+%d tonight.", "+%d tonight.")
+	end
+	return line
+end
+
 local wasOpen
 local function syncShiftEndsAt()
 	local c = Char()
@@ -700,6 +729,20 @@ function D.AdvertTarget(which)
 	return nil
 end
 
+function D.RidersHelpedText(total, tonight)
+	if total == nil and type(DR.RidersHelped) == "function" then
+		total, tonight = DR.RidersHelped()
+	end
+	total = math.max(0, math.floor(N(total) or 0))
+	tonight = math.max(0, math.floor(N(tonight) or 0))
+	if total <= 0 then return nil end
+	local line = W.Plural(total, "You have brought %d rider where they needed to be.", "You have brought %d riders where they needed to be.")
+	if tonight > 0 then
+		line = line .. " " .. W.Plural(tonight, "+%d tonight.", "+%d tonight.")
+	end
+	return line
+end
+
 local function channelLabel(plan)
 	local c = S(plan and plan.channel) or "chat"
 	return (c:gsub("^%d+%.%s*", ""):match("^([^%-]+)") or c):gsub("%s+$", "")
@@ -810,6 +853,20 @@ function D.TenMoreInfo(t)
 	local mins = N(dr("BusySoon"))
 	if mins then return { mode = "offer", mins = mins } end
 	return nil
+end
+
+function D.RidersHelpedText(total, tonight)
+	if total == nil and type(DR.RidersHelped) == "function" then
+		total, tonight = DR.RidersHelped()
+	end
+	total = math.max(0, math.floor(N(total) or 0))
+	tonight = math.max(0, math.floor(N(tonight) or 0))
+	if total <= 0 then return nil end
+	local line = W.Plural(total, "You have brought %d rider where they needed to be.", "You have brought %d riders where they needed to be.")
+	if tonight > 0 then
+		line = line .. " " .. W.Plural(tonight, "+%d tonight.", "+%d tonight.")
+	end
+	return line
 end
 
 -- Returns the ONE stay line after 10 quiet minutes while open, or nil before 10 minutes / when riders are present.
@@ -933,6 +990,20 @@ function D.PraiseLine(t)
 	streakUi.praiseN = nil
 	streakUi.praiseAt = nil
 	return nil
+end
+
+function D.RidersHelpedText(total, tonight)
+	if total == nil and type(DR.RidersHelped) == "function" then
+		total, tonight = DR.RidersHelped()
+	end
+	total = math.max(0, math.floor(N(total) or 0))
+	tonight = math.max(0, math.floor(N(tonight) or 0))
+	if total <= 0 then return nil end
+	local line = W.Plural(total, "You have brought %d rider where they needed to be.", "You have brought %d riders where they needed to be.")
+	if tonight > 0 then
+		line = line .. " " .. W.Plural(tonight, "+%d tonight.", "+%d tonight.")
+	end
+	return line
 end
 
 local function frameShown(f)
