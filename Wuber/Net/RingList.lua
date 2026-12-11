@@ -52,7 +52,7 @@ local K = {
 	                      -- whose first list carries only the rows her codes lack)
 	SECOND_GAP = 60,      -- one second opinion per sender in this time
 	LIST_GAP = 10,        -- a list, renewal or second opinion answers one sender once in this time (a nearer question only refreshes)
-	C_GAP = 45,           -- changes go to one subscriber at most this often (a closed driver at once): changes that come together share a message
+	C_GAP = 0,            -- changes go to one subscriber at most this often (a closed driver at once); measured: no gain at 45, so 0 (at once, as before)
 	PENDING_RETRY = 30,   -- a push offer that may have been dropped is staged again after this long
 	ASKED_KEEP = 150,     -- an M answering my own question is taken this long after I asked
 	PROV_CHECK_AFTER = 45, -- a pulled (provisional) row is checked by me once it is this old

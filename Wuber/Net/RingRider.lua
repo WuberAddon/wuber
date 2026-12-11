@@ -70,7 +70,8 @@ local K = {
 	REHOME_DROP = true,            -- a home the second opinion caught: the rows only she vouches for go at once (not TOLD_KEEP later)
 	SECOND_ANY_PLACE = false,      -- (measured: more traffic and no fewer fake rows; kept off)
 	SELF_AUDIT = true,             -- no second opinion to be had: some of the home's rows are checked by my own plain question (Net.RingTrust.selfAudit)
-	SELF_CHECKS = 4,               -- ... at most this many, picked at random among the rows she gave as heard first-hand       -- no driver held first-hand at the place: the second opinion is asked of one at another place (her ring knows the place too)
+	SELF_CHECKS = 4,
+	FRESH_SKIP = 120,              -- my own rounds skip a driver whose own word (her D) I heard this recently: she tells me her changes herself               -- ... at most this many, picked at random among the rows she gave as heard first-hand       -- no driver held first-hand at the place: the second opinion is asked of one at another place (her ring knows the place too)
 	SECOND_KEEP = 0,               -- rows only the second opinion vouches for live this long after her answer (0: while she is the second)
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
@@ -1124,6 +1125,10 @@ function Mod.skip(e, scope, force)
 		return closedSkip(e)
 	end
 	if force and S.autoAt ~= base().now() then return false end
+	if Mod.listsOn() and K.FRESH_SKIP > 0 and not e.fav then
+		local d = W.drivers[e.key]
+		if d and not d.told and d.heard and now() - d.heard < K.FRESH_SKIP then return true end
+	end
 	if scope == "full" and Mod.on() and amOpen() then
 		-- an open driver whose ring has members is told about them by the ring: the open-window round asks only favourites and names to confirm
 		local rings = W.Mod("Net.Rings")
