@@ -352,6 +352,7 @@ drawn	Keep this window open to summon. The big button is set to show only in Wub
 drawn	Key for the big button
 drawn	Last ride: %d rider to go
 drawn	Last ride: %d riders to go
+drawn	Leave
 drawn	Leave group
 drawn	Leave it empty to use where you stand.
 drawn	Leave the driver's group after I pay
@@ -580,6 +581,8 @@ drawn	Sound and effects
 drawn	Sounds
 drawn	Spent %s
 drawn	Start
+drawn	Stay
+drawn	Stay a minute for the next portal?
 drawn	Stay put
 drawn	Stronger
 drawn	Summon

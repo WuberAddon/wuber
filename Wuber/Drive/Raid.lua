@@ -108,7 +108,11 @@ function DR.SetMode(m)
 	if ch.captain ~= "" then return false end
 	if ch.mode == m then return true end
 	if m == "raid" then
-		if ch.drive then ch.drive = false end -- selling closes: raid summons never beacon
+		if ch.drive then
+			ch.drive = false -- selling closes: raid summons never beacon
+			ch.lastRide = nil
+			if DR.ClearStay then DR.ClearStay() end
+		end
 		if not DR.IsWarlock() then ch.runner = true end
 	elseif ch.raidRun then
 		ch.raidRun = false

@@ -1323,14 +1323,19 @@ do
 		end
 	end
 	-- UI.Toast is sunk while the tour runs (no toasts over the shots): the real one is put back for the call
-	local function showToast(w, text, kind, withUndo)
+	local function showToast(w, text, kind, withUndo, stayPrompt)
 		local sunk = w.UI.Toast
 		local real = realOf(w.UI, "Toast") or sunk
 		w.UI.Toast = real
-		local okT, t = pcall(real, text, kind, function() end)
-		if okT and t and withUndo and type(w.UI.UndoToast) == "function" then
-			local okU, u = pcall(w.UI.UndoToast, "3 settings reset.", function() end)
-			if okU and type(u) == "table" then up[#up + 1] = u end
+		local okT, t
+		if stayPrompt and w.UI.ClickersBoard and type(w.UI.ClickersBoard.ShowStayPrompt) == "function" then
+			okT, t = pcall(w.UI.ClickersBoard.ShowStayPrompt)
+		else
+			okT, t = pcall(real, text, kind, function() end)
+			if okT and t and withUndo and type(w.UI.UndoToast) == "function" then
+				local okU, u = pcall(w.UI.UndoToast, "3 settings reset.", function() end)
+				if okU and type(u) == "table" then up[#up + 1] = u end
+			end
 		end
 		w.UI.Toast = sunk
 		if not okT or type(t) ~= "table" then return false end
@@ -1344,6 +1349,8 @@ do
 			"No place called " .. ("x"):rep(44) .. "~", "warn" },
 		{ "toast_long_stack", "Rider home: a long toast with an Undo toast stacked under it",
 			"No place called " .. ("Stormwind Harbour Crossing "):rep(1) .. "Inn", "portal", true },
+		{ "toast_stay_prompt", "Clickers: Stay a minute for the next portal toast",
+			nil, "stay", false, true },
 	}) do
 		screen({ id = v[1], side = "rider", unfold = true, title = v[2],
 			need = gate("the toast (UI.Toast, the tour's home)", function(W)
@@ -1355,7 +1362,7 @@ do
 			end,
 			-- (post runs once the page has settled, after the tour set the fold and the sizes: the toast is placed against the phone as it stands)
 			post = function(w)
-				if not showToast(w, v[3], v[4], v[5]) then return "the toast did not show" end
+				if not showToast(w, v[3], v[4], v[5], v[6]) then return "the toast did not show" end
 				return true
 			end,
 			afterShot = drop })

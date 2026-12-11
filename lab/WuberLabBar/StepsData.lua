@@ -22,6 +22,7 @@ WuberLabBarSteps = {
 		-- [05a]
 		{ k = "s", n = 51, t = "On a character that has clicked portals before: the Clickers tab says how many." },
 		-- [05b]
+		{ k = "s", n = 52, t = "Needs two accounts: one opens as a driver with the other as crew. On the crew account, the Stay for the next portal choice is there and can be switched on and off." },
 		-- [05c]
 		{ k = "s", n = 53, t = "Needs a driver with you as crew: after a shift the helper's card shows your clicks and the suggested share." },
 		-- [05d]

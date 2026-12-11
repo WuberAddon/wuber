@@ -10,6 +10,7 @@
 --   DR.SummonerHasApp, DR.InRaid, DR.InGroup, DR.GroupSize, DR.IsLeader, DR.IsLeaderKey, DR.Roster,
 --   DR.Visible, DR.SameMap, DR.Here, DR.Online, DR.UnitClassKey, DR.Shards, DR.Ritual,
 --   DR.RitualCooldown, DR.Dest, DR.MaxGroup, DR.FinishedInGroup, DR.FreeSeats, DR.MergeRetired, DR.ImportRR, DR.Snapshot,
+--   DR.stayUntil, DR.IsStaying, DR.ClearStay, DR.ExpiredStayCrew, DR.ApplyStay,
 --   DR.RestoreQueue, DR.on
 -- Internals: (none)
 -- Uses: (none)
@@ -619,6 +620,7 @@ function DR.DropCrewMember(k)
 		if W.Key(m.name) == k then
 			table.remove(c.crew, i)
 			DR.peers[k] = nil
+			if DR.ClearStay then DR.ClearStay(k) end
 			W.Fire("DRIVE_CREW")
 			DR.Changed()
 			return true
@@ -901,6 +903,56 @@ function DR.FinishedInGroup()
 		if ta ~= tb then return ta < tb end
 		if (a.order or 0) ~= (b.order or 0) then return (a.order or 0) < (b.order or 0) end
 		return (a.key or "") < (b.key or "")
+	end)
+	return out
+end
+
+-- (2.6.4 05b) Clicker's "Stay a minute for the next portal" expiry timestamps by crew key.
+DR.stayUntil = DR.stayUntil or {}
+
+function DR.ApplyStay(from, a, now)
+	if not from or from == me() or not DR.IsCrewKey(from) then return end
+	local sec = tonumber(a) or 0
+	if sec < 0 then sec = 0 elseif sec > 120 then sec = 120 end
+	DR.stayUntil = DR.stayUntil or {}
+	DR.stayUntil[from] = sec > 0 and ((now or GetTime()) + sec) or 0
+	DR.Changed()
+end
+
+function DR.IsStaying(k)
+	local t = k and DR.stayUntil and DR.stayUntil[k]
+	return type(t) == "number" and t > GetTime()
+end
+
+function DR.ClearStay(k)
+	if not DR.stayUntil then return end
+	if k == nil then
+		for sk in pairs(DR.stayUntil) do DR.stayUntil[sk] = nil end
+	else
+		DR.stayUntil[k] = nil
+	end
+end
+
+-- Crew members whose [Stay] timer expired (or who sent STAY~1~0) and can be removed when kickAfter is on.
+function DR.ExpiredStayCrew()
+	local out = {}
+	if DR.opts().kickAfter == false or not (W.InGroup() and DR.IsLeader()) then return out end
+	if DR.LastRide and DR.LastRide() then return out end
+	local t = GetTime()
+	local stay = DR.stayUntil
+	if type(stay) ~= "table" then return out end
+	for _, m in ipairs(DR.char().crew or {}) do
+		local k = W.Key(m.name)
+		if k and DR.units[k] ~= nil and stay[k] ~= nil and t >= stay[k]
+			and (m.kicks or 0) < 3 and t - (m.kickedAt or -100) >= 8 then
+			out[#out + 1] = { name = m.name, key = k, kicks = m.kicks, kickedAt = m.kickedAt, entry = m }
+		end
+	end
+	table.sort(out, function(a, b)
+		local ta = stay[a.key] or 0
+		local tb = stay[b.key] or 0
+		if ta ~= tb then return ta < tb end
+		return a.key < b.key
 	end)
 	return out
 end

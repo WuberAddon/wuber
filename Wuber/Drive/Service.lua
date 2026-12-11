@@ -398,6 +398,7 @@ function DR.SetOpen(on, waitCrew)
 	if not on then
 		DR.adReminded, DR.adDue = nil, nil -- a later shift gets its own reminder
 		ch.lastRide = nil
+		if DR.ClearStay then DR.ClearStay() end
 	end
 	if DR.SyncRoster then DR.SyncRoster() end
 	-- Close/Open: riders for a place we no longer serve go now (Drive.Queue)
@@ -439,6 +440,7 @@ end
 
 local LAST_RIDE_TTL = 7200 -- 2 hours
 local closingLastRide = false
+local lastRideFrom = {} -- [captain key] = wall timestamp: captain's CFG said Last Ride is on
 
 local function nowWall()
 	return (type(time) == "function" and time()) or 0
@@ -458,6 +460,13 @@ end
 -- Last ride: take no new riders, finish the ones we have, then close.
 function DR.LastRide()
 	if not DR.on or not DR.Selling() then return false end
+	if DR.IsCaptain and not DR.IsCaptain() then
+		local cap = DR.CaptainKey and DR.CaptainKey()
+		local at = cap and tonumber(lastRideFrom[cap])
+		if at and (nowWall() - at) <= LAST_RIDE_TTL then return true end
+		if cap then lastRideFrom[cap] = nil end
+		return false
+	end
 	local ch = DR.char()
 	local lr = ch and ch.lastRide
 	if type(lr) ~= "table" then return false end
@@ -469,12 +478,34 @@ function DR.LastRide()
 	return true
 end
 
+function DR.LastRideWire()
+	return DR.LastRide() and "1" or ""
+end
+
+function DR.LastRideHeard(key, v)
+	local cap = DR.CaptainKey and DR.CaptainKey()
+	if not key or key ~= cap or key == W.myKey then return end
+	local on = v == "1"
+	local was = lastRideFrom[key] ~= nil
+	lastRideFrom[key] = on and nowWall() or nil
+	if was ~= on then
+		W.Fire("SETTINGS", "lastRide")
+		DR.Changed()
+	end
+end
+
+function DR.ClearLastRideFrom()
+	for k in pairs(lastRideFrom) do lastRideFrom[k] = nil end
+end
+
 function DR.CheckLastRide()
+	if DR.IsCaptain and not DR.IsCaptain() then return false end
 	if closingLastRide or not DR.LastRide() then return false end
 	if DR.UnfinishedCount() > 0 then return false end
 	closingLastRide = true
 	local ch = DR.char()
 	if ch then ch.lastRide = nil end
+	if DR.ClearStay then DR.ClearStay() end
 	if W.Driver and type(W.Driver.SetOnline) == "function" then
 		local ok, err = pcall(W.Driver.SetOnline, false, nil, true)
 		if not ok and W.Error then W.Error("lastRide SetOnline", err) end
@@ -495,6 +526,7 @@ function DR.SetLastRide(on)
 	else
 		ch.lastRide = nil
 	end
+	if DR.SendConfig then DR.SendConfig() end
 	if DR.NetCheck then DR.NetCheck() end
 	W.Fire("SETTINGS", "lastRide")
 	DR.Changed()

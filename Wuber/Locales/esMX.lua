@@ -4231,6 +4231,10 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "¿Con
 -- L["%d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
 -- L["Tap Advertise above to post in chat."] = "Tap Advertise above to post in chat."
 
+-- TODO (2.6.4 05b, translated in 08t)
+-- L["Stay a minute for the next portal?"] = "Stay a minute for the next portal?"
+-- L["Stay"] = "Stay"
+-- L["Leave"] = "Leave"
 -- [02a] translated in 08t
 -- L["Your first shift"] = "Your first shift"
 -- L["First rider"] = "First rider"
