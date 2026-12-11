@@ -51,6 +51,12 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/Heard.lua` (`Net.Heard`): sellers heard in public chat for the "Heard in chat" block (`W.Heard`): a short-lived list in memory, never drivers, nothing sent or saved; the one-click whisper's words.
 - `Wuber/Net/Flights.lua` (`Net.Flights`): shared flight prices between Wuber users (`W.FlyNet`, `W.AskFlight`, `F~` messages).
 - `Wuber/Net/Inbox.lua` (`Net.Inbox`): incoming `CHAT_MSG_ADDON`/`CHAT_MSG_WHISPER` dispatchers, channel/club events, and the 1 s `W.NetTick`.
+- `Wuber/Net/Rings.lua` (`Net.Rings`): the rings build (first-hand rings, all behind `W.RINGS_ON`, off): ring membership and upkeep, `Mod.on()`, and the one-line hook rule; a skeleton so far.
+- `Wuber/Net/RingBudget.lua` (`Net.RingBudget`): rings build: the outbox budget and fair turns; a skeleton so far.
+- `Wuber/Net/RingGuard.lua` (`Net.RingGuard`): rings build: per-sender limits when receiving and the ignore list for the session; a skeleton so far.
+- `Wuber/Net/RingRider.lua` (`Net.RingRider`): rings build: the rider's back-off and first-contact order; a skeleton so far.
+- `Wuber/Net/RingList.lua` (`Net.RingList`): rings build: the list message M and the extra fields of Q; a skeleton so far.
+- `Wuber/Net/RingTrust.lua` (`Net.RingTrust`): rings build: first-hand and told-by-somebody marks (internal only), strikes and removal rules; a skeleton so far.
 - `Wuber/Net/Portal.lua` (`Net.Portal`): live portal tracker wire (`W.SendRitual`), two-word passphrase (`W.Passphrase`), and founder gold-portal check (`W.FounderSummon`).
 - `Wuber/Net/Raincheck.lua` (`Net.Raincheck`): lag-drop raincheck wire (`W.Raincheck.*`, `W.SendIOU`) and rider-side raincheck display copy.
 - `Wuber/Net/Bounty.lua` (`Net.Bounty`): want-to-go bounties (`W.Bounty.Pin`/`Cancel`/`Mine`/`Demand`/`Place`, `W.bounties`).

@@ -45,6 +45,7 @@ end
 
 -- Drops drivers not heard from for 150 s (and 660 s since whisperAt when heard by whisper). Fires "DRIVERS" if any went.
 function W.ExpireDrivers()
+	if W.RINGS_ON then return W.Mod("Net.Rings").expire() end -- rings
 	local t, gone = now(), false
 	for key, d in pairs(W.drivers) do
 		if t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER) then
@@ -870,6 +871,7 @@ end
 local function tickBeacon()
 	tickPrivate(W.DriverBeacon())
 	local b = beaconFor(nil)
+	if W.RINGS_ON then W.Mod("Net.Rings").tick(b, signature, beaconArgs) end -- rings
 	tickPush(b)
 	tickPass(b)
 	if W.TickAnnounce then W.TickAnnounce(b) end

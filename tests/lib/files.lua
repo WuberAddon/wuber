@@ -103,7 +103,9 @@ F.ADDED = { "Core/Registry.lua",
 	-- 2.6.1: Scroll of Liminal Passage anti-abuse protection
 	"Drive/ScrollHop.lua",
 	-- 2.6.3: Lead whisper-back notes and relayed public-request reply
-	"Drive/Leads.lua" }
+	"Drive/Leads.lua",
+	-- 2.6.4: the rings build (all behind W.RINGS_ON, off)
+	"Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingList.lua", "Net/RingTrust.lua" }
 
 local H -- set by F.init (the harness: H.tocFiles, H.ADDONS, H.exists)
 
