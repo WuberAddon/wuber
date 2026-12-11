@@ -760,6 +760,13 @@ function Swarm.scenario(opts)
 			if p.mode == "refused" then c.swarmRefused = true else w:splitChannel(c, "isolated " .. idx) end
 		end
 		c.swarmIdx, c.swarmWarlock, c.swarmOld, c.swarmHears, c.swarmRole = idx, warlock, old, hears, "closed"
+		-- the rings build lets only clients at or above its version floor (Net.Rings K.MIN_VER, the first release that turns
+		-- the switch on) into a ring; the clients under test are the checkout's own version, below that floor until the
+		-- release, so the floor is lowered to it as every ring unit test does (p.keepVersionFloor: the floor as built)
+		if set.RINGS_ON and not old and not p.keepVersionFloor then
+			local R = c.W.Mod and c.W.Mod("Net.Rings")
+			if R and R.K and R.K.MIN_VER then R.K.MIN_VER = c.W.VERSION end
+		end
 		scn.clients[#scn.clients + 1] = c
 		for _, d in ipairs(scn.open) do
 			if d.swarmRole == "founder" then
@@ -964,7 +971,32 @@ function Swarm.scenario(opts)
 		if p.progress then p.progress(scn, k) end
 	end
 
+	-- rings seen working (p.rings): the largest ring an open driver had, whether two drivers were open together long enough
+	-- for one to form, and the riders who got a home (lists); a rings run in which no ring ever forms fails (Swarm.assertRings)
+	scn.ringMax, scn.ringChance, scn.homeKeys, scn.homeChance = 0, false, {}, false
+	local function watchRings()
+		local long = 0
+		for _, d in ipairs(scn.open) do
+			if d.alive and d.swarmRole ~= "founder" then
+				if w.time - (d.swarmOpenedAt or w.time) >= 300 then long = long + 1 end
+				local R = d.W.Mod and d.W.Mod("Net.Rings")
+				local n = R and type(R.size) == "function" and R.size() or 0
+				if n > scn.ringMax then scn.ringMax = n end
+			end
+		end
+		if long >= 2 then scn.ringChance = true end
+		if p.rings == "lists" and long >= 1 then
+			for r in pairs(scn.lookers) do
+				scn.homeChance = true
+				local RR = r.alive and r.W.Mod and r.W.Mod("Net.RingRider")
+				local h = RR and type(RR.home) == "function" and RR.home()
+				if h then scn.homeKeys[r.player.name] = true end
+			end
+		end
+	end
+
 	local function tick()
+		if p.rings and p.rings ~= "off" and floor(w.time - t0) % 5 == 0 then watchRings() end
 		if floor(w.time - t0) % 5 == 0 and w.time >= t0 + p.warm * 60 then
 			for _, d in ipairs(scn.open) do
 				if d.alive and d.W.QueueLength then
@@ -1009,12 +1041,26 @@ function Swarm.scenario(opts)
 		w:advance(t0 + p.minutes * 60 - w.time)
 		A.endAt = w.time
 		if not p.allowErrors then Swarm.assertClean(w) end
+		if not p.allowNoRing then Swarm.assertRings(scn) end
 		return Swarm.metrics(scn), scn
 	end
 	return scn
 end
 
 function Swarm.simulate(opts) return Swarm.scenario(opts).run() end
+
+-- A rings run must show rings working, not assume it: two drivers open together for 5 minutes and no ring ever formed (or,
+-- with lists, riders looking while a driver was open for 5 minutes and none got a home) fails the run. p.allowNoRing skips it.
+function Swarm.assertRings(scn)
+	local p = scn.p
+	if not p.rings or p.rings == "off" or scn.ringMax == nil then return end
+	if scn.ringChance and scn.ringMax == 0 then
+		error("swarm: a --rings run in which no ring ever formed (two drivers open together for 5 minutes, no ring member: is the version floor above the clients' version?)", 0)
+	end
+	if p.rings == "lists" and scn.ringMax > 0 and scn.homeChance and next(scn.homeKeys) == nil then
+		error("swarm: a --rings lists run in which no rider ever got a home", 0)
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Metrics (the design note's "What is measured")
@@ -1059,6 +1105,11 @@ function Swarm.metrics(scn)
 		seenTimes[#seenTimes + 1] = pr.seenAt or math.huge
 	end
 	M.pairs, M.newDrivers = n, scn.newDrivers
+	if scn.ringMax then
+		local homes = 0
+		for _ in pairs(scn.homeKeys) do homes = homes + 1 end
+		M.ringMax, M.homes = scn.ringMax, homes
+	end
 	if n > 0 then
 		M.seen60, M.seen120 = s60 / n, s120 / n
 		table.sort(seenTimes)
