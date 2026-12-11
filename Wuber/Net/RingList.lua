@@ -485,7 +485,7 @@ end
 local function currentRow(key, firstHandOnly)
 	local t = now()
 	local d = W.drivers[key]
-	if d and d.heard and not hidden(key) then
+	if d and d.heard and not d.told and not hidden(key) then -- (a told row is hearsay: it is never given on as this client's own word)
 		return { name = d.name, key = key, state = d.state, price = d.price, place = d.dest, age = ageOf(t, d.heard), mark = 1 }
 	end
 	local r = S.prov[key]

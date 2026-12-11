@@ -14,6 +14,14 @@ local function whisperedQs(w, from, to)
 	return out
 end
 
+local function refuseChannel(client)
+	local prev = client.fire
+	client.fire = function(self, event, ...)
+		if event == "CHAT_MSG_ADDON" and select(3, ...) == "CHANNEL" then return end
+		return prev(self, event, ...)
+	end
+end
+
 local function makeD(dest)
 	return "D~1~" .. (dest or "Ratchet") .. "~1413~500~500~5000~~open~1~0~~2.6.2"
 end
@@ -26,7 +34,7 @@ test("find-without-channel (a): silent channel runs a whisper round and rejoins 
 		w:splitChannel(c, "other")
 	end
 	local r = T.rider(w, TESTCHAR)
-	w:splitChannel(r, "lonely")
+	refuseChannel(r)
 	local stamp = r.env.time()
 	r.W.db.seenDrivers = {
 		[r.W.Key(ANITA)] = { name = ANITA, addr = ANITA, at = stamp - 10 },
@@ -121,7 +129,7 @@ test("find-without-channel (b): closed window finds seen driver on another layer
 	T.clean(w)
 end)
 
-test("find-without-channel (d): whisper-only driver stays listed across 300 s rounds; channel expires at 151 s, whisper at 361 s, X removes at once, channel resets to 150 s", function()
+test("find-without-channel (d): whisper-only driver stays listed across 300 s rounds; channel expires at 151 s, whisper at 661 s, X removes at once, channel does not cut whisper short", function()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR)
 	T.settle(w)
@@ -149,10 +157,10 @@ test("find-without-channel (d): whisper-only driver stays listed across 300 s ro
 	r.W.ExpireDrivers()
 	eq(r.W.drivers[cKey], nil, "channel driver silent for 151 s is dropped")
 
-	-- 3. Whisper-only driver silent for 361 s is dropped
-	w:advance(210) -- already 152 s since Anita's last D -> 152 + 210 = 362 s
+	-- 3. Whisper-only driver silent for 661 s is dropped
+	w:advance(510) -- already 152 s since Anita's last D -> 152 + 510 = 662 s
 	r.W.ExpireDrivers()
-	eq(r.W.drivers[dKey], nil, "whisper-only driver silent for 361+ s is dropped")
+	eq(r.W.drivers[dKey], nil, "whisper-only driver silent for 661+ s is dropped")
 
 	-- 4. An X removes either at once
 	w:inject(ANITA, makeD("Ratchet"), "WHISPER", r)
@@ -165,13 +173,16 @@ test("find-without-channel (d): whisper-only driver stays listed across 300 s ro
 	eq(r.W.drivers[dKey], nil, "X removes whisper driver at once")
 	eq(r.W.drivers[cKey], nil, "X removes channel driver at once")
 
-	-- 5. A driver first heard by whisper and then on the channel gets 150 s again
+	-- 5. A driver first heard by whisper and then on the channel keeps her 660 s whisper listing
 	w:inject(ANITA, makeD("Ratchet"), "WHISPER", r)
 	w:advance(10)
 	w:inject(ANITA, makeD("Ratchet"), "CHANNEL", r)
 	w:advance(151)
 	r.W.ExpireDrivers()
-	eq(r.W.drivers[dKey], nil, "driver heard by whisper then on channel expires after 151 s")
+	ok(r.W.drivers[dKey] ~= nil, "driver heard by whisper then on channel stays listed past 151 s")
+	w:advance(510)
+	r.W.ExpireDrivers()
+	eq(r.W.drivers[dKey], nil, "driver heard by whisper then on channel expires after 661+ s from whisper")
 	T.clean(w)
 end)
 
@@ -220,7 +231,7 @@ test("find-without-channel (g): after silent-channel rejoin, closed window does 
 	local c = T.rider(w, ANITA)
 	w:splitChannel(c, "other")
 	local r = T.rider(w, TESTCHAR)
-	w:splitChannel(r, "lonely")
+	refuseChannel(r)
 	local stamp = r.env.time()
 	r.W.db.seenDrivers = {
 		[r.W.Key(ANITA)] = { name = ANITA, addr = ANITA, at = stamp - 10 },
