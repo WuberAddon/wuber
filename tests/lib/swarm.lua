@@ -196,6 +196,25 @@ local function compose(a, b)
 	return function(addon, file, text) return b(addon, file, a(addon, file, text)) end
 end
 
+-- The fake game finds out which addon is running code by looking for the addon's folder in the source name of every stack level
+-- (H.caller, called on every API use that is not recorded yet). A folder it does not know is never found, the answer is never
+-- recorded, and every call walks the stack again: clients loaded from another folder (addonDirs) ran three times slower.
+-- So every folder a client loads from is made known, under a name that starts with "Wuber" (as Wuber1, the round-one folder).
+local function knowFolders(dirs)
+	for key, dir in pairs(dirs or {}) do
+		local known = false
+		for _, d in pairs(H.ADDONS) do if d == dir then known = true break end end
+		if not known then H.ADDONS[tostring(key) .. " (" .. dir .. ")"] = dir end
+	end
+end
+
+-- the number of chunks the clients share (one per file and folder)
+function Swarm.sharedChunkCount()
+	local n = 0
+	for _ in pairs(compiled) do n = n + 1 end
+	return n
+end
+
 -- w:addClient with the options a harness client needs. o: light (bool), driver (bool: Net-only driver mode, engine locked),
 -- spot, class, money, saved, addonDirs (another checkout), rewrite (extra source change, runs after the light one),
 -- version, prepare.
@@ -206,6 +225,7 @@ function Swarm.addClient(w, name, o)
 		money = o.money or (not o.driver and 100000 or nil), saved = o.saved, addonDirs = o.addonDirs, rewrite = rewrite,
 		lockEngine = o.driver or o.lockEngine, allowMissing = true, version = o.version, prepare = o.prepare, channels = o.channels }
 	local c
+	knowFolders(o.addonDirs)
 	sharedChunks(function() c = w:addClient(name, opts) end)
 	if o.light then
 		local W = c.W

@@ -129,6 +129,28 @@ test("swarm light clients: only Core and Net are loaded; W.UI answers the window
 	T.clean(w)
 end)
 
+test("swarm light clients: a client loaded from another folder is as light, shares its chunks, and the fake game knows its code", function()
+	local Swarm = lib()
+	local w = T.newWorld({ realm = H.FOUNDER_REALM, seed = 3 })
+	-- the same files under another spelling of the path: a folder the fake game does not know unless the harness tells it
+	local other = H.ADDONS.Wuber:gsub("/Wuber$", "/./Wuber")
+	ok(other ~= H.ADDONS.Wuber, "the folder is spelled differently")
+	local a = Swarm.addClient(w, ANA, { light = true, addonDirs = { Wuber = other } })
+	local chunks = Swarm.sharedChunkCount()
+	local b = Swarm.addClient(w, BEA, { light = true, addonDirs = { Wuber = other } })
+	eq(Swarm.sharedChunkCount(), chunks, "a second client from the folder compiles nothing")
+	-- light: only Core and Net hold code
+	eq(a.W.UI.Toggle, nil, "no window code was loaded")
+	ok(a.W.Key ~= nil and b.W.Key ~= nil, "the network code is there")
+	-- the fake game finds the addon's folder in the source name of its code (H.caller), which is what keeps its calls cheap
+	local src = debug.getinfo(a.W.Key, "S").source
+	ok(src:find(other, 1, true), "the code comes from the other folder: " .. src)
+	ok(H.caller(1) == nil, "the harness itself is no addon")
+	local known = false
+	for _, d in pairs(H.ADDONS) do if src:find(d, 1, true) then known = true end end
+	ok(known, "H.ADDONS lists the folder the client's code was loaded from")
+end)
+
 test("swarm light clients: a light client costs well under 2 MB", function()
 	local Swarm = lib()
 	local function mb() collectgarbage("collect") collectgarbage("collect") return collectgarbage("count") / 1024 end
