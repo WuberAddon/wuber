@@ -4219,6 +4219,11 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kenns
 -- (2.6.4 06b: riders helped, English TODO; translated in 08t)
 -- L["Riders you've helped: %d"] = "Riders you've helped: %d"
 -- L["Riders you've helped: %d (+%d tonight)"] = "Riders you've helped: %d (+%d tonight)"
+-- 2.6.4 04c (translated in 08t)
+-- L["Pioneer Driver No. %d"] = "Pioneer Driver No. %d"
+-- L["Pioneer Driver No. %d: one of Wuber's first drivers"] = "Pioneer Driver No. %d: one of Wuber's first drivers"
+-- L["%d Pioneer Driver"] = "%d Pioneer Driver"
+-- L["%d Pioneer Drivers"] = "%d Pioneer Drivers"
 -- [02b] waiting room (translated in 08t)
 -- L["%d rider looked in the last %d minutes"] = "%d rider looked in the last %d minutes"
 -- L["%d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
@@ -4384,6 +4389,8 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kenns
 -- L["tells the price, "] = "nennt den Preis, "
 -- L["the summoning spell"] = "der Beschwörungszauber"
 -- L["would cost "] = "würde kosten "
+
+
 
 
 

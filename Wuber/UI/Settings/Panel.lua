@@ -67,7 +67,7 @@ local set = RowsMod.set
 local st = RowsMod.st
 local toggleRow = RowsMod.toggleRow
 local turnOnPlates = RowsMod.turnOnPlates
-local creditsText = PagesMod.creditsText
+local layoutCredits = PagesMod.layoutCredits
 local badgeMotion = PagesMod.badgeMotion
 local coverSoon = PagesMod.coverSoon
 local coverTab = PagesMod.coverTab
@@ -94,7 +94,7 @@ Mod.optionsFrame = PagesMod.optionsFrame
 local function build(win)
 	st.controls = {}
 	st.fields, st.sliders = {}, {}
-	st.credits = nil
+	st.creditsHead, st.creditsCount, st.creditsBox, st.credits = nil, nil, nil, nil
 	st.chain, st.frameTop = {}, {}
 	local p = CreateFrame("Frame", nil, pagesOf(win))
 	-- (design 2, C) from the top of the screen down to the tab bar (as high as before): the back chevron and the
@@ -565,24 +565,9 @@ function UI.LayoutSettings()
 		st.winChk.baseH = wy + 6
 	end
 	if st.winFoot then
-		local fy = 0
 		st.about:ClearAllPoints()
 		st.about:SetPoint("TOP", st.winFoot, "TOP", 0, -8)
-		-- the Pioneers' credits under the footer, made only when the lists have names
-		local credits = creditsText()
-		if credits and not st.credits then
-			st.credits = T.Text(st.winFoot, "caption", "muted", "CENTER", "regular")
-			st.credits:SetWidth(INNER)
-			Try(st.credits, "SetWordWrap", true)
-		end
-		if st.credits then
-			st.credits:SetText(credits or "")
-			st.credits:SetShown(credits ~= nil)
-			st.credits:ClearAllPoints()
-			st.credits:SetPoint("TOP", st.about, "BOTTOM", 0, -10)
-			local okh, h = pcall(st.credits.GetStringHeight, st.credits)
-			if credits then fy = fy + 10 + math.max(N(okh and h) or 0, 13 * (1 + select(2, credits:gsub("\n", "")))) end
-		end
+		local fy = layoutCredits() or 0
 		st.winFoot.baseH = fy + 60
 	end
 
@@ -1101,6 +1086,8 @@ function Mod.settingsBar(on)
 	local rs = st.find and st.find.results
 	local rf = rs and rs.edgeFade
 	if rf and rf.holder then rf.holder:SetShown(on and true or false) end
+	local cf = st.creditsBox and st.creditsBox.edgeFade
+	if cf and cf.holder then cf.holder:SetShown(on and true or false) end
 end
 
 function UI.OpenHelp(from, where)

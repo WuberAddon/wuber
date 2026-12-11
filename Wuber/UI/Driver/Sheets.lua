@@ -692,7 +692,7 @@ D.screens.menu = function(parent)
 		s.raid = K.RaidMode and K.RaidMode() == true
 		-- a Pioneer rider's header says so first (the shipped list only)
 		local look = T.PioneerLook(S(c and c.name))
-		local pioneer = look and T.PIONEER[look].word or nil
+		local pioneer = look and (T.PioneerLabel(S(c and c.name), look) or T.PIONEER[look].word) or nil
 		if s.raid then
 			sh:SetTitle(S(c and c.name) or W.L["Raider"], (pioneer and (pioneer .. " · ") or "") .. W.L["Raid summon · no charge"])
 			s.layout()
