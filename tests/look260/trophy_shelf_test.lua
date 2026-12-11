@@ -239,7 +239,7 @@ test("trophy shelf 6: every milestone, driver title and rider level, grouped; ea
 	local groups = W.UI.ShelfGroups()
 	local ids = {}
 	for _, g in ipairs(groups) do ids[#ids + 1] = g.id end
-	eq(table.concat(ids, ","), "rides,places,time,extras,titles,levels", "the groups, in order")
+	eq(table.concat(ids, ","), "rides,places,time,extras,driving,titles,levels", "the groups, in order")
 	local n = 0
 	for _, g in ipairs(groups) do n = n + #g.items end
 	eq(n, #W.MILESTONES + #W.RANKS + #W.TIERS, "every milestone, title and level once")
@@ -248,7 +248,7 @@ test("trophy shelf 6: every milestone, driver title and rider level, grouped; ea
 	local sh, rows, heads = W.UI.ShelfFrame()
 	local heads2 = {}
 	for _, h in ipairs(heads) do if H.visible(h) or h:IsShown() then heads2[#heads2 + 1] = h.wuberText end end
-	eq(table.concat(heads2, "|"), "Rides|Places|Time saved|Extras|Driver titles|Rider levels", "the group headings")
+	eq(table.concat(heads2, "|"), "Rides|Places|Time saved|Extras|Driving|Driver titles|Rider levels", "the group headings")
 	local byId = {}
 	for _, row in ipairs(rows) do if row:IsShown() and row.item then byId[row.item.id] = row end end
 	-- earned: First Ride (its ride tile), First City (place tile), Three in a Row (extras), Bronze rider (3 rides)
