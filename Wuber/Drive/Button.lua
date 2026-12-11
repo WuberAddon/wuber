@@ -908,6 +908,11 @@ function B.Clicked()
 			elseif m.kind == "kick" then
 				m.c.kickedAt = t
 				m.c.kicks = (m.c.kicks or 0) + 1
+				if m.c.entry then
+					m.c.entry.kickedAt = t
+					m.c.entry.kicks = (m.c.entry.kicks or 0) + 1
+				end
+				if m.crew and DR.RemoveCrew then DR.RemoveCrew(m.c.name) end
 			elseif m.kind == "oops" then
 				call("Remove", m.c, "oops")
 			elseif m.kind == "callsum" then

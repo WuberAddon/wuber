@@ -1323,14 +1323,19 @@ do
 		end
 	end
 	-- UI.Toast is sunk while the tour runs (no toasts over the shots): the real one is put back for the call
-	local function showToast(w, text, kind, withUndo)
+	local function showToast(w, text, kind, withUndo, stayPrompt)
 		local sunk = w.UI.Toast
 		local real = realOf(w.UI, "Toast") or sunk
 		w.UI.Toast = real
-		local okT, t = pcall(real, text, kind, function() end)
-		if okT and t and withUndo and type(w.UI.UndoToast) == "function" then
-			local okU, u = pcall(w.UI.UndoToast, "3 settings reset.", function() end)
-			if okU and type(u) == "table" then up[#up + 1] = u end
+		local okT, t
+		if stayPrompt and w.UI.ClickersBoard and type(w.UI.ClickersBoard.ShowStayPrompt) == "function" then
+			okT, t = pcall(w.UI.ClickersBoard.ShowStayPrompt)
+		else
+			okT, t = pcall(real, text, kind, function() end)
+			if okT and t and withUndo and type(w.UI.UndoToast) == "function" then
+				local okU, u = pcall(w.UI.UndoToast, "3 settings reset.", function() end)
+				if okU and type(u) == "table" then up[#up + 1] = u end
+			end
 		end
 		w.UI.Toast = sunk
 		if not okT or type(t) ~= "table" then return false end
@@ -1344,6 +1349,8 @@ do
 			"No place called " .. ("x"):rep(44) .. "~", "warn" },
 		{ "toast_long_stack", "Rider home: a long toast with an Undo toast stacked under it",
 			"No place called " .. ("Stormwind Harbour Crossing "):rep(1) .. "Inn", "portal", true },
+		{ "toast_stay_prompt", "Clickers: Stay a minute for the next portal toast",
+			nil, "stay", false, true },
 	}) do
 		screen({ id = v[1], side = "rider", unfold = true, title = v[2],
 			need = gate("the toast (UI.Toast, the tour's home)", function(W)
@@ -1355,7 +1362,7 @@ do
 			end,
 			-- (post runs once the page has settled, after the tour set the fold and the sizes: the toast is placed against the phone as it stands)
 			post = function(w)
-				if not showToast(w, v[3], v[4], v[5]) then return "the toast did not show" end
+				if not showToast(w, v[3], v[4], v[5], v[6]) then return "the toast did not show" end
 				return true
 			end,
 			afterShot = drop })
@@ -2700,6 +2707,67 @@ do
 	moreScreen("home_empty_more", "Rider home, nobody online: More menu open (2.6.3 10c)", false)
 	moreScreen("simple_home_empty_more", "Simple rider home, nobody online: More menu open (2.6.3 10c)", true)
 end
+
+---------------------------------------------------------------------------
+-- 2.6.4 step 07h: Settings > Driving with outdated Wuber Helper note
+---------------------------------------------------------------------------
+
+screen({ id = "settings_helper_outdated", side = "settings", only = "unfolded", unfold = true,
+	title = "Settings > Driving with outdated Wuber Helper note",
+	need = gate("the tour's settings_driving", function() return haveTour("settings_driving") end),
+	run = function(w)
+		shotStub(w, "HelperOutdated", function() return true end)
+		local r = runOf("settings_driving")(w)
+		if r ~= true then return r end
+		local P = mod(w, "UI.Settings.Panel")
+		if type(L.PhotoOpenSetting) == "function" and P then
+			L.PhotoOpenSetting(w.UI, P, "List me in Wuber's starter list")
+			local st = w.UI and w.UI.settings
+			if type(st) == "table" and type(st.scroll) == "number" and st.content and st.clip then
+				local y = math.min(st.scrollMax or st.scroll, st.scroll + 45)
+				st.scroll, st.scrollTarget = y, y
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, y)
+			end
+		end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("settings_driving")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
+-- tests/layout/first_shift_screens.lua: Your first shift (five ticks)
+---------------------------------------------------------------------------
+
+screen({ id = "console_first_shift", side = "driver",
+	title = "Driver console: Your first shift (five ticks)",
+	need = gate("first shift ticks (Drive.FirstShiftTicks, the tour's console_closed)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Drive.FirstShiftTicks) == "function" and haveTour("console_closed")
+	end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if shotStub(dr, "Readiness", function() return {} end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "FirstShiftTicks", function()
+			return {
+				{ id = "crew",       label = w.L["Crew"],            done = true },
+				{ id = "pricePlace", label = w.L["Price and place"], done = true },
+				{ id = "open",       label = w.L["Open"],            done = true },
+				{ id = "firstRider", label = w.L["First rider"],     done = false },
+				{ id = "firstFare",  label = w.L["First fare"],      done = false },
+			}
+		end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
 
 screen({ id = "sheet_trophy_driving", side = "rider",
 	title = "Trophy shelf: Driving medals row",

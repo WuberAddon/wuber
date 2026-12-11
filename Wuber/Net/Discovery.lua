@@ -2,7 +2,7 @@
 -- Purpose: Whisper rounds, the gossip mesh (K), known drivers and contacts, community seeds,
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
---   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus,
+--   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST,
 --   NETK.{CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
 -- Internals: capLeft, goodName, gossipNames, heardGossip, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
@@ -250,13 +250,45 @@ local function validHelperName(name)
 	return name
 end
 
-local helperState = { valid = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = nil, drivers = {}, asked = {}, askSeq = 0 }
+W.HELPER_LATEST = "1.0.7"
+
+local function parseVersionParts(ver)
+	if type(ver) ~= "string" or ver == "" then return nil end
+	if not ver:match("^[%d%.]+$") or ver:match("^%.") or ver:match("%.$") or ver:match("%.%.") then
+		return nil
+	end
+	local parts = {}
+	for part in ver:gmatch("%d+") do
+		parts[#parts + 1] = tonumber(part)
+	end
+	return parts
+end
+
+local function isHelperOutdated(ver)
+	local isMac = rawget(_G, "IsMacClient")
+	if type(isMac) == "function" and W.Plain(isMac()) == true then return false end
+	if ver == nil then return true end
+	local have = parseVersionParts(ver)
+	local latest = parseVersionParts(W.HELPER_LATEST)
+	if not have or not latest then return false end
+	local n = math.max(#have, #latest)
+	for i = 1, n do
+		local a, b = have[i] or 0, latest[i] or 0
+		if a < b then return true end
+		if a > b then return false end
+	end
+	return false
+end
+
+local helperState = { valid = false, outdated = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = nil, drivers = {}, asked = {}, askSeq = 0 }
 
 local function loadHelperList()
 	local loginAt = time()
-	helperState = { valid = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = loginAt, drivers = {}, asked = {}, askSeq = 0 }
+	helperState = { valid = false, outdated = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = loginAt, drivers = {}, asked = {}, askSeq = 0 }
 	local raw = rawget(_G, "WuberHelperData")
 	if type(raw) ~= "table" or raw.v ~= 1 then return end
+	local outdated = isHelperOutdated(raw.helper)
+	helperState.outdated = outdated
 	local made = num(raw.made)
 	if not made or made < 0 or math.floor(made) ~= made then return end
 	local checked = num(raw.checked)
@@ -300,7 +332,7 @@ local function loadHelperList()
 		if a.heard ~= b.heard then return a.heard > b.heard end
 		return a.key < b.key
 	end)
-	helperState = { valid = true, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0 }
+	helperState = { valid = true, outdated = outdated, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0 }
 	if W.db and W.db.helperListMade ~= made then
 		W.db.helperListMade = made
 		W.Print(W.Lf("Wuber Helper connected: %d drivers to check on your realm type and faction.", #drivers))
@@ -323,6 +355,10 @@ function W.HelperStatus()
 		if ref - helperState.checked > 7200 then return "stale" end
 	end
 	return "ok"
+end
+
+function W.HelperOutdated()
+	return helperState.outdated == true
 end
 
 -- The drivers this client knows and may ask by whisper: the founder's team, favourites,

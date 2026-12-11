@@ -660,15 +660,36 @@ function DR.Plan()
 					end
 				end
 			end
+			local expired = call("ExpiredStayCrew")
+			if type(expired) == "table" then
+				for _, m in ipairs(expired) do
+					if kicks < 2 and units()[m.key] and (m.kicks or 0) < 3 and t - (m.kickedAt or -100) >= 8 then
+						if add({ "/uninvite " .. m.name }) then
+							marks[#marks + 1] = { kind = "kick", c = m, crew = true }
+							doing[#doing + 1] = W.Lf("Remove %s", short(m.name))
+							says[#says + 1] = W.Lf("takes %s out of the group", short(m.name))
+							kicks = kicks + 1
+						end
+					end
+				end
+			end
 		end
 	else
 		local finish = call("FinishedInGroup")
-		if type(finish) == "table" and finish[1] and (tonumber(call("GroupSize")) or 0) + count("invited") >= (tonumber(call("MaxGroup")) or 5) and call("NextWaiting") then
-			local c = finish[1]
-			if add({ "/uninvite " .. c.name }) then
-				marks[#marks + 1] = { kind = "kick", c = c }
-				doing[#doing + 1] = W.Lf("Make room: %s", short(c.name))
-				says[#says + 1] = W.Lf("takes %s out of the group to make room", short(c.name))
+		local kickTarget = type(finish) == "table" and finish[1] or nil
+		local isCrewKick = false
+		if not kickTarget then
+			local expired = call("ExpiredStayCrew")
+			if type(expired) == "table" and expired[1] then
+				kickTarget = expired[1]
+				isCrewKick = true
+			end
+		end
+		if kickTarget and (tonumber(call("GroupSize")) or 0) + count("invited") >= (tonumber(call("MaxGroup")) or 5) and call("NextWaiting") then
+			if add({ "/uninvite " .. kickTarget.name }) then
+				marks[#marks + 1] = { kind = "kick", c = kickTarget, crew = isCrewKick }
+				doing[#doing + 1] = W.Lf("Make room: %s", short(kickTarget.name))
+				says[#says + 1] = W.Lf("takes %s out of the group to make room", short(kickTarget.name))
 			end
 		end
 	end

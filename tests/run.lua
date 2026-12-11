@@ -2252,7 +2252,7 @@ end
 -- (tests/lib/contract.lua: registered, deps = header Uses, public names and their types).
 local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider = rider, eq = eq, ok = ok, list = list,
 	readFile = readFile, dir = dir })
-for _, part in ipairs({ "core/registry_test", "core/base_test", "core/runtime_cache_test", "core/places_dest_test",
+for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_test", "core/runtime_cache_test", "core/places_dest_test",
 	"net/many_clients_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
 	"net/portal_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/reload_rides_test",
@@ -2269,6 +2269,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/runtime_ca
 	"net/rings_many_test", -- rings build: the many-clients proof that the switch off changes nothing
 	"net/rings_many_test", -- rings build: placeholder, filled by its part
 	"net/rings_fix_protocol_test", -- rings build: the protocol fixes of the first review round
+	"net/rings_where_test", -- rings build: the simple "Where to?" screen asks for every place and confirms told drivers
 	"net/rings_demand_test", -- rings build: closed windows, subscriptions and the outbox under load (ring closure part)
 	"net/rings_c_mixed_test", -- rings: 2.6.4 (eef37d4) and newer clients find each other
 	"net/rings_c_trust_test", -- rings: 2.6.5 timing (second-opinion drop, self-check, no pulled rows to riders, wire format)

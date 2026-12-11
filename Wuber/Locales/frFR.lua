@@ -4228,6 +4228,14 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous 
 -- L["%d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
 -- L["Tap Advertise above to post in chat."] = "Tap Advertise above to post in chat."
 
+-- TODO (2.6.4 05b, translated in 08t)
+-- L["Stay a minute for the next portal?"] = "Stay a minute for the next portal?"
+-- L["Stay"] = "Stay"
+-- L["Leave"] = "Leave"
+-- [02a] translated in 08t
+-- L["Your first shift"] = "Your first shift"
+-- L["First rider"] = "First rider"
+-- L["First fare"] = "First fare"
 -- TODO (2.6.4 06a, translated in 08t)
 -- L["First Fare"] = "First Fare"
 -- L["Complete your first paid summon."] = "Complete your first paid summon."
@@ -4250,6 +4258,7 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous 
 -- L["Rush Hour"] = "Rush Hour"
 -- L["Complete 3 paid summons within 20 minutes."] = "Complete 3 paid summons within 20 minutes."
 
+-- L["Your Wuber Helper is out of date: wuber.io/helper"] = "Your Wuber Helper is out of date: wuber.io/helper"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"

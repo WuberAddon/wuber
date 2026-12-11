@@ -174,7 +174,9 @@ local function riders(open)
 		end
 	end
 	W.Char().wizard = true
+	W.Char().pioneerRaceHidden = true
 	W.db.holdTip = true
+	W.db.drive.stats.rides = 16
 	DR.SkipTarget = function() return cs[1], "cast" end
 	DR.Active = function() return open end
 	DR.RideCount = function(n) return n == "Dan Rider" and 2 or 0 end
