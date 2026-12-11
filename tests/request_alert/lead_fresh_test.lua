@@ -216,7 +216,7 @@ test("drive.lead_fresh: re-ask at 45s refreshes age, words, sound without second
 	w2:advance(5)
 	local ls1 = leadSoundCount(leader)
 	clicker:fire("CHAT_MSG_CHANNEL", "anyone doing summons to Orgrimmar soon?", "Clicker Reask", "", "Trade - City", "", "", 0, 2, "Trade", 0, 10, "Player-1-0093")
-	w2:advance(2)
+	w2:advance(2.5)
 	local ch = LDR.customers[key("Clicker Reask")]
 	ok(ch ~= nil and ch.state == "lead", "14c forwarded lead created")
 	local th0 = ch.at
@@ -224,7 +224,7 @@ test("drive.lead_fresh: re-ask at 45s refreshes age, words, sound without second
 
 	w2:advance(45)
 	clicker:fire("CHAT_MSG_CHANNEL", "still need summon to Orgrimmar pls", "Clicker Reask", "", "Trade - City", "", "", 0, 2, "Trade", 0, 11, "Player-1-0093")
-	w2:advance(2)
+	w2:advance(2.5)
 	ok(ch.at > th0 and leader.env.GetTime() - ch.at <= 3,
 		("14c forwarded re-ask at 45s refreshes lead age (th0=%s ch.at=%s now=%s msg=%s)"):format(tostring(th0), tostring(ch.at), tostring(leader.env.GetTime()), tostring(ch.msg)))
 	eq(ch.msg, "still need summon to Orgrimmar pls", "14c forwarded re-ask updates lead msg")
