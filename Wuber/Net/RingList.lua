@@ -16,6 +16,10 @@
 -- Events: none at load; the kind M is registered (W.NetKind) the first time a call finds both switches on
 -- Standalone: no
 -- Test: tests/net/rings_list_test.lua
+-- What a rider holds (sub.held, noted with the time) is noted when a message is BUILT, not when the send worked: the budget
+--   and the outbox give no word back. A failed or lost send therefore costs at most this: a row her full field of codes (30)
+--   leaves out is trusted for one renewal only (told since her previous renewal), and then sent again; an empty field of codes
+--   always means "I hold nothing" and clears the record.
 -- From: new in Wuber 2.6.4
 --
 -- The wire (the codec below is the one place that knows it):
@@ -519,12 +523,14 @@ end
 
 -- Notes what a message told her: a row she holds now (its code and place), a g row she does not.
 -- A g row leaves a note of what she held (gone = true) while her codes still show it, so a lost g is told again.
+-- It is noted when the message is BUILT, not when the send worked (the budget and the outbox give no word back); the time is
+-- kept (at) so a row her full codes leave out is trusted only for one renewal, which bounds what a lost whisper can cost.
 local function noteHeld(sub, r)
 	local h = sub.held[r.key]
 	if r.state ~= "g" then
-		sub.held[r.key] = { code = rowCode(r), place = r.place or "" }
+		sub.held[r.key] = { code = rowCode(r), place = r.place or "", at = now() }
 	elseif h then
-		sub.held[r.key] = { code = h.code, place = h.place, gone = true }
+		sub.held[r.key] = { code = h.code, place = h.place, gone = true, at = now() }
 	end
 end
 
@@ -656,12 +662,17 @@ local function lighthouse(addr, name, key, q, t)
 	for k, e in pairs(sub.owed) do
 		if not e.gone then sub.owed[k] = nil end -- what she lacks goes in this answer
 	end
-	-- what I told her stays known across renewals while her codes still show it (or cannot show it: a full field of codes
-	-- covers only her 30 freshest rows, so a row I told her that it leaves out is not sent again)
+	-- what I told her stays known across renewals while her codes still show it. A full field of codes (30) covers only her
+	-- freshest rows, so a row I told her that it leaves out is trusted only if I told her since her previous renewal (her codes
+	-- may not hold it yet); otherwise she may have lost it, and it is sent again. An EMPTY field always means "I hold nothing
+	-- from you": what I noted is forgotten and everything is sent.
 	local full = #q.list >= K.CODES_SEND
+	local prev = sub.at or 0
 	local held = {}
-	for k, h in pairs(sub.held) do
-		if q.codes[h.code] or (full and not h.gone) then held[k] = h end
+	if #q.list > 0 then
+		for k, h in pairs(sub.held) do
+			if q.codes[h.code] or (full and not h.gone and (h.at or 0) >= prev) then held[k] = h end
+		end
 	end
 	sub.name, sub.addr, sub.place, sub.codes, sub.held, sub.at, sub.pending = name, addr, filter, q.codes, held, t, false
 	local rows = ringRows(filter, key)
@@ -773,9 +784,13 @@ local function pushOwed(sub)
 			if row and not away then
 				if hasRow(sub, row) then sub.owed[key] = nil else list[#list + 1] = row end
 			elseif e.gone or away then
-				-- told as gone at the place she was at (the place noted, or the one I told her)
+				-- told as gone at the place I told her about, and only to one I told (or whose codes showed it)
 				local h = sub.held[key]
-				list[#list + 1] = { name = e.name, key = key, state = "g", price = 0, place = (h and h.place) or e.place, age = ageOf(t, e.at), mark = 1 }
+				if h then
+					list[#list + 1] = { name = e.name, key = key, state = "g", price = 0, place = h.place or e.place, age = ageOf(t, e.at), mark = 1 }
+				else
+					sub.owed[key] = nil
+				end
 			else
 				sub.owed[key] = nil
 			end

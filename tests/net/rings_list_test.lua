@@ -1618,7 +1618,7 @@ local TOWNS = { "Alpha Town", "Bravo Town", "Charlie Town", "Delta Town", "Echo 
 -- renew every 100 s with the codes of their 30 freshest rows (the most recently told). The ring keeps talking (a driver's word
 -- is stale after a while). Returns when every rider holds every row (nil when not within 900 s), the most whispers in any 60 s
 -- window, the rows sent to riders in all and how many of them were sent to a rider who already held them.
-local function spread(nDrivers, nPlaces, nRiders)
+local function spread(nDrivers, nPlaces, nRiders, lose)
 	local w = T.newWorld({ seed = 5 })
 	local c, RL = lighthouse(w)
 	local RB = c.W.Mod("Net.RingBudget")
@@ -1635,6 +1635,10 @@ local function spread(nDrivers, nPlaces, nRiders)
 		for idx = upto + 1, #list do
 			local e = list[idx]
 			local h = e.target and have[e.target:lower()]
+			if h then
+				h.msgs = (h.msgs or 0) + 1
+			end
+			if h and lose and lose(e.target, h.msgs) then h = nil end -- this message never reached her
 			if h then
 				local kind, _, f = c.W.Decode(e.text)
 				local m = kind == "M" and RL.parseM(f) or nil
@@ -1712,13 +1716,63 @@ test("rings list budget: 30 drivers over 15 places, 20 riders ask for everything
 end)
 
 -- A ring is "everybody" up to 39 members (at 40 it narrows to my place, Net.Rings K.RING_MAX), so 39 is the biggest list.
-test("rings list budget: a ring of 39 (more rows than the 30 codes a rider can send), 20 riders: never more than 30 a minute, every rider holds all 39, no row is sent twice to the same rider", function()
+test("rings list budget: a ring of 39 (more rows than the 30 codes a rider can send), 20 riders: never more than 30 a minute, every rider holds all 39, rows beyond her 30 codes come again only every other renewal", function()
 	local r = spread(39, 13, 20)
 	ok(r.fullAt, "every rider holds all 39 rows: " .. r.held)
-	-- the floor is 20 x (my D + 2 + 4 messages of 6 rows) = 140 whispers = 280 s; measured 495 s
-	ok(r.fullAt and r.fullAt <= 560, "all 20 riders hold all 39 rows within 560 s (" .. tostring(r.fullAt) .. ")")
+	-- the floor is 20 x (my D + 2 + 4 messages of 6 rows) = 140 whispers = 280 s; measured 695 s (rows beyond her 30 codes are
+	-- trusted for one renewal only, so they come again every other renewal: 1083 rows sent for 780 needed, 303 sent again)
+	ok(r.fullAt and r.fullAt <= 760, "all 20 riders hold all 39 rows within 760 s (" .. tostring(r.fullAt) .. ")")
 	ok(r.worst <= 30, "in no 60 s window more than 30: " .. r.worst)
 	eq(r.dropped, 0, "nothing was dropped")
-	eq(r.sent, 39 * 20, "each row went to each rider once")
-	eq(r.again, 0, "no row was sent to a rider who held it")
+	-- a row beyond her 30 codes is trusted for one renewal only, so it comes again every other renewal: a bounded cost
+	ok(r.again <= 350, "rows sent again to a rider who held them: bounded (measured 303 of 1083) (" .. r.again .. ")")
+	eq(r.sent - r.again, 39 * 20, "each rider got each row")
+end)
+
+test("rings list budget: one M to a rider is lost in a ring of 39 (the driver noted the rows as told): she holds all 39 again within two renewals", function()
+	local lost = 0
+	local r = spread(39, 13, 20, function(target, n)
+		if target:lower() == rname(3):lower() and n == 4 then lost = lost + 1 return true end
+		if target:lower() == rname(7):lower() and n == 7 then lost = lost + 1 return true end
+		return false
+	end)
+	eq(lost, 2, "two messages were lost")
+	ok(r.fullAt, "every rider holds all 39 rows in the end: " .. r.held)
+	ok(r.fullAt and r.fullAt <= 760, "within 760 s, about two renewals after the plain run (" .. tostring(r.fullAt) .. ")")
+	ok(r.worst <= 30, "in no 60 s window more than 30: " .. r.worst)
+end)
+
+test("rings list lighthouse: a question with EMPTY codes means she holds nothing: what I noted is forgotten and everything is sent again", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	ring(w, c, 14)
+	w:advance(2)
+	ask(w, c, rname(1), "", "l", "")
+	w:advance(30)
+	eq(#rowNames(listsTo(w, c, rname(1))), 14, "she holds all 14")
+	local all = {}
+	for i = 1, 14 do all[#all + 1] = RL.code(c.W.Key(dname(i)), "open", 6000 + i * 100, SPOT) end
+	ask(w, c, rname(1), "", "l", table.concat(all))
+	w:advance(20)
+	eq(#rowNames(listsTo(w, c, rname(1))), 14, "a renewal that holds everything: nothing more")
+	ask(w, c, rname(1), "", "l", "") -- she reloaded, or dropped what she was told
+	w:advance(30)
+	eq(#rowNames(listsTo(w, c, rname(1))), 28, "everything again")
+	T.clean(w)
+end)
+
+test("rings list lighthouse: a g row for a row she moved away from goes only to a rider I told about it", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	local X, Y = SPOT, "Orgrimmar"
+	member(w, c, dname(1), 6100, "open", X) member(w, c, dname(2), 6200, "open", X)
+	w:advance(3)
+	ask(w, c, rname(1), X, "l", "")
+	w:advance(6)
+	-- a driver opens at X and moves to Y before the push goes out: the rider of X was never told about her
+	member(w, c, dname(3), 6300, "open", X)
+	member(w, c, dname(3), 6300, "open", Y)
+	w:advance(10)
+	for _, n in ipairs(rowNames(listsTo(w, c, rname(1)))) do ok(n ~= dname(3), "nothing about a driver she was never told about") end
+	T.clean(w)
 end)
