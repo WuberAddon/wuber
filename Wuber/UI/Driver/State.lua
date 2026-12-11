@@ -824,9 +824,8 @@ function D.StayLine(hasRiders)
 	local s = type(BZ) == "table" and call(BZ.Summary) or nil
 	local asking = type(s) == "table" and N(s.asking) or 0
 	local mins = N(dr("BusySoon"))
-	local base = mins
-		and W.Plural(mins, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.")
-		or W.L["It can take a while. That is normal."]
+	local busyPara = mins and W.Plural(mins, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.") or nil
+	local base = busyPara or W.L["It can take a while. That is normal."]
 	local lines = { base }
 	if asking > 0 then
 		local winMins = math.max(1, math.floor((type(BZ) == "table" and N(BZ.WINDOW) or 600) / 60))
