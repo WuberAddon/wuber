@@ -79,6 +79,11 @@ local K = {
 	SECOND_WINDOW = 3,             -- the second opinion may come in two M: judged this long after the first
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
 	SOLE_KEEP = 20,                -- a row only the home vouches for, and the second driver does not know, lives this long (2.6.5: was 150)
+	MOVED_LEAVE = true,            -- 2.6.5: a home who was at the place I ask for and moved away is left for another (Mod.tick)
+	HEARSAY_LIFE = 150,            -- 2.6.5: a row only one informant vouches for, given by her as hearsay (mark 0), lives this long from when she first
+	                               -- told it, however often she says it again; once one such row runs out (or the second opinion did not know it), her
+	                               -- hearsay is not taken again this session (an honest 2.6.4 lighthouse gives riders first-hand rows only). A second
+	                               -- informant, or the driver's own D, keeps a row
 	REHOME_DROP = true,            -- a home the second opinion caught: the rows only she vouches for go at once (not TOLD_KEEP later)
 	SELF_AUDIT = true,             -- no second opinion to be had: some of the home's rows are checked by my own plain question (Net.RingTrust.selfAudit)
 	SELF_CHECKS = 4,               -- ... at most this many, names this client has not seen first, once a session per driver
@@ -304,12 +309,13 @@ local L = {
 	asked = {},       -- key -> { what "l" | "s", at, place }: the questions of mine that an M may answer
 	told = {},        -- key -> { vouchers = { key -> time }, soleSince }
 	lost = {},        -- key -> when that informant stopped being my home or second opinion
+	noHearsay = {},   -- key -> true: an informant whose hearsay ran out or was found unknown; her hearsay rows are not taken again this session
 	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
 	selfAudited = {}, -- key -> true: homes whose rows I checked myself this session
 	whereAt = -1000, whereAsked = {}, -- "Where to?": when told drivers were last asked, and when each was
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0 }, errors = 0, notTaken = 0, whereQ = 0 },
+		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0, hearsay = 0 }, errors = 0, notTaken = 0, whereQ = 0, moved = 0 },
 	lastError = nil,
 }
 
@@ -498,15 +504,16 @@ local function applyRow(row, from, place, t, me)
 			meta.firsts = meta.firsts or {}
 			meta.firsts[from] = true
 		end
-		meta.soleSince = nil
+		if not (L.home and L.home.key == from) then meta.soleSince = nil end -- (2.6.5: the home saying it again is no second voice)
 		L.changed = true
 		return false
 	end
 	if toldCount() >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return false end
+	if row.mark ~= 1 and K.HEARSAY_LIFE and L.noHearsay[from] then L.st.refused = L.st.refused + 1 return false end -- (her hearsay ran out once)
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return false end
 	local nd = buildRow(row, place, from, t)
 	W.drivers[key] = nd
-	L.told[key] = { vouchers = { [from] = t }, firsts = row.mark == 1 and { [from] = true } or {} } -- (firsts: who gave her as heard first-hand; "told" by an honest driver is her honest hearsay, never a strike)
+	L.told[key] = { vouchers = { [from] = t }, firsts = row.mark == 1 and { [from] = true } or {}, since = t } -- (firsts: who gave her as heard first-hand; "told" by an honest driver is her honest hearsay, never a strike)
 	L.st.toldTotal = L.st.toldTotal + 1
 	L.changed = true
 	return true -- (no "is online" toast from hearsay: her own D gives it)
@@ -666,7 +673,18 @@ local function expireTold(t)
 				if vouching(v, t) and ((meta.firsts and meta.firsts[v]) or t - at < K.TOLD_KEEP) then live = true break end
 			end
 			if not live then dropTold(key, "keep")
-			elseif meta.soleSince and t - meta.soleSince >= K.SOLE_KEEP then dropTold(key, "sole") end
+			else
+				local sole, n = nil, 0
+				for v in pairs(meta.vouchers) do sole, n = v, n + 1 end
+				local hearsay = n == 1 and next(meta.firsts or {}) == nil -- (one informant, who gave it only as hearsay)
+				if meta.soleSince and t - meta.soleSince >= K.SOLE_KEEP then
+					if hearsay and K.HEARSAY_LIFE then L.noHearsay[sole] = true end
+					dropTold(key, "sole")
+				elseif hearsay and K.HEARSAY_LIFE and meta.since and t - meta.since >= K.HEARSAY_LIFE then
+					L.noHearsay[sole] = true
+					dropTold(key, "hearsay")
+				end
+			end
 		end
 	end
 	for v, at in pairs(L.lost) do
@@ -1064,6 +1082,21 @@ local function step()
 				caughtHome(t)
 				h = nil
 			end
+			if h and h.state == "home" and K.MOVED_LEAVE and h.place ~= "" then
+				local d = W.drivers[h.key]
+				local here = d and not d.told and d.dest or nil
+				if here and W.SamePlace(here, h.place) then
+					h.wasHere = true
+				elseif here and here ~= "" and h.wasHere then -- (no place known is no move)
+					-- she was at the place I ask for and has moved away: once her ring narrows to her new place she no longer serves
+					-- mine and answers my renewals with her D alone, which a live subscription with nothing new does too. Another home
+					-- is looked for at once (no failure counted); her rows live TOLD_KEEP unless the new home vouches for them.
+					L.tried[h.key] = t + K.RETRY_SAME
+					L.st.moved = L.st.moved + 1
+					loseHome(t)
+					h = nil
+				end
+			end
 			if h and h.judgeAt and t >= h.judgeAt then
 				-- the resync is over: a row she gave first-hand that neither the lapse answer nor the resync said again is a driver who left
 				h.judgeAt = nil
@@ -1241,7 +1274,7 @@ function Mod.listStats()
 	local s = L.st
 	return { questions = { l = s.l, s = s.s }, failures = s.failures, fails = L.fails, nextAt = L.nextAt,
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
-		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open, rehome = s.dropped.rehome },
+		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open, rehome = s.dropped.rehome, hearsay = s.dropped.hearsay },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
-		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, home = Mod.home() }
+		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, moved = s.moved, home = Mod.home() }
 end

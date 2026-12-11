@@ -824,7 +824,8 @@ function Swarm.scenario(opts)
 		-- the rings build lets only clients at or above its version floor (Net.Rings K.MIN_VER, the first release that turns
 		-- the switch on) into a ring; the clients under test are the checkout's own version, below that floor until the
 		-- release, so the floor is lowered to it as every ring unit test does (p.keepVersionFloor: the floor as built)
-		if set.RINGS_ON and not old and not p.keepVersionFloor then
+		-- (p.oldAsBuilt: an old folder with the build on as released gets the same lowered floor, so both halves form rings)
+		if set.RINGS_ON and (not old or p.oldAsBuilt) and not p.keepVersionFloor then
 			local R = c.W.Mod and c.W.Mod("Net.Rings")
 			if R and R.K and R.K.MIN_VER then R.K.MIN_VER = c.W.VERSION end
 		end

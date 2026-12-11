@@ -442,49 +442,18 @@ test("rings upkeep: the expiry pass of the build equals today's for every row th
 	T.clean(w)
 end)
 
--- The text of W.ExpireDrivers in Net/Beacons.lua as the ring module's copy (Rings.expire) was made from it, the hook line
--- left out. Any new line there (an event, a pin, a log call, a condition on another field) fails the test below, because the
--- module's copy would no longer do what the addon's own does with the switch off.
-local EXPIRE_COPY = [[
-function W.ExpireDrivers()
-	local t, gone = now(), false
-	for key, d in pairs(W.drivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER) then
-			W.drivers[key] = nil
-			if W.FindLog then W.FindLog.Dropped(key) end
-			gone = true
-		end
-	end
-	for key, d in pairs(W.hiddenDrivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER) then W.hiddenDrivers[key] = nil end
-	end
-	if gone then W.Fire("DRIVERS") end
-	return gone
-end
-]]
-
-test("rings upkeep: W.ExpireDrivers in Net/Beacons.lua is still the text the ring module's copy was made from (drift guard on the text)", function()
+-- 2.6.5: the expiry rule is written once (Net.Beacons); the ring module gives a row's own life through one hook and carries no
+-- copy of today's rule (it used to, held to the addon's own by a drift guard on the text).
+test("rings upkeep: the expiry rule is written once: W.ExpireDrivers asks the ring for a row's own life, Net/Rings.lua has no copy of today's rule", function()
 	local _, root = R.wuberFiles()
-	local text = (R.readFile(root .. "/Net/Beacons.lua") or ""):gsub("\r", "")
-	local s = text:find("function W.ExpireDrivers()", 1, true)
-	ok(s, "W.ExpireDrivers is where the test looks for it (Net/Beacons.lua)")
-	if not s then return end
-	local e = text:find("\nend\n", s, true)
-	local body = text:sub(s, e + 4)
-	local kept = {}
-	for line in body:gmatch("([^\n]*)\n") do
-		if not (line:find("RINGS_ON", 1, true) and line:find("-- rings", 1, true)) then kept[#kept + 1] = line end
-	end
-	local now = table.concat(kept, "\n")
-	local was = EXPIRE_COPY:gsub("\n$", "")
-	local at = 0
-	if now ~= was then
-		local a, b = {}, {}
-		for l in (now .. "\n"):gmatch("([^\n]*)\n") do a[#a + 1] = l end
-		for l in (was .. "\n"):gmatch("([^\n]*)\n") do b[#b + 1] = l end
-		for i = 1, math.max(#a, #b) do if a[i] ~= b[i] then at = i break end end
-	end
-	ok(now == was, "W.ExpireDrivers changed (first difference at line " .. at .. " of the function): copy the change into Rings.expire (Wuber/Net/Rings.lua), then update EXPIRE_COPY in this test")
+	local beacons = (R.readFile(root .. "/Net/Beacons.lua") or ""):gsub("\r", "")
+	local rings = (R.readFile(root .. "/Net/Rings.lua") or ""):gsub("\r", "")
+	ok(beacons:find("function W.ExpireDrivers()", 1, true), "W.ExpireDrivers is in Net/Beacons.lua")
+	ok(beacons:find('if W.RINGS_ON then ttl = W.Mod("Net.Rings").ttlOf(d) end -- rings', 1, true), "the one hook line asks the ring for a row's life")
+	ok(not rings:find("DRIVER_TTL_WHISPER", 1, true), "Net/Rings.lua carries no copy of today's rule")
+	local n = 0
+	for _ in beacons:gmatch("NETK%.DRIVER_TTL_WHISPER%)") do n = n + 1 end
+	eq(n, 1, "today's rule is written once in Net/Beacons.lua")
 end)
 
 test("rings upkeep: the ring is my place when 40 or more updated drivers are known, everybody below that; an old-version driver is told but is no member; never more than 40 targets", function()
