@@ -1105,7 +1105,7 @@ local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)
 	v:SetAllPoints(root)
 	v.nudge = T.Card(v, 328, 42, { colour = { 0.14, 0.12, 0.24, 0.95 }, radius = 12, border = "gold" })
-	v.nudge:SetPoint("TOP", v, "TOP", 0, -58)
+	v.nudge:SetPoint("TOP", v, "TOP", 0, -52)
 	v.nudge.close = T.RoundButton(v.nudge, "close", 20, "raised")
 	v.nudge.close:SetPoint("TOPRIGHT", v.nudge, "TOPRIGHT", -8, -8)
 	safeScript(v.nudge.close, "OnClick", function()
@@ -1124,7 +1124,7 @@ local function buildWelcome(root)
 		end
 		if type(D.RefreshNow) == "function" then D.RefreshNow() end
 	end)
-	v.nudge.text = T.Para(v.nudge, "caption", "white", 190, "medium")
+	v.nudge.text = T.Para(v.nudge, "caption", "white", 174, "medium")
 	v.nudge.text:SetPoint("TOPLEFT", v.nudge, "TOPLEFT", 12, -8)
 	v.nudge:Hide()
 	v.art = T.Tex(v, "badge", "ARTWORK") -- (2.6.0) the whole logo (its wordmark reads at 132 px), not the small portal
@@ -1132,7 +1132,7 @@ local function buildWelcome(root)
 	v.art:SetPoint("TOP", v, "TOP", 0, -28)
 	v.title = T.Text(v, "title", "white", "CENTER", "bold")
 	v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -12)
-	v.title:SetWidth(330)
+	v.title:SetWidth(348)
 	v.sub = T.Para(v, "sub", "muted", 296)
 	v.sub:SetJustifyH("CENTER")
 	v.sub:SetPoint("TOP", v.title, "BOTTOM", 0, -6)
@@ -1203,20 +1203,21 @@ local function paintWelcome(v)
 	v.title:ClearAllPoints()
 	if nudge then
 		v.art:Hide()
-		titleTop = 58 + math.ceil(N(v.nudge:GetHeight()) or 42) + 4
+		titleTop = 52 + math.ceil(N(v.nudge:GetHeight()) or 42) + 2
 		v.title:SetPoint("TOP", v, "TOP", 0, -titleTop)
 	else
 		v.art:Show()
 		v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -12)
 	end
 	v.title:SetText(w.title)
+	T.Fit(v.title, 11)
 	local h = v.sub:SetPara(w.sub) or 40
-	local y = -(titleTop + 26 + 6 + h + 10)
+	local y = nudge and -(titleTop + 26 + 3 + h + 4) or -(titleTop + 26 + 6 + h + 10)
 	for i, p in ipairs(v.points) do
 		p.icon:ClearAllPoints()
 		p.icon:SetPoint("TOPLEFT", v, "TOPLEFT", 36, y)
 		local ph = p.text:SetPara(w.points[i]) or 14
-		y = y - math.max(20, ph + 6)
+		y = y - (nudge and math.max(16, ph + 3) or math.max(20, ph + 6))
 	end
 	local ny = -24
 	local l1, l2, l3 = v.need.lines[1], v.need.lines[2], v.need.lines[3]
@@ -1229,9 +1230,9 @@ local function paintWelcome(v)
 	l3:ClearAllPoints()
 	l3:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, ny)
 	ny = ny - ((l3:SetPara(W.L["A price"]) or 12) + 3)
-	v.need:SetHeight(-ny + 6)
+	v.need:SetHeight(nudge and (-ny + 2) or (-ny + 6))
 	v.need:ClearAllPoints()
-	v.need:SetPoint("TOPLEFT", v, "TOPLEFT", 28, nudge and (y + 2) or (y - 4))
+	v.need:SetPoint("TOPLEFT", v, "TOPLEFT", 28, nudge and (y + 4) or (y - 4))
 	v.skip:SetLabel(lock and W.L["Just open the console"] or W.L["Just help a friend's summons"])
 end
 
