@@ -56,7 +56,7 @@ end
 test("close window line 1: hosting with nobody waiting, the Drive tab says the window can be closed, and it can", function()
 	local w, a, DR = setup()
 	openByClick(w, a, DR)
-	ok(shows(a, "Waiting for riders"), "control: the empty card is up")
+	ok(shows(a, "It can take a while. That is normal."), "control: the waiting room card is up")
 	ok(shows(a, STAYS), "the line under the card says the window can be closed")
 	ok(not shows(a, NEEDED), "not the Only-in-Wuber line")
 	closeWindow(w, a)

@@ -1,0 +1,1131 @@
+-- Module: Net.RingList
+-- Purpose: The list message (kind M) and the extra fields at the end of the question (kind Q) of the rings build, driver
+--   side: the codec (building, reading and cleaning them), the lighthouse (an open driver gives her ring's list to riders,
+--   pushes changes, gives a second opinion) and the driver-to-driver pull (what she does with pulled rows).
+--   Part of the rings build: all of it sits behind TWO switches in Core.Base (both off): W.RINGS_ON (the whole build) and
+--   W.RINGS_LISTS_ON (the list message and the new Q fields; needs W.RINGS_ON). It does nothing at load but define
+--   functions and its constants table. With either switch off an M is an unknown kind, as today.
+-- API: Mod.on, Mod.ensure, Mod.code, Mod.codesOf, Mod.letter, Mod.encodeRow, Mod.decodeRow, Mod.buildM, Mod.parseM,
+--   Mod.qFields, Mod.parseQ, Mod.K; Mod.subscribers, Mod.subscribed, Mod.provisional, Mod.stats; for the hooks: Mod.tick,
+--   Mod.asked, Mod.heard, Mod.checkFields, Mod.checkQ, Mod.provSlot; for the trust part: Mod.dropFrom
+-- Internals: K (the constants table), S (the state), registered, stage, offerRows, ringRows, heldRows, lacking, lighthouse,
+--   secondOpinion, driverCheck, owe, detect, pushOwed, pull, addProv, step
+-- Uses: Core.Base (looked up when called: Net.Base, Net.Beacons, Net.Discovery, Net.Rings, Net.RingBudget; optional: Net.RingGuard,
+--   Net.RingTrust, Net.RingRider)
+-- Later: Net.Inbox and Net.Beacons call in through one-line hooks (marked "-- rings"); Net.RingRider builds on the codec
+-- Events: none at load; the kind M is registered (W.NetKind) the first time a call finds both switches on
+-- Standalone: no
+-- Test: tests/net/rings_list_test.lua
+-- What a rider holds (sub.held, noted with the time) is noted when a message is BUILT, not when the send worked: the budget
+--   and the outbox give no word back. A failed or lost send therefore costs at most this: a row her full field of codes (30)
+--   leaves out is trusted for one renewal only (told since her previous renewal), and then sent again; an empty field of codes
+--   always means "I hold nothing" and clears the record.
+-- From: new in Wuber 2.6.4
+--
+-- The wire (the codec below is the one place that knows it):
+--   Q (by whisper), new fields after today's three: 4 = the place wanted (at most 32 bytes, cleaned like the place of a D),
+--     5 = what is asked ("l" the list, "s" a second opinion, "d" a driver's check), 6 = the check codes of the rows the
+--     asker already holds (two characters each). Anything else in field 5 is today's question.
+--   M (by whisper only): M~proto~f1~f2~f3~f4~row~row...  f1 "1"/"0" the sender hears the channel, f2 what this is
+--     ("f" first list, "c" changes, "s" second opinion, "d" answer to a driver's check), f3 the places of the rows, f4 for
+--     "s" the asker's codes that match none of the sender's rows. A row is name:state:price:age:mark[:i] (state o b p g,
+--     price in whole copper, age in seconds 0..999, mark 1 = heard from her myself, 0 = told, i = the 1-based index of the
+--     row's place in f3; no ":i" means place 1). At most 6 rows, 250 bytes.
+--   f3 is a LIST of places joined by ";" (W.Encode strips "|" from a field, so "|" cannot be the separator; a cleaned place
+--     has no ";"), at most 60 bytes in all and 32 a place; each place is a driver's own destination as her D carries it, and
+--     one message may hold rows of several places (an empty place is allowed: "Ratchet;;Orgrimmar"). The first spelling of
+--     a place met is the one written; places compare by W.NormPlace. A row whose index points at no place is bad.
+--   The check code of a row: two base-36 characters of a small hash of  key|stateLetter|price|place  (Mod.code), the place
+--     being W.NormPlace of the cleaned place ("" when none), so a driver who only moves to another place is news.
+--   One limit is the encoder's: W.Encode shortens a text field to 60 bytes, so at most 30 codes (60 characters) are SENT in
+--   a field; up to 40 are accepted.
+
+local _, W = ...
+local Mod = W.Module("Net.RingList", { "Core.Base" })
+
+-- The one table of tunable numbers of this module.
+local K = {
+	SUBS_MAX = 20,        -- riders one lighthouse serves
+	FIRST_MESSAGES = 2,   -- messages of a first answer (up to 6 rows each, any places); what is left is owed and follows
+	SUB_KEEP = 150,       -- a subscription ends this long after the last renewal (a rider renews every 100 s, 110 at most, while her
+	                      -- window is open: so a closed window costs at most this long of changes; a lost renewal costs a re-subscription,
+	                      -- whose first list carries only the rows her codes lack)
+	SECOND_GAP = 60,      -- one second opinion per sender in this time
+	LIST_GAP = 10,        -- a list, renewal or second opinion answers one sender once in this time (a nearer question only refreshes)
+	PENDING_RETRY = 30,   -- a push offer that may have been dropped is staged again after this long
+	ASKED_KEEP = 150,     -- an M answering my own question is taken this long after I asked
+	PROV_CHECK_AFTER = 45, -- a pulled (provisional) row is checked by me once it is this old
+	PROV_MAX = 60,        -- provisional rows held
+	PROV_PER_SENDER = 6,  -- ... from one informant
+	PROV_LIFE = 180,      -- ... and how long one lives unchecked
+	NAMES_MAX = 3,        -- names in the K a full or other-place lighthouse gives
+	MAX_ROWS = 6,         -- rows in one M
+	MAX_BYTES = 250,      -- bytes of one M
+	PLACE_MAX = 32,       -- bytes of a place
+	PLACES_BYTES = 60,    -- bytes of f3 (the places of one message, joined by ";" (W.Encode strips "|" from a field, so the wire cannot carry it); the encoder keeps 60 bytes of a field)
+	AGE_MAX = 999,        -- age in seconds on the wire
+	CODES_SEND = 30,      -- codes put in a field (W.Encode keeps 60 bytes of a text field)
+	CODES_RECV = 40,      -- codes read from a field
+}
+Mod.K = K
+
+-- True when this build carries both switches and both are on. The one question every list hook asks.
+function Mod.on()
+	if not (W.RINGS_ON == true and W.RINGS_LISTS_ON == true) then return false end
+	-- a faulty version in the field (three malformed lists in a minute) switches the lists off for the session (the trust part)
+	local tr = W.Mod("Net.RingTrust")
+	return not (tr and type(tr.listsOk) == "function" and tr.listsOk() == false)
+end
+
+local registered = false
+
+-- Registers the kind M (whisper only) the first time both switches are on; false while they are not. Called from every
+-- entry of this module, and once a second by the beacon clock, so an M that comes is known.
+function Mod.ensure()
+	if not Mod.on() then return false end
+	if not registered then
+		registered = true
+		W.NetKind("M", {}, function(...) return Mod.heard(...) end)
+	end
+	return true
+end
+
+---------------------------------------------------------------------------
+-- The codec (pure functions: no state, no clock)
+---------------------------------------------------------------------------
+
+local LETTER = { open = "o", busy = "b", paused = "p", gone = "g", closed = "g", o = "o", b = "b", p = "p", g = "g" }
+local DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+-- The state letter (o b p g) of a driver's state word or of a letter; nil for anything else.
+function Mod.letter(state)
+	return type(state) == "string" and LETTER[state] or nil
+end
+
+local function wholeCopper(price)
+	local n = tonumber(price)
+	if not n or n ~= n then return 0 end
+	n = math.floor(n)
+	if n < 0 then return 0 end
+	if n > 999999999 then return 999999999 end
+	return n
+end
+
+-- The check code of a row: two characters 0-9a-z of a hash of key, state letter, price and the row's place (W.NormPlace of
+-- the cleaned place, "" when none), so a driver who only moves is news too. Collisions are possible (1,296 values): it only
+-- ever says "do I need to be sent this row".
+function Mod.code(key, state, price, place)
+	local np = type(place) == "string" and W.NormPlace(W.CleanDest(place)) or ""
+	local s = tostring(key or "") .. "|" .. (Mod.letter(state) or "?") .. "|" .. string.format("%d", wholeCopper(price)) .. "|" .. np
+	local h = 5381
+	for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end -- exact in a double
+	h = (h + math.floor(h / 65536)) % 1296 -- the high bits are folded in: the low ones alone mix badly
+	local a = math.floor(h / 36)
+	return DIGITS:sub(a + 1, a + 1) .. DIGITS:sub(h - a * 36 + 1, h - a * 36 + 1)
+end
+
+-- The codes of a list of rows ({ key or name, state, price }), in order.
+function Mod.codesOf(rows)
+	local out = {}
+	for _, r in ipairs(rows or {}) do
+		if type(r) == "table" then
+			out[#out + 1] = Mod.code(r.key or W.Key(r.name), r.state, r.price, r.place)
+		end
+	end
+	return out
+end
+
+-- Codes as the text of a field: a list of two-character codes (or a text of them) cut to CODES_SEND, bad ones left out.
+local function codesText(codes)
+	local out = {}
+	if type(codes) == "string" then
+		for c in codes:gmatch("%w%w") do out[#out + 1] = c end
+	elseif type(codes) == "table" then
+		for _, c in ipairs(codes) do out[#out + 1] = c end
+	end
+	local good = {}
+	for _, c in ipairs(out) do
+		if type(c) == "string" and c:match("^[0-9a-z][0-9a-z]$") then
+			good[#good + 1] = c
+			if #good >= K.CODES_SEND then break end
+		end
+	end
+	return table.concat(good)
+end
+
+-- The codes of a field received, in order, at most CODES_RECV; a field that is not whole pairs of 0-9a-z gives none.
+local function parseCodes(text)
+	local list = {}
+	if type(text) ~= "string" then return list end
+	text = W.Clean(text, 200)
+	if text == "" or #text % 2 ~= 0 or text:find("[^0-9a-z]") then return list end
+	for i = 1, math.min(#text, K.CODES_RECV * 2), 2 do list[#list + 1] = text:sub(i, i + 1) end
+	return list
+end
+
+local function goodName(name)
+	local D = W.Mod("Net.Discovery")
+	return D and D.goodName(name) or nil
+end
+
+local function cleanPlace(text)
+	if type(text) ~= "string" then return "" end
+	return (W.CleanDest(text):gsub("[|;]", ""))
+end
+
+-- One row as the text of a field, or nil, why when it cannot go (a bad name, a state not known, a price out of range).
+-- The age is capped to AGE_MAX; a "g" row carries price 0.
+function Mod.encodeRow(row)
+	if type(row) ~= "table" then return nil, "row" end
+	local name = goodName(row.name)
+	if not name then return nil, "name" end
+	local letter = Mod.letter(row.state)
+	if not letter then return nil, "state" end
+	local price = 0
+	if letter ~= "g" then
+		price = tonumber(row.price)
+		local B = W.Mod("Net.Base")
+		if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE or price > B.NETK.MAX_PRICE then
+			return nil, "price"
+		end
+	end
+	local age = math.min(wholeCopper(row.age), K.AGE_MAX)
+	local mark = (row.mark == 1 or row.mark == true or row.mark == "1") and "1" or "0"
+	return name .. ":" .. letter .. ":" .. string.format("%d", price) .. ":" .. string.format("%d", age) .. ":" .. mark
+end
+
+-- One row field read: { name, key, state (a letter), price, age, mark (1 or 0), index (the place index, or nil) }, or nil,
+-- why. Nothing is trusted: the name must pass the rule for a name to whisper, the price must be in range, the age is capped,
+-- the index is a whole number from 1 to 99.
+function Mod.decodeRow(text)
+	if type(text) ~= "string" or #text > 100 then return nil, "row" end
+	local n, s, p, a, m, ix = text:match("^([^:]*):([^:]*):([^:]*):([^:]*):([^:]*):([^:]*)$")
+	if not n then
+		n, s, p, a, m = text:match("^([^:]*):([^:]*):([^:]*):([^:]*):([^:]*)$")
+		ix = nil
+	end
+	if not n then return nil, "row" end
+	local name = goodName(n)
+	if not name then return nil, "name" end
+	if not (s == "o" or s == "b" or s == "p" or s == "g") then return nil, "state" end
+	if not (p:match("^%d+$") and #p <= 9 and a:match("^%d+$") and #a <= 9) then return nil, "number" end
+	if not (m == "0" or m == "1") then return nil, "mark" end
+	local index
+	if ix then
+		if not (ix:match("^%d+$") and #ix <= 2) then return nil, "index" end
+		index = tonumber(ix)
+		if index < 1 then return nil, "index" end
+	end
+	local price = tonumber(p)
+	if s == "g" then
+		if price ~= 0 then return nil, "price" end
+	elseif price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then
+		return nil, "price"
+	end
+	local key = W.Key(name)
+	if not key then return nil, "name" end
+	return { name = name, key = key, state = s, price = price, age = math.min(tonumber(a), K.AGE_MAX), mark = tonumber(m), index = index }
+end
+
+local function hearsFlag()
+	local B = W.Mod("Net.Beacons")
+	local ok, v = pcall(function() return B.chanFlag() end)
+	return ok and v == "1" and "1" or "0"
+end
+
+-- The fields of one M for W.SendTo(name, "M", unpack(fields)): what is "f", "c", "s" or "d"; rows a list of
+-- { name, place, state, price, age, mark } in the order wanted (each row carries the place it is at: the driver's own
+-- destination); unknownCodes (only for "s") the asker's codes that match none of my rows; place only the place f3 names when no row
+-- is in the message. Several places travel in one message: f3 is their list joined by ";" (at most K.PLACES_BYTES bytes, each
+-- place at most 32; the first spelling met is the one written, places compare by W.NormPlace), and a row ends with ":i", the
+-- index of its place, unless that is the first. Rows are added while the message fits in K.MAX_BYTES, K.MAX_ROWS and f3 fits;
+-- the first row that does not fit ends the message (it waits for the next). A row that cannot be encoded is skipped.
+-- Returns the fields, how many rows went in, and how many entries of rows were used up (taken or skipped), so the caller
+-- can go on from there. nil when what is not one of the four.
+-- The old call shape buildM(what, place, rows, unknownCodes) still works: every row gets that place.
+function Mod.buildM(what, a, b, c)
+	if not (what == "f" or what == "c" or what == "s" or what == "d") then return nil end
+	local rows, unknown, place
+	if type(a) == "table" then
+		rows, unknown, place = a, b, c
+	else
+		place, unknown, rows = a, c, {}
+		for i, r in ipairs(b or {}) do
+			local copy = {}
+			for k, v in pairs(r) do copy[k] = v end
+			copy.place = a
+			rows[i] = copy
+		end
+	end
+	local hears, f4 = hearsFlag(), what == "s" and codesText(unknown) or ""
+	local base = #("M~" .. tostring(W.PROTO)) + 1 + #hears + 1 + #what + 1 + #f4
+	local list, index, f3len, rowsLen = {}, {}, 0, 0
+	local encoded, took, used = {}, 0, 0
+	for _, row in ipairs(rows or {}) do
+		if took >= K.MAX_ROWS then break end
+		local enc = Mod.encodeRow(row)
+		if enc then
+			local p = cleanPlace(type(row) == "table" and row.place or "")
+			local np = W.NormPlace(p)
+			local at = index[np]
+			local newF3 = f3len
+			if not at then newF3 = f3len + (#list > 0 and 1 or 0) + #p end
+			if newF3 > K.PLACES_BYTES then break end
+			local suffix = ((at or #list + 1) > 1) and (":" .. (at or #list + 1)) or ""
+			if base + 1 + newF3 + rowsLen + 1 + #enc + #suffix > K.MAX_BYTES then break end
+			if not at then
+				list[#list + 1] = p
+				index[np] = #list
+				f3len = newF3
+			end
+			encoded[#encoded + 1] = enc .. suffix
+			rowsLen = rowsLen + 1 + #enc + #suffix
+			took = took + 1
+		end
+		used = used + 1
+	end
+	if #list == 0 then list[1] = cleanPlace(place) end
+	local fields = { hears, what, table.concat(list, ";"), f4 }
+	for _, e in ipairs(encoded) do fields[#fields + 1] = e end
+	return fields, took, used
+end
+
+-- The places of an f3, cleaned (";" on the wire; a hand-built message may use "|" too); an empty field is one empty place.
+local function splitPlaces(text)
+	local out, from = {}, 1
+	while true do
+		local s = text:find("[;|]", from)
+		if not s then
+			out[#out + 1] = cleanPlace(text:sub(from))
+			return out
+		end
+		out[#out + 1] = cleanPlace(text:sub(from, s - 1))
+		from = s + 1
+	end
+end
+
+-- An M read (the fields W.Decode gave): { hears (bool), what, place (the first place), places = { every place of f3 },
+-- unknown = { codes }, rows = { rows, each with its place }, bad = n (rows dropped) }, or nil, why for an unknown what, a
+-- places field over K.PLACES_BYTES, or more than K.MAX_ROWS rows (the whole message is dropped). A row whose index points at
+-- no place is bad.
+function Mod.parseM(fields)
+	if type(fields) ~= "table" then return nil, "fields" end
+	local what = type(fields[2]) == "string" and W.Clean(fields[2], 4) or ""
+	if not (what == "f" or what == "c" or what == "s" or what == "d") then return nil, "what" end
+	if #fields - 4 > K.MAX_ROWS then return nil, "rows" end
+	local raw = type(fields[3]) == "string" and fields[3] or ""
+	if #raw > K.PLACES_BYTES then return nil, "places" end
+	local places = splitPlaces(raw)
+	local m = { hears = fields[1] == "1", what = what, place = places[1], places = places, rows = {}, bad = 0,
+		unknown = what == "s" and parseCodes(fields[4]) or {} }
+	local seen = {}
+	for i = 5, #fields do
+		local row = Mod.decodeRow(fields[i])
+		local p = row and places[row.index or 1]
+		if row and p and not seen[row.key] then
+			seen[row.key] = true
+			row.place = p
+			m.rows[#m.rows + 1] = row
+		else
+			m.bad = m.bad + 1
+		end
+	end
+	return m
+end
+
+-- The three extra fields of a Q (4, 5, 6): the place, what is asked ("l", "s", "d"), and the codes the asker holds (a list
+-- of codes or a text of them). nil for anything else asked.
+function Mod.qFields(place, ask, codes)
+	if not (ask == "l" or ask == "s" or ask == "d") then return nil end
+	return { cleanPlace(place), ask, codesText(codes) }
+end
+
+-- The extra fields of a Q read: { place, ask, codes = set, list = { codes } }, or nil for today's question (field 5 absent
+-- or anything but l, s, d).
+function Mod.parseQ(fields)
+	if type(fields) ~= "table" then return nil end
+	local ask = type(fields[5]) == "string" and W.Clean(fields[5], 4) or ""
+	if not (ask == "l" or ask == "s" or ask == "d") then return nil end
+	local list = parseCodes(fields[6])
+	local set = {}
+	for _, c in ipairs(list) do set[c] = true end
+	return { place = cleanPlace(fields[4]), ask = ask, codes = set, list = list }
+end
+
+---------------------------------------------------------------------------
+-- State (nothing is saved, nothing is shown)
+---------------------------------------------------------------------------
+
+local S = {
+	subs = {}, nSubs = 0,  -- key -> { key, name, addr, place ("" = all my ring), codes (set), at, owed = { key -> row }, pending }
+	last = nil,            -- key -> { name, state, price, place }: my ring's rows as last seen (kept only while somebody is subscribed)
+	asked = {},            -- key -> { what, at }: a question of mine that an M may answer
+	second = {},           -- key -> when I last gave her a second opinion
+	gap = {},              -- key -> when I last answered her list, renewal or second opinion question
+	prov = {}, nProv = 0,  -- key -> { key, name, place, state (letter), price, age, at, from, checked }: pulled rows, not first-hand
+	n = 0,                 -- the order owed rows were noted in
+	stats = { f = 0, c = 0, s = 0, d = 0, rows = 0, malformed = 0, ignored = 0, pulled = 0, errors = 0 },
+	lastError = nil,
+}
+
+local function B() return W.Mod("Net.Base") end
+local function now() return B().now() end
+local function rings() return W.Mod("Net.Rings") end
+local function myKey() return B().myKey() end
+local function openDriver() return W.BeaconFor and W.BeaconFor(nil) or nil end
+
+local function hidden(key)
+	return W.IsHidden and W.IsHidden(key) or false
+end
+
+-- A rider who booked: a ride with me (R, or accepted, or a booked notice B), as Net.Beacons judges it, without its side effect.
+local function hasBooked(key)
+	local b = B()
+	local at = b.fb.booked[key]
+	if at and now() - at < b.NETK.BOOKED_FOR then return true end
+	for _, r in ipairs(W.incoming or {}) do
+		if r.buyerKey == key and r.state == "accepted" then return true end
+	end
+	return false
+end
+
+local function trustCall(name, ...)
+	local tr = W.Mod("Net.RingTrust")
+	if tr and type(tr[name]) == "function" then return tr[name](...) end
+	return nil
+end
+
+local function malformed(key)
+	S.stats.malformed = S.stats.malformed + 1
+	local g = W.Mod("Net.RingGuard")
+	if g and type(g.malformed) == "function" then g.malformed(key, "M") end
+	trustCall("malformed", key)
+end
+
+-- Stages one whisper through the budget (key gets a suffix so a list never replaces the ring upkeep's own message to the
+-- same player); direct only while the budget is not there.
+local function stage(class, key, suffix, addr, kind, argsFn, done)
+	local rb = W.Mod("Net.RingBudget")
+	if rb and type(rb.offer) == "function" then
+		return rb.offer(class, key .. suffix, addr, kind, argsFn, done) ~= false
+	end
+	local args = argsFn()
+	if args == nil then
+		if done then done("cancelled") end
+		return false
+	end
+	local sent = W.SendTo(addr, kind, unpack(args, 1, table.maxn(args))) ~= false
+	if done then done(sent and "sent" or "refused") end
+	return sent
+end
+
+---------------------------------------------------------------------------
+-- Rows I can give
+---------------------------------------------------------------------------
+
+-- Two places are the same place when W.NormPlace says so (the one rule of this module); an empty place is no place.
+local function same(a, b)
+	local na = W.NormPlace(a)
+	return na ~= "" and na == W.NormPlace(b)
+end
+
+local function sortRows(rows)
+	table.sort(rows, function(a, b)
+		if a.mark ~= b.mark then return a.mark > b.mark end
+		if a.age ~= b.age then return a.age < b.age end
+		return a.key < b.key
+	end)
+	return rows
+end
+
+local function ageOf(t, at)
+	return math.min(K.AGE_MAX, math.max(0, math.floor(t - (at or t))))
+end
+
+local function rowCode(r)
+	return Mod.code(r.key, r.state, r.price, r.place)
+end
+
+-- Two place filters ("" = every place) are the same when W.NormPlace says so.
+local function sameFilter(a, b)
+	return W.NormPlace(a or "") == W.NormPlace(b or "")
+end
+
+-- The rows of my ring (first-hand: mark 1) at place p ("" = all), without the asker.
+local function ringRows(p, except)
+	local t, out = now(), {}
+	for _, m in ipairs(rings().members()) do
+		if m.key ~= except and not hidden(m.key) and (p == "" or same(m.place, p)) then
+			out[#out + 1] = { name = m.name, key = m.key, state = m.state, price = m.price, place = m.place, age = ageOf(t, m.at), mark = 1 }
+		end
+	end
+	return out
+end
+
+-- A provisional row that is still worth giving: not bounced since (my own whisper to her failed), not first-hand now.
+local function liveProv(key, r)
+	local off = B().fb.offlineUntil[key]
+	return not W.drivers[key] and not (off and now() < off)
+end
+
+-- Every row I hold for place p ("" = all): first-hand ones (mark 1: a driver's own D), and with withProv the provisional
+-- ones (mark 0) of drivers I do not hold first-hand.
+local function heldRows(p, except, withProv)
+	local t, me, out = now(), myKey(), {}
+	for key, d in pairs(W.drivers) do
+		if key ~= me and key ~= except and d.heard and not d.told and not hidden(key) and (p == "" or same(d.dest, p)) then -- (a told row is hearsay: never passed on)
+			out[#out + 1] = { name = d.name, key = key, state = d.state, price = d.price, place = d.dest, age = ageOf(t, d.heard), mark = 1 }
+		end
+	end
+	if withProv then
+		for key, r in pairs(S.prov) do
+			if key ~= except and liveProv(key, r) and (p == "" or (r.place ~= "" and same(r.place, p))) then
+				out[#out + 1] = { name = r.name, key = key, state = r.state, price = r.price, place = r.place, age = ageOf(t, t - (r.age + (t - r.at))), mark = 0 }
+			end
+		end
+	end
+	return sortRows(out)
+end
+
+-- The row of a driver as I hold it now (nil when I hold none): first-hand from her own D, else (unless firstHandOnly) the
+-- provisional row.
+local function currentRow(key, firstHandOnly)
+	local t = now()
+	local d = W.drivers[key]
+	if d and d.heard and not d.told and not hidden(key) then -- (a told row is hearsay: it is never given on as this client's own word)
+		return { name = d.name, key = key, state = d.state, price = d.price, place = d.dest, age = ageOf(t, d.heard), mark = 1 }
+	end
+	local r = S.prov[key]
+	if not firstHandOnly and r and liveProv(key, r) then
+		return { name = r.name, key = key, state = r.state, price = r.price, place = r.place, age = ageOf(t, t - (r.age + (t - r.at))), mark = 0 }
+	end
+	return nil
+end
+
+local function lacking(rows, codes, held)
+	local out = {}
+	for _, r in ipairs(rows) do
+		local code, h = rowCode(r), held and held[r.key]
+		if not (codes[code] or (h and h.code == code)) then out[#out + 1] = r end
+	end
+	return out
+end
+
+-- What I owe a subscriber is KEYS: { n (the order noted), name, place, gone }. The row itself is built from what I hold when
+-- its message is built, so an old price never follows a new one. An entry already owed stays unless it is newer news.
+-- code: the check code of the row as it was when noted (what a rider who heard her elsewhere may hold), so a g row can go to a
+-- rider whose codes show it.
+local function oweKey(sub, key, name, place, gone, code)
+	S.n = S.n + 1
+	sub.owed[key] = { n = S.n, name = name, place = place or "", gone = gone and true or false, at = now(), code = code }
+end
+
+local function oweRows(sub, rows)
+	for _, r in ipairs(rows) do
+		if r.key ~= sub.key and not sub.owed[r.key] then oweKey(sub, r.key, r.name, r.place, r.state == "g", rowCode(r)) end
+	end
+end
+
+-- Whether she holds this row already: what I told her of this driver (sub.held[key] = { code, place }), else her last codes.
+local function hasRow(sub, row)
+	local code, h = rowCode(row), sub.held[row.key]
+	if h and not h.gone then return h.code == code end
+	return sub.codes ~= nil and sub.codes[code] == true
+end
+
+-- Notes what a message told her: a row she holds now (its code and place), a g row she does not.
+-- A g row leaves a note of what she held (gone = true) while her codes still show it, so a lost g is told again.
+-- It is noted when the message is BUILT, not when the send worked (the budget and the outbox give no word back); the time is
+-- kept (at) so a row her full codes leave out is trusted only for one renewal, which bounds what a lost whisper can cost.
+local function noteHeld(sub, r)
+	local h = sub.held[r.key]
+	if r.state ~= "g" then
+		sub.told[r.key] = rowCode(r) -- the version told (a row that has changed since is news again)
+		sub.held[r.key] = { code = rowCode(r), place = r.place or "", at = now() }
+	elseif h then
+		sub.held[r.key] = { code = h.code, place = h.place, gone = true, at = now() }
+	end
+end
+
+-- Stages the rows as M of kind what, up to msgs messages of up to 6 rows of any places (f3 lists the places). The rows are
+-- looked up again when each message is built: a driver gone since is left out. opts: unknown (codes, only for "s"), place
+-- (f3 when no row is in the message), firstHand (only rows I heard myself), sub (her sent codes are noted), overflow(rows)
+-- (what is left after the last message).
+local function offerRows(class, key, addr, what, rows, msgs, opts)
+	opts = opts or {}
+	local queue, unknown = {}, opts.unknown
+	for i, r in ipairs(rows) do queue[i] = r end
+	local fn
+	fn = function()
+		if not Mod.on() or not openDriver() then return nil end
+		while true do
+			local fresh = {}
+			for _, r in ipairs(queue) do
+				if r.state == "g" then fresh[#fresh + 1] = r -- a gone row (told as it was last known)
+				else
+					local cur = currentRow(r.key, opts.firstHand)
+					if cur then fresh[#fresh + 1] = cur end
+				end
+			end
+			queue = fresh
+			if #queue == 0 and not (unknown and #unknown > 0) then return nil end
+			local fields, took, used = Mod.buildM(what, queue, unknown, opts.place)
+			if not fields then return nil end
+			for i = 1, used do
+				local r = table.remove(queue, 1)
+				if opts.sub and i <= used and S.subs[opts.sub.key] == opts.sub then noteHeld(opts.sub, r) end
+			end
+			if took > 0 or (unknown and #unknown > 0) then
+				S.stats[what] = S.stats[what] + 1
+				S.stats.rows = S.stats.rows + took
+				msgs, unknown = msgs - 1, nil
+				if #queue > 0 then
+					if msgs > 0 then stage(class, key, ":m", addr, "M", fn)
+					elseif opts.overflow then opts.overflow(queue) end
+				end
+				return fields
+			end
+			if used == 0 then return nil end
+		end
+	end
+	return stage(class, key, ":m", addr, "M", fn)
+end
+
+local function stageNames(key, addr, names)
+	if #names == 0 then return false end
+	return stage("answer", key, ":k", addr, "K", function()
+		if not Mod.on() or not openDriver() then return nil end
+		local out = {}
+		for i, n in ipairs(names) do out[i] = n end
+		return out
+	end)
+end
+
+-- Up to NAMES_MAX names of rows (freshest first) as a K carries them.
+local function namesOf(rows)
+	local out = {}
+	for _, r in ipairs(rows) do
+		if r.mark == 1 and goodName(r.name) then
+			out[#out + 1] = goodName(r.name)
+			if #out >= K.NAMES_MAX then break end
+		end
+	end
+	return out
+end
+
+---------------------------------------------------------------------------
+-- The lighthouse (an open driver gives her ring's list)
+---------------------------------------------------------------------------
+
+-- The place filter my ring answers for the place p asked ("" = all my ring's rows), or nil when p is another place
+-- than the place my ring is.
+local function filterFor(p)
+	if p == "" then return "" end
+	local rp = rings().place()
+	if rp == nil then return p end
+	if same(rp, p) then return "" end
+	return nil
+end
+
+local function dropSub(key)
+	if S.subs[key] then
+		S.subs[key] = nil
+		S.nSubs = S.nSubs - 1
+		if S.nSubs <= 0 then S.nSubs, S.last = 0, nil end
+	end
+end
+
+local function snapshot()
+	local last = {}
+	for _, m in ipairs(rings().members()) do
+		last[m.key] = { name = m.name, state = m.state, price = m.price, place = m.place, at = m.at }
+	end
+	return last
+end
+
+local function lighthouse(addr, name, key, q, t)
+	if hasBooked(key) then dropSub(key) return end
+	local filter = filterFor(q.place)
+	local sub = S.subs[key]
+	local gapAt = S.gap[key]
+	if gapAt and t - gapAt < K.LIST_GAP then
+		-- asked again too soon: the question only refreshes her subscription and her codes
+		if sub and sameFilter(filter, sub.place) then sub.at, sub.codes, sub.pending = t, q.codes, false end
+		return sub == nil and "turned away" or nil
+	end
+	S.gap[key] = t
+	if filter == nil then
+		-- another place than my ring: drivers I heard first-hand there, if any (no subscription)
+		dropSub(key)
+		stageNames(key, addr, namesOf(heldRows(q.place, key, false)))
+		return "turned away"
+	end
+	if not sub and S.nSubs >= K.SUBS_MAX then
+		stageNames(key, addr, namesOf(sortRows(ringRows(filter, key))))
+		return "turned away"
+	end
+	local first = sub == nil
+	if first then
+		sub = { key = key, owed = {}, held = {}, told = {} }
+		S.subs[key] = sub
+		S.nSubs = S.nSubs + 1
+		S.last = S.last or snapshot()
+	end
+	if not sameFilter(sub.place, filter) then sub.owed, sub.held, sub.told = {}, {}, {} end
+	if #q.list == 0 then sub.told = {} end -- she holds nothing: every row is new to her again
+	for k, e in pairs(sub.owed) do
+		if not e.gone then sub.owed[k] = nil end -- what she lacks goes in this answer
+	end
+	-- what I told her stays known across renewals while her codes still show it. A full field of codes (30) covers only her
+	-- freshest rows, so a row I told her that it leaves out is trusted only if I told her since her previous renewal (her codes
+	-- may not hold it yet); otherwise she may have lost it, and it is sent again. An EMPTY field always means "I hold nothing
+	-- from you": what I noted is forgotten and everything is sent.
+	local full = #q.list >= K.CODES_SEND
+	local prev = sub.at or 0
+	local held = {}
+	if #q.list > 0 then
+		for k, h in pairs(sub.held) do
+			if q.codes[h.code] or (full and not h.gone and (h.at or 0) >= prev) then held[k] = h end
+		end
+	end
+	sub.name, sub.addr, sub.place, sub.codes, sub.held, sub.at, sub.pending = name, addr, filter, q.codes, held, t, false
+	local rows = ringRows(filter, key)
+	-- (what she asked for decides the extra rows: a place ring answers a rider of its own place with filter "", but the pulled
+	-- rows of other places are not hers; a rider of everything gets the first-hand rows of other places too once my ring has
+	-- narrowed to my place and so leaves them out)
+	local narrowed, inRing = rings().place() ~= nil, {}
+	for _, r in ipairs(rows) do inRing[r.key] = true end
+	for _, r in ipairs(heldRows(q.place, key, true)) do
+		if (r.mark == 0 or (narrowed and q.place == "")) and not inRing[r.key] then rows[#rows + 1] = r end
+	end
+	rows = lacking(rows, q.codes, held)
+	-- a row she holds that is no longer in her place (the driver left, or moved to another place) is told as gone
+	for k, h in pairs(held) do
+		local cur = currentRow(k, false)
+		if not cur or (filter ~= "" and not same(cur.place, filter)) then
+			rows[#rows + 1] = { name = (cur and cur.name) or (W.drivers[k] and W.drivers[k].name) or k, key = k, state = "g", price = 0, place = h.place, age = 0, mark = 1 }
+		end
+	end
+	rows = sortRows(rows)
+	-- order of the answer: g rows, then rows she was told that have changed since (she may act on an old price), then rows I
+	-- never told her, then rows I told her in this very version (she may hold them beyond her 30 codes, or have lost them): those
+	-- last, so that they cannot keep the missing ones out of an answer of two messages for good
+	do
+		local news, fresh, again = {}, {}, {}
+		for _, r in ipairs(rows) do
+			local was = r.state ~= "g" and sub.told[r.key]
+			if not was then fresh[#fresh + 1] = r
+			elseif was ~= rowCode(r) then news[#news + 1] = r
+			else again[#again + 1] = r end
+		end
+		-- (a g row has no told version: it sits in fresh, and is put in front of everything below)
+		local out = {}
+		for _, r in ipairs(rows) do if r.state == "g" then out[#out + 1] = r end end
+		for _, r in ipairs(news) do out[#out + 1] = r end
+		for _, r in ipairs(fresh) do if r.state ~= "g" then out[#out + 1] = r end end
+		for _, r in ipairs(again) do out[#out + 1] = r end
+		rows = out
+	end
+	if #rows > 0 then
+		-- two messages now, whatever the places; every other row she lacks is owed to her and follows in her turns
+		offerRows("answer", key, addr, first and "f" or "c", rows, K.FIRST_MESSAGES, { sub = sub, overflow = function(left)
+			if S.subs[key] == sub then oweRows(sub, left) end
+		end })
+	elseif first then
+		-- subscribed and nothing to send: an empty f says so. Without it her home could not tell "you are served" from a full
+		-- or wrong-place lighthouse, who answers with her D alone. (A renewal with nothing new sends nothing.)
+		stage("answer", key, ":m", addr, "M", function()
+			if S.subs[key] ~= sub or not Mod.on() or not openDriver() then return nil end
+			S.stats.f = S.stats.f + 1
+			return (Mod.buildM("f", {}, nil, q.place))
+		end)
+	end
+end
+
+local function secondOpinion(addr, key, q, t)
+	local at = S.second[key]
+	if at and t - at < K.SECOND_GAP then return end
+	if S.gap[key] and t - S.gap[key] < K.LIST_GAP then return end
+	S.second[key], S.gap[key] = t, t
+	local mine = heldRows(q.place, key, true)
+	local have = {}
+	for _, r in ipairs(mine) do have[rowCode(r)] = true end
+	local unknown = {}
+	for _, c in ipairs(q.list) do
+		if not have[c] then unknown[#unknown + 1] = c end
+	end
+	local rows = lacking(mine, q.codes)
+	if #rows > 0 or #unknown > 0 then
+		offerRows("answer", key, addr, "s", rows, q.place == "" and 2 or 1, { unknown = unknown, place = q.place })
+	end
+end
+
+local function driverCheck(addr, key, q)
+	if not rings().isMember(key) then return end
+	local rows = {}
+	for _, r in ipairs(heldRows(q.place, key, false)) do
+		if r.mark == 1 then rows[#rows + 1] = r end
+	end
+	rows = lacking(rows, q.codes)
+	if #rows > 0 then offerRows("answer", key, addr, "d", rows, 1, { place = q.place, firstHand = true }) end
+end
+
+-- Hook (Net.Inbox, a whispered Q after today's handling): a Q with field 5 asks for a list, a second opinion or a check.
+function Mod.asked(addr, name, key, fields)
+	if not Mod.ensure() then return end
+	local ok, err = pcall(function()
+		local q = Mod.parseQ(fields)
+		if not q or key == myKey() or not openDriver() then return end
+		local t = now()
+		-- (a rider turned away and a driver's check are not riders for the plain pushes of my D: today's handler has just enrolled her)
+		if q.ask == "l" then
+			if lighthouse(addr, name, key, q, t) == "turned away" then B().fb.riders[key] = nil end
+		elseif q.ask == "s" then secondOpinion(addr, key, q, t)
+		else
+			B().fb.riders[key] = nil
+			driverCheck(addr, key, q)
+		end
+	end)
+	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
+end
+
+-- A row of my ring changed first-hand: each subscriber of its place is owed it (the latest state per driver wins).
+local function owe(key, name, place, gone, code)
+	for _, sub in pairs(S.subs) do
+		if sub.key ~= key and (sub.place == "" or same(place, sub.place)) then oweKey(sub, key, name, place, gone, code) end
+	end
+end
+
+local function detect()
+	local cur = snapshot()
+	local last = S.last
+	S.last = cur
+	if not last then return end
+	for key, m in pairs(cur) do
+		local was = last[key]
+		if not was or was.state ~= m.state or was.price ~= m.price or was.place ~= m.place then
+			if was and was.place ~= m.place then owe(key, was.name, was.place, true, Mod.code(key, was.state, was.price, was.place)) end
+			owe(key, m.name, m.place, false, Mod.code(key, m.state, m.price, m.place))
+		end
+	end
+	for key, was in pairs(last) do
+		if not cur[key] then owe(key, was.name, was.place, true, Mod.code(key, was.state, was.price, was.place)) end
+	end
+end
+
+-- The owed keys of one subscriber go in one offer: when it is handed over the rows are built from what I hold then, in the
+-- order noted; a driver gone since (and not told as gone), or whose row she has already, is left out. What does not fit
+-- (6 rows, 250 bytes) stays owed for her next turn.
+local function pushOwed(sub)
+	local onlyGone = true
+	for _, e in pairs(sub.owed) do
+		if not e.gone then onlyGone = false end
+	end
+	sub.pending, sub.pendingAt = true, now()
+	local ok = stage(onlyGone and "close" or "push", sub.key, ":m", sub.addr, "M", function()
+		sub.pending = false
+		if S.subs[sub.key] ~= sub or not Mod.on() or not openDriver() or hasBooked(sub.key) then return nil end
+		local keys, t = {}, now()
+		for key, e in pairs(sub.owed) do keys[#keys + 1] = key end
+		table.sort(keys, function(a, b) return sub.owed[a].n < sub.owed[b].n end)
+		local list = {}
+		for _, key in ipairs(keys) do
+			local e, row = sub.owed[key], currentRow(key, false)
+			local away = row and sub.place ~= "" and not same(row.place, sub.place) -- she left this subscriber's place
+			if row and not away then
+				if hasRow(sub, row) then sub.owed[key] = nil else list[#list + 1] = row end
+			elseif e.gone or away then
+				-- told as gone at the place I told her about, and only to one I told or whose codes show the old row
+				-- (a closed driver as well as a move: the same condition)
+				local h = sub.held[key]
+				if h or (e.code and sub.codes and sub.codes[e.code]) then
+					list[#list + 1] = { name = e.name, key = key, state = "g", price = 0, place = (h and h.place) or e.place, age = ageOf(t, e.at), mark = 1 }
+				else
+					sub.owed[key] = nil
+				end
+			else
+				sub.owed[key] = nil
+			end
+		end
+		local fields, took, used = Mod.buildM("c", list)
+		for i = 1, used do
+			sub.owed[list[i].key] = nil
+			noteHeld(sub, list[i])
+		end
+		if not fields or took == 0 then return nil end
+		S.stats.c = S.stats.c + 1
+		S.stats.rows = S.stats.rows + took
+		return fields
+	end)
+	if not ok then sub.pending = false end
+end
+
+---------------------------------------------------------------------------
+-- The driver-to-driver pull (what I do with the rows another driver gave me)
+---------------------------------------------------------------------------
+
+local function dropProv(key)
+	if S.prov[key] then
+		S.prov[key] = nil
+		S.nProv = S.nProv - 1
+	end
+end
+
+local function addProv(from, r, place, t)
+	local function countFor(who)
+		local n = 0
+		for _, o in pairs(S.prov) do
+			local also = false
+			for _, k in ipairs(o.also) do
+				if k == who then also = true end
+			end
+			if o.from == who or also then n = n + 1 end
+		end
+		return n
+	end
+	local p = S.prov[r.key]
+	if p then
+		-- the first informant's word stays; a later one is only recorded (at most 3), and the row counts for her too
+		local seen = p.from == from
+		for _, k in ipairs(p.also) do
+			if k == from then seen = true end
+		end
+		if not seen and #p.also < 3 and countFor(from) < K.PROV_PER_SENDER then p.also[#p.also + 1] = from end
+		return
+	end
+	if S.nProv >= K.PROV_MAX or hidden(r.key) then return end
+	local off = B().fb.offlineUntil[r.key]
+	if off and t < off then return end
+	if countFor(from) >= K.PROV_PER_SENDER then return end
+	if trustCall("provisional", from, r) == false then return end
+	S.prov[r.key] = { key = r.key, name = r.name, place = place or "", state = r.state, price = r.price, age = r.age, at = t, from = from, also = {}, checked = false }
+	S.nProv = S.nProv + 1
+	S.stats.pulled = S.stats.pulled + 1
+end
+
+local function pull(from, m, t)
+	local me = myKey()
+	for _, r in ipairs(m.rows) do
+		if r.mark ~= 1 then
+			malformed(from) -- a driver passes on only what she heard herself
+		elseif r.key ~= me and r.key ~= from then
+			local held = W.drivers[r.key] or (W.hiddenDrivers and W.hiddenDrivers[r.key])
+			if held then
+				if r.state == "g" then trustCall("goneSaid", from, r.key) end
+			elseif r.state ~= "g" then
+				addProv(from, r, r.place or m.place, t)
+			end
+		end
+	end
+end
+
+-- The handler of the kind M: addr, name, key, fields, chan, viaComm, proto (Net.Inbox, whisper only).
+function Mod.heard(addr, name, key, fields, chan)
+	if not Mod.on() or chan ~= "WHISPER" then return end
+	local ok, err = pcall(function()
+		local m = Mod.parseM(fields)
+		if not m or m.bad > 0 then malformed(key) end
+		if not m then return end
+		local t = now()
+		if m.what == "d" then
+			local a = S.asked[key]
+			if not (a and a.what == "d" and t - a.at <= K.ASKED_KEEP and openDriver() and rings().isMember(key)) then
+				S.stats.ignored = S.stats.ignored + 1
+				return
+			end
+			S.asked[key] = nil
+			pull(key, m, t)
+		else
+			-- f, c and s are for riders: the rider side takes them (when it is there and asked for them)
+			local rr = W.Mod("Net.RingRider")
+			if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
+			else S.stats.ignored = S.stats.ignored + 1 end
+		end
+	end)
+	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
+end
+
+-- The three extra fields of the ring check's Q: my ring's place, "d" and the codes of the rows I hold of my ring (the
+-- freshest first); nil while the lists are off or I am not an open driver.
+function Mod.checkFields()
+	if not Mod.ensure() or not openDriver() then return nil end
+	local rows = ringRows("", nil)
+	for _, r in ipairs(heldRows("", nil, true)) do
+		if r.mark == 0 then rows[#rows + 1] = r end
+	end
+	table.sort(rows, function(a, b)
+		if a.age ~= b.age then return a.age < b.age end
+		return a.key < b.key
+	end)
+	return Mod.qFields(rings().place() or "", "d", Mod.codesOf(rows))
+end
+
+-- The fields of the ring check's Q (called by Net.Rings when it sends the check to key): today's fields (args), and the
+-- three above after them when the lists are on.
+function Mod.checkQ(args, key)
+	local f = Mod.checkFields()
+	if not f then return args end
+	local out = {}
+	for i, v in ipairs(args) do out[i] = v end
+	while #out < 3 do out[#out + 1] = "" end
+	for _, v in ipairs(f) do out[#out + 1] = v end
+	if key then S.asked[key] = { what = "d", at = now() } end
+	return out
+end
+
+-- The ring check's slot (called by Net.Rings before it picks a member): the oldest provisional row that is old enough is
+-- asked by a plain Q of my own. True when the slot was used.
+function Mod.provSlot(t)
+	if not Mod.on() or S.nProv == 0 or not openDriver() then return false end
+	if S.provSkip then
+		S.provSkip = false -- the slot after a provisional check is a member's
+		return false
+	end
+	t = t or now()
+	local b = B()
+	local fb, NETK = b.fb, b.NETK
+	local best
+	for key, p in pairs(S.prov) do
+		local q = fb.qAt[key]
+		if not p.checked and not p.waiting and t - p.at >= K.PROV_CHECK_AFTER and (not q or t - q >= NETK.Q_GAP)
+			and (not best or p.at < best.at or (p.at == best.at and key < best.key)) then
+			best = p
+		end
+	end
+	if not best then return false end
+	local D = W.Mod("Net.Discovery")
+	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
+	-- the row counts as checked only when the outbox really sent the whisper (its done function says so); any other outcome
+	-- (replaced by an answer to the same key, dropped, refused, cancelled) puts the row back to be checked later: an unsent
+	-- whisper is no check and its silence is no strike
+	best.waiting, S.provSkip = true, true
+	local prevAt, prevAddr = fb.qAt[best.key], fb.qAddr[best.key]
+	local undone = false
+	local function undo() -- nothing went out: the booking is given back, so the row is asked at the next free slot
+		if undone then return end
+		undone = true
+		if fb.qAt[best.key] == t then fb.qAt[best.key], fb.qAddr[best.key] = prevAt, prevAddr end
+		for i = #fb.qSent, 1, -1 do
+			if fb.qSent[i] == t then table.remove(fb.qSent, i) break end
+		end
+	end
+	fb.qAt[best.key], fb.qAddr[best.key] = t, best.name
+	fb.qSent[#fb.qSent + 1] = t
+	local row = best
+	local staged = stage("check", best.key, "", best.name, "Q", function() return rings().qArgs() end, function(outcome)
+		row.waiting = nil
+		if outcome == "sent" then
+			row.checked = true
+		else
+			undo()
+		end
+	end)
+	if not staged then row.waiting = nil undo() end
+	return true
+end
+
+---------------------------------------------------------------------------
+-- The clock and the API
+---------------------------------------------------------------------------
+
+local function step()
+	local t = now()
+	local driving = openDriver()
+	if not driving then
+		if S.nSubs > 0 then S.subs, S.nSubs, S.last = {}, 0, nil end
+		if S.nProv > 0 then S.prov, S.nProv = {}, 0 end
+		S.asked = next(S.asked) and {} or S.asked
+		return
+	end
+	for key, sub in pairs(S.subs) do
+		if t - sub.at > K.SUB_KEEP or hasBooked(key) then dropSub(key) end
+	end
+	if S.nSubs > 0 then
+		detect()
+		for _, sub in pairs(S.subs) do
+			if sub.pending and t - (sub.pendingAt or t) >= K.PENDING_RETRY then sub.pending = false end
+			if not sub.pending and next(sub.owed) then pushOwed(sub) end
+		end
+	end
+	for key, a in pairs(S.asked) do
+		if t - a.at > K.ASKED_KEEP then S.asked[key] = nil end
+	end
+	for key, at in pairs(S.second) do
+		if t - at > K.SECOND_GAP then S.second[key] = nil end
+	end
+	for key, at in pairs(S.gap) do
+		if t - at >= K.LIST_GAP then S.gap[key] = nil end
+	end
+	if S.nProv > 0 then
+		local fb = B().fb
+		for key, p in pairs(S.prov) do
+			local held = W.drivers[key] or (W.hiddenDrivers and W.hiddenDrivers[key])
+			if held and not held.told then
+				dropProv(key)
+				trustCall("checked", p.from, key, true)
+			else
+				local off = fb.offlineUntil[key]
+				if p.checked and off and t < off then
+					dropProv(key)
+					trustCall("checked", p.from, key, false)
+				elseif t - p.at > K.PROV_LIFE then
+					dropProv(key)
+					if p.checked then trustCall("checked", p.from, key, false) end -- my own whisper got no answer and no bounce
+				end
+			end
+		end
+	end
+end
+
+-- The beacon clock (hook in Net.Beacons tickBeacon, once a second): registers the kind M, then the upkeep of the
+-- subscriptions and of the provisional rows. Nothing while a switch is off.
+function Mod.tick()
+	if not Mod.ensure() then return end
+	local ok, err = pcall(step)
+	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
+	trustCall("tick") -- the trust part's one-second clock (its checks of "she is gone" reports)
+end
+
+-- The trust part distrusts this informant: her provisional rows are dropped (and she is no longer a second informant).
+function Mod.dropFrom(key)
+	for k, p in pairs(S.prov) do
+		if p.from == key then
+			dropProv(k)
+		else
+			for i = #p.also, 1, -1 do
+				if p.also[i] == key then table.remove(p.also, i) end
+			end
+		end
+	end
+end
+
+-- How many riders I serve.
+function Mod.subscribers()
+	return S.nSubs
+end
+
+function Mod.subscribed(key)
+	return S.subs[key] ~= nil
+end
+
+-- The provisional rows (pulled, not first-hand): copies, oldest first.
+function Mod.provisional()
+	local out = {}
+	for _, p in pairs(S.prov) do
+		out[#out + 1] = { key = p.key, name = p.name, place = p.place, state = p.state, price = p.price, age = p.age, at = p.at,
+			from = p.from, also = { unpack(p.also) }, checked = p.checked }
+	end
+	table.sort(out, function(a, b)
+		if a.at ~= b.at then return a.at < b.at end
+		return a.key < b.key
+	end)
+	return out
+end
+
+-- Plain numbers: lists sent by kind, rows sent, subscribers and provisional rows now, malformed seen.
+function Mod.stats()
+	local s = S.stats
+	return { lists = { f = s.f, c = s.c, s = s.s, d = s.d }, sent = s.f + s.c + s.s + s.d, rows = s.rows,
+		subscribers = S.nSubs, provisional = S.nProv, malformed = s.malformed, ignored = s.ignored, pulled = s.pulled,
+		errors = s.errors }
+end

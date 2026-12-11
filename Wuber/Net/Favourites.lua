@@ -76,6 +76,7 @@ local function watchToastsOn()
 end
 
 local function hasOpenAt(wk, skipKey)
+	if W.RINGS_ON then return W.Mod("Net.RingRider").hasOpenAt(wk, skipKey, maxWatchCopper()) end -- rings
 	local cap = maxWatchCopper()
 	for k, d in pairs(W.drivers) do
 		if k ~= skipKey and d and d.state == "open" and not W.IsHidden(k)

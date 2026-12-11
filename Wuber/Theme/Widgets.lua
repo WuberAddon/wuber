@@ -3,7 +3,7 @@
 --   glows, crowns, tier colours.
 -- API: T.PILL_STYLES, T.Press, T.PressDown, T.PressUp, T.Pill, T.MainButton, T.MAIN, T.Chip, T.Badge, T.RoundButton, T.TipShow, T.TipHide, T.TipOwner, T.TipHook, T.Tip, T.RefreshTip, T.SolidTip, T.Toggle, T.Slider,
 --   T.Segmented, T.Bar, T.OuterGlow, T.EdgeGlow, T.StateGlow, T.FxLevel, T.FxFrame, T.Crown, T.DriverBadge, T.BadgeTexture, T.TIER,
---   T.PIONEER, T.PioneerLook, T.PioneerBadge, T.ShowPioneer, T.TIP_W, T.NoGlow
+--   T.PIONEER, T.PioneerLook, T.PioneerTip, T.PioneerLabel, T.PioneerBadge, T.ShowPioneer, T.TIP_W, T.NoGlow
 -- Internals: pillText, Mod.TIP (the tip card's numbers)
 -- Uses: Theme.Tokens
 -- Later: (none)
@@ -1310,9 +1310,37 @@ function T.PioneerLook(nameOrKey)
 	return kind
 end
 
+-- Tooltip line for a Pioneer, including claim number when listed for a driver.
+function T.PioneerTip(nameOrKey, kind)
+	kind = kind or T.PioneerLook(nameOrKey)
+	local spec = kind and T.PIONEER[kind] or nil
+	if not spec then return nil end
+	if kind == "driver" and nameOrKey ~= nil and type(W.PioneerNo) == "function" then
+		local ok, no = pcall(W.PioneerNo, nameOrKey)
+		if ok and type(no) == "number" and no > 0 then
+			return W.Lf("Pioneer Driver No. %d: one of Wuber's first drivers", no)
+		end
+	end
+	return spec.tip
+end
+
+-- Short label for a Pioneer, including claim number when listed for a driver.
+function T.PioneerLabel(nameOrKey, kind)
+	kind = kind or T.PioneerLook(nameOrKey)
+	local spec = kind and T.PIONEER[kind] or nil
+	if not spec then return nil end
+	if kind == "driver" and nameOrKey ~= nil and type(W.PioneerNo) == "function" then
+		local ok, no = pcall(W.PioneerNo, nameOrKey)
+		if ok and type(no) == "number" and no > 0 then
+			return W.Lf("Pioneer Driver No. %d", no)
+		end
+	end
+	return spec.word
+end
+
 -- A Pioneer badge (kind "rider" / "driver") at size: a dark disc, a ring and the Wuber pin in the
 -- kind's colour, with its tooltip. mouse: takes the mouse (its own tooltip; off on rows and pins,
--- whose tooltip has the line). b:SetKind(kind) repaints it.
+-- whose tooltip has the line). b:SetKind(kind, nameOrKey) repaints it.
 function T.PioneerBadge(parent, kind, size, mouse)
 	size = size or 16
 	local f = CreateFrame("Frame", nil, parent)
@@ -1324,12 +1352,14 @@ function T.PioneerBadge(parent, kind, size, mouse)
 	f.ring:SetPoint("CENTER", f, "CENTER")
 	f.icon = T.Icon(f, "pin", math.floor(size * 0.62), "white", "OVERLAY")
 	f.icon:SetPoint("CENTER", f, "CENTER")
-	function f.SetKind(self, k)
+	function f.SetKind(self, k, nameOrKey)
 		local look = T.PIONEER[k] or T.PIONEER.rider
 		self.kind = T.PIONEER[k] and k or "rider"
+		self.pioneerKey = nameOrKey
+		self.pioneerNo = self.kind == "driver" and nameOrKey ~= nil and type(W.PioneerNo) == "function" and W.PioneerNo(nameOrKey) or nil
 		self.ring:SetVertexColor(T.RGB(look.colour))
 		self.icon:SetVertexColor(T.RGB(look.colour))
-		self.tipText = look.tip
+		self.tipText = T.PioneerTip(nameOrKey, self.kind) or look.tip
 	end
 	f:SetKind(kind)
 	f:EnableMouse(mouse == true)
@@ -1338,8 +1368,8 @@ function T.PioneerBadge(parent, kind, size, mouse)
 end
 
 -- Shows the Pioneer badge owner[field] for kind (made on first use, repainted when the kind
--- changes), or hides it (kind nil). Returns the badge when shown. The caller places it.
-function T.ShowPioneer(owner, field, kind, size, parent, mouse)
+-- or player key changes), or hides it (kind nil). Returns the badge when shown. The caller places it.
+function T.ShowPioneer(owner, field, kind, size, parent, mouse, nameOrKey)
 	local b = owner[field]
 	if not T.PIONEER[kind or ""] then
 		if b then b:Hide() end
@@ -1348,8 +1378,12 @@ function T.ShowPioneer(owner, field, kind, size, parent, mouse)
 	if not b then
 		b = T.PioneerBadge(parent or owner, kind, size, mouse)
 		owner[field] = b
-	elseif b.kind ~= kind then
-		b:SetKind(kind)
+		if nameOrKey ~= nil then b:SetKind(kind, nameOrKey) end
+	else
+		local no = kind == "driver" and nameOrKey ~= nil and type(W.PioneerNo) == "function" and W.PioneerNo(nameOrKey) or nil
+		if b.kind ~= kind or b.pioneerKey ~= nameOrKey or b.pioneerNo ~= no then
+			b:SetKind(kind, nameOrKey)
+		end
 	end
 	b:Show()
 	return b

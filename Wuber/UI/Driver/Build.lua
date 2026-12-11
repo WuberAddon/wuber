@@ -1264,7 +1264,7 @@ local function setShown(f, on)
 	if on then f:Show() else f:Hide() end
 end
 
--- (2.6.3, step 08a) Quiet stay card replacing "Waiting for riders" after 10 quiet minutes
+-- (2.6.4, step 02b) Waiting room card while open with an empty queue
 local function drawStayCard(v, y, stayText, tip)
 	local c = v.scroll.content
 	v.empty:Hide()
@@ -1280,7 +1280,7 @@ local function drawStayCard(v, y, stayText, tip)
 		sc.text:SetPoint("TOPLEFT", sc, "TOPLEFT", 14, -12)
 		sc.text:SetPoint("TOPRIGHT", sc, "TOPRIGHT", -14, -12)
 		sc.text:SetWidth(SLOT_W - 28)
-		D.WrapLines(sc.text, 3)
+		D.WrapLines(sc.text, 8)
 		v.stayCard = sc
 	end
 	v.stayCard.text:SetText(stayText)
