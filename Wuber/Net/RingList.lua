@@ -349,33 +349,6 @@ end
 
 -- The extra fields of a Q read: { place, ask, codes = set, list = { codes } }, or nil for today's question (field 5 absent
 -- or anything but l, s, d).
--- True while this rider holds a live list subscription of mine (Net.Beacons: no queue-only pushes to her, K.SUB_NO_QUEUE).
-function Mod.subscribed(key)
-	return K.SUB_NO_QUEUE == true and Mod.on() and S.subs[key] ~= nil
-end
-
--- True when my beacon's signature differs from prevSig only by the queue (nil-masked as Net.Rings does for its pushes).
-function Mod.queueOnly(b, signature, prevSig)
-	if not K.SUB_NO_QUEUE or not Mod.on() or not prevSig or type(b) ~= "table" then return false end
-	local q = b.queue
-	b.queue = nil
-	local ok, s = pcall(signature, b)
-	b.queue = q
-	if not ok then return false end
-	local same = S.lastNoQueue == s
-	S.lastNoQueue = s
-	return same
-end
-
--- True: no K gossip goes back for this whisper (Net.Inbox asks before maybeGossip). A list question (l, s, d) is answered by
--- an M, and an M by nothing: the names a K would carry are the lighthouse's business there.
-function Mod.quietK(kind, fields)
-	if not Mod.on() then return false end
-	if kind == "Q" then return K.LIST_NO_K == true and Mod.parseQ(fields) ~= nil end
-	if kind == "M" then return K.M_NO_K == true end
-	return false
-end
-
 function Mod.parseQ(fields)
 	if type(fields) ~= "table" then return nil end
 	local ask = type(fields[5]) == "string" and W.Clean(fields[5], 4) or ""
@@ -401,6 +374,34 @@ local S = {
 	stats = { f = 0, c = 0, s = 0, d = 0, rows = 0, malformed = 0, ignored = 0, pulled = 0, errors = 0 },
 	lastError = nil,
 }
+
+-- True while this rider holds a live list subscription of mine (Net.Beacons: no queue-only pushes to her, K.SUB_NO_QUEUE).
+function Mod.subNoQueue(key)
+	return K.SUB_NO_QUEUE == true and Mod.on() and S.subs[key] ~= nil
+end
+
+-- True when my beacon's signature differs from prevSig only by the queue (nil-masked as Net.Rings does for its pushes).
+function Mod.queueOnly(b, signature, prevSig)
+	if not K.SUB_NO_QUEUE or not Mod.on() or not prevSig or type(b) ~= "table" then return false end
+	local q = b.queue
+	b.queue = nil
+	local ok, s = pcall(signature, b)
+	b.queue = q
+	if not ok then return false end
+	local same = S.lastNoQueue == s
+	S.lastNoQueue = s
+	return same
+end
+
+-- True: no K gossip goes back for this whisper (Net.Inbox asks before maybeGossip). A list question (l, s, d) is answered by
+-- an M, and an M by nothing: the names a K would carry are the lighthouse's business there.
+function Mod.quietK(kind, fields)
+	if not Mod.on() then return false end
+	if kind == "Q" then return K.LIST_NO_K == true and Mod.parseQ(fields) ~= nil end
+	if kind == "M" then return K.M_NO_K == true end
+	return false
+end
+
 
 local function B() return W.Mod("Net.Base") end
 local function now() return B().now() end

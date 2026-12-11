@@ -43,19 +43,27 @@ local function driverTTL(d)
 	return (d and d.via ~= nil and d.via ~= "CHANNEL") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
 end
 
--- Drops drivers not heard from for 150 s (and 660 s since whisperAt when heard by whisper). Fires "DRIVERS" if any went.
+-- Whether a row is still listed at t: heard within 150 s, or within 660 s since whisperAt when heard by whisper. The one
+-- expiry rule: with the rings switch, the ring (or the rider's list part) may give a row a life of its own first.
+local function lives(d, t)
+	local ttl
+	if W.RINGS_ON then ttl = W.Mod("Net.Rings").ttlOf(d) end -- rings
+	if ttl then return t - (d.heard or 0) <= ttl end
+	return not (t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER))
+end
+
+-- Drops drivers that no longer live (above). Fires "DRIVERS" if any went.
 function W.ExpireDrivers()
-	if W.RINGS_ON then return W.Mod("Net.Rings").expire() end -- rings
 	local t, gone = now(), false
 	for key, d in pairs(W.drivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER) then
+		if not lives(d, t) then
 			W.drivers[key] = nil
 			if W.FindLog then W.FindLog.Dropped(key) end
 			gone = true
 		end
 	end
 	for key, d in pairs(W.hiddenDrivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER) then W.hiddenDrivers[key] = nil end
+		if not lives(d, t) then W.hiddenDrivers[key] = nil end
 	end
 	if gone then W.Fire("DRIVERS") end
 	return gone
@@ -800,11 +808,11 @@ local function tickPush(b)
 	end
 	local sig = signature(b)
 	if not push.online or sig ~= push.sig then
-		-- rings: a change of my queue alone is not pushed to a list subscriber (her renewal's D brings it)
-		local queueOnly = W.RINGS_ON and push.online and W.Mod("Net.RingList").queueOnly(b, signature, push.sig)
+		local queueOnly -- (a change of my queue alone is not pushed to a list subscriber: her renewal's D brings it)
+		if W.RINGS_ON then queueOnly = push.online and W.Mod("Net.RingList").queueOnly(b, signature, push.sig) end -- rings
 		push.online, push.sig = true, sig
 		for key, r in pairs(fb.riders) do
-			if not askerBooked(key) and not (queueOnly and W.Mod("Net.RingList").subscribed(key)) then
+			if not askerBooked(key) and not (queueOnly and W.Mod("Net.RingList").subNoQueue(key)) then
 				local prev = told[key]
 				if not (prev and prev.sig == sig and t - prev.at < NETK.REPLY_QUIET) then
 					if not owed[key] then
