@@ -4238,7 +4238,7 @@ L["%d Pioneer Drivers"] = "개척자 기사 %d명"
 -- [02b] waiting room (translated in 08t)
 L["%d rider looked in the last %d minutes"] = "최근 %2$d분 동안 승객 %1$d명이 찾음"
 L["%d riders looked in the last %d minutes"] = "최근 %2$d분 동안 승객 %1$d명이 찾음"
-L["Tap Advertise above to post in chat."] = "채팅에 올리려면 위의 광고 버튼을 누르세요."
+L["Tap Advertise above to post in chat."] = "채팅에 올리려면 위의 홍보 버튼을 누르세요."
 
 -- TODO (2.6.4 05b, translated in 08t)
 L["Stay a minute for the next portal?"] = "다음 차원문을 위해 잠시 남으시겠어요?"

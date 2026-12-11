@@ -4238,7 +4238,7 @@ L["%d Pioneer Drivers"] = "%d 位先驱司机"
 -- [02b] waiting room (translated in 08t)
 L["%d rider looked in the last %d minutes"] = "过去 %2$d 分钟内有 %1$d 位乘客在找车"
 L["%d riders looked in the last %d minutes"] = "过去 %2$d 分钟内有 %1$d 位乘客在找车"
-L["Tap Advertise above to post in chat."] = "点击上方的“宣传”即可发送到聊天。"
+L["Tap Advertise above to post in chat."] = "点击上方的“发布广告”即可发送到聊天。"
 
 -- TODO (2.6.4 05b, translated in 08t)
 L["Stay a minute for the next portal?"] = "留步一分钟等待下一个传送门吗？"
