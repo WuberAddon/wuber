@@ -3800,7 +3800,7 @@ L["%d Mage delivering"] = "%d mago repartiendo"
 L["%d Mages delivering"] = "%d magos repartiendo"
 
 -- UI/Eats/Console.lua
-L["Sign up as a Mage courier"] = "Apuntarse como repartidor mago"
+-- L["Start delivering"] = "Start delivering"
 L["Delivering: on"] = "Repartiendo: sí"
 L["Delivering: off"] = "Repartiendo: no"
 L["Water ready"] = "Agua lista"
