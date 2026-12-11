@@ -521,15 +521,15 @@ test("rings trust gone: when my own whisper to her bounces she is gone, and the 
 	end
 	for i = 1, 12 do TR2.goneSaid(c2.W.Key(I), c2.W.Key(targets[i])) end
 	ok(TR2.stats().queued <= 8, "at most 8 waiting (" .. TR2.stats().queued .. ")")
-	local first = TR2.stats().checksSent
 	w2:advance(2)
+	local first = TR2.stats().checksSent
 	local sent = {}
 	for i = 1, 40 do
 		w2:advance(1)
 		sent[i] = TR2.stats().checksSent
 	end
 	ok(sent[40] - first >= 2, "the checks do go out (" .. (sent[40] - first) .. " in 40 s)")
-	ok(sent[40] - first <= 11, "but one every few seconds, not at once (" .. (sent[40] - first) .. " in 40 s)")
+	ok(sent[40] - first <= 10, "but one every few seconds, not at once (" .. (sent[40] - first) .. " in 40 s)")
 	T.clean(w2)
 end)
 
@@ -755,6 +755,10 @@ test("rings trust lying home: a home who lists drivers that are not there is fou
 	ok(TR.marked(lhKey), "marked: not asked as home again")
 	ok(Mod.home() ~= lhKey, "she has left the lying home")
 	ok(Mod.home() ~= nil, "and has another home (" .. tostring(Mod.home()) .. ")")
+	-- her unasked list is ignored
+	rM(w, r, LH, "c", { rrow("Fk Newone", "o", 5600) })
+	w:advance(2)
+	eq(listed(r, "Fk Newone"), nil, "her unasked list is ignored: a new invented row from her is not taken")
 	-- she is never asked as home again this session
 	local before = 0
 	for _, q in ipairs(rQs(w, r)) do if q.to == LH and q.ask == "l" then before = before + 1 end end
