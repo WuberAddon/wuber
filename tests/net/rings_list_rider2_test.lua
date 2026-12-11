@@ -733,3 +733,95 @@ test("rings list rider: a place this client cannot validate is kept as received:
 	ok(renew.fields[6]:find(want, 1, true), "the code of the row with its own place is in the field (" .. want .. " in " .. tostring(renew.fields[6]) .. ")")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- The window-opening burst of the 2.6.3 addon, with lists on; a told row's life; the driver's own advert
+---------------------------------------------------------------------------
+
+local function addSeen(w, r, n)
+	local stamp = r.env.time()
+	for i = 1, n do
+		w:addBot(sname(i), { spot = SPOT })
+		r.W.db.seenDrivers[r.W.Key(sname(i))] = { name = sname(i), addr = sname(i), at = stamp - 10 - i, place = SPOT }
+	end
+end
+
+local function clearQs(r)
+	local fb = r.W.Mod("Net.Base").fb
+	for k in pairs(fb.qAt) do fb.qAt[k] = nil end
+	for k in pairs(fb.qSent) do fb.qSent[k] = nil end
+end
+
+test("rings list rider: the window opening, lists on: closing the window ends the home, so the burst goes to every known driver, and the home is found again", function()
+	local w, r = handHome(111, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(2)
+	eq(Mod.home(), r.W.Key(LH), "she has a home with the window open")
+	addSeen(w, r, 20)
+	r.W.UI.Toggle(false)
+	tend(w, r, LH, 130)
+	eq(Mod.home(), nil, "a closed window ends the home: nothing is renewed")
+	clearQs(r)
+	local before = #qsFrom(w, TESTCHAR)
+	r.W.UI.Toggle(true)
+	tend(w, r, LH, 30)
+	local asked = {}
+	local qs = qsFrom(w, TESTCHAR)
+	for i = before + 1, #qs do asked[qs[i].to] = true end
+	for i = 1, 20 do ok(asked[sname(i)], sname(i) .. " is asked in the burst: there is no home at the opening") end
+	eq(Mod.home(), r.W.Key(LH), "and the home is found again")
+	T.clean(w)
+end)
+
+test("rings list rider: the window opening WITHOUT a home (nobody ring-capable): the burst asks every known driver, as the addon builds it", function()
+	local w = T.newWorld({ seed = 112 })
+	local r = listRider(w, {})
+	addSeen(w, r, 20)
+	T.settle(w, 40)
+	clearQs(r)
+	local before = #qsFrom(w, TESTCHAR)
+	r.W.UI.Toggle(true)
+	w:advance(30)
+	local asked, n = {}, 0
+	local qs = qsFrom(w, TESTCHAR)
+	for i = before + 1, #qs do
+		if not asked[qs[i].to] then asked[qs[i].to] = true n = n + 1 end
+	end
+	ok(n >= 20, "all twenty asked within 30 s of the window opening (" .. n .. ")")
+	T.clean(w)
+end)
+
+test("rings list rider: with the lists switch off at run time a told row has a life of 0 (it cannot linger a day)", function()
+	local w, r = handHome(113, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(3)
+	local d = listed(r, "Bea Told")
+	ok(d and d.told, "told")
+	ok(Mod.ttl(d) > 0, "tracked: it lives by the rider's rules")
+	r.W.RINGS_LISTS_ON = false
+	eq(Mod.ttl(d), 0, "lists off: no life")
+	r.W.RINGS_LISTS_ON = true
+	T.clean(w)
+end)
+
+test("rings list rider: a driver's own advert heard in chat replaces the told row: she is asked and answers with her own D", function()
+	local w, r = handHome(114, LH)
+	dFrom(w, r, LH)
+	w:addBot("Bea Told", { spot = SPOT })
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(3)
+	ok(listed(r, "Bea Told") and listed(r, "Bea Told").told, "told")
+	local before = #qsFrom(w, TESTCHAR)
+	r.W.HeardChatLine("[Wuber] Ratchet 60s", "Bea Told", "Trade - City", "Trade")
+	ok(not listed(r, "Bea Told"), "the hearsay row is gone")
+	w:advance(8)
+	local asked = false
+	local qs = qsFrom(w, TESTCHAR)
+	for i = before + 1, #qs do if qs[i].to == "Bea Told" then asked = true end end
+	ok(asked, "the name from the advert is asked (confirmed), as for any driver not listed")
+	T.clean(w)
+end)
