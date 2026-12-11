@@ -761,6 +761,7 @@ function Ctx:relog(gap)
 	w:advance(tonumber(gap) or 5)
 	local o = copy(self.loginOpts)
 	o.saved = saved
+	o.spot = nil
 	self.me = w:addClient(self.name, o)
 	self.W = self.me.W
 	self.logins = (self.logins or 0) + 1
