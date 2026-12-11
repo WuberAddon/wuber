@@ -503,14 +503,16 @@ end
 
 -- What I owe a subscriber is KEYS: { n (the order noted), name, place, gone }. The row itself is built from what I hold when
 -- its message is built, so an old price never follows a new one. An entry already owed stays unless it is newer news.
-local function oweKey(sub, key, name, place, gone)
+-- code: the check code of the row as it was when noted (what a rider who heard her elsewhere may hold), so a g row can go to a
+-- rider whose codes show it.
+local function oweKey(sub, key, name, place, gone, code)
 	S.n = S.n + 1
-	sub.owed[key] = { n = S.n, name = name, place = place or "", gone = gone and true or false, at = now() }
+	sub.owed[key] = { n = S.n, name = name, place = place or "", gone = gone and true or false, at = now(), code = code }
 end
 
 local function oweRows(sub, rows)
 	for _, r in ipairs(rows) do
-		if r.key ~= sub.key and not sub.owed[r.key] then oweKey(sub, r.key, r.name, r.place, r.state == "g") end
+		if r.key ~= sub.key and not sub.owed[r.key] then oweKey(sub, r.key, r.name, r.place, r.state == "g", rowCode(r)) end
 	end
 end
 
@@ -739,9 +741,9 @@ function Mod.asked(addr, name, key, fields)
 end
 
 -- A row of my ring changed first-hand: each subscriber of its place is owed it (the latest state per driver wins).
-local function owe(key, name, place, gone)
+local function owe(key, name, place, gone, code)
 	for _, sub in pairs(S.subs) do
-		if sub.key ~= key and (sub.place == "" or same(place, sub.place)) then oweKey(sub, key, name, place, gone) end
+		if sub.key ~= key and (sub.place == "" or same(place, sub.place)) then oweKey(sub, key, name, place, gone, code) end
 	end
 end
 
@@ -753,12 +755,12 @@ local function detect()
 	for key, m in pairs(cur) do
 		local was = last[key]
 		if not was or was.state ~= m.state or was.price ~= m.price or was.place ~= m.place then
-			if was and was.place ~= m.place then owe(key, was.name, was.place, true) end
-			owe(key, m.name, m.place, false)
+			if was and was.place ~= m.place then owe(key, was.name, was.place, true, Mod.code(key, was.state, was.price, was.place)) end
+			owe(key, m.name, m.place, false, Mod.code(key, m.state, m.price, m.place))
 		end
 	end
 	for key, was in pairs(last) do
-		if not cur[key] then owe(key, was.name, was.place, true) end
+		if not cur[key] then owe(key, was.name, was.place, true, Mod.code(key, was.state, was.price, was.place)) end
 	end
 end
 
@@ -784,10 +786,11 @@ local function pushOwed(sub)
 			if row and not away then
 				if hasRow(sub, row) then sub.owed[key] = nil else list[#list + 1] = row end
 			elseif e.gone or away then
-				-- told as gone at the place I told her about, and only to one I told (or whose codes showed it)
+				-- told as gone at the place I told her about, and only to one I told or whose codes show the old row
+				-- (a closed driver as well as a move: the same condition)
 				local h = sub.held[key]
-				if h then
-					list[#list + 1] = { name = e.name, key = key, state = "g", price = 0, place = h.place or e.place, age = ageOf(t, e.at), mark = 1 }
+				if h or (e.code and sub.codes and sub.codes[e.code]) then
+					list[#list + 1] = { name = e.name, key = key, state = "g", price = 0, place = (h and h.place) or e.place, age = ageOf(t, e.at), mark = 1 }
 				else
 					sub.owed[key] = nil
 				end
