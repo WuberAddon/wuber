@@ -67,6 +67,8 @@ local K = {
 	AGE_MAX = 999,        -- age in seconds on the wire
 	CODES_SEND = 30,      -- codes put in a field (W.Encode keeps 60 bytes of a text field)
 	CODES_RECV = 40,      -- codes read from a field
+	PROV_TO_RIDERS = false, -- pulled (provisional) rows are not given to riders: a driver's check answer is hearsay to me, and a lying
+	                      -- driver's invented names would reach the riders of honest lighthouses (they are still checked and used for my ring)
 }
 Mod.K = K
 
@@ -701,7 +703,7 @@ local function lighthouse(addr, name, key, q, t)
 	-- narrowed to my place and so leaves them out)
 	local narrowed, inRing = rings().place() ~= nil, {}
 	for _, r in ipairs(rows) do inRing[r.key] = true end
-	for _, r in ipairs(heldRows(q.place, key, true)) do
+	for _, r in ipairs(heldRows(q.place, key, K.PROV_TO_RIDERS)) do
 		if (r.mark == 0 or (narrowed and q.place == "")) and not inRing[r.key] then rows[#rows + 1] = r end
 	end
 	rows = lacking(rows, q.codes, held)
