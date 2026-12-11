@@ -9,6 +9,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 20, t = "Lab tool: Pretend confirmed summons. Type /lab pioneer 417 to see the Pioneer lines later in this list; /lab pioneer stop ends it. This window only; nothing is saved." },
 		{ k = "h", t = "Your first shift" },
 		-- [02a]
+		{ k = "s", n = 21, t = "On a Warlock that was never paid as a driver: the Drive tab shows Your first shift with five ticks. Open with your crew: the first three are ticked." },
 		-- [02b]
 		{ k = "s", n = 22, t = "Stay open with no rider for a minute: the line says it can take a while, with how many riders looked in the last 10 minutes." },
 		{ k = "h", t = "Pioneer Drivers" },
