@@ -4,10 +4,8 @@ WuberLabBarSteps = {
 	wuber = "2.6.4",
 	rows = {
 		{ k = "t", t = "Start WoW from fully closed, run Auto check on the Lab bar first, then run the steps below." },
-		{ k = "h", t = "Two-account checks" },
-		{ k = "s", n = 52, t = "Needs two accounts: one opens as a driver with the other as crew. On the crew account, the Stay for the next portal choice is there and can be switched on and off." },
-		{ k = "s", n = 54, t = "Press I can click; when a second account asks for clickers, one toast offers Click to help." },
-		{ k = "s", n = 63, t = "Needs a second account as a rider: take one paid ride and whisper thanks from the rider. Earnings shows the thank-you." },
+		{ k = "h", t = "Feedback" },
+		{ k = "s", n = 75, t = "Helper 1.0.8 running: open Wuber's Help page, press Send feedback, type 'test from 2.6.4', press Send, then /reload. Within about a minute the message shows in the private #player-feedback channel on Discord." },
 		{ k = "h", t = "Leylines (finding drivers)" },
 		{ k = "s", n = 81, t = "Needs two accounts on 2.6.4 (three if possible), in the same city, not grouped and not in one guild. On account 2 (the rider), type /lab leylines nochannel so drivers can reach it only by whisper." },
 		{ k = "s", n = 82, t = "Account 1: open as a driver at any place. Account 2: open Wuber as a rider within a minute. The rider sees account 1, and no \"blocked from an action\" pop-up shows on either window." },
