@@ -2266,6 +2266,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/runtime_ca
 	"net/rings_list_rider_test", -- rings build: placeholder, filled by its part
 	"net/rings_list_rider2_test", -- rings build: the second half of the rider-list tests
 	"net/rings_trust_test", -- rings build: placeholder, filled by its part
+	"net/rings_many_test", -- rings build: the many-clients proof that the switch off changes nothing
 	"net/rings_many_test", -- rings build: placeholder, filled by its part
 	"net/rings_fix_protocol_test", -- rings build: the protocol fixes of the first review round
 	"net/rings_demand_test", -- rings build: closed windows, subscriptions and the outbox under load (ring closure part)
