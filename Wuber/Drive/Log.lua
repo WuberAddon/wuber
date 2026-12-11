@@ -3,12 +3,12 @@
 -- API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet,
 --   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours,
 --   DR.BestHours, DR.TryHours, DR.BusySoon, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight, DR.EarningsRecords,
---   DR.WDAYS, DR.Heatmap, DR.RideCount, DR.ShiftCheck, DR.ShiftSummary,
+--   DR.WDAYS, DR.Heatmap, DR.RideCount, DR.RidersHelped, DR.ShiftCheck, DR.ShiftSummary,
 --   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the
 --   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
 --   DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid),
---   DR.LogRating, DR.RatingSummary, DR.MedalStats
+--   DR.LogRating, DR.RatingSummary, DR.MedalStats, DR.LogThankYou, DR.HearThank, DR.RecentThanks
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -53,13 +53,17 @@ local DR = W.Drive
 -- Caps (2.2, review #27: a smaller WuberDB, so logout and /reload stay quick): rides keep the
 -- earnings history; crew lines and public asks are only for the recent views. The hourly maps
 -- keep 120 days.
-local MAX_LINES = { rides = 10000, team = 2500, asks = 2500, ratings = 500 }
+local MAX_LINES = { rides = 10000, team = 2500, asks = 2500, ratings = 500, thanks = 50 }
 local MAX_DAYS = 120
 local MAX_HOURS = 24 * MAX_DAYS
 DR.LOG_MAX_LINES, DR.LOG_MAX_DAYS = MAX_LINES, MAX_DAYS
-local LISTS = { "rides", "team", "asks", "ratings" }
+local LISTS = { "rides", "team", "asks", "ratings", "thanks" }
 local MAPS = { "open", "seen", "wreq", "wdec", "rivals", "raid" }
 local MINUTE = 60
+local THANKS_DAYS = 30
+local THANKS_WINDOW = 120
+local THANKS_MAX = 80
+local recentPaid = {}
 
 local function now()
 	if type(time) == "function" then
@@ -128,7 +132,7 @@ local function session()
 end
 
 function DR.Log()
-	return log() or { v = 1, rides = {}, team = {}, asks = {}, ratings = {}, open = {}, seen = {}, wreq = {}, wdec = {}, rivals = {}, raid = {} }
+	return log() or { v = 1, rides = {}, team = {}, asks = {}, ratings = {}, thanks = {}, open = {}, seen = {}, wreq = {}, wdec = {}, rivals = {}, raid = {} }
 end
 
 -- No commas, bars or line breaks inside a field.
@@ -243,6 +247,69 @@ function DR.RatingSummary()
 	return math.floor((sum / n) * 10 + 0.5) / 10, n
 end
 
+-- Thank-yous kept (2.6.4): last five whispers from riders after a paid ride, kept 30 days on this PC only.
+local function cleanThank(text)
+	text = tostring(text or "")
+	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	text = text:gsub("|H[^|]*|h(.-)|h", "%1")
+	text = text:gsub("|T[^|]*|t", "")
+	return W.Clean(text, THANKS_MAX)
+end
+
+local function pruneThanks(list)
+	if type(list) ~= "table" then return end
+	local cutoff = now() - THANKS_DAYS * 86400
+	local out = {}
+	for i = 1, #list do
+		local e = list[i]
+		if type(e) == "table" and (tonumber(e.at) or 0) >= cutoff then
+			out[#out + 1] = e
+		end
+	end
+	trim(out, MAX_LINES.thanks)
+	for i = 1, #list do list[i] = nil end
+	for i = 1, #out do list[i] = out[i] end
+end
+
+function DR.LogThankYou(sender, text)
+	local s = W.Str(sender)
+	local raw = W.Str(text)
+	if not s or not raw then return false end
+	local cleaned = cleanThank(raw)
+	if cleaned == "" then return false end
+	local short = W.Short(s)
+	if short == "" or short == "?" then return false end
+	local l = log()
+	if not l then return false end
+	local rs = type(W.Ruleset) == "function" and W.Ruleset() or nil
+	l.thanks[#l.thanks + 1] = { at = now(), name = short, text = cleaned, ruleset = rs }
+	pruneThanks(l.thanks)
+	changed()
+	return true
+end
+
+function DR.RecentThanks(limit)
+	limit = tonumber(limit) or 5
+	local l = log()
+	local list = l and l.thanks
+	if type(list) ~= "table" or #list == 0 or limit <= 0 then return {} end
+	local cutoff = now() - THANKS_DAYS * 86400
+	local out = {}
+	for i = #list, 1, -1 do
+		local e = list[i]
+		if type(e) == "table" and (tonumber(e.at) or 0) >= cutoff
+			and (type(W.SeenHere) ~= "function" or W.SeenHere(e)) then
+			local name = W.Str(e.name)
+			local text = W.Str(e.text)
+			if name and text then
+				out[#out + 1] = { at = e.at, name = name, text = text }
+				if #out >= limit then break end
+			end
+		end
+	end
+	return out
+end
+
 -- Raid mode (2.1): one raider summoned (free). Counted once per raider per 10 minutes.
 local raidSeen = {}
 function DR.LogRaid(name)
@@ -346,6 +413,7 @@ end
 
 -- How many drivers other than me and my crew are on Wuber now.
 function DR.Rivals()
+	if W.RINGS_ON then return W.Mod("Net.RingRider").rivals(isCrewKey) end -- rings
 	local n = 0
 	local me = W.Key(W.Me())
 	for key, d in pairs(W.drivers or {}) do
@@ -397,6 +465,62 @@ local function findCustomer(name)
 	return nil
 end
 
+local THANK_REQUEST_WORDS = {
+	wtb = true, lf = true, lfs = true, lfg = true, need = true, want = true,
+	buying = true, pay = true, paying = true, pls = true, plz = true, please = true,
+	can = true, could = true, anyone = true, anybody = true, someone = true, somebody = true,
+	inv = true, invite = true,
+}
+local THANK_WORDS = {
+	ty = true, thx = true, thanks = true, thank = true, tyvm = true, tysm = true, tysvm = true,
+	cheers = true, appreciate = true, appreciated = true,
+	fast = true, quick = true, quickie = true, great = true, best = true, awesome = true,
+	amazing = true, nice = true, good = true, smooth = true, clean = true, clutch = true,
+	legend = true, lifesaver = true, saved = true, love = true, loved = true,
+}
+
+local function looksLikeThank(text)
+	if type(DR.WuberLine) == "function" and DR.WuberLine(text) then return false end
+	local cleaned = cleanThank(text)
+	if cleaned == "" or cleaned:find("?", 1, true) then return false end
+	local praised = false
+	for w in cleaned:lower():gmatch("%a+") do
+		if THANK_REQUEST_WORDS[w] then return false end
+		if THANK_WORDS[w] then praised = true end
+	end
+	return praised
+end
+
+function DR.HearThank(text, sender)
+	if locked() then return false end
+	local s, raw = W.Str(sender), W.Str(text)
+	if not s or not raw then return false end
+	local key = W.Key(s)
+	local me = W.myKey or W.Key(W.Me())
+	if not key or key == me then return false end
+	local paid = recentPaid[key]
+	local okWindow = false
+	if paid then
+		local dt = now() - paid
+		okWindow = dt >= 0 and dt <= THANKS_WINDOW
+	else
+		local c = findCustomer(s)
+		local cPaid = c and tonumber(c.paidAt)
+		if cPaid then
+			local payee = DR.PayeeKey and DR.PayeeKey(c) or nil
+			local isMine = (c.cashier == nil or c.cashier == me) and (payee == nil or payee == me)
+			if isMine then
+				local gt = type(W.Now) == "function" and W.Now() or GetTime()
+				local dt = gt - cPaid
+				okWindow = dt >= 0 and dt <= THANKS_WINDOW
+			end
+		end
+	end
+	if not okWindow then return false end
+	if type(DR.Classify) == "function" and DR.Classify(raw) == "request" and not looksLikeThank(raw) then return false end
+	return DR.LogThankYou(s, raw)
+end
+
 -- gold counted from a hand mark, per ride row, still to be covered by a later trade (HUNT-45)
 local handPaid = setmetatable({}, { __mode = "k" })
 
@@ -415,6 +539,8 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 	local theirs = mine and byHand and payee and payee ~= me
 	local st = stats()
 	if mine and st and not theirs then
+		local pk = W.Key(name)
+		if pk then recentPaid[pk] = now() end
 		-- a ride marked paid by hand counts its gold too; a later trade for the same ride only counts
 		-- what the hand mark did not already cover (HUNT-45)
 		local credit = copper
@@ -934,6 +1060,37 @@ function DR.TonightRides(atSec)
 	return n
 end
 
+-- (2.6.4, 06b) All-time and current-shift paid rides from this account's own log (account-wide, like trips).
+local helpedCache
+function DR.RidersHelped()
+	local l = log()
+	if not l then return 0, 0 end
+	local sh = l.shift
+	local openShift = type(sh) == "table" and tonumber(sh.start) and not sh.stop
+	local shiftStart = openShift and tonumber(sh.start) or nil
+	local nr = #l.rides
+	local lr = l.rides[nr]
+	local c = helpedCache
+	if c and c.l == l and c.nr == nr and c.lr == lr and c.shiftStart == shiftStart then
+		return c.total, c.tonight
+	end
+	local total, tonight = 0, 0
+	for i = 1, nr do
+		local line = l.rides[i]
+		local at, copper = tostring(line):match("^(%d+),(%d+),")
+		copper = tonumber(copper) or 0
+		if copper > 0 then
+			total = total + 1
+			if shiftStart then
+				at = tonumber(at)
+				if at and at >= shiftStart then tonight = tonight + 1 end
+			end
+		end
+	end
+	helpedCache = { l = l, nr = nr, lr = lr, shiftStart = shiftStart, total = total, tonight = tonight }
+	return total, tonight
+end
+
 -- (2.6.3, 263-D12) True when tonight's paid total strictly beats every earlier server day
 -- in the log (requires at least one earlier paid day in the log).
 function DR.IsBestNight(sum)
@@ -1079,6 +1236,7 @@ W.Listen("DRIVE_LOG", function()
 	rideIndex = nil
 	streakCache = nil
 	tonightCache = nil
+	helpedCache = nil
 end)
 
 local function indexRides()
@@ -1368,6 +1526,7 @@ function DR.LogPrune()
 	if not l then return end
 	for _, k in ipairs(MAPS) do prune(l[k]) end
 	for _, k in ipairs(LISTS) do trim(l[k], MAX_LINES[k]) end
+	pruneThanks(l.thanks)
 end
 
 W.OnLogin(function()

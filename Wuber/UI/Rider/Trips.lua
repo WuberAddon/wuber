@@ -506,7 +506,7 @@ local function fillLevel(st)
 	lv.icon:SetShown(not medal)
 	lv.bar:SetColor("accent")
 	-- my own Pioneer badge on the medal (the shipped list only; a founder: none)
-	local pb = T.ShowPioneer(lv, "pioneer", T.PioneerLook(W.myKey), 22, lv.medal, true)
+	local pb = T.ShowPioneer(lv, "pioneer", T.PioneerLook(W.myKey), 22, lv.medal, true, W.myKey)
 	if pb then pb:ClearAllPoints() pb:SetPoint("CENTER", lv.medal, "TOPRIGHT", -6, -6) end
 end
 

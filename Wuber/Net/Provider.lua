@@ -83,6 +83,7 @@ end)
 WuberAPI.Drivers = guarded("Drivers", function()
 	local out = {}
 	for i, d in ipairs(W.DriversSorted()) do out[i] = copy(d) end
+	if W.RINGS_ON then out = W.Mod("Net.RingRider").noTold(out) end -- rings
 	return out
 end)
 

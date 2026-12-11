@@ -1209,7 +1209,7 @@ local function setShown(f, on)
 	if on then f:Show() else f:Hide() end
 end
 
--- (2.6.3, step 08a) Quiet stay card replacing "Waiting for riders" after 10 quiet minutes
+-- (2.6.4, step 02b) Waiting room card while open with an empty queue
 local function drawStayCard(v, y, stayText, tip)
 	local c = v.scroll.content
 	v.empty:Hide()
@@ -1225,7 +1225,7 @@ local function drawStayCard(v, y, stayText, tip)
 		sc.text:SetPoint("TOPLEFT", sc, "TOPLEFT", 14, -12)
 		sc.text:SetPoint("TOPRIGHT", sc, "TOPRIGHT", -14, -12)
 		sc.text:SetWidth(SLOT_W - 28)
-		D.WrapLines(sc.text, 3)
+		D.WrapLines(sc.text, 8)
 		v.stayCard = sc
 	end
 	v.stayCard.text:SetText(stayText)
@@ -1340,11 +1340,75 @@ local function drawTenMore(v, y, t)
 	return y + h + 8
 end
 
+local PIONEER_TARGET = 420
+local function pioneerRaceText()
+	if D.Role() ~= "driver" then return nil end
+	local ch = Char()
+	if ch and ch.pioneerRaceHidden == true then return nil end
+	local left = N(W.PIONEER_LEFT) or 0
+	if left <= 0 then return nil end
+	if type(W.IsPioneer) == "function" then
+		local me = (type(W.Me) == "function" and call(W.Me)) or W.myKey
+		if me and call(W.IsPioneer, me, "driver") == true then return nil end
+	end
+	local life = dr("Stats")
+	local paidRides = type(life) == "table" and (N(life.rides) or 0) or 0
+	if paidRides < 1 then return nil end
+	local info = dr("RankInfo")
+	local count = type(info) == "table" and (N(info.n) or 0) or (N(dr("RankCount")) or 0)
+	if count >= PIONEER_TARGET then return nil end
+	local total = N(W.PIONEER_PLACES) or 100
+	local first = W.Lf("Pioneer Driver: %d of %d confirmed summons.", count, PIONEER_TARGET)
+	local second = W.Plural(left, "%d of %d place was left when this version came out.", "%d of %d places were left when this version came out.", total)
+	return first, second
+end
+
+local function drawPioneerRace(v, y)
+	local first, second = pioneerRaceText()
+	if not first then
+		if v.pioneerRace then v.pioneerRace:Hide() end
+		return y
+	end
+	local box = v.pioneerRace
+	if not box then
+		box = CreateFrame("Frame", nil, v.scroll.content)
+		box:SetWidth(SLOT_W)
+		box.close = T.RoundButton(box, "close", 20, "raised")
+		box.close:SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, 0)
+		safeScript(box.close, "OnClick", function()
+			local ch = Char()
+			if ch then ch.pioneerRaceHidden = true end
+			if type(D.RefreshNow) == "function" then D.RefreshNow() end
+		end)
+		T.Tip(box.close, W.L["Close"], W.L["Hide this Pioneer Driver progress line for this character."])
+		box.text = T.Text(box, "caption", "muted", "LEFT", "regular")
+		box.text:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2)
+		box.text:SetWidth(SLOT_W - 30)
+		T.Lines(box.text, 2)
+		box.sub = T.Text(box, "caption", "muted", "LEFT", "regular")
+		box.sub:SetPoint("TOPLEFT", box.text, "BOTTOMLEFT", 0, -2)
+		box.sub:SetWidth(SLOT_W - 30)
+		T.Lines(box.sub, 2)
+		v.pioneerRace = box
+	end
+	box.text:SetText(first)
+	box.sub:SetText(second)
+	local h1 = math.max(14, math.ceil(N(box.text:GetStringHeight()) or 14))
+	local h2 = math.max(14, math.ceil(N(box.sub:GetStringHeight()) or 14))
+	local h = math.max(22, 2 + h1 + 2 + h2 + 4)
+	box:SetSize(SLOT_W, h)
+	box:ClearAllPoints()
+	box:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	box:Show()
+	return y + h + 6
+end
+
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.buildConsole = buildConsole
 Mod.buildProvider = buildProvider
 Mod.buildWelcome = buildWelcome
 Mod.crewChip = crewChip
+Mod.drawPioneerRace = drawPioneerRace
 Mod.drawStayCard = drawStayCard
 Mod.drawTenMore = drawTenMore
 Mod.FLAT = FLAT

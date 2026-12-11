@@ -319,14 +319,16 @@ test("r15 a: Settings > About credits - short sorted names under 'Thanks to our 
 	r.W.UI.OpenSettings("window")
 	w:advance(1)
 	local st = r.W.UI.settings
+	ok(st.creditsHead and H.visible(st.creditsHead), "the credits heading shows")
 	ok(st.credits and H.visible(st.credits), "the credits show")
+	local h = st.creditsHead:GetText()
+	ok(h:find("Thanks to our first riders and drivers", 1, true), "the heading: " .. h)
 	local t = st.credits:GetText()
-	ok(t:find("Thanks to our first riders and drivers", 1, true), "the heading: " .. t)
 	ok(t:find("Drivers: Bob, Cal", 1, true), "the drivers, short, sorted: " .. t)
 	ok(t:find("Riders: Mia, Wuber", 1, true), "the riders: " .. t)
 	restore()
 	r.W.UI.LayoutSettings()
-	ok(not st.credits:IsShown(), "lists empty: hidden entirely")
+	ok(not st.creditsHead:IsShown() and not st.credits:IsShown(), "lists empty: hidden entirely")
 	T.clean(w)
 end)
 

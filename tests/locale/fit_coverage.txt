@@ -4,11 +4,9 @@
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3765 keys in all.
 count	1821
 drawn	%d Mage delivering
-drawn	Drive with Wuber
-drawn	More
-drawn	Tell a Warlock
-drawn	Wuber is looking for drivers. Got a Warlock, or a friend with one?
 drawn	%d Mages delivering
+drawn	%d Pioneer Driver
+drawn	%d Pioneer Drivers
 drawn	%d Warlock
 drawn	%d Wuber player checked for drivers
 drawn	%d Wuber players checked for drivers
@@ -30,6 +28,8 @@ drawn	%d min
 drawn	%d min ago
 drawn	%d more listings mention Wuber: open the Group Finder
 drawn	%d more verified summons to %s
+drawn	%d of %d place was left when this version came out.
+drawn	%d of %d places were left when this version came out.
 drawn	%d of them to %s
 drawn	%d open driver
 drawn	%d open drivers
@@ -37,9 +37,11 @@ drawn	%d player
 drawn	%d raiders want a summon
 drawn	%d ride
 drawn	%d rider asked for a summon in the last 10 minutes
+drawn	%d rider looked in the last %d minutes
 drawn	%d riders
 drawn	%d riders asked
 drawn	%d riders asked for a summon in the last 10 minutes
+drawn	%d riders looked in the last %d minutes
 drawn	%d riders want %s
 drawn	%d rides
 drawn	%d sec
@@ -84,6 +86,7 @@ drawn	%s joined
 drawn	%s left of %s
 drawn	%s min
 drawn	%s more to %s
+drawn	%s needs a clicker.
 drawn	%s new places
 drawn	%s of %s
 drawn	%s offers %s
@@ -110,11 +113,13 @@ drawn	%s to %s · whisper word: %s
 drawn	%s verified summons
 drawn	%s yours · %s crew
 drawn	%s · %s of %s to %s
+drawn	%s · Set by you.
 drawn	%s · level %d+
 drawn	%s · no flight
 drawn	%s, or %s
 drawn	%s. For example: %s. Tap to put it where the cursor is.
 drawn	%s. Tap to put it where the cursor is.
+drawn	%s: %s
 drawn	%s: %s.
 drawn	+%d more below
 drawn	+%d more in Wuber's Drive tab
@@ -198,6 +203,7 @@ drawn	Cancel request
 drawn	Cancel ride
 drawn	Casters %d%%, clickers %d%%.
 drawn	Casters' part
+drawn	Change
 drawn	Change price limit
 drawn	Chat box
 drawn	Chat channels
@@ -208,6 +214,7 @@ drawn	Classic
 drawn	Clear
 drawn	Click Open below to start taking riders
 drawn	Click Start below to begin raid summons
+drawn	Click to help
 drawn	Clickers
 drawn	Clickers available
 drawn	Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off.
@@ -216,6 +223,12 @@ drawn	Clickers tab: Warlocks can press "I need clickers", and anyone can press "
 drawn	Clicks the portal
 drawn	Close
 drawn	Closed
+drawn	Complete 3 paid summons within 20 minutes.
+drawn	Complete 5 paid summons in one shift.
+drawn	Complete a paid summon between midnight and 5 am server time.
+drawn	Complete a paid summon outside the capital cities.
+drawn	Complete paid summons at 5 different places.
+drawn	Complete your first paid summon.
 drawn	Contrast
 drawn	Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out.
 drawn	Count a smaller payment as paid
@@ -239,7 +252,9 @@ drawn	Don't serve again until %s
 drawn	Don't show
 drawn	Don't show again
 drawn	Done
+drawn	Drive with Wuber
 drawn	Drivers can block riders who don't pay.
+drawn	Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click.
 drawn	Drivers can show a two-word passphrase, so you know you've got the right Warlock.
 drawn	Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool.
 drawn	Drivers on the world map
@@ -252,8 +267,10 @@ drawn	Drivers: while a clicker relogs, Wuber says whom you are waiting for, and 
 drawn	Drivers: you can close the Wuber window while you host. The big button stays on screen.
 drawn	Driving
 drawn	Driving: %s · %s · %s today
+drawn	EU
 drawn	Each ruleset is its own world. You only see your own.
 drawn	Each window says yes once.
+drawn	Earn your first 5-star rider rating.
 drawn	Earnings
 drawn	Eastern Kingdoms
 drawn	Edit note
@@ -264,14 +281,21 @@ drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
 drawn	Exit the game completely and start it again once: this update adds new files.
 drawn	Explorer
+drawn	Far Post
 drawn	Favourite driver: %s
 drawn	Favourite drivers online
 drawn	Fee per order
 drawn	Fee: %s
 drawn	Fel
 drawn	Find clickers
+drawn	Finish a paid summon during a shift.
+drawn	First Fare
+drawn	First Five Stars
 drawn	First Ride
+drawn	First Shift
+drawn	First Tip
 drawn	First fare!
+drawn	Five in a Shift
 drawn	Flight offers
 drawn	Fly
 drawn	Flying you didn't have to do.
@@ -288,9 +312,11 @@ drawn	Give lead to %s
 drawn	Globetrotter
 drawn	Go-to: %s (%s)
 drawn	Gold an hour, by time of day
+drawn	Got an idea?
 drawn	Got it
 drawn	Greeting
 drawn	Happy to click for Warlocks?
+drawn	Hardcore
 drawn	Heard by riders: %d asked in the last 10 minutes
 drawn	Heard with the game's Sound Effects off.
 drawn	Help: finding drivers
@@ -345,6 +371,7 @@ drawn	Mark as paid
 drawn	Me
 drawn	Messages
 drawn	Money and where you are
+drawn	More
 drawn	More users, more drivers. Your list grows with every ride and favourite.
 drawn	Most I'll pay for a one-tap ride
 drawn	My other account
@@ -365,6 +392,7 @@ drawn	Next tip
 drawn	Nice
 drawn	Night
 drawn	Night Owl
+drawn	Night Shift
 drawn	No Soul Shards on this Warlock
 drawn	No Warlock is asking for clickers right now.
 drawn	No Warlock is asking for clickers right now. Warlocks: press "I need clickers" above.
@@ -390,6 +418,7 @@ drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
 drawn	None set
 drawn	Not a rider (a helper)
+drawn	Not known
 drawn	Not now
 drawn	Not paid, so no level progress.
 drawn	Note for riders
@@ -424,6 +453,7 @@ drawn	Order
 drawn	Paid too little
 drawn	Parchment
 drawn	Passphrase: %s
+drawn	Pathfinder
 drawn	Pause
 drawn	Paused
 drawn	Paused - %s waiting
@@ -436,11 +466,13 @@ drawn	Pay %s by trade when you land. Nothing up front.
 drawn	Pay by trade after you arrive
 drawn	Pay your helpers by trade.
 drawn	People in your group now. Warlocks summon and click; anyone else clicks the portal.
+drawn	Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin).
 drawn	Pictures
 drawn	Pin %s
 drawn	Pin a bounty
 drawn	Pin a bounty so drivers see you want it:
 drawn	Ping drivers
+drawn	Pioneer Driver: %d of %d confirmed summons.
 drawn	Play Wuber sounds on the Master channel
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
 drawn	Post an advert when I go online
@@ -452,9 +484,13 @@ drawn	Price and place
 drawn	Public chat channels you read, not whispers.
 drawn	Public chat: "wtb tp" now counts as a summon request, and "wts tp" as a summon seller.
 drawn	Put %s in the trade window for %s.
+drawn	PvE
+drawn	PvP
 drawn	PvP nearby · riders are warned
 drawn	RIDERS CANNOT SEE YOU: crew not complete.
 drawn	RIDERS SEE YOU AS BUSY: crew on call
+drawn	RP
+drawn	RP-PvP
 drawn	Raid summons
 drawn	Raid summons - nobody waiting
 drawn	Raid summons are done. Open to everyone for 15 minutes?
@@ -462,6 +498,8 @@ drawn	Raid summons stopped
 drawn	Raincheck
 drawn	Read these
 drawn	Ready to teleport to %s
+drawn	Realm type
+drawn	Receive your first tip from a rider.
 drawn	Regulars: percent off
 drawn	Regulars: rides needed
 drawn	Remove
@@ -483,10 +521,13 @@ drawn	Reset to default
 drawn	Resume
 drawn	Ride again · %s · %s
 drawn	Ride ended
+drawn	Riders you've helped: %d
+drawn	Riders you've helped: %d (+%d tonight)
 drawn	Rides
 drawn	Riding
 drawn	Rose
 drawn	Running
+drawn	Rush Hour
 drawn	Save
 drawn	Scroll for more
 drawn	Scroll for your trips
@@ -503,10 +544,13 @@ drawn	Select all
 drawn	Sell summons
 drawn	Send "Get Wuber"
 drawn	Send You're next by itself
+drawn	Send an idea or feedback from inside the game. The Wuber Helper delivers it.
+drawn	Send feedback
 drawn	Send offers
 drawn	Send the greeting by itself
 drawn	Send the pay reminder by itself
 drawn	Sent %s.
+drawn	Sent next time the Wuber Helper runs.
 drawn	Serve it
 drawn	Set
 drawn	Set up driving
@@ -539,6 +583,7 @@ drawn	Stronger
 drawn	Summon
 drawn	Summon %s
 drawn	Summon %s. Fly %s.
+drawn	Summon 10 different paying riders.
 drawn	Summon is %s faster
 drawn	Summon is about %s faster
 drawn	Summon me
@@ -554,15 +599,20 @@ drawn	Summons
 drawn	Take down
 drawn	Take off the list
 drawn	Taking turns
+drawn	Tap Advertise above to post in chat.
 drawn	Tap a square for its numbers.
 drawn	Tell %s
+drawn	Tell a Warlock
 drawn	Tell me
 drawn	Tell me when a driver opens
 drawn	Tell me when one opens
 drawn	Tell the guild
+drawn	Tell us what would make Wuber better.
+drawn	Ten Riders
 drawn	Test
 drawn	Thank you for riding with %s
 drawn	Thank-you message
+drawn	Thank-yous
 drawn	Thanks
 drawn	Thanks for the tip
 drawn	That Mage isn't delivering any more
@@ -571,6 +621,7 @@ drawn	That's a wrap
 drawn	The %s costs nothing, %s slower
 drawn	The %s costs nothing, about %s slower
 drawn	The Group Finder is not available
+drawn	The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent.
 drawn	The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon.
 drawn	The game didn't answer an addon message check.
 drawn	The portal is up
@@ -607,6 +658,7 @@ drawn	Type %s
 drawn	Type %s, click Trade
 drawn	Typed commands: /wuber drive help
 drawn	Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you.
+drawn	US
 drawn	Unblock
 drawn	Undo
 drawn	Unpaid Intern
@@ -639,6 +691,7 @@ drawn	What Wuber sends
 drawn	What did you do, and what went wrong?
 drawn	What happened?
 drawn	What riders see about you
+drawn	What would make Wuber better?
 drawn	What's new in Wuber 2.4
 drawn	What's new in Wuber 2.5
 drawn	What's new in Wuber 2.6
@@ -669,6 +722,7 @@ drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber playe
 drawn	Wuber Eats: on/off
 drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
+drawn	Wuber is looking for drivers. Got a Warlock, or a friend with one?
 drawn	Wuber network
 drawn	Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, "Share drivers with my guild and group" turns it off.
 drawn	Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings.
@@ -685,6 +739,8 @@ drawn	You are not listed in the Group Finder
 drawn	You are offline but still listed in the Group Finder
 drawn	You can close this window. The big button stays on screen and keeps hosting.
 drawn	You can make
+drawn	You have clicked %d portal.
+drawn	You have clicked %d portals.
 drawn	You invite and take the gold.
 drawn	You need %s.
 drawn	You need a Warlock to cast: pick one in the next step.
@@ -785,25 +841,3 @@ drawn	with the By clicks rule
 drawn	your crew clicks the portal
 drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
-drawn	Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click.
-drawn	Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin).
-drawn	First Fare
-drawn	Complete your first paid summon.
-drawn	First Shift
-drawn	Finish a paid summon during a shift.
-drawn	Five in a Shift
-drawn	Complete 5 paid summons in one shift.
-drawn	First Tip
-drawn	Receive your first tip from a rider.
-drawn	First Five Stars
-drawn	Earn your first 5-star rider rating.
-drawn	Ten Riders
-drawn	Summon 10 different paying riders.
-drawn	Night Shift
-drawn	Complete a paid summon between midnight and 5 am server time.
-drawn	Far Post
-drawn	Complete a paid summon outside the capital cities.
-drawn	Pathfinder
-drawn	Complete paid summons at 5 different places.
-drawn	Rush Hour
-drawn	Complete 3 paid summons within 20 minutes.
