@@ -308,8 +308,11 @@ end)
 ---------------------------------------------------------------------------
 
 test("ui.driver.draw: the empty radar keeps one 6 s turn through open, pause, fold, tabs, close and reopen", function()
-	local w, a, W, DR = console({ wide = true })
+	local w, a, W, DR = console({ wide = true, queue = { rider(DAN, { station = "Undercity" }) } })
 	local D = W.Driver
+	DR.Stations = function() return { { place = "Undercity" }, { place = "Orgrimmar" } } end
+	D.ui.console.stationFilter = "Orgrimmar"
+	D.RefreshNow()
 	local icon = D.ui.console.empty.icon
 	local sp = icon.wuberSpin
 	ok(sp and sp.driver, "the radar has its spinner")

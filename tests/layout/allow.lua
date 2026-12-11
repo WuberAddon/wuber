@@ -122,6 +122,7 @@ local LIST = {
 	{ kind = "words", screen = "^console_close_line/unfolded", reason = "the unfolded Drive console open with nobody waiting and the Whisper back chip (2.6.3 step 14d, maintainer approved): 122 words against 120; waits for the console rewrite with console_close_keep (the word rule, plan 3)" },
 	{ kind = "words", screen = "^console_pause_crew", reason = "the Drive console open and paused for the crew: no words were added or changed, and like console_open and console_close_* it is over the Working word budget today (88 folded, 125 unfolded) waiting for the console rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^console_on_call/folded", reason = "the folded Drive console open with crew on call and the Whisper back chip (2.6.3 step 14d, maintainer approved): 71 words against 70; waits for the console rewrite with console_open and console_close_* (the word rule, plan 3)" },
+	{ kind = "words", screen = "^console_waiting_room", reason = "the folded Drive console open with the waiting-room pill on the empty card (2.6.3 step 02b, maintainer yes 11 Dec): 76 words against 70; waits for the console rewrite with console_open and console_close_* (the word rule, plan 3)" },
 	{ kind = "words", screen = "^whatsnew_list_251/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines). Test configuration, not the card's text" },
 	{ kind = "clipped", screen = "^console_close_%a+/unfolded", key = "^Build%.lua:%d+%(Tokens%.lua%) ", detail = "view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "the Drive console's page scrolls in the wide view too: with the close-window caption (2.5.1) under the empty card the page is a little longer than its view, and the view's bottom edge crosses the next heading (Messages) as on the folded console; whole once scrolled" },
 	-- the Drive console's "Left before the summon" card (tests/layout/left_early_screens.lua)
@@ -145,6 +146,7 @@ local LIST = {
 	-- (2.6.2 step 14) empty Ride home below the Wuber Eats card scrolls in the folded view when the stack exceeds the clip
 	{ kind = "clipped", screen = "^home_eats_.*/folded$", key = "^Home%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame %(bottom", reason = "empty Ride home below the Wuber Eats card scrolls in the folded view when the stack is taller than the clip; whole once scrolled into view" },
 	{ kind = "words", screen = "^settings_helper_outdated/unfolded", reason = "Settings > Driving scrolled to List me with the outdated Wuber Helper line (2.6.4 step 07h, maintainer yes 11 Dec 2026): 125 words against 120; waits for the Settings rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^pioneer_credits", reason = "the Settings Pioneer credits page (pioneer_credits and pioneer_credits_one, 2.6.4 step 04c, maintainer's yes of 11 Dec): waits for its rewrite (the word rule, plan 3)" },
 }
 -- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"
 do

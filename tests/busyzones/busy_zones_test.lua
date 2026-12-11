@@ -170,7 +170,8 @@ test("busyzones: the Drive page line: hidden with nobody, then the riders and th
 	ok(v.busy.zone:GetTop() <= v.busy.text:GetBottom(), "under the count")
 	ok(v.busy.checking:GetTop() <= v.busy.zone:GetBottom(), "checking under the zone")
 	ok(v.busy:GetBottom() <= v.busy.checking:GetBottom(), "inside the line's frame")
-	ok(v.busy:GetBottom() > v.empty:GetTop(), "above the riders")
+	local qCard = (v.stayCard and v.stayCard:IsShown()) and v.stayCard or v.empty
+	ok(v.busy:GetBottom() > qCard:GetTop(), "above the riders")
 	-- the probe: pointing at the line shows its tip, which says where the zone comes from
 	local S = T.H.state
 	S[v.busy].scripts.OnEnter(v.busy)

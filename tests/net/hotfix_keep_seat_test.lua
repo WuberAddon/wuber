@@ -51,7 +51,7 @@ test("hotfix keep seat (1): rider with working channel and peer hearing others n
 end)
 
 test("hotfix keep seat (2): rider with working channel and nobody else never leaves, still runs silent-ping whisper round", function()
-	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
+	local w = dofile(T.dir .. "/lib/rings_off.lua")(T)(T.newWorld({ realm = T.H.FOUNDER_REALM }))
 	for _, name in ipairs({ ANITA, BOB, ANA }) do
 		local c = T.rider(w, name)
 		w:splitChannel(c, "other")

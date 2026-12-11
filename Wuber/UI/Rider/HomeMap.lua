@@ -197,7 +197,7 @@ local function mapPin(m, i)
 		local lines = {}
 		if d.creator then lines[#lines + 1] = { W.L["Wuber founder"], "gold" } end
 		local look = T.PioneerLook(d.key) -- the shipped list only
-		if look then lines[#lines + 1] = { T.PIONEER[look].tip, T.PIONEER[look].colour } end
+		if look then lines[#lines + 1] = { T.PioneerTip(d.key, look) or T.PIONEER[look].tip, T.PIONEER[look].colour } end
 		if d.vig then lines[#lines + 1] = { W.L["Very Important Geezer"], "amber" } end
 		lines[#lines + 1] = W.Lf("%s · to %s", d.name, W.PlaceLabel(d.dest))
 		lines[#lines + 1] = { money(d.price), "gold" }

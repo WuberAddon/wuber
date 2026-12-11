@@ -450,6 +450,13 @@ local function buildConsoleSide(holder)
 	p.today.record:SetPoint("LEFT", p.today.recordHit, "LEFT", 0, 0)
 	p.today.record:SetWidth(SIDE_W - 28)
 	p.today.recordHit:Hide()
+	-- (2.6.4, 06b) riders helped: all-time paid rides delivered and this shift
+	p.today.helpedHit = CreateFrame("Frame", nil, p.today)
+	p.today.helpedHit:SetSize(SIDE_W - 28, 16)
+	p.today.helpedHit:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -56)
+	p.today.helped = T.Para(p.today.helpedHit, "caption", "muted", SIDE_W - 28, "medium")
+	p.today.helped:SetPoint("TOPLEFT", p.today.helpedHit, "TOPLEFT", 0, 0)
+	p.today.helpedHit:Hide()
 	-- (2.4) the driver's own rank: title, verified summons and progress to the next title
 	p.rank = T.Card(c, SIDE_W, 54, { colour = "card", radius = 18, shadow = false })
 	p.rank.text = T.Text(p.rank, "sub", "white", "LEFT", "medium")
@@ -564,6 +571,18 @@ function D.DrawConsoleSide(v)
 			cardH = cardH + rh
 		else
 			p.today.recordHit:Hide()
+		end
+		local helped = type(D.RidersHelpedText) == "function" and S(D.RidersHelpedText()) or nil
+		if helped then
+			local hgt = p.today.helped:SetPara(helped)
+			local hh = math.max(16, (N(hgt) or 14) + 2)
+			p.today.helpedHit:SetHeight(hh)
+			p.today.helpedHit:ClearAllPoints()
+			p.today.helpedHit:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -(cardH - 8))
+			p.today.helpedHit:Show()
+			cardH = cardH + hh
+		else
+			p.today.helpedHit:Hide()
 		end
 		p.today:SetHeight(cardH)
 		p.today:ClearAllPoints()

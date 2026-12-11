@@ -105,7 +105,7 @@ test("stay_card: truth rule (263-D11) enforces 3 days, 30 min, 2/hr, 1.5x rate, 
 	T.clean(w)
 end)
 
-test("stay_card: quiet card picks strongest true line after 10 min and keeps one per quiet spell", function()
+test("stay_card: waiting room shows immediately with live BusyZones count and hides when riders arrive", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.BOB)
 	T.settle(w)
@@ -114,36 +114,27 @@ test("stay_card: quiet card picks strongest true line after 10 min and keeps one
 	d.W.UI.ShowDrive("console")
 	w:advance(1)
 
-	-- Before 10 quiet minutes -> Waiting for riders
-	ok(hasText(d, "Waiting for riders"), "before 10 min shows Waiting for riders")
+	-- Immediately while open with empty queue -> waiting room (no 10-min wait)
+	ok(hasText(d, "It can take a while. That is normal."), "waiting room shown immediately when open and empty")
+	ok(not hasText(d, "Waiting for riders"), "Waiting for riders replaced by waiting room")
 
-	-- Advance 10 quiet minutes (600s) with nothing true -> fallback line
-	w:advance(601)
-	d.W.Driver.RefreshNow()
-	w:advance(0.1)
-	ok(hasText(d, "It can take a while. That is normal."), "10 min quiet fallback line")
-	ok(not hasText(d, "Waiting for riders"), "Waiting for riders replaced by stay card")
-
-	-- Even if BusyZones now gets asks during the SAME quiet spell, line stays latched (at most one stay line per quiet spell)
+	-- Live BusyZones asks appear immediately (via BusyZones line, not duplicated in StayLine)
 	d.W.BusyZones.Summary = function() return { riders = 3, asking = 3, checking = 0, zones = {} } end
 	d.W.Driver.RefreshNow()
 	w:advance(0.1)
-	ok(hasText(d, "It can take a while. That is normal."), "at most one stay line per quiet spell")
+	ok(hasText(d, "3 riders asked for a summon in the last 10 minutes"), "live count line shown")
+	ok(not hasText(d, "looked in the last"), "not duplicated in StayLine")
 
-	-- A rider arrives, resetting the quiet spell; then rider leaves
+	-- A rider arrives, hiding the waiting room; then rider leaves, waiting room returns
 	d.W.Drive.customers["r1"] = { name = "Riderone", key = "r1", state = "joined", at = w.now }
 	d.W.Driver.RefreshNow()
 	w:advance(0.1)
+	ok(not hasText(d, "It can take a while. That is normal."), "waiting room hidden with rider in queue")
 	d.W.Drive.customers["r1"] = nil
 	d.W.Driver.RefreshNow()
 	w:advance(0.1)
-	ok(hasText(d, "Waiting for riders"), "new quiet spell starts with Waiting for riders")
-
-	-- Advance 10 min with live asks = 3 -> strongest line (1)
-	w:advance(601)
-	d.W.Driver.RefreshNow()
-	w:advance(0.1)
-	ok(hasText(d, "3 riders asked for a summon in the last 10 minutes"), "live count line shown")
+	ok(hasText(d, "It can take a while. That is normal."), "waiting room returns when queue empties")
+	ok(hasText(d, "3 riders asked for a summon in the last 10 minutes"), "live count line still shown")
 
 	T.clean(w)
 end)

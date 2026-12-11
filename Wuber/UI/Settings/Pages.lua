@@ -2,8 +2,8 @@
 -- Purpose: The pages frame that Settings and Help are pushed into, the moves of a page and of a section, and the
 --   small helpers split out of UI.Settings.Panel (a pure move, no change in what anything does).
 -- API: UI.HELP_TITLE, UI.HELP, UI.HELP_FOOTER (the text of the Help page)
--- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
---   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, buildOptionsPage
+-- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.creditsInfo, Mod.layoutCredits, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
+--   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen, buildOptionsPage
 -- Pages (design 2, N): st.pages is one frame the size of the window that cuts its children off; Settings, Help and
 --   a section are pushed into it (A.Push) and popped (A.PopPage). In combat the swap is at once (opts.secure).
 -- Options page: at login one plain frame "WuberOptionsPage" goes into the game's Options > AddOns list when the client
@@ -19,6 +19,7 @@ local _, W = ...
 local Mod = W.Module("UI.Settings.Pages", { "UI.Settings.Rows" })
 local RowsMod = W.Mod("UI.Settings.Rows")
 local N = RowsMod.N
+local INNER = RowsMod.INNER
 local WIN_W = RowsMod.WIN_W
 local db = RowsMod.db
 local safeScript = RowsMod.safeScript
@@ -27,6 +28,106 @@ local T = W.Theme
 local A = T.Animate
 local Try = T.Try
 local UI = W.UI
+
+local REALM_TYPE_LABELS = { PvE = "PvE", PvP = "PvP", RP = "RP", RPPvP = "RP-PvP", HC = "Hardcore" }
+local REALM_TYPES = {
+	{ id = "PvE", label = "PvE" },
+	{ id = "PvP", label = "PvP" },
+	{ id = "RP", label = "RP" },
+	{ id = "RPPvP", label = "RP-PvP" },
+	{ id = "HC", label = "Hardcore" },
+}
+
+local function formatRuleset(rs)
+	if type(rs) ~= "string" then return nil end
+	local reg, typ = rs:match("^([A-Z]+)%-(.+)$")
+	if not (reg and typ) then return rs end
+	return W.Lf("%s %s", W.L[reg], W.L[REALM_TYPE_LABELS[typ] or typ])
+end
+
+local function realmTypeDesc()
+	local rs = type(W.Ruleset) == "function" and RowsMod.call(W.Ruleset) or nil
+	if not rs then return W.L["Not known"] end
+	local label = formatRuleset(rs)
+	if type(W.RulesetChosen) == "function" and RowsMod.call(W.RulesetChosen) == true then
+		return W.Lf("%s · Set by you.", label)
+	end
+	return label
+end
+
+function Mod.syncRealmType()
+	local r = st.realmTypeRow
+	if not r then return end
+	local rs = type(W.Ruleset) == "function" and RowsMod.call(W.Ruleset) or nil
+	local chosen = rs ~= nil and type(W.RulesetChosen) == "function" and RowsMod.call(W.RulesetChosen) == true
+	if r.SetSub then r:SetSub(realmTypeDesc()) end
+	local canChoose = (rs == nil) or chosen
+	if r.button then
+		r.button:SetShown(canChoose)
+		if canChoose and r.SetValue then
+			r:SetValue(rs == nil and W.L["Choose"] or W.L["Change"])
+		end
+	end
+end
+
+function Mod.SetRealmTypePickerOpen() end
+
+function Mod.realmTypeRow(parent, y)
+	local r, open, picker, regSeg, selRegion
+	local function setOpen(want)
+		open = want and true or false
+		if open then
+			local cur = type(W.Ruleset) == "function" and RowsMod.call(W.Ruleset) or nil
+			selRegion = (type(cur) == "string" and cur:match("^([A-Z]+)%-")) or "EU"
+			if not picker then
+				local w = RowsMod.INNER - 28
+				picker = CreateFrame("Frame", nil, r)
+				picker:SetSize(w, 102)
+				regSeg = RowsMod.segmented(picker, {
+					{ value = "EU", label = W.L["EU"] },
+					{ value = "US", label = W.L["US"] },
+				}, selRegion, function(v) selRegion = v end, w, 28)
+				regSeg:SetPoint("TOPLEFT", picker, "TOPLEFT", 0, -2)
+				regSeg.buttonsByVal = { EU = regSeg.buttons[1], US = regSeg.buttons[2] }
+				st.controls.realmTypeRegion = regSeg
+				local cols, gap, btnH = 3, 6, 28
+				local btnW = math.floor((w - gap * (cols - 1)) / cols)
+				local typeBtns = {}
+				for i, t in ipairs(REALM_TYPES) do
+					local colIdx = (i - 1) % cols
+					local rowIdx = math.floor((i - 1) / cols)
+					local tb = T.Pill(picker, W.L[t.label], "dark", btnW, btnH)
+					tb:SetPoint("TOPLEFT", picker, "TOPLEFT", colIdx * (btnW + gap), -(36 + rowIdx * (btnH + gap)))
+					tb.fill:SetColor("raised")
+					tb:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
+					safeScript(tb, "OnClick", function()
+						if type(W.SetRuleset) == "function" then RowsMod.call(W.SetRuleset, selRegion .. "-" .. t.id) end
+						setOpen(false)
+						Mod.syncRealmType()
+						if type(UI.UpdateSettings) == "function" then UI.UpdateSettings() end
+					end)
+					typeBtns[t.id] = tb
+				end
+				st.controls.realmTypeTypes = typeBtns
+				st.controls.realmTypePicker = picker
+			elseif regSeg and regSeg.SetValue then
+				regSeg:SetValue(selRegion, true)
+			end
+		end
+		if picker then picker:SetShown(open) end
+		r.below = open and picker or nil
+		if r.group then r.group:Layout() end
+		if type(UI.LayoutSettings) == "function" then UI.LayoutSettings() end
+	end
+	Mod.SetRealmTypePickerOpen = setOpen
+	local realmTip = W.L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."]
+	r, y = RowsMod.row(parent, y, W.L["Realm type"], realmTypeDesc(), realmTip,
+		nil, nil, { right = "button", value = W.L["Choose"], onClick = function() setOpen(not open) end })
+	st.realmTypeRow = r
+	st.controls.realmTypeBtn = r.button
+	Mod.syncRealmType()
+	return y
+end
 
 -- (language rounds) a title that needs more than two lines beside the window's buttons ("Cómo encuentra Wuber a los
 -- conductores" was cut at "Cómo encuentra Wu...") takes the lines it needs from the top of the page, and the cards start
@@ -326,12 +427,85 @@ end)
 
 -- the credits: "Thanks to our first riders and drivers", the Pioneers' short names
 -- (W.PioneerNames: the shipped lists only); nil while both lists are empty
-function Mod.creditsText()
+function Mod.creditsInfo()
 	local n, lines = type(W.PioneerNames) == "function" and RowsMod.call(W.PioneerNames) or nil, {}
 	if type(n) ~= "table" then return nil end
-	if type(n.drivers) == "table" and #n.drivers > 0 then lines[#lines + 1] = W.Lf("Drivers: %s", table.concat(n.drivers, ", ")) end
-	if type(n.riders) == "table" and #n.riders > 0 then lines[#lines + 1] = W.Lf("Riders: %s", table.concat(n.riders, ", ")) end
-	return #lines > 0 and (T.Code("glow") .. W.L["Thanks to our first riders and drivers"] .. "|r\n" .. table.concat(lines, "\n")) or nil
+	local dc = type(n.drivers) == "table" and #n.drivers or 0
+	local rc = type(n.riders) == "table" and #n.riders or 0
+	if dc > 0 then lines[#lines + 1] = W.Lf("Drivers: %s", table.concat(n.drivers, ", ")) end
+	if rc > 0 then lines[#lines + 1] = W.Lf("Riders: %s", table.concat(n.riders, ", ")) end
+	if #lines == 0 then return nil end
+	return {
+		head = T.Code("glow") .. W.L["Thanks to our first riders and drivers"] .. "|r",
+		count = dc > 0 and W.Plural(dc, "%d Pioneer Driver", "%d Pioneer Drivers") or nil,
+		body = table.concat(lines, "\n"),
+	}
+end
+
+function Mod.creditsText()
+	local info = Mod.creditsInfo()
+	return info and (info.head .. "\n" .. info.body) or nil
+end
+
+function Mod.layoutCredits()
+	local fy = 0
+	local info = Mod.creditsInfo()
+	if info and not st.creditsBox then
+		st.creditsHead = T.Text(st.winFoot, "caption", "glow", "CENTER", "regular")
+		st.creditsHead:SetWidth(INNER)
+		st.creditsCount = T.Text(st.winFoot, "caption", "teal", "CENTER", "bold")
+		st.creditsCount:SetWidth(INNER)
+		st.creditsBox = T.Scroll(st.winFoot, { colour = "panel", size = 14, lift = 8 })
+		st.creditsBox:SetWidth(INNER)
+		st.credits = T.Text(st.creditsBox.content, "caption", "muted", "CENTER", "regular")
+		st.credits:SetWidth(INNER - 8)
+		Try(st.credits, "SetWordWrap", true)
+		st.credits:SetPoint("TOP", st.creditsBox.content, "TOP", 0, -2)
+	end
+	if st.creditsBox then
+		if info then
+			st.creditsHead:SetText(info.head)
+			st.creditsHead:Show()
+			st.creditsHead:ClearAllPoints()
+			st.creditsHead:SetPoint("TOP", st.about, "BOTTOM", 0, -10)
+			local okHead, hh = pcall(st.creditsHead.GetStringHeight, st.creditsHead)
+			local headH = math.max(N(okHead and hh) or 0, 14)
+			fy = fy + 10 + headH
+			local anchor = st.creditsHead
+			if info.count then
+				st.creditsCount:SetText(info.count)
+				st.creditsCount:Show()
+				st.creditsCount:ClearAllPoints()
+				st.creditsCount:SetPoint("TOP", st.creditsHead, "BOTTOM", 0, -4)
+				local okCnt, ch = pcall(st.creditsCount.GetStringHeight, st.creditsCount)
+				local cntH = math.max(N(okCnt and ch) or 0, 14)
+				fy = fy + 4 + cntH
+				anchor = st.creditsCount
+			else
+				st.creditsCount:Hide()
+			end
+			st.credits:SetText(info.body)
+			st.credits:Show()
+			local okBody, bh = pcall(st.credits.GetStringHeight, st.credits)
+			local paraLines = type(T.ParaLines) == "function" and N(T.ParaLines(info.body, "caption", "regular", INNER - 8)) or nil
+			local lines = math.max(paraLines or 0, 1 + select(2, info.body:gsub("\n", "")))
+			local contentH = math.max(N(okBody and bh) or 0, 14 * lines) + 6
+			local boxH = math.min(88, math.max(24, contentH))
+			st.creditsBox:SetSize(INNER, boxH)
+			st.creditsBox:SetContentHeight(contentH)
+			Try(st.creditsBox, "EnableMouseWheel", contentH > boxH)
+			st.creditsBox:ClearAllPoints()
+			st.creditsBox:SetPoint("TOP", anchor, "BOTTOM", 0, -6)
+			st.creditsBox:Show()
+			fy = fy + 6 + boxH
+		else
+			st.creditsHead:Hide()
+			st.creditsCount:Hide()
+			st.creditsBox:Hide()
+			st.credits:Hide()
+		end
+	end
+	return fy
 end
 
 -- the sections, top to bottom (Driving only while it shows): key, label, tip

@@ -162,11 +162,16 @@ test("look260.flat cards: the Drive console's queue card and Your business are f
 	T.clean(w)
 end)
 
-test("look260.flat cards: the console's empty-queue card is flat with a line edge", function()
+test("look260.flat cards: the console's waiting-room and empty-queue cards are flat with a line edge", function()
 	local w, a, W = console({})
 	local Th = W.Theme
 	local v = W.Driver.ui.console
-	ok(v.empty and v.empty:IsVisible(), "the empty-queue card shows")
+	ok(v.stayCard and v.stayCard:IsVisible(), "the waiting-room card shows when open and empty")
+	flat(Th, v.stayCard, "panel", 0, "the waiting-room card")
+	ok(not (v.empty and v.empty:IsVisible()), "the old empty-queue card is hidden while open")
+	W.Drive.IsOpen = function() return false end
+	W.Driver.RefreshNow()
+	ok(v.empty and v.empty:IsVisible(), "the empty-queue card shows when closed")
 	flat(Th, v.empty, "panel", 0, "the empty-queue card")
 	T.clean(w)
 end)

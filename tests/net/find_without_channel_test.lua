@@ -3,6 +3,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, BOB, ANA, BEA, TESTCHAR = T.ANITA, T.BOB, T.ANA, T.BEA, T.TESTCHAR
+local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T) -- these pin the closed-window and order rules from before Leylines
 
 local function whisperedQs(w, from, to)
 	local out = {}
@@ -28,7 +29,7 @@ end
 
 test("find-without-channel (a): silent channel runs a whisper round and rejoins within 90 s; working channel does not; rejoin at most once per 5 min", function()
 	-- Silent channel: rider with 3 seen drivers, isolated channel copy
-	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
+	local w = ringsOff(T.newWorld({ realm = T.H.FOUNDER_REALM }))
 	for _, name in ipairs({ ANITA, BOB, ANA }) do
 		local c = T.rider(w, name)
 		w:splitChannel(c, "other")
@@ -81,7 +82,7 @@ test("find-without-channel (a): silent channel runs a whisper round and rejoins 
 end)
 
 test("find-without-channel (b): closed window finds seen driver on another layer within 5 min; 70 seen drivers respect caps and only whisper known names", function()
-	local w = T.newWorld()
+	local w = ringsOff(T.newWorld())
 	local ZED = "Zed Layer"
 	local d = T.driver(w, ZED)
 	w:splitChannel(d, "layer2")
@@ -130,7 +131,7 @@ test("find-without-channel (b): closed window finds seen driver on another layer
 end)
 
 test("find-without-channel (d): whisper-only driver stays listed across 300 s rounds; channel expires at 151 s, whisper at 661 s, X removes at once, channel does not cut whisper short", function()
-	local w = T.newWorld()
+	local w = ringsOff(T.newWorld())
 	local r = T.rider(w, TESTCHAR)
 	T.settle(w)
 	local dKey = r.W.Key(ANITA)
@@ -227,7 +228,7 @@ test("find-without-channel (f): unhiding a whisper-only driver between 150 s and
 end)
 
 test("find-without-channel (g): after silent-channel rejoin, closed window does not run a second forced whisper round 75 s later", function()
-	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
+	local w = ringsOff(T.newWorld({ realm = T.H.FOUNDER_REALM }))
 	local c = T.rider(w, ANITA)
 	w:splitChannel(c, "other")
 	local r = T.rider(w, TESTCHAR)

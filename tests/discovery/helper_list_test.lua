@@ -2,6 +2,7 @@
 -- validating entries, walking the 40-slot KnownDrivers pool, Settings line, and
 -- once-per-date login chat line.
 local T = ...
+local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T)
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local newWorld, clean, msgs = T.newWorld, T.clean, T.msgs
 
@@ -37,7 +38,7 @@ test("helper list: no WuberHelperData changes nothing", function()
 end)
 
 test("helper list: 300 drivers -> 8 newest asked first, <= 40 in pool, walks past 40 as names answer or back off", function()
-	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
+	local w = ringsOff(newWorld({ realm = "CAMWOW US4 Realm 1 PvE" }))
 	local entries = {}
 	local baseTime = 1765090000
 	for i = 1, 300 do
@@ -294,7 +295,7 @@ test("helper list: Settings line uses made time, chat line printed once per list
 end)
 
 test("helper list: starter-list seed overlap respects SEEDS_KNOWN and SEEDS_PER_ROUND", function()
-	local w = newWorld({ realm = "CAMWOW EU4 Realm 1 PvE" })
+	local w = ringsOff(newWorld({ realm = "CAMWOW EU4 Realm 1 PvE" }))
 	local baseTime = 1765090000
 	local seedNames = {}
 	for i = 1, 20 do
@@ -354,7 +355,7 @@ test("helper list: starter-list seed overlap respects SEEDS_KNOWN and SEEDS_PER_
 end)
 
 test("helper list: 300 drivers walked via real WhisperRound timing past top 72 without offlineUntil cheat", function()
-	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
+	local w = ringsOff(newWorld({ realm = "CAMWOW US4 Realm 1 PvE" }))
 	local entries = {}
 	local baseTime = 1765090000
 	local allKeys = {}
@@ -400,7 +401,7 @@ test("helper list: 300 drivers walked via real WhisperRound timing past top 72 w
 end)
 
 test("helper list: WhisperRound tries seen, trip, unconfirmed, contact ahead of pure helper drivers", function()
-	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
+	local w = ringsOff(newWorld({ realm = "CAMWOW US4 Realm 1 PvE" }))
 	local entries = {}
 	local baseTime = 1765090000
 	for i = 1, 10 do
