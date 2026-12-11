@@ -63,7 +63,7 @@ return function(Hunt)
 	local SKIP = { advanced = true, simpleNote = true }
 	-- clocks and heartbeats the addon keeps current by itself (a shift's last-seen stamp) are not settings
 	-- a ride's savedAt is the clock stamp of its last save (it moves every few seconds while a ride is on)
-	local function volatile(path) return path:find("%.log%.shift") or path:find("%.seen$") or path:find("%.lastSeen") or path:find("%.savedAt$") or path:find("^db%.peers%.[^.]+%.at$") end
+	local function volatile(path) return path:find("%.log%.shift") or path:find("%.seen$") or path:find("%.lastSeen") or path:find("%.savedAt$") or path:find("^db%.peers%.[^.]+%.at$") or path:find("^db%.seenDrivers%.[^.]+%.at$") end
 	local function ser(v, path, out, depth)
 		if depth > 8 then return end
 		if type(v) == "table" then

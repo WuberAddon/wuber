@@ -61,6 +61,10 @@ test("polestar 19: every number in docs/POLITE-SENDING.md is the live limit", fu
 	for _, k in ipairs({ "BOOK_MAX", "BOOK_STEP" }) do
 		ok(seen["NETK." .. k], "NETK." .. k .. " has a row in the Riders section")
 	end
+	-- (2.6.3 fix step 05) every channel flight-spread limit has its row
+	for _, k in ipairs({ "FLY_CHAN_MAX", "FLY_CHAN_MIN", "FLY_CHAN_MAX_DELAY" }) do
+		ok(seen["NETK." .. k], "NETK." .. k .. " has a row in the Riders section")
+	end
 	T.clean(w)
 end)
 

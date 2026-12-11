@@ -217,7 +217,7 @@ test("lab 263fix netwatch: counter lines every 5 min and at logout, with and wit
 	W.net.results = { WHISPER = { ["0"] = 12, ["3"] = 2 }, CHANNEL = { ["0"] = 5 } }
 	w:advance(305)
 	local ch0 = W.net.results and W.net.results.CHANNEL and W.net.results.CHANNEL["0"]
-	ok(type(ch0) == "number" and ch0 >= 5, "CHANNEL 0 count preserved or incremented")
+	ok(type(ch0) == "number" and ch0 >= 5, "CHANNEL 0 count >= 5: " .. tostring(ch0))
 	local nl = lines(c, "net", "results CHANNEL 0=" .. tostring(ch0) .. " WHISPER 0=12 3=2")
 	eq(#nl, 1, "5 min tick writes net line with sorted results")
 	ok(nl[1]:find("sent=" .. tostring(W.net.sent) .. " ", 1, true) ~= nil, "net line has W.net.sent: " .. nl[1])
