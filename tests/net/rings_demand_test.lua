@@ -127,3 +127,35 @@ test("rings demand: with the budget full a staged ring message leaves before ans
 	ok(plain <= 12, "the full outbox gave up answers to plain questions, not the ring message (" .. plain .. " of 14 left)")
 	T.clean(w)
 end)
+
+-- (a guard for the closure step: it already passes with the demand step, so it proves no closure change; see the notes)
+test("rings closure: a new driver who knows one ring member and the drivers that member knows hold each other first-hand within 45 s of her opening", function()
+	local w = T.newWorld({ seed = 27 })
+	local A, B, C = T.ANITA, T.BOB, T.ANA
+	local function mk(name, knows)
+		local c = R.driver(w, name, { netOnly = true, rewrite = R.onLists, spot = "Ratchet" })
+		w:splitChannel(c, "copy " .. name)
+		c.W.Mod("Net.Rings").K.MIN_VER = c.W.VERSION
+		local stamp = c.env.time()
+		for _, n in ipairs(knows) do c.W.db.seenDrivers[c.W.Key(n)] = { name = n, addr = n, at = stamp - 10 } end
+		return c
+	end
+	local a, b, c = mk(A, { B }), mk(B, { A, C }), mk(C, { B })
+	T.settle(w)
+	T.goOnline(b)
+	T.goOnline(c)
+	w:advance(60) -- B and C know each other
+	T.goOnline(a)
+	local t0 = w.time
+	local function fh(x, name)
+		local d = x.W.drivers[x.W.Key(name)]
+		return d ~= nil and not d.told
+	end
+	local both
+	for _ = 1, 120 do
+		w:advance(1)
+		if fh(a, C) and fh(c, A) then both = w.time - t0 break end
+	end
+	ok(both ~= nil and both <= 45, "A and C hold each other first-hand within 45 s of A opening (" .. tostring(both) .. " s)")
+	T.clean(w)
+end)
