@@ -1,7 +1,7 @@
 -- Module: Net.Favourites
 -- Purpose: Favourites, watched destinations, hidden drivers, "your usual", and the FAV_ONLINE /
 --   WATCH_HIT toasts (sets Net.Beacons.noteOnline).
--- API: W.WatchKey, W.IsFav, W.ToggleFav, W.IsWatched, W.ToggleWatch, W.WatchEnded, W.HideDriver,
+-- API: W.WatchKey, W.IsFav, W.ToggleFav, W.IsWatched, W.AnyWatch, W.ToggleWatch, W.WatchEnded, W.HideDriver,
 --   W.ShowAllDrivers, W.Usual, NETK.{TOAST_GAP, FAV_GAP, WATCH_QUIET, WATCH_TTL}
 -- Internals: db
 -- Uses: Net.Base
@@ -304,6 +304,16 @@ function W.IsWatched(dest)
 	return wk ~= "" and checkWatchExpiry(wk, true)
 end
 
+-- Whether the rider has at least one active watch on a place.
+function W.AnyWatch()
+	local d0 = db()
+	if type(d0.watch) ~= "table" then return false end
+	for wk in pairs(d0.watch) do
+		if checkWatchExpiry(wk, true) then return true end
+	end
+	return false
+end
+
 -- Whether a watch on this destination has ended (after riding there or after 24 hours).
 function W.WatchEnded(dest)
 	local wk = W.WatchKey(dest)
@@ -353,7 +363,10 @@ function W.HideDriver(key, on)
 	else
 		local d = W.hiddenDrivers[key]
 		W.hiddenDrivers[key] = nil
-		if d and now() - (d.heard or 0) <= BeaconsMod.driverTTL(d) then W.drivers[key] = d end
+		local t = now()
+		if d and (t - (d.heard or 0) <= NETK.DRIVER_TTL or (d.whisperAt ~= nil and t - d.whisperAt <= NETK.DRIVER_TTL_WHISPER)) then
+			W.drivers[key] = d
+		end
 	end
 	W.Fire("SETTINGS", "hidden")
 	W.Fire("DRIVERS")
