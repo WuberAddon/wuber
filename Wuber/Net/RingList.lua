@@ -487,7 +487,7 @@ end
 local function currentRow(key, firstHandOnly)
 	local t = now()
 	local d = W.drivers[key]
-	if d and d.heard and not hidden(key) then
+	if d and d.heard and not d.told and not hidden(key) then -- (a told row is hearsay: it is never given on as this client's own word)
 		return { name = d.name, key = key, state = d.state, price = d.price, place = d.dest, age = ageOf(t, d.heard), mark = 1 }
 	end
 	local r = S.prov[key]
@@ -535,6 +535,7 @@ end
 local function noteHeld(sub, r)
 	local h = sub.held[r.key]
 	if r.state ~= "g" then
+		sub.told[r.key] = true
 		sub.held[r.key] = { code = rowCode(r), place = r.place or "", at = now() }
 	elseif h then
 		sub.held[r.key] = { code = h.code, place = h.place, gone = true, at = now() }
@@ -660,12 +661,13 @@ local function lighthouse(addr, name, key, q, t)
 	end
 	local first = sub == nil
 	if first then
-		sub = { key = key, owed = {}, held = {} }
+		sub = { key = key, owed = {}, held = {}, told = {} }
 		S.subs[key] = sub
 		S.nSubs = S.nSubs + 1
 		S.last = S.last or snapshot()
 	end
-	if not sameFilter(sub.place, filter) then sub.owed, sub.held = {}, {} end
+	if not sameFilter(sub.place, filter) then sub.owed, sub.held, sub.told = {}, {}, {} end
+	if #q.list == 0 then sub.told = {} end -- she holds nothing: every row is new to her again
 	for k, e in pairs(sub.owed) do
 		if not e.gone then sub.owed[k] = nil end -- what she lacks goes in this answer
 	end
@@ -695,6 +697,16 @@ local function lighthouse(addr, name, key, q, t)
 		end
 	end
 	rows = sortRows(rows)
+	-- the rows I never told her go first (a row she may hold beyond her 30 codes and that I sent before waits behind them: sent
+	-- first it could keep the missing ones out of an answer of two messages for good)
+	do
+		local fresh, again = {}, {}
+		for _, r in ipairs(rows) do
+			if sub.told[r.key] and r.state ~= "g" then again[#again + 1] = r else fresh[#fresh + 1] = r end
+		end
+		for _, r in ipairs(again) do fresh[#fresh + 1] = r end
+		rows = fresh
+	end
 	if #rows > 0 then
 		-- two messages now, whatever the places; every other row she lacks is owed to her and follows in her turns
 		offerRows("answer", key, addr, first and "f" or "c", rows, K.FIRST_MESSAGES, { sub = sub, overflow = function(left)

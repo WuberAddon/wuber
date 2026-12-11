@@ -606,3 +606,222 @@ test("rings list rider: the first question to a home never has a full field of c
 	ok(#lq.fields[6] > 0 and #lq.fields[6] <= 58, "at most 29 codes (" .. #lq.fields[6] / 2 .. ")")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- A told row is for the rider's own list and nothing else: the readers of the driver table that act
+---------------------------------------------------------------------------
+
+test("rings list rider: a told open row at her bounty's place does not end the bounty; the driver's own beacon does, as today", function()
+	local w, r = handHome(101, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	dFrom(w, r, LH)
+	local fired = {}
+	r.W.Listen("BOUNTY", function(kind, b, why) fired[#fired + 1] = tostring(kind) .. ":" .. tostring(why) end)
+	eq(r.W.Bounty.Pin("Orgrimmar", 6000), true, "pinned at Orgrimmar")
+	w:advance(2)
+	local function cancels()
+		local n = 0
+		for _, e in ipairs(T.msgs(w, "W", TESTCHAR, "CHANNEL")) do
+			local _, _, f = r.W.Decode(e.text)
+			if f and tostring(f[2]) == "0" then n = n + 1 end
+		end
+		return n
+	end
+	local before = cancels()
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) }, "Orgrimmar")
+	w:advance(4)
+	ok(listed(r, "Bea Told") and listed(r, "Bea Told").told, "a told open row at Orgrimmar")
+	ok(r.W.Bounty.Mine() ~= nil, "the bounty stands")
+	ok(r.W.db.bounty ~= nil, "and is still saved")
+	eq(cancels(), before, "no cancel was sent")
+	for _, f in ipairs(fired) do ok(not f:find("served", 1, true), "no 'served' event on hearsay: " .. f) end
+	dFrom(w, r, "Dee Real", 6000, "open", "Orgrimmar")
+	w:advance(4)
+	eq(r.W.Bounty.Mine(), nil, "the driver's own beacon ends it")
+	T.clean(w)
+end)
+
+test("rings list rider: the booking plan for a place never takes a told row", function()
+	local w, r = handHome(102, LH)
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) }, "Orgrimmar")
+	w:advance(3)
+	ok(listed(r, "Bea Told") and listed(r, "Bea Told").told, "told at Orgrimmar")
+	eq(r.W.Booking.Plan("Orgrimmar").count, 0, "no plan from hearsay alone")
+	dFrom(w, r, "Dee Real", 6000, "open", "Orgrimmar")
+	w:advance(2)
+	local plan = r.W.Booking.Plan("Orgrimmar")
+	eq(plan.count, 1, "her own D makes one")
+	eq(plan.drivers[1].name, "Dee Real", "and it is the driver who spoke")
+	T.clean(w)
+end)
+
+test("rings list rider: the API for other addons does not give out a told row", function()
+	local w, r = handHome(103, LH)
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(3)
+	ok(listed(r, "Bea Told").told, "told")
+	local names = {}
+	for _, d in ipairs(r.env.WuberAPI.Drivers()) do names[d.name] = true end
+	ok(names[LH], "the driver who spoke is given out")
+	ok(not names["Bea Told"], "the told one is not")
+	T.clean(w)
+end)
+
+test("rings list rider: told rows do not count as 'by whisper' in the network health numbers", function()
+	local w, r = handHome(104, LH)
+	dFrom(w, r, LH)
+	w:advance(2)
+	local one = r.W.net.byWhisper
+	ok(one >= 1, "the driver who whispered is counted (" .. tostring(one) .. ")")
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000), row("Cy Told", 6100) })
+	w:advance(8)
+	ok(listed(r, "Bea Told").told, "told")
+	eq(r.W.net.byWhisper, one, "the same number with two told rows listed")
+	T.clean(w)
+end)
+
+test("rings list rider: the whisper rounds never ask a told name that she has not seen herself; a favourite is still asked", function()
+	local w, r = handHome(105, LH)
+	dFrom(w, r, LH)
+	w:addBot("Fav Told", { spot = SPOT })
+	r.W.ToggleFav(r.W.Key("Fav Told"))
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000), row("Fav Told", 6100) })
+	w:advance(3)
+	r.W.UI.Toggle(false)
+	w:advance(3)
+	local before = #qsFrom(w, TESTCHAR)
+	r.W.WhisperRound("full", true)
+	w:advance(30)
+	local qs = qsFrom(w, TESTCHAR)
+	local askedBea, askedFav = false, false
+	for i = before + 1, #qs do
+		if qs[i].to == "Bea Told" then askedBea = true end
+		if qs[i].to == "Fav Told" then askedFav = true end
+	end
+	ok(not askedBea, "a round did not whisper a told name")
+	ok(askedFav, "but a favourite is asked, as today")
+	T.clean(w)
+end)
+
+test("rings list rider: a place this client cannot validate is kept as received: the codes use it and a renewal does not send the row again", function()
+	local w, r = handHome(106, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	local codec = r.W.Mod("Net.RingList")
+	local ODD = "Zzyzx Roadhouse"
+	Mod.want("") -- (everything: the rows come from any place)
+	dFrom(w, r, LH)
+	w:advance(2)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) }, ODD)
+	w:advance(2)
+	local d = listed(r, "Bea Told")
+	ok(d and d.told, "told")
+	eq(d.toldPlace, ODD, "her place as received")
+	-- the next renewal: her field 6 holds the code of the row with the place as the home wrote it
+	local seen = #qsFrom(w, TESTCHAR)
+	local renew
+	for _ = 1, 130 do
+		tend(w, r, LH, 1)
+		local qs = qsFrom(w, TESTCHAR)
+		for i = seen + 1, #qs do if qs[i].ask == "l" then renew = qs[i] end end
+		seen = #qs
+		if renew then break end
+	end
+	ok(renew, "a renewal went out")
+	local want = codec.code(r.W.Key("Bea Told"), "open", 6000, ODD)
+	ok(renew.fields[6]:find(want, 1, true), "the code of the row with its own place is in the field (" .. want .. " in " .. tostring(renew.fields[6]) .. ")")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- The window-opening burst of the 2.6.3 addon, with lists on; a told row's life; the driver's own advert
+---------------------------------------------------------------------------
+
+local function addSeen(w, r, n)
+	local stamp = r.env.time()
+	for i = 1, n do
+		w:addBot(sname(i), { spot = SPOT })
+		r.W.db.seenDrivers[r.W.Key(sname(i))] = { name = sname(i), addr = sname(i), at = stamp - 10 - i, place = SPOT }
+	end
+end
+
+local function clearQs(r)
+	local fb = r.W.Mod("Net.Base").fb
+	for k in pairs(fb.qAt) do fb.qAt[k] = nil end
+	for k in pairs(fb.qSent) do fb.qSent[k] = nil end
+end
+
+test("rings list rider: the window opening, lists on: closing the window ends the home, so the burst goes to every known driver, and the home is found again", function()
+	local w, r = handHome(111, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(2)
+	eq(Mod.home(), r.W.Key(LH), "she has a home with the window open")
+	addSeen(w, r, 20)
+	r.W.UI.Toggle(false)
+	tend(w, r, LH, 130)
+	eq(Mod.home(), nil, "a closed window ends the home: nothing is renewed")
+	clearQs(r)
+	local before = #qsFrom(w, TESTCHAR)
+	r.W.UI.Toggle(true)
+	tend(w, r, LH, 30)
+	local asked = {}
+	local qs = qsFrom(w, TESTCHAR)
+	for i = before + 1, #qs do asked[qs[i].to] = true end
+	for i = 1, 20 do ok(asked[sname(i)], sname(i) .. " is asked in the burst: there is no home at the opening") end
+	eq(Mod.home(), r.W.Key(LH), "and the home is found again")
+	T.clean(w)
+end)
+
+test("rings list rider: the window opening WITHOUT a home (nobody ring-capable): the burst asks every known driver, as the addon builds it", function()
+	local w = T.newWorld({ seed = 112 })
+	local r = listRider(w, {})
+	addSeen(w, r, 20)
+	T.settle(w, 40)
+	clearQs(r)
+	local before = #qsFrom(w, TESTCHAR)
+	r.W.UI.Toggle(true)
+	w:advance(30)
+	local asked, n = {}, 0
+	local qs = qsFrom(w, TESTCHAR)
+	for i = before + 1, #qs do
+		if not asked[qs[i].to] then asked[qs[i].to] = true n = n + 1 end
+	end
+	ok(n >= 20, "all twenty asked within 30 s of the window opening (" .. n .. ")")
+	T.clean(w)
+end)
+
+test("rings list rider: with the lists switch off at run time a told row has a life of 0 (it cannot linger a day)", function()
+	local w, r = handHome(113, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(3)
+	local d = listed(r, "Bea Told")
+	ok(d and d.told, "told")
+	ok(Mod.ttl(d) > 0, "tracked: it lives by the rider's rules")
+	r.W.RINGS_LISTS_ON = false
+	eq(Mod.ttl(d), 0, "lists off: no life")
+	r.W.RINGS_LISTS_ON = true
+	T.clean(w)
+end)
+
+test("rings list rider: a driver's own advert heard in chat replaces the told row: she is asked and answers with her own D", function()
+	local w, r = handHome(114, LH)
+	dFrom(w, r, LH)
+	w:addBot("Bea Told", { spot = SPOT })
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(3)
+	ok(listed(r, "Bea Told") and listed(r, "Bea Told").told, "told")
+	local before = #qsFrom(w, TESTCHAR)
+	r.W.HeardChatLine("[Wuber] Ratchet 60s", "Bea Told", "Trade - City", "Trade")
+	ok(not listed(r, "Bea Told"), "the hearsay row is gone")
+	w:advance(8)
+	local asked = false
+	local qs = qsFrom(w, TESTCHAR)
+	for i = before + 1, #qs do if qs[i].to == "Bea Told" then asked = true end end
+	ok(asked, "the name from the advert is asked (confirmed), as for any driver not listed")
+	T.clean(w)
+end)

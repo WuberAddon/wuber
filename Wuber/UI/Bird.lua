@@ -841,7 +841,7 @@ function Mod.ShowHelperNudge()
 	local toast = helperCard
 	toast.title:SetText(W.L["Find drivers faster"])
 	if hs == "none" then
-		toast.body:SetText(W.L["The free Wuber Helper finds open drivers on every layer in seconds."])
+		toast.body:SetText(W.L["The Wuber Helper finds open drivers on every layer in seconds."])
 		toast.primary:SetLabel(W.L["Get it"])
 		safeScript(toast.primary, "OnClick", function()
 			Mod.HideHelperNudge()
