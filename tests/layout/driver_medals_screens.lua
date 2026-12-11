@@ -8,6 +8,22 @@ function X.install(L, W)
 	local function screen(id)
 		for i, s in ipairs(L.PHOTO_SCREENS) do if s.id == id then return s, i end end
 	end
+	local saved
+	local function restore(w)
+		if not saved then return end
+		local s = saved
+		saved = nil
+		w.Usual = s.usual
+		w.IsWatched = s.watched
+		if type(w.UI) == "table" and type(w.UI.RefreshMinimap) == "function" then w.UI.RefreshMinimap() end
+	end
+	if type(L.PhotoReset) == "function" then
+		local prevReset = L.PhotoReset
+		L.PhotoReset = function(w, ...)
+			restore(w or W)
+			return prevReset(w, ...)
+		end
+	end
 	local base = screen("trips")
 	if base and type(base.run) == "function" then
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
@@ -17,6 +33,10 @@ function X.install(L, W)
 			run = function(w)
 				local r = base.run(w)
 				if r ~= true then return r end
+				saved = { usual = w.Usual, watched = w.IsWatched }
+				w.Usual = function() return nil end
+				w.IsWatched = function() return false end
+				if type(w.UI.RefreshMinimap) == "function" then w.UI.RefreshMinimap() end
 				if type(w.UI.OpenShelf) == "function" then
 					local sh, _, heads = w.UI.OpenShelf(), nil, nil
 					if type(w.UI.ShelfFrame) == "function" then sh, _, heads = w.UI.ShelfFrame() end
@@ -32,6 +52,8 @@ function X.install(L, W)
 				end
 				return true
 			end,
+			afterShot = function() restore(W) end,
+			hide = function() restore(W) end,
 		}
 		added[#added + 1] = "sheet_trophy_driving"
 	end
