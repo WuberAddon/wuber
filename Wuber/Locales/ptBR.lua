@@ -4179,6 +4179,21 @@ L["Open the Drive tab to see how selling summons works."] = "Abra a aba Dirigir 
 L["Tell a Warlock"] = "Avisar um bruxo"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Envia uma linha no chat de guilda ou grupo perguntando se alguém conhece um bruxo que queira dirigir."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Conhece um bruxo? O Wuber procura motoristas de evocação neste reino."
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
+
+-- [05a] TODO: translate
+-- L["You have clicked %d portal."] = "You have clicked %d portal."
+-- L["You have clicked %d portals."] = "You have clicked %d portals."
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
@@ -4338,7 +4353,6 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Conhe
 -- L["tells the price, "] = "informa o preço, "
 -- L["the summoning spell"] = "o feitiço de evocação"
 -- L["would cost "] = "custaria "
-
 
 
 
