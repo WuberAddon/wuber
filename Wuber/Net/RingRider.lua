@@ -68,6 +68,7 @@ local K = {
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
 	SOLE_KEEP = 150,               -- a row only the home vouches for, and the second driver does not know, lives this long
 	REHOME_DROP = true,            -- a home the second opinion caught: the rows only she vouches for go at once (not TOLD_KEEP later)
+	SECOND_ANY_PLACE = true,       -- no driver held first-hand at the place: the second opinion is asked of one at another place (her ring knows the place too)
 	SECOND_KEEP = 0,               -- rows only the second opinion vouches for live this long after her answer (0: while she is the second)
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
@@ -845,6 +846,13 @@ local function secondOpinion(h, t)
 	for key, d in pairs(W.drivers) do
 		if key ~= h.key and not d.told and d.state == "open" and capable(d) and usable(key, t) and (h.place == "" or (d.dest and W.SamePlace(d.dest, h.place))) then
 			pool[#pool + 1] = { key = key, name = d.name, addr = d.addr or d.name }
+		end
+	end
+	if #pool == 0 and K.SECOND_ANY_PLACE and h.place ~= "" then
+		for key, d in pairs(W.drivers) do
+			if key ~= h.key and not d.told and d.state == "open" and capable(d) and usable(key, t) then
+				pool[#pool + 1] = { key = key, name = d.name, addr = d.addr or d.name }
+			end
 		end
 	end
 	if #pool == 0 then
