@@ -755,7 +755,7 @@ local function secondOpinion(addr, key, q, t)
 	if at and t - at < K.SECOND_GAP then return end
 	if S.gap[key] and t - S.gap[key] < K.LIST_GAP then return end
 	S.second[key], S.gap[key] = t, t
-	local mine = heldRows(q.place, key, true)
+	local mine = heldRows(q.place, key, K.PROV_TO_RIDERS)
 	local have = {}
 	for _, r in ipairs(mine) do have[rowCode(r)] = true end
 	local unknown = {}
