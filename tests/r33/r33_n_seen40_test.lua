@@ -1,4 +1,5 @@
 local T = ...
+local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T) -- these pin the closed window of the OFF path
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local function qTo(w, r, name)
@@ -15,7 +16,7 @@ local function nameFor(i)
 end
 
 test("r33 AUD-35: a past driver, named in a K, is never asked once 40 others are known", function()
-	local w = T.newWorld()
+	local w = ringsOff(T.newWorld())
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	local W = r.W
@@ -47,7 +48,7 @@ test("r33 AUD-35: a past driver, named in a K, is never asked once 40 others are
 end)
 
 test("r33 AUD-36: a driver seen before (past slot 40) who adverts [Wuber] now is never asked", function()
-	local w = T.newWorld()
+	local w = ringsOff(T.newWorld())
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	local W = r.W

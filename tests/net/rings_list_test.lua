@@ -219,7 +219,7 @@ test("rings list: the kind M is known only with both switches on", function()
 		return c.W.Decode("M~" .. c.W.PROTO .. "~1~c~Ratchet~~Ana Smith:o:6000:5:1") ~= nil
 	end
 	local w = T.newWorld({ seed = 7 })
-	local off = R.driver(w, T.ANITA, { netOnly = true, rewrite = R.keep })
+	local off = R.driver(w, T.ANITA, { netOnly = true, rewrite = R.off })
 	local first = R.driver(w, T.BOB, { netOnly = true, rewrite = R.on })
 	local both = R.driver(w, T.ANA, { netOnly = true, rewrite = R.onLists })
 	T.settle(w)
@@ -229,7 +229,7 @@ test("rings list: the kind M is known only with both switches on", function()
 	ok(known(both), "both switches on: M is a kind")
 	ok(both.W.Mod("Net.RingList").on(), "Mod.on() is both")
 	ok(not first.W.Mod("Net.RingList").on(), "Mod.on() is false with the first switch only")
-	eq(both.W.RINGS_LISTS_ON, true, "the second switch is in Core.Base") eq(off.W.RINGS_LISTS_ON, false, "and false as shipped")
+	eq(both.W.RINGS_LISTS_ON, true, "the second switch is in Core.Base") eq(off.W.RINGS_LISTS_ON, false, "and false when forced off")
 	T.clean(w)
 end)
 
@@ -909,7 +909,7 @@ test("rings list old clients: an old rider's plain Q gets from a lists-on driver
 	local sf, sfM = plainAsk(R.strip, true)
 	eq(sfM, 0, "a stripped driver sends no M")
 	eq(sf, stripped, "a stripped driver asked with fields 4-6 answers as to a plain Q")
-	local off = plainAsk(R.keep, true)
+	local off = plainAsk(R.off, true)
 	eq(off, stripped, "with both switches off the same")
 end)
 

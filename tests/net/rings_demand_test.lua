@@ -40,7 +40,7 @@ local function closedScene(rewrite)
 end
 
 test("rings demand: with the switch on a closed window asks only favourites and seen drivers at a watched place, each at most every 10 minutes", function()
-	local off, nOff = closedScene(R.keep)
+	local off, nOff = closedScene(R.off)
 	local distinctOff = 0
 	for _ in pairs(off) do distinctOff = distinctOff + 1 end
 	ok(distinctOff >= 10, "switch off: today's closed-window rounds ask many seen drivers (" .. distinctOff .. " names, " .. nOff .. " questions)")
@@ -157,5 +157,28 @@ test("rings closure: a new driver who knows one ring member and the drivers that
 		if fh(a, C) and fh(c, A) then both = w.time - t0 break end
 	end
 	ok(both ~= nil and both <= 45, "A and C hold each other first-hand within 45 s of A opening (" .. tostring(both) .. " s)")
+	T.clean(w)
+end)
+
+test("rings demand: with the switches on a closed window still asks the sender of a [Wuber] advert it just saw, once", function()
+	local w = T.newWorld()
+	local r = R.rider(w, TESTCHAR, { rewrite = R.onLists })
+	T.settle(w)
+	local name = "Advert Lock"
+	w:addBot(name, { spot = "Orgrimmar" })
+	local function asked()
+		local n = 0
+		for _, m in ipairs(T.msgs(w, "Q", TESTCHAR, "WHISPER")) do
+			if m.target == name then n = n + 1 end
+		end
+		return n
+	end
+	w:advance(30)
+	eq(asked(), 0, "nobody asks a name never heard of")
+	w:chatFrom(name, "[Wuber] Summons to Ratchet 50s - I'm a Wuber driver", "CHANNEL", "Trade")
+	w:advance(10)
+	eq(asked(), 1, "the advertiser is asked with the window closed")
+	w:advance(100)
+	eq(asked(), 1, "and only once")
 	T.clean(w)
 end)

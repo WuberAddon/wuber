@@ -4325,6 +4325,10 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Зн�
 -- L["plural few: %d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
 -- L["Tap Advertise above to post in chat."] = "Tap Advertise above to post in chat."
 
+-- [02a] translated in 08t
+-- L["Your first shift"] = "Your first shift"
+-- L["First rider"] = "First rider"
+-- L["First fare"] = "First fare"
 -- TODO (2.6.4 06a, translated in 08t)
 -- L["First Fare"] = "First Fare"
 -- L["Complete your first paid summon."] = "Complete your first paid summon."

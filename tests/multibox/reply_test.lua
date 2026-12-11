@@ -58,7 +58,12 @@ test("multibox reply: relog of each window: no second whisper to the same strang
 end)
 
 test("multibox reply: the whisperer logs out while its beacon is still fresh: the sister window stays quiet (the beacon turn)", function()
-	local w, cs = M.windows({ ANITA, ANA })
+	-- Leylines' ring check whispers the logged-out window, the whisper bounces and its row is dropped at once: switches off
+	local newWorld = T.newWorld
+	T.newWorld = function(...) return dofile(T.dir .. "/lib/rings_off.lua")(T)(newWorld(...)) end
+	local made, w, cs = pcall(M.windows, { ANITA, ANA })
+	T.newWorld = newWorld
+	assert(made, w)
 	M.ask(w, "Dan Miller")
 	eq(total(w, "Dan Miller"), 1, "setup: one whisper")
 	local who

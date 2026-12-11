@@ -403,7 +403,7 @@ end
 
 test("rings list rider: the watch's 'open driver already there' is the same with the switch on as with it off, for each condition of today's loop", function()
 	for _, case in ipairs(WATCH_CASES) do
-		local off, on = watchScene(case, R.keep), watchScene(case, R.on)
+		local off, on = watchScene(case, R.off), watchScene(case, R.on)
 		eq(off, case.hits, "switch off, " .. case.name)
 		eq(on, off, "switch on gives today's answer, " .. case.name)
 	end

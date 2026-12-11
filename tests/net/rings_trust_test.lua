@@ -1238,7 +1238,7 @@ test("rings trust: the stats are plain numbers, the module saves nothing and pri
 end)
 
 test("rings trust switches: with the first switch only or none, nothing of it happens: no strike, no suspicion, no list switch-off, and the stripped addon's traffic is the same", function()
-	for _, rewrite in ipairs({ R.on, R.keep }) do
+	for _, rewrite in ipairs({ R.on, R.off }) do
 		local w = T.newWorld({ seed = SEED })
 		local c = R.driver(w, T.BOB, { netOnly = true, rewrite = rewrite, spot = SPOT })
 		w:splitChannel(c, "copy")

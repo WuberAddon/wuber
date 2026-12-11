@@ -803,6 +803,8 @@ local function buildMiddle(v)
 	ready:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -2)
 	ready.title = T.Text(ready, "body", "red", "LEFT", "bold")
 	ready.title:SetPoint("TOPLEFT", ready, "TOPLEFT", 14, -12)
+	ready.title:SetPoint("RIGHT", ready, "RIGHT", -14, 0)
+	T.Lines(ready.title, 2)
 	ready.title:SetText(W.L["Ready to drive?"])
 	ready.lines = {}
 	ready:Hide()
@@ -1396,6 +1398,116 @@ local function drawTenMore(v, y, t)
 	return y + h + 8
 end
 
+local function hideFirstShift(card)
+	if card.shiftHead then card.shiftHead:Hide() end
+	for _, row in ipairs(card.shiftRows or {}) do row:Hide() end
+end
+
+local function drawFirstShift(card, ticks, hasBad, ly)
+	if type(ticks) ~= "table" or #ticks == 0 then
+		hideFirstShift(card)
+		return ly
+	end
+	if hasBad then
+		if not card.shiftHead then
+			card.shiftHead = T.Text(card, "caption", "accent", "LEFT", "bold")
+			T.Lines(card.shiftHead, 2)
+		end
+		card.shiftHead:SetText(W.L["Your first shift"])
+		card.shiftHead:ClearAllPoints()
+		card.shiftHead:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -(ly + 4))
+		card.shiftHead:SetPoint("RIGHT", card, "RIGHT", -14, 0)
+		T.Fit(card.shiftHead)
+		setShown(card.shiftHead, true)
+		local headH = math.max(14, math.ceil(N(T.Try(card.shiftHead, "GetStringHeight")) or 14))
+		ly = ly + 4 + headH + 4
+	elseif card.shiftHead then
+		card.shiftHead:Hide()
+	end
+	card.shiftRows = card.shiftRows or {}
+	for i, tk in ipairs(ticks) do
+		local row = card.shiftRows[i]
+		if not row then
+			row = CreateFrame("Frame", nil, card)
+			row:SetSize(SLOT_W - 28, 20)
+			row.icon = T.Icon(row, "ring", 11, "muted", "OVERLAY")
+			row.icon:SetPoint("LEFT", row, "LEFT", 0, 0)
+			row.text = T.Text(row, "caption", "white", "LEFT", "medium")
+			row.text:SetPoint("LEFT", row, "LEFT", 18, 0)
+			row.text:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+			T.Lines(row.text, 2)
+			card.shiftRows[i] = row
+		end
+		T.SetIcon(row.icon, tk.done and "check" or "ring")
+		row.icon:SetVertexColor(T.RGB(tk.done and "teal" or "muted"))
+		row.text:SetText(S(tk.label) or "")
+		row.text:SetTextColor(T.RGB(tk.done and "white" or "muted"))
+		T.Fit(row.text)
+		local rowH = math.max(18, math.ceil(N(T.Try(row.text, "GetStringHeight")) or 14) + 4)
+		row:SetHeight(rowH)
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
+		setShown(row, true)
+		ly = ly + rowH + 2
+	end
+	for i = #ticks + 1, #card.shiftRows do card.shiftRows[i]:Hide() end
+	return ly
+end
+
+local function hasActiveAlertOrQueue()
+	local unpaid = dr("LeftUnpaidList")
+	if type(unpaid) == "table" and #unpaid > 0 then return true end
+	local left = dr("LeftEarlyList")
+	if type(left) == "table" and #left > 0 then return true end
+	if type(DR.scrollAbuse) == "table" then
+		for _, a in pairs(DR.scrollAbuse) do
+			if type(a) == "table" and not a.dismissed then return true end
+		end
+	end
+	if type(DR.customers) == "table" and next(DR.customers) ~= nil then return true end
+	if type(W.CommunityInvite) == "function" and W.CommunityInvite() ~= nil then return true end
+	return false
+end
+
+local function hideFirstShiftCard(v)
+	if v.firstShift then v.firstShift:Hide() end
+end
+
+local function drawFirstShiftCard(v, y, ticks)
+	if type(ticks) ~= "table" or #ticks == 0 then
+		hideFirstShiftCard(v)
+		return y
+	end
+	local card = v.firstShift
+	if not card then
+		card = T.Card(v.scroll.content, SLOT_W, 60, { colour = "card", radius = 14, shadow = false, border = "line" })
+		card.title = T.Text(card, "body", "white", "LEFT", "bold")
+		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+		card.title:SetPoint("RIGHT", card, "RIGHT", -14, 0)
+		T.Lines(card.title, 2)
+		card.title:SetText(W.L["Your first shift"])
+		v.firstShift = card
+	end
+	card.title:SetText(W.L["Your first shift"])
+	T.Fit(card.title)
+	local titleH = math.max(16, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 16))
+	local ly = 12 + titleH + 8
+	ly = drawFirstShift(card, ticks, false, ly)
+	card:SetHeight(ly + 8)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	setShown(card, true)
+	return y + ly + 8 + 12
+end
+
+local function readyTitle(card, hasBad, raid)
+	card.title:SetText(hasBad and (raid and W.L["Ready to summon?"] or W.L["Ready to drive?"]) or W.L["Your first shift"])
+	card.title:SetTextColor(T.RGB(hasBad and "red" or "white"))
+	T.Fit(card.title)
+	if card.border then card.border:SetColor(hasBad and "red" or "line") end
+	return 20 + math.max(16, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 16))
+end
+
 local PIONEER_TARGET = 420
 local function pioneerRaceText()
 	if D.Role() ~= "driver" then return nil end
@@ -1464,10 +1576,16 @@ Mod.buildConsole = buildConsole
 Mod.buildProvider = buildProvider
 Mod.buildWelcome = buildWelcome
 Mod.crewChip = crewChip
+Mod.drawFirstShift = drawFirstShift
+Mod.drawFirstShiftCard = drawFirstShiftCard
 Mod.drawPioneerRace = drawPioneerRace
 Mod.drawStayCard = drawStayCard
 Mod.drawTenMore = drawTenMore
 Mod.FLAT = FLAT
+Mod.hasActiveAlertOrQueue = hasActiveAlertOrQueue
+Mod.hideFirstShift = hideFirstShift
+Mod.hideFirstShiftCard = hideFirstShiftCard
 Mod.layStatus = layStatus
 Mod.planStatus = planStatus
 Mod.paintWelcome = paintWelcome
+Mod.readyTitle = readyTitle
