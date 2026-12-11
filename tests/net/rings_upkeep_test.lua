@@ -49,11 +49,11 @@ local function budget(c)
 		if args ~= nil then c.W.SendTo(item.addr, item.kind, unpack(args)) end
 		if #hi > 0 or #lo > 0 then running = true c.W.After(1, pump) end
 	end
-	RB.offer = function(class, key, addr, kind, argsFn)
+	RB.offer = function(class, key, addr, kind, argsFn, done)
 		seq = seq + 1
 		local rec = { class = class, key = key, addr = addr, kind = kind, at = c.world.time, seq = seq }
 		c.offers[#c.offers + 1] = rec
-		if real then return real(class, key, addr, kind, argsFn) end
+		if real then return real(class, key, addr, kind, argsFn, done) end
 		local group = (class == "push" or class == "close") and "p" or "a"
 		local item = { rec = rec, k = key .. "/" .. group, addr = addr, kind = kind, argsFn = argsFn }
 		if staged[item.k] then staged[item.k].dead = true end
@@ -832,13 +832,15 @@ local function askerBots(w, from, n)
 	return out
 end
 
-test("rings upkeep: a ring of 30 whose members all asked me lately: a price change reaches each of them exactly once, by today's push; the ring offers them nothing", function()
+test("rings upkeep: a ring of 30 whose members all asked me lately: a price change reaches each of them exactly once (the ring tells them; today's push skips them)", function()
 	local w, a = lone()
 	local members = crowd(w, a, 1, 30)
 	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end -- they all ask: today's asker list
 	w:advance(100) -- answered and told; the first minute is over
 	eq(rings(a).size(), 30, "a ring of 30")
 	local fb = a.W.Mod("Net.Base").fb
+	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end -- they ask again, and are answered
+	w:advance(120) -- (30 answers go at the outbox's pace)
 	for _, nm in ipairs(members) do ok(fb.riders[a.W.Key(nm)], nm .. " is in the asker list") end
 	local at = w.time
 	a.W.Char().price = 7000
@@ -847,46 +849,124 @@ test("rings upkeep: a ring of 30 whose members all asked me lately: a price chan
 		eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change")
 		local offered = 0
 		for _, o in ipairs(a.offers) do if o.at >= at and o.key == a.W.Key(nm) and o.class == "push" then offered = offered + 1 end end
-		eq(offered, 0, "the ring offered nothing to " .. nm .. " (today's push tells her)")
+		eq(offered, 1, "the ring offered " .. nm .. " one D (and took her off today's push list, so today's push says nothing)")
 	end
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
 	T.clean(w)
 end)
 
--- 20 ring members who are askers too, and 100 other askers who asked a little later: today's push (newest first, at the
--- outbox's pace and the 30-a-minute budget) cannot reach the members before they age out of the asker list. RIDER_KEEP is
--- 60 s here instead of 330 s: the same rule at a smaller scale.
-local function slowPush(what)
+-- 20 ring members who are askers too and 30 riders who asked: members first, riders follow within the budget
+local function membersAndRiders(what)
 	local w, a = lone()
-	local NETK = a.W.Mod("Net.Base").NETK
-	NETK.RIDER_KEEP = 60
 	local members = crowd(w, a, 1, 20)
 	w:advance(70) -- the ring told them; the first minute is over
-	local others = askerBots(w, 1, 100)
+	local riders = askerBots(w, 1, 30)
 	local at = w.time
-	for _, nm in ipairs(members) do asker(a, nm, at) end
-	for _, nm in ipairs(others) do asker(a, nm, at + 0.5) end
+	for _, nm in ipairs(riders) do asker(a, nm, at) end
+	for _, nm in ipairs(members) do asker(a, nm, at + 0.5) end -- newer than the riders: today's push would serve them first anyway
 	if what == "close" then T.goOffline(a) else a.W.Char().price = 7000 end
-	return w, a, members, at
+	return w, a, members, riders, at
 end
 
-test("rings upkeep: a ring member who is an asker but whom today's push does not reach before she ages out of the asker list is told by the ring then, once; before that the ring leaves her to the push", function()
-	local w, a, members, at = slowPush("change")
-	w:advance(50) -- still inside the asker window
-	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 0, nm .. ": not yet told, and the ring waits for today's push") end
-	w:advance(100)
-	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
+test("rings upkeep: on a change the ring members who also asked hear it first (the outbox's one whisper a second: 15 of 20 within 15 s, all 20 within 25 s), exactly once; the 30 riders who asked follow within the budget, once each", function()
+	local w, a, members, riders, at = membersAndRiders("change")
+	w:advance(15)
+	local early, riderEarly = 0, 0
+	for _, nm in ipairs(members) do early = early + countSince(w, "D", nm, at) end
+	for _, nm in ipairs(riders) do riderEarly = riderEarly + countSince(w, "D", nm, at) end
+	ok(early >= 15, "15 of the 20 members have my D within 15 s (" .. early .. ")")
+	eq(riderEarly, 0, "no rider before the members")
+	w:advance(10)
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " has my D within 25 s, once") end
+	w:advance(175)
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D in all") end
+	for _, nm in ipairs(riders) do eq(countSince(w, "D", nm, at), 1, nm .. " (a rider) got exactly one D") end
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
 	T.clean(w)
 end)
 
-test("rings upkeep: the same for my close: a member who asked and whom today's push of the X does not reach gets my X from the ring once she has aged out of the asker list, once", function()
-	local w, a, members, at = slowPush("close")
-	w:advance(50)
-	for _, nm in ipairs(members) do eq(countSince(w, "X", nm, at), 0, nm .. ": no X yet, the ring waits for today's push") end
-	w:advance(100)
-	for _, nm in ipairs(members) do eq(countSince(w, "X", nm, at), 1, nm .. " got exactly one X") end
+test("rings upkeep: the same for my close: the ring members who also asked hear it first (all 20 within 25 s), exactly once; the riders follow within the budget, once each", function()
+	local w, a, members, riders, at = membersAndRiders("close")
+	w:advance(25)
+	for _, nm in ipairs(members) do eq(countSince(w, "X", nm, at), 1, nm .. " has my X within 25 s, once") end
+	w:advance(175)
+	for _, nm in ipairs(members) do eq(countSince(w, "X", nm, at), 1, nm .. " got exactly one X in all") end
+	for _, nm in ipairs(riders) do eq(countSince(w, "X", nm, at), 1, nm .. " (a rider) got exactly one X") end
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w)
+end)
+
+test("rings upkeep: a ring member in my group who asked me gets my D once and my X once (today's push holds back only a rider with a ride, not a group member)", function()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 3)
+	w:advance(70)
+	local inGroup = a.W.Key(members[1])
+	a.W.InGroupWith = function(k) return k == inGroup end
+	local at = w.time
+	for _, nm in ipairs(members) do asker(a, nm, at) end
+	a.W.Char().price = 7000
+	w:advance(60)
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
+	local at2 = w.time
+	T.goOffline(a)
+	w:advance(60)
+	for _, nm in ipairs(members) do eq(countSince(w, "X", nm, at2), 1, nm .. " got exactly one X") end
+	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w)
+end)
+
+test("rings upkeep: a ring member who asked and has a ride with me gets nothing from the ring that today's push holds back", function()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 3)
+	w:advance(70)
+	local fb = a.W.Mod("Net.Base").fb
+	local at = w.time
+	for _, nm in ipairs(members) do asker(a, nm, at) end
+	fb.booked[a.W.Key(members[1])] = at -- she has a ride with me
+	a.W.Char().price = 7000
+	w:advance(60)
+	eq(countSince(w, "D", members[1], at), 0, "no D to the one with a ride")
+	for i = 2, 3 do eq(countSince(w, "D", members[i], at), 1, members[i] .. " got exactly one D") end
+	local at2 = w.time
+	T.goOffline(a)
+	w:advance(60)
+	eq(countSince(w, "X", members[1], at2), 0, "no X to the one with a ride")
+	for i = 2, 3 do eq(countSince(w, "X", members[i], at2), 1, members[i] .. " got exactly one X") end
+	T.clean(w)
+end)
+
+test("rings upkeep: a rider who asked and was answered with my D, and only then showed up as a driver, is not told the same D again", function()
+	local w, a = lone()
+	w:advance(70)
+	local nm = nameOf(1)
+	w:addBot(nm, { spot = SPOT })
+	local at = w.time
+	w:inject(nm, "Q~1~0", "WHISPER", a) -- she asks: today's answer carries my D
+	w:advance(10)
+	eq(countSince(w, "D", nm, at), 1, "her question was answered with my D")
+	w:inject(nm, dText(a.W.VERSION, SPOT), "WHISPER", a) -- now I hear her as a driver
+	w:advance(30)
+	ok(rings(a).isMember(a.W.Key(nm)), "she is a ring member")
+	eq(countSince(w, "D", nm, at), 1, "still one D: the ring does not tell her again")
+	T.clean(w)
+end)
+
+-- The ring module carries a copy of the push's own "has a ride" test (today's push holds back askerBooked: a ride only,
+-- not W.RiderBooked, which also counts my group). This pins the copy to the addon's own on a grid (no group in play).
+test("rings upkeep: the ring's 'has a ride' test equals the addon's for every rider who is not in my group (drift guard)", function()
+	local w, a = lone()
+	local fb = a.W.Mod("Net.Base").fb
+	local now = a.W.Mod("Net.Base").now()
+	local n = 0
+	for _, age in ipairs({ false, 1, 300, 599, 601, 5000 }) do
+		for _, inc in ipairs({ false, "accepted", "pending" }) do
+			n = n + 1
+			local key = "rider" .. n
+			if age then fb.booked[key] = now - age end
+			if inc then a.W.incoming[#a.W.incoming + 1] = { buyerKey = key, state = inc } end
+			eq(rings(a).hasRide(key), a.W.RiderBooked(key), key .. ": the same answer (booked " .. tostring(age) .. ", request " .. tostring(inc) .. ")")
+		end
+	end
 	T.clean(w)
 end)
 
@@ -923,4 +1003,207 @@ test("rings upkeep: a driver with 100 askers and a ring of 40 who changes her pr
 	ok(told >= 20, "today's push really went to askers, at the budget's pace (" .. told .. " of 100 told in 5 minutes)")
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
 	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- A ring member taken off today's push list gets her row back
+---------------------------------------------------------------------------
+
+-- members of a small ring who all asked me at once; the ring has told them (and taken them off today's push list)
+local function askedAndTold()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 4)
+	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end
+	w:advance(40)
+	return w, a, members
+end
+
+test("rings upkeep: a ring member who asked and then stops being my target (the ring narrows to my place at 40 and she is elsewhere) still gets my next D from today's push", function()
+	local w, a = lone()
+	local far = crowd(w, a, 1, 1, "Orgrimmar")[1]
+	crowd(w, a, 2, 5)
+	w:inject(far, "Q~1~0", "WHISPER", a)
+	w:advance(30)
+	a.W.Char().price = 6000 -- a change: the ring tells her and takes her off today's push list
+	w:advance(20)
+	eq(rings(a).size(), 6, "a ring of 6, everybody")
+	crowd(w, a, 10, 40)
+	w:advance(10)
+	eq(rings(a).place(), SPOT, "the ring is my place now")
+	ok(not rings(a).isMember(a.W.Key(far)), "she is no longer a member")
+	local at = w.time
+	a.W.Char().price = 7000
+	w:advance(60)
+	eq(countSince(w, "D", far, at), 1, "she got my next D, once, from today's push")
+	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w)
+end)
+
+test("rings upkeep: a ring member who asked, then says X herself (she rides now) and is no longer in what I told, still gets my X from today's push", function()
+	local w, a, members = askedAndTold()
+	a.W.Char().price = 6000 -- a change: the ring tells them and takes them off today's push list
+	w:advance(20)
+	w:inject(members[1], "X~1", "WHISPER", a)
+	w:advance(5)
+	eq(row(a, members[1]), nil, "her row is gone")
+	local at = w.time
+	T.goOffline(a)
+	w:advance(60)
+	eq(countSince(w, "X", members[1], at), 1, "she got my X, once")
+	for i = 2, 4 do eq(countSince(w, "X", members[i], at), 1, members[i] .. " got my X once") end
+	T.clean(w)
+end)
+
+test("rings upkeep: a ring member whose staged D was lost (evicted from the budget's staging) is told again by the ring, once", function()
+	local w, a, members = askedAndTold()
+	local victim = members[2]
+	local RB = a.W.Mod("Net.RingBudget")
+	local prev, dropped = RB.offer, false
+	RB.offer = function(class, key, addr, kind, argsFn, done)
+		if class == "push" and key == a.W.Key(victim) and not dropped then
+			dropped = true
+			if done then done("dropped") end -- what the budget says when it evicts a staged offer
+			return true
+		end
+		return prev(class, key, addr, kind, argsFn, done)
+	end
+	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end -- they ask again: today's push list
+	w:advance(30)
+	local at = w.time
+	a.W.Char().price = 7000
+	w:advance(100)
+	ok(dropped, "the offer to her was dropped once")
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
+	T.clean(w)
+end)
+
+test("rings upkeep: a ring member whose D went out of the budget but was refused by the outbox is told again, once", function()
+	local w, a, members = askedAndTold()
+	if a.standIn then
+		print("SKIPPED: a refused send is only counted by the real outbox budget")
+		T.clean(w)
+		return
+	end
+	local victim = members[2]
+	local RB = a.W.Mod("Net.RingBudget")
+	local prev, failed = RB.offer, false
+	RB.offer = function(class, key, addr, kind, argsFn, done)
+		if class == "push" and key == a.W.Key(victim) and not failed then
+			return prev(class, key, addr, kind, function()
+				local args = argsFn()
+				if args ~= nil and not failed then
+					failed = true
+					local old = a.W.SendTo
+					a.W.SendTo = function() a.W.SendTo = old return false end -- the outbox refuses this one
+				end
+				return args
+			end, done)
+		end
+		return prev(class, key, addr, kind, argsFn, done)
+	end
+	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end
+	w:advance(30)
+	local at = w.time
+	a.W.Char().price = 7000
+	w:advance(60)
+	ok(failed, "the send to her was refused once")
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
+	T.clean(w)
+end)
+
+test("rings upkeep: a taken member whose whisper bounces is not put back on today's push list and gets no further D or X", function()
+	local w, a, members = askedAndTold()
+	local gone = members[2]
+	local key = a.W.Key(gone)
+	local at = w.time
+	a.W.Char().price = 7000 -- the ring tells her and takes her off today's push list
+	local fb = a.W.Mod("Net.Base").fb
+	local offered
+	for _ = 1, 100 do -- the game's answer comes in the very second my D was offered, before my next tick
+		w:advance(0.05)
+		for _, o in ipairs(a.offers) do if o.key == key and o.class == "push" and o.at >= at then offered = true end end
+		if offered then break end
+	end
+	ok(offered, "my D to her was offered")
+	-- (she is logged off: the game's answer, here said by hand so that it comes before my next tick, as it can in a busy second)
+	a:fire("CHAT_MSG_SYSTEM", ("No player named '%s' is currently playing."):format(gone))
+	ok(fb.offlineUntil[key], "her whisper bounced")
+	w:advance(15)
+	ok(not fb.riders[key], "she is not on today's push list after the bounce")
+	at = w.time + 0.5
+	a.W.Char().price = 8000
+	w:advance(60)
+	T.goOffline(a)
+	w:advance(60)
+	local n = 0
+	for _, m in ipairs(w.addonLog) do
+		if m.from == ANITA and type(m.target) == "string" and m.target:lower() == gone:lower() and m.at >= at then n = n + 1 end
+	end
+	eq(n, 0, "nothing went to her after the bounce (D or X): " .. n)
+	eq(countSince(w, "X", gone, at), 0, "no X to her")
+	T.clean(w, { violations = true })
+end)
+
+test("rings upkeep: a send of another part of the build that the outbox refuses does not make me offer a member's D again", function()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 2)
+	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end
+	w:advance(40)
+	if a.standIn then
+		print("SKIPPED: a refused send is only counted by the real outbox budget")
+		T.clean(w)
+		return
+	end
+	local at = w.time
+	a.W.Char().price = 7000
+	local n = 0
+	for _ = 1, 100 do -- up to the tick that hands my D's over
+		w:advance(0.05)
+		n = 0
+		for _, o in ipairs(a.offers) do if o.class == "push" and o.at >= at then n = n + 1 end end
+		if n >= 2 then break end
+	end
+	eq(n, 2, "my D was offered to both")
+	local old = a.W.SendTo
+	a.W.SendTo = function() a.W.SendTo = old return false end -- somebody else's whisper is refused, before my next tick
+	a.W.Mod("Net.RingBudget").offer("answer", "someone", members[1], "Q", function() return { "x" } end)
+	a.W.SendTo = old
+	w:advance(30)
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
+	T.clean(w)
+end)
+
+test("rings upkeep: the budget tells the offering part what became of each offer: sent, refused, cancelled, replaced, dropped", function()
+	local w, a = lone()
+	local RB = a.W.Mod("Net.RingBudget")
+	if a.standIn then
+		print("SKIPPED: the outcome of an offer is a feature of the real outbox budget")
+		T.clean(w)
+		return
+	end
+	local names = crowd(w, a, 1, 4)
+	w:advance(70) -- the first minute is over, the outbox is quiet
+	local got = {}
+	local function done(tag) return function(o) got[tag] = (got[tag] or "") .. o .. " " end end
+	RB.offer("push", "k-sent", names[1], "Q", function() return { "1" } end, done("sent"))
+	eq(got.sent, "sent ", "sent")
+	local old = a.W.SendTo
+	a.W.SendTo = function() a.W.SendTo = old return false end
+	RB.offer("push", "k-refused", names[2], "Q", function() return { "1" } end, done("refused"))
+	a.W.SendTo = old
+	eq(got.refused, "refused ", "refused by the outbox")
+	RB.offer("push", "k-cancel", names[3], "Q", function() return nil end, done("cancelled"))
+	eq(got.cancelled, "cancelled ", "cancelled by argsFn returning nil")
+	-- nothing is handed over now (AHEAD 0) and only three offers fit: a newer offer replaces an older, the fourth evicts one
+	RB.K.AHEAD, RB.K.STAGED_MAX = 0, 3
+	RB.offer("push", "k-replaced", names[4], "Q", function() return { "old" } end, done("replaced"))
+	RB.offer("push", "k-replaced", names[4], "Q", function() return { "new" } end, done("replacedNew"))
+	eq(got.replaced, "replaced ", "the older staged offer is told it was replaced")
+	eq(got.replacedNew, nil, "the newer one is told nothing yet")
+	RB.offer("push", "k-b", names[4], "Q", function() return { "b" } end, done("b"))
+	RB.offer("push", "k-c", names[4], "Q", function() return { "c" } end, done("c"))
+	RB.offer("push", "k-d", names[4], "Q", function() return { "d" } end, done("d"))
+	local dropped = 0
+	for _, k in ipairs({ "replacedNew", "b", "c", "d" }) do if (got[k] or ""):find("dropped") then dropped = dropped + 1 end end
+	ok(dropped >= 1, "an evicted staged offer is told it was dropped (" .. dropped .. ")")
 end)

@@ -5,7 +5,7 @@
 --   changes, then "closed" news) so no target is starved or favoured.
 --   Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off) and does nothing at load but define
 --   functions and its constants table. The outbox reaches it through three one-line hooks in Net.Transport.
--- API: Mod.offer(class, key, addr, kind, argsFn), Mod.opened(), Mod.room(t), Mod.stats(); for the outbox hooks:
+-- API: Mod.offer(class, key, addr, kind, argsFn[, done]), Mod.opened(), Mod.room(t), Mod.stats(); for the outbox hooks:
 --   Mod.arrange(queue), Mod.sent(item, queue), Mod.wait(wait, queue)
 -- Internals: K (the constants table), S (the state: the rolling minute, the staged items, the turns), budgeted, room,
 --   untilRoom, waiting, pick, pump, arm
@@ -162,10 +162,20 @@ local function forget(t)
 	S.servedN = n
 end
 
+-- What became of an offer, told to the part that made it (its done function, if it gave one): "sent" (taken by the outbox),
+-- "refused" (the outbox would not take it), "cancelled" (argsFn gave nil), "replaced" (a newer offer for the same target
+-- and group took its place) or "dropped" (evicted for lack of room). Exactly one of them, once.
+local function finish(it, outcome)
+	local done = it.done
+	it.done = nil
+	if done then pcall(done, outcome) end
+end
+
 local function handOver(it, t)
 	local ok, args = pcall(it.argsFn)
 	if not ok or type(args) ~= "table" then
 		S.cancelled = S.cancelled + 1
+		finish(it, "cancelled")
 		return
 	end
 	local turns = S.served[it.group]
@@ -174,6 +184,7 @@ local function handOver(it, t)
 	turns[it.key] = { n = S.turn, at = t }
 	local ok2, taken = pcall(function() return W.SendTo(it.addr, it.kind, unpack(args, 1, table.maxn(args))) end)
 	if ok2 and taken then S.handed = S.handed + 1 else S.failed = S.failed + 1 end
+	finish(it, (ok2 and taken) and "sent" or "refused")
 end
 
 function pump()
@@ -204,16 +215,18 @@ end
 -- Stages ONE whisper for a target. class: "answer" (to somebody's first question), "check" (the ring check), "push" (a
 -- change told to a ring member or a subscribed rider) or "close" (the only news is that somebody closed). key: who gets it
 -- (one staged item per key and group; a newer offer replaces the older). addr: where to whisper. kind: the message kind.
--- argsFn(): the message fields (a list) at the moment of hand-over, or nil to cancel. Returns whether it was staged.
-function Mod.offer(class, key, addr, kind, argsFn)
+-- argsFn(): the message fields (a list) at the moment of hand-over, or nil to cancel. done(outcome), optional: told once what
+-- became of the offer (see finish). Returns whether it was staged.
+function Mod.offer(class, key, addr, kind, argsFn, done)
 	local g = GROUP[class]
 	if not g or type(key) ~= "string" or key == "" or type(addr) ~= "string" or addr == ""
-		or type(kind) ~= "string" or type(argsFn) ~= "function" then return false end
+		or type(kind) ~= "string" or type(argsFn) ~= "function" or (done ~= nil and type(done) ~= "function") then return false end
 	local t = now()
 	local id = g .. "|" .. key
 	local it = S.byId[id]
 	if it then
-		it.class, it.addr, it.kind, it.argsFn = class, addr, kind, argsFn
+		finish(it, "replaced")
+		it.class, it.addr, it.kind, it.argsFn, it.done = class, addr, kind, argsFn, done
 		if class == "close" then it.closeAt = it.closeAt or t else it.closeAt = nil end
 	else
 		if S.n >= K.STAGED_MAX then
@@ -231,9 +244,10 @@ function Mod.offer(class, key, addr, kind, argsFn)
 			end
 			remove(victim)
 			S.dropped = S.dropped + 1
+			finish(victim, "dropped")
 		end
 		S.seq = S.seq + 1
-		it = { id = id, key = key, group = g, class = class, addr = addr, kind = kind, argsFn = argsFn, seq = S.seq,
+		it = { id = id, key = key, group = g, class = class, addr = addr, kind = kind, argsFn = argsFn, done = done, seq = S.seq,
 			closeAt = class == "close" and t or nil }
 		S.byId[id] = it
 		S.staged[#S.staged + 1] = it
