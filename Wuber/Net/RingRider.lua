@@ -209,8 +209,9 @@ local function track(t)
 	end)
 end
 
--- The hook in W.WhisperRound, after the round's time is recorded. True: this round must wait (the caller returns 0).
-function Mod.hold(scope, force, t)
+-- The hook in W.WhisperRound, after the round's time is recorded. True: this round must wait (the caller returns 0). opening: the
+-- other team's window-opening burst; it is delayed like any first round of an opening window and then goes out with opening intact.
+function Mod.hold(scope, force, t, opening)
 	if not Mod.on() then return false end
 	local Disc = W.Mod("Net.Discovery")
 	local round = Disc.round
@@ -244,7 +245,7 @@ function Mod.hold(scope, force, t)
 		W.After(K.OPEN_DELAY_MIN + math.random() * (K.OPEN_DELAY_MAX - K.OPEN_DELAY_MIN), function()
 			if not uiShown() then return end
 			S.replaying = true
-			pcall(W.WhisperRound, scope, force)
+			pcall(W.WhisperRound, scope, force, opening) -- (the window-opening burst goes out as it is: only its start is delayed)
 			S.replaying = false
 		end)
 		return true
@@ -506,6 +507,16 @@ function Mod.isTold(d)
 	return type(d) == "table" and d.told == true
 end
 
+-- Net.Outreach: the driver's own advert was heard in a public chat line (the game stamps the sender): his word beats the hearsay of the
+-- row, so the row goes and the advert is taken as for any driver not listed (he is asked and answers with his own D).
+function Mod.heardAdvert(key)
+	local d = W.drivers[key]
+	if d and d.told then
+		dropTold(key)
+		W.DriversChanged()
+	end
+end
+
 -- Bounty: an open driver who serves this place now (the loop of Net.Bounty without hearsay).
 function Mod.served(place)
 	for _, d in pairs(W.drivers) do
@@ -544,7 +555,7 @@ end
 
 -- The time-to-live of a told row: today's clock does not drop it (the rules below do); nil for anybody else.
 function Mod.ttl(d)
-	if type(d) == "table" and d.told then return L.told[d.key] and K.TOLD_TTL or 0 end -- (a told row nobody tracks is dead)
+	if type(d) == "table" and d.told then return (Mod.listsOn() and L.told[d.key]) and K.TOLD_TTL or 0 end -- (a told row nobody tracks is dead, and so is every one when the lists are off)
 	return nil
 end
 
