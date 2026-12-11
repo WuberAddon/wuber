@@ -367,7 +367,7 @@ end)
 test("rings list rider: with no ring-capable driver she behaves as without lists: no home, no told row, each driver asked once for a list in five minutes, the rounds ask everybody", function()
 	local w = T.newWorld({ seed = 18 })
 	local ds = {}
-	for i = 1, 3 do ds[i] = R.driver(w, dname(i), { netOnly = true, rewrite = R.keep, spot = SPOT }) end
+	for i = 1, 3 do ds[i] = R.driver(w, dname(i), { netOnly = true, rewrite = R.off, spot = SPOT }) end
 	local known = { dname(1), dname(2), dname(3) }
 	local r = listRider(w, known, { minVer = "99.0.0" })
 	T.settle(w)

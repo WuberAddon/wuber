@@ -6,6 +6,7 @@
 -- w:splitChannel): channel messages don't cross copies, whispers do.
 
 local T = ...
+local ringsOff = dofile((T.dir or "tests") .. "/lib/rings_off.lua")(setmetatable({ dir = T.dir or "tests" }, { __index = T }))
 local H, test, eq, ok, list, count = T.H, T.test, T.eq, T.ok, T.list, T.count
 local newWorld, settle, clean, goOnline, msgs, fields = T.newWorld, T.settle, T.clean, T.goOnline, T.msgs, T.fields
 local HAVE_UI = T.HAVE_UI
@@ -64,7 +65,7 @@ end
 ---------------------------------------------------------------------------
 
 test("whisper: a rider in another channel copy sees the founder by whisper, gets her changes, books end to end", function()
-	local w = newWorld()
+	local w = ringsOff(newWorld())
 	local d = client(w, ANITA, { warlock = true, realm = "CAMWOW EU4 Realm 7 PvE", netOnly = true }) -- accepts by hand below
 	local r = client(w, TESTCHAR, { copy = "realm5", realm = "CAMWOW EU5 Realm 5 PvE" })
 	settle(w)
@@ -127,7 +128,7 @@ test("whisper: a rider in another channel copy sees the founder by whisper, gets
 end)
 
 test("whisper: offline founders and favourites: 'No player named' hidden, not asked again for 30 / 5 min", function()
-	local w = newWorld({ realm = T.H.FOUNDER_REALM })
+	local w = ringsOff(newWorld({ realm = T.H.FOUNDER_REALM }))
 	w:addBot("Bob Stone").online = false
 	local r = client(w, TESTCHAR, { saved = { Wuber = { favs = { ["bob stone"] = true } } } })
 	settle(w, 15)
@@ -153,7 +154,7 @@ test("whisper: offline founders and favourites: 'No player named' hidden, not as
 end)
 
 test("whisper: 30 known drivers and a saved list of 40: capped, rotated, never a storm", function()
-	local w = newWorld()
+	local w = ringsOff(newWorld())
 	local stamp = H.EPOCH + 1000
 	local seen = {}
 	for i = 1, 40 do
@@ -245,7 +246,7 @@ end)
 ---------------------------------------------------------------------------
 
 test("gossip: a stranger who only whispered a founder learns a driver from her K and confirms him directly", function()
-	local w = newWorld()
+	local w = ringsOff(newWorld())
 	-- internal realm 7: the founder Hayley (not driving) hears Dan on the channel
 	local hub = client(w, HAYLEY, { realm = "CAMWOW EU4 Realm 7 PvE" })
 	local dan = client(w, "Dan Driver", { warlock = true, realm = "CAMWOW EU4 Realm 7 PvE" })
@@ -275,7 +276,7 @@ test("gossip: a stranger who only whispered a founder learns a driver from her K
 end)
 
 test("gossip: spoofed K names never show a driver unless that character answers; caps hold", function()
-	local w = newWorld()
+	local w = ringsOff(newWorld())
 	w:addBot("Bob Stone") -- online, no Wuber: never answers
 	local r = client(w, TESTCHAR)
 	settle(w)
@@ -321,7 +322,7 @@ test("gossip: spoofed K names never show a driver unless that character answers;
 end)
 
 test("gossip: no founder online at all - a new rider who met one other rider finds the drivers", function()
-	local w = newWorld()
+	local w = ringsOff(newWorld())
 	-- realm 7: a driver and a rider who hears him; realm 5: a new rider
 	local dan = client(w, "Dan Driver", { warlock = true })
 	local olive = client(w, "Olive Rider", { saved = { Wuber = { favs = { ["newt rider"] = true } } } })
@@ -350,7 +351,7 @@ end)
 ---------------------------------------------------------------------------
 
 test("trial account: every addon message refused - Wuber listens, books by the chat whisper", function()
-	local w = newWorld({ realm = T.H.FOUNDER_REALM })
+	local w = ringsOff(newWorld({ realm = T.H.FOUNDER_REALM }))
 	local d = client(w, ANITA, { warlock = true, netOnly = true }) -- Net's chat-only request list (the engine reads whispers itself)
 	local t = client(w, "Tina Trial", { addonFails = true })
 	settle(w, 20)

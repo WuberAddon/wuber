@@ -2,13 +2,15 @@
 -- Loaded by a test as   local R = dofile(T.dir .. "/lib/rings.lua")(T)
 --
 -- The switch:
---   R.on        a rewrite function for World:addClient (opts.rewrite): the client loads with W.RINGS_ON = true, whatever
+--   R.on        a rewrite function for World:addClient (opts.rewrite): the client loads with the first switch ALONE
+--               (W.RINGS_ON = true, W.RINGS_LISTS_ON = false), whatever
 --               the code ships with (it rewrites the one definition line in Core/Base.lua and fails loudly if that line
 --               is not there exactly once)
 --   R.off       a rewrite function: every switch definition line set to false (the build ships ON since 2.6.4; every
 --               test of the OFF path forces it with this)
 --   R.strip     a rewrite function: the client loads "the addon without the build": every ring module file is an
---               empty chunk and every hook line (a line with W.RINGS_ON, not the definition line) is blank
+--               empty chunk, every hook line (a line with W.RINGS_ON, not the definition line) is blank and the switches
+--               are false
 --   R.onAll     R.on for every switch definition line "W.RINGS_<name>ON = ..." (R.onLists is the same function)
 --   R.keep      the rewrite that changes nothing (the code as it is)
 --   R.compose(f, g, ...)   one rewrite that applies them in order
@@ -53,14 +55,14 @@ return function(T)
 		return out:sub(2), count
 	end
 
-	-- The one definition line of the first switch, turned on.
+	-- The first switch ALONE: its definition line turned on, the list switch (when there is one) off.
 	function R.on(addon, file, text)
 		if addon ~= "Wuber" or norm(file) ~= "Core/Base.lua" then return text end
 		local out, count = setSwitches(text, "W%.RINGS_ON", "true")
 		if count ~= 1 then
 			error("R.on: the definition line of W.RINGS_ON is in Core/Base.lua " .. count .. " times, not once", 0)
 		end
-		return out
+		return (setSwitches(out, "W%.RINGS_LISTS_ON", "false"))
 	end
 
 	-- Every switch definition line of Core/Base.lua turned on, or off.
@@ -89,7 +91,8 @@ return function(T)
 		-- Core/Base.lua keeps its definition lines (the guard takes nothing else there); every other file loses every hook line
 		local lines = {}
 		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
-			if line:find("W%.RINGS_[A-Z_]*ON") and not (f == "Core/Base.lua" and isDefinition(line)) then line = "" end
+			if f == "Core/Base.lua" and isDefinition(line) then line = (line:gsub("= true", "= false", 1)) -- no build, so no switch on
+			elseif line:find("W%.RINGS_[A-Z_]*ON") then line = "" end
 			lines[#lines + 1] = line
 		end
 		return (table.concat(lines, "\n"))

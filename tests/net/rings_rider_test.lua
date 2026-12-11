@@ -17,11 +17,11 @@ local function seenName(i)
 	return "Seen Driver" .. string.char(97 + (i - 1) % 26) .. string.char(97 + math.floor((i - 1) / 26))
 end
 
--- A rider on the founders' realm who has seen n drivers (all online and silent: bots) lately. opts.rewrite: R.on, R.keep.
+-- A rider on the founders' realm who has seen n drivers (all online and silent: bots) lately. opts.rewrite: R.on, R.off.
 local function makeRider(seed, n, opts)
 	opts = opts or {}
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM, seed = seed })
-	local r = R.rider(w, TESTCHAR, { rewrite = opts.rewrite or R.keep })
+	local r = R.rider(w, TESTCHAR, { rewrite = opts.rewrite or R.off })
 	local stamp = r.env.time()
 	local seen = {}
 	for i = 1, n do
@@ -97,7 +97,7 @@ end
 
 test("rings rider: first contact order: seen names first, in a fresh random order; founders and starter names last", function()
 	-- the switch off: the founders are everybody's first whisper (today)
-	local off, _, Woff = firstAsked(7, R.keep)
+	local off, _, Woff = firstAsked(7, R.off)
 	local founderAt
 	for i, name in ipairs(off) do
 		if Woff.CREATOR[Woff.Key(name)] then founderAt = founderAt or i end
@@ -255,7 +255,7 @@ test("rings rider: with a silent crowd the per-minute Q cap holds and the build 
 		return times, r.W.Mod("Net.Base").NETK.Q_CAP, all
 	end
 	local on, cap, onAll = run(R.on)
-	local _, _, off = run(R.keep)
+	local _, _, off = run(R.off)
 	local worst = 0
 	for i = 1, #on do
 		local n = 0
@@ -308,7 +308,7 @@ test("rings rider: the first question when the window opens waits 0.1 to 1.0 s, 
 		T.clean(w)
 		return at
 	end
-	local a, b = firstQ(R.on), firstQ(R.keep)
+	local a, b = firstQ(R.on), firstQ(R.off)
 	ok(b ~= nil, "switch off: the login round asks")
 	-- (changed by the ring closure part: with the switch on a closed window asks only favourites and drivers at a watched
 	-- place; this rider has neither, so her closed window asks nobody. It was: the first question at the same instant.)
@@ -425,7 +425,7 @@ test("rings rider: the window opening: the burst goes out to the same names as w
 		T.clean(w)
 		return names, n, first
 	end
-	local offNames, offN, offFirst = opened(R.keep)
+	local offNames, offN, offFirst = opened(R.off)
 	ok(offN >= 20, "without the build all twenty seen drivers (and the founders) are asked at the opening (" .. offN .. ")")
 	local onNames, onN, onFirst = opened(R.on)
 	ok(onN >= 20, "with the build the burst goes out too (" .. onN .. ")")

@@ -624,7 +624,7 @@ end)
 
 test("rings simple mode: with the switches off a told row is counted as today", function()
 	local w = T.newWorld()
-	local r = R.rider(w, TESTCHAR)
+	local r = R.rider(w, TESTCHAR, { rewrite = R.off })
 	T.settle(w)
 	row(r, "Told Driver", true)
 	local home = simpleHome(w, r)

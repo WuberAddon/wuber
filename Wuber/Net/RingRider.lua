@@ -1030,7 +1030,8 @@ end
 -- The closed window (the switch alone): presence goes only to those who are looking. A player whose window is closed and who
 -- is not an open driver asks nobody but her favourites (the "favourite online" toast) and seen drivers last seen at a place
 -- she watches (the watch toast), each at most once per K.CLOSED_GAP. Everything else she would have asked (the rounds every
--- 5 minutes, the login round, names passed on in a K) waits until she opens the window. A press of "Ping drivers" is never held.
+-- 5 minutes, the login round, names passed on in a K) waits until she opens the window. A press of "Ping drivers" is never held,
+-- and the sender of a "[Wuber]" advert just seen in chat is asked once (Mod.skip).
 local function closedSkip(e)
 	local fits = e.fav == true
 	if not fits and W.IsWatched then
@@ -1051,6 +1052,10 @@ function Mod.skip(e, scope, force)
 	if S.openRoundAt == base().now() and scope == "full" and not force then return not (e.fav or e.seen) end
 	local own = not force or S.autoAt == base().now() -- (the silent-channel round is the client's own; "Ping drivers" is a press)
 	if Mod.on() and own and not amOpen() and not uiShown() and (scope ~= "full" or force or S.loginRound == base().now()) then
+		-- a "[Wuber]" advert just seen in chat and not asked about yet: ask its sender, as without the build (the [Book] link)
+		local fb = base().fb
+		local adv, q = fb.advertHeard[e.key], fb.qAt[e.key]
+		if adv and now() - adv.at < base().NETK.ADVERT_FRESH and (not q or adv.at > q) then return false end
 		return closedSkip(e)
 	end
 	if force and S.autoAt ~= base().now() then return false end

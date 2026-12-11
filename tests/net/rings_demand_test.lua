@@ -40,7 +40,7 @@ local function closedScene(rewrite)
 end
 
 test("rings demand: with the switch on a closed window asks only favourites and seen drivers at a watched place, each at most every 10 minutes", function()
-	local off, nOff = closedScene(R.keep)
+	local off, nOff = closedScene(R.off)
 	local distinctOff = 0
 	for _ in pairs(off) do distinctOff = distinctOff + 1 end
 	ok(distinctOff >= 10, "switch off: today's closed-window rounds ask many seen drivers (" .. distinctOff .. " names, " .. nOff .. " questions)")
