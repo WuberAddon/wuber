@@ -50,8 +50,7 @@ local Mod = W.Module("Net.RingRider", { "Core.Base" })
 
 -- The one table of tunable numbers of this module.
 local K = {
-	Q_TIMEOUT = 20,                -- seconds after the last question of a round in which a driver may answer it (2.6.5: was 8; a busy
-	                               -- driver's answer waits behind her 30 a minute, and a rider who gave up asked the next driver too)
+	Q_TIMEOUT = 8,                 -- seconds after the last question of a round in which a driver may answer it
 	FAILS = 3,                     -- failed rounds in a row before the next ones are held back
 	WAITS = { 30, 60, 120 },       -- the wait before the next round after the 3rd, 4th, 5th (and later) failed round
 	SPREAD = 0.2,                  -- every wait is moved by up to this fraction, either way
@@ -60,6 +59,8 @@ local K = {
 	ANSWERED_FOR = 300,            -- a driver who answered this lately is asked first, as today
 	ROUNDS_KEPT = 20,              -- starts of rounds kept for Mod.stats
 	-- section B
+	HOME_WAIT = 20,                -- seconds a list question waits for the home's answer (2.6.5: was Q_TIMEOUT, 8; a busy driver's answer waits
+	                               -- behind her 30 a minute, and a rider who gave up asked the next driver too)
 	RETRY_SAME = 300,              -- a driver who refused or timed out is not tried again for this long
 	FIRST_CODES = 29,              -- codes in the first question to a home: never a full field (30), or the driver would trust her own record of what she told us
 	RENEW = 200,                   -- a renewal of the list question this often (moved by up to a tenth): each one costs the home a whisper
@@ -833,7 +834,7 @@ local function advanceHome(t)
 			h.renewAt = t + spread(K.RENEW, K.RENEW_SPREAD)
 		end
 		refreshVouched(h.key, t)
-	elseif (a.sentAt and t - a.sentAt > K.Q_TIMEOUT) or (not a.sentAt and t - a.stagedAt > K.SEND_WAIT) then
+	elseif (a.sentAt and t - a.sentAt > K.HOME_WAIT) or (not a.sentAt and t - a.stagedAt > K.SEND_WAIT) then
 		failHome(t)
 	end
 end
