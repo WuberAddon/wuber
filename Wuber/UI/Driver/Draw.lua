@@ -142,7 +142,7 @@ local function drawStatus(v)
 	local raid = RaidMode()
 	if raid and key ~= "combat" then key = "r" .. key end
 	local st = STATUS[key]
-	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true) -- mine, left of the dot
+	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true, W.myKey) -- mine, left of the dot
 	if pb then pb:ClearAllPoints() pb:SetPoint("LEFT", s, "LEFT", 0, 0) end
 	if (s.pioneerShift or 0) ~= (pb and 20 or 0) then
 		s.pioneerShift = pb and 20 or 0
@@ -1846,6 +1846,8 @@ local function drawConsole(v)
 	drawSlot(v)
 	drawControls(v)
 	local y = 2
+	local pioNo = T.PioneerLook(W.myKey) == "driver" and type(W.PioneerNo) == "function" and W.PioneerNo(W.myKey) or nil
+	y = drawConsoleNote(v, "pioneerLine", y, pioNo and W.Lf("Pioneer Driver No. %d", pioNo) or nil, "teal")
 	y = drawOpenHeader(v, y)
 	y = BuildMod.drawTenMore(v, y, t)
 	y = drawGroupFinder(v, y) -- (Group Finder, B1) nothing at all with the setting off

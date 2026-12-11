@@ -4215,6 +4215,11 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认�
 -- L["%s needs a clicker."] = "%s needs a clicker."
 -- L["Click to help"] = "Click to help"
 
+-- 2.6.4 04c (translated in 08t)
+-- L["Pioneer Driver No. %d"] = "Pioneer Driver No. %d"
+-- L["Pioneer Driver No. %d: one of Wuber's first drivers"] = "Pioneer Driver No. %d: one of Wuber's first drivers"
+-- L["%d Pioneer Driver"] = "%d Pioneer Driver"
+-- L["%d Pioneer Drivers"] = "%d Pioneer Drivers"
 -- [02b] waiting room (translated in 08t)
 -- L["%d rider looked in the last %d minutes"] = "%d rider looked in the last %d minutes"
 -- L["%d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
@@ -4378,6 +4383,8 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认�
 -- L["tells the price, "] = "告知价格，"
 -- L["the summoning spell"] = "召唤法术"
 -- L["would cost "] = "飞到这里本来要花 "
+
+
 
 
 

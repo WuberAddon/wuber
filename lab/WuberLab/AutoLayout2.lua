@@ -2701,6 +2701,122 @@ do
 	moreScreen("simple_home_empty_more", "Simple rider home, nobody online: More menu open (2.6.3 10c)", true)
 end
 
+do
+	screen({ id = "pioneer_console", side = "driver",
+		title = "Drive console: Pioneer Driver No. 7",
+		need = gate("Pioneer number (W.PioneerNo)", function(W)
+			return type(W.PioneerNo) == "function" and type(W.Driver) == "table" and haveTour("console_closed")
+		end),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			local rs = type(w.Ruleset) == "function" and w.Ruleset() or "EU-PvE"
+			local me = w.myKey or "anita lift"
+			if shotStub(w, "PIONEERS", { drivers = { [rs] = { "Alpha One", "Beta Two", me } }, riders = {} }) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			shotStub(w, "PIONEER_NO", { [rs] = { [me] = 7 } })
+			shotStub(w, "IsCreator", function() return false end)
+			if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+			return true
+		end })
+
+	screen({ id = "pioneer_credits", side = "rider",
+		title = "Settings: 100 Pioneer Drivers in a scrolling credits box",
+		need = gate("Pioneer credits (W.PIONEERS)", function(W)
+			return type(W.PIONEERS) == "table" and type(W.UI) == "table"
+		end),
+		run = function(w)
+			local rs = type(w.Ruleset) == "function" and w.Ruleset() or "EU-PvE"
+			local drivers = {}
+			for i = 1, 100 do drivers[i] = string.format("Driver%03d", i) end
+			if shotStub(w, "PIONEERS", { drivers = { [rs] = drivers }, riders = { [rs] = { "Rider001", "Rider002" } } }) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			w.UI.OpenSettings("window")
+			local function scrollCredits(st)
+				if not (st and st.content and st.clip and st.scrollMax) then return end
+				local target = st.scrollMax
+				st.scroll = math.max(st.scrollMin or 0, math.min(st.scrollMax, target))
+				st.scrollTarget = st.scroll
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+				local clipTop = st.clip:GetTop()
+				if clipTop then
+					local nudge = 0
+					local function scan(f)
+						for _, r in ipairs({ f:GetRegions() }) do
+							if r:IsVisible() and r:GetObjectType() == "FontString" then
+								local rt, rb = r:GetTop(), r:GetBottom()
+								if rt and rb and rt > clipTop and rb < clipTop then
+									nudge = math.max(nudge, rt - clipTop)
+								end
+							end
+						end
+						for _, c in ipairs({ f:GetChildren() }) do
+							if c:IsVisible() then scan(c) end
+						end
+					end
+					scan(st.content)
+					if nudge > 0 then
+						st.scroll = math.max(st.scrollMin or 0, st.scroll - nudge)
+						st.scrollTarget = st.scroll
+						st.content:ClearAllPoints()
+						st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+					end
+				end
+			end
+			scrollCredits(w.UI.settings)
+			return true
+		end })
+
+	screen({ id = "pioneer_credits_one", side = "rider",
+		title = "Settings: 1 Pioneer Driver in credits box",
+		need = gate("Pioneer credits (W.PIONEERS)", function(W)
+			return type(W.PIONEERS) == "table" and type(W.UI) == "table"
+		end),
+		run = function(w)
+			local rs = type(w.Ruleset) == "function" and w.Ruleset() or "EU-PvE"
+			if shotStub(w, "PIONEERS", { drivers = { [rs] = { "Driver001" } }, riders = {} }) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			w.UI.OpenSettings("window")
+			local st = w.UI.settings
+			if st and st.content and st.clip and st.scrollMax then
+				local target = st.scrollMax
+				st.scroll = math.max(st.scrollMin or 0, math.min(st.scrollMax, target))
+				st.scrollTarget = st.scroll
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+				local clipTop = st.clip:GetTop()
+				if clipTop then
+					local nudge = 0
+					local function scan(f)
+						for _, r in ipairs({ f:GetRegions() }) do
+							if r:IsVisible() and r:GetObjectType() == "FontString" then
+								local rt, rb = r:GetTop(), r:GetBottom()
+								if rt and rb and rt > clipTop and rb < clipTop then
+									nudge = math.max(nudge, rt - clipTop)
+								end
+							end
+						end
+						for _, c in ipairs({ f:GetChildren() }) do
+							if c:IsVisible() then scan(c) end
+						end
+					end
+					scan(st.content)
+					if nudge > 0 then
+						st.scroll = math.max(st.scrollMin or 0, st.scroll - nudge)
+						st.scrollTarget = st.scroll
+						st.content:ClearAllPoints()
+						st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+					end
+				end
+			end
+			return true
+		end })
+end
+
 ---------------------------------------------------------------------------
 -- tests/layout/thank_yous_screens.lua: Earnings with recent rider thank-yous
 ---------------------------------------------------------------------------

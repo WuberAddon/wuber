@@ -319,7 +319,7 @@ local function buildCard(parent)
 		-- (design 2) the crown after the name is gone: its words are here
 		if d.creator then lines = lines .. W.L[" A Wuber founder. Wuber was made by this driver's team."] end
 		local look = T.PioneerLook(d.key) -- the shipped list only; a founder: none
-		if look then lines = lines .. " " .. T.PIONEER[look].tip .. "." end
+		if look then lines = lines .. " " .. (T.PioneerTip(d.key, look) or T.PIONEER[look].tip) .. "." end
 		if d.vig then lines = lines .. " " .. W.L["Very Important Geezer"] .. "." end
 		local LB = W.Mod("UI.Rider.ListBar")
 		local noteOf = LB and LB.NoteOf

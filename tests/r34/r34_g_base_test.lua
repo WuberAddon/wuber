@@ -41,7 +41,7 @@ end)
 
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
-test("r34 g: AUD-143 a space-free Hardcore realm name gives no ruleset", function()
+test("r34 g: AUD-143 a space-free Hardcore realm name gives EU-HC", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)

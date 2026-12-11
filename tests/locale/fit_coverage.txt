@@ -5,6 +5,8 @@
 count	1821
 drawn	%d Mage delivering
 drawn	%d Mages delivering
+drawn	%d Pioneer Driver
+drawn	%d Pioneer Drivers
 drawn	%d Warlock
 drawn	%d Wuber player checked for drivers
 drawn	%d Wuber players checked for drivers
