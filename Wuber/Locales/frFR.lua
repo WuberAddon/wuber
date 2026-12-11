@@ -4170,6 +4170,10 @@ L["Open the Drive tab to see how selling summons works."] = "Ouvrez l'onglet Con
 L["Tell a Warlock"] = "Prévenir un démoniste"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Publie une ligne dans le chat de guilde ou de groupe pour demander si quelqu'un connaît un démoniste qui veut conduire."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous connaissez un démoniste ? Wuber cherche des chauffeurs d'invocation sur ce royaume."
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 
 -- [2.6.4 05c] translated in 08t
 -- L["Suggested share: %s"] = "Suggested share: %s"
