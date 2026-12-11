@@ -949,7 +949,12 @@ test("rings trust hearsay (rider): a told row is never in anything this rider se
 	w:advance(2)
 	eq(#Mod.told(), 3, "three told rows")
 	local alive = { [LH] = 6000 }
-	serve(w, r, alive, 400, function(_, i) if i and i % 30 == 0 then rM(w, r, LH, "c", rows) end end)
+	-- her traffic: home renewals, and a "Ping drivers" round every 100 s (a round asks every driver she knows: the place a
+	-- told row would leak first)
+	serve(w, r, alive, 400, function(_, i)
+		if i and i % 30 == 0 then rM(w, r, LH, "c", rows) end
+		if i and i % 100 == 50 then r.W.WhisperRound("full", true) end
+	end)
 	for _, n in ipairs(told) do ok(listed(r, n), n .. " is still listed, for her own list") end
 	local sent = 0
 	for _, e in ipairs(w.addonLog) do
