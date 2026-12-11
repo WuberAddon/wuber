@@ -1935,6 +1935,54 @@ test("rings list lighthouse: a renewal 120 s and 132 s after the question still 
 	T.clean(w)
 end)
 
+test("rings list budget: at the cap with list work waiting, plain answers do not take every slot that frees (only the real last slot of a minute)", function()
+	local w = T.newWorld({ seed = SEED })
+	local c, RL = lighthouse(w)
+	local RB = c.W.Mod("Net.RingBudget")
+	ring(w, c, 20)
+	w:advance(75) -- the free first minute is over
+	for i = 1, 20 do ask(w, c, rname(i), "", "l", "") w:advance(0.5) end
+	local price = 7000
+	local function churn(secs)
+		for _ = 1, secs do
+			for _ = 1, 3 do
+				price = price + 10
+				member(w, c, dname(price % 20 + 1), price)
+			end
+			w:advance(1)
+		end
+	end
+	for _ = 1, 300 do
+		local all = true
+		for i = 1, 20 do if dTo(w, c, rname(i)) < 1 then all = false break end end
+		if all then break end
+		churn(1)
+	end
+	churn(90) -- a steady state at the cap: a slot frees each time the oldest send of the minute ages out
+	-- a crowd of plain askers, one every 2 s, while the list work keeps coming
+	local askers = {}
+	local from = #w.addonLog
+	for i = 1, 30 do
+		local n = "Plain Ask" .. string.char(96 + ((i - 1) % 26) + 1) .. string.char(96 + math.floor((i - 1) / 26) + 1)
+		askers[n:lower()] = true
+		ask(w, c, n, "", nil, nil, true)
+		churn(2)
+	end
+	local plain, list = 0, 0
+	for i = from + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == c.player.name and e.chatType == "WHISPER" and e.result == 0 and e.target then
+			if askers[e.target:lower()] then plain = plain + 1
+			elseif e.text:match("^M~") then list = list + 1 end
+		end
+	end
+	ok(list > 0, "list work went: " .. list)
+	-- (the 2.6.4 rule: after LONG_RUN list sends in a row one plain answer goes; with lists always waiting, plain answers are a
+	-- small share; were every freed slot given to them, nearly all sends in this minute would be theirs)
+	ok(plain <= list, "plain answers do not crowd out the lists at the cap: plain " .. plain .. ", lists " .. list)
+	T.clean(w)
+end)
+
 test("rings list budget: 20 subscribers and a ring that never stops changing fill the budget with list work; a plain asker still gets my D within 30 s", function()
 	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
