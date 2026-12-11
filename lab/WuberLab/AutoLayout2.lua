@@ -1181,6 +1181,36 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/feedback_screens.lua: Send feedback sheet over Help (feedback_sheet)
+---------------------------------------------------------------------------
+
+do
+	local function closeFeedback(w)
+		local B = type(w) == "table" and type(w.UI) == "table" and w.UI.Bug
+		if type(B) == "table" and type(B.CloseFeedback) == "function" then pcall(B.CloseFeedback, true) end
+	end
+	screen({ id = "feedback_sheet", side = "settings", unfold = true,
+		title = "Send feedback sheet over Help with the sent confirmation shown",
+		need = gate("UI.Bug.OpenFeedback and the tour's help_bug", function(W)
+			return type(W.UI) == "table" and type(W.UI.Bug) == "table" and type(W.UI.Bug.OpenFeedback) == "function" and haveTour("help_bug")
+		end),
+		run = function(w)
+			local r = runOf("help_bug")(w)
+			if r ~= true then return r end
+			undo(closeFeedback)
+			w.UI.Bug.OpenFeedback()
+			local f = w.UI.Bug.feedbackFrame
+			if f and f.status then f.status:Show() end
+			return true
+		end,
+		hide = function()
+			closeFeedback(L.W())
+			local b = tourScreen("help_bug")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+---------------------------------------------------------------------------
 -- tests/layout/toast_fit_screens.lua: a toast holds its whole text (toast_long, toast_longword, toast_long_stack)
 ---------------------------------------------------------------------------
 

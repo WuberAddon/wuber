@@ -288,6 +288,7 @@ drawn	Give lead to %s
 drawn	Globetrotter
 drawn	Go-to: %s (%s)
 drawn	Gold an hour, by time of day
+drawn	Got an idea?
 drawn	Got it
 drawn	Greeting
 drawn	Happy to click for Warlocks?
@@ -506,10 +507,13 @@ drawn	Select all
 drawn	Sell summons
 drawn	Send "Get Wuber"
 drawn	Send You're next by itself
+drawn	Send an idea or feedback from inside the game. The Wuber Helper delivers it.
+drawn	Send feedback
 drawn	Send offers
 drawn	Send the greeting by itself
 drawn	Send the pay reminder by itself
 drawn	Sent %s.
+drawn	Sent next time the Wuber Helper runs.
 drawn	Serve it
 drawn	Set
 drawn	Set up driving
@@ -564,6 +568,7 @@ drawn	Tell me
 drawn	Tell me when a driver opens
 drawn	Tell me when one opens
 drawn	Tell the guild
+drawn	Tell us what would make Wuber better.
 drawn	Test
 drawn	Thank you for riding with %s
 drawn	Thank-you message
@@ -575,6 +580,7 @@ drawn	That's a wrap
 drawn	The %s costs nothing, %s slower
 drawn	The %s costs nothing, about %s slower
 drawn	The Group Finder is not available
+drawn	The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent.
 drawn	The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon.
 drawn	The game didn't answer an addon message check.
 drawn	The portal is up
@@ -643,6 +649,7 @@ drawn	What Wuber sends
 drawn	What did you do, and what went wrong?
 drawn	What happened?
 drawn	What riders see about you
+drawn	What would make Wuber better?
 drawn	What's new in Wuber 2.4
 drawn	What's new in Wuber 2.5
 drawn	What's new in Wuber 2.6
