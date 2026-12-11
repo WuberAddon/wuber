@@ -1340,14 +1340,68 @@ local function drawTenMore(v, y, t)
 	return y + h + 8
 end
 
+local function hideFirstShift(card)
+	if card.shiftHead then card.shiftHead:Hide() end
+	for _, row in ipairs(card.shiftRows or {}) do row:Hide() end
+end
+
+local function drawFirstShift(card, ticks, hasBad, ly)
+	if type(ticks) ~= "table" or #ticks == 0 then
+		hideFirstShift(card)
+		return ly
+	end
+	if hasBad then
+		if not card.shiftHead then
+			card.shiftHead = T.Text(card, "caption", "accent", "LEFT", "bold")
+		end
+		card.shiftHead:SetText(W.L["Your first shift"])
+		card.shiftHead:ClearAllPoints()
+		card.shiftHead:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -(ly + 4))
+		card.shiftHead:Show()
+		ly = ly + 22
+	elseif card.shiftHead then
+		card.shiftHead:Hide()
+	end
+	card.shiftRows = card.shiftRows or {}
+	for i, tk in ipairs(ticks) do
+		local row = card.shiftRows[i]
+		if not row then
+			row = CreateFrame("Frame", nil, card)
+			row:SetSize(SLOT_W - 28, 20)
+			row.icon = T.Icon(row, "ring", 11, "muted", "OVERLAY")
+			row.icon:SetPoint("LEFT", row, "LEFT", 0, 0)
+			row.text = T.Text(row, "caption", "white", "LEFT", "medium")
+			row.text:SetPoint("LEFT", row, "LEFT", 18, 0)
+			row.text:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+			T.Lines(row.text, 2)
+			card.shiftRows[i] = row
+		end
+		T.SetIcon(row.icon, tk.done and "check" or "ring")
+		row.icon:SetVertexColor(T.RGB(tk.done and "teal" or "muted"))
+		row.text:SetText(S(tk.label) or "")
+		row.text:SetTextColor(T.RGB(tk.done and "white" or "muted"))
+		T.Fit(row.text)
+		local rowH = math.max(18, math.ceil(N(T.Try(row.text, "GetStringHeight")) or 14) + 4)
+		row:SetHeight(rowH)
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
+		row:Show()
+		ly = ly + rowH + 2
+	end
+	for i = #ticks + 1, #card.shiftRows do card.shiftRows[i]:Hide() end
+	return ly
+end
+
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.buildConsole = buildConsole
 Mod.buildProvider = buildProvider
 Mod.buildWelcome = buildWelcome
 Mod.crewChip = crewChip
+Mod.drawFirstShift = drawFirstShift
 Mod.drawStayCard = drawStayCard
 Mod.drawTenMore = drawTenMore
 Mod.FLAT = FLAT
+Mod.hideFirstShift = hideFirstShift
 Mod.layStatus = layStatus
 Mod.planStatus = planStatus
 Mod.paintWelcome = paintWelcome

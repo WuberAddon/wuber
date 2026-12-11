@@ -2516,6 +2516,38 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/first_shift_screens.lua: Your first shift (five ticks)
+---------------------------------------------------------------------------
+
+screen({ id = "console_first_shift", side = "driver",
+	title = "Driver console: Your first shift (five ticks)",
+	need = gate("first shift ticks (Drive.FirstShiftTicks, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Drive.FirstShiftTicks) == "function" and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if shotStub(dr, "Readiness", function() return {} end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "FirstShiftTicks", function()
+			return {
+				{ id = "crew",       label = w.L["Crew"],            done = true },
+				{ id = "pricePlace", label = w.L["Price and place"], done = true },
+				{ id = "open",       label = w.L["Open"],            done = true },
+				{ id = "firstRider", label = w.L["First rider"],     done = false },
+				{ id = "firstFare",  label = w.L["First fare"],      done = false },
+			}
+		end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

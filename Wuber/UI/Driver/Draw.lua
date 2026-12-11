@@ -380,8 +380,8 @@ end
 -- assist" (DR.CanRunRaid false), else it hides.
 local function drawReady(v, y)
 	local card = v.ready
-	local running = RaidMode() and IsOpen()
-	card.title:SetText(RaidMode() and W.L["Ready to summon?"] or W.L["Ready to drive?"])
+	local runner, raid = D.Role() == "driver", RaidMode()
+	local running = raid and IsOpen()
 	local list = not running and dr("Readiness") or nil
 	local bad = {}
 	if type(list) == "table" then
@@ -394,8 +394,6 @@ local function drawReady(v, y)
 		for _, l in ipairs(bad) do if (S(l.text) or ""):lower() == text:lower() then return end end
 		bad[#bad + 1] = { ok = false, text = text, fix = fix }
 	end
-	local runner = D.Role() == "driver"
-	local raid = RaidMode()
 	if runner and raid then
 		local can, why = dr("CanRunRaid")
 		if can == false then addBad(S(why) or W.L["You need lead or assist"], nil) end
@@ -416,10 +414,14 @@ local function drawReady(v, y)
 			bad[#bad + 1] = { ok = false, text = W.L["Your crew isn't set up yet"], fix = { label = W.L["Set up my crew"], run = function() D.ShowScreen("wizard") end } }
 		end
 	end
-	if #bad == 0 then
+	local ticks = (runner and not raid and not running) and dr("FirstShiftTicks") or nil
+	if #bad == 0 and not (type(ticks) == "table" and #ticks > 0) then
+		BuildMod.hideFirstShift(card)
 		card:Hide()
 		return y
 	end
+	card.title:SetText(#bad > 0 and (raid and W.L["Ready to summon?"] or W.L["Ready to drive?"]) or W.L["Your first shift"])
+	card.title:SetTextColor(T.RGB(#bad > 0 and "red" or "white"))
 	local ly = 36
 	local function makeReadyFixPill(line)
 		local pill = T.Pill(line, W.L["Fix"], "primary", 104, 26)
@@ -530,6 +532,7 @@ local function drawReady(v, y)
 		end
 	end
 	for i = #bad + 1, #card.lines do card.lines[i]:Hide() end
+	ly = BuildMod.drawFirstShift(card, ticks, #bad > 0, ly)
 	card:SetHeight(ly + 8)
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)

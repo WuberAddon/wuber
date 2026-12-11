@@ -4335,4 +4335,8 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "èªè­
 
 
 
+-- [02a] translated in 08t
+-- L["Your first shift"] = "Your first shift"
+-- L["First rider"] = "First rider"
+-- L["First fare"] = "First fare"
 end
