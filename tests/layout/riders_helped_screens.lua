@@ -1,4 +1,4 @@
--- Layout scene for 2.6.4 step 06b: Riders helped singular ("You have brought 1 rider where they needed to be. +1 tonight.") on Shift complete card.
+-- Layout scene for 2.6.4 step 06b: Riders helped ("Riders you've helped: 1 (+1 tonight)") on Shift complete card.
 -- Installed by tests/layout/extra_screens.lua.
 local X = {}
 

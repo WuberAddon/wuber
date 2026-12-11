@@ -1,4 +1,4 @@
--- Proof tests for 2.6.4 step 06b: Riders helped ("You have brought 212 riders where they needed to be. +7 tonight.").
+-- Proof tests for 2.6.4 step 06b: Riders helped ("Riders you've helped: 212 (+7 tonight)").
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -64,7 +64,7 @@ test("riders_helped: DR.RidersHelped counts all-time and tonight paid rides from
 	T.clean(w)
 end)
 
-test("riders_helped: singular and plural wording via W.Plural", function()
+test("riders_helped: wording with and without tonight", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.BOB)
 	T.settle(w)
@@ -72,9 +72,9 @@ test("riders_helped: singular and plural wording via W.Plural", function()
 	ok(type(D.RidersHelpedText) == "function", "D.RidersHelpedText exists")
 
 	eq(D.RidersHelpedText(0, 0), nil, "0 rides -> nil")
-	eq(D.RidersHelpedText(1, 0), "You have brought 1 rider where they needed to be.", "1 rider, 0 tonight")
-	eq(D.RidersHelpedText(1, 1), "You have brought 1 rider where they needed to be. +1 tonight.", "1 rider, +1 tonight")
-	eq(D.RidersHelpedText(212, 7), "You have brought 212 riders where they needed to be. +7 tonight.", "212 riders, +7 tonight")
+	eq(D.RidersHelpedText(1, 0), "Riders you've helped: 1", "1 rider, 0 tonight")
+	eq(D.RidersHelpedText(1, 1), "Riders you've helped: 1 (+1 tonight)", "1 rider, +1 tonight")
+	eq(D.RidersHelpedText(212, 7), "Riders you've helped: 212 (+7 tonight)", "212 riders, +7 tonight")
 
 	T.clean(w)
 end)
@@ -98,13 +98,13 @@ test("riders_helped: shows on unfolded console and Shift complete card", functio
 	if d.W.Driver and d.W.Driver.RefreshNow then d.W.Driver.RefreshNow() end
 	w:advance(1)
 	if d.W.Driver and d.W.Driver.RefreshNow then d.W.Driver.RefreshNow() end
-	ok(hasText(d, "You have brought 2 riders where they needed to be. +1 tonight."), "unfolded console shows riders helped")
+	ok(hasText(d, "Riders you've helped: 2 (+1 tonight)"), "unfolded console shows riders helped")
 
 	-- Shift complete card
 	d.W.Driver.lastShift = { start = nowSec - 600, stop = nowSec, open = 600, rides = 1, copper = 5000, tips = 0, crewRides = 0, crewCopper = 0 }
 	d.W.Driver.ShowSheet("shift")
 	w:advance(1)
-	ok(hasText(d, "You have brought 2 riders where they needed to be. +1 tonight."), "shift complete card shows riders helped")
+	ok(hasText(d, "Riders you've helped: 2 (+1 tonight)"), "shift complete card shows riders helped")
 
 	T.clean(w)
 end)
@@ -125,7 +125,7 @@ test("riders_helped: hides at 0 rides, omits +tonight when closed, clamps tonigh
 	w:advance(1)
 
 	-- 0 rides: hidden on unfolded console and Shift complete card (even if lastShift.rides > 0)
-	ok(not hasText(d, "You have brought"), "0 rides hides riders helped on console")
+	ok(not hasText(d, "Riders you've helped"), "0 rides hides riders helped on console")
 	D.lastShift = { start = nowSec - 600, stop = nowSec, open = 600, rides = 3, copper = 15000, tips = 0, crewRides = 0, crewCopper = 0 }
 	D.ShowSheet("shift")
 	w:advance(1)
@@ -139,14 +139,14 @@ test("riders_helped: hides at 0 rides, omits +tonight when closed, clamps tonigh
 	d.W.Fire("DRIVE_LOG")
 	if D.RefreshNow then D.RefreshNow() end
 	w:advance(1)
-	ok(hasText(d, "You have brought 2 riders where they needed to be."), "closed shift shows all-time riders helped")
-	ok(not hasText(d, "tonight."), "closed shift omits +tonight on console")
+	ok(hasText(d, "Riders you've helped: 2"), "closed shift shows all-time riders helped")
+	ok(not hasText(d, "tonight"), "closed shift omits +tonight on console")
 
 	-- Clamp: lastShift.rides = 5 with only 2 logged rides -> clamps tonight to 2
 	D.lastShift = { start = nowSec - 600, stop = nowSec, open = 600, rides = 5, copper = 25000, tips = 0, crewRides = 0, crewCopper = 0 }
 	D.ShowSheet("shift")
 	w:advance(1)
-	ok(plain(s.helped.wuberText) == "You have brought 2 riders where they needed to be. +2 tonight.", "clamps tonight to total")
+	ok(plain(s.helped.wuberText) == "Riders you've helped: 2 (+2 tonight)", "clamps tonight to total")
 
 	-- Compacting: when room is tight with Fair split rows + rank countdown, helped drops before rank
 	d.W.Char().rank = { n = 43, seen = {} }

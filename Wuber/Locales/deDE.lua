@@ -4173,9 +4173,8 @@ L["Posts one line in guild or party chat asking if anyone knows a Warlock who wa
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kennst du einen Hexenmeister? Wuber sucht Beschwörungsfahrer auf diesem Realm."
 
 -- (2.6.4 06b: riders helped, English TODO; translated in 08t)
--- L["You have brought %d rider where they needed to be."] = "You have brought %d rider where they needed to be."
--- L["You have brought %d riders where they needed to be."] = "You have brought %d riders where they needed to be."
--- L["+%d tonight."] = "+%d tonight."
+-- L["Riders you've helped: %d"] = "Riders you've helped: %d"
+-- L["Riders you've helped: %d (+%d tonight)"] = "Riders you've helped: %d (+%d tonight)"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."

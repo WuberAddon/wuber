@@ -943,11 +943,10 @@ function D.RidersHelpedText(total, tonight)
 	total = math.max(0, math.floor(N(total) or 0))
 	tonight = math.max(0, math.floor(N(tonight) or 0))
 	if total <= 0 then return nil end
-	local line = W.Plural(total, "You have brought %d rider where they needed to be.", "You have brought %d riders where they needed to be.")
 	if tonight > 0 then
-		line = line .. " " .. W.Plural(tonight, "+%d tonight.", "+%d tonight.")
+		return W.Lf("Riders you've helped: %d (+%d tonight)", total, tonight)
 	end
-	return line
+	return W.Lf("Riders you've helped: %d", total)
 end
 
 local function frameShown(f)
