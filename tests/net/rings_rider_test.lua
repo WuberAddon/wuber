@@ -243,14 +243,19 @@ test("rings rider: with a silent crowd the per-minute Q cap holds and the build 
 		local w, r = makeRider(21, 60, { rewrite = rewrite })
 		T.settle(w, 12)
 		r.W.UI.Toggle(true)
+		local t0 = w.time
 		w:advance(900)
-		local times = {}
-		for _, m in ipairs(T.msgs(w, "Q", TESTCHAR, "WHISPER")) do times[#times + 1] = m.at end
+		local times, all = {}, {}
+		for _, m in ipairs(T.msgs(w, "Q", TESTCHAR, "WHISPER")) do
+			all[#all + 1] = m.at
+			-- (the first minute is the window-opening burst of the addon, paced by its own rule: not an ordinary round)
+			if m.at >= t0 + 60 then times[#times + 1] = m.at end
+		end
 		T.clean(w)
-		return times, r.W.Mod("Net.Base").NETK.Q_CAP
+		return times, r.W.Mod("Net.Base").NETK.Q_CAP, all
 	end
-	local on, cap = run(R.on)
-	local off = run(R.keep)
+	local on, cap, onAll = run(R.on)
+	local _, _, off = run(R.keep)
 	local worst = 0
 	for i = 1, #on do
 		local n = 0
@@ -259,7 +264,8 @@ test("rings rider: with a silent crowd the per-minute Q cap holds and the build 
 		end
 		worst = math.max(worst, n)
 	end
-	ok(worst <= cap, "never more than " .. cap .. " questions in any 60 s (worst " .. worst .. ")")
+	on = onAll
+	ok(worst <= cap, "never more than " .. cap .. " questions in any 60 s after the opening burst (worst " .. worst .. ")")
 	ok(#on > 0 and #on <= #off, "no more questions than without the build: " .. #on .. " / " .. #off)
 end)
 
@@ -338,7 +344,7 @@ end)
 -- (a row made from what a home said) is for the rider's own list and nothing else: a reader that toasts, saves, sends, counts toward a
 -- decision, picks a driver by itself, books, pays, rates, pins or flies must skip it (one hook line). The decision for each reader is in
 -- the note of the rider side (the table of readers). A new reader, or a reader that went, fails this test.
-local READERS = { ["Drive/AutoLines.lua"] = 1, ["Drive/AutoReply.lua"] = 2, ["Drive/Book.lua"] = 1, ["Drive/Leads.lua"] = 1, ["Drive/Log.lua"] = 1, ["Drive/Queue.lua"] = 1, ["FX/Nameplates.lua"] = 2, ["Net/Base.lua"] = 2, ["Net/Beacons.lua"] = 14, ["Net/Bounty.lua"] = 1, ["Net/BusyZones.lua"] = 1, ["Net/Clickers.lua"] = 1, ["Net/Discovery.lua"] = 9, ["Net/DriverList.lua"] = 6, ["Net/Favourites.lua"] = 8, ["Net/Flights.lua"] = 5, ["Net/ForYou.lua"] = 4, ["Net/GroupFinder.lua"] = 1, ["Net/Heard.lua"] = 2, ["Net/Inbox.lua"] = 3, ["Net/Outreach.lua"] = 6, ["Net/Provider.lua"] = 1, ["Net/Rides.lua"] = 6, ["UI/Bug.lua"] = 1, ["UI/Commands.lua"] = 1, ["UI/Driver/Sheets.lua"] = 1, ["UI/Kit.lua"] = 7, ["UI/Map/Base.lua"] = 6, ["UI/Minimap.lua"] = 1, ["UI/Rider/Home.lua"] = 1, ["UI/Rider/ListBar.lua"] = 3, ["UI/Rider/ScrollHop.lua"] = 5, ["UI/Secure.lua"] = 3, ["UI/Settings/Rows.lua"] = 1, ["UI/Window.lua"] = 1 }
+local READERS = { ["Drive/AutoLines.lua"] = 1, ["Drive/AutoReply.lua"] = 2, ["Drive/Book.lua"] = 1, ["Drive/Leads.lua"] = 1, ["Drive/Log.lua"] = 1, ["Drive/Queue.lua"] = 1, ["FX/Nameplates.lua"] = 2, ["Net/Base.lua"] = 2, ["Net/Beacons.lua"] = 14, ["Net/Bounty.lua"] = 1, ["Net/BusyZones.lua"] = 1, ["Net/Clickers.lua"] = 1, ["Net/Discovery.lua"] = 9, ["Net/DriverList.lua"] = 6, ["Net/Favourites.lua"] = 8, ["Net/Flights.lua"] = 5, ["Net/ForYou.lua"] = 4, ["Net/GroupFinder.lua"] = 1, ["Net/Heard.lua"] = 2, ["Net/Inbox.lua"] = 3, ["Net/Outreach.lua"] = 7, ["Net/Provider.lua"] = 1, ["Net/Rides.lua"] = 6, ["UI/Bug.lua"] = 1, ["UI/Commands.lua"] = 1, ["UI/Driver/Sheets.lua"] = 1, ["UI/Kit.lua"] = 7, ["UI/Map/Base.lua"] = 6, ["UI/Minimap.lua"] = 1, ["UI/Rider/Home.lua"] = 1, ["UI/Rider/ListBar.lua"] = 3, ["UI/Rider/ScrollHop.lua"] = 5, ["UI/Secure.lua"] = 3, ["UI/Settings/Rows.lua"] = 1, ["UI/Window.lua"] = 1 }
 
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
@@ -370,37 +376,6 @@ test("rings rider: the readers of the driver table are the ones decided on: a ne
 	eq(table.concat(problems, "\n"), "", "a reader of the driver table appeared or went: decide whether it may act on a told row (a row from hearsay: no toast, save, send, count, auto-pick, booking), put it in the reader table of 06-rider-side.md, then update READERS here")
 end)
 
--- The window opening asks every known driver at once (up to 40) in today's addon; with the build on, the first-contact order and the
--- back-off still decide whom a rider asks: the opening burst is not taken over by the build, a round of at most ROUND_MAX goes.
-test("rings rider: the window opening: today's burst asks everybody with the switch off; the build's first-contact order asks a round of eight, favourite first", function()
-	local function opened(rewrite)
-		local w, r = makeRider(33, 20, { rewrite = rewrite })
-		T.settle(w, 30) -- (the login round and its spaced questions are over before the window opens)
-		local fb = r.W.Mod("Net.Base").fb
-		local fav = seenName(20)
-		r.W.ToggleFav(r.W.Key(fav))
-		emptyList(fb.qAt)
-		emptyList(fb.qSent)
-		local before = #qTargets(w)
-		r.W.UI.Toggle(true)
-		w:advance(25)
-		local all, first, seen, n = qTargets(w), {}, {}, 0
-		for i = before + 1, #all do
-			if not seen[all[i]] then seen[all[i]] = true n = n + 1 first[#first + 1] = all[i] end
-		end
-		local cap = r.W.Mod("Net.Base").NETK.ROUND_MAX
-		T.clean(w)
-		return n, first, fav, cap
-	end
-	local offN, _, _, cap = opened(R.keep)
-	ok(offN >= 20, "switch off: all twenty seen drivers (and the founders) asked within 25 s of opening: the other team's burst, untouched (" .. offN .. ")")
-	local onN, first, fav = opened(R.on)
-	ok(onN >= 1 and onN <= cap, "switch on: one round of at most " .. cap .. " (" .. onN .. ")")
-	local favIn = false
-	for _, k in ipairs(first) do if k == fav then favIn = true end end
-	ok(favIn, "and the favourite is among them")
-end)
-
 -- The expiry pass is one takeover line in W.ExpireDrivers (Net.Rings asks Net.RingRider for a told row's life first): a row nobody
 -- tracks is dead at once, a tracked one lives by the rider's rules, and today's rule is for everybody else.
 test("rings rider: the expiry pass takes a told row's life from Net.RingRider (0 for a row nobody tracks), today's rule for others", function()
@@ -423,4 +398,37 @@ test("rings rider: the expiry pass takes a told row's life from Net.RingRider (0
 	eq(W.hiddenDrivers["hiddentold"], nil, "and so is a hidden one")
 	ok(W.drivers["plain"] ~= nil, "a whispered driver heard 5 s ago is kept by today's rule")
 	T.clean(w)
+end)
+
+-- The window opening: the other team's burst (a question to every known driver, up to 40, when the window opens) is not taken over by the
+-- build: it goes out to the same names as without the build, 0.1 to 1.0 s later (the delay of the first question), paced by the budget.
+test("rings rider: the window opening: the burst goes out to the same names as without the build, 0.1 to 1.0 s later", function()
+	local function opened(rewrite)
+		local w, r = makeRider(33, 20, { rewrite = rewrite })
+		T.settle(w, 40) -- (the login round and its spaced questions are over before the window opens)
+		local fb = r.W.Mod("Net.Base").fb
+		emptyList(fb.qAt)
+		emptyList(fb.qSent)
+		local before = #T.msgs(w, "Q", TESTCHAR, "WHISPER")
+		r.W.UI.Toggle(true)
+		local t0 = w.time
+		w:advance(30)
+		local qs, names, n = T.msgs(w, "Q", TESTCHAR, "WHISPER"), {}, 0
+		for i = before + 1, #qs do
+			if not names[qs[i].target] then names[qs[i].target] = true n = n + 1 end
+		end
+		local first = qs[before + 1] and (qs[before + 1].at - t0)
+		T.clean(w)
+		return names, n, first
+	end
+	local offNames, offN, offFirst = opened(R.keep)
+	ok(offN >= 20, "without the build all twenty seen drivers (and the founders) are asked at the opening (" .. offN .. ")")
+	local onNames, onN, onFirst = opened(R.on)
+	ok(onN >= 20, "with the build the burst goes out too (" .. onN .. ")")
+	for name in pairs(offNames) do
+		if name:find("^Seen Driver") then ok(onNames[name], name .. " is asked with the build too") end
+	end
+	ok(onFirst and offFirst, "both asked")
+	local lag = onFirst - offFirst
+	ok(lag >= 0.1 - 1e-6 and lag <= 1.05, "the build's first question comes " .. tostring(lag) .. " s after today's")
 end)
