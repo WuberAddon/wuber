@@ -4171,6 +4171,11 @@ L["Tell a Warlock"] = "告诉术士朋友"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "在公会或小队频道发一句话，询问是否有人认识想接单的术士。"
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认识术士吗？Wuber 正在本服寻找召唤司机。"
 
+-- [02b] waiting room (translated in 08t)
+-- L["%d rider looked in the last %d minutes"] = "%d rider looked in the last %d minutes"
+-- L["%d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
+-- L["Tap Advertise above to post in chat."] = "Tap Advertise above to post in chat."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"
@@ -4334,10 +4339,5 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认�
 
 
 
-
--- [02b] waiting room (translated in 08t)
--- L["%d rider looked in the last %d minutes"] = "%d rider looked in the last %d minutes"
--- L["%d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
--- L["Tap Advertise above to post in chat."] = "Tap Advertise above to post in chat."
 
 end
