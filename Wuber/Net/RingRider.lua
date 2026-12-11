@@ -63,24 +63,36 @@ local K = {
 	ANSWERED_FOR = 300,            -- a driver who answered this lately is asked first, as today
 	ROUNDS_KEPT = 20,              -- starts of rounds kept for Mod.stats
 	-- section B
+	HOME_WAIT = 20,                -- seconds a list question waits for the home's answer (2.6.5: was Q_TIMEOUT, 8; a busy driver's answer waits
+	                               -- behind her 30 a minute, and a rider who gave up asked the next driver too)
 	RETRY_SAME = 300,              -- a driver who refused or timed out is not tried again for this long
 	FIRST_CODES = 29,              -- codes in the first question to a home: never a full field (30), or the driver would trust her own record of what she told us
-	RENEW = 100,                   -- a renewal of the list question this often (moved by up to a tenth): each one costs the home a whisper
+	RENEW = 200,                   -- a renewal of the list question this often (moved by up to a tenth): each one costs the home a whisper
+	                               -- (2.6.5: was 100. A 2.6.4 home keeps a subscription 150 s: past it the renewal subscribes again and
+	                               -- gets only the rows its codes lack; a 2.6.5 home keeps it 260 s)
 	RENEW_SPREAD = 0.1,
+	RENEW_SHORT = 100,             -- a home that dropped my subscription (a 2.6.4 lighthouse keeps it 150 s) is renewed this often (a lighthouse that took me anew
+	                               -- answers with an f; a renewal of a live subscription is answered with a c or nothing: no new field, only timing)
+	RESYNC_WAIT = 12,              -- ... and asked once with no codes this long after (the lighthouse answers one sender once in 10 s)
+	RESYNC_JUDGE = 90,             -- ... the rows she gave first-hand before and no answer said again by then lose her vouch
 	SECOND_MIN = 20,               -- the second opinion is asked this long ...
 	SECOND_WINDOW = 3,             -- the second opinion may come in two M: judged this long after the first
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
-	SOLE_KEEP = 150,               -- a row only the home vouches for, and the second driver does not know, lives this long
+	SOLE_KEEP = 20,                -- a row only the home vouches for, and the second driver does not know, lives this long (2.6.5: was 150)
+	REHOME_DROP = true,            -- a home the second opinion caught: the rows only she vouches for go at once (not TOLD_KEEP later)
+	SELF_AUDIT = true,             -- no second opinion to be had: some of the home's rows are checked by my own plain question (Net.RingTrust.selfAudit)
+	SELF_CHECKS = 4,               -- ... at most this many, names this client has not seen first, once a session per driver
+	SELF_FRESH = 60,               -- ... only rows she gave as heard this recently (an honest home's older rows may be drivers who just left)
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
 	TOLD_MAX = 60,                 -- told rows held at most
 	OLD_GAP = 30,                  -- an older-version driver is asked by the rounds at most this often
-	ASKED_KEEP = 150,              -- an M is taken this long after the question it answers (a c: while the subscription runs)
+	ASKED_KEEP = 260,              -- an M is taken this long after the question it answers (a c: while the subscription runs; above RENEW)
 	SEND_WAIT = 30,                -- a question that the outbox has not sent after this long counts as failed
 	TRY_GAP = 1,                   -- seconds between two searches for a home
 	OLD_SCAN = 5,                  -- seconds between two looks for older-version drivers in the list
-	BURST_WAIT = 12,               -- with lists on the window-opening burst waits this long for a home before it goes
-	M_WAIT = 12,                   -- a ring-capable driver who answered a first list question with her D alone: her M may still come this long after the question; then she did not take me
+	BURST_WAIT = 30,               -- with lists on the window-opening burst waits this long for a home before it goes (2.6.5: was 12)
+	M_WAIT = 20,                   -- a ring-capable driver who answered a first list question with her D alone: her M may still come this long after the question; then she did not take me
 	WHERE_MAX = 2,                 -- "Where to?": told open drivers asked with a plain Q at most this many ...
 	WHERE_EVERY = 30,              -- ... in this many seconds
 	WHERE_GAP = 300,               -- and each of them at most once in this long
@@ -293,10 +305,11 @@ local L = {
 	told = {},        -- key -> { vouchers = { key -> time }, soleSince }
 	lost = {},        -- key -> when that informant stopped being my home or second opinion
 	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
+	selfAudited = {}, -- key -> true: homes whose rows I checked myself this session
 	whereAt = -1000, whereAsked = {}, -- "Where to?": when told drivers were last asked, and when each was
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0 }, errors = 0, notTaken = 0, whereQ = 0 },
+		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0 }, errors = 0, notTaken = 0, whereQ = 0 },
 	lastError = nil,
 }
 
@@ -795,7 +808,15 @@ local function advanceHome(t)
 	if not a then
 		if t >= h.renewAt then
 			local rec = {}
-			if ask(h, "l", h.place, codesFor(h.place, false), rec) then h.ask = rec end
+			local resync = h.resync
+			-- (a resync asks with no codes: the home sends every row she holds, as f or owed rows, so the rows she no longer holds show)
+			if ask(h, "l", h.place, resync and {} or codesFor(h.place, false), rec) then
+				h.ask = rec
+				L.asked[h.key].renew = true
+				if resync then
+					h.resync, h.judgeAt = nil, t + K.RESYNC_JUDGE
+				end
+			end
 		end
 		return
 	end
@@ -837,10 +858,16 @@ local function advanceHome(t)
 			h.widen = nil
 			h.renewAt = t -- the place was cleared: the same home is asked again for everything at once
 		else
-			h.renewAt = t + spread(K.RENEW, K.RENEW_SPREAD)
+			h.renewAt = t + spread(h.shortKeep and K.RENEW_SHORT or K.RENEW, K.RENEW_SPREAD)
 		end
-		refreshVouched(h.key, t)
-	elseif (a.sentAt and t - a.sentAt > K.Q_TIMEOUT) or (not a.sentAt and t - a.stagedAt > K.SEND_WAIT) then
+		if h.skipRefresh then
+			-- the home dropped my subscription: her rows are not vouched again by this answer, they are resynced first
+			h.skipRefresh = nil
+			h.renewAt = t + K.RESYNC_WAIT
+		else
+			refreshVouched(h.key, t)
+		end
+	elseif (a.sentAt and t - a.sentAt > K.HOME_WAIT) or (not a.sentAt and t - a.stagedAt > K.SEND_WAIT) then
 		failHome(t)
 	end
 end
@@ -852,6 +879,36 @@ local function secondOpinion(h, t)
 	for key, d in pairs(W.drivers) do
 		if key ~= h.key and not d.told and d.state == "open" and capable(d) and usable(key, t) and (h.place == "" or (d.dest and W.SamePlace(d.dest, h.place))) then
 			pool[#pool + 1] = { key = key, name = d.name, addr = d.addr or d.name }
+		end
+	end
+	if #pool == 0 and K.SELF_AUDIT and not h.selfAudited and not L.selfAudited[h.key] then
+		-- nobody to ask for a second opinion: a few of her rows are asked by my own whisper (an invented name bounces)
+		-- names never seen by this client first (an invented one is among them); names seen lately only when those are too few
+		local mine, seen, known = {}, base().seenList(), {}
+		for rk, meta in pairs(L.told) do
+			local d = W.drivers[rk]
+			local fresh = d and d.told and d.heard and t - d.heard <= K.SELF_FRESH
+			local wat = L.whereAsked[rk] -- (a told driver "Where to?" asked lately is not asked again: her answer, or none, is on the way)
+			if wat and t - wat < K.WHERE_GAP then fresh = false end
+			if fresh and meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] then
+				if type(seen[rk]) == "table" then known[#known + 1] = rk else mine[#mine + 1] = rk end
+			end
+		end
+		if #mine < K.SELF_CHECKS then
+			for _, rk in ipairs(known) do mine[#mine + 1] = rk end
+		end
+		if #mine > 0 then
+			h.selfAudited = true
+			L.selfAudited[h.key] = true -- (once a session per driver: a home asked about again is not checked twice)
+			local pick = {}
+			for _ = 1, math.min(K.SELF_CHECKS, #mine) do
+				local i = math.random(1, #mine)
+				pick[mine[i]] = true
+				L.whereAsked[mine[i]] = t -- (and "Where to?" does not ask her again for K.WHERE_GAP)
+				mine[i] = mine[#mine]
+				mine[#mine] = nil
+			end
+			trust("selfAudit", h.key, pick)
 		end
 	end
 	if #pool == 0 then
@@ -875,6 +932,24 @@ local function scanOld(t)
 	end
 end
 
+-- A home the trust part caught (a failed second opinion, or rows of hers that bounced): she is left at once and, with
+-- K.REHOME_DROP, what only she vouches for goes now and she vouches for nothing more.
+local function caughtHome(t)
+	local h = L.home
+	if not h then return end
+	local caught = h.key
+	loseHome(t)
+	if K.REHOME_DROP then
+		L.lost[caught] = nil
+		for rk, meta in pairs(L.told) do
+			if meta.vouchers[caught] then
+				meta.vouchers[caught] = nil
+				if next(meta.vouchers) == nil then dropTold(rk, "rehome") end
+			end
+		end
+	end
+end
+
 -- The second opinion's verdict, a moment after its first M (it may come in two): the trust part hears how many rows it added
 -- and how many of mine it did not know; "rehome" leaves the home.
 local function auditSecond(t)
@@ -890,7 +965,7 @@ local function auditSecond(t)
 	if trust("audit", h.key, s.key, s.added or 0, flagged, given, mine) == "rehome" then
 		L.tried[h.key] = t + K.RETRY_SAME
 		L.st.rehomed = L.st.rehomed + 1
-		loseHome(t)
+		caughtHome(t)
 	end
 end
 
@@ -983,6 +1058,23 @@ local function step()
 		if L.home then
 			advanceHome(t)
 			h = L.home
+			if h and h.state == "home" and K.SELF_AUDIT and h.selfAudited and trust("marked", h.key) == true then
+				L.tried[h.key] = t + K.RETRY_SAME
+				L.st.rehomed = L.st.rehomed + 1
+				caughtHome(t)
+				h = nil
+			end
+			if h and h.judgeAt and t >= h.judgeAt then
+				-- the resync is over: a row she gave first-hand that neither the lapse answer nor the resync said again is a driver who left
+				h.judgeAt = nil
+				local seen = h.resyncSeen or {}
+				h.resyncSeen = nil
+				for rk, meta in pairs(L.told) do
+					if meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] and not seen[rk] then
+						meta.vouchers[h.key], meta.firsts[h.key] = nil, nil
+					end
+				end
+			end
 			if h and h.state == "home" and not h.secondDone and t >= h.secondAt then secondOpinion(h, t) end
 			if L.second and L.second.gotAt and not L.second.audited and t - L.second.gotAt >= K.SECOND_WINDOW then auditSecond(t) end
 		elseif t >= L.nextAt and t - L.lastTry >= K.TRY_GAP then
@@ -1035,6 +1127,16 @@ function Mod.heardM(addr, name, key, m)
 			L.lost[key] = nil
 		else
 			if h.ask then h.ask.got = true end
+			if m.what == "f" and a.renew and h.state == "home" and not h.shortKeep then
+				-- a lighthouse that took me anew answers a renewal with an f: my subscription lapsed (a 2.6.4 home keeps it 150 s)
+				h.shortKeep, h.resync, h.skipRefresh, h.resyncSeen = true, true, true, {}
+				L.st.lapsed = L.st.lapsed + 1
+				if not h.ask then
+					-- her D came first and a tick already took it as the answer (and vouched her rows again): the resync is
+					-- pulled in now, and the judge after it still drops what she no longer says
+					h.skipRefresh, h.renewAt = nil, t + K.RESYNC_WAIT
+				end
+			end
 			if not h.firstSeen then
 				h.firstSeen = true
 				if not h.secondDone then h.secondAt = t + K.SECOND_MIN + math.random() * (K.SECOND_MAX - K.SECOND_MIN) end
@@ -1042,6 +1144,7 @@ function Mod.heardM(addr, name, key, m)
 		end
 		L.st.lists[m.what] = L.st.lists[m.what] + 1
 		for _, row in ipairs(m.rows) do
+			if h.resyncSeen and m.what ~= "s" and row.state ~= "g" then h.resyncSeen[row.key] = true end
 			if applyRow(row, key, row.place ~= nil and row.place or place, t, me) then added = added + 1 end -- (a row's own place when parseM gives one)
 		end
 		if m.what == "s" then
@@ -1138,7 +1241,7 @@ function Mod.listStats()
 	local s = L.st
 	return { questions = { l = s.l, s = s.s }, failures = s.failures, fails = L.fails, nextAt = L.nextAt,
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
-		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open },
+		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open, rehome = s.dropped.rehome },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
-		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, whereQ = s.whereQ, home = Mod.home() }
+		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, home = Mod.home() }
 end

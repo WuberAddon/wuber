@@ -541,8 +541,8 @@ test("rings list lighthouse: subscriptions end after 150 s, and when the rider b
 	w:advance(4)
 	eq(#listsTo(w, c, rname(3), "c"), 0, "no push for the rider who booked")
 	eq(#listsTo(w, c, rname(1), "c"), renewed + 1, "a push for the one who renewed")
-	w:advance(80)
-	eq(RL.subscribers(), 1, "the one who did not renew: gone 150 s after her question")
+	w:advance(190)
+	eq(RL.subscribers(), 1, "the one who did not renew: gone 260 s after her question (2.6.5: was 150)")
 	local ended = #listsTo(w, c, rname(2), "c")
 	member(w, c, dname(2), 9100)
 	member(w, c, dname(1), 9100)
@@ -611,7 +611,7 @@ end
 
 -- advance until the client has whispered a check (a Q with field 5) to somebody; returns it
 local function untilCheck(w, c, limit)
-	for _ = 1, limit or 60 do
+	for _ = 1, limit or 130 do -- 2.6.5: a check about every 60 s (was 20)
 		for _, q in ipairs(qsFrom(w, c)) do
 			if q.q and q.q.ask == "d" then return q end
 		end
@@ -635,7 +635,7 @@ test("rings list check: with lists on the ring check asks with fields 4-6 (place
 		member(w, c, dname(1), 6100)
 		member(w, c, dname(2), 6200)
 		local found
-		for _ = 1, 60 do
+		for _ = 1, 130 do
 			for _, q in ipairs(qsFrom(w, c)) do
 				if q.to and q.to:find(" Test") then found = found or q end
 			end
@@ -725,13 +725,13 @@ test("rings list pull: a pulled row is provisional (mark 0 in my lists, not in m
 	ok(not c.W.Mod("Net.Rings").isMember(c.W.Key("Zed Peer")), "nor in my ring")
 	eq(table.concat(calls, ","), "prov:Zed Peer,gone:" .. c.W.Key(chk.to) .. ":" .. c.W.Key(dname(2)), "the trust part is told, and nothing else is done about a g row")
 	ok(RL.stats().malformed >= 1, "the hearsay row between drivers is malformed")
-	-- she is in the lists I give riders, with mark 0, behind the first-hand rows
+	-- 2.6.5: she is NOT in the lists I give riders (a pulled row is held for my own check only), only the first-hand rows are
 	ask(w, c, rname(1), "", "l", "")
 	w:advance(6)
 	local rows = {}
 	for _, l in ipairs(listsTo(w, c, rname(1))) do for _, r in ipairs(l.m.rows) do rows[#rows + 1] = r end end
-	eq(#rows, 4, "three first-hand rows and the provisional one")
-	eq(rows[4].name, "Zed Peer", "last") eq(rows[4].mark, 0, "with mark 0")
+	eq(#rows, 3, "the three first-hand rows, and not the provisional one")
+	for _, r in ipairs(rows) do ok(r.name ~= "Zed Peer", "the pulled row is not given to a rider") eq(r.mark, 1, "first-hand only") end
 	-- never in my K, my D pushes, or my answers to drivers
 	w:inject(rname(2), "Q~1~1", "WHISPER", c)
 	w:advance(6)
@@ -762,7 +762,7 @@ test("rings list pull: a pulled row is provisional (mark 0 in my lists, not in m
 	T.clean(w)
 end)
 
-test("rings list pull: a pulled row disappears when my check bounces, and dies at 180 s when it is never checked; at most 6 alive per informant and 60 in all", function()
+test("rings list pull: a pulled row disappears when my check bounces, and dies at K.PROV_LIFE (360 s in 2.6.5) when it is never checked; at most 6 alive per informant and 60 in all", function()
 	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	local calls = {}
@@ -783,17 +783,18 @@ test("rings list pull: a pulled row disappears when my check bounces, and dies a
 	ok(#RL.provisional() < 6, "a bounced check removes the row")
 	ok(#calls >= 1 and calls[1]:find(":false", 1, true), "the trust part hears she was gone")
 	T.clean(w)
-	-- never checked: gone at 180 s
+	-- never checked: gone at K.PROV_LIFE (2.6.5: 360 s, was 180)
 	local w2 = T.newWorld({ seed = SEED })
 	local c2, RL2 = lighthouse(w2)
 	RL2.K.PROV_CHECK_AFTER = 100000
 	ring(w2, c2, 3)
 	local chk2 = untilCheck(w2, c2)
 	w2:inject(chk2.to, mText(c2, "d", SPOT, { mrow("Pua Ghost", "open", 6000, 3, 1) }), "WHISPER", c2)
-	w2:advance(170)
-	eq(#RL2.provisional(), 1, "alive at 170 s")
+	local life = RL2.K.PROV_LIFE
+	w2:advance(life - 10)
+	eq(#RL2.provisional(), 1, "alive " .. (life - 10) .. " s on")
 	w2:advance(15)
-	eq(#RL2.provisional(), 0, "gone after 180 s")
+	eq(#RL2.provisional(), 0, "gone after " .. life .. " s")
 	eq(#qsFrom(w2, c2, "Pua Ghost"), 0, "never asked")
 	T.clean(w2)
 end)
@@ -862,7 +863,7 @@ test("rings list pull: the provisional rows are capped per informant and in all"
 	RL.K.PROV_PER_SENDER = 6
 	local first = chk.at
 	local chk2
-	for _ = 1, 60 do
+	for _ = 1, 130 do
 		for _, q in ipairs(qsFrom(w, c)) do
 			if q.q and q.q.ask == "d" and q.at > first then chk2 = chk2 or q end
 		end
@@ -1118,14 +1119,14 @@ test("rings list lighthouse: a rider asking over and over with stale codes gets 
 	ask(w, c, rname(2), SPOT, "s", "zz")
 	w:advance(6)
 	eq(#listsTo(w, c, rname(2), "s"), 0, "a second opinion right after a list: no answer")
-	-- a renewal inside the gap only refreshes: she lives 150 s from it (250 before the ring closure part)
+	-- a renewal inside the gap only refreshes: she lives 260 s from it (2.6.5: was 150)
 	ask(w, c, rname(3), "", "l", "")
 	w:advance(5)
 	ask(w, c, rname(3), "", "l", "")
-	w:advance(147)
-	ok(RL.subscribed(c.W.Key(rname(3))), "alive 147 s after the refreshing question")
+	w:advance(257)
+	ok(RL.subscribed(c.W.Key(rname(3))), "alive 257 s after the refreshing question")
 	w:advance(10)
-	ok(not RL.subscribed(c.W.Key(rname(3))), "gone 150 s after it")
+	ok(not RL.subscribed(c.W.Key(rname(3))), "gone 260 s after it")
 	T.clean(w)
 end)
 
@@ -1136,9 +1137,10 @@ test("rings list pull: the check slot goes to a provisional row at most every ot
 	local chk = untilCheck(w, c)
 	local pulledAt = w.time
 	local rows = {}
+	RL.K.PROV_LIFE = 1000 -- 2.6.5: a check every 60 s, so the rows must live long enough for several provisional slots
 	for i = 1, 6 do rows[i] = mrow("Pu" .. alpha(i) .. " Ghost", "open", 6000, 3, 1) end
 	w:inject(chk.to, mText(c, "d", SPOT, rows), "WHISPER", c)
-	for _ = 1, 8 do
+	for _ = 1, 24 do
 		w:advance(20)
 		for i = 1, 6 do member(w, c, dname(i), 6000 + i * 100) end -- the members keep talking
 	end
@@ -1165,13 +1167,14 @@ test("rings list pull: a second informant about a row already provisional change
 	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	RL.K.PROV_PER_SENDER = 2
+	RL.K.PROV_CHECK_AFTER, RL.K.PROV_LIFE = 100000, 100000 -- (2.6.5: the next member's check is 60 s away; this test is about who is recorded, not about the check of Zed, which would bounce)
 	ring(w, c, 4)
 	local chk1 = untilCheck(w, c)
 	w:inject(chk1.to, mText(c, "d", SPOT, { mrow("Zed Peer", "open", 6500, 4, 1) }), "WHISPER", c)
 	w:advance(1)
 	local first = RL.provisional()[1]
 	local chk2
-	for _ = 1, 60 do
+	for _ = 1, 200 do -- (every other slot goes to Zed's own check, so the next member waits two 60 s slots)
 		for _, q in ipairs(qsFrom(w, c)) do
 			if q.q and q.q.ask == "d" and q.at > chk1.at and q.to ~= chk1.to then chk2 = chk2 or q end
 		end
@@ -1484,7 +1487,12 @@ test("rings list places: a driver with an empty destination and a pulled row wit
 	w:advance(6)
 	local zed
 	for _, r in ipairs(allRows(listsTo(w, c, rname(2)))) do if r.name == "Zed Peer" then zed = r end end
-	ok(zed, "she is in a list") eq(zed.place, "", "with an empty place") eq(zed.mark, 0, "and mark 0")
+	ok(not zed, "2.6.5: by default a pulled row is not given to a rider")
+	RL.K.PROV_TO_RIDERS = true -- the knob is still there: with it on, the codec must still carry the empty place
+	ask(w, c, rname(3), "", "l", "")
+	w:advance(6)
+	for _, r in ipairs(allRows(listsTo(w, c, rname(3)))) do if r.name == "Zed Peer" then zed = r end end
+	ok(zed, "with the knob on she is in a list") eq(zed.place, "", "with an empty place") eq(zed.mark, 0, "and mark 0")
 	T.clean(w)
 end)
 
@@ -1580,11 +1588,11 @@ test("rings list lighthouse: a renewal that spells the place another way refresh
 	ask(w, c, rname(1), "Orgrimmar", "l", "")
 	w:advance(5)
 	ask(w, c, rname(1), "orgrimmar!", "l", "") -- inside the gap: only a refresh
-	w:advance(147) -- 152 s after the first question, 147 after the refresh (the keep is 150 s since the ring closure part)
+	w:advance(257) -- 262 s after the first question, 257 after the refresh (the keep is 260 s in 2.6.5)
 	ok(RL.subscribed(c.W.Key(rname(1))), "still subscribed: the refresh counted")
 	eq(RL.subscribers(), 1, "one subscriber")
 	w:advance(10)
-	ok(not RL.subscribed(c.W.Key(rname(1))), "and gone 250 s after the refresh")
+	ok(not RL.subscribed(c.W.Key(rname(1))), "and gone 260 s after the refresh")
 	T.clean(w)
 end)
 
@@ -1927,6 +1935,54 @@ test("rings list lighthouse: a renewal 120 s and 132 s after the question still 
 	T.clean(w)
 end)
 
+test("rings list budget: at the cap with list work waiting, plain answers do not take every slot that frees (only the real last slot of a minute)", function()
+	local w = T.newWorld({ seed = SEED })
+	local c, RL = lighthouse(w)
+	local RB = c.W.Mod("Net.RingBudget")
+	ring(w, c, 20)
+	w:advance(75) -- the free first minute is over
+	for i = 1, 20 do ask(w, c, rname(i), "", "l", "") w:advance(0.5) end
+	local price = 7000
+	local function churn(secs)
+		for _ = 1, secs do
+			for _ = 1, 3 do
+				price = price + 10
+				member(w, c, dname(price % 20 + 1), price)
+			end
+			w:advance(1)
+		end
+	end
+	for _ = 1, 300 do
+		local all = true
+		for i = 1, 20 do if dTo(w, c, rname(i)) < 1 then all = false break end end
+		if all then break end
+		churn(1)
+	end
+	churn(90) -- a steady state at the cap: a slot frees each time the oldest send of the minute ages out
+	-- a crowd of plain askers, one every 2 s, while the list work keeps coming
+	local askers = {}
+	local from = #w.addonLog
+	for i = 1, 30 do
+		local n = "Plain Ask" .. string.char(96 + ((i - 1) % 26) + 1) .. string.char(96 + math.floor((i - 1) / 26) + 1)
+		askers[n:lower()] = true
+		ask(w, c, n, "", nil, nil, true)
+		churn(2)
+	end
+	local plain, list = 0, 0
+	for i = from + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == c.player.name and e.chatType == "WHISPER" and e.result == 0 and e.target then
+			if askers[e.target:lower()] then plain = plain + 1
+			elseif e.text:match("^M~") then list = list + 1 end
+		end
+	end
+	ok(list > 0, "list work went: " .. list)
+	-- (the 2.6.4 rule: after LONG_RUN list sends in a row one plain answer goes; with lists always waiting, plain answers are a
+	-- small share; were every freed slot given to them, nearly all sends in this minute would be theirs)
+	ok(plain <= list, "plain answers do not crowd out the lists at the cap: plain " .. plain .. ", lists " .. list)
+	T.clean(w)
+end)
+
 test("rings list budget: 20 subscribers and a ring that never stops changing fill the budget with list work; a plain asker still gets my D within 30 s", function()
 	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
@@ -1952,7 +2008,8 @@ test("rings list budget: 20 subscribers and a ring that never stops changing fil
 		churn(1)
 	end
 	churn(60)
-	ok(RB.room() == 0, "the budget is full of list work")
+	-- (a sample at one instant: the one slot that may be left is already taken by a whisper waiting for its turn at the outbox's pace)
+	ok(RB.room() <= 1 and RB.stats().staged > 0, "the budget is full of list work")
 	local asker = "Plain Asker"
 	ask(w, c, asker, "", nil, nil, true)
 	local at = w.time

@@ -41,6 +41,9 @@ local function whereRider(seed)
 	local r = R.rider(w, TESTCHAR, { rewrite = R.onLists })
 	w:splitChannel(r, "lonely")
 	r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+	-- (these tests count the "Where to?" questions alone: the home's self-check, a separate question with no second opinion
+	-- to be had, is off here; rings_c_review_test checks that the two never ask the same told driver twice)
+	r.W.Mod("Net.RingRider").K.SELF_AUDIT = false
 	w:addBot(LH, { spot = SPOT })
 	r.W.db.seenDrivers[r.W.Key(LH)] = { name = LH, addr = LH, at = r.env.time() - 11, place = SPOT }
 	T.settle(w)
@@ -157,5 +160,23 @@ test("rings where: in Advanced mode and on the driver list no told driver is whi
 	homeTells(w, r, { row("Ann Toldone", 5000) })
 	w:advance(40)
 	eq(plainQsTo(w, r, { "Ann Toldone" }, t0), 0, "no question in Advanced mode")
+	T.clean(w)
+end)
+
+-- "Where to?" and the home's self-check (no second opinion to be had) both whisper told drivers: never the same one twice
+test("rings where: with the home's self-check on too, each told driver is asked at most once", function()
+	local w, r = whereRider(55)
+	r.W.Mod("Net.RingRider").K.SELF_AUDIT = true
+	local names, rows = {}, {}
+	for i = 1, 6 do
+		names[i] = "Selfc" .. string.char(96 + i) .. " Driver"
+		rows[i] = row(names[i], 5000 + i * 100)
+	end
+	local t0 = #qsFrom(w, r.player.name)
+	homeTells(w, r, rows)
+	w:advance(150)
+	local n, to = plainQsTo(w, r, names, t0)
+	ok(n >= 1, "told drivers were asked: " .. n)
+	for _, name in ipairs(names) do ok((to[name] or 0) <= 1, name .. " asked at most once: " .. (to[name] or 0)) end
 	T.clean(w)
 end)

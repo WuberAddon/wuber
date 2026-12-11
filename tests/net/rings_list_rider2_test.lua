@@ -273,7 +273,7 @@ test("rings list rider: the second opinion is asked only of a driver held first-
 	for _, q in ipairs(qsFrom(w, TESTCHAR)) do ok(q.ask ~= "s", "no second opinion: nobody first-hand to ask") end
 	dFrom(w, r, "Sec Opinion", 6200)
 	local asked
-	for _ = 1, 90 do
+	for _ = 1, 260 do -- (2.6.5: the renewal comes every 200 s)
 		tend(w, r, LH, 1)
 		for _, q in ipairs(qsFrom(w, TESTCHAR)) do
 			if q.ask == "s" then asked = q.to end
@@ -281,7 +281,16 @@ test("rings list rider: the second opinion is asked only of a driver held first-
 		if asked then break end
 	end
 	eq(asked, "Sec Opinion", "at the next renewal, the first-hand driver is asked")
-	for _, q in ipairs(qsFrom(w, TESTCHAR)) do ok(not q.to:find("Told"), "a told name was whispered: " .. q.to) end
+	-- (2.6.5: with nobody to ask she checks some of the home's rows by her own plain question, at most four: that is the one whisper a
+	-- told name gets; never a second-opinion question, never a list question)
+	local checks = 0
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do
+		if q.to:find("Told") then
+			ok(not q.ask, "a told name got no list or second-opinion question: " .. q.to)
+			checks = checks + 1
+		end
+	end
+	ok(checks <= 4, "at most four checks of her own (" .. checks .. ")")
 	T.clean(w)
 end)
 
@@ -446,8 +455,15 @@ test("rings list rider: no place picked, six lists-on drivers at three places, s
 			if d.told then told = told + 1 end
 		end
 	end
-	ok(told >= 4, "the others came by lists (" .. told .. " told rows)")
-	ok(distinctTargets(qs) <= 2, "at most two drivers were whispered (" .. distinctTargets(qs) .. ")")
+	-- (2.6.5: with no second driver she knows, she checks at most four of the home's rows herself by a plain question; those answer with
+	-- their own D and are first-hand, the rest stay told)
+	local asked, plain = {}, {}
+	for _, q in ipairs(qs) do
+		if q.ask then asked[#asked + 1] = q else plain[#plain + 1] = q end
+	end
+	ok(told >= 1, "some of the others came by lists and stay told (" .. told .. " told rows)")
+	ok(distinctTargets(asked) <= 2, "at most two drivers were asked a list question (" .. distinctTargets(asked) .. ")")
+	ok(distinctTargets(plain) <= 4, "and at most four names were checked by her own question (" .. distinctTargets(plain) .. ")")
 	T.clean(w)
 end)
 
@@ -525,16 +541,16 @@ test("rings list rider: one hand-built M with three places and an empty one: eve
 	T.clean(w)
 end)
 
-test("rings list rider: the list question is renewed about every 100 s, not every minute", function()
+test("rings list rider: the list question is renewed about every 200 s, not every 100 (2.6.5)", function()
 	local w, r = handHome(82, LH)
 	dFrom(w, r, LH)
 	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
 	local function lq() local n = 0 for _, q in ipairs(qsFrom(w, TESTCHAR)) do if q.ask == "l" then n = n + 1 end end return n end
 	local first = lq()
-	tend(w, r, LH, 80)
-	eq(lq(), first, "no renewal in the first 80 s")
-	tend(w, r, LH, 50)
-	eq(lq(), first + 1, "one renewal by 130 s")
+	tend(w, r, LH, 170)
+	eq(lq(), first, "no renewal in the first 170 s")
+	tend(w, r, LH, 60)
+	eq(lq(), first + 1, "one renewal by 230 s")
 	T.clean(w)
 end)
 
@@ -567,18 +583,18 @@ end)
 test("rings list rider: she returns to the same home after her told rows timed out: the rows come again", function()
 	local w = T.newWorld({ seed = 91 })
 	local ds = {}
-	for i = 1, 4 do ds[i] = lhDriver(w, dname(i), { netOnly = true }) end
+	for i = 1, 9 do ds[i] = lhDriver(w, dname(i), { netOnly = true }) end -- (nine: her own checks take at most four rows, so some stay told)
 	T.settle(w)
-	for i = 1, 4 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+	for i = 1, 9 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
 	w:advance(20)
 	local r = listRider(w, { dname(1) })
 	local Mod = r.W.Mod("Net.RingRider")
 	Mod.want(SPOT)
 	r.W.UI.Toggle(true)
-	w:advance(30)
+	w:advance(60) -- (her own checks of the home's rows are done by then: a checked row is first-hand and does not time out)
 	local told = {}
-	for i = 2, 4 do if listed(r, dname(i)) and listed(r, dname(i)).told then told[#told + 1] = dname(i) end end
-	ok(#told >= 2, "some rows are told by the home (" .. #told .. ")")
+	for i = 2, 9 do if listed(r, dname(i)) and listed(r, dname(i)).told then told[#told + 1] = dname(i) end end
+	ok(#told >= 1, "some rows are told by the home, the rest she checked herself (" .. #told .. ")")
 	local homes = Mod.stats().lists.homes
 	r.W.UI.Toggle(false) -- she closes the window: no home, the rows are kept 150 s and then dropped
 	w:advance(165)

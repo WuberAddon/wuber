@@ -47,7 +47,7 @@ local Mod = W.Module("Net.RingList", { "Core.Base" })
 local K = {
 	SUBS_MAX = 20,        -- riders one lighthouse serves
 	FIRST_MESSAGES = 2,   -- messages of a first answer (up to 6 rows each, any places); what is left is owed and follows
-	SUB_KEEP = 150,       -- a subscription ends this long after the last renewal (a rider renews every 100 s, 110 at most, while her
+	SUB_KEEP = 260,       -- a subscription ends this long after the last renewal (a rider renews every 200 s, 220 at most (2.6.4: 100), while her
 	                      -- window is open: so a closed window costs at most this long of changes; a lost renewal costs a re-subscription,
 	                      -- whose first list carries only the rows her codes lack)
 	SECOND_GAP = 60,      -- one second opinion per sender in this time
@@ -57,7 +57,8 @@ local K = {
 	PROV_CHECK_AFTER = 45, -- a pulled (provisional) row is checked by me once it is this old
 	PROV_MAX = 60,        -- provisional rows held
 	PROV_PER_SENDER = 6,  -- ... from one informant
-	PROV_LIFE = 180,      -- ... and how long one lives unchecked
+	PROV_LIFE = 360,      -- ... and how long one lives unchecked (2.6.5: was 180; a ring check comes about every 60 s now, and only every
+	                      -- other one checks a pulled row, so 180 s let most of them lapse unchecked)
 	NAMES_MAX = 3,        -- names in the K a full or other-place lighthouse gives
 	MAX_ROWS = 6,         -- rows in one M
 	MAX_BYTES = 250,      -- bytes of one M
@@ -66,6 +67,8 @@ local K = {
 	AGE_MAX = 999,        -- age in seconds on the wire
 	CODES_SEND = 30,      -- codes put in a field (W.Encode keeps 60 bytes of a text field)
 	CODES_RECV = 40,      -- codes read from a field
+	PROV_TO_RIDERS = false, -- pulled (provisional) rows are not given to riders: a driver's check answer is hearsay to me, and a lying
+	                      -- driver's invented names would reach the riders of honest lighthouses (they are still checked and used for my ring)
 }
 Mod.K = K
 
@@ -695,7 +698,7 @@ local function lighthouse(addr, name, key, q, t)
 	-- narrowed to my place and so leaves them out)
 	local narrowed, inRing = rings().place() ~= nil, {}
 	for _, r in ipairs(rows) do inRing[r.key] = true end
-	for _, r in ipairs(heldRows(q.place, key, true)) do
+	for _, r in ipairs(heldRows(q.place, key, K.PROV_TO_RIDERS)) do
 		if (r.mark == 0 or (narrowed and q.place == "")) and not inRing[r.key] then rows[#rows + 1] = r end
 	end
 	rows = lacking(rows, q.codes, held)
@@ -747,9 +750,11 @@ local function secondOpinion(addr, key, q, t)
 	if at and t - at < K.SECOND_GAP then return end
 	if S.gap[key] and t - S.gap[key] < K.LIST_GAP then return end
 	S.second[key], S.gap[key] = t, t
-	local mine = heldRows(q.place, key, true)
+	local mine = heldRows(q.place, key, K.PROV_TO_RIDERS)
 	local have = {}
-	for _, r in ipairs(mine) do have[rowCode(r)] = true end
+	-- (what I know counts my pulled rows too: only what I send leaves them out, or an honest home's drivers that I hold
+	-- only as pulled rows would be reported unknown and get her caught)
+	for _, r in ipairs(heldRows(q.place, key, true)) do have[rowCode(r)] = true end
 	local unknown = {}
 	for _, c in ipairs(q.list) do
 		if not have[c] then unknown[#unknown + 1] = c end
