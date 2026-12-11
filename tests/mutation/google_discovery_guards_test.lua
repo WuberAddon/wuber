@@ -256,35 +256,34 @@ test("mutation discovery: IsKeptKnown returns boolean false when seen driver is 
 	T.clean(w)
 end)
 
--- guards Wuber/Net/Discovery.lua:652 (or to and)
+local function refuseChannel(client)
+	local prev = client.fire
+	client.fire = function(self, event, ...)
+		if event == "CHAT_MSG_ADDON" and select(3, ...) == "CHANNEL" then return end
+		return prev(self, event, ...)
+	end
+end
+
+-- guards Wuber/Net/Discovery.lua:932 (or to and)
 test("mutation discovery: maybeRejoin does not leave channel while in combat", function()
 	local w = T.newWorld({ realm = H.FOUNDER_REALM })
-	local d = T.driver(w, ANITA, { copy = "lonely" })
-	w:splitChannel(d, "lonely", { healOnRejoin = true })
-	local dan = T.driver(w, "Dan Driver")
 	local r = T.rider(w, TESTCHAR)
+	refuseChannel(r)
 	T.settle(w)
-	T.goOnline(d)
-	T.goOnline(dan)
+	if not r.W.fallback.pingAt then r.W.Ping() end
+	ok(r.W.fallback.pingAt ~= nil, "rider pingAt is set")
 
-	for _ = 1, 4 do
-		r.W.Ping()
-		w:advance(60)
-	end
-	eq(d.leftChannels, nil, "not yet split-rejoined before 5 min threshold")
+	w:advance(30)
+	eq(r.leftChannels, nil, "not yet rejoined before 75 s threshold")
 
-	w:enterCombat(d)
-	for _ = 1, 2 do
-		r.W.Ping()
-		w:advance(60)
-	end
-	eq(d.leftChannels, nil, "never leaves channel while in combat")
-	eq(d.W.net.rejoined, false, "rejoined flag stays false in combat")
+	w:enterCombat(r)
+	w:advance(120)
+	eq(r.leftChannels, nil, "never leaves channel while in combat")
+	eq(r.W.net.rejoined, false, "rejoined flag stays false in combat")
 
-	w:leaveCombat(d)
-	r.W.Ping()
-	w:advance(60)
-	eq(d.leftChannels, 1, "rejoins once out of combat")
-	eq(d.W.net.rejoined, true, "rejoined flag is set after leaving combat")
+	w:leaveCombat(r)
+	w:advance(10)
+	eq(r.leftChannels, 1, "rejoins once out of combat")
+	eq(r.W.net.rejoined, true, "rejoined flag is set after leaving combat")
 	T.clean(w)
 end)
