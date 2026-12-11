@@ -983,6 +983,7 @@ local function tickWhisper()
 	local t = now()
 	round.loginAt = round.loginAt or t
 	local shown = uiShown()
+	local wasLoginDone = round.loginDone
 	if not round.loginDone then
 		-- (with the window open the first round goes at once)
 		if t - round.loginAt >= 10 or (shown and t - round.loginAt >= 1.5) then
@@ -1009,7 +1010,7 @@ local function tickWhisper()
 		round.silentPingAt = pingAt
 		W.WhisperRound("full", true)
 	end
-	round.shown = shown
+	if wasLoginDone then round.shown = shown end
 	health(t)
 	maybeRejoin(t)
 	if t >= round.pruneAt then
