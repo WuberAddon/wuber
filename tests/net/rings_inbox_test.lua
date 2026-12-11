@@ -634,7 +634,7 @@ test("rings inbox: the guard registers no event and no timer, and with the switc
 	end
 	-- by the world: the same pending timers with the switch on and off, after the client has settled
 	local counts = {}
-	for i, rewrite in ipairs({ R.keep, R.on }) do
+	for i, rewrite in ipairs({ R.off, R.on }) do
 		local w = T.newWorld({ seed = 21 })
 		R.rider(w, TESTCHAR, { rewrite = rewrite })
 		T.settle(w)

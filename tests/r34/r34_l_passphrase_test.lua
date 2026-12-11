@@ -1,4 +1,5 @@
 local T = ...
+local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T) -- these pin the closed window of the OFF path
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local clean = T.clean
 local ANITA = T.ANITA
@@ -7,7 +8,7 @@ local ANITA = T.ANITA
 -- realm: only whispers reach them) turns Show ride passphrase on while the rider waits in
 -- their group. The rider's ride screen must show the two words, as on the same copy.
 local function scene(copy)
-	local w = T.newWorld({ realm = H.FOUNDER_REALM }) -- the driver is heard on a world that names a realm
+	local w = ringsOff(T.newWorld({ realm = H.FOUNDER_REALM })) -- the driver is heard on a world that names a realm
 	local d = T.driver(w, ANITA)
 	local r = T.rider(w)
 	if copy then w:splitChannel(r, copy) end

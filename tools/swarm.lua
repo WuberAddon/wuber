@@ -9,7 +9,7 @@
 --   --founder [off: one more player, a creator character, open all run]  --famous S [0.9]  --warlocks S [0.25]
 --   --addon-dir <folder that holds Wuber.toc>  the code under test [this checkout's Wuber folder]
 --   --old-dir <folder> --old-share S [0]  that share of the players load the addon from the old folder (mixed versions)
---   --rings on|off|lists [off]  load the others with W.RINGS_ON = true (lists: and W.RINGS_LISTS_ON = true); harmless on code
+--   --rings on|off|lists [off]  load the others with W.RINGS_ON = true (lists: and W.RINGS_LISTS_ON = true; off: both false); harmless on code
 --   without the switches.  --set NAME=VALUE (repeatable)  any other switch: W.NAME = VALUE at the end of Core/Base.lua
 --   --want S [0.5]  with --rings: this share of the riders look for their own place (RingRider.want), the rest for everything
 --   --liars S [0]  with --rings lists: this share of the open drivers (at least one) answer list questions with lies

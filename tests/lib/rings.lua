@@ -2,19 +2,23 @@
 -- Loaded by a test as   local R = dofile(T.dir .. "/lib/rings.lua")(T)
 --
 -- The switch:
---   R.on        a rewrite function for World:addClient (opts.rewrite): the client loads with W.RINGS_ON = true,
---               as a release that turns the build on would (it rewrites the one definition line in Core/Base.lua and
---               fails loudly if that line is not there exactly once)
+--   R.on        a rewrite function for World:addClient (opts.rewrite): the client loads with the first switch ALONE
+--               (W.RINGS_ON = true, W.RINGS_LISTS_ON = false), whatever
+--               the code ships with (it rewrites the one definition line in Core/Base.lua and fails loudly if that line
+--               is not there exactly once)
+--   R.off       a rewrite function: every switch definition line set to false (the build ships ON since 2.6.4; every
+--               test of the OFF path forces it with this)
 --   R.strip     a rewrite function: the client loads "the addon without the build": every ring module file is an
---               empty chunk and every hook line (a line with W.RINGS_ON, not the definition line) is blank
---   R.onAll     the same for every switch definition line "W.RINGS_<name>ON = false" (R.onLists is the same function)
+--               empty chunk, every hook line (a line with W.RINGS_ON, not the definition line) is blank and the switches
+--               are false
+--   R.onAll     R.on for every switch definition line "W.RINGS_<name>ON = ..." (R.onLists is the same function)
 --   R.keep      the rewrite that changes nothing (the code as it is)
 --   R.compose(f, g, ...)   one rewrite that applies them in order
 -- Comparing runs:
 --   R.traffic(w)            one string per addon message the world saw (time, sender, chat type, target, kind, text, result)
 --   R.snapshot(w)           per client: name, sorted W.drivers keys, a digest of its saved data (WuberDB)
 --   R.run(scenario, rewrite, opts)    one fresh world (same seed every time), the scenario run in it
---   R.same(scenario, opts)  the scenario twice, switch off as the code is and stripped; .problems is empty when the two
+--   R.same(scenario, opts)  the scenario twice, switches forced off and stripped; .problems is empty when the two
 --                           runs sent the same messages at the same times and ended with the same saved data
 -- Clients that pass opts.rewrite on (T.driver and T.rider do not):
 --   R.driver(w, name, opts), R.rider(w, name, opts): the same defaults as T.driver and T.rider
@@ -26,7 +30,7 @@ return function(T)
 	R.RING_FILES = { "Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingList.lua",
 		"Net/RingTrust.lua" }
 	R.RING_MODULES = { "Net.Rings", "Net.RingBudget", "Net.RingGuard", "Net.RingRider", "Net.RingList", "Net.RingTrust" }
-	R.DEFINITION = "W.RINGS_ON = false"
+	R.DEFINITION = "W.RINGS_ON = true" -- as shipped
 
 	local ringFile = {}
 	for _, f in ipairs(R.RING_FILES) do ringFile[f] = true end
@@ -39,32 +43,45 @@ return function(T)
 
 	function R.keep(_, _, text) return text end
 
-	-- The one definition line, matched as a whole line: "W.RINGS_ON = false" at the start of a line.
-	function R.on(addon, file, text)
-		if addon ~= "Wuber" or norm(file) ~= "Core/Base.lua" then return text end
+	-- Sets the switch definition lines (whole lines "W.RINGS_<...>ON = true|false" at the start of a line) whose name
+	-- matches the pattern; returns the new text and how many it found.
+	local function setSwitches(text, namePattern, value)
 		local count = 0
-		local out = ("\n" .. text):gsub("\nW%.RINGS_ON = false", function()
+		local out = ("\n" .. text):gsub("\n(" .. namePattern .. ") = (%a+)", function(name, was)
+			if was ~= "true" and was ~= "false" then return nil end
 			count = count + 1
-			return "\nW.RINGS_ON = true"
+			return "\n" .. name .. " = " .. value
 		end)
-		if count ~= 1 then
-			error("R.on: the line 'W.RINGS_ON = false' is in Core/Base.lua " .. count .. " times, not once", 0)
-		end
-		return out:sub(2)
+		return out:sub(2), count
 	end
 
-	-- Every switch definition line of Core/Base.lua ("W.RINGS_ON = false", "W.RINGS_LISTS_ON = false", ...) turned on.
-	function R.onAll(addon, file, text)
+	-- The first switch ALONE: its definition line turned on, the list switch (when there is one) off.
+	function R.on(addon, file, text)
 		if addon ~= "Wuber" or norm(file) ~= "Core/Base.lua" then return text end
-		local count = 0
-		local out = ("\n" .. text):gsub("\n(W%.RINGS_[A-Z_]*ON) = false", function(name)
-			count = count + 1
-			return "\n" .. name .. " = true"
-		end)
-		if count == 0 then error("R.onAll: no switch definition line in Core/Base.lua", 0) end
-		return out:sub(2)
+		local out, count = setSwitches(text, "W%.RINGS_ON", "true")
+		if count ~= 1 then
+			error("R.on: the definition line of W.RINGS_ON is in Core/Base.lua " .. count .. " times, not once", 0)
+		end
+		return (setSwitches(out, "W%.RINGS_LISTS_ON", "false"))
 	end
+
+	-- Every switch definition line of Core/Base.lua turned on, or off.
+	local function all(value, who)
+		return function(addon, file, text)
+			if addon ~= "Wuber" or norm(file) ~= "Core/Base.lua" then return text end
+			local out, count = setSwitches(text, "W%.RINGS_[A-Z_]*ON", value)
+			if count == 0 then error(who .. ": no switch definition line in Core/Base.lua", 0) end
+			return out
+		end
+	end
+	R.onAll = all("true", "R.onAll")
 	R.onLists = R.onAll
+	R.off = all("false", "R.off")
+
+	local function isDefinition(line)
+		local value = line:match("^W%.RINGS_[A-Z_]*ON = (%a+)")
+		return value == "true" or value == "false"
+	end
 
 	-- Hook lines become empty lines (the line numbers of every file stay the same); a ring file becomes an empty chunk.
 	function R.strip(addon, file, text)
@@ -74,7 +91,8 @@ return function(T)
 		-- Core/Base.lua keeps its definition lines (the guard takes nothing else there); every other file loses every hook line
 		local lines = {}
 		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
-			if line:find("W%.RINGS_[A-Z_]*ON") and not (f == "Core/Base.lua" and line:find("^W%.RINGS_[A-Z_]*ON = false")) then line = "" end
+			if f == "Core/Base.lua" and isDefinition(line) then line = (line:gsub("= true", "= false", 1)) -- no build, so no switch on
+			elseif line:find("W%.RINGS_[A-Z_]*ON") then line = "" end
 			lines[#lines + 1] = line
 		end
 		return (table.concat(lines, "\n"))
@@ -205,14 +223,14 @@ return function(T)
 		return { world = w, traffic = R.traffic(w), clients = R.snapshot(w), result = ret, timers = #w.timers }
 	end
 
-	-- The scenario as the code is (switch off) and stripped. problems: what differs, empty when nothing does.
+	-- The scenario with the switches forced off, and stripped. problems: what differs, empty when nothing does.
 	function R.same(scenario, opts)
 		opts = opts or {}
-		local off = R.run(scenario, R.keep, opts)
+		local off = R.run(scenario, R.off, opts)
 		local stripOpts = {}
 		for k, v in pairs(opts) do stripOpts[k] = v end
 		stripOpts.stripped = true
-		local stripped = R.run(scenario, R.strip, stripOpts)
+		local stripped = R.run(scenario, R.compose(R.off, R.strip), stripOpts)
 		local res = { off = off, stripped = stripped, problems = {} }
 		local function add(text) res.problems[#res.problems + 1] = text end
 		local d = R.firstDiff(off.traffic, stripped.traffic)
@@ -285,7 +303,7 @@ return function(T)
 		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 			n = n + 1
 			if R.mentionsRing(line) then
-				local isDef = line:find("^W%.RINGS_[A-Z_]*ON = false") ~= nil
+				local isDef = isDefinition(line)
 				if path == "Core/Base.lua" then
 					if not isDef then out[#out + 1] = ("%s:%d: Core/Base.lua takes switch definition lines only: %s"):format(path, n, line:match("^%s*(.-)%s*$")) end
 				else

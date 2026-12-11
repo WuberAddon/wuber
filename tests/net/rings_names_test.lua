@@ -96,7 +96,7 @@ test("rings names: a rider's K names only drivers heard first-hand in the last 1
 	end
 	local on = run(R.on)
 	eq(table.concat(on or {}, "|"), "Drc Test|Drb Test", "on: the drivers heard first-hand in the last 150 s, freshest first")
-	local off = run(R.keep)
+	local off = run(R.off)
 	local text = table.concat(off or {}, "|")
 	ok(text:find("Dra Test", 1, true), "off: today's K still names a driver heard 4 minutes ago (" .. text .. ")")
 	ok(text:find("Long Gone:", 1, true), "off: and the 24-hour tail")

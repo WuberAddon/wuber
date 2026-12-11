@@ -541,8 +541,8 @@ end
 --             alone in its copy of the channel (hears only its own echo) and still believes it is on the network;
 --             "refused": its join fails (as World.joinFails, for this client only).
 --   versions: o.oldShare of the players load the addon from o.oldDir; o.addonDir is the code under test for the others.
---   rings:    o.rings loads the others with W.RINGS_ON = true (a source change at the end of Core/Base.lua; harmless on code
---             without the switch). o.rewrite(addon, file, text) is a further source change for the others.
+--   rings:    o.rings loads the others with W.RINGS_ON = true; without it they load with both switches OFF, whatever the
+--             code ships with (a source change at the end of Core/Base.lua; harmless on code without the switch). o.rewrite(addon, file, text) is a further source change for the others.
 --   liars:    o.liarShare (default 0; needs o.rings = "lists"): this share of the open drivers (at least one, rounded: 2% of 30
 --             drivers is one, 5% is two; replaced by another liar when one leaves) answer every list question (a rider's first
 --             list, a second opinion, a driver's check) with rows for drivers that do not exist or are closed, and "gone" rows
@@ -742,12 +742,15 @@ function Swarm.scenario(opts)
 
 	local set = {}
 	for k, v in pairs(p.set or {}) do set[k] = v end
-	if p.rings and p.rings ~= "off" then set.RINGS_ON = true end
-	if p.rings == "lists" then set.RINGS_LISTS_ON = true end
-	local ringsOn = next(set) ~= nil and Swarm.switchRewrite(set) or nil
+	local rings = p.rings and p.rings ~= "off"
+	if rings then set.RINGS_ON = true elseif set.RINGS_ON == nil then set.RINGS_ON = false end
+	if p.rings == "lists" then set.RINGS_LISTS_ON = true elseif set.RINGS_LISTS_ON == nil then set.RINGS_LISTS_ON = false end
+	local ringsOn = Swarm.switchRewrite(set)
+	-- an old version never has the build, also when its folder is a copy of today's code
+	local oldOff = Swarm.switchRewrite({ RINGS_ON = false, RINGS_LISTS_ON = false })
 	local function newRewrite(old)
-		if old then return nil end
-		if ringsOn and p.rewrite then return function(a, f, t) return p.rewrite(a, f, ringsOn(a, f, t)) end end
+		if old then return oldOff end
+		if p.rewrite then return function(a, f, t) return p.rewrite(a, f, ringsOn(a, f, t)) end end
 		return ringsOn or p.rewrite
 	end
 
