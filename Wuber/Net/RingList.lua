@@ -52,6 +52,7 @@ local K = {
 	                      -- whose first list carries only the rows her codes lack)
 	SECOND_GAP = 60,      -- one second opinion per sender in this time
 	LIST_GAP = 10,        -- a list, renewal or second opinion answers one sender once in this time (a nearer question only refreshes)
+	C_GAP = 45,           -- changes go to one subscriber at most this often (a closed driver at once): changes that come together share a message
 	PENDING_RETRY = 30,   -- a push offer that may have been dropped is staged again after this long
 	ASKED_KEEP = 150,     -- an M answering my own question is taken this long after I asked
 	PROV_CHECK_AFTER = 45, -- a pulled (provisional) row is checked by me once it is this old
@@ -1052,7 +1053,16 @@ local function step()
 		detect()
 		for _, sub in pairs(S.subs) do
 			if sub.pending and t - (sub.pendingAt or t) >= K.PENDING_RETRY then sub.pending = false end
-			if not sub.pending and next(sub.owed) then pushOwed(sub) end
+			if not sub.pending and next(sub.owed) then
+				local onlyGone = true
+				for _, e in pairs(sub.owed) do
+					if not e.gone then onlyGone = false break end
+				end
+				if onlyGone or t - (sub.pushedAt or -1e9) >= K.C_GAP then
+					sub.pushedAt = t
+					pushOwed(sub)
+				end
+			end
 		end
 	end
 	for key, a in pairs(S.asked) do

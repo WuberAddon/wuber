@@ -859,9 +859,15 @@ local function secondOpinion(h, t)
 	end
 	if #pool == 0 and K.SELF_AUDIT and not h.selfAudited then
 		-- nobody to ask for a second opinion: a few of her rows are asked by my own whisper (an invented name bounces)
-		local mine = {}
+		-- names never seen by this client first (an invented one is among them); names seen lately only when those are too few
+		local mine, seen, known = {}, base().seenList(), {}
 		for rk, meta in pairs(L.told) do
-			if meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] then mine[#mine + 1] = rk end
+			if meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] then
+				if type(seen[rk]) == "table" then known[#known + 1] = rk else mine[#mine + 1] = rk end
+			end
+		end
+		if #mine < K.SELF_CHECKS then
+			for _, rk in ipairs(known) do mine[#mine + 1] = rk end
 		end
 		if #mine > 0 then
 			h.selfAudited = true
