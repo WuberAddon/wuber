@@ -24,6 +24,7 @@ local show, str, num, call = L.show, L.str, L.num, L.call
 L.PRETEND_NAME = "Pretend Labfake"
 L.PRETEND_ASKER = "Asking Labfake"
 L.pretend = nil -- { at, snap, wdb, rideId }
+L.pretendCount = nil -- number or nil: pretend confirmed summons count (this window only, never saved)
 
 local function W_() return L.W() end
 local function DR_()
@@ -339,8 +340,86 @@ L.runEndFns[#L.runEndFns + 1] = function(run, why)
 	if run.scene == "pretend" and L.pretend then L.PretendEnd(why == "done" and "the run is over" or tostring(why)) end
 end
 
-L.On("PLAYER_LOGOUT", function() if L.pretend then pcall(L.PretendEnd, "logout") end end)
+L.On("PLAYER_LOGOUT", function()
+	if L.pretend then pcall(L.PretendEnd, "logout") end
+	L.pretendCount = nil
+end)
 L.On("PLAYER_REGEN_DISABLED", function() if L.pretend then L.PretendAbort("combat") end end)
+
+---------------------------------------------------------------------------
+-- Pretend confirmed summons count (DR.RankInfo only, this window only)
+---------------------------------------------------------------------------
+
+local countGuarded = false
+local function installCountGuard()
+	if countGuarded then return true end
+	local W, DR = W_(), DR_()
+	local G = L.Guard
+	if not (W and DR and G and type(DR.RankInfo) == "function") then return false end
+	local ok = G(DR, "RankInfo", function(orig, ...)
+		local n = L.pretendCount
+		if type(n) ~= "number" then return orig(...) end
+		if type(W.RankOf) == "function" then
+			local rung, title, nextAt = W.RankOf(n)
+			if rung then
+				return {
+					n = n,
+					rung = rung,
+					title = title,
+					nextAt = nextAt,
+					toNext = nextAt and math.max(0, nextAt - n) or nil,
+				}
+			end
+		end
+		return orig(...)
+	end)
+	if ok or (L.wrapped and L.wrapped[DR] and L.wrapped[DR]["guard:RankInfo"]) then
+		countGuarded = true
+		return true
+	end
+	return false
+end
+
+local function refreshCountUI()
+	local DR = DR_()
+	if DR and type(DR.Changed) == "function" then L.Safe("pretend count changed", DR.Changed) end
+	if L.RefreshPanel then L.RefreshPanel() end
+end
+
+function L.PretendCountStart(n)
+	n = num(n)
+	if not n or n < 0 then
+		if L.Say then L.Say("usage: /lab pioneer <n> | stop") end
+		return false, "invalid count"
+	end
+	n = math.floor(n)
+	local W, DR = W_(), DR_()
+	if not (W and DR and type(DR.RankInfo) == "function") then
+		if L.Say then L.Say("pretend confirmed summons: Wuber isn't loaded") end
+		return false, "Wuber isn't loaded"
+	end
+	if not installCountGuard() then
+		if L.Say then L.Say("pretend confirmed summons: could not guard DR.RankInfo") end
+		return false, "could not guard DR.RankInfo"
+	end
+	L.pretendCount = n
+	if L.Say then L.Say("pretend confirmed summons " .. tostring(n) .. ", this window only") end
+	L.Log("fake", "pretend confirmed summons ON (" .. tostring(n) .. "): this window only; WuberDB untouched")
+	refreshCountUI()
+	return true, n
+end
+
+function L.PretendCountStop()
+	if not L.pretendCount then
+		if L.Say then L.Say("pretend confirmed summons is already off") end
+		return false
+	end
+	L.pretendCount = nil
+	if L.Say then L.Say("pretend confirmed summons off") end
+	L.Log("fake", "pretend confirmed summons OFF")
+	refreshCountUI()
+	return true
+end
 
 ---------------------------------------------------------------------------
 -- The pretend run: Anita's window only
