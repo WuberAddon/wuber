@@ -1,7 +1,7 @@
 -- Tests of the three fake-game facts fixed for 03r (F1: login makes online, F2: logout cancels trade, F3: relog keeps zone).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-local Hunt = require("tests.hunt.lib")
+local Hunt = dofile(T.dir .. "/hunt/lib.lua")
 
 test("fakegame: World:addClient sets player online again after World:logout", function()
 	local w = T.newWorld()
@@ -37,6 +37,6 @@ test("fakegame: Ctx:relog leaves the player in the zone they logged out in", fun
 	eq(ctx.me.player.zone, "Undercity", "control: moved to Undercity before relog")
 	ctx:relog(2)
 	eq(ctx.me.player.zone, "Undercity", "still in Undercity after relog")
-	Hunt.release()
 	T.clean(ctx.w)
+	Hunt.release()
 end)

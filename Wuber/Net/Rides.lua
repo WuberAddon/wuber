@@ -123,6 +123,7 @@ local function advance(r, state)
 	if (RANK[state] or 0) <= (RANK[r.state] or 0) then return false end
 	if booking.active and r.id == booking.rideId then bookingAccept() end
 	r.state, r.changed = state, now()
+	if (RANK[state] or 0) >= RANK.accepted then r.acceptedAt = r.acceptedAt or now() end
 	r.heldAt = nil -- (time held in the old state must not be added to the new state's clock)
 	if (RANK[state] or 0) >= RANK.arrived then r.summonUp, r.summonNoName = false, nil end
 	if state == "arrived" then

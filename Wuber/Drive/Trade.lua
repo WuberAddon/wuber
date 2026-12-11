@@ -110,7 +110,14 @@ local function openTradeRecord(late)
 		return false
 	end
 	local name = W.UnitName("NPC") -- the trade partner's unit token
-	if late and not name then return false end
+	if late then
+		if not name then return false end
+		local isP = rawget(_G, "UnitIsPlayer")
+		if type(isP) == "function" then
+			local ok, isp = pcall(isP, "NPC")
+			if not ok or isp ~= true then return false end
+		end
+	end
 	DR.trade = { name = name, key = resolve(name), money = 0, due = 0, mine = 0, theirs = 0, start = purse(), at = now(), late = late or nil }
 	return true
 end

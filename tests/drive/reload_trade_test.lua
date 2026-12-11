@@ -59,17 +59,26 @@ test("drive.trade: D1 never records a vendor as NPC or a trade during a raid", f
 	T.goOnline(d)
 	local DR = d.W.Drive
 
-	-- Vendor or non-trade NPC: UnitName("NPC") returns a name, no trade is open, trade events fire
-	d.player.npcTarget = "Innkeeper Gryshka"
-	local origUnitName = d.env.UnitName
+	-- Vendor or non-trade NPC: UnitName("NPC") returns a name and UnitIsPlayer("NPC") is false
+	local origUnitName, origUnitIsPlayer = d.env.UnitName, d.env.UnitIsPlayer
 	d.env.UnitName = function(u)
 		if u == "NPC" then return "Innkeeper Gryshka" end
 		return origUnitName(u)
 	end
-	-- When no trade is open in the real game, trade events do not fire; even if TRADE_MONEY_CHANGED
-	-- is fired with a non-trade NPC, UnitName("NPC") is not in a trade unless a trade event fires.
-	-- Here we check that in raid mode, even a real trade event records nothing:
-	d.env.UnitName = origUnitName
+	d.env.UnitIsPlayer = function(u)
+		if u == "NPC" then return false end
+		return origUnitIsPlayer(u)
+	end
+	d:fire("TRADE_MONEY_CHANGED")
+	d:fire("TRADE_ACCEPT_UPDATE", 0, 0)
+	eq(DR.trade, nil, "vendor NPC on trade event never creates DR.trade")
+	d.env.UnitName = function(u)
+		if u == "NPC" then return nil end
+		return origUnitName(u)
+	end
+	d:fire("TRADE_MONEY_CHANGED")
+	eq(DR.trade, nil, "missing NPC name on trade event never creates DR.trade")
+	d.env.UnitName, d.env.UnitIsPlayer = origUnitName, origUnitIsPlayer
 
 	-- In a raid run, trade events record nothing (raidMode() == true)
 	local r = T.rider(w, TESTCHAR, { spot = "Orgrimmar", money = 200000 })

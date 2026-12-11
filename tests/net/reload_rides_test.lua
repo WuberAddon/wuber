@@ -74,6 +74,10 @@ test("net.rides: asked, rider logout and invite still comes -> ingroup -> portal
 		w:advance(1)
 	end
 	eq(r2.W.ride.state, "ingroup", "R2: joining driver's group moved restored requesting ride to ingroup")
+	ok(r2.W.ride.acceptedAt ~= nil, "R2: acceptedAt set on promotion to ingroup")
+	ok(d.W.SendTo(TESTCHAR, "G", ride.id, "t", 0, 2, ANITA, 0), "driver sends live G after R2 promotion")
+	w:advance(0.5)
+	eq(r2.W.ride.ritual and r2.W.ride.ritual.phase, "t", "R2: live G message accepted after promotion")
 
 	-- Summon box -> portal -> arrive -> trade counts fare & trip is paid
 	d.player.spells = { [698] = true }
