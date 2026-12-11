@@ -404,8 +404,10 @@ local function collectRows(c, view)
 	local atoms = {}
 	-- a row's extent is its own box and the words in it that spill out of it (a label that wraps to a second line under its
 	-- card's edge): a row is whole only when all its words are. A FontString's ink: its own box, and the lines that spill out of it (words drawn in the middle of a box that holds two lines)
-	local function ink(r)
-		local rt, rb = tonumber(Try(r, "GetTop")), tonumber(Try(r, "GetBottom"))
+	local function ink(r, rt, rb)
+		if not (rt and rb) then
+			rt, rb = tonumber(Try(r, "GetTop")), tonumber(Try(r, "GetBottom"))
+		end
 		if not (rt and rb) then return nil end
 		local sh = tonumber(Try(r, "GetStringHeight"))
 		if sh and sh > rt - rb + 0.5 then
@@ -415,13 +417,15 @@ local function collectRows(c, view)
 		return rt, rb
 	end
 	local function reach(fr, depth, t, b)
-		local okK, kids = pcall(function() return { fr:GetChildren() } end)
-		for _, k in ipairs(okK and kids or {}) do
-			if Try(k, "IsShown") == true and depth < 5 then t, b = reach(k, depth + 1, t, b) end
+		if depth < 5 then
+			local okK, kids = pcall(function() return { fr:GetChildren() } end)
+			for _, k in ipairs(okK and kids or {}) do
+				if Try(k, "IsShown") == true then t, b = reach(k, depth + 1, t, b) end
+			end
 		end
 		local okR, regs = pcall(function() return { fr:GetRegions() } end)
 		for _, r in ipairs(okR and regs or {}) do
-			if Try(r, "GetObjectType") == "FontString" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then
+			if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then
 				local rt, rb = ink(r)
 				if rt then t, b = math.max(t, rt), math.min(b, rb) end
 			end
@@ -456,15 +460,15 @@ local function collectRows(c, view)
 		end
 		local okR, regs = pcall(function() return { fr:GetRegions() } end)
 		for _, r in ipairs(okR and regs or {}) do
-			if Try(r, "GetObjectType") == "FontString" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r, depth + 1) end
+			if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r, depth + 1) end
 		end
 	end
 	function add(fr, depth)
 		depth = depth or 0
 		local t, b = tonumber(Try(fr, "GetTop")), tonumber(Try(fr, "GetBottom"))
 		if not (t and b and t - b > 1) then return end
-		if Try(fr, "GetObjectType") == "FontString" then
-			local rt, rb = ink(fr)
+		if type(fr.GetText) == "function" and Try(fr, "GetObjectType") == "FontString" then
+			local rt, rb = ink(fr, t, b)
 			if rt then t, b = math.max(t, rt), math.min(b, rb) end
 		elseif (view or 0) > 1 and depth < 3 and (t - b > view + 0.5 or (t - b > view * 0.5 and stacked(fr))) then
 			addInside(fr, depth)
@@ -491,7 +495,7 @@ local function collectRows(c, view)
 	end
 	local okR, regs = pcall(function() return { c:GetRegions() } end)
 	for _, r in ipairs(okR and regs or {}) do
-		if Try(r, "GetObjectType") == "FontString" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r) end
+		if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r) end
 	end
 	local keep = {}
 	for i, a in ipairs(atoms) do
@@ -1287,7 +1291,19 @@ function Row:SetValue(t)
 	if t == self.valueText then return end
 	self.valueText = t
 	if self.button then
+		if not self.buttonFixedW then
+			local bw = math.max(56, math.ceil(T.MeasureText(t, "body", "bold")) + 28)
+			self.buttonMinW = bw
+			if self.button.label and self.button.label.wuberBox then
+				self.button.label.wuberBox.min = bw
+			end
+			self.button:SetWidth(bw)
+			if self.button.label and self.button.label.wuberBox then
+				self.button.label.wuberBox.keep = nil
+			end
+		end
 		if self.button.label then self.button.label:SetText(t) end
+		self.rightW = math.max(self.buttonMinW or 0, tonumber((self.button:GetWidth())) or 0)
 	elseif self.value then
 		self.valueRaw(self.value, t)
 		local w = math.ceil(T.MeasureText(t, ROW.title, self.kind == "price" and "bold" or "medium")) + 2
@@ -1391,11 +1407,13 @@ function Group:Row(opts)
 		local words = row.valueText
 		local bw = tonumber(opts.buttonW) or math.max(56, math.ceil(T.MeasureText(words, "body", "bold")) + 28)
 		row.button = T.Pill(row, words, "dark", bw, ROW.button)
+		row.buttonFixedW = tonumber(opts.buttonW) ~= nil
+		row.buttonMinW = bw
 		row.button.row = row
 		-- (text fit) the button grows from bw in another language; the row's words then get the room that is left
 		T.Box(row.button.label, row.button, { min = bw, pad = ROW.button, onGrow = function(b)
 			local was = row.rightW
-			row.rightW = math.max(bw, tonumber((b:GetWidth())) or bw)
+			row.rightW = math.max(row.buttonMinW or bw, tonumber((b:GetWidth())) or bw)
 			if was ~= row.rightW and type(row.group) == "table" and row.group.Layout then row.group:Layout() end
 		end })
 		if opts.onClick then
