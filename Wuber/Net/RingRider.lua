@@ -60,6 +60,7 @@ local K = {
 	ROUNDS_KEPT = 20,              -- starts of rounds kept for Mod.stats
 	-- section B
 	RETRY_SAME = 300,              -- a driver who refused or timed out is not tried again for this long
+	FIRST_CODES = 29,              -- codes in the first question to a home: never a full field (30), or the driver would trust her own record of what she told us
 	RENEW = 100,                   -- a renewal of the list question this often (moved by up to a tenth): each one costs the home a whisper
 	RENEW_SPREAD = 0.1,
 	SECOND_MIN = 20,               -- the second opinion is asked this long ...
@@ -650,7 +651,9 @@ local function chooseHome(t, place)
 	local e = pickCandidate(place, t, nil)
 	if not e then return end
 	local rec = {}
-	if not ask(e, "l", place, codesFor(place, true), rec) then return end
+	local codes = codesFor(place, true)
+	while #codes > K.FIRST_CODES do table.remove(codes) end -- (freshest first: the oldest are left out)
+	if not ask(e, "l", place, codes, rec) then return end
 	L.home = { key = e.key, name = e.name, addr = e.addr, place = place, state = "asking", ask = rec, renewAt = nil }
 	L.lost[e.key] = nil
 end

@@ -304,7 +304,7 @@ test("rings list rider: a lying home: the second opinion flags the invented name
 	for _, n in ipairs({ "Fake Onea", "Fake Twob", "Fake Threec" }) do
 		local k = r.W.Key(n)
 		local d = listed(r, n)
-		unknown[#unknown + 1] = codec.code(k, d.state, d.price)
+		unknown[#unknown + 1] = codec.code(k, d.state, d.price, d.dest)
 	end
 	mFrom(w, r, SO, "s", {}, SPOT, unknown)
 	w:advance(5)

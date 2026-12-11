@@ -557,3 +557,52 @@ test("rings list rider: a driver she holds moves from one place to another at th
 	eq(listed(r, "Dee Real").dest, SPOT, "her own D stands")
 	T.clean(w)
 end)
+
+-- She dropped a told row herself (the home was left and the row timed out) and comes back to the same home while the driver's
+-- record still says she was told: she gets the row again, because the first question to a home never has a full field of
+-- codes (a full field makes the driver trust its own record).
+test("rings list rider: she returns to the same home after her told rows timed out: the rows come again", function()
+	local w = T.newWorld({ seed = 91 })
+	local ds = {}
+	for i = 1, 4 do ds[i] = lhDriver(w, dname(i), { netOnly = true }) end
+	T.settle(w)
+	for i = 1, 4 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+	w:advance(20)
+	local r = listRider(w, { dname(1) })
+	local Mod = r.W.Mod("Net.RingRider")
+	Mod.want(SPOT)
+	r.W.UI.Toggle(true)
+	w:advance(30)
+	local told = {}
+	for i = 2, 4 do if listed(r, dname(i)) and listed(r, dname(i)).told then told[#told + 1] = dname(i) end end
+	ok(#told >= 2, "some rows are told by the home (" .. #told .. ")")
+	local homes = Mod.stats().lists.homes
+	r.W.UI.Toggle(false) -- she closes the window: no home, the rows are kept 150 s and then dropped
+	w:advance(165)
+	for _, n in ipairs(told) do eq(listed(r, n), nil, n .. " timed out") end
+	r.W.UI.Toggle(true)
+	w:advance(20)
+	for _, n in ipairs(told) do ok(listed(r, n) and listed(r, n).told, n .. " is told again by the same home") end
+	T.clean(w)
+end)
+
+test("rings list rider: the first question to a home never has a full field of codes (at most 29), so the driver sends what she dropped", function()
+	local w, r = handHome(92, LH)
+	for i = 1, 36 do dFrom(w, r, sname(i), 6000 + i, "open", SPOT) end
+	local Mod = r.W.Mod("Net.RingRider")
+	Mod.want(nil)
+	Mod.want(SPOT)
+	-- a new home: forget this one and ask again
+	local lh2 = "Lig Houseb"
+	w:addBot(lh2, { spot = SPOT })
+	r.W.db.seenDrivers[r.W.Key(lh2)] = { name = lh2, addr = lh2, at = r.env.time() - 5, place = SPOT }
+	Mod.want("Orgrimmar")
+	w:advance(2)
+	Mod.want(SPOT)
+	w:advance(5)
+	local lq
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do if q.ask == "l" then lq = q end end
+	ok(lq, "a list question went out")
+	ok(#lq.fields[6] > 0 and #lq.fields[6] <= 58, "at most 29 codes (" .. #lq.fields[6] / 2 .. ")")
+	T.clean(w)
+end)
