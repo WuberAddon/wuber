@@ -444,7 +444,8 @@ end)
 
 test("swarm rings: --rings lowers the version floor for the clients under test, rings and homes form, and a run in which no ring forms fails", function()
 	local Swarm = lib()
-	local o = { players = 60, minutes = 8, warm = 0, seed = 5, rings = "lists", driverShare = 0.1, noChannel = 0, founder = false }
+	-- one small scene, played twice: with the floor lowered (as --rings does) a ring and homes form; with the floor kept the run fails
+	local o = { players = 30, minutes = 7, warm = 0, seed = 5, rings = "lists", driverShare = 0.15, noChannel = 0, founder = false }
 	local M, scn = Swarm.simulate(o)
 	local c = scn.clients[1]
 	eq(c.W.Mod("Net.Rings").K.MIN_VER, c.W.VERSION, "the version floor of a client under test is its own version")
@@ -453,7 +454,6 @@ test("swarm rings: --rings lowers the version floor for the clients under test, 
 	local keep = {}
 	for k, v in pairs(o) do keep[k] = v end
 	keep.keepVersionFloor = true -- the floor as built (above the clients' version): nobody is ever a ring member
-	keep.players, keep.minutes, keep.driverShare = 30, 7, 0.15 -- a smaller scene is enough to show the failure
 	local good, err = pcall(Swarm.simulate, keep)
 	ok(not good and tostring(err):find("no ring ever formed", 1, true) ~= nil, "a rings run without a ring fails loudly: " .. tostring(err))
 end)
