@@ -85,7 +85,6 @@ local function fresh()
 		queue = {}, lastSend = -1000, -- keys of suspects whose check has not gone yet
 		homes = {}, nHomes = 0,       -- key -> true: a home that failed the second opinion
 		told = {}, nTold = 0,         -- key -> { from, at }
-		burst = {}, nBurst = 0,       -- from -> { at, n }: told rows of one instant
 		bad = {},                     -- from -> when: senders of malformed lists inside the window
 		off = false,
 		twoVoices = 0, confirmed = 0, checksSent = 0,
@@ -305,11 +304,6 @@ function Mod.tick()
 	if S.nSuspects == 0 then return end
 	local ok = pcall(function()
 		local t = now()
-		if not (W.BeaconFor and W.BeaconFor(nil)) then
-			-- not an open driver: no ring to check for
-			S.suspects, S.nSuspects, S.queue = {}, 0, {}
-			return
-		end
 		for _, s in pairs(S.suspects) do resolve(s, t) end
 		if #S.queue > 0 and t - S.lastSend >= K.VERIFY_GAP then
 			for i, key in ipairs(S.queue) do
@@ -380,6 +374,14 @@ end
 function Mod.audit(homeKey, secondKey, added, unknown, homeRows)
 	if not goodKey(homeKey) or not goodKey(secondKey) or homeKey == secondKey then return nil end
 	local full = homeRows ~= nil and count(homeRows) >= K.FIRST_FULL
+	local u = count(unknown)
+	if u > 0 and not S.out[homeKey] then
+		-- every row of hers the second driver does not know is a dead row suspected: a strike, out of the rows judged
+		local e = entry(homeKey)
+		e.invented = e.invented + u
+		e.checked = e.checked + math.max(u, count(homeRows))
+		judge(homeKey, e)
+	end
 	if (count(added) >= K.HIDDEN_MIN and not full) or count(unknown) >= K.UNKNOWN_MIN then
 		markHome(homeKey)
 		return "rehome"
@@ -421,18 +423,7 @@ function Mod.toldRow(fromKey, row, index)
 	local t = now()
 	if index ~= nil then
 		if type(index) ~= "number" or index < 1 or index > K.TOLD_PER_MESSAGE then return false end
-	else
-		local b = S.burst[fromKey]
-		if not b then
-			if S.nBurst >= K.SENDERS_MAX then S.burst, S.nBurst = {}, 0 end
-			b = { at = t, n = 0 }
-			S.burst[fromKey] = b
-			S.nBurst = S.nBurst + 1
-		end
-		if b.at ~= t then b.at, b.n = t, 0 end
-		b.n = b.n + 1
-		if b.n > K.TOLD_PER_MESSAGE then return false end
-	end
+	end -- (without a position the codec's own limit holds: Net.RingList.parseM drops a message of more than six rows)
 	local e = S.told[key]
 	if e and t - e.at < K.TOLD_LIFE then return true end -- already told and alive: not a new row (and no longer life for it)
 	if S.nTold >= K.TOLD_MAX then pruneTold(t) end
@@ -466,12 +457,14 @@ function Mod.stats()
 		if s.falseGone > 0 then falseGone[key] = s.falseGone end
 		if s.invented + s.falseGone == 0 then strikes[key] = nil end
 	end
+	local keys = {}
+	for key in pairs(S.out) do keys[key] = true end
 	local t = now()
 	local told = 0
 	for _, e in pairs(S.told) do
 		if t - e.at < K.TOLD_LIFE then told = told + 1 end
 	end
-	return { strikes = strikes, invented = invented, falseGone = falseGone, distrusted = S.nOut, suspicions = S.nSuspects,
+	return { strikes = strikes, invented = invented, falseGone = falseGone, distrusted = S.nOut, distrustedKeys = keys, suspicions = S.nSuspects,
 		twoVoices = S.twoVoices, confirmed = S.confirmed, checksSent = S.checksSent, queued = #S.queue,
 		homesMarked = S.nHomes, told = told, listsOff = S.off }
 end

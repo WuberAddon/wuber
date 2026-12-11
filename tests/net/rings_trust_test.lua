@@ -594,9 +594,200 @@ test("rings trust hearsay: three drivers: a row a driver was told is not in an M
 	T.clean(w)
 end)
 
-print("SKIPPED rings trust hearsay (rider half): a rider's told row never appears in anything she sends; needs the rider side of lists (Net.RingRider section B, built in another worktree). Waiting.")
-print("SKIPPED rings trust lying home: a lying home against a real rider, flagged by the second opinion, 'rehome', not chosen again; needs the rider side of lists (Net.RingRider section B). Waiting; the audit rule itself is tested by direct calls below.")
-print("SKIPPED rings trust fall-back (rider half): a rider with three malformed lists stops asking for lists; needs the rider side of lists. Waiting; the driver half and listsOk are tested below.")
+---------------------------------------------------------------------------
+-- The rider's half (real riders with lists, the home is a bot who lies or tells)
+---------------------------------------------------------------------------
+
+local LH, LH2, SO = "Lig Housea", "Lig Houseb", "Sec Opinion"
+
+-- The rider: lists on, cut off from the channel, knows only the named bot; her window is open and she wants Ratchet.
+local function riderWorld(seed, known)
+	local w = T.newWorld({ seed = seed })
+	local r = R.rider(w, T.TESTCHAR, { rewrite = R.onLists })
+	w:splitChannel(r, "lonely")
+	if r.W.RINGS_ON then r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION end
+	local stamp = r.env.time()
+	for i, name in ipairs(known) do
+		r.W.db.seenDrivers[r.W.Key(name)] = { name = name, addr = name, at = stamp - 10 - i, place = SPOT }
+		w:addBot(name, { spot = SPOT })
+	end
+	T.settle(w)
+	r.W.Mod("Net.RingRider").want(SPOT)
+	r.W.UI.Toggle(true)
+	w:advance(4)
+	return w, r
+end
+
+local function rQs(w, r)
+	local out = {}
+	for _, m in ipairs(T.msgs(w, "Q", r.player.name, "WHISPER")) do
+		local _, _, f = r.W.Decode(m.text)
+		out[#out + 1] = { to = m.target, at = m.at, fields = f, ask = f and f[5] or nil }
+	end
+	return out
+end
+
+local function rD(w, r, name, price, state)
+	if not w:player(name) then w:addBot(name, { spot = SPOT }) end
+	w:inject(name, "D~1~" .. SPOT .. "~1413~500~500~" .. (price or 6000) .. "~~" .. (state or "open") .. "~1~0~~" .. r.W.VERSION .. "~~~~Stormrage", "WHISPER", r)
+end
+
+local function rM(w, r, from, what, rows, unknown, place)
+	if not w:player(from) then w:addBot(from, { spot = SPOT }) end
+	local fields = r.W.Mod("Net.RingList").buildM(what, place or SPOT, rows, unknown)
+	w:inject(from, r.W.Encode("M", unpack(fields)), "WHISPER", r)
+end
+
+local function rrow(name, state, price) return { name = name, state = state or "o", price = price or 6000, age = 5, mark = 1 } end
+
+local function listed(r, name) return r.W.drivers[r.W.Key(name)] end
+
+-- seconds forward: every question the rider sends to a name in alive is answered with that driver's D (a driver in the
+-- game answers with her own beacon); hook(second) lets a test react
+local function serve(w, r, alive, seconds, hook)
+	local seen = #rQs(w, r)
+	for i = 1, seconds do
+		w:advance(1)
+		local qs = rQs(w, r)
+		for j = seen + 1, #qs do
+			local to = qs[j].to
+			if alive[to] then rD(w, r, to, alive[to]) end
+			if hook then hook(qs[j]) end
+		end
+		seen = #qs
+		if hook then hook(nil, i) end
+	end
+end
+
+test("rings trust lying home: a home who lists drivers that are not there is found by the second opinion, distrusted, and the rider goes to another home; her own beacon still shows and books", function()
+	local w, r = riderWorld(15, { LH })
+	local Mod, TR = r.W.Mod("Net.RingRider"), r.W.Mod("Net.RingTrust")
+	local codec = r.W.Mod("Net.RingList")
+	local lhKey = r.W.Key(LH)
+	local alive = { [LH] = 6000, [LH2] = 6300, [SO] = 6200 }
+	rD(w, r, LH) -- the answer to her first question: her own beacon
+	local fakes = {}
+	for i = 1, 11 do fakes[i] = "Fk" .. alpha(i) .. " Fake" end
+	local rows1, rows2 = {}, {}
+	for i = 1, 6 do rows1[i] = rrow(fakes[i], "o", 5500 + i) end
+	for i = 7, 11 do rows2[#rows2 + 1] = rrow(fakes[i], "o", 5500 + i) end
+	rM(w, r, LH, "f", rows1) rM(w, r, LH, "f", rows2)
+	w:advance(2)
+	eq(Mod.home(), lhKey, "she is the home")
+	eq(#Mod.told(), 11, "eleven told rows")
+	rD(w, r, LH2, 6300) rD(w, r, SO, 6200) -- two other drivers she heard herself
+	-- the second opinion goes to one of them; that driver does not know a single name
+	local answered
+	serve(w, r, alive, 90, function(q)
+		if q and q.ask == "s" and not answered then
+			answered = q.to
+			local unknown = {}
+			for _, n in ipairs(fakes) do
+				local d = listed(r, n)
+				if d then unknown[#unknown + 1] = codec.code(r.W.Key(n), d.state, d.price, d.dest) end
+			end
+			rM(w, r, q.to, "s", {}, unknown)
+		end
+	end)
+	ok(answered, "she asked another driver for a second opinion")
+	ok(TR.distrusted(lhKey), "the home is distrusted: eleven of her rows were not known to the second driver")
+	eq(TR.stats().strikes[lhKey], 11, "a strike for every row")
+	ok(TR.marked(lhKey), "marked: not asked as home again")
+	ok(Mod.home() ~= lhKey, "she has left the lying home")
+	ok(Mod.home() ~= nil, "and has another home (" .. tostring(Mod.home()) .. ")")
+	-- her lists are ignored from now on
+	rM(w, r, LH, "c", { rrow("Fk Newone", "o", 5600) })
+	w:advance(2)
+	eq(listed(r, "Fk Newone"), nil, "a new invented row from her is refused")
+	-- she is never asked as home again this session
+	local before = 0
+	for _, q in ipairs(rQs(w, r)) do if q.to == LH and q.ask == "l" then before = before + 1 end end
+	serve(w, r, alive, 700)
+	local after = 0
+	for _, q in ipairs(rQs(w, r)) do if q.to == LH and q.ask == "l" then after = after + 1 end end
+	eq(after, before, "not a single list question to her in the next 700 s")
+	-- her own word is still heard: listed, current, bookable
+	rD(w, r, LH, 7777)
+	w:advance(2)
+	ok(listed(r, LH), "her own beacon still shows") eq(listed(r, LH).price, 7777, "with her new price")
+	local ride = r.W.RequestRide(lhKey)
+	ok(ride, "and she can be booked")
+	if ride then r.W.ClearRide() end
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings trust hearsay (rider): a told row is never in anything this rider sends: no whisper to the name, no name in a question, never an M", function()
+	local w, r = riderWorld(18, { LH })
+	local Mod = r.W.Mod("Net.RingRider")
+	local told = { "Tl Aone", "Tl Btwo", "Tl Cthree" }
+	rD(w, r, LH)
+	local rows = {}
+	for i, n in ipairs(told) do w:addBot(n, { spot = SPOT }) rows[i] = rrow(n, "o", 6100 + i) end
+	rM(w, r, LH, "f", rows)
+	w:advance(2)
+	eq(#Mod.told(), 3, "three told rows")
+	local alive = { [LH] = 6000 }
+	serve(w, r, alive, 400, function(_, i) if i and i % 30 == 0 then rM(w, r, LH, "c", rows) end end)
+	for _, n in ipairs(told) do ok(listed(r, n), n .. " is still listed, for her own list") end
+	local sent = 0
+	for _, e in ipairs(w.addonLog) do
+		if e.from == r.player.name and e.prefix == "WUBER" then
+			sent = sent + 1
+			for _, n in ipairs(told) do
+				ok(not (type(e.target) == "string" and e.target:lower() == n:lower()), "never whispered to " .. n .. " (" .. e.text:sub(1, 30) .. ")")
+				ok(not e.text:find(n, 1, true), "never named in a message: " .. e.text:sub(1, 40))
+			end
+		end
+	end
+	ok(sent > 5, "she sent real traffic (" .. sent .. " messages)")
+	eq(#w:messages("M", r.player.name), 0, "a rider never sends an M")
+	eq(#w:messages("K", r.player.name), 0, "nor a K")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings trust gone (rider): one teller about a driver she heard herself starts a check of her own and no removal; two tellers remove at once; her own D wins", function()
+	-- one teller: the home says so, the driver is alive and answers her question
+	local w, r = riderWorld(19, { LH })
+	local TR = r.W.Mod("Net.RingTrust")
+	rD(w, r, LH) rD(w, r, SO, 6200)
+	w:advance(1)
+	rM(w, r, LH, "c", { rrow(SO, "g", 0) })
+	w:advance(2)
+	eq(TR.stats().suspicions, 1, "a suspicion, not a removal")
+	ok(listed(r, SO), "she still lists the driver")
+	local alive = { [LH] = 6000, [SO] = 6200 }
+	serve(w, r, alive, 90)
+	local plain = 0
+	for _, q in ipairs(rQs(w, r)) do if q.to == SO and not q.ask then plain = plain + 1 end end
+	ok(plain >= 1, "her own question went to the driver herself")
+	ok(listed(r, SO), "the driver is still listed after her answer")
+	eq(TR.stats().falseGone[r.W.Key(LH)], 1, "the false report is a strike of its own kind for the home")
+	T.clean(w)
+	-- two tellers: the home and the second opinion both say it, the driver is silent: removed at once; her own D wins
+	local w2, r2 = riderWorld(20, { LH })
+	local TR2 = r2.W.Mod("Net.RingTrust")
+	rD(w2, r2, LH) rD(w2, r2, SO, 6200) rD(w2, r2, LH2, 6300)
+	local victim
+	local tellers = 0
+	serve(w2, r2, { [LH] = 6000 }, 90, function(q)
+		if q and q.ask == "s" and not victim then
+			victim = q.to == LH2 and SO or LH2 -- the one the second opinion is not
+			rM(w2, r2, LH, "c", { rrow(victim, "g", 0) })
+			rM(w2, r2, q.to, "s", { rrow(victim, "g", 0) })
+		end
+	end)
+	ok(victim, "the second opinion was asked")
+	eq(TR2.stats().twoVoices, 1, "two different drivers said it: removed without waiting")
+	eq(listed(r2, victim), nil, "the driver is no longer in her list")
+	rD(w2, r2, victim, 6400)
+	w2:advance(1)
+	ok(listed(r2, victim), "her own D brings her back at once")
+	eq(listed(r2, victim).price, 6400, "with her own price")
+	eq(#w2.errors, 0, "no error")
+	T.clean(w2)
+end)
 
 ---------------------------------------------------------------------------
 -- Rule 4: the rider's second opinion (direct calls)
@@ -608,6 +799,7 @@ test("rings trust audit: the second opinion says rehome when it knew three open 
 	eq(TR.marked("home one"), false, "nobody is marked at the start")
 	eq(TR.audit("home one", "second a", 3, 0, 8), "rehome", "three hidden open drivers, a list of 8 (not full)")
 	eq(TR.marked("home one"), true, "the home is marked for this session")
+	ok(not TR.distrusted("home one"), "a mark alone is not distrust: she may simply be new")
 	eq(TR.audit("home two", "second a", 2, 2, 8), nil, "two and two: not enough of either")
 	eq(TR.marked("home two"), false, "no mark")
 	eq(TR.audit("home three", "second a", 9, 0, 12), nil, "a full list of 12: the hidden-driver rule does not apply")
@@ -622,6 +814,11 @@ test("rings trust audit: the second opinion says rehome when it knew three open 
 	eq(TR.audit("home twelve", "second a", 1e9, 0, 8), "rehome", "a huge count is only a count")
 	eq(TR.marked("home one"), true, "the mark lasts")
 	eq(TR.stats().homesMarked >= 5, true, "the stats count the marks")
+	-- strikes: a home whose rows were nearly all unknown to the second is distrusted; a new one with a few unknown rows is not
+	eq(TR.audit("liar home", "second a", 0, 11, 11), "rehome", "eleven of eleven rows unknown")
+	ok(TR.distrusted("liar home"), "eleven strikes, all rows dead: distrusted")
+	eq(TR.audit("new home", "second a", 0, 4, 12), "rehome", "four of twelve unknown")
+	ok(not TR.distrusted("new home"), "four strikes but a third of her rows: not distrusted")
 	-- she is still shown and bookable: a mark is not an ignore
 	ok(not c.W.Mod("Net.RingGuard").ignored("home one"), "a marked home is not ignored: she may simply be new")
 	w:advance(3600)
@@ -634,14 +831,13 @@ test("rings trust told rows: none from an ignored sender, at most 6 to a message
 	local c, RL, TR = lighthouse(w)
 	local G = c.W.Mod("Net.RingGuard")
 	local function row(i) return { name = pname(i), key = c.W.Key(pname(i)), state = "o", price = 6000, mark = 0 } end
-	-- 6 to a message (by position, when the caller says it, or by the burst when it does not)
+	-- 6 to a message (by position, when the caller says it)
 	for i = 1, 6 do eq(TR.toldRow("sender a", row(i), i), true, "row " .. i .. " of a message") end
 	eq(TR.toldRow("sender a", row(7), 7), false, "a seventh row of one message")
 	w:advance(1)
 	TR.toldGone(c.W.Key(pname(1)))
-	local okN = 0
-	for i = 101, 108 do if TR.toldRow("sender b", row(i)) then okN = okN + 1 end end
-	eq(okN, 6, "without a position the same instant counts as one message: six")
+	for i = 101, 108 do eq(TR.toldRow("sender b", row(i)), true, "without a position the codec's own limit holds (it never gives more than six rows)") end
+	TR.toldGone(c.W.Key(pname(101)))
 	w:advance(1)
 	-- 40 live from one sender
 	local good = 0

@@ -11,6 +11,7 @@
 --   --old-dir <folder> --old-share S [0]  that share of the players load the addon from the old folder (mixed versions)
 --   --rings on|off|lists [off]  load the others with W.RINGS_ON = true (lists: and W.RINGS_LISTS_ON = true); harmless on code
 --   without the switches.  --set NAME=VALUE (repeatable)  any other switch: W.NAME = VALUE at the end of Core/Base.lua
+--   --liars S [0]  with --rings lists: this share of the open drivers (at least one) answer list questions with lies
 --   --realm founders|other|<name> [founders]  the realm every player is on: the founders' realm (the four founders are in every
 --   starter list, offline unless --founder: their names bounce) or another realm (no founders in any list)
 --   --full  full game windows instead of light clients (slow, 12 times the memory; for a check, not for hundreds)
@@ -51,6 +52,7 @@ do
 			for s in tostring(value()):gmatch("[^,]+") do o.seeds[#o.seeds + 1] = tonumber(s) end
 		elseif a == "--no-channel" then o.noChannel = num(a)
 		elseif a == "--mode" then o.mode = value()
+		elseif a == "--liars" then o.liarShare = num(a)
 		elseif a == "--driver-share" then o.driverShare = num(a)
 		elseif a == "--rider-share" then o.riderShare = num(a)
 		elseif a == "--stay" then o.stay = num(a)

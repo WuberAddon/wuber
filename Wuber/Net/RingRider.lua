@@ -549,6 +549,7 @@ end
 local function usable(key, t)
 	local B = base()
 	if key == B.myKey() or W.IsHidden(key) then return false end
+	if trust("marked", key) == true then return false end -- a home the second opinion caught, or a distrusted informant: not this session
 	local until_ = L.tried[key]
 	if until_ and t < until_ then return false end
 	local off = B.fb.offlineUntil[key]
@@ -744,7 +745,11 @@ local function auditSecond(t)
 	s.audited = true
 	local flagged = 0
 	for _ in pairs(s.flagged or {}) do flagged = flagged + 1 end
-	if trust("audit", h.key, s.key, s.added or 0, flagged) == "rehome" then
+	local given = 0 -- the rows my home told me (the trust part judges "unknown to the second" against them)
+	for _, meta in pairs(L.told) do
+		if meta.vouchers[h.key] then given = given + 1 end
+	end
+	if trust("audit", h.key, s.key, s.added or 0, flagged, given) == "rehome" then
 		L.tried[h.key] = t + K.RETRY_SAME
 		L.st.rehomed = L.st.rehomed + 1
 		loseHome(t)

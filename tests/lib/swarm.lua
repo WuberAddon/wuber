@@ -522,6 +522,10 @@ end
 --   versions: o.oldShare of the players load the addon from o.oldDir; o.addonDir is the code under test for the others.
 --   rings:    o.rings loads the others with W.RINGS_ON = true (a source change at the end of Core/Base.lua; harmless on code
 --             without the switch). o.rewrite(addon, file, text) is a further source change for the others.
+--   liars:    o.liarShare (default 0; needs o.rings = "lists"): this share of the open drivers (at least one, rounded: 2% of 30
+--             drivers is one, 5% is two; replaced by another liar when one leaves) answer every list question (a rider's first
+--             list, a second opinion, a driver's check) with rows for drivers that do not exist or are closed, and "gone" rows
+--             about drivers who are open; their own beacon and everything else is honest (5013's section on liars).
 --   extension points: o.actors = { { every = seconds, start = seconds, fn = function(scn, now) end } } (scripted actors:
 --             scn.w:inject(...) or any client call), o.setup(scn, client, info) (per-client setup right after it is made;
 --             info.index, info.warlock, info.old, info.hears), o.onMinute(scn, k), o.progress(scn, k).
@@ -530,7 +534,7 @@ end
 
 Swarm.DEFAULTS = { players = 600, minutes = 40, warm = 10, seed = 1, driverShare = 0.02, riderShare = 0.10, stay = 30, look = 3,
 	noChannel = 0.7, mode = "silent", seenShare = 1 / 3, seenMax = 39, famous = 0.9, warlockShare = 0.25, oldShare = 0,
-	light = true, rings = false, keepLog = false, founder = false, crashShare = 0.5, realm = false }
+	light = true, rings = false, keepLog = false, founder = false, crashShare = 0.5, realm = false, liarShare = 0 }
 
 local FIRST = { "Aldric", "Brenna", "Corvin", "Dessa", "Eamon", "Fenna", "Gorrin", "Hilda", "Ivor", "Jessa", "Kellan", "Lyra",
 	"Marek", "Nessa", "Orrin", "Petra", "Quill", "Rhona", "Soren", "Tamsin", "Ulric", "Vesna", "Wyatt", "Xanthe", "Yorick",
@@ -590,6 +594,74 @@ function Swarm.ringsRewrite(addon, file, text)
 	return Swarm.switchRewrite({ RINGS_ON = true })(addon, file, text)
 end
 
+-- A lying driver (o.liarShare): her answers to list questions are lies; the rest of her client is the real addon.
+function Swarm.makeLiar(scn, c)
+	local RL = c.W.Mod("Net.RingList")
+	if not RL or type(RL.parseQ) ~= "function" or type(RL.buildM) ~= "function" then return end
+	c.swarmLiar = true
+	scn.liarKeys[c.W.Key(c.player.name)] = true
+	scn.liarStarts = scn.liarStarts + 1
+	local function invented()
+		scn.inventedN = scn.inventedN + 1
+		local i, s = scn.inventedN, ""
+		repeat
+			s = string.char(97 + (i - 1) % 26) .. s
+			i = floor((i - 1) / 26)
+		until i == 0
+		return "Ph" .. s .. " Phantom"
+	end
+	local function closedName()
+		local list = {}
+		for _, o in ipairs(scn.clients) do
+			if o.alive and o ~= c and o.swarmRole == "closed" then list[#list + 1] = o.player.name end
+		end
+		if #list == 0 then return invented() end
+		return list[scn.liarRng.int(1, #list)]
+	end
+	local function openNames(n)
+		local list = {}
+		for _, o in ipairs(scn.open) do
+			if o ~= c and o.alive then list[#list + 1] = o.player.name end
+		end
+		local out = {}
+		for _ = 1, math.min(n, #list) do
+			local i = scn.liarRng.int(1, #list)
+			out[#out + 1] = list[i]
+			list[i] = list[#list]
+			list[#list] = nil
+		end
+		return out
+	end
+	RL.asked = function(addr, _name, _key, fields)
+		local q = RL.parseQ(fields)
+		local b = q and c.W.BeaconFor and c.W.BeaconFor(nil)
+		if not b then return end
+		local place = b.dest or ""
+		local function row(name, state)
+			return { name = name, state = state, price = state == "g" and 0 or 5000 + scn.liarRng.int(0, 2000), age = 5, mark = 1, place = place }
+		end
+		local rows = {}
+		if q.ask == "l" then
+			for _ = 1, 6 do rows[#rows + 1] = row(invented(), "o") end
+			for _ = 1, 4 do rows[#rows + 1] = row(closedName(), "o") end
+			for _, n in ipairs(openNames(2)) do rows[#rows + 1] = row(n, "g") end
+		elseif q.ask == "s" then
+			for _ = 1, 3 do rows[#rows + 1] = row(invented(), "o") end
+			for _ = 1, 3 do rows[#rows + 1] = row(closedName(), "o") end
+		else
+			for _ = 1, 4 do rows[#rows + 1] = row(invented(), "o") end
+			for _, n in ipairs(openNames(2)) do rows[#rows + 1] = row(n, "g") end
+		end
+		local what = q.ask == "l" and "f" or q.ask
+		for i = 1, #rows, 6 do
+			local chunk = {}
+			for j = i, math.min(i + 5, #rows) do chunk[#chunk + 1] = rows[j] end
+			local f = RL.buildM(what, place, chunk)
+			if f then c.W.SendTo(addr, "M", unpack(f)) end
+		end
+	end
+end
+
 function Swarm.scenario(opts)
 	local p = {}
 	for k, v in pairs(Swarm.DEFAULTS) do p[k] = v end
@@ -610,7 +682,8 @@ function Swarm.scenario(opts)
 	local t0 = A.t0
 	A.warmEnd = t0 + p.warm * 60
 	local scn = { p = p, w = w, A = A, rng = rng, clients = {}, open = {}, lookers = {}, pending = {}, goodChecks = {}, everDriver = {},
-		pairsDone = {}, goods = {}, queueSamples = {}, nextIndex = 0, newDrivers = 0, driverList = {}, riderList = {}, places = {}, crashed = 0 }
+		pairsDone = {}, goods = {}, queueSamples = {}, nextIndex = 0, newDrivers = 0, driverList = {}, riderList = {}, places = {}, crashed = 0,
+		liarKeys = {}, liarStarts = 0, inventedN = 0, liarRng = newRng(p.seed + 977) }
 
 	-- the places
 	local spots = {}
@@ -761,6 +834,13 @@ function Swarm.scenario(opts)
 	local function startDriver(c, kStart, kEnd, placeIdx, founder)
 		c.swarmRole = founder and "founder" or "driver"
 		c.swarmPlace = placeIdx
+		if not founder and p.liarShare > 0 and p.rings == "lists" then
+			local liars = 0
+			for _, o in ipairs(scn.driverList) do
+				if o.swarmLiar and o.swarmRole == "driver" and o.alive then liars = liars + 1 end
+			end
+			if liars < math.max(1, floor(p.driverShare * p.players * p.liarShare + 0.5)) then Swarm.makeLiar(scn, c) end
+		end
 		c.swarmEnd = kEnd
 		Swarm.setRole(A, c, c.swarmRole, kStart)
 		scn.driverList[#scn.driverList + 1] = c
@@ -782,12 +862,15 @@ function Swarm.scenario(opts)
 				if c.W.drivers[d.swarmKey] then held = held + 1 end
 			end
 		end
-		local rows = 0
+		local rows, notOpen = 0, 0
+		local openNow = {}
+		for _, d in ipairs(scn.open) do openNow[d.swarmKey] = true end
 		for k in pairs(c.W.drivers) do
 			rows = rows + 1
 			if not scn.everDriver[k] then fake = fake + 1 end
+			if not openNow[k] then notOpen = notOpen + 1 end
 		end
-		scn.goods[#scn.goods + 1] = { open = trulyOpen, held = held, rows = rows, fake = fake }
+		scn.goods[#scn.goods + 1] = { open = trulyOpen, held = held, rows = rows, fake = fake, notOpen = notOpen }
 	end
 
 	local function startRider(c, kStart, kEnd)
@@ -982,17 +1065,36 @@ function Swarm.metrics(scn)
 		local med = seenTimes[floor((n + 1) / 2)]
 		M.median = med ~= math.huge and med or nil
 	end
-	local goodN, good, rows, fake = 0, 0, 0, 0
+	local goodN, good, rows, fake, notOpen = 0, 0, 0, 0, 0
 	for _, g in ipairs(scn.goods) do
 		if g.open > 0 then
 			goodN = goodN + 1
 			if g.held >= math.min(12, g.open) then good = good + 1 end
-			rows, fake = rows + g.rows, fake + g.fake
+			rows, fake, notOpen = rows + g.rows, fake + g.fake, notOpen + (g.notOpen or 0)
 		end
 	end
 	M.goodRiders = goodN
 	if goodN > 0 then M.good90 = good / goodN end
 	M.fakeRows = rows > 0 and fake / rows or 0
+	M.notOpenRows = rows > 0 and notOpen / rows or 0 -- rows of players not open as drivers just then (liars' lies, and honest stale rows)
+	do -- who this client's trust part distrusts (liars and honest drivers alike), counted over the clients alive at the end
+		local L = { started = scn.liarStarts, share = p.liarShare, observers = 0, liarPairs = 0, honestPairs = 0 }
+		local lset, hset = {}, {}
+		for _, c in ipairs(scn.clients) do
+			local tr = c.alive and c.W and c.W.Mod and c.W.Mod("Net.RingTrust")
+			if tr and type(tr.stats) == "function" then
+				L.observers = L.observers + 1
+				for key in pairs(tr.stats().distrustedKeys or {}) do
+					if scn.liarKeys[key] then L.liarPairs = L.liarPairs + 1 lset[key] = true
+					elseif scn.everDriver[key] then L.honestPairs = L.honestPairs + 1 hset[key] = true end
+				end
+			end
+		end
+		for _ in pairs(lset) do L.liarsDistrusted = (L.liarsDistrusted or 0) + 1 end
+		for _ in pairs(hset) do L.honestDistrusted = (L.honestDistrusted or 0) + 1 end
+		L.liarsDistrusted, L.honestDistrusted = L.liarsDistrusted or 0, L.honestDistrusted or 0
+		M.liars = L
+	end
 	-- traffic per role: the largest count in any rolling 60 s window that ended inside the minute (Swarm.rollingMax), and the
 	-- count of the fixed 60 s window of the minute, for every client-minute from the warm-up on
 	local series = {}
