@@ -2811,4 +2811,19 @@ return {
 	{ id = "See all drivers <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Somewhere else <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Summon me <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Tell me when a driver opens <Button> @Home.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "More <Button> @Home.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @WhatsNew.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Got it <Button> @WhatsNew.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
