@@ -152,6 +152,12 @@ test("rings c gemini: a home who was at the place I ask for and moves away is le
 	eq(Mod.home(), lhKey, "she is home")
 	run(w, r, { [LH] = 6000 }, 5)
 	eq(Mod.home(), lhKey, "still home while she stays at my place")
+	-- a cleared destination is no move
+	w:inject(LH, "D~1~~1413~500~500~6000~~open~1~0~~" .. r.W.VERSION .. "~~~~Stormrage", "WHISPER", r)
+	w:advance(2)
+	eq(Mod.home(), lhKey, "still home when her D carries no place")
+	rD(w, r, LH)
+	w:advance(1)
 	local fails = Mod.listStats().failures
 	-- her own D says she is at another place now
 	w:inject(LH, "D~1~Booty Bay~1413~500~500~6000~~open~1~0~~" .. r.W.VERSION .. "~~~~Stormrage", "WHISPER", r)

@@ -67,6 +67,8 @@ local K = {
 	AGE_MAX = 999,        -- age in seconds on the wire
 	CODES_SEND = 30,      -- codes put in a field (W.Encode keeps 60 bytes of a text field)
 	CODES_RECV = 40,      -- codes read from a field
+	-- (2.6.5: a rider keeps a hearsay row (mark 0) only one informant gives for Net.RingRider K.HEARSAY_LIFE, then refuses that informant's
+	-- hearsay for the session: turning this on would cut an honest lighthouse's pulled rows short at 2.6.5 riders)
 	PROV_TO_RIDERS = false, -- pulled (provisional) rows are not given to riders: a driver's check answer is hearsay to me, and a lying
 	                      -- driver's invented names would reach the riders of honest lighthouses (they are still checked and used for my ring)
 }
