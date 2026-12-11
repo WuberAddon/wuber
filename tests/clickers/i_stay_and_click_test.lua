@@ -203,9 +203,11 @@ test("05b stay: driver At once, When full, Off, and LastRide settings", function
 	local DRa4 = a4.W.Drive
 	DRa4.Apply("STAY", key(BEA), "120")
 	DRa4.SetLastRide(true)
+	w4:advance(0.2)
 	b4.W.Fire("DRIVE_RITUAL", R1, "h", { key = key(R1), rider = R1, caster = key(ANA), helper = key(BEA), tapped = 1 })
 	b4.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
 	w4:advance(0.2)
+	ok(findStayToast(b4) == nil, "LastRide suppresses Stay prompt on clicker")
 	-- Note: LastRide on driver's side closes service when last rider finishes
 	for _, c in pairs(DRa4.customers) do c.state = "done" end
 	DRa4.CheckLastRide()
@@ -237,5 +239,105 @@ test("05b stay: mixed versions and whisper STAY resolution", function()
 	-- Whisper STAY resolves sender from CHAT_MSG_ADDON sender
 	DRa.OnTeamAddon("WUBERT", "STAY~1~90", "WHISPER", CAL)
 	ok(DRa.IsStaying(key(CAL)), "whisper STAY resolved from sender marks Cal as staying")
+	T.clean(w)
+end)
+
+test("05b stay: portal toast from CAST does not drop Stay prompt on END", function()
+	local w, a, b = setupCrew()
+	local pt = b.W.UI.Toast("Click the summoning portal - Dan Rider is on the way!", "portal", nil, true)
+	ok(pt ~= nil, "portal toast is shown before END")
+	w:advance(1)
+	b.W.Fire("DRIVE_RITUAL", R1, "h", { key = key(R1), rider = R1, caster = key(ANA), helper = key(BEA), tapped = 1 })
+	b.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
+	w:advance(0.2)
+	ok(findStayToast(b) ~= nil, "Stay toast replaces sticky portal toast within 8s")
+	T.clean(w)
+end)
+
+test("05b stay: next rider joined or invited shows Stay prompt, no waiting rider does not", function()
+	local w, a, b, _, _, c2 = setupCrew()
+	local DRa = a.W.Drive
+	local DRb = b.W.Drive
+	-- R2 is already joined in party (not queued)
+	DRa.SetState(c2, "joined")
+	DRa.SendState(c2)
+	if DRb.customers[key(R2)] then DRb.SetState(DRb.customers[key(R2)], "joined") end
+	w:advance(0.5)
+	b.W.Fire("DRIVE_RITUAL", R1, "h", { key = key(R1), rider = R1, caster = key(ANA), helper = key(BEA), tapped = 1 })
+	b.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
+	w:advance(0.2)
+	ok(findStayToast(b) ~= nil, "Stay prompt shown when next rider is joined")
+	T.clean(w)
+
+	-- R2 is invited
+	local w2, a2, b2, _, _, c2_2 = setupCrew()
+	local DRa2 = a2.W.Drive
+	local DRb2 = b2.W.Drive
+	DRa2.SetState(c2_2, "invited")
+	DRa2.SendState(c2_2)
+	if DRb2.customers[key(R2)] then DRb2.SetState(DRb2.customers[key(R2)], "invited") end
+	w2:advance(0.5)
+	b2.W.Fire("DRIVE_RITUAL", R1, "h", { key = key(R1), rider = R1, caster = key(ANA), helper = key(BEA), tapped = 1 })
+	b2.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
+	w2:advance(0.2)
+	ok(findStayToast(b2) ~= nil, "Stay prompt shown when next rider is invited")
+	T.clean(w2)
+
+	-- No next rider (R2 done, R1 summoning/done)
+	local w3, a3, b3, _, _, c2_3 = setupCrew()
+	local DRa3 = a3.W.Drive
+	local DRb3 = b3.W.Drive
+	DRa3.SetState(c2_3, "done")
+	DRa3.SendState(c2_3)
+	if DRb3.customers[key(R2)] then DRb3.SetState(DRb3.customers[key(R2)], "done") end
+	w3:advance(0.5)
+	b3.W.Fire("DRIVE_RITUAL", R1, "h", { key = key(R1), rider = R1, caster = key(ANA), helper = key(BEA), tapped = 1 })
+	b3.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
+	w3:advance(0.2)
+	ok(findStayToast(b3) == nil, "Stay prompt not shown when no next rider is waiting")
+	T.clean(w3)
+end)
+
+test("05b stay: SetOpen(false) clears stayUntil so reopening does not kick old crew", function()
+	local w, a = setupCrew()
+	local DRa = a.W.Drive
+	DRa.SetOpt("kickAfter", true)
+	DRa.SetOpt("kickNow", true)
+	DRa.Apply("STAY", key(BEA), "120")
+	w:advance(121)
+	DRa.SetOpen(false)
+	DRa.SetOpen(true)
+	eq(#(DRa.ExpiredStayCrew()), 0, "SetOpen(false) clears expired stayUntil")
+	local plan = DRa.Plan()
+	local hasKick = false
+	for _, m in ipairs(plan.marks or {}) do if m.kind == "kick" and m.c and m.c.key == key(BEA) then hasKick = true end end
+	ok(not hasKick, "reopening service does not queue /uninvite for old crew")
+	T.clean(w)
+end)
+
+test("05b stay: 120s Stay timer is cancelled when leaving for a new crew", function()
+	local ZED = "Zed Driver"
+	local w, a, b = setupCrew()
+	local z = w:addClient(ZED, { spot = SPOT, class = "WARLOCK", saved = { Wuber = { chars = { [key(ZED)] = { captain = "", wizard = true, crew = {} } } } } })
+	T.settle(w)
+	local DRb = b.W.Drive
+	b.W.Fire("DRIVE_RITUAL", R1, "h", { key = key(R1), rider = R1, caster = key(ANA), helper = key(BEA), tapped = 1 })
+	b.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
+	w:advance(0.2)
+	local toast = findStayToast(b)
+	ok(toast ~= nil, "Stay toast shown")
+	b:clickOn(toast.actions[1])
+	w:advance(1)
+
+	-- Bea leaves Ana's crew and joins Zed's crew
+	DRb.LeaveCrew()
+	w:group({ ZED, BEA })
+	z.W.Drive.OfferCrew(BEA)
+	w:advance(0.5)
+	DRb.AnswerOffer(ZED, true)
+	w:advance(121)
+
+	ok(b.W.InGroup(), "old 120s Stay timer does not leave new party")
+	eq(DRb.CaptainKey(), key(ZED), "old 120s Stay timer does not leave new crew")
 	T.clean(w)
 end)

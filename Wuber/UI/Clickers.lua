@@ -658,6 +658,7 @@ end
 local STAY_SECONDS = 120
 local myClickRides = {}
 local stayTimerToken = 0
+local stayCaptain = nil
 local lastStayPromptAt = -100
 
 local function leavePartySafe()
@@ -674,15 +675,17 @@ local function onStayClick()
 	if type(DR) == "table" and type(DR.Send) == "function" then
 		DR.Send("STAY", STAY_SECONDS)
 	end
+	local cap = type(DR) == "table" and DR.CaptainKey and DR.CaptainKey() or nil
+	stayCaptain = cap
 	stayTimerToken = stayTimerToken + 1
 	local tok = stayTimerToken
-	if W.After then
+	if W.After and cap then
 		W.After(STAY_SECONDS, function()
 			if tok ~= stayTimerToken then return end
 			local dr = W.Drive
 			if type(dr) ~= "table" then return end
 			if dr.IsCaptain and dr.IsCaptain() then return end
-			if not (dr.CaptainKey and dr.CaptainKey()) then return end
+			if not (dr.CaptainKey and dr.CaptainKey() == cap) then return end
 			if dr.opts and dr.opts().kickAfter == false then return end
 			leavePartySafe()
 			if dr.LeaveCrew then dr.LeaveCrew() end
@@ -692,6 +695,7 @@ end
 
 local function onLeaveClick()
 	stayTimerToken = stayTimerToken + 1
+	stayCaptain = nil
 	local DR = W.Drive
 	if type(DR) == "table" and type(DR.Send) == "function" then
 		DR.Send("STAY", 0)
@@ -714,6 +718,17 @@ function UB.ShowStayPrompt()
 	})
 end
 
+local function hasNextRider(DR, doneKey)
+	local nw = DR.NextWaiting and DR.NextWaiting()
+	if nw and nw.key ~= doneKey then return true end
+	for k, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
+		if type(c) == "table" and k ~= doneKey and (c.state == "invited" or c.state == "joined" or c.state == "summoning") then
+			return true
+		end
+	end
+	return false
+end
+
 local function maybePromptStay(phase, data)
 	if phase == "h" then
 		if type(data) == "table" and data.helper == W.myKey and data.caster ~= W.myKey and data.key then
@@ -728,7 +743,7 @@ local function maybePromptStay(phase, data)
 	if DR.IsCaptain and DR.IsCaptain() then return end
 	if not (DR.CaptainKey and DR.CaptainKey()) then return end
 	if DR.LastRide and DR.LastRide() then return end
-	if not (DR.NextWaiting and DR.NextWaiting()) then return end
+	if not hasNextRider(DR, data.key) then return end
 	local now = nowTime()
 	if now - lastStayPromptAt < 5 then return end
 	local clicked = data.key and myClickRides[data.key] and (now - myClickRides[data.key]) <= 120
@@ -807,6 +822,14 @@ end
 
 local function wireStay()
 	W.Listen("DRIVE_RITUAL", function(_, phase, data) maybePromptStay(phase, data) end)
+	W.Listen("DRIVE_CREW", function()
+		local dr = W.Drive
+		local cap = type(dr) == "table" and dr.CaptainKey and dr.CaptainKey() or nil
+		if cap ~= stayCaptain then
+			stayTimerToken = stayTimerToken + 1
+			stayCaptain = cap
+		end
+	end)
 end
 
 local function wire()
