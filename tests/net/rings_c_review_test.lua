@@ -47,11 +47,21 @@ local function world(seed, subKeep, drivers)
 	r.W.Mod("Net.RingRider").want(SPOT)
 	r.W.UI.Toggle(true)
 	local RL = r.W.Mod("Net.RingList")
-	local home = { lastAt = nil, questions = {}, fs = 0, cs = 0 }
+	local home = { lastAt = nil, questions = {}, fs = 0, cs = 0, mDelay = 0, pending = {} }
 	local seen = #rQs(w, r)
+	-- (home.mDelay > 0: her M follows her D that many seconds later, so a tick of the rider runs between the two)
+	local function sendM(what, rows)
+		if home.mDelay > 0 then home.pending[#home.pending + 1] = { at = w.time + home.mDelay, what = what, rows = rows }
+		else rM(w, r, LH, what, rows) end
+	end
 	function home.run(seconds)
 		for _ = 1, seconds do
 			w:advance(1)
+			local keep = {}
+			for _, p in ipairs(home.pending) do
+				if w.time >= p.at then rM(w, r, LH, p.what, p.rows) else keep[#keep + 1] = p end
+			end
+			home.pending = keep
 			local qs = rQs(w, r)
 			for j = seen + 1, #qs do
 				local q = qs[j]
@@ -70,10 +80,10 @@ local function world(seed, subKeep, drivers)
 					rD(w, r, LH)
 					if not live then
 						home.fs = home.fs + 1
-						rM(w, r, LH, "f", rows)
+						sendM("f", rows)
 					elseif #rows > 0 then
 						home.cs = home.cs + 1
-						rM(w, r, LH, "c", rows)
+						sendM("c", rows)
 					end
 				end
 			end
@@ -114,6 +124,26 @@ test("rings c review: a 2.6.4 home (subscription kept 150 s) is seen to drop me:
 	ok(listed(r, C) == nil, "the driver who left in the lapse is gone from the list")
 	ok(listed(r, A) ~= nil and listed(r, B) ~= nil, "the others stay")
 	eq(Mod.home(), r.W.Key(LH), "the home is kept")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings c review: a 2.6.4 home whose M comes a few seconds after her D (a tick takes the D as the answer): the lapse still brings the resync and the driver who left goes", function()
+	local gone = false
+	local w, r, home = world(34, 150, function() return gone and { A, B } or { A, B, C } end)
+	home.mDelay = 2
+	local Mod = r.W.Mod("Net.RingRider")
+	home.run(30)
+	eq(Mod.home(), r.W.Key(LH), "she is home")
+	ok(listed(r, C) ~= nil, "Cthree is listed")
+	gone = true
+	home.run(400)
+	eq(Mod.listStats().lapsed, 1, "the lapse was seen once")
+	local resync = 0
+	for i = 2, #home.questions do if home.questions[i].empty then resync = resync + 1 end end
+	eq(resync, 1, "one question with no codes (the resync)")
+	ok(listed(r, C) == nil, "the driver who left in the lapse is gone from the list")
+	ok(listed(r, A) ~= nil and listed(r, B) ~= nil, "the others stay")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)

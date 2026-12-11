@@ -34,6 +34,11 @@ test("rings: 2.6.4 and newer clients discover each other with Leylines on", func
 	local bf = io.open(base, "rb")
 	local src = bf and bf:read("*a")
 	if bf then bf:close() end
+	if not src or src == "" then
+		-- (io.popen's close says nothing in Lua 5.1: a clone without that commit, as a shallow CI checkout, extracts nothing)
+		print("SKIP rings_c_mixed: " .. BASE .. " is not in this clone (shallow checkout?)")
+		return
+	end
 	local patched, n = (src or ""):gsub('W%.VERSION = "2%.6%.3"', 'W.VERSION = "2.6.4"')
 	if n ~= 1 then error("rings_c_mixed: W.VERSION line not found in " .. BASE) end
 	bf = io.open(base, "wb") bf:write(patched) bf:close()

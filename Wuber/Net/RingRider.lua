@@ -1131,6 +1131,11 @@ function Mod.heardM(addr, name, key, m)
 				-- a lighthouse that took me anew answers a renewal with an f: my subscription lapsed (a 2.6.4 home keeps it 150 s)
 				h.shortKeep, h.resync, h.skipRefresh, h.resyncSeen = true, true, true, {}
 				L.st.lapsed = L.st.lapsed + 1
+				if not h.ask then
+					-- her D came first and a tick already took it as the answer (and vouched her rows again): the resync is
+					-- pulled in now, and the judge after it still drops what she no longer says
+					h.skipRefresh, h.renewAt = nil, t + K.RESYNC_WAIT
+				end
 			end
 			if not h.firstSeen then
 				h.firstSeen = true
