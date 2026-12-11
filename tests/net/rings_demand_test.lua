@@ -54,7 +54,7 @@ test("rings demand: with the switch on a closed window asks only favourites and 
 	ok(nOn <= 8, "a closed window costs a handful of questions in half an hour (" .. nOn .. ")")
 end)
 
-test("rings demand: a rider's subscription ends at most 150 s after her last renewal, so a closed window gets no list message after that", function()
+test("rings demand: a rider's subscription ends at most 260 s after her last renewal, so a closed window gets no list message after that", function()
 	local w = T.newWorld({ seed = 23 })
 	local d = R.driver(w, T.ANITA, { rewrite = R.onLists, spot = "Ratchet" })
 	d.W.Mod("Net.Rings").K.MIN_VER = d.W.VERSION
@@ -76,13 +76,13 @@ test("rings demand: a rider's subscription ends at most 150 s after her last ren
 	r.W.UI.Toggle(false)
 	local closedAt = w.time
 	o.W.Char().price = 7777 -- a change in the ring after the window closed
-	w:advance(165)
-	eq(RL.subscribed(r.W.Key(TESTCHAR)), false, "the subscription has ended 165 s after the window closed")
+	w:advance(275)
+	eq(RL.subscribed(r.W.Key(TESTCHAR)), false, "the subscription has ended 275 s after the window closed (2.6.5: the keep is 260 s)")
 	local late = 0
 	for _, e in ipairs(w.addonLog) do
-		if e.from == T.ANITA and e.chatType == "WHISPER" and e.target:find(TESTCHAR, 1, true) and kindOf(e) == "M" and e.at > closedAt + 150 then late = late + 1 end
+		if e.from == T.ANITA and e.chatType == "WHISPER" and e.target:find(TESTCHAR, 1, true) and kindOf(e) == "M" and e.at > closedAt + 260 then late = late + 1 end
 	end
-	eq(late, 0, "no list message to the closed window after 150 s")
+	eq(late, 0, "no list message to the closed window after 260 s")
 	T.clean(w)
 end)
 

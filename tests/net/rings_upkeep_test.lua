@@ -234,12 +234,12 @@ test("rings upkeep: a driver who closes is dropped at once by the others (her ow
 	local before = rings(anita).stats().bounces
 	local t0 = w.time
 	local gone
-	for _ = 1, 90 do
+	for _ = 1, 200 do
 		w:advance(1)
 		if not row(anita, ANA) and not row(bob, ANA) then gone = w.time - t0 break end
 	end
 	ok(gone, "both dropped her after their own whisper bounced (" .. tostring(gone) .. " s)")
-	ok(gone and gone <= 60, "within one pass of the checks")
+	ok(gone and gone <= 150, "within one pass of the checks (2.6.5: a check every 60 s, two members to turn through)")
 	ok(rings(anita).stats().bounces + rings(bob).stats().bounces > before, "the bounce was seen by the upkeep")
 	ok(row(anita, BOB) and row(bob, ANITA), "the two who are left keep each other")
 	for _, c in ipairs({ anita, bob }) do eq(rings(c).stats().errors, 0, c.player.name .. ": no error inside the upkeep") end
@@ -273,14 +273,14 @@ end
 
 local function times(list) local out = {} for i, m in ipairs(list) do out[i] = m.at end return out end
 
-test("rings upkeep: the check is one plain Q about every 20 s to ONE member, taking turns, never twice inside today's gap, byte for byte an ordinary whispered Q", function()
+test("rings upkeep: the check is one plain Q about every 60 s to ONE member, taking turns, never twice inside today's gap, byte for byte an ordinary whispered Q", function()
 	local w, a = lone()
 	local members = crowd(w, a, 1, 3)
 	local t0 = w.time
-	w:advance(120)
+	w:advance(360)
 	local qs = {}
 	for _, m in ipairs(sent(w, "Q", ANITA)) do if m.at >= t0 then qs[#qs + 1] = m end end
-	ok(#qs >= 4 and #qs <= 8, "about one Q every 20 s over 120 s (" .. #qs .. ")")
+	ok(#qs >= 4 and #qs <= 8, "about one Q every 60 s over 360 s (" .. #qs .. ")")
 	local Q = a.W.Encode("Q", a.W.Mod("Net.Beacons").chanFlag())
 	local lastAt, prev = {}, nil
 	for i, m in ipairs(qs) do
@@ -289,7 +289,7 @@ test("rings upkeep: the check is one plain Q about every 20 s to ONE member, tak
 		local k = m.target:lower()
 		if lastAt[k] then ok(m.at - lastAt[k] >= a.W.Mod("Net.Base").NETK.Q_GAP - 0.5, "never twice inside the gap to " .. m.target) end
 		lastAt[k], prev = m.at, m.target
-		if i > 1 then ok(m.at - qs[i - 1].at >= 20 * 0.8 - 1.5, "the interval is at least a shrunk fifth short of 20 s (" .. (m.at - qs[i - 1].at) .. ")") end
+		if i > 1 then ok(m.at - qs[i - 1].at >= 60 * 0.8 - 1.5, "the interval is at least a shrunk fifth short of 60 s (" .. (m.at - qs[i - 1].at) .. ")") end
 	end
 	local classes = {}
 	for _, o in ipairs(a.offers) do if o.kind == "Q" then classes[o.class] = true end end
@@ -297,7 +297,7 @@ test("rings upkeep: the check is one plain Q about every 20 s to ONE member, tak
 	-- the ordinary round does not ask the member just checked again
 	local before = #sent(w, "Q", ANITA)
 	local lastQ
-	for _ = 1, 40 do
+	for _ = 1, 100 do
 		w:advance(1)
 		if #sent(w, "Q", ANITA) > before then lastQ = sent(w, "Q", ANITA)[#sent(w, "Q", ANITA)] break end
 	end
@@ -311,28 +311,28 @@ test("rings upkeep: the check is one plain Q about every 20 s to ONE member, tak
 	T.clean(w)
 end)
 
-test("rings upkeep: with 35 members the check comes about every 10 s, still to one member at a time", function()
+test("rings upkeep: with 35 members the check comes about every 30 s, still to one member at a time", function()
 	local w, a = lone()
 	local members = crowd(w, a, 1, 35)
 	w:advance(2)
 	eq(rings(a).size(), 35, "35 members")
 	local t0 = w.time
-	w:advance(100)
+	w:advance(240) -- (a longer wait would reach the ordinary round's own Qs, which this test is not about)
 	local qs = {}
 	for _, m in ipairs(sent(w, "Q", ANITA)) do if m.at >= t0 then qs[#qs + 1] = m end end
-	ok(#qs >= 7 and #qs <= 13, "about one Q every 10 s over 100 s (" .. #qs .. ")")
+	ok(#qs >= 6 and #qs <= 10, "about one Q every 30 s over 240 s (" .. #qs .. ")")
 	local seen = {}
 	for _, m in ipairs(qs) do
-		ok(not seen[m.target:lower()], "no member asked twice in 100 s: " .. m.target)
+		ok(not seen[m.target:lower()], "no member asked twice in 240 s: " .. m.target)
 		seen[m.target:lower()] = true
 	end
-	eq(rings(a).stats().window, 840, "the silence window of 35 members: two worst-case check cycles (2 x 35 x 10 s x 1.2)")
+	eq(rings(a).stats().window, 2520, "the silence window of 35 members: two worst-case check cycles (2 x 35 x 30 s x 1.2)")
 	T.clean(w)
 end)
 
 test("rings upkeep: the silence window is two worst-case check cycles (the longest a live member can wait for a check, once more), never under 150 s", function()
 	-- worst case of one cycle: size x interval x (1 + jitter 0.2); a live member must survive that gap and one lost check
-	for _, e in ipairs({ { 3, 150 }, { 10, 480 }, { 31, 744 }, { 35, 840 }, { 40, 960 } }) do
+	for _, e in ipairs({ { 1, 150 }, { 3, 432 }, { 10, 1440 }, { 31, 2232 }, { 35, 2520 }, { 40, 2880 } }) do
 		local w, a = lone()
 		crowd(w, a, 1, e[1])
 		w:advance(2)
@@ -347,15 +347,15 @@ local function asChannel(a, names)
 	for _, nm in ipairs(names) do row(a, nm).whisperAt = nil end
 end
 
-test("rings upkeep: a ring member's row heard on the channel outlives today's 150 s and goes only after the silence window (840 s with 35 members), never on anybody's say-so", function()
+test("rings upkeep: a ring member's row heard on the channel outlives today's 150 s and goes only after the silence window (2520 s with 35 members), never on anybody's say-so", function()
 	local w, a = lone()
 	local members = crowd(w, a, 1, 35)
 	asChannel(a, members)
 	w:inject(BOB, "K~1~" .. members[1], "WHISPER", a)
-	w:advance(830) -- today a row without a whisper lives 150 s; the ring's window is 2 x 35 x 10 x 1.2 = 840 s
-	for _, nm in ipairs(members) do ok(row(a, nm), nm .. " is still listed after 830 s: she is a ring member") end
+	w:advance(2510) -- today a row without a whisper lives 150 s; the ring's window is 2 x 35 x 30 x 1.2 = 2520 s (2.6.5)
+	for _, nm in ipairs(members) do ok(row(a, nm), nm .. " is still listed after 2510 s: she is a ring member") end
 	eq(rings(a).stats().silent, 0, "nobody counted as silent yet")
-	w:advance(25) -- 855 s: past the window
+	w:advance(25) -- 2535 s: past the window
 	for _, nm in ipairs(members) do eq(row(a, nm), nil, nm .. " is gone after the silence window") end
 	eq(rings(a).stats().silent, 35, "all 35 counted as dropped by silence")
 	eq(rings(a).size(), 0, "the ring is empty again")
@@ -363,7 +363,7 @@ test("rings upkeep: a ring member's row heard on the channel outlives today's 15
 	T.clean(w)
 end)
 
-test("rings upkeep: a ring member heard by whisper who stays silent is gone after the ring's window (840 s with 35 members), not at today's 660 s; with the switch off the same rows go at 660 s", function()
+test("rings upkeep: a ring member heard by whisper who stays silent is gone after the ring's window (2520 s with 35 members), not at today's 660 s; with the switch off the same rows go at 660 s", function()
 	local function silentRows(rewrite)
 		local w = T.newWorld({ seed = 11 })
 		local a = ringDriver(w, ANITA, { rewrite = rewrite })
@@ -371,7 +371,7 @@ test("rings upkeep: a ring member heard by whisper who stays silent is gone afte
 		T.goOnline(a)
 		local members = crowd(w, a, 1, 35)
 		local out = {}
-		for _, at in ipairs({ 300, 670, 830, 850 }) do
+		for _, at in ipairs({ 300, 670, 2510, 2530 }) do
 			w:advance(at - (out.last or 0))
 			out.last = at
 			local n = 0
@@ -384,8 +384,8 @@ test("rings upkeep: a ring member heard by whisper who stays silent is gone afte
 	local on, off = silentRows(R.on), silentRows(R.off)
 	eq(on[300], 35, "on: all there at 300 s")
 	eq(on[670], 35, "on: all still there at 670 s (the ring's window is longer than today's 660 s)")
-	eq(on[830], 35, "on: and at 830 s")
-	eq(on[850], 0, "on: all gone at 850 s (the ring's window is 840 s)")
+	eq(on[2510], 35, "on: and at 2510 s")
+	eq(on[2530], 0, "on: all gone at 2530 s (the ring's window is 2520 s)")
 	eq(off[300], 35, "off: today's whisper rows are there at 300 s")
 	eq(off[670], 0, "off: gone after 660 s")
 end)
@@ -559,7 +559,7 @@ test("rings upkeep: the first minute is asked for before the first push; a drive
 		end
 	end
 	eq(pushes, 4 * 40, "every change was offered to each of the 40 members once")
-	ok(checks >= 20 and checks <= 28, "about six checks a minute in a ring of 40 (" .. checks .. ")")
+	ok(checks >= 6 and checks <= 10, "about two checks a minute in a ring of 40 (one every 30 s, 2.6.5; " .. checks .. ")")
 	-- the discovery whispers (D, X, Q, K) in any rolling minute
 	local at = {}
 	for _, kind in ipairs({ "D", "X", "Q", "K" }) do
@@ -739,7 +739,10 @@ test("rings upkeep: a hidden member who logs off bounces once, then nobody whisp
 	w:advance(60)
 	cs[1].W.db.hidden = cs[1].W.db.hidden or {}
 	cs[1].W.db.hidden[cs[1].W.Key(ANA)] = true -- hidden after she was heard: her next D puts her aside
-	w:advance(60)
+	for _ = 1, 30 do -- (2.6.5: her next D comes with a check, one every 60 s, so up to a few minutes)
+		w:advance(10)
+		if cs[1].W.hiddenDrivers[cs[1].W.Key(ANA)] then break end
+	end
 	ok(cs[1].W.hiddenDrivers[cs[1].W.Key(ANA)], "Ana is kept aside in Anita's list")
 	w:logout(cs[3])
 	local at = w.time
