@@ -113,11 +113,11 @@ test("r6 flights: a rider with prices passes them to a 2.2.1 driver it hears; ne
 	w:addBot("New Lock", { spot = "Gadgetzan" })
 	w:inject("Old Lock", "D~1~Gadgetzan~1446~515~285~5000~Rides~open~1~1~H~2.2.0", "CHANNEL")
 	w:inject("New Lock", "D~1~Gadgetzan~1446~515~285~5000~Rides~open~1~1~H~2.2.1", "CHANNEL")
-	w:advance(10)
+	w:advance(190)
 	eq(#sent(w, TESTCHAR, "^F~"), 1, "one F")
 	local f = sent(w, TESTCHAR, "^F~")[1]
 	eq(f.target, "New Lock", "to the 2.2.1 driver only")
-	ok(f.text:find("~ratchet:gadgetzan:2345:0:", 1, true), "the flight to where he drives first: " .. f.text)
+	ok(f.text:find("^F~1~H~ratchet:gadgetzan:2345:"), "the flight to where he drives first: " .. f.text)
 	-- nothing new for him: nothing more, however often he beacons
 	for _ = 1, 5 do
 		w:inject("New Lock", "D~1~Gadgetzan~1446~515~285~5000~Rides~open~1~1~H~2.2.1", "CHANNEL")

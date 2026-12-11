@@ -1,7 +1,7 @@
 -- Module: Net.Flights
 -- Purpose: Shared flight prices between Wuber users (W.FlyNet, F~ messages).
--- API: W.FlyNet, CX.flyCapable, CX.flyMaybe, W.AskFlight, CX.flyHeard,
---   NETK.{FLY_GAP,FLY_CAP,FLY_PEER_MAX,FLY_ENTRIES,FLY_BYTES,FLY_IN_CAP,FLY_WANTS}
+-- API: W.FlyNet, CX.flyCapable, CX.flyMaybe, CX.flyLater, W.AskFlight, CX.flyHeard,
+--   NETK.{FLY_GAP,FLY_CAP,FLY_PEER_MAX,FLY_ENTRIES,FLY_BYTES,FLY_IN_CAP,FLY_WANTS,FLY_CHAN_MAX,FLY_CHAN_MIN,FLY_CHAN_MAX_DELAY}
 -- Internals: (none)
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Discovery
 -- Later: (none)
@@ -20,7 +20,8 @@
 --        towns, copper ("" when only a time is known), minutes since a player saw it,
 --        measured seconds ("" when none)
 --   F~1~<side>~?~<from>:<to>   a rider on Confirm asks the driver what that flight costs
--- Who gets one: after any Wuber whisper from a peer, or a D from a 2.2.1+ driver, the entries
+-- Who gets one: after any Wuber whisper from a peer, or a D from a 2.2.1+ driver (heard on
+-- the channel: answered 10 to 180 s later, at most once a driver a session), the entries
 -- that peer hasn't had from us (nor told us) this session, the asked ones first, then those
 -- that end where the peer drives, then our own, newest first. At most one F a peer a minute,
 -- 10 a peer a session, 4 a minute in all; the outbox's lowest priority, sent only with the
@@ -45,8 +46,12 @@ NETK.FLY_ENTRIES = 6
 NETK.FLY_BYTES = 250
 NETK.FLY_IN_CAP = 3
 NETK.FLY_WANTS = 8
+NETK.FLY_CHAN_MAX = 1
+NETK.FLY_CHAN_MIN = 10
+NETK.FLY_CHAN_MAX_DELAY = 180
 local fly = { sent = {}, lastTo = {}, count = {}, sentTo = {}, heardFrom = {}, wants = {}, capable = {}, inAt = {},
-	asked = {}, retry = {}, checked = {}, queued = {}, seen = {}, out = 0, heard = 0, prunedAt = 0 }
+	asked = {}, retry = {}, checked = {}, queued = {}, seen = {}, later = {}, chanSent = {},
+	out = 0, heard = 0, prunedAt = 0 }
 W.FlyNet = fly -- read by the tests
 
 local function verNum(v)
@@ -160,7 +165,8 @@ end
 -- for FORGET seconds is forgotten (all its per-peer rows), so the tables only hold the peers of
 -- the last half hour. Checked at most once a FLY_GAP, from the F paths themselves.
 local FORGET = 1800
-local PEER_MAPS = { "lastTo", "count", "sentTo", "heardFrom", "wants", "capable", "inAt", "checked", "queued", "seen" }
+local PEER_MAPS = { "lastTo", "count", "sentTo", "heardFrom", "wants", "capable", "inAt", "checked", "queued", "seen",
+	"later", "chanSent" }
 local function forget(t)
 	if t - fly.prunedAt < NETK.FLY_GAP then return end
 	fly.prunedAt = t
@@ -220,6 +226,32 @@ function CX.flyMaybe(addr, key)
 		for i, x in ipairs(picked) do sentTo[x.e.k] = before[i] end
 		return false
 	end
+	return true
+end
+
+-- Channel beacon from a listed 2.2.1+ driver: spread replies over 10..180 s, at most once per
+-- driver per session (unless they asked us a price).
+function CX.flyLater(addr, key)
+	if W.net.cantSend or not W.db or not addr or not key or key == myKey() or not capable(key) then return false end
+	local t = now()
+	forget(t)
+	fly.seen[key] = t
+	fly.capable[key] = true
+	if fly.later[key] then return false end
+	if fly.wants[key] then
+		W.Safe("flight share", CX.flyMaybe, addr, key)
+		return true
+	end
+	if (fly.chanSent[key] or 0) >= NETK.FLY_CHAN_MAX then return false end
+	fly.later[key] = true
+	local delay = NETK.FLY_CHAN_MIN + math.random() * (NETK.FLY_CHAN_MAX_DELAY - NETK.FLY_CHAN_MIN)
+	W.After(delay, function()
+		fly.later[key] = nil
+		local called, queued = W.Safe("flight share", CX.flyMaybe, addr, key)
+		if called and queued then
+			fly.chanSent[key] = (fly.chanSent[key] or 0) + 1
+		end
+	end)
 	return true
 end
 
