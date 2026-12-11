@@ -79,6 +79,9 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | A flight message is at most this many bytes. | `NETK.FLY_BYTES` | 250 | `Wuber/Net/Flights.lua` |
 | Incoming flight messages accepted: at most this many in the cap window. | `NETK.FLY_IN_CAP` | 3 | `Wuber/Net/Flights.lua` |
 | A flight-price ask names at most this many flights. | `NETK.FLY_WANTS` | 8 | `Wuber/Net/Flights.lua` |
+| A listed driver's channel beacon is answered with a shared flight price at most this many times a session. | `NETK.FLY_CHAN_MAX` | 1 | `Wuber/Net/Flights.lua` |
+| A flight-price reply to a channel beacon waits at least this many seconds. | `NETK.FLY_CHAN_MIN` | 10 | `Wuber/Net/Flights.lua` |
+| A flight-price reply to a channel beacon waits at most this many seconds. | `NETK.FLY_CHAN_MAX_DELAY` | 180 | `Wuber/Net/Flights.lua` |
 | At most this many flight-price messages wait in the send queue. | `NETK.FLY_QUEUED` | 3 | `Wuber/Net/Transport.lua` |
 | At most this many V (raincheck) messages per ride each way. | `RK.PER_RIDE` | 3 | `Wuber/Net/Raincheck.lua` |
 | An IOU fact is at most this many bytes. | `RK.IOU_MAX` | 90 | `Wuber/Net/Raincheck.lua` |
