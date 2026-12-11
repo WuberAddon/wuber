@@ -113,27 +113,26 @@ test("mutation b4 beacons: refused whisper push blocks duplicate Qs while pendin
 		end
 		return origSendTo(addr, kind, ...)
 	end
-	-- Force a price change so tickBeacon -> tickPush -> pushOne fails and schedules retry (5s)
+	-- Force a price change so tickBeacon -> tickPush -> drainOwed fails and keeps BOB owed
 	d.W.Char().price = (d.W.Char().price or 50000) + 10000
 	beacons.tickBeacon()
 	eq(sentD, 0, "initial push refused by transport")
-	-- While retry is pending (pushPending[key] == true), a whisper Q must not schedule a reply
+	-- While refused, another whisper Q keeps BOB owed without sending
 	fb.replyAt[key] = nil
 	beacons.heardWhisperPing(BOB, key)
-	eq(fb.replyPending[key], nil, "no duplicate Q reply scheduled while push retry is pending")
-	-- Allow send before the 5s retry fires
+	eq(sentD, 0, "still refused while transport returns false")
+	-- Allow send before the next 1 s tick
 	allowSend = true
-	w:advance(6)
-	eq(sentD, 1, "retry delivered D after PUSH_RETRY")
-	-- After retry cleared pushPending[key], a Q past REPLY_QUIET can schedule a reply again
+	w:advance(2)
+	eq(sentD, 1, "drain delivered D once transport allowed send")
+	-- After REPLY_QUIET, a Q delivers a fresh D
 	w:advance(20)
 	beacons.heardWhisperPing(BOB, key)
-	ok(fb.replyPending[key] == true, "Q after retry and REPLY_QUIET schedules normally")
+	eq(sentD, 2, "Q after REPLY_QUIET delivers D normally")
 	T.clean(w)
 end)
 
--- guards Wuber/Net/Beacons.lua:691 (drop statement: staggered push marks pushPending while waiting)
--- guards Wuber/Net/Beacons.lua:693 (drop statement: staggered push clears pushPending when it fires)
+-- guards Wuber/Net/Beacons.lua:675 (watermark of 2 caps queued whispers and drains the rest on subsequent ticks)
 test("mutation b4 beacons: staggered whisper push blocks Qs during stagger delay then clears pending", function()
 	local w = T.newWorld()
 	local d = T.driver(w, ANITA, { spot = "Orgrimmar" })
@@ -141,25 +140,35 @@ test("mutation b4 beacons: staggered whisper push blocks Qs during stagger delay
 	T.settle(w)
 	w:advance(10)
 	local beacons = d.W.Mod("Net.Beacons")
+	local TM = d.W.Mod("Net.Transport")
 	local fb = d.W.Mod("Net.Base").fb
 	local t0 = d.env.GetTime()
-	-- 5 recent riders: 1..4 go at once (PUSH_NOW = 4), rider 5 is staggered by 1s
+	local sentTo = {}
+	local origSendTo = d.W.SendTo
+	d.W.SendTo = function(addr, kind, ...)
+		if kind == "D" then sentTo[addr] = (sentTo[addr] or 0) + 1 end
+		return origSendTo(addr, kind, ...)
+	end
+	-- 5 recent riders with chatLock: watermark of 2 queues at most 2, leaving the rest owed
 	for i = 1, 5 do
 		local name = "Rider" .. i
 		local rk = d.W.Key(name)
 		fb.riders[rk] = { key = rk, addr = name, at = t0 - (i - 1) * 0.1 }
 	end
-	local k5 = d.W.Key("Rider5")
+	d.chatLock = true
 	d.W.Char().price = (d.W.Char().price or 50000) + 10000
 	beacons.tickBeacon()
-	-- Immediately after tickBeacon, Rider5 is staggered (pushPending[k5] == true), so Q must not schedule
-	fb.replyAt[k5] = nil
-	beacons.heardWhisperPing("Rider5", k5)
-	eq(fb.replyPending[k5], nil, "Rider5 Q is skipped while staggered push is pending")
-	-- After stagger timer fires (1s+) and REPLY_QUIET (15s+) elapses, Rider5 Q schedules again
+	ok(TM.fallbackWaiting() <= 2, "watermark caps waiting whispers at 2")
+	-- Unlock and advance so all 5 drain
+	d.chatLock = false
+	w:advance(6)
+	eq(sentTo["Rider5"], 1, "Rider5 received D after drain")
+	-- Within REPLY_QUIET, Rider5 Q is suppressed; past REPLY_QUIET, Rider5 Q delivers again
+	beacons.heardWhisperPing("Rider5", d.W.Key("Rider5"))
+	eq(sentTo["Rider5"], 1, "Rider5 Q within REPLY_QUIET is suppressed")
 	w:advance(20)
-	beacons.heardWhisperPing("Rider5", k5)
-	ok(fb.replyPending[k5] == true, "Rider5 Q schedules after staggered push cleared pending")
+	beacons.heardWhisperPing("Rider5", d.W.Key("Rider5"))
+	eq(sentTo["Rider5"], 2, "Rider5 Q after REPLY_QUIET delivers normally")
 	T.clean(w)
 end)
 
@@ -369,11 +378,11 @@ test("mutation b4 beacons: whisper rider with pending Q reply gets one D, not a 
 		return origSendTo(addr, kind, ...)
 	end
 	beacons.heardWhisperPing(BOB, key)
-	ok(fb.replyPending[key] == true, "control: Q reply is pending")
+	eq(sentD, 1, "Q reply delivered D immediately")
+	beacons.tickBeacon()
+	eq(sentD, 1, "tickBeacon without signature change does not send duplicate D")
 	d.W.Char().price = (d.W.Char().price or 50000) + 10000
 	beacons.tickBeacon()
-	eq(sentD, 0, "tickPush does not send immediately while Q reply is pending")
-	w:advance(3)
-	eq(sentD, 1, "only one D is sent when Q reply fires")
+	eq(sentD, 2, "tickBeacon after price change sends updated D")
 	T.clean(w)
 end)

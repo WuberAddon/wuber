@@ -153,7 +153,7 @@ test("helper nudge: toast timing, Get it copy box, stale How to fix, and suppres
 		c = Bird.HelperCard and Bird.HelperCard()
 		ok(c and H.visible(c), "shown after 60 s out of combat")
 		eq(c.title:GetText(), "Find drivers faster", "toast title")
-		eq(c.body:GetText(), "The free Wuber Helper finds open drivers on every layer in seconds.", "none toast body")
+		eq(c.body:GetText(), "The Wuber Helper finds open drivers on every layer in seconds.", "none toast body")
 		eq(c.primary.label:GetText(), "Get it", "none primary button")
 		eq(c.notNow.label:GetText(), "Not now", "not now button")
 		eq(c.never.label:GetText(), "Don't show again", "never button")
