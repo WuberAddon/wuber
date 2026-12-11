@@ -246,7 +246,7 @@ test("rings trust strikes: a driver who answers every check of hers with invente
 		for _ = 1, 3 do n = n + 1 rows[#rows + 1] = mrow(pname(n), "open", 6000, 3, 1) end
 		return rows
 	end })
-	local done = run(w, 600, function()
+	local done = run(w, 1800, function() -- (2.6.5: one ring check a minute, was every 20 s)
 		if w.time % 15 < 1 then member(w, c, liar, 6100) end -- she keeps being a first-hand ring member
 		step()
 	end, function() return ignored(c, liar) end)
@@ -297,8 +297,8 @@ test("rings trust strikes: a check whisper that never left (the outbox replaced 
 		for _ = 1, 3 do n = n + 1 rows[#rows + 1] = mrow(pname(n), "open", 6000, 3, 1) end
 		return rows
 	end })
-	run(w, 500, function()
-		if w.time % 15 < 1 and n < 6 then member(w, c, liar, 6100) end
+	run(w, 1500, function() -- (2.6.5: ring checks every 60 s)
+		if w.time % 15 < 1 and n < 18 then member(w, c, liar, 6100) end
 		step()
 	end)
 	RB.offer = realOffer
@@ -337,8 +337,8 @@ test("rings trust strikes: three real drivers and a liar: only the one who was a
 			return rows
 		end })
 	end
-	run(w, 240, function()
-		if w.time % 20 < 1 then tell() end
+	run(w, 2400, function() -- (2.6.5: one ring check a minute, a member is checked every few minutes)
+		if w.time % 200 < 1 then tell() end -- (2.6.5: a ring check a minute, a silence window of several minutes)
 		for _, s in ipairs(steps) do s() end
 	end)
 	ok(n >= 3, "the liar answered at least one check (" .. n .. " names)")
@@ -369,22 +369,28 @@ test("rings trust strikes: an honest informant whose row closed between her word
 	member(w, c, inf, 6100)
 	local alive, closed = "Zed Peer", "Cly Peer"
 	bot(w, alive) bot(w, closed)
-	local given = false
+	local given, aliveSeen = 0, false
 	local step = answers(w, c, { [inf] = function()
-		if given then return nil end
-		given = true
-		w:player(closed).online = false -- she logged off after the informant heard her and before my check
-		return { mrow(alive, "open", 6500, 4, 1), mrow(closed, "open", 6500, 4, 1) }
+		-- (2.6.5: a pulled row is checked at every second slot of a minute and lives 180 s unchecked: two rows pulled together cannot
+		-- both be checked in time, so the informant gives one row in each of her answers)
+		given = given + 1
+		if given == 1 then return { mrow(alive, "open", 6500, 4, 1) } end
+		if given == 2 then
+			w:player(closed).online = false -- she logged off after the informant heard her and before my check
+			return { mrow(closed, "open", 6500, 4, 1) }
+		end
+		return nil
 	end }, {
 		[alive] = function() w:inject(alive, dText(c, 6500), "WHISPER", c) end,
 	})
-	run(w, 300, function()
+	run(w, 3000, function() -- (2.6.5: one ring check a minute, a member is checked every few minutes)
 		if w.time % 15 < 1 then member(w, c, inf, 6100) end
 		step()
-	end, function() return c.W.drivers[c.W.Key(alive)] ~= nil and TR.stats().strikes[c.W.Key(inf)] ~= nil end)
+		if c.W.drivers[c.W.Key(alive)] then aliveSeen = true end -- (2.6.5: the two checks are a minute apart; she is silent after hers and ages out of the ring)
+	end, function() return aliveSeen and TR.stats().strikes[c.W.Key(inf)] ~= nil end)
 	eq(TR.stats().strikes[c.W.Key(inf)], 1, "one strike: the row of the one who left")
 	ok(not ignored(c, inf), "not ignored")
-	ok(c.W.drivers[c.W.Key(alive)], "the one who answered is a first-hand row now, and no strike came of her")
+	ok(aliveSeen, "the one who answered was a first-hand row, and no strike came of her")
 	w:advance(2)
 	eq(#RL.provisional(), 0, "no provisional row is left")
 	T.clean(w)
@@ -399,6 +405,7 @@ end)
 local function goneWorld(opts)
 	local w = T.newWorld({ seed = opts.seed or SEED })
 	local c, RL, TR = lighthouse(w)
+	c.W.Mod("Net.Rings").K.SILENT_MIN = 3600 -- (2.6.5: a ring check a minute reaches each of the four every few minutes: the target who stays silent must still be a member when her turn for a report comes)
 	local I1, I2, TG, X = dname(1), dname(2), dname(3), dname(4)
 	for i, n in ipairs({ I1, I2, TG, X }) do member(w, c, n, 6000 + i * 100) end
 	local state = { says = { [I1] = opts.says1 ~= false, [I2] = opts.says2 == true }, targetAnswers = opts.targetAnswers ~= false, said = {} }
@@ -412,7 +419,7 @@ local function goneWorld(opts)
 		[TG] = function() if state.targetAnswers then w:inject(TG, dText(c, 6300), "WHISPER", c) end end,
 	})
 	local function tick()
-		if w.time % 15 < 1 then -- the four keep being first-hand ring members (the target too only while she may answer)
+		if w.time % 90 < 1 then -- the four keep being first-hand ring members (the target too only while she may answer; 2.6.5: a ring check a minute, so the ones who answer are heard less often than the silent one is checked)
 			member(w, c, I1, 6100) member(w, c, I2, 6200) member(w, c, X, 6400)
 			if state.targetAnswers then member(w, c, TG, 6300) end
 		end
@@ -424,7 +431,7 @@ end
 test("rings trust gone: one voice only makes a suspicion: she stays listed everywhere, one checking whisper of my own, and the false report is a strike of its own kind", function()
 	local w, c, RL, TR, n, state, tick = goneWorld({})
 	local key = c.W.Key(n.T)
-	run(w, 120, tick, function() return TR.stats().strikes[c.W.Key(n.I1)] ~= nil end)
+	run(w, 900, tick, function() return TR.stats().strikes[c.W.Key(n.I1)] ~= nil end) -- (2.6.5: a ring check a minute)
 	ok(state.said[n.I1], "the informant said it")
 	ok(c.W.drivers[key], "she is still in my list")
 	ok(c.W.Mod("Net.Rings").isMember(key), "and in my ring")
@@ -445,16 +452,19 @@ test("rings trust gone: two different drivers say it before the check finished: 
 	local w, c, RL, TR, n, state, tick = goneWorld({ says1 = true, says2 = false, targetAnswers = false })
 	local key = c.W.Key(n.T)
 	-- the first voice
-	run(w, 90, tick, function() return state.said[n.I1] ~= nil end)
+	run(w, 900, tick, function() return state.said[n.I1] ~= nil end) -- (2.6.5: one ring check a minute, a member is checked every few minutes)
 	ok(state.said[n.I1], "the first voice spoke")
 	-- (a ring question that went to her just before the report keeps mine away for Q_GAP: the check goes within a Q_GAP and a gap)
-	run(w, 100, tick, function() return plainQs(w, c, n.T) >= 1 end)
+	run(w, 900, tick, function() return plainQs(w, c, n.T) >= 1 end)
 	eq(TR.stats().suspicions, 1, "one suspicion open")
 	ok(c.W.drivers[key], "one voice removes nobody")
 	eq(plainQs(w, c, n.T), 1, "my own whisper to her went (she does not answer)")
 	-- the second voice, a different driver
+	-- (2.6.5: a ring check a minute reaches the second informant only every few minutes, later than a suspicion lives: her word comes
+	-- as her answer to a ring check would deliver it, straight to the trust part)
 	state.says[n.I2] = true
-	run(w, 90, tick, function() return c.W.drivers[key] == nil end)
+	TR.goneSaid(c.W.Key(n.I2), key)
+	run(w, 900, tick, function() return c.W.drivers[key] == nil end)
 	ok(c.W.drivers[key] == nil, "removed without waiting for the check")
 	eq(TR.stats().twoVoices, 1, "one removal by two voices")
 	w:advance(2)
@@ -508,9 +518,11 @@ test("rings trust gone: a removal by two voices whose own check never left (the 
 		end
 		return realOffer(class, k, addr, kind, argsFn, done)
 	end
-	run(w, 120, tick, function() return c.W.drivers[key] == nil end)
+	run(w, 1200, tick, function() return state.said[n.I1] ~= nil end)
+	TR.goneSaid(c.W.Key(n.I2), key) -- (2.6.5: the second informant's turn comes minutes later than a suspicion lives; her word goes straight to the trust part)
+	run(w, 1200, tick, function() return c.W.drivers[key] == nil end)
 	ok(c.W.drivers[key] == nil, "removed by the two voices")
-	run(w, 200, tick, function() return plainQs(w, c, n.T) >= 1 end)
+	run(w, 600, tick, function() return plainQs(w, c, n.T) >= 1 end)
 	RB.offer = realOffer
 	ok(lost >= 1, "the first offer was lost (" .. lost .. ")")
 	ok(plainQs(w, c, n.T) >= 1, "my own whisper to her went in the end (" .. plainQs(w, c, n.T) .. ")")
@@ -531,7 +543,7 @@ test("rings trust gone: an offer the outbox does not even stage (full or refused
 		end
 		return realOffer(class, k, addr, kind, argsFn, done)
 	end
-	run(w, 200, tick, function() return attempt ~= nil end)
+	run(w, 2400, tick, function() return attempt ~= nil end)
 	RB.offer = realOffer
 	ok(attempt, "the first check was offered and refused")
 	ok(fb.qAt[key] ~= attempt, "the booking of the check that never went is gone (" .. tostring(fb.qAt[key]) .. " vs " .. tostring(attempt) .. ")")
@@ -561,7 +573,7 @@ test("rings trust strikes: a provisional row's check the outbox does not stage g
 		for _ = 1, 3 do n = n + 1 rows[#rows + 1] = mrow(pname(n), "open", 6000, 3, 1) end
 		return rows
 	end })
-	run(w, 300, function()
+	run(w, 900, function()
 		if w.time % 15 < 1 and n < 3 then member(w, c, liar, 6100) end
 		step()
 	end, function() return attempt ~= nil end)
@@ -575,7 +587,7 @@ end)
 test("rings trust gone: when my own whisper to her bounces she is gone, and the informant was right: no strike; the queue of checks is at most 8, one every few seconds", function()
 	local w, c, RL, TR, n, state, tick = goneWorld({ targetAnswers = false })
 	local key = c.W.Key(n.T)
-	run(w, 90, tick, function() return state.said[n.I1] ~= nil end)
+	run(w, 900, tick, function() return state.said[n.I1] ~= nil end)
 	ok(c.W.drivers[key], "the report came while she was still listed")
 	w:player(n.T).online = false -- she really left without a word
 	run(w, 120, tick, function() return c.W.drivers[key] == nil and TR.stats().suspicions == 0 end)
@@ -698,7 +710,7 @@ test("rings trust hearsay: three drivers: a row a driver was told is not in an M
 		told = true
 		return { mrow(Z, "open", 6500, 4, 1), mrow(dname(2), "gone", 0, 4, 1), mrow(dname(3), "open", 9999, 4, 1) }
 	end, [dname(2)] = function() end, [dname(3)] = function() end })
-	run(w, 60, function()
+	run(w, 900, function() -- (2.6.5: a ring check a minute)
 		if w.time % 15 < 1 then member(w, c, dname(1), 6100) member(w, c, dname(2), 6200) member(w, c, dname(3), 6300) end
 		step()
 	end, function() return #RL.provisional() > 0 end)
@@ -717,12 +729,12 @@ test("rings trust hearsay: three drivers: a row a driver was told is not in an M
 	ok(not c.W.drivers[c.W.Key(Z)], "not a first-hand row")
 	ok(c.W.drivers[c.W.Key(dname(2))], "a g row about a first-hand driver removed nobody")
 	eq(c.W.drivers[c.W.Key(dname(3))].price, 6300, "an o row did not change a first-hand one")
-	-- a rider asks for the list: she gets the told row marked 0, and nothing else changes
+	-- a rider asks for the list: (2.6.5) the pulled row is given to no rider, and nothing else changes
 	ask(w, c, rname(2), "", "l", "")
 	w:advance(8)
 	local marks = {}
 	for _, l in ipairs(listsTo(w, c, rname(2))) do for _, r in ipairs(l.m.rows) do marks[r.name] = r.mark end end
-	eq(marks[Z], 0, "to a rider she is a mark 0 row")
+	eq(marks[Z], nil, "a rider is not given the pulled row at all (2.6.5: it was a mark 0 row)")
 	eq(marks[dname(1)], 1, "the first-hand rows are mark 1")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
@@ -828,7 +840,10 @@ test("rings trust lying home: a home who lists drivers that are not there is fou
 	end)
 	ok(answered, "she asked another driver for a second opinion")
 	ok(not TR.distrusted(lhKey), "one audit alone never distrusts a home (six dead rows and four in five are needed): she is left and marked")
-	eq(TR.stats().strikes[lhKey], 4, "a strike for each of the four rows she asked, all bounced")
+	-- (2.6.5: a home the second opinion caught loses her sole rows at once, so there is nothing left to check by whisper and no strike lands:
+	-- she is left and marked, which is what keeps her away)
+	for _, n in ipairs(fakes) do eq(listed(r, n), nil, n .. " is gone at once") end
+	eq(#Mod.told(), 0, "no told row is left")
 	ok(TR.marked(lhKey), "marked: not asked as home again")
 	ok(Mod.home() ~= lhKey, "she has left the lying home")
 	ok(Mod.home() ~= nil, "and has another home (" .. tostring(Mod.home()) .. ")")
@@ -854,7 +869,7 @@ test("rings trust lying home: a home who lists drivers that are not there is fou
 	T.clean(w)
 end)
 
-test("rings trust honest home (rider): a home whose rows the second driver does not know, because she hears other drivers, is left but is not distrusted: the rider asks the rows herself and they answer", function()
+test("rings trust honest home (rider): a home whose rows the second driver does not know, because she hears other drivers, is left but is not distrusted: she loses her rows at once and is never punished", function()
 	local w, r = riderWorld(16, { LH })
 	local Mod, TR = r.W.Mod("Net.RingRider"), r.W.Mod("Net.RingTrust")
 	local codec = r.W.Mod("Net.RingList")
@@ -895,7 +910,9 @@ test("rings trust honest home (rider): a home whose rows the second driver does 
 	for _, q in ipairs(rQs(w, r)) do
 		for i = 1, 6 do if q.to == names[i] and not q.ask then asked = asked + 1 end end
 	end
-	ok(asked >= 1 and asked <= 4, "the rider asked some of the unknown rows herself, at most four (" .. asked .. ")")
+	ok(asked <= 4, "the rider asked at most four of the unknown rows herself (" .. asked .. ")")
+	-- (2.6.5: the caught home loses her sole rows at once, honest or not: she is left and marked, never punished)
+	for i = 1, 8 do eq(listed(r, names[i]), nil, names[i] .. " went with her home, at once") end
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)
@@ -941,7 +958,7 @@ test("rings trust honest home (rider): rows an honest home marks as told (her ow
 	T.clean(w)
 end)
 
-test("rings trust hearsay (rider): a told row is never in anything this rider sends: no whisper to the name, no name in a question, never an M", function()
+test("rings trust hearsay (rider): a told row is never in anything this rider sends but her own plain check, once: no list or round whisper to the name, no name in a question, never an M", function()
 	local w, r = riderWorld(18, { LH })
 	local Mod = r.W.Mod("Net.RingRider")
 	local told = { "Tl Aone", "Tl Btwo", "Tl Cthree" }
@@ -959,12 +976,18 @@ test("rings trust hearsay (rider): a told row is never in anything this rider se
 		if i and i % 100 == 50 then r.W.WhisperRound("full", true) end
 	end)
 	for _, n in ipairs(told) do ok(listed(r, n), n .. " is still listed, for her own list") end
-	local sent = 0
+	local sent, checks = 0, {}
 	for _, e in ipairs(w.addonLog) do
 		if e.from == r.player.name and e.prefix == "WUBER" then
 			sent = sent + 1
 			for _, n in ipairs(told) do
-				ok(not (type(e.target) == "string" and e.target:lower() == n:lower()), "never whispered to " .. n .. " (" .. e.text:sub(1, 30) .. ")")
+				if type(e.target) == "string" and e.target:lower() == n:lower() then
+					-- (2.6.5: the one whisper a told name gets is her own plain check of the home's rows: a plain Q, once)
+					local _, _, f = r.W.Decode(e.text)
+					ok(e.text:match("^Q~") and f and f[5] == nil, "only a plain check was whispered to " .. n .. " (" .. e.text:sub(1, 30) .. ")")
+					checks[n] = (checks[n] or 0) + 1
+					ok(checks[n] <= 1, "checked once only: " .. n)
+				end
 				ok(not e.text:find(n, 1, true), "never named in a message: " .. e.text:sub(1, 40))
 			end
 		end
