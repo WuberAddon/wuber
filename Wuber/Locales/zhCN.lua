@@ -4171,6 +4171,8 @@ L["Tell a Warlock"] = "告诉术士朋友"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "在公会或小队频道发一句话，询问是否有人认识想接单的术士。"
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认识术士吗？Wuber 正在本服寻找召唤司机。"
 
+-- L["Thank-yous"] = "Thank-yous"
+-- L["%s: %s"] = "%s: %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"
@@ -4335,6 +4337,4 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认�
 
 
 
--- L["Thank-yous"] = "Thank-yous"
--- L["%s: %s"] = "%s: %s"
 end

@@ -41,6 +41,41 @@ test("06c: thank-yous kept: whisper after paid ride kept, request rejected, colo
 	d:chatEvent("CHAT_MSG_WHISPER", "thanks again!", "Dan")
 	eq(#DR.RecentThanks(5), 3, "whisper after 2 min not kept")
 
+	-- Non-mine crew payment on DRIVE_PAID must NOT keep thank-you
+	W.Fire("DRIVE_PAID", "CrewRider", 5000, 0, "crewmate", false, "t", 5000)
+	d:chatEvent("CHAT_MSG_WHISPER", "thanks crew!", "CrewRider")
+	eq(#DR.RecentThanks(5), 3, "non-mine DRIVE_PAID not kept")
+
+	T.clean(w)
+end)
+
+test("06c: thank-yous kept: HearThank after reload (GetTime paidAt), crew cashier rejected, locked rejected", function()
+	local w, d, W, DR = mkDriver()
+	-- Simulate /reload: recentPaid is empty; c.paidAt is GetTime() (W.Now())
+	local reloadPaidAt = W.Now()
+	local origFind = DR.Find
+	DR.Find = function(who)
+		if who == "ReloadDan" then return { name = "ReloadDan", paidAt = reloadPaidAt, cashier = W.myKey } end
+		if who == "CrewDan" then return { name = "CrewDan", paidAt = reloadPaidAt, cashier = "otherdriver" } end
+		return origFind and origFind(who) or nil
+	end
+	eq(DR.HearThank("thanks after reload!", "ReloadDan"), true, "c.paidAt using GetTime() kept after reload")
+	eq(DR.HearThank("thanks to crew!", "CrewDan"), false, "non-mine cashier on c rejected")
+
+	-- After 121s, c.paidAt is expired
+	w:advance(121)
+	eq(DR.HearThank("late reload thanks", "ReloadDan"), false, "expired c.paidAt rejected")
+
+	-- locked() == true rejects HearThank
+	w:advance(1)
+	local origLock = DR.Lock
+	DR.Lock = function() return "old addon" end
+	W.Fire("DRIVE_PAID", "LockedDan", 5000, 0, W.myKey, true, "t", 5000)
+	eq(DR.HearThank("thanks while locked", "LockedDan"), false, "locked() == true rejects HearThank")
+	DR.Lock = origLock
+	DR.Find = origFind
+
+	eq(#DR.RecentThanks(5), 1, "only ReloadDan thank-you kept")
 	T.clean(w)
 end)
 

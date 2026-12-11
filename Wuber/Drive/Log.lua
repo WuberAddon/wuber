@@ -462,12 +462,27 @@ function DR.HearThank(text, sender)
 	local s, raw = W.Str(sender), W.Str(text)
 	if not s or not raw then return false end
 	local key = W.Key(s)
-	if not key or key == (W.myKey or W.Key(W.Me())) then return false end
-	local c = findCustomer(s)
-	local paidAt = recentPaid[key] or (c and tonumber(c.paidAt))
-	if not paidAt then return false end
-	local t = now()
-	if t - paidAt < 0 or t - paidAt > THANKS_WINDOW then return false end
+	local me = W.myKey or W.Key(W.Me())
+	if not key or key == me then return false end
+	local paid = recentPaid[key]
+	local okWindow = false
+	if paid then
+		local dt = now() - paid
+		okWindow = dt >= 0 and dt <= THANKS_WINDOW
+	else
+		local c = findCustomer(s)
+		local cPaid = c and tonumber(c.paidAt)
+		if cPaid then
+			local payee = DR.PayeeKey and DR.PayeeKey(c) or nil
+			local isMine = (c.cashier == nil or c.cashier == me) and (payee == nil or payee == me)
+			if isMine then
+				local gt = type(W.Now) == "function" and W.Now() or GetTime()
+				local dt = gt - cPaid
+				okWindow = dt >= 0 and dt <= THANKS_WINDOW
+			end
+		end
+	end
+	if not okWindow then return false end
 	if type(DR.Classify) == "function" and DR.Classify(raw) == "request" then return false end
 	return DR.LogThankYou(s, raw)
 end
