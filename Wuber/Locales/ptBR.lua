@@ -4180,6 +4180,14 @@ L["Tell a Warlock"] = "Avisar um bruxo"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Envia uma linha no chat de guilda ou grupo perguntando se alguém conhece um bruxo que queira dirigir."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Conhece um bruxo? O Wuber procura motoristas de evocação neste reino."
 
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"
@@ -4338,17 +4346,5 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Conhe
 -- L["tells the price, "] = "informa o preço, "
 -- L["the summoning spell"] = "o feitiço de evocação"
 -- L["would cost "] = "custaria "
-
-
-
-
-
-
--- [2.6.4 05c] translated in 08t
--- L["Suggested share: %s"] = "Suggested share: %s"
--- L["%d portal clicked this shift"] = "%d portal clicked this shift"
--- L["%d portals clicked this shift"] = "%d portals clicked this shift"
--- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
--- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
 
 end

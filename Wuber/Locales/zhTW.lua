@@ -4171,6 +4171,14 @@ L["Tell a Warlock"] = "告訴術士朋友"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "在公會或隊伍頻道發一句話，詢問是否有人認識想接單的術士。"
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "認識術士嗎？Wuber 正在本服尋找召喚司機。"
 
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"
@@ -4329,17 +4337,5 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "認�
 -- L["tells the price, "] = "告知價格，"
 -- L["the summoning spell"] = "召喚法術"
 -- L["would cost "] = "需花費 "
-
-
-
-
-
-
--- [2.6.4 05c] translated in 08t
--- L["Suggested share: %s"] = "Suggested share: %s"
--- L["%d portal clicked this shift"] = "%d portal clicked this shift"
--- L["%d portals clicked this shift"] = "%d portals clicked this shift"
--- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
--- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
 
 end
