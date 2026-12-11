@@ -827,11 +827,13 @@ function D.StayLine(hasRiders)
 	local busyPara = mins and W.Plural(mins, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.") or nil
 	local base = busyPara or W.L["It can take a while. That is normal."]
 	local lines = { base }
-	if asking > 0 then
+	local v = D.ui and D.ui.console
+	local busyShown = v and v.busy and type(v.busy.IsShown) == "function" and call(v.busy.IsShown, v.busy) == true
+	if asking > 0 and not busyShown then
 		local winMins = math.max(1, math.floor((type(BZ) == "table" and N(BZ.WINDOW) or 600) / 60))
 		lines[#lines + 1] = W.Plural(asking, "%d rider looked in the last %d minutes", "%d riders looked in the last %d minutes", winMins)
 	end
-	if D.AdvertPlan and D.AdvertPlan() then
+	if not inCombat() and D.AdvertPlan and D.AdvertPlan() then
 		lines[#lines + 1] = W.L["Tap Advertise above to post in chat."]
 	end
 	return table.concat(lines, "\n\n")

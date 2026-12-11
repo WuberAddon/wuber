@@ -118,11 +118,12 @@ test("stay_card: waiting room shows immediately with live BusyZones count and hi
 	ok(hasText(d, "It can take a while. That is normal."), "waiting room shown immediately when open and empty")
 	ok(not hasText(d, "Waiting for riders"), "Waiting for riders replaced by waiting room")
 
-	-- Live BusyZones asks appear immediately
+	-- Live BusyZones asks appear immediately (via BusyZones line, not duplicated in StayLine)
 	d.W.BusyZones.Summary = function() return { riders = 3, asking = 3, checking = 0, zones = {} } end
 	d.W.Driver.RefreshNow()
 	w:advance(0.1)
-	ok(hasText(d, "3 riders looked in the last 10 minutes"), "live count line shown")
+	ok(hasText(d, "3 riders asked for a summon in the last 10 minutes"), "live count line shown")
+	ok(not hasText(d, "looked in the last"), "not duplicated in StayLine")
 
 	-- A rider arrives, hiding the waiting room; then rider leaves, waiting room returns
 	d.W.Drive.customers["r1"] = { name = "Riderone", key = "r1", state = "joined", at = w.now }
@@ -133,7 +134,7 @@ test("stay_card: waiting room shows immediately with live BusyZones count and hi
 	d.W.Driver.RefreshNow()
 	w:advance(0.1)
 	ok(hasText(d, "It can take a while. That is normal."), "waiting room returns when queue empties")
-	ok(hasText(d, "3 riders looked in the last 10 minutes"), "live count line still shown")
+	ok(hasText(d, "3 riders asked for a summon in the last 10 minutes"), "live count line still shown")
 
 	T.clean(w)
 end)

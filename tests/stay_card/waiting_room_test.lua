@@ -30,18 +30,24 @@ test("waiting_room: shows immediately when open with empty queue, counts riders 
 	ok(not hasText(d, "looked in the last"), "0 asks: no number line")
 	ok(hasText(d, "Tap Advertise above to post in chat."), "advert ready: shows Advertise pointer")
 
-	-- Singular (1 rider)
+	-- Singular (1 rider): drawBusy shows the 10-min count above, StayLine does not duplicate it
 	d.W.BusyZones.Summary = function() return { riders = 1, asking = 1, checking = 0, zones = {} } end
 	d.W.Driver.RefreshNow()
 	w:advance(0.1)
 	ok(hasText(d, "It can take a while. That is normal."), "1 ask: still shows base line")
-	ok(hasText(d, "1 rider looked in the last 10 minutes"), "1 ask: singular W.Plural")
+	ok(hasText(d, "1 rider asked for a summon in the last 10 minutes"), "1 ask: drawBusy shows count")
+	ok(not hasText(d, "looked in the last"), "1 ask: StayLine does not duplicate 10-min count when drawBusy shows it")
+	d.W.Driver.ui.console.busy:Hide()
+	ok((d.W.Driver.StayLine(false) or ""):find("1 rider looked in the last 10 minutes", 1, true) ~= nil, "1 ask without drawBusy: singular W.Plural")
 
 	-- Plural (4 riders)
 	d.W.BusyZones.Summary = function() return { riders = 4, asking = 4, checking = 0, zones = {} } end
 	d.W.Driver.RefreshNow()
 	w:advance(0.1)
-	ok(hasText(d, "4 riders looked in the last 10 minutes"), "4 asks: plural W.Plural")
+	ok(hasText(d, "4 riders asked for a summon in the last 10 minutes"), "4 asks: drawBusy shows plural count")
+	ok(not hasText(d, "looked in the last"), "4 asks: StayLine does not duplicate 10-min count")
+	d.W.Driver.ui.console.busy:Hide()
+	ok((d.W.Driver.StayLine(false) or ""):find("4 riders looked in the last 10 minutes", 1, true) ~= nil, "4 asks without drawBusy: plural W.Plural")
 
 	-- Back to 0 asks: number line disappears
 	d.W.BusyZones.Summary = function() return nil end
@@ -139,6 +145,7 @@ test("waiting_room: Advertise pointer uses existing WuberAdvertButton, 15-min li
 	d.W.Driver.RefreshNow()
 	w:advance(0.1)
 	ok(hasText(d, "It can take a while. That is normal."), "combat + empty: waiting room shows")
+	ok(not hasText(d, "Tap Advertise above to post in chat."), "combat + empty: Advertise pointer suppressed while overlay is suppressed")
 	d.inCombat = false
 
 	T.clean(w)
