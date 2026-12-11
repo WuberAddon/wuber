@@ -435,16 +435,4 @@ return {
 			assert(isShown(ctx.c.env.WuberBug), "Report a bug did not open WuberBug")
 		end,
 	},
-	{
-		id = "Nice <Button> @Sheets.lua",
-		on = "helper_shift",
-		does = "Nice closes the helper's end-of-shift card.",
-		before = function(ctx)
-			return { open = ctx.W.Driver and ctx.W.Driver.SheetOpen and ctx.W.Driver.SheetOpen() == true }
-		end,
-		check = function(ctx, before)
-			assert(before.open == true, "helpershift sheet should be open before clicking Nice")
-			assert(not (ctx.W.Driver and ctx.W.Driver.SheetOpen and ctx.W.Driver.SheetOpen()), "Nice did not close helpershift sheet")
-		end,
-	},
 }

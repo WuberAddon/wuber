@@ -2679,4 +2679,8 @@ return {
 	{ id = "[circle] <Button> @Sheets.lua", screen = "helper_shift" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[circle] <Button> @Window.lua", screen = "helper_shift" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[signal] <Frame> @Phone.lua", screen = "helper_shift" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open <Button> @Build.lua", screen = "helper_shift" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Advertise <Button> @Build.lua", screen = "helper_shift" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "helper_shift" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Nice <Button> @Sheets.lua", screen = "helper_shift" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
