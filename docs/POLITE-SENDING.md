@@ -52,10 +52,8 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | A change is beaconed at most once per this many seconds. | `NETK.BEACON_GAP` | 5 | `Wuber/Net/Base.lua` |
 | A driver answers at most one Q in this many seconds. | `NETK.Q_QUIET` | 15 | `Wuber/Net/Base.lua` |
 | A rider who whispered a Q gets our changes for this many seconds ... | `NETK.RIDER_KEEP` | 330 | `Wuber/Net/Beacons.lua` |
-| ... at most this many riders (the latest). | `NETK.PUSH_MAX` | 25 | `Wuber/Net/Beacons.lua` |
-| One whispered answer per rider per this many seconds. | `NETK.REPLY_QUIET` | 15 | `Wuber/Net/Beacons.lua` |
-| At most this many whispered answers in any 15 seconds at once. | `NETK.REPLY_CAP` | 10 | `Wuber/Net/Beacons.lua` |
-| Answers past that cap are staggered, at most this many more. | `NETK.STAGGER_MAX` | 24 | `Wuber/Net/Beacons.lua` |
+| ... memory cap of remembered askers (oldest go first; drained at most one a second). | `NETK.PUSH_MAX` | 600 | `Wuber/Net/Beacons.lua` |
+| One whispered answer per rider per this many seconds (same beacon). | `NETK.REPLY_QUIET` | 15 | `Wuber/Net/Beacons.lua` |
 | A rider who booked with us gets no answers or pushes for this many seconds. | `NETK.BOOKED_FOR` | 600 | `Wuber/Net/Beacons.lua` |
 | Portal answers to public requests (inside the 30/hr whisper limit). | DR.PORTAL_REPLY_HOURLY | 10 / hr | `Wuber/Drive/AutoReply.lua` |
 | A relayed public summon request is answered by the leader inside the same 1/hr/person and 30/hr whisper limits. | DR.REPLY_HOURLY | 30 / hr | `Wuber/Drive/AutoReply.lua` |
