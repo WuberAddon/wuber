@@ -489,7 +489,7 @@ local function build(win)
 	end)
 	T.Tip(resetBtn, W.L["Reset"], W.L["Puts the window back at its usual place and size: the middle of the screen, or beside the chat box when the middle would cover it."])
 	st.controls.resetPos = resetBtn
-	y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
+	y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) y = PagesMod.realmTypeRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
 
 	-- This window: Advanced (Wide pages), then Check my game and its results card in a frame of their own,
 	-- so the check is the last row of the page in both modes, directly above the footer
@@ -573,12 +573,14 @@ function UI.LayoutSettings()
 
 	-- (#295) a Driving page is as tall as its lowest card really stands: a note that wraps at a big Wuber size makes a card taller
 	-- than the y its builder counted, and the page under it (Advanced Driving's first heading) lay 3 px inside it
-	for _, pg in ipairs({ st.drive, st.driveAdv }) do
+	for _, pg in ipairs({ st.drive, st.driveAdv, st.winSec }) do
 		local need = 0
 		for _, g in ipairs(st.groups or {}) do
 			if g.topY and g:GetParent() == pg then need = math.max(need, g.topY + (N(g:GetHeight()) or 0)) end
 		end
-		if need + 6 > (N(pg.baseH) or 0) then pg.baseH = need + 6 end
+		if need + 6 > (N(pg.baseH) or 0) or pg == st.winSec then
+			if need > 0 then pg.baseH = need + 6 end
+		end
 	end
 
 	local top = 0
@@ -626,7 +628,7 @@ function UI.UpdateSettings()
 	if c.scale and not c.scale.pending then
 		local v = scaleNow()
 		if math.abs((c.scale.value or 0) - v) > 0.001 then c.scale:Set(v) end
-	end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end
+	end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end
 	local n = hiddenCount()
 	if st.hiddenRow then
 		st.hiddenRow:SetActive(n > 0)
@@ -710,8 +712,8 @@ function UI.UpdateSettings()
 end
 
 W.Listen("SETTINGS", function(key)
-	if key == "advanced" and st.panel then
-		if (st.query or "") ~= "" and st.find then FindMod.paint(st.query) end
+	if (key == "advanced" or key == "ruleset") and st.panel then
+		if key == "advanced" and (st.query or "") ~= "" and st.find then FindMod.paint(st.query) end
 		UI.UpdateSettings()
 	end
 end)
@@ -829,6 +831,11 @@ st.help = help
 function Mod.openBug()
 	local b = UI.Bug
 	if type(b) == "table" and type(b.Open) == "function" then call(b.Open) end
+end
+
+function Mod.openFeedback()
+	local b = UI.Bug
+	if type(b) == "table" and type(b.OpenFeedback) == "function" then call(b.OpenFeedback) end
 end
 
 local function buildHelp(win)
@@ -949,33 +956,23 @@ local function buildHelp(win)
 	help.urlBox = urlBox
 	local _, footE = paragraph(c, 0, UI.HELP_FOOTER, "caption", "muted", "regular", INNER, PAD)
 	help.footer = footE
-	-- (round 26) a tip row: brings the Ride tab's tip card back (UI.Tips, loaded later)
-	local tipRow = T.Card(c, INNER, 60, { colour = "card", radius = 12, shadow = false })
-	local _, tipHead = paragraph(tipRow, 12, W.L["Tips"], HELP_HEAD_PX, "white", "bold", INNER - 140, 14)
-	local _, tipBody = paragraph(tipRow, 12, W.L["A short hint on the Ride tab."], HELP_PX, "muted", "regular", INNER - 140, 14)
-	help.tipRow, help.tipHead, help.tipBody = tipRow, tipHead, tipBody
-	help.tipW = RowsMod.pillW(W.L["Show a tip"], 112, 30) -- (k4) the words beside it keep to the room it leaves (helpLayout)
-	local tipBtn = T.Pill(tipRow, W.L["Show a tip"], "dark", help.tipW, 30)
-	tipBtn:SetPoint("RIGHT", tipRow, "RIGHT", -10, 0)
-	tipBtn.fill:SetColor("raised")
-	tipBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
-	safeScript(tipBtn, "OnClick", function() Mod.showTip() end)
-	T.Tip(tipBtn, W.L["Show a tip"], W.L["Shows a short Wuber tip again on the Ride tab."])
-	help.tip = tipBtn
-	-- (2.3.2, R3) the last row: Report a bug (UI.Bug)
-	local bugRow = T.Card(c, INNER, 60, { colour = "card", radius = 12, shadow = false })
-	local _, bugHead = paragraph(bugRow, 12, W.L["Something not working?"], HELP_HEAD_PX, "white", "bold", INNER - 140, 14)
-	local _, bugBody = paragraph(bugRow, 12, W.L["Make a report to copy. Nothing is sent."], HELP_PX, "muted", "regular", INNER - 140, 14)
-	help.bugHead, help.bugBody = bugHead, bugBody
-	help.bugW = RowsMod.pillW(W.L["Report a bug"], 112, 30)
-	local bugBtn = T.Pill(bugRow, W.L["Report a bug"], "dark", help.bugW, 30)
-	bugBtn:SetPoint("RIGHT", bugRow, "RIGHT", -10, 0)
-	bugBtn.fill:SetColor("raised")
-	bugBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
-	safeScript(bugBtn, "OnClick", function() Mod.openBug() end)
-	T.Tip(bugBtn, W.L["Report a bug"], W.L["Opens a short report to copy. Other players' names are left out and nothing is sent: you paste it in the comments on Wuber's CurseForge page."])
-	help.bug = bugBtn
-	help.bugRow = bugRow
+	local function helpRow(prefix, headText, bodyText, btnText, tipText, onClick)
+		local r = T.Card(c, INNER, 60, { colour = "card", radius = 12, shadow = false })
+		local _, h = paragraph(r, 12, headText, HELP_HEAD_PX, "white", "bold", INNER - 140, 14)
+		local _, b = paragraph(r, 12, bodyText, HELP_PX, "muted", "regular", INNER - 140, 14)
+		local w = RowsMod.pillW(btnText, 112, 30)
+		local btn = T.Pill(r, btnText, "dark", w, 30)
+		btn:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+		btn.fill:SetColor("raised")
+		btn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
+		safeScript(btn, "OnClick", onClick)
+		T.Tip(btn, btnText, tipText)
+		help[prefix .. "Row"], help[prefix .. "Head"], help[prefix .. "Body"] = r, h, b
+		help[prefix .. "W"], help[prefix] = w, btn
+	end
+	helpRow("tip", W.L["Tips"], W.L["A short hint on the Ride tab."], W.L["Show a tip"], W.L["Shows a short Wuber tip again on the Ride tab."], function() Mod.showTip() end)
+	helpRow("bug", W.L["Something not working?"], W.L["Make a report to copy. Nothing is sent."], W.L["Report a bug"], W.L["Opens a short report to copy. Other players' names are left out and nothing is sent: you paste it in the comments on Wuber's CurseForge page."], function() Mod.openBug() end)
+	helpRow("feedback", W.L["Got an idea?"], W.L["Tell us what would make Wuber better."], W.L["Send feedback"], W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."], function() Mod.openFeedback() end)
 	Mod.helpLayout(WIN_W)
 end
 
@@ -1026,9 +1023,12 @@ function Mod.helpLayout(w)
 		card:SetHeight(h)
 		return h
 	end
-	y = y + row(help.tipRow, help.tipHead, help.tipBody, help.tipW) + 8
+	local function pillW(btn, w) return math.max(w or 112, btn and btn.GetWidth and tonumber(btn:GetWidth()) or 0) end
+	y = y + row(help.tipRow, help.tipHead, help.tipBody, pillW(help.tip, help.tipW)) + 8
 	help.tops[#help.cards + 1] = y -- the bug row
-	y = y + row(help.bugRow, help.bugHead, help.bugBody, help.bugW) + 16
+	y = y + row(help.bugRow, help.bugHead, help.bugBody, pillW(help.bug, help.bugW)) + 8
+	help.tops[#help.cards + 2] = y -- the feedback row
+	y = y + row(help.feedbackRow, help.feedbackHead, help.feedbackBody, pillW(help.feedback, help.feedbackW)) + 16
 	c:SetHeight(y)
 	help.height = y
 end
@@ -1135,6 +1135,8 @@ end
 function UI.CloseHelp(instant)
 	local ui = UI.state
 	if not (ui and help.panel) then return end
+	local b = UI.Bug
+	if type(b) == "table" and type(b.CloseFeedback) == "function" then call(b.CloseFeedback, instant) end
 	ui.helpOpen = false
 	Mod.settingsBar(true)
 	ui.animUntil = (N(GetTime()) or 0) + 0.25

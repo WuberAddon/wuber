@@ -4,6 +4,8 @@
 -- API: UI.HELP_TITLE, UI.HELP, UI.HELP_FOOTER (the text of the Help page)
 -- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.creditsInfo, Mod.layoutCredits, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
 --   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, buildOptionsPage
+-- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
+--   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen, buildOptionsPage
 -- Pages (design 2, N): st.pages is one frame the size of the window that cuts its children off; Settings, Help and
 --   a section are pushed into it (A.Push) and popped (A.PopPage). In combat the swap is at once (opts.secure).
 -- Options page: at login one plain frame "WuberOptionsPage" goes into the game's Options > AddOns list when the client
@@ -28,6 +30,106 @@ local T = W.Theme
 local A = T.Animate
 local Try = T.Try
 local UI = W.UI
+
+local REALM_TYPE_LABELS = { PvE = "PvE", PvP = "PvP", RP = "RP", RPPvP = "RP-PvP", HC = "Hardcore" }
+local REALM_TYPES = {
+	{ id = "PvE", label = "PvE" },
+	{ id = "PvP", label = "PvP" },
+	{ id = "RP", label = "RP" },
+	{ id = "RPPvP", label = "RP-PvP" },
+	{ id = "HC", label = "Hardcore" },
+}
+
+local function formatRuleset(rs)
+	if type(rs) ~= "string" then return nil end
+	local reg, typ = rs:match("^([A-Z]+)%-(.+)$")
+	if not (reg and typ) then return rs end
+	return W.Lf("%s %s", W.L[reg], W.L[REALM_TYPE_LABELS[typ] or typ])
+end
+
+local function realmTypeDesc()
+	local rs = type(W.Ruleset) == "function" and RowsMod.call(W.Ruleset) or nil
+	if not rs then return W.L["Not known"] end
+	local label = formatRuleset(rs)
+	if type(W.RulesetChosen) == "function" and RowsMod.call(W.RulesetChosen) == true then
+		return W.Lf("%s · Set by you.", label)
+	end
+	return label
+end
+
+function Mod.syncRealmType()
+	local r = st.realmTypeRow
+	if not r then return end
+	local rs = type(W.Ruleset) == "function" and RowsMod.call(W.Ruleset) or nil
+	local chosen = rs ~= nil and type(W.RulesetChosen) == "function" and RowsMod.call(W.RulesetChosen) == true
+	if r.SetSub then r:SetSub(realmTypeDesc()) end
+	local canChoose = (rs == nil) or chosen
+	if r.button then
+		r.button:SetShown(canChoose)
+		if canChoose and r.SetValue then
+			r:SetValue(rs == nil and W.L["Choose"] or W.L["Change"])
+		end
+	end
+end
+
+function Mod.SetRealmTypePickerOpen() end
+
+function Mod.realmTypeRow(parent, y)
+	local r, open, picker, regSeg, selRegion
+	local function setOpen(want)
+		open = want and true or false
+		if open then
+			local cur = type(W.Ruleset) == "function" and RowsMod.call(W.Ruleset) or nil
+			selRegion = (type(cur) == "string" and cur:match("^([A-Z]+)%-")) or "EU"
+			if not picker then
+				local w = RowsMod.INNER - 28
+				picker = CreateFrame("Frame", nil, r)
+				picker:SetSize(w, 102)
+				regSeg = RowsMod.segmented(picker, {
+					{ value = "EU", label = W.L["EU"] },
+					{ value = "US", label = W.L["US"] },
+				}, selRegion, function(v) selRegion = v end, w, 28)
+				regSeg:SetPoint("TOPLEFT", picker, "TOPLEFT", 0, -2)
+				regSeg.buttonsByVal = { EU = regSeg.buttons[1], US = regSeg.buttons[2] }
+				st.controls.realmTypeRegion = regSeg
+				local cols, gap, btnH = 3, 6, 28
+				local btnW = math.floor((w - gap * (cols - 1)) / cols)
+				local typeBtns = {}
+				for i, t in ipairs(REALM_TYPES) do
+					local colIdx = (i - 1) % cols
+					local rowIdx = math.floor((i - 1) / cols)
+					local tb = T.Pill(picker, W.L[t.label], "dark", btnW, btnH)
+					tb:SetPoint("TOPLEFT", picker, "TOPLEFT", colIdx * (btnW + gap), -(36 + rowIdx * (btnH + gap)))
+					tb.fill:SetColor("raised")
+					tb:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
+					safeScript(tb, "OnClick", function()
+						if type(W.SetRuleset) == "function" then RowsMod.call(W.SetRuleset, selRegion .. "-" .. t.id) end
+						setOpen(false)
+						Mod.syncRealmType()
+						if type(UI.UpdateSettings) == "function" then UI.UpdateSettings() end
+					end)
+					typeBtns[t.id] = tb
+				end
+				st.controls.realmTypeTypes = typeBtns
+				st.controls.realmTypePicker = picker
+			elseif regSeg and regSeg.SetValue then
+				regSeg:SetValue(selRegion, true)
+			end
+		end
+		if picker then picker:SetShown(open) end
+		r.below = open and picker or nil
+		if r.group then r.group:Layout() end
+		if type(UI.LayoutSettings) == "function" then UI.LayoutSettings() end
+	end
+	Mod.SetRealmTypePickerOpen = setOpen
+	local realmTip = W.L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."]
+	r, y = RowsMod.row(parent, y, W.L["Realm type"], realmTypeDesc(), realmTip,
+		nil, nil, { right = "button", value = W.L["Choose"], onClick = function() setOpen(not open) end })
+	st.realmTypeRow = r
+	st.controls.realmTypeBtn = r.button
+	Mod.syncRealmType()
+	return y
+end
 
 -- (language rounds) a title that needs more than two lines beside the window's buttons ("Cómo encuentra Wuber a los
 -- conductores" was cut at "Cómo encuentra Wu...") takes the lines it needs from the top of the page, and the cards start

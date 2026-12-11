@@ -1386,6 +1386,7 @@ local function hideSell(v)
 	if v.streakLine then v.streakLine:Hide() end
 	if v.praiseLine then v.praiseLine:Hide() end
 	if v.shiftLine then v.shiftLine:Hide() end
+	if v.pioneerRace then v.pioneerRace:Hide() end
 	if DemandMod.hideLine then DemandMod.hideLine(v) end
 	if DemandMod.hideBusy then DemandMod.hideBusy(v) end
 	if v.wanted then v.wanted:Hide() end
@@ -1894,6 +1895,7 @@ local function drawConsole(v)
 			y = drawCrew(v, y)
 		end
 		y = drawCommunity(v, y)
+		y = BuildMod.drawPioneerRace(v, y)
 	end
 	y = drawBusiness(v, y)
 	v.scroll:SetContentHeight(y + BUSINESS.foot)
