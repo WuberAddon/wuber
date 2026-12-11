@@ -106,7 +106,7 @@ test("lab pretend count: Tools button toggles on, off, and is gone after reload"
 
 	local toolsTab = findToolButton(L.panel and L.panel.frame, "Tools")
 	if toolsTab then
-		toolsTab:Click()
+		c:clickOn(toolsTab)
 	else
 		L.panel.tab = "Tools"
 		L.RefreshPanel()
@@ -115,7 +115,7 @@ test("lab pretend count: Tools button toggles on, off, and is gone after reload"
 
 	local btn = L.panel and L.panel.toolButtons and L.panel.toolButtons.pioneer
 	ok(btn, "Pretend confirmed summons button found in Tools")
-	btn:Click()
+	c:clickOn(btn)
 	w:advance(0.1)
 
 	eq(DR.RankInfo().n, 417, "Tools button sets pretend count to 417")
@@ -123,13 +123,13 @@ test("lab pretend count: Tools button toggles on, off, and is gone after reload"
 	local label = btn.label and btn.label:GetText() or ""
 	ok(label:find("417", 1, true), "button label shows 417 when active: " .. tostring(label))
 
-	btn:Click()
+	c:clickOn(btn)
 	w:advance(0.1)
 	eq(DR.RankInfo().n, 0, "second click turns pretend count off")
 	eq(L.pretendCount, nil, "pretendCount is nil after toggle off")
 
 	-- Turn on via button and simulate /reload
-	btn:Click()
+	c:clickOn(btn)
 	w:advance(0.1)
 	eq(DR.RankInfo().n, 417, "button turns it back on before reload")
 	local saved = { WuberDB = c.env.WuberDB, WuberLabDB = c.env.WuberLabDB }
