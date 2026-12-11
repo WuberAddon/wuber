@@ -888,6 +888,8 @@ local function secondOpinion(h, t)
 		for rk, meta in pairs(L.told) do
 			local d = W.drivers[rk]
 			local fresh = d and d.told and d.heard and t - d.heard <= K.SELF_FRESH
+			local wat = L.whereAsked[rk] -- (a told driver "Where to?" asked lately is not asked again: her answer, or none, is on the way)
+			if wat and t - wat < K.WHERE_GAP then fresh = false end
 			if fresh and meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] then
 				if type(seen[rk]) == "table" then known[#known + 1] = rk else mine[#mine + 1] = rk end
 			end
@@ -902,6 +904,7 @@ local function secondOpinion(h, t)
 			for _ = 1, math.min(K.SELF_CHECKS, #mine) do
 				local i = math.random(1, #mine)
 				pick[mine[i]] = true
+				L.whereAsked[mine[i]] = t -- (and "Where to?" does not ask her again for K.WHERE_GAP)
 				mine[i] = mine[#mine]
 				mine[#mine] = nil
 			end
