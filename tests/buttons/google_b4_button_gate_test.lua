@@ -13,6 +13,7 @@ local function isSettingsControl(screen, id)
 	return id:match("@Rows%.lua$") ~= nil
 		or id:match("@Panel%.lua$") ~= nil
 		or id:match("@Find%.lua$") ~= nil
+		or id:match("@Pages%.lua$") ~= nil
 end
 
 local function loadProbes(probesDir)

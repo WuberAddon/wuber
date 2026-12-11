@@ -1762,12 +1762,10 @@ do
 				DR.Sorted = function() return {} end
 				DR.IsOpen = function() return true end
 				DR.IsPaused = function() return false end
-				D.StayLine(true) -- reset
-				local t0 = clock()
-				local before = D.StayLine(false, t0)
-				local after = D.StayLine(false, t0 + 601)
+				local withRiders = D.StayLine(true)
+				local empty = D.StayLine(false)
 				local origStay = D.StayLine
-				D.StayLine = function() return after end
+				D.StayLine = function() return empty end
 				if fn(D, "RefreshNow") then D.RefreshNow() end
 				local v = type(D.ui) == "table" and D.ui.console
 				local cardShown = v and v.stayCard and shown(v.stayCard) or false
@@ -1776,7 +1774,7 @@ do
 				D.StayLine(true)
 				DR.Sorted, DR.IsOpen, DR.IsPaused = origSorted, origOpen, origPaused
 				if fn(D, "RefreshNow") then D.RefreshNow() end
-				r.stay08a = { before = before, after = after, cardShown = cardShown, cardText = cardText }
+				r.stay08a = { withRiders = withRiders, empty = empty, cardShown = cardShown, cardText = cardText }
 			end)
 			-- 08b & 08c: Day streak on console + Earnings All time & best shift + Weekly card gold
 			guarded(r, "streak08bc", function()
@@ -2005,10 +2003,10 @@ do
 				out[#out + 1] = result("08a Quiet stay card", "skip", "Driver.StayLine not available", "263-08a")
 			elseif st.broke then
 				out[#out + 1] = result("08a Quiet stay card", "look", "check broke: " .. st.broke, "263-08a")
-			elseif st.before == nil and st.after and st.cardShown and st.cardText ~= "" then
-				out[#out + 1] = result("08a Quiet stay card", "pass", "proved StayLine is nil before 10 min and shows the quiet stay card after 10 quiet minutes: " .. st.cardText, "263-08a")
+			elseif st.withRiders == nil and st.empty and st.cardShown and st.cardText ~= "" then
+				out[#out + 1] = result("08a Quiet stay card", "pass", "proved StayLine is nil with riders and shows the waiting room card while open and empty: " .. st.cardText, "263-08a")
 			else
-				out[#out + 1] = result("08a Quiet stay card", "look", ("before=%s after=%s cardShown=%s"):format(tostring(st.before), tostring(st.after), tostring(st.cardShown)), "263-08a")
+				out[#out + 1] = result("08a Quiet stay card", "look", ("withRiders=%s empty=%s cardShown=%s"):format(tostring(st.withRiders), tostring(st.empty), tostring(st.cardShown)), "263-08a")
 			end
 			local sk = r.streak08bc
 			if type(sk) ~= "table" or sk.none then

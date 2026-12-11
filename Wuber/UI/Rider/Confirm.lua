@@ -681,7 +681,7 @@ local function buildConfirm(body)
 			if card.vigCrown then card.vigCrown:Hide() end
 		end
 		-- a Pioneer Driver's badge on the avatar's corner (the shipped list only; a founder: none)
-		local pb = T.ShowPioneer(card, "pioneer", T.PioneerLook(d.key), 16, card.row, true)
+		local pb = T.ShowPioneer(card, "pioneer", T.PioneerLook(d.key), 16, card.row, true, d.key)
 		if pb then
 			pb:ClearAllPoints()
 			pb:SetPoint("CENTER", card.avatar, "BOTTOMRIGHT", -2, 2)

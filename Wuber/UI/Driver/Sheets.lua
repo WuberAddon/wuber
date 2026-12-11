@@ -2,7 +2,7 @@
 -- Purpose: Price and place sheet (with what open drivers ask now, 2.6.0), raid "pick summoners", the row menu, the
 --   retire card, the end-of-shift card (its fair split and "Post to party").
 -- API: D.screens.sheet, D.screens.raidpick, D.screens.menu, D.screens.retire, D.screens.shift,
---   D.SplitText, D.PaintSplit, D.MarketText
+--   D.screens.helpershift, D.SplitText, D.PaintSplit, D.MarketText
 -- Internals: (none)
 -- Uses: UI.Driver.Screens, UI.Driver.Wizard
 -- Later: (none)
@@ -692,7 +692,7 @@ D.screens.menu = function(parent)
 		s.raid = K.RaidMode and K.RaidMode() == true
 		-- a Pioneer rider's header says so first (the shipped list only)
 		local look = T.PioneerLook(S(c and c.name))
-		local pioneer = look and T.PIONEER[look].word or nil
+		local pioneer = look and (T.PioneerLabel(S(c and c.name), look) or T.PIONEER[look].word) or nil
 		if s.raid then
 			sh:SetTitle(S(c and c.name) or W.L["Raider"], (pioneer and (pioneer .. " · ") or "") .. W.L["Raid summon · no charge"])
 			s.layout()
@@ -1011,6 +1011,30 @@ local function placeRank(s, b, underY, line)
 	r:Show()
 end
 
+-- (2.6.4, 06b) riders helped line under the tiles/rank
+local function measureHelped(s)
+	local h = s.helped
+	if not h then return 0, nil end
+	local sum = D.lastShift or {}
+	local total = type(DR.RidersHelped) == "function" and (N((DR.RidersHelped())) or 0) or 0
+	local tonight = math.min(total, N(sum.rides) or 0)
+	local line = type(D.RidersHelpedText) == "function" and D.RidersHelpedText(total, tonight) or nil
+	if not line then
+		h:Hide()
+		return 0, nil
+	end
+	local hgt = h:SetPara(line)
+	return (h.paraLines or 1) <= 1 and 24 or (10 + hgt), line
+end
+
+local function placeHelped(s, b, underY, line)
+	local h = s.helped
+	if not (h and line) then return end
+	h:ClearAllPoints()
+	h:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(underY + 10))
+	h:Show()
+end
+
 function D.PaintSplit(s, sh)
 	local isAdv = adv()
 	local cut = isAdv and D.lastShift and D.lastShift.cut
@@ -1019,12 +1043,14 @@ function D.PaintSplit(s, sh)
 	local b0 = sh.body
 	local bestH, hasBest = measureBestNight(s)
 	local rankH, rankLine = measureRank(s)
+	local helpedH, helpedLine = measureHelped(s)
 	if #rows == 0 then
 		s.compact = false
 		layoutTiles(s, b0, false)
 		local underY = isAdv and 206 or 132
 		placeBestNight(s, b0, underY, hasBest)
 		placeRank(s, b0, underY + bestH, rankLine)
+		placeHelped(s, b0, underY + bestH + rankH, helpedLine)
 		if p then
 			for _, f in ipairs({ p.head, p.headHit, p.rule, p.note, p.post }) do if f then f:Hide() end end
 			for _, l in ipairs(p.lines) do l.name:Hide() l.what:Hide() end
@@ -1034,33 +1060,38 @@ function D.PaintSplit(s, sh)
 		s.done:SetWidth(320)
 		s.done:ClearAllPoints()
 		s.done:SetPoint("BOTTOMLEFT", b0, "BOTTOMLEFT", 20, 14)
-		sh:SetSheetHeight((isAdv and 352 or 278) + bestH + rankH)
+		sh:SetSheetHeight((isAdv and 352 or 278) + bestH + rankH + helpedH)
 		return
 	end
 	local b = sh.body
 	p = p or buildSplit(s, b, sh)
 	-- the card's top must clear the status strip: first squeeze the tiles, then drop the countdown, then show fewer rows
 	local room = roomUnderStrip()
-	local function need(rowsN, compact, rH)
-		return ((sh.card and sh.card.topPad) or 56) + (compact and 214 or 238) + bestH + (rH or rankH) + 20 * rowsN + 48 + 6 + 44 + 14
+	local function need(rowsN, compact, rH, hH)
+		return ((sh.card and sh.card.topPad) or 56) + (compact and 214 or 238) + bestH + (rH or rankH) + (hH or helpedH) + 20 * rowsN + 48 + 6 + 44 + 14
 	end
 	local n = math.min(#rows, SPLIT_MAX)
-	local compact = room ~= nil and need(n, false, rankH) > room + 0.01
+	local compact = room ~= nil and need(n, false, rankH, helpedH) > room + 0.01
 	if compact then
-		if rankH > 0 and need(n, true, rankH) > room + 0.01 then
+		if helpedH > 0 and need(n, true, rankH, helpedH) > room + 0.01 then
+			helpedH, helpedLine = 0, nil
+			if s.helped then s.helped:Hide() end
+		end
+		if rankH > 0 and need(n, true, rankH, helpedH) > room + 0.01 then
 			rankH, rankLine = 0, nil
 			if s.rank then s.rank:Hide() end
 		end
-		while n > 1 and need(n, true, rankH) > room + 0.01 do n = n - 1 end
+		while n > 1 and need(n, true, rankH, helpedH) > room + 0.01 do n = n - 1 end
 	end
 	s.compact = compact
 	layoutTiles(s, b, compact)
 	local underY = compact and 182 or 206
 	placeBestNight(s, b, underY, hasBest)
 	placeRank(s, b, underY + bestH, rankLine)
+	placeHelped(s, b, underY + bestH + rankH, helpedLine)
 	p.head:ClearAllPoints()
-	p.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -((compact and 194 or 218) + bestH + rankH))
-	local y = (compact and 214 or 238) + bestH + rankH
+	p.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -((compact and 194 or 218) + bestH + rankH + helpedH))
+	local y = (compact and 214 or 238) + bestH + rankH + helpedH
 	for i = 1, n do
 		local x = rows[i]
 		local l = p.lines[i]
@@ -1183,6 +1214,7 @@ D.screens.shift = function(parent)
 	end
 	s.bestNight = T.Para(b, "sub", "gold", 320, "bold")
 	s.rank = T.Para(b, "sub", "muted", 320, "regular")
+	s.helped = T.Para(b, "sub", "muted", 320, "regular")
 	s.done = T.Pill(b, W.L["Nice"], "primary", 320, 44)
 	s.done:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 20, 14)
 	safeScript(s.done, "OnClick", function() sh:Close() end)
@@ -1217,6 +1249,40 @@ D.screens.shift = function(parent)
 		s.tiles[3].sub:SetText((bh and N(sum.bestCopper)) and money(sum.bestCopper) or "")
 		s.tiles[4].value:SetText(open and hoursText(open / 60) or "-")
 		s.tiles[4].sub:SetText("")
+	end
+	return s
+end
+
+D.screens.helpershift = function(parent)
+	local sh = T.Sheet(parent, 224, W.L["Shift complete"])
+	local s = { frame = sh }
+	st.screens.helpershift = s
+	local b = sh.body
+	s.share = T.Para(b, "heading", "gold", 320, "bold")
+	s.share:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -10)
+	s.clicks = T.Para(b, "body", "white", 320, "medium")
+	s.note = T.Para(b, "caption", "muted", 320, "regular")
+	s.done = T.Pill(b, W.L["Nice"], "primary", 320, 44)
+	s.done:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 20, 14)
+	safeScript(s.done, "OnClick", function() sh:Close() end)
+	T.Tip(s.done, W.L["Done"], W.L["Back to your console. Earnings has every shift's numbers."])
+	s.update = function()
+		local sum = D.lastHelperShift or {}
+		local clicks = math.max(0, math.floor(N(sum.clicks) or 0))
+		local share = math.max(0, math.floor(N(sum.share) or 0))
+		local shareText = share > 0 and money(share) or "0c"
+		local shareH = s.share:SetPara(W.Lf("Suggested share: %s", shareText))
+		local y = 10 + shareH + 10
+		s.clicks:ClearAllPoints()
+		s.clicks:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -y)
+		local clicksH = s.clicks:SetPara(W.Plural(clicks, "%d portal clicked this shift", "%d portals clicked this shift"))
+		y = y + clicksH + 10
+		s.note:ClearAllPoints()
+		s.note:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -y)
+		local noteH = s.note:SetPara(W.L["This is a suggested split, not a promise of payment."])
+		y = y + noteH + 16
+		local topPad = (sh.card and sh.card.topPad) or 56
+		sh:SetSheetHeight(topPad + y + 44 + 14)
 	end
 	return s
 end

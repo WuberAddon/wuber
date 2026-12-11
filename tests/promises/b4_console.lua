@@ -218,8 +218,8 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4console.open_empty_shows_whisper_word",
 		area = "DriverConsole",
-		text = "When you are open with no riders in your queue, the console says Waiting for riders and names your whisper word.",
-		source = "Wuber/UI/Driver/Draw.lua:557-560",
+		text = "When you are open with no riders in your queue, the console shows the waiting room.",
+		source = "Wuber/UI/Driver/State.lua:816-839",
 		kind = "scenario",
 		needs = { role = "warlock", ride = "none" },
 		when = canDrive,
@@ -232,12 +232,8 @@ return function(Hunt)
 			if DR(ctx).IsPaused() then ctx:na("paused") end
 			clearQueue(ctx)
 			if #DR(ctx).Sorted() > 0 then ctx:na("riders still in queue") end
-			if not has(ctx, "Waiting for riders") then
-				ctx:fail("You are open with an empty queue and the console does not say Waiting for riders.", allText(ctx))
-			end
-			local word = D(ctx).WhisperWord and D(ctx).WhisperWord() or "summon"
-			if not has(ctx, "Whisper word: " .. word) then
-				ctx:fail("You are open with an empty queue and the console does not name your whisper word (" .. tostring(word) .. ").", allText(ctx))
+			if not has(ctx, "It can take a while. That is normal.") and not has(ctx, "Don't leave now:") then
+				ctx:fail("You are open with an empty queue and the console does not show the waiting room.", allText(ctx))
 			end
 		end,
 	}

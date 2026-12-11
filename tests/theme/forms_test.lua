@@ -240,3 +240,31 @@ test("Theme.Forms BRIEF22 S1: a clipped list shows a thin scroll bar only while 
 	ok(not plain.thumb and not plain:BarShown(), "bar = false: no scroll bar")
 	T.clean(w)
 end)
+
+test("Theme.Forms: collectRows skips GetObjectType on textures and collects the same snap stops", function()
+	local W, w, Th, host, env = setup()
+	local s = Th.Scroll(host, { snap = true })
+	s:SetAllPoints(host)
+	s:SetSize(300, 200)
+	local c = s.content
+	c:SetWidth(300)
+	local texCalls = 0
+	for i = 1, 5 do
+		local row = env.CreateFrame("Frame", nil, c)
+		row:SetSize(280, 60)
+		row:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -((i - 1) * 70))
+		local tex = row:CreateTexture(nil, "BACKGROUND")
+		tex:SetAllPoints(row)
+		local origType = tex.GetObjectType
+		tex.GetObjectType = function(self) texCalls = texCalls + 1; return origType(self) end
+		local fs = Th.Text(row, "body", "text", "LEFT", "regular")
+		fs:SetPoint("LEFT", row, "LEFT", 8, 0)
+		fs:SetText("Row " .. i)
+	end
+	s:SetContentHeight(400)
+	s:Snap()
+	local stops = s:Stops()
+	ok(type(stops) == "table" and #stops >= 2, "collects snap stops for the rows")
+	eq(texCalls, 0, "GetObjectType not called on Texture regions")
+	T.clean(w)
+end)
