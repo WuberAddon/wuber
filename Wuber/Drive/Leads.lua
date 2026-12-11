@@ -1,6 +1,6 @@
 -- Module: Drive.Leads
 -- Purpose: Lead whisper-back notes, reason codes, and relayed public-request reply (Wuber 2.6.3).
--- API: W.Drive, DR.REPLY_CODES, DR.HEARD_GAP, DR.LEAD_TTL_WHISPER, DR.LEAD_TTL_BUSY, DR.LEAD_AGAIN, DR.LEAD_SOUND_GAP, DR.ReplyNote, DR.ReplyStatus, DR.ReplyTip, DR.RelayReply, DR.ManualReplyState, DR.Forward, DR.Heard, DR.LeadLife, DR.LeadAgain
+-- API: W.Drive, DR.REPLY_CODES, DR.HEARD_GAP, DR.LEAD_TTL_WHISPER, DR.LEAD_TTL_BUSY, DR.LEAD_AGAIN, DR.LEAD_SOUND_GAP, DR.RELAY_RING_HOLD, DR.ReplyNote, DR.ReplyStatus, DR.ReplyTip, DR.RelayReply, DR.ManualReplyState, DR.Forward, DR.Heard, DR.LeadLife, DR.LeadAgain
 -- Internals: (none)
 -- Uses: Drive.AutoReply, Drive.Queue (DR.TryReply, DR.Find, DR.AgreedPrice, DR.IsLeader, DR.Role, DR.apps at run time)
 -- Events: listens Listen DRIVE_STATE
@@ -356,6 +356,7 @@ DR.LEAD_TTL_WHISPER = 180
 DR.LEAD_TTL_BUSY = 30
 DR.LEAD_AGAIN = 20
 DR.LEAD_SOUND_GAP = 3
+DR.RELAY_RING_HOLD = 2
 
 local lastLeadSoundAt = nil
 
@@ -371,6 +372,17 @@ local function ringLead()
 	return true
 end
 
+local function holdRelayRing(c)
+	if type(c) ~= "table" or c.busy then return end
+	local key = c.key
+	if not key or not W.After then return end
+	W.After(DR.RELAY_RING_HOLD or 2, function()
+		local cur = type(DR.customers) == "table" and DR.customers[key] or nil
+		if cur ~= c or cur.state ~= "lead" or cur.busy then return end
+		ringLead()
+	end)
+end
+
 function DR.LeadLife(c)
 	if type(c) == "table" then
 		if c.busy then return DR.LEAD_TTL_BUSY end
@@ -384,10 +396,16 @@ function DR.LeadAgain(c, source)
 	local now = GetTime()
 	if now - (c.at or 0) < (DR.LEAD_AGAIN or 20) then return false end
 	c.at = now
-	c.busy = nil
-	c.busyTold = nil
-	if source ~= "whisper" then
-		ringLead()
+	if source == "relay" then
+		if not c.busy then
+			holdRelayRing(c)
+		end
+	else
+		c.busy = nil
+		c.busyTold = nil
+		if source ~= "whisper" then
+			ringLead()
+		end
 	end
 	if DR.Changed then DR.Changed() end
 	return true
@@ -395,7 +413,9 @@ end
 
 W.Listen("DRIVE_STATE", function(c, was)
 	if was ~= nil or type(c) ~= "table" or c.state ~= "lead" then return end
-	if c.source == "public" or c.source == "relay" then
+	if c.source == "public" then
 		ringLead()
+	elseif c.source == "relay" then
+		holdRelayRing(c)
 	end
 end)
