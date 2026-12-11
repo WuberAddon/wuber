@@ -574,6 +574,7 @@ function W.WhisperRound(scope, force, opening)
 	if opening then round.lastOpen = t end
 	if scope == "full" then round.lastFull = t end
 	if scope ~= "confirm" then round.lastCore = t end
+	if W.RINGS_ON and W.Mod("Net.RingRider").hold(scope, force, t, opening) then return 0 end -- rings
 	local list = {}
 	local function consider(e)
 		local adv = fb.advertHeard[e.key]
@@ -607,6 +608,7 @@ function W.WhisperRound(scope, force, opening)
 		if isPureSeed(e) then return 7 end
 		return 3
 	end
+	if W.RINGS_ON then tier = W.Mod("Net.RingRider").tier(tier, t) end -- rings
 	local stamp, usuallyOn = clock(), W.DriverUsuallyOn
 	table.sort(list, function(a, b)
 		local ta, tb = tier(a), tier(b)
@@ -681,6 +683,7 @@ end
 -- The drivers we heard directly in the last 30 min, latest first, as names for a K (not
 -- `except`, not ourselves, not hidden), fitting one message.
 local function gossipNames(except)
+	if W.RINGS_ON then return W.Mod("Net.Rings").names(except) end -- rings
 	local t, me, list = now(), myKey(), {}
 	for key, e in pairs(fb.direct) do
 		if t - e.at > NETK.GOSSIP_FRESH then

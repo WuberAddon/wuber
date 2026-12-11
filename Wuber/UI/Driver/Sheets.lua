@@ -2,7 +2,7 @@
 -- Purpose: Price and place sheet (with what open drivers ask now, 2.6.0), raid "pick summoners", the row menu, the
 --   retire card, the end-of-shift card (its fair split and "Post to party").
 -- API: D.screens.sheet, D.screens.raidpick, D.screens.menu, D.screens.retire, D.screens.shift,
---   D.SplitText, D.PaintSplit, D.MarketText
+--   D.screens.helpershift, D.SplitText, D.PaintSplit, D.MarketText
 -- Internals: (none)
 -- Uses: UI.Driver.Screens, UI.Driver.Wizard
 -- Later: (none)
@@ -1249,6 +1249,40 @@ D.screens.shift = function(parent)
 		s.tiles[3].sub:SetText((bh and N(sum.bestCopper)) and money(sum.bestCopper) or "")
 		s.tiles[4].value:SetText(open and hoursText(open / 60) or "-")
 		s.tiles[4].sub:SetText("")
+	end
+	return s
+end
+
+D.screens.helpershift = function(parent)
+	local sh = T.Sheet(parent, 224, W.L["Shift complete"])
+	local s = { frame = sh }
+	st.screens.helpershift = s
+	local b = sh.body
+	s.share = T.Para(b, "heading", "gold", 320, "bold")
+	s.share:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -10)
+	s.clicks = T.Para(b, "body", "white", 320, "medium")
+	s.note = T.Para(b, "caption", "muted", 320, "regular")
+	s.done = T.Pill(b, W.L["Nice"], "primary", 320, 44)
+	s.done:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 20, 14)
+	safeScript(s.done, "OnClick", function() sh:Close() end)
+	T.Tip(s.done, W.L["Done"], W.L["Back to your console. Earnings has every shift's numbers."])
+	s.update = function()
+		local sum = D.lastHelperShift or {}
+		local clicks = math.max(0, math.floor(N(sum.clicks) or 0))
+		local share = math.max(0, math.floor(N(sum.share) or 0))
+		local shareText = share > 0 and money(share) or "0c"
+		local shareH = s.share:SetPara(W.Lf("Suggested share: %s", shareText))
+		local y = 10 + shareH + 10
+		s.clicks:ClearAllPoints()
+		s.clicks:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -y)
+		local clicksH = s.clicks:SetPara(W.Plural(clicks, "%d portal clicked this shift", "%d portals clicked this shift"))
+		y = y + clicksH + 10
+		s.note:ClearAllPoints()
+		s.note:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -y)
+		local noteH = s.note:SetPara(W.L["This is a suggested split, not a promise of payment."])
+		y = y + noteH + 16
+		local topPad = (sh.card and sh.card.topPad) or 56
+		sh:SetSheetHeight(topPad + y + 44 + 14)
 	end
 	return s
 end

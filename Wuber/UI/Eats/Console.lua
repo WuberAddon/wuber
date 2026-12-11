@@ -29,7 +29,7 @@ local PAD, GAP = 14, 8
 local HOLDERS = { "offer", "handover", "track", "advert", "title" }
 
 local WORDS = W.LWords(function() return {
-	signup = W.L["Sign up as a Mage courier"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	signup = W.L["Start delivering"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	on = W.L["Delivering: on"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	off = W.L["Delivering: off"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	water = W.L["Water ready"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
@@ -58,7 +58,7 @@ end
 local function click(con, what)
 	if refuse(con) then return end
 	if what == "signup" then
-		Eats.SignUp()
+		if Eats.SignUp() then Eats.SetDelivering(true) end
 	elseif what == "deliver" then
 		Eats.SetDelivering(not Eats.Delivering())
 	elseif what == "water" or what == "food" then

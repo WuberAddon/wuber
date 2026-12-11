@@ -36,6 +36,12 @@ Net\Outreach.lua
 Net\Heard.lua
 Net\Flights.lua
 Net\Inbox.lua
+Net\Rings.lua
+Net\RingBudget.lua
+Net\RingGuard.lua
+Net\RingRider.lua
+Net\RingList.lua
+Net\RingTrust.lua
 Net\GroupRoute.lua
 Net\Portal.lua
 Net\Raincheck.lua

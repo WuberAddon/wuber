@@ -338,6 +338,28 @@ local function cutNow()
 	return { rows = rows, rule = rule, pct = pct, text = S(dr("CutText")) }
 end
 
+function D.HelperShiftEnded()
+	if IsWarlock() or RaidMode() or D.Role() ~= "helper" then return nil end
+	local row
+	if type(D.CutRows) == "function" then
+		for _, x in ipairs((D.CutRows())) do
+			if x.key == W.myKey then row = x break end
+		end
+	end
+	local clicks = row and math.max(0, math.floor(N(row.clicks) or 0)) or 0
+	local share = row and math.max(0, math.floor(N(row.share) or 0)) or 0
+	if clicks < 1 and share < 1 then return nil end
+	D.lastHelperShift = { clicks = clicks, share = share, at = now() }
+	local onDrive = W.UI and W.UI.IsShown and W.UI.IsShown() and W.UI.state and W.UI.state.tab == "Drive"
+	if onDrive and D.ShowSheet("helpershift") then return D.lastHelperShift end
+	local shareText = share > 0 and money(share) or "0c"
+	toast(W.Lf("Shift closed: %s. Click for your summary.", W.Lf("Suggested share: %s", shareText)), "found", function()
+		if W.UI and W.UI.ShowDrive then W.UI.ShowDrive("console") end
+		D.ShowSheet("helpershift")
+	end)
+	return D.lastHelperShift
+end
+
 function D.ShiftEnded(sum, cut)
 	if type(sum) ~= "table" then return nil end
 	local rides, crewRides = N(sum.rides) or 0, N(sum.crewRides) or 0
@@ -499,13 +521,15 @@ function D.ShiftTimerText()
 	return nil
 end
 
-local wasOpen
+local wasOpen, wasSellOpen
 local function syncShiftEndsAt()
 	local c = Char()
 	if not c then return end
 	local openNow = IsOpen()
+	local raidNow = RaidMode()
+	local sellOpenNow = openNow and not raidNow
 	if openNow then
-		if wasOpen == false and not RaidMode() and D.Role() == "driver" then
+		if wasOpen == false and not raidNow and D.Role() == "driver" then
 			local mins = D.ShiftMinutes()
 			c.shiftEndsAt = mins > 0 and (nowWall() + mins * 60) or 0
 		end
@@ -514,6 +538,10 @@ local function syncShiftEndsAt()
 		c.shiftEndsAt = 0
 		wasOpen = false
 	end
+	if wasSellOpen == true and not sellOpenNow and not raidNow and not IsWarlock() and D.Role() == "helper" then
+		D.HelperShiftEnded()
+	end
+	wasSellOpen = sellOpenNow
 end
 
 W.Listen("SETTINGS", function(key)
@@ -539,6 +567,7 @@ end
 
 W.OnLogin(function()
 	wasOpen = IsOpen()
+	wasSellOpen = wasOpen and not RaidMode()
 	W.Every(1, function() W.Safe("shift timer", D.CheckShiftTimer) end)
 end)
 
