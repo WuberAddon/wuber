@@ -1913,6 +1913,8 @@ L["What's new"] = "Novidades"
 
 L["Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings."] = "O Wuber agora sussurra um breve agradecimento ao seu motorista após você pagar. Altere a frase ou desative nas Configurações."
 L["Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool."] = "Motoristas mantêm passageiros pagos até o lugar ser necessário, podem encerrar com Última viagem, ouvem cada tarifa e recebem avaliações. Com o Wuber Helper, os motoristas da lista entram na busca."
+L["Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin)."] = "Escolha um local e aperte Invocar, clique em [Book] nos anúncios [Wuber] do chat e veja sugestões em Para você (funciona com Polestar, um addon de guia ou rota, uma seta de rota ou seu próprio pino no mapa)."
+L["Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click."] = "Motoristas podem abrir por 15, 30 ou 60 minutos, ver sequências e ganhos totais e responder a pedidos do chat com um clique."
 
 -- UI/Weekly.lua
 L["As a rider"] = "Como passageiro"
@@ -4067,7 +4069,7 @@ L["Wuber Helper: working. Drivers on every layer are found in seconds."] = "Wube
 L["Get Wuber Helper"] = "Baixar Wuber Helper"
 L["Press Ctrl+C to copy, then paste in your browser."] = "Pressione Ctrl+C para copiar e cole no seu navegador."
 L["Find drivers faster"] = "Encontre motoristas mais rápido"
-L["The free Wuber Helper finds open drivers on every layer in seconds."] = "O Wuber Helper encontra motoristas abertos em todas as camadas em segundos."
+L["The Wuber Helper finds open drivers on every layer in seconds."] = "O Wuber Helper encontra motoristas abertos em todas as camadas em segundos."
 L["Get it"] = "Baixar"
 L["Your Wuber Helper isn't updating. Is it running?"] = "Seu Wuber Helper não está atualizando. Ele está aberto?"
 L["How to fix"] = "Como corrigir"

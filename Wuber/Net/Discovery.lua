@@ -3,7 +3,7 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus,
---   NETK.{CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,CLOSED_EVERY,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
+--   NETK.{CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
 -- Internals: capLeft, goodName, gossipNames, heardGossip, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
 -- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
@@ -42,9 +42,12 @@ NETK.CHANNEL_FRESH = 90    -- a driver heard on the channel this recently needs 
 NETK.ROUND_MAX = 8         -- whispered Qs per round
 NETK.ROUND_STEP = 1        -- seconds between them
 NETK.OPEN_EVERY = 60       -- a round this often while the Wuber window is open
+NETK.OPEN_BURST_GAP = 120  -- at most one full-pool opening burst per this many seconds
+NETK.OPEN_MAX = 40         -- whispered Qs in one opening burst (every known driver)
 NETK.CLOSED_EVERY = 300    -- ... and this often while it is closed (a smaller one)
-NETK.SILENT_AFTER = 75     -- a rider who heard nobody on the channel this long after its ping runs a whisper round and tries a rejoin
-NETK.REJOIN_GAP = 300      -- channel rejoin is attempted at most once per this many seconds
+NETK.CLOSED_OTHERS = 600   -- ... and this often for non-favourite drivers while closed
+NETK.SILENT_AFTER = 75     -- a rider who heard nobody on the channel this long after its ping runs a whisper round, and tries a rejoin only if its own ping did not come back
+NETK.REJOIN_GAP = 300      -- channel rejoin is attempted at most once per this many seconds, and never if our own echo or another player was heard since joining
 NETK.Q_GAP = 45            -- one whispered Q per driver per this (see qGap)
 NETK.Q_CAP = 16            -- whispered Qs in any 60 s
 NETK.OFFLINE_FOR = 300     -- "No player named": no Q to them for 5 min
@@ -512,7 +515,7 @@ function W.Contacts()
 	return out
 end
 
-local round = { loginAt = nil, loginDone = false, lastFull = -1000, lastCore = -1000, shown = false, pruneAt = 0, confirmAt = nil, silentPingAt = nil }
+local round = { loginAt = nil, loginDone = false, lastFull = -1000, lastCore = -1000, lastOpen = -1000, shown = false, pruneAt = 0, confirmAt = nil, silentPingAt = nil }
 
 local function capLeft(list, t, cap, window)
 	for i = #list, 1, -1 do
@@ -526,7 +529,7 @@ end
 -- contact, 5 min for a driver who didn't answer our last Q (not driving now: they whisper
 -- us when they go online), 100 s for one who answers (their changes come to us anyway),
 -- otherwise 45 s.
-local function qGap(e, scope, force)
+local function qGap(e, scope, force, opening)
 	if force then return 15 end
 	-- a "[Wuber]" advert newer than our last Q: he is on now, ask soon
 	local adv, q0 = fb.advertHeard[e.key], fb.qAt[e.key]
@@ -535,34 +538,40 @@ local function qGap(e, scope, force)
 	local rh = fb.routeHeard[e.key]
 	if rh and now() - rh < NETK.ADVERT_FRESH and (not q0 or rh > q0) then return NETK.Q_GAP end
 	if e.contact then return 600 end
-	if scope == "core" and not e.unconfirmed then return (e.fav or e.seen) and 300 or 600 end
+	if scope == "core" and not e.unconfirmed then
+		if W.AnyWatch and W.AnyWatch() then return (e.fav or e.seen) and 300 or NETK.CLOSED_OTHERS end
+		return e.fav and 300 or NETK.CLOSED_OTHERS
+	end
+	if opening and not e.unconfirmed then return 60 end
 	local q, a = fb.qAt[e.key], fb.answeredAt[e.key]
 	if q and not (a and a >= q) then return 300 end
 	if a then return 100 end
 	return NETK.Q_GAP
 end
 
-local function askable(e, t, scope, force)
+local function askable(e, t, scope, force, opening)
 	local key = e.key
 	local heard = fb.chanHeard[key]
 	if heard and t - heard < NETK.CHANNEL_FRESH and W.drivers[key] then return false end
 	local off = fb.offlineUntil[key]
 	if off and t < off then return false end
 	local q = fb.qAt[key]
-	if q and t - q < qGap(e, scope, force) then return false end
+	if q and t - q < qGap(e, scope, force, opening) then return false end
 	return true
 end
 
--- One round of whispered Qs: to up to 8 known drivers (and contacts, and unconfirmed names)
+-- One round of whispered Qs: to up to 8 known drivers (or 40 on an opening burst)
 -- not heard on the channel in the last 90 s, not known to be offline and not asked too
--- lately, a second apart; 16 at most in any minute. scope: "full" (window open, login,
--- "Ping drivers"), "core" (window closed: favourites, founders, contacts, unconfirmed),
--- "confirm" (unconfirmed names only, just after a K). Returns how many were queued.
-function W.WhisperRound(scope, force)
+-- lately, a second apart; 16 at most in any minute (except the opening burst). scope: "full"
+-- (window open, login, "Ping drivers"), "core" (window closed: favourites, contacts,
+-- unconfirmed, seen/community), "confirm" (unconfirmed names only, just after a K).
+-- Returns how many were queued.
+function W.WhisperRound(scope, force, opening)
 	if not W.db or W.net.cantSend then return 0 end
 	-- (a rider whose ride is under way has booked: no Qs, so no answers)
 	if W.RideActive and W.RideActive() then return 0 end
 	local t = now()
+	if opening then round.lastOpen = t end
 	if scope == "full" then round.lastFull = t end
 	if scope ~= "confirm" then round.lastCore = t end
 	local list = {}
@@ -571,21 +580,24 @@ function W.WhisperRound(scope, force)
 		local advFresh = adv ~= nil and t - adv.at < NETK.ADVERT_FRESH and not W.drivers[e.key]
 		local rh = fb.routeHeard[e.key]
 		local routeFresh = rh ~= nil and t - rh < NETK.ADVERT_FRESH and (not fb.qAt[e.key] or rh > fb.qAt[e.key]) and not W.drivers[e.key]
-		local fits = scope == "full" or e.unconfirmed or advFresh or routeFresh or (scope == "core" and (e.founder or e.fav or e.contact or e.club or e.seen))
+		local fits = scope == "full" or e.unconfirmed or advFresh or routeFresh or (scope == "core" and (e.fav or e.contact or e.club or e.seen))
 		if scope == "confirm" then fits = e.unconfirmed or advFresh or routeFresh end
-		if fits and e.addr and askable(e, t, scope, force) then
+		if fits and e.addr and askable(e, t, scope, force, opening) then
 			e.order = #list + 1
 			list[#list + 1] = e
 		end
 	end
-	for _, e in ipairs(W.KnownDrivers()) do consider(e) end
+	local knownDrivers = W.KnownDrivers()
 	local known = {}
-	for _, e in ipairs(list) do known[e.key] = true end
+	for _, e in ipairs(knownDrivers) do
+		known[e.key] = true
+		consider(e)
+	end
 	for _, e in ipairs(W.Contacts()) do
 		if not known[e.key] and not W.IsHidden(e.key) then consider(e) end
 	end
 	local function tier(e)
-		if e.founder or e.fav then return 1 end
+		if e.fav then return 1 end
 		if e.club then return 2 end
 		local a = fb.answeredAt[e.key]
 		if a and t - a < 300 then return 2 end
@@ -599,6 +611,10 @@ function W.WhisperRound(scope, force)
 	table.sort(list, function(a, b)
 		local ta, tb = tier(a), tier(b)
 		if ta ~= tb then return ta < tb end
+		if opening then
+			local sa, sb = a.seen or 0, b.seen or 0
+			if sa ~= sb then return sa > sb end
+		end
 		if (ta == 1 or ta == 3) and usuallyOn then
 			local ua, ub = usuallyOn(a.key, stamp), usuallyOn(b.key, stamp)
 			if ua ~= ub then return ua end
@@ -612,7 +628,12 @@ function W.WhisperRound(scope, force)
 	-- names from a K never use the whole allowance: half is kept for the drivers we know
 	-- (a peer flooding K could otherwise keep every real Q from going out)
 	if scope == "confirm" then left = left - NETK.ROUND_MAX end
-	local maxQ = math.min(NETK.ROUND_MAX, math.max(0, left))
+	local maxQ
+	if opening then
+		maxQ = NETK.OPEN_MAX
+	else
+		maxQ = math.min(NETK.ROUND_MAX, math.max(0, left))
+	end
 	local picked, seedsPicked = {}, 0
 	for _, e in ipairs(list) do
 		if #picked >= maxQ then break end
@@ -893,21 +914,19 @@ local function health(t)
 	W.net.unconfirmed = u
 end
 
--- Leaves the channel and joins it again, once a session (and at most once per REJOIN_GAP),
--- when a peer tells us by whisper they hear others while we hear only our own echoes for 5 min,
--- or when a rider hears nobody on the channel for SILENT_AFTER seconds after its own ping.
+-- Leaves and joins the channel again once a session (and at most once per REJOIN_GAP),
+-- only when a rider's own channel question did not come back and nobody else was heard on the channel;
+-- a client that has heard its own message or anyone else since it joined never leaves.
 local function maybeRejoin(t)
 	if W.net.rejoined or not W.OnNetwork() then return end
 	local since = fb.joinedAt
 	if not since then return end
 	if fb.rejoinAt and t - fb.rejoinAt < NETK.REJOIN_GAP then return end
 	if fb.chanOthersAt and t - fb.chanOthersAt < 300 then return end
-	local peerSaid = t - since >= 300 and fb.echoAt and fb.echoAt >= since and fb.peerOnChanAt and t - fb.peerOnChanAt < 120
+	if (fb.echoAt and fb.echoAt >= since) or (fb.chanOthersAt and fb.chanOthersAt >= since) then return end
 	local isRider = not (W.DriverBeacon and W.DriverBeacon())
 	local pingAt = fb.pingAt
-	local silentPing = isRider and pingAt and pingAt >= since and t - pingAt >= NETK.SILENT_AFTER
-		and not (fb.chanOthersAt and fb.chanOthersAt >= since)
-	if not (peerSaid or silentPing) then return end
+	if not (isRider and pingAt and pingAt >= since and t - pingAt >= NETK.SILENT_AFTER) then return end
 	if W.InCombat() or type(LeaveChannelByName) ~= "function" then return end
 	W.net.rejoined = true
 	fb.rejoinAt = t
@@ -964,6 +983,7 @@ local function tickWhisper()
 	local t = now()
 	round.loginAt = round.loginAt or t
 	local shown = uiShown()
+	local wasLoginDone = round.loginDone
 	if not round.loginDone then
 		-- (with the window open the first round goes at once)
 		if t - round.loginAt >= 10 or (shown and t - round.loginAt >= 1.5) then
@@ -971,7 +991,11 @@ local function tickWhisper()
 			W.WhisperRound("full")
 		end
 	elseif shown and (not round.shown or t - round.lastFull >= NETK.OPEN_EVERY) then
-		W.WhisperRound("full")
+		if not round.shown and t - round.lastOpen > NETK.OPEN_BURST_GAP then
+			W.WhisperRound("full", false, true)
+		else
+			W.WhisperRound("full")
+		end
 	elseif not shown and t - round.lastCore >= NETK.CLOSED_EVERY then
 		W.WhisperRound("core")
 	elseif round.confirmAt and t >= round.confirmAt then
@@ -986,7 +1010,7 @@ local function tickWhisper()
 		round.silentPingAt = pingAt
 		W.WhisperRound("full", true)
 	end
-	round.shown = shown
+	if wasLoginDone then round.shown = shown end
 	health(t)
 	maybeRejoin(t)
 	if t >= round.pruneAt then

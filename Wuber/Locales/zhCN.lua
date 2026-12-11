@@ -1907,6 +1907,8 @@ L["What's new"] = "新内容"
 
 L["Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings."] = "现在付款后，Wuber 会向你的司机发送简短的感谢密语。可在设置中更改内容或关闭此功能。"
 L["Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool."] = "司机可保留已付款的乘客直到需要空位，可用“最后一程”收尾，能听到每笔车费并获得评分。配合 Wuber Helper，列表中的司机会加入询问池。"
+L["Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin)."] = "选择地点并点击“召唤我”，点击聊天中 [Wuber] 广告的 [Book]，并查看“为你推荐”建议（支持 Polestar、指南或路线插件、路径箭头或你自己的地图标记）。"
+L["Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click."] = "司机可开启 15、30 或 60 分钟，查看连胜天数和总收入，并一键回复聊天请求。"
 
 -- UI/Weekly.lua
 L["As a rider"] = "作为乘客"
@@ -4058,7 +4060,7 @@ L["Wuber Helper: working. Drivers on every layer are found in seconds."] = "Wube
 L["Get Wuber Helper"] = "获取 Wuber Helper"
 L["Press Ctrl+C to copy, then paste in your browser."] = "按 Ctrl+C 复制，然后粘贴到浏览器中。"
 L["Find drivers faster"] = "更快找到司机"
-L["The free Wuber Helper finds open drivers on every layer in seconds."] = "Wuber Helper 几秒内即可找到所有位面的开放司机。"
+L["The Wuber Helper finds open drivers on every layer in seconds."] = "Wuber Helper 几秒内即可找到所有位面的开放司机。"
 L["Get it"] = "获取"
 L["Your Wuber Helper isn't updating. Is it running?"] = "你的 Wuber Helper 没有更新。它在运行吗？"
 L["How to fix"] = "如何修复"

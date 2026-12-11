@@ -1907,6 +1907,8 @@ L["What's new"] = "Novedades"
 
 L["Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings."] = "Wuber ahora susurra un breve agradecimiento a tu conductor después de pagar. Cambia el texto o desactívalo en Ajustes."
 L["Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool."] = "Los conductores mantienen a los pasajeros que ya pagaron hasta que haga falta el sitio, pueden cerrar con Último viaje, oyen cada tarifa y reciben valoraciones. Con Wuber Helper, los conductores de la lista se unen a la búsqueda."
+L["Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin)."] = "Elige un lugar y pulsa Invocarme, haz clic en [Book] en anuncios de [Wuber] en el chat y mira sugerencias en Para ti (funciona con Polestar, un addon de guías o rutas, una flecha de ruta o tu propio pin del mapa)."
+L["Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click."] = "Los conductores pueden abrir 15, 30 o 60 minutos, ver rachas e ingresos totales y responder a peticiones del chat con un clic."
 
 -- UI/Weekly.lua
 L["As a rider"] = "Como pasajero"
@@ -4058,7 +4060,7 @@ L["Wuber Helper: working. Drivers on every layer are found in seconds."] = "Wube
 L["Get Wuber Helper"] = "Conseguir Wuber Helper"
 L["Press Ctrl+C to copy, then paste in your browser."] = "Pulsa Ctrl+C para copiar y pégalo en tu navegador."
 L["Find drivers faster"] = "Encuentra conductores antes"
-L["The free Wuber Helper finds open drivers on every layer in seconds."] = "Wuber Helper encuentra conductores abiertos en cada capa en segundos."
+L["The Wuber Helper finds open drivers on every layer in seconds."] = "Wuber Helper encuentra conductores abiertos en cada capa en segundos."
 L["Get it"] = "Descargar"
 L["Your Wuber Helper isn't updating. Is it running?"] = "Tu Wuber Helper no se actualiza. ¿Está en marcha?"
 L["How to fix"] = "Cómo arreglarlo"
