@@ -76,31 +76,40 @@ end
 -- Timers
 ---------------------------------------------------------------------------
 
+-- Per-dispatch scratch cache for W.UnitName/InCombat/InGroup/InInstance; cleared on exit, W.Try, or nested OnEvent.
+-- unitCache is bounded to UNIT_CACHE_MAX (64) entries.
+local UNIT_CACHE_MAX = 64
+local unitCache, unitCacheN, cacheDepth = {}, 0, 0
+local inCombatCache, inGroupCache, inInstanceCache
+local function clearCache()
+	if unitCacheN > 0 then for k in pairs(unitCache) do unitCache[k] = nil end; unitCacheN = 0 end
+	inCombatCache, inGroupCache, inInstanceCache = nil, nil, nil
+end
+local function endCache()
+	cacheDepth = cacheDepth - 1
+	if cacheDepth <= 0 then cacheDepth = 0; clearCache() end
+end
+
+local function runTimer(kind, delay, fn)
+	cacheDepth = cacheDepth + 1
+	local p = W.Perf
+	local ok, err
+	if p and p.on and p.Run then
+		ok, err = p.Run(kind .. ":" .. tostring(delay), fn)
+	else
+		ok, err = pcall(fn)
+	end
+	endCache()
+	if not ok then W.Error(kind, err) end
+end
+
 function W.After(delay, fn)
-	C_Timer.After(delay, function()
-		local p = W.Perf
-		local ok, err
-		if p and p.on and p.Run then
-			ok, err = p.Run("timer:" .. tostring(delay), fn)
-		else
-			ok, err = pcall(fn)
-		end
-		if not ok then W.Error("timer", err) end
-	end)
+	C_Timer.After(delay, function() runTimer("timer", delay, fn) end)
 end
 
 -- A repeating timer; returns the ticker (ticker:Cancel() stops it).
 function W.Every(delay, fn)
-	return C_Timer.NewTicker(delay, function()
-		local p = W.Perf
-		local ok, err
-		if p and p.on and p.Run then
-			ok, err = p.Run("ticker:" .. tostring(delay), fn)
-		else
-			ok, err = pcall(fn)
-		end
-		if not ok then W.Error("ticker", err) end
-	end)
+	return C_Timer.NewTicker(delay, function() runTimer("ticker", delay, fn) end)
 end
 
 function W.Now() return GetTime() end
@@ -126,6 +135,8 @@ end
 frame:SetScript("OnEvent", function(_, event, ...)
 	local list = handlers[event]
 	if not list then return end
+	if cacheDepth > 0 then clearCache() end
+	cacheDepth = cacheDepth + 1
 	local p = W.Perf
 	local timing = p and p.on and p.Run
 	for i = 1, #list do
@@ -137,6 +148,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		end
 		if not ok then W.Error(event, err) end
 	end
+	endCache()
 end)
 
 -- Internal messages between Wuber's own files: W.Listen(name, fn(...)), W.Fire(name, ...).
@@ -163,10 +175,12 @@ function W.Fire(name, ...)
 	end
 	local list = listeners[name]
 	if not list then return end
+	cacheDepth = cacheDepth + 1
 	for i = 1, #list do
 		local ok, err = pcall(list[i], ...)
 		if not ok then W.Error(name, err) end
 	end
+	endCache()
 end
 
 ---------------------------------------------------------------------------
@@ -247,13 +261,18 @@ end
 -- return; every other unit returns first name and surname separately.
 function W.UnitName(unit)
 	if type(UnitName) ~= "function" or not unit then return nil end
+	local strUnit = cacheDepth > 0 and type(unit) == "string"
+	if strUnit and unitCache[unit] ~= nil then return unitCache[unit] or nil end
 	local ok, first, surname = pcall(UnitName, unit)
-	if not ok then return nil end
-	first, surname = W.Str(first), W.Str(surname)
-	if not first then return nil end
-	if first == UNKNOWNOBJECT or first == UNKNOWN or first == "Unknown" then return nil end
-	if surname then return first .. W.Sep() .. surname end
-	return first
+	local res
+	if ok then
+		first, surname = W.Str(first), W.Str(surname)
+		if first and first ~= UNKNOWNOBJECT and first ~= UNKNOWN and first ~= "Unknown" then
+			res = surname and (first .. W.Sep() .. surname) or first
+		end
+	end
+	if strUnit and unitCacheN < UNIT_CACHE_MAX then unitCache[unit], unitCacheN = res or false, unitCacheN + 1 end
+	return res
 end
 
 function W.Me() return W.myName or W.UnitName("player") or "?" end
@@ -397,12 +416,18 @@ end
 ---------------------------------------------------------------------------
 
 function W.InCombat()
-	return type(InCombatLockdown) == "function" and W.Plain(InCombatLockdown()) == true
+	if cacheDepth > 0 and inCombatCache ~= nil then return inCombatCache end
+	local v = type(InCombatLockdown) == "function" and W.Plain(InCombatLockdown()) == true
+	if cacheDepth > 0 then inCombatCache = v end
+	return v
 end
 
 function W.InGroup()
-	if type(IsInGroup) == "function" then return W.Plain(IsInGroup()) == true end
-	return (W.Num(GetNumGroupMembers and GetNumGroupMembers()) or 0) > 0
+	if cacheDepth > 0 and inGroupCache ~= nil then return inGroupCache end
+	local v = type(IsInGroup) == "function" and (W.Plain(IsInGroup()) == true)
+		or type(IsInGroup) ~= "function" and ((W.Num(GetNumGroupMembers and GetNumGroupMembers()) or 0) > 0)
+	if cacheDepth > 0 then inGroupCache = v end
+	return v
 end
 
 -- Runs fn now, or as soon as combat ends (secure frames can't change during combat).
@@ -421,9 +446,12 @@ W.On("PLAYER_REGEN_ENABLED", function()
 end)
 
 function W.InInstance()
-	if type(IsInInstance) ~= "function" then return false end
-	local ok, inside = pcall(IsInInstance)
-	return ok and W.Plain(inside) == true
+	if cacheDepth > 0 and inInstanceCache ~= nil then return inInstanceCache end
+	local ok, inside
+	if type(IsInInstance) == "function" then ok, inside = pcall(IsInInstance) end
+	local v = ok and W.Plain(inside) == true or false
+	if cacheDepth > 0 then inInstanceCache = v end
+	return v
 end
 
 -- What the game refused this addon (ADDON_ACTION_BLOCKED / _FORBIDDEN): W.blocked[func] = true.
@@ -483,6 +511,7 @@ function W.Try(cap, fn, ...)
 	guard = g
 	local ok, result = pcall(fn, ...)
 	guard = nil
+	if cacheDepth > 0 then clearCache() end
 	lastTry = { cap = cap, at = W.Now() }
 	if g.blocked then
 		block(cap, g.blocked)

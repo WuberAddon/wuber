@@ -503,24 +503,23 @@ local function WindowCoversPillHome(b, sc)
 	if not wf then return false end
 	local oks, shown = call(wf, "IsShown")
 	if not (oks and W.Plain(shown) == true) then return false end
-	local _, wl = call(wf, "GetLeft")
-	local _, wr = call(wf, "GetRight")
-	local _, wb = call(wf, "GetBottom")
-	local _, wt = call(wf, "GetTop")
-	local _, sr = call(sc, "GetRight")
-	local _, sb = call(sc, "GetBottom")
-	local _, bw = call(b, "GetWidth")
-	local _, bh = call(b, "GetHeight")
+	local _, wr = call(wf, "GetRight"); wr = W.Num(wr); if not wr then return false end
+	local _, sr = call(sc, "GetRight"); sr = W.Num(sr); if not sr then return false end
+	local bw = b.w or W.Num(select(2, call(b, "GetWidth"))); if not bw then return false end
 	local _, wes = call(wf, "GetEffectiveScale")
 	local _, ses = call(sc, "GetEffectiveScale")
-	wl, wr, wb, wt, sr, sb, bw, bh = W.Num(wl), W.Num(wr), W.Num(wb), W.Num(wt), W.Num(sr), W.Num(sb), W.Num(bw), W.Num(bh)
 	wes, ses = W.Num(wes) or 1, W.Num(ses) or 1
-	if not (wl and wr and wb and wt and sr and sb and bw and bh) then return false end
 	-- each frame reports its edges in its own scale: compare in screen units
-	wl, wr, wb, wt = wl * wes, wr * wes, wb * wes, wt * wes
-	local pr, pb = sr * ses - 12 * ses, sb * ses + 12 * ses
-	local pl, pt = pr - bw * ses, pb + bh * ses
-	return wl < pr and wr > pl and wb < pt and wt > pb
+	local pr = sr * ses - 12 * ses
+	if not (wr * wes > pr - bw * ses) then return false end
+	local _, wb = call(wf, "GetBottom"); wb = W.Num(wb); if not wb then return false end
+	local _, sb = call(sc, "GetBottom"); sb = W.Num(sb); if not sb then return false end
+	local bh = b.h or W.Num(select(2, call(b, "GetHeight"))); if not bh then return false end
+	local pb = sb * ses + 12 * ses
+	if not (wb * wes < pb + bh * ses) then return false end
+	local _, wt = call(wf, "GetTop"); wt = W.Num(wt); if not (wt and wt * wes > pb) then return false end
+	local _, wl = call(wf, "GetLeft"); wl = W.Num(wl)
+	return wl ~= nil and wl * wes < pr
 end
 
 local function PlaceOnlyPill()
@@ -552,7 +551,8 @@ local function EnsureOnlyPill()
 	TagFont(text, "sub")
 	text:SetPoint("CENTER", b, "CENTER", 0, 0)
 	text:SetText(W.L["Wuber only"])
-	b:SetWidth(TextWidth(text, W.L["Wuber only"]) + 28)
+	b.w, b.h = TextWidth(text, W.L["Wuber only"]) + 28, 26
+	b:SetWidth(b.w)
 	b.text = text
 	local function onOnly()
 		W.Safe("wuber only", function()
