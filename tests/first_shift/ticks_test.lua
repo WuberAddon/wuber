@@ -60,6 +60,13 @@ test("first_shift: driver with no paid rides sees five ticks; each turns on from
 	W.Driver.RefreshNow()
 
 	local ch = DR.char()
+	-- Price and place turns off when price is below W.MIN_PRICE
+	local origChar = DR.char
+	DR.char = function() return { price = 0, dest = "Orgrimmar", crew = {}, summoners = {}, stations = {}, captain = "" } end
+	eq(tickById(DR.FirstShiftTicks(), "pricePlace").done, false, "pricePlace unticked when price < W.MIN_PRICE")
+	DR.char = origChar
+	eq(tickById(DR.FirstShiftTicks(), "pricePlace").done, true, "pricePlace ticked when price >= W.MIN_PRICE")
+
 	-- Price and place turns off when place is unknown ("our spot")
 	local origDestHere = W.DestHere
 	W.DestHere = function() return nil end
@@ -87,9 +94,13 @@ test("first_shift: driver with no paid rides sees five ticks; each turns on from
 	W.Driver.Refresh(true)
 	ok(has(a, "Your first shift"), "Your first shift stays visible when open and ready")
 
-	-- First rider tick: lead does not count, queued rider does
+	-- First rider tick: lead does not count, queued rider or wreq log does
 	DR.customers["bob lead"] = { name = "Bob Lead", key = "bob lead", state = "lead" }
 	eq(tickById(DR.FirstShiftTicks(), "firstRider").done, false, "lead does not tick firstRider")
+	W.db.drive.log.wreq["1"] = 1
+	eq(tickById(DR.FirstShiftTicks(), "firstRider").done, true, "wreq log ticks firstRider")
+	W.db.drive.log.wreq["1"] = nil
+	eq(tickById(DR.FirstShiftTicks(), "firstRider").done, false, "firstRider unticked when wreq cleared")
 	DR.customers["bob rider"] = { name = "Bob Rider", key = "bob rider", state = "queued", source = "whisper" }
 	eq(tickById(DR.FirstShiftTicks(), "firstRider").done, true, "queued rider ticks firstRider")
 
@@ -137,11 +148,14 @@ test("first_shift: driver with prior rides, raid mode, and helpers never see tic
 	DR.LogRide(5000, "Bob Rider", "t", 5000)
 	eq(DR.FirstShiftTicks(), nil, "driver with log.rides > 0 never sees ticks")
 
-	-- Fresh driver in raid mode or a helper never sees ticks
+	-- Fresh driver in raid mode, a Warlock helper, or a non-Warlock helper never sees ticks
 	local b = T.driver(w, T.BEA, { spot = "Orgrimmar" })
 	w:advance(15)
 	b.W.Drive.SetMode("raid")
 	eq(b.W.Drive.FirstShiftTicks(), nil, "raid mode driver never sees ticks")
+	b.W.Drive.SetMode("sell")
+	b.W.Drive.char().captain = "anita lift"
+	eq(b.W.Drive.FirstShiftTicks(), nil, "Warlock helper (IsCaptain == false) never sees ticks")
 	local c = T.rider(w, T.CAL, { spot = "Orgrimmar", class = "MAGE" })
 	w:advance(15)
 	c.W.Drive.char().captain = "anita lift"

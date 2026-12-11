@@ -803,6 +803,8 @@ local function buildMiddle(v)
 	ready:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -2)
 	ready.title = T.Text(ready, "body", "red", "LEFT", "bold")
 	ready.title:SetPoint("TOPLEFT", ready, "TOPLEFT", 14, -12)
+	ready.title:SetPoint("RIGHT", ready, "RIGHT", -14, 0)
+	T.Lines(ready.title, 2)
 	ready.title:SetText(W.L["Ready to drive?"])
 	ready.lines = {}
 	ready:Hide()
@@ -1353,10 +1355,13 @@ local function drawFirstShift(card, ticks, hasBad, ly)
 	if hasBad then
 		if not card.shiftHead then
 			card.shiftHead = T.Text(card, "caption", "accent", "LEFT", "bold")
+			T.Lines(card.shiftHead, 2)
 		end
 		card.shiftHead:SetText(W.L["Your first shift"])
 		card.shiftHead:ClearAllPoints()
 		card.shiftHead:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -(ly + 4))
+		card.shiftHead:SetPoint("RIGHT", card, "RIGHT", -14, 0)
+		T.Fit(card.shiftHead)
 		card.shiftHead:Show()
 		ly = ly + 22
 	elseif card.shiftHead then

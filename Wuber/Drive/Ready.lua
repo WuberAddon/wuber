@@ -363,7 +363,7 @@ end
 -- (2.6.4) Five ticks for a driver whose lifetime paid rides are 0: Crew, Price and place,
 -- Open, First rider, First fare. Nil once a fare has been paid (or for raid/helper).
 function DR.FirstShiftTicks()
-	if not DR.on or DR.Role() ~= "driver" or DR.Mode() == "raid" then return nil end
+	if not DR.on or DR.Role() ~= "driver" or DR.Mode() == "raid" or not DR.IsCaptain() then return nil end
 	local d = W.db and W.db.drive
 	local statsRides = type(d) == "table" and type(d.stats) == "table" and (tonumber(d.stats.rides) or 0) or 0
 	local logRides = type(d) == "table" and type(d.log) == "table" and type(d.log.rides) == "table" and #d.log.rides or 0

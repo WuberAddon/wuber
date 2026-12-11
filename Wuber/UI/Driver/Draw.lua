@@ -422,6 +422,8 @@ local function drawReady(v, y)
 	end
 	card.title:SetText(#bad > 0 and (raid and W.L["Ready to summon?"] or W.L["Ready to drive?"]) or W.L["Your first shift"])
 	card.title:SetTextColor(T.RGB(#bad > 0 and "red" or "white"))
+	T.Fit(card.title)
+	if card.border then card.border:SetColor(#bad > 0 and "red" or "line") end
 	local ly = 36
 	local function makeReadyFixPill(line)
 		local pill = T.Pill(line, W.L["Fix"], "primary", 104, 26)
