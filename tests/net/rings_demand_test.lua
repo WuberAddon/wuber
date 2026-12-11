@@ -1,7 +1,7 @@
 -- Tests of the demand side of the rings build (the brief "ring closure", the lead's step 2):
 --   a. with the switch on a closed window asks only favourites and seen drivers at a watched place, each at most every
 --      10 minutes; an open driver and an open window are as before; with the switch off nothing changes
---   b. a rider's subscription ends soon after her window closes (no list message to a closed window after 125 s)
+--   b. a rider's subscription ends soon after her window closes (no list message to a closed window after 150 s)
 --   c. with the budget full, ring work (here a staged change) leaves before answers to plain questions waiting in the
 --      outbox, and when the outbox is full an answer to a plain question is what is given up
 -- Helpers: tests/lib/rings.lua.
@@ -54,7 +54,7 @@ test("rings demand: with the switch on a closed window asks only favourites and 
 	ok(nOn <= 8, "a closed window costs a handful of questions in half an hour (" .. nOn .. ")")
 end)
 
-test("rings demand: a rider's subscription ends at most 125 s after her last renewal, so a closed window gets no list message after that", function()
+test("rings demand: a rider's subscription ends at most 150 s after her last renewal, so a closed window gets no list message after that", function()
 	local w = T.newWorld({ seed = 23 })
 	local d = R.driver(w, T.ANITA, { rewrite = R.onLists, spot = "Ratchet" })
 	d.W.Mod("Net.Rings").K.MIN_VER = d.W.VERSION
@@ -76,13 +76,13 @@ test("rings demand: a rider's subscription ends at most 125 s after her last ren
 	r.W.UI.Toggle(false)
 	local closedAt = w.time
 	o.W.Char().price = 7777 -- a change in the ring after the window closed
-	w:advance(140)
-	eq(RL.subscribed(r.W.Key(TESTCHAR)), false, "the subscription has ended 140 s after the window closed")
+	w:advance(165)
+	eq(RL.subscribed(r.W.Key(TESTCHAR)), false, "the subscription has ended 165 s after the window closed")
 	local late = 0
 	for _, e in ipairs(w.addonLog) do
-		if e.from == T.ANITA and e.chatType == "WHISPER" and e.target:find(TESTCHAR, 1, true) and kindOf(e) == "M" and e.at > closedAt + 125 then late = late + 1 end
+		if e.from == T.ANITA and e.chatType == "WHISPER" and e.target:find(TESTCHAR, 1, true) and kindOf(e) == "M" and e.at > closedAt + 150 then late = late + 1 end
 	end
-	eq(late, 0, "no list message to the closed window after 125 s")
+	eq(late, 0, "no list message to the closed window after 150 s")
 	T.clean(w)
 end)
 

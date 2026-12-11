@@ -500,7 +500,7 @@ test("rings list lighthouse: another place than my ring's is a K of first-hand d
 	T.clean(w)
 end)
 
-test("rings list lighthouse: subscriptions end after 125 s, and when the rider books or I stop driving", function()
+test("rings list lighthouse: subscriptions end after 150 s, and when the rider books or I stop driving", function()
 	local w = T.newWorld({ seed = 5 })
 	local c, RL = lighthouse(w)
 	ring(w, c, 3)
@@ -509,7 +509,7 @@ test("rings list lighthouse: subscriptions end after 125 s, and when the rider b
 	ask(w, c, rname(3), "", "l", "")
 	w:advance(5)
 	eq(RL.subscribers(), 3, "three subscribers")
-	-- 1 renews, 2 does not, 3 books elsewhere (125 s since the ring closure part; it was 250)
+	-- 1 renews, 2 does not, 3 books elsewhere (150 s since the ring closure part; it was 250)
 	w:advance(60)
 	ask(w, c, rname(1), "", "l", "")
 	w:inject(rname(3), "B~1", "WHISPER", c)
@@ -521,8 +521,8 @@ test("rings list lighthouse: subscriptions end after 125 s, and when the rider b
 	w:advance(4)
 	eq(#listsTo(w, c, rname(3), "c"), 0, "no push for the rider who booked")
 	eq(#listsTo(w, c, rname(1), "c"), renewed + 1, "a push for the one who renewed")
-	w:advance(65)
-	eq(RL.subscribers(), 1, "the one who did not renew: gone 125 s after her question")
+	w:advance(80)
+	eq(RL.subscribers(), 1, "the one who did not renew: gone 150 s after her question")
 	local ended = #listsTo(w, c, rname(2), "c")
 	member(w, c, dname(2), 9100)
 	member(w, c, dname(1), 9100)
@@ -1096,14 +1096,14 @@ test("rings list lighthouse: a rider asking over and over with stale codes gets 
 	ask(w, c, rname(2), SPOT, "s", "zz")
 	w:advance(6)
 	eq(#listsTo(w, c, rname(2), "s"), 0, "a second opinion right after a list: no answer")
-	-- a renewal inside the gap only refreshes: she lives 125 s from it (250 before the ring closure part)
+	-- a renewal inside the gap only refreshes: she lives 150 s from it (250 before the ring closure part)
 	ask(w, c, rname(3), "", "l", "")
 	w:advance(5)
 	ask(w, c, rname(3), "", "l", "")
-	w:advance(122)
-	ok(RL.subscribed(c.W.Key(rname(3))), "alive 122 s after the refreshing question")
+	w:advance(147)
+	ok(RL.subscribed(c.W.Key(rname(3))), "alive 147 s after the refreshing question")
 	w:advance(10)
-	ok(not RL.subscribed(c.W.Key(rname(3))), "gone 125 s after it")
+	ok(not RL.subscribed(c.W.Key(rname(3))), "gone 150 s after it")
 	T.clean(w)
 end)
 
@@ -1558,7 +1558,7 @@ test("rings list lighthouse: a renewal that spells the place another way refresh
 	ask(w, c, rname(1), "Orgrimmar", "l", "")
 	w:advance(5)
 	ask(w, c, rname(1), "orgrimmar!", "l", "") -- inside the gap: only a refresh
-	w:advance(122) -- 127 s after the first question, 122 after the refresh (the keep is 125 s since the ring closure part)
+	w:advance(147) -- 152 s after the first question, 147 after the refresh (the keep is 150 s since the ring closure part)
 	ok(RL.subscribed(c.W.Key(rname(1))), "still subscribed: the refresh counted")
 	eq(RL.subscribers(), 1, "one subscriber")
 	w:advance(10)
@@ -1816,5 +1816,39 @@ test("rings list lighthouse: a g row for a driver who moved away goes only to a 
 	w:advance(1.5)
 	w:advance(120)
 	for _, n in ipairs(rowNames(listsTo(w, c, last))) do ok(n ~= dname(30), "nothing about a driver she was never told about") end
+	T.clean(w)
+end)
+
+test("rings list lighthouse: a renewal 120 s and 132 s after the question still finds the subscription, and the rider gets the g for a member who closed in between", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	ring(w, c, 3)
+	ask(w, c, rname(1), "", "l", "")
+	local t0 = w.time
+	w:advance(8)
+	ok(#listsTo(w, c, rname(1), "f") >= 1, "a first list")
+	local function keepAlive(untilAt)
+		while w.time < untilAt do
+			member(w, c, dname(1), 6100) member(w, c, dname(2), 6200) member(w, c, dname(3), 6300)
+			w:advance(math.min(20, untilAt - w.time))
+		end
+	end
+	member(w, c, dname(2), 6200)
+	keepAlive(t0 + 120)
+	ask(w, c, rname(1), "", "l", "") -- renewed at 120 s (the rider renews every 100 to 110 s, then waits for the answer)
+	keepAlive(t0 + 120 + 128)
+	ok(RL.subscribed(c.W.Key(rname(1))), "still subscribed 128 s after the renewal at 120 s")
+	local closedAt = w.time
+	w:inject(dname(2), "X~1", "WHISPER", c) -- a member closes, after the old 125 s keep had run out
+	w:advance(4)
+	ask(w, c, rname(1), "", "l", "") -- the next renewal, 132 s after the last
+	w:advance(8)
+	local g = false
+	for _, l in ipairs(listsTo(w, c, rname(1))) do
+		if l.at >= closedAt then
+			for _, r in ipairs(l.m.rows) do if r.name == dname(2) and r.state == "g" then g = true end end
+		end
+	end
+	ok(g, "the rider is told the member closed")
 	T.clean(w)
 end)
