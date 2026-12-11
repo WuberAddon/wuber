@@ -47,7 +47,7 @@ local function setupCrew(beaClass, adv, extra)
 		all[#all + 1] = n
 	end
 	w:group(all)
-	w:advance(1)
+	w:advance(16)
 	ana.W.Drive.SetOpen(true)
 	w:advance(3)
 	return w, ana, bea, cal
@@ -83,7 +83,7 @@ test("helper_card: non-Warlock helper sees clicks and suggested share at shift e
 
 		local nice = findBtn(bea, "Nice")
 		ok(nice, "Nice close button is visible")
-		bea:click(nice)
+		bea:clickOn(nice)
 		w:advance(1)
 		eq(bea.W.Driver.SheetOpen(), false, "Nice button closes helper shift card")
 		T.clean(w)
@@ -99,18 +99,31 @@ test("helper_card: plural portal count and toast when helper is not on Drive tab
 	local toasts = {}
 	local realToast = bea.W.UI.Toast
 	bea.W.UI.Toast = function(text, kind, onClick)
-		toasts[#toasts + 1] = { text = tostring(text), kind = kind, onClick = onClick }
-		return realToast(text, kind, onClick)
+		local frame = realToast(text, kind, onClick)
+		toasts[#toasts + 1] = { text = tostring(text), kind = kind, frame = frame }
+		return frame
 	end
 
-	-- Bea stays on Home (not Drive tab)
+	-- Bea is on Home (not Drive tab)
+	bea.W.UI.Show()
+	w:advance(5)
 	ana.W.Drive.SetOpen(false)
 	w:advance(3)
 
 	eq(bea.W.Driver.SheetOpen(), false, "sheet not forced open off Drive tab")
 	ok(#toasts == 1 and toasts[1].text == "Shift closed: Suggested share: 1g 20s. Click for your summary.", "toast shown off Drive tab")
 
-	toasts[1].onClick()
+	local toastFrame = toasts[1].frame
+	if not toastFrame then
+		for _, obj in ipairs(bea.widgets or {}) do
+			if obj.message == toasts[1].text and obj:IsVisible() then
+				toastFrame = obj
+				break
+			end
+		end
+	end
+	ok(toastFrame, "toast frame is visible")
+	bea:clickOn(toastFrame)
 	w:advance(1)
 	eq(bea.W.Driver.SheetOpen(), true, "clicking toast opens helper shift card")
 	ok(hasText(bea, "2 portals clicked this shift"), "shows plural portal count")
@@ -144,5 +157,54 @@ test("helper_card: helper with zero clicks and zero share gets no card", functio
 	w:advance(3)
 
 	eq(bea.W.Driver.SheetOpen(), false, "helper with 0 clicks and 0 share gets no card")
+	T.clean(w)
+end)
+
+test("helper_card: clicks >= 1 with zero share shows 0c (never free)", function()
+	local w, ana, bea = setupCrew("MAGE", true)
+	bea.W.UI.ShowDrive("console")
+	w:advance(1)
+
+	ana.W.Drive.Do("CAST", "Dan Rider")
+	w:advance(1)
+	bea.W.Drive.Do("HELP", "Dan Rider")
+	w:advance(1)
+	ana.W.Drive.Do("END", "Dan Rider", 1)
+	w:advance(1)
+
+	ana.W.Drive.SetOpen(false)
+	w:advance(3)
+
+	eq(bea.W.Driver.SheetOpen(), true, "helper shift card opens with 1 click and 0 gold")
+	ok(hasText(bea, "Suggested share: 0c"), "shows 0c for zero share")
+	ok(not hasText(bea, "Suggested share: free"), "never shows free for zero share")
+	T.clean(w)
+end)
+
+test("helper_card: raid-mode end stays silent even with prior sell-shift tallies", function()
+	local w, ana, bea = setupCrew("MAGE", true)
+	bea.W.UI.ShowDrive("console")
+	w:advance(1)
+
+	doSummonAndPay(w, ana, bea, "Dan Rider", 20000)
+	ana.W.Drive.SetOpen(false)
+	w:advance(3)
+	eq(bea.W.Driver.SheetOpen(), true, "sell shift opens helper card")
+	local nice = findBtn(bea, "Nice")
+	ok(nice, "Nice button visible")
+	bea:clickOn(nice)
+	w:advance(1)
+	eq(bea.W.Driver.SheetOpen(), false, "closed sell shift card")
+
+	-- Captain switches to raid mode, opens raid summons, then stops raid and switches back to sell mode
+	ana.W.Drive.SetMode("raid")
+	ana.W.Drive.SetOpen(true)
+	w:advance(3)
+	eq(bea.W.Drive.IsOpen(), true, "helper sees raid open")
+	ana.W.Drive.SetOpen(false)
+	ana.W.Drive.SetMode("sell")
+	w:advance(3)
+
+	eq(bea.W.Driver.SheetOpen(), false, "raid-mode end never opens helper shift card")
 	T.clean(w)
 end)

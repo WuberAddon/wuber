@@ -520,25 +520,27 @@ function D.ShiftTimerText()
 	return nil
 end
 
-local wasOpen
+local wasOpen, wasSellOpen
 local function syncShiftEndsAt()
 	local c = Char()
 	if not c then return end
 	local openNow = IsOpen()
+	local raidNow = RaidMode()
+	local sellOpenNow = openNow and not raidNow
 	if openNow then
-		if wasOpen == false and not RaidMode() and D.Role() == "driver" then
+		if wasOpen == false and not raidNow and D.Role() == "driver" then
 			local mins = D.ShiftMinutes()
 			c.shiftEndsAt = mins > 0 and (nowWall() + mins * 60) or 0
 		end
 		wasOpen = true
 	else
-		local ended = wasOpen == true
 		c.shiftEndsAt = 0
 		wasOpen = false
-		if ended and not IsWarlock() and not RaidMode() and D.Role() == "helper" then
-			D.HelperShiftEnded()
-		end
 	end
+	if wasSellOpen == true and not sellOpenNow and not raidNow and not IsWarlock() and D.Role() == "helper" then
+		D.HelperShiftEnded()
+	end
+	wasSellOpen = sellOpenNow
 end
 
 W.Listen("SETTINGS", function(key)
@@ -564,6 +566,7 @@ end
 
 W.OnLogin(function()
 	wasOpen = IsOpen()
+	wasSellOpen = wasOpen and not RaidMode()
 	W.Every(1, function() W.Safe("shift timer", D.CheckShiftTimer) end)
 end)
 

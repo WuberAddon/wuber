@@ -1309,17 +1309,15 @@ local function applyConfig(mine, a, b, c3, d, e, f, g, h, i, j, k)
 	if mine then return end
 	local ch, opts = DR.char(), o()
 	local on = a == "1"
+	local crewOpenChanged
 	if DR.Role() == "driver" and ch.captain == "" and not DR.IsWarlock() then
 		-- a runner of my own (any class) never mirrors another window's open
 	elseif DR.Role() == "driver" then
-		if ch.drive ~= on then
-			ch.drive = on
-			W.Fire("SETTINGS", "drive")
-		end
+		if ch.drive ~= on then ch.drive = on W.Fire("SETTINGS", "drive") end
 	else
 		local was = DR.crewOpen == true
 		DR.crewOpen = on
-		if was ~= on then W.Fire("SETTINGS", "drive") end
+		crewOpenChanged = (was ~= on)
 	end
 	-- 2.1: the runner's stations (on/off), mode and raid summons
 	if g ~= nil or h ~= nil then
@@ -1335,17 +1333,18 @@ local function applyConfig(mine, a, b, c3, d, e, f, g, h, i, j, k)
 		-- the runner's raid message toggles (B's raidsum whisper, raidclick line)
 		if j == "0" or j == "1" then opts.raidsum = j == "1" end
 		if k == "0" or k == "1" then opts.raidclick = k == "1" end
+		local modeFired
 		if DR.crewMode ~= mode or DR.crewRaidRun ~= run then
 			DR.crewMode, DR.crewRaidRun = mode, run
 			-- (AUD-76) the runner stopped raid summons: its queue went with it, so a restart lists only the new run
-			if not (mode == "raid" and run) then
-				for rk in pairs(DR.raidRows or {}) do DR.raidRows[rk] = nil end
-			end
+			if not (mode == "raid" and run) then for rk in pairs(DR.raidRows or {}) do DR.raidRows[rk] = nil end end
 			W.Fire("DRIVE_MODE", mode)
 			W.Fire("DRIVE_RAID")
 			W.Fire("SETTINGS", "drive")
+			modeFired = true
 		end
-	end
+		if crewOpenChanged and not modeFired then W.Fire("SETTINGS", "drive") end
+	elseif crewOpenChanged then W.Fire("SETTINGS", "drive") end
 	-- (FAB-03) a crew member's own values are kept aside before the captain's replace them (Drive.Team puts them back)
 	if ch.captain ~= "" and DR.KeepOwnConfig then DR.KeepOwnConfig() end
 	local price = W.Int(b)
