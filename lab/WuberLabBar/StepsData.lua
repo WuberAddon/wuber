@@ -15,6 +15,7 @@ WuberLabBarSteps = {
 		-- [04c]
 		{ k = "h", t = "Your clicks" },
 		-- [05a]
+		{ k = "s", n = 51, t = "On a character that has clicked portals before: the Clickers tab says how many." },
 		-- [05b]
 		-- [05c]
 		-- [05d]
