@@ -23,6 +23,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 53, t = "Needs a driver with you as crew: after a shift the helper's card shows your clicks and the suggested share." },
 		-- [05d]
 		-- [05e]
+		{ k = "s", n = 55, t = "On a Warlock with 25 or more clicks that never drove: the Drive tab shows once, You know the job. Start your own service?" },
 		{ k = "h", t = "Driver medals" },
 		-- [06a]
 		-- [06b]

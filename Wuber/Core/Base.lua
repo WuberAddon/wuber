@@ -516,6 +516,7 @@ W.CHAR_DEFAULTS = {
 	raidCardDay = "",       -- 2.6.3 raid end card: server day ("%Y%m%d") the card last showed
 	forYouDismissed = {},   -- 2.6.3 05a: { ["kind:place"] = "YYYYMMDD" } hidden until next server day
 	pioneerRaceHidden = false, -- 2.6.4 04a: true once the driver clicks close on the Pioneer race line
+	ownServiceNudged = false, -- 2.6.4 05e: true once the 25-click Warlock nudge was shown and closed/accepted
 }
 
 local function fill(db, defaults)

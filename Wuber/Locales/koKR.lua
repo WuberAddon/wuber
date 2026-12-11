@@ -4186,6 +4186,9 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑�
 -- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
 
 
+-- TODO (2.6.4 05e, translated in 08t)
+-- L["You know the job. Start your own service?"] = "You know the job. Start your own service?"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"

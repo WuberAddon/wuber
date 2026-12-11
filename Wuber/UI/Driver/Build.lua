@@ -1089,9 +1089,44 @@ local WELCOME = W.LWords(function() return {
 	},
 } end)
 
+local function ownServiceNudgeShown()
+	if not IsWarlock() then return false end
+	local ch = Char()
+	if not ch or ch.ownServiceNudged == true then return false end
+	if IsOpen() or ch.drive == true or ch.wizard == true then return false end
+	if type(ch.rank) == "table" and (N(ch.rank.n) or 0) > 0 then return false end
+	local life = dr("Stats")
+	if type(life) == "table" and (N(life.rides) or 0) > 0 then return false end
+	local clicks = type(W.ClickTotal) == "function" and (N(call(W.ClickTotal)) or 0) or 0
+	return clicks >= 25
+end
+
 local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)
 	v:SetAllPoints(root)
+	v.nudge = T.Card(v, 328, 42, { colour = { 0.14, 0.12, 0.24, 0.95 }, radius = 12, border = "gold" })
+	v.nudge:SetPoint("TOP", v, "TOP", 0, -58)
+	v.nudge.close = T.RoundButton(v.nudge, "close", 20, "raised")
+	v.nudge.close:SetPoint("TOPRIGHT", v.nudge, "TOPRIGHT", -8, -8)
+	safeScript(v.nudge.close, "OnClick", function()
+		local ch = Char()
+		if ch then ch.ownServiceNudged = true end
+		if type(D.RefreshNow) == "function" then D.RefreshNow() end
+	end)
+	T.Tip(v.nudge.close, W.L["Close"], W.L["Close"])
+	v.nudge.showMe = T.Pill(v.nudge, W.L["Show me"], "primary", 84, 24)
+	v.nudge.showMe:SetPoint("RIGHT", v.nudge.close, "LEFT", -6, 0)
+	safeScript(v.nudge.showMe, "OnClick", function()
+		local ch = Char()
+		if ch then
+			ch.ownServiceNudged = true
+			ch.welcomed = false
+		end
+		if type(D.RefreshNow) == "function" then D.RefreshNow() end
+	end)
+	v.nudge.text = T.Para(v.nudge, "caption", "white", 190, "medium")
+	v.nudge.text:SetPoint("TOPLEFT", v.nudge, "TOPLEFT", 12, -8)
+	v.nudge:Hide()
 	v.art = T.Tex(v, "badge", "ARTWORK") -- (2.6.0) the whole logo (its wordmark reads at 132 px), not the small portal
 	v.art:SetSize(88, 88)
 	v.art:SetPoint("TOP", v, "TOP", 0, -28)
@@ -1151,12 +1186,32 @@ local function paintWelcome(v)
 	if v.skip then
 		v.skip:SetShown((not lock) or adv)
 	end
+	local nudge = lock and ownServiceNudgeShown() or false
+	if v.nudge then
+		if nudge then
+			local th = v.nudge.text:SetPara(W.L["You know the job. Start your own service?"]) or 14
+			v.nudge:SetHeight(math.max(40, 8 + th + 6))
+			v.nudge:Show()
+		else
+			v.nudge:Hide()
+		end
+	end
 	local w = lock and WELCOME.lock or WELCOME.other
-	if v.paintedFor == lock then return end
-	v.paintedFor = lock
+	if v.paintedFor == lock and v.paintedNudge == nudge then return end
+	v.paintedFor, v.paintedNudge = lock, nudge
+	local titleTop = 28 + 88 + 12
+	v.title:ClearAllPoints()
+	if nudge then
+		v.art:Hide()
+		titleTop = 58 + math.ceil(N(v.nudge:GetHeight()) or 42) + 4
+		v.title:SetPoint("TOP", v, "TOP", 0, -titleTop)
+	else
+		v.art:Show()
+		v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -12)
+	end
 	v.title:SetText(w.title)
 	local h = v.sub:SetPara(w.sub) or 40
-	local y = -(28 + 88 + 12 + 26 + 6 + h + 10)
+	local y = -(titleTop + 26 + 6 + h + 10)
 	for i, p in ipairs(v.points) do
 		p.icon:ClearAllPoints()
 		p.icon:SetPoint("TOPLEFT", v, "TOPLEFT", 36, y)
@@ -1176,7 +1231,7 @@ local function paintWelcome(v)
 	ny = ny - ((l3:SetPara(W.L["A price"]) or 12) + 3)
 	v.need:SetHeight(-ny + 6)
 	v.need:ClearAllPoints()
-	v.need:SetPoint("TOPLEFT", v, "TOPLEFT", 28, y - 4)
+	v.need:SetPoint("TOPLEFT", v, "TOPLEFT", 28, nudge and (y + 2) or (y - 4))
 	v.skip:SetLabel(lock and W.L["Just open the console"] or W.L["Just help a friend's summons"])
 end
 
