@@ -1,28 +1,32 @@
-<!--meta {"path":"privacy/helper/","title":"The Wuber Helper: what it reads, sends and keeps","description":"What the optional Wuber Helper reads on your PC, the four things it sends, what the list keeps on Cloudflare, and five ways to leave.","crumb":"Wuber Helper","crumbs":[["Privacy","privacy/"]],"schema":[]}-->
+<!--meta {"path":"privacy/helper/","title":"The Wuber Helper: what it reads, sends and keeps","description":"What the optional Wuber Helper reads on your PC, the five things it sends, what the list keeps on Cloudflare, and five ways to leave.","crumb":"Wuber Helper","crumbs":[["Privacy","privacy/"]],"schema":[]}-->
 <header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Privacy · Wuber Helper</p><h1>The Wuber Helper: what it reads, sends and keeps</h1><p class="lede">The Wuber Helper is a separate, optional program you choose to install. The Wuber addon itself still has no server and sends nothing outside the game.</p></div></header>
 <div class="wrap narrow prose">
 <h2 id="reads">What it reads</h2>
 <p>The Helper reads only Wuber's saved-variables file on your PC. It reads that file as plain text and never runs it.</p>
-<p>From that file it takes only your characters' names, their "List me" switches, your realm type, and the drivers your Wuber heard. It never reads the game's memory, screen or network.</p>
+<p>From that file it takes only your characters' names, their "List me" switches, your realm type, the drivers your Wuber heard, and any feedback you typed in Wuber. It never reads the game's memory, screen or network.</p>
 
 <h2 id="sends">What it sends</h2>
-<p>When your saved file changes, the Helper sends four things only:</p>
+<p>When your saved file changes, the Helper sends five things only:</p>
 <ul>
 <li>Your ticked characters: each character's name, realm type, faction and role.</li>
 <li>Your unticked characters: each unticked character's name, realm type and faction, only so the list can take them off (until the service confirms they are off).</li>
 <li>Drivers your Wuber heard who are already on the list: their name and when they were last heard open. Sightings of players who are not on the list are discarded on your PC before anything leaves.</li>
 <li>A random install number made once at install, so the service can tell one install from another, limit floods and remove every name that install added.</li>
+<li>Feedback you send from inside the game, only when you press Send in Wuber's "Send feedback" box: your words, your Wuber version, when you wrote it, a message number and your install number. It goes after you log out or <code>/reload</code>. Nothing is sent while the Helper is paused.</li>
 </ul>
 
 <h2 id="never">Never sent</h2>
 <p>Gold and earnings, rides, prices, chat, customer notes, block lists, favourites, hidden drivers, your account name, players who are not on the list, and anything from another addon never leave your PC.</p>
+
+<h2 id="feedback">Your feedback</h2>
+<p>Your words and your Wuber version are posted to a private Discord channel that only the maintainer reads. The list service does not keep a copy. The message stays in that channel, under <a href="https://discord.com/privacy" rel="noopener">Discord's privacy policy</a>, until the maintainer deletes it. No character name is added, so include one only if you want us to know it. To have a message removed, ask on <a href="{{discord}}" rel="noopener">Discord</a>.</p>
 
 <h2 id="public">What anyone can see</h2>
 <p>The 16 list files (one per realm type and faction) are public. Anyone can read them: they hold each listed character's name, role, when they were last heard open, and their place.</p>
 
 <h2 id="keeps">What the service keeps privately</h2>
 <p>Privately, the service keeps the day each name was last confirmed, your install number scrambled with a salted SHA-256 hash (never the number itself, plus daily send and sighting counts cleared after the day ends), and removals (name, realm type, when, and why).</p>
-<p>No e-mail, no account, no password and no network address are kept in the service database or logs (the website form's rate limit uses only an in-memory salted hash). The host keeps its usual short technical logs.</p>
+<p>No e-mail, no account, no password and no network address are kept in the service database or logs (the rate limits for the website form and for feedback use only an in-memory salted hash). The host keeps its usual short technical logs.</p>
 
 <h2 id="timing">How long a change takes</h2>
 <p>The next list is built within 15 minutes, and copies may be cached for up to 5 minutes more (about 20 minutes in all). Other PCs drop removed names at their next login or <code>/reload</code>.</p>

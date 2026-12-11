@@ -22,6 +22,7 @@ WuberLabBarSteps = {
 		-- [05c]
 		{ k = "s", n = 53, t = "Needs a driver with you as crew: after a shift the helper's card shows your clicks and the suggested share." },
 		-- [05d]
+		{ k = "s", n = 54, t = "Press I can click; when a second account asks for clickers, one toast offers Click to help." },
 		-- [05e]
 		{ k = "h", t = "Driver medals" },
 		-- [06a]
@@ -29,6 +30,7 @@ WuberLabBarSteps = {
 		-- [06c]
 		{ k = "h", t = "Your realm type" },
 		-- [07]
+		{ k = "s", n = 71, t = "Open Settings: the Realm type row shows the realm type Wuber uses for this character. Only if it says Not known: choose yours, and the Ride tab lists drivers from your own world." },
 		{ k = "h", t = "Your Wuber Helper" },
 		-- [07h]
 		{ k = "h", t = "End" },
