@@ -4436,4 +4436,7 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑�
 
 
 
+L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "새 운전수는 첫 근무를 5단계로 보고, 운전 메달 10종, 도운 승객 수, 개척자 진행도, 설정의 서버 유형 기억 기능이 추가됩니다."
+L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "포털 클릭커는 클릭 횟수, 근무 요약 카드, 클릭커 요청 알림, 포털 사이 대기 선택을 받고, 승객은 열린 운전수를 더 빨리 봅니다."
+L["Restart the game completely after updating (new files were added)."] = "업데이트 후 게임을 완전히 재시작하세요(새 파일이 추가되었습니다)."
 end

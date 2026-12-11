@@ -4436,4 +4436,7 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认�
 
 
 
+L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "新司机可按五步完成首次出车，并新增十枚驾驶奖章、已帮助乘客数、拓荒者进度及设置中的服务器类型记忆。"
+L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "点门助手可查看点击次数、班次总结卡、求助提示及传送门间停留选项，乘客也能更快看到在线司机。"
+L["Restart the game completely after updating (new files were added)."] = "更新后请完全重启游戏（新增了文件）。"
 end

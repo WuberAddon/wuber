@@ -4441,4 +4441,7 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "¿Con
 
 
 
+L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "Los conductores nuevos ven su primer turno en cinco pasos, más diez medallas de conducción, pasajeros ayudados, progreso de Pionero y el tipo de reino recordado en Ajustes."
+L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Los ayudantes de portal ven su conteo de clics, tarjeta de fin de turno, avisos de clic y una opción Quedarse entre portales, mientras los pasajeros ven conductores antes."
+L["Restart the game completely after updating (new files were added)."] = "Reinicia el juego por completo tras actualizar (se añadieron archivos nuevos)."
 end

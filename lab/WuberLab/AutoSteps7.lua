@@ -2262,4 +2262,68 @@ do
 			end
 			return out
 		end })
+
+	-- a_264_checks: local-only 2.6.4 checks (04 pioneer wiring, 05a clickers tab, 06a driving trophy shelf, 07 realm type)
+	screen({ id = "a_264_checks", side = "settings",
+		title = "2.6.4 local checks: Realm type, Pioneer wiring, Clickers tab, Driving Trophy shelf",
+		run = function(W)
+			return P.settings(W, function() return true end)
+		end,
+		post = function(W)
+			local d = data()
+			d.s264 = {}
+			local r = d.s264
+			local UI, DR = W.UI, W.Drive
+			guarded(r, "realm07", function()
+				local rt = fn(W, "RealmType") and W.RealmType() or nil
+				r.realm07 = { ok = type(rt) == "string" and rt ~= "", val = rt }
+			end)
+			guarded(r, "pioneer04", function()
+				local ri = DR and fn(DR, "RankInfo") and DR.RankInfo() or nil
+				r.pioneer04 = {
+					ok = type(ri) == "table" and type(W.PIONEERS) == "table" and type(W.PIONEER_LEFT) == "number",
+				}
+			end)
+			guarded(r, "clickers05a", function()
+				if fn(UI, "CloseSettings") then UI.CloseSettings(true) end
+				if fn(UI, "Show") then UI.Show("clickers") end
+				local win = uiState(W) and uiState(W).win
+				local texts = win and visibleTexts(win) or {}
+				if fn(UI, "Show") then UI.Show("settings") end
+				r.clickers05a = { ok = #texts > 0 }
+			end)
+			guarded(r, "shelf06a", function()
+				local Shelf = modOf(W, "UI.Shelf")
+				local ok = false
+				if Shelf and fn(Shelf, "Open") then
+					Shelf.Open("driving")
+					ok = true
+					if fn(Shelf, "Hide") then Shelf.Hide() end
+				end
+				r.shelf06a = { ok = ok }
+			end)
+			return true
+		end,
+		verify = function()
+			local r = data().s264
+			if not r then return "skip", "2.6.4 local checks did not set up" end
+			local out = {}
+			local function checkRow(key, name, step)
+				local v = r[key]
+				if type(v) ~= "table" then
+					out[#out + 1] = result(name, "skip", "did not run", step)
+				elseif v.broke then
+					out[#out + 1] = result(name, "look", "check broke: " .. v.broke, step)
+				elseif v.ok then
+					out[#out + 1] = result(name, "pass", "proved locally", step)
+				else
+					out[#out + 1] = result(name, "look", "check returned false", step)
+				end
+			end
+			checkRow("realm07", "2.6.4 Realm type", "264-07")
+			checkRow("pioneer04", "2.6.4 Pioneer wiring", "264-04")
+			checkRow("clickers05a", "2.6.4 Clickers tab", "264-05a")
+			checkRow("shelf06a", "2.6.4 Driving Trophy shelf", "264-06a")
+			return out
+		end })
 end
