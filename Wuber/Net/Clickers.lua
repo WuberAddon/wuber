@@ -381,9 +381,11 @@ local function heardAsk(addr, name, key, f)
 	local need = netInt(f[4], 1, 2, nil)
 	local mins = netInt(f[6], 1, 30, 30)
 	if where == "" or not need then return end
+	local was = asks.rows[key] ~= nil
 	if put(asks, key, { name = name, addr = addr, place = where, mapID = netInt(f[3], 0, 999999, 0) or 0, need = need,
 		untilAt = now() + math.min(CL.ROW_KEEP, mins * 60), split = readSplit(f[7]) }) then
 		W.Fire("CLICKERS", "board")
+		if not was then W.Fire("CLICKERS", "ask_heard", key, name) end
 	end
 end
 

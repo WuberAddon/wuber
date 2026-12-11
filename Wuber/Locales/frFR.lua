@@ -4171,6 +4171,10 @@ L["Tell a Warlock"] = "Prévenir un démoniste"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Publie une ligne dans le chat de guilde ou de groupe pour demander si quelqu'un connaît un démoniste qui veut conduire."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous connaissez un démoniste ? Wuber cherche des chauffeurs d'invocation sur ce royaume."
 
+-- [05d] TODO: translate (08t)
+-- L["%s needs a clicker."] = "%s needs a clicker."
+-- L["Click for her"] = "Click for her"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
