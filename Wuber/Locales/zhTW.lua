@@ -4335,4 +4335,18 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "認�
 
 
 
+-- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
+-- L["Realm type"] = "Realm type"
+-- L["realm server region eu us pve pvp rp rppvp hardcore"] = "realm server region eu us pve pvp rp rppvp hardcore"
+-- L["Not known"] = "Not known"
+-- L["EU"] = "EU"
+-- L["US"] = "US"
+-- L["PvE"] = "PvE"
+-- L["PvP"] = "PvP"
+-- L["RP"] = "RP"
+-- L["RP-PvP"] = "RP-PvP"
+-- L["Hardcore"] = "Hardcore"
+-- L["%s · Set by you."] = "%s · Set by you."
+-- L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."
+
 end

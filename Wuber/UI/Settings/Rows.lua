@@ -118,6 +118,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Reduce motion"]] = W.L["animations slide sliding still calm fade accessibility"], -- design 2
 	[W.L["Sounds"]] = W.L["sound volume audio noise chime ping alert mute quiet"],
 	[W.L["Advanced mode"]] = W.L["simple advanced extra tools all settings"],
+	[W.L["Realm type"]] = W.L["realm server region eu us pve pvp rp rppvp hardcore"],
 	[W.L["Theme"]] = W.L["theme colour color dark light daylight night classic fel ember warm contrast parchment paper ocean teal blue rose pink plum look appearance skin"],
 	[W.L["Window size"]] = W.L["scale size bigger smaller zoom position move reset middle centre center"],
 	[W.L["Wide pages"]] = W.L["fold unfold wide narrow two pane reset per page"],

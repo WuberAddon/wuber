@@ -4,7 +4,7 @@
 --   defaults and W.InitDB / W.Char.
 -- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
 --   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.MIN_PRICE,
---   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.OnFounderRuleset, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
+--   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.SetRuleset, W.RulesetChosen, W.OnFounderRuleset, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PioneerKind, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced
 -- Internals: (none)
@@ -180,10 +180,22 @@ end
 local RULESETS = { ["EU-PvE"] = true, ["EU-PvP"] = true, ["EU-RP"] = true, ["EU-RPPvP"] = true, ["EU-HC"] = true,
 	["US-PvE"] = true, ["US-PvP"] = true, ["US-RP"] = true, ["US-RPPvP"] = true, ["US-HC"] = true }
 
+local pCache = nil
+
 -- This client's ruleset ("EU-PvE"), or nil when the realm name doesn't say. A ruleset the game
--- names is remembered for this character (W.db.chars[W.myKey].ruleset); only while the game
--- names no realm at all (build 71037 gives nil) is that memory used. A named realm always wins.
-function W.Ruleset()
+-- names is remembered for this character (W.db.chars[W.myKey].ruleset) and per server id
+-- (W.db.serverRuleset[id]); only while the game names no realm at all (build 71037 gives nil) is
+-- that memory used. A named realm always wins.
+local function playerServerId()
+	local unitGuid = rawget(_G, "UnitGUID")
+	if type(unitGuid) ~= "function" then return nil end
+	local ok, g = pcall(unitGuid, "player")
+	g = ok and W.Str(g) or nil
+	local id = g and g:match("^Player%-(%d+)%-%x+$")
+	return id and tonumber(id) or nil
+end
+
+local function namedRuleset()
 	local r, n
 	if type(GetRealmName) == "function" then
 		local ok, v = pcall(GetRealmName)
@@ -202,9 +214,15 @@ function W.Ruleset()
 		local u = ok and W.Str(v) or nil
 		rs = W.RulesetOf(u)
 	end
+	return rs, r, n
+end
+
+function W.Ruleset()
+	local rs, r, n = namedRuleset()
 	local db, me = W.db, W.myKey
 	local chars = type(db) == "table" and type(db.chars) == "table" and type(me) == "string" and me ~= "?" and me ~= ""
 		and db.chars or nil
+	local id = playerServerId()
 	if rs then
 		if chars and RULESETS[rs] then
 			local c = chars[me]
@@ -213,29 +231,96 @@ function W.Ruleset()
 				chars[me] = c
 			end
 			if c.ruleset ~= rs then c.ruleset = rs end
+			if c.rulesetChosen then c.rulesetChosen = nil end
+		end
+		if id and type(db) == "table" and RULESETS[rs] then
+			if type(db.serverRuleset) ~= "table" then db.serverRuleset = {} end
+			if db.serverRuleset[id] ~= rs then db.serverRuleset[id] = rs end
+			if type(db.serverRulesetChosen) == "table" and db.serverRulesetChosen[id] then db.serverRulesetChosen[id] = nil end
 		end
 		return rs
 	end
 	if (r and r ~= "") or (n and n ~= "") or not chars then return nil end -- named: the name decides
 	local c = chars[me]
 	local m = type(c) == "table" and c.ruleset or nil
-	if type(m) == "string" and RULESETS[m] then return m end
-	-- nothing named, nothing remembered: the player's GUID still names its server
-	local unitGuid = rawget(_G, "UnitGUID")
-	if type(unitGuid) == "function" then
-		local ok, g = pcall(unitGuid, "player")
-		g = ok and W.Str(g) or nil
-		local id = g and g:match("^Player%-(%d+)%-%x+$")
-		if id and W.FOUNDER_SERVERS[tonumber(id)] then
+	if type(m) == "string" and RULESETS[m] then
+		if id then
+			if type(db.serverRuleset) ~= "table" then db.serverRuleset = {} end
+			if db.serverRuleset[id] ~= m then db.serverRuleset[id] = m end
+		end
+		return m
+	end
+	-- nothing named, nothing remembered on this character: check account-wide server memory, then founders' list
+	if id then
+		local sr = type(db.serverRuleset) == "table" and db.serverRuleset[id] or nil
+		if type(sr) == "string" and RULESETS[sr] then
+			if type(c) ~= "table" then
+				c = {}
+				chars[me] = c
+			end
+			c.ruleset = sr
+			if type(db.serverRulesetChosen) == "table" and db.serverRulesetChosen[id] then c.rulesetChosen = true end
+			return sr
+		end
+		if W.FOUNDER_SERVERS[id] then
 			if type(c) ~= "table" then
 				c = {}
 				chars[me] = c
 			end
 			c.ruleset = W.FOUNDER_RULESET
+			if type(db.serverRuleset) ~= "table" then db.serverRuleset = {} end
+			db.serverRuleset[id] = W.FOUNDER_RULESET
 			return W.FOUNDER_RULESET
 		end
 	end
 	return nil
+end
+
+function W.SetRuleset(rs)
+	if type(rs) ~= "string" or RULESETS[rs] ~= true then return false end
+	local db = W.db or (W.InitDB and W.InitDB())
+	if type(db) ~= "table" then return false end
+	local me = W.myKey
+	if type(db.chars) == "table" and type(me) == "string" and me ~= "?" and me ~= "" then
+		local c = db.chars[me]
+		if type(c) ~= "table" then
+			c = {}
+			db.chars[me] = c
+		end
+		c.ruleset = rs
+		c.rulesetChosen = true
+	end
+	local id = playerServerId()
+	if id then
+		if type(db.serverRuleset) ~= "table" then db.serverRuleset = {} end
+		db.serverRuleset[id] = rs
+		if type(db.serverRulesetChosen) ~= "table" then db.serverRulesetChosen = {} end
+		db.serverRulesetChosen[id] = true
+	end
+	pCache = nil
+	if W.Fire then
+		W.Fire("SETTINGS", "ruleset")
+		W.Fire("DRIVERS")
+	end
+	if type(W.Ping) == "function" then
+		if W.Safe then W.Safe("ping", W.Ping) else pcall(W.Ping) end
+	end
+	if W.Emblem and type(W.Emblem.Sweep) == "function" and W.Safe then W.Safe("emblem", W.Emblem.Sweep) end
+	return true
+end
+
+function W.RulesetChosen()
+	local rs = namedRuleset()
+	if rs then return false end
+	local db, me = W.db, W.myKey
+	if type(db) ~= "table" then return false end
+	if type(db.chars) == "table" and type(me) == "string" and me ~= "?" and me ~= "" then
+		local c = db.chars[me]
+		if type(c) == "table" and c.rulesetChosen == true then return true end
+	end
+	local id = playerServerId()
+	if id and type(db.serverRulesetChosen) == "table" and db.serverRulesetChosen[id] == true then return true end
+	return false
 end
 
 -- Whether this client may whisper the founders (it plays on their ruleset).
@@ -295,8 +380,6 @@ end
 -- (W.Ruleset() nil) does the player's own character count on any list. Empty lists:
 -- nothing shows anywhere. The founders' look (W.IsCreator) is separate and wins where both apply.
 W.PIONEERS = { riders = {}, drivers = {} }
-
-local pCache = nil
 
 local function pioneerCache()
 	local P = W.PIONEERS
@@ -472,6 +555,8 @@ W.DEFAULTS = {
 	advertAt = nil,         -- time() of our last advert (at most one per W.ADVERT_GAP)
 	directory = {},         -- founder clients: drivers confirmed directly, [key] = { name, lastSeen, dest, ruleset }
 	ruleset = nil,          -- the ruleset at the last login (tools/build-seeds.js reads it)
+	serverRuleset = {},     -- 2.6.4: [serverId] = ruleset (account-wide; only values in RULESETS)
+	serverRulesetChosen = {}, -- 2.6.4: [serverId] = true when set by the player via W.SetRuleset
 	openMapHint = false,    -- true once Home showed the "Get OpenMap" hint (shown once, never with OpenMap)
 	tipsOn = true,          -- login tips (UI.Tips): one tip card on the first open after a login
 	tipsSeen = {},          -- the login tips already shown: tipsSeen[id] = true
@@ -573,7 +658,7 @@ function W.InitDB()
 	local db = WuberDB
 	local had = next(db) ~= nil -- saved data from before this load
 	fill(db, W.DEFAULTS)
-	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen" }) do
+	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "serverRuleset", "serverRulesetChosen" }) do
 		if type(db[k]) ~= "table" then db[k] = {} end
 	end
 	if type(db.advertOnline) ~= "boolean" then db.advertOnline = true end

@@ -2519,6 +2519,24 @@ end
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 
+-- (2.6.4 07) Realm type row in Settings > This window: Not known with picker open, and chosen by player
+screen({ id = "settings_realm_type_unknown", side = "settings", unfold = true,
+	title = "Settings: This window, Realm type Not known with picker open",
+	need = gate("SetRuleset (2.6.4 step 07)", function(W) return type(W.SetRuleset) == "function" end),
+	run = function(w)
+		w.UI.OpenSettings("window")
+		local st = w.UI.settings
+		if not (st and st.controls and st.controls.realmTypeBtn) then return "no realmTypeBtn" end
+		return true
+	end })
+screen({ id = "settings_realm_type_chosen", side = "settings", unfold = true,
+	title = "Settings: This window, Realm type set by player (US RP-PvP)",
+	need = gate("SetRuleset (2.6.4 step 07)", function(W) return type(W.SetRuleset) == "function" end),
+	run = function(w)
+		w.UI.OpenSettings("window")
+		return true
+	end })
+
 -- (round 47 lead) NEW ROWS GO ABOVE THIS LINE. (round 46 lead) LAST on purpose: this scene leaves a ride under way, and a scene
 -- after it that needs none (the tip card) would be skipped.
 -- (REV-r30-1) the pay card after a part payment, the longest realistic small line: 12g 34s 56c fare, 6g 17s 28c paid, a tip, a
