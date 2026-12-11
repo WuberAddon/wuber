@@ -5941,6 +5941,7 @@ function World:addClient(name, opts)
 	opts = opts or {}
 	local p = self:player(name) or self:addBot(name, { spot = opts.spot, money = opts.money, class = opts.class or "WARLOCK", shards = opts.shards or 10,
 		faction = opts.faction })
+	p.online = true
 	if opts.spot then self:placePlayer(p, opts.spot) end
 	if opts.money then p.money = opts.money end
 	p.class = opts.class or p.class or "WARLOCK"
@@ -7785,6 +7786,7 @@ function World:logout(client)
 	end
 	self.savedOf[p.name] = saved
 	self:closeClient(client, true)
+	if p.trade then self:tradeCancel(p) end
 	return saved
 end
 

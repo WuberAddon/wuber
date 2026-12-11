@@ -824,7 +824,7 @@ function L.RestartMark()
 	local d, me = L.db, L.me
 	if not (d and me) then return nil end
 	if type(d.restart) ~= "table" then d.restart = {} end
-	local busy = L.photo or L.pretend
+	local busy = L.photo or L.pretend or L.pretendCount
 	local m = { token = ("%x%04d"):format(math.floor(L.Epoch()), math.random(0, 9999)), at = L.Epoch(),
 		wuber = not busy and wuberPrint(rawget(_G, "WuberDB")) or nil }
 	d.restart[me] = m
