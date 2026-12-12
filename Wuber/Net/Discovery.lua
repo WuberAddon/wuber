@@ -3,7 +3,7 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST,
---   NETK.{KEEP_ASK,KEEP_LOOK,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
+--   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
 -- Internals: capLeft, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
 -- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
@@ -51,7 +51,9 @@ NETK.REJOIN_GAP = 300      -- channel rejoin is attempted at most once per this 
 NETK.Q_GAP = 45            -- one whispered Q per driver per this (see qGap)
 NETK.Q_CAP = 16            -- whispered Qs in any 60 s
 NETK.OFFLINE_FOR = 300     -- "No player named": no Q to them for 5 min
-NETK.OFFLINE_FOUNDER = 1800 -- ... 30 min for a founder (usually not logged in)
+NETK.OFFLINE_FOUNDER = 1800 -- ... 30 min for a founder (usually not logged in), and for anybody whose name bounces a second time in a row
+NETK.OFFLINE_AGAIN = 3600  -- ... an hour from the third bounce in a row on (a founder: from the second). A whisper from them ends the row.
+NETK.BOUNCE_KEEP = 14400   -- a row of bounces (fb.bounced) is forgotten this long after its last one
 NETK.KNOWN_MAX = 40        -- known drivers (confirmed) asked at most
 NETK.SEEDS_KNOWN = 8       -- starter-list seeds kept at most in KnownDrivers
 NETK.SEEDS_PER_ROUND = 2   -- starter-list seeds asked at most in one whisper round

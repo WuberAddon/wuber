@@ -12,7 +12,8 @@
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
---   onJoined (set by Net.Beacons); accessor resetJoinTry
+--   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome:
+--   refused sends in a row -> leave and join again, NETK.{LOST_AFTER,LOST_WAITS}; counters W.net.chanRefused, W.net.chanRejoins)
 -- Uses: (none)
 -- Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank, Drive.ScrollHop (their `heard`, for kinds G, V, W, L, J), Net.Outreach
 --   (W.ChannelBase: the game's channel names in every language)
@@ -472,10 +473,6 @@ local fb = {
 W.fallback = fb -- read by the tests and /wuber status
 
 NETK.NOT_FOUND_WINDOW = 10 -- "No player named" this soon after our whisper to them is ours
--- How long a name is left alone after our whisper to it bounced: the first time, the second in a row, every later one
--- (a founder or a starter name starts at the second step: often not on). Any whisper from that player ends it (Net.Inbox).
-NETK.OFFLINE_STEPS = { 300, 1800, 3600 }
-NETK.BOUNCE_KEEP = 14400 -- a row of bounces is forgotten this long after its last one
 NETK.SEEN_MAX = 60          -- drivers kept in W.db.seenDrivers (was 30)
 NETK.SEEN_KEEP = 14 * 86400 -- ... for this long after they were last heard (time())
 NETK.HOUR_LOG_DAYS = 35     -- days kept in W.db.hourLog
