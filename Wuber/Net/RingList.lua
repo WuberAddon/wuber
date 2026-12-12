@@ -1972,6 +1972,6 @@ function Mod.stats()
 	local s = S.stats
 	return { lists = { f = s.f, c = s.c, s = s.s, d = s.d }, sent = s.f + s.c + s.s + s.d, packed = s.z, rows = s.rows,
 		subscribers = S.nSubs, provisional = S.nProv, malformed = s.malformed, ignored = s.ignored, pulled = s.pulled,
-		tables = s.tables, hints = s.hints, hintsHeard = s.hintsHeard, closedTold = (function() local n = 0 for _ in pairs(S.closed) do n = n + 1 end return n end)(),
+		tables = s.tables, hints = s.hints, hintsHeard = s.hintsHeard, lastError = S.lastError, closedTold = (function() local n = 0 for _ in pairs(S.closed) do n = n + 1 end return n end)(),
 		errors = s.errors, codes = { msgs = s.i, items = s.items, full = s.ifull, resets = s.resets, held = s.held, kept = S.nKept } }
 end

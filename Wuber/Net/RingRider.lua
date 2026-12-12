@@ -3,10 +3,12 @@
 --   in a whisper round (seen names in a fresh random order, founders and built-in names last), the back-off after rounds
 --   that nobody answers, and the short random wait before the first question when the window opens. Section B (both
 --   switches): one lighthouse for the place the rider wants, its list kept by a renewal each minute, a second opinion from
---   another driver, and the rows she is told, which sit in W.drivers and look like any other row.
+--   another driver, and the rows she is told, which sit in W.drivers and look like any other row. Section C (2.6.5, ask in
+--   turn): with the packed list and Net.RingList K.TURN_ON on, the rider asks one open driver for her table at a time instead
+--   of keeping a home (its own header, below, has the rules).
 --   Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off; section B also W.RINGS_LISTS_ON) and does
 --   nothing at load but define functions and its constants table.
--- API: Mod.on, Mod.tier, Mod.hold, Mod.stats, Mod.reset; section B: Mod.listsOn, Mod.want, Mod.home, Mod.told; for the
+-- API: Mod.on, Mod.tier, Mod.hold, Mod.stats, Mod.reset; section C: Mod.turnOn, Mod.turnStats; section B: Mod.listsOn, Mod.want, Mod.home, Mod.told; for the
 --   hooks and Net.RingList: Mod.tick, Mod.skip, Mod.ttl, Mod.firstHand, Mod.heardM
 -- Internals: K (the constants table), S (section A state), L (section B state), judge, track; section B: pickHome, ask,
 --   advanceHome, loseHome, failHome, addTold, applyRows, secondOpinion, expireTold, step
@@ -117,6 +119,8 @@ local K = {
 	TABLE_ROWS = 12,               -- rows read from one table
 	HINT_FRESH = 600,              -- the name a table question carries: an open driver I heard myself this recently
 	BURST_TURN = 12,               -- the old window-opening burst (every known driver) waits this long for a first table
+	UNKNOWN_PER_ROUND = 2,         -- names of unknown version (my saved list) a window-open round still asks while turns run ...
+	UNKNOWN_GAP = 300,             -- ... each at most once in this long (an older driver no table names is found this way)
 }
 Mod.K = K
 
@@ -1391,7 +1395,10 @@ local function turnStep(t)
 				-- her whisper bounced: a told row was a driver who is not there; each who gave her as heard first-hand gets a strike
 				a.done = true
 				TT.st.bounced = TT.st.bounced + 1
-				for v in pairs(a.tellers or {}) do trust("checked", v, key, false) end
+				for v in pairs(a.tellers or {}) do
+					trust("checked", v, key, false)
+					TT.ban[v .. "|" .. key] = t + K.SOLE_BAN -- (and her row is not taken from that teller again for a while)
+				end
 				failover(t, key)
 			elseif sent and t - sent >= K.FAILOVER then
 				a.done = true
@@ -1471,6 +1478,7 @@ local function applyTurnRow(row, from, place, t, me)
 	end
 	local ban = TT.ban[from .. "|" .. key]
 	if ban and t < ban then L.st.refused = L.st.refused + 1 return end
+	if base().away(key, t) then L.st.refused = L.st.refused + 1 return end -- (her name bounced lately: no row on anybody's word)
 	if toldCount() >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return end
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return end
 	W.drivers[key] = buildRow(row, place, from, t)
@@ -1770,7 +1778,14 @@ function Mod.skip(e, scope, force)
 		if d and (d.told or updated(e.key, d)) then return true end
 		if e.fav or e.unconfirmed or L.old[e.key] then return false end
 		if d and not d.told then return false end -- (a driver of an older version: her own schedule)
-		return true
+		-- a name of my saved list whose version I do not know yet (she may be an older driver no updated driver holds, whom no
+		-- table will ever name): K.UNKNOWN_PER_ROUND of them a round, each at most once in K.UNKNOWN_GAP
+		local t, q = now(), base().fb.qAt[e.key]
+		if q and t - q < K.UNKNOWN_GAP then return true end
+		if S.unknownAt ~= t then S.unknownAt, S.unknownN = t, 0 end
+		if S.unknownN >= K.UNKNOWN_PER_ROUND then return true end
+		S.unknownN = S.unknownN + 1
+		return false
 	end
 	local h = L.home
 	if not h or h.state ~= "home" then return false end

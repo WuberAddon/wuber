@@ -1,0 +1,417 @@
+-- Tests for 2.6.5 "all for one, and one for all": a rider with the window open asks ONE open driver for her table at a time,
+-- a different one each time, and hears every open driver from it (Net.RingRider section C, Net.RingList tableAnswer and
+-- hintAsk); every question says its version in field 7 (Net.Beacons qArgs), fields 4 to 6 of a plain question stay empty.
+-- What these pin:
+--   * the turn: about one table question per K.POLL seconds, never twice in a row to the same driver, rotating; the window's
+--     opening lists the first driver within 10 s and every open driver within 30 s (the speed bar's S1 and S2);
+--   * every question the rider sends carries her version in field 7, and a plain one keeps fields 4 to 6 empty (a 2.6.4
+--     driver reads field 5 as "a list question");
+--   * drivers of older versions are asked the old way (plain questions on the rounds' schedule), never with a table question
+--     once their version is known, and an updated driver is still asked in turn beside them;
+--   * the driver answers each asker in the form it reads: a 2.6.3 asker gets her row and names, a 2.6.4 list asker an M and
+--     a subscription, a versioned plain asker her row and no names, a versioned list asker a packed table and no subscription;
+--   * one name upward: two drivers who never met know each other after a rider's question named one to the other;
+--   * a table cannot hide or invent a driver for long: "gone" never removes a driver the rider heard herself, and a row only
+--     one driver told, whose owner never answers, goes after 150 s and is not taken from that teller again;
+--   * the maintainer's own scene (12 Dec): no channel, a founder the only driver, a ride just finished: the rider who opens
+--     her window lists the driver within 10 s;
+--   * a closed window asks nobody but a favourite, one question in 10 minutes.
+-- Loaded by tests/run.lua with its helper table T.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local R = dofile(T.dir .. "/lib/rings.lua")(T)
+local TESTCHAR, ANITA = T.TESTCHAR, T.ANITA
+
+local SPOT = "Ratchet"
+
+local function alpha(i)
+	local s = ""
+	repeat
+		s = string.char(96 + (i - 1) % 26 + 1) .. s
+		i = math.floor((i - 1) / 26)
+	until i == 0
+	return s
+end
+local function dname(i) return "Dr" .. alpha(i) .. " Turn" end
+
+-- A driver as 2.6.5 ships her (lists, the packed list, tables), at Ratchet; her ring takes her own version.
+local function tDriver(w, name, opts)
+	opts = opts or {}
+	local c = R.driver(w, name, { rewrite = R.onLists, spot = opts.spot or SPOT, netOnly = opts.netOnly, packed = true, turn = true })
+	if c.W.RINGS_ON then c.W.Mod("Net.Rings").K.MIN_VER = c.W.VERSION end
+	return c
+end
+
+-- A rider as 2.6.5 ships her, cut off from the channel (she hears nobody unless she asks), knowing the named drivers from earlier.
+local function tRider(w, known, opts)
+	opts = opts or {}
+	local r = R.rider(w, opts.name or TESTCHAR, { rewrite = R.onLists, packed = true, turn = true })
+	w:splitChannel(r, "lonely")
+	if r.W.RINGS_ON then r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION end
+	local stamp = r.env.time()
+	for i, name in ipairs(known or {}) do
+		r.W.db.seenDrivers[r.W.Key(name)] = { name = name, addr = name, at = stamp - 10 - i, place = SPOT }
+	end
+	return r
+end
+
+local function now(c) return c.W.Mod("Net.Base").now() end
+
+-- The whispered questions a client sent: { to, at, fields, ask (field 5) }.
+local function qsFrom(w, from)
+	local out = {}
+	for _, m in ipairs(T.msgs(w, "Q", from, "WHISPER")) do
+		local _, _, f = w.clients[1].W.Decode(m.text)
+		out[#out + 1] = { to = m.target, at = m.at, fields = f or {}, ask = f and f[5] or nil }
+	end
+	return out
+end
+
+-- The whispers of one kind from a client to one player since a place in the log.
+local function sentTo(w, from, target, kind, since)
+	local n = 0
+	for i = (since or 0) + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == from and e.prefix == "WUBER" and e.chatType == "WHISPER" and e.result == 0 and e.target == target
+			and (e.text == kind or e.text:find("^" .. kind .. "~")) then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+local function listed(r, name) return r.W.drivers[r.W.Key(name)] end
+
+-- a bot's D by whisper to the rider: version ver (as a D carries it)
+local function dFrom(w, r, name, ver, price, state)
+	if not w:player(name) then w:addBot(name, { spot = SPOT }) end
+	w:inject(name, "D~1~" .. SPOT .. "~1413~500~500~" .. (price or 6000) .. "~~" .. (state or "open") .. "~1~0~~" .. ver .. "~~~~Stormrage", "WHISPER", r)
+end
+
+-- a bot's packed table to the rider (rows { name, state, price, age, mark })
+local function zFrom(w, r, from, rows)
+	if not w:player(from) then w:addBot(from, { spot = SPOT }) end
+	local fields = r.W.Mod("Net.RingList").buildZ("f", rows, nil, SPOT)
+	w:inject(from, r.W.Encode("Z", unpack(fields)), "WHISPER", r)
+end
+
+local function row(name, state, price, age, mark)
+	return { name = name, state = state or "o", price = price or 6000, age = age or 3, mark = mark or 1 }
+end
+
+---------------------------------------------------------------------------
+-- The turn, with real drivers
+---------------------------------------------------------------------------
+
+test("all for one: a looking rider asks one driver at a time, a different one each time, about every 30 s; the first driver within 10 s, all four within 30 s", function()
+	local w = T.newWorld({ seed = 21 })
+	local ds = {}
+	for i = 1, 4 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
+	T.settle(w)
+	for i = 1, 4 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+	w:advance(30) -- (the drivers hear each other: every driver holds the other three first-hand)
+	local r = tRider(w, { dname(1) })
+	local RR = r.W.Mod("Net.RingRider")
+	ok(RR.turnOn(), "the rider asks in turn")
+	local mark = #T.msgs(w, "Q", TESTCHAR, "WHISPER")
+	r.W.UI.Toggle(true)
+	local first, all
+	for s = 1, 40 do
+		w:advance(1)
+		local n = 0
+		for i = 1, 4 do if listed(r, dname(i)) then n = n + 1 end end
+		if n >= 1 and not first then first = s end
+		if n == 4 and not all then all = s end
+	end
+	ok(first and first <= 10, "the first driver within 10 s of opening (" .. tostring(first) .. ")")
+	ok(all and all <= 30, "every open driver within 30 s (" .. tostring(all) .. ")")
+	w:advance(200)
+	local qs = qsFrom(w, TESTCHAR)
+	local list, last, twice, targets, nT = {}, nil, 0, {}, 0
+	for i = mark + 1, #qs do
+		local q = qs[i]
+		if q.ask == "l" then
+			list[#list + 1] = q
+			local k = q.to:lower()
+			if k == last then twice = twice + 1 end
+			last = k
+			if not targets[k] then targets[k] = true nT = nT + 1 end
+		end
+	end
+	-- 240 s of looking: the opening (one driver known), then a turn every 27 to 33 s; failovers only when one is silent
+	ok(#list >= 7 and #list <= 11, "about one table question every 30 s (" .. #list .. " in 240 s)")
+	eq(twice, 0, "never the same driver twice in a row")
+	ok(nT >= 3, "the questions went round the drivers (" .. nT .. " of 4)")
+	for i = 1, 4 do ok(listed(r, dname(i)), dname(i) .. " is still listed") end
+	local st = RR.turnStats()
+	ok(st.tables >= 6, "tables came back (" .. st.tables .. ")")
+	-- every table question says the version, asks for everything, carries no codes and no sync
+	for _, q in ipairs(list) do
+		eq(q.fields[4], "", "a table question asks for every place")
+		eq(q.fields[6], "", "and carries no codes")
+		eq(q.fields[7], r.W.VERSION, "and says the version")
+		ok(q.fields[8] == nil or q.fields[8] == "", "and no code-list sync")
+	end
+	-- the drivers keep no subscriber
+	for i = 1, 4 do eq(ds[i].W.Mod("Net.RingList").subscribers(), 0, dname(i) .. " keeps no subscriber") end
+	T.clean(w)
+end)
+
+test("all for one: every question says the version in field 7; a plain question keeps fields 4 to 6 empty", function()
+	local w = T.newWorld({ seed = 22 })
+	local r = tRider(w, { "Old Timer" })
+	w:addBot("Old Timer", { spot = SPOT })
+	T.settle(w)
+	r.W.UI.Toggle(true)
+	w:advance(5)
+	dFrom(w, r, "Old Timer", "2.6.3")
+	w:advance(240)
+	local plain = 0
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do
+		eq(q.fields[7], r.W.VERSION, "field 7 is the version (to " .. q.to .. ")")
+		if q.ask ~= "l" then
+			plain = plain + 1
+			eq(q.fields[4], "", "field 4 empty") eq(q.fields[5], "", "field 5 empty") eq(q.fields[6], "", "field 6 empty")
+		end
+	end
+	ok(plain >= 1, "plain questions went (" .. plain .. ")")
+	-- the ring check and every other question come from the one builder
+	local a = r.W.Mod("Net.Rings").qArgs()
+	local b = r.W.Mod("Net.Beacons").qArgs()
+	eq(table.concat(a, "|"), table.concat(b, "|"), "the ring check's fields are an ordinary question's")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- Old drivers
+---------------------------------------------------------------------------
+
+test("all for one: drivers of 2.6.3 and 2.6.4 are asked the old way (plain questions, the rounds' schedule); an updated driver is still asked in turn beside them", function()
+	local w = T.newWorld({ seed = 23 })
+	local d = tDriver(w, dname(1), { netOnly = true })
+	w:splitChannel(d, "own")
+	local r = tRider(w, { dname(1), "Old Timer", "Mid Timer" })
+	w:addBot("Old Timer", { spot = SPOT })
+	w:addBot("Mid Timer", { spot = SPOT })
+	T.settle(w)
+	T.goOnline(d)
+	w:advance(5)
+	r.W.UI.Toggle(true)
+	-- the bots answer every question with their own D, as their versions do (no table)
+	local seen = #qsFrom(w, TESTCHAR)
+	local firstD = {}
+	for _ = 1, 420 do
+		w:advance(1)
+		local qs = qsFrom(w, TESTCHAR)
+		for i = seen + 1, #qs do
+			local to = qs[i].to
+			if to == "Old Timer" then dFrom(w, r, to, "2.6.3") firstD[to] = firstD[to] or qs[i].at end
+			if to == "Mid Timer" then dFrom(w, r, to, "2.6.4") firstD[to] = firstD[to] or qs[i].at end
+		end
+		seen = #qs
+	end
+	local count = { ["Old Timer"] = { l = 0, plain = 0 }, ["Mid Timer"] = { l = 0, plain = 0 }, [dname(1)] = { l = 0, plain = 0 } }
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do
+		local c = count[q.to]
+		if c and (not firstD[q.to] or q.at > firstD[q.to]) then
+			if q.ask == "l" then c.l = c.l + 1 else c.plain = c.plain + 1 end
+		end
+	end
+	for _, who in ipairs({ "Old Timer", "Mid Timer" }) do
+		eq(count[who].l, 0, who .. ": no table question once her version is known")
+		ok(count[who].plain >= 2, who .. ": asked by the rounds (" .. count[who].plain .. ")")
+	end
+	ok(count[dname(1)].l >= 9, "the updated driver is asked in turn (" .. count[dname(1)].l .. ")")
+	ok(listed(r, "Old Timer") and listed(r, "Mid Timer") and listed(r, dname(1)), "all three are listed")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- The driver answers each asker in the form it reads
+---------------------------------------------------------------------------
+
+test("all for one: an open driver answers each version as it reads: row and names (2.6.3), an M and a subscription (2.6.4 list), row and no names (versioned plain), a packed table and no subscription (versioned list)", function()
+	local w = T.newWorld({ seed = 24 })
+	local d1 = tDriver(w, dname(1), { netOnly = true })
+	local d2 = tDriver(w, dname(2), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d1) T.goOnline(d2)
+	w:advance(30)
+	ok(d1.W.drivers[d1.W.Key(dname(2))], "the driver holds another driver first-hand")
+	local RL = d1.W.Mod("Net.RingList")
+	local ver = d1.W.VERSION
+	local askers = { "Old Asker", "Mid Asker", "New Plain", "New List" }
+	for _, a in ipairs(askers) do w:addBot(a, { spot = "Orgrimmar" }) end
+	local mark = #w.addonLog
+	w:inject("Old Asker", d1.W.Encode("Q", "0"), "WHISPER", d1)
+	w:inject("Mid Asker", d1.W.Encode("Q", "0", "", "", "", "l", ""), "WHISPER", d1)
+	w:inject("New Plain", d1.W.Encode("Q", "0", "", "", "", "", "", ver), "WHISPER", d1)
+	w:inject("New List", d1.W.Encode("Q", "0", "", "", "", "l", "", ver), "WHISPER", d1)
+	w:advance(12)
+	local me = dname(1)
+	ok(sentTo(w, me, "Old Asker", "D", mark) >= 1, "2.6.3 asker: her row")
+	ok(sentTo(w, me, "Old Asker", "K", mark) >= 1, "2.6.3 asker: names")
+	ok(sentTo(w, me, "Mid Asker", "M", mark) >= 1, "2.6.4 list asker: an M")
+	eq(sentTo(w, me, "Mid Asker", "Z", mark), 0, "2.6.4 list asker: no packed list")
+	ok(RL.subscribed(d1.W.Key("Mid Asker")), "2.6.4 list asker: her subscription is served")
+	ok(sentTo(w, me, "New Plain", "D", mark) >= 1, "versioned plain asker: her row")
+	eq(sentTo(w, me, "New Plain", "K", mark), 0, "versioned plain asker: no names from a driving driver")
+	ok(sentTo(w, me, "New List", "Z", mark) >= 1, "versioned list asker: a packed table")
+	eq(sentTo(w, me, "New List", "K", mark), 0, "versioned list asker: no names")
+	eq(RL.subscribed(d1.W.Key("New List")), false, "versioned list asker: no subscription")
+	ok(RL.stats().tables >= 1, "the table is counted")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- One name upward
+---------------------------------------------------------------------------
+
+test("all for one: one name upward makes two drivers who never met know each other", function()
+	local w = T.newWorld({ seed = 25 })
+	local a = tDriver(w, dname(1), { netOnly = true })
+	local b = tDriver(w, dname(2), { netOnly = true, spot = "Orgrimmar" })
+	w:splitChannel(a, "only-a")
+	w:splitChannel(b, "only-b")
+	T.settle(w)
+	T.goOnline(a) T.goOnline(b)
+	w:advance(30)
+	local ka, kb = a.W.Key(dname(1)), a.W.Key(dname(2))
+	eq(a.W.drivers[kb], nil, "A does not know B")
+	eq(b.W.drivers[ka], nil, "B does not know A")
+	local r = tRider(w, { dname(1), dname(2) })
+	-- (the rider sends no names of her own (K): only the question's one name may introduce the two)
+	r.W.Mod("Net.Base").NETK.GOSSIP_CAP = 0
+	r.W.UI.Toggle(true)
+	w:advance(150)
+	local carried = false
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do
+		if q.ask == "l" and (q.fields[9] == dname(1) or q.fields[9] == dname(2)) then carried = true end
+	end
+	ok(carried, "a table question carried the other driver's name")
+	local sa, sb = a.W.Mod("Net.RingList").stats(), b.W.Mod("Net.RingList").stats()
+	local hints = sa.hints + sb.hints
+	ok(sa.hintsHeard + sb.hintsHeard >= 1, "a driver read the name a question carried")
+	ok(hints >= 1, "a driver asked the name she was told (" .. hints .. "; heard " .. (sa.hintsHeard + sb.hintsHeard) .. ", tables " .. (sa.tables + sb.tables) .. ", errors " .. (sa.errors + sb.errors) .. " " .. tostring(sa.lastError or sb.lastError) .. ")")
+	ok((a.W.drivers[kb] and not a.W.drivers[kb].told) or (b.W.drivers[ka] and not b.W.drivers[ka].told), "one driver holds the other first-hand now")
+	w:advance(60)
+	ok(a.W.drivers[kb] and b.W.drivers[ka], "and both know each other")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- What a table may and may not do
+---------------------------------------------------------------------------
+
+test("all for one: 'gone' in a table never removes a driver the rider heard herself; a row only one driver told, whose owner never answers, goes after 150 s and is not taken from her again", function()
+	local w = T.newWorld({ seed = 26 })
+	local r = tRider(w, { "Lig Teller" })
+	w:addBot("Lig Teller", { spot = SPOT })
+	w:addBot("Ann Firsthand", { spot = SPOT })
+	T.settle(w)
+	local ver = r.W.VERSION
+	dFrom(w, r, "Lig Teller", ver)
+	dFrom(w, r, "Ann Firsthand", ver)
+	w:advance(1)
+	r.W.UI.Toggle(true)
+	-- the teller answers every table question with her D and a table: Ann gone (a lie), Ghost Told open (nobody by that name)
+	local seen, at = #qsFrom(w, TESTCHAR), nil
+	local function serve(seconds)
+		for _ = 1, seconds do
+			w:advance(1)
+			local qs = qsFrom(w, TESTCHAR)
+			for i = seen + 1, #qs do
+				if qs[i].to == "Lig Teller" and qs[i].ask == "l" then
+					dFrom(w, r, "Lig Teller", ver)
+					zFrom(w, r, "Lig Teller", { row("Ann Firsthand", "g", 0, 0, 1), row("Ghost Told", "o", 5000, 2, 1) })
+				end
+				if qs[i].to == "Ann Firsthand" then dFrom(w, r, "Ann Firsthand", ver) end
+			end
+			seen = #qs
+			if not at and listed(r, "Ghost Told") then at = now(r) end
+		end
+	end
+	serve(20)
+	ok(listed(r, "Ann Firsthand") and not listed(r, "Ann Firsthand").told, "Ann, heard first-hand, stays listed after 'gone'")
+	ok(at ~= nil and listed(r, "Ghost Told") and listed(r, "Ghost Told").told, "the told row is shown (as hearsay)")
+	serve(170)
+	eq(listed(r, "Ghost Told"), nil, "a row nobody confirms and whose owner never answers is gone after 150 s")
+	serve(60)
+	eq(listed(r, "Ghost Told"), nil, "and the same teller cannot bring it back")
+	ok(listed(r, "Ann Firsthand"), "Ann is still listed")
+	T.clean(w)
+end)
+
+test("all for one: at most 12 rows are read from one table", function()
+	local w = T.newWorld({ seed = 27 })
+	local r = tRider(w, { "Lig Teller" })
+	w:addBot("Lig Teller", { spot = SPOT })
+	T.settle(w)
+	dFrom(w, r, "Lig Teller", r.W.VERSION)
+	w:advance(1)
+	r.W.UI.Toggle(true)
+	w:advance(3)
+	local rows = {}
+	for i = 1, 12 do rows[#rows + 1] = row("Ta" .. alpha(i) .. " Told") end
+	zFrom(w, r, "Lig Teller", rows)
+	rows = {}
+	for i = 13, 18 do rows[#rows + 1] = row("Ta" .. alpha(i) .. " Told") end
+	zFrom(w, r, "Lig Teller", rows)
+	w:advance(1)
+	local n = 0
+	for i = 1, 18 do if listed(r, "Ta" .. alpha(i) .. " Told") then n = n + 1 end end
+	eq(n, 12, "twelve rows taken from one answer")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- The maintainer's own scene (12 Dec 2026): no channel, a founder the only driver, a ride just finished
+---------------------------------------------------------------------------
+
+test("all for one: the maintainer's scene: no channel, the founder the only driver, a ride with her just finished: the rider lists her within 10 s of opening", function()
+	local w = T.newWorld({ seed = 28, realm = T.H.FOUNDER_REALM })
+	local d = T.driver(w, ANITA)
+	local r = T.rider(w, TESTCHAR)
+	w:splitChannel(d, "layer2")
+	w:splitChannel(r, "layer1")
+	T.settle(w)
+	T.goOnline(d)
+	w:advance(6)
+	local riderKey, key = d.W.Key(TESTCHAR), r.W.Key(ANITA)
+	d.W.incoming = { { id = "mqMaRE", buyer = TESTCHAR, name = TESTCHAR, buyerKey = riderKey, dest = "Thunder Bluff", price = 5000,
+		at = d.env.time(), acceptedAt = d.env.time(), state = "accepted", eta = 5 } }
+	d.W.SendStage("mqMaRE", "done", TESTCHAR)
+	w:advance(20)
+	r.W.drivers[key], r.W.fallback.answeredAt[key] = nil, nil
+	r.W.db.seenDrivers[key] = { name = ANITA, addr = ANITA, at = r.env.time() - 30, ruleset = r.W.Ruleset() }
+	ok(r.W.Mod("Net.RingRider").turnOn(), "the rider asks in turn as shipped")
+	r.W.UI.Show("home")
+	local at
+	for s = 1, 30 do
+		w:advance(1)
+		if r.W.drivers[key] and not at then at = s end
+	end
+	ok(at and at <= 10, "the driver is listed within 10 s of opening (" .. tostring(at) .. ")")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- The closed window
+---------------------------------------------------------------------------
+
+test("all for one: a closed window asks nobody but its favourites, one question in 10 minutes", function()
+	local w = T.newWorld({ seed = 29 })
+	local r = tRider(w, { "Fav One", "Fav Two", "Not Fav" })
+	for _, n in ipairs({ "Fav One", "Fav Two", "Not Fav" }) do w:addBot(n, { spot = SPOT }) end
+	r.W.db.favs[r.W.Key("Fav One")] = true
+	r.W.db.favs[r.W.Key("Fav Two")] = true
+	T.settle(w)
+	w:advance(1300)
+	local n, other = 0, 0
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do
+		if q.to == "Fav One" or q.to == "Fav Two" then n = n + 1 else other = other + 1 end
+	end
+	eq(other, 0, "nobody but a favourite is asked")
+	ok(n >= 1 and n <= 3, "one question in 10 minutes (" .. n .. " in about 22 minutes)")
+	T.clean(w)
+end)

@@ -11,7 +11,7 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | A round runs at most this often (seconds) while the Wuber window is open. | `NETK.OPEN_EVERY` | 60 | `Wuber/Net/Discovery.lua` |
 | ... and this often (seconds) while it is closed (favourites every 300 s, other drivers every 600 s, all every 300 s while a place is watched). | `NETK.CLOSED_EVERY` | 300 | `Wuber/Net/Discovery.lua` |
 | While the window is closed, non-favourite drivers wait this many seconds between whispered Qs (unless a place is watched). | `NETK.CLOSED_OTHERS` | 600 | `Wuber/Net/Discovery.lua` |
-| After a channel ping with no other player heard on the channel, a rider runs one whisper round after this many seconds. It tries a rejoin only if its own ping did not come back on the channel either. | `NETK.SILENT_AFTER` | 75 | `Wuber/Net/Discovery.lua` |
+| After a channel ping with no other player heard on the channel, a rider tries a rejoin after this many seconds, only if its own ping did not come back on the channel either. (2.6.5: no whisper round any more: a looking rider asks open drivers in turn.) | `NETK.SILENT_AFTER` | 75 | `Wuber/Net/Discovery.lua` |
 | A channel rejoin is attempted at most once a session and at most once per this many seconds, and never by a client that has heard its own message or another player on the channel since it joined. | `NETK.REJOIN_GAP` | 300 | `Wuber/Net/Discovery.lua` |
 | At most one whispered Q to the same driver per this many seconds. | `NETK.Q_GAP` | 45 | `Wuber/Net/Discovery.lua` |
 | At most this many whispered Qs in any 60 seconds, except the one opening round of at most 40, at most once per 120 s. | `NETK.Q_CAP` | 16 | `Wuber/Net/Discovery.lua` |
@@ -88,6 +88,17 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | A Mage sends at most one Scroll Hop ask (kind J) to the same driver per this many seconds. | `W.SCROLL_HOP_GAP` | 15 | `Wuber/Drive/ScrollHop.lua` |
 | A rider whispers a thank-you to the same driver at most once per this many seconds. | `W.THANK_GAP` | 600 | `Wuber/Net/Rides.lua` |
 | A rider sends at most this many thank-you whispers in any hour. | `W.THANK_PER_HOUR` | 6 | `Wuber/Net/Rides.lua` |
+
+### Asking in turn (2.6.5, Wuber/Net/RingRider.lua section C and Wuber/Net/RingList.lua)
+
+These limits live in the constants tables of the two ring files (their `K`), so they are written here as sentences, not table rows.
+
+- A rider with the window open asks ONE open driver for her table every 30 s (RingRider `K.POLL`, each wait moved by up to a tenth), a different driver each time; never one asked in the last 45 s while another is left (`K.OPEN_SKIP`).
+- Opening the window asks the two freshest drivers she knows at once (`K.OPEN_ASK`) and a third 5 s later only if neither answered (`K.OPEN_THIRD`): at most 3 questions in her first 10 s. A rider who knows nobody runs the opening round of the table above.
+- A table question with no answer after 12 s, or one that bounced, is followed by one question to another driver (`K.FAILOVER`), at most one such in 12 s.
+- Every question says the sender's version in field 7; fields 4 to 6 of a plain question stay empty. A table question may carry one name (field 9): the asked driver asks that name at most once in 5 minutes (RingList `K.HINT_SAME`) and asks at most one such name in 20 s (`K.HINT_GAP`), through the outbox budget, never a name that bounced lately or was asked in the last 45 s.
+- A driver answers a table question at once with one packed list of at most 12 drivers (RingList `K.TABLE_ROWS`), at most once per asker in 10 s (`K.LIST_GAP`), and keeps no record of the asker: nothing is pushed to her later. An open driver sends no names (K) to an asker whose question says a version; a player who is not driving still does, and askers that say no version get names as before.
+- A closed window asks nobody but its favourites and drivers last seen at a watched place: one question in 10 minutes in all (RingRider `K.CLOSED_GAP`).
 
 ## The channel and public chat
 
