@@ -5,7 +5,7 @@
 -- which keep their numbers), with a growing wait between tries, and the find log says so.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local ANITA = T.ANITA
 
 local function entry(c)
@@ -20,6 +20,44 @@ local function member(w, c)
 		if m == c then return true end
 	end
 	return false
+end
+
+-- The server no longer has this character in the channel, but the game's own list still shows it (seen in the real game on
+-- 11 Dec 2026: GetChannelName kept giving the channel's number while every addon message to it was answered with 7,
+-- InvalidChannel). On this world: she hears nothing on the channel, every send of hers to it is refused with 7, and
+-- leaving it (LeaveChannelByName) ends that, so a new join is a real one. again = true: a new join ends the same way.
+local function ghostChannel(w, c, again)
+	local name = c.W.CHANNEL:lower()
+	local st = { ghost = true }
+	local function mute()
+		local ch = w.channels[name]
+		if ch then ch.members[c] = nil end
+	end
+	mute()
+	local realSend = w.sendAddon
+	function w.sendAddon(self, client, prefix, text, chatType, target)
+		local e = client == c and st.ghost and chatType == "CHANNEL" and entry(c)
+		if e and tonumber(target) == e.index then
+			self.addonLog[#self.addonLog + 1] = { from = c.player.name, prefix = prefix, text = text, chatType = chatType, target = target,
+				at = self.time, result = H.SEND_RESULT.InvalidChannel }
+			return H.SEND_RESULT.InvalidChannel
+		end
+		return realSend(self, client, prefix, text, chatType, target)
+	end
+	local realLeave = w.leaveChannel
+	function w.leaveChannel(self, client, cname)
+		if client == c and type(cname) == "string" and cname:lower() == name then st.ghost = again and true or false end
+		return realLeave(self, client, cname)
+	end
+	if again then
+		local realJoin = w.joinChannel
+		function w.joinChannel(self, client, cname)
+			local a, b = realJoin(self, client, cname)
+			if client == c and type(cname) == "string" and cname:lower() == name then self:after(self.joinDelay + 0.01, mute, c, "ghost channel") end
+			return a, b
+		end
+	end
+	return true
 end
 
 -- channel sends of a client since a place in the log: how many the game took, how many it refused with 7
@@ -50,7 +88,7 @@ test("channel 2.6.5: sends refused with 'not in that channel' -> the channel is 
 	w:advance(5)
 	ok(member(w, d), "in the channel to start with")
 	local before = entry(d)
-	ok(w:ghostChannel(d, d.W.CHANNEL), "the server drops her from the channel; the game's list still shows it")
+	ok(ghostChannel(w, d), "the server drops her from the channel; the game's list still shows it")
 	eq(d.W.ChannelIndex(), before.index, "Wuber still sees a channel number")
 	local mark = #w.addonLog
 	w:advance(400)
@@ -60,7 +98,7 @@ test("channel 2.6.5: sends refused with 'not in that channel' -> the channel is 
 	ok(took >= 1, "channel messages leave again (" .. took .. " taken)")
 	ok(member(w, d), "she is in the channel again")
 	local now_ = entry(d)
-	ok(now_ and not now_.ghost and not now_.pending, "the channel in the game's list is a real one again")
+	ok(now_ and not now_.pending, "the channel is in the game's list")
 	eq(d.W.net.chanRejoins or 0, 1, "one rejoin")
 	eq(rejoinLines(d), 1, "the find log has the rejoin and why")
 	-- the 2.6.0 rule: never a number below the game's own channels
@@ -77,7 +115,7 @@ test("channel 2.6.5: a rejoin that does not help is tried again later and later,
 	T.settle(w)
 	T.goOnline(d)
 	w:advance(5)
-	w:ghostChannel(d, d.W.CHANNEL, true) -- and it is lost again as soon as she is back in
+	ghostChannel(w, d, true) -- and it is lost again as soon as she is back in
 	local leaves0 = d.leftChannels or 0
 	local at = {}
 	local t0 = w.time

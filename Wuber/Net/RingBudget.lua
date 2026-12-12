@@ -6,7 +6,7 @@
 --   Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off) and does nothing at load but define
 --   functions and its constants table. The outbox reaches it through three one-line hooks in Net.Transport.
 -- API: Mod.offer(class, key, addr, kind, argsFn[, done]), Mod.opened(), Mod.room(t), Mod.stats(); for the outbox hooks:
---   Mod.arrange(queue), Mod.sent(item, queue), Mod.wait(wait, queue)
+--   Mod.arrange(queue), Mod.sent(item, queue), Mod.wait(wait, queue), Mod.order(item)
 -- Internals: K (the constants table), S (the state: the rolling minute, the staged items, the turns), budgeted, room,
 --   untilRoom, waiting, pick, pump, arm
 -- Uses: Core.Base
@@ -171,6 +171,17 @@ end
 local function tight(t)
 	local r = room(t)
 	return r ~= math.huge and r <= waiting()
+end
+
+-- HOOK (Net.Transport enqueue): where a new whisper stands among those waiting. A K handed over by this budget is an answer
+-- (names for a rider who asked about another place than my ring's): it keeps its priority. Any other K is names for a peer
+-- to try, which the outbox lets wait behind the answers and questions.
+function Mod.order(item)
+	if item.kind ~= "K" then return item.ord end
+	local hd = S.handing
+	local okK, key = pcall(W.Key, item.target)
+	if okK and key and ((hd and hd.kind == "K" and hd.key == key) or S.held[key]) then return item.prio end -- (S.held: handed over, held for the whisper check)
+	return item.ord
 end
 
 -- The outbox keeps at most LOW_MAX whispers of its low kind waiting and drops a new one past that. Before ring work is handed

@@ -438,7 +438,8 @@ local function priority(chan, kind, urgent, route)
 	return 1
 end
 
--- Where a message stands among those waiting: its priority, a whispered K half a step later.
+-- Where a message stands among those waiting: its priority, a whispered K half a step later (with Leylines on, a K that
+-- answers a rider who asked about another place gets its full priority back: the hook line in enqueue).
 local function order(prio, chan, kind)
 	return prio + ((chan == "WHISPER" and kind == "K") and 0.5 or 0)
 end
@@ -462,7 +463,7 @@ end
 local function answersWaiting()
 	local n = fallbackWaiting()
 	for _, item in ipairs(queue) do
-		if item.prio == 2 and item.chan == "WHISPER" and item.kind == "K" then n = n - 1 end
+		if item.prio == 2 and item.chan == "WHISPER" and (item.ord or 2) > 2 then n = n - 1 end
 	end
 	for _, h in pairs(ask.held) do
 		for _, it in ipairs(h.items) do
@@ -497,6 +498,11 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 	end
 	local isBeacon = chan == "CHANNEL" and (kind == "D" or kind == "X")
 	local prio = priority(chan, kind, urgent, route)
+	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, done = done, route = route }
+	item.ord = order(prio, chan, kind)
+	if W.RINGS_ON then item.ord = W.Mod("Net.RingBudget").order(item) end -- rings
+	local ord = item.ord
+	local late = ord > prio -- (names for a peer: the first thing to wait and to give way)
 	if prio == 4 then
 		local low = 0
 		for _, item in ipairs(queue) do if item.prio == 4 then low = low + 1 end end
@@ -510,14 +516,14 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 		-- thing given up: a new K is dropped, and anything else (an answer, a question) takes the place of the newest waiting K;
 		-- with no K waiting the new one is dropped, as before.
 		local low, newestK = 0, nil
-		for i, item in ipairs(queue) do
-			if item.prio == 2 and item.chan == "WHISPER" then
+		for i, other in ipairs(queue) do
+			if other.prio == 2 and other.chan == "WHISPER" then
 				low = low + 1
-				if item.kind == "K" and i > 1 then newestK = i end
+				if (other.ord or 2) > 2 and i > 1 then newestK = i end
 			end
 		end
 		if low >= NETK.MAX_LOW then
-			if kind == "K" or not newestK then
+			if late or not newestK then
 				dropped(kind)
 				return false
 			end
@@ -544,8 +550,6 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 			if other == stale then table.remove(queue, i) break end
 		end
 	end
-	local ord = order(prio, chan, kind)
-	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, ord = ord, done = done, route = route }
 	local at = #queue + 1
 	-- ahead of every message of a lower priority still waiting (a K by whisper counts as half a step lower), and for channel
 	-- beacons ahead of waiting whispers at priority 2

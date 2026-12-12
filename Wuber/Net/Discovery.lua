@@ -1161,13 +1161,13 @@ keepAlive = function(t)
 		return a.key < b.key
 	end)
 	local looking, founder = uiShown(), amFounder()
-	local rings = W.RINGS_ON and W.Mod("Net.Rings") or nil
 	local sent = 0
 	for _, d in ipairs(due) do
 		if sent >= 2 then break end
 		local matters = looking or founder or (db().favs[d.key] and W.FavHere(d.key))
 			or (W.IsWatched and d.dest and W.IsWatched(d.dest) == true)
-		local member = rings and type(rings.ttl) == "function" and rings.ttl(d) ~= nil
+		local member = false
+		if W.RINGS_ON then member = W.Mod("Net.Rings").ttl(d) ~= nil end -- rings
 		local addr = address(d.addr or d.name)
 		if matters and not member and addr then
 			if not sendMentionQ(d.key, addr) then break end -- (the minute's questions are used up: the next look tries again)
