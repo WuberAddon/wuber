@@ -442,7 +442,24 @@ end
 -- For PhotoShots.lua (the shot list): the stubs, the tour
 ---------------------------------------------------------------------------
 
-L.PhotoKit = { stub = stub, fn = fn, now = now, tour = function() return tour end }
+-- What a name held before the tour stubbed it (Wuber's own function), or what it holds now when the tour never touched it.
+-- For a row of the Auto check that must run Wuber's real code for a moment (AutoNet.lua): it calls the function it gets
+-- here directly; the name itself stays stubbed.
+local function real(tbl, key)
+	if type(tbl) ~= "table" then return nil end
+	if tour and tour.seen[tbl] and tour.seen[tbl][key] then
+		for _, s in ipairs(tour.saved) do
+			if s[1] == tbl and s[2] == key then
+				local v = s[3]
+				if v == NIL then v = nil end
+				return v
+			end
+		end
+	end
+	return tbl[key]
+end
+
+L.PhotoKit = { stub = stub, real = real, fn = fn, now = now, tour = function() return tour end }
 
 ---------------------------------------------------------------------------
 -- The window: one place for every shot, folded or unfolded, and settled

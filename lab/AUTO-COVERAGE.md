@@ -252,3 +252,30 @@ Rows added for it (all local, nothing sent, nothing pressed that talks to anyone
 | a_pulse_map | the rider Home map's you-dot ring: one ring, starting about every 3 seconds (timed in the real game) |
 
 One check was added to every screen's "buttons" kind: the floating big button (WuberDriveButton) over any clickable control of the phone is a finding (#255, HUNT-07).
+
+
+## Network rows (2.6.5)
+
+Four rows in AutoNet.lua test Wuber's network code, not a screen. They run in every whole Auto check and Auto round (not in the language run), or alone: `/lab auto a_net` (about 25 seconds). Each result line carries a step id, so a pass is kept in the report with its numbers.
+
+| Row | Step | What it proves in the real game |
+|---|---|---|
+| a_net_channel | NET-1 | The Wuber channel is joined, the game takes its channel sends, and whether anyone else was heard there. |
+| a_net_channel | NET-2 | A lost join is repaired quickly. The row tells Wuber twice that the game refused a channel send (the call the outbox makes for a real refusal). Wuber must leave the channel and be back in it within 10 seconds, with one repair counted and no failed join. |
+| a_net_bounce | NET-4 | A name that bounced ("No player named") is left alone for 5 minutes, then 30, then an hour; a Q, K, D or X for her is not queued; the line is kept out of chat; a sign that she is back ends the wait. |
+| a_net_burst | NET-5 | Eleven messages offered to the real outbox the wrong way round: two flight prices too many are refused and counted by kind; the other nine leave ride message first, then the question, the names, the flight prices, at the outbox's pace, and the game takes them all. |
+| a_net_counters | NET-3 | The outbox's counters are whole numbers, what was given up adds up by kind, and the outbox gave up at most a quarter of what it was offered on this login. Read only; it runs last so the rows above are in the numbers. |
+| all three | NET-6 | What one player cannot do, each a skip that starts "skipped: alone": a second client hearing this one after the repair, a real player who logs off and comes back, an answer to a second client leaving ahead of the burst. |
+
+What leaves the client:
+
+- The burst's nine addon whispers, all to the character's own name. Wuber drops its own echo unread.
+- The burst starts only on an empty outbox. Messages Wuber already had waiting are first let out at its usual pace (they would leave at the run's end anyway); if some still wait after 8 seconds, NET-5 is skipped ("outbox busy").
+- Nothing else. The bounce row whispers nobody: the player is made up, and the row plays the game's own "No player named" line into Wuber's event frame.
+- The channel row leaves and joins Wuber's hidden channel once. That uses one of the eight repairs a login allows.
+
+A row is skipped, with its reason, when it cannot judge: a Wuber older than 2.6.5, not in the channel, none of the game's own channels joined, a repair already running or all eight used, more than two messages waiting in the outbox, nothing sent yet on this login, an account that cannot send addon messages.
+
+What the rows add to Wuber's session counters (2 refused channel sends, 1 repair, 4 held back, 9 sent, 2 given up) is kept in `L.netOwn` and taken off where a share is judged.
+
+tests/lab/auto_net_test.lua runs the rows in the fake game: every step passes on the current Wuber, only whispers to the player's own name leave, WuberDB and the stubbed names are put back; and on a Wuber copy with one 2.6.5 fix undone the step says look (five such copies).
