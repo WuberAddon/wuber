@@ -9,7 +9,7 @@
 --      she does not and leaves when she always did.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local ANITA, BOB, TESTCHAR = T.ANITA, T.BOB, T.TESTCHAR
 
 -- the whispers that left a client for one player since a place in the log (kind nil: any)
@@ -113,7 +113,7 @@ local function founderAndDriver(w)
 end
 
 test("flicker 2.6.5: a driver who stays open stays on a founder's list (no drop at 11 min and return at 15)", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ realm = H.FOUNDER_REALM })
 	local a, d, key = founderAndDriver(w)
 	ok(a.W.drivers[key] ~= nil, "the founder's client lists the driver from her announce")
 	eq(a.W.drivers[key].via, "WHISPER", "heard by whisper only")
@@ -134,7 +134,7 @@ test("flicker 2.6.5: a driver who stays open stays on a founder's list (no drop 
 end)
 
 test("flicker 2.6.5: guard - a driver who closed without a word still leaves the list when she always did", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ realm = H.FOUNDER_REALM })
 	local a, d, key = founderAndDriver(w)
 	ok(a.W.drivers[key] ~= nil, "listed")
 	local heardAt = a.W.drivers[key].whisperAt

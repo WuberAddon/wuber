@@ -3317,7 +3317,11 @@ function World:joinChannel(client, name)
 			self.channels[name:lower()] = ch
 			created = true
 		end
-		ch.members[client] = true
+		if client.ghostAgain and client.ghostAgain == name:lower() then
+			entry.ghost = true -- (World:ghostChannel with again: the server drops her once more as soon as she is in)
+		else
+			ch.members[client] = true
+		end
 		client:fire("CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", index .. ". " .. name, "", "", 0, index, name)
 		if created then -- (PF-046 L5.notice) the creator is made owner and moderator: two NOTICE_USER notices
 			local me = p.name
@@ -3421,8 +3425,10 @@ end
 -- game on 11 Dec 2026: GetChannelName kept giving the channel's number while every addon message to it was answered
 -- with 7, InvalidChannel, for the rest of the session). The entry stays in the list as a ghost: nothing is heard on it,
 -- every send to it is refused with 7, and leaving it (LeaveChannelByName) takes it off the list, so a new join is a real one.
-function World:ghostChannel(client, name)
+-- again = true: every later join of this channel ends the same way at once (a rejoin that does not help); false: no more.
+function World:ghostChannel(client, name, again)
 	local p = client.player
+	if again ~= nil then client.ghostAgain = again and name:lower() or nil end
 	for _, c in ipairs(p.channels) do
 		if c.name:lower() == name:lower() then
 			c.ghost = true

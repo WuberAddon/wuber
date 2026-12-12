@@ -131,7 +131,10 @@ test("driver outbox 2.6.5: an answer does not wait behind names for peers (K)", 
 	w:inject("Rider One", "Q~1~0", "WHISPER", d)
 	w:advance(14)
 	local dAns = firstTo(left(w, ANITA, "D", mark), "Rider One", t0)
-	local ks = left(w, ANITA, "K", mark)
+	local ks = {}
+	for _, k in ipairs(left(w, ANITA, "K", mark)) do
+		if k.target:find("^Peer") then ks[#ks + 1] = k end
+	end
 	ok(dAns ~= nil, "the rider is answered")
 	local after = 0
 	for _, k in ipairs(ks) do
@@ -139,7 +142,7 @@ test("driver outbox 2.6.5: an answer does not wait behind names for peers (K)", 
 	end
 	ok(dAns and dAns.at - t0 <= 2, "the answer leaves within 2 s (took " .. (dAns and string.format("%.1f", dAns.at - t0) or "?") .. " s)")
 	ok(after >= 6, "the waiting Ks leave after the answer (" .. after .. " of " .. #ks .. " left after it)")
-	eq(#ks, 12, "every K still leaves")
+	eq(#ks, 12, "every K for the peers still leaves")
 	T.clean(w)
 end)
 

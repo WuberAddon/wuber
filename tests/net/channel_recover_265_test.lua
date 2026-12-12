@@ -77,14 +77,12 @@ test("channel 2.6.5: a rejoin that does not help is tried again later and later,
 	T.settle(w)
 	T.goOnline(d)
 	w:advance(5)
-	w:ghostChannel(d, d.W.CHANNEL)
+	w:ghostChannel(d, d.W.CHANNEL, true) -- and it is lost again as soon as she is back in
 	local leaves0 = d.leftChannels or 0
 	local at = {}
 	local t0 = w.time
 	for _ = 1, 1500 do
 		w:advance(1)
-		local e = entry(d)
-		if e and not e.ghost and not e.pending then w:ghostChannel(d, d.W.CHANNEL) end -- it is lost again at once
 		local n = d.W.net.chanRejoins or 0
 		if n > #at then at[#at + 1] = w.time - t0 end
 	end
