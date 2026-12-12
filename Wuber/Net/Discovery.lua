@@ -991,6 +991,10 @@ local function heardGossip(key, f, allowSelf, source)
 		if not e.unconfirmed then known[e.key] = true end
 	end
 	for _, e in ipairs(W.Contacts()) do known[e.key] = true end
+	-- An open driver does not chase hearsay: a "seen N minutes ago" name is somebody the peer saw earlier and is nearly
+	-- always offline now, so asking her costs one of the driver's answers its place in the outbox and brings back "No player
+	-- named". Names told without an age (heard live) are asked as ever, and a driver who is on reaches us by her own D.
+	local driving = beaconFor(nil) ~= nil
 	local added = 0
 	for i = 1, math.min(#f, NETK.GOSSIP_NAMES) do
 		-- "Name Surname:minutes": a driver the peer saw that long ago
@@ -1001,7 +1005,7 @@ local function heardGossip(key, f, allowSelf, source)
 		local k = name and W.Key(name)
 		local rej = k and fb.rejected[k]
 		if k and k ~= me and (allowSelf or k ~= key) and not (W.CREATOR[k] and not (allowSelf and k == key))
-			and not W.IsHidden(k) then
+			and not W.IsHidden(k) and not (age and driving and not known[k]) then
 			if not known[k] then
 				if not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
 					fb.unconfirmed[k] = { key = k, name = name, at = t, from = key, tries = 0, age = age or 0 }

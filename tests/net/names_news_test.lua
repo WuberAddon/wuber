@@ -7,7 +7,9 @@
 --   3. a new driver is still told at the peer's next question, and after 30 minutes the old names count as new again;
 --   4. a founder's directory offers the drivers heard in the last 30 minutes, when there are any, and nothing older with
 --      them (a name from days ago only brings the asker "No player named"); with none heard that lately, all as before;
---   5. a rider on the released 2.6.3, deaf to the channel, still learns every open driver from the founder's driver and keeps
+--   5. an open driver does not ask the "seen N minutes ago" names of a K (they bounce, and each takes an answer's place); she
+--      asks the names told without an age as ever, and once she stops driving she asks all of them again;
+--   6. a rider on the released 2.6.3, deaf to the channel, still learns every open driver from the founder's driver and keeps
 --      them listed without a gap, and learns a driver who comes on later. Needs the v2.6.3 tag: a clone without it prints SKIP.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -137,6 +139,30 @@ test("names for peers: a founder's directory offers the drivers heard in the las
 	local a, b = f.W.DirectoryNames("some rider"), f.W.DirectoryNames("some rider")
 	eq(#a, 8, "eight of the older names")
 	ok(a[1] ~= b[1], "the next asker gets other names first")
+	T.clean(w)
+end)
+
+test("names for peers: an open driver asks the names a K tells as live, not its 'seen N minutes ago' names; a rider asks both", function()
+	local w = T.newWorld()
+	local d = T.driver(w, "Bob Stone", { spot = "Gadgetzan" })
+	T.settle(w)
+	T.goOnline(d)
+	w:advance(5)
+	for _, n in ipairs({ "Old Rider", "Live Lock", "Gone Lock", "Late Lock" }) do w:addBot(n) end
+	local un = d.W.fallback.unconfirmed
+	w:inject("Old Rider", "K~1~Live Lock~Gone Lock:25", "WHISPER", d)
+	w:advance(1)
+	ok(un[H.key("Live Lock")], "the name told as live is taken up")
+	eq(un[H.key("Gone Lock")], nil, "the one seen 25 minutes ago is not")
+	w:advance(12)
+	eq(#left(w, "Bob Stone", "Q", "Live Lock"), 1, "she asks the live one")
+	eq(#left(w, "Bob Stone", "Q", "Gone Lock"), 0, "and never whispers the other")
+	-- not driving: a rider looking for drivers asks hearsay too, as before
+	T.goOffline(d)
+	w:advance(5)
+	w:inject("Old Rider", "K~1~Late Lock:40", "WHISPER", d)
+	w:advance(1)
+	ok(un[H.key("Late Lock")], "off duty she takes up a name seen 40 minutes ago")
 	T.clean(w)
 end)
 
