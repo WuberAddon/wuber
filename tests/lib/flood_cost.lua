@@ -29,6 +29,7 @@
 --   byWhere = { { where, slices, ms, instr, kb } }   by what started the slice (event name, "timer", "OnUpdate" ...), dearest first
 --   fns = { { where, name, self, incl, ms } }        ("deep") functions, dearest first by self instructions
 --   files = { { file, self, ms } }                   ("deep") the same by file
+--   worstSlices = { { cost, where, at, fns } }       ("deep") the six dearest slices, each with the addon functions it went through
 return function(H)
 local FC = {}
 local clock, getinfo, floor = os.clock, debug.getinfo, math.floor
@@ -68,7 +69,7 @@ function FC.meter(w, c, o)
 	local pass = o.pass or "time"
 	if pass ~= "time" and pass ~= "count" and pass ~= "deep" then error("flood cost: pass is time, count or deep", 2) end
 	local m = setmetatable({ w = w, c = c, pass = pass, on = false, ms = 0, slices = 0, kb = 0, instr = 0, where = {}, secs = {},
-		fnSelf = {}, fnIncl = {}, fnMs = {}, fnName = {}, worst = 0 }, Meter)
+		fnSelf = {}, fnIncl = {}, fnMs = {}, fnName = {}, worst = 0, worstSlices = {} }, Meter)
 	local depth = 0
 	local step = pass == "deep" and (o.step or FC.STEP) or 100
 	local cur = 0 -- instructions of the running slice
@@ -77,6 +78,8 @@ function FC.meter(w, c, o)
 
 	local function tick() cur = cur + step end
 	local stamp, stampN = {}, 0
+	local sliceIncl = {} -- "deep": the same as fnIncl for the running slice alone (the dearest slices keep theirs)
+	local WORST = 6
 	local function sample()
 		cur = cur + step
 		local now = clock()
@@ -97,10 +100,12 @@ function FC.meter(w, c, o)
 				if stamp[k] ~= stampN then
 					stamp[k] = stampN
 					fnIncl[k] = (fnIncl[k] or 0) + step
+					sliceIncl[k] = (sliceIncl[k] or 0) + step
 				end
 			end
 			level = level + 1
 		end
+		lastT = clock() -- (the walk above is the meter's own time, not the client's)
 	end
 
 	-- one slice: fn(...) started by the fake game for this client
@@ -113,6 +118,7 @@ function FC.meter(w, c, o)
 			k0 = collectgarbage("count")
 			debug.sethook(tick, "", step)
 		elseif pass == "deep" then
+			sliceIncl = {}
 			lastT = clock()
 			debug.sethook(sample, "", step)
 		end
@@ -138,6 +144,15 @@ function FC.meter(w, c, o)
 		local sec = floor(w.time)
 		m.secs[sec] = (m.secs[sec] or 0) + cost
 		if cost > m.worst then m.worst, m.worstWhere, m.worstAt = cost, tostring(where), w.time end
+		if pass == "deep" then
+			-- the dearest slices, each with the functions it went through
+			local list = m.worstSlices
+			if #list < WORST or cost > list[#list].cost then
+				list[#list + 1] = { cost = cost, where = tostring(where), at = w.time, incl = sliceIncl }
+				table.sort(list, function(x, y) return x.cost > y.cost end)
+				list[WORST + 1] = nil
+			end
+		end
 		return a, b, c2
 	end
 
@@ -198,6 +213,18 @@ function Meter:figures()
 		table.sort(fns, function(a, b) if a.self ~= b.self then return a.self > b.self end return a.where < b.where end)
 		table.sort(files, function(a, b) if a.self ~= b.self then return a.self > b.self end return a.file < b.file end)
 		out.fns, out.files = fns, files
+		-- the dearest slices: { cost, where, at, fns = { { where, name, incl } } (the addon's functions, dearest first) }
+		out.worstSlices = {}
+		for i, s in ipairs(self.worstSlices) do
+			local list = {}
+			for k, incl in pairs(s.incl) do
+				local src, line = k:match("^(.*):(%-?%d+)$")
+				local file = shortSrc(src)
+				if file:sub(1, 6) == "Wuber/" then list[#list + 1] = { where = file .. ":" .. line, name = self.fnName[k] or nil, incl = incl } end
+			end
+			table.sort(list, function(a, b) if a.incl ~= b.incl then return a.incl > b.incl end return a.where < b.where end)
+			out.worstSlices[i] = { cost = s.cost, where = s.where, at = s.at - t0, fns = list }
+		end
 	end
 	return out
 end

@@ -14,6 +14,7 @@
 --   --old VERSION=<folder>   (repeatable) a Wuber folder for the old clients of that version, instead of its tag
 --   --set KNOB=VALUE         (repeatable) a number knob of the scene
 --   --top N [25]             functions listed by --pass deep
+--   --step N [1000]          instructions between two samples of --pass deep (larger: faster, coarser)
 -- The old versions come from the tags of this clone, as tools/real-load.lua. The fake game's own work is in the ms:
 -- compare runs (before and after a change), do not quote them as game ms. Exit 1: a Lua error in the run.
 local here = (arg and arg[0] or "tools/flood-cost.lua"):gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
@@ -50,6 +51,7 @@ do
 		elseif a == "--minutes" then o.minutes = tonumber(value()) or fail("--minutes needs a number")
 		elseif a == "--warm" then o.warm = tonumber(value()) or fail("--warm needs a number")
 		elseif a == "--top" then o.top = tonumber(value()) or fail("--top needs a number")
+		elseif a == "--step" then o.step = tonumber(value()) or fail("--step needs a number")
 		elseif a == "--addon-dir" then o.addonDir = (value():gsub("\\", "/"):gsub("/+$", ""))
 		elseif a == "--old" then
 			local k, v = tostring(value()):match("^([%d%.]+)=(.+)$")
@@ -96,7 +98,7 @@ run.onReady = function(ctx)
 		ctx.w:advance(1)
 		W.UI.SelectTab(o.driver == "drive" and "Drive" or "Ride")
 	end
-	meter = FC.meter(ctx.w, ctx.driver, { pass = o.pass })
+	meter = FC.meter(ctx.w, ctx.driver, { pass = o.pass, step = o.step })
 end
 run.onCounted = function(ctx)
 	collectgarbage("collect")
@@ -163,6 +165,18 @@ if F.fns then
 	for i = 1, math.min(o.top + 15, #incl) do
 		local f = incl[i]
 		print(string.format("| %s | %s | %.1f%% | %.1f%% |", f.where, tostring(f.name or "?"), 100 * f.incl / total, 100 * f.self / total))
+	end
+end
+if F.worstSlices then
+	print("")
+	print("the dearest single pieces of work (one frame each), and the addon functions each went through:")
+	for _, s in ipairs(F.worstSlices) do
+		local parts = {}
+		for i = 1, math.min(9, #s.fns) do
+			local f = s.fns[i]
+			if f.where:find("Core/Runtime.lua", 1, true) == nil then parts[#parts + 1] = string.format("%s %s %.0f%%", f.where, tostring(f.name or "?"), 100 * f.incl / math.max(1, s.cost)) end
+		end
+		print(string.format("- %s instructions, %s, at %.0f s: %s", n0(s.cost), s.where, s.at, table.concat(parts, "; ")))
 	end
 end
 local rows, grew = FC.heapDiff(heap0, heap1)
