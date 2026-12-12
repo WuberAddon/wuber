@@ -878,6 +878,11 @@ local function wire()
 	W.Listen("SETTINGS", function(key)
 		if key == "clickersBoard" and board then UB.Update() end
 	end)
+	W.Listen("RESIZE", function()
+		if not board then return end
+		if board.scroll and board.scroll.Refit then board.scroll:Refit() end
+		if board.body and board.body:IsVisible() then UB.Update() end
+	end)
 	-- the ages on the board: drawn again every 10 s while the tab shows
 	W.Every(10, function() if board and board.body:IsVisible() then UB.Update() end end)
 end

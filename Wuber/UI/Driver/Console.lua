@@ -676,7 +676,7 @@ local function registerFold()
 			build = function(holder)
 				local f = CreateFrame("Frame", nil, holder)
 				f:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -head)
-				f:SetSize(N(holder:GetWidth()) or KitMod.WIN_W, (N(holder:GetHeight()) or KitMod.BodyH()) - head)
+				f:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
 				inner[holder] = f
 				if spec.build then spec.build(f) end
 			end,
@@ -830,6 +830,19 @@ AddTab()
 for _, ev in ipairs({ "DRIVE", "DRIVE_CREW", "DRIVE_LOG", "DRIVE_PAID", "DRIVE_RANK", "SETTINGS", "PROVIDER", "COMMUNITY", "ADVERT", "REQUESTS" }) do
 	W.Listen(ev, function() D.Refresh() end)
 end
+W.Listen("RESIZE", function()
+	if D.window then D.window:SetHeight(KitMod.WinH()) end
+	if ui then
+		if ui.console and ui.console.scroll and ui.console.scroll.Refit then ui.console.scroll:Refit() end
+		if ui.subs then
+			for _, sub in pairs(ui.subs) do
+				if sub and sub.scroll and sub.scroll.Refit then sub.scroll:Refit() end
+				if sub and sub.side and sub.side.scroll and sub.side.scroll.Refit then sub.side.scroll:Refit() end
+			end
+		end
+	end
+	D.Refresh(true)
+end)
 W.On("GROUP_ROSTER_UPDATE", function() D.Refresh() end)
 W.On("PLAYER_REGEN_DISABLED", function() D.Refresh(true) end)
 W.On("PLAYER_REGEN_ENABLED", function()

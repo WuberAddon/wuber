@@ -105,9 +105,9 @@ local function build(win)
 	p:EnableMouse(true)
 	p.bg = T.Tex(p, "winbg", "BACKGROUND")
 	p.bg:SetAllPoints(p)
-	p.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / KitMod.WinH()) * (840 / 1024))
-	-- 3-slice: unfolded the panel is 720 wide; folded it draws exactly as before
-	p.slices = KitMod.threeSlice(p.bg, p, T.MEDIA .. "winbg", "BACKGROUND", 0, 504 / 512, 0, (1 - TOP_H / KitMod.WinH()) * (840 / 1024), 0, 0)
+	p.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024))
+	-- 3x3 slice: unfolded the panel is 720 wide, tall it grows vertically; at 360x600 it draws as before
+	p.slices = KitMod.threeSlice(p.bg, p, T.MEDIA .. "winbg", "BACKGROUND", 0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024), 0, 0, KitMod.BODY_H)
 	p:Hide()
 	st.panel = p
 	st.builtKey = W.myKey -- the name the name-based rows (founder crown, Pioneer switch) were built for
@@ -851,8 +851,8 @@ local function buildHelp(win)
 	p:EnableMouse(true)
 	p.bg = T.Tex(p, "winbg", "BACKGROUND")
 	p.bg:SetAllPoints(p)
-	p.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / KitMod.WinH()) * (840 / 1024))
-	p.slices = KitMod.threeSlice(p.bg, p, T.MEDIA .. "winbg", "BACKGROUND", 0, 504 / 512, 0, (1 - TOP_H / KitMod.WinH()) * (840 / 1024), 0, 0)
+	p.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024))
+	p.slices = KitMod.threeSlice(p.bg, p, T.MEDIA .. "winbg", "BACKGROUND", 0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024), 0, 0, KitMod.BODY_H)
 	p:Hide()
 	help.panel = p
 
@@ -1487,3 +1487,20 @@ end
 function UI.HasOpenMap()
 	return type(OpenMapAPI) == "table"
 end
+
+W.Listen("RESIZE", function()
+	if st.panel then UI.LayoutSettings() end
+	if help.panel and help.clip then
+		if help.wide then
+			local top = help.clipTop or WIDE.clipTop
+			help.clip:SetHeight(KitMod.BodyH() - top - WIDE.clipBottom)
+		end
+		helpScrollMax()
+		help.scrollTarget = math.max(0, math.min(help.scrollMax or 0, help.scrollTarget or 0))
+		if (help.scroll or 0) > (help.scrollMax or 0) then
+			help.scroll = help.scrollMax or 0
+			help.content:ClearAllPoints()
+			help.content:SetPoint("TOPLEFT", help.clip, "TOPLEFT", 0, help.scroll)
+		end
+	end
+end)

@@ -1846,6 +1846,7 @@ function UI.LayoutCards(s, list)
 	local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - LIST_TOP - 8)
 	ui.scrollMax = math.max(0, height - clipH)
 	ui.scrollTarget = clamp(ui.scrollTarget, 0, ui.scrollMax)
+	if ui.scroll > ui.scrollMax then ui.scroll = ui.scrollMax; s.content:ClearAllPoints(); s.content:SetPoint("TOPLEFT", s.clip, "TOPLEFT", 0, ui.scroll) end
 	if s.staggerNext then
 		-- the first look at Home: the first rows rise in turn
 		s.staggerNext = false
