@@ -271,6 +271,13 @@ local function lone(opts)
 	return w, a
 end
 
+-- lone() with the ring limit of 2.6.4 (40): the tests of the narrowing at the limit (the limit of 64 itself: rings_265_ring64_test)
+local function lone40(opts)
+	local w, a = lone(opts)
+	rings(a).K.RING_MAX = 40
+	return w, a
+end
+
 local function times(list) local out = {} for i, m in ipairs(list) do out[i] = m.at end return out end
 
 test("rings upkeep: the check is one plain Q about every 60 s to ONE member, taking turns, never twice inside today's gap, byte for byte an ordinary whispered Q", function()
@@ -458,7 +465,7 @@ end)
 
 test("rings upkeep: the ring is my place when 40 or more updated drivers are known, everybody below that; an old-version driver is told but is no member; never more than 40 targets", function()
 	-- 44 others over three places: the ring is my place only
-	local w, a = lone()
+	local w, a = lone40()
 	local mine = crowd(w, a, 1, 15)
 	local orgri = crowd(w, a, 16, 15, "Orgrimmar")
 	local bay = crowd(w, a, 31, 14, "Booty Bay")
@@ -472,7 +479,7 @@ test("rings upkeep: the ring is my place when 40 or more updated drivers are kno
 	T.clean(w)
 
 	-- 12 over three places: one ring, everybody; an old-version driver at my place is told but is no member
-	w, a = lone()
+	w, a = lone40()
 	crowd(w, a, 1, 4)
 	crowd(w, a, 5, 4, "Orgrimmar")
 	crowd(w, a, 9, 4, "Booty Bay")
@@ -490,7 +497,7 @@ test("rings upkeep: the ring is my place when 40 or more updated drivers are kno
 	T.clean(w)
 
 	-- 60 at my place: 40 targets, no more; the old-version drivers do not fit in
-	w, a = lone()
+	w, a = lone40()
 	crowd(w, a, 1, 60)
 	local olds = crowd(w, a, 61, 5, SPOT, "2.6.2")
 	w:advance(60)
@@ -997,7 +1004,7 @@ local function askedAndTold()
 end
 
 test("rings upkeep: a ring member who asked and then stops being my target (the ring narrows to my place at 40 and she is elsewhere) still gets my next D from today's push", function()
-	local w, a = lone()
+	local w, a = lone40()
 	local far = crowd(w, a, 1, 1, "Orgrimmar")[1]
 	crowd(w, a, 2, 5)
 	w:inject(far, "Q~1~0", "WHISPER", a)

@@ -482,6 +482,7 @@ end)
 test("rings list lighthouse: another place than my ring's is a K of first-hand drivers there, never a list", function()
 	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
+	c.W.Mod("Net.Rings").K.RING_MAX = 40 -- (the narrowing at the limit of 2.6.4, 40; the limit of 64 itself: rings_265_ring64_test)
 	for i = 1, 41 do
 		member(w, c, dname(i), 6000 + i * 10)
 		w:advance(0.5)
@@ -1082,6 +1083,7 @@ test("rings list lighthouse: f3 of a list is the place of its rows, on an everyb
 	T.clean(w)
 	local w2 = T.newWorld({ seed = SEED })
 	local c2 = lighthouse(w2)
+	c2.W.Mod("Net.Rings").K.RING_MAX = 40 -- (the narrowing at the limit of 2.6.4, 40; the limit of 64 itself: rings_265_ring64_test)
 	for i = 1, 41 do
 		member(w2, c2, dname(i), 6000 + i * 10)
 		w2:advance(0.5)
