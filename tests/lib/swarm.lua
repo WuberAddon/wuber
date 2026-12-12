@@ -1357,7 +1357,7 @@ function Swarm.metrics(scn)
 	-- signs of life of the rings parts, summed over the honest clients alive at the end (a liar's own counters are left out)
 	do
 		local g = { total = 0, whisper = 0, list = 0, channel = 0, route = 0, ride = 0, ignored = 0 }
-		local sg = { riderStarts = scn.riderStarts, wantRiders = scn.wantRiders, budgetGaveUp = 0, homesFound = 0, homeFailures = 0, rehomed = 0, seconds = 0, rowsLost = 0, farChecks = 0,
+		local sg = { riderStarts = scn.riderStarts, wantRiders = scn.wantRiders, budgetGaveUp = 0, homesFound = 0, homeFailures = 0, rehomed = 0, seconds = 0, rowsLost = 0,
 			honestDistrusted = M.liars.honestDistrusted, liarsCaught = M.liars.liarsDistrusted, guardDropped = g }
 		for _, c in ipairs(scn.clients) do
 			if c.alive and c.W and c.W.Mod and not c.swarmLiar then
@@ -1372,11 +1372,10 @@ function Swarm.metrics(scn)
 				if bs then sg.budgetGaveUp = sg.budgetGaveUp + (bs.gaveUp or 0) end
 				local ls = RR and type(RR.listStats) == "function" and RR.listStats()
 				if ls then sg.homesFound, sg.homeFailures = sg.homesFound + (ls.homes or 0), sg.homeFailures + (ls.failures or 0) end
-				if ls then -- the second opinion: homes left as caught (rehomed), second opinions heard, rows riders lost to it, own checks (2.6.5)
+				if ls then -- the second opinion: homes left as caught (rehomed), second opinions heard, rows riders lost to it
 					sg.rehomed = (sg.rehomed or 0) + (ls.rehomed or 0)
-					sg.seconds = (sg.seconds or 0) + ((ls.questions and ls.questions.s) or ls.seconds or 0)
+					sg.seconds = (sg.seconds or 0) + ((ls.questions and ls.questions.s) or 0)
 					sg.rowsLost = (sg.rowsLost or 0) + ((ls.dropped and ((ls.dropped.sole or 0) + (ls.dropped.rehome or 0))) or 0)
-					sg.farChecks = (sg.farChecks or 0) + (ls.farChecks or 0)
 				end
 			end
 		end

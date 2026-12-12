@@ -78,9 +78,6 @@ local K = {
 	SECOND_MIN = 20,               -- the second opinion is asked this long ...
 	SECOND_WINDOW = 3,             -- the second opinion may come in two M: judged this long after the first
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
-	SECOND_FAR = true,             -- 2.6.5: a rider of every place asks a driver at another place than her home's, judged only on what each can know
-	FAR_MIN = 2,                   -- ... this soon after the home's first list
-	FAR_MAX = 5,                   -- ... to this
 	SOLE_KEEP = 20,                -- a row only the home vouches for, and the second driver does not know, lives this long (2.6.5: was 150)
 	MOVED_LEAVE = true,            -- 2.6.5: a home who was at the place I ask for and moved away is left for another (Mod.tick)
 	HEARSAY_LIFE = 150,            -- 2.6.5: a row only one informant vouches for, given by her as hearsay (mark 0), lives this long from when she first
@@ -318,7 +315,7 @@ local L = {
 	whereAt = -1000, whereAsked = {}, -- "Where to?": when told drivers were last asked, and when each was
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0, hearsay = 0 }, errors = 0, notTaken = 0, whereQ = 0, moved = 0, farChecks = 0 },
+		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0, hearsay = 0 }, errors = 0, notTaken = 0, whereQ = 0, moved = 0 },
 	lastError = nil,
 }
 
@@ -823,13 +820,6 @@ local function refreshVouched(key, t)
 	end
 end
 
--- When the second opinion is asked: a rider of every place a few seconds after her home's first list (2.6.5), a rider of
--- one place SECOND_MIN to SECOND_MAX after it.
-local function secondDelay(h, t)
-	if K.SECOND_FAR and h.place == "" then return t + K.FAR_MIN + math.random() * (K.FAR_MAX - K.FAR_MIN) end
-	return t + K.SECOND_MIN + math.random() * (K.SECOND_MAX - K.SECOND_MIN)
-end
-
 local function advanceHome(t)
 	local h, B = L.home, base()
 	local a = h.ask
@@ -880,7 +870,7 @@ local function advanceHome(t)
 			h.state = "home"
 			L.fails, L.nextAt = 0, 0
 			L.st.homes = L.st.homes + 1
-			h.secondAt = secondDelay(h, t)
+			h.secondAt = t + K.SECOND_MIN + math.random() * (K.SECOND_MAX - K.SECOND_MIN)
 		end
 		if h.widen then
 			h.widen = nil
@@ -900,56 +890,45 @@ local function advanceHome(t)
 	end
 end
 
--- A home with no second opinion to be had, or (2.6.5) one whose rows the second driver could not judge: a few of her rows are
--- asked by my own whisper (an invented name bounces; Net.RingTrust marks her at K.SELF_DEAD bounced). Names never seen by
--- this client first (an invented one is among them); names seen lately only when those are too few. accept(rk, d, meta), when
--- given, narrows the rows. Once a session per driver. True when checks went.
-local function selfCheck(h, t, accept)
-	local mine, seen, known = {}, base().seenList(), {}
-	for rk, meta in pairs(L.told) do
-		local d = W.drivers[rk]
-		local fresh = d and d.told and d.heard and t - d.heard <= K.SELF_FRESH
-		local wat = L.whereAsked[rk] -- (a told driver "Where to?" asked lately is not asked again: her answer, or none, is on the way)
-		if wat and t - wat < K.WHERE_GAP then fresh = false end
-		if fresh and meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] and (not accept or accept(rk, d, meta)) then
-			if type(seen[rk]) == "table" then known[#known + 1] = rk else mine[#mine + 1] = rk end
-		end
-	end
-	if #mine < K.SELF_CHECKS then
-		for _, rk in ipairs(known) do mine[#mine + 1] = rk end
-	end
-	if #mine == 0 then return false end
-	h.selfAudited = true
-	L.selfAudited[h.key] = true -- (once a session per driver: a home asked about again is not checked twice)
-	local pick = {}
-	for _ = 1, math.min(K.SELF_CHECKS, #mine) do
-		local i = math.random(1, #mine)
-		pick[mine[i]] = true
-		L.whereAsked[mine[i]] = t -- (and "Where to?" does not ask her again for K.WHERE_GAP)
-		mine[i] = mine[#mine]
-		mine[#mine] = nil
-	end
-	trust("selfAudit", h.key, pick)
-	return true
-end
-
 -- The second opinion: one other ring-capable driver of the place, asked once per home with the codes of every row I hold.
--- A rider of every place (2.6.5, K.SECOND_FAR) asks a driver at another place than her home's when there is one, and the
--- answer is judged only on what each of the two can know (Mod.heardM): rec.homeAt, the home's place; rec.secondAt, hers.
 local function secondOpinion(h, t)
-	local pool, far = {}, {}
-	local wide = K.SECOND_FAR and h.place == ""
-	local hd = W.drivers[h.key]
-	local homeAt = hd and not hd.told and hd.dest or nil
+	local B = base()
+	local pool = {}
 	for key, d in pairs(W.drivers) do
 		if key ~= h.key and not d.told and d.state == "open" and capable(d) and usable(key, t) and (h.place == "" or (d.dest and W.SamePlace(d.dest, h.place))) then
-			local e = { key = key, name = d.name, addr = d.addr or d.name, dest = d.dest }
-			pool[#pool + 1] = e
-			if wide and homeAt and d.dest and d.dest ~= "" and not W.SamePlace(d.dest, homeAt) then far[#far + 1] = e end
+			pool[#pool + 1] = { key = key, name = d.name, addr = d.addr or d.name }
 		end
 	end
-	if #far > 0 then pool = far end
-	if #pool == 0 and K.SELF_AUDIT and not h.selfAudited and not L.selfAudited[h.key] then selfCheck(h, t) end
+	if #pool == 0 and K.SELF_AUDIT and not h.selfAudited and not L.selfAudited[h.key] then
+		-- nobody to ask for a second opinion: a few of her rows are asked by my own whisper (an invented name bounces)
+		-- names never seen by this client first (an invented one is among them); names seen lately only when those are too few
+		local mine, seen, known = {}, base().seenList(), {}
+		for rk, meta in pairs(L.told) do
+			local d = W.drivers[rk]
+			local fresh = d and d.told and d.heard and t - d.heard <= K.SELF_FRESH
+			local wat = L.whereAsked[rk] -- (a told driver "Where to?" asked lately is not asked again: her answer, or none, is on the way)
+			if wat and t - wat < K.WHERE_GAP then fresh = false end
+			if fresh and meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] then
+				if type(seen[rk]) == "table" then known[#known + 1] = rk else mine[#mine + 1] = rk end
+			end
+		end
+		if #mine < K.SELF_CHECKS then
+			for _, rk in ipairs(known) do mine[#mine + 1] = rk end
+		end
+		if #mine > 0 then
+			h.selfAudited = true
+			L.selfAudited[h.key] = true -- (once a session per driver: a home asked about again is not checked twice)
+			local pick = {}
+			for _ = 1, math.min(K.SELF_CHECKS, #mine) do
+				local i = math.random(1, #mine)
+				pick[mine[i]] = true
+				L.whereAsked[mine[i]] = t -- (and "Where to?" does not ask her again for K.WHERE_GAP)
+				mine[i] = mine[#mine]
+				mine[#mine] = nil
+			end
+			trust("selfAudit", h.key, pick)
+		end
+	end
 	if #pool == 0 then
 		-- nobody held first-hand at the place: no second opinion yet (a told name is never whispered here); the next renewal tries again
 		h.secondAt = t + spread(K.RENEW, K.RENEW_SPREAD)
@@ -957,7 +936,6 @@ local function secondOpinion(h, t)
 	end
 	local e = pool[math.random(1, #pool)]
 	local rec = { key = e.key }
-	if wide then rec.scoped, rec.homeAt, rec.secondAt = true, homeAt, e.dest end
 	if ask(e, "s", h.place, codesFor(h.place, false), rec) then
 		h.secondDone = true
 		L.second = rec
@@ -1006,21 +984,6 @@ local function auditSecond(t)
 		L.tried[h.key] = t + K.RETRY_SAME
 		L.st.rehomed = L.st.rehomed + 1
 		caughtHome(t)
-	elseif s.scoped and K.SELF_AUDIT and not h.selfAudited and not L.selfAudited[h.key] then
-		-- 2.6.5, the guard of the place-bound judging: the home's first-hand rows the second driver could not judge (not at her
-		-- place, nobody else vouching for them) get my own plain question; two bounced mark the home (step leaves her), so a
-		-- lying home is caught as fast as when every row she gave was judged
-		local at2 = s.secondAt
-		if selfCheck(h, t, function(rk, d, meta)
-			if s.flagged and s.flagged[rk] then return false end
-			for v in pairs(meta.vouchers) do
-				if v ~= h.key then return false end
-			end
-			local p = placeOf(d)
-			return not (at2 and p and W.SamePlace(p, at2))
-		end) then
-			L.st.farChecks = L.st.farChecks + 1
-		end
 	end
 end
 
@@ -1209,19 +1172,13 @@ function Mod.heardM(addr, name, key, m)
 			end
 			if not h.firstSeen then
 				h.firstSeen = true
-				if not h.secondDone then h.secondAt = secondDelay(h, t) end
+				if not h.secondDone then h.secondAt = t + K.SECOND_MIN + math.random() * (K.SECOND_MAX - K.SECOND_MIN) end
 			end
 		end
 		L.st.lists[m.what] = L.st.lists[m.what] + 1
-		-- (2.6.5, a rider of every place: an open driver the second gives counts against the home only when the second holds her
-		-- first-hand and she is at the home's place, the one place the home's answer always covers)
-		local scoped = m.what == "s" and L.second.scoped and L.second or nil
 		for _, row in ipairs(m.rows) do
 			if h.resyncSeen and m.what ~= "s" and row.state ~= "g" then h.resyncSeen[row.key] = true end
-			local rp = row.place ~= nil and row.place or place -- (a row's own place when parseM gives one)
-			if applyRow(row, key, rp, t, me) and (not scoped or (row.mark == 1 and scoped.homeAt and rp and W.SamePlace(rp, scoped.homeAt))) then
-				added = added + 1
-			end
+			if applyRow(row, key, row.place ~= nil and row.place or place, t, me) then added = added + 1 end -- (a row's own place when parseM gives one)
 		end
 		if m.what == "s" then
 			-- her "not known to me": my rows that only my home vouches for lose their standing and die after SOLE_KEEP
@@ -1238,7 +1195,6 @@ function Mod.heardM(addr, name, key, m)
 					if v ~= h.key then only = false end
 				end
 				if d and d.told and only and (a.place == "" or (placeOf(d) and W.SamePlace(placeOf(d), a.place)))
-					and (not scoped or (scoped.secondAt and placeOf(d) and W.SamePlace(placeOf(d), scoped.secondAt))) -- (2.6.5: only at her own place does "not known to me" say anything)
 					and unknown[codec.code(rk, d.state, d.price, placeOf(d))] then
 					if not meta.soleSince then meta.soleSince = t end
 					sec.flagged[rk] = true
@@ -1320,5 +1276,5 @@ function Mod.listStats()
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
 		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open, rehome = s.dropped.rehome, hearsay = s.dropped.hearsay },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
-		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, moved = s.moved, farChecks = s.farChecks, seconds = s.lists.s, home = Mod.home() }
+		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, moved = s.moved, home = Mod.home() }
 end
