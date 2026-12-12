@@ -9,6 +9,7 @@
 
 Log.lua
 Hooks.lua
+Versions.lua
 Checklist.lua
 PlanData.lua
 Plan.lua
