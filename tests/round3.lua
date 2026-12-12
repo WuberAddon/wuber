@@ -65,8 +65,11 @@ test("phone: 15% bigger by default, and the whole phone fits a 1080p screen at t
 		local s = winScale(r)
 		local pr = H.rect(r.W.UI.state.phone)
 		local ue = H.effScale(r.env.UIParent)
-		if size[2] >= 768 then
+		if size[2] >= 1080 then
 			ok(near(s, 1.15, 0.001), ("default scale 1.15 at %dx%d: %.3f"):format(size[1], size[2], s))
+		elseif size[2] >= 768 then
+			-- (2.6.5) a short screen (800 tall or less) gives the phone a smaller share: under 1.15, never under 0.8
+			ok(s < 1.15 and s >= 0.8 - 1e-6, ("a short screen: smaller, not under 0.8, at %dx%d: %.3f"):format(size[1], size[2], s))
 		else
 			ok(s < 1.15 and s >= 0.5, ("a small screen fits it smaller: %.3f"):format(s))
 		end
@@ -173,16 +176,19 @@ test("phone: the status bar follows the game clock and the network (signal bars)
 	clean(w)
 end)
 
-test("phone: the secure Request button still matches the Request pill at the new size", function()
+-- (2.6.5) on a tall screen the phone is at 1.15; a 768-tall one draws it smaller: the button matches at both
+for _, size in ipairs({ { 1920, 1080 }, { 1365, 768 } }) do
+test("phone: the secure Request button still matches the Request pill at the new size (" .. size[2] .. ")", function()
 	local w = newWorld()
 	local d = driver(w)
-	local r = rider(w, TESTCHAR, { screenW = 1365, screenH = 768 })
+	local r = rider(w, TESTCHAR, { screenW = size[1], screenH = size[2] })
 	settle(w)
 	goOnline(d)
 	openConfirm(r, "anita lift")
 	local pill = r.W.UI.state.screens.confirm.request
 	local b = r.env.WuberRequestButton
-	ok(near(winScale(r), 1.15, 0.001), "window at 1.15")
+	if size[2] >= 1080 then ok(near(winScale(r), 1.15, 0.001), "window at 1.15")
+	else ok(winScale(r) < 1.15 and winScale(r) >= 0.8 - 1e-6, "window under 1.15, not under 0.8: " .. winScale(r)) end
 	ok(H.visible(b), "secure button shown (" .. list(r:visibleTexts()) .. ")")
 	local pr, br = H.rect(pill), H.rect(b)
 	ok(near(pr.l, br.l) and near(pr.b, br.b) and near(pr.w, br.w) and near(pr.h, br.h),
@@ -195,3 +201,4 @@ test("phone: the secure Request button still matches the Request pill at the new
 	eq(#secureShown(r), 0, "no secure button while closed")
 	clean(w)
 end)
+end

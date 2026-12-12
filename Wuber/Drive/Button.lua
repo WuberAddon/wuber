@@ -20,7 +20,7 @@
 -- Uses: Drive.Cast, Drive.Plan
 -- Later: (none)
 -- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, login, Listen DRIVE, Listen
---   DRIVE_CREW, Listen PROVIDER, Listen FOLD, login; fires -
+--   DRIVE_CREW, Listen PROVIDER, Listen FOLD, login, On DISPLAY_SIZE_CHANGED, On UI_SCALE_CHANGED; fires -
 -- Standalone: no
 -- Test: tests/drive/button_test.lua
 -- From: Drive_Button.lua 1019-1615 (Wuber 2.2.1)
@@ -150,6 +150,7 @@ end
 -- Until a size is chosen, a small game window gets a bigger button: the game shrinks
 -- everything with the window, so a window half as tall as a 4K screen draws it at ~1.7.
 -- Not on game windows 1280 px wide or less (several windows on one screen): there it stays 1.0.
+-- (2.6.5) Nor on ones 800 px tall or less (a 1366x768 laptop drew it at 2.2, half the screen with its console).
 function DR.AutoScale()
 	if type(GetPhysicalScreenSize) ~= "function" then return 1 end
 	local ok, w, h = pcall(GetPhysicalScreenSize)
@@ -157,13 +158,29 @@ function DR.AutoScale()
 	h = ok and num(h) or nil
 	if not h or h <= 0 then return 1 end
 	if w and w > 0 and w <= 1280 then return 1 end
+	if h <= 800 then return 1 end
 	return math.max(1, math.min(2.2, math.floor(1800 / h * 10 + 0.5) / 10))
+end
+
+-- (2.6.5) Small game windows: until a size is chosen, the button and its console under it (at most MINI_H tall, below)
+-- take at most 30% of the screen's width and 45% of its height on a short screen (1280x720 or 1366x768 at UI scale 1),
+-- a share that grows to 40% and 75% on a tall one (T.ScreenShare), so big screens keep the size they had. Never under
+-- SHARE_MIN (the console's smallest texts stay readable). A size the player chose (Big button size) is kept as chosen.
+local SHARE_SHORT, SHARE_TALL, SHARE_MIN = { 0.30, 0.45 }, { 0.40, 0.75 }, 0.8
+local MINI_TALL = 300 -- the console's most (MINI_H, below)
+local function shareCap()
+	local T = W.Theme
+	local s = T and T.ScreenShare and T.ScreenShare(WIDTH, HEIGHT + MINI_TALL, SHARE_SHORT, SHARE_TALL)
+	return s and math.max(SHARE_MIN, s) or nil
 end
 
 function DR.Scale()
 	local b = btnDB()
 	if b.sizeSet then return math.max(0.5, math.min(3, tonumber(b.scale) or 1)) end
-	return DR.AutoScale()
+	local s, cap = DR.AutoScale(), shareCap()
+	-- on the Big button size slider's 10% steps (never above the cap), so the slider shows the size in use
+	if cap and cap < s then s = math.max(SHARE_MIN, math.floor(cap * 10 + 1e-6) / 10) end
+	return s
 end
 
 -- A size chosen (0.5 to 3), or nil: back to fitting the window.
@@ -446,6 +463,12 @@ local function keepClear(b, s, free)
 	local function asNow() state.miniKey = tostring(mh and math.floor(mh + 0.5) or "-") end -- the watch re-places when it changes
 	local function rowsRoom(n) return (MINI.base + MINI.row * n) * s + 8 end
 	state.miniKey, state.miniRows = nil, nil
+	-- (2.6.5) a console taller than MINI_H (four rows with the "+N more" line and its foot) gets room for its whole
+	-- height, so its foot keeps off the chat on a short screen (1024x768: 17 more reached into the chat); re-placed when it changes
+	if mh and mh * s + 8 > room then
+		room = mh * s + 8
+		asNow()
+	end
 	if bh + room > sh then
 		-- (round 31, HUNT-94) and the console has only the rows that room holds (B.MiniRows; "+N more in Wuber's
 		-- Drive tab" says where the rest are): a raid-sized list at 2.2 on 768 units hung 20 off the bottom
@@ -1303,6 +1326,9 @@ W.OnLogin(function()
 end)
 
 W.Listen("DRIVE", function() B.Refresh() end)
+-- (2.6.5) the game window or the UI scale changed: the size that fits the screen is worked out again (B.Place waits out a fight)
+W.On("DISPLAY_SIZE_CHANGED", function() B.Place() end)
+W.On("UI_SCALE_CHANGED", function() B.Place() end)
 W.Listen("DRIVE_CREW", function()
 	state.sig = nil
 	B.Refresh()
