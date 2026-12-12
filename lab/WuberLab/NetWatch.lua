@@ -309,9 +309,9 @@ local function wire()
 	if W and type(W.FindLog) == "table" and type(W.FindLog.Channel) == "function" then
 		L.Hook(W.FindLog, "Channel", function(kind, detail)
 			if kind == "rejoin" and detail == "isolated" then logFindLogRejoin() end
-			if kind == "rejoin" and detail == "refused" then -- (2.6.5) sends refused with "not in that channel": Wuber leaves and joins again
+			if kind == "rejoin" and detail == "lost" then -- (2.6.5) sends refused with "not in that channel": Wuber leaves and joins again
 				local idx, off = readChannel()
-				L.Log("chan", string.format("rejoin refused-sends index=%d off=%s", idx, off))
+				L.Log("chan", string.format("rejoin lost (sends refused) index=%d off=%s", idx, off))
 			end
 		end)
 	end

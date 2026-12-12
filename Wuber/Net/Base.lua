@@ -13,7 +13,8 @@
 --   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome:
---   refused sends in a row -> leave and join again, NETK.{LOST_AFTER,LOST_WAITS}; counters W.net.chanRefused, W.net.chanRejoins)
+--   refused sends in a row -> leave and join again, NETK.{LOST_AFTER,LOST_WAITS}; counters W.net.chanRefused, W.net.chanRejoins;
+--   find log "rejoin" / "lost")
 -- Uses: (none)
 -- Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank, Drive.ScrollHop (their `heard`, for kinds G, V, W, L, J), Net.Outreach
 --   (W.ChannelBase: the game's channel names in every language)
@@ -972,7 +973,10 @@ end
 -- tells every channel send's outcome here. After NETK.LOST_AFTER refused sends in a row the channel is left and joined
 -- again the usual way (W.CheckChannel: only once the game's own channels are in, and moved past them, so they keep their
 -- numbers), at most once per NETK.LOST_WAITS step (at once, then 1, 5 and 15 minutes apart) until a send is accepted
--- again. Never in combat. Each try is noted in the find log ("rejoin", "refused") and counted (W.net.chanRejoins).
+-- again. Never in combat. Each try is noted in the find log ("rejoin", "lost") and counted (W.net.chanRejoins).
+-- Why it happens, as far as the Lab logs of that evening show: the game answered the join with NOT_ALLOWED_IN_CHANNEL and
+-- still put the channel in its list, so it was never really joined. This recovery does not depend on seeing that notice:
+-- it goes by what the sends are answered, so a channel lost in the middle of a session is found the same way.
 NETK.LOST_AFTER = 2
 NETK.LOST_WAITS = { 0, 60, 300, 900 }
 local lost = { n = 0, tries = 0, nextAt = 0, leaving = false }
@@ -991,7 +995,7 @@ function Mod.channelSent(accepted)
 	lost.nextAt = t + NETK.LOST_WAITS[math.min(lost.tries + 1, #NETK.LOST_WAITS)]
 	lost.n, lost.leaving = 0, true
 	W.net.chanRejoins = (W.net.chanRejoins or 0) + 1
-	if W.FindLog then W.FindLog.Channel("rejoin", "refused") end
+	if W.FindLog then W.FindLog.Channel("rejoin", "lost") end
 	pcall(LeaveChannelByName, W.CHANNEL)
 	W.After(3, function()
 		lost.leaving = false

@@ -78,7 +78,7 @@ end
 local function rejoinLines(c)
 	local n = 0
 	for _, e in ipairs(c.W.db.findLog or {}) do
-		if type(e) == "table" and e.e == "rejoin" and e.why == "refused" then n = n + 1 end
+		if type(e) == "table" and e.e == "rejoin" and e.why == "lost" then n = n + 1 end
 	end
 	return n
 end
