@@ -423,7 +423,7 @@ local function stateChanged(c, was)
 		-- back in the queue (an invite declined, say): under 10 minutes old the ride is still
 		-- theirs; an older one is over
 		if (r.stage or 0) < STAGE_RANK.paid and now() - (r.at or -1e9) < RIDE_KEPT then
-			if r.price then c.price = r.price end
+			if r.price and c.coupon ~= "available" and c.coupon ~= "redeemed" then c.price = r.price end
 			return
 		end
 		NET.rides[key] = nil
@@ -436,7 +436,7 @@ local function stateChanged(c, was)
 		return
 	end
 	-- joining sets the price to today's: the price the rider was shown stands
-	if r.price then c.price = r.price end
+	if r.price and c.coupon ~= "available" and c.coupon ~= "redeemed" then c.price = r.price end
 	sendStage(c, r)
 end
 
@@ -456,7 +456,8 @@ local function afterChange()
 		local c = customerOf(key)
 		if not c then
 			rideGone(key, r)
-		elseif r.price and c.price ~= r.price and (c.state == "joined" or c.state == "queued" or c.state == "invited") then
+		elseif r.price and c.price ~= r.price and c.coupon ~= "available" and c.coupon ~= "redeemed"
+			and (c.state == "joined" or c.state == "queued" or c.state == "invited") then
 			c.price = r.price
 		end
 	end
@@ -612,9 +613,14 @@ local function onRequest(ride)
 	-- (accept lower price) an asker whose own price was accepted in public chat (same place, deal still live) pays that
 	local deal = call("AgreedPrice", c)
 	if deal and deal < kept then kept = deal NET.rides[ckey].price, c.wuberPrice = kept, kept end
-	if kept then c.price = kept end
+	local charged = tonumber(kept) or tonumber(c.price) or current
+	if c.coupon == "available" or c.coupon == "redeemed" then
+		if not c.fullFare and (tonumber(kept) or 0) > 0 then c.fullFare = kept end
+		c.price = 0
+	elseif kept then
+		c.price = kept
+	end
 	local before = ahead(c)
-	local charged = tonumber(c.price) or kept or current
 	-- 2.3.0: a raincheck (R field 7) the book takes lowers the fare due; A's last
 	-- field tells the rider it was taken. The book decides; the sender is the event's sender.
 	local taken = ride.voucher ~= nil and call("RaincheckRedeem", ride.voucher, key, charged, c) == true

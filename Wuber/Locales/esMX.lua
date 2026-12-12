@@ -4304,10 +4304,10 @@ L["Type /wuber improve clear to empty this list."] = "Escribe /wuber improve cle
 -- L["Coupon available"] = "Coupon available"
 -- L["Coupon redeemed"] = "Coupon redeemed"
 -- L["Issue coupon"] = "Issue coupon"
--- L["Marks this service paid at no charge"] = "Marks this service paid at no charge"
--- L["One complimentary future summon, portal, food or water"] = "One complimentary future summon, portal, food or water"
+-- L["Marks this summon paid at no charge"] = "Marks this summon paid at no charge"
+-- L["One complimentary future summon"] = "One complimentary future summon"
 -- L["Redeem coupon"] = "Redeem coupon"
--- L["Saved on this account for your Warlock and Mage characters. Never sent to other players."] = "Saved on this account for your Warlock and Mage characters. Never sent to other players."
+-- L["Saved on this account for your Warlocks. Never sent to other players."] = "Saved on this account for your Warlocks. Never sent to other players."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"

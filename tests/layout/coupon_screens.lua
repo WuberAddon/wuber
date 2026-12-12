@@ -111,8 +111,7 @@ function X.install(L, W)
 			if r ~= true then return r end
 			saveCoupons(w)
 			w.Drive.IssueCoupon("Dan Rider")
-			local ns = w.Driver and w.Driver.ui and w.Driver.ui.sheets and w.Driver.ui.sheets.note
-			if ns and ns.update then ns.update() end
+			if w.Driver and type(w.Driver.ShowSheet) == "function" then w.Driver.ShowSheet("note", { name = "Dan Rider" }) end
 			return true
 		end,
 	})
@@ -128,20 +127,25 @@ function X.install(L, W)
 			saveCoupons(w)
 			w.Drive.IssueCoupon("Dan Rider")
 			w.Drive.RedeemCoupon("Dan Rider", "manual")
-			local ns = w.Driver and w.Driver.ui and w.Driver.ui.sheets and w.Driver.ui.sheets.note
-			if ns and ns.update then ns.update() end
+			if w.Driver and type(w.Driver.ShowSheet) == "function" then w.Driver.ShowSheet("note", { name = "Dan Rider" }) end
 			return true
 		end,
 	})
 
 	add({
 		id = "sheet_coupon_menu",
-		side = byId.menu_chat.side,
+		side = "driver",
 		title = "Row Options menu: Redeem coupon when rider holds an available coupon",
 		run = function(w)
+			local r = byId.console_closed.run(w)
+			if r ~= true then return r end
 			saveCoupons(w)
 			w.Drive.IssueCoupon("Dan Rider")
-			return byId.menu_chat.run(w)
+			local c = { name = "Dan Rider", key = "dan rider", state = "invited", source = "wuber", price = 0, paid = 0, coupon = "available", at = 0 }
+			shotStub(w.Drive, "RaidMode", function() return false end)
+			shotStub(w.Drive, "customers", { ["dan rider"] = c })
+			if w.Driver and type(w.Driver.OpenMenu) == "function" then w.Driver.OpenMenu(c) end
+			return true
 		end,
 	})
 

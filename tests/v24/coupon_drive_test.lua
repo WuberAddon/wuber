@@ -66,16 +66,18 @@ test("drive.coupon: DR.CouponDecide covers every branch", function()
 	local dNone = DR.CouponDecide(nil, { surface = "customer", service = "summon" })
 	eq(dNone.tag, nil, "nil rec: no tag") eq(dNone.action, "issue", "nil rec: issue")
 
-	-- available coupon across all 4 eligible services
-	for _, svc in ipairs({ "summon", "portal", "food", "water" }) do
-		local d = DR.CouponDecide({ state = "available" }, { surface = "queue", service = svc, reqId = "r1", completed = false, notified = false })
-		eq(d.tag, "available", svc .. ": tag")
-		eq(d.action, "redeem", svc .. ": action")
-		eq(d.canCancel, false, svc .. ": canCancel false on queue")
-		eq(d.zeroDue, true, svc .. ": zeroDue")
-		eq(d.notify, true, svc .. ": notify true when not notified")
-		eq(d.autoRedeem, false, svc .. ": autoRedeem false before completion")
-	end
+	-- available coupon for summon (summons only; other services are not eligible)
+	local d = DR.CouponDecide({ state = "available" }, { surface = "queue", service = "summon", reqId = "r1", completed = false, notified = false })
+	eq(d.tag, "available", "summon: tag")
+	eq(d.action, "redeem", "summon: action")
+	eq(d.canCancel, false, "summon: canCancel false on queue")
+	eq(d.zeroDue, true, "summon: zeroDue")
+	eq(d.notify, true, "summon: notify true when not notified")
+	eq(d.autoRedeem, false, "summon: autoRedeem false before completion")
+
+	local dOther = DR.CouponDecide({ state = "available" }, { surface = "queue", service = "other", reqId = "r1", completed = true, notified = false })
+	eq(dOther.zeroDue, false, "non-summon service: zeroDue false")
+	eq(dOther.autoRedeem, false, "non-summon service: autoRedeem false")
 
 	-- notified = true suppresses notify; completed = true enables autoRedeem
 	local dDone = DR.CouponDecide({ state = "available" }, { surface = "queue", service = "summon", reqId = "r1", completed = true, notified = true })
@@ -166,7 +168,7 @@ test("drive.coupon: WuberDB.coupons persistence, cancel, self-reject, and prunin
 	T.clean(w)
 end)
 
-test("drive.coupon: summon & portal auto-waive, cancel preserves coupon, arrival auto-redeems as paid", function()
+test("drive.coupon: summon auto-waive, cancel preserves coupon, arrival auto-redeems as paid", function()
 	local w, a, W, DR = newDriver()
 	local events = {}
 	W.Listen("COUPON", function(st, k, name, svc)
@@ -198,12 +200,11 @@ test("drive.coupon: summon & portal auto-waive, cancel preserves coupon, arrival
 	w:advance(1)
 	eq(DR.CouponState(KAELEN), "available", "coupon still available after pre-arrival cancel")
 
-	-- Second request (portalAsk) arrives and completes -> auto-redeems + marks paid
-	local c2 = DR.Request(KAELEN, "whisper", "wtb portal to undercity")
+	-- Second summon request arrives and completes -> auto-redeems + marks paid
+	local c2 = DR.Request(KAELEN, "whisper", "wtb summon to undercity")
 	ok(c2, "second customer created")
-	c2.portalAsk = true
 	DR.SetState(c2, "joined")
-	eq(c2.price, 0, "portal request fare waived")
+	eq(c2.price, 0, "second summon request fare waived")
 	local _, rightText = W.Driver.Describe(c2)
 	ok(not tostring(rightText or ""):find("owes", 1, true), "Describe never says owes on coupon ride")
 	-- walked = true must NOT auto-redeem
@@ -223,7 +224,7 @@ test("drive.coupon: summon & portal auto-waive, cancel preserves coupon, arrival
 	eq(DR.NonPayer and DR.NonPayer(c2) or false, false, "never flagged as non-payer")
 	local lastEv = events[#events]
 	eq(lastEv.state, "redeemed", "COUPON redeemed event fired")
-	eq(lastEv.service, "portal", "redeemed service recorded as portal")
+	eq(lastEv.service, "summon", "redeemed service recorded as summon")
 
 	T.clean(w)
 end)
@@ -308,6 +309,131 @@ test("drive.coupon: UI Customers new-name card, Note sheet, Row Options menu, Ro
 	toasts[#toasts].btn.fn()
 	eq(DR.CouponState(MIRA), "redeemed", "clicking toast Redeem coupon button redeems coupon")
 	ok(toasts[#toasts].msg:find("Coupon redeemed", 1, true), "COUPON redeemed toast fired")
+
+	T.clean(w)
+end)
+
+test("drive.coupon: PC2 #1 reused customer row after done is not auto-waived on next ride", function()
+	local w, a, W, DR = newDriver()
+	ok(DR.IssueCoupon(KAELEN), "issued coupon")
+
+	local c = DR.Request(KAELEN, "whisper", "summon please")
+	ok(c, "first request created")
+	eq(c.price, 0, "first ride waived")
+	DR.SetState(c, "joined")
+	DR.SetState(c, "arrived")
+	w:advance(1)
+	eq(c.state, "paid", "first ride auto-marked paid")
+	eq(c.coupon, "redeemed", "first ride marked redeemed")
+
+	-- Finish the ride (done), then rider requests a second ride on the reused customer row
+	DR.SetState(c, "done")
+	local c2 = DR.Request(KAELEN, "whisper", "summon please again")
+	ok(c2 == c, "second request reuses the done customer row")
+	eq(c2.coupon, nil, "second ride must not inherit stale redeemed coupon")
+	ok((tonumber(c2.price) or 0) > 0, "second ride must charge normal fare, got " .. tostring(c2.price))
+	DR.SetState(c2, "joined")
+	DR.SetState(c2, "arrived")
+	w:advance(1)
+	eq(c2.state, "arrived", "second ride must NOT be auto-marked paid without a new coupon")
+
+	-- Issuing a fresh coupon for a third ride after done applies normally
+	DR.SetState(c2, "done")
+	ok(DR.IssueCoupon(KAELEN), "issued second coupon")
+	local c3 = DR.Request(KAELEN, "whisper", "summon third time")
+	eq(c3.coupon, "available", "fresh coupon applies to third ride")
+	eq(c3.price, 0, "third ride waived by fresh coupon")
+
+	T.clean(w)
+end)
+
+test("drive.coupon: PC2 #2 Wuber app rider keeps 0 fare across NetAfterChange and DRIVE_STATE", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Undercity" })
+	local r = T.rider(w, KAELEN)
+	T.settle(w)
+	T.goOnline(d)
+	local DR = d.W.Drive
+	ok(DR.IssueCoupon(KAELEN), "issued coupon to Wuber app rider")
+
+	r.W.RequestRide(T.ANITA:lower())
+	w:advance(2)
+
+	local c = DR.customers[d.W.Key(KAELEN)]
+	ok(c, "Wuber app customer exists in queue")
+	eq(c.coupon, "available", "coupon applied on Wuber app request")
+	eq(c.price, 0, "Wuber app rider price stays 0 after Net request handling")
+	eq(DR.Due(c), 0, "DR.Due is 0 for Wuber app rider")
+
+	-- Trigger NetAfterChange and DRIVE_STATE transitions
+	DR.NetAfterChange()
+	eq(c.price, 0, "price stays 0 after DR.NetAfterChange")
+	DR.SetState(c, "joined")
+	DR.NetAfterChange()
+	eq(c.price, 0, "price stays 0 after joined + DR.NetAfterChange")
+	eq(DR.Due(c), 0, "DR.Due still 0 after joined")
+
+	T.clean(w)
+end)
+
+test("drive.coupon: PC2 #3 issuing coupon mid-ride from Note sheet sets skipReq and preserves current fare", function()
+	local w, a, W, DR = newDriver()
+	T.rider(w, KAELEN)
+	local D = W.Driver
+	local S = H.state
+	T.openDrive(a)
+	W.UI.ShowDrive("console")
+	w:advance(1)
+
+	local c = DR.Request(KAELEN, "whisper", "summon please")
+	ok(c and DR.customers[c.key] == c, "live customer in DR.customers")
+	local origPrice = c.price
+	ok((tonumber(origPrice) or 0) > 0, "live customer has positive fare")
+
+	-- Open Note sheet for a rider currently mid-ride and click Issue coupon
+	D.ShowSheet("note", { name = KAELEN })
+	w:advance(1)
+	local ns = D.ui.sheets.note
+	ok(ns and ns.couponIssue and ns.couponIssue:IsShown(), "Note sheet shows Issue coupon")
+	S[ns.couponIssue].scripts.OnClick(ns.couponIssue, "LeftButton")
+	w:advance(1)
+
+	local rec = DR.CouponEntry(KAELEN)
+	ok(type(rec) == "table" and rec.state == "available", "coupon issued from Note sheet")
+	ok(rec.skipReq ~= nil and rec.skipReq == DR.CouponReqId(c), "skipReq must be set to current ride reqId, got " .. tostring(rec.skipReq))
+	eq(c.price, origPrice, "current ride price untouched")
+
+	-- Arriving on the current ride must NOT burn the coupon issued for a future ride
+	DR.SetState(c, "joined")
+	DR.SetState(c, "arrived")
+	w:advance(1)
+	eq(DR.CouponState(KAELEN), "available", "coupon saved for next ride, not burned on current ride")
+
+	T.clean(w)
+end)
+
+test("drive.coupon: PC2 #4 SNAP persists coupon state across /reload", function()
+	local w, a, W, DR = newDriver()
+	ok(DR.IssueCoupon(KAELEN), "issued coupon")
+
+	local c = DR.Request(KAELEN, "whisper", "summon please")
+	DR.SetState(c, "joined")
+	local reqId = DR.CouponReqId(c)
+	ok(DR.RedeemCoupon(KAELEN, "summon", reqId), "manually redeemed coupon before arrival")
+	eq(c.coupon, "redeemed", "c.coupon is redeemed before snapshot")
+	eq(c.couponReqId, reqId, "c.couponReqId set before snapshot")
+
+	DR.Snapshot()
+	local saved = DR.char().queue
+	ok(type(saved) == "table" and type(saved.list) == "table" and #saved.list >= 1, "snapshot saved queue")
+	local row
+	for _, s in ipairs(saved.list) do
+		if s.key == W.Key(KAELEN) then row = s break end
+	end
+	ok(row, "Kaelen in snapshot")
+	eq(row.coupon, "redeemed", "SNAP persists coupon")
+	eq(row.couponReqId, reqId, "SNAP persists couponReqId")
+	eq(row.couponNotified, true, "SNAP persists couponNotified")
 
 	T.clean(w)
 end)

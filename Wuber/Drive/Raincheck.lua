@@ -688,7 +688,7 @@ end
 -- (#766) Ride Coupons: local account-wide ledger (WuberDB.coupons), zero wire
 ---------------------------------------------------------------------------
 
-local COUPON_SERVICES = { summon = true, portal = true, food = true, water = true }
+local COUPON_SERVICES = { summon = true }
 local COUPON = { MAX = 500, KEEP = 90 * 86400, NAME_MAX = 48 }
 local couponSeq = 0
 
@@ -856,9 +856,18 @@ end
 
 local function couponStateHook(c)
 	if type(c) ~= "table" or not W.Str(c.name) then return end
-	if c.state == "paid" or c.state == "done" then return end
+	if c.state == "paid" or c.state == "done" then
+		if c.coupon then c.couponPaid = true end
+		return
+	end
+	if c.couponPaid then
+		c.coupon = nil
+		c.couponNotified = nil
+		c.couponReqId = nil
+		c.couponPaid = nil
+	end
 	local rec = DR.CouponEntry(c.name)
-	local service = c.portalAsk and "portal" or "summon"
+	local service = "summon"
 	local reqId = DR.CouponReqId(c)
 	if c.coupon == "redeemed" then
 		c.price = 0

@@ -80,10 +80,12 @@ end
 -- (#766) Ride Coupons: helpers & quiet toast listener
 ---------------------------------------------------------------------------
 
+local liveCustomer
+
 local CP = {}
 
 function CP.tipBody()
-	return W.L["Saved on this account for your Warlock and Mage characters. Never sent to other players."] -- T.Tip body
+	return W.L["Saved on this account for your Warlocks. Never sent to other players."] -- T.Tip body
 end
 
 function CP.decide(name, surface, c)
@@ -92,7 +94,7 @@ function CP.decide(name, surface, c)
 	local isC = type(c) == "table"
 	return dr("CouponDecide", rec, {
 		surface = surface,
-		service = isC and (c.portalAsk and "portal" or "summon") or nil,
+		service = isC and "summon" or nil,
 		reqId = isC and dr("CouponReqId", c) or nil,
 		raid = isC and dr("RaidMode") == true or false,
 		helper = isC and S(c.helperOf) ~= nil or false,
@@ -110,7 +112,7 @@ end
 function CP.redeem(name, c)
 	if not S(name) then return false end
 	local isC = type(c) == "table"
-	local svc = isC and (c.portalAsk and "portal" or "summon") or "manual"
+	local svc = isC and "summon" or "manual"
 	local reqId = isC and dr("CouponReqId", c) or nil
 	if dr("RedeemCoupon", name, svc, reqId) ~= true then return false end
 	if isC then
@@ -130,20 +132,20 @@ function CP.buildBlock(host, parent, w, pillH, onChanged)
 	local redeemW = w - cancelW - 8
 	host.couponIssue = T.Pill(parent, W.L["Issue coupon"], "dark", w, pillH)
 	T.Tip(host.couponIssue, W.L["Issue coupon"], function()
-		return W.L["One complimentary future summon, portal, food or water"] .. "\n\n" .. CP.tipBody()
+		return W.L["One complimentary future summon"] .. "\n\n" .. CP.tipBody()
 	end)
 	safeScript(host.couponIssue, "OnClick", function()
-		if host.name and CP.issue(host.name) then onChanged() end
+		if host.name and CP.issue(host.name, liveCustomer(host.name)) then onChanged() end
 	end)
 	host.couponTag = T.Text(parent, "caption", "teal", "LEFT", "medium")
 	host.couponTag:SetWidth(w)
 	host.couponTag:SetText(W.L["Coupon available"])
 	host.couponRedeem = T.Pill(parent, W.L["Redeem coupon"], "dark", redeemW, pillH)
 	T.Tip(host.couponRedeem, W.L["Redeem coupon"], function()
-		return W.L["Marks this service paid at no charge"] .. "\n\n" .. CP.tipBody()
+		return W.L["Marks this summon paid at no charge"] .. "\n\n" .. CP.tipBody()
 	end)
 	safeScript(host.couponRedeem, "OnClick", function()
-		if host.name and CP.redeem(host.name) then onChanged() end
+		if host.name and CP.redeem(host.name, liveCustomer(host.name)) then onChanged() end
 	end)
 	host.couponCancel = T.Pill(parent, W.L["Cancel"], "dark", cancelW, pillH)
 	T.Tip(host.couponCancel, W.L["Cancel"], CP.tipBody)
@@ -153,7 +155,7 @@ function CP.buildBlock(host, parent, w, pillH, onChanged)
 end
 
 function CP.paintBlock(host, parent, name, x, y, pillH)
-	local k = S(name) and W.Key(name) or nil
+	local k = (S(name) and name ~= "?") and W.Key(name) or nil
 	local d = (k and k ~= W.myKey) and CP.decide(name, "customer") or nil
 	if type(d) ~= "table" or not d.action then
 		setShown(host.couponIssue, false)
@@ -206,7 +208,7 @@ W.Listen("COUPON", function(state, _, name, service, c)
 	if state == "available" then
 		UI.Toast(short(name) .. " · " .. W.L["Coupon available"], "info", nil, nil, {
 			label = W.L["Redeem coupon"],
-			tip = W.L["Marks this service paid at no charge"],
+			tip = W.L["Marks this summon paid at no charge"],
 			fn = function()
 				local reqId = type(c) == "table" and dr("CouponReqId", c) or nil
 				dr("RedeemCoupon", name, service, reqId)
@@ -273,7 +275,7 @@ local function customerOf(name)
 end
 
 -- the queue's own customer of this name (what a queue row acts on), or nil
-local function liveCustomer(name)
+function liveCustomer(name)
 	local c = customerOf(name)
 	local cs = DR.customers
 	if type(cs) == "table" and c.key and cs[c.key] == c then return c end
@@ -381,7 +383,7 @@ function D.CustomerMenu(s, list, item, c)
 	if type(cd) == "table" and (cd.action == "issue" or cd.action == "redeem") then
 		local isRedeem = cd.action == "redeem"
 		local lbl = isRedeem and W.L["Redeem coupon"] or W.L["Issue coupon"]
-		local sub = isRedeem and W.L["Marks this service paid at no charge"] or W.L["One complimentary future summon, portal, food or water"]
+		local sub = isRedeem and W.L["Marks this summon paid at no charge"] or W.L["One complimentary future summon"]
 		if not s.items.coupon then
 			item("coupon", lbl, sub, "gift", "glow")
 			T.Tip(s.items.coupon, function()
@@ -389,39 +391,13 @@ function D.CustomerMenu(s, list, item, c)
 				return (d2 and d2.action == "redeem") and W.L["Redeem coupon"] or W.L["Issue coupon"]
 			end, function()
 				local d2 = CP.decide(s.c and s.c.name, "queue", s.c)
-				local line = (d2 and d2.action == "redeem") and W.L["Marks this service paid at no charge"] or W.L["One complimentary future summon, portal, food or water"]
+				local line = (d2 and d2.action == "redeem") and W.L["Marks this summon paid at no charge"] or W.L["One complimentary future summon"]
 				return line .. "\n\n" .. CP.tipBody()
 			end)
 		end
 		s.items.coupon.label:SetText(lbl)
 		s.items.coupon.sub:SetText(sub)
 		add[#add + 1] = "coupon"
-	end
-	-- (#766) when an 8-row menu scrolls inside s.scroll, snap sheet height to the gap before a straddling row
-	if s.scroll and not s.couponSnapHook and type(s.scroll.SetContentHeight) == "function" then
-		s.couponSnapHook = true
-		local origSetH = s.scroll.SetContentHeight
-		s.scroll.SetContentHeight = function(self, h)
-			local vh = N(self:GetHeight()) or 0
-			local shH = s.frame and s.frame.card and N(s.frame.card:GetHeight()) or 0
-			if h and vh > 0 and h > vh + 0.5 and shH > 0 and type(s.frame.SetSheetHeight) == "function" then
-				local snap
-				for _, r in pairs(s.items) do
-					if type(r) == "table" and r.IsShown and r:IsShown() then
-						local _, _, _, _, yOff = r:GetPoint(1)
-						local top = -(N(yOff) or 0)
-						local rh = N(r:GetHeight()) or 46
-						if top > 0 and top < vh and top + rh > vh - 0.5 then
-							if not snap or top < snap then snap = top end
-						end
-					end
-				end
-				if snap and vh - snap > 0.5 and shH - (vh - snap) > 120 then
-					s.frame:SetSheetHeight(shH - (vh - snap))
-				end
-			end
-			return origSetH(self, h)
-		end
 	end
 	local at2 = #list + 1
 	for i, id in ipairs(list) do
@@ -1241,9 +1217,7 @@ local function paintCust(r, e)
 	if note == "" then note = nil end
 	local text = note and ((base ~= "" and (base .. " · ") or "") .. "\"" .. note .. "\"") or base
 	if text == "" then text = W.L["no rides yet"] end
-	if e.coupon == "available" or dr("CouponState", e.name) == "available" then
-		text = text .. " · " .. W.L["Coupon available"]
-	end
+	local hasCoupon = e.coupon == "available" or dr("CouponState", e.name) == "available"
 	-- (payment by mail, Drive.Mail) "Mail seen: 5g from Dan, 21 Nov." after the facts and the note, whole
 	local mail = S(e.mail)
 	if mail then text = text .. " · " .. mail end
@@ -1258,7 +1232,18 @@ local function paintCust(r, e)
 	local subH = math.max(lines * SUB_LINE, wrapH(lines, "caption")) -- the spacing counted
 	r.sub:SetText(wrapped)
 	r.sub:SetHeight(subH)
-	r:SetHeight(ROW_H - 6 + subH - SUB_LINE)
+	local cpH = 0
+	if hasCoupon then
+		if not r.coupon then r.coupon = T.Chip(r, W.L["Coupon available"], "teal") end
+		r.coupon:SetChip(W.L["Coupon available"], "teal")
+		r.coupon:ClearAllPoints()
+		r.coupon:SetPoint("TOPLEFT", r.sub, "BOTTOMLEFT", 0, -4)
+		r.coupon:Show()
+		cpH = 22
+	elseif r.coupon then
+		r.coupon:Hide()
+	end
+	r:SetHeight(ROW_H - 6 + subH - SUB_LINE + cpH)
 	setShown(r.gift, N(e.gift) ~= nil)
 	setShown(r.note, S(e.note) ~= nil)
 	r:Show()
@@ -1285,10 +1270,10 @@ D.screens.customers = function(parent)
 	nc.btn = T.Pill(nc, W.L["Issue coupon"], "dark", 168, 32)
 	nc.btn:SetPoint("RIGHT", nc, "RIGHT", -8, 0)
 	T.Tip(nc.btn, W.L["Issue coupon"], function()
-		return W.L["One complimentary future summon, portal, food or water"] .. "\n\n" .. CP.tipBody()
+		return W.L["One complimentary future summon"] .. "\n\n" .. CP.tipBody()
 	end)
 	safeScript(nc.btn, "OnClick", function()
-		if nc.targetName and CP.issue(nc.targetName) then
+		if nc.targetName and CP.issue(nc.targetName, liveCustomer(nc.targetName)) then
 			s.picked = nc.targetName
 			s.update()
 		end

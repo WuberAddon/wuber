@@ -923,6 +923,6 @@ drawn	Portal clickers get their click count, end-of-shift summary card, clicker 
 drawn	Coupon available
 drawn	Coupon redeemed
 drawn	Issue coupon
-drawn	Marks this service paid at no charge
-drawn	One complimentary future summon, portal, food or water
+drawn	Marks this summon paid at no charge
+drawn	One complimentary future summon
 drawn	Redeem coupon

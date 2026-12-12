@@ -3550,6 +3550,109 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/coupon_screens.lua: 2.6.5 step 09h-a (#766 Ride coupons)
+---------------------------------------------------------------------------
+
+do
+	local function haveCoupons(W)
+		return type(W.Drive) == "table" and type(W.Drive.IssueCoupon) == "function"
+			and haveTour("console_closed") and haveTour("note")
+	end
+	local function saveCoupons(w)
+		local had = type(w.db) == "table" and w.db.coupons ~= nil
+		local prev = had and w.db.coupons or nil
+		undo(function(W)
+			if type(W.db) == "table" then
+				if had then W.db.coupons = prev else W.db.coupons = nil end
+			end
+		end)
+	end
+
+	screen({ id = "coupon_console", side = "driver", unfold = false,
+		title = "Driver console: queue row with Coupon redeemed chip",
+		need = gate("Ride coupons (Drive.IssueCoupon, console_closed)", haveCoupons),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan")
+			local c = { name = "Dan", key = "dan", state = "invited", source = "wuber", price = 0, paid = 0, coupon = "redeemed", at = 0 }
+			if shotStub(w.Drive, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(w.Drive, "Selling", function() return true end)
+			shotStub(w.Drive, "IsPaused", function() return false end)
+			shotStub(w.Drive, "Plan", function() return { color = "go", title = "Open", sub = "" } end)
+			shotStub(w.Drive, "customers", { dan = c })
+			shotStub(w.Drive, "Sorted", function() return { c } end)
+			refreshUI(w)
+			return true
+		end })
+
+	screen({ id = "coupon_customers", side = "driver", unfold = true,
+		title = "Customers: new-name Issue coupon card and active coupon pane",
+		need = gate("Ride coupons (Drive.IssueCoupon, console_closed)", haveCoupons),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan")
+			local nowT = type(time) == "function" and time() or 1765520000
+			if shotStub(w.Drive, "Customers", function()
+				return {
+					{ key = "dan", name = "Dan", rides = 2, last = nowT - 86400, place = "Undercity", coupon = "available" },
+				}
+			end) == false then return "no shot stub (L.PhotoKit)" end
+			if w.UI and type(w.UI.ShowDrive) == "function" then w.UI.ShowDrive("customers") end
+			local s = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.customers
+			if s and s.search then
+				s.picked = "Dan"
+				s.search:SetText("Mira")
+				if s.update then s.update() end
+			end
+			return true
+		end })
+
+	screen({ id = "sheet_coupon_note", side = "driver", unfold = false,
+		title = "Customer Note sheet: Coupon available, Redeem coupon and Cancel",
+		need = gate("Ride coupons (Drive.IssueCoupon, note)", haveCoupons),
+		run = function(w)
+			local r = runOf("note")(w)
+			if r ~= true then return r end
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan Rider")
+			if w.Driver and type(w.Driver.ShowSheet) == "function" then w.Driver.ShowSheet("note", { name = "Dan Rider" }) end
+			return true
+		end })
+
+	screen({ id = "sheet_coupon_redeemed", side = "driver", unfold = false,
+		title = "Customer Note sheet: Coupon redeemed and Issue coupon",
+		need = gate("Ride coupons (Drive.IssueCoupon, note)", haveCoupons),
+		run = function(w)
+			local r = runOf("note")(w)
+			if r ~= true then return r end
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan Rider")
+			w.Drive.RedeemCoupon("Dan Rider", "manual")
+			if w.Driver and type(w.Driver.ShowSheet) == "function" then w.Driver.ShowSheet("note", { name = "Dan Rider" }) end
+			return true
+		end })
+
+	screen({ id = "sheet_coupon_menu", side = "driver",
+		title = "Row Options menu: Redeem coupon when rider holds an available coupon",
+		need = gate("Ride coupons (Drive.IssueCoupon, console_closed)", haveCoupons),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan Rider")
+			local c = { name = "Dan Rider", key = "dan rider", state = "invited", source = "wuber", price = 0, paid = 0, coupon = "available", at = 0 }
+			if shotStub(w.Drive, "RaidMode", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(w.Drive, "customers", { ["dan rider"] = c })
+			if w.Driver and type(w.Driver.OpenMenu) == "function" then w.Driver.OpenMenu(c) end
+			return true
+		end })
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

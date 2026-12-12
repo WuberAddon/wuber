@@ -746,7 +746,7 @@ local function paintCoupon(r, c)
 				local reqId = dr("CouponReqId", c)
 				local d = dr("CouponDecide", rec, {
 					surface = "queue",
-					service = c.portalAsk and "portal" or "summon",
+					service = "summon",
 					reqId = reqId,
 					raid = dr("RaidMode") == true,
 					helper = S(c.helperOf) ~= nil,
