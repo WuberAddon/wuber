@@ -4314,6 +4314,10 @@ L["Tall makes the window taller so lists show more rows, within your screen heig
 L["Taller lists show more rows."] = "Les listes plus hautes montrent plus de lignes."
 L["Window height"] = "Hauteur de fenêtre"
 L["Window height changes after combat"] = "La hauteur change après le combat"
+-- UI/WhatsNew.lua (2.6.5)
+L["After login, Wuber finds drivers sooner on busy realms, spends fewer whispers sharing the list, and stays in its channel."] = "Après connexion, Wuber trouve les chauffeurs plus tôt sur les royaumes chargés, envoie moins de chuchotements et reste sur son canal."
+L["Drivers get Tonight's goal, local ride coupons for summons, a payment-ready sound, and a Tall window option in Settings."] = "Les chauffeurs obtiennent l'objectif du soir, des coupons locaux pour les invocations, un son de paiement prêt et la fenêtre Haute dans les réglages."
+L["Off-duty Warlocks see waiting riders and pinned wishes; plus Customers block, Blocked search, /wuber improve, and fixes."] = "Les démonistes hors service voient les passagers en attente et les souhaits épinglés ; plus blocage Clients, recherche Bloqués, /wuber improve et correctifs."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"

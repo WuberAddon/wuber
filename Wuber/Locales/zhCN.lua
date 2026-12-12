@@ -4314,6 +4314,10 @@ L["Tall makes the window taller so lists show more rows, within your screen heig
 L["Taller lists show more rows."] = "更高的列表可显示更多行。"
 L["Window height"] = "窗口高度"
 L["Window height changes after combat"] = "窗口高度将在战斗后更改"
+-- UI/WhatsNew.lua (2.6.5)
+L["After login, Wuber finds drivers sooner on busy realms, spends fewer whispers sharing the list, and stays in its channel."] = "登录后在繁忙服务器更快找到司机，减少共享列表时的密语消耗，并保持频道连接。"
+L["Drivers get Tonight's goal, local ride coupons for summons, a payment-ready sound, and a Tall window option in Settings."] = "司机新增今晚目标、本地召唤优惠券、付款就绪提示音，以及设置中的高窗口选项。"
+L["Off-duty Warlocks see waiting riders and pinned wishes; plus Customers block, Blocked search, /wuber improve, and fixes."] = "未出车术士可看到等待的乘客和心愿提醒，并新增顾客屏蔽、已屏蔽搜索、/wuber improve 及多项修复。"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"
