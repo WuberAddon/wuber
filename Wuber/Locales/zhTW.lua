@@ -3314,16 +3314,16 @@ L["Riders looking"] = "找車的乘客"
 L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."] = "過去 10 分鐘內尋找司機的 Wuber 玩家，每人只計一次。Wuber 不知道乘客站在哪裡：只有當乘客請你召喚到某個地點時，才會顯示該地點所在的地區。"
 
 -- [2.6.5 05a] TODO: translate (05t)
--- L["Open my shift"] = "Open my shift"
+L["Open my shift"] = "開啟我的班次"
 -- [2.6.5 05b] TODO: translate (05t)
--- L["Drivers wanted: %s. Nobody is open there."] = "Drivers wanted: %s. Nobody is open there."
--- L["and %d more"] = "and %d more"
--- L["Drivers wanted: %d riders asked, nobody is open."] = "Drivers wanted: %d riders asked, nobody is open."
--- L["%d riders are looking for a ride. Nobody is open."] = "%d riders are looking for a ride. Nobody is open."
--- L["Open up"] = "Open up"
--- L["See how"] = "See how"
--- L["Tell me when riders are waiting"] = "Tell me when riders are waiting"
--- L["When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."] = "When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."
+L["Drivers wanted: %s. Nobody is open there."] = "需要司機：%s。那裡沒有人開放。"
+L["and %d more"] = "以及另外 %d 處"
+L["Drivers wanted: %d riders asked, nobody is open."] = "需要司機：有 %d 位乘客詢問，目前沒有人開放。"
+L["%d riders are looking for a ride. Nobody is open."] = "%d 位乘客正在找行程。目前沒有人開放。"
+L["Open up"] = "開放"
+L["See how"] = "查看方法"
+L["Tell me when riders are waiting"] = "有乘客等待時通知我"
+L["When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."] = "當你未在駕駛，且有兩位以上的乘客在沒有司機開放的地點等待時，會在小地圖按鈕與「駕駛」分頁顯示金色圓點，並每 2 小時最多顯示一則通知（每天兩次），戰鬥中或副本中絕不顯示。關閉：不顯示圓點與通知。"
 
 -- UI/Driver/Sheets.lua
 L["One open driver asks %s now"] = "目前有 1 位開放中的司機開價 %s"

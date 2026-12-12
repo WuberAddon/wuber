@@ -3314,16 +3314,16 @@ L["Riders looking"] = "탑승을 찾는 승객"
 L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."] = "지난 10분 동안 기사를 찾은 Wuber 플레이어이며, 한 명당 한 번만 셉니다. Wuber는 승객이 어디에 있는지 모릅니다: 승객이 그 지역의 장소로 소환을 요청했을 때만 지역이 표시됩니다."
 
 -- [2.6.5 05a] TODO: translate (05t)
--- L["Open my shift"] = "Open my shift"
+L["Open my shift"] = "내 근무 열기"
 -- [2.6.5 05b] TODO: translate (05t)
--- L["Drivers wanted: %s. Nobody is open there."] = "Drivers wanted: %s. Nobody is open there."
--- L["and %d more"] = "and %d more"
--- L["Drivers wanted: %d riders asked, nobody is open."] = "Drivers wanted: %d riders asked, nobody is open."
--- L["%d riders are looking for a ride. Nobody is open."] = "%d riders are looking for a ride. Nobody is open."
--- L["Open up"] = "Open up"
--- L["See how"] = "See how"
--- L["Tell me when riders are waiting"] = "Tell me when riders are waiting"
--- L["When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."] = "When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."
+L["Drivers wanted: %s. Nobody is open there."] = "기사 구함: %s. 그곳에 예약 가능한 기사가 없습니다."
+L["and %d more"] = "외 %d곳"
+L["Drivers wanted: %d riders asked, nobody is open."] = "기사 구함: 승객 %d명이 요청했으나 예약 가능한 기사가 없습니다."
+L["%d riders are looking for a ride. Nobody is open."] = "승객 %d명이 탑승을 찾고 있습니다. 예약 가능한 기사가 없습니다."
+L["Open up"] = "열기"
+L["See how"] = "방법 보기"
+L["Tell me when riders are waiting"] = "기다리는 승객이 있으면 알림"
+L["When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."] = "운행 중이 아닐 때 예약 가능한 기사가 없는 곳에서 승객 두 명 이상이 기다리면 미니맵 버튼과 운행 탭에 금색 점을 표시하고, 2시간마다 최대 한 번(하루 두 번) 알림을 보여 줍니다. 전투 중이나 인스턴스 안에서는 표시하지 않습니다. 끔: 점과 알림을 표시하지 않습니다."
 
 -- UI/Driver/Sheets.lua
 L["One open driver asks %s now"] = "지금 예약 가능한 기사 1명이 %s을(를) 받습니다"
