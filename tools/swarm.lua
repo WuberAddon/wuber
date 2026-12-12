@@ -14,6 +14,10 @@
 --   without the switches.  --set NAME=VALUE (repeatable)  any other switch: W.NAME = VALUE at the end of Core/Base.lua
 --   --want S [0.5]  with --rings: this share of the riders look for their own place (RingRider.want), the rest for everything
 --   --liars S [0]  with --rings lists: this share of the open drivers (at least one) answer list questions with lies
+--   --packed on|off [on]  the packed list of 2.6.5 (kind Z) between the clients under test, as the release runs it; off: their
+--   lists are pinned to the 2.6.4 message M (the baseline of a comparison). Harmless on code without the packed list.
+--   --keep-floor  the version floors stay as built (the ring's and the packed list's); for a mix of real versions, with
+--   --set VERSION=2.6.5 for the code under test
 --   --realm founders|other|<name> [founders]  the realm every player is on: the founders' realm (the four founders are in every
 --   starter list, offline unless --founder: their names bounce) or another realm (no founders in any list)
 --   --full  full game windows instead of light clients (slow, 12 times the memory; for a check, not for hundreds)
@@ -36,7 +40,7 @@ local function usage()
 	print(table.concat(out, "\n"))
 end
 
-local o = { seeds = { 1 }, rings = false }
+local o = { seeds = { 1 }, rings = false, packed = true }
 local jsonPath, label
 do
 	local i = 1
@@ -67,6 +71,11 @@ do
 		elseif a == "--old-dir" then o.oldDir = (value():gsub("\\", "/"):gsub("/+$", ""))
 		elseif a == "--old-share" then o.oldShare = num(a)
 		elseif a == "--old-as-built" then o.oldAsBuilt = true -- the old folder's own switches (a release that has Leylines on), not forced off
+		elseif a == "--packed" then
+			local v = value()
+			if v ~= "on" and v ~= "off" then io.stderr:write("swarm: --packed is on or off\n") os.exit(2) end
+			o.packed = v == "on"
+		elseif a == "--keep-floor" then o.keepVersionFloor = true
 		elseif a == "--rings" then
 			local v = value()
 			if v ~= "on" and v ~= "off" and v ~= "lists" then io.stderr:write("swarm: --rings is on, off or lists\n") os.exit(2) end

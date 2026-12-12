@@ -128,7 +128,8 @@ return function(T)
 		o.allowMissing = not T.HAVE_UI or o.addonDirs ~= nil
 		local c = w:addClient(name or (kind == "driver" and T.ANITA or T.TESTCHAR), o)
 		if not o.packed then
-			local RL = c.W and c.W.Mod and c.W.Mod("Net.RingList")
+			-- (only where the module is loaded: asking for a module that is not there is an error at login)
+			local RL = c.W and c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList")
 			if RL and type(RL.K) == "table" and RL.K.PACKED_ON ~= nil then RL.K.PACKED_ON = false end
 		end
 		if c.W and c.W.Char and o.frontDoor ~= false then c.W.Char().frontDoor = true end
