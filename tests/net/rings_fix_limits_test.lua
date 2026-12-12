@@ -48,16 +48,18 @@ end
 -- P0 action 2: an honest lighthouse's list sync is not cut off by the guard
 ---------------------------------------------------------------------------
 
-test("rings fix limits: an honest 39-driver sync plus two changes in one minute is never dropped by the guard, and the list limit is twice the honest maximum", function()
+test("rings fix limits: an honest sync of the biggest everybody ring (63 drivers since 2.6.5) plus two changes in one minute is never dropped by the guard, and the list limit is twice the honest maximum", function()
 	local w = T.newWorld()
 	local c = R.rider(w, TESTCHAR, { rewrite = R.on })
 	local G, clock = guard(c), handClock(c)
 	local L = c.W.Mod("Net.RingList").K
 	-- what one lighthouse sends one rider in a minute, from RingList's constants: the first answer (FIRST_MESSAGES), the rest of
-	-- 39 rows owed at one message of MAX_ROWS per second, two changes pushed in the same minute, and a second answer a LIST_GAP later
-	local drain = math.ceil((39 - L.FIRST_MESSAGES * L.MAX_ROWS) / L.MAX_ROWS)
+	-- the biggest everybody ring's rows (Net.Rings K.RING_MAX - 1) owed at one message of MAX_ROWS per second, two changes pushed in
+	-- the same minute, and a second answer a LIST_GAP later
+	local biggest = c.W.Mod("Net.Rings").K.RING_MAX - 1
+	local drain = math.ceil((biggest - L.FIRST_MESSAGES * L.MAX_ROWS) / L.MAX_ROWS)
 	local sync = L.FIRST_MESSAGES + drain
-	eq(sync, 7, "2 first messages and 5 owed ones")
+	eq(sync, 11, "2 first messages and 9 owed ones (63 rows)")
 	local dropped = 0
 	local function m() if G.drop("lighthouse", "M", "WHISPER") then dropped = dropped + 1 end end
 	for i = 1, sync do clock.t = clock.t + 1 m() end

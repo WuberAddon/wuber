@@ -21,7 +21,10 @@
 --   R.same(scenario, opts)  the scenario twice, switches forced off and stripped; .problems is empty when the two
 --                           runs sent the same messages at the same times and ended with the same saved data
 -- Clients that pass opts.rewrite on (T.driver and T.rider do not):
---   R.driver(w, name, opts), R.rider(w, name, opts): the same defaults as T.driver and T.rider
+--   R.driver(w, name, opts), R.rider(w, name, opts): the same defaults as T.driver and T.rider. Their lists are pinned to
+--               the 2.6.4 message M (Net.RingList K.PACKED_ON = false) unless opts.packed is set: the ring tests are the
+--               tests of the frozen format, and must test it at every version of the addon (from 2.6.5 on two clients of
+--               the same version would speak the packed list, kind Z; rings_265_packed_test covers that with opts.packed)
 -- The hook guard (tests/net/rings_switch_test.lua uses these):
 --   R.isHookLine(line), R.hookProblems(path, text), R.ringFileProblems(path, text), R.loadProbe(path, text), R.wuberFiles()
 return function(T)
@@ -124,6 +127,11 @@ return function(T)
 		end
 		o.allowMissing = not T.HAVE_UI or o.addonDirs ~= nil
 		local c = w:addClient(name or (kind == "driver" and T.ANITA or T.TESTCHAR), o)
+		if not o.packed then
+			-- (only where the module is loaded: asking for a module that is not there is an error at login)
+			local RL = c.W and c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList")
+			if RL and type(RL.K) == "table" and RL.K.PACKED_ON ~= nil then RL.K.PACKED_ON = false end
+		end
 		if c.W and c.W.Char and o.frontDoor ~= false then c.W.Char().frontDoor = true end
 		if kind == "driver" and o.netOnly then T.netOnly(c) end
 		return c

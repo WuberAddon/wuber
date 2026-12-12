@@ -43,19 +43,27 @@ local function driverTTL(d)
 	return (d and d.via ~= nil and d.via ~= "CHANNEL") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
 end
 
--- Drops drivers not heard from for 150 s (and 660 s since whisperAt when heard by whisper). Fires "DRIVERS" if any went.
+-- Whether a row is still listed at t: heard within 150 s, or within 660 s since whisperAt when heard by whisper. The one
+-- expiry rule: with the rings switch, the ring (or the rider's list part) may give a row a life of its own first.
+local function lives(d, t)
+	local ttl
+	if W.RINGS_ON then ttl = W.Mod("Net.Rings").ttlOf(d) end -- rings
+	if ttl then return t - (d.heard or 0) <= ttl end
+	return not (t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER))
+end
+
+-- Drops drivers that no longer live (above). Fires "DRIVERS" if any went.
 function W.ExpireDrivers()
-	if W.RINGS_ON then return W.Mod("Net.Rings").expire() end -- rings
 	local t, gone = now(), false
 	for key, d in pairs(W.drivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER) then
+		if not lives(d, t) then
 			W.drivers[key] = nil
 			if W.FindLog then W.FindLog.Dropped(key) end
 			gone = true
 		end
 	end
 	for key, d in pairs(W.hiddenDrivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER) then W.hiddenDrivers[key] = nil end
+		if not lives(d, t) then W.hiddenDrivers[key] = nil end
 	end
 	if gone then W.Fire("DRIVERS") end
 	return gone

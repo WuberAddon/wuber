@@ -94,7 +94,7 @@ end
 
 -- A list for a rider: an M, or a whisper to a rider subscribed to my list. Never held back by the plain answers' turn.
 local function listWork(item)
-	if item.kind == "M" then return true end
+	if item.kind == "M" or item.kind == "Z" then return true end -- (Z: the packed list of 2.6.5)
 	local ok, key = pcall(W.Key, item.target)
 	local list = W.Mod("Net.RingList")
 	return ok and type(key) == "string" and list and type(list.subscribed) == "function" and list.subscribed(key) == true or false

@@ -51,12 +51,12 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/Heard.lua` (`Net.Heard`): sellers heard in public chat for the "Heard in chat" block (`W.Heard`): a short-lived list in memory, never drivers, nothing sent or saved; the one-click whisper's words.
 - `Wuber/Net/Flights.lua` (`Net.Flights`): shared flight prices between Wuber users (`W.FlyNet`, `W.AskFlight`, `F~` messages).
 - `Wuber/Net/Inbox.lua` (`Net.Inbox`): incoming `CHAT_MSG_ADDON`/`CHAT_MSG_WHISPER` dispatchers, channel/club events, and the 1 s `W.NetTick`.
-- `Wuber/Net/Rings.lua` (`Net.Rings`): the rings build (first-hand rings, all behind `W.RINGS_ON`, off): ring membership and upkeep, `Mod.on()`, and the one-line hook rule; a skeleton so far.
-- `Wuber/Net/RingBudget.lua` (`Net.RingBudget`): rings build: the outbox budget and fair turns; a skeleton so far.
-- `Wuber/Net/RingGuard.lua` (`Net.RingGuard`): rings build: per-sender limits when receiving and the ignore list for the session; a skeleton so far.
-- `Wuber/Net/RingRider.lua` (`Net.RingRider`): rings build: the rider's back-off and first-contact order; a skeleton so far.
-- `Wuber/Net/RingList.lua` (`Net.RingList`): rings build: the list message M and the extra fields of Q; a skeleton so far.
-- `Wuber/Net/RingTrust.lua` (`Net.RingTrust`): rings build: first-hand and told-by-somebody marks (internal only), strikes and removal rules; a skeleton so far.
+- `Wuber/Net/Rings.lua` (`Net.Rings`): Leylines, first-hand rings (behind `W.RINGS_ON`): an open driver's ring of up to 64 drivers she hears herself (her place once 64 or more are known), its upkeep checks and pushes, a ring member's own row life for `W.ExpireDrivers` (`Mod.ttlOf`), and the one-line hook rule.
+- `Wuber/Net/RingBudget.lua` (`Net.RingBudget`): Leylines: the driver's whisper budget (30 a minute, one slot a minute kept for a plain answer), fair turns between ring and list work, and the first free minute after opening.
+- `Wuber/Net/RingGuard.lua` (`Net.RingGuard`): Leylines: per-sender limits on what is received (whispers and lists a minute; a list is an M or a packed Z) and the ignore list for the session.
+- `Wuber/Net/RingRider.lua` (`Net.RingRider`): Leylines, the rider's side: the back-off and first-contact order of whisper rounds, one list home (renewals, lapse and resync), the second opinion and the rider's own checks, the life of rows told by somebody (told, sole, hearsay), and the "Where to?" plain questions.
+- `Wuber/Net/RingList.lua` (`Net.RingList`): Leylines lists (behind `W.RINGS_LISTS_ON`): the list message M and Q fields 4-6, the lighthouse (subscriptions, first answers, change pushes, second opinions, ring members' checks) and pulled rows. From 2.6.5 also the packed list, message kind Z: the rows of an M in fewer bytes, up to 12 a whisper instead of 6, sent only to an asker whose list question carries her version (Q field 7, 2.6.5 or newer); everyone else gets M, byte for byte as in 2.6.4. The file's header is the wire format (row layout, limits, the version gate).
+- `Wuber/Net/RingTrust.lua` (`Net.RingTrust`): Leylines trust: suspicions and checks of told rows, strikes and the distrusted list, the second-opinion verdict and marked homes, malformed-list counting (lists off for the session on a faulty version).
 - `Wuber/Net/Portal.lua` (`Net.Portal`): live portal tracker wire (`W.SendRitual`), two-word passphrase (`W.Passphrase`), and founder gold-portal check (`W.FounderSummon`).
 - `Wuber/Net/Raincheck.lua` (`Net.Raincheck`): lag-drop raincheck wire (`W.Raincheck.*`, `W.SendIOU`) and rider-side raincheck display copy.
 - `Wuber/Net/Bounty.lua` (`Net.Bounty`): want-to-go bounties (`W.Bounty.Pin`/`Cancel`/`Mine`/`Demand`/`Place`, `W.bounties`).
