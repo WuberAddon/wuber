@@ -851,7 +851,7 @@ function D.StayLine(hasRiders)
 	end
 
 	local BZ = W.BusyZones
-	local s = type(BZ) == "table" and call(BZ.Summary) or nil
+	local s = type(BZ) == "table" and call(BZ.Summary, "asking") or nil -- (the asking count is all this line shows)
 	local asking = type(s) == "table" and N(s.asking) or 0
 	local mins = N(dr("BusySoon"))
 	local busyPara = mins and W.Plural(mins, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.") or nil

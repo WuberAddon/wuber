@@ -829,17 +829,34 @@ end
 -- Groups, invites, summons (each call guarded)
 ---------------------------------------------------------------------------
 
--- Whether the player with this name or key is in our party or raid.
+-- The party and raid units by name (made once: they are asked about every second).
+local GROUP_UNITS = {}
+for i = 1, 4 do GROUP_UNITS[#GROUP_UNITS + 1] = "party" .. i end
+for i = 1, 40 do GROUP_UNITS[#GROUP_UNITS + 1] = "raid" .. i end
+
+-- Whether the player with this name or key is in our party or raid. (An empty slot has no name and so no key: it is
+-- skipped, not spelled out.)
 function W.InGroupWith(key)
 	key = key and W.Key(key)
 	if not key then return false end
-	for i = 1, 4 do
-		if W.Key(W.UnitName("party" .. i)) == key then return true end
-	end
-	for i = 1, 40 do
-		if W.Key(W.UnitName("raid" .. i)) == key then return true end
+	for i = 1, #GROUP_UNITS do
+		local name = W.UnitName(GROUP_UNITS[i])
+		if name and W.Key(name) == key then return true end
 	end
 	return false
+end
+local inGroupWith = W.InGroupWith
+
+-- The keys of everybody in our party or raid now, { [key] = true } (empty outside a group): for a caller that asks about
+-- many players at once (Net.Beacons' tickPass, every second), one walk of the units instead of one a player.
+local function groupKeys()
+	local set = {}
+	for i = 1, #GROUP_UNITS do
+		local name = W.UnitName(GROUP_UNITS[i])
+		local k = name and W.Key(name)
+		if k then set[k] = true end
+	end
+	return set
 end
 
 -- Invites a player to our group (no click needed). Returns whether the call went through.
@@ -935,3 +952,4 @@ end
 Mod.dropped, Mod.answersWaiting = dropped, answersWaiting
 Mod.enqueue, Mod.fallbackWaiting, Mod.hideInvitePopup, Mod.money, Mod.whisperKind = enqueue, fallbackWaiting, hideInvitePopup, money, whisperKind
 Mod.ASK, Mod.ask = ASK, ask -- (the tests read the whisper check's numbers and state)
+Mod.groupKeys, Mod.inGroupWith = groupKeys, inGroupWith
