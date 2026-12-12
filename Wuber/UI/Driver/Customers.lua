@@ -527,9 +527,11 @@ local function blockReasonLine(blk)
 end
 
 local function sizeBlockedBadge(badge)
-	badge:SetBadge(W.L["Blocked"], "red")
+	local text = W.L["Blocked"]
+	badge:SetBadge(text, "red")
+	local fw = type(T.FitWidth) == "function" and (N((T.FitWidth(badge.label, text))) or 0) / ((T.FIT and T.FIT.margin) or 1.08) or 0
 	local sw = N(badge.label and badge.label.GetStringWidth and badge.label:GetStringWidth()) or 0
-	local need = math.ceil(sw) + 18
+	local need = math.ceil(math.max(fw, sw)) + 18
 	if need > (N(badge:GetWidth()) or 0) then badge:SetWidth(need) end
 end
 
@@ -897,7 +899,7 @@ local function custRow(parent)
 	r.name:SetWidth(INNER - 120)
 	r.rides = T.Text(r, "caption", "white", "RIGHT", "bold")
 	r.rides:SetPoint("TOPRIGHT", r, "TOPRIGHT", -12, -8)
-	r.rides:SetWidth(80)
+	r.rides:SetWidth(100)
 	r.sub = T.Text(r, "caption", "muted", "LEFT", "regular")
 	r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -4)
 	r.sub:SetWidth(SUB_W) -- clear of the note and gift marks
@@ -985,7 +987,10 @@ local function paintCust(r, e)
 	r.rides:SetText(ridesText)
 	local rw = 0
 	if ridesText ~= "" then
-		rw = math.ceil(math.max(T.TextWidth(r.rides, ridesText), N(r.rides:GetStringWidth()) or 0)) + 4
+		local fw = type(T.FitWidth) == "function" and N((T.FitWidth(r.rides, ridesText))) or 0
+		local tw = T.TextWidth(r.rides, ridesText) * ((T.FIT and T.FIT.margin) or 1.08)
+		local sw = N((type(r.rides.GetUnboundedStringWidth) == "function" and r.rides:GetUnboundedStringWidth()) or r.rides:GetStringWidth()) or 0
+		rw = math.ceil(math.max(fw, tw, sw * 1.25)) + 6
 		r.rides:SetWidth(rw)
 	end
 	setShown(r.rides, ridesText ~= "")
@@ -1000,11 +1005,11 @@ local function paintCust(r, e)
 		r.blocked:ClearAllPoints()
 		local rightOff = ridesText ~= "" and (12 + rw + 6) or 12
 		r.blocked:SetPoint("TOPRIGHT", r, "TOPRIGHT", -rightOff, -6)
-		r.blocked:Show()
+		setShown(r.blocked, true)
 		local bw = (N(r.blocked:GetWidth()) or 64) + 8
 		nameW = math.max(60, INNER - 14 - rightOff - bw)
 	elseif r.blocked then
-		r.blocked:Hide()
+		setShown(r.blocked, false)
 	end
 	r.name:SetWidth(nameW)
 	r.name.wuberRoom = nameW

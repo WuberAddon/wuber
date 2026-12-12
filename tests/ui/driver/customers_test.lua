@@ -1300,36 +1300,65 @@ test("ui.driver.customers: (#757) text fit and no overlap on Customers and Note 
 
 		local w = T.newWorld()
 		local opts = { spot = "Undercity", class = "WARLOCK", money = 100000, shards = 12,
-			saved = { Wuber = { coach = true } }, screenW = 1920 / 1080 * 768, screenH = 768, physW = 1920, physH = 1080 }
-		if loc then
-			w:setLocale(loc)
-			opts.locale = loc
-			opts.saved.Wuber.languageTest = true
-			opts.prepare = function(env) env.GetLocale = function() return loc end end
-		end
+			saved = { Wuber = { coach = true } }, screenW = 1920 / 1080 * 768, screenH = 768, physW = 1920, physH = 1080,
+			locale = loc or nil, languageOn = loc ~= false }
 		local c = w:addClient(T.ANITA, opts)
 		T.settle(w)
 		local W, DR, D = c.W, c.W.Drive, c.W.Driver
 		local t0 = c.env.time()
 		local LONG = "Wolfgangbert"
-		DR.Log().rides[1] = table.concat({ t0 - 300, 5000, LONG, "Orgrimmar", "t", 5000 }, ",")
-		DR.Log().rides[2] = table.concat({ t0 - 900, 5000, EVE, "Undercity", "t", 5000 }, ",")
+		local rides = DR.Log().rides
+		rides = {}
+		DR.Log().rides = rides
+		for i = 1, 10 do
+			rides[#rides + 1] = table.concat({ t0 - i * 3600, 5000, LONG, "Orgrimmar", "t", 5000 }, ",")
+			rides[#rides + 1] = table.concat({ t0 - 50000 - i * 3600, 5000, EVE, "Undercity", "t", 5000 }, ",")
+		end
 		DR.Blacklist(LONG, "blocked by hand")
 
-		-- 1. Unfolded Customers: blocked row + unblocked row + right pane (blocked and unblocked)
-		W.UI.WindowWide(true)
+		-- 1. Customers screen: open while window is already open AND W.FONT_WAIT has already completed at login,
+		-- with TL caches reset as in tools/layout-check.lua's tour: newly built custRow FontStrings are inside TL.LOADING
+		-- (0.05s) on first paint; check immediately AND after TL.LOADING expires without a Drive refresh (as when Photo.lua
+		-- stubs DR.Tick during the tour: reproduces deDE "10 Fahrten" & zhCN "10次行程" truncation!)
+		if TL.resetCache then TL.resetCache() end
+		W.UI.WindowWide(false)
 		T.openDrive(c)
+		w:advance(35)
+		local realTick = DR.Tick
+		DR.Tick = function() return false end -- as lab/WuberLab/Photo.lua DR_SINKS stubs DR.Tick during the tour
 		D.ShowScreen("customers")
-		w:advance(2)
 		local s = D.ui.subs.customers
-		local r1, r2 = s.pool.list[1], s.pool.list[2]
 		local tag = (loc or "enUS")
+		checkCut(s.pool.list[1].rides, tag .. " fresh folded blocked row 10 rides")
+		checkCut(s.pool.list[2].rides, tag .. " fresh folded unblocked row 10 rides")
+		w:advance(2)
+		checkCut(s.pool.list[1].rides, tag .. " settled folded blocked row 10 rides")
+		checkCut(s.pool.list[2].rides, tag .. " settled folded unblocked row 10 rides")
+		DR.Tick = realTick
+		W.UI.WindowWide(true)
+		w:advance(2)
+		local r1, r2 = s.pool.list[1], s.pool.list[2]
 		ok(r1 and r1.blocked and H.visible(r1.blocked), tag .. ": blocked row badge shown")
 		ok(r2 and not (r2.blocked and H.visible(r2.blocked)), tag .. ": unblocked row badge hidden")
 		checkCut(r1.blocked.label, tag .. " row Blocked badge")
-		checkCut(r1.rides, tag .. " row rides")
+		checkCut(r1.rides, tag .. " blocked row 10 rides")
+		checkCut(r2.rides, tag .. " unblocked row 10 rides")
 		ok(not over(H.rect(r1.name), H.rect(r1.blocked)), tag .. ": row name and Blocked badge do not overlap")
 		ok(not over(H.rect(r1.blocked), H.rect(r1.rides)), tag .. ": row Blocked badge and rides do not overlap")
+		-- Repaint pooled row 1 from 1 ride -> 10 rides
+		rides[#rides + 1] = table.concat({ t0 - 50, 5000, DAN, "Orgrimmar", "t", 5000 }, ",")
+		D.RefreshNow()
+		w:advance(1)
+		checkCut(s.pool.list[1].rides, tag .. " row 1 (1 ride)")
+		table.remove(rides, #rides)
+		D.RefreshNow()
+		w:advance(1)
+		checkCut(s.pool.list[1].rides, tag .. " repainted blocked row 10 rides")
+		for _, f in ipairs(c.frames) do
+			if f.SetBadge and f.label and H.visible(f) and f ~= s.pool.list[1].blocked then
+				checkCut(f.label, tag .. " right pane Blocked badge")
+			end
+		end
 
 		-- 2. Folded Note sheet: blocked record (Unblock + Blocked badge + Gifted) and unblocked record (Block + Gifted)
 		W.UI.WindowWide(false)
