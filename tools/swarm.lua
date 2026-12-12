@@ -16,6 +16,11 @@
 --   --liars S [0]  with --rings lists: this share of the open drivers (at least one) answer list questions with lies
 --   --packed on|off [on]  the packed list of 2.6.5 (kind Z) between the clients under test, as the release runs it; off: their
 --   lists are pinned to the 2.6.4 message M (the baseline of a comparison). Harmless on code without the packed list.
+--   --codes on|off [on]  the code list of 2.6.5 (kind I: a driver a rider holds goes as a short code) between the clients under
+--   test; off: their lists stay packed (Z). Harmless on code without it.
+--   --where on|off [off]  riders of every place look at a stand-in of the simple "Where to?" screen (told drivers of an empty
+--   tile are asked, as in the game); the tile times are measured either way
+--   --allow-no-ring  a run in which no ring forms is not an error (a realm of a few drivers on older versions)
 --   --keep-floor  the version floors stay as built (the ring's and the packed list's); for a mix of real versions, with
 --   --set VERSION=2.6.5 for the code under test
 --   --realm founders|other|<name> [founders]  the realm every player is on: the founders' realm (the four founders are in every
@@ -75,6 +80,11 @@ do
 			local v = value()
 			if v ~= "on" and v ~= "off" then io.stderr:write("swarm: --packed is on or off\n") os.exit(2) end
 			o.packed = v == "on"
+		elseif a == "--codes" or a == "--where" then
+			local v = value()
+			if v ~= "on" and v ~= "off" then io.stderr:write("swarm: " .. a .. " is on or off\n") os.exit(2) end
+			if a == "--codes" then o.codes = v == "on" else o.where = v == "on" end
+		elseif a == "--allow-no-ring" then o.allowNoRing = true
 		elseif a == "--keep-floor" then o.keepVersionFloor = true
 		elseif a == "--rings" then
 			local v = value()

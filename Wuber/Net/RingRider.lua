@@ -100,6 +100,8 @@ local K = {
 	WHERE_MAX = 2,                 -- "Where to?": told open drivers asked with a plain Q at most this many ...
 	WHERE_EVERY = 30,              -- ... in this many seconds
 	WHERE_GAP = 300,               -- and each of them at most once in this long
+	SYNC_RENEW = 12,               -- 2.6.5, the code list: a home whose codes I could not read is asked again this soon (she answers one sender once in 10 s)
+	SYNC_TABS = 6,                 -- ... and my tables are kept for this many lighthouses (the one used longest ago goes first)
 	-- the closed window (section A and B: the switch alone)
 	CLOSED_GAP = 600,              -- with the window closed only favourites and seen drivers last at a watched place are asked, each at most this often
 }
@@ -311,9 +313,11 @@ local L = {
 	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
 	selfAudited = {}, -- key -> true: homes whose rows I checked myself this session
 	whereAt = -1000, whereAsked = {}, -- "Where to?": when told drivers were last asked, and when each was
+	sync = {},        -- (2.6.5, the code list) key -> { tok, last, tab, at }: my token for a lighthouse, the number of her last I that I read, and the table
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0 }, errors = 0, notTaken = 0, whereQ = 0, farChecks = 0 },
+		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0 }, errors = 0, notTaken = 0, whereQ = 0, farChecks = 0,
+		syncBreaks = 0, syncUnread = 0, syncRead = 0 },
 	lastError = nil,
 }
 
@@ -728,6 +732,86 @@ local function pickCandidate(place, t, except)
 	return pool[math.random(1, #pool)]
 end
 
+---------------------------------------------------------------------------
+-- The code list (2.6.5, kind I): my side of it. The rules are in the header of Net.RingList: for each lighthouse a token, the
+-- number of the last I of hers that I read, and the table of what her I messages said (driver -> code, name, price, place).
+---------------------------------------------------------------------------
+
+local Y = { DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" }
+
+-- A new token: any of the 62 characters but the one before.
+function Y.token(old)
+	local c
+	repeat
+		local i = math.random(1, 62)
+		c = Y.DIGITS:sub(i, i)
+	until c ~= old
+	return c
+end
+
+-- My token is over: a new one, an empty table, and (when she is my home) a renewal soon, which tells her and gets me in full
+-- the rows my codes lack.
+function Y.over(key, s, t)
+	s.tok, s.last, s.tab = Y.token(s.tok), "0", {}
+	L.st.syncBreaks = L.st.syncBreaks + 1
+	local h = L.home
+	if h and h.key == key then h.syncAt = t + K.SYNC_RENEW end
+end
+
+-- Field 8 of a list question to this driver: my token and the number of the last I of hers that I read ("0": none); nil while
+-- the code list is off. The first question to a lighthouse makes the token.
+function Mod.syncField(key)
+	local codec = listCodec()
+	if not (codec and type(codec.codesOn) == "function" and codec.codesOn()) or type(key) ~= "string" then return nil end
+	local s, t = L.sync[key], now()
+	if not s then
+		local n, oldest = 0, nil
+		for k, e in pairs(L.sync) do
+			n = n + 1
+			if not oldest or e.at < L.sync[oldest].at or (e.at == L.sync[oldest].at and k < oldest) then oldest = k end
+		end
+		if n >= K.SYNC_TABS then L.sync[oldest] = nil end
+		s = { tok = Y.token(nil), last = "0", tab = {}, at = t }
+		L.sync[key] = s
+	end
+	s.at = t
+	return s.tok .. s.last
+end
+
+-- An I of this driver with this token and number came: my table for her when its codes may be read (the token is mine and
+-- the number is the one after the last I read: after 61 comes 1), else nil. A number out of turn under my token ends the token.
+function Mod.syncTab(key, tok, seq)
+	local s = L.sync[key]
+	if not s or type(tok) ~= "string" or type(seq) ~= "string" or tok ~= s.tok then return nil end
+	local t = now()
+	s.at = t
+	local want = ((Y.DIGITS:find(s.last, 1, true) or 1) - 1) % 61 + 1
+	if seq ~= Y.DIGITS:sub(want + 1, want + 1) then
+		Y.over(key, s, t)
+		return nil
+	end
+	s.last = seq
+	return s.tab
+end
+
+-- ... and was read. Under my token: a code I could not read, or a row I could not, ends the token. Under an older token of
+-- mine with codes in it: she has not had my new token yet, and I lack those rows: my home is asked again soon.
+function Mod.syncNote(key, tok, unread, bad, read)
+	local s = L.sync[key]
+	if not s then return end
+	unread, bad = tonumber(unread) or 0, tonumber(bad) or 0
+	L.st.syncUnread, L.st.syncRead = L.st.syncUnread + unread, L.st.syncRead + (tonumber(read) or 0)
+	local t = now()
+	if tok == s.tok then
+		local n, codec = 0, listCodec()
+		for _ in pairs(s.tab) do n = n + 1 end
+		if unread > 0 or bad > 0 or n > (codec.K.TAB_MAX or 120) then Y.over(key, s, t) end -- (a full table starts anew, on both sides)
+	elseif unread > 0 then
+		local h = L.home
+		if h and h.key == key and not h.syncAt then h.syncAt = t + K.SYNC_RENEW end
+	end
+end
+
 -- A whispered Q with fields 4-6 to one driver, through the outbox budget, booked like any whispered Q (the per-driver gap and
 -- the per-minute cap). rec gets stagedAt, and sentAt when the outbox hands it over. False when it could not be staged now.
 local function ask(e, what, place, codes, rec)
@@ -737,12 +821,15 @@ local function ask(e, what, place, codes, rec)
 	if W.RideActive and W.RideActive() then return false end
 	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
 	-- (2.6.5: field 7, my version, asks for the packed list; never for a driver whose own D showed an older version)
+	-- (2.6.5: field 8 after it on a list question, my token and the last code list of hers I read, asks for the code list)
 	local codec = listCodec()
-	local extra = codec.qFields(place, what, codes, type(codec.verFor) == "function" and codec.verFor(e.key) or nil)
+	local ver = type(codec.verFor) == "function" and codec.verFor(e.key) or nil
+	local extra = codec.qFields(place, what, codes, ver, what == "l" and ver and Mod.syncField(e.key) or nil)
 	if not extra then return false end
 	local function args()
 		if not active() then return nil end
 		rec.sentAt = now()
+		if extra[5] then extra[5] = Mod.syncField(e.key) or extra[5] end -- (as it stands when the question leaves)
 		local out = W.Mod("Net.Rings").qArgs()
 		while #out < 3 do out[#out + 1] = "" end
 		for _, v in ipairs(extra) do out[#out + 1] = v end
@@ -819,12 +906,13 @@ local function advanceHome(t)
 	local h, B = L.home, base()
 	local a = h.ask
 	if not a then
-		if t >= h.renewAt then
+		if t >= h.renewAt or (h.syncAt and t >= h.syncAt and h.state == "home") then -- (syncAt, 2.6.5: codes of hers I could not read)
 			local rec = {}
 			local resync = h.resync
 			-- (a resync asks with no codes: the home sends every row she holds, as f or owed rows, so the rows she no longer holds show)
 			if ask(h, "l", h.place, resync and {} or codesFor(h.place, false), rec) then
 				h.ask = rec
+				h.syncAt = nil
 				L.asked[h.key].renew = true
 				if resync then
 					h.resync, h.judgeAt = nil, t + K.RESYNC_JUDGE
@@ -1290,5 +1378,6 @@ function Mod.listStats()
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
 		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open, rehome = s.dropped.rehome },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
-		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, farChecks = s.farChecks, seconds = s.lists.s, home = Mod.home() }
+		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, farChecks = s.farChecks, seconds = s.lists.s, home = Mod.home(),
+		sync = { breaks = s.syncBreaks, unread = s.syncUnread, read = s.syncRead } }
 end
