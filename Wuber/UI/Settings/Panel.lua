@@ -294,10 +294,10 @@ local function build(win)
 		bbtn.ringOff = T.Tex(bbtn, "ring", "BORDER")
 		bbtn.ringOff:SetSize(size + 4, size + 4)
 		bbtn.ringOff:SetPoint("CENTER", bbtn, "CENTER")
-		bbtn.ringOff:SetVertexColor(T.RGB("line", 0.6))
+		-- one colour call: the game drops a second change of a texture's alpha made while the window's opening fade plays
+		bbtn.ringOff:SetVertexColor(T.RGB(b.founder and "gold" or "line", b.founder and 0.35 or 0.6))
 		if b.founder then
 			-- the founder tile is always on, in its own dim gold (never the chosen ring)
-			bbtn.ringOff:SetVertexColor(T.RGB("gold", 0.35))
 			bbtn.founder = true
 			bbtn.preview = T.Crown(bbtn, size - 6, "settings")
 			bbtn.preview:SetPoint("CENTER", bbtn, "CENTER")

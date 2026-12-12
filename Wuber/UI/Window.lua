@@ -853,16 +853,33 @@ local function buildWindow()
 	-- labels built while hidden (before the addon font was loaded) are redrawn the first times the
 	-- window shows, then once more a moment later
 	local refreshes = 0
+	-- one of Wuber's animations is playing on this frame (Theme/Anim.lua keeps a frame's groups in frame.wuberAnims)
+	local function animating(frame)
+		local list = frame and frame.wuberAnims
+		if type(list) ~= "table" then return false end
+		for _, ag in pairs(list) do
+			local okP, playing = pcall(ag.IsPlaying, ag)
+			if okP and playing then return true end
+		end
+		return false
+	end
 	local function onShowRefresh()
-		-- first open builds Settings (see the note by the splash below). (script time) One frame after the open, not inside it:
+		-- first open builds Settings (see the note by the splash below). (script time) After the open, not inside it:
 		-- the first open already builds Home's cards in the same go, and Settings was about half of that one long script.
+		-- It waits for the window's opening animation to end (looked at every tenth of a second, two seconds at most):
+		-- while a fade plays the game drops a change of a texture's alpha, and a build in the middle of the animation
+		-- would make it stutter. With no animation (effects off) that is the next frame.
 		-- UI.OpenSettings builds it itself when asked before then; BuildSettings does nothing once the panel exists.
 		if type(UI.BuildSettings) == "function" and not ui.settingsAsked then
 			ui.settingsAsked = true
-			W.After(0, function()
+			local tries = 0
+			local function build()
+				tries = tries + 1
+				if tries <= 20 and animating(win) then return W.After(0.1, build) end
 				ui.settingsAsked = nil
 				W.Safe("settings", UI.BuildSettings, win)
-			end)
+			end
+			W.After(0, build)
 		end
 		if ui.buildTrips then local fn = ui.buildTrips; ui.buildTrips = nil; fn() end
 		-- opening the app during a ride shows the ride, not a peek at Home

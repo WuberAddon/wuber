@@ -184,7 +184,17 @@ test("script runs: one small frame's text refresh does not walk all of Wuber's t
 	T.clean(w)
 end)
 
-test("script runs: the window's first open does not build Settings in the same script, the next frame does, and Settings asked for at once still opens", function()
+-- the Wuber lines whose alpha change the game would not draw (tests/ui/alpha_test.lua): none may come from a late build
+local function heldAlpha(w)
+	local out = {}
+	for line in pairs(w.alphaKept or {}) do
+		if line:find("^Wuber/") and not (H.alphaKnown or {})[line] then out[#out + 1] = line end
+	end
+	table.sort(out)
+	return table.concat(out, ", ")
+end
+
+test("script runs: the window's first open does not build Settings in the same script, it is built once the opening animation has ended, and Settings asked for at once still opens", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
 	T.settle(w)
@@ -196,9 +206,17 @@ test("script runs: the window's first open does not build Settings in the same s
 	-- before: about 55,000 widget calls and 3,000 widgets in this one run (40 drivers on Home); a quiet Home is far less
 	ok(run.new <= 1500, "widgets made by the first open itself: " .. M.line(run))
 	sess:reset()
-	w:advance(0.3)
+	-- while the window's opening animation plays the game drops a change of a texture's alpha: no build in there
+	local anims, playing = UI.state.win.wuberAnims, false
+	for _, ag in pairs(anims or {}) do if ag:IsPlaying() then playing = true end end
+	ok(playing, "the opening animation is playing after the first open")
+	w:advance(0.1)
+	ok(st.panel == nil, "Settings is not built while the opening animation plays")
+	w:advance(0.9)
 	sess:close()
 	ok(st.panel ~= nil, "Settings is built a moment after the first open")
+	for _, ag in pairs(anims or {}) do ok(not ag:IsPlaying(), "the opening animation has ended by then") end
+	eq(heldAlpha(w), "", "Wuber lines whose alpha change the game would not draw, the late build included")
 	local panel = st.panel
 	UI.OpenSettings()
 	ok(UI.SettingsShown(), "Settings opens")
@@ -213,6 +231,8 @@ test("script runs: the window's first open does not build Settings in the same s
 	UI2.Toggle(true)
 	UI2.OpenSettings()
 	ok(st2.panel ~= nil and UI2.SettingsShown(), "Settings asked for in the same frame as the first open shows")
+	-- that build runs under the opening animation: every texture's alpha is set once, so none is dropped
+	eq(heldAlpha(w2), "", "Wuber lines whose alpha change the game would not draw, Settings built while the window opens")
 	local panel2 = st2.panel
 	w2:advance(1)
 	ok(st2.panel == panel2, "the frame after does not build it a second time")
