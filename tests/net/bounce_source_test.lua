@@ -7,7 +7,7 @@
 --   2. A founder's client passes on only drivers heard in the last 20 minutes who have not closed or bounced since.
 --   3. A driver whose whisper bounced, or who said she closed, is in no K of this client until she is heard again.
 --   4. A saved driver last heard over a day ago is left alone for 30 minutes after her first bounce (a favourite, and a
---      driver heard today, for 5 as before), and the rounds of a closed window do not ask her: she is asked when the
+--      driver at a watched place and a driver heard today, for 5 as before), and the rounds of a closed window do not ask her: she is asked when the
 --      player looks.
 --   5. The search for a driver to keep a list with does not ask a bounced name again while her longer back-off runs.
 -- Loaded by tests/run.lua with its helper table T.
@@ -253,6 +253,10 @@ test("bounce source: a saved driver last heard over a day ago is left alone 30 m
 	saved("Dear Lock", 5 * 86400)
 	W.ToggleFav(W.Key("Dear Lock"))
 	ok(W.IsFav(W.Key("Dear Lock")), "(a favourite)")
+	saved("Watch Lock", 5 * 86400)
+	W.db.seenDrivers[W.Key("Watch Lock")].place = "Booty Bay"
+	W.ToggleWatch("Booty Bay")
+	ok(W.IsWatched("Booty Bay"), "(a watched place)")
 	gone(w, "Never Lock")
 	local function firstBounce(name)
 		ok(W.SendTo(name, "Q", 0), name .. ": the question goes")
@@ -266,6 +270,8 @@ test("bounce source: a saved driver last heard over a day ago is left alone 30 m
 	ok(left > 295 and left <= 300, "last heard an hour ago: 5 minutes as before (got " .. string.format("%.0f", left) .. ")")
 	left = firstBounce("Dear Lock")
 	ok(left > 295 and left <= 300, "a favourite: 5 minutes as before (got " .. string.format("%.0f", left) .. ")")
+	left = firstBounce("Watch Lock")
+	ok(left > 295 and left <= 300, "last seen at a place the player watches: 5 minutes as before (got " .. string.format("%.0f", left) .. ")")
 	left = firstBounce("Never Lock")
 	ok(left > 295 and left <= 300, "a name never saved: 5 minutes as before (got " .. string.format("%.0f", left) .. ")")
 	T.clean(w)
