@@ -29,7 +29,7 @@ function X.install(L, W)
 			local sunk = w.UI.Toast
 			w.UI.Toast = realToast
 			local text = w.Plural(2, "%d rider wants %s", "%d riders want %s", w.PlaceLabel("Gadgetzan"))
-			local t = realToast(text, "ask", function() end, nil,
+			local t = realToast(text, "ask", function() end, true,
 				{ label = w.L["Open my shift"], fn = function() end })
 			w.UI.Toast = sunk
 			if type(t) ~= "table" then return "the closed-crew wish toast did not show" end

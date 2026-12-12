@@ -3161,6 +3161,10 @@ do
 			local f = w.UI.PioneerClaimCard()
 			if not (f and f.IsShown and f:IsShown()) then return "the Pioneer claim card did not show" end
 			activeClaimCard = f
+			undo(function()
+				if activeClaimCard and type(activeClaimCard.Close) == "function" then pcall(activeClaimCard.Close, activeClaimCard, true) end
+				activeClaimCard = nil
+			end)
 			if mode ~= "prompt" then
 				if type(f.showDetails) ~= "function" then return "the Pioneer claim card has no showDetails" end
 				f:showDetails()
@@ -3219,7 +3223,7 @@ do
 			local real = realOf(w.UI, "Toast") or sunk
 			w.UI.Toast = real
 			local text = w.Plural(2, "%d rider wants %s", "%d riders want %s", w.PlaceLabel("Gadgetzan"))
-			local okT, t = pcall(real, text, "ask", function() end, nil,
+			local okT, t = pcall(real, text, "ask", function() end, true,
 				{ label = w.L["Open my shift"], fn = function() end })
 			w.UI.Toast = sunk
 			if not okT or type(t) ~= "table" then return "the closed-crew wish toast did not show" end
