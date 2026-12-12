@@ -660,7 +660,7 @@ end
 W.RiderBooked = booked
 
 -- Booked, unless that ride ended before this question: whether a rider who asked us gets no answer and no pushes
--- (Net.RingList asks too). asked: when the question arrived; without it, the rider's last whispered Q. Not the group
+-- (the list questions use this too). asked: when the question arrived; without it, the rider's last whispered Q. Not the group
 -- check: a rider with a ride under way never sends a Q (W.WhisperRound), so a group member who asks is not riding
 -- with us (a player's own second account, grouped on another layer) and is answered like any rider.
 local function askerBooked(key, asked)
