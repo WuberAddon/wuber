@@ -148,6 +148,8 @@ test("ui.settings.rows: BRIEF19 R4 Invite public chat riders: off by default, sa
 		if yes then dlg.OnAccept() else dlg.OnCancel() end
 		w:advance(0.5)
 	end
+	d:scrollIntoView(t)
+	w:advance(0.2)
 	d:click(t)
 	w:advance(0.5)
 	ok(shown(), "a click asks first")
@@ -181,6 +183,8 @@ test("ui.settings.rows: R4 review #6 the warning can't be shown: the switch stay
 	d.W.UI.Toast = function(text, ...) toasts[#toasts + 1] = text return real(text, ...) end
 	local show = d.env.StaticPopup_Show
 	d.env.StaticPopup_Show = function() error("no popup in this client") end -- the game would not show one
+	d:scrollIntoView(t)
+	w:advance(0.2)
 	d:click(t)
 	w:advance(0.5)
 	d.env.StaticPopup_Show = show
