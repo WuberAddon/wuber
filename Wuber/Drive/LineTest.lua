@@ -86,7 +86,7 @@ function DR.WouldDo(text, source)
 	end
 	local portal = nil
 	-- (the public reader treats a portal request for one place we serve like a request)
-	if isPublic and verdict ~= "invite" and opts.answerPortals ~= false and opts.autoReply ~= false and DR.PortalAsk then
+	if isPublic and verdict ~= "invite" and opts.answerPortals ~= false and DR.PortalAsk then
 		portal = DR.PortalAsk(text)
 		if portal then verdict, reason = "invite", W.Lf("a portal request for %s", tostring(portal)) end
 	end

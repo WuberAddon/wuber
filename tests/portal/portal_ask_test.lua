@@ -191,14 +191,14 @@ test("portal 9: port wine, 5g price, port of booty bay get no whisper and port w
 	T.clean(w)
 end)
 
-test("portal 10: answerPortals on with autoReply off sends no whisper and no invite", function()
+test("portal 10: answerPortals on with autoReply off sends no whisper and still invites when autoPublic is on", function()
 	local w, a, DR, faction = openDriver("Orgrimmar")
 	DR.opts().answerPortals = true
 	DR.opts().autoReply = false
 	DR.opts().autoPublic = true
 	sayInTrade(w, faction, "Ora Off", "WTB portal to Org")
 	eq(#w:whispersTo("Ora Off", "reply"), 0, "no whisper when autoReply is off")
-	eq(invitesTo(w, "Ora Off"), 0, "no invite when autoReply is off")
+	eq(invitesTo(w, "Ora Off"), 1, "still invited when autoPublic and answerPortals are on")
 	T.clean(w)
 end)
 

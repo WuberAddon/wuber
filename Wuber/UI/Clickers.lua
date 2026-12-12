@@ -118,7 +118,16 @@ local function offerKey(key)
 	return ok
 end
 
+local function shiftCopy(rec, anchor)
+	if type(IsShiftKeyDown) ~= "function" then return false end
+	local okS, down = pcall(IsShiftKeyDown)
+	if not (okS and W.Plain(down) == true) then return false end
+	D.CopyName(rec, anchor)
+	return true
+end
+
 local function onOffer(row)
+	if row.asking and shiftCopy(row.asking, row) then return end
 	offerKey(row.clickKey)
 end
 
@@ -145,8 +154,20 @@ local function buildBoard(body)
 	return b
 end
 
+local function wireShiftRow(row, field)
+	row:SetScript("OnMouseUp", function(self, btn)
+		if (btn == nil or btn == "LeftButton") and self[field] then shiftCopy(self[field], self) end
+	end)
+	if row.button then
+		row.button:HookScript("OnClick", function(btn)
+			if btn.inactive and row[field] then shiftCopy(row[field], row) end
+		end)
+	end
+end
+
 local function newRow(b)
 	local row = b.group:Row({ title = "", sub = "", right = "button", value = WORDS.offer, tip = false, onClick = onOffer })
+	wireShiftRow(row, "asking")
 	row.off = true
 	row:Hide()
 	b.rows[#b.rows + 1] = row
@@ -197,6 +218,7 @@ function UB.Update()
 		local r = list[i]
 		local row = b.rows[i] or newRow(b)
 		row.off = r == nil
+		row.asking = r
 		if r then
 			row.clickKey = r.key
 			row:SetTitle(r.name)
@@ -259,6 +281,7 @@ local function offerRow(parent, width)
 	r.btn:SetScript("OnClick", function()
 		local o = r.offer
 		if not o then return end
+		if shiftCopy(o, r) then return end
 		if WizardMod.offer(o.name) then
 			local cl = CL()
 			if cl then cl.DropOffer(o.key) end
@@ -267,6 +290,8 @@ local function offerRow(parent, width)
 		UB.Update()
 	end)
 	T.Tip(r.btn, WORDS.add, L["Sends them a crew offer. They tap Yes in their Wuber."])
+	r:EnableMouse(true)
+	wireShiftRow(r, "offer")
 	return r
 end
 
@@ -448,6 +473,7 @@ local added = {} -- key -> GetTime() of our crew offer from this list (the row s
 local function onAdd(row)
 	local r = row.avail
 	if not r then return end
+	if shiftCopy(r, row) then return end
 	if WizardMod.offer(r.name) then added[r.key] = GetTime() end
 	UB.Update()
 end
@@ -482,6 +508,7 @@ function UB.DrawAvail(b, cl, y)
 		local row = a.rows[i]
 		if not row then
 			row = a.group:Row({ title = "", sub = "", right = "button", value = WORDS.add, tip = false, onClick = onAdd })
+			wireShiftRow(row, "avail")
 			a.rows[i] = row
 		end
 		row.off = r == nil
