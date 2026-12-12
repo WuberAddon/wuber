@@ -50,6 +50,7 @@ GameFacts5.lua
 GameFacts6.lua
 GameFacts7.lua
 NetWatch.lua
+ChanProbe.lua
 CallLog.lua
 SlideCheck.lua
 AutoLayout.lua
