@@ -4404,6 +4404,15 @@ L["Type /wuber improve clear to empty this list."] = "Введите /wuber impr
 -- L["One complimentary future summon"] = "One complimentary future summon"
 -- L["Redeem coupon"] = "Redeem coupon"
 -- L["Saved on this account for your Warlocks. Never sent to other players."] = "Saved on this account for your Warlocks. Never sent to other players."
+-- UI/Window.lua & UI/Settings/Pages.lua & UI/Settings/Find.lua (2.6.5 step 09h-3: Tall window; translated in 09ht)
+-- L["Normal"] = "Normal"
+-- L["Not enough room for Tall."] = "Not enough room for Tall."
+-- L["Size %d%% · tall"] = "Size %d%% · tall"
+-- L["Tall"] = "Tall"
+-- L["Tall makes the window taller so lists show more rows, within your screen height."] = "Tall makes the window taller so lists show more rows, within your screen height."
+-- L["Taller lists show more rows."] = "Taller lists show more rows."
+-- L["Window height"] = "Window height"
+-- L["Window height changes after combat"] = "Window height changes after combat"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"
