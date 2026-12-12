@@ -666,8 +666,7 @@ local function buildEmpty(parent)
 	f.bountyGo.label:ClearAllPoints(); f.bountyGo.label:SetPoint("LEFT", f.bountyGo, "LEFT", 40, 0); f.bountyGo.label:SetPoint("RIGHT", f.bountyGo, "RIGHT", -16, 0); T.Fit(f.bountyGo.label)
 	function f.bountyGo.Centre(self)
 		local words, room = tonumber(Try(self.label, "GetStringWidth")) or 0, tonumber(Try(self.label, "GetWidth")) or 0
-		if room > 0 then words = math.min(words, room) end
-		self.icon:ClearAllPoints(); self.icon:SetPoint("RIGHT", self.label, "CENTER", -(words / 2 + 8), 0)
+		self.icon:ClearAllPoints(); self.icon:SetPoint("RIGHT", self.label, "CENTER", -((room > 0 and math.min(words, room) or words) / 2 + 8), 0)
 	end
 	f.bountyGo:Centre(); Try(f.bountyGo, "HookScript", "OnShow", f.bountyGo.Centre)
 	safeScript(f.bountyGo, "OnClick", function(self)
