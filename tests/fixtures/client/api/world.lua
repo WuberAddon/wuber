@@ -131,6 +131,16 @@ return {
 		game = "bug_report_addons: open bug report and check loaded addon list",
 	},
 	{
+		name = "C_AddOns.GetAddOnMetadata",
+		calls = 1,
+		first = "Wuber/Core/Base.lua:64",
+		fake = "C_AddOns.GetAddOnMetadata(name, field) reads a toc field: returns \"1\" for Wuber's X-Wuber-Test-Build when the window is marked a test build (client.testBuild), nil when it is not, and a fixed string for Version",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua S.ns.C_AddOns.GetAddOnMetadata (aut=true); W.IsTestBuild reads the installed toc's X-Wuber-Test-Build field with it at run time (not yet seen in the game)",
+		build = nil,
+		game = "test_build_marker: install a test build and check that it sends the version with -dev after it",
+	},
+	{
 		name = "C_AddOns.GetNumAddOns",
 		calls = 1,
 		first = "Wuber/UI/Bug.lua:332",
