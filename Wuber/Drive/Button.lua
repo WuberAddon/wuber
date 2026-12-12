@@ -178,7 +178,8 @@ function DR.Scale()
 	local b = btnDB()
 	if b.sizeSet then return math.max(0.5, math.min(3, tonumber(b.scale) or 1)) end
 	local s, cap = DR.AutoScale(), shareCap()
-	if cap and cap < s then s = math.floor(cap * 100) / 100 end
+	-- on the Big button size slider's 10% steps (never above the cap), so the slider shows the size in use
+	if cap and cap < s then s = math.max(SHARE_MIN, math.floor(cap * 10 + 1e-6) / 10) end
 	return s
 end
 

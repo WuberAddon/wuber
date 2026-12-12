@@ -98,8 +98,12 @@ local screens = {}
 ui.screens = screens
 local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, sorry = 5 }
 
+-- (2.6.5) height, width: read once for all the big pieces (T.ScreenSize)
 local function screenSize()
-	return N(UIParent:GetHeight()) or 0, N(UIParent:GetWidth()) or 0
+	local T = W.Theme
+	if not (T and T.ScreenSize) then return 0, 0 end
+	local w, h = T.ScreenSize()
+	return N(h) or 0, N(w) or 0
 end
 
 -- The scale the whole phone fits the screen at (a little room to spare).

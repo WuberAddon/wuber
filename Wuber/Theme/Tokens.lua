@@ -7,7 +7,7 @@
 --   T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth,
 --   T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
 --   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER,
---   T.SHARE_SHORT, T.SHARE_TALL, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take)
+--   T.SHARE_SHORT, T.SHARE_TALL, T.ScreenSize, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take)
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
 -- Later: (none)
@@ -1690,10 +1690,16 @@ W.OnLogin(function() T.ApplyTheme(T.ThemeId()) end)
 local SHARE_SHORT, SHARE_TALL = 800, 1080
 T.SHARE_SHORT, T.SHARE_TALL = SHARE_SHORT, SHARE_TALL
 
+-- The screen's width and height (UIParent after the UI scale), each nil when not known.
+function T.ScreenSize()
+	local ok, sw, sh = pcall(function() local u = UIParent return u:GetWidth(), u:GetHeight() end)
+	if not ok then return nil, nil end
+	return W.Num(sw), W.Num(sh)
+end
+
 -- 0 on a short screen, 1 on a tall one, in between on the ones between; nil when the screen's size is not known.
 function T.Roomy()
-	local ok, h = pcall(function() return UIParent:GetHeight() end)
-	h = ok and W.Num(h) or nil
+	local _, h = T.ScreenSize()
 	if not h or h <= 0 then return nil end
 	return math.max(0, math.min(1, (h - SHARE_SHORT) / (SHARE_TALL - SHARE_SHORT)))
 end
@@ -1702,9 +1708,7 @@ end
 -- small = { share of the width, share of the height } on a short screen, big = the same on a tall one (nil: small).
 -- nil when the screen's size is not known (the caller keeps the size it had).
 function T.ScreenShare(w, h, small, big)
-	local okw, sw = pcall(function() return UIParent:GetWidth() end)
-	local okh, sh = pcall(function() return UIParent:GetHeight() end)
-	sw, sh = okw and W.Num(sw) or nil, okh and W.Num(sh) or nil
+	local sw, sh = T.ScreenSize()
 	w, h = W.Num(w), W.Num(h)
 	if not (sw and sh and w and h) or sw <= 0 or sh <= 0 or w <= 0 or h <= 0 or type(small) ~= "table" then return nil end
 	big = type(big) == "table" and big or small
