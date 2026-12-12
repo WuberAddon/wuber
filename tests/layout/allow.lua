@@ -135,6 +135,8 @@ local LIST = {
 	{ kind = "words", screen = "^whatsnew_list_260/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines). Test configuration, not the card's text" },
 	-- (2.6.4) the 2.6.4 What's new card (tests/layout/f3_j_screens.lua)
 	{ kind = "words", screen = "^whatsnew_list_264/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines). Test configuration, not the card's text" },
+	-- (2.6.5) the 2.6.5 What's new card (tests/layout/f3_j_screens.lua)
+	{ kind = "words", screen = "^whatsnew_list_265/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines). Test configuration, not the card's text" },
 	{ kind = "words", screen = "^wrapped_summary/", known = "71 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	-- (text fit group 4) pictures as obstacles (tests/layout/engine.lua E.ART): the overlaps found when the rule came in
 	{ kind = "art", key = "^Screens%.lua:%d+.- over portal", known = "note: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },

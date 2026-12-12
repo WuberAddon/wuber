@@ -4297,6 +4297,10 @@ L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; p
 L["No unsure requests recorded yet."] = "아직 기록된 불확실한 요청이 없습니다."
 L["Requests Wuber was unsure about"] = "Wuber가 확신하지 못한 요청"
 L["Type /wuber improve clear to empty this list."] = "이 목록을 비우려면 /wuber improve clear를 입력하세요."
+-- UI/WhatsNew.lua (2.6.5)
+L["Drivers can set a gold goal for tonight on Earnings, track it on the console bar, and hear a sound when payment is ready."] = "기사는 수입 페이지에서 오늘 밤 골드 목표를 정하고 콘솔 막대에서 진행도를 보며 결제 준비 완료 알림음을 들을 수 있습니다."
+L["Warlocks who are not driving see when riders wait with no open driver, and Warlocks with a full crew get pinned-wish notes."] = "운행 중이 아닌 흑마법사는 열린 기사 없이 승객이 기다릴 때 이를 볼 수 있고, 크루가 모인 흑마법사는 고정된 희망 알림을 받습니다."
+L["Block or unblock from Customers, search the Blocked list, copy unsure chat lines with /wuber improve, plus six fixes."] = "고객 목록에서 바로 차단·차단 해제하고, 차단됨 목록을 검색하며, /wuber improve로 애매한 채팅 요청을 복사할 수 있고 여섯 가지 오류가 수정되었습니다."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
