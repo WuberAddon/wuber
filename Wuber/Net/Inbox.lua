@@ -95,6 +95,8 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		end
 		-- AUD-42: a hidden driver who signs off is gone too (Show all hidden drivers must not bring her back)
 		if W.hiddenDrivers and W.hiddenDrivers[key] then W.hiddenDrivers[key] = nil end
+		if fb.direct then fb.direct[key] = nil end -- she closed: her name is in no K of ours until her next D
+		if DiscoveryMod.directoryGone then DiscoveryMod.directoryGone(key) end -- ... nor in a founder's
 	elseif kind == "Q" then
 		-- 2.3.2: field 2 "0" hides a listed Pioneer's emblem (FX.Emblem; it can never give one)
 		if W.EmblemHeard then W.Safe("emblem", W.EmblemHeard, key, f[2]) end

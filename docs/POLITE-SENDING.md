@@ -21,6 +21,7 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | After "No player named", no Q to that player for this many seconds. | `NETK.OFFLINE_FOR` | 300 | `Wuber/Net/Discovery.lua` |
 | ... for a founder, this many seconds (a founder is often not logged in); also for any player whose name bounces a second time in a row. | `NETK.OFFLINE_FOUNDER` | 1800 | `Wuber/Net/Discovery.lua` |
 | ... from the third bounce in a row on (a founder: the second), this many seconds. While it runs, no Q, K, D, X, list, "booked" note or bounty is whispered to that player; a ride's own messages still go. Any whisper from that player ends it. | `NETK.OFFLINE_AGAIN` | 3600 | `Wuber/Net/Discovery.lua` |
+| A saved driver last heard more than this many seconds ago (not a favourite, not one who is usually on at this hour) is not asked by the rounds of a closed window, and is left alone after her first "No player named" as long as after a second one: 1800 s, then 3600 s. | `NETK.SEEN_STALE` | 86400 | `Wuber/Net/Base.lua` |
 | A driver heard only by whisper is asked one Q this many seconds before her row would lapse (inside the cap below), if the window is open, she is a favourite or at a watched place, or this is a founder's client. | `NETK.KEEP_ASK` | 90 | `Wuber/Net/Discovery.lua` |
 | At most this many known drivers are asked (when the Wuber Helper list is loaded, its drivers join the pool 40 at a time, newest first, and any that answered or backed off make room for the next). | `NETK.KNOWN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
 | At most this many starter-list seeds are kept in KnownDrivers. | `NETK.SEEDS_KNOWN` | 8 | `Wuber/Net/Discovery.lua` |
@@ -42,6 +43,8 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | At most this many Ks in any 60 seconds. | `NETK.GOSSIP_CAP` | 6 | `Wuber/Net/Discovery.lua` |
 | Fewer live names than this: recently seen ones follow. | `NETK.GOSSIP_LIVE_MIN` | 6 | `Wuber/Net/Discovery.lua` |
 | ... at most this many recently seen names follow. | `NETK.GOSSIP_SEEN` | 4 | `Wuber/Net/Discovery.lua` |
+| A name another player passes on as "seen N minutes ago" is asked only when N is under this many minutes, and not at all while its own whisper from here bounced and that player has not been heard since. | `NETK.GOSSIP_AGED_ASK` | 15 | `Wuber/Net/Discovery.lua` |
+| A founder's client passes on a name of its directory only when that driver was heard in the last this many seconds, has not said she closed since, and her whisper did not bounce. A driver whose whisper bounced, or who said she closed, is in nobody's K until she is heard again. | `NETK.DIRECTORY_FRESH` | 1200 | `Wuber/Net/Discovery.lua` |
 | A driver announces itself to a founder at most once per this many seconds. | `NETK.ANNOUNCE_EVERY` | 900 | `Wuber/Net/Discovery.lua` |
 | ... to at most this many founders. | `NETK.ANNOUNCE_MAX` | 4 | `Wuber/Net/Discovery.lua` |
 

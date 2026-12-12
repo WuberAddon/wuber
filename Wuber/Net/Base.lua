@@ -7,11 +7,11 @@
 --   W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork,
 --   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.fallback, W.SystemFilter,
 --   W.CheckChannel, W.NetKind, W.VerAtLeast, W.SeenHere, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty),
---   NETK.{DRIVER_TTL,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
+--   NETK.{DRIVER_TTL,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,SEEN_STALE,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
---   rememberSeen, rideId, seenList, away, backOnline, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
+--   rememberSeen, rideId, seenList, away, backOnline, longGone, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome:
 --   refused sends in a row -> leave and join again, NETK.{LOST_AFTER,LOST_WAITS}; counters W.net.chanRefused, W.net.chanRejoins;
 --   find log "rejoin" / "lost"); rejoin, repairing (the one channel repair at a time, every reason, NETK.{REJOIN_MAX,REJOIN_QUIET})
@@ -496,6 +496,7 @@ end
 NETK.NOT_FOUND_WINDOW = 10 -- "No player named" this soon after our whisper to them is ours
 NETK.SEEN_MAX = 60          -- drivers kept in W.db.seenDrivers (was 30)
 NETK.SEEN_KEEP = 14 * 86400 -- ... for this long after they were last heard (time())
+NETK.SEEN_STALE = 86400     -- a saved driver last heard longer ago than this is "long gone" (longGone, below)
 NETK.HOUR_LOG_DAYS = 35     -- days kept in W.db.hourLog
 NETK.HOUR_LOG_MAX = 35 * 24 -- hard cap on buckets in W.db.hourLog
 NETK.HOUR_LOG_QUIET = 600   -- 10 min without an open driver = "found nobody"
@@ -567,6 +568,19 @@ function W.DriverUsuallyOn(key, t)
 	local v1 = math.floor((b36Val(s.hours:byte(h1)) or 0) / div)
 	local v2 = math.floor((b36Val(s.hours:byte(h2)) or 0) / div)
 	return v1 >= 3 or v2 >= 3
+end
+
+-- A saved driver last heard over a day ago (NETK.SEEN_STALE), not a favourite and not one who is usually on at this hour:
+-- most likely she is not playing now, and a whisper to her comes back "No player named" (real traffic: 49 of one client's
+-- 57 saved drivers were last heard over a day before). Two things go by it. Her first bounce is left alone as long as a
+-- second one, as a founder's and a built-in name's are (Net.Rides). And the rounds of a closed window do not ask her
+-- (Net.Discovery): she is asked when the player looks, in a "Ping drivers" round, or once somebody says she is on.
+local function longGone(key)
+	local s = seenList()[key]
+	local at = type(s) == "table" and num(s.at) or nil
+	if not at or clock() - at < NETK.SEEN_STALE then return false end
+	if W.IsFav and W.IsFav(key) then return false end
+	return not W.DriverUsuallyOn(key, clock())
 end
 
 -- Forgets drivers not heard for 14 days, and the oldest past 30.
@@ -1075,7 +1089,7 @@ Mod.rejoin = rejoin
 Mod.CHANNEL_KINDS, Mod.ENDED, Mod.KINDS, Mod.NETK, Mod.RANK, Mod.REASONS = CHANNEL_KINDS, ENDED, KINDS, NETK, RANK, REASONS
 Mod.STAGES, Mod.STAGE_ALIAS, Mod.STATES, Mod.STATE_LIMIT, Mod.WHISPER_TOO, Mod.addFilters = STAGES, STAGE_ALIAS, STATES, STATE_LIMIT, WHISPER_TOO, addFilters
 Mod.address, Mod.call, Mod.clamp, Mod.clock, Mod.copy, Mod.fb = address, call, clamp, clock, copy, fb
-Mod.away, Mod.backOnline = away, backOnline
+Mod.away, Mod.backOnline, Mod.longGone = away, backOnline, longGone
 Mod.joinReady, Mod.hideChannel, Mod.isOurChannel, Mod.localInt, Mod.myKey, Mod.netInt = joinReady, hideChannel, isOurChannel, localInt, myKey, netInt
 Mod.now, Mod.pruneSeen, Mod.rememberSeen, Mod.rideId, Mod.seenList, Mod.whisperedRecently = now, pruneSeen, rememberSeen, rideId, seenList, whisperedRecently
 Mod.junkReply = junkReply

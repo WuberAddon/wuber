@@ -692,8 +692,7 @@ local function usable(key, t)
 	if trust("marked", key) == true then return false end -- a home the second opinion caught, or a distrusted informant: not this session
 	local until_ = L.tried[key]
 	if until_ and t < until_ then return false end
-	local off = B.fb.offlineUntil[key]
-	if off and t < off then return false end
+	if B.away(key, t) then return false end -- her name bounced: the whole back-off (5 min, 30 min, an hour), not only its first 5 minutes
 	return true
 end
 

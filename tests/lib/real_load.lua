@@ -68,6 +68,9 @@ RL.REAL = {
 	{ id = "answerP90", what = "driver: seconds from question to answer (9 in 10 within)" },
 	{ id = "late", what = "driver: share of the answers later than 10 s", share = true },
 	{ id = "firstRow", what = "a player who logs in and looks: seconds to the first driver (median)", note = "three looks were timed: 0, 19 and 78 s" },
+	{ id = "allBounce", what = "every client, the older ones too: 'No player named' a minute each (mean)" },
+	{ id = "listed", what = "an older client: open drivers it lists (mean over the counted minutes)" },
+	{ id = "listedOurs", what = "share of the older clients that list the driver", share = true },
 }
 
 ---------------------------------------------------------------------------
@@ -119,6 +122,10 @@ RL.KNOBS = {
 	ownGone = 50,        -- the same for the driver under test (the real one's saved list held 57 drivers) ...
 	ownOthersGone = 0,   -- ... and for the other characters on the code under test. Why: none of the 129 names that bounced on
 	                     -- the real looking character bounced twice, so they were names told in a K, not saved ones asked again
+	ownDirectory = 0,    -- names of the last two weeks in the founders' directory of each character on the code under test (a
+	                     -- founder's client answers a question with eight names of it). The real driver's held 53, 45 of them
+	                     -- last heard over a day before; her closed characters' 47. Off (0) by default: the figures pinned by
+	                     -- tests/net/real_load_test.lua were measured without it. --set ownDirectory=50 plays the evening with it
 	noPrices = 0.25,     -- share of the clients that hold no flight price at all (they never send an F). Why: 12 to 27 in 100 real
 	                     -- askers sent none. This knob sets the drops: a 2.6.4 driver offers a price back at every whisper of a
 	                     -- player who ever sent her one, and with her outbox full each offer is counted as dropped (0.73 drops a
@@ -358,6 +365,15 @@ function RL.run(o)
 			if rnd() < p.knowDriver then remember(c, drivers[i].player.name, int(10, 3600)) end
 		end
 		rememberGone(c, c == driver and p.ownGone or p.ownOthersGone, p.goneAge[1], 14 * 86400)
+		if (p.ownDirectory or 0) > 0 and #gone > 0 and c.W.db then
+			local dir = type(c.W.db.directory) == "table" and c.W.db.directory or {}
+			c.W.db.directory = dir
+			for _ = 1, p.ownDirectory do
+				local name = gone[int(1, #gone)]
+				local key = c.W.Key(name)
+				if key and not dir[key] then dir[key] = { name = name, lastSeen = c.env.time() - int(7200, 14 * 86400) } end
+			end
+		end
 		seedFlights(c, int(p.prices[1], p.prices[2]))
 	end
 
@@ -638,6 +654,9 @@ local GET = {
 	answerP90 = function(M) return M.answer.p90 end,
 	late = function(M) return M.answer.late end,
 	firstRow = function(M) return M.fresh.median end,
+	allBounce = function(M) return M.bouncePerClientMinute end,
+	listed = function(M) return M.listed.drivers end,
+	listedOurs = function(M) return M.listed.ours end,
 }
 
 -- The mean of the same figure over several runs (seeds): RealLoad.average({ M1, M2, ... }) gives a table RealLoad.compare reads.
