@@ -279,7 +279,37 @@ end
 -- other), rw, rc, ro (received), sd, rd (discovery whispers sent and received: kinds D X Q K M Z), sm (list whispers sent: M and the packed Z), thr (throttled), bnc (bounced),
 -- and in tot only  "s:<kind>:<chat>"  and  "r:<kind>:<chat>".
 
-Swarm.DISCOVERY_KINDS = { D = true, X = true, Q = true, K = true, M = true, Z = true } -- M: the lists of rings (a driver sends many of them); Z: the packed list of 2.6.5, counted like an M
+Swarm.DISCOVERY_KINDS = { D = true, X = true, Q = true, K = true, M = true, Z = true, I = true } -- M: the lists of rings (a driver sends many of them); Z: the packed list of 2.6.5, counted like an M; I: the code list of 2.6.5, the same
+Swarm.LIST_KINDS = { M = true, Z = true, I = true }
+
+-- How many drivers one list message tells of: an M or a Z has one row a field after its four header fields; an I (the code
+-- list) has three header fields, then a full row a field and code fields ("=" and items of 6 characters plus the price
+-- digits its third character counts).
+local B62 = {}
+do
+	local digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	for i = 1, #digits do B62[digits:sub(i, i)] = i - 1 end
+end
+local function listRows(kind, text)
+	local parts, n = {}, 0
+	for part in (text .. "~"):gmatch("([^~]*)~") do parts[#parts + 1] = part end
+	for i = kind == "I" and 6 or 7, #parts do
+		local f = parts[i]
+		if kind == "I" and f:sub(1, 1) == "=" then
+			local at = 2
+			while at + 5 <= #f do
+				local h = B62[f:sub(at + 2, at + 2)]
+				if not h then break end
+				n = n + 1
+				at = at + 6 + floor(h / 8)
+			end
+		elseif f ~= "" then
+			n = n + 1
+		end
+	end
+	return n
+end
+Swarm.listRows = listRows
 local CHATK = { WHISPER = "W", CHANNEL = "C" }
 
 local function bucketOf(A) return floor((A.w.time - A.t0) / 60) end
@@ -370,7 +400,19 @@ local function countSent(A, client, e)
 	r.tot["s:" .. kind .. ":" .. chat] = (r.tot["s:" .. kind .. ":" .. chat] or 0) + 1
 	if chat == "W" then rollBump(A, r, "sw") end
 	if chat == "W" and Swarm.DISCOVERY_KINDS[kind] then bump(A, r, "sd") rollBump(A, r, "sd") end
-	if chat == "W" and (kind == "M" or kind == "Z") then rollBump(A, r, "sm") end
+	if chat == "W" and Swarm.LIST_KINDS[kind] then
+		rollBump(A, r, "sm")
+		-- the list traffic in bytes and rows (lb, lr, lm: bytes, rows and messages by minute), and how many rows a list
+		-- message carries (A.listHist, from the warm-up on)
+		local rows = listRows(kind, e.text)
+		bump(A, r, "lb", #e.text)
+		bump(A, r, "lr", rows)
+		bump(A, r, "lm")
+		if not A.warmEnd or A.w.time >= A.warmEnd then
+			local bk = rows == 0 and "r0" or rows == 1 and "r1" or rows <= 6 and "r2to6" or rows <= 12 and "r7to12" or "r13up"
+			A.listHist[bk] = (A.listHist[bk] or 0) + 1
+		end
+	end
 	if chat == "W" and kind == "Q" and A.traceQ and client.swarmRole == "rider" and not e.text:find("~[lsd]~") then
 		local RR = client.W.Mod and client.W.Mod("Net.RingRider")
 		local looking = A.scn and A.scn.lookers[client]
@@ -382,12 +424,13 @@ local function countSent(A, client, e)
 	end
 	if chat == "W" then -- per kind (and for Q and M what is asked / what list), for the per-kind driver table
 		local sub = ""
-		if kind == "Q" or kind == "M" or kind == "Z" then
+		if kind == "Q" or Swarm.LIST_KINDS[kind] then
 			local i, want = 0, kind == "Q" and 7 or 4
 			for part in (e.text .. "~"):gmatch("([^~]*)~") do
 				i = i + 1
 				if i == want then sub = part break end
 			end
+			if kind == "I" then sub = sub:sub(1, 1) end -- (its second header field is what it is, then its two sync characters)
 		end
 		bump(A, r, "k:" .. kind .. sub)
 	end
@@ -415,12 +458,13 @@ local function watchClient(A, c)
 					local sender = select(4, ...)
 					local from = type(sender) == "string" and A.byName[(sender:match("^([^%-]+)") or sender)]
 					local sub = ""
-					if kind == "Q" or kind == "M" or kind == "Z" then
+					if kind == "Q" or Swarm.LIST_KINDS[kind] then
 						local i, want = 0, kind == "Q" and 7 or 4
 						for part in (text .. "~"):gmatch("([^~]*)~") do
 							i = i + 1
 							if i == want then sub = part break end
 						end
+						if kind == "I" then sub = sub:sub(1, 1) end
 					end
 					bump(A, r, "rk:" .. kind .. sub .. "<" .. (from and from.swarmRole or "?"))
 				end
@@ -447,7 +491,7 @@ end
 
 function Swarm.account(w, o)
 	o = o or {}
-	local A = { w = w, t0 = o.t0 or w.time, keepLog = o.keepLog and true or false, recs = {}, kinds = {}, bounced = 0, byName = {}, traceQ = os.getenv("SWARM_TRACEQ") == "1" }
+	local A = { w = w, t0 = o.t0 or w.time, keepLog = o.keepLog and true or false, recs = {}, kinds = {}, bounced = 0, byName = {}, listHist = {}, traceQ = os.getenv("SWARM_TRACEQ") == "1" }
 	w.swarmAccount = A
 	local realSend = w.sendAddon
 	local cur, last
@@ -589,7 +633,8 @@ end
 
 Swarm.DEFAULTS = { players = 600, minutes = 40, warm = 10, seed = 1, driverShare = 0.02, riderShare = 0.10, stay = 30, look = 3,
 	noChannel = 0.7, mode = "silent", seenShare = 1 / 3, seenMax = 39, famous = 0.9, warlockShare = 0.25, oldShare = 0,
-	light = true, rings = false, keepLog = false, founder = false, crashShare = 0.5, realm = false, liarShare = 0, wantShare = 0.5 }
+	light = true, rings = false, keepLog = false, founder = false, crashShare = 0.5, realm = false, liarShare = 0, wantShare = 0.5,
+	where = false, codes = true }
 
 local FIRST = { "Aldric", "Brenna", "Corvin", "Dessa", "Eamon", "Fenna", "Gorrin", "Hilda", "Ivor", "Jessa", "Kellan", "Lyra",
 	"Marek", "Nessa", "Orrin", "Petra", "Quill", "Rhona", "Soren", "Tamsin", "Ulric", "Vesna", "Wyatt", "Xanthe", "Yorick",
@@ -726,6 +771,207 @@ function Swarm.makeLiar(scn, c)
 	end
 end
 
+---------------------------------------------------------------------------
+-- Measuring additions (2.6.5): the "Where to?" tiles and the code list
+---------------------------------------------------------------------------
+
+-- The simple "Where to?" screen of a light client (p.where): what the real screen writes for the network code to read (UI.Kit's
+-- state: whereTiles = up to three { place, served }, whereOpen = the first-hand open drivers counted), built the way the real
+-- screen picks its tiles when nothing else is known (the places with the most first-hand open drivers, then the capitals), and
+-- a frame that says it is visible while the window is open. Called when the window opens and every second after.
+local CAPITALS = { "Orgrimmar", "Thunder Bluff", "Undercity" }
+function Swarm.whereScreen(c)
+	local W = c.W
+	local kit = W.Mod("UI.Kit")
+	kit.ui = kit.ui or {}
+	if not c.swarmWhereFrame then
+		c.swarmWhereFrame = { IsVisible = function() return c.swarmWindow == true and c.swarmWhere == true end }
+		W.UI.state = W.UI.state or {}
+		W.UI.state.screens = W.UI.state.screens or {}
+		W.UI.state.screens.home = W.UI.state.screens.home or {}
+		W.UI.state.screens.home.where = c.swarmWhereFrame
+	end
+	local counts, order, openTotal = {}, {}, 0
+	local me = W.Key(c.player.name)
+	for key, d in pairs(W.drivers) do
+		if type(d) == "table" and not d.told and d.state == "open" and key ~= me and not W.IsHidden(key) then
+			openTotal = openTotal + 1
+			local dest = d.dest
+			if type(dest) == "string" and dest ~= "" and dest ~= "Unknown" then
+				if not counts[dest] then
+					counts[dest] = 0
+					order[#order + 1] = dest
+				end
+				counts[dest] = counts[dest] + 1
+			end
+		end
+	end
+	table.sort(order, function(a, b)
+		if counts[a] ~= counts[b] then return counts[a] > counts[b] end
+		return a < b
+	end)
+	local tiles = {}
+	local function add(place, served)
+		if #tiles >= 3 then return end
+		for _, t in ipairs(tiles) do
+			if W.SamePlace(t.place, place) then return end
+		end
+		tiles[#tiles + 1] = { place = place, served = served }
+	end
+	for _, name in ipairs(order) do add(name, true) end
+	for _, cap in ipairs(CAPITALS) do add(cap, false) end
+	kit.ui.whereTiles, kit.ui.whereOpen = tiles, openTotal
+end
+
+-- A rider opens the window (after the warm-up): for every place with a truly open driver at that moment (a rider of one
+-- place: her place) the seconds are counted until she holds a driver who is open there (listed) and until she holds one
+-- first-hand and open, the only kind "Where to?" offers (book). top: the three places with the most open drivers, the tiles
+-- a fully informed screen would show.
+function Swarm.tileStart(scn, c)
+	local counts = {}
+	for _, d in ipairs(scn.open) do
+		if d.alive and d.swarmPlace then counts[d.swarmPlace] = (counts[d.swarmPlace] or 0) + 1 end
+	end
+	local rec = { rider = c, at = scn.w.time, all = c.swarmWantAll == true, places = {} }
+	if rec.all then
+		local idx = {}
+		for i in pairs(counts) do idx[#idx + 1] = i end
+		table.sort(idx, function(a, b)
+			if counts[a] ~= counts[b] then return counts[a] > counts[b] end
+			return a < b
+		end)
+		for n, i in ipairs(idx) do rec.places[i] = { top = n <= 3 } end
+	elseif counts[c.swarmWant] then
+		rec.places[c.swarmWant] = { top = true }
+	end
+	if next(rec.places) then scn.tileRecs[#scn.tileRecs + 1] = rec end
+end
+
+-- Every second: what each such rider holds. A place whose drivers all left before she could book one is no longer counted;
+-- a rider who stops looking (or the end of the run, final) closes her record.
+function Swarm.tileTick(scn, final)
+	local list, t = scn.tileRecs, scn.w.time
+	for i = #list, 1, -1 do
+		local rec = list[i]
+		local r = rec.rider
+		local over = final or not (r.alive and scn.lookers[r])
+		if not over then
+			local drivers, still = r.W.drivers, {}
+			for _, d in ipairs(scn.open) do
+				local pl = d.alive and rec.places[d.swarmPlace]
+				if pl then
+					still[d.swarmPlace] = true
+					local row = drivers[d.swarmKey]
+					if row then
+						if not pl.listed then pl.listed = t - rec.at end
+						if not pl.book and not row.told and row.state == "open" then pl.book = t - rec.at end
+					end
+				end
+			end
+			for idx, pl in pairs(rec.places) do
+				if not still[idx] and not pl.book then rec.places[idx] = nil end
+			end
+		else
+			for _, pl in pairs(rec.places) do
+				scn.tileDone[#scn.tileDone + 1] = { all = rec.all, top = pl.top, book = pl.book, listed = pl.listed, looked = t - rec.at }
+			end
+			table.remove(list, i)
+		end
+	end
+end
+
+-- The tile times: for riders of every place (the three busiest places, and every place) and riders of one place: n,
+-- the share that got a bookable driver while they looked, the median and 90th percentile of the seconds until it (nil: not
+-- while she looked), and the same for "listed" (told rows count).
+function Swarm.tileMetrics(scn)
+	local function of(filter)
+		local book, listed, n, shown = {}, {}, 0, 0
+		for _, e in ipairs(scn.tileDone) do
+			if filter(e) then
+				n = n + 1
+				book[#book + 1] = e.book or math.huge
+				listed[#listed + 1] = e.listed or math.huge
+				if e.book then shown = shown + 1 end
+			end
+		end
+		table.sort(book)
+		table.sort(listed)
+		local function q(v, f)
+			local x = v[math.max(1, math.ceil(f * #v))]
+			if not x or x == math.huge then return nil end
+			return x
+		end
+		return { n = n, shown = n > 0 and shown / n or nil, bookP50 = q(book, 0.5), bookP90 = q(book, 0.9),
+			listedP50 = q(listed, 0.5), listedP90 = q(listed, 0.9) }
+	end
+	return { allTop3 = of(function(e) return e.all and e.top end), allAny = of(function(e) return e.all end),
+		place = of(function(e) return not e.all end) }
+end
+
+-- The code list (kind I of Net.RingList, 2.6.5): every row a rider reads under a code is checked against the driver its
+-- sender meant. The sender's builder says which driver each code stands for (its fourth result); that is kept by sender,
+-- target and message text, and compared when the target reads the message. scn.codeChecked rows were compared,
+-- scn.codeWrong named another driver (must stay 0), scn.codeUnmatched messages had no record to compare with.
+function Swarm.watchCodes(scn, c, RL)
+	local function bare(name) return (tostring(name or ""):match("^([^%-]+)") or "") end
+	local realBuild, realParse, realHeard, realSend = RL.buildI, RL.parseI, RL.heardI, c.W.SendTo
+	local last, from
+	RL.buildI = function(...)
+		local fields, took, used, refs = realBuild(...)
+		last = fields and refs and #refs > 0 and { text = table.concat(fields, "~"), refs = refs } or nil
+		return fields, took, used, refs
+	end
+	c.W.SendTo = function(target, kind, ...)
+		if kind == "I" and last then
+			if table.concat({ ... }, "~") == last.text then
+				if scn.codeRefN > 20000 then scn.codeRefs, scn.codeRefN = {}, 0 end
+				scn.codeRefs[c.player.name .. ">" .. bare(target) .. ">" .. last.text] = last.refs
+				scn.codeRefN = scn.codeRefN + 1
+			end
+			last = nil
+		end
+		return realSend(target, kind, ...)
+	end
+	if type(realHeard) == "function" then
+		RL.heardI = function(addr, name, ...)
+			from = bare(name)
+			return realHeard(addr, name, ...)
+		end
+	end
+	RL.parseI = function(fields, tab)
+		local m, why = realParse(fields, tab)
+		local coded = 0
+		for _, row in ipairs(m and m.rows or {}) do
+			if row.code then coded = coded + 1 end
+		end
+		if coded > 0 and from then
+			local id = from .. ">" .. c.player.name .. ">" .. table.concat(fields, "~")
+			local refs = scn.codeRefs[id]
+			if not refs then
+				scn.codeUnmatched = scn.codeUnmatched + 1
+			else
+				scn.codeRefs[id] = nil
+				local byCode = {}
+				for _, ref in ipairs(refs) do
+					byCode[ref.code] = byCode[ref.code] or {}
+					table.insert(byCode[ref.code], ref.key)
+				end
+				for _, row in ipairs(m.rows) do
+					if row.code then
+						scn.codeChecked = scn.codeChecked + 1
+						local meant = byCode[row.code] and table.remove(byCode[row.code], 1)
+						if meant ~= row.key then
+							scn.codeWrong = scn.codeWrong + 1
+							io.stderr:write("swarm: WRONG DRIVER under a code: " .. tostring(row.code) .. " read as " .. tostring(row.key) .. ", meant " .. tostring(meant) .. "\n")
+						end
+					end
+				end
+			end
+		end
+		return m, why
+	end
+end
+
 function Swarm.scenario(opts)
 	local p = {}
 	for k, v in pairs(Swarm.DEFAULTS) do p[k] = v end
@@ -747,7 +993,8 @@ function Swarm.scenario(opts)
 	A.warmEnd = t0 + p.warm * 60
 	local scn = { p = p, w = w, A = A, rng = rng, clients = {}, open = {}, lookers = {}, pending = {}, goodChecks = {}, everDriver = {},
 		pairsDone = {}, goods = {}, queueSamples = {}, nextIndex = 0, newDrivers = 0, driverList = {}, riderList = {}, places = {}, crashed = 0,
-		liarKeys = {}, liarStarts = 0, inventedN = 0, liarRng = newRng(p.seed + 977), wantRng = newRng(p.seed + 1313), riderStarts = 0, wantRiders = 0 }
+		liarKeys = {}, liarStarts = 0, inventedN = 0, liarRng = newRng(p.seed + 977), wantRng = newRng(p.seed + 1313), riderStarts = 0, wantRiders = 0,
+		tileRecs = {}, tileDone = {}, codeRefs = {}, codeRefN = 0, codeChecked = 0, codeWrong = 0, codeUnmatched = 0 }
 
 	-- the places
 	local spots = {}
@@ -848,6 +1095,12 @@ function Swarm.scenario(opts)
 				if not p.packed then RL.K.PACKED_ON = false
 				elseif not p.keepVersionFloor then RL.K.PACKED_MIN_VER = c.W.VERSION end
 			end
+			-- (2.6.5) the code list (kind I): the same rule as the packed list. p.codes == false pins the lists to Z (or M).
+			if RL and type(RL.K) == "table" and RL.K.CODES_ON ~= nil then
+				if p.codes == false then RL.K.CODES_ON = false
+				elseif not p.keepVersionFloor then RL.K.CODES_MIN_VER = c.W.VERSION end
+			end
+			if RL and type(RL.buildI) == "function" and type(RL.parseI) == "function" then Swarm.watchCodes(scn, c, RL) end
 		end
 		scn.clients[#scn.clients + 1] = c
 		for _, d in ipairs(scn.open) do
@@ -985,15 +1238,26 @@ function Swarm.scenario(opts)
 			if scn.wantRng.float() < p.wantShare then
 				RR.want(scn.places[c.swarmWant].name)
 				scn.wantRiders = scn.wantRiders + 1
+				c.swarmWantAll = false
 			else
 				RR.want("")
+				c.swarmWantAll = true
 			end
+		else
+			c.swarmWantAll = nil
 		end
 		w:after(t0 + kStart * 60 + rng.int(1, 20) - w.time, function()
 			if not c.alive then return end
+			-- (p.where) a rider of every place looks at the simple "Where to?" screen: the stand-in gives the network code the
+			-- tiles the real screen would (Swarm.whereScreen), so told drivers of an empty tile are asked as in the game
+			c.swarmWhere = p.where and p.light and c.swarmWantAll == true or nil
+			if c.swarmWhere then Swarm.whereScreen(c) end
 			Swarm.setWindow(c, true)
 			scn.lookers[c] = true
-			if w.time >= t0 + p.warm * 60 then w:after(90, function() goodCheck(c) end, c, "swarm good list") end
+			if w.time >= t0 + p.warm * 60 then
+				w:after(90, function() goodCheck(c) end, c, "swarm good list")
+				if c.swarmWantAll ~= nil then Swarm.tileStart(scn, c) end
+			end
 		end, c, "swarm look")
 		w:after(t0 + kEnd * 60 - rng.int(1, 10) - w.time, function()
 			if not c.alive then return end
@@ -1137,6 +1401,10 @@ function Swarm.scenario(opts)
 	end
 
 	local function tick()
+		for c in pairs(scn.lookers) do
+			if c.swarmWhere and c.alive then Swarm.whereScreen(c) end
+		end
+		if #scn.tileRecs > 0 then Swarm.tileTick(scn) end
 		if p.rings and p.rings ~= "off" and floor(w.time - t0) % 5 == 0 then watchRings() end
 		if p.liarShare > 0 and floor(w.time - t0) % 5 == 0 and w.time >= t0 + p.warm * 60 then
 			scn.liarEps, scn.liarOpen = scn.liarEps or {}, scn.liarOpen or {}
@@ -1186,6 +1454,7 @@ function Swarm.scenario(opts)
 		end
 		w:advance(t0 + p.minutes * 60 - w.time)
 		A.endAt = w.time
+		Swarm.tileTick(scn, true)
 		if not p.allowErrors then Swarm.assertClean(w) end
 		if not p.allowNoRing then Swarm.assertRings(scn) end
 		return Swarm.metrics(scn), scn
@@ -1306,6 +1575,7 @@ function Swarm.metrics(scn)
 		series[role] = { sd = {}, rd = {}, sw = {}, rw = {}, fsd = {}, frd = {}, sm = {} }
 	end
 	local atLimit, driverMinutes = 0, 0
+	local listBytes, listRowsN, listMsgs = 0, 0, 0 -- the list whispers (M, Z, I) drivers sent: bytes, rows and messages
 	local driverKinds = {} -- whispers drivers sent, by kind (Q and M with what they ask / what list they are), over driver-minutes
 	local throttled, bounced, dropped = 0, 0, 0
 	local lastMinute = p.minutes - 1
@@ -1331,6 +1601,7 @@ function Swarm.metrics(scn)
 					elseif key:sub(1, 3) == "rk:" then driverKinds[key] = (driverKinds[key] or 0) + v end
 				end
 				driverMinutes = driverMinutes + 1
+				listBytes, listRowsN, listMsgs = listBytes + (b.lb or 0), listRowsN + (b.lr or 0), listMsgs + (b.lm or 0)
 				if rsd >= 30 then atLimit = atLimit + 1 end
 			end
 		end
@@ -1347,6 +1618,10 @@ function Swarm.metrics(scn)
 			sentFixed = stats(s.fsd), recvFixed = stats(s.frd) }
 	end
 	M.driverAtLimit = driverMinutes > 0 and atLimit / driverMinutes or 0
+	-- the lists a driver sends a minute: messages, bytes and rows; and how many rows a list message carries (all senders)
+	M.driverList = { msgs = driverMinutes > 0 and listMsgs / driverMinutes or 0, bytes = driverMinutes > 0 and listBytes / driverMinutes or 0,
+		rows = driverMinutes > 0 and listRowsN / driverMinutes or 0, hist = A.listHist }
+	M.tiles = Swarm.tileMetrics(scn)
 	M.driverKinds = {}
 	for k, v in pairs(driverKinds) do M.driverKinds[k] = driverMinutes > 0 and v / driverMinutes or 0 end
 	do -- riders holding a liar (as their home, or rows she told them): how soon each such hold ends
@@ -1397,9 +1672,23 @@ function Swarm.metrics(scn)
 					sg.seconds = (sg.seconds or 0) + ((ls.questions and ls.questions.s) or ls.seconds or 0)
 					sg.rowsLost = (sg.rowsLost or 0) + ((ls.dropped and ((ls.dropped.sole or 0) + (ls.dropped.rehome or 0))) or 0)
 					sg.farChecks = (sg.farChecks or 0) + (ls.farChecks or 0)
+					sg.whereQ = (sg.whereQ or 0) + (ls.whereQ or 0)
+				end
+				-- (2.6.5) the code list: rows sent as codes and in full, epochs broken, codes a rider could not read
+				local RL = c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList")
+				local cs = RL and type(RL.stats) == "function" and RL.stats().codes
+				if cs then
+					sg.codeMsgs, sg.codeItems, sg.codeFull = (sg.codeMsgs or 0) + (cs.msgs or 0), (sg.codeItems or 0) + (cs.items or 0), (sg.codeFull or 0) + (cs.full or 0)
+					sg.codeHeld = (sg.codeHeld or 0) + (cs.held or 0)
+				end
+				local sy = ls and ls.sync
+				if sy then
+					sg.syncBreaks, sg.codeUnread, sg.codeRead = (sg.syncBreaks or 0) + (sy.breaks or 0), (sg.codeUnread or 0) + (sy.unread or 0), (sg.codeRead or 0) + (sy.read or 0)
 				end
 			end
 		end
+		-- rows read under a code against the driver the sender meant (Swarm.watchCodes): wrongDriver must be 0
+		sg.codeChecked, sg.wrongDriver, sg.codeUnmatched = scn.codeChecked, scn.codeWrong, scn.codeUnmatched
 		M.signs = sg
 	end
 	M.crashed = scn.crashed
