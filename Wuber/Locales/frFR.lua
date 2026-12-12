@@ -4286,11 +4286,11 @@ L["Your Wuber Helper is out of date: wuber.io/helper"] = "Votre Wuber Helper est
 L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "Les nouveaux pilotes voient leur premier service en cinq étapes, plus dix médailles de conduite, les passagers aidés, la progression Pionnier et le type de royaume mémorisé dans les réglages."
 L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Les cliqueurs obtiennent leur compteur de clics, une carte de fin de service, des alertes de besoin de cliqueurs et l'option Rester entre les portails, et les passagers voient les pilotes plus vite."
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
--- L["Goal reached"] = "Goal reached"
--- L["Set goal"] = "Set goal"
--- L["Tonight's goal"] = "Tonight's goal"
--- L["Tonight: %s"] = "Tonight: %s"
--- L["Tonight: off"] = "Tonight: off"
+L["Goal reached"] = "Objectif atteint"
+L["Set goal"] = "Définir l'objectif"
+L["Tonight's goal"] = "Objectif de ce soir"
+L["Tonight: %s"] = "Ce soir : %s"
+L["Tonight: off"] = "Ce soir : désactivé"
 -- UI/Bug.lua & UI/Commands.lua (2.6.5 step 09b: /wuber improve; translated in 09t)
 -- L["Cleared the unsure-requests list."] = "Cleared the unsure-requests list."
 -- L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."] = "Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."

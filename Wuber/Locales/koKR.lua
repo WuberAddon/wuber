@@ -4286,11 +4286,11 @@ L["Your Wuber Helper is out of date: wuber.io/helper"] = "Wuber Helper가 구버
 L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "새 운전수는 첫 근무를 5단계로 보고, 운전 메달 10종, 도운 승객 수, 개척자 진행도, 설정의 서버 유형 기억 기능이 추가됩니다."
 L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "포털 클릭커는 클릭 횟수, 근무 요약 카드, 클릭커 요청 알림, 포털 사이 대기 선택을 받고, 승객은 열린 운전수를 더 빨리 봅니다."
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
--- L["Goal reached"] = "Goal reached"
--- L["Set goal"] = "Set goal"
--- L["Tonight's goal"] = "Tonight's goal"
--- L["Tonight: %s"] = "Tonight: %s"
--- L["Tonight: off"] = "Tonight: off"
+L["Goal reached"] = "목표 달성"
+L["Set goal"] = "목표 설정"
+L["Tonight's goal"] = "오늘 밤 목표"
+L["Tonight: %s"] = "오늘 밤: %s"
+L["Tonight: off"] = "오늘 밤: 꺼짐"
 -- UI/Bug.lua & UI/Commands.lua (2.6.5 step 09b: /wuber improve; translated in 09t)
 -- L["Cleared the unsure-requests list."] = "Cleared the unsure-requests list."
 -- L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."] = "Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."
