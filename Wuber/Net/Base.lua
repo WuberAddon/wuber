@@ -461,6 +461,7 @@ local fb = {
 	qAt = {},           -- key -> when we last whispered them a Q (rider)
 	qAddr = {},         -- key -> the address that Q went to (rider; for B)
 	offlineUntil = {},  -- key -> no Q to them before this: they were offline (rider)
+	wasOff = {},        -- key -> the offlineUntil that backOnline last ended
 	answeredAt = {},    -- key -> when a whispered D last came from them (rider)
 	lastBeacon = {},    -- key -> { state, dest, at } of their last beacon (rider; toasts)
 	peerOnChanAt = nil, -- last whispered D from a peer who hears others on the channel
@@ -487,6 +488,7 @@ end
 -- row together, and take her as a name again if the bounce had set her aside. The one place that clears either.
 local function backOnline(key)
 	if not (key and (fb.offlineUntil[key] or fb.bounced[key])) then return end
+	fb.wasOff[key] = fb.offlineUntil[key] or fb.wasOff[key] -- (a message lost to that bounce stays lost: Net.Raincheck)
 	fb.offlineUntil[key], fb.bounced[key] = nil, nil
 	if fb.rejected then fb.rejected[key] = nil end
 end
