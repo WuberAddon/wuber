@@ -228,6 +228,8 @@ local PROBES = {
 		label = function(ctl) return ctl.label:GetText() end },
 	{ key = "resetPos", sec = "window", adv = false,
 		skip = "action button: resets window position and size" },
+	{ key = "winHeight", sec = "window", adv = false, kind = "segmented", alt = "tall",
+		get = function(W) return W.db.winHeight == "tall" and "tall" or "normal" end },
 	{ key = "theme", sec = "window", adv = false, kind = "segmented", alt = "daylight",
 		get = function(W) return W.db.theme or "classic" end },
 	{ key = "realmTypeBtn", sec = "window", adv = false,

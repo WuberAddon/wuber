@@ -98,9 +98,13 @@ local screens = {}
 ui.screens = screens
 local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, sorry = 5 }
 
+local function screenSize()
+	return N(UIParent:GetHeight()) or 0, N(UIParent:GetWidth()) or 0
+end
+
 -- The scale the whole phone fits the screen at (a little room to spare).
 local function fitScale()
-	local h, w = N(UIParent:GetHeight()) or 0, N(UIParent:GetWidth()) or 0
+	local h, w = screenSize()
 	local s = 2
 	if h > 0 then s = math.min(s, (h - 8) / KitMod.PhoneH()) end
 	if w > 0 then s = math.min(s, (w - 8) / PHONE_W) end
@@ -114,7 +118,7 @@ local function phoneChrome() return KitMod.PhoneH() - KitMod.WinH() end
 
 -- Scale fitted to the screen at Normal height (so Tall never shrinks the player's scale).
 local function baseScale()
-	local h, w = N(UIParent:GetHeight()) or 0, N(UIParent:GetWidth()) or 0
+	local h, w = screenSize()
 	local s = 2
 	if h > 0 then s = math.min(s, (h - 8) / (KitMod.WIN_H + phoneChrome())) end
 	if w > 0 then s = math.min(s, (w - 8) / PHONE_W) end
@@ -131,7 +135,7 @@ local function wantedHeight(choice, screenH, scale)
 	if mode == nil then mode = W.db and W.db.winHeight end
 	if mode ~= "tall" then return KitMod.WIN_H, false end
 	local sh = N(screenH)
-	if not sh then sh = N(UIParent:GetHeight()) or 0 end
+	if not sh then sh = screenSize() end
 	local sc = N(scale)
 	if not sc or sc <= 0 then sc = baseScale() end
 	if sh <= 0 or sc <= 0 then return KitMod.WIN_H, true end
