@@ -206,3 +206,62 @@ test("recent leaver: customers who did not leave early auto-invite normally", fu
 
 	T.clean(w)
 end)
+
+test("recent leaver: auto-reply skips recent early leavers in Trade, allows manual reply, and resumes after 30m or for non-leavers", function()
+	local w = T.newWorld({ incomingSummon = true })
+	local d, W, DR, faction = setupDriver(w)
+	DR.opts().autoReply = true
+
+	-- 1. Recent early leaver asking for a portal in Trade (autoPublic on): no auto-reply whisper
+	local dk = joinAndLeaveEarly(w, d, faction, "Dan Portal")
+	w:advance(10)
+	sayInTrade(w, faction, "Dan Portal", "WTB port to Undercity")
+	eq(invitesTo(w, "Dan Portal"), 1, "portal asker not auto-reinvited")
+	eq(#w:whispersTo("Dan Portal", "reply"), 0, "recent early leaver gets no auto-reply whisper on Trade portal ask")
+	local canP, whyP = DR.CanReply("Dan Portal", true, false)
+	eq(canP, false, "DR.CanReply refuses recent early leaver for portal")
+	eq(whyP, "not served again yet", "DR.CanReply reports hold reason")
+	ok(DR.leftEarly[dk] ~= nil, "DR.leftEarly still intact after Trade portal ask")
+
+	-- 2. Recent early leaver asking for a summon in Trade with autoPublic off: no auto-reply whisper
+	DR.opts().autoPublic = false
+	local sk = joinAndLeaveEarly(w, d, faction, "Sam Off")
+	w:advance(10)
+	sayInTrade(w, faction, "Sam Off", "WTB summon to Undercity")
+	eq(invitesTo(w, "Sam Off"), 1, "not auto-reinvited with autoPublic off")
+	eq(#w:whispersTo("Sam Off", "reply"), 0, "recent early leaver gets no auto-reply whisper with autoPublic off")
+	local canS, whyS = DR.CanReply("Sam Off", false, false)
+	eq(canS, false, "DR.CanReply refuses recent early leaver with autoPublic off")
+	eq(whyS, "not served again yet", "DR.CanReply reports hold reason for summon ask")
+	local leadS = DR.customers[sk]
+	ok(leadS ~= nil and leadS.state == "lead", "Sam held as a lead")
+
+	-- 3. Driver manual Reply on a held lead is still allowed
+	local canMan = DR.CanManualReply(leadS)
+	eq(canMan, true, "driver can still manually reply to a recent early leaver lead")
+	local sentMan = DR.ManualReply(leadS)
+	eq(sentMan, true, "manual reply sends when driver clicks it")
+	eq(#w:whispersTo("Sam Off", "reply"), 1, "manual reply delivered one whisper")
+
+	-- 4. Non-leaver asking in Trade with autoPublic off gets normal auto-reply whisper
+	w:advance(10)
+	sayInTrade(w, faction, "Nora Normal", "WTB summon to Undercity")
+	eq(#w:whispersTo("Nora Normal", "reply"), 1, "non-leaver gets normal auto-reply whisper in Trade")
+
+	-- 5. After 30-minute window expires, former early leaver gets normal auto-reply whisper again
+	w:advance(DR.LEFT_EARLY_KEEP + 10)
+	eq(DR.leftEarly[dk], nil, "Dan leftEarly expired after 30 minutes")
+	sayInTrade(w, faction, "Dan Portal", "WTB port to Undercity")
+	eq(#w:whispersTo("Dan Portal", "reply"), 1, "former early leaver gets auto-reply whisper after 30m expiry")
+
+	-- 6. Direct DR.CanReply prunes an expired leftEarly entry even before QueueTick runs
+	w:addBot("Otto Clock", { spot = "Orgrimmar", acceptsInvites = true, acceptsSummon = false, faction = faction })
+	local okKey = W.Key("Otto Clock")
+	DR.leftEarly[okKey] = { key = okKey, name = "Otto Clock", at = d.env.GetTime() - DR.LEFT_EARLY_KEEP - 1, why = "left" }
+	w:advance(10)
+	local canO = DR.CanReply("Otto Clock", false, false)
+	eq(canO, true, "expired leftEarly entry does not block DR.CanReply even before QueueTick")
+	eq(DR.leftEarly[okKey], nil, "expired leftEarly entry pruned by DR.CanReply")
+
+	T.clean(w)
+end)
