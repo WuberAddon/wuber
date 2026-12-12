@@ -4297,6 +4297,14 @@ L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; p
 L["No unsure requests recorded yet."] = "Aún no se han registrado peticiones dudosas."
 L["Requests Wuber was unsure about"] = "Peticiones de las que Wuber no estaba seguro"
 L["Type /wuber improve clear to empty this list."] = "Escribe /wuber improve clear para vaciar esta lista."
+-- Drive/Raincheck.lua & UI/Driver/Customers.lua & UI/Driver/Rows.lua (2.6.5 step 09h-a: Ride coupons; translated in 09ht)
+-- L["Coupon available"] = "Coupon available"
+-- L["Coupon redeemed"] = "Coupon redeemed"
+-- L["Issue coupon"] = "Issue coupon"
+-- L["Marks this summon paid at no charge"] = "Marks this summon paid at no charge"
+-- L["One complimentary future summon"] = "One complimentary future summon"
+-- L["Redeem coupon"] = "Redeem coupon"
+-- L["Saved on this account for your Warlocks. Never sent to other players."] = "Saved on this account for your Warlocks. Never sent to other players."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
