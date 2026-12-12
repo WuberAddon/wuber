@@ -1668,7 +1668,7 @@ function D.OpenHeaderState()
 	if not IsWarlock() and #List("Summoners") == 0 then return nil end
 	local sub
 	local BZ = W.BusyZones
-	local s = type(BZ) == "table" and call(BZ.Summary) or nil
+	local s = type(BZ) == "table" and call(BZ.Summary, "asking") or nil -- (the asking count is all this header shows)
 	local asking = type(s) == "table" and N(s.asking) or nil
 	if asking and asking >= 1 then
 		sub = W.Plural(math.floor(asking), "Heard by riders: %d asked in the last 10 minutes", "Heard by riders: %d asked in the last 10 minutes")
