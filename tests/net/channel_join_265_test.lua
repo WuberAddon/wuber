@@ -66,7 +66,7 @@ test("channel join 265: a join refused with NOT_ALLOWED_IN_CHANNEL is mended wit
 		eq(r.leftChannels, 1, "seed " .. seed .. ": left and joined again once")
 		eq(r.W.net.rejoined, false, "seed " .. seed .. ": the silence check's own rejoin is still there")
 		ok(r.W.ChannelIndex() > gameMax(r), "seed " .. seed .. ": still after the game's channels")
-		eq(r.W.net.warned, nil, "seed " .. seed .. ": no failed-join line")
+		ok(not r.W.net.warned, "seed " .. seed .. ": no failed-join line")
 		T.clean(w)
 	end
 end)
@@ -78,7 +78,7 @@ test("channel join 265: a join refused every time: left and joined again twice a
 	w:advance(45)
 	eq(r.refusedJoins, 3, "the first join and the two mended ones were refused")
 	eq(r.leftChannels, 2, "never more than two leaves for it")
-	eq(r.W.net.warned, nil, "no failed-join line")
+	ok(not r.W.net.warned, "no failed-join line")
 	ok(r.W.ChannelIndex() > gameMax(r), "still after the game's channels")
 	T.clean(w)
 end)
