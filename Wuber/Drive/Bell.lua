@@ -578,8 +578,21 @@ end
 local MARGIN = 24
 local LINE = 28 -- the banner text's size (T.SIZE.display): a further line adds this and the line spacing (8), 36 in all
 local bannerExtra = 0
+-- (2.6.5) Small game windows: the banner (120 tall, more for a long alert) and the counter under it take a smaller share
+-- of a short screen: at most 13% of its height there, up to their usual size on a tall screen (T.ScreenShare); never under
+-- 0.8 (the text stays readable). Both at the same scale, so the counter still sits right under the banner.
+local function bannerScale()
+	local T = W.Theme
+	local s = T and T.ScreenShare and T.ScreenShare(1, 120, { 1, 0.13 }, { 1, 0.2 })
+	if not s then return 1 end
+	return math.max(0.8, math.min(1, s))
+end
 local function fitBanner(f)
+	local scale = bannerScale()
+	f:SetScale(scale)
+	if counter then counter:SetScale(scale) end
 	local uw = UIParent and UIParent.GetWidth and W.Num(UIParent:GetWidth(), 0) or 0
+	uw = uw / scale -- the banner's own units
 	local fs = f.text
 	-- the width the text would take on one line; a client without that call gets an estimate from the
 	-- letter count (GetStringWidth is no help here: between two side points it never exceeds the room)
@@ -672,6 +685,7 @@ local function showCount()
 		return
 	end
 	local f = buildCounter()
+	f:SetScale(bannerScale())
 	f.text:SetText(n .. (n == 1 and " alert" or " alerts"))
 	f:Show()
 end
