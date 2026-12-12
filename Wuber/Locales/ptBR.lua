@@ -3322,16 +3322,16 @@ L["Riders looking"] = "Passageiros procurando"
 L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."] = "Jogadores do Wuber que pediram um motorista nos últimos 10 minutos, cada um contado uma vez. O Wuber não sabe onde os passageiros estão: uma zona só aparece quando um passageiro pediu a você uma evocação para um lugar nela."
 
 -- [2.6.5 05a] TODO: translate (05t)
--- L["Open my shift"] = "Open my shift"
+L["Open my shift"] = "Abrir meu turno"
 -- [2.6.5 05b] TODO: translate (05t)
--- L["Drivers wanted: %s. Nobody is open there."] = "Drivers wanted: %s. Nobody is open there."
--- L["and %d more"] = "and %d more"
--- L["Drivers wanted: %d riders asked, nobody is open."] = "Drivers wanted: %d riders asked, nobody is open."
--- L["%d riders are looking for a ride. Nobody is open."] = "%d riders are looking for a ride. Nobody is open."
--- L["Open up"] = "Open up"
--- L["See how"] = "See how"
--- L["Tell me when riders are waiting"] = "Tell me when riders are waiting"
--- L["When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."] = "When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."
+L["Drivers wanted: %s. Nobody is open there."] = "Procuram-se motoristas: %s. Ninguém está aberto lá."
+L["and %d more"] = "e mais %d"
+L["Drivers wanted: %d riders asked, nobody is open."] = "Procuram-se motoristas: %d passageiros pediram, ninguém está aberto."
+L["%d riders are looking for a ride. Nobody is open."] = "%d passageiros estão procurando corrida. Ninguém está aberto."
+L["Open up"] = "Abrir"
+L["See how"] = "Ver como"
+L["Tell me when riders are waiting"] = "Alerta: passageiros à espera"
+L["When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."] = "Quando você não está dirigindo e dois ou mais passageiros estão esperando onde nenhum motorista está aberto, mostra um ponto dourado no botão do minimapa e na aba Dirigir, e no máximo um aviso a cada 2 horas (duas vezes por dia), nunca em combate nem em uma instância. Desligado: sem ponto nem aviso."
 
 -- UI/Driver/Sheets.lua
 L["One open driver asks %s now"] = "Um motorista aberto cobra %s agora"
