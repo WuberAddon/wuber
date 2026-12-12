@@ -920,3 +920,9 @@ drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
 drawn	New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings.
 drawn	Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner.
+drawn	Coupon available
+drawn	Coupon redeemed
+drawn	Issue coupon
+drawn	Marks this summon paid at no charge
+drawn	One complimentary future summon
+drawn	Redeem coupon
