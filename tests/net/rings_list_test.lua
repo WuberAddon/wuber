@@ -561,6 +561,31 @@ test("rings list lighthouse: subscriptions end after 150 s, and when the rider b
 	T.clean(w)
 end)
 
+test("rings list lighthouse: a rider whose ride with me ended asks for the list: served and kept; during the booking before the end, not", function()
+	local w = T.newWorld({ seed = SEED })
+	local c, RL = lighthouse(w)
+	ring(w, c, 3)
+	bot(w, rname(1))
+	local key, fb = c.W.Key(rname(1)), c.W.fallback
+	-- the ride ended paid: what Net.Requests remember() notes
+	fb.booked[key] = c.W.Mod("Net.Base").now()
+	fb.ended = fb.ended or {}
+	fb.ended[key] = fb.booked[key]
+	w:advance(5)
+	ask(w, c, rname(1), "", "l", "")
+	w:advance(8)
+	ok(#listsTo(w, c, rname(1), "f") >= 1, "the list question after the ride is answered")
+	ok(RL.subscribed(key), "and the upkeep keeps her subscription")
+	member(w, c, dname(1), 9000)
+	w:advance(6)
+	ok(#listsTo(w, c, rname(1), "c") >= 1, "a change is pushed to her")
+	-- she books again: held back as before
+	w:inject(rname(1), "B~1", "WHISPER", c)
+	w:advance(3)
+	ok(not RL.subscribed(key), "a new booking ends the subscription")
+	T.clean(w)
+end)
+
 test("rings list lighthouse: a second opinion: the rows she lacks and her codes that match nothing; one a minute per sender; no subscription", function()
 	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
