@@ -3192,6 +3192,44 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/wishes_closed_toast_screens.lua: 2.6.5 step 05a (wishes_closed_toast)
+---------------------------------------------------------------------------
+
+do
+	local up = {}
+	local function drop()
+		local list = up
+		up = {}
+		for _, t in ipairs(list) do
+			local click = t.GetScript and t:GetScript("OnClick")
+			if click and t:IsShown() then pcall(click, t, "LeftButton", false) end
+		end
+	end
+	screen({ id = "wishes_closed_toast", side = "driver", unfold = true,
+		title = "Closed driver console: 2 riders want Gadgetzan toast with Open my shift button",
+		need = gate("the toast (UI.Toast, the tour's console_closed)", function(W)
+			return type(W.UI) == "table" and type(W.UI.Toast) == "function" and haveTour("console_closed")
+		end),
+		run = function(w)
+			undo(drop)
+			return runOf("console_closed")(w)
+		end,
+		post = function(w)
+			local sunk = w.UI.Toast
+			local real = realOf(w.UI, "Toast") or sunk
+			w.UI.Toast = real
+			local text = w.Plural(2, "%d rider wants %s", "%d riders want %s", w.PlaceLabel("Gadgetzan"))
+			local okT, t = pcall(real, text, "ask", function() end, nil,
+				{ label = w.L["Open my shift"], fn = function() end })
+			w.UI.Toast = sunk
+			if not okT or type(t) ~= "table" then return "the closed-crew wish toast did not show" end
+			up[#up + 1] = t
+			return true
+		end,
+		afterShot = drop })
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

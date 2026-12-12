@@ -3313,6 +3313,9 @@ L["%d of them to %s"] = "%d de ellos a %s"
 L["Riders looking"] = "Pasajeros buscando"
 L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."] = "Jugadores de Wuber que pidieron un conductor en los últimos 10 minutos, cada uno contado una vez. Wuber no sabe dónde están los pasajeros: una zona solo aparece cuando un pasajero te pidió una invocación a un lugar de ella."
 
+-- [2.6.5 05a] TODO: translate (05t)
+-- L["Open my shift"] = "Open my shift"
+
 -- UI/Driver/Sheets.lua
 L["One open driver asks %s now"] = "Un conductor abierto pide %s ahora"
 L["Open drivers now: lowest %s, middle %s, highest %s"] = "Conductores abiertos: mín. %s, medio %s, máx. %s"

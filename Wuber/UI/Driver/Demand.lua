@@ -1,12 +1,14 @@
 -- Module: UI.Driver.Demand
 -- Purpose: what riders want (bounties) on the driver's console: the "3 riders want Gadgetzan" line
 --   (folded, above the riders), the "Wanted nearby" card (unfolded, on the left) and its sheet with "Serve it";
---   (2.6.0) the busy-zone hint, "5 riders looking for a ride" and under it "3 of them to Orgrimmar" (Net.BusyZones).
+--   (2.6.0) the busy-zone hint, "5 riders looking for a ride" and under it "3 of them to Orgrimmar" (Net.BusyZones);
+--   (2.6.5) one quiet toast for a closed Warlock with a full crew in group when 2+ riders want a place
+--   ("2 riders want Gadgetzan  [Open my shift]", capped at once per place per hour and 3 per hour total, saved across /reload).
 -- API: D.screens.demand, D.DemandCard
--- Internals: List, Range, Here, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy
+-- Internals: List, Range, Here, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy, maybeCrewWishToast
 -- Uses: UI.Driver.Screens
--- Later: Net.BusyZones (W.BusyZones.Summary, run time)
--- Events: listens (none: the console redraws once a second); fires (none)
+-- Later: Net.BusyZones (W.BusyZones.Summary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time)
+-- Events: listens BOUNTY; fires (none)
 -- Standalone: no
 -- Test: tests/ui/driver/demand_test.lua
 -- From: new in Wuber 2.3.0
@@ -18,13 +20,16 @@
 -- while the Driving setting "Show what riders want" (opts.watchBounty) is on. A bounty is a wish,
 -- not a payment: nothing here moves gold. "Serve it" opens the price and place sheet with that
 -- place chosen, only when the driver stands there (else its tip says "Go there to serve them").
+-- Closed-crew wish toast caps (local UI only, nothing is sent): once per place per hour (WISH_HOUR = 3600)
+-- and at most three notes per hour total (WISH_MAX_HOUR = 3), saved with time() in W.db.drive.wishToast;
+-- never while open, short of crew in group, in combat or in an instance, and off when opts.watchBounty is off.
 -- Nothing is made until there is something to show (an idle console keeps its 2.2 widgets).
 
 local _, W = ...
 local Mod = W.Module("UI.Driver.Demand", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local PAD, INNER = ScreensMod.PAD, ScreensMod.INNER
-local call, dr, money = ScreensMod.call, ScreensMod.dr, ScreensMod.money
+local call, dr, inCombat, money = ScreensMod.call, ScreensMod.dr, ScreensMod.inCombat, ScreensMod.money
 local opts, safeScript, setShown = ScreensMod.opts, ScreensMod.safeScript, ScreensMod.setShown
 local st = ScreensMod.st
 local T = W.Theme
@@ -411,6 +416,104 @@ local function hideBusy(v)
 	if v and v.busy then v.busy:Hide() end
 end
 
+---------------------------------------------------------------------------
+-- (2.6.5) Closed-crew wish note: for a Warlock online with a full crew in group (265-D14), not open, not in
+-- combat or an instance, when BOUNTY "demand" fires and a place has 2+ riders: "2 riders want Gadgetzan  [Open my shift]"
+---------------------------------------------------------------------------
+
+local WISH_HOUR = 3600
+local WISH_MAX_HOUR = 3
+
+local function wishStamp()
+	return N(call(time))
+end
+
+local function openFromWishToast()
+	if inCombat() and dr("IsOpen") ~= true then
+		local K = D.kit or {}
+		if (K.RaidMode and K.RaidMode()) or dr("Mode") == "raid" then
+			ScreensMod.toast(W.L["Starting works after the fight"], "warn")
+		else
+			ScreensMod.toast(W.L["Opening works after the fight"], "warn")
+		end
+		return false
+	end
+	if dr("IsOpen") == true then return true end
+	if type(D.SetOnline) ~= "function" then error("D.SetOnline missing") end
+	return D.SetOnline(true)
+end
+
+local function showDriveConsole()
+	local UI = W.UI
+	if not UI then return end
+	if type(UI.Toggle) ~= "function" then error("UI.Toggle missing") end
+	if type(UI.ShowDrive) ~= "function" then error("UI.ShowDrive missing") end
+	UI.Toggle(true)
+	UI.ShowDrive("console")
+end
+
+local function maybeCrewWishToast()
+	if opts().watchBounty == false then return false end
+	if dr("IsOpen") == true then return false end
+	if not DR.on or dr("Mode") ~= "sell" or dr("CrewShort") ~= false then return false end
+	if dr("IsWarlock") ~= true or dr("IsCaptain") == false then return false end
+	if dr("Lock") or W.provider then return false end
+	if inCombat() then return false end
+	if type(W.InInstance) ~= "function" then error("W.InInstance missing") end
+	if W.InInstance() == true then return false end
+	local UI = W.UI
+	if not (type(UI) == "table" and type(UI.Toast) == "function") then return false end
+	if type(UI.MayOpen) ~= "function" then error("UI.MayOpen missing") end
+	if UI.MayOpen("toast") ~= true then return false end
+	local t = wishStamp()
+	local db = W.db
+	if not t or type(db) ~= "table" then return false end
+	if type(db.drive) ~= "table" then
+		if type(DR.InitDB) ~= "function" then error("DR.InitDB missing") end
+		DR.InitDB()
+	end
+	local d = db.drive
+	if type(d) ~= "table" then return false end
+	local wt = type(d.wishToast) == "table" and d.wishToast or {}
+	local rawAt = type(wt.at) == "table" and wt.at or {}
+	local rawByPlace = type(wt.byPlace) == "table" and wt.byPlace or {}
+	local keptAt = {}
+	for _, ts in ipairs(rawAt) do
+		if type(ts) == "number" and t - ts < WISH_HOUR and ts <= t + 60 then
+			keptAt[#keptAt + 1] = ts
+		end
+	end
+	if #keptAt >= WISH_MAX_HOUR then return false end
+	local keptByPlace = {}
+	for pk, ts in pairs(rawByPlace) do
+		if type(pk) == "string" and type(ts) == "number" and t - ts < WISH_HOUR and ts <= t + 60 then
+			keptByPlace[pk] = ts
+		end
+	end
+	local list = List(MAX_PLACES)
+	local pick
+	for _, e in ipairs(list) do
+		local pk = e.place:lower()
+		if e.riders >= 2 and not keptByPlace[pk] then
+			pick = e
+			break
+		end
+	end
+	if not pick then return false end
+	local text = W.Plural(pick.riders, "%d rider wants %s", "%d riders want %s", W.PlaceLabel(pick.place))
+	local shown = UI.Toast(text, "ask", showDriveConsole, nil, { label = W.L["Open my shift"], tip = W.L["Start taking riders: Wuber shows you on riders' maps, answers whispers and invites people who ask."], fn = openFromWishToast })
+	if not shown then return false end
+	if type(shown) == "table" then T.Tip(shown, "Wuber", W.L["Click to open Wuber."]) end
+	keptAt[#keptAt + 1] = t
+	keptByPlace[pick.place:lower()] = t
+	d.wishToast = { at = keptAt, byPlace = keptByPlace }
+	return true
+end
+
+W.Listen("BOUNTY", function(kind)
+	if kind == "demand" then maybeCrewWishToast() end
+end)
+
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.List = List
 Mod.Range = Range
@@ -422,3 +525,4 @@ Mod.Busy = Busy
 Mod.busyText = busyText
 Mod.drawBusy = drawBusy
 Mod.hideBusy = hideBusy
+Mod.maybeCrewWishToast = maybeCrewWishToast
