@@ -122,8 +122,8 @@ test("rings codes: a code item is 3 to 11 bytes, round trips, and refuses what a
 		end
 	end
 	eq(n, 3 * 2 * 6 * 5 * 4, "every combination came back")
-	local g, glen = RL.unpackCode("ab7", 1)
-	eq(g and g.state, "g", "a gone item") eq(glen, 3, "three bytes") eq(g and g.price, nil, "no price")
+	local g, gsize = RL.unpackCode("ab7", 1)
+	eq(g and g.state, "g", "a gone item") eq(gsize, 3, "three bytes") eq(g and g.price, nil, "no price")
 	local second, slen = RL.unpackCode("=ab100Acd6", 8)
 	eq(second and second.code, "cd", "an item is read where it starts") eq(slen, 3, "and says how long it is")
 	-- nothing is trusted
