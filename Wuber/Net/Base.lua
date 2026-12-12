@@ -966,7 +966,7 @@ function W.CheckChannel(tryJoin)
 	return false
 end
 
--- A join the game answers with NOT_ALLOWED_IN_CHANNEL instead of YOU_CHANGED (Lab L5.notice, 9-11 Dec 2026: 14 such
+-- A join the game answers with NOT_ALLOWED_IN_CHANNEL instead of YOU_CHANGED (real sessions, 9-11 Dec 2026: 14 such
 -- logins on four accounts, every one of them then "isolated" in the find log; never one that got YOU_CHANGED): the
 -- channel is in the list, so we look joined, but nothing we send there arrives and nothing comes in. Only leaving and
 -- joining again mends it; the rider's silence check (Net.Discovery maybeRejoin) did that only 75 s after its first
