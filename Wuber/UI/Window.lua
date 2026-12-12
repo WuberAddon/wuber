@@ -111,6 +111,18 @@ local function fitScale()
 	return s
 end
 
+-- (2.6.5) Small game windows: with no size chosen, the whole phone (at its Normal height) takes at most 36% of the
+-- screen's width and 78% of its height on a short screen (1280x720 or 1366x768 at UI scale 1), a share that grows to
+-- the whole screen on a tall one (T.ScreenShare), so big screens keep 1.15. Never under PHONE_MIN (its smallest
+-- texts stay readable), unless the screen itself is smaller still (fitScale). The Window size slider wins over this.
+local PHONE_SHARE_SHORT, PHONE_SHARE_TALL, PHONE_MIN = { 0.36, 0.78 }, { 1, 1 }, 0.8
+local function shareScale()
+	local T = W.Theme
+	local s = T and T.ScreenShare and T.ScreenShare(PHONE_W, KitMod.WIN_H + KitMod.PhoneH() - KitMod.WinH(), PHONE_SHARE_SHORT, PHONE_SHARE_TALL)
+	if not s then return 2 end
+	return math.max(PHONE_MIN, s)
+end
+
 local TALL_H = 820
 local TALL_MIN = KitMod.WIN_H + 40 -- at least +40px taller than Normal, else treat as no room
 
@@ -125,7 +137,7 @@ local function baseScale()
 	local db = W.db or {}
 	local saved = N(db.scale)
 	if saved then return clamp(math.min(clamp(saved, 0.4, 2), s), 0.4, 2) end
-	return clamp(math.min(UI.DEFAULT_SCALE, s), 0.5, UI.DEFAULT_SCALE)
+	return clamp(math.min(UI.DEFAULT_SCALE, s, shareScale()), 0.5, UI.DEFAULT_SCALE)
 end
 
 -- Pure height computation: Normal (600) or Tall (up to 820, capped by screen height / scale - chrome).
@@ -167,7 +179,7 @@ local function wantedScale()
 	local db = W.db or {}
 	local s = N(db.scale)
 	if s then return clamp(math.min(clamp(s, 0.4, 2), fitScale()), 0.4, 2) end
-	return clamp(math.min(UI.DEFAULT_SCALE, fitScale()), 0.5, UI.DEFAULT_SCALE)
+	return clamp(math.min(UI.DEFAULT_SCALE, fitScale(), shareScale()), 0.5, UI.DEFAULT_SCALE)
 end
 UI.WantedScale = wantedScale
 
