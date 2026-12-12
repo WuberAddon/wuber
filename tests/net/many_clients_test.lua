@@ -443,12 +443,26 @@ test("swarm tool: --help prints the options and it refuses to write a result fil
 end)
 
 test("swarm liars: a share of the drivers answer list questions with lies; with rings and lists the clients take them for fakes and the metrics say how many", function()
-	local Swarm, M, scn = smallRun(3, { players = 80, minutes = 8, warm = 3, founder = false, rings = "lists", driverShare = 0.1, liarShare = 0.3 })
+	-- the metric is proved with the second opinion of 2.6.4 (asked 20 to 30 s after the home's first list): a lying home's rows
+	-- are then still in the riders' lists when they are sampled at 90 s, so there is something to count
+	local function oldSecond(_, c)
+		local RR = c.W and c.W.modules and c.W.modules["Net.RingRider"] and c.W.Mod("Net.RingRider")
+		if RR and type(RR.K) == "table" and RR.K.SECOND_FAR ~= nil then RR.K.SECOND_FAR = false end
+	end
+	local Swarm, M, scn = smallRun(3, { players = 80, minutes = 8, warm = 3, founder = false, rings = "lists", driverShare = 0.1, liarShare = 0.3, setup = oldSecond })
 	eq(#scn.w.errors, 0, "no Lua errors")
 	ok(M.liars.started >= 1, "a liar opened (" .. M.liars.started .. ")")
 	ok(M.fakeRows > 0, "the lists hold rows for names that never drove: " .. M.fakeRows)
 	ok(M.liars.liarsDistrusted >= 1, "somebody took a liar for one")
 	eq(M.liars.honestDistrusted, 0, "no honest driver was taken for one")
+	-- as shipped (2.6.5: a rider of every place asks her second opinion 2 to 5 s after the home's first list): the same liars,
+	-- taken for liars as well, and no more of their rows in the lists at 90 s than with the old timing
+	local _, N, scn2 = smallRun(3, { players = 80, minutes = 8, warm = 3, founder = false, rings = "lists", driverShare = 0.1, liarShare = 0.3 })
+	eq(#scn2.w.errors, 0, "as shipped: no Lua errors")
+	ok(N.liars.started >= 1, "as shipped: a liar opened (" .. N.liars.started .. ")")
+	ok(N.fakeRows <= M.fakeRows, "as shipped: no more rows for names that never drove than with the old timing: " .. N.fakeRows .. " against " .. M.fakeRows)
+	ok(N.liars.liarsDistrusted >= 1, "as shipped: somebody took a liar for one")
+	eq(N.liars.honestDistrusted, 0, "as shipped: no honest driver was taken for one")
 	local _, clean = smallRun(3, { players = 80, minutes = 8, warm = 3, founder = false, rings = "lists", driverShare = 0.1 })
 	eq(clean.fakeRows, 0, "without liars no fake rows")
 	eq(clean.liars.started, 0, "and none started")
