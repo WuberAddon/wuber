@@ -120,8 +120,10 @@
 --     who opens her window again and still has her table gets her first list as codes, not names.
 --   A table holds at most K.TAB_MAX drivers: past it the lighthouse empties hers and the rider ends her token.
 --   Changes for a rider who reads I and has been subscribed for K.HOLD_AFTER s wait up to K.PUSH_HOLD s for more changes (or
---     until K.PUSH_FULL are owed), so one whisper carries what several would; in her first K.HOLD_AFTER s nothing waits; a driver who closed or left waits only K.GONE_HOLD s (and takes the waiting changes with
---     her). Riders who read M or Z get every change as before.
+--     until K.PUSH_FULL are owed), so one whisper carries what several would; in her first K.HOLD_AFTER s nothing waits. A
+--     driver she does not hold from this lighthouse (newly open, or back) waits only K.NEW_HOLD s (0: she is told at once
+--     and takes the waiting changes with her); a driver who closed or left waits K.GONE_HOLD s. Riders who read M or Z get
+--     every change as before.
 --   Trust is unchanged: an item is read into the row an M would have carried (the name from the table, then state, price,
 --     age, mark, place) and goes down the same road (Net.RingRider.heardM, Net.RingTrust). A gone item carries no age: no
 --     reader of a g row uses it. K.CODES_ON = false switches all of it off (no field 8, no I sent, an I received is ignored).
@@ -168,7 +170,8 @@ local K = {
 	HOLD_AFTER = 90,      -- a subscription this old is settled: only then do changes wait (a rider who has just opened her window gets every change at once, as before)
 	PUSH_HOLD = 20,       -- changes for a settled rider who reads I wait this long for more changes ...
 	PUSH_FULL = 8,        -- ... or until this many are owed
-	GONE_HOLD = 0,        -- ... and a driver who closed or left waits only this long
+	GONE_HOLD = 20,       -- ... a driver who closed or left waits this long (as a change does)
+	NEW_HOLD = 0,         -- ... and a driver she does not hold from me yet waits only this long: a newly open driver is told at once
 }
 Mod.K = K
 
@@ -1205,22 +1208,31 @@ function C.sent(sub, took, refs)
 	if C.count(sub.tab) > K.TAB_MAX then sub.tab = {} end -- (mine may be emptied at any time; she ends her token at the same size)
 end
 
--- Are her owed changes sent now? A rider who reads the code list gets them together: they wait up to K.PUSH_HOLD s for more
--- (or until K.PUSH_FULL are owed), so one whisper carries what several would. Everybody else: at once, as in 2.6.4.
+-- Are her owed changes sent now? A rider who reads the code list and has been subscribed a while gets them together: they
+-- wait up to K.PUSH_HOLD s for more (or until K.PUSH_FULL are owed), so one whisper carries what several would. A driver she
+-- does not hold from me (new, or back after she left) waits only K.NEW_HOLD s and takes the waiting changes with her.
+-- Everybody else: at once, as in 2.6.4.
 function C.due(sub, t)
 	if not (sub.sync and K.CODES_ON == true and K.PUSH_HOLD > 0) or t - (sub.since or t) < K.HOLD_AFTER then return true end
-	if not sub.owedSince then
-		sub.owedSince = t
-		S.stats.held = S.stats.held + 1
-	end
+	local first = not sub.owedSince
+	if first then sub.owedSince = t end
 	local waited = t - sub.owedSince
-	if waited >= K.PUSH_HOLD then return true end
-	local n = 0
-	for _, e in pairs(sub.owed) do
-		n = n + 1
-		if e.gone and waited >= K.GONE_HOLD then return true end
+	local due = waited >= K.PUSH_HOLD
+	if not due then
+		local n = 0
+		for key, e in pairs(sub.owed) do
+			n = n + 1
+			local h = sub.held[key]
+			if e.gone then
+				due = due or waited >= K.GONE_HOLD
+			elseif (not h or h.gone) and (sub.place == "" or same(e.place, sub.place)) then
+				due = due or waited >= K.NEW_HOLD
+			end
+		end
+		due = due or n >= K.PUSH_FULL
 	end
-	return n >= K.PUSH_FULL
+	if first and not due then S.stats.held = S.stats.held + 1 end
+	return due
 end
 
 -- The outbox refused an I that was built for her: its number was never sent, and my table holds what it said. The number is

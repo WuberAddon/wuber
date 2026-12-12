@@ -555,7 +555,7 @@ local function served(seed, n)
 	return w, c, RL
 end
 
-test("rings codes lighthouse: changes wait and go together as codes in one whisper; a driver who closed does not wait", function()
+test("rings codes lighthouse: changes wait and go together as codes in one whisper; a newly open driver does not wait, a driver who closed does", function()
 	local w, c, RL = served(SEED + 2)
 	RL.K.HOLD_AFTER = 0 -- (as for a rider who has been subscribed a while: the next test has the first 90 s)
 	ask(w, c, MIDR, "", "l", "", NEW) -- a rider who reads Z beside her
@@ -584,17 +584,40 @@ test("rings codes lighthouse: changes wait and go together as codes in one whisp
 	end
 	ok(not last.text:find("Test", 1, true), "no name in it: " .. last.text) ok(#last.text <= 60, "three changes in " .. #last.text .. " bytes")
 	ok(RL.stats().codes.held >= 1, "the lighthouse counts the batch it held")
-	-- a driver closes while another change waits: both go at once
+	-- a driver opens while another change waits: both go at once (a rider is never kept waiting for a driver she could book)
+	eq(RL.K.NEW_HOLD, 0, "a newly open driver waits for nothing") eq(RL.K.GONE_HOLD, 20, "a driver who closed waits as a change does")
 	local n1 = #is
 	member(w, c, dname(4), 9400) w:advance(2)
-	w:inject(dname(5), "X~1", "WHISPER", c)
+	member(w, c, "Newly Open", 7700)
 	w:advance(4)
 	is = iTo(w, c, NEWR)
-	eq(#is, n1 + 1, "the closing went within seconds, in one whisper")
+	eq(#is, n1 + 1, "the new driver went within seconds, in one whisper")
 	local got = {}
 	for _, r in ipairs(is[#is].m.rows) do got[r.key] = r end
-	eq(got[c.W.Key(dname(5))] and got[c.W.Key(dname(5))].state, "g", "the driver who closed is told as gone")
+	local fresh = got[c.W.Key("Newly Open")]
+	eq(fresh and fresh.state, "o", "the new driver is told as open") eq(fresh and fresh.price, 7700, "with her price") eq(fresh and fresh.code, nil, "by name")
 	eq(got[c.W.Key(dname(4))] and got[c.W.Key(dname(4))].price, 9400, "and the waiting change went with her")
+	-- a driver closes: her row waits like a change, then goes as a three-byte item
+	local n2 = #is
+	w:inject(dname(5), "X~1", "WHISPER", c)
+	w:advance(8)
+	eq(#iTo(w, c, NEWR), n2, "eight seconds on, the closing still waits")
+	w:advance(16)
+	is = iTo(w, c, NEWR)
+	eq(#is, n2 + 1, "then it goes")
+	got = {}
+	for _, r in ipairs(is[#is].m.rows) do got[r.key] = r end
+	eq(got[c.W.Key(dname(5))] and got[c.W.Key(dname(5))].state, "g", "the driver who closed is told as gone")
+	ok(got[c.W.Key(dname(5))] and got[c.W.Key(dname(5))].code, "by her code")
+	-- she opens again: back at once, and by code (she never left the table)
+	local n3 = #is
+	member(w, c, dname(5), 6500)
+	w:advance(4)
+	is = iTo(w, c, NEWR)
+	eq(#is, n3 + 1, "a driver who opens again is told within seconds")
+	got = {}
+	for _, r in ipairs(is[#is].m.rows) do got[r.key] = r end
+	eq(got[c.W.Key(dname(5))] and got[c.W.Key(dname(5))].state, "o", "open again") ok(got[c.W.Key(dname(5))] and got[c.W.Key(dname(5))].code, "by code, not by name")
 	ok(RL.stats().codes.items >= 5, "code items sent: " .. RL.stats().codes.items)
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
