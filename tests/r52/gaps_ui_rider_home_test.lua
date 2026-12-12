@@ -513,7 +513,7 @@ test("ui.rider.home: Ping drivers: failures toast their reason, a wait says how 
 	W.Ping = function() return false, "offline" end
 	e.ping:Click()
 	w:advance(1)
-	eq(got[#got][1], "Can't reach the network right now", "offline") -- Home.lua:642
+	eq(got[#got][1], "Can't send right now", "offline") -- Home.lua:642
 	eq(got[#got][2], "warn", "a warning")
 	W.OnNetwork, W.net.cantSend = realOn, realCant
 	W.Ping = function() return false, nil end

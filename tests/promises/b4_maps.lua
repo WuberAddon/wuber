@@ -479,7 +479,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4maps.here_offline_chip_shows",
 		area = "Maps",
-		text = "When Wuber is offline from its network, Home's map shows the 'Network offline' chip.",
+		text = "When Wuber cannot send, Home's map shows the 'Can't send' chip.",
 		source = "Wuber/UI/Rider/HomeMap.lua:106-108,431",
 		kind = "scenario",
 		needs = { net = "none" },
@@ -490,7 +490,7 @@ return function(Hunt)
 			local K = ctx:mod("UI.Kit")
 			if K and type(K.onNetwork) == "function" and K.onNetwork() then ctx:na("already on the network") end
 			if not (m.net and ctx:visible(m.net)) then
-				ctx:fail("Wuber is offline from its network, and Home's map does not show the 'Network offline' chip.", onScreen(ctx))
+				ctx:fail("Wuber is offline from its network, and Home's map does not show the 'Can't send' chip.", onScreen(ctx))
 			end
 		end,
 	}

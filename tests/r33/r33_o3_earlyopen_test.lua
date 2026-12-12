@@ -2,10 +2,10 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 -- Round 33 (HUNT-52): opening Wuber in the first seconds after login, while the network join is still pending,
--- must not say "Can't reach the Wuber network". 2.6.5: a join that keeps failing no longer says so either (whispers still
+-- must not say "Wuber can't send messages". 2.6.5: a join that keeps failing no longer says so either (whispers still
 -- carry the network: tests/net/network_means_whisper_265_test.lua); only an account that can't send addon messages does.
 
-local LINE = "Can't reach the Wuber network"
+local LINE = "Wuber can't send messages right now"
 
 local function has(r)
 	for _, s in ipairs(r:visibleTexts()) do

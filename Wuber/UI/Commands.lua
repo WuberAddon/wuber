@@ -119,7 +119,7 @@ local function drive(arg)
 		say(W.L["Driver mode isn't loaded, so riders can't see you yet."])
 	elseif on then
 		say(W.Lf("You're online as a driver at %s.", W.Money(c.price)))
-		if not W.Mod("UI.Kit").onNetwork() then say(W.L["You're not on the Wuber network yet, so riders can't see you unless your community is joined."]) end
+		if not W.Mod("UI.Kit").onNetwork() then say(W.L["Wuber can't send messages right now, so riders may not see you. Your adverts in chat still work."]) end
 	else
 		say(W.L["You're offline."])
 	end
@@ -200,7 +200,7 @@ local function ping()
 		say(W.L["Drivers have been asked to check in."])
 	elseif why == "offline" then
 		-- (a channel given up still reaches drivers by whisper: nobody known to ask is not "off the network")
-		W.Print(W.Mod("UI.Kit").onNetwork() and W.L["Can't ping right now"] or W.L["You're not on the Wuber network yet."])
+		W.Print(W.Mod("UI.Kit").onNetwork() and W.L["Can't ping right now"] or W.L["Wuber can't send messages right now."])
 	else
 		say(W.Lf("Wait %s s before asking again.", tostring(why)))
 	end
@@ -558,7 +558,7 @@ function W.SelfTest()
 		{ "ChatFrame_AddMessageEventFilter", has(ChatFrame_AddMessageEventFilter)
 			or (type(ChatFrameUtil) == "table" and has(ChatFrameUtil.AddMessageEventFilter)) },
 	})
-	add(W.L["Network channel joined"], W.OnNetwork(), { W.L["not joined yet (or 10 channels already)"] })
+	add(W.L["Wuber channel (optional)"], W.OnNetwork(), {})
 	group(W.L["Invites and groups"], {
 		{ "InviteUnit", (type(C_PartyInfo) == "table" and has(C_PartyInfo.InviteUnit)) or has(InviteUnit) },
 		{ "AcceptGroup", has(AcceptGroup) },

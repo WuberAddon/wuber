@@ -18,7 +18,7 @@ test("quick words 1 (C5): network offline message tells player what to do", func
 	r:slash("/wuber")
 	w:advance(30)
 	r.W.UI.Refresh(true)
-	ok(hasVisible(r, "Can't reach the Wuber network. Leave a chat channel, then type /reload."), "offline line tells player what to do")
+	ok(hasVisible(r, "Wuber can't send messages right now. It keeps trying; drivers' adverts in chat still show."), "offline line tells player what to do")
 	T.clean(w)
 end)
 

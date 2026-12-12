@@ -218,7 +218,7 @@ function UI.SignalBars()
 end
 
 local SIGNAL_TIP = W.LWords(function() return {
-	[0] = W.L["Not on Wuber's network yet: it joins by itself in a moment."],
+	[0] = W.L["Wuber can't send messages yet. It keeps trying by itself."],
 	[2] = W.L["On Wuber's network. No drivers heard yet."],
 	[3] = W.L["On Wuber's network and hearing it. No drivers online right now."],
 	[4] = W.L["On Wuber's network with drivers online. Full bars."],
