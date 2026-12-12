@@ -32,7 +32,7 @@
 -- neither is a "confirm" round (names a peer passed on in a K).
 --
 -- Section B, the hooks it adds (one line each, all "-- rings"):
---   3. Net.Discovery, first line of the round's consider step:  Mod.skip(e, scope, force)  -> true: this driver is not asked
+--   3. Net.Discovery, first line of the round's consider step:  Mod.skip(e, scope, force, list)  -> true: this driver is not asked
 --      by the open-window round, because the rider has one lighthouse (favourites, names to confirm and older-version drivers
 --      are still asked).
 --   4. Net.Beacons tickBeacon:  Mod.tick()  -> the one-second clock of section B.
@@ -348,6 +348,19 @@ end
 -- Is this client an open driver (a beacon of its own)? Then hearsay has no place here.
 local function amOpen()
 	return W.BeaconFor ~= nil and W.BeaconFor(nil) ~= nil
+end
+
+-- "Am I an open driver?" for one whisper round (round: the round's own list, a new table each round): asked when the
+-- round first needs it, and once. A round asks Mod.skip about every driver it knows, and each answer builds the whole beacon.
+local openAsked = setmetatable({}, { __mode = "k" }) -- [round] = the answer
+local function amOpenIn(round)
+	if type(round) ~= "table" then return amOpen() end
+	local v = openAsked[round]
+	if v == nil then
+		v = amOpen()
+		openAsked[round] = v
+	end
+	return v
 end
 
 local function active()
@@ -1342,7 +1355,9 @@ end
 -- True: this driver is not asked by this round. With a home, an open-window round asks only favourites, names waiting to be
 -- confirmed and older-version drivers (each at most once per OLD_GAP); everybody else is the lighthouse's business. Forced
 -- rounds ("Ping drivers") and the closed window's rounds are as in section A.
-function Mod.skip(e, scope, force)
+-- round: the round's own list (see amOpenIn); without it "am I an open driver?" is asked every time, as before.
+function Mod.skip(e, scope, force, round)
+	local function amOpen() return amOpenIn(round) end
 	if S.openRoundAt == base().now() and scope == "full" and not force then return not (e.fav or e.seen) end
 	local own = not force or S.autoAt == base().now() -- (the silent-channel round is the client's own; "Ping drivers" is a press)
 	if Mod.on() and own and not amOpen() and not uiShown() and (scope ~= "full" or force or S.loginRound == base().now()) then
