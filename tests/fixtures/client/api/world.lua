@@ -109,7 +109,7 @@ return {
 		game = "nameplate_clickthrough: verify nameplate overlay passes motion through",
 	},
 
-	-- C_* Namespace calls (35)
+	-- C_* Namespace calls (36)
 	{
 		name = "C_AddOns.DisableAddOn",
 		calls = 2,

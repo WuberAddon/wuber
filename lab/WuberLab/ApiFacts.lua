@@ -668,6 +668,17 @@ local CHECKS = {
 		end,
 	},
 	{
+		id = "test_build_marker: install a test build and check that it sends the version with -dev after it",
+		title = "C_AddOns.GetAddOnMetadata",
+		run = function()
+			local r, err = ask(tfn("C_AddOns", "GetAddOnMetadata"), "Wuber", "X-Wuber-Test-Build")
+			local s = r and shape(r[1]) or err
+			local marked = r ~= nil and not secret(r[1]) and r[1] == "1"
+			return ("C_AddOns.GetAddOnMetadata(Wuber, X-Wuber-Test-Build)=%s, marked=%s"):format(s, tostring(marked)),
+				{ shape = s, marked = marked }
+		end,
+	},
+	{
 		id = "bug_report_addons: open bug report and check loaded addon count",
 		title = "C_AddOns.GetNumAddOns",
 		run = function()
