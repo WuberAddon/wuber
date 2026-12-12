@@ -3302,7 +3302,12 @@ function World:joinChannel(client, name)
 	for _, c in ipairs(p.channels) do used[c.index] = true end
 	local index = 1
 	while used[index] do index = index + 1 end
-	local entry = { index = index, name = name, pending = true }
+	-- (Lab L5.notice, 9-11 Dec 2026) the game can answer a join with NOT_ALLOWED_IN_CHANNEL instead of YOU_CHANGED: the
+	-- channel is in the list as usual, but deaf (nothing sent there arrives, nothing comes in) until it is left and joined
+	-- again. client.refuseJoins = n: its next n joins go so.
+	local refused = (client.refuseJoins or 0) > 0
+	if refused then client.refuseJoins = client.refuseJoins - 1 end
+	local entry = { index = index, name = name, pending = true, deaf = refused or nil }
 	table.insert(p.channels, entry)
 	table.sort(p.channels, function(a, b) return a.index < b.index end)
 	self:after(self.joinDelay, function()
@@ -3310,6 +3315,12 @@ function World:joinChannel(client, name)
 		for _, c in ipairs(p.channels) do if c == entry then still = true end end
 		if not still then return end -- left again before the join finished
 		entry.pending = nil
+		if entry.deaf then
+			client.refusedJoins = (client.refusedJoins or 0) + 1
+			client:fire("CHAT_MSG_CHANNEL_NOTICE", "NOT_ALLOWED_IN_CHANNEL", "", "", index .. ". " .. name, "", "", 0, index, name)
+			client:fire("CHANNEL_UI_UPDATE")
+			return
+		end
 		local ch = self.channels[name:lower()]
 		local created = false
 		if not ch then
@@ -3680,6 +3691,9 @@ function World:sendAddon(client, prefix, text, chatType, target)
 		local index = tonumber(target)
 		local cname = entry.channel
 		self:after(self.latency, function()
+			for _, ch in ipairs(p.channels) do -- (a refused join: nothing sent there arrives)
+				if ch.deaf and ch.name:lower() == tostring(cname):lower() then return end
+			end
 			for _, c in ipairs(w:channelMembers(cname)) do
 				if c.alive and c.prefixes[prefix] and w:sameCopy(client, c, cname) then
 					local local_ = nil

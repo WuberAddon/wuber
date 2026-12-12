@@ -926,3 +926,7 @@ drawn	Issue coupon
 drawn	Marks this summon paid at no charge
 drawn	One complimentary future summon
 drawn	Redeem coupon
+drawn	Normal
+drawn	Tall
+drawn	Taller lists show more rows.
+drawn	Window height

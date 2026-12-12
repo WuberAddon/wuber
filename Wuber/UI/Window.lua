@@ -3,7 +3,7 @@
 --   routing (wantedScreen, goTo), buildWindow, UI.Refresh/RefreshNow, UI.Toggle/Show/IsShown/SetSearch,
 --   start-up listeners and the login build. the default place keeps the handset off the chat frame
 --   and the action bars (UI.ClearOfHud, UI.Toasts, at run time); a saved place (W.db.pos) is never moved.
--- API: UI.WantedScale, UI.ApplyScale, UI.MigrateScale, UI.Raise, UI.AddTab, UI.GetTab, UI.SelectTab,
+-- API: UI.WantedScale, UI.ApplyScale, UI.MigrateScale, UI.WantedHeight, UI.ApplyHeight, UI.Raise, UI.AddTab, UI.GetTab, UI.SelectTab,
 --   UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown,
 --   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
 --   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove
@@ -98,14 +98,68 @@ local screens = {}
 ui.screens = screens
 local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, sorry = 5 }
 
+local function screenSize()
+	return N(UIParent:GetHeight()) or 0, N(UIParent:GetWidth()) or 0
+end
+
 -- The scale the whole phone fits the screen at (a little room to spare).
 local function fitScale()
-	local h, w = N(UIParent:GetHeight()) or 0, N(UIParent:GetWidth()) or 0
+	local h, w = screenSize()
 	local s = 2
 	if h > 0 then s = math.min(s, (h - 8) / KitMod.PhoneH()) end
 	if w > 0 then s = math.min(s, (w - 8) / PHONE_W) end
 	return s
 end
+
+local TALL_H = 820
+local TALL_MIN = KitMod.WIN_H + 40 -- at least +40px taller than Normal, else treat as no room
+
+local function phoneChrome() return KitMod.PhoneH() - KitMod.WinH() end
+
+-- Scale fitted to the screen at Normal height (so Tall never shrinks the player's scale).
+local function baseScale()
+	local h, w = screenSize()
+	local s = 2
+	if h > 0 then s = math.min(s, (h - 8) / (KitMod.WIN_H + phoneChrome())) end
+	if w > 0 then s = math.min(s, (w - 8) / PHONE_W) end
+	local db = W.db or {}
+	local saved = N(db.scale)
+	if saved then return clamp(math.min(clamp(saved, 0.4, 2), s), 0.4, 2) end
+	return clamp(math.min(UI.DEFAULT_SCALE, s), 0.5, UI.DEFAULT_SCALE)
+end
+
+-- Pure height computation: Normal (600) or Tall (up to 820, capped by screen height / scale - chrome).
+-- Returns height, fellBack (true when Tall was requested but there is not enough room).
+local function wantedHeight(choice, screenH, scale)
+	local mode = choice
+	if mode == nil then mode = W.db and W.db.winHeight end
+	if mode ~= "tall" then return KitMod.WIN_H, false end
+	local sh = N(screenH)
+	if not sh then sh = screenSize() end
+	local sc = N(scale)
+	if not sc or sc <= 0 then sc = baseScale() end
+	if sh <= 0 or sc <= 0 then return KitMod.WIN_H, true end
+	local avail = math.floor((sh - 8) / sc - phoneChrome())
+	if avail < TALL_MIN then return KitMod.WIN_H, true end
+	return math.min(TALL_H, avail), false
+end
+UI.WantedHeight = wantedHeight
+
+-- Applies saved window height out of combat; defers until combat ends if in combat.
+local function applyHeight(fromUser)
+	local win = ui.win
+	if not win then return false end
+	if KitMod.inCombat() then
+		ui.heightPending = fromUser and "user" or (ui.heightPending or true)
+		if fromUser and UI.Toast then UI.Toast(W.L["Window height changes after combat"], "info") end
+		return false
+	end
+	ui.heightPending = nil
+	local h, fellBack = wantedHeight()
+	if fromUser and fellBack and UI.Toast then UI.Toast(W.L["Not enough room for Tall."], "info") end
+	return KitMod.SetWinH(h)
+end
+UI.ApplyHeight = applyHeight
 
 -- The window's scale: the saved one (the Window size slider), else the default (1.15),
 -- either way no bigger than the screen holds.
@@ -1118,6 +1172,7 @@ function UI.Toggle(show, from)
 		if win:IsShown() and not ui.closing then return end
 
 		ui.closing = false
+		if (ui.heightPending or (W.db and W.db.winHeight == "tall")) and not KitMod.inCombat() then W.Safe("height", applyHeight) end
 		applyScale()
 		placeWindow()
 		raise()
@@ -1288,13 +1343,32 @@ W.Listen("SETTINGS", function(key)
 		setShown(ui.minimap, not W.db.minimapHidden)
 		MinimapMod.placeMinimap(ui.minimap)
 	end
+	if ui.win and (key == "winHeight" or key == "scale") then W.Safe("height", applyHeight, key == "winHeight") end
 	if ui.win and ui.win:IsShown() then applyScale() end
 end)
 -- the game window or the UI scale changed while Wuber is up: the size it fits the screen at is worked out again
-W.On("DISPLAY_SIZE_CHANGED", function() if ui.win and ui.win:IsShown() and not KitMod.inCombat() then W.Safe("scale", applyScale) end end)
-W.On("UI_SCALE_CHANGED", function() if ui.win and ui.win:IsShown() and not KitMod.inCombat() then W.Safe("scale", applyScale) end end)
+W.On("DISPLAY_SIZE_CHANGED", function()
+	if ui.win and ui.win:IsShown() and not KitMod.inCombat() then
+		if ui.heightPending or (W.db and W.db.winHeight == "tall") then W.Safe("height", applyHeight) end
+		W.Safe("scale", applyScale)
+	end
+end)
+W.On("UI_SCALE_CHANGED", function()
+	if ui.win and ui.win:IsShown() and not KitMod.inCombat() then
+		if ui.heightPending or (W.db and W.db.winHeight == "tall") then W.Safe("height", applyHeight) end
+		W.Safe("scale", applyScale)
+	end
+end)
 -- the same, for a change that came in a fight (nothing is resized then): once the fight is over
-W.On("PLAYER_REGEN_ENABLED", function() W.After(0.3, function() if ui.win and ui.win:IsShown() and not KitMod.inCombat() then W.Safe("scale", applyScale) end end) end)
+W.On("PLAYER_REGEN_ENABLED", function()
+	if ui.win and ui.heightPending and not KitMod.inCombat() then W.Safe("height", applyHeight, ui.heightPending == "user") end
+	W.After(0.3, function()
+		if ui.win and ui.win:IsShown() and not KitMod.inCombat() then
+			if ui.heightPending or (W.db and W.db.winHeight == "tall") then W.Safe("height", applyHeight) end
+			W.Safe("scale", applyScale)
+		end
+	end)
+end)
 W.Listen("DRIVE_OFFER", syncTabs)
 W.Listen("DRIVE_CREW", syncTabs)
 W.Listen("DRIVE_MODE", syncTabs)
@@ -1355,7 +1429,10 @@ W.OnLogin(function()
 	if ui.win then ui.win:HookScript("OnShow", function() pcall(syncDriveTabMark) end) end
 	-- (round 12, item 8) the window has its size from login, not from its first open (the author's 4K
 	-- test read 1.00 before the first open, then saw 1.15)
-	if not KitMod.inCombat() then W.Safe("scale", applyScale) end
+	if not KitMod.inCombat() then
+		W.Safe("height", applyHeight)
+		W.Safe("scale", applyScale)
+	end
 	MinimapMod.buildMinimap()
 	if W.Every then
 		W.Every(10, function() W.Safe("minimap", MinimapMod.refreshMinimap) end)

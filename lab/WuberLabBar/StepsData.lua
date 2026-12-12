@@ -18,6 +18,8 @@ WuberLabBarSteps = {
 		{ k = "s", n = 92, t = "Needs an open shift watching public chat and a second account posting an unclear request like \"orgrimmar summon?\" in public chat: type /wuber improve. The copy window lists the line with any player names replaced by <name>; /wuber improve clear empties it." },
 		{ k = "s", n = 94, t = "Needs an open shift at 50s (Sounds on, big button shown) and a second account riding: have the rider open trade and type 5s, then 50s. One chime plays when 50s is reached and the button says \"Accept 50s from ...\", not at 5s and not a second time." },
 		{ k = "s", n = 95, t = "Needs one Warlock account with Advanced mode on and two or more blocked players from different dates in Drive -> Blocked. Open Blocked: the newest blocked player is listed first (any entry with no date last), and typing part of a name in Search by name filters the list to matching players." },
+		{ k = "h", t = "The Wuber channel at login" },
+		{ k = "s", n = 101, t = "Needs one account driving (open) and a rider on another account. Log the rider out fully and back in (not a reload), then open Ride at once: the open driver is listed within about 20 seconds of logging in, not after a minute and a half. Do it three times; your General and Trade keep /1 and /2 each time." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so WoW saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },
