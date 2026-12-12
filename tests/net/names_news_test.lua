@@ -5,10 +5,9 @@
 --   1. a K goes to a peer only when it holds a name she has not had from us in the last 30 minutes (noted when the K leaves);
 --   2. nor one she told us herself in her own K;
 --   3. a new driver is still told at the peer's next question, and after 30 minutes the old names count as new again;
---   4. a founder's directory offers the drivers heard in the last 30 minutes, when there are any, and nothing older with
---      them (a name from days ago only brings the asker "No player named"); with none heard that lately, all as before;
---   5. an open driver does not ask the "seen N minutes ago" names of a K (they bounce, and each takes an answer's place); she
---      asks the names told without an age as ever, and once she stops driving she asks all of them again;
+--   4. a founder's directory offers only the drivers heard in the last 10 minutes (a name from days ago only brings the
+--      asker "No player named"); with none heard that lately, no directory names;
+--   5. one age for everybody: an open driver asks a "seen N minutes ago" name like any rider, only while N is under 10;
 --   6. a rider on the released 2.6.3, deaf to the channel, still learns every open driver from the founder's driver and keeps
 --      them listed without a gap, and learns a driver who comes on later. Needs the v2.6.3 tag: a clone without it prints SKIP.
 -- Loaded by tests/run.lua with its helper table T.
@@ -121,10 +120,10 @@ test("names for peers: the names a player told us herself are not told back to h
 	T.clean(w)
 end)
 
-test("names for peers: a founder's directory offers the drivers heard in the last 30 minutes and nothing older with them", function()
+test("names for peers: a founder's directory offers the drivers heard in the last 10 minutes and nothing older", function()
 	local w = T.newWorld()
 	local f = founder(w)
-	local list = { { "Live Lockone", 60 }, { "Live Locktwo", 1500 } }
+	local list = { { "Live Lockone", 60 }, { "Live Locktwo", 540 }, { "Late Lock", 700 } }
 	for i = 1, 10 do list[#list + 1] = { "Gone Lock" .. string.char(96 + i), 3600 * i * 20 } end
 	directory(f, list)
 	for round = 1, 2 do
@@ -132,37 +131,31 @@ test("names for peers: a founder's directory offers the drivers heard in the las
 		table.sort(got)
 		eq(table.concat(got, ", "), "Live Lockone, Live Locktwo", "only the two heard lately (call " .. round .. ")")
 	end
-	-- nobody heard lately (just logged in): the directory as it always was, eight names, moving on
+	-- nobody heard lately (just logged in): no names from the directory
 	list = {}
 	for i = 1, 10 do list[#list + 1] = { "Gone Lock" .. string.char(96 + i), 3600 * i * 20 } end
 	directory(f, list)
-	local a, b = f.W.DirectoryNames("some rider"), f.W.DirectoryNames("some rider")
-	eq(#a, 8, "eight of the older names")
-	ok(a[1] ~= b[1], "the next asker gets other names first")
+	eq(#f.W.DirectoryNames("some rider"), 0, "none of the older names")
 	T.clean(w)
 end)
 
-test("names for peers: an open driver asks the names a K tells as live, not its 'seen N minutes ago' names; a rider asks both", function()
+test("names for peers: an open driver asks a 'seen N minutes ago' name like a rider, only while N is under 10", function()
 	local w = T.newWorld()
 	local d = T.driver(w, "Bob Stone", { spot = "Gadgetzan" })
 	T.settle(w)
 	T.goOnline(d)
 	w:advance(5)
-	for _, n in ipairs({ "Old Rider", "Live Lock", "Gone Lock", "Late Lock" }) do w:addBot(n) end
+	for _, n in ipairs({ "Old Rider", "Live Lock", "Young Lock", "Gone Lock" }) do w:addBot(n) end
 	local un = d.W.fallback.unconfirmed
-	w:inject("Old Rider", "K~1~Live Lock~Gone Lock:25", "WHISPER", d)
+	w:inject("Old Rider", "K~1~Live Lock~Young Lock:9~Gone Lock:10", "WHISPER", d)
 	w:advance(1)
 	ok(un[H.key("Live Lock")], "the name told as live is taken up")
-	eq(un[H.key("Gone Lock")], nil, "the one seen 25 minutes ago is not")
-	w:advance(12)
+	ok(un[H.key("Young Lock")], "and the one seen 9 minutes ago")
+	eq(un[H.key("Gone Lock")], nil, "the one seen 10 minutes ago is not")
+	w:advance(30)
 	eq(#left(w, "Bob Stone", "Q", "Live Lock"), 1, "she asks the live one")
+	eq(#left(w, "Bob Stone", "Q", "Young Lock"), 1, "and the young one")
 	eq(#left(w, "Bob Stone", "Q", "Gone Lock"), 0, "and never whispers the other")
-	-- not driving: a rider looking for drivers asks hearsay too, as before
-	T.goOffline(d)
-	w:advance(5)
-	w:inject("Old Rider", "K~1~Late Lock:40", "WHISPER", d)
-	w:advance(1)
-	ok(un[H.key("Late Lock")], "off duty she takes up a name seen 40 minutes ago")
 	T.clean(w)
 end)
 
