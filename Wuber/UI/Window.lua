@@ -40,7 +40,7 @@
 --   or show in a fight; the secure overlays belong to UIParent and are laid again when the bar has arrived.
 -- Uses: UI.Kit, UI.Secure
 -- Later: UI.Rider.Cards, UI.Rider.Home, UI.Rider.Confirm, UI.Rider.Ride, UI.Rider.Done, UI.Moments,
---   UI.Coach, UI.Phone, UI.Minimap, UI.Tips (NoteDriveAsked), UI.Fold (Page, Apply), UI.Share (Sync), UI.Rider.Wrapped (Shown)
+--   UI.Coach, UI.Phone, UI.Minimap, UI.Tips (NoteDriveAsked), UI.Fold (Page, Apply), UI.Share (Sync), UI.Rider.Wrapped (Shown), UI.Driver.Demand (ridersLooking, run time)
 -- (design 2, N) Pages slide: goTo pushes the new Ride screen in from the right when it goes deeper (A.Push) and pops
 --   on the way back (A.PopPage), inside the Ride tab's body; a tab change swaps at once. A move ends at once
 --   (A.StopPage) when a fight starts, the window hides or folds, a tab is chosen or UI.HideOtherScreens runs; the
@@ -1036,12 +1036,33 @@ local function buildWindow()
 	end)
 
 	goTo(wantedScreen(), nil, true)
+	W.Safe("drive tab mark", function() UI.Refresh(true) end)
 	return win
 end
 
 ---------------------------------------------------------------------------
 -- Refreshing
 ---------------------------------------------------------------------------
+
+local function syncDriveTabMark()
+	if not ui.tabs then return end
+	local dm = W.Mod("UI.Driver.Demand")
+	local show = type(dm) == "table" and type(dm.ridersLooking) == "function" and call(dm.ridersLooking) ~= nil
+	for _, tab in ipairs(ui.tabs) do
+		if tab.name == "Drive" and tab.button then
+			local b = tab.button
+			if not b.mark and show then
+				local mark = CreateFrame("Frame", nil, b)
+				mark:SetSize(7, 7)
+				mark:SetPoint("TOPLEFT", b.glyph, "TOPRIGHT", 1, 1)
+				mark.dot = T.Circle(mark, 7, "gold", "OVERLAY")
+				mark.dot:SetAllPoints(mark)
+				b.mark = mark
+			end
+			if b.mark then setShown(b.mark, show) end
+		end
+	end
+end
 
 -- Refresh(): something changed; the window redraws within a quarter of a second.
 function UI.Refresh(soon)
@@ -1053,6 +1074,7 @@ function UI.RefreshNow()
 	ui.dirty = false
 	ui.lastRefresh = now()
 	W.Safe("minimap", MinimapMod.refreshMinimap)
+	pcall(syncDriveTabMark)
 	local win = ui.win
 	if not (win and win:IsShown()) then return end
 	raise()

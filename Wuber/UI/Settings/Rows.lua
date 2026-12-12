@@ -1762,6 +1762,10 @@ local function buildDriving3(drive, dy)
 			end
 			setOpt("showPass", on)
 		end)
+	dy = toggleRow(drive, dy, "ridersWaiting", W.L["Tell me when riders are waiting"], "",
+		W.L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."], -- Tip
+		function() return db().ridersWaiting ~= false end,
+		function(on) set("ridersWaiting", on and true or false) end)
 	local cmd = T.Text(drive, "caption", "muted", "LEFT", "regular")
 	cmd:SetPoint("TOPLEFT", drive, "TOPLEFT", PAD + 4, -(dy + 10))
 	cmd.topY = dy + 10
@@ -1788,7 +1792,7 @@ end
 
 local function sync8()
 	local c = st.controls or {}
-	for _, key in ipairs({ "flightOffers", "tips", "drive.showPass" }) do
+	for _, key in ipairs({ "flightOffers", "tips", "ridersWaiting", "drive.showPass" }) do
 		local t = c[key]
 		if t and t.get then
 			local on = t.get() and true or false

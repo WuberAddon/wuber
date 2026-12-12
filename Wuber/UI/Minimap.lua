@@ -3,7 +3,7 @@
 -- API: UI.MayPause, UI.FlashMinimap, UI.RefreshMinimap
 -- Internals: buildMinimap, placeMinimap, refreshMinimap, hookDriveButton
 -- Uses: UI.Kit
--- Later: (none)
+-- Later: UI.Window (tabShown, run time), UI.Driver.Demand (ridersLooking, ridersLookingTipLine, run time)
 -- Events: listens On PLAYER_REGEN_ENABLED, Listen DRIVE, FOLD, the big button's place (DR.Button.onPlace); fires (none)
 -- Standalone: no
 -- Test: tests/ui/minimap_test.lua
@@ -200,6 +200,9 @@ local function buildMinimap()
 	b.badge = T.Circle(b, 9, "glow", "OVERLAY")
 	b.badge:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
 	b.badge:Hide()
+	b.wantedDot = T.Circle(b, 9, "gold", "OVERLAY", 3)
+	b.wantedDot:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
+	setShown(b.wantedDot, false)
 	b.pulse = A.Pulse(b, { size = 64, colour = "magenta", alpha = 0.8, period = 1.2, rings = 2, start = false })
 
 	safeScript(b, "OnClick", function(self, which)
@@ -267,6 +270,9 @@ local function buildMinimap()
 		if rideActive(rv) then lines[#lines + 1] = { W.Lf("Your ride: %s to %s", rv.short, W.PlaceLabel(rv.dest)), "glow" } end
 		local drive = UI.DriveSummary and UI.DriveSummary()
 		if drive then lines[#lines + 1] = { drive, "white" } end
+		local dm = W.Mod("UI.Driver.Demand")
+		local wantedLine = type(dm) == "table" and type(dm.ridersLookingTipLine) == "function" and call(dm.ridersLookingTipLine) or nil
+		if wantedLine then lines[#lines + 1] = { wantedLine, "gold" } end
 		if not isDriving() and type(W.IsWarlock) == "function" and call(W.IsWarlock) == true then
 			local BZ = W.BusyZones
 			local s = type(BZ) == "table" and type(BZ.Summary) == "function" and call(BZ.Summary) or nil
@@ -373,6 +379,9 @@ local function refreshMinimap()
 		end
 	end
 	setShown(b.badge, open)
+	local dm = W.Mod("UI.Driver.Demand")
+	local wanted = type(dm) == "table" and type(dm.ridersLooking) == "function" and call(dm.ridersLooking) ~= nil
+	setShown(b.wantedDot, wanted)
 	local showCount = (not driving) and matchCount > 0
 	if showCount then
 		if not b.countBg then

@@ -2852,4 +2852,7 @@ return {
 	{ id = "Blocked (1) <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Earnings <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Customers <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "riders_looking_seehow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "riders_looking_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "tip_riders_looking" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

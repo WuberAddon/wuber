@@ -588,6 +588,7 @@ function showToast(text, kind, onClick, button)
 		t.text:SetPoint("TOPRIGHT", t.card, "TOPRIGHT", -14, -12)
 		Try(t.text, "SetJustifyV", "TOP")
 		toastWiden(t)
+		t.text:SetWidth((t.w or TOAST_W) - 69)
 		local drawn = W.Num(Try(t.text, "GetStringHeight")) or 0
 		local textH = math.max(20, math.ceil(drawn), toastTextLines(t) * TOAST_LINE)
 		local bx, by = 55, 12 + textH + 8

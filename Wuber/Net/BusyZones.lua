@@ -3,10 +3,10 @@
 --   10 minutes (a Q, by whisper or over the channel, and a request R), each rider counted once, grouped by the zone
 --   of the place an ask named. Read by the Drive page's line (UI.Driver.Demand's drawBusy).
 -- API: W.BusyZones (Heard, Summary, ZoneOf, Clear, WINDOW, MAX)
--- Internals: rows, count, head, tail, droppedAt, unlink, append, zoneOf, ignored, prune
+-- Internals: rows, count, head, tail, droppedAt, unlink, append, zoneOf, destOf, ignored, prune
 -- Uses: Net.Base
 -- Later: Net.Inbox (Heard on a Q), Net.Requests (Heard on an R), UI.Driver.Demand (Summary)
--- Events: listens (none); fires (none)
+-- Events: listens (none); fires BUSYZONES
 -- Standalone: no
 -- Test: tests/busyzones/busy_zones_test.lua
 -- From: new in Wuber 2.6.0
@@ -73,6 +73,25 @@ local function zoneOf(place)
 end
 BZ.ZoneOf = zoneOf
 
+local destCache = {}
+local function destOf(place)
+	place = str(place)
+	if not place or place == "" then return nil end
+	local hit = destCache[place]
+	if hit ~= nil then return hit or nil end
+	local dest = false
+	local d = type(W.CleanDest) == "function" and W.CleanDest(place) or place
+	local name, ok
+	if type(W.ValidDest) == "function" and d ~= "" then name, ok = W.ValidDest(d) end
+	if ok and type(W.PLACES) == "table" then
+		for _, p in ipairs(W.PLACES) do
+			if p.name == name then dest = p.name break end
+		end
+	end
+	destCache[place] = dest
+	return dest or nil
+end
+
 local function prune(t)
 	while head and t - head.at > BZ.WINDOW do
 		local r = head
@@ -107,6 +126,9 @@ function BZ.Heard(key, place)
 	append(r)
 	local zone = zoneOf(place)
 	if zone then r.place, r.placeAt = zone, t end -- (a later Q keeps the zone the rider's R named)
+	local dest = destOf(place)
+	if dest then r.dest, r.destAt = dest, t end
+	W.Fire("BUSYZONES")
 	return true
 end
 
@@ -148,14 +170,17 @@ end
 function BZ.Summary()
 	local t = now()
 	prune(t)
-	local asking, checking, by = 0, 0, {}
+	local asking, checking, by, byKey = 0, 0, {}, {}
 	for key, r in pairs(rows) do
 		if not ignored(key) then
+			local dest = (r.dest and r.destAt and t - r.destAt <= BZ.WINDOW) and r.dest or nil
 			if r.place and r.placeAt and t - r.placeAt <= BZ.WINDOW then
 				asking = asking + 1
 				by[r.place] = (by[r.place] or 0) + 1
+				byKey[key] = dest or r.place
 			else
 				checking = checking + 1
+				byKey[key] = ""
 			end
 		end
 	end
@@ -168,7 +193,7 @@ function BZ.Summary()
 		return a.zone < b.zone
 	end)
 	local capped = droppedAt ~= nil and (t - droppedAt <= BZ.WINDOW)
-	return { riders = riders, asking = asking, checking = checking, capped = capped, zones = zones }
+	return { riders = riders, asking = asking, checking = checking, capped = capped, zones = zones, byKey = byKey }
 end
 
 -- Forgets every ask (tests; nothing calls it in play).
