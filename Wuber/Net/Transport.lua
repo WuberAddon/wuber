@@ -8,8 +8,7 @@
 --   Mod.dropped(kind) (one message given up, counted in W.net.dropped and by kind in W.net.droppedBy), Mod.answersWaiting()
 --   (Net.Beacons: the waiting whispers that are not a K), Mod.flyRoom() and
 --   Mod.queuedFor(kind, key) (Net.Flights: is there room for a flight price, is one still waiting for this player)
--- Internals: COALESCE, ROUTE, transmitRoute, enqueue, hideInvitePopup, money, whisperKind, groupKeys / inGroupWith (everybody in
---   our group at once, and W.InGroupWith as this file made it), ASK / ask (the "can this player be whispered?"
+-- Internals: COALESCE, ROUTE, transmitRoute, enqueue, hideInvitePopup, money, whisperKind, ASK / ask (the "can this player be whispered?"
 --   check before a hidden whisper; Mod.ASK holds its numbers, Mod.ask its state; counters W.net.notSent, W.net.askSilent),
 --   evict, order, SAME / lastOut (the same words to the same player are not sent twice in a row: W.net.merged, W.net.mergedBy),
 --   HELD_BACK (kinds not whispered to a name inside its "No player named" back-off)
