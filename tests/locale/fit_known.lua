@@ -46,7 +46,6 @@ return {
 			["earnings_tips/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["login_drive/folded | Build.lua:979(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Продавать приз�~')",
 			["login_drive/folded | Window.lua:457(Tokens.lua) label | pill"] = "pill: runs out of its own button Window.lua:446 Button (left by 3) ('Вождение')",
-			["menu_chat/folded | Sheets.lua:561(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Пришёл нажать н~')",
 			["settings/folded | Find.lua:270(Tokens.lua) title | clipped"] = "clipped: cut by its view Find.lua:442(Forms.lua) Frame (bottom by 10) ('Водители на кар~')",
 			["settings_check_long/folded | Find.lua:270(Tokens.lua) title | clipped"] = "clipped: cut by its view Find.lua:442(Forms.lua) Frame (bottom by 10) ('Водители на кар~')",
 			["sheet_places/folded | Sheets.lua:119(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Оставьте пусты�~')",

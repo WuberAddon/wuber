@@ -437,3 +437,44 @@ test("drive.coupon: PC2 #4 SNAP persists coupon state across /reload", function(
 
 	T.clean(w)
 end)
+
+test("drive.coupon: PC2 #5 normal paid/done ride with mid-ride coupon clears couponReqId on next summon", function()
+	local w, a, W, DR = newDriver()
+
+	-- Normal (non-coupon) ride
+	local c = DR.Request(KAELEN, "whisper", "summon please")
+	ok(c, "first normal request created")
+	local origPrice = c.price
+	ok((tonumber(origPrice) or 0) > 0, "first ride charges normal fare")
+	eq(c.coupon, nil, "no coupon on first ride")
+
+	-- Driver issues a coupon mid-ride (with skipReq so current ride is not waived)
+	local firstReqId = DR.CouponReqId(c)
+	ok(firstReqId ~= nil, "first ride has couponReqId")
+	ok(DR.IssueCoupon(KAELEN, firstReqId), "issued coupon mid-ride with skipReq")
+	eq(c.price, origPrice, "current ride price untouched")
+
+	-- Normal ride completes and reaches paid -> done
+	DR.SetState(c, "joined")
+	DR.SetState(c, "arrived")
+	DR.SetState(c, "paid")
+	DR.SetState(c, "done")
+	eq(DR.CouponState(KAELEN), "available", "coupon still available after first ride done")
+
+	-- Rider's next summon reuses the customer row: must clear old couponReqId and waive fare
+	local c2 = DR.Request(KAELEN, "whisper", "summon please again")
+	ok(c2 == c, "second request reuses the done customer row")
+	ok(DR.CouponReqId(c2) ~= firstReqId, "reused row must get a fresh couponReqId, not " .. tostring(firstReqId))
+	eq(c2.coupon, "available", "second ride must apply saved coupon (Coupon available)")
+	eq(c2.price, 0, "second ride fare must be waived to 0")
+	eq(DR.Due(c2), 0, "second ride DR.Due must be 0")
+
+	-- Completing second ride auto-redeems the coupon
+	DR.SetState(c2, "joined")
+	DR.SetState(c2, "arrived")
+	w:advance(1)
+	eq(DR.CouponState(KAELEN), "redeemed", "second ride auto-redeems coupon")
+	eq(c2.state, "paid", "second ride auto-marked paid")
+
+	T.clean(w)
+end)

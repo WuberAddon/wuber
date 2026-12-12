@@ -857,7 +857,7 @@ end
 local function couponStateHook(c)
 	if type(c) ~= "table" or not W.Str(c.name) then return end
 	if c.state == "paid" or c.state == "done" then
-		if c.coupon then c.couponPaid = true end
+		c.couponPaid = true
 		return
 	end
 	if c.couponPaid then
