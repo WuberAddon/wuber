@@ -2275,6 +2275,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/rings_c_trust_test", -- rings: 2.6.5 timing (second-opinion drop, self-check, no pulled rows to riders, wire format)
 	"net/rings_c_review_test", -- rings: a home that dropped my subscription (2.6.4 keeps it 150 s), second opinion and self-check rows
 	"net/rings_c_gemini_test", -- rings: 2.6.5 hearsay life, the home re-saying a row is no second voice
+	"net/rings_265_ring64_test", -- rings: 2.6.5 ring limit 64, a second opinion judged on what the second driver can know
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
 	"round8_e",
 	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/next_stop_card_test", "ui/commands_test",
