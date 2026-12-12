@@ -239,8 +239,8 @@ end
 -- raincheck id, sent only from 2.3.0 on or with a raincheck (an older Wuber's R is unchanged).
 local function requestArgs(r)
 	local v = r.voucher
-	if v then return r.id, r.destWire or r.dest, r.fare or r.price, r.tier or 0, r.rides, W.VERSION, v end
-	if W.VerAtLeast(W.VERSION, "2.3.0") then return r.id, r.destWire or r.dest, r.price, r.tier or 0, r.rides, W.VERSION end
+	if v then return r.id, r.destWire or r.dest, r.fare or r.price, r.tier or 0, r.rides, W.WireVersion(), v end
+	if W.VerAtLeast(W.VERSION, "2.3.0") then return r.id, r.destWire or r.dest, r.price, r.tier or 0, r.rides, W.WireVersion() end
 	return r.id, r.destWire or r.dest, r.price, r.tier or 0, r.rides
 end
 

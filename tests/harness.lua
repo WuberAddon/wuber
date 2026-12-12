@@ -6374,7 +6374,11 @@ function World:addClient(name, opts)
 			if n == "Moo" then return client.mooLoaded == true, true end
 			return n == "OpenMap" and env.OpenMapAPI ~= nil, true
 		end,
-		GetAddOnMetadata = function(n, field) if field == "Version" then return n == "Wuber" and "1.0.0" or "1.4.0" end end,
+		GetAddOnMetadata = function(n, field)
+			if field == "Version" then return n == "Wuber" and "1.0.0" or "1.4.0" end
+			-- a test install's one toc line (tools/test-build.py); client.testBuild = true marks this window
+			if field == "X-Wuber-Test-Build" and n == "Wuber" and client.testBuild == true then return "1" end
+		end,
 		LoadAddOn = function(n) return false, "MISSING" end,
 		-- switching an addon off takes effect at the next reload (as in the game)
 		DisableAddOn = function(n, character)
