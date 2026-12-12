@@ -8,7 +8,7 @@
 -- Returns install(L, W): adds the screen, returns the ids it added.
 local X = {}
 
-X.LEFT = { "Cal Rider", "Dan Moss" }
+X.LEFT = { "Cal Rider", "Dan" }
 
 function X.install(L, W)
 	local added = {}
