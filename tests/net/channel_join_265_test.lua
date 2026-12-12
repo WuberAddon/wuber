@@ -71,15 +71,19 @@ test("channel join 265: a join refused with NOT_ALLOWED_IN_CHANNEL is mended wit
 	end
 end)
 
-test("channel join 265: a join refused every time: left and joined again twice at most, no failed-join line", function()
+-- (12 Dec 2026, the maintainer's test: the game refused WuberNet on every join, the repair's too) a refusal of the repair's
+-- own join gives the channel up (Net.Base barChannel): left, and no new join for 10 min. Before: three refused joins and
+-- then listed but deaf for the rest of the session.
+test("channel join 265: a join refused every time: one repair, then the channel is given up (left, not listed), no failed-join line", function()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR)
 	r.refuseJoins = 99
 	w:advance(45)
-	eq(r.refusedJoins, 3, "the first join and the two mended ones were refused")
-	eq(r.leftChannels, 2, "never more than two leaves for it")
+	eq(r.refusedJoins, 2, "the first join and the repair's were refused, nothing more")
+	eq(r.leftChannels, 2, "two leaves: the repair and giving it up")
+	eq(r.W.OnNetwork(), false, "not left listed in a channel that hears nothing")
+	eq(r.W.Mod("Net.Base").barred(), true, "waiting before the next try")
 	ok(not r.W.net.warned, "no failed-join line")
-	ok(r.W.ChannelIndex() > gameMax(r), "still after the game's channels")
 	T.clean(w)
 end)
 
@@ -180,12 +184,11 @@ test("channel join 265: refused sends first, then the old join's notice: still o
 	T.clean(w)
 end)
 
-test("channel join 265: the repairs of every kind together stop at the session's cap", function()
+test("channel join 265: refused again right after a repair (notice, then sends): the channel is given up, not left again and again", function()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR)
 	w:advance(30)
 	local Base = r.W.Mod("Net.Base")
-	Base.NETK.REJOIN_MAX = 3
 	Base.NETK.LOST_WAITS = { 0, 0, 0, 0 }
 	local left0 = r.leftChannels or 0
 	for _ = 1, 10 do
@@ -198,7 +201,8 @@ test("channel join 265: the repairs of every kind together stop at the session's
 		Base.channelSent(false)
 		w:advance(20)
 	end
-	eq((r.leftChannels or 0) - left0, 3, "three leaves in all, refused and lost together")
-	eq(r.W.OnNetwork(), true, "on WuberNet at the end")
+	eq((r.leftChannels or 0) - left0, 2, "two leaves in all: the repair, then giving it up")
+	eq(r.W.OnNetwork(), false, "off the channel at the end (the next try comes after 10 min)")
+	eq(r.W.net.chanRejoins, 1, "one repair counted")
 	T.clean(w)
 end)
