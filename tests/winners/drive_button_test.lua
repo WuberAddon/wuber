@@ -299,6 +299,9 @@ test("breakit Drive.Button: the smallest readable size is used when that is all 
 	local W, env = d.W, d.env
 	W.Drive.Button.Dock(nil)
 	W.Drive.SetScale(2.2)
+	-- (2.6.5) a window size the player chose: on the short screen below the phone keeps it (with no size chosen it
+	-- would shrink to its share of that screen and leave more room beside it)
+	W.db.scale = 1.15
 	W.Driver.SetOnline(true)
 	W.UI.Toggle(true)
 	w:advance(2)
@@ -388,7 +391,8 @@ test("breakit Drive.Button: auto-sized drive button defaults to 100% when displa
 	local d = T.driver(w, T.ANA)
 	T.settle(w)
 	local W, env = d.W, d.env
-	T.H.state[env.UIParent].w, T.H.state[env.UIParent].h = 1365, 768
+	-- (2.6.5) a tall screen in UI units (1080): on a short one (768) the button's share of the screen caps it under 100%
+	T.H.state[env.UIParent].w, T.H.state[env.UIParent].h = 1920, 1080
 	d.physW, d.physH, d.wide = 2730, 1536, true
 	d:fire("DISPLAY_SIZE_CHANGED")
 	W.Driver.SetOnline(true)
