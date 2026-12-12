@@ -12,7 +12,7 @@ function X.install(L, W)
 
 	local byId = {}
 	for _, s in ipairs(L.PHOTO_SCREENS) do byId[s.id] = s end
-	if not (byId.console_closed and byId.note) then return added end
+	if not (byId.console_closed and byId.note and byId.menu_chat) then return added end
 
 	local K = L.PhotoKit
 	local function shotStub(tbl, key, value)
@@ -53,20 +53,23 @@ function X.install(L, W)
 	add({
 		id = "coupon_console",
 		side = "driver",
-		unfold = true,
-		title = "Driver console: queue row with Coupon available chip",
+		unfold = false,
+		title = "Driver console: queue row with Coupon redeemed chip",
 		run = function(w)
 			local r = byId.console_closed.run(w)
 			if r ~= true then return r end
 			saveCoupons(w)
 			w.Drive.IssueCoupon("Dan")
-			local c = { name = "Dan", key = "dan", state = "paid", source = "wuber", price = 0, paid = 0, coupon = "redeemed", at = 0 }
+			local c = { name = "Dan", key = "dan", state = "invited", source = "wuber", price = 0, paid = 0, coupon = "redeemed", at = 0 }
 			shotStub(w.Drive, "IsOpen", function() return true end)
+			shotStub(w.Drive, "Selling", function() return true end)
 			shotStub(w.Drive, "IsPaused", function() return false end)
 			shotStub(w.Drive, "Plan", function() return { color = "go", title = "Open", sub = "" } end)
 			shotStub(w.Drive, "customers", { dan = c })
 			shotStub(w.Drive, "Sorted", function() return { c } end)
 			if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+			local row = w.Driver and w.Driver.ui and w.Driver.ui.console and w.Driver.ui.console.rows and w.Driver.ui.console.rows[1]
+			if not (row and row.coupon and row.coupon:IsShown()) then return "coupon_console: row.coupon not shown" end
 			return true
 		end,
 	})
@@ -111,6 +114,34 @@ function X.install(L, W)
 			local ns = w.Driver and w.Driver.ui and w.Driver.ui.sheets and w.Driver.ui.sheets.note
 			if ns and ns.update then ns.update() end
 			return true
+		end,
+	})
+
+	add({
+		id = "sheet_coupon_redeemed",
+		side = byId.note.side,
+		unfold = byId.note.unfold,
+		title = "Customer Note sheet: Coupon redeemed and Issue coupon",
+		run = function(w)
+			local r = byId.note.run(w)
+			if r ~= true then return r end
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan Rider")
+			w.Drive.RedeemCoupon("Dan Rider", "manual")
+			local ns = w.Driver and w.Driver.ui and w.Driver.ui.sheets and w.Driver.ui.sheets.note
+			if ns and ns.update then ns.update() end
+			return true
+		end,
+	})
+
+	add({
+		id = "sheet_coupon_menu",
+		side = byId.menu_chat.side,
+		title = "Row Options menu: Redeem coupon when rider holds an available coupon",
+		run = function(w)
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan Rider")
+			return byId.menu_chat.run(w)
 		end,
 	})
 

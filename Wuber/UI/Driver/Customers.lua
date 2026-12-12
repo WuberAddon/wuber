@@ -83,7 +83,7 @@ end
 local CP = {}
 
 function CP.tipBody()
-	return W.L["Saved on this account for your Warlock and Mage characters. Never sent to other players."]
+	return W.L["Saved on this account for your Warlock and Mage characters. Never sent to other players."] -- T.Tip body
 end
 
 function CP.decide(name, surface, c)
@@ -164,6 +164,8 @@ function CP.paintBlock(host, parent, name, x, y, pillH)
 	end
 	if d.tag == "available" then
 		setShown(host.couponIssue, false)
+		host.couponTag:SetText(W.L["Coupon available"])
+		host.couponTag:SetTextColor(T.RGB("teal"))
 		host.couponTag:ClearAllPoints()
 		host.couponTag:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
 		setShown(host.couponTag, true)
@@ -175,9 +177,22 @@ function CP.paintBlock(host, parent, name, x, y, pillH)
 		setShown(host.couponCancel, true)
 		return 20 + pillH + 10
 	end
-	setShown(host.couponTag, false)
 	setShown(host.couponRedeem, false)
 	setShown(host.couponCancel, false)
+	local rec = dr("CouponEntry", name)
+	local wasRedeemed = type(rec) == "table" and rec.state == "redeemed"
+	if wasRedeemed then
+		host.couponTag:SetText(W.L["Coupon redeemed"])
+		host.couponTag:SetTextColor(T.RGB("gold"))
+		host.couponTag:ClearAllPoints()
+		host.couponTag:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+		setShown(host.couponTag, true)
+		host.couponIssue:ClearAllPoints()
+		host.couponIssue:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -(y + 20))
+		setShown(host.couponIssue, true)
+		return 20 + pillH + 10
+	end
+	setShown(host.couponTag, false)
 	host.couponIssue:ClearAllPoints()
 	host.couponIssue:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
 	setShown(host.couponIssue, true)
