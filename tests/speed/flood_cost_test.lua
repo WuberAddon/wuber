@@ -13,7 +13,8 @@
 --   2. HEARING a whisper stays cheap: 525,000 instructions and 1.7 MB of garbage a whisper before, 55,000 and 31 KB now.
 --   3. Her memory: what 300 askers leave behind in her tables and in her saved variables, and that it goes again.
 --   4. The short cuts give the answers the long way gave.
--- The budgets are about twice today's figures: room for honest growth, none for the old cost to come back.
+-- The budgets are about twice today's figures: room for honest growth, none for the old cost to come back. The KB
+-- budgets are four times: what a piece of work allocates differs more between Lua builds than its instruction count.
 -- WUBER_FLOOD_ADDON=<a Wuber folder> measures that folder instead (the figures before a change); the budgets then apply
 -- to it. Every test prints its figures.
 local T = ...
@@ -124,11 +125,11 @@ test("speed: 300 players who whispered a driver in the last minutes add under 20
 	eq(riders, ASKERS, "every asker is on her list of whisper riders")
 	if DEEP then T.clean(w) return end
 	ok(extra < 200000, string.format("300 recent askers add %.0f instructions a second (budget 200,000)", extra))
-	ok(busy.kbPerSec - quiet.kbPerSec < 100, string.format("and %.1f KB a second of garbage (budget 100)", busy.kbPerSec - quiet.kbPerSec))
+	ok(busy.kbPerSec - quiet.kbPerSec < 150, string.format("and %.1f KB a second of garbage (budget 150)", busy.kbPerSec - quiet.kbPerSec))
 	T.clean(w)
 end)
 
-test("speed: hearing a whisper costs a driver under 110,000 instructions and 60 KB", function()
+test("speed: hearing a whisper costs a driver under 110,000 instructions and 120 KB", function()
 	local w, d, who = openDriver()
 	local quiet = measure(w, d, 30)
 	local heard
@@ -143,7 +144,7 @@ test("speed: hearing a whisper costs a driver under 110,000 instructions and 60 
 	ok(heard >= ASKERS * 2, "the askers sent their questions, prices and names (" .. heard .. ")")
 	if DEEP then T.clean(w) return end
 	ok(each < 110000, string.format("a whisper costs %.0f instructions (budget 110,000)", each))
-	ok(kbEach < 60, string.format("a whisper allocates %.2f KB (budget 60)", kbEach))
+	ok(kbEach < 120, string.format("a whisper allocates %.2f KB (budget 120)", kbEach))
 	T.clean(w)
 end)
 

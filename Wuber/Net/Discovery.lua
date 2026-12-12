@@ -639,8 +639,10 @@ function W.WhisperRound(scope, force, opening)
 	if scope ~= "confirm" then round.lastCore = t end
 	if W.RINGS_ON and W.Mod("Net.RingRider").hold(scope, force, t, opening) then return 0 end -- rings
 	local list = {}
+	local ringRider = W.RINGS_ON and W.Mod("Net.RingRider") or nil
+	local openOnce = ringRider and ringRider.openOnce and ringRider.openOnce() or nil -- (one "am I open?" for the whole round)
 	local function consider(e)
-		if W.RINGS_ON and W.Mod("Net.RingRider").skip(e, scope, force) then return end -- rings
+		if W.RINGS_ON and W.Mod("Net.RingRider").skip(e, scope, force, openOnce) then return end -- rings
 		local adv = fb.advertHeard[e.key]
 		local advFresh = adv ~= nil and t - adv.at < NETK.ADVERT_FRESH and not W.drivers[e.key]
 		local rh = fb.routeHeard[e.key]
