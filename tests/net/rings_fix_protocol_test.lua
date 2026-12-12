@@ -231,6 +231,7 @@ end)
 test("rings fix protocol: a driver's check and a rider the lighthouse turns away are not enrolled as riders; an accepted rider is", function()
 	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
+	c.W.Mod("Net.Rings").K.RING_MAX = 40 -- (the narrowing at the limit of 2.6.4, 40; the limit of 64 itself: rings_265_ring64_test)
 	for i = 1, 41 do
 		member(w, c, dname(i), 6000 + i * 10)
 		w:advance(0.5)
@@ -326,6 +327,7 @@ end
 test("rings fix protocol: a place ring gives no rider any provisional (pulled) row, of its place or of others (2.6.5)", function()
 	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
+	c.W.Mod("Net.Rings").K.RING_MAX = 40 -- (the narrowing at the limit of 2.6.4, 40; the limit of 64 itself: rings_265_ring64_test)
 	for i = 1, 41 do
 		member(w, c, dname(i), 6000 + i * 10)
 		w:advance(0.5)
@@ -354,6 +356,7 @@ end)
 test("rings fix protocol: a place ring answers 'everything' with her other first-hand rows too, not only the ring's", function()
 	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
+	c.W.Mod("Net.Rings").K.RING_MAX = 40 -- (the narrowing at the limit of 2.6.4, 40; the limit of 64 itself: rings_265_ring64_test)
 	for i = 1, 41 do
 		member(w, c, dname(i), 6000 + i * 10)
 		w:advance(0.5)
