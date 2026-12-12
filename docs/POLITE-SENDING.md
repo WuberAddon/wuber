@@ -42,6 +42,7 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | At most this many Ks in any 60 seconds. | `NETK.GOSSIP_CAP` | 6 | `Wuber/Net/Discovery.lua` |
 | Fewer live names than this: recently seen ones follow. | `NETK.GOSSIP_LIVE_MIN` | 6 | `Wuber/Net/Discovery.lua` |
 | ... at most this many recently seen names follow. | `NETK.GOSSIP_SEEN` | 4 | `Wuber/Net/Discovery.lua` |
+| A K goes to a contact only when it holds a name that contact has not had from us, nor told us itself, in the last this many seconds. | `NETK.GOSSIP_TOLD_KEEP` | 1800 | `Wuber/Net/Discovery.lua` |
 | A driver announces itself to a founder at most once per this many seconds. | `NETK.ANNOUNCE_EVERY` | 900 | `Wuber/Net/Discovery.lua` |
 | ... to at most this many founders. | `NETK.ANNOUNCE_MAX` | 4 | `Wuber/Net/Discovery.lua` |
 
