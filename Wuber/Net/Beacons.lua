@@ -922,6 +922,7 @@ local function heardPing(viaComm)
 end
 
 BaseMod.onJoined = function()
+	if fb.pingLost then lastPing, fb.pingLost = -1000, nil end -- (a refused join: the question before it was lost)
 	channelPing() -- just arrived: ask the drivers where they are
 	beacon.online = false -- a new channel session: the first beacon goes at once
 	W.SendBeacon()

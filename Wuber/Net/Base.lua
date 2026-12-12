@@ -452,6 +452,7 @@ local fb = {
 	chanOthersAt = nil, -- our last message from anyone else over the channel
 	echoAt = nil,       -- our last echo of our own channel message
 	joinedAt = nil,     -- when we joined the channel (this time)
+	pingLost = nil,     -- our channel Q went into a refused join (Mod.joinRefused): the next join asks again at once
 	whispered = {},     -- key -> when our last addon whisper to them went out
 	qAt = {},           -- key -> when we last whispered them a Q (rider)
 	qAddr = {},         -- key -> the address that Q went to (rider; for B)
@@ -800,6 +801,8 @@ end
 addFilters()
 
 local wasOn, lastJoinTry = false, -100
+local REPAIR_MAX, REPAIR_WAIT = 2, 3 -- a refused join (Mod.joinRefused below)
+local repairs, repairing = 0, false
 
 -- Said instead of the 10-channels line when the join was refused for a password (requests go by whisper,
 -- the same as with no channel at all).
@@ -942,6 +945,7 @@ function W.CheckChannel(tryJoin)
 			or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
 		if join then pcall(join, W.CHANNEL) end
 		W.After(3, function()
+			if repairing then return end -- (a refused join being mended: its own join is checked instead)
 			if W.CheckChannel(false) then
 				W.net.joinFails = 0
 				return
@@ -960,6 +964,35 @@ function W.CheckChannel(tryJoin)
 		end)
 	end
 	return false
+end
+
+-- A join the game answers with NOT_ALLOWED_IN_CHANNEL instead of YOU_CHANGED (real sessions, 9-11 Dec 2026: 14 such
+-- logins on four accounts, every one of them then "isolated" in the find log; never one that got YOU_CHANGED): the
+-- channel is in the list, so we look joined, but nothing we send there arrives and nothing comes in. Only leaving and
+-- joining again mends it; the rider's silence check (Net.Discovery maybeRejoin) did that only 75 s after its first
+-- question, about 85 s after every login. So the notice itself now leaves and joins again at once: at most REPAIR_MAX
+-- times a session (an answer that keeps coming must not make us leave and join for ever), never in combat.
+local function repairJoin()
+	if type(W.InCombat) == "function" and W.InCombat() then
+		W.After(5, repairJoin) -- (the leave waits for the fight to end)
+		return
+	end
+	pcall(LeaveChannelByName, W.CHANNEL)
+	fb.pingLost = true -- (our question went nowhere: the new join asks again at once, Net.Beacons onJoined)
+	W.After(REPAIR_WAIT, function()
+		repairing = false
+		W.CheckChannel(false) -- notices it is gone
+		lastJoinTry = -100
+		W.CheckChannel(true)
+	end)
+end
+
+-- The game refused our join (Net.Inbox: a NOT_ALLOWED_IN_CHANNEL notice on our channel).
+function Mod.joinRefused()
+	if repairing or repairs >= REPAIR_MAX or type(LeaveChannelByName) ~= "function" then return end
+	repairing, repairs = true, repairs + 1
+	if W.FindLog then W.FindLog.Channel("rejoin", "refused") end
+	W.After(1, repairJoin) -- (the join's own updates come first)
 end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
