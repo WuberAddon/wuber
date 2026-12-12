@@ -469,9 +469,18 @@ local fb = {
 	qSent = {},         -- times of our whispered Qs, for a cap (rider)
 	replyPending = {},  -- key -> true while our staggered answer to them waits (driver)
 	booked = {},        -- key -> when they asked us for a ride or it ended paid (driver)
-	bounced = {},       -- key -> { n, at }: "No player named" answers to our whispers in a row (any whisper from them ends the row)
+	bounced = {},       -- key -> { n, at, till }: "No player named" answers to our whispers in a row (any whisper from them ends the row)
 }
 W.fallback = fb -- read by the tests and /wuber status
+
+-- Whether a player's name bounced ("No player named") and she is still left alone at time t: the 5 minutes (a founder: 30)
+-- of fb.offlineUntil, or the longer wait of a name that bounced again (fb.bounced[key].till, set by Net.Rides).
+local function away(key, t)
+	local off, row = fb.offlineUntil[key], fb.bounced[key]
+	local till = row and row.till
+	if till and (not off or till > off) then off = till end
+	return off ~= nil and t < off
+end
 
 NETK.NOT_FOUND_WINDOW = 10 -- "No player named" this soon after our whisper to them is ours
 NETK.SEEN_MAX = 60          -- drivers kept in W.db.seenDrivers (was 30)
@@ -974,7 +983,7 @@ end
 -- again the usual way (W.CheckChannel: only once the game's own channels are in, and moved past them, so they keep their
 -- numbers), at most once per NETK.LOST_WAITS step (at once, then 1, 5 and 15 minutes apart) until a send is accepted
 -- again. Never in combat. Each try is noted in the find log ("rejoin", "lost") and counted (W.net.chanRejoins).
--- Why it happens, as far as the Lab logs of that evening show: the game answered the join with NOT_ALLOWED_IN_CHANNEL and
+-- Why it happens, as far as that evening's logs show: the game answered the join with NOT_ALLOWED_IN_CHANNEL and
 -- still put the channel in its list, so it was never really joined. This recovery does not depend on seeing that notice:
 -- it goes by what the sends are answered, so a channel lost in the middle of a session is found the same way.
 NETK.LOST_AFTER = 2
@@ -1009,6 +1018,7 @@ end
 Mod.CHANNEL_KINDS, Mod.ENDED, Mod.KINDS, Mod.NETK, Mod.RANK, Mod.REASONS = CHANNEL_KINDS, ENDED, KINDS, NETK, RANK, REASONS
 Mod.STAGES, Mod.STAGE_ALIAS, Mod.STATES, Mod.STATE_LIMIT, Mod.WHISPER_TOO, Mod.addFilters = STAGES, STAGE_ALIAS, STATES, STATE_LIMIT, WHISPER_TOO, addFilters
 Mod.address, Mod.call, Mod.clamp, Mod.clock, Mod.copy, Mod.fb = address, call, clamp, clock, copy, fb
+Mod.away = away
 Mod.joinReady, Mod.hideChannel, Mod.isOurChannel, Mod.localInt, Mod.myKey, Mod.netInt = joinReady, hideChannel, isOurChannel, localInt, myKey, netInt
 Mod.now, Mod.pruneSeen, Mod.rememberSeen, Mod.rideId, Mod.seenList, Mod.whisperedRecently = now, pruneSeen, rememberSeen, rideId, seenList, whisperedRecently
 Mod.junkReply = junkReply

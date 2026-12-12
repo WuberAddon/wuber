@@ -51,6 +51,7 @@ test("bounce 2.6.5: a name that just bounced is not whispered again until she is
 	w:inject("Gone Driver", "Q~1~0", "WHISPER", a)
 	w:advance(1)
 	eq(fb.offlineUntil[key], nil, "a whisper from her ends the back-off")
+	eq(fb.bounced[key], nil, "and the row of her bounces")
 	ok(a.W.SendTo("Gone Driver", "Q", 0), "now a question goes")
 	w:advance(3)
 	eq(whispersTo(w, TESTCHAR, "Gone Driver", mark, "Q"), 2, "and it left")
@@ -85,11 +86,21 @@ test("bounce 2.6.5: a name that bounces again is left alone longer each time: 5 
 	for i, secs in ipairs(want) do
 		ok(a.W.SendTo("Gone Driver", "Q", 0), "question " .. i .. " goes (the back-off before it is over)")
 		w:advance(2)
-		local off = fb.offlineUntil[key]
+		local off = fb.bounced[key] and fb.bounced[key].till
 		ok(off ~= nil, "bounce " .. i .. " noted")
 		local left = off and (off - a.env.GetTime()) or 0
 		ok(left > secs - 5 and left <= secs, "bounce " .. i .. ": left alone for " .. secs .. " s (got " .. string.format("%.0f", left) .. ")")
-		w:advance(secs)
+		-- the flag other code reads as "her name bounced just now" keeps its 5 minutes
+		local flag = fb.offlineUntil[key] and (fb.offlineUntil[key] - a.env.GetTime()) or 0
+		ok(flag > 295 and flag <= 300, "bounce " .. i .. ": the just-bounced flag stays 5 minutes (got " .. string.format("%.0f", flag) .. ")")
+		if secs > 300 then
+			w:advance(400)
+			ok(not a.W.SendTo("Gone Driver", "Q", 0), "bounce " .. i .. ": no question 400 s later (the longer wait runs)")
+			ok(not a.W.Mod("Net.Base").away(key, a.env.GetTime() + secs) , "bounce " .. i .. ": and it ends")
+			w:advance(secs - 400)
+		else
+			w:advance(secs)
+		end
 	end
 	-- heard from: the row starts again
 	p.online = true
@@ -98,9 +109,33 @@ test("bounce 2.6.5: a name that bounces again is left alone longer each time: 5 
 	p.online = false
 	ok(a.W.SendTo("Gone Driver", "Q", 0), "a question after she was heard from")
 	w:advance(2)
-	local off = fb.offlineUntil[key]
+	local off = fb.bounced[key] and fb.bounced[key].till
 	local left = off and (off - a.env.GetTime()) or 0
 	ok(left > 295 and left <= 300, "after a whisper from her the next bounce is a first one again (got " .. string.format("%.0f", left) .. ")")
+	T.clean(w)
+end)
+
+-- (a guard: it passes on the code before 2.6.5 too) Leylines asks a name again on purpose: a told name that bounces twice is an
+-- invented one, and its strikes are how a lying driver is found out. The hold-back must not swallow those questions.
+test("bounce 2.6.5 guard: a whisper Leylines hands over still goes to a name that bounced", function()
+	local w = T.newWorld({ seed = SEED })
+	local a = T.rider(w, TESTCHAR)
+	T.settle(w)
+	if not (a.W.RINGS_ON and a.W.modules and a.W.modules["Net.RingBudget"]) then T.clean(w) return end
+	local p = w:addBot("Gone Driver")
+	p.online = false
+	local key = a.W.Key("Gone Driver")
+	local mark = #w.addonLog
+	a.W.SendTo("Gone Driver", "Q", 0)
+	w:advance(3)
+	ok(a.W.Mod("Net.Base").away(key, a.env.GetTime()), "bounced: left alone")
+	ok(not a.W.SendTo("Gone Driver", "Q", 0), "a plain question is refused")
+	local outcome
+	local staged = a.W.Mod("Net.RingBudget").offer("check", key .. ":v", "Gone Driver", "Q", function() return { 0 } end, function(o) outcome = o end)
+	ok(staged ~= false, "the ring's check is taken")
+	w:advance(8)
+	eq(outcome, "sent", "and it left")
+	eq(whispersTo(w, TESTCHAR, "Gone Driver", mark, "Q"), 2, "two questions reached the game: the first and the ring's check")
 	T.clean(w)
 end)
 
