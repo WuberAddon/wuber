@@ -889,15 +889,10 @@ local function hidden(key)
 	return W.IsHidden and W.IsHidden(key) or false
 end
 
--- A rider who booked: a ride with me (R, or accepted, or a booked notice B), as Net.Beacons judges it, without its side effect.
-local function hasBooked(key)
-	local b = B()
-	local at = b.fb.booked[key]
-	if at and now() - at < b.NETK.BOOKED_FOR then return true end
-	for _, r in ipairs(W.incoming or {}) do
-		if r.buyerKey == key and r.state == "accepted" then return true end
-	end
-	return false
+-- A rider who booked, as Net.Beacons judges it for the answer to a question (askerBooked: a ride with me that ended
+-- before the question does not count). asked: when the rider last asked me.
+local function hasBooked(key, asked)
+	return W.Mod("Net.Beacons").askerBooked(key, asked)
 end
 
 local function trustCall(name, ...)
@@ -1268,7 +1263,7 @@ local function snapshot()
 end
 
 local function lighthouse(addr, name, key, q, t)
-	if hasBooked(key) then dropSub(key) return end
+	if hasBooked(key, t) then dropSub(key) return end
 	local filter = filterFor(q.place)
 	local sub = S.subs[key]
 	local gapAt = S.gap[key]
@@ -1473,7 +1468,7 @@ local function pushOwed(sub)
 	local packed = kind == "Z"
 	local ok = stage(onlyGone and "close" or "push", sub.key, ":m", sub.addr, kind, function()
 		sub.pending = false
-		if S.subs[sub.key] ~= sub or not Mod.on() or not openDriver() or hasBooked(sub.key) then return nil end
+		if S.subs[sub.key] ~= sub or not Mod.on() or not openDriver() or hasBooked(sub.key, sub.at) then return nil end
 		if kind == "I" and not sub.sync then return nil end -- (she no longer reads I: the changes stay owed and go in her form)
 		local keys, t = {}, now()
 		for key, e in pairs(sub.owed) do keys[#keys + 1] = key end
@@ -1746,7 +1741,7 @@ local function step()
 		return
 	end
 	for key, sub in pairs(S.subs) do
-		if t - sub.at > K.SUB_KEEP or hasBooked(key) then dropSub(key) end
+		if t - sub.at > K.SUB_KEEP or hasBooked(key, sub.at) then dropSub(key) end
 	end
 	if S.nSubs > 0 then
 		detect()

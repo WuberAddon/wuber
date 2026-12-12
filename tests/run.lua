@@ -2282,6 +2282,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/network_means_whisper_265_test", -- 2.6.5: a given-up channel is still "on the network" on screen (whispers work)
 	"net/nothing_unasked_265_test", -- 2.6.5: no row pushed on a change, no reflex flight price to an open driver
 	"net/bounce_265_test", -- 2.6.5: a bounced name is left alone (longer each time); a whisper-heard driver is asked once before her row lapses
+	"net/lists_ignored_265_test", -- 2.6.5: a known driver named in a whispered list is asked at once; a finished ride does not silence the driver
 	"net/rings_265_packed_test", "net/rings_265_codes_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
 	"round8_e",
