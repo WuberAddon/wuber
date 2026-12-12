@@ -20,6 +20,7 @@
 --   test; off: their lists stay packed (Z). Harmless on code without it.
 --   --where on|off [off]  riders of every place look at a stand-in of the simple "Where to?" screen (told drivers of an empty
 --   tile are asked, as in the game); the tile times are measured either way
+--   --allow-no-ring  a run in which no ring forms is not an error (a realm of a few drivers on older versions)
 --   --keep-floor  the version floors stay as built (the ring's and the packed list's); for a mix of real versions, with
 --   --set VERSION=2.6.5 for the code under test
 --   --realm founders|other|<name> [founders]  the realm every player is on: the founders' realm (the four founders are in every
@@ -83,6 +84,7 @@ do
 			local v = value()
 			if v ~= "on" and v ~= "off" then io.stderr:write("swarm: " .. a .. " is on or off\n") os.exit(2) end
 			if a == "--codes" then o.codes = v == "on" else o.where = v == "on" end
+		elseif a == "--allow-no-ring" then o.allowNoRing = true
 		elseif a == "--keep-floor" then o.keepVersionFloor = true
 		elseif a == "--rings" then
 			local v = value()

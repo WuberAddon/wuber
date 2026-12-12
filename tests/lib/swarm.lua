@@ -283,8 +283,8 @@ Swarm.DISCOVERY_KINDS = { D = true, X = true, Q = true, K = true, M = true, Z = 
 Swarm.LIST_KINDS = { M = true, Z = true, I = true }
 
 -- How many drivers one list message tells of: an M or a Z has one row a field after its four header fields; an I (the code
--- list) has three header fields, then a full row a field and code fields ("=" and items of 6 characters plus the price
--- digits its third character counts).
+-- list) has three header fields, then a full row a field and code fields ("=" and items: a "gone" item is 3 characters, any
+-- other 6 plus the price digits its third character counts).
 local B62 = {}
 do
 	local digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
@@ -297,11 +297,11 @@ local function listRows(kind, text)
 		local f = parts[i]
 		if kind == "I" and f:sub(1, 1) == "=" then
 			local at = 2
-			while at + 5 <= #f do
+			while at + 2 <= #f do
 				local h = B62[f:sub(at + 2, at + 2)]
 				if not h then break end
 				n = n + 1
-				at = at + 6 + floor(h / 8)
+				at = at + (floor(h % 8 / 2) == 3 and 3 or 6 + floor(h / 8))
 			end
 		elseif f ~= "" then
 			n = n + 1
