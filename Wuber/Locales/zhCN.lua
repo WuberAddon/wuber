@@ -3313,6 +3313,9 @@ L["%d of them to %s"] = "其中%d位去%s"
 L["Riders looking"] = "找车的乘客"
 L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."] = "过去10分钟内寻找司机的Wuber玩家，每人只计一次。Wuber不知道乘客站在哪里：只有当乘客请你召唤到某个地点时，才会显示该地点所在的地区。"
 
+-- [2.6.5 05a] TODO: translate (05t)
+-- L["Open my shift"] = "Open my shift"
+
 -- UI/Driver/Sheets.lua
 L["One open driver asks %s now"] = "目前有1位开放的司机要价%s"
 L["Open drivers now: lowest %s, middle %s, highest %s"] = "开放的司机：最低%s，中间%s，最高%s"
