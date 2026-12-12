@@ -3,13 +3,15 @@
 --   daily cap and expiry, redeeming in the request path, used on arrival, the crew's IOU facts.
 -- API: DR.recentPaid, DR.RAINCHECK, DR.RaincheckEligible, DR.GiveRaincheck, DR.Rainchecks,
 --   DR.RaincheckHeard, DR.RaincheckFact, DR.RaincheckRedeem, DR.RaincheckSync, DR.RaincheckTick,
---   DR.RaincheckCounts, DR.RaincheckGiven, DR.RaincheckFor, DR.RideIdOf, DR.RecentPaidSave, DR.RecentPaidLoad
+--   DR.RaincheckCounts, DR.RaincheckGiven, DR.RaincheckFor, DR.RideIdOf, DR.RecentPaidSave, DR.RecentPaidLoad,
+--   DR.CouponDecide, DR.CouponReqId, DR.CouponEntry, DR.CouponState, DR.CouponList, DR.IssueCoupon,
+--   DR.RedeemCoupon, DR.CancelCoupon
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens Listen DRIVE_PAID, Listen DRIVE_STATE, Listen DRIVE_REMOVED, Listen DRIVE_RITUAL, Listen RAINCHECK (ask,
 --   accept, decline from Net.Raincheck); fires RAINCHECK ("book", what, id), DRIVE_ALERT (kind "raincheck",
---   data { rideId, name }, through DR.Alert)
+--   data { rideId, name }, through DR.Alert), COUPON (state, key, name, service, c)
 -- Standalone: no
 -- Test: tests/drive/raincheck_test.lua
 -- From: new in Wuber 2.3.0
@@ -681,3 +683,211 @@ function DR.RecentPaidLoad(list)
 		end
 	end
 end
+
+---------------------------------------------------------------------------
+-- (#766) Ride Coupons: local account-wide ledger (WuberDB.coupons), zero wire
+---------------------------------------------------------------------------
+
+local COUPON_SERVICES = { summon = true, portal = true, food = true, water = true }
+local COUPON = { MAX = 500, KEEP = 90 * 86400, NAME_MAX = 48 }
+local couponSeq = 0
+
+local function couponsBook(make)
+	if type(W.db) ~= "table" then return nil end
+	if type(W.db.coupons) ~= "table" then
+		if not make then return nil end
+		W.db.coupons = { v = 1, list = {} }
+	end
+	if type(W.db.coupons.list) ~= "table" then
+		if not make then return nil end
+		W.db.coupons.list = {}
+	end
+	return W.db.coupons
+end
+
+local function couponKey(name)
+	name = W.Str(name)
+	if not name then return nil end
+	local clean = W.Clean(name, COUPON.NAME_MAX)
+	if clean == "" then return nil end
+	local k = W.Key(clean)
+	if not k or k == "" then return nil end
+	return k, clean
+end
+
+local function pruneCoupons(list, t)
+	local n = 0
+	for _ in pairs(list) do n = n + 1 end
+	if n <= COUPON.MAX then return end
+	for k, rec in pairs(list) do
+		if type(rec) == "table" and rec.state == "redeemed"
+			and t - (tonumber(rec.redeemedAt or rec.issuedAt) or 0) > COUPON.KEEP then
+			list[k] = nil
+		end
+	end
+end
+
+-- Stable per-request id for a queue customer (Wuber ride id when present, else monotonic local id).
+function DR.CouponReqId(c)
+	if type(c) ~= "table" then return nil end
+	local ride = DR.RideIdOf(c)
+	if ride then return ride end
+	if not c.couponReqId then
+		couponSeq = couponSeq + 1
+		c.couponReqId = "q" .. couponSeq
+	end
+	return c.couponReqId
+end
+
+-- Pure decision function for #766 Ride Coupons (zero WoW API calls).
+function DR.CouponDecide(rec, ctx)
+	ctx = type(ctx) == "table" and ctx or {}
+	if ctx.raid or ctx.helper then return {} end
+	local st = type(rec) == "table" and rec.state or nil
+	local reqId = ctx.reqId
+	local eligible = COUPON_SERVICES[ctx.service or ""] == true
+	if st == "available" then
+		local issuedThisRide = reqId ~= nil and rec.skipReq ~= nil and rec.skipReq == reqId
+		local appliesNow = eligible and not issuedThisRide
+		return {
+			tag = "available",
+			action = "redeem",
+			canCancel = ctx.surface == "customer",
+			zeroDue = appliesNow,
+			notify = appliesNow and not ctx.notified,
+			autoRedeem = appliesNow and ctx.completed == true,
+		}
+	end
+	if st == "redeemed" and reqId ~= nil and rec.redeemedOn == reqId then
+		return {
+			tag = "redeemed",
+			action = "issue",
+		}
+	end
+	return {
+		tag = nil,
+		action = "issue",
+	}
+end
+
+function DR.CouponEntry(name)
+	local k = couponKey(name)
+	local b = k and couponsBook(false)
+	local rec = b and b.list[k]
+	return type(rec) == "table" and rec or nil
+end
+
+function DR.CouponState(name)
+	local rec = DR.CouponEntry(name)
+	return rec and rec.state or nil
+end
+
+function DR.CouponList()
+	local b = couponsBook(false)
+	return b and b.list or nil
+end
+
+function DR.IssueCoupon(name, skipReq)
+	local k, clean = couponKey(name)
+	if not k or k == W.myKey then return false, "name" end
+	local b = couponsBook(true)
+	if not b then return false, "db" end
+	local t = stamp()
+	local rec = {
+		name = clean,
+		state = "available",
+		issuedAt = t,
+		issuedBy = W.myKey,
+		skipReq = W.Str(skipReq) or nil,
+		redeemedAt = nil,
+		redeemedKind = nil,
+		redeemedOn = nil,
+	}
+	b.list[k] = rec
+	pruneCoupons(b.list, t)
+	call("Changed")
+	return true, rec
+end
+
+function DR.RedeemCoupon(name, kind, reqId)
+	local k = couponKey(name)
+	local b = k and couponsBook(false)
+	local rec = b and b.list[k]
+	if type(rec) ~= "table" or rec.state ~= "available" then return false, "none" end
+	local svc = COUPON_SERVICES[kind or ""] and kind or "manual"
+	local rid = W.Str(reqId) or nil
+	rec.state = "redeemed"
+	rec.redeemedAt = stamp()
+	rec.redeemedKind = svc
+	rec.redeemedOn = rid
+	rec.skipReq = nil
+	local c = DR.customers and DR.customers[k]
+	if type(c) == "table" and (not rid or DR.CouponReqId(c) == rid) then
+		if not c.fullFare and (tonumber(c.price) or 0) > 0 then c.fullFare = c.price end
+		c.price = 0
+		c.coupon = "redeemed"
+		if c.state == "arrived" and not c.walked and DR.Rank and DR.Rank(c.state) < DR.Rank("paid") then
+			call("Do", "PAID", c.name, 0, "m")
+		end
+	end
+	W.Fire("COUPON", "redeemed", k, rec.name, svc, c)
+	call("Changed")
+	return true, rec
+end
+
+function DR.CancelCoupon(name)
+	local k = couponKey(name)
+	local b = k and couponsBook(false)
+	local rec = b and b.list[k]
+	if type(rec) ~= "table" or rec.state ~= "available" then return false, "none" end
+	b.list[k] = nil
+	local c = DR.customers and DR.customers[k]
+	if type(c) == "table" and c.coupon == "available" then
+		if c.fullFare then
+			c.price = c.fullFare
+			c.fullFare = nil
+		end
+		c.coupon = nil
+		c.couponNotified = nil
+	end
+	call("Changed")
+	return true
+end
+
+local function couponStateHook(c)
+	if type(c) ~= "table" or not W.Str(c.name) then return end
+	if c.state == "paid" or c.state == "done" then return end
+	local rec = DR.CouponEntry(c.name)
+	local service = c.portalAsk and "portal" or "summon"
+	local reqId = DR.CouponReqId(c)
+	if c.coupon == "redeemed" then
+		c.price = 0
+		if c.state == "arrived" and not c.walked and DR.Rank and DR.Rank(c.state) < DR.Rank("paid") then
+			call("Do", "PAID", c.name, 0, "m")
+		end
+		return
+	end
+	if not rec then return end
+	local d = DR.CouponDecide(rec, {
+		surface = "queue",
+		service = service,
+		reqId = reqId,
+		completed = c.state == "arrived" and not c.walked,
+		notified = c.couponNotified == true,
+		raid = call("RaidMode") == true,
+		helper = W.Str(c.helperOf) ~= nil,
+	})
+	if d.zeroDue == true then
+		if not c.fullFare and (tonumber(c.price) or 0) > 0 then c.fullFare = c.price end
+		c.price = 0
+		c.coupon = "available"
+		if d.notify == true then
+			c.couponNotified = true
+			W.Fire("COUPON", "available", c.key or W.Key(c.name), c.name, service, c)
+		end
+	end
+	if d.autoRedeem == true then
+		DR.RedeemCoupon(c.name, service, reqId)
+	end
+end
+W.Listen("DRIVE_STATE", couponStateHook)

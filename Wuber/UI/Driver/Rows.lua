@@ -4,7 +4,7 @@
 -- API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.CopyName, D.OpenMenu, D.RaidAction,
 --   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain,
 --   D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp
--- Internals: paintOwes (look 2.6: "owes 50s" as a gold-tinted tag after the state words, console rows only), layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
+-- Internals: paintOwes (look 2.6: "owes 50s" as a gold-tinted tag after the state words, console rows only), paintCoupon (#766: lazy "Coupon available" / "Coupon redeemed" chip), layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
 --   the next row by its height), textW, paintGetApp (the "Invite to Wuber" pill on a chat rider's row, made
 --   on first use; a tap only queues or cancels the whisper, the big button's next click sends it),
 --   SUMMON (forms), summonSays (2.4: the game's word on a rider's summon, DR.SummonSeen: "has the summon
@@ -637,10 +637,11 @@ local function layRow(r)
 		end
 	end
 	local owesFlow = owes and not owesIn and r.owes or false
+	local coupon = r.coupon ~= nil and r.coupon:IsShown()
 	local invite = r.getapp ~= nil and r.getapp:IsShown()
 	local replyBtn = r.replyBtn ~= nil and r.replyBtn:IsShown()
 	local pass = r.pass ~= nil and r.pass:IsShown()
-	local chips = invite or r.again:IsShown() or r.station:IsShown() or (r.heard ~= nil and r.heard:IsShown()) or (r.reply ~= nil and r.reply:IsShown()) or replyBtn or pass or owesFlow ~= false
+	local chips = invite or coupon or r.again:IsShown() or r.station:IsShown() or (r.heard ~= nil and r.heard:IsShown()) or (r.reply ~= nil and r.reply:IsShown()) or replyBtn or pass or owesFlow ~= false
 	-- the chip lines first (their count is the row's height): line 1 is the row's second line
 	local line, x = 1, x0
 	local full = wdt - 8
@@ -648,7 +649,7 @@ local function layRow(r)
 	local places
 	local function flow(limit) -- limit: where the first chip line ends
 		line, x, places = 1, x0, {}
-		for _, chip in ipairs({ owesFlow, r.heard or false, r.reply or false, r.replyBtn or false, r.station, r.again, r.getapp or false }) do
+		for _, chip in ipairs({ owesFlow, r.coupon or false, r.heard or false, r.reply or false, r.replyBtn or false, r.station, r.again, r.getapp or false }) do
 			if chip and chip:IsShown() then
 				local cw = N(chip:GetWidth()) or 60
 				if x + cw > limit and (x > x0 or limit < full) then
@@ -731,6 +732,40 @@ local function paintOwes(r, words)
 	end
 	r.owes:SetTag(words)
 	r.owes:Show()
+end
+
+-- (#766) lazy coupon chip ("Coupon available" teal / "Coupon redeemed" gold)
+local function paintCoupon(r, c)
+	local tag = nil
+	if type(c) == "table" and not S(c.helperOf) and not c.iouOnly then
+		if c.coupon == "available" or c.coupon == "redeemed" then
+			tag = c.coupon
+		elseif S(c.name) and type(DR.CouponEntry) == "function" and type(DR.CouponDecide) == "function" then
+			local rec = dr("CouponEntry", c.name)
+			if type(rec) == "table" then
+				local reqId = dr("CouponReqId", c)
+				local d = dr("CouponDecide", rec, {
+					surface = "queue",
+					service = c.portalAsk and "portal" or "summon",
+					reqId = reqId,
+					raid = dr("RaidMode") == true,
+					helper = S(c.helperOf) ~= nil,
+				})
+				tag = type(d) == "table" and d.tag or nil
+			end
+		end
+	end
+	if not tag then
+		if r.coupon then r.coupon:Hide() end
+		return
+	end
+	if not r.coupon then r.coupon = T.Chip(r, "", "teal") end
+	if tag == "redeemed" then
+		r.coupon:SetChip(W.L["Coupon redeemed"], "gold")
+	else
+		r.coupon:SetChip(W.L["Coupon available"], "teal")
+	end
+	r.coupon:Show()
 end
 
 -- the station chip (2+ stations only)
@@ -958,6 +993,7 @@ end
 function D.PaintRaidRow(r, row, t)
 	r.c, r.raidRow = row, true
 	paintOwes(r, nil)
+	paintCoupon(r, nil)
 	paintAgain(r, nil)
 	paintGetApp(r, nil)
 	if D.RowArcane then D.RowArcane(r, nil) end -- (arcane fx) a raid row has no summoning circle
@@ -1134,6 +1170,7 @@ function D.PaintRow(r, c, t)
 	paintPioneer(r, c.name)
 	setShown(r.app, c.source == "wuber")
 	paintStation(r, S(c.station) and #D.Stations() >= 2 and S(c.station) or nil)
+	paintCoupon(r, c)
 	paintAgain(r, c)
 	paintGetApp(r, c)
 	paintPass(r, D.Passphrase(c))
