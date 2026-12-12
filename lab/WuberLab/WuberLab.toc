@@ -29,6 +29,7 @@ AutoSteps7.lua
 AutoKeys.lua
 AutoButtons.lua
 AutoSpeed.lua
+AutoNet.lua
 Run.lua
 Checks.lua
 Pretend.lua
