@@ -208,6 +208,9 @@ end
 --   oldDirs    { ["2.6.3"] = <Wuber folder of that release>, ... }: the folders of the old clients' versions. A version of
 --              the mix with no folder is played by the first version's code (M.folded says so)
 --   progress   function(minute, of) called every 5 played minutes
+--   fullDriver true: the driver under test loads the whole addon (the other characters stay light)
+--   onReady, onCounted   function(ctx) called when the drivers have gone online and when the counted minutes begin;
+--              ctx = { w, driver, own, drivers, warmEnd } is also the third value RealLoad.run returns
 function RL.run(o)
 	local p = {}
 	for k, v in pairs(RL.KNOBS) do p[k] = v end
@@ -315,7 +318,10 @@ function RL.run(o)
 
 	-- the characters on the code under test
 	local testDirs = p.testDir and { Wuber = p.testDir } or nil
-	local driver = Swarm.addClient(w, RL.DRIVER, { light = true, driver = true, addonDirs = testDirs })
+	-- (p.fullDriver: the whole addon, window and Drive mode too, as the game loads it; the figures above were calibrated
+	-- with the light one, and tools/flood-cost.lua measures the whole one)
+	local driver = p.fullDriver and Swarm.addClient(w, RL.DRIVER, { class = "WARLOCK", spot = "Ratchet", addonDirs = testDirs })
+		or Swarm.addClient(w, RL.DRIVER, { light = true, driver = true, addonDirs = testDirs })
 	driver.swarmRole = "driver"
 	local own = { driver }
 	local closedOwn = {}
@@ -396,9 +402,11 @@ function RL.run(o)
 	end
 	for i, d in ipairs(drivers) do
 		seedFlights(d, math.max(12, p.prices[2]))
-		d.W.SetDriving(true)
+		if d == driver and p.fullDriver then d.W.Driver.SetOnline(true) else d.W.SetDriving(true) end
 	end
 	w:advance(5)
+	local ctx = { w = w, driver = driver, own = own, drivers = drivers, warmEnd = warmEnd }
+	if p.onReady then p.onReady(ctx) end
 
 	-- question to answer at the driver under test, read off every whisper that leaves
 	local pendingQ, lastAnswer, answerSecs, askers = {}, {}, {}, {}
@@ -453,7 +461,11 @@ function RL.run(o)
 			joined = joined + 1
 			olds[#olds + 1] = addOld()
 		end
-		if not snapped and counted() then snapped = true snapshot() end
+		if not snapped and counted() then
+			snapped = true
+			snapshot()
+			if p.onCounted then p.onCounted(ctx) end
+		end
 		if sec % 5 == 0 then
 			for _, c in ipairs(olds) do
 				local u = windowUntil[c]
@@ -600,7 +612,7 @@ function RL.run(o)
 		if ver == firstVer then n263 = n263 + n end
 	end
 	M.firstVersion, M.firstVersionShare = firstVer, nOld > 0 and n263 / nOld or 0
-	return M, w
+	return M, w, ctx
 end
 
 ---------------------------------------------------------------------------
