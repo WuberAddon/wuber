@@ -11,6 +11,9 @@
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local ANITA, BOB, TESTCHAR = T.ANITA, T.BOB, T.TESTCHAR
+-- WUBER_LIST_SEED=n runs the file with another seed for the world's random numbers (a sweep before a push: the hosted
+-- runners draw other numbers).
+local SEED = tonumber(os.getenv("WUBER_LIST_SEED")) or 5
 
 -- the whispers that left a client for one player since a place in the log (kind nil: any)
 local function whispersTo(w, from, target, since, kind)
@@ -26,7 +29,7 @@ local function whispersTo(w, from, target, since, kind)
 end
 
 test("bounce 2.6.5: a name that just bounced is not whispered again until she is heard from; a ride's own message still goes", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ seed = SEED })
 	local a = T.rider(w, TESTCHAR)
 	T.settle(w)
 	local p = w:addBot("Gone Driver")
@@ -55,7 +58,7 @@ test("bounce 2.6.5: a name that just bounced is not whispered again until she is
 end)
 
 test("bounce 2.6.5: a ride's own message is never held back by a bounce", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ seed = SEED })
 	local a = T.rider(w, TESTCHAR)
 	T.settle(w)
 	local p = w:addBot("Gone Driver")
@@ -71,7 +74,7 @@ test("bounce 2.6.5: a ride's own message is never held back by a bounce", functi
 end)
 
 test("bounce 2.6.5: a name that bounces again is left alone longer each time: 5 min, 30 min, an hour", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ seed = SEED })
 	local a = T.rider(w, TESTCHAR)
 	T.settle(w)
 	local p = w:addBot("Gone Driver")
@@ -113,7 +116,7 @@ local function founderAndDriver(w)
 end
 
 test("flicker 2.6.5: a driver who stays open stays on a founder's list (no drop at 11 min and return at 15)", function()
-	local w = T.newWorld({ realm = H.FOUNDER_REALM })
+	local w = T.newWorld({ realm = H.FOUNDER_REALM, seed = SEED })
 	local a, d, key = founderAndDriver(w)
 	ok(a.W.drivers[key] ~= nil, "the founder's client lists the driver from her announce")
 	eq(a.W.drivers[key].via, "WHISPER", "heard by whisper only")
@@ -134,7 +137,7 @@ test("flicker 2.6.5: a driver who stays open stays on a founder's list (no drop 
 end)
 
 test("flicker 2.6.5: guard - a driver who closed without a word still leaves the list when she always did", function()
-	local w = T.newWorld({ realm = H.FOUNDER_REALM })
+	local w = T.newWorld({ realm = H.FOUNDER_REALM, seed = SEED })
 	local a, d, key = founderAndDriver(w)
 	ok(a.W.drivers[key] ~= nil, "listed")
 	local heardAt = a.W.drivers[key].whisperAt
@@ -153,7 +156,7 @@ test("flicker 2.6.5: guard - a driver who closed without a word still leaves the
 end)
 
 test("flicker 2.6.5: guard - an ordinary rider with the window closed asks nothing extra", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ seed = SEED })
 	local a = T.rider(w, TESTCHAR)
 	T.settle(w)
 	w:addBot("New Lock", { spot = "Gadgetzan" })

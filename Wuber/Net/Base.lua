@@ -967,8 +967,8 @@ function W.CheckChannel(tryJoin)
 end
 
 -- The game answers our channel sends with "not in that channel" (result 7) while its own list still shows the channel
--- (seen on a driver in the real game, 11 Dec 2026: 109 refused sends in a row to the end of the session; nothing in Wuber
--- had left the channel, and W.CheckChannel saw nothing wrong because GetChannelName still gave a number). Net.Transport
+-- (seen on a driver in the real game, 11 Dec 2026: every channel send of the session refused, 109 in a row, not one accepted;
+-- nothing in Wuber had left the channel, and W.CheckChannel saw nothing wrong because GetChannelName still gave a number). Net.Transport
 -- tells every channel send's outcome here. After NETK.LOST_AFTER refused sends in a row the channel is left and joined
 -- again the usual way (W.CheckChannel: only once the game's own channels are in, and moved past them, so they keep their
 -- numbers), at most once per NETK.LOST_WAITS step (at once, then 1, 5 and 15 minutes apart) until a send is accepted

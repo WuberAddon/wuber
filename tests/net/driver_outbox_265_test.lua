@@ -72,7 +72,7 @@ local function firstTo(list, target, from)
 end
 
 test("driver outbox 2.6.5: a flood of old clients' Q, F and K: every asker is answered fast, next to nothing is dropped (seed " .. SEED .. ")", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ seed = SEED })
 	local d = busyDriver(w)
 	local next = dice(SEED)
 	local names = bots(w, 220)
@@ -121,7 +121,7 @@ test("driver outbox 2.6.5: a flood of old clients' Q, F and K: every asker is an
 end)
 
 test("driver outbox 2.6.5: an answer does not wait behind names for peers (K)", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ seed = SEED })
 	local d = busyDriver(w)
 	local names = bots(w, 12, "Peer")
 	w:addBot("Rider One")
@@ -147,7 +147,7 @@ test("driver outbox 2.6.5: an answer does not wait behind names for peers (K)", 
 end)
 
 test("driver outbox 2.6.5: with the whisper line full a question takes a waiting K's place, and the K is counted", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ seed = SEED })
 	local d = busyDriver(w)
 	local names = bots(w, 16, "Peer")
 	w:addBot("Other Driver")
@@ -168,7 +168,7 @@ test("driver outbox 2.6.5: with the whisper line full a question takes a waiting
 end)
 
 test("driver outbox 2.6.5: the same names are not whispered twice to one player within a few seconds", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ seed = SEED })
 	local d = busyDriver(w)
 	w:addBot("Peer One")
 	w:advance(10)

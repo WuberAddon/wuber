@@ -7,6 +7,9 @@
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local ANITA = T.ANITA
+-- WUBER_LIST_SEED=n runs the file with another seed for the world's random numbers (a sweep before a push: the hosted
+-- runners draw other numbers).
+local SEED = tonumber(os.getenv("WUBER_LIST_SEED")) or 5
 
 local function entry(c)
 	for _, ch in ipairs(c.player.channels) do
@@ -81,7 +84,7 @@ local function rejoinLines(c)
 end
 
 test("channel 2.6.5: sends refused with 'not in that channel' -> the channel is left and joined again, the find log says so", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ seed = SEED })
 	local d = T.driver(w, ANITA, { spot = "Ratchet" })
 	T.settle(w)
 	T.goOnline(d)
@@ -110,7 +113,7 @@ test("channel 2.6.5: sends refused with 'not in that channel' -> the channel is 
 end)
 
 test("channel 2.6.5: a rejoin that does not help is tried again later and later, not every few seconds", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ seed = SEED })
 	local d = T.driver(w, ANITA, { spot = "Ratchet" })
 	T.settle(w)
 	T.goOnline(d)
@@ -138,7 +141,7 @@ test("channel 2.6.5: a rejoin that does not help is tried again later and later,
 end)
 
 test("channel 2.6.5: guard - a healthy channel is never left", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ seed = SEED })
 	local d = T.driver(w, ANITA, { spot = "Ratchet" })
 	T.settle(w)
 	T.goOnline(d)
