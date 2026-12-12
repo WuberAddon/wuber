@@ -220,6 +220,12 @@ return {
 			local lbl = sh and sh.gift and sh.gift.label and sh.gift.label:GetText() or ""
 			return lbl:find("Gifted", 1, true) ~= nil and hasText(ctx, "stamped gifted"), "expected Gifted toast and stamped label"
 		end },
+	{ id = "Block <Button> @Customers.lua", on = "note",
+		does = "Opens the block confirmation and reason dialog for the customer.",
+		check = function(ctx)
+			local menu = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.menu
+			return menu and menu.blocking == true and menu.frame and menu.frame:IsShown() == true, "expected block reason dialog to open"
+		end },
 
 	-- Customers screen (probed on customers)
 	{ id = "[circle] <Button> @Screens.lua", on = "customers",

@@ -12,6 +12,8 @@ WuberLabBarSteps = {
 		{ k = "s", n = 52, t = "Needs your Warlock online and NOT driving, and two other accounts (or the Lab's pretend riders) asking for a summon while no driver is open: the minimap button shows a gold dot, its hover says drivers are wanted, and one toast offers Open up." },
 		{ k = "h", t = "From players' reports" },
 		-- [09]
+		{ k = "s", n = 91, t = "Needs one Warlock account with Advanced mode on and at least one past customer (not in your crew) in Drive -> Customers. Click a customer to open their record, press [Block], and confirm in the block dialog: their record and row show Blocked, the button switches to [Unblock], and they appear in Blocked. Press [Unblock]: Blocked clears on their record and row, and they are removed from Blocked." },
+		{ k = "s", n = 94, t = "Needs an open shift at 50s (Sounds on, big button shown) and a second account riding: have the rider open trade and type 5s, then 50s. One chime plays when 50s is reached and the button says \"Accept 50s from ...\", not at 5s and not a second time." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so WoW saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },
