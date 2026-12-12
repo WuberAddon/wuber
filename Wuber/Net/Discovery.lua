@@ -3,8 +3,8 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST,
---   NETK.{CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
--- Internals: capLeft, goodName, gossipNames, heardGossip, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper
+--   NETK.{KEEP_ASK,KEEP_LOOK,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
+-- Internals: capLeft, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
 -- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
 -- Events: listens On PLAYER_LOGIN; fires (none); sets Net.Beacons.noteDirectory
@@ -1003,6 +1003,7 @@ local function pruneFallback(t)
 	older(fb.rejected, NETK.GOSSIP_FRESH)
 	older(fb.direct, NETK.GOSSIP_FRESH)
 	older(fb.routeHeard, NETK.ADVERT_FRESH)
+	older(fb.bounced, NETK.BOUNCE_KEEP)
 	for k, until_ in pairs(fb.offlineUntil) do
 		if t >= until_ then fb.offlineUntil[k] = nil end
 	end
@@ -1016,6 +1017,8 @@ local function pruneFallback(t)
 		end
 	end
 end
+
+local keepAlive -- (below: it sends with sendMentionQ)
 
 -- Every second: the rounds (10 s after login; when the window opens; every 60 s while it is
 -- open, every 5 min while closed; unconfirmed names a few seconds after a K), the health
@@ -1054,6 +1057,10 @@ local function tickWhisper()
 	if wasLoginDone then round.shown = shown end
 	health(t)
 	maybeRejoin(t)
+	if t >= (round.keepAt or 0) then
+		round.keepAt = t + NETK.KEEP_LOOK
+		keepAlive(t)
+	end
 	if t >= round.pruneAt then
 		round.pruneAt = t + 15
 		pruneFallback(t)
@@ -1120,8 +1127,56 @@ local function sendMentionQ(key, addr)
 	return true
 end
 
+---------------------------------------------------------------------------
+-- A driver heard only by whisper is asked once more before her row lapses
+---------------------------------------------------------------------------
+-- A driver listed from her own whispered D leaves the list NETK.DRIVER_TTL_WHISPER (660 s) after it (W.ExpireDrivers), and
+-- nothing made sure she was asked again before that: a founder's client hears each driver's announce only every 15 min, a
+-- closed window asks at most every 10 min in rounds that come every 5, a round can be full. So a driver who was open all
+-- along dropped off at 11 min and came back at the next answer or announce, minutes later. Now, NETK.KEEP_ASK seconds
+-- before such a row would lapse, she is asked ONE plain Q (the same three fields as any whispered Q, inside the same
+-- per-minute cap and booked like one, so no round asks her again on top), if her row matters to somebody now: the window
+-- is open, she is a favourite or at a watched place, or this is a founder's client. An open driver answers with her D and
+-- stays; a closed one does not answer, and her row lapses when it always did: no row lives longer than before unless the
+-- driver herself said she is open. A ring member (her row is the ring's) and a row told by another driver are not asked.
+NETK.KEEP_ASK = 90
+NETK.KEEP_LOOK = 5 -- seconds between two looks for such rows
+keepAlive = function(t)
+	if not W.db or W.net.cantSend or (W.RideActive and W.RideActive()) then return end
+	local ttl = NETK.DRIVER_TTL_WHISPER
+	local due = {}
+	for key, d in pairs(W.drivers) do
+		local at = d.whisperAt
+		if at and d.via == "WHISPER" and not d.told and t - at >= ttl - NETK.KEEP_ASK and t - at <= ttl
+			and t - (d.heard or 0) >= ttl - NETK.KEEP_ASK then
+			local q, off = fb.qAt[key], fb.offlineUntil[key]
+			if not (q and q >= at) and not (off and t < off) then due[#due + 1] = d end
+		end
+	end
+	if #due == 0 then return end
+	table.sort(due, function(a, b)
+		if a.whisperAt ~= b.whisperAt then return a.whisperAt < b.whisperAt end
+		return a.key < b.key
+	end)
+	local looking, founder = uiShown(), amFounder()
+	local rings = W.RINGS_ON and W.Mod("Net.Rings") or nil
+	local sent = 0
+	for _, d in ipairs(due) do
+		if sent >= 2 then break end
+		local matters = looking or founder or (db().favs[d.key] and W.FavHere(d.key))
+			or (W.IsWatched and d.dest and W.IsWatched(d.dest) == true)
+		local member = rings and type(rings.ttl) == "function" and rings.ttl(d) ~= nil
+		local addr = address(d.addr or d.name)
+		if matters and not member and addr then
+			if not sendMentionQ(d.key, addr) then break end -- (the minute's questions are used up: the next look tries again)
+			sent = sent + 1
+		end
+	end
+end
+
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
 Mod.capLeft, Mod.goodName, Mod.heardGossip, Mod.maybeGossip, Mod.rememberPeer, Mod.round = capLeft, goodName, heardGossip, maybeGossip, rememberPeer, round
+Mod.keepAlive = keepAlive
 Mod.sendMentionQ = sendMentionQ
 Mod.gossipNames = gossipNames -- (Net.GroupRoute: the names of its K)
 Mod.tickWhisper = tickWhisper

@@ -189,8 +189,10 @@ local function makeRoom()
 		end
 	end
 	if low >= K.LOW_MAX and victim then
-		table.remove(queue, victim)
-		if W.net then W.net.dropped = (W.net.dropped or 0) + 1 end
+		local gone = table.remove(queue, victim)
+		local TM = W.Mod("Net.Transport")
+		if TM and type(TM.dropped) == "function" then TM.dropped(gone and gone.kind) -- (counted by kind too)
+		elseif W.net then W.net.dropped = (W.net.dropped or 0) + 1 end
 		S.gaveUp = (S.gaveUp or 0) + 1
 	end
 end

@@ -3417,6 +3417,23 @@ function World:dropAllChannels(client)
 	client:fire("CHANNEL_UI_UPDATE")
 end
 
+-- The server no longer has this character in a custom channel, but the game's own list still shows it (seen in the real
+-- game on 11 Dec 2026: GetChannelName kept giving the channel's number while every addon message to it was answered
+-- with 7, InvalidChannel, for the rest of the session). The entry stays in the list as a ghost: nothing is heard on it,
+-- every send to it is refused with 7, and leaving it (LeaveChannelByName) takes it off the list, so a new join is a real one.
+function World:ghostChannel(client, name)
+	local p = client.player
+	for _, c in ipairs(p.channels) do
+		if c.name:lower() == name:lower() then
+			c.ghost = true
+			local ch = self.channels[name:lower()]
+			if ch then ch.members[client] = nil end
+			return true
+		end
+	end
+	return false
+end
+
 -- A loading screen: custom channels may be lost
 function World:dropChannels(client)
 	local p = client.player
@@ -3574,7 +3591,7 @@ function World:sendAddon(client, prefix, text, chatType, target)
 		local index = tonumber(target)
 		if not index then return H.SEND_RESULT.InvalidChannel end
 		local c = self:channelOf(p, index)
-		if not c then
+		if not c or c.ghost then -- (ghost: World:ghostChannel)
 			entry.result = H.SEND_RESULT.InvalidChannel
 			client.sendFailures = (client.sendFailures or 0) + 1
 			self.addonLog[#self.addonLog + 1] = entry
