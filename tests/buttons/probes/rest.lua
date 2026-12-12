@@ -318,6 +318,39 @@ return {
 			assert(opts().target ~= before.target, "scrolling earnings target slider did not update target")
 		end,
 	},
+	{
+		id = "Set goal <Button> @Earnings.lua",
+		on = "earnings_heatmap",
+		does = "Set goal button cycles tonight's per-character gold goal on Earnings.",
+		before = function(ctx)
+			return { goal = ctx.W.Driver.GoalCopper() }
+		end,
+		check = function(ctx, before)
+			assert(ctx.W.Driver.GoalCopper() ~= before.goal, "clicking Set goal on earnings_heatmap did not update goal")
+		end,
+	},
+	{
+		id = "Set goal <Button> @Earnings.lua",
+		on = "earnings_tips",
+		does = "Set goal button cycles tonight's per-character gold goal on Earnings.",
+		before = function(ctx)
+			return { goal = ctx.W.Driver.GoalCopper() }
+		end,
+		check = function(ctx, before)
+			assert(ctx.W.Driver.GoalCopper() ~= before.goal, "clicking Set goal on earnings_tips did not update goal")
+		end,
+	},
+	{
+		id = "Set goal <Button> @Earnings.lua",
+		on = "simple_earnings",
+		does = "Set goal button cycles tonight's per-character gold goal on Simple Earnings.",
+		before = function(ctx)
+			return { goal = ctx.W.Driver.GoalCopper() }
+		end,
+		check = function(ctx, before)
+			assert(ctx.W.Driver.GoalCopper() ~= before.goal, "clicking Set goal on simple_earnings did not update goal")
+		end,
+	},
 
 	-- Help and Help Bug screens (help, help_bug)
 	{

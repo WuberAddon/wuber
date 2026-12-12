@@ -4294,6 +4294,18 @@ L["Complete 3 paid summons within 20 minutes."] = "Conclua 3 evocações pagas e
 L["Your Wuber Helper is out of date: wuber.io/helper"] = "Seu Wuber Helper está desatualizado: wuber.io/helper"
 L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "Novos motoristas veem o primeiro turno em cinco passos, além de dez medalhas de direção, passageiros ajudados, progresso de Pioneiro e tipo de reino lembrado nas Configurações."
 L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Clicadores de portal recebem contagem de cliques, cartão de fim de turno, avisos de pedido e opção Ficar entre portais, enquanto passageiros veem motoristas abertos mais cedo."
+-- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
+-- L["Goal reached"] = "Goal reached"
+-- L["Set goal"] = "Set goal"
+-- L["Tonight's goal"] = "Tonight's goal"
+-- L["Tonight: %s"] = "Tonight: %s"
+-- L["Tonight: off"] = "Tonight: off"
+-- UI/Bug.lua & UI/Commands.lua (2.6.5 step 09b: /wuber improve; translated in 09t)
+-- L["Cleared the unsure-requests list."] = "Cleared the unsure-requests list."
+-- L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."] = "Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."
+-- L["No unsure requests recorded yet."] = "No unsure requests recorded yet."
+-- L["Requests Wuber was unsure about"] = "Requests Wuber was unsure about"
+-- L["Type /wuber improve clear to empty this list."] = "Type /wuber improve clear to empty this list."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"

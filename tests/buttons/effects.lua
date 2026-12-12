@@ -426,6 +426,7 @@ G.earnings2 = {
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "earnings_tips", expect = "changed" },
 	{ id = "[color] <Button> @Earnings.lua", action = "click", on = "earnings_tips", expect = "same", why = "clicking the heatmap cell updates/keeps the selected cell without changing visibleTexts in this state" },
 	{ id = "Reset stats <Button> @Earnings.lua", action = "click", on = "earnings_tips", expect = "changed" },
+	{ id = "Set goal <Button> @Earnings.lua", action = "click", on = "earnings_tips", expect = "changed" },
 	{ id = "[circle] <Slider> @Earnings.lua", action = "click", on = "earnings_tips", expect = "same", why = "fake game clickOn only fires OnMouseDown/OnMouseUp (enabling wheelOn) and does not move a Slider's value (wheel + db checked in google_b2_probes_test.lua)" },
 }
 G.earnings3 = {
@@ -441,6 +442,7 @@ G.earnings3 = {
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "earnings_heatmap", expect = "changed" },
 	{ id = "[color] <Button> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "same", why = "clicking the heatmap cell updates/keeps the selected cell without changing visibleTexts in this state" },
 	{ id = "Reset stats <Button> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "changed" },
+	{ id = "Set goal <Button> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "changed" },
 	{ id = "[circle] <Slider> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "same", why = "fake game clickOn only fires OnMouseDown/OnMouseUp (enabling wheelOn) and does not move a Slider's value (wheel + db checked in google_b2_probes_test.lua)" },
 }
 G.earnings4 = {
@@ -651,6 +653,7 @@ G.simple = {
 	{ id = "Today <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "same", why = "Today is already the active range segment on simple_earnings, so clicking it changes nothing" },
 	{ id = "7 days <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "same", why = "simple_earnings has no logged rides, so switching range to 7 days updates s.range without changing visible text (checked in google_b2_probes_test.lua)" },
 	{ id = "30 days <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "same", why = "simple_earnings has no logged rides, so switching range to 30 days updates s.range without changing visible text (checked in google_b2_probes_test.lua)" },
+	{ id = "Set goal <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "changed" },
 }
 G.floats = {
 	{ id = "[circle] <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
@@ -667,8 +670,11 @@ G.rider6 = {
 	{ id = "[circle] <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "! <Button> @Toasts.lua", action = "click", on = "finding_grouped", expect = "changed" },
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "blocked_off", expect = "changed" },
+	{ id = "Search by name <Frame> @Messages.lua", action = "click", on = "blocked_off", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
+	{ id = "(no label) Messages.lua <EditBox> @Messages.lua", action = "click", on = "blocked_off", expect = "same", why = "edit field: the field already has the focus from the click on its pill, so this click changes nothing more" },
 	{ id = "(long text) <Button> @Toasts.lua", action = "click", on = "blocked_full", expect = "changed", sends = "an addon message into the fake world (nobody real is reached offline; in the game it is Wuber's own channel traffic)" },
 	{ id = "Unblock <Button> @Messages.lua", action = "click", on = "blocked_full", expect = "changed", sends = "an addon message into the fake world (nobody real is reached offline; in the game it is Wuber's own channel traffic)" },
+	{ id = "[pill] <Frame> @Messages.lua", action = "click", on = "blocked_full", expect = "same", why = "a pill with mouse scripts only (hover/press look): a click is taken and nothing else shows" },
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
 	{ id = "Wide <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Sell summons <Button> @Build.lua", action = "click", on = "crew_noanswer_long", expect = "same", why = "Sell summons is already the active mode segment on crew_noanswer_long, so clicking it changes nothing" },

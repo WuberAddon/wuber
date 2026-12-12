@@ -1384,7 +1384,7 @@ local function hideSell(v)
 	if v.comm then v.comm:Hide() end
 	if v.commHint then v.commHint:Hide() end
 	if v.pvp then v.pvp:Hide() end
-	if v.streakLine then v.streakLine:Hide() end
+	if v.streakLine then v.streakLine:Hide() end if v.goalBar then v.goalBar:SetShown(false) end
 	if v.praiseLine then v.praiseLine:Hide() end
 	if v.shiftLine then v.shiftLine:Hide() end
 	if v.pioneerRace then v.pioneerRace:Hide() end
@@ -1865,6 +1865,7 @@ local function drawConsole(v)
 		y = drawDanger(v, y)
 		local sText, sTone = D.StreakLine()
 		y = drawConsoleNote(v, "streakLine", y, sText, sTone)
+		y = BuildMod.drawGoalBar(v, y)
 		y = drawShiftTimer(v, y)
 		y = drawRaidCard(v, y)
 		local pText = (not D.ConsoleHasCard(v, t)) and D.PraiseLine(t) or nil
@@ -1984,12 +1985,10 @@ end
 
 W.Listen("SETTINGS", function(key)
 	if (key == "advanced" or key == "groupFinder") and type(D.Refresh) == "function" then D.Refresh(true)
-	elseif (key == "drive.autoReply" or key == "drive.autoInvite" or key == "drive.watchPublic" or key == "drive.whisperMode") and type(D.RefreshNow) == "function" then D.RefreshNow() end
+	elseif (key == "drive.autoReply" or key == "drive.autoInvite" or key == "drive.watchPublic" or key == "drive.whisperMode" or key == "drive.goal") and type(D.RefreshNow) == "function" then D.RefreshNow() end
 end)
 -- (Group Finder, B1) the driver's listing changed (a post, a removal, a search)
-W.Listen("GROUPFINDER", function()
-	if type(D.Refresh) == "function" then D.Refresh(true) end
-end)
+W.Listen("GROUPFINDER", function() if type(D.Refresh) == "function" then D.Refresh(true) end end)
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.drawConsole = drawConsole

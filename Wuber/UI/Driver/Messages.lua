@@ -612,8 +612,38 @@ D.FOLD.messages = {
 }
 
 ---------------------------------------------------------------------------
--- Blocked: who, why, when; Unblock
+-- Blocked: who, why, when; search by name, newest blocked first; Unblock
 ---------------------------------------------------------------------------
+
+local BLOCKED_MAX, CUE_LIFT, CUE_CLEAR = 100, 45, 30
+
+local function blockedCue(s)
+	local sc = s.scroll
+	local lvl = (N(sc:GetFrameLevel()) or 1) + CUE_LIFT
+	if N(s.cue:GetFrameLevel()) ~= lvl then s.cue:SetFrameLevel(lvl) end
+	local max, off = N(sc.max) or 0, N(sc.offset) or 0
+	local below, edge, cueOn = 0, off + (s.contentH or 0) - max, max - off > 1
+	for i = 1, s.rowsShown or 0 do
+		local row = s.rows.list[i]
+		local cut = cueOn and ((row and row.top or (86 + (i - 1) * 56)) + (row and N(row:GetHeight()) or 50) > edge - CUE_CLEAR + 0.5)
+		if cut then below = below + 1 end
+		local alpha = cut and 0 or 1
+		if row and row.SetAlpha and row.cutAlpha ~= alpha then
+			row.cutAlpha = alpha
+			row:SetAlpha(alpha)
+			row:EnableMouse(not cut)
+			if row.btn then row.btn:EnableMouse(not cut) end
+		end
+	end
+	setShown(s.cue, below > 0)
+	if below < 1 then return end
+	local text = W.Lf("Scroll for %d more", below)
+	if s.cue.label:GetText() ~= text then
+		s.cue.label:SetText(text)
+		local width = T.TextWidth(s.cue.label, text)
+		s.cue:SetWidth(math.floor((width > 0 and width or #text * 6) + 24))
+	end
+end
 
 D.screens.blocked = function(parent)
 	local s = Screen(parent, W.L["Blocked"])
@@ -622,9 +652,18 @@ D.screens.blocked = function(parent)
 	s.intro = para(c, "caption", "muted", INNER - 8, 2)
 	s.intro:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -4)
 	s.intro:SetText(W.L["Players Wuber won't invite or summon. Your crew shares this list."])
+	s.search = T.Field(c, INNER, 32, { max = 40, placeholder = W.L["Search by name"], onChange = function()
+		s.scroll:ScrollTo(0, true)
+		s.update()
+	end })
+	s.search:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -28)
+	T.Tip(s.search.edit, W.L["Search"], W.L["Type part of a name."])
+	s.noMatch = para(c, "sub", "muted", INNER - 8)
+	s.noMatch:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -70)
+	setShown(s.noMatch, false)
 	s.empty = CreateFrame("Frame", nil, c)
 	s.empty:SetSize(INNER, 120)
-	s.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -48)
+	s.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -70)
 	s.empty.bg = T.Rounded(s.empty, "card", 14, "BACKGROUND", 0)
 	local icon = T.Icon(s.empty, "lock", 26, "off", "OVERLAY")
 	icon:SetPoint("TOP", s.empty, "TOP", 0, -18)
@@ -641,20 +680,17 @@ D.screens.blocked = function(parent)
 		r.bg = T.Rounded(r, "card", 12, "BACKGROUND", 0)
 		r.icon = T.Icon(r, "lock", 14, "red", "OVERLAY")
 		r.icon:SetPoint("LEFT", r, "LEFT", 14, 0)
-		r.name = T.Text(r, "body", "white", "LEFT", "bold")
-		r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 38, -9)
-		r.name:SetPoint("RIGHT", r, "RIGHT", -104, 0)
-		r.why = para(r, "caption", "muted", INNER - 38 - 104) -- wraps: the row grows with the reason (s.update)
-		r.why:SetPoint("TOPLEFT", r, "TOPLEFT", 38, -27)
 		r.btn = T.Pill(r, W.L["Unblock"], "dark", 86, 28)
 		r.btn:SetPoint("RIGHT", r, "RIGHT", -10, 0)
 		-- (w4) a word the pill cuts at 86 even at the smallest size: the kit's box grows the pill, the name and the reason stop short of it
-		local ubW = N(r.btn:GetWidth()) or 86
-		if ubW > 86 then
-			r.name:SetPoint("RIGHT", r, "RIGHT", -(ubW + 18), 0)
-			r.why:SetWidth(INNER - 38 - (ubW + 18))
-			r.why.paraW = INNER - 38 - (ubW + 18)
-		end
+		local ubW = math.max(86, N(r.btn:GetWidth()) or 86)
+		local rightIn = ubW + 18
+		r.rightIn = rightIn
+		r.name = T.Text(r, "body", "white", "LEFT", "bold")
+		r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 38, -9)
+		r.name:SetPoint("RIGHT", r, "RIGHT", -rightIn, 0)
+		r.why = para(r, "caption", "muted", INNER - 38 - rightIn) -- wraps: the row grows with the reason (s.update)
+		r.why:SetPoint("TOPLEFT", r, "TOPLEFT", 38, -27)
 		r.btn.fill:SetColor("raised")
 		r.btn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 		safeScript(r.btn, "OnClick", function()
@@ -673,8 +709,35 @@ D.screens.blocked = function(parent)
 		T.Tip(r, function() return nameOf(r.entry and (r.entry.name or r.entry.key)) end, function() return W.Lf("Blocked: %s", W.L[S(r.entry and r.entry.reason)] or W.L["no reason given"]) end)
 		return r
 	end)
+	s.more = T.Text(c, "caption", "muted", "CENTER", "regular")
+	s.more:SetWidth(INNER)
+	setShown(s.more, false)
+	s.cue = CreateFrame("Frame", nil, s.frame)
+	s.cue:SetSize(120, 20)
+	s.cue:SetPoint("BOTTOM", s.scroll, "BOTTOM", 0, 4)
+	s.cue:EnableMouse(false)
+	s.cue.fill = T.PillFill(s.cue, "panel", 20, "BACKGROUND", 0)
+	s.cue.label = T.Text(s.cue, "caption", "muted", "CENTER", "medium")
+	s.cue.label:SetPoint("CENTER", s.cue, "CENTER", 0, 0)
+	setShown(s.cue, false)
+	s.cueTick = CreateFrame("Frame", nil, s.frame)
+	s.cueTick.wait = 0
+	s.cueTick:SetScript("OnUpdate", function(self, elapsed)
+		self.wait = self.wait - (N(elapsed) or 0)
+		if self.wait > 0 then return end
+		self.wait = 0.2
+		local okC, err = pcall(blockedCue, s)
+		if not okC then W.Error("drive blocked cue", err) end
+	end)
 	s.update = function()
-		local list = dr("BlockedList")
+		s.intro:SetText(W.L["Players Wuber won't invite or summon. Your crew shares this list."])
+		local searchY = 4 + (N(s.intro.paraH) or 18) + 6
+		s.search:ClearAllPoints()
+		s.search:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -searchY)
+		local y = searchY + 32 + 10
+		local rawQ = S(s.search:Text())
+		local filtered = rawQ ~= nil and rawQ:match("%S") ~= nil
+		local list = dr("BlockedList", rawQ)
 		list = type(list) == "table" and list or {}
 		s.right:SetText(#list > 0 and W.Plural(#list, "%d player", "%d players") or "")
 		local selfBlock = dr("Opt", "autoBlock")
@@ -682,11 +745,21 @@ D.screens.blocked = function(parent)
 			and W.L["Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings."]
 			or W.L["Shift-right-click a rider to block them. Riders who leave without paying are blocked by themselves."])
 		s.empty:SetHeight(math.max(120, 92 + (s.emptyNote.paraH or 30))) -- the card grows with the note, nothing cut
-		local y = 48
-		for i, e in ipairs(list) do
+		local n = math.min(#list, BLOCKED_MAX)
+		for i = 1, n do
+			local e = list[i]
 			local r = s.rows.get(i)
 			r.entry = e
+			local rightIn = math.max(86, N(r.btn:GetWidth()) or 86) + 18
+			if r.rightIn ~= rightIn then
+				r.rightIn = rightIn
+				r.name:SetPoint("RIGHT", r, "RIGHT", -rightIn, 0)
+				r.why:SetWidth(INNER - 38 - rightIn)
+				r.why.paraW = INNER - 38 - rightIn
+			end
+			r.name.wuberRoom = INNER - 38 - rightIn
 			r.name:SetText(nameOf(S(e.name) or e.key))
+			T.Fit(r.name)
 			local when = S(e.at)
 			if N(e.at) then
 				local ok, d = pcall(date, "%d %b", N(e.at))
@@ -697,12 +770,34 @@ D.screens.blocked = function(parent)
 			r:SetHeight(rowH)
 			r:ClearAllPoints()
 			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-			r:Show()
+			r.top = y
+			setShown(r, true)
 			y = y + rowH + 6
 		end
-		s.rows.hideFrom(#list)
-		setShown(s.empty, #list == 0)
-		s.scroll:SetContentHeight(math.max(y, 180) + 10)
+		s.rows.hideFrom(n)
+		setShown(s.noMatch, #list == 0 and filtered)
+		if #list == 0 and filtered then
+			s.noMatch:ClearAllPoints()
+			s.noMatch:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -(y + 2))
+			s.noMatch:SetText(W.L["Nobody by that name."])
+			y = y + (s.noMatch.paraH or 20)
+		end
+		setShown(s.empty, #list == 0 and not filtered)
+		if #list == 0 and not filtered then
+			s.empty:ClearAllPoints()
+			s.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			y = y + (N(s.empty:GetHeight()) or 120)
+		end
+		setShown(s.more, #list > n)
+		if #list > n then
+			s.more:ClearAllPoints()
+			s.more:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			s.more:SetText(W.Lf("%d more: search by name", #list - n))
+			y = y + 20
+		end
+		s.scroll:SetContentHeight(y + 10)
+		s.contentH, s.rowsShown = y + 10, n
+		blockedCue(s)
 	end
 	return s
 end

@@ -4,10 +4,10 @@
 --   report in a copy box (version, game build, UI scale, folded, role, class and level, open or closed, the last 10 errors
 --   and the last 20 events, the settings that differ from their defaults, and the other loaded addons) and a box for what happened. Other players' names become "player 1",
 --   "player 2"; nothing from chat; the report is cut to a cap (CAP) in a fixed order (CUT_ORDER) and ends with a line saying what was cut; nothing is ever sent: the player copies it to CurseForge.
--- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
+-- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames, UI.Bug.ImproveReport, UI.Bug.OpenImprove, UI.Bug.CloseImprove, UI.Bug.ImproveShown, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
 -- Internals: names, anonymise, ago, line, shownName, charCount, assemble, build, frame
 -- Uses: UI.Kit
--- Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Careful (DR.OopsLog), Net.Beacons (W.DriverBeacon)
+-- Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Careful (DR.OopsLog, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/ui/bug_test.lua
@@ -33,6 +33,12 @@ UI.Bug = Bug
 local HOW = W.LWords(function() return {
 	how = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out."],
 	oops = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out. It includes the chat lines you marked as wrong invites, with names removed."],
+} end)
+local IMPROVE = W.LWords(function() return {
+	rowTitle = W.L["Requests Wuber was unsure about"],
+	rowHow = W.L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."],
+	rowClear = W.L["Type /wuber improve clear to empty this list."],
+	rowEmpty = W.L["No unsure requests recorded yet."],
 } end)
 local SIZE = { w = 420, h = 486, inner = 380 }
 
@@ -121,8 +127,9 @@ local function variants(list, me)
 	local function put(text, id)
 		local low = text:lower()
 		if #low < 2 or seen[low] then return end
-		seen[low] = true
-		out[#out + 1] = { low = low, id = id, short = #low <= 2 }
+		local entry = { low = low, id = id, short = #low <= 2 }
+		seen[low] = entry
+		out[#out + 1] = entry
 	end
 	local function forms(v, id)
 		put(v, id)
@@ -134,11 +141,12 @@ local function variants(list, me)
 	if me then forms(me, "me") end
 	for _, v in ipairs(list) do
 		local id = canon(v)
-		local first = canon(v):match("^(%S+)")
+		local first = id:match("^(%S+)")
 		-- "Anita" and "Anita Lift" are one person: the full name's id wins
 		forms(v, id)
 		if first and first ~= id then
-			for _, x in ipairs(out) do if x.low == first and x.id ~= "me" then x.id = id end end
+			local x = seen[first]
+			if x and x.id ~= "me" then x.id = id end
 		end
 	end
 	-- the longest first, so "Anita Lift" is taken before "Anita"
@@ -178,7 +186,9 @@ local function anonymise(text, ctx)
 		end
 		if not bestS then break end
 		out[#out + 1] = text:sub(pos, bestS - 1)
-		if bestId == "me" then
+		if ctx.mask then
+			out[#out + 1] = ctx.mask
+		elseif bestId == "me" then
 			out[#out + 1] = "me"
 		else
 			if not ctx.ids[bestId] then
@@ -205,6 +215,7 @@ local function anonymiseRealms(text, ctx)
 	return (text:gsub(NAME_REALM, function(s, word, e)
 		if isWordByte(text:sub(s - 1, s - 1)) or isWordByte(text:sub(e, e)) or text:sub(e, e) == "-" then return nil end
 		if not realmWord(word:match("%-(.*)$")) then return nil end
+		if ctx.mask then return ctx.mask end
 		local id = canon(word)
 		if not ctx.ids[id] then
 			ctx.n = ctx.n + 1
@@ -212,6 +223,49 @@ local function anonymiseRealms(text, ctx)
 		end
 		return "player " .. ctx.ids[id]
 	end))
+end
+
+-- Builds a reusable scrubber function(text) -> scrubbedText (building the name map once per batch).
+function Bug.MakeNameScrubber(extra, extraSet)
+	local list, seen = names(), {}
+	for _, v in ipairs(list) do seen[v] = true end
+	local function addExtra(raw)
+		if type(raw) ~= "string" or raw == "" then return end
+		local full = plain(raw)
+		if full and not seen[full] then seen[full] = true list[#list + 1] = full end
+		local short = plain((type(W.Short) == "function" and call(W.Short, raw)) or raw:match("^([^%-]+)") or raw)
+		if short and not seen[short] then seen[short] = true list[#list + 1] = short end
+	end
+	if type(extra) == "string" then addExtra(extra)
+	elseif type(extra) == "table" then for _, v in ipairs(extra) do addExtra(v) end end
+	if type(extraSet) == "table" then for k in pairs(extraSet) do addExtra(k) end end
+	local db = W.db
+	if type(db) == "table" and type(db.chars) == "table" then
+		for k in pairs(db.chars) do if type(k) == "string" then addExtra(k:match("^(.-)%s+%-%s+") or k) end end
+	end
+	local DR = W.Drive
+	if type(DR) == "table" and type(DR.db) == "table" then
+		if type(DR.db.blocklist) == "table" then
+			for k, v in pairs(DR.db.blocklist) do addExtra(k) if type(v) == "table" then addExtra(v.name) end end
+		end
+		if type(DR.db.oops) == "table" and type(DR.db.oops.players) == "table" then
+			for k in pairs(DR.db.oops.players) do addExtra(k) end
+		end
+	end
+	local me = type(W.Me) == "function" and call(W.Me) or nil
+	local ctx = { vars = variants(list, plain(me)), ids = {}, n = 0, mask = "<name>" }
+	return function(text)
+		text = tostring(text or "")
+		if text == "" then return "" end
+		return anonymiseRealms(anonymise(text, ctx), ctx)
+	end
+end
+
+-- Replaces every known player or character name (and any Name-Realm token) with "<name>".
+function Bug.ScrubNames(text, extra, extraSet)
+	text = tostring(text or "")
+	if text == "" then return "" end
+	return Bug.MakeNameScrubber(extra, extraSet)(text)
 end
 
 ---------------------------------------------------------------------------
@@ -231,6 +285,25 @@ local function line(text)
 	text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[\r\n\t]+", " ")
 	if #text > 200 then text = text:sub(1, 197) .. "..." end
 	return text
+end
+
+function Bug.ImproveReport()
+	local DR = W.Drive
+	local list, scrubbed
+	if type(DR) == "table" and type(DR.UnsureLog) == "function" then
+		list, scrubbed = call(DR.UnsureLog)
+	end
+	local out = { IMPROVE.rowTitle, IMPROVE.rowHow, IMPROVE.rowClear, "" }
+	if type(list) ~= "table" or #list == 0 then
+		out[#out + 1] = IMPROVE.rowEmpty
+	else
+		local scrub = not scrubbed and Bug.MakeNameScrubber() or nil
+		for _, s in ipairs(list) do
+			local clean = line(scrub and scrub(s) or s)
+			if clean ~= "" then out[#out + 1] = clean end
+		end
+	end
+	return table.concat(out, "\n")
 end
 
 -- Internal event names stay as they are; the report shows the old summoning addon's word as
@@ -586,10 +659,43 @@ local function titleDrop(f)
 	return math.ceil(drop)
 end
 
+local function showPart(r, on)
+	if r then r:SetShown(on and true or false) end
+end
+
 local function layout(f)
 	local w = f.win
 	local h = (tonumber((w and w:GetHeight())) or SIZE.h) - (UI.HEAD_H or 56) - sheetFoot() - titleDrop(f)
 	f:SetSheetHeight(math.max(300, h))
+	if f.mode == "improve" then
+		f:SetTitle(IMPROVE.rowTitle)
+		if f.title and f.title.wuberWrapped and f.card and type(f.card.layFoot) == "function" then
+			f.card.topPad = 68
+			f.card.layFoot()
+		end
+		f.how:SetText(IMPROVE.rowHow)
+		showPart(f.noteLbl, false)
+		showPart(f.note, false)
+		showPart(f.copyLbl, false)
+		f.clearNote:SetText(IMPROVE.rowClear)
+		f.clearNote:ClearAllPoints()
+		f.clearNote:SetPoint("BOTTOMLEFT", f.body, "BOTTOMLEFT", 16, 6)
+		f.clearNote:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -16, 6)
+		showPart(f.clearNote, true)
+		f.copy:ClearAllPoints()
+		f.copy:SetPoint("TOPLEFT", f.how, "BOTTOMLEFT", 0, -10)
+		f.copy:SetPoint("BOTTOMRIGHT", f.clearNote, "TOPRIGHT", 0, 8)
+		T.Tip(f.copy.edit, IMPROVE.rowTitle, IMPROVE.rowHow)
+		T.Tip(f.select, W.L["Select all"], IMPROVE.rowHow)
+		return
+	end
+	f:SetTitle(W.L["Report a bug"])
+	showPart(f.clearNote, false)
+	showPart(f.noteLbl, true)
+	showPart(f.note, true)
+	showPart(f.copyLbl, true)
+	T.Tip(f.copy.edit, W.L["Your report"], W.L["Click it to select it all, then press Ctrl+C to copy. Paste it in the comments on Wuber's CurseForge page."])
+	T.Tip(f.select, W.L["Select all"], W.L["Selects the whole report. Then press Ctrl+C to copy it. Paste it in the comments on Wuber's CurseForge page."])
 	-- (r49) the words have no height of their own: they take what their lines need at the width they have, and the labels,
 	-- boxes and copy box hang from them, so a fold or an unfold under the sheet never leaves the words cut with "..."
 	f.how:SetText(f.hasOops and HOW.oops or HOW.how)
@@ -609,6 +715,11 @@ local function layout(f)
 end
 
 local function refresh(f)
+	if f.mode == "improve" then
+		f.text = Bug.ImproveReport()
+		f.copy:SetText(f.text)
+		return
+	end
 	local hasOops = oopsLines() ~= nil
 	if f.hasOops ~= hasOops then
 		f.hasOops = hasOops
@@ -661,6 +772,7 @@ local function frame()
 	holder:SetFrameLevel(400)
 	holder:Hide()
 	local f = T.Sheet(holder, SIZE.h, W.L["Report a bug"], { head = UI.HEAD_H or 56 })
+	if T.FitOrWrap then T.FitOrWrap(f.title) end
 	f.win, f.holder = win, holder
 	place(f)
 	Bug.frame = f
@@ -696,7 +808,7 @@ local function frame()
 		onEscape = function() Bug.Close() end })
 	T.Tip(f.note.edit, W.L["What happened?"], W.L["Type what you did and what went wrong. It goes into the report below. Names are left out."])
 	f.copyLbl = label(host, W.L["Your report"])
-	f.copy = T.Field(host, SIZE.inner, 218, { multi = true, max = 6000, size = "caption",
+	f.copy = T.Field(host, SIZE.inner, 218, { multi = true, max = 45000, size = "caption",
 		get = function() return f.text or "" end,
 		-- read-only: anything typed or pasted puts the report back, all selected
 		onChange = function() f.copy:SetText(f.text or "") selectAll(f) end,
@@ -705,9 +817,13 @@ local function frame()
 	pcall(f.copy.edit.HookScript, f.copy.edit, "OnEditFocusGained", function(self) pcall(self.HighlightText, self) end)
 	pcall(f.copy.edit.HookScript, f.copy.edit, "OnMouseUp", function(self) pcall(self.HighlightText, self) end)
 	T.Tip(f.copy.edit, W.L["Your report"], W.L["Click it to select it all, then press Ctrl+C to copy. Paste it in the comments on Wuber's CurseForge page."])
+	f.clearNote = T.Text(host, "caption", "muted", "LEFT", "regular")
+	Try(f.clearNote, "SetWordWrap", true)
+	f.clearNote:Hide()
 	f.select = f:MainButton(W.L["Select all"], function() selectAll(f) end,
 		W.L["Selects the whole report. Then press Ctrl+C to copy it. Paste it in the comments on Wuber's CurseForge page."])
 	f.onClose = function() pcall(f.note.edit.ClearFocus, f.note.edit) pcall(f.copy.edit.ClearFocus, f.copy.edit) end
+	f.mode = "bug"
 	layout(f)
 	return f
 end
@@ -719,6 +835,7 @@ function Bug.Open()
 	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
 	local f = frame()
 	if not f then return false end
+	f.mode = "bug"
 	f.note:SetText("")
 	f.hasOops = nil
 	place(f)
@@ -731,6 +848,25 @@ function Bug.Open()
 	return true
 end
 
+-- Opens the /wuber improve copy sheet with anonymised unsure public requests.
+function Bug.OpenImprove()
+	if Bug.FeedbackShown() then Bug.CloseFeedback(true) end
+	local ui = KitMod.ui
+	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
+	local f = frame()
+	if not f then return false end
+	pcall(f.note.edit.ClearFocus, f.note.edit)
+	f.mode = "improve"
+	place(f)
+	followWindow(f)
+	layout(f)
+	refresh(f)
+	f:Open()
+	f.holder:SetShown(true)
+	selectAll(f)
+	return true
+end
+
 function Bug.Close(instant)
 	local f = Bug.frame
 	if not f then return end
@@ -739,7 +875,17 @@ function Bug.Close(instant)
 	f:Close(instant)
 end
 
-function Bug.Shown() return Bug.frame ~= nil and Bug.frame.open == true and Bug.frame.holder:IsShown() == true end
+function Bug.CloseImprove(instant)
+	if Bug.ImproveShown() then Bug.Close(instant) end
+end
+
+function Bug.Shown()
+	return Bug.frame ~= nil and Bug.frame.open == true and Bug.frame.holder:IsShown() == true and Bug.frame.mode ~= "improve"
+end
+
+function Bug.ImproveShown()
+	return Bug.frame ~= nil and Bug.frame.open == true and Bug.frame.holder:IsShown() == true and Bug.frame.mode == "improve"
+end
 
 ---------------------------------------------------------------------------
 -- Send feedback (2.6.4, 09a): saved locally to WuberDB.feedback for Wuber Helper
@@ -875,7 +1021,7 @@ local function makeFeedbackFrame()
 end
 
 function Bug.OpenFeedback()
-	if Bug.Shown() then Bug.Close(true) end
+	if Bug.Shown() or Bug.ImproveShown() then Bug.Close(true) end
 	local ui = KitMod.ui
 	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
 	local f = makeFeedbackFrame()
