@@ -30,7 +30,7 @@
 -- stranger must not buy unlimited traffic, nor an uncapped A back for each R. Their discovery whispers stay limited.
 --
 -- The limits, each at least twice what an honest client can send to one receiver in a minute (figures from the code):
---   whisper  K.WHISPER_PER_MIN 48  honest 23: a driver's D pushes 12 (a changed beacon goes to a rider at most once per
+--   whisper  K.WHISPER_PER_MIN 56  honest 23: a driver's D pushes 12 (a changed beacon goes to a rider at most once per
 --            NETK.BEACON_GAP 5 s), a Q 2 (NETK.Q_GAP 45 s per driver), a flight price F 1 (NETK.FLY_GAP 60 s), an X 1,
 --            a K 1 (NETK.GOSSIP_PEER_GAP 600 s), a bounty W 1 (Bounty SENDER_GAP 60 s), a Clickers offer H 1 (OFFER_GAP
 --            60 s), the Eats position to the other party O or E 4 (EATS POSITION_EVERY 15 s)
@@ -42,13 +42,13 @@
 --   route    K.ROUTE_PER_MIN 6     honest 3: a Q and a K to the guild and to the group, each at most once per
 --            NETK.GROUP_SOON_GAP 120 s
 --   ride     K.RIDE_PER_MIN 30     honest 15: R and its resends (NETK.RESEND_AFTER 8 s) and C, a driver's A, S stages, P
---   list     K.LIST_PER_MIN 42     honest 21: one lighthouse's M to one rider (Net.RingList): a first answer of
---            K.FIRST_MESSAGES 2 and the rest of a 39-driver list owed at 6 rows a message (5 more), a second answer a
---            K.LIST_GAP 10 s later (2), and a push of a change at most once per NETK.BEACON_GAP 5 s (12) = 21. It is inside
---            the whisper limit (48) and counted in it as well; the 6 of the first idea cut off an honest lighthouse for 300 s
---            in the middle of one list sync
--- The whisper limit is 48, not the 12 of the first idea: a driver who changes her price every 5 seconds sends a rider 12
--- pushes and a few answers in a minute, which a limit of 12 would cut. The channel limit (40) follows for the same reason.
+--   list     K.LIST_PER_MIN 50     honest 25: one lighthouse's M to one rider (Net.RingList): a first answer of
+--            K.FIRST_MESSAGES 2 and the rest of a 63-driver list (Net.Rings K.RING_MAX 64, 2.6.5) owed at 6 rows a message
+--            (9 more), a second answer a K.LIST_GAP 10 s later (2), and a push of a change at most once per NETK.BEACON_GAP
+--            5 s (12) = 25 (it was 21 and 42 with rings of 40). It is inside the whisper limit (56) and counted in it as well;
+--            the 6 of the first idea cut off an honest lighthouse for 300 s in the middle of one list sync
+-- The whisper limit is 56 (48 before 2.6.5; it keeps room above the list limit), not the 12 of the first idea: a driver
+-- who changes her price every 5 seconds sends a rider 12 pushes and a few answers in a minute, which a limit of 12 would cut. The channel limit (40) follows for the same reason.
 -- A whole honest client can never send more than NETK.BURST + 60 * NETK.RATE = 64 messages a minute to anybody, so these
 -- limits also keep one sender far under what one client can do.
 --
@@ -67,8 +67,8 @@ local Mod = W.Module("Net.RingGuard", { "Core.Base" })
 -- The one table of tunable numbers of this module.
 local K = {
 	WINDOW = 60,           -- the rolling window of every limit, seconds
-	WHISPER_PER_MIN = 48,  -- discovery whispers from one sender (honest 23)
-	LIST_PER_MIN = 42,     -- list messages (kind M) by whisper, counted in the whisper limit as well (honest 21)
+	WHISPER_PER_MIN = 56,  -- discovery whispers from one sender (honest 23; 2.6.5: 56, room above the list limit of 50)
+	LIST_PER_MIN = 50,     -- list messages (kind M) by whisper, counted in the whisper limit as well (honest 25 with rings of 64)
 	CHANNEL_PER_MIN = 40,  -- channel messages from one sender, any kind (honest 20)
 	ROUTE_PER_MIN = 6,     -- guild, party and raid messages from one sender (honest 3)
 	RIDE_PER_MIN = 30,     -- ride messages from one sender (honest 15)

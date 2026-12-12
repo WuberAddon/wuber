@@ -1811,7 +1811,7 @@ test("rings list budget: 30 drivers over 15 places, 20 riders ask for everything
 	eq(r.dropped, 0, "nothing was dropped")
 end)
 
--- A ring is "everybody" up to 39 members (at 40 it narrows to my place, Net.Rings K.RING_MAX), so 39 is the biggest list.
+-- A ring of 39 members is "everybody" (it narrows to my place at Net.Rings K.RING_MAX, 64 since 2.6.5; 40 when this was written).
 test("rings list budget: a ring of 39 (more rows than the 30 codes a rider can send), 20 riders: never more than 30 a minute, every rider holds all 39, rows beyond her 30 codes come again only every other renewal", function()
 	local r = spread(39, 13, 20)
 	ok(r.fullAt, "every rider holds all 39 rows: " .. r.held)

@@ -75,7 +75,7 @@ local Mod = W.Module("Net.Rings", { "Core.Base" })
 -- The one table of tunable numbers of this module.
 local K = {
 	MIN_VER = "2.6.4",   -- the first release that turns the switch on (the maintainer's number to set)
-	RING_MAX = 40,       -- the most targets of one round, and the most members of a ring
+	RING_MAX = 64,       -- the most targets of one round, and the most members of a ring (2.6.5: 64, was 40; measured at 30, 48 and 60 drivers)
 	CHECK_EVERY = 60,    -- seconds between two checks (one Q to one member; 2.6.5: was 20, each check costs her an answer)
 	CHECK_FAST = 30,     -- ... in a ring of more than FAST_ABOVE members (2.6.5: was 10)
 	FAST_ABOVE = 30,
