@@ -112,7 +112,9 @@ test("channel 2.6.5: sends refused with 'not in that channel' -> the channel is 
 	T.clean(w)
 end)
 
-test("channel 2.6.5: a rejoin that does not help is tried again later and later, not every few seconds", function()
+-- (12 Dec 2026: a channel the game refuses for good) a rejoin that does not help gives the channel up (Net.Base barChannel):
+-- left, then one join after 10 min, then 30 min, never a leave-and-join loop.
+test("channel 2.6.5: a rejoin that does not help: the channel is given up and tried again later and later, not every few seconds", function()
 	local w = T.newWorld({ seed = SEED })
 	local d = T.driver(w, ANITA, { spot = "Ratchet" })
 	T.settle(w)
@@ -120,23 +122,24 @@ test("channel 2.6.5: a rejoin that does not help is tried again later and later,
 	w:advance(5)
 	ghostChannel(w, d, true) -- and it is lost again as soon as she is back in
 	local leaves0 = d.leftChannels or 0
+	local mark = #w.addonLog
 	local at = {}
 	local t0 = w.time
+	local last = leaves0
 	for _ = 1, 1500 do
 		w:advance(1)
-		local n = d.W.net.chanRejoins or 0
-		if n > #at then at[#at + 1] = w.time - t0 end
+		local n = d.leftChannels or 0
+		if n > last then at[#at + 1] = w.time - t0; last = n end
 	end
 	local shown = {}
 	for i, s in ipairs(at) do shown[i] = string.format("%.0f", s) end
 	local list = table.concat(shown, ", ")
-	ok(#at >= 3, "it keeps trying (tries at " .. list .. " s)")
-	ok(#at <= 5, "but not often: " .. #at .. " tries in 25 min (at " .. list .. " s)")
-	for i = 2, #at do
-		ok(at[i] - at[i - 1] >= 60, "at least a minute between two tries (" .. list .. ")")
-	end
-	if #at >= 3 then ok(at[3] - at[2] >= 300, "the wait grows (" .. list .. ")") end
-	eq((d.leftChannels or 0) - leaves0, #at, "one leave per try")
+	ok(#at >= 3, "it keeps trying (leaves at " .. list .. " s)")
+	ok(#at <= 4, "but not often: " .. #at .. " leaves in 25 min (at " .. list .. " s)")
+	if #at >= 3 then ok(at[3] - at[2] >= 590, "10 min before the try after giving it up (" .. list .. ")") end
+	eq(d.W.net.chanRejoins or 0, 1, "one repair, then given up")
+	local _, refused = channelSends(w, ANITA, mark)
+	ok(refused <= 10, "few sends into the lost channel (" .. refused .. ")")
 	T.clean(w)
 end)
 
