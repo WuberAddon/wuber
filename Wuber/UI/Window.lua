@@ -7,7 +7,7 @@
 --   UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown,
 --   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
 --   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove
--- Internals: savePosition, screens
+-- Internals: savePosition, screens, tabShown, syncTabs, syncDriveTabMark
 -- (design 2, C) The screen from the top: a 56-high header ZONE (UI.HEAD_H) that draws nothing: an invisible strip
 --   (ui.top) the window is dragged by, UNDER the pages, and at its right end the round buttons (fold, cog, x: 32
 --   high, 8 apart, 16 from the edge), over the pages. The tab bodies start at the top of the screen and are 360 x 544;
@@ -1036,7 +1036,6 @@ local function buildWindow()
 	end)
 
 	goTo(wantedScreen(), nil, true)
-	W.Safe("drive tab mark", function() UI.Refresh(true) end)
 	return win
 end
 
@@ -1340,6 +1339,8 @@ W.OnLogin(function()
 	W.Safe("scale", UI.MigrateScale)
 	buildSecure()
 	buildWindow()
+	pcall(syncDriveTabMark)
+	if ui.win then ui.win:HookScript("OnShow", function() pcall(syncDriveTabMark) end) end
 	-- (round 12, item 8) the window has its size from login, not from its first open (the author's 4K
 	-- test read 1.00 before the first open, then saw 1.15)
 	if not KitMod.inCombat() then W.Safe("scale", applyScale) end
@@ -1354,6 +1355,7 @@ Mod.savePosition = savePosition
 Mod.screens = screens
 Mod.tabShown = tabShown
 Mod.syncTabs = syncTabs
+Mod.syncDriveTabMark = syncDriveTabMark
 
 -- (T243-2) The Drive button was left where it was in a fight (its slot moved or went; it cannot be moved, hidden or made mouse-free
 -- then, and it takes the clicks over its place), or is back: the window lifts itself above it and goes down again after. A window the

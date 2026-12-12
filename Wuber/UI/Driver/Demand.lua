@@ -6,7 +6,7 @@
 -- API: D.screens.demand, D.DemandCard
 -- Internals: List, Range, Here, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy, maybeCrewWishToast, ridersLooking, ridersLookingTipLine, ridersLookingToastText, maybeRidersLookingToast
 -- Uses: UI.Driver.Screens
--- Later: Net.BusyZones (W.BusyZones.Summary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time), UI.Minimap (W.UI.RefreshMinimap, run time)
+-- Later: Net.BusyZones (W.BusyZones.Summary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time), UI.Minimap (W.UI.RefreshMinimap, run time), UI.Window (syncDriveTabMark, run time)
 -- Events: listens BOUNTY, BUSYZONES, DRIVERS, DRIVE, SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD; fires (none)
 -- Standalone: no
 -- Test: tests/ui/driver/demand_test.lua
@@ -557,8 +557,11 @@ local function ridersLooking()
 		end
 	end
 	local byPlace, seenKeys, unplaced = {}, {}, 0
-	local B = W.Bounty
-	local rawB = type(B) == "table" and call(B.Demand) or nil
+	local rawB
+	if opts().watchBounty ~= false then
+		local B = W.Bounty
+		rawB = type(B) == "table" and call(B.Demand) or nil
+	end
 	if type(rawB) == "table" then
 		local live = type(W.bounties) == "table" and W.bounties or nil
 		for _, e in ipairs(rawB) do
@@ -724,7 +727,8 @@ local function syncRidersLooking(mayToast)
 	if mayToast then maybeRidersLookingToast() end
 	local UI = W.UI
 	if type(UI) == "table" and type(UI.RefreshMinimap) == "function" then UI.RefreshMinimap() end
-	if type(UI) == "table" and type(UI.Refresh) == "function" then UI.Refresh(true) end
+	local wm = W.Mod("UI.Window")
+	if type(wm) == "table" and type(wm.syncDriveTabMark) == "function" then pcall(wm.syncDriveTabMark) end
 end
 
 W.Listen("BOUNTY", function(kind) if kind == "demand" then local crewShown = maybeCrewWishToast(); syncRidersLooking(not crewShown) end end)

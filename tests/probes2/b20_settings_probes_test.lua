@@ -18,7 +18,7 @@ local META = {
 		{ key = "drive.autoPause", label = "Pause driving when I am away, in an instance or on a flight", sec = "driving", adv = true },
 		{ key = "drive.clickersOffline", label = "Keep driving with clickers offline", sec = "driving", adv = true }, -- (2.5.1) off by default
 		{ key = "drive.crewOnCall", label = "Open with my crew on call", sec = "driving", adv = true }, -- (2.6.2) off by default, needs 2 saved crew
-		{ key = "ridersWaiting", label = "Tell me when riders are waiting", sec = "driving", adv = true }, -- (2.6.5 05b) on by default
+		{ key = "ridersWaiting", label = "Tell me when riders are waiting", sec = "driving", adv = false }, -- (2.6.5 05b) Simple Driving, on by default
 		{ key = "drive.lineTest", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.lineTestSource", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.answerPortals", label = "Also answer portal requests", sec = "driving", adv = true },
@@ -462,14 +462,14 @@ test("probes2 b20 Settings Driving: drive.crewOnCall is disabled without crew an
 end)
 
 ---------------------------------------------------------------------------
--- 5b3. Driving (Advanced): ridersWaiting (2.6.5 05b, Tell me when riders are waiting, on by default)
+-- 5b3. Driving (Simple): ridersWaiting (2.6.5 05b, Tell me when riders are waiting, on by default)
 ---------------------------------------------------------------------------
 
 test("probes2 b20 Settings Driving: ridersWaiting is on by default and a click turns it off and on", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.db.coach = true
-	local st = openSection(ctx, "driving", true)
+	local st = openSection(ctx, "driving", false)
 	local ctl = st.controls.ridersWaiting
 	ok(ctl ~= nil, "Tell me when riders are waiting: its switch")
 	if not ctl then return end

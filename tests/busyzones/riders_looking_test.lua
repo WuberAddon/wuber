@@ -613,3 +613,137 @@ test("riders looking: 05a crew wish note and 05b toast never fire within 10 minu
 	eq(#looking2, 2, "after 10 min from 05a: 05b allowed again")
 	T.clean(w2)
 end)
+
+test("riders looking: turning off drive.watchBounty excludes already-received Bounty wishes while keeping BusyZones asks", function()
+	local w, d, looking = makeWorld({ grouped = false })
+	local W = d.W
+	local mm = d.env.WuberMinimapButton
+	W.db.coach = true
+	W.Char().frontDoor = true
+	W.UI.Toggle(true)
+	W.UI.EndSplash()
+	w:advance(1)
+
+	pinWish(w, R1, "Gadgetzan")
+	pinWish(w, R2, "Gadgetzan")
+	w:advance(1)
+	ok(mm.wantedDot and mm.wantedDot:IsShown(), "watchBounty on: Bounty wishes light minimap gold dot")
+	eq(findHoverWanted(d), "Drivers wanted: Gadgetzan (2). Nobody is open there.", "watchBounty on: hover names Gadgetzan (2)")
+	ok(driveTabButton(d).mark and driveTabButton(d).mark:IsShown(), "watchBounty on: Drive tab mark shows")
+	eq(#looking, 1, "watchBounty on: toast fires")
+
+	-- Turn off Show what riders want: Net.Bounty.Demand() still holds the received wishes for 30 min,
+	-- so ridersLooking() must ignore W.Bounty.Demand() when opts().watchBounty == false.
+	W.db.drive.lookingToast.at = {}
+	W.db.drive.opts.watchBounty = false
+	W.Fire("SETTINGS", "drive.watchBounty")
+	w:advance(0.5)
+	ok(not (mm.wantedDot and mm.wantedDot:IsShown()), "watchBounty off: minimap dot hidden")
+	eq(findHoverWanted(d), nil, "watchBounty off: hover line hidden")
+	ok(not (driveTabButton(d).mark and driveTabButton(d).mark:IsShown()), "watchBounty off: Drive tab mark hidden")
+
+	pinWish(w, R3, "Gadgetzan")
+	w:advance(1)
+	eq(#looking, 1, "watchBounty off: new Bounty wish does not fire 05b toast")
+
+	-- BusyZones asks still count while watchBounty is off (and do not merge the suppressed Gadgetzan wishes)
+	askPlace(d, R4, "Everlook")
+	askPlace(d, R5, "Everlook")
+	w:advance(1)
+	ok(mm.wantedDot and mm.wantedDot:IsShown(), "watchBounty off: BusyZones asks still light dot")
+	eq(findHoverWanted(d), "Drivers wanted: Everlook (2). Nobody is open there.", "watchBounty off: hover names only BusyZones asks")
+	eq(#looking, 2, "watchBounty off: BusyZones asks still fire toast")
+
+	-- Clear BusyZones and turn watchBounty back on: Bounty wishes count again
+	W.BusyZones.Clear()
+	W.Fire("BUSYZONES")
+	w:advance(0.5)
+	ok(not (mm.wantedDot and mm.wantedDot:IsShown()), "BusyZones cleared with watchBounty off: dot hidden")
+	W.db.drive.opts.watchBounty = true
+	W.Fire("SETTINGS", "drive.watchBounty")
+	w:advance(0.5)
+	ok(mm.wantedDot and mm.wantedDot:IsShown(), "watchBounty back on: Bounty wishes light dot again")
+	eq(findHoverWanted(d), "Drivers wanted: Gadgetzan (2). Nobody is open there.", "watchBounty back on: earlier Gadgetzan (2) wishes restored")
+	T.clean(w)
+end)
+
+test("riders looking: recycled multi-button toast clears explicit t.text width for 1-button and 0-button toasts", function()
+	local w, d = makeWorld({ grouped = false })
+	local W = d.W
+
+	local t2 = W.UI.Toast("Drivers wanted: Everlook (2). Nobody is open there.", "offer", nil, true, {
+		{ label = "Open up", fn = function() end },
+		{ label = "Not now", fn = function() end },
+	})
+	ok(t2 ~= nil, "2-button toast shown")
+	eq(H.state[t2.text].w, (t2.w or 320) - 69, "2-button toast sets explicit text width")
+	w:advance(10)
+
+	local t1 = W.UI.Toast("2 riders want Gadgetzan", "ask", nil, true, { label = "Open my shift", fn = function() end })
+	eq(t1, t2, "1-button toast recycles pooled toast frame")
+	eq(H.state[t1.text].w, 0, "1-button recycled toast resets explicit text width to 0")
+	w:advance(10)
+
+	local t2b = W.UI.Toast("Drivers wanted: Kargath (2). Nobody is open there.", "offer", nil, true, {
+		{ label = "See how", fn = function() end },
+		{ label = "Not now", fn = function() end },
+	})
+	eq(t2b, t1, "2-button toast recycles frame again")
+	ok((H.state[t2b.text].w or 0) > 0, "2-button toast sets explicit text width again")
+	w:advance(10)
+
+	local t0 = W.UI.Toast("Mia is online", "favonline", nil, true)
+	eq(t0, t2b, "0-button toast recycles pooled toast frame")
+	eq(H.state[t0.text].w, 0, "0-button recycled toast resets explicit text width to 0")
+	T.clean(w)
+end)
+
+test("riders looking: Simple-mode Warlock sees and toggles Tell me when riders are waiting with its own tooltip", function()
+	local w, d, looking = makeWorld({ simple = true, neverDrove = true })
+	local W = d.W
+	local mm = d.env.WuberMinimapButton
+	eq(W.Advanced(), false, "Warlock is in Simple mode")
+
+	W.UI.Toggle(true)
+	W.UI.EndSplash()
+	w:advance(1)
+	W.UI.OpenSettings("driving")
+	w:advance(1)
+	local st = W.UI.settings
+	local ctl = st and st.controls and st.controls.ridersWaiting
+	ok(ctl ~= nil and H.visible(ctl), "ridersWaiting switch is visible in Simple mode Settings > Driving")
+	local tipText = tostring(ctl and ctl.wuberTip and ctl.wuberTip.text or "")
+	ok(tipText:find("minimap button", 1, true) ~= nil and tipText:find("Off: no dot or note.", 1, true) ~= nil,
+		"tooltip describes the riders-waiting nudge: " .. tipText)
+	ok(tipText:find("Wuber does not know where riders stand", 1, true) == nil,
+		"tooltip does not reuse BusyZones explanation")
+
+	d:scrollIntoView(ctl)
+	w:advance(0.2)
+	d:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, false, "Simple-mode Warlock toggled switch off")
+	eq(W.db.ridersWaiting, false, "saved ridersWaiting = false in Simple mode")
+	W.UI.CloseSettings(true)
+	w:advance(0.5)
+
+	askQ(w, R1)
+	askQ(w, R2)
+	w:advance(1)
+	ok(not (mm.wantedDot and mm.wantedDot:IsShown()), "Simple switch off: no gold dot")
+	eq(#looking, 0, "Simple switch off: no See how toast")
+
+	W.UI.OpenSettings("driving")
+	w:advance(0.5)
+	d:scrollIntoView(ctl)
+	w:advance(0.2)
+	d:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, true, "Simple-mode Warlock toggled switch back on")
+	W.UI.CloseSettings(true)
+	w:advance(0.5)
+	ok(mm.wantedDot and mm.wantedDot:IsShown(), "Simple switch back on: gold dot shows")
+	eq(#looking, 1, "Simple switch back on: See how toast fires")
+	eq(looking[1].a1, "See how", "never-drove Simple Warlock gets See how button")
+	T.clean(w)
+end)

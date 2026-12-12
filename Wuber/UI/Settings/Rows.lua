@@ -928,6 +928,13 @@ local function buildNotesSwitch(c, y)
 		end)
 end
 
+local function ridersWaitingRow(parent, y)
+	return toggleRow(parent, y, "ridersWaiting", W.L["Tell me when riders are waiting"], "",
+		W.L["When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."], -- Tip
+		function() return db().ridersWaiting ~= false end,
+		function(on) set("ridersWaiting", on and true or false) end)
+end
+
 local function keyRow(parent, y)
 	local r
 	local tip = W.L["Press this key to click the big button, also with Wuber closed. Click Set, then press the key. Clear removes it."]
@@ -1004,7 +1011,7 @@ local function keyRow(parent, y)
 	T.Tip(clear, W.L["Clear"], W.L["No key for the big button."])
 	st.keyRow = r
 	st.controls["drive.key"] = set
-	return y
+	return ridersWaitingRow(parent, y)
 end
 
 local function buildDriving(drive, dy)
@@ -1762,10 +1769,6 @@ local function buildDriving3(drive, dy)
 			end
 			setOpt("showPass", on)
 		end)
-	dy = toggleRow(drive, dy, "ridersWaiting", W.L["Tell me when riders are waiting"], "",
-		W.L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."], -- Tip
-		function() return db().ridersWaiting ~= false end,
-		function(on) set("ridersWaiting", on and true or false) end)
 	local cmd = T.Text(drive, "caption", "muted", "LEFT", "regular")
 	cmd:SetPoint("TOPLEFT", drive, "TOPLEFT", PAD + 4, -(dy + 10))
 	cmd.topY = dy + 10
