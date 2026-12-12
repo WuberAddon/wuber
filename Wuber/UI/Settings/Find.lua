@@ -99,9 +99,10 @@ local SUMMARY = {
 		local win = UI.state and UI.state.win
 		local s = N(d.scale) or (win and N(win:GetScale())) or 1
 		local adv = type(W.Advanced) == "function" and W.Advanced() == true
-		if not adv then return W.Lf("Size %d%%", math.floor(s * 100 + 0.5)) end
+		local pct = math.floor(s * 100 + 0.5)
+		if not adv then return d.winHeight == "tall" and W.Lf("Size %d%% · tall", pct) or W.Lf("Size %d%%", pct) end
 		local narrow = type(d.fold) == "table" and d.fold.narrow == true
-		return W.Lf("Size %d%% · wide pages %s", math.floor(s * 100 + 0.5), narrow and W.LC("wide pages", "off") or W.L["auto"])
+		return W.Lf("Size %d%% · wide pages %s", pct, narrow and W.LC("wide pages", "off") or W.L["auto"])
 	end,
 	help = function() return W.L["Why you might see few drivers"] end,
 	bug = function() return W.L["A report to copy. Nothing is sent."] end,
