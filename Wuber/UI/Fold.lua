@@ -609,6 +609,13 @@ end
 ---------------------------------------------------------------------------
 
 W.Listen("PAGE", function() Fold.Apply() end)
+W.Listen("RESIZE", function()
+	local bh = KitMod.BodyH()
+	if st.pane then st.pane:SetHeight(bh) end
+	for _, r in pairs(st.regs) do
+		if r.holder then r.holder:SetHeight(bh) end
+	end
+end)
 W.Listen("SETTINGS", function(key)
 	if key == "advanced" then Fold.Apply() end
 end)

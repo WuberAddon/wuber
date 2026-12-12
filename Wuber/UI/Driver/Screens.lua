@@ -108,7 +108,7 @@ local function Screen(parent, title, bottom, opts)
 	f.wuberNoTip = true -- the screen blocks clicks to the console under it; its parts have tips
 	f.bg = T.Tex(f, "winbg", "BACKGROUND")
 	f.bg:SetAllPoints(f)
-	f.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / KitMod.WinH()) * (840 / 1024))
+	f.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024))
 	-- (2.3) unfolded, the left pane's screen has no right edge (nothing reads as a divider): the
 	-- window's left cap and its stretched middle, as UI.Kit's 3-slice draws them (s.Wide)
 	f.bgMid = T.Tex(f, "winbg", "BACKGROUND")
@@ -126,7 +126,7 @@ local function Screen(parent, title, bottom, opts)
 		on = on == true
 		if s.bgWide == on then return end
 		s.bgWide = on
-		local k, v0, v1 = (504 / 512) / WIDTH, 0, (1 - TOP_H / KitMod.WinH()) * (840 / 1024)
+		local k, v0, v1 = (504 / 512) / WIDTH, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024)
 		f.bg:ClearAllPoints()
 		if on then
 			f.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)

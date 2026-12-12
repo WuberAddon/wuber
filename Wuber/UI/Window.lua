@@ -1319,6 +1319,20 @@ W.Listen("FOLD", function(unfolded)
 	ui.foldWas = unfolded
 	A.StopPage()
 end)
+W.Listen("RESIZE", function()
+	local win = ui.win
+	if not win then return end
+	win:SetHeight(KitMod.WinH())
+	for _, tab in ipairs(ui.tabs) do
+		if tab.body then
+			local hide = tab.name == "Ride" and ui.barHidden
+			tab.body:SetHeight(KitMod.WinH() - (hide and 0 or HEAD.bar))
+		end
+	end
+	if not KitMod.inCombat() then W.Safe("scale", applyScale) end
+	UI.Refresh(true)
+	UI.SyncSecure()
+end)
 W.Listen("NETWORK", function() UI.Refresh() end)
 W.Listen("PROVIDER", function() UI.Refresh() end)
 -- the splash ends at any click

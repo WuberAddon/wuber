@@ -862,6 +862,11 @@ function Mod.fit()
 	if not tr.clip then return end
 	tr.scrollMax = math.max(0, (tr.height or 0) - viewH())
 	tr.scrollTarget = math.max(0, math.min(tr.scrollMax, tr.scrollTarget or 0))
+	if (tr.scroll or 0) > tr.scrollMax then
+		tr.scroll = tr.scrollMax
+		tr.content:ClearAllPoints()
+		tr.content:SetPoint("TOPLEFT", tr.clip, "TOPLEFT", 0, tr.scroll)
+	end
 	Mod.trimCells()
 end
 
@@ -1044,4 +1049,13 @@ W.Listen("RAINCHECK", function()
 end)
 W.Listen("SETTINGS", function(key)
 	if key == "advanced" and tr.body and tr.body:IsVisible() then UI.UpdateTrips() end
+end)
+W.Listen("RESIZE", function()
+	if not tr.body then return end
+	tr.clipH = nil
+	if tr.body:IsVisible() then
+		UI.UpdateTrips()
+	else
+		Mod.fit()
+	end
 end)
