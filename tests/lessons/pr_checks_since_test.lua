@@ -154,6 +154,7 @@ T.test("pr-checks: the default light gate runs no layout or languages pass, and 
 	ok(out:find("pr-checks: PASS (light gate)\n", 1, true), out)
 	ok(out:find("pr-checks: mode=light check=ok suite=quick transcript=- layout=- languages=- ", 1, true), out)
 	ok(read(d, "quick.txt"):find("--no-map", 1, true), read(d, "quick.txt"))
+	ok(read(d, "quick.txt"):find("--light", 1, true), "the light gate also runs the cheap rule tests: " .. read(d, "quick.txt"))
 	ok(not read(d, "calls.txt"):find("layout-check", 1, true), read(d, "calls.txt"))
 	eq(read(d, "tests/out/pr-checks-pass-light.txt"), "work " .. base .. " " .. first)
 	eq(read(d, "tests/out/pr-checks-pass.txt"), "")
@@ -218,6 +219,42 @@ T.test("quick-check: --no-map leaves the coverage map's tests out and keeps a ch
 	ok(not out:find("net only", 1, true), out)
 	ok(not out:find("loads every file", 1, true), out)
 	ok(out:find("core/other_test", 1, true), out)
+end)
+
+-- guard: infra, new flag (job 5080): the light gate also runs the cheap whole-repo rule tests, a changed screen's effects table
+-- tests when they are few, and the coverage map's tests only when the map picks few
+T.test("quick-check: --light adds the rule tests, a changed screen's effects table tests and a small map pick", function()
+	local d = qcTree()
+	put(d .. "/tests/fixtures/test-times.txt", table.concat({
+		"2.9\tlocale: every language file holds every key of the code, with the English's places and codes",
+		"0.2\ttext fit coverage: keys neither drawn in the sweep, nor in a slot, nor self-sizing may only fall (fit_coverage.txt)",
+		"4.7\tbuttons settings1: every visible control has a row in the effects table and every row has its control",
+		"14.9\tbuttons rider3: every visible control has a row in the effects table and every row has its control",
+		"9.0\tsome slow test nobody asked for",
+		"1.0\tnet only",
+		"1.0\tloads every file",
+	}, "\n") .. "\n")
+	put(d .. "/Wuber/Core/Net.lua", "return 2\n")
+	put(d .. "/Wuber/UI/Settings/Panel.lua", "return 1\n")
+	commit(d, "code")
+	local function light(env)
+		return sh('cd "' .. d .. '" && ' .. (env or "") .. ' QC_MAP="' .. d .. '/map.txt" QC_CACHE="' .. d .. '/none" WUBER_LUA="' .. REAL_LUA .. '" bash tools/quick-check.sh . --since base --no-surface --no-map --light --list')
+	end
+	local out = light()
+	ok(out:find("locale: every language file holds every key", 1, true), "a rule test: " .. out)
+	ok(out:find("text fit coverage: keys neither drawn", 1, true), "a rule test: " .. out)
+	ok(out:find("buttons settings1: every visible control has a row", 1, true), "the changed screen's effects table: " .. out)
+	ok(not out:find("buttons rider3", 1, true), "an unchanged screen's effects table stays out: " .. out)
+	ok(not out:find("some slow test nobody asked for", 1, true), out)
+	ok(out:find("net only", 1, true), "a small map pick runs: " .. out)
+	out = light("QC_LIGHT_MAP_SECS=0 QC_LIGHT_EFFECTS_SECS=0")
+	ok(not out:find("net only", 1, true), "a map pick over the limit stays out: " .. out)
+	ok(out:find("over 0 s", 1, true), "and says so: " .. out)
+	ok(not out:find("buttons settings1", 1, true), "effects table tests over the limit stay out: " .. out)
+	ok(out:find("locale: every language file holds every key", 1, true), "the rule tests still run: " .. out)
+	out = sh('cd "' .. d .. '" && QC_MAP="' .. d .. '/map.txt" QC_CACHE="' .. d .. '/none" WUBER_LUA="' .. REAL_LUA .. '" bash tools/quick-check.sh . --since base --no-surface --no-map --list')
+	ok(not out:find("locale: every language file holds every key", 1, true), "--no-map alone is unchanged: " .. out)
+	ok(not out:find("net only", 1, true), out)
 end)
 
 -- guard: infra, failed before because quick-select did not say which file picked the most tests

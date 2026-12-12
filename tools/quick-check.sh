@@ -2,7 +2,14 @@
 # The quick check the lead (and a group) runs after a change or a merge. Job 2690 (23 Nov 2026): it checks what the change TOUCHES.
 # Usage: bash tools/quick-check.sh [repo or worktree] [--since <ref>] [--layout] [--build-map] [--list] [--no-ratchet] [--no-map]
 #   --no-map       leave the coverage map and the cheap whole-repo tests out: only the changed test files and the test files written
-#                  for or naming a changed file (the light gate of tools/pr-checks.sh; the hosted suite runs the rest).
+#                  for or naming a changed file (the hosted suite runs the rest).
+#   --light        with --no-map: the light gate of tools/pr-checks.sh (job 5080, 12 Dec 2026). Adds (1) the cheap whole-repo rule tests
+#                  (LIGHT_RULES below: the TOC and file bookkeeping, locale key parity, text fit coverage, file size warnings, the API
+#                  ledger, fakepins2, static surface, the lab's Auto check list; picked by name from tests/fixtures/test-times.txt, one
+#                  run.lua --names= process, about 30 s) and (2) the coverage map's tests for the changed Wuber/ files when the map
+#                  estimates them at QC_LIGHT_MAP_SECS (default 150) test seconds or less and the map file is at most QC_LIGHT_MAP_DAYS
+#                  (default 14) days old; a bigger pick or no map keeps the old --no-map selection. Bookkeeping gates nothing they
+#                  watch changed stay out (tools/gates.lua --skip). The red hosted runs of 2.6.4 and 2.6.5 were mostly these tests.
 #   --since <ref>  the diff base (default QC_BASE, else HEAD~1: after a merge, everything the merge brought in);
 #                  the working tree and untracked files count too.
 #   --layout       also the layout sweep of only the screens the changed files draw (tools/layout-check.lua --quick --files);
@@ -40,7 +47,7 @@
 # Prints ONE last line: "quick-check: PASS (<n> tests, <f> changed files, <s> s)" or "quick-check: FAIL: <what failed>"; exit 0 / 1.
 # NOT the finish: the finish stage, the gauntlet, fresh-suite and every judged run stay the full suite and the full layout sweep.
 # It does not run map.lua --check (ARCHITECTURE.md may be stale in a round) and writes no transcript.
-dir=""; since="${QC_BASE:-}"; layout=0; build=0; list=0; surface="${QC_SURFACE:-auto}"; ratchet=1; plain="${QC_PLAIN:-1}"; usemap=1
+dir=""; since="${QC_BASE:-}"; layout=0; build=0; list=0; surface="${QC_SURFACE:-auto}"; ratchet=1; plain="${QC_PLAIN:-1}"; usemap=1; lightsel=0
 gates="${QC_GATES:-}"; [ -n "$gates" ] || { [ "${GITHUB_ACTIONS:-}" = true ] && gates=all || gates=scoped; }
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -52,6 +59,7 @@ while [ $# -gt 0 ]; do
     --no-surface) surface=0 ;;
     --no-ratchet) ratchet=0 ;;
     --no-map) usemap=0 ;;
+    --light) lightsel=1 ;;
     --no-plain) plain=0 ;;
     --all-gates) gates=all ;;
     *) dir="$1" ;;
@@ -114,6 +122,15 @@ ALWAYS=( "every TOC file exists and parses" "tests/lib/files.lua accounts for ev
   # whole-repo bookkeeping the coverage map cannot pick (they read files, they call no addon code); the two gates are still left
   # out when nothing they watch changed (tools/gates.lua --skip)
   "never mentions the lab" "b4 api gate" "guess ratchet" )
+# --light (tools/pr-checks.sh's light gate): the ALWAYS list without the check.lua test (the gate runs check.lua itself), plus the
+# whole-repo rule tests that turned most hosted runs red in 2.6.4 and 2.6.5 (job 5080: 30 of the last 60 red runs named one).
+# Each is a fixed text a test name contains; together about 30 s. The effects table and probe gates (about 9 minutes) are not
+# here: the coverage map picks the ones of the screens a change draws, when the pick is small.
+LIGHT_RULES=( "every TOC file exists and parses" "tests/lib/files.lua accounts for every Wuber TOC file" "HAVE_UI is true:"
+  "TOC order: SPEC3's list" "tools/map.lua lists" "module headers: every hook slot" "every Media texture the Lua names"
+  "every effect sheet FX.lua names" "TOC metadata: Author" "never mentions the lab" "guess ratchet"
+  "b4 api " "fakepins2 " "static surface:" "locale: every language file holds every key" "text fit coverage:" "-line warning"
+  "lab auto coverage: every screen" "lab auto coverage: each ported row" )
 
 cmds=()      # one shell command per job
 chunklist=() # --list: each names chunk, its size, estimate and time limit
@@ -123,13 +140,9 @@ selnote=""
 picked=""
 parts=""
 unmapped_files="$codefiles"
-if [ -n "$MAP" ]; then
-  alw=(); for a in "${ALWAYS[@]}"; do alw+=("--always=$a"); done
-  gsk=(); while IFS= read -r p; do [ -n "$p" ] && gsk+=("--skip-prefix=$p"); done < <(printf '%s\n' "$gateskip" | sed -n 's/^prefix: //p')
-  CHUNK_SECS="${QC_CHUNK_SECS:-240}"
-  case "$CHUNK_SECS" in ''|*[!0-9]*|0) CHUNK_SECS=240 ;; esac
-  sel=$("$LUA" tools/quick-select.lua --map="$MAP" --out="$tmp" --jobs=$((JOBS - 1)) --chunk-secs="$CHUNK_SECS" --max-chunks=64 --times=tests/fixtures/test-times.txt "${alw[@]}" "${gsk[@]}" $wfiles)
-  declare -A chunk_est=()
+# the coverage map's picked tests as run.lua --names= commands (reads $sel and $tmp/names-*.txt)
+add_map_chunks() {
+  declare -gA chunk_est=()
   while read -r _ ci cs; do [ -n "$ci" ] && chunk_est[$ci]="$cs"; done < <(printf '%s\n' "$sel" | grep '^chunk: ')
   selnote=$(printf '%s\n' "$sel" | grep '^selected')
   picked=$(printf '%s\n' "$sel" | grep '^picked: ')
@@ -142,6 +155,42 @@ if [ -n "$MAP" ]; then
     cmds+=("timeout $((300 + 4 * est)) \"$LUA\" tests/run.lua --names=$nf > $tmp/n$i.out 2>&1"); labels+=("tests chunk $i")
     chunklist+=("chunk $i: $(grep -c . "$nf") tests, about $est s, limit $((300 + 4 * est)) s")
   done
+}
+if [ -n "$MAP" ]; then
+  alw=(); for a in "${ALWAYS[@]}"; do alw+=("--always=$a"); done
+  gsk=(); while IFS= read -r p; do [ -n "$p" ] && gsk+=("--skip-prefix=$p"); done < <(printf '%s\n' "$gateskip" | sed -n 's/^prefix: //p')
+  CHUNK_SECS="${QC_CHUNK_SECS:-240}"
+  case "$CHUNK_SECS" in ''|*[!0-9]*|0) CHUNK_SECS=240 ;; esac
+  sel=$("$LUA" tools/quick-select.lua --map="$MAP" --out="$tmp" --jobs=$((JOBS - 1)) --chunk-secs="$CHUNK_SECS" --max-chunks=64 --times=tests/fixtures/test-times.txt "${alw[@]}" "${gsk[@]}" $wfiles)
+  add_map_chunks
+elif [ "$usemap" = 0 ] && [ "$lightsel" = 1 ]; then
+  # --light: (2) the coverage map's tests, only when they are few and the map is recent; else the old --no-map selection
+  LMAP=""
+  for c in "${QC_MAP:-}" "tests/out/coverage-map.txt" "$CACHE/coverage-map.txt"; do
+    [ -n "$c" ] && [ -f "$c" ] && { LMAP="$c"; break; }
+  done
+  LMAP_SECS="${QC_LIGHT_MAP_SECS:-150}"; case "$LMAP_SECS" in ''|*[!0-9]*) LMAP_SECS=150 ;; esac
+  LMAP_DAYS="${QC_LIGHT_MAP_DAYS:-14}"; case "$LMAP_DAYS" in ''|*[!0-9]*) LMAP_DAYS=14 ;; esac
+  if [ -z "$codefiles" ]; then
+    notes+=("--light: no changed Wuber/ code file, so no coverage map tests")
+  elif [ -z "$LMAP" ]; then
+    notes+=("--light: no coverage map, so only the tests of the changed files (bash tools/quick-check.sh --build-map builds it)")
+  elif [ -n "$(find "$LMAP" -mtime +"$LMAP_DAYS" 2>/dev/null)" ]; then
+    notes+=("--light: the coverage map is older than $LMAP_DAYS days, so only the tests of the changed files (bash tools/quick-check.sh --build-map)")
+  else
+    gsk=(); while IFS= read -r p; do [ -n "$p" ] && gsk+=("--skip-prefix=$p"); done < <(printf '%s\n' "$gateskip" | sed -n 's/^prefix: //p')
+    sel=$("$LUA" tools/quick-select.lua --map="$LMAP" --out="$tmp" --jobs=$((JOBS - 1)) --chunk-secs=240 --max-chunks=64 --times=tests/fixtures/test-times.txt "${gsk[@]}" $wfiles)
+    # the whole pick's estimate: the sum of its chunks ("selected ... about S s" is the longest chunk)
+    lest=$(printf '%s\n' "$sel" | awk '/^chunk: / { t += $3 } END { printf "%d", t }')
+    if [ -n "$lest" ] && [ "$lest" -le "$LMAP_SECS" ]; then
+      add_map_chunks
+      notes+=("--light: the coverage map's tests ran (about $lest s, the limit is $LMAP_SECS s)")
+    else
+      rm -f "$tmp"/names-*.txt
+      notes+=("--light: the coverage map's pick is about ${lest:-?} s, over $LMAP_SECS s: only the tests of the changed files; the hosted suite runs the rest")
+      [ -n "$(printf '%s\n' "$sel" | grep '^picked: ')" ] && picked=$(printf '%s\n' "$sel" | grep '^picked: ')
+    fi
+  fi
 elif [ "$usemap" = 0 ]; then
   notes+=("--no-map: only the tests of the changed files; the hosted suite runs the rest")
 else
@@ -149,6 +198,53 @@ else
   for k in "${!ALWAYS[@]}"; do
     cmds+=("timeout 120 \"$LUA\" tests/run.lua \"${ALWAYS[$k]}\" > $tmp/f$k.out 2>&1"); labels+=("${ALWAYS[$k]}")
   done
+fi
+# --light: (1) the cheap whole-repo rule tests, by exact name from tests/fixtures/test-times.txt, in one run.lua process (names the
+# map already picked are left out; a bookkeeping gate nothing it watches changed is left out, as above)
+if [ "$lightsel" = 1 ] && [ -f tests/fixtures/test-times.txt ]; then
+  rulepat="$tmp/rules-pat.txt"; rulenames="$tmp/names-r.txt"
+  printf '%s\n' "${LIGHT_RULES[@]}" > "$rulepat"
+  cut -f2- tests/fixtures/test-times.txt | tr -d '\r' | grep -F -f "$rulepat" | sort -u > "$rulenames.all"
+  cat "$tmp"/names-[0-9]*.txt > "$rulenames.seen" 2>/dev/null
+  awk -v P="$(printf '%s\n' "$gateskip" | sed -n 's/^prefix: //p')" -v S="$rulenames.seen" 'BEGIN { n = split(tolower(P), pp, "\n")
+      while ((getline x < S) > 0) seen[x] = 1 }
+    { l = tolower($0); for (i = 1; i <= n; i++) if (pp[i] != "" && index(l, pp[i]) == 1) next; if (!($0 in seen)) print }' "$rulenames.all" > "$rulenames"
+  rm -f "$rulenames.all" "$rulenames.seen" "$rulepat"
+  if [ -s "$rulenames" ]; then
+    cmds+=("timeout 600 \"$LUA\" tests/run.lua --names=$rulenames > $tmp/nr.out 2>&1"); labels+=("rule tests")
+    chunklist+=("rules: $(grep -c . "$rulenames") whole-repo rule tests")
+    notes+=("--light: $(grep -c . "$rulenames") whole-repo rule tests (LIGHT_RULES)")
+  fi
+fi
+# --light: (3) the effects table tests (tests/buttons: every control has a row and does what its row says) of the screens a
+# changed Wuber/UI/Settings, UI/Rider or UI/Driver file draws, when their test-times estimate is at most QC_LIGHT_EFFECTS_SECS
+# (default 150); a shared UI file (Kit, Fold, Window ...) or a bigger set is left to the hosted suite. One run.lua process.
+if [ "$lightsel" = 1 ] && [ -f tests/fixtures/test-times.txt ]; then
+  effpre=$(for f in $codefiles; do case "$f" in
+      Wuber/UI/Settings/*) echo "buttons settings" ;;
+      Wuber/UI/Rider/*) echo "buttons rider" ;;
+      Wuber/UI/Driver/*[Ee]arn*) echo "buttons earnings" ;;
+      Wuber/UI/Driver/*) echo "buttons driver" ;;
+    esac; done | sort -u)
+  if [ -n "$effpre" ]; then
+    EFF_SECS="${QC_LIGHT_EFFECTS_SECS:-150}"; case "$EFF_SECS" in ''|*[!0-9]*) EFF_SECS=150 ;; esac
+    effnames="$tmp/names-e.txt"
+    tr -d '\r' < tests/fixtures/test-times.txt | awk -F'\t' -v P="$effpre" 'BEGIN { n = split(P, pp, "\n") }
+      index($2, "effects table") { for (i = 1; i <= n; i++) { c = substr($2, length(pp[i]) + 1, 1)
+        if (index($2, pp[i]) == 1 && (c == ":" || c ~ /[0-9]/)) { print; break } } }' > "$effnames.t"
+    eest=$(awk -F'\t' '{ t += $1 } END { printf "%d", t }' "$effnames.t")
+    if [ "$eest" -le "$EFF_SECS" ]; then
+      cut -f2- "$effnames.t" | grep -vxF -f <(cat "$tmp"/names-[0-9]*.txt 2>/dev/null; echo "-") > "$effnames"
+      if [ -s "$effnames" ]; then
+        cmds+=("timeout 600 \"$LUA\" tests/run.lua --names=$effnames > $tmp/ne.out 2>&1"); labels+=("effects table tests")
+        chunklist+=("effects: $(grep -c . "$effnames") effects table tests ($(printf '%s' "$effpre" | paste -sd, -)), about $eest s")
+        notes+=("--light: the effects table tests of $(printf '%s' "$effpre" | paste -sd, -) (about $eest s)")
+      fi
+    else
+      notes+=("--light: the effects table tests of $(printf '%s' "$effpre" | paste -sd, -) are about $eest s, over $EFF_SECS s: left to the hosted suite")
+    fi
+    rm -f "$effnames.t"
+  fi
 fi
 # a changed test in one of the folders run.lua loads file by file (tests/r49/..._test.lua): run.lua --files= takes it as <folder>/<name>
 foldertests=""; restfiles=""

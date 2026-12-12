@@ -3,7 +3,7 @@
 Only the maintainer tags, uploads and publishes. Nobody else pushes a tag or makes a release.
 
 ## The fast way: one release branch and tools/release.sh (the maintainer, 4 Dec 2026)
-1. **One branch per release.** Make `release/<x.y.z>` from main. Every fix for that release goes on it as its own commit (no pull request per fix). While building, run only the light gate after each fix: `bash tools/pr-checks.sh .` (check.lua, the tests of the changed files, scrub). Keep main inside the branch: merge main into it if main moved.
+1. **One branch per release.** Make `release/<x.y.z>` from main. Every fix for that release goes on it as its own commit (no pull request per fix). While building, run only the light gate after each fix: `bash tools/pr-checks.sh .` (check.lua, the tests of the changed files, the cheap whole-repo rule tests, scrub). Keep main inside the branch: merge main into it if main moved.
 2. **Release cut before `tools/release.sh`:** Merge `main` in, move shipped `release/changes/*` files into `release/changes/released-<x.y.z>/`, write `release/CHANGELOG-<x.y.z>.md` and `docs/release-notes-<x.y.z>.md` from the change files (see "Changelog" below), and run `python tools/release-text-check.py --release` (0 hits) before running `tools/release.sh <x.y.z>`.
 3. **Prepare, no chat in the middle:** `bash tools/release.sh <x.y.z>` (from PowerShell: `tools/release.ps1 <x.y.z>`; `--plan` shows the steps; `--private <list>` adds the private scrub list). In this order:
    1. it sets the version (`## Version` in the TOC, `W.VERSION` in `Core/Base.lua`) and commits it FIRST; that commit is the release commit;
