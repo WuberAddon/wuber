@@ -4273,6 +4273,12 @@ L["Complete 3 paid summons within 20 minutes."] = "在 20 分钟内完成 3 次�
 L["Your Wuber Helper is out of date: wuber.io/helper"] = "你的 Wuber Helper 已过时：wuber.io/helper"
 L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "新司机可按五步完成首次出车，并新增十枚驾驶奖章、已帮助乘客数、拓荒者进度及设置中的服务器类型记忆。"
 L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "点门助手可查看点击次数、班次总结卡、求助提示及传送门间停留选项，乘客也能更快看到在线司机。"
+-- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
+-- L["Goal reached"] = "Goal reached"
+-- L["Set goal"] = "Set goal"
+-- L["Tonight's goal"] = "Tonight's goal"
+-- L["Tonight: %s"] = "Tonight: %s"
+-- L["Tonight: off"] = "Tonight: off"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"

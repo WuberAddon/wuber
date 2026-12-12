@@ -313,6 +313,7 @@ local function buildMini()
 	-- (2.3) the small fuel gauge between Pause and Close
 	if type(D.FuelGauge) == "function" then f.fuel = D.FuelGauge(f, 24, 16, "caption") end
 	if type(D.BuildOpenHeader) == "function" then f.openHeader = D.BuildOpenHeader(f, 284) end
+	if type(D.BuildGoalBar) == "function" then f.goalBar = D.BuildGoalBar(f, 284) end
 	f.reply = D.ReplyChip(f)
 	f.reply:Hide()
 	f:Hide()
@@ -607,6 +608,20 @@ function D.UpdateMini()
 			y = y + hh + 4
 		elseif shown then
 			f.openHeader:Hide()
+		end
+	end
+	if f.goalBar and type(D.PaintGoalBar) == "function" then
+		if open and not raid then
+			local shown, gh = call(D.PaintGoalBar, f.goalBar, wdt - 16)
+			if shown and (not room or y + gh + 4 + FOOT <= room) then
+				f.goalBar:ClearAllPoints()
+				f.goalBar:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -y)
+				y = y + gh + 4
+			elseif shown then
+				f.goalBar:Hide()
+			end
+		else
+			f.goalBar:Hide()
 		end
 	end
 	-- (round 31) as many rows as the button's place has room for (B.MiniRows; nil: four)
@@ -1005,7 +1020,7 @@ W.Listen("DRIVE", function()
 end)
 W.Listen("SETTINGS", function(key)
 	if key == nil or key == "advanced" or key == "drive" or key == "drive.autoReply"
-		or key == "drive.autoInvite" or key == "drive.watchPublic" or key == "drive.whisperMode" then
+		or key == "drive.autoInvite" or key == "drive.watchPublic" or key == "drive.whisperMode" or key == "drive.goal" then
 		if mini then
 			mini.dirty = true
 			if mini:IsShown() then W.Safe("drive mini", D.UpdateMini) end
@@ -1013,6 +1028,12 @@ W.Listen("SETTINGS", function(key)
 	end
 end)
 W.Listen("DRIVE_MODE", function()
+	if mini then
+		mini.dirty = true
+		if mini:IsShown() then W.Safe("drive mini", D.UpdateMini) end
+	end
+end)
+W.Listen("DRIVE_LOG", function()
 	if mini then
 		mini.dirty = true
 		if mini:IsShown() then W.Safe("drive mini", D.UpdateMini) end

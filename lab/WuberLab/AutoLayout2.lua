@@ -3192,6 +3192,124 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/tonights_goal_screens.lua: 2.6.5 step 02 (Tonight's goal)
+---------------------------------------------------------------------------
+
+screen({ id = "earnings_goal", side = "driver",
+	title = "Earnings: Tonight's goal set to 5g",
+	need = gate("Tonight's goal on Earnings (Driver.GoalCopper, the tour's earnings)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.GoalCopper) == "function"
+			and haveTour("earnings")
+	end),
+	run = function(w)
+		local d = w.Driver
+		if shotStub(w, "Advanced", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(d, "GoalCopper", function() return 50000 end)
+		local r = runOf("earnings")(w)
+		if r ~= true then return r end
+		local e = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.earnings
+		if e and e.update then e.update() end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("earnings")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_goal_progress", side = "driver",
+	title = "Driver console: Tonight's goal bar in progress beside day streak line",
+	need = gate("Tonight's goal bar in progress (Driver.GoalCopper, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.GoalCopper) == "function"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(w, "Advanced", function() return false end)
+		shotStub(d, "GoalCopper", function() return 50000 end)
+		shotStub(dr, "ShiftSummary", function()
+			return { start = 100, open = 1800, rides = 4, copper = 22000, crewRides = 2, crewCopper = 10000, tips = 0, bestCopper = 22000 }
+		end)
+		shotStub(d, "StreakLine", function() return w.Lf("Day %d of your streak.", 4), "gold" end)
+		shotStub(d, "PraiseLine", function() return nil end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_goal_reached", side = "driver",
+	title = "Driver console: Tonight's goal bar reached beside day streak line",
+	need = gate("Tonight's goal bar reached (Driver.GoalCopper, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.GoalCopper) == "function"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(w, "Advanced", function() return false end)
+		shotStub(d, "GoalCopper", function() return 50000 end)
+		shotStub(dr, "ShiftSummary", function()
+			return { start = 100, open = 2400, rides = 6, copper = 34000, crewRides = 4, crewCopper = 20000, tips = 0, bestCopper = 34000 }
+		end)
+		shotStub(d, "StreakLine", function() return w.Lf("Day %d of your streak.", 4), "gold" end)
+		shotStub(d, "PraiseLine", function() return nil end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "shift_goal_progress", side = "driver",
+	title = "Shift complete card: Tonight's goal progress line",
+	need = gate("Shift complete goal progress (Driver.GoalCopper, the tour's shift)", function(W)
+		return type(W.Driver) == "table" and type(W.Driver.GoalCopper) == "function"
+			and haveTour("shift")
+	end),
+	run = function(w)
+		local d = w.Driver
+		if shotStub(d, "GoalCopper", function() return 500000 end) == false then return "no shot stub (L.PhotoKit)" end
+		local r = runOf("shift")(w)
+		if r ~= true then return r end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("shift")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "shift_goal_reached", side = "driver",
+	title = "Shift complete card: Goal reached line",
+	need = gate("Shift complete goal reached (Driver.GoalCopper, the tour's shift)", function(W)
+		return type(W.Driver) == "table" and type(W.Driver.GoalCopper) == "function"
+			and haveTour("shift")
+	end),
+	run = function(w)
+		local d = w.Driver
+		if shotStub(d, "GoalCopper", function() return 10000 end) == false then return "no shot stub (L.PhotoKit)" end
+		local r = runOf("shift")(w)
+		if r ~= true then return r end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("shift")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

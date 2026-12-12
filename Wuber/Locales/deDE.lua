@@ -4274,6 +4274,12 @@ L["Complete 3 paid summons within 20 minutes."] = "Schließe 3 bezahlte Beschwö
 L["Your Wuber Helper is out of date: wuber.io/helper"] = "Dein Wuber Helper ist veraltet: wuber.io/helper"
 L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "Neue Fahrer sehen ihre erste Schicht in fünf Schritten, dazu zehn Fahrmedaillen, geholfene Mitfahrer, Pionier-Fortschritt und den gemerkten Realmtyp in den Einstellungen."
 L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Portal-Klicker erhalten ihren Klickzähler, eine Schicht-Zusammenfassung, Klicker-Hinweise und eine Bleiben-Option zwischen Portalen, während Mitfahrer offene Fahrer schneller sehen."
+-- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
+-- L["Goal reached"] = "Goal reached"
+-- L["Set goal"] = "Set goal"
+-- L["Tonight's goal"] = "Tonight's goal"
+-- L["Tonight: %s"] = "Tonight: %s"
+-- L["Tonight: off"] = "Tonight: off"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"

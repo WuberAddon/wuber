@@ -425,6 +425,7 @@ G.earnings2 = {
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "earnings_tips", expect = "changed" },
 	{ id = "[color] <Button> @Earnings.lua", action = "click", on = "earnings_tips", expect = "same", why = "clicking the heatmap cell updates/keeps the selected cell without changing visibleTexts in this state" },
 	{ id = "Reset stats <Button> @Earnings.lua", action = "click", on = "earnings_tips", expect = "changed" },
+	{ id = "Set goal <Button> @Earnings.lua", action = "click", on = "earnings_tips", expect = "changed" },
 	{ id = "[circle] <Slider> @Earnings.lua", action = "click", on = "earnings_tips", expect = "same", why = "fake game clickOn only fires OnMouseDown/OnMouseUp (enabling wheelOn) and does not move a Slider's value (wheel + db checked in google_b2_probes_test.lua)" },
 }
 G.earnings3 = {
@@ -440,6 +441,7 @@ G.earnings3 = {
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "earnings_heatmap", expect = "changed" },
 	{ id = "[color] <Button> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "same", why = "clicking the heatmap cell updates/keeps the selected cell without changing visibleTexts in this state" },
 	{ id = "Reset stats <Button> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "changed" },
+	{ id = "Set goal <Button> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "changed" },
 	{ id = "[circle] <Slider> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "same", why = "fake game clickOn only fires OnMouseDown/OnMouseUp (enabling wheelOn) and does not move a Slider's value (wheel + db checked in google_b2_probes_test.lua)" },
 }
 G.earnings4 = {
@@ -649,6 +651,7 @@ G.simple = {
 	{ id = "Today <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "same", why = "Today is already the active range segment on simple_earnings, so clicking it changes nothing" },
 	{ id = "7 days <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "same", why = "simple_earnings has no logged rides, so switching range to 7 days updates s.range without changing visible text (checked in google_b2_probes_test.lua)" },
 	{ id = "30 days <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "same", why = "simple_earnings has no logged rides, so switching range to 30 days updates s.range without changing visible text (checked in google_b2_probes_test.lua)" },
+	{ id = "Set goal <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "changed" },
 }
 G.floats = {
 	{ id = "[circle] <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },

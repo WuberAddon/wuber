@@ -709,7 +709,7 @@ local function applyStrip(s, c, bottom, contentH)
 			tostring(s.topText), tostring(s.tryText), tostring(iou and iou:IsShown() and iou.text:GetText()),
 			tostring(cut and cut:IsShown() and cut:GetHeight()), tostring(thanks and thanks:IsShown() and thanks:GetHeight()),
 			tostring(N(s.dash and s.dash:GetHeight())), tostring(heat and heat.picked),
-			tostring(heat and N(heat:GetHeight())) }, "|")
+			tostring(heat and N(heat:GetHeight())), tostring(s.goalRow and s.goalRow:IsShown() and s.goalRow.desc:GetText()) }, "|")
 		if s.liftStamp ~= stamp then
 			s.liftValue = sliceLift(c, full - CUE_STRIP)
 			local view = full - CUE_STRIP - (s.liftValue or 0)
@@ -917,9 +917,47 @@ D.screens.earnings = function(parent)
 	tr:SetHeight(44 + (N(sl.holder:GetHeight()) or 40) + 10)
 	s.target = sl
 	s.targetRow = tr
+	local goalRow = T.Card(c, INNER, 52, { colour = "card", radius = 14, shadow = false })
+	goalRow.title = T.Text(goalRow, "body", "white", "LEFT", "bold")
+	goalRow.title:SetPoint("TOPLEFT", goalRow, "TOPLEFT", 14, -10)
+	goalRow.title:SetText(W.L["Tonight's goal"])
+	goalRow.desc = T.Text(goalRow, "caption", "muted", "LEFT", "regular")
+	goalRow.desc:SetPoint("TOPLEFT", goalRow, "TOPLEFT", 14, -29)
+	goalRow.btn = T.Pill(goalRow, W.L["Set goal"], "dark", 92, 28)
+	goalRow.btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	goalRow.btn:SetPoint("RIGHT", goalRow, "RIGHT", -14, 0)
+	T.Box(goalRow.btn.label, goalRow.btn, { min = 84, max = 148, pad = 22, flow = true })
+	safeScript(goalRow.btn, "OnClick", function(_, button)
+		if type(D.CycleGoalCopper) == "function" then
+			call(D.CycleGoalCopper, button == "RightButton")
+		end
+		s.update()
+	end)
+	goalRow:EnableMouse(true)
+	T.Tip(goalRow, W.L["Tonight's goal"], function() return S(goalRow.desc:GetText()) or "" end)
+	T.Tip(goalRow.btn, W.L["Set goal"], function() return S(goalRow.desc:GetText()) or "" end)
+	s.goalRow = goalRow
 	s.update = function()
 		s.side = s.side or eside
 		local isAdv = adv()
+		local showGoal = dr("IsCaptain") ~= false
+		if showGoal then
+			local curGoal = 0
+			if type(D.GoalCopper) == "function" then curGoal = N(call(D.GoalCopper)) or 0 end
+			if curGoal > 0 then
+				goalRow.desc:SetText(W.Lf("Tonight: %s", money(curGoal)))
+			else
+				goalRow.desc:SetText(W.L["Tonight: off"])
+			end
+			local btnW = math.ceil(N(goalRow.btn:GetWidth()) or 92)
+			local textRoom = math.max(80, INNER - 28 - btnW - 10)
+			goalRow.title:SetWidth(textRoom)
+			goalRow.desc:SetWidth(textRoom)
+			if T.Fit then
+				pcall(T.Fit, goalRow.title)
+				pcall(T.Fit, goalRow.desc)
+			end
+		end
 		-- the totals' period is s.range; the lit pill follows it in every path (a tap, the
 		-- photo tour setting it, a fold, a tab coming back)
 		if not RANGES[s.range] then s.range = "today" end
@@ -1077,12 +1115,20 @@ D.screens.earnings = function(parent)
 			end
 			if s.top:IsShown() or s.try:IsShown() then y = y + 40 end
 			if wide then
-				-- the target row and reset link stay with the numbers
+				-- the target row, goal row and reset link stay with the numbers
 				local ly = 2 + (N(dash:GetHeight()) or 300) + 12
 				s.targetRow:ClearAllPoints()
 				s.targetRow:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -ly)
 				s.targetRow:Show()
 				ly = ly + (N(s.targetRow:GetHeight()) or 94) + 8
+				if showGoal then
+					s.goalRow:ClearAllPoints()
+					s.goalRow:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -ly)
+					s.goalRow:Show()
+					ly = ly + (N(s.goalRow:GetHeight()) or 52) + 8
+				else
+					s.goalRow:Hide()
+				end
 				s.reset:ClearAllPoints()
 				s.reset:SetPoint("TOPRIGHT", c, "TOPRIGHT", -PAD - 2, -ly)
 				s.reset:Show()
@@ -1103,6 +1149,14 @@ D.screens.earnings = function(parent)
 				s.targetRow:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 				s.targetRow:Show()
 				y = y + (N(s.targetRow:GetHeight()) or 94) + 8
+				if showGoal then
+					s.goalRow:ClearAllPoints()
+					s.goalRow:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+					s.goalRow:Show()
+					y = y + (N(s.goalRow:GetHeight()) or 52) + 8
+				else
+					s.goalRow:Hide()
+				end
 				s.reset:ClearAllPoints()
 				s.reset:SetPoint("TOPRIGHT", c, "TOPRIGHT", -PAD - 2, -y)
 				s.reset:Show()
@@ -1122,9 +1176,18 @@ D.screens.earnings = function(parent)
 			s.reset:Hide()
 			D.PaintIou(s, c, 0, since(s.range))
 			local y = 2 + (N(dash:GetHeight()) or 144) + 12
+			if showGoal then
+				s.goalRow:ClearAllPoints()
+				s.goalRow:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+				s.goalRow:Show()
+				y = y + (N(s.goalRow:GetHeight()) or 52) + 12
+			else
+				s.goalRow:Hide()
+			end
 			y = D.PaintCut(s, c, y, true, true) -- (#174) a clicker's own share this shift (nothing for the captain)
 			y = paintThanks(s, c, y)
-			local bottom = (s.thanks and s.thanks:IsShown()) and (y - 12) or (y - 8)
+			local hasLower = showGoal or (s.thanks and s.thanks:IsShown()) or (s.cut and s.cut:IsShown())
+			local bottom = hasLower and (y - 12) or (y - 8)
 			local pad = applyStrip(s, c, bottom, y)
 			s.scroll:SetContentHeight(y + pad)
 		end
@@ -1153,7 +1216,7 @@ D.FOLD.earnings = {
 }
 
 W.Listen("SETTINGS", function(key)
-	if key ~= nil and key ~= "advanced" and key ~= "drive.target" then return end
+	if key ~= nil and key ~= "advanced" and key ~= "drive.target" and key ~= "drive.goal" then return end
 	local e = st.screens.earnings
 	if e and e.update then call(e.update) end
 end)
