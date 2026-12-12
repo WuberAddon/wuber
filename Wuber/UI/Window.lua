@@ -854,7 +854,16 @@ local function buildWindow()
 	-- window shows, then once more a moment later
 	local refreshes = 0
 	local function onShowRefresh()
-		if type(UI.BuildSettings) == "function" then W.Safe("settings", UI.BuildSettings, win) end -- first open builds Settings (see the note by the splash below)
+		-- first open builds Settings (see the note by the splash below). (script time) One frame after the open, not inside it:
+		-- the first open already builds Home's cards in the same go, and Settings was about half of that one long script.
+		-- UI.OpenSettings builds it itself when asked before then; BuildSettings does nothing once the panel exists.
+		if type(UI.BuildSettings) == "function" and not ui.settingsAsked then
+			ui.settingsAsked = true
+			W.After(0, function()
+				ui.settingsAsked = nil
+				W.Safe("settings", UI.BuildSettings, win)
+			end)
+		end
 		if ui.buildTrips then local fn = ui.buildTrips; ui.buildTrips = nil; fn() end
 		-- opening the app during a ride shows the ride, not a peek at Home
 		local rv = rideView and rideView()
@@ -862,8 +871,10 @@ local function buildWindow()
 		W.After(0.5, function() if UI.HideOtherScreens then W.Safe("screens", UI.HideOtherScreens) end end)
 		if refreshes >= 3 then return end
 		refreshes = refreshes + 1
-		pcall(T.RefreshText)
-		W.After(0.5, function() pcall(T.RefreshText) end)
+		-- (script time) the strings on screen at once, the hidden ones a few each frame (T.RefreshTextSoon)
+		local again = T.RefreshTextSoon or T.RefreshText
+		pcall(again)
+		W.After(0.5, function() pcall(again) end)
 	end
 	win:SetSize(WIN_W, KitMod.WinH())
 	win:SetFrameStrata("HIGH")

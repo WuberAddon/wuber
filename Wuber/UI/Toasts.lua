@@ -164,18 +164,35 @@ local function blocks(avoid, edit)
 end
 
 -- how much of the chat and the HUD a w x h box at x, y covers (the chat counts double); nil when
--- it touches an avoid box (the open phone)
-local function covered(list, soft, x, y, w, h)
+-- it touches an avoid box (the open phone). list: the boxes that count ({ l, r, b, t, weight, hard }).
+-- (script time) over: stop counting once more than this is covered (the place has lost already); the answer is then
+-- just some number above over.
+local function covered(list, x, y, w, h, over)
 	local sum = 0
-	for i, k in ipairs(list) do
+	for i = 1, #list do
+		local k = list[i]
 		local cw = math.min(x + w, k[2]) - math.max(x, k[1])
 		local ch = math.min(y + h, k[4]) - math.max(y, k[3])
 		if cw > 0.01 and ch > 0.01 then
-			if i > soft then return nil end
+			if k[6] then return nil end
 			sum = sum + cw * ch * k[5]
+			if over and sum > over then return sum end
 		end
 	end
 	return sum
+end
+
+-- the places to try along one axis, kept on the screen (0..max), each once, in the order given
+local function places(list, max)
+	local out, seen = {}, {}
+	for i = 1, #list do
+		local v = math.max(0, math.min(max, list[i]))
+		if not seen[v] then
+			seen[v] = true
+			out[#out + 1] = v
+		end
+	end
+	return out
 end
 
 -- ClearOfHud(l, b, w, h, avoid, edit): like UI.ClearOfChat, but clear of the action bars, micro
@@ -183,24 +200,36 @@ end
 -- each. Where it is when that is clear, else the nearest place on the screen clear of all of them
 -- and of every box in avoid; none: the place that covers the least of them (never one over an
 -- avoid box). Returns l, b, moved, clear (false: it still covers some of them).
+-- (script time) With a UI pack's many bars the search was the product of every left/right edge, every top/bottom edge
+-- and every box (29 bars: about 4 million steps in one go). The same places are tried in the same order, but each
+-- only once, a column only looks at the boxes it can touch, and a place stops counting once it has lost.
 function UI.ClearOfHud(l, b, w, h, avoid, edit)
 	if not (l and b and w and h) then return l, b, false, true end
 	local sw, sh = N(Try(UIParent, "GetWidth")), N(Try(UIParent, "GetHeight"))
 	local list, soft = blocks(avoid, edit)
-	local here = covered(list, soft, l, b, w, h)
+	for i = soft + 1, #list do list[i][6] = true end
+	local here = covered(list, l, b, w, h)
 	if not (sw and sh) or here == 0 then return l, b, false, here == 0 end
 	local xs, ys = { l, 0, sw - w }, { b, 0, sh - h }
 	for _, k in ipairs(list) do
 		xs[#xs + 1], xs[#xs + 2] = k[2], k[1] - w
 		ys[#ys + 1], ys[#ys + 2] = k[4], k[3] - h
 	end
+	xs, ys = places(xs, sw - w), places(ys, sh - h)
 	local best, bc, bx, by
-	for _, px in ipairs(xs) do
-		local x = math.max(0, math.min(sw - w, px))
-		for _, py in ipairs(ys) do
-			local y = math.max(0, math.min(sh - h, py))
-			local c = covered(list, soft, x, y, w, h)
-			local d = math.abs(x - l) + math.abs(y - b)
+	for _, x in ipairs(xs) do
+		-- the boxes this column can touch at any height
+		local col = {}
+		for i = 1, #list do
+			local k = list[i]
+			if math.min(x + w, k[2]) - math.max(x, k[1]) > 0.01 then col[#col + 1] = k end
+		end
+		local dx = math.abs(x - l)
+		for _, y in ipairs(ys) do
+			local d = dx + math.abs(y - b)
+			-- a place wins with clearly less covered, or about as little and nearer: past that it has lost
+			local over = bc and (d < best and bc + 0.5 or bc - 0.5) or nil
+			local c = covered(col, x, y, w, h, over)
 			if c and (not bc or c < bc - 0.5 or (c <= bc + 0.5 and d < best)) then best, bc, bx, by = d, c, x, y end
 		end
 	end
