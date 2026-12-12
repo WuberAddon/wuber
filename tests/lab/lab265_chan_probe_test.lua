@@ -43,11 +43,11 @@ test("lab 265 probe: a join notes member count and owner flags, never a name", f
 	answers(c, function() return owner end, 41)
 	w:advance(40)
 	ok(#lines(c, "cap WuberNet joined") >= 1, "a join line: " .. all(c))
-	ok(#lines(c, "cap WuberNet members=41 (channel list) owner-is-mine=no owner-changed=first look") == 1, "count and owner: " .. all(c))
+	ok(#lines(c, "cap WuberNet count=41 (channel list) owner-is-mine=no owner-changed=first look") == 1, "count and owner: " .. all(c))
 	owner = "Anita Lift"
 	c:fire("CHAT_MSG_CHANNEL_NOTICE_USER", "OWNER_CHANGED", "Anita Lift", "", "WuberNet", "", "", 0, 0, "WuberNet")
 	w:advance(10)
-	ok(#lines(c, "cap WuberNet members=41 (channel list) owner-is-mine=yes owner-changed=yes") == 1, "the change: " .. all(c))
+	ok(#lines(c, "cap WuberNet count=41 (channel list) owner-is-mine=yes owner-changed=yes") == 1, "the change: " .. all(c))
 	ok(not all(c):find("Somebody", 1, true) and not all(c):find("Anita", 1, true), "no names: " .. all(c))
 	done()
 end)
@@ -69,7 +69,7 @@ test("lab 265 probe: a brand-new name is joined once a login, noted and left", f
 	answers(c, function() return "Anita Lift" end, 1)
 	w:advance(100)
 	ok(#lines(c, "cap fresh name joined") == 1, "joined: " .. all(c))
-	ok(#lines(c, "cap fresh name members=1 (channel list) owner-is-mine=yes") == 1, "noted: " .. all(c))
+	ok(#lines(c, "cap fresh name count=1 (channel list) owner-is-mine=yes") == 1, "noted: " .. all(c))
 	w:advance(60)
 	for _, ch in ipairs(c.player.channels) do ok(not ch.name:find("^WLabF"), "left again") end
 	ok(not all(c):find("WLabF", 1, true), "the name itself is not logged")

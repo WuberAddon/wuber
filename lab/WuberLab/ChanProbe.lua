@@ -125,17 +125,17 @@ local function ownerFlags(label, owner)
 	return string.format("owner-is-mine=%s owner-changed=%s", isMine(owner) and "yes" or "no", changed)
 end
 
--- Writes "cap <label> members=... owner-..." for a channel, after asking the game.
+-- Writes "cap <label> count=... owner-..." (the member count) for a channel, after asking the game.
 local function note(label, name)
 	local low = name:lower()
 	if pending[low] then return end
 	local function write(count, how, owner)
 		local members = count and (tostring(count) .. " (" .. how .. ")") or "unknown"
-		L.Log("chan", string.format("cap %s members=%s %s", label, members, ownerFlags(label, owner)))
+		L.Log("chan", string.format("cap %s count=%s %s", label, members, ownerFlags(label, owner)))
 	end
 	local function gone()
 		pending[low] = nil
-		L.Log("chan", "cap " .. label .. " members=unknown owner=unknown (not in it)")
+		L.Log("chan", "cap " .. label .. " count=unknown owner=unknown (not in it)")
 	end
 	if indexOf(name) == 0 then return gone() end
 	local ask = { listed = 0 }
