@@ -375,6 +375,32 @@ do
 			if M then pcall(M.Hide) end
 			restoreStage(W)
 		end })
+	-- (2.6.4) the card for 2.6.4 opened: its three lines
+	screen({ id = "whatsnew_list_264", side = "rider", unfold = true,
+		title = "What's new card for 2.6.4 opened by [See what's new], over the phone",
+		need = gate("What's new card for 2.6.4 (UI.WhatsNew.NOTES)", function(W)
+			local M = mod(W, "UI.WhatsNew")
+			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.6.4"] ~= nil
+		end),
+		run = function(w)
+			local M = mod(w, "UI.WhatsNew")
+			w.db.coach = true
+			local Coach = mod(w, "UI.Coach")
+			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+			w.UI.Show("home")
+			local F = w.UI.Fold
+			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+			undo(function(W) pcall(M.Hide) restoreStage(W) end)
+			clearStage(w)
+			if not M.Show("2.6.4", true) then return "the What's new card did not show" end
+			return true
+		end,
+		hide = function()
+			local W = L.W()
+			local M = mod(W, "UI.WhatsNew")
+			if M then pcall(M.Hide) end
+			restoreStage(W)
+		end })
 end
 
 ---------------------------------------------------------------------------
@@ -3135,6 +3161,10 @@ do
 			local f = w.UI.PioneerClaimCard()
 			if not (f and f.IsShown and f:IsShown()) then return "the Pioneer claim card did not show" end
 			activeClaimCard = f
+			undo(function()
+				if activeClaimCard and type(activeClaimCard.Close) == "function" then pcall(activeClaimCard.Close, activeClaimCard, true) end
+				activeClaimCard = nil
+			end)
 			if mode ~= "prompt" then
 				if type(f.showDetails) ~= "function" then return "the Pioneer claim card has no showDetails" end
 				f:showDetails()
@@ -3163,6 +3193,463 @@ do
 		need = gate("Pioneer claim card unknown realm type (UI.PioneerClaimCard, the tour's console_closed)", pioneerClaimNeed),
 		run = makePioneerClaimRun("unknown"),
 		hide = hidePioneerClaim })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/wishes_closed_toast_screens.lua: 2.6.5 step 05a (wishes_closed_toast)
+---------------------------------------------------------------------------
+
+do
+	local up = {}
+	local function drop()
+		local list = up
+		up = {}
+		for _, t in ipairs(list) do
+			local click = t.GetScript and t:GetScript("OnClick")
+			if click and t:IsShown() then pcall(click, t, "LeftButton", false) end
+		end
+	end
+	screen({ id = "wishes_closed_toast", side = "driver", unfold = true,
+		title = "Closed driver console: 2 riders want Gadgetzan toast with Open my shift button",
+		need = gate("the toast (UI.Toast, the tour's console_closed)", function(W)
+			return type(W.UI) == "table" and type(W.UI.Toast) == "function" and haveTour("console_closed")
+		end),
+		run = function(w)
+			undo(drop)
+			return runOf("console_closed")(w)
+		end,
+		post = function(w)
+			local sunk = w.UI.Toast
+			local real = realOf(w.UI, "Toast") or sunk
+			w.UI.Toast = real
+			local text = w.Plural(2, "%d rider wants %s", "%d riders want %s", w.PlaceLabel("Gadgetzan"))
+			local okT, t = pcall(real, text, "ask", function() end, true,
+				{ label = w.L["Open my shift"], fn = function() end })
+			w.UI.Toast = sunk
+			if not okT or type(t) ~= "table" then return "the closed-crew wish toast did not show" end
+			t.tip = w.L["Click to open your driver console."]
+			up[#up + 1] = t
+			return true
+		end,
+		afterShot = drop })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/tonights_goal_screens.lua: 2.6.5 step 02 (Tonight's goal)
+---------------------------------------------------------------------------
+
+screen({ id = "earnings_goal", side = "driver",
+	title = "Earnings: Tonight's goal set to 5g",
+	need = gate("Tonight's goal on Earnings (Driver.GoalCopper, the tour's earnings)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.GoalCopper) == "function"
+			and haveTour("earnings")
+	end),
+	run = function(w)
+		local d = w.Driver
+		if shotStub(w, "Advanced", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(d, "GoalCopper", function() return 50000 end)
+		local r = runOf("earnings")(w)
+		if r ~= true then return r end
+		local e = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.earnings
+		if e and e.update then e.update() end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("earnings")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_goal_progress", side = "driver",
+	title = "Driver console: Tonight's goal bar in progress beside day streak line",
+	need = gate("Tonight's goal bar in progress (Driver.GoalCopper, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.GoalCopper) == "function"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(w, "Advanced", function() return false end)
+		shotStub(d, "GoalCopper", function() return 50000 end)
+		shotStub(dr, "ShiftSummary", function()
+			return { start = 100, open = 1800, rides = 4, copper = 22000, crewRides = 2, crewCopper = 10000, tips = 0, bestCopper = 22000 }
+		end)
+		shotStub(d, "StreakLine", function() return w.Lf("Day %d of your streak.", 4), "gold" end)
+		shotStub(d, "PraiseLine", function() return nil end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_goal_reached", side = "driver",
+	title = "Driver console: Tonight's goal bar reached beside day streak line",
+	need = gate("Tonight's goal bar reached (Driver.GoalCopper, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.GoalCopper) == "function"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(w, "Advanced", function() return false end)
+		shotStub(d, "GoalCopper", function() return 50000 end)
+		shotStub(dr, "ShiftSummary", function()
+			return { start = 100, open = 2400, rides = 6, copper = 34000, crewRides = 4, crewCopper = 20000, tips = 0, bestCopper = 34000 }
+		end)
+		shotStub(d, "StreakLine", function() return w.Lf("Day %d of your streak.", 4), "gold" end)
+		shotStub(d, "PraiseLine", function() return nil end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "shift_goal_progress", side = "driver",
+	title = "Shift complete card: Tonight's goal progress line",
+	need = gate("Shift complete goal progress (Driver.GoalCopper, the tour's shift)", function(W)
+		return type(W.Driver) == "table" and type(W.Driver.GoalCopper) == "function"
+			and haveTour("shift")
+	end),
+	run = function(w)
+		local d = w.Driver
+		if shotStub(d, "GoalCopper", function() return 500000 end) == false then return "no shot stub (L.PhotoKit)" end
+		local r = runOf("shift")(w)
+		if r ~= true then return r end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("shift")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "shift_goal_reached", side = "driver",
+	title = "Shift complete card: Goal reached line",
+	need = gate("Shift complete goal reached (Driver.GoalCopper, the tour's shift)", function(W)
+		return type(W.Driver) == "table" and type(W.Driver.GoalCopper) == "function"
+			and haveTour("shift")
+	end),
+	run = function(w)
+		local d = w.Driver
+		if shotStub(d, "GoalCopper", function() return 10000 end) == false then return "no shot stub (L.PhotoKit)" end
+		local r = runOf("shift")(w)
+		if r ~= true then return r end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("shift")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
+-- tests/layout/improve_screens.lua: /wuber improve copy sheet (improve_sheet)
+---------------------------------------------------------------------------
+
+do
+	local savedOops, hadOops
+	local function closeImprove(w)
+		local B = type(w) == "table" and type(w.UI) == "table" and w.UI.Bug
+		if type(B) == "table" and type(B.CloseImprove) == "function" then pcall(B.CloseImprove, true) end
+		local drive = type(w) == "table" and type(w.db) == "table" and w.db.drive or nil
+		if hadOops ~= nil and type(drive) == "table" then
+			if hadOops then drive.oops = savedOops else drive.oops = nil end
+		end
+		hadOops, savedOops = nil, nil
+	end
+	screen({ id = "improve_sheet", side = "settings", unfold = true,
+		title = "Requests Wuber was unsure about copy sheet over Help",
+		need = gate("UI.Bug.OpenImprove and the tour's help_bug", function(W)
+			return type(W.UI) == "table" and type(W.UI.Bug) == "table" and type(W.UI.Bug.OpenImprove) == "function" and haveTour("help_bug")
+		end),
+		run = function(w)
+			local r = runOf("help_bug")(w)
+			if r ~= true then return r end
+			local drive = type(w.db) == "table" and w.db.drive or nil
+			if type(drive) == "table" then
+				hadOops = drive.oops ~= nil
+				savedOops = drive.oops
+				drive.oops = {
+					players = {},
+					lines = {},
+					log = {},
+					unsure = {
+						["any lock in kargath? need a lift"] = 1,
+						["hey <name> got shards for booty bay?"] = 2,
+						["lf summon tanaris will tip well"] = 3,
+					},
+				}
+			end
+			undo(closeImprove)
+			w.UI.Bug.OpenImprove()
+			return true
+		end,
+		hide = function()
+			closeImprove(L.W())
+			local b = tourScreen("help_bug")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/riders_looking_screens.lua: 2.6.5 step 05b (tip_riders_looking, riders_looking_toast, riders_looking_seehow)
+---------------------------------------------------------------------------
+
+do
+	local LONG_PLACES = {
+		{ place = "Feathermoon Stronghold", riders = 6 },
+		{ place = "Light's Hope Chapel", riders = 5 },
+		{ place = "Brackenwall Village", riders = 4 },
+		{ place = "Splintertree Post", riders = 3 },
+		{ place = "Blackrock Mountain", riders = 2 },
+		{ place = "Gadgetzan", riders = 1 },
+	}
+	local function formatPlaces(w, limit)
+		local parts = {}
+		local n = math.min(#LONG_PLACES, limit)
+		for i = 1, n do
+			parts[i] = string.format("%s (%d)", w.PlaceLabel(LONG_PLACES[i].place), LONG_PLACES[i].riders)
+		end
+		local listText = table.concat(parts, ", ")
+		if #LONG_PLACES > limit then
+			listText = listText .. " " .. w.Lf("and %d more", #LONG_PLACES - limit)
+		end
+		return w.Lf("Drivers wanted: %s. Nobody is open there.", listText)
+	end
+	local up = {}
+	local hoveredMm = nil
+	local function drop(w)
+		local list = up
+		up = {}
+		for _, t in ipairs(list) do
+			local click = t.GetScript and t:GetScript("OnClick")
+			if click and t:IsShown() then pcall(click, t, "LeftButton", false) end
+		end
+		if hoveredMm then
+			local leave = hoveredMm.GetScript and hoveredMm:GetScript("OnLeave")
+			if leave then pcall(leave, hoveredMm) end
+			hoveredMm = nil
+		end
+		if type(w) == "table" and type(w.Theme) == "table" and type(w.Theme.TipHide) == "function" then
+			pcall(w.Theme.TipHide)
+		end
+	end
+	local function closeWinAndFloats(w)
+		if w.UI and w.UI.Toggle and w.UI.IsShown and w.UI.IsShown() then w.UI.Toggle(false) end
+		if w.UI and w.UI.state then
+			if w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
+			if w.UI.state.phone and w.UI.state.phone.Hide then w.UI.state.phone:Hide() end
+		end
+		for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberNewsCard", "WuberCrewOffer", "WuberBell" }) do
+			local f = rawget(_G, name)
+			if type(f) == "table" and type(f.Hide) == "function" then f:Hide() end
+		end
+	end
+	local function stubLooking(w, places, keepDrivers)
+		shotStub(w, "IsWarlock", function() return true end)
+		if type(w.Drive) == "table" then
+			shotStub(w.Drive, "IsOpen", function() return false end)
+			shotStub(w.Drive, "IsCaptain", function() return true end)
+			shotStub(w.Drive, "Lock", function() return nil end)
+			shotStub(w.Drive, "Mode", function() return "sell" end)
+		end
+		if not keepDrivers then shotStub(w.UI, "Drivers", function() return {} end) end
+		if type(w.Bounty) == "table" then shotStub(w.Bounty, "Demand", function() return places end) end
+		if type(w.BusyZones) == "table" then shotStub(w.BusyZones, "Summary", function() return nil end) end
+		if w.db then shotStub(w.db, "ridersWaiting", true) end
+		if w.UI.RefreshMinimap then w.UI.RefreshMinimap() end
+		if w.UI.RefreshNow then w.UI.RefreshNow() end
+	end
+	local needLooking = gate("the toast and minimap hover (UI.Toast, Theme.TipShow, the tour's home_search)", function(W)
+		return type(W.UI) == "table" and type(W.UI.Toast) == "function"
+			and type(W.Theme) == "table" and type(W.Theme.TipShow) == "function"
+			and haveTour("home_search")
+	end)
+
+	screen({ id = "tip_riders_looking", side = "driver", noWin = true,
+		title = "Closed Warlock minimap hover: gold dot and 5 long place names with and 1 more",
+		need = needLooking,
+		run = function(w)
+			undo(drop)
+			closeWinAndFloats(w)
+			stubLooking(w, LONG_PLACES, false)
+			return true
+		end,
+		post = function(w)
+			stubLooking(w, LONG_PLACES, false)
+			local mm = (w.UI and w.UI.state and w.UI.state.minimap) or rawget(_G, "WuberMinimapButton")
+			local enter = mm and mm.GetScript and mm:GetScript("OnEnter")
+			if not enter then return "WuberMinimapButton has no OnEnter" end
+			hoveredMm = mm
+			enter(mm)
+			if w.Theme and w.Theme.TipOwner and w.Theme.TipOwner() ~= mm then return "minimap hover tip did not show" end
+			return true
+		end,
+		afterShot = drop })
+
+	screen({ id = "riders_looking_toast", side = "driver", noWin = true,
+		title = "Closed Warlock toast: 3 long place names with and 3 more, Open up and Not now",
+		need = needLooking,
+		run = function(w)
+			undo(drop)
+			closeWinAndFloats(w)
+			stubLooking(w, LONG_PLACES, false)
+			return true
+		end,
+		post = function(w)
+			local sunk = w.UI.Toast
+			local real = realOf(w.UI, "Toast") or sunk
+			w.UI.Toast = real
+			local okT, t = pcall(real, formatPlaces(w, 3), "offer", function() end, true, {
+				{ label = w.L["Open up"], fn = function() end },
+				{ label = w.L["Not now"], fn = function() end },
+			})
+			w.UI.Toast = sunk
+			if not okT or type(t) ~= "table" then return "the riders-looking toast did not show" end
+			t.tip = w.L["Click to open your driver console."]
+			up[#up + 1] = t
+			return true
+		end,
+		afterShot = drop })
+
+	screen({ id = "riders_looking_seehow", side = "driver", noWin = true,
+		title = "Closed Warlock toast (never drove): 2 riders looking with See how and Not now",
+		need = needLooking,
+		run = function(w)
+			undo(drop)
+			closeWinAndFloats(w)
+			stubLooking(w, {}, false)
+			return true
+		end,
+		post = function(w)
+			local sunk = w.UI.Toast
+			local real = realOf(w.UI, "Toast") or sunk
+			w.UI.Toast = real
+			local text = w.Plural(2, "%d riders are looking for a ride. Nobody is open.", "%d riders are looking for a ride. Nobody is open.")
+			local okT, t = pcall(real, text, "offer", function() end, true, {
+				{ label = w.L["See how"], fn = function() end },
+				{ label = w.L["Not now"], fn = function() end },
+			})
+			w.UI.Toast = sunk
+			if not okT or type(t) ~= "table" then return "the See how toast did not show" end
+			t.tip = w.L["Click to open Wuber."]
+			up[#up + 1] = t
+			return true
+		end,
+		afterShot = drop })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/coupon_screens.lua: 2.6.5 step 09h-a (#766 Ride coupons)
+---------------------------------------------------------------------------
+
+do
+	local function haveCoupons(W)
+		return type(W.Drive) == "table" and type(W.Drive.IssueCoupon) == "function"
+			and haveTour("console_closed") and haveTour("note")
+	end
+	local function saveCoupons(w)
+		local had = type(w.db) == "table" and w.db.coupons ~= nil
+		local prev = had and w.db.coupons or nil
+		undo(function(W)
+			if type(W.db) == "table" then
+				if had then W.db.coupons = prev else W.db.coupons = nil end
+			end
+		end)
+	end
+
+	screen({ id = "coupon_console", side = "driver", unfold = false,
+		title = "Driver console: queue row with Coupon redeemed chip",
+		need = gate("Ride coupons (Drive.IssueCoupon, console_closed)", haveCoupons),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan")
+			local c = { name = "Dan", key = "dan", state = "invited", source = "wuber", price = 0, paid = 0, coupon = "redeemed", at = 0 }
+			if shotStub(w.Drive, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(w.Drive, "Selling", function() return true end)
+			shotStub(w.Drive, "IsPaused", function() return false end)
+			shotStub(w.Drive, "Plan", function() return { color = "go", title = "Open", sub = "" } end)
+			shotStub(w.Drive, "customers", { dan = c })
+			shotStub(w.Drive, "Sorted", function() return { c } end)
+			refreshUI(w)
+			return true
+		end })
+
+	screen({ id = "coupon_customers", side = "driver", unfold = true,
+		title = "Customers: new-name Issue coupon card and active coupon pane",
+		need = gate("Ride coupons (Drive.IssueCoupon, console_closed)", haveCoupons),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan")
+			local nowT = type(time) == "function" and time() or 1765520000
+			if shotStub(w.Drive, "Customers", function()
+				return {
+					{ key = "dan", name = "Dan", rides = 2, last = nowT - 86400, place = "Undercity", coupon = "available" },
+				}
+			end) == false then return "no shot stub (L.PhotoKit)" end
+			if w.UI and type(w.UI.ShowDrive) == "function" then w.UI.ShowDrive("customers") end
+			local s = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.customers
+			if s and s.search then
+				s.picked = "Dan"
+				s.search:SetText("Mira")
+				if s.update then s.update() end
+			end
+			return true
+		end })
+
+	screen({ id = "sheet_coupon_note", side = "driver", unfold = false,
+		title = "Customer Note sheet: Coupon available, Redeem coupon and Cancel",
+		need = gate("Ride coupons (Drive.IssueCoupon, note)", haveCoupons),
+		run = function(w)
+			local r = runOf("note")(w)
+			if r ~= true then return r end
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan Rider")
+			if w.Driver and type(w.Driver.ShowSheet) == "function" then w.Driver.ShowSheet("note", { name = "Dan Rider" }) end
+			return true
+		end })
+
+	screen({ id = "sheet_coupon_redeemed", side = "driver", unfold = false,
+		title = "Customer Note sheet: Coupon redeemed and Issue coupon",
+		need = gate("Ride coupons (Drive.IssueCoupon, note)", haveCoupons),
+		run = function(w)
+			local r = runOf("note")(w)
+			if r ~= true then return r end
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan Rider")
+			w.Drive.RedeemCoupon("Dan Rider", "manual")
+			if w.Driver and type(w.Driver.ShowSheet) == "function" then w.Driver.ShowSheet("note", { name = "Dan Rider" }) end
+			return true
+		end })
+
+	screen({ id = "sheet_coupon_menu", side = "driver",
+		title = "Row Options menu: Redeem coupon when rider holds an available coupon",
+		need = gate("Ride coupons (Drive.IssueCoupon, console_closed)", haveCoupons),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			saveCoupons(w)
+			w.Drive.IssueCoupon("Dan Rider")
+			local c = { name = "Dan Rider", key = "dan rider", state = "invited", source = "wuber", price = 0, paid = 0, coupon = "available", at = 0 }
+			if shotStub(w.Drive, "RaidMode", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(w.Drive, "customers", { ["dan rider"] = c })
+			if w.Driver and type(w.Driver.OpenMenu) == "function" then w.Driver.OpenMenu(c) end
+			return true
+		end })
 end
 
 ---------------------------------------------------------------------------

@@ -160,12 +160,8 @@ function DR.CleanName(name)
 	return name
 end
 
--- (v2.4, the sender's GUID, chat event argument 12) kept in memory beside the name on a rider or lead record
--- (c.guid; never saved, shown or sent), so the same person under another spelling of the name ("Dan",
--- "Dan Smith", a realm tail) is found by GUID first and by the name key after. A secret or missing GUID
--- is ignored: then only the name key matches, as before.
-local hearing -- the GUID of the chat line being handled, if it carried a real one
-local hearingKey -- and the name key of that line's sender: only a record made for the sender takes the GUID
+-- (v2.4) sender GUID (chat arg 12) kept in memory on c.guid (never saved, shown or sent) so another spelling matches GUID first.
+local hearing, hearingKey
 
 local function realGuid(v)
 	v = str(v)
@@ -180,13 +176,21 @@ function DR.KeyOfGuid(guid)
 	return nil
 end
 
--- The key (and the name to use on) of the sender of the line being handled. When the GUID finds a record made under
--- another spelling, the record keeps its key AND its name: the rest of this file makes a record's key from its name
--- (create), so the two must stay one spelling. The group roster refreshes the name later (DR.SyncRoster).
+-- Key and name of the sender: a GUID hit keeps the record's existing key and name spelling until DR.SyncRoster refreshes it.
 local function heardKey(sender)
 	local k = hearing and DR.KeyOfGuid(hearing)
 	if k then return k, DR.customers[k].name or sender end
 	return W.Key(sender), sender
+end
+
+DR.leftEarly = DR.leftEarly or {}
+DR.LEFT_EARLY_KEEP = 1800
+local function leftEarly(k)
+	local e = k and DR.leftEarly and DR.leftEarly[k]
+	if not e then return false end
+	if GetTime() - (e.at or 0) <= DR.LEFT_EARLY_KEEP then return true end
+	DR.leftEarly[k] = nil
+	return false
 end
 
 local function create(name, state, source)
@@ -201,7 +205,7 @@ local function create(name, state, source)
 	}
 	c.price = rideFare(c)
 	DR.customers[k] = c
-	if DR.leftEarly then DR.leftEarly[k] = nil end -- (left before the summon) back as a rider: the old row goes
+	if state ~= "lead" and DR.leftEarly then DR.leftEarly[k] = nil end -- back as a rider: the old row goes
 	W.Fire("DRIVE_STATE", c, nil)
 	DR.Changed()
 	return c
@@ -213,6 +217,7 @@ function DR.SetState(c, state)
 	local was = c.state
 	c.state = state
 	c.at = GetTime()
+	if state ~= "lead" and c.key and DR.leftEarly then DR.leftEarly[c.key] = nil end
 	-- the driver at work: summoning, waiting, landing or finishing a ride is the driver's doing (AU24-01)
 	if state == "summoning" or state == "waiting" or state == "arrived" or state == "paid" or state == "done" then
 		DR.driverActAt = c.at
@@ -331,11 +336,12 @@ end
 -- a ride's own fields (also 2.1-2.3's); after "|" its Wuber ride, kept on a lead put back (Drive.Net ends it)
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
 	.. "busyTold farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt rideId prepaid payeeBlind askWhere whereTold "
-	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg "
+	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
 	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
 	-- (accept lower price) a deal is for one ride: a finished ride, or one never taken up in time, takes no deal along
 	if c.agreed and (c.state == "paid" or c.state == "done" or GetTime() - (tonumber(c.agreedAt) or 0) > DR.DEAL_KEEP) then dropDeal(c) end
+	if c.state == "paid" or c.state == "done" then c.heardVia, c.heardKind = nil, nil end
 	c.paid, c.price, c.tries = 0, rideFare(c), 0
 	for k in RIDE_KEYS:gmatch("%S+") do if k == "|" and c.state == "lead" and c.wuberRide then break end c[k] = nil end
 end
@@ -413,7 +419,7 @@ function DR.Lead(name, msg, source)
 	local c = DR.customers[k]
 	if c then
 		c.msg = msg
-		if c.state == "lead" and DR.LeadAgain then DR.LeadAgain(c, source) end
+		if c.state == "lead" then c.portalAsk = nil; if DR.LeadAgain then DR.LeadAgain(c, source) end end
 		DR.Changed()
 		return c
 	end
@@ -444,9 +450,8 @@ function DR.Request(name, source, msg)
 	if c then
 		if c.state ~= "lead" and c.state ~= "done" then return c end -- already being served
 	end
-	-- "Don't serve again until" (Drive.Book, the driver's own): listed so the driver can decide by hand, never
-	-- queued for an invite by a whisper, the app or public chat
-	if source ~= "manual" and DR.ServeHold and DR.ServeHold(k) then
+	-- "Don't serve again until" (Drive.Book) or left early within 30m: listed as a lead so the driver decides by hand
+	if source ~= "manual" and ((DR.ServeHold and DR.ServeHold(k)) or leftEarly(k)) then
 		if c then
 			c.msg = msg or c.msg
 			resetRide(c)
@@ -457,10 +462,7 @@ function DR.Request(name, source, msg)
 		DR.Changed()
 		return nil
 	end
-	-- (BRIEF18 00:53, the author: "do you do UC summ?" while serving Orgrimmar was invited) words naming
-	-- only a place we don't serve, or ours and another without saying which, are no request for us:
-	-- a lead the driver decides on, never invited by itself. Several stations: DR.Route decides.
-	-- A name the driver adds (or a lead clicked) is the driver's choice: kept, and said.
+	-- (BRIEF18 00:53) words naming only a place we don't serve (or ours and another without "to") wait as a lead; manual keeps them.
 	local want, place = askedFor(msg)
 	-- (accept lower price) a deal holds only for the place it was made for: asking for another place is the normal price
 	if c and c.agreed and place and c.agreedFor and not samePlace(place, c.agreedFor) then dropDeal(c) end
@@ -582,16 +584,12 @@ local function onWhisper(text, sender)
 	end
 	local kind = DR.Classify(text)
 	if kind == "request" then
-		-- (20 Nov hotfix, the author) a whisper naming another place ("do you do UC summ?" while you serve
-		-- Orgrimmar) is not a request for you: it waits as a lead for you to decide; nobody is invited
-		-- one naming a place we don't serve becomes a lead in DR.Request
+		-- a whisper naming a place we don't serve becomes a lead in DR.Request
 		if DR.WuberLine(text) then
 			DR.Request(sender, "whisper", text)
 			return
 		end
-		-- (whisper price rules) a whisper that names a price follows the same rules as a public line: under my price
-		-- (skip switch on) or under my lowest price (switch off) nothing is sent and nothing is kept; at or above the
-		-- lowest and under my price the ride is at their price (dealNow)
+		-- whisper naming a price: skipped below our floor, or taken at their price (dealNow) when allowed
 		local verdict, why = "lead", nil
 		if DR.Careful then verdict, why = DR.Careful(text, "whisper", sender) end
 		if DR.OfferDeal and not (why and tostring(why):find("^seller")) then
@@ -690,9 +688,10 @@ local function publicLine(text, sender, inMarket)
 	-- the demand log still hears a buyer for a place we don't serve (logged, never listed); a seller's
 	-- line or a bare place name ("Port Orgrimmar") is no demand
 	if want and DR.LogAsk and (verdict ~= "ignore" or why == "another place" or why == "no place named" or why == "unclear destination") then DR.LogAsk(want, sender, text, inMarket) end
-	local portalPlace = (opts.answerPortals ~= false and opts.autoReply ~= false and DR.PortalAsk) and DR.PortalAsk(text) or nil
+	local portalPlace = (opts.answerPortals ~= false and DR.PortalAsk) and DR.PortalAsk(text) or nil
 	if verdict == "ignore" and not portalPlace then return end
 	if DR.db.blocklist[key] then return end
+	if verdict == "lead" and DR.RecordUnsure then DR.RecordUnsure(text, why, sender) end
 	-- (skip below price) the line names a price under mine (skip switch on), or under my lowest price (switch off):
 	-- no invite, no whisper, nothing passed to the leader. (accept lower price) At or above my lowest price and under
 	-- mine: the ride is at their price (dealNow), and the whisper back says so.
@@ -912,7 +911,7 @@ end
 -- Next queued rider who would be invited when there is room (shared with Drive.Plan step 3).
 function DR.NextWaiting()
 	for _, c in ipairs(DR.Sorted()) do
-		if c.state == "queued" and DR.PlaceOK(c) and askOK(c) and not (c.source ~= "manual" and DR.ServeHold and DR.ServeHold(c.key)) then return c end
+		if c.state == "queued" and DR.PlaceOK(c) and askOK(c) and not (c.source ~= "manual" and ((DR.ServeHold and DR.ServeHold(c.key)) or leftEarly(c.key))) then return c end
 	end
 end
 
@@ -927,10 +926,7 @@ function DR.PumpInvites()
 	inviteOne(pick, now, converts)
 end
 
--- (left before the summon) riders who left or declined the invite before the summon, unpaid: [key] = { key, name,
--- at, why }, memory only; a Block row for DR.LEFT_EARLY_KEEP s (Drive.Ready DR.LeftEarlyList). Nothing is sent to them.
-DR.leftEarly = DR.leftEarly or {}
-DR.LEFT_EARLY_KEEP = 1800
+-- (left before the summon) unpaid riders who left or declined before the summon: [key] = { key, name, at, why }, memory only (30m).
 local EARLY = { invited = true, joined = true, summoning = true }
 
 local function noteLeftEarly(c, why)
@@ -1576,14 +1572,20 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				DR.Changed()
 			end
 		end
-		local function relayRequest(isPort)
-			DR.relayStation = c3
-			local made = DR.Request(a, "relay")
-			DR.relayStation = nil
+		local function relayRequest(isPort, isPub)
+			local prev = DR.Find(a)
+			local leadMsg = (prev and prev.state == "lead" and type(prev.msg) == "string" and prev.msg ~= "") and prev.msg or nil
+			DR.relayStation = c3; local made = DR.Request(a, "relay"); DR.relayStation = nil
 			if type(made) == "table" then
-				lockPrice(made, fare)
-				crewDeal(made, fare)
-				if isPort then made.portalAsk = c3 end
+				lockPrice(made, fare); crewDeal(made, fare)
+				if isPort then made.portalAsk = c3 else made.portalAsk = nil end
+				if isPub then
+					made.offer, made.relayFrom = true, "public"
+					if made.state == "queued" or made.state == "invited" then
+						made.auto, made.autoMsg = "public", leadMsg
+						if o().autoInvite and DR.CountAuto then DR.CountAuto(made) end
+					end
+				else made.relayFrom = "whisper" end
 				W.Fire("DRIVE_REQUEST", made)
 			end
 			return made
@@ -1594,33 +1596,31 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				station(known)
 				lockPrice(known, fare)
 			elseif (b == "public" or b == "pub" or b == "port") and DR.AutoPauseReason and DR.AutoPauseReason() then
-				-- (driver auto pause) a public chat buyer a crew window heard: ignored here as on this window's own
-				-- chat (no invite, no whisper, no lead kept)
-				return
+				return -- (driver auto pause) public buyer heard by a crew window: ignored while auto-paused
 			elseif b == "public" and not o().autoPublic then
 				if not known then
 					local made = DR.Lead(a, nil, "public")
 					if made and c3 then made.station = c3 end
 					crewDeal(made, fare)
 				elseif known.state == "lead" then
-					crewDeal(known, fare)
+					known.portalAsk = nil; crewDeal(known, fare)
 				end
 				if DR.RelayReply then DR.RelayReply(a, e, from) end
 			elseif DR.Role() == "driver" then
 				if b == "pub" or b == "port" then
 					local isPort = (b == "port")
-					if isPort and o().autoReply == false then DR.Lead(a, nil, "relay") return end
+					if isPort and o().answerPortals == false then return end
 					if o().autoPublic then
 						local wasBusy = DR.Busy and DR.Busy() or false
-						local made = relayRequest(isPort)
+						local made = relayRequest(isPort, true)
 						if isPort and DR.TryReply then DR.TryReply(a, nil, "portal", made ~= nil and made.state == "invited", not wasBusy, c3) end
 					else
 						local l = DR.Lead(a, nil, "relay")
-						if l and isPort then l.portalAsk = c3 end
+						if l then l.relayFrom = "public"; if isPort then l.portalAsk = c3 else l.portalAsk = nil end end
 						if isPort and DR.TryReply then DR.TryReply(a, nil, "portal", false, false, c3) end
 					end
 				else
-					local made = relayRequest(false); if made and b == "public" then made.offer = true end -- routed by the window that heard them
+					relayRequest(false, b == "public") -- routed by the window that heard them
 				end
 			end
 		elseif DR.IsLeaderKey(from) or (b == nil and DR.Find(a)) then

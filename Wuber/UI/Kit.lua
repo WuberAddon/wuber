@@ -12,10 +12,10 @@
 --   PAD, PHONE_H, PHONE_W, REFRESH_GAP, REQUEST_TIMEOUT, RIDE_RANK, S, SHEET_TOP, STATUS_H, TOP_H, WIN_H,
 --   WIN_W, call, cancellable, clamp, driverView, duration, inCombat, inGroup, inGroupWith, macroSafe,
 --   money, myKey, now, onNetwork, ordinal, prominence, rideActive, rideView, safeScript, setShown, ui,
---   WIDE_W, inRaid, threeSlice (the Fold's 3-slice backgrounds: UI.Phone, UI.Settings.Panel)
+--   WIDE_W, inRaid, threeSlice (the Fold's 3-slice backgrounds: UI.Phone, UI.Settings.Panel), WinH, BodyH, PhoneH, SetWinH
 -- Uses: (none: Core via W)
 -- Later: UI.Bird (Card: is the Skip the bird card up, for UI.MayOpen)
--- Events: listens login (the moment UI.MayOpen counts from); fires (none)
+-- Events: listens login (the moment UI.MayOpen counts from); fires MAYOPEN_CLOSED, RESIZE
 -- Standalone: yes
 -- Test: tests/ui/kit_test.lua
 -- From: UI.lua 1-421 (Wuber 2.2.1)
@@ -494,38 +494,65 @@ end
 ---------------------------------------------------------------------------
 
 local WIDE_W = WIN_W * 2
-local SLICE_CAP = 126 -- the rounded ends of a 3-slice background (window units)
+local SLICE_CAP = 126 -- the rounded horizontal ends of a sliced background (window units)
+local SLICE_VCAP = 126 -- the rounded vertical ends of a sliced background (window units)
 
--- A background cut in three from one stretched texture: a left cap, a middle that
--- stretches, a right cap, so the window can widen without stretching the art's rounded
--- corners. tex: the texture that covered the whole width (it becomes the left cap); path: its
--- art; u1, v0, v1: its texcoords as it was laid over WIN_W (u from 0 to u1); top, bottom: its
--- y offsets from the frame's top and bottom. At WIN_W wide it draws exactly as before.
--- Returns { left, mid, right }.
-local function threeSlice(tex, frame, path, layer, sub, u1, v0, v1, top, bottom)
-	local k = u1 / WIN_W -- texcoord per window unit
-	local a, b = SLICE_CAP * k, (WIN_W - SLICE_CAP) * k
-	local mid = frame:CreateTexture(nil, layer, nil, sub)
-	local right = frame:CreateTexture(nil, layer, nil, sub)
-	tex:SetTexture(path)
-	mid:SetTexture(path)
-	right:SetTexture(path)
-	tex:ClearAllPoints()
-	tex:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, top)
-	tex:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, bottom)
-	tex:SetWidth(SLICE_CAP)
-	tex:SetTexCoord(0, a, v0, v1)
-	right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, top)
-	right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, bottom)
-	right:SetWidth(SLICE_CAP)
-	right:SetTexCoord(b, u1, v0, v1)
-	mid:SetPoint("TOPLEFT", tex, "TOPRIGHT", 0, 0)
-	mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
-	mid:SetTexCoord(a, b, v0, v1)
-	if type(T.RegisterBackdrop) == "function" then
-		T.RegisterBackdrop(frame, { art = { tex, mid, right }, top = top, bottom = bottom, layer = layer, sub = sub })
+-- A background cut into 3x3 pieces (top/middle/bottom bands x left/mid/right caps) from one
+-- stretched texture, so the window can widen (Fold) or grow taller (Tall) without stretching
+-- the art's rounded corners. tex: the texture that covered the whole area (it becomes top-left);
+-- path: its art; u1, v0, v1: its texcoords over WIN_W x baseH (default WIN_H + top - bottom);
+-- top, bottom: its y offsets from the frame's top and bottom. At WIN_W x baseH it draws
+-- pixel-for-pixel as before. Returns { left, mid, right, top, middle, bottom }.
+local function threeSlice(tex, frame, path, layer, sub, u1, v0, v1, top, bottom, baseH)
+	top, bottom = top or 0, bottom or 0
+	baseH = baseH or (WIN_H + top - bottom)
+	local ku = u1 / WIN_W -- horizontal texcoord per window unit
+	local ua, ub = SLICE_CAP * ku, (WIN_W - SLICE_CAP) * ku
+	local kv = (v1 - v0) / baseH -- vertical texcoord per window unit
+	local va, vb = v0 + SLICE_VCAP * kv, v1 - SLICE_VCAP * kv
+	local function piece(existing)
+		local t = existing or frame:CreateTexture(nil, layer, nil, sub)
+		t:SetTexture(path)
+		t:ClearAllPoints()
+		return t
 	end
-	return { left = tex, mid = mid, right = right }
+	local tl, tm, tr = piece(tex), piece(), piece()
+	local ml, mm, mr = piece(), piece(), piece()
+	local bl, bm, br = piece(), piece(), piece()
+	-- top band (fixed SLICE_VCAP height)
+	tl:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, top)
+	tl:SetSize(SLICE_CAP, SLICE_VCAP)
+	tl:SetTexCoord(0, ua, v0, va)
+	tr:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, top)
+	tr:SetSize(SLICE_CAP, SLICE_VCAP)
+	tr:SetTexCoord(ub, u1, v0, va)
+	tm:SetPoint("TOPLEFT", tl, "TOPRIGHT", 0, 0)
+	tm:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT", 0, 0)
+	tm:SetTexCoord(ua, ub, v0, va)
+	-- bottom band (fixed SLICE_VCAP height)
+	bl:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, bottom)
+	bl:SetSize(SLICE_CAP, SLICE_VCAP)
+	bl:SetTexCoord(0, ua, vb, v1)
+	br:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, bottom)
+	br:SetSize(SLICE_CAP, SLICE_VCAP)
+	br:SetTexCoord(ub, u1, vb, v1)
+	bm:SetPoint("TOPLEFT", bl, "TOPRIGHT", 0, 0)
+	bm:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT", 0, 0)
+	bm:SetTexCoord(ua, ub, vb, v1)
+	-- middle band (stretches vertically between top and bottom bands)
+	ml:SetPoint("TOPLEFT", tl, "BOTTOMLEFT", 0, 0)
+	ml:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT", 0, 0)
+	ml:SetTexCoord(0, ua, va, vb)
+	mr:SetPoint("TOPLEFT", tr, "BOTTOMLEFT", 0, 0)
+	mr:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT", 0, 0)
+	mr:SetTexCoord(ub, u1, va, vb)
+	mm:SetPoint("TOPLEFT", tm, "BOTTOMLEFT", 0, 0)
+	mm:SetPoint("BOTTOMRIGHT", bm, "TOPRIGHT", 0, 0)
+	mm:SetTexCoord(ua, ub, va, vb)
+	if type(T.RegisterBackdrop) == "function" then
+		T.RegisterBackdrop(frame, { art = { tl, tm, tr, ml, mm, mr, bl, bm, br }, top = top, bottom = bottom, layer = layer, sub = sub })
+	end
+	return { left = tl, mid = tm, right = tr, top = { tl, tm, tr }, middle = { ml, mm, mr }, bottom = { bl, bm, br } }
 end
 
 -- internals other modules use (bound at load by later modules, or called late)
@@ -723,6 +750,22 @@ Mod.TOP_H = TOP_H
 Mod.WIN_H = WIN_H
 Mod.WIN_W = WIN_W
 Mod.WIDE_W = WIDE_W
+
+-- One height source for the app window (default 600; BodyH 544; PhoneH 657).
+-- SetWinH(h) updates winH and UI.PHONE.h before firing "RESIZE" (no-op when unchanged or below WIN_H).
+local winH = WIN_H
+function Mod.WinH() return winH end
+function Mod.BodyH() return winH - TOP_H end
+function Mod.PhoneH() return winH + STATUS_H + HOME_H + BEZEL * 2 end
+function Mod.SetWinH(h)
+	h = N(h)
+	if not h or h < WIN_H or h == winH then return false end
+	local prev = winH
+	winH = h
+	UI.PHONE.h = Mod.PhoneH()
+	W.Fire("RESIZE", winH, prev)
+	return true
+end
 Mod.call = call
 Mod.cancellable = cancellable
 Mod.clamp = clamp

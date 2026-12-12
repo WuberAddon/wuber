@@ -52,9 +52,7 @@ local WindowMod = W.Mod("UI.Window")
 local BEZEL = KitMod.BEZEL
 local N = KitMod.N
 local S = KitMod.S
-local TOP_H = KitMod.TOP_H
 local WIDE_W = KitMod.WIDE_W
-local WIN_H = KitMod.WIN_H
 local WIN_W = KitMod.WIN_W
 local call = KitMod.call
 local inCombat = KitMod.inCombat
@@ -214,7 +212,7 @@ local function pane()
 	local p = CreateFrame("Frame", nil, win)
 	-- (design 2, C) from the top of the screen down to the tab bar, as the tab bodies
 	p:SetPoint("TOPLEFT", win, "TOPLEFT", WIN_W, 0)
-	p:SetSize(WIN_W, WIN_H - TOP_H)
+	p:SetSize(WIN_W, KitMod.BodyH())
 	-- above the tab bodies and the settings panel (both reach under it once the window widens)
 	p:SetFrameLevel(win:GetFrameLevel() + 45)
 	Try(p, "SetClipsChildren", true)
@@ -239,7 +237,7 @@ local function holderFor(page)
 	local p = pane()
 	if not p then return nil end
 	local h = CreateFrame("Frame", nil, p)
-	h:SetSize(WIN_W, WIN_H - TOP_H)
+	h:SetSize(WIN_W, KitMod.BodyH())
 	r.holder = h
 	placeHolder(h, 0, 1)
 	h:Hide()
@@ -611,6 +609,13 @@ end
 ---------------------------------------------------------------------------
 
 W.Listen("PAGE", function() Fold.Apply() end)
+W.Listen("RESIZE", function()
+	local bh = KitMod.BodyH()
+	if st.pane then st.pane:SetHeight(bh) end
+	for _, r in pairs(st.regs) do
+		if r.holder then r.holder:SetHeight(bh) end
+	end
+end)
 W.Listen("SETTINGS", function(key)
 	if key == "advanced" then Fold.Apply() end
 end)

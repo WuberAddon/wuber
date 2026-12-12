@@ -1,6 +1,6 @@
 # CurseForge page text
 
-The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.2.md`.
+The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.4.md`.
 
 Rules for this page: never describe Wuber's price and never call Wuber free (only the separate OpenMap addon is free); every claim must match the current release and the code; features listed under "Not yet tried in the real game" in the release notes are not promoted here; the pictures are uploaded on the project's Images tab and are retaken for each release.
 
@@ -56,6 +56,16 @@ Tip: put "[Wuber]" in your trade chat adverts so Wuber users can spot you.
 Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default the only chat line Wuber sends by itself is one whisper back to someone asking for a summon in public chat (switch it off in Settings, Driving); the greeting and reminder messages only send on their own if you turn them on.
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
+
+## New in 2.6.4
+
+Pioneer Drivers, driving medals, clicker cards and shift summaries, Stay between portals, and faster driver finds.
+
+- **For drivers:** New drivers see their first shift in five steps with honest waiting-room lines and recent rider counts. Track your Pioneer Driver progress toward 420 confirmed summons, earn ten new driving medals on the Trophy shelf, see riders helped on the console and Shift complete card, and read your riders' last five thank-yous on Earnings. Warlocks with 25+ portal clicks who have never driven are asked once whether to start their own service.
+- **For clickers:** See how many portals you have clicked on the Clickers tab, get an end-of-shift card with portals clicked and the suggested share, receive a quiet toast when a Warlock needs a clicker, and choose to **Stay** a minute for the next portal when another rider is waiting.
+- **For riders & general:** Riders see open drivers sooner, drivers' clients pass the driver list around less often so busy drivers send fewer whispers, drivers whose list turns out to be false are dropped within about half a minute, and Wuber makes fewer calls into the game. Choose and remember your realm type in **Settings** (`This window` -> `Realm type`) when the game omits your realm name, recover in-progress rides cleanly across `/reload` or logout, see cross-continent drivers at docks and zeppelins, use one-button **Start delivering** and daily per-buyer rating limits in Wuber Eats, send feedback from the Help page, and see a quiet note if your Wuber Helper is out of date.
+
+Upgrading from 2.6.3: exit the game completely and start it again once; this update adds new files.
 
 ## New in 2.6.3
 
@@ -157,7 +167,7 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 ## Good to know
 
-- **Upgrading to 2.6.3:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
+- **Upgrading to 2.6.4:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
 - In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
 - Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
 

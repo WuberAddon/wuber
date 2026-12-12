@@ -662,6 +662,15 @@ D.screens.menu = function(parent)
 		end
 		-- round 9: the customer book's items (UI.Driver.Customers)
 		if D.CustomerMenu then D.CustomerMenu(s, list, item, c) end
+		local tight = #list >= 7
+		local gap = tight and 3 or 6
+		local foot = tight and 10 or MENU_FOOT
+		s.scroll:ClearAllPoints()
+		s.scroll:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+		s.scroll:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, foot)
+		local roomH = (N(sh:GetHeight()) or 0) - (N(W.UI and W.UI.HEAD_H) or 56)
+		local maxView = roomH - 66 - foot
+		local fitY = 0
 		for _, id in ipairs(list) do
 			local r = s.items[id]
 			r:ClearAllPoints()
@@ -670,19 +679,25 @@ D.screens.menu = function(parent)
 			-- words are never cut: a second line that does not fit its room wraps, and the row grows to hold it
 			local room = (b:GetWidth() or 360) - 32 - 64
 			local text = r.sub and r.sub.GetText and r.sub:GetText()
-			local long = text and text ~= "" and T.MeasureText(text, "caption", "regular") * 1.04 > room
+			local fitW = (text and text ~= "" and type(T.FitWidth) == "function") and (N((T.FitWidth(r.sub, text))) or 0) or 0
+			local cjk = text and text:find("[\227-\237]") ~= nil
+			local scale = cjk and 0.55 or (text and text:find("[\128-\255]")) and 0.8 or 1
+			local long = text and text ~= "" and (T.MeasureText(text, "caption", "regular") * 1.04 > room or fitW > room * scale or (cjk and #text >= 30))
 			if r.sub then
 				r.sub:SetWordWrap(long and true or false)
-				r.sub:SetHeight(long and 26 or 13)
+				r.sub:SetHeight(long and 28 or 13)
 			end
-			r:SetHeight(long and 62 or 46)
+			local rh = long and 62 or 46
+			r:SetHeight(rh)
 			r:Show()
-			y = y + (long and 68 or 52)
+			if maxView > 46 and y + rh <= maxView then fitY = y + rh end
+			y = y + rh + gap
 		end
-		-- at most the page under the header zone (UI.HEAD_H); a longer list scrolls
-		local room = (N(sh:GetHeight()) or 0) - (N(W.UI and W.UI.HEAD_H) or 56)
-		local want = 66 + y + MENU_FOOT
-		sh:SetSheetHeight(room > 66 + MENU_FOOT + 46 and math.min(want, room) or want)
+		-- at most the page under the header zone (UI.HEAD_H); a longer list scrolls cleanly at a row gap
+		local want = 66 + y + foot
+		local sheetH = (roomH > 66 + foot + 46 and want > roomH and fitY > 46) and (66 + fitY + foot)
+			or (roomH > 66 + foot + 46 and math.min(want, roomH) or want)
+		sh:SetSheetHeight(sheetH)
 		s.scroll:SetContentHeight(y)
 		s.scroll:ScrollTo(0, true)
 	end
@@ -1035,12 +1050,35 @@ local function placeHelped(s, b, underY, line)
 	h:Show()
 end
 
+local function measureGoal(s)
+	local g = s.goal
+	if not g or type(D.ShiftGoalText) ~= "function" then return 0, nil end
+	local line, reached = D.ShiftGoalText(D.lastShift)
+	if not line then
+		setShown(g, false)
+		return 0, nil
+	end
+	if T and T.SetFont then pcall(T.SetFont, g, "sub", reached and "bold" or "regular") end
+	g:SetTextColor(T.RGB(reached and "gold" or "muted"))
+	local hgt = g:SetPara(line)
+	return (g.paraLines or 1) <= 1 and 24 or (10 + hgt), line
+end
+
+local function placeGoal(s, b, underY, line)
+	local g = s.goal
+	if not (g and line) then return end
+	g:ClearAllPoints()
+	g:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(underY + 10))
+	setShown(g, true)
+end
+
 function D.PaintSplit(s, sh)
 	local isAdv = adv()
 	local cut = isAdv and D.lastShift and D.lastShift.cut
 	local rows = type(cut) == "table" and type(cut.rows) == "table" and cut.rows or {}
 	local p = s.split
 	local b0 = sh.body
+	local goalH, goalLine = measureGoal(s)
 	local bestH, hasBest = measureBestNight(s)
 	local rankH, rankLine = measureRank(s)
 	local helpedH, helpedLine = measureHelped(s)
@@ -1048,9 +1086,10 @@ function D.PaintSplit(s, sh)
 		s.compact = false
 		layoutTiles(s, b0, false)
 		local underY = isAdv and 206 or 132
-		placeBestNight(s, b0, underY, hasBest)
-		placeRank(s, b0, underY + bestH, rankLine)
-		placeHelped(s, b0, underY + bestH + rankH, helpedLine)
+		placeGoal(s, b0, underY, goalLine)
+		placeBestNight(s, b0, underY + goalH, hasBest)
+		placeRank(s, b0, underY + goalH + bestH, rankLine)
+		placeHelped(s, b0, underY + goalH + bestH + rankH, helpedLine)
 		if p then
 			for _, f in ipairs({ p.head, p.headHit, p.rule, p.note, p.post }) do if f then f:Hide() end end
 			for _, l in ipairs(p.lines) do l.name:Hide() l.what:Hide() end
@@ -1060,38 +1099,43 @@ function D.PaintSplit(s, sh)
 		s.done:SetWidth(320)
 		s.done:ClearAllPoints()
 		s.done:SetPoint("BOTTOMLEFT", b0, "BOTTOMLEFT", 20, 14)
-		sh:SetSheetHeight((isAdv and 352 or 278) + bestH + rankH + helpedH)
+		sh:SetSheetHeight((isAdv and 352 or 278) + goalH + bestH + rankH + helpedH)
 		return
 	end
 	local b = sh.body
 	p = p or buildSplit(s, b, sh)
 	-- the card's top must clear the status strip: first squeeze the tiles, then drop the countdown, then show fewer rows
 	local room = roomUnderStrip()
-	local function need(rowsN, compact, rH, hH)
-		return ((sh.card and sh.card.topPad) or 56) + (compact and 214 or 238) + bestH + (rH or rankH) + (hH or helpedH) + 20 * rowsN + 48 + 6 + 44 + 14
+	local function need(rowsN, compact, gH, rH, hH)
+		return ((sh.card and sh.card.topPad) or 56) + (compact and 214 or 238) + gH + bestH + rH + hH + 20 * rowsN + 48 + 6 + 44 + 14
 	end
 	local n = math.min(#rows, SPLIT_MAX)
-	local compact = room ~= nil and need(n, false, rankH, helpedH) > room + 0.01
+	local compact = room ~= nil and need(n, false, goalH, rankH, helpedH) > room + 0.01
 	if compact then
-		if helpedH > 0 and need(n, true, rankH, helpedH) > room + 0.01 then
+		if helpedH > 0 and need(n, true, goalH, rankH, helpedH) > room + 0.01 then
 			helpedH, helpedLine = 0, nil
 			if s.helped then s.helped:Hide() end
 		end
-		if rankH > 0 and need(n, true, rankH, helpedH) > room + 0.01 then
+		if rankH > 0 and need(n, true, goalH, rankH, helpedH) > room + 0.01 then
 			rankH, rankLine = 0, nil
 			if s.rank then s.rank:Hide() end
 		end
-		while n > 1 and need(n, true, rankH, helpedH) > room + 0.01 do n = n - 1 end
+		while n > 1 and need(n, true, goalH, rankH, helpedH) > room + 0.01 do n = n - 1 end
+		if goalH > 0 and need(n, true, goalH, rankH, helpedH) > room + 0.01 then
+			goalH, goalLine = 0, nil
+			if s.goal then setShown(s.goal, false) end
+		end
 	end
 	s.compact = compact
 	layoutTiles(s, b, compact)
 	local underY = compact and 182 or 206
-	placeBestNight(s, b, underY, hasBest)
-	placeRank(s, b, underY + bestH, rankLine)
-	placeHelped(s, b, underY + bestH + rankH, helpedLine)
+	placeGoal(s, b, underY, goalLine)
+	placeBestNight(s, b, underY + goalH, hasBest)
+	placeRank(s, b, underY + goalH + bestH, rankLine)
+	placeHelped(s, b, underY + goalH + bestH + rankH, helpedLine)
 	p.head:ClearAllPoints()
-	p.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -((compact and 194 or 218) + bestH + rankH + helpedH))
-	local y = (compact and 214 or 238) + bestH + rankH + helpedH
+	p.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -((compact and 194 or 218) + goalH + bestH + rankH + helpedH))
+	local y = (compact and 214 or 238) + goalH + bestH + rankH + helpedH
 	for i = 1, n do
 		local x = rows[i]
 		local l = p.lines[i]
@@ -1212,6 +1256,7 @@ D.screens.shift = function(parent)
 		setShown(t, i <= 2 or adv())
 		s.tiles[i] = t
 	end
+	s.goal = T.Para(b, "sub", "gold", 320, "bold")
 	s.bestNight = T.Para(b, "sub", "gold", 320, "bold")
 	s.rank = T.Para(b, "sub", "muted", 320, "regular")
 	s.helped = T.Para(b, "sub", "muted", 320, "regular")
@@ -1288,6 +1333,11 @@ D.screens.helpershift = function(parent)
 end
 
 W.Listen("SETTINGS", function(key)
+	if key == "drive.goal" then
+		local shift = st.screens and st.screens.shift
+		if shift and shift.frame and shift.frame.open then shift.update() end
+		return
+	end
 	if key ~= "advanced" then return end
 	local sheet = st.screens and st.screens.sheet
 	if sheet and sheet.frame and sheet.frame.open then

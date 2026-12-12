@@ -932,6 +932,8 @@ return {
 	{ id = "[circle] <Button> @Minimap.lua", screen = "blocked_off" },
 	{ id = "! <Button> @Toasts.lua", screen = "blocked_off" },
 	{ id = "[circle] <Button> @Screens.lua", screen = "blocked_off" },
+	{ id = "Search by name <Frame> @Messages.lua", screen = "blocked_off" },
+	{ id = "(no label) Messages.lua <EditBox> @Messages.lua", screen = "blocked_off" },
 	{ id = "[signal] <Frame> @Phone.lua", screen = "blocked_full" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "blocked_full" },
 	{ id = "[circle] <Button> @Window.lua", screen = "blocked_full" },
@@ -943,6 +945,8 @@ return {
 	{ id = "[circle] <Button> @Screens.lua", screen = "blocked_full" },
 	{ id = "(long text) <Button> @Toasts.lua", screen = "blocked_full" },
 	{ id = "Unblock <Button> @Messages.lua", screen = "blocked_full" },
+	{ id = "Search by name <Frame> @Messages.lua", screen = "blocked_full" },
+	{ id = "(no label) Messages.lua <EditBox> @Messages.lua", screen = "blocked_full" },
 	{ id = "[signal] <Frame> @Phone.lua", screen = "sheet_places" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "sheet_places" },
 	{ id = "[circle] <Button> @Window.lua", screen = "sheet_places" },
@@ -2811,4 +2815,184 @@ return {
 	{ id = "See all drivers <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Somewhere else <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Summon me <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Tell me when a driver opens <Button> @Home.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "More <Button> @Home.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @WhatsNew.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Got it <Button> @WhatsNew.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sell summons <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Raid summons <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "50s to Feathermoon Stronghold <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Build.lua <Frame> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "-- <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pause <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Advertise <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Closed <Button> @Button.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "List me in the Group Finder <Button> @Draw.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Bug.lua <Frame> @Bug.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Bug.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Frame> @Bug.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <EditBox> @Bug.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Select all <Button> @Bug.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "curseforge.com/wow/addons/wuber <Frame> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "curseforge.com/wow/addons/wuber <EditBox> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Show a tip <Button> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Report a bug <Button> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Send feedback <Button> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "riders_looking_seehow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "riders_looking_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "tip_riders_looking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Screens.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Mira <Frame> @Customers.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Mira <EditBox> @Customers.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Issue coupon <Button> @Customers.lua", screen = "coupon_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sell summons <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Raid summons <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "50s to Feathermoon Stronghold <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Build.lua <Frame> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Closed <Frame> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "-- <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pause <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Advertise <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "List me in the Group Finder <Button> @Draw.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Dan Rider <Frame> @Customers.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Customers.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Frame> @Customers.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Save <Button> @Customers.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Unblock <Button> @Customers.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Gifted <Button> @Customers.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Don't serve again until 17 Dec <Button> @Customers.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Redeem coupon <Button> @Customers.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Cancel <Button> @Customers.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "sheet_coupon_note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sell summons <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Raid summons <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "50s to Feathermoon Stronghold <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Build.lua <Frame> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Closed <Frame> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "-- <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pause <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Advertise <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Dan · Coupon redeemed <Button> @Toasts.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "List me in the Group Finder <Button> @Draw.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Dan Rider <Frame> @Customers.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Customers.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Frame> @Customers.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Save <Button> @Customers.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Unblock <Button> @Customers.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Gifted <Button> @Customers.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Don't serve again until 17 Dec <Button> @Customers.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Issue coupon <Button> @Customers.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "sheet_coupon_redeemed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sell summons <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Raid summons <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "50s to Feathermoon Stronghold <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Build.lua <Frame> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Closed <Frame> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "-- <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pause <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Advertise <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Dan · Coupon redeemed <Button> @Toasts.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "List me in the Group Finder <Button> @Draw.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Dan Rider <Frame> @Sheets.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Sheets.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Mark as paid <Button> @Sheets.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Not a rider (a helper) <Button> @Sheets.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Take off the list <Button> @Sheets.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Block... <Button> @Sheets.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Already uses Wuber <Button> @Sheets.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Note... <Button> @Customers.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Gifted <Button> @Customers.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Redeem coupon <Button> @Sheets.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "sheet_coupon_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

@@ -7,7 +7,7 @@
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
---   DR.Count, DR.FreeSeats, DR.customers, DR.units at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time)
+--   DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/autoreply_test.lua
@@ -477,6 +477,17 @@ local function underCap(isPortal)
 	return true
 end
 
+local function isLeftEarly(key)
+	local tbl = type(DR.leftEarly) == "table" and DR.leftEarly or nil
+	local e = key and tbl and tbl[key]
+	if type(e) ~= "table" then return false end
+	local now = W.Now and W.Now() or (type(GetTime) == "function" and GetTime() or 0)
+	local keep = DR.LEFT_EARLY_KEEP or 1800
+	if now - (e.at or 0) <= keep then return true end
+	tbl[key] = nil
+	return false
+end
+
 local function canReply(sender, isPortal, justRequested, manual)
 	if not DR.on or not DR.Role or DR.Role() ~= "driver" then
 		return false, "not a driver"
@@ -508,6 +519,9 @@ local function canReply(sender, isPortal, justRequested, manual)
 	end
 	if type(DR.ServeHold) == "function" and DR.ServeHold(key) then
 		return false, "not served again yet" -- the driver's own "don't serve again until" (Drive.Book)
+	end
+	if not manual and isLeftEarly(key) then
+		return false, "not served again yet"
 	end
 	local c = type(DR.customers) == "table" and DR.customers[key] or nil
 	if c and c.state ~= "lead" and c.state ~= "done" and not justRequested then

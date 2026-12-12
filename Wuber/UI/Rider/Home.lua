@@ -35,7 +35,6 @@ local KitMod = W.Mod("UI.Kit")
 local HomeMapMod = W.Mod("UI.Rider.HomeMap")
 local CardsMod = W.Mod("UI.Rider.Cards")
 local ListBarMod = W.Mod("UI.Rider.ListBar")
-local BODY_H = KitMod.BODY_H
 local CARD_GAP = KitMod.CARD_GAP
 local CARD_H = KitMod.CARD_H
 local INNER = KitMod.INNER
@@ -1375,7 +1374,7 @@ local function buildHome(body)
 		UI.LayoutCards(s, list)
 		local function growContent(newH)
 			s.content:SetHeight(math.max(10, newH))
-			local clipH = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - clipTop - 8)
+			local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8)
 			ui.scrollMax = math.max(0, newH - clipH); ui.scrollTarget = clamp(keepScroll or 0, 0, ui.scrollMax)
 		end
 		local function placeBelowRows(rowsH)
@@ -1393,7 +1392,7 @@ local function buildHome(body)
 				if dfH > 0 then height = fyY + dfH + UI.LIST_PAD - 8; growContent(height) end
 			end
 			if #list > 0 or hiddenN > 0 then
-				local clipH, footY = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - clipTop - 8), height - UI.LIST_PAD + 6
+				local clipH, footY = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8), height - UI.LIST_PAD + 6
 				local footH = type(ListBarMod.LayoutFoot) == "function" and ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0
 				local noteOnly = s.listFoot and not (s.listFoot.show:IsShown() or s.listFoot.recent:IsShown())
 				if noteOnly and footH > 0 and footY < clipH and footY + footH > clipH then footY = math.ceil(clipH) + 2; footH = ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0 end
@@ -1629,6 +1628,7 @@ local function buildHome(body)
 					ui.scrollTarget = clamp(keepScroll or 0, 0, over + tail)
 				end
 			end
+			if (ui.scroll or 0) > (ui.scrollMax or 0) then ui.scroll = ui.scrollMax or 0; content:ClearAllPoints(); content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, ui.scroll) end
 			syncTellDock(s)
 			if subHours and showSub then
 				e.subTipTitle = W.Lf("Usually here %s", subHours)
@@ -1653,6 +1653,7 @@ local function buildHome(body)
 		elseif s.empty:IsShown() then
 			s.empty.moreOpen = false; s.empty.pulse:Stop(); s.empty:Hide(); syncTellDock(s)
 		end
+		if not empty and (ui.scroll or 0) > (ui.scrollMax or 0) then ui.scroll = ui.scrollMax or 0; content:ClearAllPoints(); content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, ui.scroll) end
 		s.search.Hint()
 	end
 
@@ -1844,7 +1845,7 @@ function UI.LayoutCards(s, list)
 	end
 	local height = top + rowsH + UI.LIST_PAD
 	s.content:SetHeight(math.max(10, height))
-	local clipH = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - LIST_TOP - 8)
+	local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - LIST_TOP - 8)
 	ui.scrollMax = math.max(0, height - clipH)
 	ui.scrollTarget = clamp(ui.scrollTarget, 0, ui.scrollMax)
 	if s.staggerNext then

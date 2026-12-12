@@ -672,12 +672,27 @@ function T.Scroll(parent, opts)
 		c:SetHeight(h)
 		local view = fullH()
 		if view <= 0 then view = tonumber(Try(self, "GetHeight")) or h end
+		fullSeen = view
 		if rows then
 			self:Resnap()
 			return
 		end
 		self.max = math.max(0, h - view)
 		if self.target > self.max then self:ScrollTo(self.max, true) end
+		pcall(fd.Update, fd)
+	end
+	function s.Refit(self)
+		if rows then self:Resnap() return end
+		local view = fullH()
+		if view <= 1 then return end
+		fullSeen = view
+		local h = tonumber(Try(c, "GetHeight")) or 0
+		self.max = math.max(0, h - view)
+		if self.target > self.max then
+			self:ScrollTo(self.max, true)
+		elseif self.offset > self.max then
+			place(self.max)
+		end
 		pcall(fd.Update, fd)
 	end
 	function s.ScrollTo(self, y, instant)
@@ -705,8 +720,9 @@ function T.Scroll(parent, opts)
 		end
 		self:ScrollTo(self.target - d * 60)
 	end)
+	s:SetScript("OnSizeChanged", function(self) self:Refit() end)
 	s:SetScript("OnUpdate", function(self, elapsed)
-		if rows and fullH() ~= fullSeen then self:Resnap() end
+		if fullH() ~= fullSeen then self:Refit() end
 		if self.offset == self.target then return end
 		local k = math.min(1, (tonumber(elapsed) or 0) * 14)
 		local y = self.offset + (self.target - self.offset) * k

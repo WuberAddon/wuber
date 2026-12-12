@@ -4,7 +4,7 @@
 -- API: W.SelfTest, W.SlashCommand, W.MissingParts, SLASH_WUBER1, SLASH_WUBER2, BINDING_HEADER_WUBER, BINDING_NAME_WUBER_TOGGLE
 -- Internals: (none)
 -- Uses: (none: Core via W)
--- Later: Core.Perf (W.Perf.Command: /wuber perf), FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug), UI.Tips (IsOn, SetOn, ShowNow, ShowAgain: /wuber tips),
+-- Later: Core.Perf (W.Perf.Command: /wuber perf), FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug; UI.Bug.OpenImprove: /wuber improve), Drive.Careful (DR.ClearUnsure: /wuber improve clear), UI.Tips (IsOn, SetOn, ShowNow, ShowAgain: /wuber tips),
 --   /wuber why: UI.Tips (Why), UI.Bird (Why), UI.FlightPins (Why), UI.InFlight (Why), UI.Driver.Customers (WhyInvite), UI.Rider.Home (WhyUsual, WhyBounty),
 --   UI.Coach (Why), Net.Update (Why), UI.Moments (WhyMilestone), UI.WhatsNew (Why)
 -- Events: listens login; fires SETTINGS
@@ -23,7 +23,7 @@
 -- "/wuber why" lists what is hidden right now (the tip card, Skip the bird, ...) and the first rule that hides each, one line each.
 --
 -- Older words still work, quietly, and are not advertised anywhere:
---   drive [on|off], price 50s, ping, map, minimap, status, test (the self-test's summary), findlog [clear]
+--   drive [on|off], price 50s, ping, map, minimap, status, test (the self-test's summary), findlog [clear], improve [clear]
 --   emblem [1|2|3|preview|stop|on|off|mine on|off] (the Pioneers' emblem: FX.Emblem)
 --
 -- W.SelfTest() -> { { name, ok, detail }, ... }: what this game client supports, for
@@ -64,6 +64,33 @@ local function bug()
 	local b = type(ui) == "table" and ui.Bug or nil
 	if type(b) == "table" and type(b.Open) == "function" then
 		W.Safe("bug", b.Open)
+	else
+		say(W.L["The bug report isn't loaded. Restart the game to finish updating Wuber."])
+	end
+end
+
+-- /wuber improve [clear]: the copyable list of unsure public requests (UI.Bug / Drive.Careful); nothing is sent.
+local function improve(rest)
+	local arg = (str(rest) or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+	if arg == "clear" then
+		local DR = W.Drive
+		if type(DR) == "table" and type(DR.ClearUnsure) == "function" then
+			W.Safe("improve clear", DR.ClearUnsure)
+		elseif type(W.db) == "table" and type(W.db.drive) == "table" and type(W.db.drive.oops) == "table" then
+			W.db.drive.oops.unsure = nil
+		end
+		local ui = W.UI
+		local b = type(ui) == "table" and ui.Bug or nil
+		if type(b) == "table" and type(b.ImproveShown) == "function" and b.ImproveShown() and type(b.OpenImprove) == "function" then
+			W.Safe("improve", b.OpenImprove)
+		end
+		W.Print(W.L["Cleared the unsure-requests list."])
+		return
+	end
+	local ui = W.UI
+	local b = type(ui) == "table" and ui.Bug or nil
+	if type(b) == "table" and type(b.OpenImprove) == "function" then
+		W.Safe("improve", b.OpenImprove)
 	else
 		say(W.L["The bug report isn't loaded. Restart the game to finish updating Wuber."])
 	end
@@ -608,6 +635,8 @@ local function run(msg)
 		updates(rest)
 	elseif cmd == "bug" then
 		bug()
+	elseif cmd == "improve" then
+		improve(rest)
 	elseif cmd == "findlog" then
 		if type(W.FindLog) == "table" then
 			if rest:lower() == "clear" and type(W.FindLog.Clear) == "function" then

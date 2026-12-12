@@ -155,6 +155,28 @@ G.rider3 = {
 	{ id = "Closed <Frame> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Shift complete <Frame> @Sheets.lua", action = "click", on = "helper_shift", expect = "changed" },
 	{ id = "Nice <Button> @Sheets.lua", action = "click", on = "helper_shift", expect = "changed" },
+	-- (2.6.5 09h-a) #766 Ride coupons
+	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "coupon_customers", expect = "changed" },
+	{ id = "Mira <Frame> @Customers.lua", action = "click", on = "coupon_customers", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
+	{ id = "Mira <EditBox> @Customers.lua", action = "click", on = "coupon_customers", expect = "same", why = "edit field: the field already has the focus from the click on its pill, so this click changes nothing more" },
+	{ id = "Issue coupon <Button> @Customers.lua", action = "click", on = "coupon_customers", expect = "changed" },
+	{ id = "Mira · Coupon available <Button> @Toasts.lua", action = "click", on = "sheet_coupon_note", expect = "changed" },
+	{ id = "Dan Rider <Frame> @Customers.lua", action = "click", on = "sheet_coupon_note", expect = "changed" },
+	{ id = "[circle] <Button> @Customers.lua", action = "click", on = "sheet_coupon_note", expect = "changed" },
+	{ id = "(long text) <Frame> @Customers.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", action = "click", on = "sheet_coupon_note", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
+	{ id = "Save <Button> @Customers.lua", action = "click", on = "sheet_coupon_note", expect = "changed" },
+	{ id = "Block <Button> @Customers.lua", action = "click", on = "sheet_coupon_note", expect = "changed" },
+	{ id = "Gifted <Button> @Customers.lua", action = "click", on = "sheet_coupon_note", expect = "changed" },
+	{ id = "Redeem coupon <Button> @Customers.lua", action = "click", on = "sheet_coupon_note", expect = "changed" },
+	{ id = "Cancel <Button> @Customers.lua", action = "click", on = "sheet_coupon_note", expect = "changed" },
+	{ id = "Dan · Coupon redeemed <Button> @Toasts.lua", action = "click", on = "sheet_coupon_redeemed", expect = "changed" },
+	{ id = "[rounded] <Frame> @Customers.lua", action = "click", on = "sheet_coupon_redeemed", expect = "same", why = "sheet frame: a click on the backdrop does not change visible text" },
+	{ id = "Gifted 17 Nov <Button> @Customers.lua", action = "click", on = "sheet_coupon_redeemed", expect = "changed" },
+	{ id = "Dan Rider <Frame> @Sheets.lua", action = "click", on = "sheet_coupon_menu", expect = "changed" },
+	{ id = "Move to top <Button> @Sheets.lua", action = "click", on = "sheet_coupon_menu", expect = "changed" },
+	{ id = "Take off the list <Button> @Sheets.lua", action = "click", on = "sheet_coupon_menu", expect = "changed" },
+	{ id = "Dan was already gifted on 17 Nov <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
@@ -298,6 +320,7 @@ G.driver1 = {
 	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", action = "click", on = "note", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "Save <Button> @Customers.lua", action = "click", on = "note", expect = "changed" },
 	{ id = "Gifted <Button> @Customers.lua", action = "click", on = "note", expect = "changed" },
+	{ id = "Block <Button> @Customers.lua", action = "click", on = "note", expect = "changed" },
 	{ id = "? stamped gifted 17 Nov <Button> @Toasts.lua", action = "click", on = "row_marks", expect = "changed" },
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },
 	{ id = "Invite my crew <Button> @Wizard.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },
@@ -425,6 +448,7 @@ G.earnings2 = {
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "earnings_tips", expect = "changed" },
 	{ id = "[color] <Button> @Earnings.lua", action = "click", on = "earnings_tips", expect = "same", why = "clicking the heatmap cell updates/keeps the selected cell without changing visibleTexts in this state" },
 	{ id = "Reset stats <Button> @Earnings.lua", action = "click", on = "earnings_tips", expect = "changed" },
+	{ id = "Set goal <Button> @Earnings.lua", action = "click", on = "earnings_tips", expect = "changed" },
 	{ id = "[circle] <Slider> @Earnings.lua", action = "click", on = "earnings_tips", expect = "same", why = "fake game clickOn only fires OnMouseDown/OnMouseUp (enabling wheelOn) and does not move a Slider's value (wheel + db checked in google_b2_probes_test.lua)" },
 }
 G.earnings3 = {
@@ -440,6 +464,7 @@ G.earnings3 = {
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "earnings_heatmap", expect = "changed" },
 	{ id = "[color] <Button> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "same", why = "clicking the heatmap cell updates/keeps the selected cell without changing visibleTexts in this state" },
 	{ id = "Reset stats <Button> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "changed" },
+	{ id = "Set goal <Button> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "changed" },
 	{ id = "[circle] <Slider> @Earnings.lua", action = "click", on = "earnings_heatmap", expect = "same", why = "fake game clickOn only fires OnMouseDown/OnMouseUp (enabling wheelOn) and does not move a Slider's value (wheel + db checked in google_b2_probes_test.lua)" },
 }
 G.earnings4 = {
@@ -625,6 +650,7 @@ G.simple = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
 	{ id = "50s to Undercity <Button> @Build.lua", action = "click", on = "simple_console_open", expect = "changed" },
 	{ id = "(no label) Build.lua <Frame> @Build.lua", action = "click", on = "simple_console_open", expect = "changed" },
+	{ id = "Whisper back: off <Button> @Mini.lua", action = "click", on = "simple_console_open", expect = "changed" },
 	{ id = "Open <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "-- <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Pause <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
@@ -649,6 +675,7 @@ G.simple = {
 	{ id = "Today <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "same", why = "Today is already the active range segment on simple_earnings, so clicking it changes nothing" },
 	{ id = "7 days <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "same", why = "simple_earnings has no logged rides, so switching range to 7 days updates s.range without changing visible text (checked in google_b2_probes_test.lua)" },
 	{ id = "30 days <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "same", why = "simple_earnings has no logged rides, so switching range to 30 days updates s.range without changing visible text (checked in google_b2_probes_test.lua)" },
+	{ id = "Set goal <Button> @Earnings.lua", action = "click", on = "simple_earnings", expect = "changed" },
 }
 G.floats = {
 	{ id = "[circle] <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
@@ -665,8 +692,11 @@ G.rider6 = {
 	{ id = "[circle] <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "! <Button> @Toasts.lua", action = "click", on = "finding_grouped", expect = "changed" },
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "blocked_off", expect = "changed" },
+	{ id = "Search by name <Frame> @Messages.lua", action = "click", on = "blocked_off", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
+	{ id = "(no label) Messages.lua <EditBox> @Messages.lua", action = "click", on = "blocked_off", expect = "same", why = "edit field: the field already has the focus from the click on its pill, so this click changes nothing more" },
 	{ id = "(long text) <Button> @Toasts.lua", action = "click", on = "blocked_full", expect = "changed", sends = "an addon message into the fake world (nobody real is reached offline; in the game it is Wuber's own channel traffic)" },
 	{ id = "Unblock <Button> @Messages.lua", action = "click", on = "blocked_full", expect = "changed", sends = "an addon message into the fake world (nobody real is reached offline; in the game it is Wuber's own channel traffic)" },
+	{ id = "[pill] <Frame> @Messages.lua", action = "click", on = "blocked_full", expect = "same", why = "a pill with mouse scripts only (hover/press look): a click is taken and nothing else shows" },
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
 	{ id = "Wide <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Sell summons <Button> @Build.lua", action = "click", on = "crew_noanswer_long", expect = "same", why = "Sell summons is already the active mode segment on crew_noanswer_long, so clicking it changes nothing" },

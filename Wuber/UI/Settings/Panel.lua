@@ -105,9 +105,9 @@ local function build(win)
 	p:EnableMouse(true)
 	p.bg = T.Tex(p, "winbg", "BACKGROUND")
 	p.bg:SetAllPoints(p)
-	p.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / 600) * (840 / 1024))
-	-- 3-slice: unfolded the panel is 720 wide; folded it draws exactly as before
-	p.slices = KitMod.threeSlice(p.bg, p, T.MEDIA .. "winbg", "BACKGROUND", 0, 504 / 512, 0, (1 - TOP_H / 600) * (840 / 1024), 0, 0)
+	p.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024))
+	-- 3x3 slice: unfolded the panel is 720 wide, tall it grows vertically; at 360x600 it draws as before
+	p.slices = KitMod.threeSlice(p.bg, p, T.MEDIA .. "winbg", "BACKGROUND", 0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024), 0, 0, KitMod.BODY_H)
 	p:Hide()
 	st.panel = p
 	st.builtKey = W.myKey -- the name the name-based rows (founder crown, Pioneer switch) were built for
@@ -153,7 +153,7 @@ local function build(win)
 	-- unfolded; never changed after, so rows that set their own levels (the sliders' knobs) stay on top
 	clip:SetFrameLevel((N(p:GetFrameLevel()) or 0) + 10)
 	clip:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -48)
-	clip:SetSize(WIN_W, KitMod.WIN_H - TOP_H - 48 - 6)
+	clip:SetSize(WIN_W, KitMod.BodyH() - 48 - 6)
 	Try(clip, "SetClipsChildren", true)
 	clip:EnableMouseWheel(true)
 	safeScript(clip, "OnMouseWheel", function(_, delta)
@@ -851,8 +851,8 @@ local function buildHelp(win)
 	p:EnableMouse(true)
 	p.bg = T.Tex(p, "winbg", "BACKGROUND")
 	p.bg:SetAllPoints(p)
-	p.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / 600) * (840 / 1024))
-	p.slices = KitMod.threeSlice(p.bg, p, T.MEDIA .. "winbg", "BACKGROUND", 0, 504 / 512, 0, (1 - TOP_H / 600) * (840 / 1024), 0, 0)
+	p.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024))
+	p.slices = KitMod.threeSlice(p.bg, p, T.MEDIA .. "winbg", "BACKGROUND", 0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024), 0, 0, KitMod.BODY_H)
 	p:Hide()
 	help.panel = p
 
@@ -1174,7 +1174,7 @@ end
 
 -- S11 (round 9): the list is a narrow column (navW); the chosen section's rows sit centred in the
 -- rest of the 720 (clipX), above the Fold's side pane
-local WIDE = { top = 52, navTop = 144, rowH = 44, gap = 4, clipTop = 48, clipBottom = 6, paneH = KitMod.WIN_H - TOP_H,
+local WIDE = { top = 52, navTop = 144, rowH = 44, gap = 4, clipTop = 48, clipBottom = 6,
 	navW = 232, clipX = 296 }
 local SECTIONS = PagesMod.SECTIONS
 local sectionRanges = PagesMod.sectionRanges
@@ -1222,7 +1222,7 @@ function Mod.wideLayout()
 	paintNav(list)
 	if not cur then return end
 	st.sec = cur.key
-	local room = WIDE.paneH - WIDE.clipTop - WIDE.clipBottom
+	local room = KitMod.BodyH() - WIDE.clipTop - WIDE.clipBottom
 	local h = math.max(10, math.min(cur.bottom - cur.top, room))
 	st.clip:SetHeight(h)
 	local prevMin = st.secMin
@@ -1469,7 +1469,7 @@ function Mod.helpWide(on)
 	clip:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -WIDE.clipTop)
 	local w = on and KitMod.WIDE_W or WIN_W
 	if on then
-		clip:SetSize(w, WIDE.paneH - WIDE.clipTop - WIDE.clipBottom)
+		clip:SetSize(w, KitMod.BodyH() - WIDE.clipTop - WIDE.clipBottom)
 	else
 		clip:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, WIDE.clipBottom)
 	end
@@ -1484,6 +1484,15 @@ function Mod.helpWide(on)
 end
 
 -- Whether OpenMap is loaded (its API table is there).
-function UI.HasOpenMap()
-	return type(OpenMapAPI) == "table"
-end
+function UI.HasOpenMap() return type(OpenMapAPI) == "table" end
+
+W.Listen("RESIZE", function()
+	if st.panel then UI.LayoutSettings() end
+	if not (help.panel and help.clip) then return end
+	if help.wide then help.clip:SetHeight(KitMod.BodyH() - (help.clipTop or WIDE.clipTop) - WIDE.clipBottom) end
+	helpScrollMax()
+	help.scrollTarget = math.max(0, math.min(help.scrollMax or 0, help.scrollTarget or 0))
+	if (help.scroll or 0) > (help.scrollMax or 0) then
+		help.scroll = help.scrollMax or 0; help.content:ClearAllPoints(); help.content:SetPoint("TOPLEFT", help.clip, "TOPLEFT", 0, help.scroll)
+	end
+end)

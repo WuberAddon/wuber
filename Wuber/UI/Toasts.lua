@@ -572,6 +572,7 @@ function showToast(text, kind, onClick, button)
 		b.fn = nil
 	end
 	t.text:ClearAllPoints()
+	t.text:SetWidth(0)
 	t.text:SetPoint("LEFT", t.icon, "RIGHT", 12, 0)
 	t.text:SetPoint("RIGHT", t.card, "RIGHT", -14, 0)
 	Try(t.text, "SetJustifyV", "MIDDLE")
@@ -588,6 +589,7 @@ function showToast(text, kind, onClick, button)
 		t.text:SetPoint("TOPRIGHT", t.card, "TOPRIGHT", -14, -12)
 		Try(t.text, "SetJustifyV", "TOP")
 		toastWiden(t)
+		t.text:SetWidth((t.w or TOAST_W) - 69)
 		local drawn = W.Num(Try(t.text, "GetStringHeight")) or 0
 		local textH = math.max(20, math.ceil(drawn), toastTextLines(t) * TOAST_LINE)
 		local bx, by = 55, 12 + textH + 8
@@ -613,6 +615,7 @@ function showToast(text, kind, onClick, button)
 		if bx + 6 > t.w then
 			t.w = bx + 6
 			t:SetWidth(t.w)
+			t.text:SetWidth(t.w - 69)
 		end
 		t.h = math.max(TOAST_H, by + ACTION.h + 12)
 		t:SetHeight(t.h)

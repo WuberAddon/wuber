@@ -22,7 +22,7 @@ local IsPaused, IsWarlock, MAX_ROWS, N = StateMod.IsPaused, StateMod.IsWarlock, 
 local PAD, PILL_H, QROW_H, RaidMode = StateMod.PAD, StateMod.PILL_H, StateMod.QROW_H, StateMod.RaidMode
 local S, SLOT_H, SLOT_W, STRIP_H = StateMod.S, StateMod.SLOT_H, StateMod.SLOT_W, StateMod.STRIP_H
 local TOP_FIXED, advertOn, call, dr = StateMod.TOP_FIXED, StateMod.advertOn, StateMod.call, StateMod.dr
-local inCombat, safeScript, short = StateMod.inCombat, StateMod.safeScript, StateMod.short
+local inCombat, money, safeScript, short = StateMod.inCombat, StateMod.money, StateMod.safeScript, StateMod.short
 local toast = StateMod.toast
 local textW = RowsMod.textW
 local T = W.Theme
@@ -797,6 +797,7 @@ local function buildMiddle(v)
 	local c = sc.content
 
 	v.openHeader = D.BuildOpenHeader(c, SLOT_W)
+	v.goalBar = D.BuildGoalBar(c, SLOT_W)
 
 	-- Ready to drive
 	local ready = T.Card(c, SLOT_W, 60, { colour = "card", radius = 14, shadow = false, border = "red" })
@@ -1576,6 +1577,197 @@ local function drawPioneerRace(v, y)
 	return y + h + 6
 end
 
+local GOAL_STEPS = { 20000, 50000, 100000, 200000, 500000, 0 }
+
+local function goalChar()
+	local c = dr("char")
+	if type(c) == "table" then return c end
+	return Char()
+end
+
+function D.GoalCopper()
+	local c = goalChar()
+	local g = 0
+	if type(c) == "table" then g = N(c.goal) or 0 end
+	if g > 0 then return math.floor(g + 0.5) end
+	return 0
+end
+
+function D.SetGoalCopper(copper)
+	local g = math.max(0, math.floor((N(copper) or 0) + 0.5))
+	local c = goalChar()
+	if type(c) == "table" then
+		if g > 0 then c.goal = g else c.goal = nil end
+	end
+	if type(W.Fire) == "function" then W.Fire("SETTINGS", "drive.goal") end
+	if type(D.Refresh) == "function" then D.Refresh(true) end
+	return D.GoalCopper()
+end
+
+function D.CycleGoalCopper(clear)
+	if clear == true then return D.SetGoalCopper(0) end
+	local cur = D.GoalCopper()
+	local nextGoal = GOAL_STEPS[1]
+	for i, step in ipairs(GOAL_STEPS) do
+		if cur == step then
+			nextGoal = GOAL_STEPS[(i % #GOAL_STEPS) + 1]
+			break
+		end
+	end
+	return D.SetGoalCopper(nextGoal)
+end
+
+function D.ShiftGoalState(sum, forCard)
+	local goal = D.GoalCopper()
+	if goal <= 0 then return nil end
+	local s = sum
+	if type(s) ~= "table" then
+		s = dr("ShiftSummary")
+		if type(s) == "table" and forCard ~= true and not IsOpen() and N(s.stop) and type(DR.ServerDay) == "function" then
+			local stopDay = call(DR.ServerDay, N(s.stop))
+			local curDay = call(DR.ServerDay)
+			if N(stopDay) and N(curDay) and stopDay < curDay then s = nil end
+		end
+	end
+	local earned = 0
+	if type(s) == "table" then
+		earned = math.max(0, math.floor((N(s.copper) or 0) + (N(s.crewCopper) or 0) + 0.5))
+	end
+	local reached = earned >= goal
+	local fraction = 0
+	if reached then
+		fraction = 1
+	elseif earned > 0 then
+		fraction = math.min(1, earned / goal)
+	end
+	local earnedText = "0g"
+	if earned > 0 then earnedText = money(earned) end
+	local rightText
+	if reached then
+		local goalRowReached = W.L["Goal reached"]
+		rightText = goalRowReached
+	else
+		rightText = W.Lf("%s of %s", earnedText, money(goal))
+	end
+	return {
+		goal = goal,
+		earned = earned,
+		fraction = fraction,
+		reached = reached,
+		leftText = W.Lf("Tonight: %s", money(goal)),
+		rightText = rightText,
+	}
+end
+
+function D.ShiftGoalText(sum)
+	local st = D.ShiftGoalState(sum, true)
+	if not st then return nil, false end
+	return st.rightText, st.reached
+end
+
+function D.BuildGoalBar(parent, width)
+	local w = N(width) or SLOT_W
+	local bar = CreateFrame("Frame", nil, parent)
+	bar:SetSize(w, 26)
+	bar.left = T.Text(bar, "caption", "muted", "LEFT", "medium")
+	bar.left:SetPoint("TOPLEFT", bar, "TOPLEFT", 2, 0)
+	bar.right = T.Text(bar, "caption", "gold", "RIGHT", "bold")
+	bar.right:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -2, 0)
+	local track = CreateFrame("Frame", nil, bar)
+	track:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, -16)
+	track:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, -16)
+	track:SetHeight(6)
+	track.bg = T.PillFill(track, "line", 6, "BACKGROUND", 0)
+	bar.track = track
+	local fill = CreateFrame("Frame", nil, track)
+	fill:SetPoint("LEFT", track, "LEFT", 0, 0)
+	fill:SetSize(6, 6)
+	fill.tex = T.PillFill(fill, "gold", 6, "ARTWORK", 1)
+	setShown(fill, false)
+	bar.fill = fill
+	bar.fraction = 0
+	bar.earnedCopper = 0
+	bar:EnableMouse(true)
+	T.Tip(bar, W.L["Tonight's goal"], function(self)
+		if self.right then return S(self.right:GetText()) or "" end
+		return ""
+	end)
+	setShown(bar, false)
+	return bar
+end
+
+function D.PaintGoalBar(bar, width)
+	if not bar then return false, 0 end
+	if RaidMode() or D.Role() ~= "driver" then
+		setShown(bar, false)
+		return false, 0
+	end
+	local st = D.ShiftGoalState()
+	if not st then
+		setShown(bar, false)
+		return false, 0
+	end
+	local w = N(width) or SLOT_W
+	bar:SetWidth(w)
+	bar.goalCopper = st.goal
+	bar.earnedCopper = st.earned
+	bar.fraction = st.fraction
+	bar.reached = st.reached
+	local lw = math.ceil(math.max(T.MeasureText(st.leftText, "caption", "medium"), N(T.FitWidth(bar.left, st.leftText)) or 0) * 1.12) + 4
+	local rw = math.ceil(math.max(T.MeasureText(st.rightText, "caption", "bold"), N(T.FitWidth(bar.right, st.rightText)) or 0) * 1.12) + 4
+	local innerW = math.max(80, w - 4)
+	local h = 26
+	bar.left:ClearAllPoints()
+	bar.right:ClearAllPoints()
+	bar.track:ClearAllPoints()
+	if lw + rw + 8 <= innerW then
+		local rBox = math.min(innerW - 40, rw)
+		bar.left:SetPoint("TOPLEFT", bar, "TOPLEFT", 2, 0)
+		bar.left:SetWidth(math.max(36, innerW - rBox - 8))
+		bar.right:SetJustifyH("RIGHT")
+		bar.right:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -2, 0)
+		bar.right:SetWidth(rBox)
+		bar.track:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, -16)
+		bar.track:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, -16)
+	else
+		bar.left:SetPoint("TOPLEFT", bar, "TOPLEFT", 2, 0)
+		bar.left:SetWidth(innerW)
+		bar.right:SetJustifyH("LEFT")
+		bar.right:SetPoint("TOPLEFT", bar, "TOPLEFT", 2, -15)
+		bar.right:SetWidth(innerW)
+		bar.track:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, -31)
+		bar.track:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, -31)
+		h = 41
+	end
+	bar.left:SetText(st.leftText)
+	bar.right:SetText(st.rightText)
+	bar.right:SetTextColor(T.RGB("gold"))
+	if T.Fit then
+		pcall(T.Fit, bar.left)
+		pcall(T.Fit, bar.right)
+	end
+	if st.fraction <= 0 then
+		setShown(bar.fill, false)
+	else
+		local fillW = math.max(6, math.min(w, math.floor(w * st.fraction + 0.5)))
+		bar.fill:SetWidth(fillW)
+		setShown(bar.fill, true)
+	end
+	bar:SetHeight(h)
+	setShown(bar, true)
+	return true, h
+end
+
+local function drawGoalBar(v, y)
+	local bar = v.goalBar
+	if not bar or type(D.PaintGoalBar) ~= "function" then return y end
+	local shown, h = D.PaintGoalBar(bar, SLOT_W)
+	if not shown then return y end
+	bar:ClearAllPoints()
+	bar:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	return y + h + 8
+end
+
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.buildConsole = buildConsole
 Mod.buildProvider = buildProvider
@@ -1583,6 +1775,7 @@ Mod.buildWelcome = buildWelcome
 Mod.crewChip = crewChip
 Mod.drawFirstShift = drawFirstShift
 Mod.drawFirstShiftCard = drawFirstShiftCard
+Mod.drawGoalBar = drawGoalBar
 Mod.drawPioneerRace = drawPioneerRace
 Mod.drawStayCard = drawStayCard
 Mod.drawTenMore = drawTenMore

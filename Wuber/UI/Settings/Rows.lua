@@ -10,7 +10,7 @@
 --   one quiet row that states what Wuber sends, and how much; its numbers are the code's: see SENDING);
 --   (quick wins) NOTES (the two lines' words), noteUnder (a quiet line of what Wuber won't do under
 --   a switch, inside the switch's own row; st.notes.autoInvite / st.notes.autoReply)
--- Uses: (none: Core via W)
+-- Uses: UI.Kit
 -- Later: UI.Tips (IsOn, SetOn: the Tips switch)
 -- Events: listens Listen NEWER_VERSION, On PLAYER_REGEN_DISABLED; fires SETTINGS
 -- Standalone: no
@@ -23,13 +23,14 @@
 -- version. Writes W.db / W.Char() and fires "SETTINGS" with the key it changed.
 
 local _, W = ...
-local Mod = W.Module("UI.Settings.Rows", {})
+local Mod = W.Module("UI.Settings.Rows", { "UI.Kit" })
+local KitMod = W.Mod("UI.Kit")
 local T = W.Theme
 local A = T.Animate
 local Try = T.Try
 local UI = W.UI
 
-local WIN_W, TOP_H, PAD = 360, 56, 16 -- (design 2) the screen's side margin is 16
+local WIN_W, TOP_H, PAD = KitMod.WIN_W, KitMod.TOP_H, 16 -- (design 2) the screen's side margin is 16
 local INNER = WIN_W - PAD * 2
 
 local function S(v) return W.Str(v) end
@@ -928,6 +929,13 @@ local function buildNotesSwitch(c, y)
 		end)
 end
 
+local function ridersWaitingRow(parent, y)
+	return toggleRow(parent, y, "ridersWaiting", W.L["Tell me when riders are waiting"], "",
+		W.L["When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."], -- Tip
+		function() return db().ridersWaiting ~= false end,
+		function(on) set("ridersWaiting", on and true or false) end)
+end
+
 local function keyRow(parent, y)
 	local r
 	local tip = W.L["Press this key to click the big button, also with Wuber closed. Click Set, then press the key. Clear removes it."]
@@ -1004,7 +1012,7 @@ local function keyRow(parent, y)
 	T.Tip(clear, W.L["Clear"], W.L["No key for the big button."])
 	st.keyRow = r
 	st.controls["drive.key"] = set
-	return y
+	return ridersWaitingRow(parent, y)
 end
 
 local function buildDriving(drive, dy)
@@ -1788,7 +1796,7 @@ end
 
 local function sync8()
 	local c = st.controls or {}
-	for _, key in ipairs({ "flightOffers", "tips", "drive.showPass" }) do
+	for _, key in ipairs({ "flightOffers", "tips", "ridersWaiting", "drive.showPass" }) do
 		local t = c[key]
 		if t and t.get then
 			local on = t.get() and true or false

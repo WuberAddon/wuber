@@ -678,6 +678,16 @@ function B.Place()
 	elseif b:IsShown() then
 		b:Hide()
 	end
+	if b:IsShown() then
+		local plan = b.plan
+		local t = plan and plan.acceptTrade
+		if t and t == DR.trade and not t.acceptSoundPlayed and t.money >= plan.acceptMin then
+			t.acceptSoundPlayed = true
+			if not (W.db and W.db.driverSounds == "off") then
+				W.Sound("trade")
+			end
+		end
+	end
 	if B.onPlace then pcall(B.onPlace, state.dockedNow) end
 end
 

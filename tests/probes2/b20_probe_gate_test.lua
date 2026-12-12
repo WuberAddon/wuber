@@ -137,6 +137,7 @@ local function loadCoverage()
 		["Post an advert when I go online"] = { "advertOnline" },
 		["Your badge"] = { "badges" },
 		["Key for the big button"] = { "drive.key" },
+		["Tell me when riders are waiting"] = { "ridersWaiting" }, -- (2.6.5 05b) Riders are looking switch
 		["Invite public chat riders"] = { "drive.autoPublic" },
 		["Note for riders"] = { "driverNote" },
 		["List me in Wuber's starter list"] = { "starter" },

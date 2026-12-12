@@ -1,5 +1,5 @@
 -- Module: Net.RingBudget
--- Purpose: The outbox budget and fair turns of the rings build: at most 30 discovery whispers leave in any rolling
+-- Purpose: The outbox budget and fair turns of the rings build: at most 120 discovery whispers leave in any rolling
 --   minute (ride messages and channel, guild and group messages are outside it and never held up), the first minute
 --   after a driver opens may use the outbox's own pace, and staged whispers take fair turns (answers and checks, then
 --   changes, then "closed" news) so no target is starved or favoured.
@@ -21,7 +21,7 @@ local Mod = W.Module("Net.RingBudget", { "Core.Base" })
 
 -- The one table of tunable numbers of this module.
 local K = {
-	PER_MIN = 30,      -- budgeted whispers that may leave in any rolling WINDOW seconds
+	PER_MIN = 120,     -- budgeted whispers that may leave in any rolling WINDOW seconds (2/s)
 	WINDOW = 60,       -- the rolling minute
 	EDGE = 0.05,       -- a send counts a little longer than WINDOW, so a window closed at either end never holds 31
 	OPEN_FREE = 60,    -- seconds after a driver opens that the limit is lifted to the outbox's own pace

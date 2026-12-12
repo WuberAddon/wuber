@@ -91,14 +91,85 @@ function DR.Unblacklist(name, remote)
 	return n
 end
 
-function DR.BlockedList()
-	local out = {}
-	if not DR.db then return out end
-	for k in pairs(DR.db.blocklist) do
-		local e = DR.BlockEntry(k)
-		out[#out + 1] = { key = k, reason = e.reason or "", at = e.at or "" }
+local MONTHS = { jan = 1, feb = 2, mar = 3, apr = 4, may = 5, jun = 6, jul = 7, aug = 8, sep = 9, oct = 10, nov = 11, dec = 12 }
+
+local function daySerial(y, m, d)
+	if m <= 2 then y, m = y - 1, m + 9 else m = m - 3 end
+	local era = math.floor(y / 400)
+	local yoe = y - era * 400
+	return era * 146097 + yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + math.floor((153 * m + 2) / 5) + d - 1
+end
+
+local function blockSortKey(at, nowDays, nowY)
+	local num = type(at) == "number" and at or (type(at) == "string" and at:match("^%s*(%d+)%s*$") and tonumber(at)) or nil
+	if num then
+		if num < 100000000 or type(date) ~= "function" then return nil end
+		local ok, dt = pcall(date, "*t", num)
+		if not (ok and type(dt) == "table" and tonumber(dt.year) and tonumber(dt.month) and tonumber(dt.day)) then return nil end
+		local frac = ((tonumber(dt.hour) or 0) * 3600 + (tonumber(dt.min) or 0) * 60 + (tonumber(dt.sec) or 0)) / 86400
+		return daySerial(tonumber(dt.year), tonumber(dt.month), tonumber(dt.day)) + frac
 	end
-	table.sort(out, function(a, b) return a.key < b.key end)
+	if type(at) ~= "string" then return nil end
+	local s = at:match("^%s*(.-)%s*$")
+	if not s or s == "" then return nil end
+	local ys, ms, ds = s:match("^(%d%d%d%d)[%-/](%d%d?)[%-/](%d%d?)$")
+	if ys then
+		local y, m, d = tonumber(ys), tonumber(ms), tonumber(ds)
+		if y and m and d and m >= 1 and m <= 12 and d >= 1 and d <= 31 then return daySerial(y, m, d) end
+		return nil
+	end
+	local d2, m2, y2 = s:match("^(%d%d?)%s+(%a+)%.?%s+(%d%d%d%d)$")
+	if d2 then
+		local d, m, y = tonumber(d2), MONTHS[m2:sub(1, 3):lower()], tonumber(y2)
+		if d and m and y and d >= 1 and d <= 31 then return daySerial(y, m, d) end
+		return nil
+	end
+	local d3, m3 = s:match("^(%d%d?)%s+(%a+)%.?$")
+	if not d3 then m3, d3 = s:match("^(%a+)%.?%s+(%d%d?)$") end
+	local d, m = tonumber(d3), m3 and MONTHS[m3:sub(1, 3):lower()] or nil
+	if d and m and d >= 1 and d <= 31 then
+		for y = nowY + 1, nowY - 1, -1 do
+			local ser = daySerial(y, m, d)
+			if ser <= nowDays + 1 then return ser end
+		end
+	end
+	return nil
+end
+
+function DR.BlockedList(filter)
+	local out = {}
+	if not DR.db or type(DR.db.blocklist) ~= "table" then return out end
+	local q = W.Str(filter) and W.Str(filter):match("^%s*(.-)%s*$") or ""
+	q = q ~= "" and q:lower() or nil
+	local qSp = q and q:gsub("%-+", " ") or nil
+	local nowDays, nowY = daySerial(2026, 12, 12), 2026
+	if type(date) == "function" then
+		local ok, dt = pcall(date, "*t", type(time) == "function" and W.Num(time()) or nil)
+		if ok and type(dt) == "table" and tonumber(dt.year) and tonumber(dt.month) and tonumber(dt.day) then
+			nowY = tonumber(dt.year)
+			nowDays = daySerial(nowY, tonumber(dt.month), tonumber(dt.day))
+		end
+	end
+	for k, raw in pairs(DR.db.blocklist) do
+		local rawNumAt = type(raw) == "table" and W.Num(raw.at) or nil
+		local rawName = type(raw) == "table" and W.Str(raw.name) or nil
+		local e = DR.BlockEntry(k)
+		local hit = not q or k:find(q, 1, true) ~= nil or (qSp ~= q and k:find(qSp, 1, true) ~= nil)
+			or (rawName ~= nil and rawName:lower():find(q, 1, true) ~= nil)
+		if e and hit then
+			local at = (rawNumAt and rawNumAt >= 100000000 and rawNumAt) or e.at or ""
+			out[#out + 1] = { key = k, name = rawName, reason = e.reason or "", at = at, _sort = blockSortKey(at, nowDays, nowY) }
+		end
+	end
+	table.sort(out, function(a, b)
+		if a._sort ~= b._sort then
+			if a._sort == nil then return false end
+			if b._sort == nil then return true end
+			return a._sort > b._sort
+		end
+		return a.key < b.key
+	end)
+	for i = 1, #out do out[i]._sort = nil end
 	return out
 end
 

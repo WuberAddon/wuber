@@ -27,6 +27,9 @@
 -- Release rule: the founder's characters announce their own W.VERSION to every EU-PvE player, so bump
 -- W.VERSION to a plain number only in the build that goes up on CurseForge; a test build says
 -- "a.b.c-dev", which parse() rejects: nothing here runs for it, and a peer's "-dev" is never heard.
+-- Test installs: the build the maintainer looks at in the game keeps the plain number (Leylines reads it), so it is
+-- marked instead (W.IsTestBuild, Core.Base): such a build sends W.WireVersion ("a.b.c-dev", ignored above by older
+-- copies) and, while marked, does not take the founder's word alone: two different players are needed.
 
 local _, W = ...
 local Mod = W.Module("Net.Update", {})
@@ -196,7 +199,7 @@ function W.HeardVersion(key, ver)
 	if not (v and my) or n <= my then return false end
 	key = W.Str(key)
 	if not key or key == "" or key == W.myKey then return false end
-	if W.IsCreator(key) then
+	if W.IsCreator(key) and not W.IsTestBuild() then
 		trust(v, n)
 		return true
 	end

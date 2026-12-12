@@ -131,9 +131,9 @@ local function stackCard(s, blocks)
 	local bottom = 54 + PAD + 8
 	-- (round 9, S9) unfolded the map is in the side pane: the back button and the route share one
 	-- header row and the sheet starts right under it
-	local top = s.wide and WIDE_TOP or math.max(100, math.min(168, 544 - need - bottom))
+	local top = s.wide and WIDE_TOP or math.max(100, math.min(168, KitMod.BodyH() - need - bottom))
 	-- still too tall: how-you-pay steps aside (the raincheck row says what to pay)
-	if 544 - top - bottom < need then
+	if KitMod.BodyH() - top - bottom < need then
 		for i, b in ipairs(blocks) do
 			if b.frame == s.pay then
 				table.remove(blocks, i)
@@ -1085,7 +1085,7 @@ local DIAL_LINE = 16
 function Mod.widenDial(s, blocks, d, total, line)
 	local need = 58 + (s.headExtra or 0)
 	for _, b in ipairs(blocks) do need = need + b.h + GAP end
-	local room = 544 - WIDE_TOP - (54 + PAD + 8)
+	local room = KitMod.BodyH() - WIDE_TOP - (54 + PAD + 8)
 	-- (round 9, S9) the line stays under the verdict as folded (no separate pill): the bigger dial
 	-- grows by the line's height
 	local h = DIAL_WIDE + (line and DIAL_LINE or 0)
@@ -1204,7 +1204,7 @@ function Mod.foldedAbout(s, blocks, d, again)
 	end
 	local lines = aboutLines(d)
 	if again then table.remove(lines, 1) end
-	local room = 544 - 100 - (54 + PAD + 8)
+	local room = KitMod.BodyH() - 100 - (54 + PAD + 8)
 	local need = 58 + (s.headExtra or 0)
 	for _, b in ipairs(blocks) do need = need + b.h + GAP end
 	local at = #blocks
@@ -1324,7 +1324,7 @@ function Mod.wideBlocks(s, blocks, d, total, line, info, again)
 	table.insert(blocks, at + 1, { frame = a, h = h })
 	local need = 58 + (s.headExtra or 0)
 	for _, b in ipairs(blocks) do need = need + b.h + GAP end
-	local room = 544 - WIDE_TOP - (54 + PAD + 8)
+	local room = KitMod.BodyH() - WIDE_TOP - (54 + PAD + 8)
 	local fits = (info and Mod.widenDial(s, blocks, d, total, line)) or need <= room
 	if not fits then
 		table.remove(blocks, at + 1)

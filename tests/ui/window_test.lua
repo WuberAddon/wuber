@@ -4,7 +4,7 @@
 -- (design 2, C) the tabs are in the bar at the bottom: the open one has a violet glyph and word, the others grey,
 -- no pill at all; still no alpha changes after the build.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 -- In the game a texture of these pills kept the alpha it had (the tour changed the tab while the window
 -- was shut, and a later SetVertexColor changed the colour, not the alpha). Here every alpha change after
@@ -115,5 +115,350 @@ test("ui.window: B1 the nav lights the open tab as the game draws it (tour: Driv
 	ride:GetScript("OnLeave")(ride)
 	check("Ride", "after a hover on Ride")
 	eq(#changed, 0, "no alpha change after the tabs are made (the game keeps the first): " .. table.concat(changed, ", "))
+	T.clean(w)
+end)
+
+test("ui.kit: shared window height getter, SetWinH RESIZE event and no-op branches", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W = a.W
+	W.db.coach = true
+	local K = W.Mod("UI.Kit")
+	local UI = W.UI
+
+	-- Defaults and backwards-compatible constants
+	eq(K.WinH(), 600, "default WinH is 600")
+	eq(K.BodyH(), 544, "default BodyH is 544")
+	eq(K.PhoneH(), 657, "default PhoneH is 657")
+	eq(UI.PHONE.h, 657, "default UI.PHONE.h is 657")
+	eq(K.WIN_H, 600, "WIN_H constant stays 600")
+	eq(K.TOP_H, 56, "TOP_H constant stays 56")
+	eq(K.BODY_H, 544, "BODY_H constant stays 544")
+	eq(K.PHONE_H, 657, "PHONE_H constant stays 657")
+
+	local events = {}
+	W.Listen("RESIZE", function(newH, oldH)
+		events[#events + 1] = {
+			newH = newH, oldH = oldH,
+			winH = K.WinH(), bodyH = K.BodyH(), phoneH = K.PhoneH(), phoneField = UI.PHONE.h,
+		}
+	end)
+
+	-- Invalid / below-minimum / unchanged calls are no-ops
+	eq(K.SetWinH(nil), false, "SetWinH(nil) is a no-op")
+	eq(K.SetWinH("bad"), false, "SetWinH(string) is a no-op")
+	eq(K.SetWinH(599), false, "SetWinH(599) below minimum is a no-op")
+	eq(K.SetWinH(600), false, "SetWinH(600) unchanged is a no-op")
+	eq(#events, 0, "no RESIZE fired for invalid or unchanged heights")
+	eq(K.WinH(), 600, "WinH unchanged after no-ops")
+
+	-- Changing height updates getters + UI.PHONE.h BEFORE firing RESIZE
+	eq(K.SetWinH(720), true, "SetWinH(720) returns true")
+	eq(#events, 1, "RESIZE fired once on height change")
+	eq(events[1].newH, 720, "RESIZE reports new height")
+	eq(events[1].oldH, 600, "RESIZE reports previous height")
+	eq(events[1].winH, 720, "WinH already updated when RESIZE fires")
+	eq(events[1].bodyH, 664, "BodyH already updated when RESIZE fires")
+	eq(events[1].phoneH, 777, "PhoneH already updated when RESIZE fires")
+	eq(events[1].phoneField, 777, "UI.PHONE.h already updated when RESIZE fires")
+	eq(K.WIN_H, 600, "WIN_H constant unchanged after resize")
+	eq(K.BODY_H, 544, "BODY_H constant unchanged after resize")
+
+	-- Same height again is a no-op
+	eq(K.SetWinH(720), false, "SetWinH(720) again is a no-op")
+	eq(#events, 1, "no RESIZE fired when setting same height")
+
+	-- Restoring to 600 fires RESIZE again and resets all getters
+	eq(K.SetWinH(600), true, "SetWinH(600) back to normal returns true")
+	eq(#events, 2, "RESIZE fired on return to 600")
+	eq(events[2].newH, 600, "RESIZE reports 600")
+	eq(events[2].oldH, 720, "RESIZE reports previous 720")
+	eq(K.WinH(), 600, "WinH back to 600")
+	eq(K.BodyH(), 544, "BodyH back to 544")
+	eq(K.PhoneH(), 657, "PhoneH back to 657")
+	eq(UI.PHONE.h, 657, "UI.PHONE.h back to 657")
+
+	-- Updated UI modules read the shared height source cleanly at 600
+	UI.Toggle(true)
+	w:advance(1)
+	local win = UI.state.win
+	ok(win, "window built")
+	eq(win:GetHeight(), 600, "window height matches K.WinH()")
+	local rideBody = UI.GetTab("Ride")
+	ok(rideBody, "Ride tab body built")
+	eq(rideBody:GetHeight(), 544, "Ride tab body height matches K.BodyH()")
+	local pane = UI.Fold and UI.Fold.Pane and UI.Fold.Pane()
+	if pane then eq(pane:GetHeight(), 544, "Fold side pane height matches K.BodyH()") end
+	UI.SelectTab("Trips")
+	w:advance(1)
+	UI.OpenSettings("window")
+	w:advance(1)
+	local rowsSt = W.Mod("UI.Settings.Rows").st
+	ok(rowsSt and rowsSt.clip, "Settings clip built")
+	eq(rowsSt.clip:GetHeight(), 544 - 48 - 6, "Settings clip height matches K.BodyH() - 48 - 6")
+	UI.CloseSettings()
+	T.openDrive(a)
+	w:advance(1)
+	eq(UI.state.tab, "Drive", "Drive tab opened cleanly")
+	T.clean(w)
+end)
+
+test("ui.phone: 3x3 sliced screen art and bezel grow cleanly at Tall without corner smearing", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	w:advance(15)
+	local W = r.W
+	W.db.coach = true
+	local K = W.Mod("UI.Kit")
+	local UI = W.UI
+	UI.Toggle(true)
+	w:advance(2)
+	local wf = UI.state.win
+	local ph = UI.state.phone
+	local sl = wf.slices
+	ok(sl and sl.top and sl.middle and sl.bottom, "3x3 slices table has top, middle, bottom bands")
+	local tl, tm, tr = sl.top[1], sl.top[2], sl.top[3]
+	local ml, mm, mr = sl.middle[1], sl.middle[2], sl.middle[3]
+	local bl, bm, br = sl.bottom[1], sl.bottom[2], sl.bottom[3]
+	local all9 = { tl, tm, tr, ml, mm, mr, bl, bm, br }
+	local function vtc(t) local tc = H.state[t].texCoord return tc[3], tc[4] end
+	local function nearVal(a, b, what) ok(math.abs(a - b) < 1e-5, what .. ": got " .. tostring(a) .. ", want " .. tostring(b)) end
+
+	-- At Normal (600): exact 1:1 vertical texel density, zero vertical gaps
+	eq(wf:GetHeight(), 600, "Normal window height 600")
+	nearVal(ph:GetHeight(), 657, "Normal phone height 657")
+	nearVal(tl:GetHeight(), 126, "Normal top cap 126")
+	nearVal(bl:GetHeight(), 126, "Normal bottom cap 126")
+	nearVal(ml:GetHeight(), 641 - 252, "Normal middle band 389")
+	nearVal(tl:GetBottom(), ml:GetTop(), "Normal no gap top->mid")
+	nearVal(ml:GetBottom(), bl:GetTop(), "Normal no gap mid->bot")
+	local kv = (898 / 1024) / 641
+	for _, t in ipairs({ tl, ml, bl }) do
+		local v0, v1 = vtc(t)
+		ok(math.abs((v1 - v0) / t:GetHeight() - kv) < 1e-9, "Normal same vertical texels per unit")
+	end
+	local tv0, tv1 = vtc(tl)
+	local bv0, bv1 = vtc(bl)
+
+	-- At Tall (820): top and bottom caps keep their 126px height and texcoords; middle stretches by +220
+	eq(K.SetWinH(820), true, "SetWinH(820) succeeds")
+	eq(wf:GetHeight(), 820, "Tall window height 820")
+	nearVal(ph:GetHeight(), 877, "Tall phone height 877")
+	nearVal(ph.bezel:GetHeight(), 877, "Tall bezel height 877")
+	nearVal(tl:GetHeight(), 126, "Tall top cap stays 126 (no corner smear)")
+	nearVal(bl:GetHeight(), 126, "Tall bottom cap stays 126 (no corner smear)")
+	nearVal(ml:GetHeight(), 641 - 252 + 220, "Tall middle band stretched by +220")
+	nearVal(mm:GetHeight(), 641 - 252 + 220, "Tall center piece stretched by +220")
+	nearVal(tl:GetBottom(), ml:GetTop(), "Tall no gap top->mid")
+	nearVal(ml:GetBottom(), bl:GetTop(), "Tall no gap mid->bot")
+	local tv0b, tv1b = vtc(tl)
+	local bv0b, bv1b = vtc(bl)
+	nearVal(tv0b, tv0, "top cap v0 unchanged")
+	nearVal(tv1b, tv1, "top cap v1 unchanged")
+	nearVal(bv0b, bv0, "bottom cap v0 unchanged")
+	nearVal(bv1b, bv1, "bottom cap v1 unchanged")
+
+	-- Theme switch hides/shows all 9 slice textures
+	if type(W.Theme.Set) == "function" then
+		W.Theme.Set("daylight")
+		for i, t in ipairs(all9) do ok(not t:IsShown(), "daylight hides slice " .. i) end
+		W.Theme.Set(W.Theme.DEFAULT_THEME)
+		for i, t in ipairs(all9) do ok(t:IsShown(), "classic restores slice " .. i) end
+	end
+
+	-- Returning to Normal (600) restores heights
+	eq(K.SetWinH(600), true, "SetWinH(600) restores Normal")
+	eq(wf:GetHeight(), 600, "restored window height 600")
+	nearVal(ml:GetHeight(), 641 - 252, "restored middle band 389")
+	T.clean(w)
+end)
+
+test("ui.tall: scroll lists show more rows at Tall (820) than Normal (600) and never cut last visible row", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W = a.W
+	W.db.coach = true
+	W.db.advanced = true
+	local K = W.Mod("UI.Kit")
+	local UI = W.UI
+	local D = W.Driver
+
+	-- 1. Rider Home: populate 10 open drivers
+	W.drivers = W.drivers or {}
+	local tNow = w.time or 100
+	for i = 1, 10 do
+		local nm = ("Lock%02d"):format(i)
+		local key = W.Key(nm)
+		W.drivers[key] = {
+			name = nm, key = key, dest = "Undercity", price = (i * 10000),
+			state = "open", seen = tNow, clicks = 2, need = 2,
+		}
+	end
+	UI.Toggle(true)
+	UI.SelectTab("Ride")
+	UI.Refresh(true)
+	w:advance(1)
+	local home = UI.state.screens.home
+	ok(home and home.clip, "Home screen and clip built")
+	local function wholeHomeCards()
+		local top, bot = home.clip:GetTop(), home.clip:GetBottom()
+		local n = 0
+		for _, c in pairs(UI.state.cards or {}) do
+			if c:IsShown() then
+				local ct, cb = c:GetTop(), c:GetBottom()
+				if ct and cb and ct <= top + 0.5 and cb >= bot - 0.5 then n = n + 1 end
+			end
+		end
+		return n
+	end
+	local homeClip600 = home.clip:GetHeight()
+	local homeMax600 = UI.state.scrollMax
+	local homeWhole600 = wholeHomeCards()
+	eq(K.SetWinH(820), true, "Home: resize to 820")
+	w:advance(0.2)
+	ok(math.abs(home.clip:GetHeight() - (homeClip600 + 220)) < 1, "Home clip grew by +220")
+	ok(UI.state.scrollMax < homeMax600, "Home scrollMax decreased at Tall")
+	ok(wholeHomeCards() > homeWhole600, "Home shows more whole driver rows at Tall (" .. wholeHomeCards() .. " vs " .. homeWhole600 .. ")")
+	K.SetWinH(600)
+	w:advance(0.2)
+	ok(math.abs(home.clip:GetHeight() - homeClip600) < 1, "Home clip restored to Normal")
+
+	-- 2. Rider Trips: populate 15 history trips (simple mode puts history rows directly in view)
+	W.db.advanced = false
+	W.db.rides = {}
+	for i = 1, 15 do
+		W.db.rides[i] = { dest = "Undercity", driver = ("Lock%02d"):format(i), price = 50000, at = tNow - i * 3600, saved = 240, stars = 5 }
+	end
+	UI.SelectTab("Trips")
+	UI.UpdateTrips()
+	w:advance(1)
+	local tr = UI.trips
+	ok(tr and tr.clip, "Trips state and clip built")
+	local function shownTripRows()
+		local n, lastRow = 0, nil
+		for _, r in ipairs(tr.rows or {}) do
+			if r.live and r:IsShown() and not r.cut then n = n + 1; lastRow = r end
+		end
+		return n, lastRow
+	end
+	local trClip600 = tr.clip:GetHeight()
+	local trMax600 = tr.scrollMax
+	local trRows600 = shownTripRows()
+	eq(K.SetWinH(820), true, "Trips: resize to 820")
+	w:advance(0.2)
+	ok(tr.clip:GetHeight() > trClip600 + 180, "Trips clip grew at Tall")
+	ok(tr.scrollMax < trMax600, "Trips scrollMax decreased at Tall")
+	local trRows820, lastTripRow = shownTripRows()
+	ok(trRows820 > trRows600, "Trips shows more whole rows at Tall (" .. trRows820 .. " vs " .. trRows600 .. ")")
+	if lastTripRow then
+		ok(lastTripRow:GetBottom() >= tr.clip:GetBottom() - 0.5, "Trips last visible row is not cut by clip")
+		if tr.cue and tr.cue:IsShown() then
+			ok(lastTripRow:GetBottom() >= tr.cue:GetTop() - 0.5, "Trips last visible row is not covered by scroll cue")
+		end
+	end
+	K.SetWinH(600)
+	W.db.advanced = true
+	w:advance(0.2)
+
+	-- 3. Settings: open Driving section (long list)
+	UI.OpenSettings("driving")
+	w:advance(0.5)
+	local rowsSt = W.Mod("UI.Settings.Rows").st
+	ok(rowsSt and rowsSt.clip, "Settings clip built")
+	local setClip600 = rowsSt.clip:GetHeight()
+	local setMax600 = rowsSt.scrollMax
+	eq(K.SetWinH(820), true, "Settings: resize to 820")
+	w:advance(0.2)
+	ok(rowsSt.clip:GetHeight() > setClip600, "Settings clip grew at Tall")
+	ok(rowsSt.scrollMax < setMax600, "Settings scrollMax decreased at Tall")
+	K.SetWinH(600)
+	w:advance(0.2)
+	UI.CloseSettings()
+
+	-- 4. Driver Queue: open Drive console with 10 queued riders
+	T.openDrive(a)
+	w:advance(0.5)
+	local DR = W.Drive
+	if DR and type(DR.Open) == "function" then pcall(DR.Open, "Undercity", 50000) end
+	if DR and type(DR.queue) == "table" then
+		for i = 1, 10 do
+			local nm = ("Rider%02d"):format(i)
+			local key = W.Key(nm)
+			DR.queue[key] = { key = key, name = nm, dest = "Undercity", price = 50000, state = "waiting", at = tNow + i }
+		end
+	end
+	D.Refresh(true)
+	w:advance(0.5)
+	local con = D.ui and D.ui.console
+	local qsc = con and con.scroll
+	ok(qsc and qsc.clip, "Driver console snap scroll built")
+	local function wholeQueueRows(sc)
+		local list = sc:Rows() or {}
+		local h = sc.clip:GetHeight()
+		local n, lastBot = 0, 0
+		for _, r in ipairs(list) do
+			if r.bottom <= h + 0.5 then n = n + 1; lastBot = r.bottom end
+		end
+		return n, lastBot, h
+	end
+	local qH600 = qsc:GetHeight()
+	local qMax600 = qsc.max
+	local qRows600 = wholeQueueRows(qsc)
+	eq(K.SetWinH(820), true, "Driver console: resize to 820")
+	w:advance(0.2)
+	ok(math.abs(qsc:GetHeight() - (qH600 + 220)) < 1, "Driver queue scroll grew by +220")
+	ok(qsc.max < qMax600, "Driver queue scrollMax decreased at Tall")
+	local qRows820, qLastBot, qClipH820 = wholeQueueRows(qsc)
+	ok(qRows820 > qRows600, "Driver queue shows more whole rows at Tall (" .. qRows820 .. " vs " .. qRows600 .. ")")
+	if qLastBot > 0 then
+		ok(qLastBot <= qClipH820 + 0.5, "Driver queue last visible row is not cut by snap clip")
+	end
+
+	-- 5. Driver Customers: open Customers screen with 12 customers
+	if DR and type(DR.SetNote) == "function" then
+		for i = 1, 12 do DR.SetNote(("Cust%02d"):format(i), "Regular") end
+	end
+	K.SetWinH(600)
+	D.ShowScreen("customers")
+	w:advance(0.5)
+	local custSub = D.ui and D.ui.subs and D.ui.subs.customers
+	ok(custSub and custSub.scroll, "Customers scroll built")
+	local cH600 = custSub.scroll:GetHeight()
+	local cMax600 = custSub.scroll.max
+	ok(cMax600 > 0, "Customers scrolls at Normal 600")
+	eq(K.SetWinH(820), true, "Customers: resize to 820")
+	w:advance(0.2)
+	ok(math.abs(custSub.scroll:GetHeight() - (cH600 + 220)) < 1, "Customers scroll grew by +220")
+	ok(custSub.scroll.max < cMax600, "Customers scrollMax decreased at Tall")
+
+	-- 6. Driver Messages & Earnings: scroll viewports follow Tall height
+	K.SetWinH(600)
+	D.ShowScreen("messages")
+	w:advance(0.3)
+	local msgSub = D.ui and D.ui.subs and D.ui.subs.messages
+	ok(msgSub and msgSub.scroll, "Messages scroll built")
+	local mH600 = msgSub.scroll:GetHeight()
+	eq(K.SetWinH(820), true, "Messages: resize to 820")
+	w:advance(0.2)
+	ok(math.abs(msgSub.scroll:GetHeight() - (mH600 + 220)) < 1, "Messages scroll grew by +220")
+
+	K.SetWinH(600)
+	D.ShowScreen("earnings")
+	w:advance(0.3)
+	local earnSub = D.ui and D.ui.subs and D.ui.subs.earnings
+	ok(earnSub and earnSub.scroll, "Earnings scroll built")
+	local eH600 = earnSub.scroll:GetHeight()
+	eq(K.SetWinH(820), true, "Earnings: resize to 820")
+	w:advance(0.2)
+	ok(earnSub.scroll:GetHeight() >= eH600 + 219, "Earnings scroll grew by at least +220 at Tall")
+
+	-- 7. Fold side pane follows Tall height
+	local pane = UI.Fold and UI.Fold.Pane and UI.Fold.Pane()
+	if pane then eq(pane:GetHeight(), 764, "Fold side pane height is 764 at Tall") end
+	K.SetWinH(600)
+	if pane then eq(pane:GetHeight(), 544, "Fold side pane height restored to 544 at Normal") end
+
 	T.clean(w)
 end)

@@ -8,7 +8,8 @@
 -- Internals: book, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
 --   ask (my open BKQ per crew window), ownList, appHeard (who sent a Wuber addon message this session)
 -- Uses: (none)
--- Later: Drive.Mail (DR.MailNote, DR.MailList: DR.Customers lists a rider whose mail was seen; DR.MailRecord: OwesFare)
+-- Later: Drive.Mail (DR.MailNote, DR.MailList: DR.Customers lists a rider whose mail was seen; DR.MailRecord: OwesFare),
+--   Drive.Raincheck (DR.CouponList, DR.CouponState: DR.Customers lists a player with an active coupon)
 --   (Drive.Core, Drive.Team, Drive.Chat and Drive.Log load earlier: reached through DR at run
 --   time: DR.Crew, DR.TrustKey, DR.peers, DR.Whisper, DR.CommBacklog, DR.ChatMode, DR.Log, DR.Opt,
 --   DR.IsCrewKey, DR.WuberLine, DR.TPREFIX)
@@ -717,9 +718,10 @@ function DR.Customers(filter)
 		rec = type(rec) == "table" and rec or {}
 		-- (payment by mail, Drive.Mail, which loads later) "Mail seen: 5g from Dan, 21 Nov.": listed for that alone too
 		local mail = DR.MailNote and DR.MailNote(name) or nil
-		if not (f.rides > 0 or rec.note or rec.gift or mail) then return end
+		local coupon = DR.CouponState and DR.CouponState(name) or nil
+		if not (f.rides > 0 or rec.note or rec.gift or mail or coupon == "available") then return end
 		out[#out + 1] = { key = k, name = S(rec.name) or name, rides = f.rides, last = f.last, place = f.place,
-			note = rec.note, gift = rec.gift, noteAt = rec.noteAt, mail = mail }
+			note = rec.note, gift = rec.gift, noteAt = rec.noteAt, mail = mail, coupon = coupon }
 	end
 	for k, e in pairs(logIndex()) do add(k, e.name) end
 	local owedList = DR.MailList and DR.MailList() or nil
@@ -730,6 +732,10 @@ function DR.Customers(filter)
 		for k, rec in pairs(b.list) do
 			if type(rec) == "table" then add(k, rec.name or k) end
 		end
+	end
+	local couponList = DR.CouponList and DR.CouponList() or nil
+	for k, cp in pairs(type(couponList) == "table" and couponList or {}) do
+		if type(cp) == "table" and cp.state == "available" and S(cp.name) then add(k, cp.name) end
 	end
 	table.sort(out, function(x, y)
 		local a1, b1 = x.last or 0, y.last or 0

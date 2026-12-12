@@ -7,7 +7,7 @@
 --   UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown,
 --   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
 --   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove
--- Internals: savePosition, screens
+-- Internals: savePosition, screens, tabShown, syncTabs, syncDriveTabMark
 -- (design 2, C) The screen from the top: a 56-high header ZONE (UI.HEAD_H) that draws nothing: an invisible strip
 --   (ui.top) the window is dragged by, UNDER the pages, and at its right end the round buttons (fold, cog, x: 32
 --   high, 8 apart, 16 from the edge), over the pages. The tab bodies start at the top of the screen and are 360 x 544;
@@ -40,7 +40,7 @@
 --   or show in a fight; the secure overlays belong to UIParent and are laid again when the bar has arrived.
 -- Uses: UI.Kit, UI.Secure
 -- Later: UI.Rider.Cards, UI.Rider.Home, UI.Rider.Confirm, UI.Rider.Ride, UI.Rider.Done, UI.Moments,
---   UI.Coach, UI.Phone, UI.Minimap, UI.Tips (NoteDriveAsked), UI.Fold (Page, Apply), UI.Share (Sync), UI.Rider.Wrapped (Shown)
+--   UI.Coach, UI.Phone, UI.Minimap, UI.Tips (NoteDriveAsked), UI.Fold (Page, Apply), UI.Share (Sync), UI.Rider.Wrapped (Shown), UI.Driver.Demand (ridersLooking, run time)
 -- (design 2, N) Pages slide: goTo pushes the new Ride screen in from the right when it goes deeper (A.Push) and pops
 --   on the way back (A.PopPage), inside the Ride tab's body; a tab change swaps at once. A move ends at once
 --   (A.StopPage) when a fight starts, the window hides or folds, a tab is chosen or UI.HideOtherScreens runs; the
@@ -69,13 +69,11 @@ local PhoneMod = W.Mod("UI.Phone")
 local MinimapMod = W.Mod("UI.Minimap")
 local ENDED = KitMod.ENDED
 local N = KitMod.N
-local PHONE_H = KitMod.PHONE_H
 local PHONE_W = KitMod.PHONE_W
 local REFRESH_GAP = KitMod.REFRESH_GAP
 local S = KitMod.S
 local TOP_H = KitMod.TOP_H
 local HOME_H = KitMod.HOME_H
-local WIN_H = KitMod.WIN_H
 local WIN_W = KitMod.WIN_W
 local call = KitMod.call
 local clamp = KitMod.clamp
@@ -104,7 +102,7 @@ local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, s
 local function fitScale()
 	local h, w = N(UIParent:GetHeight()) or 0, N(UIParent:GetWidth()) or 0
 	local s = 2
-	if h > 0 then s = math.min(s, (h - 8) / PHONE_H) end
+	if h > 0 then s = math.min(s, (h - 8) / KitMod.PhoneH()) end
 	if w > 0 then s = math.min(s, (w - 8) / PHONE_W) end
 	return s
 end
@@ -529,7 +527,7 @@ local function syncBar(still)
 	local changed = ui.barHidden ~= hide
 	ui.barHidden = hide
 	local body = UI.GetTab("Ride")
-	if body then body:SetHeight(WIN_H - (hide and 0 or HEAD.bar)) end
+	if body then body:SetHeight(KitMod.WinH() - (hide and 0 or HEAD.bar)) end
 	if changed then UI.NotifyBarSync(hide) end
 	local from, to = ui.barP or 0, hide and 1 or 0
 	if still or from == to or not (ui.win and ui.win:IsVisible()) then
@@ -589,7 +587,7 @@ local function addTabNow(name, buildFn)
 	local body = CreateFrame("Frame", nil, ui.win)
 	-- (design 2, C) from the top of the screen down to the tab bar: as high as it always was
 	body:SetPoint("TOPLEFT", ui.win, "TOPLEFT", 0, 0)
-	body:SetSize(WIN_W, WIN_H - HEAD.bar)
+	body:SetSize(WIN_W, KitMod.WinH() - HEAD.bar)
 	Try(body, "SetClipsChildren", true)
 	body:Hide()
 	local tab = { name = name, body = body, button = tabButton(name) }
@@ -813,7 +811,7 @@ local function buildWindow()
 		pcall(T.RefreshText)
 		W.After(0.5, function() pcall(T.RefreshText) end)
 	end
-	win:SetSize(WIN_W, WIN_H)
+	win:SetSize(WIN_W, KitMod.WinH())
 	win:SetFrameStrata("HIGH")
 	Try(win, "SetToplevel", true)
 	win:SetClampedToScreen(true)
@@ -1043,6 +1041,26 @@ end
 -- Refreshing
 ---------------------------------------------------------------------------
 
+local function syncDriveTabMark()
+	if not ui.tabs then return end
+	local dm = W.Mod("UI.Driver.Demand")
+	local show = type(dm) == "table" and type(dm.ridersLooking) == "function" and call(dm.ridersLooking) ~= nil
+	for _, tab in ipairs(ui.tabs) do
+		if tab.name == "Drive" and tab.button then
+			local b = tab.button
+			if not b.mark and show then
+				local mark = CreateFrame("Frame", nil, b)
+				mark:SetSize(7, 7)
+				mark:SetPoint("TOPLEFT", b.glyph, "TOPRIGHT", 1, 1)
+				mark.dot = T.Circle(mark, 7, "gold", "OVERLAY")
+				mark.dot:SetAllPoints(mark)
+				b.mark = mark
+			end
+			if b.mark then setShown(b.mark, show) end
+		end
+	end
+end
+
 -- Refresh(): something changed; the window redraws within a quarter of a second.
 function UI.Refresh(soon)
 	ui.dirty = true
@@ -1053,6 +1071,7 @@ function UI.RefreshNow()
 	ui.dirty = false
 	ui.lastRefresh = now()
 	W.Safe("minimap", MinimapMod.refreshMinimap)
+	pcall(syncDriveTabMark)
 	local win = ui.win
 	if not (win and win:IsShown()) then return end
 	raise()
@@ -1300,6 +1319,20 @@ W.Listen("FOLD", function(unfolded)
 	ui.foldWas = unfolded
 	A.StopPage()
 end)
+W.Listen("RESIZE", function()
+	local win = ui.win
+	if not win then return end
+	win:SetHeight(KitMod.WinH())
+	for _, tab in ipairs(ui.tabs) do
+		if tab.body then
+			local hide = tab.name == "Ride" and ui.barHidden
+			tab.body:SetHeight(KitMod.WinH() - (hide and 0 or HEAD.bar))
+		end
+	end
+	if not KitMod.inCombat() then W.Safe("scale", applyScale) end
+	UI.Refresh(true)
+	UI.SyncSecure()
+end)
 W.Listen("NETWORK", function() UI.Refresh() end)
 W.Listen("PROVIDER", function() UI.Refresh() end)
 -- the splash ends at any click
@@ -1318,6 +1351,8 @@ W.OnLogin(function()
 	W.Safe("scale", UI.MigrateScale)
 	buildSecure()
 	buildWindow()
+	pcall(syncDriveTabMark)
+	if ui.win then ui.win:HookScript("OnShow", function() pcall(syncDriveTabMark) end) end
 	-- (round 12, item 8) the window has its size from login, not from its first open (the author's 4K
 	-- test read 1.00 before the first open, then saw 1.15)
 	if not KitMod.inCombat() then W.Safe("scale", applyScale) end
@@ -1332,6 +1367,7 @@ Mod.savePosition = savePosition
 Mod.screens = screens
 Mod.tabShown = tabShown
 Mod.syncTabs = syncTabs
+Mod.syncDriveTabMark = syncDriveTabMark
 
 -- (T243-2) The Drive button was left where it was in a fight (its slot moved or went; it cannot be moved, hidden or made mouse-free
 -- then, and it takes the clicks over its place), or is back: the window lifts itself above it and goes down again after. A window the

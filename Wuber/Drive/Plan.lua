@@ -138,6 +138,10 @@ local function whisper(c, kind)
 	return "/w " .. W.Tell(c.name) .. " " .. text
 end
 
+-- Minimum copper for the trade-ready chime when a customer has no quoted balance owed:
+-- 10s (1000c) ignores single-digit silver keystrokes (1s-9s) while typing a two-digit amount.
+local TRADE_SOUND_FLOOR = 1000
+
 -- The trade step: returns true when the plan is complete (accept, or waiting on them).
 local function tradeStep(plan)
 	local t = DR.trade
@@ -145,6 +149,13 @@ local function tradeStep(plan)
 	if not tc then return false end
 	local who = short(tc.name)
 	if t.ready and t.mine ~= 1 then
+		local owed = due(tc)
+		plan.acceptTrade = t
+		if owed > 0 then
+			plan.acceptMin = owed
+		else
+			plan.acceptMin = TRADE_SOUND_FLOOR
+		end
 		plan.color = "go"
 		plan.title = W.Lf("Accept %s from %s", money(t.money), who)
 		plan.say = W.Lf("accepts the trade: %s from %s", money(t.money), tc.name)

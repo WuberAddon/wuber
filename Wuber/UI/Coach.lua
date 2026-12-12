@@ -201,7 +201,7 @@ function UI.CoachStep(i)
 	-- inside the window: at the bottom when the target is in the top half, else at the top. (design 2) The tabs are
 	-- a bar at the bottom and the window's buttons (fold, cog, x) lie over the top: the bubble rests 8 above the tab
 	-- bar (the tabs stay free, and tip 4 points at one) or 8 under the buttons (tip 5 points at the cog)
-	local wt, wb = N(win:GetTop()) or 600, N(win:GetBottom()) or 0
+	local wt, wb = N(win:GetTop()) or KitMod.WinH(), N(win:GetBottom()) or 0
 	local _, ty = target:GetCenter()
 	ty = N(ty) or wt
 	b:ClearAllPoints()
@@ -329,7 +329,7 @@ end
 local function buildFrontDoor()
 	local b = CreateFrame("Frame", "WuberFrontDoorCard", ui.win)
 	b:SetFrameStrata(ui.strata or "HIGH")
-	b:SetSize(WIN_W, 600)
+	b:SetSize(WIN_W, KitMod.WinH())
 	local sh = T.Sheet(b, 210, "")
 	b.sheet = sh
 	sh.card.topPad = 24

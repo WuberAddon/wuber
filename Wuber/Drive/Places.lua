@@ -399,6 +399,41 @@ local function wordBefore(words, at)
 end
 local FROM = { from = true, frm = true, fron = true, ["in"] = true, at = true, leaving = true, outside = true, near = true }
 
+local function spanEnd(words, m)
+	local nw = 1
+	for _ in tostring(m.name or ""):gmatch(" ") do nw = nw + 1 end
+	if nw > 1 and m.at + nw - 1 <= #words then
+		local name = tostring(m.name or "")
+		local limit = allowed(#name)
+		local chunk = table.concat(words, " ", m.at, m.at + nw - 1)
+		if chunk == name or (limit > 0 and #chunk >= 4 and distance(chunk, name, limit) <= limit) then
+			return m.at + nw - 1
+		end
+	end
+	return m.at
+end
+
+-- Place start indices preceded by FROM, including coordinated places ("in org? or UC").
+local function markFromAt(words, mine, others)
+	local fromAt, fromEnd = {}, {}
+	local all = {}
+	for _, m in ipairs(mine) do all[#all + 1] = m end
+	for _, m in ipairs(others) do all[#all + 1] = m end
+	table.sort(all, function(a, b) return a.at < b.at end)
+	for _, m in ipairs(all) do
+		local prev = m.at - 1
+		if words[prev] == "the" then prev = prev - 1 end
+		local b = words[prev]
+		local isFrom = (b ~= nil and FROM[b] == true)
+			or ((b == "or" or b == "and") and prev > 1 and fromEnd[prev - 1] == true)
+		if isFrom then
+			fromAt[m.at] = true
+			fromEnd[spanEnd(words, m)] = true
+		end
+	end
+	return fromAt
+end
+
 -- Words that follow "to"/"2" and are no place: pronouns, verbs ("to pay"), groups, counts
 -- ("2 ppl"), fillers. Any other word there is a place, known or not ("summons to loch modan?").
 local NOT_PLACE = {}
@@ -652,6 +687,35 @@ Mod.ADVERT_PHRASES = ADVERT_PHRASES
 Mod.SELL = SELL
 Mod.SELLISH = SELLISH
 local JOINED = { "^lf(s?u?m+o?n?s?)$", "^wtb(s?u?m+o?n?s?)$" }
+local TRAIN_WORDS = { train = true, trainer = true, trainers = true, training = true }
+local TRAIN_VERB = { train = true, training = true, learn = true, learning = true }
+local TRAIN_PORTAL = { portal = true, portals = true, port = true, ports = true, teleport = true, tele = true }
+local SUMMON_WORDS = {
+	summon = true, summons = true, summoning = true, summoner = true, summonz = true, summonnig = true,
+	sumon = true, sumons = true, summ = true, summs = true, sum = true, sums = true, summy = true,
+	taxi = true, lfs = true,
+}
+local SUMMON_BUYER = { wtb = true, buying = true, paying = true }
+
+local function isTrainingAsk(words)
+	local train = false
+	for _, w in ipairs(words) do
+		if TRAIN_WORDS[w] then train = true end
+		if SUMMON_WORDS[w] or SUMMON_BUYER[w] or summonish(w) then return false end
+	end
+	return train
+end
+
+local function trainsPortal(words)
+	local hit = false
+	for i, w in ipairs(words) do
+		if SUMMON_WORDS[w] or summonish(w) then return false end
+		if i < #words and TRAIN_VERB[w] and (TRAIN_PORTAL[words[i + 1]] or topicish(words[i + 1])) then
+			hit = true
+		end
+	end
+	return hit
+end
 
 -- What a public chat line asks for: "match" (names my destination, or with several stations an open
 -- one a crew Warlock summons from), "elsewhere", "noplace", "unclear" (two places, listed only), or
@@ -673,7 +737,10 @@ function DR.PublicWant(text)
 	local o = DR.opts and DR.opts() or {}
 	for _, kw in ipairs(type(o.keywords) == "table" and o.keywords or {}) do
 		kw = tostring(kw):lower()
-		if #kw >= 3 and kw ~= "inv" and kw ~= "invite" and kw ~= "invites" then mineKw[kw] = true end
+		if #kw >= 3 and kw ~= "inv" and kw ~= "invite" and kw ~= "invites"
+			and not kw:find("^%d+$") and not DR.PlaceEntry(kw) then
+			mineKw[kw] = true
+		end
 	end
 	-- (AU24-03) "whisper"/"ready" are seller words only when the line does not ask to buy
 	local buyer = false
@@ -686,6 +753,7 @@ function DR.PublicWant(text)
 	end
 	local words = {}
 	for w in norm:gmatch("%S+") do words[#words + 1] = w end
+	if isTrainingAsk(words) then return nil end
 	for i, w in ipairs(words) do
 		if SELL[w] and not (buyer and SOFT_SELL[w]) then return nil end
 		local isPort = (w == "port" or w == "ports")
@@ -728,33 +796,37 @@ function DR.PublicWant(text)
 		end
 		others = kept
 	end
+	local fromAt = markFromAt(words, mine, others)
 	if #mine > 0 and #others > 0 then
-		local function marked(list, set)
+		local function marked(list, set, byAt)
 			for _, m in ipairs(list) do
+				if byAt and byAt[m.at] then return true end
 				local before = wordBefore(words, m.at)
 				if before and set[before] then return true end
 			end
 			return false
 		end
 		local mineTo, othersTo = marked(mine, TO), marked(others, TO)
-		local mineFrom, othersFrom = marked(mine, FROM), marked(others, FROM)
+		local mineFrom, othersFrom = marked(mine, FROM, fromAt), marked(others, FROM, fromAt)
 		if mineTo and not othersTo then return "match" end
 		if othersTo and not mineTo then return "elsewhere" end
+		if mineFrom and othersFrom then return "elsewhere" end
 		if mineFrom and not othersFrom then return "elsewhere" end
 		if othersFrom and not mineFrom then return "match" end
 		return "unclear"
 	end
 	if #mine > 0 then
 		-- only "to my place" counts: a line naming only my place after "from"/"in"/"at" is where they are
-		local function marked(set)
+		local function marked(set, byAt)
 			for _, m in ipairs(mine) do
+				if byAt and byAt[m.at] then return true end
 				local before = wordBefore(words, m.at)
 				if before and set[before] then return true end
 			end
 			return false
 		end
 		if marked(TO) then return "match" end
-		if marked(FROM) then return "elsewhere" end
+		if marked(FROM, fromAt) then return "elsewhere" end
 		-- "org to xanadu": a place nobody knows after "to" is where they go
 		if unknownTo(words, covered({ mine, others }), DR.DestNames(), notPlace) then return "elsewhere" end
 		return "match"
@@ -774,11 +846,13 @@ function DR.AskedPlaces(text)
 	local norm = DR.Norm((text:gsub(">+", " to ")))
 	local words = {}
 	for w in norm:gmatch("%S+") do words[#words + 1] = w end
+	if trainsPortal(words) then return {} end
 	local mine, others = DR.Mentions(words)
+	local fromAt = markFromAt(words, mine, others)
 	local out, dest = {}, DR.Dest and DR.Dest() or ""
 	local function add(m, name)
 		local before = wordBefore(words, m.at)
-		if before and FROM[before] then return end
+		if fromAt[m.at] or (before and FROM[before]) then return end
 		if type(name) == "string" and name ~= "" then out[#out + 1] = { name = name, to = before ~= nil and TO[before] == true } end
 	end
 	for _, m in ipairs(mine) do add(m, dest) end

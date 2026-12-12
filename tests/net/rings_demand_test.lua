@@ -96,6 +96,7 @@ test("rings demand: with the budget full a staged ring message leaves before ans
 	T.settle(w)
 	w:advance(365) -- (the first free minute after opening is not part of this)
 	local RB = d.W.Mod("Net.RingBudget")
+	RB.K.PER_MIN = 30
 	for i = 1, 30 do
 		local name = botName("Dummy", i)
 		w:addBot(name)

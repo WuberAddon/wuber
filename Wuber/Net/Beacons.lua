@@ -533,7 +533,7 @@ local function beaconArgs(b)
 	local x = b.x and math.floor(b.x * 1000 + 0.5) or nil
 	local y = b.y and math.floor(b.y * 1000 + 0.5) or nil
 	local t = { b.dest, b.mapID, x, y, b.price, b.service, b.state, b.team, b.seats, W.Faction(),
-		W.VERSION, b.badge, b.queue, chanFlag(), W.RealmHere(), b.unlisted and "0" or "1" }
+		W.WireVersion(), b.badge, b.queue, chanFlag(), W.RealmHere(), b.unlisted and "0" or "1" }
 	local tail = { b.summoner, (b.danger or 0) > 0 and (b.danger .. ":" .. (b.dangerSecs or 0)) or nil,
 		b.showPass and "1" or nil, (W.EmblemFlag and W.EmblemFlag()) or nil, b.avgSummon, b.rank }
 	local note = Mod.noteWire and Mod.noteWire() or nil
