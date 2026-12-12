@@ -18,7 +18,7 @@ local _, W = ...
 local Mod = W.Module("UI.Driver.Mini", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local call, dr, money, now = ScreensMod.call, ScreensMod.dr, ScreensMod.money, ScreensMod.now
-local para, safeScript, short = ScreensMod.para, ScreensMod.safeScript, ScreensMod.short
+local para, safeScript, setShown, short = ScreensMod.para, ScreensMod.safeScript, ScreensMod.setShown, ScreensMod.short
 local st, toast = ScreensMod.st, ScreensMod.toast
 local T = W.Theme
 local A = T.Animate
@@ -618,10 +618,10 @@ function D.UpdateMini()
 				f.goalBar:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -y)
 				y = y + gh + 4
 			elseif shown then
-				f.goalBar:SetShown(false)
+				setShown(f.goalBar, false)
 			end
 		else
-			f.goalBar:SetShown(false)
+			setShown(f.goalBar, false)
 		end
 	end
 	-- (round 31) as many rows as the button's place has room for (B.MiniRows; nil: four)
@@ -872,6 +872,7 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how)
 end)
 
 W.Listen("DRIVE_LOG", function()
+	if mini then mini.dirty = true end
 	local e = st.screens.earnings
 	if e and e.frame:IsShown() and e.update then call(e.update) end
 end)
@@ -1028,12 +1029,6 @@ W.Listen("SETTINGS", function(key)
 	end
 end)
 W.Listen("DRIVE_MODE", function()
-	if mini then
-		mini.dirty = true
-		if mini:IsShown() then W.Safe("drive mini", D.UpdateMini) end
-	end
-end)
-W.Listen("DRIVE_LOG", function()
 	if mini then
 		mini.dirty = true
 		if mini:IsShown() then W.Safe("drive mini", D.UpdateMini) end

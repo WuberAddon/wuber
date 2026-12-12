@@ -302,3 +302,89 @@ test("tonights_goal: goal survives /reload, new shift starts bar at 0 with same 
 
 	T.clean(w)
 end)
+
+test("tonights_goal: unfolded Earnings places goalRow in side pane, bottom-scrolled heatmap resize stays at max, and DRIVE_LOG marks mini dirty without synchronous Sorted crash", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Undercity" })
+	T.settle(w)
+	local W, DR, D = d.W, d.W.Drive, d.W.Driver
+
+	clearLog(d)
+	local nowSec = d.env.time()
+	-- Seed enough open minutes + rides on one weekday/hour so tapping that heatmap square has numbers
+	W.db.drive.log.open[#W.db.drive.log.open + 1] = string.format("%d,60", nowSec - 3600)
+	seedRide(d, nowSec - 1800, 30000, "HeatRider", false)
+	D.SetGoalCopper(50000)
+
+	W.SetAdvanced(true)
+	T.openDrive(d)
+	W.UI.ShowDrive("earnings")
+	w:advance(1)
+	local e = W.UI.drive.screens.earnings
+	e.range = "week"
+	e.update()
+	ok(e.goalRow and e.goalRow:IsShown(), "folded Advanced Earnings shows goalRow")
+	eq(e.goalRow:GetParent(), e.content, "folded Earnings parents goalRow to left content")
+	eq(math.floor(e.goalRow:GetWidth() + 0.5), 340, "folded Earnings sizes goalRow to INNER (340)")
+
+	-- Scroll folded Earnings to bottom, then simulate heatmap growing by +16 px (two-line tapped pill) and firing onResize
+	e.scroll:ScrollTo(e.scroll.max or 9999, true)
+	local beforeMax = e.scroll.max or 0
+	ok(beforeMax > 0, "folded Advanced Earnings scrolls")
+	eq(math.floor((e.scroll.max or 0) - (e.scroll.offset or 0) + 0.5), 0, "starts scrolled to bottom")
+	e.heat:SetHeight((e.heat:GetHeight() or 212) + 16)
+	local origPaintHm = D.PaintHeatmap
+	D.PaintHeatmap = function() return true end
+	e.heat.onResize()
+	D.PaintHeatmap = origPaintHm
+	ok((e.scroll.max or 0) > beforeMax, "growing heatmap increases scroll.max")
+	eq(math.floor((e.scroll.max or 0) - (e.scroll.offset or 0) + 0.5), 0, "bottom-scrolled Earnings stays at new scroll.max on heatmap resize")
+
+	-- Unfold Earnings: goalRow moves to side.content (324 wide), leaving left pane unshifted; folding back restores content (340)
+	d.wide = true
+	W.db.coach = true
+	W.UI.WindowWide(true)
+	w:advance(1)
+	e.update()
+	ok(e.side and e.goalRow:GetParent() == e.side.content, "unfolded Earnings parents goalRow to side.content")
+	eq(math.floor(e.goalRow:GetWidth() + 0.5), 324, "unfolded Earnings sizes goalRow to SIDE_W (324)")
+	W.UI.WindowWide(false)
+	w:advance(1)
+	e.update()
+	eq(e.goalRow:GetParent(), e.content, "folding Earnings back parents goalRow to left content")
+	eq(math.floor(e.goalRow:GetWidth() + 0.5), 340, "folding Earnings back restores INNER (340) width")
+
+	-- Floating mini console: DRIVE_LOG marks mini.dirty for next ticker pass without synchronous Sorted() crash inside DR.Oops
+	W.UI.ShowDrive("console")
+	T.goOnline(d)
+	W.UI.Dismiss(true)
+	w:advance(1)
+	DR.Button = DR.Button or {}
+	DR.Button.Floating = function() return true end
+	DR.Button.docked = nil
+	DR.button = DR.button or d.env.WuberDriveButton
+	T.H.state[DR.button].shown = true
+	D.SyncMini()
+	D.UpdateMini()
+	local mini = W.UI.drive.mini
+	ok(mini and mini:IsShown(), "mini console is shown while floating")
+	eq(plain(mini.goalBar.right:GetText()), "0g of 5g", "mini goalBar starts at 0g of 5g")
+
+	-- Insert two customers where the second lacks .order (as in v24/oopsbug_test.lua) and call DR.Oops
+	DR.customers["bob stone"] = { key = "bob stone", name = T.BOB, state = "invited", order = 1, auto = "whisper", autoMsg = "summon me pls" }
+	DR.customers["cal brown"] = { key = "cal brown", name = T.CAL, state = "invited", auto = "whisper", autoMsg = "summon Cal please" }
+	ok(DR.Oops(DR.customers["cal brown"]), "DR.Oops succeeds while mini is shown")
+	eq(W.lastError, nil, "DRIVE_LOG inside DR.Oops does not synchronously run Sorted() and set W.lastError")
+	eq(mini.dirty, true, "DRIVE_LOG marks mini.dirty = true")
+	DR.customers["bob stone"] = nil
+	DR.customers["cal brown"] = nil
+
+	-- Crew fare logged via DRIVE_LOG updates mini.goalBar on the next mini ticker tick
+	seedRide(d, d.env.time(), 20000, "CrewPaid", true)
+	W.Fire("DRIVE_LOG")
+	eq(mini.dirty, true, "DRIVE_LOG sets mini.dirty")
+	w:advance(0.5)
+	eq(plain(mini.goalBar.right:GetText()), "2g of 5g", "mini ticker repaints goalBar after DRIVE_LOG")
+
+	T.clean(w)
+end)
