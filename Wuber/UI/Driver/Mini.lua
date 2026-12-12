@@ -618,10 +618,10 @@ function D.UpdateMini()
 				f.goalBar:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -y)
 				y = y + gh + 4
 			elseif shown then
-				f.goalBar:Hide()
+				f.goalBar:SetShown(false)
 			end
 		else
-			f.goalBar:Hide()
+			f.goalBar:SetShown(false)
 		end
 	end
 	-- (round 31) as many rows as the button's place has room for (B.MiniRows; nil: four)

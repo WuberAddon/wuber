@@ -1384,7 +1384,7 @@ local function hideSell(v)
 	if v.comm then v.comm:Hide() end
 	if v.commHint then v.commHint:Hide() end
 	if v.pvp then v.pvp:Hide() end
-	if v.streakLine then v.streakLine:Hide() end if v.goalBar then v.goalBar:Hide() end
+	if v.streakLine then v.streakLine:Hide() end if v.goalBar then v.goalBar:SetShown(false) end
 	if v.praiseLine then v.praiseLine:Hide() end
 	if v.shiftLine then v.shiftLine:Hide() end
 	if v.pioneerRace then v.pioneerRace:Hide() end

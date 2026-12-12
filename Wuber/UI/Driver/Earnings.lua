@@ -917,7 +917,8 @@ D.screens.earnings = function(parent)
 	tr:SetHeight(44 + (N(sl.holder:GetHeight()) or 40) + 10)
 	s.target = sl
 	s.targetRow = tr
-	local goalRow = T.Card(c, INNER, 52, { colour = "card", radius = 14, shadow = false })
+	local GOAL_ROW_H = 52
+	local goalRow = T.Card(c, INNER, GOAL_ROW_H, { colour = "card", radius = 14, shadow = false })
 	goalRow.title = T.Text(goalRow, "body", "white", "LEFT", "bold")
 	goalRow.title:SetPoint("TOPLEFT", goalRow, "TOPLEFT", 14, -10)
 	goalRow.title:SetText(W.L["Tonight's goal"])
@@ -1124,10 +1125,10 @@ D.screens.earnings = function(parent)
 				if showGoal then
 					s.goalRow:ClearAllPoints()
 					s.goalRow:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -ly)
-					s.goalRow:Show()
-					ly = ly + (N(s.goalRow:GetHeight()) or 52) + 8
+					setShown(s.goalRow, true)
+					ly = ly + GOAL_ROW_H + 8
 				else
-					s.goalRow:Hide()
+					setShown(s.goalRow, false)
 				end
 				s.reset:ClearAllPoints()
 				s.reset:SetPoint("TOPRIGHT", c, "TOPRIGHT", -PAD - 2, -ly)
@@ -1152,10 +1153,10 @@ D.screens.earnings = function(parent)
 				if showGoal then
 					s.goalRow:ClearAllPoints()
 					s.goalRow:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-					s.goalRow:Show()
-					y = y + (N(s.goalRow:GetHeight()) or 52) + 8
+					setShown(s.goalRow, true)
+					y = y + GOAL_ROW_H + 8
 				else
-					s.goalRow:Hide()
+					setShown(s.goalRow, false)
 				end
 				s.reset:ClearAllPoints()
 				s.reset:SetPoint("TOPRIGHT", c, "TOPRIGHT", -PAD - 2, -y)
@@ -1179,10 +1180,10 @@ D.screens.earnings = function(parent)
 			if showGoal then
 				s.goalRow:ClearAllPoints()
 				s.goalRow:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-				s.goalRow:Show()
-				y = y + (N(s.goalRow:GetHeight()) or 52) + 12
+				setShown(s.goalRow, true)
+				y = y + GOAL_ROW_H + 12
 			else
-				s.goalRow:Hide()
+				setShown(s.goalRow, false)
 			end
 			y = D.PaintCut(s, c, y, true, true) -- (#174) a clicker's own share this shift (nothing for the captain)
 			y = paintThanks(s, c, y)

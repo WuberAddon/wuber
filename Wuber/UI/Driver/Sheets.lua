@@ -1040,7 +1040,7 @@ local function measureGoal(s)
 	if not g or type(D.ShiftGoalText) ~= "function" then return 0, nil end
 	local line, reached = D.ShiftGoalText(D.lastShift)
 	if not line then
-		g:Hide()
+		setShown(g, false)
 		return 0, nil
 	end
 	if T and T.SetFont then pcall(T.SetFont, g, "sub", reached and "bold" or "regular") end
@@ -1054,7 +1054,7 @@ local function placeGoal(s, b, underY, line)
 	if not (g and line) then return end
 	g:ClearAllPoints()
 	g:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(underY + 10))
-	g:Show()
+	setShown(g, true)
 end
 
 function D.PaintSplit(s, sh)
@@ -1108,7 +1108,7 @@ function D.PaintSplit(s, sh)
 		while n > 1 and need(n, true, goalH, rankH, helpedH) > room + 0.01 do n = n - 1 end
 		if goalH > 0 and need(n, true, goalH, rankH, helpedH) > room + 0.01 then
 			goalH, goalLine = 0, nil
-			if s.goal then s.goal:Hide() end
+			if s.goal then setShown(s.goal, false) end
 		end
 	end
 	s.compact = compact

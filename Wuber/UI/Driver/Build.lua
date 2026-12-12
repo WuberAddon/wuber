@@ -1683,7 +1683,7 @@ function D.BuildGoalBar(parent, width)
 	fill:SetPoint("LEFT", track, "LEFT", 0, 0)
 	fill:SetSize(6, 6)
 	fill.tex = T.PillFill(fill, "gold", 6, "ARTWORK", 1)
-	fill:Hide()
+	setShown(fill, false)
 	bar.fill = fill
 	bar.fraction = 0
 	bar.earnedCopper = 0
@@ -1692,19 +1692,19 @@ function D.BuildGoalBar(parent, width)
 		if self.right then return S(self.right:GetText()) or "" end
 		return ""
 	end)
-	bar:Hide()
+	setShown(bar, false)
 	return bar
 end
 
 function D.PaintGoalBar(bar, width)
 	if not bar then return false, 0 end
 	if RaidMode() or D.Role() ~= "driver" then
-		bar:Hide()
+		setShown(bar, false)
 		return false, 0
 	end
 	local st = D.ShiftGoalState()
 	if not st then
-		bar:Hide()
+		setShown(bar, false)
 		return false, 0
 	end
 	local w = N(width) or SLOT_W
@@ -1747,14 +1747,14 @@ function D.PaintGoalBar(bar, width)
 		pcall(T.Fit, bar.right)
 	end
 	if st.fraction <= 0 then
-		bar.fill:Hide()
+		setShown(bar.fill, false)
 	else
 		local fillW = math.max(6, math.min(w, math.floor(w * st.fraction + 0.5)))
 		bar.fill:SetWidth(fillW)
-		bar.fill:Show()
+		setShown(bar.fill, true)
 	end
 	bar:SetHeight(h)
-	bar:Show()
+	setShown(bar, true)
 	return true, h
 end
 
