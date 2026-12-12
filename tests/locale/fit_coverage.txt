@@ -255,6 +255,8 @@ drawn	Confirmed summons: %d
 drawn	Contrast
 drawn	Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out.
 drawn	Count a smaller payment as paid
+drawn	Coupon available
+drawn	Coupon redeemed
 drawn	Crew
 drawn	Crew messages: %d sent, %d refused, %d heard
 drawn	Crowns over heads (nameplates)
@@ -378,6 +380,7 @@ drawn	Invite riders who whisper me
 drawn	Invite to Wuber
 drawn	Invited %s
 drawn	Invites and groups
+drawn	Issue coupon
 drawn	It can take a while. That is normal.
 drawn	It reaches every Wuber on your realm.
 drawn	Just 10 more minutes
@@ -409,6 +412,7 @@ drawn	Make a report to copy. Nothing is sent.
 drawn	Map
 drawn	Map pins %s · minimap %s
 drawn	Mark as paid
+drawn	Marks this summon paid at no charge
 drawn	Me
 drawn	Messages
 drawn	Money and where you are
@@ -462,6 +466,7 @@ drawn	Nobody summons to %s right now
 drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
 drawn	None set
+drawn	Normal
 drawn	Not a rider (a helper)
 drawn	Not known
 drawn	Not now
@@ -477,6 +482,7 @@ drawn	Off
 drawn	Off: they're asked for the rest.
 drawn	Offer
 drawn	One Warlock casts. Two more click the portal.
+drawn	One complimentary future summon
 drawn	One fare today keeps your %d-day streak.
 drawn	One line in public chat, by the same click.
 drawn	One summon at no charge, up to %s, until %s.
@@ -555,6 +561,7 @@ drawn	Realm type
 drawn	Realm type: %s
 drawn	Realm type: not known. Please write it in your post.
 drawn	Receive your first tip from a rider.
+drawn	Redeem coupon
 drawn	Reduce motion
 drawn	Regulars: percent off
 drawn	Regulars: rides needed
@@ -665,6 +672,8 @@ drawn	Summons
 drawn	Take down
 drawn	Take off the list
 drawn	Taking turns
+drawn	Tall
+drawn	Taller lists show more rows.
 drawn	Tap Advertise above to post in chat.
 drawn	Tap a square for its numbers.
 drawn	Tell %s
@@ -783,6 +792,7 @@ drawn	Whoever clicks first
 drawn	Why can't I see anyone?
 drawn	Wide
 drawn	Wide pages
+drawn	Window height
 drawn	Window size
 drawn	World
 drawn	World Walker

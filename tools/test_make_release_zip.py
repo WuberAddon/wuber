@@ -266,6 +266,15 @@ class Licence(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("not the GNU GPL version 3", r.stderr)
 
+    def test_toc_with_the_test_build_marker_refuses(self):
+        r, _ = self.build(dict(ADDON, **{"Wuber.toc": TOC.replace("## Version: 1.2.3-dev\n", "## Version: 1.2.3-dev\n## X-Wuber-Test-Build: 1\n")}))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("test-build marker", r.stderr)
+
+    def test_toc_without_the_marker_builds(self):
+        r, _ = self.build(dict(ADDON))
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_toc_without_x_license_refuses(self):
         r, _ = self.build(dict(ADDON, **{"Wuber.toc": TOC.replace("## X-License: GPL-3.0-only\n", "")}))
         self.assertNotEqual(r.returncode, 0)

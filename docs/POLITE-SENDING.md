@@ -19,7 +19,9 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | An opening burst runs at most once per this many seconds. | `NETK.OPEN_BURST_GAP` | 120 | `Wuber/Net/Discovery.lua` |
 | A driver heard on the channel this recently (seconds) gets no whispered Q. | `NETK.CHANNEL_FRESH` | 90 | `Wuber/Net/Discovery.lua` |
 | After "No player named", no Q to that player for this many seconds. | `NETK.OFFLINE_FOR` | 300 | `Wuber/Net/Discovery.lua` |
-| ... for a founder, this many seconds (a founder is often not logged in). | `NETK.OFFLINE_FOUNDER` | 1800 | `Wuber/Net/Discovery.lua` |
+| ... for a founder, this many seconds (a founder is often not logged in); also for any player whose name bounces a second time in a row. | `NETK.OFFLINE_FOUNDER` | 1800 | `Wuber/Net/Discovery.lua` |
+| ... from the third bounce in a row on (a founder: the second), this many seconds. While it runs, no Q, K, D, X, list, "booked" note or bounty is whispered to that player; a ride's own messages still go. Any whisper from that player ends it. | `NETK.OFFLINE_AGAIN` | 3600 | `Wuber/Net/Discovery.lua` |
+| A driver heard only by whisper is asked one Q this many seconds before her row would lapse (inside the cap below), if the window is open, she is a favourite or at a watched place, or this is a founder's client. | `NETK.KEEP_ASK` | 90 | `Wuber/Net/Discovery.lua` |
 | At most this many known drivers are asked (when the Wuber Helper list is loaded, its drivers join the pool 40 at a time, newest first, and any that answered or backed off make room for the next). | `NETK.KNOWN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
 | At most this many starter-list seeds are kept in KnownDrivers. | `NETK.SEEDS_KNOWN` | 8 | `Wuber/Net/Discovery.lua` |
 | At most this many starter-list seeds are asked in one whisper round. | `NETK.SEEDS_PER_ROUND` | 2 | `Wuber/Net/Discovery.lua` |
@@ -153,7 +155,9 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | Messages a second after that. | `NETK.RATE` | 1 | `Wuber/Net/Base.lua` |
 | At most this many messages wait in the queue. | `NETK.MAX_QUEUE` | 40 | `Wuber/Net/Base.lua` |
 | A message is at most this many bytes. | `NETK.MAX_BYTES` | 255 | `Wuber/Net/Base.lua` |
-| At most this many whisper-fallback messages (D, X, Q, K) wait. | `NETK.MAX_LOW` | 12 | `Wuber/Net/Transport.lua` |
+| At most this many whisper-fallback messages (D, X, Q, K) wait. A K waits behind the others; when the line is full a new K is dropped, and anything else takes the place of the newest waiting K. | `NETK.MAX_LOW` | 12 | `Wuber/Net/Transport.lua` |
+| The same D, X or K is not whispered to the same player twice within this many seconds. | `NETK.SAME_QUIET` | 15 | `Wuber/Net/Transport.lua` |
+| After this many channel sends in a row are refused with "not in that channel", the channel is left and joined again (after the game's own channels, as at login); a second try waits 60 s, then 300 s, then 900 s, until a channel send is accepted. | `NETK.LOST_AFTER` | 2 | `Wuber/Net/Base.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
-Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 92 limits.
+Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 96 limits.

@@ -3,12 +3,12 @@
 --   small helpers split out of UI.Settings.Panel (a pure move, no change in what anything does).
 -- API: UI.HELP_TITLE, UI.HELP, UI.HELP_FOOTER (the text of the Help page)
 -- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.creditsInfo, Mod.layoutCredits, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
---   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen, buildOptionsPage
+--   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen, Mod.winHeightRow, Mod.syncWinHeight, buildOptionsPage
 -- Pages (design 2, N): st.pages is one frame the size of the window that cuts its children off; Settings, Help and
 --   a section are pushed into it (A.Push) and popped (A.PopPage). In combat the swap is at once (opts.secure).
 -- Options page: at login one plain frame "WuberOptionsPage" goes into the game's Options > AddOns list when the client
 --   has such a list; its button opens Wuber's own settings. Mod.optionsFrame() returns the page (nil without a list).
--- Uses: UI.Settings.Rows
+-- Uses: UI.Settings.Rows, UI.Kit
 -- Later: UI.Settings.Panel (UI.OpenSettings is called through UI at run time), UI.Fold (IsUnfolded)
 -- Events: listens OnLogin (the options page); fires (none)
 -- Standalone: no
@@ -16,8 +16,9 @@
 -- From: UI.Settings.Panel (Wuber 2.4.2)
 --
 local _, W = ...
-local Mod = W.Module("UI.Settings.Pages", { "UI.Settings.Rows" })
+local Mod = W.Module("UI.Settings.Pages", { "UI.Settings.Rows", "UI.Kit" })
 local RowsMod = W.Mod("UI.Settings.Rows")
+local KitMod = W.Mod("UI.Kit")
 local N = RowsMod.N
 local PAD = RowsMod.PAD
 local INNER = RowsMod.INNER
@@ -132,6 +133,30 @@ function Mod.realmTypeRow(parent, y)
 	return y
 end
 
+function Mod.syncWinHeight()
+	local seg = st.controls.winHeight
+	if not seg then return end
+	local v = db().winHeight == "tall" and "tall" or "normal"
+	if seg.value ~= v and seg.SetValue then seg:SetValue(v, true) end
+end
+
+function Mod.winHeightRow(parent, y)
+	local tip = W.L["Tall makes the window taller so lists show more rows, within your screen height."]
+	local hr
+	hr, y = RowsMod.row(parent, y, W.L["Window height"], W.L["Taller lists show more rows."], tip, 84)
+	local cur = db().winHeight == "tall" and "tall" or "normal"
+	local seg = RowsMod.segmented(hr, {
+		{ value = "normal", label = W.L["Normal"], tip = tip },
+		{ value = "tall", label = W.L["Tall"], tip = tip },
+	}, cur, function(v)
+		db().winHeight = v == "tall" and "tall" or "normal"
+		W.Fire("SETTINGS", "winHeight")
+	end, INNER - 28, 30, { byLabel = false })
+	seg:SetPoint("BOTTOMLEFT", hr, "BOTTOMLEFT", 16, 12)
+	st.controls.winHeight = seg
+	return y
+end
+
 -- (language rounds) a title that needs more than two lines beside the window's buttons ("Cómo encuentra Wuber a los
 -- conductores" was cut at "Cómo encuentra Wu...") takes the lines it needs from the top of the page, and the cards start
 -- under it. Two lines or fewer stay centred on the back arrow and the cards at WIDE.clipTop. WIDE: Panel's sizes.
@@ -180,7 +205,7 @@ function Mod.helpTitle(w, WIDE)
 	help.titleLines = lines
 	if top ~= WIDE.clipTop then
 		clip:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -top)
-		if help.wide then clip:SetHeight(WIDE.paneH - top - WIDE.clipBottom) end
+		if help.wide then clip:SetHeight((WIDE.paneH or KitMod.BodyH()) - top - WIDE.clipBottom) end
 	end
 	help.clipTop = top
 end

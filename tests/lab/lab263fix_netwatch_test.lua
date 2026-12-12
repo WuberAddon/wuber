@@ -108,11 +108,16 @@ test("lab 263fix netwatch: 60s ticker logs only on flag change and LeaveChannelB
 	w:advance(65)
 	eq(#lines(c, "chan", "WuberNet index=6 off=false"), 1, "changed flag writes one line within a minute")
 
+	-- (the NOT_ALLOWED_IN_CHANNEL above makes Wuber itself leave and join WuberNet again, Net.Base joinRefused: that
+	-- leave of OUR channel is logged by the hook, so only the lines added from here on are the other channel's)
+	eq(#lines(c, "chan", "WuberNet rejoin: left, off-before=true why=refused"), 1, "Wuber's own repair of the refused join is logged, once, with why")
+	eq(#lines(c, "chan", "rejoin: left"), 1, "one rejoin line for that repair") -- (2.6.5: the refused-sends repair shares it, no second line)
+	local leftBefore = #lines(c, "chan", "rejoin: left")
 	c.env.LeaveChannelByName("General")
-	eq(#lines(c, "chan", "rejoin: left"), 0, "LeaveChannelByName of other channel writes nothing")
+	eq(#lines(c, "chan", "rejoin: left"), leftBefore, "LeaveChannelByName of other channel writes nothing")
 
 	c.env.LeaveChannelByName("WuberNet")
-	eq(#lines(c, "chan", "WuberNet rejoin: left, off-before=false"), 1, "LeaveChannelByName of WuberNet writes rejoin: left")
+	eq(#lines(c, "chan", "WuberNet rejoin: left, off-before=false why=other"), 1, "LeaveChannelByName of WuberNet writes rejoin: left")
 	w:advance(16)
 	eq(#lines(c, "chan", "rejoin: off-before=false off-now=false"), 1, "15s later writes off-before/off-now line")
 	done()

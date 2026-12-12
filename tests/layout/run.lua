@@ -69,6 +69,10 @@ end
 local function sizes(c, cfg)
 	local W = c.W
 	W.db.scale = cfg.scale
+	if cfg.winH then
+		local K = W.Mod and W.Mod("UI.Kit")
+		if K and type(K.SetWinH) == "function" then pcall(K.SetWinH, cfg.winH) end
+	end
 	local DR = W.Drive
 	if DR and type(DR.SetScale) == "function" then pcall(DR.SetScale, cfg.scale) end
 	if W.UI and type(W.UI.ApplyScale) == "function" then pcall(W.UI.ApplyScale) end

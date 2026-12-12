@@ -4,7 +4,7 @@
 -- API: W.Drive, W.Driver, D.screens, UI.drive
 -- Internals: Char, INNER, PAD, Pool, Screen, WIDTH, call, dr, inCombat, money, nameOf, now, opts, para,
 --   safeScript, setShown, short, st, toast
--- Uses: (none)
+-- Uses: UI.Kit
 -- Later: (none)
 -- Events: (none)
 -- Standalone: no
@@ -26,7 +26,8 @@
 -- UI.DriveWantsClick()       the big button has a click for you
 
 local _, W = ...
-local Mod = W.Module("UI.Driver.Screens", {})
+local Mod = W.Module("UI.Driver.Screens", { "UI.Kit" })
+local KitMod = W.Mod("UI.Kit")
 local T = W.Theme
 local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end -- n wrapped lines, spacing between them
 local A = T.Animate
@@ -42,7 +43,7 @@ D.screens = D.screens or {}
 local K = D.kit or {}
 local WIDTH, PAD = 360, 10
 local INNER = WIDTH - PAD * 2
-local TOP_H = 56
+local TOP_H = KitMod.TOP_H
 local SLICE_CAP = 126 -- (2.3) UI.Kit's 3-slice caps (window units)
 
 local S, N = W.Str, W.Num
@@ -107,7 +108,7 @@ local function Screen(parent, title, bottom, opts)
 	f.wuberNoTip = true -- the screen blocks clicks to the console under it; its parts have tips
 	f.bg = T.Tex(f, "winbg", "BACKGROUND")
 	f.bg:SetAllPoints(f)
-	f.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / 600) * (840 / 1024))
+	f.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024))
 	-- (2.3) unfolded, the left pane's screen has no right edge (nothing reads as a divider): the
 	-- window's left cap and its stretched middle, as UI.Kit's 3-slice draws them (s.Wide)
 	f.bgMid = T.Tex(f, "winbg", "BACKGROUND")
@@ -125,7 +126,7 @@ local function Screen(parent, title, bottom, opts)
 		on = on == true
 		if s.bgWide == on then return end
 		s.bgWide = on
-		local k, v0, v1 = (504 / 512) / WIDTH, 0, (1 - TOP_H / 600) * (840 / 1024)
+		local k, v0, v1 = (504 / 512) / WIDTH, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024)
 		f.bg:ClearAllPoints()
 		if on then
 			f.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)

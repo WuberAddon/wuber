@@ -4396,10 +4396,23 @@ L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; p
 L["No unsure requests recorded yet."] = "Неясных запросов пока не записано."
 L["Requests Wuber was unsure about"] = "Запросы, в которых Wuber не уверен"
 L["Type /wuber improve clear to empty this list."] = "Введите /wuber improve clear, чтобы очистить этот список."
--- UI/WhatsNew.lua (2.6.5)
-L["Drivers can set a gold goal for tonight on Earnings, track it on the console bar, and hear a sound when payment is ready."] = "Водители могут задать цель по золоту на вечер в разделе Заработок, следить за полосой на консоли и слышать звук, когда оплата готова."
-L["Warlocks who are not driving see when riders wait with no open driver, and Warlocks with a full crew get pinned-wish notes."] = "Чернокнижники вне смены видят, когда пассажиры ждут без открытого водителя, а чернокнижники с полной командой получают заметки о желаниях."
-L["Block or unblock from Customers, search the Blocked list, copy unsure chat lines with /wuber improve, plus six fixes."] = "Блокируйте и разблокируйте из раздела Клиенты, ищите в списке Заблокированные, копируйте спорные строки чата через /wuber improve, плюс шесть исправлений."
+-- Drive/Raincheck.lua & UI/Driver/Customers.lua & UI/Driver/Rows.lua (2.6.5 step 09h-a: Ride coupons; translated in 09ht)
+L["Coupon available"] = "Купон доступен"
+L["Coupon redeemed"] = "Купон погашен"
+L["Issue coupon"] = "Выдать купон"
+L["Marks this summon paid at no charge"] = "Отмечает этот призыв оплаченным без платы"
+L["One complimentary future summon"] = "Один будущий призыв без оплаты"
+L["Redeem coupon"] = "Погасить купон"
+L["Saved on this account for your Warlocks. Never sent to other players."] = "Хранится на этой учётной записи для ваших чернокнижников. Никогда не отправляется другим игрокам."
+-- UI/Window.lua & UI/Settings/Pages.lua & UI/Settings/Find.lua (2.6.5 step 09h-3: Tall window; translated in 09ht)
+L["Normal"] = "Обычная"
+L["Not enough room for Tall."] = "Недостаточно места для высокой."
+L["Size %d%% · tall"] = "Размер %d%% · высокая"
+L["Tall"] = "Высокая"
+L["Tall makes the window taller so lists show more rows, within your screen height."] = "Высокое окно вмещает больше строк в списках в пределах высоты экрана."
+L["Taller lists show more rows."] = "В высоком окне списки показывают больше строк."
+L["Window height"] = "Высота окна"
+L["Window height changes after combat"] = "Высота окна изменится после боя"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

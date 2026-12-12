@@ -209,8 +209,9 @@ test("mutation b5 ui rider home: empty watch and bountyGo pills anchor cleanly a
 	eq(lrel, s.empty.watch.icon, "watch label anchored to watch icon after ClearAllPoints")
 	s.empty.watch:SetMode(true)
 	local pt, rel, relPt, x = s.empty.bountyGo.icon:GetPoint(1)
-	eq(pt, "LEFT", "bountyGo icon anchored LEFT")
-	eq(x, 18, "bountyGo icon offset 18")
+	eq(pt, "RIGHT", "bountyGo coin anchored by its right side")
+	eq(rel, s.empty.bountyGo.label, "bountyGo coin stands by its words")
+	ok(x < 0, "bountyGo coin left of the words' centre")
 	s.empty.bountyGo.place = "Winterspring"
 	local body = hoverBody(c, s.empty.bountyGo)
 	ok(type(body) == "string" and body:find("30 minutes", 1, true) ~= nil, "bountyGo tooltip mentions 30 minutes")

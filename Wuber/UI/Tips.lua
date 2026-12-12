@@ -263,7 +263,7 @@ local function buildCard()
 	if not ui.win then return nil end
 	local c = CreateFrame("Frame", "WuberTipCard", ui.win)
 	c:SetFrameStrata(ui.strata or "HIGH")
-	c:SetSize(WIN_W, 600)
+	c:SetSize(WIN_W, KitMod.WinH())
 	local sh = T.Sheet(c, cardH, "")
 	c.sheet = sh
 	local cd = sh.card

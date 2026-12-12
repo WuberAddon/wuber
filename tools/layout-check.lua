@@ -224,6 +224,8 @@ do
 			if opt.textRule == "measured" then opt.textRule = nil end
 		elseif a == "--collect-labels" then opt.labelsOut = args[i + 1] i = i + 1
 		elseif a == "--probe" then opt.probe = (args[i + 1] or ""):gsub("\\", "/") i = i + 1
+		elseif a == "--win-h" then opt.winH = tonumber(args[i + 1]) i = i + 1
+			if not opt.winH or opt.winH < 600 then die("--win-h <N> (>= 600)") end
 		elseif a == "--child" then opt.child = args[i + 1] i = i + 1
 		elseif a == "--jobs" then opt.jobs = tonumber(args[i + 1]) i = i + 1
 		elseif a == "--wuber" then opt.wuber = args[i + 1] i = i + 1
@@ -300,6 +302,7 @@ end
 
 local function runChild(cfgText)
 	local cfg = parseConfig(cfgText)
+	if opt.winH then cfg.winH = opt.winH end
 	arg = { [0] = root .. "/tests/run.lua" }
 	local H = require("harness")
 	if opt.wuber then H.ADDONS.Wuber = opt.wuber:gsub("\\", "/") end
@@ -445,6 +448,7 @@ local function childCmd(cfg)
 	if opt.labelsOut then parts[#parts + 1] = "--collect-labels" parts[#parts + 1] = "1" end
 	if opt.textRule then parts[#parts + 1] = "--text-rule" parts[#parts + 1] = opt.textRule end
 	if opt.probe then parts[#parts + 1] = "--probe" parts[#parts + 1] = q(opt.probe) end
+	if opt.winH then parts[#parts + 1] = "--win-h" parts[#parts + 1] = tostring(opt.winH) end
 	return table.concat(parts, " ") .. " 2>&1"
 end
 

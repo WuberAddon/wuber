@@ -2255,7 +2255,7 @@ local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider
 for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_test", "core/runtime_cache_test", "core/places_dest_test",
 	"net/many_clients_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
-	"net/portal_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/reload_rides_test",
+	"net/portal_test", "net/test_build_quiet_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/channel_join_265_test", "net/reload_rides_test",
 	"net/rings_switch_test", -- rings build: the switch, the hook guard, off = unchanged
 	"net/rings_outbox_test", -- rings build: placeholder, filled by its part
 	"net/rings_inbox_test", -- rings build: placeholder, filled by its part
@@ -2274,6 +2274,11 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/rings_c_mixed_test", -- rings: 2.6.4 (eef37d4) and newer clients find each other
 	"net/rings_c_trust_test", -- rings: 2.6.5 timing (second-opinion drop, self-check, no pulled rows to riders, wire format)
 	"net/rings_c_review_test", -- rings: a home that dropped my subscription (2.6.4 keeps it 150 s), second opinion and self-check rows
+	"net/rings_265_ring64_test", -- rings: 2.6.5 ring limit 64, a second opinion judged on what the second driver can know
+	"net/driver_outbox_265_test", -- 2.6.5: a busy driver's outbox (answers first, Ks last, flight prices not re-offered, drops counted by kind)
+	"net/channel_recover_265_test", -- 2.6.5: sends refused with "not in that channel" -> leave and join again, with a back-off
+	"net/bounce_265_test", -- 2.6.5: a bounced name is left alone (longer each time); a whisper-heard driver is asked once before her row lapses
+	"net/rings_265_packed_test", "net/rings_265_codes_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
 	"round8_e",
 	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/next_stop_card_test", "ui/commands_test",

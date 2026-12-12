@@ -18,6 +18,9 @@ Check and helper tools for working on Wuber. Run them from the repository root o
   layout, scrub or Python test log in about 10 lines: counts, the failing tests grouped by first error, the result lines.
   Exit 1 when it found a failure. Tests: `python tools/test_log_digest.py`.
 
+## Test installs
+- `python tools/test-build.py install --worktree <checkout>`: the one way to put a test build into the game for an in-game look. It copies `Wuber/` with ONE extra toc line, `## X-Wuber-Test-Build: 1` (`mark`/`unmark`/`check` do the line alone), which makes the build say "a.b.c-dev" on the wire so players on an older Wuber are not told a newer one is out (W.VERSION stays the plain number). The published zip never has the line: `make_release_zip.py` refuses it. Refuses while Wow.exe runs; the old folder is moved to `_to_delete`, never deleted.
+
 ## Checks
 One-line index of the helper scripts here (the full list with their flags is in each file's header).
 

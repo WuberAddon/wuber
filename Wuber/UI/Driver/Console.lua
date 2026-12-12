@@ -11,7 +11,7 @@
 --   "console" pops it (A.PopPage), inside the Drive tab's body; D.pageMoving is true while one travels (D.Slot then
 --   gives no slot) and the dock and the overlays are laid when it ends; in combat the swap is at once.
 -- Internals: (none)
--- Uses: UI.Driver.State, UI.Driver.Build, UI.Driver.Draw
+-- Uses: UI.Kit, UI.Driver.State, UI.Driver.Build, UI.Driver.Draw
 -- Later: UI.Driver.Earnings (D.BuildHeatmap, D.PaintHeatmap, D.TopWindow), UI.Driver.Demand (List, D.DemandCard), run time
 -- Events: listens Listen (loop: DRIVE, DRIVE_CREW, DRIVE_LOG, DRIVE_PAID, DRIVE_RANK, SETTINGS, PROVIDER,
 --   COMMUNITY, ADVERT, REQUESTS), On GROUP_ROSTER_UPDATE, On PLAYER_REGEN_DISABLED, On
@@ -22,7 +22,8 @@
 -- From: Driver.lua 2455-2724 (Wuber 2.2.1)
 --
 local _, W = ...
-local Mod = W.Module("UI.Driver.Console", { "UI.Driver.State", "UI.Driver.Build", "UI.Driver.Draw" })
+local Mod = W.Module("UI.Driver.Console", { "UI.Kit", "UI.Driver.State", "UI.Driver.Build", "UI.Driver.Draw" })
+local KitMod = W.Mod("UI.Kit")
 local StateMod = W.Mod("UI.Driver.State")
 local BuildMod = W.Mod("UI.Driver.Build")
 local DrawMod = W.Mod("UI.Driver.Draw")
@@ -675,7 +676,7 @@ local function registerFold()
 			build = function(holder)
 				local f = CreateFrame("Frame", nil, holder)
 				f:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -head)
-				f:SetSize(N(holder:GetWidth()) or 360, (N(holder:GetHeight()) or 544) - head)
+				f:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
 				inner[holder] = f
 				if spec.build then spec.build(f) end
 			end,
@@ -790,7 +791,7 @@ function D.Toggle()
 	local f = D.window
 	if not f then
 		f = CreateFrame("Frame", "WuberDriveFrame", UIParent)
-		f:SetSize(360, 600)
+		f:SetSize(KitMod.WIN_W, KitMod.WinH())
 		f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 		f:SetFrameStrata("DIALOG")
 		f:SetMovable(true)
@@ -829,6 +830,19 @@ AddTab()
 for _, ev in ipairs({ "DRIVE", "DRIVE_CREW", "DRIVE_LOG", "DRIVE_PAID", "DRIVE_RANK", "SETTINGS", "PROVIDER", "COMMUNITY", "ADVERT", "REQUESTS" }) do
 	W.Listen(ev, function() D.Refresh() end)
 end
+W.Listen("RESIZE", function()
+	if D.window then D.window:SetHeight(KitMod.WinH()) end
+	if ui then
+		if ui.console and ui.console.scroll and ui.console.scroll.Refit then ui.console.scroll:Refit() end
+		if ui.subs then
+			for _, sub in pairs(ui.subs) do
+				if sub and sub.scroll and sub.scroll.Refit then sub.scroll:Refit() end
+				if sub and sub.side and sub.side.scroll and sub.side.scroll.Refit then sub.side.scroll:Refit() end
+			end
+		end
+	end
+	D.Refresh(true)
+end)
 W.On("GROUP_ROSTER_UPDATE", function() D.Refresh() end)
 W.On("PLAYER_REGEN_DISABLED", function() D.Refresh(true) end)
 W.On("PLAYER_REGEN_ENABLED", function()

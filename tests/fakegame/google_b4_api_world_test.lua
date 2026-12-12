@@ -12,7 +12,7 @@ local VALID_EVIDENCE = {
 
 test("b4 api world: ledger schema, honest evidence, and fake-game conformance", function()
 	local rows = assert(dofile(LEDGER_PATH))
-	ok(type(rows) == "table" and #rows == 100, "ledger has 100 rows")
+	ok(type(rows) == "table" and #rows == 101, "ledger has 101 rows")
 
 	local seen = {}
 	for i, row in ipairs(rows) do
@@ -78,10 +78,12 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 	eq(type(f.SetMouseMotionEnabled), "function", ":SetMouseMotionEnabled exists")
 	eq(f:SetMouseMotionEnabled(false), nil, ":SetMouseMotionEnabled returns nil")
 
-	-- 2. C_* Namespace calls (35)
+	-- 2. C_* Namespace calls (36)
 	eq(type(e.C_AddOns.DisableAddOn), "function", "C_AddOns.DisableAddOn exists")
 	eq(e.C_AddOns.GetAddOnInfo, nil, "C_AddOns.GetAddOnInfo is nil (not modelled)")
 	eq(e.C_AddOns.GetNumAddOns, nil, "C_AddOns.GetNumAddOns is nil (not modelled)")
+	eq(e.C_AddOns.GetAddOnMetadata("Wuber", "Version"), "1.0.0", "C_AddOns.GetAddOnMetadata reads a toc field")
+	eq(e.C_AddOns.GetAddOnMetadata("Wuber", "X-Wuber-Test-Build"), nil, "C_AddOns.GetAddOnMetadata: no test marker unless marked")
 	eq(type(e.C_AddOns.IsAddOnLoaded), "function", "C_AddOns.IsAddOnLoaded exists")
 	local loaded, finished = e.C_AddOns.IsAddOnLoaded("Wuber")
 	eq(loaded, true, "C_AddOns.IsAddOnLoaded Wuber loaded")

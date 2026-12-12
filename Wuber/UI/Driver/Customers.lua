@@ -19,9 +19,10 @@
 -- Uses: UI.Driver.Screens
 -- Later: UI.Driver.Console (D.SidePane, D.WideLayout's D.wide, run time); the "Mail seen" line on a row's
 --   tooltip and under a customer's name is Drive.Mail's (DR.MailNote, through the customer book)
--- Events: (none: UI.Driver.Sheets' row menu calls D.CustomerMenu / D.CustomerPick, UI.Driver.Rows calls
---   D.CustomerTip / D.PaintMarks, UI.Driver.Crew's member cards call D.CrewOwnMark; the data is
---   Drive.Book's; the menu's "Get Wuber" pick is UI.Driver.Rows' D.ToggleGetApp, as the row's pill)
+-- Events: listens Listen COUPON (Drive.Raincheck: quiet coupon toast); UI.Driver.Sheets' row menu calls
+--   D.CustomerMenu / D.CustomerPick, UI.Driver.Rows calls D.CustomerTip / D.PaintMarks, UI.Driver.Crew's
+--   member cards call D.CrewOwnMark; the data is Drive.Book's & Drive.Raincheck's; the menu's "Get Wuber"
+--   pick is UI.Driver.Rows' D.ToggleGetApp, as the row's pill
 -- Standalone: no
 -- Test: tests/ui/driver/customers_test.lua
 -- From: new in Wuber 2.3.0 round 9 (FIXROUND-2.3.0 items 1 and 3)
@@ -74,6 +75,150 @@ local function giftOf(name)
 	local rec = entry(name)
 	return rec and N(rec.gift) or nil
 end
+
+---------------------------------------------------------------------------
+-- (#766) Ride Coupons: helpers & quiet toast listener
+---------------------------------------------------------------------------
+
+local liveCustomer
+
+local CP = {}
+
+function CP.tipBody()
+	return W.L["Saved on this account for your Warlocks. Never sent to other players."] -- T.Tip body
+end
+
+function CP.decide(name, surface, c)
+	if not S(name) or type(DR.CouponDecide) ~= "function" then return nil end
+	local rec = dr("CouponEntry", name)
+	local isC = type(c) == "table"
+	return dr("CouponDecide", rec, {
+		surface = surface,
+		service = isC and "summon" or nil,
+		reqId = isC and dr("CouponReqId", c) or nil,
+		raid = isC and dr("RaidMode") == true or false,
+		helper = isC and S(c.helperOf) ~= nil or false,
+	})
+end
+
+function CP.issue(name, c)
+	if not S(name) then return false end
+	local skipReq = type(c) == "table" and dr("CouponReqId", c) or nil
+	if dr("IssueCoupon", name, skipReq) ~= true then return false end
+	toast(short(name) .. " · " .. W.L["Coupon available"], "info")
+	return true
+end
+
+function CP.redeem(name, c)
+	if not S(name) then return false end
+	local isC = type(c) == "table"
+	local svc = isC and "summon" or "manual"
+	local reqId = isC and dr("CouponReqId", c) or nil
+	if dr("RedeemCoupon", name, svc, reqId) ~= true then return false end
+	if isC then
+		c.price = 0
+		c.coupon = "redeemed"
+	end
+	return true
+end
+
+function CP.cancel(name)
+	if not S(name) then return false end
+	return dr("CancelCoupon", name) == true
+end
+
+function CP.buildBlock(host, parent, w, pillH, onChanged)
+	local cancelW = 116
+	local redeemW = w - cancelW - 8
+	host.couponIssue = T.Pill(parent, W.L["Issue coupon"], "dark", w, pillH)
+	T.Tip(host.couponIssue, W.L["Issue coupon"], function()
+		return W.L["One complimentary future summon"] .. "\n\n" .. CP.tipBody()
+	end)
+	safeScript(host.couponIssue, "OnClick", function()
+		if host.name and CP.issue(host.name, liveCustomer(host.name)) then onChanged() end
+	end)
+	host.couponTag = T.Text(parent, "caption", "teal", "LEFT", "medium")
+	host.couponTag:SetWidth(w)
+	host.couponTag:SetText(W.L["Coupon available"])
+	host.couponRedeem = T.Pill(parent, W.L["Redeem coupon"], "dark", redeemW, pillH)
+	T.Tip(host.couponRedeem, W.L["Redeem coupon"], function()
+		return W.L["Marks this summon paid at no charge"] .. "\n\n" .. CP.tipBody()
+	end)
+	safeScript(host.couponRedeem, "OnClick", function()
+		if host.name and CP.redeem(host.name, liveCustomer(host.name)) then onChanged() end
+	end)
+	host.couponCancel = T.Pill(parent, W.L["Cancel"], "dark", cancelW, pillH)
+	T.Tip(host.couponCancel, W.L["Cancel"], CP.tipBody)
+	safeScript(host.couponCancel, "OnClick", function()
+		if host.name and CP.cancel(host.name) then onChanged() end
+	end)
+end
+
+function CP.paintBlock(host, parent, name, x, y, pillH)
+	local k = (S(name) and name ~= "?") and W.Key(name) or nil
+	local d = (k and k ~= W.myKey) and CP.decide(name, "customer") or nil
+	if type(d) ~= "table" or not d.action then
+		setShown(host.couponIssue, false)
+		setShown(host.couponTag, false)
+		setShown(host.couponRedeem, false)
+		setShown(host.couponCancel, false)
+		return 0
+	end
+	if d.tag == "available" then
+		setShown(host.couponIssue, false)
+		host.couponTag:SetText(W.L["Coupon available"])
+		host.couponTag:SetTextColor(T.RGB("teal"))
+		host.couponTag:ClearAllPoints()
+		host.couponTag:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+		setShown(host.couponTag, true)
+		host.couponRedeem:ClearAllPoints()
+		host.couponRedeem:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -(y + 20))
+		setShown(host.couponRedeem, true)
+		host.couponCancel:ClearAllPoints()
+		host.couponCancel:SetPoint("LEFT", host.couponRedeem, "RIGHT", 8, 0)
+		setShown(host.couponCancel, true)
+		return 20 + pillH + 10
+	end
+	setShown(host.couponRedeem, false)
+	setShown(host.couponCancel, false)
+	local rec = dr("CouponEntry", name)
+	local wasRedeemed = type(rec) == "table" and rec.state == "redeemed"
+	if wasRedeemed then
+		host.couponTag:SetText(W.L["Coupon redeemed"])
+		host.couponTag:SetTextColor(T.RGB("gold"))
+		host.couponTag:ClearAllPoints()
+		host.couponTag:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+		setShown(host.couponTag, true)
+		host.couponIssue:ClearAllPoints()
+		host.couponIssue:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -(y + 20))
+		setShown(host.couponIssue, true)
+		return 20 + pillH + 10
+	end
+	setShown(host.couponTag, false)
+	host.couponIssue:ClearAllPoints()
+	host.couponIssue:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+	setShown(host.couponIssue, true)
+	return pillH + 10
+end
+
+W.Listen("COUPON", function(state, _, name, service, c)
+	if not S(name) then return end
+	local UI = W.UI
+	if not (UI and type(UI.Toast) == "function") then return end
+	if state == "available" then
+		UI.Toast(short(name) .. " · " .. W.L["Coupon available"], "info", nil, nil, {
+			label = W.L["Redeem coupon"],
+			tip = W.L["Marks this summon paid at no charge"],
+			fn = function()
+				local reqId = type(c) == "table" and dr("CouponReqId", c) or nil
+				dr("RedeemCoupon", name, service, reqId)
+				D.Refresh(true)
+			end,
+		})
+	elseif state == "redeemed" then
+		UI.Toast(short(name) .. " · " .. W.L["Coupon redeemed"], "info")
+	end
+end)
 
 -- "3 rides with you · last 12 Nov · Orgrimmar" (from the earnings log), or "No rides with you yet"
 local function factsText(name)
@@ -130,7 +275,7 @@ local function customerOf(name)
 end
 
 -- the queue's own customer of this name (what a queue row acts on), or nil
-local function liveCustomer(name)
+function liveCustomer(name)
 	local c = customerOf(name)
 	local cs = DR.customers
 	if type(cs) == "table" and c.key and cs[c.key] == c then return c end
@@ -234,6 +379,26 @@ function D.CustomerMenu(s, list, item, c)
 	row.note.label:SetText((rec and S(rec.note)) and W.L["Edit note"] or W.L["Note..."])
 	row.fit()
 	add[#add + 1] = "custnote"
+	local cd = CP.decide(c.name, "queue", c)
+	if type(cd) == "table" and (cd.action == "issue" or cd.action == "redeem") then
+		local isRedeem = cd.action == "redeem"
+		local lbl = isRedeem and W.L["Redeem coupon"] or W.L["Issue coupon"]
+		local sub = isRedeem and W.L["Marks this summon paid at no charge"] or W.L["One complimentary future summon"]
+		if not s.items.coupon then
+			item("coupon", lbl, sub, "gift", "glow")
+			T.Tip(s.items.coupon, function()
+				local d2 = CP.decide(s.c and s.c.name, "queue", s.c)
+				return (d2 and d2.action == "redeem") and W.L["Redeem coupon"] or W.L["Issue coupon"]
+			end, function()
+				local d2 = CP.decide(s.c and s.c.name, "queue", s.c)
+				local line = (d2 and d2.action == "redeem") and W.L["Marks this summon paid at no charge"] or W.L["One complimentary future summon"]
+				return line .. "\n\n" .. CP.tipBody()
+			end)
+		end
+		s.items.coupon.label:SetText(lbl)
+		s.items.coupon.sub:SetText(sub)
+		add[#add + 1] = "coupon"
+	end
 	local at2 = #list + 1
 	for i, id in ipairs(list) do
 		if id == "helper" then
@@ -268,6 +433,16 @@ function D.CustomerPick(s, id)
 		s.frame:Close()
 		D.Refresh(true)
 		return true
+	elseif id == "coupon" then
+		local cd = CP.decide(c and c.name, "queue", c)
+		if type(cd) == "table" and cd.action == "redeem" then
+			CP.redeem(c and c.name, c)
+		else
+			CP.issue(c and c.name, c)
+		end
+		s.frame:Close()
+		D.Refresh(true)
+		return true
 	end
 	return false
 end
@@ -286,6 +461,11 @@ function D.CustomerTip(c, lines)
 	-- (payment by mail, Drive.Mail) "Mail seen: 5g from Dan, 21 Nov.": what lay in the mailbox, never "paid"
 	local mail = S(dr("MailNote", c.name))
 	if mail then lines[#lines + 1] = mail end
+	if c.coupon == "available" or dr("CouponState", c.name) == "available" then
+		lines[#lines + 1] = W.L["Coupon available"]
+	elseif c.coupon == "redeemed" then
+		lines[#lines + 1] = W.L["Coupon redeemed"]
+	end
 end
 
 -- (D.PaintRow; c = nil for a raid row) a small note mark (top-right) and gift mark (bottom-left) on the ring, made on first use
@@ -660,6 +840,7 @@ D.screens.note = function(parent)
 	s.serve:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -184)
 	T.Tip(s.serve, SERVE.TIP, function() return serveTip(s.name) end)
 	safeScript(s.serve, "OnClick", function() serveClick(s.name) s.update() end)
+	CP.buildBlock(s, b, 320, 34, function() s.update(); D.Refresh(true) end)
 	safeScript(s.block, "OnClick", function()
 		if blockClick(s.name) == "unblocked" then s.update() end
 	end)
@@ -692,8 +873,14 @@ D.screens.note = function(parent)
 		local rightOff = isBlk and (56 + (N(s.blocked:GetWidth()) or 64)) or 56
 		sh.title:SetPoint("RIGHT", sh.card, "RIGHT", -rightOff, 0)
 		T.Fit(sh.title)
-		-- the sheet grows by the pill's row when it is there (nothing is cut or moved over)
-		sh:SetSheetHeight(serveLook(s.serve, s.name) and 346 + 44 or 346)
+		-- the sheet grows by the coupon and serve rows when shown (nothing is cut or moved over)
+		local cpH = CP.paintBlock(s, b, s.name, 20, 184, 34)
+		local hasServe = serveLook(s.serve, s.name)
+		if hasServe then
+			s.serve:ClearAllPoints()
+			s.serve:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(184 + cpH))
+		end
+		sh:SetSheetHeight(346 + cpH + (hasServe and 44 or 0))
 	end
 	s.enter = function(c)
 		s.name = S(type(c) == "table" and c.name or c) or "?"
@@ -774,6 +961,7 @@ local function buildSide(p)
 		serveClick(p.name)
 		D.Refresh(true)
 	end)
+	CP.buildBlock(p, c, SIDE_W, 36, function() D.Refresh(true) end)
 	p.block = T.Pill(c, W.L["Block"], "danger", SIDE_W, 36)
 	p.block:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -332)
 	T.Tip(p.block, function() return blockTipTitle(p.name) end, function() return blockTipBody(p.name) end)
@@ -827,6 +1015,7 @@ local function paintSide(p, name)
 	setShown(p.app, why ~= nil)
 	if why then p.app:SetText(why) end
 	if not has then
+		CP.paintBlock(p, p.content, nil, PAD, 278, 36)
 		p.name = nil
 		return
 	end
@@ -840,6 +1029,7 @@ local function paintSide(p, name)
 		p.app:SetPoint("TOPLEFT", p.content, "TOPLEFT", PAD, -y)
 		y = y + 24
 	end
+	y = y + CP.paintBlock(p, p.content, name, PAD, y, 36)
 	if hasServe then
 		p.serve:ClearAllPoints()
 		p.serve:SetPoint("TOPLEFT", p.content, "TOPLEFT", PAD, -y)
@@ -927,6 +1117,7 @@ local function custRow(parent)
 		if blk then lines[#lines + 1] = blockReasonLine(blk) end
 		if S(e.note) then lines[#lines + 1] = W.Lf("Note: %s", e.note) end
 		if N(e.gift) then lines[#lines + 1] = W.Lf("Gifted on %s: you gave them a ride as a gift.", dayText(e.gift) or "?") end
+		if e.coupon == "available" or dr("CouponState", e.name) == "available" then lines[#lines + 1] = W.L["Coupon available"] end
 		local why = appWhy(e.name)
 		if why then lines[#lines + 1] = why .. "." end
 		lines[#lines + 1] = " "
@@ -1026,6 +1217,7 @@ local function paintCust(r, e)
 	if note == "" then note = nil end
 	local text = note and ((base ~= "" and (base .. " · ") or "") .. "\"" .. note .. "\"") or base
 	if text == "" then text = W.L["no rides yet"] end
+	local hasCoupon = e.coupon == "available" or dr("CouponState", e.name) == "available"
 	-- (payment by mail, Drive.Mail) "Mail seen: 5g from Dan, 21 Nov." after the facts and the note, whole
 	local mail = S(e.mail)
 	if mail then text = text .. " · " .. mail end
@@ -1040,7 +1232,18 @@ local function paintCust(r, e)
 	local subH = math.max(lines * SUB_LINE, wrapH(lines, "caption")) -- the spacing counted
 	r.sub:SetText(wrapped)
 	r.sub:SetHeight(subH)
-	r:SetHeight(ROW_H - 6 + subH - SUB_LINE)
+	local cpH = 0
+	if hasCoupon then
+		if not r.coupon then r.coupon = T.Chip(r, W.L["Coupon available"], "teal") end
+		r.coupon:SetChip(W.L["Coupon available"], "teal")
+		r.coupon:ClearAllPoints()
+		r.coupon:SetPoint("TOPLEFT", r.sub, "BOTTOMLEFT", 0, -4)
+		r.coupon:Show()
+		cpH = 22
+	elseif r.coupon then
+		r.coupon:Hide()
+	end
+	r:SetHeight(ROW_H - 6 + subH - SUB_LINE + cpH)
 	setShown(r.gift, N(e.gift) ~= nil)
 	setShown(r.note, S(e.note) ~= nil)
 	r:Show()
@@ -1053,6 +1256,30 @@ D.screens.customers = function(parent)
 	s.search = T.Field(c, INNER, 32, { max = 40, placeholder = W.L["Search by name"], onChange = function() s.update() end })
 	s.search:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -4)
 	T.Tip(s.search.edit, W.L["Search"], W.L["Type part of a name."])
+	-- (#766) issue a coupon to any player name (even with 0 rides yet)
+	local nc = CreateFrame("Frame", nil, c)
+	nc:SetSize(INNER, 48)
+	nc.bg = T.Rounded(nc, "card", 12, "BACKGROUND", 0)
+	nc.name = T.Text(nc, "body", "white", "LEFT", "bold")
+	nc.name:SetPoint("TOPLEFT", nc, "TOPLEFT", 14, -7)
+	nc.name:SetWidth(INNER - 190)
+	nc.sub = T.Text(nc, "caption", "muted", "LEFT", "regular")
+	nc.sub:SetPoint("TOPLEFT", nc.name, "BOTTOMLEFT", 0, -4)
+	nc.sub:SetWidth(INNER - 190)
+	nc.sub:SetText(W.L["no rides yet"])
+	nc.btn = T.Pill(nc, W.L["Issue coupon"], "dark", 168, 32)
+	nc.btn:SetPoint("RIGHT", nc, "RIGHT", -8, 0)
+	T.Tip(nc.btn, W.L["Issue coupon"], function()
+		return W.L["One complimentary future summon"] .. "\n\n" .. CP.tipBody()
+	end)
+	safeScript(nc.btn, "OnClick", function()
+		if nc.targetName and CP.issue(nc.targetName, liveCustomer(nc.targetName)) then
+			s.picked = nc.targetName
+			s.update()
+		end
+	end)
+	nc:Hide()
+	s.newCard = nc
 	s.empty = para(c, "sub", "muted", INNER - 8)
 	s.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -48)
 	s.pool = Pool(c, custRow)
@@ -1079,6 +1306,24 @@ D.screens.customers = function(parent)
 		local list = dr("Customers", s.search:Text()) or {}
 		local n = math.min(#list, LIST_MAX)
 		local y = 46
+		local typed = W.Clean(S(s.search:Text()) or "", 24)
+		local tk = (#typed >= 2 and #typed <= 24) and W.Key(typed) or nil
+		local exact = false
+		if tk then
+			for i = 1, #list do
+				if list[i].key == tk then exact = true break end
+			end
+		end
+		local showNew = tk ~= nil and tk ~= W.myKey and not exact
+		setShown(s.newCard, showNew)
+		if showNew then
+			s.newCard.targetName = typed
+			s.newCard.name:SetText(typed)
+			T.Fit(s.newCard.name)
+			s.newCard:ClearAllPoints()
+			s.newCard:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			y = y + 54
+		end
 		local wide = isWide()
 		if wide then
 			-- keep the pick while it is in the list; else the first
@@ -1100,6 +1345,8 @@ D.screens.customers = function(parent)
 		local filtered = S(s.search:Text()) ~= nil
 		setShown(s.empty, #list == 0)
 		if #list == 0 then
+			s.empty:ClearAllPoints()
+			s.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -(y + 2))
 			s.empty:SetText(filtered and W.L["Nobody by that name."] or W.L["Nobody yet. Riders who pay you show here, the latest first, with your notes and gifts."])
 			y = y + (s.empty.paraH or 20)
 		end

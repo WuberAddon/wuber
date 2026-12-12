@@ -407,3 +407,74 @@ test("d1 lead: a row keeps its longest words beside the Options button; when the
 	ok(not (sameLine and wr > row.more:GetLeft()), "the words do not run under the Options button")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- #762: "Left before the summon" rows show full character name with Forever surname
+---------------------------------------------------------------------------
+
+test("ui.driver.draw #762: Left before the summon shows full character name with Forever surname and single-word names cleanly", function()
+	local w = T.newWorld({ incomingSummon = true })
+	local me = T.ANITA or "Anita Lift"
+	local d = w:addClient(me, { spot = "Undercity", class = "WARLOCK" })
+	w:addBot("Bob Helper", { spot = "Undercity" })
+	w:addBot("Bo Second", { spot = "Undercity" })
+	w:group({ me, "Bob Helper", "Bo Second" })
+	w:advance(1)
+	local W, DR = d.W, d.W.Drive
+	DR.SetOpen(true)
+	W.Driver.Toggle(true)
+	w:advance(2)
+
+	local function rowFor(k)
+		local c = W.Driver.ui and W.Driver.ui.console and W.Driver.ui.console.leftEarly
+		if not (c and T.H.visible(c)) then return nil end
+		for _, row in ipairs(c.rows or {}) do
+			if row.key == k and T.H.visible(row) then return row end
+		end
+		return nil
+	end
+
+	-- 1. Two-part Forever character name (first + surname) leaving early
+	w:addBot("Kaelen Duskwhisper", { spot = "Orgrimmar", acceptsSummon = false })
+	w:botWhisper("Kaelen Duskwhisper", d, "summon pls")
+	w:advance(4)
+	local kSurname = W.Key("Kaelen Duskwhisper")
+	w:leave("Kaelen Duskwhisper")
+	w:advance(2)
+	local rSurname = rowFor(kSurname)
+	ok(rSurname ~= nil, "Kaelen Duskwhisper's row shows")
+	eq(rSurname and rSurname.title:GetText(), "Kaelen Duskwhisper", "row title shows full Forever name including surname")
+
+	-- 2. Single-word character name declining the invite
+	w:addBot("Vex", { spot = "Orgrimmar", declines = true })
+	w:botWhisper("Vex", d, "summon pls")
+	w:advance(4)
+	local kSingle = W.Key("Vex")
+	local rSingle = rowFor(kSingle)
+	ok(rSingle ~= nil, "Vex's row shows")
+	eq(rSingle and rSingle.title:GetText(), "Vex", "single-word name renders cleanly")
+
+	-- 3. Entry carrying a Forever server-node realm suffix strips -Realm while keeping surname
+	local kRealm = W.Key("Mira Sunweaver")
+	DR.leftEarly[kRealm] = { key = kRealm, name = "Mira Sunweaver-CAMWOWEU4Realm7PvE", at = d.env.GetTime(), why = "left" }
+	W.Driver.RefreshNow()
+	local rRealm = rowFor(kRealm)
+	ok(rRealm ~= nil, "Mira Sunweaver's row shows")
+	eq(rRealm and rRealm.title:GetText(), "Mira Sunweaver", "realm tail is stripped while keeping surname")
+
+	-- 4. Missing name falls back cleanly to "?"
+	DR.leftEarly["unknown"] = { key = "unknown", name = nil, at = d.env.GetTime(), why = "left" }
+	W.Driver.RefreshNow()
+	local rNil = rowFor("unknown")
+	ok(rNil ~= nil, "fallback row shows")
+	eq(rNil and rNil.title:GetText(), "?", "missing name falls back to ?")
+
+	-- 5. Clicking Block on the surname row blocks the exact player
+	DR.leftEarly[kSingle], DR.leftEarly[kRealm], DR.leftEarly["unknown"] = nil, nil, nil
+	W.Driver.RefreshNow()
+	d:clickOn(rowFor(kSurname).block)
+	w:advance(1)
+	ok(DR.BlockEntry(kSurname) ~= nil, "Block blocks Kaelen Duskwhisper")
+	eq(rowFor(kSurname), nil, "Kaelen Duskwhisper's row is gone after Block")
+	T.clean(w)
+end)

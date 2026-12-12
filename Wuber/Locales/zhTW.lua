@@ -4297,10 +4297,23 @@ L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; p
 L["No unsure requests recorded yet."] = "尚未記錄到不確定的請求。"
 L["Requests Wuber was unsure about"] = "Wuber 不確定的請求"
 L["Type /wuber improve clear to empty this list."] = "輸入 /wuber improve clear 可清空此清單。"
--- UI/WhatsNew.lua (2.6.5)
-L["Drivers can set a gold goal for tonight on Earnings, track it on the console bar, and hear a sound when payment is ready."] = "司機可在「收入」頁面設定今晚金幣目標，在控制台進度條查看進度，並在付款就緒時聽到提示音。"
-L["Warlocks who are not driving see when riders wait with no open driver, and Warlocks with a full crew get pinned-wish notes."] = "未出車的術士可看到乘客在無開放司機處等待，組滿車隊的術士還會收到乘客心願提醒。"
-L["Block or unblock from Customers, search the Blocked list, copy unsure chat lines with /wuber improve, plus six fixes."] = "可在「顧客」中直接封鎖或解除封鎖、搜尋「已封鎖」清單、用 /wuber improve 複製不確定的聊天請求，並修正六項問題。"
+-- Drive/Raincheck.lua & UI/Driver/Customers.lua & UI/Driver/Rows.lua (2.6.5 step 09h-a: Ride coupons; translated in 09ht)
+L["Coupon available"] = "有可用禮券"
+L["Coupon redeemed"] = "禮券已使用"
+L["Issue coupon"] = "發放禮券"
+L["Marks this summon paid at no charge"] = "將此次召喚標記為不收費已付"
+L["One complimentary future summon"] = "一次後續不收費召喚"
+L["Redeem coupon"] = "使用禮券"
+L["Saved on this account for your Warlocks. Never sent to other players."] = "儲存在此帳號供你的術士使用，絕不會發送給其他玩家。"
+-- UI/Window.lua & UI/Settings/Pages.lua & UI/Settings/Find.lua (2.6.5 step 09h-3: Tall window; translated in 09ht)
+L["Normal"] = "標準"
+L["Not enough room for Tall."] = "空間不足，無法切換為加高。"
+L["Size %d%% · tall"] = "大小 %d%% · 加高"
+L["Tall"] = "加高"
+L["Tall makes the window taller so lists show more rows, within your screen height."] = "加高會讓視窗更高，在螢幕高度內讓清單顯示更多列。"
+L["Taller lists show more rows."] = "更高的清單可顯示更多列。"
+L["Window height"] = "視窗高度"
+L["Window height changes after combat"] = "視窗高度將在戰鬥後變更"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"

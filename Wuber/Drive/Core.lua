@@ -1309,6 +1309,7 @@ end
 local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "tries", "caster", "cashier",
 	"greeted", "thanked", "reminded", "walked", "wuberRide", "wuberBuyer", "wuberLabel", "wuberPrice", "dest", "station", "wuberVer", "prepaid",
 	"voucher", "cover", "fullFare", "paidAt", -- (round 9) a redeemed raincheck: paid on arrival after a /reload
+	"coupon", "couponReqId", "couponNotified", "couponPaid", -- (#766) ride coupon state across /reload
 	-- (2.4 fix round, HUNT-120) an automatic invite stays one (Oops is still offered, an Oops clicked is still owed);
 	-- (HUNT-126) "gone": a paid rider who has left the group (his row stays for the thanks). Old saved data has none of them.
 	"auto", "autoMsg", "oops", "gone",

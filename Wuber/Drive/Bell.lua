@@ -249,7 +249,7 @@ end
 local function sendHello()
 	if not canSend() then return false end
 	helloAt = GetTime()
-	push(table.concat({ "BH", "1", service(), table.concat(crewKeys(), ","), clean(leadName(), 24), clean(W.VERSION, 12) }, "~"), true)
+	push(table.concat({ "BH", "1", service(), table.concat(crewKeys(), ","), clean(leadName(), 24), clean(W.WireVersion(), 12) }, "~"), true)
 	return true
 end
 DR.BellHello = sendHello

@@ -46,7 +46,8 @@
 --   driver at all, and the home has told her of open drivers, one or two of them get a plain Q (whereAsk); her own D makes
 --   her row first-hand. A told driver who does not answer stays hearsay.
 -- The wire: Q with fields 4-6 (Net.RingList.qFields) through the outbox budget, M f / c / s read through Mod.heardM, which
---   Net.RingList calls (it has already cleaned them). An M is taken only from the driver this module asked (its own record,
+--   Net.RingList calls (it has already cleaned them). 2.6.5: a list or second-opinion question may carry field 7, my version
+--   (Net.RingList.verFor), and the answer may then be the packed list (kind Z), which Net.RingList reads into the same table. An M is taken only from the driver this module asked (its own record,
 --   L.asked) and, for c, only while her subscription runs (150 s after the last renewal).
 
 local _, W = ...
@@ -78,6 +79,9 @@ local K = {
 	SECOND_MIN = 20,               -- the second opinion is asked this long ...
 	SECOND_WINDOW = 3,             -- the second opinion may come in two M: judged this long after the first
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
+	SECOND_FAR = true,             -- 2.6.5: a rider of every place asks a driver at another place than her home's, judged only on what each can know
+	FAR_MIN = 2,                   -- ... this soon after the home's first list
+	FAR_MAX = 5,                   -- ... to this
 	SOLE_KEEP = 20,                -- a row only the home vouches for, and the second driver does not know, lives this long (2.6.5: was 150)
 	REHOME_DROP = true,            -- a home the second opinion caught: the rows only she vouches for go at once (not TOLD_KEEP later)
 	SELF_AUDIT = true,             -- no second opinion to be had: some of the home's rows are checked by my own plain question (Net.RingTrust.selfAudit)
@@ -96,6 +100,8 @@ local K = {
 	WHERE_MAX = 2,                 -- "Where to?": told open drivers asked with a plain Q at most this many ...
 	WHERE_EVERY = 30,              -- ... in this many seconds
 	WHERE_GAP = 300,               -- and each of them at most once in this long
+	SYNC_RENEW = 12,               -- 2.6.5, the code list: a home whose codes I could not read is asked again this soon (she answers one sender once in 10 s)
+	SYNC_TABS = 6,                 -- ... and my tables are kept for this many lighthouses (the one used longest ago goes first)
 	-- the closed window (section A and B: the switch alone)
 	CLOSED_GAP = 600,              -- with the window closed only favourites and seen drivers last at a watched place are asked, each at most this often
 }
@@ -307,9 +313,11 @@ local L = {
 	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
 	selfAudited = {}, -- key -> true: homes whose rows I checked myself this session
 	whereAt = -1000, whereAsked = {}, -- "Where to?": when told drivers were last asked, and when each was
+	sync = {},        -- (2.6.5, the code list) key -> { tok, last, tab, at }: my token for a lighthouse, the number of her last I that I read, and the table
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0 }, errors = 0, notTaken = 0, whereQ = 0 },
+		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0 }, errors = 0, notTaken = 0, whereQ = 0, farChecks = 0,
+		syncBreaks = 0, syncUnread = 0, syncRead = 0 },
 	lastError = nil,
 }
 
@@ -724,6 +732,86 @@ local function pickCandidate(place, t, except)
 	return pool[math.random(1, #pool)]
 end
 
+---------------------------------------------------------------------------
+-- The code list (2.6.5, kind I): my side of it. The rules are in the header of Net.RingList: for each lighthouse a token, the
+-- number of the last I of hers that I read, and the table of what her I messages said (driver -> code, name, price, place).
+---------------------------------------------------------------------------
+
+local Y = { DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" }
+
+-- A new token: any of the 62 characters but the one before.
+function Y.token(old)
+	local c
+	repeat
+		local i = math.random(1, 62)
+		c = Y.DIGITS:sub(i, i)
+	until c ~= old
+	return c
+end
+
+-- My token is over: a new one, an empty table, and (when she is my home) a renewal soon, which tells her and gets me in full
+-- the rows my codes lack.
+function Y.over(key, s, t)
+	s.tok, s.last, s.tab = Y.token(s.tok), "0", {}
+	L.st.syncBreaks = L.st.syncBreaks + 1
+	local h = L.home
+	if h and h.key == key then h.syncAt = t + K.SYNC_RENEW end
+end
+
+-- Field 8 of a list question to this driver: my token and the number of the last I of hers that I read ("0": none); nil while
+-- the code list is off. The first question to a lighthouse makes the token.
+function Mod.syncField(key)
+	local codec = listCodec()
+	if not (codec and type(codec.codesOn) == "function" and codec.codesOn()) or type(key) ~= "string" then return nil end
+	local s, t = L.sync[key], now()
+	if not s then
+		local n, oldest = 0, nil
+		for k, e in pairs(L.sync) do
+			n = n + 1
+			if not oldest or e.at < L.sync[oldest].at or (e.at == L.sync[oldest].at and k < oldest) then oldest = k end
+		end
+		if n >= K.SYNC_TABS then L.sync[oldest] = nil end
+		s = { tok = Y.token(nil), last = "0", tab = {}, at = t }
+		L.sync[key] = s
+	end
+	s.at = t
+	return s.tok .. s.last
+end
+
+-- An I of this driver with this token and number came: my table for her when its codes may be read (the token is mine and
+-- the number is the one after the last I read: after 61 comes 1), else nil. A number out of turn under my token ends the token.
+function Mod.syncTab(key, tok, seq)
+	local s = L.sync[key]
+	if not s or type(tok) ~= "string" or type(seq) ~= "string" or tok ~= s.tok then return nil end
+	local t = now()
+	s.at = t
+	local want = ((Y.DIGITS:find(s.last, 1, true) or 1) - 1) % 61 + 1
+	if seq ~= Y.DIGITS:sub(want + 1, want + 1) then
+		Y.over(key, s, t)
+		return nil
+	end
+	s.last = seq
+	return s.tab
+end
+
+-- ... and was read. Under my token: a code I could not read, or a row I could not, ends the token. Under an older token of
+-- mine with codes in it: she has not had my new token yet, and I lack those rows: my home is asked again soon.
+function Mod.syncNote(key, tok, unread, bad, read)
+	local s = L.sync[key]
+	if not s then return end
+	unread, bad = tonumber(unread) or 0, tonumber(bad) or 0
+	L.st.syncUnread, L.st.syncRead = L.st.syncUnread + unread, L.st.syncRead + (tonumber(read) or 0)
+	local t = now()
+	if tok == s.tok then
+		local n, codec = 0, listCodec()
+		for _ in pairs(s.tab) do n = n + 1 end
+		if unread > 0 or bad > 0 or n > (codec.K.TAB_MAX or 120) then Y.over(key, s, t) end -- (a full table starts anew, on both sides)
+	elseif unread > 0 then
+		local h = L.home
+		if h and h.key == key and not h.syncAt then h.syncAt = t + K.SYNC_RENEW end
+	end
+end
+
 -- A whispered Q with fields 4-6 to one driver, through the outbox budget, booked like any whispered Q (the per-driver gap and
 -- the per-minute cap). rec gets stagedAt, and sentAt when the outbox hands it over. False when it could not be staged now.
 local function ask(e, what, place, codes, rec)
@@ -732,11 +820,16 @@ local function ask(e, what, place, codes, rec)
 	local t = now()
 	if W.RideActive and W.RideActive() then return false end
 	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
-	local extra = listCodec().qFields(place, what, codes)
+	-- (2.6.5: field 7, my version, asks for the packed list; never for a driver whose own D showed an older version)
+	-- (2.6.5: field 8 after it on a list question, my token and the last code list of hers I read, asks for the code list)
+	local codec = listCodec()
+	local ver = type(codec.verFor) == "function" and codec.verFor(e.key) or nil
+	local extra = codec.qFields(place, what, codes, ver, what == "l" and ver and Mod.syncField(e.key) or nil)
 	if not extra then return false end
 	local function args()
 		if not active() then return nil end
 		rec.sentAt = now()
+		if extra[5] then extra[5] = Mod.syncField(e.key) or extra[5] end -- (as it stands when the question leaves)
 		local out = W.Mod("Net.Rings").qArgs()
 		while #out < 3 do out[#out + 1] = "" end
 		for _, v in ipairs(extra) do out[#out + 1] = v end
@@ -802,16 +895,24 @@ local function refreshVouched(key, t)
 	end
 end
 
+-- When the second opinion is asked: a rider of every place a few seconds after her home's first list (2.6.5), a rider of
+-- one place SECOND_MIN to SECOND_MAX after it.
+local function secondDelay(h, t)
+	if K.SECOND_FAR and h.place == "" then return t + K.FAR_MIN + math.random() * (K.FAR_MAX - K.FAR_MIN) end
+	return t + K.SECOND_MIN + math.random() * (K.SECOND_MAX - K.SECOND_MIN)
+end
+
 local function advanceHome(t)
 	local h, B = L.home, base()
 	local a = h.ask
 	if not a then
-		if t >= h.renewAt then
+		if t >= h.renewAt or (h.syncAt and t >= h.syncAt and h.state == "home") then -- (syncAt, 2.6.5: codes of hers I could not read)
 			local rec = {}
 			local resync = h.resync
 			-- (a resync asks with no codes: the home sends every row she holds, as f or owed rows, so the rows she no longer holds show)
 			if ask(h, "l", h.place, resync and {} or codesFor(h.place, false), rec) then
 				h.ask = rec
+				h.syncAt = nil
 				L.asked[h.key].renew = true
 				if resync then
 					h.resync, h.judgeAt = nil, t + K.RESYNC_JUDGE
@@ -852,7 +953,7 @@ local function advanceHome(t)
 			h.state = "home"
 			L.fails, L.nextAt = 0, 0
 			L.st.homes = L.st.homes + 1
-			h.secondAt = t + K.SECOND_MIN + math.random() * (K.SECOND_MAX - K.SECOND_MIN)
+			h.secondAt = secondDelay(h, t)
 		end
 		if h.widen then
 			h.widen = nil
@@ -872,45 +973,56 @@ local function advanceHome(t)
 	end
 end
 
+-- A home with no second opinion to be had, or (2.6.5) one whose rows the second driver could not judge: a few of her rows are
+-- asked by my own whisper (an invented name bounces; Net.RingTrust marks her at K.SELF_DEAD bounced). Names never seen by
+-- this client first (an invented one is among them); names seen lately only when those are too few. accept(rk, d, meta), when
+-- given, narrows the rows. Once a session per driver. True when checks went.
+local function selfCheck(h, t, accept)
+	local mine, seen, known = {}, base().seenList(), {}
+	for rk, meta in pairs(L.told) do
+		local d = W.drivers[rk]
+		local fresh = d and d.told and d.heard and t - d.heard <= K.SELF_FRESH
+		local wat = L.whereAsked[rk] -- (a told driver "Where to?" asked lately is not asked again: her answer, or none, is on the way)
+		if wat and t - wat < K.WHERE_GAP then fresh = false end
+		if fresh and meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] and (not accept or accept(rk, d, meta)) then
+			if type(seen[rk]) == "table" then known[#known + 1] = rk else mine[#mine + 1] = rk end
+		end
+	end
+	if #mine < K.SELF_CHECKS then
+		for _, rk in ipairs(known) do mine[#mine + 1] = rk end
+	end
+	if #mine == 0 then return false end
+	h.selfAudited = true
+	L.selfAudited[h.key] = true -- (once a session per driver: a home asked about again is not checked twice)
+	local pick = {}
+	for _ = 1, math.min(K.SELF_CHECKS, #mine) do
+		local i = math.random(1, #mine)
+		pick[mine[i]] = true
+		L.whereAsked[mine[i]] = t -- (and "Where to?" does not ask her again for K.WHERE_GAP)
+		mine[i] = mine[#mine]
+		mine[#mine] = nil
+	end
+	trust("selfAudit", h.key, pick)
+	return true
+end
+
 -- The second opinion: one other ring-capable driver of the place, asked once per home with the codes of every row I hold.
+-- A rider of every place (2.6.5, K.SECOND_FAR) asks a driver at another place than her home's when there is one, and the
+-- answer is judged only on what each of the two can know (Mod.heardM): rec.homeAt, the home's place; rec.secondAt, hers.
 local function secondOpinion(h, t)
-	local B = base()
-	local pool = {}
+	local pool, far = {}, {}
+	local wide = K.SECOND_FAR and h.place == ""
+	local hd = W.drivers[h.key]
+	local homeAt = hd and not hd.told and hd.dest or nil
 	for key, d in pairs(W.drivers) do
 		if key ~= h.key and not d.told and d.state == "open" and capable(d) and usable(key, t) and (h.place == "" or (d.dest and W.SamePlace(d.dest, h.place))) then
-			pool[#pool + 1] = { key = key, name = d.name, addr = d.addr or d.name }
+			local e = { key = key, name = d.name, addr = d.addr or d.name, dest = d.dest }
+			pool[#pool + 1] = e
+			if wide and homeAt and d.dest and d.dest ~= "" and not W.SamePlace(d.dest, homeAt) then far[#far + 1] = e end
 		end
 	end
-	if #pool == 0 and K.SELF_AUDIT and not h.selfAudited and not L.selfAudited[h.key] then
-		-- nobody to ask for a second opinion: a few of her rows are asked by my own whisper (an invented name bounces)
-		-- names never seen by this client first (an invented one is among them); names seen lately only when those are too few
-		local mine, seen, known = {}, base().seenList(), {}
-		for rk, meta in pairs(L.told) do
-			local d = W.drivers[rk]
-			local fresh = d and d.told and d.heard and t - d.heard <= K.SELF_FRESH
-			local wat = L.whereAsked[rk] -- (a told driver "Where to?" asked lately is not asked again: her answer, or none, is on the way)
-			if wat and t - wat < K.WHERE_GAP then fresh = false end
-			if fresh and meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] then
-				if type(seen[rk]) == "table" then known[#known + 1] = rk else mine[#mine + 1] = rk end
-			end
-		end
-		if #mine < K.SELF_CHECKS then
-			for _, rk in ipairs(known) do mine[#mine + 1] = rk end
-		end
-		if #mine > 0 then
-			h.selfAudited = true
-			L.selfAudited[h.key] = true -- (once a session per driver: a home asked about again is not checked twice)
-			local pick = {}
-			for _ = 1, math.min(K.SELF_CHECKS, #mine) do
-				local i = math.random(1, #mine)
-				pick[mine[i]] = true
-				L.whereAsked[mine[i]] = t -- (and "Where to?" does not ask her again for K.WHERE_GAP)
-				mine[i] = mine[#mine]
-				mine[#mine] = nil
-			end
-			trust("selfAudit", h.key, pick)
-		end
-	end
+	if #far > 0 then pool = far end
+	if #pool == 0 and K.SELF_AUDIT and not h.selfAudited and not L.selfAudited[h.key] then selfCheck(h, t) end
 	if #pool == 0 then
 		-- nobody held first-hand at the place: no second opinion yet (a told name is never whispered here); the next renewal tries again
 		h.secondAt = t + spread(K.RENEW, K.RENEW_SPREAD)
@@ -918,6 +1030,7 @@ local function secondOpinion(h, t)
 	end
 	local e = pool[math.random(1, #pool)]
 	local rec = { key = e.key }
+	if wide then rec.scoped, rec.homeAt, rec.secondAt = true, homeAt, e.dest end
 	if ask(e, "s", h.place, codesFor(h.place, false), rec) then
 		h.secondDone = true
 		L.second = rec
@@ -966,6 +1079,21 @@ local function auditSecond(t)
 		L.tried[h.key] = t + K.RETRY_SAME
 		L.st.rehomed = L.st.rehomed + 1
 		caughtHome(t)
+	elseif s.scoped and K.SELF_AUDIT and not h.selfAudited and not L.selfAudited[h.key] then
+		-- 2.6.5, the guard of the place-bound judging: the home's first-hand rows the second driver could not judge (not at her
+		-- place, nobody else vouching for them) get my own plain question; two bounced mark the home (step leaves her), so a
+		-- lying home is caught as fast as when every row she gave was judged
+		local at2 = s.secondAt
+		if selfCheck(h, t, function(rk, d, meta)
+			if s.flagged and s.flagged[rk] then return false end
+			for v in pairs(meta.vouchers) do
+				if v ~= h.key then return false end
+			end
+			local p = placeOf(d)
+			return not (at2 and p and W.SamePlace(p, at2))
+		end) then
+			L.st.farChecks = L.st.farChecks + 1
+		end
 	end
 end
 
@@ -1139,13 +1267,19 @@ function Mod.heardM(addr, name, key, m)
 			end
 			if not h.firstSeen then
 				h.firstSeen = true
-				if not h.secondDone then h.secondAt = t + K.SECOND_MIN + math.random() * (K.SECOND_MAX - K.SECOND_MIN) end
+				if not h.secondDone then h.secondAt = secondDelay(h, t) end
 			end
 		end
 		L.st.lists[m.what] = L.st.lists[m.what] + 1
+		-- (2.6.5, a rider of every place: an open driver the second gives counts against the home only when the second holds her
+		-- first-hand and she is at the home's place, the one place the home's answer always covers)
+		local scoped = m.what == "s" and L.second.scoped and L.second or nil
 		for _, row in ipairs(m.rows) do
 			if h.resyncSeen and m.what ~= "s" and row.state ~= "g" then h.resyncSeen[row.key] = true end
-			if applyRow(row, key, row.place ~= nil and row.place or place, t, me) then added = added + 1 end -- (a row's own place when parseM gives one)
+			local rp = row.place ~= nil and row.place or place -- (a row's own place when parseM gives one)
+			if applyRow(row, key, rp, t, me) and (not scoped or (row.mark == 1 and scoped.homeAt and rp and W.SamePlace(rp, scoped.homeAt))) then
+				added = added + 1
+			end
 		end
 		if m.what == "s" then
 			-- her "not known to me": my rows that only my home vouches for lose their standing and die after SOLE_KEEP
@@ -1162,6 +1296,7 @@ function Mod.heardM(addr, name, key, m)
 					if v ~= h.key then only = false end
 				end
 				if d and d.told and only and (a.place == "" or (placeOf(d) and W.SamePlace(placeOf(d), a.place)))
+					and (not scoped or (scoped.secondAt and placeOf(d) and W.SamePlace(placeOf(d), scoped.secondAt))) -- (2.6.5: only at her own place does "not known to me" say anything)
 					and unknown[codec.code(rk, d.state, d.price, placeOf(d))] then
 					if not meta.soleSince then meta.soleSince = t end
 					sec.flagged[rk] = true
@@ -1243,5 +1378,6 @@ function Mod.listStats()
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
 		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open, rehome = s.dropped.rehome },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
-		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, home = Mod.home() }
+		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, farChecks = s.farChecks, seconds = s.lists.s, home = Mod.home(),
+		sync = { breaks = s.syncBreaks, unread = s.syncUnread, read = s.syncRead } }
 end

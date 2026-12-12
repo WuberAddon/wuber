@@ -1622,7 +1622,7 @@ local function drawLeftEarly(v, y)
 			card.rows[i] = row
 		end
 		row.key, row.name = e.key, e.name
-		row.title:SetText(short(e.name))
+		row.title:SetText(dr("CleanName", e.name) or S(e.name) or "?")
 		row.sub:SetText(e.why == "declined" and W.L["declined the invite before the summon"] or W.L["left the group before the summon"])
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)

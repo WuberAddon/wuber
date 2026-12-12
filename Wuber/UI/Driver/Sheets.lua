@@ -662,6 +662,15 @@ D.screens.menu = function(parent)
 		end
 		-- round 9: the customer book's items (UI.Driver.Customers)
 		if D.CustomerMenu then D.CustomerMenu(s, list, item, c) end
+		local tight = #list >= 7
+		local gap = tight and 3 or 6
+		local foot = tight and 10 or MENU_FOOT
+		s.scroll:ClearAllPoints()
+		s.scroll:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+		s.scroll:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, foot)
+		local roomH = (N(sh:GetHeight()) or 0) - (N(W.UI and W.UI.HEAD_H) or 56)
+		local maxView = roomH - 66 - foot
+		local fitY = 0
 		for _, id in ipairs(list) do
 			local r = s.items[id]
 			r:ClearAllPoints()
@@ -670,19 +679,25 @@ D.screens.menu = function(parent)
 			-- words are never cut: a second line that does not fit its room wraps, and the row grows to hold it
 			local room = (b:GetWidth() or 360) - 32 - 64
 			local text = r.sub and r.sub.GetText and r.sub:GetText()
-			local long = text and text ~= "" and T.MeasureText(text, "caption", "regular") * 1.04 > room
+			local fitW = (text and text ~= "" and type(T.FitWidth) == "function") and (N((T.FitWidth(r.sub, text))) or 0) or 0
+			local cjk = text and text:find("[\227-\237]") ~= nil
+			local scale = cjk and 0.55 or (text and text:find("[\128-\255]")) and 0.8 or 1
+			local long = text and text ~= "" and (T.MeasureText(text, "caption", "regular") * 1.04 > room or fitW > room * scale or (cjk and #text >= 30))
 			if r.sub then
 				r.sub:SetWordWrap(long and true or false)
-				r.sub:SetHeight(long and 26 or 13)
+				r.sub:SetHeight(long and 28 or 13)
 			end
-			r:SetHeight(long and 62 or 46)
+			local rh = long and 62 or 46
+			r:SetHeight(rh)
 			r:Show()
-			y = y + (long and 68 or 52)
+			if maxView > 46 and y + rh <= maxView then fitY = y + rh end
+			y = y + rh + gap
 		end
-		-- at most the page under the header zone (UI.HEAD_H); a longer list scrolls
-		local room = (N(sh:GetHeight()) or 0) - (N(W.UI and W.UI.HEAD_H) or 56)
-		local want = 66 + y + MENU_FOOT
-		sh:SetSheetHeight(room > 66 + MENU_FOOT + 46 and math.min(want, room) or want)
+		-- at most the page under the header zone (UI.HEAD_H); a longer list scrolls cleanly at a row gap
+		local want = 66 + y + foot
+		local sheetH = (roomH > 66 + foot + 46 and want > roomH and fitY > 46) and (66 + fitY + foot)
+			or (roomH > 66 + foot + 46 and math.min(want, roomH) or want)
+		sh:SetSheetHeight(sheetH)
 		s.scroll:SetContentHeight(y)
 		s.scroll:ScrollTo(0, true)
 	end

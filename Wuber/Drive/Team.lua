@@ -250,7 +250,7 @@ function DR.Hello(needSync)
 	-- (review 2.2 #9: paused raid summons don't advertise themselves)
 	if DR.RaidOn and DR.RaidOn() and not (DR.IsPaused and DR.IsPaused()) then mode = DR.char().captain == "" and "R" or "r" end
 	-- 2.3.0: field 11, my PvP danger "level:seconds:zone" (only when there is some)
-	DR.Send("HI", W.VERSION, shards or -1, DR.IsLeader() and 1 or 0, needSync and 1 or 0, math.ceil(cd),
+	DR.Send("HI", W.WireVersion(), shards or -1, DR.IsLeader() and 1 or 0, needSync and 1 or 0, math.ceil(cd),
 		lock and "L" or "H", (DR.Class and DR.Class()) or "", place or "", map or "", mode,
 		DR.DangerWire and DR.DangerWire() or "")
 end
@@ -463,9 +463,11 @@ local function heardHello(key, name, p)
 		W.Fire("DRIVE_REMOVED", c, "crew")
 	end
 	if (not known or wantsSync) and GetTime() - (DR.lastHi or -100) >= 2 then DR.Hello() end
-	if not known and p[3] and p[3] ~= W.VERSION and not DR.versionHint then
+	-- (a test install's "-dev" after the number is the same version)
+	local theirs = p[3] and (tostring(p[3]):gsub("%-%a[%w%.]*$", ""))
+	if not known and p[3] and theirs ~= W.VERSION and not DR.versionHint then
 		DR.versionHint = true
-		W.Print(W.Lf("%s runs Wuber %s, this window %s - update the older one.", W.Short(name), p[3], W.VERSION))
+		W.Print(W.Lf("%s runs Wuber %s, this window %s - update the older one.", W.Short(name), theirs, W.VERSION))
 	end
 	if wantsSync then
 		if DR.SyncAnswerer() then

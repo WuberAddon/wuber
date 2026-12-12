@@ -61,7 +61,7 @@ local UI = W.UI
 
 local ACC = T.C.accent
 local WM = {
-	PANE_W = 360, PANE_H = 544,
+	PANE_W = KitMod.WIN_W, PANE_H = KitMod.BODY_H,
 	SEG_W = 184, SEG_H = 28, SEG_Y = 14, SEG_X = 16,
 	BOX = { [1] = { left = true }, [0] = {} }, -- the continents' names are set just under (W.LWords)
 	BOX_Y = 44, BOX_H = 470, LEGEND_Y = 516,
@@ -1533,7 +1533,7 @@ function Mod.Build(holder, opts)
 		wm = { holder = holder, mode = Mod.Wanted() }
 		wm.view = CreateFrame("Frame", nil, holder)
 		wm.view:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-		wm.view:SetSize(WM.PANE_W, WM.PANE_H)
+		wm.view:SetSize(WM.PANE_W, KitMod.BodyH())
 		wm.view:Hide()
 		wm.seg = T.Segmented(holder, {
 			{ value = "here", label = W.L["Here"], tip = W.L["The zone you're in, with drivers near you."] },

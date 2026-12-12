@@ -74,7 +74,7 @@ end
 local function scrollToRealmRow(w)
 	local st = w.UI and w.UI.settings
 	if not st then return end
-	local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, 150))
+	local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (st.scrollMin or 0) + 84))
 	st.scrollTarget = target
 	st.scroll = target
 	if st.content and st.clip then

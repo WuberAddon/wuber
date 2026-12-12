@@ -35,7 +35,6 @@ local KitMod = W.Mod("UI.Kit")
 local HomeMapMod = W.Mod("UI.Rider.HomeMap")
 local CardsMod = W.Mod("UI.Rider.Cards")
 local ListBarMod = W.Mod("UI.Rider.ListBar")
-local BODY_H = KitMod.BODY_H
 local CARD_GAP = KitMod.CARD_GAP
 local CARD_H = KitMod.CARD_H
 local INNER = KitMod.INNER
@@ -662,9 +661,14 @@ local function buildEmpty(parent)
 	T.Tip(f.more, W.L["More options"], W.L["Pin a bounty, ping drivers, or see how Wuber finds drivers."]); f.more:Hide()
 	f.moreMenu = CreateFrame("Frame", nil, f); f.moreMenu:SetSize(INNER, 94); f.moreMenu:SetPoint("TOP", f.more, "BOTTOM", 0, -4); f.moreMenu:Hide()
 	f.bountyGo = T.Pill(f.moreMenu, W.L["Pin a bounty"], "dark", INNER, 30); f.bountyGo:SetPoint("TOP", f.moreMenu, "TOP", 0, 0)
-	f.bountyGo.icon = T.Icon(f.bountyGo, "coin", 16, "gold", "OVERLAY"); f.bountyGo.icon:SetPoint("LEFT", f.bountyGo, "LEFT", 18, 0)
-	f.bountyGo.label:ClearAllPoints(); f.bountyGo.label:SetPoint("LEFT", f.bountyGo.icon, "RIGHT", 8, 0); f.bountyGo.label:SetPoint("RIGHT", f.bountyGo, "RIGHT", -16, 0)
-	Try(f.bountyGo.label, "SetJustifyH", "LEFT"); T.Fit(f.bountyGo.label)
+	f.bountyGo.icon = T.Icon(f.bountyGo, "coin", 16, "gold", "OVERLAY")
+	-- coin + words are one centred group: the label keeps 24 (coin and gap) more on the left; the coin follows the words
+	f.bountyGo.label:ClearAllPoints(); f.bountyGo.label:SetPoint("LEFT", f.bountyGo, "LEFT", 40, 0); f.bountyGo.label:SetPoint("RIGHT", f.bountyGo, "RIGHT", -16, 0); T.Fit(f.bountyGo.label)
+	function f.bountyGo.Centre(self)
+		local words, room = tonumber(Try(self.label, "GetStringWidth")) or 0, tonumber(Try(self.label, "GetWidth")) or 0
+		self.icon:ClearAllPoints(); self.icon:SetPoint("RIGHT", self.label, "CENTER", -((room > 0 and math.min(words, room) or words) / 2 + 8), 0)
+	end
+	f.bountyGo:Centre(); Try(f.bountyGo, "HookScript", "OnShow", f.bountyGo.Centre)
 	safeScript(f.bountyGo, "OnClick", function(self)
 		if UI.BountyMine() then UI.Toast(W.L["Bounty offers: you already have one pinned."], "info"); return end
 		local place = self.place; if not place then return end
@@ -1375,7 +1379,7 @@ local function buildHome(body)
 		UI.LayoutCards(s, list)
 		local function growContent(newH)
 			s.content:SetHeight(math.max(10, newH))
-			local clipH = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - clipTop - 8)
+			local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8)
 			ui.scrollMax = math.max(0, newH - clipH); ui.scrollTarget = clamp(keepScroll or 0, 0, ui.scrollMax)
 		end
 		local function placeBelowRows(rowsH)
@@ -1393,7 +1397,7 @@ local function buildHome(body)
 				if dfH > 0 then height = fyY + dfH + UI.LIST_PAD - 8; growContent(height) end
 			end
 			if #list > 0 or hiddenN > 0 then
-				local clipH, footY = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - clipTop - 8), height - UI.LIST_PAD + 6
+				local clipH, footY = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8), height - UI.LIST_PAD + 6
 				local footH = type(ListBarMod.LayoutFoot) == "function" and ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0
 				local noteOnly = s.listFoot and not (s.listFoot.show:IsShown() or s.listFoot.recent:IsShown())
 				if noteOnly and footH > 0 and footY < clipH and footY + footH > clipH then footY = math.ceil(clipH) + 2; footH = ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0 end
@@ -1478,7 +1482,7 @@ local function buildHome(body)
 			setShown(e.more, mainEmpty); setShown(e.moreMenu, moreOpen)
 			local bountyTarget; if f then bountyTarget = f.place else bountyTarget = watchPlace end
 			e.bountyGo.place = ubounty or (not mine and bountyTarget and not atHere(bountyTarget) and UI.BountyPlace(bountyTarget, all)) or nil
-			e.bountyGo:SetActive(e.bountyGo.place ~= nil); e.bountyGo:SetLabel(W.L["Pin a bounty"]); setShown(e.wanted, wantedOn)
+			e.bountyGo:SetActive(e.bountyGo.place ~= nil); e.bountyGo:SetLabel(W.L["Pin a bounty"]); e.bountyGo:Centre(); setShown(e.wanted, wantedOn)
 			if not e:IsShown() then A.FadeIn(e, 0.3) end
 			if UI.Share and type(UI.Share.Sync) == "function" then call(UI.Share.Sync) end
 			local wantedH = 0
@@ -1629,6 +1633,7 @@ local function buildHome(body)
 					ui.scrollTarget = clamp(keepScroll or 0, 0, over + tail)
 				end
 			end
+			if (ui.scroll or 0) > (ui.scrollMax or 0) then ui.scroll = ui.scrollMax or 0; content:ClearAllPoints(); content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, ui.scroll) end
 			syncTellDock(s)
 			if subHours and showSub then
 				e.subTipTitle = W.Lf("Usually here %s", subHours)
@@ -1653,6 +1658,7 @@ local function buildHome(body)
 		elseif s.empty:IsShown() then
 			s.empty.moreOpen = false; s.empty.pulse:Stop(); s.empty:Hide(); syncTellDock(s)
 		end
+		if not empty and (ui.scroll or 0) > (ui.scrollMax or 0) then ui.scroll = ui.scrollMax or 0; content:ClearAllPoints(); content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, ui.scroll) end
 		s.search.Hint()
 	end
 
@@ -1844,7 +1850,7 @@ function UI.LayoutCards(s, list)
 	end
 	local height = top + rowsH + UI.LIST_PAD
 	s.content:SetHeight(math.max(10, height))
-	local clipH = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - LIST_TOP - 8)
+	local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - LIST_TOP - 8)
 	ui.scrollMax = math.max(0, height - clipH)
 	ui.scrollTarget = clamp(ui.scrollTarget, 0, ui.scrollMax)
 	if s.staggerNext then

@@ -307,6 +307,8 @@ function DR.Heard(fromKey, name, kind, text)
 		if c.state == "lead" then
 			c.msg = text
 			DR.LeadAgain(c, "relay")
+		elseif (c.state == "queued" or c.state == "invited") and c.auto == "public" and not c.autoMsg and not c.oops then
+			c.msg, c.autoMsg = text, text
 		end
 		c.heardVia = fromKey
 		if not c.heardKind or c.heardKind == "l" then

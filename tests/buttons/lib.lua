@@ -89,6 +89,10 @@ end
 -- put the screen up the way the tour does; false (and why) when this screen can't be shown here
 function Lib.show(ctx, s, view)
 	local L, W, w = ctx.L, ctx.W, ctx.w
+	if W.db and W.db.winHeight == "tall" then
+		W.db.winHeight = "normal"
+		if W.UI and type(W.UI.ApplyHeight) == "function" then pcall(W.UI.ApplyHeight) end
+	end
 	if L.PhotoReset then pcall(L.PhotoReset, W) end
 	local ok, res = pcall(s.run, W, view or "folded")
 	w:advance(1.5)
