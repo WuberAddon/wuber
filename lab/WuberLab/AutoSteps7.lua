@@ -2326,4 +2326,247 @@ do
 			checkRow("shelf06a", "2.6.4 Driving Trophy shelf", "264-06a")
 			return out
 		end })
+
+	-- a_265_checks: local-only, self-restoring 2.6.5 checks (02 Tonight's goal, 05a Closed-crew wishes,
+	-- 05b Riders looking, 09a Customers Block/Unblock, 09b /wuber improve, 09e Blocked list search & order,
+	-- #762 Early leaver surname rendering, #766 Summons-only ride coupon, 09h Tall window)
+	screen({ id = "a_265_checks", side = "settings",
+		title = "2.6.5 local checks: Goal, Wishes, Riders looking, Block/Unblock, Improve, Blocked search, Surname, Coupon, Tall window",
+		run = function(W)
+			return P.settings(W, function() return true end)
+		end,
+		post = function(W)
+			local d = data()
+			d.s265 = {}
+			local r = d.s265
+			local UI, D, DR = W.UI, W.Driver, W.Drive
+			-- 02: Tonight's goal sets, computes progress, and clears cleanly
+			guarded(r, "goal02", function()
+				if not (D and fn(D, "GoalCopper") and fn(D, "SetGoalCopper") and fn(D, "ShiftGoalState")) then
+					r.goal02 = { skip = "Driver goal helpers not available" } return
+				end
+				local ch = fn(W, "Char") and W.Char() or nil
+				local hadGoal = ch and ch.goal or nil
+				D.SetGoalCopper(100000)
+				local setOk = D.GoalCopper() == 100000
+				local mid = D.ShiftGoalState({ copper = 50000 }, true)
+				local midOk = type(mid) == "table" and mid.goal == 100000 and mid.earned == 50000 and mid.reached == false
+				local hit = D.ShiftGoalState({ copper = 100000 }, true)
+				local hitOk = type(hit) == "table" and hit.reached == true and hit.fraction == 1
+				D.SetGoalCopper(0)
+				local cleared = D.GoalCopper() == 0 and D.ShiftGoalState({ copper = 0 }, true) == nil
+				D.SetGoalCopper(hadGoal or 0)
+				if ch and hadGoal == nil then ch.goal = nil end
+				r.goal02 = { ok = setOk and midOk and hitOk and cleared }
+			end)
+			-- 05a: Closed-crew wishes guard check & helper availability
+			guarded(r, "wish05a", function()
+				local Demand = modOf(W, "UI.Driver.Demand")
+				if not (Demand and fn(Demand, "maybeCrewWishToast")) then
+					r.wish05a = { skip = "UI.Driver.Demand not available" } return
+				end
+				local hasHelpers = fn(Demand, "List") and fn(Demand, "ridersLooking")
+				local guardOk = true
+				if type(W.db) == "table" and type(W.db.drive) == "table" then
+					local oldWatch = W.db.drive.watchBounty
+					W.db.drive.watchBounty = false
+					guardOk = (Demand.maybeCrewWishToast() == false)
+					W.db.drive.watchBounty = oldWatch
+				end
+				r.wish05a = { ok = hasHelpers and guardOk }
+			end)
+			-- 05b: Riders looking switch exists in Settings > Driving & toggles/restores cleanly
+			guarded(r, "looking05b", function()
+				if type(W.db) ~= "table" then r.looking05b = { skip = "W.db not ready" } return end
+				if fn(UI, "Show") then UI.Show("settings") end
+				if fn(UI, "OpenSettings") then UI.OpenSettings("drive") end
+				local st = settingsOf(W)
+				local hasCtrl = st and st.controls and st.controls.ridersWaiting ~= nil
+				local oldRW = W.db.ridersWaiting
+				W.db.ridersWaiting = false
+				local Demand = modOf(W, "UI.Driver.Demand")
+				local mutedOk = true
+				if Demand and fn(Demand, "ridersLooking") then
+					mutedOk = (Demand.ridersLooking() == nil)
+				end
+				W.db.ridersWaiting = true
+				local onOk = (W.db.ridersWaiting == true)
+				W.db.ridersWaiting = oldRW
+				if fn(UI, "UpdateSettings") then UI.UpdateSettings() end
+				r.looking05b = { ok = hasCtrl and mutedOk and onOk }
+			end)
+			-- 09a: Customers Block/Unblock round-trip on a fake name (zero network, cleaned up)
+			guarded(r, "block09a", function()
+				if not (DR and fn(DR, "Blacklist") and fn(DR, "Unblock") and fn(DR, "BlockEntry") and DR.db and type(DR.db.blocklist) == "table") then
+					r.block09a = { skip = "Drive blocklist helpers not available" } return
+				end
+				local fakeName, fakeKey = "Lab Fake Rider", "lab fake rider"
+				local prev = DR.db.blocklist[fakeKey]
+				local prevRef = DR.refusals and DR.refusals[fakeKey] or nil
+				local origSend = DR.Send
+				DR.Send = function() end
+				local blocked, unblocked = false, false
+				local okRun = pcall(function()
+					local k = DR.Blacklist(fakeName, "lab check", true)
+					blocked = (k == fakeKey and DR.BlockEntry(fakeKey) ~= nil)
+					local n = DR.Unblock(fakeName)
+					unblocked = ((n or 0) >= 1 and DR.BlockEntry(fakeKey) == nil)
+				end)
+				DR.Send = origSend
+				DR.db.blocklist[fakeKey] = prev
+				if DR.refusals then DR.refusals[fakeKey] = prevRef end
+				r.block09a = { ok = okRun and blocked and unblocked }
+			end)
+			-- 09b: /wuber improve opens & closes cleanly (empty/list path)
+			guarded(r, "improve09b", function()
+				local Bug = (UI and UI.Bug) or modOf(W, "UI.Bug")
+				if not (Bug and fn(Bug, "OpenImprove") and fn(Bug, "CloseImprove") and fn(Bug, "ImproveShown")) then
+					r.improve09b = { skip = "UI.Bug improve helpers not available" } return
+				end
+				local opened = Bug.OpenImprove() == true
+				local isShown = Bug.ImproveShown() == true
+				local copyEdit = Bug.frame and Bug.frame.copy and Bug.frame.copy.edit
+				local txt = copyEdit and textOf(copyEdit) or nil
+				local hasText = type(txt) == "string" and txt ~= ""
+				Bug.CloseImprove(true)
+				local closed = Bug.ImproveShown() == false
+				r.improve09b = { ok = opened and isShown and hasText and closed }
+			end)
+			-- 09e: Blocked list search & newest-first order
+			guarded(r, "blocked09e", function()
+				if not (DR and fn(DR, "Blacklist") and fn(DR, "Unblacklist") and fn(DR, "BlockedList") and DR.db and type(DR.db.blocklist) == "table") then
+					r.blocked09e = { skip = "DR.BlockedList not available" } return
+				end
+				local oldK, newK = "lab older rider", "lab newer rider"
+				local prevOld, prevNew = DR.db.blocklist[oldK], DR.db.blocklist[newK]
+				local newestFirst, searchOk = false, false
+				local okRun = pcall(function()
+					DR.Blacklist("Lab Older Rider", "old", true, "2026-12-01")
+					DR.Blacklist("Lab Newer Rider", "new", true, "2026-12-10")
+					local both = DR.BlockedList("lab ")
+					local posNew, posOld
+					for i, row in ipairs(both) do
+						if row.key == newK then posNew = i
+						elseif row.key == oldK then posOld = i end
+					end
+					newestFirst = (posNew ~= nil and posOld ~= nil and posNew < posOld)
+					local onlyNew = DR.BlockedList("lab newer")
+					searchOk = (#onlyNew == 1 and onlyNew[1].key == newK)
+				end)
+				DR.Unblacklist("Lab Older Rider", true)
+				DR.Unblacklist("Lab Newer Rider", true)
+				DR.db.blocklist[oldK] = prevOld
+				DR.db.blocklist[newK] = prevNew
+				r.blocked09e = { ok = okRun and newestFirst and searchOk }
+			end)
+			-- #762: Early leaver full Forever surname rendering via DR.CleanName
+			guarded(r, "surname762", function()
+				if not (DR and fn(DR, "CleanName")) then
+					r.surname762 = { skip = "DR.CleanName not available" } return
+				end
+				local a = DR.CleanName("Jane Doe-ForeverPvE") == "Jane Doe"
+				local b = DR.CleanName("Jane Doe") == "Jane Doe"
+				local c = DR.CleanName("Dan-CAMWOWEU4Realm7PvE") == "Dan"
+				r.surname762 = { ok = a and b and c }
+			end)
+			-- #766: Summons-only ride coupon round-trip (zero portal, cleaned up)
+			guarded(r, "coupon766", function()
+				if not (DR and fn(DR, "IssueCoupon") and fn(DR, "CouponDecide") and fn(DR, "CancelCoupon") and fn(DR, "CouponState")) then
+					r.coupon766 = { skip = "Drive coupon helpers not available" } return
+				end
+				local fakeName, fakeKey = "Lab Coupon Rider", "lab coupon rider"
+				local hadCoupons = type(W.db) == "table" and W.db.coupons ~= nil
+				local prevRec = hadCoupons and type(W.db.coupons.list) == "table" and W.db.coupons.list[fakeKey] or nil
+				local okAll = false
+				local okRun = pcall(function()
+					local issued, rec = DR.IssueCoupon(fakeName, "req-lab-1")
+					local avail = issued == true and type(rec) == "table" and DR.CouponState(fakeName) == "available"
+					local dSame = DR.CouponDecide(rec, { service = "summon", reqId = "req-lab-1" })
+					local sameSkip = type(dSame) == "table" and dSame.zeroDue == false
+					local dNext = DR.CouponDecide(rec, { service = "summon", reqId = "req-lab-2" })
+					local nextApply = type(dNext) == "table" and dNext.zeroDue == true and dNext.tag == "available"
+					local dPortal = DR.CouponDecide(rec, { service = "portal", reqId = "req-lab-2" })
+					local noPortal = type(dPortal) == "table" and dPortal.zeroDue == false
+					local cancelled = DR.CancelCoupon(fakeName) == true and DR.CouponState(fakeName) == nil
+					okAll = avail and sameSkip and nextApply and noPortal and cancelled
+				end)
+				if type(W.db) == "table" then
+					if not hadCoupons then
+						W.db.coupons = nil
+					elseif type(W.db.coupons) == "table" and type(W.db.coupons.list) == "table" then
+						W.db.coupons.list[fakeKey] = prevRec
+					end
+				end
+				r.coupon766 = { ok = okRun and okAll }
+			end)
+			-- 09h: Tall window height math, Settings > Window row, and normal -> tall -> normal restore
+			guarded(r, "tall09h", function()
+				if not (UI and fn(UI, "WantedHeight") and fn(UI, "ApplyHeight")) then
+					r.tall09h = { skip = "Window height helpers not available" } return
+				end
+				if fn(UI, "Show") then UI.Show("settings") end
+				if fn(UI, "OpenSettings") then UI.OpenSettings("window") end
+				local st = settingsOf(W)
+				local hasCtrl = st and st.controls and st.controls.winHeight ~= nil
+				local win = uiState(W) and uiState(W).win
+				local hasRowText = win and hasText(visibleTexts(win), "Window height") or false
+				local nh, nf = UI.WantedHeight("normal")
+				local th, tf = UI.WantedHeight("tall", 1080, 1.0)
+				local mathOk = (nh == 600 and nf == false and type(th) == "number" and th > 600 and tf == false)
+				local inC = type(_G.InCombatLockdown) == "function" and _G.InCombatLockdown() == true
+				local resizeOk = true
+				if not inC and type(W.db) == "table" then
+					local oldWH = W.db.winHeight
+					local Kit = modOf(W, "UI.Kit")
+					local function curH()
+						if Kit and fn(Kit, "WinH") then return Kit.WinH() end
+						return win and callm(win, "GetHeight") or nil
+					end
+					W.db.winHeight = "tall"
+					UI.ApplyHeight(false)
+					local _, curFellBack = UI.WantedHeight("tall")
+					local tallH = curH()
+					local tallOk = curFellBack or (type(tallH) == "number" and tallH > 600)
+					W.db.winHeight = "normal"
+					UI.ApplyHeight(false)
+					local normH = curH()
+					local normOk = (normH == 600)
+					W.db.winHeight = oldWH
+					UI.ApplyHeight(false)
+					if fn(UI, "UpdateSettings") then UI.UpdateSettings() end
+					resizeOk = tallOk and normOk
+				end
+				r.tall09h = { ok = hasCtrl and hasRowText and mathOk and resizeOk }
+			end)
+			return true
+		end,
+		verify = function()
+			local r = data().s265
+			if not r then return "skip", "2.6.5 local checks did not set up" end
+			local out = {}
+			local function checkRow(key, name, step)
+				local v = r[key]
+				if type(v) ~= "table" then
+					out[#out + 1] = result(name, "skip", "did not run", step)
+				elseif v.skip then
+					out[#out + 1] = result(name, "skip", v.skip, step)
+				elseif v.broke then
+					out[#out + 1] = result(name, "look", "check broke: " .. v.broke, step)
+				elseif v.ok then
+					out[#out + 1] = result(name, "pass", "proved locally", step)
+				else
+					out[#out + 1] = result(name, "look", "check returned false", step)
+				end
+			end
+			checkRow("goal02", "2.6.5 Tonight's goal", "265-02")
+			checkRow("wish05a", "2.6.5 Closed-crew wishes", "265-05a")
+			checkRow("looking05b", "2.6.5 Riders looking", "265-05b")
+			checkRow("block09a", "2.6.5 Customers Block/Unblock", "265-09a")
+			checkRow("improve09b", "2.6.5 /wuber improve", "265-09b")
+			checkRow("blocked09e", "2.6.5 Blocked list search & order", "265-09e")
+			checkRow("surname762", "2.6.5 Early leaver surname", "265-762")
+			checkRow("coupon766", "2.6.5 Summons-only ride coupon", "265-766")
+			checkRow("tall09h", "2.6.5 Tall window", "265-09h")
+			return out
+		end })
 end
