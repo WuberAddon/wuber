@@ -164,10 +164,10 @@ test("channel join 265: refused sends first, then the old join's notice: still o
 	local Base = r.W.Mod("Net.Base")
 	local joins = countJoins(w, r)
 	local left0, lines0 = r.leftChannels or 0, rejoinLines(r)
+	local idx = r.W.ChannelIndex() -- (the old join's number: the repair below leaves at once)
 	Base.channelSent(false)
 	Base.channelSent(false) -- the "lost" repair starts
 	eq(Base.repairing(), true, "a repair runs")
-	local idx = r.W.ChannelIndex()
 	r:fire("CHAT_MSG_CHANNEL_NOTICE", "NOT_ALLOWED_IN_CHANNEL", "", "", idx .. ". " .. r.W.CHANNEL, "", "", 0, idx, r.W.CHANNEL)
 	Base.channelSent(false)
 	Base.channelSent(false)
