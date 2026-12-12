@@ -4,9 +4,14 @@
 --   W.AcceptSummon...).
 -- API: W.FlushQueue, W.QueueLength, W.SendChannel, CX.send, W.SendTo, W.InGroupWith, W.Invite,
 --   W.LeaveGroup, W.AcceptInvite, W.AcceptSummon, W.IsWarlock,
---   NETK.{CANT_SEND_PROBE,MAX_LOW,FLY_QUEUED}, W.SendRoute / Mod.sendRoute (the guild and group route's Q or K)
+--   NETK.{CANT_SEND_PROBE,MAX_LOW,FLY_QUEUED,SAME_QUIET}, W.SendRoute / Mod.sendRoute (the guild and group route's Q or K),
+--   Mod.dropped(kind) (one message given up, counted in W.net.dropped and by kind in W.net.droppedBy), Mod.answersWaiting()
+--   (Net.Beacons: the waiting whispers that are not a K), Mod.flyRoom() and
+--   Mod.queuedFor(kind, key) (Net.Flights: is there room for a flight price, is one still waiting for this player)
 -- Internals: COALESCE, ROUTE, transmitRoute, enqueue, hideInvitePopup, money, whisperKind, ASK / ask (the "can this player be whispered?"
---   check before a hidden whisper; Mod.ASK holds its numbers, Mod.ask its state; counters W.net.notSent, W.net.askSilent)
+--   check before a hidden whisper; Mod.ASK holds its numbers, Mod.ask its state; counters W.net.notSent, W.net.askSilent),
+--   evict, order, SAME / lastOut (the same words to the same player are not sent twice in a row: W.net.merged, W.net.mergedBy),
+--   HELD_BACK (kinds not whispered to a name inside its "No player named" back-off)
 -- Uses: Net.Base, Net.Community
 -- Later: Drive.Queue (W.Drive.customers[key].guid, read at run time: the GUID of a whisper target)
 -- Events: listens ENCOUNTER_START, ENCOUNTER_END, PLAYER_ENTERING_WORLD; from the first whisper check only (never at
@@ -29,6 +34,73 @@ local CX, comm = CommunityMod.CX, CommunityMod.comm
 local plain, str, num = W.Plain, W.Str, W.Num
 
 local queue = {}
+
+-- One message given up unsent: counted in all (W.net.dropped) and by kind (W.net.droppedBy), so a busy driver's figures say
+-- what was lost (a flight price, names for a peer) and what was not (an answer to a rider).
+local function dropped(kind)
+	W.net.dropped = W.net.dropped + 1
+	local by = W.net.droppedBy
+	if type(by) ~= "table" then
+		by = {}
+		W.net.droppedBy = by
+	end
+	kind = type(kind) == "string" and kind or "?"
+	by[kind] = (by[kind] or 0) + 1
+end
+
+-- A waiting message leaves the queue unsent: counted, and whoever queued it with a done function is told (done(true)).
+local function evict(i)
+	local item = table.remove(queue, i)
+	if not item then return end
+	dropped(item.kind)
+	if item.done then W.Safe("lost", item.done, true) end
+end
+
+-- The same words to the same player twice in a row: a D or an X (one family: an X between two equal Ds is news) or a K whose
+-- text is exactly what last left for that player less than SAME_QUIET seconds ago is not sent again. She already holds it;
+-- the second copy would only take the place of somebody's answer. Counted in W.net.merged and W.net.mergedBy[kind].
+NETK.SAME_QUIET = 15
+local SAME = { D = "b", X = "b", K = "k" }
+local lastOut, lastOutN = {}, 0 -- key -> { b = { text, at }, k = { text, at } }
+local function noteOut(item)
+	local fam = SAME[item.kind]
+	if not fam then return end
+	local key = W.Key(item.target)
+	if not key then return end
+	local t = now()
+	if lastOutN > 300 then
+		lastOutN = 0
+		for k, e in pairs(lastOut) do
+			local keep = false
+			for _, f in pairs(e) do
+				if t - f.at < NETK.SAME_QUIET then keep = true end
+			end
+			if keep then lastOutN = lastOutN + 1 else lastOut[k] = nil end
+		end
+	end
+	local e = lastOut[key]
+	if not e then
+		e = {}
+		lastOut[key] = e
+		lastOutN = lastOutN + 1
+	end
+	e[fam] = { text = item.text, at = t }
+end
+local function sameAsLast(key, kind, text)
+	local fam = SAME[kind]
+	local e = fam and lastOut[key]
+	local f = e and e[fam]
+	if not (f and f.text == text and now() - f.at < NETK.SAME_QUIET) then return false end
+	W.net.merged = (W.net.merged or 0) + 1
+	local by = W.net.mergedBy
+	if type(by) ~= "table" then
+		by = {}
+		W.net.mergedBy = by
+	end
+	by[kind] = (by[kind] or 0) + 1
+	return true
+end
+
 local tokens, lastRefill = NETK.BURST, nil
 local flushPending = false
 local flushWake = 0 -- when the pending flush timer fires
@@ -68,11 +140,13 @@ local QUIET, SLOW, SLOW_FACTOR, LOAD_BURST = 0, 0, 0.1, 2
 local quietUntil, slowUntil = 0, 0
 
 local THROTTLED = { [3] = true, [8] = true } -- AddonMessageThrottle, ChannelThrottle
+local NOT_IN_CHANNEL = 7 -- InvalidChannel: the game's answer to a send on a channel this character is not in
 do
 	local E = type(Enum) == "table" and Enum.SendAddonMessageResult
 	if type(E) == "table" then
 		if num(E.AddonMessageThrottle) then THROTTLED[E.AddonMessageThrottle] = true end
 		if num(E.ChannelThrottle) then THROTTLED[E.ChannelThrottle] = true end
+		if num(E.InvalidChannel) then NOT_IN_CHANNEL = E.InvalidChannel end
 	end
 end
 
@@ -167,7 +241,7 @@ local function transmit(item)
 	if item.chan == "CHANNEL" then
 		target = W.ChannelIndex() -- read again: the index can change
 		if not target then
-			W.net.dropped = W.net.dropped + 1
+			dropped(item.kind)
 			return true
 		end
 	end
@@ -223,10 +297,14 @@ local function transmit(item)
 			W.net.cantSend = false
 			W.Fire("NETWORK", W.OnNetwork())
 		end
+		if item.chan == "WHISPER" then noteOut(item) end
+		if item.chan == "CHANNEL" and BaseMod.channelSent then BaseMod.channelSent(true) end
 	else
 		W.net.failed = W.net.failed + 1
 		-- not in the channel any more, or not in a group: not the account's fault
 		if not (res == 7 or res == 5) then noteHardFail() end
+		-- "not in that channel" although the game's list still shows ours: Net.Base leaves and joins again (with a back-off)
+		if item.chan == "CHANNEL" and res == NOT_IN_CHANNEL and BaseMod.channelSent then BaseMod.channelSent(false) end
 	end
 	return true
 end
@@ -348,7 +426,8 @@ NETK.MAX_LOW = 12 -- whisper-fallback messages (D, X, Q, K by whisper) waiting a
 
 -- Order in the queue: ride whispers (1), then channel beacons (D, X) ahead of waiting
 -- whisper-fallback messages (2, where only whispers count toward MAX_LOW), then the channel (3),
--- then shared flight prices (4).
+-- then shared flight prices (4). Among the whispers of priority 2 a K (names for a peer to try) waits behind the rest:
+-- a rider is waiting on an answer (D, X, a list) or a question, nobody on a K (order).
 NETK.FLY_QUEUED = 3 -- shared-flight-price messages waiting at most
 local function priority(chan, kind, urgent, route)
 	if kind == "F" then return 4 end
@@ -357,6 +436,12 @@ local function priority(chan, kind, urgent, route)
 	if chan == "CHANNEL" then return (kind == "D" or kind == "X") and 2 or 3 end
 	if WHISPER_TOO[kind] or kind == "K" then return 2 end
 	return 1
+end
+
+-- Where a message stands among those waiting: its priority, a whispered K half a step later (with Leylines on, a K that
+-- answers a rider who asked about another place gets its full priority back: the hook line in enqueue).
+local function order(prio, chan, kind)
+	return prio + ((chan == "WHISPER" and kind == "K") and 0.5 or 0)
 end
 
 -- How many whisper-fallback messages (priority 2, chat type WHISPER, held ones included) wait now.
@@ -368,6 +453,21 @@ local function fallbackWaiting()
 	for _, h in pairs(ask.held) do
 		for _, it in ipairs(h.items) do
 			if priority("WHISPER", it.kind) == 2 then n = n + 1 end
+		end
+	end
+	return n
+end
+
+-- The same count without the Ks: they wait behind every answer and question (order), so they must not hold back a
+-- driver's answers, which Net.Beacons tops up to two waiting.
+local function answersWaiting()
+	local n = fallbackWaiting()
+	for _, item in ipairs(queue) do
+		if item.prio == 2 and item.chan == "WHISPER" and (item.ord or 2) > 2 then n = n - 1 end
+	end
+	for _, h in pairs(ask.held) do
+		for _, it in ipairs(h.items) do
+			if it.kind == "K" then n = n - 1 end
 		end
 	end
 	return n
@@ -391,28 +491,43 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 	if W.net.cantSend then
 		-- this account can't send: drop it, but let one through every 5 min (a probe)
 		if now() < (W.net.probeAt or 0) then
-			W.net.dropped = W.net.dropped + 1
+			dropped(kind)
 			return false
 		end
 		W.net.probeAt = now() + NETK.CANT_SEND_PROBE
 	end
 	local isBeacon = chan == "CHANNEL" and (kind == "D" or kind == "X")
 	local prio = priority(chan, kind, urgent, route)
+	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, done = done, route = route }
+	item.ord = order(prio, chan, kind)
+	if W.RINGS_ON then item.ord = W.Mod("Net.RingBudget").order(item) end -- rings
+	local ord = item.ord
+	local late = ord > prio -- (names for a peer: the first thing to wait and to give way)
 	if prio == 4 then
 		local low = 0
 		for _, item in ipairs(queue) do if item.prio == 4 then low = low + 1 end end
 		if low >= NETK.FLY_QUEUED then
-			W.net.dropped = W.net.dropped + 1
+			dropped(kind)
 			return false
 		end
 	end
 	if prio == 2 and not urgent and not isBeacon then
-		-- the fallback never crowds the queue: past 12 waiting whispers, a new one is dropped
-		local low = 0
-		for _, item in ipairs(queue) do if item.prio == 2 and item.chan == "WHISPER" then low = low + 1 end end
+		-- the fallback never crowds the queue: past 12 waiting whispers one gives way. A K (names for a peer to try) is the first
+		-- thing given up: a new K is dropped, and anything else (an answer, a question) takes the place of the newest waiting K;
+		-- with no K waiting the new one is dropped, as before.
+		local low, newestK = 0, nil
+		for i, other in ipairs(queue) do
+			if other.prio == 2 and other.chan == "WHISPER" then
+				low = low + 1
+				if (other.ord or 2) > 2 and i > 1 then newestK = i end
+			end
+		end
 		if low >= NETK.MAX_LOW then
-			W.net.dropped = W.net.dropped + 1
-			return false
+			if late or not newestK then
+				dropped(kind)
+				return false
+			end
+			evict(newestK)
 		end
 	end
 	-- full: the lowest-priority item waiting goes (the newest of the
@@ -425,25 +540,22 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 		end
 		local wp = worst and (queue[worst].prio or 3) or 1
 		if prio > wp then
-			W.net.dropped = W.net.dropped + 1
+			dropped(kind)
 			return false
 		end
-		if wp > 1 or prio > 1 or #queue >= NETK.MAX_QUEUE + 20 then
-			table.remove(queue, worst)
-			W.net.dropped = W.net.dropped + 1
-		end
+		if wp > 1 or prio > 1 or #queue >= NETK.MAX_QUEUE + 20 then evict(worst) end
 	end
 	if stale then
 		for i, other in ipairs(queue) do
 			if other == stale then table.remove(queue, i) break end
 		end
 	end
-	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, done = done, route = route }
 	local at = #queue + 1
-	-- ahead of every message of a lower priority still waiting, and for channel beacons ahead of waiting whispers at priority 2
+	-- ahead of every message of a lower priority still waiting (a K by whisper counts as half a step lower), and for channel
+	-- beacons ahead of waiting whispers at priority 2
 	for i, other in ipairs(queue) do
 		local op = other.prio or 3
-		if op > prio
+		if (other.ord or op) > ord
 			or (isBeacon and op == prio and other.chan == "WHISPER")
 			or (urgent and op == prio and other.kind ~= "D") then
 			at = i
@@ -634,6 +746,11 @@ local function listen()
 	W.On(ASK.EVENT, onAnswer)
 end
 
+-- The kinds that are not whispered to a player whose name has just bounced, for as long as Net.Rides' back-off for her
+-- runs (fb.offlineUntil; any whisper from her ends it): the questions, answers, names and lists of finding each other, and the
+-- two that go to every driver asked lately (B "booked", W a bounty). A ride's own messages always go.
+local HELD_BACK = { Q = true, K = true, D = true, X = true, M = true, Z = true, B = true, W = true }
+
 -- Sends a message by addon whisper to one player: W.SendTo("Anita Lift", "R", id, ...).
 -- A queued S (or P, or G, or A) for the same ride and player is replaced by the newer one. Returns
 -- false for a bad name, or ourselves.
@@ -649,6 +766,14 @@ function W.SendTo(name, kind, ...)
 	if kind == "D" or kind == "X" then coalesce = "wD:" .. key end
 	if kind == "Q" or kind == "K" or kind == "W" then coalesce = "w" .. kind .. ":" .. key end
 	local text = W.Encode(kind, ...)
+	-- her name bounced ("No player named") and the back-off still runs: nothing but a ride's own messages is whispered to her
+	local off = HELD_BACK[kind] and fb.offlineUntil[key]
+	if off and now() < off then
+		W.net.notSent = (W.net.notSent or 0) + 1
+		return false
+	end
+	-- exactly what last left for her a moment ago: she holds it already (true: nothing more to do for the caller)
+	if sameAsLast(key, kind, text) then return true end
 	-- messages already held for this player: the new one joins them (the same coalesce key replaces the held one)
 	local h = ask.held[key]
 	if h then
@@ -785,6 +910,23 @@ local function money()
 	return num(call(GetMoney))
 end
 
+-- Net.Flights: whether the outbox still takes a shared flight price (FLY_QUEUED wait at most), so a full line is not offered
+-- one more at every whisper heard; and whether a message of a kind still waits for a player.
+function Mod.flyRoom()
+	local low = 0
+	for _, item in ipairs(queue) do
+		if item.prio == 4 then low = low + 1 end
+	end
+	return low < NETK.FLY_QUEUED
+end
+function Mod.queuedFor(kind, key)
+	for _, item in ipairs(queue) do
+		if item.kind == kind and item.chan == "WHISPER" and W.Key(item.target) == key then return true end
+	end
+	return false
+end
+
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
+Mod.dropped, Mod.answersWaiting = dropped, answersWaiting
 Mod.enqueue, Mod.fallbackWaiting, Mod.hideInvitePopup, Mod.money, Mod.whisperKind = enqueue, fallbackWaiting, hideInvitePopup, money, whisperKind
 Mod.ASK, Mod.ask = ASK, ask -- (the tests read the whisper check's numbers and state)

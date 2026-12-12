@@ -186,6 +186,21 @@ local function formatResults(res)
 	return table.concat(parts, " ")
 end
 
+-- (2.6.5) what the outbox gave up, by kind, the repeats it did not send, and the channel rejoins after refused sends;
+-- nothing on a Wuber that does not count them.
+local function formatDropped(net)
+	local parts = {}
+	if type(net.droppedBy) == "table" then
+		local kinds = {}; for k in pairs(net.droppedBy) do kinds[#kinds + 1] = tostring(k) end; table.sort(kinds)
+		for _, k in ipairs(kinds) do parts[#parts + 1] = k .. "=" .. tostring(net.droppedBy[k]) end
+		table.insert(parts, 1, #kinds > 0 and "droppedBy" or "droppedBy none")
+	end
+	if L.num(net.merged) then parts[#parts + 1] = "merged=" .. L.num(net.merged) end
+	if L.num(net.chanRefused) then parts[#parts + 1] = "chanRefused=" .. L.num(net.chanRefused) end
+	if L.num(net.chanRejoins) then parts[#parts + 1] = "chanRejoins=" .. L.num(net.chanRejoins) end
+	return table.concat(parts, " ")
+end
+
 local function logCounters()
 	local W = L.W()
 	if not W then L.Log("net", "no Wuber") return end
@@ -197,6 +212,8 @@ local function logCounters()
 		L.num(net.sent) or 0, L.num(net.failed) or 0, L.num(net.heard) or 0, L.num(net.dropped) or 0,
 		L.num(net.hardFails) or 0, L.num(net.cantSend) or 0, L.num(net.joined) or 0, L.num(net.whisperOnly) or 0,
 		L.num(net.rejoined) or 0, q, drv, L.num(net.byWhisper) or 0, riders, unc, formatResults(net.results))
+	local more = formatDropped(net)
+	if more ~= "" then line = line .. " " .. more end
 	L.Log("net", line)
 	local _, off = readChannel()
 	G.Put("NETWATCH", line, { sent = L.num(net.sent) or 0, failed = L.num(net.failed) or 0, heard = L.num(net.heard) or 0,
@@ -290,7 +307,13 @@ local function wire()
 	end)
 	local W = L.W()
 	if W and type(W.FindLog) == "table" and type(W.FindLog.Channel) == "function" then
-		L.Hook(W.FindLog, "Channel", function(kind, detail) if kind == "rejoin" and detail == "isolated" then logFindLogRejoin() end end)
+		L.Hook(W.FindLog, "Channel", function(kind, detail)
+			if kind == "rejoin" and detail == "isolated" then logFindLogRejoin() end
+			if kind == "rejoin" and detail == "lost" then -- (2.6.5) sends refused with "not in that channel": Wuber leaves and joins again
+				local idx, off = readChannel()
+				L.Log("chan", string.format("rejoin lost (sends refused) index=%d off=%s", idx, off))
+			end
+		end)
 	end
 	if type(C_ChatInfo) == "table" then L.Hook(C_ChatInfo, "SendAddonMessage", onSendAddon) end
 	if type(SendAddonMessage) == "function" and not (type(C_ChatInfo) == "table" and C_ChatInfo.SendAddonMessage == SendAddonMessage) then

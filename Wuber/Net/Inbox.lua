@@ -139,6 +139,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		-- a Wuber user who whispers us: a contact (asked now and then, for their K), and
 		-- our K to them (at most once per 10 min)
 		fb.offlineUntil[key] = nil
+		fb.bounced[key] = nil -- (she is there: the next bounce starts a new row)
 		local good = goodName(name)
 		if good then rememberPeer(key, good, addr) end
 		if kind ~= "F" then maybeGossip(addr, key, kind) end

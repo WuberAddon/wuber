@@ -624,7 +624,7 @@ end
 -- Being a driver: the whisper fallback (riders who can't hear us on the channel)
 ---------------------------------------------------------------------------
 
-local fallbackWaiting = TransportMod.fallbackWaiting
+local fallbackWaiting = TransportMod.answersWaiting -- (2.6.5: a waiting K, which goes last, no longer holds an answer back)
 
 NETK.RIDER_KEEP = 330   -- a rider who whispered us a Q gets our changes for this long (5.5 min: riders ask a quiet driver every 5 min)
 NETK.PUSH_MAX = 600     -- memory cap of fb.riders (oldest go first)

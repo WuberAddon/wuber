@@ -181,8 +181,16 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	if W.RINGS_ON then W.Mod("Net.Rings").bounced(key, whisperedRecently(key)) end -- rings
 	if whisperedRecently(key) then
 		-- our whisper fallback asked someone offline: not again for 5 min (rider), and no
-		-- more of our changes to a rider who left (driver)
-		fb.offlineUntil[key] = now() + ((W.IsCreator(key) or W.IsSeed(key)) and 1800 or 300) -- founders and seeds: often not on
+		-- more of our changes to a rider who left (driver). A name that bounces again is left alone longer each time
+		-- (NETK.OFFLINE_FOR, OFFLINE_FOUNDER, OFFLINE_AGAIN: 5 min, 30 min, an hour), until that player whispers us.
+		local row = fb.bounced[key]
+		if not row then
+			row = { n = 0 }
+			fb.bounced[key] = row
+		end
+		row.n, row.at = row.n + 1, now()
+		local step = row.n + ((W.IsCreator(key) or W.IsSeed(key)) and 1 or 0) -- founders and seeds: often not on
+		fb.offlineUntil[key] = now() + (step <= 1 and NETK.OFFLINE_FOR or step == 2 and NETK.OFFLINE_FOUNDER or NETK.OFFLINE_AGAIN)
 		fb.riders[key] = nil
 		if fb.unconfirmed and fb.unconfirmed[key] then
 			-- a name from gossip nobody plays: dropped, not taken again for 30 min

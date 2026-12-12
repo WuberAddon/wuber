@@ -12,7 +12,9 @@
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
---   onJoined (set by Net.Beacons); accessor resetJoinTry
+--   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome:
+--   refused sends in a row -> leave and join again, NETK.{LOST_AFTER,LOST_WAITS}; counters W.net.chanRefused, W.net.chanRejoins;
+--   find log "rejoin" / "lost")
 -- Uses: (none)
 -- Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank, Drive.ScrollHop (their `heard`, for kinds G, V, W, L, J), Net.Outreach
 --   (W.ChannelBase: the game's channel names in every language)
@@ -94,6 +96,8 @@ W.incoming = W.incoming or {}
 W.ride = nil
 W.net = { sent = 0, failed = 0, heard = 0, dropped = 0, joined = false, warned = false,
 	results = { CHANNEL = {}, WHISPER = {} },
+	droppedBy = {},      -- kind -> messages given up unsent (their sum is dropped); merged / mergedBy: a repeat of what just left, not sent
+	merged = 0, mergedBy = {},
 	whisperOnly = false, -- in the channel, but only our own echoes heard there for 3 min while drivers answer by whisper
 	byWhisper = 0,       -- drivers listed now whose last beacon came by whisper
 	rejoined = false }   -- the channel was left and joined again once this session (see the whisper fallback)
@@ -465,6 +469,7 @@ local fb = {
 	qSent = {},         -- times of our whispered Qs, for a cap (rider)
 	replyPending = {},  -- key -> true while our staggered answer to them waits (driver)
 	booked = {},        -- key -> when they asked us for a ride or it ended paid (driver)
+	bounced = {},       -- key -> { n, at }: "No player named" answers to our whispers in a row (any whisper from them ends the row)
 }
 W.fallback = fb -- read by the tests and /wuber status
 
@@ -960,6 +965,44 @@ function W.CheckChannel(tryJoin)
 		end)
 	end
 	return false
+end
+
+-- The game answers our channel sends with "not in that channel" (result 7) while its own list still shows the channel
+-- (seen on a driver in the real game, 11 Dec 2026: every channel send of the session refused, 109 in a row, not one accepted;
+-- nothing in Wuber had left the channel, and W.CheckChannel saw nothing wrong because GetChannelName still gave a number). Net.Transport
+-- tells every channel send's outcome here. After NETK.LOST_AFTER refused sends in a row the channel is left and joined
+-- again the usual way (W.CheckChannel: only once the game's own channels are in, and moved past them, so they keep their
+-- numbers), at most once per NETK.LOST_WAITS step (at once, then 1, 5 and 15 minutes apart) until a send is accepted
+-- again. Never in combat. Each try is noted in the find log ("rejoin", "lost") and counted (W.net.chanRejoins).
+-- Why it happens, as far as the Lab logs of that evening show: the game answered the join with NOT_ALLOWED_IN_CHANNEL and
+-- still put the channel in its list, so it was never really joined. This recovery does not depend on seeing that notice:
+-- it goes by what the sends are answered, so a channel lost in the middle of a session is found the same way.
+NETK.LOST_AFTER = 2
+NETK.LOST_WAITS = { 0, 60, 300, 900 }
+local lost = { n = 0, tries = 0, nextAt = 0, leaving = false }
+function Mod.channelSent(accepted)
+	if accepted then
+		lost.n, lost.tries, lost.nextAt = 0, 0, 0
+		return
+	end
+	lost.n = lost.n + 1
+	W.net.chanRefused = (W.net.chanRefused or 0) + 1
+	if lost.n < NETK.LOST_AFTER or lost.leaving then return end
+	local t = now()
+	if t < lost.nextAt then return end
+	if type(LeaveChannelByName) ~= "function" or (type(W.InCombat) == "function" and W.InCombat()) then return end -- (the next refused send asks again)
+	lost.tries = lost.tries + 1
+	lost.nextAt = t + NETK.LOST_WAITS[math.min(lost.tries + 1, #NETK.LOST_WAITS)]
+	lost.n, lost.leaving = 0, true
+	W.net.chanRejoins = (W.net.chanRejoins or 0) + 1
+	if W.FindLog then W.FindLog.Channel("rejoin", "lost") end
+	pcall(LeaveChannelByName, W.CHANNEL)
+	W.After(3, function()
+		lost.leaving = false
+		W.CheckChannel(false) -- notices it is gone
+		lastJoinTry = -100
+		W.CheckChannel(true)
+	end)
 end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
