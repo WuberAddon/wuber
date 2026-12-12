@@ -462,3 +462,140 @@ test("ui.tall: scroll lists show more rows at Tall (820) than Normal (600) and n
 
 	T.clean(w)
 end)
+
+
+test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-screen fallback, combat deferral, restore Normal", function()
+	local w = T.newWorld({ screenW = 1920, screenH = 1080 })
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W = a.W
+	W.db.coach = true
+	local K = W.Mod("UI.Kit")
+	local UI = W.UI
+
+	-- Default is Normal (600)
+	eq(K.WinH(), 600, "default window height is 600")
+	ok(type(UI.WantedHeight) == "function", "UI.WantedHeight exists")
+	local h0, fb0 = UI.WantedHeight()
+	eq(h0, 600, "WantedHeight default is 600")
+	eq(fb0, false, "WantedHeight default did not fall back")
+
+	-- Pure height math: Tall capped by screenH / scale - chrome (57)
+	local hTall, fbTall = UI.WantedHeight("tall", 1080, 1.15)
+	eq(hTall, 820, "Tall on 1080 @ 1.15 is 820")
+	eq(fbTall, false, "Tall on 1080 @ 1.15 did not fall back")
+	local hMid, fbMid = UI.WantedHeight("tall", 900, 1.15)
+	eq(hMid, math.floor((900 - 8) / 1.15 - 57), "Tall on 900 @ 1.15 is capped by screenH/scale")
+	eq(fbMid, false, "Tall on 900 @ 1.15 did not fall back")
+	local hSmall, fbSmall = UI.WantedHeight("tall", 700, 1.15)
+	eq(hSmall, 600, "Tall on 700 @ 1.15 falls back to 600")
+	eq(fbSmall, true, "Tall on 700 @ 1.15 reports fallback")
+
+	-- Open Settings > Window and click Tall segment
+	UI.OpenSettings("window")
+	w:advance(0.5)
+	local rowsSt = W.Mod("UI.Settings.Rows").st
+	local seg = rowsSt and rowsSt.controls and rowsSt.controls.winHeight
+	ok(seg and seg.buttons and #seg.buttons == 2, "Settings > Window has Window height segmented control (Normal / Tall)")
+	eq(seg.value, "normal", "Window height segmented control starts on normal")
+
+	-- Click Tall out of combat -> saves beside W.db.scale and raises height to 820
+	a:clickOn(seg.buttons[2])
+	w:advance(0.1)
+	eq(W.db.winHeight, "tall", "clicking Tall saves W.db.winHeight = 'tall'")
+	eq(K.WinH(), 820, "clicking Tall out of combat raises WinH to 820")
+	eq(UI.state.win:GetHeight(), 820, "WuberFrame height is 820")
+
+	-- Scale change re-checks Tall height without shrinking scale unnecessarily
+	W.db.scale = 1.4
+	W.Fire("SETTINGS", "scale")
+	eq(K.WinH(), math.floor((1080 - 8) / 1.4 - 57), "scale 1.4 clamps Tall to fit without shrinking scale")
+	ok(math.abs(UI.state.win:GetScale() - 1.4) < 0.001, "scale stays 1.4 when Tall clamps")
+	W.db.scale = nil
+	W.Fire("SETTINGS", "scale")
+	eq(K.WinH(), 820, "clearing scale restores Tall 820")
+
+	-- Display size shrink re-checks height (clamps then falls back to 600 on small screen)
+	a.env.UIParent:SetSize(1600, 900)
+	a:fire("DISPLAY_SIZE_CHANGED")
+	eq(K.WinH(), math.floor((900 - 8) / 1.15 - 57), "DISPLAY_SIZE_CHANGED clamps Tall to 900 @ 1.15")
+
+	a.env.UIParent:SetSize(1280, 700)
+	a:fire("UI_SCALE_CHANGED")
+	eq(K.WinH(), 600, "UI_SCALE_CHANGED falls back to 600 on small screen")
+
+	-- Restore screen size -> Tall returns to 820
+	a.env.UIParent:SetSize(1920, 1080)
+	a:fire("DISPLAY_SIZE_CHANGED")
+	eq(K.WinH(), 820, "DISPLAY_SIZE_CHANGED restores Tall 820 when room returns")
+
+	-- Switch back to Normal out of combat -> restores 600
+	a:clickOn(seg.buttons[1])
+	w:advance(0.1)
+	eq(W.db.winHeight, "normal", "clicking Normal saves W.db.winHeight = 'normal'")
+	eq(K.WinH(), 600, "clicking Normal out of combat restores 600")
+
+	-- Combat deferral branch 1: Normal -> Tall during combat defers until PLAYER_REGEN_ENABLED
+	local toasts = {}
+	local origToast = UI.Toast
+	UI.Toast = function(msg, kind) toasts[#toasts + 1] = tostring(msg); if origToast then return origToast(msg, kind) end end
+	w:enterCombat(a)
+	a:clickOn(seg.buttons[2])
+	w:advance(0.1)
+	eq(W.db.winHeight, "tall", "Tall choice saved even in combat")
+	eq(K.WinH(), 600, "window height does NOT change during combat (Normal -> Tall)")
+	eq(toasts[#toasts], "Window height changes after combat", "combat deferral shows combat toast")
+	w:leaveCombat(a)
+	w:advance(0.5)
+	eq(K.WinH(), 820, "deferred Tall applies after PLAYER_REGEN_ENABLED")
+
+	-- Combat deferral branch 2: Tall -> Normal during combat defers until PLAYER_REGEN_ENABLED
+	w:enterCombat(a)
+	a:clickOn(seg.buttons[1])
+	w:advance(0.1)
+	eq(W.db.winHeight, "normal", "Normal choice saved even in combat")
+	eq(K.WinH(), 820, "window height does NOT change during combat (Tall -> Normal)")
+	w:leaveCombat(a)
+	w:advance(0.5)
+	eq(K.WinH(), 600, "deferred Normal applies after PLAYER_REGEN_ENABLED")
+
+	-- Small-screen user click falls back to 600 and toasts
+	a.env.UIParent:SetSize(1280, 700)
+	a:clickOn(seg.buttons[2])
+	w:advance(0.1)
+	eq(W.db.winHeight, "tall", "Tall saved even when screen is currently too small")
+	eq(K.WinH(), 600, "clicking Tall on small screen stays at 600")
+	eq(toasts[#toasts], "Not enough room for Tall.", "small-screen Tall shows fallback toast")
+	UI.Toast = origToast
+
+	-- Settings home summary reflects Tall in Simple mode and stays unchanged at Normal
+	local FindMod = W.Mod("UI.Settings.Find")
+	W.db.advanced = false
+	W.db.scale = 1.15
+	W.db.winHeight = "normal"
+	eq(FindMod.summary("window"), "Size 115%", "Settings home summary unchanged at Normal")
+	W.db.winHeight = "tall"
+	eq(FindMod.summary("window"), "Size 115% · tall", "Settings home summary shows tall when Tall is on")
+
+	-- UI.UpdateSettings syncs segmented control from W.db.winHeight
+	W.db.winHeight = "normal"
+	UI.UpdateSettings()
+	eq(seg.value, "normal", "UpdateSettings syncs segmented control to normal")
+	W.db.winHeight = "tall"
+	UI.UpdateSettings()
+	eq(seg.value, "tall", "UpdateSettings syncs segmented control to tall")
+
+	T.clean(w)
+end)
+
+test("ui.tall.settings: saved Tall choice restores on login", function()
+	local w = T.newWorld({ screenW = 1920, screenH = 1080 })
+	local a = T.driver(w, T.ANITA, { spot = "Undercity", saved = { Wuber = { winHeight = "tall", coach = true } } })
+	w:advance(15)
+	local W = a.W
+	local K = W.Mod("UI.Kit")
+	eq(W.db.winHeight, "tall", "saved W.db.winHeight loaded")
+	eq(K.WinH(), 820, "saved Tall height applied at login")
+	eq(W.UI.state.win:GetHeight(), 820, "WuberFrame height is 820 at login")
+	T.clean(w)
+end)

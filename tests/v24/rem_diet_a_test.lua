@@ -319,6 +319,7 @@ test("v24 diet: Check my game runs and clears refused actions for this build", f
 		buildKey = (bld and tostring(bld)) or (ver and tostring(ver)) or "unknown"
 		r.env.WuberDB.blockedBuild = { [buildKey] = { accept = true } }
 	end
+	r:scrollIntoView(st.controls.check)
 	r:click(st.controls.check)
 	w:advance(0.5)
 	eq(r.W.IsBlocked("accept"), false, "refused action is cleared")
