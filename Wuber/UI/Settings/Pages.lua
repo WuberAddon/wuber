@@ -8,7 +8,7 @@
 --   a section are pushed into it (A.Push) and popped (A.PopPage). In combat the swap is at once (opts.secure).
 -- Options page: at login one plain frame "WuberOptionsPage" goes into the game's Options > AddOns list when the client
 --   has such a list; its button opens Wuber's own settings. Mod.optionsFrame() returns the page (nil without a list).
--- Uses: UI.Settings.Rows
+-- Uses: UI.Settings.Rows, UI.Kit
 -- Later: UI.Settings.Panel (UI.OpenSettings is called through UI at run time), UI.Fold (IsUnfolded)
 -- Events: listens OnLogin (the options page); fires (none)
 -- Standalone: no
@@ -16,8 +16,9 @@
 -- From: UI.Settings.Panel (Wuber 2.4.2)
 --
 local _, W = ...
-local Mod = W.Module("UI.Settings.Pages", { "UI.Settings.Rows" })
+local Mod = W.Module("UI.Settings.Pages", { "UI.Settings.Rows", "UI.Kit" })
 local RowsMod = W.Mod("UI.Settings.Rows")
+local KitMod = W.Mod("UI.Kit")
 local N = RowsMod.N
 local PAD = RowsMod.PAD
 local INNER = RowsMod.INNER
@@ -180,7 +181,7 @@ function Mod.helpTitle(w, WIDE)
 	help.titleLines = lines
 	if top ~= WIDE.clipTop then
 		clip:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -top)
-		if help.wide then clip:SetHeight(WIDE.paneH - top - WIDE.clipBottom) end
+		if help.wide then clip:SetHeight((WIDE.paneH or KitMod.BodyH()) - top - WIDE.clipBottom) end
 	end
 	help.clipTop = top
 end
