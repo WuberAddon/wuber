@@ -479,8 +479,35 @@ function W.KnownDrivers()
 		end
 	end
 	local stamp, usuallyOn = clock(), W.DriverUsuallyOn
+	-- The sort asks every comparison for a driver's rank, usual hours and last-heard time (hundreds of times for a full
+	-- list, and this list is built for every list of names a peer sends): each is worked out once a driver, when first asked.
+	local rankOf, onOf, seenOf = {}, {}, {}
+	local function rankd(e)
+		local r = rankOf[e]
+		if r == nil then
+			r = rank(e)
+			rankOf[e] = r
+		end
+		return r
+	end
+	local function usually(e)
+		local u = onOf[e]
+		if u == nil then
+			u = usuallyOn(e.key, stamp)
+			onOf[e] = u
+		end
+		return u
+	end
+	local function seenAt(e)
+		local s = seenOf[e]
+		if s == nil then
+			s = num(e.seen) or 0
+			seenOf[e] = s
+		end
+		return s
+	end
 	table.sort(out, function(a, b)
-		local ra, rb = rank(a), rank(b)
+		local ra, rb = rankd(a), rankd(b)
 		if ra ~= rb then return ra < rb end
 		if ra == 4 then
 			local ah, bh = a.helper == true, b.helper == true
@@ -496,16 +523,16 @@ function W.KnownDrivers()
 			return a.key < b.key
 		end
 		if (ra == 2 or ra == 3) and usuallyOn then
-			local ua, ub = usuallyOn(a.key, stamp), usuallyOn(b.key, stamp)
+			local ua, ub = usually(a), usually(b)
 			if ua ~= ub then return ua end
 		end
-		local sa, sb = num(a.seen) or 0, num(b.seen) or 0
+		local sa, sb = seenAt(a), seenAt(b)
 		if sa ~= sb then return sa > sb end
 		return a.key < b.key
 	end)
 	local seeds, kept = 0, {}
 	for _, e in ipairs(out) do
-		if rank(e) == 4 and not e.helper then
+		if rankd(e) == 4 and not e.helper then
 			seeds = seeds + 1
 			if seeds <= NETK.SEEDS_KNOWN then kept[#kept + 1] = e end
 		else
@@ -616,7 +643,7 @@ function W.WhisperRound(scope, force, opening)
 	if W.RINGS_ON and W.Mod("Net.RingRider").hold(scope, force, t, opening) then return 0 end -- rings
 	local list = {}
 	local function consider(e)
-		if W.RINGS_ON and W.Mod("Net.RingRider").skip(e, scope, force) then return end -- rings
+		if W.RINGS_ON and W.Mod("Net.RingRider").skip(e, scope, force, list) then return end -- rings
 		local adv = fb.advertHeard[e.key]
 		local advFresh = adv ~= nil and t - adv.at < NETK.ADVERT_FRESH and not W.drivers[e.key]
 		local rh = fb.routeHeard[e.key]
