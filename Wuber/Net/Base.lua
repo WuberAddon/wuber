@@ -1059,7 +1059,7 @@ NETK.LOST_WAITS = { 0, 60, 300, 900 }
 
 -- A channel the game refuses (the maintainer's test, 12 Dec 2026, four accounts, 2.6.5): every join of WuberNet was answered
 -- NOT_ALLOWED_IN_CHANNEL, the repair's new join too, on every login, and every channel send with 7, while other custom
--- channels joined as usual (a Lab test channel: YOU_CHANGED) and the big public "world" channel was refused the same way.
+-- channels joined as usual (a small test channel: YOU_CHANGED) and the big public "world" channel was refused the same way.
 -- Nobody had taken the channel over: no owner, moderator, ban or password notice on it in any saved log; the game simply
 -- does not let these characters in. Leaving and joining again cannot mend that, and staying listed only wastes one of the
 -- player's ten channels, every channel send and the repairs (the driver's 23 refused sends and 4 rejoins that evening).
@@ -1154,7 +1154,7 @@ function Mod.joinRefused(name) -- (Net.Inbox: a NOT_ALLOWED_IN_CHANNEL notice on
 	if rejoin("refused", 1, true) then repairs = repairs + 1 end
 end
 
--- Whether the channel is given up for now (the Lab and tests).
+-- Whether the channel is given up for now (for tests and diagnostics).
 function Mod.barred() return bar.on end
 
 -- Whether a repair runs now (Net.Discovery: its silence check waits for it).
