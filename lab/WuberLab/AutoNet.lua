@@ -22,9 +22,11 @@
 -- a second client hearing this one after the repair, a real player who logs off and comes back, and an answer to a second
 -- client leaving ahead of the burst.
 --
--- Safety. Nothing reaches another player: the only messages that leave are the burst's nine addon whispers to this
--- character's own name (Wuber drops its own echo before reading it, and the text is not a Wuber message anyway). No chat
--- line, no channel message, no invite. The bounce row sends nothing at all. The channel row leaves and joins Wuber's own
+-- Safety. The rows write nothing to another player: what they send is the burst's nine addon whispers to this character's
+-- own name (Wuber drops its own echo before reading it, and the text is not a Wuber message anyway). The burst starts only
+-- on an empty outbox: messages Wuber already had waiting when the tour began are first let out by its own flush, at its own
+-- pace (they would leave at the tour's end anyway); if some still wait after N.DRAIN_WAIT seconds, the row is skipped
+-- ("outbox busy"). No chat line, no channel message of the rows' own, no invite. The bounce row sends nothing at all. The channel row leaves and joins Wuber's own
 -- hidden channel once (one of the eight repairs a session allows), never in combat (the Auto check stops for a fight).
 -- No protected call, no hook, no secure frame, nothing of the game replaced: only Wuber's own insecure functions are called.
 -- The tour keeps Wuber's senders stubbed while these rows run (Photo.lua); a row takes the real function it needs from the
@@ -51,7 +53,7 @@ local N = {
 	DRILL_MAX = 15,             -- the drill gives up waiting after this long
 	DRILL_SETTLE = 6.6,         -- ... and never ends sooner: 3 s to the new join, 3 s to that join's own check, a margin
 	BURST_MAX = 20,             -- seconds the burst may take
-	BUSY = 2,                   -- messages waiting in the outbox at most when the burst starts
+	DRAIN_WAIT = 8,             -- seconds the burst waits for an outbox with messages in it to empty (else: skipped)
 	ROOM = 20,                  -- whispers the rolling minute must still allow (Net.RingBudget) for the burst to keep its order
 	NAMES = 4,                  -- names messages in the burst: with the question and the ride message more than the 4 that go at once
 	OVER = 2,                   -- flight prices offered beyond what the outbox keeps waiting
@@ -525,6 +527,9 @@ local function burstStart(W, d)
 		local okQ, queued = pcall(tr.enqueue, "WHISPER", d.me, kind, N.MARK .. item.tag, nil, function(lost)
 			item.at, item.lost = L.Now(), lost == true
 			d.left[#d.left + 1] = item
+			-- counted as it leaves, not in verify: after a stop the rest still leaves and is still the Lab's own
+			local own = lost == true and "dropped" or "sent"
+			L.netOwn[own] = L.netOwn[own] + 1
 		end)
 		item.queued = okQ and queued == true
 		if not okQ then d.err = tostring(queued):sub(1, 200) end
@@ -556,6 +561,15 @@ local function burstPoll(W, d)
 	elseif t - d.t0 >= N.BURST_MAX then
 		d.done, d.late = true, waiting
 	end
+end
+
+-- whether a burst is under way (its echo is being counted)
+function N.burstLive() return burstNow ~= nil end
+-- a stop, a fight or the next screen: L.PhotoReset runs before every screen and at the end of the tour, however it ends
+local baseReset = L.PhotoReset
+L.PhotoReset = function(...)
+	burstNow = nil
+	if baseReset then return baseReset(...) end
 end
 
 local function burstVerify(W, d)
@@ -597,7 +611,6 @@ local function burstVerify(W, d)
 	end
 	if #lost > 0 then bad[#bad + 1] = "given up while waiting: " .. table.concat(lost, " ") end
 	if d.late then bad[#bad + 1] = ("%d never left within %d s"):format(d.late, N.BURST_MAX) end
-	L.netOwn.sent = L.netOwn.sent + #sent
 	local line = ("offered %s; left %s"):format(table.concat(offered, " "), #order > 0 and table.concat(order, " ") or "nothing")
 	if #bad > 0 then line = line .. ": " .. table.concat(bad, "; ") end
 	out[#out + 1] = result("order", #bad == 0 and "pass" or "look", line .. (#bad == 0 and " (ride message, question, names, flight prices)" or ""), S)
@@ -632,7 +645,7 @@ local function burstVerify(W, d)
 	return out
 end
 
-screen({ id = "a_net_burst", side = "rider", noWin = true, maxWait = N.BURST_MAX + 3, steps = { N.STEPS.BURST },
+screen({ id = "a_net_burst", side = "rider", noWin = true, maxWait = N.DRAIN_WAIT + N.BURST_MAX + 3, steps = { N.STEPS.BURST },
 	title = "Network: a small burst of whispers to yourself leaves the outbox in order (ride message, question, names, flight prices) and at its pace",
 	run = function(W)
 		local base, tr = mods(W)
@@ -647,8 +660,6 @@ screen({ id = "a_net_burst", side = "rider", noWin = true, maxWait = N.BURST_MAX
 		if W.net.cantSend then return "this account cannot send addon messages: skipped" end
 		-- (three refused sends with none ever taken make Wuber call the account listen-only: the burst never is the first to send)
 		if (num(W.net.sent) or 0) < 1 then return "Wuber has not sent a message of its own on this login yet: skipped (run /lab auto a_net_burst again later)" end
-		local waiting = num(L.call(W.QueueLength)) or 0
-		if waiting > N.BUSY then return ("the outbox is busy (%d messages waiting): skipped"):format(waiting) end
 		if W.RINGS_ON then
 			local okR, rb = pcall(W.Mod, "Net.RingBudget")
 			local room = okR and fn(rb, "room") and num(L.call(rb.room)) or nil
@@ -660,7 +671,19 @@ screen({ id = "a_net_burst", side = "rider", noWin = true, maxWait = N.BURST_MAX
 	ready = function(W)
 		local d = data().netBurst
 		if type(d) ~= "table" then return true end
+		if d.busy then return true end
 		if d.phase == 0 then
+			-- only on an empty outbox: what waits there was held by the tour and is another player's
+			local waiting = num(L.call(W.QueueLength)) or 0
+			if waiting > 0 then
+				d.since, d.waiting = d.since or L.Now(), waiting
+				if L.Now() - d.since >= N.DRAIN_WAIT then
+					d.busy = true
+					return true
+				end
+				pcall(d.flush)
+				return false
+			end
 			d.phase = 1
 			local okS, err = pcall(burstStart, W, d)
 			if not okS then d.err, d.done = tostring(err):sub(1, 200), true end
@@ -674,6 +697,9 @@ screen({ id = "a_net_burst", side = "rider", noWin = true, maxWait = N.BURST_MAX
 	end,
 	verify = function(W)
 		local d = data().netBurst
+		if type(d) == "table" and d.phase == 0 and d.since then
+			return { result("burst", "skip", ("outbox busy (%d still waiting after %d s): skipped"):format(num(L.call(W.QueueLength)) or d.waiting, N.DRAIN_WAIT), N.STEPS.BURST) }
+		end
 		if type(d) ~= "table" or d.phase == 0 then return "skip", "the row did not start" end
 		if d.err then
 			burstNow = nil

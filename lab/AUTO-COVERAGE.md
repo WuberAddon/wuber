@@ -269,6 +269,7 @@ Four rows in AutoNet.lua test Wuber's network code, not a screen. They run in ev
 What leaves the client:
 
 - The burst's nine addon whispers, all to the character's own name. Wuber drops its own echo unread.
+- The burst starts only on an empty outbox. Messages Wuber already had waiting are first let out at its usual pace (they would leave at the run's end anyway); if some still wait after 8 seconds, NET-5 is skipped ("outbox busy").
 - Nothing else. The bounce row whispers nobody: the player is made up, and the row plays the game's own "No player named" line into Wuber's event frame.
 - The channel row leaves and joins Wuber's hidden channel once. That uses one of the eight repairs a login allows.
 

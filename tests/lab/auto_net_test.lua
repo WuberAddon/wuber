@@ -303,3 +303,101 @@ test("lab auto net: the repair drill run twice in a row never reads look: the se
 	eq(#w.errors, 0, "Lua errors: " .. table.concat(w.errors, "; "))
 	clean(w)
 end)
+
+-- messages of Wuber's own waiting in the outbox when the run starts (held there by the tour), all to another player
+local function hold(c, kind, n)
+	local tr = c.W.Mod("Net.Transport")
+	for i = 1, n do tr.enqueue("WHISPER", "Mia Runner", kind, "TEST~held~" .. kind .. i) end
+end
+-- what this client sent after w.addonLog[from]: the burst's own, the held ones, and whether a held one left after the burst began
+local function sentSince(w, from)
+	local mine, held, late = 0, 0, false
+	for i = from + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		local text = tostring(e.text)
+		if e.from == ME and text:find("^LAB~net~") then mine = mine + 1
+		elseif e.from == ME and text:find("^TEST~held~") then
+			held = held + 1
+			if mine > 0 then late = true end
+		end
+	end
+	return mine, held, late
+end
+local function toEnd(w, L)
+	for _ = 1, 400 do
+		if not L.AutoRunning() then break end
+		w:advance(0.25)
+	end
+	ok(not L.AutoRunning(), "the Auto check reached its end")
+end
+local function burstWorld()
+	local w = newWorld()
+	w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
+	local c = client(w)
+	c.W.UI.Toggle(true)
+	w:advance(10)
+	return w, c, c.ns.WuberLab, c.W
+end
+
+test("lab auto net: messages already waiting, a flight price among them, leave first and the burst then starts on an empty outbox", function()
+	local w, c, L, W = burstWorld()
+	local before = #w.addonLog
+	hold(c, "S", 5)
+	hold(c, "F", 1)
+	ok(W.QueueLength() >= 2, "control: messages wait, the flight price among them: " .. W.QueueLength())
+	local started, why = L.AutoStart({ words = { "a_net_burst" } })
+	ok(started, "the Auto check started: " .. tostring(why))
+	toEnd(w, L)
+	local last = L.lastAuto or {}
+	eq(problems(last), "", "no check broke")
+	eq((last.steps or {})["NET-5"], "pass", "NET-5 passes: " .. rows(last, "NET-5"))
+	local mine, held, late = sentSince(w, before)
+	eq(mine, 9, "the burst's nine")
+	eq(held, 6, "the waiting ones left")
+	eq(late, false, "none of them during the burst")
+	clean(w)
+end)
+
+test("lab auto net: an outbox that does not empty in time: the burst row is skipped as busy and offers nothing", function()
+	local w, c, L = burstWorld()
+	local before = #w.addonLog
+	local sent0, dropped0 = L.netOwn.sent, L.netOwn.dropped
+	hold(c, "S", 30)
+	local started, why = L.AutoStart({ words = { "a_net_burst" } })
+	ok(started, "the Auto check started: " .. tostring(why))
+	toEnd(w, L)
+	local last = L.lastAuto or {}
+	eq((last.steps or {})["NET-5"], "skip", "NET-5 is a skip: " .. rows(last, "NET-5"))
+	ok(rows(last, "NET-5"):find("outbox busy", 1, true), "it says why: " .. rows(last, "NET-5"))
+	eq((sentSince(w, before)), 0, "no burst whisper left")
+	eq(L.netOwn.sent, sent0, "nothing counted as the Lab's own sends")
+	eq(L.netOwn.dropped, dropped0, "nothing counted as the Lab's own give-ups")
+	clean(w)
+end)
+
+test("lab auto net: stopped in the middle of the burst: the burst is over and the Lab's own counts match what left", function()
+	local w, _, L, W = burstWorld()
+	local before = #w.addonLog
+	local sent0, dropped0 = L.netOwn.sent, L.netOwn.dropped
+	local started, why = L.AutoStart({ words = { "a_net_burst" } })
+	ok(started, "the Auto check started: " .. tostring(why))
+	for _ = 1, 100 do
+		if L.AUTO_NET.burstLive() and sentSince(w, before) > 0 then break end
+		w:advance(0.1)
+	end
+	ok(L.AUTO_NET.burstLive(), "the burst is under way")
+	local mine = sentSince(w, before)
+	ok(mine > 0 and mine < 9, "some of the burst has left, not all: " .. mine)
+	L.AutoStop("test")
+	ok(not L.AutoRunning(), "the Auto check stopped")
+	eq(L.AUTO_NET.burstLive(), false, "no burst left running")
+	eq(L.netOwn.sent - sent0, (sentSince(w, before)), "the Lab's sends at the stop")
+	eq(L.netOwn.dropped - dropped0, 2, "the two refused flight prices")
+	w:advance(30)
+	eq(W.QueueLength(), 0, "the rest left by Wuber's own flush")
+	eq((sentSince(w, before)), 9, "all nine left")
+	eq(L.netOwn.sent - sent0, 9, "and all nine are counted as the Lab's own")
+	eq(L.netOwn.dropped - dropped0, 2, "give-ups unchanged")
+	eq(#w.errors, 0, "Lua errors: " .. table.concat(w.errors, "; "))
+	clean(w)
+end)
