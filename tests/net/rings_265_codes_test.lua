@@ -196,14 +196,21 @@ test("rings codes: an I carries more than twelve drivers, new ones by name and h
 	local m4, text4 = wire(c, RL, f4, mine)
 	eq(#m4.rows, 3, "three rows") eq(m4.rows[1].price, 9900, "the new price") eq(m4.rows[2].place, FAR, "the new place") eq(m4.rows[2].mark, 0, "told")
 	eq(m4.rows[3].state, "g", "gone") eq(m4.rows[3].name, dname(3), "the one who left") eq(m4.rows[3].place, SPOT, "at the place she was held at")
-	eq(tab[c.W.Key(dname(3))], nil, "a driver who left is out of my table") eq(mine[c.W.Key(dname(3))], nil, "and out of hers")
+	local k3 = c.W.Key(dname(3))
+	eq(tab[k3] and tab[k3].code, RL.code(k3, "g", 0, SPOT), "a driver who left stays in my table, under the code of a gone row")
 	if #refs4 == 3 then eq(f4[3], FAR, "only the new place is named") ok(#text4 <= 40, "three changes in " .. #text4 .. " bytes") end
 	eq(R.digest(mine), R.digest(tab), "the tables are one")
+	-- she comes back at her old price: a code and five characters, no name
+	local fb, _, _, refsb = RL.buildI("c", { row(dname(3), "o", 6300, 2, 1, SPOT) }, tab, "k5")
+	local mb, textb = wire(c, RL, fb, mine)
+	eq(#refsb, 1, "her return goes by code") ok(not textb:find("Test", 1, true), "with no name: " .. textb) ok(#textb <= 20, "in " .. #textb .. " bytes")
+	eq(mb.rows[1] and mb.rows[1].name, dname(3), "read as herself") eq(mb.rows[1] and mb.rows[1].state, "o", "open again") eq(mb.rows[1] and mb.rows[1].price, 6300, "at the price she left with")
+	eq(R.digest(mine), R.digest(tab), "the tables are one")
 	-- the same driver twice in one message goes once
-	local f5, took5 = RL.buildI("c", { row(dname(4), "o", 6400, 1, 1, SPOT), row(dname(4), "p", 6400, 1, 1, SPOT) }, tab, "k5")
+	local f5, took5 = RL.buildI("c", { row(dname(4), "o", 6400, 1, 1, SPOT), row(dname(4), "p", 6400, 1, 1, SPOT) }, tab, "k6")
 	eq(took5, 1, "one row for one driver") eq(#wire(c, RL, f5, mine).rows, 1, "one read")
-	eq(RL.buildI("s", busy, tab, "k6"), nil, "a second opinion is never an I") eq(RL.buildI("d", busy, tab, "k6"), nil, "nor a driver's check")
-	eq(RL.buildI("c", busy, nil, "k6"), nil, "no table, no I") eq(RL.buildI("c", busy, tab, "k"), nil, "no number, no I")
+	eq(RL.buildI("s", busy, tab, "k7"), nil, "a second opinion is never an I") eq(RL.buildI("d", busy, tab, "k7"), nil, "nor a driver's check")
+	eq(RL.buildI("c", busy, nil, "k7"), nil, "no table, no I") eq(RL.buildI("c", busy, tab, "k"), nil, "no number, no I")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)
@@ -318,6 +325,14 @@ test("rings codes: an I with garbage is read as far as it is good, or dropped, w
 	eq(#m.rows, 1, "the item before the rubbish is read") eq(m.bad, 1, "the rubbish is bad")
 	m = RL.parseI({ "1", "ck3", "", "=" .. tab[c.W.Key("Ana Smith")].code .. "120A" }, tab)
 	eq(#m.rows, 0, "a place index with no place") eq(m.bad, 1, "is bad")
+	-- a driver told as gone by name has no price in the table: her return must bring one
+	local t2 = {}
+	eq(#RL.parseI({ "1", "ck1", SPOT, "7103Cal Stone" }, t2).rows, 1, "a gone row by name")
+	local gcode = t2[c.W.Key("Cal Stone")].code
+	m = RL.parseI({ "1", "ck2", "", "=" .. gcode .. "100A" }, t2)
+	eq(#m.rows, 0, "an item that opens her with no price") eq(m.bad, 1, "is bad: there is none to take")
+	m = RL.parseI({ "1", "ck2", "", "=" .. gcode .. "P00AD0S" }, t2)
+	eq(m.rows[1] and m.rows[1].price, 50000, "with a price she is read") eq(m.rows[1] and m.rows[1].name, "Cal Stone", "as herself")
 	local many = { "1", "ck3", "" }
 	for i = 1, 3 do many[#many + 1] = "=" .. string.rep("zz7", 14) end
 	eq(RL.parseI(many, tab), nil, "more than forty drivers: dropped whole")
@@ -365,7 +380,7 @@ test("rings codes: a driver leaves and another takes her code: read in order the
 	local f1 = RL.buildI("f", { row(A, "o", 6000, 1, 1, SPOT) }, tab, "k1")
 	wire(c, RL, f1, mine) wire(c, RL, f1, late)
 	local f2, _, _, refs2 = RL.buildI("c", { row(A, "g", 0, 1, 1, SPOT) }, tab, "k2") -- she leaves
-	eq(refs2[1] and refs2[1].code, X, "her leaving goes under her code") eq(tab[kA], nil, "and she is out of my table")
+	eq(refs2[1] and refs2[1].code, X, "her leaving goes under her code") ok(tab[kA] and tab[kA].code ~= X, "and her entry now has the code of a driver who left")
 	wire(c, RL, f2, mine)
 	local f3, _, _, refs3 = RL.buildI("c", { row(B, "o", 6000, 1, 1, SPOT) }, tab, "k3") -- the newcomer, whose row has the same code
 	eq(#refs3, 0, "the newcomer goes by name") eq(tab[kB].code, X, "and now holds the code")
@@ -373,7 +388,7 @@ test("rings codes: a driver leaves and another takes her code: read in order the
 	local f4, _, _, refs4 = RL.buildI("c", { row(B, "b", 6000, 1, 1, SPOT) }, tab, "k4")
 	eq(refs4[1] and refs4[1].code, X, "her change goes under the code the first driver had") eq(refs4[1] and refs4[1].key, kB, "meaning the newcomer")
 	local m = wire(c, RL, f4, mine)
-	eq(#m.rows, 1, "read in order: one row") eq(m.rows[1].key, kB, "the newcomer") eq(m.rows[1].state, "b", "busy") eq(mine[kA], nil, "the first driver is gone")
+	eq(#m.rows, 1, "read in order: one row") eq(m.rows[1].key, kB, "the newcomer") eq(m.rows[1].state, "b", "busy") ok(mine[kA].code ~= X, "the first driver no longer has the code")
 	-- a table that missed the leaving (message 2) but got the newcomer's row: two drivers under the code, so it reads nothing
 	wire(c, RL, f3, late)
 	local l = wire(c, RL, f4, late)
@@ -542,6 +557,7 @@ end
 
 test("rings codes lighthouse: changes wait and go together as codes in one whisper; a driver who closed does not wait", function()
 	local w, c, RL = served(SEED + 2)
+	RL.K.HOLD_AFTER = 0 -- (as for a rider who has been subscribed a while: the next test has the first 90 s)
 	ask(w, c, MIDR, "", "l", "", NEW) -- a rider who reads Z beside her
 	w:advance(8)
 	local is, tab = iTo(w, c, NEWR)
@@ -580,6 +596,36 @@ test("rings codes lighthouse: changes wait and go together as codes in one whisp
 	eq(got[c.W.Key(dname(5))] and got[c.W.Key(dname(5))].state, "g", "the driver who closed is told as gone")
 	eq(got[c.W.Key(dname(4))] and got[c.W.Key(dname(4))].price, 9400, "and the waiting change went with her")
 	ok(RL.stats().codes.items >= 5, "code items sent: " .. RL.stats().codes.items)
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings codes lighthouse: in her first 90 s a rider gets every change at once, as before; after that they wait; a full table starts anew", function()
+	local w, c, RL = served(SEED + 6)
+	eq(RL.K.HOLD_AFTER, 90, "a subscription is settled after 90 s") eq(RL.K.PUSH_HOLD, 20, "then changes wait up to 20 s")
+	local n0 = #iTo(w, c, NEWR)
+	member(w, c, dname(1), 9100) w:advance(4)
+	local is = iTo(w, c, NEWR)
+	eq(#is, n0 + 1, "a new subscriber has the change within seconds") ok(is[#is].m.rows[1] and is[#is].m.rows[1].code, "by code")
+	local prices = {}
+	for i = 1, 10 do prices[i] = 6000 + i * 100 end
+	prices[1] = 9100
+	keep(w, c, 10, 95, prices)
+	eq(#iTo(w, c, NEWR), n0 + 1, "nothing changed meanwhile")
+	prices[2] = 9200
+	member(w, c, dname(2), 9200) w:advance(10)
+	eq(#iTo(w, c, NEWR), n0 + 1, "a settled subscriber: ten seconds on the change still waits")
+	w:advance(14)
+	eq(#iTo(w, c, NEWR), n0 + 2, "and goes within 24 s")
+	-- the table is full: mine is emptied after this message, and the next change goes by name
+	RL.K.HOLD_AFTER, RL.K.TAB_MAX = 0, 5
+	member(w, c, dname(3), 9300) w:advance(25)
+	is = iTo(w, c, NEWR)
+	ok(is[#is].m.rows[1] and is[#is].m.rows[1].code, "the change that fills the table still goes by code")
+	member(w, c, dname(4), 9400) w:advance(25)
+	is = iTo(w, c, NEWR)
+	eq(is[#is].m.rows[1] and is[#is].m.rows[1].name, dname(4), "the next change is read") eq(is[#is].m.rows[1] and is[#is].m.rows[1].code, nil, "by name: the lighthouse emptied her table")
+	eq(is[#is].m.unread, 0, "and the rider, whose table still holds everybody, reads it all")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)
@@ -1036,6 +1082,46 @@ test("rings codes rider: a rider who reloads starts with no table and reads no c
 	w:advance(2)
 	eq(listed(r2, "Bea Jones").price, 8000, "and then codes are read") eq(r2.W.Mod("Net.RingRider").listStats().sync.read, 1, "one row by code")
 	ok(tok0 ~= nil, "(she had a token before)")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings codes rider: an error while an I is being read ends her token: the half-read table is never used", function()
+	local w, r = handHome(SEED + 19, NEW, true)
+	local Mod, RL = r.W.Mod("Net.RingRider"), r.W.Mod("Net.RingList")
+	dFrom(w, r, LH, NEW)
+	local lh = { tab = {}, n = 0 }
+	iFrom(w, r, lh, "f", { trow("Ana Smith", 6100), trow("Bea Jones", 6200) })
+	w:advance(2)
+	local real, errs = RL.parseI, RL.stats().errors
+	RL.parseI = function() error("broken on purpose") end
+	iFrom(w, r, lh, "c", { trow("Ana Smith", 6150) })
+	w:advance(1)
+	RL.parseI = real
+	eq(RL.stats().errors, errs + 1, "the error is counted, not shown") eq(Mod.listStats().sync.breaks, 1, "and her token ends")
+	iFrom(w, r, lh, "c", { trow("Bea Jones", 9999) }) -- the next number, under the old token
+	w:advance(2)
+	eq(listed(r, "Bea Jones").price, 6200, "the next message is not read by code") eq(Mod.listStats().sync.read, 0, "nothing was read under a code")
+	T.clean(w)
+end)
+
+test("rings codes rider: a table past K.TAB_MAX drivers ends her token: the rows are kept, the next question has a new token", function()
+	local w, r = handHome(SEED + 29, NEW, true)
+	local Mod = r.W.Mod("Net.RingRider")
+	r.W.Mod("Net.RingList").K.TAB_MAX = 3
+	dFrom(w, r, LH, NEW)
+	local lh = { tab = {}, n = 0 }
+	local tok0 = syncOf(w, r)
+	iFrom(w, r, lh, "f", { trow("Ana Smith", 6100), trow("Bea Jones", 6200), trow("Cal Stone", 6300) })
+	w:advance(2)
+	eq(Mod.listStats().sync.breaks, 0, "three drivers: within the table")
+	iFrom(w, r, lh, "c", { trow("Dee Marsh", 6400) })
+	w:advance(2)
+	eq(Mod.listStats().sync.breaks, 1, "a fourth: her token ends") ok(listed(r, "Dee Marsh") and listed(r, "Ana Smith"), "and every row is kept")
+	tend(w, r, NEW, 20)
+	local tok1, last1 = syncOf(w, r)
+	ok(tok1 ~= tok0, "her next question has a new token") eq(last1, "0", "and nothing read under it")
+	eq(Mod.home(), r.W.Key(LH), "she kept her home")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)

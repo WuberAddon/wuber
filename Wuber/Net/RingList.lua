@@ -95,13 +95,14 @@
 --         P      the 1-based index of the row's place in f3, or 0 = the place she holds
 --         AA     the age in seconds, two digits
 --         price  n digits
---       A "gone" item (state g) is CC and H alone: 3 bytes.
+--       A "gone" item (state g) is CC and H alone: 3 bytes. A driver who left stays in both tables, under the code of a
+--       gone row at her place, so her return is an item too (with her price, unless it is the one she left with).
 --     Rows and items are added only while the message fits in K.MAX_BYTES (250) and holds at most K.CODE_ITEMS (40) drivers:
 --     the bytes decide, not the twelve rows of a Z. Worst case (40-byte names, highest prices, a 32-byte place): four full
 --     rows in 242 bytes.
 --   The table. Both sides keep, per rider and lighthouse, what the lighthouse SAID in her I messages: driver -> code, name,
---     price, place, changed by every full row and every item in the order they stand in the message (a g takes the driver
---     out). A code stands for the ONE driver of the table who has it; the lighthouse writes a code only when exactly one
+--     price, place, changed by every full row and every item in the order they stand in the message. A full row sets the
+--     entry from the row alone; an item changes the entry it names. A code stands for the ONE driver of the table who has it; the lighthouse writes a code only when exactly one
 --     driver of her copy has it (two drivers with one code: both go as full rows), the rider reads it only when exactly one
 --     driver of hers has it. Neither side ever drops a single entry, so the two copies are the same table whenever the rider
 --     has read every I of the token, in order.
@@ -117,8 +118,9 @@
 --     is all a code needs, since the rider reads a code only when one driver of HER table has it.
 --   The lighthouse keeps a rider's table for K.TAB_KEEP s after her subscription ends (at most K.TABS_MAX of them): a rider
 --     who opens her window again and still has her table gets her first list as codes, not names.
---   Changes for a rider who reads I wait up to K.PUSH_HOLD s for more changes (or until K.PUSH_FULL are owed), so one whisper
---     carries what several would; a driver who closed or left waits only K.GONE_HOLD s (and takes the waiting changes with
+--   A table holds at most K.TAB_MAX drivers: past it the lighthouse empties hers and the rider ends her token.
+--   Changes for a rider who reads I and has been subscribed for K.HOLD_AFTER s wait up to K.PUSH_HOLD s for more changes (or
+--     until K.PUSH_FULL are owed), so one whisper carries what several would; in her first K.HOLD_AFTER s nothing waits; a driver who closed or left waits only K.GONE_HOLD s (and takes the waiting changes with
 --     her). Riders who read M or Z get every change as before.
 --   Trust is unchanged: an item is read into the row an M would have carried (the name from the table, then state, price,
 --     age, mark, place) and goes down the same road (Net.RingRider.heardM, Net.RingTrust). A gone item carries no age: no
@@ -161,8 +163,10 @@ local K = {
 	CODE_ITEMS = 40,      -- drivers in one I at most (full rows and code items together; the bytes decide first)
 	SEQ_AHEAD = 50,       -- I messages built for one rider beyond the last number her renewal confirmed: past it she gets Z until she renews
 	TAB_KEEP = 1800,      -- a rider's table is kept this long after her subscription ended
-	TABS_MAX = 60,        -- ... for at most this many riders
-	PUSH_HOLD = 20,       -- changes for a rider who reads I wait this long for more changes ...
+	TABS_MAX = 40,        -- ... for at most this many riders
+	TAB_MAX = 120,        -- drivers in one table: past it the lighthouse empties hers, and the rider ends her token (so both start anew)
+	HOLD_AFTER = 90,      -- a subscription this old is settled: only then do changes wait (a rider who has just opened her window gets every change at once, as before)
+	PUSH_HOLD = 20,       -- changes for a settled rider who reads I wait this long for more changes ...
 	PUSH_FULL = 8,        -- ... or until this many are owed
 	GONE_HOLD = 0,        -- ... and a driver who closed or left waits only this long
 }
@@ -655,13 +659,17 @@ function C.owner(tab, code)
 	return found
 end
 
--- What a message said of a driver, noted in a table: her code, name, price and place as said; a g takes her out.
+-- What a message said of a driver, noted in a table: her code, name, price and place as said. A driver who left stays in the
+-- table under the code of a "gone" row at that place (price: the one she had, when the leaving came as a code item; 0 when
+-- it came by name), so that her return goes by code too.
 function C.note(tab, key, name, letter, price, place)
-	if letter == "g" then
-		tab[key] = nil
-	else
-		tab[key] = { code = Mod.code(key, letter, price, place), name = name, price = price, place = place }
-	end
+	tab[key] = { code = Mod.code(key, letter, letter == "g" and 0 or price, place), name = name, price = price, place = place }
+end
+
+function C.count(tab)
+	local n = 0
+	for _ in pairs(tab) do n = n + 1 end
+	return n
 end
 
 -- Does this client speak the code list? (the switch, the packed list it rides on, and its own version)
@@ -759,7 +767,7 @@ function Mod.buildI(what, rows, tab, sync, place)
 					if cost == #enc then out[#out] = out[#out] .. enc else out[#out + 1] = "=" .. enc end
 					open = true
 					refs[#refs + 1] = { code = held.code, key = key }
-					C.note(tab, key, held.name, letter, price, stays and held.place or list[at])
+					C.note(tab, key, held.name, letter, letter == "g" and held.price or price, stays and held.place or list[at])
 				else
 					out[#out + 1] = enc
 					open, prev = false, after
@@ -824,15 +832,15 @@ function Mod.parseI(fields, tab)
 			local key = tab and C.owner(tab, s.code) or nil
 			local held = key and tab[key]
 			local p = held and (s.index == 0 and held.place or places[s.index])
+			local price = held and (s.state == "g" and 0 or s.price or held.price)
 			if not held then
 				m.unread = m.unread + 1
-			elseif p == nil or seen[key] then
+			elseif p == nil or seen[key] or (s.state ~= "g" and price < W.MIN_PRICE) then -- (no price said, and none held: she left by name)
 				m.bad = m.bad + 1
 			else
 				seen[key] = true
-				local price = s.state == "g" and 0 or s.price or held.price
 				m.rows[#m.rows + 1] = { name = held.name, key = key, state = s.state, price = price, age = s.age, mark = s.mark, place = p, code = s.code }
-				C.note(tab, key, held.name, s.state, price, p)
+				C.note(tab, key, held.name, s.state, s.state == "g" and held.price or price, p)
 			end
 		else
 			local p = places[s.index]
@@ -1194,12 +1202,13 @@ function C.sent(sub, took, refs)
 	sub.seq = sub.seq + 1
 	local n = type(refs) == "table" and #refs or 0
 	S.stats.i, S.stats.items, S.stats.ifull = S.stats.i + 1, S.stats.items + n, S.stats.ifull + (took or 0) - n
+	if C.count(sub.tab) > K.TAB_MAX then sub.tab = {} end -- (mine may be emptied at any time; she ends her token at the same size)
 end
 
 -- Are her owed changes sent now? A rider who reads the code list gets them together: they wait up to K.PUSH_HOLD s for more
 -- (or until K.PUSH_FULL are owed), so one whisper carries what several would. Everybody else: at once, as in 2.6.4.
 function C.due(sub, t)
-	if not (sub.sync and K.CODES_ON == true and K.PUSH_HOLD > 0) then return true end
+	if not (sub.sync and K.CODES_ON == true and K.PUSH_HOLD > 0) or t - (sub.since or t) < K.HOLD_AFTER then return true end
 	if not sub.owedSince then
 		sub.owedSince = t
 		S.stats.held = S.stats.held + 1
@@ -1272,7 +1281,7 @@ local function lighthouse(addr, name, key, q, t)
 	end
 	local first = sub == nil
 	if first then
-		sub = { key = key, owed = {}, held = {}, told = {} }
+		sub = { key = key, owed = {}, held = {}, told = {}, since = t }
 		S.subs[key] = sub
 		S.nSubs = S.nSubs + 1
 		S.last = S.last or snapshot()
@@ -1600,12 +1609,13 @@ end
 -- could not, end her token (Net.RingRider.syncNote); only a row that cannot be read at all counts as malformed.
 function Mod.heardI(addr, name, key, fields, chan)
 	if not Mod.on() or K.CODES_ON ~= true or K.PACKED_ON ~= true or chan ~= "WHISPER" then return end
+	local rr, tok, tab
 	local ok, err = pcall(function()
-		local rr = W.Mod("Net.RingRider")
-		local what, tok, seq = Mod.peekI(fields)
-		local tab = what and rr and type(rr.syncTab) == "function" and rr.syncTab(key, tok, seq) or nil
+		rr = W.Mod("Net.RingRider")
+		local what, t2, seq = Mod.peekI(fields)
+		tok = t2
+		tab = what and rr and type(rr.syncTab) == "function" and rr.syncTab(key, t2, seq) or nil
 		local m = Mod.parseI(fields, tab)
-		if not m or m.bad > 0 then malformed(key) end
 		if rr and type(rr.syncNote) == "function" then
 			local read = 0
 			for _, row in ipairs(m and m.rows or {}) do
@@ -1613,11 +1623,17 @@ function Mod.heardI(addr, name, key, fields, chan)
 			end
 			if m then rr.syncNote(key, m.tok, m.unread, m.bad, read) elseif tok then rr.syncNote(key, tok, 0, 1, 0) end
 		end
+		tab = nil -- (her table is settled: read whole, or her token ended)
+		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
 		else S.stats.ignored = S.stats.ignored + 1 end
 	end)
-	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
+	if not ok then
+		S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err)
+		-- an error while her table was being read: it may hold half a message, so the token ends
+		if tab and rr and type(rr.syncNote) == "function" then pcall(rr.syncNote, key, tok, 0, 1, 0) end
+	end
 end
 
 -- The three extra fields of the ring check's Q: my ring's place, "d" and the codes of the rows I hold of my ring (the

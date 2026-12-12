@@ -803,7 +803,9 @@ function Mod.syncNote(key, tok, unread, bad, read)
 	L.st.syncUnread, L.st.syncRead = L.st.syncUnread + unread, L.st.syncRead + (tonumber(read) or 0)
 	local t = now()
 	if tok == s.tok then
-		if unread > 0 or bad > 0 then Y.over(key, s, t) end
+		local n, codec = 0, listCodec()
+		for _ in pairs(s.tab) do n = n + 1 end
+		if unread > 0 or bad > 0 or n > (codec.K.TAB_MAX or 120) then Y.over(key, s, t) end -- (a full table starts anew, on both sides)
 	elseif unread > 0 then
 		local h = L.home
 		if h and h.key == key and not h.syncAt then h.syncAt = t + K.SYNC_RENEW end
