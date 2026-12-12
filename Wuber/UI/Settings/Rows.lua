@@ -10,7 +10,7 @@
 --   one quiet row that states what Wuber sends, and how much; its numbers are the code's: see SENDING);
 --   (quick wins) NOTES (the two lines' words), noteUnder (a quiet line of what Wuber won't do under
 --   a switch, inside the switch's own row; st.notes.autoInvite / st.notes.autoReply)
--- Uses: (none: Core via W)
+-- Uses: UI.Kit
 -- Later: UI.Tips (IsOn, SetOn: the Tips switch)
 -- Events: listens Listen NEWER_VERSION, On PLAYER_REGEN_DISABLED; fires SETTINGS
 -- Standalone: no
@@ -23,13 +23,14 @@
 -- version. Writes W.db / W.Char() and fires "SETTINGS" with the key it changed.
 
 local _, W = ...
-local Mod = W.Module("UI.Settings.Rows", {})
+local Mod = W.Module("UI.Settings.Rows", { "UI.Kit" })
+local KitMod = W.Mod("UI.Kit")
 local T = W.Theme
 local A = T.Animate
 local Try = T.Try
 local UI = W.UI
 
-local WIN_W, TOP_H, PAD = 360, 56, 16 -- (design 2) the screen's side margin is 16
+local WIN_W, TOP_H, PAD = KitMod.WIN_W, KitMod.TOP_H, 16 -- (design 2) the screen's side margin is 16
 local INNER = WIN_W - PAD * 2
 
 local function S(v) return W.Str(v) end

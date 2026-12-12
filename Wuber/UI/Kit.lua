@@ -12,10 +12,10 @@
 --   PAD, PHONE_H, PHONE_W, REFRESH_GAP, REQUEST_TIMEOUT, RIDE_RANK, S, SHEET_TOP, STATUS_H, TOP_H, WIN_H,
 --   WIN_W, call, cancellable, clamp, driverView, duration, inCombat, inGroup, inGroupWith, macroSafe,
 --   money, myKey, now, onNetwork, ordinal, prominence, rideActive, rideView, safeScript, setShown, ui,
---   WIDE_W, inRaid, threeSlice (the Fold's 3-slice backgrounds: UI.Phone, UI.Settings.Panel)
+--   WIDE_W, inRaid, threeSlice (the Fold's 3-slice backgrounds: UI.Phone, UI.Settings.Panel), WinH, BodyH, PhoneH, SetWinH
 -- Uses: (none: Core via W)
 -- Later: UI.Bird (Card: is the Skip the bird card up, for UI.MayOpen)
--- Events: listens login (the moment UI.MayOpen counts from); fires (none)
+-- Events: listens login (the moment UI.MayOpen counts from); fires MAYOPEN_CLOSED, RESIZE
 -- Standalone: yes
 -- Test: tests/ui/kit_test.lua
 -- From: UI.lua 1-421 (Wuber 2.2.1)
@@ -723,6 +723,22 @@ Mod.TOP_H = TOP_H
 Mod.WIN_H = WIN_H
 Mod.WIN_W = WIN_W
 Mod.WIDE_W = WIDE_W
+
+-- One height source for the app window (default 600; BodyH 544; PhoneH 657).
+-- SetWinH(h) updates winH and UI.PHONE.h before firing "RESIZE" (no-op when unchanged or below WIN_H).
+local winH = WIN_H
+function Mod.WinH() return winH end
+function Mod.BodyH() return winH - TOP_H end
+function Mod.PhoneH() return winH + STATUS_H + HOME_H + BEZEL * 2 end
+function Mod.SetWinH(h)
+	h = N(h)
+	if not h or h < WIN_H or h == winH then return false end
+	local prev = winH
+	winH = h
+	UI.PHONE.h = Mod.PhoneH()
+	W.Fire("RESIZE", winH, prev)
+	return true
+end
 Mod.call = call
 Mod.cancellable = cancellable
 Mod.clamp = clamp

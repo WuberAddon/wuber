@@ -17,7 +17,7 @@
 -- Why it matched (2.3.2, I30): a match whose name doesn't hold every typed word gets a grey line
 --   under its section, "matches: price" (the words that aren't in its name, fitted, never cut with
 --   "..."), and its tooltip lights those words in gold.
--- Uses: UI.Settings.Rows
+-- Uses: UI.Settings.Rows, UI.Kit
 -- Later: UI.Settings.Panel (SECTIONS, sectionRanges, search, openSection, openResult)
 -- Events: listens (none); fires (none)
 -- Standalone: no
@@ -25,8 +25,9 @@
 -- From: new in Wuber 2.3.0 round 9 (TEST-FINDINGS G1)
 --
 local _, W = ...
-local Mod = W.Module("UI.Settings.Find", { "UI.Settings.Rows" })
+local Mod = W.Module("UI.Settings.Find", { "UI.Settings.Rows", "UI.Kit" })
 local RowsMod = W.Mod("UI.Settings.Rows")
+local KitMod = W.Mod("UI.Kit")
 local INNER = RowsMod.INNER
 local N = RowsMod.N
 local PAD = RowsMod.PAD
@@ -42,7 +43,7 @@ local UI = W.UI
 
 -- the folded home: big title + hint, search box under them, section cards under that; the matches
 local L = { fieldY = 102, fieldH = 32, listY = 144, cardH = 54, gap = 6, resH = 50, resGap = 6, most = 40, flash = 1.6,
-	flashA = 0.18, groupGap = 12, paneH = 544, whyH = 14, whyPx = "caption" }
+	flashA = 0.18, groupGap = 12, paneH = KitMod.BODY_H, whyH = 14, whyPx = "caption" }
 Mod.L = L
 local ICONS = { riding = "ride", driving = "wheel", map = "pin", sound = "speaker", window = "phone_glyph", help = "question", bug = "bug" }
 
@@ -437,7 +438,7 @@ function Mod.build(p)
 	-- the home: a card per section, Help last, the version under them
 	-- (design 2) three groups of rows; the home scrolls when they are taller than the phone
 	local home = T.Scroll(p, { lift = 12 }) -- its soft edges and bar stay under Help when Help opens over Settings
-	home:SetSize(WIN_W, L.paneH - L.listY)
+	home:SetSize(WIN_W, KitMod.BodyH() - L.listY)
 	home:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -L.listY)
 	f.home = home
 	local inner = home.content
@@ -563,14 +564,14 @@ function Mod.place(view, wide, geo)
 		end
 		f.ver:ClearAllPoints()
 		f.ver:SetPoint("TOP", f.home.content, "TOPLEFT", WIN_W / 2, -(y + 2))
-		f.home:SetHeight((geo.paneH or L.paneH) - L.listY - (N(geo.clipBottom) or 0))
+		f.home:SetHeight((geo.paneH or KitMod.BodyH()) - L.listY - (N(geo.clipBottom) or 0))
 		f.home:SetContentHeight(y + 2 + 16 + 8)
 	end
 	-- the matches: under the box folded, in the right pane unfolded
 	local res, none = f.results, f.none
 	local x, top = 0, L.listY
 	if wide then x, top = geo.clipX, geo.clipTop end
-	local h = (geo.paneH or L.paneH) - top - geo.clipBottom
+	local h = (geo.paneH or KitMod.BodyH()) - top - geo.clipBottom
 	for _, fr in ipairs({ res, none }) do
 		fr:ClearAllPoints()
 		fr:SetPoint("TOPLEFT", p, "TOPLEFT", x, -top)

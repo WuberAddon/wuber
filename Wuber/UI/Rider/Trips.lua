@@ -5,7 +5,7 @@
 -- Internals: fillRound8, foldBuild, foldLayout (Mod.foldBuild, Mod.foldLayout), Mod.trimCells (folded: no sliced
 --   milestone row, the "Scroll for your trips" cue, tr.cue), Mod.fit (the scroll range from the view's laid-out
 --   height, again when it changes)
--- Uses: (none: Core via W)
+-- Uses: UI.Kit
 -- Later: UI.Rider.Wrapped (the Wrapped card, chip and story, through W.Mod at run time), UI.Weekly (the Show my week
 --   button, 2.6.0, through W.Mod at run time), UI.Fold
 --   (Register: the unfolded "trips" page)
@@ -22,7 +22,8 @@
 -- and the Wrapped card on the right, in the Fold's side pane. Folded: one column, as before.
 
 local _, W = ...
-local Mod = W.Module("UI.Rider.Trips", {})
+local Mod = W.Module("UI.Rider.Trips", { "UI.Kit" })
+local KitMod = W.Mod("UI.Kit")
 
 local T = W.Theme
 local noGlow = T.NoGlow -- (design round 1) the shared no-op glow, Theme.Widgets
@@ -30,7 +31,7 @@ local A = T.Animate
 local Try = T.Try
 local UI = W.UI
 
-local WIN_W, PAD = 360, 18
+local WIN_W, PAD = KitMod.WIN_W, KitMod.PAD
 local INNER = WIN_W - PAD * 2
 local COLS, CELL_W, CELL_H = 4, INNER / 4, 96
 local HALO = 64 -- the earned glow's size: under a cell's width (81) and the side pane's pitch (108)
@@ -399,7 +400,7 @@ function Mod.foldBuild(holder)
 	sd.clip = CreateFrame("Frame", nil, holder)
 	sd.clip:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(UI.HEAD_ROW or 44)) -- (design 2, C) under the window's buttons
 	sd.clip:SetWidth(WIN_W)
-	sd.clip:SetHeight(N(holder:GetHeight()) or 544)
+	sd.clip:SetHeight(N(holder:GetHeight()) or KitMod.BodyH())
 	Try(sd.clip, "SetClipsChildren", true)
 	sd.clip:EnableMouseWheel(true)
 	safeScript(sd.clip, "OnMouseWheel", function(_, delta)
@@ -853,7 +854,7 @@ local function viewH()
 		h = bh and bh > 1 and (bh - (UI.HEAD_ROW or 44)) or nil
 	end
 	if h and h > 1 then tr.clipH = h end
-	return tr.clipH or 544
+	return tr.clipH or KitMod.BodyH()
 end
 
 -- the scroll range for the page's height and the view's, then the cells, rows and cue
@@ -1011,7 +1012,7 @@ function UI.UpdateTrips()
 		local sd = tr.side
 		local sideH = placeWeek(WIDE.top + 50 + gridH + 6, sd.content) + WIDE.top
 		sd.content:SetHeight(sideH)
-		local room = (N(sd.holder:GetHeight()) or 544) - (UI.HEAD_ROW or 44) - ((tr.wrapCard and tr.wrapCard:IsShown()) and (WIDE.wrapH + PAD + 8) or 0)
+		local room = (N(sd.holder:GetHeight()) or KitMod.BodyH()) - (UI.HEAD_ROW or 44) - ((tr.wrapCard and tr.wrapCard:IsShown()) and (WIDE.wrapH + PAD + 8) or 0)
 		-- the card keeps a margin above the pane's bottom edge (it scrolls when it is longer)
 		room = room - WIDE.top
 		sd.clip:SetHeight(math.max(10, room))

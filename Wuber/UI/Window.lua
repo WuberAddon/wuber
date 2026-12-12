@@ -69,13 +69,11 @@ local PhoneMod = W.Mod("UI.Phone")
 local MinimapMod = W.Mod("UI.Minimap")
 local ENDED = KitMod.ENDED
 local N = KitMod.N
-local PHONE_H = KitMod.PHONE_H
 local PHONE_W = KitMod.PHONE_W
 local REFRESH_GAP = KitMod.REFRESH_GAP
 local S = KitMod.S
 local TOP_H = KitMod.TOP_H
 local HOME_H = KitMod.HOME_H
-local WIN_H = KitMod.WIN_H
 local WIN_W = KitMod.WIN_W
 local call = KitMod.call
 local clamp = KitMod.clamp
@@ -104,7 +102,7 @@ local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, s
 local function fitScale()
 	local h, w = N(UIParent:GetHeight()) or 0, N(UIParent:GetWidth()) or 0
 	local s = 2
-	if h > 0 then s = math.min(s, (h - 8) / PHONE_H) end
+	if h > 0 then s = math.min(s, (h - 8) / KitMod.PhoneH()) end
 	if w > 0 then s = math.min(s, (w - 8) / PHONE_W) end
 	return s
 end
@@ -529,7 +527,7 @@ local function syncBar(still)
 	local changed = ui.barHidden ~= hide
 	ui.barHidden = hide
 	local body = UI.GetTab("Ride")
-	if body then body:SetHeight(WIN_H - (hide and 0 or HEAD.bar)) end
+	if body then body:SetHeight(KitMod.WinH() - (hide and 0 or HEAD.bar)) end
 	if changed then UI.NotifyBarSync(hide) end
 	local from, to = ui.barP or 0, hide and 1 or 0
 	if still or from == to or not (ui.win and ui.win:IsVisible()) then
@@ -589,7 +587,7 @@ local function addTabNow(name, buildFn)
 	local body = CreateFrame("Frame", nil, ui.win)
 	-- (design 2, C) from the top of the screen down to the tab bar: as high as it always was
 	body:SetPoint("TOPLEFT", ui.win, "TOPLEFT", 0, 0)
-	body:SetSize(WIN_W, WIN_H - HEAD.bar)
+	body:SetSize(WIN_W, KitMod.WinH() - HEAD.bar)
 	Try(body, "SetClipsChildren", true)
 	body:Hide()
 	local tab = { name = name, body = body, button = tabButton(name) }
@@ -813,7 +811,7 @@ local function buildWindow()
 		pcall(T.RefreshText)
 		W.After(0.5, function() pcall(T.RefreshText) end)
 	end
-	win:SetSize(WIN_W, WIN_H)
+	win:SetSize(WIN_W, KitMod.WinH())
 	win:SetFrameStrata("HIGH")
 	Try(win, "SetToplevel", true)
 	win:SetClampedToScreen(true)
