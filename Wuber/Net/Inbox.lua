@@ -58,6 +58,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	end
 	local kind, proto, f = W.Decode(text)
 	if not kind then return end
+	BaseMod.backOnline(key) -- over any route: she is on, whatever "No player named" said before
 	if chan == "GUILD" or chan == "PARTY" or chan == "RAID" then
 		-- the guild and group route (Net.GroupRoute): only a Q (answered by whisper, the asker never pushed to) and a K
 		-- (names to ask, never shown). Everything else here is dropped: no D or X counted, no contact, no K back, no
@@ -138,7 +139,6 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	if chan == "WHISPER" then
 		-- a Wuber user who whispers us: a contact (asked now and then, for their K), and
 		-- our K to them (at most once per 10 min)
-		fb.offlineUntil[key] = nil
 		local good = goodName(name)
 		if good then rememberPeer(key, good, addr) end
 		if kind ~= "F" then maybeGossip(addr, key, kind) end
@@ -157,6 +157,7 @@ end)
 -- provider is set, nor when an R from them came (it is the same request).
 W.On("CHAT_MSG_WHISPER", function(text, sender)
 	text, sender = str(text), address(sender)
+	if sender then BaseMod.backOnline(W.Key(sender)) end
 	if not (text and sender) or impl() then return end
 	local dest, price = text:match("^WTB summon to (.-) for (.+)$")
 	if not dest then return end

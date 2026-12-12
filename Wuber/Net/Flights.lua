@@ -27,6 +27,9 @@
 -- 10 a peer a session, 4 a minute in all; the outbox's lowest priority, sent only with the
 -- whole send allowance free (a ride message never waits for one). Heard: 3 Fs a peer a
 -- minute at most, 8 entries each, each checked by W.FlightMerge (our side only).
+-- A busy driver's outbox may hold its few waiting Fs for minutes (2.6.5): while it has no room for one more, none is
+-- built or offered (no entry is marked as told, nothing is counted as dropped), a peer with an F still waiting gets no
+-- second one, and an F the outbox gave up is un-marked, so its entries can go to that peer later.
 local _, W = ...
 local Mod = W.Module("Net.Flights", { "Net.Base", "Net.Community", "Net.Transport", "Net.Discovery" })
 local BaseMod = W.Mod("Net.Base")
@@ -133,7 +136,15 @@ end
 -- sent and any still waiting; in all, those sent in the last minute plus those waiting.
 local function waiting(key, t)
 	local q = fly.queued[key]
-	return q ~= nil and t - q < 2 * NETK.FLY_GAP
+	if q == nil then return false end
+	if t - q < 2 * NETK.FLY_GAP then return true end
+	-- (still in the outbox after that long: a busy driver's Fs wait for a quiet moment; one a peer at most)
+	return TransportMod.queuedFor ~= nil and TransportMod.queuedFor("F", key) == true
+end
+
+-- Whether the outbox takes one more F now (Net.Transport keeps NETK.FLY_QUEUED waiting at most).
+local function outboxRoom()
+	return TransportMod.flyRoom == nil or TransportMod.flyRoom() == true
 end
 
 local function roomLeft(t)
@@ -144,13 +155,19 @@ local function roomLeft(t)
 	return capLeft(fly.sent, t, NETK.FLY_CAP) - n
 end
 
--- Queues one F to a peer; the limits count it once it goes.
-local function flySend(addr, key, text)
+-- Queues one F to a peer; the limits count it once it goes. undo(), optional: called if the outbox gives the F up
+-- unsent (its entries were never told).
+local function flySend(addr, key, text, undo)
 	local went = false
-	local ok = enqueue("WHISPER", addr, "F", text, nil, function()
+	local ok = enqueue("WHISPER", addr, "F", text, nil, function(lost)
+		fly.queued[key] = nil
+		if lost then
+			fly.count[key] = math.max(0, (fly.count[key] or 1) - 1)
+			if undo then undo() end
+			return
+		end
 		local t1 = now()
 		went = true
-		fly.queued[key] = nil
 		fly.lastTo[key] = t1
 		fly.sent[#fly.sent + 1] = t1
 		fly.out = fly.out + 1
@@ -206,7 +223,7 @@ function CX.flyMaybe(addr, key)
 	local ver = W.FLY and W.FLY.ver or 0
 	local ck = fly.checked[key]
 	if ck and ck.ver == ver and ck.side == s and not fly.wants[key] then return false end
-	if roomLeft(t) <= 0 then return false end
+	if roomLeft(t) <= 0 or not outboxRoom() then return false end
 	local picked, texts = pick(key)
 	fly.wants[key] = nil
 	if not picked then
@@ -222,8 +239,13 @@ function CX.flyMaybe(addr, key)
 		sentTo[x.e.k] = x.sig
 	end
 	local text = "F~" .. W.PROTO .. "~" .. s .. "~" .. table.concat(texts, "~")
-	if not flySend(addr, key, text) then
-		for i, x in ipairs(picked) do sentTo[x.e.k] = before[i] end
+	local function undo()
+		for i, x in ipairs(picked) do
+			if sentTo[x.e.k] == x.sig then sentTo[x.e.k] = before[i] end
+		end
+	end
+	if not flySend(addr, key, text, undo) then
+		undo()
 		return false
 	end
 	return true
@@ -272,7 +294,7 @@ function W.AskFlight(driverKey)
 	local ak = d.key .. "|" .. a .. "|" .. b
 	local last, lt = fly.asked[ak], fly.lastTo[d.key]
 	if (last and t - last < NETK.FLY_GAP) or (lt and t - lt < NETK.FLY_GAP) or waiting(d.key, t) then return false end
-	if roomLeft(t) <= 0 then return false end
+	if roomLeft(t) <= 0 or not outboxRoom() then return false end
 	local addr = address(d.addr or d.name)
 	if not addr or not flySend(addr, d.key, "F~" .. W.PROTO .. "~" .. s .. "~?~" .. a .. ":" .. b) then return false end
 	fly.asked[ak] = t

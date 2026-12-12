@@ -6,7 +6,7 @@
 --   Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off) and does nothing at load but define
 --   functions and its constants table. The outbox reaches it through three one-line hooks in Net.Transport.
 -- API: Mod.offer(class, key, addr, kind, argsFn[, done]), Mod.opened(), Mod.room(t), Mod.stats(); for the outbox hooks:
---   Mod.arrange(queue), Mod.sent(item, queue), Mod.wait(wait, queue)
+--   Mod.arrange(queue), Mod.sent(item, queue), Mod.wait(wait, queue), Mod.order(item)
 -- Internals: K (the constants table), S (the state: the rolling minute, the staged items, the turns), budgeted, room,
 --   untilRoom, waiting, pick, pump, arm
 -- Uses: Core.Base
@@ -173,6 +173,24 @@ local function tight(t)
 	return r ~= math.huge and r <= waiting()
 end
 
+-- HOOK (Net.Transport enqueue): where a new whisper stands among those waiting. A K handed over by this budget is an answer
+-- (names for a rider who asked about another place than my ring's): it keeps its priority. Any other K is names for a peer
+-- to try, which the outbox lets wait behind the answers and questions.
+-- Net.Transport, the hold-back of a name that bounced: true while a ring whisper to this player is being handed over (the
+-- ring modules decide for themselves who is asked again: a second question to a bounced name is how an invented one is told).
+function Mod.handingTo(key)
+	local hd = S.handing
+	return hd ~= nil and hd.key == key
+end
+
+function Mod.order(item)
+	if item.kind ~= "K" then return item.ord end
+	local hd = S.handing
+	local okK, key = pcall(W.Key, item.target)
+	if okK and key and ((hd and hd.kind == "K" and hd.key == key) or S.held[key]) then return item.prio end -- (S.held: handed over, held for the whisper check)
+	return item.ord
+end
+
 -- The outbox keeps at most LOW_MAX whispers of its low kind waiting and drops a new one past that. Before ring work is handed
 -- over, the newest waiting plain question is given up instead (counted as dropped, as the outbox counts its own); a ride message
 -- is never touched (it is not budgeted), and neither is a D or an X: Net.Beacons marked her asker as told when it queued it and
@@ -189,8 +207,10 @@ local function makeRoom()
 		end
 	end
 	if low >= K.LOW_MAX and victim then
-		table.remove(queue, victim)
-		if W.net then W.net.dropped = (W.net.dropped or 0) + 1 end
+		local gone = table.remove(queue, victim)
+		local TM = W.Mod("Net.Transport")
+		if TM and type(TM.dropped) == "function" then TM.dropped(gone and gone.kind) -- (counted by kind too)
+		elseif W.net then W.net.dropped = (W.net.dropped or 0) + 1 end
 		S.gaveUp = (S.gaveUp or 0) + 1
 	end
 end

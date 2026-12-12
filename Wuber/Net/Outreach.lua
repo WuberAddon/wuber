@@ -420,6 +420,11 @@ local function heardChatLine(text, sender, chanName, chanBase)
 	text = str(text)
 	if not text then return nil end
 	local low = text:lower()
+	-- a line about Wuber (an advert, an Eats line, a mention): its sender is on, whatever "No player named" said before
+	if low:find("wuber", 1, true) then
+		local who = goodName(W.CleanName(address(sender)))
+		if who then BaseMod.backOnline(W.Key(who)) end
+	end
 	-- (Wuber Eats, 2.6.0) a Mage's food line ("[Wuber Eats] ..."): never a driver advert and no hidden mention Q
 	if low:find("[wuber eats]", 1, true) then return nil end
 	if not low:find("[wuber]", 1, true) then
@@ -442,7 +447,6 @@ local function heardChatLine(text, sender, chanName, chanBase)
 	if W.FindLog then W.FindLog.Hint(key, "advert") end
 	local rej = fb.rejected[key]
 	if rej and t - rej < NETK.GOSSIP_FRESH then return key end
-	fb.offlineUntil[key] = nil -- he is on now, whatever "No player named" said before
 	if not W.CREATOR[key] and not W.IsKeptKnown(key) and not fb.unconfirmed[key] then
 		local n = 0
 		for _ in pairs(fb.unconfirmed) do n = n + 1 end
