@@ -690,28 +690,31 @@ local JOINED = { "^lf(s?u?m+o?n?s?)$", "^wtb(s?u?m+o?n?s?)$" }
 local TRAIN_WORDS = { train = true, trainer = true, trainers = true, training = true }
 local TRAIN_VERB = { train = true, training = true, learn = true, learning = true }
 local TRAIN_PORTAL = { portal = true, portals = true, port = true, ports = true, teleport = true, tele = true }
-local SUMMON_BUYER = {
+local SUMMON_WORDS = {
 	summon = true, summons = true, summoning = true, summoner = true, summonz = true, summonnig = true,
 	sumon = true, sumons = true, summ = true, summs = true, sum = true, sums = true, summy = true,
-	taxi = true, wtb = true, lfs = true, buying = true, paying = true,
+	taxi = true, lfs = true,
 }
+local SUMMON_BUYER = { wtb = true, buying = true, paying = true }
 
 local function isTrainingAsk(words)
 	local train = false
 	for _, w in ipairs(words) do
 		if TRAIN_WORDS[w] then train = true end
-		if SUMMON_BUYER[w] or summonish(w) then return false end
+		if SUMMON_WORDS[w] or SUMMON_BUYER[w] or summonish(w) then return false end
 	end
 	return train
 end
 
 local function trainsPortal(words)
-	for i = 1, #words - 1 do
-		if TRAIN_VERB[words[i]] and (TRAIN_PORTAL[words[i + 1]] or topicish(words[i + 1])) then
-			return true
+	local hit = false
+	for i, w in ipairs(words) do
+		if SUMMON_WORDS[w] or summonish(w) then return false end
+		if i < #words and TRAIN_VERB[w] and (TRAIN_PORTAL[words[i + 1]] or topicish(words[i + 1])) then
+			hit = true
 		end
 	end
-	return false
+	return hit
 end
 
 -- What a public chat line asks for: "match" (names my destination, or with several stations an open

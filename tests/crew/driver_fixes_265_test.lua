@@ -372,6 +372,9 @@ test("driver fixes 265 (#749): training questions in public chat are ignored eve
 	eq(DR.Careful("WTB summon to UC", "public"), "invite", "plain summon request for UC still invites")
 	eq(DR.Careful("can i get a summon to UC to train daggers?", "public"), "lead", "real summon question mentioning train still becomes a lead")
 	eq(DR.Careful("wtb summon to uc need trainer", "public"), "lead", "buyer summon request mentioning trainer still becomes a lead")
+	eq(DR.AskedFor("summon to org to learn portal"), "elsewhere", "summon whisper mentioning learn portal keeps Orgrimmar destination")
+	eq(DR.DestIn("summon to org to learn portal"), "Orgrimmar", "DestIn keeps Orgrimmar on summon request mentioning learn portal")
+	eq(DR.PortalAsk("where can i train portal to uc?"), nil, "PortalAsk still ignores portal training question")
 
 	T.clean(w)
 end)
