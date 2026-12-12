@@ -2181,19 +2181,22 @@ do
 				if D then D.CrewCount = function() return 0 end end
 				W.InGroup = function() return false end
 				if ch then ch.frontDoor, ch.welcomed = true, true end
-				local function checkOnce()
-					if fn(UI, "Toggle") then UI.Toggle(true) end
+				-- (12 Dec 2026) the window stays open and the second look leaves the Drive tab and comes back. Before, each look
+				-- opened the window and shut it and a last call opened it again: three opens and two closes in this one script,
+				-- after the Settings checks above. In the real game one open of the tour's window takes seconds, and the game
+				-- stopped the script ("script ran too long", raised wherever Wuber happened to be: Toasts.lua, UI.ClearOfHud).
+				local function checkOnce(again)
+					if fn(UI, "Toggle") then UI.Toggle(true) end -- (nothing when it is open already)
+					if again and fn(UI, "SelectTab") then UI.SelectTab("Ride") end
 					if fn(UI, "SelectTab") then UI.SelectTab("Drive") end
 					if D and fn(D, "RefreshNow") then D.RefreshNow() end
 					local modeOk = D and fn(D, "Mode") and D.Mode() == "welcome"
 					local cardOk = D and type(D.ui) == "table" and D.ui.welcome and shown(D.ui.welcome)
-					if fn(UI, "Toggle") then UI.Toggle(false) end
 					return modeOk and cardOk
 				end
-				local first = checkOnce()
+				local first = checkOnce(false)
 				if ch then ch.wizard = true end
-				local second = checkOnce()
-				if fn(UI, "Toggle") then UI.Toggle(true) end
+				local second = checkOnce(true)
 				if ch then ch.welcomed, ch.wizard, ch.frontDoor = oldWelc, oldWiz, oldFD end
 				if DR then DR.Crew, DR.CrewHere, DR.IsOpen, DR.Sorted = origCrew, origHere, origOpen, origSorted end
 				if D then D.CrewCount = origCount end
