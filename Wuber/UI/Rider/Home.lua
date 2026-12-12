@@ -1628,6 +1628,7 @@ local function buildHome(body)
 					ui.scrollTarget = clamp(keepScroll or 0, 0, over + tail)
 				end
 			end
+			if (ui.scroll or 0) > (ui.scrollMax or 0) then ui.scroll = ui.scrollMax or 0; content:ClearAllPoints(); content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, ui.scroll) end
 			syncTellDock(s)
 			if subHours and showSub then
 				e.subTipTitle = W.Lf("Usually here %s", subHours)
@@ -1652,6 +1653,7 @@ local function buildHome(body)
 		elseif s.empty:IsShown() then
 			s.empty.moreOpen = false; s.empty.pulse:Stop(); s.empty:Hide(); syncTellDock(s)
 		end
+		if not empty and (ui.scroll or 0) > (ui.scrollMax or 0) then ui.scroll = ui.scrollMax or 0; content:ClearAllPoints(); content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, ui.scroll) end
 		s.search.Hint()
 	end
 
@@ -1846,7 +1848,6 @@ function UI.LayoutCards(s, list)
 	local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - LIST_TOP - 8)
 	ui.scrollMax = math.max(0, height - clipH)
 	ui.scrollTarget = clamp(ui.scrollTarget, 0, ui.scrollMax)
-	if ui.scroll > ui.scrollMax then ui.scroll = ui.scrollMax; s.content:ClearAllPoints(); s.content:SetPoint("TOPLEFT", s.clip, "TOPLEFT", 0, ui.scroll) end
 	if s.staggerNext then
 		-- the first look at Home: the first rows rise in turn
 		s.staggerNext = false
