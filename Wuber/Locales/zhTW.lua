@@ -4297,6 +4297,10 @@ L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; p
 L["No unsure requests recorded yet."] = "尚未記錄到不確定的請求。"
 L["Requests Wuber was unsure about"] = "Wuber 不確定的請求"
 L["Type /wuber improve clear to empty this list."] = "輸入 /wuber improve clear 可清空此清單。"
+-- UI/WhatsNew.lua (2.6.5)
+L["Drivers can set a gold goal for tonight on Earnings, track it on the console bar, and hear a sound when payment is ready."] = "司機可在「收入」頁面設定今晚金幣目標，在控制台進度條查看進度，並在付款就緒時聽到提示音。"
+L["Warlocks who are not driving see when riders wait with no open driver, and Warlocks with a full crew get pinned-wish notes."] = "未出車的術士可看到乘客在無開放司機處等待，組滿車隊的術士還會收到乘客心願提醒。"
+L["Block or unblock from Customers, search the Blocked list, copy unsure chat lines with /wuber improve, plus six fixes."] = "可在「顧客」中直接封鎖或解除封鎖、搜尋「已封鎖」清單、用 /wuber improve 複製不確定的聊天請求，並修正六項問題。"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"

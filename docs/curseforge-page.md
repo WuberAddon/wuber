@@ -1,6 +1,6 @@
 # CurseForge page text
 
-The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.4.md`.
+The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.5.md`.
 
 Rules for this page: never describe Wuber's price and never call Wuber free (only the separate OpenMap addon is free); every claim must match the current release and the code; features listed under "Not yet tried in the real game" in the release notes are not promoted here; the pictures are uploaded on the project's Images tab and are retaken for each release.
 
@@ -56,6 +56,17 @@ Tip: put "[Wuber]" in your trade chat adverts so Wuber users can spot you.
 Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default the only chat line Wuber sends by itself is one whisper back to someone asking for a summon in public chat (switch it off in Settings, Driving); the greeting and reminder messages only send on their own if you turn them on.
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
+
+## New in 2.6.5
+
+Tonight's gold goal for drivers, waiting-rider indicators and pinned-wish notes for off-duty Warlocks, Customers block and unblock, Blocked list search, payment-ready sound, `/wuber improve`, and six driver fixes.
+
+- **Tonight's goal:** Set a gold goal for tonight on your **Earnings** page, track your shift's fares on a thin bar on your Drive console, and see progress on the **Shift complete** card. Nobody else sees your goal, and nothing is lost if you miss it.
+- **Riders waiting & pinned wishes:** Warlocks who are online and not driving see when two or more riders are waiting at places where no driver is open (a gold dot and place list on the minimap button, a mark on the **Drive** tab, and a quiet note with **Open up** or **See how**, switchable in **Settings** under **Driving**). Warlocks who are online with their crew in the group and not driving also get a quiet note with **Open my shift** when two or more riders pin a wish for the same place.
+- **Customers, Blocked, sound & `/wuber improve`:** Block or unblock a player directly from their record in **Customers** (with a **Blocked** tag), search the **Blocked** list by player name with the newest entries listed first, hear a sound once per trade when a customer's payment is ready to accept on the big button, and type `/wuber improve` to open a copyable list of up to 200 public-chat summon requests Wuber was unsure about (with player names replaced by `<name>` and nothing sent by Wuber; `/wuber improve clear` empties it).
+- **Six driver fixes:** Public-chat leads from your crew no longer queue the `"already in a group"` whisper; a clicker's `"heard by"` name stays visible on forwarded leads and after inviting through payment; Shift-clicking a player on the **Clickers** tab opens the name copy box instead of sending an offer; portal requests can still be invited automatically when automatic replies are off; and chat questions about weapon or spell trainers are no longer read as summon leads.
+
+Upgrading from 2.6.4: replace the folder; this update adds no new addon files, so a `/reload` is enough (if updating from 2.6.3 or earlier, exit the game completely and start it again once).
 
 ## New in 2.6.4
 
@@ -167,7 +178,7 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 ## Good to know
 
-- **Upgrading to 2.6.4:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
+- **Upgrading to 2.6.5:** replace the folder and `/reload` if updating from 2.6.4 (if updating from 2.6.3 or earlier, exit the game completely and start it again once, because earlier updates added new files).
 - In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
 - Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
 

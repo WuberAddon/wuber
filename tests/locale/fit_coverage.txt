@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4038 keys in all.
-count	1809
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4063 keys in all.
+count	1808
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Pioneer Driver
@@ -131,8 +131,6 @@ drawn	%s · Set by you.
 drawn	%s · level %d+
 drawn	%s · no flight
 drawn	%s, or %s
-drawn	%s. Tap to put it where the cursor is.
-drawn	%s. For example: %s. Tap to put it where the cursor is.
 drawn	%s: %s
 drawn	%s: %s.
 drawn	%s: off.
@@ -208,6 +206,7 @@ drawn	Best hours, last 7 days
 drawn	Best shift: %s on %s
 drawn	Big button on screen
 drawn	Block
+drawn	Block or unblock from Customers, search the Blocked list, copy unsure chat lines with /wuber improve, plus six fixes.
 drawn	Block...
 drawn	Blocked
 drawn	Blocked (%d)
@@ -281,6 +280,7 @@ drawn	Drive with Wuber
 drawn	Driver sounds
 drawn	Drivers can block riders who don't pay.
 drawn	Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click.
+drawn	Drivers can set a gold goal for tonight on Earnings, track it on the console bar, and hear a sound when payment is ready.
 drawn	Drivers can show a two-word passphrase, so you know you've got the right Warlock.
 drawn	Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool.
 drawn	Drivers on the world map
@@ -388,6 +388,7 @@ drawn	Keep this window open to summon. The big button is set to show only in Wub
 drawn	Key for the big button
 drawn	Last ride: %d rider to go
 drawn	Last ride: %d riders to go
+drawn	Later
 drawn	Leave
 drawn	Leave group
 drawn	Leave it empty to use where you stand.
@@ -427,6 +428,7 @@ drawn	Network channel joined
 drawn	Never serve them again
 drawn	Never serve them again (shift-right-click)
 drawn	New best night!
+drawn	New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings.
 drawn	New title
 drawn	Next
 drawn	Next stop %s? %s summons there · %s.
@@ -523,6 +525,7 @@ drawn	Pioneer Driver No. %d
 drawn	Pioneer Driver: %d of %d confirmed summons.
 drawn	Play Wuber sounds on the Master channel
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
+drawn	Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner.
 drawn	Portals, sparkles and celebrations.
 drawn	Post a picture of this card in the Wuber Discord's pioneers channel.
 drawn	Post an advert when I go online
@@ -574,6 +577,7 @@ drawn	Reset to default
 drawn	Resume
 drawn	Ride again · %s · %s
 drawn	Ride ended
+drawn	Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button.
 drawn	Riders you've helped: %d
 drawn	Riders you've helped: %d (+%d tonight)
 drawn	Rides
@@ -590,6 +594,7 @@ drawn	Search settings
 drawn	Search the Group Finder
 drawn	See all drivers
 drawn	See my week
+drawn	See what it takes
 drawn	See what your game supports.
 drawn	See what's new
 drawn	Seen earlier today
@@ -670,7 +675,6 @@ drawn	Tell the guild
 drawn	Tell us what would make Wuber better.
 drawn	Ten Riders
 drawn	Test
-drawn	Thank you for riding with %s
 drawn	Thank-you message
 drawn	Thank-yous
 drawn	Thanks
@@ -742,6 +746,7 @@ drawn	Waiting for the portal
 drawn	Warlocks
 drawn	Warlocks cast and click; others click the portal. Each says yes once.
 drawn	Warlocks pause
+drawn	Warlocks who are not driving see when riders wait with no open driver, and Warlocks with a full crew get pinned-wish notes.
 drawn	Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber.
 drawn	Warlocks who need people to click their portal. Offer to click for one.
 drawn	Watch again
@@ -782,7 +787,6 @@ drawn	Window size
 drawn	World
 drawn	World Walker
 drawn	World map: best with the free OpenMap addon.
-drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
 drawn	Wuber Eats is off (Settings)
 drawn	Wuber Eats is unavailable on this client
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
@@ -918,5 +922,3 @@ drawn	worth about %s of your time
 drawn	your crew clicks the portal
 drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
-drawn	New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings.
-drawn	Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner.

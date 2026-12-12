@@ -114,6 +114,12 @@ notes["2.6.4"] = {
 	W.L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
+notes["2.6.5"] = {
+	title = W.L["What's new in Wuber 2.6"],
+	W.L["Drivers can set a gold goal for tonight on Earnings, track it on the console bar, and hear a sound when payment is ready."],
+	W.L["Warlocks who are not driving see when riders wait with no open driver, and Warlocks with a full crew get pinned-wish notes."],
+	W.L["Block or unblock from Customers, search the Blocked list, copy unsure chat lines with /wuber improve, plus six fixes."],
+}
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 
