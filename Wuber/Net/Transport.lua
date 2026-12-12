@@ -747,8 +747,10 @@ local function listen()
 end
 
 -- The kinds that are not whispered to a player whose name has just bounced, for as long as Net.Rides' back-off for her
--- runs (fb.offlineUntil; any whisper from her ends it): the questions, answers, names and lists of finding each other, and the
--- two that go to every driver asked lately (B "booked", W a bounty). A ride's own messages always go.
+-- runs (Net.Base Mod.away; any whisper from her ends it): the questions, answers, names and lists of finding each other, and
+-- the two that go to every driver asked lately (B "booked", W a bounty). A ride's own messages always go, and so does a
+-- whisper Leylines hands over (its own rules decide who is asked again: asking a name once more is how it tells a real
+-- driver from an invented one).
 local HELD_BACK = { Q = true, K = true, D = true, X = true, M = true, Z = true, B = true, W = true }
 
 -- Sends a message by addon whisper to one player: W.SendTo("Anita Lift", "R", id, ...).
@@ -767,8 +769,9 @@ function W.SendTo(name, kind, ...)
 	if kind == "Q" or kind == "K" or kind == "W" then coalesce = "w" .. kind .. ":" .. key end
 	local text = W.Encode(kind, ...)
 	-- her name bounced ("No player named") and the back-off still runs: nothing but a ride's own messages is whispered to her
-	local off = HELD_BACK[kind] and fb.offlineUntil[key]
-	if off and now() < off then
+	local off = HELD_BACK[kind] and BaseMod.away(key, now())
+	if W.RINGS_ON and off then off = not W.Mod("Net.RingBudget").handingTo(key) end -- rings
+	if off then
 		W.net.notSent = (W.net.notSent or 0) + 1
 		return false
 	end

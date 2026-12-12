@@ -454,8 +454,7 @@ function W.KnownDrivers()
 					end
 				else
 					local answered = fb.answeredAt[h.key] ~= nil or W.drivers[h.key] ~= nil or fb.chanHeard[h.key] ~= nil
-					local off = fb.offlineUntil[h.key]
-					local backedOff = (off and tNow < off) or (fb.qAt[h.key] and tNow - fb.qAt[h.key] < 300)
+					local backedOff = BaseMod.away(h.key, tNow) or (fb.qAt[h.key] and tNow - fb.qAt[h.key] < 300)
 					if not answered and not backedOff then
 						eligible[#eligible + 1] = h
 					end
@@ -591,8 +590,7 @@ local function askable(e, t, scope, force, opening)
 	local key = e.key
 	local heard = fb.chanHeard[key]
 	if heard and t - heard < NETK.CHANNEL_FRESH and W.drivers[key] then return false end
-	local off = fb.offlineUntil[key]
-	if off and t < off then return false end
+	if BaseMod.away(key, t) then return false end
 	local q = fb.qAt[key]
 	if q and t - q < qGap(e, scope, force, opening) then return false end
 	return true
@@ -705,8 +703,7 @@ function W.WhisperRound(scope, force, opening)
 			-- heard on the channel meanwhile, or found offline: no Q
 			local h = fb.chanHeard[e.key]
 			if h and now() - h < NETK.CHANNEL_FRESH and W.drivers[e.key] then return end
-			local off = fb.offlineUntil[e.key]
-			if off and now() < off then return end
+			if BaseMod.away(e.key, now()) then return end
 			fb.qAddr[e.key] = e.addr
 			local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
 			local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
@@ -1095,15 +1092,14 @@ local function tickAnnounce(b)
 	local sent = 0
 	for _, fname in ipairs(W.SEED_FOUNDERS) do
 		local key = W.Key(fname)
-		local off = key and fb.offlineUntil[key]
+		local off = key and BaseMod.away(key, t)
 		local last = key and fb.announceAt[key]
-		if key and key ~= myKey() and not (off and t < off) and not (last and t - last < NETK.ANNOUNCE_EVERY - 5)
+		if key and key ~= myKey() and not off and not (last and t - last < NETK.ANNOUNCE_EVERY - 5)
 			and sent < NETK.ANNOUNCE_MAX then
 			sent = sent + 1
 			fb.announceAt[key] = t
 			W.After(0.2 + sent * 0.7, function()
-				local off2 = fb.offlineUntil[key]
-				if off2 and now() < off2 then return end
+				if BaseMod.away(key, now()) then return end
 				local nb = beaconFor(key)
 				if nb then whisperBeacon(goodName(fname) or fname, nb) end
 			end)
@@ -1151,8 +1147,8 @@ keepAlive = function(t)
 		local at = d.whisperAt
 		if at and d.via == "WHISPER" and not d.told and t - at >= ttl - NETK.KEEP_ASK and t - at <= ttl
 			and t - (d.heard or 0) >= ttl - NETK.KEEP_ASK then
-			local q, off = fb.qAt[key], fb.offlineUntil[key]
-			if not (q and q >= at) and not (off and t < off) then due[#due + 1] = d end
+			local q = fb.qAt[key]
+			if not (q and q >= at) and not BaseMod.away(key, t) then due[#due + 1] = d end
 		end
 	end
 	if #due == 0 then return end

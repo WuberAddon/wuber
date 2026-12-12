@@ -176,6 +176,13 @@ end
 -- HOOK (Net.Transport enqueue): where a new whisper stands among those waiting. A K handed over by this budget is an answer
 -- (names for a rider who asked about another place than my ring's): it keeps its priority. Any other K is names for a peer
 -- to try, which the outbox lets wait behind the answers and questions.
+-- Net.Transport, the hold-back of a name that bounced: true while a ring whisper to this player is being handed over (the
+-- ring modules decide for themselves who is asked again: a second question to a bounced name is how an invented one is told).
+function Mod.handingTo(key)
+	local hd = S.handing
+	return hd ~= nil and hd.key == key
+end
+
 function Mod.order(item)
 	if item.kind ~= "K" then return item.ord end
 	local hd = S.handing
