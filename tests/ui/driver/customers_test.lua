@@ -1384,3 +1384,127 @@ test("ui.driver.customers: (#757) text fit and no overlap on Customers and Note 
 		TL.LF.removeCaseModel()
 	end
 end)
+
+test("ui.driver.customers: (#757, review 2) high ride counts in wide locales never overlap long customer names on unblocked or blocked rows", function()
+	local TL = dofile(H.root .. "/tools/preview/textlayout.lua")
+	local FitKnown = assert(loadfile(H.root .. "/tools/layout-check.lua"))("--fit-lib")
+	local WIDE_NAME = "Wolfgangbert-Everlook"
+	local BLOCKED_NAME = "Maximilianus-Everlook"
+
+	-- 1. Late-font / default harness measure in deDE with 125 and high ride counts (rw > 94)
+	for _, nRides in ipairs({ 125, 125000 }) do
+		local w = T.newWorld()
+		local c = w:addClient(T.ANITA, { spot = "Undercity", class = "WARLOCK", money = 100000, shards = 12,
+			saved = { Wuber = { coach = true } }, locale = "deDE", languageOn = true })
+		T.settle(w)
+		local W, DR, D = c.W, c.W.Drive, c.W.Driver
+		local realCust = DR.Customers
+		local t0 = c.env.time()
+		DR.Customers = function()
+			return {
+				{ name = WIDE_NAME, key = key(WIDE_NAME), rides = nRides, last = t0 - 60, place = "Orgrimmar" },
+				{ name = BLOCKED_NAME, key = key(BLOCKED_NAME), rides = nRides, last = t0 - 120, place = "Undercity" },
+			}
+		end
+		DR.Blacklist(BLOCKED_NAME, "blocked by hand")
+		W.UI.WindowWide(false)
+		T.openDrive(c)
+		w:advance(5)
+		D.ShowScreen("customers")
+		w:advance(1)
+
+		local s = D.ui.subs.customers
+		local rU, rB = s.pool.list[1], s.pool.list[2]
+		if nRides >= 100000 then
+			ok(rU.rides:GetWidth() > 94, "deDE late-font rides width > 94px (got " .. tostring(rU.rides:GetWidth()) .. ")")
+		end
+		local sc = H.effScale(rU)
+		local nr, rr = H.rect(rU.name), H.rect(rU.rides)
+		ok(nr.l + nr.w <= rr.l - 4 * sc,
+			"deDE(" .. nRides .. ") late-font: unblocked r.name right (" .. tostring(nr.l + nr.w) .. ") stays clear of r.rides left (" .. tostring(rr.l) .. ")")
+		local drawnNameRight = nr.l + math.min(rU.name:GetWidth(), rU.name:GetStringWidth()) * sc
+		local drawnRidesLeft = rr.l + rr.w - rU.rides:GetStringWidth() * sc
+		ok(drawnNameRight <= drawnRidesLeft - 4 * sc,
+			"deDE(" .. nRides .. ") late-font: unblocked drawn name right (" .. tostring(drawnNameRight) .. ") stays clear of drawn rides left (" .. tostring(drawnRidesLeft) .. ")")
+		local bnr, bbr, brr = H.rect(rB.name), H.rect(rB.blocked), H.rect(rB.rides)
+		ok(bnr.l + bnr.w <= bbr.l - 4 * sc,
+			"deDE(" .. nRides .. ") late-font: blocked r.name right (" .. tostring(bnr.l + bnr.w) .. ") stays clear of Blocked badge left (" .. tostring(bbr.l) .. ")")
+		ok(bbr.l + bbr.w <= brr.l - 4 * sc,
+			"deDE(" .. nRides .. ") late-font: blocked badge right (" .. tostring(bbr.l + bbr.w) .. ") stays clear of r.rides left (" .. tostring(brr.l) .. ")")
+		DR.Customers = realCust
+		T.clean(w)
+	end
+
+	-- 2. Shipped font metrics (TL) with 125 and high ride counts in deDE, ruRU, zhTW, enUS (including rw > 94)
+	for _, case in ipairs({ { loc = "ruRU", n = 125 }, { loc = "deDE", n = 125 }, { loc = "zhTW", n = 125 }, { loc = "ruRU", n = 125000 }, { loc = "deDE", n = 125000 }, { loc = false, n = 125 } }) do
+		local loc, nRides = case.loc, case.n
+		local was = { H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH }
+		H.textMetrics = TL
+		TL.PX = 1080 / 768
+		TL.SNAP, TL.SIZE_SNAP = "round", "round"
+		TL.STRETCH = loc and FitKnown.STRETCH[loc] and (1 + FitKnown.STRETCH[loc] / 100) or 1
+		if loc then TL.LF.installCaseModel() end
+		if TL.resetCache then TL.resetCache() end
+
+		local w = T.newWorld()
+		local c = w:addClient(T.ANITA, { spot = "Undercity", class = "WARLOCK", money = 100000, shards = 12,
+			saved = { Wuber = { coach = true } }, screenW = 1920 / 1080 * 768, screenH = 768, physW = 1920, physH = 1080,
+			locale = loc or nil, languageOn = loc ~= false })
+		T.settle(w)
+		local W, DR, D = c.W, c.W.Drive, c.W.Driver
+		local realCustomers = DR.Customers
+		local t0 = c.env.time()
+		DR.Customers = function()
+			return {
+				{ name = WIDE_NAME, key = key(WIDE_NAME), rides = nRides, last = t0 - 60, place = "Orgrimmar" },
+				{ name = BLOCKED_NAME, key = key(BLOCKED_NAME), rides = nRides, last = t0 - 120, place = "Undercity" },
+				{ name = EVE, key = key(EVE), rides = 0, note = "note only" },
+			}
+		end
+		DR.Blacklist(BLOCKED_NAME, "blocked by hand")
+
+		W.UI.WindowWide(false)
+		T.openDrive(c)
+		w:advance(35)
+		D.ShowScreen("customers")
+		w:advance(2)
+		D.RefreshNow()
+		w:advance(1)
+
+		local tag = (loc or "enUS") .. "(" .. tostring(nRides) .. ")"
+		local s = D.ui.subs.customers
+		local rUnblocked, rBlocked, rZero = s.pool.list[1], s.pool.list[2], s.pool.list[3]
+		eq(rUnblocked.e.name, WIDE_NAME, tag .. ": row 1 is unblocked customer")
+		eq(rBlocked.e.name, BLOCKED_NAME, tag .. ": row 2 is blocked customer")
+		eq(rZero.e.name, EVE, tag .. ": row 3 is 0-ride unblocked customer")
+		ok(not H.visible(rZero.rides), tag .. ": 0-ride row hides r.rides")
+		if nRides >= 100000 then
+			ok(rUnblocked.rides:GetWidth() > 94, tag .. ": TL rides label width > 94px (got " .. tostring(rUnblocked.rides:GetWidth()) .. ")")
+		end
+
+		local okU, cutU = pcall(rUnblocked.rides.IsTruncated, rUnblocked.rides)
+		ok(not (okU and cutU), tag .. ": unblocked rides text not truncated")
+		local okB, cutB = pcall(rBlocked.rides.IsTruncated, rBlocked.rides)
+		ok(not (okB and cutB), tag .. ": blocked rides text not truncated")
+
+		local nr, rr = H.rect(rUnblocked.name), H.rect(rUnblocked.rides)
+		local sc = H.effScale(rUnblocked)
+		ok(nr.l + nr.w <= rr.l - 4 * sc,
+			tag .. ": unblocked r.name right edge (" .. tostring(nr.l + nr.w) .. ") stays clear of r.rides left edge (" .. tostring(rr.l) .. ")")
+		local drawnNameRight = nr.l + math.min(rUnblocked.name:GetWidth(), rUnblocked.name:GetStringWidth()) * sc
+		local drawnRidesLeft = rr.l + rr.w - rUnblocked.rides:GetStringWidth() * sc
+		ok(drawnNameRight <= drawnRidesLeft - 4 * sc,
+			tag .. ": unblocked drawn name right (" .. tostring(drawnNameRight) .. ") stays clear of drawn rides left (" .. tostring(drawnRidesLeft) .. ")")
+
+		local bnr, bbr, brr = H.rect(rBlocked.name), H.rect(rBlocked.blocked), H.rect(rBlocked.rides)
+		ok(bnr.l + bnr.w <= bbr.l - 4 * sc,
+			tag .. ": blocked r.name right edge (" .. tostring(bnr.l + bnr.w) .. ") stays clear of Blocked badge left edge (" .. tostring(bbr.l) .. ")")
+		ok(bbr.l + bbr.w <= brr.l - 4 * sc,
+			tag .. ": blocked badge right edge (" .. tostring(bbr.l + bbr.w) .. ") stays clear of r.rides left edge (" .. tostring(brr.l) .. ")")
+
+		DR.Customers = realCustomers
+		T.clean(w)
+		H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = was[1], was[2], was[3], was[4], was[5]
+		TL.LF.removeCaseModel()
+	end
+end)

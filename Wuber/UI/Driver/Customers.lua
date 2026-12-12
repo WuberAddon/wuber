@@ -995,7 +995,8 @@ local function paintCust(r, e)
 	end
 	setShown(r.rides, ridesText ~= "")
 	local blk = blockOf(e.name)
-	local nameW = INNER - 120
+	local rightOff = ridesText ~= "" and (12 + rw + 6) or 12
+	local nameW = math.max(20, INNER - 14 - rightOff - (ridesText ~= "" and 2 or 0))
 	if blk then
 		if not r.blocked then
 			r.blocked = T.Badge(r, W.L["Blocked"], "red")
@@ -1003,11 +1004,10 @@ local function paintCust(r, e)
 		end
 		sizeBlockedBadge(r.blocked)
 		r.blocked:ClearAllPoints()
-		local rightOff = ridesText ~= "" and (12 + rw + 6) or 12
 		r.blocked:SetPoint("TOPRIGHT", r, "TOPRIGHT", -rightOff, -6)
 		setShown(r.blocked, true)
 		local bw = (N(r.blocked:GetWidth()) or 64) + 8
-		nameW = math.max(60, INNER - 14 - rightOff - bw)
+		nameW = math.max(20, INNER - 14 - rightOff - bw)
 	elseif r.blocked then
 		setShown(r.blocked, false)
 	end
