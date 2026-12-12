@@ -968,15 +968,11 @@ local function maybeRejoin(t)
 	local pingAt = fb.pingAt
 	if not (isRider and pingAt and pingAt >= since and t - pingAt >= NETK.SILENT_AFTER) then return end
 	if W.InCombat() or type(LeaveChannelByName) ~= "function" then return end
+	-- (Net.Base rejoin: the one channel repair at a time; it writes the find log's "rejoin isolated", leaves, and joins
+	-- again 3 s later. False while another repair runs or at the session's cap: the next second looks again.)
+	if not BaseMod.rejoin("isolated", 0) then return end
 	W.net.rejoined = true
 	fb.rejoinAt = t
-	if W.FindLog then W.FindLog.Channel("rejoin", "isolated") end
-	pcall(LeaveChannelByName, W.CHANNEL)
-	W.After(3, function()
-		W.CheckChannel(false) -- notices it is gone
-		BaseMod.resetJoinTry()
-		W.CheckChannel(true)
-	end)
 end
 
 local function pruneFallback(t)

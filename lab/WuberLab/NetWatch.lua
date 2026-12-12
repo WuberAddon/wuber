@@ -16,6 +16,7 @@ end
 
 local wired, lastIdx, lastOff, lastNotice, lastMembers = false, nil, nil, nil, nil
 local noMemberCallLogged, rejoinPendingNotice, findLogRejoinSeen = false, false, false
+local rejoinWhy -- (2.6.5) why Wuber's next leave of our channel happens: refused / lost / isolated (its find-log line)
 local joinedLogged, joinedAtSeen, rejoinedAtJoin, rule80Scheduled = false, nil, false, false
 local lastPushState, pushWhispers, nfSeen, nfTotals = nil, 0, {}, {}
 local probeJoinedTried, probeNotice, probeEcho, probeOthers = false, "none", false, {}
@@ -302,17 +303,17 @@ local function wire()
 		if not s or s:lower() ~= chanName():lower() then return end
 		local _, offBefore = readChannel()
 		rejoinPendingNotice = true
-		L.Log("chan", string.format("%s rejoin: left, off-before=%s", chanName(), offBefore))
+		-- (2.6.5) one line per repair, naming what asked for it (Wuber's find-log "rejoin" line comes just before its leave)
+		local why = rejoinWhy or "other"
+		rejoinWhy = nil
+		L.Log("chan", string.format("%s rejoin: left, off-before=%s why=%s", chanName(), offBefore, why))
 		L.After(15, function() local i, o = readChannel(); L.Log("chan", string.format("rejoin: off-before=%s off-now=%s index=%d notice=%s", offBefore, o, i, lastNotice or "none")) end)
 	end)
 	local W = L.W()
 	if W and type(W.FindLog) == "table" and type(W.FindLog.Channel) == "function" then
 		L.Hook(W.FindLog, "Channel", function(kind, detail)
+			if kind == "rejoin" then rejoinWhy = L.str(detail) or "?" end -- (its leave writes the one line: the hook above)
 			if kind == "rejoin" and detail == "isolated" then logFindLogRejoin() end
-			if kind == "rejoin" and detail == "lost" then -- (2.6.5) sends refused with "not in that channel": Wuber leaves and joins again
-				local idx, off = readChannel()
-				L.Log("chan", string.format("rejoin lost (sends refused) index=%d off=%s", idx, off))
-			end
 		end)
 	end
 	if type(C_ChatInfo) == "table" then L.Hook(C_ChatInfo, "SendAddonMessage", onSendAddon) end

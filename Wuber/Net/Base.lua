@@ -14,7 +14,7 @@
 --   rememberSeen, rideId, seenList, away, backOnline, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome:
 --   refused sends in a row -> leave and join again, NETK.{LOST_AFTER,LOST_WAITS}; counters W.net.chanRefused, W.net.chanRejoins;
---   find log "rejoin" / "lost")
+--   find log "rejoin" / "lost"); rejoin, repairing (the one channel repair at a time, every reason, NETK.{REJOIN_MAX,REJOIN_QUIET})
 -- Uses: (none)
 -- Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank, Drive.ScrollHop (their `heard`, for kinds G, V, W, L, J), Net.Outreach
 --   (W.ChannelBase: the game's channel names in every language)
@@ -826,7 +826,9 @@ addFilters()
 
 local wasOn, lastJoinTry = false, -100
 local REPAIR_MAX, REPAIR_WAIT = 2, 3 -- a refused join (Mod.joinRefused below)
-local repairs, repairing = 0, false
+local repairs = 0 -- (refused joins mended this session; the repair itself: rejoin below)
+local fix = { busy = false, n = 0, quietUntil = 0 } -- the one repair of our channel at a time (rejoin below)
+local lost = { n = 0, tries = 0, nextAt = 0 }       -- refused channel sends in a row (Mod.channelSent below)
 
 -- Said instead of the 10-channels line when the join was refused for a password (requests go by whisper,
 -- the same as with no channel at all).
@@ -969,7 +971,7 @@ function W.CheckChannel(tryJoin)
 			or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
 		if join then pcall(join, W.CHANNEL) end
 		W.After(3, function()
-			if repairing then return end -- (a refused join being mended: its own join is checked instead)
+			if fix.busy then return end -- (a repair runs: its own join is checked instead)
 			if W.CheckChannel(false) then
 				W.net.joinFails = 0
 				return
@@ -990,72 +992,84 @@ function W.CheckChannel(tryJoin)
 	return false
 end
 
+-- ONE repair of our channel at a time (2.6.5): leaving it and joining it again mends a join the game only pretends to
+-- have made. Three things ask for it: the game's NOT_ALLOWED_IN_CHANNEL answer to our join (Mod.joinRefused, "refused"),
+-- channel sends refused with "not in that channel" (Mod.channelSent, "lost") and the rider's silence check
+-- (Net.Discovery maybeRejoin, "isolated"). They all go through rejoin() below, so they never fight: while one repair runs
+-- (from its find-log line to the new join) every other ask is dropped; for NETK.REJOIN_QUIET seconds after the new join a
+-- refused send still counts as the old join's (its own notice comes 2-3 s after the join and is the one that answers
+-- for it), so one broken join is mended once, whichever sign comes first; and all of them together leave the channel at
+-- most NETK.REJOIN_MAX times a session (each also keeps its own limit). The new join is the usual one (W.CheckChannel:
+-- only once the game's own channels are in, and moved past them, so they keep their numbers). Never in combat: the leave
+-- waits for the fight to end. Each repair is one find-log line ("rejoin", why) and one count (W.net.chanRejoins).
+NETK.REJOIN_MAX = 8
+NETK.REJOIN_QUIET = 10
+
+-- Starts a repair; false (nothing done) while another runs, at the session's cap, or without the game's leave call.
+-- delay: seconds before the leave (a refused join's own updates come first). pingLost: our channel Q went nowhere.
+local function rejoin(why, delay, pingLost)
+	if fix.busy or fix.n >= NETK.REJOIN_MAX or type(LeaveChannelByName) ~= "function" then return false end
+	fix.busy, fix.n, lost.n = true, fix.n + 1, 0
+	W.net.chanRejoins = (W.net.chanRejoins or 0) + 1
+	if W.FindLog then W.FindLog.Channel("rejoin", why) end
+	local function leave()
+		if type(W.InCombat) == "function" and W.InCombat() then
+			W.After(5, leave) -- (the leave waits for the fight to end)
+			return
+		end
+		pcall(LeaveChannelByName, W.CHANNEL)
+		if pingLost then fb.pingLost = true end -- (the new join asks again at once, Net.Beacons onJoined)
+		W.After(REPAIR_WAIT, function()
+			fix.busy, lost.n = false, 0
+			W.CheckChannel(false) -- notices it is gone
+			lastJoinTry = -100
+			W.CheckChannel(true)
+			fix.quietUntil = now() + NETK.REJOIN_QUIET
+		end)
+	end
+	if (delay or 0) > 0 then W.After(delay, leave) else leave() end
+	return true
+end
+
 -- The game answers our channel sends with "not in that channel" (result 7) while its own list still shows the channel
 -- (seen on a driver in the real game, 11 Dec 2026: every channel send of the session refused, 109 in a row, not one accepted;
 -- nothing in Wuber had left the channel, and W.CheckChannel saw nothing wrong because GetChannelName still gave a number). Net.Transport
--- tells every channel send's outcome here. After NETK.LOST_AFTER refused sends in a row the channel is left and joined
--- again the usual way (W.CheckChannel: only once the game's own channels are in, and moved past them, so they keep their
--- numbers), at most once per NETK.LOST_WAITS step (at once, then 1, 5 and 15 minutes apart) until a send is accepted
--- again. Never in combat. Each try is noted in the find log ("rejoin", "lost") and counted (W.net.chanRejoins).
--- Why it happens, as far as that evening's logs show: the game answered the join with NOT_ALLOWED_IN_CHANNEL and
--- still put the channel in its list, so it was never really joined. This recovery does not depend on seeing that notice:
--- it goes by what the sends are answered, so a channel lost in the middle of a session is found the same way.
+-- tells every channel send's outcome here. After NETK.LOST_AFTER refused sends in a row (not counting those during a
+-- repair or just after its new join) the channel is repaired ("lost"), at most once per NETK.LOST_WAITS step (at once,
+-- then 1, 5 and 15 minutes apart) until a send is accepted again. This does not depend on seeing the join's notice: it
+-- goes by what the sends are answered, so a channel lost in the middle of a session is found the same way.
 NETK.LOST_AFTER = 2
 NETK.LOST_WAITS = { 0, 60, 300, 900 }
-local lost = { n = 0, tries = 0, nextAt = 0, leaving = false }
 function Mod.channelSent(accepted)
 	if accepted then
 		lost.n, lost.tries, lost.nextAt = 0, 0, 0
 		return
 	end
-	lost.n = lost.n + 1
 	W.net.chanRefused = (W.net.chanRefused or 0) + 1
-	if lost.n < NETK.LOST_AFTER or lost.leaving or repairing then return end -- (repairing: the refused join is being mended)
 	local t = now()
-	if t < lost.nextAt then return end
-	if type(LeaveChannelByName) ~= "function" or (type(W.InCombat) == "function" and W.InCombat()) then return end -- (the next refused send asks again)
+	if fix.busy or t < fix.quietUntil then return end -- (the repair, or the join it just made, answers for these)
+	lost.n = lost.n + 1
+	if lost.n < NETK.LOST_AFTER or t < lost.nextAt then return end
+	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next refused send asks again)
+	if not rejoin("lost", 0) then return end
 	lost.tries = lost.tries + 1
 	lost.nextAt = t + NETK.LOST_WAITS[math.min(lost.tries + 1, #NETK.LOST_WAITS)]
-	lost.n, lost.leaving = 0, true
-	W.net.chanRejoins = (W.net.chanRejoins or 0) + 1
-	if W.FindLog then W.FindLog.Channel("rejoin", "lost") end
-	pcall(LeaveChannelByName, W.CHANNEL)
-	W.After(3, function()
-		lost.leaving = false
-		W.CheckChannel(false) -- notices it is gone
-		lastJoinTry = -100
-		W.CheckChannel(true)
-	end)
 end
 
 -- A join the game answers with NOT_ALLOWED_IN_CHANNEL instead of YOU_CHANGED (real sessions, 9-11 Dec 2026: 14 such
 -- logins on four accounts, every one of them then "isolated" in the find log; never one that got YOU_CHANGED): the
 -- channel is in the list, so we look joined, but nothing we send there arrives and nothing comes in. Only leaving and
 -- joining again mends it; the rider's silence check (Net.Discovery maybeRejoin) did that only 75 s after its first
--- question, about 85 s after every login. So the notice itself now leaves and joins again at once: at most REPAIR_MAX
--- times a session (an answer that keeps coming must not make us leave and join for ever), never in combat.
-local function repairJoin()
-	if type(W.InCombat) == "function" and W.InCombat() then
-		W.After(5, repairJoin) -- (the leave waits for the fight to end)
-		return
-	end
-	pcall(LeaveChannelByName, W.CHANNEL)
-	fb.pingLost = true -- (our question went nowhere: the new join asks again at once, Net.Beacons onJoined)
-	W.After(REPAIR_WAIT, function()
-		repairing = false
-		W.CheckChannel(false) -- notices it is gone
-		lastJoinTry = -100
-		W.CheckChannel(true)
-	end)
+-- question, about 85 s after every login. So the notice itself now starts a repair ("refused"), 1 s after it: at most
+-- REPAIR_MAX times a session (an answer that keeps coming must not make us leave and join for ever).
+function Mod.joinRefused() -- (Net.Inbox: a NOT_ALLOWED_IN_CHANNEL notice on our channel)
+	if repairs >= REPAIR_MAX then return end
+	if rejoin("refused", 1, true) then repairs = repairs + 1 end
 end
 
--- The game refused our join (Net.Inbox: a NOT_ALLOWED_IN_CHANNEL notice on our channel).
-function Mod.joinRefused()
-	if repairing or lost.leaving or repairs >= REPAIR_MAX or type(LeaveChannelByName) ~= "function" then return end
-	repairing, repairs = true, repairs + 1
-	if W.FindLog then W.FindLog.Channel("rejoin", "refused") end
-	W.After(1, repairJoin) -- (the join's own updates come first)
-end
+-- Whether a repair runs now (Net.Discovery: its silence check waits for it).
+function Mod.repairing() return fix.busy end
+Mod.rejoin = rejoin
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
 Mod.CHANNEL_KINDS, Mod.ENDED, Mod.KINDS, Mod.NETK, Mod.RANK, Mod.REASONS = CHANNEL_KINDS, ENDED, KINDS, NETK, RANK, REASONS

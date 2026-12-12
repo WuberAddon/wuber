@@ -92,3 +92,113 @@ test("channel join 265: a join the game answers as usual never leaves", function
 	eq(r.refusedJoins, nil, "nothing refused")
 	T.clean(w)
 end)
+
+-- (2.6.5, the two repairs together) A refused join is mended by its NOT_ALLOWED_IN_CHANNEL notice (Net.Base joinRefused)
+-- and also by refused channel sends (Net.Base channelSent): both go through the one repair, so one broken join gives
+-- exactly one leave and one new join, whichever sign comes first.
+local function countJoins(w, c)
+	local n = { 0 }
+	local realJoin = w.joinChannel
+	function w.joinChannel(self, client, cname)
+		if client == c and type(cname) == "string" and cname:lower() == c.W.CHANNEL:lower() then n[1] = n[1] + 1 end
+		return realJoin(self, client, cname)
+	end
+	return n
+end
+
+local function rejoinLines(c)
+	local n = 0
+	for _, e in ipairs(c.W.db.findLog or {}) do
+		if type(e) == "table" and e.e == "rejoin" then n = n + 1 end
+	end
+	return n
+end
+
+-- the refused (deaf) join also answers every channel send with 7, as the real driver's did (11 Dec 2026)
+local function refuseSendsWhileDeaf(w, c)
+	local realSend = w.sendAddon
+	function w.sendAddon(self, client, prefix, text, chatType, target)
+		if client == c and chatType == "CHANNEL" then
+			for _, ch in ipairs(c.player.channels) do
+				if ch.deaf and ch.index == tonumber(target) and ch.name:lower() == c.W.CHANNEL:lower() then
+					self.addonLog[#self.addonLog + 1] = { from = c.player.name, prefix = prefix, text = text, chatType = chatType,
+						target = target, at = self.time, result = 7 }
+					return 7
+				end
+			end
+		end
+		return realSend(self, client, prefix, text, chatType, target)
+	end
+end
+
+test("channel join 265: one refused join, notice AND refused sends: exactly one leave and one new join, seeds 1-12", function()
+	for seed = 1, 12 do
+		local w = T.newWorld({ seed = seed })
+		local d = T.driver(w, ANITA)
+		local r = T.rider(w, TESTCHAR)
+		r.refuseJoins = 1
+		refuseSendsWhileDeaf(w, r)
+		local joins = countJoins(w, r)
+		T.settle(w, 10)
+		T.goOnline(d)
+		local heard = until_(w, 60, function() return r.W.drivers["anita lift"] ~= nil end)
+		w:advance(120)
+		eq(r.refusedJoins, 1, "seed " .. seed .. ": the game refused the first join")
+		ok((r.W.net.chanRefused or 0) >= 1, "seed " .. seed .. ": sends to it were refused too (" .. tostring(r.W.net.chanRefused) .. ")")
+		eq(r.leftChannels, 1, "seed " .. seed .. ": exactly one leave")
+		eq(joins[1], 2, "seed " .. seed .. ": the first join and exactly one new join")
+		eq(r.W.net.chanRejoins, 1, "seed " .. seed .. ": one repair counted")
+		eq(rejoinLines(r), 1, "seed " .. seed .. ": one rejoin line in the find log")
+		ok(heard ~= nil, "seed " .. seed .. ": the rider hears the driver")
+		ok(r.W.ChannelIndex() > gameMax(r), "seed " .. seed .. ": still after the game's channels")
+		ok(not r.W.net.warned, "seed " .. seed .. ": no failed-join line")
+		T.clean(w)
+	end
+end)
+
+test("channel join 265: refused sends first, then the old join's notice: still one leave and one new join", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR)
+	w:advance(30)
+	eq(r.W.OnNetwork(), true, "on WuberNet")
+	local Base = r.W.Mod("Net.Base")
+	local joins = countJoins(w, r)
+	local left0, lines0 = r.leftChannels or 0, rejoinLines(r)
+	local idx = r.W.ChannelIndex() -- (the old join's number: the repair below leaves at once)
+	Base.channelSent(false)
+	Base.channelSent(false) -- the "lost" repair starts
+	eq(Base.repairing(), true, "a repair runs")
+	r:fire("CHAT_MSG_CHANNEL_NOTICE", "NOT_ALLOWED_IN_CHANNEL", "", "", idx .. ". " .. r.W.CHANNEL, "", "", 0, idx, r.W.CHANNEL)
+	Base.channelSent(false)
+	Base.channelSent(false)
+	w:advance(30)
+	eq((r.leftChannels or 0) - left0, 1, "exactly one leave")
+	eq(joins[1], 1, "exactly one new join")
+	eq(rejoinLines(r) - lines0, 1, "one rejoin line")
+	eq(r.W.OnNetwork(), true, "back on WuberNet")
+	ok(r.W.ChannelIndex() > gameMax(r), "after the game's channels")
+	T.clean(w)
+end)
+
+test("channel join 265: the repairs of every kind together stop at the session's cap", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR)
+	w:advance(30)
+	local Base = r.W.Mod("Net.Base")
+	Base.NETK.REJOIN_MAX = 3
+	Base.NETK.LOST_WAITS = { 0, 0, 0, 0 }
+	local left0 = r.leftChannels or 0
+	for _ = 1, 10 do
+		local idx = r.W.ChannelIndex()
+		if idx and idx > 0 then
+			r:fire("CHAT_MSG_CHANNEL_NOTICE", "NOT_ALLOWED_IN_CHANNEL", "", "", idx .. ". " .. r.W.CHANNEL, "", "", 0, idx, r.W.CHANNEL)
+		end
+		w:advance(20)
+		Base.channelSent(false)
+		Base.channelSent(false)
+		w:advance(20)
+	end
+	eq((r.leftChannels or 0) - left0, 3, "three leaves in all, refused and lost together")
+	eq(r.W.OnNetwork(), true, "on WuberNet at the end")
+	T.clean(w)
+end)
