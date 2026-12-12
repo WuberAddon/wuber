@@ -2,7 +2,8 @@
 -- Purpose: media paths, fonts, sizes, palette (T.C, T.Hex, T.RGB), T.Try, text and fonts (T.SetFont, T.Text,
 --   T.Fit, T.MeasureText), textures, nine-slices, pill fills, T.Card.
 -- API: W.Theme, T.MEDIA, T.FONTS, T.FONT, T.SIZE, T.WEIGHT, T.SCALE, T.Snap, T.READABLE, T.DrawnSize, T.Hex, T.C, T.C.open, T.C.green, T.RGB, T.RAMP, T.RampRGB, T.Code, T.THEMES, T.THEME_ORDER, T.DEFAULT_THEME, T.ThemeId, T.ThemeInfo, T.ApplyTheme, T.SetTheme, T.OnTheme, T.RegisterBackdrop,
---   T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshShown, T.layoutHold, T.HoldLayout,
+--   T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshTextSoon, T.RefreshPending, T.RefreshWaiting,
+--   T.REFRESH_CHUNK (script time: a refresh sets the hidden strings again a few each frame), T.RefreshShown, T.layoutHold, T.HoldLayout,
 --   T.LayoutsHeld (speed: the refreshes lay each list card out once), T.textEpoch, T.FONT_WAIT, T.WatchFont,
 --   T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth,
 --   T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
@@ -229,25 +230,6 @@ local function layoutsHeld(fn, ...)
 end
 T.LayoutsHeld = layoutsHeld
 
-local function refreshUnder(frame)
-	for fs in pairs(T.allText) do
-		local p, n = fs, 0
-		while p and n < 16 do
-			if p == frame then
-				T.RefreshOne(fs)
-				break
-			end
-			local ok, parent = pcall(p.GetParent, p)
-			p = ok and parent or nil
-			n = n + 1
-		end
-	end
-end
-function T.RefreshTextUnder(frame)
-	if not frame then return end
-	layoutsHeld(refreshUnder, frame)
-end
-
 -- Text set before the game had loaded the addon font (built while hidden, at login) can be drawn at a
 -- tiny size and stays that way until it is set again. RefreshText re-applies each string's
 -- font and text: run when the window first shows, and shortly after.
@@ -268,10 +250,97 @@ function T.RefreshOne(fs)
 		end
 end
 
+-- (script time) Setting a string's font and words again is the costliest thing a refresh does, and the game stops a
+-- script that runs too long in one go. So a refresh of many strings sets the ones on screen again at once (what the
+-- player sees is right at the same moment as before) and the hidden ones a few each frame (T.REFRESH_CHUNK), each once
+-- however often it was asked for. Nothing is skipped: every string asked for is set again within a few frames.
+T.REFRESH_CHUNK = 40
+local later = { list = {}, set = setmetatable({}, { __mode = "k" }), head = 1, tail = 0, running = false }
+local function drainLater()
+	later.running = false
+	local n = 0
+	while later.head <= later.tail and n < T.REFRESH_CHUNK do
+		local fs = later.list[later.head]
+		later.list[later.head] = nil
+		later.head = later.head + 1
+		if fs and later.set[fs] then
+			later.set[fs] = nil
+			T.RefreshOne(fs)
+			n = n + 1
+		end
+	end
+	if later.head > later.tail then
+		later.list, later.head, later.tail = {}, 1, 0
+	elseif not later.running then
+		later.running = true
+		W.After(0, T.RefreshPending)
+	end
+end
+-- RefreshPending(): the next few strings a refresh left for later (runs by itself each frame until none is left).
+function T.RefreshPending() layoutsHeld(drainLater) end
+-- how many strings still wait for their refresh (tests, /wuber perf)
+function T.RefreshWaiting()
+	local n = 0
+	for _ in pairs(later.set) do n = n + 1 end
+	return n
+end
+-- one string: at once when it is on screen (or nothing can run later), else in its turn
+local function refreshSoon(fs)
+	local ok, shown = pcall(fs.IsVisible, fs)
+	if (ok and shown) or type(W.After) ~= "function" then
+		later.set[fs] = nil
+		T.RefreshOne(fs)
+		return
+	end
+	if later.set[fs] then return end
+	later.set[fs] = true
+	later.tail = later.tail + 1
+	later.list[later.tail] = fs
+	if not later.running then
+		later.running = true
+		W.After(0, T.RefreshPending)
+	end
+end
+
+-- (script time) the strings inside the frame are found by walking down from it (its own regions and its children's),
+-- not by asking every Wuber string for its parents: a card that slid in used to cost a walk over all of Wuber's text.
+local function packed(ok, ...) return ok, select("#", ...), { ... } end
+local function eachTextUnder(frame, fn, depth)
+	if T.allText[frame] then fn(frame) end
+	if depth > 40 or type(frame.GetRegions) ~= "function" then return end
+	local ok, n, list = packed(pcall(frame.GetRegions, frame))
+	if ok then
+		for i = 1, n do
+			local r = list[i]
+			if r and T.allText[r] then fn(r) end
+		end
+	end
+	if type(frame.GetChildren) ~= "function" then return end
+	ok, n, list = packed(pcall(frame.GetChildren, frame))
+	if ok then
+		for i = 1, n do
+			if type(list[i]) == "table" then eachTextUnder(list[i], fn, depth + 1) end
+		end
+	end
+end
+local function refreshUnder(frame)
+	if type(frame) ~= "table" then return end
+	eachTextUnder(frame, refreshSoon, 0)
+end
+function T.RefreshTextUnder(frame)
+	if not frame then return end
+	layoutsHeld(refreshUnder, frame)
+end
+
 local function refreshAll()
 	for fs in pairs(T.allText) do T.RefreshOne(fs) end
 end
 function T.RefreshText() layoutsHeld(refreshAll) end
+-- RefreshTextSoon(): RefreshText with the hidden strings left for the next frames (the window's first opens).
+local function refreshAllSoon()
+	for fs in pairs(T.allText) do refreshSoon(fs) end
+end
+function T.RefreshTextSoon() layoutsHeld(refreshAllSoon) end
 
 -- RefreshShown(): RefreshText for the strings on screen now only (cheap).
 local function refreshShown()

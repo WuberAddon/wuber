@@ -109,6 +109,43 @@ test("speed lab: the Auto check's timing pass saves a row per screen change (ms,
 	end)
 end)
 
+-- (12 Dec 2026) an open of the tour's window took 4 s in one script in the real game and nothing said where: the pass now
+-- times Wuber's own calls inside each change
+test("speed lab: the timing pass says where each change's time went (its parts), counts Wuber's strings and leaves no function wrapped", function()
+	withLab(function()
+		local w = T.newWorld()
+		w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
+		local c = labClient(w)
+		local L, W = c.ns.WuberLab, c.W
+		-- the fake's profile clock stands still inside one script: here every reading is a quarter of a millisecond on
+		local tick = 0
+		c.env.debugprofilestop = function() tick = tick + 0.25 return tick end
+		local before = { W.UI.RefreshNow, W.Theme.Animate.ZoomIn, W.Theme.Animate.ZoomOut, W.Sound, W.Fire, W.UI.Fold.Apply, W.Theme.RefreshTextUnder }
+		local started, why = L.AutoStart({ words = { "a_speed" } })
+		ok(started, "the Auto check started with the timing pass: " .. tostring(why))
+		for _ = 1, 400 do
+			if not L.AutoRunning() then break end
+			w:advance(1)
+		end
+		ok(not L.AutoRunning(), "the Auto check ended")
+		local speed = c.env.WuberLabDB.autoCheck and c.env.WuberLabDB.autoCheck.speed
+		ok(speed, "the run saved a speed table")
+		local byId = {}
+		for _, r in ipairs(speed.rows) do byId[r.id] = r end
+		eq(#speed.rows, #WANT, "one row per change")
+		local open1, close1 = byId.open1 or {}, byId.close1 or {}
+		eq(open1.note, nil, "open1: no error")
+		ok(type(open1.parts) == "string" and open1.parts:find("ZoomIn %d") and open1.parts:find("RefreshNow %d"),
+			"open1 names the zoom and the redraw among its parts: " .. tostring(open1.parts))
+		ok(type(close1.parts) == "string" and close1.parts:find("ZoomOut %d"), "close1 names the zoom out: " .. tostring(close1.parts))
+		ok(not tostring(close1.parts):find("ZoomIn"), "close1 has no zoom in")
+		ok(type(speed.texts) == "number" and speed.texts > 100, "Wuber's strings are counted: " .. tostring(speed.texts))
+		local after = { W.UI.RefreshNow, W.Theme.Animate.ZoomIn, W.Theme.Animate.ZoomOut, W.Sound, W.Fire, W.UI.Fold.Apply, W.Theme.RefreshTextUnder }
+		for i = 1, #before do ok(after[i] == before[i], "function " .. i .. " of Wuber's is the one it was before the pass") end
+		T.clean(w)
+	end)
+end)
+
 -- guard: off by default outside the Auto check
 test("speed lab: the timing pass is an Auto check screen only (the photo tour and a plain Auto subset never run it)", function()
 	withLab(function()
