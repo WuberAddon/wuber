@@ -54,6 +54,24 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
 W.VERSION = "2.6.4"
+-- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
+-- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
+-- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
+-- and every version gate read it. What a marked build SENDS says "a.b.c-dev" (W.WireVersion): an older Wuber's strict
+-- parse (Net.Update) ignores that, so the founder's test build never makes other players think a newer Wuber is out,
+-- while W.VerAtLeast reads it as its number. A marked build also does not take the founder's word alone (Net.Update).
+function W.IsTestBuild()
+	local get = type(C_AddOns) == "table" and C_AddOns.GetAddOnMetadata or nil
+	if type(get) ~= "function" then return false end
+	local ok, v = pcall(get, ADDON, "X-Wuber-Test-Build")
+	return ok and v == "1"
+end
+-- the version this window puts on the wire (beacon, ride request, crew hello, bell): W.VERSION, with "-dev" after it in a test install
+function W.WireVersion()
+	local v = W.VERSION
+	if type(v) == "string" and not v:find("-", 1, true) and W.IsTestBuild() then return v .. "-dev" end
+	return v
+end
 W.PREFIX = "WUBER"      -- addon message prefix (registered at login)
 W.CHANNEL = "WuberNet"  -- the hidden chat channel the network runs on
 W.PROTO = 1             -- protocol version carried in every message

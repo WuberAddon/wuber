@@ -338,6 +338,9 @@ def main():
         fail("Wuber/Core/Base.lua says W.VERSION %s, the TOC %s" % (base, ver))
     if not re.search(r"^## X-Curse-Project-ID: *1813140\s*$", toc, re.M):
         fail("X-Curse-Project-ID missing")
+    # the one-line marker of a test install (tools/test-build.py) must never be published
+    if re.search(r"^## *X-Wuber-Test-Build:", toc, re.M):
+        fail("Wuber/Wuber.toc carries the test-build marker (X-Wuber-Test-Build): a published zip never has it")
     # the licence (GPL-3.0-only): the zip carries its text as Wuber/LICENSE and the TOC names it
     if "Wuber/LICENSE" not in names:
         fail("Wuber/LICENSE is missing from the zip (the GPL-3.0 text must ship)")
