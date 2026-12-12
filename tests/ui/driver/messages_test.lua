@@ -234,3 +234,265 @@ test("ui.driver.messages E1-16: Drive console and its Business rows stay hidden 
 	ok(not s.frame:IsShown(), "Messages screen is hidden after returning to console")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- (#748) Blocked list: search by player name and newest-first date sorting
+---------------------------------------------------------------------------
+
+local function plainText(s)
+	return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+local function openBlockedDriver(w, name, opts)
+	opts = opts or {}
+	local d = w:addClient(name or T.ANITA, {
+		spot = "Undercity",
+		class = "WARLOCK",
+		money = 100000,
+		shards = 12,
+		saved = { Wuber = { coach = true, chars = { ["anita lift"] = { wizard = true } } } },
+		screenW = opts.screenW,
+		screenH = opts.screenH,
+		physW = opts.physW,
+		physH = opts.physH,
+		locale = opts.locale,
+		languageOn = opts.languageOn,
+	})
+	T.settle(w)
+	d.W.UI.WindowWide(false)
+	T.openDrive(d)
+	w:advance(1)
+	d.W.Driver.ShowScreen("blocked")
+	w:advance(1)
+	return d, d.W.UI.drive.screens.blocked
+end
+
+test("ui.driver.messages: (#748) Blocked list sorts newest blocked first, ties and undated entries last in alphabetical order, including year rollover", function()
+	local w = T.newWorld()
+	local d, s = openBlockedDriver(w)
+	local DR = d.W.Drive
+
+	-- Pin clock to 05 Jan 2027 12:00 UTC so Dec/Nov dates without an explicit year resolve to 2026
+	local jan5 = os.time({ year = 2027, month = 1, day = 5, hour = 12, min = 0, sec = 0 })
+	local realTime, realDate = d.env.time, d.env.date
+	d.env.time = function(tbl)
+		if tbl then return realTime(tbl) end
+		return jan5
+	end
+	d.env.date = function(fmt, at)
+		return os.date(fmt, at or jan5)
+	end
+
+	DR.db.blocklist = {
+		["zed undated"] = { reason = "old", at = "" },
+		["ben undated"] = "legacy string",
+		["november guy"] = { reason = "spam", at = "17 Nov" },
+		["iso october"] = { reason = "rude", at = "2026-10-20" },
+		["zoe same"] = { reason = "no pay", at = "12 Dec" },
+		["ada same"] = { reason = "no pay", at = "12 Dec" },
+		["january newest"] = { reason = "left unpaid", at = "05 Jan" },
+	}
+	d.W.Driver.RefreshNow()
+	w:advance(0.5)
+
+	local wantKeys = {
+		"january newest",
+		"ada same",
+		"zoe same",
+		"november guy",
+		"iso october",
+		"ben undated",
+		"zed undated",
+	}
+	local list = DR.BlockedList()
+	eq(#list, #wantKeys, "all blocked entries returned")
+	for i, k in ipairs(wantKeys) do
+		eq(list[i] and list[i].key, k, "DR.BlockedList order #" .. i)
+	end
+
+	local wantNames = {
+		"January Newest",
+		"Ada Same",
+		"Zoe Same",
+		"November Guy",
+		"Iso October",
+		"Ben Undated",
+		"Zed Undated",
+	}
+	for i, nm in ipairs(wantNames) do
+		local r = s.rows.list[i]
+		ok(r and r:IsShown(), "row #" .. i .. " is shown")
+		eq(r and plainText(r.name:GetText()), nm, "Blocked screen row #" .. i .. " name")
+	end
+
+	d.env.time, d.env.date = realTime, realDate
+	T.clean(w)
+end)
+
+test("ui.driver.messages: (#748) Blocked list search filters by player name, ignores reason text, shows Nobody by that name vs Nobody blocked, and Unblock works while filtered", function()
+	local w = T.newWorld()
+	local d, s = openBlockedDriver(w)
+	local W, DR = d.W, d.W.Drive
+
+	-- Empty list with empty search: search field exists, Nobody blocked card shows
+	ok(s.search and H.visible(s.search), "search field is visible on empty Blocked screen")
+	eq(plainText(s.search.hint and s.search.hint:GetText()), W.L["Search by name"], "reuses Customers search placeholder")
+	ok(s.empty and s.empty:IsShown(), "Nobody blocked card shows when nobody is blocked and search is empty")
+	ok(not (s.noMatch and s.noMatch:IsShown()), "Nobody by that name is hidden when search is empty")
+
+	-- Add 3 blocked players on distinct dates; Eve's reason mentions 'dan' to prove reason text is not matched
+	DR.db.blocklist["dan miller"] = { reason = "rude", at = "10 Dec" }
+	DR.db.blocklist["dana stone"] = { reason = "spam", at = "12 Dec" }
+	DR.db.blocklist["eve rider"] = { reason = "dan owes 50s", at = "11 Dec" }
+	d.W.Driver.RefreshNow()
+	w:advance(0.5)
+
+	eq(plainText(s.right:GetText()), "3 players", "unfiltered header count")
+	ok(not s.empty:IsShown(), "empty card hidden when players are blocked")
+	eq(plainText(s.rows.list[1].name:GetText()), "Dana Stone", "newest (12 Dec) first")
+	eq(plainText(s.rows.list[2].name:GetText()), "Eve Rider", "middle (11 Dec) second")
+	eq(plainText(s.rows.list[3].name:GetText()), "Dan Miller", "oldest (10 Dec) third")
+
+	-- Filter by player name (case-insensitive, trimmed): matches Dana Stone and Dan Miller, NOT Eve Rider
+	d:type(s.search.edit, "  DAN ", false)
+	w:advance(0.2)
+	eq(plainText(s.right:GetText()), "2 players", "filtered header count")
+	ok(s.rows.list[1]:IsShown() and s.rows.list[2]:IsShown(), "two matching rows shown")
+	ok(not (s.rows.list[3] and s.rows.list[3]:IsShown()), "non-matching row hidden even though reason mentions dan")
+	eq(plainText(s.rows.list[1].name:GetText()), "Dana Stone", "filtered row 1 newest first")
+	eq(plainText(s.rows.list[2].name:GetText()), "Dan Miller", "filtered row 2 second")
+	ok(not s.empty:IsShown(), "Nobody blocked card stays hidden while filtered with matches")
+	ok(not (s.noMatch and s.noMatch:IsShown()), "Nobody by that name hidden while matches exist")
+
+	-- Click the real Unblock button on Dana Stone while filtered
+	d:clickOn(s.rows.list[1].btn)
+	w:advance(0.5)
+	eq(DR.BlockEntry("dana stone"), nil, "Dana Stone unblocked")
+	ok(DR.BlockEntry("dan miller") ~= nil and DR.BlockEntry("eve rider") ~= nil, "other blocked players remain")
+	eq(s.search:Text(), "  DAN ", "search text preserved across Unblock")
+	eq(plainText(s.right:GetText()), "1 player", "filtered header updates to 1 player")
+	eq(plainText(s.rows.list[1].name:GetText()), "Dan Miller", "remaining match stays visible")
+	ok(not (s.rows.list[2] and s.rows.list[2]:IsShown()), "second row hidden after unblock")
+
+	-- Search matching nobody while players are still blocked -> shows 'Nobody by that name.', NOT 'Nobody blocked'
+	d:type(s.search.edit, "zzz", false)
+	w:advance(0.2)
+	eq(plainText(s.right:GetText()), "", "header count blank when 0 matches")
+	ok(not (s.rows.list[1] and s.rows.list[1]:IsShown()), "no rows shown for 0-match query")
+	ok(not s.empty:IsShown(), "Nobody blocked card stays hidden when filter has 0 matches")
+	ok(s.noMatch and s.noMatch:IsShown(), "Nobody by that name paragraph is shown")
+	eq(plainText(s.noMatch:GetText()), W.L["Nobody by that name."], "reuses Customers Nobody by that name text")
+
+	-- Clear search -> remaining 2 blocked players appear again
+	d:type(s.search.edit, "", false)
+	w:advance(0.2)
+	eq(plainText(s.right:GetText()), "2 players", "clearing search restores remaining 2 players")
+	ok(not (s.noMatch and s.noMatch:IsShown()), "Nobody by that name hides when search is cleared")
+	eq(plainText(s.rows.list[1].name:GetText()), "Eve Rider", "11 Dec before 10 Dec")
+	eq(plainText(s.rows.list[2].name:GetText()), "Dan Miller", "10 Dec second")
+
+	-- Unblock remaining two -> Nobody blocked card comes back
+	d:clickOn(s.rows.list[1].btn)
+	w:advance(0.3)
+	d:clickOn(s.rows.list[1].btn)
+	w:advance(0.3)
+	ok(s.empty:IsShown(), "Nobody blocked card returns once all blocked players are removed")
+	ok(not (s.noMatch and s.noMatch:IsShown()), "Nobody by that name stays hidden when list is empty and unfiltered")
+
+	T.clean(w)
+end)
+
+test("ui.driver.messages: (#748) Blocked list caps drawn rows at 100 with search cue, shows Scroll for N more, and passes layout across EN, deDE, ruRU, zhCN", function()
+	-- 1. 105 blocked entries: 100 drawn, '%d more: search by name', and 'Scroll for %d more' cue
+	local w = T.newWorld()
+	local d, s = openBlockedDriver(w)
+	local W, DR = d.W, d.W.Drive
+	for i = 1, 105 do
+		local k = string.format("rider %03d", i)
+		DR.db.blocklist[k] = { reason = "rude", at = "12 Dec" }
+	end
+	d.W.Driver.RefreshNow()
+	w:advance(0.5)
+
+	eq(plainText(s.right:GetText()), "105 players", "header shows total matching count 105")
+	eq(s.rowsShown, 100, "at most 100 rows drawn")
+	ok(s.more and s.more:IsShown(), "more line is shown past 100 entries")
+	eq(plainText(s.more:GetText()), W.Lf("%d more: search by name", 5), "more line reuses Customers key")
+	ok(s.cue and s.cue:IsShown(), "Scroll for N more cue is shown on a long list")
+	ok((plainText(s.cue.label:GetText()):find("Scroll for ", 1, true)) ~= nil, "cue text says Scroll for N more")
+
+	-- Rows hidden under the bottom cue must have alpha 0 AND disabled Unblock mouse so clicks never hit an invisible Unblock pill
+	local cutRow = s.rows.list[100]
+	ok(cutRow and cutRow.cutAlpha == 0, "off-bottom row has cutAlpha 0")
+	eq(cutRow.btn:IsMouseEnabled(), false, "hidden row's Unblock button disables mouse under the scroll cue")
+
+	-- Scrolling to the bottom hides the cue and re-enables the last row's Unblock button
+	s.scroll:ScrollTo(s.scroll.max or 9999, true)
+	w:advance(0.5)
+	ok(not s.cue:IsShown(), "scroll cue hides at the bottom of the list")
+	eq(cutRow.cutAlpha, 1, "last row becomes visible at the bottom")
+	eq(cutRow.btn:IsMouseEnabled(), true, "last row's Unblock button re-enables mouse at the bottom")
+	T.clean(w)
+
+	-- 2. Layout check with shipped font metrics across enUS, deDE, ruRU, zhCN on a long list + search + empty search match
+	local TL = dofile(H.root .. "/tools/preview/textlayout.lua")
+	local FitKnown = assert(loadfile(H.root .. "/tools/layout-check.lua"))("--fit-lib")
+	local E = assert(loadfile(H.root .. "/tests/layout/engine.lua"))(H)
+
+	for _, loc in ipairs({ false, "deDE", "ruRU", "zhCN" }) do
+		local was = { H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH }
+		H.textMetrics = TL
+		TL.PX = 1080 / 768
+		TL.SNAP, TL.SIZE_SNAP = "round", "round"
+		TL.STRETCH = loc and FitKnown.STRETCH[loc] and (1 + FitKnown.STRETCH[loc] / 100) or 1
+		if loc then TL.LF.installCaseModel() end
+		if TL.resetCache then TL.resetCache() end
+
+		local wl = T.newWorld()
+		local dl, sl = openBlockedDriver(wl, T.ANITA, {
+			screenW = 1920 / 1080 * 768,
+			screenH = 768,
+			physW = 1920,
+			physH = 1080,
+			locale = loc or nil,
+			languageOn = loc ~= false,
+		})
+		wl:advance(35)
+		dl.W.Drive.SetOpt("autoBlock", true)
+		dl.W.Drive.NonPayer({ name = "Wolfgangbert-Everlook", key = "wolfgangbert-everlook", state = "arrived", price = 5000, paid = 0, at = 0, tries = 1, caster = dl.W.myKey })
+		for i = 1, 14 do
+			dl.W.Drive.Blacklist(string.format("BlockedRider%02d", i), "blocked by hand", true, string.format("%02d Dec", (i % 12) + 1))
+		end
+		dl.W.Driver.RefreshNow()
+		wl:advance(1)
+
+		local tag = loc or "enUS"
+		local function checkNoLayoutHits(stateName)
+			local hits = E.check(dl, { TL = TL })
+			local bad = {}
+			for _, p in ipairs(hits) do
+				if p.kind ~= "words" then
+					bad[#bad + 1] = p.kind .. ": " .. tostring(p.key) .. " (" .. tostring(p.detail) .. ")"
+				end
+			end
+			eq(#bad, 0, tag .. " (" .. stateName .. ") layout problems: " .. table.concat(bad, "; "))
+		end
+
+		ok(sl.cue and sl.cue:IsShown(), tag .. ": long list shows scroll cue")
+		checkNoLayoutHits("long list")
+
+		dl:type(sl.search.edit, "Wolf", false)
+		wl:advance(0.5)
+		eq(sl.rowsShown, 1, tag .. ": Wolf search matches 1 row")
+		checkNoLayoutHits("search match")
+
+		dl:type(sl.search.edit, "zzzz", false)
+		wl:advance(0.5)
+		ok(sl.noMatch and sl.noMatch:IsShown(), tag .. ": zzzz search shows noMatch")
+		checkNoLayoutHits("search no match")
+
+		T.clean(wl)
+		H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = was[1], was[2], was[3], was[4], was[5]
+		TL.LF.removeCaseModel()
+	end
+end)
