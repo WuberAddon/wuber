@@ -68,7 +68,7 @@ test("mutation b19 gap linetest: Wuber rider whisper line invites as a Wuber req
 	T.clean(w)
 end)
 
--- guards Wuber/Drive/LineTest.lua:74 (cmp ~=->==: portal request not invited when answerPortals or autoReply is off)
+-- guards Wuber/Drive/LineTest.lua:89 (cmp ~=->==: portal request not invited when answerPortals is off; invited when answerPortals is on even with autoReply off)
 test("mutation b19 gap linetest: portal request in public chat respects answerPortals and autoReply", function()
 	local w, a, DR = openDriver()
 	DR.opts().answerPortals = false
@@ -77,7 +77,7 @@ test("mutation b19 gap linetest: portal request in public chat respects answerPo
 	DR.opts().answerPortals = true
 	DR.opts().autoReply = false
 	local r2 = DR.WouldDo("lf port uc", "public")
-	eq(r2.action, "lead", "portal not invited when autoReply is off")
+	eq(r2.action, "invite", "portal still invited when answerPortals is on and autoReply is off")
 	T.clean(w)
 end)
 
