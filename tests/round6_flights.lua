@@ -104,15 +104,15 @@ test("r6 flights: A reads prices at a flight master; B (no flight paths) gets th
 	clean(w)
 end)
 
-test("r6 flights: a rider with prices passes them to a 2.2.1 driver it hears; never to an older client", function()
+test("r6 flights: a rider with prices passes them to a busy 2.2.1 driver it hears; never to an older client", function()
 	local w = H.NewWorld({})
 	local a = rider(w, TESTCHAR, { spot = "Ratchet" })
 	settle(w)
 	w:openTaxi(a, RATCHET)
 	w:addBot("Old Lock", { spot = "Gadgetzan" })
 	w:addBot("New Lock", { spot = "Gadgetzan" })
-	w:inject("Old Lock", "D~1~Gadgetzan~1446~515~285~5000~Rides~open~1~1~H~2.2.0", "CHANNEL")
-	w:inject("New Lock", "D~1~Gadgetzan~1446~515~285~5000~Rides~open~1~1~H~2.2.1", "CHANNEL")
+	w:inject("Old Lock", "D~1~Gadgetzan~1446~515~285~5000~Rides~busy~1~1~H~2.2.0", "CHANNEL")
+	w:inject("New Lock", "D~1~Gadgetzan~1446~515~285~5000~Rides~busy~1~1~H~2.2.1", "CHANNEL")
 	w:advance(190)
 	eq(#sent(w, TESTCHAR, "^F~"), 1, "one F")
 	local f = sent(w, TESTCHAR, "^F~")[1]
@@ -120,7 +120,7 @@ test("r6 flights: a rider with prices passes them to a 2.2.1 driver it hears; ne
 	ok(f.text:find("^F~1~H~ratchet:gadgetzan:2345:"), "the flight to where he drives first: " .. f.text)
 	-- nothing new for him: nothing more, however often he beacons
 	for _ = 1, 5 do
-		w:inject("New Lock", "D~1~Gadgetzan~1446~515~285~5000~Rides~open~1~1~H~2.2.1", "CHANNEL")
+		w:inject("New Lock", "D~1~Gadgetzan~1446~515~285~5000~Rides~busy~1~1~H~2.2.1", "CHANNEL")
 		w:advance(70)
 	end
 	eq(#sent(w, TESTCHAR, "^F~"), 1, "each entry once per peer and session")

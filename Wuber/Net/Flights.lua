@@ -23,7 +23,8 @@
 -- Who gets one: after any Wuber whisper from a peer, or a D from a 2.2.1+ driver (heard on
 -- the channel: answered 10 to 180 s later, at most once a driver a session), the entries
 -- that peer hasn't had from us (nor told us) this session, the asked ones first, then those
--- that end where the peer drives, then our own, newest first. At most one F a peer a minute,
+-- that end where the peer drives, then our own, newest first. A price she did not ask for goes only from an idle
+-- outbox (nothing waiting) and never to an open driver. At most one F a peer a minute,
 -- 10 a peer a session, 4 a minute in all; the outbox's lowest priority, sent only with the
 -- whole send allowance free (a ride message never waits for one). Heard: 3 Fs a peer a
 -- minute at most, 8 entries each, each checked by W.FlightMerge (our side only).
@@ -197,6 +198,14 @@ local function forget(t)
 	end
 end
 
+-- Whether a price nobody asked for may go to this peer now: she is no open driver (her outbox and ours are for
+-- riders' questions), and nothing of ours waits to be sent.
+local function unasked(key)
+	local d = W.drivers[key] or W.hiddenDrivers[key]
+	if d and d.state == "open" then return false end
+	return W.QueueLength() == 0
+end
+
 -- One F to a peer, if the limits allow and there is something they haven't had from us.
 -- Returns true when one was queued.
 function CX.flyMaybe(addr, key)
@@ -206,6 +215,7 @@ function CX.flyMaybe(addr, key)
 	local t = now()
 	forget(t)
 	fly.seen[key] = t
+	if not fly.wants[key] and not unasked(key) then return false end
 	local last = fly.lastTo[key]
 	if waiting(key, t) or (last and t - last < NETK.FLY_GAP) then
 		-- asked meanwhile: once the minute is up
@@ -252,7 +262,7 @@ function CX.flyMaybe(addr, key)
 end
 
 -- Channel beacon from a listed 2.2.1+ driver: spread replies over 10..180 s, at most once per
--- driver per session (unless they asked us a price).
+-- driver per session (unless they asked us a price). Nothing for an open driver who asked none.
 function CX.flyLater(addr, key)
 	if W.net.cantSend or not W.db or not addr or not key or key == myKey() or not capable(key) then return false end
 	local t = now()
@@ -264,6 +274,8 @@ function CX.flyLater(addr, key)
 		W.Safe("flight share", CX.flyMaybe, addr, key)
 		return true
 	end
+	local d = W.drivers[key]
+	if d and d.state == "open" then return false end
 	if (fly.chanSent[key] or 0) >= NETK.FLY_CHAN_MAX then return false end
 	fly.later[key] = true
 	local delay = NETK.FLY_CHAN_MIN + math.random() * (NETK.FLY_CHAN_MAX_DELAY - NETK.FLY_CHAN_MIN)

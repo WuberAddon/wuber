@@ -156,7 +156,7 @@ test("mutation b4 beacons: staggered whisper push blocks Qs during stagger delay
 		fb.riders[rk] = { key = rk, addr = name, at = t0 - (i - 1) * 0.1 }
 	end
 	d.chatLock = true
-	d.W.Char().price = (d.W.Char().price or 50000) + 10000
+	for i = 1, 5 do beacons.heardWhisperPing("Rider" .. i, d.W.Key("Rider" .. i)) end
 	beacons.tickBeacon()
 	ok(TM.fallbackWaiting() <= 2, "watermark caps waiting whispers at 2")
 	-- Unlock and advance so all 5 drain
@@ -383,6 +383,6 @@ test("mutation b4 beacons: whisper rider with pending Q reply gets one D, not a 
 	eq(sentD, 1, "tickBeacon without signature change does not send duplicate D")
 	d.W.Char().price = (d.W.Char().price or 50000) + 10000
 	beacons.tickBeacon()
-	eq(sentD, 2, "tickBeacon after price change sends updated D")
+	eq(sentD, 1, "a price change is not pushed (2.6.5)")
 	T.clean(w)
 end)
