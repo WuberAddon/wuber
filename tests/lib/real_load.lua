@@ -941,8 +941,9 @@ end
 ---------------------------------------------------------------------------
 -- The speed measurements: how fast a rider sees the drivers, with and without the channel
 ---------------------------------------------------------------------------
-RL.SPEED_SETS = { "R", "U", "F", "F6", "M" }
+RL.SPEED_SETS = { "T", "R", "U", "F", "F6", "M" }
 RL.SPEED_REALM_WORDS = {
+	T = "the in-game check of 12 December: 4 accounts and 6 older clients, a founder the only driver, just after a ride with her",
 	R = "release evening: only our characters updated; the other drivers on 2.6.3, 2.6.3, 2.5.3",
 	U = "two in three updated; drivers: ours and two updated, one on 2.5.3",
 	F = "everyone updated, 4 drivers",
@@ -975,6 +976,74 @@ function RL.speedRealm(realm, channel)
 		error("real load: no realm " .. tostring(realm), 2)
 	end
 	return o
+end
+
+-- THE STEPS SCENE (realm T): the in-game check of 12 December 2026 that the busy evening does not show. Few players, a
+-- founder the only open driver, four accounts, nobody on the channel, a few clients of older releases. A founder rider
+-- books her, is served, she reports it done, the rider closes the ride's card and opens Wuber again to look for the next
+-- ride. In game the driver then answered that rider nothing for 10 minutes and the rider listed nobody.
+-- o: seed, testDir, oldDirs (a version with no folder plays with the code under test), channel (true: all hear it)
+-- Returns { speed = { steps = { again = { s }, blind = { s }, booked = n } }, errors, violations, firstErrors }:
+--   again  seconds from that look to an answer of hers reaching the rider (999: none in 13 minutes)
+--   blind  seconds of those 13 minutes in which the rider, window open, had no driver on the list
+--   booked 1 when the ride went through the real request and accept
+function RL.stepsScene(o)
+	local w = H.NewWorld({ realm = H.FOUNDER_REALM, seed = o.seed or 1 })
+	Swarm.fastClock(w)
+	local dirs = o.testDir and { Wuber = o.testDir } or nil
+	local function add(name, extra)
+		local c = Swarm.addClient(w, name, extra)
+		if not o.channel then w:splitChannel(c, "alone " .. name) end
+		return c
+	end
+	local d = add(RL.DRIVER, { light = true, driver = true, addonDirs = dirs })
+	local r = add("Wuber Rocks", { light = true, addonDirs = dirs })
+	add("Farra Way", { light = true, addonDirs = dirs })
+	add("Hayley Cab", { light = true, addonDirs = dirs })
+	for i, ver in ipairs({ "2.6.3", "2.6.3", "2.6.3", "2.6.3", "2.6.1", "2.5.3" }) do
+		local old = o.oldDirs and o.oldDirs[ver]
+		add(FIRST[i] .. " " .. SUR[i], { light = true, addonDirs = old and { Wuber = old } or dirs })
+	end
+	local answered
+	local realSend = w.sendAddon
+	function w.sendAddon(self, client, prefix, text, chatType, target)
+		local res = realSend(self, client, prefix, text, chatType, target)
+		if answered == false and client == d and prefix == "WUBER" and chatType == "WHISPER" and (res == 0 or res == nil)
+			and tostring(target):match("^([^%-]+)") == "Wuber Rocks" and text:find("^[DMZI]~") then
+			answered = self.time
+		end
+		return res
+	end
+	w:advance(15)
+	d.W.SetDriving(true)
+	w:advance(300)
+	local key = r.W.Key(RL.DRIVER)
+	Swarm.setWindow(r, true)
+	w:advance(45)
+	r.W.RequestRide(key)
+	w:advance(5)
+	local booked, inc = 0, d.W.incoming and d.W.incoming[1]
+	if inc then
+		d.W.AcceptRequest(inc.id, 5)
+		w:advance(30)
+		if inc.state == "accepted" then booked = 1 end
+		d.W.SendStage(inc.id, "done", "Wuber Rocks")
+	end
+	w:advance(2)
+	r.W.ClearRide()
+	Swarm.setWindow(r, false)
+	w:advance(5)
+	Swarm.setWindow(r, true)
+	local look, blind = w.time, 0
+	answered = false
+	for _ = 1, 780 do
+		w:advance(1)
+		if not next(r.W.drivers) then blind = blind + 1 end
+	end
+	local errors = {}
+	for i = 1, math.min(3, #w.errors) do errors[i] = tostring(w.errors[i]):match("^[^\n]*") end
+	return { speed = { steps = { again = { answered and answered - look or 999 }, blind = { blind }, booked = booked } },
+		errors = #w.errors, violations = #w.violations, firstErrors = errors }
 end
 
 -- Adds the samples of one run into pool (lists joined, counts added). Returns pool.
@@ -1043,6 +1112,11 @@ for _, v in ipairs(RL.SPEED_VERSIONS) do
 	ROWS[#ROWS + 1] = row("O2 " .. v, "O2 " .. v .. ": new driver listed, 9 in 10 within", "s", held and 240 or nil, function(P) return at(P.open and P.open[v], 0.9) end)
 end
 RL.SPEED_ROWS = ROWS
+-- the rows of the steps scene (RL.stepsScene), the worst of the seeds
+RL.STEPS_ROWS = {
+	row("T1", "T time with no driver listed, the 13 minutes after a ride", "s", 10, function(P) return at(P.steps.blind, 1) end),
+	row("T2", "T the driver who just served answers that rider again", "s", 30, function(P) return at(P.steps.again, 1) end),
+}
 
 -- nil: no figure or no number to meet
 function RL.speedMeets(r, v)
