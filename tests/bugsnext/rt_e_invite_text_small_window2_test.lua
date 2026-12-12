@@ -21,9 +21,11 @@ local function pick(sw, sh)
 end
 
 -- guard: the control that shows the situation is reachable (it passes before and after the fix)
+-- (2.6.5, small game windows) Wuber now picks a smaller size there (the phone takes at most 78% of a short screen's
+-- height, UI.Window shareScale): the lines below are still judged at 1.15, the larger and harder case
 test("rt e: Wuber itself picks size 1.15 at 1024x768 and the folded page, where the driver lines are judged", function()
 	local s, width = pick(1024, 768)
-	ok(math.abs(s - 1.15) < 0.011, "the size Wuber picks at 1024x768 is the usual 1.15, got " .. s)
+	ok(s <= 1.15 + 0.011 and s >= 0.8 - 0.011, "the size Wuber picks at 1024x768 is 1.15 or less (no smaller than 0.8), got " .. s)
 	ok(width < 700, "the window is one pane wide (folded) at 1024x768: " .. width)
 end)
 
