@@ -70,7 +70,7 @@ end
 -- The in-game check of 12 December (RL.stepsScene): right after a ride the driver answered that rider nothing for 10
 -- minutes and the rider's list ran empty. Without the release tags the older clients play with this code (the rider and the
 -- driver are the same either way). The guard holds what 2.6.5 did when this was written; the bar is 10 s and 30 s.
-local GUARD_T = { T1 = 60, T2 = 700 }
+local GUARD_T = { T1 = 10, T2 = 330 }
 test("speed feel T: just after a ride with her and with no channel, no worse than the guard" .. (barOn and ", and the bar is met" or ""), function()
 	local Swarm = dofile(T.dir .. "/lib/swarm.lua")(H)
 	local RL = dofile(T.dir .. "/lib/real_load.lua")(H, Swarm)
