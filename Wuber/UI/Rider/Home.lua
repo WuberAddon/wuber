@@ -662,18 +662,14 @@ local function buildEmpty(parent)
 	f.moreMenu = CreateFrame("Frame", nil, f); f.moreMenu:SetSize(INNER, 94); f.moreMenu:SetPoint("TOP", f.more, "BOTTOM", 0, -4); f.moreMenu:Hide()
 	f.bountyGo = T.Pill(f.moreMenu, W.L["Pin a bounty"], "dark", INNER, 30); f.bountyGo:SetPoint("TOP", f.moreMenu, "TOP", 0, 0)
 	f.bountyGo.icon = T.Icon(f.bountyGo, "coin", 16, "gold", "OVERLAY")
-	-- the coin and the words are one centred group: the label's box leaves the coin and its gap (24) more room on the
-	-- left than on the right, and the coin then stands just left of the words as they are drawn (bountyGo.Centre)
-	f.bountyGo.label:ClearAllPoints(); f.bountyGo.label:SetPoint("LEFT", f.bountyGo, "LEFT", 40, 0); f.bountyGo.label:SetPoint("RIGHT", f.bountyGo, "RIGHT", -16, 0)
-	T.Fit(f.bountyGo.label)
+	-- coin + words are one centred group: the label keeps 24 (coin and gap) more on the left; the coin follows the words
+	f.bountyGo.label:ClearAllPoints(); f.bountyGo.label:SetPoint("LEFT", f.bountyGo, "LEFT", 40, 0); f.bountyGo.label:SetPoint("RIGHT", f.bountyGo, "RIGHT", -16, 0); T.Fit(f.bountyGo.label)
 	function f.bountyGo.Centre(self)
-		local words = tonumber(Try(self.label, "GetStringWidth")) or 0
-		local room = tonumber(Try(self.label, "GetWidth")) or 0
+		local words, room = tonumber(Try(self.label, "GetStringWidth")) or 0, tonumber(Try(self.label, "GetWidth")) or 0
 		if room > 0 then words = math.min(words, room) end
 		self.icon:ClearAllPoints(); self.icon:SetPoint("RIGHT", self.label, "CENTER", -(words / 2 + 8), 0)
 	end
-	f.bountyGo:Centre()
-	Try(f.bountyGo, "HookScript", "OnShow", f.bountyGo.Centre)
+	f.bountyGo:Centre(); Try(f.bountyGo, "HookScript", "OnShow", f.bountyGo.Centre)
 	safeScript(f.bountyGo, "OnClick", function(self)
 		if UI.BountyMine() then UI.Toast(W.L["Bounty offers: you already have one pinned."], "info"); return end
 		local place = self.place; if not place then return end
