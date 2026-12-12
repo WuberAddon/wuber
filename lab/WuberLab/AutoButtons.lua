@@ -439,6 +439,21 @@ local function drawsText(plainText, fmt, arg)
 		return "the window does not draw " .. plainText
 	end
 end
+-- (12 Dec 2026) Earnings' range tabs: the pressed range is the page's own and the lit tab, in Simple mode too; in Advanced the heat
+-- map's title must say it as well. Before, only the heat map's words counted, and Simple mode draws no heat map: a round that a
+-- broken check had left in Simple mode failed a good "30 days" button ("the window does not draw last 30 days").
+local function earningsRange(range, plainText, fmt, arg)
+	local drawn = drawsText(plainText, fmt, arg)
+	return function(W, ctx)
+		local d = type(W.UI) == "table" and W.UI.drive
+		local e = type(d) == "table" and type(d.screens) == "table" and d.screens.earnings
+		if type(e) ~= "table" then return "Wuber has no Earnings page to read (W.UI.drive.screens.earnings)" end
+		if e.range ~= range then return "Earnings shows the range " .. tostring(e.range) .. ", not " .. range end
+		if type(e.seg) == "table" and e.seg.value ~= range then return "the lit tab is " .. tostring(e.seg.value) .. ", not " .. range end
+		if fn(W, "Advanced") and W.Advanced() == true then return drawn(W, ctx) end
+		return true
+	end
+end
 B.CLICK_LIST = {
 	{ screen = "home", labels = {
 		{ "Trips", expect = whereIs({ tab = "Trips" }) } } },
@@ -446,7 +461,7 @@ B.CLICK_LIST = {
 		{ "Riding", expect = settingsSec("riding") }, { "Driving", expect = settingsSec("driving") },
 		{ "Map", expect = settingsSec("map") }, { "Sound and effects", expect = settingsSec("sound") } } },
 	{ screen = "earnings", labels = {
-		{ "30 days", expect = drawsText("last 30 days", "Best hours, last %s days", 30) } } },
+		{ "30 days", expect = earningsRange("month", "last 30 days", "Best hours, last %s days", 30) } } },
 }
 
 local function findButton(W, label)
