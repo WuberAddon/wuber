@@ -640,7 +640,7 @@ local function layRow(r)
 	local invite = r.getapp ~= nil and r.getapp:IsShown()
 	local replyBtn = r.replyBtn ~= nil and r.replyBtn:IsShown()
 	local pass = r.pass ~= nil and r.pass:IsShown()
-	local chips = invite or r.again:IsShown() or r.station:IsShown() or (r.reply ~= nil and r.reply:IsShown()) or replyBtn or pass or owesFlow ~= false
+	local chips = invite or r.again:IsShown() or r.station:IsShown() or (r.heard ~= nil and r.heard:IsShown()) or (r.reply ~= nil and r.reply:IsShown()) or replyBtn or pass or owesFlow ~= false
 	-- the chip lines first (their count is the row's height): line 1 is the row's second line
 	local line, x = 1, x0
 	local full = wdt - 8
@@ -648,7 +648,7 @@ local function layRow(r)
 	local places
 	local function flow(limit) -- limit: where the first chip line ends
 		line, x, places = 1, x0, {}
-		for _, chip in ipairs({ owesFlow, r.reply or false, r.replyBtn or false, r.station, r.again, r.getapp or false }) do
+		for _, chip in ipairs({ owesFlow, r.heard or false, r.reply or false, r.replyBtn or false, r.station, r.again, r.getapp or false }) do
 			if chip and chip:IsShown() then
 				local cw = N(chip:GetWidth()) or 60
 				if x + cw > limit and (x > x0 or limit < full) then
@@ -798,6 +798,14 @@ local function paintPass(r, words)
 	end
 	r.pass:SetText("· " .. words)
 	r.pass:Show()
+end
+
+local function paintHeard(r, words)
+	if words then
+		if not r.heard then r.heard = T.Chip(r, "", "muted") end
+		r.heard:SetChip(words, "muted")
+	end
+	if r.heard then r.heard:SetShown(words ~= nil) end
 end
 
 -- the whisper-back chip on a lead's second line (made on first use)
@@ -966,6 +974,7 @@ function D.PaintRaidRow(r, row, t)
 	r.app:Hide()
 	paintStation(r, nil)
 	paintPass(r, nil)
+	paintHeard(r, nil)
 	paintReply(r, nil)
 	paintReplyBtn(r, nil)
 	if D.PaintMarks then D.PaintMarks(r, nil) end -- round 9 (UI.Driver.Customers)
@@ -986,22 +995,27 @@ local SHORT_SRC = W.LWords(function() return { public = W.L["asked in chat"], wh
 local function leadForms(c, what, src)
 	local forms = {}
 	local function add(s) if s and s ~= "" then forms[#forms + 1] = s end end
+	local via = S(c.heardVia) ~= nil
 	local msg = not S(c.helperOf) and not c.busy and not c.wantsPrice and S(c.msg)
 	if not msg then
 		if src then add(what .. " · " .. src) end
+		if via and src and not S(c.helperOf) and not c.busy and not c.wantsPrice then add(src) end
 		add(what)
 		return forms
 	end
 	local q = "\"" .. W.Clean(msg, 120) .. "\""
 	if src then add(q .. " · " .. src) end
-	add(q)
+	if not via then add(q) end
 	local place = S(c.askedFor) or S(dr("DestIn", msg))
 	if place then
 		if src then add(W.Lf("asked for %s · %s", W.PlaceLabel(place), src)) end
-		if not S(c.heardVia) then add(W.Lf("asked for %s", W.PlaceLabel(place))) end
+		if not via then add(W.Lf("asked for %s", W.PlaceLabel(place))) end
 	end
-	if S(c.heardVia) and src then add(src) end
-	if place and S(c.heardVia) then add(W.Lf("asked for %s", W.PlaceLabel(place))) end
+	if via then
+		if src then add(src) end
+		add(q)
+		if place then add(W.Lf("asked for %s", W.PlaceLabel(place))) end
+	end
 	add(SHORT_SRC[c.source or ""] or W.L["asked for a summon"])
 	return forms
 end
@@ -1091,10 +1105,25 @@ function D.PaintRow(r, c, t)
 	local name = short(c.name)
 	r.name:SetText(name)
 	r.name:SetTextColor(T.RGB(colour == "off" and "muted" or "white"))
-	local via = c.state == "lead" and S(c.heardVia) or nil
-	local src = via and W.Lf("heard by %s", short(S(dr("WhoIs", via)) or via)) or SOURCE_TEXT[c.source or ""]
-	local forms = c.state == "lead" and leadForms(c, what, src) or SUMMON.forms[what] or { what } -- (2.4) the summon's forms
+	local via
+	if c.state ~= "done" and not S(c.helperOf) then via = S(c.heardVia) end
+	local heard = via and W.Lf("heard by %s", short(S(dr("WhoIs", via)) or via)) or nil
+	local src = heard or SOURCE_TEXT[c.source or ""]
+	local forms, inlineHeard
+	if c.state == "lead" then
+		forms = leadForms(c, what, src)
+	else
+		local base = SUMMON.forms[what] or { what }
+		if heard then
+			forms, inlineHeard = {}, #base
+			for _, f in ipairs(base) do forms[#forms + 1] = f .. " · " .. heard end
+			for _, f in ipairs(base) do forms[#forms + 1] = f end
+		else
+			forms = base
+		end
+	end
 	r.what:SetText(" · " .. forms[1])
+	paintHeard(r, nil)
 	roomRight(r)
 	local owes = r.flat and c.state == "arrived" and rc == "gold" and S(right) ~= nil and right ~= "" -- (look 2.6) the tag
 	paintOwes(r, owes and right or nil)
@@ -1112,13 +1141,18 @@ function D.PaintRow(r, c, t)
 	paintReplyBtn(r, c)
 	if D.PaintMarks then D.PaintMarks(r, c) end -- round 9: note and gift marks
 	layRow(r)
+	local picked = 1
 	for i = 2, #forms do
 		if fits(r.what) then break end
+		picked = i
 		r.what:SetText(" · " .. forms[i])
 	end
-	-- (text fit group 6) the shortest form still does not fit beside the Options button (its width follows its word): lay the row
-	-- out again for that form, which sends the button to the row's second line when the words need the room (layRow)
-	if not fits(r.what) then layRow(r) end
+	if inlineHeard and picked > inlineHeard then
+		paintHeard(r, heard)
+		layRow(r)
+	elseif not fits(r.what) then
+		layRow(r)
+	end
 	rowArcane(r, c)
 	r:SetAlpha((c.state == "lead" and c.busy) and 0.5 or 1)
 	r:Show()
