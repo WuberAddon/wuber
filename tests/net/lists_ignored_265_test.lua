@@ -129,3 +129,38 @@ test("lists 2.6.5: the driver answers a rider's question after their ride ended;
 	eq(whispersTo(w, ANITA, TESTCHAR, mark, "D"), 1, "the ride is over: her beacon answers the rider's new question")
 	T.clean(w)
 end)
+
+-- a driver whose ride with the rider has just ended paid or done
+local function finishedRide()
+	local w = T.newWorld({ seed = SEED })
+	local d = T.driver(w, ANITA)
+	T.rider(w, TESTCHAR)
+	T.settle(w)
+	T.goOnline(d)
+	w:advance(6)
+	local riderKey = d.W.Key(TESTCHAR)
+	d.W.incoming = { { id = "mqMaRE", buyer = TESTCHAR, name = TESTCHAR, buyerKey = riderKey, dest = "Thunder Bluff", price = 5000,
+		at = d.env.time(), acceptedAt = d.env.time(), state = "accepted", eta = 5 } }
+	d.W.SendStage("mqMaRE", "done", TESTCHAR)
+	w:advance(20)
+	return w, d, riderKey
+end
+
+test("lists 2.6.5: a guild question after the ride ended is answered too (it is not kept for pushes)", function()
+	local w, d = finishedRide()
+	local mark = #w.addonLog
+	w:inject(TESTCHAR, "Q~1~0", "GUILD", d)
+	w:advance(3)
+	eq(whispersTo(w, ANITA, TESTCHAR, mark, "D"), 1, "her beacon answers the guild question")
+	T.clean(w)
+end)
+
+test("lists 2.6.5: the note of an ended ride is pruned with its booking", function()
+	local w, d, riderKey = finishedRide()
+	local fb = d.W.fallback
+	ok(fb.ended[riderKey] ~= nil, "noted")
+	w:advance(d.W.Mod("Net.Base").NETK.BOOKED_FOR + 90)
+	eq(fb.booked[riderKey], nil, "the booking is pruned")
+	eq(fb.ended[riderKey], nil, "and so is the end note")
+	T.clean(w)
+end)

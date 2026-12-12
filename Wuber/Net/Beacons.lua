@@ -7,7 +7,7 @@
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
 --   W.SetDriving, NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
--- Internals: beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
+-- Internals: askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
@@ -659,14 +659,16 @@ local function booked(key)
 end
 W.RiderBooked = booked
 
--- Whether a rider who whispered us a Q gets no answer and no pushes. Not the group check: a rider
--- with a ride under way never sends a Q (W.WhisperRound), so a group member who asks is not riding
+-- Booked, unless that ride ended before this question: whether a rider who asked us gets no answer and no pushes
+-- (Net.RingList asks too). asked: when the question arrived; without it, the rider's last whispered Q. Not the group
+-- check: a rider with a ride under way never sends a Q (W.WhisperRound), so a group member who asks is not riding
 -- with us (a player's own second account, grouped on another layer) and is answered like any rider.
-local function askerBooked(key)
+local function askerBooked(key, asked)
 	-- 2.6.5: a ride with us that ended (paid/done) holds back pushes, not the answer to a question the rider asks after it
 	-- ended: they look for a driver again (the 12 Dec steps: six questions in the 10 minutes after a ride, none answered)
-	local ended, r = fb.ended and fb.ended[key], fb.riders[key]
-	if ended and fb.booked[key] == ended and r and r.at > ended then
+	local ended = fb.ended and fb.ended[key]
+	asked = asked or (fb.riders[key] and fb.riders[key].at)
+	if ended and asked and fb.booked[key] == ended and asked > ended then
 		for _, x in ipairs(W.incoming) do
 			if x.buyerKey == key and x.state == "accepted" then return true end
 		end
@@ -712,7 +714,7 @@ local function drainOwed()
 	local t = now()
 	local list, tiers = {}, {}
 	for key, r in pairs(owed) do
-		if t - r.at > NETK.RIDER_KEEP or askerBooked(key) then
+		if t - r.at > NETK.RIDER_KEEP or askerBooked(key, r.at) then
 			owed[key] = nil
 		else
 			list[#list + 1] = r
@@ -738,7 +740,7 @@ local function drainOwed()
 	for _, r in ipairs(list) do
 		if sentCount >= slots then break end
 		t = now()
-		if t - r.at > NETK.RIDER_KEEP or askerBooked(r.key) then
+		if t - r.at > NETK.RIDER_KEEP or askerBooked(r.key, r.at) then
 			owed[r.key] = nil
 		else
 			local rb = beaconFor(r.key)
@@ -766,7 +768,7 @@ end
 local function heardWhisperPing(addr, key, noPush)
 	local t = now()
 	if not noPush then fb.riders[key] = { key = key, addr = addr, at = t } end
-	if askerBooked(key) then
+	if askerBooked(key, t) then
 		owed[key] = nil
 		return
 	end
@@ -950,5 +952,6 @@ function W.SetDriving(on)
 end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
+Mod.askerBooked = askerBooked
 Mod.beaconFor, Mod.chanFlag, Mod.driverTTL, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, driverTTL, heardBeacon, heardPing, heardWhisperPing, impl
 Mod.tickBeacon, Mod.whisperBeacon = tickBeacon, whisperBeacon
