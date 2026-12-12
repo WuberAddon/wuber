@@ -19,7 +19,7 @@ local LANGS = { "enGB", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", 
 
 for _, lang in ipairs(LANGS) do
 	test("network words 265: " .. lang .. ": a client that cannot send reads so on Home, and every new line is in its language", function()
-		local w = T.newWorld()
+		local w = T.newWorld({ joinFails = true })
 		local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", locale = lang ~= "enGB" and lang or nil, languageOn = lang ~= "enGB" })
 		T.settle(w)
 		local L = r.W.L
@@ -27,10 +27,7 @@ for _, lang in ipairs(LANGS) do
 			for _, k in ipairs(KEYS) do ok(L[k] ~= k and L[k] ~= "", "translated: " .. k) end
 		end
 		r.W.net.cantSend = true
-		r.W.UI.Toggle(true)
-		w:advance(3)
-		if r.W.UI.EndCoach then r.W.UI.EndCoach() w:advance(0.5) end
-		r.W.UI.Show("home")
+		r:slash("/wuber")
 		w:advance(30)
 		r.W.UI.Refresh(true)
 		w:advance(1)
