@@ -98,7 +98,11 @@ end
 
 L.On("CHAT_MSG_ADDON", function(prefix, text, _, sender)
 	local W = L.W()
-	if L.str(prefix) ~= ((W and W.PREFIX) or "WUBER") then return end
+	if not W then return end
+	-- D, R and Q travel on Wuber's own prefix; the crew hello (HI) on the crew's
+	prefix = L.str(prefix)
+	local crew = W.Drive and W.Drive.TPREFIX
+	if not prefix or (prefix ~= W.PREFIX and prefix ~= crew) then return end
 	text, sender = L.str(text), L.str(sender)
 	if text and sender then V.Note(sender, text) end
 end)

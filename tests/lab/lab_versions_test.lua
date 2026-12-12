@@ -18,7 +18,14 @@ local function world()
 	return w, c, c.ns.WuberLab
 end
 
-local function hear(c, sender, text) c:fire("CHAT_MSG_ADDON", "WUBER", text, "CHANNEL", sender) end
+-- on the prefix Wuber really uses for that message: the crew hello goes to the group on the crew prefix
+local function hear(c, sender, text)
+	if text:match("^HI~") then
+		c:fire("CHAT_MSG_ADDON", c.W.Drive.TPREFIX, text, "PARTY", sender)
+	else
+		c:fire("CHAT_MSG_ADDON", c.W.PREFIX, text, "CHANNEL", sender)
+	end
+end
 
 local function rows(c)
 	local out, n = {}, 0
@@ -44,6 +51,16 @@ test("lab versions: the four messages that say a version make one row each, by h
 	ok(t[V.Hash("Cy Crew") .. "|crew|2.6.2"], "crew")
 	ok(t[V.Hash("Di Asker") .. "|asker|2.6.5"], "asker")
 	for id in pairs(t) do ok(not id:lower():find("mia", 1, true), "no name in the key: " .. id) end
+	clean(w)
+end)
+
+test("lab versions: a crew hello heard on the crew prefix is recorded", function()
+	local w, c, L = world()
+	ok(c.W.Drive.TPREFIX ~= c.W.PREFIX, "the crew has its own prefix")
+	c:fire("CHAT_MSG_ADDON", c.W.Drive.TPREFIX, "HI~1~2.6.4~-1~0~0~0", "PARTY", "Cy Crew")
+	local t, n = rows(c)
+	eq(n, 1, "rows")
+	ok(t[L.Versions.Hash("Cy Crew") .. "|crew|2.6.4"], "crew")
 	clean(w)
 end)
 
