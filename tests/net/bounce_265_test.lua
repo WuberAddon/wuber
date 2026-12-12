@@ -205,3 +205,60 @@ test("flicker 2.6.5: guard - an ordinary rider with the window closed asks nothi
 	eq(a.W.drivers[key], nil, "and the row lapsed as before")
 	T.clean(w)
 end)
+
+-- The second PC's review of #788: a name that bounced and is then online again must not stay held back. Every sign she is
+-- there ends the back-off (Net.Base Mod.backOnline).
+local ADVERT = "[Wuber] Selling summons to Orgrimmar, 50s"
+
+local function bouncedClient()
+	local w = T.newWorld({ seed = SEED })
+	local a = T.rider(w, TESTCHAR)
+	T.settle(w)
+	local p = w:addBot("Gone Driver")
+	p.online = false
+	return w, a, p, a.W.Key("Gone Driver")
+end
+
+test("bounce 2.6.5: a driver who bounced, then logs on and advertises, gets the confirmation question at once", function()
+	local w, a, p, key = bouncedClient()
+	local fb = a.W.fallback
+	-- her first advert: the question finds her gone already (she is a name we had not confirmed, so she is set aside too)
+	a:fire("CHAT_MSG_CHANNEL", ADVERT, "Gone Driver", "", "2. Trade - City", "", "", 2, 2, "Trade - City")
+	w:advance(5)
+	ok(fb.bounced[key] ~= nil, "the question bounced")
+	w:advance(60)
+	p.online = true
+	local mark = #w.addonLog
+	a:fire("CHAT_MSG_CHANNEL", ADVERT, "Gone Driver", "", "2. Trade - City", "", "", 2, 2, "Trade - City")
+	w:advance(5)
+	eq(whispersTo(w, TESTCHAR, "Gone Driver", mark, "Q"), 1, "asked within seconds of her advert")
+	eq(fb.bounced[key], nil, "the row of her bounces is over")
+	T.clean(w)
+end)
+
+local SIGNS = {
+	{ "a chat whisper", function(_, a) a:fire("CHAT_MSG_WHISPER", "hi", "Gone Driver") end },
+	{ "a public line that names Wuber", function(_, a) a:fire("CHAT_MSG_SAY", "wuber is up", "Gone Driver") end },
+	{ "a D over the channel", function(w, a) w:inject("Gone Driver", "D~1~Gadgetzan~1446~515~285~5000~Rides~open~1~1~H~2.6.4", "CHANNEL", a) end },
+	{ "a Q over the channel", function(w, a) w:inject("Gone Driver", "Q~1~0", "CHANNEL", a) end },
+	{ "a guild message", function(w, a) w:inject("Gone Driver", "Q~1~0", "GUILD", a) end },
+	{ "a group message", function(w, a) w:inject("Gone Driver", "Q~1~0", "PARTY", a) end },
+}
+for _, sign in ipairs(SIGNS) do
+	test("bounce 2.6.5: " .. sign[1] .. " from a name that bounced ends the back-off", function()
+		local w, a, p, key = bouncedClient()
+		local fb = a.W.fallback
+		a.W.SendTo("Gone Driver", "Q", 0)
+		w:advance(3)
+		a.W.SendTo("Gone Driver", "Q", 0) -- refused
+		ok(a.W.Mod("Net.Base").away(key, a.env.GetTime()), "bounced: left alone")
+		p.online = true
+		sign[2](w, a)
+		w:advance(1)
+		ok(not a.W.Mod("Net.Base").away(key, a.env.GetTime()), "no longer left alone")
+		eq(fb.offlineUntil[key], nil, "the flag is gone")
+		eq(fb.bounced[key], nil, "and the row")
+		ok(a.W.SendTo("Gone Driver", "Q", 0), "a question goes")
+		T.clean(w)
+	end)
+end
