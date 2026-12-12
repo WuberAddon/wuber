@@ -957,7 +957,7 @@ end
 Mod.held = held -- (read by the tests)
 
 -- After any Wuber whisper from a peer: our K to them, if we have names she does not hold yet and haven't
--- looked at what to tell her in 10 min (6 Ks a minute at most), a moment later. A
+-- looked at what to tell her in 10 min (6 Ks a minute at most; 12 on a founder's client), a moment later. A
 -- founder answers a Q with names from the directory.
 local function maybeGossip(addr, key, kind)
 	local t = now()
@@ -971,7 +971,7 @@ local function maybeGossip(addr, key, kind)
 		fb.kSentTo[key] = t -- nothing new for her: looked at again when the gap is over, and no K counted
 		return
 	end
-	if capLeft(fb.kSent, t, NETK.GOSSIP_CAP) <= 0 then return end
+	if capLeft(fb.kSent, t, amFounder() and NETK.GOSSIP_CAP * 2 or NETK.GOSSIP_CAP) <= 0 then return end
 	fb.kSentTo[key] = t
 	fb.kSent[#fb.kSent + 1] = t
 	W.After(0.5 + math.random() * 1.5, function()
