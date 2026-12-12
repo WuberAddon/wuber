@@ -276,10 +276,10 @@ end
 -- For whispers  sent = delivered + bounced + lost + dropped + inflight  (A:check lists every kind where it does not add up).
 -- For channel messages "delivered" counts every receiver (the sender's own echo too).
 -- Per client (client.swarmRec): tot (totals by key) and b[k] (the same by minute). Keys: sw, sc, so (sent whispers, channel,
--- other), rw, rc, ro (received), sd, rd (discovery whispers sent and received: kinds D X Q K M), sm (M whispers sent), thr (throttled), bnc (bounced),
+-- other), rw, rc, ro (received), sd, rd (discovery whispers sent and received: kinds D X Q K M Z), sm (list whispers sent: M and the packed Z), thr (throttled), bnc (bounced),
 -- and in tot only  "s:<kind>:<chat>"  and  "r:<kind>:<chat>".
 
-Swarm.DISCOVERY_KINDS = { D = true, X = true, Q = true, K = true, M = true } -- M: the lists of rings (a driver sends many of them)
+Swarm.DISCOVERY_KINDS = { D = true, X = true, Q = true, K = true, M = true, Z = true } -- M: the lists of rings (a driver sends many of them); Z: the packed list of 2.6.5, counted like an M
 local CHATK = { WHISPER = "W", CHANNEL = "C" }
 
 local function bucketOf(A) return floor((A.w.time - A.t0) / 60) end
@@ -370,7 +370,7 @@ local function countSent(A, client, e)
 	r.tot["s:" .. kind .. ":" .. chat] = (r.tot["s:" .. kind .. ":" .. chat] or 0) + 1
 	if chat == "W" then rollBump(A, r, "sw") end
 	if chat == "W" and Swarm.DISCOVERY_KINDS[kind] then bump(A, r, "sd") rollBump(A, r, "sd") end
-	if chat == "W" and kind == "M" then rollBump(A, r, "sm") end
+	if chat == "W" and (kind == "M" or kind == "Z") then rollBump(A, r, "sm") end
 	if chat == "W" and kind == "Q" and A.traceQ and client.swarmRole == "rider" and not e.text:find("~[lsd]~") then
 		local RR = client.W.Mod and client.W.Mod("Net.RingRider")
 		local looking = A.scn and A.scn.lookers[client]
@@ -382,7 +382,7 @@ local function countSent(A, client, e)
 	end
 	if chat == "W" then -- per kind (and for Q and M what is asked / what list), for the per-kind driver table
 		local sub = ""
-		if kind == "Q" or kind == "M" then
+		if kind == "Q" or kind == "M" or kind == "Z" then
 			local i, want = 0, kind == "Q" and 7 or 4
 			for part in (e.text .. "~"):gmatch("([^~]*)~") do
 				i = i + 1
@@ -415,7 +415,7 @@ local function watchClient(A, c)
 					local sender = select(4, ...)
 					local from = type(sender) == "string" and A.byName[(sender:match("^([^%-]+)") or sender)]
 					local sub = ""
-					if kind == "Q" or kind == "M" then
+					if kind == "Q" or kind == "M" or kind == "Z" then
 						local i, want = 0, kind == "Q" and 7 or 4
 						for part in (text .. "~"):gmatch("([^~]*)~") do
 							i = i + 1
@@ -708,11 +708,20 @@ function Swarm.makeLiar(scn, c)
 			for _, n in ipairs(openNames(2)) do rows[#rows + 1] = row(n, "g") end
 		end
 		local what = q.ask == "l" and "f" or q.ask
-		for i = 1, #rows, 6 do
+		-- (2.6.5) an asker who reads the packed list gets the lies packed: twelve rows a whisper instead of six
+		local packed = q.packed == true and what ~= "d" and type(RL.buildZ) == "function"
+		local per = packed and RL.K.PACKED_ROWS or 6
+		for i = 1, #rows, per do
 			local chunk = {}
-			for j = i, math.min(i + 5, #rows) do chunk[#chunk + 1] = rows[j] end
-			local f = RL.buildM(what, place, chunk)
-			if f then c.W.SendTo(addr, "M", unpack(f)) end
+			for j = i, math.min(i + per - 1, #rows) do chunk[#chunk + 1] = rows[j] end
+			if packed then
+				for _, r in ipairs(chunk) do r.place = place end
+				local f = RL.buildZ(what, chunk, nil, place)
+				if f then c.W.SendTo(addr, "Z", unpack(f)) end
+			else
+				local f = RL.buildM(what, place, chunk)
+				if f then c.W.SendTo(addr, "M", unpack(f)) end
+			end
 		end
 	end
 end
@@ -828,6 +837,17 @@ function Swarm.scenario(opts)
 		if set.RINGS_ON and (not old or p.oldAsBuilt) and not p.keepVersionFloor then
 			local R = c.W.Mod and c.W.Mod("Net.Rings")
 			if R and R.K and R.K.MIN_VER then R.K.MIN_VER = c.W.VERSION end
+		end
+		-- (2.6.5) the packed list (kind Z of Net.RingList) goes only between clients of its version floor or above. p.packed:
+		-- the clients under test run it as the release will, its floor lowered to their version like the ring's (unless
+		-- p.keepVersionFloor); without p.packed their lists are pinned to M, so a run made for the 2.6.4 format is the same
+		-- run at every version of the addon. Old-version clients are left as built.
+		if not old then
+			local RL = c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList") -- (only where it is loaded)
+			if RL and type(RL.K) == "table" and RL.K.PACKED_ON ~= nil then
+				if not p.packed then RL.K.PACKED_ON = false
+				elseif not p.keepVersionFloor then RL.K.PACKED_MIN_VER = c.W.VERSION end
+			end
 		end
 		scn.clients[#scn.clients + 1] = c
 		for _, d in ipairs(scn.open) do
@@ -1201,8 +1221,8 @@ end
 --                    (kinds D X Q K M) as { mean, p50, busy (95th percentile of client-minutes), worst }: for each client-minute the
 --                    largest count in any 60 s window that ended inside that minute; sentAll / recvAll the same for every Wuber
 --                    whisper; sentFixed / recvFixed the count in the fixed 60 s window of the minute (the lower figure)
---   driverAtLimit    share of driver-minutes in which some rolling 60 s window held 30 or more discovery whispers sent (kinds D X Q K M;
---                    sentM is the M column alone; sentAll counts every whisper)
+--   driverAtLimit    share of driver-minutes in which some rolling 60 s window held 30 or more discovery whispers sent (kinds D X Q K M Z;
+--                    sentM is the list column alone, M and the packed Z; sentAll counts every whisper)
 --   signs            riderStarts, wantRiders (riders given their own place), guardDropped (RingGuard drops of the honest clients: total and by
 --                    class), budgetGaveUp, honestDistrusted, liarsCaught, homesFound, homeFailures
 --   queue            the drivers' outbox depth (W.QueueLength), sampled every 5 s from the warm-up on

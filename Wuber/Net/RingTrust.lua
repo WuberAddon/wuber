@@ -507,7 +507,7 @@ function Mod.toldRow(fromKey, row, index)
 	local t = now()
 	if index ~= nil then
 		if type(index) ~= "number" or index < 1 or index > K.TOLD_PER_MESSAGE then return false end
-	end -- (without a position the codec's own limit holds: Net.RingList.parseM drops a message of more than six rows)
+	end -- (without a position the codec's own limit holds: Net.RingList.parseM drops a message of more than six rows, parseZ (the packed list, 2.6.5) one of more than twelve)
 	local e = S.told[key]
 	if e and t - e.at < K.TOLD_LIFE then return true end -- already told and alive: not a new row (and no longer life for it)
 	if S.nTold >= K.TOLD_MAX then pruneTold(t) end

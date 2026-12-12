@@ -352,7 +352,7 @@ NETK.MAX_LOW = 12 -- whisper-fallback messages (D, X, Q, K by whisper) waiting a
 NETK.FLY_QUEUED = 3 -- shared-flight-price messages waiting at most
 local function priority(chan, kind, urgent, route)
 	if kind == "F" then return 4 end
-	if W.RINGS_ON and kind == "M" then return 2 end -- rings
+	if W.RINGS_ON and (kind == "M" or kind == "Z") then return 2 end -- rings
 	if route then return 3 end -- the guild and group route waits with the channel
 	if chan == "CHANNEL" then return (kind == "D" or kind == "X") and 2 or 3 end
 	if WHISPER_TOO[kind] or kind == "K" then return 2 end

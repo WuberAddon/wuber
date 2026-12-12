@@ -46,7 +46,8 @@
 --   driver at all, and the home has told her of open drivers, one or two of them get a plain Q (whereAsk); her own D makes
 --   her row first-hand. A told driver who does not answer stays hearsay.
 -- The wire: Q with fields 4-6 (Net.RingList.qFields) through the outbox budget, M f / c / s read through Mod.heardM, which
---   Net.RingList calls (it has already cleaned them). An M is taken only from the driver this module asked (its own record,
+--   Net.RingList calls (it has already cleaned them). 2.6.5: a list or second-opinion question may carry field 7, my version
+--   (Net.RingList.verFor), and the answer may then be the packed list (kind Z), which Net.RingList reads into the same table. An M is taken only from the driver this module asked (its own record,
 --   L.asked) and, for c, only while her subscription runs (150 s after the last renewal).
 
 local _, W = ...
@@ -750,7 +751,9 @@ local function ask(e, what, place, codes, rec)
 	local t = now()
 	if W.RideActive and W.RideActive() then return false end
 	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
-	local extra = listCodec().qFields(place, what, codes)
+	-- (2.6.5: field 7, my version, asks for the packed list; never for a driver whose own D showed an older version)
+	local codec = listCodec()
+	local extra = codec.qFields(place, what, codes, type(codec.verFor) == "function" and codec.verFor(e.key) or nil)
 	if not extra then return false end
 	local function args()
 		if not active() then return nil end

@@ -68,7 +68,7 @@ local Mod = W.Module("Net.RingGuard", { "Core.Base" })
 local K = {
 	WINDOW = 60,           -- the rolling window of every limit, seconds
 	WHISPER_PER_MIN = 56,  -- discovery whispers from one sender (honest 23; 2.6.5: 56, room above the list limit of 50)
-	LIST_PER_MIN = 50,     -- list messages (kind M) by whisper, counted in the whisper limit as well (honest 25 with rings of 64)
+	LIST_PER_MIN = 50,     -- list messages (kind M, and the packed kind Z) by whisper, counted in the whisper limit as well (honest 25 with rings of 64; fewer as Z)
 	CHANNEL_PER_MIN = 40,  -- channel messages from one sender, any kind (honest 20)
 	ROUTE_PER_MIN = 6,     -- guild, party and raid messages from one sender (honest 3)
 	RIDE_PER_MIN = 30,     -- ride messages from one sender (honest 15)
@@ -252,7 +252,7 @@ function Mod.drop(key, kind, chan)
 		ign[key], ignSize = nil, ignSize - 1
 	end
 	local class = CLASS_BY_ROAD[chan] or "whisper"
-	local isList = kind == "M" and class == "whisper"
+	local isList = (kind == "M" or kind == "Z") and class == "whisper" -- (Z: the packed list of 2.6.5, counted as a list like an M)
 	if active(e.off[class], t) or (isList and active(e.off.list, t)) then return dropped(isList and active(e.off.list, t) and "list" or class) end
 	if isList and full(e, "list", K.LIST_PER_MIN, t) then
 		over(e, "list", t)
