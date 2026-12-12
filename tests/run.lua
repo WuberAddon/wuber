@@ -1233,6 +1233,7 @@ test("channel limit: the rider says so once and shows network unavailable", func
 	for _, l in ipairs(r.chatLines) do if l:find("Couldn't join") or l:find("network") then n = n + 1 end end
 	eq(n, 1, "said once (" .. list(r.chatLines, " / ") .. ")")
 	if HAVE_UI then
+		r.W.net.cantSend = true -- (2.6.5: off the channel alone can still whisper; the line is for a client that can't either)
 		r.W.UI.Show("home")
 		w:advance(1)
 		ok(#r:findText("[Nn]etwork") > 0, "network unavailable shown (" .. list(r:visibleTexts()) .. ")")
