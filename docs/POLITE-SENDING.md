@@ -11,8 +11,8 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | A round runs at most this often (seconds) while the Wuber window is open. | `NETK.OPEN_EVERY` | 60 | `Wuber/Net/Discovery.lua` |
 | ... and this often (seconds) while it is closed (favourites every 300 s, other drivers every 600 s, all every 300 s while a place is watched). | `NETK.CLOSED_EVERY` | 300 | `Wuber/Net/Discovery.lua` |
 | While the window is closed, non-favourite drivers wait this many seconds between whispered Qs (unless a place is watched). | `NETK.CLOSED_OTHERS` | 600 | `Wuber/Net/Discovery.lua` |
-| After a channel ping with no other player heard on the channel, a rider runs one whisper round after this many seconds. It tries a rejoin only if its own ping did not come back on the channel either. | `NETK.SILENT_AFTER` | 75 | `Wuber/Net/Discovery.lua` |
-| A channel rejoin is attempted at most once a session and at most once per this many seconds, and never by a client that has heard its own message or another player on the channel since it joined. | `NETK.REJOIN_GAP` | 300 | `Wuber/Net/Discovery.lua` |
+| After a channel ping with no other player heard on the channel, a rider runs one whisper round after this many seconds. It asks for a rejoin only if its own ping did not come back on the channel either; Net.Base refuses it. | `NETK.SILENT_AFTER` | 75 | `Wuber/Net/Discovery.lua` |
+| A channel rejoin is asked for at most once per this many seconds, and never by a client that has heard its own message or another player on the channel since it joined; Net.Base refuses it, so the channel is not left. | `NETK.REJOIN_GAP` | 300 | `Wuber/Net/Discovery.lua` |
 | At most one whispered Q to the same driver per this many seconds. | `NETK.Q_GAP` | 45 | `Wuber/Net/Discovery.lua` |
 | At most this many whispered Qs in any 60 seconds, except the one opening round of at most 40, at most once per 120 s. | `NETK.Q_CAP` | 16 | `Wuber/Net/Discovery.lua` |
 | Opening the Wuber window asks at most this many known drivers at once. | `NETK.OPEN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
@@ -157,7 +157,7 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | A message is at most this many bytes. | `NETK.MAX_BYTES` | 255 | `Wuber/Net/Base.lua` |
 | At most this many whisper-fallback messages (D, X, Q, K) wait. A K waits behind the others; when the line is full a new K is dropped, and anything else takes the place of the newest waiting K. | `NETK.MAX_LOW` | 12 | `Wuber/Net/Transport.lua` |
 | The same D, X or K is not whispered to the same player twice within this many seconds. | `NETK.SAME_QUIET` | 15 | `Wuber/Net/Transport.lua` |
-| After this many channel sends in a row are refused with "not in that channel", the channel is left and joined again (after the game's own channels, as at login); a second try waits 60 s, then 300 s, then 900 s, until a channel send is accepted. | `NETK.LOST_AFTER` | 2 | `Wuber/Net/Base.lua` |
+| After this many channel sends in a row are refused with "not in that channel" (or at once when a join is refused), the channel is given up: left once, and joined again after 10 min, then 30 min, then hourly, until a channel send is accepted. | `NETK.LOST_AFTER` | 2 | `Wuber/Net/Base.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
 Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 96 limits.

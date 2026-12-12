@@ -79,7 +79,7 @@ test("hotfix keep seat (2): rider with working channel and nobody else never lea
 	T.clean(w)
 end)
 
-test("hotfix keep seat (3): refused rider keeps its one retry per session", function()
+test("hotfix keep seat (3): a silent channel is never left and joined again (2.6.5)", function()
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
 	local r = T.rider(w, TESTCHAR)
 	refuseChannel(r)
@@ -88,11 +88,11 @@ test("hotfix keep seat (3): refused rider keeps its one retry per session", func
 	ok(r.W.fallback.pingAt ~= nil, "rider pingAt is set")
 
 	w:advance(90)
-	eq(r.leftChannels, 1, "refused rider leaves once within 90 s")
-	eq(r.W.net.rejoined, true, "rejoined is true after retry")
+	eq(r.leftChannels, nil, "not left")
+	eq(r.W.net.rejoined, false, "rejoined stays false")
 
 	w:advance(600)
-	eq(r.leftChannels, 1, "refused rider never retries a second time in the session")
+	eq(r.leftChannels, nil, "not left later either")
 	T.clean(w)
 end)
 
@@ -134,7 +134,7 @@ test("hotfix keep seat (5): driver with working channel and peer hearing others 
 	T.clean(w)
 end)
 
-test("hotfix keep seat (6): combat guard blocks refused rider rejoin until combat ends", function()
+test("hotfix keep seat (6): no leave-and-join during or after a fight either (2.6.5)", function()
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
 	local r = T.rider(w, TESTCHAR)
 	refuseChannel(r)
@@ -143,7 +143,7 @@ test("hotfix keep seat (6): combat guard blocks refused rider rejoin until comba
 	ok(r.W.fallback.pingAt ~= nil, "rider pingAt is set")
 
 	w:advance(30)
-	eq(r.leftChannels, nil, "not yet rejoined before 75 s")
+	eq(r.leftChannels, nil, "not left before 75 s")
 
 	w:enterCombat(r)
 	w:advance(120)
@@ -152,7 +152,7 @@ test("hotfix keep seat (6): combat guard blocks refused rider rejoin until comba
 
 	w:leaveCombat(r)
 	w:advance(10)
-	eq(r.leftChannels, 1, "rejoins once out of combat")
-	eq(r.W.net.rejoined, true, "rejoined flag is set after leaving combat")
+	eq(r.leftChannels, nil, "out of combat neither")
+	eq(r.W.net.rejoined, false, "rejoined flag stays false")
 	T.clean(w)
 end)
