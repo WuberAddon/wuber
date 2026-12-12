@@ -500,7 +500,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 	eq(seg.value, "normal", "Window height segmented control starts on normal")
 
 	-- Click Tall out of combat -> saves beside W.db.scale and raises height to 820
-	seg.buttons[2]:Click()
+	a:clickOn(seg.buttons[2])
 	w:advance(0.1)
 	eq(W.db.winHeight, "tall", "clicking Tall saves W.db.winHeight = 'tall'")
 	eq(K.WinH(), 820, "clicking Tall out of combat raises WinH to 820")
@@ -530,7 +530,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 	eq(K.WinH(), 820, "DISPLAY_SIZE_CHANGED restores Tall 820 when room returns")
 
 	-- Switch back to Normal out of combat -> restores 600
-	seg.buttons[1]:Click()
+	a:clickOn(seg.buttons[1])
 	w:advance(0.1)
 	eq(W.db.winHeight, "normal", "clicking Normal saves W.db.winHeight = 'normal'")
 	eq(K.WinH(), 600, "clicking Normal out of combat restores 600")
@@ -540,7 +540,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 	local origToast = UI.Toast
 	UI.Toast = function(msg, kind) toasts[#toasts + 1] = tostring(msg); if origToast then return origToast(msg, kind) end end
 	w:enterCombat(a)
-	seg.buttons[2]:Click()
+	a:clickOn(seg.buttons[2])
 	w:advance(0.1)
 	eq(W.db.winHeight, "tall", "Tall choice saved even in combat")
 	eq(K.WinH(), 600, "window height does NOT change during combat (Normal -> Tall)")
@@ -551,7 +551,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 
 	-- Combat deferral branch 2: Tall -> Normal during combat defers until PLAYER_REGEN_ENABLED
 	w:enterCombat(a)
-	seg.buttons[1]:Click()
+	a:clickOn(seg.buttons[1])
 	w:advance(0.1)
 	eq(W.db.winHeight, "normal", "Normal choice saved even in combat")
 	eq(K.WinH(), 820, "window height does NOT change during combat (Tall -> Normal)")
@@ -561,7 +561,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 
 	-- Small-screen user click falls back to 600 and toasts
 	a.env.UIParent:SetSize(1280, 700)
-	seg.buttons[2]:Click()
+	a:clickOn(seg.buttons[2])
 	w:advance(0.1)
 	eq(W.db.winHeight, "tall", "Tall saved even when screen is currently too small")
 	eq(K.WinH(), 600, "clicking Tall on small screen stays at 600")
