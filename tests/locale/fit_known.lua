@@ -52,8 +52,6 @@ return {
 			["sheet_places/folded | Sheets.lua:119(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Оставьте пусты�~')",
 			["simple_sheet/folded | Sheets.lua:119(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Оставьте пусты�~')",
 			["wizard_summoner/folded | Wizard.lua:534(Tokens.lua) sub | cut"] = "cut: cut short (\"...\") ('главный призыв�~')",
-			["blocked_full/folded | Screens.lua:234(Tokens.lua) why | under"] = "under: partly under Messages.lua:649(Widgets.lua) btn \"Разблокиро~\" (38 x 19) ('you left without paying last~')",
-			["blocked_full/folded | Messages.lua:649(Tokens.lua) label | overlap"] = "overlap: overlaps Screens.lua:234(Tokens.lua) why \"you left without paying last~\" (18 x 12) ('Разблокировать')",
 			["inflight/folded | Home.lua:404(Tokens.lua) label | clipped"] = "clipped: cut by its view Home.lua:895 Frame (bottom by 8) ('Закрепить 50s')",
 		},
 		koKR = {
