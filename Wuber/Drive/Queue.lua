@@ -160,12 +160,8 @@ function DR.CleanName(name)
 	return name
 end
 
--- (v2.4, the sender's GUID, chat event argument 12) kept in memory beside the name on a rider or lead record
--- (c.guid; never saved, shown or sent), so the same person under another spelling of the name ("Dan",
--- "Dan Smith", a realm tail) is found by GUID first and by the name key after. A secret or missing GUID
--- is ignored: then only the name key matches, as before.
-local hearing -- the GUID of the chat line being handled, if it carried a real one
-local hearingKey -- and the name key of that line's sender: only a record made for the sender takes the GUID
+-- (v2.4) sender GUID (chat arg 12) kept in memory on c.guid (never saved, shown or sent) so another spelling matches GUID first.
+local hearing, hearingKey
 
 local function realGuid(v)
 	v = str(v)
@@ -180,13 +176,21 @@ function DR.KeyOfGuid(guid)
 	return nil
 end
 
--- The key (and the name to use on) of the sender of the line being handled. When the GUID finds a record made under
--- another spelling, the record keeps its key AND its name: the rest of this file makes a record's key from its name
--- (create), so the two must stay one spelling. The group roster refreshes the name later (DR.SyncRoster).
+-- Key and name of the sender: a GUID hit keeps the record's existing key and name spelling until DR.SyncRoster refreshes it.
 local function heardKey(sender)
 	local k = hearing and DR.KeyOfGuid(hearing)
 	if k then return k, DR.customers[k].name or sender end
 	return W.Key(sender), sender
+end
+
+DR.leftEarly = DR.leftEarly or {}
+DR.LEFT_EARLY_KEEP = 1800
+local function leftEarly(k)
+	local e = k and DR.leftEarly and DR.leftEarly[k]
+	if not e then return false end
+	if GetTime() - (e.at or 0) <= DR.LEFT_EARLY_KEEP then return true end
+	DR.leftEarly[k] = nil
+	return false
 end
 
 local function create(name, state, source)
@@ -201,7 +205,7 @@ local function create(name, state, source)
 	}
 	c.price = rideFare(c)
 	DR.customers[k] = c
-	if DR.leftEarly then DR.leftEarly[k] = nil end -- (left before the summon) back as a rider: the old row goes
+	if state ~= "lead" and DR.leftEarly then DR.leftEarly[k] = nil end -- back as a rider: the old row goes
 	W.Fire("DRIVE_STATE", c, nil)
 	DR.Changed()
 	return c
@@ -213,6 +217,7 @@ function DR.SetState(c, state)
 	local was = c.state
 	c.state = state
 	c.at = GetTime()
+	if state ~= "lead" and c.key and DR.leftEarly then DR.leftEarly[c.key] = nil end
 	-- the driver at work: summoning, waiting, landing or finishing a ride is the driver's doing (AU24-01)
 	if state == "summoning" or state == "waiting" or state == "arrived" or state == "paid" or state == "done" then
 		DR.driverActAt = c.at
@@ -445,9 +450,8 @@ function DR.Request(name, source, msg)
 	if c then
 		if c.state ~= "lead" and c.state ~= "done" then return c end -- already being served
 	end
-	-- "Don't serve again until" (Drive.Book, the driver's own): listed so the driver can decide by hand, never
-	-- queued for an invite by a whisper, the app or public chat
-	if source ~= "manual" and DR.ServeHold and DR.ServeHold(k) then
+	-- "Don't serve again until" (Drive.Book) or left early within 30m: listed as a lead so the driver decides by hand
+	if source ~= "manual" and ((DR.ServeHold and DR.ServeHold(k)) or leftEarly(k)) then
 		if c then
 			c.msg = msg or c.msg
 			resetRide(c)
@@ -458,10 +462,7 @@ function DR.Request(name, source, msg)
 		DR.Changed()
 		return nil
 	end
-	-- (BRIEF18 00:53, the author: "do you do UC summ?" while serving Orgrimmar was invited) words naming
-	-- only a place we don't serve, or ours and another without saying which, are no request for us:
-	-- a lead the driver decides on, never invited by itself. Several stations: DR.Route decides.
-	-- A name the driver adds (or a lead clicked) is the driver's choice: kept, and said.
+	-- (BRIEF18 00:53) words naming only a place we don't serve (or ours and another without "to") wait as a lead; manual keeps them.
 	local want, place = askedFor(msg)
 	-- (accept lower price) a deal holds only for the place it was made for: asking for another place is the normal price
 	if c and c.agreed and place and c.agreedFor and not samePlace(place, c.agreedFor) then dropDeal(c) end
@@ -583,16 +584,12 @@ local function onWhisper(text, sender)
 	end
 	local kind = DR.Classify(text)
 	if kind == "request" then
-		-- (20 Nov hotfix, the author) a whisper naming another place ("do you do UC summ?" while you serve
-		-- Orgrimmar) is not a request for you: it waits as a lead for you to decide; nobody is invited
-		-- one naming a place we don't serve becomes a lead in DR.Request
+		-- a whisper naming a place we don't serve becomes a lead in DR.Request
 		if DR.WuberLine(text) then
 			DR.Request(sender, "whisper", text)
 			return
 		end
-		-- (whisper price rules) a whisper that names a price follows the same rules as a public line: under my price
-		-- (skip switch on) or under my lowest price (switch off) nothing is sent and nothing is kept; at or above the
-		-- lowest and under my price the ride is at their price (dealNow)
+		-- whisper naming a price: skipped below our floor, or taken at their price (dealNow) when allowed
 		local verdict, why = "lead", nil
 		if DR.Careful then verdict, why = DR.Careful(text, "whisper", sender) end
 		if DR.OfferDeal and not (why and tostring(why):find("^seller")) then
@@ -914,7 +911,7 @@ end
 -- Next queued rider who would be invited when there is room (shared with Drive.Plan step 3).
 function DR.NextWaiting()
 	for _, c in ipairs(DR.Sorted()) do
-		if c.state == "queued" and DR.PlaceOK(c) and askOK(c) and not (c.source ~= "manual" and DR.ServeHold and DR.ServeHold(c.key)) then return c end
+		if c.state == "queued" and DR.PlaceOK(c) and askOK(c) and not (c.source ~= "manual" and ((DR.ServeHold and DR.ServeHold(c.key)) or leftEarly(c.key))) then return c end
 	end
 end
 
@@ -929,10 +926,7 @@ function DR.PumpInvites()
 	inviteOne(pick, now, converts)
 end
 
--- (left before the summon) riders who left or declined the invite before the summon, unpaid: [key] = { key, name,
--- at, why }, memory only; a Block row for DR.LEFT_EARLY_KEEP s (Drive.Ready DR.LeftEarlyList). Nothing is sent to them.
-DR.leftEarly = DR.leftEarly or {}
-DR.LEFT_EARLY_KEEP = 1800
+-- (left before the summon) unpaid riders who left or declined before the summon: [key] = { key, name, at, why }, memory only (30m).
 local EARLY = { invited = true, joined = true, summoning = true }
 
 local function noteLeftEarly(c, why)
@@ -1583,8 +1577,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 			local made = DR.Request(a, "relay")
 			DR.relayStation = nil
 			if type(made) == "table" then
-				lockPrice(made, fare)
-				crewDeal(made, fare)
+				lockPrice(made, fare); crewDeal(made, fare)
 				if isPort then made.portalAsk = c3 else made.portalAsk = nil end
 				if isPub then made.offer, made.relayFrom = true, "public" else made.relayFrom = "whisper" end
 				W.Fire("DRIVE_REQUEST", made)
