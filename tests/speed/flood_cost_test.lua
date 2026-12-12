@@ -10,7 +10,9 @@
 --      once a second, the driver's whole beacon was built again for every asker still owed an answer, and the small
 --      driver bar counted the askers against the driver's lists four times a second: 9,000,000 instructions more a
 --      second and 29 MB of garbage a second; 90,000 and 25 KB now.
---   2. HEARING a whisper stays cheap: 525,000 instructions and 1.7 MB of garbage a whisper before, 55,000 and 31 KB now.
+--   2. HEARING a whisper stays cheap: 525,000 instructions and 1.7 MB of garbage a whisper before, 47,000 and 27 KB now;
+--      and no second of the minute in which all 300 whisper costs more than a few quiet ones (11,000,000 instructions in
+--      the dearest second before, 1,050,000 now: a round of her own questions built her beacon once for every driver she knows).
 --   3. Her memory: what 300 askers leave behind in her tables and in her saved variables, and that it goes again.
 --   4. The short cuts give the answers the long way gave.
 -- The budgets are about twice today's figures: room for honest growth, none for the old cost to come back. The KB
@@ -129,7 +131,7 @@ test("speed: 300 players who whispered a driver in the last minutes add under 20
 	T.clean(w)
 end)
 
-test("speed: hearing a whisper costs a driver under 110,000 instructions and 120 KB", function()
+test("speed: hearing a whisper costs a driver under 100,000 instructions and 120 KB, and no second over 3,000,000", function()
 	local w, d, who = openDriver()
 	local quiet = measure(w, d, 30)
 	local heard
@@ -143,7 +145,8 @@ test("speed: hearing a whisper costs a driver under 110,000 instructions and 120
 		heard, f.seconds, each, kbEach, ev and ev.instr / heard or 0, ev and ev.kb / heard or 0, f.perSec.peak))
 	ok(heard >= ASKERS * 2, "the askers sent their questions, prices and names (" .. heard .. ")")
 	if DEEP then T.clean(w) return end
-	ok(each < 110000, string.format("a whisper costs %.0f instructions (budget 110,000)", each))
+	ok(each < 100000, string.format("a whisper costs %.0f instructions (budget 100,000)", each))
+	ok(f.perSec.peak < 3000000, string.format("the dearest second cost %.0f instructions (budget 3,000,000)", f.perSec.peak))
 	ok(kbEach < 120, string.format("a whisper allocates %.2f KB (budget 120)", kbEach))
 	T.clean(w)
 end)
