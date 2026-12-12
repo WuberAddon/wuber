@@ -3353,6 +3353,55 @@ screen({ id = "shift_goal_reached", side = "driver",
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/improve_screens.lua: /wuber improve copy sheet (improve_sheet)
+---------------------------------------------------------------------------
+
+do
+	local savedOops, hadOops
+	local function closeImprove(w)
+		local B = type(w) == "table" and type(w.UI) == "table" and w.UI.Bug
+		if type(B) == "table" and type(B.CloseImprove) == "function" then pcall(B.CloseImprove, true) end
+		local drive = type(w) == "table" and type(w.db) == "table" and w.db.drive or nil
+		if hadOops ~= nil and type(drive) == "table" then
+			if hadOops then drive.oops = savedOops else drive.oops = nil end
+		end
+		hadOops, savedOops = nil, nil
+	end
+	screen({ id = "improve_sheet", side = "settings", unfold = true,
+		title = "Requests Wuber was unsure about copy sheet over Help",
+		need = gate("UI.Bug.OpenImprove and the tour's help_bug", function(W)
+			return type(W.UI) == "table" and type(W.UI.Bug) == "table" and type(W.UI.Bug.OpenImprove) == "function" and haveTour("help_bug")
+		end),
+		run = function(w)
+			local r = runOf("help_bug")(w)
+			if r ~= true then return r end
+			local drive = type(w.db) == "table" and w.db.drive or nil
+			if type(drive) == "table" then
+				hadOops = drive.oops ~= nil
+				savedOops = drive.oops
+				drive.oops = {
+					players = {},
+					lines = {},
+					log = {},
+					unsure = {
+						["any lock in kargath? need a lift"] = 1,
+						["hey <name> got shards for booty bay?"] = 2,
+						["lf summon tanaris will tip well"] = 3,
+					},
+				}
+			end
+			undo(closeImprove)
+			w.UI.Bug.OpenImprove()
+			return true
+		end,
+		hide = function()
+			closeImprove(L.W())
+			local b = tourScreen("help_bug")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

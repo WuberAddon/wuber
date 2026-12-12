@@ -2856,4 +2856,24 @@ return {
 	{ id = "Blocked (1) <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Earnings <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Customers <Button> @Build.lua", screen = "wishes_closed_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Bug.lua <Frame> @Bug.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Bug.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Frame> @Bug.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <EditBox> @Bug.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Select all <Button> @Bug.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "curseforge.com/wow/addons/wuber <Frame> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "curseforge.com/wow/addons/wuber <EditBox> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Show a tip <Button> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Report a bug <Button> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Send feedback <Button> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

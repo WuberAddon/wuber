@@ -4282,6 +4282,12 @@ L["Portal clickers get their click count, end-of-shift summary card, clicker req
 -- L["Tonight's goal"] = "Tonight's goal"
 -- L["Tonight: %s"] = "Tonight: %s"
 -- L["Tonight: off"] = "Tonight: off"
+-- UI/Bug.lua & UI/Commands.lua (2.6.5 step 09b: /wuber improve; translated in 09t)
+-- L["Cleared the unsure-requests list."] = "Cleared the unsure-requests list."
+-- L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."] = "Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."
+-- L["No unsure requests recorded yet."] = "No unsure requests recorded yet."
+-- L["Requests Wuber was unsure about"] = "Requests Wuber was unsure about"
+-- L["Type /wuber improve clear to empty this list."] = "Type /wuber improve clear to empty this list."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"
