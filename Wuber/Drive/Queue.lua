@@ -217,7 +217,7 @@ function DR.SetState(c, state)
 	local was = c.state
 	c.state = state
 	c.at = GetTime()
-	if state ~= "lead" and DR.leftEarly then DR.leftEarly[c.key] = nil end
+	if state ~= "lead" and c.key and DR.leftEarly then DR.leftEarly[c.key] = nil end
 	-- the driver at work: summoning, waiting, landing or finishing a ride is the driver's doing (AU24-01)
 	if state == "summoning" or state == "waiting" or state == "arrived" or state == "paid" or state == "done" then
 		DR.driverActAt = c.at
