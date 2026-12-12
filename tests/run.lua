@@ -2277,6 +2277,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/rings_265_ring64_test", -- rings: 2.6.5 ring limit 64, a second opinion judged on what the second driver can know
 	"net/driver_outbox_265_test", -- 2.6.5: a busy driver's outbox (answers first, Ks last, flight prices not re-offered, drops counted by kind)
 	"net/channel_recover_265_test", -- 2.6.5: sends refused with "not in that channel" -> leave and join again, with a back-off
+	"net/channel_refused_265_test", -- 2.6.5: a channel the game refuses on every join is given up (and tried later), not fought
 	"net/bounce_265_test", -- 2.6.5: a bounced name is left alone (longer each time); a whisper-heard driver is asked once before her row lapses
 	"net/rings_265_packed_test", "net/rings_265_codes_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)

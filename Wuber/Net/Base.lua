@@ -986,7 +986,7 @@ function W.CheckChannel(tryJoin)
 			or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
 		if join then pcall(join, W.CHANNEL) end
 		W.After(3, function()
-			if fix.busy then return end -- (a repair runs: its own join is checked instead)
+			if fix.busy or bar.on then return end -- (a repair runs: its own join is checked instead; a refused channel is no failed join)
 			if W.CheckChannel(false) then
 				W.net.joinFails = 0
 				return
