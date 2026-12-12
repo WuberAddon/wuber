@@ -49,7 +49,12 @@ end
 local function remember(id, key)
 	if not id or finished[id] then return end
 	finished[id] = key or true
-	if type(key) == "string" then fb.booked[key] = now() end
+	if type(key) == "string" then
+		fb.booked[key] = now()
+		-- (Net.Beacons askerBooked: a question the rider asks after this is answered)
+		fb.ended = fb.ended or {}
+		fb.ended[key] = fb.booked[key]
+	end
 	finishedOrder[#finishedOrder + 1] = id
 	if #finishedOrder > 40 then finished[table.remove(finishedOrder, 1)] = nil end
 	if W.db then
