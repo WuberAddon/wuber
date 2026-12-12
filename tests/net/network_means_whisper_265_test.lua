@@ -94,10 +94,10 @@ test("network means whisper 265: a rider whose channel is given up is not told t
 	UI.Toast = function(msg, ...) toasts[#toasts + 1] = tostring(msg); return realToast(msg, ...) end
 	local label = r:findText("^Ping drivers$", true)[1]
 	local pill = label and label:GetParent()
-	local onClick = pill and pill:GetScript("OnClick")
+	local onClick = pill and pill:GetScript("OnClick") -- direct-click: the button sits in the closed More menu; only its answer is checked here
 	ok(onClick ~= nil, "the Ping drivers button is there")
 	pill.inactive = nil
-	onClick(pill) -- direct-click: the button sits in the closed More menu; only its answer is checked here
+	onClick(pill)
 	check(#toasts > 0, "the Ping drivers button answers")
 	UI.Toast = realToast
 	for _, m in ipairs(toasts) do check(m ~= "Can't reach the network right now", "the Ping drivers button does not say it can't reach the network") end
