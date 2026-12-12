@@ -362,3 +362,75 @@ test("improve list: /wuber improve opens copy box (empty and populated, read-onl
 
 	T.clean(w)
 end)
+
+test("improve list: UnsureLog and ImproveReport build the name-scrubber context once per call (no O(N) rebuilds or double-scrubbing)", function()
+	local w, d, DR = openOrgDriver()
+	local W, Bug = d.W, d.W.UI.Bug
+
+	-- Populate a large driver/customer history (50 drivers + 50 customers with realistic letter-only names)
+	local now = d.env.GetTime()
+	for i = 1, 50 do
+		local tag = string.char(65 + math.floor((i - 1) / 26)) .. string.char(97 + ((i - 1) % 26))
+		local drvName = "Warlock" .. tag
+		local custName = "Traveler" .. tag
+		W.drivers[drvName:lower()] = { key = drvName:lower(), name = drvName, dest = "Orgrimmar", state = "open", price = 5000, heard = now }
+		DR.customers[custName:lower()] = { key = custName:lower(), name = custName, state = "queued", at = now, order = i }
+	end
+
+	-- First line mentions "zara" before Zara is known in any table; plus 199 other unsure lines (full 200 cap)
+	w:chatFrom("Traveler", "wtb summon to orgrimmar, ask zara soon?", "CHANNEL", "Trade")
+	w:advance(0.01)
+	for i = 2, 200 do
+		w:chatFrom("Traveler", "wtb summon to orgrimmar, bag " .. i .. " full?", "CHANNEL", "Trade")
+		w:advance(0.01)
+	end
+	eq(#DR.UnsureLog(), 200, "200 unsure lines stored")
+	-- Now Zara Quinn joins DR.customers so retroactive scrubbing on read must mask "zara" -> "<name>"
+	DR.customers["zara quinn"] = { key = "zara quinn", name = "Zara Quinn", state = "done" }
+
+	local origMe = W.Me
+	local meCalls = 0
+	W.Me = function(...)
+		meCalls = meCalls + 1
+		return origMe(...)
+	end
+
+	-- 1. Full 200-line ImproveReport builds the scrubber context once total (not 200 in UnsureLog + 200 in ImproveReport)
+	local report = Bug.ImproveReport()
+	eq(meCalls, 1, "ImproveReport on 200 lines builds scrubber context once")
+	ok(has(report, "wtb summon to orgrimmar, ask <name> soon?"), "retroactive customer name scrubbed in single pass")
+	ok(not has(report:lower(), "zara"), "no unscrubbed retroactive customer name in report")
+	ok(has(report, "wtb summon to orgrimmar, bag 200 full?"), "all 200 lines included in report")
+
+	-- 2. Direct MakeNameScrubber reuses one context across a batch of lines
+	ok(type(Bug.MakeNameScrubber) == "function", "UI.Bug.MakeNameScrubber exists")
+	meCalls = 0
+	local scrub = Bug.MakeNameScrubber("ExtraPerson-Forever", { ["SeenSender"] = true })
+	eq(meCalls, 1, "MakeNameScrubber builds context once")
+	eq(scrub("hi ExtraPerson and SeenSender and TravelerAl and Zed-Moonrunner"), "hi <name> and <name> and <name> and <name>",
+		"reusable scrubber masks extra, extraSet, customer, and Name-Realm")
+	eq(scrub("plain words stay plain"), "plain words stay plain", "non-name words untouched")
+	eq(meCalls, 1, "calling reusable scrubber does not rebuild context")
+
+	-- 3. Empty list builds zero scrubber contexts (both sides tested)
+	DR.ClearUnsure()
+	meCalls = 0
+	local emptyReport = Bug.ImproveReport()
+	eq(meCalls, 0, "empty ImproveReport builds zero scrubber contexts")
+	ok(has(emptyReport, "No unsure requests recorded yet."), "empty state shown")
+
+	-- 4. Fallback: if UnsureLog is stubbed without the already-scrubbed flag, ImproveReport still batch-scrubs once
+	local origUnsureLog = DR.UnsureLog
+	DR.UnsureLog = function()
+		return { "hey Anita Lift summon?", "ask TravelerAl for shards?" }
+	end
+	meCalls = 0
+	local fallbackReport = Bug.ImproveReport()
+	eq(meCalls, 1, "unflagged UnsureLog fallback builds one batch scrubber")
+	ok(has(fallbackReport, "hey <name> summon?") and has(fallbackReport, "ask <name> for shards?"),
+		"unflagged UnsureLog fallback scrubs all names")
+	DR.UnsureLog = origUnsureLog
+
+	W.Me = origMe
+	T.clean(w)
+end)

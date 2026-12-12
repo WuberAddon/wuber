@@ -18,6 +18,18 @@ function X.install(L, W)
 		end
 		hadOops, savedOops = nil, nil
 	end
+	local function closeImprove(w)
+		local B = type(w) == "table" and type(w.UI) == "table" and w.UI.Bug
+		if type(B) == "table" and type(B.CloseImprove) == "function" then pcall(B.CloseImprove, true) end
+		restoreOops(w)
+	end
+	if type(L.PhotoReset) == "function" then
+		local prevReset = L.PhotoReset
+		L.PhotoReset = function(w, ...)
+			closeImprove(w)
+			return prevReset(w, ...)
+		end
+	end
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
 		id = "improve_sheet",
 		side = base.side,

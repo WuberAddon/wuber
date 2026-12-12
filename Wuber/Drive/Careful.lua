@@ -4,7 +4,7 @@
 --   DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 -- Internals: IsWhisperIf
 -- Uses: Drive.Places
--- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time), UI.Bug (UI.Bug.ScrubNames at run time)
+-- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time), UI.Bug (UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames at run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/careful_test.lua
@@ -493,19 +493,27 @@ function DR.UnsureLog()
 	local out, rows, seen = {}, {}, {}
 	local o = oopsDB(false)
 	local map = o and type(o.unsure) == "table" and o.unsure or nil
-	if not map then return out end
+	if not map then return out, true end
 	for k, v in pairs(map) do
 		if type(k) == "string" and k ~= "" then rows[#rows + 1] = { text = k, at = tonumber(v) or 0 } end
 	end
+	if #rows == 0 then return out, true end
 	table.sort(rows, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.text < b.text end)
 	local bug = type(W.UI) == "table" and W.UI.Bug or nil
-	local scrub = type(bug) == "table" and type(bug.ScrubNames) == "function" and bug.ScrubNames or nil
+	local scrub = nil
+	if type(bug) == "table" then
+		if type(bug.MakeNameScrubber) == "function" then
+			scrub = bug.MakeNameScrubber(nil, unsureSeen)
+		elseif type(bug.ScrubNames) == "function" then
+			scrub = function(s) return bug.ScrubNames(s, nil, unsureSeen) end
+		end
+	end
 	for _, r in ipairs(rows) do
-		local line = scrub and cleanUnsureLine(scrub(r.text, nil, unsureSeen)) or r.text
+		local line = scrub and cleanUnsureLine(scrub(r.text)) or r.text
 		local low = line:lower()
 		if line ~= "" and not seen[low] then seen[low] = true out[#out + 1] = line end
 	end
-	return out
+	return out, scrub ~= nil
 end
 
 function DR.ClearUnsure()

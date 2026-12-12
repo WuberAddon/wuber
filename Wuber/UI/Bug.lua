@@ -4,7 +4,7 @@
 --   report in a copy box (version, game build, UI scale, folded, role, class and level, open or closed, the last 10 errors
 --   and the last 20 events, the settings that differ from their defaults, and the other loaded addons) and a box for what happened. Other players' names become "player 1",
 --   "player 2"; nothing from chat; the report is cut to a cap (CAP) in a fixed order (CUT_ORDER) and ends with a line saying what was cut; nothing is ever sent: the player copies it to CurseForge.
--- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.ScrubNames, UI.Bug.ImproveReport, UI.Bug.OpenImprove, UI.Bug.CloseImprove, UI.Bug.ImproveShown, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
+-- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames, UI.Bug.ImproveReport, UI.Bug.OpenImprove, UI.Bug.CloseImprove, UI.Bug.ImproveShown, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
 -- Internals: names, anonymise, ago, line, shownName, charCount, assemble, build, frame
 -- Uses: UI.Kit
 -- Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Careful (DR.OopsLog, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
@@ -127,8 +127,9 @@ local function variants(list, me)
 	local function put(text, id)
 		local low = text:lower()
 		if #low < 2 or seen[low] then return end
-		seen[low] = true
-		out[#out + 1] = { low = low, id = id, short = #low <= 2 }
+		local entry = { low = low, id = id, short = #low <= 2 }
+		seen[low] = entry
+		out[#out + 1] = entry
 	end
 	local function forms(v, id)
 		put(v, id)
@@ -140,11 +141,12 @@ local function variants(list, me)
 	if me then forms(me, "me") end
 	for _, v in ipairs(list) do
 		local id = canon(v)
-		local first = canon(v):match("^(%S+)")
+		local first = id:match("^(%S+)")
 		-- "Anita" and "Anita Lift" are one person: the full name's id wins
 		forms(v, id)
 		if first and first ~= id then
-			for _, x in ipairs(out) do if x.low == first and x.id ~= "me" then x.id = id end end
+			local x = seen[first]
+			if x and x.id ~= "me" then x.id = id end
 		end
 	end
 	-- the longest first, so "Anita Lift" is taken before "Anita"
@@ -223,10 +225,8 @@ local function anonymiseRealms(text, ctx)
 	end))
 end
 
--- Replaces every known player or character name (and any Name-Realm token) with "<name>".
-function Bug.ScrubNames(text, extra, extraSet)
-	text = tostring(text or "")
-	if text == "" then return "" end
+-- Builds a reusable scrubber function(text) -> scrubbedText (building the name map once per batch).
+function Bug.MakeNameScrubber(extra, extraSet)
 	local list, seen = names(), {}
 	for _, v in ipairs(list) do seen[v] = true end
 	local function addExtra(raw)
@@ -254,7 +254,18 @@ function Bug.ScrubNames(text, extra, extraSet)
 	end
 	local me = type(W.Me) == "function" and call(W.Me) or nil
 	local ctx = { vars = variants(list, plain(me)), ids = {}, n = 0, mask = "<name>" }
-	return anonymiseRealms(anonymise(text, ctx), ctx)
+	return function(text)
+		text = tostring(text or "")
+		if text == "" then return "" end
+		return anonymiseRealms(anonymise(text, ctx), ctx)
+	end
+end
+
+-- Replaces every known player or character name (and any Name-Realm token) with "<name>".
+function Bug.ScrubNames(text, extra, extraSet)
+	text = tostring(text or "")
+	if text == "" then return "" end
+	return Bug.MakeNameScrubber(extra, extraSet)(text)
 end
 
 ---------------------------------------------------------------------------
@@ -278,13 +289,17 @@ end
 
 function Bug.ImproveReport()
 	local DR = W.Drive
-	local list = type(DR) == "table" and type(DR.UnsureLog) == "function" and call(DR.UnsureLog) or {}
+	local list, scrubbed
+	if type(DR) == "table" and type(DR.UnsureLog) == "function" then
+		list, scrubbed = call(DR.UnsureLog)
+	end
 	local out = { IMPROVE.rowTitle, IMPROVE.rowHow, IMPROVE.rowClear, "" }
 	if type(list) ~= "table" or #list == 0 then
 		out[#out + 1] = IMPROVE.rowEmpty
 	else
+		local scrub = not scrubbed and Bug.MakeNameScrubber() or nil
 		for _, s in ipairs(list) do
-			local clean = line(Bug.ScrubNames(s))
+			local clean = line(scrub and scrub(s) or s)
 			if clean ~= "" then out[#out + 1] = clean end
 		end
 	end
