@@ -167,7 +167,8 @@ function RL.release(repo, tag)
 	local dir = tmp .. "/wuber-release-" .. tag:gsub("[^%w%.%-]", "_") .. "-" .. rev:sub(1, 10)
 	local mark = dir .. "/complete"
 	if not exists(mark) then
-		sh('mkdir -p "' .. dir .. '"')
+		-- (Windows' own mkdir takes no -p and makes the folders on the way by itself)
+		if package.config:sub(1, 1) == "\\" then sh('mkdir "' .. dir:gsub("/", "\\") .. '"') else sh('mkdir -p "' .. dir .. '"') end
 		if not exists(dir .. "/Wuber/Wuber.toc") or not exists(mark) then
 			sh('git -C "' .. repo .. '" archive ' .. rev .. ' Wuber/Wuber.toc Wuber/Core Wuber/Net | tar -x -C "' .. dir .. '"')
 		end
