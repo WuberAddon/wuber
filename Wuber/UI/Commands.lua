@@ -119,7 +119,7 @@ local function drive(arg)
 		say(W.L["Driver mode isn't loaded, so riders can't see you yet."])
 	elseif on then
 		say(W.Lf("You're online as a driver at %s.", W.Money(c.price)))
-		if not W.OnNetwork() then say(W.L["You're not on the Wuber network yet, so riders can't see you unless your community is joined."]) end
+		if not W.Mod("UI.Kit").onNetwork() then say(W.L["You're not on the Wuber network yet, so riders can't see you unless your community is joined."]) end
 	else
 		say(W.L["You're offline."])
 	end
@@ -199,7 +199,8 @@ local function ping()
 	if sent then
 		say(W.L["Drivers have been asked to check in."])
 	elseif why == "offline" then
-		say(W.L["You're not on the Wuber network yet."])
+		-- (a channel given up still reaches drivers by whisper: nobody known to ask is not "off the network")
+		W.Print(W.Mod("UI.Kit").onNetwork() and W.L["Can't ping right now"] or W.L["You're not on the Wuber network yet."])
 	else
 		say(W.Lf("Wait %s s before asking again.", tostring(why)))
 	end

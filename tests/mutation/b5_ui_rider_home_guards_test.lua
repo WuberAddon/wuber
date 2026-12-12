@@ -248,10 +248,13 @@ test("mutation b5 ui rider home: Ping drivers button handles SendChannel fallbac
 	eq(sent[1], "Q", "SendChannel('Q') called when W.Ping is absent")
 	ok(toasts[#toasts].msg:find("Asked every driver", 1, true) ~= nil, "fallback ping treated as ok")
 
-	-- Offline
+	-- Offline (2.6.5: only a client that truly can't whisper, out of the channel and unable to send addon messages)
+	local realOn, realCant = W.OnNetwork, W.net.cantSend
+	W.OnNetwork, W.net.cantSend = function() return false end, true
 	W.Ping = function() return false, "offline" end
 	c:clickOn(s.empty.ping)
 	ok(toasts[#toasts].msg:find("Can't reach the network", 1, true) ~= nil, "offline toast shown")
+	W.OnNetwork, W.net.cantSend = realOn, realCant
 
 	-- Cooldown number
 	UI.state.pingAt = nil

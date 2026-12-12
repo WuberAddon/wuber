@@ -1233,6 +1233,7 @@ test("channel limit: the rider says so once and shows network unavailable", func
 	for _, l in ipairs(r.chatLines) do if l:find("Couldn't join") or l:find("network") then n = n + 1 end end
 	eq(n, 1, "said once (" .. list(r.chatLines, " / ") .. ")")
 	if HAVE_UI then
+		r.W.net.cantSend = true -- (2.6.5: off the channel alone can still whisper; the line is for a client that can't either)
 		r.W.UI.Show("home")
 		w:advance(1)
 		ok(#r:findText("[Nn]etwork") > 0, "network unavailable shown (" .. list(r:visibleTexts()) .. ")")
@@ -2278,6 +2279,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/driver_outbox_265_test", -- 2.6.5: a busy driver's outbox (answers first, Ks last, flight prices not re-offered, drops counted by kind)
 	"net/channel_recover_265_test", -- 2.6.5: sends refused with "not in that channel" -> leave and join again, with a back-off
 	"net/channel_refused_265_test", -- 2.6.5: a channel the game refuses on every join is given up (and tried later), not fought
+	"net/network_means_whisper_265_test", -- 2.6.5: a given-up channel is still "on the network" on screen (whispers work)
 	"net/bounce_265_test", -- 2.6.5: a bounced name is left alone (longer each time); a whisper-heard driver is asked once before her row lapses
 	"net/rings_265_packed_test", "net/rings_265_codes_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
