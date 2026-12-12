@@ -378,3 +378,30 @@ test("wishes closed crews: per-place cap and 3-per-hour cap are saved with time 
 	eq(capAfter2[1].text, "2 riders want Ratchet", "Ratchet note fires")
 	T.clean(w)
 end)
+
+test("wishes closed crews: pooled toast frame keeps its dynamic tooltip for later toasts", function()
+	local w, d, captured = makeWorld()
+	pinWish(w, R1, "Gadgetzan")
+	pinWish(w, R2, "Gadgetzan")
+	w:advance(1)
+	eq(#captured, 1, "wish toast shown")
+	local t1 = captured[1].frame
+	local S = T.H.state
+	S[t1].scripts.OnEnter(t1)
+	local card = d.env.WuberTip
+	ok(card and card:IsShown(), "tip card shows on wish toast")
+	eq(card.lines[1].words, "Click to open your driver console.", "wish toast tip opens driver console")
+	S[t1].scripts.OnLeave(t1)
+
+	-- Let t1 expire and fade out so it returns to UI.Toasts's toastPool
+	w:advance(5)
+
+	-- Show a favourite-driver toast that reuses the pooled frame
+	local t2 = d.W.UI.Toast("Mia is online", "favonline", function() end)
+	eq(t2, t1, "pooled toast frame reused")
+	S[t2].scripts.OnEnter(t2)
+	ok(card and card:IsShown(), "tip card shows on reused toast")
+	eq(card.lines[1].words, "Click to see this driver and book a ride.", "reused pooled toast keeps its own dynamic tooltip")
+	S[t2].scripts.OnLeave(t2)
+	T.clean(w)
+end)

@@ -503,7 +503,7 @@ local function maybeCrewWishToast()
 	local text = W.Plural(pick.riders, "%d rider wants %s", "%d riders want %s", W.PlaceLabel(pick.place))
 	local shown = UI.Toast(text, "ask", showDriveConsole, nil, { label = W.L["Open my shift"], tip = W.L["Start taking riders: Wuber shows you on riders' maps, answers whispers and invites people who ask."], fn = openFromWishToast })
 	if not shown then return false end
-	if type(shown) == "table" then T.Tip(shown, "Wuber", W.L["Click to open Wuber."]) end
+	if type(shown) == "table" then shown.tip = W.L["Click to open your driver console."] end
 	keptAt[#keptAt + 1] = t
 	keptByPlace[pick.place:lower()] = t
 	d.wishToast = { at = keptAt, byPlace = keptByPlace }

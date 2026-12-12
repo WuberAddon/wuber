@@ -33,6 +33,7 @@ function X.install(L, W)
 				{ label = w.L["Open my shift"], fn = function() end })
 			w.UI.Toast = sunk
 			if type(t) ~= "table" then return "the closed-crew wish toast did not show" end
+			t.tip = w.L["Click to open your driver console."]
 			up[#up + 1] = t
 			return true
 		end,
