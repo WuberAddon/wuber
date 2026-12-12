@@ -67,7 +67,7 @@ NETK.GOSSIP_SEEN = 4       -- ... at most this many
 NETK.UNCONFIRMED_MAX = 60  -- names to confirm (150 on a founder's client: the hub)
 NETK.UNCONFIRMED_FOUNDER = 150
 NETK.UNCONFIRMED_TRIES = 2 -- Qs to an unconfirmed name before it is dropped (and ignored 30 min)
-NETK.K_SEEN_FRESH = 10     -- a known driver a whispered K saw this many minutes ago or less (or names with no age) is asked at once
+NETK.K_SEEN_FRESH = 10     -- a known driver not answering us, whom a whispered K saw this many minutes ago or less (or no age), is asked at once
 
 fb.unconfirmed = {} -- key -> { key, name, at, from, tries }
 fb.rejected = {}    -- key -> when an unconfirmed name was dropped (not taken again for 30 min)
@@ -907,10 +907,13 @@ local function heardGossip(key, f, allowSelf, source)
 		local name = goodName(raw)
 		local k = name and W.Key(name)
 		local rej = k and fb.rejected[k]
-		-- 2.6.5: a driver we know, named in a whispered K as seen lately (no age: a 2.6.3/2.6.4 K), is asked at once, a founder
-		-- too (the 12 Dec steps: a rider with no channel ignored seven lists naming its last driver, a founder on the 5-minute
-		-- back-off). The confirm round asks her, Q_GAP apart; only her own D lists her.
+		-- 2.6.5: a driver we know whose last Q from us went unanswered (the rounds leave her alone for 5 min), named in a
+		-- whispered K as seen lately (no age: a 2.6.3/2.6.4 K), is asked at once, a founder too (the 12 Dec steps: a rider with
+		-- no channel ignored seven lists naming its last driver, a founder on that back-off). The confirm round asks her,
+		-- Q_GAP apart; only her own D lists her. One never asked, or answered, is the rounds' business as before.
+		local q, a = k and fb.qAt[k], k and fb.answeredAt[k]
 		local seenLately = k and known[k] and not allowSelf and (not age or age <= NETK.K_SEEN_FRESH)
+			and q ~= nil and not (a and a >= q)
 		if k and k ~= me and (allowSelf or k ~= key) and not (W.CREATOR[k] and not (allowSelf and k == key) and not seenLately)
 			and not W.IsHidden(k) then
 			if not known[k] then
