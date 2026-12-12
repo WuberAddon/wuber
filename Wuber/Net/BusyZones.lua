@@ -167,9 +167,20 @@ end
 
 -- The riders who asked in the last WINDOW seconds: { riders = n, asking = a, checking = c, capped = bool,
 -- zones = { { zone, riders }, ... } (most riders first, then by name) }, or nil when nobody asked.
-function BZ.Summary()
+-- only == "asking": for a caller that shows the asking count and nothing else (the driver's "you are open" header, drawn
+-- four times a second): { asking = a }, the same a, or nil when it is 0. A rider who only looked is then not checked
+-- against the lists at all, and on a busy evening they are hundreds.
+function BZ.Summary(only)
 	local t = now()
 	prune(t)
+	if only == "asking" then
+		local a = 0
+		for key, r in pairs(rows) do
+			if r.place and r.placeAt and t - r.placeAt <= BZ.WINDOW and not ignored(key) then a = a + 1 end
+		end
+		if a == 0 then return nil end
+		return { asking = a }
+	end
 	local asking, checking, by, byKey = 0, 0, {}, {}
 	for key, r in pairs(rows) do
 		if not ignored(key) then
