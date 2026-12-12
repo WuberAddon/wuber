@@ -117,6 +117,44 @@ test("driver fixes 265 (#754): relayed public leads and portal asks never queue 
 	eq(LDR.BusyTells(cw), true, "relayed direct whisper DOES get busy whisper")
 	eq(hasBusyPending(LDR, "Dir Whisp"), true, "DR.Pending queues busy whisper for relayed direct whisper")
 
+	-- 4. Player first asks for a portal in public chat (setting c.portalAsk), then later directly whispers
+	--    a crew helper while already in a group -> stale portalAsk cleared, BusyTells MUST return true and queue busy whisper
+	w:addBot("Port Helper", { spot = "Ratchet", acceptsInvites = false, faction = "Horde" })
+	helper:fire("CHAT_MSG_CHANNEL", "WTB portal UC to OG", "Port Helper", "", "Trade - City", "", "", 0, 2, "Trade", 0, 3, "Player-1-0103")
+	w:advance(3)
+	local cph = LDR.customers[key("Port Helper")]
+	ok(cph ~= nil and cph.state == "lead" and cph.portalAsk == "Orgrimmar", "public portalAsk lead recorded before helper whisper")
+	w:botWhisper("Port Helper", helper, "summon to org pls")
+	w:advance(3)
+	ok(cph.state == "invited", "later direct whisper to helper was invited by leader")
+	leader:fire("CHAT_MSG_SYSTEM", groupedFmt:format("Port Helper"))
+	eq(cph.state, "lead", "grouped rider after helper whisper moved back to lead")
+	eq(cph.busy, true, "grouped rider after helper whisper marked busy")
+	eq(LDR.BusyTells(cph), true, "later direct whisper to helper after portalAsk DOES get busy whisper")
+	eq(hasBusyPending(LDR, "Port Helper"), true, "DR.Pending queues busy whisper for helper whisper after portalAsk")
+	eq(cph.portalAsk, nil, "later non-portal relayRequest cleared stale portalAsk")
+
+	-- 5. Player first asks for a portal in public chat (setting c.portalAsk), then later directly whispers
+	--    the driver while already in a group -> stale portalAsk cleared, BusyTells MUST return true and queue busy whisper
+	w:addBot("Port Driver", { spot = "Ratchet", acceptsInvites = false, faction = "Horde" })
+	leader:fire("CHAT_MSG_CHANNEL", "WTB portal UC to OG", "Port Driver", "", "Trade - City", "", "", 0, 2, "Trade", 0, 4, "Player-1-0104")
+	w:advance(2)
+	local cpd = LDR.customers[key("Port Driver")]
+	ok(cpd ~= nil and cpd.state == "lead" and cpd.portalAsk == "Orgrimmar", "public portalAsk lead recorded before driver whisper")
+	w:botWhisper("Port Driver", leader, "summon to org pls")
+	w:advance(2)
+	ok(cpd.state == "invited", "later direct whisper to driver was invited")
+	leader:fire("CHAT_MSG_SYSTEM", groupedFmt:format("Port Driver"))
+	eq(cpd.state, "lead", "grouped rider after driver whisper moved back to lead")
+	eq(cpd.busy, true, "grouped rider after driver whisper marked busy")
+	eq(LDR.BusyTells(cpd), true, "later direct whisper to driver after portalAsk DOES get busy whisper")
+	eq(hasBusyPending(LDR, "Port Driver"), true, "DR.Pending queues busy whisper for driver whisper after portalAsk")
+	eq(cpd.portalAsk, nil, "later direct whisper resetRide cleared stale portalAsk")
+
+	-- 6. Both sides of fallback when relayFrom is nil: portalAsk suppresses, bare relay allows
+	eq(LDR.BusyTells({ state = "lead", busy = true, source = "relay", portalAsk = "Orgrimmar" }), false, "legacy relay with portalAsk does not get busy whisper")
+	eq(LDR.BusyTells({ state = "lead", busy = true, source = "relay" }), true, "legacy direct relay gets busy whisper")
+
 	T.clean(w)
 end)
 
