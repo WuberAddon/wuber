@@ -3161,6 +3161,10 @@ do
 			local f = w.UI.PioneerClaimCard()
 			if not (f and f.IsShown and f:IsShown()) then return "the Pioneer claim card did not show" end
 			activeClaimCard = f
+			undo(function()
+				if activeClaimCard and type(activeClaimCard.Close) == "function" then pcall(activeClaimCard.Close, activeClaimCard, true) end
+				activeClaimCard = nil
+			end)
 			if mode ~= "prompt" then
 				if type(f.showDetails) ~= "function" then return "the Pioneer claim card has no showDetails" end
 				f:showDetails()
@@ -3189,6 +3193,45 @@ do
 		need = gate("Pioneer claim card unknown realm type (UI.PioneerClaimCard, the tour's console_closed)", pioneerClaimNeed),
 		run = makePioneerClaimRun("unknown"),
 		hide = hidePioneerClaim })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/wishes_closed_toast_screens.lua: 2.6.5 step 05a (wishes_closed_toast)
+---------------------------------------------------------------------------
+
+do
+	local up = {}
+	local function drop()
+		local list = up
+		up = {}
+		for _, t in ipairs(list) do
+			local click = t.GetScript and t:GetScript("OnClick")
+			if click and t:IsShown() then pcall(click, t, "LeftButton", false) end
+		end
+	end
+	screen({ id = "wishes_closed_toast", side = "driver", unfold = true,
+		title = "Closed driver console: 2 riders want Gadgetzan toast with Open my shift button",
+		need = gate("the toast (UI.Toast, the tour's console_closed)", function(W)
+			return type(W.UI) == "table" and type(W.UI.Toast) == "function" and haveTour("console_closed")
+		end),
+		run = function(w)
+			undo(drop)
+			return runOf("console_closed")(w)
+		end,
+		post = function(w)
+			local sunk = w.UI.Toast
+			local real = realOf(w.UI, "Toast") or sunk
+			w.UI.Toast = real
+			local text = w.Plural(2, "%d rider wants %s", "%d riders want %s", w.PlaceLabel("Gadgetzan"))
+			local okT, t = pcall(real, text, "ask", function() end, true,
+				{ label = w.L["Open my shift"], fn = function() end })
+			w.UI.Toast = sunk
+			if not okT or type(t) ~= "table" then return "the closed-crew wish toast did not show" end
+			t.tip = w.L["Click to open your driver console."]
+			up[#up + 1] = t
+			return true
+		end,
+		afterShot = drop })
 end
 
 ---------------------------------------------------------------------------

@@ -3313,6 +3313,9 @@ L["%d of them to %s"] = "그중 %2$s행 %1$d명"
 L["Riders looking"] = "탑승을 찾는 승객"
 L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."] = "지난 10분 동안 기사를 찾은 Wuber 플레이어이며, 한 명당 한 번만 셉니다. Wuber는 승객이 어디에 있는지 모릅니다: 승객이 그 지역의 장소로 소환을 요청했을 때만 지역이 표시됩니다."
 
+-- [2.6.5 05a] TODO: translate (05t)
+-- L["Open my shift"] = "Open my shift"
+
 -- UI/Driver/Sheets.lua
 L["One open driver asks %s now"] = "지금 예약 가능한 기사 1명이 %s을(를) 받습니다"
 L["Open drivers now: lowest %s, middle %s, highest %s"] = "예약 가능한 기사: 최저 %s, 중간 %s, 최고 %s"
