@@ -32,6 +32,7 @@ end)
 test("fr f: HUNT-136 the Network offline chip stays clear of the header buttons (narrow Ride screen)", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
+	r.W.net.cantSend = true -- (2.6.5: off the channel alone is no longer offline; the chip is for a client that can't whisper either)
 	r.W.UI.Toggle(true) w:advance(2.5)
 	r.W.UI.Show("home") w:advance(1)
 	local ui = r.W.UI.state

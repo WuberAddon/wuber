@@ -686,7 +686,7 @@ local function buildEmpty(parent)
 		if type(W.Ping) == "function" then ok, why = call(W.Ping)
 		elseif type(W.SendChannel) == "function" then call(W.SendChannel, "Q"); ok = true end
 		if ok then W.Sound("ping"); UI.Toast(why == "recent" and W.L["Drivers were just asked - they're answering"] or W.L["Asked every driver to check in"], "info"); ui.pingAt = now()
-		elseif why == "offline" then UI.Toast(W.L["Can't reach the network right now"], "warn")
+		elseif why == "offline" and not onNetwork() then UI.Toast(W.L["Can't reach the network right now"], "warn")
 		elseif tonumber(why) then ui.pingAt = now() - (20 - tonumber(why)); UI.Toast(W.Lf("You can ping again in %s s", why), "info")
 		else UI.Toast(W.L["Can't ping right now"], "warn") end
 		UI.Refresh(true)
