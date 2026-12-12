@@ -151,12 +151,15 @@ test("phone: the status bar follows the game clock and the network (signal bars)
 	w:advance(2)
 	eq(r.W.UI.SignalBars(), 4, "full bars with a driver heard")
 	eq(ph.signal.bars, 4, "drawn")
-	-- the channel goes (a loading screen): no bars, no errors; then it comes back
+	-- the channel goes (a loading screen) and whispers can't go either: no bars, no errors; then it comes back
+	-- (2.6.5: off the channel alone is still on the network, whispers carry it)
 	w:dropChannels(r)
+	r.W.net.cantSend = true
 	r.W.Fire("NETWORK", false)
 	w:advance(1.5)
 	eq(ph.signal.bars, 0, "no bars off the network")
 	ok(not H.visible(ph.signal.lit), "lit bars hidden")
+	r.W.net.cantSend = nil
 	w:advance(30)
 	ok((ph.signal.bars or 0) >= 2, "bars back after rejoining: " .. tostring(ph.signal.bars))
 	-- the clock moves on
