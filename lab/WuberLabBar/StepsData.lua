@@ -11,6 +11,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 51, t = "Needs your Warlock with its crew in your group (online, NOT driving), and two riders (other accounts or the Lab's pretend riders) pinning a wish for the same place. The Warlock gets one note naming the place, with [Open my shift]." },
 		{ k = "h", t = "From players' reports" },
 		-- [09]
+		{ k = "s", n = 91, t = "Needs one Warlock account with Advanced mode on and at least one past customer (not in your crew) in Drive -> Customers. Click a customer to open their record, press [Block], and confirm in the block dialog: their record and row show Blocked, the button switches to [Unblock], and they appear in Blocked. Press [Unblock]: Blocked clears on their record and row, and they are removed from Blocked." },
 		{ k = "s", n = 94, t = "Needs an open shift at 50s (Sounds on, big button shown) and a second account riding: have the rider open trade and type 5s, then 50s. One chime plays when 50s is reached and the button says \"Accept 50s from ...\", not at 5s and not a second time." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so WoW saves the Lab report." },

@@ -35,7 +35,7 @@ local _, W = ...
 local Mod = W.Module("UI.Driver.Customers", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local INNER, PAD, Pool, Screen = ScreensMod.INNER, ScreensMod.PAD, ScreensMod.Pool, ScreensMod.Screen
-local dr, para, safeScript = ScreensMod.dr, ScreensMod.para, ScreensMod.safeScript
+local dr, nameOf, para, safeScript = ScreensMod.dr, ScreensMod.nameOf, ScreensMod.para, ScreensMod.safeScript
 local setShown, short, st, toast = ScreensMod.setShown, ScreensMod.short, ScreensMod.st, ScreensMod.toast
 local T = W.Theme
 local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end -- n wrapped lines, spacing between them
@@ -501,6 +501,109 @@ local function giftTip(at)
 	return W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice."]
 end
 
+---------------------------------------------------------------------------
+-- (#757) Block / Unblock from a customer's record, reusing the queue's block dialog and blocklist
+---------------------------------------------------------------------------
+
+local function blockOf(name)
+	local k = W.Key(S(name) or "")
+	if not k then return nil end
+	local e = dr("BlockEntry", k)
+	if type(e) == "table" then return e end
+	return nil
+end
+
+local function canBlock(name)
+	local k = W.Key(S(name) or "")
+	if not k then return false end
+	if dr("IsCrewKey", k) == true then return false end
+	return true
+end
+
+local function blockReasonLine(blk)
+	local why = type(blk) == "table" and S(blk.reason) or nil
+	if why and why ~= "" then return W.Lf("Blocked: %s", W.L[why]) end
+	return W.Lf("Blocked: %s", W.L["no reason given"])
+end
+
+local function sizeBlockedBadge(badge)
+	local text = W.L["Blocked"]
+	badge:SetBadge(text, "red")
+	local fw = type(T.FitWidth) == "function" and (N((T.FitWidth(badge.label, text))) or 0) / ((T.FIT and T.FIT.margin) or 1.08) or 0
+	local sw = N(badge.label and badge.label.GetStringWidth and badge.label:GetStringWidth()) or 0
+	local need = math.ceil(math.max(fw, sw)) + 18
+	if need > (N(badge:GetWidth()) or 0) then badge:SetWidth(need) end
+end
+
+local function openBlockDialog(name)
+	name = S(name)
+	if not name or not canBlock(name) then return false end
+	local lc = liveCustomer(name)
+	-- No .key field on target so UI.Driver.Rows' live(c) accepts past customers who are no longer in DR.customers
+	-- while DR.Blacklist still keys by W.Key(name) and removes any matching live queue entry.
+	local target = { name = (lc and S(lc.name)) or name }
+	if lc then
+		target.paid = lc.paid
+		target.state = lc.state
+	end
+	if type(D.ShowSheet) ~= "function" or D.ShowSheet("menu", target) ~= true then return false end
+	local menu = st.menu
+	if type(menu) ~= "table" or type(menu.pick) ~= "function" then return false end
+	local reason = "blocked by hand"
+	if lc and (N(lc.paid) or 0) == 0 and (lc.state == "arrived" or lc.state == "waiting") then
+		reason = "didn't pay"
+	end
+	if menu.reason and type(menu.reason.SetText) == "function" then menu.reason:SetText(reason) end
+	menu.pick("block")
+	return true
+end
+
+local function blockClick(name)
+	name = S(name)
+	if not name then return nil end
+	if blockOf(name) then
+		dr("Unblock", name)
+		local who = name:find("%u") and name or nameOf(name)
+		toast(W.Lf("%s can ride with you again", who), "info")
+		D.Refresh(true)
+		return "unblocked"
+	end
+	if openBlockDialog(name) then return "dialog" end
+	return nil
+end
+
+local function blockTipTitle(name)
+	if name and blockOf(name) then return W.L["Unblock"] end
+	return W.L["Block"]
+end
+
+local function blockTipBody(name)
+	if name and blockOf(name) then return W.L["They can ask you for summons again. Your crew is told too."] end -- T.Tip body
+	return W.L["They won't be invited or summoned again by your crew. Undo it in Blocked."] -- T.Tip body
+end
+
+local function blockLook(btn, badge, name)
+	local blk = name and blockOf(name) or nil
+	local blocked = blk ~= nil
+	if badge then
+		if blocked then sizeBlockedBadge(badge) end
+		setShown(badge, blocked)
+		if blocked then T.RefreshTip(badge) end
+	end
+	local show = name ~= nil and (blocked or canBlock(name))
+	setShown(btn, show)
+	if not show then return false, false end
+	if blocked then
+		btn:SetLabel(W.L["Unblock"])
+		btn:SetStyle("dark")
+	else
+		btn:SetLabel(W.L["Block"])
+		btn:SetStyle("danger")
+	end
+	T.RefreshTip(btn)
+	return true, blocked
+end
+
 -- A note box never shows more than Save keeps: the game's SetMaxBytes counts an end byte (hence NOTE_MAX + 1
 -- below), so if it ever lets one byte more through, typed text over NOTE_MAX bytes is cut here, at a whole
 -- letter (never inside a two-byte one), as Save's W.Clean would. Only the length is cut; spacing is left to Save.
@@ -541,6 +644,15 @@ D.screens.note = function(parent)
 	-- Save and Gifted share the note box's 320 (round 9 previews: two 156s from both card edges met)
 	s.save = T.MainButton(sh.card, W.L["Save"]) -- (Design 2) the one main button's place
 	T.Tip(s.save, W.L["Save"], W.L["Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page."])
+	s.block = T.Pill(s.frame.card, W.L["Block"], "danger", 150, 34)
+	s.block:SetPoint("BOTTOMLEFT", sh.card, "BOTTOMLEFT", T.MAIN.side, T.MAIN.foot + T.MAIN.h + 8)
+	T.Box(s.block.label, s.block, { min = 150, max = 160, pad = 34, lines = 2 })
+	T.Tip(s.block, function() return blockTipTitle(s.name) end, function() return blockTipBody(s.name) end)
+	s.blocked = T.Badge(sh.card.top or sh.card, W.L["Blocked"], "red")
+	s.blocked:SetPoint("RIGHT", sh.close, "LEFT", -8, 0)
+	s.blocked:EnableMouse(true)
+	s.blocked:Hide()
+	T.Tip(s.blocked, W.L["Blocked"], function() return blockReasonLine(blockOf(s.name)) end)
 	s.gift = T.Pill(s.frame.card, W.L["Gifted"], "dark", 150, 34)
 	s.gift:SetPoint("BOTTOMRIGHT", sh.card, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot + T.MAIN.h + 8)
 	T.Tip(s.gift, W.L["Gifted"], function() return giftTip(giftOf(s.name)) end)
@@ -548,6 +660,9 @@ D.screens.note = function(parent)
 	s.serve:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -184)
 	T.Tip(s.serve, SERVE.TIP, function() return serveTip(s.name) end)
 	safeScript(s.serve, "OnClick", function() serveClick(s.name) s.update() end)
+	safeScript(s.block, "OnClick", function()
+		if blockClick(s.name) == "unblocked" then s.update() end
+	end)
 	safeScript(s.save, "OnClick", function()
 		local name = s.name
 		local done = saveNote(s.save, name, s.field:Text())
@@ -573,6 +688,10 @@ D.screens.note = function(parent)
 	end)
 	function s.update()
 		giftLook(s.gift, giftOf(s.name))
+		local _, isBlk = blockLook(s.block, s.blocked, s.name)
+		local rightOff = isBlk and (56 + (N(s.blocked:GetWidth()) or 64)) or 56
+		sh.title:SetPoint("RIGHT", sh.card, "RIGHT", -rightOff, 0)
+		T.Fit(sh.title)
 		-- the sheet grows by the pill's row when it is there (nothing is cut or moved over)
 		sh:SetSheetHeight(serveLook(s.serve, s.name) and 346 + 44 or 346)
 	end
@@ -605,6 +724,11 @@ local function buildSide(p)
 	p.title = T.Text(c, "heading", "white", "LEFT", "bold")
 	p.title:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -8)
 	p.title:SetWidth(SIDE_W)
+	p.blocked = T.Badge(c, W.L["Blocked"], "red")
+	p.blocked:SetPoint("TOPRIGHT", c, "TOPLEFT", PAD + SIDE_W, -10)
+	p.blocked:EnableMouse(true)
+	p.blocked:Hide()
+	T.Tip(p.blocked, W.L["Blocked"], function() return blockReasonLine(blockOf(p.name)) end)
 	p.facts = T.Text(c, "caption", "glow", "LEFT", "medium")
 	p.facts:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -34)
 	p.facts:SetWidth(SIDE_W)
@@ -650,6 +774,12 @@ local function buildSide(p)
 		serveClick(p.name)
 		D.Refresh(true)
 	end)
+	p.block = T.Pill(c, W.L["Block"], "danger", SIDE_W, 36)
+	p.block:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -332)
+	T.Tip(p.block, function() return blockTipTitle(p.name) end, function() return blockTipBody(p.name) end)
+	safeScript(p.block, "OnClick", function()
+		blockClick(p.name)
+	end)
 	p.none = para(c, "sub", "muted", SIDE_W)
 	p.none:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -8)
 	p.none:SetText(W.L["Pick a customer on the left: their note, rides and Gifted stamp show here."])
@@ -678,7 +808,8 @@ local function paintSide(p, name)
 	local has = name ~= nil
 	for _, f in ipairs({ p.title, p.facts, p.field, p.save, p.gift, p.privacy }) do setShown(f, has) end
 	setShown(p.none, not has)
-	serveLook(p.serve, has and name or nil)
+	local hasServe = serveLook(p.serve, has and name or nil)
+	local hasBlock, isBlk = blockLook(p.block, p.blocked, has and name or nil)
 	local why = has and appWhy(name) or nil
 	-- "Get Wuber" state: ok / queued is the Invite pill (a rider in the queue; a past customer
 	-- has no one to whisper now), anything else says why not
@@ -699,6 +830,27 @@ local function paintSide(p, name)
 		p.name = nil
 		return
 	end
+	local y = 278
+	if offer then
+		p.invite:ClearAllPoints()
+		p.invite:SetPoint("TOPLEFT", p.content, "TOPLEFT", PAD, -y)
+		y = y + 44
+	elseif why ~= nil then
+		p.app:ClearAllPoints()
+		p.app:SetPoint("TOPLEFT", p.content, "TOPLEFT", PAD, -y)
+		y = y + 24
+	end
+	if hasServe then
+		p.serve:ClearAllPoints()
+		p.serve:SetPoint("TOPLEFT", p.content, "TOPLEFT", PAD, -y)
+		y = y + 44
+	end
+	if hasBlock then
+		p.block:ClearAllPoints()
+		p.block:SetPoint("TOPLEFT", p.content, "TOPLEFT", PAD, -y)
+		y = y + 44
+	end
+	p.scroll:SetContentHeight(math.max(380, y + 12))
 	-- another customer, or this one's note changed (a crew window's edit) while the box is unedited
 	local rec = entry(name)
 	local note, at = rec and S(rec.note) or "", rec and N(rec.noteAt) or nil
@@ -708,7 +860,11 @@ local function paintSide(p, name)
 	end
 	if p.name ~= name then savedReset(p.save) end
 	p.name = name
+	local titleW = isBlk and math.max(80, SIDE_W - ((N(p.blocked:GetWidth()) or 64) + 10)) or SIDE_W
+	p.title:SetWidth(titleW)
+	p.title.wuberRoom = titleW
 	p.title:SetText(name)
+	T.Fit(p.title)
 	p.facts:SetText(factsText(name))
 	if T.poppins == false then D.WrapLines(p.facts, 2) end -- (w4) no Inter: T.Lines does not wrap by itself
 	giftLook(p.gift, giftOf(name))
@@ -743,7 +899,7 @@ local function custRow(parent)
 	r.name:SetWidth(INNER - 120)
 	r.rides = T.Text(r, "caption", "white", "RIGHT", "bold")
 	r.rides:SetPoint("TOPRIGHT", r, "TOPRIGHT", -12, -8)
-	r.rides:SetWidth(80)
+	r.rides:SetWidth(100)
 	r.sub = T.Text(r, "caption", "muted", "LEFT", "regular")
 	r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -4)
 	r.sub:SetWidth(SUB_W) -- clear of the note and gift marks
@@ -767,6 +923,8 @@ local function custRow(parent)
 	T.Tip(r, function(self) return self.e and self.e.name or W.L["Customer"] end, function(self)
 		local e = self.e or {}
 		local lines = { factsText(e.name) }
+		local blk = blockOf(e.name)
+		if blk then lines[#lines + 1] = blockReasonLine(blk) end
 		if S(e.note) then lines[#lines + 1] = W.Lf("Note: %s", e.note) end
 		if N(e.gift) then lines[#lines + 1] = W.Lf("Gifted on %s: you gave them a ride as a gift.", dayText(e.gift) or "?") end
 		local why = appWhy(e.name)
@@ -825,8 +983,38 @@ end
 
 local function paintCust(r, e)
 	r.e = e
+	local ridesText = (N(e.rides) or 0) > 0 and W.Plural(e.rides, "%d ride", "%d rides") or ""
+	r.rides:SetText(ridesText)
+	local rw = 0
+	if ridesText ~= "" then
+		local fw = type(T.FitWidth) == "function" and N((T.FitWidth(r.rides, ridesText))) or 0
+		local tw = T.TextWidth(r.rides, ridesText) * ((T.FIT and T.FIT.margin) or 1.08)
+		local sw = N((type(r.rides.GetUnboundedStringWidth) == "function" and r.rides:GetUnboundedStringWidth()) or r.rides:GetStringWidth()) or 0
+		rw = math.ceil(math.max(fw, tw, sw * 1.25)) + 6
+		r.rides:SetWidth(rw)
+	end
+	setShown(r.rides, ridesText ~= "")
+	local blk = blockOf(e.name)
+	local rightOff = ridesText ~= "" and (12 + rw + 6) or 12
+	local nameW = math.max(20, INNER - 14 - rightOff - (ridesText ~= "" and 2 or 0))
+	if blk then
+		if not r.blocked then
+			r.blocked = T.Badge(r, W.L["Blocked"], "red")
+			r.blocked:EnableMouse(false)
+		end
+		sizeBlockedBadge(r.blocked)
+		r.blocked:ClearAllPoints()
+		r.blocked:SetPoint("TOPRIGHT", r, "TOPRIGHT", -rightOff, -6)
+		setShown(r.blocked, true)
+		local bw = (N(r.blocked:GetWidth()) or 64) + 8
+		nameW = math.max(20, INNER - 14 - rightOff - bw)
+	elseif r.blocked then
+		setShown(r.blocked, false)
+	end
+	r.name:SetWidth(nameW)
+	r.name.wuberRoom = nameW
 	r.name:SetText(e.name)
-	r.rides:SetText((N(e.rides) or 0) > 0 and W.Plural(e.rides, "%d ride", "%d rides") or "")
+	T.Fit(r.name)
 	local sub = {}
 	local day = dayText(e.last)
 	if day then sub[#sub + 1] = W.Lf("last %s", day) end
