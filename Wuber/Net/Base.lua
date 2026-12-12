@@ -11,7 +11,7 @@
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
---   rememberSeen, rideId, seenList, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
+--   rememberSeen, rideId, seenList, away, backOnline, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome:
 --   refused sends in a row -> leave and join again, NETK.{LOST_AFTER,LOST_WAITS}; counters W.net.chanRefused, W.net.chanRejoins;
 --   find log "rejoin" / "lost")
@@ -461,6 +461,7 @@ local fb = {
 	qAt = {},           -- key -> when we last whispered them a Q (rider)
 	qAddr = {},         -- key -> the address that Q went to (rider; for B)
 	offlineUntil = {},  -- key -> no Q to them before this: they were offline (rider)
+	wasOff = {},        -- key -> the offlineUntil that backOnline last ended
 	answeredAt = {},    -- key -> when a whispered D last came from them (rider)
 	lastBeacon = {},    -- key -> { state, dest, at } of their last beacon (rider; toasts)
 	peerOnChanAt = nil, -- last whispered D from a peer who hears others on the channel
@@ -470,7 +471,7 @@ local fb = {
 	qSent = {},         -- times of our whispered Qs, for a cap (rider)
 	replyPending = {},  -- key -> true while our staggered answer to them waits (driver)
 	booked = {},        -- key -> when they asked us for a ride or it ended paid (driver)
-	bounced = {},       -- key -> { n, at, till }: "No player named" answers to our whispers in a row (any whisper from them ends the row)
+	bounced = {},       -- key -> { n, at, till }: "No player named" answers to our whispers in a row (any sign she is on ends the row: backOnline)
 }
 W.fallback = fb -- read by the tests and /wuber status
 
@@ -481,6 +482,15 @@ local function away(key, t)
 	local till = row and row.till
 	if till and (not off or till > off) then off = till end
 	return off ~= nil and t < off
+end
+
+-- She is on again (a message, a whisper or a public line from her): end the hold-back of a bounced name, the flag and the
+-- row together, and take her as a name again if the bounce had set her aside. The one place that clears either.
+local function backOnline(key)
+	if not (key and (fb.offlineUntil[key] or fb.bounced[key])) then return end
+	fb.wasOff[key] = fb.offlineUntil[key] or fb.wasOff[key] -- (a message lost to that bounce stays lost: Net.Raincheck)
+	fb.offlineUntil[key], fb.bounced[key] = nil, nil
+	if fb.rejected then fb.rejected[key] = nil end
 end
 
 NETK.NOT_FOUND_WINDOW = 10 -- "No player named" this soon after our whisper to them is ours
@@ -1000,7 +1010,7 @@ function Mod.channelSent(accepted)
 	end
 	lost.n = lost.n + 1
 	W.net.chanRefused = (W.net.chanRefused or 0) + 1
-	if lost.n < NETK.LOST_AFTER or lost.leaving then return end
+	if lost.n < NETK.LOST_AFTER or lost.leaving or repairing then return end -- (repairing: the refused join is being mended)
 	local t = now()
 	if t < lost.nextAt then return end
 	if type(LeaveChannelByName) ~= "function" or (type(W.InCombat) == "function" and W.InCombat()) then return end -- (the next refused send asks again)
@@ -1041,7 +1051,7 @@ end
 
 -- The game refused our join (Net.Inbox: a NOT_ALLOWED_IN_CHANNEL notice on our channel).
 function Mod.joinRefused()
-	if repairing or repairs >= REPAIR_MAX or type(LeaveChannelByName) ~= "function" then return end
+	if repairing or lost.leaving or repairs >= REPAIR_MAX or type(LeaveChannelByName) ~= "function" then return end
 	repairing, repairs = true, repairs + 1
 	if W.FindLog then W.FindLog.Channel("rejoin", "refused") end
 	W.After(1, repairJoin) -- (the join's own updates come first)
@@ -1051,7 +1061,7 @@ end
 Mod.CHANNEL_KINDS, Mod.ENDED, Mod.KINDS, Mod.NETK, Mod.RANK, Mod.REASONS = CHANNEL_KINDS, ENDED, KINDS, NETK, RANK, REASONS
 Mod.STAGES, Mod.STAGE_ALIAS, Mod.STATES, Mod.STATE_LIMIT, Mod.WHISPER_TOO, Mod.addFilters = STAGES, STAGE_ALIAS, STATES, STATE_LIMIT, WHISPER_TOO, addFilters
 Mod.address, Mod.call, Mod.clamp, Mod.clock, Mod.copy, Mod.fb = address, call, clamp, clock, copy, fb
-Mod.away = away
+Mod.away, Mod.backOnline = away, backOnline
 Mod.joinReady, Mod.hideChannel, Mod.isOurChannel, Mod.localInt, Mod.myKey, Mod.netInt = joinReady, hideChannel, isOurChannel, localInt, myKey, netInt
 Mod.now, Mod.pruneSeen, Mod.rememberSeen, Mod.rideId, Mod.seenList, Mod.whisperedRecently = now, pruneSeen, rememberSeen, rideId, seenList, whisperedRecently
 Mod.junkReply = junkReply

@@ -232,7 +232,7 @@ local function heardOk(id, tries)
 		return
 	end
 	waiting[id] = nil
-	local off = e.driverKey and fb.offlineUntil[e.driverKey]
+	local off = e.driverKey and (fb.offlineUntil[e.driverKey] or fb.wasOff[e.driverKey])
 	if off and off ~= wait.off then
 		e.state = "offered"
 		W.Fire("RAINCHECK", "offer", id)
@@ -253,7 +253,7 @@ function Raincheck.Accept(id)
 	local key = e.driverKey
 	-- the stamp is taken BEFORE the send: a send that reaches a driver cached offline learns the
 	-- game's not-found line inside W.SendTo, and a snapshot after it would hide that change
-	local off = key and fb.offlineUntil[key]
+	local off = key and (fb.offlineUntil[key] or fb.wasOff[key])
 	if not bump(sent, id, RK.PER_RIDE) or not W.SendTo(e.addr or e.driver, "V", "ok", id) then return false end
 	e.state = "active"
 	waiting[id] = { off = off }

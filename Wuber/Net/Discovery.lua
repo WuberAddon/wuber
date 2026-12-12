@@ -1006,6 +1006,9 @@ local function pruneFallback(t)
 	for k, until_ in pairs(fb.offlineUntil) do
 		if t >= until_ then fb.offlineUntil[k] = nil end
 	end
+	for k, until_ in pairs(fb.wasOff) do
+		if t >= until_ then fb.wasOff[k] = nil end
+	end
 	for k, u in pairs(fb.unconfirmed) do
 		local q = fb.qAt[k]
 		if (u.tries or 0) >= NETK.UNCONFIRMED_TRIES and q and t - q > 20 then -- no D within 20 s
