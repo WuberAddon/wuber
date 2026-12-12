@@ -8,7 +8,8 @@
 -- API: Mod.on, Mod.ensure, Mod.code, Mod.codesOf, Mod.letter, Mod.encodeRow, Mod.decodeRow, Mod.buildM, Mod.parseM,
 --   Mod.qFields, Mod.parseQ, Mod.K; Mod.subscribers, Mod.subscribed, Mod.provisional, Mod.stats; for the hooks: Mod.tick,
 --   Mod.asked, Mod.heard, Mod.checkFields, Mod.checkQ, Mod.provSlot; for the trust part: Mod.dropFrom; the packed list
---   (2.6.5): Mod.packRow, Mod.unpackRow, Mod.buildZ, Mod.parseZ, Mod.verFor, Mod.heardZ
+--   (2.6.5): Mod.packRow, Mod.unpackRow, Mod.buildZ, Mod.parseZ, Mod.verFor, Mod.heardZ; the code list (2.6.5): Mod.packCode,
+--   Mod.unpackCode, Mod.buildI, Mod.parseI, Mod.peekI, Mod.seqChar, Mod.codesOn, Mod.heardI
 -- Internals: K (the constants table), S (the state), registered, stage, offerRows, ringRows, heldRows, lacking, lighthouse,
 --   secondOpinion, driverCheck, owe, detect, pushOwed, pull, addProv, step
 -- Uses: Core.Base (looked up when called: Net.Base, Net.Beacons, Net.Discovery, Net.Rings, Net.RingBudget; optional: Net.RingGuard,
@@ -76,6 +77,52 @@
 --   Trust is unchanged: a Z is read into the same table as an M (Mod.parseZ gives what Mod.parseM gives for the same rows)
 --     and goes down the same road (Net.RingRider.heardM, Net.RingTrust); rows go one hop and no further. The one difference
 --     is the count: a message may hold 12 rows, which is what a first answer of two M holds.
+--
+-- The code list (kind I, new in 2.6.5): names are not sent twice. A driver the rider already holds from this lighthouse goes as
+-- the two-character check code of the row she holds plus what changed, 3 to 11 bytes instead of the name plus 4 to 9. M, Q
+-- fields 1 to 7 and Z are untouched; I is one more kind beside them, plain printable text like them.
+--   Who gets an I: only a rider whose LIST question ("l") carries an EIGHTH field after her version (field 7): two characters
+--     0-9A-Za-z, her token and the number of the last I of mine she read ("0": none). She adds it only when she adds field 7
+--     and her version is at least K.CODES_MIN_VER; a lighthouse reads it only from a version of at least K.CODES_MIN_VER.
+--     Everybody else gets Z or M exactly as before; a second opinion and a driver's check never use I.
+--   I (by whisper only): I~proto~f1~f2~f3~field~field...  f1 and f3 are those of an M (f3 may be empty when no row names a
+--     place). f2 is three characters: what ("f" first list, "c" changes), her token as she last sent it, and this message's
+--     number (1 to 61, then 1 again: a base-62 digit). Each further field is either
+--       a full row, exactly a Z row (H P AA price Name; a price left out is the price of the full row before it), or
+--       a code field: "=" and then items with no separator, at most 60 bytes a field. An item is  CC H [P AA price]:
+--         CC     the check code (two of 0-9a-z) under which she holds the driver: the code of the row as I last told it to her
+--         H      as in a Z row: n * 8 + state * 2 + mark; n = the price digits that follow, 0 = the price she holds
+--         P      the 1-based index of the row's place in f3, or 0 = the place she holds
+--         AA     the age in seconds, two digits
+--         price  n digits
+--       A "gone" item (state g) is CC and H alone: 3 bytes.
+--     Rows and items are added only while the message fits in K.MAX_BYTES (250) and holds at most K.CODE_ITEMS (40) drivers:
+--     the bytes decide, not the twelve rows of a Z. Worst case (40-byte names, highest prices, a 32-byte place): four full
+--     rows in 242 bytes.
+--   The table. Both sides keep, per rider and lighthouse, what the lighthouse SAID in her I messages: driver -> code, name,
+--     price, place, changed by every full row and every item in the order they stand in the message (a g takes the driver
+--     out). A code stands for the ONE driver of the table who has it; the lighthouse writes a code only when exactly one
+--     driver of her copy has it (two drivers with one code: both go as full rows), the rider reads it only when exactly one
+--     driver of hers has it. Neither side ever drops a single entry, so the two copies are the same table whenever the rider
+--     has read every I of the token, in order.
+--   Never a wrong driver: the number in f2 proves "every I, in order". A rider reads codes only from an I with her token
+--     whose number is the one after the last she read. Anything else (a number skipped or repeated, a code no single driver
+--     of her table has, a row she cannot read) ends the token: she takes a new token, empties her table, reads only full
+--     rows, and renews soon (Net.RingRider K.SYNC_RENEW); the lighthouse then starts an empty table for the new token and
+--     sends the rows her codes (field 6) lack in full. A lighthouse who gets a token or a number she did not send (she
+--     reloaded, the rider reloaded) likewise starts an empty table at the rider's number. A lighthouse who has built
+--     K.SEQ_AHEAD messages beyond the last number a renewal confirmed sends Z until the next renewal, so a number can never
+--     come round unseen. A Z or M changes neither table. A lighthouse may empty her own table at any time (she does when
+--     the outbox refuses an I she built): every driver of her table is then still in the rider's under the same code, which
+--     is all a code needs, since the rider reads a code only when one driver of HER table has it.
+--   The lighthouse keeps a rider's table for K.TAB_KEEP s after her subscription ends (at most K.TABS_MAX of them): a rider
+--     who opens her window again and still has her table gets her first list as codes, not names.
+--   Changes for a rider who reads I wait up to K.PUSH_HOLD s for more changes (or until K.PUSH_FULL are owed), so one whisper
+--     carries what several would; a driver who closed or left waits only K.GONE_HOLD s (and takes the waiting changes with
+--     her). Riders who read M or Z get every change as before.
+--   Trust is unchanged: an item is read into the row an M would have carried (the name from the table, then state, price,
+--     age, mark, place) and goes down the same road (Net.RingRider.heardM, Net.RingTrust). A gone item carries no age: no
+--     reader of a g row uses it. K.CODES_ON = false switches all of it off (no field 8, no I sent, an I received is ignored).
 
 local _, W = ...
 local Mod = W.Module("Net.RingList", { "Core.Base" })
@@ -109,6 +156,15 @@ local K = {
 	PACKED_ON = true,     -- 2.6.5: the packed list (kind Z). false: no field 7 in my questions, no Z sent, a Z received is ignored
 	PACKED_MIN_VER = "2.6.5", -- the first release that reads a Z: sent only to an asker whose question carries this version or a newer one
 	PACKED_ROWS = 12,     -- rows in one Z (what a first answer of FIRST_MESSAGES M holds)
+	CODES_ON = true,      -- 2.6.5: the code list (kind I). false: no field 8 in my questions, no I sent, an I received is ignored
+	CODES_MIN_VER = "2.6.5", -- the first release that reads an I
+	CODE_ITEMS = 40,      -- drivers in one I at most (full rows and code items together; the bytes decide first)
+	SEQ_AHEAD = 50,       -- I messages built for one rider beyond the last number her renewal confirmed: past it she gets Z until she renews
+	TAB_KEEP = 1800,      -- a rider's table is kept this long after her subscription ended
+	TABS_MAX = 60,        -- ... for at most this many riders
+	PUSH_HOLD = 20,       -- changes for a rider who reads I wait this long for more changes ...
+	PUSH_FULL = 8,        -- ... or until this many are owed
+	GONE_HOLD = 0,        -- ... and a driver who closed or left waits only this long
 }
 Mod.K = K
 
@@ -130,6 +186,7 @@ function Mod.ensure()
 		registered = true
 		W.NetKind("M", {}, function(...) return Mod.heard(...) end)
 		W.NetKind("Z", {}, function(...) return Mod.heardZ(...) end) -- 2.6.5: the packed list (an older Wuber drops the kind)
+		W.NetKind("I", {}, function(...) return Mod.heardI(...) end) -- 2.6.5: the code list (the same)
 	end
 	return true
 end
@@ -381,13 +438,16 @@ end
 -- of codes or a text of them). nil for anything else asked.
 -- ver (2.6.5, optional): the asker's version as field 7 of a list or second-opinion question, which asks for the packed
 -- list (Mod.verFor decides whether it is given); never on a driver's check.
-function Mod.qFields(place, ask, codes, ver)
+-- sync (2.6.5, optional): field 8 of a list question, the asker's token and the number of the last code list she read (two
+-- characters 0-9A-Za-z); only after a version, only on "l".
+function Mod.qFields(place, ask, codes, ver, sync)
 	if not (ask == "l" or ask == "s" or ask == "d") then return nil end
 	local out = { cleanPlace(place), ask, codesText(codes) }
 	if ask ~= "d" and type(ver) == "string" then
 		ver = W.Clean(ver, 12)
 		if ver ~= "" then out[4] = ver end
 	end
+	if out[4] and ask == "l" and type(sync) == "string" and sync:match("^%w%w$") then out[5] = sync end
 	return out
 end
 
@@ -403,7 +463,10 @@ function Mod.parseQ(fields)
 	-- (2.6.5) field 7: the asker's version; one that reads the packed list is answered with Z instead of M
 	local ver = type(fields[7]) == "string" and W.Clean(fields[7], 12) or ""
 	local packed = K.PACKED_ON == true and ask ~= "d" and ver ~= "" and W.VerAtLeast(ver, K.PACKED_MIN_VER) == true
-	return { place = cleanPlace(fields[4]), ask = ask, codes = set, list = list, ver = ver, packed = packed }
+	-- (2.6.5) field 8 of a list question: her token and the last code list she read; she reads the code list (kind I)
+	local sync = type(fields[8]) == "string" and fields[8]:match("^%w%w$") and fields[8] or nil
+	if not (sync and packed and ask == "l" and K.CODES_ON == true and W.VerAtLeast(ver, K.CODES_MIN_VER) == true) then sync = nil end
+	return { place = cleanPlace(fields[4]), ask = ask, codes = set, list = list, ver = ver, packed = packed, sync = sync }
 end
 
 ---------------------------------------------------------------------------
@@ -568,6 +631,226 @@ function Mod.verFor(key)
 end
 
 ---------------------------------------------------------------------------
+-- The code list (kind I, 2.6.5): the codec (the wire and the rules are in the header)
+---------------------------------------------------------------------------
+
+local C = {} -- the helpers of the code list (one local for them all)
+
+-- The character of a list number: "0" for none yet, then 1 to 61 and round again.
+function C.seq(n)
+	if type(n) ~= "number" or n <= 0 then return "0" end
+	return P.to((n - 1) % 61 + 1)
+end
+Mod.seqChar = C.seq
+
+-- The one driver of a table who has this code, or nil when none or several have it.
+function C.owner(tab, code)
+	local found
+	for key, e in pairs(tab) do
+		if e.code == code then
+			if found then return nil end
+			found = key
+		end
+	end
+	return found
+end
+
+-- What a message said of a driver, noted in a table: her code, name, price and place as said; a g takes her out.
+function C.note(tab, key, name, letter, price, place)
+	if letter == "g" then
+		tab[key] = nil
+	else
+		tab[key] = { code = Mod.code(key, letter, price, place), name = name, price = price, place = place }
+	end
+end
+
+-- Does this client speak the code list? (the switch, the packed list it rides on, and its own version)
+function Mod.codesOn()
+	return K.CODES_ON == true and K.PACKED_ON == true and type(W.VERSION) == "string" and W.VerAtLeast(W.VERSION, K.CODES_MIN_VER) == true
+end
+
+-- One code item, or nil, why. held: the table's entry of the driver ({ code, price, ... }); index: the 1-based index of the
+-- row's place in f3, or 0 = the place she holds. A g item is the code and one character.
+function Mod.packCode(row, held, index)
+	if type(row) ~= "table" or type(held) ~= "table" or type(held.code) ~= "string" then return nil, "row" end
+	local letter = Mod.letter(row.state)
+	if not letter then return nil, "state" end
+	local mark = (row.mark == 1 or row.mark == true or row.mark == "1") and 1 or 0
+	if letter == "g" then return held.code .. P.to(6 + mark) end
+	if type(index) ~= "number" or index < 0 or index > 61 or math.floor(index) ~= index then return nil, "index" end
+	local price = tonumber(row.price)
+	if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then
+		return nil, "price"
+	end
+	local digits = price ~= held.price and P.to(price) or ""
+	if #digits > 6 then return nil, "price" end
+	local age = math.min(wholeCopper(row.age), K.AGE_MAX)
+	return held.code .. P.to(#digits * 8 + P.STATE[letter] * 2 + mark) .. P.to(index) .. P.to(age, 2) .. digits
+end
+
+-- One code item read at byte at of a code field: { code, state, mark, index (0: the place she holds), age, price (nil: the
+-- price she holds) } and its length in bytes; or nil, why. Nothing is trusted.
+function Mod.unpackCode(text, at)
+	if type(text) ~= "string" then return nil, "item" end
+	at = at or 1
+	local code = text:sub(at, at + 1)
+	local head = #text >= at + 2 and P.from(text:sub(at + 2, at + 2)) or nil
+	if not code:match("^[0-9a-z][0-9a-z]$") or not head or head > 55 then return nil, "head" end
+	local n, s, mark = math.floor(head / 8), P.LETTERS[math.floor(head % 8 / 2) + 1], head % 2
+	if s == "g" then
+		if n ~= 0 then return nil, "price" end
+		return { code = code, state = "g", mark = mark, index = 0, age = 0 }, 3
+	end
+	if #text < at + 5 + n then return nil, "short" end
+	local index, age = P.from(text:sub(at + 3, at + 3)), P.from(text:sub(at + 4, at + 5))
+	if not (index and age) then return nil, "head" end
+	local price
+	if n > 0 then
+		local digits = text:sub(at + 6, at + 5 + n)
+		price = digits:sub(1, 1) ~= "0" and P.from(digits) or nil
+		if not price or price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then return nil, "price" end
+	end
+	return { code = code, state = s, mark = mark, index = index, age = math.min(age, K.AGE_MAX), price = price }, 6 + n
+end
+
+-- The fields of one I for W.SendTo(name, "I", unpack(fields)). what: "f" or "c"; rows as for Mod.buildZ, each with its place;
+-- tab: this rider's table (it is CHANGED: every row that goes in is noted in it, in order); sync: the two characters after
+-- what in f2 (her token and this message's number); place: f3 when no row names a place. A driver the table holds under a
+-- code of her own goes as a code item, any other as a full row. Rows are added while the message fits in K.MAX_BYTES, f3 in
+-- K.PLACES_BYTES and K.CODE_ITEMS; the first that does not fit ends the message. A row that cannot be encoded, or names a
+-- driver already in this message, is skipped. Returns the fields, how many rows went in, how many entries were used up, and
+-- the code items in order as { code, key }; nil for another what or without a table.
+function Mod.buildI(what, rows, tab, sync, place)
+	if not (what == "f" or what == "c") or type(tab) ~= "table" or type(sync) ~= "string" or not sync:match("^%w%w$") then return nil end
+	local hears, spare = hearsFlag(), #cleanPlace(place)
+	local base = #("I~" .. tostring(W.PROTO)) + 1 + #hears + 1 + 1 + #sync
+	local list, index, f3len, rowsLen = {}, {}, 0, 0
+	local out, refs, done = {}, {}, {}
+	local took, used, prev, open = 0, 0, nil, false -- open: the last field of out is a code field
+	for _, row in ipairs(type(rows) == "table" and rows or {}) do
+		if took >= K.CODE_ITEMS then break end
+		local key = type(row) == "table" and (row.key or W.Key(row.name)) or nil
+		local letter = key and Mod.letter(row.state)
+		if letter and not done[key] then
+			local p = cleanPlace(row.place or "")
+			local np = W.NormPlace(p)
+			local held = tab[key]
+			if held and C.owner(tab, held.code) ~= key then held = nil end -- (another driver has her code: the name goes)
+			local stays = held ~= nil and (letter == "g" or W.NormPlace(held.place or "") == np)
+			local at, newF3 = index[np], f3len
+			if not stays and not at then newF3 = f3len + (#list > 0 and 1 or 0) + #p end
+			local enc, after, cost
+			if held then
+				enc = Mod.packCode(row, held, stays and 0 or (at or #list + 1))
+				if enc then cost = (open and #out[#out] + #enc <= 60) and #enc or 2 + #enc end
+			else
+				enc, after = Mod.packRow(row, at or #list + 1, prev)
+				if enc then cost = 1 + #enc end
+			end
+			if enc then
+				if newF3 > K.PLACES_BYTES or base + 1 + math.max(newF3, spare) + rowsLen + cost > K.MAX_BYTES then break end
+				if not stays and not at then
+					list[#list + 1] = p
+					index[np] = #list
+					f3len, at = newF3, #list
+				end
+				local price = letter ~= "g" and tonumber(row.price) or 0
+				if held then
+					if cost == #enc then out[#out] = out[#out] .. enc else out[#out + 1] = "=" .. enc end
+					open = true
+					refs[#refs + 1] = { code = held.code, key = key }
+					C.note(tab, key, held.name, letter, price, stays and held.place or list[at])
+				else
+					out[#out + 1] = enc
+					open, prev = false, after
+					C.note(tab, key, goodName(row.name), letter, price, list[at])
+				end
+				rowsLen = rowsLen + cost
+				took, done[key] = took + 1, true
+			end
+		end
+		used = used + 1
+	end
+	if #list == 0 then list[1] = cleanPlace(place) end
+	local fields = { hears, what .. sync, table.concat(list, ";") }
+	for _, e in ipairs(out) do fields[#fields + 1] = e end
+	return fields, took, used, refs
+end
+
+-- What an I is, her token and its number, from its second field; nil when that is not the three characters of an I.
+function Mod.peekI(fields)
+	local f2 = type(fields) == "table" and type(fields[2]) == "string" and fields[2] or ""
+	return f2:match("^([fc])(%w)(%w)$")
+end
+
+-- An I read (the fields W.Decode gave): the table Mod.parseZ gives for a Z of the same rows, plus tok, seq (the two sync
+-- characters) and unread (code items no single driver of the table has: they are in no row). tab: the rider's table for
+-- this lighthouse, or nil when she may not read codes from this message (every item is then unread); it is CHANGED: every
+-- row read is noted in it, in order. A row read from a code item carries code. nil, why for an unknown what, a places field
+-- over K.PLACES_BYTES or more than K.CODE_ITEMS drivers (the whole message is dropped, the table untouched).
+function Mod.parseI(fields, tab)
+	if type(fields) ~= "table" then return nil, "fields" end
+	local what, tok, seq = Mod.peekI(fields)
+	if not what then return nil, "what" end
+	local raw = type(fields[3]) == "string" and fields[3] or ""
+	if #raw > K.PLACES_BYTES then return nil, "places" end
+	local places = splitPlaces(raw)
+	if type(tab) ~= "table" then tab = nil end
+	-- first what every field says, in order, with no table
+	local said, bad, prev = {}, 0, nil
+	for i = 4, #fields do
+		local f = fields[i]
+		if type(f) == "string" and f:sub(1, 1) == "=" then
+			local at = 2
+			if #f < 4 then bad = bad + 1 end
+			while at <= #f do
+				local item, len = Mod.unpackCode(f, at)
+				if not item then bad = bad + 1 break end
+				said[#said + 1] = item
+				at = at + len
+			end
+		else
+			local row, _, after = Mod.unpackRow(f, prev)
+			prev = after
+			if row then said[#said + 1] = row else bad = bad + 1 end
+		end
+	end
+	if #said > K.CODE_ITEMS then return nil, "rows" end
+	local m = { hears = fields[1] == "1", what = what, tok = tok, seq = seq, place = places[1], places = places, rows = {}, bad = bad,
+		unread = 0, unknown = {} }
+	local seen = {}
+	for _, s in ipairs(said) do
+		if s.code then
+			local key = tab and C.owner(tab, s.code) or nil
+			local held = key and tab[key]
+			local p = held and (s.index == 0 and held.place or places[s.index])
+			if not held then
+				m.unread = m.unread + 1
+			elseif p == nil or seen[key] then
+				m.bad = m.bad + 1
+			else
+				seen[key] = true
+				local price = s.state == "g" and 0 or s.price or held.price
+				m.rows[#m.rows + 1] = { name = held.name, key = key, state = s.state, price = price, age = s.age, mark = s.mark, place = p, code = s.code }
+				C.note(tab, key, held.name, s.state, price, p)
+			end
+		else
+			local p = places[s.index]
+			if p and not seen[s.key] then
+				seen[s.key] = true
+				s.place = p
+				if s.index == 1 then s.index = nil end
+				m.rows[#m.rows + 1] = s
+				if tab then C.note(tab, s.key, s.name, s.state, s.price, p) end
+			else
+				m.bad = m.bad + 1
+			end
+		end
+	end
+	return m
+end
+
+---------------------------------------------------------------------------
 -- State (nothing is saved, nothing is shown)
 ---------------------------------------------------------------------------
 
@@ -579,7 +862,9 @@ local S = {
 	gap = {},              -- key -> when I last answered her list, renewal or second opinion question
 	prov = {}, nProv = 0,  -- key -> { key, name, place, state (letter), price, age, at, from, checked }: pulled rows, not first-hand
 	n = 0,                 -- the order owed rows were noted in
-	stats = { f = 0, c = 0, s = 0, d = 0, z = 0, rows = 0, malformed = 0, ignored = 0, pulled = 0, errors = 0 },
+	stats = { f = 0, c = 0, s = 0, d = 0, z = 0, rows = 0, malformed = 0, ignored = 0, pulled = 0, errors = 0,
+		i = 0, items = 0, ifull = 0, resets = 0, held = 0 }, -- (2.6.5, the code list: I messages, code items and full rows in them, tables started anew, batches held)
+	kept = {}, nKept = 0,  -- key -> { ep, seq, acked, tab, at }: the tables of riders whose subscription ended (the code list)
 	lastError = nil,
 }
 
@@ -771,10 +1056,13 @@ local function offerRows(class, key, addr, what, rows, msgs, opts)
 	local queue, unknown = {}, opts.unknown
 	local kind, build = "M", Mod.buildM
 	if opts.packed and K.PACKED_ON == true then kind, build = "Z", Mod.buildZ end
+	local sub = opts.sub
+	if sub and (what == "f" or what == "c") and C.kind(sub, opts.packed) == "I" then kind = "I" end -- (2.6.5: she reads the code list)
 	for i, r in ipairs(rows) do queue[i] = r end
 	local fn
 	fn = function()
 		if not Mod.on() or not openDriver() then return nil end
+		if kind == "I" and (S.subs[sub.key] ~= sub or not sub.sync) then return nil end -- (her table is gone: nothing can be numbered)
 		while true do
 			local fresh = {}
 			for _, r in ipairs(queue) do
@@ -786,7 +1074,9 @@ local function offerRows(class, key, addr, what, rows, msgs, opts)
 			end
 			queue = fresh
 			if #queue == 0 and not (unknown and #unknown > 0) then return nil end
-			local fields, took, used = build(what, queue, unknown, opts.place)
+			local fields, took, used, refs
+			if kind == "I" then fields, took, used, refs = Mod.buildI(what, queue, sub.tab, sub.ep .. C.seq(sub.seq + 1), opts.place)
+			else fields, took, used = build(what, queue, unknown, opts.place) end
 			if not fields then return nil end
 			for i = 1, used do
 				local r = table.remove(queue, 1)
@@ -795,10 +1085,11 @@ local function offerRows(class, key, addr, what, rows, msgs, opts)
 			if took > 0 or (unknown and #unknown > 0) then
 				S.stats[what] = S.stats[what] + 1
 				if kind == "Z" then S.stats.z = S.stats.z + 1 end
+				if kind == "I" then C.sent(sub, took, refs) end
 				S.stats.rows = S.stats.rows + took
 				msgs, unknown = msgs - 1, nil
 				if #queue > 0 then
-					if msgs > 0 then stage(class, key, ":m", addr, kind, fn)
+					if msgs > 0 then stage(class, key, ":m", addr, kind, fn, kind == "I" and C.done(sub) or nil)
 					elseif opts.overflow then opts.overflow(queue) end
 				end
 				return fields
@@ -806,7 +1097,7 @@ local function offerRows(class, key, addr, what, rows, msgs, opts)
 			if used == 0 then return nil end
 		end
 	end
-	return stage(class, key, ":m", addr, kind, fn)
+	return stage(class, key, ":m", addr, kind, fn, kind == "I" and C.done(sub) or nil)
 end
 
 local function stageNames(key, addr, names)
@@ -845,8 +1136,102 @@ local function filterFor(p)
 	return nil
 end
 
+-- (2.6.5, the code list) A rider's table outlives her subscription for K.TAB_KEEP s (at most K.TABS_MAX tables; the oldest
+-- goes first): when she opens her window again, the drivers she still holds go to her as codes.
+function C.keep(key, sub)
+	if not (sub.sync and type(sub.tab) == "table" and next(sub.tab) ~= nil) then return end
+	if not S.kept[key] then S.nKept = S.nKept + 1 end
+	S.kept[key] = { ep = sub.ep, seq = sub.seq, acked = sub.acked, tab = sub.tab, at = now() }
+	while S.nKept > K.TABS_MAX do
+		local oldest
+		for k, e in pairs(S.kept) do
+			if not oldest or e.at < S.kept[oldest].at or (e.at == S.kept[oldest].at and k < oldest) then oldest = k end
+		end
+		S.kept[oldest], S.nKept = nil, S.nKept - 1
+	end
+end
+
+-- Her list question's field 8 (q.sync: her token and the number of the last I she read) against what I hold for her. The
+-- same token and a number I did send since her last renewal: we are in step (that number is confirmed). Anything else (a
+-- new token, a number I never sent, no table of mine): an empty table for her token, counted on from her number. A
+-- question without the field: she reads no I. Returns true when a table of mine was thrown away.
+function C.sync(sub, key, q)
+	if not q.sync then
+		sub.sync, sub.ep, sub.tab = false, nil, nil
+		return false
+	end
+	local tok, s = q.sync:sub(1, 1), q.sync:sub(2, 2)
+	if not sub.sync and S.kept[key] then
+		local kept = S.kept[key]
+		S.kept[key], S.nKept = nil, S.nKept - 1
+		sub.sync, sub.ep, sub.seq, sub.acked, sub.tab = true, kept.ep, kept.seq, kept.acked, kept.tab
+	end
+	if sub.sync and sub.ep == tok then
+		for n = sub.acked, sub.seq do
+			if C.seq(n) == s then
+				sub.acked = n
+				return false
+			end
+		end
+	end
+	local had = sub.sync == true and next(sub.tab) ~= nil
+	local n = s == "0" and 0 or P.from(s)
+	sub.sync, sub.ep, sub.seq, sub.acked, sub.tab = true, tok, n, n, {}
+	if had then S.stats.resets = S.stats.resets + 1 end
+	return had
+end
+
+-- The kind a list (f or c) for this subscriber goes as: I when her question said she reads the code list and her numbers are
+-- within reach, else Z when she reads the packed list, else M.
+function C.kind(sub, packed)
+	if sub and sub.sync and K.CODES_ON == true and K.PACKED_ON == true and sub.seq - sub.acked < K.SEQ_AHEAD then return "I" end
+	if packed and K.PACKED_ON == true then return "Z" end
+	return "M"
+end
+
+-- An I for her was built: its number is used up, and the stats count it.
+function C.sent(sub, took, refs)
+	sub.seq = sub.seq + 1
+	local n = type(refs) == "table" and #refs or 0
+	S.stats.i, S.stats.items, S.stats.ifull = S.stats.i + 1, S.stats.items + n, S.stats.ifull + (took or 0) - n
+end
+
+-- Are her owed changes sent now? A rider who reads the code list gets them together: they wait up to K.PUSH_HOLD s for more
+-- (or until K.PUSH_FULL are owed), so one whisper carries what several would. Everybody else: at once, as in 2.6.4.
+function C.due(sub, t)
+	if not (sub.sync and K.CODES_ON == true and K.PUSH_HOLD > 0) then return true end
+	if not sub.owedSince then
+		sub.owedSince = t
+		S.stats.held = S.stats.held + 1
+	end
+	local waited = t - sub.owedSince
+	if waited >= K.PUSH_HOLD then return true end
+	local n = 0
+	for _, e in pairs(sub.owed) do
+		n = n + 1
+		if e.gone and waited >= K.GONE_HOLD then return true end
+	end
+	return n >= K.PUSH_FULL
+end
+
+-- The outbox refused an I that was built for her: its number was never sent, and my table holds what it said. The number is
+-- used again and my table starts empty (her table still holds every driver mine will hold).
+function C.refused(sub)
+	if not sub.sync then return end
+	sub.tab = {}
+	if sub.seq > sub.acked then sub.seq = sub.seq - 1 end
+end
+
+-- The done function of a staged list for her (Net.RingBudget tells what became of it).
+function C.done(sub)
+	return function(outcome)
+		if outcome == "refused" then C.refused(sub) end
+	end
+end
+
 local function dropSub(key)
 	if S.subs[key] then
+		C.keep(key, S.subs[key])
 		S.subs[key] = nil
 		S.nSubs = S.nSubs - 1
 		if S.nSubs <= 0 then S.nSubs, S.last = 0, nil end
@@ -868,7 +1253,10 @@ local function lighthouse(addr, name, key, q, t)
 	local gapAt = S.gap[key]
 	if gapAt and t - gapAt < K.LIST_GAP then
 		-- asked again too soon: the question only refreshes her subscription and her codes
-		if sub and sameFilter(filter, sub.place) then sub.at, sub.codes, sub.pending, sub.packed = t, q.codes, false, q.packed == true end
+		if sub and sameFilter(filter, sub.place) then
+			sub.at, sub.codes, sub.pending, sub.packed = t, q.codes, false, q.packed == true
+			C.sync(sub, key, q)
+		end
 		return sub == nil and "turned away" or nil
 	end
 	S.gap[key] = t
@@ -898,7 +1286,8 @@ local function lighthouse(addr, name, key, q, t)
 	-- freshest rows, so a row I told her that it leaves out is trusted only if I told her since her previous renewal (her codes
 	-- may not hold it yet); otherwise she may have lost it, and it is sent again. An EMPTY field always means "I hold nothing
 	-- from you": what I noted is forgotten and everything is sent.
-	local full = #q.list >= K.CODES_SEND
+	-- (2.6.5: a rider who starts a new token lost a list of mine: what I told her since her previous renewal is not trusted)
+	local full = not C.sync(sub, key, q) and #q.list >= K.CODES_SEND
 	local prev = sub.at or 0
 	local held = {}
 	if #q.list > 0 then
@@ -908,6 +1297,7 @@ local function lighthouse(addr, name, key, q, t)
 	end
 	sub.name, sub.addr, sub.place, sub.codes, sub.held, sub.at, sub.pending = name, addr, filter, q.codes, held, t, false
 	sub.packed = q.packed == true -- (2.6.5: her question says she reads the packed list; her changes follow her last question)
+	sub.owedSince = nil -- (what she lacks goes in this answer: a held batch starts anew)
 	local rows = ringRows(filter, key)
 	-- (what she asked for decides the extra rows: a place ring answers a rider of its own place with filter "", but the pulled
 	-- rows of other places are not hers; a rider of everything gets the first-hand rows of other places too once my ring has
@@ -948,21 +1338,31 @@ local function lighthouse(addr, name, key, q, t)
 	if #rows > 0 then
 		-- two messages now, whatever the places; every other row she lacks is owed to her and follows in her turns
 		offerRows("answer", key, addr, first and "f" or "c", rows, K.FIRST_MESSAGES, { sub = sub, packed = sub.packed, overflow = function(left)
-			if S.subs[key] == sub then oweRows(sub, left) end
+			if S.subs[key] == sub then
+				oweRows(sub, left)
+				sub.owedSince = now() - K.PUSH_HOLD -- (the rest of an answer is no change to wait with)
+			end
 		end })
 	elseif first then
 		-- subscribed and nothing to send: an empty f says so. Without it her home could not tell "you are served" from a full
 		-- or wrong-place lighthouse, who answers with her D alone. (A renewal with nothing new sends nothing.)
-		local packed = sub.packed and K.PACKED_ON == true
-		stage("answer", key, ":m", addr, packed and "Z" or "M", function()
+		local kind = C.kind(sub, sub.packed)
+		local packed = kind == "Z"
+		stage("answer", key, ":m", addr, kind, function()
 			if S.subs[key] ~= sub or not Mod.on() or not openDriver() then return nil end
+			if kind == "I" and not sub.sync then return nil end
 			S.stats.f = S.stats.f + 1
+			if kind == "I" then
+				local fields = Mod.buildI("f", {}, sub.tab, sub.ep .. C.seq(sub.seq + 1), q.place)
+				C.sent(sub, 0, nil)
+				return fields
+			end
 			if packed then
 				S.stats.z = S.stats.z + 1
 				return (Mod.buildZ("f", {}, nil, q.place))
 			end
 			return (Mod.buildM("f", {}, nil, q.place))
-		end)
+		end, kind == "I" and C.done(sub) or nil)
 	end
 end
 
@@ -1048,10 +1448,13 @@ local function pushOwed(sub)
 		if not e.gone then onlyGone = false end
 	end
 	sub.pending, sub.pendingAt = true, now()
-	local packed = sub.packed and K.PACKED_ON == true -- (2.6.5: a subscriber who reads the packed list gets her changes as Z)
-	local ok = stage(onlyGone and "close" or "push", sub.key, ":m", sub.addr, packed and "Z" or "M", function()
+	local kind = C.kind(sub, sub.packed) -- (2.6.5: her changes go as she reads lists: I, Z or M)
+	local packed = kind == "Z"
+	local ok = stage(onlyGone and "close" or "push", sub.key, ":m", sub.addr, kind, function()
 		sub.pending = false
 		if S.subs[sub.key] ~= sub or not Mod.on() or not openDriver() or hasBooked(sub.key) then return nil end
+		if kind == "I" and not sub.sync then return nil end -- (she no longer reads I: the changes stay owed and go in her form)
+		sub.owedSince = nil
 		local keys, t = {}, now()
 		for key, e in pairs(sub.owed) do keys[#keys + 1] = key end
 		table.sort(keys, function(a, b) return sub.owed[a].n < sub.owed[b].n end)
@@ -1074,17 +1477,20 @@ local function pushOwed(sub)
 				sub.owed[key] = nil
 			end
 		end
-		local fields, took, used = (packed and Mod.buildZ or Mod.buildM)("c", list)
-		for i = 1, used do
+		local fields, took, used, refs
+		if kind == "I" then fields, took, used, refs = Mod.buildI("c", list, sub.tab, sub.ep .. C.seq(sub.seq + 1))
+		else fields, took, used = (packed and Mod.buildZ or Mod.buildM)("c", list) end
+		for i = 1, used or 0 do
 			sub.owed[list[i].key] = nil
 			noteHeld(sub, list[i])
 		end
 		if not fields or took == 0 then return nil end
 		S.stats.c = S.stats.c + 1
 		if packed then S.stats.z = S.stats.z + 1 end
+		if kind == "I" then C.sent(sub, took, refs) end
 		S.stats.rows = S.stats.rows + took
 		return fields
-	end)
+	end, kind == "I" and C.done(sub) or nil)
 	if not ok then sub.pending = false end
 end
 
@@ -1188,6 +1594,32 @@ function Mod.heardZ(addr, name, key, fields, chan)
 	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
 end
 
+-- The handler of the kind I, the code list (2.6.5; Net.Inbox, whisper only). The rider side says whether codes may be read
+-- from this message (its token is hers and its number the next: Net.RingRider.syncTab gives her table for this sender);
+-- the message is then read into the table an M gives and handed on like an M. Codes that could not be read, or a row that
+-- could not, end her token (Net.RingRider.syncNote); only a row that cannot be read at all counts as malformed.
+function Mod.heardI(addr, name, key, fields, chan)
+	if not Mod.on() or K.CODES_ON ~= true or K.PACKED_ON ~= true or chan ~= "WHISPER" then return end
+	local ok, err = pcall(function()
+		local rr = W.Mod("Net.RingRider")
+		local what, tok, seq = Mod.peekI(fields)
+		local tab = what and rr and type(rr.syncTab) == "function" and rr.syncTab(key, tok, seq) or nil
+		local m = Mod.parseI(fields, tab)
+		if not m or m.bad > 0 then malformed(key) end
+		if rr and type(rr.syncNote) == "function" then
+			local read = 0
+			for _, row in ipairs(m and m.rows or {}) do
+				if row.code then read = read + 1 end
+			end
+			if m then rr.syncNote(key, m.tok, m.unread, m.bad, read) elseif tok then rr.syncNote(key, tok, 0, 1, 0) end
+		end
+		if not m then return end
+		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
+		else S.stats.ignored = S.stats.ignored + 1 end
+	end)
+	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
+end
+
 -- The three extra fields of the ring check's Q: my ring's place, "d" and the codes of the rows I hold of my ring (the
 -- freshest first); nil while the lists are off or I am not an open driver.
 function Mod.checkFields()
@@ -1274,6 +1706,11 @@ end
 local function step()
 	local t = now()
 	local driving = openDriver()
+	if S.nKept > 0 then
+		for key, e in pairs(S.kept) do
+			if t - e.at > K.TAB_KEEP then S.kept[key], S.nKept = nil, S.nKept - 1 end
+		end
+	end
 	if not driving then
 		if S.nSubs > 0 then S.subs, S.nSubs, S.last = {}, 0, nil end
 		if S.nProv > 0 then S.prov, S.nProv = {}, 0 end
@@ -1287,7 +1724,8 @@ local function step()
 		detect()
 		for _, sub in pairs(S.subs) do
 			if sub.pending and t - (sub.pendingAt or t) >= K.PENDING_RETRY then sub.pending = false end
-			if not sub.pending and next(sub.owed) then pushOwed(sub) end
+			if next(sub.owed) == nil then sub.owedSince = nil
+			elseif not sub.pending and C.due(sub, t) then pushOwed(sub) end
 		end
 	end
 	for key, a in pairs(S.asked) do
@@ -1370,5 +1808,5 @@ function Mod.stats()
 	local s = S.stats
 	return { lists = { f = s.f, c = s.c, s = s.s, d = s.d }, sent = s.f + s.c + s.s + s.d, packed = s.z, rows = s.rows,
 		subscribers = S.nSubs, provisional = S.nProv, malformed = s.malformed, ignored = s.ignored, pulled = s.pulled,
-		errors = s.errors }
+		errors = s.errors, codes = { msgs = s.i, items = s.items, full = s.ifull, resets = s.resets, held = s.held, kept = S.nKept } }
 end

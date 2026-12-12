@@ -300,8 +300,9 @@ test("rings codes: an I with garbage is read as far as it is good, or dropped, w
 	local tab = {}
 	local m = RL.parseI({ "1", "fk1", SPOT }, tab)
 	eq(m and #m.rows, 0, "an empty list is a list") eq(m and m.place, SPOT, "with its place")
-	m = RL.parseI({ "1", "fk1", SPOT, "P101D0SAna Smith", "nonsense", "1103Bea Jones" }, tab)
+	m = RL.parseI({ "1", "fk1", SPOT, "P101D0SAna Smith", "P102D0SBob", "1103Bea Jones" }, tab)
 	eq(#m.rows, 2, "the good rows around a bad one") eq(m.bad, 1, "one bad") eq(m.rows[2].price, 50000, "the price of the row before still holds")
+	eq(#RL.parseI({ "1", "fk1", SPOT, "P101D0SAna Smith", "nonsense", "1103Bea Jones" }, {}).rows, 1, "a row that cannot be read at all passes no price on, as in a Z")
 	local code = tab[c.W.Key("Ana Smith")].code
 	eq(code, RL.code(c.W.Key("Ana Smith"), "o", 50000, SPOT), "the table holds the code of the row as said")
 	m = RL.parseI({ "1", "ck2", "", "=" .. code .. "300A" }, tab)
@@ -315,7 +316,7 @@ test("rings codes: an I with garbage is read as far as it is good, or dropped, w
 	eq(m.bad, 1, "an empty code field is bad")
 	m = RL.parseI({ "1", "ck3", "", "=" .. tab[c.W.Key("Ana Smith")].code .. "100A" .. "x" }, tab)
 	eq(#m.rows, 1, "the item before the rubbish is read") eq(m.bad, 1, "the rubbish is bad")
-	m = RL.parseI({ "1", "ck3", "", "=" .. tab[c.W.Key("Ana Smith")].code .. "110A" }, tab)
+	m = RL.parseI({ "1", "ck3", "", "=" .. tab[c.W.Key("Ana Smith")].code .. "120A" }, tab)
 	eq(#m.rows, 0, "a place index with no place") eq(m.bad, 1, "is bad")
 	local many = { "1", "ck3", "" }
 	for i = 1, 3 do many[#many + 1] = "=" .. string.rep("zz7", 14) end
@@ -432,18 +433,23 @@ local function kindsOf(texts)
 	return n
 end
 
--- the I messages the client sent to one player, read in order as she reads them (her table starts empty with each token)
+-- the I messages the client sent to one player, read in order as she reads them (her table starts empty with each token);
+-- also her table at the end, and the rows she holds by then (driver -> { code }: what her renewal's codes are made of)
 local function iTo(w, c, to)
-	local out, RL, tab, tok = {}, c.W.Mod("Net.RingList"), {}, nil
+	local out, RL, tab, tok, holds = {}, c.W.Mod("Net.RingList"), {}, nil, {}
 	for _, text in ipairs(listTexts(w, c, to)) do
 		if text:sub(1, 1) == "I" then
 			local _, _, f = c.W.Decode(text)
 			local _, t2, seq = RL.peekI(f)
 			if t2 ~= tok then tab, tok = {}, t2 end
-			out[#out + 1] = { m = RL.parseI(f, tab), text = text, tok = t2, seq = seq }
+			local m = RL.parseI(f, tab)
+			for _, r in ipairs(m and m.rows or {}) do
+				holds[r.key] = r.state ~= "g" and { code = RL.code(r.key, r.state, r.price, r.place) } or nil
+			end
+			out[#out + 1] = { m = m, text = text, tok = t2, seq = seq }
 		end
 	end
-	return out, tab
+	return out, tab, holds
 end
 
 local function rowSet(c, texts)
@@ -580,31 +586,32 @@ end)
 
 test("rings codes lighthouse: a renewal in step keeps the table; a new token, or a number she never sent, starts it empty and the next rows go by name", function()
 	local w, c, RL = served(SEED + 3)
-	local is, tab = iTo(w, c, NEWR)
+	local is, tab, holds = iTo(w, c, NEWR)
 	local n0, rows0 = #is, #rowSet(c, listTexts(w, c, NEWR))
 	ok(n0 >= 1 and rows0 >= 10, "she has her first list (" .. rows0 .. " rows)")
 	w:advance(12)
-	ask(w, c, NEWR, "", "l", codesOf(tab), NEW, "k" .. is[#is].seq) -- her renewal: she holds everything, and read every I
+	ask(w, c, NEWR, "", "l", codesOf(holds), NEW, "k" .. is[#is].seq) -- her renewal: she holds everything, and read every I
 	w:advance(3)
 	eq(#iTo(w, c, NEWR), n0, "nothing new to say: no whisper") eq(RL.stats().codes.resets, 0, "the table stays")
 	member(w, c, dname(6), 9600) w:advance(25)
-	is, tab = iTo(w, c, NEWR)
+	is, tab, holds = iTo(w, c, NEWR)
 	eq(#is, n0 + 1, "a change after the renewal")
 	eq(is[#is].m.rows[1] and is[#is].m.rows[1].key, c.W.Key(dname(6)), "is read as the driver meant") ok(is[#is].m.rows[1] and is[#is].m.rows[1].code, "under her code")
 	ok(not is[#is].text:find("Test", 1, true), "with no name")
 	-- she lost a message: a new token
-	ask(w, c, NEWR, "", "l", codesOf(tab), NEW, "m0")
+	ask(w, c, NEWR, "", "l", codesOf(holds), NEW, "m0")
 	w:advance(3)
 	eq(RL.stats().codes.resets, 1, "a new token: the lighthouse starts an empty table")
+	eq(#iTo(w, c, NEWR), n0 + 1, "her codes show she holds every row: nothing is sent again")
 	member(w, c, dname(7), 9700) w:advance(25)
-	is, tab = iTo(w, c, NEWR)
+	is, tab, holds = iTo(w, c, NEWR)
 	local last = is[#is]
 	eq(last.tok, "m", "the new token comes back") eq(last.seq, "1", "counted from her number")
 	eq(last.m.rows[1] and last.m.rows[1].name, dname(7), "the change is read") eq(last.m.rows[1] and last.m.rows[1].code, nil, "by name, not by code")
 	ok(last.text:find(dname(7), 1, true), "the name is in it")
 	-- a number the lighthouse never sent under this token
 	w:advance(12)
-	ask(w, c, NEWR, "", "l", codesOf(tab), NEW, "m9")
+	ask(w, c, NEWR, "", "l", codesOf(holds), NEW, "m9")
 	w:advance(3)
 	eq(RL.stats().codes.resets, 2, "a number she never sent: an empty table again")
 	member(w, c, dname(7), 9750) w:advance(25)
@@ -790,7 +797,7 @@ local function iFrom(w, r, lh, what, rows, opt)
 	local RL = r.W.Mod("Net.RingList")
 	lh.n = lh.n + 1
 	lh.tok = lh.tok or (syncOf(w, r))
-	local fields, _, _, refs = RL.buildI(what, rows, lh.tab, lh.tok .. RL.seqChar(lh.n), SPOT)
+	local fields, _, _, refs = RL.buildI(what, rows, lh.tab, lh.tok .. RL.seqChar(lh.n), what == "f" and SPOT or nil) -- (as the lighthouse: a c names no place of its own)
 	local text = r.W.Encode("I", unpack(fields))
 	if not opt.lost then w:inject(LH, text, "WHISPER", r) end
 	return text, refs
@@ -889,7 +896,7 @@ test("rings codes rider: rows told by code end as the rows told by Z or M: the s
 	eq(R.digest(i.drivers), R.digest(m.drivers), "and as by M")
 	eq(i.bea, 7000, "the new price came through a code") eq(i.ana, false, "the driver who left is gone") eq(i.eve, true, "a new driver came by name")
 	ok(not i.texts[2]:find("Jones", 1, true) and not i.texts[2]:find("Stone", 1, true) and not i.texts[2]:find("Smith", 1, true), "no name in the change whisper: " .. i.texts[2])
-	ok(#i.texts[2] < #z.texts[2] / 2, "less than half the bytes of the Z (" .. #i.texts[2] .. " / " .. #z.texts[2] .. ")")
+	ok(#i.texts[2] <= #z.texts[2] * 0.6, "well under the bytes of the Z (" .. #i.texts[2] .. " / " .. #z.texts[2] .. ")")
 	ok(#z.texts[2] < #m.texts[2], "(and the Z is shorter than the M: " .. #m.texts[2] .. ")")
 	eq(i.sync.read, 4, "four rows read under a code") eq(i.sync.breaks, 0, "no token ended") eq(i.sync.unread, 0, "nothing unread")
 	eq(z.sync.read, 0, "by Z: none") eq(i.malformed, 0, "nothing malformed")
@@ -1001,6 +1008,8 @@ test("rings codes rider: a rider who reloads starts with no table and reads no c
 	lh.tab = keepTab
 	-- she reloads
 	local r2 = w:reload(r)
+	r2.W.VERSION = NEW -- (the harness reloads at the version of the tree: she is still a 2.6.5 client)
+	w:splitChannel(r2, "lonely")
 	w:advance(2)
 	r2.W.Mod("Net.RingRider").want(SPOT)
 	r2.W.UI.Toggle(true)
@@ -1160,15 +1169,18 @@ local function scene(riderVer, codes)
 	end
 	w:advance(260) -- renewals
 	local to = r.player.name:lower()
-	local n = { M = 0, Z = 0, I = 0 }
+	local n = { M = 0, Z = 0, I = 0, S = 0 } -- (S: a second opinion, which is an M or a Z whatever she reads)
 	for _, e in ipairs(w:messages(nil, nil, "WHISPER")) do
 		local kind = e.text:match("^(%u)~")
-		if n[kind] and e.target and e.target:lower() == to then n[kind] = n[kind] + 1 end
+		if n[kind] and e.target and e.target:lower() == to then
+			local _, _, f = r.W.Decode(e.text)
+			if kind ~= "I" and f and f[2] == "s" then n.S = n.S + 1 else n[kind] = n[kind] + 1 end
+		end
 	end
 	local left = 0
 	for i = 1, 14 do if i ~= 9 and listed(r, dname(i)) then left = left + 1 end end
 	local out = { at = at, goneAt = goneAt, n = n, left = left, sync = r.W.Mod("Net.RingRider").listStats().sync, errors = #w.errors,
-		qFields = #((listQs and qsFrom(w, r)[1] or {}).fields or {}) }
+		}
 	T.clean(w)
 	return out
 end

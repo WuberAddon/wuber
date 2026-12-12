@@ -252,7 +252,7 @@ function Mod.drop(key, kind, chan)
 		ign[key], ignSize = nil, ignSize - 1
 	end
 	local class = CLASS_BY_ROAD[chan] or "whisper"
-	local isList = (kind == "M" or kind == "Z") and class == "whisper" -- (Z: the packed list of 2.6.5, counted as a list like an M)
+	local isList = (kind == "M" or kind == "Z" or kind == "I") and class == "whisper" -- (Z: the packed list of 2.6.5, I: its code list; counted as a list like an M)
 	if active(e.off[class], t) or (isList and active(e.off.list, t)) then return dropped(isList and active(e.off.list, t) and "list" or class) end
 	if isList and full(e, "list", K.LIST_PER_MIN, t) then
 		over(e, "list", t)
