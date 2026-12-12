@@ -547,7 +547,10 @@ function DR.BusyTells(c)
 	if type(c) ~= "table" then return false end
 	local src = c.source
 	if src == "whisper" or src == "wuber" or c.auto == "whisper" then return true end
-	if src == "relay" and not c.offer then return true end
+	if src == "relay" and not c.offer then
+		if c.relayFrom then return c.relayFrom == "whisper" end
+		return not c.portalAsk and not c.heardVia
+	end
 	return false
 end
 

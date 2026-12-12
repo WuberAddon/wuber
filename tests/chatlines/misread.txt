@@ -17,5 +17,6 @@ ignore	lf important org	AUD-61: a plain word that holds sum or port
 ignore	WTB summon to Undercity	a buyer for a place this driver does not serve: logged as demand, never listed
 ignore	|cff9d9d9d|Hitem:12345::::::::60:::::|h[Portal Scroll: Orgrimmar]|h|r wtb summon to Orgrimmar pls	LRN-06: a linked item in public chat
 ignore	WTB summon to Orgrimmar |cff71d5ff|Hspell:23161|h[Summon Dreadsteed]|h|r	LRN-06: a linked spell
+ignore	can i train dagggers in org? or UC	a weapon-training question, not a summon request
 invite	WTB summon to Orgrimmar	control: a plain buyer is still read
 lead	Any summons to org?	control: a question with no clear ask waits as a lead

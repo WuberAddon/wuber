@@ -331,11 +331,12 @@ end
 -- a ride's own fields (also 2.1-2.3's); after "|" its Wuber ride, kept on a lead put back (Drive.Net ends it)
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
 	.. "busyTold farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt rideId prepaid payeeBlind askWhere whereTold "
-	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg "
+	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
 	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
 	-- (accept lower price) a deal is for one ride: a finished ride, or one never taken up in time, takes no deal along
 	if c.agreed and (c.state == "paid" or c.state == "done" or GetTime() - (tonumber(c.agreedAt) or 0) > DR.DEAL_KEEP) then dropDeal(c) end
+	if c.state == "paid" or c.state == "done" then c.heardVia, c.heardKind = nil, nil end
 	c.paid, c.price, c.tries = 0, rideFare(c), 0
 	for k in RIDE_KEYS:gmatch("%S+") do if k == "|" and c.state == "lead" and c.wuberRide then break end c[k] = nil end
 end
@@ -413,7 +414,7 @@ function DR.Lead(name, msg, source)
 	local c = DR.customers[k]
 	if c then
 		c.msg = msg
-		if c.state == "lead" and DR.LeadAgain then DR.LeadAgain(c, source) end
+		if c.state == "lead" then c.portalAsk = nil; if DR.LeadAgain then DR.LeadAgain(c, source) end end
 		DR.Changed()
 		return c
 	end
@@ -690,7 +691,7 @@ local function publicLine(text, sender, inMarket)
 	-- the demand log still hears a buyer for a place we don't serve (logged, never listed); a seller's
 	-- line or a bare place name ("Port Orgrimmar") is no demand
 	if want and DR.LogAsk and (verdict ~= "ignore" or why == "another place" or why == "no place named" or why == "unclear destination") then DR.LogAsk(want, sender, text, inMarket) end
-	local portalPlace = (opts.answerPortals ~= false and opts.autoReply ~= false and DR.PortalAsk) and DR.PortalAsk(text) or nil
+	local portalPlace = (opts.answerPortals ~= false and DR.PortalAsk) and DR.PortalAsk(text) or nil
 	if verdict == "ignore" and not portalPlace then return end
 	if DR.db.blocklist[key] then return end
 	-- (skip below price) the line names a price under mine (skip switch on), or under my lowest price (switch off):
@@ -1576,14 +1577,15 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				DR.Changed()
 			end
 		end
-		local function relayRequest(isPort)
+		local function relayRequest(isPort, isPub)
 			DR.relayStation = c3
 			local made = DR.Request(a, "relay")
 			DR.relayStation = nil
 			if type(made) == "table" then
 				lockPrice(made, fare)
 				crewDeal(made, fare)
-				if isPort then made.portalAsk = c3 end
+				if isPort then made.portalAsk = c3 else made.portalAsk = nil end
+				if isPub then made.offer, made.relayFrom = true, "public" else made.relayFrom = "whisper" end
 				W.Fire("DRIVE_REQUEST", made)
 			end
 			return made
@@ -1594,33 +1596,31 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				station(known)
 				lockPrice(known, fare)
 			elseif (b == "public" or b == "pub" or b == "port") and DR.AutoPauseReason and DR.AutoPauseReason() then
-				-- (driver auto pause) a public chat buyer a crew window heard: ignored here as on this window's own
-				-- chat (no invite, no whisper, no lead kept)
-				return
+				return -- (driver auto pause) public buyer heard by a crew window: ignored while auto-paused
 			elseif b == "public" and not o().autoPublic then
 				if not known then
 					local made = DR.Lead(a, nil, "public")
 					if made and c3 then made.station = c3 end
 					crewDeal(made, fare)
 				elseif known.state == "lead" then
-					crewDeal(known, fare)
+					known.portalAsk = nil; crewDeal(known, fare)
 				end
 				if DR.RelayReply then DR.RelayReply(a, e, from) end
 			elseif DR.Role() == "driver" then
 				if b == "pub" or b == "port" then
 					local isPort = (b == "port")
-					if isPort and o().autoReply == false then DR.Lead(a, nil, "relay") return end
+					if isPort and o().answerPortals == false then return end
 					if o().autoPublic then
 						local wasBusy = DR.Busy and DR.Busy() or false
-						local made = relayRequest(isPort)
+						local made = relayRequest(isPort, true)
 						if isPort and DR.TryReply then DR.TryReply(a, nil, "portal", made ~= nil and made.state == "invited", not wasBusy, c3) end
 					else
 						local l = DR.Lead(a, nil, "relay")
-						if l and isPort then l.portalAsk = c3 end
+						if l then l.relayFrom = "public"; if isPort then l.portalAsk = c3 else l.portalAsk = nil end end
 						if isPort and DR.TryReply then DR.TryReply(a, nil, "portal", false, false, c3) end
 					end
 				else
-					local made = relayRequest(false); if made and b == "public" then made.offer = true end -- routed by the window that heard them
+					relayRequest(false, b == "public") -- routed by the window that heard them
 				end
 			end
 		elseif DR.IsLeaderKey(from) or (b == nil and DR.Find(a)) then
