@@ -504,7 +504,7 @@ test("r6 engine: gossip (#13): few drivers live: recently seen ones are passed o
 	-- the other side: aged names are unconfirmed, fresh ones first
 	local c = rider(w, CAL)
 	settle(w)
-	-- (a name seen 15 minutes ago or longer is not taken on that word: NETK.GOSSIP_AGED_ASK, tests/net/bounce_source_test.lua)
+	-- (a name seen 10 minutes ago or longer is not taken on that word: NETK.GOSSIP_AGED_ASK, tests/net/bounce_source_test.lua)
 	w:inject(TESTCHAR, "K~1~Zed Old:9~Rip Gone:600~Amy New", "WHISPER", c)
 	w:advance(1)
 	local un = {}

@@ -585,7 +585,7 @@ end
 -- and not one who is usually on at this hour:
 -- most likely she is not playing now, and a whisper to her comes back "No player named" (real traffic: 49 of one client's
 -- 57 saved drivers were last heard over a day before). Two things go by it. Her first bounce is left alone as long as a
--- second one, as a founder's and a built-in name's are (Net.Rides). And the rounds of a closed window do not ask her
+-- second one, as a built-in name's is (Net.Rides). And the rounds of a closed window do not ask her
 -- (Net.Discovery): she is asked when the player looks, in a "Ping drivers" round, or once somebody says she is on.
 local function longGone(key)
 	local s = seenList()[key]
