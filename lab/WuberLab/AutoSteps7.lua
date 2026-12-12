@@ -96,10 +96,57 @@ local function modOf(W, name)
 	local ok, m = pcall(W.Mod, name)
 	return ok and type(m) == "table" and m or nil
 end
--- every check of a screen runs by itself: one that breaks says so and does not stop the others
+-- every check of a screen runs by itself: one that breaks says so and does not stop the others.
+-- (12 Dec 2026) A check that breaks half-way never reaches its own put-back lines, so what it had changed by then is put back
+-- here: Wuber's own functions it replaced (on W, W.Drive, W.Driver), Simple or Advanced, and the plain saved values of WuberDB
+-- and of this character. In the 2.6.5 round check 11b broke ("script ran too long") after it had switched to Simple mode and
+-- replaced the crew functions: every screen after it ran in Simple mode with no crew, and Earnings' "30 days" was failed for
+-- drawing no heat map. Only a broken check is put back; one that ends puts its own changes back as before.
+local function plainValue(v)
+	local ty = type(v)
+	return ty == "boolean" or ty == "number" or ty == "string"
+end
+local function isFunction(v) return type(v) == "function" end
+local function keep()
+	local W = L.W and L.W() or nil
+	if type(W) ~= "table" then return function() end end
+	local function fields(list, t, want)
+		if type(t) ~= "table" then return end
+		local copy = {}
+		for k, v in pairs(t) do if want(v) then copy[k] = v end end
+		list[#list + 1] = { t = t, copy = copy }
+	end
+	local fns, vals = {}, {}
+	fields(fns, W, isFunction)
+	fields(fns, W.Drive, isFunction)
+	fields(fns, W.Driver, isFunction)
+	local adv = fn(W, "Advanced") and W.Advanced() == true
+	fields(vals, W.db, plainValue)
+	local okC, ch = pcall(function() return fn(W, "Char") and W.Char() or nil end)
+	fields(vals, okC and ch or nil, plainValue)
+	return function()
+		-- a replaced function back (one Wuber made meanwhile is left alone)
+		for _, s in ipairs(fns) do
+			for k, v in pairs(s.copy) do if s.t[k] ~= v then s.t[k] = v end end
+		end
+		-- the mode through Wuber's own switch, so its screens draw again
+		if fn(W, "SetAdvanced") and fn(W, "Advanced") and (W.Advanced() == true) ~= adv then pcall(W.SetAdvanced, adv) end
+		-- the plain values as they were; one the check added goes
+		for _, s in ipairs(vals) do
+			local added = {}
+			for k, v in pairs(s.t) do if plainValue(v) and s.copy[k] == nil then added[#added + 1] = k end end
+			for _, k in ipairs(added) do s.t[k] = nil end
+			for k, v in pairs(s.copy) do if s.t[k] ~= v then s.t[k] = v end end
+		end
+	end
+end
 local function guarded(d, key, f)
+	local back = keep()
 	local ok, err = pcall(f)
-	if not ok then d[key] = { broke = tostring(err):sub(1, 200) } end
+	if not ok then
+		d[key] = { broke = tostring(err):sub(1, 200) }
+		pcall(back)
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -1472,6 +1519,8 @@ do
 		end
 		return false
 	end
+	-- the words the client shows for an English key (another language: Wuber's own translation)
+	local function own(W, key) return (P and P.say and P.say(W, key)) or key end
 
 	-- a_263_rider: 03d (Simple vs Advanced Confirm), 05a (For you dismiss), 10a (Empty Ride seen-earlier + minimap),
 	-- 10b (Empty Ride public-chat sellers), 10c (Empty Ride one button, More menu, Warlock block)
@@ -2274,9 +2323,38 @@ do
 			d.s264 = {}
 			local r = d.s264
 			local UI, DR = W.UI, W.Drive
+			-- (12 Dec 2026) the realm type is W.Ruleset() ("EU-PvE"; nothing while the game names no realm and the player has not
+			-- chosen one), and Settings > Window shows it on the "Realm type" row. Before, this asked W.RealmType, a name Wuber
+			-- never had, so the row could only say "check returned false".
 			guarded(r, "realm07", function()
-				local rt = fn(W, "RealmType") and W.RealmType() or nil
-				r.realm07 = { ok = type(rt) == "string" and rt ~= "", val = rt }
+				if not (fn(W, "Ruleset") and fn(W, "SetRuleset") and fn(W, "RulesetChosen")) then
+					r.realm07 = { ok = false, why = "W.Ruleset, W.SetRuleset or W.RulesetChosen is missing" }
+					return
+				end
+				local rs = W.Ruleset()
+				local wellFormed = rs == nil or (type(rs) == "string" and rs:find("^%u+%-.+$") ~= nil)
+				if fn(UI, "Show") then UI.Show("settings") end
+				if fn(UI, "OpenSettings") then UI.OpenSettings("window") end
+				local st = settingsOf(W)
+				local row = st and st.realmTypeRow
+				local win = uiState(W) and uiState(W).win
+				local texts = win and visibleTexts(win) or {}
+				local label = hasText(texts, "Realm type") or hasText(texts, own(W, "Realm type"))
+				local unknown = hasText(texts, "Not known") or hasText(texts, own(W, "Not known"))
+				local why
+				if not wellFormed then
+					why = "W.Ruleset() gave " .. tostring(rs) .. ", not a region and a realm type"
+				elseif type(row) ~= "table" then
+					why = "Settings has no Realm type row (settings.realmTypeRow)"
+				elseif not label then
+					why = 'Settings > Window does not draw "Realm type"'
+				elseif rs == nil and not unknown then
+					why = 'no realm type is known, yet the row does not say "Not known"'
+				elseif rs ~= nil and unknown then
+					why = "the realm type is " .. rs .. ', yet the row says "Not known"'
+				end
+				r.realm07 = { ok = why == nil, why = why, val = rs,
+					note = rs and ("Settings > Window shows the Realm type row for " .. rs) or 'Settings > Window shows the Realm type row, "Not known" (the game names no realm and none is chosen)' }
 			end)
 			guarded(r, "pioneer04", function()
 				local ri = DR and fn(DR, "RankInfo") and DR.RankInfo() or nil
@@ -2292,15 +2370,42 @@ do
 				if fn(UI, "Show") then UI.Show("settings") end
 				r.clickers05a = { ok = #texts > 0 }
 			end)
+			-- (12 Dec 2026) the Trophy shelf is UI.OpenShelf (module UI.Rider.Shelf) over the Trips tab; 2.6.4 gave it the Driving
+			-- group. Before, this asked for a module "UI.Shelf", a name Wuber never had, so the row could only say false.
 			guarded(r, "shelf06a", function()
-				local Shelf = modOf(W, "UI.Shelf")
-				local ok = false
-				if Shelf and fn(Shelf, "Open") then
-					Shelf.Open("driving")
-					ok = true
-					if fn(Shelf, "Hide") then Shelf.Hide() end
+				if not (fn(UI, "OpenShelf") and fn(UI, "ShelfShown") and fn(UI, "ShelfFrame") and fn(UI, "CloseShelf")) then
+					r.shelf06a = { ok = false, why = "UI.OpenShelf, UI.ShelfShown, UI.ShelfFrame or UI.CloseShelf is missing" }
+					return
 				end
-				r.shelf06a = { ok = ok }
+				local medals = 0
+				for _, ms in ipairs(type(W.MILESTONES) == "table" and W.MILESTONES or {}) do
+					if type(ms) == "table" and ms.group == "driving" then medals = medals + 1 end
+				end
+				if fn(UI, "CloseSettings") then UI.CloseSettings(true) end
+				if fn(UI, "SelectTab") then UI.SelectTab("Trips") end
+				local sheet = UI.OpenShelf()
+				local open = sheet ~= nil and UI.ShelfShown() == true
+				local _, rows, heads = UI.ShelfFrame()
+				local head, n = false, 0
+				for _, h in ipairs(type(heads) == "table" and heads or {}) do
+					if type(h) == "table" and h.group == "driving" and shown(h) then head = true end
+				end
+				for _, row in ipairs(type(rows) == "table" and rows or {}) do
+					if type(row) == "table" and row.group == "driving" and shown(row) then n = n + 1 end
+				end
+				UI.CloseShelf()
+				if fn(UI, "Show") then UI.Show("settings") end
+				local why
+				if not open then
+					why = "the Trophy shelf did not open over the Trips tab"
+				elseif medals == 0 then
+					why = "Wuber has no driving medals (W.MILESTONES, group driving)"
+				elseif not head then
+					why = "the open shelf has no Driving heading"
+				elseif n ~= medals then
+					why = ("the shelf's Driving group shows %d medals, Wuber has %d"):format(n, medals)
+				end
+				r.shelf06a = { ok = why == nil, why = why, note = ("the Trophy shelf opened over Trips with its Driving group, %d medals"):format(n) }
 			end)
 			return true
 		end,
@@ -2315,9 +2420,9 @@ do
 				elseif v.broke then
 					out[#out + 1] = result(name, "look", "check broke: " .. v.broke, step)
 				elseif v.ok then
-					out[#out + 1] = result(name, "pass", "proved locally", step)
+					out[#out + 1] = result(name, "pass", v.note or "proved locally", step)
 				else
-					out[#out + 1] = result(name, "look", "check returned false", step)
+					out[#out + 1] = result(name, "look", v.why and ("fail: " .. v.why) or "check returned false", step)
 				end
 			end
 			checkRow("realm07", "2.6.4 Realm type", "264-07")
