@@ -298,6 +298,7 @@ G.driver1 = {
 	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", action = "click", on = "note", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "Save <Button> @Customers.lua", action = "click", on = "note", expect = "changed" },
 	{ id = "Gifted <Button> @Customers.lua", action = "click", on = "note", expect = "changed" },
+	{ id = "Block <Button> @Customers.lua", action = "click", on = "note", expect = "changed" },
 	{ id = "? stamped gifted 17 Nov <Button> @Toasts.lua", action = "click", on = "row_marks", expect = "changed" },
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },
 	{ id = "Invite my crew <Button> @Wizard.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },

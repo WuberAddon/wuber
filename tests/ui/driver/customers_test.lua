@@ -1006,3 +1006,505 @@ test("ui.driver.customers: (BRIEF20 B1) Remove note? and back to Save draw right
 	eq(#changed, 0, "no alpha change on a drawn texture: " .. table.concat(changed, ", "))
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- (#757, 2.6.5 step 09a) Block and Unblock from the Customers list
+---------------------------------------------------------------------------
+
+test("ui.driver.customers: (#757) block and unblock from a folded customer record, reusing the queue dialog and blocklist", function()
+	local w, a, W, DR = console({})
+	local D = W.Driver
+	local t0 = a.env.time()
+	local l = DR.Log()
+	l.rides[#l.rides + 1] = table.concat({ t0 - 600, 5000, DAN, "Orgrimmar", "t", 5000 }, ",")
+	DR.SetNote(EVE, "asked twice") -- 0-ride customer record (note only)
+
+	D.ShowScreen("customers")
+	w:advance(1)
+	local s = D.ui.subs.customers
+	local r1, r2 = s.pool.list[1], s.pool.list[2]
+	eq(r1.e.name, DAN, "Dan first (has ride)")
+	eq(r2.e.name, EVE, "Eve second (note only, 0 rides)")
+	ok(not (r1.blocked and H.visible(r1.blocked)), "Dan is not marked Blocked initially")
+	ok(not (r2.blocked and H.visible(r2.blocked)), "Eve is not marked Blocked initially")
+	ok(not tipOf(a, r1):find("Blocked:", 1, true), "unblocked row tooltip has no Blocked line")
+
+	-- Open Dan's folded customer record (Note sheet)
+	a:clickOn(r1)
+	w:advance(1)
+	local sh = D.ui.sheets.note
+	ok(sh and sh.frame.open, "Dan's customer record sheet opens")
+	ok(sh.block and H.visible(sh.block), "Block button is visible on the customer record")
+	eq(sh.block.label:GetText(), "Block", "unblocked customer shows Block")
+	eq(sh.block.style, "danger", "Block button uses danger style")
+	ok(not (sh.blocked and H.visible(sh.blocked)), "no Blocked tag on unblocked customer record")
+
+	-- Clicking Block opens the queue's existing block confirmation & reason dialog; closing it without confirming does not block
+	a:clickOn(sh.block)
+	w:advance(1)
+	local menu = D.ui.sheets.menu
+	ok(menu and menu.frame.open and menu.blocking == true, "queue block dialog opens")
+	ok(texts(a):find("Block Dan?", 1, true) and texts(a):find("They won't be served again", 1, true), "same dialog title and subtitle")
+	eq(menu.reason:Text(), "blocked by hand", "past customer pre-fills default reason 'blocked by hand'")
+	a:clickOn(menu.frame.close)
+	w:advance(1)
+	eq(DR.BlockEntry(key(DAN)), nil, "closing dialog without confirming leaves customer unblocked")
+
+	-- Re-open Dan's record, click Block, enter a custom reason, and confirm
+	a:clickOn(s.pool.list[1])
+	w:advance(1)
+	a:clickOn(sh.block)
+	w:advance(1)
+	menu.reason:SetText("rude in trade")
+	a:clickOn(menu.doBlock)
+	w:advance(1)
+
+	local blk = DR.BlockEntry(key(DAN))
+	ok(type(blk) == "table", "stored in W.db.drive.blocklist via DR.Blacklist")
+	eq(blk.reason, "rude in trade", "stored reason matches dialog field")
+	ok(type(blk.at) == "string" and blk.at ~= "", "stored date stamp matches queue block entry")
+
+	-- Compare entry structure against a queue block (D.RowAction on a live queue rider)
+	local qCal = rider("Cal Brown")
+	DR.customers[qCal.key] = qCal
+	ok(D.RowAction(qCal, "block", "rude in trade"), "queue D.RowAction block succeeds")
+	local qBlk = DR.BlockEntry(qCal.key)
+	eq(blk.reason, qBlk.reason, "reason field identical to queue block")
+	eq(blk.at, qBlk.at, "date field identical to queue block")
+	DR.Unblock(qCal.name)
+
+	-- Customers list row now shows Blocked tag and tooltip reason; Eve stays unblocked
+	D.RefreshNow()
+	w:advance(1)
+	r1, r2 = s.pool.list[1], s.pool.list[2]
+	ok(r1.blocked and H.visible(r1.blocked), "Blocked tag shows on Dan's row in Customers")
+	eq(r1.blocked.label:GetText(), "Blocked", "tag reads Blocked")
+	ok(tipOf(a, r1):find("Blocked: rude in trade", 1, true), "row tooltip shows blocked reason")
+	ok(not (r2.blocked and H.visible(r2.blocked)), "Eve's row still has no Blocked tag")
+
+	-- Blocked list screen shows the same entry
+	D.ShowScreen("blocked")
+	w:advance(1)
+	ok(texts(a):find("Dan Rider", 1, true) and texts(a):find("rude in trade", 1, true), "Blocked list shows Dan and the reason")
+
+	-- Back on Customers: open Dan's record -> Blocked tag shows, button reads Unblock; clicking Unblock clears both
+	D.ShowScreen("customers")
+	w:advance(1)
+	a:clickOn(s.pool.list[1])
+	w:advance(1)
+	ok(sh.blocked and H.visible(sh.blocked), "Blocked tag shows on Dan's opened record")
+	eq(sh.blocked.label:GetText(), "Blocked", "record tag reads Blocked")
+	ok(tipOf(a, sh.blocked):find("Blocked: rude in trade", 1, true), "record tag tooltip shows reason")
+	eq(sh.block.label:GetText(), "Unblock", "blocked customer shows Unblock")
+	eq(sh.block.style, "dark", "Unblock button uses dark style")
+
+	a:clickOn(sh.block)
+	w:advance(1)
+	eq(DR.BlockEntry(key(DAN)), nil, "Unblock removes the blocklist entry")
+	ok(not (sh.blocked and H.visible(sh.blocked)), "record Blocked tag hides after Unblock")
+	eq(sh.block.label:GetText(), "Block", "record button returns to Block")
+	eq(sh.block.style, "danger", "record button style returns to danger")
+	ok(not (s.pool.list[1].blocked and H.visible(s.pool.list[1].blocked)), "list row Blocked tag hides after Unblock")
+
+	sh.frame:Close(true)
+	D.ShowScreen("blocked")
+	w:advance(1)
+	ok(texts(a):find("Nobody blocked", 1, true), "Blocked list is empty after unblocking from Customers")
+	T.clean(w)
+end)
+
+test("ui.driver.customers: (#757) unfolded right pane Block/Unblock, Blocked list sync both ways, crew guard, and unpaid queue default reason", function()
+	local BEA = "Bea Jones"
+	local w, a, W, DR = console({ wide = true })
+	local D = W.Driver
+	local t0 = a.env.time()
+	local l = DR.Log()
+	l.rides[#l.rides + 1] = table.concat({ t0 - 300, 5000, DAN, "Orgrimmar", "t", 5000 }, ",")
+	DR.SetNote(EVE, "zero rides note")
+	DR.SetNote(BEA, "my crew helper")
+	local realIsCrew = DR.IsCrewKey
+	DR.IsCrewKey = function(k) return k == key(BEA) or (realIsCrew and realIsCrew(k)) or false end
+
+	D.ShowScreen("customers")
+	w:advance(2)
+	local s = D.ui.subs.customers
+
+	local function sideButton(lbl)
+		for _, f in ipairs(a.frames) do
+			if f.SetLabel and f.label and H.visible(f) and f.label:GetText() == lbl then return f end
+		end
+	end
+	local function sideBadges()
+		local out = {}
+		for _, f in ipairs(a.frames) do
+			if f.SetBadge and f.label and H.visible(f) and f.label:GetText() == "Blocked" then out[#out + 1] = f end
+		end
+		return out
+	end
+
+	-- Dan picked on unfolded right pane: Block visible, no Blocked badge
+	local blkBtn = sideButton("Block")
+	ok(blkBtn, "unfolded right pane shows Block button for Dan")
+	eq(#sideBadges(), 0, "no Blocked badges initially")
+
+	-- Block Dan with empty reason input -> falls back to 'blocked by hand'
+	a:clickOn(blkBtn)
+	w:advance(1)
+	local menu = D.ui.sheets.menu
+	ok(menu and menu.frame.open and menu.blocking == true, "block dialog opens from unfolded right pane")
+	menu.reason:SetText("")
+	a:clickOn(menu.doBlock)
+	w:advance(1)
+	D.RefreshNow()
+	w:advance(1)
+
+	eq(DR.BlockEntry(key(DAN)).reason, "blocked by hand", "empty dialog field falls back to 'blocked by hand'")
+	ok(sideButton("Unblock") ~= nil, "unfolded right pane switches to Unblock")
+	eq(#sideBadges(), 2, "Blocked badge shows on both left list row and right pane header")
+
+	-- Unblocking from the Blocked list updates Customers (both ways sync)
+	D.ShowScreen("blocked")
+	w:advance(1)
+	local bScr = D.ui.subs.blocked
+	ok(bScr and bScr.rows.list[1] and H.visible(bScr.rows.list[1].btn), "Unblock button on Blocked screen")
+	a:clickOn(bScr.rows.list[1].btn)
+	w:advance(1)
+	D.ShowScreen("customers")
+	w:advance(1)
+	eq(DR.BlockEntry(key(DAN)), nil, "unblocked via Blocked screen")
+	ok(sideButton("Block") ~= nil and sideButton("Unblock") == nil, "Customers right pane reflects unblock from Blocked screen")
+	eq(#sideBadges(), 0, "Blocked badges cleared on Customers after Blocked screen unblock")
+
+	-- 0-ride customer (Eve) blocked directly with empty stored reason -> 0-ride row badge + 'no reason given' tooltip
+	DR.db.blocklist[key(EVE)] = { reason = "", at = "" }
+	D.RefreshNow()
+	w:advance(1)
+	local eveRow
+	for i = 1, 3 do
+		local r = s.pool.list[i]
+		if r and H.visible(r) and r.e and r.e.name == EVE then eveRow = r end
+	end
+	ok(eveRow and eveRow.blocked and H.visible(eveRow.blocked), "0-ride blocked customer row shows Blocked badge")
+	eq(eveRow.rides:GetText(), "", "0-ride row has empty rides label beside Blocked badge")
+	ok(tipOf(a, eveRow):find("Blocked: no reason given", 1, true), "empty stored reason shows 'Blocked: no reason given' in tooltip")
+
+	-- Crew member (Bea) when unblocked hides Block button (DR.Blacklist refuses crew keys); if somehow in blocklist, Unblock still shows
+	local beaRow
+	for i = 1, 3 do
+		local r = s.pool.list[i]
+		if r and H.visible(r) and r.e and r.e.name == BEA then beaRow = r end
+	end
+	ok(beaRow, "crew member with note is in list")
+	a:clickOn(beaRow)
+	w:advance(1)
+	eq(sideButton("Block"), nil, "unblocked crew member does not offer Block button")
+	DR.db.blocklist[key(BEA)] = { reason = "old", at = "" }
+	D.RefreshNow()
+	w:advance(1)
+	local beaUnblock = sideButton("Unblock")
+	ok(beaUnblock ~= nil, "if a crew key had a stale block entry, Unblock is still offered")
+	a:clickOn(beaUnblock)
+	w:advance(1)
+	eq(DR.BlockEntry(key(BEA)), nil, "clicking Unblock clears stale crew block entry")
+
+	-- Live unpaid arrived queue customer pre-fills 'didn't pay' in the block dialog
+	a:clickOn(s.pool.list[1])
+	w:advance(1)
+	local liveDan = rider(DAN, { state = "arrived", paid = 0 })
+	DR.customers[liveDan.key] = liveDan
+	a:clickOn(sideButton("Block"))
+	w:advance(1)
+	eq(D.ui.sheets.menu.reason:Text(), "didn't pay", "live unpaid arrived customer pre-fills 'didn't pay'")
+	T.clean(w)
+end)
+
+test("ui.driver.customers: (#757) a player blocked from Customers is ignored by the live queue identically to one blocked from a queue row", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity", shards = 10 })
+	w:addBot(EVE, { spot = "Orgrimmar", acceptsInvites = false })
+	w:addBot(DAN, { spot = "Orgrimmar", acceptsInvites = false })
+	w:advance(15)
+	local W, DR, D = a.W, a.W.Drive, a.W.Driver
+	ok(DR.SetOpen(true), "open")
+	w:advance(2)
+	local t0 = a.env.time()
+	DR.Log().rides[1] = table.concat({ t0 - 3600, 5000, DAN, "Orgrimmar", "t", 5000 }, ",")
+
+	T.openDrive(a)
+	W.UI.ShowDrive("console")
+	w:advance(1)
+
+	-- Eve asks first so she is in the live queue, then we block Eve via queue D.RowAction
+	w:botWhisper(EVE, a, "summon undercity please")
+	w:advance(1)
+	ok(DR.customers[key(EVE)] ~= nil, "control: unblocked Eve enters the queue on whisper")
+	ok(D.RowAction(DR.customers[key(EVE)], "block", "left unpaid"), "block Eve from the queue")
+	eq(DR.customers[key(EVE)], nil, "queue block removes Eve from DR.customers")
+
+	-- Dan is NOT in the queue; block Dan from his record in the Customers list
+	D.ShowScreen("customers")
+	w:advance(1)
+	a:clickOn(D.ui.subs.customers.pool.list[1])
+	w:advance(1)
+	a:clickOn(D.ui.sheets.note.block)
+	w:advance(1)
+	D.ui.sheets.menu.reason:SetText("left unpaid")
+	a:clickOn(D.ui.sheets.menu.doBlock)
+	w:advance(1)
+
+	-- Both Dan (blocked from Customers) and Eve (blocked from queue) have identical blocklist entries and are ignored on whisper & REQ
+	local bDan, bEve = DR.BlockEntry(key(DAN)), DR.BlockEntry(key(EVE))
+	ok(bDan ~= nil and bEve ~= nil, "both are in DR.db.blocklist")
+	eq(bDan.reason, bEve.reason, "same stored reason")
+	eq(bDan.at, bEve.at, "same stored date")
+
+	w:botWhisper(DAN, a, "summon undercity please")
+	w:botWhisper(EVE, a, "summon undercity please")
+	w:advance(1)
+	eq(DR.customers[key(DAN)], nil, "Dan blocked from Customers is ignored by whisper queue handler")
+	eq(DR.customers[key(EVE)], nil, "Eve blocked from queue is ignored by whisper queue handler")
+
+	-- Unblock Dan from Customers -> Dan's whisper is accepted again while Eve stays ignored
+	a:clickOn(D.ui.subs.customers.pool.list[1])
+	w:advance(1)
+	a:clickOn(D.ui.sheets.note.block)
+	w:advance(1)
+	w:botWhisper(DAN, a, "summon undercity please")
+	w:botWhisper(EVE, a, "summon undercity please")
+	w:advance(1)
+	ok(DR.customers[key(DAN)] ~= nil, "unblocked from Customers: Dan can request a summon again")
+	eq(DR.customers[key(EVE)], nil, "still blocked: Eve remains ignored")
+	T.clean(w)
+end)
+
+test("ui.driver.customers: (#757) text fit and no overlap on Customers and Note with blocked and unblocked records across languages", function()
+	local TL = dofile(H.root .. "/tools/preview/textlayout.lua")
+	local FitKnown = assert(loadfile(H.root .. "/tools/layout-check.lua"))("--fit-lib")
+	local LOCS = { false, "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }
+
+	local function over(a, b)
+		return a and b and a.l < b.l + b.w - 0.5 and a.l + a.w > b.l + 0.5 and a.b < b.b + b.h - 0.5 and a.b + a.h > b.b + 0.5
+	end
+	local function checkCut(fs, where)
+		local okT, isT = pcall(fs.IsTruncated, fs)
+		ok(not (okT and isT and not rawget(fs, "wuberEllipsis")), where .. ": text truncated ('" .. tostring(fs:GetText()) .. "')")
+	end
+
+	for _, loc in ipairs(LOCS) do
+		local was = { H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH }
+		H.textMetrics = TL
+		TL.PX = 1080 / 768
+		TL.SNAP, TL.SIZE_SNAP = "round", "round"
+		TL.STRETCH = loc and FitKnown.STRETCH[loc] and (1 + FitKnown.STRETCH[loc] / 100) or 1
+		if loc then TL.LF.installCaseModel() end
+
+		local w = T.newWorld()
+		local opts = { spot = "Undercity", class = "WARLOCK", money = 100000, shards = 12,
+			saved = { Wuber = { coach = true } }, screenW = 1920 / 1080 * 768, screenH = 768, physW = 1920, physH = 1080,
+			locale = loc or nil, languageOn = loc ~= false }
+		local c = w:addClient(T.ANITA, opts)
+		T.settle(w)
+		local W, DR, D = c.W, c.W.Drive, c.W.Driver
+		local t0 = c.env.time()
+		local LONG = "Wolfgangbert"
+		local rides = DR.Log().rides
+		rides = {}
+		DR.Log().rides = rides
+		for i = 1, 10 do
+			rides[#rides + 1] = table.concat({ t0 - i * 3600, 5000, LONG, "Orgrimmar", "t", 5000 }, ",")
+			rides[#rides + 1] = table.concat({ t0 - 50000 - i * 3600, 5000, EVE, "Undercity", "t", 5000 }, ",")
+		end
+		DR.Blacklist(LONG, "blocked by hand")
+
+		-- 1. Customers screen: open while window is already open AND W.FONT_WAIT has already completed at login,
+		-- with TL caches reset as in tools/layout-check.lua's tour: newly built custRow FontStrings are inside TL.LOADING
+		-- (0.05s) on first paint; check immediately AND after TL.LOADING expires without a Drive refresh (as when Photo.lua
+		-- stubs DR.Tick during the tour: reproduces deDE "10 Fahrten" & zhCN "10次行程" truncation!)
+		if TL.resetCache then TL.resetCache() end
+		W.UI.WindowWide(false)
+		T.openDrive(c)
+		w:advance(35)
+		local realTick = DR.Tick
+		DR.Tick = function() return false end -- as lab/WuberLab/Photo.lua DR_SINKS stubs DR.Tick during the tour
+		D.ShowScreen("customers")
+		local s = D.ui.subs.customers
+		local tag = (loc or "enUS")
+		checkCut(s.pool.list[1].rides, tag .. " fresh folded blocked row 10 rides")
+		checkCut(s.pool.list[2].rides, tag .. " fresh folded unblocked row 10 rides")
+		w:advance(2)
+		checkCut(s.pool.list[1].rides, tag .. " settled folded blocked row 10 rides")
+		checkCut(s.pool.list[2].rides, tag .. " settled folded unblocked row 10 rides")
+		DR.Tick = realTick
+		W.UI.WindowWide(true)
+		w:advance(2)
+		local r1, r2 = s.pool.list[1], s.pool.list[2]
+		ok(r1 and r1.blocked and H.visible(r1.blocked), tag .. ": blocked row badge shown")
+		ok(r2 and not (r2.blocked and H.visible(r2.blocked)), tag .. ": unblocked row badge hidden")
+		checkCut(r1.blocked.label, tag .. " row Blocked badge")
+		checkCut(r1.rides, tag .. " blocked row 10 rides")
+		checkCut(r2.rides, tag .. " unblocked row 10 rides")
+		ok(not over(H.rect(r1.name), H.rect(r1.blocked)), tag .. ": row name and Blocked badge do not overlap")
+		ok(not over(H.rect(r1.blocked), H.rect(r1.rides)), tag .. ": row Blocked badge and rides do not overlap")
+		-- Repaint pooled row 1 from 1 ride -> 10 rides
+		rides[#rides + 1] = table.concat({ t0 - 50, 5000, DAN, "Orgrimmar", "t", 5000 }, ",")
+		D.RefreshNow()
+		w:advance(1)
+		checkCut(s.pool.list[1].rides, tag .. " row 1 (1 ride)")
+		table.remove(rides, #rides)
+		D.RefreshNow()
+		w:advance(1)
+		checkCut(s.pool.list[1].rides, tag .. " repainted blocked row 10 rides")
+		for _, f in ipairs(c.frames) do
+			if f.SetBadge and f.label and H.visible(f) and f ~= s.pool.list[1].blocked then
+				checkCut(f.label, tag .. " right pane Blocked badge")
+			end
+		end
+
+		-- 2. Folded Note sheet: blocked record (Unblock + Blocked badge + Gifted) and unblocked record (Block + Gifted)
+		W.UI.WindowWide(false)
+		w:advance(1)
+		D.ShowSheet("note", { name = LONG })
+		w:advance(1)
+		local sh = D.ui.sheets.note
+		ok(sh.blocked and H.visible(sh.blocked) and sh.block and H.visible(sh.block), tag .. ": Note blocked controls visible")
+		checkCut(sh.blocked.label, tag .. " Note Blocked badge")
+		checkCut(sh.block.label, tag .. " Note Unblock button")
+		ok(not over(H.rect(sh.frame.title), H.rect(sh.blocked)), tag .. ": Note title and Blocked badge do not overlap")
+		ok(not over(H.rect(sh.blocked), H.rect(sh.frame.close)), tag .. ": Note Blocked badge and close button do not overlap")
+		ok(not over(H.rect(sh.block), H.rect(sh.gift)), tag .. ": Note Unblock and Gifted do not overlap")
+		ok(not over(H.rect(sh.block), H.rect(sh.save)), tag .. ": Note Unblock and Save do not overlap")
+
+		D.ShowSheet("note", { name = EVE })
+		w:advance(1)
+		checkCut(sh.block.label, tag .. " Note Block button")
+		ok(not over(H.rect(sh.block), H.rect(sh.gift)), tag .. ": Note Block and Gifted do not overlap")
+
+		T.clean(w)
+		H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = was[1], was[2], was[3], was[4], was[5]
+		TL.LF.removeCaseModel()
+	end
+end)
+
+test("ui.driver.customers: (#757, review 2) high ride counts in wide locales never overlap long customer names on unblocked or blocked rows", function()
+	local TL = dofile(H.root .. "/tools/preview/textlayout.lua")
+	local FitKnown = assert(loadfile(H.root .. "/tools/layout-check.lua"))("--fit-lib")
+	local WIDE_NAME = "Wolfgangbert-Everlook"
+	local BLOCKED_NAME = "Maximilianus-Everlook"
+
+	-- 1. Late-font / default harness measure in deDE with 125 and high ride counts (rw > 94)
+	for _, nRides in ipairs({ 125, 125000 }) do
+		local w = T.newWorld()
+		local c = w:addClient(T.ANITA, { spot = "Undercity", class = "WARLOCK", money = 100000, shards = 12,
+			saved = { Wuber = { coach = true } }, locale = "deDE", languageOn = true })
+		T.settle(w)
+		local W, DR, D = c.W, c.W.Drive, c.W.Driver
+		local realCust = DR.Customers
+		local t0 = c.env.time()
+		DR.Customers = function()
+			return {
+				{ name = WIDE_NAME, key = key(WIDE_NAME), rides = nRides, last = t0 - 60, place = "Orgrimmar" },
+				{ name = BLOCKED_NAME, key = key(BLOCKED_NAME), rides = nRides, last = t0 - 120, place = "Undercity" },
+			}
+		end
+		DR.Blacklist(BLOCKED_NAME, "blocked by hand")
+		W.UI.WindowWide(false)
+		T.openDrive(c)
+		w:advance(5)
+		D.ShowScreen("customers")
+		w:advance(1)
+
+		local s = D.ui.subs.customers
+		local rU, rB = s.pool.list[1], s.pool.list[2]
+		if nRides >= 100000 then
+			ok(rU.rides:GetWidth() > 94, "deDE late-font rides width > 94px (got " .. tostring(rU.rides:GetWidth()) .. ")")
+		end
+		local sc = H.effScale(rU)
+		local nr, rr = H.rect(rU.name), H.rect(rU.rides)
+		ok(nr.l + nr.w <= rr.l - 4 * sc,
+			"deDE(" .. nRides .. ") late-font: unblocked r.name right (" .. tostring(nr.l + nr.w) .. ") stays clear of r.rides left (" .. tostring(rr.l) .. ")")
+		local drawnNameRight = nr.l + math.min(rU.name:GetWidth(), rU.name:GetStringWidth()) * sc
+		local drawnRidesLeft = rr.l + rr.w - rU.rides:GetStringWidth() * sc
+		ok(drawnNameRight <= drawnRidesLeft - 4 * sc,
+			"deDE(" .. nRides .. ") late-font: unblocked drawn name right (" .. tostring(drawnNameRight) .. ") stays clear of drawn rides left (" .. tostring(drawnRidesLeft) .. ")")
+		local bnr, bbr, brr = H.rect(rB.name), H.rect(rB.blocked), H.rect(rB.rides)
+		ok(bnr.l + bnr.w <= bbr.l - 4 * sc,
+			"deDE(" .. nRides .. ") late-font: blocked r.name right (" .. tostring(bnr.l + bnr.w) .. ") stays clear of Blocked badge left (" .. tostring(bbr.l) .. ")")
+		ok(bbr.l + bbr.w <= brr.l - 4 * sc,
+			"deDE(" .. nRides .. ") late-font: blocked badge right (" .. tostring(bbr.l + bbr.w) .. ") stays clear of r.rides left (" .. tostring(brr.l) .. ")")
+		DR.Customers = realCust
+		T.clean(w)
+	end
+
+	-- 2. Shipped font metrics (TL) with 125 and high ride counts in deDE, ruRU, zhTW, enUS (including rw > 94)
+	for _, case in ipairs({ { loc = "ruRU", n = 125 }, { loc = "deDE", n = 125 }, { loc = "zhTW", n = 125 }, { loc = "ruRU", n = 125000 }, { loc = "deDE", n = 125000 }, { loc = false, n = 125 } }) do
+		local loc, nRides = case.loc, case.n
+		local was = { H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH }
+		H.textMetrics = TL
+		TL.PX = 1080 / 768
+		TL.SNAP, TL.SIZE_SNAP = "round", "round"
+		TL.STRETCH = loc and FitKnown.STRETCH[loc] and (1 + FitKnown.STRETCH[loc] / 100) or 1
+		if loc then TL.LF.installCaseModel() end
+		if TL.resetCache then TL.resetCache() end
+
+		local w = T.newWorld()
+		local c = w:addClient(T.ANITA, { spot = "Undercity", class = "WARLOCK", money = 100000, shards = 12,
+			saved = { Wuber = { coach = true } }, screenW = 1920 / 1080 * 768, screenH = 768, physW = 1920, physH = 1080,
+			locale = loc or nil, languageOn = loc ~= false })
+		T.settle(w)
+		local W, DR, D = c.W, c.W.Drive, c.W.Driver
+		local realCustomers = DR.Customers
+		local t0 = c.env.time()
+		DR.Customers = function()
+			return {
+				{ name = WIDE_NAME, key = key(WIDE_NAME), rides = nRides, last = t0 - 60, place = "Orgrimmar" },
+				{ name = BLOCKED_NAME, key = key(BLOCKED_NAME), rides = nRides, last = t0 - 120, place = "Undercity" },
+				{ name = EVE, key = key(EVE), rides = 0, note = "note only" },
+			}
+		end
+		DR.Blacklist(BLOCKED_NAME, "blocked by hand")
+
+		W.UI.WindowWide(false)
+		T.openDrive(c)
+		w:advance(35)
+		D.ShowScreen("customers")
+		w:advance(2)
+		D.RefreshNow()
+		w:advance(1)
+
+		local tag = (loc or "enUS") .. "(" .. tostring(nRides) .. ")"
+		local s = D.ui.subs.customers
+		local rUnblocked, rBlocked, rZero = s.pool.list[1], s.pool.list[2], s.pool.list[3]
+		eq(rUnblocked.e.name, WIDE_NAME, tag .. ": row 1 is unblocked customer")
+		eq(rBlocked.e.name, BLOCKED_NAME, tag .. ": row 2 is blocked customer")
+		eq(rZero.e.name, EVE, tag .. ": row 3 is 0-ride unblocked customer")
+		ok(not H.visible(rZero.rides), tag .. ": 0-ride row hides r.rides")
+		if nRides >= 100000 then
+			ok(rUnblocked.rides:GetWidth() > 94, tag .. ": TL rides label width > 94px (got " .. tostring(rUnblocked.rides:GetWidth()) .. ")")
+		end
+
+		local okU, cutU = pcall(rUnblocked.rides.IsTruncated, rUnblocked.rides)
+		ok(not (okU and cutU), tag .. ": unblocked rides text not truncated")
+		local okB, cutB = pcall(rBlocked.rides.IsTruncated, rBlocked.rides)
+		ok(not (okB and cutB), tag .. ": blocked rides text not truncated")
+
+		local nr, rr = H.rect(rUnblocked.name), H.rect(rUnblocked.rides)
+		local sc = H.effScale(rUnblocked)
+		ok(nr.l + nr.w <= rr.l - 4 * sc,
+			tag .. ": unblocked r.name right edge (" .. tostring(nr.l + nr.w) .. ") stays clear of r.rides left edge (" .. tostring(rr.l) .. ")")
+		local drawnNameRight = nr.l + math.min(rUnblocked.name:GetWidth(), rUnblocked.name:GetStringWidth()) * sc
+		local drawnRidesLeft = rr.l + rr.w - rUnblocked.rides:GetStringWidth() * sc
+		ok(drawnNameRight <= drawnRidesLeft - 4 * sc,
+			tag .. ": unblocked drawn name right (" .. tostring(drawnNameRight) .. ") stays clear of drawn rides left (" .. tostring(drawnRidesLeft) .. ")")
+
+		local bnr, bbr, brr = H.rect(rBlocked.name), H.rect(rBlocked.blocked), H.rect(rBlocked.rides)
+		ok(bnr.l + bnr.w <= bbr.l - 4 * sc,
+			tag .. ": blocked r.name right edge (" .. tostring(bnr.l + bnr.w) .. ") stays clear of Blocked badge left edge (" .. tostring(bbr.l) .. ")")
+		ok(bbr.l + bbr.w <= brr.l - 4 * sc,
+			tag .. ": blocked badge right edge (" .. tostring(bbr.l + bbr.w) .. ") stays clear of r.rides left edge (" .. tostring(brr.l) .. ")")
+
+		DR.Customers = realCustomers
+		T.clean(w)
+		H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = was[1], was[2], was[3], was[4], was[5]
+		TL.LF.removeCaseModel()
+	end
+end)
