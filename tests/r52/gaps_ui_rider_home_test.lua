@@ -506,11 +506,16 @@ test("ui.rider.home: Ping drivers: failures toast their reason, a wait says how 
 	local W, UI = c.W, c.W.UI
 	local e = home.empty
 	local got = toasts(UI)
+	-- (2.6.5: "offline" from W.Ping toasts the network line only when this client truly can't whisper, out of the channel
+	-- and unable to send addon messages; a client that can still whisper gets "Can't ping right now" below)
+	local realOn, realCant = W.OnNetwork, W.net.cantSend
+	W.OnNetwork, W.net.cantSend = function() return false end, true
 	W.Ping = function() return false, "offline" end
 	e.ping:Click()
 	w:advance(1)
 	eq(got[#got][1], "Can't reach the network right now", "offline") -- Home.lua:642
 	eq(got[#got][2], "warn", "a warning")
+	W.OnNetwork, W.net.cantSend = realOn, realCant
 	W.Ping = function() return false, nil end
 	e.ping:Click()
 	w:advance(1)

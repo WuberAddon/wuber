@@ -136,12 +136,106 @@ test("network means whisper 265: a driver whose channel is given up is not told 
 	T.clean(w)
 end)
 
-test("network means whisper 265: a channel never joined (not given up) still says the network is offline", function()
+-- (this test said "a channel never joined still says offline" until the outside review: a player whose join fails, e.g. ten
+-- channels already, still whispers, so that is on the network now; only a client that cannot send addon messages at all,
+-- W.net.cantSend, is offline on screen)
+test("network means whisper 265: a channel never joined is on the network; an account that can't send is offline", function()
 	local w = T.newWorld({ joinFails = true })
 	local r = T.rider(w, TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w, 60)
 	eq(r.W.Mod("Net.Base").barred(), false, "not given up")
-	eq(r.W.Mod("UI.Kit").onNetwork(), false, "off the network")
+	eq(r.W.OnNetwork(), false, "not in the channel")
+	eq(r.W.Mod("UI.Kit").onNetwork(), true, "on the network: whispers work")
+	ok(r.W.UI.SignalBars() >= 2, "bars show the network")
+	r.W.net.cantSend = true
+	eq(r.W.Mod("UI.Kit").onNetwork(), false, "can't send addon messages: off the network")
 	eq(r.W.UI.SignalBars(), 0, "zero bars")
+	T.clean(w)
+end)
+
+
+-- The gap an outside review found: Net.Base barred() is false (1) in the first minutes after every login, while the
+-- refused join is being repaired and before the give-up, and (2) during each quiet try after a wait (10 min, 30 min, then
+-- hourly). Whispers work all that time, so the screens must not say offline in any of these windows (right after login is
+-- exactly when players open Wuber). Every second from login to past the first quiet try is sampled; the seconds the
+-- screens' test said offline are listed by window.
+local function sampleWindows(w, c, secs)
+	local base, kit = c.W.Mod("Net.Base"), c.W.Mod("UI.Kit")
+	local win = { login = { n = 0 }, repair = { n = 0 }, retry = { n = 0 } }
+	local wasBarred, start = false, w.time
+	for _ = 1, secs do
+		w:advance(1)
+		local t = w.time - start
+		local barred, busy = base.barred(), base.repairing()
+		if barred then wasBarred = true end
+		local where = busy and "repair" or (wasBarred and not barred and "retry") or (not wasBarred and t <= 120 and "login") or nil
+		if where then
+			local s = win[where]
+			s.n = s.n + 1
+			if not kit.onNetwork() then s[#s + 1] = string.format("%.0f", t) end
+		end
+	end
+	return win
+end
+
+test("network means whisper 265: just logged in, being repaired, the quiet try after a wait: never offline on screen", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR, { spot = "Orgrimmar" })
+	r.refuseJoins = 99
+	refuseSendsWhileDeaf(w, r)
+	local win = sampleWindows(w, r, 700)
+	local misses = {}
+	for _, name in ipairs({ "login", "repair", "retry" }) do
+		local s = win[name]
+		if s.n == 0 then misses[#misses + 1] = name .. ": the window was never reached" end
+		if #s > 0 then misses[#misses + 1] = name .. ": offline at second(s) " .. table.concat(s, ", ") end
+	end
+	ok(#misses == 0, "the screens said offline: " .. table.concat(misses, "; "))
+	T.clean(w)
+end)
+
+test("network means whisper 265: Wuber opened within 30 s of logging in on a refused character shows no Network offline chip", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR, { spot = "Orgrimmar" })
+	r.refuseJoins = 99
+	refuseSendsWhileDeaf(w, r)
+	r:slash("/wuber")
+	local at = {}
+	for i = 1, 30 do
+		w:advance(1)
+		r.W.UI.Refresh(true)
+		if shows(r, "Network offline") then at[#at + 1] = tostring(i) end
+	end
+	ok(#at == 0, "no Network offline chip in the first 30 s (shown at second(s) " .. table.concat(at, ", ") .. ")")
+	T.clean(w)
+end)
+
+-- Ping drivers while the channel is being repaired or given up: the whisper questions go at once (W.Ping calls
+-- W.WhisperRound("full", true) before anything else, Net/Beacons.lua), never after the 75 s silent-channel wait.
+test("network means whisper 265: Ping drivers whispers the known drivers at once while the channel is repaired or given up", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR, { spot = "Orgrimmar" })
+	r.refuseJoins = 99
+	refuseSendsWhileDeaf(w, r)
+	local base = r.W.Mod("Net.Base")
+	local start = w.time
+	while w.time - start < 300 and not base.repairing() do w:advance(1) end
+	ok(base.repairing(), "the refused join is being repaired")
+	local function pingWhispers(what, name)
+		base.rememberSeen(name:lower(), name, name, nil, nil, "Undercity")
+		local from = #w.addonLog
+		r:slash("/wuber ping")
+		local n = 0
+		for i = from + 1, #w.addonLog do
+			local e = w.addonLog[i]
+			if e.from == r.player.name and e.chatType == "WHISPER" and e.at == w.time then n = n + 1 end
+		end
+		ok(n > 0, what .. ": the ping whispered at once (" .. n .. " whispers in the same second)")
+	end
+	pingWhispers("being repaired", "Zed")
+	while w.time - start < 600 and not base.barred() do w:advance(1) end
+	ok(base.barred(), "the channel is given up")
+	w:advance(30)
+	pingWhispers("given up", "Mia")
 	T.clean(w)
 end)

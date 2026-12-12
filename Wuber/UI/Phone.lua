@@ -208,7 +208,7 @@ end
 
 -- Signal bars: 4 = on the network and drivers heard, 3 = on the network and Wuber messages
 -- heard, 2 = on the network and nothing heard yet, 0 = not on the network (UI.Kit onNetwork: in the
--- channel, or the channel given up while whispers carry the network).
+-- channel, or able to whisper whatever the channel does).
 function UI.SignalBars()
 	if not onNetwork() then return 0 end
 	if #UI.Drivers() > 0 then return 4 end

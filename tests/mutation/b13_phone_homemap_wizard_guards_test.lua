@@ -139,11 +139,11 @@ test("mutation b13 phone HomeMap ride banner shows queue position and net chip r
 	W.Mod("UI.Rider.HomeMap").updateMap(m, {})
 	ok(has(m.ride.label:GetText(), "Your ride"), "summoning shows Your ride")
 
-	local origOnNet = W.OnNetwork
-	W.OnNetwork = function() return false end
+	local origOnNet, origCant = W.OnNetwork, W.net.cantSend
+	W.OnNetwork, W.net.cantSend = function() return false end, true -- (2.6.5: offline = out of the channel and can't whisper)
 	W.Mod("UI.Rider.HomeMap").updateMap(m, {})
 	ok(m.net:IsShown(), "offline shows Network offline chip")
-	W.OnNetwork = origOnNet
+	W.OnNetwork, W.net.cantSend = origOnNet, origCant
 	T.clean(w)
 end)
 

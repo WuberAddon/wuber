@@ -200,7 +200,7 @@ local function ping()
 		say(W.L["Drivers have been asked to check in."])
 	elseif why == "offline" then
 		-- (a channel given up still reaches drivers by whisper: nobody known to ask is not "off the network")
-		say(W.Mod("UI.Kit").onNetwork() and W.L["Can't ping right now"] or W.L["You're not on the Wuber network yet."])
+		W.Print(W.Mod("UI.Kit").onNetwork() and W.L["Can't ping right now"] or W.L["You're not on the Wuber network yet."])
 	else
 		say(W.Lf("Wait %s s before asking again.", tostring(why)))
 	end
