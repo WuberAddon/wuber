@@ -694,6 +694,7 @@ local function publicLine(text, sender, inMarket)
 	local portalPlace = (opts.answerPortals ~= false and DR.PortalAsk) and DR.PortalAsk(text) or nil
 	if verdict == "ignore" and not portalPlace then return end
 	if DR.db.blocklist[key] then return end
+	if verdict == "lead" and DR.RecordUnsure then DR.RecordUnsure(text, why, sender) end
 	-- (skip below price) the line names a price under mine (skip switch on), or under my lowest price (switch off):
 	-- no invite, no whisper, nothing passed to the leader. (accept lower price) At or above my lowest price and under
 	-- mine: the ride is at their price (dealNow), and the whisper back says so.

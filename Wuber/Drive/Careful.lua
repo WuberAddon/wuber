@@ -1,10 +1,10 @@
 -- Module: Drive.Careful
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
--- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice,
---   DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
+-- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure,
+--   DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 -- Internals: IsWhisperIf
 -- Uses: Drive.Places
--- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time)
+-- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time), UI.Bug (UI.Bug.ScrubNames at run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/careful_test.lua
@@ -437,6 +437,81 @@ function DR.OopsLog(n)
 		end
 	end
 	return out
+end
+
+local UNSURE_SEEN_MAX, unsureSeen, unsureSeenList, lastUnsureAt = 400, {}, {}, 0
+
+local function rememberSeenSender(sender)
+	if type(sender) ~= "string" or sender == "" then return end
+	local short = (type(W.Short) == "function" and W.Short(sender)) or sender:match("^([^%-]+)") or sender
+	short = tostring(short):gsub("^%s+", ""):gsub("%s+$", "")
+	if #short < 2 or #short > 60 or unsureSeen[short] then return end
+	while #unsureSeenList >= UNSURE_SEEN_MAX do
+		local old = table.remove(unsureSeenList, 1)
+		if old then unsureSeen[old] = nil end
+	end
+	unsureSeen[short], unsureSeenList[#unsureSeenList + 1] = true, short
+end
+
+local function unsureStamp(map)
+	if type(map) == "table" then
+		for _, v in pairs(map) do
+			local tv = tonumber(v) or 0
+			if tv > lastUnsureAt then lastUnsureAt = tv end
+		end
+	end
+	local t = (W.Now and W.Now()) or 0
+	if t <= lastUnsureAt then t = lastUnsureAt + 0.0001 end
+	lastUnsureAt = t
+	return t
+end
+
+local function cleanUnsureLine(raw)
+	local s = tostring(raw or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[%s\r\n\t]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+	return #s > 200 and (s:sub(1, 197) .. "...") or s
+end
+
+function DR.RecordUnsure(text, why, sender)
+	if type(text) ~= "string" or why == "you marked this player's invite as wrong" or why == "you marked these words as a wrong invite" then
+		return false
+	end
+	rememberSeenSender(sender)
+	local clean = cleanUnsureLine(text)
+	local bug = clean ~= "" and type(W.UI) == "table" and W.UI.Bug or nil
+	if type(bug) ~= "table" or type(bug.ScrubNames) ~= "function" then return false end
+	local scrubbed = cleanUnsureLine(bug.ScrubNames(clean, sender, unsureSeen))
+	local o = scrubbed ~= "" and oopsDB(true) or nil
+	if not o then return false end
+	if type(o.unsure) ~= "table" then o.unsure = {} end
+	local low = scrubbed:lower()
+	for k in pairs(o.unsure) do if type(k) == "string" and k:lower() == low then return true end end
+	putCapped(o.unsure, scrubbed, unsureStamp(o.unsure), OOPS_MAX)
+	return true
+end
+
+function DR.UnsureLog()
+	local out, rows, seen = {}, {}, {}
+	local o = oopsDB(false)
+	local map = o and type(o.unsure) == "table" and o.unsure or nil
+	if not map then return out end
+	for k, v in pairs(map) do
+		if type(k) == "string" and k ~= "" then rows[#rows + 1] = { text = k, at = tonumber(v) or 0 } end
+	end
+	table.sort(rows, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.text < b.text end)
+	local bug = type(W.UI) == "table" and W.UI.Bug or nil
+	local scrub = type(bug) == "table" and type(bug.ScrubNames) == "function" and bug.ScrubNames or nil
+	for _, r in ipairs(rows) do
+		local line = scrub and cleanUnsureLine(scrub(r.text, nil, unsureSeen)) or r.text
+		local low = line:lower()
+		if line ~= "" and not seen[low] then seen[low] = true out[#out + 1] = line end
+	end
+	return out
+end
+
+function DR.ClearUnsure()
+	local o = oopsDB(false)
+	if o and o.unsure ~= nil then o.unsure = nil end
+	return true
 end
 
 -- True when the line names a mage, or its only topic words are portal / port / tp words (no summon or Warlock word).

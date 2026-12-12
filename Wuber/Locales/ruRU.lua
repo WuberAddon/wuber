@@ -4373,6 +4373,12 @@ L["Complete 3 paid summons within 20 minutes."] = "3 оплаченных при
 L["Your Wuber Helper is out of date: wuber.io/helper"] = "Ваш Wuber Helper устарел: wuber.io/helper"
 L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "Новые водители видят первую смену в пять шагов, десять медалей вождения, счётчик пассажиров, прогресс первопроходца и сохранённый тип мира в настройках."
 L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Кликеры видят число кликов, итоги смены, уведомления о поиске кликера и кнопку Остаться между порталами, а пассажиры быстрее видят открытых водителей."
+-- UI/Bug.lua & UI/Commands.lua (2.6.5 step 09b: /wuber improve; translated in 09t)
+-- L["Cleared the unsure-requests list."] = "Cleared the unsure-requests list."
+-- L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."] = "Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."
+-- L["No unsure requests recorded yet."] = "No unsure requests recorded yet."
+-- L["Requests Wuber was unsure about"] = "Requests Wuber was unsure about"
+-- L["Type /wuber improve clear to empty this list."] = "Type /wuber improve clear to empty this list."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"
