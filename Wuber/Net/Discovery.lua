@@ -3,7 +3,7 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST,
---   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
+--   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
 -- Internals: capLeft, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
 -- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
@@ -67,6 +67,7 @@ NETK.GOSSIP_SEEN = 4       -- ... at most this many
 NETK.UNCONFIRMED_MAX = 60  -- names to confirm (150 on a founder's client: the hub)
 NETK.UNCONFIRMED_FOUNDER = 150
 NETK.UNCONFIRMED_TRIES = 2 -- Qs to an unconfirmed name before it is dropped (and ignored 30 min)
+NETK.K_SEEN_FRESH = 10     -- a known driver a whispered K saw this many minutes ago or less (or names with no age) is asked at once
 
 fb.unconfirmed = {} -- key -> { key, name, at, from, tries }
 fb.rejected = {}    -- key -> when an unconfirmed name was dropped (not taken again for 30 min)
@@ -906,7 +907,11 @@ local function heardGossip(key, f, allowSelf, source)
 		local name = goodName(raw)
 		local k = name and W.Key(name)
 		local rej = k and fb.rejected[k]
-		if k and k ~= me and (allowSelf or k ~= key) and not (W.CREATOR[k] and not (allowSelf and k == key))
+		-- 2.6.5: a driver we know, named in a whispered K as seen lately (no age: a 2.6.3/2.6.4 K), is asked at once, a founder
+		-- too (the 12 Dec steps: a rider with no channel ignored seven lists naming its last driver, a founder on the 5-minute
+		-- back-off). The confirm round asks her, Q_GAP apart; only her own D lists her.
+		local seenLately = k and known[k] and not allowSelf and (not age or age <= NETK.K_SEEN_FRESH)
+		if k and k ~= me and (allowSelf or k ~= key) and not (W.CREATOR[k] and not (allowSelf and k == key) and not seenLately)
 			and not W.IsHidden(k) then
 			if not known[k] then
 				if not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
@@ -914,7 +919,7 @@ local function heardGossip(key, f, allowSelf, source)
 					if W.FindLog then W.FindLog.Hint(k, source or (W.CREATOR[key] and "directory" or "gossip")) end
 					n, added = n + 1, added + 1
 				end
-			elseif allowSelf and (k == key or not age) and not W.drivers[k] then
+			elseif ((allowSelf and (k == key or not age)) or seenLately) and not W.drivers[k] then
 				fb.routeHeard[k] = t
 				if W.FindLog then W.FindLog.Hint(k, source or (W.CREATOR[key] and "directory" or "gossip")) end
 				added = added + 1

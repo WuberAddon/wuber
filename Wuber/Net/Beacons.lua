@@ -663,6 +663,15 @@ W.RiderBooked = booked
 -- with a ride under way never sends a Q (W.WhisperRound), so a group member who asks is not riding
 -- with us (a player's own second account, grouped on another layer) and is answered like any rider.
 local function askerBooked(key)
+	-- 2.6.5: a ride with us that ended (paid/done) holds back pushes, not the answer to a question the rider asks after it
+	-- ended: they look for a driver again (the 12 Dec steps: six questions in the 10 minutes after a ride, none answered)
+	local ended, r = fb.ended and fb.ended[key], fb.riders[key]
+	if ended and fb.booked[key] == ended and r and r.at > ended then
+		for _, x in ipairs(W.incoming) do
+			if x.buyerKey == key and x.state == "accepted" then return true end
+		end
+		return false
+	end
 	return hasRide(key)
 end
 
