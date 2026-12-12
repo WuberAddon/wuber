@@ -2876,4 +2876,7 @@ return {
 	{ id = "Show a tip <Button> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Report a bug <Button> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Send feedback <Button> @Panel.lua", screen = "improve_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "riders_looking_seehow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "riders_looking_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "tip_riders_looking" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

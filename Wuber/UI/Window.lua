@@ -7,7 +7,7 @@
 --   UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown,
 --   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
 --   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove
--- Internals: savePosition, screens
+-- Internals: savePosition, screens, tabShown, syncTabs, syncDriveTabMark
 -- (design 2, C) The screen from the top: a 56-high header ZONE (UI.HEAD_H) that draws nothing: an invisible strip
 --   (ui.top) the window is dragged by, UNDER the pages, and at its right end the round buttons (fold, cog, x: 32
 --   high, 8 apart, 16 from the edge), over the pages. The tab bodies start at the top of the screen and are 360 x 544;
@@ -40,7 +40,7 @@
 --   or show in a fight; the secure overlays belong to UIParent and are laid again when the bar has arrived.
 -- Uses: UI.Kit, UI.Secure
 -- Later: UI.Rider.Cards, UI.Rider.Home, UI.Rider.Confirm, UI.Rider.Ride, UI.Rider.Done, UI.Moments,
---   UI.Coach, UI.Phone, UI.Minimap, UI.Tips (NoteDriveAsked), UI.Fold (Page, Apply), UI.Share (Sync), UI.Rider.Wrapped (Shown)
+--   UI.Coach, UI.Phone, UI.Minimap, UI.Tips (NoteDriveAsked), UI.Fold (Page, Apply), UI.Share (Sync), UI.Rider.Wrapped (Shown), UI.Driver.Demand (ridersLooking, run time)
 -- (design 2, N) Pages slide: goTo pushes the new Ride screen in from the right when it goes deeper (A.Push) and pops
 --   on the way back (A.PopPage), inside the Ride tab's body; a tab change swaps at once. A move ends at once
 --   (A.StopPage) when a fight starts, the window hides or folds, a tab is chosen or UI.HideOtherScreens runs; the
@@ -1043,6 +1043,26 @@ end
 -- Refreshing
 ---------------------------------------------------------------------------
 
+local function syncDriveTabMark()
+	if not ui.tabs then return end
+	local dm = W.Mod("UI.Driver.Demand")
+	local show = type(dm) == "table" and type(dm.ridersLooking) == "function" and call(dm.ridersLooking) ~= nil
+	for _, tab in ipairs(ui.tabs) do
+		if tab.name == "Drive" and tab.button then
+			local b = tab.button
+			if not b.mark and show then
+				local mark = CreateFrame("Frame", nil, b)
+				mark:SetSize(7, 7)
+				mark:SetPoint("TOPLEFT", b.glyph, "TOPRIGHT", 1, 1)
+				mark.dot = T.Circle(mark, 7, "gold", "OVERLAY")
+				mark.dot:SetAllPoints(mark)
+				b.mark = mark
+			end
+			if b.mark then setShown(b.mark, show) end
+		end
+	end
+end
+
 -- Refresh(): something changed; the window redraws within a quarter of a second.
 function UI.Refresh(soon)
 	ui.dirty = true
@@ -1053,6 +1073,7 @@ function UI.RefreshNow()
 	ui.dirty = false
 	ui.lastRefresh = now()
 	W.Safe("minimap", MinimapMod.refreshMinimap)
+	pcall(syncDriveTabMark)
 	local win = ui.win
 	if not (win and win:IsShown()) then return end
 	raise()
@@ -1318,6 +1339,8 @@ W.OnLogin(function()
 	W.Safe("scale", UI.MigrateScale)
 	buildSecure()
 	buildWindow()
+	pcall(syncDriveTabMark)
+	if ui.win then ui.win:HookScript("OnShow", function() pcall(syncDriveTabMark) end) end
 	-- (round 12, item 8) the window has its size from login, not from its first open (the author's 4K
 	-- test read 1.00 before the first open, then saw 1.15)
 	if not KitMod.inCombat() then W.Safe("scale", applyScale) end
@@ -1332,6 +1355,7 @@ Mod.savePosition = savePosition
 Mod.screens = screens
 Mod.tabShown = tabShown
 Mod.syncTabs = syncTabs
+Mod.syncDriveTabMark = syncDriveTabMark
 
 -- (T243-2) The Drive button was left where it was in a fight (its slot moved or went; it cannot be moved, hidden or made mouse-free
 -- then, and it takes the clicks over its place), or is back: the window lifts itself above it and goes down again after. A window the

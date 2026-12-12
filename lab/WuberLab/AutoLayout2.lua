@@ -3402,6 +3402,154 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/riders_looking_screens.lua: 2.6.5 step 05b (tip_riders_looking, riders_looking_toast, riders_looking_seehow)
+---------------------------------------------------------------------------
+
+do
+	local LONG_PLACES = {
+		{ place = "Feathermoon Stronghold", riders = 6 },
+		{ place = "Light's Hope Chapel", riders = 5 },
+		{ place = "Brackenwall Village", riders = 4 },
+		{ place = "Splintertree Post", riders = 3 },
+		{ place = "Blackrock Mountain", riders = 2 },
+		{ place = "Gadgetzan", riders = 1 },
+	}
+	local function formatPlaces(w, limit)
+		local parts = {}
+		local n = math.min(#LONG_PLACES, limit)
+		for i = 1, n do
+			parts[i] = string.format("%s (%d)", w.PlaceLabel(LONG_PLACES[i].place), LONG_PLACES[i].riders)
+		end
+		local listText = table.concat(parts, ", ")
+		if #LONG_PLACES > limit then
+			listText = listText .. " " .. w.Lf("and %d more", #LONG_PLACES - limit)
+		end
+		return w.Lf("Drivers wanted: %s. Nobody is open there.", listText)
+	end
+	local up = {}
+	local hoveredMm = nil
+	local function drop(w)
+		local list = up
+		up = {}
+		for _, t in ipairs(list) do
+			local click = t.GetScript and t:GetScript("OnClick")
+			if click and t:IsShown() then pcall(click, t, "LeftButton", false) end
+		end
+		if hoveredMm then
+			local leave = hoveredMm.GetScript and hoveredMm:GetScript("OnLeave")
+			if leave then pcall(leave, hoveredMm) end
+			hoveredMm = nil
+		end
+		if type(w) == "table" and type(w.Theme) == "table" and type(w.Theme.TipHide) == "function" then
+			pcall(w.Theme.TipHide)
+		end
+	end
+	local function closeWinAndFloats(w)
+		if w.UI and w.UI.Toggle and w.UI.IsShown and w.UI.IsShown() then w.UI.Toggle(false) end
+		if w.UI and w.UI.state then
+			if w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
+			if w.UI.state.phone and w.UI.state.phone.Hide then w.UI.state.phone:Hide() end
+		end
+		for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberNewsCard", "WuberCrewOffer", "WuberBell" }) do
+			local f = rawget(_G, name)
+			if type(f) == "table" and type(f.Hide) == "function" then f:Hide() end
+		end
+	end
+	local function stubLooking(w, places, keepDrivers)
+		shotStub(w, "IsWarlock", function() return true end)
+		if type(w.Drive) == "table" then
+			shotStub(w.Drive, "IsOpen", function() return false end)
+			shotStub(w.Drive, "IsCaptain", function() return true end)
+			shotStub(w.Drive, "Lock", function() return nil end)
+			shotStub(w.Drive, "Mode", function() return "sell" end)
+		end
+		if not keepDrivers then shotStub(w.UI, "Drivers", function() return {} end) end
+		if type(w.Bounty) == "table" then shotStub(w.Bounty, "Demand", function() return places end) end
+		if type(w.BusyZones) == "table" then shotStub(w.BusyZones, "Summary", function() return nil end) end
+		if w.db then shotStub(w.db, "ridersWaiting", true) end
+		if w.UI.RefreshMinimap then w.UI.RefreshMinimap() end
+		if w.UI.RefreshNow then w.UI.RefreshNow() end
+	end
+	local needLooking = gate("the toast and minimap hover (UI.Toast, Theme.TipShow, the tour's home_search)", function(W)
+		return type(W.UI) == "table" and type(W.UI.Toast) == "function"
+			and type(W.Theme) == "table" and type(W.Theme.TipShow) == "function"
+			and haveTour("home_search")
+	end)
+
+	screen({ id = "tip_riders_looking", side = "driver", noWin = true,
+		title = "Closed Warlock minimap hover: gold dot and 5 long place names with and 1 more",
+		need = needLooking,
+		run = function(w)
+			undo(drop)
+			closeWinAndFloats(w)
+			stubLooking(w, LONG_PLACES, false)
+			return true
+		end,
+		post = function(w)
+			stubLooking(w, LONG_PLACES, false)
+			local mm = (w.UI and w.UI.state and w.UI.state.minimap) or rawget(_G, "WuberMinimapButton")
+			local enter = mm and mm.GetScript and mm:GetScript("OnEnter")
+			if not enter then return "WuberMinimapButton has no OnEnter" end
+			hoveredMm = mm
+			enter(mm)
+			if w.Theme and w.Theme.TipOwner and w.Theme.TipOwner() ~= mm then return "minimap hover tip did not show" end
+			return true
+		end,
+		afterShot = drop })
+
+	screen({ id = "riders_looking_toast", side = "driver", noWin = true,
+		title = "Closed Warlock toast: 3 long place names with and 3 more, Open up and Not now",
+		need = needLooking,
+		run = function(w)
+			undo(drop)
+			closeWinAndFloats(w)
+			stubLooking(w, LONG_PLACES, false)
+			return true
+		end,
+		post = function(w)
+			local sunk = w.UI.Toast
+			local real = realOf(w.UI, "Toast") or sunk
+			w.UI.Toast = real
+			local okT, t = pcall(real, formatPlaces(w, 3), "offer", function() end, true, {
+				{ label = w.L["Open up"], fn = function() end },
+				{ label = w.L["Not now"], fn = function() end },
+			})
+			w.UI.Toast = sunk
+			if not okT or type(t) ~= "table" then return "the riders-looking toast did not show" end
+			t.tip = w.L["Click to open your driver console."]
+			up[#up + 1] = t
+			return true
+		end,
+		afterShot = drop })
+
+	screen({ id = "riders_looking_seehow", side = "driver", noWin = true,
+		title = "Closed Warlock toast (never drove): 2 riders looking with See how and Not now",
+		need = needLooking,
+		run = function(w)
+			undo(drop)
+			closeWinAndFloats(w)
+			stubLooking(w, {}, false)
+			return true
+		end,
+		post = function(w)
+			local sunk = w.UI.Toast
+			local real = realOf(w.UI, "Toast") or sunk
+			w.UI.Toast = real
+			local text = w.Plural(2, "%d riders are looking for a ride. Nobody is open.", "%d riders are looking for a ride. Nobody is open.")
+			local okT, t = pcall(real, text, "offer", function() end, true, {
+				{ label = w.L["See how"], fn = function() end },
+				{ label = w.L["Not now"], fn = function() end },
+			})
+			w.UI.Toast = sunk
+			if not okT or type(t) ~= "table" then return "the See how toast did not show" end
+			t.tip = w.L["Click to open Wuber."]
+			up[#up + 1] = t
+			return true
+		end,
+		afterShot = drop })
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

@@ -13,7 +13,10 @@ local function world()
 	w:advance(3)
 	d.W.UI.OpenSettings("driving")
 	w:advance(1)
-	return w, d, d.W.UI.settings.controls["drive.autoPublic"]
+	local t = d.W.UI.settings.controls["drive.autoPublic"]
+	d:scrollIntoView(t)
+	w:advance(0.2)
+	return w, d, t
 end
 
 local function pop(d) return d.env.StaticPopup_FindVisible(d.W.Drive.PUBLIC_POPUP) ~= nil end

@@ -66,6 +66,8 @@ local PROBES = {
 		get = function(W) local ch = W.Char(); return ch and ch.badge or "" end },
 	{ key = "drive.key", sec = "driving", adv = false, kind = "key",
 		get = function(W) local b = W.db.drive and W.db.drive.button; return b and b.key or nil end },
+	{ key = "ridersWaiting", sec = "driving", adv = false, kind = "toggle",
+		get = function(W) return W.db.ridersWaiting ~= false end },
 
 	-- Driving (Advanced)
 	{ key = "drive.autoPublic", sec = "driving", adv = true, kind = "toggle", confirm = "Yes",

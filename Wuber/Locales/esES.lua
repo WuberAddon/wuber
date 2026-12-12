@@ -3315,6 +3315,15 @@ L["Wuber players who asked for a driver in the last 10 minutes, each counted onc
 
 -- [2.6.5 05a] TODO: translate (05t)
 -- L["Open my shift"] = "Open my shift"
+-- [2.6.5 05b] TODO: translate (05t)
+-- L["Drivers wanted: %s. Nobody is open there."] = "Drivers wanted: %s. Nobody is open there."
+-- L["and %d more"] = "and %d more"
+-- L["Drivers wanted: %d riders asked, nobody is open."] = "Drivers wanted: %d riders asked, nobody is open."
+-- L["%d riders are looking for a ride. Nobody is open."] = "%d riders are looking for a ride. Nobody is open."
+-- L["Open up"] = "Open up"
+-- L["See how"] = "See how"
+-- L["Tell me when riders are waiting"] = "Tell me when riders are waiting"
+-- L["When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."] = "When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, and at most one note every 2 hours (twice a day), never in combat or in an instance. Off: no dot or note."
 
 -- UI/Driver/Sheets.lua
 L["One open driver asks %s now"] = "Un conductor abierto pide %s ahora"
