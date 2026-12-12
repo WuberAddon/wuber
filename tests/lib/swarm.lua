@@ -1095,6 +1095,9 @@ function Swarm.scenario(opts)
 				if not p.packed then RL.K.PACKED_ON = false
 				elseif not p.keepVersionFloor then RL.K.PACKED_MIN_VER = c.W.VERSION end
 			end
+			-- (2.6.5) ask in turn rides on the packed list (a rider whose questions say no version keeps the home design);
+			-- p.turn == false pins the home design with the packed list on
+			if RL and type(RL.K) == "table" and RL.K.TURN_ON ~= nil and p.turn == false then RL.K.TURN_ON = false end
 			-- (2.6.5) the code list (kind I): the same rule as the packed list. p.codes == false pins the lists to Z (or M).
 			if RL and type(RL.K) == "table" and RL.K.CODES_ON ~= nil then
 				if p.codes == false then RL.K.CODES_ON = false

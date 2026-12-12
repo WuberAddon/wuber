@@ -133,6 +133,12 @@ return function(T)
 			local RL = c.W and c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList")
 			if RL and type(RL.K) == "table" and RL.K.PACKED_ON ~= nil then RL.K.PACKED_ON = false end
 		end
+		if not o.turn then
+			-- (2.6.5, ask in turn: the ring tests are the tests of the home design, which a rider keeps when turns are off;
+			-- tests/net/all_for_one_265_test.lua asks for turns with opts.turn, and opts.packed, which turns need)
+			local RL = c.W and c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList")
+			if RL and type(RL.K) == "table" and RL.K.TURN_ON ~= nil then RL.K.TURN_ON = false end
+		end
 		if not o.codes then
 			-- (the code list, kind I, likewise: only rings_265_codes_test asks for it, with opts.codes)
 			local RL = c.W and c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList")

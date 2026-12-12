@@ -34,7 +34,7 @@ local NETK, address, call, clock, fb = BaseMod.NETK, BaseMod.address, BaseMod.ca
 local myKey, now, pruneSeen, seenList = BaseMod.myKey, BaseMod.now, BaseMod.pruneSeen, BaseMod.seenList
 local CX, comm = CommunityMod.CX, CommunityMod.comm
 local whisperKind = TransportMod.whisperKind
-local beaconFor, chanFlag, whisperBeacon = BeaconsMod.beaconFor, BeaconsMod.chanFlag, BeaconsMod.whisperBeacon
+local beaconFor, whisperBeacon = BeaconsMod.beaconFor, BeaconsMod.whisperBeacon
 local db = FavouritesMod.db
 local plain, str, num = W.Plain, W.Str, W.Num
 
@@ -705,11 +705,7 @@ function W.WhisperRound(scope, force, opening)
 			if h and now() - h < NETK.CHANNEL_FRESH and W.drivers[e.key] then return end
 			if BaseMod.away(e.key, now()) then return end
 			fb.qAddr[e.key] = e.addr
-			local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
-			local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
-			if vig then whisperKind(e.addr, "Q", chanFlag(), emblemOff or "", vig)
-			elseif emblemOff then whisperKind(e.addr, "Q", chanFlag(), emblemOff)
-			else whisperKind(e.addr, "Q", chanFlag()) end
+			whisperKind(e.addr, "Q", unpack(BeaconsMod.qArgs())) -- (the fields of every question, 2.6.5 version included: Net.Beacons qArgs)
 		end
 		if i == 1 then send() else W.After((i - 1) * NETK.ROUND_STEP + math.random() * 0.3, send) end
 	end
@@ -858,7 +854,11 @@ end -- the directory
 -- After any Wuber whisper from a peer: our K to them, if we have names and haven't sent
 -- them one in 10 min (6 Ks a minute at most; 12 on a founder's client), a moment later. A
 -- founder answers a Q with names from the directory.
-local function maybeGossip(addr, key, kind)
+local function maybeGossip(addr, key, kind, f)
+	-- (2.6.5) a question that says its version (field 7) comes from a client that asks open drivers for their tables: an open
+	-- driver gives her table to a list question and her own D to a plain one, and no names. A player who is not driving still
+	-- answers with names (a rider who knows nobody else finds her first driver that way). A question with no version: as before.
+	if kind == "Q" and type(f) == "table" and type(f[7]) == "string" and f[7] ~= "" and W.DriverBeacon and W.DriverBeacon() then return end
 	local t = now()
 	local last = fb.kSentTo[key]
 	if last and t - last < NETK.GOSSIP_PEER_GAP then return end
@@ -1044,14 +1044,8 @@ local function tickWhisper()
 		round.confirmAt = nil
 		W.WhisperRound("confirm")
 	end
-	local pingAt, since = fb.pingAt, fb.joinedAt
-	if pingAt and since and pingAt >= since and not round.silentPingAt
-		and t - pingAt >= NETK.SILENT_AFTER and W.OnNetwork()
-		and not (fb.chanOthersAt and fb.chanOthersAt >= since)
-		and not (W.DriverBeacon and W.DriverBeacon()) then
-		round.silentPingAt = pingAt
-		W.WhisperRound("full", true)
-	end
+	-- (2.6.5: no forced whisper round 75 s after a channel ping nobody answered: a rider with the window open asks open
+	-- drivers in turn, Net.RingRider, and the rounds of the window and the login go on as before)
 	if wasLoginDone then round.shown = shown end
 	health(t)
 	maybeRejoin(t)
@@ -1116,11 +1110,7 @@ local function sendMentionQ(key, addr)
 	fb.qSent[#fb.qSent + 1] = t
 	fb.qAt[key] = t
 	fb.qAddr[key] = addr
-	local emblemOff = W.EmblemFlag and W.EmblemFlag()
-	local vig = W.VigFlag and W.VigFlag()
-	if vig then whisperKind(addr, "Q", chanFlag(), emblemOff or "", vig)
-	elseif emblemOff then whisperKind(addr, "Q", chanFlag(), emblemOff)
-	else whisperKind(addr, "Q", chanFlag()) end
+	whisperKind(addr, "Q", unpack(BeaconsMod.qArgs())) -- (the fields of every question: Net.Beacons qArgs)
 	return true
 end
 

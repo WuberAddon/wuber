@@ -267,14 +267,10 @@ local function xArgs()
 	end
 end
 
--- The fields of a whispered Q, as every place in Net.Discovery that sends one writes them.
+-- The fields of a whispered Q: the one builder every question of the addon uses (Net.Beacons qArgs: fields 1 to 3, 4 to 6
+-- empty, 7 the version), so a check stays byte for byte an ordinary question.
 local function qArgs()
-	local chan = W.Mod("Net.Beacons").chanFlag()
-	local emblemOff = W.EmblemFlag and W.EmblemFlag()
-	local vig = W.VigFlag and W.VigFlag()
-	if vig then return { chan, emblemOff or "", vig } end
-	if emblemOff then return { chan, emblemOff } end
-	return { chan }
+	return W.Mod("Net.Beacons").qArgs()
 end
 Mod.qArgs = qArgs
 

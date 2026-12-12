@@ -141,7 +141,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		-- our K to them (at most once per 10 min)
 		local good = goodName(name)
 		if good then rememberPeer(key, good, addr) end
-		if kind ~= "F" then maybeGossip(addr, key, kind) end
+		if kind ~= "F" then maybeGossip(addr, key, kind, f) end -- (f: a question's version decides whether names go)
 	end
 	-- shared flight prices ride on the same exchanges (and on a 2.2.1 driver's beacon, spread out)
 	if chan == "WHISPER" then

@@ -270,18 +270,14 @@ function W.Prominence(d)
 end
 
 local lastPing, lastQHeard = -1000, -1000
+local qArgs -- (defined below, after chanFlag: the fields of every question)
 
 -- Q over the channel. Not sent within 20 s of our own Q or of hearing someone else's (the
 -- drivers are answering that one).
 -- The community copy of a Q: at most once a minute, not within 20 s of a Q heard there.
 function CX.ping(t)
 	if t - comm.lastQ < CX.Q_GAP or t - comm.lastQHeard < NETK.PING_GAP then return false end
-	local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
-	local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
-	local sent
-	if vig then sent = CX.send("Q", "", emblemOff or "", vig)
-	elseif emblemOff then sent = CX.send("Q", "", emblemOff)
-	else sent = CX.send("Q") end
+	local sent = CX.send("Q", unpack(qArgs(""))) -- (the fields of every question: qArgs)
 	if not sent then return false end
 	comm.lastQ = t
 	return true
@@ -298,11 +294,7 @@ local function channelPing()
 	if netRecent and commRecent then return true, "recent" end
 	lastPing = t
 	if not netRecent then
-		local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
-		local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
-		if vig then W.SendChannel("Q", "", emblemOff or "", vig)
-		elseif emblemOff then W.SendChannel("Q", "", emblemOff)
-		else W.SendChannel("Q") end
+		W.SendChannel("Q", unpack(qArgs(""))) -- (the fields of every question: qArgs)
 		fb.pingAt = t
 	end
 	if not commRecent then CX.ping(t) end
@@ -497,6 +489,25 @@ end
 local function chanFlag()
 	local t = fb.chanOthersAt
 	return (t ~= nil and now() - t < 180 and W.OnNetwork()) and "1" or "0"
+end
+
+-- The fields of every question this client sends (a whispered Q, the channel's and the community's copy, the guild and
+-- group route, the ring check): 1 the channel flag (first; nil: chanFlag(), "" on the channel itself), 2 "0" for a hidden
+-- Pioneer emblem, 3 "1" for the VIG flag, 4 to 6 EMPTY, 7 my version (2.6.5). Fields 4 to 6 stay empty on purpose: 2.6.4
+-- reads field 5 as "a list question" (l, s, d) and field 6 as codes, so anything there would turn a plain question into a
+-- list question on a 2.6.4 driver. No released version reads field 7 (2.5.3 reads 1 and 2, 2.6.3 1 to 3, 2.6.4 also 5 and
+-- 6; the decoder has no field count); a 2.6.5 driver reads it as "this asker reads tables and needs no name lists".
+function qArgs(first)
+	if first == nil then first = chanFlag() end
+	local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
+	local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
+	local ver = type(W.VERSION) == "string" and W.Clean(W.VERSION, 12) or ""
+	if ver == "" then -- (no version to say: the question as 2.6.4 sent it)
+		if vig then return { first, emblemOff or "", vig } end
+		if emblemOff then return { first, emblemOff } end
+		return { first }
+	end
+	return { first, emblemOff or "", vig or "", "", "", "", ver }
 end
 
 -- Our internal realm as the game names it ("CAMWOW EU4 Realm 7"; Forever runs several per
@@ -941,5 +952,6 @@ function W.SetDriving(on)
 end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
+Mod.qArgs = qArgs
 Mod.beaconFor, Mod.chanFlag, Mod.driverTTL, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, driverTTL, heardBeacon, heardPing, heardWhisperPing, impl
 Mod.tickBeacon, Mod.whisperBeacon = tickBeacon, whisperBeacon

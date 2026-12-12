@@ -116,7 +116,7 @@ local function sendOn(chan, route)
 		end
 	end
 	if route == "GUILD" then openKPending = false end
-	return W.SendRoute(chan, "Q", BeaconsMod.chanFlag())
+	return W.SendRoute(chan, "Q", unpack(BeaconsMod.qArgs())) -- (the fields of every question: Net.Beacons qArgs)
 end
 
 local function nextSlot()
