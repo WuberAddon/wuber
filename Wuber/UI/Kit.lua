@@ -475,9 +475,14 @@ local function inGroupWith(key)
 	return call(W.InGroupWith, key) == true
 end
 
+-- On the network = this client can reach drivers: in the channel, or (2.6.5) the channel given up because the game refuses
+-- it (Net.Base barChannel), when the whisper rounds carry the network for hours. The screens must not call that offline.
+-- (W.OnNetwork keeps its exact meaning, in the channel, for the Net code and the diagnostics.)
 local function onNetwork()
 	if type(W.OnNetwork) ~= "function" then return true end
-	return call(W.OnNetwork) ~= false
+	if call(W.OnNetwork) ~= false then return true end
+	local base = type(W.Mod) == "function" and W.Mod("Net.Base") or nil
+	return type(base) == "table" and type(base.barred) == "function" and call(base.barred) == true
 end
 
 local function cancellable(rv)
