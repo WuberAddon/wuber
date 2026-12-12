@@ -1573,13 +1573,19 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 			end
 		end
 		local function relayRequest(isPort, isPub)
-			DR.relayStation = c3
-			local made = DR.Request(a, "relay")
-			DR.relayStation = nil
+			local prev = DR.Find(a)
+			local leadMsg = (prev and prev.state == "lead" and type(prev.msg) == "string" and prev.msg ~= "") and prev.msg or nil
+			DR.relayStation = c3; local made = DR.Request(a, "relay"); DR.relayStation = nil
 			if type(made) == "table" then
 				lockPrice(made, fare); crewDeal(made, fare)
 				if isPort then made.portalAsk = c3 else made.portalAsk = nil end
-				if isPub then made.offer, made.relayFrom = true, "public" else made.relayFrom = "whisper" end
+				if isPub then
+					made.offer, made.relayFrom = true, "public"
+					if made.state == "queued" or made.state == "invited" then
+						made.auto, made.autoMsg = "public", leadMsg
+						if o().autoInvite and DR.CountAuto then DR.CountAuto(made) end
+					end
+				else made.relayFrom = "whisper" end
 				W.Fire("DRIVE_REQUEST", made)
 			end
 			return made
