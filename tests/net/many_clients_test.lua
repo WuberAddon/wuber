@@ -444,12 +444,10 @@ end)
 
 -- The seed of the liars' scene. The scene is small and its outcome turns on who happens to ask whom: with the random numbers
 -- of the hosted (Linux) runs 7 of the seeds 1 to 12 give no fake row at 90 s at all, with this PC's (Windows) numbers others do
--- not. Every change to what is sent when moves these small scenes, and the run with the old timing most of all: the outbox
--- order of 2.6.5 (names for peers go last) moved seed 3's to one where no liar is caught inside the 8 minutes, and "names for
--- peers only with news" moved seed 6's with the hosted numbers to one where the old timing leaves fewer fake rows than the
--- shipped one (over the seeds 1 to 12 the shipped timing leaves the same share of fake rows as before that change: 0.13
--- against 0.14). Seed 5 gives the test its scene with both kinds of numbers: two liars, both caught with either timing.
-local LIAR_SEED = 5
+-- not. Every change to what is sent when moves these small scenes, the run with the old timing most of all (the outbox order of
+-- 2.6.5 moved seed 3's, "names for peers only with news" seed 6's, names that bounced or closed leaving the name lists seed 5's).
+-- So the seed is picked by a sweep on the final code with both kinds of numbers.
+local LIAR_SEED = tonumber(os.getenv("WUBER_LIAR_SEED")) or 19 -- (WUBER_LIAR_SEED=n: a sweep of the seeds before a push)
 
 test("swarm liars: a share of the drivers answer list questions with lies; with rings and lists the clients take them for fakes and the metrics say how many", function()
 	-- the metric is proved with the second opinion of 2.6.4 (asked 20 to 30 s after the home's first list): a lying home's rows

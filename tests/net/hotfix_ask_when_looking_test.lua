@@ -331,7 +331,7 @@ test("hotfix 03 (8): no Q while RideActive, opening round included", function()
 end)
 
 -- 9. Founders, both ways (item 5):
---    (a) closed window: founder never heard gets no Q; founder heard yesterday gets <= 4 in 1800 s;
+--    (a) closed window: founder never heard gets no Q; founder heard two hours ago gets <= 4 in 1800 s;
 --    (b) 12 due in one ordinary round: founder not picked ahead of a driver who answered 100 s ago;
 --    (c) login round still asks a founder.
 test("hotfix 03 (9): founders like anybody else in closed/ordinary rounds, still asked at login", function()
@@ -342,7 +342,8 @@ test("hotfix 03 (9): founders like anybody else in closed/ordinary rounds, still
 	T.rider(w, fSeen)
 	local r = T.rider(w, TESTCHAR)
 	local stamp = r.env.time()
-	r.W.db.seenDrivers[r.W.Key(fSeen)] = { name = fSeen, addr = fSeen, at = stamp - 86400 }
+	-- (heard two hours ago: a saved driver last heard over a day ago is not asked with the window closed, Net.Base longGone)
+	r.W.db.seenDrivers[r.W.Key(fSeen)] = { name = fSeen, addr = fSeen, at = stamp - 7200 }
 	T.settle(w)
 	-- (c) login round asked founder
 	ok(#whisperedQs(w, TESTCHAR, fNever) >= 1, "login round still asks founder")

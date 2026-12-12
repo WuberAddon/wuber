@@ -581,7 +581,8 @@ function W.DriverUsuallyOn(key, t)
 	return v1 >= 3 or v2 >= 3
 end
 
--- A saved driver last heard over a day ago (NETK.SEEN_STALE), not a favourite and not one who is usually on at this hour:
+-- A saved driver last heard over a day ago (NETK.SEEN_STALE), not a favourite, not last seen at a place the player watches
+-- and not one who is usually on at this hour:
 -- most likely she is not playing now, and a whisper to her comes back "No player named" (real traffic: 49 of one client's
 -- 57 saved drivers were last heard over a day before). Two things go by it. Her first bounce is left alone as long as a
 -- second one, as a founder's and a built-in name's are (Net.Rides). And the rounds of a closed window do not ask her
@@ -591,6 +592,7 @@ local function longGone(key)
 	local at = type(s) == "table" and num(s.at) or nil
 	if not at or clock() - at < NETK.SEEN_STALE then return false end
 	if W.IsFav and W.IsFav(key) then return false end
+	if W.IsWatched and type(s.place) == "string" and W.IsWatched(s.place) == true then return false end
 	return not W.DriverUsuallyOn(key, clock())
 end
 
