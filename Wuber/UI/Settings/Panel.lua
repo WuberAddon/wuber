@@ -1484,23 +1484,15 @@ function Mod.helpWide(on)
 end
 
 -- Whether OpenMap is loaded (its API table is there).
-function UI.HasOpenMap()
-	return type(OpenMapAPI) == "table"
-end
+function UI.HasOpenMap() return type(OpenMapAPI) == "table" end
 
 W.Listen("RESIZE", function()
 	if st.panel then UI.LayoutSettings() end
-	if help.panel and help.clip then
-		if help.wide then
-			local top = help.clipTop or WIDE.clipTop
-			help.clip:SetHeight(KitMod.BodyH() - top - WIDE.clipBottom)
-		end
-		helpScrollMax()
-		help.scrollTarget = math.max(0, math.min(help.scrollMax or 0, help.scrollTarget or 0))
-		if (help.scroll or 0) > (help.scrollMax or 0) then
-			help.scroll = help.scrollMax or 0
-			help.content:ClearAllPoints()
-			help.content:SetPoint("TOPLEFT", help.clip, "TOPLEFT", 0, help.scroll)
-		end
+	if not (help.panel and help.clip) then return end
+	if help.wide then help.clip:SetHeight(KitMod.BodyH() - (help.clipTop or WIDE.clipTop) - WIDE.clipBottom) end
+	helpScrollMax()
+	help.scrollTarget = math.max(0, math.min(help.scrollMax or 0, help.scrollTarget or 0))
+	if (help.scroll or 0) > (help.scrollMax or 0) then
+		help.scroll = help.scrollMax or 0; help.content:ClearAllPoints(); help.content:SetPoint("TOPLEFT", help.clip, "TOPLEFT", 0, help.scroll)
 	end
 end)
