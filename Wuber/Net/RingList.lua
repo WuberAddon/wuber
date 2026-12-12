@@ -1454,7 +1454,6 @@ local function pushOwed(sub)
 		sub.pending = false
 		if S.subs[sub.key] ~= sub or not Mod.on() or not openDriver() or hasBooked(sub.key) then return nil end
 		if kind == "I" and not sub.sync then return nil end -- (she no longer reads I: the changes stay owed and go in her form)
-		sub.owedSince = nil
 		local keys, t = {}, now()
 		for key, e in pairs(sub.owed) do keys[#keys + 1] = key end
 		table.sort(keys, function(a, b) return sub.owed[a].n < sub.owed[b].n end)
@@ -1484,6 +1483,7 @@ local function pushOwed(sub)
 			sub.owed[list[i].key] = nil
 			noteHeld(sub, list[i])
 		end
+		if next(sub.owed) == nil then sub.owedSince = nil end -- (what did not fit follows at once: it has waited already)
 		if not fields or took == 0 then return nil end
 		S.stats.c = S.stats.c + 1
 		if packed then S.stats.z = S.stats.z + 1 end
