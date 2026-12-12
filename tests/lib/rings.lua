@@ -24,7 +24,8 @@
 --   R.driver(w, name, opts), R.rider(w, name, opts): the same defaults as T.driver and T.rider. Their lists are pinned to
 --               the 2.6.4 message M (Net.RingList K.PACKED_ON = false) unless opts.packed is set: the ring tests are the
 --               tests of the frozen format, and must test it at every version of the addon (from 2.6.5 on two clients of
---               the same version would speak the packed list, kind Z; rings_265_packed_test covers that with opts.packed)
+--               the same version would speak the packed list, kind Z; rings_265_packed_test covers that with opts.packed).
+--               The code list (kind I, K.CODES_ON) is pinned off the same way unless opts.codes is set (rings_265_codes_test)
 -- The hook guard (tests/net/rings_switch_test.lua uses these):
 --   R.isHookLine(line), R.hookProblems(path, text), R.ringFileProblems(path, text), R.loadProbe(path, text), R.wuberFiles()
 return function(T)
@@ -131,6 +132,11 @@ return function(T)
 			-- (only where the module is loaded: asking for a module that is not there is an error at login)
 			local RL = c.W and c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList")
 			if RL and type(RL.K) == "table" and RL.K.PACKED_ON ~= nil then RL.K.PACKED_ON = false end
+		end
+		if not o.codes then
+			-- (the code list, kind I, likewise: only rings_265_codes_test asks for it, with opts.codes)
+			local RL = c.W and c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList")
+			if RL and type(RL.K) == "table" and RL.K.CODES_ON ~= nil then RL.K.CODES_ON = false end
 		end
 		if c.W and c.W.Char and o.frontDoor ~= false then c.W.Char().frontDoor = true end
 		if kind == "driver" and o.netOnly then T.netOnly(c) end
