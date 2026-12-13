@@ -373,7 +373,7 @@ return function(Hunt)
 		id = "home.empty_not_alarming",
 		area = "Home",
 		text = "Wuber only says it cannot reach its network when it truly cannot: opening it just after logging in, while it is still joining, does not say so.",
-		source = "inferred (Home empty state: Can't reach the Wuber network. You may be in ten chat channels already)",
+		source = "inferred (Home empty state: Wuber can't send messages right now)",
 		kind = "scenario",
 		needs = { net = "none", phone = "closed", session = "login" },
 		when = function(sit) return riderish(sit) and is(sit, "role", "rider") end,
@@ -385,11 +385,11 @@ return function(Hunt)
 			ctx:advance(1.6)
 			dismissTip(ctx)
 			ctx:advance(0.5)
-			local bad = has(ctx, "Can't reach the Wuber network")
+			local bad = has(ctx, "Wuber can't send messages")
 			if bad then
 				ctx:advance(15)
-				if not has(ctx, "Can't reach the Wuber network") then
-					ctx:fail("You log in, open Wuber at once with nobody listed, and it says it can't reach the Wuber network; a few seconds later it has joined and the line is gone.", bad)
+				if not has(ctx, "Wuber can't send messages") then
+					ctx:fail("You log in, open Wuber at once with nobody listed, and it says Wuber can't send messages; a few seconds later it has joined and the line is gone.", bad)
 				end
 			end
 		end,

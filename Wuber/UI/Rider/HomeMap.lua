@@ -107,7 +107,7 @@ local function buildMapPanel(home, height, visible)
 	-- where you are: a light pill with a violet dot (the author's pick, 01 v2)
 	m.zone = T.Tag(m.dots, "", { fill = { 0.95, 0.93, 1, 0.96 }, text = "ink", dot = "accent", h = 26, size = "sub", pad = 12 })
 	m.zone:SetPoint("TOPLEFT", m, "TOPLEFT", 16, -12)
-	m.net = T.Chip(m.dots, W.L["Network offline"], "amber")
+	m.net = T.Chip(m.dots, W.L["Can't send"], "amber")
 	m.net:SetPoint("TOPRIGHT", m, "TOPRIGHT", -16, -46) -- (HUNT-136) under the round header buttons (they reach 32 into the map)
 	m.net:Hide()
 	-- the rider
