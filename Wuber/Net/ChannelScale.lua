@@ -33,7 +33,7 @@
 --   Mod.noteChange, Mod.active,
 --   Mod.lives, Mod.status, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard
 -- Uses: Core.Base, Net.Base, Net.Beacons, Net.ChannelSlots
--- Later: Net.Rings (lives), Net.ChannelSlots (noteHeard)
+-- Later: the ring layer's expiry pass (lives), Net.ChannelSlots (noteHeard)
 -- Events: none
 -- Standalone: no
 -- Test: tests/net/channel_scale_265_test.lua
@@ -267,7 +267,7 @@ BeaconsMod.scaleHeard = function(d, f, via)
 	if i and SlotsMod.noteNamed then SlotsMod.noteNamed(d.key, i) end
 end
 
--- Net.Rings (the expiry pass): a row last heard on a channel from name 2 on lives K.TTL s since then (false: today's rule).
+-- The ring layer's expiry pass: a row last heard on a channel from name 2 on lives K.TTL s since then (false: today's rule).
 function Mod.lives(d, t)
 	if type(d) ~= "table" or not d.chanAt or not d.chanPlace or d.chanPlace <= 1 then return false end
 	if not (SlotsMod.on and SlotsMod.on()) then return false end

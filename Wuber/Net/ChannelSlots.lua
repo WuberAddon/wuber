@@ -41,7 +41,7 @@
 --   Net.HelperChannels (W.HelperChannelHint, when in the build)
 -- Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, signGate,
 --   voicePlace), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug
---   (W.ChannelLogText, W.ChannelWalkLine), Net.RingList (W.ChannelPlaceFlag, noteNamed from a table header)
+--   (W.ChannelLogText, W.ChannelWalkLine), the rider's ring list (W.ChannelPlaceFlag, noteNamed from a table header)
 -- Events: login (a 5 s clock), PLAYER_ENTERING_WORLD (leftovers, the loading-screen quiet)
 -- Standalone: no
 -- Test: tests/net/channel_slots_265_test.lua
