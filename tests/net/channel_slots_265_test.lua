@@ -240,7 +240,8 @@ test("channel slots 265: B2 16 other channels: LIVE and NEXT; 17: LIVE only; 18:
 end)
 
 -- (failing first: a rider asked every driver with a Q on the channel; drivers beaconed every minute)
-test("channel slots 265: B3 a rider sends 0 channel messages; a driver's hour on name 2 is at most 6 + 12 + 2, D and X only", function()
+-- (13 Dec 2026, the never-worse grid: a rider who lists nobody sends her cold ask, a Q, at most twice; nothing else)
+test("channel slots 265: B3 a rider sends no channel message but her cold ask; a driver's hour on name 2 is at most 6 + 12 + 2, D and X only", function()
 	local w = slotWorld(1)
 	local d = T.driver(w, ANITA)
 	local d2 = T.driver(w, BEA, { spot = "Orgrimmar" })
@@ -256,7 +257,11 @@ test("channel slots 265: B3 a rider sends 0 channel messages; a driver's hour on
 	w:advance(3600)
 	T.goOffline(d)
 	w:advance(30)
-	for _, r in ipairs(riders) do eq((channelSends(w, r.player.name)), 0, r.player.name .. " sent nothing on a channel") end
+	for _, r in ipairs(riders) do
+		local n, kinds = channelSends(w, r.player.name)
+		ok(n <= 2, r.player.name .. " sent at most her cold ask on a channel (" .. n .. ")")
+		for k in pairs(kinds) do eq(k, "Q", r.player.name .. "'s channel kind") end
+	end
 	local n, kinds = channelSends(w, ANITA, t0)
 	ok(n <= 20, "the driver's hour: " .. n .. " channel messages")
 	for k in pairs(kinds) do ok(k == "D" or k == "X", "a driver's channel kind: " .. k) end
@@ -1078,8 +1083,7 @@ local function oldNameRider(seed, stuck)
 	local sent, real = {}, w.leaveChannel
 	function w.leaveChannel(self, client, cname)
 		if type(cname) == "string" and cname:lower() == "wubernet" then
-			sent[#sent + 1] = self.time
-			if stuck then return end
+			sent[#sent + 1] = self.time			if stuck then return end
 		end
 		return real(self, client, cname)
 	end

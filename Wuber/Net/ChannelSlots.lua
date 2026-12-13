@@ -380,7 +380,7 @@ Mod.silentName = silentName -- (tests)
 -- to the next name of her faction, where the drivers walk too. Voices decide alone when there are any; at most K.STEP_MAX
 -- names set aside at once (nothing is hammered: one join each, K.JOIN_GAP apart). Returns whether it was set aside.
 local function stepAside(l, why)
-	if not l or Mod.tester() then return false end
+	if not l or Mod.tester() or S.placeFrom ~= "fallback" then return false end -- (only the place nothing named)
 	local _, total = Mod.named()
 	if total > 0 then return false end
 	local t, n = now(), 0
@@ -419,17 +419,18 @@ local function riderPlaces()
 				S.stats.bridges = S.stats.bridges + 1
 				say("bridge", pair)
 			end
-			if t - at <= K.BRIDGE_MAX then return best, best + 1 end
+			if t - at <= K.BRIDGE_MAX then S.placeFrom = "voices" return best, best + 1 end
 		end
+		S.placeFrom = "voices"
 		return best, nil
 	end
 	local saved = Mod.placeOf(worldState().heardLive)
-	if saved and not setAside(saved) then return saved, nil end
+	if saved and not setAside(saved) then S.placeFrom = "saved" return saved, nil end
 	if type(W.HelperChannelHint) == "function" then -- (the Helper's live name: a stand-in, never a voice)
 		local C = chan()
 		local ok, name = pcall(W.HelperChannelHint, C.world and C.world() or nil)
 		local i = ok and Mod.placeOf(name) or nil
-		if i and not setAside(i) then return i, nil end
+		if i and not setAside(i) then S.placeFrom = "helper" return i, nil end
 	end
 	-- (nothing names a place: WuberNet, place 1, at once, as 2.6.4 joined it; or the first name after it Net.Channels holds
 	-- usable. Her voices move her on from there: a new rider with no Helper is never left out of every channel)
@@ -437,7 +438,7 @@ local function riderPlaces()
 	for i = 1, K.PLACE_MAX do
 		local n = C.Name and C.Name(i)
 		if not n then break end
-		if (not C.usable or C.usable(n)) and not setAside(i) then return i, nil end
+		if (not C.usable or C.usable(n)) and not setAside(i) then S.placeFrom = "fallback" return i, nil end
 	end
 	return nil
 end
@@ -910,13 +911,21 @@ local function coldEcho(c)
 	if (S.echoAt or -1e9) >= c.sentAt or (S.takenAt or -1e9) < c.sentAt then return end
 	local heard = S.msgAt[c.name]
 	if heard and heard >= (S.inSince[c.name] or c.sentAt) then return end
-	if stepAside(c.name, "silent") then W.After(1, function() W.CheckChannel(true) end) end
+	if stepAside(c.name, "silent") then
+		W.After(1, function()
+			if BaseMod.resetJoinTry then BaseMod.resetJoinTry() end -- (her next name at once, not after the 10 s join wait)
+			W.CheckChannel(true)
+		end)
+	end
 end
 
 -- The rider's cold Q. Returns whether one went.
 function Mod.coldAsk()
 	if not Mod.on() or Mod.tester() or Mod.role() ~= "rider" then return false end
 	if not (W.OnNetwork and W.OnNetwork()) or silenced() or listsAnyone() then return false end
+	-- (only on the name her plan holds: never on one she is leaving, whose echo would also clear its leave tries)
+	local here = lower(W.CHANNEL)
+	if not here or S.leaving[here] or not planned(here) then return false end
 	local t, c = now(), S.cold
 	if c and c.tries >= K.COLD_TRIES then
 		if t - c.sentAt < K.COLD_COOL then return false end
@@ -1129,7 +1138,7 @@ function Mod.reset()
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
 	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers = nil, false, {}, {}, {}
-	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt = {}, {}, {}, false, nil
+	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil
 	S.stats = freshStats()
 end
 
@@ -1151,7 +1160,11 @@ function Mod.quick()
 	if not open then return end
 	if opened and not driving() then
 		Mod.tick()
-		if not (W.OnNetwork and W.OnNetwork()) then W.CheckChannel(true) end
+		-- (a rider with contacts whom nothing names a place yet waits for their whispered answers, which name it: the next
+		-- look joins; a rider who knows nobody joins at once)
+		local seen = W.db and W.db.seenDrivers
+		local wait = riderPlaces() and S.placeFrom == "fallback" and type(seen) == "table" and next(seen) ~= nil
+		if not (W.OnNetwork and W.OnNetwork()) and not wait then W.CheckChannel(true) end
 	end
 	local c = S.cold
 	if not listsAnyone() and not (c and c.tries >= K.COLD_TRIES and now() - c.sentAt < K.COLD_COOL) then Mod.coldAsk() end
