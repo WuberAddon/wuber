@@ -241,6 +241,9 @@ Packaged font and effect assets (`Wuber/Media/fonts/`, `Wuber/Media/fx/`), with 
 
 ## Net.RingRider: how it reaches the addon
 
+What it does (moved from its header, line cap): The rider side of the rings build. Section A (switch W.RINGS_ON alone, today's messages only): who is asked first in a whisper round (seen names in a fresh random order, founders and built-in names last), the back-off after rounds that nobody answers, and the short random wait before the first question when the window opens. Section B (both switches): one lighthouse for the place the rider wants, its list kept by a renewal each minute, a second opinion from another driver, and the rows she is told, which sit in W.drivers and look like any other row. Section C (2.6.5, ask in turn): with the packed list and Net.RingList K.TURN_ON on, the rider asks one open driver for her table at a time instead of keeping a home (its own header, below, has the rules). Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off; section B also W.RINGS_LISTS_ON) and does nothing at load but define functions and its constants table.
+
+
 Moved here from the header of Wuber/Net/RingRider.lua (the module was at its 2,000-line cap). Section C's rules are in docs/POLITE-SENDING.md, "Asking in turn".
 
 ```text

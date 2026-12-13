@@ -1,13 +1,6 @@
 -- Module: Net.RingRider
--- Purpose: The rider side of the rings build. Section A (switch W.RINGS_ON alone, today's messages only): who is asked first
---   in a whisper round (seen names in a fresh random order, founders and built-in names last), the back-off after rounds
---   that nobody answers, and the short random wait before the first question when the window opens. Section B (both
---   switches): one lighthouse for the place the rider wants, its list kept by a renewal each minute, a second opinion from
---   another driver, and the rows she is told, which sit in W.drivers and look like any other row. Section C (2.6.5, ask in
---   turn): with the packed list and Net.RingList K.TURN_ON on, the rider asks one open driver for her table at a time instead
---   of keeping a home (its own header, below, has the rules).
---   Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off; section B also W.RINGS_LISTS_ON) and does
---   nothing at load but define functions and its constants table.
+-- Purpose: The rider side of the rings build: who is asked first, the lighthouse and her told rows, and (2.6.5) asking in
+--   turn; all behind W.RINGS_ON, nothing at load but functions and K. Sections A, B, C: docs/MODULE-GUIDE.md "Net.RingRider".
 -- API: Mod.on, Mod.tier, Mod.hold, Mod.stats, Mod.reset; section C: Mod.turnOn, Mod.turnStats; section B: Mod.listsOn, Mod.want, Mod.home, Mod.told; for the
 --   hooks and Net.RingList: Mod.tick, Mod.skip, Mod.ttl, Mod.firstHand, Mod.heardM
 -- Internals: K (the constants table), S (section A state), L (section B state), judge, track; section B: pickHome, ask,
@@ -1265,7 +1258,9 @@ function openCandidates(t, recentToo)
 		local m = TT.miss[key]
 		local resting = m ~= nil and m.prev ~= nil and t - m.last < K.UNKNOWN_GAP and (fb.answeredAt[key] or -1) < m.prev
 			and listedAny -- (only while another driver is listed: never the only one I could ask)
-		if not have[key] and not L.old[key] and not resting and type(s) == "table" and s.name and usable(key, t) and W.SeenHere(s) then
+		local xAt = listCodec().saidXAt and listCodec().saidXAt(key) -- (she said X since her last D: closed, not asked in turn)
+		if not have[key] and not L.old[key] and not resting and not (xAt and xAt > (fb.answeredAt[key] or -1)) and type(s) == "table"
+			and s.name and usable(key, t) and W.SeenHere(s) then
 			out[#out + 1] = { key = key, name = s.name, addr = s.addr or s.name, at = tonumber(s.at) or 0, first = false }
 		end
 	end
@@ -1924,12 +1919,22 @@ end
 -- confirmed and older-version drivers (each at most once per OLD_GAP); everybody else is the lighthouse's business. Forced
 -- rounds ("Ping drivers") and the closed window's rounds are as in section A.
 -- round: the round's own list (see amOpenIn); without it "am I an open driver?" is asked every time, as before.
+-- Is a turn waiting on somebody? A saved name that let a turn question go unanswered 15 s does not hold the rounds back.
+local function turnWaitsOn(t)
+	local fb = base().fb
+	for _, c in ipairs(openCandidates(t, true)) do
+		local m = TT.miss[c.key]
+		if c.first or not (m and t - m.last >= 15 and (fb.answeredAt[c.key] or -1) < m.last) then return true end
+	end
+	return false
+end
+
 function Mod.skip(e, scope, force, round)
 	local function amOpen() return amOpenIn(round) end
 	-- (2.6.5) with turns on and the window open: a driver the turns cover is never asked by the rounds; an older driver at
 	-- most once per K.OLD_GAP; a K name at once; any other name waits for askUnknown, except in the opening round and while
 	-- an older driver is about (then at most once per K.OLD_GAP). A rider who knows nobody has the rounds as before.
-	if not force and Mod.listsOn() and turnOn() and (uiShown() or S.openRoundAt == base().now()) and not amOpen() and (turnActive(now()) or #openCandidates(now(), true) > 0) then
+	if not force and Mod.listsOn() and turnOn() and (uiShown() or S.openRoundAt == base().now()) and not amOpen() and (turnActive(now()) or turnWaitsOn(now())) then
 		if not oldDriver(e.key) then
 			-- (older drivers are about: a name of unknown version may be one, and no table names her: the round asks her too)
 			local d = W.drivers[e.key]
