@@ -218,6 +218,7 @@ end
 -- (for the tests) a sheet's grid and a book's frame run, copied
 function FX.SheetInfo(name)
 	local s = SHEETS[name]
+	if not s and VARIANTS[name] then s = SHEETS[BOOKS[resolveBook(name, 1)].sheet] end -- (2.6.5) a moment: its first variation's sheet
 	if not s then return nil end
 	return { file = s.file, w = s.w, h = s.h, cell = s.cell, cellH = s.cellH, cols = s.cols, blend = s.blend }
 end
@@ -300,7 +301,11 @@ local function frameCoords(sheet, index)
 	local t = ((sheet.y0 or 0) + row * ch) / sheet.h
 	return l, l + sheet.cell / sheet.w, t, t + ch / sheet.h
 end
-FX.FrameCoords = function(sheetName, index) return frameCoords(SHEETS[sheetName], index) end
+FX.FrameCoords = function(sheetName, index)
+	local sh = SHEETS[sheetName]
+	if not sh and VARIANTS[sheetName] then sh = SHEETS[BOOKS[resolveBook(sheetName, 1)].sheet] end -- (2.6.5) a moment: its first variation's grid
+	return frameCoords(sh, index)
+end
 
 local function partCoords(name)
 	local p = PARTS[name]

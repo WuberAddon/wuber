@@ -279,11 +279,13 @@ local function buildThanks()
 	card.art = art
 	local T = W.Theme
 	local title, who
-	if T and type(T.Text) == "function" then
-		title = T.Text(card, "title", "white", "CENTER", "bold")
+	if T and type(T.Para) == "function" and type(T.Text) == "function" then
+		title = T.Para(card, "title", "white", 360, "bold") -- wraps: a long language's thanks takes two lines
+		pcall(title.SetJustifyH, title, "CENTER")
 		who = T.Text(card, "heading", "muted", "CENTER", "medium")
 	else
 		title = card:CreateFontString(nil, "OVERLAY")
+		title.SetPara = title.SetText
 		who = card:CreateFontString(nil, "OVERLAY")
 	end
 	title:SetPoint("TOP", art, "BOTTOM", 0, 6)
@@ -321,7 +323,7 @@ function FX.PlayThanks(r, forced)
 	if h <= 0 then h = 768 end
 	local size = math.floor(math.min(h * 0.42, 340) * (coupon and 0.72 or 1) + 0.5)
 	card.art:SetSize(size, size)
-	card.title:SetText(W.L["Thanks for riding with Wuber"])
+	card.title:SetPara(W.L["Thanks for riding with Wuber"])
 	local name = W.Plain(r.driver)
 	name = type(name) == "string" and (W.Short and W.Short(name) or name) or ""
 	card.who:SetText(name)

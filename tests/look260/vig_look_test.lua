@@ -129,7 +129,6 @@ test("vig sheets, books, and art files: dimensions, frame coords, and one-frame 
 		{ path = "/portal_gold.tga", w = 128, h = 128 },
 		{ path = "/fx/crown_gold.tga", w = 512, h = 256 },
 		{ path = "/fx/crown_gold_big.tga", w = 1024, h = 512 },
-		{ path = "/fx/milestone_gold.tga", w = 512, h = 512 },
 		{ path = "/fx/marks_gold.tga", w = 512, h = 128 },
 	}
 	for _, f in ipairs(files) do
@@ -159,7 +158,8 @@ test("vig sheets, books, and art files: dimensions, frame coords, and one-frame 
 	local bcgb = FX.BookInfo("crown_gold_big")
 	ok(bcgb and bcgb.count == 32 and bcgb.fps == 16 and bcgb.loop == true, "crown_gold_big book")
 	local bmsg = FX.BookInfo("milestone_gold")
-	ok(bmsg and bmsg.count == 16 and bmsg.fps == 20 and bmsg.loop == false, "milestone_gold book")
+	-- (2.6.5) the milestone is the after-dark art: one of its variations, the founder's twin tinted gold
+	ok(bmsg and bmsg.count == 16 and (bmsg.fps or 0) > 0 and not bmsg.loop, "milestone_gold book")
 
 	for n, id in ipairs(FX.BADGE_IDS) do
 		local b = FX.BookInfo("badge_" .. id .. "_gold")
