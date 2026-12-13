@@ -195,16 +195,18 @@ test("channel scale 265: B7 v3 among 300 steady drivers one driver's lone price 
 	eq((Mod.hold(25, true, 0.5, 300, 0.99, 3, 100, o)), 0, "15 s after a lone change, under 28 a minute, nothing else changing: she goes")
 	ok(Mod.hold(28, true, 0.5, 300, 0, 3, 100, o) > 0, "at 28 a minute it waits")
 	o.age, o.changes = 2, 9
-	ok(Mod.hold(25, true, 0.5, 300, 0.05, 3, 100, o) > 0, "with ten changes heard in the last 10 s it waits")
+	ok(Mod.hold(25, true, 0.5, 300, 0.05, 3, 100, o) > 0, "with ten changes heard just now it waits")
 	T.clean(w)
 end)
 
-test("channel scale 265: B7 v3 300 drivers all change inside 10 s: LIVE stays under 30 a minute", function()
+-- (failing first, v4: with changes counted over 10 s, seed 2 of the 27-a-minute floor peaked at 33: the held changes all
+-- went in one second once the window emptied)
+test("channel scale 265: B7 v4 300 drivers all change inside 10 s, seeds 1 to 12: LIVE stays under 30 a minute", function()
 	local w = T.newWorld({ seed = 1 })
 	local c = T.rider(w, TESTCHAR)
 	local Mod = c.W.Mod("Net.ChannelScale")
 	local peaks = {}
-	for seed = 1, 6 do
+	for seed = 1, 12 do
 		local perMin = play(Mod, 300, 30, seed, { steady = true, herdAt = 1200 })
 		local top = 0
 		for m = 0, 29 do top = math.max(top, perMin[m] or 0) end

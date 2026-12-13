@@ -66,7 +66,8 @@ local K = {
 	LONE_P = 0.15,       -- the lone change's go chance at a look, ...
 	LONE_DOUBLE = 3,     -- ... doubling every this many seconds after the first 2 ...
 	LONE_LOOK = 1,       -- s (moved by half either way) between its looks
-	CHG_WINDOW = 10,     -- s: changes heard on LIVE this recently divide the lone chance (squared)
+	CHG_WINDOW = 30,     -- s: changes heard on LIVE this recently divide the lone chance (squared; v4: 30, not 10: with
+	                     -- 10, 300 drivers' changes held at 27 a minute all went in one second once the window emptied)
 }
 Mod.K = K
 
