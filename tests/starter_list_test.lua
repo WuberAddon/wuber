@@ -78,9 +78,14 @@ test("starter list: 30 EU-PvE seeds + favs + heard -> favs & heard before seeds,
 	ok(maxFav < minHeard, "all favourites rank before heard drivers")
 	ok(maxHeard < minSeed, "all heard drivers rank before seeds")
 	eq(pureSeeds, 8, "at most NETK.SEEDS_KNOWN (8) pure seeds kept when 30 are given")
-	for i = 1, 8 do -- (2.6.5: the list's first 8, newest seen first, while none of them bounced or stayed silent)
-		ok(idx[string.format("seed%02d lock", i)], "the kept seeds are the first 8 of the list: seed " .. i)
+	for i = 1, 5 do -- (2.6.5: the list's first 5, newest seen first, while none of them bounced or stayed silent)
+		ok(idx[string.format("seed%02d lock", i)], "the kept seeds hold the first 5 of the list: seed " .. i)
 	end
+	local own = 0 -- (2.6.5 T2: and NETK.SEEDS_OWN from the client's own place past the list's first 8)
+	for i = 9, 30 do
+		if idx[string.format("seed%02d lock", i)] then own = own + 1 end
+	end
+	eq(own, 3, "3 kept seeds of the client's own past the list's first 8")
 
 	-- WhisperRound cap: with 1 fav + 1 heard + 30 seeds (and founders already asked), listing no driver yet (2.6.5): every kept
 	-- seed, up to the round's own cap NETK.ROUND_MAX (8)
@@ -273,7 +278,7 @@ test("starter list (spec A10): once the rider lists anybody, a full round asks 2
 	clean(w)
 end)
 
-test("starter list: pure seeds keep SeedList order (its first 8, in the client's own order), not sorted alphabetically", function()
+test("starter list: pure seeds keep SeedList order (its first 5 in the client's own order, then her own further down), not sorted alphabetically", function()
 	local w = newWorld({ realm = "CAMWOW US2 Realm 1 PvP" })
 	local r = w:addClient(TESTCHAR, {
 		spot = "Orgrimmar",
@@ -293,9 +298,14 @@ test("starter list: pure seeds keep SeedList order (its first 8, in the client's
 	local pos = {}
 	for i, n in ipairs({ "zebra lock", "yankee lock", "xray lock", "whiskey lock", "victor lock", "uniform lock", "tango lock",
 		"sierra lock", "alpha lock", "bravo lock" }) do pos[n] = i end
-	for i = 1, 8 do ok(pos[kd[i].key] <= 8, "seed " .. i .. " is one of the list's first 8: " .. kd[i].key) end
-	for i = 1, 7 do
-		eq((pos[kd[i + 1].key] - pos[kd[i].key]) % 8, 1, "seed " .. i .. " is followed by the next one of the SeedList (round its first 8)")
+	for i = 1, 5 do ok(pos[kd[i].key] <= 5, "seed " .. i .. " is one of the list's first 5: " .. kd[i].key) end
+	local turns = 0 -- (the first 5 go round the SeedList's order from the client's own place: it wraps at most once)
+	for i = 1, 4 do
+		if pos[kd[i + 1].key] < pos[kd[i].key] then turns = turns + 1 end
 	end
+	ok(turns <= 1, "the first 5 in the SeedList's order, from the client's own place")
+	-- (2.6.5 T2: then the names past the list's first 8, her own, then the head's oldest-seen)
+	ok(pos[kd[6].key] > 8 and pos[kd[7].key] > 8, "then the names past the first 8: " .. kd[6].key .. ", " .. kd[7].key)
+	eq(kd[8].key, "uniform lock", "then the list's 6th")
 	clean(w)
 end)
