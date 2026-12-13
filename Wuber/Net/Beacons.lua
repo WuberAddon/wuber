@@ -11,7 +11,7 @@
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
---   called when set)
+--   called when set), turnTable (2.6.5: the table of a table question, set by the list build; turnAnswer sends it)
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2)
 -- Events: listens (none); fires ADVERT, DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
@@ -223,6 +223,8 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	end
 	W.hiddenDrivers[key] = nil
 	W.drivers[key] = d
+	-- (/wuber netreport: an open driver heard herself, by whisper or on a channel)
+	if d.state ~= "paused" then W.NetHeard(d.via == "WHISPER" and "whisper" or d.via == "CHANNEL" and "channel" or "", key) end
 	if W.FindLog then W.FindLog.Heard(key, d.via == "WHISPER" and "whisper" or "channel") end
 	W.DriversChanged()
 	if Mod.noteOnline then Mod.noteOnline(d, was) end
@@ -270,18 +272,14 @@ function W.Prominence(d)
 end
 
 local lastPing, lastQHeard = -1000, -1000
+local qArgs -- (defined below, after chanFlag: the fields of every question)
 
 -- Q over the channel. Not sent within 20 s of our own Q or of hearing someone else's (the
 -- drivers are answering that one).
 -- The community copy of a Q: at most once a minute, not within 20 s of a Q heard there.
 function CX.ping(t)
 	if t - comm.lastQ < CX.Q_GAP or t - comm.lastQHeard < NETK.PING_GAP then return false end
-	local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
-	local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
-	local sent
-	if vig then sent = CX.send("Q", "", emblemOff or "", vig)
-	elseif emblemOff then sent = CX.send("Q", "", emblemOff)
-	else sent = CX.send("Q") end
+	local sent = CX.send("Q", unpack(qArgs(""))) -- (the fields of every question: qArgs)
 	if not sent then return false end
 	comm.lastQ = t
 	return true
@@ -298,11 +296,7 @@ local function channelPing()
 	if netRecent and commRecent then return true, "recent" end
 	lastPing = t
 	if not netRecent then
-		local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
-		local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
-		if vig then W.SendChannel("Q", "", emblemOff or "", vig)
-		elseif emblemOff then W.SendChannel("Q", "", emblemOff)
-		else W.SendChannel("Q") end
+		W.SendChannel("Q", unpack(qArgs(""))) -- (the fields of every question: qArgs)
 		fb.pingAt = t
 	end
 	if not commRecent then CX.ping(t) end
@@ -499,6 +493,25 @@ local function chanFlag()
 	return (t ~= nil and now() - t < 180 and W.OnNetwork()) and "1" or "0"
 end
 
+-- The fields of every question this client sends (a whispered Q, the channel's and the community's copy, the guild and
+-- group route, the ring check): 1 the channel flag (first; nil: chanFlag(), "" on the channel itself), 2 "0" for a hidden
+-- Pioneer emblem, 3 "1" for the VIG flag, 4 to 6 EMPTY, 7 my version (2.6.5). Fields 4 to 6 stay empty on purpose: 2.6.4
+-- reads field 5 as "a list question" (l, s, d) and field 6 as codes, so anything there would turn a plain question into a
+-- list question on a 2.6.4 driver. No released version reads field 7 (2.5.3 reads 1 and 2, 2.6.3 1 to 3, 2.6.4 also 5 and
+-- 6; the decoder has no field count); a 2.6.5 driver reads it as "this asker reads tables and needs no name lists".
+function qArgs(first)
+	if first == nil then first = chanFlag() end
+	local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
+	local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
+	local ver = type(W.VERSION) == "string" and W.Clean(W.VERSION, 12) or ""
+	if ver == "" then -- (no version to say: the question as 2.6.4 sent it)
+		if vig then return { first, emblemOff or "", vig } end
+		if emblemOff then return { first, emblemOff } end
+		return { first }
+	end
+	return { first, emblemOff or "", vig or "", "", "", "", ver }
+end
+
 -- Our internal realm as the game names it ("CAMWOW EU4 Realm 7"; Forever runs several per
 -- ruleset, and the channel reaches only our own), cleaned to letters, digits and spaces,
 -- 32 bytes at most; "" when unknown. Sent as D's field 15, for /wuber status (no logic).
@@ -630,6 +643,12 @@ NETK.RIDER_KEEP = 330   -- a rider who whispered us a Q is told when we open or 
 NETK.PUSH_MAX = 600     -- memory cap of fb.riders (oldest go first)
 NETK.REPLY_QUIET = 15   -- one whispered answer per rider per this many seconds
 NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or notices for this long
+NETK.CLOSED_X = 300     -- (2.6.5) a table asker in this long after I closed gets my X (once each)
+NETK.TURN_WAIT = 6      -- (2.6.5) ... one waiting this long goes before first questions (newest first, she would starve under load)
+NETK.TURN_LATE = 20     -- (2.6.5) a table question not answered this long after it came gets a plain answer (the D)
+NETK.TURN_BUSY = 4      -- (2.6.5) more askers than this waiting: a table asker who lacks my D gets the D alone (her next turn brings the table)
+NETK.TURN_D_KEEP = 300  -- (2.6.5) a table asker whispered my D this lately holds it: her table goes alone (its own row has state, price)
+NETK.TURN_D_SAME = 15   -- (2.6.5) ... and one whispered this same D this lately gets no second one, whatever her question says (field 10)
 
 -- Our beacon by addon whisper to one rider. Returns whether it was queued.
 local function whisperBeacon(addr, b)
@@ -677,8 +696,42 @@ local function askerBooked(key, asked)
 	return hasRide(key)
 end
 
-local owed = {} -- [key] = { key, addr, at, repeats }: riders we owe our beacon (or X)
-local told = {} -- [key] = { sig, at }: beacon signature (or "X") we last whispered them, and when
+local owed = {} -- [key] = { key, addr, at, repeats, turn }: riders we owe our beacon (or X); turn: a table question's fields
+local told = {} -- [key] = { sig, at, rest }: beacon signature (or "X") we last whispered them, when, and restSig of that D
+local closedAt -- (2.6.5) when I last closed
+
+-- What my D says that the own row of a table does not (the table's own row carries state and price): when it differs from
+-- what an asker was told, her table goes with my D.
+local function restSig(b)
+	return signature(setmetatable({ price = "", state = "" }, { __index = b }))
+end
+
+-- (2.6.5) The answer to a table question: ONE whisper, my table (hook slot Mod.turnTable, my own row in it). My D goes before
+-- it only when this asker does not hold my current one (none whispered her in NETK.TURN_D_KEEP s, or it changed beyond state
+-- and price), and alone when the table would name nobody else; never the same D twice to one asker in NETK.TURN_D_SAME s. It goes on the footing of a plain answer (drainOwed: the same
+-- order, watermark and outbox), never staged behind other work. Returns the whispers queued (0: nothing owed now; false: the
+-- outbox refused all of it, so she stays owed) and whether my D went. The table's went() runs only when a table message left.
+local function turnAnswer(r, rb, t, busy)
+	local prev = told[r.key]
+	local held = type(r.turn) == "table" and r.turn[10] == "1" -- (her question says she holds my row: a lost D is sent again)
+	local same = prev and prev.sig == signature(rb) and t - prev.at < NETK.TURN_D_SAME -- (a repeated question costs no second D)
+	local dDue = not same and not (held and prev and prev.sig ~= "X" and t - prev.at < NETK.TURN_D_KEEP and prev.rest == restSig(rb))
+	local msgs, others, went
+	if type(Mod.turnTable) == "function" then msgs, others, went = Mod.turnTable(r.key, r.turn, rb, t) end
+	if dDue and (busy or not msgs or others == 0) then return whisperBeacon(r.addr, rb) and 1 or false, true end
+	if not msgs then return 0, false end
+	local n = 0
+	if dDue then
+		if not whisperBeacon(r.addr, rb) then return false end
+		n = 1
+	end
+	local tabled = false
+	for _, m in ipairs(msgs) do
+		if W.SendTo(r.addr, m[1], unpack(m, 2, table.maxn(m))) ~= false then n, tabled = n + 1, true end
+	end
+	if tabled then went() elseif n == 0 then return false end
+	return n, dDue
+end
 
 local function pruneRiders(t)
 	local count = 0
@@ -718,7 +771,9 @@ local function drainOwed(base)
 	-- again for every rider (hundreds a second while many are owed), and only who may see it differs by rider.
 	local b0, sig0, built = base, base and signature(base) or nil, base ~= nil
 	for key, r in pairs(owed) do
-		if t - r.at > NETK.RIDER_KEEP or askerBooked(key, r.at) then
+		if r.turn and t - r.at > NETK.TURN_LATE then r.turn, r.late = nil, true end -- (too late for my table: a plain answer, never none)
+		-- (2.6.5: a "closed" notice still waiting for a driver I no longer hold is dropped: she closed too, or her row lapsed)
+		if t - r.at > NETK.RIDER_KEEP or askerBooked(key, r.at) or (r.notice and r.driver and not (W.drivers[key] and not W.drivers[key].told)) then
 			owed[key] = nil
 		else
 			list[#list + 1] = r
@@ -729,7 +784,10 @@ local function drainOwed(base)
 			end
 			local sig = (b0 and not (b0.only and not b0.only[key])) and sig0 or "X" -- (as beaconFor(key) and its signature)
 			if r.notice then
-				tiers[key] = 4
+				tiers[key] = r.driver and 0 or 4 -- (2.6.5: a driver I hold hears that I closed before any rider)
+			elseif r.turn then
+				-- (a table question ranks as a first question; one that has waited NETK.TURN_WAIT s goes before them: she fails over at 12 s)
+				tiers[key] = t - r.at >= NETK.TURN_WAIT and 1 or 2
 			elseif told[key] and told[key].sig == sig then
 				tiers[key] = 3
 			elseif (r.repeats or 0) > 0 then
@@ -755,17 +813,22 @@ local function drainOwed(base)
 		else
 			local rb = beaconFor(r.key)
 			local sig = rb and signature(rb) or "X"
-			local sent
-			if rb then
+			local sent, n, dSent = false, 1, true
+			if rb and r.turn then
+				n, dSent = turnAnswer(r, rb, t, #list > NETK.TURN_BUSY)
+				sent = n ~= false
+			elseif rb and r.late and told[r.key] and told[r.key].sig == sig and t - told[r.key].at < NETK.TURN_D_SAME then
+				sent, n, dSent = true, 0, false -- (a late table question: she was whispered this same D lately)
+			elseif rb then
 				sent = whisperBeacon(r.addr, rb)
 			else
 				sent = whisperKind(r.addr, "X")
 			end
 			if sent then
 				owed[r.key] = nil
-				told[r.key] = { sig = sig, at = t }
+				if dSent then told[r.key] = { sig = sig, at = t, rest = rb and restSig(rb) or nil } end
 				fb.replyAt[r.key] = t
-				sentCount = sentCount + 1
+				sentCount = sentCount + n
 			else
 				break
 			end
@@ -774,8 +837,9 @@ local function drainOwed(base)
 end
 
 -- Q by whisper: a rider who can't hear the channel asks us. Recorded in fb.riders (unless noPush
--- for guild/group) and owed our beacon if we are driving, drained at the outbox's pace.
-local function heardWhisperPing(addr, key, noPush)
+-- for guild/group) and owed our beacon if we are driving, drained at the outbox's pace. turn (2.6.5): the fields of a table
+-- question (the list build's hook in Net.Inbox): she is owed my table instead (turnAnswer), never held back by the 15 s quiet.
+local function heardWhisperPing(addr, key, noPush, turn)
 	local t = now()
 	if not noPush then fb.riders[key] = { key = key, addr = addr, at = t } end
 	if askerBooked(key, t) then
@@ -783,20 +847,29 @@ local function heardWhisperPing(addr, key, noPush)
 		return
 	end
 	local b = beaconFor(key)
-	if not b then return end
+	if not b then
+		-- (2.6.5) closed lately: a table asker gets my X, once, so the rows of me she holds go at once
+		local prev = told[key]
+		if turn and closedAt and t - closedAt < NETK.CLOSED_X and not (prev and prev.sig == "X" and prev.at >= closedAt) then
+			owed[key] = { key = key, addr = addr, at = t, repeats = 0 }
+			drainOwed()
+		end
+		return
+	end
 	local sig = signature(b)
 	local prev = told[key]
-	if prev and prev.sig == sig and t - prev.at < NETK.REPLY_QUIET then return end
+	if not turn and prev and prev.sig == sig and t - prev.at < NETK.REPLY_QUIET then return end
 	local cur = owed[key]
 	if cur then
 		cur.addr = addr
 		cur.at = t
 		cur.notice = nil -- (she asked: an answer now)
+		cur.turn, cur.late = turn, nil
 		if not (prev and prev.sig == sig) then
 			cur.repeats = (cur.repeats or 0) + 1
 		end
 	else
-		owed[key] = { key = key, addr = addr, at = t, repeats = 0 }
+		owed[key] = { key = key, addr = addr, at = t, repeats = 0, turn = turn }
 	end
 	drainOwed(b) -- (b: the whole beacon, just built)
 end
@@ -811,7 +884,17 @@ local function tickPush(b)
 	pruneRiders(t)
 	if not b then
 		if push.online then
-			push.online = false
+			push.online, closedAt = false, t
+			if Mod.turnTable then
+				-- (2.6.5) the drivers I hold first-hand are told first: their tables tell everybody else
+				for key, d in pairs(W.drivers) do
+					-- (d.via: her own D reached me, by whisper or channel; it lives as long as her row. A row merely staged on
+					-- screen, the test addon's Auto check, has none and is nobody to whisper)
+					if not d.told and d.heard and d.via and not owed[key] then
+						owed[key] = { key = key, addr = d.addr or d.name, at = t, repeats = 0, notice = true, driver = true }
+					end
+				end
+			end
 			for key, r in pairs(fb.riders) do
 				if not askerBooked(key) and not owed[key] then
 					owed[key] = { key = key, addr = r.addr, at = r.at, repeats = 0, notice = true }
@@ -968,6 +1051,7 @@ function W.SetDriving(on)
 end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
+Mod.qArgs = qArgs
 Mod.askerBooked = askerBooked
 Mod.beaconFor, Mod.chanFlag, Mod.driverTTL, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, driverTTL, heardBeacon, heardPing, heardWhisperPing, impl
 Mod.tickBeacon, Mod.whisperBeacon = tickBeacon, whisperBeacon

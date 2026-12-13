@@ -155,7 +155,7 @@ local function rQs(w, r)
 	local out = {}
 	for _, m in ipairs(T.msgs(w, "Q", r.player.name, "WHISPER")) do
 		local _, _, f = r.W.Decode(m.text)
-		out[#out + 1] = { to = m.target, at = m.at, fields = f, ask = f and f[5] or nil, text = m.text }
+		out[#out + 1] = { to = m.target, at = m.at, fields = f, ask = f and f[5] ~= "" and f[5] or nil, text = m.text }
 	end
 	return out
 end
