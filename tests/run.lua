@@ -2280,6 +2280,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/channel_recover_265_test", -- 2.6.5: sends refused with "not in that channel" -> given up, tried at 10/30/60 min
 	"net/channel_words_265_test", -- 2.6.5: the game's last channel notice and send answer are kept
 	"net/channel_refused_265_test", -- 2.6.5: a channel the game refuses on every join is given up (and tried later), not fought
+	"net/channel_cycle_265_test", -- 2.6.5: the channel name walk: dead names never rejoined, the breaker, the budget, the floor
 	"net/network_means_whisper_265_test", -- 2.6.5: a given-up channel is still "on the network" on screen (whispers work)
 	"net/nothing_unasked_265_test", -- 2.6.5: no row pushed on a change, no reflex flight price to an open driver
 	"net/network_words_265_test", -- 2.6.5: the cannot-send lines, their words on Home and their translations

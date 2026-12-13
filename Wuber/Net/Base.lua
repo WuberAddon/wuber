@@ -17,7 +17,8 @@
 --   W.net.chanRefused, W.net.chanBarred; find log "barred"; rejoin (always refused)
 --   (W.net.chanNotice, W.net.chanSend: the game's last words on the channel, this session only; Net.Inbox, Net.Transport)
 -- Uses: (none)
--- Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank, Drive.ScrollHop (their `heard`, for kinds G, V, W, L, J), Net.Outreach
+-- Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank, Drive.ScrollHop (their `heard`, for kinds G, V, W, L, J), Net.Outreach,
+--   Net.Channels (the name walk: sync, off, kill, isName)
 --   (W.ChannelBase: the game's channel names in every language)
 -- Events: listens (none); fires NETWORK
 -- Standalone: no
@@ -408,22 +409,19 @@ local function hideChannel()
 end
 W.HideChannel = hideChannel
 
--- Spare channel names (2.6.5, a developer switch, off: see "A channel the game refuses" below). The same list, in the
--- same order, on every client, so clients that give up the same name meet again on the next one.
-NETK.SPARE_CHANNELS = { "WuberNet2", "WuberNet3" }
-if W.SPARE_CHANNEL_ON == nil then W.SPARE_CHANNEL_ON = false end
-local MAIN_CHANNEL = W.CHANNEL -- (W.CHANNEL is a spare name only while the switch has moved us there)
+-- The name walk (Net.Channels, 2.6.5): W.CHANNEL is the current name of a list every client computes the same way; a name
+-- the game disables is dead for good and the next one is used. W.CHANNEL_CYCLE_ON (on) switches the walk; off: the one name
+-- and the waits of "A channel the game refuses" below.
+local MAIN_CHANNEL = W.CHANNEL
 
 local function isOurChannel(s)
 	s = str(s)
 	if not s then return false end
 	s = s:lower():gsub("^%d+%.%s*", "")
 	if s == W.CHANNEL:lower() then return true end
-	if s == MAIN_CHANNEL:lower() then return true end -- (the first name, while a spare one is in use)
-	for _, n in ipairs(NETK.SPARE_CHANNELS) do
-		if s == n:lower() then return true end
-	end
-	return false
+	if s == MAIN_CHANNEL:lower() then return true end -- (the old name, while the walk uses another)
+	local chan = W.Mod("Net.Channels")
+	return chan.isName ~= nil and chan.isName(s) == true
 end
 
 -- Chat filter (self, event, text, author, language, channelString, target, flags, zoneID,
@@ -952,6 +950,11 @@ end
 -- true/false), keeps it after the game's channels, and with tryJoin joins it when not in it
 -- (at most every 10 s, and only once the game's channels are in). Returns whether we are in it.
 function W.CheckChannel(tryJoin)
+	local chan = W.Mod("Net.Channels") -- (the name walk: dead names left, W.CHANNEL on the current name; off = no join)
+	if W.CHANNEL_CYCLE_ON and chan.sync then
+		chan.sync()
+		if chan.off() then tryJoin = false end
+	end
 	if W.OnNetwork() then
 		hideChannel()
 		keepAfterGame()
@@ -1014,27 +1017,24 @@ end
 -- channel"), the channel is given up: left once (never in combat), then one quiet join after NETK.BAR_WAITS (10 min, then
 -- 30, then each hour). Meanwhile whispers carry everything, as for a player with ten channels already. No line in chat.
 -- A send the game takes again starts the waits over.
--- W.SPARE_CHANNEL_ON (a developer switch, off until the maintainer says yes: it puts a new name in the player's channel
--- list): instead of waiting, move to the next name of NETK.SPARE_CHANNELS at once (every client walks the same list);
--- after the last one, back to the first name and the waits above.
+-- With the name walk on (W.CHANNEL_CYCLE_ON, the default): the refused name is dead for good instead, and the next name of
+-- the walk is joined at once (Net.Channels.kill: never rejoined, the breaker after two dead names in 24 h).
 NETK.LOST_AFTER = 2
 NETK.BAR_WAITS = { 600, 1800, 3600 }
 -- why: "refused" (the join's notice) or "lost" (refused sends). delay: seconds before the leave (a refused join's own
 -- updates come first).
-local function barChannel(why, delay)
+local function barChannel(why, delay, name)
+	local chan = W.Mod("Net.Channels")
+	if W.CHANNEL_CYCLE_ON and chan.kill then
+		lost = 0
+		W.net.chanBarred = (W.net.chanBarred or 0) + 1
+		return chan.kill(name or W.CHANNEL, why, delay)
+	end
 	if bar.on or type(LeaveChannelByName) ~= "function" then return false end
 	bar.on, bar.n, bar.leaving, lost = true, bar.n + 1, true, 0
 	W.net.chanBarred = (W.net.chanBarred or 0) + 1
-	local spare
-	if W.SPARE_CHANNEL_ON then
-		local names = { MAIN_CHANNEL }
-		for _, n in ipairs(NETK.SPARE_CHANNELS) do names[#names + 1] = n end
-		for i, n in ipairs(names) do
-			if n:lower() == W.CHANNEL:lower() then spare = names[i + 1] end
-		end
-	end
-	bar.untilT = now() + (spare and 0 or NETK.BAR_WAITS[math.min(bar.n, #NETK.BAR_WAITS)])
-	if W.FindLog then W.FindLog.Channel("barred", spare and (why .. " " .. spare) or why) end
+	bar.untilT = now() + NETK.BAR_WAITS[math.min(bar.n, #NETK.BAR_WAITS)]
+	if W.FindLog then W.FindLog.Channel("barred", why) end
 	local function leave()
 		if type(W.InCombat) == "function" and W.InCombat() then
 			W.After(5, leave) -- (the leave waits for the fight to end)
@@ -1042,14 +1042,9 @@ local function barChannel(why, delay)
 		end
 		pcall(LeaveChannelByName, W.CHANNEL)
 		if why == "refused" then fb.pingLost = true end -- (the question sent into it was lost: the next join asks again)
-		if W.SPARE_CHANNEL_ON then W.CHANNEL = spare or MAIN_CHANNEL end
 		W.After(LEAVE_WAIT, function()
 			bar.leaving = false
 			W.CheckChannel(false) -- notices it is gone
-			if spare then
-				lastJoinTry = -100
-				W.CheckChannel(true)
-			end
 		end)
 	end
 	if (delay or 0) > 0 then W.After(delay, leave) else leave() end
@@ -1074,7 +1069,12 @@ end
 -- already left is not ours to answer).
 function Mod.joinRefused(name) -- (Net.Inbox)
 	local n = str(name)
-	if n and n ~= "" and n:lower():gsub("^%d+%.%s*", "") ~= W.CHANNEL:lower() then return end
+	if n and n ~= "" and n:lower():gsub("^%d+%.%s*", "") ~= W.CHANNEL:lower() then
+		-- (with the walk, a refusal of any of our names still kills that name: it is never tried again)
+		local chan = W.Mod("Net.Channels")
+		if W.CHANNEL_CYCLE_ON and chan.isName and chan.isName(n) then barChannel("refused", 1, (n:gsub("^%d+%.%s*", ""))) end
+		return
+	end
 	barChannel("refused", 1)
 end
 

@@ -13,7 +13,8 @@
 --   evict, order, SAME / lastOut (the same words to the same player are not sent twice in a row: W.net.merged, W.net.mergedBy),
 --   HELD_BACK (kinds not whispered to a name inside its "No player named" back-off)
 -- Uses: Net.Base, Net.Community
--- Later: Drive.Queue (W.Drive.customers[key].guid, read at run time: the GUID of a whisper target)
+-- Later: Drive.Queue (W.Drive.customers[key].guid, read at run time: the GUID of a whisper target), Net.Channels (mayTransmit,
+--   throttled: the channel's own budget; loads before, named here because it is reached through W.Mod)
 -- Events: listens ENCOUNTER_START, ENCOUNTER_END, PLAYER_ENTERING_WORLD; from the first whisper check only (never at
 --   load): CAN_LOCAL_WHISPER_TARGET_RESPONSE, CHAT_MSG_SYSTEM; fires NETWORK
 -- Standalone: no
@@ -28,6 +29,7 @@ local _, W = ...
 local Mod = W.Module("Net.Transport", { "Net.Base", "Net.Community" })
 local BaseMod = W.Mod("Net.Base")
 local CommunityMod = W.Mod("Net.Community")
+local ChanMod = W.Mod("Net.Channels") -- (the name walk's own channel budget; loads after Net.Base)
 local CHANNEL_KINDS, KINDS, NETK, WHISPER_TOO, address = BaseMod.CHANNEL_KINDS, BaseMod.KINDS, BaseMod.NETK, BaseMod.WHISPER_TOO, BaseMod.address
 local call, fb, myKey, now = BaseMod.call, BaseMod.fb, BaseMod.myKey, BaseMod.now
 local CX, comm = CommunityMod.CX, CommunityMod.comm
@@ -244,6 +246,11 @@ local function transmit(item)
 			dropped(item.kind)
 			return true
 		end
+		-- (Net.Channels) over Wuber's own channel budget: dropped, never held in front of a whisper
+		if ChanMod.mayTransmit and not ChanMod.mayTransmit() then
+			dropped(item.kind)
+			return true
+		end
 	end
 	local out = { pcall(CI.SendAddonMessage, W.PREFIX, item.text, item.chan, target) }
 	-- Send-result counter (read by the tests and by diagnostics; never alters send behaviour)
@@ -279,6 +286,13 @@ local function transmit(item)
 		return false
 	end
 	if type(res) == "number" and THROTTLED[res] then
+		-- (Net.Channels) a throttled channel message is dropped at once and the channel slows down: retrying it at the head
+		-- of the queue held every whisper behind it (the hybrid study: answers in 23 s instead of 5 s)
+		if item.chan == "CHANNEL" and W.CHANNEL_CYCLE_ON and ChanMod.throttled then
+			ChanMod.throttled()
+			dropped(item.kind)
+			return true
+		end
 		item.tries = (item.tries or 0) + 1
 		if item.tries < 10 then return false end
 		W.net.failed = W.net.failed + 1

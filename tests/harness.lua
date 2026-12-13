@@ -3307,6 +3307,9 @@ function World:joinChannel(client, name)
 	-- again. client.refuseJoins = n: its next n joins go so.
 	local refused = (client.refuseJoins or 0) > 0
 	if refused then client.refuseJoins = client.refuseJoins - 1 end
+	-- w:disableChannel(name): the game has switched the name off for everyone (job 5114's model of WuberNet): every join is
+	-- refused so, the list shows it disabled, every send there is answered 7.
+	if self.disabledChannels and self.disabledChannels[name:lower()] then refused = true end
 	local entry = { index = index, name = name, pending = true, deaf = refused or nil }
 	table.insert(p.channels, entry)
 	table.sort(p.channels, function(a, b) return a.index < b.index end)
@@ -3363,6 +3366,19 @@ function World:setLocale(loc, o)
 	H.locales = H.locales or dofile(H.root .. "/tests/lib/locales.lua")(H)
 	self.localeLayer = true -- (C8) only a world that asked for it gets the localised game layer
 	return H.locales.setWorld(self, loc, o)
+end
+
+-- The game switches a channel name off for everyone (Net.Channels' name walk): members' entries go deaf and show disabled
+-- in GetChannelList, sends there come back 7, and every later join is refused with NOT_ALLOWED_IN_CHANNEL.
+function World:disableChannel(name)
+	self.disabledChannels = self.disabledChannels or {}
+	self.disabledChannels[name:lower()] = true
+	for _, c in ipairs(self.clients or {}) do
+		for _, ch in ipairs(c.player and c.player.channels or {}) do
+			if ch.name:lower() == name:lower() then ch.deaf = true end
+		end
+		if c.alive then c:fire("CHANNEL_UI_UPDATE") end
+	end
 end
 
 function World:leaveChannel(client, name)
@@ -3592,6 +3608,11 @@ function World:sendAddon(client, prefix, text, chatType, target)
 			return H.SEND_RESULT.InvalidChannel
 		end
 		entry.channel = c.name
+		if self.disabledChannels and self.disabledChannels[c.name:lower()] then -- (w:disableChannel: switched off by the game)
+			entry.result = H.SEND_RESULT.InvalidChannel
+			self.addonLog[#self.addonLog + 1] = entry
+			return H.SEND_RESULT.InvalidChannel
+		end
 		if c.name:lower():find("^community:") then
 			client.commSends = (client.commSends or 0) + 1
 			local how = self.communitySend
@@ -6725,7 +6746,8 @@ function World:addClient(name, opts)
 	env.GetChannelList = function()
 		local out = {}
 		for _, c in ipairs(p.channels) do
-			out[#out + 1], out[#out + 2], out[#out + 3] = c.index, c.name, false
+			out[#out + 1], out[#out + 2], out[#out + 3] = c.index, c.name,
+				(w.disabledChannels ~= nil and w.disabledChannels[c.name:lower()] == true)
 		end
 		return unpack(out)
 	end
@@ -7588,6 +7610,13 @@ function World:addClient(name, opts)
 	-- client.crewRule = true at run time (tests/driverpause/crew_ready_test.lua). Only the check is wrapped (through
 	-- the table, as every caller asks it); nothing is saved.
 	client.crewRule = opts.crewRule == true
+	-- (2.6.5) The channel name walk (Net.Channels, on in the game): older tests keep the one name WuberNet and its waits, so
+	-- their transcripts stay as they were; a test opts in with opts.channelCycle at creation or w.channelCycle = true.
+	if client.W then
+		local cyc = opts.channelCycle
+		if cyc == nil then cyc = self.channelCycle end
+		client.W.CHANNEL_CYCLE_ON = cyc == true
+	end
 	local drv = client.W and client.W.Drive
 	if drv and type(drv.CrewShort) == "function" then
 		local realShort = drv.CrewShort
