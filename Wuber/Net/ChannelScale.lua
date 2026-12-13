@@ -1,5 +1,5 @@
 -- Module: Net.ChannelScale
--- Purpose: What a driver's D says and does on the LIVE channel from the walk's name 2 on (2.6.5, the network spec of
+-- Purpose: What a driver's D says and does on the LIVE channel, every name of the walk (2.6.5, the network spec of
 --   13 Dec 2026: B3, B4, B6's row life, B7, B12). Every member hears every message, so the traffic of a world stays bounded
 --   whatever the number of drivers:
 --   * B3: "still here" (her unchanged D) every K.EVERY s, moved by up to K.JITTER; a change goes at once (changes close
@@ -12,8 +12,9 @@
 --     without it hundreds of waiting drivers would all go in the second the count dips under K.T. Each wait in a row
 --     doubles, up to K.WAIT_MAX (the drivers that wait are not heard, so their number is not known: the doubling keeps
 --     the ones looking again in any second few). Nothing about it goes on the wire.
---   * B4: while her LIVE is WuberNet none of this applies: she speaks there as 2.6.4 did (a D every NETK.BEACON_EVERY s,
---     a channel question answered the old way), because old clients drop a driver 150 s after her last D.
+--   * B4: faction first, her LIVE is never WuberNet; on WuberNet, where the bridge (Net.ChannelSlots) holds it, none of
+--     this applies: she speaks there as 2.6.4 did (a D every NETK.BEACON_EVERY s, a channel question answered the old
+--     way), because old clients drop a driver 150 s after her last D.
 --   * B12: her D carries the place of her LIVE name in the walk (field 27, a number; empty when she is on no channel or
 --     paused). A D heard by whisper names that place for Net.ChannelSlots (a D heard on a channel names that channel).
 --   * B7 v4, the floor: a driver whose last D on LIVE went her own figure ago or more (K.FLOOR_MIN..K.FLOOR_MAX s, drawn
@@ -25,7 +26,7 @@
 --     doubling every K.LONE_DOUBLE s, divided by (1 + changes heard on LIVE in the last K.CHG_WINDOW s) squared, so 300
 --     drivers changing in the same seconds spread out (the listener tells a change from a "still here" by the D's own
 --     fields, nothing on the wire). After K.LONE_MAX s, or a further change, as built.
---   * B6: a row last heard on a channel from name 2 on lives K.TTL s (Mod.lives); on WuberNet today's 150 s rule; v2: once
+--   * B6: a row last heard on a name of the walk lives K.TTL s (Mod.lives); on WuberNet today's 150 s rule; v2: once
 --     this client has left that name, K.AFTER_LEAVE s more at most. An X, a bounce of a whisper to her (the existing code
 --     drops the row) or her own newer word end it at once.
 -- API: none
@@ -44,7 +45,7 @@ local Mod = W.Module("Net.ChannelScale", { "Core.Base", "Net.Base", "Net.Beacons
 
 local K = {
 	T = 20,              -- messages a minute heard on LIVE from which "still here" and changes wait
-	EVERY = 300,         -- s between two "still here" (name 2 on)
+	EVERY = 300,         -- s between two "still here" (the walk's names)
 	JITTER = 0.1,        -- ... moved by up to a tenth
 	DEFER_MIN = 2,       -- s a held change waits ...
 	DEFER_MAX = 15,      -- ... up to this
@@ -53,7 +54,7 @@ local K = {
 	DRIVERS_WINDOW = 1800, -- s a driver heard on our channels counts
 	SHARE = 3,           -- below K.T: the go chance is (K.T - rate) x SHARE / drivers heard
 	WAIT_MAX = 900,      -- s: each wait in a row doubles up to this
-	TTL = 660,           -- s a row last heard on a channel lives (name 2 on)
+	TTL = 660,           -- s a row last heard on a channel lives (the walk's names)
 	AFTER_LEAVE = 150,   -- s it lives at most once this client has left the name it was heard on
 	FLOOR_MIN = 480,     -- s: her floor (drawn once a shift between these two): after her last D on LIVE this long ...
 	FLOOR_MAX = 540,     -- (v4: 560 and 24 left the 200 + 20 test 5 s of room)
@@ -211,7 +212,7 @@ function Mod.active()
 	local C = W.Mod("Net.Channels")
 	if C.off and C.off() then return false end
 	local i = SlotsMod.placeOf and SlotsMod.placeOf(W.CHANNEL)
-	return i ~= nil and i > 1
+	return i ~= nil -- (faction first: every place of the walk; WuberNet has none)
 end
 local active = Mod.active
 
@@ -283,9 +284,9 @@ BeaconsMod.scaleHeard = function(d, f, via)
 	if i and SlotsMod.noteNamed then SlotsMod.noteNamed(d.key, i) end
 end
 
--- The ring layer's expiry pass: a row last heard on a channel from name 2 on lives K.TTL s since then (false: today's rule).
+-- The ring layer's expiry pass: a row last heard on a name of the walk lives K.TTL s since then (false: today's rule).
 function Mod.lives(d, t)
-	if type(d) ~= "table" or not d.chanAt or not d.chanPlace or d.chanPlace <= 1 then return false end
+	if type(d) ~= "table" or not d.chanAt or not d.chanPlace then return false end -- (WuberNet: no place, today's rule)
 	if not (SlotsMod.on and SlotsMod.on()) then return false end
 	if t - d.chanAt > K.TTL then return false end
 	-- (v2: once this client has left the name the row was heard on, K.AFTER_LEAVE s more at most)

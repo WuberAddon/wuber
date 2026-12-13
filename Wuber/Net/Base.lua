@@ -1240,7 +1240,7 @@ end
 -- also answers while its own list still shows the channel: a driver on 11 Dec 2026, 109 in a row).
 -- name: the channel it went on (Net.Channels' tests send on a name beside W.CHANNEL); test: one of those tests.
 function Mod.channelSent(accepted, name, test)
-	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent() end -- (2.6.5: the echo time)
+	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent(name) end -- (2.6.5: the echo time)
 	if accepted then
 		lost, bar.n = 0, 0
 		local chan = chanMod()
