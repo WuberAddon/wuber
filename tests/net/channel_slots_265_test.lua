@@ -76,6 +76,25 @@ local function why(r, d, w)
 		.. " lastChanD=" .. lastD .. " X=" .. lastX .. " " .. tostring(d.W.ChannelStatusLine and d.W.ChannelStatusLine()) .. "]"
 end
 
+-- A rider's channel state for a failure text: her LIVE, the plan, the names she holds, the named places, the skipped names.
+local function riderState(r)
+	local st = slots(r).status()
+	local plan = {}
+	for _, p in ipairs(st.plan or {}) do plan[#plan + 1] = p.role .. "=" .. p.name .. (p.joined and "+" or "-") end
+	local named = {}
+	for i, n in pairs(slots(r).named()) do named[#named + 1] = i .. "x" .. n end
+	table.sort(named)
+	local list = {}
+	for _, ch in ipairs(r.player.channels) do
+		if chan(r).isName(ch.name) then list[#list + 1] = ch.name .. (ch.pending and "?" or "") end
+	end
+	local signs = {}
+	for k, v in pairs((st.stats or {}).signs or {}) do signs[#signs + 1] = k .. ":" .. v end
+	return ("{rider CHANNEL=%s on=%s plan=%s named=%s in=%s failed=%s signs=%s}"):format(tostring(r.W.CHANNEL),
+		tostring(r.W.OnNetwork()), table.concat(plan, ","), table.concat(named, ","), table.concat(list, ","),
+		tostring((st.stats or {}).failed), table.concat(signs, ","))
+end
+
 local function knows(r, list)
 	local seen = {}
 	for _, d in ipairs(list) do
@@ -290,7 +309,7 @@ test("channel slots 265: B13 a rider with a stale saved name is on the drivers' 
 		w:disableChannel(was)
 		local want = chan(r).Name(k)
 		ok(until_(w, DIES + 200, function() return r.W.CHANNEL == want and r.W.OnNetwork() end) ~= nil,
-			"the rider followed to " .. want)
+			"the rider followed to " .. want .. " " .. riderState(r) .. why(r, drivers[1], w))
 		local got = until_(w, 60, function() seeRows(r, drivers) return hears(r, drivers[1]) and hears(r, drivers[2]) end)
 		ok(got ~= nil, "both drivers listed on " .. want .. " " .. why(r, drivers[1], w) .. why(r, drivers[2], w))
 	end

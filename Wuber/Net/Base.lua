@@ -884,6 +884,7 @@ end
 addFilters()
 
 local wasOn, lastJoinTry = false, -100
+local onName = nil -- (2.6.5) the name wasOn is for: a move to a name already joined (NEXT) is a new channel session too
 local LEAVE_WAIT = 3  -- s after leaving a refused channel before looking at the list again
 local lost = 0        -- channel sends refused in a row (Mod.channelSent below)
 local bar = { on = false, n = 0, untilT = 0, leaving = false } -- a channel the game refuses: given up until untilT (barChannel below)
@@ -1014,8 +1015,9 @@ function W.CheckChannel(tryJoin)
 	if W.OnNetwork() then
 		hideChannel()
 		keepAfterGame()
-		if not wasOn then
-			wasOn = true
+		if not wasOn or onName ~= W.CHANNEL then
+			-- (2.6.5: a driver who moves to NEXT is already in it; her first D there goes at once, as after a join)
+			wasOn, onName = true, W.CHANNEL
 			waitSince = nil
 			W.net.joined = true
 			W.net.joins = (W.net.joins or 0) + 1
@@ -1029,7 +1031,7 @@ function W.CheckChannel(tryJoin)
 		return true
 	end
 	if wasOn then
-		wasOn = false
+		wasOn, onName = false, nil
 		W.net.joined = false
 		fb.joinedAt = nil
 		W.Fire("NETWORK", false)

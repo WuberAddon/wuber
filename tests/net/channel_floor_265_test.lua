@@ -109,11 +109,16 @@ test("channel floor 265: A1 whispers the same with no channel, a live channel an
 	for _, state in ipairs({ "live", "dead" }) do
 		ok(mean(res[state], "listed") >= mean(res.none, "listed") - slack, state .. ": listed no worse than no channel (" .. tag .. ")")
 	end
+	-- (A1: in all three states the rider's whisper questions and the drivers' whispers to her are within the no-channel
+	-- figures, both ways: a channel neither slows nor skips the whisper side, and a dead one adds no storm)
 	local qlo, qhi = spread(res.none, "rQ")
 	local wlo, whi = spread(res.none, "dW")
-	ok(mean(res.dead, "rQ") <= qhi + math.max(5, (qhi - qlo)), "dead: rider questions within the no-channel figures (" .. tag .. ")")
-	ok(mean(res.dead, "dW") <= whi + math.max(5, (whi - wlo)), "dead: driver whispers within the no-channel figures (" .. tag .. ")")
-	ok(mean(res.dead, "rQ") >= qlo - math.max(5, (qhi - qlo)), "dead: the rider still asks by whisper as with no channel (" .. tag .. ")")
+	local qs, ws = math.max(5, qhi - qlo), math.max(5, whi - wlo)
+	for _, state in ipairs({ "live", "dead" }) do
+		local q, dw = mean(res[state], "rQ"), mean(res[state], "dW")
+		ok(q <= qhi + qs and q >= qlo - qs, state .. ": rider questions within the no-channel figures (" .. tag .. ")")
+		ok(dw <= whi + ws and dw >= wlo - ws, state .. ": driver whispers to the rider within the no-channel figures (" .. tag .. ")")
+	end
 	print("    " .. tag)
 end)
 
