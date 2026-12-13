@@ -1,0 +1,153 @@
+-- Whispers are the floor (2.6.5, the network spec of 13 Dec 2026, A1): the whisper side does not know channels exist. The
+-- same evening is played three times: no channel at all (every slot taken by the player's own channels, so Wuber joins
+-- none: B2), a live channel, and a channel joined and then dead (sends refused, nothing delivered; the drivers walk and
+-- pause). Riders' whisper questions, drivers' whispers and how much of the time the rider lists both drivers stay within
+-- the no-channel figures (the seed spread), and the dead channel is never worse than none. Then every name dead and the
+-- pause on: riders still find drivers by whisper. Assumed game behaviour: a dead channel accepts nothing and echoes
+-- nothing (measured 13 Dec 2026, EU-PvE); whispers always arrive. The speed-feel rows of the same three states are
+-- measured with tools/speed-feel.lua (WUBER_SIM_CHANNEL), not here.
+-- Loaded by tests/run.lua with its helper table T.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local ANITA, TESTCHAR, BEA = T.ANITA, T.TESTCHAR, T.BEA
+
+local DIES = 400
+
+local function chan(c) return c.W.Mod("Net.Channels") end
+local function hears(r, d) return r.W.drivers[r.W.Key(d.player.name)] ~= nil end
+
+local function until_(w, limit, fn)
+	local start = w.time
+	while w.time - start <= limit do
+		if fn() then return w.time - start end
+		w:advance(0.5)
+	end
+	return nil
+end
+
+local function ours(c)
+	local n = 0
+	for _, ch in ipairs(c.player.channels) do if chan(c).isName(ch.name) then n = n + 1 end end
+	return n
+end
+
+-- One evening: "none", "live" or "dead". Returns the rider's listed share, the drivers' whispers and the rider's questions
+-- over 20 minutes after both drivers opened.
+local function evening(seed, state)
+	local w = T.newWorld({ seed = seed })
+	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
+	local d = T.driver(w, ANITA)
+	local d2 = T.driver(w, BEA, { spot = "Orgrimmar" })
+	local r = T.rider(w, TESTCHAR)
+	local stamp = r.env.time()
+	r.W.db.seenDrivers = { [r.W.Key(ANITA)] = { name = ANITA, addr = ANITA, at = stamp - 10 },
+		[r.W.Key(BEA)] = { name = BEA, addr = BEA, at = stamp - 10 } }
+	T.settle(w, 30)
+	if state == "none" then
+		for _, c in ipairs({ d, d2, r }) do
+			for i = 1, 18 - #c.player.channels do w:joinChannel(c, "Mine" .. i) end
+		end
+	end
+	T.goOnline(d)
+	T.goOnline(d2)
+	r.W.UI.Show("home")
+	if state ~= "none" then
+		ok(until_(w, 120, function() return d.W.OnNetwork() and d2.W.OnNetwork() and r.W.OnNetwork() end) ~= nil,
+			state .. " seed " .. seed .. ": everybody joined")
+	end
+	if state == "dead" then
+		for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end -- (joined, and from now on nothing is delivered)
+	end
+	local t0, shown, samples = w.time, 0, 0
+	for _ = 1, 240 do
+		w:advance(5)
+		samples = samples + 2
+		if hears(r, d) then shown = shown + 1 end
+		if hears(r, d2) then shown = shown + 1 end
+	end
+	local dW, rQ = 0, 0
+	for _, e in ipairs(w.addonLog) do
+		if e.at >= t0 and e.chatType == "WHISPER" then
+			if e.from == ANITA or e.from == BEA then dW = dW + 1 end
+			if e.from == TESTCHAR and (e.text or ""):match("^Q") then rQ = rQ + 1 end
+		end
+	end
+	if state == "none" then eq(ours(r) + ours(d), 0, "none seed " .. seed .. ": no channel of ours joined") end
+	ok(not r.W.net.warned and not d.W.net.warned, "nothing said in chat")
+	T.clean(w)
+	return { listed = shown / samples, dW = dW, rQ = rQ }
+end
+
+local function spread(rows, k)
+	local lo, hi = math.huge, -math.huge
+	for _, x in ipairs(rows) do lo, hi = math.min(lo, x[k]), math.max(hi, x[k]) end
+	return lo, hi
+end
+
+local function mean(rows, k)
+	local s = 0
+	for _, x in ipairs(rows) do s = s + x[k] end
+	return s / #rows
+end
+
+test("channel floor 265: A1 whispers the same with no channel, a live channel and a dead one; dead never worse than none", function()
+	local res = { none = {}, live = {}, dead = {} }
+	for seed = 1, 3 do
+		for _, state in ipairs({ "none", "live", "dead" }) do res[state][seed] = evening(seed, state) end
+	end
+	local lines = {}
+	for _, state in ipairs({ "none", "live", "dead" }) do
+		lines[#lines + 1] = ("%s: listed %.0f%%, driver whispers %.0f, rider questions %.0f"):format(state,
+			mean(res[state], "listed") * 100, mean(res[state], "dW"), mean(res[state], "rQ"))
+	end
+	local tag = table.concat(lines, "; ")
+	local lo, hi = spread(res.none, "listed")
+	local slack = math.max(0.05, hi - lo)
+	for _, state in ipairs({ "live", "dead" }) do
+		ok(mean(res[state], "listed") >= mean(res.none, "listed") - slack, state .. ": listed no worse than no channel (" .. tag .. ")")
+	end
+	local qlo, qhi = spread(res.none, "rQ")
+	local wlo, whi = spread(res.none, "dW")
+	ok(mean(res.dead, "rQ") <= qhi + math.max(5, (qhi - qlo)), "dead: rider questions within the no-channel figures (" .. tag .. ")")
+	ok(mean(res.dead, "dW") <= whi + math.max(5, (whi - wlo)), "dead: driver whispers within the no-channel figures (" .. tag .. ")")
+	ok(mean(res.dead, "rQ") >= qlo - math.max(5, (qhi - qlo)), "dead: the rider still asks by whisper as with no channel (" .. tag .. ")")
+	print("    " .. tag)
+end)
+
+-- The maintainer's fixed call (13 Dec 2026): Wuber never stops working. Every channel dead and the pause on: the riders
+-- still find the drivers by whisper, as well as on an evening with no channel at all.
+test("channel floor 265: every name dead and the pause on: riders still list drivers within the no-channel figures", function()
+	local worse = {}
+	for seed = 1, 3 do
+		local w = T.newWorld({ seed = seed })
+		w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
+		local d = T.driver(w, ANITA)
+		local d2 = T.driver(w, BEA, { spot = "Orgrimmar" })
+		local r = T.rider(w, TESTCHAR)
+		local stamp = r.env.time()
+		r.W.db.seenDrivers = { [r.W.Key(ANITA)] = { name = ANITA, addr = ANITA, at = stamp - 10 },
+			[r.W.Key(BEA)] = { name = BEA, addr = BEA, at = stamp - 10 } }
+		T.settle(w, 30)
+		T.goOnline(d)
+		T.goOnline(d2)
+		r.W.UI.Show("home")
+		ok(until_(w, 240, function() return hears(r, d) and hears(r, d2) end) ~= nil, "seed " .. seed .. ": listed")
+		for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end -- (every name dies mid-evening)
+		ok(until_(w, 4 * DIES, function() return chan(d).status().breaker and chan(d2).status().breaker end) ~= nil,
+			"seed " .. seed .. ": the drivers' pause is on")
+		local shown, samples = 0, 0
+		for _ = 1, 120 do
+			w:advance(5)
+			samples = samples + 2
+			if hears(r, d) then shown = shown + 1 end
+			if hears(r, d2) then shown = shown + 1 end
+		end
+		ok(not d.W.OnNetwork() and not d2.W.OnNetwork(), "seed " .. seed .. ": the drivers are on whispers only")
+		T.clean(w)
+		local base = evening(seed, "none")
+		if shown / samples < base.listed - 0.1 then
+			worse[#worse + 1] = ("seed %d: listed %.0f%% / %.0f%%"):format(seed, shown / samples * 100, base.listed * 100)
+		end
+	end
+	eq(#worse, 0, "no figure worse than whispers alone (paused / no channel: " .. table.concat(worse, "; ") .. ")")
+end)

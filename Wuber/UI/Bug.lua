@@ -455,6 +455,7 @@ function Bug.NetReport()
 		"dropped: " .. droppedLine,
 		"failed sends: " .. failedLine,
 		string.format("channel: joins=%d refusals=%d repairs=%d", net.joins or 0, net.chanRefused or 0, net.chanBarred or 0),
+		(W.ChannelWalkLine and W.ChannelWalkLine()) or "channel walk: off", -- (2.6.5: numbers only)
 		"driver versions: " .. (#shown > 0 and table.concat(shown, " ") or "none"),
 		"rings: " .. ringFigures(),
 	}

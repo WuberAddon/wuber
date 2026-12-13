@@ -96,11 +96,9 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	end
 	if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then return end -- rings
 	if chan == "WHISPER" and (kind == "D" or kind == "X") and overtaken(key, str(text), f) then return end
-	local slotSays -- (2.6.5 Net.ChannelSlots: the faction guard, a standby's news, an old version's Q on WuberNet)
-	if chan == "CHANNEL" and not viaComm then
+	if chan == "CHANNEL" and not viaComm then -- (2.6.5 Net.ChannelSlots: names heard, NEXT's news, the scale guard's count)
 		local slots = W.Mod("Net.ChannelSlots")
-		slotSays = slots.heard and slots.heard(kind, key, f, chanName, localID) or nil
-		if slotSays == "drop" then return end
+		if slots.heard then slots.heard(kind, key, f, chanName, localID) end
 	end
 	if chan == "CHANNEL" then
 		fb.chanHeard[key] = now()
@@ -131,9 +129,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		-- 2.6.0: a rider asking for a driver (Net.BusyZones: the Drive page's busy-zone line; a Q names no place)
 		if W.BusyZones then W.Safe("busy zones", W.BusyZones.Heard, key) end
 		if W.HourLog then W.Safe("hour log", W.HourLog.HeardAsk) end
-		if slotSays == "whisper" then
-			heardWhisperPing(addr, key) -- (an old version on WuberNet: answered by whisper, it cannot hear our channel)
-		elseif chan == "CHANNEL" then
+		if chan == "CHANNEL" then
 			heardPing(viaComm)
 		else
 			if f[1] == "1" then fb.peerOnChanAt = now() end -- they hear others on the channel

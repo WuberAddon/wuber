@@ -9,15 +9,16 @@
 --   refusal notice, our sends refused, no echo of our own channel message, "not permitted in this channel". The game's
 --   disabled flag is not trusted (it stays false on a dead channel). A dead name is never joined again in that world and
 --   the walk moves on. The circuit breaker: more than two dead names (CHK.KILLS_MAX) in one world within 24 h: channels off
---   in that world are PAUSED for CHK.PAUSE s (24 h), then resume by themselves (whispers carry everything meanwhile). A rider who only listens sees no
---   dead sign until it asks (a look sends a question) or logs in again (the join does not take): it needs the channel only
+--   in that world are PAUSED for CHK.PAUSE s (24 h), then resume by themselves (whispers carry everything meanwhile).
+--   A rider who only listens sees no dead sign until it asks (a look sends a question) or logs in again (the join does not take): it needs the channel only
 --   then. Own budget: at most CHK.PER_MIN
 --   channel messages in a rolling minute (the game takes a burst of 10, then about 1 a second), inside the outbox's send
 --   budget; after a throttle every channel send is held CHK.HOLD s, doubling up to CHK.HOLD_MAX. A throttled message is
 --   dropped, never held in front of a whisper. Nothing is ever said in chat.
 -- API: W.ChannelStatus, W.ChannelStatusLine (diagnostics), W.CHANNEL_CYCLE_ON (the switch, on)
--- Internals: CHK (the constants), Mod.Name, Mod.Names, Mod.isName, Mod.world, Mod.current, Mod.off, Mod.mayJoin, Mod.waiting, Mod.recheck (Net.ChannelSlots),
---   Mod.atLimit, Mod.sync, Mod.sign, Mod.kill, Mod.sent, Mod.mayTransmit, Mod.throttled, Mod.status, Mod.reset (tests)
+-- Internals: CHK (the constants), Mod.Name, Mod.Names, Mod.isName, Mod.world, Mod.current, Mod.off, Mod.mayJoin,
+--   Mod.waiting, Mod.recheck (Net.ChannelSlots, which gives liveFrom and signGate), Mod.atLimit,
+--   Mod.sync, Mod.sign, Mod.kill, Mod.sent, Mod.mayTransmit, Mod.throttled, Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base (now, fb, resetJoinTry)
 -- Later: Net.FindLog (W.FindLog.Channel: find log lines "suspect", "killed", "breaker")
 -- Events: listens PLAYER_LOGIN (picks the name before the first join), PLAYER_ENTERING_WORLD (the loading-screen quiet),
@@ -152,11 +153,11 @@ end
 -- The current name of this world (the first one not dead) and its place.
 function Mod.current()
 	local s = state()
-	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5 slot plan: LIVE starts past WuberNet, a SHARED name is passed by)
+	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: a driver starts at her saved or two-driver name, a rider at her drivers')
 	local from = slots.liveFrom and slots.liveFrom() or 1
 	for i = from, 1000 do
 		local n = Mod.Name(i)
-		if not s.dead[n:lower()] and not (slots.isShared and slots.isShared(n, s)) then return n, i end
+		if not s.dead[n:lower()] then return n, i end
 	end
 	return nil
 end
@@ -248,9 +249,7 @@ function Mod.sync()
 		end
 	end
 	local cur = Mod.current()
-	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5 slot plan: WuberNet is listened to, never LIVE)
-	local legacy = slots.liveFrom and slots.liveFrom() > 1 and lower(W.CHANNEL) == CHK.OLD:lower()
-	if cur and W.CHANNEL ~= cur and (legacy or not list[lower(W.CHANNEL) or ""]) then W.CHANNEL = cur end
+	if cur and W.CHANNEL ~= cur and not list[lower(W.CHANNEL) or ""] then W.CHANNEL = cur end
 end
 
 -- A name of ours is dead for this world: written down, left, never joined again; the breaker counts it; the walk moves on.
@@ -291,6 +290,8 @@ function Mod.sign(name, why)
 	local n = lower(name)
 	if not n or not Mod.isName(n) then return false end
 	if state().dead[n] then return false end
+	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: riders never test; a rider's failed join only skips the name)
+	if slots.signGate and not slots.signGate(name, why) then return false end
 	stats.signs = stats.signs + 1
 	if why == "banned" or why == "password" then return Mod.kill(name, why, 1) end
 	local t = now()

@@ -1,15 +1,14 @@
--- The LIVE channel's scale guard (2.6.5, Net.ChannelScale; the maintainer wants Wuber to scale to a million users): the
--- channel traffic of one world stays bounded whatever the number of drivers. The scene plays 30, 300 and 3,000 drivers
--- in one world with the module's own rules (Mod.decide, Mod.everyFor): each driver opens in the first 10 minutes, changes
--- (place, state, full) about every 15 minutes, hears every message one second after it went (all at once: no driver
--- sees another's message of the same second), counts the last minute and the drivers heard. Assumed game behaviour
--- (measured 13 Dec 2026): every member hears every message; a sender's own burst cap (10, then 1 a second) is never
--- reached here. What it cannot prove: the real kill trigger, real latency, real numbers of drivers per world.
--- Also: the interval a D carries and the time a rider keeps such a row, the weighted shuffle of whom to ask, the D's size.
+-- A driver's D on the LIVE channel (2.6.5, Net.ChannelScale; the network spec of 13 Dec 2026, B3, B4, B6's row life, B7,
+-- B12). The governor scene plays 30, 300 and 3,000 drivers in one world with the module's own rule (Mod.decide): each
+-- driver opens in the first 10 minutes, changes (place, state, full) about every 15 minutes, says "still here" every
+-- 5 minutes (moved by a tenth), hears every message one second after it went (all at once: no driver sees another's
+-- message of the same second), counts the last minute on LIVE and the drivers heard. Assumed game behaviour (measured
+-- 13 Dec 2026, EU-PvE): every member hears every message; a sender's own burst cap (10, then 1 a second) is never reached
+-- here. What it cannot prove: the real kill trigger, real latency, real numbers of drivers per world.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-local TESTCHAR, ANITA = T.TESTCHAR, T.ANITA
+local TESTCHAR, ANITA, BEA = T.TESTCHAR, T.ANITA, T.BEA
 
 -- One world of n drivers for minutes; returns per-minute LIVE counts, change delays, and rows a listener would drop.
 local function play(Mod, n, minutes, seed)
@@ -18,7 +17,7 @@ local function play(Mod, n, minutes, seed)
 	local d = {}
 	for i = 1, n do
 		d[i] = { openAt = math.random() * 600, open = false, pending = false, deferUntil = 0, nextStill = math.huge,
-			changeAt = nil, lastSent = nil, every = K.FLOOR }
+			changeAt = nil, lastSent = nil }
 	end
 	local heard = {}      -- send times (whole seconds), oldest first
 	local heardBy = {}    -- driver -> last time heard (for "drivers heard")
@@ -34,23 +33,22 @@ local function play(Mod, n, minutes, seed)
 		inFlight = {}
 		while heard[head] and heard[head] <= t - 60 do head = head + 1 end
 		local rate = #heard - head + 1
-		local known = 0
+		local known = 1
 		for _, at in pairs(heardBy) do if t - at <= K.DRIVERS_WINDOW then known = known + 1 end end
-		local every = Mod.everyFor(known + 1, rate)
 		for i = 1, n do
 			local x = d[i]
 			if not x.open and t >= x.openAt then x.open, x.pending, x.changeAt = true, true, t end
 			if x.open then
 				if not x.pending and math.random() < CHANGE_P then x.pending, x.changeAt = true, t end
 				if t >= x.deferUntil and (x.pending or t >= x.nextStill) then
-					local wait = Mod.decide(rate, x.pending, math.random())
+					local wait = Mod.decide(rate, x.pending, math.random(), known, math.random())
 					if wait == 0 then
 						inFlight[#inFlight + 1] = i
 						perMin[math.floor(t / 60)] = (perMin[math.floor(t / 60)] or 0) + 1
 						if x.pending and x.changeAt then delays[#delays + 1] = t - x.changeAt end
-						if x.lastSent and t - x.lastSent > x.every * K.TTL_TIMES + K.TTL_PAD then drops = drops + 1 end
-						x.pending, x.changeAt, x.lastSent, x.every = false, nil, t, every
-						x.nextStill = t + every * (1 + (math.random() * 2 - 1) * K.JITTER)
+						if x.lastSent and t - x.lastSent > K.TTL then drops = drops + 1 end
+						x.pending, x.changeAt, x.lastSent = false, nil, t
+						x.nextStill = t + K.EVERY * (1 + (math.random() * 2 - 1) * K.JITTER)
 					else
 						x.deferUntil = t + wait
 					end
@@ -67,152 +65,171 @@ local function stats(list)
 	return list[math.floor((#list + 1) / 2)], list[math.max(1, math.floor(#list * 0.9))], list[#list]
 end
 
--- (failing first: before the guard every driver beaconed once a minute, so LIVE carried about n messages a minute)
-test("channel scale 265: 30, 300 and 3,000 drivers in one world: messages a minute on LIVE stay flat", function()
+-- (failing first: before the governor every driver beaconed once a minute, so LIVE carried about n messages a minute)
+test("channel scale 265: B7 the governor: 30, 300 and 3,000 drivers in one world: LIVE stays under 30 a minute", function()
 	local w = T.newWorld({ seed = 1 })
 	local c = T.rider(w, TESTCHAR)
 	local Mod = c.W.Mod("Net.ChannelScale")
-	local rows, peak = {}, {}
+	local rows = {}
 	for _, n in ipairs({ 30, 300, 3000 }) do
 		local perMin, delays, drops = play(Mod, n, 40, 7)
 		local counts = {}
-		for m = 15, 39 do counts[#counts + 1] = perMin[m] or 0 end
+		for m = 0, 39 do counts[#counts + 1] = perMin[m] or 0 end
 		local med, p90, top = stats(counts)
 		local dMed, dP90 = stats(delays)
-		peak[n] = top
 		rows[#rows + 1] = ("%d drivers: LIVE a minute median %d, p90 %d, peak %d; change delay median %ds, p90 %ds; rows dropped %d")
 			:format(n, med, p90, top, dMed, dP90, drops)
-		ok(top <= 45, n .. " drivers: at most 45 a minute (" .. rows[#rows] .. ")")
-		if n <= 300 then
+		ok(top < 30, n .. " drivers: under 30 a minute in every minute (" .. rows[#rows] .. ")")
+		if n <= 30 then
 			eq(drops, 0, n .. " drivers: no listener drops a driver's row (" .. rows[#rows] .. ")")
-			ok(dMed <= 10, n .. " drivers: a change goes within 10 s for half the changes (" .. rows[#rows] .. ")")
+			ok(dMed <= 2, n .. " drivers: a change goes at once (" .. rows[#rows] .. ")")
 		end
 	end
-	ok(peak[3000] <= peak[300] * 1.5 + 5, "3,000 drivers no busier than 300 (" .. table.concat(rows, "; ") .. ")")
 	print("    " .. table.concat(rows, "\n    "))
 	T.clean(w)
 end)
 
-test("channel scale 265: the interval grows with the drivers and the traffic heard, from 5 minutes to 6 hours at most", function()
+test("channel scale 265: B7 the rule: below 20 a minute a small world goes at once; from 20 'still here' and changes wait", function()
 	local w = T.newWorld({ seed = 1 })
 	local c = T.rider(w, TESTCHAR)
 	local Mod = c.W.Mod("Net.ChannelScale")
-	eq(Mod.everyFor(1, 0), 300, "alone: 5 minutes")
-	eq(Mod.everyFor(30, 5), 300, "30 drivers: 5 minutes")
-	eq(Mod.everyFor(300, 10), 3000, "300 drivers: 50 minutes")
-	eq(Mod.everyFor(100000, 10), 21600, "never past 6 hours")
-	eq(Mod.everyFor(10, 40), 600, "a busy channel: longer")
-	eq(Mod.decide(5, true, 0.5), 0, "a change on a quiet channel goes at once")
-	ok(Mod.decide(35, true, 0.5) >= 2, "a change on a busy channel waits")
-	ok(Mod.decide(25, false, 0.5) > 0, "'still here' waits from 20 a minute")
-	eq(Mod.decide(0, false, 0.9), 0, "'still here' on a quiet channel goes")
+	for _, r in ipairs({ 0, 0.5, 0.99 }) do
+		eq(Mod.decide(5, true, r, 10, 0.5), 0, "a change on a quiet channel of 10 drivers goes at once")
+		eq(Mod.decide(5, false, r, 10, 0.5), 0, "'still here' on a quiet channel goes")
+		eq(Mod.decide(12, false, r, 20, 0.5), 0, "12 a minute, 20 drivers: goes")
+	end
+	local wait = Mod.decide(20, true, 0, 1, 0.5)
+	ok(wait >= 2 and wait <= 15, "a change from 20 a minute waits 2-15 s (" .. wait .. ")")
+	wait = Mod.decide(25, false, 0, 1, 0.5)
+	ok(wait >= 30 and wait <= 60, "'still here' from 20 a minute waits 30-60 s (" .. wait .. ")")
 	T.clean(w)
 end)
 
-test("channel scale 265: a D heard on LIVE keeps its row for 2.5 intervals while the rider is on the network, never by whisper alone", function()
-	local w = T.newWorld({ seed = 2 })
+local function newWorld(seed, killOld)
+	local w = T.newWorld({ seed = seed })
 	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
-	local d = T.driver(w, ANITA)
-	local r = T.rider(w, TESTCHAR)
-	T.settle(w, 60)
-	T.goOnline(d)
-	local key = r.W.Key(ANITA)
-	local got = nil
-	for _ = 1, 240 do
+	if killOld then w:disableChannel("WuberNet") end
+	return w
+end
+
+local function until_(w, limit, fn)
+	local start = w.time
+	while w.time - start <= limit do
+		if fn() then return w.time - start end
 		w:advance(0.5)
-		if r.W.drivers[key] then got = r.W.drivers[key] break end
 	end
-	ok(got ~= nil, "heard")
-	ok(got and got.every and got.every >= 300, "the D said its interval (" .. tostring(got and got.every) .. ")")
-	ok(got and got.chanAt ~= nil, "heard on a channel")
-	local S = r.W.Mod("Net.ChannelScale")
-	local t = got.chanAt
-	eq(S.lives(got, t + got.every * 2.5 + 30), true, "alive inside 2.5 intervals")
-	eq(S.lives(got, t + got.every * 2.5 + 120), false, "gone after")
-	-- the driver goes quiet for 12 minutes (no change): the rider still lists her (today's rule would drop her at 150 s)
-	local missing = 0
-	for _ = 1, 72 do
-		w:advance(10)
-		if not r.W.drivers[key] then missing = missing + 1 end
-	end
-	eq(missing, 0, "listed for 12 quiet minutes")
-	-- channel messages of the driver: at most one every 5 minutes when nothing changes
-	local times = {}
-	for _, e in ipairs(w.addonLog) do
-		if e.from == ANITA and e.chatType == "CHANNEL" and e.result == 0 then times[#times + 1] = e.at end
-	end
-	local close = 0
-	for i = 2, #times do if times[i] - times[i - 1] < 290 then close = close + 1 end end
-	ok(close <= 1, "at most one D closer than 5 minutes to the one before (the first after opening) (" .. close .. ")")
-	T.clean(w)
-end)
+	return nil
+end
 
-test("channel scale 265: whom to ask is a weighted shuffle: a long-running driver about 2x as often first, never always", function()
-	local w = T.newWorld({ seed = 3 })
-	local c = T.rider(w, TESTCHAR)
-	c.W.drivers["long"] = { key = "long", longRun = true }
-	c.W.drivers["short"] = { key = "short" }
-	local first = 0
-	for _ = 1, 10000 do
-		if c.W.AskWeightKey("long") < c.W.AskWeightKey("short") then first = first + 1 end
-	end
-	local share = first / 10000
-	ok(share > 0.6 and share < 0.73, "the long-running driver first about 2 in 3 times (" .. share .. ")")
-	c.W.drivers["long"], c.W.drivers["short"] = nil, nil
-	T.clean(w)
-end)
-
-test("channel scale 265: a D with fields 27 and 28 and the longest note stays within 250 bytes", function()
-	local w = T.newWorld({ seed = 1 })
-	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
-	local d = T.driver(w, ANITA)
-	T.settle(w, 60)
-	d.W.Mod("Net.ChannelScale").K.LONG_RUN = 0
-	if d.W.DriverList and d.W.DriverList.SetNote then d.W.DriverList.SetNote(string.rep("x", 60)) end
-	T.goOnline(d)
-	w:advance(10)
-	local seen = 0
-	for _, e in ipairs(w.addonLog) do
-		if e.from == ANITA and (e.text or ""):match("^D") then
-			seen = seen + 1
-			ok(#e.text <= 250, "D of " .. #e.text .. " bytes")
-		end
-	end
-	ok(seen > 0, "a D went")
+local function fields(text)
 	local f = {}
-	for _, e in ipairs(w.addonLog) do
-		if e.from == ANITA and e.chatType == "CHANNEL" and (e.text or ""):match("^D") then
-			for v in (e.text .. "~"):gmatch("(.-)~") do f[#f + 1] = v end
-			break
+	for v in ((text or "") .. "~"):gmatch("(.-)~") do f[#f + 1] = v end
+	return f
+end
+
+-- B4: while LIVE is WuberNet a 2.6.5 driver speaks as 2.6.4 did: a D about every minute.
+test("channel scale 265: B4 on WuberNet a driver beacons every minute as 2.6.4 did; from name 2 on every 5 minutes", function()
+	for _, killOld in ipairs({ false, true }) do
+		local w = newWorld(2, killOld)
+		local d = T.driver(w, ANITA)
+		T.settle(w, 30)
+		T.goOnline(d)
+		ok(until_(w, 500, function() return d.W.OnNetwork() and (d.W.CHANNEL ~= "WuberNet") == killOld end) ~= nil,
+			"on its LIVE name (" .. tostring(d.W.CHANNEL) .. ")")
+		w:advance(60)
+		local t0 = w.time
+		w:advance(1200)
+		local n = 0
+		for _, e in ipairs(w.addonLog) do
+			if e.at > t0 and e.from == ANITA and e.chatType == "CHANNEL" and (e.text or ""):match("^D") then n = n + 1 end
 		end
+		if killOld then
+			ok(n >= 3 and n <= 6, "name 2: about 4 D in 20 minutes (" .. n .. ")")
+		else
+			ok(n >= 16, "WuberNet: about 20 D in 20 minutes (" .. n .. ")")
+		end
+		T.clean(w)
 	end
-	ok(#f >= 29 and tonumber(f[29]) ~= nil, "field 27 (after the kind and proto) is the interval (" .. tostring(f[29]) .. ")")
-	eq(f[30], "1", "field 28 says long-running")
-	d.W.Mod("Net.ChannelScale").K.LONG_RUN = 10800
+end)
+
+-- B6's row life: a row last heard on a channel from name 2 on lives 11 minutes; on WuberNet today's 150 s.
+test("channel scale 265: B6 a row heard on name 2 lives 11 minutes, on WuberNet 150 s; her X ends it at once", function()
+	local w = newWorld(3, true)
+	local d = T.driver(w, ANITA)
+	local d2 = T.driver(w, BEA)
+	local r = T.rider(w, TESTCHAR)
+	local key = r.W.Key(ANITA)
+	r.W.db.seenDrivers = { [key] = { name = ANITA, addr = ANITA, at = r.env.time() - 10 } }
+	T.settle(w, 30)
+	T.goOnline(d)
+	T.goOnline(d2)
+	ok(until_(w, 500, function() return d.W.CHANNEL ~= "WuberNet" and d.W.OnNetwork() end) ~= nil, "the driver on name 2")
+	r.W.UI.Show("home")
+	ok(until_(w, 400, function()
+		local x = r.W.drivers[key]
+		return x ~= nil and x.chanAt ~= nil
+	end) ~= nil, "the rider heard her on a channel")
+	local S = r.W.Mod("Net.ChannelScale")
+	local x = r.W.drivers[key]
+	if x then
+		eq(S.lives(x, x.chanAt + 650), true, "alive at 650 s")
+		eq(S.lives(x, x.chanAt + 670), false, "not by the channel at 670 s")
+	end
+	eq(S.lives({ chanAt = 0, chanPlace = 1 }, 10), false, "WuberNet: today's rule decides")
+	-- the driver closes: her X removes the row at once
+	T.goOffline(d)
+	ok(until_(w, 10, function() return r.W.drivers[key] == nil end) ~= nil, "her X removed the row")
 	T.clean(w)
 end)
 
--- Field 26 of a whispered D is the order number of Net.Transport (out-of-order whispers); this module's fields 27 and 28
--- come after it, so a numbered D with them still carries its number.
-test("channel scale 265: a whispered D with fields 27 and 28 still gets its order number in field 26", function()
+-- B12: field 27 is the place of LIVE (a number) or empty; 28 empty.
+test("channel scale 265: B12 field 27 is the place of LIVE in the walk, field 28 empty, the D within 250 bytes", function()
+	for _, killOld in ipairs({ false, true }) do
+		local w = newWorld(1, killOld)
+		local d = T.driver(w, ANITA)
+		T.settle(w, 30)
+		if d.W.DriverList and d.W.DriverList.SetNote then d.W.DriverList.SetNote(string.rep("x", 60)) end
+		T.goOnline(d)
+		ok(until_(w, 500, function() return d.W.OnNetwork() and (d.W.CHANNEL ~= "WuberNet") == killOld end) ~= nil, "on LIVE")
+		local t0 = w.time
+		w:advance(400)
+		local f, seen = nil, 0
+		for _, e in ipairs(w.addonLog) do
+			if e.from == ANITA and (e.text or ""):match("^D") then
+				ok(#e.text <= 250, "D of " .. #e.text .. " bytes")
+				if e.at > t0 and e.chatType == "CHANNEL" then
+					f = fields(e.text)
+					seen = seen + 1
+				end
+			end
+		end
+		ok(seen > 0, "a D went on the channel")
+		local want = killOld and "2" or "1"
+		eq(f and f[29], want, "field 27 (after the kind and proto) is the place " .. want)
+		eq((f and f[30]) or "", "", "field 28 is empty")
+		T.clean(w)
+	end
+end)
+
+-- Field 26 of a whispered D is the order number of Net.Transport (out-of-order whispers); field 27 comes after it.
+test("channel scale 265: B12 no channel walk: field 27 empty; a whispered D with field 27 keeps its order number in 26", function()
 	local w = T.newWorld({ seed = 1 })
 	local d = T.driver(w, ANITA)
-	local r = T.rider(w, TESTCHAR)
 	T.settle(w, 20)
+	eq(d.W.Mod("Net.Beacons").scaleWire(), nil, "no channel walk: field 27 empty")
 	local f = { "Ratchet", 1413, 500, 500, 50000, ANITA, "open", 1, 4, "H", "2.6.5", "", "", "0", "", "1" }
 	for i = 17, 25 do f[i] = "" end
-	f[26], f[27], f[28] = "", "300", "1"
-	d.W.SendTo(TESTCHAR, "D", unpack(f, 1, 28))
-	d.W.SendTo(TESTCHAR, "D", unpack(f, 1, 28))
+	f[26], f[27] = "", "3"
+	d.W.SendTo(TESTCHAR, "D", unpack(f, 1, 27))
+	d.W.SendTo(TESTCHAR, "D", unpack(f, 1, 27))
 	w:advance(5)
 	local texts = {}
 	for _, e in ipairs(w.addonLog) do
 		if e.from == ANITA and e.chatType == "WHISPER" and (e.text or ""):match("^D") then texts[#texts + 1] = e.text end
 	end
 	ok(#texts >= 2, "two whispered D went (" .. #texts .. ")")
-	local parts = {}
-	for v in ((texts[2] or "") .. "~"):gmatch("(.-)~") do parts[#parts + 1] = v end
+	local parts = fields(texts[2])
 	eq(parts[28], "1", "the second D has its number in field 26")
-	eq(parts[29], "300", "and its interval still in field 27")
+	eq(parts[29], "3", "and the place still in field 27")
 	T.clean(w)
 end)

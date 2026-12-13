@@ -1,25 +1,27 @@
 -- Module: Net.ChannelScale
--- Purpose: The scale guard of the LIVE channel (2.6.5, the maintainer, 13 Dec 2026: Wuber must scale to a million users):
---   the channel traffic of a world stays bounded whatever the number of drivers. Every member hears every message, so
---   every driver counts the last minute's messages on LIVE (her own echo too) and the drivers she heard on any of our
---   channels, and decides alone:
---   * "still here" (her unchanged D) at most every Mod.every() s: max(K.FLOOR, drivers heard x K.PER_DRIVER,
---     K.FLOOR x heard rate / K.T), up to K.EVERY_MAX, each moved by up to K.JITTER; it waits while the heard rate is
---     K.T a minute or more.
---   * a change (open, closed, place, state, full) goes at once while the heard rate is under K.T, with a falling chance
---     up to K.BUSY (1 message every 2 s), and above it waits K.DEFER_MIN..K.DEFER_MAX s and is coalesced with any
---     newer change (the beacon's own wait: only the newest D ever goes). Her X (closed) is never held.
---   * the D says her interval (field 27) and, open K.LONG_RUN s or more this session, "1" (field 28): a rider who heard
---     her D on a channel keeps her row for K.TTL_TIMES intervals plus K.TTL_PAD (Mod.lives), and weights long-running
---     drivers K.LONG_WEIGHT times in its shuffle of whom to ask (W.AskWeightKey: a per-client weighted shuffle, never
---     "first", so no driver becomes everybody's first).
---   Only while the slot plan is on (Net.ChannelSlots) and this client is on the network; otherwise the beacon keeps
---   today's minute.
--- API: W.AskWeightKey
--- Internals: K, Mod.everyFor, Mod.decide (pure, for the scale test), Mod.every, Mod.rate, Mod.drivers, Mod.noteHeard,
---   Mod.probe, Mod.lives, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard
+-- Purpose: What a driver's D says and does on the LIVE channel from the walk's name 2 on (2.6.5, the network spec of
+--   13 Dec 2026: B3, B4, B6's row life, B7, B12). Every member hears every message, so the traffic of a world stays bounded
+--   whatever the number of drivers:
+--   * B3: "still here" (her unchanged D) every K.EVERY s, moved by up to K.JITTER; a change goes at once (changes close
+--     together go as one: the beacon's own NETK.BEACON_GAP); her X (closed) is never held.
+--   * B7, the governor: she counts the messages she heard on LIVE in the last K.RATE_WINDOW s (her own echo too) and the
+--     drivers she heard on our channels in the last K.DRIVERS_WINDOW s. From K.T a minute her "still here" waits
+--     K.STILL_WAIT..2 x K.STILL_WAIT s and a change K.DEFER_MIN..K.DEFER_MAX s, then is looked at again; only the newest
+--     D ever goes (the beacon's own wait). Below K.T a D goes with the chance (K.T - rate) x K.SHARE / drivers heard (1
+--     while that is 1 or more, so a small world is never held): every driver hears the same count at the same moment, and
+--     without it hundreds of waiting drivers would all go in the second the count dips under K.T. Nothing about it goes
+--     on the wire.
+--   * B4: while her LIVE is WuberNet none of this applies: she speaks there as 2.6.4 did (a D every NETK.BEACON_EVERY s,
+--     a channel question answered the old way), because old clients drop a driver 150 s after her last D.
+--   * B12: her D carries the place of her LIVE name in the walk (field 27, a number; empty when she is on no channel or
+--     paused). A D heard by whisper names that place for Net.ChannelSlots (a D heard on a channel names that channel).
+--   * B6: a row last heard on a channel from name 2 on lives K.TTL s (Mod.lives); on WuberNet today's 150 s rule. An X, a
+--     bounce of a whisper to her (the existing code drops the row) or her own newer word end it at once.
+-- API: none
+-- Internals: K, Mod.decide (pure, for the scale test), Mod.rate, Mod.drivers, Mod.noteHeard, Mod.probe, Mod.active,
+--   Mod.lives, Mod.status, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard
 -- Uses: Core.Base, Net.Base, Net.Beacons, Net.ChannelSlots
--- Later: Net.Rings (lives), Net.RingRider (W.AskWeightKey)
+-- Later: Net.Rings (lives), Net.ChannelSlots (noteHeard, probe)
 -- Events: none
 -- Standalone: no
 -- Test: tests/net/channel_scale_265_test.lua
@@ -29,21 +31,16 @@ local _, W = ...
 local Mod = W.Module("Net.ChannelScale", { "Core.Base", "Net.Base", "Net.Beacons", "Net.ChannelSlots" })
 
 local K = {
-	T = 20,              -- messages a minute on LIVE that every driver aims under
-	BUSY = 30,           -- a minute: above it changes wait too (1 message every 2 s)
-	FLOOR = 300,         -- s: "still here" never more often than every 5 minutes
-	PER_DRIVER = 10,     -- s per driver heard
-	EVERY_MAX = 21600,   -- s (6 h)
-	JITTER = 0.1,
+	T = 20,              -- messages a minute heard on LIVE from which "still here" and changes wait
+	EVERY = 300,         -- s between two "still here" (name 2 on)
+	JITTER = 0.1,        -- ... moved by up to a tenth
 	DEFER_MIN = 2,       -- s a held change waits ...
 	DEFER_MAX = 15,      -- ... up to this
 	STILL_WAIT = 30,     -- s a held "still here" waits at least (plus up to the same again)
 	RATE_WINDOW = 60,    -- s of LIVE traffic counted
-	DRIVERS_WINDOW = 1800, -- s a driver heard on a channel counts
-	TTL_TIMES = 2.5,
-	TTL_PAD = 60,
-	LONG_RUN = 10800,    -- s open this session: a long-running driver (3 h)
-	LONG_WEIGHT = 2,
+	DRIVERS_WINDOW = 1800, -- s a driver heard on our channels counts
+	SHARE = 3,           -- below K.T: the go chance is (K.T - rate) x SHARE / drivers heard
+	TTL = 660,           -- s a row last heard on a channel lives (name 2 on)
 }
 Mod.K = K
 
@@ -52,29 +49,19 @@ local BeaconsMod = W.Mod("Net.Beacons")
 local SlotsMod = W.Mod("Net.ChannelSlots")
 local now = BaseMod.now
 
-local S = { heard = {}, drivers = {}, probe = false, openedAt = nil, held = 0 }
+local S = { heard = {}, drivers = {}, probe = false, held = 0 }
 
 ---------------------------------------------------------------------------
--- The pure rules (the scale test plays thousands of drivers with them)
+-- The pure rule (the scale test plays thousands of drivers with it)
 ---------------------------------------------------------------------------
 
--- The "still here" interval for this many drivers heard and this LIVE rate (messages a minute).
-function Mod.everyFor(drivers, rate)
-	local e = math.max(K.FLOOR, (tonumber(drivers) or 0) * K.PER_DRIVER, K.FLOOR * (tonumber(rate) or 0) / K.T)
-	return math.min(e, K.EVERY_MAX)
-end
-
--- Whether a D goes now: 0 = now, else the seconds to wait. rate: LIVE messages in the last minute; changed: a change
--- (or the first D after opening); r: a random number in [0, 1).
-function Mod.decide(rate, changed, r)
-	r = r or math.random()
-	if changed then
-		if rate < K.T then return 0 end
-		if rate < K.BUSY and r < (K.BUSY - rate) / (K.BUSY - K.T) then return 0 end
-		return K.DEFER_MIN + r * (K.DEFER_MAX - K.DEFER_MIN)
-	end
-	if rate < K.T then return 0 end
-	return K.STILL_WAIT * (1 + r)
+-- Whether a D goes now: 0 = now, else the seconds to wait (then it is looked at again). rate: LIVE messages in the last
+-- minute; changed: a change (or the first D after opening); r, r2: random numbers in [0, 1); n: drivers heard (herself too).
+function Mod.decide(rate, changed, r, n, r2)
+	rate, r, r2 = tonumber(rate) or 0, r or math.random(), r2 or math.random()
+	if rate < K.T and r < (K.T - rate) * K.SHARE / math.max(1, tonumber(n) or 1) then return 0 end
+	if changed then return K.DEFER_MIN + r2 * (K.DEFER_MAX - K.DEFER_MIN) end
+	return K.STILL_WAIT * (1 + r2)
 end
 
 ---------------------------------------------------------------------------
@@ -100,32 +87,33 @@ function Mod.noteHeard(live, kind, key)
 	if #S.heard > 400 then prune(t) end
 end
 
+-- Drivers heard on our channels lately, herself too.
+function Mod.drivers()
+	prune(now())
+	local n = 1
+	for _ in pairs(S.drivers) do n = n + 1 end
+	return n
+end
+
 function Mod.rate()
 	prune(now())
 	return #S.heard
 end
 
-function Mod.drivers()
-	prune(now())
-	local n = 1 -- (herself)
-	for _ in pairs(S.drivers) do n = n + 1 end
-	return n
-end
-
-function Mod.every()
-	return Mod.everyFor(Mod.drivers(), Mod.rate())
-end
-
--- The next D goes at once (Net.ChannelSlots: a LIVE check).
+-- The next D goes at once (Net.ChannelSlots: a LIVE test).
 function Mod.probe()
 	S.probe = true
 end
 
-local function active()
+-- Whether the rules of this file apply: the slots on, in a channel of ours that is not WuberNet (B4), not paused.
+function Mod.active()
 	if not (SlotsMod.on and SlotsMod.on()) or not W.OnNetwork() then return false end
 	local C = W.Mod("Net.Channels")
-	return not (C.off and C.off())
+	if C.off and C.off() then return false end
+	local i = SlotsMod.placeOf and SlotsMod.placeOf(W.CHANNEL)
+	return i ~= nil and i > 1
 end
+local active = Mod.active
 
 ---------------------------------------------------------------------------
 -- The hooks in Net.Beacons
@@ -134,13 +122,12 @@ end
 -- W.SendBeacon, before a D goes on the channel: 0 = go, else hold it that many seconds (the beacon's own wait then
 -- sends the newest D).
 BeaconsMod.scaleHold = function(changed, first)
-	if first then S.openedAt = now() end
 	if not active() then return 0 end
 	if S.probe then
 		S.probe = false
 		return 0
 	end
-	local wait = Mod.decide(Mod.rate(), changed or first, math.random())
+	local wait = Mod.decide(Mod.rate(), changed or first, math.random(), Mod.drivers(), math.random())
 	if wait > 0 then
 		S.held = S.held + 1
 		W.net.chanScaleHeld = (W.net.chanScaleHeld or 0) + 1
@@ -148,49 +135,41 @@ BeaconsMod.scaleHold = function(changed, first)
 	return wait
 end
 
--- W.SendBeacon, after a D: when the next "still here" is due (nil: today's minute).
+-- W.SendBeacon, after a D: when the next "still here" is due (nil: today's minute, as on WuberNet).
 BeaconsMod.scaleEvery = function()
 	if not active() then return nil end
-	return Mod.every() * (1 + (math.random() * 2 - 1) * K.JITTER)
+	return K.EVERY * (1 + (math.random() * 2 - 1) * K.JITTER)
 end
 
--- beaconArgs: D fields 27 (the interval, whole seconds) and 28 ("1": open K.LONG_RUN s or more), or nil.
+-- beaconArgs: D field 27, the place of LIVE in the walk while this client is in it and not paused (else nil: empty).
 BeaconsMod.scaleWire = function()
-	S.openedAt = S.openedAt or now()
-	if not active() then return nil end
-	local long = (now() - S.openedAt >= K.LONG_RUN) and "1" or nil
-	return tostring(math.floor(Mod.every() + 0.5)), long
+	local i = SlotsMod.place and SlotsMod.place()
+	return i and tostring(i) or nil
 end
 
--- heardBeacon: what a heard D says of her interval (kept from her last D that had one).
+-- heardBeacon: a D heard on a channel keeps when and where (its row's life); a D heard by whisper names its place.
 BeaconsMod.scaleHeard = function(d, f, via)
-	local e = (f[27] or ""):match("^%d+$") and tonumber(f[27]) or nil
-	d.every = (e and e >= K.FLOOR and e <= K.EVERY_MAX) and e or nil
-	d.longRun = f[28] == "1" or nil
-	if via == "CHANNEL" then d.chanAt = d.heard end
+	if via == "CHANNEL" then
+		local l = SlotsMod.lastChan and SlotsMod.lastChan()
+		local i = l and SlotsMod.placeOf and SlotsMod.placeOf(l)
+		d.chanAt, d.chanPlace = d.heard, i
+		return
+	end
+	local i = (f[27] or ""):match("^%d+$") and tonumber(f[27]) or nil
+	if i and SlotsMod.noteNamed then SlotsMod.noteNamed(d.key, i) end
 end
 
--- Net.Rings (the expiry pass): a row heard on a channel lives K.TTL_TIMES of its interval since then.
+-- Net.Rings (the expiry pass): a row last heard on a channel from name 2 on lives K.TTL s since then (false: today's rule).
 function Mod.lives(d, t)
-	if type(d) ~= "table" or not d.every or not d.chanAt then return false end
-	if not (SlotsMod.on and SlotsMod.on()) or not W.OnNetwork() then return false end
-	return t - d.chanAt <= d.every * K.TTL_TIMES + K.TTL_PAD
-end
-
--- Net.RingRider's order of whom to ask (a per-client shuffle): the sort key of a driver, smaller is asked sooner. A
--- long-running driver is weighted K.LONG_WEIGHT (the weighted shuffle's key 1 - (1 - u)^(1/w), which is u itself for
--- weight 1: everybody else is ordered exactly as before); never always first.
-function W.AskWeightKey(key)
-	local d = key and (W.drivers[key] or W.hiddenDrivers[key]) or nil
-	local u = math.random()
-	if not (type(d) == "table" and d.longRun) then return u end
-	return 1 - (1 - u) ^ (1 / K.LONG_WEIGHT)
+	if type(d) ~= "table" or not d.chanAt or not d.chanPlace or d.chanPlace <= 1 then return false end
+	if not (SlotsMod.on and SlotsMod.on()) then return false end
+	return t - d.chanAt <= K.TTL
 end
 
 function Mod.status()
-	return { rate = Mod.rate(), drivers = Mod.drivers(), every = Mod.every(), held = S.held, active = active() }
+	return { rate = Mod.rate(), drivers = Mod.drivers(), held = S.held, active = active() }
 end
 
 function Mod.reset()
-	S.heard, S.drivers, S.probe, S.openedAt, S.held = {}, {}, false, nil, 0
+	S.heard, S.drivers, S.probe, S.held = {}, {}, false, 0
 end
