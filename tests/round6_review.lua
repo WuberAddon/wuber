@@ -504,7 +504,7 @@ end)
 -- #14: a rider who booked tells the other drivers it pinged (B): no more pushes
 ---------------------------------------------------------------------------
 
-test("r6 review #14: booked with Ana, the rider whispers B to Bob (pinged 1 min ago); Bob stops pushing his D", function()
+test("r6 review #14: booked with Ana, a 2.6.5 rider whispers no B; an older rider's B to Bob still stops his pushes", function()
 	local w = H.NewWorld({})
 	w:addBot(ANA, { spot = "Ratchet", class = "WARLOCK" })
 	w:addBot(CAL, { spot = "Ratchet", class = "WARLOCK" })
@@ -532,9 +532,13 @@ test("r6 review #14: booked with Ana, the rider whispers B to Bob (pinged 1 min 
 	for _, e in ipairs(w.addonLog) do
 		if e.from == TESTCHAR and e.text:match("^B~") then bTo[key(tostring(e.target))] = (bTo[key(tostring(e.target))] or 0) + 1 end
 	end
-	eq(bTo[key(BOB)], 1, "one B to Bob")
+	-- 2.6.5: no B any more (a released driver who hears one ignores the rider's questions for 10 minutes, also after the ride)
+	eq(bTo[key(BOB)], nil, "no B to Bob")
 	eq(bTo[key(ANA)], nil, "none to the driver it booked")
 	eq(bTo[key(CAL)], nil, "none to a driver pinged 10 min ago")
+	-- a rider on an older version still sends it: Bob stops pushing to her
+	w:inject(TESTCHAR, "B~1", "WHISPER", bob)
+	w:advance(1)
 	ok(bob.W.RiderBooked(key(TESTCHAR)), "Bob: Wuber is booked")
 	eq(bob.W.fallback.riders[key(TESTCHAR)], nil, "no more pushes")
 	local before = #sent(w, BOB, "^D~")

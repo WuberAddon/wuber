@@ -1,7 +1,9 @@
 -- Starter list (W.SEEDS) ranking and caps:
 --   - founders 1, favourites/club 2, heard/rode 3, pure seeds 4
 --   - at most NETK.SEEDS_KNOWN (8) pure seeds kept in KnownDrivers
---   - at most NETK.SEEDS_PER_ROUND (2) pure seeds asked in one WhisperRound
+--   - at most NETK.SEEDS_PER_ROUND (2) pure seeds asked in one WhisperRound; 2.6.5: while the rider lists no driver at all,
+--     every kept seed (the round's own cap NETK.ROUND_MAX still holds)
+--   - 2.6.5: the kept seeds are 8 names in a row of the list, from a place of its own for each client (wrapping round)
 --   - a driver who is both a seed and a favourite ranks as a favourite
 --   - simulated clients start with an empty W.SEEDS unless opts.seeds is passed
 
@@ -75,10 +77,14 @@ test("starter list: 30 EU-PvE seeds + favs + heard -> favs & heard before seeds,
 	ok(maxFav < minHeard, "all favourites rank before heard drivers")
 	ok(maxHeard < minSeed, "all heard drivers rank before seeds")
 	eq(pureSeeds, 8, "at most NETK.SEEDS_KNOWN (8) pure seeds kept when 30 are given")
-	ok(idx["seed01 lock"], "first seed is kept")
-	eq(idx["seed30 lock"], nil, "seed past cap is trimmed")
+	local inRow = 0 -- (2.6.5: 8 names in a row of the list, from this client's own place, wrapping round)
+	for i = 1, 30 do
+		if idx[string.format("seed%02d lock", i)] and idx[string.format("seed%02d lock", i % 30 + 1)] then inRow = inRow + 1 end
+	end
+	eq(inRow, 7, "the kept seeds are 8 names in a row of the list")
 
-	-- WhisperRound cap: with 1 fav + 1 heard + 30 seeds (and founders already asked), at most 2 seeds asked per round
+	-- WhisperRound cap: with 1 fav + 1 heard + 30 seeds (and founders already asked), listing no driver yet (2.6.5): every kept
+	-- seed, up to the round's own cap NETK.ROUND_MAX (8)
 	local r2 = w:addClient("Rider Two", {
 		spot = "Orgrimmar",
 		class = "MAGE",
@@ -98,8 +104,8 @@ test("starter list: 30 EU-PvE seeds + favs + heard -> favs & heard before seeds,
 	for k in pairs(qAt) do
 		if k:match("^seed%d%d lock$") then seedCount = seedCount + 1 end
 	end
-	eq(n, 4, "asked 1 fav + 1 heard + 2 seeds = 4")
-	eq(seedCount, 2, "at most NETK.SEEDS_PER_ROUND (2) seeds asked in one round")
+	eq(n, 8, "asked 1 fav + 1 heard + 6 seeds = the round's cap of 8")
+	eq(seedCount, 6, "while listing nobody, seeds fill the round (was NETK.SEEDS_PER_ROUND, 2)")
 
 	-- Cap not reached: 1 seed on US-PvP -> 1 kept, 1 asked
 	local r3 = w:addClient("Rider Three", {
@@ -202,7 +208,7 @@ test("starter list: founders rank first on EU-PvE and are excluded off founder r
 	clean(w)
 end)
 
-test("starter list: WhisperRound core skips pure seeds, full whispers up to 2", function()
+test("starter list: WhisperRound core skips pure seeds, full whispers every kept seed while listing nobody", function()
 	local w = newWorld({ realm = H.FOUNDER_REALM })
 	local thirty = makeSeeds(30)
 	local r = w:addClient(TESTCHAR, {
@@ -231,18 +237,18 @@ test("starter list: WhisperRound core skips pure seeds, full whispers up to 2", 
 	end
 
 	local nFull = r.W.WhisperRound("full", true)
-	eq(nFull, 2, "full round whispers up to NETK.SEEDS_PER_ROUND (2) pure seeds")
+	eq(nFull, 8, "full round, listing nobody yet (2.6.5): every kept pure seed (NETK.SEEDS_KNOWN, 8)")
 	local pureAsked = 0
 	for k in pairs(r.W.fallback.qAt) do
 		if k:match("^seed%d%d lock$") and k ~= "seed25 lock" then
 			pureAsked = pureAsked + 1
 		end
 	end
-	eq(pureAsked, 2, "exactly 2 pure seeds whispered in full round")
+	eq(pureAsked, 8, "exactly the 8 kept pure seeds whispered in full round")
 	clean(w)
 end)
 
-test("starter list: pure seeds preserve SeedList order instead of sorting alphabetically", function()
+test("starter list: pure seeds keep SeedList order (from the client's own place, wrapping round), not sorted alphabetically", function()
 	local w = newWorld({ realm = "CAMWOW US2 Realm 1 PvP" })
 	local r = w:addClient(TESTCHAR, {
 		spot = "Orgrimmar",
@@ -259,10 +265,11 @@ test("starter list: pure seeds preserve SeedList order instead of sorting alphab
 	})
 	local kd = r.W.KnownDrivers()
 	eq(#kd, 8, "kept 8 pure seeds")
-	eq(kd[1].key, "zebra lock", "first seed in SeedList stays first")
-	eq(kd[8].key, "sierra lock", "8th seed in SeedList stays 8th")
-	for _, e in ipairs(kd) do
-		ok(e.key ~= "alpha lock" and e.key ~= "bravo lock", "later seeds trimmed even if alphabetically earlier")
+	local pos = {}
+	for i, n in ipairs({ "zebra lock", "yankee lock", "xray lock", "whiskey lock", "victor lock", "uniform lock", "tango lock",
+		"sierra lock", "alpha lock", "bravo lock" }) do pos[n] = i end
+	for i = 1, 7 do
+		eq((pos[kd[i + 1].key] - pos[kd[i].key]) % 10, 1, "seed " .. i .. " is followed by the next one of the SeedList")
 	end
 	clean(w)
 end)
