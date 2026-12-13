@@ -115,6 +115,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		if W.hiddenDrivers and W.hiddenDrivers[key] then W.hiddenDrivers[key] = nil end
 		if fb.direct then fb.direct[key] = nil end -- she closed: her name is in no K of ours until her next D
 		if DiscoveryMod.directoryGone then DiscoveryMod.directoryGone(key) end -- ... nor in a founder's
+		if W.RINGS_ON then W.Mod("Net.RingList").saidX(key) end -- rings
 	elseif kind == "Q" then
 		-- 2.3.2: field 2 "0" hides a listed Pioneer's emblem (FX.Emblem; it can never give one)
 		if W.EmblemHeard then W.Safe("emblem", W.EmblemHeard, key, f[2]) end
@@ -127,7 +128,9 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			heardPing(viaComm)
 		else
 			if f[1] == "1" then fb.peerOnChanAt = now() end -- they hear others on the channel
-			heardWhisperPing(addr, key)
+			local turnF -- (2.6.5: a table question is owed my table, with my D only when she lacks it: Net.Beacons turnAnswer)
+			if W.RINGS_ON and W.Mod("Net.RingList").turnQ(f) then turnF = f end -- rings
+			heardWhisperPing(addr, key, nil, turnF)
 			if W.RINGS_ON then W.Mod("Net.RingList").asked(addr, name, key, f) end -- rings
 		end
 	elseif kind == "K" then
@@ -161,7 +164,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		-- our K to them (at most once per 10 min)
 		local good = goodName(name)
 		if good then rememberPeer(key, good, addr) end
-		if kind ~= "F" then maybeGossip(addr, key, kind) end
+		if kind ~= "F" then maybeGossip(addr, key, kind, f) end -- (f: a question's version decides whether names go)
 	end
 	-- shared flight prices ride on the same exchanges (and on a 2.2.1 driver's beacon, spread out)
 	if chan == "WHISPER" then
