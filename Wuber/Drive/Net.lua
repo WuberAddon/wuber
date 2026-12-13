@@ -454,7 +454,7 @@ local function afterChange()
 			NET.rides[key] = { id = c.wuberRide, buyer = c.wuberBuyer, stage = stage and STAGE_RANK[stage] or 0,
 				price = c.wuberPrice, at = now(), label = c.wuberLabel }
 			-- Net's own list of the request too: cancels and ratings still count
-			if W.RestoreIncoming then W.RestoreIncoming(c.wuberRide, c.wuberBuyer, c.dest, c.wuberPrice or c.price, stage, c.wuberVer) end
+			if W.RestoreIncoming then W.RestoreIncoming(c.wuberRide, c.wuberBuyer, c.dest, c.wuberPrice or c.price, stage, c.wuberVer, c.voucher, c.fullFare) end
 		end
 	end
 	for key, r in pairs(NET.rides) do
@@ -619,7 +619,8 @@ local function onRequest(ride)
 	local deal = call("AgreedPrice", c)
 	if deal and deal < kept then kept = deal NET.rides[ckey].price, c.wuberPrice = kept, kept end
 	local charged = tonumber(kept) or tonumber(c.price) or current
-	if c.coupon == "available" or c.coupon == "redeemed" then
+	local covered = c.coupon == "available" or c.coupon == "redeemed"
+	if covered then
 		if not c.fullFare and (tonumber(kept) or 0) > 0 then c.fullFare = kept end
 		c.price = 0
 	elseif kept then
@@ -640,7 +641,9 @@ local function onRequest(ride)
 		c.stTold = id
 		call("SendState", c)
 	end
-	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, charged, taken or nil)
+	-- a fare the driver covers (a coupon) is quoted as 0; a raincheck named in the request keeps its quote
+	local free = covered and ride.voucher == nil
+	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, free and 0 or charged, taken or nil, free or nil)
 	sendStage(c, NET.rides[ckey]) -- invited already (the invite goes out at once with room)
 	checkQueue()                  -- still waiting: their place in the queue
 	checkBeacon()
@@ -752,7 +755,7 @@ W.Listen("DRIVE_REMOVED", function(c, why)
 	local r = key and NET.rides[key]
 	if not r then return end
 	if customerOf(key) == c then return end -- still listed (back in the queue)
-	rideGone(key, r, why == "blocked" and "blocked" or "busy")
+	rideGone(key, r, (why == "blocked" or why == "closed") and why or "busy")
 end)
 
 W.Listen("DRIVE_CREW", function() DR.NetAttach() end)
@@ -761,7 +764,24 @@ W.Listen("DRIVE_RANK", function()
 	if NET.attached then checkBeacon() end
 end)
 
+-- (2.6.5 review item 2) Closing (Close on the Drive tab): Wuber riders still waiting in the queue are told N closed and
+-- leave the list, as a closed driver invites nobody and would otherwise keep them waiting with the place again every
+-- minute. Riders already invited or in the group stay; pausing is not closing.
+local function closedQueue()
+	if not NET.attached or call("Selling") ~= false then return end
+	local gone = {}
+	for key, r in pairs(NET.rides) do
+		local c = customerOf(key)
+		if c and c.state == "queued" and (r.stage or 0) < STAGE_RANK.summoning then gone[#gone + 1] = c end
+	end
+	for _, c in ipairs(gone) do
+		if W.InGroup() and call("IsLeader") then call("Send", "DROP", c.name) end
+		call("Remove", c, "closed")
+	end
+end
+
 W.Listen("SETTINGS", function(key)
+	if key == "drive" then closedQueue() end
 	if key == "drive" or key == "price" or key == "driver" or key == "summoners" then
 		if NET.attached then checkBeacon() else DR.NetAttach() end
 	end

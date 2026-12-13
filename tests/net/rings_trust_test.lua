@@ -1124,6 +1124,9 @@ test("rings trust fall-back: malformed lists from three different senders inside
 	local G = c.W.Mod("Net.RingGuard")
 	local bad = "Nobody:o:6000:5:1" -- not a name to whisper: a malformed row
 	ring(w, c, 3)
+	-- (2.6.5, troll-proof: only a list that answers a question of hers can pause her lists; here every one does.
+	-- tests/net/gemini_rings_265_test.lua: unasked ones never do)
+	c.W.Mod("Net.RingRider").expects = function() return true end
 	eq(TR.listsOk(), true, "lists are on at the start")
 	local function badM(from)
 		bot(w, from)

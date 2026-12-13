@@ -138,21 +138,24 @@ local function worst(w, d, note)
 	return e, dest, service, summoner
 end
 
-test("driver list A: the worst-case D with the longest note is at most 250 bytes and the note is in it", function()
+test("driver list A: the worst-case D with the longest note is at most 250 bytes with its number and the note is in it", function()
 	local w, d = online()
 	local max = d.W.DriverList.NOTE_MAX
 	local note = LONG:sub(1, max)
 	ok(#LONG >= max, "setup: a note as long as NOTE_MAX")
 	local e, dest, service, summoner = worst(w, d, note)
 	local f = T.fields(unnumbered(e))
-	ok(#bare(e.text) <= 250 and #e.text <= 255, "the longest D is " .. #bare(e.text) .. " bytes, " .. #e.text .. " with its number")
+	ok(#e.text <= 250, "the longest D is " .. #e.text .. " bytes with its number")
 	eq(f[3], dest, "the dest whole")
 	eq(f[8], service, "the service whole")
 	eq(f[17], string.rep("R", 32), "the realm whole")
 	eq(f[19], summoner, "the summoner whole")
 	eq(f[23], "900", "the average whole")
 	eq(f[24], "99999", "the rank whole")
-	eq(f[25], note, "the longest note whole")
+	-- (in this worst case the order number takes its bytes from the end of the note: the note gives way first)
+	local sent = f[25] or ""
+	eq(sent, note:sub(1, #sent), "the note is the start of hers")
+	ok(#sent >= #note - 8, "and no more than the number's bytes short (" .. #sent .. " of " .. #note .. ")")
 	eq(d.W.DriverList.Full(), false, "not full")
 	T.clean(w)
 end)
@@ -166,7 +169,7 @@ test("driver list A: a note pushed past the limit is left out of that beacon, ev
 	local e, dest, service, summoner = worst(w, d, note)
 	DL.NOTE_MAX = was
 	local f = T.fields(unnumbered(e))
-	ok(#bare(e.text) <= 250 and #e.text <= 255, "the D is " .. #bare(e.text) .. " bytes, " .. #e.text .. " with its number")
+	ok(#e.text <= 250, "the D is " .. #e.text .. " bytes with its number")
 	eq(f[25], nil, "the note is not in it")
 	eq(f[3], dest, "the dest whole")
 	eq(f[8], service, "the service whole")

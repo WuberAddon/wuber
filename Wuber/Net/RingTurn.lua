@@ -97,7 +97,7 @@ end
 
 -- Is there anybody to ask in turn (a driver of this version listed first-hand, or a table lately)? Else the rounds do it all.
 local function turnActive(t)
-	if TT.gotAt and t - TT.gotAt < K.ROW_LIFE then return true end
+	if TT.gotAt and t - TT.gotAt < K.ROW_LIFE and next(W.drivers) ~= nil then return true end -- (a table lately, only while somebody is listed)
 	for key, d in pairs(W.drivers) do
 		if updated(key, d) and d.state ~= "paused" then return true end
 	end
@@ -355,7 +355,7 @@ function askOldAgain(key, addr)
 end
 
 local function openBurst(t)
-	TT.openAt, TT.thirdAt, TT.rest, TT.pollAt = t, nil, nil, t
+	TT.openAt, TT.thirdAt, TT.rest, TT.pollAt, TT.emptyAt, TT.noneListed = t, nil, nil, t, nil, nil -- (nothing left over from the last look)
 	TT.st.opens = TT.st.opens + 1
 	local list = openCandidates(t, false)
 	local n, i = 0, 1
@@ -371,6 +371,8 @@ local function openBurst(t)
 	if n == 0 and #openCandidates(t, true) > 0 then
 		-- every one was asked in the last K.OPEN_SKIP s (she looks again right after a ride): the first turn after half a poll
 		TT.nextAt, TT.last = t + K.POLL / 2, nil
+	elseif n == 0 then
+		TT.emptyAt = t -- (nobody to ask at all: the first updated driver who lands is asked at once, turnStep)
 	end
 end
 
@@ -387,6 +389,18 @@ local function turnStep(t)
 	if not TT.on then
 		TT.on = true
 		openBurst(t)
+	end
+	if TT.emptyAt or TT.noneListed then
+		-- (a cold opening: nobody to ask; or the last step listed nobody, the opening's saved names silent) the first updated
+		-- driver I hold first-hand (a seed's answer, her whisper) is asked for her table now, not a whole K.POLL later: with one
+		-- plain answer the window would list her alone until then. One a turn asked lately is waited for instead.
+		for _, e in ipairs(openCandidates(t, true)) do
+			local a = TT.asked[e.key]
+			if e.first and not (a and t - a.at < K.OPEN_SKIP) and askTurn(e, t, "landed") then
+				TT.emptyAt, TT.pollAt, TT.nextAt = nil, t, t + spread(K.POLL, K.POLL_SPREAD)
+				break
+			end
+		end
 	end
 	for key, a in pairs(TT.asked) do
 		if not a.done then
@@ -444,14 +458,27 @@ local function turnStep(t)
 			end
 		end
 		if sent then
-			TT.pollAt = t
+			TT.pollAt, TT.emptyAt = t, nil
 			TT.nextAt = t + spread(K.POLL, K.POLL_SPREAD)
 		else TT.nextAt = waitTo or t + 5 end
 	end
 	for k, until_ in pairs(TT.ban) do
 		if t >= until_ then TT.ban[k] = nil end
 	end
+	TT.noneListed = next(W.drivers) == nil
 	turnAudit(t)
+end
+
+-- The told rows I hold on this teller's word alone (no second teller gave them): at most K.TOLD_PER_TELLER. Names of real
+-- players who run no Wuber never bounce, so one account's invented rows are never caught; a row another teller confirms is
+-- no longer hers alone.
+local function soleRows(from)
+	local n = 0
+	for _, meta in pairs(L.told) do
+		local first = meta.tellers and next(meta.tellers)
+		if first == from and next(meta.tellers, first) == nil then n = n + 1 end
+	end
+	return n
 end
 
 -- One row of a table from driver "from" (rules in the header of this section).
@@ -475,7 +502,7 @@ local function applyTurnRow(row, from, place, t, me)
 			if meta then meta.vouchers[from] = nil end
 			if row.mark == 1 or not meta or next(meta.vouchers) == nil then dropTold(key, "g") end
 		elseif d and row.mark == 1 then
-			trust("goneSaid", from, key) -- (a voice, never a removal: a driver I heard myself stays)
+			trust("goneSaid", from, key, true) -- (a voice, never a removal: a driver I heard myself stays)
 			if d.chanAt and not (d.whisperAt and t - d.whisperAt <= base().NETK.DRIVER_TTL_WHISPER) then
 				-- (spec B6 v3, A5: no ghosts) I hold her on a channel's word alone (the whisper rule by itself would no longer keep her
 				-- row: no whisper of her own in the last NETK.DRIVER_TTL_WHISPER s), where her X may have been lost: her row becomes a told row now (shown, not bookable), asked herself at the next
@@ -524,6 +551,7 @@ local function applyTurnRow(row, from, place, t, me)
 	local xAt = listCodec().saidXAt and listCodec().saidXAt(key)
 	if xAt and t - row.age <= xAt then L.st.refused = L.st.refused + 1 return end -- (she said X to me after that word)
 	if toldCount() >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return end
+	if soleRows(from) >= K.TOLD_PER_TELLER then L.st.refused = L.st.refused + 1 return end -- (one teller cannot fill my told rows)
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return end
 	W.drivers[key] = buildRow(row, place, from, t)
 	L.told[key] = { vouchers = { [from] = t }, firsts = row.mark == 1 and { [from] = true } or {}, tellers = { [from] = true }, since = t }
