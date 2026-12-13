@@ -337,6 +337,8 @@ test("channel cycle 265 B9: dead is for good per world: never joined again, in t
 	eq(#(dj2[first:lower()] or {}), 0, "after a new login the dead name is not joined")
 	eq(d2.W.CHANNEL, chan(d2).Name(2), "the new login goes straight to the living name")
 	eq(d2.W.OnNetwork(), true, "and is in it")
+	d2.W.Driver.SetOnline(false, nil, true) -- (the saved shift may have opened her again at login)
+	w:advance(3)
 	eq(chan(d2).kill(chan(d2).Name(2), "test"), false, "a driver who is not open kills nothing")
 	T.goOnline(d2)
 	ok(chan(d2).kill(chan(d2).Name(2), "test") == true, "an open driver's kill of her name")
