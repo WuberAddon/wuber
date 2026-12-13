@@ -4,7 +4,7 @@
 -- API: W.SelfTest, W.SlashCommand, W.MissingParts, SLASH_WUBER1, SLASH_WUBER2, BINDING_HEADER_WUBER, BINDING_NAME_WUBER_TOGGLE
 -- Internals: (none)
 -- Uses: (none: Core via W)
--- Later: Core.Perf (W.Perf.Command: /wuber perf), FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug; UI.Bug.OpenImprove: /wuber improve), Drive.Careful (DR.ClearUnsure: /wuber improve clear), UI.Tips (IsOn, SetOn, ShowNow, ShowAgain: /wuber tips),
+-- Later: Core.Perf (W.Perf.Command: /wuber perf), FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug; UI.Bug.OpenImprove: /wuber improve; UI.Bug.OpenNetReport: /wuber netreport), Drive.Careful (DR.ClearUnsure: /wuber improve clear), UI.Tips (IsOn, SetOn, ShowNow, ShowAgain: /wuber tips),
 --   /wuber why: UI.Tips (Why), UI.Bird (Why), UI.FlightPins (Why), UI.InFlight (Why), UI.Driver.Customers (WhyInvite), UI.Rider.Home (WhyUsual, WhyBounty),
 --   UI.Coach (Why), Net.Update (Why), UI.Moments (WhyMilestone), UI.WhatsNew (Why)
 -- Events: listens login; fires SETTINGS
@@ -14,6 +14,7 @@
 --
 -- Commands: /wuber (and /ride) open or close the app; everything else lives in the app's
 -- Settings screen. "/wuber help" (and any word Wuber doesn't know) opens Settings.
+-- "/wuber netreport" opens this session's network report to copy (UI.Bug: counts only, no names; a line on Help says so).
 -- "/wuber bug" opens the bug report to copy (UI.Bug; also "Report a bug" in Settings and Help).
 --
 -- "/wuber tips" turns the login tips on and shows one now (already on: the last tip again); "/wuber tips off" turns them off (also Settings > Riding > Tips).
@@ -105,6 +106,17 @@ local function improve(rest)
 	local b = type(ui) == "table" and ui.Bug or nil
 	if type(b) == "table" and type(b.OpenImprove) == "function" then
 		W.Safe("improve", b.OpenImprove)
+	else
+		say(W.L["The bug report isn't loaded. Restart the game to finish updating Wuber."])
+	end
+end
+
+-- /wuber netreport: this session's network figures to copy, counts only (UI.Bug); nothing is sent.
+local function netReport()
+	local ui = W.UI
+	local b = type(ui) == "table" and ui.Bug or nil
+	if type(b) == "table" and type(b.OpenNetReport) == "function" then
+		W.Safe("netreport", b.OpenNetReport)
 	else
 		say(W.L["The bug report isn't loaded. Restart the game to finish updating Wuber."])
 	end
@@ -654,6 +666,8 @@ local function run(msg)
 		bug()
 	elseif cmd == "improve" then
 		improve(rest)
+	elseif cmd == "netreport" then
+		netReport()
 	elseif cmd == "findlog" then
 		if type(W.FindLog) == "table" then
 			if rest:lower() == "clear" and type(W.FindLog.Clear) == "function" then

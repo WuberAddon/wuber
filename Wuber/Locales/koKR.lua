@@ -4297,6 +4297,11 @@ L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; p
 L["No unsure requests recorded yet."] = "아직 기록된 불확실한 요청이 없습니다."
 L["Requests Wuber was unsure about"] = "Wuber가 확신하지 못한 요청"
 L["Type /wuber improve clear to empty this list."] = "이 목록을 비우려면 /wuber improve clear를 입력하세요."
+-- UI/Bug.lua & UI/Settings/Panel.lua (2.6.5: /wuber netreport)
+L["/wuber netreport: a network report to copy and share (counts only, no names)"] = "/wuber netreport: 복사해서 공유할 네트워크 보고서 (수치만, 이름 없음)"
+L["How Wuber's messages went this session, as counts only: no player names. Wuber never sends this anywhere. Copy it and paste it where you like, for example the Wuber Discord, to help make Wuber faster."] = "이번 접속 동안 Wuber 메시지가 어떻게 오갔는지 수치로만 보여 줍니다. 플레이어 이름은 없습니다. Wuber는 이 내용을 어디에도 보내지 않습니다. 복사해서 원하는 곳(예: Wuber Discord)에 붙여 넣으면 Wuber를 더 빠르게 만드는 데 도움이 됩니다."
+L["Network report"] = "네트워크 보고서"
+L["Nothing to report yet. Play a little longer, then try again."] = "아직 보고할 내용이 없습니다. 조금 더 플레이한 뒤 다시 해 보세요."
 -- Drive/Raincheck.lua & UI/Driver/Customers.lua & UI/Driver/Rows.lua (2.6.5 step 09h-a: Ride coupons; translated in 09ht)
 L["Coupon available"] = "쿠폰 사용 가능"
 L["Coupon redeemed"] = "쿠폰 사용됨"
