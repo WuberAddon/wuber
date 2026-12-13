@@ -271,8 +271,9 @@ BeaconsMod.scaleHeard = function(d, f, via)
 	end
 	-- (a whispered D names a place only from a driver this client asked this session: a stranger's unasked D, three of
 	-- them saying the same empty name, must not outvote her own drivers)
+	-- (the community's D comes here too and is not held to that)
 	local fb = BaseMod.fb
-	if type(fb) ~= "table" or type(fb.qAt) ~= "table" or not fb.qAt[d.key] then return end
+	if via == "WHISPER" and (type(fb) ~= "table" or type(fb.qAt) ~= "table" or not fb.qAt[d.key]) then return end
 	local i = (f[27] or ""):match("^%d+$") and tonumber(f[27]) or nil
 	if i and SlotsMod.noteNamed then SlotsMod.noteNamed(d.key, i) end
 end
