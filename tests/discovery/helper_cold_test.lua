@@ -1,7 +1,7 @@
 -- Tests for 2.6.5: the Wuber Helper's list as the cold-start seed. A new player with no channel used to ask the founders and
 -- the same first 8 names of the starter list, 2 a round; a Helper driver who was also a starter name stayed a guess. With
--- no channel the Helper's drivers are now asked in the order they are likely on (usual hours, then how lately the Helper
--- heard them, then an order of this client's own), and a name that bounces is dropped for the session.
+-- no channel the Helper's drivers are now asked by how lately the Helper heard them (10-minute steps; inside a step each
+-- client shuffles for itself), and a name that bounces is dropped until that driver is heard again.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
@@ -126,26 +126,7 @@ test("helper cold start: two new riders do not ask the same first names of one a
 	clean(w)
 end)
 
-test("helper cold start: a driver usually on at this hour is asked before the other drivers this client has seen", function()
-	local w = newWorld({ realm = REALM, joinFails = true })
-	local list = names("Hdrv", 12)
-	local entries = {}
-	for i, n in ipairs(list) do entries[i] = { n, BASE + 900 - i * 10 } end
-	local r = newRider(w, "Rider Habit", nil, helperData(entries), true)
-	local at = r.env.time() - 100
-	for i, n in ipairs(list) do
-		r.W.db.seenDrivers[r.W.Key(n)] = { name = n, addr = n, at = at, ruleset = r.W.Ruleset(),
-			hours = (i == 12) and string.rep("9", 24) or nil }
-	end
-	r.W.RINGS_LISTS_ON = false -- (no lighthouse question of the rings ahead of the round's first)
-	ok(r.W.DriverUsuallyOn(r.W.Key(list[12]), r.env.time()), "set up: usually on")
-	r.W.UI.Toggle()
-	w:advance(3)
-	eq(asked(w, r)[1], list[12], "the one usually on now is first")
-	clean(w)
-end)
-
-test("helper cold start: a Helper name that bounced is not asked again this session", function()
+test("helper cold start: a Helper name that bounced is not asked again until she is heard again", function()
 	local w = newWorld({ realm = REALM, joinFails = true })
 	local seeds = names("Hstar", 20)
 	local entries = { { seeds[15], BASE + 900 }, { nameOf("Hdrv", 1), BASE + 800 } }
@@ -170,7 +151,19 @@ test("helper cold start: a Helper name that bounced is not asked again this sess
 	end
 	w:advance(900)
 	for _, name in ipairs({ seeds[15], nameOf("Hdrv", 1) }) do
-		eq(times(name), 1, name .. " is dropped for the session")
+		eq(times(name), 1, name .. " is dropped")
+	end
+	-- heard again (a whisper from her): each is a Helper driver of this client once more
+	local function listed(name)
+		for _, e in ipairs(r.W.KnownDrivers()) do
+			if e.key == r.W.Key(name) then return e.helper == true end
+		end
+		return false
+	end
+	for _, name in ipairs({ seeds[15], nameOf("Hdrv", 1) }) do
+		ok(not listed(name), name .. " is off the Helper's list before she is heard")
+		w:inject(name, r.W.Encode("B"), "WHISPER", r)
+		ok(listed(name), name .. " is back once heard")
 	end
 	clean(w)
 end)

@@ -288,11 +288,11 @@ local function isHelperOutdated(ver)
 	return false
 end
 
-local helperState = { valid = false, outdated = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = nil, drivers = {}, asked = {}, askSeq = 0, gone = {} }
+local helperState = { valid = false, outdated = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = nil, drivers = {}, asked = {}, askSeq = 0 }
 
 local function loadHelperList()
 	local loginAt = time()
-	helperState = { valid = false, outdated = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = loginAt, drivers = {}, asked = {}, askSeq = 0, gone = {} }
+	helperState = { valid = false, outdated = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = loginAt, drivers = {}, asked = {}, askSeq = 0 }
 	local raw = rawget(_G, "WuberHelperData")
 	if type(raw) ~= "table" or raw.v ~= 1 then return end
 	local outdated = isHelperOutdated(raw.helper)
@@ -340,7 +340,7 @@ local function loadHelperList()
 		if a.heard ~= b.heard then return a.heard > b.heard end
 		return a.key < b.key
 	end)
-	helperState = { valid = true, outdated = outdated, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0, gone = {}, loadedAt = now() }
+	helperState = { valid = true, outdated = outdated, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0, loadedAt = now() }
 	if W.db and W.db.helperListMade ~= made then
 		W.db.helperListMade = made
 		W.Print(W.Lf("Wuber Helper connected: %d drivers to check on your realm type and faction.", #drivers))
@@ -369,23 +369,15 @@ function W.HelperOutdated()
 	return helperState.outdated == true
 end
 
--- A number for one Helper name that is this client's own (from its name and hers): the order among drivers of one age, so
--- that new players do not all ask the same first names. Not math.random: the order holds through the session.
-local function ownOrder(me, key)
-	local h, s = 0, key .. "|" .. (me or "")
-	for i = 1, #s do h = ((h + s:byte(i)) * 48271) % 2147483647 end
-	local low = h % 46337
-	return (low * low + h) % 2147483647
-end
-
 -- Which of two Helper drivers is asked first: the one not asked yet (or longest ago), then the one the Helper heard later.
--- cold (no channel): ages count in steps of NETK.HELPER_SAME_AGE, and within one step each client has its own order.
-local function helperBefore(aAsked, a, bAsked, b, cold, me)
+-- cold (no channel): ages count in steps of NETK.HELPER_SAME_AGE, and within one step each client shuffles for itself (drawn
+-- once a driver, so the order holds), so that new players do not all ask the same first names.
+local function helperBefore(aAsked, a, bAsked, b, cold)
 	if aAsked ~= bAsked then return aAsked < bAsked end
 	if cold then
 		local x, y = math.floor(a.heard / NETK.HELPER_SAME_AGE), math.floor(b.heard / NETK.HELPER_SAME_AGE)
 		if x ~= y then return x > y end
-		a.own, b.own = a.own or ownOrder(me, a.key), b.own or ownOrder(me, b.key)
+		a.own, b.own = a.own or math.random(), b.own or math.random()
 		if a.own ~= b.own then return a.own < b.own end
 	elseif a.heard ~= b.heard then
 		return a.heard > b.heard
@@ -483,11 +475,11 @@ function W.KnownDrivers()
 		return 4
 	end
 	-- With no channel the Helper's list is all a new player has: a starter-list name that is on it is no longer a guess
-	-- but one of its drivers, asked in the Helper's order. A name that bounced is dropped from the list for the session.
+	-- but one of its drivers, asked in the Helper's order. A name that bounced is dropped from the list until she is heard again.
 	local cold = noChannel()
 	if helperState.valid then
 		local tNow, eligible = now(), {}
-		local asked, gone, drop = helperState.asked, helperState.gone, {}
+		local asked, gone, drop = helperState.asked, fb.gone, {}
 		for _, h in ipairs(helperState.drivers) do
 			if h.key ~= me and not W.IsHidden(h.key) and (founderWorld or not W.CREATOR[h.key]) then
 				if fb.offlineUntil[h.key] or fb.bounced[h.key] then gone[h.key] = true end
@@ -521,7 +513,7 @@ function W.KnownDrivers()
 			out = left
 		end
 		table.sort(eligible, function(a, b)
-			return helperBefore(asked[a.key] or 0, a, asked[b.key] or 0, b, cold, me)
+			return helperBefore(asked[a.key] or 0, a, asked[b.key] or 0, b, cold)
 		end)
 		for i = 1, math.min(#eligible, NETK.KNOWN_MAX) do
 			local h = eligible[i]
@@ -565,7 +557,7 @@ function W.KnownDrivers()
 			local ah, bh = a.helper == true, b.helper == true
 			if ah ~= bh then return ah end
 			if ah then
-				return helperBefore(a.helperAsked or 0, a.helperRow, b.helperAsked or 0, b.helperRow, cold, me)
+				return helperBefore(a.helperAsked or 0, a.helperRow, b.helperAsked or 0, b.helperRow, cold)
 			else
 				return (a.seedOrder or 0) < (b.seedOrder or 0)
 			end
@@ -716,9 +708,6 @@ function W.WhisperRound(scope, force, opening)
 	for _, e in ipairs(W.Contacts()) do
 		if not known[e.key] and not W.IsHidden(e.key) then consider(e) end
 	end
-	local stamp, usuallyOn = clock(), W.DriverUsuallyOn
-	-- (with no channel, a Helper driver this client knows to be on at this hour goes before the other drivers it has seen)
-	local cold = noChannel()
 	local function tier(e)
 		if e.fav then return 1 end
 		if e.club then return 2 end
@@ -728,10 +717,10 @@ function W.WhisperRound(scope, force, opening)
 		if e.contact then return 5 end
 		if isPureHelper(e) then return 6 end
 		if isPureSeed(e) then return 7 end
-		if cold and e.helper and usuallyOn and usuallyOn(e.key, stamp) then return 2.9 end
 		return 3
 	end
 	if W.RINGS_ON then tier = W.Mod("Net.RingRider").tier(tier, t) end -- rings
+	local stamp, usuallyOn = clock(), W.DriverUsuallyOn
 	table.sort(list, function(a, b)
 		local ta, tb = tier(a), tier(b)
 		if ta ~= tb then return ta < tb end

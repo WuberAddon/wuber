@@ -517,6 +517,7 @@ local fb = {
 	replyPending = {},  -- key -> true while our staggered answer to them waits (driver)
 	booked = {},        -- key -> when they asked us for a ride or it ended paid (driver)
 	bounced = {},       -- key -> { n, at, till }: "No player named" answers to our whispers in a row (any sign she is on ends the row: backOnline)
+	gone = {},         -- key -> true: a Wuber Helper name that bounced, off the Helper's list until she is heard again
 }
 W.fallback = fb -- read by the tests and /wuber status
 
@@ -532,6 +533,7 @@ end
 -- She is on again (a message, a whisper or a public line from her): end the hold-back of a bounced name, the flag and the
 -- row together, and take her as a name again if the bounce had set her aside. The one place that clears either.
 local function backOnline(key)
+	if key then fb.gone[key] = nil end -- (heard again: back on the Helper's list, also after the hold-back lapsed)
 	if not (key and (fb.offlineUntil[key] or fb.bounced[key])) then return end
 	fb.wasOff[key] = fb.offlineUntil[key] or fb.wasOff[key] -- (a message lost to that bounce stays lost: Net.Raincheck)
 	fb.offlineUntil[key], fb.bounced[key] = nil, nil
