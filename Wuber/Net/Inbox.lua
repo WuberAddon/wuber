@@ -6,7 +6,7 @@
 -- Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery
 -- Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's
 --   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names;
---   notice: a kick, a ban or a mute of this character, or a password set on a name she is in, is a lock)
+--   notice: a kick or a ban of this character, or a password set on a name she is in, is a lock)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
 --   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On ZONE_CHANGED_NEW_AREA, On (loop over several events), login; fires COMMUNITY, DRIVERS
 -- Standalone: no
@@ -240,7 +240,8 @@ end
 W.On("CHAT_MSG_CHANNEL_NOTICE_USER", function(kind, target, _, chanString, who, _, _, _, chanBase)
 	if not (isOurChannel(chanString) or isOurChannel(chanBase)) then return end
 	keepNotice(kind)
-	-- (Net.Channels, B8 v3) a kick, a ban or a mute that names this character is a lock: the name is skipped 30 minutes
+	-- (Net.Channels, B8 v3) a kick or a ban that names this character is a lock: the name is skipped 30 minutes (in game
+	-- 13 Dec 2026 the victim is never told: only the owner sees these; the missing echo is her only sign)
 	if W.CHANNEL_CYCLE_ON then
 		W.Mod("Net.Channels").notice(str(kind), (str(chanBase) and chanBase ~= "") and chanBase or chanString, true, str(target),
 			str(who))
@@ -259,10 +260,8 @@ end)
 W.On("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, chanString, _, _, _, _, chanBase)
 	if isOurChannel(chanString) or isOurChannel(chanBase) then
 		keepNotice(kind)
-		-- (Net.Channels, B8 v3) a mute told to this client is a lock (a password and a ban go through Net.Base below)
-		if W.CHANNEL_CYCLE_ON and str(kind) == "MUTED" then
-			W.Mod("Net.Channels").notice("MUTED", (str(chanBase) and chanBase ~= "") and chanBase or chanString)
-		end
+		-- (a mute: this client has no ChannelMute, in game 13 Dec 2026; no mute notice is read. A password and a ban go
+		-- through Net.Base below.)
 		if str(kind) == "WRONG_PASSWORD" then -- (the name it is about: the walk may be testing one beside W.CHANNEL)
 			BaseMod.channelPassword(true, ((str(chanBase) and chanBase ~= "") and chanBase or chanString))
 		end

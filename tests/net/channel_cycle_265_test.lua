@@ -1319,19 +1319,21 @@ test("channel cycle 265 B8 v3: LIVE silent but joinable (an owner muted her, no 
 	end
 end)
 
-test("channel cycle 265 B8 v3 seam: a name that dies mid-shift while joined is told from a mute: refused at the last look = dead; a mute with its notice and refused sends after it = a lock, nothing dead", function()
-	-- a mute the game tells (MUTED), and every send of hers there answered 7 after it
+test("channel cycle 265 B8 v3 seam: a name that dies mid-shift while joined is told from a mute: refused at the last look = dead; a MUTED notice is no lock (no ChannelMute in this client), refused sends after it move her, nothing dead", function()
+	-- (in game 13 Dec 2026: this client has no ChannelMute, so no mute notice is read) a MUTED notice is no lock; every
+	-- send of hers there answered 7 after it: the walk's own signs take her to the next name, nothing dead
 	local w = cycWorld(3)
 	local d = openDriver(w, ANITA)
 	w:advance(60)
 	local first = d.W.CHANNEL
 	w:muteChannel(first, d, true, { notice = true, result = 7 })
-	ok(until_(w, 60, function() return on(d, 2) end) ~= nil, "a told mute: on the next name at once")
-	eq(chan(d).skipped(first), true, "the muted name is skipped (a lock)")
+	w:advance(1)
+	eq(chan(d).skipped(first), false, "a MUTED notice alone: no lock")
+	ok(until_(w, DIES, function() return on(d, 2) end) ~= nil, "refused sends: on the next name" .. why(d))
 	w:advance(DIES)
 	eq(deadCount(d), 0, "nothing dead")
 	eq(chan(d).status().kills24, 0, "no strike")
-	ok(chan(d).status().locks >= 1, "a lock counted")
+	eq(chan(d).status().locks, 0, "no lock counted from a mute")
 	T.clean(w)
 	-- the same name switched off by the game mid-shift while it stays in her list (GetChannelName > 0, no echo): dead
 	local w2 = cycWorld(3)
@@ -1535,5 +1537,183 @@ test("channel cycle 265 B15 v4: the netreport's counters exist and count; no nam
 	ok(type(st.deadOldestDays) == "number", "the age of the oldest dead name in days")
 	local line = chan(d).statusLine()
 	ok(not line:find(ANITA, 1, true), "no player's name in the line")
+	T.clean(w)
+end)
+
+-- (moderation facts, in game 13 Dec 2026: two accounts, three Auto check runs) What the game tells a player who is kicked,
+-- banned or locked out of a name of ours: 1. a kick and a ban give the victim NO notice and no event; GetChannelName keeps
+-- the id; sends are taken and never echo; leave and join can do nothing for minutes. 2. a password: CHANNEL_PASSWORD_REQUEST
+-- and WRONG_PASSWORD on the joiner, StaticPopup "CHAT_CHANNEL_PASSWORD" hidden at once. 3. CHK.DEAD_ON off. 4. no ChannelMute.
+local function slots(c) return c.W.Mod("Net.ChannelSlots") end
+
+-- A kick or a ban as the victim's client saw it in game (13 Dec 2026): no event at all; her entry stays in the list
+-- (GetChannelList, GetChannelName keep it); her sends are taken (0) and never arrive or echo; her leaves (and joins)
+-- of it do nothing for secs (math.huge: the whole test). retryKeeps: each leave tried meanwhile starts the secs again.
+-- Returns the times of her leave calls of that name.
+local function stuckKick(w, c, name, secs, retryKeeps)
+	local entry
+	for _, ch in ipairs(c.player.channels) do if ch.name:lower() == name:lower() then entry = ch end end
+	assert(entry, "she is in " .. name)
+	entry.deaf = true
+	local until0 = w.time + secs
+	local sch = w.channels[name:lower()]
+	if sch then sch.members[c] = nil end
+	local leaves = {}
+	local real = w.leaveChannel
+	function w.leaveChannel(self, client, cname)
+		if client == c and type(cname) == "string" and cname:lower() == name:lower() and inList(c, name) then
+			leaves[#leaves + 1] = self.time
+			if self.time < until0 then
+				if retryKeeps then until0 = self.time + secs end
+				return -- (nothing: no YOU_LEFT, the id stays)
+			end
+		end
+		return real(self, client, cname)
+	end
+	return leaves
+end
+
+local function countFrom(list, t0, t1)
+	local n = 0
+	for _, at in ipairs(list) do if at >= t0 and (not t1 or at < t1) then n = n + 1 end end
+	return n
+end
+
+test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kick or ban tells the victim nothing: her missing echo alone moves her to NEXT, the stuck name is left at most twice in its skip time, never counted live, and keeps its slot", function()
+	for seed = 1, 2 do
+		local w = cycWorld(seed)
+		local d = openDriver(w, ANITA)
+		w:advance(60)
+		local first = d.W.CHANNEL
+		local firstPlace = chan(d).indexOf(first)
+		local kickAt = w.time
+		local leaves = stuckKick(w, d, first, math.huge)
+		local signAt, onNextAt, placeSaid, three = nil, nil, false, false
+		local took = until_(w, 400, function()
+			if not signAt and chan(d).status().doubts >= 1 then signAt = w.time end
+			if signAt and not onNextAt and on(d, 2) then onNextAt = w.time end
+			-- (after her sign: her D's place and her table's header never name the stuck name)
+			if signAt and (slots(d).place() == firstPlace or d.W.ChannelPlaceFlag() == tostring(firstPlace)) then placeSaid = true end
+			if ourJoined(d) > 2 then three = true end
+			return chan(d).skipped(first)
+		end)
+		ok(signAt ~= nil and signAt - kickAt <= 75, "seed " .. seed .. ": the missing echo is a sign within 75 s of the kick (" .. tostring(signAt and signAt - kickAt) .. " s)")
+		ok(onNextAt ~= nil and onNextAt - signAt <= 10, "seed " .. seed .. ": speaking on NEXT within 10 s of the sign (" .. tostring(onNextAt and onNextAt - signAt) .. " s)")
+		ok(took ~= nil, "seed " .. seed .. ": the stuck name is skipped (" .. tostring(took) .. " s)")
+		ok(not placeSaid, "seed " .. seed .. ": after the sign she never names the stuck name as her place")
+		local skipAt = w.time
+		local joins = 0
+		local realJoin = w.joinChannel
+		function w.joinChannel(self, client, cname)
+			if client == d and type(cname) == "string" and cname:lower() == first:lower() then joins = joins + 1 end
+			return realJoin(self, client, cname)
+		end
+		local skipLeft = chan(d).skipLeft(first)
+		ok(skipLeft >= 1700, "seed " .. seed .. ": skipped for its 30 minutes (" .. skipLeft .. " s)")
+		local live = false
+		until_(w, skipLeft - 5, function()
+			if ourJoined(d) > 2 then three = true end
+			local st = chan(d).status()
+			if (st.live or ""):lower() == first:lower() or (chan(d).current() or ""):lower() == first:lower() then live = true end
+			for _, p in ipairs((slots(d).plan())) do if p.name:lower() == first:lower() then live = true end end
+			return false
+		end)
+		eq(countFrom(leaves, skipAt) <= 2, true, "seed " .. seed .. ": left at most twice in its skip time (" .. countFrom(leaves, skipAt) .. " leaves; " .. #leaves .. " since the kick)")
+		eq(joins, 0, "seed " .. seed .. ": never joined in its skip time")
+		ok(not live, "seed " .. seed .. ": never her LIVE, her current name or a name of her plan while skipped")
+		ok(inList(d, first), "seed " .. seed .. ": still listed by the client (the game never let her out)")
+		ok(not three, "seed " .. seed .. ": it keeps its slot: never a third name of ours beside it")
+		eq(on(d, 2), true, "seed " .. seed .. ": still speaking on name 2")
+		eq(#chan(d).status().dead, 0, "seed " .. seed .. ": nothing dead")
+		T.clean(w)
+	end
+end)
+
+test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kicked name the game lets go of later is left by the one retry; its slot is free only once it is out of the list", function()
+	local w = cycWorld(4)
+	local d = openDriver(w, ANITA)
+	w:advance(60)
+	local first = d.W.CHANNEL
+	-- (stuck 320 s from the kick: through the whole doubt and its leaves; the one retry, CHK.STUCK_RETRY s after the last
+	-- leave, comes after it. A kick that lets go sooner ends the doubt by itself: her rejoin at the last look echoes.)
+	local leaves = stuckKick(w, d, first, 320)
+	ok(until_(w, 400, function() return chan(d).skipped(first) end) ~= nil, "skipped")
+	ok(inList(d, first), "still listed after the leaves of the doubt")
+	eq(ourJoined(d), 2, "two names of ours: the stuck one holds its slot")
+	local skipAt = w.time
+	local out = until_(w, 600, function() return not inList(d, first) end)
+	ok(out ~= nil, "out of the list by the one retry (" .. tostring(out) .. " s after the skip; " .. #leaves .. " leaves)")
+	ok(countFrom(leaves, skipAt) <= 2, "at most two leaves in the skip time (" .. countFrom(leaves, skipAt) .. ")")
+	ok(until_(w, 120, function() return ourJoined(d) == 2 and inList(d, chan(d).Name(3)) end) ~= nil, "then her NEXT takes the freed slot")
+	eq(on(d, 2), true, "speaking on name 2")
+	T.clean(w)
+end)
+
+test("channel cycle 265 moderation facts (in game 13 Dec) 2: a password is CHANNEL_PASSWORD_REQUEST and WRONG_PASSWORD on the joiner: a lock on the 30 min / 2 h / 8 h ladder, never dead; the dialog CHAT_CHANNEL_PASSWORD is hidden only for a name of her own walk", function()
+	local w = cycWorld(1)
+	local d = openDriver(w, ANITA)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 20)
+	eq(chan(d).CHK.PASSWORD.event, "CHANNEL_PASSWORD_REQUEST", "the event measured in game")
+	eq(chan(d).CHK.PASSWORD.dialog, "CHAT_CHANNEL_PASSWORD", "the dialog measured in game")
+	eq(chan(d).CHK.LOCK_NOTICES.notice.WRONG_PASSWORD, "password", "WRONG_PASSWORD is a lock")
+	local n2 = chan(d).Name(2)
+	-- a Wuber-like name of the other faction's walk is not one of hers: its dialog stays
+	local f = d.W.Faction and d.W.Faction() or "Horde"
+	local otherWalk = chan(d).Name(3, (f == "Alliance" or f == "A") and "H" or "A")
+	ok(chan(d).indexOf(otherWalk) == nil, "the other faction's name is not in her walk")
+	for _, c in ipairs({ d, r }) do
+		for _, other in ipairs({ "MyGuildChat", otherWalk }) do
+			c.env.StaticPopup_Show("CHAT_CHANNEL_PASSWORD", nil, nil, other)
+			c:fire("CHANNEL_PASSWORD_REQUEST", other)
+			w:advance(0.2)
+			ok(c.popups["CHAT_CHANNEL_PASSWORD"] ~= nil, c.player.name .. ": the dialog of " .. other .. " stays")
+			c.popups["CHAT_CHANNEL_PASSWORD"] = nil
+		end
+		c.env.StaticPopup_Show("CHAT_CHANNEL_PASSWORD", nil, nil, n2)
+		c:fire("CHANNEL_PASSWORD_REQUEST", n2)
+		c:fire("CHAT_MSG_CHANNEL_NOTICE", "WRONG_PASSWORD", "", "", n2, "", "", 0, 0, n2)
+		w:advance(0.2)
+		eq(c.popups["CHAT_CHANNEL_PASSWORD"], nil, c.player.name .. ": ours is hidden at once")
+	end
+	eq(chan(d).skipped(n2), true, "a lock for the driver")
+	ok(chan(d).skipLeft(n2) > 1700 and chan(d).skipLeft(n2) <= 1800, "30 minutes first")
+	eq(#chan(d).status().dead, 0, "never dead")
+	eq(chan(r).lockWait(n2), 1800, "the rider's ladder: 30 minutes")
+	eq(chan(r).lockWait(n2), 7200, "then 2 h")
+	eq(chan(r).lockWait(n2), 28800, "then 8 h")
+	T.clean(w)
+end)
+
+test("channel cycle 265 moderation facts (in game 13 Dec) 3: no notice names a ban or a kick for the victim: CHK.DEAD_ON is off and a name refused at the last look is skipped, never written dead", function()
+	local w = cycWorld(2)
+	local d = openDriver(w, ANITA)
+	eq(chan(d).CHK.DEAD_ON, false, "dead names are switched off")
+	w:advance(60)
+	local first = d.W.CHANNEL
+	w:disableChannel(first)
+	ok(until_(w, 400, function() return chan(d).skipped(first) end) ~= nil, "the refused name is skipped")
+	w:advance(60)
+	eq(#chan(d).status().dead, 0, "nothing written dead")
+	eq(next(chan(d).state().dead), nil, "the saved table has no dead name")
+	eq(chan(d).status().kills24, 0, "no strike")
+	T.clean(w)
+end)
+
+test("channel cycle 265 moderation facts (in game 13 Dec) 4: no ChannelMute in this client: a MUTED notice or a mute naming her is no lock", function()
+	local w = cycWorld(1)
+	local d = openDriver(w, ANITA)
+	w:advance(60)
+	local first = d.W.CHANNEL
+	local C = chan(d)
+	eq(C.CHK.LOCK_NOTICES.notice.MUTED, nil, "no MUTED kind")
+	eq(C.CHK.LOCK_NOTICES.user.PLAYER_MUTED, nil, "no PLAYER_MUTED kind")
+	eq(C.CHK.LOCK_NOTICES.user.SET_MUTE, nil, "no SET_MUTE kind")
+	d:fire("CHAT_MSG_CHANNEL_NOTICE", "MUTED", "", "", first, "", "", 0, 0, first)
+	d:fire("CHAT_MSG_CHANNEL_NOTICE_USER", "PLAYER_MUTED", ANITA, "", first, "Owner", "", "", 0, 0, first)
+	w:advance(2)
+	eq(C.skipped(first), false, "not skipped")
+	eq(C.status().locks, 0, "no lock")
+	eq(d.W.CHANNEL, first, "still on her name")
 	T.clean(w)
 end)
