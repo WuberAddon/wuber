@@ -84,6 +84,13 @@ local function removeIncoming(r, done)
 		if other == r then
 			table.remove(W.incoming, i)
 			if done then remember(r.id, r.buyerKey) end
+			-- 2.6.5: an accepted ride that goes without ending paid/done (cancelled, declined, timed out) ends its booking like
+			-- one that ended: the rider's next question is answered (Net.Beacons askerBooked), not ignored for 10 minutes
+			local bk = r.buyerKey
+			if not done and r.state == "accepted" and type(bk) == "string" and fb.booked[bk] then
+				fb.ended = fb.ended or {}
+				fb.ended[bk] = fb.booked[bk]
+			end
 			return true
 		end
 	end

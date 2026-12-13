@@ -440,15 +440,12 @@ function W.CheckArrival()
 	arrive(r)
 end
 
--- (review 2.2 #14) Booked: the other drivers we whispered a Q in the last 5.5 min hear B, so
--- they stop pushing us their D. One tiny whisper each, once.
-local function tellBooked(except)
-	local t = now()
-	for k, addr in pairs(fb.qAddr) do
-		local at = fb.qAt[k]
-		fb.qAddr[k] = nil
-		if k ~= except and at and t - at <= NETK.RIDER_KEEP then W.SendTo(addr, "B") end
-	end
+-- (review 2.2 #14) Booked: the other drivers we whispered a Q in the last 5.5 min used to hear B, so they stopped pushing
+-- us their D. 2.6.5: no B any more. A 2.6.5 driver pushes nothing, and a released driver (2.6.4 and older) that hears B
+-- answers none of our questions for 10 minutes, also after this ride ends or is cancelled (the pre-mortem's booked
+-- silence). The addresses are still dropped, as before.
+local function tellBooked()
+	for k in pairs(fb.qAddr) do fb.qAddr[k] = nil end
 end
 
 -- When the ride's driver was last heard: a ride message (A, S, P: r.heardAt), the driver's
@@ -498,7 +495,7 @@ local function heardAccept(addr, key, f)
 	r.eta = netInt(f[3], 0, 3600, 0)
 	r.etaAt = now() + r.eta
 	r.heardAt = now()
-	if not r.acceptedAt then tellBooked(key) end
+	if not r.acceptedAt then tellBooked() end
 	r.acceptedAt = r.acceptedAt or now()
 	if booking.active and r.id == booking.rideId then bookingAccept() end
 	if not advance(r, "accepted") then fireRide(r) end
