@@ -129,7 +129,6 @@ local K = {
 	UNKNOWN_FRESH = 3600,          -- ... this many seconds and not heard yet is asked every this many (K.UNKNOWN_STEP) seconds ...
 	UNKNOWN_AFTER = 10,            -- ... (an older driver no table names is found this way; none left: nothing sent)
 	CONFIRM_STEP = 6,              -- turns: ... and a name another player named to me (to confirm) every this many seconds
-	UNKNOWN_ROUND = 120,           -- turns: a name of unknown version the rounds asked and that stayed silent waits this long
 }
 Mod.K = K
 
@@ -1954,11 +1953,12 @@ end
 -- round: the round's own list (see amOpenIn); without it "am I an open driver?" is asked every time, as before.
 function Mod.skip(e, scope, force, round)
 	local function amOpen() return amOpenIn(round) end
-	-- (2.6.5) with turns running and the window open, the turn is the one asker: the rounds (the window's opening round, the
-	-- minute rounds, the confirm rounds) ask only drivers of an older version, each at most once per K.OLD_GAP; the names of
-	-- my saved list and names to confirm wait for the turn (askUnknown), unless an older driver is about: then the rounds ask
-	-- every name not known to be updated, on the same K.OLD_GAP. A rider who knows nobody (no driver heard, no saved name to
-	-- ask) has the rounds as before.
+	-- (2.6.5) with turns running and the window open, a driver the turns cover (heard first-hand at this version, or a row
+	-- from a table) is never asked by the rounds. A driver of an older version is asked on the old schedule, at most once per
+	-- K.OLD_GAP. A name passed on in a K is asked at once, as before. Any other name (my saved list, a version not known) waits
+	-- for the turn (askUnknown), except in the round as the window opens and while an older driver is about: then the rounds
+	-- ask it too, at most once per K.OLD_GAP (older drivers answer no table). A rider who knows nobody (no driver heard, no
+	-- saved name to ask) has the rounds as before.
 	if not force and Mod.listsOn() and turnOn() and (uiShown() or S.openRoundAt == base().now()) and not amOpen() and (turnActive(now()) or #openCandidates(now(), true) > 0) then
 		if not oldDriver(e.key) then
 			-- (older drivers are about: a name of unknown version may be one, and no table names her: the round asks her too)
@@ -1969,9 +1969,6 @@ function Mod.skip(e, scope, force, round)
 			if known then return true end
 			if scope == "confirm" then return false end -- (a name passed on in a K: asked at once, as before; no table has her)
 			if next(L.old) == nil and not opening then return true end
-			-- (asked before and silent: not driving now; such a name waits K.UNKNOWN_ROUND)
-			local t, at = now(), L.oldAsked[e.key]
-			if at and t - at < K.UNKNOWN_ROUND and not W.drivers[e.key] then return true end
 		end
 		local t, at = now(), L.oldAsked[e.key]
 		if at and t - at < K.OLD_GAP then return true end
