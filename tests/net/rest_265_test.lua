@@ -105,3 +105,128 @@ test("rest 2.6.5 T3: a rider whose ride is accepted sends no 'B' to the other dr
 	eq(W.fallback.qAddr[W.Key(BOB)], nil, "her address is dropped as before")
 	T.clean(w)
 end)
+
+-- The pre-mortem's cold start, scene A: no channel, a brand-new rider on the founders' ruleset, the founders and the first
+-- 8 starter names offline, three open drivers among the starter names 9 to 30, nobody else to ask.
+-- the shipped EU-PvE starter list (tests start with none: tests/harness.lua)
+local STARTERS = { "Summgolf Four", "Kane Blackdeath", "Craito Go", "Doc Porter", "Apotheker Deadhawk", "Rippsaw Lock", "Nakitu Mijasi",
+	"Lunter Hugin", "Kage Oniyama", "Bungus Enjoyer", "Luna Soulshatter", "Twinkdeath Moansoul", "Morpheus Thul", "Zulmarx Manifesto",
+	"Slovved Warlock", "Tyrine Arlesia", "Nestum Noir", "Drazhul Iceskull", "Assi Osborn", "Nekrissa Morthera", "Granz Bert",
+	"Enzo Pirelli", "Winston Gravecourt", "Kyscha Velkrath", "Zeus Keinplan", "Lootwig Mcgreed", "Mikesch Schwarzmaler",
+	"Barrie Cinque", "Lynara Pinias", "Vexia Forg" }
+local function starters(c)
+	local list = { unpack(c.W.SEED_FOUNDERS) }
+	for _, n in ipairs(STARTERS) do list[#list + 1] = n end
+	c.W.SEEDS[c.W.FOUNDER_RULESET] = list
+end
+local LATE_SEEDS = { "Kage Oniyama", "Luna Soulshatter", "Barrie Cinque" } -- starter names 9, 11 and 28
+local function coldWorld(riderName)
+	local w = T.newWorld({ seed = SEED, realm = H.FOUNDER_REALM })
+	local ds = {}
+	for i, n in ipairs(LATE_SEEDS) do
+		ds[i] = T.driver(w, n)
+		w:splitChannel(ds[i], "d" .. i)
+	end
+	local r = T.rider(w, riderName or TESTCHAR)
+	starters(r)
+	w:splitChannel(r, "fresh")
+	T.settle(w)
+	for _, d in ipairs(ds) do T.goOnline(d) end
+	w:advance(30)
+	return w, r
+end
+
+local function listed(r)
+	local n = 0
+	for _, name in ipairs(LATE_SEEDS) do
+		if r.W.drivers[r.W.Key(name)] then n = n + 1 end
+	end
+	return n
+end
+
+local function questionsFrom(w, from, since)
+	local n = 0
+	for i = (since or 0) + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == from and e.prefix == "WUBER" and e.chatType == "WHISPER" and (e.text:find("^Q~") or e.text:find("^Q$")) then n = n + 1 end
+	end
+	return n
+end
+
+test("rest 2.6.5 T2: a new rider whose first 8 starter names are offline still finds the open ones further down the list", function()
+	local w, r = coldWorld()
+	ok(r.W.Ruleset() == r.W.FOUNDER_RULESET, "on the founders' ruleset")
+	local mark = #w.addonLog
+	r.W.UI.Show("home")
+	local first
+	for s = 1, 180 do
+		w:advance(1)
+		if not first and listed(r) > 0 then first = s end
+		if s == 60 then
+			local cap = r.W.Mod("Net.Base").NETK.Q_CAP
+			ok(questionsFrom(w, TESTCHAR, mark) <= cap, "no more questions in the first minute than the polite cap, got " .. questionsFrom(w, TESTCHAR, mark))
+		end
+	end
+	ok(first and first <= 60, "a first driver within 60 s (got " .. tostring(first) .. ")")
+	T.clean(w)
+end)
+
+test("rest 2.6.5 T2: two new riders keep different starter names (spread over the whole list)", function()
+	local w = T.newWorld({ seed = SEED, realm = H.FOUNDER_REALM })
+	local a = T.rider(w, TESTCHAR)
+	local b = T.rider(w, "Ana Smith")
+	starters(a)
+	starters(b)
+	T.settle(w)
+	local function seeds(c)
+		local out = {}
+		for _, e in ipairs(c.W.KnownDrivers()) do
+			if e.seed and not e.founder then out[#out + 1] = e.key end
+		end
+		return out
+	end
+	local sa, sb = seeds(a), seeds(b)
+	eq(#sa, 8, "eight starter names kept")
+	eq(#sb, 8, "eight for the other rider too")
+	ok(table.concat(sa, ",") ~= table.concat(sb, ","), "not the same eight")
+	T.clean(w)
+end)
+
+test("rest 2.6.5 T2: a starter name that bounced gives its place to the next one", function()
+	local w = T.newWorld({ seed = SEED, realm = H.FOUNDER_REALM })
+	local r = T.rider(w, TESTCHAR)
+	starters(r)
+	T.settle(w)
+	local W = r.W
+	local function seeds()
+		local out = {}
+		for _, e in ipairs(W.KnownDrivers()) do
+			if e.seed and not e.founder then out[#out + 1] = e.key end
+		end
+		return out
+	end
+	local before = seeds()
+	local gone = before[1]
+	W.fallback.offlineUntil[gone] = W.Mod("Net.Base").now() + 300
+	local after = seeds()
+	eq(#after, 8, "still eight")
+	for _, k in ipairs(after) do ok(k ~= gone, "the bounced name is not kept") end
+	T.clean(w)
+end)
+
+test("rest 2.6.5 T2: a server the code cannot name still gets a starter list (no founders)", function()
+	local w = T.newWorld({ seed = SEED })
+	local r = T.rider(w, TESTCHAR)
+	starters(r)
+	T.settle(w)
+	local W = r.W
+	eq(W.Ruleset(), nil, "the ruleset is unknown")
+	local n, founders = 0, 0
+	for _, e in ipairs(W.KnownDrivers()) do
+		if e.seed then n = n + 1 end
+		if W.CREATOR[e.key] then founders = founders + 1 end
+	end
+	eq(n, 8, "eight starter names to ask")
+	eq(founders, 0, "never the founders off their ruleset")
+	T.clean(w)
+end)

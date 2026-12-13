@@ -24,8 +24,9 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | A saved driver last heard more than this many seconds ago (not a favourite, not last seen at a watched place, not one who is usually on at this hour) is not asked by the rounds of a closed window, and is left alone after her first "No player named" as long as after a second one: 1800 s, then 3600 s. | `NETK.SEEN_STALE` | 86400 | `Wuber/Net/Base.lua` |
 | A driver heard only by whisper is asked one Q this many seconds before her row would lapse (inside the cap below), if the window is open, she is a favourite or at a watched place, or this is a founder's client. | `NETK.KEEP_ASK` | 90 | `Wuber/Net/Discovery.lua` |
 | At most this many known drivers are asked (when the Wuber Helper list is loaded, its drivers join the pool 40 at a time, newest first, and any that answered or backed off make room for the next). | `NETK.KNOWN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
-| At most this many starter-list seeds are kept in KnownDrivers. | `NETK.SEEDS_KNOWN` | 8 | `Wuber/Net/Discovery.lua` |
-| At most this many starter-list seeds are asked in one whisper round. | `NETK.SEEDS_PER_ROUND` | 2 | `Wuber/Net/Discovery.lua` |
+| At most this many starter-list seeds are kept in KnownDrivers (each client starts at its own place in the list; a seed that bounced, or did not answer for `NETK.SEED_SILENT`, goes to the back). | `NETK.SEEDS_KNOWN` | 8 | `Wuber/Net/Discovery.lua` |
+| At most this many starter-list seeds are asked in one whisper round (twice this while the rider lists no driver at all; the round's cap `NETK.Q_CAP` still holds). | `NETK.SEEDS_PER_ROUND` | 2 | `Wuber/Net/Discovery.lua` |
+| A starter name that did not answer our question goes to the back of the kept seeds for this many seconds. | `NETK.SEED_SILENT` | 1800 | `Wuber/Net/Discovery.lua` |
 | At most this many unconfirmed names are asked to confirm. | `NETK.UNCONFIRMED_MAX` | 60 | `Wuber/Net/Discovery.lua` |
 | ... on a founder's client (the hub), this many. | `NETK.UNCONFIRMED_FOUNDER` | 150 | `Wuber/Net/Discovery.lua` |
 | An unconfirmed name gets at most this many Qs before it is dropped. | `NETK.UNCONFIRMED_TRIES` | 2 | `Wuber/Net/Discovery.lua` |

@@ -3,7 +3,7 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST,
---   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX}
+--   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,SEED_SILENT,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX}
 -- Internals: capLeft, directoryGone, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper,
 --   held / newsFor (the names a peer holds already, from our Ks to her and hers to us: a K with nothing else is not sent; sets
 --   Net.Transport.namesLeft)
@@ -198,6 +198,43 @@ end
 
 local function isPureSeed(e)
 	return e.seed and not e.founder and not e.fav and not e.club and not e.seen and not e.trip and not e.helper
+end
+
+-- 2.6.5 (the pre-mortem's cold start): the starter names of every ruleset, for a client whose ruleset is unknown
+local function unknownServerSeeds()
+	local out, seen = {}, {}
+	local names = {}
+	for rs in pairs(W.SEEDS or {}) do names[#names + 1] = rs end
+	table.sort(names)
+	for _, rs in ipairs(names) do
+		for _, n in ipairs(W.SeedList(rs)) do
+			local k = W.Key(n)
+			if k and not seen[k] then
+				seen[k] = true
+				out[#out + 1] = n
+			end
+		end
+	end
+	return out
+end
+
+-- 2.6.5 (the pre-mortem's cold start): which starter names a client keeps among its NETK.SEEDS_KNOWN. Before, every client kept
+-- the same first 8 of the list, so with those 8 offline nobody ever asked the other 22. Now the list starts at a place of
+-- this client's own (from its name), and a name that bounced or stayed silent to our last question (in the last 30 minutes)
+-- goes to the back, so the next one takes its place. A lower number = kept first.
+NETK.SEED_SILENT = 1800 -- a starter name that did not answer our question goes to the back for this long
+local function seedSpot(e, n, off, t)
+	local i = ((e.seedOrder or 1) - 1 + off) % math.max(1, n)
+	if BaseMod.away(e.key, t) then return i + 2000 end
+	local q, a = fb.qAt[e.key], fb.answeredAt[e.key]
+	if q and t - q > 20 and t - q < NETK.SEED_SILENT and not (a and a >= q) then return i + 1000 end
+	return i
+end
+
+local function clientOffset(n)
+	local s, me = 0, tostring(myKey() or "")
+	for i = 1, #me do s = (s * 31 + me:byte(i)) % 1000003 end
+	return s % math.max(1, n)
 end
 
 local function isPureHelper(e)
@@ -396,8 +433,12 @@ function W.KnownDrivers()
 		if not e.name then e.name = goodName(name) end
 		if not e.addr then e.addr = address(addr) end
 	end
-	-- the seeds of our ruleset (W.SEEDS; the founders first on theirs); none when unknown
-	for i, sname in ipairs(W.SeedList()) do
+	-- the seeds of our ruleset (W.SEEDS; the founders first on theirs). 2.6.5: a server the code cannot name (no realm name,
+	-- a server number not in W.FOUNDER_SERVERS) gets every ruleset's starter names, the founders left out (entry() drops them
+	-- off their ruleset), so a newcomer there has someone to ask: before, she had nobody until a public advert
+	local seedNames = W.SeedList()
+	if #seedNames == 0 and W.Ruleset() == nil then seedNames = unknownServerSeeds() end
+	for i, sname in ipairs(seedNames) do
 		local e = entry(sname, true)
 		if e then
 			if W.CREATOR[e.key] then e.founder = true else e.seed = true end
@@ -481,6 +522,17 @@ function W.KnownDrivers()
 		end
 	end
 	local stamp, usuallyOn = clock(), W.DriverUsuallyOn
+	local seedN, seedT = #seedNames, now()
+	local seedOff = clientOffset(seedN)
+	local spotOf = {}
+	local function spot(e)
+		local s = spotOf[e]
+		if s == nil then
+			s = seedSpot(e, seedN, seedOff, seedT)
+			spotOf[e] = s
+		end
+		return s
+	end
 	-- The sort asks every comparison for a driver's rank, usual hours and last-heard time (hundreds of times for a full
 	-- list, and this list is built for every list of names a peer sends): each is worked out once a driver, when first asked.
 	local rankOf, onOf, seenOf = {}, {}, {}
@@ -520,7 +572,8 @@ function W.KnownDrivers()
 				local ha, hb = a.helperHeard or 0, b.helperHeard or 0
 				if ha ~= hb then return ha > hb end
 			else
-				return (a.seedOrder or 0) < (b.seedOrder or 0)
+				local pa, pb = spot(a), spot(b)
+				if pa ~= pb then return pa < pb end
 			end
 			return a.key < b.key
 		end
@@ -709,10 +762,12 @@ function W.WhisperRound(scope, force, opening)
 		maxQ = math.min(NETK.ROUND_MAX, math.max(0, left))
 	end
 	local picked, seedsPicked = {}, 0
+	-- 2.6.5 (the pre-mortem's cold start): while we list no driver at all, twice the starter names a round
+	local seedsMax = next(W.drivers) == nil and NETK.SEEDS_PER_ROUND * 2 or NETK.SEEDS_PER_ROUND
 	for _, e in ipairs(list) do
 		if #picked >= maxQ then break end
 		if isPureSeed(e) then
-			if seedsPicked < NETK.SEEDS_PER_ROUND then
+			if seedsPicked < seedsMax then
 				seedsPicked = seedsPicked + 1
 				picked[#picked + 1] = e
 			end
