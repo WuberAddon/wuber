@@ -1,24 +1,71 @@
 ## 2.6.5
 
-Restart: no (no new addon files were added; a `/reload` is enough).
+Restart: yes (new addon files were added; exit the game completely and start it again once).
 
-### Finding drivers & network
-- **Faster login discovery:** After you log in, Wuber finds drivers within seconds even when the game is slow to let it into its channel.
-- **Lighter driver lists on busy realms:** On busy realms drivers spend fewer whispers sharing the driver list (packed list messages hold up to twelve drivers instead of six, driver names are sent once, and status changes travel together as short codes). Drivers keep one shared network up to 64 open drivers (up from 40), and a rider looking at all places no longer drops an honest driver's list by mistake. Works beside older versions, which receive lists as before.
-- **Busy drivers answer riders sooner:** On a busy evening a driver's answers to riders go out ahead of background messages, Wuber quietly rejoins its hidden channel if it is lost during play, an open driver no longer drops off lists for a few minutes and comes back, and Wuber leaves players who have logged off alone for longer.
+2.6.5 is about finding drivers: faster and more reliably, even when chat channels fail. Riders reach drivers by hidden whispers when the channel is not there, busy drivers spend fewer messages, and there is a long list of fixes.
 
-### Drivers
-- **Tonight's goal:** Set a gold goal for tonight on your **Earnings** page, track your shift's fares on a thin bar on your Drive console, and see progress on the **Shift complete** card. Your goal stays on your own computer, and nothing is lost if you miss it.
-- **Ride coupons (summons):** Issue a ride coupon to any player (including someone who has not ridden with you yet) from the **Customers** page or a queue row's Options menu. Coupons stay local to your account for your Warlocks and are not sent to other players. When a coupon holder asks for a summon, Wuber waives the fare, shows a **Coupon available** badge and notice, and automatically marks the ride paid on arrival without asking for gold.
-- **Riders waiting when nobody is open:** Warlocks who are online and not driving see when two or more riders are waiting at places where no driver is open: a gold dot and up to five busiest places on the minimap button, a gold mark on the **Drive** tab, and an occasional quiet note with **Open up** (or **See how** if driving is not set up yet) and **Not now**. The note shows at most once in two hours and twice a day, stays quiet for seven days after two **Not now** clicks in a row, and can be switched off in **Settings** under **Driving**.
-- **Pinned wishes for full crews:** Warlocks who are online with their crew in the group and not driving get a quiet note when two or more riders pin a wish for the same place, with an **Open my shift** button (at most once per place an hour and three times an hour, and off when **Show what riders want** is turned off).
-- **Block or unblock from Customers:** Block or unblock a player directly from their record in the **Customers** list using the reason dialog, and see a **Blocked** tag on blocked customers.
-- **Blocked list search:** Filter the **Blocked** list by player name and see the most recently blocked players at the top of the list (entries without a date appear last in alphabetical order).
-- **Payment-ready sound:** A sound plays once per trade when a customer's gold reaches what is owed (or at least 10s when no balance is owed) and is ready to accept on the big button, following your Wuber sound settings.
-- **Copy unsure chat requests (`/wuber improve`):** While your shift is open and watching public chat, Wuber quietly keeps up to 200 public-chat lines it read as a possible summon request without inviting automatically, with player and character names replaced by `<name>` and nothing sent by Wuber. Type `/wuber improve` to open a copy window if you wish to share examples, or `/wuber improve clear` to empty the list.
-- **Early leavers & relayed invites:** Customers who left your group or declined an invitation before their summon within the last 30 minutes now appear as leads to invite manually when they ask again instead of triggering another automatic invite; rows on **Left before the summon** show each player's full character name including their surname; and automatic invites relayed from a crew clicker now offer **Oops, wrong invite** in the rider's Options menu and keep the original chat line when available.
-- **Six driver fixes:** Public-chat leads forwarded by your crew no longer queue the `"already in a group"` whisper; a clicker's `"heard by"` name stays visible on forwarded leads across row widths instead of dropping for a bare quote; that `"heard by"` name stays on the row after you invite them through payment; Shift-clicking a player on the **Clickers** tab opens the name copy box instead of sending an offer; portal requests can still be invited automatically when automatic replies are off; and public-chat questions about weapon or spell trainers are no longer read as summon leads.
+### Important
+- **Exit the game completely and start it again once.** This update adds new addon files, so a `/reload` is not enough.
 
-### Riders & window
-- **Tall window:** **Settings** > **Window** adds a **Window height** choice (**Normal** or **Tall**) so lists (drivers, customers, blocked, trips, messages, earnings, and settings) show more rows on taller screens, saved with your window size and held until combat ends.
-- **Pin a bounty alignment:** The **Pin a bounty** button in **More** now lines up with the buttons under it.
+### Finding drivers
+- **One driver's answer fills your list:** while the window is open, Wuber asks one open driver at a time for the drivers they know, so busy drivers get fewer questions.
+- **Drivers found soon after you log in:** even when the game is slow to let Wuber into its channel.
+- **Wuber Helper gives you a head start:** with no hidden channel, the drivers the Helper heard latest are asked first.
+- **A better cold start:** with no hidden channel and an empty list, Wuber asks further down its starter list, and new players no longer all ask the same few drivers first. <!-- if merged: #821 -->
+- **First driver on screen sooner:** when your list is empty, the first answer is drawn at once. <!-- if merged: #825 -->
+- **Lighter driver lists on busy realms:** one message carries up to twelve drivers instead of six, names are sent once, and changes travel together as short codes.
+- **Longer lists with fewer messages:** more drivers in different places fit into one message. <!-- if merged: #821 -->
+- **Room for more drivers:** drivers keep one shared network up to 64 open drivers (it was 40).
+- **Busy drivers answer sooner:** answers to riders go out ahead of background messages.
+- **Works beside older versions** of Wuber.
+
+### Chat channels
+- **Whispers carry on without the channel:** if the game will not let your character into Wuber's hidden channel, you can still find drivers and book rides. Wuber tries the channel again quietly later.
+- **Lost channel:** if Wuber loses its hidden channel while you play, it quietly joins it again.
+- **It moves on by itself:** if Wuber's hidden channel stops working for you, Wuber switches to another of its own channel names, and every half hour or so looks whether an earlier one works again. <!-- if merged: #822 -->
+- **No password box:** if someone puts a password on one of Wuber's hidden channels, the game's password box is closed and Wuber moves to another one. <!-- if merged: #822 -->
+- **Only while you use it:** you are in the hidden channel while the window is open or your shift is running, and for two minutes after. <!-- if merged: channel power PR (claude/265-channel-power) -->
+- **Quieter and steadier:** only drivers announce there, riders follow the channel their drivers use, and a lost "closed" message is sent once more. <!-- if merged: channel power PR (claude/265-channel-power) -->
+- **Your channels are left alone:** Wuber only uses free channel slots and never leaves a channel of yours. <!-- if merged: channel power PR (claude/265-channel-power) -->
+- **A tip when your channel slots run low:** a one-time note when fewer than three are free, and the free slots are shown in **Check my game**.
+
+### Fixes
+- With no hidden channel, your list could stay empty although drivers you had heard about were open.
+- The driver who had just driven you could be missing from your list for ten minutes or more.
+- With no hidden channel and several drivers open, some of them might never appear in your list.
+- A driver could ignore you for ten minutes after a cancelled, declined or timed-out ride. <!-- if merged: #821 -->
+- A driver could ignore you for ten minutes after you booked someone else. <!-- if merged: #821 -->
+- One lost answer could leave you with no driver listed for several minutes. <!-- if merged: #821 -->
+- A driver who had closed could show as open again when messages arrived out of order.
+- An old price or busy state could replace a newer one.
+- A driver could be missing from your list, or stay on it after leaving, when list updates arrived in the wrong order.
+- A driver who stayed open could drop off some lists for a few minutes and then come back.
+- Honest drivers could be dropped from your list by mistake when you looked at every place.
+- Names of drivers who had closed or logged off kept being passed around.
+- Wuber kept sending hidden whispers to players who had logged off, using up messages that riders were waiting for.
+- Busy drivers sent extra updates to riders who had asked earlier, and flight prices nobody had asked for, which slowed their answers.
+- A channel message held back by the game could delay every whisper waiting behind it. <!-- if merged: #821 -->
+- Wuber said "Network offline" or "Can't reach the Wuber network" when it could still find drivers and book rides.
+- On small game windows, Wuber's window, big button, driver console and alert banner took up too much of the screen and could overlap. They now size themselves to fit, unless you have chosen a size.
+- A busy driver's **Drive** tab and small driver bar took more of your computer's time than they needed to.
+- A player who had just left your group or declined before their summon was invited again automatically when they asked. They now wait for you to invite them.
+- **Left before the summon** did not show players' full character names.
+- An automatic invite passed on by a crew clicker had no **Oops, wrong invite** choice.
+- A lead forwarded by your crew could queue an "already in a group" whisper.
+- A clicker's "heard by" name could vanish from a forwarded lead on some row widths.
+- The "heard by" name was lost from the row after you invited the rider.
+- Shift-clicking a player on the **Clickers** tab sent an offer instead of opening the name copy box.
+- Portal requests were not invited automatically when automatic replies were off.
+- Public questions about weapon or spell trainers showed up as summon leads.
+- The **Pin a bounty** button in **More** did not line up with the buttons under it.
+
+### Smaller things
+- **Tonight's goal:** set a gold goal on **Earnings**, watch it on a thin bar on your Drive console, and see progress on the **Shift complete** card. It stays on your computer.
+- **Ride coupons:** give any player a free summon from **Customers** or a queue row's Options menu. Coupons stay on your account for your Warlocks, and the ride is marked paid on arrival.
+- **Riders waiting:** Warlocks who are online and not driving see when two or more riders wait where no driver is open, with a gold dot on the minimap button, a mark on the **Drive** tab and an occasional quiet note (switch it off in **Settings** under **Driving**).
+- **Wishes for full crews:** a quiet note with **Open my shift** when two or more riders pin a wish for the same place.
+- **Customers and Blocked:** block or unblock from a customer's record, see who is blocked, and search the **Blocked** list by name, newest first.
+- **Payment-ready sound** when a customer's gold is ready to accept on the big button.
+- **`/wuber improve`:** copy chat lines Wuber was unsure about, with player names removed, if you want to share examples. `/wuber improve clear` empties the list. Wuber sends nothing.
+- **`/wuber netreport`:** a counts-only report of how Wuber's messages went this session, with no player names, for you to copy. Wuber sends it nowhere.
+- **Tall window:** choose **Normal** or **Tall** under **Settings** > **Window** so lists show more rows.
