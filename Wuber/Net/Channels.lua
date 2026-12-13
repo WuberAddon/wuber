@@ -25,8 +25,8 @@
 --   outage (nothing dead or skipped, her channel D rests CHK.REST s doubling to CHK.REST_MAX; after it the control goes
 --   on from the name after the last one it tried). The control passed: the last look (never within CHK.LOAD_QUIET s of a
 --   loading screen): she leaves the name and joins it again, and one test D goes on the name she speaks on; the look is
---   judged when that D comes back: the rejoin did not take (room, no lock told): refused (skipped; dead with a strike
---   only while CHK.DEAD_ON is set); it took: one more D, an echo ends the doubt, none: silent (skipped). The look down:
+--   judged when that D comes back: the rejoin did not take (room, no lock told): refused: skipped; dead (a strike when
+--   alive for her) only when the game's own refusal notice came for that join and CHK.DEAD_ON is set; it took: one more D, an echo ends the doubt, none: silent (skipped). The look down:
 --   an open driver who speaks above the lowest name usable for her tests that name every CHK.LOOK_DOWN s in NEXT's slot,
 --   without leaving LIVE, and moves down only on her own echo there. One free
 --   slot: the tests first, then the control on the next name alone. Dead names (CHK.DEAD_ON) are saved per world with the
@@ -495,6 +495,7 @@ end
 -- time it is a sign ("out"); twice within CHK.OUT_TWICE s it is a lock.
 local function putOut(n)
 	local t = now()
+	if t - loadAt < CHK.LOAD_QUIET then return false end -- (a loading screen lost it: nobody put her out)
 	if outAt[n] and t - outAt[n] < CHK.OUT_TWICE then
 		outAt[n] = nil
 		return Mod.lock(n, "out")
@@ -762,7 +763,14 @@ end
 -- She leaves name n (lower case) as the name she speaks on (B8 v4): LIVE moves to the name her control echoed on, else
 -- to the next usable name; W.CHANNEL follows.
 local function moveOff(n)
-	if speak and lower(speak) == n then speak = nil end
+	if speak and lower(speak) == n then -- (the control's name, while a doubt runs: she speaks on the next usable name)
+		local to = Mod.nextAfter(n)
+		speak = (to and lower(to) ~= n and not doubt[lower(to)]) and to or nil
+		for _, dd in pairs(doubt) do
+			if type(dd.control) == "string" and lower(dd.control) == n then dd.control = speak or false end
+		end
+		if speak and live and lower(speak) == lower(live) then speak = nil end
+	end
 	if live and lower(live) == n then
 		local to = speak or Mod.nextAfter(n)
 		speak = nil
@@ -788,10 +796,13 @@ local function giveUp(d, kind)
 end
 local function silent(d) return giveUp(d, "silent") end
 
--- The last look's refusal (and the one-free-slot verdict's): dead only while CHK.DEAD_ON is set, else skipped.
-local function refusedName(d)
+-- The last look's refusal (and the one-free-slot verdict's). game: the game's own refusal notice came for that join
+-- (refusedAt, which only Net.Inbox's NOT_ALLOWED_IN_CHANNEL notice for the name sets; a refused send never counts):
+-- dead only then and only while CHK.DEAD_ON is set. Without the notice (the join merely did not take), or with
+-- CHK.DEAD_ON off: skipped (kind "refused"), never dead.
+local function refusedName(d, game)
 	stats.looksRefused = stats.looksRefused + 1
-	if CHK.DEAD_ON then return Mod.kill(d.name, d.why) end
+	if game and CHK.DEAD_ON then return Mod.kill(d.name, d.why) end
 	return giveUp(d, "refused")
 end
 
@@ -822,7 +833,8 @@ local function lastLook(d)
 				if lockedSince(n, d.firstAt) then return Mod.lock(d.name, "notice") end
 				if now() - limitLineAt < CHK.LIMIT_LINE + CHK.JOIN_GAP then return again() end -- (the limit, not the name)
 				if now() - loadAt < CHK.LOAD_QUIET then return again() end -- (a loading screen came meanwhile)
-				if not isJoined(d.name) or (refusedAt[n] or -1e9) >= t then return refusedName(d) end
+				local game = (refusedAt[n] or -1e9) >= t -- (the game's own refusal notice for this join)
+				if game or not isJoined(d.name) then return refusedName(d, game) end
 				stats.looksTook = stats.looksTook + 1
 				testName(d.name, function(ok, why)
 					if doubt[n] ~= d then return end
@@ -831,7 +843,7 @@ local function lastLook(d)
 						if why == "closed" then return cancelAll() end
 						return W.After(CHK.RETRIES[1], function() lastLook(d) end)
 					end
-					if why == "nojoin" then return refusedName(d) end
+					if why == "nojoin" then return refusedName(d, (refusedAt[n] or -1e9) >= t) end
 					silent(d)
 				end, t)
 			end
@@ -869,7 +881,7 @@ local function control(d)
 				if ok then
 					stats.controlsPassed = stats.controlsPassed + 1
 					d.control = nx
-					if d.lastRefused and not lockedSince(n, d.firstAt) then return refusedName(d) end
+					if d.lastRefused and not lockedSince(n, d.firstAt) then return refusedName(d, d.gameRefused) end
 					if lockedSince(n, d.firstAt) then return Mod.lock(d.name, "notice") end
 					return silent(d)
 				elseif why == "closed" then
@@ -912,6 +924,7 @@ function runStep(d)
 	end
 	d.rejoin = nil
 	d.testAt = now()
+	local from = d.rejoinAt or d.testAt
 	testName(d.name, function(ok, why, at)
 		if doubt[n] ~= d then return end
 		if ok then return well(d) end
@@ -922,6 +935,7 @@ function runStep(d)
 		d.testAt = at or d.testAt
 		-- (the third test's own join: refused, also when the game's rejoin came before the test looked)
 		d.lastRefused = (why == "nojoin") or (d.rejoinAt ~= nil and (refusedAt[n] or -1e9) >= d.rejoinAt)
+		d.gameRefused = d.lastRefused and (refusedAt[n] or -1e9) >= from -- (the game's own notice for that join)
 		if d.lastRefused then d.refused[n] = true end
 		d.step = d.step + 1
 		if d.step >= #CHK.RETRIES then return verdict(d) end
@@ -1363,6 +1377,7 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	end
 end)
 W.On("PLAYER_ENTERING_WORLD", function() loadAt = now() end)
+W.On("LOADING_SCREEN_ENABLED", function() loadAt = now() end) -- (channels the loading screen loses are no sign either)
 W.On("PLAYER_LOGIN", function()
 	W.Safe("channel name", Mod.sync)
 	if not ticking then

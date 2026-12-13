@@ -626,9 +626,11 @@ test("channel cycle 265 B8 v4: the last look is judged on her control's echo: a 
 				local r = realJoin(self, client, cname)
 				freeze(w, d, 5)
 				return r
-			elseif case == 2 then
+			elseif case == 2 then -- (a loading screen that loses her custom channels)
 				local r = realJoin(self, client, cname)
+				d:fire("LOADING_SCREEN_ENABLED")
 				w:dropChannels(d)
+				d:fire("LOADING_SCREEN_DISABLED")
 				d:fire("PLAYER_ENTERING_WORLD", false, false)
 				return r
 			end
@@ -685,14 +687,15 @@ test("channel cycle 265 B8 v4: a troll passwords names 2 and 3 for 60 s: every d
 	T.settle(w, 40)
 	for _, d in ipairs(ds) do T.goOnline(d) end
 	ok(until_(w, DIES, function()
-		for _, d in ipairs(ds) do if not on(d, 2) then return false end end
+		for _, d in ipairs(ds) do if not (on(d, 2) and deadCount(d) == 1) then return false end end
 		return true
 	end) ~= nil, "every driver on name 2 (WuberNet dead here)")
 	w:advance(60)
 	local names = chan(ds[1]).Names(4)
 	local t0 = w.time
 	w:setChannelPassword(names[2], "x", "Troll")
-	password(w, names[3])
+	w.channels[names[3]:lower()] = w.channels[names[3]:lower()] or { name = names[3], members = {} }
+	w.channels[names[3]:lower()].password = "x"
 	local went, bad = {}, {}
 	ok(until_(w, 60, function()
 		for i, d in ipairs(ds) do if on(d, 4) then went[i] = true end end
@@ -759,7 +762,7 @@ test("channel cycle 265 B8 v4: the game's password dialog for a name of ours is 
 	local first = d.W.CHANNEL
 	local t0 = w.time
 	w:setChannelPassword(first, "x", "Troll")
-	ok(until_(w, 10, function() return on(d, 2) end) ~= nil, "a password on LIVE: on the next name within 10 s" .. why(d))
+	ok(until_(w, 10, function() return on(d, 3) end) ~= nil, "a password on LIVE: on the next usable name (3: 2 is locked) within 10 s" .. why(d))
 	eq(chan(d).skipped(first), true, "LIVE skipped (a lock)")
 	ok(w.time - t0 <= 10, "in time")
 	T.clean(w)
@@ -841,6 +844,7 @@ local function floorFigures(seed, killMidway)
 	local r = T.rider(w, TESTCHAR)
 	local stamp = r.env.time()
 	r.W.db.seenDrivers = { [r.W.Key(ANITA)] = { name = ANITA, addr = ANITA, at = stamp - 10 } }
+	deadOn(d)
 	if not killMidway then -- (paused from the start: whispers only all evening)
 		for _, c in ipairs({ d, r }) do chan(c).state().pausedUntil = c.env.time() + 86400 end
 	end
@@ -892,7 +896,7 @@ end)
 
 test("channel cycle 265 B1: nothing visible: no chat line, every name of ours kept out of the chat windows", function()
 	local w = cycWorld(1)
-	local d = openDriver(w, ANITA)
+	local d = deadOn(openDriver(w, ANITA))
 	w:disableChannel(chan(d).Name(1))
 	ok(until_(w, DIES, function() return on(d, 2) and deadCount(d) == 1 end) ~= nil, "on the second name")
 	w:disableChannel(chan(d).Name(2))
@@ -1264,7 +1268,7 @@ end)
 
 test("channel cycle 265 B5 v3: six ordinary sends in 50 s, then a missed echo: the control still goes at once, and the verdict is as with an empty budget", function()
 	local w = cycWorld(2)
-	local d = openDriver(w, ANITA)
+	local d = deadOn(openDriver(w, ANITA))
 	w:advance(60)
 	local first = d.W.CHANNEL
 	for _ = 1, 6 do chan(d).mayTransmit("D") end -- (the minute's budget spent)
@@ -1284,7 +1288,7 @@ end)
 
 test("channel cycle 265 B5 v3: a 4-minute hold during a doubt: no test sent, nothing dead, the doubt carries on after it", function()
 	local w = cycWorld(1)
-	local d = openDriver(w, ANITA)
+	local d = deadOn(openDriver(w, ANITA))
 	w:advance(60)
 	local first = d.W.CHANNEL
 	w:disableChannel(first)
