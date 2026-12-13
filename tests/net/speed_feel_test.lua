@@ -18,11 +18,14 @@ local SEED = tonumber(os.getenv("WUBER_LIST_SEED")) or 1
 -- Each is the worst of seeds 1 to 12, with the random numbers of Windows and of the hosted Linux runners, and a margin for
 -- what one more seed could do. Figures that swing from nothing to "never" between seeds (R: a new driver, all drivers) have
 -- no guard; the bar has them. Tighten a limit when the code gets faster.
-local GUARD = {
-	R = { { "S1m", 3 }, { "S1p", 25 }, { "S2m", 75 }, { "S2f", 0.42 }, { "S4p", 30 }, { "S4l", 0.33 }, { "S4u", 140 },
+-- Reset 13 Dec, when a driver's row stopped being pushed on every change ("nothing unasked"), measured on the odd seeds 1 to
+-- 11 (each with the next), both kinds of random numbers, against the code just before it:
+--   worse, the known price of no push until a rider asks drivers in turn: F S5 (about 82% -> 66%, worst 61%) and R S2f
+--   (about 58% -> 52%, worst 39%);  better, and tightened: R S4l (25% -> 20%, worst 23%) and R S4u (67 -> 46, worst 62).
+	R = { { "S1m", 3 }, { "S1p", 25 }, { "S2m", 75 }, { "S2f", 0.36 }, { "S4p", 30 }, { "S4l", 0.28 }, { "S4u", 100 },
 		{ "S5", 0.62 }, { "S6d", 62 }, { "S6x", 14 }, { "S6q", 13 }, { "S6m", 6.2 }, { "O1f 2.6.3", 15 }, { "O1f 2.5.3", 15 } },
 	F = { { "S1m", 6 }, { "S1p", 14 }, { "S2m", 24 }, { "S2p", 105 }, { "S2f", 0.73 }, { "S3o", 180 }, { "S4p", 8 },
-		{ "S4l", 0.07 }, { "S4u", 4 }, { "S5", 0.76 }, { "S6d", 47 }, { "S6x", 2 }, { "S6q", 14 }, { "S6m", 2.8 } },
+		{ "S4l", 0.07 }, { "S4u", 4 }, { "S5", 0.59 }, { "S6d", 47 }, { "S6x", 2 }, { "S6q", 14 }, { "S6m", 2.8 } },
 }
 local PRINT = { "S1m", "S1p", "S2m", "S2p", "S2f", "S3o", "S4p", "S4l", "S4u", "S5", "S6d", "S6x", "S6q", "S6m", "O1f 2.6.3", "O1a 2.6.3", "O1f 2.5.3" }
 

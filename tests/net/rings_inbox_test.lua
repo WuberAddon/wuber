@@ -169,9 +169,10 @@ test("rings inbox: switch on, a rider asking as often as the code allows and a d
 		d.W.Char().price = 5000 + i * 100
 		w:advance(5.2)
 		r.W.Ping() -- the rider's own pace: the code lets one Ping through every PING_GAP (20 s)
+		if i % 4 == 0 then w:inject(TESTCHAR, qText(r), "WHISPER", d) end -- and a whispered question, about as often
 	end
 	w:advance(20)
-	r.W.Ping()
+	w:inject(TESTCHAR, qText(r), "WHISPER", d)
 	w:advance(5)
 	local answered = #dTo(w, ANITA, TESTCHAR) - pushed0
 	ok(answered >= 2 and answered <= 6, "her questions were answered, and nothing more was sent: " .. answered .. " D")
