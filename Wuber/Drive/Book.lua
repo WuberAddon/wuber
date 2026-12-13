@@ -586,11 +586,14 @@ end
 function DR.SetGifted(name)
 	local old = DR.BookEntry(name)
 	if old and old.gift then return false, old.gift end
-	if not keyOf(name) then return false end
+	local k = keyOf(name)
+	if not k then return false end
 	local b = book(true)
 	if not b then return false end
 	local rec = ensure(b, name)
 	rec.gift = stamp()
+	local c = DR.customers and DR.customers[k]
+	if c and c.state ~= "done" then c.gifted = true end
 	touch(b, rec)
 	pushAll(rec)
 	call("Changed")
