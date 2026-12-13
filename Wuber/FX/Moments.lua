@@ -2,7 +2,7 @@
 -- Purpose: when effects play: the ride's screen moments, paid/rating bursts, combat and loading stops, the
 --   W.SendStage hook.
 -- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on a founder's or VIG's own cast), FX.OnVig,
---   FX.OnGoalCheck, FX.PlayThanks (2.6.5: Tonight's goal, the thanks after a ride)
+--   FX.OnGoalCheck, FX.PlayThanks, FX.RiderGold (2.6.5: Tonight's goal, the thanks after a ride)
 -- Internals: Mod.markRestored (called by Net.Inbox before the ride is restored); Mod.bookingTaken, Mod.thanksWatch,
 --   Mod.thanksTry, Mod.thanksStop, Mod.ThanksRun, Mod.THANKS_HOLD (2.6.5)
 -- Uses: (none)
@@ -39,6 +39,20 @@ local function isGold(r, what)
 end
 
 local pendingGold = false
+local driverGold = {} -- [rideId] = true: the arrival's summoner was a founder or VIG (kept for the thanks, after the group)
+
+-- (2.6.5) the rider's own moments (arrival, thanks, ride milestones) are gold too when the rider is a VIG or a founder
+function FX.RiderGold()
+	local me = W.myKey or (type(W.Me) == "function" and W.Me()) or nil
+	if me == nil then return false end
+	for _, f in ipairs({ "IsVig", "IsCreator" }) do
+		if type(W[f]) == "function" then
+			local ok, res = pcall(W[f], me)
+			if ok and res == true then return true end
+		end
+	end
+	return false
+end
 
 local function playArrival()
 	pendingArrival = nil
@@ -95,7 +109,9 @@ function FX.OnRide(r)
 		local key = id .. ":arrived"
 		if not seen[key] then
 			seen[key] = true
-			scheduleArrival(isGold(r, "arrival")) -- the arrival also needs the game's own summoner
+			local byDriver = isGold(r, "arrival") -- the arrival also needs the game's own summoner
+			driverGold[id] = byDriver or nil
+			scheduleArrival(byDriver or FX.RiderGold())
 		end
 	elseif portalHandle then
 		-- the summon expired or the ride ended: let the portal fade away
@@ -292,19 +308,20 @@ local function buildThanks()
 	return card
 end
 
-local function thanksArt(card, book, frame)
+local function thanksArt(card, book, frame, gold)
 	local info = FX.BookInfo(book)
 	local sheet = info and FX.SheetInfo(info.sheet)
 	if not sheet then return end
 	local ok = pcall(card.art.SetTexture, card.art, "Interface\\AddOns\\Wuber\\Media\\fx\\" .. sheet.file)
 	if ok then pcall(card.art.SetBlendMode, card.art, "ADD") end
 	card.art:SetTexCoord(FX.FrameCoords(info.sheet, info.first + frame))
-	local c = info.tint or FX.AD_VIOLET
+	local c = gold and FX.AD_GOLD or info.tint or FX.AD_VIOLET
 	card.art:SetVertexColor(c[1], c[2], c[3], 1)
 end
 
--- Plays it now (the checks are the caller's). forced: a variation number (tests, previews). Returns the run or nil.
-function FX.PlayThanks(r, forced)
+-- Plays it now (the checks are the caller's). forced: a variation number (tests, previews); byDriver: the summoner was
+-- a founder or VIG. Returns the run or nil.
+function FX.PlayThanks(r, forced, byDriver)
 	if type(r) ~= "table" then return nil end
 	local fxSetting = W.db and W.db.fx
 	if fxSetting == "off" then return nil end
@@ -319,15 +336,16 @@ function FX.PlayThanks(r, forced)
 	local card = thanksCard
 	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 768
 	if h <= 0 then h = 768 end
+	local gold = byDriver == true or FX.RiderGold()
 	local size = math.floor(math.min(h * 0.42, 340) * (coupon and 0.72 or 1) + 0.5)
 	card.art:SetSize(size, size)
 	card.title:SetPara(W.L["Thanks for riding with Wuber"])
 	local name = W.Plain(r.driver)
 	name = type(name) == "string" and (W.Short and W.Short(name) or name) or ""
 	card.who:SetText(name)
-	local run = { start = W.Num(GetTime()) or 0, book = book, info = info, still = still, coupon = coupon, variant = n }
+	local run = { start = W.Num(GetTime()) or 0, book = book, info = info, still = still, coupon = coupon, variant = n, gold = gold }
 	thanksRun = run
-	thanksArt(card, book, still and (info.still or 0) or 0)
+	thanksArt(card, book, still and (info.still or 0) or 0, gold)
 	card:SetAlpha(still and 1 or 0)
 	card:Show()
 	card:SetScript("OnUpdate", function()
@@ -338,7 +356,7 @@ function FX.PlayThanks(r, forced)
 		local fr = math.min(info.count - 1, math.floor(t * info.fps))
 		if fr ~= run.frame then
 			run.frame = fr
-			thanksArt(card, book, fr)
+			thanksArt(card, book, fr, gold)
 		end
 		local a = math.min(1, t / 0.15, (THANKS_HOLD - t) / 0.4)
 		card:SetAlpha(math.max(0, a))
@@ -363,7 +381,7 @@ local function thanksTry()
 		return -- PLAYER_REGEN_ENABLED tries again
 	end
 	thanksPending = nil
-	local ok, err = pcall(FX.PlayThanks, r)
+	local ok, err = pcall(FX.PlayThanks, r, nil, p.gold)
 	if not ok then W.Error("fx thanks", err) end
 end
 Mod.thanksTry = thanksTry
@@ -376,7 +394,7 @@ function Mod.thanksWatch(r)
 	if thanksSeen[id] then return end
 	if not W.Num(r.arrivedAt) or r.removed or r.unpaid then return end
 	thanksSeen[id] = true
-	thanksPending = { ride = r, at = W.Num(GetTime()) or 0 }
+	thanksPending = { ride = r, at = W.Num(GetTime()) or 0, gold = driverGold[id] or isGold(r, "arrival") }
 	thanksTry()
 end
 

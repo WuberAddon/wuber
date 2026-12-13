@@ -38,8 +38,8 @@ end
 local function pow2(x) return x >= 1 and math.floor(math.log(x) / math.log(2) + 0.5) == math.log(x) / math.log(2) end
 
 test("gold media: *_gold sheets exist, 32-bit, power of two, same size as their violet twins", function()
-	-- (2.6.5: the portal and arrival twins are the after-dark sheets tinted gold in the game, no file of their own)
-	for violet, gold in pairs({ ["fx/runes"] = "fx/runes_gold" }) do
+	-- (2.6.5: the portal's opening and the arrival are the after-dark sheets tinted gold in the game, no file of their own)
+	for violet, gold in pairs({ ["fx/portal_loop"] = "fx/portal_loop_gold", ["fx/runes"] = "fx/runes_gold" }) do
 		local v, g = tgaInfo(MEDIA .. "/" .. violet .. ".tga"), tgaInfo(MEDIA .. "/" .. gold .. ".tga")
 		ok(v and g, gold .. " exists")
 		ok(g.kind == 2 or g.kind == 10, gold .. " true colour (uncompressed or RLE)")
@@ -76,8 +76,7 @@ end)
 -- (2.6.5) the portal and arrival art are the after-dark sheets, white light tinted in the game: the founder's gold
 -- twin is the same sheet tinted gold. The old names still ask for the moment, in gold or in violet.
 local AFTER_DARK = {
-	portal_open_gold = { "fx\\ad_summon_", "gold" }, portal_loop_gold = { "fx\\ad_summon_", "gold" },
-	arrival_gold = { "fx\\ad_arrival_", "gold" }, ["fx\\portal_open."] = { "fx\\ad_summon_", "violet" },
+	portal_open_gold = { "fx\\ad_summon_", "gold" }, 	arrival_gold = { "fx\\ad_arrival_", "gold" }, ["fx\\portal_open."] = { "fx\\ad_summon_", "violet" },
 }
 local function tintOf(o)
 	local okC, r, _, b = pcall(o.GetVertexColor, o)
