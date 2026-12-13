@@ -9,7 +9,7 @@
 <p>When you log in, Wuber only knows the drivers it has heard before. A driver on another layer, or one you have never met, can take minutes to show up. The Helper fixes that by sharing one list of Wuber drivers for your realm.</p>
 <ol>
 <li><strong>It runs quietly on your PC</strong>, in the system tray. It never touches the running game: it only reads and writes files.</li>
-<li><strong>It reads Wuber's saved file</strong> (the game writes it when you log out or type <code>/reload</code>): the characters you ticked, and the drivers your Wuber heard recently.</li>
+<li><strong>It reads Wuber's saved file</strong> (the game writes it when you log out or type <code>/reload</code>): the characters you ticked, the drivers your Wuber heard recently, and which Wuber chat channels were working.</li>
 <li><strong>Every 15 minutes it shares that</strong> with the Wuber list service, which keeps one list of Wuber drivers per realm and faction, built from everyone running the Helper.</li>
 <li><strong>It downloads the shared list</strong> into a small file in your AddOns folder.</li>
 <li><strong>When you log in or <code>/reload</code>, Wuber reads the list</strong> and asks those drivers directly whether they are open. That works across layers, so open drivers show on your Ride page within seconds, even ones you have never met. Settings, Driving shows how many names loaded and when.</li>
@@ -34,13 +34,14 @@
 </ol>
 
 <h2 id="sends">What it sends and what never leaves your PC</h2>
-<p>The Helper reads only Wuber's saved file as plain text and never touches the running game. It sends five things only:</p>
+<p>The Helper reads only Wuber's saved file as plain text and never touches the running game. It sends six things only:</p>
 <ul>
 <li>Your ticked characters: name, realm type, faction and role (driver, rider or clicker).</li>
 <li>Your unticked characters: name, realm type and faction, only so the list can take them off.</li>
 <li>Drivers your Wuber heard who are already on the list: name and when they were last heard open.</li>
 <li>A random install number made once on your PC, scrambled with a salted hash on the service.</li>
 <li>Feedback you send from inside the game, only when you press Send in Wuber's "Send feedback" box. <a href="{{root}}privacy/helper/#feedback">What happens to it</a>.</li>
+<li>The names of the Wuber chat channels that were or were not working for your realm type and faction, so other players join the right one. Channel names only, never your characters or chats.</li>
 </ul>
 <p>Your account folder name, file paths, gold, rides, prices, chat, notes, block lists, favourites and anything from another addon never leave your PC.</p>
 
