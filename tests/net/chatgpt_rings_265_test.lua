@@ -153,7 +153,7 @@ test("chatgpt 4: another driver's newer row of her, long after her own D, update
 	T.settle(w)
 	local ver = r.W.VERSION
 	dFrom(w, r, "Ann Pricer", ver, 8000)
-	w:advance(r.W.Mod("Net.RingRider").K.TELL_LAG + 5)
+	w:advance((r.W.Mod("Net.RingRider").K.TELL_LAG or 5) + 5)
 	r.W.UI.Toggle(true)
 	local seen, told = 0, false
 	for _ = 1, 30 do
