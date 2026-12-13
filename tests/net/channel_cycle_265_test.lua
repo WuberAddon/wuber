@@ -642,11 +642,11 @@ test("channel cycle 265 B8 v4: the last look is judged on her control's echo: a 
 			w:after(20, function() w.echoDelay = nil end, nil, "echo back")
 		end)
 		w:muteChannel(first, d)
+		local armed = false
 		ok(until_(w, DIES, function()
-			if chan(d).status().doubts >= 1 then arm() end
+			if not armed and chan(d).status().doubts >= 1 then armed = true; arm() end -- (only the first last look)
 			return chan(d).skipped(first)
 		end) ~= nil, "case " .. case .. ": the name is skipped" .. why(d))
-		arm = function() end
 		w:advance(120)
 		eq(deadCount(d), 0, "case " .. case .. ": nothing dead")
 		eq(chan(d).status().kills24, 0, "case " .. case .. ": no strike")
