@@ -1,12 +1,16 @@
--- The hidden channel's name walk (2.6.5, Net.Channels; the maintainer's decision of 13 Dec 2026: small channels, cycled
--- automatically). Every client computes the same list of names; a name the game disables is dead for good and the walk
--- moves to the next; two names dead within 24 h trip the circuit breaker (channels off until the next version); the channel
--- has its own small budget and a throttled channel message is dropped, never held in front of a whisper; with the channel
--- gone the network is the whisper network (the floor). Nothing is said in chat and the channels stay out of chat windows.
+-- The hidden channel's name walk (2.6.5, Net.Channels; the maintainer's decisions of 13 Dec 2026). Every (region and realm
+-- type, faction) is its own channel world with its own walk; each world's list starts with WuberNet, then the faction's own
+-- names, computed the same way by every client. A name is dead only when its dead signs hold through retries after 20, 40
+-- and 80 s (a refusal that passes is no death); a dead name is never joined again and the walk moves on; more than two dead
+-- names within 24 h trip the circuit breaker (channels off in that world until the next version); the channel has its own
+-- small budget and a throttled channel message is dropped, never held in front of a whisper; with the channel gone the
+-- network is the whisper network (the floor). Nothing is said in chat and the channels stay out of chat windows.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, TESTCHAR, BOB, BEA = T.ANITA, T.TESTCHAR, T.BOB, T.BEA
+
+local DIES = 400 -- s a disabled name may take to be given up (the retries 20 + 40 + 80 s, the dead signs, the rejoin)
 
 local function cycWorld(seed)
 	local w = T.newWorld({ seed = seed })
@@ -57,11 +61,10 @@ end
 local function hears(r, d) return r.W.drivers[r.W.Key(d.player.name)] ~= nil end
 
 -- (failing first: before Net.Channels there was one name, WuberNet, and a refused name was tried again after 10 min)
-test("channel cycle 265: every client computes the same names; WuberNet is never joined; all meet on the first name", function()
+test("channel cycle 265: every client of a faction computes the same names; WuberNet first; Horde and Alliance never share a name", function()
 	for seed = 1, 3 do
 		local w = cycWorld(seed)
 		local d = T.driver(w, ANITA)
-		local dj = watchJoins(w, d)
 		local r = T.rider(w, TESTCHAR)
 		T.settle(w, 10)
 		local r2 = T.rider(w, BOB) -- (a later login)
@@ -69,6 +72,7 @@ test("channel cycle 265: every client computes the same names; WuberNet is never
 		T.goOnline(d)
 		local names = chan(d).Names()
 		ok(#names >= 6, "seed " .. seed .. ": a list of names (" .. #names .. ")")
+		eq(names[1], "WuberNet", "seed " .. seed .. ": WuberNet first (old versions sit there)")
 		for _, c in ipairs({ r, r2 }) do
 			eq(table.concat(chan(c).Names(), ","), table.concat(names, ","), "seed " .. seed .. ": the same list on every client")
 		end
@@ -76,30 +80,42 @@ test("channel cycle 265: every client computes the same names; WuberNet is never
 		for _, c in ipairs({ d, r, r2 }) do
 			eq(c.W.CHANNEL, names[1], "seed " .. seed .. ": " .. c.player.name .. " is on the first name")
 			eq(c.W.OnNetwork(), true, "seed " .. seed .. ": " .. c.player.name .. " joined it")
-			ok(not inList(c, "WuberNet"), "seed " .. seed .. ": WuberNet is not in the list")
 		end
-		eq(#(dj["wubernet"] or {}), 0, "seed " .. seed .. ": the old name was never joined")
 		ok(until_(w, 90, function() return hears(r, d) and hears(r2, d) end) ~= nil, "seed " .. seed .. ": both riders hear the driver there")
 		T.clean(w)
 	end
+	-- the two factions' walks: no name in common in 10,000 steps (past WuberNet), every one of them ours
+	local w = cycWorld(1)
+	local c = T.rider(w, TESTCHAR)
+	local horde, shared = {}, {}
+	for i = 2, 10000 do horde[chan(c).Name(i, "H"):lower()] = true end
+	for i = 2, 10000 do
+		local a = chan(c).Name(i, "A")
+		if horde[a:lower()] then shared[#shared + 1] = a end
+		if i < 50 then ok(chan(c).isName(a) and chan(c).isName(chan(c).Name(i, "H")), "ours: " .. a) end
+	end
+	eq(#shared, 0, "no name shared by the factions (" .. table.concat(shared, ",", 1, math.min(#shared, 5)) .. ")")
+	ok(not chan(c).isName("General") and not chan(c).isName("WuberNetTest"), "names that are not ours")
+	T.clean(w)
 end)
 
-test("channel cycle 265: the game disables the name: every client walks to the same next name and they hear each other again", function()
+test("channel cycle 265: the game disables the name: after the retries every client walks to the same next name and they hear each other again", function()
 	for seed = 1, 4 do
 		local w = cycWorld(seed)
 		local d = T.driver(w, ANITA)
 		local r = T.rider(w, TESTCHAR)
 		local r2 = T.rider(w, BOB)
-		T.settle(w, 20)
+		T.settle(w, 40)
 		T.goOnline(d)
 		ok(until_(w, 90, function() return hears(r, d) end) ~= nil, "seed " .. seed .. ": heard on the first name")
 		local first = d.W.CHANNEL
 		w:disableChannel(first)
-		local took = until_(w, 120, function()
+		local took = until_(w, DIES, function()
 			return d.W.CHANNEL ~= first and r.W.CHANNEL == d.W.CHANNEL and r2.W.CHANNEL == d.W.CHANNEL
 				and d.W.OnNetwork() and r.W.OnNetwork() and r2.W.OnNetwork()
 		end)
 		ok(took ~= nil, "seed " .. seed .. ": all three moved to one new name (" .. tostring(took) .. " s)")
+		ok(took == nil or took >= 140, "seed " .. seed .. ": not before the retries at 20, 40 and 80 s (" .. tostring(took) .. " s)")
 		eq(d.W.CHANNEL, chan(d).Name(2), "seed " .. seed .. ": the second name of the list")
 		for _, c in ipairs({ d, r, r2 }) do ok(not inList(c, first), "seed " .. seed .. ": the dead name was left") end
 		-- the rider hears the driver on the new name: a fresh beacon after the move
@@ -111,18 +127,46 @@ test("channel cycle 265: the game disables the name: every client walks to the s
 	end
 end)
 
+test("channel cycle 265: a refusal that passes is no death: the name is kept, nothing counted", function()
+	local w = cycWorld(2)
+	local d = T.driver(w, ANITA)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 40)
+	T.goOnline(d)
+	w:advance(20)
+	local first = d.W.CHANNEL
+	w:disableChannel(first)
+	w:advance(25) -- (a moment after a loading screen, a hiccup: the game takes the name back)
+	w.disabledChannels[first:lower()] = nil
+	for _, c in ipairs({ d, r }) do
+		for _, ch in ipairs(c.player.channels) do if ch.name:lower() == first:lower() then ch.deaf = nil end end
+	end
+	w:advance(600)
+	for _, c in ipairs({ d, r }) do
+		eq(c.W.CHANNEL, first, c.player.name .. " still on the first name")
+		eq(c.W.OnNetwork(), true, c.player.name .. " in it")
+		eq(chan(c).status().kills24, 0, c.player.name .. ": no kill counted")
+	end
+	-- a sign within 30 s of a loading screen is not counted at all
+	r:fire("PLAYER_ENTERING_WORLD", false, true)
+	eq(chan(r).sign(first, "refused"), false, "a refusal just after a loading screen does not count")
+	-- a ban or a password is dead at once
+	eq(chan(r).sign(first, "banned"), true, "a ban kills the name at once")
+	eq(chan(r).status().kills24, 1, "and counts")
+	T.clean(w)
+end)
+
 test("channel cycle 265: a dead name is never joined again, in the session or after a new login", function()
 	local w = cycWorld(2)
 	local r = T.rider(w, TESTCHAR)
 	local rj = watchJoins(w, r)
-	T.settle(w, 20)
+	T.settle(w, 40)
 	local first = r.W.CHANNEL
 	w:disableChannel(first)
-	w:advance(30)
+	ok(until_(w, DIES, function() return r.W.CHANNEL == chan(r).Name(2) and r.W.OnNetwork() end) ~= nil, "moved on")
 	local killedAt = w.time
-	eq(r.W.CHANNEL, chan(r).Name(2), "moved on")
 	w:advance(3 * 3600) -- (three hours: 2.6.5 alone tried a refused name again after 10 min, 30 min and every hour)
-	eq(joinsAfter(rj, first, killedAt - 30 + 5), 0, "the dead name was not joined again in three hours")
+	eq(joinsAfter(rj, first, killedAt), 0, "the dead name was not joined again in three hours")
 	-- a new login of the same account keeps the dead list
 	local saved = w:logout(r)
 	local r2 = T.rider(w, TESTCHAR, { saved = saved })
@@ -131,37 +175,38 @@ test("channel cycle 265: a dead name is never joined again, in the session or af
 	eq(#(rj2[first:lower()] or {}), 0, "after a new login the dead name is not joined")
 	eq(r2.W.CHANNEL, chan(r2).Name(2), "the new login goes straight to the living name")
 	eq(r2.W.OnNetwork(), true, "and is in it")
-	-- a name the game shows disabled in its own list is dead too (read before any send)
-	ok(chan(r2).kill("wuberlift", "test") == true, "a kill of the current name")
-	eq(chan(r2).kill("wuberlift", "test"), false, "the same name cannot die twice")
+	ok(chan(r2).kill(chan(r2).Name(2), "test") == true, "a kill of the current name")
+	eq(chan(r2).kill(chan(r2).Name(2), "test"), false, "the same name cannot die twice")
 	eq(chan(r2).kill("General", "test"), false, "a name that is not ours is never touched")
 	T.clean(w)
 end)
 
-test("channel cycle 265: circuit breaker: two names dead within 24 h switch channels off until the next version", function()
+test("channel cycle 265: circuit breaker: more than two names dead within 24 h switch channels off until the next version", function()
 	local w = cycWorld(3)
 	local d = T.driver(w, ANITA)
 	local r = T.rider(w, TESTCHAR)
 	local rj = watchJoins(w, r)
-	T.settle(w, 20)
+	T.settle(w, 40)
 	T.goOnline(d)
-	w:disableChannel(chan(r).Name(1))
-	ok(until_(w, 60, function() return r.W.CHANNEL == chan(r).Name(2) and r.W.OnNetwork() end) ~= nil, "on the second name")
-	w:disableChannel(chan(r).Name(2))
-	w:advance(30)
-	local st = chan(r).status()
-	eq(st.breaker, true, "the breaker is on")
-	eq(st.kills24, 2, "two kills counted")
+	for i = 1, 2 do
+		w:disableChannel(chan(r).Name(i))
+		ok(until_(w, DIES, function() return r.W.CHANNEL == chan(r).Name(i + 1) and r.W.OnNetwork() end) ~= nil,
+			"on name " .. (i + 1))
+		eq(chan(r).status().breaker, false, "no breaker after " .. i .. " dead")
+	end
+	w:disableChannel(chan(r).Name(3))
+	ok(until_(w, DIES, function() return chan(r).status().breaker end) ~= nil, "the breaker trips at the third")
+	w:advance(10)
+	eq(chan(r).status().kills24, 3, "three kills counted")
 	eq(r.W.OnNetwork(), false, "off the channel")
-	eq(d.W.OnNetwork(), false, "the driver too")
 	local at = w.time
 	w:advance(2 * 3600)
-	eq(#(rj[chan(r).Name(3):lower()] or {}), 0, "the third name is never tried while the breaker is on")
+	eq(#(rj[chan(r).Name(4):lower()] or {}), 0, "the fourth name is never tried while the breaker is on")
 	local n = 0
 	for _, list in pairs(rj) do for _, t in ipairs(list) do if t > at then n = n + 1 end end end
 	eq(n, 0, "no channel join at all for two hours")
 	ok(not r.W.net.warned and not d.W.net.warned, "nothing said in chat")
-	-- the same version after a new login: still off; the next version: tries the third name
+	-- the same version after a new login: still off; the next version: tries the fourth name
 	local saved = w:logout(r)
 	local r2 = T.rider(w, TESTCHAR, { saved = saved })
 	T.settle(w, 30)
@@ -169,22 +214,52 @@ test("channel cycle 265: circuit breaker: two names dead within 24 h switch chan
 	saved = w:logout(r2)
 	local r3 = T.rider(w, TESTCHAR, { saved = saved, version = "9.9.9" })
 	T.settle(w, 30)
-	eq(r3.W.CHANNEL, chan(r3).Name(3), "the next version walks on to the third name")
+	eq(r3.W.CHANNEL, chan(r3).Name(4), "the next version walks on to the fourth name")
 	eq(r3.W.OnNetwork(), true, "and joins it")
 	T.clean(w)
 end)
 
-test("channel cycle 265: a kill older than 24 h does not count towards the breaker", function()
+test("channel cycle 265: kills older than 24 h do not count towards the breaker", function()
 	local w = cycWorld(1)
-	local epoch = T.H.EPOCH
-	local r = T.rider(w, TESTCHAR, { saved = { Wuber = { chanCycle = { dead = { wuberride = epoch - 90000 }, kills = { epoch - 90000 } } } } })
+	local r = T.rider(w, TESTCHAR)
 	T.settle(w, 20)
-	eq(r.W.CHANNEL, chan(r).Name(2), "the old dead name is skipped")
-	w:disableChannel(chan(r).Name(2))
-	w:advance(30)
-	eq(chan(r).status().breaker, false, "one kill in 24 h: no breaker")
-	eq(r.W.CHANNEL, chan(r).Name(3), "walked on to the third name")
-	eq(r.W.OnNetwork(), true, "and in it")
+	local world = chan(r).world()
+	local saved = w:logout(r)
+	local old = T.H.EPOCH - 90000
+	saved.Wuber.chanCycle = { worlds = { [world] = { dead = { wubernet = old, [chan(r).Name(2):lower()] = old },
+		kills = { old, old } } } }
+	local r2 = T.rider(w, TESTCHAR, { saved = saved })
+	T.settle(w, 30)
+	eq(r2.W.CHANNEL, chan(r2).Name(3), "the old dead names are skipped")
+	w:disableChannel(chan(r2).Name(3))
+	ok(until_(w, DIES, function() return r2.W.CHANNEL == chan(r2).Name(4) and r2.W.OnNetwork() end) ~= nil,
+		"walked on to the fourth name and in it")
+	eq(chan(r2).status().breaker, false, "one kill in 24 h: no breaker")
+	T.clean(w)
+end)
+
+test("channel cycle 265: every world walks alone: EU PvE Horde dead, EU PvE Alliance alive, US PvP Horde alive at once", function()
+	local w = cycWorld(2)
+	local EU, US = "CAMWOW EU5 Realm 5 PvE", "CAMWOW US3 Realm 3 PvP"
+	w:disableChannel("WuberNet", function(c)
+		return (c.player.faction or "Horde") == "Horde" and c.realm == EU
+	end)
+	local hEU = T.rider(w, TESTCHAR, { realm = EU })
+	local aEU = T.rider(w, BOB, { realm = EU, faction = "Alliance" })
+	local hUS = T.rider(w, BEA, { realm = US })
+	T.settle(w, 40)
+	local all = { hEU, aEU, hUS }
+	for _, c in ipairs(all) do c.W.SendTo(ANITA, "K", "1", "1") end -- (a little traffic)
+	ok(until_(w, DIES, function() return hEU.W.CHANNEL == chan(hEU).Name(2) and hEU.W.OnNetwork() end) ~= nil,
+		"EU PvE Horde moved to its own second name")
+	ok(chan(hEU).Name(2):find("H") ~= nil, "a Horde name (" .. chan(hEU).Name(2) .. ")")
+	w:advance(600)
+	eq(aEU.W.CHANNEL, "WuberNet", "EU PvE Alliance stays on its live WuberNet")
+	eq(hUS.W.CHANNEL, "WuberNet", "US PvP Horde stays on its live WuberNet")
+	eq(aEU.W.OnNetwork() and hUS.W.OnNetwork(), true, "both in it")
+	ok(chan(hEU).world() ~= chan(aEU).world() and chan(hEU).world() ~= chan(hUS).world(), "three worlds ("
+		.. chan(hEU).world() .. ", " .. chan(aEU).world() .. ", " .. chan(hUS).world() .. ")")
+	eq(chan(aEU).status().kills24 + chan(hUS).status().kills24, 0, "no kill in the other worlds")
 	T.clean(w)
 end)
 
@@ -268,21 +343,21 @@ local function floorFigures(seed, killMidway)
 	-- (a driver the rider has seen before, so the whisper network knows whom to ask in both evenings)
 	local stamp = r.env.time()
 	r.W.db.seenDrivers = { [r.W.Key(ANITA)] = { name = ANITA, addr = ANITA, at = stamp - 10 } }
-	if not killMidway then
-		for i = 1, #(chan(r).Names()) do w:disableChannel(chan(r).Name(i)) end -- (no channel at all, the whole evening)
+	if not killMidway then -- (no channel at all, the whole evening: every name of the walk refused)
+		w:disableChannel("WuberNet")
+		for i = 2, 40 do w:disableChannel(chan(r).Name(i)) end
 	end
 	T.settle(w, 20)
 	T.goOnline(d)
 	r.W.UI.Show("home") -- (the rider is looking: riders ask by whisper while their window is open)
 	ok(until_(w, 240, function() return hears(r, d) end) ~= nil, "seed " .. seed .. ": the rider lists the driver")
 	if killMidway then
-		w:disableChannel(chan(r).Name(1))
-		w:advance(40)
-		w:disableChannel(chan(r).Name(2)) -- (the breaker: whispers only from here)
-		w:advance(40)
-		ok(chan(r).status().breaker, "seed " .. seed .. ": the breaker is on")
+		for i = 1, 3 do w:disableChannel(chan(r).Name(i)) end -- (the walk dies three times: the breaker, whispers only)
+		ok(until_(w, 3 * DIES, function() return chan(r).status().breaker and chan(d).status().breaker end) ~= nil,
+			"seed " .. seed .. ": the breaker is on")
 	else
-		w:advance(80)
+		ok(until_(w, 3 * DIES, function() return chan(r).status().breaker and chan(d).status().breaker end) ~= nil,
+			"seed " .. seed .. ": the breaker is on (no channel)")
 	end
 	local t0, shown, samples = w.time, 0, 0
 	for _ = 1, 120 do
@@ -320,11 +395,11 @@ end)
 test("channel cycle 265: nothing visible: no chat line, every name of ours kept out of the chat windows", function()
 	local w = cycWorld(1)
 	local r = T.rider(w, TESTCHAR)
-	T.settle(w, 20)
+	T.settle(w, 40)
 	w:disableChannel(chan(r).Name(1))
-	w:advance(30)
+	ok(until_(w, DIES, function() return r.W.CHANNEL == chan(r).Name(2) and r.W.OnNetwork() end) ~= nil, "on the second name")
 	w:disableChannel(chan(r).Name(2))
-	w:advance(30)
+	w:advance(DIES)
 	local removed = {}
 	for _, n in ipairs(r.removedChannels or {}) do removed[tostring(n):lower()] = true end
 	ok(removed[chan(r).Name(1):lower()], "the first name was taken out of the chat windows")
@@ -336,6 +411,6 @@ test("channel cycle 265: nothing visible: no chat line, every name of ours kept 
 	end
 	eq(#said, 0, "no chat line about channels (" .. table.concat(said, " | ") .. ")")
 	ok(r.W.ChannelFilter(nil, nil, nil, nil, nil, "7. " .. chan(r).Name(3)), "the chat filter hides every name of the walk")
-	ok(r.W.ChannelFilter(nil, nil, nil, nil, nil, "6. WuberNet"), "and the old name")
+	ok(r.W.ChannelFilter(nil, nil, nil, nil, nil, "6. WuberNet"), "and WuberNet")
 	T.clean(w)
 end)
