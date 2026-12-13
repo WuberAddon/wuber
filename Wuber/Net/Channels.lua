@@ -535,7 +535,9 @@ function Mod.sync()
 	for n in pairs(list) do
 		if Mod.isName(n) and isJoined(n) then held[n] = true end
 	end
-	for _, n in ipairs(gone) do putOut(n) end
+	-- (judged CHK.JOIN_GAP + 2 s later: a loading screen that lost the name has sent PLAYER_ENTERING_WORLD by then,
+	-- recorded 2.4 to 4 s after it, and then nobody put her out)
+	for _, n in ipairs(gone) do W.After(CHK.JOIN_GAP + 2, function() putOut(n) end) end
 	if open and not live and not off then -- (a start: the lowest usable name, or the usable name of ours she is in now)
 		local here = lower(W.CHANNEL)
 		if here and list[here] and Mod.isName(here) and usable(here, s) and Mod.indexOf(here) then
@@ -1378,7 +1380,6 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	end
 end)
 W.On("PLAYER_ENTERING_WORLD", function() loadAt = now() end)
-W.On("LOADING_SCREEN_ENABLED", function() loadAt = now() end) -- (channels the loading screen loses are no sign either)
 W.On("PLAYER_LOGIN", function()
 	W.Safe("channel name", Mod.sync)
 	if not ticking then
