@@ -3428,6 +3428,34 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/improve_screens.lua: /wuber netreport copy sheet (netreport_sheet)
+---------------------------------------------------------------------------
+
+do
+	local function closeNetReport(w)
+		local B = type(w) == "table" and type(w.UI) == "table" and w.UI.Bug
+		if type(B) == "table" and type(B.CloseNetReport) == "function" then pcall(B.CloseNetReport, true) end
+	end
+	screen({ id = "netreport_sheet", side = "settings", unfold = true,
+		title = "Network report copy sheet over Help",
+		need = gate("UI.Bug.OpenNetReport and the tour's help_bug", function(W)
+			return type(W.UI) == "table" and type(W.UI.Bug) == "table" and type(W.UI.Bug.OpenNetReport) == "function" and haveTour("help_bug")
+		end),
+		run = function(w)
+			local r = runOf("help_bug")(w)
+			if r ~= true then return r end
+			undo(closeNetReport)
+			w.UI.Bug.OpenNetReport()
+			return true
+		end,
+		hide = function()
+			closeNetReport(L.W())
+			local b = tourScreen("help_bug")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+---------------------------------------------------------------------------
 -- tests/layout/riders_looking_screens.lua: 2.6.5 step 05b (tip_riders_looking, riders_looking_toast, riders_looking_seehow)
 ---------------------------------------------------------------------------
 

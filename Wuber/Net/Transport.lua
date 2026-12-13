@@ -194,6 +194,7 @@ local function transmitRoute(item)
 	end
 	if res == nil or res == true or res == 0 then
 		W.net.sent = W.net.sent + 1
+		W.NetCount("s", item.kind)
 	else
 		W.net.routeRefused = (W.net.routeRefused or 0) + 1
 	end
@@ -234,6 +235,7 @@ local function transmit(item)
 		else
 			comm.fails = 0
 			comm.sent = comm.sent + 1
+			W.NetCount("s", item.kind)
 			if comm.firstResult == nil then
 				comm.firstResult = "ok (" .. tostring(r) .. ")"
 				CX.note("first send: " .. comm.firstResult .. " on channel " .. target)
@@ -297,6 +299,7 @@ local function transmit(item)
 	end
 	if res == nil or res == true or res == 0 then
 		W.net.sent = W.net.sent + 1
+		W.NetCount("s", item.kind)
 		W.net.hardFails = 0
 		if W.net.cantSend then
 			W.net.cantSend = false
@@ -665,7 +668,11 @@ local function tellNotFound(target)
 		or "No player named '%s' is currently playing."
 	local okF, line = pcall(string.format, fmt, target)
 	local onEvent = W.frame and W.frame.GetScript and select(2, pcall(W.frame.GetScript, W.frame, "OnEvent"))
-	if okF and type(onEvent) == "function" then pcall(onEvent, W.frame, "CHAT_MSG_SYSTEM", line) end
+	if okF and type(onEvent) == "function" then
+		W.net.telling = true -- (no bounce of the game's: /wuber netreport does not count it)
+		pcall(onEvent, W.frame, "CHAT_MSG_SYSTEM", line)
+		W.net.telling = nil
+	end
 end
 
 local function release(key, h)
