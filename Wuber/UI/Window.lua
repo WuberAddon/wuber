@@ -48,7 +48,7 @@
 -- Events: listens Listen DRIVERS, Listen FLIGHTS, Listen RIDE, Listen SETTINGS, Listen FOLD, Listen DRIVE_OFFER,
 --   Listen DRIVE_CREW, Listen DRIVE_MODE, On PLAYER_REGEN_DISABLED,
 --   On PLAYER_REGEN_ENABLED, Listen NETWORK, Listen PROVIDER, On GLOBAL_MOUSE_DOWN, On GROUP_ROSTER_UPDATE,
---   On ZONE_CHANGED_NEW_AREA, login; fires PAGE (the page key changed); reads UI.Moments'
+--   On ZONE_CHANGED_NEW_AREA, login; fires PAGE (the page key changed), WINDOW_OPEN (the window opens); reads UI.Moments'
 --   pops through MomentsMod.popCount()
 -- Standalone: no
 -- Test: tests/ui/window_test.lua
@@ -1200,6 +1200,7 @@ function UI.Toggle(show, from)
 		if not ui.splashed then PhoneMod.startSplash() end
 		UI.RefreshNow()
 		if W.FindLog then W.FindLog.Window(true) end
+		W.Fire("WINDOW_OPEN") -- (the network asks within a third of a second, not at its next one-second tick)
 		W.After(0.5, function() UI.SyncSecure() end)
 	else
 		if not win:IsShown() then return end
@@ -1336,7 +1337,12 @@ end
 -- Start-up and events
 ---------------------------------------------------------------------------
 
-W.Listen("DRIVERS", function() UI.Refresh() end)
+-- (2.6.5: the first driver of an empty list is drawn at the next frame, not within the quarter second that gathers changes)
+W.Listen("DRIVERS", function()
+	local none = next(W.drivers) == nil
+	UI.Refresh(ui.listedNone ~= false and not none)
+	ui.listedNone = none
+end)
 W.Listen("FLIGHTS", function() UI.Refresh() end) -- a flight price came (own, shared or measured)
 W.Listen("RIDE", function()
 	W.Safe("ride toast", MomentsMod.onRide)

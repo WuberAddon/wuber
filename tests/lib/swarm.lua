@@ -243,6 +243,7 @@ function Swarm.setWindow(c, open)
 	c.swarmWindow = open
 	local W = c.W
 	if W.FindLog then W.FindLog.Window(open) end
+	if open and W.Fire then W.Fire("WINDOW_OPEN") end -- (as UI.Toggle does: the network asks at once)
 end
 
 -- A Warlock driven by Net alone, as tests/run.lua's netOnly: the beacon names the place the character stands in, unless

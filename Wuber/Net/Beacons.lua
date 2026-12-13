@@ -78,14 +78,19 @@ end
 
 -- "DRIVERS" once for a burst of beacons: 80 beacons in 2 s make
 -- one map / list / nameplate pass, not 80. A tenth of a second later.
-local driversSoon = false
-function W.DriversChanged()
-	if driversSoon then return end
-	driversSoon = true
-	W.After(0.1, function()
-		driversSoon = false
-		W.Fire("DRIVERS")
-	end)
+-- (2.6.5) The first driver of an empty list is told at the next frame instead: it is what a rider with an open window is
+-- waiting for, and there is no burst to gather yet (driversNone: nobody was listed when "DRIVERS" last fired).
+do
+	local driversSoon, driversNone = false, true
+	function W.DriversChanged()
+		if driversSoon then return end
+		driversSoon = true
+		W.After((driversNone and next(W.drivers) ~= nil) and 0 or 0.1, function()
+			driversSoon = false
+			driversNone = next(W.drivers) == nil
+			W.Fire("DRIVERS")
+		end)
+	end
 end
 
 
