@@ -61,12 +61,12 @@ local function evening(seed, state)
 	if state == "dead" then
 		for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end -- (joined, and from now on nothing is delivered)
 	end
-	local t0, shown, samples = w.time, 0, 0
+	local t0, shown, samples, s1, s2 = w.time, 0, 0, 0, 0
 	for _ = 1, 240 do
 		w:advance(5)
 		samples = samples + 2
-		if hears(r, d) then shown = shown + 1 end
-		if hears(r, d2) then shown = shown + 1 end
+		if hears(r, d) then shown, s1 = shown + 1, s1 + 1 end
+		if hears(r, d2) then shown, s2 = shown + 1, s2 + 1 end
 	end
 	local dW, rQ = 0, 0
 	for _, e in ipairs(w.addonLog) do
@@ -78,7 +78,7 @@ local function evening(seed, state)
 	if state == "none" then eq(ours(r) + ours(d), 0, "none seed " .. seed .. ": no channel of ours joined") end
 	ok(not r.W.net.warned and not d.W.net.warned, "nothing said in chat")
 	T.clean(w)
-	return { listed = shown / samples, dW = dW, rQ = rQ }
+	return { listed = shown / samples, dW = dW, rQ = rQ, l1 = s1 / 240, l2 = s2 / 240 }
 end
 
 local function spread(rows, k)
@@ -100,8 +100,9 @@ test("channel floor 265: A1 whispers the same with no channel, a live channel an
 	end
 	local lines = {}
 	for _, state in ipairs({ "none", "live", "dead" }) do
-		lines[#lines + 1] = ("%s: listed %.0f%%, driver whispers %.0f, rider questions %.0f"):format(state,
-			mean(res[state], "listed") * 100, mean(res[state], "dW"), mean(res[state], "rQ"))
+		lines[#lines + 1] = ("%s: listed %.0f%% (%.0f/%.0f), driver whispers %.0f, rider questions %.0f"):format(state,
+			mean(res[state], "listed") * 100, mean(res[state], "l1") * 100, mean(res[state], "l2") * 100,
+			mean(res[state], "dW"), mean(res[state], "rQ"))
 	end
 	local tag = table.concat(lines, "; ")
 	local lo, hi = spread(res.none, "listed")
