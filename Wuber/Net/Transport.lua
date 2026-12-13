@@ -31,7 +31,7 @@ local _, W = ...
 local Mod = W.Module("Net.Transport", { "Net.Base", "Net.Community" })
 local BaseMod = W.Mod("Net.Base")
 local CommunityMod = W.Mod("Net.Community")
-local ChanMod = W.Mod("Net.Channels") -- (the name walk's own channel budget; loads after Net.Base)
+local ChanMod = W.modules["Net.Channels"] and W.Mod("Net.Channels") or {} -- (the name walk's own channel budget; loads after Net.Base; none after a /reload with the old file list)
 local CHANNEL_KINDS, KINDS, NETK, WHISPER_TOO, address = BaseMod.CHANNEL_KINDS, BaseMod.KINDS, BaseMod.NETK, BaseMod.WHISPER_TOO, BaseMod.address
 local call, fb, myKey, now = BaseMod.call, BaseMod.fb, BaseMod.myKey, BaseMod.now
 local CX, comm = CommunityMod.CX, CommunityMod.comm
@@ -211,9 +211,9 @@ end
 -- number is saved with the character (W.Char().orderLast), so a /reload, a relog, a crash, a corrected PC clock or another
 -- PC never sends it backwards; a saved number more than ORDER.AHEAD s ahead of the server clock is dropped. The number is
 -- never left out to fit: text gives way instead, the note first (D field 23), then the summoner (17), the place (1) and
--- the realm (15, shown only); last of all the place in the walk (27, may be empty): never longer than NETK.MAX_BYTES.
-local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1, 15 }, out = {}, last = 0, loaded = false, AHEAD = 86400,
-	DAY0 = 1793491200 } -- out: key -> { n, at }; DAY0: 1 Nov 2026 00:00 UTC, a fixed day (the numbers stay 7 digits for months)
+-- the realm (15, shown only); last of all the place in the walk (27, may be empty): never longer than ORDER.MAX bytes.
+local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1, 15 }, MAX = 250, out = {}, last = 0, loaded = false, AHEAD = 86400,
+	DAY0 = 1793491200 } -- MAX: bytes (AGENTS.md: we stay at 250); out: key -> { n, at }; DAY0: 1 Nov 2026 00:00 UTC, a fixed day (the numbers stay 7 digits for months)
 function ORDER.clock()
 	local fn = rawget(_G, "GetServerTime")
 	if type(fn) ~= "function" then fn = rawget(_G, "time") end
@@ -261,7 +261,7 @@ function ORDER.whole(s)
 	return s
 end
 function ORDER.fit(text)
-	local over = #text - NETK.MAX_BYTES
+	local over = #text - ORDER.MAX
 	if over <= 0 then return text end
 	local parts = W.Split(text) -- kind, protocol, then the fields: field i is parts[i + 2]
 	for _, i in ipairs(ORDER.CUT) do

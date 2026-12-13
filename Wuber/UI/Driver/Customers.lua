@@ -461,7 +461,9 @@ function D.CustomerTip(c, lines)
 	-- (payment by mail, Drive.Mail) "Mail seen: 5g from Dan, 21 Nov.": what lay in the mailbox, never "paid"
 	local mail = S(dr("MailNote", c.name))
 	if mail then lines[#lines + 1] = mail end
-	if c.coupon == "available" or dr("CouponState", c.name) == "available" then
+	-- (#840) as the row's chip (UI.Driver.Rows paintCoupon): none for a helper or an owed-only row
+	if S(c.helperOf) or c.iouOnly then return end
+	if c.coupon == "available" or (c.coupon ~= "redeemed" and dr("RaidMode") ~= true and dr("CouponState", c.name) == "available") then
 		lines[#lines + 1] = W.L["Coupon available"]
 	elseif c.coupon == "redeemed" then
 		lines[#lines + 1] = W.L["Coupon redeemed"]
