@@ -33,9 +33,10 @@
 --   and not again until the most-named place changes. No voice: the name she last heard a driver on (saved apart,
 --   heardLive), else the Helper's live name (W.HelperChannelHint), else nothing until a D or a table names one. A join of
 --   hers that does not take is tried once more after K.RETRY_SOON s, then not for K.RETRY_LATER s; nothing counts within
---   K.LOAD_QUIET s of a loading screen. v4: a join that met a lock (Net.Channels was told of a password, a ban, a kick or a
---   mute on that name within K.LOCK_LOOK s) waits Net.Channels.lockWait (the ladder: 30 min, 2 h, 8 h); the password dialog
---   itself is Net.Channels' (passwordAsked). Her names are never ones Net.Channels holds unusable (Mod.usable).
+--   K.LOAD_QUIET s of a loading screen. v4: a join that met a lock (Net.Channels was told of a password, a ban or a kick
+--   on that name within K.LOCK_LOOK s) waits Net.Channels.lockWait (the ladder: 30 min, 2 h, 8 h); the password dialog
+--   itself is Net.Channels' (passwordAsked). A name of ours it no longer holds is left again at most once in its skip time
+--   (Net.Channels.mayLeaveAgain: a kicked or banned name stays listed, in game 13 Dec 2026). Her names are never ones Net.Channels holds unusable (Mod.usable).
 --   Saved per world (WuberDB.chanCycle.worlds[world], beside Net.Channels' dead names; the Helper reads it after logout):
 --   live / liveAt (a driver's note) and heardLive / heardAt (a rider's), server times.
 --   The channel log for the test addon (W.ChannelLogOn, set by it only; nil for players): the last K.LOG_MAX events.
@@ -461,7 +462,7 @@ end
 
 -- A rider's join that did not take (B13 v2): once more after K.RETRY_SOON s, then not for K.RETRY_LATER s. Nothing within
 -- K.LOAD_QUIET s of a loading screen. v4: when Net.Channels was told of a lock on that name (a password asked or refused,
--- a ban, a kick, a mute) in the last K.LOCK_LOOK s, and that lock was not counted yet, the wait is Net.Channels.lockWait
+-- a ban, a kick) in the last K.LOCK_LOOK s, and that lock was not counted yet, the wait is Net.Channels.lockWait
 -- (the ladder: 30 min, 2 h, 8 h; it counts, so it is asked once per lock told).
 local function lockedJoin(l)
 	local C = chan()
@@ -537,6 +538,8 @@ local function leave(name, after)
 		pcall(LeaveChannelByName, name)
 		S.leaving[l] = nil
 		S.leftAt[l] = now()
+		local C = chan()
+		if C.leaveSent then C.leaveSent(l) end
 		S.stats.leaves = S.stats.leaves + 1
 		say("leave", l)
 		if after then after() end
@@ -556,6 +559,8 @@ local function join(name)
 		or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
 	if not fn then return end
 	S.pending[l], S.lastJoin = now(), now()
+	local C0 = chan()
+	if C0.forgetLeave then C0.forgetLeave(l) end
 	pcall(fn, name)
 	say("join", l)
 	W.After(K.JOIN_LOOK, function()
@@ -588,7 +593,8 @@ function Mod.leftovers()
 	if not Mod.on() or Mod.inUse() then return 0 end
 	local C, n = chan(), 0
 	for l in pairs((Mod.listed())) do
-		if C.isName and C.isName(l) and not S.pending[l] and not S.leaving[l] then
+		if C.isName and C.isName(l) and not S.pending[l] and not S.leaving[l]
+			and not (C.mayLeaveAgain and not C.mayLeaveAgain(l)) then -- (a name the game keeps after a kick: not hammered)
 			leave(l, function() W.After(1, function() W.CheckChannel(false) end) end)
 			n = n + 1
 		end
@@ -643,10 +649,15 @@ function Mod.tick()
 	for l in pairs(list) do
 		-- (a driver's W.CHANNEL is Net.Channels' too: during a control it is not the plan's LIVE)
 		local keep = want[l] or S.pending[l] or held[l] or (l == live and (Mod.tester() or Mod.role() == "driver"))
-		if C.isName and C.isName(l) and not keep then
+		-- (in game 13 Dec 2026: a kicked or banned name stays listed and its leave can do nothing for minutes; it is left
+		-- again at most once in its skip time, Net.Channels.mayLeaveAgain, and keeps its slot meanwhile: counted below)
+		-- (mayLeaveAgain counts a try: asked last, only when a leave really goes: not while one of it waits out a fight,
+		-- and never the name W.CHANNEL holds while the plan has none)
+		if C.isName and C.isName(l) and not keep and not S.leaving[l] and (l ~= live or plan[1])
+			and not (C.mayLeaveAgain and not C.mayLeaveAgain(l)) then
 			if l ~= live then
 				leave(l)
-			elseif plan[1] then
+			else
 				-- (W.CHANNEL is no longer held: leave it; Net.Channels' sync then takes the plan's LIVE)
 				leave(l, function() W.After(1, function() W.CheckChannel(true) end) end)
 			end

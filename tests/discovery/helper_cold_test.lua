@@ -122,18 +122,28 @@ end)
 
 test("helper cold start: with no Helper list the starter names are asked as before", function()
 	local w, r, _, seeds = coldScene(false)
-	-- 2.6.5 cold start (spec A10): each client starts at its own place in the list and a bounced name gives its place to
-	-- the next one, so what she asks is one unbroken run of the list from that place (founders aside), never a skip
-	local at, prev, guesses = {}, nil, 0
+	-- 2.6.5 cold start: the list is walked 8 at a time from its head (it is built newest-seen first), each 8 in this client's
+	-- own order, and a bounced name gives its place to the next one; in the first 8 (T2) the head's 3 oldest-seen give way
+	-- to 3 names from this client's own place further down: her first 8 starter questions hold the list's first 5 and at
+	-- most 3 names past its 8th, and the list's first 8 are all asked
+	local at, guesses, firstEight, firstFive, past8 = {}, 0, 0, 0, 0
 	for i, n in ipairs(seeds) do at[n] = i end
 	for _, n in ipairs(asked(w, r)) do
 		if not r.W.IsCreator(r.W.Key(n)) then
 			local i = at[n]
-			ok(i and (not prev or i == prev % #seeds + 1), "only founders and starter names in the list's order, asked " .. n)
-			prev, guesses = i, guesses + 1
+			ok(i ~= nil, "only founders and starter names, asked " .. n)
+			if i and i <= 8 then firstEight = firstEight + 1 end
+			guesses = guesses + 1
+			if guesses <= 8 and i then
+				if i <= 5 then firstFive = firstFive + 1 end
+				if i > 8 then past8 = past8 + 1 end
+			end
 		end
 	end
+	eq(firstFive, 5, "the list's first 5 are among her first 8 starter questions")
+	ok(past8 <= 3, "at most 3 names past the list's 8th among them, got " .. past8)
 	ok(guesses >= 8, "starter names asked: " .. guesses)
+	eq(firstEight, 8, "the list's first 8 are all asked")
 	clean(w)
 end)
 
