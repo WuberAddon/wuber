@@ -48,8 +48,8 @@
 --   Mod.dirtySent, Mod.throttled, Mod.resting, Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base (now, fb, resetJoinTry)
 -- Later: Net.FindLog (W.FindLog.Channel: find log lines "suspect", "well", "control", "outage", "skipped", "locked",
---   "killed", "silent", "paused", "noroom", "none"), Drive.Core (W.Drive.IsOpen, read at run time), Net.Beacons
---   (W.ChannelTestD), Net.Transport (W.SendChannelOn), Net.Inbox (notice: the lock notices), Net.ChannelSlots (liveFrom:
+--   "killed", "silent", "paused", "noroom", "none"), Net.Beacons (W.BeaconFor: who is an open driver, read at run time;
+--   W.ChannelTestD), Net.Transport (W.SendChannelOn), Net.Inbox (notice: the lock notices), Net.ChannelSlots (liveFrom:
 --   where a rider starts; signGate; only when that module is in the build)
 -- Events: listens PLAYER_LOGIN (picks the name before the first join), PLAYER_ENTERING_WORLD (the loading-screen quiet),
 --   CHAT_MSG_SYSTEM (the game's own "you can only be in N channels" line, by the client's own format string),
@@ -395,12 +395,15 @@ local function stepOver(n, kind)
 end
 
 -- Whether this client tests its name and writes signs, dead names, skips, strikes and pauses: an open driver only. A
--- rider cannot test a name (she never sends), so she never judges one.
+-- rider cannot test a name (she never sends), so she never judges one. (Fable's sweep, M1) An open driver is one with a
+-- public beacon (W.BeaconFor), the same question Net.ChannelSlots asks: a driver whose beacon comes from another addon
+-- (WuberAPI.SetDriver) or from Net's plain driver walks too, and a Warlock open in the engine with no beacon yet (crew not
+-- complete) is a rider for both modules, never a driver for one and a rider for the other.
 function Mod.tester()
-	local DR = W.Drive
-	if type(DR) ~= "table" or type(DR.IsOpen) ~= "function" then return false end
-	local ok, open = pcall(DR.IsOpen)
-	return ok and open == true
+	local bf = W.BeaconFor
+	if type(bf) ~= "function" then return false end
+	local ok, b = pcall(bf, nil)
+	return ok and b ~= nil
 end
 
 -- The game's channel list: { [lower name] = true }, and how many channels are joined.
@@ -1134,6 +1137,19 @@ function Mod.sign(name, why)
 		return false
 	end
 	if doubt[n] or controlOn[n] then return false end -- (being tested: the same trouble told again)
+	-- (Fable's sweep, M4) a sign about a name she does not speak on (NEXT, a name Net.ChannelSlots holds or has left) is
+	-- no doubt about her voice: a join of it that was refused or did not take steps over that name (NEXT is then the next
+	-- usable name by itself); any other sign there is not hers to judge.
+	if n ~= lower(W.CHANNEL) and n ~= lower(live) and n ~= lower(speak) then
+		if why == "nojoin" or why == "refused" then stepOver(n, "refused") end
+		return false
+	end
+	-- (job 5202's finding) she speaks on the name an older doubt's control echoed on, and that name gives a sign too: the
+	-- older doubt's name (which failed its tests and is held only for them) is given up now, so its slot is free and this
+	-- control runs at once, not after three tests in place (about 155 s)
+	for _, old in pairs(doubt) do
+		if type(old.control) == "string" and lower(old.control) == n then giveUp(old, old.lastRefused and "refused" or "silent") end
+	end
 	stats.signs = stats.signs + 1
 	stats.doubts = stats.doubts + 1
 	local real = Mod.Name(Mod.indexOf(n)) or name

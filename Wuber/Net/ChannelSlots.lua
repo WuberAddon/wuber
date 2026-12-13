@@ -105,6 +105,10 @@ local K = {
 	COLD_ECHO = 5,      -- s her cold Q has to come back in, on a name where nothing at all was heard ...
 	STEP_SKIP = 600,    -- ... else (and after a join that did not take), with no voice, she sets that name aside this long
 	STEP_MAX = 3,       -- names set aside so in STEP_SKIP s at most (never a walk through every name)
+	-- (Fable's sweep, M11) a rider's saved name (the last name she heard a driver on) ages: older than this it names no
+	-- place; and when it gives her no driver's D for SAVED_QUIET s since she was in it (no voice), it is set aside
+	SAVED_LIFE = 86400,
+	SAVED_QUIET = 60,
 	SIDE_MAX = 4,       -- H (Clickers wanted) and W (a bounty) on the channel: at most this many ...
 	SIDE_WINDOW = 60,   -- ... in this many seconds
 }
@@ -380,12 +384,34 @@ local function asideLapse()
 end
 Mod.silentName = silentName -- (tests)
 
+local stepAside -- (below)
+
+-- (Fable's sweep, M11) A rider on her saved name with no voice: once it has given her no driver's D for K.SAVED_QUIET s
+-- since she was in it, it is set aside (stepAside), so her walk falls back to the Helper's name or place 1, where her
+-- world's drivers may have moved back to. Returns whether it was set aside.
+local function savedQuiet()
+	if S.placeFrom ~= "saved" then return false end
+	local l = lower(W.CHANNEL)
+	local since = l and S.inSince[l]
+	if not since or Mod.placeOf(l) ~= Mod.placeOf(worldState().heardLive) then return false end
+	if now() - math.max(since, S.otherDAt[l] or -1e9) < K.SAVED_QUIET then return false end
+	if not stepAside(l, "quiet") then return false end
+	W.After(1, function()
+		if BaseMod.resetJoinTry then BaseMod.resetJoinTry() end -- (her next name at once, not after the 10 s join wait)
+		W.CheckChannel(true)
+	end)
+	return true
+end
+Mod.savedQuiet = savedQuiet -- (tests)
+
 -- (A, the never-worse grid) A rider with no voice whose name gave her nothing (a join that did not take, a password, her
 -- cold Q not back on a name where nothing at all was heard) sets that name aside for K.STEP_SKIP s, so her walk goes on
 -- to the next name of her faction, where the drivers walk too. Voices decide alone when there are any; at most K.STEP_MAX
 -- names set aside at once (nothing is hammered: one join each, K.JOIN_GAP apart). Returns whether it was set aside.
-local function stepAside(l, why)
-	if not l or Mod.tester() or S.placeFrom ~= "fallback" then return false end -- (only the place nothing named)
+function stepAside(l, why)
+	if not l or Mod.tester() then return false end
+	-- (only the place nothing named; and her saved name once it stayed quiet: savedQuiet)
+	if S.placeFrom ~= "fallback" and not (why == "quiet" and S.placeFrom == "saved") then return false end
 	local _, total = Mod.named()
 	if total > 0 then return false end
 	local t, n = now(), 0
@@ -429,7 +455,10 @@ local function riderPlaces()
 		S.placeFrom = "voices"
 		return best, nil
 	end
-	local saved = Mod.placeOf(worldState().heardLive)
+	local ws = worldState()
+	local heardAt = tonumber(ws.heardAt)
+	-- (M11: it ages; a name saved with no time, by an earlier 2.6.5 build, is kept until she hears a driver again)
+	local saved = not (heardAt and clock() - heardAt > K.SAVED_LIFE) and Mod.placeOf(ws.heardLive) or nil
 	if saved and not setAside(saved) then S.placeFrom = "saved" return saved, nil end
 	if type(W.HelperChannelHint) == "function" then -- (the Helper's live name: a stand-in, never a voice)
 		local C = chan()
@@ -749,7 +778,7 @@ function Mod.tick()
 	local list = Mod.listed()
 	for l in pairs(S.inSince) do if not list[l] then S.inSince[l] = nil end end
 	for l in pairs(list) do if C.isName and C.isName(l) and not S.inSince[l] then S.inSince[l] = now() end end
-	if not Mod.tester() then asideLapse(); silentName() end -- (B13 v4, before the plan reads the voices)
+	if not Mod.tester() then asideLapse(); silentName(); savedQuiet() end -- (B13 v4, before the plan reads the voices)
 	local plan = Mod.plan()
 	local want = {}
 	for _, p in ipairs(plan) do want[p.name:lower()] = p end
