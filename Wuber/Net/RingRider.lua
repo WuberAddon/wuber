@@ -56,7 +56,7 @@ local K = {
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
 	TOLD_MAX = 60,                 -- told rows held at most
-	OLD_GAP = 30,                  -- an older-version driver is asked by the rounds at most this often
+	OLD_GAP = 60,                  -- an older-version driver is asked by the rounds at most this often (30 until 2.6.5's turns)
 	ASKED_KEEP = 260,              -- an M is taken this long after the question it answers (a c: while the subscription runs; above RENEW)
 	SEND_WAIT = 30,                -- a question that the outbox has not sent after this long counts as failed
 	TRY_GAP = 1,                   -- seconds between two searches for a home
@@ -1583,9 +1583,8 @@ local function turnHeard(key, m)
 		L.old[key] = true
 		TT.st.old = TT.st.old + 1
 		local fb, d = base().fb, W.drivers[key]
-		if not (d and not d.told) and (fb.answeredAt[key] or -1) < a.at and fb.qAt[key] then
-			-- (her list came without her D: it was lost; the rounds ask her again after K.OLD_GAP, not their 300 s for no answer)
-			fb.qAt[key] = math.min(fb.qAt[key], t - 300 + K.OLD_GAP)
+		if not (d and not d.told) and (fb.answeredAt[key] or -1) < a.at and fb.qAt[key] then -- (her list without her D: it was lost)
+			fb.qAt[key] = math.min(fb.qAt[key], t - 270) -- (the rounds ask her again in 30 s, not their 300 s for no answer)
 		end
 	end
 	if not a.got then TT.said[key] = {} end
@@ -1919,10 +1918,11 @@ end
 -- confirmed and older-version drivers (each at most once per OLD_GAP); everybody else is the lighthouse's business. Forced
 -- rounds ("Ping drivers") and the closed window's rounds are as in section A.
 -- round: the round's own list (see amOpenIn); without it "am I an open driver?" is asked every time, as before.
--- Is a turn waiting on somebody? A saved name that let a turn question go unanswered 15 s does not hold the rounds back.
+-- Is a turn waiting on somebody? With nobody listed, a saved name that let a turn question go unanswered 15 s does not.
 local function turnWaitsOn(t)
-	local fb = base().fb
-	for _, c in ipairs(openCandidates(t, true)) do
+	local fb, cands = base().fb, openCandidates(t, true)
+	if next(W.drivers) ~= nil then return #cands > 0 end
+	for _, c in ipairs(cands) do
 		local m = TT.miss[c.key]
 		if c.first or not (m and t - m.last >= 15 and (fb.answeredAt[c.key] or -1) < m.last) then return true end
 	end
