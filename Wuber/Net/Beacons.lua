@@ -885,7 +885,8 @@ local function tickPush(b)
 			if Mod.turnTable then
 				-- (2.6.5) the drivers I hold first-hand are told first: their tables tell everybody else
 				for key, d in pairs(W.drivers) do
-					if not d.told and d.heard and not owed[key] then
+					-- (fb.lastBeacon: her own D really reached me; a row merely staged on screen is nobody to whisper)
+					if not d.told and d.heard and fb.lastBeacon[key] and not owed[key] then
 						owed[key] = { key = key, addr = d.addr or d.name, at = t, repeats = 0, notice = true, driver = true }
 					end
 				end
