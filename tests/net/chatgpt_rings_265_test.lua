@@ -5,7 +5,6 @@
 --       a late or unasked one names nothing.
 --   9   a saved name of unknown version gets a plain question first (a 2.6.4 driver would read a table question as a list
 --       request and keep a subscription 260 s); a 2.6.5 driver whose D answers it is asked for her table at once.
---   old peers: an older driver's D (no order number) that waited behind her X does not list her again.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -217,27 +216,3 @@ test("chatgpt 9: a saved name of unknown version gets a plain question first; a 
 	end
 end)
 
----------------------------------------------------------------------------
--- 2.6.5 reading old peers: a D that waited behind an X
----------------------------------------------------------------------------
-
-test("chatgpt old peers: an older driver's unnumbered D that arrives after her X does not list her again; her next D does", function()
-	local w = T.newWorld({ seed = 55 })
-	local r = tRider(w, {})
-	w:addBot("Old Closer", { spot = SPOT })
-	T.settle(w)
-	dFrom(w, r, "Old Closer", "2.6.4")
-	w:advance(1)
-	ok(listed(r, "Old Closer") ~= nil, "listed from her D")
-	w:inject("Old Closer", r.W.Encode("X"), "WHISPER", r)
-	w:advance(1)
-	eq(listed(r, "Old Closer"), nil, "gone with her X")
-	dFrom(w, r, "Old Closer", "2.6.4") -- (the D she sent before her X, late)
-	w:advance(2)
-	eq(listed(r, "Old Closer"), nil, "the late D does not bring her back")
-	w:advance(20)
-	dFrom(w, r, "Old Closer", "2.6.4") -- (she opened again)
-	w:advance(1)
-	ok(listed(r, "Old Closer") ~= nil, "her next D lists her again")
-	T.clean(w)
-end)

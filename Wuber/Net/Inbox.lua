@@ -49,11 +49,6 @@ local ORDER_KEEP = 6          -- seconds
 local ORDER_GONE_KEEP = 300   -- seconds her number is kept after her X, or after her row went
 local ORDER_ROW_MAX = 660     -- seconds a row lives at most after her last word (a whisper's or a channel's life)
 local heardOrder = {}         -- key -> { n, at, x }: only drivers whose last D or X was numbered
--- An older driver numbers nothing: her D that waited in a queue can come after her X and list her again though she closed.
--- Her unnumbered D within LEGACY_X_SHADOW s of her unnumbered X is not read, unless it answers a question of mine sent
--- after that X (a real reopen: her next D, her answer to any question, lists her again).
-local LEGACY_X_SHADOW = 10    -- seconds
-local legacyX = {}            -- key -> when her last unnumbered X came
 
 local function overtaken(key, text, f, kind)
 	local n, t, o = W.Int(f[26]) or 0, now(), heardOrder[key]
@@ -67,13 +62,8 @@ local function overtaken(key, text, f, kind)
 		-- (an older number let through once her old one had lapsed is her newest now: kept, the lapsed one forgotten, or
 		-- the row it makes would hold every later D and X of hers against that lapsed number)
 		if not o or older or n > o.n or (n == o.n and kind == "X") then heardOrder[key] = { n = n, at = t, x = kind == "X" } end
-		legacyX[key] = nil
 	else
 		heardOrder[key] = nil
-		local x = legacyX[key]
-		if kind == "X" then legacyX[key] = t
-		elseif x and t - x < LEGACY_X_SHADOW and not ((fb.qAt[key] or -1) > x) then return true
-		else legacyX[key] = nil end
 	end
 	return false
 end
