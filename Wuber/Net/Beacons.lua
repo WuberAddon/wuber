@@ -11,7 +11,9 @@
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
---   called when set), turnTable (2.6.5: the table of a table question, set by the list build; turnAnswer sends it)
+--   called when set), turnTable (2.6.5: the table of a table question, set by the list build; turnAnswer sends it);
+--   scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's bounded traffic,
+--   D field 27)
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
 --   dirtySent: a dropped D goes once when one would pass)
@@ -169,6 +171,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.realm = realm ~= "" and realm or nil -- the driver's internal realm (shown only)
 	d.via = (via == "CHANNEL" or via == nil) and "CHANNEL" or via
 	d.viaComm = (d.via == "CHANNEL" and viaComm) and true or nil -- last heard over the Wuber community
+	if Mod.scaleHeard then Mod.scaleHeard(d, f, d.via) end -- (2.6.5 Net.ChannelScale: field 27, the row's channel life)
 	if d.via == "WHISPER" then
 		d.whisperAt = d.heard
 		fb.answeredAt[key] = d.heard
@@ -554,8 +557,11 @@ local function beaconArgs(b)
 	if type(note) == "string" and note ~= "" then tail[7] = note end
 	if b.onCall then tail[8] = "1" end
 	if W.VigFlag and W.VigFlag() == "1" then tail[9] = "1" end
+	-- (2.6.5 Net.ChannelScale: field 27, the place of LIVE in the walk; field 26 is the whisper order number of
+	-- Net.Transport, left empty here)
+	if Mod.scaleWire then tail[11] = Mod.scaleWire() end
 	local last = 16
-	for i = 1, 9 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 11 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -565,7 +571,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 9 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 11 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do
@@ -606,6 +612,24 @@ function CX.found()
 	end
 end
 
+-- (2.6.5) Our D waits delay s (the 5 s gap, or Net.ChannelScale's hold). A wait already running that ends sooner is kept;
+-- one that ends later gives way, so a price or place change held by a "still here" wait of minutes still gets its own
+-- short look (B7's lone change); the timer given way, and any timer once our D went, does nothing. sig: our beacon's
+-- signature now (tickBeacon asks again only when it changes).
+local function holdBeacon(delay, sig)
+	local due = now() + delay
+	beacon.pendSig = sig
+	if beacon.pending and beacon.dueAt and beacon.dueAt <= due then return end
+	beacon.gen = (beacon.gen or 0) + 1
+	local gen = beacon.gen
+	beacon.pending, beacon.dueAt = true, due
+	W.After(delay, function()
+		if beacon.gen ~= gen then return end
+		beacon.pending, beacon.dueAt = false, nil
+		W.SendBeacon()
+	end)
+end
+
 -- Sends our beacon (D) now, or once 5 s have passed since the last; or X once if we have
 -- just stopped driving. Returns whether a D was sent or is on its way.
 function W.SendBeacon()
@@ -624,20 +648,20 @@ function W.SendBeacon()
 	if not (W.OnNetwork() or W.CommunityIndex()) then return false end
 	local wait = NETK.BEACON_GAP - (now() - beacon.at)
 	if beacon.online and wait > 0 then
-		if not beacon.pending then
-			beacon.pending = true
-			W.After(wait, function()
-				beacon.pending = false
-				W.SendBeacon()
-			end)
-		end
+		holdBeacon(wait, signature(b))
 		return true
 	end
 	local changed = not beacon.online or signature(b) ~= beacon.sig
+	local hold = Mod.scaleHold and Mod.scaleHold(changed, not beacon.online) or 0 -- (2.6.5 Net.ChannelScale)
+	if hold > 0 then
+		holdBeacon(hold, signature(b))
+		return true
+	end
+	beacon.gen, beacon.pending, beacon.dueAt, beacon.pendSig = (beacon.gen or 0) + 1, false, nil, nil -- (a timer still out is spent)
 	W.SendChannel("D", beaconArgs(b))
 	CX.beacon(b, changed)
 	beacon.online, beacon.sig, beacon.at = true, signature(b), now()
-	beacon.nextAt = now() + NETK.BEACON_EVERY + (math.random() * 2 - 1) * NETK.BEACON_JITTER
+	beacon.nextAt = now() + ((Mod.scaleEvery and Mod.scaleEvery()) or (NETK.BEACON_EVERY + (math.random() * 2 - 1) * NETK.BEACON_JITTER))
 	beaconedPrices[b.price] = now()
 	return true
 end
@@ -1001,7 +1025,8 @@ local function tickBeacon()
 		if beacon.online then W.SendBeacon() end
 		return
 	end
-	if beacon.pending or not (W.OnNetwork() or W.CommunityIndex()) then return end
+	-- (a wait running for this same beacon: nothing new; a change while it runs is looked at at once, holdBeacon)
+	if (beacon.pending and beacon.pendSig == signature(b)) or not (W.OnNetwork() or W.CommunityIndex()) then return end
 	if not beacon.online or signature(b) ~= beacon.sig or now() >= beacon.nextAt then
 		W.SendBeacon()
 		return

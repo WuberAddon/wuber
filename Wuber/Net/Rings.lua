@@ -490,6 +490,8 @@ local function lives(d, t, NETK)
 	local ttl = Mod.ttl(d)
 	if ttl == nil then ttl = W.Mod("Net.RingRider").ttl(d) end -- (a told row's life is the rider's: 0 when nobody tracks it)
 	if ttl then return t - (d.heard or 0) <= ttl end
+	local scale = W.Mod("Net.ChannelScale") -- (2.6.5: a row last heard on a channel from name 2 on lives 11 minutes)
+	if scale.lives and scale.lives(d, t) then return true end
 	return not (t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER))
 end
 

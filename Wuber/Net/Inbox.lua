@@ -6,7 +6,7 @@
 -- Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery
 -- Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's
 --   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names;
---   notice: a kick, a ban or a mute of this character, or a password set on a name she is in, is a lock)
+--   notice: a kick or a ban of this character, or a password set on a name she is in, is a lock)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
 --   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On ZONE_CHANGED_NEW_AREA, On (loop over several events), login; fires COMMUNITY, DRIVERS
 -- Standalone: no
@@ -39,19 +39,32 @@ local tickWhisper = DiscoveryMod.tickWhisper
 local lastR = RequestsMod.lastR
 local str = W.Str
 
--- (2.6.5) Whispers arrive out of order. A driver numbers a D or X that follows another to me within seconds (field 26,
--- Net.Transport): one with a lower number than the last one read, inside that moment, is older and changes nothing.
--- One without a number is the first of its burst, unless it is too long to have had one behind it: then its order is
--- unknown and it is read as it arrives (a sender keeps the number and shortens its text, so this is the fallback).
-local ORDER_KEEP = 6   -- seconds (under the 10 the sender numbers in)
-local heardOrder = {}  -- key -> { n, at }: only drivers whose last D or X was numbered
+-- (2.6.5) Whispers arrive out of order, and a channel message races the whispers. A 2.6.5 driver numbers every D and X
+-- (field 26, Net.Transport; one counter for whispers and channel alike, from the server's clock: the network spec v3, A6):
+-- one with a lower number than the newest one read from her is older and changes nothing; a D with the SAME number as her
+-- X is older too (the X wins a tie). Her newest number is kept while her row is held, ORDER_KEEP s in any case, and
+-- ORDER_GONE_KEEP s after her X or after her row went (taken as her last word plus the longest row life). One without a
+-- number (an older client: a 2.6.5 driver numbers every one, the note giving way) is read as it arrives.
+local ORDER_KEEP = 6          -- seconds
+local ORDER_GONE_KEEP = 300   -- seconds her number is kept after her X, or after her row went
+local ORDER_ROW_MAX = 660     -- seconds a row lives at most after her last word (a whisper's or a channel's life)
+local heardOrder = {}         -- key -> { n, at, x }: only drivers whose last D or X was numbered
 
-local function overtaken(key, text, f)
+local function overtaken(key, text, f, kind)
 	local n, t, o = W.Int(f[26]) or 0, now(), heardOrder[key]
-	-- (the "~" up to field 26 and a number of one or two digits)
-	if n == 0 and #text + (26 - #f) + 2 > BaseMod.NETK.MAX_BYTES then return false end
-	if o and t - o.at < ORDER_KEEP and n < o.n then return true end
-	heardOrder[key] = n > 0 and { n = n, at = t } or nil
+	local older = o and n > 0 and (n < o.n or (n == o.n and o.x and kind ~= "X"))
+	if older then
+		local held = W.drivers[key] ~= nil or (W.hiddenDrivers ~= nil and W.hiddenDrivers[key] ~= nil)
+		local keep = o.x and ORDER_GONE_KEEP or (ORDER_ROW_MAX + ORDER_GONE_KEEP)
+		if held or t - o.at < math.max(ORDER_KEEP, keep) then return true end
+	end
+	if n > 0 then
+		-- (an older number let through once her old one had lapsed is her newest now: kept, the lapsed one forgotten, or
+		-- the row it makes would hold every later D and X of hers against that lapsed number)
+		if not o or older or n > o.n or (n == o.n and kind == "X") then heardOrder[key] = { n = n, at = t, x = kind == "X" } end
+	else
+		heardOrder[key] = nil
+	end
 	return false
 end
 
@@ -71,6 +84,8 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		elseif chan == "CHANNEL" then
 			fb.echoAt = now()
 			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").echoed(chanName) end -- (her own came back: alive for me)
+			local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: the LIVE rate and the echo time)
+			if slots.echo then slots.echo(chanName, localID) end
 		end
 		return
 	end
@@ -95,7 +110,12 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		return
 	end
 	if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then return end -- rings
-	if chan == "WHISPER" and (kind == "D" or kind == "X") and overtaken(key, str(text), f) then return end
+	if (chan == "WHISPER" or (chan == "CHANNEL" and not viaComm)) and (kind == "D" or kind == "X")
+		and overtaken(key, str(text), f, kind) then return end
+	if chan == "CHANNEL" and not viaComm then -- (2.6.5 Net.ChannelSlots: names heard, NEXT's news, the scale guard's count)
+		local slots = W.Mod("Net.ChannelSlots")
+		if slots.heard then slots.heard(kind, key, f, chanName, localID) end
+	end
 	if chan == "CHANNEL" then
 		fb.chanHeard[key] = now()
 		if viaComm then
@@ -220,7 +240,8 @@ end
 W.On("CHAT_MSG_CHANNEL_NOTICE_USER", function(kind, target, _, chanString, who, _, _, _, chanBase)
 	if not (isOurChannel(chanString) or isOurChannel(chanBase)) then return end
 	keepNotice(kind)
-	-- (Net.Channels, B8 v3) a kick, a ban or a mute that names this character is a lock: the name is skipped 30 minutes
+	-- (Net.Channels, B8 v3) a kick or a ban that names this character is a lock: the name is skipped 30 minutes (in game
+	-- 13 Dec 2026 the victim is never told: only the owner sees these; the missing echo is her only sign)
 	if W.CHANNEL_CYCLE_ON then
 		W.Mod("Net.Channels").notice(str(kind), (str(chanBase) and chanBase ~= "") and chanBase or chanString, true, str(target),
 			str(who))
@@ -239,10 +260,8 @@ end)
 W.On("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, chanString, _, _, _, _, chanBase)
 	if isOurChannel(chanString) or isOurChannel(chanBase) then
 		keepNotice(kind)
-		-- (Net.Channels, B8 v3) a mute told to this client is a lock (a password and a ban go through Net.Base below)
-		if W.CHANNEL_CYCLE_ON and str(kind) == "MUTED" then
-			W.Mod("Net.Channels").notice("MUTED", (str(chanBase) and chanBase ~= "") and chanBase or chanString)
-		end
+		-- (a mute: this client has no ChannelMute, in game 13 Dec 2026; no mute notice is read. A password and a ban go
+		-- through Net.Base below.)
 		if str(kind) == "WRONG_PASSWORD" then -- (the name it is about: the walk may be testing one beside W.CHANNEL)
 			BaseMod.channelPassword(true, ((str(chanBase) and chanBase ~= "") and chanBase or chanString))
 		end

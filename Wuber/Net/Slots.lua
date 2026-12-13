@@ -12,7 +12,7 @@
 -- Events: listens CHAT_MSG_SYSTEM (the game's own channel limit line, by the client's own string); W.OnLogin,
 --   W.AfterCombat
 -- Standalone: no
--- Test: tests/net/channel_slots_265_test.lua
+-- Test: tests/net/slot_words_265_test.lua
 -- From: new in Wuber 2.6.5
 --
 local _, W = ...
