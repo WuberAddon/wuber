@@ -9,7 +9,7 @@
 --   Net.Transport.namesLeft)
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
 -- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
--- Events: listens On PLAYER_LOGIN, Listen WINDOW_OPEN (the window opened: the rounds' tick runs within a third of a second); fires (none); sets Net.Beacons.noteDirectory
+-- Events: listens On PLAYER_LOGIN; fires (none); sets Net.Beacons.noteDirectory
 -- Standalone: no
 -- Test: tests/net/discovery_test.lua
 -- From: Net.lua 3142-3851 (Wuber 2.2.1)
@@ -1296,36 +1296,6 @@ keepAlive = function(t)
 			sent = sent + 1
 		end
 	end
-end
-
--- The window has just opened (UI.Window fires WINDOW_OPEN as it shows): the every-second steps that ask run within
--- OPEN_SPREAD s, not at the next tick, so the first question leaves up to a second sooner. Nothing more is asked than
--- that tick would have asked: it then finds its work done. Each character has its own place inside the spread (from its
--- name: no random number is drawn), so riders who open in the same instant do not all land on a driver in the same instant,
--- as their one-second clocks spread them before (a driver with many askers at once answers the later ones in less).
-do
-	local OPEN_SPREAD = 0.35 -- seconds: the first question leaves within this long of the window opening
-	local openPlace
-	local function openDelay()
-		if not openPlace then
-			local key = W.myKey
-			if type(key) ~= "string" or key == "" or key == "?" then return 0 end -- (name not known yet: no place to keep)
-			local h = 0
-			for i = 1, #key do h = (h * 33 + key:byte(i)) % 65521 end
-			openPlace = ((h * 7919) % 1000) / 1000
-		end
-		return openPlace * OPEN_SPREAD
-	end
-	local function askAtOpen()
-		if not uiShown() then return end
-		tickWhisper()
-		if W.RINGS_ON then W.Mod("Net.RingRider").tick() end -- rings
-	end
-	W.Listen("WINDOW_OPEN", function()
-		if not uiShown() then return end
-		local d = openDelay()
-		if d > 0 then W.After(d, askAtOpen) else askAtOpen() end
-	end)
 end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
