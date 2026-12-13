@@ -3,7 +3,7 @@
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
 --   DR.ReplyPlace, DR.PortalAsk, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
 --   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply
--- Internals: (none)
+-- Internals: NeedsMageSupplies
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
@@ -906,6 +906,46 @@ function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, 
 	local ok, why = tryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
 	if DR.ReplyNote then DR.ReplyNote(sender, ok, why, "auto") end
 	return ok, why
+end
+
+local SUPPLY_WORDS = {
+	water = { "water", "watter", "watr", "wter", "waetr", "watre" },
+	food = { "food", "fod", "foood", "fodo" },
+}
+
+local function supplyRequested(text, kind)
+	for _, keyword in ipairs(SUPPLY_WORDS[kind]) do
+		if text:find(keyword, 1, true) then return true end
+	end
+	return false
+end
+
+function Mod.NeedsMageSupplies(text)
+	if type(text) ~= "string" then return false end
+	local low = text:lower()
+	local water = supplyRequested(low, "water")
+	local food = supplyRequested(low, "food")
+	if not water and not food then return false end
+	local E = type(W.Eats) == "table" and W.Eats or nil
+	if not E then return true end
+	if E.Delivering and E.Delivering() and E.CanMake then
+		if (not water or (tonumber(E.CanMake("water")) or 0) > 0)
+			and (not food or (tonumber(E.CanMake("food")) or 0) > 0) then
+			return false
+		end
+	end
+	if E.Couriers then
+		for _, mage in ipairs(E.Couriers()) do
+			local unit = mage.key and DR.units[mage.key]
+			if unit and DR.UnitClassKey and DR.UnitClassKey(mage.key) == "MAGE"
+				and (not DR.Online or DR.Online(unit))
+				and (not water or (tonumber(mage.maxWater) or 0) > 0)
+				and (not food or (tonumber(mage.maxFood) or 0) > 0) then
+				return false
+			end
+		end
+	end
+	return true
 end
 
 function DR.LastReply()
