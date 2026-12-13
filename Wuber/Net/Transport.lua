@@ -201,6 +201,36 @@ local function transmitRoute(item)
 	return true
 end
 
+-- (2.6.5) Whispers arrive out of order, so a D or X that follows another to the same player within ORDER.KEEP s carries
+-- its number (1, 2, ...) as field 26, past every field a D has: Net.Inbox drops one that a later one overtook. A first
+-- one goes unnumbered, byte for byte as before; no older Wuber reads that far. The number is never left out to fit:
+-- text gives way instead, the note first (D field 23), then the summoner (17), then the place (1).
+local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1 }, out = {} } -- out: key -> { n, at }
+function ORDER.fit(text)
+	local over = #text - NETK.MAX_BYTES
+	if over <= 0 then return text end
+	local parts = W.Split(text) -- kind, protocol, then the fields: field i is parts[i + 2]
+	for _, i in ipairs(ORDER.CUT) do
+		local v = parts[i + 2] or ""
+		local cut = math.max(0, math.min(over, #v))
+		if cut > 0 then parts[i + 2], over = v:sub(1, #v - cut), over - cut end
+	end
+	return table.concat(parts, "~")
+end
+function ORDER.text(item)
+	if item.chan ~= "WHISPER" or (item.kind ~= "D" and item.kind ~= "X") then return item.text end
+	local key = W.Key(item.target)
+	local last = key and ORDER.out[key]
+	local n = (last and now() - last.at < ORDER.KEEP) and last.n + 1 or 0
+	local text = item.text
+	if n > 0 then
+		local _, tildes = text:gsub("~", "~") -- the kind, the protocol, then one "~" before each field
+		local numbered = text .. ("~"):rep(ORDER.FIELD - (tildes - 1)) .. n
+		if tildes - 1 < ORDER.FIELD then text = ORDER.fit(numbered) end
+	end
+	return text, key, n
+end
+
 -- true: done with (sent, or can never be sent); false: the game said "too fast", later
 local function transmit(item)
 	local CI = C_ChatInfo
@@ -250,7 +280,8 @@ local function transmit(item)
 			return true
 		end
 	end
-	local out = { pcall(CI.SendAddonMessage, W.PREFIX, item.text, item.chan, target) }
+	local text, orderKey, order = ORDER.text(item)
+	local out = { pcall(CI.SendAddonMessage, W.PREFIX, text, item.chan, target) }
 	-- Send-result counter (read by the tests and by diagnostics; never alters send behaviour)
 	local results = W.net.results
 	if type(results) ~= "table" then
@@ -306,6 +337,7 @@ local function transmit(item)
 			W.Fire("NETWORK", W.OnNetwork())
 		end
 		if item.chan == "WHISPER" then noteOut(item) end
+		if orderKey then ORDER.out[orderKey] = { n = order, at = now() } end
 		if item.chan == "CHANNEL" and BaseMod.channelSent then BaseMod.channelSent(true) end
 	else
 		W.net.failed = W.net.failed + 1
