@@ -701,9 +701,11 @@ W.On("PARTY_INVITE_REQUEST", function(inviter)
 	if (RANK[r.state] or 0) >= RANK.invited and not fromDriver and r.inviter then return end
 	-- (a request by chat only has no A: any invite then may be the driver's team)
 	if not fromDriver and (RANK[r.state] or 0) < RANK.accepted and not r.noAddon then return end
-	-- (2.6.5 review item 10) a rider in line takes someone else's invite as the ride's only when the driver named them,
-	-- or said the invite is out (S invited): a friend's invite is the game's business, and leaves the ride alone
-	if not fromDriver and not r.noAddon and r.stage ~= "invited" and not rideTeam(r, key) then return end
+	-- (2.6.5 review item 10) a rider waiting in line (told a place: r.position) takes someone else's invite as the ride's
+	-- only when the driver named them, or said the invite is out (S invited, which a driver sends a rider it takes from
+	-- its queue): a friend's invite is the game's business, and leaves the ride alone. A rider accepted straight away (no
+	-- place) still takes a teammate's invite as before (the "Accept invite" button)
+	if not fromDriver and not r.noAddon and r.position and r.stage ~= "invited" and not rideTeam(r, key) then return end
 	r.inviter = key
 	local trusted = fromDriver
 	-- accepted first, so the "invited" toast already knows Wuber joined the rider (no "Accept the invite.")
