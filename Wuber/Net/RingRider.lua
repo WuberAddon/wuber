@@ -49,8 +49,8 @@
 --   her row first-hand. A told driver who does not answer stays hearsay.
 -- The wire: Q with fields 4-6 (Net.RingList.qFields) through the outbox budget, M f / c / s read through Mod.heardM, which
 --   Net.RingList calls (it has already cleaned them). 2.6.5: a list or second-opinion question may carry field 7, my version
---   (Net.RingList.verFor), and the answer may then be the packed list (kind Z), which Net.RingList reads into the same table. An M is taken only from the driver this module asked (its own record,
---   L.asked) and, for c, only while her subscription runs (150 s after the last renewal).
+--   (Net.RingList.verFor), and the answer may then be the packed list (kind Z), read into the same table. An M is taken only
+--   from the driver this module asked (L.asked) and, for c, only while her subscription runs (150 s after the last renewal).
 
 local _, W = ...
 local Mod = W.Module("Net.RingRider", { "Core.Base" })
@@ -1209,42 +1209,27 @@ end
 -- Section C (2.6.5): ask in turn. All for one, and one for all: a rider with the window open asks ONE open driver for her
 -- table every K.POLL seconds, a different one each time, and hears every open driver from it.
 ---------------------------------------------------------------------------
--- The design, as built here (the driver's side is Net.RingList: tableAnswer, hintAsk):
---   * Who: a rider whose questions say her version (Net.RingList.verFor) while Net.RingList K.TURN_ON is on. Every list
---     question then carries the version in field 7, so the driver answers with her table: every driver she holds first-hand
---     and those who closed in her last minutes, in one packed list, at once, with no subscription and nothing pushed later.
---   * The opening: when the window opens, the two freshest drivers she knows are asked at once (first-hand open drivers of
---     this version first, then her saved list), never one asked in the last K.OPEN_SKIP s; a third K.OPEN_THIRD s later when
---     neither has answered. The window's own round still asks the names the turns do not cover (Mod.skip), but the old burst
---     to every known driver does not go (Mod.hold: one ordinary round instead). A rider who knows nobody: the first-driver
---     round of Net.Discovery, as before.
---   * The turn: every K.POLL s one table question to one open driver of this version she lists, at random, not the one asked
---     last and none asked in the last K.OPEN_SKIP s while another is left. A row she holds only from a table (told) may be
---     asked too, but never twice in a row: after a told row the next question goes to a driver she heard herself (a liar's
---     invented rows can waste at most every other question). A question with no answer after K.FAILOVER s, or one that
---     bounced: another driver at once (at most one such in K.FAILOVER s, and one per turn). Every K.UNKNOWN_EVERY-th turn,
---     and a turn with no driver left to ask, goes to one name no table covers instead (askUnknown).
---   * One name upward: the question may carry one open driver she heard herself in the last K.HINT_FRESH s that the asked
---     driver's last table lacked (field 9); the driver asks that name once, so two drivers who never met know each other.
---   * Rows: at most K.TABLE_ROWS read from one table. A table row is shown, never booked, until the driver answers herself;
---     it lives K.ROW_LIFE s after the last table that carried it. A newer word replaces an older one (the row's age says how
---     old the teller's word is). A row only one driver ever told, whose owner has not answered herself after K.ROW_LIFE s,
---     goes, and is not taken from that teller again for K.SOLE_BAN s. "Gone" in a table removes only a row she holds
---     second-hand; a driver she heard herself stays until she says so herself or her own clock runs out. A told row she asked
---     whose whisper bounced is a strike against each driver who gave it as heard first-hand (Net.RingTrust.checked: enough of
---     them and that driver's word about others is refused for the session); one who answered is a row checked.
---   * Old drivers are asked the old way: a driver whose own D shows an older version, or who answered a table question in
---     2.6.4's list form (kind M), is asked by the whisper rounds on their own schedule (Mod.skip) and never counts as the
---     driver of a turn. Names passed on in a K are asked at once, and while an older driver is about the rounds also ask
---     names of a version not known. So a realm whose drivers have not updated still fills the list.
---   * The home and the second opinion are the design before this one: with turns there is no home and they are not used (the
---     driver side still serves 2.6.4). The rider's own checks stay (K.SELF_AUDIT): the liars' scenes of the swarm showed
---     that without them a lying driver's table fills about half of a rider's list for its 150 s. Each driver whose table gave
---     rows has up to K.SELF_CHECKS of them asked by my own plain question (only a driver with two rows or more that she alone
---     has given for K.SOLE_WAIT s), once a session, never in a look's first
---     K.AUDIT_AFTER seconds and one driver per K.AUDIT_GAP; a driver the checks mark (Net.RingTrust) loses every row only
---     she gave, they are not taken from her again for K.SOLE_BAN s, and no new row is taken from her.
-
+-- The design (the driver's side is Net.RingList: tableAnswer, hintAsk):
+--   * Who: a rider whose questions say her version (Net.RingList.verFor) while K.TURN_ON is on; the driver answers a list
+--     question with her table (first-hand drivers and those who closed lately, packed, at once, nothing pushed later).
+--   * Opening: the two freshest drivers she knows at once (never one asked in the last K.OPEN_SKIP s), a third K.OPEN_THIRD s
+--     later when neither answered. No burst to every known driver (Mod.hold: one ordinary round, which asks the names the
+--     turns do not cover, Mod.skip). A rider who knows nobody: the first-driver round of Net.Discovery, as before.
+--   * Turn: every K.POLL s one table question to one open driver of this version, at random, not the last one, none asked in
+--     the last K.OPEN_SKIP s while another is left; after a told row the next goes to a driver heard first-hand. No answer
+--     after K.FAILOVER s, or a bounce: another driver at once (one per K.FAILOVER s and per turn). Every K.UNKNOWN_EVERY-th
+--     turn, and a turn with nobody to ask, goes to one name no table covers (askUnknown).
+--   * One name upward (field 9): one driver she heard herself in the last K.HINT_FRESH s that the asked driver's table lacked.
+--   * Rows: at most K.TABLE_ROWS a table; shown, never booked; K.ROW_LIFE s after the last table that carried it; a newer word
+--     replaces an older one. A row only one teller gave whose owner is silent after K.ROW_LIFE s goes, banned from that teller
+--     K.SOLE_BAN s. "Gone" removes only a second-hand row. A told row whose whisper bounced is a strike against its first-hand
+--     tellers (Net.RingTrust.checked).
+--   * Old drivers (older D, or a 2.6.4 kind-M answer) are asked by the rounds on their own schedule and never drive a turn.
+--     Names from a K are asked at once; while an older driver is about the rounds also ask names of unknown version.
+--   * No home and no second opinion under turns (the driver side still serves 2.6.4). The rider's own checks stay
+--     (K.SELF_AUDIT): without them a liar's table filled about half of a list for 150 s. Up to K.SELF_CHECKS rows of a teller
+--     with two or more sole rows held K.SOLE_WAIT s, once a session, not in a look's first K.AUDIT_AFTER s, one teller per
+--     K.AUDIT_GAP; a marked teller loses her sole rows and gives no new ones for K.SOLE_BAN s.
 TT = {
 	on = false,       -- the window was open at the last step
 	asked = {},       -- key -> { at, rec, told, tellers, why, done, got, alive, rows }: my table questions
@@ -1889,13 +1874,10 @@ function Mod.openRound()
 	S.openRoundAt = base().now()
 end
 
--- The closed window (the switch alone): presence goes only to those who are looking. A player whose window is closed and who
--- is not an open driver asks nobody but her favourites (the "favourite online" toast) and seen drivers last seen at a place
--- she watches (the watch toast), each at most once per K.CLOSED_GAP. Everything else she would have asked (the rounds every
--- 5 minutes, the login round, names passed on in a K) waits until she opens the window. A press of "Ping drivers" is never held,
--- and the sender of a "[Wuber]" advert just seen in chat is asked once (Mod.skip).
--- The closed window's one question goes to the favourite or watched-place driver asked longest ago (never asked: first). A
--- pick that the round could not ask (not in its list) does not hold the next round up.
+-- The closed window (the switch alone): a player whose window is closed and who is not an open driver asks only her favourites
+-- and seen drivers last seen at a place she watches (the toasts), each at most once per K.CLOSED_GAP, the one asked longest ago
+-- first (a pick the round could not ask does not hold the next round up). The rounds, the login round and K names wait for the
+-- window. "Ping drivers" is never held; the sender of a "[Wuber]" advert just seen in chat is asked once (Mod.skip).
 local function closedPick(t)
 	if S.closedPickT == t then return S.closedPick end
 	local fb = base().fb
@@ -1947,12 +1929,9 @@ end
 -- round: the round's own list (see amOpenIn); without it "am I an open driver?" is asked every time, as before.
 function Mod.skip(e, scope, force, round)
 	local function amOpen() return amOpenIn(round) end
-	-- (2.6.5) with turns running and the window open, a driver the turns cover (heard first-hand at this version, or a row
-	-- from a table) is never asked by the rounds. A driver of an older version is asked on the old schedule, at most once per
-	-- K.OLD_GAP. A name passed on in a K is asked at once, as before. Any other name (my saved list, a version not known) waits
-	-- for the turn (askUnknown), except in the round as the window opens and while an older driver is about: then the rounds
-	-- ask it too, at most once per K.OLD_GAP (older drivers answer no table). A rider who knows nobody (no driver heard, no
-	-- saved name to ask) has the rounds as before.
+	-- (2.6.5) with turns on and the window open: a driver the turns cover is never asked by the rounds; an older driver at
+	-- most once per K.OLD_GAP; a K name at once; any other name waits for askUnknown, except in the opening round and while
+	-- an older driver is about (then at most once per K.OLD_GAP). A rider who knows nobody has the rounds as before.
 	if not force and Mod.listsOn() and turnOn() and (uiShown() or S.openRoundAt == base().now()) and not amOpen() and (turnActive(now()) or #openCandidates(now(), true) > 0) then
 		if not oldDriver(e.key) then
 			-- (older drivers are about: a name of unknown version may be one, and no table names her: the round asks her too)
