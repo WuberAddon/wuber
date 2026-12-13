@@ -1059,6 +1059,48 @@ test("channel cycle 265 B8 v3 B2: one free slot: the same verdicts, one name at 
 	T.clean(w2)
 end)
 
+test("channel cycle 265 one free slot, put out of her name: her tests take the slot before the control does, so the doubt resolves", function()
+	local w = cycWorld(1)
+	local d = openDriver(w, ANITA)
+	w:advance(60)
+	local first = d.W.CHANNEL
+	limitTo(d, #d.player.channels) -- (the name she is in takes her last slot)
+	w:kickFromChannel(first, d) -- (gone with no notice: one slot free, and it is the one her tests need)
+	local most = 0
+	ok(until_(w, 120, function()
+		most = math.max(most, ourJoined(d))
+		return chan(d).status().signs >= 1 and chan(d).status().inDoubt == 0 and on(d, 1)
+	end) ~= nil, "the test in place joins it, hears her echo and ends the doubt" .. why(d))
+	eq(most, 1, "never two Wuber names at once")
+	eq(chan(d).skipped(first), false, "not skipped")
+	eq(deadCount(d), 0, "nothing dead")
+	T.clean(w)
+end)
+
+test("channel cycle 265 one free slot, a lock while the control waits out a fight: the control's name is not held for the session", function()
+	local w = cycWorld(2)
+	local d = openDriver(w, ANITA)
+	w:advance(60)
+	local first, second = d.W.CHANNEL, chan(d).Name(2)
+	limitTo(d, #d.player.channels)
+	local realNext, fought = chan(d).nextAfter, false
+	chan(d).nextAfter = function(name)
+		if not fought and chan(d).status().inDoubt == 1 then fought, d.player.combat = true, true end -- (the control is picking its name)
+		return realNext(name)
+	end
+	w:disableChannel(first)
+	ok(until_(w, DIES, function() return fought end) ~= nil, "the control started, in a fight" .. why(d))
+	w:advance(2)
+	chan(d).lock(first, "banned")
+	eq(chan(d).status().inDoubt, 0, "the lock ends the doubt")
+	d.player.combat = false
+	ok(until_(w, 60, function() return on(d, 2) end) ~= nil, "on the next name" .. why(d))
+	w:advance(40)
+	eq(chan(d).waiting(), false, "nothing held")
+	eq(chan(d).sign(second, "noecho"), true, "a dead sign for the second name is heard again")
+	T.clean(w)
+end)
+
 test("channel cycle 265 B5 v2: an X goes inside a hold", function()
 	local w = cycWorld(1)
 	local d = openDriver(w, ANITA)

@@ -874,10 +874,16 @@ local function control(d)
 	if not nx then return outage(d) end
 	controlOn[lower(nx)] = true
 	if W.FindLog then W.FindLog.Channel("control", n .. " " .. nx) end
+	local function dropped() -- (a lock or a close ended the doubt first: nx is not under the control any more)
+		if doubt[n] == d then return false end
+		controlOn[lower(nx)] = nil
+		return true
+	end
 	leave(d.name, function()
+		if dropped() then return rejoinLater(1) end -- (the leave waited out a fight)
 		speak, W.CHANNEL = nx, nx
 		W.After(1, function()
-			if doubt[n] ~= d then return end
+			if dropped() then return end
 			W.CheckChannel(false)
 			testName(nx, function(ok, why)
 				controlOn[lower(nx)] = nil
@@ -972,8 +978,9 @@ function Mod.sign(name, why)
 	doubt[n] = d
 	if W.FindLog then W.FindLog.Channel("suspect", n .. " " .. tostring(why)) end
 	scheduleTest(d, t + CHK.RETRIES[1])
-	local _, count = listed()
-	if Mod.limit() - count < 1 then -- (one free slot: the tests first, then the control alone)
+	local list, count = listed()
+	-- (her tests need a slot of their own for a name she is not in; one free slot: the tests first, then the control alone)
+	if Mod.limit() - count - (list[n] and 0 or 1) < 1 then
 		d.seq = true
 		return true
 	end
