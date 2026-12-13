@@ -118,17 +118,12 @@ local K = {
 	SOLE_BAN = 600,                -- a row only one driver told, whose owner never answered herself within ROW_LIFE: not taken from that teller again this long
 	TABLE_ROWS = 12,               -- rows read from one table
 	HINT_FRESH = 600,              -- the name a table question carries: an open driver I heard myself this recently
-	BURST_TURN = 12,               -- the old window-opening burst (every known driver) waits this long for a first table
 	AUDIT_AFTER = 10,              -- turns: the rider's own checks of a table's rows wait this long after the window opens ...
 	AUDIT_GAP = 4,                 -- ... and start one driver's checks per this many seconds (Net.RingTrust's own check pace)
 	UNKNOWN_EVERY = 4,             -- turns: every this many-th turn asks a name of unknown version (saved list, to confirm) ...
 	UNKNOWN_GAP = 300,             -- ... by a plain question, each at most once in this long (an older driver no table names)
 	SOLE_WAIT = 12,                -- turns: the rider's own checks look only at rows one driver alone has given this long
 	POLL_EMPTY = 10,               -- turns: while no driver at all is listed, a turn every this many seconds instead of K.POLL
-	UNKNOWN_STEP = 15,             -- turns: after a look's first K.UNKNOWN_AFTER s, a name of my saved list seen in the last ...
-	UNKNOWN_FRESH = 3600,          -- ... this many seconds and not heard yet is asked every this many (K.UNKNOWN_STEP) seconds ...
-	UNKNOWN_AFTER = 10,            -- ... (an older driver no table names is found this way; none left: nothing sent)
-	CONFIRM_STEP = 6,              -- turns: ... and a name another player named to me (to confirm) every this many seconds
 }
 Mod.K = K
 
@@ -263,6 +258,8 @@ local function track(t)
 	end)
 end
 
+local TT, turnOn, openCandidates, turnAudit, oldDriver, askUnknown, turnMin -- (section C, ask in turn: below; the functions above it look them up at call time)
+
 -- The hook in W.WhisperRound, after the round's time is recorded. True: this round must wait (the caller returns 0). opening: the
 -- other team's window-opening burst; it is delayed like any first round of an opening window and then goes out with opening intact.
 function Mod.hold(scope, force, t, opening)
@@ -283,6 +280,15 @@ function Mod.hold(scope, force, t, opening)
 	end
 	-- the window-opening burst (every known driver at once): with lists on it waits for a home (her last home is asked first);
 	-- only if none answers within K.BURST_WAIT does it go (step releases it)
+	if opening and not S.burstGo and Mod.listsOn() and uiShown() and not (W.BeaconFor and W.BeaconFor(nil)) and turnOn()
+		and #openCandidates(t, true) > 0 then
+		-- (2.6.5: the turn's opening asks the freshest drivers she knows: no burst to every known driver; one ordinary round
+		-- a moment later asks the names the turns do not cover (Mod.skip), within the usual cap)
+		W.After(1, function()
+			if uiShown() then W.WhisperRound("full") end
+		end)
+		return true
+	end
 	if opening and not S.burstGo and Mod.listsOn() and uiShown() and not (W.BeaconFor and W.BeaconFor(nil)) and Mod.burstWaits() then
 		S.burstAt = t
 		return true
@@ -348,7 +354,6 @@ local L = {
 
 local function now() return base().now() end
 local function listCodec() return W.Mod("Net.RingList") end
-local TT, turnOn, openCandidates, turnAudit, oldDriver, askUnknown -- (section C, ask in turn: below; the functions above it that need them look them up at call time)
 
 local function trust(name, ...)
 	local tr = W.Mod("Net.RingTrust")
@@ -444,13 +449,7 @@ end
 -- driver she holds first-hand. With nobody like that the burst goes at once, as the addon builds it.
 function Mod.burstWaits()
 	if turnOn() then
-		-- (2.6.5: with turns the opening has asked the freshest drivers she knows: the burst waits for a table when one of
-		-- them is known to answer tables; else it goes at once, as before, to every name the turns do not cover (Mod.skip))
-		for _, e in ipairs(openCandidates(now(), true)) do
-			local d = W.drivers[e.key]
-			if d and not d.told and d.ver ~= nil and W.VerAtLeast(d.ver, turnMin()) == true then return true end
-		end
-		return false
+		return false -- (2.6.5: with turns the burst never waits: Mod.hold drops it when the turn has somebody to ask)
 	end
 	if L.lastHome then return true end
 	for _, d in pairs(W.drivers) do
@@ -1217,13 +1216,15 @@ end
 --     and those who closed in her last minutes, in one packed list, at once, with no subscription and nothing pushed later.
 --   * The opening: when the window opens, the two freshest drivers she knows are asked at once (first-hand open drivers of
 --     this version first, then her saved list), never one asked in the last K.OPEN_SKIP s; a third K.OPEN_THIRD s later when
---     neither has answered. A rider who knows nobody: the first-driver round of Net.Discovery, as before (held K.BURST_TURN s
---     while a table may still come).
+--     neither has answered. The window's own round still asks the names the turns do not cover (Mod.skip), but the old burst
+--     to every known driver does not go (Mod.hold: one ordinary round instead). A rider who knows nobody: the first-driver
+--     round of Net.Discovery, as before. While nobody is listed, a turn every K.POLL_EMPTY s.
 --   * The turn: every K.POLL s one table question to one open driver of this version she lists, at random, not the one asked
 --     last and none asked in the last K.OPEN_SKIP s while another is left. A row she holds only from a table (told) may be
 --     asked too, but never twice in a row: after a told row the next question goes to a driver she heard herself (a liar's
 --     invented rows can waste at most every other question). A question with no answer after K.FAILOVER s, or one that
---     bounced: another driver at once (at most one such in K.FAILOVER s).
+--     bounced: another driver at once (at most one such in K.FAILOVER s, and one per turn). Every K.UNKNOWN_EVERY-th turn,
+--     and a turn with no driver left to ask, goes to one name no table covers instead (askUnknown).
 --   * One name upward: the question may carry one open driver she heard herself in the last K.HINT_FRESH s that the asked
 --     driver's last table lacked (field 9); the driver asks that name once, so two drivers who never met know each other.
 --   * Rows: at most K.TABLE_ROWS read from one table. A table row is shown, never booked, until the driver answers herself;
@@ -1235,11 +1236,13 @@ end
 --     them and that driver's word about others is refused for the session); one who answered is a row checked.
 --   * Old drivers are asked the old way: a driver whose own D shows an older version, or who answered a table question in
 --     2.6.4's list form (kind M), is asked by the whisper rounds on their own schedule (Mod.skip) and never counts as the
---     driver of a turn. So a realm whose drivers have not updated still fills the list.
+--     driver of a turn. Names passed on in a K are asked at once, and while an older driver is about the rounds also ask
+--     names of a version not known. So a realm whose drivers have not updated still fills the list.
 --   * The home and the second opinion are the design before this one: with turns there is no home and they are not used (the
 --     driver side still serves 2.6.4). The rider's own checks stay (K.SELF_AUDIT): the liars' scenes of the swarm showed
 --     that without them a lying driver's table fills about half of a rider's list for its 150 s. Each driver whose table gave
---     rows has up to K.SELF_CHECKS of them asked by my own plain question, once a session, never in a look's first
+--     rows has up to K.SELF_CHECKS of them asked by my own plain question (only a driver with two rows or more that she alone
+--     has given for K.SOLE_WAIT s), once a session, never in a look's first
 --     K.AUDIT_AFTER seconds and one driver per K.AUDIT_GAP; a driver the checks mark (Net.RingTrust) loses every row only
 --     she gave, they are not taken from her again for K.SOLE_BAN s, and no new row is taken from her.
 
@@ -1259,10 +1262,9 @@ TT = {
 	st = { asked = 0, opening = 0, third = 0, poll = 0, failover = 0, tables = 0, old = 0, rows = 0, cut = 0, banned = 0,
 		toldAsked = 0, bounced = 0, opens = 0, audits = 0, caught = 0, unknown = 0 },
 	turns = 0,        -- polls so far (every K.UNKNOWN_EVERY-th asks a name of unknown version)
-	unknownAt = -1000, -- the last name of my saved list asked by the step of K.UNKNOWN_STEP
 }
 
-local function turnMin()
+function turnMin()
 	local codec = listCodec()
 	return codec and codec.K and codec.K.TURN_MIN_VER or "2.6.5"
 end
@@ -1413,9 +1415,8 @@ end
 -- A turn's plain question to a name whose version I do not know: a name of my saved list I hold no row of, or a name waiting
 -- to be confirmed (those first); the one seen or named last (the likeliest to drive now), each at most once in K.UNKNOWN_GAP. Her D, if she drives,
 -- says her version: an updated driver joins the turns, an older one the rounds' old schedule. False: nobody to ask now.
-function askUnknown(t, freshOnly, confirmOnly)
+function askUnknown(t)
 	local fb = base().fb
-	local wall = type(time) == "function" and time() or nil
 	local best, bestAt
 	local bestPri
 	local function consider(key, name, addr, at, pri)
@@ -1428,10 +1429,8 @@ function askUnknown(t, freshOnly, confirmOnly)
 		end
 	end
 	-- (the freshest first: a name seen lately is the likeliest to be driving now)
-	for key, s in pairs(confirmOnly and {} or base().seenList()) do
-		if type(s) == "table" and W.SeenHere(s) and not (freshOnly and not (wall and tonumber(s.at) and wall - tonumber(s.at) <= K.UNKNOWN_FRESH)) then
-			consider(key, s.name, s.addr, s.at, 0)
-		end
+	for key, s in pairs(base().seenList()) do
+		if type(s) == "table" and W.SeenHere(s) then consider(key, s.name, s.addr, s.at, 0) end
 	end
 	-- (names to confirm first: a driver named them lately, so they are the likeliest to be driving now)
 	for key, u in pairs(fb.unconfirmed or {}) do
@@ -1523,11 +1522,6 @@ local function turnStep(t)
 			end
 		end
 		TT.rest = nil
-	end
-	if TT.openAt and t - TT.openAt >= K.UNKNOWN_AFTER and t - TT.unknownAt >= K.CONFIRM_STEP then
-		-- (a name to confirm every K.CONFIRM_STEP s, a saved name every K.UNKNOWN_STEP s)
-		local sent, pri = askUnknown(t, true, t - TT.unknownAt < K.UNKNOWN_STEP)
-		if sent then TT.unknownAt = t end
 	end
 	if t >= TT.nextAt then
 		-- every K.UNKNOWN_EVERY-th turn asks a name of unknown version instead (and any turn with nobody else to ask)
@@ -1716,10 +1710,9 @@ end
 local function step()
 	local t = now()
 	if S.burstAt then
-		local turn = turnOn()
-		if Mod.home() or (turn and TT.gotAt and TT.gotAt >= S.burstAt and next(L.old) == nil) or not uiShown() then
-			S.burstAt = nil -- a home answered, or a table came and no older driver is about (or the window closed): no burst
-		elseif t - S.burstAt >= (turn and K.BURST_TURN or K.BURST_WAIT) then
+		if Mod.home() or not uiShown() then
+			S.burstAt = nil -- a home answered (or the window closed): no burst
+		elseif t - S.burstAt >= K.BURST_WAIT then
 			S.burstAt, S.burstGo = nil, true
 			pcall(W.WhisperRound, "full", false, true)
 			S.burstGo = false
