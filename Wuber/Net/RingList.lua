@@ -45,8 +45,9 @@
 -- The packed list (kind Z, new in 2.6.5): the same rows as an M in fewer bytes, so one whisper holds up to K.PACKED_ROWS
 -- (12) drivers instead of 6 and a busy lighthouse spends fewer whispers on a list. M and Q are frozen as 2.6.4 shipped them;
 -- Z is another kind beside them, and plain printable text like them (letters and digits before the name; no raw bytes).
---   Z (by whisper only): Z~proto~f1~f2~f3~f4~row~row...  f1, f3 and f4 are those of an M, f2 is "f", "c" or "s" (a driver's
---     check is always answered by an M: it is one message either way). A row is  H P AA price Name  written with no
+--   Z (by whisper only): Z~proto~f1~f2~f3~f4~row~row...  f1 and f4 are those of an M, f3 too except that a place of W.PLACES
+--     is "#" and its number there in two base-62 digits (placeWire; an unknown code makes its rows bad), f2 is "f", "c" or "s" (a
+--     driver's check is always answered by an M: it is one message either way). A row is  H P AA price Name  written with no
 --     separator; every character before the name is one of 0-9A-Za-z, read as a base-62 digit (0-9 = 0..9, A-Z = 10..35,
 --     a-z = 36..61):
 --       H      n * 8 + state * 2 + mark: state 0 = o, 1 = b, 2 = p, 3 = g; mark 1 = heard from her myself, 0 = told; n = how
@@ -570,10 +571,7 @@ local PLACE_IX -- [W.NormPlace(name)] = its number in W.PLACES
 local function placeWire(p)
 	if not PLACE_IX then
 		PLACE_IX = {}
-		for i, e in ipairs(W.PLACES or {}) do
-			local n = W.NormPlace(e.name)
-			if n ~= "" and not PLACE_IX[n] then PLACE_IX[n] = i end
-		end
+		for i, e in ipairs(W.PLACES or {}) do PLACE_IX[W.NormPlace(e.name)] = PLACE_IX[W.NormPlace(e.name)] or i end
 	end
 	local i = PLACE_IX[W.NormPlace(p)]
 	return i and ("#" .. P.to(i, 2)) or p
