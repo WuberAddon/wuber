@@ -513,7 +513,7 @@ test("reorder: A6 v4 a lower number read after her old one lapsed is her newest:
 	T.clean(w)
 end)
 
-test("reorder: A6 v3 the longest D there can be, with fields 26 and 27, is 255 bytes or less", function()
+test("reorder: A6 v3 the longest D there can be, with fields 26 and 27, is 250 bytes or less", function()
 	local w = T.newWorld({ seed = SEED + 15 })
 	local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
 	T.settle(w)
@@ -523,7 +523,7 @@ test("reorder: A6 v3 the longest D there can be, with fields 26 and 27, is 255 b
 	ok(#text >= 240, "the D as built is at the codec's cap (" .. #text .. ")") -- (W.Encode trims long fields itself)
 	local ORDER = d.W.Mod("Net.Transport").ORDER
 	local out = ORDER.text({ chan = "CHANNEL", kind = "D", text = text })
-	ok(#out <= 255, "it leaves at 255 bytes or less (" .. #out .. ")")
+	ok(#out <= 250, "it leaves at 250 bytes or less (" .. #out .. ")")
 	local _, _, f = d.W.Decode(out)
 	ok(f and tonumber(f[26]) ~= nil, "with her number in field 26")
 	T.clean(w)
@@ -546,7 +546,7 @@ local function wholeUtf8(s)
 end
 
 -- (failing first: ORDER.fit cut a note at the byte count, so a German or Russian note could end in half a letter)
-test("reorder: v4 the longest German and Russian note ends on a whole character, and the D is 255 bytes or less", function()
+test("reorder: v4 the longest German and Russian note ends on a whole character, and the D is 250 bytes or less", function()
 	local w = T.newWorld({ seed = SEED + 16 })
 	local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
 	T.settle(w)
@@ -562,7 +562,7 @@ test("reorder: v4 the longest German and Russian note ends on a whole character,
 				("b"):rep(12), "9", "9", ("R"):rep(40), "1", ("S"):rep(48), "3:600", "1", "9", "600", "9999", note, "1", "1", "", "400" }
 			local text = d.W.Encode("D", unpack(t, 1, 27))
 			local out = ORDER.text({ chan = "CHANNEL", kind = "D", text = text })
-			ok(#out <= 255, lang .. " " .. shift .. ": 255 bytes or less (" .. #out .. ")")
+			ok(#out <= 250, lang .. " " .. shift .. ": 250 bytes or less (" .. #out .. ")")
 			local _, _, f = d.W.Decode(out)
 			ok(f and wholeUtf8(f[23] or ""), lang .. " " .. shift .. ": the note ends on a whole character")
 			ok(wholeUtf8(out), lang .. " " .. shift .. ": the whole D is whole UTF-8")
