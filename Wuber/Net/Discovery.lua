@@ -843,9 +843,16 @@ function W.WhisperRound(scope, force, opening)
 			picked[#picked + 1] = e
 		end
 	end
-	-- (pre-mortem T2) the cold round's starter names and founders are only for finding a first driver: one not sent yet when
-	-- a driver is listed stays unasked (and keeps its place among the kept names), so the first minute stays within its count
+	-- (pre-mortem T2) the cold round's starter names and founders are only for finding a first driver: one not sent yet when a
+	-- listed driver has answered this round stays unasked (and keeps its kept place). A driver only heard on the channel does
+	-- not stop them: a founder's answer also carries the directory's names
 	local coldPlan = listsNobody
+	local function answered()
+		for k in pairs(W.drivers) do
+			if (fb.answeredAt[k] or -1) >= t then return true end
+		end
+		return false
+	end
 	for i = 1, #picked do
 		local e = picked[i]
 		local q0 = fb.qAt[e.key]
@@ -866,7 +873,7 @@ function W.WhisperRound(scope, force, opening)
 			local h = fb.chanHeard[e.key]
 			if h and now() - h < NETK.CHANNEL_FRESH and W.drivers[e.key] then return end
 			if BaseMod.away(e.key, now()) then return end
-			if coldPlan and i > 1 and next(W.drivers) ~= nil and isStarterName(e) then
+			if coldPlan and i > 1 and isStarterName(e) and answered() then
 				if fb.qAt[e.key] == t then fb.qAt[e.key] = q0 end
 				return
 			end
