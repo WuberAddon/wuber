@@ -1,0 +1,338 @@
+-- Leylines 2.6.5: whispers arrive OUT OF ORDER (measured in game, 13 Dec 2026: a burst of 20 addon whispers all arrived, as
+-- 1,2,3,8,4,14,...). World:reorderWhispers(seed, spread) makes the fake network do the same; here it is on, or a message is
+-- simply handed over early. Every place where one whisper's meaning depends on another's:
+--   lists in several parts (Z), driver rows (M, Z), "gone" and "open" (M, Z rows; a driver's own D and X), the codes of an I
+--   (names sent once, then by code; places travel inside each message), the steps of a ride (A, S).
+-- WUBER_LIST_SEED=n runs the file with another seed (the hosted runners draw other numbers).
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local R = dofile(T.dir .. "/lib/rings.lua")(T)
+
+local SEED = tonumber(os.getenv("WUBER_LIST_SEED")) or 5
+local SPOT, LH, NEW = "Ratchet", "Light House", "2.6.5"
+
+local function trow(name, price, state, age) return { name = name, state = state or "o", price = price or 6000, age = age or 5, mark = 1, place = SPOT } end
+local function gone(name) return { name = name, state = "g", price = 0, age = 3, mark = 1, place = SPOT } end
+
+local function dText(price, ver)
+	return "D~1~" .. SPOT .. "~1413~500~500~" .. price .. "~~open~1~0~~" .. (ver or NEW) .. "~~~~Stormrage"
+end
+
+-- A 2.6.5 rider with no channel whose home is the bot LH, her window open at SPOT.
+local function home(seed)
+	local w = T.newWorld({ seed = seed })
+	local r = R.rider(w, T.TESTCHAR, { rewrite = R.onLists, version = NEW, packed = true, codes = true })
+	w:splitChannel(r, "lonely")
+	r.W.db.seenDrivers[r.W.Key(LH)] = { name = LH, addr = LH, at = r.env.time() - 10, place = SPOT }
+	w:addBot(LH, { spot = SPOT })
+	T.settle(w)
+	r.W.Mod("Net.RingRider").want(SPOT)
+	r.W.UI.Toggle(true)
+	w:advance(4)
+	w:inject(LH, dText(6000), "WHISPER", r)
+	return w, r
+end
+
+local function known(w, rows)
+	for _, x in ipairs(rows) do
+		if not w:player(x.name) then w:addBot(x.name, { spot = SPOT }) end
+	end
+end
+
+-- A list whisper of the home, built but not yet handed over.
+local function listText(w, r, kind, what, rows)
+	known(w, rows)
+	local RL = r.W.Mod("Net.RingList")
+	local fields = kind == "Z" and RL.buildZ(what, rows, nil, SPOT) or RL.buildM(what, rows, nil, SPOT)
+	return r.W.Encode(kind, unpack(fields))
+end
+
+-- ... and her next I (lh = { tab, n }), under the token of the rider's last list question.
+local function iText(w, r, lh, what, rows)
+	known(w, rows)
+	for _, m in ipairs(T.msgs(w, "Q", r.player.name, "WHISPER")) do
+		local _, _, f = r.W.Decode(m.text)
+		if m.target:lower() == LH:lower() and f[8] then lh.tok = lh.tok or f[8]:sub(1, 1) end
+	end
+	local RL = r.W.Mod("Net.RingList")
+	lh.n = lh.n + 1
+	local fields = RL.buildI(what, rows, lh.tab, lh.tok .. RL.seqChar(lh.n), what == "f" and SPOT or nil)
+	return r.W.Encode("I", unpack(fields))
+end
+
+local function give(w, r, text) w:inject(LH, text, "WHISPER", r) end
+local function listed(r, name) return r.W.drivers[r.W.Key(name)] end
+local function price(r, name) return listed(r, name) and listed(r, name).price end
+local function syncStats(r) return r.W.Mod("Net.RingRider").listStats().sync end
+
+local function rowsOf(r)
+	local out = {}
+	for key, d in pairs(r.W.drivers) do
+		if d.told then out[key] = { state = d.state, price = d.price, dest = d.dest } end
+	end
+	return out
+end
+
+test("reorder: the fake network delivers a burst of whispers in a seeded random order, all of it, and only when told to", function()
+	local function burst(seed)
+		local w = T.newWorld({ seed = 3 })
+		local r = R.rider(w, T.TESTCHAR, { version = NEW })
+		T.settle(w)
+		local got = {}
+		local f = r.env.CreateFrame("Frame")
+		f:RegisterEvent("CHAT_MSG_ADDON")
+		f:SetScript("OnEvent", function(_, _, prefix, text) if prefix == "WUBERTEST" then got[#got + 1] = text end end)
+		r.env.C_ChatInfo.RegisterAddonMessagePrefix("WUBERTEST")
+		if seed then w:reorderWhispers(seed, 1) end
+		for i = 1, 20 do w:inject("Some One", tostring(i), "WHISPER", r, "WUBERTEST") end
+		w:advance(3)
+		return table.concat(got, ",")
+	end
+	local plain, a = burst(nil), burst(SEED)
+	eq(plain, "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20", "off: in the order sent")
+	ok(a ~= plain, "on: another order: " .. a)
+	eq(burst(SEED), a, "the same seed gives the same order")
+	local n = 0
+	for _ in a:gmatch("%d+") do n = n + 1 end
+	eq(n, 20, "all of them arrive")
+end)
+
+-- held already: every Z is whole in itself (rows with their places), so parts add up in any order and a missing part
+-- leaves no half row behind
+test("reorder: a first list in two Z parts ends the same in either order, and one part alone lists only whole rows", function()
+	local function run(order)
+		local w, r = home(SEED + 1)
+		local parts = {
+			listText(w, r, "Z", "f", { trow("Ana Smith", 6100), trow("Bea Jones", 6200) }),
+			listText(w, r, "Z", "c", { trow("Cal Stone", 6300), trow("Dee Marsh", 6400) }),
+		}
+		for _, i in ipairs(order) do give(w, r, parts[i]) end
+		w:advance(3)
+		local out = rowsOf(r)
+		T.clean(w)
+		return out
+	end
+	local one, two, half = run({ 1, 2 }), run({ 2, 1 }), run({ 2 })
+	eq(R.digest(two), R.digest(one), "the same four drivers whichever part came first")
+	local n = 0
+	for _, d in pairs(half) do
+		n = n + 1
+		ok(d.state == "open" and d.price > 0 and d.dest == SPOT, "a whole row")
+	end
+	eq(n, 2, "one part: its two rows and no other")
+end)
+
+for _, kind in ipairs({ "M", "Z" }) do
+	test("reorder: an older " .. kind .. " row that arrives after a newer one of the same driver does not win", function()
+		local w, r = home(SEED + 2)
+		give(w, r, listText(w, r, kind, "f", { trow("Ana Smith", 6000, "o", 40) }))
+		w:advance(2)
+		local older = listText(w, r, kind, "c", { trow("Ana Smith", 6100, "o", 30) })
+		local newer = listText(w, r, kind, "c", { trow("Ana Smith", 7000, "b", 1) })
+		give(w, r, newer)
+		give(w, r, older)
+		w:advance(2)
+		eq(price(r, "Ana Smith"), 7000, "the newer price stays")
+		eq(listed(r, "Ana Smith").state, "busy", "and the newer state")
+		T.clean(w)
+	end)
+
+	test("reorder: a " .. kind .. " 'gone' that overtook the older 'open' row never brings the driver back", function()
+		local w, r = home(SEED + 3)
+		give(w, r, listText(w, r, kind, "f", { trow("Ana Smith"), trow("Bea Jones") }))
+		w:advance(2)
+		local open = listText(w, r, kind, "c", { trow("Ana Smith", 6500), trow("Cal Stone") })
+		local closed = listText(w, r, kind, "c", { gone("Ana Smith") })
+		give(w, r, closed)
+		give(w, r, open)
+		w:advance(2)
+		eq(listed(r, "Ana Smith"), nil, "she stays gone")
+		ok(listed(r, "Cal Stone"), "the other row of the older message is taken")
+		w:advance(10)
+		give(w, r, listText(w, r, kind, "c", { trow("Ana Smith", 6600) }))
+		w:advance(2)
+		eq(price(r, "Ana Smith"), 6600, "seconds later her new opening is taken")
+		T.clean(w)
+	end)
+end
+
+test("reorder: an I that overtook the one before it waits for it: read by code, in order, and the token holds", function()
+	local w, r = home(SEED + 4)
+	local lh = { tab = {}, n = 0 }
+	give(w, r, iText(w, r, lh, "f", { trow("Ana Smith", 6100), trow("Bea Jones", 6200) }))
+	w:advance(2)
+	local two = iText(w, r, lh, "c", { trow("Cal Stone", 6300) })       -- the name, and so the definition of her code
+	local three = iText(w, r, lh, "c", { trow("Cal Stone", 8800) })     -- her code
+	local four = iText(w, r, lh, "c", { gone("Ana Smith") })
+	give(w, r, four)
+	give(w, r, three)
+	w:advance(0.3)
+	eq(listed(r, "Cal Stone"), nil, "a code before its name: nothing shown of it")
+	ok(listed(r, "Ana Smith"), "and nothing of a later message either")
+	give(w, r, two)
+	w:advance(0.3)
+	eq(price(r, "Cal Stone"), 8800, "then all of them, in order")
+	eq(listed(r, "Ana Smith"), nil, "the leaving too")
+	eq(syncStats(r).breaks, 0, "no token ended") eq(syncStats(r).read, 2, "two rows read by code")
+	T.clean(w)
+end)
+
+test("reorder: a code whose definition never arrives is never shown wrong: the token ends and she asks again", function()
+	local w, r = home(SEED + 5)
+	local lh = { tab = {}, n = 0 }
+	give(w, r, iText(w, r, lh, "f", { trow("Ana Smith", 6100) }))
+	w:advance(2)
+	iText(w, r, lh, "c", { trow("Cal Stone", 6300) }) -- built, never arrives
+	give(w, r, iText(w, r, lh, "c", { trow("Cal Stone", 8800) }))
+	w:advance(5)
+	eq(listed(r, "Cal Stone"), nil, "not listed from a code she cannot read")
+	eq(price(r, "Ana Smith"), 6100, "what she had is as it was")
+	eq(syncStats(r).breaks, 1, "her token ended, so the home is asked again")
+	T.clean(w)
+end)
+
+test("reorder: a morning of I whispers, all handed over at once in seeded random order, ends as when they came in order", function()
+	local function run(seed)
+		local w, r = home(SEED + 6)
+		local lh = { tab = {}, n = 0 }
+		local texts = {
+			iText(w, r, lh, "f", { trow("Ana Smith", 6100), trow("Bea Jones", 6200) }),
+			iText(w, r, lh, "c", { trow("Cal Stone", 6300) }),
+			iText(w, r, lh, "c", { trow("Bea Jones", 7000), trow("Cal Stone", 6300, "b") }),
+			iText(w, r, lh, "c", { gone("Ana Smith") }),
+			iText(w, r, lh, "c", { trow("Bea Jones", 7200) }),
+		}
+		if seed then w:reorderWhispers(seed, 1) end
+		for _, t in ipairs(texts) do give(w, r, t) end
+		w:advance(6)
+		local out = { rows = R.digest(rowsOf(r)), breaks = syncStats(r).breaks }
+		T.clean(w)
+		return out
+	end
+	local straight = run(nil)
+	for seed = SEED, SEED + 11 do
+		local got = run(seed)
+		eq(got.rows, straight.rows, "seed " .. seed .. ": the same rows")
+		eq(got.breaks, 0, "seed " .. seed .. ": no token ended")
+	end
+end)
+
+-- a driver's own D and X carry no time: the sender numbers the ones that follow each other to one rider
+test("reorder: a driver's D, D, X in one burst never leaves her listed, and D, X, D never leaves her gone or old", function()
+	local function run(seed, steps)
+		local w = T.newWorld({ seed = SEED + 7 })
+		local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
+		local r = R.rider(w, T.TESTCHAR, { version = NEW })
+		w:splitChannel(r, "lonely")
+		T.settle(w)
+		w:reorderWhispers(seed, 2)
+		for _, p in ipairs(steps) do
+			if p == "X" then d.W.SendTo(r.player.name, "X")
+			else d.W.SendTo(r.player.name, "D", SPOT, 1413, 500, 500, p, "", "open", 1, 0, d.W.Faction(), NEW) end
+			w:advance(0.05) -- (handed over before the next, so the queue does not replace it)
+		end
+		w:advance(8)
+		local row = listed(r, T.ANITA)
+		local sent = {}
+		for _, m in ipairs(T.msgs(w, nil, d.player.name, "WHISPER")) do
+			if m.text:match("^[DX]~") then sent[#sent + 1] = m.text end
+		end
+		T.clean(w)
+		return row and row.price, sent
+	end
+	for seed = SEED, SEED + 11 do
+		eq(run(seed, { 6000, 6100, "X" }), nil, "seed " .. seed .. ": closed last: not listed")
+		eq(run(seed, { 6000, "X", 6200 }), 6200, "seed " .. seed .. ": open again last: listed at the last price")
+	end
+	local _, sent = run(SEED, { 6000, 6100, "X" })
+	eq(#sent, 3, "three whispers left")
+	ok(not sent[1]:find("~1$"), "the first goes byte for byte as before: " .. sent[1])
+	ok(sent[2]:find("~1$") and sent[3]:find("~2$"), "the ones right after it are numbered: " .. sent[3])
+	ok(#sent[2] <= 250 and #sent[3] <= 250, "within 250 bytes")
+end)
+
+-- A D of 252 bytes with a 32-byte note in field 23: no room left for a number behind it
+local function longD(d, price)
+	local t = { SPOT, 1413, 500, 500, price, "", "open", 1, 0, d.W.Faction(), NEW }
+	for i = 12, 22 do t[i] = "" end
+	t[23] = ("n"):rep(32)
+	local need = 252 - #d.W.Encode("D", unpack(t, 1, 23))
+	for _, i in ipairs({ 17, 6, 12 }) do
+		t[i] = ("x"):rep(math.max(0, math.min(60, need)))
+		need = need - #t[i]
+	end
+	eq(#d.W.Encode("D", unpack(t, 1, 23)), 252, "the long D is as long as meant")
+	return t
+end
+
+test("reorder: a D with a long note that follows an X keeps its number: the note gives way, and it is shown", function()
+	local function run(seed, steps)
+		local w = T.newWorld({ seed = SEED + 9 })
+		local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
+		local r = R.rider(w, T.TESTCHAR, { version = NEW })
+		w:splitChannel(r, "lonely")
+		T.settle(w)
+		if seed then w:reorderWhispers(seed, 2) end
+		for _, s in ipairs(steps) do
+			if s == "X" then d.W.SendTo(r.player.name, "X")
+			elseif s.long then d.W.SendTo(r.player.name, "D", unpack(longD(d, s.long), 1, 23))
+			else d.W.SendTo(r.player.name, "D", SPOT, 1413, 500, 500, s.short, "", "open", 1, 0, d.W.Faction(), NEW) end
+			w:advance(0.05)
+		end
+		w:advance(8)
+		local sent = {}
+		for _, m in ipairs(T.msgs(w, nil, d.player.name, "WHISPER")) do
+			if m.text:match("^[DX]~") then sent[#sent + 1] = m.text end
+		end
+		local out = price(r, T.ANITA)
+		T.clean(w)
+		return out, sent
+	end
+	local got, sent = run(nil, { { short = 6000 }, "X", { long = 6200 } })
+	eq(got, 6200, "in order: shown")
+	eq(#sent, 3, "three whispers left")
+	ok(sent[3]:find("~2$"), "the number is kept: " .. sent[3])
+	ok(#sent[3] <= 255, "within 255 bytes: " .. #sent[3])
+	ok(sent[3]:find("~n+~~~2$"), "the note is shortened, not dropped: " .. sent[3])
+	for seed = SEED, SEED + 11 do
+		eq(run(seed, { { short = 6000 }, "X", { long = 6200 } }), 6200, "seed " .. seed .. ": open again last: listed")
+		eq(run(seed, { { short = 6000 }, { long = 6100 }, "X" }), nil, "seed " .. seed .. ": closed last: not listed")
+	end
+end)
+
+-- the receiver: a message so long that no number fits behind it has no known order (a sender could not have numbered it)
+test("reorder: an unnumbered D too long to be numbered is not taken as older than a numbered X", function()
+	local w = T.newWorld({ seed = SEED + 10 })
+	local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
+	local r = R.rider(w, T.TESTCHAR, { version = NEW })
+	w:splitChannel(r, "lonely")
+	T.settle(w)
+	local x = "X~1" .. ("~"):rep(26) .. "1"
+	w:inject(T.ANITA, x, "WHISPER", r)
+	w:inject(T.ANITA, dText(6000), "WHISPER", r)
+	w:advance(1)
+	eq(listed(r, T.ANITA), nil, "a short unnumbered D is the first of a burst, so older than the X")
+	w:inject(T.ANITA, d.W.Encode("D", unpack(longD(d, 6200), 1, 23)), "WHISPER", r)
+	w:advance(1)
+	eq(price(r, T.ANITA), 6200, "the long one is read as it arrives")
+	T.clean(w)
+end)
+
+-- held already: a ride only moves forward
+test("reorder: a ride's 'invited' step that overtook the accept leaves the ride invited", function()
+	local w = T.newWorld({ seed = SEED + 8 })
+	local r = R.rider(w, T.TESTCHAR, { version = NEW })
+	w:addBot(T.ANITA, { spot = SPOT })
+	T.settle(w)
+	w:inject(T.ANITA, dText(6000), "WHISPER", r)
+	local ride = r.W.RequestRide(T.ANITA)
+	w:advance(1)
+	ok(ride, "asked")
+	if ride then
+		w:inject(T.ANITA, "S~1~" .. ride.id .. "~invited", "WHISPER", r)
+		w:inject(T.ANITA, "A~1~" .. ride.id .. "~6000~5", "WHISPER", r)
+		w:advance(1)
+		eq(r.W.ride and r.W.ride.state, "invited", "the older accept does not put it back")
+	end
+	T.clean(w)
+end)
