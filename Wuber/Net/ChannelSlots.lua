@@ -538,6 +538,8 @@ local function leave(name, after)
 		pcall(LeaveChannelByName, name)
 		S.leaving[l] = nil
 		S.leftAt[l] = now()
+		local C = chan()
+		if C.leaveSent then C.leaveSent(l) end
 		S.stats.leaves = S.stats.leaves + 1
 		say("leave", l)
 		if after then after() end
@@ -649,10 +651,13 @@ function Mod.tick()
 		local keep = want[l] or S.pending[l] or held[l] or (l == live and (Mod.tester() or Mod.role() == "driver"))
 		-- (in game 13 Dec 2026: a kicked or banned name stays listed and its leave can do nothing for minutes; it is left
 		-- again at most once in its skip time, Net.Channels.mayLeaveAgain, and keeps its slot meanwhile: counted below)
-		if C.isName and C.isName(l) and not keep and not (C.mayLeaveAgain and not C.mayLeaveAgain(l)) then
+		-- (mayLeaveAgain counts a try: asked last, only when a leave really goes: not while one of it waits out a fight,
+		-- and never the name W.CHANNEL holds while the plan has none)
+		if C.isName and C.isName(l) and not keep and not S.leaving[l] and (l ~= live or plan[1])
+			and not (C.mayLeaveAgain and not C.mayLeaveAgain(l)) then
 			if l ~= live then
 				leave(l)
-			elseif plan[1] then
+			else
 				-- (W.CHANNEL is no longer held: leave it; Net.Channels' sync then takes the plan's LIVE)
 				leave(l, function() W.After(1, function() W.CheckChannel(true) end) end)
 			end

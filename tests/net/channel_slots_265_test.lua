@@ -1068,3 +1068,52 @@ test("channel slots 265: B2 v4 a driver with free slots in a doubt and a control
 		T.clean(w)
 	end
 end)
+
+-- A rider in "WuberNet" who is in use, with the plan the test sets; leaves of that name are counted (and do nothing
+-- when stuck, as after a kick: it stays listed).
+local function oldNameRider(seed, stuck)
+	local w = slotWorld(seed)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 30)
+	local sent, real = {}, w.leaveChannel
+	function w.leaveChannel(self, client, cname)
+		if type(cname) == "string" and cname:lower() == "wubernet" then
+			sent[#sent + 1] = self.time
+			if stuck then return end
+		end
+		return real(self, client, cname)
+	end
+	local plan = {}
+	slots(r).plan = function() return plan end
+	r.env.JoinTemporaryChannel("WuberNet")
+	r.W.UI.Show("home")
+	w:advance(1)
+	ok(inList(r, "WuberNet"), "she is in the old name")
+	eq(r.W.CHANNEL, "WuberNet", "it is the name she holds")
+	local function move() plan[1] = { name = chan(r).Name(2), role = "live" } end
+	return w, r, sent, move
+end
+
+test("channel slots 265: a rider with no plan yet keeps her leave tries; she leaves the old name once her drivers move", function()
+	local w, r, sent, move = oldNameRider(31)
+	w:advance(300)
+	eq(#sent, 0, "no plan: nothing is left")
+	move()
+	ok(until_(w, 30, function() return not inList(r, "WuberNet") end) ~= nil, "she left the old name (leaves sent: " .. #sent .. ")")
+	T.clean(w)
+end)
+
+test("channel slots 265: a leave put off by combat does not use up the second try", function()
+	local w, r, sent, move = oldNameRider(32, true)
+	r.player.combat = true
+	move()
+	w:advance(200)
+	eq(#sent, 0, "nothing left in combat")
+	r.player.combat = false
+	w:advance(60)
+	eq(#sent, 1, "one leave after combat, not the retry on its heels")
+	w:advance(120)
+	eq(#sent, 2, "the retry, 2 minutes after the leave that went out")
+	ok(sent[2] - sent[1] >= 120, "apart: " .. (sent[2] - sent[1]) .. " s")
+	T.clean(w)
+end)
