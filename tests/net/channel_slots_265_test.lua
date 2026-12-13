@@ -305,6 +305,12 @@ test("channel slots 265: B13 a rider with a stale saved name is on the drivers' 
 	local n2 = chan(r).Name(2)
 	ok(until_(w, 60, function() return r.W.CHANNEL == n2 and r.W.OnNetwork() end) ~= nil, "on the drivers' name")
 	for k = 3, 5 do
+		-- (each move kills a name that was alive for the drivers: a strike; three in 24 h would pause them (B14), which is
+		-- not this test's matter: the strikes are a day old here)
+		for _, d in ipairs(drivers) do
+			local s = chan(d).state()
+			for i, at in ipairs(s.kills) do s.kills[i] = at - 86400 end
+		end
 		local was = chan(drivers[1]).Name(k - 1)
 		w:disableChannel(was)
 		local want = chan(r).Name(k)
