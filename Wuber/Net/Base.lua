@@ -487,13 +487,18 @@ W.HideChannel = hideChannel
 -- and the waits of "A channel the game refuses" below.
 local MAIN_CHANNEL = W.CHANNEL
 
+-- Net.Channels (2.6.5, a new file): after an update with only a /reload the game keeps the old file list and it is not
+-- loaded (W.MissingParts asks for a restart); then an empty table, so nothing asks the registry for a module that is not there.
+local NO_CHAN = {}
+local function chanMod() return W.modules["Net.Channels"] and W.Mod("Net.Channels") or NO_CHAN end
+
 local function isOurChannel(s)
 	s = str(s)
 	if not s then return false end
 	s = s:lower():gsub("^%d+%.%s*", "")
 	if s == W.CHANNEL:lower() then return true end
 	if s == MAIN_CHANNEL:lower() then return true end -- (the old name, while the walk uses another)
-	local chan = W.Mod("Net.Channels")
+	local chan = chanMod()
 	return chan.isName ~= nil and chan.isName(s) == true
 end
 
@@ -939,7 +944,7 @@ local lastClear, clearLater -- when this character last cleared a password, and 
 -- clear it (SetChannelPassword with an empty word; if that fails, treat the channel as locked), otherwise do nothing.
 -- refused = true: our join was refused for a password. Locked means the failed-join line is the password one. Says it at once if the 10-channels line was already printed.
 function Mod.channelPassword(refused, name)
-	local chan = W.Mod("Net.Channels")
+	local chan = chanMod()
 	if refused and W.CHANNEL_CYCLE_ON and chan.passwordAsked then -- (the walk: a password on a name of ours is a lock and
 		-- the game's password dialog for it is closed, B8 v4)
 		local n = str(name)
@@ -1049,7 +1054,7 @@ end
 -- true/false), keeps it after the game's channels, and with tryJoin joins it when not in it
 -- (at most every 10 s, and only once the game's channels are in). Returns whether we are in it.
 function W.CheckChannel(tryJoin)
-	local chan = W.Mod("Net.Channels") -- (the name walk: dead names left, W.CHANNEL on the current name; off = no join)
+	local chan = chanMod() -- (the name walk: dead names left, W.CHANNEL on the current name; off = no join)
 	if W.CHANNEL_CYCLE_ON and chan.sync then
 		chan.sync()
 		if chan.off() or not chan.mayJoin() then tryJoin = false end -- (paused, a dead sign's retry wait, or no room)
@@ -1099,7 +1104,7 @@ function W.CheckChannel(tryJoin)
 			if W.FindLog then W.FindLog.Channel("join_failed", W.net.locked and "password" or "failed") end
 			-- (the walk) a join that does not take with room to spare (counted): Net.Channels decides (a dead sign at once
 			-- unless the game's limit line just came; the control decides, so a false one costs nothing); said nowhere in chat
-			local chan = W.Mod("Net.Channels")
+			local chan = chanMod()
 			if W.CHANNEL_CYCLE_ON and chan.joinFailed then
 				if not chan.atLimit() then chan.joinFailed(tried) end
 				return
@@ -1134,7 +1139,7 @@ NETK.BAR_WAITS = { 600, 1800, 3600 }
 -- why: "refused" (the join's notice) or "lost" (refused sends). delay: seconds before the leave (a refused join's own
 -- updates come first).
 local function barChannel(why, delay, name)
-	local chan = W.Mod("Net.Channels")
+	local chan = chanMod()
 	if W.CHANNEL_CYCLE_ON and chan.sign then
 		lost = 0
 		W.net.chanBarred = (W.net.chanBarred or 0) + 1
@@ -1167,7 +1172,7 @@ end
 function Mod.channelSent(accepted, name, test)
 	if accepted then
 		lost, bar.n = 0, 0
-		local chan = W.Mod("Net.Channels")
+		local chan = chanMod()
 		if W.CHANNEL_CYCLE_ON and chan.sent then chan.sent(name, test) end -- (the walk: does it come back?)
 		return
 	end
@@ -1186,7 +1191,7 @@ function Mod.joinRefused(name, kind) -- (Net.Inbox; kind: the notice, NOT_ALLOWE
 	local n = str(name)
 	if n and n ~= "" and n:lower():gsub("^%d+%.%s*", "") ~= W.CHANNEL:lower() then
 		-- (with the walk, a refusal of any of our names is a dead sign of that name)
-		local chan = W.Mod("Net.Channels")
+		local chan = chanMod()
 		if W.CHANNEL_CYCLE_ON and chan.isName and chan.isName(n) then barChannel(why, 1, (n:gsub("^%d+%.%s*", ""))) end
 		return
 	end

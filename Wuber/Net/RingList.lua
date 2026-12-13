@@ -1687,11 +1687,23 @@ local function pull(from, m, t)
 	end
 end
 
+-- (troll-proof) Whether a list from key answers a question of mine: a driver's "d" to my own check (what "d"), any other the
+-- rider side's question or subscription (Net.RingRider.expects). A list nobody asked for is dropped unread: it is never
+-- judged malformed, so strangers' whispers can never pause my lists (Net.RingTrust malformed).
+local function solicited(key, what)
+	local a = S.asked[key]
+	local mine = a ~= nil and a.what == "d" and now() - a.at <= K.ASKED_KEEP
+	if what == "d" or (mine and what == nil) then return mine end
+	local rr = W.Mod("Net.RingRider")
+	return rr ~= nil and type(rr.expects) == "function" and rr.expects(key) == true
+end
+
 -- The handler of the kind M: addr, name, key, fields, chan, viaComm, proto (Net.Inbox, whisper only).
 function Mod.heard(addr, name, key, fields, chan)
 	if not Mod.on() or chan ~= "WHISPER" then return end
 	local ok, err = pcall(function()
 		local m = Mod.parseM(fields)
+		if not solicited(key, m and m.what) then S.stats.ignored = S.stats.ignored + 1 return end
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		local t = now()
@@ -1726,6 +1738,7 @@ end
 function Mod.heardZ(addr, name, key, fields, chan)
 	if not Mod.on() or K.PACKED_ON ~= true or chan ~= "WHISPER" then return end
 	local ok, err = pcall(function()
+		if not solicited(key, "f") then S.stats.ignored = S.stats.ignored + 1 return end
 		local m = Mod.parseZ(fields)
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
@@ -1746,6 +1759,7 @@ function Mod.heardI(addr, name, key, fields, chan)
 	if not Mod.on() or K.CODES_ON ~= true or K.PACKED_ON ~= true or chan ~= "WHISPER" then return end
 	local rr, tok, tab
 	local ok, err = pcall(function()
+		if not solicited(key, "f") then S.stats.ignored = S.stats.ignored + 1 return end
 		rr = W.Mod("Net.RingRider")
 		local what, t2, seq = Mod.peekI(fields)
 		tok = t2

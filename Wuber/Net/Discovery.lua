@@ -1133,7 +1133,10 @@ local function maybeGossip(addr, key, kind, f)
 	-- (2.6.5) a question that says its version (field 7) comes from a client that asks open drivers for their tables: an open
 	-- driver gives her table to a list question and her own D to a plain one, and no names. A player who is not driving still
 	-- answers with names (a rider who knows nobody else finds her first driver that way). A question with no version: as before.
-	if kind == "Q" and type(f) == "table" and type(f[7]) == "string" and f[7] ~= "" and W.DriverBeacon and W.DriverBeacon() then return end
+	-- While my lists are off (the switches, or the pause after malformed lists) no table goes: the names go as before.
+	local tables = false
+	if W.RINGS_ON then tables = W.Mod("Net.RingList").on() == true end -- rings
+	if tables and kind == "Q" and type(f) == "table" and type(f[7]) == "string" and f[7] ~= "" and W.DriverBeacon and W.DriverBeacon() then return end
 	local t = now()
 	local last = fb.kSentTo[key]
 	if last and t - last < NETK.GOSSIP_PEER_GAP then return end

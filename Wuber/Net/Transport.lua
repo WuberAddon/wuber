@@ -31,7 +31,7 @@ local _, W = ...
 local Mod = W.Module("Net.Transport", { "Net.Base", "Net.Community" })
 local BaseMod = W.Mod("Net.Base")
 local CommunityMod = W.Mod("Net.Community")
-local ChanMod = W.Mod("Net.Channels") -- (the name walk's own channel budget; loads after Net.Base)
+local ChanMod = W.modules["Net.Channels"] and W.Mod("Net.Channels") or {} -- (the name walk's own channel budget; loads after Net.Base; none after a /reload with the old file list)
 local CHANNEL_KINDS, KINDS, NETK, WHISPER_TOO, address = BaseMod.CHANNEL_KINDS, BaseMod.KINDS, BaseMod.NETK, BaseMod.WHISPER_TOO, BaseMod.address
 local call, fb, myKey, now = BaseMod.call, BaseMod.fb, BaseMod.myKey, BaseMod.now
 local CX, comm = CommunityMod.CX, CommunityMod.comm
@@ -208,9 +208,9 @@ end
 -- its number (1, 2, ...) as field 26, past every field a D has: Net.Inbox drops one that a later one overtook. A first
 -- one goes unnumbered, byte for byte as before; no older Wuber reads that far. The number is never left out to fit:
 -- text gives way instead, the note first (D field 23), then the summoner (17), then the place (1).
-local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1 }, out = {} } -- out: key -> { n, at }
+local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1 }, MAX = 250, out = {} } -- out: key -> { n, at }; MAX: bytes (AGENTS.md: we stay at 250)
 function ORDER.fit(text)
-	local over = #text - NETK.MAX_BYTES
+	local over = #text - ORDER.MAX
 	if over <= 0 then return text end
 	local parts = W.Split(text) -- kind, protocol, then the fields: field i is parts[i + 2]
 	for _, i in ipairs(ORDER.CUT) do

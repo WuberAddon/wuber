@@ -724,6 +724,7 @@ function W.MissingParts()
 	if type(W.HelperChannelHint) ~= "function" then out[#out + 1] = "Net_HelperChannels" end
 	if type(W.Heading) ~= "table" then out[#out + 1] = "Net_Heading" end
 	if type(W.FreeChannelSlots) ~= "function" then out[#out + 1] = "Net_Slots" end
+	if not W.modules["Net.Channels"] then out[#out + 1] = "Net_Channels" end -- (2.6.5: the name walk; without it W.CHANNEL_CYCLE_ON stays nil, the one name as before)
 	-- Theme/Flow.lua (2.6.0): rows that flow; the screens fall back to their old widths without it
 	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it
@@ -732,7 +733,7 @@ function W.MissingParts()
 		local ok, mod = pcall(W.Mod, p[1])
 		if not ok or type(mod) ~= "table" or type(mod[p[2]]) ~= "function" then out[#out + 1] = p[1]:gsub("%.", "_") end
 	end
-	if W.RINGS_WAS_ON then for _, p in ipairs({ { "Rings", "tick" }, { "RingBudget", "arrange" }, { "RingGuard", "drop" }, { "RingRider", "tick" }, { "RingList", "tick" }, { "RingTrust", "tick" } }) do if not (W.modules["Net." .. p[1]] and type(W.Mod("Net." .. p[1])[p[2]]) == "function") then out[#out + 1] = "Net_" .. p[1] end end end -- rings
+	if W.RINGS_WAS_ON then for _, p in ipairs({ { "Rings", "tick" }, { "RingBudget", "arrange" }, { "RingGuard", "drop" }, { "RingRider", "tick" }, { "RingTurn", "step" }, { "RingList", "tick" }, { "RingTrust", "tick" } }) do if not (W.modules["Net." .. p[1]] and type(W.Mod("Net." .. p[1])[p[2]]) == "function") then out[#out + 1] = "Net_" .. p[1] end end end -- rings
 	return out
 end
 if W.RINGS_ON then W.RINGS_WAS_ON = true; for _, n in ipairs(W.MissingParts()) do if n:find("^Net_Ring") then W.RINGS_ON, W.RINGS_LISTS_ON = false, false end end end -- rings
