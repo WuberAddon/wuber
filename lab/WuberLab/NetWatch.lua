@@ -19,6 +19,7 @@ local noMemberCallLogged, rejoinPendingNotice, findLogRejoinSeen = false, false,
 local rejoinWhy -- (2.6.5) why Wuber's next leave of our channel happens: refused / lost / isolated (its find-log line)
 local joinedLogged, joinedAtSeen, rejoinedAtJoin, rule80Scheduled = false, nil, false, false
 local lastPushState, pushWhispers, nfSeen, nfTotals = nil, 0, {}, {}
+local nfWuber, nfAgain, nfNames, nfNamesN = 0, 0, {}, 0 -- (2.6.5) Wuber's own bounces; those of a name that had bounced in the 5 minutes before
 local probeJoinedTried, probeNotice, probeEcho, probeOthers = false, "none", false, {}
 
 local function gfn(n) return rawget(_G, n) end
@@ -276,6 +277,19 @@ local function onSystem(text)
 		if cause == "a guild invite" or cause == "chat" then msg = who .. " | after " .. cause else msg = who .. " | after prefix " .. cause end
 	else cause, msg = "nothing seen", who .. " | nothing seen" end
 	nfTotals[cause] = (nfTotals[cause] or 0) + 1
+	-- (2.6.5) a bounce after Wuber's own whisper: counted, and counted again when the same name had bounced in the 5 minutes
+	-- before (the back-off leaves few: a ride's own message and Leylines' second question may still ask)
+	local W = L.W()
+	if W and k and cause == W.PREFIX then
+		local t = L.Now()
+		nfWuber = nfWuber + 1
+		if nfNames[k] and t - nfNames[k] <= 300 then nfAgain = nfAgain + 1 end
+		if not nfNames[k] then
+			if nfNamesN >= 500 then nfNames, nfNamesN = {}, 0 end
+			nfNamesN = nfNamesN + 1
+		end
+		nfNames[k] = t
+	end
 	L.Log("nf", msg)
 end
 
@@ -355,6 +369,9 @@ local function probePress()
 		L.Log("chan", "probe not in " .. PROBE_CHANNEL)
 	end
 end
+
+-- (2.6.5) for the Auto check's bounce row (AutoNet.lua): whether the watch runs, Wuber's own bounces, the repeats among them
+function L.NetWatchFacts() return { wired = wired, wuber = nfWuber, again = nfAgain } end
 
 local startPassive = G.StartPassive
 function G.StartPassive(pressed) local started = startPassive(pressed); wire(); return started end
