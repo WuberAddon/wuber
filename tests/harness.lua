@@ -3147,6 +3147,10 @@ function H.NewWorld(opts)
 		whispers = {}, macros = {}, invites = {}, violations = {}, blocked = {}, errors = {}, missingFiles = {},
 		addonLog = {}, summons = {}, casts = 0, trades = 0, ritualName = "Ritual of Summoning",
 	}, World)
+	-- (2.6.5) tools/speed-feel.lua and other scenes measure the channel work with WUBER_SIM_CHANNEL=walk (Net.Channels' name
+	-- walk alone) or =slots (the walk and the slot plan), Forever's channel limit 20; unset: as every test (WuberNet alone)
+	local sim = os.getenv and os.getenv("WUBER_SIM_CHANNEL")
+	if sim == "walk" or sim == "slots" then w.channelCycle, w.channelSlots, w.channelLimit = true, sim == "slots", 20 end
 	return w
 end
 
