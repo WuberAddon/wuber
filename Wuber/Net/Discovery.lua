@@ -248,9 +248,9 @@ local function seedSpot(e, n, off, t)
 	local rest = n - k
 	if rest > 0 then
 		if o < k and o >= k - m then
-			i = 2 * k + o -- (the head block's oldest-seen: after this client's own names, before the second block)
+			i = 2 * k - 0.5 + o / 100 -- (the head block's oldest-seen: after this client's own names, before the second block)
 		elseif o >= k and (o - k - off) % rest < m then
-			i = 2 * (k - m) - 1 -- (this client's own names: after the rest of the head block)
+			i = 2 * k - 1 -- (this client's own names: after the rest of the head block)
 		end
 	end
 	if BaseMod.away(e.key, t) then return i + 2000 end
