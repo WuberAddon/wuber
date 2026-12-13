@@ -351,6 +351,9 @@ end)
 -- (2.6.5, Net/Flights.lua unasked and flyLater: whether this peer is an open driver, to send her nothing unasked: a told row
 -- does not count.)
 -- (2.6.5, Net/Discovery.lua keepAlive: the one question to a whisper-heard driver before her row lapses is a send: it skips a told row.)
+-- (2.6.5, Net/Beacons.lua tickPush: a closing driver's X to the drivers she holds is a send: it skips a told row.)
+-- (2.6.5, Net/Beacons.lua drainOwed: that X, still waiting, is dropped once the driver is no longer held first-hand: a told
+-- row does not keep it.)
 -- (2.6.5, Net/Discovery.lua W.DirectoryNames: a founder's client passes on the name of a driver it still lists. It is a send: a told
 -- row does not count.)
 -- (2.6.5, /wuber netreport: Net/Base.lua's once-a-second sample and UI/Bug.lua's "rings: told=" count only count the rows
@@ -359,6 +362,7 @@ end)
 -- counts as somebody: it only means fewer questions, never a send, toast or booking. The same round's sends, one by one: a
 -- driver listed by then means the cold round's starter names not sent yet stay unasked, again only fewer questions.)
 local READERS = { ["Drive/AutoLines.lua"] = 1, ["Drive/AutoReply.lua"] = 2, ["Drive/Book.lua"] = 1, ["Drive/Leads.lua"] = 1, ["Drive/Log.lua"] = 1, ["Drive/Queue.lua"] = 1, ["FX/Nameplates.lua"] = 2, ["Net/Base.lua"] = 3, ["Net/Beacons.lua"] = 14, ["Net/Bounty.lua"] = 1, ["Net/BusyZones.lua"] = 1, ["Net/Clickers.lua"] = 1, ["Net/Discovery.lua"] = 13, ["Net/DriverList.lua"] = 6, ["Net/Favourites.lua"] = 8, ["Net/Flights.lua"] = 7, ["Net/ForYou.lua"] = 4, ["Net/GroupFinder.lua"] = 1, ["Net/Heard.lua"] = 2, ["Net/Inbox.lua"] = 3, ["Net/Outreach.lua"] = 7, ["Net/Provider.lua"] = 1, ["Net/Rides.lua"] = 6, ["UI/Bug.lua"] = 2, ["UI/Commands.lua"] = 1, ["UI/Driver/Sheets.lua"] = 1, ["UI/Kit.lua"] = 7, ["UI/Map/Base.lua"] = 6, ["UI/Minimap.lua"] = 1, ["UI/Rider/Home.lua"] = 2, ["UI/Rider/ListBar.lua"] = 3, ["UI/Rider/ScrollHop.lua"] = 5, ["UI/Secure.lua"] = 3, ["UI/Settings/Rows.lua"] = 1, ["UI/Window.lua"] = 1 }
+local READERS = { ["Drive/AutoLines.lua"] = 1, ["Drive/AutoReply.lua"] = 2, ["Drive/Book.lua"] = 1, ["Drive/Leads.lua"] = 1, ["Drive/Log.lua"] = 1, ["Drive/Queue.lua"] = 1, ["FX/Nameplates.lua"] = 2, ["Net/Base.lua"] = 3, ["Net/Beacons.lua"] = 16, ["Net/Bounty.lua"] = 1, ["Net/BusyZones.lua"] = 1, ["Net/Clickers.lua"] = 1, ["Net/Discovery.lua"] = 13, ["Net/DriverList.lua"] = 6, ["Net/Favourites.lua"] = 8, ["Net/Flights.lua"] = 7, ["Net/ForYou.lua"] = 4, ["Net/GroupFinder.lua"] = 1, ["Net/Heard.lua"] = 2, ["Net/Inbox.lua"] = 3, ["Net/Outreach.lua"] = 7, ["Net/Provider.lua"] = 1, ["Net/Rides.lua"] = 6, ["UI/Bug.lua"] = 2, ["UI/Commands.lua"] = 1, ["UI/Driver/Sheets.lua"] = 1, ["UI/Kit.lua"] = 7, ["UI/Map/Base.lua"] = 6, ["UI/Minimap.lua"] = 1, ["UI/Rider/Home.lua"] = 2, ["UI/Rider/ListBar.lua"] = 3, ["UI/Rider/ScrollHop.lua"] = 5, ["UI/Secure.lua"] = 3, ["UI/Settings/Rows.lua"] = 1, ["UI/Window.lua"] = 1 }
 
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
