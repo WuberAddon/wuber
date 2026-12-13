@@ -147,6 +147,13 @@ VARIANTS.arrival_gold, VARIANTS.milestone_gold = VARIANTS.arrival, VARIANTS.mile
 VARIANTS.paid, VARIANTS.coins = VARIANTS.complete, VARIANTS.bigfare
 VARIANTS.plate = adBooks("plate", "loop", 0, 16, { loop = true }) -- one seamless cycle, repeating while the cast lasts
 FX.AD_VIOLET = AD_VIOLET
+-- (2.6.5, moment 12) "Beamed up": a column of light comes down onto the rider as their summon arrives (FX.Moments
+-- PlayBeam on the rider's screen; FX.Nameplates on the rider's nameplate for the driver's crew). The maintainer's pick
+-- 12-c (no other variation shipped; a later release may add more). tools/make_fx_beam.py: 32 tall frames (96 x 192)
+-- in a 10-column grid, 18 fps; the beam's top is the frame's top, the rider's feet at FX.BEAM_FOOT of its height.
+SHEETS.ad_beam_c = { file = "ad_beam_c", w = 1024, h = 1024, cell = 96, cellH = 192, cols = 10, blend = "ADD" }
+BOOKS.beam = { sheet = "ad_beam_c", first = 0, count = 32, fps = 18, still = 18, tint = AD_VIOLET }
+FX.BEAM_FOOT = 0.879
 -- (the tests and the preview) the moments, each one's variation books in play order
 function FX.Variants(slot)
 	local list = VARIANTS[slot]
@@ -212,7 +219,7 @@ end
 function FX.SheetInfo(name)
 	local s = SHEETS[name]
 	if not s then return nil end
-	return { file = s.file, w = s.w, h = s.h, cell = s.cell, cols = s.cols, blend = s.blend }
+	return { file = s.file, w = s.w, h = s.h, cell = s.cell, cellH = s.cellH, cols = s.cols, blend = s.blend }
 end
 function FX.BookInfo(name)
 	local b = BOOKS[name] or (VARIANTS[name] and BOOKS[resolveBook(name, 1)]) -- (2.6.5) a moment: its first variation
@@ -288,9 +295,10 @@ end
 local function frameCoords(sheet, index)
 	local col = index % sheet.cols
 	local row = floor(index / sheet.cols)
+	local ch = sheet.cellH or sheet.cell -- (2.6.5) a tall frame (the beam): cell is its width
 	local l = ((sheet.x0 or 0) + col * sheet.cell) / sheet.w
-	local t = ((sheet.y0 or 0) + row * sheet.cell) / sheet.h
-	return l, l + sheet.cell / sheet.w, t, t + sheet.cell / sheet.h
+	local t = ((sheet.y0 or 0) + row * ch) / sheet.h
+	return l, l + sheet.cell / sheet.w, t, t + ch / sheet.h
 end
 FX.FrameCoords = function(sheetName, index) return frameCoords(SHEETS[sheetName], index) end
 
@@ -1353,6 +1361,8 @@ local function cinematicPlaying()
 	end
 	return false
 end
+
+FX.CinematicPlaying = cinematicPlaying -- (2.6.5) the beam's own card asks it too
 
 -- A screen moment, centred and click-through, under Wuber's window and the game's popups.
 function FX.Fullscreen(name, opts)

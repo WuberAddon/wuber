@@ -29,6 +29,7 @@ local loading = false   -- between PLAYER_LEAVING_WORLD and PLAYER_ENTERING_WORL
 local pendingArrival = nil
 local portalHandle = nil
 local AFTER_ARRIVED = { arrived = true, paying = true, done = true }
+local beamOnPortal -- (2.6.5) beamed up: set below
 
 -- founder's or VIG's gold summon (Net.Portal decides; any doubt or a missing check: violet)
 local function isGold(r, what)
@@ -87,6 +88,7 @@ function FX.OnRide(r)
 			seen[key] = true
 			portalHandle = FX.Fullscreen("portal_open", { loop = true, hold = 3, gold = isGold(r) or nil })
 		end
+		beamOnPortal(r, id) -- (2.6.5) beamed up
 	elseif AFTER_ARRIVED[state] then
 		if portalHandle then
 			pcall(portalHandle.Stop, portalHandle)
@@ -376,6 +378,113 @@ function Mod.thanksWatch(r)
 	thanksSeen[id] = true
 	thanksPending = { ride = r, at = W.Num(GetTime()) or 0 }
 	thanksTry()
+end
+
+---------------------------------------------------------------------------
+-- (2.6.5, moment 12) Beamed up: as the summon arrives (the ride's "portal" stage, the moment FX.OnRide opens the
+-- portal), a column of light comes down onto the RIDER's own character and lifts them. An addon cannot anchor to the
+-- player's model, so it is a short screen moment: the beam centred across the screen, its top on the screen's top,
+-- BEAM_H of the screen high, which puts the art's foot (FX.BEAM_FOOT = 87.9% down the frame) at 57% of the screen
+-- from the top: where the game's default camera stands the player's feet (the character is drawn just below the
+-- middle of the screen). A tall narrow column still reads right when the camera is zoomed or tilted: it always
+-- passes through the middle of the screen where the character is. Once per ride, never in combat (combat stops it
+-- at once), not during a cinematic or a loading screen; Reduce motion (or Light) shows the brightest frame still;
+-- effects off shows nothing. Gold when the rider is a founder or a VIG, or the summon is a gold one (W.GoldSummon).
+-- Its own card (like the thanks), so the portal under it keeps playing.
+---------------------------------------------------------------------------
+
+local BEAM_H = 0.652          -- of the screen's height
+local beam = { card = nil, run = nil, seen = {} }
+Mod.BEAM_H = BEAM_H
+
+local function beamStop()
+	beam.run = nil
+	if beam.card then
+		beam.card:SetScript("OnUpdate", nil)
+		beam.card:Hide()
+	end
+end
+Mod.beamStop = beamStop
+
+-- the rider's own look, or the summon's (any doubt: violet)
+local function beamGold(r)
+	local me = type(W.Me) == "function" and W.Me() or W.myKey
+	local okC, creator = pcall(W.IsCreator, me)
+	if okC and creator == true then return true end
+	if type(W.IsVig) == "function" then
+		local okV, vig = pcall(W.IsVig, me)
+		if okV and vig == true then return true end
+	end
+	return isGold(r)
+end
+Mod.beamGold = beamGold
+
+local function beamFrame(art, info, frame)
+	art:SetTexCoord(FX.FrameCoords(info.sheet, info.first + frame))
+end
+
+-- Plays it now (the caller checked once-per-ride). Returns the run or nil.
+function FX.PlayBeam(r, opts)
+	if type(r) ~= "table" then return nil end
+	if W.db and W.db.fx == "off" then return nil end
+	if W.InCombat() or loading or (FX.CinematicPlaying and FX.CinematicPlaying()) then return nil end
+	local info = FX.BookInfo("beam")
+	local sheet = info and FX.SheetInfo(info.sheet)
+	if not sheet then return nil end
+	local still = FX.Mode() ~= "full" -- Reduce motion reads "off"; Light: no moving screen moments
+	if not beam.card then
+		local card = CreateFrame("Frame", nil, UIParent)
+		pcall(card.SetFrameStrata, card, "LOW")
+		pcall(card.SetFrameLevel, card, 3) -- over the portal (level 1), under the thanks card
+		pcall(card.EnableMouse, card, false)
+		card:Hide()
+		card.art = card:CreateTexture(nil, "ARTWORK")
+		card.art:SetAllPoints(card)
+		beam.card = card
+	end
+	local card = beam.card
+	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 768
+	if h <= 0 then h = 768 end
+	local bh = math.floor(h * BEAM_H + 0.5)
+	card:ClearAllPoints()
+	card:SetPoint("TOP", UIParent, "TOP", 0, 0)
+	card:SetSize(math.floor(bh / 2 + 0.5), bh)
+	local okT = pcall(card.art.SetTexture, card.art, "Interface\\AddOns\\Wuber\\Media\\fx\\" .. sheet.file)
+	if okT then pcall(card.art.SetBlendMode, card.art, "ADD") end
+	local gold
+	if type(opts) == "table" and opts.gold ~= nil then gold = opts.gold == true else gold = beamGold(r) end -- (the preview forces it)
+	local c = gold and { 0.976, 0.773, 0.243 } or info.tint or FX.AD_VIOLET
+	card.art:SetVertexColor(c[1], c[2], c[3], 1)
+	local dur = info.count / info.fps
+	local run = { start = W.Num(GetTime()) or 0, still = still, gold = gold, dur = dur, info = info, card = card }
+	beam.run = run
+	beamFrame(card.art, info, still and (info.still or 0) or 0)
+	local peak = 0.85
+	card:SetAlpha(still and peak or 0)
+	card:Show()
+	card:SetScript("OnUpdate", function()
+		if beam.run ~= run then return end
+		local t = (W.Num(GetTime()) or 0) - run.start
+		if t >= dur then beamStop() return end
+		if run.still then return end
+		local fr = math.min(info.count - 1, math.floor(t * info.fps))
+		if fr ~= run.frame then
+			run.frame = fr
+			beamFrame(card.art, info, fr)
+		end
+		card:SetAlpha(peak * math.max(0, math.min(1, t / 0.1, (dur - t) / 0.2)))
+	end)
+	return run
+end
+function Mod.BeamRun() return beam.run end
+
+-- the ride's summon arrived: once per ride
+beamOnPortal = function(r, id)
+	local key = id .. ":beam"
+	if beam.seen[key] then return end
+	beam.seen[key] = true
+	local ok, err = pcall(FX.PlayBeam, r)
+	if not ok then W.Error("fx beam", err) end
 end
 
 ---------------------------------------------------------------------------
@@ -710,6 +819,7 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	FX.StopAll(true)
 	stopVigCard()
 	thanksStop()
+	beamStop()
 end)
 
 -- The driver's "paid" stage goes out through W.SendStage (Driver.lua and WuberAPI.Status
@@ -735,7 +845,7 @@ function Mod.markRestored()
 	local saved = W.db and W.db.ride
 	if type(saved) == "table" and saved.id ~= nil then
 		local id = tostring(saved.id)
-		if saved.state == "portal" or AFTER_ARRIVED[saved.state] then seen[id .. ":portal"] = true end -- (a ride only asked for still plays its portal later)
+		if saved.state == "portal" or AFTER_ARRIVED[saved.state] then seen[id .. ":portal"] = true beam.seen[id .. ":beam"] = true end -- (a ride only asked for still plays its portal later)
 		if AFTER_ARRIVED[saved.state] then seen[id .. ":arrived"] = true end
 		if saved.state ~= "requesting" then seen[id .. ":accepted"] = true end
 		if saved.state == "done" then thanksSeen[id] = true end -- (a thanks never comes back with a /reload)
