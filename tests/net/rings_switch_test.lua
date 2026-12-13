@@ -246,7 +246,7 @@ test("rings hook guard: every line outside the ring files that mentions the swit
 			for line in (text .. "\n"):gmatch("([^\n]*)\n") do if R.isHookLine(line) then hooks = hooks + 1 end end
 		end
 	end
-	eq(rings, 6, "the six ring files exist")
+	eq(rings, #R.RING_FILES, "the ring files exist (" .. #R.RING_FILES .. ")")
 	eq(problems(bad), "", "lines that are not hooks (" .. hooks .. " hooks seen)")
 end)
 

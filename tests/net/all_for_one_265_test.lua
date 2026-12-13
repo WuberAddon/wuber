@@ -16,6 +16,7 @@
 --   * the maintainer's own scene (12 Dec): no channel, a founder the only driver, a ride just finished: the rider who opens
 --     her window lists the driver within 10 s;
 --   * a closed window asks nobody but a favourite, one question in 10 minutes.
+--   * spec A4: no second D to one asker within 15 s; spec A6: whispers shuffled on the ask-in-turn path change nothing.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -103,7 +104,7 @@ end
 -- The turn, with real drivers
 ---------------------------------------------------------------------------
 
-test("all for one: a looking rider asks one driver at a time, a different one each time, about every 30 s; the first driver within 10 s, all four within 30 s", function()
+test("all for one: a looking rider asks one driver at a time, a different one each time, about every 45 s (spec A3); the first driver within 10 s, all four within 30 s", function()
 	local w = T.newWorld({ seed = 21 })
 	local ds = {}
 	for i = 1, 4 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
@@ -138,8 +139,8 @@ test("all for one: a looking rider asks one driver at a time, a different one ea
 			if not targets[k] then targets[k] = true nT = nT + 1 end
 		end
 	end
-	-- 240 s of looking: the opening (one driver known), then a turn every 27 to 33 s; failovers only when one is silent
-	ok(#list >= 7 and #list <= 11, "about one table question every 30 s (" .. #list .. " in 240 s)")
+	-- 240 s of looking: the opening (one driver known), then a turn every 40.5 to 49.5 s; failovers only when one is silent
+	ok(#list >= 5 and #list <= 8, "about one table question every 45 s (" .. #list .. " in 240 s)")
 	eq(twice, 0, "never the same driver twice in a row")
 	ok(nT >= 3, "the questions went round the drivers (" .. nT .. " of 4)")
 	for i = 1, 4 do ok(listed(r, dname(i)), dname(i) .. " is still listed") end
@@ -716,6 +717,38 @@ test("all for one: a table question gets ONE whisper when the asker holds my row
 	T.clean(w) T.clean(w2)
 end)
 
+test("spec A4: no D to an asker who was whispered the same D in the last 15 s, whatever her field 10 says", function()
+	local w = T.newWorld({ seed = 37 })
+	local d1 = tDriver(w, dname(1), { netOnly = true })
+	local d2 = tDriver(w, dname(2), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d1) T.goOnline(d2)
+	w:advance(30)
+	local ver, me = d1.W.VERSION, dname(1)
+	w:addBot("Twice Asker", { spot = "Orgrimmar" })
+	local q = d1.W.Encode("Q", "0", "", "", "", "l", "", ver) -- (field 10 empty: "I lack your row")
+	local mark = #w.addonLog
+	w:inject("Twice Asker", q, "WHISPER", d1)
+	w:advance(11)
+	local a = kindsTo(w, me, "Twice Asker", mark)
+	eq(a.D, 1, "first question: my row")
+	-- asked again 11 s after (past the 10 s list gap), still saying she lacks my row: the table, no second D
+	mark = #w.addonLog
+	w:inject("Twice Asker", q, "WHISPER", d1)
+	w:advance(3)
+	a = kindsTo(w, me, "Twice Asker", mark)
+	eq(a.D, 0, "the same D 11 s ago: no second one (" .. a.D .. ")")
+	eq(a.Z, 1, "the table still goes")
+	-- past 15 s since that D, the same question gets my row again (a lost D is sent again)
+	w:advance(12)
+	mark = #w.addonLog
+	w:inject("Twice Asker", q, "WHISPER", d1)
+	w:advance(3)
+	a = kindsTo(w, me, "Twice Asker", mark)
+	eq(a.D, 1, "26 s after the D: she says she lacks it, so it goes again")
+	T.clean(w)
+end)
+
 test("all for one: a busy driver (sixty older askers a minute) still answers a table question within 15 s", function()
 	local w = T.newWorld({ seed = 33 })
 	local d = tDriver(w, dname(1), { netOnly = true })
@@ -961,4 +994,138 @@ test("all for one: the only driver, never listed yet, loses her first two answer
 	ok(#lost == 2, "two answers were lost (" .. #lost .. ")")
 	ok(listedAt and lost[2] and listedAt - lost[2] <= 90, "listed within 90 s of the second loss (" .. tostring(listedAt and lost[2] and listedAt - lost[2]) .. " s)")
 	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- Spec A6, nothing depends on arrival order, on the ask-in-turn path (the shuffle of reorder_265_test, World:reorderWhispers)
+---------------------------------------------------------------------------
+
+-- A rider asking in turn, her teller "Lig Teller" (2.6.5, heard first-hand) answering every table question with answer(),
+-- which hands the whispers over in the order it chooses. Returns the world, the rider and serve(seconds).
+local function turnScene(seed, answer)
+	local w = T.newWorld({ seed = seed })
+	local r = tRider(w, { "Lig Teller" })
+	w:addBot("Lig Teller", { spot = SPOT })
+	T.settle(w)
+	dFrom(w, r, "Lig Teller", r.W.VERSION)
+	w:advance(1)
+	r.W.UI.Toggle(true)
+	local seen, n = #qsFrom(w, TESTCHAR), 0
+	-- serve(seconds[, untilN]): stops early once the teller has had untilN questions
+	local function serve(seconds, untilN)
+		for _ = 1, seconds do
+			w:advance(1)
+			local qs = qsFrom(w, TESTCHAR)
+			for i = seen + 1, #qs do
+				if qs[i].to == "Lig Teller" and qs[i].ask == "l" then n = n + 1 answer(w, r, n) end
+			end
+			seen = #qs
+			if untilN and n >= untilN then return true end
+		end
+		return untilN == nil
+	end
+	return w, r, serve, function() return n end
+end
+
+test("spec A6: a D and its table swapped on the ask-in-turn path end as in order", function()
+	local function run(tableFirst)
+		local w, r, serve = turnScene(41, function(w2, r2)
+			local z = function() zFrom(w2, r2, "Lig Teller", { row("Lig Teller", "o", 6500, 0, 1), row("Bea Other", "o", 6200, 4, 1) }) end
+			local d = function() dFrom(w2, r2, "Lig Teller", r2.W.VERSION, 6500) end
+			if tableFirst then z() d() else d() z() end
+		end)
+		w:addBot("Bea Other", { spot = SPOT })
+		serve(20)
+		local lig, bea = listed(r, "Lig Teller"), listed(r, "Bea Other")
+		local out = { lig = lig and not lig.told and lig.price or "none", bea = bea and bea.told and bea.price or "none" }
+		T.clean(w)
+		return out
+	end
+	local inOrder, swapped = run(false), run(true)
+	eq(inOrder.lig, 6500, "in order: the teller first-hand at her new price")
+	eq(inOrder.bea, 6200, "in order: the told row")
+	eq(swapped.lig, inOrder.lig, "table first: the same first-hand row")
+	eq(swapped.bea, inOrder.bea, "table first: the same told row")
+end)
+
+test("spec A6: an X overtaken by another driver's older table: the closed driver is not listed again", function()
+	local function run(xFirst)
+		local tableOf = function(w2, r2)
+			-- built before Ann closed: Ann open, her word 30 s old
+			zFrom(w2, r2, "Lig Teller", { row("Lig Teller", "o", 6000, 0, 1), row("Ann Closer", "o", 6100, 30, 1) })
+		end
+		local closeNow = false
+		local w, r, serve, asked = turnScene(42, function(w2, r2)
+			dFrom(w2, r2, "Lig Teller", r2.W.VERSION)
+			if closeNow then
+				if xFirst then w2:inject("Ann Closer", "X", "WHISPER", r2) tableOf(w2, r2)
+				else tableOf(w2, r2) w2:inject("Ann Closer", "X", "WHISPER", r2) end
+				closeNow = false
+			end
+		end)
+		w:addBot("Ann Closer", { spot = SPOT })
+		dFrom(w, r, "Ann Closer", r.W.VERSION)
+		serve(10)
+		ok(listed(r, "Ann Closer"), "Ann listed first-hand before she closes")
+		closeNow = true
+		ok(serve(200, asked() + 1), "the teller was asked again")
+		serve(5)
+		local gone1 = listed(r, "Ann Closer") == nil
+		serve(120) -- (more tables from the teller, which no longer name her)
+		local gone2 = listed(r, "Ann Closer") == nil
+		T.clean(w)
+		return gone1, gone2
+	end
+	local a1, a2 = run(true)
+	ok(a1 and a2, "X then the older table: Ann stays gone")
+	local b1, b2 = run(false)
+	ok(b1 and b2, "the older table then X: Ann gone too")
+end)
+
+test("spec A6: two tables of one question swapped: the newer word of a told row stands", function()
+	local function run(newerFirst)
+		local w, r, serve = turnScene(43, function(w2, r2, n)
+			if n ~= 2 then return dFrom(w2, r2, "Lig Teller", r2.W.VERSION) end
+			local older = function() zFrom(w2, r2, "Lig Teller", { row("Lig Teller", "o", 6000, 0, 1), row("Bea Other", "o", 6000, 30, 1) }) end
+			local newer = function() zFrom(w2, r2, "Lig Teller", { row("Lig Teller", "o", 6000, 0, 1), row("Bea Other", "b", 7000, 1, 1) }) end
+			if newerFirst then newer() older() else older() newer() end
+		end)
+		w:addBot("Bea Other", { spot = SPOT })
+		ok(serve(200, 2), "the teller was asked twice")
+		serve(5)
+		local bea = listed(r, "Bea Other")
+		local out = bea and (bea.state .. " " .. tostring(bea.price)) or "none"
+		T.clean(w)
+		return out
+	end
+	eq(run(false), "busy 7000", "in order: busy at 7000")
+	eq(run(true), "busy 7000", "the newer table first: still busy at 7000")
+end)
+
+test("spec A6: three drivers, every whisper shuffled (seeds 1 to 12): the rider lists them at their prices, and the one who closes goes", function()
+	local bad = {}
+	for seed = 1, 12 do
+		local w = T.newWorld({ seed = 50 + seed })
+		local ds = {}
+		for i = 1, 3 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
+		T.settle(w)
+		for i = 1, 3 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+		w:advance(30)
+		local r = tRider(w, { dname(1) })
+		w:reorderWhispers(seed, 2)
+		r.W.UI.Toggle(true)
+		w:advance(60)
+		for i = 1, 3 do
+			local d = listed(r, dname(i))
+			if not (d and d.price == 6000 + i * 100) then bad[#bad + 1] = "seed " .. seed .. ": " .. dname(i) .. " " .. (d and tostring(d.price) or "not listed") end
+		end
+		T.goOffline(ds[3])
+		w:advance(90)
+		if listed(r, dname(3)) then bad[#bad + 1] = "seed " .. seed .. ": " .. dname(3) .. " still listed 90 s after closing" end
+		for i = 1, 2 do
+			if not listed(r, dname(i)) then bad[#bad + 1] = "seed " .. seed .. ": " .. dname(i) .. " lost" end
+		end
+		T.clean(w)
+	end
+	eq(#bad, 0, table.concat(bad, "; "))
 end)

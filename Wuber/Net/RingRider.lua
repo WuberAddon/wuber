@@ -78,7 +78,7 @@ local K = {
 	-- the closed window (section A and B: the switch alone)
 	CLOSED_GAP = 600,              -- with the window closed only favourites and seen drivers last at a watched place are asked, one question in this long
 	-- 2.6.5, ask in turn (section C; on while Net.RingList K.TURN_ON and the packed list are, and my questions say a version)
-	POLL = 30,                     -- one table question to one open driver this often while the window is open (the one pace constant)
+	POLL = 45,                     -- one table question to one open driver this often while the window is open (the one pace constant; spec A3: 45)
 	POLL_SPREAD = 0.1,             -- ... each wait moved by up to this fraction, either way
 	OPEN_ASK = 2,                  -- drivers asked at once when the window opens (the freshest she knows) ...
 	OPEN_THIRD = 5,                -- ... and a third this long after, when neither has answered

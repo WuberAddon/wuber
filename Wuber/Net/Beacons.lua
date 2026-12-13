@@ -646,6 +646,7 @@ NETK.TURN_WAIT = 6      -- (2.6.5) ... one waiting this long goes before first q
 NETK.TURN_LATE = 20     -- (2.6.5) a table question not answered this long after it came gets a plain answer (the D)
 NETK.TURN_BUSY = 4      -- (2.6.5) more askers than this waiting: a table asker who lacks my D gets the D alone (her next turn brings the table)
 NETK.TURN_D_KEEP = 300  -- (2.6.5) a table asker whispered my D this lately holds it: her table goes alone (its own row has state, price)
+NETK.TURN_D_SAME = 15   -- (2.6.5) ... and one whispered this same D this lately gets no second one, whatever her question says (field 10)
 
 -- Our beacon by addon whisper to one rider. Returns whether it was queued.
 local function whisperBeacon(addr, b)
@@ -705,13 +706,14 @@ end
 
 -- (2.6.5) The answer to a table question: ONE whisper, my table (hook slot Mod.turnTable, my own row in it). My D goes before
 -- it only when this asker does not hold my current one (none whispered her in NETK.TURN_D_KEEP s, or it changed beyond state
--- and price), and alone when the table would name nobody else. It goes on the footing of a plain answer (drainOwed: the same
+-- and price), and alone when the table would name nobody else; never the same D twice to one asker in NETK.TURN_D_SAME s. It goes on the footing of a plain answer (drainOwed: the same
 -- order, watermark and outbox), never staged behind other work. Returns the whispers queued (0: nothing owed now; false: the
 -- outbox refused) and whether my D went.
 local function turnAnswer(r, rb, t, busy)
 	local prev = told[r.key]
 	local held = type(r.turn) == "table" and r.turn[10] == "1" -- (her question says she holds my row: a lost D is sent again)
-	local dDue = not (held and prev and prev.sig ~= "X" and t - prev.at < NETK.TURN_D_KEEP and prev.rest == restSig(rb))
+	local same = prev and prev.sig == signature(rb) and t - prev.at < NETK.TURN_D_SAME -- (a repeated question costs no second D)
+	local dDue = not same and not (held and prev and prev.sig ~= "X" and t - prev.at < NETK.TURN_D_KEEP and prev.rest == restSig(rb))
 	local msgs, others
 	if type(Mod.turnTable) == "function" then msgs, others = Mod.turnTable(r.key, r.turn, rb, t) end
 	if dDue and (busy or not msgs or others == 0) then return whisperBeacon(r.addr, rb) and 1 or false, true end
@@ -765,7 +767,7 @@ local function drainOwed(base)
 	-- again for every rider (hundreds a second while many are owed), and only who may see it differs by rider.
 	local b0, sig0, built = base, base and signature(base) or nil, base ~= nil
 	for key, r in pairs(owed) do
-		if r.turn and t - r.at > NETK.TURN_LATE then r.turn = nil end -- (too late for my table: a plain answer, never none)
+		if r.turn and t - r.at > NETK.TURN_LATE then r.turn, r.late = nil, true end -- (too late for my table: a plain answer, never none)
 		if t - r.at > NETK.RIDER_KEEP or askerBooked(key, r.at) then
 			owed[key] = nil
 		else
@@ -810,6 +812,8 @@ local function drainOwed(base)
 			if rb and r.turn then
 				n, dSent = turnAnswer(r, rb, t, #list > NETK.TURN_BUSY)
 				sent = n ~= false
+			elseif rb and r.late and told[r.key] and told[r.key].sig == sig and t - told[r.key].at < NETK.TURN_D_SAME then
+				sent, n, dSent = true, 0, false -- (a late table question: she was whispered this same D lately)
 			elseif rb then
 				sent = whisperBeacon(r.addr, rb)
 			else
@@ -855,7 +859,7 @@ local function heardWhisperPing(addr, key, noPush, turn)
 		cur.addr = addr
 		cur.at = t
 		cur.notice = nil -- (she asked: an answer now)
-		cur.turn = turn
+		cur.turn, cur.late = turn, nil
 		if not (prev and prev.sig == sig) then
 			cur.repeats = (cur.repeats or 0) + 1
 		end
