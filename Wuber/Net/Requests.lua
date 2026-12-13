@@ -116,7 +116,7 @@ end
 -- A Wuber ride the driver's engine still has after a /reload:
 -- back in W.incoming as accepted, so the rider's cancel and rating still count. ver (2.3.2,
 -- optional): the rider's version the engine kept (c.wuberVer), so Net.Portal's G still goes.
-function W.RestoreIncoming(id, buyer, dest, price, stage, ver)
+function W.RestoreIncoming(id, buyer, dest, price, stage, ver, voucher, gross)
 	id = rideId(id)
 	local addr = address(buyer)
 	local key = addr and W.Key(addr)
@@ -127,11 +127,18 @@ function W.RestoreIncoming(id, buyer, dest, price, stage, ver)
 		remember(id, key)
 		return false
 	end
-	W.incoming[#W.incoming + 1] = {
+	local entry = {
 		id = id, buyer = addr, name = W.CleanName(addr) or addr, buyerKey = key,
 		dest = W.CleanDest(dest or ""), price = localInt(price) or 0, at = now(), acceptedAt = now(),
 		state = "accepted", stage = str(stage), eta = 5, restored = true, riderVer = ver ~= "" and ver or nil,
 	}
+	-- a raincheck the book took (voucher, gross fare: the row's own): a repeated A says what the first said,
+	-- the whole fare and "taken", so the rider subtracts the cover once
+	local vid = str(voucher)
+	if vid and vid:match("^%w%w%w%w%w%w%w%w$") and localInt(gross) and localInt(gross) > 0 then
+		entry.voucher, entry.voucherTaken, entry.price = vid, true, localInt(gross)
+	end
+	W.incoming[#W.incoming + 1] = entry
 	W.Fire("REQUESTS", W.incoming)
 	return true
 end

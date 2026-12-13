@@ -454,7 +454,7 @@ local function afterChange()
 			NET.rides[key] = { id = c.wuberRide, buyer = c.wuberBuyer, stage = stage and STAGE_RANK[stage] or 0,
 				price = c.wuberPrice, at = now(), label = c.wuberLabel }
 			-- Net's own list of the request too: cancels and ratings still count
-			if W.RestoreIncoming then W.RestoreIncoming(c.wuberRide, c.wuberBuyer, c.dest, c.wuberPrice or c.price, stage, c.wuberVer) end
+			if W.RestoreIncoming then W.RestoreIncoming(c.wuberRide, c.wuberBuyer, c.dest, c.wuberPrice or c.price, stage, c.wuberVer, c.voucher, c.fullFare) end
 		end
 	end
 	for key, r in pairs(NET.rides) do

@@ -1340,12 +1340,14 @@ local function snapshot()
 	local list = {}
 	for _, c in pairs(DR.customers) do
 		-- (AU24-36) a rider still waiting in the queue (not invited yet) is saved too
-		if DR.Rank and (DR.Rank(c.state) >= DR.Rank("joined") or c.state == "queued") then
+		if DR.Rank and (DR.Rank(c.state) >= DR.Rank("joined") or c.state == "queued" or c.state == "invited") then
 			local s = {}
 			for _, k in ipairs(SNAP) do
 				local v = c[k]
 				if type(v) == "string" or type(v) == "number" or type(v) == "boolean" then s[k] = v end
 			end
+			-- an invited rider: how long the invite has been out, so its deadline carries over
+			if c.state == "invited" then s.inviteAge = math.max(0, GetTime() - (c.invitedAt or c.at or GetTime())) end
 			list[#list + 1] = s
 		end
 	end
@@ -1386,18 +1388,23 @@ local function restore()
 		-- (HUNT-126) a paid rider who had already left the group when the queue was saved comes back as the live
 		-- list kept him (DR.SyncRoster leaves a "gone" row alone); anybody else must still be in the group
 		local waiting = s.state == "queued" -- (AU24-36) not invited yet: not in the group, back as queued with a fresh time
-		local here = k and (waiting or DR.units[k] or (s.state == "paid" and s.gone == true))
-		if here and not DR.IsCrewKey(k) and DR.Rank and (waiting or DR.Rank(s.state) >= DR.Rank("joined")) and not (waiting and DR.units[k]) then
+		-- an invited rider who has not joined: still invited (no second invite goes out); one who joined meanwhile is joined
+		local invited = s.state == "invited" and not DR.units[k or ""]
+		local here = k and (waiting or invited or DR.units[k] or (s.state == "paid" and s.gone == true))
+		if here and not DR.IsCrewKey(k) and DR.Rank and (waiting or s.state == "invited" or DR.Rank(s.state) >= DR.Rank("joined")) and not (waiting and DR.units[k]) then
 			local cust = DR.customers[k]
-			if not cust and DR.Create then cust = DR.Create(s.name or k, waiting and "queued" or "joined", s.source or "group") end
+			if not cust and DR.Create then cust = DR.Create(s.name or k, waiting and "queued" or invited and "invited" or "joined", s.source or "group") end
 			if cust then
 				for _, key in ipairs(SNAP) do
 					if key ~= "key" and key ~= "order" and s[key] ~= nil then cust[key] = s[key] end
 				end
 				if waiting then cust.state = "queued"
+				elseif invited then cust.state = "invited"
 				elseif DR.Rank(cust.state) < DR.Rank("joined") then cust.state = "joined" end
 				cust.cameWith, cust.helperOf = nil, nil
 				cust.at = GetTime()
+				cust.inviteAge = nil
+				if invited then cust.invitedAt = GetTime() - (tonumber(s.inviteAge) or 0) end
 				if cust.state == "arrived" then cust.arrivedAt = GetTime() end
 			end
 		end
