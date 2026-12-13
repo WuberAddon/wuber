@@ -3,8 +3,10 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST,
---   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
--- Internals: capLeft, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper
+--   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX}
+-- Internals: capLeft, directoryGone, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper,
+--   held / newsFor (the names a peer holds already, from our Ks to her and hers to us: a K with nothing else is not sent; sets
+--   Net.Transport.namesLeft)
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
 -- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
 -- Events: listens On PLAYER_LOGIN; fires (none); sets Net.Beacons.noteDirectory
@@ -51,8 +53,8 @@ NETK.REJOIN_GAP = 300      -- channel rejoin is attempted at most once per this 
 NETK.Q_GAP = 45            -- one whispered Q per driver per this (see qGap)
 NETK.Q_CAP = 16            -- whispered Qs in any 60 s
 NETK.OFFLINE_FOR = 300     -- "No player named": no Q to them for 5 min
-NETK.OFFLINE_FOUNDER = 1800 -- ... 30 min for a founder (usually not logged in), and for anybody whose name bounces a second time in a row
-NETK.OFFLINE_AGAIN = 3600  -- ... an hour from the third bounce in a row on (a founder: from the second). A whisper from them ends the row.
+NETK.OFFLINE_FOUNDER = 1800 -- ... 30 min for a built-in name (not a founder's), and for anybody whose name bounces a second time in a row
+NETK.OFFLINE_AGAIN = 3600  -- ... an hour from the third bounce in a row on (a built-in name: from the second). A whisper from them ends the row.
 NETK.BOUNCE_KEEP = 14400   -- a row of bounces (fb.bounced) is forgotten this long after its last one
 NETK.KNOWN_MAX = 40        -- known drivers (confirmed) asked at most
 NETK.SEEDS_KNOWN = 8       -- starter-list seeds kept at most in KnownDrivers
@@ -64,6 +66,8 @@ NETK.GOSSIP_PEER_GAP = 600 -- a K to the same peer at most once per 10 min
 NETK.GOSSIP_CAP = 6        -- Ks we send in any 60 s
 NETK.GOSSIP_LIVE_MIN = 6   -- fewer live names than this: recently seen ones follow
 NETK.GOSSIP_SEEN = 4       -- ... at most this many
+NETK.GOSSIP_TOLD_KEEP = 1800 -- a K goes to a peer only when it holds a name she has not had from us, nor told us herself, in this long
+NETK.GOSSIP_AGED_ASK = 10  -- a name a peer passes on as "seen N minutes ago" is asked only when N is under this (see heardGossip)
 NETK.UNCONFIRMED_MAX = 60  -- names to confirm (150 on a founder's client: the hub)
 NETK.UNCONFIRMED_FOUNDER = 150
 NETK.UNCONFIRMED_TRIES = 2 -- Qs to an unconfirmed name before it is dropped (and ignored 30 min)
@@ -628,7 +632,8 @@ end
 -- not heard on the channel in the last 90 s, not known to be offline and not asked too
 -- lately, a second apart; 16 at most in any minute (except the opening burst). scope: "full"
 -- (window open, login, "Ping drivers"), "core" (window closed: favourites, contacts,
--- unconfirmed, seen/community), "confirm" (unconfirmed names only, just after a K).
+-- unconfirmed, community, and seen drivers heard in the last day or usually on at this hour),
+-- "confirm" (unconfirmed names only, just after a K).
 -- Returns how many were queued.
 function W.WhisperRound(scope, force, opening)
 	if not W.db or W.net.cantSend then return 0 end
@@ -646,7 +651,9 @@ function W.WhisperRound(scope, force, opening)
 		local advFresh = adv ~= nil and t - adv.at < NETK.ADVERT_FRESH and not W.drivers[e.key]
 		local rh = fb.routeHeard[e.key]
 		local routeFresh = rh ~= nil and t - rh < NETK.ADVERT_FRESH and (not fb.qAt[e.key] or rh > fb.qAt[e.key]) and not W.drivers[e.key]
-		local fits = scope == "full" or e.unconfirmed or advFresh or routeFresh or (scope == "core" and (e.fav or e.contact or e.club or e.seen))
+		-- (window closed: a saved driver last heard over a day ago waits until the player looks; Net.Base longGone)
+		local fits = scope == "full" or e.unconfirmed or advFresh or routeFresh
+			or (scope == "core" and (e.fav or e.contact or e.club or (e.seen and not BaseMod.longGone(e.key))))
 		if scope == "confirm" then fits = e.unconfirmed or advFresh or routeFresh end
 		if fits and e.addr and askable(e, t, scope, force, opening) then
 			e.order = #list + 1
@@ -796,13 +803,20 @@ end
 -- whispers a founder a Q gets a K of up to 8 of those names (latest seen first, rotating so
 -- different askers get different names). The usual K rules hold for the asker: a name is
 -- shown only once that driver answers with his own D.
+-- Only names worth asking are passed on: a driver heard in the last NETK.DIRECTORY_FRESH seconds (an open driver announces
+-- herself every NETK.ANNOUNCE_EVERY, and a founder's client asks her before her row lapses), who has not said she closed
+-- since (her X) and whose whisper from here did not bounce. The directory keeps its 30 days and 300 names; before, the
+-- rotation handed every asker eight of them whatever their age (a real founder's held 53, 45 of them last heard over a day
+-- before), and each of those names cost the asker a whisper that came back "No player named".
 
 function W.AmFounder() return W.IsCreator(myKey()) end
 local amFounder = W.AmFounder
 do
 NETK.DIRECTORY_KEEP = 30 * 86400
 NETK.DIRECTORY_MAX = 300
+NETK.DIRECTORY_FRESH = 600 -- a directory name goes into a K only when its driver was heard this recently (seconds)
 local dirCursor = 0
+local dirGone = {} -- key -> true: she said X (closed) after her last D; nothing is saved
 
 local function directory()
 	local d0 = db()
@@ -846,17 +860,26 @@ BeaconsMod.noteDirectory = function(key, name, d)
 	if isNew then e = {} end
 	e.name, e.lastSeen, e.dest, e.ruleset = name, num(call(time)) or 0, d.dest, d.ruleset
 	list[key] = e
+	dirGone[key] = nil
 	if isNew then W.PruneDirectory() end
 end
 
--- Up to 8 directory names for a K to `except` (not them, not us, not hidden, our ruleset),
--- the latest seen first, the window moving on by 8 at every call.
+-- Net.Inbox, a driver's own X: she closed, so a founder's client stops passing her name on until her next D.
+function Mod.directoryGone(key)
+	if key and amFounder() then dirGone[key] = true end
+end
+
+-- Up to 8 directory names for a K to `except` (not them, not us, not hidden, our ruleset; only drivers heard in the last
+-- NETK.DIRECTORY_FRESH seconds who have not closed or bounced since), the latest seen first, the window moving on by 8 at
+-- every call.
 function W.DirectoryNames(except)
 	W.PruneDirectory()
 	local rs, me, all = W.Ruleset(), myKey(), {}
+	local stamp, t = num(call(time)) or 0, now()
 	for key, e in pairs(directory()) do
 		if type(e) == "table" and key ~= except and key ~= me and not W.IsHidden(key) and goodName(e.name)
-			and (not e.ruleset or not rs or e.ruleset == rs) then
+			and (not e.ruleset or not rs or e.ruleset == rs)
+			and stamp - (num(e.lastSeen) or 0) <= NETK.DIRECTORY_FRESH and not dirGone[key] and not BaseMod.away(key, t) then
 			all[#all + 1] = { key = key, name = goodName(e.name), at = num(e.lastSeen) or 0 }
 		end
 	end
@@ -879,8 +902,59 @@ function W.DirectoryNames(except)
 end
 end -- the directory
 
--- After any Wuber whisper from a peer: our K to them, if we have names and haven't sent
--- them one in 10 min (6 Ks a minute at most; 12 on a founder's client), a moment later. A
+-- What a peer holds already: the names our Ks to her carried (noted when a K leaves, so one given up on a full outbox does
+-- not count) and the names of her own Ks to us. A K of nothing but such names tells her nothing: a client of any version
+-- skips a name it knows, and a name it could not confirm it would only ask once more. Such a K is not sent, so on a busy
+-- driver the Ks that do go are the ones somebody can use. After GOSSIP_TOLD_KEEP a name counts as new to her again (that is
+-- how long a client leaves a name alone that did not answer).
+local held = { told = {}, heard = {} } -- [peer key] = { [name key] = when }
+local function nameKey(name)
+	name = tostring(name or "")
+	return W.Key(goodName(name:match("^(.-):%d+$") or name)) -- ("Name Surname:minutes": the name)
+end
+local function noteNames(map, key, names, t)
+	if not key then return end
+	local row = map[key]
+	for i = 1, math.min(#names, NETK.GOSSIP_NAMES) do
+		local k = nameKey(names[i])
+		if k then
+			if not row then
+				row = {}
+				map[key] = row
+			end
+			row[k] = t
+		end
+	end
+end
+local function newsFor(key, names, t)
+	local told, heard = held.told[key], held.heard[key]
+	for _, name in ipairs(names) do
+		local k = nameKey(name)
+		if k then
+			local a, b = told and told[k], heard and heard[k]
+			if not ((a and t - a < NETK.GOSSIP_TOLD_KEEP) or (b and t - b < NETK.GOSSIP_TOLD_KEEP)) then return true end
+		end
+	end
+	return false
+end
+local function pruneHeld(t)
+	for _, map in pairs(held) do
+		for key, row in pairs(map) do
+			for k, at in pairs(row) do
+				if t - at >= NETK.GOSSIP_TOLD_KEEP then row[k] = nil end
+			end
+			if not next(row) then map[key] = nil end
+		end
+	end
+end
+TransportMod.namesLeft = function(key, text)
+	local kind, _, f = W.Decode(text)
+	if kind == "K" and type(f) == "table" then noteNames(held.told, key, f, now()) end
+end
+Mod.held = held -- (read by the tests)
+
+-- After any Wuber whisper from a peer: our K to them, if we have names she does not hold yet and haven't
+-- looked at what to tell her in 10 min (6 Ks a minute at most; 12 on a founder's client), a moment later. A
 -- founder answers a Q with names from the directory.
 local function maybeGossip(addr, key, kind, f)
 	-- (2.6.5) a question that says its version (field 7) comes from a client that asks open drivers for their tables: an open
@@ -894,17 +968,28 @@ local function maybeGossip(addr, key, kind, f)
 	local names = founderQ and W.DirectoryNames(key) or gossipNames(key)
 	if #names == 0 and founderQ then names = gossipNames(key) end
 	if #names == 0 then return end
+	if not newsFor(key, names, t) then
+		fb.kSentTo[key] = t -- nothing new for her: looked at again when the gap is over, and no K counted
+		return
+	end
 	if capLeft(fb.kSent, t, amFounder() and NETK.GOSSIP_CAP * 2 or NETK.GOSSIP_CAP) <= 0 then return end
 	fb.kSentTo[key] = t
 	fb.kSent[#fb.kSent + 1] = t
 	W.After(0.5 + math.random() * 1.5, function()
 		local fresh = founderQ and names or gossipNames(key)
-		if #fresh > 0 then W.SendTo(addr, "K", unpack(fresh)) end
+		if #fresh > 0 and newsFor(key, fresh, now()) then W.SendTo(addr, "K", unpack(fresh)) end
 	end)
 end
 
 -- K: names of drivers (whisper only, from any Wuber user). Unknown good names become
 -- unconfirmed (asked soon; listed only when they answer with their own D).
+-- A name passed on as "seen N minutes ago" (releases up to 2.6.3 add up to four of them to a K) is a driver the peer knows
+-- and has NOT heard in the last half hour, though it asks her every few minutes: she has almost always logged off, and a
+-- question to her comes back "No player named". Real traffic (11 December 2026, counts only): a name passed on with N of
+-- 30 or more was 18 times as often a player whose whisper bounced as an open driver, a name with N under 15 was 14 times
+-- as often an open driver, and every open driver was also passed on as heard just now. So a name of NETK.GOSSIP_AGED_ASK
+-- minutes or more is not taken on that word (a younger one is: a peer who has just logged in knows her drivers only that
+-- way), and neither is any "seen N minutes ago" name whose whisper from here bounced (fb.bounced: until she is heard herself).
 -- A seen driver counts as known only while he is inside the kept 40 (AUD-36).
 function W.IsKeptKnown(key)
 	if not seenList()[key] then return false end
@@ -916,6 +1001,7 @@ end
 
 local function heardGossip(key, f, allowSelf, source)
 	local t, me = now(), myKey()
+	noteNames(held.heard, key, f, t) -- (she holds these: our K need not tell her)
 	local cap = W.IsCreator(me) and NETK.UNCONFIRMED_FOUNDER or NETK.UNCONFIRMED_MAX
 	local n = 0
 	for _ in pairs(fb.unconfirmed) do n = n + 1 end
@@ -934,6 +1020,7 @@ local function heardGossip(key, f, allowSelf, source)
 		local name = goodName(raw)
 		local k = name and W.Key(name)
 		local rej = k and fb.rejected[k]
+		local stale = age ~= nil and k ~= nil and (age >= NETK.GOSSIP_AGED_ASK or fb.bounced[k] ~= nil)
 		-- 2.6.5: a driver we know whose last Q from us went unanswered (the rounds leave her alone for 5 min), named in a
 		-- whispered K as seen lately (no age: a 2.6.3/2.6.4 K), is asked at once, a founder too (the 12 Dec steps: a rider with
 		-- no channel ignored seven lists naming its last driver, a founder on that back-off). The confirm round asks her,
@@ -944,7 +1031,7 @@ local function heardGossip(key, f, allowSelf, source)
 		if k and k ~= me and (allowSelf or k ~= key) and not (W.CREATOR[k] and not (allowSelf and k == key) and not seenLately)
 			and not W.IsHidden(k) then
 			if not known[k] then
-				if not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
+				if not stale and not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
 					fb.unconfirmed[k] = { key = k, name = name, at = t, from = key, tries = 0, age = age or 0 }
 					if W.FindLog then W.FindLog.Hint(k, source or (W.CREATOR[key] and "directory" or "gossip")) end
 					n, added = n + 1, added + 1
@@ -1031,6 +1118,7 @@ local function pruneFallback(t)
 	end
 	older(fb.riders, 330) -- (RIDER_KEEP) a client that never drives would keep every asker
 	older(fb.kSentTo, NETK.GOSSIP_PEER_GAP)
+	pruneHeld(t)
 	older(fb.rejected, NETK.GOSSIP_FRESH)
 	older(fb.direct, NETK.GOSSIP_FRESH)
 	older(fb.routeHeard, NETK.ADVERT_FRESH)

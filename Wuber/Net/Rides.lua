@@ -191,10 +191,12 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 			fb.bounced[key] = row
 		end
 		row.n, row.at = row.n + 1, now()
-		local step = row.n + ((W.IsCreator(key) or W.IsSeed(key)) and 1 or 0) -- founders and seeds: often not on
+		local seed = W.IsSeed(key) and not W.IsCreator(key) -- (2.6.5: the founders' names are on the seed list but back off like anyone)
+		local step = row.n + ((seed or BaseMod.longGone(key)) and 1 or 0) -- built-in names, drivers not heard for a day: often not on
 		row.till = now() + (step <= 1 and NETK.OFFLINE_FOR or step == 2 and NETK.OFFLINE_FOUNDER or NETK.OFFLINE_AGAIN)
-		fb.offlineUntil[key] = now() + ((W.IsCreator(key) or W.IsSeed(key)) and NETK.OFFLINE_FOUNDER or NETK.OFFLINE_FOR)
+		fb.offlineUntil[key] = now() + (seed and NETK.OFFLINE_FOUNDER or NETK.OFFLINE_FOR)
 		fb.riders[key] = nil
+		if fb.direct then fb.direct[key] = nil end -- (her name is in no K of ours until she is heard herself)
 		if fb.unconfirmed and fb.unconfirmed[key] then
 			-- a name from gossip nobody plays: dropped, not taken again for 30 min
 			fb.unconfirmed[key] = nil

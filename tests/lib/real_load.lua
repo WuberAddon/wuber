@@ -68,6 +68,14 @@ RL.REAL = {
 	{ id = "answerP90", what = "driver: seconds from question to answer (9 in 10 within)" },
 	{ id = "late", what = "driver: share of the answers later than 10 s", share = true },
 	{ id = "firstRow", what = "a player who logs in and looks: seconds to the first driver (median)", note = "three looks were timed: 0, 19 and 78 s" },
+	{ id = "answerP99", what = "driver: seconds from question to answer (99 in 100 within)" },
+	{ id = "sentK", what = "driver: names for peers (K) that left a minute" },
+	{ id = "dropK", what = "driver: names for peers (K) given up a minute" },
+	-- what the other clients show (read off their own driver lists every 5 s)
+	{ id = "listedOurs", what = "other clients: share that list the driver, at any moment", share = true },
+	{ id = "listedAll", what = "other clients: open drivers each lists, at any moment" },
+	{ id = "lapseFirst", what = "clients of the first version of the mix: times an hour the driver drops off one's list" },
+	{ id = "bounceAll", what = "every client: 'No player named' a minute, each" },
 }
 
 ---------------------------------------------------------------------------
@@ -133,6 +141,10 @@ RL.KNOBS = {
 	ownGone = 50,        -- the same for the driver under test (the real one's saved list held 57 drivers) ...
 	ownOthersGone = 0,   -- ... and for the other characters on the code under test. Why: none of the 129 names that bounced on
 	                     -- the real looking character bounced twice, so they were names told in a K, not saved ones asked again
+	ownDirectory = 0,    -- gone drivers in the founders' directory of each character on the code under test (a founder answers a
+	                     -- question with names from it). 0: the recording does not say how many the real ones held, and the
+	                     -- calibrated figures were made without. A what-if knob: the real driver's saved list held 57 drivers
+	ownDirectoryAge = { 3600, 14 * 86400 }, -- seconds since each of those was heard
 	noPrices = 0.25,     -- share of the clients that hold no flight price at all (they never send an F). Why: 12 to 27 in 100 real
 	                     -- askers sent none. This knob sets the drops: a 2.6.4 driver offers a price back at every whisper of a
 	                     -- player who ever sent her one, and with her outbox full each offer is counted as dropped (0.73 drops a
@@ -403,11 +415,23 @@ function RL.run(o)
 		if #gone == 0 then return end
 		for _ = 1, n do remember(c, gone[int(1, #gone)], int(lo, hi)) end
 	end
+	local function seedDirectory(c, n)
+		local db = c.W.db
+		if not db or n <= 0 or #gone == 0 then return end
+		db.directory = type(db.directory) == "table" and db.directory or {}
+		for _ = 1, n do
+			local name = gone[int(1, #gone)]
+			local key = c.W.Key(name)
+			local ago = int(p.ownDirectoryAge[1], p.ownDirectoryAge[2])
+			if key and not db.directory[key] then db.directory[key] = { name = name, lastSeen = c.env.time() - ago } end
+		end
+	end
 	for _, c in ipairs(own) do
 		for i = 2, #drivers do
 			if rnd() < p.knowDriver then remember(c, drivers[i].player.name, int(10, 3600)) end
 		end
 		rememberGone(c, c == driver and p.ownGone or p.ownOthersGone, p.goneAge[1], 14 * 86400)
+		seedDirectory(c, p.ownDirectory or 0)
 		seedFlights(c, int(p.prices[1], p.prices[2]))
 	end
 
@@ -695,6 +719,28 @@ function RL.run(o)
 	end
 
 	local freshWatch, firstRow, listed = {}, {}, { sum = 0, n = 0, ours = 0 }
+	-- every 5 counted seconds, each other client's own list: does it show the driver under test, how many of the open drivers,
+	-- and did the driver under test drop off it since the last look (by the client's version)
+	local shows, lists = {}, {}
+	local function look()
+		for _, c in ipairs(olds) do
+			local ver = c.rlVersion or "?"
+			local b = lists[ver]
+			if not b then
+				b = { n = 0, ours = 0, sum = 0, lapses = 0 }
+				lists[ver] = b
+			end
+			local n = 0
+			for _, d in ipairs(drivers) do
+				if c.W.drivers[c.W.Key(d.player.name)] then n = n + 1 end
+			end
+			local on = c.W.drivers[c.W.Key(RL.DRIVER)] ~= nil
+			b.n, b.sum = b.n + 1, b.sum + n
+			if on then b.ours = b.ours + 1 end
+			if shows[c] and not on then b.lapses = b.lapses + 1 end
+			shows[c] = on or nil
+		end
+	end
 	local leftN = 0
 	local snapped = false
 	for sec = 1, p.minutes * 60 do
@@ -708,6 +754,7 @@ function RL.run(o)
 			snapshot()
 			if p.onCounted then p.onCounted(ctx) end
 		end
+		if sec % 5 == 0 and counted() then look() end
 		if sec % 5 == 0 then
 			for _, c in ipairs(olds) do
 				local u = windowUntil[c]
@@ -843,7 +890,16 @@ function RL.run(o)
 	local none = 0
 	for _, v in ipairs(firstRow) do if v >= 999 then none = none + 1 end end
 	M.fresh = { n = fr.n, median = fr.median, p90 = fr.p90, none = none }
-	M.listed = { drivers = listed.n > 0 and listed.sum / listed.n or 0, ours = listed.n > 0 and listed.ours / listed.n or 0 }
+	M.listed = { drivers = listed.n > 0 and listed.sum / listed.n or 0, ours = listed.n > 0 and listed.ours / listed.n or 0, by = {} }
+	local all = { n = 0, ours = 0, sum = 0, lapses = 0 }
+	for ver, b in pairs(lists) do
+		-- (a look is 5 s of one client: lapses an hour of one client)
+		M.listed.by[ver] = { ours = b.ours / b.n, drivers = b.sum / b.n, lapses = b.lapses / (b.n * 5 / 3600), looks = b.n }
+		for k, v in pairs(b) do all[k] = all[k] + v end
+	end
+	if all.n > 0 then
+		M.listed.oursNow, M.listed.driversNow, M.listed.lapses = all.ours / all.n, all.sum / all.n, all.lapses / (all.n * 5 / 3600)
+	end
 	-- every client's bounces a minute (the old clients too)
 	local bn, cm = 0, 0
 	for _, r in ipairs(A.recs) do
@@ -910,6 +966,16 @@ local GET = {
 	answerP90 = function(M) return M.answer.p90 end,
 	late = function(M) return M.answer.late end,
 	firstRow = function(M) return M.fresh.median end,
+	answerP99 = function(M) return M.answer.p99 end,
+	sentK = function(M) return M.driver.sentBy.K or 0 end,
+	dropK = function(M) return M.driver.droppedBy and M.driver.droppedBy.K or 0 end,
+	listedOurs = function(M) return M.listed.oursNow or 0 end,
+	listedAll = function(M) return M.listed.driversNow or 0 end,
+	lapseFirst = function(M)
+		local b = M.listed.by[M.firstVersion]
+		return b and b.lapses or 0
+	end,
+	bounceAll = function(M) return M.bouncePerClientMinute end,
 }
 
 -- The mean of the same figure over several runs (seeds): RealLoad.average({ M1, M2, ... }) gives a table RealLoad.compare reads.
