@@ -291,17 +291,15 @@ test("announce: a driver whispers his D to the founders online at once and every
 	w:advance(5)
 	eq(#whispered(w, "D", BOB, HAYLEY), 1, "announced to Hayley (online)")
 	-- Anita is offline: Bob's own login round found that out ("No player named"), so no
-	-- announce goes to her for 30 min
+	-- announce goes to her while that back-off runs (5 min, a founder like anybody since 2.6.5)
 	ok(d.W.fallback.offlineUntil["anita lift"], "Anita known offline")
 	eq(#whispered(w, "D", BOB, ANITA), 0, "no announce to an offline founder")
-	local failed0 = w.failedAddonWhispers or 0
 	for _, f in ipairs({ ANITA, FARRA, HAYLEY, ROCKS }) do eq(#whispered(w, nil, "Usa Lock", f), 0, "US-PvP never announces to " .. f) end
 	w:advance(300)
 	eq(#whispered(w, "D", BOB, HAYLEY), 1, "not again within 15 min")
 	w:advance(620)
 	eq(#whispered(w, "D", BOB, HAYLEY), 2, "again after 15 min")
-	eq(#whispered(w, "D", BOB, ANITA), 0, "still none to Anita")
-	eq(w.failedAddonWhispers or 0, failed0, "offline founders not tried again within 30 min")
+	eq(#whispered(w, "D", BOB, ANITA), 1, "Anita is tried again at the next announce, her back-off over")
 	-- Hayley's client keeps him in its directory, with his ruleset
 	local e = hay.W.db.directory["bob stone"]
 	ok(e, "in the founder's directory")

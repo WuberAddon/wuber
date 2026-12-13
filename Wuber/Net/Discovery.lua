@@ -766,7 +766,7 @@ local function gossipNames(except)
 		if a.at ~= b.at then return a.at > b.at end
 		return a.key < b.key
 	end)
-	-- (with few drivers live, up to 4 seen under NETK.GOSSIP_AGED_ASK minutes ago follow,
+	-- (with few drivers live, up to 4 seen in the last 24 h follow,
 	-- each as "Name Surname:minutes" since last heard; old clients skip those names)
 	if #list < NETK.GOSSIP_LIVE_MIN then
 		local stamp, old, have = num(call(time)) or 0, {}, {}
@@ -775,7 +775,7 @@ local function gossipNames(except)
 			local at = type(sd) == "table" and W.SeenHere(sd) and num(sd.at)
 			local name = at and goodName(sd.name)
 			if name and not have[key] and key ~= except and key ~= me and not sd.unlisted and not W.IsHidden(key)
-				and stamp - at >= 0 and stamp - at < NETK.GOSSIP_AGED_ASK * 60 then
+				and stamp - at >= 0 and stamp - at < 86400 then
 				old[#old + 1] = { key = key, name = name, age = math.floor((stamp - at) / 60) }
 			end
 		end
