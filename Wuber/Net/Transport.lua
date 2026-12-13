@@ -203,8 +203,20 @@ end
 
 -- (2.6.5) Whispers arrive out of order, so a D or X that follows another to the same player within ORDER.KEEP s carries
 -- its number (1, 2, ...) as field 26, past every field a D has: Net.Inbox drops one that a later one overtook. A first
--- one goes unnumbered, byte for byte as before; no older Wuber reads that far.
-local ORDER = { KEEP = 10, FIELD = 26, out = {} } -- out: key -> { n, at }
+-- one goes unnumbered, byte for byte as before; no older Wuber reads that far. The number is never left out to fit:
+-- text gives way instead, the note first (D field 23), then the summoner (17), then the place (1).
+local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1 }, out = {} } -- out: key -> { n, at }
+function ORDER.fit(text)
+	local over = #text - NETK.MAX_BYTES
+	if over <= 0 then return text end
+	local parts = W.Split(text) -- kind, protocol, then the fields: field i is parts[i + 2]
+	for _, i in ipairs(ORDER.CUT) do
+		local v = parts[i + 2] or ""
+		local cut = math.max(0, math.min(over, #v))
+		if cut > 0 then parts[i + 2], over = v:sub(1, #v - cut), over - cut end
+	end
+	return table.concat(parts, "~")
+end
 function ORDER.text(item)
 	if item.chan ~= "WHISPER" or (item.kind ~= "D" and item.kind ~= "X") then return item.text end
 	local key = W.Key(item.target)
@@ -214,7 +226,7 @@ function ORDER.text(item)
 	if n > 0 then
 		local _, tildes = text:gsub("~", "~") -- the kind, the protocol, then one "~" before each field
 		local numbered = text .. ("~"):rep(ORDER.FIELD - (tildes - 1)) .. n
-		if tildes - 1 < ORDER.FIELD and #numbered <= NETK.MAX_BYTES then text = numbered end
+		if tildes - 1 < ORDER.FIELD then text = ORDER.fit(numbered) end
 	end
 	return text, key, n
 end

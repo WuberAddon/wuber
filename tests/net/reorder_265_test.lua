@@ -251,6 +251,73 @@ test("reorder: a driver's D, D, X in one burst never leaves her listed, and D, X
 	ok(#sent[2] <= 250 and #sent[3] <= 250, "within 250 bytes")
 end)
 
+-- A D of 252 bytes with a 32-byte note in field 23: no room left for a number behind it
+local function longD(d, price)
+	local t = { SPOT, 1413, 500, 500, price, "", "open", 1, 0, d.W.Faction(), NEW }
+	for i = 12, 22 do t[i] = "" end
+	t[23] = ("n"):rep(32)
+	local need = 252 - #d.W.Encode("D", unpack(t, 1, 23))
+	for _, i in ipairs({ 17, 6, 12 }) do
+		t[i] = ("x"):rep(math.max(0, math.min(60, need)))
+		need = need - #t[i]
+	end
+	eq(#d.W.Encode("D", unpack(t, 1, 23)), 252, "the long D is as long as meant")
+	return t
+end
+
+test("reorder: a D with a long note that follows an X keeps its number: the note gives way, and it is shown", function()
+	local function run(seed, steps)
+		local w = T.newWorld({ seed = SEED + 9 })
+		local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
+		local r = R.rider(w, T.TESTCHAR, { version = NEW })
+		w:splitChannel(r, "lonely")
+		T.settle(w)
+		if seed then w:reorderWhispers(seed, 2) end
+		for _, s in ipairs(steps) do
+			if s == "X" then d.W.SendTo(r.player.name, "X")
+			elseif s.long then d.W.SendTo(r.player.name, "D", unpack(longD(d, s.long), 1, 23))
+			else d.W.SendTo(r.player.name, "D", SPOT, 1413, 500, 500, s.short, "", "open", 1, 0, d.W.Faction(), NEW) end
+			w:advance(0.05)
+		end
+		w:advance(8)
+		local sent = {}
+		for _, m in ipairs(T.msgs(w, nil, d.player.name, "WHISPER")) do
+			if m.text:match("^[DX]~") then sent[#sent + 1] = m.text end
+		end
+		local out = price(r, T.ANITA)
+		T.clean(w)
+		return out, sent
+	end
+	local got, sent = run(nil, { { short = 6000 }, "X", { long = 6200 } })
+	eq(got, 6200, "in order: shown")
+	eq(#sent, 3, "three whispers left")
+	ok(sent[3]:find("~2$"), "the number is kept: " .. sent[3])
+	ok(#sent[3] <= 255, "within 255 bytes: " .. #sent[3])
+	ok(sent[3]:find("~n+~~~2$"), "the note is shortened, not dropped: " .. sent[3])
+	for seed = SEED, SEED + 11 do
+		eq(run(seed, { { short = 6000 }, "X", { long = 6200 } }), 6200, "seed " .. seed .. ": open again last: listed")
+		eq(run(seed, { { short = 6000 }, { long = 6100 }, "X" }), nil, "seed " .. seed .. ": closed last: not listed")
+	end
+end)
+
+-- the receiver: a message so long that no number fits behind it has no known order (a sender could not have numbered it)
+test("reorder: an unnumbered D too long to be numbered is not taken as older than a numbered X", function()
+	local w = T.newWorld({ seed = SEED + 10 })
+	local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
+	local r = R.rider(w, T.TESTCHAR, { version = NEW })
+	w:splitChannel(r, "lonely")
+	T.settle(w)
+	local x = "X~1" .. ("~"):rep(26) .. "1"
+	w:inject(T.ANITA, x, "WHISPER", r)
+	w:inject(T.ANITA, dText(6000), "WHISPER", r)
+	w:advance(1)
+	eq(listed(r, T.ANITA), nil, "a short unnumbered D is the first of a burst, so older than the X")
+	w:inject(T.ANITA, d.W.Encode("D", unpack(longD(d, 6200), 1, 23)), "WHISPER", r)
+	w:advance(1)
+	eq(price(r, T.ANITA), 6200, "the long one is read as it arrives")
+	T.clean(w)
+end)
+
 -- held already: a ride only moves forward
 test("reorder: a ride's 'invited' step that overtook the accept leaves the ride invited", function()
 	local w = T.newWorld({ seed = SEED + 8 })
