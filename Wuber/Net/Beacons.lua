@@ -778,7 +778,8 @@ local function drainOwed(base)
 				tiers[key] = r.driver and 0 or 4 -- (2.6.5: a driver I hold hears that I closed before any rider)
 			elseif r.turn then
 				-- (a table question ranks as a first question; one that has waited NETK.TURN_WAIT s goes before them: she fails over at 12 s)
-				tiers[key] = t - r.at >= NETK.TURN_WAIT and 1 or 2
+				-- (those that waited go oldest first: the nearest to NETK.TURN_LATE; after repeat askers, before first questions)
+				tiers[key] = t - r.at >= NETK.TURN_WAIT and 1.5 or 2
 			elseif told[key] and told[key].sig == sig then
 				tiers[key] = 3
 			elseif (r.repeats or 0) > 0 then
@@ -792,7 +793,7 @@ local function drainOwed(base)
 	table.sort(list, function(a, b)
 		local ta, tb = tiers[a.key], tiers[b.key]
 		if ta ~= tb then return ta < tb end
-		if a.at ~= b.at then return a.at > b.at end
+		if a.at ~= b.at then return (ta == 1.5) == (a.at < b.at) end
 		return a.key < b.key
 	end)
 	local sentCount = 0

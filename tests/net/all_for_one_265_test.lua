@@ -435,6 +435,8 @@ test("all for one: liars' scene asking in turn: liars are caught by the rider's 
 	eq(M.liars.honestDistrusted, 0, "no honest driver was taken for one")
 	ok(M.fakeRows <= 0.6, "rows for names that never drove at 90 s: at most the worst share seen (" .. string.format("%.2f", M.fakeRows) .. ")")
 	ok((M.homes or 0) >= 1, "riders heard drivers' tables (" .. tostring(M.homes) .. ")")
+	print(string.format("liars in turn, seed %d: fake rows %.3f, liars distrusted %d, honest distrusted %d", TURN_LIAR_SEED, M.fakeRows,
+		M.liars.liarsDistrusted, M.liars.honestDistrusted))
 end)
 
 

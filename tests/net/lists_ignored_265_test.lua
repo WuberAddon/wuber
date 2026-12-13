@@ -14,6 +14,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, BOB, TESTCHAR = T.ANITA, T.BOB, T.TESTCHAR
 local PEER = "Slinky Lou"
+local OTHER = "Otto Elsewhere" -- (a 2.6.3 driver the rider lists all along)
 local SEED = tonumber(os.getenv("WUBER_LIST_SEED")) or 5
 
 -- the whispers that left a client for one player since a place in the log (kind nil: any)
@@ -52,6 +53,9 @@ local function scene(founder)
 	local riderKey, dfb = d.W.Key(TESTCHAR), d.W.fallback
 	dfb.booked[riderKey] = d.W.Mod("Net.Base").now()
 	W.UI.Show("home")
+	-- (another driver is listed: a name with two unanswered turn questions rests only then; with nobody listed she is asked again)
+	w:addBot(OTHER)
+	w:inject(OTHER, "D~1~Ratchet~1413~500~500~6000~~open~1~0~~2.6.3~~~~Stormrage", "WHISPER", r)
 	w:advance(75) -- (the window's first question asks for her list, the next round a plain question: both unanswered)
 	-- (asking in turn: a founder known only as a starter name is asked by the window's own round, once, and then rests like
 	-- any name that did not answer; a saved driver is asked twice by the turns)
