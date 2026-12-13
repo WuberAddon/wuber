@@ -217,7 +217,7 @@ test("reorder: a morning of I whispers, all handed over at once in seeded random
 	end
 end)
 
--- a driver's own D and X carry no time: the sender numbers the ones that follow each other to one rider
+-- a driver's own D and X carry no time: the sender numbers every one (2.6.5 A6 v2: one counter, field 26)
 test("reorder: a driver's D, D, X in one burst never leaves her listed, and D, X, D never leaves her gone or old", function()
 	local function run(seed, steps)
 		local w = T.newWorld({ seed = SEED + 7 })
@@ -246,8 +246,8 @@ test("reorder: a driver's D, D, X in one burst never leaves her listed, and D, X
 	end
 	local _, sent = run(SEED, { 6000, 6100, "X" })
 	eq(#sent, 3, "three whispers left")
-	ok(not sent[1]:find("~1$"), "the first goes byte for byte as before: " .. sent[1])
-	ok(sent[2]:find("~1$") and sent[3]:find("~2$"), "the ones right after it are numbered: " .. sent[3])
+	local n1, n2, n3 = tonumber(sent[1]:match("~(%d+)$")), tonumber(sent[2]:match("~(%d+)$")), tonumber(sent[3]:match("~(%d+)$"))
+	ok(n1 and n2 and n3 and n1 < n2 and n2 < n3, "every one numbered, each higher: " .. sent[1] .. " / " .. sent[3])
 	ok(#sent[2] <= 250 and #sent[3] <= 250, "within 250 bytes")
 end)
 
@@ -291,9 +291,10 @@ test("reorder: a D with a long note that follows an X keeps its number: the note
 	local got, sent = run(nil, { { short = 6000 }, "X", { long = 6200 } })
 	eq(got, 6200, "in order: shown")
 	eq(#sent, 3, "three whispers left")
-	ok(sent[3]:find("~2$"), "the number is kept: " .. sent[3])
+	local k2, k3 = tonumber(sent[2]:match("~(%d+)$")), tonumber(sent[3]:match("~(%d+)$"))
+	ok(k2 and k3 and k3 > k2, "the number is kept: " .. sent[3])
 	ok(#sent[3] <= 255, "within 255 bytes: " .. #sent[3])
-	ok(sent[3]:find("~n+~~~2$"), "the note is shortened, not dropped: " .. sent[3])
+	ok(sent[3]:find("~n+~~~%d+$"), "the note is shortened, not dropped: " .. sent[3])
 	for seed = SEED, SEED + 11 do
 		eq(run(seed, { { short = 6000 }, "X", { long = 6200 } }), 6200, "seed " .. seed .. ": open again last: listed")
 		eq(run(seed, { { short = 6000 }, { long = 6100 }, "X" }), nil, "seed " .. seed .. ": closed last: not listed")
@@ -335,4 +336,50 @@ test("reorder: a ride's 'invited' step that overtook the accept leaves the ride 
 		eq(r.W.ride and r.W.ride.state, "invited", "the older accept does not put it back")
 	end
 	T.clean(w)
+end)
+
+-- A6 v2: one counter for every D and X of a driver, by whisper and on a channel. A channel X and a whispered D that cross
+-- end as she sent them, in both orders; so do a whispered X and a channel D sent after it.
+test("reorder: A6 a channel X and a whispered D of one driver end closed in both orders; a channel D after a whispered X ends open", function()
+	local B = "Crossdriver"
+	local function numbered(text, n)
+		local _, tildes = text:gsub("~", "~")
+		return text .. ("~"):rep(26 - (tildes - 1)) .. n
+	end
+	local function xText(n) return numbered("X~1", n) end
+	local function run(first, second)
+		local w = T.newWorld({ seed = SEED })
+		local r = R.rider(w, T.TESTCHAR, { version = NEW })
+		r.W.db.seenDrivers[r.W.Key(B)] = { name = B, addr = B, at = r.env.time() - 10, place = SPOT }
+		w:addBot(B, { spot = SPOT })
+		T.settle(w)
+		r.W.Mod("Net.RingRider").want(SPOT)
+		r.W.UI.Toggle(true)
+		local t = 0
+		while t < 60 and not (r.W.OnNetwork and r.W.OnNetwork()) do w:advance(1); t = t + 1 end
+		w:inject(B, numbered(dText(6000), 100), "WHISPER", r)
+		w:advance(1)
+		local before = price(r, B)
+		for _, m in ipairs({ first, second }) do
+			w:inject(B, m[1], m[2], r)
+			w:advance(1)
+		end
+		local out = price(r, B)
+		T.clean(w)
+		return before, out
+	end
+	local dW, xC = { numbered(dText(6100), 101), "WHISPER" }, { xText(102), "CHANNEL" }
+	local before, out = run(dW, xC)
+	eq(before, 6000, "listed from her first D")
+	eq(out, nil, "in order (D, then her X on the channel): closed")
+	_, out = run(xC, dW)
+	eq(out, nil, "her X on the channel first, her older D by whisper after: still closed")
+	local xW, dC = { xText(101), "WHISPER" }, { numbered(dText(6200), 102), "CHANNEL" }
+	_, out = run(xW, dC)
+	eq(out, 6200, "in order (whispered X, then her D on the channel): open")
+	_, out = run(dC, xW)
+	eq(out, 6200, "her D on the channel first, her older X by whisper after: still open")
+	-- one with no number (an older version) is read as it arrives
+	_, out = run({ numbered(dText(6100), 101), "WHISPER" }, { "X~1", "WHISPER" })
+	eq(out, nil, "an unnumbered X after a numbered D: read as it arrives")
 end)

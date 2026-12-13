@@ -112,8 +112,10 @@ test("channel scale 265: B7 v2 the floor: 200 steady drivers and 20 editors: no 
 		print("    " .. tag)
 	end
 	-- the rule itself: 9 minutes since her last D and under 30 heard: she goes; at 30 heard: the governor decides
-	eq((Mod.hold(25, false, 0.99, 100, 0.5, 5, 540)), 0, "the floor: 540 s since her last D, 25 a minute: she goes")
-	ok(Mod.hold(30, false, 0.99, 100, 0.5, 5, 540) > 0, "at 30 a minute the floor yields")
+	eq((Mod.hold(25, false, 0, 100, 0.5, 5, 540)), 0, "the floor: 540 s since her last D, 25 a minute: she can go at once")
+	eq((Mod.hold(25, false, 0.99, 100, 0.5, 5, 660)), 0, "two minutes past it she goes whatever her draw")
+	ok(Mod.hold(25, false, 0.99, 100, 0.5, 5, 540) <= 6, "a draw that does not go looks again within seconds")
+	ok(Mod.hold(30, false, 0, 100, 0.5, 5, 900) > 0, "at 30 a minute the floor yields")
 	ok(Mod.hold(25, false, 0.99, 100, 0.5, 5, 500) <= 40.5, "a held 'still here' is looked at again by the floor's time")
 	T.clean(w)
 end)
@@ -243,7 +245,7 @@ test("channel scale 265: B12 field 27 is the place of LIVE in the walk, field 28
 end)
 
 -- Field 26 of a whispered D is the order number of Net.Transport (out-of-order whispers); field 27 comes after it.
-test("channel scale 265: B12 no channel walk: field 27 empty; a whispered D with field 27 keeps its order number in 26", function()
+test("channel scale 265: B12 no channel walk: field 27 empty; a whispered D with field 27 keeps its order number in 26 (A6: one counter)", function()
 	local w = T.newWorld({ seed = 1 })
 	local d = T.driver(w, ANITA)
 	T.settle(w, 20)
@@ -260,8 +262,9 @@ test("channel scale 265: B12 no channel walk: field 27 empty; a whispered D with
 		if e.from == ANITA and e.chatType == "WHISPER" and (e.text or ""):match("^D") then texts[#texts + 1] = e.text end
 	end
 	ok(#texts >= 2, "two whispered D went (" .. #texts .. ")")
-	local parts = fields(texts[2])
-	eq(parts[28], "1", "the second D has its number in field 26")
+	local parts, first = fields(texts[2]), fields(texts[1])
+	ok((tonumber(parts[28]) or 0) > (tonumber(first[28]) or 0) and (tonumber(first[28]) or 0) > 0,
+		"the second D has a higher number in field 26 (" .. tostring(first[28]) .. ", " .. tostring(parts[28]) .. ")")
 	eq(parts[29], "3", "and the place still in field 27")
 	T.clean(w)
 end)

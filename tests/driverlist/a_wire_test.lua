@@ -88,20 +88,23 @@ test("driver list A: the community copy and the whisper copy carry the note too"
 	T.clean(w)
 end)
 
+-- (2.6.5 A6 v2: every D also carries its order number in field 26; that number aside, the bytes are as before)
+local function bare(text) return (text:gsub("~+%d+$", "")) end
+
 test("driver list A: no note: the D is byte for byte what it was, 16 fields", function()
 	local w, d = online()
 	w:advance(10)
-	local none = lastD(w, d).text
+	local none = bare(lastD(w, d).text)
 	eq(#T.fields({ text = none }), 18, "kind, protocol and 16 fields")
 	d.W.Char().driverNote = NOTE
 	w:advance(10)
-	ok(lastD(w, d).text ~= none, "control: the note changes the D")
+	ok(bare(lastD(w, d).text) ~= none, "control: the note changes the D")
 	d.W.Char().driverNote = nil
 	w:advance(10)
-	eq(lastD(w, d).text, none, "the note removed: the same bytes again")
+	eq(bare(lastD(w, d).text), none, "the note removed: the same bytes again")
 	d.W.Char().driverNote = ""
 	w:advance(10)
-	eq(lastD(w, d).text, none, "an empty note: the same bytes")
+	eq(bare(lastD(w, d).text), none, "an empty note: the same bytes")
 	T.clean(w)
 end)
 

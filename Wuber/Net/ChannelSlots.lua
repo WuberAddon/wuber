@@ -187,7 +187,8 @@ function Mod.inUse()
 end
 
 local function myKey()
-	return type(W.Key) == "function" and type(W.PlayerName) == "function" and W.Key(W.PlayerName()) or nil
+	if W.myKey and W.myKey ~= "?" then return W.myKey end
+	return type(W.Key) == "function" and type(W.UnitName) == "function" and W.Key(W.UnitName("player")) or nil
 end
 
 local function worldState()
@@ -390,7 +391,11 @@ function Mod.signGate(name, why)
 	local k = tostring(why)
 	S.stats.signs[k] = (S.stats.signs[k] or 0) + 1
 	if Mod.tester() then return true end
-	if why == "nojoin" then riderFailed(lower(name)) end
+	if why == "nojoin" or why == "refused" then -- (a rider sends nothing: "refused" is her join's own notice)
+		local l = lower(name)
+		riderFailed(l)
+		W.After(1, function() Mod.drop(l) end) -- (a refused join stays listed but deaf: out, to be joined again)
+	end
 	return false
 end
 
@@ -520,6 +525,12 @@ local function quietMove(plan)
 end
 
 -- One look: leave our names the plan does not hold, join the first one it holds that is missing (W.CHANNEL is Net.Base's).
+-- A rider's refused name: left (if still listed), W.CheckChannel then joins it again once its retry wait allows.
+function Mod.drop(l)
+	if not l or not (Mod.listed())[l] or S.leaving[l] then return end
+	leave(l, function() W.After(1, function() W.CheckChannel(false) end) end)
+end
+
 function Mod.tick()
 	if not Mod.on() then return end
 	local C = chan()

@@ -48,8 +48,10 @@ local K = {
 	TTL = 660,           -- s a row last heard on a channel lives (name 2 on)
 	AFTER_LEAVE = 150,   -- s it lives at most once this client has left the name it was heard on
 	FLOOR = 540,         -- s after her last D on LIVE from which her "still here" goes whatever the count ...
-	HARD = 30,           -- ... while she hears under this many a minute there
+	HARD = 28,           -- ... while she hears under this many a minute there (the spec's 30 less 2 for the messages of
+	                     -- the same second still on their way, so a minute stays under 30 with 3,000 drivers)
 	FLOOR_LOOK = 4,      -- s (moved by half either way) between two looks of a driver past her floor
+	FLOOR_DOUBLE = 15,   -- s past the floor in which her go chance doubles
 }
 Mod.K = K
 
@@ -79,11 +81,14 @@ end
 -- Returns the wait (0 = go) and whether the floor sent it.
 function Mod.hold(rate, changed, r, n, r2, tries, since)
 	rate, r, r2 = tonumber(rate) or 0, r or math.random(), r2 or math.random()
-	if not changed and since and since >= K.FLOOR then
-		-- (spread like the governor, against K.HARD: 1 in a small world; in a big one the drivers past their floor do not
-		-- all go in the second the count dips; the others look again in a few seconds)
-		if rate < K.HARD and r < (K.HARD - rate) * K.SHARE / math.max(1, tonumber(n) or 1) then return 0, true end
-		return K.FLOOR_LOOK * (0.5 + r2), false
+	if since and since >= K.FLOOR then
+		-- (her next look goes while under K.HARD are heard; spread like the governor so the drivers past their floor do not
+		-- all go in the one second the count dips: the chance doubles every K.FLOOR_DOUBLE s past the floor, so a small
+		-- world goes at once and a busy one within a minute or so; the others look again in a few seconds)
+		local n2 = math.max(1, tonumber(n) or 1)
+		local p = (K.HARD - rate) * K.SHARE / n2 * 2 ^ math.min((since - K.FLOOR) / K.FLOOR_DOUBLE, 20)
+		if rate < K.HARD and r < p then return 0, not changed end
+		if rate < K.HARD or not changed then return K.FLOOR_LOOK * (0.5 + r2), false end
 	end
 	local wait = Mod.decide(rate, changed, r, n, r2, tries)
 	if wait > 0 and since then

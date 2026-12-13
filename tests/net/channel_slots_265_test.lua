@@ -192,7 +192,9 @@ test("channel slots 265: B1 v2 a walk name left joined by a crash is left at the
 	T.settle(w, 30)
 	local left = chan(r).Name(3)
 	w:joinChannel(r, left)
-	ok(inList(r, left), "the leftover is joined")
+	local listedNow = false
+	for _, ch in ipairs(r.player.channels) do if ch.name:lower() == left:lower() then listedNow = true end end
+	ok(listedNow, "the leftover is joined")
 	r:fire("PLAYER_ENTERING_WORLD", false, true) -- (a /reload's first screen)
 	ok(until_(w, 5, function() return not inList(r, left) end) ~= nil, "left within 5 s of the first screen")
 	w:advance(60)
