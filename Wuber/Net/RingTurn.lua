@@ -4,7 +4,7 @@
 --   under section C's rules. Moved out of Net.RingRider whole (no behaviour change); its constants stay in RingRider's K.
 -- API: for Net.RingRider only: Mod.on, Mod.TT, Mod.min, Mod.old, Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire
 -- Internals: TT (the state of the turns), updated, turnActive, openCandidates, pollPool, pickNext, pickHint, askTurn,
---   askUnknown, openBurst, failover, turnStep, applyTurnRow, turnHeard, turnAudit, expireTurn
+--   askUnknown, askOldAgain, openBurst, failover, turnStep, applyTurnRow, turnHeard, turnAudit, expireTurn
 -- Uses: Core.Base; at call time Net.RingRider (K, L, Mod.inner: its helpers), Net.Base (fb, NETK, now), Net.RingList (the
 --   codec, K.TURN_ON), Net.RingTrust (through RingRider's trust)
 -- Later: (nothing)
@@ -34,7 +34,7 @@ local function usable(...) return I().usable(...) end
 local function ask(...) return I().ask(...) end
 local function selfCheck(...) return I().selfCheck(...) end
 
-local turnOn, openCandidates, turnAudit, oldDriver, askUnknown, turnMin, expireTurn -- (defined below; some are used above their place)
+local turnOn, openCandidates, turnAudit, oldDriver, askUnknown, askOldAgain, turnMin, expireTurn -- (defined below; some are used above their place)
 ---------------------------------------------------------------------------
 -- Section C (2.6.5): ask in turn. All for one, and one for all: a rider with the window open asks ONE open driver for her
 -- table every K.POLL seconds, a different one each time, and hears every open driver from it.
@@ -284,6 +284,36 @@ function askUnknown(t)
 	return true
 end
 
+-- (pre-mortem T1) a 2.6.4 driver whose list came without her D (it was lost): her plain question once more, unless she is
+-- listed first-hand by now, bounced, or was asked by a round meanwhile. When it cannot go now (window shut, a ride, the
+-- cap), the rounds ask her again within 30 s instead of their 300 s for no answer.
+function askOldAgain(key, addr)
+	local t, fb = now(), base().fb
+	local d = W.drivers[key]
+	if (d and not d.told) or not usable(key, t) then return false end
+	local q = fb.qAt[key]
+	if q and q > t - K.OLD_LOST + 1 then return false end
+	local B, D = base(), W.Mod("Net.Discovery")
+	local staged = false
+	if TT.on and not (W.RideActive and W.RideActive()) and D.capLeft(fb.qSent, t, B.NETK.Q_CAP, 70) > 0 then
+		local args = function() return W.Mod("Net.Rings").qArgs() end
+		local rb = W.Mod("Net.RingBudget")
+		if rb and type(rb.offer) == "function" then
+			staged = rb.offer("check", key .. ":o", addr, "Q", args) ~= false
+		else
+			staged = W.Mod("Net.Transport").whisperKind(addr, "Q", unpack(args())) ~= false
+		end
+	end
+	if not staged then
+		if q then fb.qAt[key] = math.min(q, t - 270) end
+		return false
+	end
+	fb.qAt[key], fb.qAddr[key] = t, addr
+	fb.qSent[#fb.qSent + 1] = t
+	TT.st.oldAgain = (TT.st.oldAgain or 0) + 1
+	return true
+end
+
 local function openBurst(t)
 	TT.openAt, TT.thirdAt, TT.rest, TT.pollAt = t, nil, nil, t
 	TT.st.opens = TT.st.opens + 1
@@ -365,6 +395,13 @@ local function turnStep(t)
 		if not sent then
 			e, waitTo = pickNext(t, TT.last)
 			sent = (e and askTurn(e, t, "poll")) or (not waitTo and askUnknown(t))
+			if sent and e and next(W.drivers) == nil then
+				-- (pre-mortem T1) while she lists nobody, a turn asks two of the opening's names, as the opening does: two drivers
+				-- whose first answers were both lost are not asked a turn (K.POLL) apart
+				for _, e2 in ipairs(openCandidates(t, false)) do
+					if e2.key ~= e.key and askTurn(e2, t, "poll") then break end
+				end
+			end
 		end
 		if sent then
 			TT.pollAt = t
@@ -462,7 +499,9 @@ local function turnHeard(key, m)
 		TT.st.old = TT.st.old + 1
 		local fb, d = base().fb, W.drivers[key]
 		if not (d and not d.told) and (fb.answeredAt[key] or -1) < a.at and fb.qAt[key] then -- (her list without her D: it was lost)
-			fb.qAt[key] = math.min(fb.qAt[key], t - 270) -- (the rounds ask her again in 30 s, not their 300 s for no answer)
+			-- (pre-mortem T1, a 2.6.4 driver: her plain question goes K.OLD_LOST s on by itself, not at the next round up to 60 s later)
+			local addr = fb.qAddr[key] or key
+			W.After(K.OLD_LOST, function() askOldAgain(key, addr) end)
 		end
 	end
 	if not a.got then TT.said[key] = {} end
