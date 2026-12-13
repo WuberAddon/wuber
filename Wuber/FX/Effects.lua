@@ -4,7 +4,8 @@
 -- API: W.FX, FX.BADGE_IDS, FX.BadgeFirst, FX.TITLE_IDS, FX.TitleFirst, FX.TitleForRung,
 --   FX.TitleEmblem, FX.MyTitle, FX.Clip, FX.SheetInfo, FX.BookInfo, FX.Hash, FX.Mode, FX.FrameCoords, FX.TryNative, FX.Crown, FX.Badge,
 --   FX.Flipbook, FX.Has, Handle:Stop, Handle:IsPlaying, FX.Play, FX.Fullscreen, FX.StopAll, FX.Refresh,
---   FX.Stats, FX.Model, FX.Goldify (the *_gold effects: portal_open_gold, portal_loop_gold, arrival_gold)
+--   FX.Stats, FX.Model, FX.Goldify (the *_gold effects: portal_open_gold, portal_loop_gold, arrival_gold),
+--   FX.Variants, FX.Variant, FX.ResolveBook, FX.AD_VIOLET (2.6.5: the after-dark moments' random variations)
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -110,11 +111,12 @@ local AD = {
 	fivestar = { cell = 96, fps = 16, still = { a = 8, b = 8, c = 9, d = 8 } },
 	goal = { cell = 96, fps = 16, still = { b = 9, a = 8, c = 8, d = 9 }, gold = true },
 	milestone = { cell = 96, fps = 16, still = { a = 8, b = 8, c = 9, d = 8 } },
+	plate = { cell = 64, fps = 14, still = { c = 8, a = 8, b = 8, d = 8, e = 8 } }, -- the warlock's portal (FX.Nameplates)
 }
 -- the letters in play order: ChatGPT's pick first (EFFECTS.md "My picks"), then the rest
 local AD_ORDER = {
 	summon = "abcd", booking = "cabd", found = "abcd", arrival = "abcd", thanks = "abcd", thanks_coupon = "abcd",
-	complete = "cabd", bigfare = "abcd", fivestar = "abcd", goal = "bacd", milestone = "abcd",
+	complete = "cabd", bigfare = "abcd", fivestar = "abcd", goal = "bacd", milestone = "abcd", plate = "cabde",
 }
 -- slot (the book name an effect asks for) -> its variations, parallel lists (index n is the same letter in each)
 local VARIANTS = {}
@@ -143,6 +145,7 @@ VARIANTS.portal_loop = adBooks("summon", "loop", 4, 8, { loop = true, bounce = t
 VARIANTS.portal_open_gold, VARIANTS.portal_loop_gold = VARIANTS.portal_open, VARIANTS.portal_loop
 VARIANTS.arrival_gold, VARIANTS.milestone_gold = VARIANTS.arrival, VARIANTS.milestone
 VARIANTS.paid, VARIANTS.coins = VARIANTS.complete, VARIANTS.bigfare
+VARIANTS.plate = adBooks("plate", "loop", 0, 16, { loop = true }) -- one seamless cycle, repeating while the cast lasts
 FX.AD_VIOLET = AD_VIOLET
 -- (the tests and the preview) the moments, each one's variation books in play order
 function FX.Variants(slot)
@@ -212,7 +215,7 @@ function FX.SheetInfo(name)
 	return { file = s.file, w = s.w, h = s.h, cell = s.cell, cols = s.cols, blend = s.blend }
 end
 function FX.BookInfo(name)
-	local b = BOOKS[name]
+	local b = BOOKS[name] or (VARIANTS[name] and BOOKS[resolveBook(name, 1)]) -- (2.6.5) a moment: its first variation
 	if not b then return nil end
 	return { sheet = b.sheet, first = b.first, count = b.count, fps = b.fps, loop = b.loop == true,
 		fullOnly = b.fullOnly == true, overlay = b.overlay == true, badge = b.badge, still = b.still, tint = b.tint,
@@ -403,7 +406,7 @@ applyFrame = function(book)
 		local sh = SHEETS[def.sheet]
 		setTex(book.tex, sh.file, book.blend or sh.blend, sh.wrapH)
 		book.texSet = true
-		if def.tint and book.kind ~= "layer" then tint(book.tex, def.tint) end -- (2.6.5) white art on its own: its tint
+		if (book.tintOverride or def.tint) and book.kind ~= "layer" then tint(book.tex, book.tintOverride or def.tint) end -- (2.6.5) white art on its own: its tint
 	end
 	if book.nativeOn then return end -- the FlipBook animation turns the pages
 	local idx = def.first + (floor(book.pos) % def.count)
@@ -529,7 +532,8 @@ stepBook = function(book, steps, t)
 end
 
 local function newBook(parent, name, size, kind)
-	local def = BOOKS[name]
+	if VARIANTS[name] and kind ~= "layer" then name = resolveBook(name, FX.Variant(name)) end -- (2.6.5) a moment on its own: one variation
+	local def = BOOKS[name] or BOOKS[resolveBook(name, 1)]
 	if not def then return nil end
 	local f = CreateFrame("Frame") f:SetParent(parent or UIParent) -- no parent first, then parented (PST-01: one line, alpha-known.txt)
 	size = W.Num(size) or 32

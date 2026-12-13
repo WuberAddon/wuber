@@ -51,7 +51,7 @@ MOMENTS = [
 def sources(folder):
     """[(moment, letter, coupon, path)] for every finished sheet in folder/sheets and folder/nameplate."""
     found = []
-    paths = sorted(glob.glob(os.path.join(folder, "sheets", "*.png")) + glob.glob(os.path.join(folder, "nameplate", "*.png")))
+    paths = sorted(glob.glob(os.path.join(folder, "sheets", "*.png")) + glob.glob(os.path.join(folder, "nameplate", "*.png")) + glob.glob(os.path.join(folder, "nameplate", "sheets", "*.png")))
     for p in paths:
         base = os.path.splitext(os.path.basename(p))[0]
         for prefix, name in MOMENTS:
@@ -60,7 +60,7 @@ def sources(folder):
                 found.append((name + ("_coupon" if m.group(2) else ""), m.group(1), bool(m.group(2)), p))
                 break
         else:
-            if os.path.dirname(p).endswith("nameplate"):
+            if "nameplate" in p.replace("\\", "/").split("/"):
                 m = re.match(r".*-([a-z])$", base)
                 if m:
                     found.append(("plate", m.group(1), False, p))

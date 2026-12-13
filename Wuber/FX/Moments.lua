@@ -1,12 +1,15 @@
 -- Module: FX.Moments
 -- Purpose: when effects play: the ride's screen moments, paid/rating bursts, combat and loading stops, the
 --   W.SendStage hook.
--- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on a founder's or VIG's own cast), FX.OnVig
--- Internals: Mod.markRestored (called by Net.Inbox before the ride is restored)
+-- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on a founder's or VIG's own cast), FX.OnVig,
+--   FX.OnGoalCheck, FX.PlayThanks (2.6.5: Tonight's goal, the thanks after a ride)
+-- Internals: Mod.markRestored (called by Net.Inbox before the ride is restored); Mod.bookingTaken, Mod.thanksWatch,
+--   Mod.thanksTry, Mod.thanksStop, Mod.ThanksRun, Mod.THANKS_HOLD (2.6.5)
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens Listen RIDE, Listen DRIVE_RITUAL, Listen RATING, Listen PAID, Listen DRIVE_PAID, Listen SETTINGS, On
---   PLAYER_LEAVING_WORLD, On PLAYER_ENTERING_WORLD, On PLAYER_REGEN_DISABLED, login; fires (none); wraps
+--   PLAYER_LEAVING_WORLD, On PLAYER_ENTERING_WORLD, On PLAYER_REGEN_DISABLED, On GROUP_ROSTER_UPDATE, On
+--   PLAYER_REGEN_ENABLED, login; fires (none); wraps
 --   W.SendStage at load (hookSendStage, allow-listed)
 -- Standalone: no
 -- Test: tests/fx/moments_test.lua
@@ -273,18 +276,17 @@ local function buildThanks()
 	art:SetPoint("CENTER", card, "CENTER", 0, 0)
 	card.art = art
 	local T = W.Theme
-	local title = card:CreateFontString(nil, "OVERLAY")
-	local okF = T and T.Font and pcall(T.Font, title, 20, "OUTLINE")
-	if not okF then title:SetFontObject("GameFontNormalLarge") end
+	local title, who
+	if T and type(T.Text) == "function" then
+		title = T.Text(card, 20, "white", "CENTER", "bold")
+		who = T.Text(card, 15, "muted", "CENTER", "medium")
+	else
+		title = card:CreateFontString(nil, "OVERLAY")
+		who = card:CreateFontString(nil, "OVERLAY")
+	end
 	title:SetPoint("TOP", art, "BOTTOM", 0, 6)
-	title:SetTextColor(1, 1, 1)
-	card.title = title
-	local who = card:CreateFontString(nil, "OVERLAY")
-	local okW = T and T.Font and pcall(T.Font, who, 15, "OUTLINE")
-	if not okW then who:SetFontObject("GameFontHighlight") end
 	who:SetPoint("TOP", title, "BOTTOM", 0, -4)
-	who:SetTextColor(0.80, 0.70, 1)
-	card.who = who
+	card.title, card.who = title, who
 	return card
 end
 
