@@ -74,6 +74,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	local name = W.CleanName(addr)
 	local key = W.Key(addr)
 	chan = str(chan)
+	chanName = str(chanName) -- (a channel name the client keeps secret: the number names it, Net.ChannelSlots)
 	if not (addr and name and key) then return end
 	-- over the Wuber community's channel rather than WuberNet (counted apart: WuberNet's
 	-- echo and "others heard" figures drive the whisper fallback's rejoin check)

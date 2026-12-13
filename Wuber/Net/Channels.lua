@@ -158,7 +158,7 @@ end
 Mod.clock = clock
 
 local function lower(s)
-	if type(s) ~= "string" then return nil end
+	if type(s) ~= "string" or W.Plain(s) == nil then return nil end -- (a string the client keeps secret: nothing)
 	return (s:lower():gsub("^%d+%.%s*", ""))
 end
 
@@ -446,6 +446,7 @@ local controlOn = {}     -- [lower name] = true: the control or a look down runs
 local look               -- the look down running now: { name, from }
 local wasOpen, wasOff = false, false -- (sync) an open driver, channels off: a change is a new start
 local riderLocks = {}    -- [lower name] = locks told to this client this session (Mod.lockWait, the ladder)
+local owned = {}         -- [lower name] = true: the game named this character that name's owner (OWNER_CHANGED) this session
 local rest = { untilT = -1e9, wait = CHK.REST } -- an outage: no D on a channel until untilT; the next rest twice as long
 Mod.dirty = false        -- a D of hers was dropped (budget, hold, rest): Net.Beacons sends her newest D once room comes
 
@@ -453,13 +454,22 @@ local function leave(name, after)
 	local n = lower(name)
 	if n then leftAt[n], held[n] = now(), nil end
 	if type(LeaveChannelByName) ~= "function" then if after then after() end return end
+	local was, waited = n ~= nil and n == lower(W.CHANNEL), false
 	local function go()
 		if type(W.InCombat) == "function" and W.InCombat() then
+			waited = true
 			W.After(5, go)
+			return
+		end
+		-- (a leave that waited out a fight looks again: the name she speaks on now, which it was not then, stays)
+		if waited and not was and n and n == lower(W.CHANNEL) then
+			if after then after() end
 			return
 		end
 		if n then leftAt[n] = now() end
 		pcall(LeaveChannelByName, name)
+		local CS = slotsMod() -- (the row life after leaving counts from her own leaves too: Net.ChannelSlots.leftAt)
+		if CS and type(CS.noteLeft) == "function" then CS.noteLeft(name) end
 		if after then after() end
 	end
 	go()
@@ -617,7 +627,11 @@ function Mod.sync()
 		end
 	end
 	local cur = speak or Mod.current()
-	if cur and W.CHANNEL ~= cur and not list[lower(W.CHANNEL) or ""] then W.CHANNEL = cur end
+	local here = lower(W.CHANNEL) or ""
+	-- (a rider's old name the game keeps listed after a kick, which Wuber has let go (mayLeaveAgain was asked): not
+	-- hers any more, W.CHANNEL moves on as if it were gone)
+	local stale = list[here] and not open and unheld[here] ~= nil
+	if cur and W.CHANNEL ~= cur and (not list[here] or stale) then W.CHANNEL = cur end
 end
 
 -- Net.Inbox: a message (anybody's, or our own echo) heard on one of our names.
@@ -951,8 +965,10 @@ end
 -- was refused at the third test, else silent. None: an outage, back to LIVE.
 local function control(d)
 	local n = lower(d.name)
-	local nx = Mod.nextAfter(d.name)
-	if not nx then return outage(d) end
+	-- (from the cursor, as the control with a free slot: after an outage the name after the last one tried, never NEXT
+	-- again and again while NEXT is one that failed too)
+	local nx = firstCandidate(d)
+	if not nx or lower(nx) == n then return outage(d) end
 	controlOn[lower(nx)] = true
 	if W.FindLog then W.FindLog.Channel("control", n .. " " .. nx) end
 	local function dropped() -- (a lock or a close ended the doubt first: nx is not under the control any more)
@@ -969,6 +985,7 @@ local function control(d)
 			testName(nx, function(ok, why)
 				controlOn[lower(nx)] = nil
 				if doubt[n] ~= d then return end
+				if ok ~= nil then d.cursor, d.tried = nx, (d.tried or 0) + 1 end -- (the next control goes on after it)
 				if ok then
 					stats.controlsPassed = stats.controlsPassed + 1
 					d.control = nx
@@ -1118,11 +1135,22 @@ end
 -- clears it instead, as released). Matches kinds, never words.
 function Mod.notice(kind, name, user, target, who)
 	if not W.CHANNEL_CYCLE_ON or type(kind) ~= "string" then return false end
+	if user and kind == "OWNER_CHANGED" then -- (who owns a name of ours: the game's own notice, the new owner named)
+		local n = lower(name)
+		if n and Mod.isName(n) then
+			local named = (type(target) == "string" and target ~= "") and target or who
+			owned[n] = isMe(named) or nil
+		end
+		return false
+	end
 	local any = user and CHK.LOCK_NOTICES.userAny[kind]
 	if any then
 		local n = lower(name)
 		if not n or not Mod.isName(n) or not listed()[n] or isMe(who) then return false end
-		if n == CHK.OLD:lower() and type(IsDisplayChannelOwner) == "function" and select(2, pcall(IsDisplayChannelOwner)) == true then
+		-- (on WuberNet she owns, Net.Base clears it, as released: owner by the game's OWNER_CHANGED for that name, and
+		-- able to clear (IsDisplayChannelOwner alone speaks of the channel shown in the channel pane, any channel))
+		if n == CHK.OLD:lower() and owned[n] and type(IsDisplayChannelOwner) == "function"
+			and select(2, pcall(IsDisplayChannelOwner)) == true then
 			return false
 		end
 		return Mod.lock(name, any)
@@ -1214,7 +1242,13 @@ function Mod.passwordAsked(name)
 	local n = lower(name)
 	if not W.CHANNEL_CYCLE_ON or not n or not Mod.indexOf(n) then return false end
 	local function close()
-		if CHK.PASSWORD.dialog and type(StaticPopup_Hide) == "function" then pcall(StaticPopup_Hide, CHK.PASSWORD.dialog, name) end
+		if not CHK.PASSWORD.dialog or type(StaticPopup_Hide) ~= "function" then return end
+		-- (never in a fight: the dialog is closed once it is over)
+		if type(W.InCombat) == "function" and W.InCombat() then
+			if type(W.AfterCombat) == "function" then W.AfterCombat(close) end
+			return
+		end
+		pcall(StaticPopup_Hide, CHK.PASSWORD.dialog, name)
 	end
 	close()
 	W.After(0, close)
@@ -1458,7 +1492,7 @@ function Mod.reset()
 	for k, v in pairs(stats) do stats[k] = type(v) == "table" and {} or 0 end
 	skip, skipLevel, noneUntil, stepped, unheld = {}, {}, -1e9, 0, {}
 	limitSeen, limitLineAt = nil, -1e9
-	live, lookDueAt, look, wasOpen, wasOff, riderLocks = nil, 1e18, nil, false, false, {}
+	live, lookDueAt, look, wasOpen, wasOff, riderLocks, owned = nil, 1e18, nil, false, false, {}, {}
 end
 
 -- The game's "you can only be in N channels" line, read through the client's own format string (any language): N - 2
@@ -1470,7 +1504,8 @@ local function limitPattern(fmt)
 	return "^" .. p .. "$"
 end
 W.On("CHAT_MSG_SYSTEM", function(text)
-	if not W.CHANNEL_CYCLE_ON or type(text) ~= "string" then return end
+	text = W.Str(text) -- (a line the client keeps secret is no limit line)
+	if not W.CHANNEL_CYCLE_ON or not text then return end
 	for _, g in ipairs(CHK.LIMIT_GLOBALS) do
 		local pat = limitPattern(_G[g])
 		local n = pat and tonumber(text:match(pat))
@@ -1489,5 +1524,6 @@ W.On("PLAYER_LOGIN", function()
 	end
 end)
 W.On(CHK.PASSWORD.event, function(name)
-	if W.CHANNEL_CYCLE_ON and type(name) == "string" then Mod.passwordAsked(name) end
+	name = W.Str(name)
+	if W.CHANNEL_CYCLE_ON and name then Mod.passwordAsked(name) end
 end)

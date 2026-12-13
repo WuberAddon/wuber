@@ -3424,6 +3424,14 @@ function World:kickFromChannel(name, client, opts)
 	local p = client.player
 	for i, c in ipairs(p.channels) do
 		if c.name:lower() == name:lower() then
+			-- opts.stuck = s (in game 13 Dec 2026): the kicked client keeps the name listed with its number, its sends are
+			-- taken (0) and arrive nowhere, and its leaves and joins do nothing for that many seconds
+			if opts and opts.stuck then
+				c.deaf, c.stuckUntil = true, self.time + opts.stuck
+				local ch = self.channels[name:lower()]
+				if ch then ch.members[client] = nil end
+				return true
+			end
 			table.remove(p.channels, i)
 			local ch = self.channels[name:lower()]
 			if ch then ch.members[client] = nil end
@@ -3449,6 +3457,7 @@ function World:leaveChannel(client, name)
 	local p = client.player
 	for i, c in ipairs(p.channels) do
 		if c.name:lower() == name:lower() then
+			if c.stuckUntil and self.time < c.stuckUntil then return end -- (kicked: the leave does nothing yet)
 			table.remove(p.channels, i)
 			local ch = self.channels[name:lower()]
 			if ch then ch.members[client] = nil end

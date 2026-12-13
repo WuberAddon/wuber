@@ -31,7 +31,8 @@
 --   given her nothing at all for K.ASIDE_LAPSE s either (then they count again). The bridge: the next
 --   place too only when K.VOICES_MIN or more voices, and at least K.BRIDGE_SHARE of all, name it; at most K.BRIDGE_MAX s,
 --   and not again until the most-named place changes. No voice: the name she last heard a driver on (saved apart,
---   heardLive), else the Helper's live name (W.HelperChannelHint), else nothing until a D or a table names one. A join of
+--   heardLive), else the Helper's live name (W.HelperChannelHint), else WuberNet (place 1, or the first name after it
+--   Net.Channels holds usable) at once, as 2.6.4 joined it. A whispered D names a place only from a driver she asked. A join of
 --   hers that does not take is tried once more after K.RETRY_SOON s, then not for K.RETRY_LATER s; nothing counts within
 --   K.LOAD_QUIET s of a loading screen. v4: a join that met a lock (Net.Channels was told of a password, a ban or a kick
 --   on that name within K.LOCK_LOOK s) waits Net.Channels.lockWait (the ladder: 30 min, 2 h, 8 h); the password dialog
@@ -45,10 +46,10 @@
 -- Internals: K (the constants), Mod.on, Mod.inUse, Mod.role, Mod.tester, Mod.liveFrom, Mod.placeOf, Mod.noteNamed,
 --   Mod.named, Mod.plan, Mod.tick, Mod.heard, Mod.echo, Mod.sent, Mod.maySend, Mod.blockJoin,
 --   Mod.signGate, Mod.listed, Mod.provenLive, Mod.place, Mod.lastChan, Mod.leftAt, Mod.leftovers, Mod.drop,
---   Mod.status, Mod.reset (tests)
+--   Mod.noteLeft, Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base, Net.Channels; at call time Net.Beacons (beaconFor), Net.ChannelScale (noteHeard),
 --   Net.HelperChannels (W.HelperChannelHint, when in the build)
--- Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, signGate), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug
+-- Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, signGate, noteLeft), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug
 --   (W.ChannelLogText, W.ChannelWalkLine), the rider's ring list (W.ChannelPlaceFlag, noteNamed from a table header)
 -- Events: login (a 5 s clock), PLAYER_ENTERING_WORLD (leftovers, the loading-screen quiet)
 -- Standalone: no
@@ -90,7 +91,7 @@ local now = BaseMod.now
 local function chan() return W.Mod("Net.Channels") end
 
 local function lower(s)
-	if type(s) ~= "string" then return nil end
+	if type(s) ~= "string" or W.Plain(s) == nil then return nil end -- (a string the client keeps secret: nothing)
 	return (s:lower():gsub("^%d+%.%s*", ""))
 end
 
@@ -242,6 +243,10 @@ end
 -- The place of W.CHANNEL while this client is in it, not paused and not resting (D field 27, B12), else nil.
 function Mod.place()
 	if not Mod.on() or not (W.OnNetwork and W.OnNetwork()) or silenced() then return nil end
+	-- (as the table header: only a place her own message came back on in the last 10 minutes; a name that took her
+	-- join and never echoed, or a kicked one, is named to nobody)
+	local C = chan()
+	if not (C.aliveFor and C.aliveFor(W.CHANNEL)) then return nil end
 	return Mod.placeOf(W.CHANNEL)
 end
 
@@ -368,6 +373,14 @@ local function riderPlaces()
 		local i = ok and Mod.placeOf(name) or nil
 		if i then return i, nil end
 	end
+	-- (nothing names a place: WuberNet, place 1, at once, as 2.6.4 joined it; or the first name after it Net.Channels holds
+	-- usable. Her voices move her on from there: a new rider with no Helper is never left out of every channel)
+	local C = chan()
+	for i = 1, K.PLACE_MAX do
+		local n = C.Name and C.Name(i)
+		if not n then break end
+		if not C.usable or C.usable(n) then return i, nil end
+	end
 	return nil
 end
 
@@ -457,7 +470,14 @@ function Mod.blockJoin()
 	if not Mod.inUse() then return true end
 	local plan = Mod.plan()
 	if #plan == 0 then return true end
-	return not retryOk(lower(W.CHANNEL))
+	-- (B2 v4: never a third name of ours: with two of ours listed or being joined and W.CHANNEL not among them, a leave
+	-- waiting out a fight or a name the game keeps after a kick, nothing more is joined until one is gone)
+	local C, list = chan(), Mod.listed()
+	local here, mine = lower(W.CHANNEL), 0
+	for l in pairs(list) do if C.isName and C.isName(l) then mine = mine + 1 end end
+	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
+	if here and not list[here] and not S.pending[here] and mine >= 2 then return true end
+	return not retryOk(here)
 end
 
 -- A rider's join that did not take (B13 v2): once more after K.RETRY_SOON s, then not for K.RETRY_LATER s. Nothing within
@@ -526,13 +546,29 @@ local function indexOf(name)
 	return (id and id > 0) and id or nil
 end
 
+-- Whether the plan holds name l now.
+local function planned(l)
+	local ok, plan = pcall(Mod.plan)
+	if not ok or type(plan) ~= "table" then return false end
+	for _, p in ipairs(plan) do if p.name:lower() == l then return true end end
+	return false
+end
+
 local function leave(name, after)
 	local l = lower(name)
 	if not l or S.leaving[l] or type(LeaveChannelByName) ~= "function" then return end
 	S.leaving[l] = true
+	local was, waited = planned(l), false
 	local function go()
 		if type(W.InCombat) == "function" and W.InCombat() then
+			waited = true
 			W.After(5, go)
+			return
+		end
+		-- (a leave that waited out a fight looks again: a name the plan did not hold then and holds now stays)
+		if waited and not was and planned(l) then
+			S.leaving[l] = nil
+			say("leave_kept", l)
 			return
 		end
 		pcall(LeaveChannelByName, name)
@@ -543,6 +579,13 @@ local function leave(name, after)
 		if after then after() end
 	end
 	go()
+end
+
+-- Net.Channels: it left one of our names itself (a lock, a skip, a pause, the control): the row life after leaving
+-- counts from then too.
+function Mod.noteLeft(name)
+	local l = lower(name)
+	if l then S.leftAt[l] = now() end
 end
 
 -- When this client last left one of our names (nil: not since login). Net.ChannelScale: a row's life after leaving.

@@ -67,7 +67,8 @@ local function limitIn(text, fmt)
 end
 
 W.On("CHAT_MSG_SYSTEM", function(text)
-	if type(text) ~= "string" then return end
+	text = W.Str(text) -- (a line the client keeps secret is no limit line)
+	if not text then return end
 	for _, g in ipairs(SLOTS.LIMIT_GLOBALS) do
 		local n = limitIn(text, _G[g])
 		if n and n > 0 then limitSeen = n return end
