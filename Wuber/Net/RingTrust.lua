@@ -225,7 +225,8 @@ local function removeNow(s)
 	S.twoVoices = S.twoVoices + 1
 end
 
-function Mod.goneSaid(fromKey, key)
+-- voiceOnly (2.6.5, a table read in turn): the report starts my own check and counts as a voice, never removes her by itself.
+function Mod.goneSaid(fromKey, key, voiceOnly)
 	if not (goodKey(fromKey) and goodKey(key)) or fromKey == key or S.out[fromKey] then return end -- (a distrusted driver's report starts nothing)
 	local row = rowOf(key)
 	if not row then return end -- nothing held first-hand: nothing to doubt
@@ -246,7 +247,7 @@ function Mod.goneSaid(fromKey, key)
 		s.voices[fromKey] = t
 		s.nVoices = s.nVoices + 1
 	end
-	if s.nVoices >= K.VOICES and not s.removed then removeNow(s) end
+	if s.nVoices >= K.VOICES and not s.removed and not voiceOnly then removeNow(s) end
 end
 
 -- This client's own plain Q to the suspect (booked like any whispered Q, so nothing asks her again inside today's gap).

@@ -12,7 +12,9 @@
 --   Net.Channels' limit (18, or N - 2 once the game's own line was seen) joined in all. A channel that is not ours is never
 --   left.
 --   B3: only open drivers send on a channel, and only D and X (W.SendChannel asks Mod.maySend); an X whose echo does not
---   come back within K.X_ECHO s goes once more K.X_AGAIN s after the first. Riders never send there.
+--   come back within K.X_ECHO s goes once more K.X_AGAIN s after the first. Riders never send there, except (ChatGPT's
+--   review, item 8) "Clickers wanted" (H) and a bounty (W), which have no other way to players nobody whispered: anybody
+--   holding a name of ours may send them, K.SIDE_MAX in K.SIDE_WINDOW s at most.
 --   B8 (with Net.Channels, which owns the test, the control and the look down): a driver's join that did not take, with room
 --   in her counted list and no limit line, is a dead sign at once (Net.Channels.sign "nojoin").
 --   B9 v3: there is no saved place. A driver's LIVE is Net.Channels' lowest usable name; the last name on which her OWN
@@ -103,6 +105,8 @@ local K = {
 	COLD_ECHO = 5,      -- s her cold Q has to come back in, on a name where nothing at all was heard ...
 	STEP_SKIP = 600,    -- ... else (and after a join that did not take), with no voice, she sets that name aside this long
 	STEP_MAX = 3,       -- names set aside so in STEP_SKIP s at most (never a walk through every name)
+	SIDE_MAX = 4,       -- H (Clickers wanted) and W (a bounty) on the channel: at most this many ...
+	SIDE_WINDOW = 60,   -- ... in this many seconds
 }
 Mod.K = K
 
@@ -186,6 +190,7 @@ local S = {
 	otherDAt = {},     -- [lower name] = now(): the last D heard there
 	skip = {},         -- [lower name] = until: a rider with no voice set that name aside (dead, refused, no echo)
 	uiWas = false,     -- her window was open at the last quick look
+	sideAt = {},       -- now() of each H or W let on the channel in the last K.SIDE_WINDOW s (Mod.maySend)
 	stats = freshStats(),
 }
 
@@ -531,6 +536,8 @@ end
 function Mod.blockJoin()
 	if not Mod.on() then return false end
 	if not Mod.inUse() then return true end
+	local C0 = chan()
+	if C0.xName and C0.xName(W.CHANNEL) then return true end -- (no faction yet: never an X name)
 	local plan = Mod.plan()
 	if #plan == 0 then return true end
 	-- (B2 v4: never a third name of ours: with two of ours listed or being joined and W.CHANNEL not among them, a leave
@@ -635,11 +642,11 @@ local function leave(name, after)
 			say("leave_kept", l)
 			return
 		end
+		local C = chan()
+		if C.leaveSent then C.leaveSent(l) end -- (first: the game's list may change at once, and Net.Channels looks then)
 		pcall(LeaveChannelByName, name)
 		S.leaving[l] = nil
 		S.leftAt[l] = now()
-		local C = chan()
-		if C.leaveSent then C.leaveSent(l) end
 		S.stats.leaves = S.stats.leaves + 1
 		say("leave", l)
 		if after then after() end
@@ -665,6 +672,8 @@ local function join(name)
 	local fn = (type(JoinTemporaryChannel) == "function" and JoinTemporaryChannel)
 		or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
 	if not fn then return end
+	local CX0 = chan()
+	if CX0.xName and CX0.xName(name) then return end -- (no faction yet: never an X name)
 	S.pending[l], S.lastJoin = now(), now()
 	local C0 = chan()
 	if C0.forgetLeave then C0.forgetLeave(l) end
@@ -1073,6 +1082,18 @@ end
 function Mod.maySend(kind)
 	if not Mod.on() then return true end
 	if kind == "D" and driving() then return true end
+	-- (ChatGPT's review, item 8) "Clickers wanted" (H) and a bounty (W) have only the channel to reach players they never
+	-- whispered: while she holds a name of ours they go there, K.SIDE_MAX in K.SIDE_WINDOW s at most (each module
+	-- already sends at most one a minute)
+	if (kind == "H" or kind == "W") and Mod.inUse() then
+		local t, keep = now(), {}
+		for _, at in ipairs(S.sideAt) do if t - at < K.SIDE_WINDOW then keep[#keep + 1] = at end end
+		S.sideAt = keep
+		if #keep < K.SIDE_MAX then
+			keep[#keep + 1] = t
+			return true
+		end
+	end
 	if kind == "X" and (S.drove or driving()) then
 		if not (S.x and S.x.again == true and now() - S.x.at <= K.X_AGAIN + 1) then xSent() end
 		return true
@@ -1136,7 +1157,7 @@ function Mod.reset()
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
-	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
+	S.sentAt, S.echoAt, S.lastChan, S.places, S.sideAt = nil, -1e9, nil, {}, {}
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers = nil, false, {}, {}, {}
 	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil
 	S.stats = freshStats()

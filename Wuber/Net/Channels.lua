@@ -295,8 +295,16 @@ Mod.skipLeft = function(name)
 	return (n and skipped(n)) and (skip[n].untilT - now()) or 0
 end
 
+-- (ChatGPT's review, item 11) A name of the walk built while this client's faction is not known yet ("X" for both
+-- factions: they would meet there) is never usable: such a client waits for its faction (WuberNet stays, as for both).
+local function xName(n)
+	return n ~= CHK.OLD:lower() and Mod.isName(n) and n:match("x%d*$") ~= nil
+end
+Mod.xName = function(name) return type(name) == "string" and xName(name:lower()) end
+
 local function usable(n, s, look)
 	n = n:lower()
+	if xName(n) then return false end
 	return not (deadNow(s or state(), n, look) or skipped(n))
 end
 Mod.usable = function(name) return type(name) == "string" and usable(name) end
@@ -500,7 +508,10 @@ function Mod.mayLeaveAgain(name)
 end
 -- A leave of name has gone out (one can wait out a fight): the retry's CHK.STUCK_RETRY s count from now.
 function Mod.leaveSent(name)
-	local e = unheld[lower(name) or ""]
+	local n = lower(name)
+	-- (Net.ChannelSlots left it: Wuber's own leave, so its loss from the list is nobody putting her out)
+	if n then leftAt[n], held[n] = now(), nil end
+	local e = unheld[n or ""]
 	if e then e.last = now() end
 end
 function Mod.forgetLeave(name)
@@ -529,6 +540,7 @@ end
 -- after the game's channels, hidden like ours. Returns false when there is no room for it.
 local function joinName(name)
 	if isJoined(name) then return true end
+	if Mod.xName(name) then return false end -- (no faction yet: never an X name)
 	local list, n = listed()
 	if n >= Mod.limit() then return false end
 	-- (B2 v4: never a third name of ours, whoever holds the other two: a look down still in its name when a doubt's
@@ -629,11 +641,17 @@ function Mod.sync()
 	if open then for _, n in ipairs(gone) do W.After(CHK.JOIN_GAP + 2, function() putOut(n) end) end end
 	if open and not live and not off then -- (a start: the lowest usable name, or the usable name of ours she is in now)
 		local here = lower(W.CHANNEL)
-		if here and list[here] and Mod.isName(here) and usable(here, s) and Mod.indexOf(here) then
+		-- (ChatGPT's review, item 7: only a name her own message came back on in the last CHK.ALIVE s; a rider's name,
+		-- which her drivers' voices chose, is no start)
+		if here and list[here] and Mod.isName(here) and usable(here, s) and Mod.indexOf(here) and Mod.aliveFor(here) then
 			setLive(Mod.Name(Mod.indexOf(here)))
 		else
 			local first = lowest(s)
-			if first then setLive(first) end
+			if first then
+				setLive(first)
+				-- (a start is no mid-shift move: the name she was in, unproven, is not where she speaks)
+				if here and W.CHANNEL ~= first then W.CHANNEL = first end
+			end
 		end
 	end
 	local cur = speak or Mod.current()
