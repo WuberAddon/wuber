@@ -1,7 +1,8 @@
--- The hidden channel's name walk (2.6.5, Net.Channels), judged against the network spec of 13 Dec 2026 (v3): rules B2, B4,
+-- The hidden channel's name walk (2.6.5, Net.Channels), judged against the network spec of 13 Dec 2026 (v4): rules B2, B4,
 -- B5, B8, B9, B14, B15 and A12 (the walk, the budget and the tests' own allowance, the driver's test of her name, the
 -- skip set, dead only on the game's refusal at the last look, the 24 h pause, the outbox). Tests named "v2" or "v3" are
--- that version's lists; with one free slot the control comes after the tests. Every
+-- that version's lists; with one free slot the control comes after the tests. A name is dead only while CHK.DEAD_ON is
+-- set (v4: off until the in-game check), so the tests of dead names, strikes and the pause switch it on. Every
 -- (region and realm type, faction) is its own world with its own walk; each walk starts with WuberNet, then the faction's
 -- own names, computed the same way by every client. Only an open driver tests her name and writes anything down; a rider
 -- never writes a dead name, a strike or a pause. Each test builds its own world.
@@ -111,6 +112,12 @@ local function worstMinute(times)
 	return worst
 end
 
+-- (B8 v4) The tests of dead names, strikes and the pause: CHK.DEAD_ON for these clients. Returns the first.
+local function deadOn(...)
+	for _, c in ipairs({ ... }) do chan(c).CHK.DEAD_ON = true end
+	return ...
+end
+
 -- An open driver who has heard her own message on her name (it is alive for her).
 local function openDriver(w, name, opts)
 	local d = T.driver(w, name, opts)
@@ -159,7 +166,7 @@ test("channel cycle 265 B8 v3: LIVE refused by the game after her echo: speaking
 	for seed = 1, 3 do
 		local w = cycWorld(seed)
 		local r = T.rider(w, TESTCHAR)
-		local d = openDriver(w, ANITA)
+		local d = deadOn(openDriver(w, ANITA))
 		ok(until_(w, 90, function() return hears(r, d) end) ~= nil, "seed " .. seed .. ": heard on the first name")
 		local first = d.W.CHANNEL
 		looking(r)
@@ -421,7 +428,7 @@ end)
 test("channel cycle 265 B9: dead is for good per world: never joined again, in the session or after a new login; only an open driver kills", function()
 	local w = cycWorld(2)
 	local r = T.rider(w, TESTCHAR)
-	local d = openDriver(w, ANITA)
+	local d = deadOn(openDriver(w, ANITA))
 	local dj = watchJoins(w, d)
 	local first = d.W.CHANNEL
 	w:disableChannel(first)
@@ -456,6 +463,7 @@ test("channel cycle 265 B4 B9: three worlds at once: EU-PvE Horde dead on arriva
 	local hEU = T.driver(w, ANITA, { realm = EU })
 	local aEU = T.driver(w, BOB, { realm = EU, faction = "Alliance" })
 	local hUS = T.driver(w, BEA, { realm = US })
+	deadOn(hEU, aEU, hUS)
 	T.settle(w, 40)
 	local firstUse = w.time
 	T.goOnline(hEU)
@@ -485,61 +493,315 @@ test("channel cycle 265 B4 B9: three worlds at once: EU-PvE Horde dead on arriva
 	T.clean(w)
 end)
 
-test("channel cycle 265 B8 v3: fast-forward: a fresh driver in a world whose names 1-4 refuse the join, nobody naming a place: speaking on name 5 within 40 s; name 1 dead after its tests, 2-4 skipped; no strike, no pause", function()
+-- The step-on control (B8 v4): no voice moves anybody; a fresh driver finds the first name that lets her in by herself.
+test("channel cycle 265 B8 v4: names 1 to 8 refuse the join and nobody is online: a fresh driver speaks on name 9 within 45 s of first use; 2-8 skipped (refused), nothing dead, nothing saved, no strike", function()
 	local w = cycWorld(1)
-	local probe = T.rider(w, TESTCHAR)
-	for i = 1, 4 do w:disableChannel(chan(probe).Name(i)) end
-	local d = T.driver(w, ANITA)
-	T.settle(w, 40)
-	local firstUse = w.time
-	T.goOnline(d)
-	local took = until_(w, 60, function() return on(d, 5) end)
-	ok(took ~= nil and took <= 40, "speaking on name 5 within 40 s of first use (" .. tostring(took) .. " s)" .. why(d))
-	ok(until_(w, DIES, function() return deadCount(d) == 1 end) ~= nil, "name 1 dead after its tests")
-	eq(chan(d).status().dead[1], chan(d).Name(1):lower(), "the dead one is name 1")
-	for i = 2, 4 do eq(chan(d).skipped(chan(d).Name(i)), true, "name " .. i .. " skipped (passed), not dead") end
-	ok(chan(d).status().fastForwards >= 1, "a fast-forward counted")
-	eq(d.W.CHANNEL, chan(d).Name(5), "still speaking on name 5")
-	eq(chan(d).status().kills24, 0, "no strike: none was ever alive for her")
-	eq(chan(d).status().paused, false, "not paused")
-	ok(w.time - firstUse > 0, "time passed")
-	T.clean(w)
-end)
-
--- A stand-in for Net.ChannelSlots (the channel power branch): every voice names place p.
-local function voices(c, p)
-	c.W.modules["Net.ChannelSlots"] = c.W.modules["Net.ChannelSlots"] or { seq = 0, deps = {}, opts = {} }
-	c.W.Mod("Net.ChannelSlots").voicePlace = function() return p end
-end
-
-test("channel cycle 265 B8 v3: fast-forward: names 1-8 refuse the join, two open drivers naming place 9: speaking on 9 within 30 s of first use; name 1 dead after its tests, 2-8 skipped", function()
-	local w = cycWorld(2)
 	local probe = T.rider(w, TESTCHAR)
 	for i = 1, 8 do w:disableChannel(chan(probe).Name(i)) end
 	local d = T.driver(w, ANITA)
 	T.settle(w, 40)
-	voices(d, 9)
+	local firstUse = w.time
 	T.goOnline(d)
 	local took = until_(w, 60, function() return on(d, 9) end)
-	ok(took ~= nil and took <= 30, "speaking on name 9 within 30 s of first use (" .. tostring(took) .. " s)")
-	ok(until_(w, DIES, function() return deadCount(d) == 1 end) ~= nil, "name 1 dead after its tests")
+	ok(took ~= nil and took <= 45, "speaking on name 9 within 45 s of first use (" .. tostring(took) .. " s)" .. why(d))
 	for i = 2, 8 do eq(chan(d).skipped(chan(d).Name(i)), true, "name " .. i .. " skipped") end
-	eq(deadCount(d), 1, "only name 1 dead")
+	ok(until_(w, DIES, function() return chan(d).skipped(chan(d).Name(1)) end) ~= nil, "name 1 skipped after its tests and the last look")
+	eq(deadCount(d), 0, "nothing dead (CHK.DEAD_ON is off)")
+	eq(next(chan(d).state().dead), nil, "nothing saved dead")
 	eq(chan(d).status().kills24, 0, "no strike")
+	eq(d.W.CHANNEL, chan(d).Name(9), "still speaking on name 9")
+	ok(ourJoined(d) <= 2, "two Wuber names at most")
+	ok(w.time - firstUse > 0, "time passed")
 	T.clean(w)
-	-- the voices name a place, but her own LIVE works: nobody's word moves her
+end)
+
+test("channel cycle 265 B8 v4: names 1 to 6 refuse the join and one driver speaks on 7: a fresh driver is on 7 within 45 s; after an outage's rest the control goes on from the last name it tried (the cursor), not from NEXT", function()
+	local w = cycWorld(2)
+	local probe = T.rider(w, TESTCHAR)
+	for i = 1, 6 do w:disableChannel(chan(probe).Name(i)) end
+	local d1 = T.driver(w, BEA)
+	T.settle(w, 40)
+	T.goOnline(d1)
+	ok(until_(w, 60, function() return on(d1, 7) end) ~= nil, "the first driver on 7" .. why(d1))
+	local d = T.driver(w, ANITA)
+	T.settle(w, 40)
+	local firstUse = w.time
+	T.goOnline(d)
+	local took = until_(w, 60, function() return on(d, 7) end)
+	ok(took ~= nil and took <= 45, "a fresh driver on 7 within 45 s of first use (" .. tostring(took) .. " s)" .. why(d))
+	ok(w.time - firstUse > 0, "time passed")
+	T.clean(w)
+	-- the cursor: names 1-6 refused, 7-12 silent for her (they let her in, nothing comes back)
 	local w2 = cycWorld(2)
-	local d2 = openDriver(w2, ANITA)
-	voices(d2, 9)
-	w2:advance(600)
-	eq(d2.W.CHANNEL, "WuberNet", "a working LIVE: not moved by the voices")
-	eq(chan(d2).status().skippedNow, 0, "nothing skipped")
+	local probe2 = T.rider(w2, TESTCHAR)
+	local names = chan(probe2).Names(14)
+	for i = 1, 6 do w2:disableChannel(names[i]) end
+	local d2 = T.driver(w2, ANITA)
+	for i = 7, 12 do w2:muteChannel(names[i], d2) end
+	local dj = watchJoins(w2, d2)
+	T.settle(w2, 40)
+	T.goOnline(d2)
+	local outAt
+	ok(until_(w2, 900, function()
+		if not outAt and chan(d2).status().outages >= 1 then outAt = w2.time end
+		return on(d2, 13)
+	end) ~= nil, "after the rest she speaks on 13" .. why(d2))
+	ok(outAt ~= nil, "an outage came first (two runs of three silent names)")
+	eq(joinsAfter(dj, names[7], outAt or 0), 0, "after the rest the control did not start from NEXT (7) again")
+	eq(deadCount(d2), 0, "nothing dead")
 	T.clean(w2)
+end)
+
+test("channel cycle 265 B8 v4: LIVE and the two names after it silent, the fourth echoes: speaking on it within 45 s of the sign; the two silent ones skipped only once the fourth echoed", function()
+	local w = cycWorld(3)
+	local d = openDriver(w, ANITA)
+	w:advance(60)
+	local names = chan(d).Names(4)
+	for i = 1, 3 do w:muteChannel(names[i], d) end
+	local signAt
+	local took = until_(w, DIES, function()
+		if not signAt and chan(d).status().doubts >= 1 then signAt = w.time end
+		return on(d, 4)
+	end)
+	ok(took ~= nil and signAt ~= nil and w.time - signAt <= 45, "speaking on name 4 within 45 s of the sign ("
+		.. tostring(signAt and (w.time - signAt)) .. " s)" .. why(d))
+	eq(chan(d).skipped(names[2]) and chan(d).skipped(names[3]), true, "2 and 3 skipped as silent")
+	eq(chan(d).status().skips.silent >= 2, true, "two silent skips")
+	eq(deadCount(d), 0, "nothing dead")
+	T.clean(w)
+end)
+
+test("channel cycle 265 B8 v4: a name skipped again in the same session is skipped longer: 30 minutes, then 2 h, then 8 h (memory only)", function()
+	local w = cycWorld(1)
+	local d = openDriver(w, ANITA)
+	local n3 = chan(d).Name(3)
+	local want = { 1800, 7200, 28800 }
+	for k = 1, 3 do
+		ok(chan(d).lock(n3, "password"), "lock " .. k)
+		local left = chan(d).skipLeft(n3)
+		ok(math.abs(left - want[k]) <= 1, "skip " .. k .. ": " .. want[k] .. " s (" .. left .. ")")
+		if k < 3 then
+			w:advance(want[k] + 1)
+			eq(chan(d).skipped(n3), false, "skip " .. k .. " ran out")
+		end
+	end
+	local saved = w:logout(d)
+	local d2 = openDriver(w, ANITA, { saved = saved })
+	eq(chan(d2).skipped(n3), false, "a new session: nothing skipped")
+	ok(chan(d2).lock(n3, "password"), "a lock in the new session")
+	ok(math.abs(chan(d2).skipLeft(n3) - 1800) <= 1, "the ladder starts again at 30 minutes")
+	T.clean(w)
+end)
+
+-- The last look of a muted LIVE (the rejoin takes, nothing comes back): arms hook(c) for its rejoin of name.
+local function onRejoin(w, c, name, hook)
+	local realJoin, armed = w.joinChannel, false
+	function w.joinChannel(self, client, cname)
+		if client == c and type(cname) == "string" and cname:lower() == name:lower() and armed then
+			armed = false
+			return hook(self, client, cname, realJoin)
+		end
+		return realJoin(self, client, cname)
+	end
+	return function() armed = true end
+end
+
+-- The client c freezes for secs: every timer of hers due in that time fires after it, in the same order.
+local function freeze(w, c, secs)
+	local til = w.time + secs
+	for _, t in ipairs(w.timers) do
+		if t.client == c and t.at < til then t.at = til + t.seq * 1e-9 end
+	end
+	w.seq = w.seq + 1
+end
+
+test("channel cycle 265 B8 v4: the last look is judged on her control's echo: a 5 s freeze, a loading screen, a ban told 6 s after the rejoin: nothing dead (CHK.DEAD_ON on)", function()
+	for case = 1, 3 do
+		local w = cycWorld(case)
+		local d = deadOn(openDriver(w, ANITA))
+		w:advance(60)
+		local first = d.W.CHANNEL
+		local arm = onRejoin(w, d, first, function(self, client, cname, realJoin)
+			if case == 1 then
+				local r = realJoin(self, client, cname)
+				freeze(w, d, 5)
+				return r
+			elseif case == 2 then -- (a loading screen that loses her custom channels)
+				local r = realJoin(self, client, cname)
+				d:fire("LOADING_SCREEN_ENABLED")
+				w:dropChannels(d)
+				d:fire("LOADING_SCREEN_DISABLED")
+				d:fire("PLAYER_ENTERING_WORLD", false, false)
+				return r
+			end
+			-- a ban the game tells 6 s late; her own echo comes back 7 s late meanwhile (the game answers in order)
+			w.echoDelay = function(c) return c == d and 7 or nil end
+			w:after(6, function()
+				d:fire("CHAT_MSG_CHANNEL_NOTICE", "BANNED", "", "", cname, "", "", 0, 0, cname)
+			end, d, "late ban")
+			w:after(20, function() w.echoDelay = nil end, nil, "echo back")
+		end)
+		w:muteChannel(first, d)
+		local armed = false
+		ok(until_(w, DIES, function()
+			if not armed and chan(d).status().doubts >= 1 then armed = true; arm() end -- (only the first last look)
+			return chan(d).skipped(first)
+		end) ~= nil, "case " .. case .. ": the name is skipped" .. why(d))
+		w:advance(120)
+		eq(deadCount(d), 0, "case " .. case .. ": nothing dead")
+		eq(chan(d).status().kills24, 0, "case " .. case .. ": no strike")
+		if case == 3 then ok(chan(d).status().locks >= 1, "the late ban: a lock") end
+		T.clean(w)
+	end
+end)
+
+test("channel cycle 265 B8 v4: CHK.DEAD_ON on, a rejoin at the last look that does not take with no notice from the game: skipped (refused), nothing saved, no strike", function()
+	local w = cycWorld(2)
+	local d = deadOn(openDriver(w, ANITA))
+	w:advance(60)
+	local first = d.W.CHANNEL
+	local arm = onRejoin(w, d, first, function() end) -- (the join goes nowhere and the game says nothing)
+	w:muteChannel(first, d)
+	local armed = false
+	ok(until_(w, DIES, function()
+		if not armed and chan(d).status().doubts >= 1 then armed = true; arm() end
+		return chan(d).skipped(first)
+	end) ~= nil, "skipped" .. why(d))
+	eq(deadCount(d), 0, "nothing dead: no notice, no death")
+	eq(next(chan(d).state().dead), nil, "nothing saved")
+	eq(chan(d).status().kills24, 0, "no strike")
+	ok(chan(d).status().looksRefused >= 1, "the last look counted as refused")
+	T.clean(w)
+end)
+
+test("channel cycle 265 B8 v4: CHK.DEAD_ON off: a name refused at the last look is skipped and the saved table is unchanged; on: dead with a strike as before", function()
+	for _, on_ in ipairs({ false, true }) do
+		local w = cycWorld(1)
+		local d = openDriver(w, ANITA)
+		chan(d).CHK.DEAD_ON = on_
+		w:advance(60)
+		local first = d.W.CHANNEL
+		w:disableChannel(first)
+		ok(until_(w, DIES, function() return chan(d).status().looksRefused >= 1 end) ~= nil, tostring(on_) .. ": the last look refused" .. why(d))
+		w:advance(5)
+		if on_ then
+			eq(deadCount(d), 1, "on: dead")
+			eq(chan(d).status().kills24, 1, "on: a strike")
+		else
+			eq(deadCount(d), 0, "off: nothing dead")
+			eq(next(chan(d).state().dead), nil, "off: nothing saved")
+			eq(#chan(d).state().kills, 0, "off: no strike")
+			eq(chan(d).skipped(first), true, "off: skipped")
+		end
+		ok(on(d, 2), tostring(on_) .. ": speaking on name 2")
+		T.clean(w)
+	end
+end)
+
+test("channel cycle 265 B8 v4: a troll passwords names 2 and 3 for 60 s: every driver who went to 4 is back on 2 within 40 minutes, never out of 4 before her echo on 2", function()
+	local w = cycWorld(2)
+	w:disableChannel("WuberNet")
+	local ds = {}
+	for i, who in ipairs({ ANITA, BEA, BOB }) do ds[i] = deadOn(T.driver(w, who)) end
+	T.settle(w, 40)
+	for _, d in ipairs(ds) do T.goOnline(d) end
+	ok(until_(w, DIES, function()
+		for _, d in ipairs(ds) do if not (on(d, 2) and deadCount(d) == 1) then return false end end
+		return true
+	end) ~= nil, "every driver on name 2 (WuberNet dead here)")
+	w:advance(60)
+	local names = chan(ds[1]).Names(4)
+	local t0 = w.time
+	w:setChannelPassword(names[2], "x", "Troll")
+	w.channels[names[3]:lower()] = w.channels[names[3]:lower()] or { name = names[3], members = {} }
+	w.channels[names[3]:lower()].password = "x"
+	local went, bad = {}, {}
+	ok(until_(w, 60, function()
+		for i, d in ipairs(ds) do if on(d, 4) then went[i] = true end end
+		return went[1] and went[2] and went[3]
+	end) ~= nil, "all three went to 4")
+	w:advance(60)
+	w.channels[names[2]:lower()].password = nil
+	w.channels[names[3]:lower()].password = nil
+	ok(until_(w, 2400 - (w.time - t0), function()
+		local all = true
+		for i, d in ipairs(ds) do
+			if not on(d, 2) then
+				all = false
+				if not inList(d, names[4]) then bad[i] = true end
+			end
+		end
+		return all
+	end) ~= nil, "every driver back on 2 within 40 minutes" .. why(ds[1]))
+	eq(next(bad), nil, "nobody left 4 before her echo on 2")
+	for _, d in ipairs(ds) do ok(chan(d).status().lookDownsMoved >= 1, d.player.name .. ": moved by a look down") end
+	T.clean(w)
+end)
+
+test("channel cycle 265 B8 v4: WuberNet silent for 3 minutes on a world where it lives: the drivers are back on it within 40 minutes", function()
+	local w = cycWorld(1)
+	local ds = { openDriver(w, ANITA), openDriver(w, BEA) }
+	w:advance(60)
+	local t0 = w.time
+	for _, d in ipairs(ds) do w:muteChannel("WuberNet", d) end
+	w:advance(180)
+	for _, d in ipairs(ds) do w:muteChannel("WuberNet", d, false) end
+	ok(until_(w, 2400 - (w.time - t0), function()
+		for _, d in ipairs(ds) do if not on(d, 1) then return false end end
+		return true
+	end) ~= nil, "both back on WuberNet within 40 minutes" .. why(ds[1]))
+	for _, d in ipairs(ds) do eq(deadCount(d), 0, d.player.name .. ": nothing dead") end
+	T.clean(w)
+end)
+
+test("channel cycle 265 B8 v4: the game's password dialog for a name of ours is never visible at the next frame; another channel's stays; a password set on LIVE while she is inside: on the next name within 10 s", function()
+	local w = cycWorld(1)
+	local d = openDriver(w, ANITA)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 20)
+	local n2 = chan(d).Name(2)
+	for _, c in ipairs({ d, r }) do
+		c.env.StaticPopup_Show("CHAT_CHANNEL_PASSWORD", nil, nil, "MyGuildChat")
+		c:fire("CHANNEL_PASSWORD_REQUEST", "MyGuildChat")
+		w:advance(0.2)
+		ok(c.popups["CHAT_CHANNEL_PASSWORD"] ~= nil, c.player.name .. ": the player's own channel's dialog stays")
+		c.popups["CHAT_CHANNEL_PASSWORD"] = nil
+		c.env.StaticPopup_Show("CHAT_CHANNEL_PASSWORD", nil, nil, n2)
+		c:fire("CHANNEL_PASSWORD_REQUEST", n2)
+		w:advance(0.2)
+		eq(c.popups["CHAT_CHANNEL_PASSWORD"], nil, c.player.name .. ": ours is closed by the next frame")
+		-- the game shows it after our handler ran: closed again at the next frame
+		c.env.StaticPopup_Show("CHAT_CHANNEL_PASSWORD", nil, nil, n2)
+		w:advance(0.2)
+	end
+	eq(chan(d).skipped(n2), true, "for the driver it is a lock")
+	ok(chan(r).lockedSince(n2, 0), "the rider knows of the lock")
+	eq(chan(r).lockWait(n2), 1800, "her wait by the ladder: 30 minutes")
+	eq(chan(r).lockWait(n2), 7200, "then 2 h")
+	local first = d.W.CHANNEL
+	local t0 = w.time
+	w:setChannelPassword(first, "x", "Troll")
+	ok(until_(w, 10, function() return on(d, 3) end) ~= nil, "a password on LIVE: on the next usable name (3: 2 is locked) within 10 s" .. why(d))
+	eq(chan(d).skipped(first), true, "LIVE skipped (a lock)")
+	ok(w.time - t0 <= 10, "in time")
+	T.clean(w)
+end)
+
+test("channel cycle 265 B8 v4: the walk has 400 places: place 400 with nothing above: NEXT is the lowest usable name; no name past 400", function()
+	local w = cycWorld(1)
+	local d = openDriver(w, ANITA)
+	local c = chan(d)
+	eq(c.nextAfter(c.Name(400)), c.Name(1), "after 400: the lowest usable name")
+	eq(c.indexOf(c.Name(401)), nil, "name 401 is not a place")
+	c.lock(c.Name(1), "password")
+	eq(c.nextAfter(c.Name(400)), c.Name(2), "with name 1 skipped: name 2")
+	eq(c.nextAfter(c.Name(399)), c.Name(400), "399: 400")
+	T.clean(w)
 end)
 
 test("channel cycle 265 B14: three strikes in 24 h pause channels in that world for 24 h; then they resume by themselves with no login", function()
 	local w = cycWorld(3)
-	local d = openDriver(w, ANITA)
+	local d = deadOn(openDriver(w, ANITA))
 	local dj = watchJoins(w, d)
 	for i = 1, 2 do
 		w:advance(90) -- (alive: her own messages come back)
@@ -581,7 +843,7 @@ test("channel cycle 265 B14: strikes older than 24 h do not count; an old 'until
 	local old = T.H.EPOCH - 90000
 	saved.Wuber.chanCycle = { worlds = { [world] = { dead = { wubernet = old, [chan(d).Name(2):lower()] = old },
 		kills = { old, old }, breaker = "2.6.5" } } }
-	local d2 = openDriver(w, ANITA, { saved = saved })
+	local d2 = deadOn(openDriver(w, ANITA, { saved = saved }))
 	eq(d2.W.CHANNEL, chan(d2).Name(3), "the old dead names are skipped")
 	eq(d2.W.OnNetwork(), true, "and the old switch does not keep it off")
 	w:advance(90)
@@ -601,6 +863,7 @@ local function floorFigures(seed, killMidway)
 	local r = T.rider(w, TESTCHAR)
 	local stamp = r.env.time()
 	r.W.db.seenDrivers = { [r.W.Key(ANITA)] = { name = ANITA, addr = ANITA, at = stamp - 10 } }
+	deadOn(d)
 	if not killMidway then -- (paused from the start: whispers only all evening)
 		for _, c in ipairs({ d, r }) do chan(c).state().pausedUntil = c.env.time() + 86400 end
 	end
@@ -652,7 +915,7 @@ end)
 
 test("channel cycle 265 B1: nothing visible: no chat line, every name of ours kept out of the chat windows", function()
 	local w = cycWorld(1)
-	local d = openDriver(w, ANITA)
+	local d = deadOn(openDriver(w, ANITA))
 	w:disableChannel(chan(d).Name(1))
 	ok(until_(w, DIES, function() return on(d, 2) and deadCount(d) == 1 end) ~= nil, "on the second name")
 	w:disableChannel(chan(d).Name(2))
@@ -699,7 +962,7 @@ test("channel cycle 265 B8 v3 B9 v3: a password on names 2 and 3: on name 4 this
 	local names = chan(probe).Names(5)
 	w:disableChannel(names[1]) -- (WuberNet refused here)
 	for i = 2, 3 do password(w, names[i]) end
-	local d = T.driver(w, ANITA)
+	local d = deadOn(T.driver(w, ANITA))
 	T.settle(w, 40)
 	T.goOnline(d)
 	ok(until_(w, 90, function() return on(d, 4) end) ~= nil, "speaking on name 4" .. why(d))
@@ -767,7 +1030,7 @@ end
 test("channel cycle 265 B8 v3 B2: one free slot: the same verdicts, one name at a time (LIVE refused: dead with a strike; dead on arrival: dead, no strike)", function()
 	-- LIVE really dies
 	local w = cycWorld(2)
-	local d = openDriver(w, ANITA)
+	local d = deadOn(openDriver(w, ANITA))
 	limitTo(d, #d.player.channels) -- (the name she is in takes her last slot)
 	local most = 0
 	local first = d.W.CHANNEL
@@ -782,7 +1045,7 @@ test("channel cycle 265 B8 v3 B2: one free slot: the same verdicts, one name at 
 	-- dead on arrival
 	local w2 = cycWorld(2)
 	w2:disableChannel("WuberNet")
-	local d2 = T.driver(w2, ANITA)
+	local d2 = deadOn(T.driver(w2, ANITA))
 	T.settle(w2, 40)
 	limitTo(d2, #d2.player.channels)
 	T.goOnline(d2)
@@ -794,6 +1057,48 @@ test("channel cycle 265 B8 v3 B2: one free slot: the same verdicts, one name at 
 	eq(most2, 1, "never two Wuber names at once")
 	eq(chan(d2).status().kills24, 0, "no strike: never alive for her")
 	T.clean(w2)
+end)
+
+test("channel cycle 265 one free slot, put out of her name: her tests take the slot before the control does, so the doubt resolves", function()
+	local w = cycWorld(1)
+	local d = openDriver(w, ANITA)
+	w:advance(60)
+	local first = d.W.CHANNEL
+	limitTo(d, #d.player.channels) -- (the name she is in takes her last slot)
+	w:kickFromChannel(first, d) -- (gone with no notice: one slot free, and it is the one her tests need)
+	local most = 0
+	ok(until_(w, 120, function()
+		most = math.max(most, ourJoined(d))
+		return chan(d).status().signs >= 1 and chan(d).status().inDoubt == 0 and on(d, 1)
+	end) ~= nil, "the test in place joins it, hears her echo and ends the doubt" .. why(d))
+	eq(most, 1, "never two Wuber names at once")
+	eq(chan(d).skipped(first), false, "not skipped")
+	eq(deadCount(d), 0, "nothing dead")
+	T.clean(w)
+end)
+
+test("channel cycle 265 one free slot, a lock while the control waits out a fight: the control's name is not held for the session", function()
+	local w = cycWorld(2)
+	local d = openDriver(w, ANITA)
+	w:advance(60)
+	local first, second = d.W.CHANNEL, chan(d).Name(2)
+	limitTo(d, #d.player.channels)
+	local realNext, fought = chan(d).nextAfter, false
+	chan(d).nextAfter = function(name)
+		if not fought and chan(d).status().inDoubt == 1 then fought, d.player.combat = true, true end -- (the control is picking its name)
+		return realNext(name)
+	end
+	w:disableChannel(first)
+	ok(until_(w, DIES, function() return fought end) ~= nil, "the control started, in a fight" .. why(d))
+	w:advance(2)
+	chan(d).lock(first, "banned")
+	eq(chan(d).status().inDoubt, 0, "the lock ends the doubt")
+	d.player.combat = false
+	ok(until_(w, 60, function() return on(d, 2) end) ~= nil, "on the next name" .. why(d))
+	w:advance(40)
+	eq(chan(d).waiting(), false, "nothing held")
+	eq(chan(d).sign(second, "noecho"), true, "a dead sign for the second name is heard again")
+	T.clean(w)
 end)
 
 test("channel cycle 265 B5 v2: an X goes inside a hold", function()
@@ -951,8 +1256,8 @@ test("channel cycle 265 B8 v3: LIVE silent but joinable (an owner muted her, no 
 		ok(not inList(d, first), "seed " .. seed .. ": the silent name was left")
 		eq(d.W.CHANNEL, chan(d).Name(2), "seed " .. seed .. ": speaking on name 2")
 		w:muteChannel(first, d, false)
-		w:advance(1800)
-		eq(d.W.CHANNEL, chan(d).Name(2), "seed " .. seed .. ": a skip that runs out never moves her in mid-shift")
+		w:advance(1500)
+		eq(d.W.CHANNEL, chan(d).Name(2), "seed " .. seed .. ": still speaking on name 2 while the skip runs (only her own echo moves her)")
 		local saved = w:logout(d)
 		local d2 = openDriver(w, ANITA, { saved = saved })
 		eq(d2.W.CHANNEL, first, "seed " .. seed .. ": her next start: back on the first name")
@@ -977,7 +1282,7 @@ test("channel cycle 265 B8 v3 seam: a name that dies mid-shift while joined is t
 	T.clean(w)
 	-- the same name switched off by the game mid-shift while it stays in her list (GetChannelName > 0, no echo): dead
 	local w2 = cycWorld(3)
-	local d2 = openDriver(w2, ANITA)
+	local d2 = deadOn(openDriver(w2, ANITA))
 	w2:advance(60)
 	local first2 = d2.W.CHANNEL
 	w2:disableChannel(first2)
@@ -993,13 +1298,13 @@ test("channel cycle 265 B8 v3: put out of a name: the first time a sign, twice w
 	w:advance(60)
 	local first = d.W.CHANNEL
 	w:kickFromChannel(first, d)
-	w:advance(1)
+	w:advance(7) -- (a put-out is judged 6 s later, after any loading screen's PLAYER_ENTERING_WORLD)
 	ok(chan(d).status().signs >= 1, "put out once: a sign")
 	eq(chan(d).skipped(first), false, "not skipped")
 	ok(until_(w, 120, function() return inList(d, first) end) ~= nil, "she is in it again (her tests join it)")
 	w:advance(5)
 	w:kickFromChannel(first, d)
-	w:advance(1)
+	w:advance(7)
 	eq(chan(d).skipped(first), true, "put out twice within 10 minutes: a lock")
 	ok(until_(w, 60, function() return on(d, 2) end) ~= nil, "on the next name")
 	eq(deadCount(d) + chan(d).status().kills24, 0, "nothing dead, no strike")
@@ -1024,7 +1329,7 @@ end)
 
 test("channel cycle 265 B5 v3: six ordinary sends in 50 s, then a missed echo: the control still goes at once, and the verdict is as with an empty budget", function()
 	local w = cycWorld(2)
-	local d = openDriver(w, ANITA)
+	local d = deadOn(openDriver(w, ANITA))
 	w:advance(60)
 	local first = d.W.CHANNEL
 	for _ = 1, 6 do chan(d).mayTransmit("D") end -- (the minute's budget spent)
@@ -1044,7 +1349,7 @@ end)
 
 test("channel cycle 265 B5 v3: a 4-minute hold during a doubt: no test sent, nothing dead, the doubt carries on after it", function()
 	local w = cycWorld(1)
-	local d = openDriver(w, ANITA)
+	local d = deadOn(openDriver(w, ANITA))
 	w:advance(60)
 	local first = d.W.CHANNEL
 	w:disableChannel(first)
@@ -1082,7 +1387,7 @@ test("channel cycle 265 B5 v3: a driver who closes with the mark set sends her X
 	T.clean(w)
 end)
 
-test("channel cycle 265 B9 v3: after a session of locks, silence and a fast-forward, a /reload: on the lowest usable name, nothing new saved but the note; with CHK.DEAD_LIFE a dead name older than that is tried once, without it never", function()
+test("channel cycle 265 B9 v4: after a session of locks and silence, a /reload: on the lowest usable name, nothing new saved but the note; with CHK.DEAD_LIFE a dead name older than that is tried by a look down only, never as a start; without it never", function()
 	local w = cycWorld(1)
 	local probe = T.rider(w, TESTCHAR)
 	local names = chan(probe).Names(6)
@@ -1111,10 +1416,16 @@ test("channel cycle 265 B9 v3: after a session of locks, silence and a fast-forw
 	eq(d3.W.CHANNEL, names[2], "a name dead 8 days ago stays dead with DEAD_LIFE unset")
 	local CHK = chan(d3).CHK
 	CHK.DEAD_LIFE = 7 * 86400
-	eq(chan(d3).usable(names[1]), true, "with DEAD_LIFE = 7 days it is usable again")
-	eq(chan(d3).current(), names[1], "and tried like a fresh name")
+	eq(chan(d3).usable(names[1]), false, "with DEAD_LIFE = 7 days it is still no start")
+	eq(chan(d3).current(), names[2], "LIVE stays on name 2")
+	ok(until_(w, 2400, function() return on(d3, 1) end) ~= nil, "a look down tries it and her echo there moves her" .. why(d3))
+	eq(chan(d3).state().dead[names[1]:lower()], nil, "alive again: no longer written dead")
 	CHK.DEAD_LIFE = nil
-	eq(chan(d3).usable(names[1]), false, "unset again: dead")
+	local saved3 = w:logout(d3)
+	saved3.Wuber.chanCycle.worlds[world].dead[names[1]:lower()] = d2.env.GetServerTime() - 8 * 86400
+	local d4 = openDriver(w, ANITA, { saved = saved3 })
+	w:advance(2400)
+	eq(d4.W.CHANNEL, names[2], "DEAD_LIFE unset: never tried, not even by a look down")
 	T.clean(w)
 end)
 
@@ -1151,19 +1462,20 @@ test("channel cycle 265 B14 v3: the PC clock put forward a day in mid-pause: sti
 	T.clean(w)
 end)
 
-test("channel cycle 265 B15 v3: the netreport's counters exist and count; no names of players", function()
+test("channel cycle 265 B15 v4: the netreport's counters exist and count; no names of players", function()
 	local w = cycWorld(1)
-	local d = openDriver(w, ANITA)
+	local d = deadOn(openDriver(w, ANITA))
 	w:advance(60)
 	w:disableChannel(d.W.CHANNEL)
 	ok(until_(w, DIES, function() return deadCount(d) == 1 end) ~= nil, "a dead name")
 	chan(d).lock(chan(d).Name(3), "password")
 	local st = chan(d).status()
-	for _, k in ipairs({ "fastForwards", "looksRefused", "looksTook", "testsUnsent", "testSends", "silent", "locks", "doubts",
+	for _, k in ipairs({ "lookDowns", "lookDownsMoved", "looksRefused", "looksTook", "testsUnsent", "testSends", "silent", "locks", "doubts",
 		"controlsPassed", "controlsFailed", "outages", "signs", "sent", "capped", "throttled", "dirtySent" }) do
 		ok(type(st[k]) == "number", "counter " .. k)
 	end
-	ok(type(st.skips) == "table" and st.skips.lock >= 1 and type(st.skips.silent) == "number" and type(st.skips.passed) == "number", "skips by kind")
+	ok(type(st.skips) == "table" and st.skips.lock >= 1 and type(st.skips.silent) == "number" and type(st.skips.refused) == "number", "skips by kind")
+	eq(st.fastForwards, nil, "no fast-forward any more")
 	ok(st.testSends >= 4 and st.looksRefused >= 1, "they count")
 	eq(st.catchups, nil, "catch-ups are gone")
 	eq(st.stopped, nil, "no 'stopped for the session'")

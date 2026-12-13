@@ -548,10 +548,18 @@ function Mod.tick()
 	local want = {}
 	for _, p in ipairs(plan) do want[p.name:lower()] = p end
 	local list = Mod.listed()
+	-- (the names Net.Channels holds beside the one she speaks on: a doubted name, the control's candidate, the look down's
+	-- name: its own business; Mod.holds gives them as a list)
+	local held = {}
+	if C.holds then
+		local ok, names = pcall(C.holds)
+		if ok and type(names) == "table" then
+			for _, h in ipairs(names) do if type(h) == "string" then held[h:lower()] = true end end
+		end
+	end
 	for l in pairs(list) do
-		-- (a name Net.Channels holds for B8, a test in place, a control or a fast-forward's third name, is its own business)
 		-- (a driver's W.CHANNEL is Net.Channels' too: during a control it is not the plan's LIVE)
-		local keep = want[l] or S.pending[l] or (C.holds and C.holds(l)) or (l == live and Mod.tester())
+		local keep = want[l] or S.pending[l] or held[l] or (l == live and Mod.tester())
 		if C.isName and C.isName(l) and not keep then
 			if l ~= live then
 				leave(l)
@@ -564,8 +572,7 @@ function Mod.tick()
 	if now() - S.lastJoin < K.JOIN_GAP then return end
 	for _, p in ipairs(plan) do
 		local l = p.name:lower()
-		if l ~= live and not list[l] and not S.pending[l] and not S.leaving[l] and retryOk(l)
-			and not (C.waiting and C.waiting(p.name)) then
+		if l ~= live and not list[l] and not S.pending[l] and not S.leaving[l] and retryOk(l) and not held[l] then
 			join(p.name)
 			return
 		end

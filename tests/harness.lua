@@ -1805,7 +1805,7 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_EN
 	"FRIENDLIST_UPDATE", "IGNORELIST_UPDATE", "PLAYER_ALIVE", "PLAYER_DEAD", "PLAYER_UNGHOST", "INSTANCE_GROUP_SIZE_CHANGED",
 	"RAID_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED", "UNIT_PORTRAIT_UPDATE", "CINEMATIC_START", "CINEMATIC_STOP",
 	"LOADING_SCREEN_ENABLED", "LOADING_SCREEN_DISABLED", "CHANNEL_COUNT_UPDATE", "CHANNEL_ROSTER_UPDATE", "CHANNEL_FLAGS_UPDATED",
-	"CHANNEL_LEFT", "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE", "UPDATE_CHAT_WINDOWS", "UPDATE_CHAT_COLOR",
+	"CHANNEL_LEFT", "CHANNEL_PASSWORD_REQUEST", "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE", "UPDATE_CHAT_WINDOWS", "UPDATE_CHAT_COLOR",
 	"PLAYER_CAMPING", "PLAYER_QUITING", "TIME_PLAYED_MSG", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "UNIT_AURA",
 	"PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "TAXIMAP_OPENED", "TAXIMAP_CLOSED", "MINIMAP_UPDATE_ZOOM", "MINIMAP_PING",
 	"NAME_PLATE_CREATED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "FORBIDDEN_NAME_PLATE_CREATED",
@@ -7131,9 +7131,10 @@ function World:addClient(name, opts)
 	end
 	env.StaticPopup_FindVisible = function(which) return client.popups[which] end
 	env.StaticPopup_Visible = function(which) if client.popups[which] then return "StaticPopup1", client.popups[which] end end
-	env.StaticPopup_Hide = function(which)
+	env.StaticPopup_Hide = function(which, data)
 		local d = client.popups[which]
 		if not d then return end
+		if data ~= nil and d.data ~= nil and d.data ~= data then return end -- (the game's own rule: only the dialog with that data)
 		client.popups[which] = nil
 		client.hiddenPopups = (client.hiddenPopups or 0) + 1
 		if which == "PARTY_INVITE" and not d.inviteAccepted then
@@ -7142,7 +7143,7 @@ function World:addClient(name, opts)
 			env.DeclineGroup()
 		end
 	end
-	env.StaticPopup_Show = function(which) client.popups[which] = { which = which } return client.popups[which] end
+	env.StaticPopup_Show = function(which, _, _, data) client.popups[which] = { which = which, data = data } return client.popups[which] end
 
 	-- summons
 	env.C_SummonInfo = {
