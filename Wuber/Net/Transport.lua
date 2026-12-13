@@ -282,6 +282,14 @@ local function transmit(item)
 		return false
 	end
 	if type(res) == "number" and THROTTLED[res] then
+		-- 2.6.5: a channel message the game throttles is given up at once (the next beacon says it again): retried at the
+		-- head of the queue it held every whisper behind it, up to ten tries (job 5114: answers in 23 s instead of 5 s)
+		if item.chan == "CHANNEL" then
+			W.net.chanThrottled = (W.net.chanThrottled or 0) + 1
+			item.done = nil -- (not sent: nothing to count as sent)
+			dropped(item.kind)
+			return true
+		end
 		item.tries = (item.tries or 0) + 1
 		if item.tries < 10 then return false end
 		W.net.failed = W.net.failed + 1

@@ -288,3 +288,35 @@ test("rest 2.6.5 channel: the game's own channels showing disabled change nothin
 	ok(W.OnNetwork(), "still in it")
 	T.clean(w)
 end)
+
+-- Job 5114's finding: a channel message the game throttles (result 8, "channel throttle") was retried up to ten times at
+-- the head of the outbox, holding every whisper behind it. Now it is dropped and the whispers go on.
+test("rest 2.6.5 outbox: a throttled channel message does not hold the whispers behind it", function()
+	local w = T.newWorld({ seed = SEED })
+	local d = T.driver(w, ANITA)
+	w:addBot("Cal Brown")
+	w:addBot("Bea Jones")
+	T.settle(w)
+	local W = d.W
+	ok(W.OnNetwork(), "in the channel")
+	w:advance(10) -- (the outbox is empty and its budget full)
+	local CI = d.env.C_ChatInfo
+	local real = CI.SendAddonMessage
+	local throttled = 0
+	CI.SendAddonMessage = function(prefix, text, chatType, target)
+		if chatType == "CHANNEL" then
+			throttled = throttled + 1
+			return 8
+		end
+		return real(prefix, text, chatType, target)
+	end
+	ok(W.SendChannel("X"), "a channel message is queued")
+	local mark = #w.addonLog
+	ok(W.SendTo("Cal Brown", "K", "Doc Porter:1"), "a whisper behind it")
+	ok(W.SendTo("Bea Jones", "K", "Doc Porter:1"), "and another")
+	w:advance(4)
+	eq(whispersTo(w, ANITA, "Cal Brown", mark) + whispersTo(w, ANITA, "Bea Jones", mark), 2, "both whispers left within 4 s")
+	ok(throttled >= 1 and throttled <= 2, "the throttled channel message was tried once, not ten times (" .. throttled .. ")")
+	CI.SendAddonMessage = real
+	T.clean(w)
+end)
