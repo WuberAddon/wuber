@@ -135,8 +135,16 @@ test("channel floor 265: every name dead and the pause on: riders still list dri
 		T.goOnline(d2)
 		r.W.UI.Show("home")
 		ok(until_(w, 240, function() return hears(r, d) and hears(r, d2) end) ~= nil, "seed " .. seed .. ": listed")
-		for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end -- (every name dies mid-evening)
-		ok(until_(w, 4 * DIES, function() return chan(d).status().breaker and chan(d2).status().breaker end) ~= nil,
+		-- (every name dies mid-evening: the three the drivers were on were alive for them, three strikes, the pause; B14)
+		for _ = 1, 3 do
+			local was = d.W.CHANNEL
+			w:disableChannel(was)
+			until_(w, 4 * DIES, function()
+				return chan(d).status().paused or (d.W.CHANNEL ~= was and d.W.OnNetwork() and chan(d).aliveFor(d.W.CHANNEL))
+			end)
+		end
+		for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end
+		ok(until_(w, 4 * DIES, function() return chan(d).status().paused and chan(d2).status().paused end) ~= nil,
 			"seed " .. seed .. ": the drivers' pause is on")
 		local shown, samples = 0, 0
 		for _ = 1, 120 do

@@ -290,7 +290,7 @@ local function transmit(item)
 			return true
 		end
 		-- (Net.Channels) over Wuber's own channel budget: dropped, never held in front of a whisper
-		if ChanMod.mayTransmit and not ChanMod.mayTransmit() then
+		if ChanMod.mayTransmit and not ChanMod.mayTransmit(item.kind) then
 			dropped(item.kind)
 			return true
 		end

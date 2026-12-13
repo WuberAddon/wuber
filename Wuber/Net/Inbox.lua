@@ -5,7 +5,7 @@
 -- Internals: (none)
 -- Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery
 -- Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's
---   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider)
+--   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
 --   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On ZONE_CHANGED_NEW_AREA, On (loop over several events), login; fires COMMUNITY, DRIVERS
 -- Standalone: no
@@ -69,6 +69,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			comm.echoAt = now()
 		elseif chan == "CHANNEL" then
 			fb.echoAt = now()
+			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").heard(chanName) end -- (the name is alive for me)
 			local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: the LIVE rate and the echo time)
 			if slots.echo then slots.echo(chanName, localID) end
 		end
@@ -107,6 +108,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			comm.heard = comm.heard + 1
 		else
 			fb.chanOthersAt = now()
+			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").heard(chanName) end -- (the name is alive for me)
 		end
 	end
 	W.net.heard = W.net.heard + 1

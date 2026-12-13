@@ -684,8 +684,8 @@ screen({ id = "a_net_counters", side = "rider", noWin = true, maxWait = 3, steps
 ---------------------------------------------------------------------------
 
 -- Logs the world (ruleset | faction), the current name, its place in the walk, whether this character is in it, the member count (where the game gives
--- one), the dead names, the kills of the last 24 h and the breaker; pass when the state agrees with itself: breaker off and
--- in the current name, or breaker on (or no name left) and in none of ours. Sends nothing, joins nothing, leaves nothing.
+-- one), the dead names, the strikes of the last 24 h and the 24 h pause; pass when the state agrees with itself: not paused
+-- and in the current name, or paused and in none of ours. Sends nothing, joins nothing, leaves nothing.
 function N.cycle(W)
 	local S = N.STEPS.CYCLE
 	local out = {}
@@ -716,7 +716,7 @@ function N.cycle(W)
 		okState = st.joined == true and str(W.CHANNEL) == str(st.name)
 	end
 	out[#out + 1] = result("name walk", okState and "pass" or "look", okState
-		and (st.off and "channels are off (breaker or no name left) and this character is in none of ours: whispers carry everything"
+		and (st.off and "channels are paused for a day in this world and this character is in none of ours: whispers carry everything"
 			or ("in the current name %s (#%s)"):format(tostring(st.name), tostring(st.index)))
 		or ("the state does not agree: off=%s joined=%s W.CHANNEL=%s current=%s (a join may still be on its way: run it again in a minute)"):format(
 			tostring(st.off), tostring(st.joined), tostring(W.CHANNEL), tostring(st.name)), S)
@@ -724,7 +724,7 @@ function N.cycle(W)
 end
 
 screen({ id = "a_net_cycle", side = "rider", noWin = true, maxWait = 3, steps = { N.STEPS.CYCLE },
-	title = "Network: the channel name walk: the current name, members, dead names, kills in 24 h and the breaker (read only)",
+	title = "Network: the channel name walk: the current name, members, dead names, strikes in 24 h and the pause (read only)",
 	run = function(W)
 		if type(W.net) ~= "table" then return "this Wuber has no network counters: skipped" end
 		return true

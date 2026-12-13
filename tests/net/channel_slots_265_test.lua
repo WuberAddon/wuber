@@ -299,7 +299,7 @@ test("channel slots 265: B13 a rider with a stale saved name is on the drivers' 
 	for _ in pairs(s.dead) do dead = dead + 1 end
 	eq(dead, 0, "the rider wrote no dead name")
 	eq(#s.kills, 0, "the rider wrote no strike")
-	eq(chan(r).status().breaker, false, "no pause for a rider")
+	eq(chan(r).status().paused, false, "no pause for a rider")
 	T.clean(w)
 end)
 

@@ -285,7 +285,7 @@ function Mod.plan()
 		end
 	end
 	local _, total, ours = Mod.listed()
-	local spare = (C.CHK and C.CHK.LIMIT_SPARE) or 18
+	local spare = (C.limit and C.limit()) or (C.CHK and C.CHK.LIMIT_SPARE) or 18 -- (N - 2 once the game's limit line was seen)
 	local room = spare - (total - ours)
 	while #out > math.max(0, room) do table.remove(out) end
 	return out, room

@@ -3392,6 +3392,12 @@ function World:disableChannel(name, who)
 	end
 end
 
+-- Real time (time(), GetServerTime) jumps secs ahead while the session's own clock (GetTime, timers) does not: a client
+-- left logged in for a day without stepping every frame of it (Net.Channels' 24 h pause).
+function World:skipRealClock(secs)
+	self.realShift = (self.realShift or 0) + secs
+end
+
 function World:channelDisabledFor(client, name)
 	if self.wuberNamesDead and type(name) == "string" and name:lower():match("^wuber") then return true end
 	local d = self.disabledChannels and type(name) == "string" and self.disabledChannels[name:lower()]
@@ -3730,6 +3736,10 @@ function World:sendAddon(client, prefix, text, chatType, target)
 	elseif chatType == "CHANNEL" then
 		local index = tonumber(target)
 		local cname = entry.channel
+		-- w.echoDelay (seconds, or function(client) -> seconds or nil): the sender's own copy comes back that much later
+		-- (math.huge: never), as on a busy evening; everybody else's as usual
+		local late = w.echoDelay
+		if type(late) == "function" then late = late(client) end
 		self:after(self.latency, function()
 			for _, ch in ipairs(p.channels) do -- (a refused join: nothing sent there arrives)
 				if ch.deaf and ch.name:lower() == tostring(cname):lower() then return end
@@ -3738,7 +3748,14 @@ function World:sendAddon(client, prefix, text, chatType, target)
 				if c.alive and c.prefixes[prefix] and w:sameCopy(client, c, cname) then
 					local local_ = nil
 					for _, ch in ipairs(c.player.channels) do if ch.name:lower() == cname:lower() then local_ = ch.index end end
-					c:fire("CHAT_MSG_ADDON", prefix, text, "CHANNEL", c:secretArg("sender", from), "", 0, local_ or 0, cname, 0)
+					local function deliver()
+						if c.alive then c:fire("CHAT_MSG_ADDON", prefix, text, "CHANNEL", c:secretArg("sender", from), "", 0, local_ or 0, cname, 0) end
+					end
+					if c == client and type(late) == "number" then
+						if late ~= math.huge then w:after(late, deliver, client, "late echo") end
+					else
+						deliver()
+					end
 				end
 			end
 		end, client, "addon channel")
@@ -6240,9 +6257,10 @@ function World:addClient(name, opts)
 		local m = (19 * 60 + 17 + math.floor(w.time / 60)) % 1440
 		return math.floor(m / 60), m % 60
 	end
-	env.GetServerTime = function() return H.EPOCH + math.floor(w.time) end
-	env.time = function(t) if t then return os.time(t) end return H.EPOCH + math.floor(w.time) end
-	env.date = function(fmt, t) return os.date(fmt, t or (H.EPOCH + math.floor(w.time))) end
+	-- (w:skipRealClock) real time may run on without the session's frames: the client sat for a day
+	env.GetServerTime = function() return H.EPOCH + math.floor(w.time) + (w.realShift or 0) end
+	env.time = function(t) if t then return os.time(t) end return H.EPOCH + math.floor(w.time) + (w.realShift or 0) end
+	env.date = function(fmt, t) return os.date(fmt, t or (H.EPOCH + math.floor(w.time) + (w.realShift or 0))) end
 	env.debugprofilestop = function() return w.time * 1000 end
 	-- (speed job 2749) the memory calls the Lab's timing pass reads: this one Lua state's heap, in KB
 	env.UpdateAddOnMemoryUsage = function() end
