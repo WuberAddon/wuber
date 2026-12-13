@@ -161,6 +161,7 @@ end
 -- A's fields: rideId, price, eta, and (2.3.0) "1" / "0" when the R named a raincheck: taken
 -- or not (old riders ignore it; a ride without one sends A as before).
 local function acceptArgs(id, price, eta, r)
+	if r and r.free and not r.voucher then price = 0 end -- (a fare the driver covers: every A, also a repeated one, names 0)
 	if r and r.voucher then return id, price, eta, r.voucherTaken and "1" or "0" end
 	return id, price, eta
 end
@@ -277,6 +278,7 @@ function W.AcceptRequest(id, eta, buyer, price, taken, free)
 	if not to then return false end
 	eta = clamp(localInt(eta) or 5, 0, 3600)
 	local charged = localInt(price)
+	if r then r.free = (free and charged == 0) or nil end
 	if charged and free and charged == 0 then
 		-- (the request keeps its asked price)
 	elseif charged then

@@ -34,7 +34,8 @@
 -- by themselves"). sendWhisper below is the only call here, and with Drive.AutoReply's the only two in Wuber:
 -- tools/check.lua (check 8) and the fake game (tests/harness.lua, H.linesRule) fail any other. The limits are hard
 -- rules, each with a test:
---   * a WHISPER only, tried once at the line's own moment (above) and never sent later;
+--   * a WHISPER only, tried once at the line's own moment (above) and never sent later (a line refused only by
+--     the 2-second gap after another line is looked at again once the gap is over, every limit checked again);
 --   * only to this driver's RIDER: on the list, in the group (joined, being summoned, landed), who asked this
 --     window by the app or by a whisper the careful gate took as a clear request (c.auto). Never a lead, never someone
 --     invited from public chat or added by hand, never a Wuber driver, a crew member, a helper or a blocked player.

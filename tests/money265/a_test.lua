@@ -45,6 +45,28 @@ test("money 265: a free coupon ride is quoted at 0g to the rider", function()
 	T.clean(w)
 end)
 
+-- The rider asks again (her R resent after 8 s, the first A late): the repeated A says free too.
+test("money 265: a free coupon ride is still quoted at 0g when the rider asks again", function()
+	local s = scene()
+	local w, DR = s.w, s.d.W.Drive
+	if not DR.IssueCoupon then
+		ok(true, "no coupons in this version")
+		T.clean(w)
+		return
+	end
+	ok(DR.IssueCoupon(RIDER), "coupon issued to the rider")
+	ok(s.r.W.RequestRide(key(DRIVER)), "requested")
+	w:advance(9)
+	local ride = s.r.W.ride
+	ok(ride and ride.id, "the rider has the ride")
+	eq(tonumber(ride and ride.price), 0, "the first quote is free")
+	-- the same request again, as the rider's resend carries it
+	s.r.W.SendTo(DRIVER, "R", ride.id, ride.destWire or ride.dest, ride.fare or 5000, 0, 0, s.r.W.VERSION)
+	w:advance(3)
+	eq(tonumber(s.r.W.ride and s.r.W.ride.price), 0, "the repeated quote is free too")
+	T.clean(w)
+end)
+
 -- The shape a 2.6.5 driver now sends for a covered fare (A with price 0), sent raw by the driver
 -- window: a rider of any version must take it without trouble (2.6.4 clamps it to the lowest fare;
 -- 2.6.5 shows a free ride). Run on both versions.
