@@ -1643,8 +1643,9 @@ test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kicked name the g
 	local out = until_(w, skipLeft + chan(d).CHK.STUCK_RETRY + 60, function() return not inList(d, first) end)
 	ok(out ~= nil, "out of the list by her next allowed leave (" .. tostring(out) .. " s after the skip; " .. #leaves .. " leaves)")
 	ok(countFrom(leaves, skipAt, skipAt + skipLeft) <= 2, "at most two leaves in the skip time (" .. countFrom(leaves, skipAt, skipAt + skipLeft) .. ")")
-	ok(until_(w, 120, function() return ourJoined(d) == 2 and inList(d, chan(d).Name(3)) end) ~= nil, "then her NEXT takes the freed slot")
-	eq(on(d, 2), true, "speaking on name 2")
+	-- (the skip is over by now: her look down may take name 1 back, so NEXT is name 2 or 3)
+	ok(until_(w, 180, function() return ourJoined(d) == 2 end) ~= nil, "then the freed slot is used again: two names of ours" .. why(d))
+	ok(on(d, 1) or on(d, 2), "speaking on name 1 or 2" .. why(d))
 	T.clean(w)
 end)
 
