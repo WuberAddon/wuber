@@ -56,7 +56,7 @@ local N = {
 	SHARE_MIN = 50,             -- ... judged from this many messages on
 	FLY_SLACK = 5,              -- flight prices given up before it counts (or a tenth of what was sent)
 	TILL_SLACK = 2,             -- seconds a bounce's wait may differ from Wuber's number
-	STEPS = { JOINED = "NET-1", REPAIR = "NET-2", COUNTERS = "NET-3", BOUNCE = "NET-4", BURST = "NET-5", ALONE = "NET-6" },
+	STEPS = { JOINED = "NET-1", REPAIR = "NET-2", COUNTERS = "NET-3", BOUNCE = "NET-4", BURST = "NET-5", ALONE = "NET-6", CYCLE = "NET-7" },
 	ALONE = "skipped: alone",
 }
 L.AUTO_NET = N
@@ -676,5 +676,51 @@ screen({ id = "a_net_counters", side = "rider", noWin = true, maxWait = 3, steps
 	verify = function(W)
 		local okV, a = pcall(N.counters, W)
 		if not okV then return { result("counters", "look", "the check itself broke: " .. tostring(a):sub(1, 200), N.STEPS.COUNTERS) } end
+		return a
+	end })
+
+---------------------------------------------------------------------------
+-- a_net_cycle: the channel name walk (Net.Channels, 2.6.5), read only
+---------------------------------------------------------------------------
+
+-- Logs the current name, its place in the walk, whether this character is in it, the member count (where the game gives
+-- one), the dead names, the kills of the last 24 h and the breaker; pass when the state agrees with itself: breaker off and
+-- in the current name, or breaker on (or no name left) and in none of ours. Sends nothing, joins nothing, leaves nothing.
+function N.cycle(W)
+	local S = N.STEPS.CYCLE
+	local out = {}
+	local st = fn(W, "ChannelStatus") and L.call(W.ChannelStatus) or nil
+	if type(st) ~= "table" then
+		return { result("name walk", "skip", "this Wuber has no channel name walk (before 2.6.5): skipped", S) }
+	end
+	local line = fn(W, "ChannelStatusLine") and L.call(W.ChannelStatusLine) or "?"
+	out[#out + 1] = result("channel state", "info", tostring(line), S)
+	if st.on ~= true then
+		out[#out + 1] = result("name walk", "look", "the walk is switched off (W.CHANNEL_CYCLE_ON): it ships on", S)
+		return out
+	end
+	local okState
+	if st.off then
+		okState = st.joined ~= true
+	else
+		okState = st.joined == true and str(W.CHANNEL) == str(st.name)
+	end
+	out[#out + 1] = result("name walk", okState and "pass" or "look", okState
+		and (st.off and "channels are off (breaker or no name left) and this character is in none of ours: whispers carry everything"
+			or ("in the current name %s (#%s)"):format(tostring(st.name), tostring(st.index)))
+		or ("the state does not agree: off=%s joined=%s W.CHANNEL=%s current=%s (a join may still be on its way: run it again in a minute)"):format(
+			tostring(st.off), tostring(st.joined), tostring(W.CHANNEL), tostring(st.name)), S)
+	return out
+end
+
+screen({ id = "a_net_cycle", side = "rider", noWin = true, maxWait = 3, steps = { N.STEPS.CYCLE },
+	title = "Network: the channel name walk: the current name, members, dead names, kills in 24 h and the breaker (read only)",
+	run = function(W)
+		if type(W.net) ~= "table" then return "this Wuber has no network counters: skipped" end
+		return true
+	end,
+	verify = function(W)
+		local okV, a = pcall(N.cycle, W)
+		if not okV then return { result("name walk", "look", "the check itself broke: " .. tostring(a):sub(1, 200), N.STEPS.CYCLE) } end
 		return a
 	end })

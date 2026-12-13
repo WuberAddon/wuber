@@ -259,42 +259,62 @@ test("channel cycle 265: the channel's own budget: at most 6 channel messages in
 end)
 
 -- The floor: the channel switched off in the middle of an evening leaves the whisper network as it is without any channel.
-local function newDriverListed(seed, killMidway)
+-- Figures over the 10 minutes after the switch-off (or the same minutes of an evening with no channel at all): how often the
+-- rider's list shows the driver, the driver's whispers, the rider's whispered questions.
+local function floorFigures(seed, killMidway)
 	local w = cycWorld(seed)
 	local d = T.driver(w, ANITA)
 	local r = T.rider(w, TESTCHAR)
+	-- (a driver the rider has seen before, so the whisper network knows whom to ask in both evenings)
+	local stamp = r.env.time()
+	r.W.db.seenDrivers = { [r.W.Key(ANITA)] = { name = ANITA, addr = ANITA, at = stamp - 10 } }
 	if not killMidway then
 		for i = 1, #(chan(r).Names()) do w:disableChannel(chan(r).Name(i)) end -- (no channel at all, the whole evening)
 	end
 	T.settle(w, 20)
 	T.goOnline(d)
-	ok(until_(w, 240, function() return hears(r, d) end) ~= nil, "seed " .. seed .. ": the rider lists the first driver")
+	r.W.UI.Show("home") -- (the rider is looking: riders ask by whisper while their window is open)
+	ok(until_(w, 240, function() return hears(r, d) end) ~= nil, "seed " .. seed .. ": the rider lists the driver")
 	if killMidway then
 		w:disableChannel(chan(r).Name(1))
 		w:advance(40)
 		w:disableChannel(chan(r).Name(2)) -- (the breaker: whispers only from here)
 		w:advance(40)
 		ok(chan(r).status().breaker, "seed " .. seed .. ": the breaker is on")
+	else
+		w:advance(80)
 	end
-	local b = T.driver(w, BEA)
-	T.settle(w, 20)
-	T.goOnline(b)
-	local took = until_(w, 600, function() return hears(r, b) end)
-	ok(r.W.OnNetwork() == false, "seed " .. seed .. ": whispers only")
+	local t0, shown, samples = w.time, 0, 0
+	for _ = 1, 120 do
+		w:advance(5)
+		samples = samples + 1
+		if hears(r, d) then shown = shown + 1 end
+	end
+	local dW, rQ = 0, 0
+	for _, e in ipairs(w.addonLog) do
+		if e.at >= t0 and e.chatType == "WHISPER" then
+			if e.from == ANITA then dW = dW + 1 end
+			if e.from == TESTCHAR and (e.text or ""):match("^Q") then rQ = rQ + 1 end
+		end
+	end
+	ok(r.W.OnNetwork() == false and d.W.OnNetwork() == false, "seed " .. seed .. ": whispers only")
 	T.clean(w)
-	return took
+	return { listed = shown / samples, dW = dW, rQ = rQ }
 end
 
-test("channel cycle 265: the floor: a channel killed mid-evening gives the whisper-only figures (a new driver listed)", function()
+test("channel cycle 265: the floor: a channel killed mid-evening gives the whisper-only figures", function()
 	local worse = {}
 	for seed = 1, 4 do
-		local base = newDriverListed(seed, false)
-		local killed = newDriverListed(seed, true)
-		ok(base ~= nil, "seed " .. seed .. ": whisper-only lists the new driver")
-		ok(killed ~= nil, "seed " .. seed .. ": after the kill the new driver is listed too")
-		if base and killed and killed > base * 1.5 + 30 then worse[#worse + 1] = seed .. ": " .. killed .. " s against " .. base .. " s" end
+		local base = floorFigures(seed, false)
+		local killed = floorFigures(seed, true)
+		local tag = ("seed %d: listed %.0f%% / %.0f%%, driver whispers %d / %d, rider questions %d / %d"):format(seed,
+			killed.listed * 100, base.listed * 100, killed.dW, base.dW, killed.rQ, base.rQ)
+		ok(base.listed >= 0.8, "whisper-only keeps the driver listed (" .. tag .. ")")
+		if killed.listed < base.listed - 0.1 or killed.dW > base.dW * 1.3 + 5 or killed.rQ > base.rQ * 1.3 + 5 then
+			worse[#worse + 1] = tag
+		end
 	end
-	eq(#worse, 0, "never far slower than whispers alone (" .. table.concat(worse, "; ") .. ")")
+	eq(#worse, 0, "after the kill no figure worse than whispers alone (killed / whisper-only: " .. table.concat(worse, "; ") .. ")")
 end)
 
 test("channel cycle 265: nothing visible: no chat line, every name of ours kept out of the chat windows", function()
