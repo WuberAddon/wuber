@@ -40,6 +40,7 @@ Net\Rings.lua
 Net\RingBudget.lua
 Net\RingGuard.lua
 Net\RingRider.lua
+Net\RingTurn.lua
 Net\RingList.lua
 Net\RingTrust.lua
 Net\GroupRoute.lua

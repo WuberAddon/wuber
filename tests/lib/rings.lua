@@ -31,9 +31,9 @@
 return function(T)
 	local R = {}
 
-	R.RING_FILES = { "Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingList.lua",
+	R.RING_FILES = { "Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingTurn.lua", "Net/RingList.lua",
 		"Net/RingTrust.lua" }
-	R.RING_MODULES = { "Net.Rings", "Net.RingBudget", "Net.RingGuard", "Net.RingRider", "Net.RingList", "Net.RingTrust" }
+	R.RING_MODULES = { "Net.Rings", "Net.RingBudget", "Net.RingGuard", "Net.RingRider", "Net.RingTurn", "Net.RingList", "Net.RingTrust" }
 	R.DEFINITION = "W.RINGS_ON = true" -- as shipped
 
 	local ringFile = {}
