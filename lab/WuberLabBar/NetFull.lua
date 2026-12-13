@@ -14,6 +14,7 @@ if not T then return end
 local PREFIX, MEET, FILL = "WCKF", "zzAutoTest", "zzSlot"
 local TIP = "Wuber works best with 3 free chat channel slots. You have %d free: leave a channel you don't use (type /leave and its number) for faster driver updates."
 local FIND_WITHIN, QUIET_FOR, STAYS_FOR, ROUND_MAX = 30, 180, 120, 2400
+local NO_SEED_WITHIN = 60
 local KEEP_RUNS = 10
 -- the AFK nudge: the game logs a still character out after about 30 minutes, and an addon can't fake a key press
 local NUDGE_EVERY, TEST_MINUTES, NUDGE_STOP = 480, 25, 3600
@@ -226,7 +227,34 @@ local function copy(v)
 	for k, x in pairs(v) do out[k] = copy(x) end
 	return out
 end
+-- the built-in names a cold rider whispers, emptied for this session only (a reload brings them back by itself)
+local seeded
+local function unseed()
+	local w = W()
+	if seeded or not w then return end
+	seeded = { founders = w.SEED_FOUNDERS, lists = {}, club = w.CommunitySeeds, hint = w.HelperChannelHint }
+	-- what a rider whispers on a cold start: W.SeedList (founders and starter names; every ruleset's when hers is
+	-- unknown), W.SEED_FOUNDERS, the Wuber community's online members, and what she saved or the Helper gave her
+	-- (FORGET and WuberHelperData)
+	local ruleset = w.Ruleset and w.Ruleset()
+	for rs, list in pairs(w.SEEDS or {}) do
+		if not ruleset or rs == ruleset then seeded.lists[rs] = list end
+	end
+	for rs in pairs(seeded.lists) do w.SEEDS[rs] = {} end
+	w.SEED_FOUNDERS = {}
+	w.CommunitySeeds = function() return {} end
+	w.HelperChannelHint = nil
+end
+local function reseed()
+	local w = W()
+	if not (seeded and w) then return end
+	for rs, list in pairs(seeded.lists) do w.SEEDS[rs] = list end
+	w.SEED_FOUNDERS, w.CommunitySeeds, w.HelperChannelHint = seeded.founders, seeded.club, seeded.hint
+	seeded = nil
+end
+
 local function restore()
+	reseed()
 	local s = state()
 	local w = W()
 	if not (s and s.backup and w and w.db) then return end
@@ -246,6 +274,28 @@ local function restore()
 		end
 	end
 	s.backup, s.forget = nil, nil
+end
+
+-- the same, in a running session: the saved data goes into the backup (kept in the Lab bar's saved file, so an
+-- abandoned run gets it back), and what Wuber holds in memory about channels and the driver is forgotten too
+local function setAsideNow()
+	local s, w = state(), W()
+	s.backup = {}
+	for _, k in ipairs(FORGET) do
+		s.backup[k] = copy(w.db[k])
+		w.db[k] = nil
+		if k == "favs" or k == "rides" then w.db[k] = {} end
+	end
+end
+local function forgetSession(partner)
+	local w = W()
+	for _, name in ipairs({ "Net.ChannelSlots", "Net.Channels" }) do
+		local m = w.Mod and w.Mod(name)
+		if m and m.reset then pcall(m.reset) end
+	end
+	local key = w.Key(partner)
+	if key then w.drivers[key] = nil end
+	if w.Fire then w.Fire("DRIVERS") end
 end
 
 ---------------------------------------------------------------------------
@@ -395,6 +445,36 @@ local PLAN = {
 			local c = wuberChannels()
 			restore()
 			done(ok, took .. " s; channels: " .. (#c > 0 and table.concat(c, ", ") or "none"))
+		end)
+	end },
+	-- (the same reload) a rider with nobody to whisper at all: no saved names, no Helper, no built-in names
+	{ by = "B", name = "A fresh rider with no names to whisper lists the driver (within " .. NO_SEED_WITHIN .. " s)",
+		wait = NO_SEED_WITHIN + 40, run = function(done, s)
+		local function out()
+			for _, n in ipairs(wuberChannels()) do leave(n) end
+			forgetSession(s.partner)
+		end
+		closeWindow()
+		setAsideNow()
+		unseed()
+		out()
+		later(5, function()
+			out() -- (again: a join that was under way, and a list that arrived meanwhile)
+			local before = stillIn(wuberChannels())
+			openWindow("home")
+			untilTrue(NO_SEED_WITHIN, function() return listed(s.partner) end, function(ok, took)
+				local c = wuberChannels()
+				local okId, id = pcall(GetChannelName, "WuberNet")
+				local detail = took .. " s; channels: " .. (#c > 0 and table.concat(c, ", ") or "none")
+					.. (before ~= "" and ("; already in " .. before .. " at the start") or "")
+				restore()
+				if not ok and horde() then
+					-- Horde's WuberNet is dead on this realm: with nobody to whisper there is no way to be found
+					return done(nil, "dead channel: whisper only, no seed: expected 0; " .. detail
+						.. "; WuberNet id=" .. tostring(okId and id or "?"))
+				end
+				done(ok, detail)
+			end)
 		end)
 	end },
 	{ by = "B", name = "The switched-off channel (Horde only)", wait = 40, run = function(done)

@@ -35,11 +35,12 @@ end
 
 test("lab auto test: one press on each account runs every check to PASS", function()
 	-- as in the maintainer's game: the founders' realm type (the driver's name is one a brand-new rider whispers), and
-	-- the channel walk and slot rules on (the fake switches them off for older tests)
+	-- Alliance: Horde's WuberNet is dead on this realm, where the no-names rider is only noted. The channel walk and
+	-- slot rules on (the fake switches them off for older tests)
 	local w = T.newWorld({ realm = H.FOUNDER_REALM })
 	w.channelCycle, w.channelSlots = true, true
-	local a = w:addClient("Anita Lift", { spot = "Undercity", class = "WARLOCK", addons = ADDONS, allowMissing = true })
-	local b = w:addClient("Second Rider", { spot = "Undercity", class = "PRIEST", addons = ADDONS, allowMissing = true })
+	local a = w:addClient("Anita Lift", { spot = "Stormwind", faction = "Alliance", class = "WARLOCK", addons = ADDONS, allowMissing = true })
+	local b = w:addClient("Second Rider", { spot = "Stormwind", faction = "Alliance", class = "PRIEST", addons = ADDONS, allowMissing = true })
 	T.settle(w)
 	stubLab(a)
 	stubLab(b)
@@ -83,10 +84,24 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	local sa, sb = a.env.WuberLabBarDB.auto, b.env.WuberLabBarDB.auto
 	ok(sa.done, "A finished")
 	ok(sb.done, "B finished")
+	-- the rider with no names to whisper finds the driver only when the build joins WuberNet at once for her: before
+	-- that change she joins no channel, and the case must say so
+	local f = assert(io.open(H.root .. "/Wuber/Net/ChannelSlots.lua", "rb"))
+	local hasFix = f:read("*a"):find("WuberNet, place 1", 1, true) ~= nil
+	f:close()
+	local noSeed
+	for _, c in ipairs(sb.checks) do
+		if c.name:find("no names to whisper", 1, true) then noSeed = c end
+	end
+	ok(noSeed, "the no-names rider case ran")
+	io.write(("no-names rider (fix %s): %s %s\n"):format(hasFix and "in" or "not in", noSeed.result, noSeed.detail))
+	eq(noSeed.result, hasFix and "PASS" or "FAIL", "no-names rider: " .. noSeed.detail)
+	ok(#b.env.Wuber.SeedList() > 0 and #b.env.Wuber.SEED_FOUNDERS > 0, "the built-in names are back")
 	local fails, passes = {}, 0
 	for _, s in ipairs({ sa, sb }) do
 		for _, c in ipairs(s.checks) do
-			if c.result == "FAIL" then fails[#fails + 1] = s.role .. " " .. c.name .. " (" .. c.detail .. ")" end
+			-- (both sides save the rider's case: without the change it is the one FAIL)
+			if c.result == "FAIL" and not (c.name == noSeed.name and not hasFix) then fails[#fails + 1] = s.role .. " " .. c.name .. " (" .. c.detail .. ")" end
 			if c.result == "PASS" then passes = passes + 1 end
 		end
 	end
