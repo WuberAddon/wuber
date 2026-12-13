@@ -139,9 +139,11 @@ local function breakerOn(s) return s.breaker ~= nil and s.breaker == W.VERSION e
 -- The current name of this world (the first one not dead) and its place.
 function Mod.current()
 	local s = state()
-	for i = 1, 1000 do
+	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5 slot plan: LIVE starts past WuberNet, a SHARED name is passed by)
+	local from = slots.liveFrom and slots.liveFrom() or 1
+	for i = from, 1000 do
 		local n = Mod.Name(i)
-		if not s.dead[n:lower()] then return n, i end
+		if not s.dead[n:lower()] and not (slots.isShared and slots.isShared(n, s)) then return n, i end
 	end
 	return nil
 end
@@ -207,6 +209,17 @@ function Mod.mayJoin()
 	return not (sp and now() < sp.waitUntil)
 end
 
+-- Whether a name's retry wait runs (Net.ChannelSlots does not join it before).
+function Mod.waiting(name)
+	local sp = suspect[lower(name) or ""]
+	return (sp and now() < sp.waitUntil) and true or false
+end
+
+-- The next channel send is checked for its echo at once (Net.ChannelSlots: drivers heard on a standby).
+function Mod.recheck()
+	echo.checkAt = -1e9
+end
+
 -- Keeps W.CHANNEL on this world's current name and the game's list clean: a dead name of this world still listed (the
 -- game rejoins a character's channels at login) is left; with the breaker on, every name of ours is left. Changes
 -- W.CHANNEL only while this client is not in it. Called before every look at the channel (W.CheckChannel) and at login.
@@ -222,7 +235,9 @@ function Mod.sync()
 		end
 	end
 	local cur = Mod.current()
-	if cur and W.CHANNEL ~= cur and not list[lower(W.CHANNEL) or ""] then W.CHANNEL = cur end
+	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5 slot plan: WuberNet is listened to, never LIVE)
+	local legacy = slots.liveFrom and slots.liveFrom() > 1 and lower(W.CHANNEL) == CHK.OLD:lower()
+	if cur and W.CHANNEL ~= cur and (legacy or not list[lower(W.CHANNEL) or ""]) then W.CHANNEL = cur end
 end
 
 -- A name of ours is dead for this world: written down, left, never joined again; the breaker counts it; the walk moves on.

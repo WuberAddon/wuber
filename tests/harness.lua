@@ -3289,7 +3289,7 @@ function World:joinChannel(client, name)
 		client.joinFailures = (client.joinFailures or 0) + 1
 		return
 	end
-	if self.joinFails or #p.channels >= 10 then
+	if self.joinFails or #p.channels >= (self.channelLimit or 10) then -- (w.channelLimit: Forever's is 20, 13 Dec 2026)
 		self:after(self.joinDelay, function()
 			client:fire("CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", name, "", "", 0, 0, name)
 		end, client, "channel join")
@@ -7625,6 +7625,11 @@ function World:addClient(name, opts)
 		local cyc = opts.channelCycle
 		if cyc == nil then cyc = self.channelCycle end
 		client.W.CHANNEL_CYCLE_ON = cyc == true
+		-- (2.6.5) the slot plan on top of the walk (Net.ChannelSlots, on in the game: LIVE past WuberNet, standbys, drivers
+		-- only): opts.channelSlots or w.channelSlots = true; the walk's own tests keep the one current name.
+		local slots = opts.channelSlots
+		if slots == nil then slots = self.channelSlots end
+		client.W.CHANNEL_SLOTS_ON = slots == true
 	end
 	local drv = client.W and client.W.Drive
 	if drv and type(drv.CrewShort) == "function" then
