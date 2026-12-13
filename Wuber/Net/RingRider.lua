@@ -84,6 +84,7 @@ local K = {
 	OPEN_THIRD = 5,                -- ... and a third this long after, when neither has answered
 	OPEN_SKIP = 45,                -- the opening never asks a driver asked this recently (drivers answer one question per rider in 45 s)
 	FAILOVER = 12,                 -- a table question with no answer this long after it left (or one that bounced): another driver at once
+	OLD_LOST = 30,                 -- a 2.6.4 driver's list came without her D (lost): her plain question again this long after (T1)
 	D_ALONE = 3,                   -- a D with no table this long after it stands for the table (a driver sends her D alone when it is all she has)
 	NAMED_FRESH = 60,              -- an older driver a table read this lately names as open ...
 	NAMED_GAP = 300,               -- ... is asked by the rounds herself at most this often (her own row, to book her), not every K.OLD_GAP
@@ -1513,6 +1514,9 @@ function Mod.skip(e, scope, force, round)
 			local opening = not tt().on or S.burstGo or (tt().openAt ~= nil and now() - tt().openAt <= K.OPEN_THIRD)
 			if known then return true end
 			if scope == "confirm" then return false end -- (a name passed on in a K: asked at once, as before; no table has her)
+			-- (a starter name nobody has heard from: the round's own cap walks them, all while she lists nobody and 2 a round once
+			-- she lists anybody, so a driver only a starter name leads to is still found; pre-mortem T2)
+			if e.seed and not (e.founder or e.fav or e.club or e.seen or e.trip or e.helper) then return false end
 			if next(L.old) == nil and not opening then return true end
 		end
 		local t, at, named = now(), L.oldAsked[e.key], tt().named[e.key]

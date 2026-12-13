@@ -601,6 +601,98 @@ test("all for one: the rider lists her only driver, then two answers in a row ar
 end)
 
 
+-- The red team's T1 scene (13 Dec) beside the tests above: the rider logs in 20 s before she looks, her saved drivers open.
+test("all for one T1 (red team, variant 4): two saved drivers whose first answers are both lost are asked again together after the rest, not a turn apart", function()
+	local w = T.newWorld({ seed = 37 })
+	local a, b = "Ann Silent", "Bo Silent" -- online, their answers never come (lost on the way)
+	w:addBot(a, { spot = SPOT })
+	w:addBot(b, { spot = SPOT })
+	local r = tRider(w, { a, b })
+	T.settle(w)
+	w:advance(20)
+	r.W.UI.Toggle(true)
+	w:advance(150)
+	local at = { [a] = {}, [b] = {} }
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do
+		local who = q.to and (q.to:match("^([^%-]+)") or q.to)
+		if at[who] and q.ask == "l" then at[who][#at[who] + 1] = q.at end
+	end
+	ok(#at[a] >= 2 and #at[b] >= 2, "each asked again (" .. #at[a] .. ", " .. #at[b] .. ")")
+	local gap = math.abs((at[a][2] or 0) - (at[b][2] or math.huge))
+	ok(gap <= 5, "the second questions go together (" .. tostring(gap) .. " s apart; before: one a turn)")
+	ok(busiestMinute(w, TESTCHAR, 0) <= 4, "at most 4 questions in any minute (" .. busiestMinute(w, TESTCHAR, 0) .. ")")
+	T.clean(w)
+end)
+
+test("all for one T1 (red team, variant 5): a 2.6.4 driver whose D was lost is asked again by herself 30 s on: listed within 60 s of the loss", function()
+	local w = T.newWorld({ seed = 38 })
+	local d = R.driver(w, dname(1), { rewrite = R.onLists, spot = SPOT, netOnly = true })
+	if d.W.RINGS_ON then d.W.Mod("Net.RingList").K.TURN_ON = false end
+	T.settle(w)
+	T.goOnline(d, { price = 6100 })
+	w:advance(10)
+	local r = tRider(w, { dname(1) })
+	w:advance(20)
+	local lost = loseNext(w, dname(1), TESTCHAR, { D = true }, 1)
+	local since = w.time
+	r.W.UI.Toggle(true)
+	local listedAt
+	for _ = 1, 300 do
+		w:advance(1)
+		if not listedAt and listed(r, dname(1)) then listedAt = w.time end
+	end
+	ok(#lost == 1, "her D was lost")
+	ok(listedAt and lost[1] and listedAt - lost[1] <= 60, "listed within 60 s of the loss (" .. tostring(listedAt and lost[1] and listedAt - lost[1]) .. " s; was 62 s)")
+	ok(busiestMinute(w, TESTCHAR, since) <= 4, "at most 4 questions in any minute (" .. busiestMinute(w, TESTCHAR, since) .. ")")
+	T.clean(w)
+end)
+
+-- The pre-mortem's scene T2 under turns: a driver nobody else knows is found only by walking the starter list (spec A10: all
+-- starter names while she lists nobody, 2 a round once she lists anybody). With turns on, the rounds held every name the
+-- turns did not cover back, starter names too, so once she listed one driver the walk stopped and that driver was never found.
+test("all for one T2: with turns on, a rider who lists one driver still walks the starter list, 2 names a round", function()
+	local w = T.newWorld({ seed = 39, realm = T.H.FOUNDER_REALM })
+	local d1 = tDriver(w, dname(1), { netOnly = true })
+	local lone = tDriver(w, "Bee Starter", { netOnly = true })
+	w:splitChannel(lone, "alone") -- (nobody hears her on a channel: only a question to her finds her)
+	T.settle(w)
+	T.goOnline(d1, { price = 6100 })
+	w:advance(10)
+	local r = tRider(w, { dname(1) })
+	w:advance(20)
+	r.W.UI.Toggle(true)
+	w:advance(30)
+	T.goOnline(lone, { price = 6300 })
+	w:advance(5)
+	ok(listed(r, dname(1)), "she lists her own driver")
+	ok(not listed(r, "Bee Starter"), "and not the one nobody knows")
+	local list = { unpack(r.W.SEED_FOUNDERS) }
+	for _, n in ipairs({ "Cy Away", "Di Away", "Bee Starter", "Ed Away", "Fa Away" }) do list[#list + 1] = n end
+	r.W.SEEDS[r.W.FOUNDER_RULESET] = list
+	local mark = #w.addonLog
+	local foundAt, foundTime
+	for s = 1, 300 do
+		w:advance(1)
+		if not foundAt and listed(r, "Bee Starter") then foundAt, foundTime = s, w.time end
+	end
+	ok(foundAt, "the driver only the starter list leads to is found (was: never)")
+	local qs, most = {}, 0
+	for i = mark + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == TESTCHAR and e.prefix == "WUBER" and e.chatType == "WHISPER" and e.text:find("^Q~") and type(e.target) == "string"
+			and (e.target:find("Away") or e.target:find("Bee Starter")) and e.at <= (foundTime or math.huge) then
+			qs[#qs + 1] = e.at
+		end
+	end
+	for i = 1, #qs do
+		local n = 0
+		for j = i, #qs do if qs[j] - qs[i] < 55 then n = n + 1 end end
+		if n > most then most = n end
+	end
+	ok(most <= 2, "at most 2 starter names a round (" .. most .. ")")
+	T.clean(w)
+end)
+
 ---------------------------------------------------------------------------
 -- A driver known to one other driver (the pre-mortem's scene T10)
 ---------------------------------------------------------------------------
