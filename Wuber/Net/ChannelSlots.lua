@@ -651,6 +651,14 @@ function Mod.tick()
 		end
 	end
 	if now() - S.lastJoin < K.JOIN_GAP then return end
+	-- (B2 v4: never a third Wuber name, whoever holds the other two: a name being left still counts until it is gone)
+	local mine = 0
+	for l in pairs(list) do if C.isName and C.isName(l) then mine = mine + 1 end end
+	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
+	if mine >= 2 then
+		for l in pairs(want) do if list[l] then hide(want[l].name) end end
+		return
+	end
 	for _, p in ipairs(plan) do
 		local l = p.name:lower()
 		if l ~= live and not list[l] and not S.pending[l] and not S.leaving[l] and retryOk(l) and not held[l] then

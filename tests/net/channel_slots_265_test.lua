@@ -1003,12 +1003,23 @@ test("channel slots 265: B2 v4 a driver with free slots in a doubt and a control
 		local s = chan(d).state()
 		for i, at in ipairs(s.kills) do s.kills[i] = at - 86400 end
 		w:disableChannel(n2)
-		local most = 0
+		local most, seen = 0, nil
 		for _ = 1, 1200 do
 			w:advance(0.5)
-			most = math.max(most, (ours(d)))
+			local n = ours(d)
+			if n > most then
+				most = n
+				if n >= 3 then
+					local names = {}
+					for _, ch in ipairs(d.player.channels) do
+						if chan(d).isName(ch.name) then names[#names + 1] = ch.name .. (ch.pending and "?" or "") end
+					end
+					seen = ("t=%.1f %s CHANNEL=%s holds=%s"):format(w.time, table.concat(names, ","), tostring(d.W.CHANNEL),
+						table.concat(chan(d).holds(), ","))
+				end
+			end
 		end
-		ok(most <= 2, "seed " .. seed .. ": never three Wuber names (most at once: " .. most .. ")")
+		ok(most <= 2, "seed " .. seed .. ": never three Wuber names (most at once: " .. most .. ") " .. tostring(seen))
 		eq(d.W.CHANNEL, n3, "seed " .. seed .. ": she speaks on 3 " .. why(d, d, w))
 		T.clean(w)
 	end
