@@ -1548,8 +1548,8 @@ local function slots(c) return c.W.Mod("Net.ChannelSlots") end
 
 -- A kick or a ban as the victim's client saw it in game (13 Dec 2026): no event at all; her entry stays in the list
 -- (GetChannelList, GetChannelName keep it); her sends are taken (0) and never arrive or echo; her leaves (and joins)
--- of it do nothing for secs (math.huge: the whole test). retryKeeps: each leave tried meanwhile starts the secs again.
--- Returns the times of her leave calls of that name.
+-- of it do nothing for secs (math.huge: until lift()). retryKeeps: each leave tried meanwhile starts the secs again.
+-- Returns the times of her leave calls of that name, and lift(): the game lets go of her from now on.
 local function stuckKick(w, c, name, secs, retryKeeps)
 	local entry
 	for _, ch in ipairs(c.player.channels) do if ch.name:lower() == name:lower() then entry = ch end end
@@ -1570,7 +1570,7 @@ local function stuckKick(w, c, name, secs, retryKeeps)
 		end
 		return real(self, client, cname)
 	end
-	return leaves
+	return leaves, function() until0 = w.time end
 end
 
 local function countFrom(list, t0, t1)
@@ -1629,21 +1629,20 @@ test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kick or ban tells
 	end
 end)
 
-test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kicked name the game lets go of later is left by the one retry; its slot is free only once it is out of the list", function()
+test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kicked name the game lets go of later is left by her next allowed leave (one retry in its skip time, else at its end); its slot is free only once it is out of the list", function()
 	local w = cycWorld(4)
 	local d = openDriver(w, ANITA)
 	w:advance(60)
 	local first = d.W.CHANNEL
-	-- (stuck 320 s from the kick: through the whole doubt and its leaves; the one retry, CHK.STUCK_RETRY s after the last
-	-- leave, comes after it. A kick that lets go sooner ends the doubt by itself: her rejoin at the last look echoes.)
-	local leaves = stuckKick(w, d, first, 320)
+	local leaves, lift = stuckKick(w, d, first, math.huge)
 	ok(until_(w, 400, function() return chan(d).skipped(first) end) ~= nil, "skipped")
 	ok(inList(d, first), "still listed after the leaves of the doubt")
 	eq(ourJoined(d), 2, "two names of ours: the stuck one holds its slot")
-	local skipAt = w.time
-	local out = until_(w, 600, function() return not inList(d, first) end)
-	ok(out ~= nil, "out of the list by the one retry (" .. tostring(out) .. " s after the skip; " .. #leaves .. " leaves)")
-	ok(countFrom(leaves, skipAt) <= 2, "at most two leaves in the skip time (" .. countFrom(leaves, skipAt) .. ")")
+	local skipAt, skipLeft = w.time, chan(d).skipLeft(first)
+	lift() -- (the game lets go of her now: her next leave works)
+	local out = until_(w, skipLeft + chan(d).CHK.STUCK_RETRY + 60, function() return not inList(d, first) end)
+	ok(out ~= nil, "out of the list by her next allowed leave (" .. tostring(out) .. " s after the skip; " .. #leaves .. " leaves)")
+	ok(countFrom(leaves, skipAt, skipAt + skipLeft) <= 2, "at most two leaves in the skip time (" .. countFrom(leaves, skipAt, skipAt + skipLeft) .. ")")
 	ok(until_(w, 120, function() return ourJoined(d) == 2 and inList(d, chan(d).Name(3)) end) ~= nil, "then her NEXT takes the freed slot")
 	eq(on(d, 2), true, "speaking on name 2")
 	T.clean(w)
