@@ -301,8 +301,9 @@ test("reorder: a D with a long note that follows an X keeps its number: the note
 	end
 end)
 
--- the receiver: a message so long that no number fits behind it has no known order (a sender could not have numbered it)
-test("reorder: an unnumbered D too long to be numbered is not taken as older than a numbered X", function()
+-- the receiver: a D with no number has no known order (2.6.5 A6 v2: a 2.6.5 driver numbers every D and X, so one without
+-- is from an older version) and is read as it arrives, short or long
+test("reorder: an unnumbered D is not taken as older than a numbered X: read as it arrives, short or long", function()
 	local w = T.newWorld({ seed = SEED + 10 })
 	local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
 	local r = R.rider(w, T.TESTCHAR, { version = NEW })
@@ -312,7 +313,7 @@ test("reorder: an unnumbered D too long to be numbered is not taken as older tha
 	w:inject(T.ANITA, x, "WHISPER", r)
 	w:inject(T.ANITA, dText(6000), "WHISPER", r)
 	w:advance(1)
-	eq(listed(r, T.ANITA), nil, "a short unnumbered D is the first of a burst, so older than the X")
+	eq(price(r, T.ANITA), 6000, "a short unnumbered D after a numbered X is read as it arrives")
 	w:inject(T.ANITA, d.W.Encode("D", unpack(longD(d, 6200), 1, 23)), "WHISPER", r)
 	w:advance(1)
 	eq(price(r, T.ANITA), 6200, "the long one is read as it arrives")
