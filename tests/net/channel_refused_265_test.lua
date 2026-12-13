@@ -3,7 +3,7 @@
 -- refused, 4 rejoins), while another test channel joined as usual. Leaving and joining again cannot mend that. Now the channel
 -- is given up at the first refusal (left: it no longer holds one of the player's ten channels, no more refused sends, no
 -- leave-and-join loop), tried once more after 10 min, then 30, then hourly, and whispers carry the network meanwhile.
--- W.SPARE_CHANNEL_ON (off): move to the next spare name instead.
+-- With the name walk on (Net.Channels, the game's default; tests opt in) the name dies instead: tests/net/channel_cycle_265_test.lua.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -137,30 +137,7 @@ test("channel refused 265: the try after the wait gets in: back on WuberNet, the
 	T.clean(w)
 end)
 
-test("channel refused 265: switch on (W.SPARE_CHANNEL_ON): both move to WuberNet2 at once and meet there", function()
-	local w = T.newWorld()
-	local d = T.driver(w, ANITA)
-	local r = T.rider(w, TESTCHAR)
-	d.W.SPARE_CHANNEL_ON, r.W.SPARE_CHANNEL_ON = true, true
-	d.refuseJoins, r.refuseJoins = 1, 1 -- (WuberNet refused)
-	refuseSendsWhileDeaf(w, d)
-	refuseSendsWhileDeaf(w, r)
-	T.settle(w, 10)
-	T.goOnline(d)
-	local start = w.time
-	while w.time - start < 120 and not r.W.drivers["anita lift"] do w:advance(0.5) end
-	eq(d.W.CHANNEL, "WuberNet2", "the driver moved to the first spare name")
-	eq(r.W.CHANNEL, "WuberNet2", "the rider moved to the same name")
-	ok(r.W.OnNetwork() and d.W.OnNetwork(), "both on it")
-	ok(r.W.drivers["anita lift"] ~= nil, "the rider hears the driver (" .. string.format("%.0f", w.time - start) .. " s)")
-	ok(w.time - start <= 60, "within a minute of going online")
-	for _, ch in ipairs(r.player.channels) do
-		ok(ch.name:lower() ~= "wubernet", "the refused name is no longer in the rider's list")
-	end
-	T.clean(w)
-end)
-
-test("channel refused 265: switch off (the default): nobody ever joins a spare name", function()
+test("channel refused 265: the name walk off (W.CHANNEL_CYCLE_ON false): nobody ever joins another name", function()
 	local w = T.newWorld()
 	local d = T.driver(w, ANITA)
 	d.refuseJoins = 99
@@ -173,9 +150,11 @@ test("channel refused 265: switch off (the default): nobody ever joins a spare n
 	T.settle(w, 10)
 	T.goOnline(d)
 	w:advance(900)
-	eq(d.W.SPARE_CHANNEL_ON, false, "off by default")
+	eq(d.W.CHANNEL_CYCLE_ON, false, "the walk is off in this world (tests/net/channel_cycle_265_test.lua has it on)")
 	ok(names["wubernet"], "WuberNet was tried")
-	ok(not names["wubernet2"] and not names["wubernet3"], "no spare name was joined")
+	local others = {}
+	for n in pairs(names) do if n ~= "wubernet" and n:find("^wuber") then others[#others + 1] = n end end
+	eq(#others, 0, "no other name was joined (" .. table.concat(others, ", ") .. ")")
 	eq(d.W.CHANNEL, "WuberNet", "the name never changed")
 	T.clean(w)
 end)

@@ -5,7 +5,8 @@
 -- Internals: (none)
 -- Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery
 -- Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's
---   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider)
+--   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names;
+--   notice: a kick, a ban or a mute of this character, or a password set on a name she is in, is a lock)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
 --   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On ZONE_CHANGED_NEW_AREA, On (loop over several events), login; fires COMMUNITY, DRIVERS
 -- Standalone: no
@@ -69,6 +70,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			comm.echoAt = now()
 		elseif chan == "CHANNEL" then
 			fb.echoAt = now()
+			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").echoed(chanName) end -- (her own came back: alive for me)
 		end
 		return
 	end
@@ -101,6 +103,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			comm.heard = comm.heard + 1
 		else
 			fb.chanOthersAt = now()
+			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").heard(chanName) end -- (somebody is heard there)
 		end
 	end
 	W.net.heard = W.net.heard + 1
@@ -211,12 +214,21 @@ end
 -- a refused join (WRONG_PASSWORD) makes the failed-join line the password one.
 -- The game also tells the owner about its own change (clearing counts as one): a notice that names this character is
 -- never answered, or clearing would answer itself for ever.
-W.On("CHAT_MSG_CHANNEL_NOTICE_USER", function(kind, _, _, chanString, who, _, _, _, chanBase)
+W.On("CHAT_MSG_CHANNEL_NOTICE_USER", function(kind, target, _, chanString, who, _, _, _, chanBase)
 	if not (isOurChannel(chanString) or isOurChannel(chanBase)) then return end
 	keepNotice(kind)
+	-- (Net.Channels, B8 v3) a kick, a ban or a mute that names this character is a lock: the name is skipped 30 minutes
+	if W.CHANNEL_CYCLE_ON then
+		W.Mod("Net.Channels").notice(str(kind), (str(chanBase) and chanBase ~= "") and chanBase or chanString, true, str(target),
+			str(who))
+	end
 	if str(kind) == "PASSWORD_CHANGED" then
 		local by = str(who)
 		if by and by ~= "" and W.Key(by) == W.Key(W.Me()) then return end
+		-- (B8 v4) with the walk on, a password on any other name of ours is a lock (above); the owner's clear stays for
+		-- WuberNet as released
+		local about = ((str(chanBase) and chanBase ~= "") and chanBase or str(chanString) or ""):gsub("^%d+%.%s*", "")
+		if W.CHANNEL_CYCLE_ON and about:lower() ~= "wubernet" then return end
 		BaseMod.channelPassword(false)
 	end
 end)
@@ -224,10 +236,16 @@ end)
 W.On("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, chanString, _, _, _, _, chanBase)
 	if isOurChannel(chanString) or isOurChannel(chanBase) then
 		keepNotice(kind)
-		if str(kind) == "WRONG_PASSWORD" then BaseMod.channelPassword(true) end
+		-- (Net.Channels, B8 v3) a mute told to this client is a lock (a password and a ban go through Net.Base below)
+		if W.CHANNEL_CYCLE_ON and str(kind) == "MUTED" then
+			W.Mod("Net.Channels").notice("MUTED", (str(chanBase) and chanBase ~= "") and chanBase or chanString)
+		end
+		if str(kind) == "WRONG_PASSWORD" then -- (the name it is about: the walk may be testing one beside W.CHANNEL)
+			BaseMod.channelPassword(true, ((str(chanBase) and chanBase ~= "") and chanBase or chanString))
+		end
 		-- (Net.Base joinRefused: the channel is given up)
 		if str(kind) == "NOT_ALLOWED_IN_CHANNEL" or str(kind) == "BANNED" then
-			BaseMod.joinRefused((str(chanBase) and chanBase ~= "") and chanBase or chanString)
+			BaseMod.joinRefused((str(chanBase) and chanBase ~= "") and chanBase or chanString, str(kind))
 		end
 		hideChannel()
 		if W.loggedIn then W.CheckChannel(false) end
