@@ -6,9 +6,9 @@ WuberLabBarSteps = {
 	wuber = "2.6.5",
 	rows = {
 		{ k = "t", t = "About 35 minutes. A = your Warlock driver, B = your second account as the rider: same faction, not grouped, standing together. Start WoW from fully closed. \"Network test\" means: press More on the Lab bar, then Network test." },
-		{ k = "h", t = "Two account check 2" },
-		{ k = "s", n = 1, t = "B, standing next to A and not grouped: More, Network test, press Auto check 2 (B)." },
-		{ k = "s", n = 2, t = "A: More, Network test, press Auto check 2 (A), then Next each time it lights up (Kick, Ban, Unban), until chat says 'Auto check done' (about 3 minutes)." },
+		{ k = "h", t = "Two account check 3" },
+		{ k = "s", n = 1, t = "B, standing next to A and not grouped: More, Network test, press Auto check 3 (B)." },
+		{ k = "s", n = 2, t = "A: More, Network test, press Auto check 3 (A), then Next each time it lights up (Ban, Unban, Kick), until chat says 'Auto check done' (about 3 to 5 minutes; leave both alone while it waits)." },
 		{ k = "s", n = 3, t = "On both: press More, then Reload (this saves the results)." },
 		{ k = "h", t = "Auto round (hands off)" },
 		{ k = "s", n = 4, t = "A, not open as a driver: press Auto round and wait for 'Auto round finished' in chat (10 to 15 minutes on an English game). Good: it finishes and lists nothing to fix." },

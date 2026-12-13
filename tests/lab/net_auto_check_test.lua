@@ -97,4 +97,46 @@ test("lab auto check: A and B run the whole check and save every step", function
 	end
 	eq(#(a.errors or {}), 0, "no errors on A in run 2")
 	eq(#(b.errors or {}), 0, "no errors on B in run 2")
+
+	-- Auto check 3: ban with no kick before it; then a kick, with B's joins blocked for 30 s to make it retry
+	local second = #a.env.WuberLabNetLog.runs
+	PB.actions["Auto check 3 (B)"]()
+	w:advance(3)
+	PA.actions["Auto check 3 (A)"]()
+	local pressed = {}
+	local join, blocked = b.env.JoinTemporaryChannel, nil
+	for _ = 1, 900 do
+		w:advance(1)
+		local runs = a.env.WuberLabNetLog.runs
+		if runs[#runs].done then break end
+		local text = PA.buttons["Next"]:GetText()
+		if text:find("^Next: ") then
+			pressed[#pressed + 1] = text:match("^Next: (%a+)")
+			if text:find("Kick") then
+				blocked = 30
+				b.env.JoinTemporaryChannel = function() end
+			end
+			PA.actions["Next"]()
+		end
+		if blocked then
+			blocked = blocked - 1
+			if blocked <= 0 then b.env.JoinTemporaryChannel, blocked = join, nil end
+		end
+	end
+	local a3, b3 = a.env.WuberLabNetLog.runs[second + 1], b.env.WuberLabNetLog.runs[#b.env.WuberLabNetLog.runs]
+	ok(a3.done and b3.done, "run 3 finished on both")
+	eq(a3.check, 3, "run 3 is marked")
+	ok(a.env.WuberLabNetLog.runs[1] == ra and a.env.WuberLabNetLog.runs[first + 1] == a2, "runs 1 and 2 are kept")
+	eq(table.concat(pressed, " "), "Ban Unban Kick", "ban first, the kick only at the end")
+	local stuck
+	for _, s in ipairs(b3.steps) do
+		if s.what:find("after the kick", 1, true) then stuck = s end
+		if s.what:find("^B watches") then eq(#s.samples, 7, "a sample at once and every 3 s for 20 s") end
+	end
+	ok(stuck and stuck.tries >= 4 and stuck.worked and stuck.worked >= 30, "the stuck time is the first try that echoed")
+	for _, s in ipairs(a3.steps) do
+		if s.by == "B" then ok(s.b ~= "no answer from B", "B answered step " .. s.n) end
+	end
+	eq(#(a.errors or {}), 0, "no errors on A in run 3")
+	eq(#(b.errors or {}), 0, "no errors on B in run 3")
 end)
