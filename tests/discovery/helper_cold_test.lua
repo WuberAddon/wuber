@@ -92,6 +92,34 @@ test("helper cold start: a new rider with no channel lists an open driver the He
 	clean(w)
 end)
 
+-- 2.6.5 (spec A1): a channel that is joined but has told her about no driver must not take the head start away
+test("helper cold start: a cold start in a joined, silent channel asks the same names in the same order as with no channel", function()
+	local function run(silent)
+		local w = newWorld({ realm = REALM })
+		local seeds = names("Hstar", 30)
+		for i = 25, 27 do -- (open drivers who are on no channel: it stays silent)
+			local d = w:addClient(seeds[i], { spot = "Orgrimmar", class = "WARLOCK", faction = "Horde", realm = REALM, allowMissing = true })
+			d.refuseJoins = 99
+			d:slash("/wuber drive on")
+		end
+		local entries = {} -- (one age step each, so the order is the Helper's and not a draw)
+		for i = 25, 27 do entries[#entries + 1] = { seeds[i], BASE - 600 * (i - 25) } end
+		for i = 9, 14 do entries[#entries + 1] = { seeds[i], BASE - 6000 - 600 * i } end
+		w:advance(20)
+		local r = newRider(w, "Rider Cold", seeds, helperData(entries), not silent)
+		w:advance(30)
+		r.W.UI.Toggle()
+		w:advance(60)
+		eq(r.W.OnNetwork(), silent, "the channel is joined only in the silent run")
+		local out = table.concat(asked(w, r), ", ")
+		clean(w)
+		return out
+	end
+	local none = run(false)
+	ok(none ~= "", "she asks somebody")
+	eq(run(true), none, "the same names in the same order")
+end)
+
 test("helper cold start: with no Helper list the starter names are asked as before", function()
 	local w, r, _, seeds = coldScene(false)
 	-- 2.6.5 cold start: the list is walked 8 at a time from its head (it is built newest-seen first), each 8 in this client's

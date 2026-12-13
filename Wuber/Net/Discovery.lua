@@ -435,9 +435,13 @@ local function helperBefore(aAsked, a, bAsked, b, cold)
 	return a.key < b.key
 end
 
--- No channel, and it is not just the join still to come: the login round's time is over, or the player is looking already.
+-- No channel has told her of a driver (none joined, or a silent one: spec A1), and it is not just the join still to come:
+-- the login round's time is over, or the player is looking already.
 local function noChannel()
-	if not helperState.valid or W.OnNetwork() then return false end
+	if not helperState.valid then return false end
+	for key, d in pairs(W.drivers) do -- (a told row is hearsay, not the channel's word)
+		if not d.told and fb.chanHeard[key] then return false end
+	end
 	if now() - (helperState.loadedAt or now()) >= 10 then return true end
 	local UI = W.UI
 	if type(UI) ~= "table" or type(UI.IsShown) ~= "function" then return false end
