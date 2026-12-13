@@ -14,7 +14,7 @@
 --   budget; after a throttle every channel send is held CHK.HOLD s, doubling up to CHK.HOLD_MAX. A throttled message is
 --   dropped, never held in front of a whisper. Nothing is ever said in chat.
 -- API: W.ChannelStatus, W.ChannelStatusLine (diagnostics), W.CHANNEL_CYCLE_ON (the switch, on)
--- Internals: CHK (the constants), Mod.Name, Mod.Names, Mod.isName, Mod.world, Mod.current, Mod.off, Mod.mayJoin,
+-- Internals: CHK (the constants), Mod.Name, Mod.Names, Mod.isName, Mod.world, Mod.current, Mod.off, Mod.mayJoin, Mod.waiting, Mod.recheck (Net.ChannelSlots),
 --   Mod.atLimit, Mod.sync, Mod.sign, Mod.kill, Mod.sent, Mod.mayTransmit, Mod.throttled, Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base (now, fb, resetJoinTry)
 -- Later: Net.FindLog (W.FindLog.Channel: find log lines "suspect", "killed", "breaker")

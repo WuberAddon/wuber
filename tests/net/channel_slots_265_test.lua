@@ -368,3 +368,34 @@ test("channel slots 265: the test addon's channel log: off for players; on, ever
 	ok(rep:find("channel log (500):", 1, true) ~= nil, "the log is in the netreport")
 	T.clean(w)
 end)
+
+-- EVERY DRIVER IS A BRIDGE: channels may reach one chat layer only, whispers reach the whole realm. A driver who hears
+-- another on a channel lists her in her whispered answer, so a rider on another layer learns her in one answer.
+test("channel slots 265: two layers: a rider on layer B lists a layer-A driver from one whispered answer of a driver who heard her", function()
+	for seed = 1, 3 do
+		local w = slotWorld(seed)
+		local a1 = T.driver(w, ANITA)
+		local bx = T.driver(w, BEA)
+		local r = T.rider(w, TESTCHAR)
+		w:splitChannel(r, "layer B")
+		r.W.db.seenDrivers = { [r.W.Key(BEA)] = { name = BEA, addr = BEA, at = r.env.time() - 10 } }
+		T.settle(w, 60)
+		T.goOnline(a1)
+		T.goOnline(bx)
+		ok(until_(w, 120, function() return bx.W.drivers[bx.W.Key(ANITA)] ~= nil end) ~= nil,
+			"seed " .. seed .. ": the bridge heard the layer-A driver on the channel")
+		eq(hears(r, a1), false, "seed " .. seed .. ": the rider on layer B does not hear her on a channel")
+		local at = w.time
+		r.W.Mod("Net.RingRider").want("Ratchet")
+		r.W.UI.Show("home")
+		local took = until_(w, 90, function() return hears(r, a1) end)
+		ok(took ~= nil, "seed " .. seed .. ": the rider lists the layer-A driver (" .. tostring(took) .. " s)")
+		local direct = 0
+		for _, e in ipairs(w.addonLog) do
+			if e.at >= at and e.from == ANITA and e.chatType == "WHISPER" and e.target and e.target:find(TESTCHAR, 1, true)
+				and e.at <= at + (took or 0) then direct = direct + 1 end
+		end
+		eq(direct, 0, "seed " .. seed .. ": she was listed before she whispered the rider anything (from the bridge's answer)")
+		T.clean(w)
+	end
+end)

@@ -178,11 +178,13 @@ function Mod.lives(d, t)
 end
 
 -- Net.RingRider's order of whom to ask (a per-client shuffle): the sort key of a driver, smaller is asked sooner. A
--- long-running driver is weighted K.LONG_WEIGHT (the weighted shuffle's key 1 - u^(1/w)); never always first.
+-- long-running driver is weighted K.LONG_WEIGHT (the weighted shuffle's key 1 - (1 - u)^(1/w), which is u itself for
+-- weight 1: everybody else is ordered exactly as before); never always first.
 function W.AskWeightKey(key)
 	local d = key and (W.drivers[key] or W.hiddenDrivers[key]) or nil
-	local w = (type(d) == "table" and d.longRun) and K.LONG_WEIGHT or 1
-	return 1 - math.random() ^ (1 / w)
+	local u = math.random()
+	if not (type(d) == "table" and d.longRun) then return u end
+	return 1 - (1 - u) ^ (1 / K.LONG_WEIGHT)
 end
 
 function Mod.status()
