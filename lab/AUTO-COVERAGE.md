@@ -261,11 +261,11 @@ Four rows in AutoNet.lua test Wuber's network code, not a screen. They run in ev
 | Row | Step | What it proves in the real game |
 |---|---|---|
 | a_net_channel | NET-1 | The Wuber channel is joined, the game takes its channel sends, and whether anyone else was heard there. |
-| a_net_channel | NET-2 | A lost join is repaired quickly. The row tells Wuber twice that the game refused a channel send (the call the outbox makes for a real refusal). Wuber must leave the channel and be back in it within 10 seconds, with one repair counted and no failed join. |
+| a_net_channel | NET-2 | A refused channel is left alone. Read only: where the game has refused the channel on this login, Wuber has given it up (not listed, waiting before the next try); where it has not, a skip. |
 | a_net_bounce | NET-4 | A name that bounced ("No player named") is left alone for 5 minutes, then 30, then an hour; a Q, K, D or X for her is not queued; the line is kept out of chat; a sign that she is back ends the wait. |
 | a_net_burst | NET-5 | Eleven messages offered to the real outbox the wrong way round: two flight prices too many are refused and counted by kind; the other nine leave ride message first, then the question, the names, the flight prices, at the outbox's pace, and the game takes them all. |
 | a_net_counters | NET-3 | The outbox's counters are whole numbers, what was given up adds up by kind, and the outbox gave up at most a quarter of what it was offered on this login. Read only; it runs last so the rows above are in the numbers. |
-| all three | NET-6 | What one player cannot do, each a skip that starts "skipped: alone": a second client hearing this one after the repair, a real player who logs off and comes back, an answer to a second client leaving ahead of the burst. |
+| all three | NET-6 | What one player cannot do, each a skip that starts "skipped: alone": a second client hearing this one on the channel, a real player who logs off and comes back, an answer to a second client leaving ahead of the burst. |
 
 What leaves the client:
 
