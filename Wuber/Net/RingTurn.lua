@@ -2,7 +2,8 @@
 -- Purpose: Section C of the rider side of the rings build (2.6.5): ask in turn. A rider with the window open asks ONE open
 --   driver for her table every K.POLL seconds, a different one each time, and hears every open driver from it; the told rows
 --   under section C's rules. Moved out of Net.RingRider whole (no behaviour change); its constants stay in RingRider's K.
--- API: for Net.RingRider only: Mod.on, Mod.TT, Mod.min, Mod.old, Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire
+-- API: for Net.RingRider only: Mod.on, Mod.TT, Mod.min, Mod.old, Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire;
+--   for tests: Mod.pickHint
 -- Internals: TT (the state of the turns), updated, turnActive, openCandidates, pollPool, pickNext, pickHint, askTurn,
 --   askUnknown, askOldAgain, openBurst, failover, turnStep, applyTurnRow, turnHeard, turnAudit, expireTurn, shuffleRank
 -- Uses: Core.Base; at call time Net.RingRider (K, L, Mod.inner: its helpers), Net.Base (fb, NETK, now), Net.RingList (the
@@ -110,7 +111,7 @@ local function shuffleRank(key)
 	local r = TT.shuf[key]
 	if not r then
 		local s, h = tostring(base().myKey and base().myKey() or "") .. "|" .. tostring(key), 5381
-		for i = 1, #s do h = (h * 33 + s:byte(i)) % 2147483647 end
+		for i = 1, #s do h = (h * (h % 9973 + 33) + s:byte(i)) % 2147483647 end -- (the step depends on h: a real mix, not a shift)
 		r = h
 		TT.shuf[key] = r
 	end
@@ -192,6 +193,14 @@ end
 -- The next driver of a turn (nil: nobody to ask).
 -- Second value: when the turn may ask again, when the only one left is the driver asked last under K.SAME_GAP s ago.
 local function pickNext(t, except)
+	for key, meta in pairs(L.told) do
+		-- (spec B6 v2) a row a table called closed is asked herself at the next turn, whoever was asked last
+		local d = W.drivers[key]
+		if meta.goneAt and not meta.goneAsked and d and d.told and usable(key, t) then
+			meta.goneAsked = true
+			return { key = key, name = d.name, addr = d.addr or d.name, told = true }
+		end
+	end
 	local first, told = pollPool(t, except, false)
 	if #first + #told == 0 then first, told = pollPool(t, except, true) end
 	local la = except and TT.asked[except]
@@ -236,13 +245,16 @@ end
 -- The one name a question to target may carry: an open driver I heard myself lately whom her last table lacked.
 local function pickHint(target, t)
 	local said = TT.said[target] or {}
-	local pool = {}
+	local pool, wonly = {}, {}
 	for key, d in pairs(W.drivers) do
 		if key ~= target and not d.told and d.state ~= "paused" and d.heard and t - d.heard <= K.HINT_FRESH and not said[key]
 			and not W.IsHidden(key) and type(d.name) == "string" then
 			pool[#pool + 1] = d.name
+			-- (spec A4 v3) one I hold by whisper only: the asked driver hears channel drivers herself
+			if not d.chanAt or (d.whisperAt and d.whisperAt > d.chanAt) then wonly[#wonly + 1] = d.name end
 		end
 	end
+	if #wonly > 0 then pool = wonly end
 	if #pool == 0 then return nil end
 	table.sort(pool)
 	return pool[math.random(1, #pool)]
@@ -457,16 +469,18 @@ local function applyTurnRow(row, from, place, t, me)
 		return
 	end
 	if row.state == "g" then
+		if d and d.told and L.told[key] and L.told[key].goneAt then return end -- (spec B6 v2: already "closed"; goes at its 150 s, or hers)
 		if d and d.told then
 			local meta = L.told[key]
 			if meta then meta.vouchers[from] = nil end
 			if row.mark == 1 or not meta or next(meta.vouchers) == nil then dropTold(key, "g") end
 		elseif d and row.mark == 1 then
 			trust("goneSaid", from, key) -- (a voice, never a removal: a driver I heard myself stays)
-			if d.chanAt and d.chanAt > (d.whisperAt or -1) then
-				-- (spec B6 v2, A5: no ghosts) her latest own word reached me on a channel, where her X may have been lost: her row
-				-- becomes a told row now (shown, not bookable), asked herself at the next turn and gone K.ROW_LIFE s later unless
-				-- she speaks herself (Net.Beacons hands her own word to Net.RingRider.firstHand). A row she whispered stays.
+			if d.chanAt and not (d.whisperAt and t - d.whisperAt < K.ROW_LIFE) then
+				-- (spec B6 v3, A5: no ghosts) I hold her on a channel's word alone (no whisper of her own in the last K.ROW_LIFE s),
+				-- where her X may have been lost: her row becomes a told row now (shown, not bookable), asked herself at the next
+				-- turn and gone K.ROW_LIFE s later unless she speaks herself (Net.Beacons hands her word to RingRider.firstHand).
+				-- A channel only adds: a row she whispered lately stays as it is, whatever a channel said after.
 				d.told, d.toldBy, d.toldAt, d.toldAge = true, from, t, 0
 				L.told[key] = { vouchers = { [from] = t }, firsts = {}, tellers = {}, since = t, goneAt = t }
 				TT.st.demoted = (TT.st.demoted or 0) + 1
@@ -633,3 +647,4 @@ end
 -- What Net.RingRider calls.
 Mod.TT, Mod.min, Mod.old, Mod.candidates, Mod.active = TT, turnMin, oldDriver, openCandidates, turnActive
 Mod.step, Mod.heard, Mod.expire = turnStep, turnHeard, expireTurn
+Mod.pickHint = pickHint -- (tests: spec A4 v3)

@@ -1349,24 +1349,30 @@ test("spec A4 v2: 30 open drivers on one live channel and a rider who hears no c
 	w:advance(30)
 	local ver, me = d1.W.VERSION, dname(1)
 	w:addBot("Deck Asker", { spot = SPOT })
+	for i = 1, 30 do w:addBot("Dk" .. alpha(i) .. " Drv", { spot = SPOT }) end -- (real players: a whisper to one does not bounce)
 	local q = d1.W.Encode("Q", "0", "", "", "", "l", "", ver)
-	local seen, answers, after3, most = {}, 0, nil, 0
-	for i = 1, 10 do
+	local start = #w.addonLog
+	for _ = 1, 14 do
 		channelRows(d1, 30, now(d1), "Dk")
-		local mark = #w.addonLog
 		w:inject("Deck Asker", q, "WHISPER", d1)
-		w:advance(11)
-		local rows = lastZRows(w, d1, me, "Deck Asker", mark)
-		if rows then
+		w:advance(14) -- (past the 10 s gap, which starts when her table leaves)
+	end
+	-- every table she sent the asker, in order (one may leave late, in the next question's seconds)
+	local seen, answers, after3, most = {}, 0, nil, 0
+	for i = start + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if answers < 10 and e.from == me and e.target == "Deck Asker" and e.chatType == "WHISPER" and e.result == 0 and e.text:find("^Z~") then
+			local _, _, f = d1.W.Decode(e.text)
+			local m = d1.W.Mod("Net.RingList").parseZ(f)
 			answers = answers + 1
-			most = math.max(most, #rows)
-			for _, row2 in ipairs(rows) do
+			most = math.max(most, #m.rows)
+			for _, row2 in ipairs(m.rows) do
 				if row2.key ~= d1.W.Key(me) then seen[row2.key] = true end
 			end
-		end
-		if i == 3 then
-			after3 = 0
-			for _ in pairs(seen) do after3 = after3 + 1 end
+			if answers == 3 then
+				after3 = 0
+				for _ in pairs(seen) do after3 = after3 + 1 end
+			end
 		end
 	end
 	local n = 0
@@ -1417,9 +1423,9 @@ test("spec B12 v2: a table header carries her channel place; '3' reads as hears;
 	T.clean(w)
 end)
 
--- (spec B6 v2) a rider with Lig Teller (who answers every table question with her D and a table that calls cDriver closed) and
+-- (spec B6 v2/v3) a rider with Lig Teller (who answers every table question with her D and a table that calls cDriver closed) and
 -- cDriver held first-hand; viaChannel: cDriver's latest own word reached the rider on a channel
-local function closedScene(seed, viaChannel, cAnswers)
+local function closedScene(seed, viaChannel, cAnswers, whisperAgo)
 	local w = T.newWorld({ seed = seed })
 	local r = tRider(w, { "Lig Teller" })
 	w:addBot("Lig Teller", { spot = SPOT })
@@ -1431,12 +1437,13 @@ local function closedScene(seed, viaChannel, cAnswers)
 	w:advance(1)
 	local d = listed(r, "Cha Driver")
 	if viaChannel then
-		d.whisperAt = now(r) - 60
-		r.W.Mod("Net.Base").fb.answeredAt[d.key] = now(r) - 60
+		-- (v3: held on a channel's word alone = no whispered D of hers in the last 150 s; whisperAgo 30: one 30 s before)
+		d.whisperAt = now(r) - (whisperAgo or 200)
+		r.W.Mod("Net.Base").fb.answeredAt[d.key] = d.whisperAt
 		d.chanAt, d.via = now(r), "CHANNEL"
 	end
 	r.W.UI.Toggle(true)
-	local seen, askedC = #qsFrom(w, TESTCHAR), 0
+	local seen, askedC, toldSince = #qsFrom(w, TESTCHAR), 0, nil
 	local function serve(seconds, onEach)
 		for _ = 1, seconds do
 			w:advance(1)
@@ -1445,10 +1452,13 @@ local function closedScene(seed, viaChannel, cAnswers)
 				if qs[i].to == "Lig Teller" and qs[i].ask == "l" then
 					dFrom(w, r, "Lig Teller", ver)
 					zFrom(w, r, "Lig Teller", { row("Cha Driver", "g", 0, 0, 1) })
+					local cd = listed(r, "Cha Driver")
+					if cd and cd.told and not toldSince then toldSince = qs[i].at end
 				end
 				if qs[i].to == "Cha Driver" then
 					askedC = askedC + 1
-					if cAnswers then dFrom(w, r, "Cha Driver", ver) end
+					-- (she answers only a question sent after a table called her closed: the liar's word comes first)
+					if cAnswers and toldSince and qs[i].at > toldSince then dFrom(w, r, "Cha Driver", ver) end
 				end
 			end
 			seen = #qs
@@ -1494,6 +1504,37 @@ test("spec B6 v2 / A5: a table's 'closed' never touches a row the driver whisper
 		local d = listed(r, "Cha Driver")
 		ok(d and not d.told, "her whispered row stays hers")
 	end)
+	T.clean(w)
+end)
+
+test("spec A5 v3: a whispered D, her channel 'still here' 30 s later, then a liar's 'closed': she stays bookable", function()
+	local w, r, serve = closedScene(69, true, false, 30)
+	serve(60, function()
+		local d = listed(r, "Cha Driver")
+		ok(d and not d.told, "a channel only adds: her whispered row keeps its standing")
+	end)
+	T.clean(w)
+end)
+
+test("spec A4 v3: a table question's one name is a driver the rider holds by whisper only, when she has one", function()
+	local w = T.newWorld({ seed = 70 })
+	local r = tRider(w, {})
+	T.settle(w)
+	local t = now(r)
+	local keys = channelRows(r, 29, t)
+	local lone = r.W.Key("Lone Whisperer")
+	r.W.drivers[lone] = { key = lone, name = "Lone Whisperer", addr = "Lone Whisperer", state = "open", price = 6000, dest = SPOT, team = 3,
+		seats = 0, heard = t, whisperAt = t, via = "WHISPER", ver = r.W.VERSION, proto = r.W.PROTO }
+	local RTm = r.W.Mod("Net.RingTurn")
+	local inner = RTm.pickHint
+	ok(type(inner) == "function", "the hint picker is reachable")
+	local named = 0
+	for i = 1, 20 do
+		if inner(keys[(i % 29) + 1], t) == "Lone Whisperer" then named = named + 1 end
+	end
+	eq(named, 20, "every question to a channel driver names the driver she lacks")
+	r.W.drivers[lone] = nil
+	ok(inner(keys[1], t) ~= nil, "with nobody by whisper only, a channel driver as today")
 	T.clean(w)
 end)
 
