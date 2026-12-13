@@ -3032,4 +3032,9 @@ return {
 	{ id = "(long text) <Frame> @Bug.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(long text) <EditBox> @Bug.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Select all <Button> @Bug.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "curseforge.com/wow/addons/wuber <Frame> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "curseforge.com/wow/addons/wuber <EditBox> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Show a tip <Button> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Report a bug <Button> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Send feedback <Button> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
