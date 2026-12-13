@@ -447,6 +447,15 @@ end
 local function turnHeard(key, m)
 	local t, a = now(), TT.asked[key]
 	if not a or t - a.at > K.TURN_KEEP or (m.what ~= "f" and m.what ~= "c") then L.st.ignored = L.st.ignored + 1 return end
+	-- one question takes K.TABLES packed tables and K.ANSWER_ROWS rows of them (2.6.5 riders are ready for a driver of a later
+	-- version who sends more than one); any other form keeps K.TABLE_ROWS
+	local cap = K.TABLE_ROWS
+	if m.form == "Z" then
+		if (a.tables or 0) >= K.TABLES then L.st.ignored = L.st.ignored + 1 return end
+		a.tables, cap = (a.tables or 0) + 1, K.ANSWER_ROWS
+	end
+	a.part = (a.part or 0) + 1 -- (which message of this answer)
+	a.seen = a.seen or {}      -- driver key -> the message that first carried her row (at most cap entries)
 	if m.form == "M" and not L.old[key] then
 		-- a 2.6.4 driver (her list form): her rows are read this once; from now on the rounds ask her the old way
 		L.old[key] = true
@@ -464,11 +473,21 @@ local function turnHeard(key, m)
 	L.st.lists[m.what] = L.st.lists[m.what] + 1
 	local me, said = base().myKey(), TT.said[key]
 	for _, row in ipairs(m.rows) do
-		if a.rows >= K.TABLE_ROWS then TT.st.cut = TT.st.cut + 1 break end
-		a.rows = a.rows + 1
-		TT.st.rows = TT.st.rows + 1
-		if row.state ~= "g" and type(row.key) == "string" then said[row.key], TT.named[row.key] = true, t end
-		applyTurnRow(row, key, row.place ~= nil and row.place or m.place, t, me)
+		local rk = type(row.key) == "string" and row.key or nil
+		-- (a row an earlier table of this answer carried counts once; it is still merged: the newer word stands)
+		local again = rk ~= nil and a.seen[rk] ~= nil and a.seen[rk] ~= a.part
+		if not again and a.rows >= cap then
+			TT.st.cut = TT.st.cut + 1
+		else
+			if not again then
+				a.rows, TT.st.rows = a.rows + 1, TT.st.rows + 1
+				if rk then a.seen[rk] = a.part end
+			end
+			if row.state ~= "g" and rk then said[rk], TT.named[rk] = true, t end
+			applyTurnRow(row, key, row.place ~= nil and row.place or m.place, t, me)
+			local d = rk and row.state ~= "g" and row.state ~= "p" and W.drivers[rk]
+			if d and d.state ~= "paused" then W.NetHeard("table", rk) end
+		end
 	end
 	if K.SELF_AUDIT and a.rows > 0 and not L.selfAudited[key] then TT.audits[key] = true end
 	if L.changed then

@@ -223,6 +223,8 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	end
 	W.hiddenDrivers[key] = nil
 	W.drivers[key] = d
+	-- (/wuber netreport: an open driver heard herself, by whisper or on a channel)
+	if d.state ~= "paused" then W.NetHeard(d.via == "WHISPER" and "whisper" or d.via == "CHANNEL" and "channel" or "", key) end
 	if W.FindLog then W.FindLog.Heard(key, d.via == "WHISPER" and "whisper" or "channel") end
 	W.DriversChanged()
 	if Mod.noteOnline then Mod.noteOnline(d, was) end

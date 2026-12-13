@@ -165,6 +165,31 @@ test("ui.netreport: the session counts what is sent and received, by kind", func
 	T.clean(w)
 end)
 
+test("ui.netreport: drivers heard in the last hour by route, and the most listed at once; numbers only", function()
+	local w, r = session()
+	local W = r.W
+	local counts = W.NetHeardCounts()
+	eq(counts.all, 2, "the two drivers of the session")
+	ok(counts.whisper + counts.channel + counts.table >= 2, "by some route")
+	ok(W.net.most == 2, "both listed together: " .. tostring(W.net.most))
+	W.net.drivers = { whisper = {}, table = {}, channel = {} }
+	W.NetHeard("whisper", "a") W.NetHeard("table", "a") W.NetHeard("table", "b") W.NetHeard("channel", "c")
+	W.NetHeard("nowhere", "d")
+	counts = W.NetHeardCounts()
+	eq(counts.all, 3, "three different drivers")
+	eq(counts.whisper, 1) eq(counts.table, 2) eq(counts.channel, 1)
+	W.net.most = 7
+	W.drivers = {}
+	local text = W.UI.Bug.NetReport()
+	ok(has(text, "drivers heard (last hour): all=3 whisper=1 table=2 channel=1"), text)
+	ok(has(text, "most at once: 7"), "the peak stays when the list empties: " .. text)
+	local t = reader.parse(text)
+	eq(t.heard.all, 3) eq(t.most, 7)
+	w.time = w.time + 3601
+	eq(W.NetHeardCounts().all, 0, "an hour later none count")
+	T.clean(w)
+end)
+
 test("ui.netreport: nothing yet says so; a full report fits one Discord message", function()
 	local w, r = session()
 	local W = r.W
