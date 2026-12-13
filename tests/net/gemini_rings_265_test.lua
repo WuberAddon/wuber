@@ -65,14 +65,15 @@ end
 -- 2. /reload after the update: the old file list
 ---------------------------------------------------------------------------
 
-local NEW_265 = { ["Net/Channels.lua"] = true, ["Net/HelperChannels.lua"] = true, ["Net/RingTurn.lua"] = true, ["Net/Slots.lua"] = true }
+local NEW_265 = { ["Net/Channels.lua"] = true, ["Net/HelperChannels.lua"] = true, ["Net/RingTurn.lua"] = true, ["Net/Slots.lua"] = true,
+	["Net/ChannelSlots.lua"] = true, ["Net/ChannelScale.lua"] = true }
 local function oldFileList(addon, file, text)
 	text = R.onAll(addon, file, text)
 	if addon == "Wuber" and NEW_265[(file:gsub("\\", "/"))] then return "" end
 	return text
 end
 
-test("gemini 2: a player who updates to 2.6.5 and only types /reload (the four new files not loaded) gets no Lua error, still finds a driver, and is asked to restart", function()
+test("gemini 2: a player who updates to 2.6.5 and only types /reload (the new files not loaded) gets no Lua error, still finds a driver, and is asked to restart", function()
 	local w = T.newWorld({ seed = 41 })
 	local co = { rewrite = oldFileList, packed = true, turn = true, codes = true }
 	local d = R.driver(w, ANITA, co)

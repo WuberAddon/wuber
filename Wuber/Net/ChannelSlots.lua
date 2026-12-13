@@ -1,0 +1,856 @@
+-- Module: Net.ChannelSlots
+-- Purpose: The channel slots of 2.6.5 (the network spec v4 of 13 Dec 2026, part B, on top of Net.Channels' name walk).
+--   Whispers are the network; one small hidden channel per world sits on top, where only open drivers speak.
+--   B1: only those who use it now are in it. An open driver holds LIVE and NEXT from the start of her shift until
+--   K.AFTER s after she closes; a rider holds her name(s) while her Wuber window is open and K.AFTER s after it closes.
+--   Nobody else is in any Wuber name; nothing is joined at login. At most one join of ours every K.JOIN_GAP s; every
+--   name hidden, nothing printed. Leftovers (v3): for as long as Wuber is not in use, every look (K.TICK s) leaves any walk
+--   name found joined (the game brings a crashed session's channels back seconds after the first screen).
+--   B2 v4: a driver two slots (LIVE and NEXT, Net.Channels.nextAfter(LIVE): never a name it has skipped or written dead),
+--   never a third: while Net.Channels holds a name for its control, a look down or a test (Mod.holds), that name takes
+--   NEXT's slot and NEXT is left. A rider one (a second only as B13's bridge). Free slots only, COUNTED: never past
+--   Net.Channels' limit (18, or N - 2 once the game's own line was seen) joined in all. A channel that is not ours is never
+--   left.
+--   B3: only open drivers send on a channel, and only D and X (W.SendChannel asks Mod.maySend); an X whose echo does not
+--   come back within K.X_ECHO s goes once more K.X_AGAIN s after the first. Riders never send there.
+--   B8 (with Net.Channels, which owns the test, the control and the look down): a driver's join that did not take, with room
+--   in her counted list and no limit line, is a dead sign at once (Net.Channels.sign "nojoin").
+--   B9 v3: there is no saved place. A driver's LIVE is Net.Channels' lowest usable name; the last name on which her OWN
+--   message came back is written (live / liveAt, server time) only as a note for the Helper and the netreport.
+--   B10: every open driver listens on LIVE and NEXT, so a driver who moves is heard by every driver: no split.
+--   B11 v3: another driver's word only counts as a voice: from a driver this client lists first-hand as open now, one a
+--   driver, her latest (gone with her X, a bounce or her row). v4: voices tell riders where to listen (B13), nothing else:
+--   no driver moves, tests or runs a control on any voice.
+--   B12 v3: W.ChannelPlaceFlag() for a table's first header field: the place she speaks on whenever her own message came
+--   back there in the last 10 minutes (Net.Channels.aliveFor; on WuberNet "1", today's byte); "0" with no channel, paused
+--   or resting in an outage.
+--   B13 v4: riders never test or walk. A rider holds the place most voices name (v4: a tie goes to the place of the freshest
+--   voice). v4, a silent name: when the name she is in has delivered no message at all for K.SILENT s (since its last
+--   message, or since she was in it) and K.SILENT_VOICES or more voices name it, the voices naming it that are older than
+--   its last message are set aside until those drivers speak again (Mod.noteNamed), or until the name she went to has
+--   given her nothing at all for K.ASIDE_LAPSE s either (then they count again). The bridge: the next
+--   place too only when K.VOICES_MIN or more voices, and at least K.BRIDGE_SHARE of all, name it; at most K.BRIDGE_MAX s,
+--   and not again until the most-named place changes. No voice: the name she last heard a driver on (saved apart,
+--   heardLive), else the Helper's live name (W.HelperChannelHint), else nothing until a D or a table names one. A join of
+--   hers that does not take is tried once more after K.RETRY_SOON s, then not for K.RETRY_LATER s; nothing counts within
+--   K.LOAD_QUIET s of a loading screen. v4: a join that met a lock (Net.Channels was told of a password, a ban or a kick
+--   on that name within K.LOCK_LOOK s) waits Net.Channels.lockWait (the ladder: 30 min, 2 h, 8 h); the password dialog
+--   itself is Net.Channels' (passwordAsked). A name of ours it no longer holds is left again at most once in its skip time
+--   (Net.Channels.mayLeaveAgain: a kicked or banned name stays listed, in game 13 Dec 2026). Her names are never ones Net.Channels holds unusable (Mod.usable).
+--   Saved per world (WuberDB.chanCycle.worlds[world], beside Net.Channels' dead names; the Helper reads it after logout):
+--   live / liveAt (a driver's note) and heardLive / heardAt (a rider's), server times.
+--   The channel log for the test addon (W.ChannelLogOn, set by it only; nil for players): the last K.LOG_MAX events.
+-- API: W.CHANNEL_SLOTS_ON (the switch, on), W.ChannelSlots (diagnostics), W.ChannelWalkLine (netreport), W.ChannelLog,
+--   W.ChannelLogText, W.channelLog, W.ChannelPlaceFlag
+-- Internals: K (the constants), Mod.on, Mod.inUse, Mod.role, Mod.tester, Mod.liveFrom, Mod.placeOf, Mod.noteNamed,
+--   Mod.named, Mod.plan, Mod.tick, Mod.heard, Mod.echo, Mod.sent, Mod.maySend, Mod.blockJoin,
+--   Mod.signGate, Mod.listed, Mod.provenLive, Mod.place, Mod.lastChan, Mod.leftAt, Mod.leftovers, Mod.drop,
+--   Mod.status, Mod.reset (tests)
+-- Uses: Core.Base, Net.Base, Net.Channels; at call time Net.Beacons (beaconFor), Net.ChannelScale (noteHeard),
+--   Net.HelperChannels (W.HelperChannelHint, when in the build)
+-- Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, signGate), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug
+--   (W.ChannelLogText, W.ChannelWalkLine), the rider's ring list (W.ChannelPlaceFlag, noteNamed from a table header)
+-- Events: login (a 5 s clock), PLAYER_ENTERING_WORLD (leftovers, the loading-screen quiet)
+-- Standalone: no
+-- Test: tests/net/channel_slots_265_test.lua
+-- From: new (2.6.5 channel power)
+--
+local _, W = ...
+local Mod = W.Module("Net.ChannelSlots", { "Core.Base", "Net.Base", "Net.Channels" })
+
+if W.CHANNEL_SLOTS_ON == nil then W.CHANNEL_SLOTS_ON = true end
+
+local K = {
+	STANDBY = 1,        -- names an open driver holds after LIVE (NEXT)
+	TICK = 5,           -- s between two looks at the plan
+	JOIN_GAP = 4,       -- s between two joins of ours
+	JOIN_LOOK = 4,      -- s after a join before it is judged (the game takes up to half a second)
+	AFTER = 120,        -- s a driver (after her close) or a rider (after her window closed) stays in her names
+	VOICES_MIN = 2,     -- voices naming the next place for a rider's bridge
+	BRIDGE_SHARE = 0.2, -- ... and for the bridge at least this share of all voices
+	BRIDGE_MAX = 180,   -- s a rider holds the bridge's second name at most (once per pair of places ...)
+	BRIDGE_FORGET = 1800, -- ... in this many seconds: drivers split between two names flip the most-named, and each flip
+	                    -- must not give her a fresh bridge
+	PLACE_MAX = 400,    -- places of the walk a voice may name (and looked at when a name's place is wanted)
+	RETRY_SOON = 60,    -- s: a rider's join that did not take is tried once more after this ...
+	RETRY_LATER = 600,  -- ... and after a second failure not for this long
+	LOAD_QUIET = 30,    -- s after a loading screen in which a rider's failed join counts for nothing
+	LOCK_LOOK = 30,     -- s: a lock Net.Channels was told of this recently makes a rider's failed join wait the ladder
+	SILENT = 90,        -- s with no message at all on the name a rider is in ...
+	SILENT_VOICES = 10, -- ... while this many voices name it: the voices older than its last message are set aside
+	ASIDE_LAPSE = 45,   -- s: the name she went to after that gave her nothing at all this long: the set-aside voices count again
+	X_ECHO = 10,        -- s her X has to come back in ...
+	X_AGAIN = 20,       -- ... else it goes once more this long after the first
+	LOG_MAX = 500,      -- lines of the test addon's channel log
+}
+Mod.K = K
+
+local BaseMod = W.Mod("Net.Base")
+local now = BaseMod.now
+local function chan() return W.Mod("Net.Channels") end
+
+local function lower(s)
+	if type(s) ~= "string" then return nil end
+	return (s:lower():gsub("^%d+%.%s*", ""))
+end
+
+-- The server's time (v3: saved times are the server's; the PC clock only where the client lacks GetServerTime).
+local function clock()
+	local fn = rawget(_G, "GetServerTime")
+	if type(fn) ~= "function" then fn = rawget(_G, "time") end
+	if type(fn) ~= "function" then return 0 end
+	local ok, t = pcall(fn)
+	return ok and tonumber(t) or 0
+end
+
+---------------------------------------------------------------------------
+-- The channel log (the test addon's only; nothing is kept unless it set W.ChannelLogOn)
+---------------------------------------------------------------------------
+function W.ChannelLog(kind, text)
+	if W.ChannelLogOn ~= true then return end
+	local log = W.channelLog
+	if type(log) ~= "table" then log = {}; W.channelLog = log end
+	log[#log + 1] = string.format("%.1f %s %s", tonumber(now()) or 0, tostring(kind), text ~= nil and tostring(text) or "")
+	while #log > K.LOG_MAX do table.remove(log, 1) end
+end
+
+-- The log as text for /wuber netreport (nil when it is off or empty).
+function W.ChannelLogText()
+	local log = W.channelLog
+	if W.ChannelLogOn ~= true or type(log) ~= "table" or #log == 0 then return nil end
+	return "channel log (" .. #log .. "):\n" .. table.concat(log, "\n")
+end
+local say = W.ChannelLog
+
+---------------------------------------------------------------------------
+-- State
+---------------------------------------------------------------------------
+
+local function freshStats()
+	return { joins = 0, leaves = 0, failed = 0, held = 0, moves = 0, nextHeard = 0, retries = 0, bridges = 0, xAgain = 0,
+		leftovers = 0, asides = 0, lockWaits = 0, signs = {} }
+end
+
+local S = {
+	driveAt = nil,     -- the last look at which this client was an open driver (B1: she stays K.AFTER s after her close)
+	uiAt = nil,        -- the last look at which her Wuber window was open (B1: a rider stays K.AFTER s after)
+	drove = false,     -- this client was an open driver this session (her X may still go)
+	pending = {},      -- [lower name] = when our join of it went
+	leaving = {},      -- [lower name] = true while we leave it
+	retry = {},        -- [lower name] = { fails, nextAt }: a rider's join that did not take
+	named = {},        -- [driver key] = { i = place, at = now() }: the place each driver named (her latest)
+	bridges = {},      -- [best .. "+" .. best + 1] = when a rider's bridge over that pair began (B13 v3; K.BRIDGE_FORGET)
+	msgAt = {},        -- [lower name] = now(): the last message heard on that name (any kind; B13 v4, the silent name)
+	inSince = {},      -- [lower name] = now(): since when that name is in her list (the look that first saw it)
+	aside = {},        -- [driver key] = true: her voice is set aside by the silent-name rule until she speaks again
+	lockSeen = {},     -- [lower name] = now(): a lock told on that name already counted for a rider's wait
+	asideName = nil,   -- the silent name whose voices were set aside
+	leftAt = {},       -- [lower name] = now(): when we left it (a channel row's life after that, Net.ChannelScale)
+	lastJoin = -1e9,
+	lastLive = nil,    -- the name she spoke on at the last look (a change is a move)
+	liveSince = -1e9,  -- since when she speaks on lastLive
+	loadAt = -1e9,     -- the last loading screen
+	sentAt = nil,      -- our last channel send the game took (for the echo time)
+	echoAt = -1e9,     -- our last own message heard back on a channel
+	x = nil,           -- { at, again }: her last channel X, for B3's second X
+	lastChan = nil,    -- the channel of the message Net.Inbox is reading now
+	places = {},       -- [faction .. lower name] = place (cache)
+	stats = freshStats(),
+}
+
+---------------------------------------------------------------------------
+-- Who and what
+---------------------------------------------------------------------------
+
+-- Whether the slots are on (both switches; Net.Channels' pause is asked separately).
+function Mod.on()
+	return W.CHANNEL_SLOTS_ON == true and W.CHANNEL_CYCLE_ON == true
+end
+
+local function driving()
+	local B = W.Mod("Net.Beacons")
+	local on = B.beaconFor ~= nil and B.beaconFor(nil) ~= nil
+	if on then S.drove = true end
+	return on
+end
+
+-- Drivers test and walk; riders hold what their drivers name (B13).
+function Mod.tester()
+	return driving()
+end
+
+local function uiShown()
+	local UI = W.UI
+	if type(UI) ~= "table" or type(UI.IsShown) ~= "function" then return false end
+	local ok, shown = pcall(UI.IsShown)
+	return ok and shown == true
+end
+
+-- B1: "driver" (an open driver, or one who closed less than K.AFTER s ago), "rider" (her window is open, or closed less
+-- than K.AFTER s ago), or nil (not in use: no Wuber name is held).
+function Mod.role()
+	local t = now()
+	if driving() then S.driveAt = t end
+	if uiShown() then S.uiAt = t end
+	if S.driveAt and t - S.driveAt <= K.AFTER then return "driver" end
+	if S.uiAt and t - S.uiAt <= K.AFTER then return "rider" end
+	return nil
+end
+
+function Mod.inUse()
+	return Mod.role() ~= nil
+end
+
+local function myKey()
+	if W.myKey and W.myKey ~= "?" then return W.myKey end
+	return type(W.Key) == "function" and type(W.UnitName) == "function" and W.Key(W.UnitName("player")) or nil
+end
+
+local function worldState()
+	local C = chan()
+	local s = C.state and C.state() or nil
+	if type(s) ~= "table" then return { dead = {} } end
+	if type(s.dead) ~= "table" then s.dead = {} end
+	return s
+end
+
+-- The place of one of our names in this client's walk (1 = WuberNet), or nil.
+function Mod.placeOf(name)
+	local l = lower(name)
+	if not l then return nil end
+	local C = chan()
+	if not (C.Name and C.isName and C.isName(l)) then return nil end
+	local f = type(W.Faction) == "function" and tostring(W.Faction() or "") or ""
+	local ck = f .. "|" .. l
+	if S.places[ck] then return S.places[ck] end
+	for i = 1, K.PLACE_MAX do
+		local n = C.Name(i)
+		if n and n:lower() == l then
+			S.places[ck] = i
+			return i
+		end
+	end
+	return nil
+end
+
+-- Whether channels are off for this client now: paused (B14) or resting in an outage (B8).
+local function silenced()
+	local C = chan()
+	return (C.off and C.off()) or (C.resting and C.resting()) or false
+end
+
+-- The place of W.CHANNEL while this client is in it, not paused and not resting (D field 27, B12), else nil.
+function Mod.place()
+	if not Mod.on() or not (W.OnNetwork and W.OnNetwork()) or silenced() then return nil end
+	return Mod.placeOf(W.CHANNEL)
+end
+
+-- A voice named a place (a driver's D field 27, her table's header, her D heard on a name). Not herself; whole places of
+-- the walk only (1 to K.PLACE_MAX); one voice a driver, her latest. It counts only while she is a voice (Mod.named).
+function Mod.noteNamed(key, i)
+	i = tonumber(i)
+	if not Mod.on() or type(key) ~= "string" or key == myKey() or not i or i < 1 or i > K.PLACE_MAX or i ~= math.floor(i) then
+		return
+	end
+	local was = S.named[key]
+	S.named[key] = { i = i, at = now() }
+	S.aside[key] = nil -- (she spoke again: B13 v4's silent-name rule no longer sets her aside)
+	if not was or was.i ~= i then say("named", i) end
+end
+
+-- B11 v3: a voice is a driver this client lists first-hand (not told) as open now. Her X, a bounce of a whisper to her or
+-- her row's end take the row (or its open state) away, and with it the voice: one player's alts that logged off, or a
+-- liar nobody lists, name nothing.
+local function isVoice(key)
+	local d = type(W.drivers) == "table" and W.drivers[key] or nil
+	return type(d) == "table" and not d.told and d.state == "open"
+end
+
+-- The places named by voices now: { [place] = voices }, all the voices, and { [place] = the newest voice's time }. A name
+-- that is no longer a voice is forgotten (her next D or table names her place again); a voice set aside by the silent-name
+-- rule (B13 v4) is not counted until she speaks again.
+function Mod.named()
+	local counts, total, fresh = {}, 0, {}
+	for key, e in pairs(S.named) do
+		if not isVoice(key) then
+			S.named[key], S.aside[key] = nil, nil
+		elseif not S.aside[key] then
+			counts[e.i] = (counts[e.i] or 0) + 1
+			total = total + 1
+			if not fresh[e.i] or e.at > fresh[e.i] then fresh[e.i] = e.at end
+		end
+	end
+	return counts, total, fresh
+end
+
+-- The most-named place (B13 v4: a tie goes to the place of the freshest voice; still even: the lower) and its voices, or nil.
+local function mostNamed(counts, fresh)
+	local best, bn
+	fresh = fresh or {}
+	for i, n in pairs(counts) do
+		local better = not best or n > bn
+		if not better and n == bn then
+			local fi, fb = fresh[i] or -1e9, fresh[best] or -1e9
+			better = fi > fb or (fi == fb and i < best)
+		end
+		if better then best, bn = i, n end
+	end
+	return best, bn
+end
+
+-- B13 v4, a silent name: the name a rider is in has delivered no message at all for K.SILENT s (since its last message, or
+-- since she was in it) while K.SILENT_VOICES or more voices name it: the voices naming it that are older than its last
+-- message (or than her being in it) are set aside until those drivers speak again (Mod.noteNamed). Returns how many.
+local function silentName()
+	local l = lower(W.CHANNEL)
+	local place = l and Mod.placeOf(l)
+	local since = l and S.inSince[l]
+	if not place or not since then return 0 end
+	local last = math.max(S.msgAt[l] or -1e9, since)
+	if now() - last < K.SILENT then return 0 end
+	local counts = Mod.named()
+	if (counts[place] or 0) < K.SILENT_VOICES then return 0 end
+	local ref = S.msgAt[l] or since
+	local n = 0
+	for key, e in pairs(S.named) do
+		if e.i == place and e.at < ref and not S.aside[key] then
+			S.aside[key] = true
+			n = n + 1
+		end
+	end
+	if n > 0 then
+		S.asideName = l
+		S.stats.asides = S.stats.asides + n
+		say("silent", place .. " " .. n)
+	end
+	return n
+end
+
+-- The other half of the silent-name rule: once she is on another name, and that name too has given her nothing at all
+-- for K.ASIDE_LAPSE s since she was in it, the move found no life either (two liars naming a quiet name, say): the
+-- voices set aside count again, so a rider is never kept off her honest drivers' name for long.
+local function asideLapse()
+	local was = S.asideName
+	local l = lower(W.CHANNEL)
+	if not was or not l or l == was or not S.inSince[l] then return end
+	local last = math.max(S.msgAt[l] or -1e9, S.inSince[l])
+	if now() - last < K.ASIDE_LAPSE then return end
+	S.aside, S.asideName = {}, nil
+	say("aside_lapse", l)
+end
+Mod.silentName = silentName -- (tests)
+
+-- A rider's places (B13 v4): the most named (a tie: the freshest voice's place); the next one too as the bridge (K.VOICES_MIN voices and
+-- K.BRIDGE_SHARE of all, K.BRIDGE_MAX s at most, once per pair of places in K.BRIDGE_FORGET s). No voice: her saved name, else the Helper's.
+local function riderPlaces()
+	local counts, total, fresh = Mod.named()
+	local best = mostNamed(counts, fresh)
+	if best then
+		local up = counts[best + 1] or 0
+		if up >= K.VOICES_MIN and up >= total * K.BRIDGE_SHARE then
+			local pair, t = best .. "+" .. (best + 1), now()
+			local at = S.bridges[pair]
+			if not at or t - at > K.BRIDGE_FORGET then
+				at = t
+				S.bridges[pair] = at
+				S.stats.bridges = S.stats.bridges + 1
+				say("bridge", pair)
+			end
+			if t - at <= K.BRIDGE_MAX then return best, best + 1 end
+		end
+		return best, nil
+	end
+	local saved = Mod.placeOf(worldState().heardLive)
+	if saved then return saved, nil end
+	if type(W.HelperChannelHint) == "function" then -- (the Helper's live name: a stand-in, never a voice)
+		local C = chan()
+		local ok, name = pcall(W.HelperChannelHint, C.world and C.world() or nil)
+		local i = ok and Mod.placeOf(name) or nil
+		if i then return i, nil end
+	end
+	return nil
+end
+
+-- Net.Channels.current starts its walk here: a rider at the place her drivers name (B13). A driver's walk is
+-- Net.Channels' alone (B9 v3: no saved place): 1.
+function Mod.liveFrom()
+	if not Mod.on() or Mod.role() == "driver" then return 1 end
+	return (riderPlaces()) or 1
+end
+
+---------------------------------------------------------------------------
+-- The plan
+---------------------------------------------------------------------------
+
+-- The game's channel list: { [lower name] = index }, how many channels are listed (greyed refused ones too: they hold a
+-- slot until logout), and how many of them are ours.
+function Mod.listed()
+	local out, total, ours = {}, 0, 0
+	if type(GetChannelList) ~= "function" then return out, 0, 0 end
+	local res = { pcall(GetChannelList) }
+	if not res[1] then return out, 0, 0 end
+	local C = chan()
+	for i = 2, table.maxn(res), 3 do
+		local name = lower(res[i + 1])
+		if name then
+			out[name] = tonumber(res[i]) or 0
+			total = total + 1
+			if C.isName and C.isName(name) then ours = ours + 1 end
+		end
+	end
+	return out, total, ours
+end
+
+-- What this client should hold in its world now: { { role, name }, ... }, cut to the free slots; and the slots Wuber may
+-- hold in all (Net.Channels' limit minus the channels that are not ours). Not in use, paused or off: nothing.
+function Mod.plan()
+	local C, out = chan(), {}
+	local role = Mod.on() and Mod.role() or nil
+	if not role or not C.current or (C.off and C.off()) then return out, 0 end
+	local s = worldState()
+	if role == "driver" then
+		local live = C.current()
+		if not live then return out, 0 end
+		out[1] = { role = "live", name = live }
+		-- B2 v4: NEXT is Net.Channels' next usable name after LIVE (never one it skipped or wrote dead), and only while it
+		-- holds no name of its own (the control, the look down, a test in place): that name takes NEXT's slot.
+		local held = false
+		if C.holds then
+			local ok, names = pcall(C.holds)
+			held = ok and type(names) == "table" and #names > 0
+		end
+		-- (the name she speaks on while it is not LIVE, the control's, is in NEXT's slot too: kept, and nothing beside it)
+		local here = lower(W.CHANNEL)
+		if not held and here and here ~= live:lower() and C.isName and C.isName(here) then
+			out[2] = { role = "next", name = W.CHANNEL }
+		else
+			local nx = (not held and C.nextAfter) and C.nextAfter(live) or nil
+			if nx and nx:lower() ~= live:lower() and K.STANDBY > 0 then out[2] = { role = "next", name = nx } end
+		end
+	else
+		local a, b = riderPlaces()
+		if not a then return out, 0 end
+		for _, p in ipairs({ { "live", a }, { "next", b } }) do
+			local name = p[2] and C.Name(p[2]) or nil
+			-- (never a name Net.Channels holds unusable for her: dead, or skipped)
+			local use = name and ((C.usable and C.usable(name)) or (not C.usable and not s.dead[name:lower()]))
+			if use then out[#out + 1] = { role = p[1], name = name } end
+		end
+	end
+	local _, total, ours = Mod.listed()
+	local spare = (C.limit and C.limit()) or (C.CHK and C.CHK.LIMIT_SPARE) or 18 -- (N - 2 once the game's limit line was seen)
+	local room = spare - (total - ours)
+	while #out > math.max(0, room) do table.remove(out) end
+	return out, room
+end
+
+-- A rider's join that did not take waits (K.RETRY_SOON, then K.RETRY_LATER): whether the name may be joined now.
+local function retryOk(l)
+	local r = l and S.retry[l]
+	return not r or now() >= r.nextAt
+end
+
+-- Net.Base W.CheckChannel: no join of W.CHANNEL when Wuber is not in use, when there is no free slot for it, or (a rider)
+-- while her failed join of it waits.
+function Mod.blockJoin()
+	if not Mod.on() then return false end
+	if not Mod.inUse() then return true end
+	local plan = Mod.plan()
+	if #plan == 0 then return true end
+	return not retryOk(lower(W.CHANNEL))
+end
+
+-- A rider's join that did not take (B13 v2): once more after K.RETRY_SOON s, then not for K.RETRY_LATER s. Nothing within
+-- K.LOAD_QUIET s of a loading screen. v4: when Net.Channels was told of a lock on that name (a password asked or refused,
+-- a ban, a kick) in the last K.LOCK_LOOK s, and that lock was not counted yet, the wait is Net.Channels.lockWait
+-- (the ladder: 30 min, 2 h, 8 h; it counts, so it is asked once per lock told).
+local function lockedJoin(l)
+	local C = chan()
+	if not (C.lockedSince and C.lockWait) then return nil end
+	local from = math.max(now() - K.LOCK_LOOK, (S.lockSeen[l] or -1e9) + 0.001)
+	if not C.lockedSince(l, from) then return nil end
+	S.lockSeen[l] = now()
+	S.stats.lockWaits = S.stats.lockWaits + 1
+	return C.lockWait(l)
+end
+
+local function riderFailed(l)
+	if not l then return end
+	if now() - S.loadAt < K.LOAD_QUIET then return end
+	local r = S.retry[l] or { fails = 0, nextAt = 0 }
+	r.fails = r.fails + 1
+	local lockWait = lockedJoin(l)
+	r.nextAt = now() + (lockWait or ((r.fails % 2 == 1) and K.RETRY_SOON or K.RETRY_LATER))
+	S.retry[l] = r
+	S.stats.retries = S.stats.retries + 1
+	say("rider_retry", l .. " " .. (r.nextAt - now()))
+end
+
+-- Net.Channels.sign, first: false = no sign (riders never test: B13; her failed join waits, riderFailed). Counts the
+-- signs by kind for the netreport.
+function Mod.signGate(name, why)
+	if not Mod.on() then return true end
+	local k = tostring(why)
+	S.stats.signs[k] = (S.stats.signs[k] or 0) + 1
+	if Mod.tester() then return true end
+	if why == "nojoin" or why == "refused" then -- (a rider sends nothing: "refused" is her join's own notice)
+		local l = lower(name)
+		riderFailed(l)
+		W.After(1, function() Mod.drop(l) end) -- (a refused join stays listed but deaf: out, to be joined again)
+	end
+	return false
+end
+
+---------------------------------------------------------------------------
+-- Joining, leaving, hiding
+---------------------------------------------------------------------------
+
+local function hide(name)
+	local n = tonumber(NUM_CHAT_WINDOWS) or 10
+	for i = 1, n do
+		local f = _G["ChatFrame" .. i]
+		if f then
+			if type(ChatFrame_RemoveChannel) == "function" then
+				pcall(ChatFrame_RemoveChannel, f, name)
+			elseif type(ChatFrameUtil) == "table" and type(ChatFrameUtil.RemoveChannel) == "function" then
+				pcall(ChatFrameUtil.RemoveChannel, f, name)
+			end
+		end
+	end
+end
+
+local function indexOf(name)
+	if type(GetChannelName) ~= "function" then return nil end
+	local ok, id = pcall(GetChannelName, name)
+	id = ok and tonumber(id) or nil
+	return (id and id > 0) and id or nil
+end
+
+local function leave(name, after)
+	local l = lower(name)
+	if not l or S.leaving[l] or type(LeaveChannelByName) ~= "function" then return end
+	S.leaving[l] = true
+	local function go()
+		if type(W.InCombat) == "function" and W.InCombat() then
+			W.After(5, go)
+			return
+		end
+		pcall(LeaveChannelByName, name)
+		S.leaving[l] = nil
+		S.leftAt[l] = now()
+		local C = chan()
+		if C.leaveSent then C.leaveSent(l) end
+		S.stats.leaves = S.stats.leaves + 1
+		say("leave", l)
+		if after then after() end
+	end
+	go()
+end
+
+-- When this client last left one of our names (nil: not since login). Net.ChannelScale: a row's life after leaving.
+function Mod.leftAt(name)
+	local l = lower(name)
+	return l and S.leftAt[l] or nil
+end
+
+local function join(name)
+	local l = name:lower()
+	local fn = (type(JoinTemporaryChannel) == "function" and JoinTemporaryChannel)
+		or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
+	if not fn then return end
+	S.pending[l], S.lastJoin = now(), now()
+	local C0 = chan()
+	if C0.forgetLeave then C0.forgetLeave(l) end
+	pcall(fn, name)
+	say("join", l)
+	W.After(K.JOIN_LOOK, function()
+		S.pending[l] = nil
+		local id = indexOf(name)
+		if id then
+			S.stats.joins = S.stats.joins + 1
+			S.retry[l] = nil
+			hide(name)
+			say("joined", l .. " " .. id)
+			return
+		end
+		S.stats.failed = S.stats.failed + 1
+		say("join_failed", l)
+		local C = chan()
+		if not Mod.tester() then
+			riderFailed(l)
+			return
+		end
+		-- B8 v3: a driver's failed join with room in her COUNTED list and no limit line from the game just now is a dead
+		-- sign at once (Net.Channels.joinFailed counts the room); nothing is read from other joins
+		if C.joinFailed then C.joinFailed(name)
+		elseif not (C.atLimit and C.atLimit()) and C.sign then C.sign(name, "nojoin") end
+	end)
+end
+
+-- Every walk name listed while Wuber is not in use is left (B1: after the K.AFTER s, and the leftovers of a crash or an
+-- older version at the first screen). Returns how many were left.
+function Mod.leftovers()
+	if not Mod.on() or Mod.inUse() then return 0 end
+	local C, n = chan(), 0
+	for l in pairs((Mod.listed())) do
+		if C.isName and C.isName(l) and not S.pending[l] and not S.leaving[l]
+			and not (C.mayLeaveAgain and not C.mayLeaveAgain(l)) then -- (a name the game keeps after a kick: not hammered)
+			leave(l, function() W.After(1, function() W.CheckChannel(false) end) end)
+			n = n + 1
+		end
+	end
+	if n > 0 then
+		S.stats.leftovers = S.stats.leftovers + n
+		say("leftovers", n)
+	end
+	return n
+end
+
+-- One look: leave our names the plan does not hold, join the first one it holds that is missing (W.CHANNEL is Net.Base's).
+-- A rider's refused name: left (if still listed), W.CheckChannel then joins it again once its retry wait allows.
+function Mod.drop(l)
+	if not l or not (Mod.listed())[l] or S.leaving[l] then return end
+	leave(l, function() W.After(1, function() W.CheckChannel(false) end) end)
+end
+
+function Mod.tick()
+	if not Mod.on() then return end
+	local C = chan()
+	if C.off and C.off() then return end -- (Net.Channels' sync leaves every name of ours)
+	if not W.loggedIn or (BaseMod.joinReady and not BaseMod.joinReady()) then return end
+	if not Mod.inUse() then
+		Mod.leftovers()
+		return
+	end
+	local live = lower(W.CHANNEL)
+	if live ~= S.lastLive then
+		if S.lastLive then
+			S.stats.moves = S.stats.moves + 1
+			say("move", S.lastLive .. " -> " .. tostring(live))
+		end
+		S.lastLive, S.liveSince = live, now()
+	end
+	local list = Mod.listed()
+	for l in pairs(S.inSince) do if not list[l] then S.inSince[l] = nil end end
+	for l in pairs(list) do if C.isName and C.isName(l) and not S.inSince[l] then S.inSince[l] = now() end end
+	if not Mod.tester() then asideLapse(); silentName() end -- (B13 v4, before the plan reads the voices)
+	local plan = Mod.plan()
+	local want = {}
+	for _, p in ipairs(plan) do want[p.name:lower()] = p end
+	-- (the names Net.Channels holds beside the one she speaks on: a doubted name, the control's candidate, the look down's
+	-- name: its own business; Mod.holds gives them as a list)
+	local held = {}
+	if C.holds then
+		local ok, names = pcall(C.holds)
+		if ok and type(names) == "table" then
+			for _, h in ipairs(names) do if type(h) == "string" then held[h:lower()] = true end end
+		end
+	end
+	for l in pairs(list) do
+		-- (a driver's W.CHANNEL is Net.Channels' too: during a control it is not the plan's LIVE)
+		local keep = want[l] or S.pending[l] or held[l] or (l == live and (Mod.tester() or Mod.role() == "driver"))
+		-- (in game 13 Dec 2026: a kicked or banned name stays listed and its leave can do nothing for minutes; it is left
+		-- again at most once in its skip time, Net.Channels.mayLeaveAgain, and keeps its slot meanwhile: counted below)
+		-- (mayLeaveAgain counts a try: asked last, only when a leave really goes: not while one of it waits out a fight,
+		-- and never the name W.CHANNEL holds while the plan has none)
+		if C.isName and C.isName(l) and not keep and not S.leaving[l] and (l ~= live or plan[1])
+			and not (C.mayLeaveAgain and not C.mayLeaveAgain(l)) then
+			if l ~= live then
+				leave(l)
+			else
+				-- (W.CHANNEL is no longer held: leave it; Net.Channels' sync then takes the plan's LIVE)
+				leave(l, function() W.After(1, function() W.CheckChannel(true) end) end)
+			end
+		end
+	end
+	if now() - S.lastJoin < K.JOIN_GAP then return end
+	-- (B2 v4: never a third Wuber name, whoever holds the other two: a name being left still counts until it is gone)
+	local mine = 0
+	for l in pairs(list) do if C.isName and C.isName(l) then mine = mine + 1 end end
+	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
+	if mine >= 2 then
+		for l in pairs(want) do if list[l] then hide(want[l].name) end end
+		return
+	end
+	for _, p in ipairs(plan) do
+		local l = p.name:lower()
+		if l ~= live and not list[l] and not S.pending[l] and not S.leaving[l] and retryOk(l) and not held[l] then
+			join(p.name)
+			return
+		end
+	end
+	for l in pairs(want) do
+		if list[l] then hide(want[l].name) end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Hearing (Net.Inbox) and sending (Net.Transport, Net.Base)
+---------------------------------------------------------------------------
+
+local function nameOf(chanName, localID)
+	local n = lower(chanName)
+	if n and n ~= "" then return n end
+	local id = tonumber(localID)
+	if id and id > 0 and type(GetChannelName) == "function" then
+		local ok, _, name = pcall(GetChannelName, id)
+		if ok then return lower(name) end
+	end
+	return nil
+end
+
+-- B9 v3: the last name on which her OWN message came back, written as live / liveAt (server time) in the world's table
+-- (WuberDB.chanCycle.worlds[world], which the Helper reads after logout): a note only, nothing starts from it.
+local function provenLive(l)
+	if W.CHANNEL_CYCLE_ON ~= true or not l or l ~= lower(W.CHANNEL) then return end
+	local C = chan()
+	local s = C.state and C.state() or nil
+	if type(s) ~= "table" or (type(s.dead) == "table" and s.dead[l]) then return end
+	s.live, s.liveAt = W.CHANNEL, clock()
+end
+Mod.provenLive = provenLive
+
+-- The channel of the message Net.Inbox is reading now (Net.ChannelScale: a channel row's life), or nil.
+function Mod.lastChan()
+	return S.lastChan
+end
+
+-- Net.Inbox, for every addon message heard over a channel (not the community's). Returns nil (as always).
+function Mod.heard(kind, key, f, chanName, localID)
+	local l = nameOf(chanName, localID)
+	S.lastChan = l
+	if not Mod.on() then return nil end
+	local C = chan()
+	if not l or not (C.isName and C.isName(l)) then return nil end
+	S.msgAt[l] = now() -- (B13 v4: the name delivered a message)
+	local live = lower(W.CHANNEL)
+	local scale = W.Mod("Net.ChannelScale")
+	if scale.noteHeard then scale.noteHeard(l == live, kind, key) end
+	if kind == "D" and key then
+		Mod.noteNamed(key, Mod.placeOf(l)) -- (a D heard on a channel names that channel)
+		if l ~= live then S.stats.nextHeard = S.stats.nextHeard + 1 end
+		if not Mod.tester() then -- (a rider saves the last name she heard a driver on, apart from a driver's place)
+			local s = C.state and C.state() or nil
+			if type(s) == "table" then s.heardLive, s.heardAt = C.Name(Mod.placeOf(l) or 1), clock() end
+		end
+	end
+	return nil
+end
+
+-- Net.Inbox: our own message came back over a channel: her note (B9), B3's X, the echo time.
+function Mod.echo(chanName, localID)
+	local l = nameOf(chanName, localID)
+	S.echoAt = now()
+	provenLive(l)
+	if not Mod.on() then return end
+	local scale = W.Mod("Net.ChannelScale")
+	if scale.noteHeard and l == lower(W.CHANNEL) then scale.noteHeard(true, "echo", nil) end
+	if S.sentAt and W.ChannelLogOn == true then
+		say("echo", tostring(l) .. " " .. string.format("%.1f", now() - S.sentAt))
+		S.sentAt = nil
+	end
+end
+
+-- Net.Base, after every channel send the game took.
+function Mod.sent()
+	S.sentAt = now()
+end
+
+-- B3 v2: her channel X, looked for K.X_ECHO s; none came back: once more, K.X_AGAIN s after the first.
+local function xSent()
+	local x = { at = now() }
+	S.x = x
+	W.After(K.X_ECHO, function()
+		if S.x ~= x or S.echoAt >= x.at then return end
+		W.After(K.X_AGAIN - K.X_ECHO, function()
+			if S.x ~= x or S.echoAt >= x.at or driving() then return end
+			x.again = true
+			S.stats.xAgain = S.stats.xAgain + 1
+			say("x_again", lower(W.CHANNEL))
+			W.SendChannel("X")
+		end)
+	end)
+end
+
+-- Net.Transport W.SendChannel: whether this kind may go on the channel (B3). Only an open driver sends there, and only D
+-- and X (her X also in the K.AFTER s after she closed); anything else stays off the channel.
+function Mod.maySend(kind)
+	if not Mod.on() then return true end
+	if kind == "D" and driving() then return true end
+	if kind == "X" and (S.drove or driving()) then
+		if not (S.x and S.x.again == true and now() - S.x.at <= K.X_AGAIN + 1) then xSent() end
+		return true
+	end
+	S.stats.held = S.stats.held + 1
+	-- (a held Q still counts as asked for the silent-channel whisper round; the rejoin check never judges a channel by it)
+	if kind == "Q" and BaseMod.fb then BaseMod.fb.pingHeld = true end
+	return false
+end
+
+-- B12 v3: the first header field of a 2.6.5 table: the place she speaks on whenever her own message came back there in
+-- the last 10 minutes (Net.Channels.aliveFor), whether or not anybody else is heard there (a lone driver must be findable;
+-- WuberNet: "1", the same byte as 2.6.4's "I hear the channel"); "0" with no channel, paused or resting.
+function W.ChannelPlaceFlag()
+	if not Mod.on() or not (W.OnNetwork and W.OnNetwork()) or silenced() then return "0" end
+	local C = chan()
+	local i = Mod.placeOf(W.CHANNEL)
+	if not i or not (C.aliveFor and C.aliveFor(W.CHANNEL)) then return "0" end
+	return tostring(i)
+end
+
+---------------------------------------------------------------------------
+-- Reports
+---------------------------------------------------------------------------
+
+-- Diagnostics: the plan, what is joined, the counters.
+function Mod.status()
+	local plan, room = Mod.plan()
+	local list = Mod.listed()
+	local rows = {}
+	for _, p in ipairs(plan) do
+		rows[#rows + 1] = { role = p.role, name = p.name, joined = list[p.name:lower()] ~= nil and indexOf(p.name) ~= nil }
+	end
+	local stats = {}
+	for k, v in pairs(S.stats) do stats[k] = v end
+	return { on = Mod.on(), role = Mod.role(), used = Mod.inUse(), room = room, plan = rows, stats = stats, place = Mod.place() }
+end
+W.ChannelSlots = Mod.status
+
+-- B15, one line of the netreport: numbers only (no channel or player names).
+function W.ChannelWalkLine()
+	if not Mod.on() then return nil end
+	local C = chan()
+	local st = C.status and C.status() or {}
+	local signs = {}
+	for k, v in pairs(S.stats.signs) do signs[#signs + 1] = k .. ":" .. v end
+	table.sort(signs)
+	local x = S.stats
+	local fmt = "channel walk: place=%s dead=%d strikes24=%d paused=%s sent=%d dropped=%d throttled=%d held=%d signs=%s"
+		.. " joinfail=%d bridges=%d xagain=%d riderretries=%d leftovers=%d"
+	return fmt:format(tostring(Mod.placeOf(W.CHANNEL) or "-"), type(st.dead) == "table" and #st.dead or 0,
+		tonumber(st.kills24) or 0, st.off and "yes" or "no", tonumber(st.sent) or 0, tonumber(st.capped) or 0,
+		tonumber(st.throttled) or 0, x.held, #signs > 0 and table.concat(signs, ",") or "-", x.failed,
+		x.bridges, x.xAgain, x.retries, x.leftovers)
+end
+
+-- Tests: forget the session.
+function Mod.reset()
+	S.driveAt, S.uiAt, S.drove, S.pending, S.leaving, S.retry, S.named = nil, nil, false, {}, {}, {}, {}
+	S.bridges, S.leftAt, S.x = {}, {}, nil
+	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
+	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
+	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
+	S.stats = freshStats()
+end
+
+W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReloadingUi)
+	S.loadAt = now()
+	if isInitialLogin or isReloadingUi then
+		-- (B1: a walk name left joined by a crash or an older version is left at the first screen, before anything else)
+		W.After(1, function() W.Safe("channel leftovers", Mod.leftovers) end)
+	end
+end)
+
+W.OnLogin(function()
+	W.Every(K.TICK, function() W.Safe("channel slots", Mod.tick) end)
+end)

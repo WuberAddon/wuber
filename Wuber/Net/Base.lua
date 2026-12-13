@@ -923,7 +923,8 @@ local function addFilters()
 			and function(event, fn) return ChatFrameUtil.AddMessageEventFilter(event, fn) end) or nil
 	if not add then return end
 	filtersAdded = true
-	for _, event in ipairs({ "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER", "CHAT_MSG_CHANNEL" }) do
+	for _, event in ipairs({ "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER", "CHAT_MSG_CHANNEL",
+		"CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE" }) do -- (2.6.5: the joins and leaves of our names are filtered too)
 		pcall(add, event, channelFilter)
 	end
 	pcall(add, "CHAT_MSG_SYSTEM", W.SystemFilter)
@@ -931,6 +932,7 @@ end
 addFilters()
 
 local wasOn, lastJoinTry = false, -100
+local onName = nil -- (2.6.5) the name wasOn is for: a move to a name already joined (NEXT) is a new channel session too
 local LEAVE_WAIT = 3  -- s after leaving a refused channel before looking at the list again
 local lost = 0        -- channel sends refused in a row (Mod.channelSent below)
 local bar = { on = false, n = 0, untilT = 0, leaving = false } -- a channel the game refuses: given up until untilT (barChannel below)
@@ -1059,11 +1061,14 @@ function W.CheckChannel(tryJoin)
 		chan.sync()
 		if chan.off() or not chan.mayJoin() then tryJoin = false end -- (paused, a dead sign's retry wait, or no room)
 	end
+	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: no free slot = no join, never past the limit)
+	if tryJoin and slots.blockJoin and slots.blockJoin() then tryJoin = false end
 	if W.OnNetwork() then
 		hideChannel()
 		keepAfterGame()
-		if not wasOn then
-			wasOn = true
+		if not wasOn or onName ~= W.CHANNEL then
+			-- (2.6.5: a driver who moves to NEXT is already in it; her first D there goes at once, as after a join)
+			wasOn, onName = true, W.CHANNEL
 			waitSince = nil
 			W.net.joined = true
 			W.net.joins = (W.net.joins or 0) + 1
@@ -1076,7 +1081,7 @@ function W.CheckChannel(tryJoin)
 		return true
 	end
 	if wasOn then
-		wasOn = false
+		wasOn, onName = false, nil
 		W.net.joined = false
 		fb.joinedAt = nil
 		W.Fire("NETWORK", false)
@@ -1170,6 +1175,7 @@ end
 -- also answers while its own list still shows the channel: a driver on 11 Dec 2026, 109 in a row).
 -- name: the channel it went on (Net.Channels' tests send on a name beside W.CHANNEL); test: one of those tests.
 function Mod.channelSent(accepted, name, test)
+	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent() end -- (2.6.5: the echo time)
 	if accepted then
 		lost, bar.n = 0, 0
 		local chan = chanMod()

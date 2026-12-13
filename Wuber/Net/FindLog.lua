@@ -70,6 +70,7 @@ end
 
 local function channel(kind, detail)
 	if type(kind) ~= "string" or kind == "" then return end
+	if W.ChannelLog then W.ChannelLog(kind, detail) end -- (2.6.5: the test addon's channel log, when it keeps one)
 	local epoch, s = stamp()
 	local ev = { at = epoch, s = s, e = kind }
 	if kind == "joined" and detail ~= nil then

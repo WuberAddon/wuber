@@ -1257,6 +1257,7 @@ end
 -- a client that has heard its own message or anyone else since it joined never leaves.
 local function maybeRejoin(t)
 	if W.net.rejoined or not W.OnNetwork() then return end
+	if fb.pingHeld then return end -- (2.6.5 Net.ChannelSlots: the rider's Q never went on the channel, so no echo to judge by)
 	local since = fb.joinedAt
 	if not since then return end
 	if fb.rejoinAt and t - fb.rejoinAt < NETK.REJOIN_GAP then return end
