@@ -1011,6 +1011,18 @@ function L.Slash(msg)
 		L.Confirm("Wuber Lab: clear every tick, Pass/Fail and note on this character's checklist?", function() L.ResetChecks() end)
 	elseif cmd == "nettest" then
 		L.NetTest()
+	elseif cmd == "chanlog" then
+		-- (2.6.5) /lab chanlog [n]: the last n lines (20) of Wuber's channel log (joins, echo times, refusals, kills, moves,
+		-- the breaker); the whole log (500 lines) is in /wuber netreport while the Lab is loaded
+		local W = L.W()
+		local log = W and rawget(W, "channelLog")
+		if type(log) ~= "table" or #log == 0 then
+			L.Say("channel log: empty" .. ((W and rawget(W, "ChannelLog")) and "" or " (this Wuber has none: before 2.6.5)"))
+		else
+			local n = math.min(#log, tonumber(rest) or 20)
+			L.Say(("channel log: the last %d of %d lines"):format(n, #log))
+			for i = #log - n + 1, #log do L.Say(tostring(log[i])) end
+		end
 	elseif cmd == "snap" or cmd == "shot" then
 		L.Snap()
 	elseif cmd == "auto" or cmd == "autocheck" then
@@ -1170,5 +1182,7 @@ end
 
 L.OnLogin(function()
 	if L.db and L.db.miniShown then L.SetMini(true) end
+	local W = L.W() -- (2.6.5) test mode: Wuber keeps its channel log (/lab chanlog, /wuber netreport); never for players
+	if type(W) == "table" then W.ChannelLogOn = true end
 	L.After(2, function() L.Say("test mode on (developer only). /lab opens the test plan. Role: " .. L.Role()) end)
 end)

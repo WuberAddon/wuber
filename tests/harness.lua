@@ -3147,6 +3147,14 @@ function H.NewWorld(opts)
 		whispers = {}, macros = {}, invites = {}, violations = {}, blocked = {}, errors = {}, missingFiles = {},
 		addonLog = {}, summons = {}, casts = 0, trades = 0, ritualName = "Ritual of Summoning",
 	}, World)
+	-- (2.6.5) tools/speed-feel.lua and other scenes measure the channel work with WUBER_SIM_CHANNEL=walk (Net.Channels' name
+	-- walk alone), =slots (the walk and the slot plan) or =dead (the slot plan, every Wuber name dead all evening), Forever's
+	-- channel limit 20; unset: as every test (WuberNet alone)
+	local sim = os.getenv and os.getenv("WUBER_SIM_CHANNEL")
+	if sim == "walk" or sim == "slots" or sim == "dead" then
+		w.channelCycle, w.channelSlots, w.channelLimit = true, sim ~= "walk", 20
+		w.wuberNamesDead = sim == "dead"
+	end
 	return w
 end
 
@@ -3289,7 +3297,7 @@ function World:joinChannel(client, name)
 		client.joinFailures = (client.joinFailures or 0) + 1
 		return
 	end
-	if self.joinFails or #p.channels >= 10 then
+	if self.joinFails or #p.channels >= (self.channelLimit or 10) then -- (w.channelLimit: Forever's is 20, 13 Dec 2026)
 		self:after(self.joinDelay, function()
 			client:fire("CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", name, "", "", 0, 0, name)
 		end, client, "channel join")
@@ -3430,6 +3438,7 @@ function World:kickFromChannel(name, client, opts)
 end
 
 function World:channelDisabledFor(client, name)
+	if self.wuberNamesDead and type(name) == "string" and name:lower():match("^wuber") then return true end
 	local d = self.disabledChannels and type(name) == "string" and self.disabledChannels[name:lower()]
 	if not d then return false end
 	if type(d) == "function" then return d(client) == true end
@@ -7710,6 +7719,11 @@ function World:addClient(name, opts)
 		local cyc = opts.channelCycle
 		if cyc == nil then cyc = self.channelCycle end
 		client.W.CHANNEL_CYCLE_ON = cyc == true
+		-- (2.6.5) the slot plan on top of the walk (Net.ChannelSlots, on in the game: LIVE past WuberNet, standbys, drivers
+		-- only): opts.channelSlots or w.channelSlots = true; the walk's own tests keep the one current name.
+		local slots = opts.channelSlots
+		if slots == nil then slots = self.channelSlots end
+		client.W.CHANNEL_SLOTS_ON = slots == true
 	end
 	local drv = client.W and client.W.Drive
 	if drv and type(drv.CrewShort) == "function" then

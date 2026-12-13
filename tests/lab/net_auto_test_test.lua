@@ -33,8 +33,10 @@ local function press(c)
 end
 
 test("lab auto test: one press on each account runs every check to PASS", function()
-	local w = T.newWorld()
-	w.channelCycle, w.channelSlots = true, true -- (as in the game: the fake switches these off for older tests)
+	-- as in the maintainer's game: the founders' realm type (the driver's name is one a brand-new rider whispers), and
+	-- the channel walk and slot rules on (the fake switches them off for older tests)
+	local w = T.newWorld({ realm = H.FOUNDER_REALM })
+	w.channelCycle, w.channelSlots = true, true
 	local a = w:addClient("Anita Lift", { spot = "Undercity", class = "WARLOCK", addons = ADDONS, allowMissing = true })
 	local b = w:addClient("Second Rider", { spot = "Undercity", class = "PRIEST", addons = ADDONS, allowMissing = true })
 	T.settle(w)
@@ -68,15 +70,8 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 			if c.result == "PASS" then passes = passes + 1 end
 		end
 	end
-	-- leaving the hidden channel while unused comes with the channel use rules (Net.ChannelSlots); a build without
-	-- them keeps the channel, and these checks then say so
-	local unexpected = {}
-	for _, line in ipairs(fails) do
-		local channelUse = line:find("no Wuber channel", 1, true) or line:find("Wuber takes none", 1, true)
-		if H.exists(H.root .. "/Wuber/Net/ChannelSlots.lua") or not channelUse then unexpected[#unexpected + 1] = line end
-	end
-	eq(table.concat(unexpected, "; "), "", "no check fails")
-	ok(passes >= 24, "checks passed: " .. passes)
+	eq(table.concat(fails, "; "), "", "no check fails")
+	ok(passes >= 30, "checks passed: " .. passes)
 	ok(b.env.WuberDB.favs["old friend"], "what the rider had saved comes back")
 	ok(b.env.WuberLabAutoReload:IsShown(), "the save button shows at the end")
 	eq(a.env.WuberLabNetLog.auto[1].done, true, "A's log is marked finished")

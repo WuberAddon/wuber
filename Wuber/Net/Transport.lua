@@ -204,11 +204,62 @@ local function transmitRoute(item)
 	return true
 end
 
--- (2.6.5) Whispers arrive out of order, so a D or X that follows another to the same player within ORDER.KEEP s carries
--- its number (1, 2, ...) as field 26, past every field a D has: Net.Inbox drops one that a later one overtook. A first
--- one goes unnumbered, byte for byte as before; no older Wuber reads that far. The number is never left out to fit:
--- text gives way instead, the note first (D field 23), then the summoner (17), then the place (1).
-local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1 }, out = {} } -- out: key -> { n, at }
+-- (2.6.5) Whispers arrive out of order, and a channel message races the whispers, so every D and X this client sends
+-- (by whisper or on a channel) carries its number as field 26, past every field a released reader reads: Net.Inbox drops
+-- one that a later one overtook. One counter for all of them (the network spec v3, A6): n = the larger of the last + 1
+-- and the SERVER's seconds since ORDER.DAY0 (GetServerTime; the PC clock only where the client lacks it), and the last
+-- number is saved with the character (W.Char().orderLast), so a /reload, a relog, a crash, a corrected PC clock or another
+-- PC never sends it backwards; a saved number more than ORDER.AHEAD s ahead of the server clock is dropped. The number is
+-- never left out to fit: text gives way instead, the note first (D field 23), then the summoner (17), the place (1) and
+-- the realm (15, shown only); last of all the place in the walk (27, may be empty): never longer than NETK.MAX_BYTES.
+local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1, 15 }, out = {}, last = 0, loaded = false, AHEAD = 86400,
+	DAY0 = 1793491200 } -- out: key -> { n, at }; DAY0: 1 Nov 2026 00:00 UTC, a fixed day (the numbers stay 7 digits for months)
+function ORDER.clock()
+	local fn = rawget(_G, "GetServerTime")
+	if type(fn) ~= "function" then fn = rawget(_G, "time") end
+	if type(fn) ~= "function" then return 0 end
+	local ok, v = pcall(fn)
+	return ok and math.floor(tonumber(v) or 0) or 0
+end
+local function charTable()
+	if type(W.Char) ~= "function" then return nil end
+	local ok, c = pcall(W.Char)
+	return (ok and type(c) == "table") and c or nil
+end
+function ORDER.next()
+	local now0 = ORDER.clock() - ORDER.DAY0
+	if not ORDER.loaded then
+		local c = charTable()
+		if c then
+			ORDER.loaded = true
+			local saved = tonumber(c.orderLast)
+			if saved and saved <= now0 + ORDER.AHEAD then ORDER.last = math.max(ORDER.last, math.floor(saved)) end
+		end
+	end
+	local n = math.max(ORDER.last + 1, now0)
+	ORDER.last = n
+	local c = charTable()
+	if c then c.orderLast = n end
+	return n
+end
+Mod.ORDER = ORDER -- (tests)
+-- (v4) A cut text never ends in half a letter: a trailing UTF-8 lead byte, or a lead byte whose continuation bytes were cut
+-- away, goes with them (a German or Russian note cut to the byte count ends on a whole character).
+function ORDER.whole(s)
+	local n = #s
+	local i = n
+	while i > 0 and i > n - 4 do
+		local b = s:byte(i)
+		if b < 0x80 then return s end -- (ASCII: whole)
+		if b >= 0xC0 then -- (a lead byte: how long its letter is)
+			local len = (b >= 0xF0 and 4) or (b >= 0xE0 and 3) or 2
+			if n - i + 1 >= len then return s end
+			return s:sub(1, i - 1)
+		end
+		i = i - 1
+	end
+	return s
+end
 function ORDER.fit(text)
 	local over = #text - NETK.MAX_BYTES
 	if over <= 0 then return text end
@@ -216,20 +267,35 @@ function ORDER.fit(text)
 	for _, i in ipairs(ORDER.CUT) do
 		local v = parts[i + 2] or ""
 		local cut = math.max(0, math.min(over, #v))
-		if cut > 0 then parts[i + 2], over = v:sub(1, #v - cut), over - cut end
+		if cut > 0 then
+			local s = ORDER.whole(v:sub(1, #v - cut))
+			parts[i + 2], over = s, over - (#v - #s)
+		end
+	end
+	if over > 0 and parts[ORDER.FIELD + 3] and parts[ORDER.FIELD + 3] ~= "" then -- (the place in the walk: may be empty)
+		over = over - #parts[ORDER.FIELD + 3]
+		parts[ORDER.FIELD + 3] = ""
+		while #parts > ORDER.FIELD + 2 and parts[#parts] == "" do parts[#parts] = nil end
 	end
 	return table.concat(parts, "~")
 end
 function ORDER.text(item)
-	if item.chan ~= "WHISPER" or (item.kind ~= "D" and item.kind ~= "X") then return item.text end
-	local key = W.Key(item.target)
-	local last = key and ORDER.out[key]
-	local n = (last and now() - last.at < ORDER.KEEP) and last.n + 1 or 0
+	if (item.chan ~= "WHISPER" and item.chan ~= "CHANNEL") or (item.kind ~= "D" and item.kind ~= "X") then return item.text end
+	local key = item.chan == "WHISPER" and W.Key(item.target) or nil
+	local n = ORDER.next()
 	local text = item.text
 	if n > 0 then
 		local _, tildes = text:gsub("~", "~") -- the kind, the protocol, then one "~" before each field
 		local numbered = text .. ("~"):rep(ORDER.FIELD - (tildes - 1)) .. n
-		if tildes - 1 < ORDER.FIELD then text = ORDER.fit(numbered) end
+		if tildes - 1 < ORDER.FIELD then
+			text = ORDER.fit(numbered)
+		else -- (a D with fields past 26, Net.ChannelScale's 27 and 28: the number goes into its empty field 26)
+			local parts = W.Split(text)
+			if (parts[ORDER.FIELD + 2] or "") == "" then
+				parts[ORDER.FIELD + 2] = tostring(n)
+				text = ORDER.fit(table.concat(parts, "~"))
+			end
+		end
 	end
 	return text, key, n
 end
@@ -442,13 +508,20 @@ function W.FlushQueue()
 	end
 	while #queue > 0 and tokens >= needed() do
 		if W.RINGS_ON and W.Mod("Net.RingBudget").arrange(queue) then break end -- rings
-		local done, free = transmit(queue[1])
+		local head = queue[1]
+		local done, free = transmit(head)
 		if not done then
 			if now() < holdUntil then break end -- (locked: the budget stays)
 			tokens = 0
 			break
 		end
-		local item = table.remove(queue, 1)
+		-- (a flush started inside transmit, e.g. by a dropped D's dirty mark, may have taken the head already: remove this
+		-- item, never the one behind it)
+		local item
+		for i, q in ipairs(queue) do
+			if q == head then item = table.remove(queue, i) break end
+		end
+		item = item or head
 		if not free then -- (A12 v2: a channel message dropped unasked costs no turn and was never sent)
 			tokens = tokens - 1
 			if W.RINGS_ON then W.Mod("Net.RingBudget").sent(item, queue) end -- rings
@@ -646,6 +719,8 @@ local lastBeaconState -- the state of the last channel beacon handed to the queu
 -- when not on the network.
 function W.SendChannel(kind, ...)
 	if not CHANNEL_KINDS[kind] or not W.OnNetwork() then return false end
+	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: only drivers send on the channel)
+	if slots.maySend and not slots.maySend(kind) then return false end
 	local coalesce = COALESCE[kind] or "beacon"
 	local urgent = false
 	if kind == "D" then

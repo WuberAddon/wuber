@@ -329,6 +329,10 @@ end)
 -- 13. Protocol: D badge/queue, R tier/rides, P; old peers both ways
 ---------------------------------------------------------------------------
 
+-- (2.6.5 A6: every D also carries its order number in field 26, added after the beacon is built and fitted; with that
+-- number taken off, the bytes are as before)
+local function unnumbered(e) return e and { text = (e.text:gsub("~+%d+$", "")) } or e end
+
 test("D carries badge (12) and queue (13); the rider reads them; unknown badges show nothing", function()
 	local w = newWorld()
 	local d = driver(w)
@@ -339,7 +343,7 @@ test("D carries badge (12) and queue (13); the rider reads them; unknown badges 
 	d.W.Char().badge = ids[1]
 	goOnline(d)
 	local Ds = msgs(w, "D", ANITA, "CHANNEL")
-	local f = fields(Ds[#Ds])
+	local f = fields(unnumbered(Ds[#Ds]))
 	eq(#f, 18, "18 fields (whisper fallback: 16 hears others on the channel, 17 internal realm; 18 starter list): " .. Ds[#Ds].text)
 	eq(f[12], "H", "faction stays 12th of the wire (index 12)")
 	eq(f[14], ids[1], "badge")
@@ -370,7 +374,9 @@ test("a 15-field D with 32-byte dest and service stays under 255 bytes with ever
 	d.W.Char().badge = ids[#ids]
 	d.W.Char().service = ("Ü"):rep(40)
 	goOnline(d)
-	local f = fields(msgs(w, "D", ANITA)[#msgs(w, "D", ANITA)])
+	local all = msgs(w, "D", ANITA)
+	ok(#all[#all].text <= 255, "the D with its number is " .. #all[#all].text .. " bytes")
+	local f = fields(unnumbered(all[#all]))
 	eq(#f, 18, "every field kept")
 	eq(f[18], "1", "starter list flag kept")
 	eq(f[17], "CAMWOW EU5 Realm 5 PvE", "internal realm kept")

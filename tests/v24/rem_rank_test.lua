@@ -184,6 +184,10 @@ test("v24 ranks: count survives a reload", function()
 	T.clean(w)
 end)
 
+-- (2.6.5 A6: every D also carries its order number in field 26, added after the beacon is built and fitted; with that
+-- number taken off, the bytes are as before)
+local function unnumbered(e) return e and { text = (e.text:gsub("~+%d+$", "")) } or e end
+
 test("v24 ranks: beacon carries field 22 when 1 or more and omits it at 0", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
@@ -193,7 +197,7 @@ test("v24 ranks: beacon carries field 22 when 1 or more and omits it at 0", func
 	w:advance(2)
 	local ds0 = w:messages("D", T.ANITA)
 	ok(#ds0 > 0, "initial beacon sent")
-	local f0 = T.fields(ds0[#ds0])
+	local f0 = T.fields(unnumbered(ds0[#ds0]))
 	eq(f0[24], nil, "no field 22 at rank 0")
 	ok(#f0 < 24, "beacon at 0 has fewer than 24 wire fields")
 	eq(r.W.drivers["anita lift"] and r.W.drivers["anita lift"].rank, nil, "rider sees no rank at 0")

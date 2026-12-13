@@ -456,6 +456,7 @@ function Bug.NetReport()
 		"dropped: " .. droppedLine,
 		"failed sends: " .. failedLine,
 		string.format("channel: joins=%d refusals=%d repairs=%d", net.joins or 0, net.chanRefused or 0, net.chanBarred or 0),
+		(W.ChannelWalkLine and W.ChannelWalkLine()) or "channel walk: off", -- (2.6.5: numbers only)
 		"driver versions: " .. (#shown > 0 and table.concat(shown, " ") or "none"),
 		-- how busy this world is: counts only, never a name
 		string.format("drivers heard (last hour): all=%d whisper=%d table=%d channel=%d", heardBy.all, heardBy.whisper,
@@ -463,7 +464,10 @@ function Bug.NetReport()
 		string.format("most at once: %d", net.most or 0),
 		"rings: " .. ringFigures(),
 	}
-	return table.concat(lines, "\n"):sub(1, REPORT_MAX)
+	local text = table.concat(lines, "\n"):sub(1, REPORT_MAX)
+	local log = W.ChannelLogText and W.ChannelLogText() -- (2.6.5: the test addon's channel log; nil for players)
+	if log then text = text .. "\n" .. log end
+	return text
 end
 
 -- Internal event names stay as they are; the report shows the old summoning addon's word as
