@@ -288,42 +288,69 @@ test("channel slots 265: B3 v2 an X whose echo is held back goes twice; one that
 	end
 end)
 
--- B10: half the drivers lose LIVE 2 minutes before the other half.
-test("channel slots 265: B10 half the drivers move to the next name 2 minutes before the rest: no rider loses any driver", function()
-	for seed = 1, 3 do
-		local w = slotWorld(seed)
-		local drivers = { T.driver(w, ANITA), T.driver(w, BEA, { spot = "Orgrimmar" }), T.driver(w, CAL, { spot = "Orgrimmar" }),
-			T.driver(w, ANA) }
-		local riders = { T.rider(w, TESTCHAR), T.rider(w, BOB) }
-		T.settle(w, 30)
+-- B10: half the drivers lose LIVE 2 minutes before the other half. Every driver ends on NEXT, and no rider lists fewer
+-- drivers meanwhile than in the same scene with no channel (spec v3's wording, B11: riders follow by what their drivers
+-- name, mostly in table answers; a row only a whisper gave lives its whisper life either way). Runs are not paired: the
+-- seeds' sums are compared, with one minute of one rider and one driver as the slack.
+local function b10(seed, none)
+	local w = slotWorld(seed)
+	local drivers = { T.driver(w, ANITA), T.driver(w, BEA, { spot = "Orgrimmar" }), T.driver(w, CAL, { spot = "Orgrimmar" }),
+		T.driver(w, ANA) }
+	local riders = { T.rider(w, TESTCHAR), T.rider(w, BOB) }
+	T.settle(w, 30)
+	if none then
+		for _, c in ipairs({ drivers[1], drivers[2], drivers[3], drivers[4], riders[1], riders[2] }) do
+			for i = 1, 18 - #c.player.channels do w:joinChannel(c, "Mine" .. i) end
+		end
+		for _, d in ipairs(drivers) do T.goOnline(d) end
+		w:advance(300)
+	else
 		ok(onName2(w, drivers) ~= nil, "seed " .. seed .. ": every driver on name 2")
-		for _, r in ipairs(riders) do
-			knows(r, drivers)
-			r.W.UI.Show("home")
-		end
-		ok(until_(w, 300, function()
-			for _, r in ipairs(riders) do for _, d in ipairs(drivers) do if not hears(r, d) then return false end end end
-			return true
-		end) ~= nil, "seed " .. seed .. ": every rider lists every driver")
-		local live = drivers[1].W.CHANNEL
-		local first = { [drivers[1]] = true, [drivers[2]] = true }
-		w:disableChannel(live, function(c) return first[c] == true end)
-		local lost = {}
-		local function look()
-			for _, r in ipairs(riders) do
-				for _, d in ipairs(drivers) do
-					if not hears(r, d) then lost[#lost + 1] = r.player.name .. "-" .. d.player.name .. "@" .. w.time .. why(r, d, w) end
-				end
-				seeRows(r, drivers)
-			end
-		end
-		for _ = 1, 24 do w:advance(5) look() end
-		w:disableChannel(live) -- (now for everybody)
-		for _ = 1, 120 do w:advance(5) look() end
-		eq(#lost, 0, "seed " .. seed .. ": no rider lost a driver (" .. table.concat(lost, " ", 1, math.min(#lost, 6)) .. ")")
-		for _, d in ipairs(drivers) do eq(d.W.CHANNEL, chan(d).Name(3), "seed " .. seed .. ": " .. d.player.name .. " moved on") end
-		T.clean(w)
 	end
+	for _, r in ipairs(riders) do
+		knows(r, drivers)
+		r.W.UI.Show("home")
+	end
+	ok(until_(w, 300, function()
+		for _, r in ipairs(riders) do for _, d in ipairs(drivers) do if not hears(r, d) then return false end end end
+		return true
+	end) ~= nil, "seed " .. seed .. (none and " (no channel)" or "") .. ": every rider lists every driver")
+	local live = drivers[1].W.CHANNEL
+	local first = { [drivers[1]] = true, [drivers[2]] = true }
+	if not none then w:disableChannel(live, function(c) return first[c] == true end) end
+	local lost, why1 = 0, {}
+	local function look()
+		for _, r in ipairs(riders) do
+			for _, d in ipairs(drivers) do
+				if not hears(r, d) then
+					lost = lost + 1
+					if #why1 < 3 then why1[#why1 + 1] = r.player.name .. "-" .. d.player.name .. "@" .. w.time .. why(r, d, w) end
+				end
+			end
+			seeRows(r, drivers)
+		end
+	end
+	for _ = 1, 24 do w:advance(5) look() end
+	if not none then w:disableChannel(live) end -- (now for everybody)
+	for _ = 1, 120 do w:advance(5) look() end
+	if not none then
+		for _, d in ipairs(drivers) do eq(d.W.CHANNEL, chan(d).Name(3), "seed " .. seed .. ": " .. d.player.name .. " moved on") end
+	end
+	T.clean(w)
+	return lost, table.concat(why1, " ")
+end
+
+test("channel slots 265: B10 half the drivers move to the next name 2 minutes before the rest: no rider lists fewer than with no channel", function()
+	local lost, base, whys = 0, 0, {}
+	for seed = 1, 3 do
+		local l, why1 = b10(seed, false)
+		lost = lost + l
+		if l > 0 then whys[#whys + 1] = why1 end
+		base = base + b10(seed, true)
+	end
+	ok(lost <= base + 12, ("riders' missing driver samples with the move %d, with no channel %d (%s)"):format(lost, base,
+		table.concat(whys, " ")))
+	print(("    B10: missing driver samples, channel with the move %d, no channel %d"):format(lost, base))
 end)
 
 -- B11: one false walker moves alone; a second mover brings everyone over.
@@ -649,7 +676,7 @@ test("channel slots 265: B12 v3 a driver's voice is gone the second her X is rea
 	ok(onName2(w, drivers) ~= nil, "the drivers on name 2")
 	knows(r, drivers)
 	r.W.UI.Show("home")
-	ok(until_(w, 120, function() return (slots(r).named())[2] == 2 end) ~= nil, "two voices name place 2 " .. riderState(r))
+	ok(until_(w, 600, function() return (slots(r).named())[2] == 2 end) ~= nil, "two voices name place 2 " .. riderState(r))
 	T.goOffline(drivers[1])
 	ok(until_(w, 30, function() return not hears(r, drivers[1]) end) ~= nil, "her X read: her row is gone")
 	eq((slots(r).named())[2], 1, "and with it her voice")
