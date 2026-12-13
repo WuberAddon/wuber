@@ -275,6 +275,11 @@ local function skipped(n)
 	return false
 end
 Mod.skipped = function(name) return skipped(lower(name)) end
+-- Seconds a name stays skipped (0: not skipped); for the tests and the netreport.
+Mod.skipLeft = function(name)
+	local n = lower(name)
+	return (n and skipped(n)) and (skip[n].untilT - now()) or 0
+end
 
 local function usable(n, s, look)
 	n = n:lower()
