@@ -9,7 +9,7 @@
 --   refusal notice, our sends refused, no echo of our own channel message, "not permitted in this channel". The game's
 --   disabled flag is not trusted (it stays false on a dead channel). A dead name is never joined again in that world and
 --   the walk moves on. The circuit breaker: more than two dead names (CHK.KILLS_MAX) in one world within 24 h: channels off
---   in that world until the next version (whispers only, which carry everything anyway). A rider who only listens sees no
+--   in that world are PAUSED for CHK.PAUSE s (24 h), then resume by themselves (whispers carry everything meanwhile). A rider who only listens sees no
 --   dead sign until it asks (a look sends a question) or logs in again (the join does not take): it needs the channel only
 --   then. Own budget: at most CHK.PER_MIN
 --   channel messages in a rolling minute (the game takes a burst of 10, then about 1 a second), inside the outbox's send
@@ -49,6 +49,7 @@ local CHK = {
 	HOLD = 60,            -- s every channel send is held after the game throttled one...
 	HOLD_MAX = 900,       -- ...doubling up to this
 	HOLD_RESET = 900,     -- s without a throttle that start the hold at HOLD again
+	PAUSE = 86400,        -- s the breaker pauses channels for (24 h), then they resume by themselves
 }
 Mod.CHK = CHK
 
@@ -111,7 +112,7 @@ function Mod.isName(s)
 end
 
 -- The saved state of one world (account-wide): dead = { [lower name] = when }, kills = { when, ... } (real times),
--- breaker = the version that tripped it.
+-- breaker = when it tripped (real time; channels pause CHK.PAUSE s from then, then resume by themselves).
 local function state(world)
 	local db = W.db or (W.InitDB and W.InitDB())
 	if type(db) ~= "table" then return { dead = {}, kills = {} } end
@@ -136,7 +137,17 @@ local function recentKills(s)
 	return #keep
 end
 
-local function breakerOn(s) return s.breaker ~= nil and s.breaker == W.VERSION end
+-- The breaker only PAUSES channels (the maintainer's fixed call, 13 Dec 2026): CHK.PAUSE s after it tripped they resume by
+-- themselves, the same version too; Wuber never stops working (whispers run all the time). Only confirmed kills trip it.
+local function breakerOn(s)
+	if type(s.breaker) ~= "number" then
+		s.breaker = nil -- (a version string saved by an unreleased build: no pause)
+		return false
+	end
+	if clock() - s.breaker < (CHK.PAUSE or 86400) then return true end
+	s.breaker = nil
+	return false
+end
 
 -- The current name of this world (the first one not dead) and its place.
 function Mod.current()
@@ -256,7 +267,7 @@ function Mod.kill(name, why, delay)
 	W.net.chanKills = (W.net.chanKills or 0) + 1
 	if W.FindLog then W.FindLog.Channel("killed", n .. " " .. tostring(why)) end
 	if k >= CHK.KILLS_MAX and not breakerOn(s) then
-		s.breaker = W.VERSION
+		s.breaker = clock()
 		if W.FindLog then W.FindLog.Channel("breaker", tostring(k) .. " in 24 h") end
 	end
 	if why == "refused" and BaseMod.fb then BaseMod.fb.pingLost = true end -- (the question sent into it was lost)

@@ -194,7 +194,7 @@ test("channel cycle 265: a dead name is never joined again, in the session or af
 	T.clean(w)
 end)
 
-test("channel cycle 265: circuit breaker: more than two names dead within 24 h switch channels off until the next version", function()
+test("channel cycle 265: circuit breaker: more than two names dead within 24 h pause channels for 24 h, then they resume", function()
 	local w = cycWorld(3)
 	local d = T.driver(w, ANITA)
 	local r = T.rider(w, TESTCHAR)
@@ -220,16 +220,18 @@ test("channel cycle 265: circuit breaker: more than two names dead within 24 h s
 	for _, list in pairs(rj) do for _, t in ipairs(list) do if t > at then n = n + 1 end end end
 	eq(n, 0, "no channel join at all for two hours")
 	ok(not r.W.net.warned and not d.W.net.warned, "nothing said in chat")
-	-- the same version after a new login: still off; the next version: tries the fourth name
+	-- a new login inside the 24 h: still paused; 24 h after the trip: the same version resumes on the fourth name by itself
 	local saved = w:logout(r)
 	local r2 = T.rider(w, TESTCHAR, { saved = saved })
 	T.settle(w, 30)
-	eq(r2.W.OnNetwork(), false, "a new login of the same version stays off")
-	saved = w:logout(r2)
-	local r3 = T.rider(w, TESTCHAR, { saved = saved, version = "9.9.9" })
-	T.settle(w, 30)
-	eq(r3.W.CHANNEL, chan(r3).Name(4), "the next version walks on to the fourth name")
-	eq(r3.W.OnNetwork(), true, "and joins it")
+	eq(r2.W.OnNetwork(), false, "a new login inside the 24 h stays paused")
+	local s2 = chan(r2).state()
+	ok(type(s2.breaker) == "number", "the trip's time is saved")
+	s2.breaker = s2.breaker - 86400 -- (the day has passed)
+	for i, at in ipairs(s2.kills) do s2.kills[i] = at - 86400 end
+	ok(until_(w, 30, function() return r2.W.OnNetwork() end) ~= nil, "the pause ended: channels resume without a new version")
+	eq(r2.W.CHANNEL, chan(r2).Name(4), "on the fourth name")
+	eq(chan(r2).status().breaker, false, "the breaker is off again")
 	T.clean(w)
 end)
 
