@@ -814,6 +814,7 @@ test("channel slots 265: B2 v4 a driver with 16 other channels in a doubt: never
 	T.settle(w, 30)
 	for i = 1, 16 - #d.player.channels do w:joinChannel(d, "Other" .. i) end
 	local mine = #d.player.channels
+	ok(mine == 16, "16 other channels")
 	ok(onName2(w, { d }) ~= nil, "on name 2")
 	local n2, n3 = chan(d).Name(2), chan(d).Name(3)
 	ok(until_(w, 60, function() return inList(d, n3) end) ~= nil, "she holds NEXT (" .. n3 .. ")")
@@ -869,7 +870,7 @@ test("channel slots 265: B13 v4 a silent name: twenty drivers who go two names o
 	-- they all go two names on now; their D names 4 one by one, 10 s apart (tables and whispers), nothing more on 2
 	local moveAt, on4 = w.time, nil
 	for i = 1, 20 do
-		speak(r, keys[i], 4, false)
+		speak(r, keys[i], 4, riderOn(r, 4)) -- (heard on 4 once she is in it)
 		for _ = 1, 20 do
 			w:advance(0.5)
 			if not on4 and riderOn(r, 4) then on4 = w.time - moveAt end
@@ -877,7 +878,9 @@ test("channel slots 265: B13 v4 a silent name: twenty drivers who go two names o
 	end
 	ok(on4 ~= nil and on4 <= 120, "on their name within 120 s (" .. tostring(on4) .. ") " .. riderState(r))
 	ok(slots(r).status().stats.asides > 0, "the silent-name rule set the old voices aside")
+	for i = 1, 20 do speak(r, keys[i], 4, true) end -- (their next D on name 4)
 	eq((slots(r).named())[4], 20, "every driver who spoke again is a voice again")
+	ok(riderOn(r, 4), "and she stays on 4 " .. riderState(r))
 	T.clean(w)
 end)
 
@@ -974,7 +977,8 @@ test("channel slots 265: v4 a /reload in an open shift: the leftover look leaves
 	T.settle(w, 30)
 	ok(onName2(w, { d }) ~= nil, "on name 2")
 	local n2 = chan(d).Name(2)
-	ok(until_(w, 60, function() return inList(d, chan(d).Name(3)) end) ~= nil, "LIVE and NEXT held")
+	ok(until_(w, 300, function() return inList(d, n2) and #slots(d).plan() == 2 and inList(d, slots(d).plan()[2].name) end) ~= nil,
+		"LIVE and NEXT held " .. why(d, d, w))
 	local d2 = w:reload(d)
 	local left = 0
 	for _ = 1, 120 do
@@ -986,4 +990,26 @@ test("channel slots 265: v4 a /reload in an open shift: the leftover look leaves
 	ok(left <= 20, "her LIVE stayed (out of it " .. (left / 2) .. " s) " .. why(d2, d2, w))
 	ok(until_(w, 60, function() return d2.W.CHANNEL == n2 and d2.W.OnNetwork() end) ~= nil, "on name 2 after the /reload")
 	T.clean(w)
+end)
+
+-- (B2 v4 with room to spare: the cap is the walk's own, not the channel limit's)
+test("channel slots 265: B2 v4 a driver with free slots in a doubt and a control: never three Wuber names", function()
+	for seed = 1, 3 do
+		local w = slotWorld(20 + seed)
+		local d = T.driver(w, ANITA)
+		T.settle(w, 30)
+		ok(onName2(w, { d }) ~= nil, "seed " .. seed .. ": on name 2")
+		local n2, n3 = chan(d).Name(2), chan(d).Name(3)
+		local s = chan(d).state()
+		for i, at in ipairs(s.kills) do s.kills[i] = at - 86400 end
+		w:disableChannel(n2)
+		local most = 0
+		for _ = 1, 1200 do
+			w:advance(0.5)
+			most = math.max(most, (ours(d)))
+		end
+		ok(most <= 2, "seed " .. seed .. ": never three Wuber names (most at once: " .. most .. ")")
+		eq(d.W.CHANNEL, n3, "seed " .. seed .. ": she speaks on 3 " .. why(d, d, w))
+		T.clean(w)
+	end
 end)

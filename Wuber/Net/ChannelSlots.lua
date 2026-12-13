@@ -416,8 +416,14 @@ function Mod.plan()
 			local ok, names = pcall(C.holds)
 			held = ok and type(names) == "table" and #names > 0
 		end
-		local nx = (not held and C.nextAfter) and C.nextAfter(live) or nil
-		if nx and nx:lower() ~= live:lower() and K.STANDBY > 0 then out[2] = { role = "next", name = nx } end
+		-- (the name she speaks on while it is not LIVE, the control's, is in NEXT's slot too: kept, and nothing beside it)
+		local here = lower(W.CHANNEL)
+		if not held and here and here ~= live:lower() and C.isName and C.isName(here) then
+			out[2] = { role = "next", name = W.CHANNEL }
+		else
+			local nx = (not held and C.nextAfter) and C.nextAfter(live) or nil
+			if nx and nx:lower() ~= live:lower() and K.STANDBY > 0 then out[2] = { role = "next", name = nx } end
+		end
 	else
 		local a, b = riderPlaces()
 		if not a then return out, 0 end
@@ -634,7 +640,7 @@ function Mod.tick()
 	end
 	for l in pairs(list) do
 		-- (a driver's W.CHANNEL is Net.Channels' too: during a control it is not the plan's LIVE)
-		local keep = want[l] or S.pending[l] or held[l] or (l == live and Mod.tester())
+		local keep = want[l] or S.pending[l] or held[l] or (l == live and (Mod.tester() or Mod.role() == "driver"))
 		if C.isName and C.isName(l) and not keep then
 			if l ~= live then
 				leave(l)
