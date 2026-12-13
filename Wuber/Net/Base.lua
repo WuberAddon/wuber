@@ -1019,6 +1019,7 @@ function W.CheckChannel(tryJoin)
 			W.net.joins = (W.net.joins or 0) + 1
 			W.net.locked = nil
 			fb.joinedAt, fb.echoAt = now(), nil
+			if W.CHANNEL_CYCLE_ON and chan.joined then chan.joined() end -- (the walk: this session's joins can take)
 			W.Fire("NETWORK", true)
 			Mod.onJoined()
 			if W.FindLog then W.FindLog.Channel("joined", W.ChannelIndex()) end
@@ -1050,10 +1051,11 @@ function W.CheckChannel(tryJoin)
 			end
 			W.net.joinFails = (W.net.joinFails or 0) + 1
 			if W.FindLog then W.FindLog.Channel("join_failed", W.net.locked and "password" or "failed") end
-			-- (the walk) a join that does not take with room to spare is a dead sign of that name, said nowhere in chat
+			-- (the walk) a join that does not take with room to spare: Net.Channels decides (a dead sign once a join of
+			-- ours took this session, else the next names, then no join this session); said nowhere in chat
 			local chan = W.Mod("Net.Channels")
-			if W.CHANNEL_CYCLE_ON and chan.sign and not chan.atLimit() then
-				chan.sign(W.CHANNEL, "nojoin")
+			if W.CHANNEL_CYCLE_ON and chan.joinFailed then
+				if not chan.atLimit() then chan.joinFailed(W.CHANNEL) end
 				return
 			end
 			if W.net.joinFails >= 2 and not W.net.warned then
@@ -1079,7 +1081,8 @@ end
 -- 30, then each hour). Meanwhile whispers carry everything, as for a player with ten channels already. No line in chat.
 -- A send the game takes again starts the waits over.
 -- With the name walk on (W.CHANNEL_CYCLE_ON, the default): the refused name is dead for good instead, and the next name of
--- the walk is joined at once (Net.Channels.kill: never rejoined, the breaker after two dead names in 24 h).
+-- the walk is joined at once once the retries are over (Net.Channels.sign / kill: never rejoined; three strikes in 24 h
+-- pause channels in that world for 24 h).
 NETK.LOST_AFTER = 2
 NETK.BAR_WAITS = { 600, 1800, 3600 }
 -- why: "refused" (the join's notice) or "lost" (refused sends). delay: seconds before the leave (a refused join's own
@@ -1124,7 +1127,7 @@ function Mod.channelSent(accepted)
 	W.net.chanRefused = (W.net.chanRefused or 0) + 1
 	if bar.on then return end
 	lost = lost + 1
-	-- (the walk: one refused send is a dead sign; the retries before a name dies guard against a passing refusal)
+	-- (the walk: one refused send is a dead sign of an open driver's name; the retries guard against a passing refusal)
 	if lost >= ((W.CHANNEL_CYCLE_ON and 1) or NETK.LOST_AFTER) then barChannel("lost") end
 end
 

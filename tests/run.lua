@@ -228,7 +228,7 @@ local function driver(w, name, opts)
 		secrets = opts.secrets, openMap = opts.openMap, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs,
 		roundOne = opts.roundOne, mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare,
 		lockEngine = opts.netOnly or opts.lockEngine, loadRR = opts.loadRR, shards = opts.shards, simple = opts.simple,
-		locale = opts.locale, languageOn = opts.languageOn })
+		locale = opts.locale, languageOn = opts.languageOn, realm = opts.realm, version = opts.version })
 	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
 	if opts.netOnly then netOnly(c) end
 	return c
@@ -240,7 +240,7 @@ local function rider(w, name, opts)
 		money = opts.money or 100000, secrets = opts.secrets, openMap = opts.openMap, screenW = opts.screenW, screenH = opts.screenH,
 		physH = opts.physH, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs, roundOne = opts.roundOne,
 		mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare, version = opts.version, simple = opts.simple,
-		locale = opts.locale, languageOn = opts.languageOn })
+		locale = opts.locale, languageOn = opts.languageOn, realm = opts.realm })
 	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
 	return c
 end

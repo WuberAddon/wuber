@@ -69,6 +69,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			comm.echoAt = now()
 		elseif chan == "CHANNEL" then
 			fb.echoAt = now()
+			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").heard(chanName) end -- (the name is alive for me)
 		end
 		return
 	end
@@ -101,6 +102,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			comm.heard = comm.heard + 1
 		else
 			fb.chanOthersAt = now()
+			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").heard(chanName) end -- (the name is alive for me)
 		end
 	end
 	W.net.heard = W.net.heard + 1
