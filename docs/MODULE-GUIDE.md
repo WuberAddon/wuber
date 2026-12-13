@@ -50,6 +50,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/Rides.lua` (`Net.Rides`): rider-side ride lifecycle (`W.RequestRide`, `W.CancelRide`, `W.EndRide`, `W.Rate`), auto-accept, arrival, and trade-window payment tracking (`W.PayFare`, `W.FareLeft`).
 - `Wuber/Net/Favourites.lua` (`Net.Favourites`): favourites, watched destinations, hidden drivers, "your usual" (`W.Usual`), and online/watch toasts.
 - `Wuber/Net/Discovery.lua` (`Net.Discovery`): whisper rounds, gossip mesh (`K`), known drivers, contacts, founders' directory, and driver announces (`W.WhisperRound`, `W.KnownDrivers`).
+- `Wuber/Net/HelperChannels.lua` (`Net.HelperChannels`): the channel name the Wuber Helper's file gives for this character's world (`W.HelperChannelHint`): read only, one voice for where the channel walk starts.
 - `Wuber/Net/Outreach.lua` (`Net.Outreach`): public chat `[Wuber]` adverts (`W.AdvertPlan`, `W.HeardChatLine`) and network status lines (`W.NetStatus`).
 - `Wuber/Net/Heard.lua` (`Net.Heard`): sellers heard in public chat for the "Heard in chat" block (`W.Heard`): a short-lived list in memory, never drivers, nothing sent or saved; the one-click whisper's words.
 - `Wuber/Net/Flights.lua` (`Net.Flights`): shared flight prices between Wuber users (`W.FlyNet`, `W.AskFlight`, `F~` messages).

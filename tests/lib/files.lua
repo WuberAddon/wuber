@@ -102,6 +102,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Net/Heading.lua",
 	-- 2.6.5: the channel slot plan and the LIVE channel's scale guard
 	"Net/ChannelSlots.lua", "Net/ChannelScale.lua",
+	-- 2.6.5: the Helper file's channel news for this world
+	"Net/HelperChannels.lua",
 	-- 2.6.1: Scroll of Liminal Passage anti-abuse protection
 	"Drive/ScrollHop.lua",
 	-- 2.6.3: Lead whisper-back notes and relayed public-request reply
