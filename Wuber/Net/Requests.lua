@@ -260,7 +260,9 @@ end
 -- ride's price. The invite is up to the caller (W.Invite). Returns whether A was sent.
 -- taken (2.3.0, optional): the driver's raincheck book took the raincheck the R named (A's
 -- last field "1"; the price is then the fare it covers part of, as locked).
-function W.AcceptRequest(id, eta, buyer, price, taken)
+-- free (optional): the driver covers the whole fare (a coupon); A then names 0, which a rider
+-- of this version shows as a free ride (an older rider keeps the lowest fare it clamps to).
+function W.AcceptRequest(id, eta, buyer, price, taken, free)
 	id = rideId(id)
 	if not id then return false end
 	local r = findIncoming(id, W.Key(buyer))
@@ -268,7 +270,9 @@ function W.AcceptRequest(id, eta, buyer, price, taken)
 	if not to then return false end
 	eta = clamp(localInt(eta) or 5, 0, 3600)
 	local charged = localInt(price)
-	if charged then
+	if charged and free and charged == 0 then
+		-- (the request keeps its asked price)
+	elseif charged then
 		charged = clamp(charged, W.MIN_PRICE, NETK.MAX_PRICE)
 		if r then r.price = charged end
 	end

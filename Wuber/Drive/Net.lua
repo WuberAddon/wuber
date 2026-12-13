@@ -619,7 +619,8 @@ local function onRequest(ride)
 	local deal = call("AgreedPrice", c)
 	if deal and deal < kept then kept = deal NET.rides[ckey].price, c.wuberPrice = kept, kept end
 	local charged = tonumber(kept) or tonumber(c.price) or current
-	if c.coupon == "available" or c.coupon == "redeemed" then
+	local covered = c.coupon == "available" or c.coupon == "redeemed"
+	if covered then
 		if not c.fullFare and (tonumber(kept) or 0) > 0 then c.fullFare = kept end
 		c.price = 0
 	elseif kept then
@@ -640,7 +641,9 @@ local function onRequest(ride)
 		c.stTold = id
 		call("SendState", c)
 	end
-	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, charged, taken or nil)
+	-- a fare the driver covers (a coupon) is quoted as 0; a raincheck named in the request keeps its quote
+	local free = covered and ride.voucher == nil
+	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, free and 0 or charged, taken or nil, free or nil)
 	sendStage(c, NET.rides[ckey]) -- invited already (the invite goes out at once with room)
 	checkQueue()                  -- still waiting: their place in the queue
 	checkBeacon()

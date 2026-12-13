@@ -492,6 +492,7 @@ local function heardAccept(addr, key, f)
 		if type(r.raincheck) == "table" then r.raincheck.taken = r.voucherTaken == true end -- (UI.RaincheckCover)
 		r.price = r.voucherTaken and math.max(0, fare - (r.voucherCover or 0)) or fare
 		W.Fire("RAINCHECK", r.voucherTaken and "taken" or "refused", r.voucher)
+	elseif price == 0 then r.price = 0 -- a ride the driver covers (a coupon): nothing to pay
 	elseif price then r.price = clamp(price, W.MIN_PRICE, math.max(W.MIN_PRICE, localInt(r.price) or W.MIN_PRICE)) end
 	r.eta = netInt(f[3], 0, 3600, 0)
 	r.etaAt = now() + r.eta
