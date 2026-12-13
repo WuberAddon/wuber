@@ -113,7 +113,7 @@ local CLICK_SLACK = 3
 L.AddScene({ id = "fix9home", title = "2.3.0 fix round: empty Home", linked = false, prio = 0 })
 
 local EMPTY_TITLES = { "No drivers online", "No drivers to ", "Nobody summons to ", "No drivers match that" } -- "No drivers online" also matches the older "No drivers online right now" (2.4 shortened the title)
-local EMPTY_SUBS = { "usually around", "last saw a driver", "show up here", "Pin a bounty", "Your bounty is up", "Can't reach the Wuber network" }
+local EMPTY_SUBS = { "usually around", "last saw a driver", "show up here", "Pin a bounty", "Your bounty is up", "Wuber can't send messages" }
 
 local function shownAny(list)
 	for _, part in ipairs(list) do

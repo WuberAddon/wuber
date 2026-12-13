@@ -253,7 +253,7 @@ Then it is one prompt at the top of the screen on every window:
 Wuber loaded, the old summoning addon off, `WUBER`/`WUBERT`/`WLAB` prefixes registered, Wuber's
 channel joined, the Wuber community found, flight prices loaded, the big button's strata and
 visibility, saved settings sane (price, size, refused features), Wuber's self-test (a failed
-"Network channel joined" runs it again 60 s after login before it counts), no Lua errors,
+"Wuber channel (optional)" runs it again 60 s after login before it counts), no Lua errors,
 the same Wuber/lab/protocol versions as the other windows, Sound in Background (rider), F1 (it may stay bound: it is the multibox swap key; `/lab f1 require` insists it is unbound) -
 and **saved settings survived a restart**: at every logout or /reload the lab writes a marker and a
 fingerprint of `WuberDB` (trips, lifetime rides, characters, time value, effects) into `WuberLabDB`;
