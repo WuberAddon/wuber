@@ -155,13 +155,13 @@ end)
 -- An honest busy minute, with real clients
 ---------------------------------------------------------------------------
 
-test("rings inbox: switch on, a rider asking as often as the code allows and a driver pushing every change are never limited", function()
+test("rings inbox: switch on, a rider asking as often as the code allows and a driver changing price every few seconds are never limited", function()
 	local w = T.newWorld({ seed = 7 })
 	local d = R.driver(w, ANITA, { netOnly = true, rewrite = R.on })
 	local r = R.rider(w, TESTCHAR, { rewrite = R.on })
 	T.goOnline(d)
 	T.settle(w)
-	-- the rider asks by whisper, so the driver pushes every change to her
+	-- the rider asks by whisper; the driver changes her price faster than the rider may ask (2.6.5: no push of a change)
 	w:inject(TESTCHAR, qText(r), "WHISPER", d)
 	w:advance(2)
 	local pushed0 = #dTo(w, ANITA, TESTCHAR)
@@ -170,8 +170,11 @@ test("rings inbox: switch on, a rider asking as often as the code allows and a d
 		w:advance(5.2)
 		r.W.Ping() -- the rider's own pace: the code lets one Ping through every PING_GAP (20 s)
 	end
-	local pushed = #dTo(w, ANITA, TESTCHAR) - pushed0
-	ok(pushed >= 10, "the driver pushed " .. pushed .. " changes by whisper")
+	w:advance(20)
+	r.W.Ping()
+	w:advance(5)
+	local answered = #dTo(w, ANITA, TESTCHAR) - pushed0
+	ok(answered >= 2 and answered <= 6, "her questions were answered, and nothing more was sent: " .. answered .. " D")
 	eq(r.W.drivers[r.W.Key(ANITA)].price, 6200, "the rider has the last price")
 	for _, c in ipairs({ d, r }) do
 		eq(guard(c).stats().dropped, 0, c.player.name .. ": nothing dropped")

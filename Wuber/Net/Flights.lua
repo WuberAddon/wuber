@@ -202,7 +202,7 @@ end
 -- riders' questions), and nothing of ours waits to be sent.
 local function unasked(key)
 	local d = W.drivers[key] or W.hiddenDrivers[key]
-	if d and d.state == "open" then return false end
+	if d and not d.told and d.state == "open" then return false end
 	return W.QueueLength() == 0
 end
 
@@ -275,7 +275,7 @@ function CX.flyLater(addr, key)
 		return true
 	end
 	local d = W.drivers[key]
-	if d and d.state == "open" then return false end
+	if d and not d.told and d.state == "open" then return false end
 	if (fly.chanSent[key] or 0) >= NETK.FLY_CHAN_MAX then return false end
 	fly.later[key] = true
 	local delay = NETK.FLY_CHAN_MIN + math.random() * (NETK.FLY_CHAN_MAX_DELAY - NETK.FLY_CHAN_MIN)

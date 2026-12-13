@@ -708,19 +708,26 @@ end
 -- Drains owed riders at the outbox's own pace, topping up to a watermark of 2 waiting whispers.
 -- Order: repeat askers (untold) newest first, first-time askers (untold) newest first, already-told newest first; then, only
 -- when no question waits for its answer, the open and close notices (r.notice) newest first.
-local function drainOwed()
+local function drainOwed(base)
 	if not next(owed) then return end
 	local slots = 2 - fallbackWaiting()
 	if slots <= 0 then return end
 	local t = now()
 	local list, tiers = {}, {}
+	-- One beacon for the whole sorting pass, built when the first rider needs it: beaconFor(key) builds the same beacon
+	-- again for every rider (hundreds a second while many are owed), and only who may see it differs by rider.
+	local b0, sig0, built = base, base and signature(base) or nil, base ~= nil
 	for key, r in pairs(owed) do
 		if t - r.at > NETK.RIDER_KEEP or askerBooked(key, r.at) then
 			owed[key] = nil
 		else
 			list[#list + 1] = r
-			local rb = beaconFor(key)
-			local sig = rb and signature(rb) or "X"
+			if not built then
+				built = true
+				b0 = W.DriverBeacon()
+				sig0 = b0 and signature(b0) or nil
+			end
+			local sig = (b0 and not (b0.only and not b0.only[key])) and sig0 or "X" -- (as beaconFor(key) and its signature)
 			if r.notice then
 				tiers[key] = 4
 			elseif told[key] and told[key].sig == sig then
@@ -791,7 +798,7 @@ local function heardWhisperPing(addr, key, noPush)
 	else
 		owed[key] = { key = key, addr = addr, at = t, repeats = 0 }
 	end
-	drainOwed()
+	drainOwed(b) -- (b: the whole beacon, just built)
 end
 
 -- Every second: we went online or offline -> every rider who asked by whisper in the last 5.5 min
@@ -834,19 +841,27 @@ end
 -- heard a beacon and so starts as "told nothing"). A rider stays on this list while the ride lasts, also once
 -- their last Q is older than RIDER_KEEP.
 local passTold = {} -- [key] = { addr, on (the flag they last heard), at (last try) }
-local function ridingWithUs(key)
+-- group: this tick's group (see tickPass). Every rider who whispered us in the last 5.5 minutes is asked about once a
+-- second, hundreds on a busy evening: the group is walked once a tick (TransportMod.groupKeys), not once a rider. The
+-- answer is W.InGroupWith's own; a W.InGroupWith somebody replaced is asked as before.
+local function ridingWithUs(key, group)
 	for _, r in ipairs(W.incoming) do
 		if r.buyerKey == key and r.state == "accepted" then return true end
 	end
-	return W.InGroupWith(key)
+	if W.InGroupWith ~= TransportMod.inGroupWith then return W.InGroupWith(key) end
+	if not group.keys then group.keys = TransportMod.groupKeys() end
+	if next(group.keys) == nil then return false end
+	key = key and W.Key(key)
+	return key ~= nil and group.keys[key] == true
 end
 local function tickPass(b)
 	local on, t = b and b.showPass == true or false, now()
+	local group = {} -- (.keys: filled by the first rider asked about, so a tick with nobody to ask walks nothing)
 	for key in pairs(passTold) do
-		if not ridingWithUs(key) then passTold[key] = nil end
+		if not ridingWithUs(key, group) then passTold[key] = nil end
 	end
 	for key, r in pairs(fb.riders) do
-		if not passTold[key] and ridingWithUs(key) then passTold[key] = { addr = r.addr, on = on, at = -1000 } end
+		if not passTold[key] and ridingWithUs(key, group) then passTold[key] = { addr = r.addr, on = on, at = -1000 } end
 	end
 	-- HUNT-125: a rider who booked from our [Wuber] advert alone never asked (no fb.riders row) and
 	-- never heard our beacon: he has heard nothing, so the flag goes to him once it is on
