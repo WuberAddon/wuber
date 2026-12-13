@@ -235,7 +235,9 @@ function Lib.signature(ctx)
 			if s.otype == "EditBox" and f.GetText then parts[#parts + 1] = "edit" .. i .. tostring(f:GetText()) end
 		end
 	end
-	return table.concat(parts, "\1") .. "\2" .. table.concat(ids, ",")
+	-- the window's height and theme: Tall and the theme buttons redraw the window without a new word or frame (that is a change)
+	local ph, db = ctx.W and ctx.W.UI and ctx.W.UI.PHONE, ctx.W and ctx.W.db
+	return table.concat(parts, "\1") .. "\2" .. table.concat(ids, ",") .. "\2" .. tostring(ph and ph.h) .. "\2" .. tostring(db and db.theme)
 end
 
 -- what the fake game has recorded as sent so far, one counter per channel the harness keeps: addon messages, whispers, public chat,

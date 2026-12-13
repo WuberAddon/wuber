@@ -755,7 +755,7 @@ W.Listen("DRIVE_REMOVED", function(c, why)
 	local r = key and NET.rides[key]
 	if not r then return end
 	if customerOf(key) == c then return end -- still listed (back in the queue)
-	rideGone(key, r, why == "blocked" and "blocked" or "busy")
+	rideGone(key, r, (why == "blocked" or why == "closed") and why or "busy")
 end)
 
 W.Listen("DRIVE_CREW", function() DR.NetAttach() end)
@@ -764,7 +764,24 @@ W.Listen("DRIVE_RANK", function()
 	if NET.attached then checkBeacon() end
 end)
 
+-- (2.6.5 review item 2) Closing (Close on the Drive tab): Wuber riders still waiting in the queue are told N closed and
+-- leave the list, as a closed driver invites nobody and would otherwise keep them waiting with the place again every
+-- minute. Riders already invited or in the group stay; pausing is not closing.
+local function closedQueue()
+	if not NET.attached or call("Selling") ~= false then return end
+	local gone = {}
+	for key, r in pairs(NET.rides) do
+		local c = customerOf(key)
+		if c and c.state == "queued" and (r.stage or 0) < STAGE_RANK.summoning then gone[#gone + 1] = c end
+	end
+	for _, c in ipairs(gone) do
+		if W.InGroup() and call("IsLeader") then call("Send", "DROP", c.name) end
+		call("Remove", c, "closed")
+	end
+end
+
 W.Listen("SETTINGS", function(key)
+	if key == "drive" then closedQueue() end
 	if key == "drive" or key == "price" or key == "driver" or key == "summoners" then
 		if NET.attached then checkBeacon() else DR.NetAttach() end
 	end
