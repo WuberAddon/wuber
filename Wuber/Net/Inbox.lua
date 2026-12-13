@@ -69,7 +69,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			comm.echoAt = now()
 		elseif chan == "CHANNEL" then
 			fb.echoAt = now()
-			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").heard(chanName) end -- (the name is alive for me)
+			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").echoed(chanName) end -- (her own came back: alive for me)
 		end
 		return
 	end
@@ -102,7 +102,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			comm.heard = comm.heard + 1
 		else
 			fb.chanOthersAt = now()
-			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").heard(chanName) end -- (the name is alive for me)
+			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").heard(chanName) end -- (somebody is heard there)
 		end
 	end
 	W.net.heard = W.net.heard + 1
@@ -223,7 +223,9 @@ end)
 W.On("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, chanString, _, _, _, _, chanBase)
 	if isOurChannel(chanString) or isOurChannel(chanBase) then
 		keepNotice(kind)
-		if str(kind) == "WRONG_PASSWORD" then BaseMod.channelPassword(true) end
+		if str(kind) == "WRONG_PASSWORD" then -- (the name it is about: the walk may be testing one beside W.CHANNEL)
+			BaseMod.channelPassword(true, ((str(chanBase) and chanBase ~= "") and chanBase or chanString))
+		end
 		-- (Net.Base joinRefused: the channel is given up)
 		if str(kind) == "NOT_ALLOWED_IN_CHANNEL" or str(kind) == "BANNED" then
 			BaseMod.joinRefused((str(chanBase) and chanBase ~= "") and chanBase or chanString, str(kind))
