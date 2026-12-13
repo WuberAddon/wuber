@@ -141,7 +141,7 @@ local function baseScale()
 	local db = W.db or {}
 	local saved = N(db.scale)
 	if saved then return clamp(math.min(clamp(saved, 0.4, 2), s), 0.4, 2) end
-	return clamp(math.min(UI.DEFAULT_SCALE, s), 0.5, UI.DEFAULT_SCALE)
+	return clamp(math.min(UI.DEFAULT_SCALE, s, shareScale()), 0.5, UI.DEFAULT_SCALE) -- (#838) the size a small screen really draws
 end
 
 -- Pure height computation: Normal (600) or Tall (up to 820, capped by screen height / scale - chrome).
