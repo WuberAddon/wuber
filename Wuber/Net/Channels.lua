@@ -569,9 +569,13 @@ local function cancelAll()
 	if not Mod.tester() then Mod.dirty = false end
 end
 
--- Whether W.CheckChannel may join now: not at the channel limit (counted). (Paused or off: Mod.off.)
+-- Whether W.CheckChannel may join now: not at the channel limit (counted). (Paused or off: Mod.off.) A rider's one name may
+-- take any free slot of the game's limit (Mod.limit() + 2), as 2.6.4's did (Net.ChannelSlots.plan: the never-worse grid,
+-- a new rider with one or two slots free never joined); a driver keeps the two spare for NEXT and her tests.
 function Mod.mayJoin()
-	return not Mod.atLimit()
+	if Mod.tester() or W.CHANNEL_SLOTS_ON ~= true then return not Mod.atLimit() end
+	local _, n = listed()
+	return n < Mod.limit() + 2
 end
 
 -- Somebody put her out of a name of ours (B8 v3): a name she was in and did not leave is gone from the list. The first

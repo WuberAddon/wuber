@@ -531,9 +531,23 @@ local function applyTurnRow(row, from, place, t, me)
 	L.changed = true
 end
 
+-- (the cold ask) A table tagged with the id of my open cold request (Net.ChannelSlots coldMatch: within its K.COLD_KEEP s,
+-- K.COLD_SENDERS drivers at most) is taken as the answer of a question I asked that driver: under the same rules (its
+-- K.TABLES and rows, the trust of a turn's rows). Anything else unasked stays ignored. Returns the asked entry, or nil.
+local SLOTS = "Net.ChannelSlots"
+local function coldAsked(key, id, t)
+	local cs = W.modules and W.modules[SLOTS] and W.Mod(SLOTS)
+	if not (cs and type(cs.coldMatch) == "function" and cs.coldMatch(key, id)) then return nil end
+	local a = { at = t, rec = {}, why = "cold", done = true }
+	TT.asked[key] = a
+	TT.st.cold = (TT.st.cold or 0) + 1
+	return a
+end
+
 -- A table (an M, Z or I of kind f or c) from a driver I asked in turn.
 local function turnHeard(key, m)
 	local t, a = now(), TT.asked[key]
+	if (not a or t - a.at > K.TURN_KEEP) and m.cold then a = coldAsked(key, m.cold, t) end
 	if not a or t - a.at > K.TURN_KEEP or (m.what ~= "f" and m.what ~= "c") then L.st.ignored = L.st.ignored + 1 return end
 	-- one question takes K.TABLES packed tables and K.ANSWER_ROWS rows of them (2.6.5 riders are ready for a driver of a later
 	-- version who sends more than one); any other form keeps K.TABLE_ROWS
