@@ -1336,7 +1336,21 @@ end
 -- Start-up and events
 ---------------------------------------------------------------------------
 
-W.Listen("DRIVERS", function() UI.Refresh() end)
+-- (2.6.5) The first driver of an empty list is drawn at the next frame: Net.Beacons tells the screens of her at once
+-- (its hook slot firstSoon) and the window does not wait out the quarter second that gathers changes. ui.listedNone: the
+-- list on screen was empty when "DRIVERS" last came. Read through UI.Drivers, the list the screens draw.
+local function listedAny()
+	local list = UI.Drivers and UI.Drivers()
+	return type(list) == "table" and list[1] ~= nil
+end
+W.Mod("Net.Beacons").firstSoon = function()
+	return (ui.listedNone ~= false and UI.IsShown() and listedAny()) and true or false
+end
+W.Listen("DRIVERS", function()
+	local any = listedAny()
+	UI.Refresh(ui.listedNone ~= false and any)
+	ui.listedNone = not any
+end)
 W.Listen("FLIGHTS", function() UI.Refresh() end) -- a flight price came (own, shared or measured)
 W.Listen("RIDE", function()
 	W.Safe("ride toast", MomentsMod.onRide)

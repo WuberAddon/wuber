@@ -79,11 +79,19 @@ end
 
 -- "DRIVERS" once for a burst of beacons: 80 beacons in 2 s make
 -- one map / list / nameplate pass, not 80. A tenth of a second later.
+-- (2.6.5) Mod.firstSoon (a hook slot, set by UI.Window): true while the open window's list is empty and a driver has just
+-- been listed. That first driver is told at the next frame instead: she is what the rider is waiting for, and there is no
+-- burst to gather yet. Everything after her is gathered as before.
 local driversSoon = false
 function W.DriversChanged()
 	if driversSoon then return end
 	driversSoon = true
-	W.After(0.1, function()
+	local first, soon = Mod.firstSoon, false
+	if first then
+		local ok, yes = pcall(first)
+		soon = ok and yes == true
+	end
+	W.After(soon and 0 or 0.1, function()
 		driversSoon = false
 		W.Fire("DRIVERS")
 	end)
