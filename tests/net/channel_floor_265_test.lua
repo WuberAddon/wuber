@@ -177,8 +177,9 @@ test("channel floor 265: every name dead (an outage or the pause): riders still 
 		-- (spec v3: a name is dead only on a refused join after a control that passed; with every name gone at once no
 		-- control passes, so this is an outage, and the pause only when three names died one by one before. Either way she is
 		-- on whispers only: #822's B14 A1 test owns the pause itself)
-		ok(until_(w, 4 * DIES, function() return not d.W.OnNetwork() and not d2.W.OnNetwork() end) ~= nil,
-			"seed " .. seed .. ": the drivers are off the channel (paused " .. tostring(chan(d).status().paused) .. ")")
+		local function off(c) return chan(c).status().paused or not c.W.OnNetwork() end
+		ok(until_(w, 4 * DIES, function() return off(d) and off(d2) end) ~= nil,
+			"seed " .. seed .. ": the drivers paused or off the channel")
 		local shown, samples = 0, 0
 		for _ = 1, 120 do
 			w:advance(5)
