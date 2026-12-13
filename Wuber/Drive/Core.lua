@@ -1337,7 +1337,7 @@ local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "trie
 
 local function snapshot()
 	if not DR.on then return end
-	local list = {}
+	local list, clock = {}, GetTime()
 	for _, c in pairs(DR.customers) do
 		-- (AU24-36) a rider still waiting in the queue (not invited yet) is saved too
 		if DR.Rank and (DR.Rank(c.state) >= DR.Rank("joined") or c.state == "queued" or c.state == "invited") then
@@ -1347,7 +1347,7 @@ local function snapshot()
 				if type(v) == "string" or type(v) == "number" or type(v) == "boolean" then s[k] = v end
 			end
 			-- an invited rider: how long the invite has been out, so its deadline carries over
-			if c.state == "invited" then s.inviteAge = math.max(0, GetTime() - (c.invitedAt or c.at or GetTime())) end
+			if c.state == "invited" then s.inviteAge = math.max(0, clock - (c.invitedAt or c.at or clock)) end
 			list[#list + 1] = s
 		end
 	end
@@ -1383,6 +1383,7 @@ local function restore()
 	local list = {} -- in the order they came (the saved list is in no order)
 	for _, s in ipairs(q.list) do if type(s) == "table" then list[#list + 1] = s end end
 	table.sort(list, function(x, y) return (tonumber(x.order) or 0) < (tonumber(y.order) or 0) end)
+	local clock = GetTime()
 	for _, s in ipairs(list) do
 		local k = type(s) == "table" and W.Key(s.key)
 		-- (HUNT-126) a paid rider who had already left the group when the queue was saved comes back as the live
@@ -1402,10 +1403,10 @@ local function restore()
 				elseif invited then cust.state = "invited"
 				elseif DR.Rank(cust.state) < DR.Rank("joined") then cust.state = "joined" end
 				cust.cameWith, cust.helperOf = nil, nil
-				cust.at = GetTime()
+				cust.at = clock
 				cust.inviteAge = nil
-				if invited then cust.invitedAt = GetTime() - (tonumber(s.inviteAge) or 0) end
-				if cust.state == "arrived" then cust.arrivedAt = GetTime() end
+				if invited then cust.invitedAt = clock - (tonumber(s.inviteAge) or 0) end
+				if cust.state == "arrived" then cust.arrivedAt = clock end
 			end
 		end
 	end
