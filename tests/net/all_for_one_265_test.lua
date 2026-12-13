@@ -17,6 +17,8 @@
 --     her window lists the driver within 10 s;
 --   * a closed window asks nobody but a favourite, one question in 10 minutes.
 --   * spec A4: no second D to one asker within 15 s; spec A6: whispers shuffled on the ask-in-turn path change nothing.
+--   * spec v2: A2 the opening's per-client order, A4 the table's draw, B12 the place in a table header, B6/A5 a table's
+--     "closed" turns a channel-only row into a told row; a closing driver whispers only drivers whose own D reached her.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -1268,4 +1270,263 @@ test("spec A6: three drivers, every whisper shuffled (seeds 1 to 12): the rider 
 		T.clean(w)
 	end
 	eq(#bad, 0, table.concat(bad, "; "))
+end)
+
+
+---------------------------------------------------------------------------
+-- Spec v2 (13 Dec 2026): A2 the opening's order, A4 the table's draw, B12 the place in a table header, B6/A5 no ghosts
+---------------------------------------------------------------------------
+
+-- n open first-hand rows of this version at SPOT, heard at time t as a channel would set them (alike in every client)
+local function channelRows(c, n, t, prefix)
+	local keys = {}
+	for i = 1, n do
+		local name = (prefix or "Ch") .. alpha(i) .. " Drv"
+		local key = c.W.Key(name)
+		c.W.drivers[key] = { key = key, name = name, addr = name, state = "open", price = 6000, dest = SPOT, team = 3, seats = 0,
+			heard = t, via = "CHANNEL", chanAt = t, ver = c.W.VERSION, proto = c.W.PROTO }
+		keys[i] = key
+	end
+	return keys
+end
+
+test("spec A2 v2: 20 riders open in the same 10 s while a channel is live: no driver is sent more than twice her even share of the opening questions", function()
+	local w = T.newWorld({ seed = 61 })
+	local rs = {}
+	for i = 1, 20 do rs[i] = tRider(w, {}, { name = "Ro" .. alpha(i) .. " Look" }) end
+	T.settle(w)
+	local N, count = 6, {}
+	for _, r in ipairs(rs) do
+		local t = now(r)
+		channelRows(r, N, t)
+		local c = r.W.Mod("Net.RingTurn").candidates(t, false)
+		for j = 1, 2 do
+			local e = c[j]
+			if e then count[e.key] = (count[e.key] or 0) + 1 end
+		end
+	end
+	local total, most = 0, 0
+	for _, n in pairs(count) do total, most = total + n, math.max(most, n) end
+	eq(total, 40, "every rider's opening names two drivers")
+	local share = total / N
+	ok(most <= 2 * share, "no driver over twice her even share (" .. most .. " of " .. total .. ", share " .. string.format("%.1f", share) .. ")")
+	T.clean(w)
+end)
+
+test("spec A2 v2: the opening's order is favourites, then drivers who answered her by whisper (the latest first), then the rest; with no channel it asks as today", function()
+	local w = T.newWorld({ seed = 62 })
+	local r = tRider(w, {})
+	T.settle(w)
+	local t = now(r)
+	local keys = channelRows(r, 5, t)
+	local fb = r.W.Mod("Net.Base").fb
+	fb.answeredAt[keys[2]] = t - 30
+	fb.answeredAt[keys[4]] = t - 10
+	r.W.ToggleFav(keys[5])
+	local c = r.W.Mod("Net.RingTurn").candidates(t, false)
+	eq(c[1] and c[1].key, keys[5], "the favourite first")
+	eq(c[2] and c[2].key, keys[4], "then the one who answered her last")
+	eq(c[3] and c[3].key, keys[2], "then the one who answered her before")
+	-- no channel: every row is a whisper of her own question, heard at different times: the latest first, as today
+	r.W.ToggleFav(keys[5])
+	for i, key in ipairs(keys) do
+		local d = r.W.drivers[key]
+		d.via, d.chanAt, d.heard, d.whisperAt = "WHISPER", nil, t - 10 * i, t - 10 * i
+		fb.answeredAt[key] = t - 10 * i
+	end
+	c = r.W.Mod("Net.RingTurn").candidates(t, false)
+	local got = {}
+	for i = 1, 5 do got[i] = c[i] and c[i].key or "-" end
+	eq(table.concat(got, ","), table.concat(keys, ","), "no channel: the latest answer first, as today")
+	T.clean(w)
+end)
+
+test("spec A4 v2: 30 open drivers on one live channel and a rider who hears no channel: within 10 table answers she has been told every one of them", function()
+	local w = T.newWorld({ seed = 63 })
+	local d1 = tDriver(w, dname(1), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d1)
+	w:advance(30)
+	local ver, me = d1.W.VERSION, dname(1)
+	w:addBot("Deck Asker", { spot = SPOT })
+	local q = d1.W.Encode("Q", "0", "", "", "", "l", "", ver)
+	local seen, answers, after3, most = {}, 0, nil, 0
+	for i = 1, 10 do
+		channelRows(d1, 30, now(d1), "Dk")
+		local mark = #w.addonLog
+		w:inject("Deck Asker", q, "WHISPER", d1)
+		w:advance(11)
+		local rows = lastZRows(w, d1, me, "Deck Asker", mark)
+		if rows then
+			answers = answers + 1
+			most = math.max(most, #rows)
+			for _, row2 in ipairs(rows) do
+				if row2.key ~= d1.W.Key(me) then seen[row2.key] = true end
+			end
+		end
+		if i == 3 then
+			after3 = 0
+			for _ in pairs(seen) do after3 = after3 + 1 end
+		end
+	end
+	local n = 0
+	for _ in pairs(seen) do n = n + 1 end
+	eq(answers, 10, "ten tables")
+	ok(most <= 12, "at most 12 rows a table (" .. most .. ")")
+	eq(n, 30, "every one of the 30 told within 10 answers")
+	eq(after3, 30, "drawn, not the freshest: three answers to one asker name all 30 (" .. tostring(after3) .. ")")
+	T.clean(w)
+end)
+
+test("spec B12 v2: a table header carries her channel place; '3' reads as hears; 'abc', '0', '-3', '2.5', '401' as no place; an M byte for byte as today", function()
+	local w = T.newWorld({ seed = 64 })
+	local r = tRider(w, {})
+	T.settle(w)
+	local RL = r.W.Mod("Net.RingList")
+	local rows = { row("Hdr Driver") }
+	local plainZ = RL.buildZ("f", rows, nil, SPOT)
+	local plainM = RL.buildM("f", rows, nil, SPOT)
+	ok(plainZ[1] == "0" or plainZ[1] == "1", "without the channel walk: today's flag (" .. tostring(plainZ[1]) .. ")")
+	r.W.ChannelPlaceFlag = function() return "3" end
+	local z = RL.buildZ("f", rows, nil, SPOT)
+	eq(z[1], "3", "a Z's first header field is her place")
+	local m = RL.parseZ(z)
+	eq(m.hears, true, "'3' reads as hears the channel")
+	eq(m.chanPlace, 3, "and as place 3")
+	eq(table.concat(RL.buildM("f", rows, nil, SPOT), "~"), table.concat(plainM, "~"), "an M is byte for byte today's")
+	r.W.ChannelPlaceFlag = function() return "abc" end
+	eq(RL.buildZ("f", rows, nil, SPOT)[1], plainZ[1], "a flag that is not a place: today's flag")
+	r.W.ChannelPlaceFlag = nil
+	for _, bad in ipairs({ "abc", "0", "-3", "2.5", "401", "" }) do
+		local f = { bad }
+		for i = 2, #z do f[i] = z[i] end
+		local m2 = RL.parseZ(f)
+		eq(m2 and m2.chanPlace, nil, "'" .. bad .. "' is no place")
+		if bad ~= "401" then eq(m2 and m2.hears, false, "'" .. bad .. "' does not read as hears") end
+	end
+	local one = { "1" }
+	for i = 2, #z do one[i] = z[i] end
+	eq(RL.parseZ(one).hears, true, "2.6.4's '1' still reads as hears")
+	-- the answering driver's place goes to the channel walk as one voice of hers, when that module is there
+	local got
+	r.W.modules["Net.ChannelSlots"] = r.W.modules["Net.ChannelSlots"] or { seq = 0, deps = {}, opts = {} }
+	r.W.Mod("Net.ChannelSlots").noteNamed = function(key, i) got = key .. "=" .. tostring(i) end
+	w:addBot("Hdr Teller", { spot = SPOT })
+	RL.heardZ("Hdr Teller", "Hdr Teller", r.W.Key("Hdr Teller"), z, "WHISPER")
+	eq(got, r.W.Key("Hdr Teller") .. "=3", "her own table's header names her place")
+	T.clean(w)
+end)
+
+-- (spec B6 v2) a rider with Lig Teller (who answers every table question with her D and a table that calls cDriver closed) and
+-- cDriver held first-hand; viaChannel: cDriver's latest own word reached the rider on a channel
+local function closedScene(seed, viaChannel, cAnswers)
+	local w = T.newWorld({ seed = seed })
+	local r = tRider(w, { "Lig Teller" })
+	w:addBot("Lig Teller", { spot = SPOT })
+	w:addBot("Cha Driver", { spot = SPOT })
+	T.settle(w)
+	local ver = r.W.VERSION
+	dFrom(w, r, "Lig Teller", ver)
+	dFrom(w, r, "Cha Driver", ver)
+	w:advance(1)
+	local d = listed(r, "Cha Driver")
+	if viaChannel then
+		d.whisperAt = now(r) - 60
+		r.W.Mod("Net.Base").fb.answeredAt[d.key] = now(r) - 60
+		d.chanAt, d.via = now(r), "CHANNEL"
+	end
+	r.W.UI.Toggle(true)
+	local seen, askedC = #qsFrom(w, TESTCHAR), 0
+	local function serve(seconds, onEach)
+		for _ = 1, seconds do
+			w:advance(1)
+			local qs = qsFrom(w, TESTCHAR)
+			for i = seen + 1, #qs do
+				if qs[i].to == "Lig Teller" and qs[i].ask == "l" then
+					dFrom(w, r, "Lig Teller", ver)
+					zFrom(w, r, "Lig Teller", { row("Cha Driver", "g", 0, 0, 1) })
+				end
+				if qs[i].to == "Cha Driver" then
+					askedC = askedC + 1
+					if cAnswers then dFrom(w, r, "Cha Driver", ver) end
+				end
+			end
+			seen = #qs
+			if onEach then onEach() end
+		end
+	end
+	return w, r, serve, function() return askedC end
+end
+
+test("spec B6 v2: a liar's 'closed' about an open channel driver costs her one question and under 60 s unbookable, never the row", function()
+	local w, r, serve, askedC = closedScene(65, true, true)
+	local toldFor, maxRun, run = 0, 0, 0
+	serve(120, function()
+		local d = listed(r, "Cha Driver")
+		if d and d.told then toldFor, run = toldFor + 1, run + 1 else run = 0 end
+		maxRun = math.max(maxRun, run)
+		ok(d ~= nil, "her row is never removed")
+	end)
+	ok(toldFor > 0, "the table's 'closed' made her row a told row (not bookable)")
+	ok(maxRun < 60, "unbookable under 60 s at a time (" .. maxRun .. " s)")
+	ok(askedC() >= 1, "she was asked herself")
+	local d = listed(r, "Cha Driver")
+	ok(d and not d.told, "her own answer made the row hers again")
+	T.clean(w)
+end)
+
+test("spec B6 v2: a closed driver whose channel X was lost stops being bookable at the first table that says so; gone 150 s later when she never answers", function()
+	local w, r, serve = closedScene(66, true, false)
+	local firstTold
+	local t0 = now(r)
+	serve(200, function()
+		local d = listed(r, "Cha Driver")
+		if not firstTold and (not d or d.told) then firstTold = now(r) - t0 end
+	end)
+	ok(firstTold ~= nil and firstTold <= 15, "not bookable from the first table's 'closed' (" .. tostring(firstTold) .. " s)")
+	eq(listed(r, "Cha Driver"), nil, "gone when she never answers")
+	T.clean(w)
+end)
+
+test("spec B6 v2 / A5: a table's 'closed' never touches a row the driver whispered herself", function()
+	local w, r, serve = closedScene(67, false, false)
+	serve(60, function()
+		local d = listed(r, "Cha Driver")
+		ok(d and not d.told, "her whispered row stays hers")
+	end)
+	T.clean(w)
+end)
+
+test("spec A5 v2 (closing): a closing driver whispers 'closed' to a driver whose own D reached her, also one last heard 400 s ago by whisper; never to a row merely staged on screen", function()
+	local w = T.newWorld({ seed = 68 })
+	local d1 = tDriver(w, dname(1), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d1)
+	w:advance(30)
+	w:addBot("Old Whisperer", { spot = SPOT })
+	w:addBot("Staged Row", { spot = SPOT })
+	dFrom(w, d1, "Old Whisperer", d1.W.VERSION)
+	w:advance(1)
+	local t = now(d1)
+	local ow = d1.W.Key("Old Whisperer")
+	local d = d1.W.drivers[ow]
+	ok(d ~= nil, "the real driver is held")
+	d.heard, d.whisperAt = t - 400, t - 400
+	d1.W.Mod("Net.Base").fb.lastBeacon[ow] = nil -- (that record is kept 330 s; her row lives longer)
+	local sk = d1.W.Key("Staged Row")
+	d1.W.drivers[sk] = { name = "Staged Row", key = sk, dest = SPOT, price = 5000, state = "open", team = 3, service = "Staged Rides", heard = t }
+	local mark = #w.addonLog
+	T.goOffline(d1)
+	w:advance(30)
+	local toOld, toStaged = 0, 0
+	for i = mark + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == dname(1) and e.chatType == "WHISPER" and e.result == 0 and e.text:find("^X") then
+			if e.target == "Old Whisperer" then toOld = toOld + 1 end
+			if e.target == "Staged Row" then toStaged = toStaged + 1 end
+		end
+	end
+	ok(toOld >= 1, "the driver heard 400 s ago by whisper is told")
+	eq(toStaged, 0, "nothing to a row staged on screen")
+	T.clean(w)
 end)

@@ -4,7 +4,7 @@
 --   under section C's rules. Moved out of Net.RingRider whole (no behaviour change); its constants stay in RingRider's K.
 -- API: for Net.RingRider only: Mod.on, Mod.TT, Mod.min, Mod.old, Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire
 -- Internals: TT (the state of the turns), updated, turnActive, openCandidates, pollPool, pickNext, pickHint, askTurn,
---   askUnknown, askOldAgain, openBurst, failover, turnStep, applyTurnRow, turnHeard, turnAudit, expireTurn
+--   askUnknown, askOldAgain, openBurst, failover, turnStep, applyTurnRow, turnHeard, turnAudit, expireTurn, shuffleRank
 -- Uses: Core.Base; at call time Net.RingRider (K, L, Mod.inner: its helpers), Net.Base (fb, NETK, now), Net.RingList (the
 --   codec, K.TURN_ON), Net.RingTrust (through RingRider's trust)
 -- Later: (nothing)
@@ -59,6 +59,7 @@ local TT = {
 	turns = 0,        -- polls so far (every K.UNKNOWN_EVERY-th asks a name of unknown version)
 	miss = {},        -- key -> { prev, last }: when her last two turn questions left (both unanswered: a saved name rests)
 	named = {},       -- key -> when a table last named her open (an older driver it names is asked herself less often)
+	shuf = {},        -- key -> her per-client place in "the rest" of the opening (spec A2 v2; a hash, kept for the session)
 }
 Mod.TT = TT -- (Net.RingRider reads it: the opening, the closed window's rest, the stats)
 
@@ -102,14 +103,34 @@ local function turnActive(t)
 	return false
 end
 
--- Whom the opening asks: first-hand open drivers of this version (the freshest first), then the names of my saved list (the
--- latest seen first). recentToo: also those asked in the last K.OPEN_SKIP s.
+-- (spec A2 v2) A per-client place for each driver: the order of "the rest" in the opening. A hash of my own name and hers, so
+-- every rider has her own order (twenty riders who hear the same channel do not all ask the same two) and the order is the
+-- same on every machine (no random stream: a test passes alike everywhere).
+local function shuffleRank(key)
+	local r = TT.shuf[key]
+	if not r then
+		local s, h = tostring(base().myKey and base().myKey() or "") .. "|" .. tostring(key), 5381
+		for i = 1, #s do h = (h * 33 + s:byte(i)) % 2147483647 end
+		r = h
+		TT.shuf[key] = r
+	end
+	return r
+end
+
+-- Whom the opening asks (spec A2 v2): first-hand open drivers of this version, favourites first, then those who answered HER by
+-- whisper (fb.answeredAt: a whispered D, the latest first), then the rest in a per-client random order; nothing a channel sets
+-- alike in every client (d.heard) ranks anybody. Then the names of my saved list (the latest seen first). recentToo: also those
+-- asked in the last K.OPEN_SKIP s.
 function openCandidates(t, recentToo)
 	local fb, out, have = base().fb, {}, {}
 	for key, d in pairs(W.drivers) do
 		have[key] = true
 		if updated(key, d) and d.state ~= "paused" and usable(key, t) then
-			out[#out + 1] = { key = key, name = d.name, addr = d.addr or d.name, at = d.heard or 0, first = true }
+			local answered = fb.answeredAt[key] -- (a whispered D; d.whisperAt also counts her table's own row, a whispered answer)
+			if d.whisperAt and (not answered or d.whisperAt > answered) then answered = d.whisperAt end
+			local tier = (W.IsFav and W.IsFav(key)) and 0 or (answered and 1 or 2)
+			out[#out + 1] = { key = key, name = d.name, addr = d.addr or d.name, at = answered or 0, first = true, tier = tier,
+				shuf = shuffleRank(key) }
 		end
 	end
 	local listedAny = false -- (a saved name below is never listed: another driver is)
@@ -134,6 +155,13 @@ function openCandidates(t, recentToo)
 	end
 	table.sort(keep, function(a, b)
 		if a.first ~= b.first then return a.first end
+		if a.first then
+			if a.tier ~= b.tier then return a.tier < b.tier end
+			if a.tier == 2 then
+				if a.shuf ~= b.shuf then return a.shuf < b.shuf end
+				return a.key < b.key
+			end
+		end
 		if a.at ~= b.at then return a.at > b.at end
 		return a.key < b.key
 	end)
@@ -177,8 +205,8 @@ local function pickNext(t, except)
 			local meta = L.told[e.key]
 			local at, n = meta.since or t, 0
 			for _ in pairs(meta.tellers or meta.vouchers) do n = n + 1 end
-			local sole = n <= 1
-			if t - at >= K.ROW_LIFE / 3 and (not best or (sole and not bestSole) or (sole == bestSole and at < bestAt)) then
+			local sole = n <= 1 or meta.goneAt ~= nil -- (spec B6 v2: a row a table called closed is asked herself first, at once)
+			if (t - at >= K.ROW_LIFE / 3 or meta.goneAt) and (not best or (sole and not bestSole) or (sole == bestSole and at < bestAt)) then
 				best, bestAt, bestSole = e, at, sole
 			end
 		end
@@ -435,6 +463,15 @@ local function applyTurnRow(row, from, place, t, me)
 			if row.mark == 1 or not meta or next(meta.vouchers) == nil then dropTold(key, "g") end
 		elseif d and row.mark == 1 then
 			trust("goneSaid", from, key) -- (a voice, never a removal: a driver I heard myself stays)
+			if d.chanAt and d.chanAt > (d.whisperAt or -1) then
+				-- (spec B6 v2, A5: no ghosts) her latest own word reached me on a channel, where her X may have been lost: her row
+				-- becomes a told row now (shown, not bookable), asked herself at the next turn and gone K.ROW_LIFE s later unless
+				-- she speaks herself (Net.Beacons hands her own word to Net.RingRider.firstHand). A row she whispered stays.
+				d.told, d.toldBy, d.toldAt, d.toldAge = true, from, t, 0
+				L.told[key] = { vouchers = { [from] = t }, firsts = {}, tellers = {}, since = t, goneAt = t }
+				TT.st.demoted = (TT.st.demoted or 0) + 1
+				L.changed = true
+			end
 		end
 		return
 	end
@@ -579,6 +616,7 @@ function expireTurn(t)
 			for _, at in pairs(meta.vouchers) do
 				if t - at < K.ROW_LIFE then live = true break end
 			end
+			if meta.goneAt and t - meta.goneAt >= K.ROW_LIFE then live = false end -- (spec B6 v2: "closed" said; no table keeps her)
 			local n, only = 0, nil
 			for v in pairs(meta.tellers or meta.vouchers) do n, only = n + 1, v end
 			if not live then

@@ -11,7 +11,7 @@
 --   (2.6.5): Mod.packRow, Mod.unpackRow, Mod.buildZ, Mod.parseZ, Mod.verFor, Mod.heardZ; the code list (2.6.5): Mod.packCode,
 --   Mod.unpackCode, Mod.buildI, Mod.parseI, Mod.peekI, Mod.seqChar, Mod.codesOn, Mod.heardI
 -- Internals: K (the constants table), S (the state), registered, stage, offerRows, ringRows, heldRows, lacking, lighthouse,
---   secondOpinion, driverCheck, owe, detect, pushOwed, pull, addProv, step
+--   secondOpinion, driverCheck, owe, detect, pushOwed, pull, addProv, step, placeFlag, readHeader (also Mod.readHeader), noteNamed
 -- Uses: Core.Base (looked up when called: Net.Base, Net.Beacons, Net.Discovery, Net.Rings, Net.RingBudget; optional: Net.RingGuard,
 --   Net.RingTrust, Net.RingRider)
 -- Later: Net.Inbox and Net.Beacons call in through one-line hooks (marked "-- rings"); Net.RingRider builds on the codec
@@ -46,7 +46,9 @@
 -- (12) drivers instead of 6 and a busy lighthouse spends fewer whispers on a list. M and Q are frozen as 2.6.4 shipped them;
 -- Z is another kind beside them, and plain printable text like them (letters and digits before the name; no raw bytes).
 --   Z (by whisper only): Z~proto~f1~f2~f3~f4~row~row...  f1, f3 and f4 are those of an M, f2 is "f", "c" or "s" (a driver's
---     check is always answered by an M: it is one message either way). A row is  H P AA price Name  written with no
+--     check is always answered by an M: it is one message either way). (spec B12 v2) f1 of a Z or an I is "0" or the place
+--     (1 to K.CHAN_PLACE_MAX) of the channel name she speaks on, "1" on WuberNet as in an M; a reader takes "hears" from any whole
+--     number of 1 or more and the place only from 1 to K.CHAN_PLACE_MAX. An M's f1 stays "1"/"0". A row is  H P AA price Name  written with no
 --     separator; every character before the name is one of 0-9A-Za-z, read as a base-62 digit (0-9 = 0..9, A-Z = 10..35,
 --     a-z = 36..61):
 --       H      n * 8 + state * 2 + mark: state 0 = o, 1 = b, 2 = p, 3 = g; mark 1 = heard from her myself, 0 = told; n = how
@@ -133,6 +135,7 @@ local K = {
 	CLOSED_TELL = 300,    -- a driver I held first-hand who closed or left is told as gone in my tables this long
 	HINT_GAP = 20,        -- the one name a table question may carry: I ask at most one such name in this many seconds ...
 	HINT_SAME = 300,      -- ... and the same name at most once in this long (fifty riders naming one ghost cost one question)
+	CHAN_PLACE_MAX = 400, -- (spec B12 v2) a table header's channel place is a whole number from 1 to this; anything else is no place
 }
 Mod.K = K
 
@@ -302,6 +305,26 @@ local function hearsFlag()
 	local ok, v = pcall(function() return B.chanFlag() end)
 	return ok and v == "1" and "1" or "0"
 end
+
+-- (spec B12 v2) The first header field of a 2.6.5 table (Z, I): W.ChannelPlaceFlag() when the channel walk gives it ("0", or the
+-- place 1 to K.CHAN_PLACE_MAX she speaks on; WuberNet is "1", the same byte as today), else today's flag. An M keeps hearsFlag.
+local function placeFlag()
+	if type(W.ChannelPlaceFlag) == "function" then
+		local ok, v = pcall(W.ChannelPlaceFlag)
+		local n = ok and tonumber(v) or nil
+		if n and n == math.floor(n) and n >= 0 and n <= K.CHAN_PLACE_MAX then return tostring(n) end
+	end
+	return hearsFlag()
+end
+
+-- (spec B12 v2) A table's first header field read: hears = a whole number of 1 or more (2.6.4's "1" too); the place = that
+-- number when it is 1 to K.CHAN_PLACE_MAX, else nil ("abc", "0", "-3", "2.5", "401": no place).
+local function readHeader(v)
+	local n = type(v) == "string" and v:match("^[1-9]%d*$") and tonumber(v) or nil
+	if not n then return false, nil end
+	return true, (n <= K.CHAN_PLACE_MAX) and n or nil
+end
+Mod.readHeader = readHeader
 
 -- The fields of one M for W.SendTo(name, "M", unpack(fields)): what is "f", "c", "s" or "d"; rows a list of
 -- { name, place, state, price, age, mark } in the order wanted (each row carries the place it is at: the driver's own
@@ -543,7 +566,7 @@ end
 -- the fields, how many rows went in and how many entries were used up; nil for another what.
 function Mod.buildZ(what, rows, unknown, place)
 	if not (what == "f" or what == "c" or what == "s") then return nil end
-	local hears, f4 = hearsFlag(), what == "s" and codesText(unknown) or ""
+	local hears, f4 = placeFlag(), what == "s" and codesText(unknown) or ""
 	local base = #("Z~" .. tostring(W.PROTO)) + 1 + #hears + 1 + #what + 1 + #f4
 	local list, index, f3len, rowsLen = {}, {}, 0, 0
 	local encoded, took, used, prev = {}, 0, 0, nil
@@ -585,7 +608,8 @@ function Mod.parseZ(fields)
 	local raw = type(fields[3]) == "string" and fields[3] or ""
 	if #raw > K.PLACES_BYTES then return nil, "places" end
 	local places = splitPlaces(raw)
-	local m = { hears = fields[1] == "1", what = what, place = places[1], places = places, rows = {}, bad = 0,
+	local hears, chanPlace = readHeader(fields[1])
+	local m = { hears = hears, chanPlace = chanPlace, what = what, place = places[1], places = places, rows = {}, bad = 0,
 		unknown = what == "s" and parseCodes(fields[4]) or {} }
 	local seen, prev = {}, nil
 	for i = 5, #fields do
@@ -710,7 +734,7 @@ end
 -- the code items in order as { code, key }; nil for another what or without a table.
 function Mod.buildI(what, rows, tab, sync, place)
 	if not (what == "f" or what == "c") or type(tab) ~= "table" or type(sync) ~= "string" or not sync:match("^%w%w$") then return nil end
-	local hears, spare = hearsFlag(), #cleanPlace(place)
+	local hears, spare = placeFlag(), #cleanPlace(place)
 	local base = #("I~" .. tostring(W.PROTO)) + 1 + #hears + 1 + 1 + #sync
 	local list, index, f3len, rowsLen = {}, {}, 0, 0
 	local out, refs, done = {}, {}, {}
@@ -804,7 +828,8 @@ function Mod.parseI(fields, tab)
 		end
 	end
 	if #said > K.CODE_ITEMS then return nil, "rows" end
-	local m = { hears = fields[1] == "1", what = what, tok = tok, seq = seq, place = places[1], places = places, rows = {}, bad = bad,
+	local hears, chanPlace = readHeader(fields[1])
+	local m = { hears = hears, chanPlace = chanPlace, what = what, tok = tok, seq = seq, place = places[1], places = places, rows = {}, bad = bad,
 		unread = 0, unknown = {} }
 	local seen = {}
 	for _, s in ipairs(said) do
@@ -843,6 +868,7 @@ end
 ---------------------------------------------------------------------------
 
 local S = {
+	deck = nil,            -- (spec A4 v2) keys of the drivers I hold, shuffled: the next ones go in my next table when I hold more than 11
 	subs = {}, nSubs = 0,  -- key -> { key, name, addr, place ("" = all my ring), codes (set), at, owed = { key -> row }, pending }
 	last = nil,            -- key -> { name, state, price, place }: my ring's rows as last seen (kept only while somebody is subscribed)
 	asked = {},            -- key -> { what, at }: a question of mine that an M may answer
@@ -1409,8 +1435,52 @@ end
 
 -- Every driver I hold first-hand at place p ("" = all), the freshest first, then those who closed or left in the last
 -- K.CLOSED_TELL seconds as gone rows; at most K.TABLE_ROWS, open rows first. Never a told row, never a pulled one.
+-- (spec A4 v2) When more than K.TABLE_ROWS - 1 qualify, that many are drawn at random for each answer: never "the freshest",
+-- which a live channel makes the same rows in every driver's table.
 local function tableRows(p, except, t)
 	local rows = heldRows(p, except, false)
+	local keep = K.TABLE_ROWS - 1
+	if #rows > keep then
+		-- drawn from my own shuffled deck of the drivers I hold, the next ones each answer: random, and an asker who asks me
+		-- again hears the others before anybody twice (a newcomer joins the deck's end; a spent deck is shuffled anew)
+		local byKey, picked = {}, {}
+		for _, r in ipairs(rows) do byKey[r.key] = r end
+		local deck, inDeck = S.deck or {}, {}
+		for _, k in ipairs(deck) do inDeck[k] = true end
+		local fresh = {}
+		for k in pairs(byKey) do
+			if not inDeck[k] then fresh[#fresh + 1] = k end
+		end
+		table.sort(fresh)
+		for i = #fresh, 2, -1 do
+			local j = math.random(1, i)
+			fresh[i], fresh[j] = fresh[j], fresh[i]
+		end
+		for _, k in ipairs(fresh) do deck[#deck + 1] = k end
+		local pass = 0
+		while #picked < keep and pass < 2 do
+			while #deck > 0 and #picked < keep do
+				local k = table.remove(deck, 1)
+				if byKey[k] and not picked[k] then picked[k] = true picked[#picked + 1] = byKey[k] end
+			end
+			if #picked < keep then
+				-- a spent deck: every driver I hold, shuffled anew
+				for k in pairs(byKey) do
+					if not picked[k] then deck[#deck + 1] = k end
+				end
+				table.sort(deck)
+				for i = #deck, 2, -1 do
+					local j = math.random(1, i)
+					deck[i], deck[j] = deck[j], deck[i]
+				end
+			end
+			pass = pass + 1
+		end
+		S.deck = deck
+		rows = {}
+		for i = 1, #picked do rows[i] = picked[i] end
+		sortRows(rows)
+	end
 	local have = {}
 	for _, r in ipairs(rows) do have[r.key] = true end
 	local gone = {}
@@ -1701,6 +1771,14 @@ function Mod.heard(addr, name, key, fields, chan)
 	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
 end
 
+-- (spec B12 v2) The answering driver's own table header named the place she speaks on: one voice of hers for the channel
+-- walk (Net.ChannelSlots.noteNamed, when that module is in this build). Nothing else here reads it.
+local function noteNamed(key, place)
+	if not place or not W.modules["Net.ChannelSlots"] then return end
+	local cs = W.Mod("Net.ChannelSlots")
+	if type(cs.noteNamed) == "function" then pcall(cs.noteNamed, key, place) end
+end
+
 -- The handler of the kind Z, the packed list (2.6.5; Net.Inbox, whisper only): read into the table an M gives and handed to
 -- the rider side like an M. A driver's check is never answered with a Z, so there is no "d" here.
 function Mod.heardZ(addr, name, key, fields, chan)
@@ -1710,6 +1788,7 @@ function Mod.heardZ(addr, name, key, fields, chan)
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		m.form = "Z"
+		noteNamed(key, m.chanPlace)
 		local rr = W.Mod("Net.RingRider")
 		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
 		else S.stats.ignored = S.stats.ignored + 1 end
@@ -1744,6 +1823,7 @@ function Mod.heardI(addr, name, key, fields, chan)
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		m.form = "I"
+		noteNamed(key, m.chanPlace)
 		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
 		else S.stats.ignored = S.stats.ignored + 1 end
 		if rr and type(rr.syncNext) == "function" then rr.syncNext(key) end
