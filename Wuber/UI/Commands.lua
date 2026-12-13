@@ -730,7 +730,8 @@ function W.MissingParts()
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it
 	if type(W.Theme) ~= "table" or type(W.Theme.Stack) ~= "function" then out[#out + 1] = "Theme_Stack" end
 	for _, p in ipairs(MOD_PARTS) do
-		local ok, mod = pcall(W.Mod, p[1])
+		local ok, mod = false, nil
+		if W.modules[p[1]] then ok, mod = pcall(W.Mod, p[1]) end -- (asking the registry for a module not loaded is a login error)
 		if not ok or type(mod) ~= "table" or type(mod[p[2]]) ~= "function" then out[#out + 1] = p[1]:gsub("%.", "_") end
 	end
 	if W.RINGS_WAS_ON then for _, p in ipairs({ { "Rings", "tick" }, { "RingBudget", "arrange" }, { "RingGuard", "drop" }, { "RingRider", "tick" }, { "RingTurn", "step" }, { "RingList", "tick" }, { "RingTrust", "tick" } }) do if not (W.modules["Net." .. p[1]] and type(W.Mod("Net." .. p[1])[p[2]]) == "function") then out[#out + 1] = "Net_" .. p[1] end end end -- rings

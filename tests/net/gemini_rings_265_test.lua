@@ -247,6 +247,7 @@ test("gemini 12: a driver's second D to the same rider within 10 s, with its ord
 	end
 	eq(#sent, 2, "two D went")
 	for i, text in ipairs(sent) do ok(#text <= 250, "D " .. i .. " is " .. #text .. " bytes") end
-	ok(sent[2] and sent[2]:find("~1$"), "the second carries its number")
+	local function number(text) local _, _, g = d.W.Decode(text or ""); return tonumber(g and g[26]) end
+	ok(number(sent[1]) and number(sent[2]) and number(sent[2]) > number(sent[1]), "each carries its number, the second the higher")
 	T.clean(w)
 end)
