@@ -170,11 +170,17 @@ local function pickNext(t, except)
 	local same = la and la.alive and t - la.at < K.SAME_GAP -- (an unanswered one is asked again at the next turn)
 	if #first + #told == 0 and except and not same then first, told = pollPool(t, nil, true) end
 	if #told > 0 and not TT.lastTold then
-		-- a told row is asked herself before her K.ROW_LIFE runs out: the oldest held a third of it (her own word, or her row goes)
-		local best, bestAt
+		-- a told row is asked herself before her K.ROW_LIFE runs out: one held a third of it (her own word, or her row goes);
+		-- a row one teller alone gives first (it goes at K.ROW_LIFE unless she answers herself), then the oldest
+		local best, bestAt, bestSole
 		for _, e in ipairs(told) do
-			local at = L.told[e.key].since or t
-			if t - at >= K.ROW_LIFE / 3 and (not best or at < bestAt) then best, bestAt = e, at end
+			local meta = L.told[e.key]
+			local at, n = meta.since or t, 0
+			for _ in pairs(meta.tellers or meta.vouchers) do n = n + 1 end
+			local sole = n <= 1
+			if t - at >= K.ROW_LIFE / 3 and (not best or (sole and not bestSole) or (sole == bestSole and at < bestAt)) then
+				best, bestAt, bestSole = e, at, sole
+			end
 		end
 		if best then return best end
 	end

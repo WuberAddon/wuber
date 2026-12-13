@@ -1058,8 +1058,8 @@ test("spec A6: an X overtaken by another driver's older table: the closed driver
 		local w, r, serve, asked = turnScene(42, function(w2, r2)
 			dFrom(w2, r2, "Lig Teller", r2.W.VERSION)
 			if closeNow then
-				if xFirst then w2:inject("Ann Closer", "X", "WHISPER", r2) tableOf(w2, r2)
-				else tableOf(w2, r2) w2:inject("Ann Closer", "X", "WHISPER", r2) end
+				if xFirst then w2:inject("Ann Closer", r2.W.Encode("X"), "WHISPER", r2) tableOf(w2, r2)
+				else tableOf(w2, r2) w2:inject("Ann Closer", r2.W.Encode("X"), "WHISPER", r2) end
 				closeNow = false
 			end
 		end)
