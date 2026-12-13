@@ -166,6 +166,17 @@ local function queue(item)
 		local who = item.text:match("^ST~%d+~([^~]*)")
 		for i, old in ipairs(outbox) do
 			if old.ch ~= "WHISPER" and old.text:match("^ST~%d+~([^~]*)") == who then
+				-- a payment for this rider queued after the older state: the new state (which already
+				-- counts it) goes behind the payment, or the other windows would add it a second time
+				local behind = false
+				for j = i + 1, #outbox do
+					local p = outbox[j]
+					if p.ch ~= "WHISPER" and p.text:match("^PAID~%d+~([^~]*)") == who then behind = true break end
+				end
+				if behind then
+					table.remove(outbox, i)
+					break
+				end
 				outbox[i] = item
 				DR.FlushComm()
 				return
