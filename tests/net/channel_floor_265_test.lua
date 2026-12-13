@@ -7,7 +7,7 @@
 -- drivers' whispers to her a minute within the no-channel spread, BOTH ways. Live and live-then-dead against none: listed
 -- no worse, the rider's questions a minute not above none, beyond the spread. Also measured and printed, not gated (spec
 -- A1 v3: "to be explained before this test gates anything"): "none" itself against the 9-tenths bar, and "none" made the
--- other way (free slots, every join failing) against the 18-channels "none". Then every name dead and the pause on:
+-- other way (free slots, every join failing) against the 20-channels "none". Then every name dead and the pause on:
 -- riders still find drivers by whisper. Driver whispers are those to the rider. Assumed game behaviour: a dead channel
 -- refuses the join and delivers nothing (measured 13 Dec 2026, EU-PvE); whispers always arrive.
 -- Loaded by tests/run.lua with its helper table T.
@@ -51,7 +51,8 @@ local function evening(seed, state)
 	T.settle(w, 30)
 	if state == "none" then
 		for _, c in ipairs({ d, d2, r }) do
-			for i = 1, 18 - #c.player.channels do w:joinChannel(c, "Mine" .. i) end
+			-- (all 20 of the game's slots: with 18 a rider still takes her one name in the last two, by design)
+			for i = 1, 20 - #c.player.channels do w:joinChannel(c, "Mine" .. i) end
 		end
 	elseif state == "off" then
 		w.joinFails = true
@@ -142,7 +143,7 @@ test("channel floor 265: A1 v3 four evenings, seeds 1 to 12: dead from the start
 	-- measured, not gated: none against the 9-tenths bar; none made the other way (free slots, joins failing)
 	local noneBar = mean(res.none, "listed") >= 0.9
 	print("    " .. tag)
-	print(("    none against the 9-tenths bar: %s; 18 own channels %.0f%% against free slots with failing joins %.0f%%"):format(
+	print(("    none against the 9-tenths bar: %s; 20 own channels %.0f%% against free slots with failing joins %.0f%%"):format(
 		noneBar and "met" or "NOT met (spec A1 v3: to be explained before it gates)", mean(res.none, "listed") * 100,
 		mean(res.off, "listed") * 100))
 end)

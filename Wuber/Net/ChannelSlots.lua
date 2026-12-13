@@ -879,9 +879,9 @@ end
 -- fewer than K.COLD_FEW others there) of the drivers she heard open on that name in K.COLD_KNOWN s plus herself, ranked by
 -- a hash of the rider's key and theirs: the same few for every listener, never a lottery. One who knows nobody there waits
 -- K.COLD_WAIT_MIN..MAX s and answers only when no other D was heard there meanwhile. The answer is a table question's
--- (Net.Beacons turnAnswer: her D, then her table tagged with the id: Net.RingList buildZ), at most K.COLD_BUDGET in
+-- (Net.Beacons turnAnswer: her D, then her table with the id in its fourth field), at most K.COLD_BUDGET in
 -- K.COLD_WINDOW s and one per rider in K.COLD_RIDER_GAP s. The rider takes tagged tables from K.COLD_SENDERS drivers within
--- K.COLD_KEEP s of a try (Net.RingTurn, under the rules of a turn's answer); the D makes the first listing.
+-- K.COLD_KEEP s of a try (the turn code, under the rules of a turn's answer); the D makes the first listing.
 
 local COLD_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 local function coldId()
@@ -961,7 +961,7 @@ function Mod.coldSet(id)
 	S.cold = { id = id, tries = 1, sentAt = now(), name = lower(W.CHANNEL), senders = {} }
 end
 
--- Net.RingTurn: whether a table tagged with id from driver key belongs to her open cold request (it then counts that
+-- The turn code asks: whether a table tagged with id from driver key belongs to her open cold request (it then counts that
 -- driver among its K.COLD_SENDERS).
 function Mod.coldMatch(key, id)
 	local c = S.cold
