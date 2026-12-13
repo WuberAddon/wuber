@@ -682,7 +682,7 @@ NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or notices
 NETK.CLOSED_X = 300     -- (2.6.5) a table asker in this long after I closed gets my X (once each)
 NETK.TURN_WAIT = 6      -- (2.6.5) ... one waiting this long goes before first questions (newest first, she would starve under load)
 NETK.TURN_LATE = 20     -- (2.6.5) a table question not answered this long after it came gets a plain answer (the D)
-NETK.TURN_BUSY = 4      -- (2.6.5) more askers than this waiting: a table asker who lacks my D gets the D alone (her next turn brings the table)
+NETK.TURN_BUSY = 4      -- (2.6.5) more askers than this waiting (open-notices do not count): a table asker who lacks my D gets the D alone (her next turn brings the table)
 NETK.TURN_D_KEEP = 300  -- (2.6.5) a table asker whispered my D this lately holds it: her table goes alone (its own row has state, price)
 NETK.TURN_D_SAME = 15   -- (2.6.5) ... and one whispered this same D this lately gets no second one, whatever her question says (field 10)
 
@@ -840,7 +840,10 @@ local function drainOwed(base)
 		if a.at ~= b.at then return a.at > b.at end
 		return a.key < b.key
 	end)
-	local sentCount = 0
+	local sentCount, asking = 0, 0
+	for _, r in ipairs(list) do
+		if not r.notice then asking = asking + 1 end -- (only askers make her busy: open-notices wait behind every question)
+	end
 	for _, r in ipairs(list) do
 		if sentCount >= slots then break end
 		t = now()
@@ -851,7 +854,7 @@ local function drainOwed(base)
 			local sig = rb and signature(rb) or "X"
 			local sent, n, dSent = false, 1, true
 			if rb and r.turn then
-				n, dSent = turnAnswer(r, rb, t, #list > NETK.TURN_BUSY)
+				n, dSent = turnAnswer(r, rb, t, asking > NETK.TURN_BUSY)
 				sent = n ~= false
 			elseif rb and r.late and told[r.key] and told[r.key].sig == sig and t - told[r.key].at < NETK.TURN_D_SAME then
 				sent, n, dSent = true, 0, false -- (a late table question: she was whispered this same D lately)
@@ -865,6 +868,8 @@ local function drainOwed(base)
 				if dSent then told[r.key] = { sig = sig, at = t, rest = rb and restSig(rb) or nil } end
 				fb.replyAt[r.key] = t
 				sentCount = sentCount + n
+			elseif BaseMod.away(r.key, t) then
+				owed[r.key] = nil -- (her name bounced: the send was held back, not the outbox full; the others behind her go on)
 			else
 				break
 			end
