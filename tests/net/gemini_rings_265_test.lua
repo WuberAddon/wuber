@@ -235,9 +235,10 @@ test("gemini 12: a driver's second D to the same rider within 10 s, with its ord
 	local TR = d.W.Mod("Net.Transport")
 	local from = #w.addonLog
 	TR.whisperKind("Lon Rider", "D", unpack(f, 1, 23))
-	w:advance(1)
-	TR.whisperKind("Lon Rider", "D", unpack(f, 1, 23))
 	w:advance(2)
+	f[5] = "6100" -- (a new price: her next D, four seconds before the 10 s are over)
+	TR.whisperKind("Lon Rider", "D", unpack(f, 1, 23))
+	w:advance(3)
 	local sent = {}
 	for i = from + 1, #w.addonLog do
 		local e = w.addonLog[i]
