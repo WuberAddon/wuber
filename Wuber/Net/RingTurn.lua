@@ -445,6 +445,8 @@ local function turnStep(t)
 			if a.probe and sent and dAt >= sent then
 				-- (her D answered my plain question: an updated driver is asked for her table now; an older one stays with the rounds)
 				a.done, a.alive = true, true
+				-- (the opening is answered: said here, as the table question below takes this record's place)
+				if a.why == "opening" then TT.thirdAt, TT.rest = nil, nil end
 				local d, recent = W.drivers[key], 0
 				for _, q in ipairs(fb.qSent) do
 					if t - q < 60 then recent = recent + 1 end

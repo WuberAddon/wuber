@@ -216,3 +216,32 @@ test("chatgpt 9: a saved name of unknown version gets a plain question first; a 
 	end
 end)
 
+test("chatgpt 9: an opening answered through a probe asks no third driver", function()
+	local w = T.newWorld({ seed = 55 })
+	local names = {}
+	for i = 1, 30 do names[i] = ("Sav %02d"):format(i) end
+	local r = tRider(w, names)
+	for _, name in ipairs(names) do w:addBot(name, { spot = SPOT }) end
+	T.settle(w)
+	local ver = r.W.VERSION
+	r.W.UI.Toggle(true)
+	local seen, answering, n = 0, {}, 0
+	for _ = 1, 12 do
+		w:advance(1)
+		local qs = qsFrom(w, TESTCHAR)
+		for i = seen + 1, #qs do
+			local to = qs[i].to
+			if answering[to] == nil and n < 2 then answering[to], n = true, n + 1 end
+			if answering[to] then
+				dFrom(w, r, to, ver)
+				if qs[i].ask == "l" then zFrom(w, r, to, { row(to, "o", 6000, 0, 1) }) end
+			end
+		end
+		seen = #qs
+	end
+	local TT = r.W.Mod("Net.RingTurn").TT
+	eq(n, 2, "the opening asked two drivers, and both answered")
+	eq(TT.st.landed, 2, "each was asked for her table as her D landed")
+	eq(TT.st.third, 0, "no third question of the opening")
+	T.clean(w)
+end)
