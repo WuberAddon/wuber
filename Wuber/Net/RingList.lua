@@ -19,7 +19,6 @@
 -- Standalone: no
 -- Test: tests/net/rings_list_test.lua
 -- From: new in Wuber 2.6.4
---
 -- The wire (Q fields, M, Z, I) and what a sent row means: docs/MODULE-GUIDE.md, the "Net.RingList:" sections (moved there
 -- whole; this module was at its line cap). The codec below is the one place that knows it.
 

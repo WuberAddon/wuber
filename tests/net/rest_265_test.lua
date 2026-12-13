@@ -267,7 +267,7 @@ end
 
 test("rest 2.6.5 T1: a rider who lists nobody and asked her own driver in the last 12 s asks no starter name or founder in that round; the next round does", function()
 	local w, r = ownWorld()
-	r.W.Mod("Net.Base").fb.qAt[r.W.Key(OWN)] = r.env.time() - 5 -- (her own driver asked 5 s ago, as the opening turn does; her answer is lost)
+	r.W.Mod("Net.Base").fb.qAt[r.W.Key(OWN)] = r.W.Mod("Net.Base").now() - 5 -- (her own driver asked 5 s ago, as the opening turn does; her answer is lost)
 	local mark = #w.addonLog
 	r.W.UI.Show("home")
 	w:advance(5)
