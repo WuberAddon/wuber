@@ -11,7 +11,7 @@
 --   (2.6.5): Mod.packRow, Mod.unpackRow, Mod.buildZ, Mod.parseZ, Mod.verFor, Mod.heardZ; the code list (2.6.5): Mod.packCode,
 --   Mod.unpackCode, Mod.buildI, Mod.parseI, Mod.peekI, Mod.seqChar, Mod.codesOn, Mod.heardI
 -- Internals: K (the constants table), S (the state), registered, stage, offerRows, ringRows, heldRows, lacking, lighthouse,
---   secondOpinion, driverCheck, owe, detect, pushOwed, pull, addProv, step
+--   secondOpinion, driverCheck, owe, detect, pushOwed, pull, addProv, step, placeFlag, readHeader (also Mod.readHeader), noteNamed
 -- Uses: Core.Base (looked up when called: Net.Base, Net.Beacons, Net.Discovery, Net.Rings, Net.RingBudget; optional: Net.RingGuard,
 --   Net.RingTrust, Net.RingRider)
 -- Later: Net.Inbox and Net.Beacons call in through one-line hooks (marked "-- rings"); Net.RingRider builds on the codec
@@ -42,41 +42,8 @@
 --   One limit is the encoder's: W.Encode shortens a text field to 60 bytes, so at most 30 codes (60 characters) are SENT in
 --   a field; up to 40 are accepted.
 --
--- The packed list (kind Z, new in 2.6.5): the same rows as an M in fewer bytes, so one whisper holds up to K.PACKED_ROWS
--- (12) drivers instead of 6 and a busy lighthouse spends fewer whispers on a list. M and Q are frozen as 2.6.4 shipped them;
--- Z is another kind beside them, and plain printable text like them (letters and digits before the name; no raw bytes).
---   Z (by whisper only): Z~proto~f1~f2~f3~f4~row~row...  f1, f3 and f4 are those of an M, f2 is "f", "c" or "s" (a driver's
---     check is always answered by an M: it is one message either way). A row is  H P AA price Name  written with no
---     separator; every character before the name is one of 0-9A-Za-z, read as a base-62 digit (0-9 = 0..9, A-Z = 10..35,
---     a-z = 36..61):
---       H      n * 8 + state * 2 + mark: state 0 = o, 1 = b, 2 = p, 3 = g; mark 1 = heard from her myself, 0 = told; n = how
---              many price characters follow the age (1 to 6; the highest price allowed today takes 5), or 0 = the price of
---              the row before it in this message. A g row has n 0 and no price (price 0), and is never "the row before".
---              (So H is at most 55; a row after one that could not be read cannot borrow a price and is bad too.)
---       P      the 1-based index of the row's place in f3 (1 to 61)
---       AA     the age in seconds (0..999; read values above it are capped), two digits
---       price  n digits: whole copper, no leading "0"
---       Name   the rest of the field: the driver's name, as in an M
---     So a row is the name plus 4 to 9 bytes (an M row: the name plus 12 to 21), and it carries exactly what an M row
---     carries: name, state, price, age, mark and place. Example: "P101D0SAnita Lift" is Anita Lift, open, heard first-hand,
---     at place 1, 1 s ago, for 50000 copper; "1103Bob Test" after it is Bob Test, open, first-hand, place 1, 3 s ago, the same
---     price. At most K.PACKED_ROWS rows and K.MAX_BYTES (250) bytes; a row field is at most 49 bytes (the encoder keeps 60).
---     Rows are added only while the message fits, as in an M, so the worst case (40-byte names, the highest prices, a full
---     place field and 30 codes) still ends within 250 bytes: then two rows in 201 bytes (four in 241 without the codes; an
---     M: three). The game takes 255.
---     With names of up to 14 bytes at one place and one price, twelve rows fit.
---   Who gets a Z (the version gate): only an asker whose question says she reads it. A list question ("l") or a
---     second-opinion question ("s") may carry a SEVENTH field: the asker's own version (as a D carries it, at most 12
---     bytes). Fields 1 to 6 are untouched, and 2.6.4 reads no field after the sixth, so the field is backward-compatible. The
---     asker adds it only when her own version is at least K.PACKED_MIN_VER (2.6.5), and never for a driver whose own D
---     showed an older version: that driver gets the question byte for byte as 2.6.4 sends it. (A driver whose version she
---     does not know yet, a name from her seen list, gets the field: most first lists are asked that way.) A lighthouse
---     answers with Z (first list, changes, second opinion) when field 7 is a version of at least K.PACKED_MIN_VER, and with
---     M in every other case: no field, an older version, a garbled one. A subscriber's changes follow the form of her last
---     list question. K.PACKED_ON = false switches all of it off (no field 7, no Z sent, a Z received is ignored).
---   Trust is unchanged: a Z is read into the same table as an M (Mod.parseZ gives what Mod.parseM gives for the same rows)
---     and goes down the same road (Net.RingRider.heardM, Net.RingTrust); rows go one hop and no further. The one difference
---     is the count: a message may hold 12 rows, which is what a first answer of two M holds.
+-- The packed list (kind Z, new in 2.6.5): its wire (the row layout, limits, the version gate, the B12 header) is in
+-- docs/MODULE-GUIDE.md, "Net.RingList: the packed list" (moved there whole; this module was at its line cap).
 --
 -- The code list (kind I, new in 2.6.5): its wire, its tables and why a code never names a wrong driver are in
 -- docs/MODULE-GUIDE.md, "Net.RingList: the code list" (moved there whole; this module was at its line cap).
@@ -133,6 +100,7 @@ local K = {
 	CLOSED_TELL = 300,    -- a driver I held first-hand who closed or left is told as gone in my tables this long
 	HINT_GAP = 20,        -- the one name a table question may carry: I ask at most one such name in this many seconds ...
 	HINT_SAME = 300,      -- ... and the same name at most once in this long (fifty riders naming one ghost cost one question)
+	CHAN_PLACE_MAX = 400, -- (spec B12 v2) a table header's channel place is a whole number from 1 to this; anything else is no place
 }
 Mod.K = K
 
@@ -302,6 +270,24 @@ local function hearsFlag()
 	local ok, v = pcall(function() return B.chanFlag() end)
 	return ok and v == "1" and "1" or "0"
 end
+
+-- (spec B12 v2) A Z or I header: W.ChannelPlaceFlag() ("0" or her place) when the channel walk gives one, else hearsFlag.
+local function placeFlag()
+	if type(W.ChannelPlaceFlag) == "function" then
+		local ok, v = pcall(W.ChannelPlaceFlag)
+		local n = ok and tonumber(v) or nil
+		if n and n == math.floor(n) and n >= 0 and n <= K.CHAN_PLACE_MAX then return tostring(n) end
+	end
+	return hearsFlag()
+end
+
+-- (spec B12 v2) A header read: hears = a whole number of 1 or more; the place only from 1 to K.CHAN_PLACE_MAX, else nil.
+local function readHeader(v)
+	local n = type(v) == "string" and v:match("^[1-9]%d*$") and tonumber(v) or nil
+	if not n then return false, nil end
+	return true, (n <= K.CHAN_PLACE_MAX) and n or nil
+end
+Mod.readHeader = readHeader
 
 -- The fields of one M for W.SendTo(name, "M", unpack(fields)): what is "f", "c", "s" or "d"; rows a list of
 -- { name, place, state, price, age, mark } in the order wanted (each row carries the place it is at: the driver's own
@@ -543,7 +529,7 @@ end
 -- the fields, how many rows went in and how many entries were used up; nil for another what.
 function Mod.buildZ(what, rows, unknown, place)
 	if not (what == "f" or what == "c" or what == "s") then return nil end
-	local hears, f4 = hearsFlag(), what == "s" and codesText(unknown) or ""
+	local hears, f4 = placeFlag(), what == "s" and codesText(unknown) or ""
 	local base = #("Z~" .. tostring(W.PROTO)) + 1 + #hears + 1 + #what + 1 + #f4
 	local list, index, f3len, rowsLen = {}, {}, 0, 0
 	local encoded, took, used, prev = {}, 0, 0, nil
@@ -585,7 +571,8 @@ function Mod.parseZ(fields)
 	local raw = type(fields[3]) == "string" and fields[3] or ""
 	if #raw > K.PLACES_BYTES then return nil, "places" end
 	local places = splitPlaces(raw)
-	local m = { hears = fields[1] == "1", what = what, place = places[1], places = places, rows = {}, bad = 0,
+	local hears, chanPlace = readHeader(fields[1])
+	local m = { hears = hears, chanPlace = chanPlace, what = what, place = places[1], places = places, rows = {}, bad = 0,
 		unknown = what == "s" and parseCodes(fields[4]) or {} }
 	local seen, prev = {}, nil
 	for i = 5, #fields do
@@ -710,7 +697,7 @@ end
 -- the code items in order as { code, key }; nil for another what or without a table.
 function Mod.buildI(what, rows, tab, sync, place)
 	if not (what == "f" or what == "c") or type(tab) ~= "table" or type(sync) ~= "string" or not sync:match("^%w%w$") then return nil end
-	local hears, spare = hearsFlag(), #cleanPlace(place)
+	local hears, spare = placeFlag(), #cleanPlace(place)
 	local base = #("I~" .. tostring(W.PROTO)) + 1 + #hears + 1 + 1 + #sync
 	local list, index, f3len, rowsLen = {}, {}, 0, 0
 	local out, refs, done = {}, {}, {}
@@ -804,7 +791,8 @@ function Mod.parseI(fields, tab)
 		end
 	end
 	if #said > K.CODE_ITEMS then return nil, "rows" end
-	local m = { hears = fields[1] == "1", what = what, tok = tok, seq = seq, place = places[1], places = places, rows = {}, bad = bad,
+	local hears, chanPlace = readHeader(fields[1])
+	local m = { hears = hears, chanPlace = chanPlace, what = what, tok = tok, seq = seq, place = places[1], places = places, rows = {}, bad = bad,
 		unread = 0, unknown = {} }
 	local seen = {}
 	for _, s in ipairs(said) do
@@ -1409,8 +1397,32 @@ end
 
 -- Every driver I hold first-hand at place p ("" = all), the freshest first, then those who closed or left in the last
 -- K.CLOSED_TELL seconds as gone rows; at most K.TABLE_ROWS, open rows first. Never a told row, never a pulled one.
+-- (spec A4 v2) Past K.TABLE_ROWS - 1, the next of my shuffled deck S.deck (newcomers join it, a spent one is shuffled anew): never
+-- "the freshest", alike in every driver on a live channel. Returns the rows and the deck once they went (kept by went()).
+local function drawRows(rows, keep)
+	local byKey, out, deck = {}, {}, {}
+	for i, k in ipairs(S.deck or {}) do deck[i] = k end
+	for _, r in ipairs(rows) do byKey[r.key] = r end
+	for _ = 1, 2 do
+		local fresh, inDeck = {}, {}
+		for _, k in ipairs(deck) do inDeck[k] = true end
+		for k in pairs(byKey) do if not inDeck[k] then fresh[#fresh + 1] = k end end
+		table.sort(fresh)
+		for i = #fresh, 2, -1 do local j = math.random(1, i) fresh[i], fresh[j] = fresh[j], fresh[i] end
+		for _, k in ipairs(fresh) do deck[#deck + 1] = k end
+		while #deck > 0 and #out < keep do
+			local r = byKey[table.remove(deck, 1)]
+			if r then out[#out + 1], byKey[r.key] = r, nil end
+		end
+		if #out >= keep then break end
+	end
+	return sortRows(out), deck
+end
+
 local function tableRows(p, except, t)
 	local rows = heldRows(p, except, false)
+	local deck
+	if #rows > K.TABLE_ROWS - 1 then rows, deck = drawRows(rows, K.TABLE_ROWS - 1) end
 	local have = {}
 	for _, r in ipairs(rows) do have[r.key] = true end
 	local gone = {}
@@ -1425,7 +1437,7 @@ local function tableRows(p, except, t)
 	end)
 	for _, r in ipairs(gone) do rows[#rows + 1] = r end
 	while #rows > K.TABLE_ROWS do table.remove(rows) end
-	return rows
+	return rows, deck
 end
 
 -- Hook (Net.Inbox, an X): she said she closed (2.6.5).
@@ -1448,18 +1460,17 @@ end
 -- A table question (Net.Beacons turnAnswer calls this when her answer's turn comes, on the footing of a plain answer): my
 -- table as one packed list (two M for an asker who reads no packed list), my own row first (from my beacon b: her row of me
 -- is refreshed by it, never built from it), even when I hold nobody else, so she knows I answered. Returns the messages
--- ({ kind, fields... }) and how many rows of other drivers they hold; nil when no table is owed (she is on a ride with me, or
--- I answered her in the last K.LIST_GAP s). No subscription and nothing pushed later: she asks another driver next time.
+-- ({ kind, fields... }), how many rows of other drivers they hold, and went(), which the sender calls once the table has really
+-- left: only then does the K.LIST_GAP start and the table count, so one discarded under load or refused costs her nothing. nil
+-- when no table is owed (she is on a ride with me, or a table went to her in the last K.LIST_GAP s). No subscription and
+-- nothing pushed later: she asks another driver next time.
 function Mod.turnTable(key, fields, b, t)
 	if not Mod.ensure() then return nil end
 	local q = Mod.parseQ(fields)
 	if not (q and q.turn) or onRideWithMe(key) then return nil end
 	local gapAt = S.gap[key]
 	if gapAt and t - gapAt < K.LIST_GAP then return nil end
-	S.gap[key] = t
-	dropSub(key) -- (a subscription she held from an older question of hers is over: tables replace it)
-	S.stats.tables = S.stats.tables + 1
-	local rows = tableRows(q.place, key, t)
+	local rows, deck = tableRows(q.place, key, t)
 	local others = #rows
 	local me = W.CleanName(W.UnitName("player"))
 	if type(b) == "table" and me and (q.place == "" or same(b.dest, q.place)) then
@@ -1472,13 +1483,17 @@ function Mod.turnTable(key, fields, b, t)
 		local fields2, _, used = (packed and Mod.buildZ or Mod.buildM)("f", rows, nil, q.place)
 		if not fields2 then break end
 		out[#out + 1] = { packed and "Z" or "M", unpack(fields2, 1, table.maxn(fields2)) }
-		S.stats.f = S.stats.f + 1
-		if packed then S.stats.z = S.stats.z + 1 end
 		for _ = 1, used do table.remove(rows, 1) end
 		if #rows == 0 or used == 0 then break end
 	end
 	if #out == 0 then return nil end
-	return out, others
+	return out, others, function()
+		S.gap[key], S.deck = t, deck or S.deck
+		dropSub(key) -- (a subscription she held from an older question of hers is over: tables replace it)
+		S.stats.tables = S.stats.tables + 1
+		S.stats.f = S.stats.f + #out
+		if packed then S.stats.z = S.stats.z + #out end
+	end
 end
 
 -- The one name a table question carried: an open driver the rider heard herself that my last table to her lacked. A name I
@@ -1698,6 +1713,13 @@ function Mod.heard(addr, name, key, fields, chan)
 	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
 end
 
+-- (spec B12 v2) Her own table header named her place: one voice of hers for Net.ChannelSlots.noteNamed, when that module is in.
+local SLOTS = "Net.ChannelSlots" -- (a name, not a literal W.Mod: the module comes with the channel walk's branch)
+local function noteNamed(key, place)
+	local cs = place and W.modules[SLOTS] and W.Mod(SLOTS)
+	if cs and type(cs.noteNamed) == "function" then pcall(cs.noteNamed, key, place) end
+end
+
 -- The handler of the kind Z, the packed list (2.6.5; Net.Inbox, whisper only): read into the table an M gives and handed to
 -- the rider side like an M. A driver's check is never answered with a Z, so there is no "d" here.
 function Mod.heardZ(addr, name, key, fields, chan)
@@ -1707,6 +1729,7 @@ function Mod.heardZ(addr, name, key, fields, chan)
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		m.form = "Z"
+		noteNamed(key, m.chanPlace)
 		local rr = W.Mod("Net.RingRider")
 		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
 		else S.stats.ignored = S.stats.ignored + 1 end
@@ -1741,6 +1764,7 @@ function Mod.heardI(addr, name, key, fields, chan)
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		m.form = "I"
+		noteNamed(key, m.chanPlace)
 		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
 		else S.stats.ignored = S.stats.ignored + 1 end
 		if rr and type(rr.syncNext) == "function" then rr.syncNext(key) end

@@ -57,7 +57,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/RingGuard.lua` (`Net.RingGuard`): Leylines: per-sender limits on what is received (whispers and lists a minute; a list is an M or a packed Z) and the ignore list for the session.
 - `Wuber/Net/RingRider.lua` (`Net.RingRider`): Leylines, the rider's side: the back-off and first-contact order of whisper rounds, one list home (renewals, lapse and resync), the second opinion and the rider's own checks, the life of rows told by somebody (told, sole), and the "Where to?" plain questions.
 - `Wuber/Net/RingTurn.lua` (`Net.RingTurn`): Leylines, the rider's side, section C (2.6.5): asking in turn (one table question to one open driver at a time, the opening, failover) and the told rows under its rules. Its constants are in Net.RingRider's K.
-- `Wuber/Net/RingList.lua` (`Net.RingList`): Leylines lists (behind `W.RINGS_LISTS_ON`): the list message M and Q fields 4-6, the lighthouse (subscriptions, first answers, change pushes, second opinions, ring members' checks) and pulled rows. From 2.6.5 also the packed list, message kind Z: the rows of an M in fewer bytes, up to 12 a whisper instead of 6, sent only to an asker whose list question carries her version (Q field 7, 2.6.5 or newer); everyone else gets M, byte for byte as in 2.6.4. The file's header is the wire format (row layout, limits, the version gate). From 2.6.5 also the code list, message kind I: a driver the rider already holds from her lighthouse goes as the two-character code of the row she holds plus what changed (3 to 11 bytes instead of the name), new drivers by name once, as many drivers a whisper as fit in 250 bytes; sent only to a rider whose list question carries field 8 (her token and the number of the last I she read) after her version. Both sides keep a table of what the lighthouse's I messages said; the numbers prove the rider read every one in order, and anything else ends her token and brings the rows in full (`Net.RingRider` K.SYNC_RENEW), so a code is never read as another driver. A driver who closes stays in both tables, so her return goes by code too; a table holds at most K.TAB_MAX drivers. Once such a rider has been subscribed K.HOLD_AFTER seconds, changes and closings wait up to K.PUSH_HOLD seconds to share one whisper; a newly open driver does not wait (K.NEW_HOLD) and takes the waiting changes with her. The header has the rules and the proof sketch; `tests/net/rings_265_codes_test.lua` the cases.
+- `Wuber/Net/RingList.lua` (`Net.RingList`): Leylines lists (behind `W.RINGS_LISTS_ON`): the list message M and Q fields 4-6, the lighthouse (subscriptions, first answers, change pushes, second opinions, ring members' checks) and pulled rows. From 2.6.5 also the packed list, message kind Z: the rows of an M in fewer bytes, up to 12 a whisper instead of 6, sent only to an asker whose list question carries her version (Q field 7, 2.6.5 or newer); everyone else gets M, byte for byte as in 2.6.4. Its wire format (row layout, limits, the version gate, the table header's channel place) is in "Net.RingList: the packed list" below. From 2.6.5 also the code list, message kind I: a driver the rider already holds from her lighthouse goes as the two-character code of the row she holds plus what changed (3 to 11 bytes instead of the name), new drivers by name once, as many drivers a whisper as fit in 250 bytes; sent only to a rider whose list question carries field 8 (her token and the number of the last I she read) after her version. Both sides keep a table of what the lighthouse's I messages said; the numbers prove the rider read every one in order, and anything else ends her token and brings the rows in full (`Net.RingRider` K.SYNC_RENEW), so a code is never read as another driver. A driver who closes stays in both tables, so her return goes by code too; a table holds at most K.TAB_MAX drivers. Once such a rider has been subscribed K.HOLD_AFTER seconds, changes and closings wait up to K.PUSH_HOLD seconds to share one whisper; a newly open driver does not wait (K.NEW_HOLD) and takes the waiting changes with her. The header has the rules and the proof sketch; `tests/net/rings_265_codes_test.lua` the cases.
 - `Wuber/Net/RingTrust.lua` (`Net.RingTrust`): Leylines trust: suspicions and checks of told rows, strikes and the distrusted list, the second-opinion verdict and marked homes, malformed-list counting (lists off for the session on a faulty version).
 - `Wuber/Net/Portal.lua` (`Net.Portal`): live portal tracker wire (`W.SendRitual`), two-word passphrase (`W.Passphrase`), and founder gold-portal check (`W.FounderSummon`).
 - `Wuber/Net/Raincheck.lua` (`Net.Raincheck`): lag-drop raincheck wire (`W.Raincheck.*`, `W.SendIOU`) and rider-side raincheck display copy.
@@ -278,6 +278,50 @@ The wire: Q with fields 4-6 (Net.RingList.qFields) through the outbox budget, M 
   Net.RingList calls (it has already cleaned them). 2.6.5: a list or second-opinion question may carry field 7, my version
   (Net.RingList.verFor), and the answer may then be the packed list (kind Z), read into the same table. An M is taken only
   from the driver this module asked (L.asked) and, for c, only while her subscription runs (150 s after the last renewal).
+```
+
+## Net.RingList: the packed list
+
+(Moved whole from the header of `Wuber/Net/RingList.lua`, which was at its line cap.)
+
+```
+The packed list (kind Z, new in 2.6.5): the same rows as an M in fewer bytes, so one whisper holds up to K.PACKED_ROWS
+(12) drivers instead of 6 and a busy lighthouse spends fewer whispers on a list. M and Q are frozen as 2.6.4 shipped them;
+Z is another kind beside them, and plain printable text like them (letters and digits before the name; no raw bytes).
+  Z (by whisper only): Z~proto~f1~f2~f3~f4~row~row...  f1, f3 and f4 are those of an M, f2 is "f", "c" or "s" (a driver's
+    check is always answered by an M: it is one message either way). (spec B12 v2) f1 of a Z or an I is "0" or the place
+    (1 to K.CHAN_PLACE_MAX) of the channel name she speaks on, "1" on WuberNet as in an M; a reader takes "hears" from any whole
+    number of 1 or more and the place only from 1 to K.CHAN_PLACE_MAX. An M's f1 stays "1"/"0". A row is  H P AA price Name  written with no
+    separator; every character before the name is one of 0-9A-Za-z, read as a base-62 digit (0-9 = 0..9, A-Z = 10..35,
+    a-z = 36..61):
+      H      n * 8 + state * 2 + mark: state 0 = o, 1 = b, 2 = p, 3 = g; mark 1 = heard from her myself, 0 = told; n = how
+             many price characters follow the age (1 to 6; the highest price allowed today takes 5), or 0 = the price of
+             the row before it in this message. A g row has n 0 and no price (price 0), and is never "the row before".
+             (So H is at most 55; a row after one that could not be read cannot borrow a price and is bad too.)
+      P      the 1-based index of the row's place in f3 (1 to 61)
+      AA     the age in seconds (0..999; read values above it are capped), two digits
+      price  n digits: whole copper, no leading "0"
+      Name   the rest of the field: the driver's name, as in an M
+    So a row is the name plus 4 to 9 bytes (an M row: the name plus 12 to 21), and it carries exactly what an M row
+    carries: name, state, price, age, mark and place. Example: "P101D0SAnita Lift" is Anita Lift, open, heard first-hand,
+    at place 1, 1 s ago, for 50000 copper; "1103Bob Test" after it is Bob Test, open, first-hand, place 1, 3 s ago, the same
+    price. At most K.PACKED_ROWS rows and K.MAX_BYTES (250) bytes; a row field is at most 49 bytes (the encoder keeps 60).
+    Rows are added only while the message fits, as in an M, so the worst case (40-byte names, the highest prices, a full
+    place field and 30 codes) still ends within 250 bytes: then two rows in 201 bytes (four in 241 without the codes; an
+    M: three). The game takes 255.
+    With names of up to 14 bytes at one place and one price, twelve rows fit.
+  Who gets a Z (the version gate): only an asker whose question says she reads it. A list question ("l") or a
+    second-opinion question ("s") may carry a SEVENTH field: the asker's own version (as a D carries it, at most 12
+    bytes). Fields 1 to 6 are untouched, and 2.6.4 reads no field after the sixth, so the field is backward-compatible. The
+    asker adds it only when her own version is at least K.PACKED_MIN_VER (2.6.5), and never for a driver whose own D
+    showed an older version: that driver gets the question byte for byte as 2.6.4 sends it. (A driver whose version she
+    does not know yet, a name from her seen list, gets the field: most first lists are asked that way.) A lighthouse
+    answers with Z (first list, changes, second opinion) when field 7 is a version of at least K.PACKED_MIN_VER, and with
+    M in every other case: no field, an older version, a garbled one. A subscriber's changes follow the form of her last
+    list question. K.PACKED_ON = false switches all of it off (no field 7, no Z sent, a Z received is ignored).
+  Trust is unchanged: a Z is read into the same table as an M (Mod.parseZ gives what Mod.parseM gives for the same rows)
+    and goes down the same road (Net.RingRider.heardM, Net.RingTrust); rows go one hop and no further. The one difference
+    is the count: a message may hold 12 rows, which is what a first answer of two M holds.
 ```
 
 ## Net.RingList: the code list

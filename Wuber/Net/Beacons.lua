@@ -710,14 +710,14 @@ end
 -- it only when this asker does not hold my current one (none whispered her in NETK.TURN_D_KEEP s, or it changed beyond state
 -- and price), and alone when the table would name nobody else; never the same D twice to one asker in NETK.TURN_D_SAME s. It goes on the footing of a plain answer (drainOwed: the same
 -- order, watermark and outbox), never staged behind other work. Returns the whispers queued (0: nothing owed now; false: the
--- outbox refused) and whether my D went.
+-- outbox refused all of it, so she stays owed) and whether my D went. The table's went() runs only when a table message left.
 local function turnAnswer(r, rb, t, busy)
 	local prev = told[r.key]
 	local held = type(r.turn) == "table" and r.turn[10] == "1" -- (her question says she holds my row: a lost D is sent again)
 	local same = prev and prev.sig == signature(rb) and t - prev.at < NETK.TURN_D_SAME -- (a repeated question costs no second D)
 	local dDue = not same and not (held and prev and prev.sig ~= "X" and t - prev.at < NETK.TURN_D_KEEP and prev.rest == restSig(rb))
-	local msgs, others
-	if type(Mod.turnTable) == "function" then msgs, others = Mod.turnTable(r.key, r.turn, rb, t) end
+	local msgs, others, went
+	if type(Mod.turnTable) == "function" then msgs, others, went = Mod.turnTable(r.key, r.turn, rb, t) end
 	if dDue and (busy or not msgs or others == 0) then return whisperBeacon(r.addr, rb) and 1 or false, true end
 	if not msgs then return 0, false end
 	local n = 0
@@ -725,9 +725,11 @@ local function turnAnswer(r, rb, t, busy)
 		if not whisperBeacon(r.addr, rb) then return false end
 		n = 1
 	end
+	local tabled = false
 	for _, m in ipairs(msgs) do
-		if W.SendTo(r.addr, m[1], unpack(m, 2, table.maxn(m))) ~= false then n = n + 1 end
+		if W.SendTo(r.addr, m[1], unpack(m, 2, table.maxn(m))) ~= false then n, tabled = n + 1, true end
 	end
+	if tabled then went() elseif n == 0 then return false end
 	return n, dDue
 end
 
@@ -770,7 +772,8 @@ local function drainOwed(base)
 	local b0, sig0, built = base, base and signature(base) or nil, base ~= nil
 	for key, r in pairs(owed) do
 		if r.turn and t - r.at > NETK.TURN_LATE then r.turn, r.late = nil, true end -- (too late for my table: a plain answer, never none)
-		if t - r.at > NETK.RIDER_KEEP or askerBooked(key, r.at) then
+		-- (2.6.5: a "closed" notice still waiting for a driver I no longer hold is dropped: she closed too, or her row lapsed)
+		if t - r.at > NETK.RIDER_KEEP or askerBooked(key, r.at) or (r.notice and r.driver and not (W.drivers[key] and not W.drivers[key].told)) then
 			owed[key] = nil
 		else
 			list[#list + 1] = r
@@ -885,8 +888,9 @@ local function tickPush(b)
 			if Mod.turnTable then
 				-- (2.6.5) the drivers I hold first-hand are told first: their tables tell everybody else
 				for key, d in pairs(W.drivers) do
-					-- (fb.lastBeacon: her own D really reached me; a row merely staged on screen is nobody to whisper)
-					if not d.told and d.heard and fb.lastBeacon[key] and not owed[key] then
+					-- (d.via: her own D reached me, by whisper or channel; it lives as long as her row. A row merely staged on
+					-- screen, the test addon's Auto check, has none and is nobody to whisper)
+					if not d.told and d.heard and d.via and not owed[key] then
 						owed[key] = { key = key, addr = d.addr or d.name, at = t, repeats = 0, notice = true, driver = true }
 					end
 				end
