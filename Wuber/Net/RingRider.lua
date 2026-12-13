@@ -123,7 +123,13 @@ local K = {
 	AUDIT_GAP = 4,                 -- ... and start one driver's checks per this many seconds (Net.RingTrust's own check pace)
 	UNKNOWN_EVERY = 4,             -- turns: every this many-th turn asks a name of unknown version (saved list, to confirm) ...
 	UNKNOWN_GAP = 300,             -- ... by a plain question, each at most once in this long (an older driver no table names)
-	SOLE_WAIT = 20,                -- turns: the rider's own checks look only at rows one driver alone has given this long
+	SOLE_WAIT = 12,                -- turns: the rider's own checks look only at rows one driver alone has given this long
+	POLL_EMPTY = 10,               -- turns: while no driver at all is listed, a turn every this many seconds instead of K.POLL
+	UNKNOWN_STEP = 15,             -- turns: after a look's first K.UNKNOWN_AFTER s, a name of my saved list seen in the last ...
+	UNKNOWN_FRESH = 3600,          -- ... this many seconds and not heard yet is asked every this many (K.UNKNOWN_STEP) seconds ...
+	UNKNOWN_AFTER = 10,            -- ... (an older driver no table names is found this way; none left: nothing sent)
+	CONFIRM_STEP = 6,              -- turns: ... and a name another player named to me (to confirm) every this many seconds
+	UNKNOWN_ROUND = 120,           -- turns: a name of unknown version the rounds asked and that stayed silent waits this long
 }
 Mod.K = K
 
@@ -439,9 +445,13 @@ end
 -- driver she holds first-hand. With nobody like that the burst goes at once, as the addon builds it.
 function Mod.burstWaits()
 	if turnOn() then
-		-- (2.6.5: with turns the opening has asked the freshest drivers she knows: the burst waits for a table when there was
-		-- anybody to ask)
-		return #openCandidates(now(), true) > 0
+		-- (2.6.5: with turns the opening has asked the freshest drivers she knows: the burst waits for a table when one of
+		-- them is known to answer tables; else it goes at once, as before, to every name the turns do not cover (Mod.skip))
+		for _, e in ipairs(openCandidates(now(), true)) do
+			local d = W.drivers[e.key]
+			if d and not d.told and d.ver ~= nil and W.VerAtLeast(d.ver, turnMin()) == true then return true end
+		end
+		return false
 	end
 	if L.lastHome then return true end
 	for _, d in pairs(W.drivers) do
@@ -1250,6 +1260,7 @@ TT = {
 	st = { asked = 0, opening = 0, third = 0, poll = 0, failover = 0, tables = 0, old = 0, rows = 0, cut = 0, banned = 0,
 		toldAsked = 0, bounced = 0, opens = 0, audits = 0, caught = 0, unknown = 0 },
 	turns = 0,        -- polls so far (every K.UNKNOWN_EVERY-th asks a name of unknown version)
+	unknownAt = -1000, -- the last name of my saved list asked by the step of K.UNKNOWN_STEP
 }
 
 local function turnMin()
@@ -1276,7 +1287,11 @@ end
 function oldDriver(key)
 	if L.old[key] then return true end
 	local d = W.drivers[key]
-	return type(d) == "table" and not d.told and not (d.ver ~= nil and W.VerAtLeast(d.ver, turnMin()) == true)
+	if type(d) == "table" and not d.told and not (d.ver ~= nil and W.VerAtLeast(d.ver, turnMin()) == true) then
+		L.old[key] = true -- (for the session: when her row lapses the rounds still know her as an older driver)
+		return true
+	end
+	return false
 end
 
 -- Is there anybody to ask in turn (a driver of this version listed first-hand, or a table lately)? Else the rounds do it all.
@@ -1397,23 +1412,31 @@ local function askTurn(e, t, why)
 end
 
 -- A turn's plain question to a name whose version I do not know: a name of my saved list I hold no row of, or a name waiting
--- to be confirmed; the one asked longest ago (never: first), each at most once in K.UNKNOWN_GAP. Her D, if she drives,
+-- to be confirmed (those first); the one seen or named last (the likeliest to drive now), each at most once in K.UNKNOWN_GAP. Her D, if she drives,
 -- says her version: an updated driver joins the turns, an older one the rounds' old schedule. False: nobody to ask now.
-function askUnknown(t)
+function askUnknown(t, freshOnly, confirmOnly)
 	local fb = base().fb
+	local wall = type(time) == "function" and time() or nil
 	local best, bestAt
-	local function consider(key, name, addr)
+	local bestPri
+	local function consider(key, name, addr, at, pri)
 		if type(key) ~= "string" or type(name) ~= "string" or W.drivers[key] or L.old[key] or not usable(key, t) then return end
 		local q = fb.qAt[key]
 		if q and t - q < K.UNKNOWN_GAP then return end
-		q = q or -1
-		if best == nil or q < bestAt or (q == bestAt and key < best.key) then best, bestAt = { key = key, name = name, addr = addr or name }, q end
+		at = tonumber(at) or 0
+		if best == nil or pri > bestPri or (pri == bestPri and (at > bestAt or (at == bestAt and key < best.key))) then
+			best, bestAt, bestPri = { key = key, name = name, addr = addr or name }, at, pri
+		end
 	end
-	for key, s in pairs(base().seenList()) do
-		if type(s) == "table" and W.SeenHere(s) then consider(key, s.name, s.addr) end
+	-- (the freshest first: a name seen lately is the likeliest to be driving now)
+	for key, s in pairs(confirmOnly and {} or base().seenList()) do
+		if type(s) == "table" and W.SeenHere(s) and not (freshOnly and not (wall and tonumber(s.at) and wall - tonumber(s.at) <= K.UNKNOWN_FRESH)) then
+			consider(key, s.name, s.addr, s.at, 0)
+		end
 	end
+	-- (names to confirm first: a driver named them lately, so they are the likeliest to be driving now)
 	for key, u in pairs(fb.unconfirmed or {}) do
-		if type(u) == "table" then consider(key, u.name, u.addr) end
+		if type(u) == "table" then consider(key, u.name, u.addr, u.at, 1) end
 	end
 	if not best then return false end
 	if W.RideActive and W.RideActive() then return false end
@@ -1435,7 +1458,7 @@ function askUnknown(t)
 end
 
 local function openBurst(t)
-	TT.openAt, TT.thirdAt, TT.rest = t, nil, nil
+	TT.openAt, TT.thirdAt, TT.rest, TT.pollAt = t, nil, nil, t
 	TT.st.opens = TT.st.opens + 1
 	local list = openCandidates(t, false)
 	local n, i = 0, 1
@@ -1452,6 +1475,7 @@ end
 
 local function failover(t, failed)
 	if t - TT.failAt < K.FAILOVER then return end
+	if TT.pollAt and TT.failAt >= TT.pollAt then return end -- (one failover per turn at most: a slow driver starts no storm)
 	local e = pickNext(t, failed)
 	if e and e.key ~= failed and askTurn(e, t, "failover") then TT.failAt = t end
 end
@@ -1501,6 +1525,11 @@ local function turnStep(t)
 		end
 		TT.rest = nil
 	end
+	if TT.openAt and t - TT.openAt >= K.UNKNOWN_AFTER and t - TT.unknownAt >= K.CONFIRM_STEP then
+		-- (a name to confirm every K.CONFIRM_STEP s, a saved name every K.UNKNOWN_STEP s)
+		local sent, pri = askUnknown(t, true, t - TT.unknownAt < K.UNKNOWN_STEP)
+		if sent then TT.unknownAt = t end
+	end
 	if t >= TT.nextAt then
 		-- every K.UNKNOWN_EVERY-th turn asks a name of unknown version instead (and any turn with nobody else to ask)
 		TT.turns = TT.turns + 1
@@ -1509,7 +1538,13 @@ local function turnStep(t)
 			local e = pickNext(t, TT.last)
 			sent = (e and askTurn(e, t, "poll")) or askUnknown(t)
 		end
-		if sent then TT.nextAt = t + spread(K.POLL, K.POLL_SPREAD)
+		if sent then
+			TT.pollAt = t
+			local empty = true
+			for _, d in pairs(W.drivers) do
+				if d.state == "open" or d.state == "busy" then empty = false break end
+			end
+			TT.nextAt = t + spread(empty and K.POLL_EMPTY or K.POLL, K.POLL_SPREAD)
 		else TT.nextAt = t + 5 end
 	end
 	for k, until_ in pairs(TT.ban) do
@@ -1683,8 +1718,8 @@ local function step()
 	local t = now()
 	if S.burstAt then
 		local turn = turnOn()
-		if Mod.home() or (turn and TT.gotAt and TT.gotAt >= S.burstAt) or not uiShown() then
-			S.burstAt = nil -- a home answered, or a table came (or the window closed): no burst
+		if Mod.home() or (turn and TT.gotAt and TT.gotAt >= S.burstAt and next(L.old) == nil) or not uiShown() then
+			S.burstAt = nil -- a home answered, or a table came and no older driver is about (or the window closed): no burst
 		elseif t - S.burstAt >= (turn and K.BURST_TURN or K.BURST_WAIT) then
 			S.burstAt, S.burstGo = nil, true
 			pcall(W.WhisperRound, "full", false, true)
@@ -1921,10 +1956,23 @@ function Mod.skip(e, scope, force, round)
 	local function amOpen() return amOpenIn(round) end
 	-- (2.6.5) with turns running and the window open, the turn is the one asker: the rounds (the window's opening round, the
 	-- minute rounds, the confirm rounds) ask only drivers of an older version, each at most once per K.OLD_GAP; the names of
-	-- my saved list and names to confirm wait for the turn (askUnknown). A rider who knows nobody (no driver heard, no saved
-	-- name to ask) has the rounds as before.
-	if not force and Mod.listsOn() and turnOn() and uiShown() and not amOpen() and (turnActive(now()) or #openCandidates(now(), true) > 0) then
-		if not oldDriver(e.key) then return true end
+	-- my saved list and names to confirm wait for the turn (askUnknown), unless an older driver is about: then the rounds ask
+	-- every name not known to be updated, on the same K.OLD_GAP. A rider who knows nobody (no driver heard, no saved name to
+	-- ask) has the rounds as before.
+	if not force and Mod.listsOn() and turnOn() and (uiShown() or S.openRoundAt == base().now()) and not amOpen() and (turnActive(now()) or #openCandidates(now(), true) > 0) then
+		if not oldDriver(e.key) then
+			-- (older drivers are about: a name of unknown version may be one, and no table names her: the round asks her too)
+			local d = W.drivers[e.key]
+			local known = type(d) == "table" and (d.told or (d.ver ~= nil and W.VerAtLeast(d.ver, turnMin()) == true)) -- (a table's row: the turn has her)
+			-- (the round as the window opens asks all such names, as before: older drivers answer no table)
+			local opening = not TT.on or S.burstGo or (TT.openAt ~= nil and now() - TT.openAt <= K.OPEN_THIRD)
+			if known then return true end
+			if scope == "confirm" then return false end -- (a name passed on in a K: asked at once, as before; no table has her)
+			if next(L.old) == nil and not opening then return true end
+			-- (asked before and silent: not driving now; such a name waits K.UNKNOWN_ROUND)
+			local t, at = now(), L.oldAsked[e.key]
+			if at and t - at < K.UNKNOWN_ROUND and not W.drivers[e.key] then return true end
+		end
 		local t, at = now(), L.oldAsked[e.key]
 		if at and t - at < K.OLD_GAP then return true end
 		L.oldAsked[e.key] = t

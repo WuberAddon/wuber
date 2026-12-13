@@ -538,3 +538,48 @@ test("all for one: the rider lists her only driver, then two answers in a row ar
 	ok(longest <= 90, "the list was never empty for more than 90 s (" .. longest .. " s)")
 	T.clean(w)
 end)
+
+
+---------------------------------------------------------------------------
+-- A driver known to one other driver (the pre-mortem's scene T10)
+---------------------------------------------------------------------------
+
+test("all for one: a driver only one other driver hears is listed from that table, never blinks out while open, and is the rider's own row within 150 s", function()
+	local w = T.newWorld({ seed = 34 })
+	local ds = {}
+	for i = 1, 4 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
+	T.settle(w)
+	for i = 1, 4 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+	w:advance(30)
+	local E = "Eve Onlyone"
+	w:addBot(E, { spot = SPOT })
+	local function eToOne() -- her D reaches the first driver only (the others never hear her)
+		w:inject(E, "D~1~" .. SPOT .. "~1413~500~500~6500~~open~1~0~~" .. ds[1].W.VERSION .. "~~~~Stormrage", "WHISPER", ds[1])
+	end
+	eToOne()
+	local r = tRider(w, { dname(1), dname(2) })
+	local seen = #qsFrom(w, TESTCHAR)
+	r.W.UI.Toggle(true)
+	local firstAt, ownAt, gap, longest = nil, nil, 0, 0
+	for s = 1, 360 do
+		w:advance(1)
+		if s % 30 == 0 then eToOne() end
+		-- she answers the rider's questions herself, as an open driver does
+		local qs = qsFrom(w, TESTCHAR)
+		for i = seen + 1, #qs do
+			if qs[i].to == E then w:inject(E, "D~1~" .. SPOT .. "~1413~500~500~6500~~open~1~0~~" .. r.W.VERSION .. "~~~~Stormrage", "WHISPER", r) end
+		end
+		seen = #qs
+		local row = listed(r, E)
+		if row and not firstAt then firstAt = s end
+		if row and not row.told and not ownAt then ownAt = s end
+		if firstAt then
+			if row then gap = 0 else gap = gap + 1 end
+			if gap > longest then longest = gap end
+		end
+	end
+	ok(firstAt ~= nil, "she is listed (from the first driver's table) (" .. tostring(firstAt) .. " s)")
+	ok(longest <= 30, "once listed, never gone for more than 30 s while open (" .. longest .. " s)")
+	ok(ownAt and firstAt and ownAt - firstAt <= 150, "the rider holds her on her own word within 150 s of listing her (" .. tostring(ownAt and firstAt and ownAt - firstAt) .. " s)")
+	T.clean(w)
+end)
