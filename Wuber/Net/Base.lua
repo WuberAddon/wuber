@@ -897,6 +897,11 @@ local lastClear, clearLater -- when this character last cleared a password, and 
 -- clear it (SetChannelPassword with an empty word; if that fails, treat the channel as locked), otherwise do nothing.
 -- refused = true: our join was refused for a password. Locked means the failed-join line is the password one. Says it at once if the 10-channels line was already printed.
 function Mod.channelPassword(refused)
+	local chan = W.Mod("Net.Channels")
+	if refused and W.CHANNEL_CYCLE_ON and chan.sign then -- (the walk: a password on our name is dead at once)
+		chan.sign(W.CHANNEL, "password")
+		return
+	end
 	if not refused then
 		local owner = type(IsDisplayChannelOwner) == "function" and select(2, pcall(IsDisplayChannelOwner))
 		if owner ~= true then return end -- not ours to clear
@@ -1002,7 +1007,7 @@ function W.CheckChannel(tryJoin)
 	local chan = W.Mod("Net.Channels") -- (the name walk: dead names left, W.CHANNEL on the current name; off = no join)
 	if W.CHANNEL_CYCLE_ON and chan.sync then
 		chan.sync()
-		if chan.off() then tryJoin = false end
+		if chan.off() or not chan.mayJoin() then tryJoin = false end -- (the breaker, or a dead sign's retry wait)
 	end
 	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: no free slot = no join, never past the limit)
 	if tryJoin and slots.blockJoin and slots.blockJoin() then tryJoin = false end
@@ -1047,6 +1052,12 @@ function W.CheckChannel(tryJoin)
 			end
 			W.net.joinFails = (W.net.joinFails or 0) + 1
 			if W.FindLog then W.FindLog.Channel("join_failed", W.net.locked and "password" or "failed") end
+			-- (the walk) a join that does not take with room to spare is a dead sign of that name, said nowhere in chat
+			local chan = W.Mod("Net.Channels")
+			if W.CHANNEL_CYCLE_ON and chan.sign and not chan.atLimit() then
+				chan.sign(W.CHANNEL, "nojoin")
+				return
+			end
 			if W.net.joinFails >= 2 and not W.net.warned then
 				W.net.warned = true
 				if W.net.locked then
@@ -1077,10 +1088,10 @@ NETK.BAR_WAITS = { 600, 1800, 3600 }
 -- updates come first).
 local function barChannel(why, delay, name)
 	local chan = W.Mod("Net.Channels")
-	if W.CHANNEL_CYCLE_ON and chan.kill then
+	if W.CHANNEL_CYCLE_ON and chan.sign then
 		lost = 0
 		W.net.chanBarred = (W.net.chanBarred or 0) + 1
-		return chan.kill(name or W.CHANNEL, why, delay)
+		return chan.sign(name or W.CHANNEL, why)
 	end
 	if bar.on or type(LeaveChannelByName) ~= "function" then return false end
 	bar.on, bar.n, bar.leaving, lost = true, bar.n + 1, true, 0
@@ -1109,6 +1120,8 @@ function Mod.channelSent(accepted)
 	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent() end -- (2.6.5: the echo time)
 	if accepted then
 		lost, bar.n = 0, 0
+		local chan = W.Mod("Net.Channels")
+		if W.CHANNEL_CYCLE_ON and chan.sent then chan.sent() end -- (the walk: does it come back?)
 		return
 	end
 	W.net.chanRefused = (W.net.chanRefused or 0) + 1
@@ -1120,15 +1133,16 @@ end
 -- A join the game refuses with a notice (NOT_ALLOWED_IN_CHANNEL or BANNED) instead of YOU_CHANGED: the channel may stay
 -- in the list, but nothing sent there arrives. name: the channel the notice is about (a late notice for a name we have
 -- already left is not ours to answer).
-function Mod.joinRefused(name) -- (Net.Inbox)
+function Mod.joinRefused(name, kind) -- (Net.Inbox; kind: the notice, NOT_ALLOWED_IN_CHANNEL or BANNED)
+	local why = (str(kind) == "BANNED") and "banned" or "refused" -- (the walk: a ban is dead at once)
 	local n = str(name)
 	if n and n ~= "" and n:lower():gsub("^%d+%.%s*", "") ~= W.CHANNEL:lower() then
-		-- (with the walk, a refusal of any of our names still kills that name: it is never tried again)
+		-- (with the walk, a refusal of any of our names is a dead sign of that name)
 		local chan = W.Mod("Net.Channels")
-		if W.CHANNEL_CYCLE_ON and chan.isName and chan.isName(n) then barChannel("refused", 1, (n:gsub("^%d+%.%s*", ""))) end
+		if W.CHANNEL_CYCLE_ON and chan.isName and chan.isName(n) then barChannel(why, 1, (n:gsub("^%d+%.%s*", ""))) end
 		return
 	end
-	barChannel("refused", 1)
+	barChannel(why, 1)
 end
 
 -- Whether the channel is given up for now (for tests and diagnostics).

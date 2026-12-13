@@ -683,7 +683,7 @@ screen({ id = "a_net_counters", side = "rider", noWin = true, maxWait = 3, steps
 -- a_net_cycle: the channel name walk (Net.Channels, 2.6.5), read only
 ---------------------------------------------------------------------------
 
--- Logs the current name, its place in the walk, whether this character is in it, the member count (where the game gives
+-- Logs the world (ruleset | faction), the current name, its place in the walk, whether this character is in it, the member count (where the game gives
 -- one), the dead names, the kills of the last 24 h and the breaker; pass when the state agrees with itself: breaker off and
 -- in the current name, or breaker on (or no name left) and in none of ours. Sends nothing, joins nothing, leaves nothing.
 function N.cycle(W)

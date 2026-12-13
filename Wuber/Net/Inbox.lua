@@ -217,7 +217,7 @@ W.On("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, chanString, _, _, _, _, cha
 		if str(kind) == "WRONG_PASSWORD" then BaseMod.channelPassword(true) end
 		-- (Net.Base joinRefused: the channel is given up)
 		if str(kind) == "NOT_ALLOWED_IN_CHANNEL" or str(kind) == "BANNED" then
-			BaseMod.joinRefused((str(chanBase) and chanBase ~= "") and chanBase or chanString)
+			BaseMod.joinRefused((str(chanBase) and chanBase ~= "") and chanBase or chanString, str(kind))
 		end
 		hideChannel()
 		if W.loggedIn then W.CheckChannel(false) end

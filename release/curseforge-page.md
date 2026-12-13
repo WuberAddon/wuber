@@ -89,7 +89,7 @@ Behind the scenes, WoW Forever splits each server into a few hidden realms, and 
 
 For now, Wuber works around it in a few ways. Copies of Wuber's data also go out as hidden addon whispers, which do work across the split. These are background messages between addons, not chat, so they never show up in anyone's chat window and nobody sees them. In a raid or boss fight the game refuses them, so Wuber holds them and sends them afterwards. Drivers' copies of Wuber also pass on the names of other drivers they've heard about, the same hidden way. And Wuber picks up "Wuber" adverts in public chat. Most drivers still show up, but now and then one might be missing, or turn up a bit late.
 
-Wuber uses small hidden chat channels for its addon messages: WuberRide first, and if the game ever switches that one off, the next name (WuberLift, then WuberRoad and so on). Nothing from them appears in your chat. If the game switches off two of them within a day, Wuber stops using channels until its next version and carries on with hidden whispers alone.
+Wuber uses a small hidden chat channel for its addon messages: WuberNet first, and if the game switches that one off for your faction, the next name of your faction's own list (WuberRideH or WuberRideA, then WuberLift and so on). Each faction on each kind of realm finds its own. Nothing from them appears in your chat. If the game switches off more than two of them within a day, Wuber stops using channels until its next version and carries on with hidden whispers alone.
 
 When Blizzard fix their end, I'll update Wuber so syncing is instant and nobody gets missed.
 

@@ -3307,9 +3307,9 @@ function World:joinChannel(client, name)
 	-- again. client.refuseJoins = n: its next n joins go so.
 	local refused = (client.refuseJoins or 0) > 0
 	if refused then client.refuseJoins = client.refuseJoins - 1 end
-	-- w:disableChannel(name): the game has switched the name off for everyone (job 5114's model of WuberNet): every join is
-	-- refused so, the list shows it disabled, every send there is answered 7.
-	if self.disabledChannels and self.disabledChannels[name:lower()] then refused = true end
+	-- w:disableChannel(name[, who]): the game has switched the name off (for every client, or for those who(client) picks:
+	-- a faction or a realm type): every join is refused so, every send there is answered 7.
+	if self:channelDisabledFor(client, name) then refused = true end
 	local entry = { index = index, name = name, pending = true, deaf = refused or nil }
 	table.insert(p.channels, entry)
 	table.sort(p.channels, function(a, b) return a.index < b.index end)
@@ -3368,17 +3368,27 @@ function World:setLocale(loc, o)
 	return H.locales.setWorld(self, loc, o)
 end
 
--- The game switches a channel name off for everyone (Net.Channels' name walk): members' entries go deaf and show disabled
--- in GetChannelList, sends there come back 7, and every later join is refused with NOT_ALLOWED_IN_CHANNEL.
-function World:disableChannel(name)
+-- The game switches a channel name off (Net.Channels' name walk), for every client or only for those who(client) picks
+-- (one faction, one realm type: the game keeps one channel per faction, and each realm type is its own world): their
+-- entries go deaf, sends there come back 7 and every later join is refused with NOT_ALLOWED_IN_CHANNEL. As in the game
+-- (13 Dec 2026), GetChannelList's disabled flag stays false: nothing in the list says so.
+function World:disableChannel(name, who)
 	self.disabledChannels = self.disabledChannels or {}
-	self.disabledChannels[name:lower()] = true
+	self.disabledChannels[name:lower()] = who or true
 	for _, c in ipairs(self.clients or {}) do
-		for _, ch in ipairs(c.player and c.player.channels or {}) do
-			if ch.name:lower() == name:lower() then ch.deaf = true end
+		if self:channelDisabledFor(c, name) then
+			for _, ch in ipairs(c.player and c.player.channels or {}) do
+				if ch.name:lower() == name:lower() then ch.deaf = true end
+			end
 		end
-		if c.alive then c:fire("CHANNEL_UI_UPDATE") end
 	end
+end
+
+function World:channelDisabledFor(client, name)
+	local d = self.disabledChannels and type(name) == "string" and self.disabledChannels[name:lower()]
+	if not d then return false end
+	if type(d) == "function" then return d(client) == true end
+	return true
 end
 
 function World:leaveChannel(client, name)
@@ -3608,7 +3618,7 @@ function World:sendAddon(client, prefix, text, chatType, target)
 			return H.SEND_RESULT.InvalidChannel
 		end
 		entry.channel = c.name
-		if self.disabledChannels and self.disabledChannels[c.name:lower()] then -- (w:disableChannel: switched off by the game)
+		if self:channelDisabledFor(client, c.name) then -- (w:disableChannel: switched off by the game)
 			entry.result = H.SEND_RESULT.InvalidChannel
 			self.addonLog[#self.addonLog + 1] = entry
 			return H.SEND_RESULT.InvalidChannel
@@ -6746,8 +6756,7 @@ function World:addClient(name, opts)
 	env.GetChannelList = function()
 		local out = {}
 		for _, c in ipairs(p.channels) do
-			out[#out + 1], out[#out + 2], out[#out + 3] = c.index, c.name,
-				(w.disabledChannels ~= nil and w.disabledChannels[c.name:lower()] == true)
+			out[#out + 1], out[#out + 2], out[#out + 3] = c.index, c.name, false
 		end
 		return unpack(out)
 	end
