@@ -253,6 +253,7 @@ test("channel cycle 265 B5: at most 6 D a minute on the channel whatever the dri
 		d.W.Driver.SetOnline(true)
 		w:advance(1.5)
 	end
+	for _ = 1, 6 do chan(d).mayTransmit("D") end -- (the minute's budget spent just before she closes)
 	local closedAt = w.time
 	d.W.Driver.SetOnline(false)
 	w:advance(5)
