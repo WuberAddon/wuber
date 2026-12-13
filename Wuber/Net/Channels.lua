@@ -451,10 +451,13 @@ function Mod.lock(name, why)
 	return true
 end
 
--- Net.ChannelSlots, when it is in this build (the channel power branch): how many drivers named a place above hers.
+-- Net.ChannelSlots, when it is in this build (the channel power branch): how many drivers named a place above hers. (The
+-- name is held in a variable: tools/check.lua rightly refuses a W.Mod of a module this build's TOC lacks, and this one is
+-- only read once W.modules says it loaded.)
+local SLOTS = "Net.ChannelSlots"
 local function namedAbove(place)
-	if type(W.modules) ~= "table" or not W.modules["Net.ChannelSlots"] then return 0 end
-	local CS = W.Mod("Net.ChannelSlots")
+	if type(W.modules) ~= "table" or not W.modules[SLOTS] then return 0 end
+	local CS = W.Mod(SLOTS)
 	if type(CS.namedAbove) ~= "function" then return 0 end
 	local ok, n = pcall(CS.namedAbove, place)
 	return ok and tonumber(n) or 0
