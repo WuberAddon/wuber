@@ -1040,11 +1040,39 @@ function runStep(d)
 	end)
 end
 
+-- (B8 v4) A sign inside the loading screen's quiet counts for nothing, but it is not forgotten: once the quiet is over the
+-- name she speaks on is looked at again, and only what happens then is a sign. Not joined: joined again. Joined: her D is
+-- tested there once (B8's test allowance), so a name that still takes no send, or echoes nothing, goes in doubt. Without
+-- this an open driver whose shift opened within CHK.LOAD_QUIET s of her login waited for Net.Base's next join or echo
+-- check a minute later (81 s on a Horde WuberNet the game kills silently, 13 Dec 2026), while the spec wants about 15 s.
+local quietLook = {} -- [lower name] = the look after the quiet that is due (a reset forgets it)
+local function lookAfterQuiet(n)
+	if quietLook[n] then return end
+	local function look()
+		if quietLook[n] ~= look then return end
+		local wait = loadAt + CHK.LOAD_QUIET + 1 - now()
+		if wait > 0 then return W.After(wait, look) end -- (another loading screen came meanwhile)
+		quietLook[n] = nil
+		if not Mod.tester() or Mod.off() or lower(W.CHANNEL) ~= n then return end
+		if doubt[n] or controlOn[n] or skipped(n) or deadNow(state(), n) then return end
+		if isJoined(W.CHANNEL) then
+			return testName(W.CHANNEL, function(ok, why)
+				if ok == false then Mod.sign(n, why) end
+			end)
+		end
+		if BaseMod.resetJoinTry then BaseMod.resetJoinTry() end
+		W.CheckChannel(true)
+	end
+	quietLook[n] = look
+	look()
+end
+
 local LOCK_WHY = { banned = true, password = true, kicked = true, out = false }
 
 -- A dead sign for a name of ours (open drivers only). why: "refused" (the game refused a join), "nojoin" (a join that
 -- did not take with room), "lost" (a send the game refused), "noecho", "out" (put out of it); "banned", "password",
--- "kicked" are locks (Mod.lock). A sign within CHK.LOAD_QUIET s of a loading screen is not counted. A sign never
+-- "kicked" are locks (Mod.lock). A sign within CHK.LOAD_QUIET s of a loading screen is not counted (her name is
+-- looked at again once the quiet ends: lookAfterQuiet). A sign never
 -- makes her leave (B8 v3): the name goes in doubt; with a free slot the control runs at once (she speaks where it
 -- echoes), and the name is tested in place after 20, 40 and 80 s. After the third failed test the verdict.
 function Mod.sign(name, why)
@@ -1062,7 +1090,10 @@ function Mod.sign(name, why)
 	if not W.CHANNEL_CYCLE_ON or not Mod.tester() then return false end
 	if deadNow(state(), n) or skipped(n) then return false end
 	local t = now()
-	if t - loadAt < CHK.LOAD_QUIET then return false end
+	if t - loadAt < CHK.LOAD_QUIET then
+		if why ~= "out" then lookAfterQuiet(n) end -- (looked at again when the quiet ends)
+		return false
+	end
 	if doubt[n] or controlOn[n] then return false end -- (being tested: the same trouble told again)
 	stats.signs = stats.signs + 1
 	stats.doubts = stats.doubts + 1
@@ -1464,6 +1495,7 @@ function Mod.reset()
 	for k, v in pairs(stats) do stats[k] = type(v) == "table" and {} or 0 end
 	skip, skipLevel, noneUntil, stepped, unheld = {}, {}, -1e9, 0, {}
 	limitSeen, limitLineAt = nil, -1e9
+	quietLook = {}
 	live, lookDueAt, look, wasOpen, wasOff, riderLocks = nil, 1e18, nil, false, false, {}
 end
 
