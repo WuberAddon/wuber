@@ -1276,15 +1276,16 @@ do
 		bookingAdvanceOrEnd(r, "timeout", nil)
 	end
 
-	-- (2.6.5 review item 1) whether the driver still offers this booking as heard now: open, for the booked place, at or
-	-- under the rider's cap (the plan was made up to a minute ago; a later driver may have moved or raised the price since)
+	-- (2.6.5 review item 1) whether the driver still offers this booking as heard now: open or busy (a busy driver queues
+	-- new riders; a paused one is skipped), for the booked place, at or under the rider's cap (the plan was made up to a
+	-- minute ago; a later driver may have moved or raised the price since)
 	-- (the one reader of the driver table here: Net.DriverList's open list, which already leaves out a told row)
-	local function openFor(place, cap)
-		return W.DriverList and W.DriverList.OpenFor and W.DriverList.OpenFor(place, cap) or {}
+	local function openFor(place, cap, busyToo)
+		return W.DriverList and W.DriverList.OpenFor and W.DriverList.OpenFor(place, cap, busyToo) or {}
 	end
 
 	local function stillOffered(key)
-		for _, d in ipairs(openFor(booking.place, booking.maxCopper)) do
+		for _, d in ipairs(openFor(booking.place, booking.maxCopper, true)) do
 			if d.key == key then return true end
 		end
 		return false
