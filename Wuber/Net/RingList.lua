@@ -18,35 +18,9 @@
 -- Events: none at load; the kind M is registered (W.NetKind) the first time a call finds both switches on
 -- Standalone: no
 -- Test: tests/net/rings_list_test.lua
--- What a rider holds (sub.held, noted with the time) is noted when a message is BUILT, not when the send worked: the budget
---   and the outbox give no word back. A failed or lost send therefore costs at most this: a row her full field of codes (30)
---   leaves out is trusted for one renewal only (told since her previous renewal), and then sent again; an empty field of codes
---   always means "I hold nothing" and clears the record.
 -- From: new in Wuber 2.6.4
---
--- The wire (the codec below is the one place that knows it):
---   Q (by whisper), new fields after today's three: 4 = the place wanted (at most 32 bytes, cleaned like the place of a D),
---     5 = what is asked ("l" the list, "s" a second opinion, "d" a driver's check), 6 = the check codes of the rows the
---     asker already holds (two characters each). Anything else in field 5 is today's question.
---   M (by whisper only): M~proto~f1~f2~f3~f4~row~row...  f1 "1"/"0" the sender hears the channel, f2 what this is
---     ("f" first list, "c" changes, "s" second opinion, "d" answer to a driver's check), f3 the places of the rows, f4 for
---     "s" the asker's codes that match none of the sender's rows. A row is name:state:price:age:mark[:i] (state o b p g,
---     price in whole copper, age in seconds 0..999, mark 1 = heard from her myself, 0 = told, i = the 1-based index of the
---     row's place in f3; no ":i" means place 1). At most 6 rows, 250 bytes.
---   f3 is a LIST of places joined by ";" (W.Encode strips "|" from a field, so "|" cannot be the separator; a cleaned place
---     has no ";"), at most 60 bytes in all and 32 a place; each place is a driver's own destination as her D carries it, and
---     one message may hold rows of several places (an empty place is allowed: "Ratchet;;Orgrimmar"). The first spelling of
---     a place met is the one written; places compare by W.NormPlace. A row whose index points at no place is bad.
---   The check code of a row: two base-36 characters of a small hash of  key|stateLetter|price|place  (Mod.code), the place
---     being W.NormPlace of the cleaned place ("" when none), so a driver who only moves to another place is news.
---   One limit is the encoder's: W.Encode shortens a text field to 60 bytes, so at most 30 codes (60 characters) are SENT in
---   a field; up to 40 are accepted.
---
--- The packed list (kind Z, new in 2.6.5): its wire (the row layout, limits, the version gate, the B12 header) is in
--- docs/MODULE-GUIDE.md, "Net.RingList: the packed list" (moved there whole; this module was at its line cap).
---
--- The code list (kind I, new in 2.6.5): its wire, its tables and why a code never names a wrong driver are in
--- docs/MODULE-GUIDE.md, "Net.RingList: the code list" (moved there whole; this module was at its line cap).
+-- The wire (Q fields, M, Z, I) and what a sent row means: docs/MODULE-GUIDE.md, the "Net.RingList:" sections (moved there
+-- whole; this module was at its line cap). The codec below is the one place that knows it.
 
 local _, W = ...
 local Mod = W.Module("Net.RingList", { "Core.Base" })
@@ -527,6 +501,28 @@ end
 -- rows each with its place; unknownCodes for "s"; place = f3 when no row is in the message), with packed rows: up to
 -- K.PACKED_ROWS of them while the message fits in K.MAX_BYTES and f3 in K.PLACES_BYTES. The rows keep their order. Returns
 -- the fields, how many rows went in and how many entries were used up; nil for another what.
+-- Place codes (2.6.5; a Z goes only to 2.6.5+ askers): a place of W.PLACES is "#" and its number there in two digits, any
+-- other place its text. W.PLACES's order is frozen (rest_265_test pins it; new places at the end). No saved data.
+local PLACE_IX -- [W.NormPlace(name)] = its number in W.PLACES
+local function placeWire(p)
+	if not PLACE_IX then
+		PLACE_IX = {}
+		for i, e in ipairs(W.PLACES or {}) do PLACE_IX[W.NormPlace(e.name)] = PLACE_IX[W.NormPlace(e.name)] or i end
+	end
+	local i = PLACE_IX[W.NormPlace(p)]
+	return i and ("#" .. P.to(i, 2)) or p
+end
+function Mod.placeCode(i) return P.to(i, 2) end
+
+-- One place of f3 read: a code -> its name (false: a code not known here, never a place made up), else the text.
+local function placeRead(seg)
+	local code = seg:match("^#(%w%w)$")
+	if not code then return cleanPlace(seg) end
+	local i = P.from(code)
+	local e = i and W.PLACES and W.PLACES[i]
+	return type(e) == "table" and e.name or false
+end
+
 function Mod.buildZ(what, rows, unknown, place)
 	if not (what == "f" or what == "c" or what == "s") then return nil end
 	local hears, f4 = placeFlag(), what == "s" and codesText(unknown) or ""
@@ -540,6 +536,7 @@ function Mod.buildZ(what, rows, unknown, place)
 		local at = index[np]
 		local enc, after = Mod.packRow(row, at or #list + 1, prev)
 		if enc then
+			p = placeWire(p) -- (2.6.5: a place code where there is one)
 			local newF3 = f3len
 			if not at then newF3 = f3len + (#list > 0 and 1 or 0) + #p end
 			if newF3 > K.PLACES_BYTES then break end
@@ -555,7 +552,7 @@ function Mod.buildZ(what, rows, unknown, place)
 		end
 		used = used + 1
 	end
-	if #list == 0 then list[1] = cleanPlace(place) end
+	if #list == 0 then list[1] = placeWire(cleanPlace(place)) end
 	local fields = { hears, what, table.concat(list, ";"), f4 }
 	for _, e in ipairs(encoded) do fields[#fields + 1] = e end
 	return fields, took, used
@@ -570,7 +567,11 @@ function Mod.parseZ(fields)
 	if #fields - 4 > K.PACKED_ROWS then return nil, "rows" end
 	local raw = type(fields[3]) == "string" and fields[3] or ""
 	if #raw > K.PLACES_BYTES then return nil, "places" end
-	local places = splitPlaces(raw)
+	local places, known = {}, {} -- (2.6.5: place codes read; a code this copy does not know makes that place's rows bad)
+	for seg in (raw .. ";"):gmatch("([^;|]*)[;|]") do
+		local p = placeRead(seg)
+		places[#places + 1], known[#places + 1] = p or "", p ~= false
+	end
 	local hears, chanPlace = readHeader(fields[1])
 	local m = { hears = hears, chanPlace = chanPlace, what = what, place = places[1], places = places, rows = {}, bad = 0,
 		unknown = what == "s" and parseCodes(fields[4]) or {} }
@@ -578,7 +579,7 @@ function Mod.parseZ(fields)
 	for i = 5, #fields do
 		local row, _, after = Mod.unpackRow(fields[i], prev)
 		prev = after
-		local p = row and places[row.index]
+		local p = row and known[row.index] and places[row.index]
 		if row and p and not seen[row.key] then
 			seen[row.key] = true
 			row.place = p

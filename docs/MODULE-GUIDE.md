@@ -37,6 +37,7 @@ Foundation layer: addon constants, rulesets, module registry, event bus, place/f
 Peer-to-peer addon messaging, discovery beacons, ride state protocol, community channels, bounties, and shared flight prices. Read `Wuber/Net/Transport.lua`, `Wuber/Net/Discovery.lua`, and `Wuber/Net/Rides.lua` first. Covered by `tests/net/` (including `tests/net/portal_test.lua`, `tests/net/bounty_test.lua`, and `tests/net/raincheck_test.lua`). Easy to get wrong: addon messages are capped at 250 bytes and throttled, so always send through `Wuber/Net/Transport.lua`'s outbox rather than `C_ChatInfo.SendAddonMessage` directly, and never call `SendChatMessage` from addon code.
 
 - `Wuber/Net/Base.lua` (`Net.Base`): net constants (`NETK`, `W.STAGES`, `W.BADGES`), wire codec (`W.Encode`/`Decode`), hidden channel management, and whisper-fallback state (`W.fallback`).
+- `Wuber/Net/Channels.lua` (`Net.Channels`): the hidden channel's name walk, one per (ruleset, faction) world (WuberNet first, then the faction's own names; no saved place: the lowest usable name at each start, then wherever her own echo puts her; no driver moves on another's word; a control that steps on by itself past names that fail her; a look down every 30 minutes that heals a split; a name is dead only on the game's own refusal notice at the last look and only while CHK.DEAD_ON is set, and is never joined again; a password, ban, kick, mute, refused join or a silent name only skips it, in memory, for 30 minutes, then 2 h, then 8 h), the 24 h pause (three strikes, names that were alive for this client, in 24 h: whispers only for a day, then channels resume by themselves), the open driver's test of her name (only she writes dead names) and the channel's own send budget (`W.ChannelStatus`).
 - `Wuber/Net/FindLog.lua` (`Net.FindLog`): local ring of the last 500 driver-discovery events (`W.FindLog`, saved in `W.db.findLog`, never sent anywhere) and `/wuber findlog` summary.
 - `Wuber/Net/Update.lua` (`Net.Update`): learns newer addon versions from incoming traffic and shows a quiet update toast once per session.
 - `Wuber/Net/Community.lua` (`Net.Community`): WoW Community second-transport discovery (`W.CommunityAvailable`, `W.CommunityCheck`, `W.CommunityStatus`).
@@ -57,7 +58,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/RingGuard.lua` (`Net.RingGuard`): Leylines: per-sender limits on what is received (whispers and lists a minute; a list is an M or a packed Z) and the ignore list for the session.
 - `Wuber/Net/RingRider.lua` (`Net.RingRider`): Leylines, the rider's side: the back-off and first-contact order of whisper rounds, one list home (renewals, lapse and resync), the second opinion and the rider's own checks, the life of rows told by somebody (told, sole), and the "Where to?" plain questions.
 - `Wuber/Net/RingTurn.lua` (`Net.RingTurn`): Leylines, the rider's side, section C (2.6.5): asking in turn (one table question to one open driver at a time, the opening, failover) and the told rows under its rules. Its constants are in Net.RingRider's K.
-- `Wuber/Net/RingList.lua` (`Net.RingList`): Leylines lists (behind `W.RINGS_LISTS_ON`): the list message M and Q fields 4-6, the lighthouse (subscriptions, first answers, change pushes, second opinions, ring members' checks) and pulled rows. From 2.6.5 also the packed list, message kind Z: the rows of an M in fewer bytes, up to 12 a whisper instead of 6, sent only to an asker whose list question carries her version (Q field 7, 2.6.5 or newer); everyone else gets M, byte for byte as in 2.6.4. Its wire format (row layout, limits, the version gate, the table header's channel place) is in "Net.RingList: the packed list" below. From 2.6.5 also the code list, message kind I: a driver the rider already holds from her lighthouse goes as the two-character code of the row she holds plus what changed (3 to 11 bytes instead of the name), new drivers by name once, as many drivers a whisper as fit in 250 bytes; sent only to a rider whose list question carries field 8 (her token and the number of the last I she read) after her version. Both sides keep a table of what the lighthouse's I messages said; the numbers prove the rider read every one in order, and anything else ends her token and brings the rows in full (`Net.RingRider` K.SYNC_RENEW), so a code is never read as another driver. A driver who closes stays in both tables, so her return goes by code too; a table holds at most K.TAB_MAX drivers. Once such a rider has been subscribed K.HOLD_AFTER seconds, changes and closings wait up to K.PUSH_HOLD seconds to share one whisper; a newly open driver does not wait (K.NEW_HOLD) and takes the waiting changes with her. The header has the rules and the proof sketch; `tests/net/rings_265_codes_test.lua` the cases.
+- `Wuber/Net/RingList.lua` (`Net.RingList`): Leylines lists (behind `W.RINGS_LISTS_ON`): the list message M and Q fields 4-6, the lighthouse (subscriptions, first answers, change pushes, second opinions, ring members' checks) and pulled rows. From 2.6.5 also the packed list, message kind Z: the rows of an M in fewer bytes, up to 12 a whisper instead of 6 (a place of the place list goes as a two-character code), sent only to an asker whose list question carries her version (Q field 7, 2.6.5 or newer); everyone else gets M, byte for byte as in 2.6.4. Its wire format (row layout, limits, the version gate, the table header's channel place) is in "Net.RingList: the packed list" below. From 2.6.5 also the code list, message kind I: a driver the rider already holds from her lighthouse goes as the two-character code of the row she holds plus what changed (3 to 11 bytes instead of the name), new drivers by name once, as many drivers a whisper as fit in 250 bytes; sent only to a rider whose list question carries field 8 (her token and the number of the last I she read) after her version. Both sides keep a table of what the lighthouse's I messages said; the numbers prove the rider read every one in order, and anything else ends her token and brings the rows in full (`Net.RingRider` K.SYNC_RENEW), so a code is never read as another driver. A driver who closes stays in both tables, so her return goes by code too; a table holds at most K.TAB_MAX drivers. Once such a rider has been subscribed K.HOLD_AFTER seconds, changes and closings wait up to K.PUSH_HOLD seconds to share one whisper; a newly open driver does not wait (K.NEW_HOLD) and takes the waiting changes with her. The header has the rules and the proof sketch; `tests/net/rings_265_codes_test.lua` the cases.
 - `Wuber/Net/RingTrust.lua` (`Net.RingTrust`): Leylines trust: suspicions and checks of told rows, strikes and the distrusted list, the second-opinion verdict and marked homes, malformed-list counting (lists off for the session on a faulty version).
 - `Wuber/Net/Portal.lua` (`Net.Portal`): live portal tracker wire (`W.SendRitual`), two-word passphrase (`W.Passphrase`), and founder gold-portal check (`W.FounderSummon`).
 - `Wuber/Net/Raincheck.lua` (`Net.Raincheck`): lag-drop raincheck wire (`W.Raincheck.*`, `W.SendIOU`) and rider-side raincheck display copy.
@@ -281,6 +282,34 @@ The wire: Q with fields 4-6 (Net.RingList.qFields) through the outbox budget, M 
   from the driver this module asked (L.asked) and, for c, only while her subscription runs (150 s after the last renewal).
 ```
 
+## Net.RingList: the wire (Q fields and M)
+
+Moved here from the header of `Wuber/Net/RingList.lua`, which was at its line cap. The codec in that module is the one place that knows the wire.
+
+```text
+  Q (by whisper), new fields after today's three: 4 = the place wanted (at most 32 bytes, cleaned like the place of a D),
+    5 = what is asked ("l" the list, "s" a second opinion, "d" a driver's check), 6 = the check codes of the rows the
+    asker already holds (two characters each). Anything else in field 5 is today's question.
+  M (by whisper only): M~proto~f1~f2~f3~f4~row~row...  f1 "1"/"0" the sender hears the channel, f2 what this is
+    ("f" first list, "c" changes, "s" second opinion, "d" answer to a driver's check), f3 the places of the rows, f4 for
+    "s" the asker's codes that match none of the sender's rows. A row is name:state:price:age:mark[:i] (state o b p g,
+    price in whole copper, age in seconds 0..999, mark 1 = heard from her myself, 0 = told, i = the 1-based index of the
+    row's place in f3; no ":i" means place 1). At most 6 rows, 250 bytes.
+  f3 is a LIST of places joined by ";" (W.Encode strips "|" from a field, so "|" cannot be the separator; a cleaned place
+    has no ";"), at most 60 bytes in all and 32 a place; each place is a driver's own destination as her D carries it, and
+    one message may hold rows of several places (an empty place is allowed: "Ratchet;;Orgrimmar"). The first spelling of
+    a place met is the one written; places compare by W.NormPlace. A row whose index points at no place is bad.
+  The check code of a row: two base-36 characters of a small hash of  key|stateLetter|price|place  (Mod.code), the place
+    being W.NormPlace of the cleaned place ("" when none), so a driver who only moves to another place is news.
+  One limit is the encoder's: W.Encode shortens a text field to 60 bytes, so at most 30 codes (60 characters) are SENT in
+  a field; up to 40 are accepted.
+
+What a rider holds (sub.held, noted with the time) is noted when a message is BUILT, not when the send worked: the budget
+  and the outbox give no word back. A failed or lost send therefore costs at most this: a row her full field of codes (30)
+  leaves out is trusted for one renewal only (told since her previous renewal), and then sent again; an empty field of codes
+  always means "I hold nothing" and clears the record.
+```
+
 ## Net.RingList: the packed list
 
 (Moved whole from the header of `Wuber/Net/RingList.lua`, which was at its line cap.)
@@ -289,7 +318,8 @@ The wire: Q with fields 4-6 (Net.RingList.qFields) through the outbox budget, M 
 The packed list (kind Z, new in 2.6.5): the same rows as an M in fewer bytes, so one whisper holds up to K.PACKED_ROWS
 (12) drivers instead of 6 and a busy lighthouse spends fewer whispers on a list. M and Q are frozen as 2.6.4 shipped them;
 Z is another kind beside them, and plain printable text like them (letters and digits before the name; no raw bytes).
-  Z (by whisper only): Z~proto~f1~f2~f3~f4~row~row...  f1, f3 and f4 are those of an M, f2 is "f", "c" or "s" (a driver's
+  Z (by whisper only): Z~proto~f1~f2~f3~f4~row~row...  f1 and f4 are those of an M, f3 too except that a place of W.PLACES
+    is "#" and its number there in two base-62 digits (placeWire; an unknown code makes its rows bad), f2 is "f", "c" or "s" (a driver's
     check is always answered by an M: it is one message either way). (spec B12 v2) f1 of a Z or an I is "0" or the place
     (1 to K.CHAN_PLACE_MAX) of the channel name she speaks on, "1" on WuberNet as in an M; a reader takes "hears" from any whole
     number of 1 or more and the place only from 1 to K.CHAN_PLACE_MAX. An M's f1 stays "1"/"0". A row is  H P AA price Name  written with no
@@ -327,7 +357,7 @@ Z is another kind beside them, and plain printable text like them (letters and d
 
 ## Net.RingList: the code list
 
-Moved here from the header of Wuber/Net/RingList.lua (the module was at its 2,000-line cap). The rest of the wire (Q fields, M, Z) is still in that header.
+Moved here from the header of Wuber/Net/RingList.lua (the module was at its 2,000-line cap). The rest of the wire (Q fields, M, Z) is in the two sections above.
 
 ```text
 The code list (kind I, new in 2.6.5): names are not sent twice. A driver the rider already holds from this lighthouse goes as

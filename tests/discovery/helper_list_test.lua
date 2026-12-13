@@ -42,12 +42,14 @@ test("helper list: 300 drivers -> 8 newest asked first, <= 40 in pool, walks pas
 	local entries = {}
 	local baseTime = 1765090000
 	for i = 1, 300 do
-		-- Driver001 has newest timestamp (baseTime + 300), Driver300 has oldest (baseTime + 1)
+		-- Driver001 has the newest timestamp (baseTime), Driver300 the oldest, one age step (NETK.HELPER_SAME_AGE, 10
+		-- minutes) apart: this channel is joined and silent, so the Helper's head start applies (spec A1), and inside one
+		-- step each client shuffles for itself.
 		local first = string.format("Hdrv%03d", i)
 		-- Convert digits to letters so names are valid two-word letter-only names
 		local letters = first:gsub("%d", function(d) return string.char(97 + tonumber(d)) end)
 		letters = letters:sub(1, 1):upper() .. letters:sub(2)
-		entries[i] = string.format("%s Lock|d|%d|3", letters, baseTime + (301 - i))
+		entries[i] = string.format("%s Lock|d|%d|3", letters, baseTime - 600 * (i - 1))
 	end
 	-- Also add a rider and a clicker that must NOT be asked
 	entries[301] = "Rider Ignored|r|1765099999|1"
@@ -328,6 +330,13 @@ test("helper list: starter-list seed overlap respects SEEDS_KNOWN and SEEDS_PER_
 		},
 	})
 	w:advance(1)
+	-- A channel that has told her of a driver (the pair of marks her whisper round reads): the starter names on the
+	-- Helper's list then stay guesses. In a silent channel they are asked as Helper drivers, as with no channel (spec A1;
+	-- tests/discovery/helper_cold_test.lua).
+	local heardKey, at = c.W.Key("Chan Driver"), c.W.Mod("Net.Base").now()
+	c.W.drivers[heardKey] = { key = heardKey, name = "Chan Driver", addr = "Chan Driver", heard = at, state = "open",
+		price = 6000, dest = "Orgrimmar", team = 3 }
+	c.W.fallback.chanHeard[heardKey] = at
 
 	local kd = c.W.KnownDrivers()
 	local pureSeedsInKd = 0

@@ -2,7 +2,7 @@
 -- Purpose: The one outgoing queue: token bucket, priorities, transmit, W.SendChannel / W.SendTo
 --   / W.FlushQueue; groups, invites and summons (W.Invite, W.AcceptInvite,
 --   W.AcceptSummon...).
--- API: W.FlushQueue, W.QueueLength, W.SendChannel, CX.send, W.SendTo, W.InGroupWith, W.Invite,
+-- API: W.FlushQueue, W.QueueLength, W.SendChannel, W.SendChannelOn (Net.Channels' tests: a D on one named channel), CX.send, W.SendTo, W.InGroupWith, W.Invite,
 --   W.LeaveGroup, W.AcceptInvite, W.AcceptSummon, W.IsWarlock,
 --   NETK.{CANT_SEND_PROBE,MAX_LOW,FLY_QUEUED,SAME_QUIET}, W.SendRoute / Mod.sendRoute (the guild and group route's Q or K),
 --   Mod.dropped(kind) (one message given up, counted in W.net.dropped and by kind in W.net.droppedBy), Mod.answersWaiting()
@@ -14,7 +14,9 @@
 --   evict, order, SAME / lastOut (the same words to the same player are not sent twice in a row: W.net.merged, W.net.mergedBy),
 --   HELD_BACK (kinds not whispered to a name inside its "No player named" back-off)
 -- Uses: Net.Base, Net.Community
--- Later: Drive.Queue (W.Drive.customers[key].guid, read at run time: the GUID of a whisper target)
+-- Later: Drive.Queue (W.Drive.customers[key].guid, read at run time: the GUID of a whisper target), Net.Channels (mayTransmit,
+--   throttled: the channel's own budget; loads before, named here because it is reached through W.Mod). A channel message
+--   dropped before the game is asked (not in the channel, the budget) takes no turn of the outbox (A12 v2).
 -- Events: listens ENCOUNTER_START, ENCOUNTER_END, PLAYER_ENTERING_WORLD; from the first whisper check only (never at
 --   load): CAN_LOCAL_WHISPER_TARGET_RESPONSE, CHAT_MSG_SYSTEM; fires NETWORK
 -- Standalone: no
@@ -29,6 +31,7 @@ local _, W = ...
 local Mod = W.Module("Net.Transport", { "Net.Base", "Net.Community" })
 local BaseMod = W.Mod("Net.Base")
 local CommunityMod = W.Mod("Net.Community")
+local ChanMod = W.Mod("Net.Channels") -- (the name walk's own channel budget; loads after Net.Base)
 local CHANNEL_KINDS, KINDS, NETK, WHISPER_TOO, address = BaseMod.CHANNEL_KINDS, BaseMod.KINDS, BaseMod.NETK, BaseMod.WHISPER_TOO, BaseMod.address
 local call, fb, myKey, now = BaseMod.call, BaseMod.fb, BaseMod.myKey, BaseMod.now
 local CX, comm = CommunityMod.CX, CommunityMod.comm
@@ -274,10 +277,23 @@ local function transmit(item)
 		return true
 	end
 	if item.chan == "CHANNEL" then
-		target = W.ChannelIndex() -- read again: the index can change
+		-- read again: the index can change (a test of Net.Channels goes on its own name, beside W.CHANNEL)
+		if item.onName then
+			local ok, id = pcall(GetChannelName, item.onName)
+			target = (ok and type(id) == "number" and id > 0) and id or nil
+		else
+			target = W.ChannelIndex()
+		end
+		-- (A12 v2) a channel message dropped before the game is asked takes no turn of the outbox: true, true (with the
+		-- name walk on, the game's default; tests without it keep their transcripts)
 		if not target then
 			dropped(item.kind)
-			return true
+			return true, W.CHANNEL_CYCLE_ON == true
+		end
+		-- (Net.Channels) over Wuber's own channel budget: dropped, never held in front of a whisper
+		if ChanMod.mayTransmit and not ChanMod.mayTransmit(item.kind, item.onName ~= nil, item.onName) then
+			dropped(item.kind)
+			return true, true
 		end
 	end
 	local text, orderKey, order = ORDER.text(item)
@@ -315,6 +331,15 @@ local function transmit(item)
 		return false
 	end
 	if type(res) == "number" and THROTTLED[res] then
+		-- 2.6.5: a channel message the game throttles is dropped at once (the next beacon says it again) and Net.Channels
+		-- slows the channel down: retried at the head of the queue it held every whisper behind it (answers in 23 s, not 5 s)
+		if item.chan == "CHANNEL" then
+			W.net.chanThrottled = (W.net.chanThrottled or 0) + 1
+			item.done = nil -- (not sent: nothing to count as sent)
+			if W.CHANNEL_CYCLE_ON and ChanMod.throttled then ChanMod.throttled() end
+			dropped(item.kind)
+			return true
+		end
 		item.tries = (item.tries or 0) + 1
 		if item.tries < 10 then return false end
 		W.net.failed = W.net.failed + 1
@@ -338,13 +363,13 @@ local function transmit(item)
 		end
 		if item.chan == "WHISPER" then noteOut(item) end
 		if orderKey then ORDER.out[orderKey] = { n = order, at = now() } end
-		if item.chan == "CHANNEL" and BaseMod.channelSent then BaseMod.channelSent(true) end
+		if item.chan == "CHANNEL" and BaseMod.channelSent then BaseMod.channelSent(true, item.onName or W.CHANNEL, item.onName ~= nil) end
 	else
 		W.net.failed = W.net.failed + 1
 		-- not in the channel any more, or not in a group: not the account's fault
 		if not (res == 7 or res == 5) then noteHardFail() end
 		-- "not in that channel" although the game's list still shows ours: Net.Base gives the channel up (with a back-off)
-		if item.chan == "CHANNEL" and res == NOT_IN_CHANNEL and BaseMod.channelSent then BaseMod.channelSent(false) end
+		if item.chan == "CHANNEL" and res == NOT_IN_CHANNEL and BaseMod.channelSent then BaseMod.channelSent(false, item.onName or W.CHANNEL, item.onName ~= nil) end
 	end
 	return true
 end
@@ -417,15 +442,18 @@ function W.FlushQueue()
 	end
 	while #queue > 0 and tokens >= needed() do
 		if W.RINGS_ON and W.Mod("Net.RingBudget").arrange(queue) then break end -- rings
-		if not transmit(queue[1]) then
+		local done, free = transmit(queue[1])
+		if not done then
 			if now() < holdUntil then break end -- (locked: the budget stays)
 			tokens = 0
 			break
 		end
 		local item = table.remove(queue, 1)
-		tokens = tokens - 1
-		if W.RINGS_ON then W.Mod("Net.RingBudget").sent(item, queue) end -- rings
-		if item.done then W.Safe("sent", item.done) end -- (shared flight prices count what went)
+		if not free then -- (A12 v2: a channel message dropped unasked costs no turn and was never sent)
+			tokens = tokens - 1
+			if W.RINGS_ON then W.Mod("Net.RingBudget").sent(item, queue) end -- rings
+			if item.done then W.Safe("sent", item.done) end -- (shared flight prices count what went)
+		end
 	end
 	if #queue > 0 then
 		local rate = NETK.RATE
@@ -513,7 +541,7 @@ local function answersWaiting()
 	return n
 end
 
-local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
+local function enqueue(chan, target, kind, text, coalesce, done, urgent, route, onName)
 	local stale -- a waiting beacon that an urgent newer one replaces: it goes only once the new one is really queued
 	if coalesce then
 		for i, item in ipairs(queue) do
@@ -538,7 +566,8 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 	end
 	local isBeacon = chan == "CHANNEL" and (kind == "D" or kind == "X")
 	local prio = priority(chan, kind, urgent, route)
-	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, done = done, route = route }
+	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, done = done, route = route,
+		onName = onName }
 	item.ord = order(prio, chan, kind)
 	if W.RINGS_ON then item.ord = W.Mod("Net.RingBudget").order(item) end -- rings
 	local ord = item.ord
@@ -627,6 +656,16 @@ function W.SendChannel(kind, ...)
 		return queued
 	end
 	return enqueue("CHANNEL", nil, kind, W.Encode(kind, ...), coalesce)
+end
+
+-- One of Net.Channels' tests (B8 v2): her D on one channel name of ours, which may not be W.CHANNEL; it goes like any
+-- channel message (the same queue, budget and outbox turn) and a newer test of the same name replaces a waiting one.
+-- Returns whether it was queued (false: not in that channel).
+function W.SendChannelOn(name, kind, ...)
+	if not CHANNEL_KINDS[kind] or type(name) ~= "string" or type(GetChannelName) ~= "function" then return false end
+	local ok, id = pcall(GetChannelName, name)
+	if not (ok and type(id) == "number" and id > 0) then return false end
+	return enqueue("CHANNEL", nil, kind, W.Encode(kind, ...), "test:" .. name:lower(), nil, nil, nil, name)
 end
 
 -- The guild and group route's one send (Net.GroupRoute): a Q or K on GUILD, PARTY or RAID, at the channel's priority and

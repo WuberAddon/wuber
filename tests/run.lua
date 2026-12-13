@@ -228,7 +228,7 @@ local function driver(w, name, opts)
 		secrets = opts.secrets, openMap = opts.openMap, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs,
 		roundOne = opts.roundOne, mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare,
 		lockEngine = opts.netOnly or opts.lockEngine, loadRR = opts.loadRR, shards = opts.shards, simple = opts.simple,
-		locale = opts.locale, languageOn = opts.languageOn })
+		locale = opts.locale, languageOn = opts.languageOn, realm = opts.realm, version = opts.version })
 	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
 	if opts.netOnly then netOnly(c) end
 	return c
@@ -240,7 +240,7 @@ local function rider(w, name, opts)
 		money = opts.money or 100000, secrets = opts.secrets, openMap = opts.openMap, screenW = opts.screenW, screenH = opts.screenH,
 		physH = opts.physH, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs, roundOne = opts.roundOne,
 		mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare, version = opts.version, simple = opts.simple,
-		locale = opts.locale, languageOn = opts.languageOn })
+		locale = opts.locale, languageOn = opts.languageOn, realm = opts.realm })
 	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
 	return c
 end
@@ -2280,6 +2280,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/channel_recover_265_test", -- 2.6.5: sends refused with "not in that channel" -> given up, tried at 10/30/60 min
 	"net/channel_words_265_test", -- 2.6.5: the game's last channel notice and send answer are kept
 	"net/channel_refused_265_test", -- 2.6.5: a channel the game refuses on every join is given up (and tried later), not fought
+	"net/channel_cycle_265_test", -- 2.6.5: the channel name walk: dead names never rejoined, the breaker, the budget, the floor
 	"net/network_means_whisper_265_test", -- 2.6.5: a given-up channel is still "on the network" on screen (whispers work)
 	"net/nothing_unasked_265_test", -- 2.6.5: no row pushed on a change, no reflex flight price to an open driver
 	"net/network_words_265_test", -- 2.6.5: the cannot-send lines, their words on Home and their translations
@@ -2290,6 +2291,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/names_news_test", -- a K only when it tells the peer a name she does not hold; a founder's directory offers the drivers heard lately
 	"net/speed_feel_test", -- 2.6.5: how fast a rider sees the drivers when nobody has the channel (guard; the speed bar when switched on)
 	"net/lists_ignored_265_test", -- 2.6.5: a known driver named in a whispered list is asked at once; a finished ride does not silence the driver
+	"net/rest_265_test", -- 2.6.5: the booked silences, cold start, the outbox points, place codes
 	"net/all_for_one_265_test", -- 2.6.5: ask one driver in turn and hear all; the version in every question; one name upward
 	"net/rings_265_packed_test", "net/rings_265_codes_test", "net/reorder_265_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)

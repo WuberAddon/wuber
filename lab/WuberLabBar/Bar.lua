@@ -329,6 +329,14 @@ button("Auto round", 112, "Auto round: the game looks over the Wuber screens by 
 	lab("round")
 end, true)
 
+-- the whole two-account test (NetFull.lua): pressed once on each account
+button("Auto test", 100, "Auto test: the whole 2.6.5 test by itself. Press it on your Warlock and on your second account, standing together and not grouped (Shift-click on the second one if it is a Warlock too). Then leave both alone (about 25 minutes) and press the big button each time it shows. Every check says PASS or FAIL in chat.", function()
+	local T = rawget(_G, "WuberLabNetTest")
+	if not (T and T.actions["Auto test"]) then say("NetFull.lua isn't loaded: close the game fully and start it again") return end
+	taintForRun()
+	T.actions["Auto test"]()
+end, true)
+
 button("Steps", 72, "Shows or hides the testing session steps (what is left for you to do by hand, with tick boxes).", function() toggleNote() end)
 
 local huhBtn = button("Huh", 66, "Huh: marks this moment in the log and takes a screenshot. Type a few words in the box first if you like (Enter also presses Huh).\nRight click: only a screenshot, no mark.\nShift + click: a sync mark for the voice recording (say \"potato\").", function(_, btn)

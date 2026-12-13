@@ -21,6 +21,7 @@ Core\FlightPaths.lua
 Core\FlightTimes.lua
 Core\Wrapped.lua
 Net\Base.lua
+Net\Channels.lua
 Net\FindLog.lua
 Net\Update.lua
 Net\Community.lua

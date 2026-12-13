@@ -10,4 +10,5 @@
 StepsData.lua
 NetTest.lua
 NetAuto.lua
+NetFull.lua
 Bar.lua
