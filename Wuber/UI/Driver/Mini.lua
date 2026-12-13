@@ -526,7 +526,7 @@ local function miniWanted()
 	return b
 end
 
-function D.UpdateMini()
+local function updateMini()
 	local b = miniWanted()
 	if not b then
 		if mini and mini:IsShown() then mini:Hide() end
@@ -734,6 +734,12 @@ function D.UpdateMini()
 	f.main:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -(y + PILL_H + 4))
 	f:SetHeight(y + FOOT)
 	if not f:IsShown() then f:Show() end
+end
+-- (a repaint only reads the driver's settings: they are looked up once for it, DR.CharOnce)
+function D.UpdateMini()
+	local once = DR and DR.CharOnce
+	if type(once) == "function" then return once(updateMini) end
+	return updateMini()
 end
 
 ---------------------------------------------------------------------------
