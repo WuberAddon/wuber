@@ -406,3 +406,44 @@ test("channel slots 265: two layers: a rider on layer B lists a layer-A driver f
 		T.clean(w)
 	end
 end)
+
+-- The Helper reads WuberDB.chanCycle.worlds after logout: per world "ruleset|H" / "ruleset|A" the LIVE name last proven
+-- live (live, liveAt = time()) and the dead names (dead = { [lower name] = time() }).
+test("channel slots 265: saved per world: the LIVE name proven live and when, the dead names; each faction its own key", function()
+	local w = slotWorld(1)
+	local dH = T.driver(w, ANITA)
+	local rH = T.rider(w, TESTCHAR)
+	local rA = T.rider(w, BOB, { faction = "Alliance" })
+	local dA = T.driver(w, BEA, { faction = "Alliance" })
+	T.settle(w, 60)
+	T.goOnline(dH)
+	T.goOnline(dA)
+	ok(until_(w, 120, function() return hears(rH, dH) and hears(rA, dA) end) ~= nil, "each rider hears its driver")
+	for _, pair in ipairs({ { rH, "H" }, { rA, "A" }, { dH, "H" } }) do
+		local c, f = pair[1], pair[2]
+		local world = chan(c).world()
+		ok(world:sub(-2) == "|" .. f, "the world key ends in |" .. f .. " (" .. world .. ")")
+		local s = c.W.db.chanCycle and c.W.db.chanCycle.worlds and c.W.db.chanCycle.worlds[world]
+		ok(type(s) == "table", c.player.name .. ": the world's table is saved")
+		eq(s and s.live, c.W.CHANNEL, c.player.name .. ": live is the LIVE name")
+		ok(s and s.live and s.live:match("^Wuber[%w]+$") and #s.live <= 16, c.player.name .. ": a Wuber name of 16 at most (" .. tostring(s and s.live) .. ")")
+		ok(s and type(s.liveAt) == "number" and math.abs(s.liveAt - c.env.time()) <= 300, c.player.name .. ": liveAt is a time() of now")
+	end
+	-- a kill: the dead name is saved in that world, and live follows the next name once it is proven
+	local old = dH.W.CHANNEL
+	w:disableChannel(old, function(c) return (c.player.faction or "Horde") == "Horde" end)
+	ok(until_(w, DIES, function() return dH.W.CHANNEL ~= old and dH.W.OnNetwork() end) ~= nil, "the Horde driver moved on")
+	w:advance(30)
+	T.goOffline(dH)
+	w:advance(5)
+	T.goOnline(dH)
+	ok(until_(w, 60, function()
+		local s = dH.W.db.chanCycle.worlds[chan(dH).world()]
+		return s.live == dH.W.CHANNEL
+	end) ~= nil, "live is the new name after its first echo")
+	local s = dH.W.db.chanCycle.worlds[chan(dH).world()]
+	ok(type(s.dead[old:lower()]) == "number", "the dead name is saved with its time")
+	local a = rA.W.db.chanCycle.worlds[chan(rA).world()]
+	eq(a.dead[old:lower()], nil, "not dead in the Alliance world")
+	T.clean(w)
+end)

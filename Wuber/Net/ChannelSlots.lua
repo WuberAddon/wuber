@@ -13,6 +13,8 @@
 --   Faction guard: a driver row of the other faction heard on one of our channels is dropped and the name is SHARED for
 --   this world (saved; not dead, not counted by the breaker): the walk moves past it at once.
 --   The channel log for the test addon (W.ChannelLogOn, set by it only; nil for players): the last K.LOG_MAX events.
+--   Saved per world (WuberDB.chanCycle.worlds[world], beside Net.Channels' dead names; the Helper reads it after logout):
+--   live, the LIVE name last proven live (our own message came back there, or somebody else's arrived), and liveAt (time()).
 -- API: W.CHANNEL_SLOTS_ON (the switch, on), W.ChannelSlots (diagnostics), W.ChannelLog, W.ChannelLogText, W.channelLog
 -- Internals: K (the constants), Mod.on, Mod.liveFrom, Mod.plan, Mod.tick, Mod.heard, Mod.echo, Mod.sent, Mod.foreign,
 --   Mod.maySend, Mod.blockJoin, Mod.isShared, Mod.listed, Mod.reset (tests)
@@ -314,11 +316,24 @@ function Mod.foreign(name)
 	end)
 end
 
+-- The world's LIVE name proven live now (a message of ours came back there, or somebody else's arrived): saved as
+-- live / liveAt in the world's table (WuberDB.chanCycle.worlds[world]), which the Helper reads after logout.
+local function provenLive(l)
+	if W.CHANNEL_CYCLE_ON ~= true or not l or l ~= lower(W.CHANNEL) then return end
+	local C = chan()
+	local s = C.state and C.state() or nil
+	if type(s) ~= "table" or (type(s.dead) == "table" and s.dead[l]) then return end
+	s.live, s.liveAt = W.CHANNEL, clock()
+end
+Mod.provenLive = provenLive
+
 -- Net.Inbox, for every addon message heard over a channel (not the community's): nil = as always, "drop" = not heard,
 -- "whisper" = a Q of an old version on LEGACY, answered by whisper (riders never get an answer on a channel they cannot hear).
 function Mod.heard(kind, key, f, chanName, localID)
-	if not Mod.on() then return nil end
 	local l = nameOf(chanName, localID)
+	local fac = kind == "D" and type(f) == "table" and f[10] or nil
+	if not ((fac == "H" or fac == "A") and fac ~= W.Faction()) then provenLive(l) end
+	if not Mod.on() then return nil end
 	local C = chan()
 	if not l or not (C.isName and C.isName(l)) then return nil end
 	local live = lower(W.CHANNEL)
@@ -357,8 +372,9 @@ end
 
 -- Net.Inbox: our own message came back over a channel (the echo time goes into the log).
 function Mod.echo(chanName, localID)
-	if not Mod.on() then return end
 	local l = nameOf(chanName, localID)
+	provenLive(l)
+	if not Mod.on() then return end
 	local scale = W.Mod("Net.ChannelScale")
 	if scale.noteHeard and l == lower(W.CHANNEL) then scale.noteHeard(true, "echo", nil) end
 	if S.sentAt and W.ChannelLogOn == true then
