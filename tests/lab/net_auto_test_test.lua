@@ -18,7 +18,8 @@ local function stubLab(c)
 	c.env.WuberLab = { AutoRunning = function() return c.world.time < untilTime end }
 	c.env.SlashCmdList.WUBERLAB = function(cmd)
 		if cmd == "round" then
-			untilTime = c.world.time + 60
+			untilTime = c.world.time + 600 -- (long enough for the AFK nudge to come round)
+			c.env.WuberLab.lastTour = { shots = 80 }
 			c.env.WuberLabDB = { autoCheck = { counts = { pass = 3, look = 0 } } }
 		end
 	end
@@ -44,6 +45,17 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	stubLab(b)
 	b.env.WuberDB.favs = b.env.WuberDB.favs or {}
 	b.env.WuberDB.favs["old friend"] = true
+	local nudges = {}
+	local function listen(c, who)
+		local print0 = c.env.print
+		c.env.print = function(msg, ...)
+			if tostring(msg):find("tap a key on this window now", 1, true) then nudges[who] = (nudges[who] or 0) + 1 end
+			return print0(msg, ...)
+		end
+	end
+	listen(a, "A")
+	listen(b, "B")
+	local began = w.time
 	press(b)
 	press(a)
 	local reloads = 0
@@ -55,10 +67,18 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 			reloads = reloads + 1
 			b = w:reload(b)
 			stubLab(b)
+			listen(b, "B")
 		end
 		local sa = a.env.WuberLabBarDB.auto
 		if sa.done and b.env.WuberLabBarDB.auto.done then break end
 	end
+	io.write(("auto test: %d s, the Auto round stubbed at 600 s\n"):format(w.time - began))
+	ok((nudges.A or 0) >= 1, "A is nudged to tap a key")
+	ok((nudges.B or 0) >= 1, "B is nudged to tap a key")
+	local seen = (nudges.A or 0) + (nudges.B or 0)
+	w:advance(1000)
+	eq((nudges.A or 0) + (nudges.B or 0), seen, "no nudge after the test ends")
+	eq(a.env.WuberLabBarDB.auto.checks[1].afk, false, "AFK is logged with each check")
 	eq(reloads, 2, "the rider is asked to reload twice")
 	local sa, sb = a.env.WuberLabBarDB.auto, b.env.WuberLabBarDB.auto
 	ok(sa.done, "A finished")

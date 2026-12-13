@@ -15,6 +15,9 @@ local PREFIX, MEET, FILL = "WCKF", "zzAutoTest", "zzSlot"
 local TIP = "Wuber works best with 3 free chat channel slots. You have %d free: leave a channel you don't use (type /leave and its number) for faster driver updates."
 local FIND_WITHIN, QUIET_FOR, STAYS_FOR, ROUND_MAX = 30, 180, 120, 2400
 local KEEP_RUNS = 10
+-- the AFK nudge: the game logs a still character out after about 30 minutes, and an addon can't fake a key press
+local NUDGE_EVERY, TEST_MINUTES, NUDGE_STOP = 480, 25, 3600
+local NUDGE = "Lab: tap a key on this window now (stops the AFK logout)"
 -- the rider's saved knowledge that the fresh-rider step sets aside and puts back
 local FORGET = { "seenDrivers", "peers", "directory", "chanCycle", "favs", "rides" }
 
@@ -29,6 +32,8 @@ local function say(msg) print("|cffcd7df5AT|r " .. msg) end
 local function short(name) return (tostring(name):match("^[^-]+")) or tostring(name) end
 local function me() return type(UnitName) == "function" and UnitName("player") or "?" end
 local function inCombat() return type(InCombatLockdown) == "function" and InCombatLockdown() and true or false end
+local function epoch() return type(time) == "function" and time() or math.floor(clock()) end
+local function afk() return type(UnitIsAFK) == "function" and UnitIsAFK("player") == true end
 local function horde() return type(UnitFactionGroup) == "function" and UnitFactionGroup("player") == "Horde" end
 
 -- the run's state (per character): it survives a reload
@@ -86,7 +91,9 @@ local function record(name, ok, detail)
 	local s = state()
 	if not s then return end
 	local word = ok == nil and "INFO" or ok and "PASS" or "FAIL"
-	s.checks[#s.checks + 1] = { t = stamp(), name = name, result = word, detail = detail or "" }
+	local away = afk()
+	if away then detail = ((detail and detail ~= "") and (detail .. " ") or "") .. "[AFK]" end
+	s.checks[#s.checks + 1] = { t = stamp(), name = name, result = word, detail = detail or "", afk = away }
 	local color = ok == nil and "|cffaaaaaa" or ok and "|cff66ff66" or "|cffff6666"
 	say(color .. word .. "|r " .. name .. (detail and detail ~= "" and (": " .. detail) or ""))
 	mirror()
@@ -424,6 +431,10 @@ local PLAN = {
 				if not ended then return done(false, "still running after 40 minutes") end
 				if not r or r == before then return done(false, "it did not run (chat says why)") end
 				local c = r.counts or {}
+				-- the round is the Photo tour too: every tour screen is photographed in the same walk
+				local tour = L.lastTour or {}
+				record("Photo tour: screenshots taken", (tour.shots or 0) > 0 and not r.reason,
+					(tour.shots or 0) .. " in World of Warcraft\\_forever_\\Screenshots")
 				done(not r.reason and (c.look or 0) == 0, (r.reason and ("stopped: " .. tostring(r.reason) .. "; ") or "")
 					.. (c.pass or 0) .. " passed, " .. (c.look or 0) .. " need a look")
 			end)
@@ -444,6 +455,34 @@ local function whisper(text)
 	if s and s.partner then send(text, "WHISPER", s.partner) end
 end
 
+---------------------------------------------------------------------------
+-- the AFK nudge (its own clock: it survives a reload, and the rider's goes on while the driver's Auto round runs)
+---------------------------------------------------------------------------
+
+local nudging
+local function nudge()
+	local s = state()
+	local left = math.max(1, math.ceil(TEST_MINUTES - (epoch() - s.t0) / 60))
+	pcall(PlaySound, (type(SOUNDKIT) == "table" and SOUNDKIT.READY_CHECK) or 8960, "Master")
+	print("|cffcd7df5AT|r |cffffaa00>>>>>  " .. NUDGE .. "  <<<<<|r")
+	print("|cffcd7df5AT|r |cffffaa00about " .. left .. " min of the test left" .. (afk() and "; this character is AFK now" or "") .. "|r")
+end
+local function watchIdle()
+	local mine = {}
+	nudging = mine
+	local function look()
+		local s = state()
+		if nudging ~= mine or not (s and s.t0) or s.quiet then return end
+		if epoch() - s.t0 > NUDGE_STOP then return end
+		if epoch() - s.nudged >= NUDGE_EVERY then
+			s.nudged = epoch()
+			nudge()
+		end
+		C_Timer.After(5, look)
+	end
+	look()
+end
+
 local function finish()
 	local s = state()
 	if not s or s.done then return end
@@ -454,6 +493,11 @@ local function finish()
 		if c.result == "PASS" then pass = pass + 1 elseif c.result == "FAIL" then fail = fail + 1 end
 	end
 	s.done, s.ended, s.pending, s.asked = true, stamp(), nil, nil
+	-- A's end is the test's end: both stop nudging. B's own checks end earlier, so it goes on until A says so
+	if s.role == "A" then
+		s.quiet = true
+		whisper("END")
+	end
 	mirror()
 	say("Auto test finished: " .. pass .. " PASS, " .. fail .. " FAIL")
 	askReload("Auto test done: " .. pass .. " pass, " .. fail .. " fail. Press to save")
@@ -560,6 +604,8 @@ local function onMessage(text, sender)
 		later(4, nextStep)
 	elseif sender ~= s.partner then
 		return
+	elseif verb == "END" and s.role == "B" then
+		s.quiet = true
 	elseif verb == "C" and s.role == "B" then
 		local n, arg = rest:match("^(%d+)|(.*)$")
 		n = tonumber(n)
@@ -613,12 +659,14 @@ local function start()
 	local role = (okC and class == "WARLOCK" and not forced) and "A" or "B"
 	WuberLabBarDB = WuberLabBarDB or {}
 	WuberLabBarDB.auto = { id = me() .. " " .. (type(date) == "function" and date("%Y-%m-%d %H:%M:%S") or clock()), role = role,
-		started = type(date) == "function" and date("%Y-%m-%d %H:%M:%S") or "?", at = 0, checks = {}, answers = {}, acked = {} }
+		started = type(date) == "function" and date("%Y-%m-%d %H:%M:%S") or "?", at = 0, checks = {}, answers = {}, acked = {},
+		t0 = epoch(), nudged = epoch() }
 	if reloadBtn and not inCombat() then reloadBtn:Hide() end
 	if type(SetCVar) == "function" then pcall(SetCVar, "taintLog", "1") end
 	chatLeaks = {}
 	if role == "A" and isOpen() then setOpen(false) end
 	join(MEET)
+	watchIdle()
 	mirror()
 	say("Auto test started: this is " .. roleWord(role) .. ". Waiting for the other account (press Auto test there).")
 	local tries = 0
@@ -641,6 +689,10 @@ T.actions["Auto test"] = start
 -- after a reload: go on where the rider was
 local function resume()
 	local s = state()
+	if s and s.role == "B" and s.t0 and not s.quiet then
+		register()
+		watchIdle()
+	end
 	if not s or s.done then return end
 	if s.role == "B" and s.pending and s.asked == s.pending and PLAN[s.pending] then
 		local n = s.pending
