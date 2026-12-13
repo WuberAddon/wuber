@@ -731,6 +731,15 @@ function D.Refresh(soon)
 	if soon then ui.at = 0 end
 end
 
+-- (a redraw only reads the driver's settings: they are looked up once for it, DR.CharOnce)
+do
+	local draw = refreshNow
+	refreshNow = function()
+		local once = DR and DR.CharOnce
+		if type(once) == "function" then return once(draw) end
+		return draw()
+	end
+end
 function D.RefreshNow() W.Safe("drive refresh", refreshNow) end
 
 local function onUpdate()

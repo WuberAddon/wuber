@@ -218,7 +218,7 @@ local function rideGoing()
 end
 
 -- What this window tells riders, or nil (closed, locked, or not the window on the network).
-function DR.NetBeacon()
+local function netBeacon()
 	if call("Lock") ~= nil then return nil end
 	if not call("Active") then return nil end
 	-- selling only: raid summons never beacon
@@ -269,6 +269,11 @@ function DR.NetBeacon()
 		rank = rank >= 1 and math.floor(rank) or nil, -- 2.4: D field 22, verified summons (nil when 0)
 		onCall = call("CrewOnCall") == true or nil, -- 2.6.2: D field 24, "Open with my crew on call"
 	}
+end
+-- (building it only reads the driver's settings, through a dozen questions: they are looked up once for it, DR.CharOnce)
+function DR.NetBeacon()
+	if type(DR.CharOnce) == "function" then return DR.CharOnce(netBeacon) end
+	return netBeacon()
 end
 
 local function providerBeacon()
