@@ -13,7 +13,8 @@ local RATCHET = {
 	{ name = "Everlook, Winterspring", type = "REACHABLE", cost = 3800 },
 }
 
-local D_221 = "D~1~Gadgetzan~1446~515~285~5000~Rides~open~1~1~H~2.2.1"
+-- (2.6.5: an open driver gets no unasked price, so the spread is tested with a busy one)
+local D_221 = "D~1~Gadgetzan~1446~515~285~5000~Rides~busy~1~1~H~2.2.1"
 
 local function sent(w, from, pattern, target)
 	local out = {}

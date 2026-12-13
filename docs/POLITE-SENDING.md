@@ -57,7 +57,7 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | ... plus or minus this many seconds of jitter. | `NETK.BEACON_JITTER` | 10 | `Wuber/Net/Base.lua` |
 | A change is beaconed at most once per this many seconds. | `NETK.BEACON_GAP` | 5 | `Wuber/Net/Base.lua` |
 | A driver answers at most one Q in this many seconds. | `NETK.Q_QUIET` | 15 | `Wuber/Net/Base.lua` |
-| A rider who whispered a Q gets our changes for this many seconds ... | `NETK.RIDER_KEEP` | 330 | `Wuber/Net/Beacons.lua` |
+| A rider who whispered a Q is told when the driver opens or closes, for this many seconds, once each, after every waiting answer. A change while open (busy, price, destination) is not sent: they hear it when they ask again. | `NETK.RIDER_KEEP` | 330 | `Wuber/Net/Beacons.lua` |
 | ... memory cap of remembered askers (oldest go first; drained at most one a second). | `NETK.PUSH_MAX` | 600 | `Wuber/Net/Beacons.lua` |
 | One whispered answer per rider per this many seconds (same beacon). | `NETK.REPLY_QUIET` | 15 | `Wuber/Net/Beacons.lua` |
 | A rider who booked with us gets no answers or pushes for this many seconds. | `NETK.BOOKED_FOR` | 600 | `Wuber/Net/Beacons.lua` |
@@ -78,6 +78,7 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | A booking moves on to the next driver after this many seconds of silence (each ask may resend R once after 8 s). | `NETK.BOOK_STEP` | 20 | `Wuber/Net/Base.lua` |
 | A shared flight price goes out at most once per this many seconds. | `NETK.FLY_GAP` | 60 | `Wuber/Net/Flights.lua` |
 | At most this many shared flight messages in the cap window. | `NETK.FLY_CAP` | 4 | `Wuber/Net/Flights.lua` |
+| A shared flight price goes out unasked only when nothing else waits to be sent, and never to an open driver. An asked price is answered. | (rule) | | `Wuber/Net/Flights.lua` |
 | Shared flight prices go to at most this many peers. | `NETK.FLY_PEER_MAX` | 10 | `Wuber/Net/Flights.lua` |
 | A flight message holds at most this many entries. | `NETK.FLY_ENTRIES` | 6 | `Wuber/Net/Flights.lua` |
 | A flight message is at most this many bytes. | `NETK.FLY_BYTES` | 250 | `Wuber/Net/Flights.lua` |

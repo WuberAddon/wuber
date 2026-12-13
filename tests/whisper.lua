@@ -92,11 +92,14 @@ test("whisper: a rider in another channel copy sees the founder by whisper, gets
 	ok(lines:find("channel joined, 1 driver by whisper", 1, true), "status: " .. lines)
 	ok(lines:find("Drivers online: 1 (Anita Lift: CAMWOW EU4 Realm 7 PvE, by whisper).", 1, true), "status realm line: " .. lines)
 	eq(#r.W.NetStatusLines(), 2, "as many status lines as before")
-	-- a change of price reaches the whisper-only rider within a few seconds
+	-- a change of price is not pushed (2.6.5): the whisper-only rider hears it on asking again
 	d.W.Char().price = 7000
 	d.env.WuberAPI.Beacon()
+	w:advance(25)
+	eq(r.W.drivers["anita lift"].price, 5000, "the new price is not pushed")
+	ok(r.W.Ping(), "ping again")
 	w:advance(7)
-	eq(r.W.drivers["anita lift"].price, 7000, "new price pushed by whisper")
+	eq(r.W.drivers["anita lift"].price, 7000, "new price heard by whisper")
 	-- paused and back
 	T.goOffline(d)
 	w:advance(3)
