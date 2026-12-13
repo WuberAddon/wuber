@@ -163,6 +163,6 @@ test("lab auto hand: HAND-FREE-SLOTS reads the free chat channel slots", functio
 		cl.env.GetChannelList = function() return 1, "General", false, 2, "Trade", false, 3, "Mine", false end
 	end)
 	eq((last.steps or {})["HAND-FREE-SLOTS"], "pass", "the count was read: " .. rows(last, "HAND-FREE-SLOTS"))
-	ok(rows(last, "HAND-FREE-SLOTS"):find("7 of 10", 1, true) ~= nil, "says the number: " .. rows(last, "HAND-FREE-SLOTS"))
+	ok(rows(last, "HAND-FREE-SLOTS"):find("17 chat channel slots free", 1, true) ~= nil, "says the number: " .. rows(last, "HAND-FREE-SLOTS"))
 	clean(w)
 end)

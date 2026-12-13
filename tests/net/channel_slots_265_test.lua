@@ -8,7 +8,7 @@ local TIP = "Wuber works best with 3 free chat channel slots. You have %d free: 
 local ROW = "Chat channel slots free: %d of 3 wanted"
 local LANGS = { "enGB", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
 
--- game channels 7 and Wuber's own leave 2 free; 5 leave 4
+-- the game's limit is 20 and Wuber's own channels never count: 18 others leave 2 free
 local function world(channels, lang)
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", channels = channels,
@@ -31,19 +31,56 @@ local function row(r, free)
 	end
 end
 
-test("channel slots 265: with 2 free the tip comes once after the login settles, never again for this character", function()
+-- a channel list as the game returns it: id, name, disabled for each name
+local function listOf(names)
+	local out = {}
+	for i, name in ipairs(names) do
+		out[#out + 1], out[#out + 2], out[#out + 3] = i, name, false
+	end
+	return function() return unpack(out) end
+end
+
+test("channel slots 265: free is 20 less the channels that are not Wuber's own", function()
 	local w, r = world(7)
+	eq(r.W.Mod("Net.Slots").SLOTS.TOTAL, 20, "one constant")
+	w:advance(200)
+	eq(r.W.FreeChannelSlots(), 13, "7 game channels; Wuber's own does not count")
+	local names = { "General - Orgrimmar", "Trade - City", "WuberNet", "WuberNet2", "WuberNet3", "WuberRideH", "Friends" }
+	r.env.GetChannelList = listOf(names)
+	eq(r.W.FreeChannelSlots(), 17, "3 others; none of Wuber's four counts")
+	T.clean(w)
+end)
+
+test("channel slots 265: the game's own limit line replaces 20, read through the client's format string", function()
+	for _, case in ipairs({
+		{ "You can only be in %d channels at a time.", "You can only be in 10 channels at a time." },
+		{ "Ihr k\195\182nnt nur in %1$d Kan\195\164len (gleichzeitig) sein.",
+			"Ihr k\195\182nnt nur in 10 Kan\195\164len (gleichzeitig) sein." },
+	}) do
+		local w, r = world(7)
+		w:advance(30)
+		r.env.ERR_TOO_MANY_CHAT_CHANNELS = case[1]
+		r:fire("CHAT_MSG_SYSTEM", "You have joined 10 channels.")
+		eq(r.W.FreeChannelSlots(), 13, "another line changes nothing")
+		r:fire("CHAT_MSG_SYSTEM", case[2])
+		eq(r.W.FreeChannelSlots(), 3, "10 less 7")
+		T.clean(w)
+	end
+end)
+
+test("channel slots 265: with 2 free the tip comes once after the login settles, never again for this character", function()
+	local w, r = world(18)
 	w:advance(60)
 	eq(tips(r, "Wuber works best"), 0, "not before the login has settled")
 	w:advance(60)
-	eq(r.W.FreeChannelSlots(), 2, "7 game channels and Wuber's own")
+	eq(r.W.FreeChannelSlots(), 2, "18 other channels")
 	eq(tips(r, TIP:format(2)), 1, "the approved words with the count")
 	eq(r.W.Char().slotTipShown, true, "remembered for this character")
 	w:advance(600)
 	eq(tips(r, "Wuber works best"), 1, "once a session")
 	local saved = w:logout(r)
 	local again = T.newWorld()
-	local r2 = T.rider(again, T.TESTCHAR, { spot = "Orgrimmar", channels = 7, saved = saved })
+	local r2 = T.rider(again, T.TESTCHAR, { spot = "Orgrimmar", channels = 18, saved = saved })
 	again:advance(200)
 	eq(r2.W.FreeChannelSlots(), 2, "still 2 free")
 	eq(tips(r2, "Wuber works best"), 0, "not at the next login")
@@ -52,7 +89,7 @@ test("channel slots 265: with 2 free the tip comes once after the login settles,
 end)
 
 test("channel slots 265: no tip with 3 or more free, with tips off, or without a channel list", function()
-	for _, case in ipairs({ { 6, 3 }, { 5, 4 } }) do
+	for _, case in ipairs({ { 17, 3 }, { 16, 4 } }) do
 		local w, r = world(case[1])
 		w:advance(200)
 		eq(r.W.FreeChannelSlots(), case[2], "free")
@@ -60,7 +97,7 @@ test("channel slots 265: no tip with 3 or more free, with tips off, or without a
 		eq(r.W.Char().slotTipShown, nil, "not used up")
 		T.clean(w)
 	end
-	local w, r = world(7)
+	local w, r = world(18)
 	r.W.db.tipsOn = false
 	w:advance(200)
 	eq(tips(r, "Wuber works best"), 0, "tips off")
@@ -71,7 +108,7 @@ test("channel slots 265: no tip with 3 or more free, with tips off, or without a
 end)
 
 test("channel slots 265: never in a fight: the tip waits for the fight to end", function()
-	local w, r = world(7)
+	local w, r = world(18)
 	w:advance(30)
 	w:enterCombat(r)
 	w:advance(200)
@@ -83,7 +120,7 @@ test("channel slots 265: never in a fight: the tip waits for the fight to end", 
 end)
 
 test("channel slots 265: Check my game shows the free slots, counted up to the 3 wanted, as information", function()
-	for _, case in ipairs({ { 9, 0 }, { 8, 1 }, { 7, 2 }, { 6, 3 }, { 3, 3 } }) do
+	for _, case in ipairs({ { 20, 0 }, { 19, 1 }, { 18, 2 }, { 17, 3 }, { 3, 3 } }) do
 		local w, r = world(case[1])
 		w:advance(30)
 		local c = row(r, case[2])
@@ -95,7 +132,7 @@ end)
 
 for _, lang in ipairs(LANGS) do
 	test("channel slots 265: " .. lang .. ": both lines are in the language, fit, and name no channel", function()
-		local w, r = world(7, lang)
+		local w, r = world(18, lang)
 		w:advance(200)
 		local L = r.W.L
 		local tip, line = r.W.Lf(TIP, 2), r.W.Lf(ROW, 2)

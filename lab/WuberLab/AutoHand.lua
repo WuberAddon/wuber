@@ -389,7 +389,7 @@ local function freeCheck(W)
 	end
 	local n = W.FreeChannelSlots()
 	if not n then return { skip = "the game gave no channel list" } end
-	return { ok = true, why = n .. " of 10 chat channel slots free" }
+	return { ok = true, why = n .. " chat channel slots free" }
 end
 
 screen({ id = "a_hand_free", side = "rider", noWin = true, steps = { S.FREE },
