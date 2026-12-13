@@ -406,7 +406,7 @@ function Bug.NetReport()
 	local net = W.net
 	if type(net) ~= "table" then return nil end
 	if W.NetSample then W.NetSample() end
-	local now = type(GetTime) == "function" and (tonumber(GetTime()) or 0) or 0
+	local now = W.Mod("Net.Base").now()
 	local since = net.since or now
 	local minutes = math.max(0, math.floor((now - since) / 60))
 	local first = math.max(0, minutes - 1439)

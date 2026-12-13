@@ -87,7 +87,9 @@ function X.install(L, W)
 			local B = w.UI and w.UI.Bug
 			if type(B) ~= "table" or type(B.OpenNetReport) ~= "function" then return "W.UI.Bug.OpenNetReport is missing" end
 			if w.UI and type(w.UI.CloseHelp) == "function" then pcall(w.UI.CloseHelp, true) end
+			if w.UI and type(w.UI.CloseSettings) == "function" then pcall(w.UI.CloseSettings, true) end
 			if w.UI and type(w.UI.OpenHelp) == "function" then w.UI.OpenHelp("home") end
+			if w.UI and type(w.UI.ScrollHelp) == "function" then w.UI.ScrollHelp(-60) end
 			w.NetCount("s", "D")
 			w.NetCount("r", "D")
 			B.OpenNetReport()
