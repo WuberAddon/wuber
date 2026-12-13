@@ -3148,9 +3148,13 @@ function H.NewWorld(opts)
 		addonLog = {}, summons = {}, casts = 0, trades = 0, ritualName = "Ritual of Summoning",
 	}, World)
 	-- (2.6.5) tools/speed-feel.lua and other scenes measure the channel work with WUBER_SIM_CHANNEL=walk (Net.Channels' name
-	-- walk alone) or =slots (the walk and the slot plan), Forever's channel limit 20; unset: as every test (WuberNet alone)
+	-- walk alone), =slots (the walk and the slot plan) or =dead (the slot plan, every Wuber name dead all evening), Forever's
+	-- channel limit 20; unset: as every test (WuberNet alone)
 	local sim = os.getenv and os.getenv("WUBER_SIM_CHANNEL")
-	if sim == "walk" or sim == "slots" then w.channelCycle, w.channelSlots, w.channelLimit = true, sim == "slots", 20 end
+	if sim == "walk" or sim == "slots" or sim == "dead" then
+		w.channelCycle, w.channelSlots, w.channelLimit = true, sim ~= "walk", 20
+		w.wuberNamesDead = sim == "dead"
+	end
 	return w
 end
 
@@ -3389,6 +3393,7 @@ function World:disableChannel(name, who)
 end
 
 function World:channelDisabledFor(client, name)
+	if self.wuberNamesDead and type(name) == "string" and name:lower():match("^wuber") then return true end
 	local d = self.disabledChannels and type(name) == "string" and self.disabledChannels[name:lower()]
 	if not d then return false end
 	if type(d) == "function" then return d(client) == true end
