@@ -652,9 +652,23 @@ local function autoAcceptInvite(r)
 	if not W.Try("accept", AcceptGroup) then return false end
 	r.autoAccepted = true
 	hideInvitePopup()
-	W.After(0.2, hideInvitePopup)
-	W.After(1, hideInvitePopup)
+	-- (2.6.5 review item 11) the late hides are for this invite's box only: a newer invite's box is left alone
+	local seq = inviteSeq
+	W.After(0.2, function() if inviteSeq == seq then hideInvitePopup() end end)
+	W.After(1, function() if inviteSeq == seq then hideInvitePopup() end end)
 	return true
+end
+
+-- (2.6.5 review item 10) Whether key is someone the ride's driver named for it: the payee, the summoner or the crew
+-- (S fields 3 on), so an invite from them is the ride's.
+local function rideTeam(r, key)
+	if not key then return false end
+	if r.payee and W.Key(r.payee) == key then return true end
+	if r.summoner and W.Key(r.summoner) == key then return true end
+	for _, k in ipairs(type(r.crew) == "table" and r.crew or {}) do
+		if k == key then return true end
+	end
+	return false
 end
 
 -- Invited: any invite while we wait for one (a teammate of the driver may send it). Only
@@ -687,6 +701,9 @@ W.On("PARTY_INVITE_REQUEST", function(inviter)
 	if (RANK[r.state] or 0) >= RANK.invited and not fromDriver and r.inviter then return end
 	-- (a request by chat only has no A: any invite then may be the driver's team)
 	if not fromDriver and (RANK[r.state] or 0) < RANK.accepted and not r.noAddon then return end
+	-- (2.6.5 review item 10) a rider in line takes someone else's invite as the ride's only when the driver named them,
+	-- or said the invite is out (S invited): a friend's invite is the game's business, and leaves the ride alone
+	if not fromDriver and not r.noAddon and r.stage ~= "invited" and not rideTeam(r, key) then return end
 	r.inviter = key
 	local trusted = fromDriver
 	-- accepted first, so the "invited" toast already knows Wuber joined the rider (no "Accept the invite.")
@@ -1257,6 +1274,17 @@ do
 		bookingAdvanceOrEnd(r, "timeout", nil)
 	end
 
+	-- (2.6.5 review item 1) whether the driver still offers this booking as heard now: open, for the booked place, at or
+	-- under the rider's cap (the plan was made up to a minute ago; a later driver may have moved or raised the price since)
+	local function stillOffered(key)
+		local DL = W.DriverList
+		if type(DL) ~= "table" or type(DL.OpenFor) ~= "function" then return true end
+		for _, d in ipairs(DL.OpenFor(booking.place, booking.maxCopper)) do
+			if d.key == key then return true end
+		end
+		return false
+	end
+
 	local function askNext(token)
 		if not booking.active or booking.token ~= token then return nil end
 		while booking.index < #booking.list do
@@ -1264,7 +1292,7 @@ do
 			local entry = booking.list[booking.index]
 			booking.asking = entry
 			W.ride = nil
-			local r = W.RequestRide(entry.key)
+			local r = stillOffered(entry.key) and W.RequestRide(entry.key) or nil
 			if r then
 				booking.rideId = r.id
 				local myToken, myId = token, r.id
