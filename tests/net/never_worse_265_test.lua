@@ -9,7 +9,7 @@ local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
 
-local DNAMES = { "Ash", "Birch", "Clay", "Dale", "Elm", "Frost", "Glen", "Heath", "Iris", "Jade" }
+local DNAMES = { "Ash", "Birch", "Clay", "Dale", "Elm", "Frost", "Gorse", "Heath", "Iris", "Jade" }
 local SUR = { "Ashvale", "Brook", "Corrin", "Dunmore" }
 
 local function slotsWorld(seed)
