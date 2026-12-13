@@ -246,25 +246,17 @@ function Mod.throttled()
 	slowUntil = now() + CHK.SLOW
 end
 
--- For the Lab row and diagnostics: the current name and its place, members heard, kills, breaker.
+-- For the Lab row and diagnostics: the current name and its place, kills, breaker, the budget's counts. (The member count
+-- is the Lab's to read: the game's call for it is not proven, so Wuber itself never asks.)
 function Mod.status()
 	local s = state()
 	local cur, i = Mod.current()
 	local dead = {}
 	for n, at in pairs(s.dead) do if n ~= CHK.OLD:lower() then dead[#dead + 1] = n end end
 	table.sort(dead)
-	local members
-	if type(GetChannelName) == "function" and type(GetNumChannelMembers) == "function" then
-		local ok, id = pcall(GetChannelName, W.CHANNEL)
-		if ok and tonumber(id) and tonumber(id) > 0 then
-			local ok2, m = pcall(GetNumChannelMembers, tonumber(id))
-			if ok2 then members = tonumber(m) end
-		end
-	end
 	return {
 		on = W.CHANNEL_CYCLE_ON == true,
 		name = cur, index = i, joined = W.OnNetwork and W.OnNetwork() or false,
-		members = members,
 		kills24 = recentKills(s), dead = dead,
 		breaker = breakerOn(s), off = Mod.off(),
 		sent = stats.sent, capped = stats.capped, throttled = stats.throttled,
@@ -272,11 +264,11 @@ function Mod.status()
 end
 W.ChannelStatus = Mod.status
 
--- One line for the Lab's Auto check: "name=WuberRide #1 joined=yes members=? kills24=0 dead=- breaker=off ...".
+-- One line for the Lab's Auto check: "name=WuberRide #1 joined=yes kills24=0 dead=- breaker=off ...".
 function Mod.statusLine()
 	local st = Mod.status()
-	return ("name=%s #%s joined=%s members=%s kills24=%d dead=%s breaker=%s capped=%d throttled=%d"):format(
-		tostring(st.name or "-"), tostring(st.index or "-"), st.joined and "yes" or "no", tostring(st.members or "?"),
+	return ("name=%s #%s joined=%s kills24=%d dead=%s breaker=%s capped=%d throttled=%d"):format(
+		tostring(st.name or "-"), tostring(st.index or "-"), st.joined and "yes" or "no",
 		st.kills24, (#st.dead > 0) and table.concat(st.dead, ",") or "-", st.breaker and "ON" or "off", st.capped, st.throttled)
 end
 W.ChannelStatusLine = Mod.statusLine

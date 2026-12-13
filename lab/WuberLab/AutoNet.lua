@@ -694,7 +694,17 @@ function N.cycle(W)
 		return { result("name walk", "skip", "this Wuber has no channel name walk (before 2.6.5): skipped", S) }
 	end
 	local line = fn(W, "ChannelStatusLine") and L.call(W.ChannelStatusLine) or "?"
-	out[#out + 1] = result("channel state", "info", tostring(line), S)
+	-- the member count, where this client has a call for it (not proven in Forever: "?" otherwise)
+	local members = "?"
+	local getNum, getName = rawget(_G, "GetNumChannelMembers"), rawget(_G, "GetChannelName")
+	if type(getNum) == "function" and type(getName) == "function" and st.joined then
+		local okI, id = pcall(getName, W.CHANNEL)
+		if okI and num(id) and num(id) > 0 then
+			local okM, m = pcall(getNum, num(id))
+			if okM and num(m) then members = tostring(num(m)) end
+		end
+	end
+	out[#out + 1] = result("channel state", "info", tostring(line) .. " members=" .. members, S)
 	if st.on ~= true then
 		out[#out + 1] = result("name walk", "look", "the walk is switched off (W.CHANNEL_CYCLE_ON): it ships on", S)
 		return out
