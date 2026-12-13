@@ -147,9 +147,9 @@ test("channel floor 265: A1 v3 four evenings, seeds 1 to 12: dead from the start
 		mean(res.off, "listed") * 100))
 end)
 
--- The maintainer's fixed call (13 Dec 2026): Wuber never stops working. Every channel dead and the pause on: the riders
+-- The maintainer's fixed call (13 Dec 2026): Wuber never stops working. Every channel dead (an outage or the pause): the riders
 -- still find the drivers by whisper, as well as on an evening with no channel at all.
-test("channel floor 265: every name dead and the pause on: riders still list drivers within the no-channel figures", function()
+test("channel floor 265: every name dead (an outage or the pause): riders still list drivers within the no-channel figures", function()
 	local worse = {}
 	for seed = 1, 3 do
 		local w = T.newWorld({ seed = seed })
@@ -174,8 +174,11 @@ test("channel floor 265: every name dead and the pause on: riders still list dri
 			end)
 		end
 		for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end
-		ok(until_(w, 4 * DIES, function() return chan(d).status().paused and chan(d2).status().paused end) ~= nil,
-			"seed " .. seed .. ": the drivers' pause is on")
+		-- (spec v3: a name is dead only on a refused join after a control that passed; with every name gone at once no
+		-- control passes, so this is an outage, and the pause only when three names died one by one before. Either way she is
+		-- on whispers only: #822's B14 A1 test owns the pause itself)
+		ok(until_(w, 4 * DIES, function() return not d.W.OnNetwork() and not d2.W.OnNetwork() end) ~= nil,
+			"seed " .. seed .. ": the drivers are off the channel (paused " .. tostring(chan(d).status().paused) .. ")")
 		local shown, samples = 0, 0
 		for _ = 1, 120 do
 			w:advance(5)
