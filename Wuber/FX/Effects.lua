@@ -211,6 +211,7 @@ end
 -- (for the tests) a sheet's grid and a book's frame run, copied
 function FX.SheetInfo(name)
 	local s = SHEETS[name]
+	if not s and VARIANTS[name] then s = SHEETS[BOOKS[resolveBook(name, 1)].sheet] end -- (2.6.5) a moment: its first variation's sheet
 	if not s then return nil end
 	return { file = s.file, w = s.w, h = s.h, cell = s.cell, cols = s.cols, blend = s.blend }
 end
