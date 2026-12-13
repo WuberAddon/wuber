@@ -210,3 +210,72 @@ test("names for peers: a rider on 2.6.3 learns every open driver from a founder'
 	eq(#w.errors, 0, "no Lua error (" .. tostring(w.errors[1]) .. ")")
 	T.clean(w)
 end)
+
+-- the founder's keep-alive question reaches a whisper-heard driver 30 s before the 10 minutes of NETK.DIRECTORY_FRESH are
+-- up, and an open driver's row stays 660 s: her name is passed on as long as the founder lists her
+local function foundersAnswers(n, how)
+	local w = T.newWorld({ realm = H.FOUNDER_REALM, seed = 11 })
+	local f = founder(w)
+	w:splitChannel(f, "alone") -- every driver reaches the founder's client by whisper
+	local open_names = { "Bob Stone", "Cara Lock", "Dora Lock" }
+	local drivers, open = {}, {}
+	for i = 1, n do
+		drivers[i] = T.driver(w, open_names[i], { spot = "Gadgetzan" })
+		open[drivers[i]] = true
+	end
+	if how == "late" then -- what a driver whispers the founder arrives 40 s after it left (a full outbox)
+		local send = w.sendAddon
+		w.sendAddon = function(self, client, prefix, text, chatType, target)
+			local latency = self.latency
+			if open[client] and chatType == "WHISPER" and H.key(target) == H.key(ANITA) then self.latency = 40 end
+			local result = send(self, client, prefix, text, chatType, target)
+			self.latency = latency
+			return result
+		end
+	end
+	T.settle(w)
+	local start = w.time
+	for i = 1, n do T.goOnline(drivers[i]) end
+	-- 40 moments from minute 2 to minute 60, the same in every run and on every platform
+	local at, x = {}, 1
+	for i = 1, 40 do
+		x = (x * 75 + 74) % 65537
+		at[i] = 120 + x % 3481
+	end
+	if how == "ride" then at[1], at[2], at[3] = 665, 720, 840 end -- (right after the ride, before the next announce at 15 minutes)
+	table.sort(at)
+	local ride, riding = f.W.RideActive, false
+	f.W.RideActive = function(...) -- (only Net.Discovery's keep-alive question is held back: there is no ride for Rides to run)
+		if riding and debug.getinfo(2, "S").source:find("Discovery") then return true end
+		return ride(...)
+	end
+	local asked, missing = 0, {}
+	while asked < 40 do
+		w:advance(1)
+		local t = w.time - start
+		riding = how == "ride" and t >= 540 and t < 660
+		if t >= at[asked + 1] then
+			asked = asked + 1
+			local who = "Old Rider" .. string.char(96 + (asked - 1) % 26 + 1) .. (asked > 26 and "x" or "")
+			w:addBot(who)
+			ask(w, f, who)
+			local K = left(w, ANITA, "K", who)
+			local got = K[1] and names(K[1]) or {}
+			for i = 1, n do
+				if not has(got, open_names[i]) then missing[#missing + 1] = math.floor(t) .. " s: " .. open_names[i] end
+			end
+		end
+	end
+	T.clean(w)
+	return missing
+end
+
+for _, how in ipairs({ "at once", "late", "ride" }) do
+	local what = ({ ["at once"] = "", late = ", drivers that answer 40 s late", ride = ", a founder on a ride from minute 9 to 11" })[how]
+	test("names for peers: a founder's directory names every open driver at any moment of an hour" .. what, function()
+		for n = 1, 3 do
+			local missing = foundersAnswers(n, how)
+			eq(#missing, 0, n .. " drivers, left out of an answer: " .. table.concat(missing, ", "))
+		end
+	end)
+end
