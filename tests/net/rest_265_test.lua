@@ -173,13 +173,12 @@ test("rest 2.6.5 T2: a new rider whose first 8 starter names are offline still f
 	T.clean(w)
 end)
 
-test("rest 2.6.5 T2: two new riders keep different starter names (spread over the whole list)", function()
+test("rest 2.6.5 T2: two new riders keep the list's first eight (newest seen first), each in her own order", function()
 	local w = T.newWorld({ seed = SEED, realm = H.FOUNDER_REALM })
 	local a = T.rider(w, TESTCHAR)
 	local b = T.rider(w, "Ana Smith")
 	starters(a)
 	starters(b)
-	T.settle(w)
 	local function seeds(c)
 		local out = {}
 		for _, e in ipairs(c.W.KnownDrivers()) do
@@ -187,12 +186,55 @@ test("rest 2.6.5 T2: two new riders keep different starter names (spread over th
 		end
 		return out
 	end
-	local sa, sb = seeds(a), seeds(b)
+	local sa, sb = seeds(a), seeds(b) -- (before any round: a name asked and not answered goes to the back)
 	eq(#sa, 8, "eight starter names kept")
 	eq(#sb, 8, "eight for the other rider too")
-	ok(table.concat(sa, ",") ~= table.concat(sb, ","), "not the same eight")
+	local head = {}
+	for i = 1, 8 do head[a.W.Key(STARTERS[i])] = true end
+	for i = 1, 8 do
+		ok(head[sa[i]], "the list's first 8 (the likeliest to drive): " .. tostring(sa[i]))
+		ok(head[sb[i]], "the same 8 for the other rider: " .. tostring(sb[i]))
+	end
+	ok(table.concat(sa, ",") ~= table.concat(sb, ","), "each in her own order (not the same first question)")
 	T.clean(w)
 end)
+
+-- The red team's chaos scene (13 Dec): a rider who knows no driver, on a world where the channel is dead for her faction, the
+-- founders off; the open drivers among the starter names are the 5th and the 11th of the list (it is built newest-seen
+-- first: the head is where open starter drivers are likeliest), every other starter name offline. After #819 her first round
+-- only reached them when her own place in the list happened to cover them; up to 3 rounds (180 s) of nobody listed.
+local HEAD_SEEDS = { STARTERS[5], STARTERS[11] }
+for _, rider in ipairs({ TESTCHAR, "Ana Smith", "Zeno Gorse", "Holt Ashby", "Nora Frost", "Faro Ashby" }) do
+	test("rest 2.6.5 cold rider, dead channel (red team chaos scene): " .. rider .. " lists an open starter driver from her first round", function()
+		local w = T.newWorld({ seed = SEED, realm = H.FOUNDER_REALM })
+		local ds = {}
+		for i, n in ipairs(HEAD_SEEDS) do
+			ds[i] = T.driver(w, n)
+			w:splitChannel(ds[i], "d" .. i)
+		end
+		T.settle(w)
+		for _, d in ipairs(ds) do T.goOnline(d) end -- (open before she logs in, as in the scene)
+		w:advance(10)
+		local r = T.rider(w, rider)
+		starters(r)
+		w:splitChannel(r, "dead")
+		w:advance(30)
+		local mark = #w.addonLog
+		r.W.UI.Show("home")
+		local first
+		for s = 1, 70 do
+			w:advance(1)
+			if not first then
+				for _, n in ipairs(HEAD_SEEDS) do
+					if r.W.drivers[r.W.Key(n)] then first = s break end
+				end
+			end
+		end
+		ok(first and first <= 20, "an open starter driver listed within 20 s of opening (got " .. tostring(first) .. ")")
+		ok(questionsFrom(w, rider, mark) <= 12, "at most 12 questions in the first minute (pre-mortem T2), got " .. questionsFrom(w, rider, mark))
+		T.clean(w)
+	end)
+end
 
 test("rest 2.6.5 T2: a starter name that bounced gives its place to the next one", function()
 	local w = T.newWorld({ seed = SEED, realm = H.FOUNDER_REALM })
