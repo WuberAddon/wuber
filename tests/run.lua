@@ -2281,6 +2281,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/channel_words_265_test", -- 2.6.5: the game's last channel notice and send answer are kept
 	"net/channel_refused_265_test", -- 2.6.5: a channel the game refuses on every join is given up (and tried later), not fought
 	"net/network_means_whisper_265_test", -- 2.6.5: a given-up channel is still "on the network" on screen (whispers work)
+	"net/nothing_unasked_265_test", -- 2.6.5: no row pushed on a change, no reflex flight price to an open driver
 	"net/network_words_265_test", -- 2.6.5: the cannot-send lines, their words on Home and their translations
 	"net/bounce_265_test", -- 2.6.5: a bounced name is left alone (longer each time); a whisper-heard driver is asked once before her row lapses
 	"net/real_load_test", -- the real-load scene: a 2.6.4 driver among the clients of a real evening gives the recorded figures within a fifth

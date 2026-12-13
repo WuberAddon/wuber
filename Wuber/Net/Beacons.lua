@@ -637,10 +637,10 @@ end
 
 local fallbackWaiting = TransportMod.answersWaiting -- (2.6.5: a waiting K, which goes last, no longer holds an answer back)
 
-NETK.RIDER_KEEP = 330   -- a rider who whispered us a Q gets our changes for this long (5.5 min: riders ask a quiet driver every 5 min)
+NETK.RIDER_KEEP = 330   -- a rider who whispered us a Q is told when we open or close for this long (5.5 min: riders ask a quiet driver every 5 min)
 NETK.PUSH_MAX = 600     -- memory cap of fb.riders (oldest go first)
 NETK.REPLY_QUIET = 15   -- one whispered answer per rider per this many seconds
-NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or pushes for this long
+NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or notices for this long
 
 -- Our beacon by addon whisper to one rider. Returns whether it was queued.
 local function whisperBeacon(addr, b)
@@ -717,7 +717,8 @@ local function pruneRiders(t)
 end
 
 -- Drains owed riders at the outbox's own pace, topping up to a watermark of 2 waiting whispers.
--- Order: repeat askers (untold) newest first, first-time askers (untold) newest first, already-told newest first.
+-- Order: repeat askers (untold) newest first, first-time askers (untold) newest first, already-told newest first; then, only
+-- when no question waits for its answer, the open and close notices (r.notice) newest first.
 local function drainOwed(base)
 	if not next(owed) then return end
 	local slots = 2 - fallbackWaiting()
@@ -738,7 +739,9 @@ local function drainOwed(base)
 				sig0 = b0 and signature(b0) or nil
 			end
 			local sig = (b0 and not (b0.only and not b0.only[key])) and sig0 or "X" -- (as beaconFor(key) and its signature)
-			if told[key] and told[key].sig == sig then
+			if r.notice then
+				tiers[key] = 4
+			elseif told[key] and told[key].sig == sig then
 				tiers[key] = 3
 			elseif (r.repeats or 0) > 0 then
 				tiers[key] = 1
@@ -799,6 +802,7 @@ local function heardWhisperPing(addr, key, noPush)
 	if cur then
 		cur.addr = addr
 		cur.at = t
+		cur.notice = nil -- (she asked: an answer now)
 		if not (prev and prev.sig == sig) then
 			cur.repeats = (cur.repeats or 0) + 1
 		end
@@ -808,36 +812,33 @@ local function heardWhisperPing(addr, key, noPush)
 	drainOwed(b) -- (b: the whole beacon, just built)
 end
 
--- Every second: our beacon changed (state, price, dest... not the position), or we went
--- online or offline -> every rider who asked by whisper in the last 5.5 min is owed our D (or X),
--- drained at the outbox's pace up to a watermark of 2 waiting whispers.
-local push = { sig = nil, online = false }
+-- Every second: we went online or offline -> every rider who asked by whisper in the last 5.5 min
+-- is owed our D (or X), once, behind every answer, drained at the outbox's pace up to a watermark of
+-- 2 waiting whispers. A change while we are online (busy, price, dest) is not sent to them: nothing
+-- unasked. She hears it when she asks again.
+local push = { online = false }
 local function tickPush(b)
 	local t = now()
 	pruneRiders(t)
 	if not b then
 		if push.online then
-			push.online, push.sig = false, nil
+			push.online = false
 			for key, r in pairs(fb.riders) do
 				if not askerBooked(key) and not owed[key] then
-					owed[key] = { key = key, addr = r.addr, at = r.at, repeats = 0 }
+					owed[key] = { key = key, addr = r.addr, at = r.at, repeats = 0, notice = true }
 				end
 			end
 		end
 		drainOwed()
 		return
 	end
-	local sig = signature(b)
-	if not push.online or sig ~= push.sig then
-		push.online, push.sig = true, sig
+	if not push.online then
+		push.online = true
+		local sig = signature(b)
 		for key, r in pairs(fb.riders) do
-			if not askerBooked(key) then
-				local prev = told[key]
-				if not (prev and prev.sig == sig and t - prev.at < NETK.REPLY_QUIET) then
-					if not owed[key] then
-						owed[key] = { key = key, addr = r.addr, at = r.at, repeats = 0 }
-					end
-				end
+			local prev = told[key]
+			if not askerBooked(key) and not owed[key] and not (prev and prev.sig == sig) then
+				owed[key] = { key = key, addr = r.addr, at = r.at, repeats = 0, notice = true }
 			end
 		end
 	end
@@ -845,7 +846,7 @@ local function tickPush(b)
 end
 
 -- HUNT-112: a rider who asks us by whisper (another copy of the channel: no channel D reaches
--- them) and rides with us now gets no pushes (booked), so a change of the passphrase flag (D
+-- them) and rides with us now gets no notices (booked), so a change of the passphrase flag (D
 -- field 19) goes to such riders alone: our D by whisper, once per change (a refused send is
 -- tried again after BEACON_GAP; HUNT-125: also a rider we only know from his booking, who never
 -- heard a beacon and so starts as "told nothing"). A rider stays on this list while the ride lasts, also once
