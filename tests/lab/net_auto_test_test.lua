@@ -28,7 +28,7 @@ local function stubLab(c)
 end
 local function press(c)
 	for _, ch in ipairs({ c.env.WuberLabBarFrame:GetChildren() }) do
-		if ch.GetText and ch:GetText() == "Auto test" then return ch:GetScript("OnClick")(ch, "LeftButton") end
+		if ch.GetText and ch:GetText() == "Auto test" then return c:clickOn(ch) end
 	end
 	ok(false, "no Auto test button on the bar")
 end
