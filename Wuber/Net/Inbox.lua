@@ -52,13 +52,16 @@ local heardOrder = {}         -- key -> { n, at, x }: only drivers whose last D 
 
 local function overtaken(key, text, f, kind)
 	local n, t, o = W.Int(f[26]) or 0, now(), heardOrder[key]
-	if o and n > 0 and (n < o.n or (n == o.n and o.x and kind ~= "X")) then
+	local older = o and n > 0 and (n < o.n or (n == o.n and o.x and kind ~= "X"))
+	if older then
 		local held = W.drivers[key] ~= nil or (W.hiddenDrivers ~= nil and W.hiddenDrivers[key] ~= nil)
 		local keep = o.x and ORDER_GONE_KEEP or (ORDER_ROW_MAX + ORDER_GONE_KEEP)
 		if held or t - o.at < math.max(ORDER_KEEP, keep) then return true end
 	end
 	if n > 0 then
-		if not o or n > o.n or (n == o.n and kind == "X") then heardOrder[key] = { n = n, at = t, x = kind == "X" } end
+		-- (an older number let through once her old one had lapsed is her newest now: kept, the lapsed one forgotten, or
+		-- the row it makes would hold every later D and X of hers against that lapsed number)
+		if not o or older or n > o.n or (n == o.n and kind == "X") then heardOrder[key] = { n = n, at = t, x = kind == "X" } end
 	else
 		heardOrder[key] = nil
 	end

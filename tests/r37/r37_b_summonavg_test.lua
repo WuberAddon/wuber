@@ -85,6 +85,10 @@ test("r37 b: a fixed list of rides gives their usual (2.6.0: the median) in whol
 	T.clean(w)
 end)
 
+-- (2.6.5 A6: every D also carries its order number in field 26, added after the beacon is built and fitted; with that
+-- number taken off, the bytes are as before)
+local function unnumbered(e) return e and { text = (e.text:gsub("~+%d+$", "")) } or e end
+
 test("r37 b: fewer than 3 rides: no average, and no field 21 on the beacon (today's bytes)", function()
 	local w, d = online()
 	local DR = d.W.Drive
@@ -92,7 +96,7 @@ test("r37 b: fewer than 3 rides: no average, and no field 21 on the beacon (toda
 	d.W.SendBeacon(true) w:advance(1)
 	local list = T.msgs(w, "D", ANITA)
 	ok(#list > 0, "control: the driver beacons")
-	local none = list[#list].text
+	local none = unnumbered(list[#list]).text
 	seed(d, { { 40, 10 }, { 50, 20 } })
 	w:advance(10)
 	local total, cast, n = DR.SummonAvg()
@@ -101,15 +105,15 @@ test("r37 b: fewer than 3 rides: no average, and no field 21 on the beacon (toda
 	eq(n, 2)
 	d.W.SendBeacon(true) w:advance(1)
 	list = T.msgs(w, "D", ANITA)
-	eq(list[#list].text, none, "two rides: exactly the bytes of a driver with none")
-	eq(#T.fields(list[#list]), 18, "kind, protocol and 16 fields")
+	eq(unnumbered(list[#list]).text, none, "two rides: exactly the bytes of a driver with none")
+	eq(#T.fields(unnumbered(list[#list])), 18, "kind, protocol and 16 fields")
 	seed(d, { { 40, 10 }, { 50, 20 }, { 61, 31 } })
 	w:advance(10)
 	d.W.SendBeacon(true) w:advance(1)
 	list = T.msgs(w, "D", ANITA)
-	local three = list[#list].text
+	local three = unnumbered(list[#list]).text
 	eq(three, none .. "~~~~~50", "three rides: fields 17-20 empty and field 21 the average")
-	eq(T.fields(list[#list])[23], "50", "field 21 (after kind and protocol)")
+	eq(T.fields(unnumbered(list[#list]))[23], "50", "field 21 (after kind and protocol)")
 	T.clean(w)
 end)
 
@@ -297,10 +301,11 @@ test("r37 b: the longest D with the average still fits in 250 bytes, no field cu
 	end
 	W.SendBeacon(true) w:advance(1)
 	local list = T.msgs(w, "D", ANITA)
-	local text = list[#list].text
-	local f = T.fields(list[#list])
+	local text = unnumbered(list[#list]).text
+	local whole = list[#list].text
+	local f = T.fields(unnumbered(list[#list]))
 	DR.NetBeacon, W.VERSION, W.EmblemFlag = real, ver, flag
-	ok(#text <= 250, "the longest D is " .. #text .. " bytes")
+	ok(#text <= 250 and #whole <= 255, "the longest D is " .. #text .. " bytes, " .. #whole .. " with its number")
 	eq(f[3], dest, "the dest whole")
 	eq(f[8], service, "the service whole")
 	eq(f[17], string.rep("R", 32), "the realm whole (32)")

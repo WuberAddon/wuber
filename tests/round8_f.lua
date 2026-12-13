@@ -134,6 +134,10 @@ test("r8 F: the passphrase: a crew window learns the ride id from ST and shows t
 	T.clean(w)
 end)
 
+-- (2.6.5 A6: every D also carries its order number in field 26, added after the beacon is built and fitted; with that
+-- number taken off, the bytes are as before)
+local function unnumbered(e) return e and { text = (e.text:gsub("~+%d+$", "")) } or e end
+
 test("r8 F: PvP: Cal fights an enemy player, the crew's beacon carries it, the rider's list warns", function()
 	local w, ana, bea, cal, r = crewAndRider("2.3.0")
 	w:addBot("Ally Foe", { faction = "Alliance", spot = SPOT })
@@ -148,7 +152,8 @@ test("r8 F: PvP: Cal fights an enemy player, the crew's beacon carries it, the r
 	for _, e in ipairs(w.addonLog) do
 		if e.prefix == "WUBER" and e.from == ANA and e.text:match("^D~") then last = e.text end
 	end
-	ok(last and last:find("~2:%d+$") and #last <= 250, "D ends with field 18: " .. tostring(last))
+	local bare = last and unnumbered({ text = last }).text
+	ok(bare and bare:find("~2:%d+$") and #bare <= 250 and #last <= 255, "D ends with field 18 (its order number aside): " .. tostring(last))
 	T.clean(w)
 end)
 

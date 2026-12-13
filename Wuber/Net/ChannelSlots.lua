@@ -67,7 +67,9 @@ local K = {
 	AFTER = 120,        -- s a driver (after her close) or a rider (after her window closed) stays in her names
 	VOICES_MIN = 2,     -- voices naming the next place for a rider's bridge
 	BRIDGE_SHARE = 0.2, -- ... and for the bridge at least this share of all voices
-	BRIDGE_MAX = 180,   -- s a rider holds the bridge's second name at most (once per most-named place)
+	BRIDGE_MAX = 180,   -- s a rider holds the bridge's second name at most (once per pair of places ...)
+	BRIDGE_FORGET = 1800, -- ... in this many seconds: drivers split between two names flip the most-named, and each flip
+	                    -- must not give her a fresh bridge
 	PLACE_MAX = 400,    -- places of the walk a voice may name (and looked at when a name's place is wanted)
 	RETRY_SOON = 60,    -- s: a rider's join that did not take is tried once more after this ...
 	RETRY_LATER = 600,  -- ... and after a second failure not for this long
@@ -136,7 +138,7 @@ local S = {
 	leaving = {},      -- [lower name] = true while we leave it
 	retry = {},        -- [lower name] = { fails, nextAt }: a rider's join that did not take
 	named = {},        -- [driver key] = { i = place, at = now() }: the place each driver named (her latest)
-	bridge = nil,      -- { best, at }: a rider's bridge (B13 v3), once per most-named place
+	bridges = {},      -- [best .. "+" .. best + 1] = when a rider's bridge over that pair began (B13 v3; K.BRIDGE_FORGET)
 	msgAt = {},        -- [lower name] = now(): the last message heard on that name (any kind; B13 v4, the silent name)
 	inSince = {},      -- [lower name] = now(): since when that name is in her list (the look that first saw it)
 	aside = {},        -- [driver key] = true: her voice is set aside by the silent-name rule until she speaks again
@@ -338,22 +340,22 @@ end
 Mod.silentName = silentName -- (tests)
 
 -- A rider's places (B13 v4): the most named (a tie: the freshest voice's place); the next one too as the bridge (K.VOICES_MIN voices and
--- K.BRIDGE_SHARE of all, K.BRIDGE_MAX s at most, once per most-named place). No voice: her saved name, else the Helper's.
+-- K.BRIDGE_SHARE of all, K.BRIDGE_MAX s at most, once per pair of places in K.BRIDGE_FORGET s). No voice: her saved name, else the Helper's.
 local function riderPlaces()
 	local counts, total, fresh = Mod.named()
 	local best = mostNamed(counts, fresh)
 	if best then
-		local b = S.bridge
-		if b and b.best ~= best then b, S.bridge = nil, nil end
 		local up = counts[best + 1] or 0
 		if up >= K.VOICES_MIN and up >= total * K.BRIDGE_SHARE then
-			if not b then
-				b = { best = best, at = now() }
-				S.bridge = b
+			local pair, t = best .. "+" .. (best + 1), now()
+			local at = S.bridges[pair]
+			if not at or t - at > K.BRIDGE_FORGET then
+				at = t
+				S.bridges[pair] = at
 				S.stats.bridges = S.stats.bridges + 1
-				say("bridge", best .. "+" .. (best + 1))
+				say("bridge", pair)
 			end
-			if now() - b.at <= K.BRIDGE_MAX then return best, best + 1 end
+			if t - at <= K.BRIDGE_MAX then return best, best + 1 end
 		end
 		return best, nil
 	end
@@ -823,7 +825,7 @@ end
 -- Tests: forget the session.
 function Mod.reset()
 	S.driveAt, S.uiAt, S.drove, S.pending, S.leaving, S.retry, S.named = nil, nil, false, {}, {}, {}, {}
-	S.bridge, S.leftAt, S.x = nil, {}, nil
+	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
 	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}

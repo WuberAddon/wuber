@@ -91,7 +91,10 @@ local S = { heard = {}, drivers = {}, sigs = {}, changes = {}, held = 0, tries =
 -- tries: waits in a row before this look.
 function Mod.decide(rate, changed, r, n, r2, tries)
 	rate, r, r2 = tonumber(rate) or 0, r or math.random(), r2 or math.random()
-	if rate < K.T and r < (K.T - rate) * K.SHARE / math.max(1, tonumber(n) or 1) then return 0 end
+	-- (v4: a driver who has waited already goes with her chance divided by 1 + her waits. Drivers heard undercount the
+	-- drivers waiting, who are silent: with every chance whole, waits that ended in the same second took LIVE to 30 in a
+	-- minute at 3,000 drivers. A first look keeps it whole: a small world still goes at once)
+	if rate < K.T and r < (K.T - rate) * K.SHARE / math.max(1, tonumber(n) or 1) / (1 + (tonumber(tries) or 0)) then return 0 end
 	local wait = changed and (K.DEFER_MIN + r2 * (K.DEFER_MAX - K.DEFER_MIN)) or (K.STILL_WAIT * (1 + r2))
 	return math.min(wait * 2 ^ math.min(tonumber(tries) or 0, 10), K.WAIT_MAX)
 end
@@ -257,7 +260,9 @@ end
 
 -- heardBeacon: a D heard on a channel keeps when and where (its row's life); a D heard by whisper names its place.
 BeaconsMod.scaleHeard = function(d, f, via)
-	if via == "CHANNEL" then
+	-- (a D over the Wuber community is no walk channel's: Net.Inbox never tells the slots of it, so lastChan would be the
+	-- name heard before; it names its place as a whisper does)
+	if via == "CHANNEL" and not d.viaComm then
 		local l = SlotsMod.lastChan and SlotsMod.lastChan()
 		local i = l and SlotsMod.placeOf and SlotsMod.placeOf(l)
 		d.chanAt, d.chanPlace, d.chanName = d.heard, i, l

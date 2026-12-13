@@ -128,6 +128,27 @@ test("channel scale 265: B7 the governor: 30, 300 and 3,000 drivers in one world
 	T.clean(w)
 end)
 
+-- (failing first, the second PC's review of #832: with Linux's random numbers seed 7 of the governor test peaked at 30, and
+-- seeds 4 and 7 (Windows: 11) of 3,000 drivers did: drivers whose waits ended in the same second all went on a whole chance)
+test("channel scale 265: B7 v4 the governor at 3,000 drivers, seeds 1 to 12: waits ending together never take LIVE to 30 a minute", function()
+	local w = T.newWorld({ seed = 1 })
+	local c = T.rider(w, TESTCHAR)
+	local Mod = c.W.Mod("Net.ChannelScale")
+	local peaks = {}
+	for seed = 1, 12 do
+		local perMin = play(Mod, 3000, 40, seed)
+		local top = 0
+		for m = 0, 39 do top = math.max(top, perMin[m] or 0) end
+		peaks[#peaks + 1] = top
+		ok(top < 30, "seed " .. seed .. ": under 30 a minute (peak " .. top .. ")")
+	end
+	print("    3,000 drivers, peaks a minute: " .. table.concat(peaks, ","))
+	-- the rule: a first look keeps the whole chance; a driver who has waited three times has a quarter of it
+	eq(Mod.decide(2, true, 0.5, 63, 0.5, 0), 0, "first look, 2 a minute, 63 drivers heard: she goes")
+	ok(Mod.decide(2, true, 0.5, 63, 0.5, 3) > 0, "the same after three waits: she waits again")
+	T.clean(w)
+end)
+
 -- (failing first: with the governor alone a steady driver in a busy world waited up to 15 minutes in a row)
 test("channel scale 265: B7 v4 the floor: 200 steady drivers and 20 editors, seeds 1 to 12: no steady driver 10 minutes without a D", function()
 	local w = T.newWorld({ seed = 1 })
@@ -238,6 +259,65 @@ local function fields(text)
 	for v in ((text or "") .. "~"):gmatch("(.-)~") do f[#f + 1] = v end
 	return f
 end
+
+-- (failing first, the second PC's review of #832: with a "still here" held for minutes, a price change found that wait
+-- running and was not looked at until it ended: it missed its 15 s)
+test("channel scale 265: B7 v4 a price change while a 'still here' is held for minutes goes within 15 s, not at the old wait's end", function()
+	local w = T.newWorld({ seed = 1 })
+	local d = T.driver(w, ANITA)
+	T.settle(w, 30)
+	T.goOnline(d)
+	ok(until_(w, 120, function() return d.W.OnNetwork() end) ~= nil, "on the channel")
+	w:advance(10)
+	local B = d.W.Mod("Net.Beacons")
+	local was, looks = B.scaleHold, 0
+	-- (the governor as in a busy world: "still here" waits 10 minutes; a change waits one second at its first look)
+	B.scaleHold = function(changed)
+		if not changed then return 600 end
+		looks = looks + 1
+		return looks == 1 and 1 or 0
+	end
+	local function chanD(from)
+		local n = 0
+		for _, e in ipairs(w.addonLog) do
+			if e.at > from and e.from == ANITA and e.chatType == "CHANNEL" and (e.text or ""):match("^D") then n = n + 1 end
+		end
+		return n
+	end
+	local t0 = w.time
+	w:advance(90) -- (her next "still here" is due inside this and held)
+	eq(chanD(t0), 0, "her 'still here' is held")
+	local t1 = w.time
+	d.W.Drive.SetPrice(77000)
+	ok(until_(w, 15, function() return chanD(t1) > 0 end) ~= nil, "the change is on the channel within 15 s (looks " .. looks .. ")")
+	B.scaleHold = was
+	T.clean(w)
+end)
+
+-- (failing first, the second PC's review of #832: a D over the Wuber community took the walk channel heard before it, a
+-- channel row life and a change counted on LIVE)
+test("channel scale 265: v4 a D heard over the Wuber community is no walk channel's: no channel life from it", function()
+	local w = newWorld(3, true)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 30)
+	local SL = r.W.Mod("Net.ChannelSlots")
+	local n2 = r.W.Mod("Net.Channels").Name(2):lower()
+	local was = SL.lastChan
+	SL.lastChan = function() return n2 end -- (the last walk channel heard: name 2)
+	local B = r.W.Mod("Net.Beacons")
+	local f = {}
+	f[27] = "2"
+	local comm = { key = "Commdriver-Realm", heard = 100, viaComm = true }
+	B.scaleHeard(comm, f, "CHANNEL")
+	eq(comm.chanAt, nil, "over the community: no channel time")
+	eq(comm.chanName, nil, "and no walk name")
+	local walk = { key = "Walkdriver-Realm", heard = 100 }
+	B.scaleHeard(walk, f, "CHANNEL")
+	eq(walk.chanName, n2, "a D heard on the walk channel keeps its name")
+	eq(walk.chanAt, 100, "and its time")
+	SL.lastChan = was
+	T.clean(w)
+end)
 
 -- B4: while LIVE is WuberNet a 2.6.5 driver speaks as 2.6.4 did: a D about every minute.
 test("channel scale 265: B4 on WuberNet a driver beacons every minute as 2.6.4 did; from name 2 on every 5 minutes", function()

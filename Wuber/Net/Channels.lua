@@ -1005,8 +1005,11 @@ function Mod.sign(name, why)
 	-- (Net.ChannelSlots, when in the build: counts the signs for the netreport; a rider's failed or refused join waits
 	-- there, B13: she never tests)
 	local CS = slotsMod()
-	if CS and type(CS.signGate) == "function" and CS.signGate(name, why) == false then return false end
+	local gate = not (CS and type(CS.signGate) == "function" and CS.signGate(name, why) == false)
+	-- (a lock is written down for every role, a rider's too: Net.ChannelSlots' lock wait reads it; Mod.lock does nothing
+	-- more for her)
 	if LOCK_WHY[why] then return Mod.lock(name, why) end
+	if not gate then return false end
 	if not W.CHANNEL_CYCLE_ON or not Mod.tester() then return false end
 	if deadNow(state(), n) or skipped(n) then return false end
 	local t = now()

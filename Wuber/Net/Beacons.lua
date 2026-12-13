@@ -612,6 +612,24 @@ function CX.found()
 	end
 end
 
+-- (2.6.5) Our D waits delay s (the 5 s gap, or Net.ChannelScale's hold). A wait already running that ends sooner is kept;
+-- one that ends later gives way, so a price or place change held by a "still here" wait of minutes still gets its own
+-- short look (B7's lone change); the timer given way, and any timer once our D went, does nothing. sig: our beacon's
+-- signature now (tickBeacon asks again only when it changes).
+local function holdBeacon(delay, sig)
+	local due = now() + delay
+	beacon.pendSig = sig
+	if beacon.pending and beacon.dueAt and beacon.dueAt <= due then return end
+	beacon.gen = (beacon.gen or 0) + 1
+	local gen = beacon.gen
+	beacon.pending, beacon.dueAt = true, due
+	W.After(delay, function()
+		if beacon.gen ~= gen then return end
+		beacon.pending, beacon.dueAt = false, nil
+		W.SendBeacon()
+	end)
+end
+
 -- Sends our beacon (D) now, or once 5 s have passed since the last; or X once if we have
 -- just stopped driving. Returns whether a D was sent or is on its way.
 function W.SendBeacon()
@@ -630,27 +648,16 @@ function W.SendBeacon()
 	if not (W.OnNetwork() or W.CommunityIndex()) then return false end
 	local wait = NETK.BEACON_GAP - (now() - beacon.at)
 	if beacon.online and wait > 0 then
-		if not beacon.pending then
-			beacon.pending = true
-			W.After(wait, function()
-				beacon.pending = false
-				W.SendBeacon()
-			end)
-		end
+		holdBeacon(wait, signature(b))
 		return true
 	end
 	local changed = not beacon.online or signature(b) ~= beacon.sig
 	local hold = Mod.scaleHold and Mod.scaleHold(changed, not beacon.online) or 0 -- (2.6.5 Net.ChannelScale)
 	if hold > 0 then
-		if not beacon.pending then
-			beacon.pending = true
-			W.After(hold, function()
-				beacon.pending = false
-				W.SendBeacon()
-			end)
-		end
+		holdBeacon(hold, signature(b))
 		return true
 	end
+	beacon.gen, beacon.pending, beacon.dueAt, beacon.pendSig = (beacon.gen or 0) + 1, false, nil, nil -- (a timer still out is spent)
 	W.SendChannel("D", beaconArgs(b))
 	CX.beacon(b, changed)
 	beacon.online, beacon.sig, beacon.at = true, signature(b), now()
@@ -1018,7 +1025,8 @@ local function tickBeacon()
 		if beacon.online then W.SendBeacon() end
 		return
 	end
-	if beacon.pending or not (W.OnNetwork() or W.CommunityIndex()) then return end
+	-- (a wait running for this same beacon: nothing new; a change while it runs is looked at at once, holdBeacon)
+	if (beacon.pending and beacon.pendSig == signature(b)) or not (W.OnNetwork() or W.CommunityIndex()) then return end
 	if not beacon.online or signature(b) ~= beacon.sig or now() >= beacon.nextAt then
 		W.SendBeacon()
 		return

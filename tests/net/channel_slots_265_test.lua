@@ -747,6 +747,50 @@ test("channel slots 265: B13 v3 25 drivers on place 2 and one on 3: one name; a 
 end)
 
 
+-- (failing first, Check C's own finding on #832: the bridge was remembered per most-named place and forgotten whenever that
+-- changed, so drivers split evenly between two names gave her a fresh 3 minutes in both at every flip)
+test("channel slots 265: B13 v4 drivers split between places 2 and 3 for 15 minutes, voices alternating: two names 180 s in all", function()
+	local w = slotWorld(6)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 30)
+	r.W.UI.Show("home")
+	local two, flips, last = 0, 0, nil
+	for step = 1, 90 do -- (10 s a step: 15 minutes; the freshest voice changes side every minute)
+		local first, second = 2, 3
+		if math.floor((step - 1) / 6) % 2 == 1 then first, second = 3, 2 end
+		for i = 1, 4 do fakeVoice(r, "Low" .. i .. "-Realm", 2) end
+		w:advance(0.1)
+		for i = 1, 4 do fakeVoice(r, "High" .. i .. "-Realm", 3) end
+		if first == 3 then
+			w:advance(0.1)
+			for i = 1, 4 do fakeVoice(r, "Low" .. i .. "-Realm", 2) end
+		end
+		local plan = riderPlan(r)
+		if last and plan[1] ~= last then flips = flips + 1 end
+		last = plan[1]
+		if #plan == 2 then two = two + 10 end
+		w:advance(10)
+	end
+	ok(flips >= 4, "the most-named place flipped (" .. flips .. " flips)")
+	ok(two <= 180, "in two names 180 s in all over 15 minutes (" .. two .. " s)")
+	T.clean(w)
+end)
+
+-- (failing first, the second PC's review of #832: Net.Channels.sign gave a rider's lock to the slots' gate, which says no
+-- for every rider, before writing the lock down: the rider's lock wait never saw it)
+test("channel slots 265: B8 v4 a lock told through Net.Channels.sign is written down for a rider too", function()
+	local w = slotWorld(7)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 30)
+	local C = chan(r)
+	local n3 = C.Name(3)
+	local t = r.W.Mod("Net.Base").now()
+	eq(C.lockedSince(n3, t - 1), false, "no lock yet")
+	C.sign(n3, "banned")
+	eq(C.lockedSince(n3, t - 1), true, "the ban is written down for her lock wait")
+	T.clean(w)
+end)
+
 ---------------------------------------------------------------------------
 -- Spec v4 (13 Dec 2026): nobody follows (B11), two slots at most (B2), riders: the freshest voice, the silent name, a
 -- locked name waits the ladder (B13).

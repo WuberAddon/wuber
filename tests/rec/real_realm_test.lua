@@ -18,9 +18,13 @@ local function make(w, name, opts)
 		money = 100000, realm = opts.realm, saved = opts.saved, allowMissing = not T.HAVE_UI })
 end
 
+-- (2.6.5 A6: every D also carries its order number in field 26, added after the beacon is built and fitted; with that
+-- number taken off, the bytes are as before)
+local function unnumbered(e) return e and { text = (e.text:gsub("~+%d+$", "")) } or e end
+
 local function lastD(w, from)
 	local list = T.msgs(w, "D", from)
-	return list[#list] and T.fields(list[#list]) or nil
+	return list[#list] and T.fields(unnumbered(list[#list])) or nil
 end
 
 test("rec: real: realm = false: GetRealmName and GetNormalizedRealmName give nothing, Wuber's beacon an empty realm (realm.name.empty71037)", function()
