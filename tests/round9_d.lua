@@ -85,7 +85,7 @@ test("r9 driver: passphrase - off by default: no D field 19, riders' entry has n
 	DR.SetOpt("showPass", false)
 	w:advance(8)
 	e = lastD(w)
-	eq(T.fields(e)[21], nil, "off: no field 19")
+	eq(T.fields(unnumbered(e))[21], nil, "off: no field 19")
 	eq(r.W.drivers[key(ANA)].showPass, nil, "the rider's entry: off again")
 	clean(w)
 end)
