@@ -504,13 +504,15 @@ test("r6 engine: gossip (#13): few drivers live: recently seen ones are passed o
 	-- the other side: aged names are unconfirmed, fresh ones first
 	local c = rider(w, CAL)
 	settle(w)
-	w:inject(TESTCHAR, "K~1~Zed Old:600~Amy New", "WHISPER", c)
+	-- (a name seen 10 minutes ago or longer is not taken on that word: NETK.GOSSIP_AGED_ASK, tests/net/bounce_source_test.lua)
+	w:inject(TESTCHAR, "K~1~Zed Old:9~Rip Gone:600~Amy New", "WHISPER", c)
 	w:advance(1)
 	local un = {}
 	for _, e in ipairs(c.W.KnownDrivers()) do if e.unconfirmed then un[#un + 1] = e.name end end
 	eq(un[1], "Amy New", "fresh first: " .. list(un))
 	eq(un[2], "Zed Old")
-	eq(c.W.fallback.unconfirmed["zed old"].age, 600)
+	eq(un[3], nil, "the name seen 10 hours ago is not taken")
+	eq(c.W.fallback.unconfirmed["zed old"].age, 9)
 end)
 
 ---------------------------------------------------------------------------
