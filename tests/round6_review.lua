@@ -504,7 +504,7 @@ end)
 -- #14: a rider who booked tells the other drivers it pinged (B): no more pushes
 ---------------------------------------------------------------------------
 
-test("r6 review #14: booked with Ana, a 2.6.5 rider whispers no B; an older rider's B to Bob still stops his pushes", function()
+test("r6 review #14 (spec A9): booked with Ana, a 2.6.5 rider whispers no B; Bob tells her he opens or closes until her question is older than RIDER_KEEP; an older rider's B ends it at once", function()
 	local w = H.NewWorld({})
 	w:addBot(ANA, { spot = "Ratchet", class = "WARLOCK" })
 	w:addBot(CAL, { spot = "Ratchet", class = "WARLOCK" })
@@ -532,25 +532,44 @@ test("r6 review #14: booked with Ana, a 2.6.5 rider whispers no B; an older ride
 	for _, e in ipairs(w.addonLog) do
 		if e.from == TESTCHAR and e.text:match("^B~") then bTo[key(tostring(e.target))] = (bTo[key(tostring(e.target))] or 0) + 1 end
 	end
-	-- 2.6.5: no B any more (a released driver who hears one ignores the rider's questions for 10 minutes, also after the ride)
+	-- 2.6.5 (spec A9: a booking told to other drivers leaves no silence behind): no B any more (a released driver who hears
+	-- one ignores the rider's questions for 10 minutes, also after the ride)
 	eq(bTo[key(BOB)], nil, "no B to Bob")
 	eq(bTo[key(ANA)], nil, "none to the driver it booked")
 	eq(bTo[key(CAL)], nil, "none to a driver pinged 10 min ago")
-	-- a rider on an older version still sends it: Bob stops pushing to her
+	-- Bob's pushes to a rider who asked him: his open/close notices (a change while open is not pushed: W tickPush)
+	local function pushesTo(mark)
+		local n = 0
+		for i = mark + 1, #w.addonLog do
+			local e = w.addonLog[i]
+			if e.from == BOB and e.text:match("^[DX]~") and e.chatType == "WHISPER" and key(tostring(e.target)) == key(TESTCHAR) then n = n + 1 end
+		end
+		return n
+	end
+	-- when the pushes end without a B: Bob still tells her he closed while her question is younger than RIDER_KEEP ...
+	ok(not bob.W.RiderBooked(key(TESTCHAR)), "Bob: Wuber is not booked with him")
+	local mark = #w.addonLog
+	DRof(bob).SetOpen(false)
+	w:advance(10)
+	ok(pushesTo(mark) >= 1, "Bob's close notice is pushed to Wuber (her question is younger than RIDER_KEEP)")
+	-- ... and stops once it is older: the pushes end RIDER_KEEP after her last question, with no B
+	w:advance(bob.W.Mod("Net.Base").NETK.RIDER_KEEP)
+	eq(bob.W.fallback.riders[key(TESTCHAR)], nil, "her question is past RIDER_KEEP: dropped from the pushes")
+	mark = #w.addonLog
+	DRof(bob).SetOpen(true)
+	w:advance(10)
+	eq(pushesTo(mark), 0, "no open notice after RIDER_KEEP")
+	-- a rider on an older version still sends a B: Bob stops pushing to her at once
+	w:inject(TESTCHAR, "Q~1~0", "WHISPER", bob)
+	w:advance(2)
+	ok(bob.W.fallback.riders[key(TESTCHAR)], "a new question: Bob pushes to her again")
 	w:inject(TESTCHAR, "B~1", "WHISPER", bob)
 	w:advance(1)
 	ok(bob.W.RiderBooked(key(TESTCHAR)), "Bob: Wuber is booked")
 	eq(bob.W.fallback.riders[key(TESTCHAR)], nil, "no more pushes")
-	local before = #sent(w, BOB, "^D~")
-	local mark = #w.addonLog
-	DRof(bob).SetPrice(9000) -- a beacon change
+	mark = #w.addonLog
+	DRof(bob).SetOpen(false)
 	w:advance(10)
-	local toTestchar = 0
-	for i = mark + 1, #w.addonLog do
-		local e = w.addonLog[i]
-		if e.from == BOB and e.text:match("^D~") and e.chatType == "WHISPER" and key(tostring(e.target)) == key(TESTCHAR) then toTestchar = toTestchar + 1 end
-	end
-	eq(toTestchar, 0, "Bob's changed D isn't pushed to Wuber")
-	ok(#sent(w, BOB, "^D~") >= before, "(Bob still beacons on the channel)")
+	eq(pushesTo(mark), 0, "Bob's close notice isn't pushed to Wuber after her B")
 	clean(w)
 end)

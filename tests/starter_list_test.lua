@@ -248,6 +248,30 @@ test("starter list: WhisperRound core skips pure seeds, full whispers every kept
 	clean(w)
 end)
 
+test("starter list (spec A10): once the rider lists anybody, a full round asks 2 kept seeds (NETK.SEEDS_PER_ROUND)", function()
+	local w = newWorld({ realm = H.FOUNDER_REALM })
+	local r = w:addClient(TESTCHAR, {
+		spot = "Orgrimmar",
+		class = "MAGE",
+		allowMissing = true,
+		seeds = { ["EU-PvE"] = makeSeeds(30) },
+	})
+	for _, fk in ipairs({ "anita lift", "farra way", "hayley cab", "wuber rocks" }) do
+		r.W.fallback.offlineUntil[fk] = r.env.time() + 1800
+	end
+	-- she lists one driver (not a seed)
+	r.W.drivers["listed lock"] = { key = "listed lock", name = "Listed", addr = "Listed", dest = "Orgrimmar", price = 5000,
+		state = "open", at = r.env.GetTime(), heardAt = r.env.GetTime() }
+	r.W.WhisperRound("full", true)
+	local pureAsked = 0
+	for k in pairs(r.W.fallback.qAt) do
+		if k:match("^seed%d%d lock$") then pureAsked = pureAsked + 1 end
+	end
+	eq(pureAsked, r.W.Mod("Net.Base").NETK.SEEDS_PER_ROUND, "2 kept seeds a round once she lists anybody")
+	eq(r.W.Mod("Net.Base").NETK.SEEDS_PER_ROUND, 2, "(NETK.SEEDS_PER_ROUND is 2)")
+	clean(w)
+end)
+
 test("starter list: pure seeds keep SeedList order (from the client's own place, wrapping round), not sorted alphabetically", function()
 	local w = newWorld({ realm = "CAMWOW US2 Realm 1 PvP" })
 	local r = w:addClient(TESTCHAR, {
