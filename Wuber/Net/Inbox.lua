@@ -41,17 +41,15 @@ local str = W.Str
 -- (2.6.5) Whispers arrive out of order, and a channel message races the whispers. A 2.6.5 driver numbers every D and X
 -- (field 26, Net.Transport; one counter for whispers and channel alike, the network spec v2, A6): one with a lower number
 -- than the newest one read from her is older and changes nothing, while her row is held (or for ORDER_KEEP s, or
--- ORDER_X_KEEP s after her X). One without a number (an older client, or a text too long to have had one) is read as
--- today: older only inside ORDER_KEEP s of a numbered one.
+-- ORDER_X_KEEP s after her X). One without a number (an older client: a 2.6.5 driver numbers every one, the note
+-- giving way) is read as it arrives.
 local ORDER_KEEP = 6      -- seconds
 local ORDER_X_KEEP = 150  -- seconds her X's number is kept once her row is gone (a told row's life)
 local heardOrder = {}     -- key -> { n, at, x }: only drivers whose last D or X was numbered
 
 local function overtaken(key, text, f, kind)
 	local n, t, o = W.Int(f[26]) or 0, now(), heardOrder[key]
-	-- (the "~" up to field 26 and a number of up to eight digits)
-	if n == 0 and #text + (26 - #f) + 8 > BaseMod.NETK.MAX_BYTES then return false end
-	if o and n < o.n then
+	if o and n > 0 and n < o.n then
 		local held = W.drivers[key] ~= nil or (W.hiddenDrivers ~= nil and W.hiddenDrivers[key] ~= nil)
 		if t - o.at < ORDER_KEEP or (n > 0 and (held or (o.x and t - o.at < ORDER_X_KEEP))) then return true end
 	end
