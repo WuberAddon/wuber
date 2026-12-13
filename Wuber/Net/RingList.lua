@@ -564,6 +564,31 @@ end
 -- rows each with its place; unknownCodes for "s"; place = f3 when no row is in the message), with packed rows: up to
 -- K.PACKED_ROWS of them while the message fits in K.MAX_BYTES and f3 in K.PLACES_BYTES. The rows keep their order. Returns
 -- the fields, how many rows went in and how many entries were used up; nil for another what.
+-- Place codes (2.6.5; a Z goes only to 2.6.5+ askers): a place of W.PLACES is "#" and its number there in two digits, any
+-- other place its text. W.PLACES's order is frozen (rest_265_test pins it; new places at the end). No saved data.
+local PLACE_IX -- [W.NormPlace(name)] = its number in W.PLACES
+local function placeWire(p)
+	if not PLACE_IX then
+		PLACE_IX = {}
+		for i, e in ipairs(W.PLACES or {}) do
+			local n = W.NormPlace(e.name)
+			if n ~= "" and not PLACE_IX[n] then PLACE_IX[n] = i end
+		end
+	end
+	local i = PLACE_IX[W.NormPlace(p)]
+	return i and ("#" .. P.to(i, 2)) or p
+end
+function Mod.placeCode(i) return P.to(i, 2) end
+
+-- One place of f3 read: a code -> its name (false: a code not known here, never a place made up), else the text.
+local function placeRead(seg)
+	local code = seg:match("^#(%w%w)$")
+	if not code then return cleanPlace(seg) end
+	local i = P.from(code)
+	local e = i and W.PLACES and W.PLACES[i]
+	return type(e) == "table" and e.name or false
+end
+
 function Mod.buildZ(what, rows, unknown, place)
 	if not (what == "f" or what == "c" or what == "s") then return nil end
 	local hears, f4 = hearsFlag(), what == "s" and codesText(unknown) or ""
@@ -577,6 +602,7 @@ function Mod.buildZ(what, rows, unknown, place)
 		local at = index[np]
 		local enc, after = Mod.packRow(row, at or #list + 1, prev)
 		if enc then
+			p = placeWire(p) -- (2.6.5: a place code where there is one)
 			local newF3 = f3len
 			if not at then newF3 = f3len + (#list > 0 and 1 or 0) + #p end
 			if newF3 > K.PLACES_BYTES then break end
@@ -592,7 +618,7 @@ function Mod.buildZ(what, rows, unknown, place)
 		end
 		used = used + 1
 	end
-	if #list == 0 then list[1] = cleanPlace(place) end
+	if #list == 0 then list[1] = placeWire(cleanPlace(place)) end
 	local fields = { hears, what, table.concat(list, ";"), f4 }
 	for _, e in ipairs(encoded) do fields[#fields + 1] = e end
 	return fields, took, used
@@ -607,14 +633,18 @@ function Mod.parseZ(fields)
 	if #fields - 4 > K.PACKED_ROWS then return nil, "rows" end
 	local raw = type(fields[3]) == "string" and fields[3] or ""
 	if #raw > K.PLACES_BYTES then return nil, "places" end
-	local places = splitPlaces(raw)
+	local places, known = {}, {} -- (2.6.5: place codes read; a code this copy does not know makes that place's rows bad)
+	for seg in (raw .. ";"):gmatch("([^;|]*)[;|]") do
+		local p = placeRead(seg)
+		places[#places + 1], known[#places + 1] = p or "", p ~= false
+	end
 	local m = { hears = fields[1] == "1", what = what, place = places[1], places = places, rows = {}, bad = 0,
 		unknown = what == "s" and parseCodes(fields[4]) or {} }
 	local seen, prev = {}, nil
 	for i = 5, #fields do
 		local row, _, after = Mod.unpackRow(fields[i], prev)
 		prev = after
-		local p = row and places[row.index]
+		local p = row and known[row.index] and places[row.index]
 		if row and p and not seen[row.key] then
 			seen[row.key] = true
 			row.place = p

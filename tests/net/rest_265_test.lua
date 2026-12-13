@@ -341,3 +341,67 @@ test("rest 2.6.5 update: the whispered answer to an old client's question carrie
 	eq(f[13], d.W.WireVersion(), "field 11 is the driver's version")
 	T.clean(w)
 end)
+
+-- Place codes (2.6.5, between 2.6.5 clients: a Z goes only to a 2.6.5+ asker). A place of W.PLACES travels in a Z's places
+-- field as "#" and its number there in two digits; any other place as its text. The number is the place's spot in W.PLACES,
+-- so that order is frozen here: a new place goes at the end of W.PLACES and of this list.
+local PLACE_ORDER = {
+	"Undercity", "Orgrimmar", "Thunder Bluff", "Stormwind", "Ironforge", "Darnassus", "Ratchet", "Crossroads",
+	"Gadgetzan", "Everlook", "Cenarion Hold", "Camp Mojache", "Feathermoon Stronghold", "Brackenwall Village",
+	"Theramore", "Splintertree Post", "Sun Rock Retreat", "Shadowprey Village", "Freewind Post", "Marshal's Refuge",
+	"Nighthaven", "Valormok", "Auberdine", "Booty Bay", "Grom'gol", "Tarren Mill", "Southshore", "Light's Hope Chapel",
+	"Kargath", "Stonard", "Hammerfall", "Revantusk Village", "Thorium Point", "Menethil Harbor", "Blackrock Mountain",
+	"Zul'Farrak", "Dire Maul", "Maraudon", "Scarlet Monastery", "Razorfen Kraul", "Razorfen Downs", "Wailing Caverns",
+	"Stratholme", "Scholomance", "Uldaman", "Sunken Temple", "Shadowfang Keep", "Gnomeregan", "Blackfathom Deeps",
+	"Zul'Gurub", "Onyxia's Lair", "Ahn'Qiraj", "The Barrens", "Tanaris", "Winterspring", "Silithus", "Feralas",
+	"Desolace", "Dustwallow Marsh", "Thousand Needles", "Stonetalon Mountains", "Ashenvale", "Un'Goro Crater",
+	"Felwood", "Azshara", "Stranglethorn Vale", "Hillsbrad Foothills", "Eastern Plaguelands", "Western Plaguelands",
+	"Burning Steppes", "Searing Gorge", "Badlands", "Swamp of Sorrows", "Blasted Lands", "Arathi Highlands",
+	"The Hinterlands", "Tirisfal Glades", "Silverpine Forest", "Mount Hyjal",
+}
+local function zRow(name, place) return { name = name, state = "o", price = 5000, age = 10, mark = 1, place = place } end
+local LETTERS = "abcdefghijklmnop"
+local function zName(i) return "Ab" .. LETTERS:sub(i, i) .. " Test" end
+
+test("rest 2.6.5 place codes: W.PLACES keeps its order (the codes are its numbers); a new place goes at the end", function()
+	local w, d = pair()
+	for i, name in ipairs(PLACE_ORDER) do eq(d.W.PLACES[i] and d.W.PLACES[i].name, name, "place " .. i) end
+	ok(#d.W.PLACES >= #PLACE_ORDER, "nothing taken out")
+	T.clean(w)
+end)
+
+test("rest 2.6.5 place codes: twelve rows at twelve places go in one Z within 250 bytes and read back at their places", function()
+	local w, d = pair()
+	local RL = d.W.Mod("Net.RingList")
+	local rows = {}
+	for i = 1, 12 do rows[i] = zRow(zName(i), PLACE_ORDER[i * 6]) end
+	local f, took = RL.buildZ("f", rows)
+	eq(took, 12, "all twelve rows (were: 4 to 6, the place names filled the places field)")
+	local text = d.W.Encode("Z", unpack(f))
+	ok(#text <= 250, "at most 250 bytes: " .. #text)
+	eq(f[3]:sub(1, 7), "#06;#0C", "the places as codes")
+	local back = RL.parseZ(select(3, d.W.Decode(text)))
+	eq(#back.rows, 12, "every row read") eq(back.bad, 0, "none bad")
+	for i = 1, 12 do eq(back.rows[i].place, PLACE_ORDER[i * 6], "row " .. i .. "'s place") end
+	-- the same place written another way is one place, one code
+	local f2 = RL.buildZ("c", { zRow("Ana Smith", "Ratchet"), zRow("Bea Jones", "ratchet"), zRow("Cal Stone", "Some Camp") })
+	eq(f2[3], "#07;Some Camp", "Ratchet once; a place not in the list as its text")
+	local b2 = RL.parseZ(f2)
+	eq(b2.rows[2].place, "Ratchet", "read as the list writes it") eq(b2.rows[3].place, "Some Camp", "free text as it came")
+	-- an M (old clients, a driver's check) is as before: names
+	eq(RL.buildM("c", { zRow("Ana Smith", "Ratchet") })[3], "Ratchet", "an M carries the name")
+	T.clean(w)
+end)
+
+test("rest 2.6.5 place codes: a code this copy does not know makes that place's rows bad, never a place made up", function()
+	local w, d = pair()
+	local RL = d.W.Mod("Net.RingList")
+	local f = RL.buildZ("c", { zRow("Ana Smith", "Ratchet"), zRow("Bea Jones", "Orgrimmar") })
+	local unknown = "#" .. RL.placeCode(#d.W.PLACES + 1)
+	f[3] = unknown .. ";" .. f[3]:match(";(.*)$")
+	local m = RL.parseZ(f)
+	eq(#m.rows, 1, "only the row of the known place") eq(m.rows[1].place, "Orgrimmar", "at its place") eq(m.bad, 1, "one bad")
+	eq(RL.parseZ({ "1", "c", "#zz", "", f[5] }).bad, 1, "a code past the list")
+	ok(RL.parseZ({ "1", "c", "#07x", "", f[5] }).rows[1].place ~= "Ratchet", "only a whole segment is a code")
+	T.clean(w)
+end)
