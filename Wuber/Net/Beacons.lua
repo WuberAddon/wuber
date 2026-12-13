@@ -12,7 +12,7 @@
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
 --   called when set); scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's
---   bounded traffic, D fields 26 and 27)
+--   bounded traffic, D fields 27 and 28)
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2)
 -- Events: listens (none); fires ADVERT, DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
@@ -161,7 +161,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.realm = realm ~= "" and realm or nil -- the driver's internal realm (shown only)
 	d.via = (via == "CHANNEL" or via == nil) and "CHANNEL" or via
 	d.viaComm = (d.via == "CHANNEL" and viaComm) and true or nil -- last heard over the Wuber community
-	if Mod.scaleHeard then Mod.scaleHeard(d, f, d.via) end -- (2.6.5 Net.ChannelScale: fields 26, 27)
+	if Mod.scaleHeard then Mod.scaleHeard(d, f, d.via) end -- (2.6.5 Net.ChannelScale: fields 27, 28)
 	if d.via == "WHISPER" then
 		d.whisperAt = d.heard
 		fb.answeredAt[key] = d.heard
@@ -534,9 +534,10 @@ local function beaconArgs(b)
 	if type(note) == "string" and note ~= "" then tail[7] = note end
 	if b.onCall then tail[8] = "1" end
 	if W.VigFlag and W.VigFlag() == "1" then tail[9] = "1" end
-	if Mod.scaleWire then tail[10], tail[11] = Mod.scaleWire() end -- (2.6.5 Net.ChannelScale: fields 26, 27)
+	-- (2.6.5 Net.ChannelScale: fields 27, 28; field 26 is the whisper order number of Net.Transport, left empty here)
+	if Mod.scaleWire then tail[11], tail[12] = Mod.scaleWire() end
 	local last = 16
-	for i = 1, 11 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 12 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -546,7 +547,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 11 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 12 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do

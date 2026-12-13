@@ -9,7 +9,7 @@
 --   * a change (open, closed, place, state, full) goes at once while the heard rate is under K.T, with a falling chance
 --     up to K.BUSY (1 message every 2 s), and above it waits K.DEFER_MIN..K.DEFER_MAX s and is coalesced with any
 --     newer change (the beacon's own wait: only the newest D ever goes). Her X (closed) is never held.
---   * the D says her interval (field 26) and, open K.LONG_RUN s or more this session, "1" (field 27): a rider who heard
+--   * the D says her interval (field 27) and, open K.LONG_RUN s or more this session, "1" (field 28): a rider who heard
 --     her D on a channel keeps her row for K.TTL_TIMES intervals plus K.TTL_PAD (Mod.lives), and weights long-running
 --     drivers K.LONG_WEIGHT times in its shuffle of whom to ask (W.AskWeightKey: a per-client weighted shuffle, never
 --     "first", so no driver becomes everybody's first).
@@ -154,7 +154,7 @@ BeaconsMod.scaleEvery = function()
 	return Mod.every() * (1 + (math.random() * 2 - 1) * K.JITTER)
 end
 
--- beaconArgs: D fields 26 (the interval, whole seconds) and 27 ("1": open K.LONG_RUN s or more), or nil.
+-- beaconArgs: D fields 27 (the interval, whole seconds) and 28 ("1": open K.LONG_RUN s or more), or nil.
 BeaconsMod.scaleWire = function()
 	S.openedAt = S.openedAt or now()
 	if not active() then return nil end
@@ -164,9 +164,9 @@ end
 
 -- heardBeacon: what a heard D says of her interval (kept from her last D that had one).
 BeaconsMod.scaleHeard = function(d, f, via)
-	local e = (f[26] or ""):match("^%d+$") and tonumber(f[26]) or nil
+	local e = (f[27] or ""):match("^%d+$") and tonumber(f[27]) or nil
 	d.every = (e and e >= K.FLOOR and e <= K.EVERY_MAX) and e or nil
-	d.longRun = f[27] == "1" or nil
+	d.longRun = f[28] == "1" or nil
 	if via == "CHANNEL" then d.chanAt = d.heard end
 end
 

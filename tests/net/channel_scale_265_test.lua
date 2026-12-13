@@ -162,7 +162,7 @@ test("channel scale 265: whom to ask is a weighted shuffle: a long-running drive
 	T.clean(w)
 end)
 
-test("channel scale 265: a D with fields 26 and 27 and the longest note stays within 250 bytes", function()
+test("channel scale 265: a D with fields 27 and 28 and the longest note stays within 250 bytes", function()
 	local w = T.newWorld({ seed = 1 })
 	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
 	local d = T.driver(w, ANITA)
@@ -186,8 +186,33 @@ test("channel scale 265: a D with fields 26 and 27 and the longest note stays wi
 			break
 		end
 	end
-	ok(#f >= 28 and tonumber(f[28]) ~= nil, "field 26 (after the kind and proto) is the interval (" .. tostring(f[28]) .. ")")
-	eq(f[29], "1", "field 27 says long-running")
+	ok(#f >= 29 and tonumber(f[29]) ~= nil, "field 27 (after the kind and proto) is the interval (" .. tostring(f[29]) .. ")")
+	eq(f[30], "1", "field 28 says long-running")
 	d.W.Mod("Net.ChannelScale").K.LONG_RUN = 10800
+	T.clean(w)
+end)
+
+-- Field 26 of a whispered D is the order number of Net.Transport (out-of-order whispers); this module's fields 27 and 28
+-- come after it, so a numbered D with them still carries its number.
+test("channel scale 265: a whispered D with fields 27 and 28 still gets its order number in field 26", function()
+	local w = T.newWorld({ seed = 1 })
+	local d = T.driver(w, ANITA)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 20)
+	local f = { "Ratchet", 1413, 500, 500, 50000, ANITA, "open", 1, 4, "H", "2.6.5", "", "", "0", "", "1" }
+	for i = 17, 25 do f[i] = "" end
+	f[26], f[27], f[28] = "", "300", "1"
+	d.W.SendTo(TESTCHAR, "D", unpack(f, 1, 28))
+	d.W.SendTo(TESTCHAR, "D", unpack(f, 1, 28))
+	w:advance(5)
+	local texts = {}
+	for _, e in ipairs(w.addonLog) do
+		if e.from == ANITA and e.chatType == "WHISPER" and (e.text or ""):match("^D") then texts[#texts + 1] = e.text end
+	end
+	ok(#texts >= 2, "two whispered D went (" .. #texts .. ")")
+	local parts = {}
+	for v in ((texts[2] or "") .. "~"):gmatch("(.-)~") do parts[#parts + 1] = v end
+	eq(parts[28], "1", "the second D has its number in field 26")
+	eq(parts[29], "300", "and its interval still in field 27")
 	T.clean(w)
 end)
