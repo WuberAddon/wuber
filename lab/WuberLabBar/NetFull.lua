@@ -299,12 +299,19 @@ local PLAN = {
 			done(#c >= 1 and #c <= 2, #c > 0 and table.concat(c, ", ") or "none")
 		end)
 	end },
-	{ by = "B", name = "B shares a Wuber channel with the driver", arg = function() return table.concat(wuberChannels(), ",") end, run = function(done, _, arg)
-		local c, shared = wuberChannels(), false
-		for _, n in ipairs(c) do
-			if ("," .. arg:lower() .. ","):find("," .. n:lower() .. ",", 1, true) then shared = true end
+	{ by = "B", name = "B shares a Wuber channel with the driver (within 30 s)", wait = 50, arg = function() return table.concat(wuberChannels(), ",") end, run = function(done, _, arg)
+		openWindow("home")
+		local function shared()
+			for _, n in ipairs(wuberChannels()) do
+				if ("," .. arg:lower() .. ","):find("," .. n:lower() .. ",", 1, true) then return true end
+			end
+			return false
 		end
-		done(shared and #c <= 2, "B: " .. (#c > 0 and table.concat(c, ", ") or "none") .. "; A: " .. arg)
+		-- the rider joins the name her drivers name, a few seconds after she lists one
+		untilTrue(30, shared, function(ok, took)
+			local c = wuberChannels()
+			done(ok and #c <= 2, took .. " s; B: " .. (#c > 0 and table.concat(c, ", ") or "none") .. "; A: " .. arg)
+		end)
 	end },
 	{ by = "A", name = "A's net report", wait = 30, run = function(done, s) netReport(false, { me(), s.partner }, done) end },
 	{ by = "B", name = "B's net report (a driver in it)", wait = 30, run = function(done, s) netReport(true, { me(), s.partner }, done) end },
