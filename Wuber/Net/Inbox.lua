@@ -175,12 +175,23 @@ W.On("CHAT_MSG_WHISPER", function(text, sender)
 	end)
 end)
 
+-- The game's last word on our channel, as it named it, and when (this session only, never saved). Its answers to our
+-- own joins and leaves and the owner's roles say nothing about why a channel fails, so they do not replace it.
+local ROUTINE = { YOU_JOINED = true, YOU_CHANGED = true, YOU_LEFT = true, JOINED = true, LEFT = true,
+	OWNER_CHANGED = true, SET_MODERATOR = true, UNSET_MODERATOR = true, MODE_CHANGE = true }
+local function keepNotice(kind)
+	local k = str(kind)
+	if k and not ROUTINE[k] then W.net.chanNotice = { name = k, at = now() } end
+end
+
 -- A password on the hidden channel (not proven in game; the notice names are the documented ones). The owner clears it;
 -- a refused join (WRONG_PASSWORD) makes the failed-join line the password one.
 -- The game also tells the owner about its own change (clearing counts as one): a notice that names this character is
 -- never answered, or clearing would answer itself for ever.
 W.On("CHAT_MSG_CHANNEL_NOTICE_USER", function(kind, _, _, chanString, who, _, _, _, chanBase)
-	if str(kind) == "PASSWORD_CHANGED" and (isOurChannel(chanString) or isOurChannel(chanBase)) then
+	if not (isOurChannel(chanString) or isOurChannel(chanBase)) then return end
+	keepNotice(kind)
+	if str(kind) == "PASSWORD_CHANGED" then
 		local by = str(who)
 		if by and by ~= "" and W.Key(by) == W.Key(W.Me()) then return end
 		BaseMod.channelPassword(false)
@@ -189,9 +200,10 @@ end)
 
 W.On("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, chanString, _, _, _, _, chanBase)
 	if isOurChannel(chanString) or isOurChannel(chanBase) then
+		keepNotice(kind)
 		if str(kind) == "WRONG_PASSWORD" then BaseMod.channelPassword(true) end
-		-- (Net.Base joinRefused: listed but deaf until we leave and join again)
-		if str(kind) == "NOT_ALLOWED_IN_CHANNEL" then
+		-- (Net.Base joinRefused: the channel is given up)
+		if str(kind) == "NOT_ALLOWED_IN_CHANNEL" or str(kind) == "BANNED" then
 			BaseMod.joinRefused((str(chanBase) and chanBase ~= "") and chanBase or chanString)
 		end
 		hideChannel()

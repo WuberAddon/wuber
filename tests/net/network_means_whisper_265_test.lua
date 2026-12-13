@@ -83,12 +83,12 @@ test("network means whisper 265: a rider whose channel is given up is not told t
 	w:advance(3)
 	UI.Refresh(true)
 	w:advance(2)
-	check(not shows(r, "Network offline"), "no amber Network offline chip on the map")
-	check(not shows(r, "Can't reach the Wuber network"), "the empty list does not say it can't reach the network")
+	check(not shows(r, "Can't send"), "no amber Network offline chip on the map")
+	check(not shows(r, "Wuber can't send messages"), "the empty list does not say it can't reach the network")
 	-- Ping drivers, the chat command and the button
 	r.chatLines = {}
 	r:slash("/wuber ping")
-	check(not saidPlain(r, "You're not on the Wuber network yet."), "/wuber ping does not say not on the network")
+	check(not saidPlain(r, "Wuber can't send messages"), "/wuber ping does not say not on the network")
 	local toasts = {}
 	local realToast = UI.Toast
 	UI.Toast = function(msg, ...) toasts[#toasts + 1] = tostring(msg); return realToast(msg, ...) end
@@ -100,10 +100,10 @@ test("network means whisper 265: a rider whose channel is given up is not told t
 	onClick(pill)
 	check(#toasts > 0, "the Ping drivers button answers")
 	UI.Toast = realToast
-	for _, m in ipairs(toasts) do check(m ~= "Can't reach the network right now", "the Ping drivers button does not say it can't reach the network") end
+	for _, m in ipairs(toasts) do check(m ~= "Can't send right now", "the Ping drivers button does not say it can't reach the network") end
 	-- the bounty offer for the usual place, nobody listed
 	local why = r.W.Mod("UI.Rider.Home").WhyBounty()
-	check(why ~= "Bounty offers: Wuber can't reach its network.", "the bounty offer is not refused for the network (" .. tostring(why) .. ")")
+	check(why ~= "Bounty offers: Wuber can't send messages right now.", "the bounty offer is not refused for the network (" .. tostring(why) .. ")")
 	-- the usual-place hint: a driver listed elsewhere, nobody at the usual place
 	local list = { drv(r.env, "Zed", "Undercity", 7500) }
 	UI.Drivers = function() return list end
@@ -131,7 +131,7 @@ test("network means whisper 265: a driver whose channel is given up is not told 
 	d.chatLines = {}
 	d:slash("/wuber drive on")
 	check(saidPlain(d, "You're online as a driver at"), "the driver is online (said: " .. table.concat(d.chatLines, " | ") .. ")")
-	check(not saidPlain(d, "You're not on the Wuber network yet"), "no line saying riders can't see her")
+	check(not saidPlain(d, "Wuber can't send messages"), "no line saying riders can't see her")
 	done("driver")
 	T.clean(w)
 end)
@@ -204,7 +204,7 @@ test("network means whisper 265: Wuber opened within 30 s of logging in on a ref
 	for i = 1, 30 do
 		w:advance(1)
 		r.W.UI.Refresh(true)
-		if shows(r, "Network offline") then at[#at + 1] = tostring(i) end
+		if shows(r, "Can't send") then at[#at + 1] = tostring(i) end
 	end
 	ok(#at == 0, "no Network offline chip in the first 30 s (shown at second(s) " .. table.concat(at, ", ") .. ")")
 	T.clean(w)
