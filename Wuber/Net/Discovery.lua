@@ -807,7 +807,7 @@ end
 -- whispers a founder a Q gets a K of up to 8 of those names (latest seen first, rotating so
 -- different askers get different names). The usual K rules hold for the asker: a name is
 -- shown only once that driver answers with his own D.
--- Only names worth asking are passed on: a driver heard in the last NETK.DIRECTORY_FRESH seconds (an open driver announces
+-- Only names worth asking are passed on: a driver still listed from their own D, or heard in the last NETK.DIRECTORY_FRESH seconds (an open driver announces
 -- herself every NETK.ANNOUNCE_EVERY, and a founder's client asks her before her row lapses), who has not said she closed
 -- since (her X) and whose whisper from here did not bounce. The directory keeps its 30 days and 300 names; before, the
 -- rotation handed every asker eight of them whatever their age (a real founder's held 53, 45 of them last heard over a day
@@ -818,7 +818,7 @@ local amFounder = W.AmFounder
 do
 NETK.DIRECTORY_KEEP = 30 * 86400
 NETK.DIRECTORY_MAX = 300
-NETK.DIRECTORY_FRESH = 600 -- a directory name goes into a K only when its driver was heard this recently (seconds)
+NETK.DIRECTORY_FRESH = 600 -- an unlisted directory name goes into a K only when its driver was heard this recently (seconds)
 local dirCursor = 0
 local dirGone = {} -- key -> true: she said X (closed) after her last D; nothing is saved
 
@@ -873,17 +873,20 @@ function Mod.directoryGone(key)
 	if key and amFounder() then dirGone[key] = true end
 end
 
--- Up to 8 directory names for a K to `except` (not them, not us, not hidden, our ruleset; only drivers heard in the last
--- NETK.DIRECTORY_FRESH seconds who have not closed or bounced since), the latest seen first, the window moving on by 8 at
--- every call.
+-- Up to 8 directory names for a K to `except` (not them, not us, not hidden, our ruleset; only drivers this client still
+-- lists from their own D, or heard in the last NETK.DIRECTORY_FRESH seconds, who have not closed or bounced since), the
+-- latest seen first, the window moving on by 8 at every call. (A listed driver's row lasts 660 s and is asked about at
+-- 570 s: an answer later than 30 s would else drop an open driver from the names for that while.)
 function W.DirectoryNames(except)
 	W.PruneDirectory()
 	local rs, me, all = W.Ruleset(), myKey(), {}
 	local stamp, t = num(call(time)) or 0, now()
 	for key, e in pairs(directory()) do
+		local d = W.drivers[key]
 		if type(e) == "table" and key ~= except and key ~= me and not W.IsHidden(key) and goodName(e.name)
 			and (not e.ruleset or not rs or e.ruleset == rs)
-			and stamp - (num(e.lastSeen) or 0) <= NETK.DIRECTORY_FRESH and not dirGone[key] and not BaseMod.away(key, t) then
+			and ((d and not d.told) or stamp - (num(e.lastSeen) or 0) <= NETK.DIRECTORY_FRESH)
+			and not dirGone[key] and not BaseMod.away(key, t) then
 			all[#all + 1] = { key = key, name = goodName(e.name), at = num(e.lastSeen) or 0 }
 		end
 	end
