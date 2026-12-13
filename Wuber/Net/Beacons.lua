@@ -771,7 +771,7 @@ local function drainOwed(base)
 	for key, r in pairs(owed) do
 		if r.turn and t - r.at > NETK.TURN_LATE then r.turn, r.late = nil, true end -- (too late for my table: a plain answer, never none)
 		-- (2.6.5: a "closed" notice still waiting for a driver I no longer hold is dropped: she closed too, or her row lapsed)
-		if t - r.at > NETK.RIDER_KEEP or askerBooked(key, r.at) or (r.notice and r.driver and not W.drivers[key]) then
+		if t - r.at > NETK.RIDER_KEEP or askerBooked(key, r.at) or (r.notice and r.driver and not (W.drivers[key] and not W.drivers[key].told)) then
 			owed[key] = nil
 		else
 			list[#list + 1] = r
