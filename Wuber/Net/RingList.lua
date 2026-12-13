@@ -1649,6 +1649,9 @@ function Mod.heardI(addr, name, key, fields, chan)
 		rr = W.Mod("Net.RingRider")
 		local what, t2, seq = Mod.peekI(fields)
 		tok = t2
+		-- (2.6.5: one that overtook the number before it waits for it: Net.RingRider.syncHold)
+		if what and rr and type(rr.syncHold) == "function"
+			and rr.syncHold(key, t2, seq, function() Mod.heardI(addr, name, key, fields, chan) end) then return end
 		tab = what and rr and type(rr.syncTab) == "function" and rr.syncTab(key, t2, seq) or nil
 		local m = Mod.parseI(fields, tab)
 		if rr and type(rr.syncNote) == "function" then
@@ -1663,6 +1666,7 @@ function Mod.heardI(addr, name, key, fields, chan)
 		if not m then return end
 		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
 		else S.stats.ignored = S.stats.ignored + 1 end
+		if rr and type(rr.syncNext) == "function" then rr.syncNext(key) end
 	end)
 	if not ok then
 		S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err)

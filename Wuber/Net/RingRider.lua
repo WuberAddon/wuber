@@ -7,7 +7,8 @@
 --   Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off; section B also W.RINGS_LISTS_ON) and does
 --   nothing at load but define functions and its constants table.
 -- API: Mod.on, Mod.tier, Mod.hold, Mod.stats, Mod.reset; section B: Mod.listsOn, Mod.want, Mod.home, Mod.told; for the
---   hooks and Net.RingList: Mod.tick, Mod.skip, Mod.ttl, Mod.firstHand, Mod.heardM
+--   hooks and Net.RingList: Mod.tick, Mod.skip, Mod.ttl, Mod.firstHand, Mod.heardM; the code list:
+--   Mod.syncField, Mod.syncTab, Mod.syncNote, Mod.syncHold and Mod.syncNext (an I that came early waits for the one before it)
 -- Internals: K (the constants table), S (section A state), L (section B state), judge, track; section B: pickHome, ask,
 --   advanceHome, loseHome, failHome, addTold, applyRows, secondOpinion, expireTold, step
 -- Uses: Core.Base; at call time Net.Base (fb, NETK, now), Net.Discovery (round), Net.Rings (qArgs, K.MIN_VER),
@@ -95,6 +96,11 @@ local K = {
 	SEND_WAIT = 30,                -- a question that the outbox has not sent after this long counts as failed
 	TRY_GAP = 1,                   -- seconds between two searches for a home
 	OLD_SCAN = 5,                  -- seconds between two looks for older-version drivers in the list
+	-- 2.6.5: whispers arrive out of order (measured in game, 13 Dec)
+	SYNC_HOLD = 1.5,               -- a code list that came before the one ahead of it waits this long for it
+	SYNC_AHEAD = 8,                -- ... when it is at most this many numbers early (further out: the token ends at once)
+	AGE_SLACK = 2,                 -- a list row this much older than the word I hold changes nothing (ages are whole seconds)
+	LATE = 5,                      -- after "she is gone" from a driver's M or Z, her open row from the same sender waits this long
 	BURST_WAIT = 30,               -- with lists on the window-opening burst waits this long for a home before it goes (2.6.5: was 12)
 	M_WAIT = 20,                   -- a ring-capable driver who answered a first list question with her D alone: her M may still come this long after the question; then she did not take me
 	WHERE_MAX = 2,                 -- "Where to?": told open drivers asked with a plain Q at most this many ...
@@ -310,6 +316,7 @@ local L = {
 	asked = {},       -- key -> { what "l" | "s", at, place }: the questions of mine that an M may answer
 	told = {},        -- key -> { vouchers = { key -> time }, soleSince }
 	lost = {},        -- key -> when that informant stopped being my home or second opinion
+	gone = {},        -- (2.6.5) informant "\n" driver -> when her M or Z said the driver is gone (kept K.LATE s)
 	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
 	selfAudited = {}, -- key -> true: homes whose rows I checked myself this session
 	whereAt = -1000, whereAsked = {}, -- "Where to?": when told drivers were last asked, and when each was
@@ -511,8 +518,11 @@ local function applyRow(row, from, place, t, me)
 	if d and d.told then
 		local meta = L.told[key]
 		if not meta then return false end
-		d.state, d.price = STATE[row.state], row.price
-		setPlace(d, place) -- (she may have moved: the place of the M she came in)
+		-- an older row that arrives after a newer one changes nothing of it (by the row's own age)
+		if t - row.age >= (d.heard or 0) - K.AGE_SLACK then
+			d.state, d.price = STATE[row.state], row.price
+			setPlace(d, place) -- (she may have moved: the place of the M she came in)
+		end
 		if t - row.age > (d.heard or 0) then d.heard, d.whisperAt = t - row.age, t - row.age end -- only a newer word makes her fresher
 		meta.vouchers[from] = t
 		if row.mark == 1 then
@@ -693,6 +703,9 @@ local function expireTold(t)
 	for v, at in pairs(L.lost) do
 		if t - at >= K.TOLD_KEEP then L.lost[v] = nil end
 	end
+	for g, at in pairs(L.gone) do
+		if t - at >= K.LATE then L.gone[g] = nil end
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -764,7 +777,7 @@ end
 -- My token is over: a new one, an empty table, and (when she is my home) a renewal soon, which tells her and gets me in full
 -- the rows my codes lack.
 function Y.over(key, s, t)
-	s.tok, s.last, s.tab = Y.token(s.tok), "0", {}
+	s.tok, s.last, s.tab, s.held = Y.token(s.tok), "0", {}, nil
 	L.st.syncBreaks = L.st.syncBreaks + 1
 	local h = L.home
 	if h and h.key == key then h.syncAt = t + K.SYNC_RENEW end
@@ -797,13 +810,54 @@ function Mod.syncTab(key, tok, seq)
 	if not s or type(tok) ~= "string" or type(seq) ~= "string" or tok ~= s.tok then return nil end
 	local t = now()
 	s.at = t
-	local want = ((Y.DIGITS:find(s.last, 1, true) or 1) - 1) % 61 + 1
+	local want = Y.next(s)
 	if seq ~= Y.DIGITS:sub(want + 1, want + 1) then
 		Y.over(key, s, t)
 		return nil
 	end
 	s.last = seq
 	return s.tab
+end
+
+-- The number after the last I of hers that I read (after 61 comes 1).
+function Y.next(s)
+	return ((Y.DIGITS:find(s.last, 1, true) or 1) - 1) % 61 + 1
+end
+
+-- An I under my token that is a little early (whispers arrive out of order): true, and replay is kept until the numbers
+-- before it are read (Mod.syncNext), or SYNC_HOLD has passed: then what waits is read as it stands, in its own order, and
+-- the gap ends my token as a lost message does.
+function Mod.syncHold(key, tok, seq, replay)
+	local s = L.sync[key]
+	if not s or s.late or tok ~= s.tok or type(seq) ~= "string" or #seq ~= 1 then return false end
+	local n = Y.DIGITS:find(seq, 1, true)
+	local ahead = n and n > 1 and (n - 1 - Y.next(s)) % 61
+	if not ahead or ahead == 0 or ahead > K.SYNC_AHEAD then return false end
+	s.held = s.held or {}
+	s.held[seq] = replay
+	W.After(K.SYNC_HOLD, function()
+		local held = s.held
+		if L.sync[key] ~= s or not held or held[seq] ~= replay then return end
+		local order, want = {}, Y.next(s)
+		for c in pairs(held) do order[#order + 1] = c end
+		table.sort(order, function(a, b) return (Y.DIGITS:find(a, 1, true) - 1 - want) % 61 < (Y.DIGITS:find(b, 1, true) - 1 - want) % 61 end)
+		s.held, s.late = nil, true
+		for _, c in ipairs(order) do held[c]() end
+		s.late = nil
+	end)
+	return true
+end
+
+-- An I was read: the one waiting for it, if any, is read now.
+function Mod.syncNext(key)
+	local s = L.sync[key]
+	if not s or not s.held then return end
+	local seq = Y.DIGITS:sub(Y.next(s) + 1, Y.next(s) + 1)
+	local replay = s.held[seq]
+	if replay then
+		s.held[seq] = nil
+		replay()
+	end
 end
 
 -- ... and was read. Under my token: a code I could not read, or a row I could not, ends the token. Under an older token of
@@ -1289,7 +1343,14 @@ function Mod.heardM(addr, name, key, m)
 		for _, row in ipairs(m.rows) do
 			if h.resyncSeen and m.what ~= "s" and row.state ~= "g" then h.resyncSeen[row.key] = true end
 			local rp = row.place ~= nil and row.place or place -- (a row's own place when parseM gives one)
-			if applyRow(row, key, rp, t, me) and (not scoped or (row.mark == 1 and scoped.homeAt and rp and W.SamePlace(rp, scoped.homeAt))) then
+			-- an M or a Z has no number: her "gone" that overtook an older open row of the same sender still stands
+			local late = false
+			if m.tok == nil then
+				local g = key .. "\n" .. row.key
+				if row.state == "g" then L.gone[g] = t
+				else late = L.gone[g] ~= nil and t - L.gone[g] < K.LATE end
+			end
+			if not late and applyRow(row, key, rp, t, me) and (not scoped or (row.mark == 1 and scoped.homeAt and rp and W.SamePlace(rp, scoped.homeAt))) then
 				added = added + 1
 			end
 		end
