@@ -102,12 +102,14 @@ F.ADDED = { "Core/Registry.lua",
 	"Net/Heading.lua",
 	-- 2.6.5: the Helper file's channel news for this world
 	"Net/HelperChannels.lua",
+	-- 2.6.5: free chat channel slots and the one-time tip
+	"Net/Slots.lua",
 	-- 2.6.1: Scroll of Liminal Passage anti-abuse protection
 	"Drive/ScrollHop.lua",
 	-- 2.6.3: Lead whisper-back notes and relayed public-request reply
 	"Drive/Leads.lua",
 	-- 2.6.4: the rings build (all behind W.RINGS_ON, off)
-	"Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingList.lua", "Net/RingTrust.lua" }
+	"Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingTurn.lua", "Net/RingList.lua", "Net/RingTrust.lua" }
 
 local H -- set by F.init (the harness: H.tocFiles, H.ADDONS, H.exists)
 

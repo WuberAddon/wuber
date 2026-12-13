@@ -3,7 +3,7 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST,
---   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX}
+--   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
 -- Internals: capLeft, directoryGone, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper,
 --   held / newsFor (the names a peer holds already, from our Ks to her and hers to us: a K with nothing else is not sent; sets
 --   Net.Transport.namesLeft)
@@ -36,7 +36,7 @@ local NETK, address, call, clock, fb = BaseMod.NETK, BaseMod.address, BaseMod.ca
 local myKey, now, pruneSeen, seenList = BaseMod.myKey, BaseMod.now, BaseMod.pruneSeen, BaseMod.seenList
 local CX, comm = CommunityMod.CX, CommunityMod.comm
 local whisperKind = TransportMod.whisperKind
-local beaconFor, chanFlag, whisperBeacon = BeaconsMod.beaconFor, BeaconsMod.chanFlag, BeaconsMod.whisperBeacon
+local beaconFor, whisperBeacon = BeaconsMod.beaconFor, BeaconsMod.whisperBeacon
 local db = FavouritesMod.db
 local plain, str, num = W.Plain, W.Str, W.Num
 
@@ -48,7 +48,7 @@ NETK.OPEN_BURST_GAP = 120  -- at most one full-pool opening burst per this many 
 NETK.OPEN_MAX = 40         -- whispered Qs in one opening burst (every known driver)
 NETK.CLOSED_EVERY = 300    -- ... and this often while it is closed (a smaller one)
 NETK.CLOSED_OTHERS = 600   -- ... and this often for non-favourite drivers while closed
-NETK.SILENT_AFTER = 75     -- a rider who heard nobody on the channel this long after its ping runs a whisper round, and tries a rejoin only if its own ping did not come back
+NETK.SILENT_AFTER = 75     -- a rider who heard nobody on the channel this long after its ping tries a rejoin, only if its own ping did not come back (2.6.5: no forced whisper round any more)
 NETK.REJOIN_GAP = 300      -- channel rejoin is attempted at most once per this many seconds, and never if our own echo or another player was heard since joining
 NETK.Q_GAP = 45            -- one whispered Q per driver per this (see qGap)
 NETK.Q_CAP = 16            -- whispered Qs in any 60 s
@@ -59,6 +59,7 @@ NETK.BOUNCE_KEEP = 14400   -- a row of bounces (fb.bounced) is forgotten this lo
 NETK.KNOWN_MAX = 40        -- known drivers (confirmed) asked at most
 NETK.SEEDS_KNOWN = 8       -- starter-list seeds kept at most in KnownDrivers
 NETK.SEEDS_PER_ROUND = 2   -- starter-list seeds asked at most in one whisper round
+NETK.HELPER_SAME_AGE = 600 -- with no channel, Helper drivers heard within the same ten minutes are one age: each client its own order
 NETK.PEERS_MAX = 30        -- contacts kept (W.db.peers)
 NETK.GOSSIP_NAMES = 8      -- names in a K
 NETK.GOSSIP_FRESH = 1800   -- only drivers heard directly in the last 30 min are passed on
@@ -339,7 +340,7 @@ local function loadHelperList()
 		if a.heard ~= b.heard then return a.heard > b.heard end
 		return a.key < b.key
 	end)
-	helperState = { valid = true, outdated = outdated, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0 }
+	helperState = { valid = true, outdated = outdated, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0, loadedAt = now() }
 	if W.db and W.db.helperListMade ~= made then
 		W.db.helperListMade = made
 		W.Print(W.Lf("Wuber Helper connected: %d drivers to check on your realm type and faction.", #drivers))
@@ -366,6 +367,32 @@ end
 
 function W.HelperOutdated()
 	return helperState.outdated == true
+end
+
+-- Which of two Helper drivers is asked first: the one not asked yet (or longest ago), then the one the Helper heard later.
+-- cold (no channel): ages count in steps of NETK.HELPER_SAME_AGE, and within one step each client shuffles for itself (drawn
+-- once a driver, so the order holds), so that new players do not all ask the same first names.
+local function helperBefore(aAsked, a, bAsked, b, cold)
+	if aAsked ~= bAsked then return aAsked < bAsked end
+	if cold then
+		local x, y = math.floor(a.heard / NETK.HELPER_SAME_AGE), math.floor(b.heard / NETK.HELPER_SAME_AGE)
+		if x ~= y then return x > y end
+		a.own, b.own = a.own or math.random(), b.own or math.random()
+		if a.own ~= b.own then return a.own < b.own end
+	elseif a.heard ~= b.heard then
+		return a.heard > b.heard
+	end
+	return a.key < b.key
+end
+
+-- No channel, and it is not just the join still to come: the login round's time is over, or the player is looking already.
+local function noChannel()
+	if not helperState.valid or W.OnNetwork() then return false end
+	if now() - (helperState.loadedAt or now()) >= 10 then return true end
+	local UI = W.UI
+	if type(UI) ~= "table" or type(UI.IsShown) ~= "function" then return false end
+	local ok, shown = pcall(UI.IsShown)
+	return ok and shown == true
 end
 
 -- The drivers this client knows and may ask by whisper: the founder's team, favourites,
@@ -447,17 +474,29 @@ function W.KnownDrivers()
 		if not isPureSeed(e) and not isPureHelper(e) then return 3 end
 		return 4
 	end
+	-- With no channel the Helper's list is all a new player has: a starter-list name that is on it is no longer a guess
+	-- but one of its drivers, asked in the Helper's order. A name that bounced is dropped from the list until she is heard again.
+	local cold = noChannel()
 	if helperState.valid then
 		local tNow, eligible = now(), {}
+		local asked, gone, drop = helperState.asked, fb.gone, {}
 		for _, h in ipairs(helperState.drivers) do
 			if h.key ~= me and not W.IsHidden(h.key) and (founderWorld or not W.CREATOR[h.key]) then
+				if fb.offlineUntil[h.key] or fb.bounced[h.key] then gone[h.key] = true end
 				local existing = by[h.key]
 				if existing then
+					if cold and isPureSeed(existing) then
+						if gone[h.key] then
+							drop[existing] = true
+						else
+							existing.seed, existing.helper, existing.helperAsked = nil, true, asked[h.key] or 0
+						end
+					end
 					if not existing.seed then
 						existing.helper = true
-						existing.helperHeard = h.heard
+						existing.helperHeard, existing.helperRow = h.heard, h
 					end
-				else
+				elseif not gone[h.key] then
 					local answered = fb.answeredAt[h.key] ~= nil or W.drivers[h.key] ~= nil or fb.chanHeard[h.key] ~= nil
 					local backedOff = BaseMod.away(h.key, tNow) or (fb.qAt[h.key] and tNow - fb.qAt[h.key] < 300)
 					if not answered and not backedOff then
@@ -466,16 +505,19 @@ function W.KnownDrivers()
 				end
 			end
 		end
-		local asked = helperState.asked
+		if next(drop) then
+			local left = {}
+			for _, e in ipairs(out) do
+				if not drop[e] then left[#left + 1] = e end
+			end
+			out = left
+		end
 		table.sort(eligible, function(a, b)
-			local aa, ba = asked[a.key] or 0, asked[b.key] or 0
-			if aa ~= ba then return aa < ba end
-			if a.heard ~= b.heard then return a.heard > b.heard end
-			return a.key < b.key
+			return helperBefore(asked[a.key] or 0, a, asked[b.key] or 0, b, cold)
 		end)
 		for i = 1, math.min(#eligible, NETK.KNOWN_MAX) do
 			local h = eligible[i]
-			local e = { key = h.key, name = h.name, addr = h.name, helper = true, helperHeard = h.heard, helperAsked = asked[h.key] or 0 }
+			local e = { key = h.key, name = h.name, addr = h.name, helper = true, helperHeard = h.heard, helperRow = h, helperAsked = asked[h.key] or 0 }
 			by[h.key] = e
 			out[#out + 1] = e
 		end
@@ -515,10 +557,7 @@ function W.KnownDrivers()
 			local ah, bh = a.helper == true, b.helper == true
 			if ah ~= bh then return ah end
 			if ah then
-				local aa, ba = a.helperAsked or 0, b.helperAsked or 0
-				if aa ~= ba then return aa < ba end
-				local ha, hb = a.helperHeard or 0, b.helperHeard or 0
-				if ha ~= hb then return ha > hb end
+				return helperBefore(a.helperAsked or 0, a.helperRow, b.helperAsked or 0, b.helperRow, cold)
 			else
 				return (a.seedOrder or 0) < (b.seedOrder or 0)
 			end
@@ -740,11 +779,7 @@ function W.WhisperRound(scope, force, opening)
 			if h and now() - h < NETK.CHANNEL_FRESH and W.drivers[e.key] then return end
 			if BaseMod.away(e.key, now()) then return end
 			fb.qAddr[e.key] = e.addr
-			local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
-			local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
-			if vig then whisperKind(e.addr, "Q", chanFlag(), emblemOff or "", vig)
-			elseif emblemOff then whisperKind(e.addr, "Q", chanFlag(), emblemOff)
-			else whisperKind(e.addr, "Q", chanFlag()) end
+			whisperKind(e.addr, "Q", unpack(BeaconsMod.qArgs())) -- (the fields of every question, 2.6.5 version included: Net.Beacons qArgs)
 		end
 		if i == 1 then send() else W.After((i - 1) * NETK.ROUND_STEP + math.random() * 0.3, send) end
 	end
@@ -963,7 +998,11 @@ Mod.held = held -- (read by the tests)
 -- After any Wuber whisper from a peer: our K to them, if we have names she does not hold yet and haven't
 -- looked at what to tell her in 10 min (6 Ks a minute at most; 12 on a founder's client), a moment later. A
 -- founder answers a Q with names from the directory.
-local function maybeGossip(addr, key, kind)
+local function maybeGossip(addr, key, kind, f)
+	-- (2.6.5) a question that says its version (field 7) comes from a client that asks open drivers for their tables: an open
+	-- driver gives her table to a list question and her own D to a plain one, and no names. A player who is not driving still
+	-- answers with names (a rider who knows nobody else finds her first driver that way). A question with no version: as before.
+	if kind == "Q" and type(f) == "table" and type(f[7]) == "string" and f[7] ~= "" and W.DriverBeacon and W.DriverBeacon() then return end
 	local t = now()
 	local last = fb.kSentTo[key]
 	if last and t - last < NETK.GOSSIP_PEER_GAP then return end
@@ -1171,14 +1210,8 @@ local function tickWhisper()
 		round.confirmAt = nil
 		W.WhisperRound("confirm")
 	end
-	local pingAt, since = fb.pingAt, fb.joinedAt
-	if pingAt and since and pingAt >= since and not round.silentPingAt
-		and t - pingAt >= NETK.SILENT_AFTER and W.OnNetwork()
-		and not (fb.chanOthersAt and fb.chanOthersAt >= since)
-		and not (W.DriverBeacon and W.DriverBeacon()) then
-		round.silentPingAt = pingAt
-		W.WhisperRound("full", true)
-	end
+	-- (2.6.5: no forced whisper round 75 s after a channel ping nobody answered: a rider with the window open asks open
+	-- drivers in turn, and the rounds of the window and the login go on as before)
 	if wasLoginDone then round.shown = shown end
 	health(t)
 	maybeRejoin(t)
@@ -1243,11 +1276,7 @@ local function sendMentionQ(key, addr)
 	fb.qSent[#fb.qSent + 1] = t
 	fb.qAt[key] = t
 	fb.qAddr[key] = addr
-	local emblemOff = W.EmblemFlag and W.EmblemFlag()
-	local vig = W.VigFlag and W.VigFlag()
-	if vig then whisperKind(addr, "Q", chanFlag(), emblemOff or "", vig)
-	elseif emblemOff then whisperKind(addr, "Q", chanFlag(), emblemOff)
-	else whisperKind(addr, "Q", chanFlag()) end
+	whisperKind(addr, "Q", unpack(BeaconsMod.qArgs())) -- (the fields of every question: Net.Beacons qArgs)
 	return true
 end
 

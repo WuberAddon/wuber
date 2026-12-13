@@ -42,6 +42,7 @@ Net\Rings.lua
 Net\RingBudget.lua
 Net\RingGuard.lua
 Net\RingRider.lua
+Net\RingTurn.lua
 Net\RingList.lua
 Net\RingTrust.lua
 Net\GroupRoute.lua
@@ -54,6 +55,7 @@ Net\Clickers.lua
 Net\BusyZones.lua
 Net\ForYou.lua
 Net\Heading.lua
+Net\Slots.lua
 Theme\Tokens.lua
 Theme\Anim.lua
 Theme\Widgets.lua

@@ -50,7 +50,7 @@ test("hotfix keep seat (1): rider with working channel and peer hearing others n
 	T.clean(w)
 end)
 
-test("hotfix keep seat (2): rider with working channel and nobody else never leaves, still runs silent-ping whisper round", function()
+test("hotfix keep seat (2): rider with working channel and nobody else never leaves, and runs no forced round after the silent ping (2.6.5)", function()
 	local w = dofile(T.dir .. "/lib/rings_off.lua")(T)(T.newWorld({ realm = T.H.FOUNDER_REALM }))
 	for _, name in ipairs({ ANITA, BOB, ANA }) do
 		local c = T.rider(w, name)
@@ -69,9 +69,10 @@ test("hotfix keep seat (2): rider with working channel and nobody else never lea
 	ok(r.W.fallback.echoAt ~= nil, "rider heard its own channel echo")
 
 	w:advance(90)
-	eq(#whisperedQs(w, TESTCHAR, ANITA), 2, "silent-ping whisper round still runs after 75 s")
-	eq(#whisperedQs(w, TESTCHAR, BOB), 2, "silent-ping whisper round asked Bob too")
-	eq(#whisperedQs(w, TESTCHAR, ANA), 2, "silent-ping whisper round asked Ana too")
+	-- (2.6.5: no forced whisper round 75 s after a ping nobody answered; a rider with the window open asks in turn)
+	eq(#whisperedQs(w, TESTCHAR, ANITA), 1, "no forced round to Anita after the silent ping")
+	eq(#whisperedQs(w, TESTCHAR, BOB), 1, "nor to Bob")
+	eq(#whisperedQs(w, TESTCHAR, ANA), 1, "nor to Ana")
 
 	w:advance(510)
 	eq(r.leftChannels, nil, "working channel with echo never leaves")

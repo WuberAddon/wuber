@@ -34,6 +34,8 @@ local LINES = {
 	["channel"] = { "channel", counts },
 	["driver versions"] = { "versions", versions },
 	["rings"] = { "rings", counts },
+	["drivers heard (last hour)"] = { "heard", counts, optional = true },
+	["most at once"] = { "most", tonumber, optional = true },
 }
 
 -- -> the table, or nil and why
@@ -60,7 +62,7 @@ function M.parse(text)
 		if spec then out[spec[1]] = spec[2](value) end
 	end
 	for label, spec in pairs(LINES) do
-		if not out[spec[1]] then return nil, "no \"" .. label .. "\" line (cut off?)" end
+		if not out[spec[1]] and not spec.optional then return nil, "no \"" .. label .. "\" line (cut off?)" end
 	end
 	return out
 end

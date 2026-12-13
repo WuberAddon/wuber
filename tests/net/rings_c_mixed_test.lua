@@ -78,6 +78,11 @@ local function mixedRun(dir, packed, keepLog)
 				if d then
 					local k = rk .. ">" .. (d.swarmOld and "old" or "new")
 					if home[k] then home[k] = home[k] + 1 end
+				elseif not h and rk == "new" and RR and type(RR.turnStats) == "function" then
+					-- (2.6.5, asking in turn: no home; a table read from a 2.6.4 driver (her M) or from a 2.6.5 driver counts as one)
+					local s = RR.turnStats()
+					if (s.old or 0) > 0 then home["new>old"] = home["new>old"] + 1 end
+					if (s.tables or 0) > (s.old or 0) then home["new>new"] = home["new>new"] + 1 end
 				end
 			end
 		end
@@ -137,7 +142,7 @@ test("rings packed: a realm of 2.6.4 and 2.6.5 clients: both find each other, th
 	ok(nOld > 5 and nOld < #scn.clients - 5, "a real mix of old and new clients: " .. nOld)
 	ok(seen["new>old"] > 0, "a 2.6.5 rider held an open 2.6.4 driver")
 	ok(seen["old>new"] > 0, "a 2.6.4 rider held an open 2.6.5 driver")
-	ok(home["new>old"] > 0, "a 2.6.5 rider got a 2.6.4 driver as home")
+	ok(home["new>old"] > 0, "a 2.6.5 rider got a 2.6.4 driver as home (asking in turn: read her table)")
 	ok(home["old>new"] > 0, "a 2.6.4 rider got a 2.6.5 driver as home")
 	ok(home["new>new"] > 0, "a 2.6.5 rider got a 2.6.5 driver as home")
 	eq(zOld, 0, "no Z ever went to a 2.6.4 client")
