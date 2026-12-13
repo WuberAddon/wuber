@@ -1054,7 +1054,7 @@ local function tickWhisper()
 		W.WhisperRound("confirm")
 	end
 	-- (2.6.5: no forced whisper round 75 s after a channel ping nobody answered: a rider with the window open asks open
-	-- drivers in turn, Net.RingRider, and the rounds of the window and the login go on as before)
+	-- drivers in turn, and the rounds of the window and the login go on as before)
 	if wasLoginDone then round.shown = shown end
 	health(t)
 	maybeRejoin(t)

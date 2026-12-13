@@ -119,8 +119,11 @@ local K = {
 	TABLE_ROWS = 12,               -- rows read from one table
 	HINT_FRESH = 600,              -- the name a table question carries: an open driver I heard myself this recently
 	BURST_TURN = 12,               -- the old window-opening burst (every known driver) waits this long for a first table
-	UNKNOWN_PER_ROUND = 2,         -- names of unknown version (my saved list) a window-open round still asks while turns run ...
-	UNKNOWN_GAP = 300,             -- ... each at most once in this long (an older driver no table names is found this way)
+	AUDIT_AFTER = 10,              -- turns: the rider's own checks of a table's rows wait this long after the window opens ...
+	AUDIT_GAP = 4,                 -- ... and start one driver's checks per this many seconds (Net.RingTrust's own check pace)
+	UNKNOWN_EVERY = 4,             -- turns: every this many-th turn asks a name of unknown version (saved list, to confirm) ...
+	UNKNOWN_GAP = 300,             -- ... by a plain question, each at most once in this long (an older driver no table names)
+	SOLE_WAIT = 20,                -- turns: the rider's own checks look only at rows one driver alone has given this long
 }
 Mod.K = K
 
@@ -340,7 +343,7 @@ local L = {
 
 local function now() return base().now() end
 local function listCodec() return W.Mod("Net.RingList") end
-local TT, turnOn, openCandidates -- (section C, ask in turn: below; the functions above it that need them look them up at call time)
+local TT, turnOn, openCandidates, turnAudit, oldDriver, askUnknown -- (section C, ask in turn: below; the functions above it that need them look them up at call time)
 
 local function trust(name, ...)
 	local tr = W.Mod("Net.RingTrust")
@@ -1211,8 +1214,12 @@ end
 --   * Old drivers are asked the old way: a driver whose own D shows an older version, or who answered a table question in
 --     2.6.4's list form (kind M), is asked by the whisper rounds on their own schedule (Mod.skip) and never counts as the
 --     driver of a turn. So a realm whose drivers have not updated still fills the list.
---   * The home, the second opinion and the rider's own checks of a home's rows are the design before this one: with turns
---     there is no home, every table is another driver's word, and they are not used (the driver side still serves 2.6.4).
+--   * The home and the second opinion are the design before this one: with turns there is no home and they are not used (the
+--     driver side still serves 2.6.4). The rider's own checks stay (K.SELF_AUDIT): the liars' scenes of the swarm showed
+--     that without them a lying driver's table fills about half of a rider's list for its 150 s. Each driver whose table gave
+--     rows has up to K.SELF_CHECKS of them asked by my own plain question, once a session, never in a look's first
+--     K.AUDIT_AFTER seconds and one driver per K.AUDIT_GAP; a driver the checks mark (Net.RingTrust) loses every row only
+--     she gave, they are not taken from her again for K.SOLE_BAN s, and no new row is taken from her.
 
 TT = {
 	on = false,       -- the window was open at the last step
@@ -1224,8 +1231,12 @@ TT = {
 	failAt = -1000,   -- the last failover
 	said = {},        -- key -> { driver key -> true }: what each driver's last table carried
 	ban = {},         -- "teller|key" -> until: a sole row of hers that nobody confirmed, not taken from her again
+	audits = {},      -- key -> true: drivers whose table gave rows, their rows not yet checked by my own questions
+	auditAt = -1000,  -- the last such check
+	caught = {},      -- key -> true: drivers my checks marked, their rows dropped
 	st = { asked = 0, opening = 0, third = 0, poll = 0, failover = 0, tables = 0, old = 0, rows = 0, cut = 0, banned = 0,
-		toldAsked = 0, bounced = 0, opens = 0 },
+		toldAsked = 0, bounced = 0, opens = 0, audits = 0, caught = 0, unknown = 0 },
+	turns = 0,        -- polls so far (every K.UNKNOWN_EVERY-th asks a name of unknown version)
 }
 
 local function turnMin()
@@ -1245,6 +1256,14 @@ Mod.turnOn = turnOn
 -- old form).
 local function updated(key, d)
 	return type(d) == "table" and not d.told and not L.old[key] and d.ver ~= nil and W.VerAtLeast(d.ver, turnMin()) == true
+end
+
+-- A driver of an older version: one who answered a table question in 2.6.4's list form, or whose own D shows an older
+-- version or none. The rounds ask her on their old schedule while turns run (Mod.skip).
+function oldDriver(key)
+	if L.old[key] then return true end
+	local d = W.drivers[key]
+	return type(d) == "table" and not d.told and not (d.ver ~= nil and W.VerAtLeast(d.ver, turnMin()) == true)
 end
 
 -- Is there anybody to ask in turn (a driver of this version listed first-hand, or a table lately)? Else the rounds do it all.
@@ -1318,7 +1337,15 @@ local function pickNext(t, except)
 		for _, e in ipairs(first) do pool[#pool + 1] = e end
 		for _, e in ipairs(told) do pool[#pool + 1] = e end
 	end
-	if #pool == 0 then return nil end
+	if #pool == 0 then
+		-- nobody heard yet (her answer lost, or none came): the opening's names again, one a turn, none asked in the last
+		-- K.OPEN_SKIP s, so the one driver of a quiet realm is not left unasked after one lost answer
+		local again = openCandidates(t, false)
+		for _, e in ipairs(again) do
+			if e.key ~= except or #again == 1 then return e end
+		end
+		return nil
+	end
 	return pool[math.random(1, #pool)]
 end
 
@@ -1353,6 +1380,44 @@ local function askTurn(e, t, why)
 	TT.st.asked = TT.st.asked + 1
 	TT.st[why] = (TT.st[why] or 0) + 1
 	if isTold then TT.st.toldAsked = TT.st.toldAsked + 1 end
+	return true
+end
+
+-- A turn's plain question to a name whose version I do not know: a name of my saved list I hold no row of, or a name waiting
+-- to be confirmed; the one asked longest ago (never: first), each at most once in K.UNKNOWN_GAP. Her D, if she drives,
+-- says her version: an updated driver joins the turns, an older one the rounds' old schedule. False: nobody to ask now.
+function askUnknown(t)
+	local fb = base().fb
+	local best, bestAt
+	local function consider(key, name, addr)
+		if type(key) ~= "string" or type(name) ~= "string" or W.drivers[key] or L.old[key] or not usable(key, t) then return end
+		local q = fb.qAt[key]
+		if q and t - q < K.UNKNOWN_GAP then return end
+		q = q or -1
+		if best == nil or q < bestAt or (q == bestAt and key < best.key) then best, bestAt = { key = key, name = name, addr = addr or name }, q end
+	end
+	for key, s in pairs(base().seenList()) do
+		if type(s) == "table" and W.SeenHere(s) then consider(key, s.name, s.addr) end
+	end
+	for key, u in pairs(fb.unconfirmed or {}) do
+		if type(u) == "table" then consider(key, u.name, u.addr) end
+	end
+	if not best then return false end
+	if W.RideActive and W.RideActive() then return false end
+	local B, D = base(), W.Mod("Net.Discovery")
+	if D.capLeft(fb.qSent, t, B.NETK.Q_CAP, 70) <= 0 then return false end
+	local rb = W.Mod("Net.RingBudget")
+	local args = function() return W.Mod("Net.Rings").qArgs() end
+	local staged
+	if rb and type(rb.offer) == "function" then
+		staged = rb.offer("check", best.key .. ":u", best.addr, "Q", args) ~= false
+	else
+		staged = W.Mod("Net.Transport").whisperKind(best.addr, "Q", unpack(args())) ~= false
+	end
+	if not staged then return false end
+	fb.qAt[best.key], fb.qAddr[best.key] = t, best.addr
+	fb.qSent[#fb.qSent + 1] = t
+	TT.st.unknown = TT.st.unknown + 1
 	return true
 end
 
@@ -1424,13 +1489,20 @@ local function turnStep(t)
 		TT.rest = nil
 	end
 	if t >= TT.nextAt then
-		local e = pickNext(t, TT.last)
-		if e and askTurn(e, t, "poll") then TT.nextAt = t + spread(K.POLL, K.POLL_SPREAD)
+		-- every K.UNKNOWN_EVERY-th turn asks a name of unknown version instead (and any turn with nobody else to ask)
+		TT.turns = TT.turns + 1
+		local sent = TT.turns % K.UNKNOWN_EVERY == 0 and askUnknown(t)
+		if not sent then
+			local e = pickNext(t, TT.last)
+			sent = (e and askTurn(e, t, "poll")) or askUnknown(t)
+		end
+		if sent then TT.nextAt = t + spread(K.POLL, K.POLL_SPREAD)
 		else TT.nextAt = t + 5 end
 	end
 	for k, until_ in pairs(TT.ban) do
 		if t >= until_ then TT.ban[k] = nil end
 	end
+	turnAudit(t)
 end
 
 -- One row of a table from driver "from" (rules in the header of this section).
@@ -1478,6 +1550,7 @@ local function applyTurnRow(row, from, place, t, me)
 	end
 	local ban = TT.ban[from .. "|" .. key]
 	if ban and t < ban then L.st.refused = L.st.refused + 1 return end
+	if TT.caught[from] then L.st.refused = L.st.refused + 1 return end -- (my own checks marked her: no new row on her word)
 	if base().away(key, t) then L.st.refused = L.st.refused + 1 return end -- (her name bounced lately: no row on anybody's word)
 	if toldCount() >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return end
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return end
@@ -1510,9 +1583,59 @@ local function turnHeard(key, m)
 		if row.state ~= "g" and type(row.key) == "string" then said[row.key] = true end
 		applyTurnRow(row, key, row.place ~= nil and row.place or m.place, t, me)
 	end
+	if K.SELF_AUDIT and a.rows > 0 and not L.selfAudited[key] then TT.audits[key] = true end
 	if L.changed then
 		L.changed = false
 		W.DriversChanged()
+	end
+end
+
+-- The rider's own checks under turns (header of this section): one driver's rows at a time, and the rows of a driver they marked.
+function turnAudit(t)
+	for key in pairs(TT.audits) do
+		if L.selfAudited[key] then TT.audits[key] = nil end
+	end
+	if t - (TT.openAt or -1000) >= K.AUDIT_AFTER and t - TT.auditAt >= K.AUDIT_GAP then
+		-- only rows she alone has given for K.SOLE_WAIT s (an honest driver's rows are soon given by another table too, or
+		-- the driver answers herself), and only when two at least are such
+		for key in pairs(TT.audits) do
+			local function sole(_, _, meta)
+				if not meta.vouchers[key] or t - (meta.since or t) < K.SOLE_WAIT then return false end
+				for v in pairs(meta.vouchers) do if v ~= key then return false end end
+				return true
+			end
+			local n, any = 0, false
+			for rk, meta in pairs(L.told) do
+				if meta.vouchers[key] then
+					any = true
+					if sole(rk, nil, meta) then n = n + 1 end
+				end
+			end
+			if not any then
+				TT.audits[key] = nil
+			elseif n >= 2 then
+				TT.audits[key] = nil
+				if selfCheck({ key = key }, t, sole) then
+					TT.auditAt = t
+					TT.st.audits = TT.st.audits + 1
+					break
+				end
+			end
+		end
+	end
+	for key in pairs(L.selfAudited) do
+		if not TT.caught[key] and trust("marked", key) == true then
+			TT.caught[key] = true
+			TT.st.caught = TT.st.caught + 1
+			for rk, meta in pairs(L.told) do
+				if meta.vouchers[key] then
+					meta.vouchers[key] = nil
+					if meta.tellers then meta.tellers[key] = nil end
+					TT.ban[key .. "|" .. rk] = t + K.SOLE_BAN
+					if next(meta.vouchers) == nil then dropTold(rk, "rehome") end
+				end
+			end
+		end
 	end
 end
 
@@ -1730,6 +1853,32 @@ end
 -- she watches (the watch toast), each at most once per K.CLOSED_GAP. Everything else she would have asked (the rounds every
 -- 5 minutes, the login round, names passed on in a K) waits until she opens the window. A press of "Ping drivers" is never held,
 -- and the sender of a "[Wuber]" advert just seen in chat is asked once (Mod.skip).
+-- The closed window's one question goes to the favourite or watched-place driver asked longest ago (never asked: first). A
+-- pick that the round could not ask (not in its list) does not hold the next round up.
+local function closedPick(t)
+	if S.closedPickT == t then return S.closedPick end
+	local fb = base().fb
+	local prev = S.closedPick
+	S.closedMissed = (prev and S.closedPickT and (fb.qAt[prev] or -1) < S.closedPickT) and prev or nil
+	local best, bestAt
+	local seen, favs = base().seenList(), (W.db and W.db.favs) or {}
+	local function consider(key)
+		if type(key) ~= "string" or W.IsHidden(key) then return end
+		local q = fb.qAt[key] or -1
+		if best == nil or q < bestAt or (q == bestAt and key < best) then best, bestAt = key, q end
+	end
+	for key in pairs(favs) do consider(key) end
+	if W.IsWatched then
+		for key, s in pairs(seen) do
+			local d = W.drivers[key]
+			local place = (d and not d.told and d.dest) or (type(s) == "table" and s.place) or nil
+			if not favs[key] and place ~= nil and W.IsWatched(place) == true then consider(key) end
+		end
+	end
+	S.closedPickT, S.closedPick = t, best
+	return best
+end
+
 local function closedSkip(e)
 	local fits = e.fav == true
 	if not fits and W.IsWatched then
@@ -1741,10 +1890,12 @@ local function closedSkip(e)
 	if not fits then return true end
 	local q = base().fb.qAt[e.key]
 	if q ~= nil and now() - q < K.CLOSED_GAP then return true end
-	-- (2.6.5) one question in K.CLOSED_GAP in all, to one of them, while the window is closed
+	-- (2.6.5) one question in K.CLOSED_GAP in all, to one of them, while the window is closed: the one asked longest ago
 	local t = now()
 	if S.closedAt and t - S.closedAt < K.CLOSED_GAP and S.closedAt ~= t then return true end
 	if S.closedAt == t and S.closedKey ~= e.key then return true end
+	local pick = closedPick(t)
+	if pick and pick ~= e.key and S.closedMissed ~= pick then return true end
 	S.closedAt, S.closedKey = t, e.key
 	return false
 end
@@ -1753,6 +1904,17 @@ end
 -- confirmed and older-version drivers (each at most once per OLD_GAP); everybody else is the lighthouse's business. Forced
 -- rounds ("Ping drivers") and the closed window's rounds are as in section A.
 function Mod.skip(e, scope, force)
+	-- (2.6.5) with turns running and the window open, the turn is the one asker: the rounds (the window's opening round, the
+	-- minute rounds, the confirm rounds) ask only drivers of an older version, each at most once per K.OLD_GAP; the names of
+	-- my saved list and names to confirm wait for the turn (askUnknown). A rider who knows nobody (no driver heard, no saved
+	-- name to ask) has the rounds as before.
+	if not force and Mod.listsOn() and turnOn() and uiShown() and not amOpen() and (turnActive(now()) or #openCandidates(now(), true) > 0) then
+		if not oldDriver(e.key) then return true end
+		local t, at = now(), L.oldAsked[e.key]
+		if at and t - at < K.OLD_GAP then return true end
+		L.oldAsked[e.key] = t
+		return false
+	end
 	if S.openRoundAt == base().now() and scope == "full" and not force then return not (e.fav or e.seen) end
 	local own = not force or S.autoAt == base().now() -- (the silent-channel round is the client's own; "Ping drivers" is a press)
 	if Mod.on() and own and not amOpen() and not uiShown() and (scope ~= "full" or force or S.loginRound == base().now()) then
@@ -1769,24 +1931,7 @@ function Mod.skip(e, scope, force)
 		if rings and type(rings.size) == "function" and rings.size() > 0 then return not (e.fav or e.unconfirmed) end
 	end
 	if scope ~= "full" or not Mod.listsOn() then return false end
-	if turnOn() then
-		-- (2.6.5) with turns: drivers of this version and told rows are asked in turn; favourites, names to confirm and older
-		-- drivers are asked by the rounds as before; names nobody vouches for wait for a table to name them. With nobody to ask
-		-- in turn the round asks everybody, as before.
-		if not turnActive(now()) then return false end
-		local d = W.drivers[e.key]
-		if d and (d.told or updated(e.key, d)) then return true end
-		if e.fav or e.unconfirmed or L.old[e.key] then return false end
-		if d and not d.told then return false end -- (a driver of an older version: her own schedule)
-		-- a name of my saved list whose version I do not know yet (she may be an older driver no updated driver holds, whom no
-		-- table will ever name): K.UNKNOWN_PER_ROUND of them a round, each at most once in K.UNKNOWN_GAP
-		local t, q = now(), base().fb.qAt[e.key]
-		if q and t - q < K.UNKNOWN_GAP then return true end
-		if S.unknownAt ~= t then S.unknownAt, S.unknownN = t, 0 end
-		if S.unknownN >= K.UNKNOWN_PER_ROUND then return true end
-		S.unknownN = S.unknownN + 1
-		return false
-	end
+	if turnOn() and turnActive(now()) then return false end -- (turns on, window not shown: the rounds as before)
 	local h = L.home
 	if not h or h.state ~= "home" then return false end
 	if e.fav or e.unconfirmed then return false end

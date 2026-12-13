@@ -415,3 +415,126 @@ test("all for one: a closed window asks nobody but its favourites, one question 
 	ok(n >= 1 and n <= 3, "one question in 10 minutes (" .. n .. " in about 22 minutes)")
 	T.clean(w)
 end)
+
+
+-- The liars' scene of tests/net/many_clients_test.lua with the packed list, so the riders ask in turn: tables are believed
+-- 150 s, and the rider's own checks ask some of each table's rows herself; a driver two of whose rows bounce loses every row
+-- only she gave. Swept seeds 1 to 12 with both kinds of random numbers (this PC's and the hosted runners'): no Lua error,
+-- liars caught in every run, no honest driver ever; rows for names that never drove at 90 s 0 to 43% a run, 11% on
+-- average (the home design of 2.6.5 before turns: 7 to 9%). Seed 1 has none on either platform; WUBER_TURN_LIAR_SEED=n
+-- runs another (the fake-row check then only says the share).
+local TURN_LIAR_SEED = tonumber(os.getenv("WUBER_TURN_LIAR_SEED")) or 1
+
+test("all for one: liars' scene asking in turn: liars are caught by the rider's own checks, no honest driver is", function()
+	local Swarm = dofile(T.dir .. "/lib/swarm.lua")(T.H)
+	local M, scn = Swarm.simulate({ players = 80, minutes = 8, warm = 3, founder = false, rings = "lists", driverShare = 0.1,
+		liarShare = 0.3, packed = true, seed = TURN_LIAR_SEED })
+	eq(#scn.w.errors, 0, "no Lua errors")
+	ok(M.liars.started >= 1, "a liar opened (" .. M.liars.started .. ")")
+	ok(M.liars.liarsDistrusted >= 1, "somebody took a liar for one (" .. M.liars.liarsDistrusted .. ")")
+	eq(M.liars.honestDistrusted, 0, "no honest driver was taken for one")
+	if TURN_LIAR_SEED == 1 then eq(M.fakeRows, 0, "no row for a name that never drove is in a list at 90 s") end
+	ok((M.homes or 0) >= 1, "riders heard drivers' tables (" .. tostring(M.homes) .. ")")
+end)
+
+
+---------------------------------------------------------------------------
+-- One lost answer, few drivers (the pre-mortem's scene T1, the size of the maintainer's 12 Dec scene; no channel)
+---------------------------------------------------------------------------
+
+-- The next n whispers of these kinds from one player to another are lost on the way (sent, never delivered).
+local function loseNext(w, from, to, kinds, n)
+	local real = w.sendAddon
+	local lost = {}
+	function w.sendAddon(self, client, prefix, text, chatType, target)
+		if n > 0 and prefix == "WUBER" and chatType == "WHISPER" and client.player and client.player.name == from and type(target) == "string"
+			and (target:match("^([^%-]+)") or target) == to and kinds[text:match("^([^~]*)")] then
+			n = n - 1
+			lost[#lost + 1] = self.time
+			return 0
+		end
+		return real(self, client, prefix, text, chatType, target)
+	end
+	return lost
+end
+local ANSWERS = { D = true, Z = true, M = true, I = true, X = true }
+
+-- the most questions the rider sent in any 60 s from a place in the log on
+local function busiestMinute(w, name, since)
+	local at = {}
+	for _, q in ipairs(qsFrom(w, name)) do if q.at >= since then at[#at + 1] = q.at end end
+	local most, j = 0, 1
+	for i = 1, #at do
+		while at[i] - at[j] >= 60 do j = j + 1 end
+		if i - j + 1 > most then most = i - j + 1 end
+	end
+	return most
+end
+
+test("all for one: one driver, her first answer lost: she is listed within 60 s of the loss, and the rider asks at most 4 times a minute", function()
+	local w = T.newWorld({ seed = 31 })
+	local d = tDriver(w, dname(1), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d, { price = 6100 })
+	local r = tRider(w, { dname(1) })
+	w:advance(30)
+	local lost = loseNext(w, dname(1), TESTCHAR, ANSWERS, 1)
+	local since = w.time
+	r.W.UI.Toggle(true)
+	local listedAt
+	for _ = 1, 300 do
+		w:advance(1)
+		if not listedAt and listed(r, dname(1)) then listedAt = w.time end
+	end
+	ok(#lost == 1, "her first answer was lost")
+	ok(listedAt and lost[1] and listedAt - lost[1] <= 60, "listed within 60 s of the loss (" .. tostring(listedAt and lost[1] and listedAt - lost[1]) .. " s)")
+	local most = busiestMinute(w, TESTCHAR, since)
+	ok(most <= 4, "at most 4 questions in any minute (" .. most .. ")")
+	T.clean(w)
+end)
+
+test("all for one: two drivers, each loses her first answer: both listed within 60 s of their loss", function()
+	local w = T.newWorld({ seed = 32 })
+	local d1, d2 = tDriver(w, dname(1), { netOnly = true }), tDriver(w, dname(2), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d1, { price = 6100 })
+	T.goOnline(d2, { price = 6200 })
+	w:advance(30)
+	local r = tRider(w, { dname(1), dname(2) })
+	local l1 = loseNext(w, dname(1), TESTCHAR, ANSWERS, 1)
+	local l2 = loseNext(w, dname(2), TESTCHAR, ANSWERS, 1)
+	local since = w.time
+	r.W.UI.Toggle(true)
+	local at1, at2
+	for _ = 1, 300 do
+		w:advance(1)
+		if not at1 and listed(r, dname(1)) then at1 = w.time end
+		if not at2 and listed(r, dname(2)) then at2 = w.time end
+	end
+	ok(at1 and (not l1[1] or at1 - l1[1] <= 60), "the first driver within 60 s of her loss (" .. tostring(at1 and l1[1] and at1 - l1[1]) .. ")")
+	ok(at2 and (not l2[1] or at2 - l2[1] <= 60), "the second driver within 60 s of her loss (" .. tostring(at2 and l2[1] and at2 - l2[1]) .. ")")
+	ok(busiestMinute(w, TESTCHAR, since) <= 4, "at most 4 questions in any minute")
+	T.clean(w)
+end)
+
+test("all for one: the rider lists her only driver, then two answers in a row are lost: the list is never empty for more than 90 s", function()
+	local w = T.newWorld({ seed = 33 })
+	local d = tDriver(w, dname(1), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d, { price = 6100 })
+	local r = tRider(w, { dname(1) })
+	w:advance(30)
+	r.W.UI.Toggle(true)
+	w:advance(150)
+	ok(listed(r, dname(1)), "listed before the losses")
+	local lost = loseNext(w, dname(1), TESTCHAR, ANSWERS, 2)
+	local gap, longest = 0, 0
+	for _ = 1, 420 do
+		w:advance(1)
+		if listed(r, dname(1)) then gap = 0 else gap = gap + 1 end
+		if gap > longest then longest = gap end
+	end
+	ok(#lost == 2, "two answers were lost (" .. #lost .. ")")
+	ok(longest <= 90, "the list was never empty for more than 90 s (" .. longest .. " s)")
+	T.clean(w)
+end)

@@ -288,7 +288,7 @@ test("rings upkeep: the check is one plain Q about every 60 s to ONE member, tak
 	local qs = {}
 	for _, m in ipairs(sent(w, "Q", ANITA)) do if m.at >= t0 then qs[#qs + 1] = m end end
 	ok(#qs >= 4 and #qs <= 8, "about one Q every 60 s over 360 s (" .. #qs .. ")")
-	local Q = a.W.Encode("Q", a.W.Mod("Net.Beacons").chanFlag())
+	local Q = a.W.Encode("Q", unpack(a.W.Mod("Net.Beacons").qArgs())) -- (2.6.5: every question says the version in field 7)
 	local lastAt, prev = {}, nil
 	for i, m in ipairs(qs) do
 		eq(m.text, Q, "Q " .. i .. " is the ordinary whispered Q")

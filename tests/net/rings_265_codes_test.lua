@@ -801,7 +801,7 @@ local function qsFrom(w, r)
 	local out = {}
 	for _, m in ipairs(T.msgs(w, "Q", r.player.name, "WHISPER")) do
 		local _, _, f = r.W.Decode(m.text)
-		out[#out + 1] = { to = m.target, at = m.at, fields = f, ask = f and f[5] or nil, text = m.text }
+		out[#out + 1] = { to = m.target, at = m.at, fields = f, ask = f and f[5] ~= "" and f[5] or nil, text = m.text }
 	end
 	return out
 end
@@ -1078,6 +1078,7 @@ test("rings codes rider: a rider who reloads starts with no table and reads no c
 	-- she reloads
 	local r2 = w:reload(r)
 	r2.W.VERSION = NEW -- (the harness reloads at the version of the tree: she is still a 2.6.5 client)
+	r2.W.Mod("Net.RingList").K.TURN_ON = false -- (the reload loads the switches as shipped: this scene is the home's code list)
 	w:splitChannel(r2, "lonely")
 	w:advance(2)
 	r2.W.Mod("Net.RingRider").want(SPOT)

@@ -680,11 +680,12 @@ test("rings list check: with lists on the ring check asks with fields 4-6 (place
 	eq(#q1.q.list, 2, "field 6: the codes of the two rows I hold")
 	local RL = c1.W.Mod("Net.RingList")
 	ok(q1.q.codes[RL.code(c1.W.Key(dname(1)), "open", 6100, SPOT)] and q1.q.codes[RL.code(c1.W.Key(dname(2)), "open", 6200, SPOT)], "the right codes")
-	eq(#q1.f, 6, "six fields: chan, emblem, vig, place, ask, codes")
+	eq(#q1.f, 7, "seven fields: chan, emblem, vig, place, ask, codes, and (2.6.5) the version")
+	eq(q1.f[7], c1.W.VERSION, "field 7 is the version")
 	T.clean(w1)
 	local w2, c2, q2 = checkFrom(R.on)
 	ok(q2, "first switch only: a check went")
-	eq(q2.q, nil, "it is today's question") ok(#q2.f <= 3, "no field 4-6 (" .. #q2.f .. " fields)")
+	eq(q2.q, nil, "it is today's question") ok((q2.f[4] or "") == "" and (q2.f[5] or "") == "" and (q2.f[6] or "") == "", "no field 4-6 (2.6.5: field 7 says the version)")
 	T.clean(w2)
 end)
 
@@ -779,7 +780,7 @@ test("rings list pull: a pulled row is provisional (mark 0 in my lists, not in m
 	end
 	local q = qsToZed()[1]
 	ok(q, "asked after 45 s") ok(q.at - pulledAt >= 45, "at " .. tostring(q and q.at - pulledAt) .. " s")
-	eq(q.q, nil, "a plain Q") ok(#q.f <= 3, "with today's fields only")
+	eq(q.q, nil, "a plain Q") ok((q.f[4] or "") == "" and (q.f[5] or "") == "" and (q.f[6] or "") == "", "with today's fields only (2.6.5: and the version in field 7)")
 	eq(#RL.provisional(), 1, "still provisional until she answers")
 	-- she answers: first-hand, a ring member, no longer provisional
 	w:inject("Zed Peer", dText(c, 6500), "WHISPER", c)
@@ -872,7 +873,7 @@ test("rings list switches: with only the first switch no M is sent or taken and 
 	w:inject(dname(1), mText(lighthouse(T.newWorld({ seed = 1 }), T.ANA, R.onLists), "d", SPOT, { mrow("Zed Peer") }), "WHISPER", c)
 	w:advance(90)
 	eq(#w:messages("M", c.player.name, "WHISPER"), 0, "no M sent")
-	for _, q in ipairs(qsFrom(w, c)) do ok(#q.f <= 3, "a Q with at most three fields") end
+	for _, q in ipairs(qsFrom(w, c)) do ok((q.f[4] or "") == "" and (q.f[5] or "") == "" and (q.f[6] or "") == "", "a Q with no field 4-6 (2.6.5: the version is field 7)") end
 	eq(c.W.Mod("Net.RingList").subscribers(), 0, "no subscriber")
 	eq(c.W.Mod("Net.RingList").stats().malformed, 0, "an M is an unknown kind: nothing counted")
 	T.clean(w)

@@ -98,6 +98,7 @@ These limits live in the constants tables of the two ring files (their `K`), so 
 - A table question with no answer after 12 s, or one that bounced, is followed by one question to another driver (`K.FAILOVER`), at most one such in 12 s.
 - Every question says the sender's version in field 7; fields 4 to 6 of a plain question stay empty. A table question may carry one name (field 9): the asked driver asks that name at most once in 5 minutes (RingList `K.HINT_SAME`) and asks at most one such name in 20 s (`K.HINT_GAP`), through the outbox budget, never a name that bounced lately or was asked in the last 45 s.
 - A driver answers a table question at once with one packed list of at most 12 drivers (RingList `K.TABLE_ROWS`), at most once per asker in 10 s (`K.LIST_GAP`), and keeps no record of the asker: nothing is pushed to her later. An open driver sends no names (K) to an asker whose question says a version; a player who is not driving still does, and askers that say no version get names as before.
+- Each driver whose table gave the rider rows has up to 4 of them checked by the rider's own plain question (RingRider `K.SELF_CHECKS`), once a session, never in a look's first 10 s (`K.AUDIT_AFTER`), one driver's checks begun per 4 s (`K.AUDIT_GAP`), the questions themselves at most one per 4 s (Net.RingTrust `K.VERIFY_GAP`).
 - A closed window asks nobody but its favourites and drivers last seen at a watched place: one question in 10 minutes in all (RingRider `K.CLOSED_GAP`).
 
 ## The channel and public chat
