@@ -899,10 +899,11 @@ local lastClear, clearLater -- when this character last cleared a password, and 
 -- refused = true: our join was refused for a password. Locked means the failed-join line is the password one. Says it at once if the 10-channels line was already printed.
 function Mod.channelPassword(refused, name)
 	local chan = W.Mod("Net.Channels")
-	if refused and W.CHANNEL_CYCLE_ON and chan.sign then -- (the walk: a password on a name of ours is a lock, B8 v2)
+	if refused and W.CHANNEL_CYCLE_ON and chan.passwordAsked then -- (the walk: a password on a name of ours is a lock and
+		-- the game's password dialog for it is closed, B8 v4)
 		local n = str(name)
 		n = n and n:gsub("^%d+%.%s*", "") or ""
-		chan.sign(n ~= "" and n or W.CHANNEL, "password")
+		chan.passwordAsked(n ~= "" and n or W.CHANNEL)
 		return
 	end
 	if not refused then
