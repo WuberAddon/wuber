@@ -2290,6 +2290,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/network_words_265_test", -- 2.6.5: the cannot-send lines, their words on Home and their translations
 	"net/slot_words_265_test", -- 2.6.5: free chat channel slots, the one-time tip and its row
 	"net/gemini_channels_265_test", -- 2.6.5: the channel items of the code review, each proven by a test that failed first
+	"net/chatgpt_net_265_test", -- 2.6.5: ChatGPT's network review, the channel items 7, 8 and 11
 	"net/bounce_265_test", -- 2.6.5: a bounced name is left alone (longer each time); a whisper-heard driver is asked once before her row lapses
 	"net/bounce_source_test", -- names that are offline when they are passed on: aged names of a K, a founder's directory, a bounced driver in no K
 	"net/real_load_test", -- the real-load scene: a 2.6.4 driver among the clients of a real evening gives the recorded figures within a fifth
@@ -2298,6 +2299,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/lists_ignored_265_test", -- 2.6.5: a known driver named in a whispered list is asked at once; a finished ride does not silence the driver
 	"net/rest_265_test", -- 2.6.5: the booked silences, cold start, the outbox points, place codes
 	"net/all_for_one_265_test", -- 2.6.5: ask one driver in turn and hear all; the version in every question; one name upward
+	"net/gemini_rings_265_test", -- 2.6.5: Gemini's review, items 2, 3, 6, 10a and 12, each proven first
 	"net/rings_265_packed_test", "net/rings_265_codes_test", "net/reorder_265_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
 	"round8_e",

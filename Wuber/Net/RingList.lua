@@ -875,8 +875,9 @@ end
 local function malformed(key)
 	S.stats.malformed = S.stats.malformed + 1
 	local g = W.Mod("Net.RingGuard")
-	if g and type(g.malformed) == "function" then g.malformed(key, "M") end
-	trustCall("malformed", key)
+	if g and type(g.malformed) == "function" then g.malformed(key, "M") end -- (the guard's own business: that one sender)
+	local a, rr = S.asked[key], W.Mod("Net.RingRider") -- (troll-proof: only an answer to my own question can pause my lists)
+	if (a and a.what == "d" and now() - a.at <= K.ASKED_KEEP) or (rr and type(rr.expects) == "function" and rr.expects(key)) then trustCall("malformed", key) end
 end
 
 -- Stages one whisper through the budget (key gets a suffix so a list never replaces the ring upkeep's own message to the
@@ -1701,8 +1702,8 @@ function Mod.heard(addr, name, key, fields, chan)
 				S.stats.ignored = S.stats.ignored + 1
 				return
 			end
+			pull(key, m, t) -- (before the question is spent: a bad row in it is judged as an answer)
 			S.asked[key] = nil
-			pull(key, m, t)
 		else
 			-- f, c and s are for riders: the rider side takes them (when it is there and asked for them)
 			m.form = "M" -- (2.6.5: the form it came in; a table question answered with an M came from a 2.6.4 driver)
@@ -1738,10 +1739,8 @@ function Mod.heardZ(addr, name, key, fields, chan)
 	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
 end
 
--- The handler of the kind I, the code list (2.6.5; Net.Inbox, whisper only). The rider side says whether codes may be read
--- from this message (its token is hers and its number the next: Net.RingRider.syncTab gives her table for this sender);
--- the message is then read into the table an M gives and handed on like an M. Codes that could not be read, or a row that
--- could not, end her token (Net.RingRider.syncNote); only a row that cannot be read at all counts as malformed.
+-- The handler of the kind I, the code list (2.6.5; Net.Inbox, whisper only): read with her table (Net.RingRider.syncTab) and handed on
+-- like an M. Codes or a row that could not be read end her token (syncNote); only a row that cannot be read at all is malformed.
 function Mod.heardI(addr, name, key, fields, chan)
 	if not Mod.on() or K.CODES_ON ~= true or K.PACKED_ON ~= true or chan ~= "WHISPER" then return end
 	local rr, tok, tab
