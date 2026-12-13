@@ -109,7 +109,9 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			heardPing(viaComm)
 		else
 			if f[1] == "1" then fb.peerOnChanAt = now() end -- they hear others on the channel
-			heardWhisperPing(addr, key)
+			local turnF -- (2.6.5: a table question is owed my table, with my D only when she lacks it: Net.Beacons turnAnswer)
+			if W.RINGS_ON and W.Mod("Net.RingList").turnQ(f) then turnF = f end -- rings
+			heardWhisperPing(addr, key, nil, turnF)
 			if W.RINGS_ON then W.Mod("Net.RingList").asked(addr, name, key, f) end -- rings
 		end
 	elseif kind == "K" then

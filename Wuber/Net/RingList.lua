@@ -201,6 +201,7 @@ function Mod.ensure()
 		W.NetKind("M", {}, function(...) return Mod.heard(...) end)
 		W.NetKind("Z", {}, function(...) return Mod.heardZ(...) end) -- 2.6.5: the packed list (an older Wuber drops the kind)
 		W.NetKind("I", {}, function(...) return Mod.heardI(...) end) -- 2.6.5: the code list (the same)
+		W.Mod("Net.Beacons").turnTable = Mod.turnTable -- 2.6.5: the answer to a table question goes with the plain answers
 	end
 	return true
 end
@@ -456,7 +457,9 @@ end
 -- characters 0-9A-Za-z); only after a version, only on "l".
 -- hint (2.6.5, optional): field 9 of a list question that carries a version, one open driver's name (the asker heard her
 -- herself, and the asked driver's last table lacked her); field 8 is then empty when there is no sync.
-function Mod.qFields(place, ask, codes, ver, sync, hint)
+-- held (2.6.5, optional): field 10 "1" of such a question: the asker holds the asked driver's own row (her D), so her table
+-- may come without it (Net.Beacons turnAnswer); fields 8 and 9 are then empty when unused.
+function Mod.qFields(place, ask, codes, ver, sync, hint, held)
 	if not (ask == "l" or ask == "s" or ask == "d") then return nil end
 	local out = { cleanPlace(place), ask, codesText(codes) }
 	if ask ~= "d" and type(ver) == "string" then
@@ -469,6 +472,7 @@ function Mod.qFields(place, ask, codes, ver, sync, hint)
 		out[5] = out[5] or ""
 		out[6] = h
 	end
+	if out[4] and ask == "l" and held then out[5], out[6], out[7] = out[5] or "", out[6] or "", "1" end
 	return out
 end
 
@@ -1468,31 +1472,47 @@ local function tableRows(p, except, t)
 	return rows
 end
 
--- A table question: my table at once, as one packed list (two M for an asker who reads no packed list), or an empty list when
--- I hold nobody, so she knows I answered. No subscription and nothing pushed later: she asks another driver next time. One
--- answer per asker in K.LIST_GAP; nothing while she is on a ride with me.
-local function tableAnswer(addr, key, q, t)
-	if onRideWithMe(key) then return end
+-- Hook (Net.Inbox, a whispered Q): true when it is a table question I answer (Net.Beacons then owes her turnTable).
+function Mod.turnQ(fields)
+	if not Mod.ensure() or K.TURN_ON ~= true then return false end
+	local q = Mod.parseQ(fields)
+	return q ~= nil and q.turn == true
+end
+
+-- A table question (Net.Beacons turnAnswer calls this when her answer's turn comes, on the footing of a plain answer): my
+-- table as one packed list (two M for an asker who reads no packed list), my own row first (from my beacon b: her row of me
+-- is refreshed by it, never built from it), even when I hold nobody else, so she knows I answered. Returns the messages
+-- ({ kind, fields... }) and how many rows of other drivers they hold; nil when no table is owed (she is on a ride with me, or
+-- I answered her in the last K.LIST_GAP s). No subscription and nothing pushed later: she asks another driver next time.
+function Mod.turnTable(key, fields, b, t)
+	if not Mod.ensure() then return nil end
+	local q = Mod.parseQ(fields)
+	if not (q and q.turn) or onRideWithMe(key) then return nil end
 	local gapAt = S.gap[key]
-	if gapAt and t - gapAt < K.LIST_GAP then return end
+	if gapAt and t - gapAt < K.LIST_GAP then return nil end
 	S.gap[key] = t
 	dropSub(key) -- (a subscription she held from an older question of hers is over: tables replace it)
 	S.stats.tables = S.stats.tables + 1
 	local rows = tableRows(q.place, key, t)
-	local packed = q.packed == true and K.PACKED_ON == true
-	if #rows > 0 then
-		offerRows("answer", key, addr, "f", rows, packed and 1 or 2, { packed = packed, place = q.place })
-		return
+	local others = #rows
+	local me = W.CleanName(W.UnitName("player"))
+	if type(b) == "table" and me and (q.place == "" or same(b.dest, q.place)) then
+		table.insert(rows, 1, { name = me, key = myKey(), state = b.state, price = b.price, place = b.dest, age = 0, mark = 1 })
+		if #rows > K.TABLE_ROWS then table.remove(rows) others = others - 1 end
 	end
-	stage("answer", key, ":m", addr, packed and "Z" or "M", function()
-		if not Mod.on() or not openDriver() then return nil end
+	local packed = q.packed == true and K.PACKED_ON == true
+	local out = {}
+	for _ = 1, packed and 1 or 2 do
+		local fields2, _, used = (packed and Mod.buildZ or Mod.buildM)("f", rows, nil, q.place)
+		if not fields2 then break end
+		out[#out + 1] = { packed and "Z" or "M", unpack(fields2, 1, table.maxn(fields2)) }
 		S.stats.f = S.stats.f + 1
-		if packed then
-			S.stats.z = S.stats.z + 1
-			return (Mod.buildZ("f", {}, nil, q.place))
-		end
-		return (Mod.buildM("f", {}, nil, q.place))
-	end)
+		if packed then S.stats.z = S.stats.z + 1 end
+		for _ = 1, used do table.remove(rows, 1) end
+		if #rows == 0 or used == 0 then break end
+	end
+	if #out == 0 then return nil end
+	return out, others
 end
 
 -- The one name a table question carried: an open driver the rider heard herself that my last table to her lacked. A name I
@@ -1534,8 +1554,7 @@ function Mod.asked(addr, name, key, fields)
 		local t = now()
 		-- (a rider turned away and a driver's check are not riders for the plain pushes of my D: today's handler has just enrolled her)
 		if q.ask == "l" and q.turn then
-			-- (2.6.5) she asks in turn: my table, and the one name she may have told me
-			tableAnswer(addr, key, q, t)
+			-- (2.6.5) she asks in turn: my table goes with the plain answers (Net.Beacons turnAnswer); here the one name she told me
 			if q.hint then hintAsk(q.hint, t) end
 		elseif q.ask == "l" then
 			if lighthouse(addr, name, key, q, t) == "turned away" then B().fb.riders[key] = nil end

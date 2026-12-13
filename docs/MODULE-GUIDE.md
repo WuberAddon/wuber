@@ -238,3 +238,39 @@ The Wuber Eats screens. Only the Ride home card draws anything so far. Covered b
 ## `Wuber/Media/`
 
 Packaged font and effect assets (`Wuber/Media/fonts/`, `Wuber/Media/fx/`), with no Lua code. Covered indirectly by `tests/harness.lua`, which fails `T.clean(w)` if any referenced texture or font is missing on disk. Easy to get wrong: adding or renaming a media file requires a full game restart, and every path referenced by `Wuber/Theme/Tokens.lua` must exist on disk.
+
+## Net.RingRider: how it reaches the addon
+
+Moved here from the header of Wuber/Net/RingRider.lua (the module was at its 2,000-line cap). Section C's rules are in docs/POLITE-SENDING.md, "Asking in turn".
+
+```text
+How it reaches the addon: two hook lines in W.WhisperRound (Net/Discovery.lua).
+  1. right after the round's time is recorded:  Mod.hold(scope, force, t)  -> true means "this round must wait"
+     (the function then returns 0). It also defers the first round after the window opens by 0.1 to 1.0 s, and it
+     starts the bookkeeping that judges the round 8 s after its last question.
+  2. right after the local tier function is defined:  tier = Mod.tier(tier, t)  -> the order of who is asked first.
+A round FAILS when none of the drivers it asked answered with their own D within K.Q_TIMEOUT of its last question and
+no driver is listed. After K.FAILS failed rounds in a row the next rounds wait 30, 60, then 120 s (each moved by a
+random fifth) counted from the start of the last failed round; one answer from any driver (or a listed driver heard
+later) resets it. A forced round ("Ping drivers", the silent-channel round) is never held back or delayed, and
+neither is a "confirm" round (names a peer passed on in a K).
+
+Section B, the hooks it adds (one line each, all "-- rings"):
+  3. Net.Discovery, first line of the round's consider step:  Mod.skip(e, scope, force, list)  -> true: this driver is not asked
+     by the open-window round, because the rider has one lighthouse (favourites, names to confirm and older-version drivers
+     are still asked).
+  4. Net.Beacons tickBeacon:  Mod.tick()  -> the one-second clock of section B.
+  5. Net.Beacons driverTTL:  Mod.ttl(d)  -> a told row does not expire by today's time-to-live (this module drops it).
+  6. Net.Beacons heardBeacon, after the old row is found:  Mod.firstHand(old)  -> a driver's own D makes her row first-hand.
+The wanted place: Mod.want(place) sets it (tests and the many-clients harness). In real play it is read, once a second
+  and only while the window is open, from the place filter of the rider list (the state table of UI.Kit, never written):
+  the place the rider typed. The simple "Where to?" screen asks for every place (""): its tiles show several places at
+  once. No place, no lists: the rounds run as in section A.
+"Where to?" offers first-hand drivers only (a told row cannot be booked): while it shows a tile with no driver, or no open
+  driver at all, and the home has told her of open drivers, one or two of them get a plain Q (whereAsk); her own D makes
+  her row first-hand. A told driver who does not answer stays hearsay.
+The wire: Q with fields 4-6 (Net.RingList.qFields) through the outbox budget, M f / c / s read through Mod.heardM, which
+  Net.RingList calls (it has already cleaned them). 2.6.5: a list or second-opinion question may carry field 7, my version
+  (Net.RingList.verFor), and the answer may then be the packed list (kind Z), read into the same table. An M is taken only
+  from the driver this module asked (L.asked) and, for c, only while her subscription runs (150 s after the last renewal).
+```

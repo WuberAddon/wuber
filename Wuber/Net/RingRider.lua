@@ -21,36 +21,7 @@
 -- Standalone: no
 -- Test: tests/net/rings_rider_test.lua
 -- From: new in Wuber 2.6.4
---
--- How it reaches the addon: two hook lines in W.WhisperRound (Net/Discovery.lua).
---   1. right after the round's time is recorded:  Mod.hold(scope, force, t)  -> true means "this round must wait"
---      (the function then returns 0). It also defers the first round after the window opens by 0.1 to 1.0 s, and it
---      starts the bookkeeping that judges the round 8 s after its last question.
---   2. right after the local tier function is defined:  tier = Mod.tier(tier, t)  -> the order of who is asked first.
--- A round FAILS when none of the drivers it asked answered with their own D within K.Q_TIMEOUT of its last question and
--- no driver is listed. After K.FAILS failed rounds in a row the next rounds wait 30, 60, then 120 s (each moved by a
--- random fifth) counted from the start of the last failed round; one answer from any driver (or a listed driver heard
--- later) resets it. A forced round ("Ping drivers", the silent-channel round) is never held back or delayed, and
--- neither is a "confirm" round (names a peer passed on in a K).
---
--- Section B, the hooks it adds (one line each, all "-- rings"):
---   3. Net.Discovery, first line of the round's consider step:  Mod.skip(e, scope, force, list)  -> true: this driver is not asked
---      by the open-window round, because the rider has one lighthouse (favourites, names to confirm and older-version drivers
---      are still asked).
---   4. Net.Beacons tickBeacon:  Mod.tick()  -> the one-second clock of section B.
---   5. Net.Beacons driverTTL:  Mod.ttl(d)  -> a told row does not expire by today's time-to-live (this module drops it).
---   6. Net.Beacons heardBeacon, after the old row is found:  Mod.firstHand(old)  -> a driver's own D makes her row first-hand.
--- The wanted place: Mod.want(place) sets it (tests and the many-clients harness). In real play it is read, once a second
---   and only while the window is open, from the place filter of the rider list (the state table of UI.Kit, never written):
---   the place the rider typed. The simple "Where to?" screen asks for every place (""): its tiles show several places at
---   once. No place, no lists: the rounds run as in section A.
--- "Where to?" offers first-hand drivers only (a told row cannot be booked): while it shows a tile with no driver, or no open
---   driver at all, and the home has told her of open drivers, one or two of them get a plain Q (whereAsk); her own D makes
---   her row first-hand. A told driver who does not answer stays hearsay.
--- The wire: Q with fields 4-6 (Net.RingList.qFields) through the outbox budget, M f / c / s read through Mod.heardM, which
---   Net.RingList calls (it has already cleaned them). 2.6.5: a list or second-opinion question may carry field 7, my version
---   (Net.RingList.verFor), and the answer may then be the packed list (kind Z), read into the same table. An M is taken only
---   from the driver this module asked (L.asked) and, for c, only while her subscription runs (150 s after the last renewal).
+-- How it reaches the addon (its hooks, the wanted place, "Where to?", the wire): docs/MODULE-GUIDE.md, "Net.RingRider".
 
 local _, W = ...
 local Mod = W.Module("Net.RingRider", { "Core.Base" })
@@ -113,6 +84,8 @@ local K = {
 	OPEN_THIRD = 5,                -- ... and a third this long after, when neither has answered
 	OPEN_SKIP = 45,                -- the opening never asks a driver asked this recently (drivers answer one question per rider in 45 s)
 	FAILOVER = 12,                 -- a table question with no answer this long after it left (or one that bounced): another driver at once
+	D_ALONE = 3,                   -- a D with no table this long after it stands for the table (a driver sends her D alone when it is all she has)
+	SAME_GAP = 60,                 -- a turn goes to the driver it asked last only this long after that question (a lone driver: once a minute)
 	TURN_KEEP = 60,                -- a table is read this long after the question it answers
 	ROW_LIFE = 150,                -- a table row lives this long after the last table that carried it, unless the driver speaks herself
 	SOLE_BAN = 600,                -- a row only one driver told, whose owner never answered herself within ROW_LIFE: not taken from that teller again this long
@@ -877,7 +850,8 @@ local function ask(e, what, place, codes, rec, turn)
 	-- (2.6.5: field 8 after it on a list question, my token and the last code list of hers I read, asks for the code list)
 	local codec = listCodec()
 	local ver = type(codec.verFor) == "function" and codec.verFor(e.key) or nil
-	local extra = codec.qFields(place, what, codes, ver, not turn and what == "l" and ver and Mod.syncField(e.key) or nil, turn and turn.hint or nil)
+	local extra = codec.qFields(place, what, codes, ver, not turn and what == "l" and ver and Mod.syncField(e.key) or nil, turn and turn.hint or nil,
+		turn and turn.held)
 	if not extra then return false end
 	local function args()
 		if not active() then return nil end
@@ -1208,27 +1182,8 @@ end
 -- Section C (2.6.5): ask in turn. All for one, and one for all: a rider with the window open asks ONE open driver for her
 -- table every K.POLL seconds, a different one each time, and hears every open driver from it.
 ---------------------------------------------------------------------------
--- The design (the driver's side is Net.RingList: tableAnswer, hintAsk):
---   * Who: a rider whose questions say her version (Net.RingList.verFor) while K.TURN_ON is on; the driver answers a list
---     question with her table (first-hand drivers and those who closed lately, packed, at once, nothing pushed later).
---   * Opening: the two freshest drivers she knows at once (never one asked in the last K.OPEN_SKIP s), a third K.OPEN_THIRD s
---     later when neither answered. No burst to every known driver (Mod.hold: one ordinary round, which asks the names the
---     turns do not cover, Mod.skip). A rider who knows nobody: the first-driver round of Net.Discovery, as before.
---   * Turn: every K.POLL s one table question to one open driver of this version, at random, not the last one, none asked in
---     the last K.OPEN_SKIP s while another is left; after a told row the next goes to a driver heard first-hand. No answer
---     after K.FAILOVER s, or a bounce: another driver at once (one per K.FAILOVER s and per turn). Every K.UNKNOWN_EVERY-th
---     turn, and a turn with nobody to ask, goes to one name no table covers (askUnknown).
---   * One name upward (field 9): one driver she heard herself in the last K.HINT_FRESH s that the asked driver's table lacked.
---   * Rows: at most K.TABLE_ROWS a table; shown, never booked; K.ROW_LIFE s after the last table that carried it; a newer word
---     replaces an older one. A row only one teller gave whose owner is silent after K.ROW_LIFE s goes, banned from that teller
---     K.SOLE_BAN s. "Gone" removes only a second-hand row. A told row whose whisper bounced is a strike against its first-hand
---     tellers (Net.RingTrust.checked).
---   * Old drivers (older D, or a 2.6.4 kind-M answer) are asked by the rounds on their own schedule and never drive a turn.
---     Names from a K are asked at once; while an older driver is about the rounds also ask names of unknown version.
---   * No home and no second opinion under turns (the driver side still serves 2.6.4). The rider's own checks stay
---     (K.SELF_AUDIT): without them a liar's table filled about half of a list for 150 s. Up to K.SELF_CHECKS rows of a teller
---     with two or more sole rows held K.SOLE_WAIT s, once a session, not in a look's first K.AUDIT_AFTER s, one teller per
---     K.AUDIT_GAP; a marked teller loses her sole rows and gives no new ones for K.SOLE_BAN s.
+-- The rules, in sentences with their constants: docs/POLITE-SENDING.md "Asking in turn" (the driver's side is Net.RingList
+-- turnTable and hintAsk, sent by Net.Beacons turnAnswer). Old drivers are asked by the rounds on their own schedule.
 TT = {
 	on = false,       -- the window was open at the last step
 	asked = {},       -- key -> { at, rec, told, tellers, why, done, got, alive, rows }: my table questions
@@ -1341,10 +1296,22 @@ local function pollPool(t, except, recentToo)
 end
 
 -- The next driver of a turn (nil: nobody to ask).
+-- Second value: when the turn may ask again, when the only one left is the driver asked last under K.SAME_GAP s ago.
 local function pickNext(t, except)
 	local first, told = pollPool(t, except, false)
 	if #first + #told == 0 then first, told = pollPool(t, except, true) end
-	if #first + #told == 0 and except then first, told = pollPool(t, nil, true) end
+	local la = except and TT.asked[except]
+	local same = la and la.alive and t - la.at < K.SAME_GAP -- (an unanswered one is asked again at the next turn)
+	if #first + #told == 0 and except and not same then first, told = pollPool(t, nil, true) end
+	if #told > 0 and not TT.lastTold then
+		-- a told row is asked herself before her K.ROW_LIFE runs out: the oldest held a third of it (her own word, or her row goes)
+		local best, bestAt
+		for _, e in ipairs(told) do
+			local at = L.told[e.key].since or t
+			if t - at >= K.ROW_LIFE / 3 and (not best or at < bestAt) then best, bestAt = e, at end
+		end
+		if best then return best end
+	end
 	local pool
 	if #told == 0 or (TT.lastTold and #first > 0) then pool = first
 	elseif #first == 0 then pool = told
@@ -1358,8 +1325,9 @@ local function pickNext(t, except)
 		-- K.OPEN_SKIP s, so the one driver of a quiet realm is not left unasked after one lost answer
 		local again = openCandidates(t, false)
 		for _, e in ipairs(again) do
-			if e.key ~= except or #again == 1 then return e end
+			if e.key ~= except or (#again == 1 and not same) then return e end
 		end
+		if same and (#again > 0 or W.drivers[except]) then return nil, la.at + K.SAME_GAP end
 		return nil
 	end
 	return pool[math.random(1, #pool)]
@@ -1385,7 +1353,7 @@ local function askTurn(e, t, why)
 	local d = W.drivers[e.key]
 	local isTold = type(d) == "table" and d.told == true
 	local rec = {}
-	if not ask(e, "l", "", {}, rec, { hint = pickHint(e.key, t) }) then return false end
+	if not ask(e, "l", "", {}, rec, { hint = pickHint(e.key, t), held = type(d) == "table" and not d.told and d.heard ~= nil }) then return false end
 	local tellers
 	if isTold and L.told[e.key] then
 		tellers = {}
@@ -1458,6 +1426,10 @@ local function openBurst(t)
 		for j = i, #list do TT.rest[#TT.rest + 1] = list[j] end
 	end
 	TT.nextAt = t + spread(K.POLL, K.POLL_SPREAD)
+	if n == 0 and #openCandidates(t, true) > 0 then
+		-- every one was asked in the last K.OPEN_SKIP s (she looks again right after a ride): the first turn after half a poll
+		TT.nextAt, TT.last = t + K.POLL / 2, nil
+	end
 end
 
 local function failover(t, failed)
@@ -1478,7 +1450,8 @@ local function turnStep(t)
 		if not a.done then
 			local sent = a.rec.sentAt
 			local off = fb.offlineUntil[key]
-			if a.got or (sent and (fb.answeredAt[key] or -1) >= sent) then
+			local dAt = fb.answeredAt[key] or -1
+			if a.got or (sent and dAt >= sent and t - dAt >= K.D_ALONE) then -- (a D with her table close behind waits for it)
 				a.done, a.alive = true, true
 			elseif sent and off and off > t then
 				-- her whisper bounced: a told row was a driver who is not there; each who gave her as heard first-hand gets a strike
@@ -1516,14 +1489,15 @@ local function turnStep(t)
 		-- every K.UNKNOWN_EVERY-th turn asks a name of unknown version instead (and any turn with nobody else to ask)
 		TT.turns = TT.turns + 1
 		local sent = TT.turns % K.UNKNOWN_EVERY == 0 and askUnknown(t)
+		local e, waitTo
 		if not sent then
-			local e = pickNext(t, TT.last)
-			sent = (e and askTurn(e, t, "poll")) or askUnknown(t)
+			e, waitTo = pickNext(t, TT.last)
+			sent = (e and askTurn(e, t, "poll")) or (not waitTo and askUnknown(t))
 		end
 		if sent then
 			TT.pollAt = t
 			TT.nextAt = t + spread(K.POLL, K.POLL_SPREAD)
-		else TT.nextAt = t + 5 end
+		else TT.nextAt = waitTo or t + 5 end
 	end
 	for k, until_ in pairs(TT.ban) do
 		if t >= until_ then TT.ban[k] = nil end
@@ -1534,8 +1508,17 @@ end
 -- One row of a table from driver "from" (rules in the header of this section).
 local function applyTurnRow(row, from, place, t, me)
 	local key = row.key
-	if type(key) ~= "string" or key == me or key == from or W.IsHidden(key) then return end
+	if type(key) ~= "string" or key == me or W.IsHidden(key) then return end
 	local d = W.drivers[key]
+	if key == from then
+		-- her own row (2.6.5): it refreshes the row I hold of her first-hand (her word, as a D would), never builds one
+		local st = STATE[row.state]
+		if d and not d.told and st and st ~= "paused" then
+			d.state, d.price, d.heard, d.whisperAt = st, row.price, math.max(d.heard or 0, t - row.age), t
+			L.changed = true
+		end
+		return
+	end
 	if row.state == "g" then
 		if d and d.told then
 			local meta = L.told[key]

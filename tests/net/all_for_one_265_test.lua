@@ -221,7 +221,7 @@ test("all for one: drivers of 2.6.3 and 2.6.4 are asked the old way (plain quest
 		eq(count[who].l, 0, who .. ": no table question once her version is known")
 		ok(count[who].plain >= 2, who .. ": asked by the rounds (" .. count[who].plain .. ")")
 	end
-	ok(count[dname(1)].l >= 9, "the updated driver is asked in turn (" .. count[dname(1)].l .. ")")
+	ok(count[dname(1)].l >= 6, "the updated driver is asked in turn, the only one: about once a minute (" .. count[dname(1)].l .. ")")
 	ok(listed(r, "Old Timer") and listed(r, "Mid Timer") and listed(r, dname(1)), "all three are listed")
 	T.clean(w)
 end)
@@ -581,5 +581,166 @@ test("all for one: a driver only one other driver hears is listed from that tabl
 	ok(firstAt ~= nil, "she is listed (from the first driver's table) (" .. tostring(firstAt) .. " s)")
 	ok(longest <= 30, "once listed, never gone for more than 30 s while open (" .. longest .. " s)")
 	ok(ownAt and firstAt and ownAt - firstAt <= 150, "the rider holds her on her own word within 150 s of listing her (" .. tostring(ownAt and firstAt and ownAt - firstAt) .. " s)")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- One answer per table question, on the footing of a plain answer (fix round after checkpoint A+B)
+---------------------------------------------------------------------------
+
+-- The whispers from a driver to one asker since a place in the log, by kind.
+local function kindsTo(w, from, target, since)
+	local out = { D = 0, Z = 0, M = 0, X = 0, all = 0 }
+	for i = (since or 0) + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == from and e.prefix == "WUBER" and e.chatType == "WHISPER" and e.result == 0 and e.target == target then
+			local k = e.text:match("^(%u)")
+			if k then out[k] = (out[k] or 0) + 1 end
+			out.all = out.all + 1
+		end
+	end
+	return out
+end
+
+test("all for one: a table question gets ONE whisper when the asker holds my row; a first one gets my row and the table; with nobody else to tell, my row alone and then the table alone", function()
+	local w = T.newWorld({ seed = 31 })
+	local d1 = tDriver(w, dname(1), { netOnly = true })
+	local d2 = tDriver(w, dname(2), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d1) T.goOnline(d2)
+	w:advance(30)
+	local ver, me = d1.W.VERSION, dname(1)
+	w:addBot("New List", { spot = "Orgrimmar" })
+	local q = d1.W.Encode("Q", "0", "", "", "", "l", "", ver)
+	local qh = d1.W.Encode("Q", "0", "", "", "", "l", "", ver, "", "", "1") -- (field 10: she holds my row)
+	local mark = #w.addonLog
+	w:inject("New List", q, "WHISPER", d1)
+	w:advance(12)
+	local a = kindsTo(w, me, "New List", mark)
+	eq(a.D, 1, "first question: my row")
+	eq(a.Z, 1, "first question: and my table")
+	mark = #w.addonLog
+	w:inject("New List", qh, "WHISPER", d1)
+	w:advance(12)
+	a = kindsTo(w, me, "New List", mark)
+	eq(a.all, 1, "she holds my row: exactly one whisper (" .. a.D .. " D, " .. a.Z .. " Z)")
+	eq(a.Z, 1, "and it is the table")
+	-- a lone driver: her row alone first (the table would name nobody else), then the table alone (her own row in it)
+	local w2 = T.newWorld({ seed = 32 })
+	local d = tDriver(w2, dname(3), { netOnly = true })
+	T.settle(w2)
+	T.goOnline(d)
+	w2:advance(10)
+	w2:addBot("New List", { spot = "Orgrimmar" })
+	mark = #w2.addonLog
+	w2:inject("New List", q, "WHISPER", d)
+	w2:advance(12)
+	a = kindsTo(w2, dname(3), "New List", mark)
+	eq(a.all, 1, "a lone driver's first answer is one whisper") eq(a.D, 1, "her row")
+	mark = #w2.addonLog
+	w2:inject("New List", qh, "WHISPER", d)
+	w2:advance(12)
+	a = kindsTo(w2, dname(3), "New List", mark)
+	eq(a.all, 1, "and the next is one whisper") eq(a.Z, 1, "the table, her own row in it")
+	local RL = d.W.Mod("Net.RingList")
+	local rows = 0
+	for i = #w2.addonLog, mark + 1, -1 do
+		local e = w2.addonLog[i]
+		if e.from == dname(3) and e.target == "New List" and e.text:find("^Z~") then
+			local m = RL.parseZ and RL.parseZ(select(3, d.W.Decode(e.text))) or nil
+			rows = m and #m.rows or -1
+			break
+		end
+	end
+	ok(rows ~= 0, "the table carries her own row (" .. rows .. " rows)")
+	T.clean(w) T.clean(w2)
+end)
+
+test("all for one: a busy driver (sixty older askers a minute) still answers a table question within 15 s", function()
+	local w = T.newWorld({ seed = 33 })
+	local d = tDriver(w, dname(1), { netOnly = true })
+	local d2 = tDriver(w, dname(2), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d) T.goOnline(d2)
+	w:advance(90) -- (past her first free minute)
+	local olds = {}
+	for i = 1, 120 do
+		olds[i] = "Old" .. alpha(i) .. " Asker"
+		w:addBot(olds[i], { spot = "Orgrimmar" })
+	end
+	w:addBot("New List", { spot = "Orgrimmar" })
+	local q = d.W.Encode("Q", "0", "", "", "", "l", "", d.W.VERSION)
+	-- one older asker a second for two minutes (each asks once), the table question in the middle
+	local mark, asked
+	for s = 1, 120 do
+		w:inject(olds[s], d.W.Encode("Q", "0"), "WHISPER", d)
+		if s == 60 then
+			mark = #w.addonLog
+			w:inject("New List", q, "WHISPER", d)
+		end
+		w:advance(1)
+		if mark and not asked and kindsTo(w, dname(1), "New List", mark).Z > 0 then asked = s - 60 end
+	end
+	ok(asked and asked <= 15, "her table left within 15 s (" .. tostring(asked) .. ")")
+	T.clean(w)
+end)
+
+local function askedList(w, to)
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do
+		if q.ask == "l" and q.to == to then return true end
+	end
+	return false
+end
+
+test("all for one: a table's own row of its teller refreshes the rider's first-hand row of her (state, price, heard) and never builds one", function()
+	local w = T.newWorld({ seed = 34 })
+	local r = tRider(w, { "Bot Turn", "Ghost Turn" })
+	w:addBot("Bot Turn", { spot = SPOT })
+	w:addBot("Ghost Turn", { spot = SPOT })
+	T.settle(w)
+	dFrom(w, r, "Bot Turn", r.W.VERSION)
+	w:advance(2)
+	r.W.UI.Toggle(true)
+	w:advance(3)
+	ok(listed(r, "Bot Turn"), "the rider holds her first-hand")
+	ok(askedList(w, "Bot Turn"), "the rider asked her for her table")
+	local before = listed(r, "Bot Turn").heard
+	w:advance(4)
+	zFrom(w, r, "Bot Turn", { row("Bot Turn", "b", 7000, 0) })
+	w:advance(1)
+	local d = listed(r, "Bot Turn")
+	eq(d.state, "busy", "her state from her own row") eq(d.price, 7000, "her price from her own row")
+	ok(d.heard > before, "heard again")
+	ok(not d.told, "still her own first-hand row")
+	-- a saved name asked in turn whose table names herself: no row from it
+	ok(askedList(w, "Ghost Turn"), "the saved name was asked too")
+	zFrom(w, r, "Ghost Turn", { row("Ghost Turn", "o", 6000, 0) })
+	w:advance(1)
+	ok(not listed(r, "Ghost Turn"), "no row is built from a teller's own row")
+	T.clean(w)
+end)
+
+test("all for one: one updated driver is asked in turn about once a minute; never twice in a row within a minute", function()
+	local w = T.newWorld({ seed = 35 })
+	local d = tDriver(w, dname(1), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d)
+	w:advance(20)
+	local r = tRider(w, { dname(1) })
+	r.W.UI.Toggle(true)
+	w:advance(40) -- (the opening)
+	local mark = #qsFrom(w, TESTCHAR)
+	w:advance(300)
+	local qs, n, prev, close = qsFrom(w, TESTCHAR), 0, nil, 0
+	for i = mark + 1, #qs do
+		if qs[i].ask == "l" and qs[i].to == dname(1) then
+			n = n + 1
+			if prev and qs[i].at - prev < 55 then close = close + 1 end
+			prev = qs[i].at
+		end
+	end
+	ok(n >= 4 and n <= 6, "about one table question a minute (" .. n .. " in 300 s)")
+	eq(close, 0, "never two within a minute")
+	ok(listed(r, dname(1)), "and she stays listed")
 	T.clean(w)
 end)
