@@ -50,6 +50,8 @@ screenshot file). `python tools\steps2lua.py --auto STEPS-x-SOLO.md` writes the 
 Auto check cannot do. Everything else: **AUTO-CHECK.md** (its last section, 22 Nov: seven more screens in `AutoSteps2.lua`, the Steps note keeps its ticks through a Reload, and `tools\steps2lua.py` now REFUSES a steps file that is long-winded, has two checks in a step or a bug code in its words). New files `AutoCheck.lua` and `AutoSteps.lua`: restart the
 game once. Offline test: `lua5.1 test/autocheck_test.lua [quick]` (Wuber's fake game, the 2.3.4 tree by default).
 
+**Network rows (2.6.5):** the Auto check also runs four rows that test Wuber's network code in the real game (`/lab auto a_net` runs only them, about 25 seconds): the channel is joined and a lost join is repaired within 10 seconds (the real repair, started by the Lab), a name that bounced is left alone 5 minutes, then 30, then an hour, a burst of nine whispers to the character's own name leaves the outbox in priority order and at its pace, and the outbox's drop counters add up. Nothing reaches another player. What needs a second account is reported as "skipped: alone". The table: **AUTO-COVERAGE.md**, "Network rows". New file `AutoNet.lua`: restart the game once.
+
 ## The language run (job 4579): the Auto round in a few minutes per language
 The maintainer runs the Auto round once per language, nine times. On a client whose language Wuber shows, the Lab bar's
 Auto round button (`/lab round`, or `/lab round lang` anywhere) is the LANGUAGE RUN: it walks only `L.LANG_RUN`
