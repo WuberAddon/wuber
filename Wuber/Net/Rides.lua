@@ -180,6 +180,7 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	if not key then return end
 	if W.RINGS_ON then W.Mod("Net.Rings").bounced(key, whisperedRecently(key)) end -- rings
 	if whisperedRecently(key) then
+		if not W.net.telling then W.NetCount("b") end
 		-- our whisper fallback asked someone offline: not again for 5 min (rider), and no
 		-- more of our changes to a rider who left (driver). A name that bounces again is left alone longer each time
 		-- (row.till: NETK.OFFLINE_FOR, OFFLINE_FOUNDER, OFFLINE_AGAIN: 5 min, 30 min, an hour), until a sign that player is on again (Net.Base Mod.backOnline):

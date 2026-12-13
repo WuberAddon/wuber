@@ -4298,6 +4298,11 @@ L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; p
 L["No unsure requests recorded yet."] = "Noch keine unsicheren Anfragen gespeichert."
 L["Requests Wuber was unsure about"] = "Anfragen, bei denen Wuber unsicher war"
 L["Type /wuber improve clear to empty this list."] = "Tippe /wuber improve clear, um diese Liste zu leeren."
+-- UI/Bug.lua & UI/Settings/Panel.lua (2.6.5: /wuber netreport)
+L["/wuber netreport: a network report to copy and share (counts only, no names)"] = "/wuber netreport: ein Netzwerkbericht zum Kopieren und Teilen (nur Zahlen, keine Namen)"
+L["How Wuber's messages went this session, as counts only: no player names. Wuber never sends this anywhere. Copy it and paste it where you like, for example the Wuber Discord, to help make Wuber faster."] = "Wie Wubers Nachrichten in dieser Sitzung liefen, nur als Zahlen: keine Spielernamen. Wuber sendet das nie irgendwohin. Kopiere es und füge es ein, wo du willst, zum Beispiel im Wuber-Discord, um Wuber schneller zu machen."
+L["Network report"] = "Netzwerkbericht"
+L["Nothing to report yet. Play a little longer, then try again."] = "Noch nichts zu berichten. Spiele etwas länger und versuche es dann erneut."
 -- Drive/Raincheck.lua & UI/Driver/Customers.lua & UI/Driver/Rows.lua (2.6.5 step 09h-a: Ride coupons; translated in 09ht)
 L["Coupon available"] = "Coupon verfügbar"
 L["Coupon redeemed"] = "Coupon eingelöst"

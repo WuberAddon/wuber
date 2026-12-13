@@ -12,6 +12,7 @@
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, away, backOnline, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
+--   W.NetCount, W.NetSample, NETK.COUNT_MINUTES (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt});
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome),
 --   joinRefused, barred, repairing: a refused channel is given up, NETK.{LOST_AFTER,BAR_WAITS}; counters
 --   W.net.chanRefused, W.net.chanBarred; find log "barred"; rejoin (always refused)
@@ -262,6 +263,38 @@ function W.CleanName(name)
 	if first then name = first .. W.Sep() .. last end
 	return name
 end
+
+-- /wuber netreport (UI.Bug): this session's addon messages by whole minute since login. Session only, never saved, counts only:
+-- W.net.minutes[m] = { s = sent by kind, r = received by kind, b = "No player named" bounces of our whispers }.
+NETK.COUNT_MINUTES = 1440
+W.net.minutes, W.net.seen = {}, {} -- seen: the drivers listed this session, key -> their version ("?": none said)
+-- dir: "s" sent, "r" received, "b" a bounce (kind is not used)
+function W.NetCount(dir, kind)
+	local t = now()
+	W.net.since = W.net.since or t
+	local m = math.floor((t - W.net.since) / 60)
+	local all = W.net.minutes
+	local row = all[m]
+	if not row then
+		row = { s = {}, r = {}, b = 0 }
+		all[m], all[m - NETK.COUNT_MINUTES] = row, nil
+	end
+	if dir == "b" then
+		row.b = row.b + 1
+	else
+		kind = kind or "?"
+		row[dir][kind] = (row[dir][kind] or 0) + 1
+	end
+end
+-- Once a second (Net.Inbox's tick): who is listed now, and when the first one was.
+function W.NetSample()
+	local seen = W.net.seen
+	for key, d in pairs(W.drivers) do
+		W.net.firstDriverAt = W.net.firstDriverAt or now()
+		if d.ver then seen[key] = d.ver elseif not seen[key] then seen[key] = "?" end
+	end
+end
+W.OnLogin(function() W.net.since = now() end)
 
 -- The address to whisper or invite: the sender exactly as the game gave it (cleaned of
 -- control codes only). nil if there is none.
@@ -959,6 +992,7 @@ function W.CheckChannel(tryJoin)
 			wasOn = true
 			waitSince = nil
 			W.net.joined = true
+			W.net.joins = (W.net.joins or 0) + 1
 			W.net.locked = nil
 			fb.joinedAt, fb.echoAt = now(), nil
 			W.Fire("NETWORK", true)

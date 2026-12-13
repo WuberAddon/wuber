@@ -977,6 +977,9 @@ local function buildHelp(win)
 	helpRow("tip", W.L["Tips"], W.L["A short hint on the Ride tab."], W.L["Show a tip"], W.L["Shows a short Wuber tip again on the Ride tab."], function() Mod.showTip() end)
 	helpRow("bug", W.L["Something not working?"], W.L["Make a report to copy. Nothing is sent."], W.L["Report a bug"], W.L["Opens a short report to copy. Other players' names are left out and nothing is sent: you paste it in the comments on Wuber's CurseForge page."], function() Mod.openBug() end)
 	helpRow("feedback", W.L["Got an idea?"], W.L["Tell us what would make Wuber better."], W.L["Send feedback"], W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."], function() Mod.openFeedback() end)
+	-- the typed command with no row of its own
+	local _, netNote = paragraph(c, 0, W.L["/wuber netreport: a network report to copy and share (counts only, no names)"], "caption", "muted", "regular", INNER, PAD)
+	help.netNote = netNote
 	Mod.helpLayout(WIN_W)
 end
 
@@ -1032,7 +1035,8 @@ function Mod.helpLayout(w)
 	help.tops[#help.cards + 1] = y -- the bug row
 	y = y + row(help.bugRow, help.bugHead, help.bugBody, pillW(help.bug, help.bugW)) + 8
 	help.tops[#help.cards + 2] = y -- the feedback row
-	y = y + row(help.feedbackRow, help.feedbackHead, help.feedbackBody, pillW(help.feedback, help.feedbackW)) + 16
+	y = y + row(help.feedbackRow, help.feedbackHead, help.feedbackBody, pillW(help.feedback, help.feedbackW)) + 8
+	y = placePara(help.netNote, y + 4, inner) + 16
 	c:SetHeight(y)
 	help.height = y
 end

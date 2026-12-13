@@ -58,6 +58,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	end
 	local kind, proto, f = W.Decode(text)
 	if not kind then return end
+	W.NetCount("r", kind)
 	BaseMod.backOnline(key) -- over any route: she is on, whatever "No player named" said before
 	if chan == "GUILD" or chan == "PARTY" or chan == "RAID" then
 		-- the guild and group route (Net.GroupRoute): only a Q (answered by whisper, the asker never pushed to) and a K
@@ -238,6 +239,7 @@ local ticks = 0
 local function tick()
 	ticks = ticks + 1
 	W.Safe("beacon", tickBeacon)
+	W.Safe("report", W.NetSample)
 	W.Safe("ride", W.CheckRide)
 	W.Safe("requests", tickIncoming)
 	W.Safe("whisper", tickWhisper)
