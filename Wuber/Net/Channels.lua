@@ -42,7 +42,7 @@
 -- API: W.ChannelStatus, W.ChannelStatusLine (diagnostics), W.CHANNEL_CYCLE_ON (the switch, on)
 -- Internals: CHK (the constants), Mod.Name, Mod.Names, Mod.isName, Mod.world, Mod.current, Mod.nextAfter, Mod.off,
 --   Mod.holds, Mod.waiting, Mod.lockedSince, Mod.lockWait, Mod.passwordAsked, Mod.lookDown, Mod.mayLeaveAgain,
---   Mod.forgetLeave,
+--   Mod.leaveSent, Mod.forgetLeave,
 --   Mod.mayJoin, Mod.atLimit, Mod.limit, Mod.sync, Mod.tester, Mod.sign, Mod.lock, Mod.notice, Mod.kill, Mod.heard,
 --   Mod.echoed, Mod.aliveFor, Mod.usable, Mod.skipped, Mod.joinFailed, Mod.sent, Mod.room, Mod.mayTransmit, Mod.dirty,
 --   Mod.dirtySent, Mod.throttled, Mod.resting, Mod.status, Mod.reset (tests)
@@ -467,6 +467,7 @@ local function leave(name, after)
 			return
 		end
 		if n then leftAt[n] = now() end
+		Mod.leaveSent(n)
 		pcall(LeaveChannelByName, name)
 		local CS = slotsMod() -- (the row life after leaving counts from her own leaves too: Net.ChannelSlots.leftAt)
 		if CS and type(CS.noteLeft) == "function" then CS.noteLeft(name) end
@@ -496,6 +497,11 @@ function Mod.mayLeaveAgain(name)
 	if e.tries >= 2 or t - e.last < CHK.STUCK_RETRY then return false end
 	e.tries, e.last = e.tries + 1, t
 	return true
+end
+-- A leave of name has gone out (one can wait out a fight): the retry's CHK.STUCK_RETRY s count from now.
+function Mod.leaveSent(name)
+	local e = unheld[lower(name) or ""]
+	if e then e.last = now() end
 end
 function Mod.forgetLeave(name)
 	local n = lower(name)
