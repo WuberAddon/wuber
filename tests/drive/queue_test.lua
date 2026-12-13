@@ -909,3 +909,121 @@ test("drive.queue: H4 review: an exact match for another place beats a typo for 
 	eq(select(2, asked("summon to darkshore")), 1, "and only that one")
 	T.clean(w)
 end)
+
+test("#794 raid join plays invite sound per new member with cooldown and respects sound settings", function()
+	local w, a, DR = setup({ spot = "Orgrimmar" })
+	local W = a.W
+	W.db.sound = true
+	W.db.driverSounds = "all"
+
+	local played = {}
+	local origPlaySound = a.env.PlaySound
+	a.env.PlaySound = function(id)
+		played[#played + 1] = id
+		return true, 1
+	end
+	local origInGroup = W.InGroup
+	local origInRaid = DR.InRaid
+	local origGroupSize = DR.GroupSize
+	local origRoster = DR.Roster
+	local origRole = DR.Role
+	local origSelling = DR.Selling
+
+	local inRaid, selling, size = true, true, 3
+	local roster = {
+		{ key = "alice one", name = "Alice One", unit = "raid1" },
+		{ key = "bob two", name = "Bob Two", unit = "raid2" },
+	}
+	W.InGroup = function() return true end
+	DR.InRaid = function() return inRaid end
+	DR.GroupSize = function() return size end
+	DR.Roster = function() return roster end
+	DR.Role = function() return "driver" end
+	DR.Selling = function() return selling end
+
+	local function countInvite()
+		local n = 0
+		for _, id in ipairs(played) do
+			if id == 881 or id == "invite" then n = n + 1 end
+		end
+		return n
+	end
+
+	-- Initial sync with existing members plays NO sound (reload/login)
+	DR.SyncRoster()
+	eq(countInvite(), 0, "initial sync does not play join sound for existing raid members")
+
+	-- Repeated sync with same members plays NO sound
+	DR.SyncRoster()
+	eq(countInvite(), 0, "repeated sync with same members plays no sound")
+
+	-- New member joins -> plays sound 881 once
+	roster[#roster + 1] = { key = "carol three", name = "Carol Three", unit = "raid3" }
+	size = 4
+	DR.SyncRoster()
+	eq(countInvite(), 1, "first new raid member plays invite sound (881)")
+
+	-- Two more join within cooldown (< 1.5s) -> cooldown prevents spam
+	w:advance(0.5)
+	roster[#roster + 1] = { key = "dave four", name = "Dave Four", unit = "raid4" }
+	roster[#roster + 1] = { key = "erin five", name = "Erin Five", unit = "raid5" }
+	size = 6
+	DR.SyncRoster()
+	eq(countInvite(), 1, "cooldown prevents spam when multiple members join within 1.5s")
+
+	-- Advance past cooldown (>= 1.5s), another joins -> plays again
+	w:advance(2.0)
+	roster[#roster + 1] = { key = "frank six", name = "Frank Six", unit = "raid6" }
+	size = 7
+	DR.SyncRoster()
+	eq(countInvite(), 2, "new member after cooldown plays invite sound again")
+
+	-- Incomplete roster (#roster < GroupSize - 1) -> no sound
+	w:advance(2.0)
+	size = 9 -- missing member
+	DR.SyncRoster()
+	eq(countInvite(), 2, "incomplete roster does not play sound")
+	size = 7
+
+	-- Sound setting: fares / off -> no sound
+	w:advance(2.0)
+	W.db.driverSounds = "fares"
+	roster[#roster + 1] = { key = "grace seven", name = "Grace Seven", unit = "raid7" }
+	size = 8
+	DR.SyncRoster()
+	eq(countInvite(), 2, "driverSounds=fares suppresses join sound")
+
+	w:advance(2.0)
+	W.db.driverSounds = "off"
+	roster[#roster + 1] = { key = "heidi eight", name = "Heidi Eight", unit = "raid8" }
+	size = 9
+	DR.SyncRoster()
+	eq(countInvite(), 2, "driverSounds=off suppresses join sound")
+
+	-- Not in raid -> no sound
+	w:advance(2.0)
+	W.db.driverSounds = "all"
+	inRaid = false
+	roster[#roster + 1] = { key = "ivan nine", name = "Ivan Nine", unit = "raid9" }
+	size = 10
+	DR.SyncRoster()
+	eq(countInvite(), 2, "non-raid party does not play raid join sound")
+
+	-- Driver closed -> no sound
+	w:advance(2.0)
+	inRaid = true
+	selling = false
+	roster[#roster + 1] = { key = "judy ten", name = "Judy Ten", unit = "raid10" }
+	size = 11
+	DR.SyncRoster()
+	eq(countInvite(), 2, "closed driver does not play raid join sound")
+
+	a.env.PlaySound = origPlaySound
+	W.InGroup = origInGroup
+	DR.InRaid = origInRaid
+	DR.GroupSize = origGroupSize
+	DR.Roster = origRoster
+	DR.Role = origRole
+	DR.Selling = origSelling
+	T.clean(w)
+end)
