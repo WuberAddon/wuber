@@ -129,6 +129,7 @@ local K = {
 	TURN_ON = true,       -- false: a list question with a version is answered as a lighthouse, and a rider keeps one home (the tests of that design)
 	TURN_MIN_VER = "2.6.5", -- a list question whose field 7 says this version or a newer one asks for my table
 	TABLE_ROWS = 12,      -- rows in one table (one packed list; two M for an asker who reads no packed list)
+	X_KEEP = 300,         -- (2.6.5) a driver's own X is kept this long: a table's older word of her builds no row
 	CLOSED_TELL = 300,    -- a driver I held first-hand who closed or left is told as gone in my tables this long
 	HINT_GAP = 20,        -- the one name a table question may carry: I ask at most one such name in this many seconds ...
 	HINT_SAME = 300,      -- ... and the same name at most once in this long (fifty riders naming one ghost cost one question)
@@ -855,6 +856,7 @@ local S = {
 	closed = {},           -- key -> { name, place, at }: drivers I held first-hand who closed or left lately (told as gone in my tables)
 	hint = {}, hintLast = nil, -- key -> when I asked a name a rider's table question carried, and when I last asked one
 	saidX = {}, -- key -> when she said X to me (2.6.5: only that, or a bounce, makes her a gone row of my tables)
+	xAt = {}, -- key -> the same, kept K.X_KEEP s (a table's older word of her builds no row: Net.RingRider)
 	kept = {}, nKept = 0,  -- key -> { ep, seq, acked, tab, at }: the tables of riders whose subscription ended (the code list)
 	lastError = nil,
 }
@@ -1428,7 +1430,12 @@ end
 
 -- Hook (Net.Inbox, an X): she said she closed (2.6.5).
 function Mod.saidX(key)
-	if type(key) == "string" then S.saidX[key] = now() end
+	if type(key) == "string" then S.saidX[key], S.xAt[key] = now(), now() end
+end
+
+-- When she last said X to me (kept K.X_KEEP s): a table's word of her older than that builds no row (Net.RingRider).
+function Mod.saidXAt(key)
+	return S.xAt[key]
 end
 
 -- Hook (Net.Inbox, a whispered Q): true when it is a table question I answer (Net.Beacons then owes her turnTable).
@@ -1842,6 +1849,9 @@ local function step()
 	end
 	for key, at in pairs(S.saidX) do
 		if t - at >= 10 then S.saidX[key] = nil end
+	end
+	for key, at in pairs(S.xAt) do
+		if t - at >= K.X_KEEP then S.xAt[key] = nil end
 	end
 	if driving then
 		local cur = {}

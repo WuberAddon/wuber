@@ -1569,6 +1569,8 @@ local function applyTurnRow(row, from, place, t, me)
 	if ban and t < ban then L.st.refused = L.st.refused + 1 return end
 	if TT.caught[from] then L.st.refused = L.st.refused + 1 return end -- (my own checks marked her: no new row on her word)
 	if base().away(key, t) then L.st.refused = L.st.refused + 1 return end -- (her name bounced lately: no row on anybody's word)
+	local xAt = listCodec().saidXAt and listCodec().saidXAt(key)
+	if xAt and t - row.age <= xAt then L.st.refused = L.st.refused + 1 return end -- (she said X to me after that word)
 	if toldCount() >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return end
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return end
 	W.drivers[key] = buildRow(row, place, from, t)
@@ -1585,6 +1587,11 @@ local function turnHeard(key, m)
 		-- a 2.6.4 driver (her list form): her rows are read this once; from now on the rounds ask her the old way
 		L.old[key] = true
 		TT.st.old = TT.st.old + 1
+		local fb, d = base().fb, W.drivers[key]
+		if not (d and not d.told) and (fb.answeredAt[key] or -1) < a.at and fb.qAt[key] then
+			-- (her list came without her D: it was lost; the rounds ask her again after K.OLD_GAP, not their 300 s for no answer)
+			fb.qAt[key] = math.min(fb.qAt[key], t - 300 + K.OLD_GAP)
+		end
 	end
 	if not a.got then TT.said[key] = {} end
 	a.got, a.done, a.alive = true, true, true

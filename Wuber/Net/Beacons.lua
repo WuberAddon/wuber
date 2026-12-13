@@ -643,7 +643,8 @@ NETK.REPLY_QUIET = 15   -- one whispered answer per rider per this many seconds
 NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or notices for this long
 NETK.CLOSED_X = 300     -- (2.6.5) a table asker in this long after I closed gets my X (once each)
 NETK.TURN_WAIT = 6      -- (2.6.5) ... one waiting this long goes before first questions (newest first, she would starve under load)
-NETK.TURN_LATE = 20     -- (2.6.5) a table question not answered this long after it came is dropped (she has asked another driver)
+NETK.TURN_LATE = 20     -- (2.6.5) a table question not answered this long after it came gets a plain answer (the D)
+NETK.TURN_BUSY = 4      -- (2.6.5) more askers than this waiting: a table asker who lacks my D gets the D alone (her next turn brings the table)
 NETK.TURN_D_KEEP = 300  -- (2.6.5) a table asker whispered my D this lately holds it: her table goes alone (its own row has state, price)
 
 -- Our beacon by addon whisper to one rider. Returns whether it was queued.
@@ -707,13 +708,13 @@ end
 -- and price), and alone when the table would name nobody else. It goes on the footing of a plain answer (drainOwed: the same
 -- order, watermark and outbox), never staged behind other work. Returns the whispers queued (0: nothing owed now; false: the
 -- outbox refused) and whether my D went.
-local function turnAnswer(r, rb, t)
+local function turnAnswer(r, rb, t, busy)
 	local prev = told[r.key]
 	local held = type(r.turn) == "table" and r.turn[10] == "1" -- (her question says she holds my row: a lost D is sent again)
 	local dDue = not (held and prev and prev.sig ~= "X" and t - prev.at < NETK.TURN_D_KEEP and prev.rest == restSig(rb))
 	local msgs, others
 	if type(Mod.turnTable) == "function" then msgs, others = Mod.turnTable(r.key, r.turn, rb, t) end
-	if dDue and (not msgs or others == 0) then return whisperBeacon(r.addr, rb) and 1 or false, true end
+	if dDue and (busy or not msgs or others == 0) then return whisperBeacon(r.addr, rb) and 1 or false, true end
 	if not msgs then return 0, false end
 	local n = 0
 	if dDue then
@@ -764,7 +765,8 @@ local function drainOwed(base)
 	-- again for every rider (hundreds a second while many are owed), and only who may see it differs by rider.
 	local b0, sig0, built = base, base and signature(base) or nil, base ~= nil
 	for key, r in pairs(owed) do
-		if t - r.at > NETK.RIDER_KEEP or askerBooked(key, r.at) or (r.turn and t - r.at > NETK.TURN_LATE) then
+		if r.turn and t - r.at > NETK.TURN_LATE then r.turn = nil end -- (too late for my table: a plain answer, never none)
+		if t - r.at > NETK.RIDER_KEEP or askerBooked(key, r.at) then
 			owed[key] = nil
 		else
 			list[#list + 1] = r
@@ -778,8 +780,7 @@ local function drainOwed(base)
 				tiers[key] = r.driver and 0 or 4 -- (2.6.5: a driver I hold hears that I closed before any rider)
 			elseif r.turn then
 				-- (a table question ranks as a first question; one that has waited NETK.TURN_WAIT s goes before them: she fails over at 12 s)
-				-- (those that waited go oldest first: the nearest to NETK.TURN_LATE; after repeat askers, before first questions)
-				tiers[key] = t - r.at >= NETK.TURN_WAIT and 1.5 or 2
+				tiers[key] = t - r.at >= NETK.TURN_WAIT and 1 or 2
 			elseif told[key] and told[key].sig == sig then
 				tiers[key] = 3
 			elseif (r.repeats or 0) > 0 then
@@ -793,7 +794,7 @@ local function drainOwed(base)
 	table.sort(list, function(a, b)
 		local ta, tb = tiers[a.key], tiers[b.key]
 		if ta ~= tb then return ta < tb end
-		if a.at ~= b.at then return (ta == 1.5) == (a.at < b.at) end
+		if a.at ~= b.at then return a.at > b.at end
 		return a.key < b.key
 	end)
 	local sentCount = 0
@@ -807,7 +808,7 @@ local function drainOwed(base)
 			local sig = rb and signature(rb) or "X"
 			local sent, n, dSent = false, 1, true
 			if rb and r.turn then
-				n, dSent = turnAnswer(r, rb, t)
+				n, dSent = turnAnswer(r, rb, t, #list > NETK.TURN_BUSY)
 				sent = n ~= false
 			elseif rb then
 				sent = whisperBeacon(r.addr, rb)

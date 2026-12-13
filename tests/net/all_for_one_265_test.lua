@@ -519,6 +519,64 @@ test("all for one: two drivers, each loses her first answer: both listed within 
 	T.clean(w)
 end)
 
+-- Every whisper of one player is lost for secs seconds from now (her chat locked: the game drops them).
+local function lockFor(w, from, secs)
+	local real, untilAt, lost = w.sendAddon, w.time + secs, {}
+	function w.sendAddon(self, client, prefix, text, chatType, target)
+		if self.time < untilAt and prefix == "WUBER" and chatType == "WHISPER" and client.player and client.player.name == from then
+			lost[#lost + 1] = self.time
+			return 0
+		end
+		return real(self, client, prefix, text, chatType, target)
+	end
+	return lost, untilAt
+end
+
+test("all for one: one driver, her chat locked for 50 s as the rider looks: listed within 60 s of the lock ending, at most 4 questions a minute", function()
+	local w = T.newWorld({ seed = 35 })
+	local d = tDriver(w, dname(1), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d, { price = 6100 })
+	local r = tRider(w, { dname(1) })
+	w:advance(30)
+	local lost, endAt = lockFor(w, dname(1), 50)
+	local since = w.time
+	r.W.UI.Toggle(true)
+	local listedAt
+	for _ = 1, 300 do
+		w:advance(1)
+		if not listedAt and listed(r, dname(1)) then listedAt = w.time end
+	end
+	ok(#lost >= 1, "answers were lost while her chat was locked (" .. #lost .. ")")
+	ok(listedAt and listedAt - endAt <= 60, "listed within 60 s of the lock ending (" .. tostring(listedAt and listedAt - endAt) .. " s)")
+	ok(busiestMinute(w, TESTCHAR, since) <= 4, "at most 4 questions in any minute (" .. busiestMinute(w, TESTCHAR, since) .. ")")
+	T.clean(w)
+end)
+
+-- (her list comes without her D: the rounds ask her again at their own pace, one round a minute, not after their 300 s for a
+-- name that did not answer; before this the rider listed nobody for 5 minutes)
+test("all for one: one driver who answers the 2.6.4 way (no packed list, no table questions) loses her first answer: listed within 75 s, at most 4 questions a minute", function()
+	local w = T.newWorld({ seed = 36 })
+	local d = R.driver(w, dname(1), { rewrite = R.onLists, spot = SPOT, netOnly = true })
+	if d.W.RINGS_ON then d.W.Mod("Net.RingList").K.TURN_ON = false end
+	T.settle(w)
+	T.goOnline(d, { price = 6100 })
+	local r = tRider(w, { dname(1) })
+	w:advance(30)
+	local lost = loseNext(w, dname(1), TESTCHAR, ANSWERS, 1)
+	local since = w.time
+	r.W.UI.Toggle(true)
+	local listedAt
+	for _ = 1, 300 do
+		w:advance(1)
+		if not listedAt and listed(r, dname(1)) then listedAt = w.time end
+	end
+	ok(#lost == 1, "her first answer was lost")
+	ok(listedAt and lost[1] and listedAt - lost[1] <= 75, "listed within 75 s of the loss (" .. tostring(listedAt and lost[1] and listedAt - lost[1]) .. " s)")
+	ok(busiestMinute(w, TESTCHAR, since) <= 4, "at most 4 questions in any minute (" .. busiestMinute(w, TESTCHAR, since) .. ")")
+	T.clean(w)
+end)
+
 test("all for one: the rider lists her only driver, then two answers in a row are lost: the list is never empty for more than 90 s", function()
 	local w = T.newWorld({ seed = 33 })
 	local d = tDriver(w, dname(1), { netOnly = true })
