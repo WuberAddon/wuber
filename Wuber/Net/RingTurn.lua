@@ -445,8 +445,11 @@ local function turnStep(t)
 			if a.probe and sent and dAt >= sent then
 				-- (her D answered my plain question: an updated driver is asked for her table now; an older one stays with the rounds)
 				a.done, a.alive = true, true
-				local d = W.drivers[key]
-				if updated(key, d) and d.state ~= "paused" then
+				local d, recent = W.drivers[key], 0
+				for _, q in ipairs(fb.qSent) do
+					if t - q < 60 then recent = recent + 1 end
+				end
+				if updated(key, d) and d.state ~= "paused" and recent < K.LANDED_CAP then
 					askTurn({ key = key, name = d.name, addr = d.addr or d.name, first = true }, t, "landed")
 				end
 			elseif a.got or (sent and dAt >= sent and t - dAt >= K.D_ALONE) then -- (a D with her table close behind waits for it)
@@ -595,7 +598,7 @@ end
 -- A table (an M, Z or I of kind f or c) from a driver I asked in turn.
 local function turnHeard(key, m)
 	local t, a = now(), TT.asked[key]
-	if not a or t - a.at > K.TURN_KEEP or (m.what ~= "f" and m.what ~= "c") then L.st.ignored = L.st.ignored + 1 return end
+	if not a or a.probe or t - a.at > K.TURN_KEEP or (m.what ~= "f" and m.what ~= "c") then L.st.ignored = L.st.ignored + 1 return end -- (a plain question asks no table)
 	-- one question takes K.TABLES packed tables and K.ANSWER_ROWS rows of them (2.6.5 riders are ready for a driver of a later
 	-- version who sends more than one); any other form keeps K.TABLE_ROWS
 	local cap = K.TABLE_ROWS

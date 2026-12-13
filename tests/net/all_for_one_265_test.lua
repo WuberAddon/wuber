@@ -668,7 +668,7 @@ test("all for one T1 (red team, variant 4): two saved drivers whose first answer
 	local at = { [a] = {}, [b] = {} }
 	for _, q in ipairs(qsFrom(w, TESTCHAR)) do
 		local who = q.to and (q.to:match("^([^%-]+)") or q.to)
-		if at[who] and q.ask == "l" then at[who][#at[who] + 1] = q.at end
+		if at[who] then at[who][#at[who] + 1] = q.at end -- (saved names of unknown version get plain questions: chatgpt 9)
 	end
 	ok(#at[a] >= 2 and #at[b] >= 2, "each asked again (" .. #at[a] .. ", " .. #at[b] .. ")")
 	local gap = math.abs((at[a][2] or 0) - (at[b][2] or math.huge))
@@ -999,7 +999,9 @@ test("all for one: a table's own row of its teller refreshes the rider's first-h
 	ok(d.heard > before, "heard again")
 	ok(not d.told, "still her own first-hand row")
 	-- a saved name asked in turn whose table names herself: no row from it
-	ok(askedList(w, "Ghost Turn"), "the saved name was asked too")
+	local ghostAsked = false -- (a saved name of unknown version gets a plain question: chatgpt 9)
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do if q.to == "Ghost Turn" then ghostAsked = true end end
+	ok(ghostAsked, "the saved name was asked too")
 	zFrom(w, r, "Ghost Turn", { row("Ghost Turn", "o", 6000, 0) })
 	w:advance(1)
 	ok(not listed(r, "Ghost Turn"), "no row is built from a teller's own row")
