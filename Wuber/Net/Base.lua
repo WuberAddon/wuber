@@ -1127,7 +1127,8 @@ function Mod.channelSent(accepted)
 	W.net.chanRefused = (W.net.chanRefused or 0) + 1
 	if bar.on then return end
 	lost = lost + 1
-	if lost >= NETK.LOST_AFTER then barChannel("lost") end
+	-- (the walk: one refused send is a dead sign; the retries before a name dies guard against a passing refusal)
+	if lost >= ((W.CHANNEL_CYCLE_ON and 1) or NETK.LOST_AFTER) then barChannel("lost") end
 end
 
 -- A join the game refuses with a notice (NOT_ALLOWED_IN_CHANNEL or BANNED) instead of YOU_CHANGED: the channel may stay

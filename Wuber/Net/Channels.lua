@@ -9,7 +9,9 @@
 --   refusal notice, our sends refused, no echo of our own channel message, "not permitted in this channel". The game's
 --   disabled flag is not trusted (it stays false on a dead channel). A dead name is never joined again in that world and
 --   the walk moves on. The circuit breaker: more than two dead names (CHK.KILLS_MAX) in one world within 24 h: channels off
---   in that world until the next version (whispers only, which carry everything anyway). Own budget: at most CHK.PER_MIN
+--   in that world until the next version (whispers only, which carry everything anyway). A rider who only listens sees no
+--   dead sign until it asks (a look sends a question) or logs in again (the join does not take): it needs the channel only
+--   then. Own budget: at most CHK.PER_MIN
 --   channel messages in a rolling minute (the game takes a burst of 10, then about 1 a second), inside the outbox's send
 --   budget; after a throttle every channel send is held CHK.HOLD s, doubling up to CHK.HOLD_MAX. A throttled message is
 --   dropped, never held in front of a whisper. Nothing is ever said in chat.
