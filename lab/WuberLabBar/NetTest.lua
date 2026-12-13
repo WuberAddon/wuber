@@ -2,7 +2,7 @@
 -- no command. More, then Network test. Every line it prints starts with CK and is also saved in
 -- WuberLabBarDB.netCheck (per character), so nothing has to be written down. Each press does one thing with the
 -- game's own channel calls, on the test channel "WuberCheckA", "WuberNet", "world" or channels named zzSlot<n>.
--- Nothing is sent to another player, except by the two "Auto check" buttons (NetAuto.lua), which talk to your own
+-- Nothing is sent to another player, except by the "Auto check" buttons (NetAuto.lua), which talk to your own
 -- other character.
 
 local T = {}
@@ -191,15 +191,15 @@ T.actions = {
 
 local COLUMNS = {
 	{ "Both", { "My Wuber channels", "Net report", "Fill my slots", "Free my slots", "Join WuberNet", "WuberNet other way", "Try world", "Leave" } },
-	{ "Owner (driver)", { "Make channel", "Set password", "Clear password", "Mute", "Unmute", "Kick", "Ban", "Unban", "Auto check (A)", "Next" } },
-	{ "Watcher (second)", { "Join", "Join wrong password", "Join other way", "Close box: off", "State", "Send", "Auto check (B)" } },
+	{ "Owner (driver)", { "Make channel", "Set password", "Clear password", "Mute", "Unmute", "Kick", "Ban", "Unban", "Auto check (A)", "Auto check 2 (A)", "Next" } },
+	{ "Watcher (second)", { "Join", "Join wrong password", "Join other way", "Close box: off", "State", "Send", "Auto check (B)", "Auto check 2 (B)" } },
 }
 local function setCloseBox(on)
 	closeBox = on and true or false
 	if closeBtn then closeBtn:SetText(closeBox and "Close box: ON" or "Close box: off") end
 end
 
--- what NetAuto.lua (the two "Auto check" buttons) shares with the manual ones
+-- what NetAuto.lua (the "Auto check" buttons) shares with the manual ones
 T.CH, T.note, T.idOf, T.listen, T.setCloseBox = CH, note, idOf, listen, setCloseBox
 T.closeBoxOn = function() return closeBox and true or false end
 T.buttons = {}
@@ -208,7 +208,7 @@ local W_BTN, H_BTN = 190, 26
 
 local function build()
 	frame = CreateFrame("Frame", "WuberLabNetTestFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-	frame:SetSize(3 * (W_BTN + 8) + 8, 10 * (H_BTN + 4) + 66)
+	frame:SetSize(3 * (W_BTN + 8) + 8, 11 * (H_BTN + 4) + 66)
 	frame:SetPoint("LEFT", UIParent, "LEFT", 16, 0)
 	frame:SetFrameStrata("HIGH")
 	if frame.SetBackdrop then

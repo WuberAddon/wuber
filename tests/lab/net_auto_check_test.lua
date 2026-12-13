@@ -62,4 +62,39 @@ test("lab auto check: A and B run the whole check and save every step", function
 	ok(#rb.steps >= asked, "B saved its own steps")
 	eq(#(a.errors or {}), 0, "no errors on A")
 	eq(#(b.errors or {}), 0, "no errors on B")
+
+	-- Auto check 2: a new run, the first one stays
+	local first = #a.env.WuberLabNetLog.runs
+	PB.actions["Auto check 2 (B)"]()
+	w:advance(3)
+	PA.actions["Auto check 2 (A)"]()
+	clicks = 0
+	for _ = 1, 600 do
+		w:advance(1)
+		local runs = a.env.WuberLabNetLog.runs
+		if runs[#runs].done then break end
+		if PA.buttons["Next"]:GetText():find("^Next: ") then
+			clicks = clicks + 1
+			PA.actions["Next"]()
+		end
+	end
+	local a2, b2 = a.env.WuberLabNetLog.runs[first + 1], b.env.WuberLabNetLog.runs[#b.env.WuberLabNetLog.runs]
+	ok(a2.done and b2.done, "run 2 finished on both")
+	eq(a2.check, 2, "run 2 is marked")
+	ok(a.env.WuberLabNetLog.runs[1] == ra, "run 1 is kept")
+	eq(clicks, 3, "A presses Next for kick, ban and unban")
+	local watches = 0
+	for _, s in ipairs(b2.steps) do
+		if s.samples then
+			watches = watches + 1
+			eq(#s.samples, 6, "a sample at once and every 3 s for 15 s")
+		end
+	end
+	eq(watches, 2, "B watched after the kick and after the ban")
+	ok(type(b2.log) == "table", "run 2 keeps a timeline")
+	for _, s in ipairs(a2.steps) do
+		if s.by == "B" then ok(s.b ~= "no answer from B", "B answered step " .. s.n) end
+	end
+	eq(#(a.errors or {}), 0, "no errors on A in run 2")
+	eq(#(b.errors or {}), 0, "no errors on B in run 2")
 end)
