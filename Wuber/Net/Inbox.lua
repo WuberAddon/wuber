@@ -38,19 +38,24 @@ local tickWhisper = DiscoveryMod.tickWhisper
 local lastR = RequestsMod.lastR
 local str = W.Str
 
--- (2.6.5) Whispers arrive out of order. A driver numbers a D or X that follows another to me within seconds (field 26,
--- Net.Transport): one with a lower number than the last one read, inside that moment, is older and changes nothing.
--- One without a number is the first of its burst, unless it is too long to have had one behind it: then its order is
--- unknown and it is read as it arrives (a sender keeps the number and shortens its text, so this is the fallback).
-local ORDER_KEEP = 6   -- seconds (under the 10 the sender numbers in)
-local heardOrder = {}  -- key -> { n, at }: only drivers whose last D or X was numbered
+-- (2.6.5) Whispers arrive out of order, and a channel message races the whispers. A 2.6.5 driver numbers every D and X
+-- (field 26, Net.Transport; one counter for whispers and channel alike, the network spec v2, A6): one with a lower number
+-- than the newest one read from her is older and changes nothing, while her row is held (or for ORDER_KEEP s, or
+-- ORDER_X_KEEP s after her X). One without a number (an older client, or a text too long to have had one) is read as
+-- today: older only inside ORDER_KEEP s of a numbered one.
+local ORDER_KEEP = 6      -- seconds
+local ORDER_X_KEEP = 150  -- seconds her X's number is kept once her row is gone (a told row's life)
+local heardOrder = {}     -- key -> { n, at, x }: only drivers whose last D or X was numbered
 
-local function overtaken(key, text, f)
+local function overtaken(key, text, f, kind)
 	local n, t, o = W.Int(f[26]) or 0, now(), heardOrder[key]
-	-- (the "~" up to field 26 and a number of one or two digits)
-	if n == 0 and #text + (26 - #f) + 2 > BaseMod.NETK.MAX_BYTES then return false end
-	if o and t - o.at < ORDER_KEEP and n < o.n then return true end
-	heardOrder[key] = n > 0 and { n = n, at = t } or nil
+	-- (the "~" up to field 26 and a number of up to eight digits)
+	if n == 0 and #text + (26 - #f) + 8 > BaseMod.NETK.MAX_BYTES then return false end
+	if o and n < o.n then
+		local held = W.drivers[key] ~= nil or (W.hiddenDrivers ~= nil and W.hiddenDrivers[key] ~= nil)
+		if t - o.at < ORDER_KEEP or (n > 0 and (held or (o.x and t - o.at < ORDER_X_KEEP))) then return true end
+	end
+	heardOrder[key] = n > 0 and { n = n, at = t, x = kind == "X" } or nil
 	return false
 end
 
@@ -96,7 +101,8 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		return
 	end
 	if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then return end -- rings
-	if chan == "WHISPER" and (kind == "D" or kind == "X") and overtaken(key, str(text), f) then return end
+	if (chan == "WHISPER" or (chan == "CHANNEL" and not viaComm)) and (kind == "D" or kind == "X")
+		and overtaken(key, str(text), f, kind) then return end
 	if chan == "CHANNEL" and not viaComm then -- (2.6.5 Net.ChannelSlots: names heard, NEXT's news, the scale guard's count)
 		local slots = W.Mod("Net.ChannelSlots")
 		if slots.heard then slots.heard(kind, key, f, chanName, localID) end

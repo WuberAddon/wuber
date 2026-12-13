@@ -203,11 +203,23 @@ local function transmitRoute(item)
 	return true
 end
 
--- (2.6.5) Whispers arrive out of order, so a D or X that follows another to the same player within ORDER.KEEP s carries
--- its number (1, 2, ...) as field 26, past every field a D has: Net.Inbox drops one that a later one overtook. A first
--- one goes unnumbered, byte for byte as before; no older Wuber reads that far. The number is never left out to fit:
--- text gives way instead, the note first (D field 23), then the summoner (17), then the place (1).
-local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1 }, out = {} } -- out: key -> { n, at }
+-- (2.6.5) Whispers arrive out of order, and a channel message races the whispers, so every D and X this client sends
+-- (by whisper or on a channel) carries its number as field 26, past every field a released reader reads: Net.Inbox drops
+-- one that a later one overtook. One counter for all of them (the network spec v2, A6): n = the larger of the last + 1
+-- and the seconds since ORDER.DAY0, so a /reload never sends it backwards. The number is never left out to fit: text
+-- gives way instead, the note first (D field 23), then the summoner (17), then the place (1).
+local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1 }, out = {}, last = 0,
+	DAY0 = 1793491200 } -- out: key -> { n, at }; DAY0: 1 Nov 2026 00:00 UTC, a fixed day (the numbers stay 7 digits for months)
+function ORDER.next()
+	local t = 0
+	if type(time) == "function" then
+		local ok, v = pcall(time)
+		t = ok and tonumber(v) or 0
+	end
+	local n = math.max(ORDER.last + 1, math.floor(t) - ORDER.DAY0)
+	ORDER.last = n
+	return n
+end
 function ORDER.fit(text)
 	local over = #text - NETK.MAX_BYTES
 	if over <= 0 then return text end
@@ -220,10 +232,9 @@ function ORDER.fit(text)
 	return table.concat(parts, "~")
 end
 function ORDER.text(item)
-	if item.chan ~= "WHISPER" or (item.kind ~= "D" and item.kind ~= "X") then return item.text end
-	local key = W.Key(item.target)
-	local last = key and ORDER.out[key]
-	local n = (last and now() - last.at < ORDER.KEEP) and last.n + 1 or 0
+	if (item.chan ~= "WHISPER" and item.chan ~= "CHANNEL") or (item.kind ~= "D" and item.kind ~= "X") then return item.text end
+	local key = item.chan == "WHISPER" and W.Key(item.target) or nil
+	local n = ORDER.next()
 	local text = item.text
 	if n > 0 then
 		local _, tildes = text:gsub("~", "~") -- the kind, the protocol, then one "~" before each field

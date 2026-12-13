@@ -138,10 +138,11 @@ local function onName2(w, drivers)
 	end)
 end
 
--- (failing first: a client joined WuberNet 6 s after login, window or not)
-test("channel slots 265: B1 nothing is joined before the window opens or a shift starts; then LIVE and NEXT, hidden", function()
+-- (failing first: a client joined WuberNet 6 s after login, window or not; v2: a rider stayed in two names until logout)
+test("channel slots 265: B1 v2 nothing at login; a driver holds LIVE and NEXT, a rider one name, while in use and 2 minutes after", function()
 	for seed = 1, 3 do
 		local w = slotWorld(seed)
+		local joins = watchJoins(w)
 		local d = T.driver(w, ANITA)
 		local r = T.rider(w, TESTCHAR)
 		knows(r, { d })
@@ -154,17 +155,50 @@ test("channel slots 265: B1 nothing is joined before the window opens or a shift
 			"seed " .. seed .. ": the shift started: the driver holds LIVE (WuberNet) and NEXT")
 		eq(d.W.CHANNEL, "WuberNet", "seed " .. seed .. ": WuberNet is alive here: it is LIVE")
 		r.W.UI.Show("home")
-		ok(until_(w, 90, function() return r.W.OnNetwork() and inList(r, chan(r).Name(2)) end) ~= nil,
-			"seed " .. seed .. ": the window opened: the rider holds the driver's names")
+		ok(until_(w, 90, function() return r.W.OnNetwork() and inList(r, "WuberNet") end) ~= nil,
+			"seed " .. seed .. ": the window opened: the rider holds the driver's name")
+		w:advance(30)
+		eq((ours(r)), 1, "seed " .. seed .. ": a rider holds one name")
 		for i, ch in ipairs(r.player.channels) do
 			if chan(r).isName(ch.name) then ok(i > before, "seed " .. seed .. ": ours after the game's channels") end
 		end
+		-- a reopen inside the 2 minutes costs no join
 		r.W.UI.Toggle(false)
-		w:advance(600)
-		eq((ours(r)), 2, "seed " .. seed .. ": the window closed: still in until logout")
+		w:advance(60)
+		local n0 = 0
+		for _, j in ipairs(joins) do if j.who == TESTCHAR then n0 = n0 + 1 end end
+		r.W.UI.Show("home")
+		w:advance(30)
+		local n1 = 0
+		for _, j in ipairs(joins) do if j.who == TESTCHAR then n1 = n1 + 1 end end
+		eq(n1 - n0, 0, "seed " .. seed .. ": a reopen inside the 2 minutes costs no join")
+		-- the window closed: out 2 minutes later
+		r.W.UI.Toggle(false)
+		w:advance(150)
+		eq((ours(r)), 0, "seed " .. seed .. ": the window closed: out of every name 2 minutes later")
+		-- the driver closed: out of both 2 minutes later
+		T.goOffline(d)
+		w:advance(150)
+		eq((ours(d)), 0, "seed " .. seed .. ": the driver closed: out of both names 2 minutes later")
 		ok(not r.W.net.warned and not d.W.net.warned, "nothing said in chat")
 		T.clean(w)
 	end
+end)
+
+-- (failing first: a walk name joined at login stayed joined)
+test("channel slots 265: B1 v2 a walk name left joined by a crash is left at the first screen, nothing said", function()
+	local w = slotWorld(1)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 30)
+	local left = chan(r).Name(3)
+	w:joinChannel(r, left)
+	ok(inList(r, left), "the leftover is joined")
+	r:fire("PLAYER_ENTERING_WORLD", false, true) -- (a /reload's first screen)
+	ok(until_(w, 5, function() return not inList(r, left) end) ~= nil, "left within 5 s of the first screen")
+	w:advance(60)
+	eq((ours(r)), 0, "nothing of ours joined")
+	ok(not r.W.net.warned, "nothing said in chat")
+	T.clean(w)
 end)
 
 test("channel slots 265: B2 16 other channels: LIVE and NEXT; 17: LIVE only; 18: none and no join; never the player's", function()
@@ -186,6 +220,11 @@ test("channel slots 265: B2 16 other channels: LIVE and NEXT; 17: LIVE only; 18:
 		eq(n, case.want, case.others .. " others: names of ours")
 		ok(all <= 18, case.others .. " others: never past 18 (" .. all .. ")")
 		eq(all - n, mine, case.others .. " others: none of the player's channels left")
+		if case.want > 0 then
+			r.W.UI.Show("home")
+			w:advance(60)
+			eq((ours(r)), 1, case.others .. " others at the driver: the rider holds one name")
+		end
 		if case.want == 0 then
 			local tried = 0
 			for _, j in ipairs(joins) do if j.who == ANITA and chan(d).isName(j.name) then tried = tried + 1 end end
@@ -199,7 +238,7 @@ test("channel slots 265: B2 16 other channels: LIVE and NEXT; 17: LIVE only; 18:
 end)
 
 -- (failing first: a rider asked every driver with a Q on the channel; drivers beaconed every minute)
-test("channel slots 265: B3 a rider sends 0 channel messages; a driver's hour on name 2 is at most 6 + 12 + 1, D and X only", function()
+test("channel slots 265: B3 a rider sends 0 channel messages; a driver's hour on name 2 is at most 6 + 12 + 2, D and X only", function()
 	local w = slotWorld(1)
 	local d = T.driver(w, ANITA)
 	local d2 = T.driver(w, BEA, { spot = "Orgrimmar" })
@@ -217,11 +256,34 @@ test("channel slots 265: B3 a rider sends 0 channel messages; a driver's hour on
 	w:advance(30)
 	for _, r in ipairs(riders) do eq((channelSends(w, r.player.name)), 0, r.player.name .. " sent nothing on a channel") end
 	local n, kinds = channelSends(w, ANITA, t0)
-	ok(n <= 19, "the driver's hour: " .. n .. " channel messages")
+	ok(n <= 20, "the driver's hour: " .. n .. " channel messages")
 	for k in pairs(kinds) do ok(k == "D" or k == "X", "a driver's channel kind: " .. k) end
 	ok(kinds.X, "her X went on the channel")
 	for _, r in ipairs(riders) do ok(hears(r, d2), r.player.name .. " lists the open driver") end
 	T.clean(w)
+end)
+
+
+-- (failing first: an X lost on the channel was never sent again)
+test("channel slots 265: B3 v2 an X whose echo is held back goes twice; one that comes back goes once", function()
+	for _, lost in ipairs({ false, true }) do
+		local w = slotWorld(1)
+		local d = T.driver(w, ANITA)
+		local d2 = T.driver(w, BEA, { spot = "Orgrimmar" })
+		T.settle(w, 30)
+		ok(onName2(w, { d, d2 }) ~= nil, "both drivers on name 2")
+		w:advance(60)
+		if lost then w.echoDelay = function(c) return c == d and math.huge or nil end end
+		local t0 = w.time
+		T.goOffline(d)
+		w:advance(60)
+		local xs = 0
+		for _, e in ipairs(w.addonLog) do
+			if e.at >= t0 and e.from == ANITA and e.chatType == "CHANNEL" and (e.text or ""):match("^X") then xs = xs + 1 end
+		end
+		eq(xs, lost and 2 or 1, (lost and "an X with no echo" or "an X that came back") .. ": channel X sent")
+		T.clean(w)
+	end
 end)
 
 -- B10: half the drivers lose LIVE 2 minutes before the other half.
@@ -263,32 +325,65 @@ test("channel slots 265: B10 half the drivers move to the next name 2 minutes be
 end)
 
 -- B11: one false walker moves alone; a second mover brings everyone over.
-test("channel slots 265: B11 one driver with a false refusal moves alone; two movers bring every driver over within 10 s", function()
-	for seed = 1, 3 do
+-- (v2: another driver's word never moves a driver whose LIVE works; v1's jump is gone)
+test("channel slots 265: B11 v2 a false refusal moves one alone; two on NEXT move nobody whose LIVE works; a lone driver on a quiet LIVE joins the others", function()
+	for seed = 1, 2 do
 		local w = slotWorld(seed)
 		local drivers = { T.driver(w, ANITA), T.driver(w, BEA, { spot = "Orgrimmar" }), T.driver(w, CAL, { spot = "Orgrimmar" }),
 			T.driver(w, ANA) }
 		T.settle(w, 30)
 		ok(onName2(w, drivers) ~= nil, "seed " .. seed .. ": every driver on name 2")
 		local n2, n3 = chan(drivers[1]).Name(2), chan(drivers[1]).Name(3)
-		local kills = chan(drivers[3]).status().kills24 -- (WuberNet's death on arrival is #822's to count or not)
+		for _, d in ipairs(drivers) do
+			local s = chan(d).state()
+			for i, at in ipairs(s.kills) do s.kills[i] = at - 86400 end
+		end
 		w:disableChannel(n2, function(c) return c == drivers[1] end) -- (only she is refused)
 		ok(until_(w, DIES, function() return drivers[1].W.CHANNEL == n3 and drivers[1].W.OnNetwork() end) ~= nil,
 			"seed " .. seed .. ": the false walker moved")
 		w:advance(600)
 		for i = 2, 4 do eq(drivers[i].W.CHANNEL, n2, "seed " .. seed .. ": " .. drivers[i].player.name .. " did not follow one") end
+		-- a second one on NEXT: two drivers there, LIVE still works for the other two: nobody moves
 		w:disableChannel(n2, function(c) return c == drivers[1] or c == drivers[2] end)
-		local named = until_(w, DIES + 300, function()
-			return (slots(drivers[3]).named()[3] or 0) >= 2 and (slots(drivers[4]).named()[3] or 0) >= 2
-		end)
-		ok(named ~= nil, "seed " .. seed .. ": the others heard two drivers on the next name")
-		local took = until_(w, 30, function()
-			return drivers[3].W.CHANNEL == n3 and drivers[4].W.CHANNEL == n3 and drivers[3].W.OnNetwork() and drivers[4].W.OnNetwork()
-		end)
-		ok(took ~= nil and took <= 10, "seed " .. seed .. ": every driver over within 10 s (" .. tostring(took) .. ")")
-		eq(chan(drivers[3]).status().kills24, kills, "seed " .. seed .. ": following is no strike")
+		ok(until_(w, DIES, function() return drivers[2].W.CHANNEL == n3 and drivers[2].W.OnNetwork() end) ~= nil,
+			"seed " .. seed .. ": the second one moved")
+		w:advance(1200)
+		for i = 3, 4 do eq(drivers[i].W.CHANNEL, n2, "seed " .. seed .. ": " .. drivers[i].player.name .. " with a working LIVE stayed") end
+		-- the third goes: the fourth is alone on a quiet LIVE while three are heard on NEXT: she joins them, nothing dead
+		local k4 = #chan(drivers[4]).state().kills
+		w:disableChannel(n2, function(c) return c ~= drivers[4] end)
+		ok(until_(w, DIES, function() return drivers[3].W.CHANNEL == n3 and drivers[3].W.OnNetwork() end) ~= nil,
+			"seed " .. seed .. ": the third one moved")
+		ok(until_(w, 900, function() return drivers[4].W.CHANNEL == n3 and drivers[4].W.OnNetwork() end) ~= nil,
+			"seed " .. seed .. ": the lone driver joined the others within 10 minutes of being alone")
+		eq(chan(drivers[4]).state().dead[n2:lower()], nil, "seed " .. seed .. ": her old LIVE is not dead")
+		eq(#chan(drivers[4]).state().kills, k4, "seed " .. seed .. ": no strike for her")
 		T.clean(w)
 	end
+end)
+
+-- B9, B12 v2: a place named by others moves nobody; bad places are read as empty; the table header's place flag.
+test("channel slots 265: B9 B12 v2 two liars naming place 300 move nobody; bad places are empty; the place flag", function()
+	local w = slotWorld(1)
+	local d = T.driver(w, ANITA)
+	local d2 = T.driver(w, BEA, { spot = "Orgrimmar" })
+	T.settle(w, 30)
+	T.goOnline(d)
+	ok(until_(w, 60, function() return d.W.OnNetwork() end) ~= nil, "on WuberNet")
+	eq(d.W.ChannelPlaceFlag(), "0", "nobody else heard: the flag is 0")
+	T.goOnline(d2)
+	ok(until_(w, 120, function() return d.W.ChannelPlaceFlag() == "1" end) ~= nil, "another driver heard on WuberNet: the flag is 1")
+	local s = slots(d)
+	s.noteNamed("Liarone-Realm", 300)
+	s.noteNamed("Liartwo-Realm", 300)
+	eq(s.namedAbove(1), 2, "two voices name a place above hers")
+	for _, bad in ipairs({ "abc", "0", "-3", "401", "2.5" }) do s.noteNamed("Bad-" .. bad, bad) end
+	for i in pairs(s.named()) do ok(i == 300 or i == 1, "only real places are named (" .. tostring(i) .. ")") end
+	w:advance(1200)
+	eq(d.W.CHANNEL, "WuberNet", "she did not move")
+	eq(next(chan(d).state().dead), nil, "nothing written dead")
+	eq(s.liveFrom(), 1, "her start is her own saved place")
+	T.clean(w)
 end)
 
 -- B13: riders hold what their drivers name.
@@ -328,6 +423,31 @@ test("channel slots 265: B13 a rider with a stale saved name is on the drivers' 
 	T.clean(w)
 end)
 
+-- (failing first: a rider's join that did not take was never tried again in the session)
+test("channel slots 265: B13 v2 a rider's refused join is tried again after a minute and takes; nothing counts after a loading screen", function()
+	local w = slotWorld(2)
+	local drivers = { T.driver(w, ANITA), T.driver(w, BEA, { spot = "Orgrimmar" }) }
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 30)
+	ok(onName2(w, drivers) ~= nil, "the drivers on name 2")
+	knows(r, drivers)
+	local n2 = chan(r).Name(2)
+	w:disableChannel(n2, function(c) return c == r end) -- (refused for her alone, for a while)
+	r.W.UI.Show("home")
+	ok(until_(w, 60, function() return slots(r).status().stats.retries >= 1 end) ~= nil, "her join did not take: a retry waits")
+	eq(r.W.CHANNEL, n2, "she stays on her drivers' name (no walk of her own)")
+	w.disabledChannels[n2:lower()] = nil
+	for _, ch in ipairs(r.player.channels) do if ch.name:lower() == n2:lower() then ch.deaf = nil end end
+	ok(until_(w, 120, function() return r.W.OnNetwork() and r.W.CHANNEL == n2 end) ~= nil, "tried again within a minute or so, and in")
+	-- a refusal just after a loading screen counts for nothing
+	local before = slots(r).status().stats.retries
+	r:fire("PLAYER_ENTERING_WORLD", false, false)
+	slots(r).signGate(n2, "nojoin")
+	eq(slots(r).status().stats.retries, before, "a failed join within 30 s of a loading screen waits for nothing")
+	eq(next(chan(r).state().dead), nil, "the rider wrote no dead name")
+	T.clean(w)
+end)
+
 test("channel slots 265: B13 a lone false walker does not take the rider off the others' name", function()
 	local w = slotWorld(3)
 	local drivers = { T.driver(w, ANITA), T.driver(w, BEA, { spot = "Orgrimmar" }), T.driver(w, CAL, { spot = "Orgrimmar" }) }
@@ -362,7 +482,8 @@ test("channel slots 265: B15 the netreport counts; the test addon's channel log:
 	ok(not rep:find("channel log", 1, true), "no log in a player's netreport")
 	local line = d.W.ChannelWalkLine()
 	ok(line:find("place=1", 1, true) ~= nil, "the place of LIVE (" .. line .. ")")
-	for _, k in ipairs({ "passed=", "strikes24=", "paused=no", "sent=", "dropped=", "throttled=", "signs=", "joinfail=" }) do
+	for _, k in ipairs({ "dead=", "strikes24=", "paused=no", "sent=", "dropped=", "throttled=", "signs=", "joinfail=", "controls=",
+		"quietmoves=", "xagain=", "riderretries=", "leftovers=" }) do
 		ok(line:find(k, 1, true) ~= nil, "counter " .. k)
 	end
 	ok(not line:lower():find("wuber", 1, true) and not line:find(ANITA, 1, true), "no names in it")

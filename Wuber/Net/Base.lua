@@ -876,7 +876,8 @@ local function addFilters()
 			and function(event, fn) return ChatFrameUtil.AddMessageEventFilter(event, fn) end) or nil
 	if not add then return end
 	filtersAdded = true
-	for _, event in ipairs({ "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER", "CHAT_MSG_CHANNEL" }) do
+	for _, event in ipairs({ "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER", "CHAT_MSG_CHANNEL",
+		"CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE" }) do -- (2.6.5: the joins and leaves of our names are filtered too)
 		pcall(add, event, channelFilter)
 	end
 	pcall(add, "CHAT_MSG_SYSTEM", W.SystemFilter)

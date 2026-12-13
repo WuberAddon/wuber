@@ -16,13 +16,16 @@
 --     a channel question answered the old way), because old clients drop a driver 150 s after her last D.
 --   * B12: her D carries the place of her LIVE name in the walk (field 27, a number; empty when she is on no channel or
 --     paused). A D heard by whisper names that place for Net.ChannelSlots (a D heard on a channel names that channel).
---   * B6: a row last heard on a channel from name 2 on lives K.TTL s (Mod.lives); on WuberNet today's 150 s rule. An X, a
---     bounce of a whisper to her (the existing code drops the row) or her own newer word end it at once.
+--   * B7 v2, the floor: a driver whose last D on LIVE went K.FLOOR s ago or more sends her "still here" at her next look
+--     whatever the count, as long as she hears under K.HARD a minute there.
+--   * B6: a row last heard on a channel from name 2 on lives K.TTL s (Mod.lives); on WuberNet today's 150 s rule; v2: once
+--     this client has left that name, K.AFTER_LEAVE s more at most. An X, a bounce of a whisper to her (the existing code
+--     drops the row) or her own newer word end it at once.
 -- API: none
--- Internals: K, Mod.decide (pure, for the scale test), Mod.rate, Mod.drivers, Mod.noteHeard, Mod.probe, Mod.active,
+-- Internals: K, Mod.decide and Mod.hold (pure, for the scale test), Mod.rate, Mod.drivers, Mod.noteHeard, Mod.active,
 --   Mod.lives, Mod.status, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard
 -- Uses: Core.Base, Net.Base, Net.Beacons, Net.ChannelSlots
--- Later: Net.Rings (lives), Net.ChannelSlots (noteHeard, probe)
+-- Later: Net.Rings (lives), Net.ChannelSlots (noteHeard)
 -- Events: none
 -- Standalone: no
 -- Test: tests/net/channel_scale_265_test.lua
@@ -43,6 +46,10 @@ local K = {
 	SHARE = 3,           -- below K.T: the go chance is (K.T - rate) x SHARE / drivers heard
 	WAIT_MAX = 900,      -- s: each wait in a row doubles up to this
 	TTL = 660,           -- s a row last heard on a channel lives (name 2 on)
+	AFTER_LEAVE = 150,   -- s it lives at most once this client has left the name it was heard on
+	FLOOR = 540,         -- s after her last D on LIVE from which her "still here" goes whatever the count ...
+	HARD = 30,           -- ... while she hears under this many a minute there
+	FLOOR_LOOK = 4,      -- s (moved by half either way) between two looks of a driver past her floor
 }
 Mod.K = K
 
@@ -51,7 +58,7 @@ local BeaconsMod = W.Mod("Net.Beacons")
 local SlotsMod = W.Mod("Net.ChannelSlots")
 local now = BaseMod.now
 
-local S = { heard = {}, drivers = {}, probe = false, held = 0, tries = 0 }
+local S = { heard = {}, drivers = {}, held = 0, tries = 0, lastD = nil, floor = 0 }
 
 ---------------------------------------------------------------------------
 -- The pure rule (the scale test plays thousands of drivers with it)
@@ -65,6 +72,25 @@ function Mod.decide(rate, changed, r, n, r2, tries)
 	if rate < K.T and r < (K.T - rate) * K.SHARE / math.max(1, tonumber(n) or 1) then return 0 end
 	local wait = changed and (K.DEFER_MIN + r2 * (K.DEFER_MAX - K.DEFER_MIN)) or (K.STILL_WAIT * (1 + r2))
 	return math.min(wait * 2 ^ math.min(tonumber(tries) or 0, 10), K.WAIT_MAX)
+end
+
+-- The same with B7 v2's floor (pure too): since = seconds since her last D on LIVE (nil: none yet). A "still here" goes
+-- at once once since reaches K.FLOOR while the count is under K.HARD; a held one is looked at again by then at the latest.
+-- Returns the wait (0 = go) and whether the floor sent it.
+function Mod.hold(rate, changed, r, n, r2, tries, since)
+	rate, r, r2 = tonumber(rate) or 0, r or math.random(), r2 or math.random()
+	if not changed and since and since >= K.FLOOR then
+		-- (spread like the governor, against K.HARD: 1 in a small world; in a big one the drivers past their floor do not
+		-- all go in the second the count dips; the others look again in a few seconds)
+		if rate < K.HARD and r < (K.HARD - rate) * K.SHARE / math.max(1, tonumber(n) or 1) then return 0, true end
+		return K.FLOOR_LOOK * (0.5 + r2), false
+	end
+	local wait = Mod.decide(rate, changed, r, n, r2, tries)
+	if wait > 0 and since then
+		local left = K.FLOOR - since
+		if left > 0 then wait = math.min(wait, left + 0.5) end
+	end
+	return wait, false
 end
 
 ---------------------------------------------------------------------------
@@ -103,11 +129,6 @@ function Mod.rate()
 	return #S.heard
 end
 
--- The next D goes at once (Net.ChannelSlots: a LIVE test).
-function Mod.probe()
-	S.probe = true
-end
-
 -- Whether the rules of this file apply: the slots on, in a channel of ours that is not WuberNet (B4), not paused.
 function Mod.active()
 	if not (SlotsMod.on and SlotsMod.on()) or not W.OnNetwork() then return false end
@@ -126,11 +147,12 @@ local active = Mod.active
 -- sends the newest D).
 BeaconsMod.scaleHold = function(changed, first)
 	if not active() then return 0 end
-	if S.probe then
-		S.probe = false
-		return 0
+	local wait, floor = Mod.hold(Mod.rate(), changed or first, math.random(), Mod.drivers(), math.random(), S.tries,
+		S.lastD and (now() - S.lastD) or nil)
+	if floor then -- (B7 v2, the floor: nobody goes 11 minutes without a D)
+		S.floor = S.floor + 1
+		W.net.chanScaleFloor = (W.net.chanScaleFloor or 0) + 1
 	end
-	local wait = Mod.decide(Mod.rate(), changed or first, math.random(), Mod.drivers(), math.random(), S.tries)
 	if wait > 0 then
 		S.held, S.tries = S.held + 1, S.tries + 1
 		W.net.chanScaleHeld = (W.net.chanScaleHeld or 0) + 1
@@ -143,6 +165,7 @@ end
 -- W.SendBeacon, after a D: when the next "still here" is due (nil: today's minute, as on WuberNet).
 BeaconsMod.scaleEvery = function()
 	if not active() then return nil end
+	S.lastD = now() -- (her D just went on LIVE: the floor counts from here)
 	return K.EVERY * (1 + (math.random() * 2 - 1) * K.JITTER)
 end
 
@@ -157,7 +180,7 @@ BeaconsMod.scaleHeard = function(d, f, via)
 	if via == "CHANNEL" then
 		local l = SlotsMod.lastChan and SlotsMod.lastChan()
 		local i = l and SlotsMod.placeOf and SlotsMod.placeOf(l)
-		d.chanAt, d.chanPlace = d.heard, i
+		d.chanAt, d.chanPlace, d.chanName = d.heard, i, l
 		return
 	end
 	local i = (f[27] or ""):match("^%d+$") and tonumber(f[27]) or nil
@@ -168,13 +191,17 @@ end
 function Mod.lives(d, t)
 	if type(d) ~= "table" or not d.chanAt or not d.chanPlace or d.chanPlace <= 1 then return false end
 	if not (SlotsMod.on and SlotsMod.on()) then return false end
-	return t - d.chanAt <= K.TTL
+	if t - d.chanAt > K.TTL then return false end
+	-- (v2: once this client has left the name the row was heard on, K.AFTER_LEAVE s more at most)
+	local left = d.chanName and SlotsMod.leftAt and SlotsMod.leftAt(d.chanName)
+	if left and left >= d.chanAt then return t - left <= K.AFTER_LEAVE end
+	return true
 end
 
 function Mod.status()
-	return { rate = Mod.rate(), drivers = Mod.drivers(), held = S.held, active = active() }
+	return { rate = Mod.rate(), drivers = Mod.drivers(), held = S.held, floor = S.floor, active = active() }
 end
 
 function Mod.reset()
-	S.heard, S.drivers, S.probe, S.held, S.tries = {}, {}, false, 0, 0
+	S.heard, S.drivers, S.held, S.tries, S.lastD, S.floor = {}, {}, 0, 0, nil, 0
 end

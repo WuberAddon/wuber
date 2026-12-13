@@ -18,7 +18,7 @@
 --   Nothing is ever said in chat.
 -- API: W.ChannelStatus, W.ChannelStatusLine (diagnostics), W.CHANNEL_CYCLE_ON (the switch, on)
 -- Internals: CHK (the constants), Mod.Name, Mod.Names, Mod.isName, Mod.world, Mod.current, Mod.off, Mod.mayJoin,
---   Mod.waiting, Mod.recheck (Net.ChannelSlots, which gives liveFrom and signGate), Mod.atLimit, Mod.sync, Mod.tester, Mod.sign, Mod.kill, Mod.heard, Mod.aliveFor, Mod.joined, Mod.joinFailed, Mod.sent,
+--   Mod.waiting (Net.ChannelSlots, which gives liveFrom and signGate), Mod.atLimit, Mod.sync, Mod.tester, Mod.sign, Mod.kill, Mod.heard, Mod.aliveFor, Mod.joined, Mod.joinFailed, Mod.sent,
 --   Mod.mayTransmit, Mod.throttled, Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base (now, fb, resetJoinTry)
 -- Later: Net.FindLog (W.FindLog.Channel: find log lines "suspect", "killed", "paused", "noroom"), Drive.Core (W.Drive.IsOpen, read at run time)
@@ -274,11 +274,6 @@ function Mod.waiting(name)
 	return (sp and now() < sp.waitUntil) and true or false
 end
 
--- The next channel send is checked for its echo at once (Net.ChannelSlots: drivers heard on NEXT).
-function Mod.recheck()
-	echo.checkAt = -1e9
-end
-
 -- Keeps W.CHANNEL on this world's current name and the game's list clean: a dead name of this world still listed (the
 -- game rejoins a character's channels at login) is left; while paused, every name of ours is left. Changes W.CHANNEL
 -- only while this client is not in it. Called before every look at the channel (W.CheckChannel) and at login.
@@ -417,6 +412,11 @@ end
 -- or a limit lower than the one counted, reads the same as a dead name: it must kill nothing).
 function Mod.joinFailed(name)
 	if not W.CHANNEL_CYCLE_ON then return end
+	if not Mod.tester() then -- (2.6.5 B13: a rider never walks; Net.ChannelSlots decides when her name is tried again)
+		local slots = W.Mod("Net.ChannelSlots")
+		if slots.signGate then slots.signGate(name, "nojoin") end
+		return
+	end
 	if session.took then
 		Mod.sign(name, "nojoin")
 		return

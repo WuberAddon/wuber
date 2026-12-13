@@ -11,20 +11,25 @@ local test, eq, ok = T.test, T.eq, T.ok
 local TESTCHAR, ANITA, BEA = T.TESTCHAR, T.ANITA, T.BEA
 
 -- One world of n drivers for minutes; returns per-minute LIVE counts, change delays, and rows a listener would drop.
-local function play(Mod, n, minutes, seed)
+-- opts.editors: drivers 1..editors change every opts.editEvery s; opts.steady: the others never change (only "still
+-- here"). Also returns the longest time any non-editor went without a D once open (B7 v2's floor).
+local function play(Mod, n, minutes, seed, opts)
+	opts = opts or {}
 	math.randomseed(seed)
 	local K = Mod.K
 	local d = {}
 	for i = 1, n do
 		d[i] = { openAt = math.random() * 600, open = false, pending = false, deferUntil = 0, nextStill = math.huge,
-			changeAt = nil, lastSent = nil, tries = 0 }
+			changeAt = nil, lastSent = nil, tries = 0, editor = i <= (opts.editors or 0) }
 	end
+	local maxGap = 0
 	local heard = {}      -- send times (whole seconds), oldest first
 	local heardBy = {}    -- driver -> last time heard (for "drivers heard")
 	local inFlight = {}   -- this second's messages: heard from the next second on
 	local perMin, delays, drops = {}, {}, 0
 	local head = 1
-	local CHANGE_P = 1 / 900
+	local CHANGE_P = opts.steady and 0 or 1 / 900
+	local EDIT_P = 1 / (opts.editEvery or 30)
 	for t = 0, minutes * 60 - 1 do
 		for _, m in ipairs(inFlight) do
 			heard[#heard + 1] = t - 1
@@ -39,9 +44,11 @@ local function play(Mod, n, minutes, seed)
 			local x = d[i]
 			if not x.open and t >= x.openAt then x.open, x.pending, x.changeAt = true, true, t end
 			if x.open then
-				if not x.pending and math.random() < CHANGE_P then x.pending, x.changeAt = true, t end
+				if not x.pending and math.random() < (x.editor and EDIT_P or CHANGE_P) then x.pending, x.changeAt = true, t end
+				if not x.editor and x.lastSent then maxGap = math.max(maxGap, t - x.lastSent) end
 				if t >= x.deferUntil and (x.pending or t >= x.nextStill) then
-					local wait = Mod.decide(rate, x.pending, math.random(), known, math.random(), x.tries)
+					local wait = Mod.hold(rate, x.pending, math.random(), known, math.random(), x.tries,
+						x.lastSent and (t - x.lastSent) or nil)
 					if wait == 0 then
 						inFlight[#inFlight + 1] = i
 						perMin[math.floor(t / 60)] = (perMin[math.floor(t / 60)] or 0) + 1
@@ -56,7 +63,7 @@ local function play(Mod, n, minutes, seed)
 			end
 		end
 	end
-	return perMin, delays, drops
+	return perMin, delays, drops, maxGap
 end
 
 local function stats(list)
@@ -86,6 +93,28 @@ test("channel scale 265: B7 the governor: 30, 300 and 3,000 drivers in one world
 		end
 	end
 	print("    " .. table.concat(rows, "\n    "))
+	T.clean(w)
+end)
+
+-- (failing first: with the governor alone a steady driver in a busy world waited up to 15 minutes in a row)
+test("channel scale 265: B7 v2 the floor: 200 steady drivers and 20 editors: no steady driver 10 minutes without a D", function()
+	local w = T.newWorld({ seed = 1 })
+	local c = T.rider(w, TESTCHAR)
+	local Mod = c.W.Mod("Net.ChannelScale")
+	for _, seed in ipairs({ 7, 8, 9 }) do
+		local perMin, _, drops, maxGap = play(Mod, 220, 60, seed, { editors = 20, editEvery = 30, steady = true })
+		local top = 0
+		for m = 0, 59 do top = math.max(top, perMin[m] or 0) end
+		local tag = ("seed %d: peak %d a minute, longest gap %d s, rows dropped %d"):format(seed, top, maxGap, drops)
+		ok(top < 30, "LIVE under 30 a minute (" .. tag .. ")")
+		ok(maxGap <= 600, "no steady driver over 10 minutes without a D (" .. tag .. ")")
+		eq(drops, 0, "no listener drops a steady driver's row (" .. tag .. ")")
+		print("    " .. tag)
+	end
+	-- the rule itself: 9 minutes since her last D and under 30 heard: she goes; at 30 heard: the governor decides
+	eq((Mod.hold(25, false, 0.99, 100, 0.5, 5, 540)), 0, "the floor: 540 s since her last D, 25 a minute: she goes")
+	ok(Mod.hold(30, false, 0.99, 100, 0.5, 5, 540) > 0, "at 30 a minute the floor yields")
+	ok(Mod.hold(25, false, 0.99, 100, 0.5, 5, 500) <= 40.5, "a held 'still here' is looked at again by the floor's time")
 	T.clean(w)
 end)
 
