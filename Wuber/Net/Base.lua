@@ -1007,7 +1007,7 @@ function W.CheckChannel(tryJoin)
 	local chan = W.Mod("Net.Channels") -- (the name walk: dead names left, W.CHANNEL on the current name; off = no join)
 	if W.CHANNEL_CYCLE_ON and chan.sync then
 		chan.sync()
-		if chan.off() or not chan.mayJoin() then tryJoin = false end -- (the breaker, or a dead sign's retry wait)
+		if chan.off() or not chan.mayJoin() then tryJoin = false end -- (paused, a dead sign's retry wait, or no room)
 	end
 	if W.OnNetwork() then
 		hideChannel()

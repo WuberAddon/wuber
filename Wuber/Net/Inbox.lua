@@ -5,7 +5,7 @@
 -- Internals: (none)
 -- Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery
 -- Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's
---   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider)
+--   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
 --   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On ZONE_CHANGED_NEW_AREA, On (loop over several events), login; fires COMMUNITY, DRIVERS
 -- Standalone: no

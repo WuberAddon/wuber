@@ -21,7 +21,7 @@
 --   Mod.atLimit, Mod.sync, Mod.tester, Mod.sign, Mod.kill, Mod.heard, Mod.aliveFor, Mod.joined, Mod.joinFailed, Mod.sent,
 --   Mod.mayTransmit, Mod.throttled, Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base (now, fb, resetJoinTry)
--- Later: Net.FindLog (W.FindLog.Channel: find log lines "suspect", "killed", "paused", "noroom"), Net.Inbox (Mod.heard)
+-- Later: Net.FindLog (W.FindLog.Channel: find log lines "suspect", "killed", "paused", "noroom"), Drive.Core (W.Drive.IsOpen, read at run time)
 -- Events: listens PLAYER_LOGIN (picks the name before the first join), PLAYER_ENTERING_WORLD (the loading-screen quiet),
 --   CHAT_MSG_SYSTEM (the game's own "you can only be in N channels" line, by the client's own format string)
 -- Standalone: no
