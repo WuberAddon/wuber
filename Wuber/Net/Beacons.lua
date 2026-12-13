@@ -641,6 +641,8 @@ NETK.RIDER_KEEP = 330   -- a rider who whispered us a Q is told when we open or 
 NETK.PUSH_MAX = 600     -- memory cap of fb.riders (oldest go first)
 NETK.REPLY_QUIET = 15   -- one whispered answer per rider per this many seconds
 NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or notices for this long
+NETK.CLOSED_X = 300     -- (2.6.5) a table asker in this long after I closed gets my X (once each)
+NETK.TURN_WAIT = 6      -- (2.6.5) ... one waiting this long goes before first questions (newest first, she would starve under load)
 NETK.TURN_LATE = 20     -- (2.6.5) a table question not answered this long after it came is dropped (she has asked another driver)
 NETK.TURN_D_KEEP = 300  -- (2.6.5) a table asker whispered my D this lately holds it: her table goes alone (its own row has state, price)
 
@@ -692,6 +694,7 @@ end
 
 local owed = {} -- [key] = { key, addr, at, repeats, turn }: riders we owe our beacon (or X); turn: a table question's fields
 local told = {} -- [key] = { sig, at, rest }: beacon signature (or "X") we last whispered them, when, and restSig of that D
+local closedAt -- (2.6.5) when I last closed
 
 -- What my D says that the own row of a table does not (the table's own row carries state and price): when it differs from
 -- what an asker was told, her table goes with my D.
@@ -772,9 +775,10 @@ local function drainOwed(base)
 			end
 			local sig = (b0 and not (b0.only and not b0.only[key])) and sig0 or "X" -- (as beaconFor(key) and its signature)
 			if r.notice then
-				tiers[key] = 4
+				tiers[key] = r.driver and 0 or 4 -- (2.6.5: a driver I hold hears that I closed before any rider)
 			elseif r.turn then
-				tiers[key] = 1 -- (a table question: she asks every K.POLL s, like a rider asking again with no answer yet)
+				-- (a table question ranks as a first question; one that has waited NETK.TURN_WAIT s goes before them: she fails over at 12 s)
+				tiers[key] = t - r.at >= NETK.TURN_WAIT and 1 or 2
 			elseif told[key] and told[key].sig == sig then
 				tiers[key] = 3
 			elseif (r.repeats or 0) > 0 then
@@ -832,7 +836,15 @@ local function heardWhisperPing(addr, key, noPush, turn)
 		return
 	end
 	local b = beaconFor(key)
-	if not b then return end
+	if not b then
+		-- (2.6.5) closed lately: a table asker gets my X, once, so the rows of me she holds go at once
+		local prev = told[key]
+		if turn and closedAt and t - closedAt < NETK.CLOSED_X and not (prev and prev.sig == "X" and prev.at >= closedAt) then
+			owed[key] = { key = key, addr = addr, at = t, repeats = 0 }
+			drainOwed()
+		end
+		return
+	end
 	local sig = signature(b)
 	local prev = told[key]
 	if not turn and prev and prev.sig == sig and t - prev.at < NETK.REPLY_QUIET then return end
@@ -861,7 +873,15 @@ local function tickPush(b)
 	pruneRiders(t)
 	if not b then
 		if push.online then
-			push.online = false
+			push.online, closedAt = false, t
+			if Mod.turnTable then
+				-- (2.6.5) the drivers I hold first-hand are told first: their tables tell everybody else
+				for key, d in pairs(W.drivers) do
+					if not d.told and d.heard and not owed[key] then
+						owed[key] = { key = key, addr = d.addr or d.name, at = t, repeats = 0, notice = true, driver = true }
+					end
+				end
+			end
 			for key, r in pairs(fb.riders) do
 				if not askerBooked(key) and not owed[key] then
 					owed[key] = { key = key, addr = r.addr, at = r.at, repeats = 0, notice = true }

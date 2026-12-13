@@ -78,55 +78,8 @@
 --     and goes down the same road (Net.RingRider.heardM, Net.RingTrust); rows go one hop and no further. The one difference
 --     is the count: a message may hold 12 rows, which is what a first answer of two M holds.
 --
--- The code list (kind I, new in 2.6.5): names are not sent twice. A driver the rider already holds from this lighthouse goes as
--- the two-character check code of the row she holds plus what changed, 3 to 11 bytes instead of the name plus 4 to 9. M, Q
--- fields 1 to 7 and Z are untouched; I is one more kind beside them, plain printable text like them.
---   Who gets an I: only a rider whose LIST question ("l") carries an EIGHTH field after her version (field 7): two characters
---     0-9A-Za-z, her token and the number of the last I of mine she read ("0": none). She adds it only when she adds field 7
---     and her version is at least K.CODES_MIN_VER; a lighthouse reads it only from a version of at least K.CODES_MIN_VER.
---     Everybody else gets Z or M exactly as before; a second opinion and a driver's check never use I.
---   I (by whisper only): I~proto~f1~f2~f3~field~field...  f1 and f3 are those of an M (f3 may be empty when no row names a
---     place). f2 is three characters: what ("f" first list, "c" changes), her token as she last sent it, and this message's
---     number (1 to 61, then 1 again: a base-62 digit). Each further field is either
---       a full row, exactly a Z row (H P AA price Name; a price left out is the price of the full row before it), or
---       a code field: "=" and then items with no separator, at most 60 bytes a field. An item is  CC H [P AA price]:
---         CC     the check code (two of 0-9a-z) under which she holds the driver: the code of the row as I last told it to her
---         H      as in a Z row: n * 8 + state * 2 + mark; n = the price digits that follow, 0 = the price she holds
---         P      the 1-based index of the row's place in f3, or 0 = the place she holds
---         AA     the age in seconds, two digits
---         price  n digits
---       A "gone" item (state g) is CC and H alone: 3 bytes. A driver who left stays in both tables, under the code of a
---       gone row at her place, so her return is an item too (with her price, unless it is the one she left with).
---     Rows and items are added only while the message fits in K.MAX_BYTES (250) and holds at most K.CODE_ITEMS (40) drivers:
---     the bytes decide, not the twelve rows of a Z. Worst case (40-byte names, highest prices, a 32-byte place): four full
---     rows in 242 bytes.
---   The table. Both sides keep, per rider and lighthouse, what the lighthouse SAID in her I messages: driver -> code, name,
---     price, place, changed by every full row and every item in the order they stand in the message. A full row sets the
---     entry from the row alone; an item changes the entry it names. A code stands for the ONE driver of the table who has it; the lighthouse writes a code only when exactly one
---     driver of her copy has it (two drivers with one code: both go as full rows), the rider reads it only when exactly one
---     driver of hers has it. Neither side ever drops a single entry, so the two copies are the same table whenever the rider
---     has read every I of the token, in order.
---   Never a wrong driver: the number in f2 proves "every I, in order". A rider reads codes only from an I with her token
---     whose number is the one after the last she read. Anything else (a number skipped or repeated, a code no single driver
---     of her table has, a row she cannot read) ends the token: she takes a new token, empties her table, reads only full
---     rows, and renews soon (Net.RingRider K.SYNC_RENEW); the lighthouse then starts an empty table for the new token and
---     sends the rows her codes (field 6) lack in full. A lighthouse who gets a token or a number she did not send (she
---     reloaded, the rider reloaded) likewise starts an empty table at the rider's number. A lighthouse who has built
---     K.SEQ_AHEAD messages beyond the last number a renewal confirmed sends Z until the next renewal, so a number can never
---     come round unseen. A Z or M changes neither table. A lighthouse may empty her own table at any time (she does when
---     the outbox refuses an I she built): every driver of her table is then still in the rider's under the same code, which
---     is all a code needs, since the rider reads a code only when one driver of HER table has it.
---   The lighthouse keeps a rider's table for K.TAB_KEEP s after her subscription ends (at most K.TABS_MAX of them): a rider
---     who opens her window again and still has her table gets her first list as codes, not names.
---   A table holds at most K.TAB_MAX drivers: past it the lighthouse empties hers and the rider ends her token.
---   Changes for a rider who reads I and has been subscribed for K.HOLD_AFTER s wait up to K.PUSH_HOLD s for more changes (or
---     until K.PUSH_FULL are owed), so one whisper carries what several would; in her first K.HOLD_AFTER s nothing waits. A
---     driver she does not hold from this lighthouse (newly open, or back) waits only K.NEW_HOLD s (0: she is told at once
---     and takes the waiting changes with her); a driver who closed or left waits K.GONE_HOLD s. Riders who read M or Z get
---     every change as before.
---   Trust is unchanged: an item is read into the row an M would have carried (the name from the table, then state, price,
---     age, mark, place) and goes down the same road (Net.RingRider.heardM, Net.RingTrust). A gone item carries no age: no
---     reader of a g row uses it. K.CODES_ON = false switches all of it off (no field 8, no I sent, an I received is ignored).
+-- The code list (kind I, new in 2.6.5): its wire, its tables and why a code never names a wrong driver are in
+-- docs/MODULE-GUIDE.md, "Net.RingList: the code list" (moved there whole; this module was at its line cap).
 
 local _, W = ...
 local Mod = W.Module("Net.RingList", { "Core.Base" })
@@ -901,6 +854,7 @@ local S = {
 	held1 = nil,           -- (2.6.5, tables) key -> { name, place }: the drivers I held first-hand at my last look (only while I drive)
 	closed = {},           -- key -> { name, place, at }: drivers I held first-hand who closed or left lately (told as gone in my tables)
 	hint = {}, hintLast = nil, -- key -> when I asked a name a rider's table question carried, and when I last asked one
+	saidX = {}, -- key -> when she said X to me (2.6.5: only that, or a bounce, makes her a gone row of my tables)
 	kept = {}, nKept = 0,  -- key -> { ep, seq, acked, tab, at }: the tables of riders whose subscription ended (the code list)
 	lastError = nil,
 }
@@ -1472,6 +1426,11 @@ local function tableRows(p, except, t)
 	return rows
 end
 
+-- Hook (Net.Inbox, an X): she said she closed (2.6.5).
+function Mod.saidX(key)
+	if type(key) == "string" then S.saidX[key] = now() end
+end
+
 -- Hook (Net.Inbox, a whispered Q): true when it is a table question I answer (Net.Beacons then owes her turnTable).
 function Mod.turnQ(fields)
 	if not Mod.ensure() or K.TURN_ON ~= true then return false end
@@ -1881,13 +1840,18 @@ local function step()
 	for key, e in pairs(S.closed) do
 		if t - e.at >= K.CLOSED_TELL then S.closed[key] = nil end
 	end
+	for key, at in pairs(S.saidX) do
+		if t - at >= 10 then S.saidX[key] = nil end
+	end
 	if driving then
 		local cur = {}
 		for key, d in pairs(W.drivers) do
 			if not d.told and d.heard and key ~= myKey() then cur[key] = { name = d.name, place = d.dest or "" } end
 		end
 		for key, e in pairs(S.held1 or {}) do
-			if not cur[key] and not hidden(key) then S.closed[key] = { name = e.name, place = e.place, at = t } end
+			-- (only one who said X, or whose whisper bounced: a row that merely lapsed is left out of my tables, never told as gone)
+			local off = B().fb.offlineUntil[key]
+			if not cur[key] and not hidden(key) and (S.saidX[key] or (off and off > t)) then S.closed[key] = { name = e.name, place = e.place, at = t } end
 		end
 		for key in pairs(cur) do S.closed[key] = nil end
 		S.held1 = cur

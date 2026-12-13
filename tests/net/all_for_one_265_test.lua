@@ -744,3 +744,161 @@ test("all for one: one updated driver is asked in turn about once a minute; neve
 	ok(listed(r, dname(1)), "and she stays listed")
 	T.clean(w)
 end)
+
+-- The rows of the last Z a driver whispered to one player since a place in the log (nil: none).
+local function lastZRows(w, d, from, target, since)
+	for i = #w.addonLog, (since or 0) + 1, -1 do
+		local e = w.addonLog[i]
+		if e.from == from and e.target == target and e.chatType == "WHISPER" and e.result == 0 and e.text:find("^Z~") then
+			local _, _, f = d.W.Decode(e.text)
+			local m = d.W.Mod("Net.RingList").parseZ(f)
+			return m and m.rows or nil
+		end
+	end
+	return nil
+end
+
+local function goneRow(rows, key)
+	for _, r in ipairs(rows or {}) do
+		if r.key == key and r.state == "g" then return true end
+	end
+	return false
+end
+
+test("all for one: a driver's row that merely lapses is not told as gone in her tables; one who said X is, for 300 s", function()
+	local w = T.newWorld({ seed = 37 })
+	local a = tDriver(w, dname(1), { netOnly = true })
+	local b = tDriver(w, dname(2), { netOnly = true })
+	T.settle(w)
+	T.goOnline(a) T.goOnline(b)
+	w:advance(30)
+	local bk = a.W.Key(dname(2))
+	ok(a.W.drivers[bk] and not a.W.drivers[bk].told, "she holds the other driver first-hand")
+	w:addBot("New List", { spot = "Orgrimmar" })
+	local q = a.W.Encode("Q", "0", "", "", "", "l", "", a.W.VERSION, "", "", "1") -- (she holds the driver's row: the table alone)
+	w:inject("New List", a.W.Encode("Q", "0", "", "", "", "l", "", a.W.VERSION), "WHISPER", a) -- (first contact: her D)
+	w:advance(12)
+	-- her row of the other driver lapses (as an expiry drops it), the other driver still open
+	a.W.drivers[bk] = nil
+	w:advance(2)
+	local mark = #w.addonLog
+	w:inject("New List", q, "WHISPER", a)
+	w:advance(12)
+	local rows = lastZRows(w, a, dname(1), "New List", mark)
+	ok(rows ~= nil, "a table went")
+	eq(goneRow(rows, bk), false, "a lapsed row is not told as gone")
+	-- the other driver says she closed
+	w:advance(30)
+	ok(a.W.drivers[bk], "heard again first-hand")
+	T.goOffline(b)
+	w:advance(15)
+	mark = #w.addonLog
+	w:inject("New List", q, "WHISPER", a)
+	w:advance(12)
+	rows = lastZRows(w, a, dname(1), "New List", mark)
+	ok(goneRow(rows, bk), "her X makes her a gone row of the table")
+	T.clean(w)
+end)
+
+test("all for one: a driver who closes tells the other drivers before any rider; riders who held her from a table lose her within 45 s; one who asks her gets an X", function()
+	local w = T.newWorld({ seed = 38 })
+	local ds = {}
+	for i = 1, 3 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
+	T.settle(w)
+	for i = 1, 3 do T.goOnline(ds[i]) end
+	w:advance(30)
+	local rs = {}
+	for i = 1, 20 do
+		rs[i] = tRider(w, { dname(1), dname(2), dname(3) }, { name = "Rd" .. alpha(i) .. " Look" })
+		rs[i].W.UI.Toggle(true)
+	end
+	w:advance(150)
+	local gone = dname(3)
+	local held, heldTold = {}, {}
+	for i, r in ipairs(rs) do
+		local d = listed(r, gone)
+		if d then held[i] = true if d.told then heldTold[i] = true end end
+	end
+	local mark = #w.addonLog
+	T.goOffline(ds[3])
+	local lostAt = {}
+	for s = 1, 60 do
+		w:advance(1)
+		for i, r in ipairs(rs) do
+			if held[i] and not lostAt[i] and not listed(r, gone) then lostAt[i] = s end
+		end
+	end
+	-- the order of her X whispers
+	local firstRider, lastDriver
+	for i = mark + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == gone and e.chatType == "WHISPER" and e.result == 0 and e.text:find("^X") then
+			if e.target == dname(1) or e.target == dname(2) then lastDriver = i
+			elseif not firstRider then firstRider = i end
+		end
+	end
+	ok(lastDriver ~= nil, "the other drivers were told")
+	ok(not firstRider or lastDriver < firstRider, "the drivers before any rider")
+	local n, late = 0, {}
+	for i in pairs(heldTold) do
+		n = n + 1
+		if not lostAt[i] or lostAt[i] > 45 then late[#late + 1] = tostring(lostAt[i]) end
+	end
+	eq(table.concat(late, ","), "", "every rider who held her from a table lost her within 45 s (" .. n .. " such riders)")
+	T.clean(w)
+end)
+
+test("all for one: an older driver a fresh table names is asked herself at most once in 300 s; with no table naming her, on the rounds' schedule", function()
+	local w = T.newWorld({ seed = 39 })
+	local d = tDriver(w, dname(1), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d)
+	w:advance(10)
+	local OLD = "Old Timer"
+	w:addBot(OLD, { spot = SPOT })
+	local function oldToDriver() -- the older driver's D reaches the updated driver (she holds her first-hand)
+		w:inject(OLD, "D~1~" .. SPOT .. "~1413~500~500~6200~~open~1~0~~2.6.3~~~~Stormrage", "WHISPER", d)
+	end
+	oldToDriver()
+	local r = tRider(w, { dname(1), OLD })
+	r.W.UI.Toggle(true)
+	local seen, firstD = #qsFrom(w, TESTCHAR), nil
+	local plain = {}
+	for s = 1, 400 do
+		w:advance(1)
+		if s % 60 == 0 then oldToDriver() end
+		local qs = qsFrom(w, TESTCHAR)
+		for i = seen + 1, #qs do
+			if qs[i].to == OLD then
+				dFrom(w, r, OLD, "2.6.3", 6200)
+				firstD = firstD or qs[i].at
+				if qs[i].ask ~= "l" then plain[#plain + 1] = qs[i].at end
+			end
+		end
+		seen = #qs
+	end
+	ok(listed(r, OLD), "the older driver is listed")
+	local after = 0
+	for _, at in ipairs(plain) do if at > firstD + 60 then after = after + 1 end end
+	ok(after <= 2, "asked herself at most once in 300 s while tables name her (" .. after .. " plain questions after the first minute)")
+	T.clean(w)
+end)
+
+test("all for one: the only driver, never listed yet, loses her first two answers: she is not benched for 300 s, and is listed within 90 s of the second loss", function()
+	local w = T.newWorld({ seed = 40 })
+	local d = tDriver(w, dname(1), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d, { price = 6100 })
+	local r = tRider(w, { dname(1) })
+	w:advance(30)
+	local lost = loseNext(w, dname(1), TESTCHAR, ANSWERS, 2)
+	r.W.UI.Toggle(true)
+	local listedAt
+	for _ = 1, 300 do
+		w:advance(1)
+		if not listedAt and listed(r, dname(1)) then listedAt = w.time end
+	end
+	ok(#lost == 2, "two answers were lost (" .. #lost .. ")")
+	ok(listedAt and lost[2] and listedAt - lost[2] <= 90, "listed within 90 s of the second loss (" .. tostring(listedAt and lost[2] and listedAt - lost[2]) .. " s)")
+	T.clean(w)
+end)

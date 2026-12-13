@@ -85,6 +85,8 @@ local K = {
 	OPEN_SKIP = 45,                -- the opening never asks a driver asked this recently (drivers answer one question per rider in 45 s)
 	FAILOVER = 12,                 -- a table question with no answer this long after it left (or one that bounced): another driver at once
 	D_ALONE = 3,                   -- a D with no table this long after it stands for the table (a driver sends her D alone when it is all she has)
+	NAMED_FRESH = 60,              -- an older driver a table read this lately names as open ...
+	NAMED_GAP = 300,               -- ... is asked by the rounds herself at most this often (her own row, to book her), not every K.OLD_GAP
 	SAME_GAP = 60,                 -- a turn goes to the driver it asked last only this long after that question (a lone driver: once a minute)
 	TURN_KEEP = 60,                -- a table is read this long after the question it answers
 	ROW_LIFE = 150,                -- a table row lives this long after the last table that carried it, unless the driver speaks herself
@@ -1201,6 +1203,7 @@ TT = {
 		toldAsked = 0, bounced = 0, opens = 0, audits = 0, caught = 0, unknown = 0 },
 	turns = 0,        -- polls so far (every K.UNKNOWN_EVERY-th asks a name of unknown version)
 	miss = {},        -- key -> { prev, last }: when her last two turn questions left (both unanswered: a saved name rests)
+	named = {},       -- key -> when a table last named her open (an older driver it names is asked herself less often)
 }
 
 function turnMin()
@@ -1253,10 +1256,15 @@ function openCandidates(t, recentToo)
 			out[#out + 1] = { key = key, name = d.name, addr = d.addr or d.name, at = d.heard or 0, first = true }
 		end
 	end
+	local listedAny = false -- (a saved name below is never listed: another driver is)
+	for _, d in pairs(W.drivers) do
+		if d.state ~= "paused" then listedAny = true break end
+	end
 	for key, s in pairs(base().seenList()) do
 		-- (a saved name whose last two turn questions went unanswered rests K.UNKNOWN_GAP s, as the rounds let her rest)
 		local m = TT.miss[key]
 		local resting = m ~= nil and m.prev ~= nil and t - m.last < K.UNKNOWN_GAP and (fb.answeredAt[key] or -1) < m.prev
+			and listedAny -- (only while another driver is listed: never the only one I could ask)
 		if not have[key] and not L.old[key] and not resting and type(s) == "table" and s.name and usable(key, t) and W.SeenHere(s) then
 			out[#out + 1] = { key = key, name = s.name, addr = s.addr or s.name, at = tonumber(s.at) or 0, first = false }
 		end
@@ -1589,7 +1597,7 @@ local function turnHeard(key, m)
 		if a.rows >= K.TABLE_ROWS then TT.st.cut = TT.st.cut + 1 break end
 		a.rows = a.rows + 1
 		TT.st.rows = TT.st.rows + 1
-		if row.state ~= "g" and type(row.key) == "string" then said[row.key] = true end
+		if row.state ~= "g" and type(row.key) == "string" then said[row.key], TT.named[row.key] = true, t end
 		applyTurnRow(row, key, row.place ~= nil and row.place or m.place, t, me)
 	end
 	if K.SELF_AUDIT and a.rows > 0 and not L.selfAudited[key] then TT.audits[key] = true end
@@ -1925,8 +1933,8 @@ function Mod.skip(e, scope, force, round)
 			if scope == "confirm" then return false end -- (a name passed on in a K: asked at once, as before; no table has her)
 			if next(L.old) == nil and not opening then return true end
 		end
-		local t, at = now(), L.oldAsked[e.key]
-		if at and t - at < K.OLD_GAP then return true end
+		local t, at, named = now(), L.oldAsked[e.key], TT.named[e.key]
+		if at and t - at < ((named and t - named < K.NAMED_FRESH) and K.NAMED_GAP or K.OLD_GAP) then return true end
 		L.oldAsked[e.key] = t
 		return false
 	end
