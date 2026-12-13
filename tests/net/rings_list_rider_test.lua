@@ -49,7 +49,7 @@ local function qsFrom(w, from)
 	local out = {}
 	for _, m in ipairs(T.msgs(w, "Q", from, "WHISPER")) do
 		local _, _, f = w.clients[1].W.Decode(m.text)
-		out[#out + 1] = { to = m.target, at = m.at, fields = f, ask = f and f[5] or nil }
+		out[#out + 1] = { to = m.target, at = m.at, fields = f, ask = f and f[5] ~= "" and f[5] or nil }
 	end
 	return out
 end

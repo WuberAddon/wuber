@@ -56,6 +56,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/RingBudget.lua` (`Net.RingBudget`): Leylines: the driver's whisper budget (30 a minute, one slot a minute kept for a plain answer), fair turns between ring and list work, and the first free minute after opening.
 - `Wuber/Net/RingGuard.lua` (`Net.RingGuard`): Leylines: per-sender limits on what is received (whispers and lists a minute; a list is an M or a packed Z) and the ignore list for the session.
 - `Wuber/Net/RingRider.lua` (`Net.RingRider`): Leylines, the rider's side: the back-off and first-contact order of whisper rounds, one list home (renewals, lapse and resync), the second opinion and the rider's own checks, the life of rows told by somebody (told, sole), and the "Where to?" plain questions.
+- `Wuber/Net/RingTurn.lua` (`Net.RingTurn`): Leylines, the rider's side, section C (2.6.5): asking in turn (one table question to one open driver at a time, the opening, failover) and the told rows under its rules. Its constants are in Net.RingRider's K.
 - `Wuber/Net/RingList.lua` (`Net.RingList`): Leylines lists (behind `W.RINGS_LISTS_ON`): the list message M and Q fields 4-6, the lighthouse (subscriptions, first answers, change pushes, second opinions, ring members' checks) and pulled rows. From 2.6.5 also the packed list, message kind Z: the rows of an M in fewer bytes, up to 12 a whisper instead of 6, sent only to an asker whose list question carries her version (Q field 7, 2.6.5 or newer); everyone else gets M, byte for byte as in 2.6.4. The file's header is the wire format (row layout, limits, the version gate). From 2.6.5 also the code list, message kind I: a driver the rider already holds from her lighthouse goes as the two-character code of the row she holds plus what changed (3 to 11 bytes instead of the name), new drivers by name once, as many drivers a whisper as fit in 250 bytes; sent only to a rider whose list question carries field 8 (her token and the number of the last I she read) after her version. Both sides keep a table of what the lighthouse's I messages said; the numbers prove the rider read every one in order, and anything else ends her token and brings the rows in full (`Net.RingRider` K.SYNC_RENEW), so a code is never read as another driver. A driver who closes stays in both tables, so her return goes by code too; a table holds at most K.TAB_MAX drivers. Once such a rider has been subscribed K.HOLD_AFTER seconds, changes and closings wait up to K.PUSH_HOLD seconds to share one whisper; a newly open driver does not wait (K.NEW_HOLD) and takes the waiting changes with her. The header has the rules and the proof sketch; `tests/net/rings_265_codes_test.lua` the cases.
 - `Wuber/Net/RingTrust.lua` (`Net.RingTrust`): Leylines trust: suspicions and checks of told rows, strikes and the distrusted list, the second-opinion verdict and marked homes, malformed-list counting (lists off for the session on a faulty version).
 - `Wuber/Net/Portal.lua` (`Net.Portal`): live portal tracker wire (`W.SendRitual`), two-word passphrase (`W.Passphrase`), and founder gold-portal check (`W.FounderSummon`).
@@ -239,3 +240,98 @@ The Wuber Eats screens. Only the Ride home card draws anything so far. Covered b
 ## `Wuber/Media/`
 
 Packaged font and effect assets (`Wuber/Media/fonts/`, `Wuber/Media/fx/`), with no Lua code. Covered indirectly by `tests/harness.lua`, which fails `T.clean(w)` if any referenced texture or font is missing on disk. Easy to get wrong: adding or renaming a media file requires a full game restart, and every path referenced by `Wuber/Theme/Tokens.lua` must exist on disk.
+
+## Net.RingRider: how it reaches the addon
+
+What it does (moved from its header, line cap): The rider side of the rings build. Section A (switch W.RINGS_ON alone, today's messages only): who is asked first in a whisper round (seen names in a fresh random order, founders and built-in names last), the back-off after rounds that nobody answers, and the short random wait before the first question when the window opens. Section B (both switches): one lighthouse for the place the rider wants, its list kept by a renewal each minute, a second opinion from another driver, and the rows she is told, which sit in W.drivers and look like any other row. Section C (2.6.5, ask in turn): with the packed list and Net.RingList K.TURN_ON on, the rider asks one open driver for her table at a time instead of keeping a home (its own header, below, has the rules). Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off; section B also W.RINGS_LISTS_ON) and does nothing at load but define functions and its constants table.
+
+
+Moved here from the header of Wuber/Net/RingRider.lua (the module was at its 2,000-line cap). Section C's rules are in docs/POLITE-SENDING.md, "Asking in turn".
+
+```text
+How it reaches the addon: two hook lines in W.WhisperRound (Net/Discovery.lua).
+  1. right after the round's time is recorded:  Mod.hold(scope, force, t)  -> true means "this round must wait"
+     (the function then returns 0). It also defers the first round after the window opens by 0.1 to 1.0 s, and it
+     starts the bookkeeping that judges the round 8 s after its last question.
+  2. right after the local tier function is defined:  tier = Mod.tier(tier, t)  -> the order of who is asked first.
+A round FAILS when none of the drivers it asked answered with their own D within K.Q_TIMEOUT of its last question and
+no driver is listed. After K.FAILS failed rounds in a row the next rounds wait 30, 60, then 120 s (each moved by a
+random fifth) counted from the start of the last failed round; one answer from any driver (or a listed driver heard
+later) resets it. A forced round ("Ping drivers", the silent-channel round) is never held back or delayed, and
+neither is a "confirm" round (names a peer passed on in a K).
+
+Section B, the hooks it adds (one line each, all "-- rings"):
+  3. Net.Discovery, first line of the round's consider step:  Mod.skip(e, scope, force, list)  -> true: this driver is not asked
+     by the open-window round, because the rider has one lighthouse (favourites, names to confirm and older-version drivers
+     are still asked).
+  4. Net.Beacons tickBeacon:  Mod.tick()  -> the one-second clock of section B.
+  5. Net.Beacons driverTTL:  Mod.ttl(d)  -> a told row does not expire by today's time-to-live (this module drops it).
+  6. Net.Beacons heardBeacon, after the old row is found:  Mod.firstHand(old)  -> a driver's own D makes her row first-hand.
+The wanted place: Mod.want(place) sets it (tests and the many-clients harness). In real play it is read, once a second
+  and only while the window is open, from the place filter of the rider list (the state table of UI.Kit, never written):
+  the place the rider typed. The simple "Where to?" screen asks for every place (""): its tiles show several places at
+  once. No place, no lists: the rounds run as in section A.
+"Where to?" offers first-hand drivers only (a told row cannot be booked): while it shows a tile with no driver, or no open
+  driver at all, and the home has told her of open drivers, one or two of them get a plain Q (whereAsk); her own D makes
+  her row first-hand. A told driver who does not answer stays hearsay.
+The wire: Q with fields 4-6 (Net.RingList.qFields) through the outbox budget, M f / c / s read through Mod.heardM, which
+  Net.RingList calls (it has already cleaned them). 2.6.5: a list or second-opinion question may carry field 7, my version
+  (Net.RingList.verFor), and the answer may then be the packed list (kind Z), read into the same table. An M is taken only
+  from the driver this module asked (L.asked) and, for c, only while her subscription runs (150 s after the last renewal).
+```
+
+## Net.RingList: the code list
+
+Moved here from the header of Wuber/Net/RingList.lua (the module was at its 2,000-line cap). The rest of the wire (Q fields, M, Z) is still in that header.
+
+```text
+The code list (kind I, new in 2.6.5): names are not sent twice. A driver the rider already holds from this lighthouse goes as
+the two-character check code of the row she holds plus what changed, 3 to 11 bytes instead of the name plus 4 to 9. M, Q
+fields 1 to 7 and Z are untouched; I is one more kind beside them, plain printable text like them.
+  Who gets an I: only a rider whose LIST question ("l") carries an EIGHTH field after her version (field 7): two characters
+    0-9A-Za-z, her token and the number of the last I of mine she read ("0": none). She adds it only when she adds field 7
+    and her version is at least K.CODES_MIN_VER; a lighthouse reads it only from a version of at least K.CODES_MIN_VER.
+    Everybody else gets Z or M exactly as before; a second opinion and a driver's check never use I.
+  I (by whisper only): I~proto~f1~f2~f3~field~field...  f1 and f3 are those of an M (f3 may be empty when no row names a
+    place). f2 is three characters: what ("f" first list, "c" changes), her token as she last sent it, and this message's
+    number (1 to 61, then 1 again: a base-62 digit). Each further field is either
+      a full row, exactly a Z row (H P AA price Name; a price left out is the price of the full row before it), or
+      a code field: "=" and then items with no separator, at most 60 bytes a field. An item is  CC H [P AA price]:
+        CC     the check code (two of 0-9a-z) under which she holds the driver: the code of the row as I last told it to her
+        H      as in a Z row: n * 8 + state * 2 + mark; n = the price digits that follow, 0 = the price she holds
+        P      the 1-based index of the row's place in f3, or 0 = the place she holds
+        AA     the age in seconds, two digits
+        price  n digits
+      A "gone" item (state g) is CC and H alone: 3 bytes. A driver who left stays in both tables, under the code of a
+      gone row at her place, so her return is an item too (with her price, unless it is the one she left with).
+    Rows and items are added only while the message fits in K.MAX_BYTES (250) and holds at most K.CODE_ITEMS (40) drivers:
+    the bytes decide, not the twelve rows of a Z. Worst case (40-byte names, highest prices, a 32-byte place): four full
+    rows in 242 bytes.
+  The table. Both sides keep, per rider and lighthouse, what the lighthouse SAID in her I messages: driver -> code, name,
+    price, place, changed by every full row and every item in the order they stand in the message. A full row sets the
+    entry from the row alone; an item changes the entry it names. A code stands for the ONE driver of the table who has it; the lighthouse writes a code only when exactly one
+    driver of her copy has it (two drivers with one code: both go as full rows), the rider reads it only when exactly one
+    driver of hers has it. Neither side ever drops a single entry, so the two copies are the same table whenever the rider
+    has read every I of the token, in order.
+  Never a wrong driver: the number in f2 proves "every I, in order". A rider reads codes only from an I with her token
+    whose number is the one after the last she read. Anything else (a number skipped or repeated, a code no single driver
+    of her table has, a row she cannot read) ends the token: she takes a new token, empties her table, reads only full
+    rows, and renews soon (Net.RingRider K.SYNC_RENEW); the lighthouse then starts an empty table for the new token and
+    sends the rows her codes (field 6) lack in full. A lighthouse who gets a token or a number she did not send (she
+    reloaded, the rider reloaded) likewise starts an empty table at the rider's number. A lighthouse who has built
+    K.SEQ_AHEAD messages beyond the last number a renewal confirmed sends Z until the next renewal, so a number can never
+    come round unseen. A Z or M changes neither table. A lighthouse may empty her own table at any time (she does when
+    the outbox refuses an I she built): every driver of her table is then still in the rider's under the same code, which
+    is all a code needs, since the rider reads a code only when one driver of HER table has it.
+  The lighthouse keeps a rider's table for K.TAB_KEEP s after her subscription ends (at most K.TABS_MAX of them): a rider
+    who opens her window again and still has her table gets her first list as codes, not names.
+  A table holds at most K.TAB_MAX drivers: past it the lighthouse empties hers and the rider ends her token.
+  Changes for a rider who reads I and has been subscribed for K.HOLD_AFTER s wait up to K.PUSH_HOLD s for more changes (or
+    until K.PUSH_FULL are owed), so one whisper carries what several would; in her first K.HOLD_AFTER s nothing waits. A
+    driver she does not hold from this lighthouse (newly open, or back) waits only K.NEW_HOLD s (0: she is told at once
+    and takes the waiting changes with her); a driver who closed or left waits K.GONE_HOLD s. Riders who read M or Z get
+    every change as before.
+  Trust is unchanged: an item is read into the row an M would have carried (the name from the table, then state, price,
+    age, mark, place) and goes down the same road (Net.RingRider.heardM, Net.RingTrust). A gone item carries no age: no
+    reader of a g row uses it. K.CODES_ON = false switches all of it off (no field 8, no I sent, an I received is ignored).
+```
