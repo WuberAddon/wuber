@@ -537,7 +537,8 @@ function Mod.sync()
 	end
 	-- (judged CHK.JOIN_GAP + 2 s later: a loading screen that lost the name has sent PLAYER_ENTERING_WORLD by then,
 	-- recorded 2.4 to 4 s after it, and then nobody put her out)
-	for _, n in ipairs(gone) do W.After(CHK.JOIN_GAP + 2, function() putOut(n) end) end
+	-- (only a loss seen while she is an open driver counts; a rider's or a closed driver's is nobody's business)
+	if open then for _, n in ipairs(gone) do W.After(CHK.JOIN_GAP + 2, function() putOut(n) end) end end
 	if open and not live and not off then -- (a start: the lowest usable name, or the usable name of ours she is in now)
 		local here = lower(W.CHANNEL)
 		if here and list[here] and Mod.isName(here) and usable(here, s) and Mod.indexOf(here) then
