@@ -25,7 +25,7 @@ local FIX = {
 		{ [["In Advanced mode, right-click a driver's card to hide them.]] } },
 	{ "Wuber/UI/Commands.lua",
 		{ [[Asked drivers to check in.]], [[You're not on the network yet, so riders can't see you.]] },
-		{ [[Drivers have been asked to check in.]], [[You're not on the Wuber network yet, so riders can't see you unless your community is joined.]] } },
+		{ [[Drivers have been asked to check in.]], [[Wuber can't send messages right now, so riders may not see you. Your adverts in chat still work.]] } },
 	{ "Wuber/UI/Settings/Rows.lua",
 		{ [[falls back to the chat box if the game refuses]], [[Fit window sizes it for small multibox windows.]], [[good for small multibox windows]], [[nobody is in your list]] },
 		{ [[falls back to the chat box if your whispers do not go through]], [[Fit window sizes it for small screens.]], [[good for small screens]], [[whether or not anyone is in your list]] } },

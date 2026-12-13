@@ -253,7 +253,7 @@ test("mutation b5 ui rider home: Ping drivers button handles SendChannel fallbac
 	W.OnNetwork, W.net.cantSend = function() return false end, true
 	W.Ping = function() return false, "offline" end
 	c:clickOn(s.empty.ping)
-	ok(toasts[#toasts].msg:find("Can't reach the network", 1, true) ~= nil, "offline toast shown")
+	ok(toasts[#toasts].msg:find("Can't send right now", 1, true) ~= nil, "offline toast shown")
 	W.OnNetwork, W.net.cantSend = realOn, realCant
 
 	-- Cooldown number

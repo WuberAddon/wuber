@@ -926,13 +926,13 @@ test("lab run: login self-test: a failed 'Network channel joined' runs the self-
 	w:advance(30)
 	eq(loginRows(an).login_selftest, nil, "still waiting 30 s after login")
 	ok(#find(an, "self", "[login] ") == 1, "the login self-test ran: " .. list(find(an, "self"), "\n"))
-	ok(find(an, "self", "[login] ")[1]:find("Network channel joined", 1, true), "and the channel wasn't joined yet")
+	ok(find(an, "self", "[login] ")[1]:find("Wuber channel (optional)", 1, true), "and the channel wasn't joined yet")
 	joined = true
 	w:advance(40)
 	local row = loginRows(an).login_selftest
 	ok(row, "judged")
 	ok(#find(an, "self", "[login +60 s]") == 1, "run again 60 s after login: " .. list(find(an, "self"), "\n"))
-	ok(not row.why:find("Network channel joined", 1, true), "the channel joined meanwhile: " .. row.why)
+	ok(not row.why:find("Wuber channel (optional)", 1, true), "the channel joined meanwhile: " .. row.why)
 	ok(row.why:find("(again 60 s after login)", 1, true), row.why)
 	-- never joined: a fail that says it was run again
 	joined = false
@@ -941,7 +941,7 @@ test("lab run: login self-test: a failed 'Network channel joined' runs the self-
 	w:advance(2)
 	row = loginRows(an).login_selftest
 	eq(row and row.r, "fail")
-	ok(row.why:find("Network channel joined", 1, true) and row.why:find("(again 60 s after login)", 1, true), row.why)
+	ok(row.why:find("Wuber channel (optional)", 1, true) and row.why:find("(again 60 s after login)", 1, true), row.why)
 	clean(w)
 end)
 

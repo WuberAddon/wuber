@@ -617,7 +617,7 @@ local function buildEmpty(parent)
 	T.Lines(f.title, 2) -- (2.4 fix round, ING-07) a long place wraps, never cut
 	f.sub = T.Text(f, "sub", "muted", "CENTER", "regular")
 	f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -4)
-	f.sub:SetWidth(280)
+	f.sub:SetWidth(INNER - 8)
 	Try(f.sub, "SetWordWrap", true)
 	f.subHit = CreateFrame("Frame", nil, f)
 	f.subHit:SetAllPoints(f.sub)
@@ -686,7 +686,7 @@ local function buildEmpty(parent)
 		if type(W.Ping) == "function" then ok, why = call(W.Ping)
 		elseif type(W.SendChannel) == "function" then call(W.SendChannel, "Q"); ok = true end
 		if ok then W.Sound("ping"); UI.Toast(why == "recent" and W.L["Drivers were just asked - they're answering"] or W.L["Asked every driver to check in"], "info"); ui.pingAt = now()
-		elseif why == "offline" and not onNetwork() then UI.Toast(W.L["Can't reach the network right now"], "warn")
+		elseif why == "offline" and not onNetwork() then UI.Toast(W.L["Can't send right now"], "warn")
 		elseif tonumber(why) then ui.pingAt = now() - (20 - tonumber(why)); UI.Toast(W.Lf("You can ping again in %s s", why), "info")
 		else UI.Toast(W.L["Can't ping right now"], "warn") end
 		UI.Refresh(true)
@@ -1524,7 +1524,7 @@ local function buildHome(body)
 				e.sub:SetText((mine2 and W.SamePlace and call(W.SamePlace, mine2.place, bplace)) and W.L["Your bounty is up: drivers see you want it."]
 					or W.L["Pin a bounty so drivers see you want it:"])
 			elseif not onNetwork() and not (loginAt and now() - loginAt < JOIN_GRACE) then
-				e.sub:SetText(W.L["Can't reach the Wuber network. Leave a chat channel, then type /reload."])
+				e.sub:SetText(W.L["Wuber can't send messages right now. It keeps trying; drivers' adverts in chat still show."])
 			elseif not f then
 				local hours = usualHours()
 				local last = (not hours) and lastSeenDriver() or nil
@@ -1940,7 +1940,7 @@ local BOUNTY_WHY = W.LWords(function() return {
 	raid = W.L["Bounty offers: not while your raid runs summons."],
 	place = W.L["Bounty offers: only for a town or city."],
 	here = W.L["Bounty offers: you are already there."],
-	net = W.L["Bounty offers: Wuber can't reach its network."],
+	net = W.L["Bounty offers: Wuber can't send messages right now."],
 	pinned = W.L["Bounty offers: you already have one pinned."],
 	own = W.L["Bounty offers: you are an open driver."],
 } end)

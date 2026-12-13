@@ -428,7 +428,6 @@ drawn	Name riders see
 drawn	Name-Realm (empty: off)
 drawn	Narrow
 drawn	Need clickers yourself?
-drawn	Network channel joined
 drawn	Never serve them again
 drawn	Never serve them again (shift-right-click)
 drawn	New best night!
@@ -802,6 +801,7 @@ drawn	Wuber Eats is unavailable on this client
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
 drawn	Wuber Eats: on/off
 drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.
+drawn	Wuber channel (optional)
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
 drawn	Wuber is looking for drivers. Got a Warlock, or a friend with one?
 drawn	Wuber network

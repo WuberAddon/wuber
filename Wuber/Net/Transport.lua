@@ -261,6 +261,7 @@ local function transmit(item)
 		results[item.chan] = row
 	end
 	if not out[1] then
+		if item.chan == "CHANNEL" then W.net.chanSend = { result = "error", at = now() } end
 		row["error"] = (row["error"] or 0) + 1
 		W.net.failed = W.net.failed + 1
 		noteHardFail()
@@ -273,6 +274,7 @@ local function transmit(item)
 	if n >= 2 then res = plain(out[n]) end
 	local rkey = tostring(res)
 	row[rkey] = (row[rkey] or 0) + 1
+	if item.chan == "CHANNEL" then W.net.chanSend = { result = rkey, at = now() } end -- (this session only)
 	-- (a plain false counts as sent: this client's answers can't be trusted, see Theme's
 	-- SetFont, and a false alarm here would switch the account to listen-only)
 	if res == CHAT_LOCKED then
@@ -306,7 +308,7 @@ local function transmit(item)
 		W.net.failed = W.net.failed + 1
 		-- not in the channel any more, or not in a group: not the account's fault
 		if not (res == 7 or res == 5) then noteHardFail() end
-		-- "not in that channel" although the game's list still shows ours: Net.Base leaves and joins again (with a back-off)
+		-- "not in that channel" although the game's list still shows ours: Net.Base gives the channel up (with a back-off)
 		if item.chan == "CHANNEL" and res == NOT_IN_CHANNEL and BaseMod.channelSent then BaseMod.channelSent(false) end
 	end
 	return true
