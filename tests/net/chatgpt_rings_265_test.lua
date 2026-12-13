@@ -1,0 +1,243 @@
+-- ChatGPT's review of the 2.6.5 network (13 Dec 2026), the items proven here with a test that failed on the code it read:
+--   4   a table never undoes a newer direct word: her own row in a table that waited behind her D, or another driver's row of
+--       her, leaves the price and state her D gave; a table that says otherwise gets her asked herself at the next turn.
+--   6   a table's header names a place (a voice for the channel walk) only once the table is taken as an answer to my question:
+--       a late or unasked one names nothing.
+--   9   a saved name of unknown version gets a plain question first (a 2.6.4 driver would read a table question as a list
+--       request and keep a subscription 260 s); a 2.6.5 driver whose D answers it is asked for her table at once.
+--   old peers: an older driver's D (no order number) that waited behind her X does not list her again.
+-- Loaded by tests/run.lua with its helper table T.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local R = dofile(T.dir .. "/lib/rings.lua")(T)
+local TESTCHAR = T.TESTCHAR
+
+local SPOT = "Ratchet"
+
+local function tRider(w, known)
+	local r = R.rider(w, TESTCHAR, { rewrite = R.onLists, packed = true, turn = true })
+	w:splitChannel(r, "lonely")
+	if r.W.RINGS_ON then r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION end
+	local stamp = r.env.time()
+	for i, name in ipairs(known or {}) do
+		r.W.db.seenDrivers[r.W.Key(name)] = { name = name, addr = name, at = stamp - 10 - i, place = SPOT }
+	end
+	return r
+end
+
+local function now(c) return c.W.Mod("Net.Base").now() end
+
+local function qsFrom(w, from)
+	local out = {}
+	for _, m in ipairs(T.msgs(w, "Q", from, "WHISPER")) do
+		local _, _, f = w.clients[1].W.Decode(m.text)
+		out[#out + 1] = { to = m.target, at = m.at, fields = f or {}, ask = f and f[5] or nil }
+	end
+	return out
+end
+
+local function listed(r, name) return r.W.drivers[r.W.Key(name)] end
+
+local function dFrom(w, r, name, ver, price)
+	if not w:player(name) then w:addBot(name, { spot = SPOT }) end
+	w:inject(name, "D~1~" .. SPOT .. "~1413~500~500~" .. (price or 6000) .. "~~open~1~0~~" .. ver .. "~~~~Stormrage", "WHISPER", r)
+end
+
+local function zFrom(w, r, from, rows)
+	if not w:player(from) then w:addBot(from, { spot = SPOT }) end
+	local fields = r.W.Mod("Net.RingList").buildZ("f", rows, nil, SPOT)
+	w:inject(from, r.W.Encode("Z", unpack(fields)), "WHISPER", r)
+end
+
+local function row(name, state, price, age, mark)
+	return { name = name, state = state or "o", price = price or 6000, age = age or 3, mark = mark or 1 }
+end
+
+---------------------------------------------------------------------------
+-- 4. direct state stays authoritative
+---------------------------------------------------------------------------
+
+-- Ann's price went from 5000 to 8000: her table (built at 5000) and her D (8000) answer the rider's table question, in the
+-- order given; every plain question gets her D at 8000.
+local function selfRowScene(seed, tableFirst)
+	local w = T.newWorld({ seed = seed })
+	local r = tRider(w, { "Ann Pricer" })
+	w:addBot("Ann Pricer", { spot = SPOT })
+	T.settle(w)
+	local ver = r.W.VERSION
+	r.W.UI.Toggle(true)
+	local seen, tables = 0, 0
+	for _ = 1, 20 do
+		w:advance(1)
+		local qs = qsFrom(w, TESTCHAR)
+		for i = seen + 1, #qs do
+			if qs[i].to == "Ann Pricer" then
+				if qs[i].ask == "l" then
+					tables = tables + 1
+					if tableFirst then
+						zFrom(w, r, "Ann Pricer", { row("Ann Pricer", "o", 5000, 0, 1) })
+						dFrom(w, r, "Ann Pricer", ver, 8000)
+					else
+						dFrom(w, r, "Ann Pricer", ver, 8000)
+						zFrom(w, r, "Ann Pricer", { row("Ann Pricer", "o", 5000, 0, 1) })
+					end
+				else
+					dFrom(w, r, "Ann Pricer", ver, 8000)
+				end
+			end
+		end
+		seen = #qs
+	end
+	local d = listed(r, "Ann Pricer")
+	return w, d, tables
+end
+
+test("chatgpt 4: her own row in a table that waited behind her newer D leaves the D's price (both orders)", function()
+	for _, tableFirst in ipairs({ false, true }) do
+		local label = tableFirst and "table, then D" or "D, then table"
+		local w, d, tables = selfRowScene(51, tableFirst)
+		ok(tables >= 1, label .. ": her table was asked")
+		ok(d ~= nil and not d.told, label .. ": listed first-hand")
+		eq(d and d.price, 8000, label .. ": her D's price stands")
+		T.clean(w)
+	end
+end)
+
+test("chatgpt 4: another driver's row of her never changes the price her own D gave; she is asked herself at the next turn (both orders)", function()
+	for _, tellerFirst in ipairs({ false, true }) do
+		local label = tellerFirst and "teller first" or "her D first"
+		local w = T.newWorld({ seed = 52 })
+		local r = tRider(w, { "Bob Teller" })
+		w:addBot("Bob Teller", { spot = SPOT })
+		w:addBot("Ann Pricer", { spot = SPOT })
+		T.settle(w)
+		local ver = r.W.VERSION
+		if not tellerFirst then dFrom(w, r, "Ann Pricer", ver, 8000) w:advance(1) end
+		r.W.UI.Toggle(true)
+		local seen, toldAt, annAsked = 0, nil, nil
+		for _ = 1, 90 do
+			w:advance(1)
+			local qs = qsFrom(w, TESTCHAR)
+			for i = seen + 1, #qs do
+				local to = qs[i].to
+				if to == "Bob Teller" then
+					dFrom(w, r, "Bob Teller", ver, 6000)
+					if qs[i].ask == "l" and not toldAt then
+						zFrom(w, r, "Bob Teller", { row("Bob Teller", "o", 6000, 0, 1), row("Ann Pricer", "o", 5000, 0, 1) })
+						toldAt = now(r)
+						if tellerFirst then w:advance(1) dFrom(w, r, "Ann Pricer", ver, 8000) end
+					end
+				elseif to == "Ann Pricer" then
+					-- (she answers nothing more: what the rider shows of her is her first D, or a table's word)
+					if toldAt and qs[i].ask == "l" and not annAsked then annAsked = now(r) - toldAt end
+				end
+			end
+			seen = #qs
+		end
+		local d = listed(r, "Ann Pricer")
+		ok(toldAt ~= nil, label .. ": Bob's table came")
+		ok(d ~= nil and not d.told, label .. ": Ann listed first-hand")
+		eq(d and d.price, 8000, label .. ": her own D's price stands")
+		if not tellerFirst then
+			ok(annAsked ~= nil and annAsked <= 60, label .. ": Ann asked herself for her table within a turn (" .. tostring(annAsked) .. ")")
+		end
+		T.clean(w)
+	end
+end)
+
+---------------------------------------------------------------------------
+-- 6. a table names a place only as an answer
+---------------------------------------------------------------------------
+
+test("chatgpt 6: a late or unasked table's header names no place; an answer's does", function()
+	local w = T.newWorld({ seed = 53 })
+	local r = tRider(w, {})
+	w:addBot("Hdr Teller", { spot = SPOT })
+	T.settle(w)
+	dFrom(w, r, "Hdr Teller", r.W.VERSION)
+	w:advance(1)
+	local RL, key = r.W.Mod("Net.RingList"), r.W.Key("Hdr Teller")
+	r.W.ChannelPlaceFlag = function() return "3" end
+	local z = RL.buildZ("f", { row("Hdr Teller", "o", 6000, 0, 1) }, nil, SPOT)
+	r.W.ChannelPlaceFlag = nil
+	local got
+	r.W.modules["Net.ChannelSlots"] = r.W.modules["Net.ChannelSlots"] or { seq = 0, deps = {}, opts = {} }
+	r.W.Mod("Net.ChannelSlots").noteNamed = function(k, i) got = k .. "=" .. tostring(i) end
+	local TT = r.W.Mod("Net.RingTurn").TT
+	TT.asked[key] = nil
+	RL.heardZ("Hdr Teller", "Hdr Teller", key, z, "WHISPER")
+	eq(got, nil, "unasked: no place noted")
+	local K = r.W.Mod("Net.RingRider").K
+	TT.asked[key] = { at = now(r) - K.TURN_KEEP - 1, rec = {}, why = "poll" }
+	RL.heardZ("Hdr Teller", "Hdr Teller", key, z, "WHISPER")
+	eq(got, nil, "late (her question over): no place noted")
+	TT.asked[key] = { at = now(r), rec = { sentAt = now(r) }, why = "poll" }
+	RL.heardZ("Hdr Teller", "Hdr Teller", key, z, "WHISPER")
+	eq(got, key .. "=3", "an answer: her place noted")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- 9. unknown versions get a plain question first
+---------------------------------------------------------------------------
+
+test("chatgpt 9: a saved name of unknown version gets a plain question first; a 2.6.5 driver's D gets her table asked at once, a 2.6.4 driver's none", function()
+	for _, ver in ipairs({ "2.6.4", "new" }) do
+		local w = T.newWorld({ seed = 54 })
+		local r = tRider(w, { "Sav Driver" })
+		w:addBot("Sav Driver", { spot = SPOT })
+		T.settle(w)
+		local v = ver == "new" and r.W.VERSION or ver
+		r.W.UI.Toggle(true)
+		local seen, first, dAt, tableAfter, lists = 0, nil, nil, nil, 0
+		for _ = 1, 30 do
+			w:advance(1)
+			local qs = qsFrom(w, TESTCHAR)
+			for i = seen + 1, #qs do
+				if qs[i].to == "Sav Driver" then
+					if not first then first = qs[i] end
+					if qs[i].ask == "l" and (qs[i].fields[7] or "") ~= "" then
+						lists = lists + 1
+						if dAt and not tableAfter then tableAfter = now(r) - dAt end
+					end
+					if not dAt then dFrom(w, r, "Sav Driver", v) dAt = now(r) end
+				end
+			end
+			seen = #qs
+		end
+		ok(first ~= nil, ver .. ": she was asked")
+		eq(first and (first.fields[5] or ""), "", ver .. ": the first question is a plain one (no list asked)")
+		ok(listed(r, "Sav Driver") ~= nil, ver .. ": listed from her D")
+		if ver == "new" then
+			ok(tableAfter ~= nil and tableAfter <= 3, ver .. ": her table asked within 3 s of her D (" .. tostring(tableAfter) .. ")")
+		else
+			eq(lists, 0, ver .. ": no table question to a 2.6.4 driver")
+		end
+		T.clean(w)
+	end
+end)
+
+---------------------------------------------------------------------------
+-- 2.6.5 reading old peers: a D that waited behind an X
+---------------------------------------------------------------------------
+
+test("chatgpt old peers: an older driver's unnumbered D that arrives after her X does not list her again; her next D does", function()
+	local w = T.newWorld({ seed = 55 })
+	local r = tRider(w, {})
+	w:addBot("Old Closer", { spot = SPOT })
+	T.settle(w)
+	dFrom(w, r, "Old Closer", "2.6.4")
+	w:advance(1)
+	ok(listed(r, "Old Closer") ~= nil, "listed from her D")
+	w:inject("Old Closer", r.W.Encode("X"), "WHISPER", r)
+	w:advance(1)
+	eq(listed(r, "Old Closer"), nil, "gone with her X")
+	dFrom(w, r, "Old Closer", "2.6.4") -- (the D she sent before her X, late)
+	w:advance(2)
+	eq(listed(r, "Old Closer"), nil, "the late D does not bring her back")
+	w:advance(20)
+	dFrom(w, r, "Old Closer", "2.6.4") -- (she opened again)
+	w:advance(1)
+	ok(listed(r, "Old Closer") ~= nil, "her next D lists her again")
+	T.clean(w)
+end)

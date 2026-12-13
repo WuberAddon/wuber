@@ -1469,7 +1469,9 @@ test("spec B12 v2: a table header carries her channel place; '3' reads as hears;
 	r.W.modules["Net.ChannelSlots"] = r.W.modules["Net.ChannelSlots"] or { seq = 0, deps = {}, opts = {} }
 	r.W.Mod("Net.ChannelSlots").noteNamed = function(key, i) got = key .. "=" .. tostring(i) end
 	w:addBot("Hdr Teller", { spot = SPOT })
-	RL.heardZ("Hdr Teller", "Hdr Teller", r.W.Key("Hdr Teller"), z, "WHISPER")
+	local hk = r.W.Key("Hdr Teller") -- (an answer to my question: chatgpt 6, an unasked table names nothing)
+	r.W.Mod("Net.RingTurn").TT.asked[hk] = { at = now(r), rec = { sentAt = now(r) }, why = "poll" }
+	RL.heardZ("Hdr Teller", "Hdr Teller", hk, z, "WHISPER")
 	eq(got, r.W.Key("Hdr Teller") .. "=3", "her own table's header names her place")
 	T.clean(w)
 end)

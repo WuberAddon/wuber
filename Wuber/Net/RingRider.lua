@@ -1352,9 +1352,9 @@ function Mod.expects(key)
 end
 
 function Mod.heardM(addr, name, key, m)
-	if not Mod.listsOn() or amOpen() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return end
+	if not Mod.listsOn() or amOpen() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return false end
 	local ok, err = pcall(function()
-		if turnOn() then return turnHeard(key, m) end -- (2.6.5: a table from a driver I asked in turn)
+		if turnOn() then return turnHeard(key, m) == true end -- (2.6.5: a table from a driver I asked in turn)
 		local t, a, h = now(), L.asked[key], L.home
 		local good = false
 		if a and h and t - a.at <= K.ASKED_KEEP then
@@ -1434,8 +1434,10 @@ function Mod.heardM(addr, name, key, m)
 			L.changed = false
 			W.DriversChanged()
 		end
+		return true
 	end)
 	if not ok then L.st.errors, L.lastError = L.st.errors + 1, tostring(err) end
+	return ok and err == true -- (true: the list was taken as an answer to my question)
 end
 
 ---------------------------------------------------------------------------
