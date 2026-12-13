@@ -3010,4 +3010,31 @@ return {
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "whatsnew_list_265" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Got it <Button> @WhatsNew.lua", screen = "whatsnew_list_265" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Search the Group Finder <Button> @Home.lua", screen = "whatsnew_list_265" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ask or search: how do I mute sounds? <Frame> @Find.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Find.lua <EditBox> @Find.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[pill] <Button> @Find.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Riding <Button> @Find.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driving <Button> @Find.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Map <Button> @Find.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sound and effects <Button> @Find.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Bug.lua <Frame> @Bug.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Bug.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Frame> @Bug.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <EditBox> @Bug.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Select all <Button> @Bug.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "curseforge.com/wow/addons/wuber <Frame> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "curseforge.com/wow/addons/wuber <EditBox> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Show a tip <Button> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Report a bug <Button> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Send feedback <Button> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

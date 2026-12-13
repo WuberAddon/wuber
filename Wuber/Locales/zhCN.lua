@@ -4297,6 +4297,11 @@ L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; p
 L["No unsure requests recorded yet."] = "尚未记录到不确定的请求。"
 L["Requests Wuber was unsure about"] = "Wuber不确定的请求"
 L["Type /wuber improve clear to empty this list."] = "输入 /wuber improve clear 可清空此列表。"
+-- UI/Bug.lua & UI/Settings/Panel.lua (2.6.5: /wuber netreport)
+L["/wuber netreport: a network report to copy and share (counts only, no names)"] = "/wuber netreport：可复制分享的网络报告（只有数字，没有名字）"
+L["How Wuber's messages went this session, as counts only: no player names. Wuber never sends this anywhere. Copy it and paste it where you like, for example the Wuber Discord, to help make Wuber faster."] = "本次游戏中Wuber消息的收发情况，只有数字，没有玩家名字。Wuber绝不会把它发送到任何地方。复制后粘贴到你喜欢的地方，例如Wuber的Discord，帮助让Wuber变得更快。"
+L["Network report"] = "网络报告"
+L["Nothing to report yet. Play a little longer, then try again."] = "暂时没有可报告的内容。再玩一会儿，然后重试。"
 -- Drive/Raincheck.lua & UI/Driver/Customers.lua & UI/Driver/Rows.lua (2.6.5 step 09h-a: Ride coupons; translated in 09ht)
 L["Coupon available"] = "有可用礼券"
 L["Coupon redeemed"] = "礼券已使用"

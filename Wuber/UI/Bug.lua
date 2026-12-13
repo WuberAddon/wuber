@@ -4,7 +4,7 @@
 --   report in a copy box (version, game build, UI scale, folded, role, class and level, open or closed, the last 10 errors
 --   and the last 20 events, the settings that differ from their defaults, and the other loaded addons) and a box for what happened. Other players' names become "player 1",
 --   "player 2"; nothing from chat; the report is cut to a cap (CAP) in a fixed order (CUT_ORDER) and ends with a line saying what was cut; nothing is ever sent: the player copies it to CurseForge.
--- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames, UI.Bug.ImproveReport, UI.Bug.OpenImprove, UI.Bug.CloseImprove, UI.Bug.ImproveShown, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
+-- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames, UI.Bug.ImproveReport, UI.Bug.OpenImprove, UI.Bug.CloseImprove, UI.Bug.ImproveShown, UI.Bug.NetReport, UI.Bug.OpenNetReport, UI.Bug.CloseNetReport, UI.Bug.NetReportShown, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
 -- Internals: names, anonymise, ago, line, shownName, charCount, assemble, build, frame
 -- Uses: UI.Kit
 -- Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Careful (DR.OopsLog, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
@@ -39,6 +39,12 @@ local IMPROVE = W.LWords(function() return {
 	rowHow = W.L["Copy this (Select all, Ctrl+C) to share examples. Nothing is sent by Wuber; player names are replaced by <name>."],
 	rowClear = W.L["Type /wuber improve clear to empty this list."],
 	rowEmpty = W.L["No unsure requests recorded yet."],
+} end)
+local NET = W.LWords(function() return {
+	rowTitle = W.L["Network report"],
+	rowHow = W.L["How Wuber's messages went this session, as counts only: no player names. Wuber never sends this anywhere. Copy it and paste it where you like, for example the Wuber Discord, to help make Wuber faster."],
+	rowClear = W.L["Press Ctrl+C to copy."],
+	rowEmpty = W.L["Nothing to report yet. Play a little longer, then try again."],
 } end)
 local SIZE = { w = 420, h = 486, inner = 380 }
 
@@ -304,6 +310,155 @@ function Bug.ImproveReport()
 		end
 	end
 	return table.concat(out, "\n")
+end
+
+---------------------------------------------------------------------------
+-- /wuber netreport: this session's network figures, as counts only
+---------------------------------------------------------------------------
+-- NOTHING in it comes from a name: every value is a number or passes a narrow pattern (a message kind is one capital
+-- letter, the channel notice the game's own capital word, a version digits and dots, the ruleset one of the game's).
+-- The labels are fixed English: tools/netreport-read.py reads a pasted report back. It fits one Discord message.
+
+local REPORT_MAX = 1899
+local VERSIONS_MAX = 8
+
+local function word(v, pattern, other)
+	v = type(v) == "string" and v or ""
+	return v:find(pattern) and v or other
+end
+
+local function sortedKeys(t, before)
+	local keys = {}
+	for k in pairs(t) do keys[#keys + 1] = k end
+	table.sort(keys, before)
+	return keys
+end
+
+local function pairsLine(counts, joiner)
+	local out = {}
+	for _, k in ipairs(sortedKeys(counts)) do
+		if counts[k] > 0 then out[#out + 1] = k .. (joiner or "=") .. counts[k] end
+	end
+	return #out > 0 and table.concat(out, " ") or "none"
+end
+
+-- "all 3/12 D 2/5": the median and the peak a minute over all n minutes (a quiet minute counts as 0), busiest kind first
+local function perMinute(rows, first, last, dir)
+	local n = last - first + 1
+	local per, total, sum = {}, {}, {}
+	for m = first, last do
+		local row = rows[m]
+		for kind, count in pairs(row and row[dir] or {}) do
+			kind = word(kind, "^%u$", "?")
+			per[kind] = per[kind] or {}
+			per[kind][m] = (per[kind][m] or 0) + count
+			total[kind] = (total[kind] or 0) + count
+			sum[m] = (sum[m] or 0) + count
+		end
+	end
+	local function figures(by)
+		local list = {}
+		for m = first, last do list[#list + 1] = by[m] or 0 end
+		table.sort(list)
+		local median = (list[math.floor((n + 1) / 2)] + list[math.floor(n / 2) + 1]) / 2
+		return string.format("%g/%d", median, list[n])
+	end
+	local all = 0
+	local kinds = sortedKeys(total, function(a, b)
+		if total[a] ~= total[b] then return total[a] > total[b] end
+		return a < b
+	end)
+	local out = {}
+	for _, kind in ipairs(kinds) do
+		all = all + total[kind]
+		out[#out + 1] = kind .. " " .. figures(per[kind])
+	end
+	if all == 0 then return "none", 0 end
+	return "all " .. figures(sum) .. " " .. table.concat(out, " "), all
+end
+
+local function failedSends(net)
+	local codes = {}
+	for _, row in pairs(type(net.results) == "table" and net.results or {}) do
+		for code, count in pairs(row) do
+			code = word(code, "^%d+$", code == "error" and "error" or nil)
+			-- 0: taken; 11: the game's chat lock, the message waits
+			if code and code ~= "0" and code ~= "11" then codes[code] = (codes[code] or 0) + count end
+		end
+	end
+	if (net.routeRefused or 0) > 0 then codes.route = net.routeRefused end
+	return pairsLine(codes)
+end
+
+local function ringFigures()
+	local told, s = 0, {}
+	for _, d in pairs(W.drivers) do
+		if d.told then told = told + 1 end
+	end
+	if W.RINGS_ON then s = W.Mod("Net.RingList").stats() end -- rings
+	local t = { told = told, provisional = tonumber(s.provisional) or 0, subscribers = tonumber(s.subscribers) or 0,
+		lists_sent = tonumber(s.sent) or 0 }
+	return pairsLine(t)
+end
+
+-- The report's text, or nil while there is nothing to report.
+function Bug.NetReport()
+	local net = W.net
+	if type(net) ~= "table" then return nil end
+	if W.NetSample then W.NetSample() end
+	local now = W.Mod("Net.Base").now()
+	local since = net.since or now
+	local minutes = math.max(0, math.floor((now - since) / 60))
+	local first = math.max(0, minutes - 1439)
+	local rows = net.minutes or {}
+	local sentLine, sent = perMinute(rows, first, minutes, "s")
+	local heardLine, heard = perMinute(rows, first, minutes, "r")
+	local bounces = 0
+	for m = first, minutes do bounces = bounces + (rows[m] and rows[m].b or 0) end
+
+	local versions, drivers = {}, 0
+	for _, ver in pairs(net.seen or {}) do
+		drivers = drivers + 1
+		ver = word(ver, "^%d[%d%.]*$", "unknown")
+		versions[ver] = (versions[ver] or 0) + 1
+	end
+	local byCount = sortedKeys(versions, function(a, b)
+		if versions[a] ~= versions[b] then return versions[a] > versions[b] end
+		return a > b
+	end)
+	local shown, other = {}, 0
+	for i, ver in ipairs(byCount) do
+		if i <= VERSIONS_MAX then shown[#shown + 1] = ver .. "x" .. versions[ver] else other = other + versions[ver] end
+	end
+	if other > 0 then shown[#shown + 1] = "otherx" .. other end
+
+	local dropped = {}
+	for kind, count in pairs(net.droppedBy or {}) do
+		kind = word(kind, "^%u$", "?")
+		dropped[kind] = (dropped[kind] or 0) + count
+	end
+	local droppedLine, failedLine = pairsLine(dropped), failedSends(net)
+	local notice = word(type(net.chanNotice) == "table" and net.chanNotice.name, "^[%u_]+$", nil)
+	if sent + heard + drivers == 0 and droppedLine == "none" and failedLine == "none" and not notice then return nil end
+
+	local barred = W.Mod("Net.Base").barred()
+	local channel = (barred and "refused") or (net.joined and "joined") or "out"
+	local ruleset = W.Ruleset and call(W.Ruleset) or nil
+	ruleset = word(ruleset, "^%u%u%-%a+$", "")
+	local lines = {
+		string.format("WNR1 v=%s type=%s min=%d sent=%d received=%d bounces=%.2f/min chan=%s first_driver=%s drivers=%d",
+			word(W.VERSION, "^[%w%.%-]+$", "unknown"), ruleset:match("%-(%a+)$") or "unknown", minutes, sent, heard,
+			bounces / (minutes - first + 1), notice and (channel .. ":" .. notice) or channel,
+			net.firstDriverAt and (math.max(0, math.floor(net.firstDriverAt - since)) .. "s") or "-", drivers),
+		"sent/min median/peak: " .. sentLine,
+		"received/min median/peak: " .. heardLine,
+		"dropped: " .. droppedLine,
+		"failed sends: " .. failedLine,
+		string.format("channel: joins=%d refusals=%d repairs=%d", net.joins or 0, net.chanRefused or 0, net.chanBarred or 0),
+		"driver versions: " .. (#shown > 0 and table.concat(shown, " ") or "none"),
+		"rings: " .. ringFigures(),
+	}
+	return table.concat(lines, "\n"):sub(1, REPORT_MAX)
 end
 
 -- Internal event names stay as they are; the report shows the old summoning addon's word as
@@ -667,17 +822,19 @@ local function layout(f)
 	local w = f.win
 	local h = (tonumber((w and w:GetHeight())) or SIZE.h) - (UI.HEAD_H or 56) - sheetFoot() - titleDrop(f)
 	f:SetSheetHeight(math.max(300, h))
-	if f.mode == "improve" then
-		f:SetTitle(IMPROVE.rowTitle)
+	-- the two copy sheets (/wuber improve, /wuber netreport): a title, words, the copy box and a line under it
+	local sheet = (f.mode == "improve" and IMPROVE) or (f.mode == "netreport" and NET) or nil
+	if sheet then
+		f:SetTitle(sheet.rowTitle)
 		if f.title and f.title.wuberWrapped and f.card and type(f.card.layFoot) == "function" then
 			f.card.topPad = 68
 			f.card.layFoot()
 		end
-		f.how:SetText(IMPROVE.rowHow)
+		f.how:SetText(sheet.rowHow)
 		showPart(f.noteLbl, false)
 		showPart(f.note, false)
 		showPart(f.copyLbl, false)
-		f.clearNote:SetText(IMPROVE.rowClear)
+		f.clearNote:SetText(sheet.rowClear)
 		f.clearNote:ClearAllPoints()
 		f.clearNote:SetPoint("BOTTOMLEFT", f.body, "BOTTOMLEFT", 16, 6)
 		f.clearNote:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -16, 6)
@@ -685,8 +842,8 @@ local function layout(f)
 		f.copy:ClearAllPoints()
 		f.copy:SetPoint("TOPLEFT", f.how, "BOTTOMLEFT", 0, -10)
 		f.copy:SetPoint("BOTTOMRIGHT", f.clearNote, "TOPRIGHT", 0, 8)
-		T.Tip(f.copy.edit, IMPROVE.rowTitle, IMPROVE.rowHow)
-		T.Tip(f.select, W.L["Select all"], IMPROVE.rowHow)
+		T.Tip(f.copy.edit, sheet.rowTitle, sheet.rowHow)
+		T.Tip(f.select, W.L["Select all"], sheet.rowHow)
 		return
 	end
 	f:SetTitle(W.L["Report a bug"])
@@ -717,6 +874,11 @@ end
 local function refresh(f)
 	if f.mode == "improve" then
 		f.text = Bug.ImproveReport()
+		f.copy:SetText(f.text)
+		return
+	end
+	if f.mode == "netreport" then
+		f.text = Bug.NetReport() or NET.rowEmpty
 		f.copy:SetText(f.text)
 		return
 	end
@@ -867,6 +1029,25 @@ function Bug.OpenImprove()
 	return true
 end
 
+-- Opens the /wuber netreport copy sheet: this session's network figures, counts only.
+function Bug.OpenNetReport()
+	if Bug.FeedbackShown() then Bug.CloseFeedback(true) end
+	local ui = KitMod.ui
+	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
+	local f = frame()
+	if not f then return false end
+	pcall(f.note.edit.ClearFocus, f.note.edit)
+	f.mode = "netreport"
+	place(f)
+	followWindow(f)
+	layout(f)
+	refresh(f)
+	f:Open()
+	f.holder:SetShown(true)
+	selectAll(f)
+	return true
+end
+
 function Bug.Close(instant)
 	local f = Bug.frame
 	if not f then return end
@@ -879,8 +1060,16 @@ function Bug.CloseImprove(instant)
 	if Bug.ImproveShown() then Bug.Close(instant) end
 end
 
+function Bug.CloseNetReport(instant)
+	if Bug.NetReportShown() then Bug.Close(instant) end
+end
+
+function Bug.NetReportShown()
+	return Bug.frame ~= nil and Bug.frame.open == true and Bug.frame.holder:IsShown() == true and Bug.frame.mode == "netreport"
+end
+
 function Bug.Shown()
-	return Bug.frame ~= nil and Bug.frame.open == true and Bug.frame.holder:IsShown() == true and Bug.frame.mode ~= "improve"
+	return Bug.frame ~= nil and Bug.frame.open == true and Bug.frame.holder:IsShown() == true and Bug.frame.mode == "bug"
 end
 
 function Bug.ImproveShown()
@@ -1021,7 +1210,7 @@ local function makeFeedbackFrame()
 end
 
 function Bug.OpenFeedback()
-	if Bug.Shown() or Bug.ImproveShown() then Bug.Close(true) end
+	if Bug.Shown() or Bug.ImproveShown() or Bug.NetReportShown() then Bug.Close(true) end
 	local ui = KitMod.ui
 	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
 	local f = makeFeedbackFrame()
