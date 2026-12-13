@@ -708,14 +708,14 @@ end
 -- it only when this asker does not hold my current one (none whispered her in NETK.TURN_D_KEEP s, or it changed beyond state
 -- and price), and alone when the table would name nobody else; never the same D twice to one asker in NETK.TURN_D_SAME s. It goes on the footing of a plain answer (drainOwed: the same
 -- order, watermark and outbox), never staged behind other work. Returns the whispers queued (0: nothing owed now; false: the
--- outbox refused) and whether my D went.
+-- outbox refused all of it, so she stays owed) and whether my D went. The table's went() runs only when a table message left.
 local function turnAnswer(r, rb, t, busy)
 	local prev = told[r.key]
 	local held = type(r.turn) == "table" and r.turn[10] == "1" -- (her question says she holds my row: a lost D is sent again)
 	local same = prev and prev.sig == signature(rb) and t - prev.at < NETK.TURN_D_SAME -- (a repeated question costs no second D)
 	local dDue = not same and not (held and prev and prev.sig ~= "X" and t - prev.at < NETK.TURN_D_KEEP and prev.rest == restSig(rb))
-	local msgs, others
-	if type(Mod.turnTable) == "function" then msgs, others = Mod.turnTable(r.key, r.turn, rb, t) end
+	local msgs, others, went
+	if type(Mod.turnTable) == "function" then msgs, others, went = Mod.turnTable(r.key, r.turn, rb, t) end
 	if dDue and (busy or not msgs or others == 0) then return whisperBeacon(r.addr, rb) and 1 or false, true end
 	if not msgs then return 0, false end
 	local n = 0
@@ -723,9 +723,11 @@ local function turnAnswer(r, rb, t, busy)
 		if not whisperBeacon(r.addr, rb) then return false end
 		n = 1
 	end
+	local tabled = false
 	for _, m in ipairs(msgs) do
-		if W.SendTo(r.addr, m[1], unpack(m, 2, table.maxn(m))) ~= false then n = n + 1 end
+		if W.SendTo(r.addr, m[1], unpack(m, 2, table.maxn(m))) ~= false then n, tabled = n + 1, true end
 	end
+	if tabled then went() elseif n == 0 then return false end
 	return n, dDue
 end
 

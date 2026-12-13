@@ -749,6 +749,54 @@ test("spec A4: no D to an asker who was whispered the same D in the last 15 s, w
 	T.clean(w)
 end)
 
+test("all for one: a table discarded under load or refused does not start the gap between answers; the next question is answered", function()
+	local w = T.newWorld({ seed = 39 })
+	local d1 = tDriver(w, dname(1), { netOnly = true })
+	local d2 = tDriver(w, dname(2), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d1) T.goOnline(d2)
+	w:advance(30)
+	local me, RL, NETK = dname(1), d1.W.Mod("Net.RingList"), d1.W.Mod("Net.Base").NETK
+	local q = d1.W.Encode("Q", "0", "", "", "", "l", "", d1.W.VERSION)
+	local qh = d1.W.Encode("Q", "0", "", "", "", "l", "", d1.W.VERSION, "", "", "1") -- (field 10: she holds my row)
+	-- the driver's next send of this kind is refused, once
+	local send, refuse = d1.W.SendTo, nil
+	d1.W.SendTo = function(name, kind, ...)
+		if kind == refuse then refuse = nil return false end
+		return send(name, kind, ...)
+	end
+	local function ask(name, question, secs)
+		if not w:player(name) then w:addBot(name, { spot = "Orgrimmar" }) end
+		local mark = #w.addonLog
+		w:inject(name, question, "WHISPER", d1)
+		w:advance(secs or 3)
+		return kindsTo(w, me, name, mark)
+	end
+	-- under load: her row alone, the table dropped; she asks again inside the gap and gets it
+	local tables, busy = RL.stats().tables, NETK.TURN_BUSY
+	NETK.TURN_BUSY = -1
+	local a = ask("Busy Asker", q)
+	NETK.TURN_BUSY = busy
+	eq(a.D, 1, "under load: my row") eq(a.Z, 0, "and no table")
+	eq(RL.stats().tables, tables, "a dropped table is not counted")
+	eq(ask("Busy Asker", qh).Z, 1, "the next question is answered with the table")
+	eq(RL.stats().tables, tables + 1, "and it counts once it has left")
+	-- my row refused: she stays owed and gets row and table on the retry
+	refuse = "D"
+	a = ask("Row Asker", q, 5)
+	eq(a.D, 1, "refused row: sent on the retry") eq(a.Z, 1, "with the table")
+	-- the table refused after my row left: the next question gets it
+	refuse = "Z"
+	a = ask("Table Asker", q)
+	eq(a.D, 1, "refused table: my row went") eq(a.Z, 0, "the table did not")
+	eq(ask("Table Asker", qh).Z, 1, "the next question is answered with the table")
+	-- the table alone refused: nothing left, so she stays owed
+	eq(ask("Alone Asker", q, 12).Z, 1, "first: her row and the table")
+	refuse = "Z"
+	eq(ask("Alone Asker", qh, 5).Z, 1, "a refused table that was the whole answer is tried again")
+	T.clean(w)
+end)
+
 test("all for one: a busy driver (sixty older askers a minute) still answers a table question within 15 s", function()
 	local w = T.newWorld({ seed = 33 })
 	local d = tDriver(w, dname(1), { netOnly = true })

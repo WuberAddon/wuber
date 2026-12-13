@@ -1448,17 +1448,16 @@ end
 -- A table question (Net.Beacons turnAnswer calls this when her answer's turn comes, on the footing of a plain answer): my
 -- table as one packed list (two M for an asker who reads no packed list), my own row first (from my beacon b: her row of me
 -- is refreshed by it, never built from it), even when I hold nobody else, so she knows I answered. Returns the messages
--- ({ kind, fields... }) and how many rows of other drivers they hold; nil when no table is owed (she is on a ride with me, or
--- I answered her in the last K.LIST_GAP s). No subscription and nothing pushed later: she asks another driver next time.
+-- ({ kind, fields... }), how many rows of other drivers they hold, and went(), which the sender calls once the table has really
+-- left: only then does the K.LIST_GAP start and the table count, so one discarded under load or refused costs her nothing. nil
+-- when no table is owed (she is on a ride with me, or a table went to her in the last K.LIST_GAP s). No subscription and
+-- nothing pushed later: she asks another driver next time.
 function Mod.turnTable(key, fields, b, t)
 	if not Mod.ensure() then return nil end
 	local q = Mod.parseQ(fields)
 	if not (q and q.turn) or onRideWithMe(key) then return nil end
 	local gapAt = S.gap[key]
 	if gapAt and t - gapAt < K.LIST_GAP then return nil end
-	S.gap[key] = t
-	dropSub(key) -- (a subscription she held from an older question of hers is over: tables replace it)
-	S.stats.tables = S.stats.tables + 1
 	local rows = tableRows(q.place, key, t)
 	local others = #rows
 	local me = W.CleanName(W.UnitName("player"))
@@ -1472,13 +1471,17 @@ function Mod.turnTable(key, fields, b, t)
 		local fields2, _, used = (packed and Mod.buildZ or Mod.buildM)("f", rows, nil, q.place)
 		if not fields2 then break end
 		out[#out + 1] = { packed and "Z" or "M", unpack(fields2, 1, table.maxn(fields2)) }
-		S.stats.f = S.stats.f + 1
-		if packed then S.stats.z = S.stats.z + 1 end
 		for _ = 1, used do table.remove(rows, 1) end
 		if #rows == 0 or used == 0 then break end
 	end
 	if #out == 0 then return nil end
-	return out, others
+	return out, others, function()
+		S.gap[key] = t
+		dropSub(key) -- (a subscription she held from an older question of hers is over: tables replace it)
+		S.stats.tables = S.stats.tables + 1
+		S.stats.f = S.stats.f + #out
+		if packed then S.stats.z = S.stats.z + #out end
+	end
 end
 
 -- The one name a table question carried: an open driver the rider heard herself that my last table to her lacked. A name I
