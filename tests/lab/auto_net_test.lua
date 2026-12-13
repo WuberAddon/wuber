@@ -1,5 +1,5 @@
 -- tests/lab/auto_net_test.lua: the Auto check's network rows (lab/WuberLab/AutoNet.lua) in the fake game.
--- On the current Wuber every step passes (NET-1 joined, NET-2 a lost join repaired, NET-3 counters, NET-4 bounce back-off,
+-- On the current Wuber every step passes (NET-1 joined, NET-2 a refused channel left alone, NET-3 counters, NET-4 bounce back-off,
 -- NET-5 priorities under a burst), what one player cannot do is "skipped: alone" (NET-6), the only messages that leave are
 -- the burst's whispers to the player's own name, and WuberDB, the stubbed names and the channel are as before.
 -- On a Wuber copy with one 2.6.5 fix undone (the client's opts.rewrite changes the source it loads) the step says look.
@@ -62,9 +62,10 @@ local function undo(file, find, repl)
 	return rewrite, function() return hit end
 end
 
-local function client(w, rewrite)
+local function client(w, rewrite, before)
 	local c = w:addClient(ME, { spot = "Undercity", class = "WARLOCK", money = 100000, addons = { "Wuber", "WuberLab" },
 		allowMissing = not T.HAVE_UI, screenW = 1920, screenH = 1080, rewrite = rewrite })
+	if before then before(c) end
 	settle(w)
 	c.env.IsInGuild = function() return true end
 	c.env.Screenshot = function() c.env.C_Timer.After(0.2, function() c:fire("SCREENSHOT_SUCCEEDED") end) end
@@ -72,15 +73,15 @@ local function client(w, rewrite)
 end
 
 -- an Auto check over the named screens: the saved result, the client, the world, and what was there before
-local function autoRun(words, rewrite)
+local function autoRun(words, rewrite, before)
 	local w = newWorld()
 	w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
-	local c = client(w, rewrite)
+	local c = client(w, rewrite, before)
 	local L, W = c.ns.WuberLab, c.W
 	W.UI.Toggle(true)
 	w:advance(2)
 	local was = { db = dbText(c), addon = #w.addonLog, whisper = #(w.whispers or {}), chat = #(w.chatPosts or {}), invite = #(w.invites or {}),
-		check = W.CheckChannel, flush = W.FlushQueue, sendTo = W.SendTo, rejoins = W.net.chanRejoins or 0 }
+		check = W.CheckChannel, flush = W.FlushQueue, sendTo = W.SendTo }
 	local started, why = L.AutoStart({ words = words })
 	ok(started, "the Auto check started: " .. tostring(why))
 	for _ = 1, 2400 do
@@ -118,7 +119,7 @@ test("lab auto net: on the current Wuber every network step passes, only whisper
 	if os.getenv("LABNET_SHOW") then
 		for _, r in ipairs(last.results or {}) do print(r.id, r.status, r.kind, r.steps, r.detail) end
 	end
-	for _, step in ipairs({ "NET-1", "NET-2", "NET-3", "NET-4", "NET-5" }) do
+	for _, step in ipairs({ "NET-1", "NET-3", "NET-4", "NET-5" }) do
 		eq((last.steps or {})[step], "pass", step .. " passes: " .. rows(last, step))
 	end
 	-- what one player cannot do: a skip that says so
@@ -132,9 +133,9 @@ test("lab auto net: on the current Wuber every network step passes, only whisper
 		end
 	end
 	eq(alone, 3, "three checks need a second account")
-	-- the repair was the real one, once, and timed
-	ok(rows(last, "NET-2"):find("left the channel and was back in it", 1, true), "the drill's line: " .. rows(last, "NET-2"))
-	eq((W.net.chanRejoins or 0) - was.rejoins, 1, "one repair")
+	-- nothing was refused, so nothing to judge, and the channel was not touched
+	eq((last.steps or {})["NET-2"], "skip", "NET-2 is a skip: " .. rows(last, "NET-2"))
+	eq(W.net.chanBarred, nil, "the channel was not given up")
 	eq(W.net.joinFails or 0, 0, "no failed join")
 	ok(W.OnNetwork(), "in the channel at the end")
 	-- the bounce steps, and nothing of the made-up name stays
@@ -183,8 +184,24 @@ local function lookTest(name, words, file, find, repl, step, says)
 	end)
 end
 
-lookTest("refused channel sends that start no repair: NET-2 says look", { "a_net_channel" },
-	"Net/Base.lua", 'if not rejoin("lost", 0) then return end', "if true then return end", "NET-2", "started no repair")
+local function refusedOnce(c) c.refuseJoins = 1 end
+
+test("lab auto net: on a refused character NET-2 passes (given up, not listed)", function()
+	local last, c, w = autoRun({ "a_net_channel" }, nil, refusedOnce)
+	eq(problems(last), "", "no check broke")
+	eq((last.steps or {})["NET-2"], "pass", "NET-2 passes: " .. rows(last, "NET-2"))
+	ok(rows(last, "NET-2"):find("NOT_ALLOWED_IN_CHANNEL", 1, true), "the game's own word: " .. rows(last, "NET-2"))
+	clean(w)
+end)
+
+test("lab auto net: a given-up channel that stays listed: NET-2 says look", function()
+	local rewrite, hit = undo("Net/Base.lua", 'pcall(LeaveChannelByName, W.CHANNEL)\n\t\tif why ==', "if why ==")
+	local last, c, w = autoRun({ "a_net_channel" }, rewrite, refusedOnce)
+	ok(hit(), "the broken copy was made")
+	eq((last.steps or {})["NET-2"], "look", "NET-2 says look: " .. rows(last, "NET-2"))
+	ok(rows(last, "NET-2"):find("still listed", 1, true), "it says what is wrong: " .. rows(last, "NET-2"))
+	clean(w)
+end)
 
 lookTest("a bounced name whispered again: NET-4 says look", { "a_net_bounce" },
 	"Net/Transport.lua", "local off = HELD_BACK[kind] and BaseMod.away(key, now())", "local off = false", "NET-4", "was queued all the same")
@@ -197,32 +214,6 @@ lookTest("flight prices at a ride message's priority: NET-5 says look", { "a_net
 
 lookTest("a give-up not counted by kind: NET-3 says look", { "a_net_burst", "a_net_counters" },
 	"Net/Transport.lua", "by[kind] = (by[kind] or 0) + 1", "by[kind] = (by[kind] or 0) + 0", "NET-3", "they do not add up")
-
-test("lab auto net: stopped in the middle of the repair, Wuber's own channel check is back and joins the channel again", function()
-	local w = newWorld()
-	local c = client(w)
-	local L, W = c.ns.WuberLab, c.W
-	W.UI.Toggle(true)
-	w:advance(2)
-	local check = W.CheckChannel
-	ok(W.OnNetwork(), "control: in the channel")
-	local started, why = L.AutoStart({ words = { "a_net_channel" } })
-	ok(started, "the Auto check started: " .. tostring(why))
-	local left = false
-	for _ = 1, 40 do
-		w:advance(0.25)
-		if not W.OnNetwork() then left = true break end
-	end
-	ok(left, "the drill left the channel")
-	L.AutoStop("test")
-	ok(not L.AutoRunning(), "the Auto check stopped")
-	ok(W.CheckChannel == check, "W.CheckChannel is Wuber's own again")
-	w:advance(30)
-	ok(W.OnNetwork(), "Wuber joined the channel again by itself")
-	eq(W.net.joinFails or 0, 0, "no failed join")
-	eq(#w.errors, 0, "Lua errors: " .. table.concat(w.errors, "; "))
-	clean(w)
-end)
 
 test("lab auto net: the network watch counts Wuber's own bounces, and those of a name that had bounced in the 5 minutes before", function()
 	local w = newWorld()
@@ -272,35 +263,6 @@ test("lab auto net: the burst is never the first thing this login sends: with no
 		if w.addonLog[i].from == ME and tostring(w.addonLog[i].text):find("^LAB~net~") then mine = mine + 1 end
 	end
 	eq(mine, 0, "no burst whisper left")
-	clean(w)
-end)
-
-test("lab auto net: the repair drill run twice in a row never reads look: the second is a pass, or a skip that names Wuber's wait", function()
-	local w = newWorld()
-	local c = client(w)
-	local L, W = c.ns.WuberLab, c.W
-	W.UI.Toggle(true)
-	w:advance(2)
-	local seen = {}
-	for i = 1, 2 do
-		local started, why = L.AutoStart({ words = { "a_net_channel" } })
-		ok(started, "run " .. i .. " started: " .. tostring(why))
-		for _ = 1, 400 do
-			if not L.AutoRunning() then break end
-			w:advance(0.25)
-		end
-		ok(not L.AutoRunning(), "run " .. i .. " reached its end")
-		local last = L.lastAuto or {}
-		seen[i] = (last.steps or {})["NET-2"]
-		ok(seen[i] == "pass" or seen[i] == "skip", "run " .. i .. ": NET-2 is a pass or a skip, got " .. tostring(seen[i]) .. ": " .. rows(last, "NET-2"))
-		if seen[i] == "skip" then
-			ok(rows(last, "NET-2"):find("wait before the next repair still runs", 1, true), "the skip names the wait: " .. rows(last, "NET-2"))
-		end
-	end
-	eq(seen[1], "pass", "the first drill repaired the channel")
-	w:advance(20)
-	ok(W.OnNetwork(), "in the channel at the end")
-	eq(#w.errors, 0, "Lua errors: " .. table.concat(w.errors, "; "))
 	clean(w)
 end)
 
