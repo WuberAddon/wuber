@@ -7,4 +7,5 @@
 ## SavedVariablesPerCharacter: WuberLabBarDB
 
 StepsData.lua
+NetTest.lua
 Bar.lua

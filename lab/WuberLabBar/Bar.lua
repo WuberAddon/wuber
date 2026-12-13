@@ -471,6 +471,10 @@ item("Full Auto round", "Full Auto round: the whole round on any language (every
 	factsForGood()
 	lab("round full")
 end)
+item("Network test", "Network test (2.6.5): buttons for the channel checks: your Wuber channels, the net report, filling and freeing channel slots, and the two account password, mute, kick and ban checks. What happens is printed with CK in front and saved for Claude.", function()
+	local T = rawget(_G, "WuberLabNetTest")
+	if T then T.Toggle() else say("Network test isn't loaded (a new file: restart the game fully once)") end
+end)
 item("Channel check", "Channel check (reads only, sends nothing): lists the chat channels this game client has joined, by their names in its language, which one Wuber's advert would post in, and the advert line itself. For the language round.", function()
 	local W = wuberW()
 	if not W then say("Wuber isn't loaded") return end
