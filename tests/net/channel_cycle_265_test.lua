@@ -831,11 +831,8 @@ test("channel cycle 265 A12 v2: six dropped channel messages in a minute delay n
 	for _ = 1, 6 do chan(d).mayTransmit("D") end -- (the minute's budget spent: every channel D is dropped unasked)
 	w:advance(4) -- (the outbox full again)
 	local t0 = w.time
-	for i = 1, 6 do
-		setPrice(d, 30000 + i)
-		d.W.SendBeacon()
-		w:advance(0.1)
-	end
+	local capped0 = chan(d).status().capped
+	for _ = 1, 6 do d.W.SendChannel("Q") end -- (six channel messages, each dropped by the budget before the game is asked)
 	local sentAt = w.time
 	for i = 1, 4 do d.W.SendTo(TESTCHAR, "K", tostring(i), "1") end
 	w:advance(3)
@@ -845,7 +842,7 @@ test("channel cycle 265 A12 v2: six dropped channel messages in a minute delay n
 			late = late + 1
 		end
 	end
-	ok(chan(d).status().capped >= 1, "channel messages were dropped (" .. chan(d).status().capped .. ")")
+	eq(chan(d).status().capped - capped0, 6, "six channel messages were dropped")
 	eq(#chanSent(w, ANITA, t0 + 0.05), 0, "none of them went")
 	eq(late, 0, "no whisper waited a second for them")
 	T.clean(w)
