@@ -3,7 +3,7 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST,
---   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX}
+--   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
 -- Internals: capLeft, directoryGone, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper,
 --   held / newsFor (the names a peer holds already, from our Ks to her and hers to us: a K with nothing else is not sent; sets
 --   Net.Transport.namesLeft)
@@ -59,6 +59,7 @@ NETK.BOUNCE_KEEP = 14400   -- a row of bounces (fb.bounced) is forgotten this lo
 NETK.KNOWN_MAX = 40        -- known drivers (confirmed) asked at most
 NETK.SEEDS_KNOWN = 8       -- starter-list seeds kept at most in KnownDrivers
 NETK.SEEDS_PER_ROUND = 2   -- starter-list seeds asked at most in one whisper round
+NETK.HELPER_SAME_AGE = 600 -- with no channel, Helper drivers heard within the same ten minutes are one age: each client its own order
 NETK.PEERS_MAX = 30        -- contacts kept (W.db.peers)
 NETK.GOSSIP_NAMES = 8      -- names in a K
 NETK.GOSSIP_FRESH = 1800   -- only drivers heard directly in the last 30 min are passed on
@@ -339,7 +340,7 @@ local function loadHelperList()
 		if a.heard ~= b.heard then return a.heard > b.heard end
 		return a.key < b.key
 	end)
-	helperState = { valid = true, outdated = outdated, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0 }
+	helperState = { valid = true, outdated = outdated, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0, loadedAt = now() }
 	if W.db and W.db.helperListMade ~= made then
 		W.db.helperListMade = made
 		W.Print(W.Lf("Wuber Helper connected: %d drivers to check on your realm type and faction.", #drivers))
@@ -366,6 +367,32 @@ end
 
 function W.HelperOutdated()
 	return helperState.outdated == true
+end
+
+-- Which of two Helper drivers is asked first: the one not asked yet (or longest ago), then the one the Helper heard later.
+-- cold (no channel): ages count in steps of NETK.HELPER_SAME_AGE, and within one step each client shuffles for itself (drawn
+-- once a driver, so the order holds), so that new players do not all ask the same first names.
+local function helperBefore(aAsked, a, bAsked, b, cold)
+	if aAsked ~= bAsked then return aAsked < bAsked end
+	if cold then
+		local x, y = math.floor(a.heard / NETK.HELPER_SAME_AGE), math.floor(b.heard / NETK.HELPER_SAME_AGE)
+		if x ~= y then return x > y end
+		a.own, b.own = a.own or math.random(), b.own or math.random()
+		if a.own ~= b.own then return a.own < b.own end
+	elseif a.heard ~= b.heard then
+		return a.heard > b.heard
+	end
+	return a.key < b.key
+end
+
+-- No channel, and it is not just the join still to come: the login round's time is over, or the player is looking already.
+local function noChannel()
+	if not helperState.valid or W.OnNetwork() then return false end
+	if now() - (helperState.loadedAt or now()) >= 10 then return true end
+	local UI = W.UI
+	if type(UI) ~= "table" or type(UI.IsShown) ~= "function" then return false end
+	local ok, shown = pcall(UI.IsShown)
+	return ok and shown == true
 end
 
 -- The drivers this client knows and may ask by whisper: the founder's team, favourites,
@@ -447,17 +474,29 @@ function W.KnownDrivers()
 		if not isPureSeed(e) and not isPureHelper(e) then return 3 end
 		return 4
 	end
+	-- With no channel the Helper's list is all a new player has: a starter-list name that is on it is no longer a guess
+	-- but one of its drivers, asked in the Helper's order. A name that bounced is dropped from the list until she is heard again.
+	local cold = noChannel()
 	if helperState.valid then
 		local tNow, eligible = now(), {}
+		local asked, gone, drop = helperState.asked, fb.gone, {}
 		for _, h in ipairs(helperState.drivers) do
 			if h.key ~= me and not W.IsHidden(h.key) and (founderWorld or not W.CREATOR[h.key]) then
+				if fb.offlineUntil[h.key] or fb.bounced[h.key] then gone[h.key] = true end
 				local existing = by[h.key]
 				if existing then
+					if cold and isPureSeed(existing) then
+						if gone[h.key] then
+							drop[existing] = true
+						else
+							existing.seed, existing.helper, existing.helperAsked = nil, true, asked[h.key] or 0
+						end
+					end
 					if not existing.seed then
 						existing.helper = true
-						existing.helperHeard = h.heard
+						existing.helperHeard, existing.helperRow = h.heard, h
 					end
-				else
+				elseif not gone[h.key] then
 					local answered = fb.answeredAt[h.key] ~= nil or W.drivers[h.key] ~= nil or fb.chanHeard[h.key] ~= nil
 					local backedOff = BaseMod.away(h.key, tNow) or (fb.qAt[h.key] and tNow - fb.qAt[h.key] < 300)
 					if not answered and not backedOff then
@@ -466,16 +505,19 @@ function W.KnownDrivers()
 				end
 			end
 		end
-		local asked = helperState.asked
+		if next(drop) then
+			local left = {}
+			for _, e in ipairs(out) do
+				if not drop[e] then left[#left + 1] = e end
+			end
+			out = left
+		end
 		table.sort(eligible, function(a, b)
-			local aa, ba = asked[a.key] or 0, asked[b.key] or 0
-			if aa ~= ba then return aa < ba end
-			if a.heard ~= b.heard then return a.heard > b.heard end
-			return a.key < b.key
+			return helperBefore(asked[a.key] or 0, a, asked[b.key] or 0, b, cold)
 		end)
 		for i = 1, math.min(#eligible, NETK.KNOWN_MAX) do
 			local h = eligible[i]
-			local e = { key = h.key, name = h.name, addr = h.name, helper = true, helperHeard = h.heard, helperAsked = asked[h.key] or 0 }
+			local e = { key = h.key, name = h.name, addr = h.name, helper = true, helperHeard = h.heard, helperRow = h, helperAsked = asked[h.key] or 0 }
 			by[h.key] = e
 			out[#out + 1] = e
 		end
@@ -515,10 +557,7 @@ function W.KnownDrivers()
 			local ah, bh = a.helper == true, b.helper == true
 			if ah ~= bh then return ah end
 			if ah then
-				local aa, ba = a.helperAsked or 0, b.helperAsked or 0
-				if aa ~= ba then return aa < ba end
-				local ha, hb = a.helperHeard or 0, b.helperHeard or 0
-				if ha ~= hb then return ha > hb end
+				return helperBefore(a.helperAsked or 0, a.helperRow, b.helperAsked or 0, b.helperRow, cold)
 			else
 				return (a.seedOrder or 0) < (b.seedOrder or 0)
 			end
