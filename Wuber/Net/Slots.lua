@@ -9,7 +9,7 @@
 -- Internals: SLOTS (the constants)
 -- Uses: Core.Base, Core.Runtime
 -- Later: (none)
--- Events: listens CHAT_MSG_SYSTEM (the game's own channel limit line, by the client's own format string); W.OnLogin,
+-- Events: listens CHAT_MSG_SYSTEM (the game's own channel limit line, by the client's own string); W.OnLogin,
 --   W.AfterCombat
 -- Standalone: no
 -- Test: tests/net/channel_slots_265_test.lua
@@ -22,6 +22,7 @@ local SLOTS = {
 	TOTAL = 20,  -- chat channels one character can be in (measured in game, 13 Dec 2026)
 	-- the GlobalStrings name(s) of the game's "you can only be in N channels" line
 	LIMIT_GLOBALS = { "ERR_TOO_MANY_CHAT_CHANNELS" },
+	ENGLISH_LINE = "^You can only be in (%d+) channels at a time%.$", -- for a client without the global
 	WANTED = 3,  -- free slots Wuber works best with
 	SETTLE = 90, -- s after login: past the 60 s the channel join waits for the game's own channels
 }
@@ -50,13 +51,18 @@ function W.FreeChannelSlots()
 	return math.max(0, (limitSeen or SLOTS.TOTAL) - others)
 end
 
--- The N of the game's limit line in this client's language (its own format string), else nil.
+-- The N of the game's limit line in this client's language, else nil. The client's string has the number as %d or
+-- written into it; with no string at all, the English line measured in game is matched.
 local function limitIn(text, fmt)
-	if type(fmt) ~= "string" then return nil end
+	if type(fmt) ~= "string" then return tonumber(text:match(SLOTS.ENGLISH_LINE)) end
 	local p = fmt:gsub("%%%d%$([ds])", "%%%1") -- (positional forms: %1$d)
-	if not p:find("%d", 1, true) then return nil end
+	local formatted = p:find("%d", 1, true)
 	p = p:gsub("([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1")
-	p = p:gsub("%%d", "(%%d+)"):gsub("%%s", ".-")
+	if formatted then
+		p = p:gsub("%%d", "(%%d+)"):gsub("%%s", ".-")
+	else
+		p = p:gsub("%d+", "(%%d+)")
+	end
 	return tonumber(text:match("^" .. p .. "$"))
 end
 

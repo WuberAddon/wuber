@@ -51,11 +51,15 @@ test("channel slots 265: free is 20 less the channels that are not Wuber's own",
 	T.clean(w)
 end)
 
-test("channel slots 265: the game's own limit line replaces 20, read through the client's format string", function()
+test("channel slots 265: the game's own limit line replaces 20, read through the client's string", function()
 	for _, case in ipairs({
 		{ "You can only be in %d channels at a time.", "You can only be in 10 channels at a time." },
 		{ "Ihr k\195\182nnt nur in %1$d Kan\195\164len (gleichzeitig) sein.",
 			"Ihr k\195\182nnt nur in 10 Kan\195\164len (gleichzeitig) sein." },
+		-- the number written into the client's string, not %d
+		{ "You can only be in 20 channels at a time.", "You can only be in 10 channels at a time." },
+		-- no such global: the English line
+		{ nil, "You can only be in 10 channels at a time." },
 	}) do
 		local w, r = world(7)
 		w:advance(30)
