@@ -230,3 +230,61 @@ test("rest 2.6.5 T2: a server the code cannot name still gets a starter list (no
 	eq(founders, 0, "never the founders off their ruleset")
 	T.clean(w)
 end)
+
+-- The channel research's idea 2: the game lists WuberNet but shows it disabled (as from 10 Dec 2026). Counted as refused at
+-- once: given up (left, the waits of the one rule), with no refused channel send first. The game's own channels showing
+-- disabled change nothing.
+local function listShows(c, disabledName)
+	local real = c.env.GetChannelList
+	c.env.GetChannelList = function()
+		local res = { real() }
+		for i = 1, #res, 3 do
+			if type(res[i + 1]) == "string" and res[i + 1]:lower() == disabledName:lower() then res[i + 2] = true end
+		end
+		return unpack(res)
+	end
+end
+
+local function chanSends(w, from, since)
+	local n = 0
+	for i = (since or 0) + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == from and e.chatType == "CHANNEL" then n = n + 1 end
+	end
+	return n
+end
+
+test("rest 2.6.5 channel: WuberNet listed but disabled is given up at once, with no refused send first", function()
+	local w = T.newWorld({ seed = SEED })
+	local d = T.driver(w, ANITA)
+	T.settle(w)
+	local W = d.W
+	local base = W.Mod("Net.Base")
+	ok(W.OnNetwork(), "in the channel")
+	eq(base.barred(), false, "not given up")
+	listShows(d, W.CHANNEL)
+	local mark = #w.addonLog
+	local refused = W.net.chanRefused or 0
+	d:fire("CHANNEL_UI_UPDATE")
+	w:advance(1)
+	ok(base.barred(), "given up at once")
+	eq(W.net.chanRefused or 0, refused, "no refused send was needed")
+	eq(chanSends(w, ANITA, mark), 0, "nothing was sent into it")
+	w:advance(10)
+	eq(W.OnNetwork(), false, "left")
+	T.clean(w)
+end)
+
+test("rest 2.6.5 channel: the game's own channels showing disabled change nothing", function()
+	local w = T.newWorld({ seed = SEED })
+	local d = T.driver(w, ANITA)
+	T.settle(w)
+	local W = d.W
+	listShows(d, "General")
+	listShows(d, "Trade")
+	d:fire("CHANNEL_UI_UPDATE")
+	w:advance(12)
+	eq(W.Mod("Net.Base").barred(), false, "not given up")
+	ok(W.OnNetwork(), "still in it")
+	T.clean(w)
+end)

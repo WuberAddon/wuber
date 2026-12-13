@@ -969,6 +969,7 @@ end
 -- (at most every 10 s, and only once the game's channels are in). Returns whether we are in it.
 function W.CheckChannel(tryJoin)
 	if W.OnNetwork() then
+		if Mod.disabledNow() then return false end -- 2.6.5: listed but disabled by the game = refused (given up at once)
 		hideChannel()
 		keepAfterGame()
 		if not wasOn then
@@ -1035,7 +1036,7 @@ end
 -- after the last one, back to the first name and the waits above.
 NETK.LOST_AFTER = 2
 NETK.BAR_WAITS = { 600, 1800, 3600 }
--- why: "refused" (the join's notice) or "lost" (refused sends). delay: seconds before the leave (a refused join's own
+-- why: "refused" (the join's notice), "lost" (refused sends) or "disabled" (the game's list, Mod.disabledNow). delay: seconds before the leave (a refused join's own
 -- updates come first).
 local function barChannel(why, delay)
 	if bar.on or type(LeaveChannelByName) ~= "function" then return false end
@@ -1057,7 +1058,7 @@ local function barChannel(why, delay)
 			return
 		end
 		pcall(LeaveChannelByName, W.CHANNEL)
-		if why == "refused" then fb.pingLost = true end -- (the question sent into it was lost: the next join asks again)
+		if why == "refused" or why == "disabled" then fb.pingLost = true end -- (the question sent into it was lost: the next join asks again)
 		if W.SPARE_CHANNEL_ON then W.CHANNEL = spare or MAIN_CHANNEL end
 		W.After(LEAVE_WAIT, function()
 			bar.leaving = false
@@ -1092,6 +1093,24 @@ function Mod.joinRefused(name) -- (Net.Inbox)
 	local n = str(name)
 	if n and n ~= "" and n:lower():gsub("^%d+%.%s*", "") ~= W.CHANNEL:lower() then return end
 	barChannel("refused", 1)
+end
+
+-- 2.6.5 (the channel research's idea 2): the game lists our channel but shows it disabled (GetChannelList's third value; it
+-- did so to WuberNet from 10 Dec 2026, as to the big public channels in November). That counts as refused at once, under the
+-- one rule above: given up, with no refused sends first and no wait for a notice. Only our channel is read: the game's own
+-- show disabled for a moment after a login. Returns whether it was given up now.
+function Mod.disabledNow()
+	if bar.on or type(GetChannelList) ~= "function" then return false end
+	local res = { pcall(GetChannelList) }
+	if not res[1] then return false end
+	for i = 2, #res, 3 do
+		local name = str(res[i + 1])
+		if name and name:lower():gsub("^%d+%.%s*", "") == W.CHANNEL:lower() then
+			if res[i + 2] ~= true then return false end
+			return barChannel("disabled")
+		end
+	end
+	return false
 end
 
 -- Whether the channel is given up for now (for tests and diagnostics).
