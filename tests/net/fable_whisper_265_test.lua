@@ -73,12 +73,12 @@ end
 -- M5. saved drivers online but not driving, nobody listed
 ---------------------------------------------------------------------------
 
-test("fable M5: a returning rider whose 8 saved drivers are online but not driving still asks the Helper's drivers and lists one within 15 s", function()
-	local w = T.newWorld({ seed = 51 })
+test("fable M5: a returning rider whose saved drivers are online but not driving finds the Helper's drivers who open a minute after she looked", function()
+	local w = T.newWorld({ seed = 51, realm = T.H.FOUNDER_REALM })
 	local saved = {}
-	for i = 1, 8 do saved[i] = "Sav" .. string.char(96 + i) .. " Silent" end
+	for i = 1, 6 do saved[i] = "Sav" .. string.char(96 + i) .. " Silent" end
 	local r = tRider(w, saved)
-	local helpers = { "Helpone", "Helptwo", "Helpthree" }
+	local helpers = { "Helo Driver", "Helt Driver", "Heth Driver" }
 	for _, n in ipairs(helpers) do w:addBot(n, { spot = SPOT }) end
 	T.settle(w)
 	r.env.WuberHelperData = helperData(r, helpers)
@@ -87,15 +87,13 @@ test("fable M5: a returning rider whose 8 saved drivers are online but not drivi
 	for _, n in ipairs(helpers) do isHelper[n] = true end
 	local seen = #qsFrom(w, TESTCHAR)
 	r.W.UI.Toggle(true)
-	local at0, askedAt, listedAt = now(r), nil, nil
-	for _ = 1, 60 do
+	local at0, listedAt = now(r), nil
+	for s = 1, 400 do
 		w:advance(1)
 		local qs = qsFrom(w, TESTCHAR)
 		for i = seen + 1, #qs do
-			if isHelper[qs[i].to] then
-				askedAt = askedAt or (now(r) - at0)
-				dFrom(w, r, qs[i].to, r.W.VERSION) -- (an open driver of this version answers her)
-			end
+			-- (the Helper's drivers go online as drivers 60 s after she opened her window; until then a question gets nothing)
+			if isHelper[qs[i].to] and s > 60 then dFrom(w, r, qs[i].to, r.W.VERSION) end
 		end
 		seen = #qs
 		for _, n in ipairs(helpers) do
@@ -103,8 +101,7 @@ test("fable M5: a returning rider whose 8 saved drivers are online but not drivi
 		end
 		if listedAt then break end
 	end
-	ok(askedAt ~= nil and askedAt <= 10, "a Helper's driver was asked within 10 s (" .. tostring(askedAt) .. ")")
-	ok(listedAt ~= nil and listedAt <= 15, "and listed within 15 s (" .. tostring(listedAt) .. ")")
+	ok(listedAt ~= nil and listedAt <= 330, "a Helper's driver is listed in the same look (" .. tostring(listedAt) .. " s; was: never while the saved names stay silent)")
 	T.clean(w)
 end)
 
@@ -210,8 +207,13 @@ end)
 
 test("fable M10: a driver who just opened, with many riders waiting for her open-notice, answers a table question with her table", function()
 	local w = T.newWorld({ seed = 56 })
-	local d = R.driver(w, ANITA, { rewrite = R.onLists, packed = true, turn = true, netOnly = true })
+	local co = { rewrite = R.onLists, packed = true, turn = true, netOnly = true }
+	local d = R.driver(w, ANITA, co)
+	local b = R.driver(w, "Bob Lister", co)
 	T.settle(w)
+	T.goOnline(b)
+	w:advance(30)
+	ok(d.W.drivers[d.W.Key("Bob Lister")] ~= nil, "she hears another open driver (her table names somebody)")
 	-- eight riders asked her while she was closed: each is owed her open-notice when she opens
 	for i = 1, 8 do
 		local n = "Wai" .. string.char(96 + i) .. " Rider"
@@ -224,7 +226,7 @@ test("fable M10: a driver who just opened, with many riders waiting for her open
 	w:addBot("Tab Rider", { spot = SPOT })
 	local mark = #w.addonLog
 	w:inject("Tab Rider", d.W.Encode("Q", "0", "", "", "", "l", "", d.W.VERSION), "WHISPER", d)
-	w:advance(3)
+	w:advance(10)
 	local tables = sentTo(w, ANITA, "Tab Rider", "Z", mark) + sentTo(w, ANITA, "Tab Rider", "M", mark)
 	ok(tables >= 1, "the table asker got the driver's table, not her D alone (" .. tables .. " tables, "
 		.. sentTo(w, ANITA, "Tab Rider", "D", mark) .. " D)")

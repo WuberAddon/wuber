@@ -805,10 +805,13 @@ function W.WhisperRound(scope, force, opening)
 	if listsNobody then
 		local function own(e) return (e.fav or e.seen or e.club or e.trip) and not isStarterName(e) end
 		local waits = false
+		local RR = W.RINGS_ON and W.Mod("Net.RingRider") or nil -- rings
+		local function turnAsked(key, q) return RR ~= nil and type(RR.turnAsked) == "function" and RR.turnAsked(key, q) end
 		for _, e in ipairs(knownDrivers) do
 			if waits then break end
 			local q = fb.qAt[e.key]
-			waits = own(e) and q ~= nil and t - q < NETK.OWN_WAIT and not BaseMod.away(e.key, t)
+			-- (a turn's own table question does not count: only a round's question to her holds the starter names back)
+			waits = own(e) and q ~= nil and t - q < NETK.OWN_WAIT and not BaseMod.away(e.key, t) and not turnAsked(e.key, q)
 		end
 		if waits then
 			local kept = {}
@@ -1130,13 +1133,14 @@ Mod.held = held -- (read by the tests)
 -- looked at what to tell her in 10 min (6 Ks a minute at most; 12 on a founder's client), a moment later. A
 -- founder answers a Q with names from the directory.
 local function maybeGossip(addr, key, kind, f)
-	-- (2.6.5) a question that says its version (field 7) comes from a client that asks open drivers for their tables: an open
-	-- driver gives her table to a list question and her own D to a plain one, and no names. A player who is not driving still
-	-- answers with names (a rider who knows nobody else finds her first driver that way). A question with no version: as before.
+	-- (2.6.5) a table question (a list question that says its version) is answered by an open driver with her table, which
+	-- names the other open drivers: no names (K) go with it. Any other question gets the names as before, also one that says
+	-- its version: an asker whose own lists are off (the switches, a /reload after the update, the pause after malformed lists)
+	-- never asks for a table, and her names come only this way. A player who is not driving still answers with names.
 	-- While my lists are off (the switches, or the pause after malformed lists) no table goes: the names go as before.
 	local tables = false
 	if W.RINGS_ON then tables = W.Mod("Net.RingList").on() == true end -- rings
-	if tables and kind == "Q" and type(f) == "table" and type(f[7]) == "string" and f[7] ~= "" and W.DriverBeacon and W.DriverBeacon() then return end
+	if tables and kind == "Q" and type(f) == "table" and W.Mod("Net.RingList").turnQ(f) and W.DriverBeacon and W.DriverBeacon() then return end -- rings
 	local t = now()
 	local last = fb.kSentTo[key]
 	if last and t - last < NETK.GOSSIP_PEER_GAP then return end
