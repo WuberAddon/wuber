@@ -41,8 +41,9 @@ test("channel slots 265: with 2 free the tip comes once after the login settles,
 	eq(r.W.Char().slotTipShown, true, "remembered for this character")
 	w:advance(600)
 	eq(tips(r, "Wuber works best"), 1, "once a session")
+	local saved = w:logout(r)
 	local again = T.newWorld()
-	local r2 = T.rider(again, T.TESTCHAR, { spot = "Orgrimmar", channels = 7, saved = r.env.WuberDB })
+	local r2 = T.rider(again, T.TESTCHAR, { spot = "Orgrimmar", channels = 7, saved = saved })
 	again:advance(200)
 	eq(r2.W.FreeChannelSlots(), 2, "still 2 free")
 	eq(tips(r2, "Wuber works best"), 0, "not at the next login")
@@ -63,7 +64,7 @@ test("channel slots 265: no tip with 3 or more free, with tips off, or without a
 	r.W.db.tipsOn = false
 	w:advance(200)
 	eq(tips(r, "Wuber works best"), 0, "tips off")
-	r.env.GetChannelList = nil
+	r.env.GetChannelList = function() error("no list") end
 	eq(r.W.FreeChannelSlots(), nil, "no list: no count")
 	ok(row(r, 2) == nil and row(r, 3) == nil, "no list: no row")
 	T.clean(w)
