@@ -292,7 +292,11 @@ local function frameCoords(sheet, index)
 	local t = ((sheet.y0 or 0) + row * sheet.cell) / sheet.h
 	return l, l + sheet.cell / sheet.w, t, t + sheet.cell / sheet.h
 end
-FX.FrameCoords = function(sheetName, index) return frameCoords(SHEETS[sheetName], index) end
+FX.FrameCoords = function(sheetName, index)
+	local sh = SHEETS[sheetName]
+	if not sh and VARIANTS[sheetName] then sh = SHEETS[BOOKS[resolveBook(sheetName, 1)].sheet] end -- (2.6.5) a moment: its first variation's grid
+	return frameCoords(sh, index)
+end
 
 local function partCoords(name)
 	local p = PARTS[name]

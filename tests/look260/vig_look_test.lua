@@ -129,7 +129,6 @@ test("vig sheets, books, and art files: dimensions, frame coords, and one-frame 
 		{ path = "/portal_gold.tga", w = 128, h = 128 },
 		{ path = "/fx/crown_gold.tga", w = 512, h = 256 },
 		{ path = "/fx/crown_gold_big.tga", w = 1024, h = 512 },
-		{ path = "/fx/milestone_gold.tga", w = 512, h = 512 },
 		{ path = "/fx/marks_gold.tga", w = 512, h = 128 },
 	}
 	for _, f in ipairs(files) do

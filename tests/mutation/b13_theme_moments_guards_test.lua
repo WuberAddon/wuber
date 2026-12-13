@@ -157,8 +157,8 @@ test("mutation b13 moments OnDrivePaid, OnPaid, and OnRating burst rules and ded
 	FX.OnRating("r-rate", "Alice", 4)
 	eq(#bursts, 2, "4-star rating does not burst")
 	FX.OnRating("r-rate", "Alice", 5)
-	eq(#bursts, 3, "5-star rating plays coins")
-	eq(bursts[3], "coins", "5-star burst is coins")
+	eq(#bursts, 3, "5-star rating plays its moment")
+	eq(bursts[3], "fivestar", "5-star burst is the five-star moment (2.6.5)")
 
 	FX.Fullscreen = origFull
 	T.clean(w)
