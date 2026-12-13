@@ -39,6 +39,20 @@ local R = "|r"
 
 local function say(text) W.Print(text) end
 
+-- The game's own words for the last channel notice, without the channel's name in brackets; the notice's name where
+-- the game has no sentence for it, or one that needs a player's name. nil: no notice this session.
+local function channelReason()
+	local notice = type(W.net) == "table" and W.net.chanNotice or nil
+	local name = type(notice) == "table" and str(notice.name) or nil
+	if not name then return nil end
+	local text = str(_G["CHAT_" .. name .. "_NOTICE"])
+	if text then
+		text = text:gsub("|Hchannel:[^|]*|h%[[^%]]*%]|h", ""):gsub("%[%%s%]", ""):match("^%s*(.-)%s*$")
+		if text ~= "" and not text:find("%", 1, true) then return text end
+	end
+	return name
+end
+
 local function toggleWindow()
 	local ui = W.UI
 	if type(ui) == "table" and type(ui.Toggle) == "function" then
@@ -558,7 +572,9 @@ function W.SelfTest()
 		{ "ChatFrame_AddMessageEventFilter", has(ChatFrame_AddMessageEventFilter)
 			or (type(ChatFrameUtil) == "table" and has(ChatFrameUtil.AddMessageEventFilter)) },
 	})
-	add(W.L["Wuber channel (optional)"], W.OnNetwork(), {})
+	-- the reason is the game's own last notice about our channel (Net.Inbox keeps it for this session)
+	local reason = channelReason()
+	add(W.L["Wuber channel (optional)"], W.OnNetwork(), { reason and W.Lf("not joined: %s", reason) or nil })
 	group(W.L["Invites and groups"], {
 		{ "InviteUnit", (type(C_PartyInfo) == "table" and has(C_PartyInfo.InviteUnit)) or has(InviteUnit) },
 		{ "AcceptGroup", has(AcceptGroup) },
