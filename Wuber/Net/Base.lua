@@ -426,16 +426,17 @@ function W.OnNetwork()
 	return W.ChannelIndex() ~= nil
 end
 
--- Takes the channel out of every chat window: it is for addons only.
-local function hideChannel()
+-- Takes the channel (or another of our names: name) out of every chat window: it is for addons only.
+local function hideChannel(name)
+	name = str(name) or W.CHANNEL
 	local n = num(NUM_CHAT_WINDOWS) or 10
 	for i = 1, n do
 		local f = _G["ChatFrame" .. i]
 		if f then
 			if type(ChatFrame_RemoveChannel) == "function" then
-				pcall(ChatFrame_RemoveChannel, f, W.CHANNEL)
+				pcall(ChatFrame_RemoveChannel, f, name)
 			elseif type(ChatFrameUtil) == "table" and type(ChatFrameUtil.RemoveChannel) == "function" then
-				pcall(ChatFrameUtil.RemoveChannel, f, W.CHANNEL)
+				pcall(ChatFrameUtil.RemoveChannel, f, name)
 			end
 		end
 	end
@@ -898,10 +899,12 @@ local lastClear, clearLater -- when this character last cleared a password, and 
 -- A notice of a password on our channel (Net.Inbox). refused = false: a password was set; when we own the channel,
 -- clear it (SetChannelPassword with an empty word; if that fails, treat the channel as locked), otherwise do nothing.
 -- refused = true: our join was refused for a password. Locked means the failed-join line is the password one. Says it at once if the 10-channels line was already printed.
-function Mod.channelPassword(refused)
+function Mod.channelPassword(refused, name)
 	local chan = W.Mod("Net.Channels")
-	if refused and W.CHANNEL_CYCLE_ON and chan.sign then -- (the walk: a password on our name is dead at once)
-		chan.sign(W.CHANNEL, "password")
+	if refused and W.CHANNEL_CYCLE_ON and chan.sign then -- (the walk: a password on a name of ours is a lock, B8 v2)
+		local n = str(name)
+		n = n and n:gsub("^%d+%.%s*", "") or ""
+		chan.sign(n ~= "" and n or W.CHANNEL, "password")
 		return
 	end
 	if not refused then
@@ -1024,7 +1027,6 @@ function W.CheckChannel(tryJoin)
 			W.net.joins = (W.net.joins or 0) + 1
 			W.net.locked = nil
 			fb.joinedAt, fb.echoAt = now(), nil
-			if W.CHANNEL_CYCLE_ON and chan.joined then chan.joined() end -- (the walk: this session's joins can take)
 			W.Fire("NETWORK", true)
 			Mod.onJoined()
 			if W.FindLog then W.FindLog.Channel("joined", W.ChannelIndex()) end
@@ -1047,20 +1049,22 @@ function W.CheckChannel(tryJoin)
 		bar.on = false -- (the one quiet try after a wait: a refusal of it gives the channel up again, for longer)
 		local join = (type(JoinTemporaryChannel) == "function" and JoinTemporaryChannel)
 			or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
-		if join then pcall(join, W.CHANNEL) end
+		local tried = W.CHANNEL
+		if join then pcall(join, tried) end
 		W.After(3, function()
 			if bar.on then return end -- (a refused channel is no failed join)
 			if W.CheckChannel(false) then
 				W.net.joinFails = 0
 				return
 			end
+			if W.CHANNEL_CYCLE_ON and W.CHANNEL ~= tried then return end -- (the walk moved on meanwhile: a lock, a control)
 			W.net.joinFails = (W.net.joinFails or 0) + 1
 			if W.FindLog then W.FindLog.Channel("join_failed", W.net.locked and "password" or "failed") end
-			-- (the walk) a join that does not take with room to spare: Net.Channels decides (a dead sign once a join of
-			-- ours took this session, else the next names, then no join this session); said nowhere in chat
+			-- (the walk) a join that does not take with room to spare (counted): Net.Channels decides (a dead sign at once
+			-- unless the game's limit line just came; the control decides, so a false one costs nothing); said nowhere in chat
 			local chan = W.Mod("Net.Channels")
 			if W.CHANNEL_CYCLE_ON and chan.joinFailed then
-				if not chan.atLimit() then chan.joinFailed(W.CHANNEL) end
+				if not chan.atLimit() then chan.joinFailed(tried) end
 				return
 			end
 			if W.net.joinFails >= 2 and not W.net.warned then
@@ -1122,19 +1126,20 @@ end
 
 -- Net.Transport tells every channel send's outcome here: taken, or refused with "not in that channel" (which the game
 -- also answers while its own list still shows the channel: a driver on 11 Dec 2026, 109 in a row).
-function Mod.channelSent(accepted)
+-- name: the channel it went on (Net.Channels' tests send on a name beside W.CHANNEL); test: one of those tests.
+function Mod.channelSent(accepted, name, test)
 	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent() end -- (2.6.5: the echo time)
 	if accepted then
 		lost, bar.n = 0, 0
 		local chan = W.Mod("Net.Channels")
-		if W.CHANNEL_CYCLE_ON and chan.sent then chan.sent() end -- (the walk: does it come back?)
+		if W.CHANNEL_CYCLE_ON and chan.sent then chan.sent(name, test) end -- (the walk: does it come back?)
 		return
 	end
 	W.net.chanRefused = (W.net.chanRefused or 0) + 1
 	if bar.on then return end
 	lost = lost + 1
 	-- (the walk: one refused send is a dead sign of an open driver's name; the retries guard against a passing refusal)
-	if lost >= ((W.CHANNEL_CYCLE_ON and 1) or NETK.LOST_AFTER) then barChannel("lost") end
+	if lost >= ((W.CHANNEL_CYCLE_ON and 1) or NETK.LOST_AFTER) then barChannel("lost", nil, W.CHANNEL_CYCLE_ON and name or nil) end
 end
 
 -- A join the game refuses with a notice (NOT_ALLOWED_IN_CHANNEL or BANNED) instead of YOU_CHANGED: the channel may stay

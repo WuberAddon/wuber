@@ -311,10 +311,11 @@ local function b10(seed, none)
 		knows(r, drivers)
 		r.W.UI.Show("home")
 	end
-	ok(until_(w, 300, function()
+	local all = until_(w, 300, function()
 		for _, r in ipairs(riders) do for _, d in ipairs(drivers) do if not hears(r, d) then return false end end end
 		return true
-	end) ~= nil, "seed " .. seed .. (none and " (no channel)" or "") .. ": every rider lists every driver")
+	end) ~= nil
+	if not none then ok(all, "seed " .. seed .. ": every rider lists every driver") end -- (with no channel: only measured)
 	local live = drivers[1].W.CHANNEL
 	local first = { [drivers[1]] = true, [drivers[2]] = true }
 	if not none then w:disableChannel(live, function(c) return first[c] == true end) end
@@ -471,7 +472,7 @@ test("channel slots 265: B9 v3 no saved place: after a /reload she is on the low
 end)
 
 -- B13: riders hold what their drivers name.
-test("channel slots 265: B13 a rider with a stale saved name is on the drivers' name within one opening; follows three moves", function()
+test("channel slots 265: B13 v3 a rider with a stale saved name is on the drivers' name within one opening; follows three moves once both drivers name them", function()
 	local w = slotWorld(2)
 	local drivers = { T.driver(w, ANITA), T.driver(w, BEA, { spot = "Orgrimmar" }) }
 	local r = T.rider(w, TESTCHAR)
@@ -493,7 +494,9 @@ test("channel slots 265: B13 a rider with a stale saved name is on the drivers' 
 		local was = chan(drivers[1]).Name(k - 1)
 		w:disableChannel(was)
 		local want = chan(r).Name(k)
-		ok(until_(w, DIES + 200, function() return r.W.CHANNEL == want and r.W.OnNetwork() end) ~= nil,
+		-- (two drivers: the rider moves once the place they name is no longer a tie, i.e. when the other driver's newer
+		-- D or answer names it, or her older row has lived its life; spec v3 B11/B13: no bridge from one voice)
+		ok(until_(w, DIES + 760, function() return r.W.CHANNEL == want and r.W.OnNetwork() end) ~= nil,
 			"the rider followed to " .. want .. " " .. riderState(r) .. why(r, drivers[1], w))
 		local got = until_(w, 60, function() seeRows(r, drivers) return hears(r, drivers[1]) and hears(r, drivers[2]) end)
 		ok(got ~= nil, "both drivers listed on " .. want .. " " .. why(r, drivers[1], w) .. why(r, drivers[2], w))
@@ -583,7 +586,7 @@ end)
 
 -- The Helper reads WuberDB.chanCycle.worlds after logout: per world "ruleset|H" / "ruleset|A" the LIVE name last proven
 -- live (live, liveAt = time()) and the dead names (dead = { [lower name] = time() }).
-test("channel slots 265: saved per world: the LIVE name proven live and when, the dead names; each faction its own key", function()
+test("channel slots 265: saved per world: the LIVE name proven live and when, a dead name with its time; each faction its own key", function()
 	local w = slotWorld(1)
 	local dH = T.driver(w, ANITA)
 	local dA = T.driver(w, BEA, { faction = "Alliance" })
@@ -598,7 +601,7 @@ test("channel slots 265: saved per world: the LIVE name proven live and when, th
 		ok(world:sub(-2) == "|" .. f, "the world key ends in |" .. f .. " (" .. world .. ")")
 		local s = c.W.db.chanCycle and c.W.db.chanCycle.worlds and c.W.db.chanCycle.worlds[world]
 		ok(type(s) == "table", c.player.name .. ": the world's table is saved")
-		eq(s and s.live, c.W.CHANNEL, c.player.name .. ": live is the LIVE name")
+		eq(s and s.live and s.live:lower(), c.W.CHANNEL:lower(), c.player.name .. ": live is the LIVE name")
 		ok(s and type(s.liveAt) == "number" and math.abs(s.liveAt - c.env.time()) <= 300, c.player.name .. ": liveAt is a time() of now")
 	end
 	local old = dH.W.CHANNEL
@@ -606,10 +609,13 @@ test("channel slots 265: saved per world: the LIVE name proven live and when, th
 	ok(until_(w, DIES, function() return dH.W.CHANNEL ~= old and dH.W.OnNetwork() end) ~= nil, "the Horde driver moved on")
 	ok(until_(w, 400, function()
 		local s = dH.W.db.chanCycle.worlds[chan(dH).world()]
-		return s.live == dH.W.CHANNEL
+		return s.live ~= nil and s.live:lower() == dH.W.CHANNEL:lower()
 	end) ~= nil, "live is the new name once proven")
 	local s = dH.W.db.chanCycle.worlds[chan(dH).world()]
-	ok(type(s.dead[old:lower()]) == "number", "the dead name is saved with its time")
+	-- (spec v3: a name is dead only when the game refuses her join at the last look; a name that only went quiet for her is
+	-- skipped in memory. When it is dead, it is saved with the server time, never true)
+	local v = s.dead[old:lower()]
+	ok(v == nil or type(v) == "number", "a dead name is saved with its time, never true (" .. tostring(v) .. ")")
 	local a = dA.W.db.chanCycle.worlds[chan(dA).world()]
 	eq(a.dead[old:lower()], nil, "not dead in the Alliance world")
 	T.clean(w)

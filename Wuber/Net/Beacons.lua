@@ -6,7 +6,7 @@
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
---   W.SetDriving, NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
+--   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
@@ -14,7 +14,8 @@
 --   called when set); scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's
 --   bounded traffic, D field 27)
 -- Uses: Net.Base, Net.Community, Net.Transport
--- Later: FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2)
+-- Later: FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
+--   dirtySent: a dropped D goes once when one would pass)
 -- Events: listens (none); fires ADVERT, DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
 -- Standalone: no
 -- Test: tests/net/beacons_test.lua
@@ -928,7 +929,24 @@ local function tickBeacon()
 	if beacon.pending or not (W.OnNetwork() or W.CommunityIndex()) then return end
 	if not beacon.online or signature(b) ~= beacon.sig or now() >= beacon.nextAt then
 		W.SendBeacon()
+		return
 	end
+	-- (Net.Channels, B5 v2) a D of hers was dropped (budget, hold, an outage's rest): her newest D goes once, as soon as
+	-- one would pass
+	local CH = W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")
+	if CH and CH.dirty and W.OnNetwork() and CH.room and CH.room() then
+		CH.dirty = false
+		if CH.dirtySent then CH.dirtySent() end
+		W.SendBeacon()
+	end
+end
+
+-- Net.Channels' test of a name (B8 v2): her unchanged D on that name, past NETK.BEACON_GAP (it goes through the channel
+-- budget like any). Returns whether it was queued (false: not an open driver, or not in that channel).
+function W.ChannelTestD(name)
+	local b = beaconFor(nil)
+	if not b or type(W.SendChannelOn) ~= "function" then return false end
+	return W.SendChannelOn(name, "D", beaconArgs(b)) == true
 end
 
 -- A rider asked "who's driving?". Every Q gets an answer (a rider who just arrived missed

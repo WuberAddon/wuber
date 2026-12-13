@@ -3398,6 +3398,45 @@ function World:skipRealClock(secs)
 	self.realShift = (self.realShift or 0) + secs
 end
 
+-- The PC's own clock (time(), date()) put forward or back by secs; the server's (GetServerTime) is untouched.
+function World:skipPcClock(secs)
+	self.pcShift = (self.pcShift or 0) + secs
+end
+
+-- A channel's owner mutes client on it (Net.Channels v3: a silent name): her joins still take, the game takes her sends
+-- (or answers opts.result), nothing she sends arrives anywhere. opts.notice: the game also tells her (a MUTED notice, as
+-- documented; whether it does is not proven in game). on = false lifts it.
+function World:muteChannel(name, client, on, opts)
+	local k = name:lower()
+	self.channels[k] = self.channels[k] or { name = name, members = {} }
+	local ch = self.channels[k]
+	ch.muted = ch.muted or {}
+	if on == false then ch.muted[client] = nil return end
+	ch.muted[client] = opts or true
+	if opts and opts.notice then
+		client:fire("CHAT_MSG_CHANNEL_NOTICE", "MUTED", "", "", name, "", "", 0, 0, name)
+	end
+end
+
+-- A channel's owner kicks client out of it (Net.Channels v3): her entry goes as if she had left, without her leave.
+-- opts.notice: the game tells her (a CHAT_MSG_CHANNEL_NOTICE_USER PLAYER_KICKED naming her; not proven in game).
+function World:kickFromChannel(name, client, opts)
+	local p = client.player
+	for i, c in ipairs(p.channels) do
+		if c.name:lower() == name:lower() then
+			table.remove(p.channels, i)
+			local ch = self.channels[name:lower()]
+			if ch then ch.members[client] = nil end
+			if opts and opts.notice then
+				client:fire("CHAT_MSG_CHANNEL_NOTICE_USER", "PLAYER_KICKED", p.name, "", name, opts.by or "Owner", "", "", 0, 0, name)
+			end
+			client:fire("CHANNEL_UI_UPDATE")
+			return true
+		end
+	end
+	return false
+end
+
 function World:channelDisabledFor(client, name)
 	if self.wuberNamesDead and type(name) == "string" and name:lower():match("^wuber") then return true end
 	local d = self.disabledChannels and type(name) == "string" and self.disabledChannels[name:lower()]
@@ -3637,6 +3676,14 @@ function World:sendAddon(client, prefix, text, chatType, target)
 			entry.result = H.SEND_RESULT.InvalidChannel
 			self.addonLog[#self.addonLog + 1] = entry
 			return H.SEND_RESULT.InvalidChannel
+		end
+		local mch = self.channels[c.name:lower()]
+		local muted = mch and mch.muted and mch.muted[client]
+		if muted then -- (w:muteChannel: the owner muted her: the game takes the send, or answers muted.result; nothing arrives)
+			local res = type(muted) == "table" and muted.result or 0
+			entry.result, entry.muted = res, true
+			self.addonLog[#self.addonLog + 1] = entry
+			return res
 		end
 		if c.name:lower():find("^community:") then
 			client.commSends = (client.commSends or 0) + 1
@@ -6259,8 +6306,8 @@ function World:addClient(name, opts)
 	end
 	-- (w:skipRealClock) real time may run on without the session's frames: the client sat for a day
 	env.GetServerTime = function() return H.EPOCH + math.floor(w.time) + (w.realShift or 0) end
-	env.time = function(t) if t then return os.time(t) end return H.EPOCH + math.floor(w.time) + (w.realShift or 0) end
-	env.date = function(fmt, t) return os.date(fmt, t or (H.EPOCH + math.floor(w.time) + (w.realShift or 0))) end
+	env.time = function(t) if t then return os.time(t) end return H.EPOCH + math.floor(w.time) + (w.realShift or 0) + (w.pcShift or 0) end
+	env.date = function(fmt, t) return os.date(fmt, t or (H.EPOCH + math.floor(w.time) + (w.realShift or 0) + (w.pcShift or 0))) end
 	env.debugprofilestop = function() return w.time * 1000 end
 	-- (speed job 2749) the memory calls the Lab's timing pass reads: this one Lua state's heap, in KB
 	env.UpdateAddOnMemoryUsage = function() end

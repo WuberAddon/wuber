@@ -355,7 +355,7 @@ function Mod.plan()
 			if n >= K.STANDBY then break end
 			local name = C.Name(i)
 			if not name then break end
-			if not s.dead[name:lower()] then
+			if (C.usable and C.usable(name)) or (not C.usable and not s.dead[name:lower()]) then
 				n = n + 1
 				out[#out + 1] = { role = "next", name = name }
 			end
@@ -365,6 +365,7 @@ function Mod.plan()
 		if not a then return out, 0 end
 		for _, p in ipairs({ { "live", a }, { "next", b } }) do
 			local name = p[2] and C.Name(p[2]) or nil
+			-- (a rider has no skip set: only the account's dead names)
 			if name and not s.dead[name:lower()] then out[#out + 1] = { role = p[1], name = name } end
 		end
 	end
@@ -494,10 +495,10 @@ local function join(name)
 			riderFailed(l)
 			return
 		end
-		-- B8 v3: a driver's failed join with room in her COUNTED list (Net.Channels.atLimit) and no limit line from the game
-		-- just now (Net.Channels.limitLately, when it has one) is a dead sign at once; nothing is read from other joins
-		if (C.atLimit and C.atLimit()) or (C.limitLately and C.limitLately()) then return end
-		if C.sign then C.sign(name, "nojoin") end
+		-- B8 v3: a driver's failed join with room in her COUNTED list and no limit line from the game just now is a dead
+		-- sign at once (Net.Channels.joinFailed counts the room); nothing is read from other joins
+		if C.joinFailed then C.joinFailed(name)
+		elseif not (C.atLimit and C.atLimit()) and C.sign then C.sign(name, "nojoin") end
 	end)
 end
 
