@@ -170,7 +170,7 @@ end
 -- only == "asking": for a caller that shows the asking count and nothing else (the driver's "you are open" header, drawn
 -- four times a second): { asking = a }, the same a, or nil when it is 0. A rider who only looked is then not checked
 -- against the lists at all, and on a busy evening they are hundreds.
-function BZ.Summary(only)
+local function summary(only)
 	local t = now()
 	prune(t)
 	if only == "asking" then
@@ -205,6 +205,13 @@ function BZ.Summary(only)
 	end)
 	local capped = droppedAt ~= nil and (t - droppedAt <= BZ.WINDOW)
 	return { riders = riders, asking = asking, checking = checking, capped = capped, zones = zones, byKey = byKey }
+end
+-- (one pass over the riders heard asks "is she in my crew?" for each of them: the driver's settings are looked up once
+-- for the pass, not twice a rider)
+function BZ.Summary(only)
+	local DR = W.Drive
+	if type(DR) == "table" and type(DR.CharOnce) == "function" then return DR.CharOnce(summary, only) end
+	return summary(only)
 end
 
 -- Forgets every ask (tests; nothing calls it in play).

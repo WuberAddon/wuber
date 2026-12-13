@@ -100,6 +100,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Net/ForYou.lua",
 	-- 2.6.3: local-only "Next stop" heading layer
 	"Net/Heading.lua",
+	-- 2.6.5: the Helper file's channel news for this world
+	"Net/HelperChannels.lua",
 	-- 2.6.1: Scroll of Liminal Passage anti-abuse protection
 	"Drive/ScrollHop.lua",
 	-- 2.6.3: Lead whisper-back notes and relayed public-request reply
