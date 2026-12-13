@@ -43,7 +43,7 @@ local function askAgain(w, d, names)
 	end
 end
 
-test("r32 e: AUD-29 8 whisper riders are not pushed the driver's price change, and each hears it on asking again (control)", function()
+test("r32 e: AUD-29 8 whisper riders all hear the driver's price change (control)", function()
 	local w, d, names = setup(8)
 	d.W.Char().price = 7000
 	w:advance(20)
@@ -54,7 +54,7 @@ test("r32 e: AUD-29 8 whisper riders are not pushed the driver's price change, a
 	T.clean(w)
 end)
 
-test("r32 e: AUD-29 25 whisper riders asking after a price change all hear it, none dropped", function()
+test("r32 e: AUD-29 25 whisper riders all hear the driver's price change, none dropped", function()
 	local w, d, names = setup(25)
 	local dropped = d.W.net.dropped
 	d.W.Char().price = 7000
