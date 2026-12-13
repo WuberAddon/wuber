@@ -320,3 +320,23 @@ test("rest 2.6.5 outbox: a throttled channel message does not hold the whispers 
 	CI.SendAddonMessage = real
 	T.clean(w)
 end)
+
+-- Old clients see "a newer Wuber is out" only from a version they read: D field 11 (also by whisper), R field 6 and the crew's
+-- HI. A 2.6.5 driver's whispered answer to an old client's plain question is a D carrying the version there.
+test("rest 2.6.5 update: the whispered answer to an old client's question carries the driver's version where old clients read it", function()
+	local w, d = pair()
+	local mark = #w.addonLog
+	w:inject(TESTCHAR, d.W.Encode("Q", "1", "0"), "WHISPER", d) -- (no version: 2.6.4 or older)
+	w:advance(3)
+	local text
+	for i = mark + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == ANITA and e.target == TESTCHAR and e.chatType == "WHISPER" and e.text:find("^D~") then text = e.text end
+	end
+	ok(text ~= nil, "a D answered")
+	local f = {}
+	for part in (text .. "~"):gmatch("([^~]*)~") do f[#f + 1] = part end
+	-- f[1] "D", f[2] the encoding's version mark, then the fields: field 11 is f[13]
+	eq(f[13], d.W.WireVersion(), "field 11 is the driver's version")
+	T.clean(w)
+end)
