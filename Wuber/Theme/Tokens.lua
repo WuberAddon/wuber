@@ -413,10 +413,18 @@ local ACCENT_W = 561
 Mod.FONT_W, Mod.ACCENT_W = INTER_W, ACCENT_W
 
 -- MeasureText(text, size, weight): how wide the text is in Inter (UI units), a little generous.
+-- (the sum of a text's letter widths never changes: kept per weight, so a label redrawn every second with the same
+-- words is not added up again letter by letter; forgotten whole at 600 texts, so a clock's texts cannot pile up)
+local sums, sumCount = {}, 0
 local function measureAt(text, px, weight)
-	text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW")
+	text = tostring(text or "")
 	local tbl = INTER_W[weight or "medium"] or INTER_W.medium
-	local sum = 0
+	local kept = sums[tbl]
+	local sum = kept and kept[text]
+	if sum then return sum * px / 1000 * 1.03 end
+	local raw = text
+	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW")
+	sum = 0
 	for i = 1, #text do
 		local b = text:byte(i)
 		if b >= 32 and b <= 126 then
@@ -427,6 +435,13 @@ local function measureAt(text, px, weight)
 			sum = sum + ACCENT_W -- one character that isn't plain ASCII (its other bytes add nothing)
 		end
 	end
+	if sumCount >= 600 then sums, sumCount, kept = {}, 0, nil end
+	if not kept then
+		kept = {}
+		sums[tbl] = kept
+	end
+	kept[raw] = sum
+	sumCount = sumCount + 1
 	return sum * px / 1000 * 1.03
 end
 function T.MeasureText(text, size, weight)
