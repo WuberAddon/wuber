@@ -830,11 +830,19 @@ function W.WhisperRound(scope, force, opening)
 	-- 2.6.5 (the pre-mortem's cold start): while we list no driver at all, every starter name we keep (the round's own cap and
 	-- NETK.Q_CAP still hold): a starter name that bounces or stays silent gives its place to the next one for the next round
 	local seedsMax = listsNobody and NETK.SEEDS_KNOWN or NETK.SEEDS_PER_ROUND
-	-- (pre-mortem T1) once she lists anybody, the founders count among the starter names of the round (they head the list)
-	local listsAnybody = not listsNobody
+	-- (pre-mortem T1) once a listed driver has answered her by whisper, the founders count among the starter names of the
+	-- round (they head the list). A driver only heard on the channel does not stop them: a founder's answer also carries
+	-- the directory's names
+	local function answered(since)
+		for k in pairs(W.drivers) do
+			if (fb.answeredAt[k] or -1) >= since then return true end
+		end
+		return false
+	end
+	local foundersCount = answered(0)
 	for _, e in ipairs(list) do
 		if #picked >= maxQ then break end
-		if isPureSeed(e) or (listsAnybody and isStarterName(e)) then
+		if isPureSeed(e) or (foundersCount and isStarterName(e)) then
 			if seedsPicked < seedsMax then
 				seedsPicked = seedsPicked + 1
 				picked[#picked + 1] = e
@@ -844,15 +852,8 @@ function W.WhisperRound(scope, force, opening)
 		end
 	end
 	-- (pre-mortem T2) the cold round's starter names and founders are only for finding a first driver: one not sent yet when a
-	-- listed driver has answered this round stays unasked (and keeps its kept place). A driver only heard on the channel does
-	-- not stop them: a founder's answer also carries the directory's names
+	-- listed driver has answered this round stays unasked (and keeps its kept place)
 	local coldPlan = listsNobody
-	local function answered()
-		for k in pairs(W.drivers) do
-			if (fb.answeredAt[k] or -1) >= t then return true end
-		end
-		return false
-	end
 	for i = 1, #picked do
 		local e = picked[i]
 		local q0 = fb.qAt[e.key]
@@ -873,7 +874,7 @@ function W.WhisperRound(scope, force, opening)
 			local h = fb.chanHeard[e.key]
 			if h and now() - h < NETK.CHANNEL_FRESH and W.drivers[e.key] then return end
 			if BaseMod.away(e.key, now()) then return end
-			if coldPlan and i > 1 and isStarterName(e) and answered() then
+			if coldPlan and i > 1 and isStarterName(e) and answered(t) then
 				if fb.qAt[e.key] == t then fb.qAt[e.key] = q0 end
 				return
 			end
