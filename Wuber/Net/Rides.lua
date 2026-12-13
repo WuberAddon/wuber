@@ -1276,10 +1276,13 @@ do
 
 	-- (2.6.5 review item 1) whether the driver still offers this booking as heard now: open, for the booked place, at or
 	-- under the rider's cap (the plan was made up to a minute ago; a later driver may have moved or raised the price since)
+	-- (the one reader of the driver table here: Net.DriverList's open list, which already leaves out a told row)
+	local function openFor(place, cap)
+		return W.DriverList and W.DriverList.OpenFor and W.DriverList.OpenFor(place, cap) or {}
+	end
+
 	local function stillOffered(key)
-		local DL = W.DriverList
-		if type(DL) ~= "table" or type(DL.OpenFor) ~= "function" then return true end
-		for _, d in ipairs(DL.OpenFor(booking.place, booking.maxCopper)) do
+		for _, d in ipairs(openFor(booking.place, booking.maxCopper)) do
 			if d.key == key then return true end
 		end
 		return false
@@ -1330,7 +1333,7 @@ do
 
 	function W.Booking.Plan(place, maxCopper)
 		local cap = maxCopper ~= nil and num(maxCopper) or nil
-		local all = W.DriverList and W.DriverList.OpenFor and W.DriverList.OpenFor(place, cap) or {}
+		local all = openFor(place, cap)
 		local picks = {}
 		local limit = math.min(#all, NETK.BOOK_MAX)
 		for i = 1, limit do
