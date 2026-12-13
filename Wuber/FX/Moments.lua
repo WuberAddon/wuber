@@ -278,8 +278,8 @@ local function buildThanks()
 	local T = W.Theme
 	local title, who
 	if T and type(T.Text) == "function" then
-		title = T.Text(card, 20, "white", "CENTER", "bold")
-		who = T.Text(card, 15, "muted", "CENTER", "medium")
+		title = T.Text(card, "title", "white", "CENTER", "bold")
+		who = T.Text(card, "heading", "muted", "CENTER", "medium")
 	else
 		title = card:CreateFontString(nil, "OVERLAY")
 		who = card:CreateFontString(nil, "OVERLAY")
