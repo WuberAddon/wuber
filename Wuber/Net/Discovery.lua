@@ -226,12 +226,19 @@ local function unknownServerSeeds()
 end
 
 -- 2.6.5 (the pre-mortem's cold start): which starter names a client keeps among its NETK.SEEDS_KNOWN. Before, every client kept
--- the same first 8 of the list, so with those 8 offline nobody ever asked the other 22. Now the list starts at a place of
--- this client's own (from its name), and a name that bounced or stayed silent to our last question (in the last 30 minutes)
--- goes to the back, so the next one takes its place. A lower number = kept first.
+-- the same first 8 of the list, so with those 8 offline nobody ever asked the other 22. Now a name that bounced or stayed
+-- silent to our last question (in the last 30 minutes) goes to the back, so the next one takes its place: the whole list is
+-- walked, 8 at a time. The list is built newest-seen first (tools/build-seeds.js), so its head is the likeliest to be driving
+-- and is kept first: the list in blocks of NETK.SEEDS_KNOWN, in order, each block in this client's own order (from its name).
+-- (A start at a place of each client's own in the whole list left a rider who knows nobody 2-3 rounds from the open starter
+-- drivers near the head: found nobody for over 60 s three times as often in the red team's chaos scene.)
+-- A lower number = kept first.
 NETK.SEED_SILENT = 1800 -- a starter name that did not answer our question goes to the back for this long
 local function seedSpot(e, n, off, t)
-	local i = ((e.seedOrder or 1) - 1 + off) % math.max(1, n)
+	local k = NETK.SEEDS_KNOWN
+	local o = (e.seedPos or e.seedOrder or 1) - 1
+	local b = o - o % k -- (the first name of its block)
+	local i = b + (o - b + off) % math.max(1, math.min(k, n - b))
 	if BaseMod.away(e.key, t) then return i + 2000 end
 	local q, a = fb.qAt[e.key], fb.answeredAt[e.key]
 	if q and t - q > 20 and t - q < NETK.SEED_SILENT and not (a and a >= q) then return i + 1000 end
@@ -471,12 +478,17 @@ function W.KnownDrivers()
 	-- off their ruleset), so a newcomer there has someone to ask: before, she had nobody until a public advert
 	local seedNames = W.SeedList()
 	if #seedNames == 0 and W.Ruleset() == nil then seedNames = unknownServerSeeds() end
+	local seedN = 0 -- (the starter names' own places in the list: the founders head it on their ruleset and are not among them)
 	for i, sname in ipairs(seedNames) do
 		local e = entry(sname, true)
 		if e then
 			if W.CREATOR[e.key] then e.founder = true else e.seed = true end
 			if not e.name then e.name = goodName(sname) end
 			if not e.seedOrder then e.seedOrder = i end
+			if e.seed and not e.seedPos then
+				seedN = seedN + 1
+				e.seedPos = seedN
+			end
 		end
 	end
 	for key, on in pairs(db().favs) do
@@ -570,7 +582,7 @@ function W.KnownDrivers()
 		end
 	end
 	local stamp, usuallyOn = clock(), W.DriverUsuallyOn
-	local seedN, seedT = #seedNames, now()
+	local seedT = now()
 	local seedOff = clientOffset(seedN)
 	local spotOf = {}
 	local function spot(e)

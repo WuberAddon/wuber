@@ -3,7 +3,8 @@
 --   - at most NETK.SEEDS_KNOWN (8) pure seeds kept in KnownDrivers
 --   - at most NETK.SEEDS_PER_ROUND (2) pure seeds asked in one WhisperRound; 2.6.5: while the rider lists no driver at all,
 --     every kept seed (the round's own cap NETK.ROUND_MAX still holds)
---   - 2.6.5: the kept seeds are 8 names in a row of the list, from a place of its own for each client (wrapping round)
+--   - 2.6.5: the kept seeds are the list's first 8 (it is built newest-seen first), each client in its own order; a name that
+--     bounced or stayed silent goes to the back, so the whole list is walked 8 at a time
 --   - a driver who is both a seed and a favourite ranks as a favourite
 --   - simulated clients start with an empty W.SEEDS unless opts.seeds is passed
 
@@ -77,11 +78,9 @@ test("starter list: 30 EU-PvE seeds + favs + heard -> favs & heard before seeds,
 	ok(maxFav < minHeard, "all favourites rank before heard drivers")
 	ok(maxHeard < minSeed, "all heard drivers rank before seeds")
 	eq(pureSeeds, 8, "at most NETK.SEEDS_KNOWN (8) pure seeds kept when 30 are given")
-	local inRow = 0 -- (2.6.5: 8 names in a row of the list, from this client's own place, wrapping round)
-	for i = 1, 30 do
-		if idx[string.format("seed%02d lock", i)] and idx[string.format("seed%02d lock", i % 30 + 1)] then inRow = inRow + 1 end
+	for i = 1, 8 do -- (2.6.5: the list's first 8, newest seen first, while none of them bounced or stayed silent)
+		ok(idx[string.format("seed%02d lock", i)], "the kept seeds are the first 8 of the list: seed " .. i)
 	end
-	eq(inRow, 7, "the kept seeds are 8 names in a row of the list")
 
 	-- WhisperRound cap: with 1 fav + 1 heard + 30 seeds (and founders already asked), listing no driver yet (2.6.5): every kept
 	-- seed, up to the round's own cap NETK.ROUND_MAX (8)
@@ -274,7 +273,7 @@ test("starter list (spec A10): once the rider lists anybody, a full round asks 2
 	clean(w)
 end)
 
-test("starter list: pure seeds keep SeedList order (from the client's own place, wrapping round), not sorted alphabetically", function()
+test("starter list: pure seeds keep SeedList order (its first 8, in the client's own order), not sorted alphabetically", function()
 	local w = newWorld({ realm = "CAMWOW US2 Realm 1 PvP" })
 	local r = w:addClient(TESTCHAR, {
 		spot = "Orgrimmar",
@@ -294,8 +293,9 @@ test("starter list: pure seeds keep SeedList order (from the client's own place,
 	local pos = {}
 	for i, n in ipairs({ "zebra lock", "yankee lock", "xray lock", "whiskey lock", "victor lock", "uniform lock", "tango lock",
 		"sierra lock", "alpha lock", "bravo lock" }) do pos[n] = i end
+	for i = 1, 8 do ok(pos[kd[i].key] <= 8, "seed " .. i .. " is one of the list's first 8: " .. kd[i].key) end
 	for i = 1, 7 do
-		eq((pos[kd[i + 1].key] - pos[kd[i].key]) % 10, 1, "seed " .. i .. " is followed by the next one of the SeedList")
+		eq((pos[kd[i + 1].key] - pos[kd[i].key]) % 8, 1, "seed " .. i .. " is followed by the next one of the SeedList (round its first 8)")
 	end
 	clean(w)
 end)
