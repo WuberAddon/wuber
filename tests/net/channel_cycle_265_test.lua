@@ -13,6 +13,7 @@ local ANITA, TESTCHAR, BOB, BEA = T.ANITA, T.TESTCHAR, T.BOB, T.BEA
 local DIES = 400 -- s a disabled name may take to be given up (the retries 20 + 40 + 80 s, the dead signs, the rejoin)
 
 local function cycWorld(seed)
+	askers = {}
 	local w = T.newWorld({ seed = seed })
 	w.channelCycle = true
 	return w
@@ -20,15 +21,25 @@ end
 
 local function chan(c) return c.W.Mod("Net.Channels") end
 
+-- Riders who are looking: they ask (W.Ping, a question on the channel) every 30 s while until_ runs. A rider who only
+-- listens sends nothing on the channel, so it sees a dead name only when it next asks or logs in again.
+local askers = {}
+local function looking(...) askers = { ... } end
+
 -- Steps the world until fn() is true or limit seconds pass; returns the seconds it took (nil: never).
 local function until_(w, limit, fn)
-	local start = w.time
+	local start, asked = w.time, -1e9
 	while w.time - start <= limit do
 		if fn() then return w.time - start end
+		if w.time - asked >= 30 then
+			asked = w.time
+			for _, r in ipairs(askers) do if r.alive and r.W.Ping then r.W.Ping() end end
+		end
 		w:advance(0.5)
 	end
 	return nil
 end
+local function never() return false end
 
 -- Joins of client c, by lower-case name, with their times.
 local function watchJoins(w, c)
@@ -109,6 +120,7 @@ test("channel cycle 265: the game disables the name: after the retries every cli
 		T.goOnline(d)
 		ok(until_(w, 90, function() return hears(r, d) end) ~= nil, "seed " .. seed .. ": heard on the first name")
 		local first = d.W.CHANNEL
+		looking(r, r2)
 		w:disableChannel(first)
 		local took = until_(w, DIES, function()
 			return d.W.CHANNEL ~= first and r.W.CHANNEL == d.W.CHANNEL and r2.W.CHANNEL == d.W.CHANNEL
@@ -162,6 +174,7 @@ test("channel cycle 265: a dead name is never joined again, in the session or af
 	local rj = watchJoins(w, r)
 	T.settle(w, 40)
 	local first = r.W.CHANNEL
+	looking(r)
 	w:disableChannel(first)
 	ok(until_(w, DIES, function() return r.W.CHANNEL == chan(r).Name(2) and r.W.OnNetwork() end) ~= nil, "moved on")
 	local killedAt = w.time
@@ -188,6 +201,7 @@ test("channel cycle 265: circuit breaker: more than two names dead within 24 h s
 	local rj = watchJoins(w, r)
 	T.settle(w, 40)
 	T.goOnline(d)
+	looking(r)
 	for i = 1, 2 do
 		w:disableChannel(chan(r).Name(i))
 		ok(until_(w, DIES, function() return r.W.CHANNEL == chan(r).Name(i + 1) and r.W.OnNetwork() end) ~= nil,
@@ -231,6 +245,7 @@ test("channel cycle 265: kills older than 24 h do not count towards the breaker"
 	local r2 = T.rider(w, TESTCHAR, { saved = saved })
 	T.settle(w, 30)
 	eq(r2.W.CHANNEL, chan(r2).Name(3), "the old dead names are skipped")
+	looking(r2)
 	w:disableChannel(chan(r2).Name(3))
 	ok(until_(w, DIES, function() return r2.W.CHANNEL == chan(r2).Name(4) and r2.W.OnNetwork() end) ~= nil,
 		"walked on to the fourth name and in it")
@@ -248,12 +263,11 @@ test("channel cycle 265: every world walks alone: EU PvE Horde dead, EU PvE Alli
 	local aEU = T.rider(w, BOB, { realm = EU, faction = "Alliance" })
 	local hUS = T.rider(w, BEA, { realm = US })
 	T.settle(w, 40)
-	local all = { hEU, aEU, hUS }
-	for _, c in ipairs(all) do c.W.SendTo(ANITA, "K", "1", "1") end -- (a little traffic)
+	looking(hEU, aEU, hUS)
 	ok(until_(w, DIES, function() return hEU.W.CHANNEL == chan(hEU).Name(2) and hEU.W.OnNetwork() end) ~= nil,
 		"EU PvE Horde moved to its own second name")
 	ok(chan(hEU).Name(2):find("H") ~= nil, "a Horde name (" .. chan(hEU).Name(2) .. ")")
-	w:advance(600)
+	until_(w, 600, never) -- (all three keep asking: the live worlds hear their own echo)
 	eq(aEU.W.CHANNEL, "WuberNet", "EU PvE Alliance stays on its live WuberNet")
 	eq(hUS.W.CHANNEL, "WuberNet", "US PvP Horde stays on its live WuberNet")
 	eq(aEU.W.OnNetwork() and hUS.W.OnNetwork(), true, "both in it")
@@ -350,6 +364,7 @@ local function floorFigures(seed, killMidway)
 	T.settle(w, 20)
 	T.goOnline(d)
 	r.W.UI.Show("home") -- (the rider is looking: riders ask by whisper while their window is open)
+	looking(r)
 	ok(until_(w, 240, function() return hears(r, d) end) ~= nil, "seed " .. seed .. ": the rider lists the driver")
 	if killMidway then
 		for i = 1, 3 do w:disableChannel(chan(r).Name(i)) end -- (the walk dies three times: the breaker, whispers only)
@@ -396,10 +411,11 @@ test("channel cycle 265: nothing visible: no chat line, every name of ours kept 
 	local w = cycWorld(1)
 	local r = T.rider(w, TESTCHAR)
 	T.settle(w, 40)
+	looking(r)
 	w:disableChannel(chan(r).Name(1))
 	ok(until_(w, DIES, function() return r.W.CHANNEL == chan(r).Name(2) and r.W.OnNetwork() end) ~= nil, "on the second name")
 	w:disableChannel(chan(r).Name(2))
-	w:advance(DIES)
+	until_(w, DIES, never)
 	local removed = {}
 	for _, n in ipairs(r.removedChannels or {}) do removed[tostring(n):lower()] = true end
 	ok(removed[chan(r).Name(1):lower()], "the first name was taken out of the chat windows")
