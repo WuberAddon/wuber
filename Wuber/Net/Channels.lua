@@ -86,7 +86,8 @@ local CHK = {
 	LOOK_TICK = 15,       -- s between two looks at whether a look down is due
 	PLACES = 400,         -- names in a walk: nothing past this is ever used (with nothing usable above, the walk wraps)
 	-- The game's own password request for a channel and its dialog (B8 v4): for a name of ours it is a lock, and the
-	-- dialog for that name is closed. The in-game check may change these; one line.
+	-- dialog for that name is closed. The in-game check may change these; one line. dialog = nil switches the closing off
+	-- (closing a game dialog from addon code may leave taint behind: in-game check 2 measures it); the lock stays.
 	PASSWORD = { event = "CHANNEL_PASSWORD_REQUEST", dialog = "CHAT_CHANNEL_PASSWORD" },
 	RETRIES = { 20, 40, 80 }, -- s from the sign to the first test in place, then between the tests (B8)
 	LOAD_QUIET = 30,      -- s after a loading screen in which no dead sign counts
@@ -1109,7 +1110,7 @@ function Mod.passwordAsked(name)
 	local n = lower(name)
 	if not W.CHANNEL_CYCLE_ON or not n or not Mod.isName(n) then return false end
 	local function close()
-		if type(StaticPopup_Hide) == "function" then pcall(StaticPopup_Hide, CHK.PASSWORD.dialog, name) end
+		if CHK.PASSWORD.dialog and type(StaticPopup_Hide) == "function" then pcall(StaticPopup_Hide, CHK.PASSWORD.dialog, name) end
 	end
 	close()
 	W.After(0, close)

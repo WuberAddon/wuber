@@ -655,6 +655,25 @@ test("channel cycle 265 B8 v4: the last look is judged on her control's echo: a 
 	end
 end)
 
+test("channel cycle 265 B8 v4: CHK.DEAD_ON on, a rejoin at the last look that does not take with no notice from the game: skipped (refused), nothing saved, no strike", function()
+	local w = cycWorld(2)
+	local d = deadOn(openDriver(w, ANITA))
+	w:advance(60)
+	local first = d.W.CHANNEL
+	local arm = onRejoin(w, d, first, function() end) -- (the join goes nowhere and the game says nothing)
+	w:muteChannel(first, d)
+	local armed = false
+	ok(until_(w, DIES, function()
+		if not armed and chan(d).status().doubts >= 1 then armed = true; arm() end
+		return chan(d).skipped(first)
+	end) ~= nil, "skipped" .. why(d))
+	eq(deadCount(d), 0, "nothing dead: no notice, no death")
+	eq(next(chan(d).state().dead), nil, "nothing saved")
+	eq(chan(d).status().kills24, 0, "no strike")
+	ok(chan(d).status().looksRefused >= 1, "the last look counted as refused")
+	T.clean(w)
+end)
+
 test("channel cycle 265 B8 v4: CHK.DEAD_ON off: a name refused at the last look is skipped and the saved table is unchanged; on: dead with a strike as before", function()
 	for _, on_ in ipairs({ false, true }) do
 		local w = cycWorld(1)
