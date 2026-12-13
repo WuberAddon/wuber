@@ -12,7 +12,7 @@
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, away, backOnline, longGone, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
---   W.NetCount, W.NetSample, NETK.COUNT_MINUTES (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt});
+--   W.NetCount, W.NetSample, NETK.COUNT_MINUTES, W.NetHeard, W.NetHeardCounts, NETK.HEARD_KEEP, NETK.HEARD_MAX (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt,drivers,most});
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome),
 --   joinRefused, barred, repairing: a refused channel is given up, NETK.{LOST_AFTER,BAR_WAITS}; counters
 --   W.net.chanRefused, W.net.chanBarred; find log "barred"; rejoin (always refused)
@@ -286,13 +286,52 @@ function W.NetCount(dir, kind)
 		row[dir][kind] = (row[dir][kind] or 0) + 1
 	end
 end
--- Once a second (Net.Inbox's tick): who is listed now, and when the first one was.
+-- Busy realms: how many open drivers this client hears. W.net.drivers[route][key] = when last heard ("whisper": her own D by
+-- whisper; "table": a row of another's table; "channel": her own D on a channel). The report prints counts, never a key.
+NETK.HEARD_KEEP = 3600  -- the report counts the drivers heard this recently
+NETK.HEARD_MAX = 500    -- names held a route at most
+W.net.drivers, W.net.most = { whisper = {}, table = {}, channel = {} }, 0
+local held = {} -- route -> names held
+function W.NetHeard(route, key)
+	local list = W.net.drivers[route]
+	if not list then return end
+	local t = now()
+	if not list[key] then
+		if (held[route] or 0) >= NETK.HEARD_MAX then
+			local n = 0
+			for k, at in pairs(list) do
+				if t - at >= NETK.HEARD_KEEP then list[k] = nil else n = n + 1 end
+			end
+			held[route] = n
+			if n >= NETK.HEARD_MAX then return end
+		end
+		held[route] = (held[route] or 0) + 1
+	end
+	list[key] = t
+end
+-- The different drivers heard in the last NETK.HEARD_KEEP s: by any route, then by each.
+function W.NetHeardCounts()
+	local t, any, out = now(), {}, { all = 0 }
+	for route, list in pairs(W.net.drivers) do
+		out[route] = 0
+		for key, at in pairs(list) do
+			if t - at < NETK.HEARD_KEEP then
+				out[route] = out[route] + 1
+				if not any[key] then any[key], out.all = true, out.all + 1 end
+			end
+		end
+	end
+	return out
+end
+-- Once a second (Net.Inbox's tick): who is listed now, how many open ones together, and when the first one was.
 function W.NetSample()
-	local seen = W.net.seen
+	local seen, n = W.net.seen, 0
 	for key, d in pairs(W.drivers) do
 		W.net.firstDriverAt = W.net.firstDriverAt or now()
 		if d.ver then seen[key] = d.ver elseif not seen[key] then seen[key] = "?" end
+		if d.state ~= "paused" then n = n + 1 end
 	end
+	if n > W.net.most then W.net.most = n end
 end
 W.OnLogin(function() W.net.since = now() end)
 
