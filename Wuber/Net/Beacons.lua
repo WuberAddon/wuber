@@ -299,8 +299,7 @@ local function channelPing()
 	local commRecent = not onComm or t - comm.lastQHeard < NETK.PING_GAP
 	if netRecent and commRecent then return true, "recent" end
 	lastPing = t
-	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: riders never send on the channel; they ask by whisper)
-	if not netRecent and not (slots.maySend and not slots.maySend("Q")) then
+	if not netRecent then
 		local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
 		local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
 		if vig then W.SendChannel("Q", "", emblemOff or "", vig)

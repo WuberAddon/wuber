@@ -379,6 +379,8 @@ function Mod.maySend(kind)
 	if kind == "D" or kind == "X" then return true end
 	if K.DRIVER_KINDS[kind] and driving() then return true end
 	S.stats.held = S.stats.held + 1
+	-- (a held Q still counts as asked for the silent-channel whisper round; the rejoin check never judges a channel by it)
+	if kind == "Q" and BaseMod.fb then BaseMod.fb.pingHeld = true end
 	return false
 end
 
