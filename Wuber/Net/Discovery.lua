@@ -234,11 +234,25 @@ end
 -- drivers near the head: found nobody for over 60 s three times as often in the red team's chaos scene.)
 -- A lower number = kept first.
 NETK.SEED_SILENT = 1800 -- a starter name that did not answer our question goes to the back for this long
+-- 2.6.5 (T2 with the chaos fix kept): of the NETK.SEEDS_KNOWN kept while we list nobody, the last NETK.SEEDS_OWN places of the
+-- head block (its oldest-seen names) give way to as many names from this client's own place in the rest of the list. With the
+-- head of the list offline (the red team's T2: names 1-8 gone, open drivers at 12, 19 and 27) the walk from the head reached
+-- them only after one or two 60-s rounds; now clients spread over the rest of the list from the first question, while the
+-- newest-seen names (where the chaos scene's open drivers are) are still asked first. Same number of questions.
+NETK.SEEDS_OWN = 3
 local function seedSpot(e, n, off, t)
-	local k = NETK.SEEDS_KNOWN
+	local k, m = NETK.SEEDS_KNOWN, NETK.SEEDS_OWN
 	local o = (e.seedPos or e.seedOrder or 1) - 1
 	local b = o - o % k -- (the first name of its block)
-	local i = b + (o - b + off) % math.max(1, math.min(k, n - b))
+	local i = 2 * (b + (o - b + off) % math.max(1, math.min(k, n - b)))
+	local rest = n - k
+	if rest > 0 then
+		if o < k and o >= k - m then
+			i = 2 * k + o -- (the head block's oldest-seen: after this client's own names, before the second block)
+		elseif o >= k and (o - k - off) % rest < m then
+			i = 2 * (k - m) - 1 -- (this client's own names: after the rest of the head block)
+		end
+	end
 	if BaseMod.away(e.key, t) then return i + 2000 end
 	local q, a = fb.qAt[e.key], fb.answeredAt[e.key]
 	if q and t - q > 20 and t - q < NETK.SEED_SILENT and not (a and a >= q) then return i + 1000 end
