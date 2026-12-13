@@ -2,7 +2,7 @@
 -- Purpose: Driver engine core (was Drive_Core.lua).
 -- API: W.Drive, DR.SHARD_ITEM, DR.RITUAL_ID, DR.RITUAL_NAME, DR.MACRO_MAX, DR.TEXT_MAX, DR.customers,
 --   DR.units, DR.peers, DR.apps, DR.session, DR.ignored, DR.helpers, DR.comm, DR.KEYWORDS,
---   DR.OPT_DEFAULTS, DR.OPT_LATE, DR.Opt, DR.CHAR_KEYS, DR.CleanOpt, DR.InitDB, DR.opts, DR.char, DR.Changed, DR.Alert,
+--   DR.OPT_DEFAULTS, DR.OPT_LATE, DR.Opt, DR.CHAR_KEYS, DR.CleanOpt, DR.InitDB, DR.opts, DR.char, DR.CharOnce, DR.Changed, DR.Alert,
 --   DR.PUBLIC_POPUP, DR.PUBLIC_WARNING, DR.SetAutoPublic, DR.PlacePublicWarning, DR.RestorePublicWarning,
 --   DR.Lock, DR.Class, DR.IsWarlock, DR.InCrew, DR.Role, DR.Active, DR.SetRunner, DR.IsRunner,
 --   DR.CaptainKey, DR.Captain, DR.IsCaptain, DR.CrewEntry, DR.IsCrewKey, DR.IsCrew, DR.TrustKey,
@@ -370,7 +370,9 @@ function DR.opts()
 end
 
 -- This character's driver settings (W.Char(), with the engine's keys made sane).
+local charHeld, charKept = 0, nil -- (DR.CharOnce: inside a pass that only reads, the first answer stands)
 function DR.char()
+	if charKept then return charKept end
 	local c = W.Char()
 	for k, def in pairs(DR.CHAR_KEYS) do
 		if type(c[k]) ~= type(def) then c[k] = def end
@@ -400,7 +402,21 @@ function DR.char()
 	-- the chosen summoners (full names, cast order) and the stations switched off
 	if type(c.summoners) ~= "table" then c.summoners = {} end
 	if type(c.stations) ~= "table" then c.stations = {} end
+	if charHeld > 0 then charKept = c end
 	return c
+end
+
+-- Runs fn(...) with the settings looked up and made sane once, not at every DR.char() inside it: for a pass that only
+-- reads them (a redraw, a count over the riders heard: on a busy evening such a pass asked hundreds of times a second,
+-- each time walking every default). The table is the same one, so a value written inside the pass is read back at once;
+-- it is made sane again by the first DR.char() after the pass. Passes may nest; an error inside is passed on.
+function DR.CharOnce(fn, ...)
+	charHeld = charHeld + 1
+	local ok, a, b, c = pcall(fn, ...)
+	charHeld = charHeld - 1
+	if charHeld <= 0 then charHeld, charKept = 0, nil end
+	if not ok then error(a, 0) end
+	return a, b, c
 end
 
 ---------------------------------------------------------------------------
