@@ -3676,7 +3676,7 @@ function World:sendAddon(client, prefix, text, chatType, target)
 			-- maybe "Name-Realm"
 			to = self:player(target:gsub("%-[^%-]+$", ""))
 		end
-		self:after(self.latency, function()
+		self:after(self:whisperDelay(), function()
 			if not to or not to.online then
 				-- the chat window shows it unless a message filter hides it
 				w.failedAddonWhispers = (w.failedAddonWhispers or 0) + 1
@@ -3728,6 +3728,21 @@ function World:sendAddon(client, prefix, text, chatType, target)
 	return 0
 end
 
+-- Reordered delivery (measured in game, 13 Dec 2026: a burst of 20 addon whispers all arrived, out of order). OFF unless a
+-- test calls it, so every other run keeps its numbers. Each whispered addon message then takes up to spread seconds more,
+-- by a generator of its own (math.random is not touched): messages of one burst from one sender to one receiver arrive in a
+-- seeded random order. spread 0 or seed nil: off again.
+function World:reorderWhispers(seed, spread)
+	self.reorder = seed and (spread or 1) > 0 and { x = seed % 2147483646 + 1, spread = spread or 1 } or nil
+end
+
+function World:whisperDelay()
+	local r = self.reorder
+	if not r then return self.latency end
+	r.x = (r.x * 16807) % 2147483647
+	return self.latency + r.spread * r.x / 2147483647
+end
+
 -- A message from someone without the addon (a bot, an attacker): delivered as the game would.
 -- chatType "CHANNEL" reaches every member of channelName (default WuberNet); "WHISPER" reaches toClient.
 function World:inject(fromName, text, chatType, toClient, prefix, channelName)
@@ -3744,7 +3759,11 @@ function World:inject(fromName, text, chatType, toClient, prefix, channelName)
 		end
 	else
 		if toClient.prefixes[prefix] then
-			toClient:fire("CHAT_MSG_ADDON", prefix, text, chatType or "WHISPER", from, toClient.player.name, 0, 0, "", 0)
+			local function arrive()
+				toClient:fire("CHAT_MSG_ADDON", prefix, text, chatType or "WHISPER", from, toClient.player.name, 0, 0, "", 0)
+			end
+			if self.reorder and (chatType or "WHISPER") == "WHISPER" then self:after(self:whisperDelay(), arrive, toClient, "addon whisper")
+			else arrive() end
 		end
 	end
 end

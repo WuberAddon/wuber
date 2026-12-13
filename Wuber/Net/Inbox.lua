@@ -38,6 +38,22 @@ local tickWhisper = DiscoveryMod.tickWhisper
 local lastR = RequestsMod.lastR
 local str = W.Str
 
+-- (2.6.5) Whispers arrive out of order. A driver numbers a D or X that follows another to me within seconds (field 26,
+-- Net.Transport): one with a lower number than the last one read, inside that moment, is older and changes nothing.
+-- One without a number is the first of its burst, unless it is too long to have had one behind it: then its order is
+-- unknown and it is read as it arrives (a sender keeps the number and shortens its text, so this is the fallback).
+local ORDER_KEEP = 6   -- seconds (under the 10 the sender numbers in)
+local heardOrder = {}  -- key -> { n, at }: only drivers whose last D or X was numbered
+
+local function overtaken(key, text, f)
+	local n, t, o = W.Int(f[26]) or 0, now(), heardOrder[key]
+	-- (the "~" up to field 26 and a number of one or two digits)
+	if n == 0 and #text + (26 - #f) + 2 > BaseMod.NETK.MAX_BYTES then return false end
+	if o and t - o.at < ORDER_KEEP and n < o.n then return true end
+	heardOrder[key] = n > 0 and { n = n, at = t } or nil
+	return false
+end
+
 W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanName)
 	if str(prefix) ~= W.PREFIX then return end
 	local addr = address(sender)
@@ -77,6 +93,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		return
 	end
 	if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then return end -- rings
+	if chan == "WHISPER" and (kind == "D" or kind == "X") and overtaken(key, str(text), f) then return end
 	if chan == "CHANNEL" then
 		fb.chanHeard[key] = now()
 		if viaComm then
