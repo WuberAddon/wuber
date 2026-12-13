@@ -2,7 +2,7 @@
 -- Purpose: The rider side of the rings build: who is asked first, the lighthouse and her told rows, and (2.6.5) asking in
 --   turn; all behind W.RINGS_ON, nothing at load but functions and K. Sections A, B, C: docs/MODULE-GUIDE.md "Net.RingRider".
 -- API: Mod.on, Mod.tier, Mod.hold, Mod.stats, Mod.reset; section C: Mod.turnOn, Mod.turnStats; section B: Mod.listsOn, Mod.want, Mod.home, Mod.told; for the
---   hooks and Net.RingList: Mod.tick, Mod.skip, Mod.ttl, Mod.firstHand, Mod.heardM; the code list:
+--   hooks and Net.RingList: Mod.tick, Mod.skip, Mod.ttl, Mod.firstHand, Mod.heardM, Mod.expects (a list I asked for); the code list:
 --   Mod.syncField, Mod.syncTab, Mod.syncNote, Mod.syncHold and Mod.syncNext (an I that came early waits for the one before it);
 --   for Net.RingTurn (section C, its own file): Mod.L, Mod.inner
 -- Internals: K (the constants table), S (section A state), L (section B state), judge, track; section B: pickHome, ask,
@@ -1340,6 +1340,16 @@ end
 ---------------------------------------------------------------------------
 -- What comes back: an M from my home or my second opinion (Net.RingList hands over f, c and s)
 ---------------------------------------------------------------------------
+
+-- (troll-proof, Net.RingList) Whether a list from key would answer a question of mine: one I asked her (the home's, the second
+-- opinion's, or a table question in turn) lately, or my home's subscription. Anything else is dropped unread.
+function Mod.expects(key)
+	local t, a = now(), L.asked[key]
+	if a and t - a.at <= K.ASKED_KEEP then return true end
+	if L.home and L.home.key == key then return true end
+	local ta = turnOn() and tt().asked[key]
+	return ta ~= nil and ta ~= false and t - ta.at <= K.TURN_KEEP
+end
 
 function Mod.heardM(addr, name, key, m)
 	if not Mod.listsOn() or amOpen() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return end
