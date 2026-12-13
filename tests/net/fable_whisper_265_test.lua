@@ -177,6 +177,28 @@ test("fable M8: a rider whose opening asked a saved name that never answered ask
 	T.clean(w)
 end)
 
+test("fable M8: a window closed while nobody was listed and opened again asks two drivers, the third not before 5 s", function()
+	local w = T.newWorld({ seed = 58 })
+	local r = tRider(w)
+	T.settle(w)
+	r.W.UI.Toggle(true)
+	w:advance(5)
+	r.W.UI.Toggle(false)
+	w:advance(5)
+	-- (four 2.6.5 drivers open while her window is closed: she lists them all when she looks again)
+	for _, n in ipairs({ "Ada Driver", "Bea Driver", "Cyn Driver", "Dee Driver" }) do dFrom(w, r, n, r.W.VERSION) end
+	w:advance(2)
+	local seen = #qsFrom(w, TESTCHAR)
+	r.W.UI.Toggle(true)
+	w:advance(3)
+	local qs, n = qsFrom(w, TESTCHAR), 0
+	for i = seen + 1, #qs do
+		if qs[i].ask == "l" then n = n + 1 end
+	end
+	eq(n, 2, "table questions in the first 3 s of the second look")
+	T.clean(w)
+end)
+
 ---------------------------------------------------------------------------
 -- M9. a bounced asker does not stall the answer queue
 ---------------------------------------------------------------------------

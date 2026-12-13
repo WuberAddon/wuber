@@ -355,7 +355,7 @@ function askOldAgain(key, addr)
 end
 
 local function openBurst(t)
-	TT.openAt, TT.thirdAt, TT.rest, TT.pollAt, TT.emptyAt = t, nil, nil, t, nil
+	TT.openAt, TT.thirdAt, TT.rest, TT.pollAt, TT.emptyAt, TT.noneListed = t, nil, nil, t, nil, nil -- (nothing left over from the last look)
 	TT.st.opens = TT.st.opens + 1
 	local list = openCandidates(t, false)
 	local n, i = 0, 1

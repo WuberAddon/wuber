@@ -805,13 +805,13 @@ function W.WhisperRound(scope, force, opening)
 	if listsNobody then
 		local function own(e) return (e.fav or e.seen or e.club or e.trip) and not isStarterName(e) end
 		local waits = false
-		local RR = W.RINGS_ON and W.Mod("Net.RingRider") or nil -- rings
-		local function turnAsked(key, q) return RR ~= nil and type(RR.turnAsked) == "function" and RR.turnAsked(key, q) end
+		local turnAsked
+		if W.RINGS_ON then turnAsked = W.Mod("Net.RingRider").turnAsked end -- rings
 		for _, e in ipairs(knownDrivers) do
 			if waits then break end
 			local q = fb.qAt[e.key]
 			-- (a turn's own table question does not count: only a round's question to her holds the starter names back)
-			waits = own(e) and q ~= nil and t - q < NETK.OWN_WAIT and not BaseMod.away(e.key, t) and not turnAsked(e.key, q)
+			waits = own(e) and q ~= nil and t - q < NETK.OWN_WAIT and not BaseMod.away(e.key, t) and not (turnAsked and turnAsked(e.key, q))
 		end
 		if waits then
 			local kept = {}
@@ -1140,7 +1140,7 @@ local function maybeGossip(addr, key, kind, f)
 	-- While my lists are off (the switches, or the pause after malformed lists) no table goes: the names go as before.
 	local tables = false
 	if W.RINGS_ON then tables = W.Mod("Net.RingList").on() == true end -- rings
-	if tables and kind == "Q" and type(f) == "table" and W.Mod("Net.RingList").turnQ(f) and W.DriverBeacon and W.DriverBeacon() then return end -- rings
+	if W.RINGS_ON and tables and kind == "Q" and type(f) == "table" and W.Mod("Net.RingList").turnQ(f) and W.DriverBeacon and W.DriverBeacon() then return end -- rings
 	local t = now()
 	local last = fb.kSentTo[key]
 	if last and t - last < NETK.GOSSIP_PEER_GAP then return end
