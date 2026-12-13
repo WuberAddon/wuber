@@ -707,8 +707,10 @@ local function runControl(d, done)
 	local n = lower(d.name)
 	local c = firstCandidate(d)
 	local seen, quiet, run = {}, {}, 0
+	d.run = (d.run or 0) + 1
+	local mine = d.run
 	local function step()
-		if doubt[n] ~= d then return end
+		if doubt[n] ~= d or d.run ~= mine then return end -- (a newer run took over while this one waited)
 		if not c or seen[lower(c)] or lower(c) == n then return done(nil) end
 		local k = lower(c)
 		seen[k] = true
@@ -732,17 +734,27 @@ local function runControl(d, done)
 				for _, q in ipairs(quiet) do stepOver(q, "silent") end
 				return done(c)
 			end
-			if k ~= lower(W.CHANNEL) and k ~= n and listed()[k] then leave(c) end
+			local gone = k ~= lower(W.CHANNEL) and k ~= n and listed()[k] and c or nil
+			local over
 			if why == "nojoin" or lockedSince(k, from) then
 				run = 0
-				if stepOver(k, lockedSince(k, from) and "lock" or "refused") then return done(nil) end -- (the cap)
+				over = stepOver(k, lockedSince(k, from) and "lock" or "refused") -- (the cap)
 			else
 				quiet[#quiet + 1] = k
 				run = run + 1
-				if run >= CHK.SILENT_RUN then return done(nil) end
+				over = run >= CHK.SILENT_RUN
 			end
-			c = Mod.nextAfter(c)
-			step() -- (the next name's own join wait keeps the joins CHK.JOIN_GAP s apart)
+			if over then
+				if gone then leave(gone) end
+				return done(nil)
+			end
+			local function onward()
+				c = Mod.nextAfter(c)
+				step() -- (the next name's own join wait keeps the joins CHK.JOIN_GAP s apart)
+			end
+			-- (the next join only after the leave, which waits out a fight: else no slot, or a third name of ours)
+			if gone then return leave(gone, function() W.After(1, onward) end) end
+			onward()
 		end)
 	end
 	step()
@@ -1173,12 +1185,11 @@ function Mod.lookDown()
 			if isJoined(here) then leave(here) end
 			return
 		end
-		if ok == nil and why ~= "noslot" then -- (the look could not run: nothing is marked)
-			if lower(W.CHANNEL) ~= k and listed()[k] then leave(L) end
-		elseif not ok then
+		if ok == false then -- (nil: the look could not run, nothing is marked)
 			skipName(k, (lockedSince(k, t) and "lock") or (why == "nojoin" and "refused") or "silent")
-			if lower(W.CHANNEL) ~= k and listed()[k] then leave(L) end
 		end
+		-- (also after an echo she can no longer move to: LIVE moved meanwhile, or she closed)
+		if lower(W.CHANNEL) ~= k and listed()[k] then leave(L) end
 		if heldNext then W.After(1, function() if not look then joinName(heldNext) end end) end
 	end
 	local function go() testName(L, done) end

@@ -1101,6 +1101,59 @@ test("channel cycle 265 one free slot, a lock while the control waits out a figh
 	T.clean(w)
 end)
 
+-- An open driver on name 2 whose skip of name 1 has nearly run out: her next look down goes to name 1.
+local function beforeLookDown(seed)
+	local w = cycWorld(seed)
+	local d = openDriver(w, ANITA)
+	w:advance(30)
+	local names = chan(d).Names(3)
+	chan(d).lock(names[1], "password")
+	ok(until_(w, 60, function() return on(d, 2) end) ~= nil, "on name 2" .. why(d))
+	w:advance(1700)
+	eq(chan(d).status().lookDowns, 0, "no look down while name 1 is skipped")
+	return w, d, names
+end
+
+test("channel cycle 265 look down with no free slot when its join comes: it could not run, so nothing is skipped", function()
+	local w, d, names = beforeLookDown(1)
+	d.env.JoinTemporaryChannel(names[3]) -- (NEXT is held: she leaves it first and looks a second later)
+	ok(until_(w, 400, function() return chan(d).status().lookDowns == 1 end) ~= nil, "a look down started" .. why(d))
+	limitTo(d, #d.player.channels) -- (another channel takes the free slot before the join)
+	w:advance(60)
+	eq(chan(d).skipped(names[1]), false, "name 1 is not skipped")
+	eq(on(d, 2), true, "still on name 2")
+	T.clean(w)
+end)
+
+test("channel cycle 265 look down, she closes before its echo: the looked-at name is left", function()
+	local w, d, names = beforeLookDown(1)
+	w.echoDelay = function(c) return c == d and 5 or nil end
+	ok(until_(w, 400, function() return chan(d).status().lookDowns == 1 end) ~= nil, "a look down started" .. why(d))
+	w:advance(6) -- (joined, her test D sent, its echo still on the way)
+	eq(inList(d, names[1]), true, "in name 1 for the look")
+	d.W.Driver.SetOnline(false)
+	w:advance(60)
+	eq(inList(d, names[1]), false, "name 1 left" .. why(d))
+	T.clean(w)
+end)
+
+test("channel cycle 265 control in a fight: the next name is joined only after the silent one is left", function()
+	local w = cycWorld(3)
+	local d = openDriver(w, ANITA)
+	w:advance(60)
+	local names = chan(d).Names(3)
+	limitTo(d, #d.player.channels + 1) -- (one slot beside her name)
+	for i = 1, 2 do w:muteChannel(names[i], d) end
+	ok(until_(w, DIES, function() return inList(d, names[2]) end) ~= nil, "the control joined name 2" .. why(d))
+	d.player.combat = true -- (a leave waits out the fight)
+	local most = 0
+	until_(w, 20, function() most = math.max(most, ourJoined(d)) return false end)
+	d.player.combat = false
+	ok(until_(w, 30, function() return on(d, 3) end) ~= nil, "speaking on name 3 soon after the fight" .. why(d))
+	eq(most, 2, "never a third Wuber name")
+	T.clean(w)
+end)
+
 test("channel cycle 265 B5 v2: an X goes inside a hold", function()
 	local w = cycWorld(1)
 	local d = openDriver(w, ANITA)
