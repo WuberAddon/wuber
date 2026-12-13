@@ -991,11 +991,32 @@ function runStep(d)
 	end)
 end
 
+-- (B8 v4) A join that did not take inside the loading screen's quiet counts for nothing, but it is not forgotten: once the
+-- quiet is over, the name she speaks on is joined again, so its failure then is the sign. Without this an open driver whose
+-- first join came within CHK.LOAD_QUIET s of her login waited for Net.Base's next join a minute later (81 s on a Horde
+-- WuberNet the game kills silently: no notice, GetChannelName 0, 13 Dec 2026), while the spec wants about 15 s.
+local quietLook = {} -- [lower name] = true while a look after the quiet is due
+local function lookAfterQuiet(n)
+	if quietLook[n] then return end
+	quietLook[n] = true
+	local function look()
+		local wait = loadAt + CHK.LOAD_QUIET + 1 - now()
+		if wait > 0 then return W.After(wait, look) end -- (another loading screen came meanwhile)
+		quietLook[n] = nil
+		if not Mod.tester() or Mod.off() or lower(W.CHANNEL) ~= n or isJoined(W.CHANNEL) then return end
+		if doubt[n] or controlOn[n] or skipped(n) or deadNow(state(), n) then return end
+		if BaseMod.resetJoinTry then BaseMod.resetJoinTry() end
+		W.CheckChannel(true)
+	end
+	look()
+end
+
 local LOCK_WHY = { banned = true, password = true, kicked = true, muted = true, out = false }
 
 -- A dead sign for a name of ours (open drivers only). why: "refused" (the game refused a join), "nojoin" (a join that
 -- did not take with room), "lost" (a send the game refused), "noecho", "out" (put out of it); "banned", "password",
--- "kicked", "muted" are locks (Mod.lock). A sign within CHK.LOAD_QUIET s of a loading screen is not counted. A sign never
+-- "kicked", "muted" are locks (Mod.lock). A sign within CHK.LOAD_QUIET s of a loading screen is not counted (a "nojoin"
+-- there joins her name again once the quiet ends: lookAfterQuiet). A sign never
 -- makes her leave (B8 v3): the name goes in doubt; with a free slot the control runs at once (she speaks where it
 -- echoes), and the name is tested in place after 20, 40 and 80 s. After the third failed test the verdict.
 function Mod.sign(name, why)
@@ -1013,7 +1034,10 @@ function Mod.sign(name, why)
 	if not W.CHANNEL_CYCLE_ON or not Mod.tester() then return false end
 	if deadNow(state(), n) or skipped(n) then return false end
 	local t = now()
-	if t - loadAt < CHK.LOAD_QUIET then return false end
+	if t - loadAt < CHK.LOAD_QUIET then
+		if why == "nojoin" then lookAfterQuiet(n) end -- (looked at again when the quiet ends)
+		return false
+	end
 	if doubt[n] or controlOn[n] then return false end -- (being tested: the same trouble told again)
 	stats.signs = stats.signs + 1
 	stats.doubts = stats.doubts + 1
