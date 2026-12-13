@@ -256,7 +256,7 @@ One check was added to every screen's "buttons" kind: the floating big button (W
 
 ## Network rows (2.6.5)
 
-Four rows in AutoNet.lua test Wuber's network code, not a screen. They run in every whole Auto check and Auto round (not in the language run), or alone: `/lab auto a_net` (about 25 seconds). Each result line carries a step id, so a pass is kept in the report with its numbers.
+Five rows in AutoNet.lua test Wuber's network code, not a screen. They run in every whole Auto check and Auto round (not in the language run), or alone: `/lab auto a_net` (about 25 seconds). Each result line carries a step id, so a pass is kept in the report with its numbers.
 
 | Row | Step | What it proves in the real game |
 |---|---|---|
@@ -265,6 +265,7 @@ Four rows in AutoNet.lua test Wuber's network code, not a screen. They run in ev
 | a_net_bounce | NET-4 | A name that bounced ("No player named") is left alone for 5 minutes, then 30, then an hour; a Q, K, D or X for her is not queued; the line is kept out of chat; a sign that she is back ends the wait. |
 | a_net_burst | NET-5 | Eleven messages offered to the real outbox the wrong way round: two flight prices too many are refused and counted by kind; the other nine leave ride message first, then the question, the names, the flight prices, at the outbox's pace, and the game takes them all. |
 | a_net_counters | NET-3 | The outbox's counters are whole numbers, what was given up adds up by kind, and the outbox gave up at most a quarter of what it was offered on this login. Read only; it runs last so the rows above are in the numbers. |
+| a_net_cycle | NET-7 | The channel name walk (2.6.5), read only: logs the current name and its place in the walk, joined or not, the member count where the game gives one, the dead names, the strikes of the last 24 h and the 24 h pause; pass when that agrees with itself (not paused and in the current name, or paused and in none of ours). |
 | all three | NET-6 | What one player cannot do, each a skip that starts "skipped: alone": a second client hearing this one on the channel, a real player who logs off and comes back, an answer to a second client leaving ahead of the burst. |
 
 What leaves the client:
