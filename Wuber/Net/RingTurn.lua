@@ -555,13 +555,19 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 		return
 	end
 	if d and not d.told then
-		-- she has spoken herself: her own word stands, whatever another driver's table says of her (a teller's age is no order
-		-- against her numbered D: a table that waited in a queue would undo her newer price or state). A table that says
-		-- otherwise only gets her asked herself sooner (TT.recheck: the next turn)
+		-- she has spoken herself: another driver's word of her state or price is taken only when it is surely newer than hers.
+		-- A row's age counts back from when the table was built, and it may then wait in a queue: the one safe time is my
+		-- question's (the table was built after it), so a late table never undoes her newer D. Anything less sure only gets her asked herself sooner (TT.recheck: the next turn). Her clock is not moved (only she
+		-- keeps herself listed), and never "paused" (a table cannot hide her)
 		local st = I().STATE[row.state]
 		if row.mark == 1 and st and st ~= "paused" and (d.state ~= st or d.price ~= row.price) then
-			TT.recheck[key] = t
-			TT.st.conflicts = (TT.st.conflicts or 0) + 1
+			if askedAt and askedAt - row.age - K.TELL_LAG > (d.heard or 0) then
+				d.state, d.price = st, row.price
+				L.changed = true
+			else
+				TT.recheck[key] = t
+				TT.st.conflicts = (TT.st.conflicts or 0) + 1
+			end
 		end
 		return
 	end

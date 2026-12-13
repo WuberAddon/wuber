@@ -1,6 +1,7 @@
 -- ChatGPT's review of the 2.6.5 network (13 Dec 2026), the items proven here with a test that failed on the code it read:
 --   4   a table never undoes a newer direct word: her own row in a table that waited behind her D, or another driver's row of
---       her, leaves the price and state her D gave; a table that says otherwise gets her asked herself at the next turn.
+--       her, leaves the price and state her D gave; a table that says otherwise gets her asked herself at the next turn
+--       (unless its news is more than K.TELL_LAG newer than her D: then it is taken).
 --   6   a table's header names a place (a voice for the channel walk) only once the table is taken as an answer to my question:
 --       a late or unasked one names nothing.
 --   9   a saved name of unknown version gets a plain question first (a 2.6.4 driver would read a table question as a list
@@ -142,6 +143,38 @@ test("chatgpt 4: another driver's row of her never changes the price her own D g
 		end
 		T.clean(w)
 	end
+end)
+
+test("chatgpt 4: another driver's newer row of her, long after her own D, updates what I show", function()
+	local w = T.newWorld({ seed = 56 })
+	local r = tRider(w, { "Bob Teller" })
+	w:addBot("Bob Teller", { spot = SPOT })
+	w:addBot("Ann Pricer", { spot = SPOT })
+	T.settle(w)
+	local ver = r.W.VERSION
+	dFrom(w, r, "Ann Pricer", ver, 8000)
+	w:advance(r.W.Mod("Net.RingRider").K.TELL_LAG + 5)
+	r.W.UI.Toggle(true)
+	local seen, told = 0, false
+	for _ = 1, 30 do
+		w:advance(1)
+		local qs = qsFrom(w, TESTCHAR)
+		for i = seen + 1, #qs do
+			if qs[i].to == "Bob Teller" then
+				dFrom(w, r, "Bob Teller", ver, 6000)
+				if qs[i].ask == "l" and not told then
+					zFrom(w, r, "Bob Teller", { row("Bob Teller", "o", 6000, 0, 1), row("Ann Pricer", "o", 5000, 0, 1) })
+					told = true
+				end
+			end
+		end
+		seen = #qs
+	end
+	local d = listed(r, "Ann Pricer")
+	ok(told, "Bob's table came")
+	ok(d ~= nil and not d.told, "Ann listed first-hand")
+	eq(d and d.price, 5000, "the newer word of her is taken")
+	T.clean(w)
 end)
 
 ---------------------------------------------------------------------------

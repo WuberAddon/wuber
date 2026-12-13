@@ -101,6 +101,8 @@ local K = {
 	UNKNOWN_EVERY = 4,             -- turns: every this many-th turn asks a name of unknown version (saved list, to confirm) ...
 	UNKNOWN_GAP = 300,             -- ... by a plain question, each at most once in this long (an older driver no table names)
 	SOLE_WAIT = 12,                -- turns: the rider's own checks look only at rows one driver alone has given this long
+	TELL_LAG = 5,                  -- turns: another driver's row of her updates a driver I hold first-hand only when its news is this much
+	                               -- newer than her own (ages are whole seconds, and her D may reach two players some seconds apart)
 	LANDED_CAP = 4,                -- turns: a 2.6.5 driver whose D answered my plain question is asked for her table at once only while
 	                               -- fewer than this many questions of mine left in the last 60 s (else at the next turn)
 }
