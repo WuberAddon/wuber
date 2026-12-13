@@ -7,11 +7,11 @@
 --   version (whispers only, which is the whole network anyway). Own rate budget: at most CHK.PER_MIN channel messages in
 --   any rolling minute, inside the send budget of Net.Transport; a message the game throttles is dropped (never held in
 --   front of a whisper) and the budget halves for CHK.SLOW seconds. Nothing is ever said in chat.
--- API: W.ChannelStatus (the Lab row), W.CHANNEL_CYCLE_ON (the switch, on)
+-- API: W.ChannelStatus, W.ChannelStatusLine (diagnostics), W.CHANNEL_CYCLE_ON (the switch, on)
 -- Internals: CHK (the constants), Mod.Name, Mod.Names, Mod.isName, Mod.current, Mod.off, Mod.sync, Mod.kill,
 --   Mod.mayTransmit, Mod.throttled, Mod.status, Mod.reset (tests)
--- Uses: Net.Base (resetJoinTry, fb), Net.FindLog (find log lines "killed", "breaker")
--- Later: (none)
+-- Uses: Core.Base, Net.Base (now, resetJoinTry, fb)
+-- Later: Net.FindLog (W.FindLog.Channel: find log lines "killed", "breaker")
 -- Events: listens PLAYER_LOGIN (picks the name before the first join)
 -- Standalone: no
 -- Test: tests/net/channel_cycle_265_test.lua
@@ -37,11 +37,7 @@ local CHK = {
 }
 Mod.CHK = CHK
 
-local function now()
-	if type(GetTime) ~= "function" then return 0 end
-	local ok, t = pcall(GetTime)
-	return ok and tonumber(t) or 0
-end
+local now = W.Mod("Net.Base").now -- (Net.Base loads first)
 
 local function clock() -- real time, for the 24 h window across sessions
 	if type(time) ~= "function" then return 0 end
@@ -246,8 +242,8 @@ function Mod.throttled()
 	slowUntil = now() + CHK.SLOW
 end
 
--- For the Lab row and diagnostics: the current name and its place, kills, breaker, the budget's counts. (The member count
--- is the Lab's to read: the game's call for it is not proven, so Wuber itself never asks.)
+-- For diagnostics: the current name and its place, kills, breaker, the budget's counts. (No member count: the game's call
+-- for it is not proven, so Wuber itself never asks.)
 function Mod.status()
 	local s = state()
 	local cur, i = Mod.current()
@@ -264,7 +260,7 @@ function Mod.status()
 end
 W.ChannelStatus = Mod.status
 
--- One line for the Lab's Auto check: "name=WuberRide #1 joined=yes kills24=0 dead=- breaker=off ...".
+-- The same as one line of diagnostics: "name=WuberRide #1 joined=yes kills24=0 dead=- breaker=off ...".
 function Mod.statusLine()
 	local st = Mod.status()
 	return ("name=%s #%s joined=%s kills24=%d dead=%s breaker=%s capped=%d throttled=%d"):format(
