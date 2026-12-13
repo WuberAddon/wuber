@@ -236,7 +236,7 @@ end)
 -- The driver answers each asker in the form it reads
 ---------------------------------------------------------------------------
 
-test("all for one: an open driver answers each version as it reads: row and names (2.6.3), an M and a subscription (2.6.4 list), row and no names (versioned plain), a packed table and no subscription (versioned list)", function()
+test("all for one: an open driver answers each version as it reads: row and names (2.6.3), an M and a subscription (2.6.4 list), row and names (versioned plain), a packed table and no names nor subscription (versioned list)", function()
 	local w = T.newWorld({ seed = 24 })
 	local d1 = tDriver(w, dname(1), { netOnly = true })
 	local d2 = tDriver(w, dname(2), { netOnly = true })
@@ -261,7 +261,8 @@ test("all for one: an open driver answers each version as it reads: row and name
 	eq(sentTo(w, me, "Mid Asker", "Z", mark), 0, "2.6.4 list asker: no packed list")
 	ok(RL.subscribed(d1.W.Key("Mid Asker")), "2.6.4 list asker: her subscription is served")
 	ok(sentTo(w, me, "New Plain", "D", mark) >= 1, "versioned plain asker: her row")
-	eq(sentTo(w, me, "New Plain", "K", mark), 0, "versioned plain asker: no names from a driving driver")
+	-- (the Fable sweep, M8: a versioned asker whose lists are off never asks for a table; her names come only this way)
+	ok(sentTo(w, me, "New Plain", "K", mark) >= 1, "versioned plain asker: names, as any plain question gets them")
 	ok(sentTo(w, me, "New List", "Z", mark) >= 1, "versioned list asker: a packed table")
 	eq(sentTo(w, me, "New List", "K", mark), 0, "versioned list asker: no names")
 	eq(RL.subscribed(d1.W.Key("New List")), false, "versioned list asker: no subscription")
@@ -373,11 +374,12 @@ local function toldListed(r, n)
 end
 local function answerOf(r) return r.W.Mod("Net.RingRider").inner and r.W.Mod("Net.RingTurn").TT.asked[r.W.Key("Lig Teller")] end
 
-test("all for one: three tables of 12 different rows for one question list all 36", function()
+test("all for one: three tables of 12 different rows for one question list 12 of them: one teller's word alone fills at most K.TOLD_PER_TELLER rows", function()
 	local w, r = asked(27)
 	for i = 0, 2 do zFrom(w, r, "Lig Teller", table_(i * 12 + 1, i * 12 + 12)) end
 	w:advance(1)
-	eq(toldListed(r, 36), 36, "all 36 listed")
+	-- (the Fable sweep, M12: invented second-hand rows from one account cannot fill the rider's 60; 2.6.5 drivers send one table)
+	eq(toldListed(r, 36), r.W.Mod("Net.RingRider").K.TOLD_PER_TELLER, "12 listed, the first table's")
 	T.clean(w)
 end)
 
@@ -392,6 +394,7 @@ end)
 
 test("all for one: a row two tables carry is merged once; a fourth table and rows past 36 are ignored", function()
 	local w, r = asked(27)
+	r.W.Mod("Net.RingRider").K.TOLD_PER_TELLER = 60 -- (only to see every row read: one teller's word alone lists 12, the test above)
 	zFrom(w, r, "Lig Teller", table_(1, 12))
 	zFrom(w, r, "Lig Teller", table_(7, 18))
 	zFrom(w, r, "Lig Teller", table_(19, 30))
@@ -409,6 +412,7 @@ test("all for one: at most 36 rows are read for one question, however many the t
 	local w, r = asked(27)
 	local K = r.W.Mod("Net.RingRider").K
 	K.TABLES = 5 -- (only to reach the row cap: a Z holds 12 rows, so three never pass it)
+	K.TOLD_PER_TELLER = 60 -- (only to see every row read: one teller's word alone lists 12)
 	for i = 0, 3 do zFrom(w, r, "Lig Teller", table_(i * 12 + 1, i * 12 + 12)) end
 	w:advance(1)
 	eq(toldListed(r, 48), 36, "36 rows")
