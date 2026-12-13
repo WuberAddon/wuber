@@ -474,8 +474,13 @@ end
 -- after the game's channels, hidden like ours. Returns false when there is no room for it.
 local function joinName(name)
 	if isJoined(name) then return true end
-	local _, n = listed()
+	local list, n = listed()
 	if n >= Mod.limit() then return false end
+	-- (B2 v4: never a third name of ours, whoever holds the other two: a look down still in its name when a doubt's
+	-- control starts waits for it; the control then runs as with one free slot)
+	local mine, k = 0, lower(name)
+	for m in pairs(list) do if m ~= k and Mod.isName(m) then mine = mine + 1 end end
+	if mine >= 2 then return false end
 	local join = (type(JoinTemporaryChannel) == "function" and JoinTemporaryChannel)
 		or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
 	if not join then return false end
