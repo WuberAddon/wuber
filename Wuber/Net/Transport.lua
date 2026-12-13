@@ -599,6 +599,8 @@ local lastBeaconState -- the state of the last channel beacon handed to the queu
 -- when not on the network.
 function W.SendChannel(kind, ...)
 	if not CHANNEL_KINDS[kind] or not W.OnNetwork() then return false end
+	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: only drivers send on the channel)
+	if slots.maySend and not slots.maySend(kind) then return false end
 	local coalesce = COALESCE[kind] or "beacon"
 	local urgent = false
 	if kind == "D" then

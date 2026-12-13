@@ -11,7 +11,8 @@
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
---   called when set)
+--   called when set); scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's
+--   bounded traffic, D fields 26 and 27)
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2)
 -- Events: listens (none); fires ADVERT, DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
@@ -160,6 +161,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.realm = realm ~= "" and realm or nil -- the driver's internal realm (shown only)
 	d.via = (via == "CHANNEL" or via == nil) and "CHANNEL" or via
 	d.viaComm = (d.via == "CHANNEL" and viaComm) and true or nil -- last heard over the Wuber community
+	if Mod.scaleHeard then Mod.scaleHeard(d, f, d.via) end -- (2.6.5 Net.ChannelScale: fields 26, 27)
 	if d.via == "WHISPER" then
 		d.whisperAt = d.heard
 		fb.answeredAt[key] = d.heard
@@ -297,7 +299,8 @@ local function channelPing()
 	local commRecent = not onComm or t - comm.lastQHeard < NETK.PING_GAP
 	if netRecent and commRecent then return true, "recent" end
 	lastPing = t
-	if not netRecent then
+	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: riders never send on the channel; they ask by whisper)
+	if not netRecent and not (slots.maySend and not slots.maySend("Q")) then
 		local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
 		local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
 		if vig then W.SendChannel("Q", "", emblemOff or "", vig)
@@ -532,8 +535,9 @@ local function beaconArgs(b)
 	if type(note) == "string" and note ~= "" then tail[7] = note end
 	if b.onCall then tail[8] = "1" end
 	if W.VigFlag and W.VigFlag() == "1" then tail[9] = "1" end
+	if Mod.scaleWire then tail[10], tail[11] = Mod.scaleWire() end -- (2.6.5 Net.ChannelScale: fields 26, 27)
 	local last = 16
-	for i = 1, 9 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 11 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -543,7 +547,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 9 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 11 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do
@@ -612,10 +616,21 @@ function W.SendBeacon()
 		return true
 	end
 	local changed = not beacon.online or signature(b) ~= beacon.sig
+	local hold = Mod.scaleHold and Mod.scaleHold(changed, not beacon.online) or 0 -- (2.6.5 Net.ChannelScale)
+	if hold > 0 then
+		if not beacon.pending then
+			beacon.pending = true
+			W.After(hold, function()
+				beacon.pending = false
+				W.SendBeacon()
+			end)
+		end
+		return true
+	end
 	W.SendChannel("D", beaconArgs(b))
 	CX.beacon(b, changed)
 	beacon.online, beacon.sig, beacon.at = true, signature(b), now()
-	beacon.nextAt = now() + NETK.BEACON_EVERY + (math.random() * 2 - 1) * NETK.BEACON_JITTER
+	beacon.nextAt = now() + ((Mod.scaleEvery and Mod.scaleEvery()) or (NETK.BEACON_EVERY + (math.random() * 2 - 1) * NETK.BEACON_JITTER))
 	beaconedPrices[b.price] = now()
 	return true
 end

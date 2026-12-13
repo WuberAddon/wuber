@@ -38,6 +38,8 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 
 - `Wuber/Net/Base.lua` (`Net.Base`): net constants (`NETK`, `W.STAGES`, `W.BADGES`), wire codec (`W.Encode`/`Decode`), hidden channel management, and whisper-fallback state (`W.fallback`).
 - `Wuber/Net/Channels.lua` (`Net.Channels`): the hidden channel's name walk (every client computes the same names; a name the game disables is dead for good), the circuit breaker (two dead names in 24 h: whispers only until the next version) and the channel's own send budget (`W.ChannelStatus`).
+- `Wuber/Net/ChannelSlots.lua` (`Net.ChannelSlots`): the channel slot plan per world (LIVE where only drivers send, LEGACY WuberNet listened to, three silent STANDBY names; free slots only, never past 18 joined), listening on every Wuber channel, the faction guard (an other-faction row makes a name SHARED) and the test addon's channel log (`W.ChannelSlots`, `W.ChannelLog`).
+- `Wuber/Net/ChannelScale.lua` (`Net.ChannelScale`): the LIVE channel's bounded traffic (a driver's "still here" interval grows with the drivers and the traffic heard; changes wait while the channel is busy) and the weighted shuffle of whom to ask (`W.AskWeightKey`).
 - `Wuber/Net/FindLog.lua` (`Net.FindLog`): local ring of the last 500 driver-discovery events (`W.FindLog`, saved in `W.db.findLog`, never sent anywhere) and `/wuber findlog` summary.
 - `Wuber/Net/Update.lua` (`Net.Update`): learns newer addon versions from incoming traffic and shows a quiet update toast once per session.
 - `Wuber/Net/Community.lua` (`Net.Community`): WoW Community second-transport discovery (`W.CommunityAvailable`, `W.CommunityCheck`, `W.CommunityStatus`).

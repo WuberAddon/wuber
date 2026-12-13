@@ -1004,6 +1004,8 @@ function W.CheckChannel(tryJoin)
 		chan.sync()
 		if chan.off() then tryJoin = false end
 	end
+	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: no free slot = no join, never past the limit)
+	if tryJoin and slots.blockJoin and slots.blockJoin() then tryJoin = false end
 	if W.OnNetwork() then
 		hideChannel()
 		keepAfterGame()
@@ -1104,6 +1106,7 @@ end
 -- Net.Transport tells every channel send's outcome here: taken, or refused with "not in that channel" (which the game
 -- also answers while its own list still shows the channel: a driver on 11 Dec 2026, 109 in a row).
 function Mod.channelSent(accepted)
+	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent() end -- (2.6.5: the echo time)
 	if accepted then
 		lost, bar.n = 0, 0
 		return

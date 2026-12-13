@@ -168,7 +168,7 @@ function Mod.tier(today, t)
 		if n == 3 then
 			local r = key[e.key]
 			if not r then
-				r = math.random()
+				r = W.AskWeightKey and W.AskWeightKey(e.key) or math.random() -- (2.6.5: long-running drivers weighted, never first)
 				key[e.key] = r
 			end
 			return 3.001 + r * 0.99

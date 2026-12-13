@@ -458,7 +458,10 @@ function Bug.NetReport()
 		"driver versions: " .. (#shown > 0 and table.concat(shown, " ") or "none"),
 		"rings: " .. ringFigures(),
 	}
-	return table.concat(lines, "\n"):sub(1, REPORT_MAX)
+	local text = table.concat(lines, "\n"):sub(1, REPORT_MAX)
+	local log = W.ChannelLogText and W.ChannelLogText() -- (2.6.5: the test addon's channel log; nil for players)
+	if log then text = text .. "\n" .. log end
+	return text
 end
 
 -- Internal event names stay as they are; the report shows the old summoning addon's word as
