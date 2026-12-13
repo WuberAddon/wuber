@@ -19,7 +19,7 @@
 --   * spec A4: no second D to one asker within 15 s; spec A6: whispers shuffled on the ask-in-turn path change nothing.
 --   * spec v2: A2 the opening's per-client order, A4 the table's draw, B12 the place in a table header, B6/A5 a table's
 --     "closed" turns a channel-only row into a told row; a closing driver whispers only drivers whose own D reached her.
---   * spec v3: B6/A5 a channel only adds (a row she whispered in the last 150 s keeps its standing); A4 the question's one name
+--   * spec v3: B6/A5 a channel only adds (a row her own whisper still keeps, 660 s, keeps its standing); A4 the question's one name
 --     is a driver held by whisper only (unit, and 29 channel drivers with one on none); A1 "none itself": with no channel the
 --     rider lists two known drivers at least 9 tenths of the time after the first minute.
 -- Loaded by tests/run.lua with its helper table T.
@@ -1440,8 +1440,9 @@ local function closedScene(seed, viaChannel, cAnswers, whisperAgo)
 	w:advance(1)
 	local d = listed(r, "Cha Driver")
 	if viaChannel then
-		-- (v3: held on a channel's word alone = no whispered D of hers in the last 150 s; whisperAgo 30: one 30 s before)
-		d.whisperAt = now(r) - (whisperAgo or 200)
+		-- (v4: held on a channel's word alone = no whispered D of hers in the last 660 s, the whisper rule's own life; whisperAgo
+		-- 30 or 400: one that long ago)
+		d.whisperAt = now(r) - (whisperAgo or 700)
 		r.W.Mod("Net.Base").fb.answeredAt[d.key] = d.whisperAt
 		d.chanAt, d.via = now(r), "CHANNEL"
 	end
@@ -1515,6 +1516,17 @@ test("spec A5 v3: a whispered D, her channel 'still here' 30 s later, then a lia
 	serve(60, function()
 		local d = listed(r, "Cha Driver")
 		ok(d and not d.told, "a channel only adds: her whispered row keeps its standing")
+	end)
+	T.clean(w)
+end)
+
+test("spec A5 v3: a whispered D 400 s ago, her channel 'still here' 30 s ago, then a liar's 'closed': she stays bookable", function()
+	-- (v4: with no channel her whispered row ignores a liar's "closed" for all its 660 s; a channel takes none of that away)
+	local w, r, serve = closedScene(73, true, false, 400)
+	listed(r, "Cha Driver").chanAt = now(r) - 30
+	serve(60, function()
+		local d = listed(r, "Cha Driver")
+		ok(d and not d.told, "a channel only adds: her whispered row keeps its standing for the whisper's own life")
 	end)
 	T.clean(w)
 end)
@@ -1627,6 +1639,37 @@ test("spec A1 v3 (none itself): no channel anywhere, two open drivers she knows 
 	for i = 1, 2 do
 		ok(got[i] >= 0.9 * samples, "driver " .. i .. " listed " .. got[i] .. " of " .. samples .. " looks")
 	end
+	T.clean(w)
+end)
+
+test("spec A1 v3 (none itself, 2.6.4 drivers): no channel anywhere, two drivers who answer the 2.6.4 way: how often the rider lists both after the first minute (printed, not gated)", function()
+	-- (day-one worlds are mostly 2.6.4 drivers, asked the old way, a round every NETK.OPEN_EVERY = 60 s while the window is open;
+	-- the 50% figure was measured on that path)
+	local w = T.newWorld({ seed = 74 })
+	local drivers = {}
+	for i = 1, 2 do
+		local d = R.driver(w, dname(i), { rewrite = R.onLists, spot = SPOT, netOnly = true })
+		if d.W.RINGS_ON then d.W.Mod("Net.RingList").K.TURN_ON = false end
+		w:splitChannel(d, "none-" .. i)
+		drivers[i] = d
+	end
+	T.settle(w)
+	for _, d in ipairs(drivers) do T.goOnline(d) end
+	w:advance(30)
+	local r = tRider(w, { dname(1), dname(2) })
+	T.settle(w)
+	r.W.UI.Toggle(true)
+	w:advance(60)
+	local samples, got = 0, { 0, 0 }
+	for _ = 1, 228 do -- (19 minutes, a look every 5 s)
+		w:advance(5)
+		samples = samples + 1
+		for i = 1, 2 do
+			local d = listed(r, dname(i))
+			if d and not d.told and d.state == "open" then got[i] = got[i] + 1 end
+		end
+	end
+	print(("  spec A1 v3 (2.6.4 drivers): listed %d and %d of %d looks"):format(got[1], got[2], samples))
 	T.clean(w)
 end)
 

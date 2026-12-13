@@ -476,11 +476,11 @@ local function applyTurnRow(row, from, place, t, me)
 			if row.mark == 1 or not meta or next(meta.vouchers) == nil then dropTold(key, "g") end
 		elseif d and row.mark == 1 then
 			trust("goneSaid", from, key) -- (a voice, never a removal: a driver I heard myself stays)
-			if d.chanAt and not (d.whisperAt and t - d.whisperAt < K.ROW_LIFE) then
-				-- (spec B6 v3, A5: no ghosts) I hold her on a channel's word alone (no whisper of her own in the last K.ROW_LIFE s),
-				-- where her X may have been lost: her row becomes a told row now (shown, not bookable), asked herself at the next
+			if d.chanAt and not (d.whisperAt and t - d.whisperAt <= base().NETK.DRIVER_TTL_WHISPER) then
+				-- (spec B6 v3, A5: no ghosts) I hold her on a channel's word alone (the whisper rule by itself would no longer keep her
+				-- row: no whisper of her own in the last NETK.DRIVER_TTL_WHISPER s), where her X may have been lost: her row becomes a told row now (shown, not bookable), asked herself at the next
 				-- turn and gone K.ROW_LIFE s later unless she speaks herself (Net.Beacons hands her word to RingRider.firstHand).
-				-- A channel only adds: a row she whispered lately stays as it is, whatever a channel said after.
+				-- A channel only adds: a row her whisper still keeps stays as it is, whatever a channel said after.
 				d.told, d.toldBy, d.toldAt, d.toldAge = true, from, t, 0
 				L.told[key] = { vouchers = { [from] = t }, firsts = {}, tellers = {}, since = t, goneAt = t }
 				TT.st.demoted = (TT.st.demoted or 0) + 1
