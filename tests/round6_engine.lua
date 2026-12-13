@@ -450,11 +450,11 @@ test("r6 engine: stagger (#9): 30 riders asking at once all get one answer (none
 	eq(#missing, 0, "every rider answered: missing " .. list(missing))
 	eq(#twice, 0, "one answer each: " .. list(twice))
 	eq(#whisperedTo(w, "D", ANITA, DAN), before, "no answer to the rider who booked")
-	-- the price changes: the push goes to the riders who asked, never to the booked one
+	-- the price changes: nothing is pushed (2.6.5), and never anything to the booked one
 	DRof(a).SetPrice(6000)
 	w:advance(10)
 	eq(#whisperedTo(w, "D", ANITA, DAN), before, "no push to the booked rider either")
-	eq(#whisperedTo(w, "D", ANITA, riders[1]), 2, "a rider who asked got the change")
+	eq(#whisperedTo(w, "D", ANITA, riders[1]), 1, "a rider who asked is not pushed the change")
 	clean(w)
 end)
 
