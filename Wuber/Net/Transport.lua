@@ -205,21 +205,43 @@ end
 
 -- (2.6.5) Whispers arrive out of order, and a channel message races the whispers, so every D and X this client sends
 -- (by whisper or on a channel) carries its number as field 26, past every field a released reader reads: Net.Inbox drops
--- one that a later one overtook. One counter for all of them (the network spec v2, A6): n = the larger of the last + 1
--- and the seconds since ORDER.DAY0, so a /reload never sends it backwards. The number is never left out to fit: text
--- gives way instead, the note first (D field 23), then the summoner (17), then the place (1).
-local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1 }, out = {}, last = 0,
+-- one that a later one overtook. One counter for all of them (the network spec v3, A6): n = the larger of the last + 1
+-- and the SERVER's seconds since ORDER.DAY0 (GetServerTime; the PC clock only where the client lacks it), and the last
+-- number is saved with the character (W.Char().orderLast), so a /reload, a relog, a crash, a corrected PC clock or another
+-- PC never sends it backwards; a saved number more than ORDER.AHEAD s ahead of the server clock is dropped. The number is
+-- never left out to fit: text gives way instead, the note first (D field 23), then the summoner (17), the place (1) and
+-- the realm (15, shown only); last of all the place in the walk (27, may be empty): never longer than NETK.MAX_BYTES.
+local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1, 15 }, out = {}, last = 0, loaded = false, AHEAD = 86400,
 	DAY0 = 1793491200 } -- out: key -> { n, at }; DAY0: 1 Nov 2026 00:00 UTC, a fixed day (the numbers stay 7 digits for months)
+function ORDER.clock()
+	local fn = rawget(_G, "GetServerTime")
+	if type(fn) ~= "function" then fn = rawget(_G, "time") end
+	if type(fn) ~= "function" then return 0 end
+	local ok, v = pcall(fn)
+	return ok and math.floor(tonumber(v) or 0) or 0
+end
+local function charTable()
+	if type(W.Char) ~= "function" then return nil end
+	local ok, c = pcall(W.Char)
+	return (ok and type(c) == "table") and c or nil
+end
 function ORDER.next()
-	local t = 0
-	if type(time) == "function" then
-		local ok, v = pcall(time)
-		t = ok and tonumber(v) or 0
+	local now0 = ORDER.clock() - ORDER.DAY0
+	if not ORDER.loaded then
+		local c = charTable()
+		if c then
+			ORDER.loaded = true
+			local saved = tonumber(c.orderLast)
+			if saved and saved <= now0 + ORDER.AHEAD then ORDER.last = math.max(ORDER.last, math.floor(saved)) end
+		end
 	end
-	local n = math.max(ORDER.last + 1, math.floor(t) - ORDER.DAY0)
+	local n = math.max(ORDER.last + 1, now0)
 	ORDER.last = n
+	local c = charTable()
+	if c then c.orderLast = n end
 	return n
 end
+Mod.ORDER = ORDER -- (tests)
 function ORDER.fit(text)
 	local over = #text - NETK.MAX_BYTES
 	if over <= 0 then return text end
@@ -228,6 +250,11 @@ function ORDER.fit(text)
 		local v = parts[i + 2] or ""
 		local cut = math.max(0, math.min(over, #v))
 		if cut > 0 then parts[i + 2], over = v:sub(1, #v - cut), over - cut end
+	end
+	if over > 0 and parts[ORDER.FIELD + 3] and parts[ORDER.FIELD + 3] ~= "" then -- (the place in the walk: may be empty)
+		over = over - #parts[ORDER.FIELD + 3]
+		parts[ORDER.FIELD + 3] = ""
+		while #parts > ORDER.FIELD + 2 and parts[#parts] == "" do parts[#parts] = nil end
 	end
 	return table.concat(parts, "~")
 end

@@ -39,21 +39,28 @@ local lastR = RequestsMod.lastR
 local str = W.Str
 
 -- (2.6.5) Whispers arrive out of order, and a channel message races the whispers. A 2.6.5 driver numbers every D and X
--- (field 26, Net.Transport; one counter for whispers and channel alike, the network spec v2, A6): one with a lower number
--- than the newest one read from her is older and changes nothing, while her row is held (or for ORDER_KEEP s, or
--- ORDER_X_KEEP s after her X). One without a number (an older client: a 2.6.5 driver numbers every one, the note
--- giving way) is read as it arrives.
-local ORDER_KEEP = 6      -- seconds
-local ORDER_X_KEEP = 150  -- seconds her X's number is kept once her row is gone (a told row's life)
-local heardOrder = {}     -- key -> { n, at, x }: only drivers whose last D or X was numbered
+-- (field 26, Net.Transport; one counter for whispers and channel alike, from the server's clock: the network spec v3, A6):
+-- one with a lower number than the newest one read from her is older and changes nothing; a D with the SAME number as her
+-- X is older too (the X wins a tie). Her newest number is kept while her row is held, ORDER_KEEP s in any case, and
+-- ORDER_GONE_KEEP s after her X or after her row went (taken as her last word plus the longest row life). One without a
+-- number (an older client: a 2.6.5 driver numbers every one, the note giving way) is read as it arrives.
+local ORDER_KEEP = 6          -- seconds
+local ORDER_GONE_KEEP = 300   -- seconds her number is kept after her X, or after her row went
+local ORDER_ROW_MAX = 660     -- seconds a row lives at most after her last word (a whisper's or a channel's life)
+local heardOrder = {}         -- key -> { n, at, x }: only drivers whose last D or X was numbered
 
 local function overtaken(key, text, f, kind)
 	local n, t, o = W.Int(f[26]) or 0, now(), heardOrder[key]
-	if o and n > 0 and n < o.n then
+	if o and n > 0 and (n < o.n or (n == o.n and o.x and kind ~= "X")) then
 		local held = W.drivers[key] ~= nil or (W.hiddenDrivers ~= nil and W.hiddenDrivers[key] ~= nil)
-		if t - o.at < ORDER_KEEP or (n > 0 and (held or (o.x and t - o.at < ORDER_X_KEEP))) then return true end
+		local keep = o.x and ORDER_GONE_KEEP or (ORDER_ROW_MAX + ORDER_GONE_KEEP)
+		if held or t - o.at < math.max(ORDER_KEEP, keep) then return true end
 	end
-	heardOrder[key] = n > 0 and { n = n, at = t, x = kind == "X" } or nil
+	if n > 0 then
+		if not o or n > o.n or (n == o.n and kind == "X") then heardOrder[key] = { n = n, at = t, x = kind == "X" } end
+	else
+		heardOrder[key] = nil
+	end
 	return false
 end
 

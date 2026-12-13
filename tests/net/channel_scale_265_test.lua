@@ -12,7 +12,11 @@ local TESTCHAR, ANITA, BEA = T.TESTCHAR, T.ANITA, T.BEA
 
 -- One world of n drivers for minutes; returns per-minute LIVE counts, change delays, and rows a listener would drop.
 -- opts.editors: drivers 1..editors change every opts.editEvery s; opts.steady: the others never change (only "still
--- here"). Also returns the longest time any non-editor went without a D once open (B7 v2's floor).
+-- here"). Also returns the longest time any non-editor went without a D once she had sent one (B7's floor). v3: each
+-- driver draws her own floor once (K.FLOOR_MIN..K.FLOOR_MAX); a change with none of hers in K.LONE_GAP s before, once a
+-- D of hers went, is a lone change; every listener counts the changes heard in the last K.CHG_WINDOW s. opts.herdAt: every
+-- driver changes once in the 10 s from then; opts.loneAt: at that second one open, quiet driver changes (her delay is
+-- returned as lone).
 local function play(Mod, n, minutes, seed, opts)
 	opts = opts or {}
 	math.randomseed(seed)
@@ -20,41 +24,69 @@ local function play(Mod, n, minutes, seed, opts)
 	local d = {}
 	for i = 1, n do
 		d[i] = { openAt = math.random() * 600, open = false, pending = false, deferUntil = 0, nextStill = math.huge,
-			changeAt = nil, lastSent = nil, tries = 0, editor = i <= (opts.editors or 0) }
+			changeAt = nil, lastSent = nil, lastChange = -1e9, tries = 0, lone = false, editor = i <= (opts.editors or 0),
+			floor = K.FLOOR_MIN + math.random() * (K.FLOOR_MAX - K.FLOOR_MIN),
+			herdAt = opts.herdAt and (opts.herdAt + math.random() * 10) or nil }
 	end
 	local maxGap = 0
-	local heard = {}      -- send times (whole seconds), oldest first
+	local heard, changes = {}, {} -- send times (whole seconds), oldest first; the changes among them
 	local heardBy = {}    -- driver -> last time heard (for "drivers heard")
 	local inFlight = {}   -- this second's messages: heard from the next second on
 	local perMin, delays, drops = {}, {}, 0
-	local head = 1
+	local head, chead, marked, lone = 1, 1, nil, nil
 	local CHANGE_P = opts.steady and 0 or 1 / 900
 	local EDIT_P = 1 / (opts.editEvery or 30)
 	for t = 0, minutes * 60 - 1 do
 		for _, m in ipairs(inFlight) do
 			heard[#heard + 1] = t - 1
-			heardBy[m] = t - 1
+			heardBy[m.i] = t - 1
+			if m.change then changes[#changes + 1] = t - 1 end
 		end
 		inFlight = {}
 		while heard[head] and heard[head] <= t - 60 do head = head + 1 end
-		local rate = #heard - head + 1
+		while changes[chead] and changes[chead] <= t - K.CHG_WINDOW do chead = chead + 1 end
+		local rate, heardChanges = #heard - head + 1, #changes - chead + 1
 		local known = 1
 		for _, at in pairs(heardBy) do if t - at <= K.DRIVERS_WINDOW then known = known + 1 end end
+		if opts.loneAt == t then
+			for i = 1, n do
+				local x = d[i]
+				if x.open and x.lastSent and not x.pending and t - x.lastChange >= K.LONE_GAP then marked = i break end
+			end
+		end
 		for i = 1, n do
 			local x = d[i]
-			if not x.open and t >= x.openAt then x.open, x.pending, x.changeAt = true, true, t end
+			local change = false
+			if not x.open and t >= x.openAt then x.open, change = true, true end
 			if x.open then
-				if not x.pending and math.random() < (x.editor and EDIT_P or CHANGE_P) then x.pending, x.changeAt = true, t end
+				if x.herdAt and t >= x.herdAt then x.herdAt, change = nil, true end
+				if i == marked and opts.loneAt == t then change = true end
+				if not x.pending and math.random() < (x.editor and EDIT_P or CHANGE_P) then change = true end
+				if change then
+					if not x.pending then
+						x.changeAt, x.tries = t, 0
+						x.deferUntil = math.min(x.deferUntil, t + 2) -- (the beacon's own 2 s for changes close together)
+						x.lone = x.lastSent ~= nil and t - x.lastChange >= K.LONE_GAP
+					else
+						x.lone = false
+					end
+					x.pending, x.lastChange = true, t
+				end
 				if not x.editor and x.lastSent then maxGap = math.max(maxGap, t - x.lastSent) end
 				if t >= x.deferUntil and (x.pending or t >= x.nextStill) then
+					local o = { floor = x.floor, lone = x.pending and x.lone, age = x.changeAt and (t - x.changeAt) or 0,
+						changes = heardChanges }
 					local wait = Mod.hold(rate, x.pending, math.random(), known, math.random(), x.tries,
-						x.lastSent and (t - x.lastSent) or nil)
+						x.lastSent and (t - x.lastSent) or nil, o)
 					if wait == 0 then
-						inFlight[#inFlight + 1] = i
+						inFlight[#inFlight + 1] = { i = i, change = x.pending }
 						perMin[math.floor(t / 60)] = (perMin[math.floor(t / 60)] or 0) + 1
-						if x.pending and x.changeAt then delays[#delays + 1] = t - x.changeAt end
+						if x.pending and x.changeAt then
+							delays[#delays + 1] = t - x.changeAt
+							if i == marked and x.changeAt == opts.loneAt then lone = t - x.changeAt end
+						end
 						if x.lastSent and t - x.lastSent > K.TTL then drops = drops + 1 end
-						x.pending, x.changeAt, x.lastSent, x.tries = false, nil, t, 0
+						x.pending, x.changeAt, x.lastSent, x.tries, x.lone = false, nil, t, 0, false
 						x.nextStill = t + K.EVERY * (1 + (math.random() * 2 - 1) * K.JITTER)
 					else
 						x.deferUntil, x.tries = t + wait, x.tries + 1
@@ -63,7 +95,7 @@ local function play(Mod, n, minutes, seed, opts)
 			end
 		end
 	end
-	return perMin, delays, drops, maxGap
+	return perMin, delays, drops, maxGap, lone
 end
 
 local function stats(list)
@@ -97,7 +129,7 @@ test("channel scale 265: B7 the governor: 30, 300 and 3,000 drivers in one world
 end)
 
 -- (failing first: with the governor alone a steady driver in a busy world waited up to 15 minutes in a row)
-test("channel scale 265: B7 v2 the floor: 200 steady drivers and 20 editors: no steady driver 10 minutes without a D", function()
+test("channel scale 265: B7 v3 the floor: 200 steady drivers and 20 editors: no steady driver 10 minutes without a D", function()
 	local w = T.newWorld({ seed = 1 })
 	local c = T.rider(w, TESTCHAR)
 	local Mod = c.W.Mod("Net.ChannelScale")
@@ -111,12 +143,14 @@ test("channel scale 265: B7 v2 the floor: 200 steady drivers and 20 editors: no 
 		eq(drops, 0, "no listener drops a steady driver's row (" .. tag .. ")")
 		print("    " .. tag)
 	end
-	-- the rule itself: 9 minutes since her last D and under 30 heard: she goes; at 30 heard: the governor decides
-	eq((Mod.hold(25, false, 0, 100, 0.5, 5, 540)), 0, "the floor: 540 s since her last D, 25 a minute: she can go at once")
-	eq((Mod.hold(25, false, 0.99, 100, 0.5, 5, 660)), 0, "two minutes past it she goes whatever her draw")
-	ok(Mod.hold(25, false, 0.99, 100, 0.5, 5, 540) <= 6, "a draw that does not go looks again within seconds")
-	ok(Mod.hold(30, false, 0, 100, 0.5, 5, 900) > 0, "at 30 a minute the floor yields")
-	ok(Mod.hold(25, false, 0.99, 100, 0.5, 5, 500) <= 40.5, "a held 'still here' is looked at again by the floor's time")
+	-- the rule itself (v3): past her own floor and under 24 heard she can go; at 24 the floor yields
+	local o = { floor = 500 }
+	eq((Mod.hold(20, false, 0, 100, 0.5, 5, 500, o)), 0, "the floor: at her figure, 20 a minute: she can go at once")
+	eq((Mod.hold(23, false, 0.99, 100, 0.5, 5, 700, o)), 0, "well past it she goes whatever her draw")
+	ok(Mod.hold(23, false, 0.99, 100, 0.5, 5, 500, o) <= 6, "a draw that does not go looks again within seconds")
+	ok(Mod.hold(24, false, 0, 100, 0.5, 5, 900, o) > 0, "at 24 a minute the floor yields")
+	ok(Mod.hold(25, true, 0, 100, 0.5, 5, 900, o) <= 6, "a held change past her floor looks again within seconds")
+	ok(Mod.hold(25, false, 0.99, 100, 0.5, 5, 460, o) <= 40.5, "a held 'still here' is looked at again by her floor's time")
 	T.clean(w)
 end)
 
@@ -135,6 +169,44 @@ test("channel scale 265: B7 the rule: below 20 a minute a small world goes at on
 	ok(wait >= 30 and wait <= 60, "'still here' from 20 a minute waits 30-60 s (" .. wait .. ")")
 	eq(Mod.decide(25, true, 0, 1, 0.5, 1), 2 * Mod.decide(25, true, 0, 1, 0.5, 0), "a second wait in a row doubles")
 	eq(Mod.decide(25, false, 0, 1, 0.5, 10), Mod.K.WAIT_MAX, "never past the longest wait")
+	T.clean(w)
+end)
+
+-- (failing first: v2's governor held a lone price change among 300 steady drivers for minutes: median 98 s, p90 491 s)
+test("channel scale 265: B7 v3 among 300 steady drivers one driver's lone price change is on LIVE within 20 s in 9 of 10 runs", function()
+	local w = T.newWorld({ seed = 1 })
+	local c = T.rider(w, TESTCHAR)
+	local Mod = c.W.Mod("Net.ChannelScale")
+	local fast, got = 0, {}
+	for run = 1, 10 do
+		local _, _, _, _, lone = play(Mod, 300, 30, 100 + run, { steady = true, loneAt = 1500 })
+		got[#got + 1] = tostring(lone)
+		if lone and lone <= 20 then fast = fast + 1 end
+	end
+	ok(fast >= 9, "on LIVE within 20 s in " .. fast .. " of 10 runs (delays: " .. table.concat(got, ",") .. ")")
+	print("    lone change among 300: " .. fast .. "/10 within 20 s (" .. table.concat(got, ",") .. ")")
+	-- the rule: a lone change goes within 15 s on a quiet minute; changes heard just now spread it
+	local o = { floor = 500, lone = true, age = 15, changes = 0 }
+	eq((Mod.hold(25, true, 0.5, 300, 0.99, 3, 100, o)), 0, "15 s after a lone change, under 28 a minute, nothing else changing: she goes")
+	ok(Mod.hold(28, true, 0.5, 300, 0, 3, 100, o) > 0, "at 28 a minute it waits")
+	o.age, o.changes = 2, 9
+	ok(Mod.hold(25, true, 0.5, 300, 0.05, 3, 100, o) > 0, "with ten changes heard in the last 10 s it waits")
+	T.clean(w)
+end)
+
+test("channel scale 265: B7 v3 300 drivers all change inside 10 s: LIVE stays under 30 a minute", function()
+	local w = T.newWorld({ seed = 1 })
+	local c = T.rider(w, TESTCHAR)
+	local Mod = c.W.Mod("Net.ChannelScale")
+	local peaks = {}
+	for seed = 1, 6 do
+		local perMin = play(Mod, 300, 30, seed, { steady = true, herdAt = 1200 })
+		local top = 0
+		for m = 0, 29 do top = math.max(top, perMin[m] or 0) end
+		peaks[#peaks + 1] = top
+		ok(top < 30, "seed " .. seed .. ": under 30 a minute (peak " .. top .. ")")
+	end
+	print("    300 changing at once, peaks a minute: " .. table.concat(peaks, ","))
 	T.clean(w)
 end)
 

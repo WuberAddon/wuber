@@ -384,3 +384,123 @@ test("reorder: A6 a channel X and a whispered D of one driver end closed in both
 	_, out = run({ numbered(dText(6100), 101), "WHISPER" }, { "X~1", "WHISPER" })
 	eq(out, nil, "an unnumbered X after a numbered D: read as it arrives")
 end)
+
+-- A6 v3: the order number comes from the SERVER's clock and the last one is saved with the character, so a PC clock put
+-- back, a /reload or a crash never sends it backwards; the X wins a tie; a reader keeps her number 300 s after her X.
+local function numberedText(text, n)
+	local _, tildes = text:gsub("~", "~")
+	return text .. ("~"):rep(26 - (tildes - 1)) .. n
+end
+
+-- (failing first: the number came from the PC clock and was not saved: a clock put back an hour and a /reload sent
+-- numbers an hour lower, and a client that held her row dropped her next D and X as older)
+test("reorder: A6 v3 her PC clock put back an hour and a /reload: her next D and X are read by a client that held her row", function()
+	local w = T.newWorld({ seed = SEED + 11 })
+	local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
+	local r = R.rider(w, T.TESTCHAR, { version = NEW })
+	w:splitChannel(r, "lonely")
+	T.settle(w)
+	d.W.SendTo(r.player.name, "D", SPOT, 1413, 500, 500, 6000, "", "open", 1, 0, d.W.Faction(), NEW)
+	w:advance(2)
+	eq(price(r, T.ANITA), 6000, "listed from her first D")
+	local d2 = w:reload(d)
+	local server = d2.env.GetServerTime
+	d2.env.time = function(t) if t then return os.time(t) end return server() - 3600 end -- (her PC clock, an hour behind)
+	T.settle(w, 5)
+	d2.W.SendTo(r.player.name, "D", SPOT, 1413, 500, 500, 6100, "", "open", 1, 0, d2.W.Faction(), NEW)
+	w:advance(2)
+	eq(price(r, T.ANITA), 6100, "her D after the /reload is read")
+	d2.W.SendTo(r.player.name, "X")
+	w:advance(2)
+	eq(listed(r, T.ANITA), nil, "her X after the /reload closes her")
+	T.clean(w)
+end)
+
+test("reorder: A6 v3 a burst of four and a /reload one second later: her numbers still rise", function()
+	local w = T.newWorld({ seed = SEED + 12 })
+	local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
+	local r = R.rider(w, T.TESTCHAR, { version = NEW })
+	w:splitChannel(r, "lonely")
+	T.settle(w)
+	for i = 1, 4 do
+		d.W.SendTo(r.player.name, "D", SPOT, 1413, 500, 500, 6000 + i, "", "open", 1, 0, d.W.Faction(), NEW)
+		w:advance(0.05)
+	end
+	w:advance(1)
+	local d2 = w:reload(d)
+	T.settle(w, 3)
+	d2.W.SendTo(r.player.name, "D", SPOT, 1413, 500, 500, 6100, "", "open", 1, 0, d2.W.Faction(), NEW)
+	w:advance(2)
+	local nums = {}
+	for _, m in ipairs(T.msgs(w, nil, T.ANITA, "WHISPER")) do
+		if m.text:match("^D~") then
+			local _, _, f = r.W.Decode(m.text)
+			nums[#nums + 1] = tonumber(f and f[26])
+		end
+	end
+	eq(#nums, 5, "five D left")
+	local rising = true
+	for i = 2, #nums do if not (nums[i] and nums[i - 1] and nums[i] > nums[i - 1]) then rising = false end end
+	ok(rising, "every number higher than the one before: " .. table.concat(nums, ","))
+	eq(price(r, T.ANITA), 6100, "the rider reads her D after the /reload")
+	T.clean(w)
+end)
+
+test("reorder: A6 v3 an X and a D with the same number end closed in both orders", function()
+	local B = "Tiedriver"
+	local function run(xFirst)
+		local w = T.newWorld({ seed = SEED + 13 })
+		local r = R.rider(w, T.TESTCHAR, { version = NEW })
+		w:splitChannel(r, "lonely")
+		w:addBot(B, { spot = SPOT })
+		T.settle(w)
+		w:inject(B, numberedText(dText(6000), 100), "WHISPER", r)
+		w:advance(1)
+		local x, dd = numberedText("X~1", 200), numberedText(dText(6100), 200)
+		for _, m in ipairs(xFirst and { x, dd } or { dd, x }) do
+			w:inject(B, m, "WHISPER", r)
+			w:advance(1)
+		end
+		local out = price(r, B)
+		T.clean(w)
+		return out
+	end
+	eq(run(true), nil, "her X, then a D with the same number: closed")
+	eq(run(false), nil, "a D, then her X with the same number: closed")
+end)
+
+test("reorder: A6 v3 an X, her row gone, then her older D 60 s late: still closed", function()
+	local B = "Latedriver"
+	local w = T.newWorld({ seed = SEED + 14 })
+	local r = R.rider(w, T.TESTCHAR, { version = NEW })
+	w:splitChannel(r, "lonely")
+	w:addBot(B, { spot = SPOT })
+	T.settle(w)
+	w:inject(B, numberedText(dText(6000), 100), "WHISPER", r)
+	w:advance(1)
+	eq(price(r, B), 6000, "listed")
+	w:inject(B, numberedText("X~1", 102), "WHISPER", r)
+	w:advance(1)
+	eq(listed(r, B), nil, "her X: gone")
+	w:advance(60)
+	w:inject(B, numberedText(dText(6100), 101), "WHISPER", r)
+	w:advance(1)
+	eq(listed(r, B), nil, "her older D, 60 s late: still closed")
+	T.clean(w)
+end)
+
+test("reorder: A6 v3 the longest D there can be, with fields 26 and 27, is 255 bytes or less", function()
+	local w = T.newWorld({ seed = SEED + 15 })
+	local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
+	T.settle(w)
+	local t = { ("P"):rep(48), 1413, 99999, 99999, 999999, ("s"):rep(12), "open", 1, 4, d.W.Faction(), NEW, ("b"):rep(12),
+		"9", "9", ("R"):rep(30), "1", ("S"):rep(40), "3:600", "1", "9", "600", "9999", ("n"):rep(60), "1", "1", "", "400" }
+	local text = d.W.Encode("D", unpack(t, 1, 27))
+	ok(#text > 255, "the D as built is over 255 bytes (" .. #text .. ")")
+	local ORDER = d.W.Mod("Net.Transport").ORDER
+	local out = ORDER.text({ chan = "CHANNEL", kind = "D", text = text })
+	ok(#out <= 255, "it leaves at 255 bytes or less (" .. #out .. ")")
+	local _, _, f = d.W.Decode(out)
+	ok(f and tonumber(f[26]) ~= nil, "with her number in field 26")
+	T.clean(w)
+end)

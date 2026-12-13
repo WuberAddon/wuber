@@ -1,12 +1,15 @@
--- Whispers are the floor (2.6.5, the network spec of 13 Dec 2026, A1): the whisper side does not know channels exist. The
--- same evening is played three times: no channel at all (every slot taken by the player's own channels, so Wuber joins
--- none: B2), a live channel, and a channel joined and then dead (sends refused, nothing delivered; the drivers walk and
--- pause). Riders' whisper questions, drivers' whispers and how much of the time the rider lists both drivers stay within
--- the no-channel figures (the seed spread), and the dead channel is never worse than none. Then every name dead and the
--- pause on: riders still find drivers by whisper. Driver whispers are those to the rider (drivers who hear each other on a
--- channel also whisper each other: that is the release's ring work, not the floor). Assumed game behaviour: a dead channel accepts nothing and echoes
--- nothing (measured 13 Dec 2026, EU-PvE); whispers always arrive. The speed-feel rows of the same three states are
--- measured with tools/speed-feel.lua (WUBER_SIM_CHANNEL), not here.
+-- Whispers are the floor (2.6.5, the network spec v3 of 13 Dec 2026, A1): the whisper side does not know channels exist.
+-- The same evening is played four times, seeds 1 to 12 (WUBER_FLOOR_SEEDS=n for fewer), judged on the seed spread (runs
+-- are not paired: the channel modules draw random numbers, so one seed's evenings are not the same evening): no channel
+-- at all (every slot taken by the player's own channels, so Wuber joins none: B2); a live channel; a channel dead from the
+-- first second (every name switched off before anybody joins: joins refused, nothing ever delivered); a channel live for
+-- 5 minutes, then dead. Dead from the start against none: the rider's listed share, her whisper questions a minute and the
+-- drivers' whispers to her a minute within the no-channel spread, BOTH ways. Live and live-then-dead against none: listed
+-- no worse, the rider's questions a minute not above none, beyond the spread. Also measured and printed, not gated (spec
+-- A1 v3: "to be explained before this test gates anything"): "none" itself against the 9-tenths bar, and "none" made the
+-- other way (free slots, every join failing) against the 18-channels "none". Then every name dead and the pause on:
+-- riders still find drivers by whisper. Driver whispers are those to the rider. Assumed game behaviour: a dead channel
+-- refuses the join and delivers nothing (measured 13 Dec 2026, EU-PvE); whispers always arrive.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -32,8 +35,10 @@ local function ours(c)
 	return n
 end
 
--- One evening: "none", "live" or "dead". Returns the rider's listed share, the drivers' whispers and the rider's questions
--- over 20 minutes after both drivers opened.
+-- One evening: "none", "off" (free slots, every join fails), "live", "deadstart" (every name off before anybody joins)
+-- or "livedead" (live 5 minutes, then every name off). Returns the rider's listed share (after the first minute), the
+-- drivers' whispers to her and her questions, both a minute, over 20 minutes after the rider opened.
+local MINUTES = 20
 local function evening(seed, state)
 	local w = T.newWorld({ seed = seed })
 	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
@@ -48,25 +53,28 @@ local function evening(seed, state)
 		for _, c in ipairs({ d, d2, r }) do
 			for i = 1, 18 - #c.player.channels do w:joinChannel(c, "Mine" .. i) end
 		end
+	elseif state == "off" then
+		w.joinFails = true
+	elseif state == "deadstart" then
+		for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end -- (before anybody joins: refused from the first second)
 	end
 	T.goOnline(d)
 	T.goOnline(d2)
-	if state ~= "none" then
+	if state == "live" or state == "livedead" then
 		ok(until_(w, 120, function() return d.W.OnNetwork() and d2.W.OnNetwork() end) ~= nil, state .. " seed " .. seed .. ": the drivers joined")
 	end
 	r.W.UI.Show("home")
-	if state ~= "none" then
-		ok(until_(w, 120, function() return r.W.OnNetwork() end) ~= nil, state .. " seed " .. seed .. ": the rider joined their name")
-	end
-	if state == "dead" then
-		for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end -- (joined, and from now on nothing is delivered)
-	end
 	local t0, shown, samples, s1, s2 = w.time, 0, 0, 0, 0
-	for _ = 1, 240 do
+	for k = 1, MINUTES * 12 do
 		w:advance(5)
-		samples = samples + 2
-		if hears(r, d) then shown, s1 = shown + 1, s1 + 1 end
-		if hears(r, d2) then shown, s2 = shown + 1, s2 + 1 end
+		if state == "livedead" and k == 60 then
+			for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end -- (live 5 minutes, then nothing is delivered)
+		end
+		if k > 12 then -- (after the first minute)
+			samples = samples + 2
+			if hears(r, d) then shown, s1 = shown + 1, s1 + 1 end
+			if hears(r, d2) then shown, s2 = shown + 1, s2 + 1 end
+		end
 	end
 	local dW, rQ = 0, 0
 	for _, e in ipairs(w.addonLog) do
@@ -78,7 +86,8 @@ local function evening(seed, state)
 	if state == "none" then eq(ours(r) + ours(d), 0, "none seed " .. seed .. ": no channel of ours joined") end
 	ok(not r.W.net.warned and not d.W.net.warned, "nothing said in chat")
 	T.clean(w)
-	return { listed = shown / samples, dW = dW, rQ = rQ, l1 = s1 / 240, l2 = s2 / 240 }
+	local per = samples / 2
+	return { listed = shown / samples, dW = dW / MINUTES, rQ = rQ / MINUTES, l1 = s1 / per, l2 = s2 / per }
 end
 
 local function spread(rows, k)
@@ -93,34 +102,49 @@ local function mean(rows, k)
 	return s / #rows
 end
 
-test("channel floor 265: A1 whispers the same with no channel, a live channel and a dead one; dead never worse than none", function()
-	local res = { none = {}, live = {}, dead = {} }
-	for seed = 1, 3 do
-		for _, state in ipairs({ "none", "live", "dead" }) do res[state][seed] = evening(seed, state) end
+local SEEDS = tonumber(os.getenv("WUBER_FLOOR_SEEDS")) or 12
+local STATES = { "none", "off", "live", "deadstart", "livedead" }
+
+-- (failing first: v2's "dead" evening began live for a minute, and it was checked against "none" one way only)
+test("channel floor 265: A1 v3 four evenings, seeds 1 to 12: dead from the start within the no-channel spread both ways; live never worse", function()
+	local res = {}
+	for _, state in ipairs(STATES) do res[state] = {} end
+	for seed = 1, SEEDS do
+		for _, state in ipairs(STATES) do res[state][seed] = evening(seed, state) end
 	end
 	local lines = {}
-	for _, state in ipairs({ "none", "live", "dead" }) do
-		lines[#lines + 1] = ("%s: listed %.0f%% (%.0f/%.0f), driver whispers %.0f, rider questions %.0f"):format(state,
-			mean(res[state], "listed") * 100, mean(res[state], "l1") * 100, mean(res[state], "l2") * 100,
+	for _, state in ipairs(STATES) do
+		local lo, hi = spread(res[state], "listed")
+		lines[#lines + 1] = ("%s: listed %.0f%% (%.0f-%.0f; %.0f/%.0f), driver whispers %.2f/min, rider questions %.2f/min"):format(state,
+			mean(res[state], "listed") * 100, lo * 100, hi * 100, mean(res[state], "l1") * 100, mean(res[state], "l2") * 100,
 			mean(res[state], "dW"), mean(res[state], "rQ"))
 	end
 	local tag = table.concat(lines, "; ")
-	local lo, hi = spread(res.none, "listed")
-	local slack = math.max(0.05, hi - lo)
-	for _, state in ipairs({ "live", "dead" }) do
-		ok(mean(res[state], "listed") >= mean(res.none, "listed") - slack, state .. ": listed no worse than no channel (" .. tag .. ")")
+	-- the no-channel spread of each figure (at least a small slack: 5 points listed, 0.1 a minute)
+	local function band(k, floor)
+		local lo, hi = spread(res.none, k)
+		local s = math.max(floor, hi - lo)
+		return lo - s, hi + s
 	end
-	-- (A1: in all three states the rider's whisper questions and the drivers' whispers to her are within the no-channel
-	-- figures, both ways: a channel neither slows nor skips the whisper side, and a dead one adds no storm)
-	local qlo, qhi = spread(res.none, "rQ")
-	local wlo, whi = spread(res.none, "dW")
-	local qs, ws = math.max(5, qhi - qlo), math.max(5, whi - wlo)
-	for _, state in ipairs({ "live", "dead" }) do
-		local q, dw = mean(res[state], "rQ"), mean(res[state], "dW")
-		ok(q <= qhi + qs and q >= qlo - qs, state .. ": rider questions within the no-channel figures (" .. tag .. ")")
-		ok(dw <= whi + ws and dw >= wlo - ws, state .. ": driver whispers to the rider within the no-channel figures (" .. tag .. ")")
+	local llo, lhi = band("listed", 0.05)
+	local qlo, qhi = band("rQ", 0.1)
+	local wlo, whi = band("dW", 0.1)
+	-- dead from the first second: within the no-channel figures, both ways
+	local dl, dq, dw = mean(res.deadstart, "listed"), mean(res.deadstart, "rQ"), mean(res.deadstart, "dW")
+	ok(dl >= llo and dl <= lhi, "dead from the start: listed within the no-channel spread, both ways (" .. tag .. ")")
+	ok(dq >= qlo and dq <= qhi, "dead from the start: rider questions a minute within the no-channel spread (" .. tag .. ")")
+	ok(dw >= wlo and dw <= whi, "dead from the start: driver whispers a minute within the no-channel spread (" .. tag .. ")")
+	-- live, and live then dead: never worse than none
+	for _, state in ipairs({ "live", "livedead" }) do
+		ok(mean(res[state], "listed") >= llo, state .. ": listed no worse than no channel (" .. tag .. ")")
+		ok(mean(res[state], "rQ") <= qhi, state .. ": rider questions a minute not above no channel (" .. tag .. ")")
 	end
+	-- measured, not gated: none against the 9-tenths bar; none made the other way (free slots, joins failing)
+	local noneBar = mean(res.none, "listed") >= 0.9
 	print("    " .. tag)
+	print(("    none against the 9-tenths bar: %s; 18 own channels %.0f%% against free slots with failing joins %.0f%%"):format(
+		noneBar and "met" or "NOT met (spec A1 v3: to be explained before it gates)", mean(res.none, "listed") * 100,
+		mean(res.off, "listed") * 100))
 end)
 
 -- The maintainer's fixed call (13 Dec 2026): Wuber never stops working. Every channel dead and the pause on: the riders

@@ -16,13 +16,21 @@
 --     a channel question answered the old way), because old clients drop a driver 150 s after her last D.
 --   * B12: her D carries the place of her LIVE name in the walk (field 27, a number; empty when she is on no channel or
 --     paused). A D heard by whisper names that place for Net.ChannelSlots (a D heard on a channel names that channel).
---   * B7 v2, the floor: a driver whose last D on LIVE went K.FLOOR s ago or more sends her "still here" at her next look
---     whatever the count, as long as she hears under K.HARD a minute there.
+--   * B7 v3, the floor: a driver whose last D on LIVE went her own figure ago or more (K.FLOOR_MIN..K.FLOOR_MAX s, drawn
+--     once a shift) sends her "still here" at a next look, as long as she hears under K.FLOOR_HARD a minute there; past
+--     her figure she looks again every K.FLOOR_LOOK s (moved by half), her chance doubling every K.FLOOR_DOUBLE s, so the
+--     ones longest past it go first and a busy world's waiting drivers never all go in one second.
+--   * B7 v3, a lone change (no other change of hers in K.LONE_GAP s, after her first D on LIVE): goes within K.LONE_MAX s
+--     while she hears under K.LONE_HARD a minute: she looks every K.LONE_LOOK s (moved by half) with the chance K.LONE_P,
+--     doubling every K.LONE_DOUBLE s, divided by (1 + changes heard on LIVE in the last K.CHG_WINDOW s) squared, so 300
+--     drivers changing in the same seconds spread out (the listener tells a change from a "still here" by the D's own
+--     fields, nothing on the wire). After K.LONE_MAX s, or a further change, as built.
 --   * B6: a row last heard on a channel from name 2 on lives K.TTL s (Mod.lives); on WuberNet today's 150 s rule; v2: once
 --     this client has left that name, K.AFTER_LEAVE s more at most. An X, a bounce of a whisper to her (the existing code
 --     drops the row) or her own newer word end it at once.
 -- API: none
--- Internals: K, Mod.decide and Mod.hold (pure, for the scale test), Mod.rate, Mod.drivers, Mod.noteHeard, Mod.active,
+-- Internals: K, Mod.decide and Mod.hold (pure, for the scale test), Mod.rate, Mod.changes, Mod.drivers, Mod.noteHeard,
+--   Mod.noteChange, Mod.active,
 --   Mod.lives, Mod.status, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard
 -- Uses: Core.Base, Net.Base, Net.Beacons, Net.ChannelSlots
 -- Later: Net.Rings (lives), Net.ChannelSlots (noteHeard)
@@ -47,11 +55,18 @@ local K = {
 	WAIT_MAX = 900,      -- s: each wait in a row doubles up to this
 	TTL = 660,           -- s a row last heard on a channel lives (name 2 on)
 	AFTER_LEAVE = 150,   -- s it lives at most once this client has left the name it was heard on
-	FLOOR = 540,         -- s after her last D on LIVE from which her "still here" goes whatever the count ...
-	HARD = 28,           -- ... while she hears under this many a minute there (the spec's 30 less 2 for the messages of
-	                     -- the same second still on their way, so a minute stays under 30 with 3,000 drivers)
+	FLOOR_MIN = 480,     -- s: her floor (drawn once a shift between these two): after her last D on LIVE this long ...
+	FLOOR_MAX = 560,
+	FLOOR_HARD = 24,     -- ... her "still here" goes while she hears under this many a minute there
 	FLOOR_LOOK = 4,      -- s (moved by half either way) between two looks of a driver past her floor
-	FLOOR_DOUBLE = 15,   -- s past the floor in which her go chance doubles
+	FLOOR_DOUBLE = 10,   -- s past the floor in which her go chance doubles
+	LONE_GAP = 120,      -- s: a change with no other change of hers this long before it is a lone change ...
+	LONE_HARD = 28,      -- ... it goes while she hears under this many a minute (the spec's 30 less 2 in flight) ...
+	LONE_MAX = 15,       -- ... within this many seconds of the change
+	LONE_P = 0.15,       -- the lone change's go chance at a look, ...
+	LONE_DOUBLE = 3,     -- ... doubling every this many seconds after the first 2 ...
+	LONE_LOOK = 1,       -- s (moved by half either way) between its looks
+	CHG_WINDOW = 10,     -- s: changes heard on LIVE this recently divide the lone chance (squared)
 }
 Mod.K = K
 
@@ -60,7 +75,11 @@ local BeaconsMod = W.Mod("Net.Beacons")
 local SlotsMod = W.Mod("Net.ChannelSlots")
 local now = BaseMod.now
 
-local S = { heard = {}, drivers = {}, held = 0, tries = 0, lastD = nil, floor = 0 }
+-- heard: times of LIVE messages; drivers: key -> last heard; sigs: key -> her last D's fields that make a change;
+-- changes: times of changes heard on LIVE; floorFig: this shift's floor; change: { at, lone } her change waiting to go;
+-- changeAt: when her last change began
+local S = { heard = {}, drivers = {}, sigs = {}, changes = {}, held = 0, tries = 0, lastD = nil, floor = 0, lone = 0,
+	floorFig = nil, change = nil, changeAt = -1e9 }
 
 ---------------------------------------------------------------------------
 -- The pure rule (the scale test plays thousands of drivers with it)
@@ -76,23 +95,35 @@ function Mod.decide(rate, changed, r, n, r2, tries)
 	return math.min(wait * 2 ^ math.min(tonumber(tries) or 0, 10), K.WAIT_MAX)
 end
 
--- The same with B7 v2's floor (pure too): since = seconds since her last D on LIVE (nil: none yet). A "still here" goes
--- at once once since reaches K.FLOOR while the count is under K.HARD; a held one is looked at again by then at the latest.
--- Returns the wait (0 = go) and whether the floor sent it.
-function Mod.hold(rate, changed, r, n, r2, tries, since)
+-- The same with B7 v3's floor and lone change (pure too). since: seconds since her last D on LIVE (nil: none yet this
+-- shift). o (optional): floor = her figure (default K.FLOOR_MAX), lone = this is a lone change, age = seconds since that
+-- change, changes = changes heard on LIVE in the last K.CHG_WINDOW s. Returns the wait (0 = go) and whether the floor
+-- sent it.
+function Mod.hold(rate, changed, r, n, r2, tries, since, o)
 	rate, r, r2 = tonumber(rate) or 0, r or math.random(), r2 or math.random()
-	if since and since >= K.FLOOR then
-		-- (her next look goes while under K.HARD are heard; spread like the governor so the drivers past their floor do not
-		-- all go in the one second the count dips: the chance doubles every K.FLOOR_DOUBLE s past the floor, so a small
-		-- world goes at once and a busy one within a minute or so; the others look again in a few seconds)
-		local n2 = math.max(1, tonumber(n) or 1)
-		local p = (K.HARD - rate) * K.SHARE / n2 * 2 ^ math.min((since - K.FLOOR) / K.FLOOR_DOUBLE, 20)
-		if rate < K.HARD and r < p then return 0, not changed end
-		if rate < K.HARD or not changed then return K.FLOOR_LOOK * (0.5 + r2), false end
+	o = type(o) == "table" and o or {}
+	local n2 = math.max(1, tonumber(n) or 1)
+	local floor = tonumber(o.floor) or K.FLOOR_MAX
+	local age = tonumber(o.age) or 0
+	if changed and o.lone and age <= K.LONE_MAX then
+		-- (a small world: at once, as the governor would; else the lone chance, spread by the changes heard just now)
+		if (tonumber(tries) or 0) == 0 and rate < K.T and r < (K.T - rate) * K.SHARE / n2 then return 0, false end
+		if rate < K.LONE_HARD then
+			local p = K.LONE_P * 2 ^ (math.max(0, age - 2) / K.LONE_DOUBLE) / (1 + (tonumber(o.changes) or 0)) ^ 2
+			if r2 < p then return 0, false end
+		end
+		return K.LONE_LOOK * (0.5 + r), false
+	end
+	if since and since >= floor then
+		-- (past her floor: while under K.FLOOR_HARD are heard she goes with a chance that doubles every K.FLOOR_DOUBLE s;
+		-- either way she looks again within seconds, so a held change never waits the governor's long waits past it)
+		local p = (K.FLOOR_HARD - rate) * K.SHARE / n2 * 2 ^ math.min((since - floor) / K.FLOOR_DOUBLE, 20)
+		if rate < K.FLOOR_HARD and r < p then return 0, not changed end
+		return K.FLOOR_LOOK * (0.5 + r2), false
 	end
 	local wait = Mod.decide(rate, changed, r, n, r2, tries)
 	if wait > 0 and since then
-		local left = K.FLOOR - since
+		local left = floor - since
 		if left > 0 then wait = math.min(wait, left + 0.5) end
 	end
 	return wait, false
@@ -108,8 +139,13 @@ local function prune(t)
 		if t - at < K.RATE_WINDOW then keep[#keep + 1] = at end
 	end
 	S.heard = keep
+	keep = {}
+	for _, at in ipairs(S.changes) do
+		if t - at < K.CHG_WINDOW then keep[#keep + 1] = at end
+	end
+	S.changes = keep
 	for k, at in pairs(S.drivers) do
-		if t - at > K.DRIVERS_WINDOW then S.drivers[k] = nil end
+		if t - at > K.DRIVERS_WINDOW then S.drivers[k], S.sigs[k] = nil, nil end
 	end
 end
 
@@ -134,6 +170,31 @@ function Mod.rate()
 	return #S.heard
 end
 
+-- Changes heard on LIVE in the last K.CHG_WINDOW s.
+function Mod.changes()
+	prune(now())
+	return #S.changes
+end
+
+-- The fields of a D that make a change (Net.Beacons' own signature: place, map, price, service, state, team, seats, badge,
+-- queue, unlisted, summoner, danger, pass, note, on call; never her position, number or place in the walk).
+local SIG = { 1, 2, 5, 6, 7, 8, 9, 12, 13, 16, 17, 18, 19, 23, 24 }
+local function sigOf(f)
+	local t = {}
+	for i, k in ipairs(SIG) do t[i] = tostring(f[k] or "") end
+	return table.concat(t, "|")
+end
+
+-- A D heard on LIVE: a change when its fields differ from her last D heard (her first one is no change).
+function Mod.noteChange(key, f)
+	if type(key) ~= "string" or type(f) ~= "table" then return false end
+	local sig, was = sigOf(f), S.sigs[key]
+	S.sigs[key] = sig
+	if was == nil or was == sig then return false end
+	S.changes[#S.changes + 1] = now()
+	return true
+end
+
 -- Whether the rules of this file apply: the slots on, in a channel of ours that is not WuberNet (B4), not paused.
 function Mod.active()
 	if not (SlotsMod.on and SlotsMod.on()) or not W.OnNetwork() then return false end
@@ -152,9 +213,21 @@ local active = Mod.active
 -- sends the newest D).
 BeaconsMod.scaleHold = function(changed, first)
 	if not active() then return 0 end
+	local t = now()
+	if first or not S.floorFig then -- (her own floor, drawn once a shift)
+		S.floorFig = K.FLOOR_MIN + math.random() * (K.FLOOR_MAX - K.FLOOR_MIN)
+	end
+	if first then S.lastD, S.change = nil, nil end
+	local ch = S.change
+	if changed and not first and not ch then
+		-- (a lone change: none of hers in the K.LONE_GAP s before, and a D of hers already went on LIVE this shift)
+		ch = { at = t, lone = S.lastD ~= nil and t - S.changeAt >= K.LONE_GAP }
+		S.change, S.changeAt = ch, t
+	end
+	local o = { floor = S.floorFig, lone = ch ~= nil and ch.lone, age = ch and (t - ch.at) or 0, changes = Mod.changes() }
 	local wait, floor = Mod.hold(Mod.rate(), changed or first, math.random(), Mod.drivers(), math.random(), S.tries,
-		S.lastD and (now() - S.lastD) or nil)
-	if floor then -- (B7 v2, the floor: nobody goes 11 minutes without a D)
+		S.lastD and (t - S.lastD) or nil, o)
+	if floor then -- (B7, the floor: nobody goes 10 minutes without a D)
 		S.floor = S.floor + 1
 		W.net.chanScaleFloor = (W.net.chanScaleFloor or 0) + 1
 	end
@@ -162,7 +235,8 @@ BeaconsMod.scaleHold = function(changed, first)
 		S.held, S.tries = S.held + 1, S.tries + 1
 		W.net.chanScaleHeld = (W.net.chanScaleHeld or 0) + 1
 	else
-		S.tries = 0
+		if ch and ch.lone then S.lone = S.lone + 1 end
+		S.tries, S.change = 0, nil
 	end
 	return wait
 end
@@ -186,6 +260,7 @@ BeaconsMod.scaleHeard = function(d, f, via)
 		local l = SlotsMod.lastChan and SlotsMod.lastChan()
 		local i = l and SlotsMod.placeOf and SlotsMod.placeOf(l)
 		d.chanAt, d.chanPlace, d.chanName = d.heard, i, l
+		if l and type(W.CHANNEL) == "string" and l == W.CHANNEL:lower() then Mod.noteChange(d.key, f) end
 		return
 	end
 	local i = (f[27] or ""):match("^%d+$") and tonumber(f[27]) or nil
@@ -204,9 +279,11 @@ function Mod.lives(d, t)
 end
 
 function Mod.status()
-	return { rate = Mod.rate(), drivers = Mod.drivers(), held = S.held, floor = S.floor, active = active() }
+	return { rate = Mod.rate(), drivers = Mod.drivers(), held = S.held, floor = S.floor, lone = S.lone,
+		changes = Mod.changes(), floorFig = S.floorFig, active = active() }
 end
 
 function Mod.reset()
-	S.heard, S.drivers, S.held, S.tries, S.lastD, S.floor = {}, {}, 0, 0, nil, 0
+	S.heard, S.drivers, S.sigs, S.changes, S.held, S.tries, S.lastD, S.floor = {}, {}, {}, {}, 0, 0, nil, 0
+	S.lone, S.floorFig, S.change, S.changeAt = 0, nil, nil, -1e9
 end

@@ -328,11 +328,13 @@ end)
 
 -- B11: one false walker moves alone; a second mover brings everyone over.
 -- (v2: another driver's word never moves a driver whose LIVE works; v1's jump is gone)
-test("channel slots 265: B11 v2 a false refusal moves one alone; two on NEXT move nobody whose LIVE works; a lone driver on a quiet LIVE joins the others", function()
+-- B11 v3: another driver's word counts only as a voice: a driver this client lists first-hand as open now, one a
+-- driver. (failing first: v2's quiet move took a lone driver on a working LIVE over to two drivers heard on NEXT, and a
+-- voice counted 10 minutes whoever had said it)
+test("channel slots 265: B11 v3 a lone driver on a quiet working LIVE with two drivers heard on NEXT does not move", function()
 	for seed = 1, 2 do
 		local w = slotWorld(seed)
-		local drivers = { T.driver(w, ANITA), T.driver(w, BEA, { spot = "Orgrimmar" }), T.driver(w, CAL, { spot = "Orgrimmar" }),
-			T.driver(w, ANA) }
+		local drivers = { T.driver(w, ANITA), T.driver(w, BEA, { spot = "Orgrimmar" }), T.driver(w, CAL, { spot = "Orgrimmar" }) }
 		T.settle(w, 30)
 		ok(onName2(w, drivers) ~= nil, "seed " .. seed .. ": every driver on name 2")
 		local n2, n3 = chan(drivers[1]).Name(2), chan(drivers[1]).Name(3)
@@ -340,51 +342,104 @@ test("channel slots 265: B11 v2 a false refusal moves one alone; two on NEXT mov
 			local s = chan(d).state()
 			for i, at in ipairs(s.kills) do s.kills[i] = at - 86400 end
 		end
-		w:disableChannel(n2, function(c) return c == drivers[1] end) -- (only she is refused)
-		ok(until_(w, DIES, function() return drivers[1].W.CHANNEL == n3 and drivers[1].W.OnNetwork() end) ~= nil,
-			"seed " .. seed .. ": the false walker moved")
-		w:advance(600)
-		for i = 2, 4 do eq(drivers[i].W.CHANNEL, n2, "seed " .. seed .. ": " .. drivers[i].player.name .. " did not follow one") end
-		-- a second one on NEXT: two drivers there, LIVE still works for the other two: nobody moves
-		w:disableChannel(n2, function(c) return c == drivers[1] or c == drivers[2] end)
-		ok(until_(w, DIES, function() return drivers[2].W.CHANNEL == n3 and drivers[2].W.OnNetwork() end) ~= nil,
-			"seed " .. seed .. ": the second one moved")
-		w:advance(1200)
-		for i = 3, 4 do eq(drivers[i].W.CHANNEL, n2, "seed " .. seed .. ": " .. drivers[i].player.name .. " with a working LIVE stayed") end
-		-- the third goes: the fourth is alone on a quiet LIVE while three are heard on NEXT: she joins them, nothing dead
-		local k4 = #chan(drivers[4]).state().kills
-		w:disableChannel(n2, function(c) return c ~= drivers[4] end)
-		ok(until_(w, DIES, function() return drivers[3].W.CHANNEL == n3 and drivers[3].W.OnNetwork() end) ~= nil,
-			"seed " .. seed .. ": the third one moved")
-		ok(until_(w, 900, function() return drivers[4].W.CHANNEL == n3 and drivers[4].W.OnNetwork() end) ~= nil,
-			"seed " .. seed .. ": the lone driver joined the others within 10 minutes of being alone")
-		eq(chan(drivers[4]).state().dead[n2:lower()], nil, "seed " .. seed .. ": her old LIVE is not dead")
-		eq(#chan(drivers[4]).state().kills, k4, "seed " .. seed .. ": no strike for her")
+		local k1 = #chan(drivers[1]).state().kills
+		w:disableChannel(n2, function(c) return c ~= drivers[1] end) -- (the other two lose name 2; hers still works)
+		ok(until_(w, DIES, function()
+			return drivers[2].W.CHANNEL ~= n2 and drivers[3].W.CHANNEL ~= n2 and drivers[2].W.OnNetwork() and drivers[3].W.OnNetwork()
+		end) ~= nil, "seed " .. seed .. ": the other two moved on")
+		w:advance(1500)
+		eq(drivers[1].W.CHANNEL, n2, "seed " .. seed .. ": she stays on her working LIVE (no move without a sign)")
+		eq(chan(drivers[1]).state().dead[n2:lower()], nil, "seed " .. seed .. ": her LIVE is not dead")
+		eq(#chan(drivers[1]).state().kills, k1, "seed " .. seed .. ": no strike for her")
+		ok(n3 ~= nil, "seed " .. seed .. ": the walk has a name 3")
 		T.clean(w)
 	end
 end)
 
--- B9, B12 v2: a place named by others moves nobody; bad places are read as empty; the table header's place flag.
-test("channel slots 265: B9 B12 v2 two liars naming place 300 move nobody; bad places are empty; the place flag", function()
+-- One player logging through four characters, each naming place 400 (rows this client holds for them, open): a voice is
+-- one a driver and only while listed open first-hand, so the alts that went count for nothing.
+local function fakeVoice(c, key, place, told)
+	local now = c.W.Mod("Net.Base").now()
+	c.W.drivers[key] = { key = key, name = key, addr = key, state = "open", heard = now, whisperAt = now, told = told }
+	slots(c).noteNamed(key, place)
+end
+
+test("channel slots 265: B11 v3 one player's four alts naming place 400: no driver moves; their voices go with their rows", function()
+	local w = slotWorld(3)
+	local drivers = { T.driver(w, ANITA), T.driver(w, BEA, { spot = "Orgrimmar" }), T.driver(w, CAL, { spot = "Orgrimmar" }) }
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 30)
+	ok(onName2(w, drivers) ~= nil, "every driver on name 2")
+	knows(r, drivers)
+	r.W.UI.Show("home")
+	local n2 = chan(r).Name(2)
+	ok(until_(w, 120, function() return r.W.CHANNEL == n2 and r.W.OnNetwork() end) ~= nil, "the rider on the drivers' name " .. riderState(r))
+	local alts = { "Altone-Realm", "Alttwo-Realm", "Altthree-Realm", "Altfour-Realm" }
+	for _, c in ipairs({ drivers[1], r }) do
+		for _, k in ipairs(alts) do fakeVoice(c, k, 400) end
+	end
+	eq((slots(drivers[1]).named())[400], 4, "four voices for place 400 while four alts are listed open")
+	-- three of them logged off: a whisper to each bounced (the row goes, and with it the voice)
+	for _, c in ipairs({ drivers[1], r }) do
+		for i = 1, 3 do c.W.drivers[alts[i]] = nil end
+	end
+	eq((slots(drivers[1]).named())[400], 1, "one voice left: the alt still online")
+	eq(slots(drivers[1]).voicePlace(), 2, "the place two voices name is the honest drivers' (not 400)")
+	-- a told row (hearsay) is no voice either
+	fakeVoice(r, "Toldone-Realm", 400, true)
+	eq((slots(r).named())[400], 1, "a told row names nothing")
+	w:advance(1200)
+	for _, d in ipairs(drivers) do eq(d.W.CHANNEL, n2, d.player.name .. " did not move") end
+	eq(r.W.CHANNEL, n2, "the rider is on the honest drivers' name " .. riderState(r))
+	T.clean(w)
+end)
+
+-- B9, B12 v3: a place named by others moves nobody; bad places are read as empty; the table header's place flag names her
+-- place whenever her own message came back there, alone or not. (failing first: v2's flag said "0" for a lone driver, so
+-- nobody could find the first driver on a new name)
+test("channel slots 265: B9 B12 v3 two liars naming place 300 move nobody; bad places are empty; a lone driver's flag is her place", function()
 	local w = slotWorld(1)
 	local d = T.driver(w, ANITA)
-	local d2 = T.driver(w, BEA, { spot = "Orgrimmar" })
 	T.settle(w, 30)
 	T.goOnline(d)
 	ok(until_(w, 60, function() return d.W.OnNetwork() end) ~= nil, "on WuberNet")
-	eq(d.W.ChannelPlaceFlag(), "0", "nobody else heard: the flag is 0")
-	T.goOnline(d2)
-	ok(until_(w, 120, function() return d.W.ChannelPlaceFlag() == "1" end) ~= nil, "another driver heard on WuberNet: the flag is 1")
+	ok(until_(w, 120, function() return d.W.ChannelPlaceFlag() == "1" end) ~= nil,
+		"alone on WuberNet, her own message came back: the flag is 1 (" .. tostring(d.W.ChannelPlaceFlag()) .. ")")
 	local s = slots(d)
 	s.noteNamed("Liarone-Realm", 300)
 	s.noteNamed("Liartwo-Realm", 300)
-	eq(s.namedAbove(1), 2, "two voices name a place above hers")
-	for _, bad in ipairs({ "abc", "0", "-3", "401", "2.5" }) do s.noteNamed("Bad-" .. bad, bad) end
-	for i in pairs(s.named()) do ok(i == 300 or i == 1, "only real places are named (" .. tostring(i) .. ")") end
+	eq(s.voicePlace(), nil, "two characters nobody lists open are no voices")
+	for _, bad in ipairs({ "abc", "0", "-3", "401", "2.5" }) do
+		fakeVoice(d, "Bad-" .. bad, 2)
+		s.noteNamed("Bad-" .. bad, bad)
+	end
+	for i in pairs(s.named()) do eq(i, 2, "only real places are named (" .. tostring(i) .. ")") end
+	fakeVoice(d, "Liarone-Realm", 300)
+	fakeVoice(d, "Liartwo-Realm", 300)
 	w:advance(1200)
 	eq(d.W.CHANNEL, "WuberNet", "she did not move")
 	eq(next(chan(d).state().dead), nil, "nothing written dead")
-	eq(s.liveFrom(), 1, "her start is her own saved place")
+	eq(s.liveFrom(), 1, "a driver's walk starts at the lowest name (no saved place)")
+	T.clean(w)
+end)
+
+-- B9 v3: there is no saved place: a driver whose note names a higher place starts on the lowest usable name.
+-- (failing first: v2 started her walk at her saved place)
+test("channel slots 265: B9 v3 no saved place: after a /reload she is on the lowest usable name, live is only a note", function()
+	local w = slotWorld(2)
+	local d = T.driver(w, ANITA)
+	T.settle(w, 30)
+	T.goOnline(d)
+	ok(until_(w, 60, function() return d.W.OnNetwork() end) ~= nil, "on WuberNet")
+	ok(until_(w, 120, function() return chan(d).state().live == "WuberNet" end) ~= nil, "her note: WuberNet")
+	chan(d).state().live = chan(d).Name(5) -- (a note from an older session: a higher place)
+	local d2 = w:reload(d)
+	T.settle(w, 10)
+	T.goOnline(d2)
+	ok(until_(w, 60, function() return d2.W.OnNetwork() end) ~= nil, "on the network after the /reload")
+	eq(d2.W.CHANNEL, "WuberNet", "on the lowest usable name, not her old note")
+	local s = chan(d2).state()
+	ok(type(s.liveAt) == "number" and math.abs(s.liveAt - d2.env.GetServerTime()) <= 300, "live / liveAt: a server time of now")
 	T.clean(w)
 end)
 
@@ -484,8 +539,8 @@ test("channel slots 265: B15 the netreport counts; the test addon's channel log:
 	ok(not rep:find("channel log", 1, true), "no log in a player's netreport")
 	local line = d.W.ChannelWalkLine()
 	ok(line:find("place=1", 1, true) ~= nil, "the place of LIVE (" .. line .. ")")
-	for _, k in ipairs({ "dead=", "strikes24=", "paused=no", "sent=", "dropped=", "throttled=", "signs=", "joinfail=", "controls=",
-		"quietmoves=", "xagain=", "riderretries=", "leftovers=" }) do
+	for _, k in ipairs({ "dead=", "strikes24=", "paused=no", "sent=", "dropped=", "throttled=", "signs=", "joinfail=", "bridges=",
+		"xagain=", "riderretries=", "leftovers=" }) do
 		ok(line:find(k, 1, true) ~= nil, "counter " .. k)
 	end
 	ok(not line:lower():find("wuber", 1, true) and not line:find(ANITA, 1, true), "no names in it")
@@ -530,5 +585,130 @@ test("channel slots 265: saved per world: the LIVE name proven live and when, th
 	ok(type(s.dead[old:lower()]) == "number", "the dead name is saved with its time")
 	local a = dA.W.db.chanCycle.worlds[chan(dA).world()]
 	eq(a.dead[old:lower()], nil, "not dead in the Alliance world")
+	T.clean(w)
+end)
+
+-- B1 v3: the game brings a crashed session's channels back 2 to 10 s after the first screen: a walk name that appears 8 s
+-- after login, while Wuber is not in use, is left within 5 s of appearing. (failing first: v2 looked once, at the first
+-- screen)
+test("channel slots 265: B1 v3 a walk name the game rejoins 8 s after login is left within 5 s, nothing said", function()
+	local w = slotWorld(2)
+	local r = T.rider(w, TESTCHAR)
+	r:fire("PLAYER_ENTERING_WORLD", true, false)
+	w:advance(8)
+	local late = chan(r).Name(2)
+	w:joinChannel(r, late) -- (the game's own late rejoin)
+	ok(until_(w, 1, function() return inList(r, late) end) ~= nil, "the late rejoin took")
+	ok(until_(w, 5, function() return not inList(r, late) end) ~= nil, "left within 5 s of appearing")
+	w:advance(120)
+	eq((ours(r)), 0, "nothing of ours joined")
+	ok(not r.W.net.warned, "nothing said in chat")
+	T.clean(w)
+end)
+
+-- B2/B8 v3: room is COUNTED. A driver's join that did not take with room in her list is a dead sign at once; with no
+-- room (18 joined) nothing is tried and nothing is a sign. (failing first: v2 read a failed join as a sign only when
+-- another join had taken in the minute before)
+test("channel slots 265: B8 v3 a driver's join that does not take with room is a sign at once; no room: no join, no sign", function()
+	local w = slotWorld(1)
+	local d = T.driver(w, ANITA)
+	T.settle(w, 30)
+	T.goOnline(d)
+	local n2 = chan(d).Name(2)
+	ok(until_(w, 60, function() return d.W.OnNetwork() and inList(d, n2) end) ~= nil, "on LIVE with NEXT joined")
+	w:advance(90) -- (past the loading-screen quiet and the last join)
+	local before = (slots(d).status().stats.signs or {}).nojoin or 0
+	w.joinFails = true
+	d.env.LeaveChannelByName(n2) -- (NEXT is gone from her list: the next look joins it again, and the join does not take)
+	ok(until_(w, 30, function() return ((slots(d).status().stats.signs or {}).nojoin or 0) > before end) ~= nil,
+		"NEXT's failed join with room: a sign (" .. tostring(d.W.ChannelWalkLine()) .. ")")
+	w.joinFails = nil
+	T.clean(w)
+	-- no room
+	w = slotWorld(2)
+	d = T.driver(w, ANITA)
+	T.settle(w, 30)
+	for i = 1, 18 - #d.player.channels do w:joinChannel(d, "Mine" .. i) end
+	w:advance(2)
+	local joins = watchJoins(w)
+	T.goOnline(d)
+	w:advance(300)
+	local mine = 0
+	for _, j in ipairs(joins) do if j.who == ANITA and chan(d).isName(j.name) then mine = mine + 1 end end
+	eq(mine, 0, "18 joined: no join of ours tried")
+	eq((slots(d).status().stats.signs or {}).nojoin, nil, "18 joined: no sign")
+	T.clean(w)
+end)
+
+-- B12 v3: a driver's voice is gone the second her X is read.
+test("channel slots 265: B12 v3 a driver's voice is gone the second her X is read", function()
+	local w = slotWorld(1)
+	local drivers = { T.driver(w, ANITA), T.driver(w, BEA, { spot = "Orgrimmar" }) }
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 30)
+	ok(onName2(w, drivers) ~= nil, "the drivers on name 2")
+	knows(r, drivers)
+	r.W.UI.Show("home")
+	ok(until_(w, 120, function() return (slots(r).named())[2] == 2 end) ~= nil, "two voices name place 2 " .. riderState(r))
+	T.goOffline(drivers[1])
+	ok(until_(w, 30, function() return not hears(r, drivers[1]) end) ~= nil, "her X read: her row is gone")
+	eq((slots(r).named())[2], 1, "and with it her voice")
+	T.clean(w)
+end)
+
+-- B13 v3: riders hold one name: the place most voices name; the bridge to the next place only with two voices and a fifth
+-- of all, 3 minutes at most, once per most-named place. (failing first: v2 held the next name on ONE voice for as long as
+-- it was named: one driver one name up kept every rider in two names)
+local function riderPlan(r)
+	local names = {}
+	for _, p in ipairs((slots(r).plan())) do names[#names + 1] = p.name end
+	return names
+end
+
+test("channel slots 265: B13 v3 25 drivers on place 2 and one on 3: one name; a real move: both for 3 minutes, then 3 alone; two liars: 3 minutes, once", function()
+	local w = slotWorld(4)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 30)
+	r.W.UI.Show("home")
+	local n2, n3 = chan(r).Name(2), chan(r).Name(3)
+	local keys = {}
+	for i = 1, 25 do keys[i] = "Driver" .. i .. "-Realm"; fakeVoice(r, keys[i], 2) end
+	fakeVoice(r, "Upone-Realm", 3)
+	local plan = riderPlan(r)
+	eq(#plan, 1, "one driver one name up: she holds one name")
+	eq(plan[1], n2, "the most-named")
+	-- a real move: the drivers go over one by one, every 12 s
+	local both, alone3 = nil, nil
+	for i = 1, 25 do
+		fakeVoice(r, keys[i], 3)
+		for j = 1, 25 do if j > i then fakeVoice(r, keys[j], 2) end end
+		w:advance(12)
+		plan = riderPlan(r)
+		if #plan == 2 and not both then both = w.time end
+		if both and #plan == 1 and plan[1] == n3 and not alone3 then alone3 = w.time end
+		if both and w.time - both > 180 then ok(#plan == 1, "never two names past 3 minutes (" .. table.concat(plan, ",") .. ")") end
+	end
+	ok(both ~= nil, "she held both once a fifth of her drivers named the next place")
+	ok(alone3 ~= nil, "and is on 3 alone after")
+	-- two liars naming the next place while three honest drivers are on 2: 3 minutes in it, once
+	w = slotWorld(5)
+	r = T.rider(w, TESTCHAR)
+	T.settle(w, 30)
+	r.W.UI.Show("home")
+	n2, n3 = chan(r).Name(2), chan(r).Name(3)
+	for i = 1, 3 do fakeVoice(r, "Honest" .. i .. "-Realm", 2) end
+	fakeVoice(r, "Liarone-Realm", 3)
+	fakeVoice(r, "Liartwo-Realm", 3)
+	eq(#riderPlan(r), 2, "two liars on the next place: the bridge")
+	local held = 0
+	for _ = 1, 40 do
+		w:advance(10)
+		for i = 1, 3 do fakeVoice(r, "Honest" .. i .. "-Realm", 2) end
+		fakeVoice(r, "Liarone-Realm", 3)
+		fakeVoice(r, "Liartwo-Realm", 3)
+		if #riderPlan(r) == 2 then held = held + 10 end
+	end
+	ok(held <= 180, "the bridge lasted 3 minutes at most (" .. held .. " s)")
+	eq(riderPlan(r)[1], n2, "and she is on the honest drivers' name")
 	T.clean(w)
 end)
