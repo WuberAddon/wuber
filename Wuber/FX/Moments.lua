@@ -68,6 +68,16 @@ function FX.OnRide(r)
 	local id = tostring(W.Plain(r.id) or "?")
 	local state = W.Str(r.state)
 	if not state then return end
+	local booked = Mod.bookingTaken()
+	if state == "accepted" or booked then
+		-- (2.6.5) a driver found (the ride accepted), or the booking taken (W.Booking): once per ride, never both
+		local key = id .. ":accepted"
+		if not seen[key] then
+			seen[key] = true
+			FX.Fullscreen(booked and "booking" or "found")
+		end
+	end
+	if state == "done" then Mod.thanksWatch(r) end
 	if state == "portal" then
 		local key = id .. ":portal"
 		if not seen[key] then
@@ -186,8 +196,184 @@ function FX.OnDrivePaid(name, copper, tip, cashierKey, mine, how)
 	return which
 end
 
+-- (2.6.5) five stars: the five-star moment (the big-fare art stays the tip's)
 function FX.OnRating(id, name, stars)
-	if W.Num(stars) == 5 then FX.Fullscreen("coins") end
+	if W.Num(stars) == 5 then FX.Fullscreen("fivestar") end
+end
+
+-- (2.6.5) W.Booking turned "accepted" since the last RIDE: the booking was taken (true once per booking)
+local bookingWas = nil
+function Mod.bookingTaken()
+	local B = W.Booking
+	if type(B) ~= "table" or type(B.State) ~= "function" then return false end
+	local ok, st = pcall(B.State)
+	local status = ok and type(st) == "table" and st.status or nil
+	local taken = status == "accepted" and bookingWas ~= "accepted"
+	bookingWas = status
+	return taken
+end
+
+-- (2.6.5) Tonight's goal reached: the payment that carried the night's earnings over the goal (W.Driver.ShiftGoalState,
+-- read once the shift summary has the payment), once a goal a day.
+local goalSeen = {}
+function FX.OnGoalCheck(copper)
+	local D = W.Driver
+	if type(D) ~= "table" or type(D.ShiftGoalState) ~= "function" then return nil end
+	local ok, st = pcall(D.ShiftGoalState)
+	if not ok or type(st) ~= "table" or st.reached ~= true then return nil end
+	local earned, goal = W.Num(st.earned) or 0, W.Num(st.goal) or 0
+	if goal <= 0 or earned - (W.Num(copper) or 0) >= goal then return nil end -- reached before this payment
+	local day = date and date("%Y-%m-%d") or "?"
+	local key = day .. ":" .. goal
+	if goalSeen[key] then return nil end
+	goalSeen[key] = true
+	return FX.Fullscreen("goal")
+end
+local function goalAfterPaid(name, copper, tip, cashierKey, mine, how)
+	if not mine or (W.Num(copper) or 0) <= 0 then return end
+	local total = (W.Num(copper) or 0)
+	W.After(0.6, function()
+		local okG, err = pcall(FX.OnGoalCheck, total)
+		if not okG then W.Error("fx goal", err) end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- (2.6.5) Thanks for riding: on the RIDER's screen once the ride is over and they have left the driver's group (a
+-- free coupon ride: the smaller version). The closing portal (one of the moment's variations), "Thanks for riding
+-- with Wuber" and the driver's name, for a few seconds, before the ride's own rating card. Once per ride, never in
+-- combat (waits for it to end, a minute at most), click-through; Reduce motion (or Light) shows the still frame;
+-- effects off shows nothing.
+---------------------------------------------------------------------------
+
+local THANKS_HOLD = 2.6       -- seconds on screen
+local THANKS_WAIT = 600       -- the rider may stay grouped this long after the ride; then no thanks
+local thanksSeen, thanksPending = {}, nil
+local thanksCard, thanksRun = nil, nil
+Mod.THANKS_HOLD = THANKS_HOLD
+
+local function thanksStop()
+	thanksRun = nil
+	if thanksCard then
+		thanksCard:SetScript("OnUpdate", nil)
+		thanksCard:Hide()
+	end
+end
+Mod.thanksStop = thanksStop
+
+local function buildThanks()
+	local card = CreateFrame("Frame", nil, UIParent)
+	pcall(card.SetFrameStrata, card, "LOW")
+	pcall(card.SetFrameLevel, card, 4)
+	pcall(card.EnableMouse, card, false)
+	card:SetSize(400, 400)
+	card:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+	card:Hide()
+	local art = card:CreateTexture(nil, "ARTWORK")
+	art:SetPoint("CENTER", card, "CENTER", 0, 0)
+	card.art = art
+	local T = W.Theme
+	local title = card:CreateFontString(nil, "OVERLAY")
+	local okF = T and T.Font and pcall(T.Font, title, 20, "OUTLINE")
+	if not okF then title:SetFontObject("GameFontNormalLarge") end
+	title:SetPoint("TOP", art, "BOTTOM", 0, 6)
+	title:SetTextColor(1, 1, 1)
+	card.title = title
+	local who = card:CreateFontString(nil, "OVERLAY")
+	local okW = T and T.Font and pcall(T.Font, who, 15, "OUTLINE")
+	if not okW then who:SetFontObject("GameFontHighlight") end
+	who:SetPoint("TOP", title, "BOTTOM", 0, -4)
+	who:SetTextColor(0.80, 0.70, 1)
+	card.who = who
+	return card
+end
+
+local function thanksArt(card, book, frame)
+	local info = FX.BookInfo(book)
+	local sheet = info and FX.SheetInfo(info.sheet)
+	if not sheet then return end
+	local ok = pcall(card.art.SetTexture, card.art, "Interface\\AddOns\\Wuber\\Media\\fx\\" .. sheet.file)
+	if ok then pcall(card.art.SetBlendMode, card.art, "ADD") end
+	card.art:SetTexCoord(FX.FrameCoords(info.sheet, info.first + frame))
+	local c = info.tint or FX.AD_VIOLET
+	card.art:SetVertexColor(c[1], c[2], c[3], 1)
+end
+
+-- Plays it now (the checks are the caller's). forced: a variation number (tests, previews). Returns the run or nil.
+function FX.PlayThanks(r, forced)
+	if type(r) ~= "table" then return nil end
+	local fxSetting = W.db and W.db.fx
+	if fxSetting == "off" then return nil end
+	local still = FX.Mode() ~= "full" -- Reduce motion reads "off"; Light: no moving screen moments
+	local coupon = (W.Num(r.price) or 0) <= 0
+	local slot = coupon and "thanks_coupon" or "thanks"
+	local n = FX.Variant(slot, forced)
+	local book = FX.ResolveBook(slot, n)
+	local info = FX.BookInfo(book)
+	if not info then return nil end
+	thanksCard = thanksCard or buildThanks()
+	local card = thanksCard
+	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 768
+	if h <= 0 then h = 768 end
+	local size = math.floor(math.min(h * 0.42, 340) * (coupon and 0.72 or 1) + 0.5)
+	card.art:SetSize(size, size)
+	card.title:SetText(W.L["Thanks for riding with Wuber"])
+	local name = W.Plain(r.driver)
+	name = type(name) == "string" and (W.Short and W.Short(name) or name) or ""
+	card.who:SetText(name)
+	local run = { start = W.Num(GetTime()) or 0, book = book, info = info, still = still, coupon = coupon, variant = n }
+	thanksRun = run
+	thanksArt(card, book, still and (info.still or 0) or 0)
+	card:SetAlpha(still and 1 or 0)
+	card:Show()
+	card:SetScript("OnUpdate", function()
+		if thanksRun ~= run then return end
+		local t = (W.Num(GetTime()) or 0) - run.start
+		if t >= THANKS_HOLD then thanksStop() return end
+		if run.still then return end
+		local fr = math.min(info.count - 1, math.floor(t * info.fps))
+		if fr ~= run.frame then
+			run.frame = fr
+			thanksArt(card, book, fr)
+		end
+		local a = math.min(1, t / 0.15, (THANKS_HOLD - t) / 0.4)
+		card:SetAlpha(math.max(0, a))
+	end)
+	return run
+end
+function Mod.ThanksRun() return thanksRun end
+
+local function thanksTry()
+	local p = thanksPending
+	if not p then return end
+	local r = p.ride
+	local t = W.Num(GetTime()) or 0
+	if t - p.at > THANKS_WAIT or loading then
+		if t - p.at > THANKS_WAIT then thanksPending = nil end
+		return
+	end
+	if r.driverKey and type(W.InGroupWith) == "function" and W.InGroupWith(r.driverKey) then return end -- still with the driver
+	if W.InCombat() then
+		if p.combatAt and t - p.combatAt > 60 then thanksPending = nil return end
+		p.combatAt = p.combatAt or t
+		return -- PLAYER_REGEN_ENABLED tries again
+	end
+	thanksPending = nil
+	local ok, err = pcall(FX.PlayThanks, r)
+	if not ok then W.Error("fx thanks", err) end
+end
+Mod.thanksTry = thanksTry
+
+-- A ride that reached "done" after arriving (not removed, never a ride that failed): watched until the rider is out of
+-- the driver's group.
+function Mod.thanksWatch(r)
+	if type(r) ~= "table" or r ~= W.ride then return end
+	local id = tostring(W.Plain(r.id) or "?")
+	if thanksSeen[id] then return end
+	if not W.Num(r.arrivedAt) or r.removed or r.unpaid then return end
+	thanksSeen[id] = true
+	thanksPending = { ride = r, at = W.Num(GetTime()) or 0 }
+	thanksTry()
 end
 
 ---------------------------------------------------------------------------
@@ -496,6 +682,9 @@ W.Listen("RATING", function(id, name, stars) FX.OnRating(id, name, stars) end)
 W.Listen("PAID", function(id) FX.OnPaid(id) end) -- if NET ever fires it
 W.Listen("DRIVE_RITUAL", function(...) FX.OnDriveRitual(...) end)
 W.Listen("DRIVE_PAID", function(...) FX.OnDrivePaid(...) end)
+W.Listen("DRIVE_PAID", goalAfterPaid) -- (2.6.5) Tonight's goal
+W.On("GROUP_ROSTER_UPDATE", function() if thanksPending then thanksTry() end end) -- (2.6.5) the rider left the driver's group
+W.On("PLAYER_REGEN_ENABLED", function() if thanksPending then W.After(0.5, thanksTry) end end)
 -- Effects (fx) or Reduce motion (FX.Mode reads "off" while it is on): every flipbook on screen takes the new mode now
 W.Listen("SETTINGS", function(key)
 	if key == nil or key == "fx" or key == "reduceMotion" then FX.Refresh() end
@@ -518,6 +707,7 @@ end)
 W.On("PLAYER_REGEN_DISABLED", function()
 	FX.StopAll(true)
 	stopVigCard()
+	thanksStop()
 end)
 
 -- The driver's "paid" stage goes out through W.SendStage (Driver.lua and WuberAPI.Status
@@ -545,6 +735,8 @@ function Mod.markRestored()
 		local id = tostring(saved.id)
 		if saved.state == "portal" or AFTER_ARRIVED[saved.state] then seen[id .. ":portal"] = true end -- (a ride only asked for still plays its portal later)
 		if AFTER_ARRIVED[saved.state] then seen[id .. ":arrived"] = true end
+		if saved.state ~= "requesting" then seen[id .. ":accepted"] = true end
+		if saved.state == "done" then thanksSeen[id] = true end -- (a thanks never comes back with a /reload)
 	end
 end
 
