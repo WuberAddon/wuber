@@ -1368,10 +1368,9 @@ function FX.Fullscreen(name, opts)
 		for k, v in pairs(opts) do o[k] = v end
 		local h = screenHeight()
 		o.size = W.Num(opts.size) or min(def.size * 1.9, h * 0.55)
-		if name == "coins" then o.size = W.Num(opts.size) or h * 0.8 end
 		if name == "paid" then o.size = W.Num(opts.size) or h * 0.24 end
 		if o.loop and not o.hold then o.hold = 3 end
-		o.y = W.Num(opts.y) or (name == "coins" and h * 0.05 or h * 0.06)
+		o.y = W.Num(opts.y) or h * 0.06 -- (2.6.5: the big fare is a moment like the rest, no longer a screen-wide shower)
 		for h_ in pairs(fullscreen) do
 			if h_:IsPlaying() then h_:Stop(true) end
 			fullscreen[h_] = nil
