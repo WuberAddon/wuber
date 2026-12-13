@@ -87,3 +87,90 @@ test("Horde: a WuberNet join that gives id 0 and no notice moves to the next nam
 		T.clean(w)
 	end
 end)
+
+-- (Gemini's review of 13 Dec, item 10b) A join that did not take is not the only sign the loading-screen quiet drops: the
+-- game can take her send and echo nothing ("noecho"), refuse the send ("lost") or answer the join with its notice
+-- ("refused"). Each is looked at again when the quiet ends, so a shift opened 3 s after login is on the next name too.
+local function hordeClient(client) return (client.player.faction or "Horde") == "Horde" end
+
+local KINDS = {
+	-- the join takes, every send is taken and nothing ever comes back
+	noecho = function(w)
+		local real = w.joinChannel
+		function w.joinChannel(self, client, name)
+			real(self, client, name)
+			if hordeClient(client) then
+				for _, c in ipairs(client.player.channels) do if c.name:lower() == "wubernet" then c.deaf = true end end
+			end
+		end
+	end,
+	-- the join takes with no notice, every send there is answered 7
+	lost = function(w)
+		local realJoin, realOff, joining = w.joinChannel, w.channelDisabledFor, false
+		function w.joinChannel(self, client, name)
+			joining = true
+			realJoin(self, client, name)
+			joining = false
+		end
+		function w.channelDisabledFor(self, client, name)
+			if not joining and tostring(name):lower() == "wubernet" and hordeClient(client) then return true end
+			return realOff(self, client, name)
+		end
+	end,
+	-- every join is answered NOT_ALLOWED_IN_CHANNEL, every send 7
+	refused = function(w) w:disableChannel("WuberNet", hordeClient) end,
+}
+
+local function cold(kind)
+	local w = T.newWorld({ seed = 5 })
+	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
+	KINDS[kind](w)
+	local d1 = T.driver(w, ANITA, { realm = EU })
+	local d2 = T.driver(w, BEA, { realm = EU, spot = "Orgrimmar" })
+	T.settle(w, 3)
+	local t0 = w.time
+	T.goOnline(d1)
+	T.goOnline(d2)
+	local dAt = {}
+	while w.time - t0 <= 120 do
+		for i, d in ipairs({ d1, d2 }) do if not dAt[i] and speaking(d) then dAt[i] = w.time - t0 end end
+		w:advance(0.5)
+	end
+	for i, d in ipairs({ d1, d2 }) do
+		ok(dAt[i] ~= nil and dAt[i] <= 45, kind .. ": driver " .. i .. " speaks on the next name within 45 s ("
+			.. tostring(dAt[i]) .. " s; on " .. tostring(d.W.CHANNEL) .. ")")
+		ok(d.W.CHANNEL == chan(d).Name(2), kind .. ": driver " .. i .. " is on name 2 (" .. tostring(d.W.CHANNEL) .. ")")
+	end
+	T.clean(w)
+end
+
+test("Horde: opened 3 s after login, WuberNet takes her messages and echoes nothing: on the next name within 45 s", function()
+	cold("noecho")
+end)
+
+test("Horde: opened 3 s after login, WuberNet lets her join and refuses every send: on the next name within 45 s", function()
+	cold("lost")
+end)
+
+test("Horde: opened 3 s after login, WuberNet refuses her join with a notice: on the next name within 45 s", function()
+	cold("refused")
+end)
+
+test("Horde: a look left over from before a reset does nothing", function()
+	local w = T.newWorld({ seed = 5 })
+	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
+	silentKill(w, false)
+	local d = T.driver(w, ANITA, { realm = EU })
+	T.settle(w, 3)
+	T.goOnline(d)
+	w:advance(5) -- (the failed join fell inside the quiet: a look is due)
+	chan(d).reset()
+	-- (a reset also ends the quiet: a later join that fails would be a sign and join on its own, so signs are silenced here)
+	chan(d).sign = function() return false end
+	local base, looks = d.W.Mod("Net.Base"), 0
+	local real = base.resetJoinTry
+	base.resetJoinTry = function(...) looks = looks + 1 return real(...) end
+	w:advance(35)
+	ok(looks == 0, "nothing of the old look runs after a reset (" .. looks .. ")")
+	T.clean(w)
+end)
