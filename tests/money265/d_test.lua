@@ -36,7 +36,7 @@ end
 local function lands(w, a, DR, name)
 	local b = a.env.WuberDriveButton
 	ok(b and H.visible(b), "the big button is shown")
-	a:click(b)
+	a:clickOn(b)
 	w:advance(3)
 	w:clickPortal("Bob Helper")
 	w:clickPortal("Bo Second")
