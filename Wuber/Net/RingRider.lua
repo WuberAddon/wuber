@@ -123,7 +123,6 @@ local K = {
 	UNKNOWN_EVERY = 4,             -- turns: every this many-th turn asks a name of unknown version (saved list, to confirm) ...
 	UNKNOWN_GAP = 300,             -- ... by a plain question, each at most once in this long (an older driver no table names)
 	SOLE_WAIT = 12,                -- turns: the rider's own checks look only at rows one driver alone has given this long
-	POLL_EMPTY = 10,               -- turns: while no driver at all is listed, a turn every this many seconds instead of K.POLL
 }
 Mod.K = K
 
@@ -1218,7 +1217,7 @@ end
 --     this version first, then her saved list), never one asked in the last K.OPEN_SKIP s; a third K.OPEN_THIRD s later when
 --     neither has answered. The window's own round still asks the names the turns do not cover (Mod.skip), but the old burst
 --     to every known driver does not go (Mod.hold: one ordinary round instead). A rider who knows nobody: the first-driver
---     round of Net.Discovery, as before. While nobody is listed, a turn every K.POLL_EMPTY s.
+--     round of Net.Discovery, as before.
 --   * The turn: every K.POLL s one table question to one open driver of this version she lists, at random, not the one asked
 --     last and none asked in the last K.OPEN_SKIP s while another is left. A row she holds only from a table (told) may be
 --     asked too, but never twice in a row: after a told row the next question goes to a driver she heard herself (a liar's
@@ -1262,6 +1261,7 @@ TT = {
 	st = { asked = 0, opening = 0, third = 0, poll = 0, failover = 0, tables = 0, old = 0, rows = 0, cut = 0, banned = 0,
 		toldAsked = 0, bounced = 0, opens = 0, audits = 0, caught = 0, unknown = 0 },
 	turns = 0,        -- polls so far (every K.UNKNOWN_EVERY-th asks a name of unknown version)
+	miss = {},        -- key -> { prev, last }: when her last two turn questions left (both unanswered: a saved name rests)
 }
 
 function turnMin()
@@ -1315,7 +1315,10 @@ function openCandidates(t, recentToo)
 		end
 	end
 	for key, s in pairs(base().seenList()) do
-		if not have[key] and not L.old[key] and type(s) == "table" and s.name and usable(key, t) and W.SeenHere(s) then
+		-- (a saved name whose last two turn questions went unanswered rests K.UNKNOWN_GAP s, as the rounds let her rest)
+		local m = TT.miss[key]
+		local resting = m ~= nil and m.prev ~= nil and t - m.last < K.UNKNOWN_GAP and (fb.answeredAt[key] or -1) < m.prev
+		if not have[key] and not L.old[key] and not resting and type(s) == "table" and s.name and usable(key, t) and W.SeenHere(s) then
 			out[#out + 1] = { key = key, name = s.name, addr = s.addr or s.name, at = tonumber(s.at) or 0, first = false }
 		end
 	end
@@ -1405,6 +1408,7 @@ local function askTurn(e, t, why)
 		for v in pairs(L.told[e.key].firsts or {}) do tellers[v] = true end
 	end
 	TT.asked[e.key] = { at = t, rec = rec, told = isTold, tellers = tellers, why = why }
+	TT.miss[e.key] = { prev = TT.miss[e.key] and TT.miss[e.key].last or nil, last = t }
 	TT.last, TT.lastTold = e.key, isTold
 	TT.st.asked = TT.st.asked + 1
 	TT.st[why] = (TT.st[why] or 0) + 1
@@ -1413,8 +1417,9 @@ local function askTurn(e, t, why)
 end
 
 -- A turn's plain question to a name whose version I do not know: a name of my saved list I hold no row of, or a name waiting
--- to be confirmed (those first); the one seen or named last (the likeliest to drive now), each at most once in K.UNKNOWN_GAP. Her D, if she drives,
--- says her version: an updated driver joins the turns, an older one the rounds' old schedule. False: nobody to ask now.
+-- to be confirmed (those first); the one seen or named last (the likeliest to drive now), each at most once in
+-- K.UNKNOWN_GAP. Her D, if she drives, says her version: an updated driver joins the turns, an older one the rounds' old
+-- schedule. False: nobody to ask now.
 function askUnknown(t)
 	local fb = base().fb
 	local best, bestAt
@@ -1533,11 +1538,7 @@ local function turnStep(t)
 		end
 		if sent then
 			TT.pollAt = t
-			local empty = true
-			for _, d in pairs(W.drivers) do
-				if d.state == "open" or d.state == "busy" then empty = false break end
-			end
-			TT.nextAt = t + spread(empty and K.POLL_EMPTY or K.POLL, K.POLL_SPREAD)
+			TT.nextAt = t + spread(K.POLL, K.POLL_SPREAD)
 		else TT.nextAt = t + 5 end
 	end
 	for k, until_ in pairs(TT.ban) do

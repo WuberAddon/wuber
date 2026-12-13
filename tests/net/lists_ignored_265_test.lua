@@ -53,7 +53,9 @@ local function scene(founder)
 	dfb.booked[riderKey] = d.W.Mod("Net.Base").now()
 	W.UI.Show("home")
 	w:advance(75) -- (the window's first question asks for her list, the next round a plain question: both unanswered)
-	ok(whispersTo(w, TESTCHAR, name, 0, "Q") >= 2, "the rider asked her")
+	-- (asking in turn: a founder known only as a starter name is asked by the window's own round, once, and then rests like
+	-- any name that did not answer; a saved driver is asked twice by the turns)
+	ok(whispersTo(w, TESTCHAR, name, 0, "Q") >= (founder and 1 or 2), "the rider asked her")
 	eq(W.drivers[key], nil, "no answer came")
 	dfb.booked[riderKey], dfb.riders[riderKey] = nil, nil -- (the booking lapses; she owes the rider nothing)
 	local mark = #w.addonLog
