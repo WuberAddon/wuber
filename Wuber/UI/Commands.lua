@@ -587,6 +587,9 @@ function W.SelfTest()
 	-- the reason is the game's own last notice about our channel (Net.Inbox keeps it for this session)
 	local reason = channelReason()
 	add(W.L["Wuber channel (optional)"], W.OnNetwork(), { reason and W.Lf("not joined: %s", reason) or nil })
+	-- (2.6.5) free chat channel slots, counted up to the 3 wanted; information, never a failed check
+	local free = W.FreeChannelSlots and W.FreeChannelSlots()
+	if free then add(W.Lf("Chat channel slots free: %d of 3 wanted", math.min(free, 3)), true) end
 	group(W.L["Invites and groups"], {
 		{ "InviteUnit", (type(C_PartyInfo) == "table" and has(C_PartyInfo.InviteUnit)) or has(InviteUnit) },
 		{ "AcceptGroup", has(AcceptGroup) },
@@ -719,6 +722,7 @@ function W.MissingParts()
 	if type(W.FindLog) ~= "table" then out[#out + 1] = "Net_FindLog" end
 	if type(W.ForYou) ~= "function" then out[#out + 1] = "Net_ForYou" end
 	if type(W.Heading) ~= "table" then out[#out + 1] = "Net_Heading" end
+	if type(W.FreeChannelSlots) ~= "function" then out[#out + 1] = "Net_Slots" end
 	-- Theme/Flow.lua (2.6.0): rows that flow; the screens fall back to their old widths without it
 	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it

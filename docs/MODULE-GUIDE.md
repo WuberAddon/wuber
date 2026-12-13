@@ -68,6 +68,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/BusyZones.lua` (`Net.BusyZones`): the busy-zone hint for drivers (`W.BusyZones`): the riders heard asking for a driver in the last 10 minutes, each counted once, grouped by zone; read by the Drive page's busy line.
 - `Wuber/Net/ForYou.lua` (`Net.ForYou`): local-only "For you" ride suggestions (`W.ForYou`): Hearthstone cooldown bind city and quest counts per zone; never sends anything and never stores quest titles.
 - `Wuber/Net/Heading.lua` (`Net.Heading`): local-only "Next stop" heading layer (`W.Heading`): reader precedence, safety rules, short-hop filtering, and change throttling for destination readers; never sends or stores anything.
+- `Wuber/Net/Slots.lua` (`Net.Slots`): free chat channel slots (`W.FreeChannelSlots`) and the one-time chat tip when fewer than 3 are free; reads the game's channel list only.
 
 ## `Wuber/Theme/`
 

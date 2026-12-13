@@ -12,6 +12,7 @@
 --                                and is gone after it is removed (was: "issue a ride coupon to an alt, check it, remove it")
 --   a_hand_slots    HAND-SLOTS   chat channels: General is /1, Trade (when joined) is /2, and Wuber's hidden channel is neither
 --                                (asked by hand in 2.6.0 and 2.6.5; English client only, the game's names differ elsewhere)
+--   a_hand_free     HAND-FREE-SLOTS  reads Wuber's count of free chat channel slots (2.6.5), any client language
 -- What none of them can do: hear a sound, see a second account, or judge how a screen feels; those stay hand steps.
 -- New file: needs a full game restart (a /reload does not find it). Same rules as AutoSteps.lua.
 
@@ -21,7 +22,7 @@ local K, P = L.PhotoKit, L.PhotoShotKit
 local str, num = L.str, L.num
 local fn = K.fn
 
-L.HAND_STEPS = { TALL = "HAND-TALL", BOUNTY = "HAND-BOUNTY", COUPON = "HAND-COUPON", SLOTS = "HAND-SLOTS" }
+L.HAND_STEPS = { TALL = "HAND-TALL", BOUNTY = "HAND-BOUNTY", COUPON = "HAND-COUPON", SLOTS = "HAND-SLOTS", FREE = "HAND-FREE-SLOTS" }
 local S = L.HAND_STEPS
 
 local SCREENS = L.AUTO_SCREENS
@@ -376,4 +377,30 @@ screen({ id = "a_hand_slots", side = "rider", noWin = true, steps = { S.SLOTS },
 	end,
 	verify = function()
 		return { verdict(data().handSlots, "General /1 and Trade /2", S.SLOTS) }
+	end })
+
+---------------------------------------------------------------------------
+-- a_hand_free: the free chat channel slots Wuber counts
+---------------------------------------------------------------------------
+
+local function freeCheck(W)
+	if type(W.FreeChannelSlots) ~= "function" then
+		return { ok = false, why = "Wuber has no free-slot count (a new file: restart the game)" }
+	end
+	local n = W.FreeChannelSlots()
+	if not n then return { skip = "the game gave no channel list" } end
+	return { ok = true, why = n .. " of 10 chat channel slots free" }
+end
+
+screen({ id = "a_hand_free", side = "rider", noWin = true, steps = { S.FREE },
+	title = "Chat channel slots free",
+	run = function() return true end,
+	post = function(W)
+		local d = data()
+		d.handFree = nil
+		guarded(d, "handFree", function() d.handFree = freeCheck(W) end)
+		return true
+	end,
+	verify = function()
+		return { verdict(data().handFree, "Free chat channel slots", S.FREE) }
 	end })
