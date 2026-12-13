@@ -441,6 +441,7 @@ function Bug.NetReport()
 	local notice = word(type(net.chanNotice) == "table" and net.chanNotice.name, "^[%u_]+$", nil)
 	if sent + heard + drivers == 0 and droppedLine == "none" and failedLine == "none" and not notice then return nil end
 
+	local heardBy = W.NetHeardCounts()
 	local barred = W.Mod("Net.Base").barred()
 	local channel = (barred and "refused") or (net.joined and "joined") or "out"
 	local ruleset = W.Ruleset and call(W.Ruleset) or nil
@@ -456,6 +457,10 @@ function Bug.NetReport()
 		"failed sends: " .. failedLine,
 		string.format("channel: joins=%d refusals=%d repairs=%d", net.joins or 0, net.chanRefused or 0, net.chanBarred or 0),
 		"driver versions: " .. (#shown > 0 and table.concat(shown, " ") or "none"),
+		-- how busy this world is: counts only, never a name
+		string.format("drivers heard (last hour): all=%d whisper=%d table=%d channel=%d", heardBy.all, heardBy.whisper,
+			heardBy.table, heardBy.channel),
+		string.format("most at once: %d", net.most or 0),
 		"rings: " .. ringFigures(),
 	}
 	return table.concat(lines, "\n"):sub(1, REPORT_MAX)

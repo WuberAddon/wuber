@@ -13,8 +13,8 @@ if not H.exists(LAB_DIR .. "/AutoHand.lua") then
 end
 H.ADDONS.WuberLab = LAB_DIR
 
-local SCREENS = { "a_hand_tall", "a_hand_bounty", "a_hand_coupon", "a_hand_slots" }
-local STEPS = { "HAND-TALL", "HAND-BOUNTY", "HAND-COUPON", "HAND-SLOTS" }
+local SCREENS = { "a_hand_tall", "a_hand_bounty", "a_hand_coupon", "a_hand_slots", "a_hand_free" }
+local STEPS = { "HAND-TALL", "HAND-BOUNTY", "HAND-COUPON", "HAND-SLOTS", "HAND-FREE-SLOTS" }
 
 local function serialize(v, out)
 	local ty = type(v)
@@ -155,5 +155,14 @@ end)
 test("lab auto hand: HAND-SLOTS is skipped, not passed, on a client that is not English", function()
 	local last, c, w = autoRun({ "a_hand_slots" }, nil, function(cl) cl.env.GetLocale = function() return "deDE" end end)
 	eq((last.steps or {})["HAND-SLOTS"], "skip", "a German client: " .. rows(last, "HAND-SLOTS"))
+	clean(w)
+end)
+
+test("lab auto hand: HAND-FREE-SLOTS reads the free chat channel slots", function()
+	local last, c, w = autoRun({ "a_hand_free" }, nil, function(cl)
+		cl.env.GetChannelList = function() return 1, "General", false, 2, "Trade", false, 3, "Mine", false end
+	end)
+	eq((last.steps or {})["HAND-FREE-SLOTS"], "pass", "the count was read: " .. rows(last, "HAND-FREE-SLOTS"))
+	ok(rows(last, "HAND-FREE-SLOTS"):find("17 chat channel slots free", 1, true) ~= nil, "says the number: " .. rows(last, "HAND-FREE-SLOTS"))
 	clean(w)
 end)

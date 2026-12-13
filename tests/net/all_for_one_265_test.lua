@@ -348,8 +348,9 @@ test("all for one: 'gone' in a table never removes a driver the rider heard hers
 	T.clean(w)
 end)
 
-test("all for one: at most 12 rows are read from one table", function()
-	local w = T.newWorld({ seed = 27 })
+-- (2.6.5, busy realms: one question takes up to three tables and 36 rows; drivers still send one)
+local function asked(seed)
+	local w = T.newWorld({ seed = seed })
 	local r = tRider(w, { "Lig Teller" })
 	w:addBot("Lig Teller", { spot = SPOT })
 	T.settle(w)
@@ -357,16 +358,63 @@ test("all for one: at most 12 rows are read from one table", function()
 	w:advance(1)
 	r.W.UI.Toggle(true)
 	w:advance(3)
+	return w, r
+end
+-- rows first to last as one table of names Ta.. Told
+local function table_(first, last)
 	local rows = {}
-	for i = 1, 12 do rows[#rows + 1] = row("Ta" .. alpha(i) .. " Told") end
-	zFrom(w, r, "Lig Teller", rows)
-	rows = {}
-	for i = 13, 18 do rows[#rows + 1] = row("Ta" .. alpha(i) .. " Told") end
-	zFrom(w, r, "Lig Teller", rows)
+	for i = first, last do rows[#rows + 1] = row("Ta" .. alpha(i) .. " Told") end
+	return rows
+end
+local function toldListed(r, n)
+	local got = 0
+	for i = 1, n do if listed(r, "Ta" .. alpha(i) .. " Told") then got = got + 1 end end
+	return got
+end
+local function answerOf(r) return r.W.Mod("Net.RingRider").inner and r.W.Mod("Net.RingTurn").TT.asked[r.W.Key("Lig Teller")] end
+
+test("all for one: three tables of 12 different rows for one question list all 36", function()
+	local w, r = asked(27)
+	for i = 0, 2 do zFrom(w, r, "Lig Teller", table_(i * 12 + 1, i * 12 + 12)) end
 	w:advance(1)
-	local n = 0
-	for i = 1, 18 do if listed(r, "Ta" .. alpha(i) .. " Told") then n = n + 1 end end
-	eq(n, 12, "twelve rows taken from one answer")
+	eq(toldListed(r, 36), 36, "all 36 listed")
+	T.clean(w)
+end)
+
+test("all for one: one table behaves as before: its 12 rows, no more", function()
+	local w, r = asked(27)
+	zFrom(w, r, "Lig Teller", table_(1, 12))
+	w:advance(1)
+	eq(toldListed(r, 48), 12, "twelve rows")
+	eq(answerOf(r).rows, 12, "twelve counted")
+	T.clean(w)
+end)
+
+test("all for one: a row two tables carry is merged once; a fourth table and rows past 36 are ignored", function()
+	local w, r = asked(27)
+	zFrom(w, r, "Lig Teller", table_(1, 12))
+	zFrom(w, r, "Lig Teller", table_(7, 18))
+	zFrom(w, r, "Lig Teller", table_(19, 30))
+	w:advance(1)
+	eq(toldListed(r, 30), 30, "30 different rows")
+	eq(answerOf(r).rows, 30, "the six repeated rows counted once")
+	zFrom(w, r, "Lig Teller", table_(31, 42))
+	w:advance(1)
+	eq(toldListed(r, 42), 30, "a fourth table is ignored")
+	eq(answerOf(r).rows, 30, "and not counted")
+	T.clean(w)
+end)
+
+test("all for one: at most 36 rows are read for one question, however many the tables hold", function()
+	local w, r = asked(27)
+	local K = r.W.Mod("Net.RingRider").K
+	K.TABLES = 5 -- (only to reach the row cap: a Z holds 12 rows, so three never pass it)
+	for i = 0, 3 do zFrom(w, r, "Lig Teller", table_(i * 12 + 1, i * 12 + 12)) end
+	w:advance(1)
+	eq(toldListed(r, 48), 36, "36 rows")
+	local a, n = answerOf(r), 0
+	for _ in pairs(a.seen) do n = n + 1 end
+	eq(n, 36, "what it remembers of one answer is bounded")
 	T.clean(w)
 end)
 
