@@ -1022,7 +1022,6 @@ function W.CheckChannel(tryJoin)
 			W.net.joins = (W.net.joins or 0) + 1
 			W.net.locked = nil
 			fb.joinedAt, fb.echoAt = now(), nil
-			if W.CHANNEL_CYCLE_ON and chan.joined then chan.joined() end -- (the walk: this session's joins can take)
 			W.Fire("NETWORK", true)
 			Mod.onJoined()
 			if W.FindLog then W.FindLog.Channel("joined", W.ChannelIndex()) end
@@ -1056,8 +1055,8 @@ function W.CheckChannel(tryJoin)
 			if W.CHANNEL_CYCLE_ON and W.CHANNEL ~= tried then return end -- (the walk moved on meanwhile: a lock, a control)
 			W.net.joinFails = (W.net.joinFails or 0) + 1
 			if W.FindLog then W.FindLog.Channel("join_failed", W.net.locked and "password" or "failed") end
-			-- (the walk) a join that does not take with room to spare: Net.Channels decides (a dead sign once a join of
-			-- ours took this session, else the next names, then no join this session); said nowhere in chat
+			-- (the walk) a join that does not take with room to spare (counted): Net.Channels decides (a dead sign at once
+			-- unless the game's limit line just came; the control decides, so a false one costs nothing); said nowhere in chat
 			local chan = W.Mod("Net.Channels")
 			if W.CHANNEL_CYCLE_ON and chan.joinFailed then
 				if not chan.atLimit() then chan.joinFailed(tried) end

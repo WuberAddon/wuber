@@ -291,7 +291,7 @@ local function transmit(item)
 			return true, W.CHANNEL_CYCLE_ON == true
 		end
 		-- (Net.Channels) over Wuber's own channel budget: dropped, never held in front of a whisper
-		if ChanMod.mayTransmit and not ChanMod.mayTransmit(item.kind, item.onName ~= nil) then
+		if ChanMod.mayTransmit and not ChanMod.mayTransmit(item.kind, item.onName ~= nil, item.onName) then
 			dropped(item.kind)
 			return true, true
 		end
