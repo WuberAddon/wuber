@@ -243,6 +243,23 @@ function ORDER.next()
 	return n
 end
 Mod.ORDER = ORDER -- (tests)
+-- (v4) A cut text never ends in half a letter: a trailing UTF-8 lead byte, or a lead byte whose continuation bytes were cut
+-- away, goes with them (a German or Russian note cut to the byte count ends on a whole character).
+function ORDER.whole(s)
+	local n = #s
+	local i = n
+	while i > 0 and i > n - 4 do
+		local b = s:byte(i)
+		if b < 0x80 then return s end -- (ASCII: whole)
+		if b >= 0xC0 then -- (a lead byte: how long its letter is)
+			local len = (b >= 0xF0 and 4) or (b >= 0xE0 and 3) or 2
+			if n - i + 1 >= len then return s end
+			return s:sub(1, i - 1)
+		end
+		i = i - 1
+	end
+	return s
+end
 function ORDER.fit(text)
 	local over = #text - NETK.MAX_BYTES
 	if over <= 0 then return text end
@@ -250,7 +267,10 @@ function ORDER.fit(text)
 	for _, i in ipairs(ORDER.CUT) do
 		local v = parts[i + 2] or ""
 		local cut = math.max(0, math.min(over, #v))
-		if cut > 0 then parts[i + 2], over = v:sub(1, #v - cut), over - cut end
+		if cut > 0 then
+			local s = ORDER.whole(v:sub(1, #v - cut))
+			parts[i + 2], over = s, over - (#v - #s)
+		end
 	end
 	if over > 0 and parts[ORDER.FIELD + 3] and parts[ORDER.FIELD + 3] ~= "" then -- (the place in the walk: may be empty)
 		over = over - #parts[ORDER.FIELD + 3]

@@ -129,11 +129,12 @@ test("channel scale 265: B7 the governor: 30, 300 and 3,000 drivers in one world
 end)
 
 -- (failing first: with the governor alone a steady driver in a busy world waited up to 15 minutes in a row)
-test("channel scale 265: B7 v3 the floor: 200 steady drivers and 20 editors: no steady driver 10 minutes without a D", function()
+test("channel scale 265: B7 v4 the floor: 200 steady drivers and 20 editors, seeds 1 to 12: no steady driver 10 minutes without a D", function()
 	local w = T.newWorld({ seed = 1 })
 	local c = T.rider(w, TESTCHAR)
 	local Mod = c.W.Mod("Net.ChannelScale")
-	for _, seed in ipairs({ 7, 8, 9 }) do
+	local largest = 0
+	for seed = 1, 12 do
 		local perMin, _, drops, maxGap = play(Mod, 220, 60, seed, { editors = 20, editEvery = 30, steady = true })
 		local top = 0
 		for m = 0, 59 do top = math.max(top, perMin[m] or 0) end
@@ -142,13 +143,17 @@ test("channel scale 265: B7 v3 the floor: 200 steady drivers and 20 editors: no 
 		ok(maxGap <= 600, "no steady driver over 10 minutes without a D (" .. tag .. ")")
 		eq(drops, 0, "no listener drops a steady driver's row (" .. tag .. ")")
 		print("    " .. tag)
+		largest = math.max(largest, maxGap)
 	end
-	-- the rule itself (v3): past her own floor and under 24 heard she can go; at 24 the floor yields
+	print(("    the largest gap over seeds 1 to 12: %d s (bar 600)"):format(largest))
+	eq(Mod.K.FLOOR_MAX, 540, "v4: the floor is drawn between 480 and 540 s")
+	-- the rule itself (v4): past her own floor and under 27 heard she can go; at 27 the floor yields
 	local o = { floor = 500 }
 	eq((Mod.hold(20, false, 0, 100, 0.5, 5, 500, o)), 0, "the floor: at her figure, 20 a minute: she can go at once")
 	eq((Mod.hold(23, false, 0.99, 100, 0.5, 5, 700, o)), 0, "well past it she goes whatever her draw")
 	ok(Mod.hold(23, false, 0.99, 100, 0.5, 5, 500, o) <= 6, "a draw that does not go looks again within seconds")
-	ok(Mod.hold(24, false, 0, 100, 0.5, 5, 900, o) > 0, "at 24 a minute the floor yields")
+	eq((Mod.hold(26, false, 0, 100, 0.5, 5, 900, o)), 0, "v4: at 26 a minute she still goes past her floor")
+	ok(Mod.hold(27, false, 0, 100, 0.5, 5, 900, o) > 0, "at 27 a minute the floor yields")
 	ok(Mod.hold(25, true, 0, 100, 0.5, 5, 900, o) <= 6, "a held change past her floor looks again within seconds")
 	ok(Mod.hold(25, false, 0.99, 100, 0.5, 5, 460, o) <= 40.5, "a held 'still here' is looked at again by her floor's time")
 	T.clean(w)

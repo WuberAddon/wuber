@@ -1,46 +1,53 @@
 -- Module: Net.ChannelSlots
--- Purpose: The channel slots of 2.6.5 (the network spec v3 of 13 Dec 2026, part B, on top of Net.Channels' name walk).
+-- Purpose: The channel slots of 2.6.5 (the network spec v4 of 13 Dec 2026, part B, on top of Net.Channels' name walk).
 --   Whispers are the network; one small hidden channel per world sits on top, where only open drivers speak.
 --   B1: only those who use it now are in it. An open driver holds LIVE and NEXT from the start of her shift until
 --   K.AFTER s after she closes; a rider holds her name(s) while her Wuber window is open and K.AFTER s after it closes.
 --   Nobody else is in any Wuber name; nothing is joined at login. At most one join of ours every K.JOIN_GAP s; every
 --   name hidden, nothing printed. Leftovers (v3): for as long as Wuber is not in use, every look (K.TICK s) leaves any walk
 --   name found joined (the game brings a crashed session's channels back seconds after the first screen).
---   B2: a driver two slots (LIVE and NEXT, the next usable name of the walk), a rider one (a second only as B13's bridge),
---   free slots only, COUNTED: never past Net.Channels' limit (18, or N - 2 once the game's own line was seen) joined in
---   all. A channel that is not ours is never left; a name Net.Channels holds for a test or a control (its holds) is kept.
+--   B2 v4: a driver two slots (LIVE and NEXT, Net.Channels.nextAfter(LIVE): never a name it has skipped or written dead),
+--   never a third: while Net.Channels holds a name for its control, a look down or a test (Mod.holds), that name takes
+--   NEXT's slot and NEXT is left. A rider one (a second only as B13's bridge). Free slots only, COUNTED: never past
+--   Net.Channels' limit (18, or N - 2 once the game's own line was seen) joined in all. A channel that is not ours is never
+--   left.
 --   B3: only open drivers send on a channel, and only D and X (W.SendChannel asks Mod.maySend); an X whose echo does not
 --   come back within K.X_ECHO s goes once more K.X_AGAIN s after the first. Riders never send there.
---   B8 (with Net.Channels, which owns the test, the control and fast-forward): a driver's join that did not take, with room
+--   B8 (with Net.Channels, which owns the test, the control and the look down): a driver's join that did not take, with room
 --   in her counted list and no limit line, is a dead sign at once (Net.Channels.sign "nojoin").
 --   B9 v3: there is no saved place. A driver's LIVE is Net.Channels' lowest usable name; the last name on which her OWN
 --   message came back is written (live / liveAt, server time) only as a note for the Helper and the netreport.
 --   B10: every open driver listens on LIVE and NEXT, so a driver who moves is heard by every driver: no split.
 --   B11 v3: another driver's word only counts as a voice: from a driver this client lists first-hand as open now, one a
---   driver, her latest (gone with her X, a bounce or her row). Voices tell riders where to listen (B13) and, through
---   Mod.voicePlace (two or more voices on one place), where Net.Channels runs a fast-forward's control. Nothing else.
+--   driver, her latest (gone with her X, a bounce or her row). v4: voices tell riders where to listen (B13), nothing else:
+--   no driver moves, tests or runs a control on any voice.
 --   B12 v3: W.ChannelPlaceFlag() for a table's first header field: the place she speaks on whenever her own message came
 --   back there in the last 10 minutes (Net.Channels.aliveFor; on WuberNet "1", today's byte); "0" with no channel, paused
 --   or resting in an outage.
---   B13 v3: riders never test or walk. A rider holds the place most voices name (a tie: the lower). The bridge: the next
+--   B13 v4: riders never test or walk. A rider holds the place most voices name (v4: a tie goes to the place of the freshest
+--   voice). v4, a silent name: when the name she is in has delivered no message at all for K.SILENT s (since its last
+--   message, or since she was in it) and K.SILENT_VOICES or more voices name it, the voices naming it that are older than
+--   its last message are set aside until those drivers speak again (Mod.noteNamed), or until the name she went to has
+--   given her nothing at all for K.ASIDE_LAPSE s either (then they count again). The bridge: the next
 --   place too only when K.VOICES_MIN or more voices, and at least K.BRIDGE_SHARE of all, name it; at most K.BRIDGE_MAX s,
 --   and not again until the most-named place changes. No voice: the name she last heard a driver on (saved apart,
 --   heardLive), else the Helper's live name (W.HelperChannelHint), else nothing until a D or a table names one. A join of
 --   hers that does not take is tried once more after K.RETRY_SOON s, then not for K.RETRY_LATER s; nothing counts within
---   K.LOAD_QUIET s of a loading screen.
+--   K.LOAD_QUIET s of a loading screen. v4: a join that met a lock (Net.Channels was told of a password, a ban, a kick or a
+--   mute on that name within K.LOCK_LOOK s) waits Net.Channels.lockWait (the ladder: 30 min, 2 h, 8 h); the password dialog
+--   itself is Net.Channels' (passwordAsked). Her names are never ones Net.Channels holds unusable (Mod.usable).
 --   Saved per world (WuberDB.chanCycle.worlds[world], beside Net.Channels' dead names; the Helper reads it after logout):
 --   live / liveAt (a driver's note) and heardLive / heardAt (a rider's), server times.
 --   The channel log for the test addon (W.ChannelLogOn, set by it only; nil for players): the last K.LOG_MAX events.
 -- API: W.CHANNEL_SLOTS_ON (the switch, on), W.ChannelSlots (diagnostics), W.ChannelWalkLine (netreport), W.ChannelLog,
 --   W.ChannelLogText, W.channelLog, W.ChannelPlaceFlag
 -- Internals: K (the constants), Mod.on, Mod.inUse, Mod.role, Mod.tester, Mod.liveFrom, Mod.placeOf, Mod.noteNamed,
---   Mod.named, Mod.voicePlace, Mod.plan, Mod.tick, Mod.heard, Mod.echo, Mod.sent, Mod.maySend, Mod.blockJoin,
+--   Mod.named, Mod.plan, Mod.tick, Mod.heard, Mod.echo, Mod.sent, Mod.maySend, Mod.blockJoin,
 --   Mod.signGate, Mod.listed, Mod.provenLive, Mod.place, Mod.lastChan, Mod.leftAt, Mod.leftovers, Mod.drop,
 --   Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base, Net.Channels; at call time Net.Beacons (beaconFor), Net.ChannelScale (noteHeard),
 --   Net.HelperChannels (W.HelperChannelHint, when in the build)
--- Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, signGate,
---   voicePlace), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug
+-- Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, signGate), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug
 --   (W.ChannelLogText, W.ChannelWalkLine), the rider's ring list (W.ChannelPlaceFlag, noteNamed from a table header)
 -- Events: login (a 5 s clock), PLAYER_ENTERING_WORLD (leftovers, the loading-screen quiet)
 -- Standalone: no
@@ -58,13 +65,17 @@ local K = {
 	JOIN_GAP = 4,       -- s between two joins of ours
 	JOIN_LOOK = 4,      -- s after a join before it is judged (the game takes up to half a second)
 	AFTER = 120,        -- s a driver (after her close) or a rider (after her window closed) stays in her names
-	VOICES_MIN = 2,     -- voices naming one place for a fast-forward (Mod.voicePlace) or for a rider's bridge
+	VOICES_MIN = 2,     -- voices naming the next place for a rider's bridge
 	BRIDGE_SHARE = 0.2, -- ... and for the bridge at least this share of all voices
 	BRIDGE_MAX = 180,   -- s a rider holds the bridge's second name at most (once per most-named place)
 	PLACE_MAX = 400,    -- places of the walk a voice may name (and looked at when a name's place is wanted)
 	RETRY_SOON = 60,    -- s: a rider's join that did not take is tried once more after this ...
 	RETRY_LATER = 600,  -- ... and after a second failure not for this long
 	LOAD_QUIET = 30,    -- s after a loading screen in which a rider's failed join counts for nothing
+	LOCK_LOOK = 30,     -- s: a lock Net.Channels was told of this recently makes a rider's failed join wait the ladder
+	SILENT = 90,        -- s with no message at all on the name a rider is in ...
+	SILENT_VOICES = 10, -- ... while this many voices name it: the voices older than its last message are set aside
+	ASIDE_LAPSE = 45,   -- s: the name she went to after that gave her nothing at all this long: the set-aside voices count again
 	X_ECHO = 10,        -- s her X has to come back in ...
 	X_AGAIN = 20,       -- ... else it goes once more this long after the first
 	LOG_MAX = 500,      -- lines of the test addon's channel log
@@ -114,7 +125,7 @@ local say = W.ChannelLog
 
 local function freshStats()
 	return { joins = 0, leaves = 0, failed = 0, held = 0, moves = 0, nextHeard = 0, retries = 0, bridges = 0, xAgain = 0,
-		leftovers = 0, signs = {} }
+		leftovers = 0, asides = 0, lockWaits = 0, signs = {} }
 end
 
 local S = {
@@ -126,6 +137,11 @@ local S = {
 	retry = {},        -- [lower name] = { fails, nextAt }: a rider's join that did not take
 	named = {},        -- [driver key] = { i = place, at = now() }: the place each driver named (her latest)
 	bridge = nil,      -- { best, at }: a rider's bridge (B13 v3), once per most-named place
+	msgAt = {},        -- [lower name] = now(): the last message heard on that name (any kind; B13 v4, the silent name)
+	inSince = {},      -- [lower name] = now(): since when that name is in her list (the look that first saw it)
+	aside = {},        -- [driver key] = true: her voice is set aside by the silent-name rule until she speaks again
+	lockSeen = {},     -- [lower name] = now(): a lock told on that name already counted for a rider's wait
+	asideName = nil,   -- the silent name whose voices were set aside
 	leftAt = {},       -- [lower name] = now(): when we left it (a channel row's life after that, Net.ChannelScale)
 	lastJoin = -1e9,
 	lastLive = nil,    -- the name she spoke on at the last look (a change is a move)
@@ -235,6 +251,7 @@ function Mod.noteNamed(key, i)
 	end
 	local was = S.named[key]
 	S.named[key] = { i = i, at = now() }
+	S.aside[key] = nil -- (she spoke again: B13 v4's silent-name rule no longer sets her aside)
 	if not was or was.i ~= i then say("named", i) end
 end
 
@@ -246,43 +263,85 @@ local function isVoice(key)
 	return type(d) == "table" and not d.told and d.state == "open"
 end
 
--- The places named by voices now: { [place] = voices }, and all the voices. A name that is no longer a voice is forgotten
--- (her next D or table names her place again).
+-- The places named by voices now: { [place] = voices }, all the voices, and { [place] = the newest voice's time }. A name
+-- that is no longer a voice is forgotten (her next D or table names her place again); a voice set aside by the silent-name
+-- rule (B13 v4) is not counted until she speaks again.
 function Mod.named()
-	local counts, total = {}, 0
+	local counts, total, fresh = {}, 0, {}
 	for key, e in pairs(S.named) do
-		if isVoice(key) then
+		if not isVoice(key) then
+			S.named[key], S.aside[key] = nil, nil
+		elseif not S.aside[key] then
 			counts[e.i] = (counts[e.i] or 0) + 1
 			total = total + 1
-		else
-			S.named[key] = nil
+			if not fresh[e.i] or e.at > fresh[e.i] then fresh[e.i] = e.at end
 		end
 	end
-	return counts, total
+	return counts, total, fresh
 end
 
--- The most-named place (a tie: the lower) and its voices, or nil.
-local function mostNamed(counts)
+-- The most-named place (B13 v4: a tie goes to the place of the freshest voice; still even: the lower) and its voices, or nil.
+local function mostNamed(counts, fresh)
 	local best, bn
+	fresh = fresh or {}
 	for i, n in pairs(counts) do
-		if not best or n > bn or (n == bn and i < best) then best, bn = i, n end
+		local better = not best or n > bn
+		if not better and n == bn then
+			local fi, fb = fresh[i] or -1e9, fresh[best] or -1e9
+			better = fi > fb or (fi == fb and i < best)
+		end
+		if better then best, bn = i, n end
 	end
 	return best, bn
 end
 
--- B8 v3, fast-forward (Net.Channels): the place K.VOICES_MIN or more voices name (the most named; a tie: the lower), or nil.
-function Mod.voicePlace()
-	if not Mod.on() then return nil end
-	local best, bn = mostNamed((Mod.named()))
-	if best and bn >= K.VOICES_MIN then return best end
-	return nil
+-- B13 v4, a silent name: the name a rider is in has delivered no message at all for K.SILENT s (since its last message, or
+-- since she was in it) while K.SILENT_VOICES or more voices name it: the voices naming it that are older than its last
+-- message (or than her being in it) are set aside until those drivers speak again (Mod.noteNamed). Returns how many.
+local function silentName()
+	local l = lower(W.CHANNEL)
+	local place = l and Mod.placeOf(l)
+	local since = l and S.inSince[l]
+	if not place or not since then return 0 end
+	local last = math.max(S.msgAt[l] or -1e9, since)
+	if now() - last < K.SILENT then return 0 end
+	local counts = Mod.named()
+	if (counts[place] or 0) < K.SILENT_VOICES then return 0 end
+	local ref = S.msgAt[l] or since
+	local n = 0
+	for key, e in pairs(S.named) do
+		if e.i == place and e.at < ref and not S.aside[key] then
+			S.aside[key] = true
+			n = n + 1
+		end
+	end
+	if n > 0 then
+		S.asideName = l
+		S.stats.asides = S.stats.asides + n
+		say("silent", place .. " " .. n)
+	end
+	return n
 end
 
--- A rider's places (B13 v3): the most named (a tie: the lower); the next one too as the bridge (K.VOICES_MIN voices and
+-- The other half of the silent-name rule: once she is on another name, and that name too has given her nothing at all
+-- for K.ASIDE_LAPSE s since she was in it, the move found no life either (two liars naming a quiet name, say): the
+-- voices set aside count again, so a rider is never kept off her honest drivers' name for long.
+local function asideLapse()
+	local was = S.asideName
+	local l = lower(W.CHANNEL)
+	if not was or not l or l == was or not S.inSince[l] then return end
+	local last = math.max(S.msgAt[l] or -1e9, S.inSince[l])
+	if now() - last < K.ASIDE_LAPSE then return end
+	S.aside, S.asideName = {}, nil
+	say("aside_lapse", l)
+end
+Mod.silentName = silentName -- (tests)
+
+-- A rider's places (B13 v4): the most named (a tie: the freshest voice's place); the next one too as the bridge (K.VOICES_MIN voices and
 -- K.BRIDGE_SHARE of all, K.BRIDGE_MAX s at most, once per most-named place). No voice: her saved name, else the Helper's.
 local function riderPlaces()
-	local counts, total = Mod.named()
-	local best = mostNamed(counts)
+	local counts, total, fresh = Mod.named()
+	local best = mostNamed(counts, fresh)
 	if best then
 		local b = S.bridge
 		if b and b.best ~= best then b, S.bridge = nil, nil end
@@ -347,26 +406,26 @@ function Mod.plan()
 	if not role or not C.current or (C.off and C.off()) then return out, 0 end
 	local s = worldState()
 	if role == "driver" then
-		local live, li = C.current()
+		local live = C.current()
 		if not live then return out, 0 end
 		out[1] = { role = "live", name = live }
-		local n = 0
-		for i = (li or 1) + 1, (li or 1) + 60 do
-			if n >= K.STANDBY then break end
-			local name = C.Name(i)
-			if not name then break end
-			if (C.usable and C.usable(name)) or (not C.usable and not s.dead[name:lower()]) then
-				n = n + 1
-				out[#out + 1] = { role = "next", name = name }
-			end
+		-- B2 v4: NEXT is Net.Channels' next usable name after LIVE (never one it skipped or wrote dead), and only while it
+		-- holds no name of its own (the control, the look down, a test in place): that name takes NEXT's slot.
+		local held = false
+		if C.holds then
+			local ok, names = pcall(C.holds)
+			held = ok and type(names) == "table" and #names > 0
 		end
+		local nx = (not held and C.nextAfter) and C.nextAfter(live) or nil
+		if nx and nx:lower() ~= live:lower() and K.STANDBY > 0 then out[2] = { role = "next", name = nx } end
 	else
 		local a, b = riderPlaces()
 		if not a then return out, 0 end
 		for _, p in ipairs({ { "live", a }, { "next", b } }) do
 			local name = p[2] and C.Name(p[2]) or nil
-			-- (a rider has no skip set: only the account's dead names)
-			if name and not s.dead[name:lower()] then out[#out + 1] = { role = p[1], name = name } end
+			-- (never a name Net.Channels holds unusable for her: dead, or skipped)
+			local use = name and ((C.usable and C.usable(name)) or (not C.usable and not s.dead[name:lower()]))
+			if use then out[#out + 1] = { role = p[1], name = name } end
 		end
 	end
 	local _, total, ours = Mod.listed()
@@ -393,13 +452,26 @@ function Mod.blockJoin()
 end
 
 -- A rider's join that did not take (B13 v2): once more after K.RETRY_SOON s, then not for K.RETRY_LATER s. Nothing within
--- K.LOAD_QUIET s of a loading screen.
+-- K.LOAD_QUIET s of a loading screen. v4: when Net.Channels was told of a lock on that name (a password asked or refused,
+-- a ban, a kick, a mute) in the last K.LOCK_LOOK s, and that lock was not counted yet, the wait is Net.Channels.lockWait
+-- (the ladder: 30 min, 2 h, 8 h; it counts, so it is asked once per lock told).
+local function lockedJoin(l)
+	local C = chan()
+	if not (C.lockedSince and C.lockWait) then return nil end
+	local from = math.max(now() - K.LOCK_LOOK, (S.lockSeen[l] or -1e9) + 0.001)
+	if not C.lockedSince(l, from) then return nil end
+	S.lockSeen[l] = now()
+	S.stats.lockWaits = S.stats.lockWaits + 1
+	return C.lockWait(l)
+end
+
 local function riderFailed(l)
 	if not l then return end
 	if now() - S.loadAt < K.LOAD_QUIET then return end
 	local r = S.retry[l] or { fails = 0, nextAt = 0 }
 	r.fails = r.fails + 1
-	r.nextAt = now() + ((r.fails % 2 == 1) and K.RETRY_SOON or K.RETRY_LATER)
+	local lockWait = lockedJoin(l)
+	r.nextAt = now() + (lockWait or ((r.fails % 2 == 1) and K.RETRY_SOON or K.RETRY_LATER))
 	S.retry[l] = r
 	S.stats.retries = S.stats.retries + 1
 	say("rider_retry", l .. " " .. (r.nextAt - now()))
@@ -544,10 +616,13 @@ function Mod.tick()
 		end
 		S.lastLive, S.liveSince = live, now()
 	end
+	local list = Mod.listed()
+	for l in pairs(S.inSince) do if not list[l] then S.inSince[l] = nil end end
+	for l in pairs(list) do if C.isName and C.isName(l) and not S.inSince[l] then S.inSince[l] = now() end end
+	if not Mod.tester() then asideLapse(); silentName() end -- (B13 v4, before the plan reads the voices)
 	local plan = Mod.plan()
 	local want = {}
 	for _, p in ipairs(plan) do want[p.name:lower()] = p end
-	local list = Mod.listed()
 	-- (the names Net.Channels holds beside the one she speaks on: a doubted name, the control's candidate, the look down's
 	-- name: its own business; Mod.holds gives them as a list)
 	local held = {}
@@ -620,6 +695,7 @@ function Mod.heard(kind, key, f, chanName, localID)
 	if not Mod.on() then return nil end
 	local C = chan()
 	if not l or not (C.isName and C.isName(l)) then return nil end
+	S.msgAt[l] = now() -- (B13 v4: the name delivered a message)
 	local live = lower(W.CHANNEL)
 	local scale = W.Mod("Net.ChannelScale")
 	if scale.noteHeard then scale.noteHeard(l == live, kind, key) end
@@ -709,8 +785,7 @@ function Mod.status()
 	end
 	local stats = {}
 	for k, v in pairs(S.stats) do stats[k] = v end
-	return { on = Mod.on(), role = Mod.role(), used = Mod.inUse(), room = room, plan = rows, stats = stats, place = Mod.place(),
-		voicePlace = Mod.voicePlace() }
+	return { on = Mod.on(), role = Mod.role(), used = Mod.inUse(), room = room, plan = rows, stats = stats, place = Mod.place() }
 end
 W.ChannelSlots = Mod.status
 
@@ -735,6 +810,7 @@ end
 function Mod.reset()
 	S.driveAt, S.uiAt, S.drove, S.pending, S.leaving, S.retry, S.named = nil, nil, false, {}, {}, {}, {}
 	S.bridge, S.leftAt, S.x = nil, {}, nil
+	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
 	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
 	S.stats = freshStats()

@@ -16,7 +16,7 @@
 --     a channel question answered the old way), because old clients drop a driver 150 s after her last D.
 --   * B12: her D carries the place of her LIVE name in the walk (field 27, a number; empty when she is on no channel or
 --     paused). A D heard by whisper names that place for Net.ChannelSlots (a D heard on a channel names that channel).
---   * B7 v3, the floor: a driver whose last D on LIVE went her own figure ago or more (K.FLOOR_MIN..K.FLOOR_MAX s, drawn
+--   * B7 v4, the floor: a driver whose last D on LIVE went her own figure ago or more (K.FLOOR_MIN..K.FLOOR_MAX s, drawn
 --     once a shift) sends her "still here" at a next look, as long as she hears under K.FLOOR_HARD a minute there; past
 --     her figure she looks again every K.FLOOR_LOOK s (moved by half), her chance doubling every K.FLOOR_DOUBLE s, so the
 --     ones longest past it go first and a busy world's waiting drivers never all go in one second.
@@ -56,8 +56,8 @@ local K = {
 	TTL = 660,           -- s a row last heard on a channel lives (name 2 on)
 	AFTER_LEAVE = 150,   -- s it lives at most once this client has left the name it was heard on
 	FLOOR_MIN = 480,     -- s: her floor (drawn once a shift between these two): after her last D on LIVE this long ...
-	FLOOR_MAX = 560,
-	FLOOR_HARD = 24,     -- ... her "still here" goes while she hears under this many a minute there
+	FLOOR_MAX = 540,     -- (v4: 560 and 24 left the 200 + 20 test 5 s of room)
+	FLOOR_HARD = 27,     -- ... her "still here" goes while she hears under this many a minute there
 	FLOOR_LOOK = 4,      -- s (moved by half either way) between two looks of a driver past her floor
 	FLOOR_DOUBLE = 10,   -- s past the floor in which her go chance doubles
 	LONE_GAP = 120,      -- s: a change with no other change of hers this long before it is a lone change ...

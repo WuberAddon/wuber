@@ -504,3 +504,45 @@ test("reorder: A6 v3 the longest D there can be, with fields 26 and 27, is 255 b
 	ok(f and tonumber(f[26]) ~= nil, "with her number in field 26")
 	T.clean(w)
 end)
+
+-- v4: a cut never splits a letter: the longest German and Russian note, cut to the byte count, ends on a whole character.
+local function wholeUtf8(s)
+	local i, n = 1, #s
+	while i <= n do
+		local b = s:byte(i)
+		local len = (b < 0x80 and 1) or (b >= 0xF0 and 4) or (b >= 0xE0 and 3) or (b >= 0xC0 and 2) or nil
+		if not len or i + len - 1 > n then return false end
+		for k = i + 1, i + len - 1 do
+			local c = s:byte(k)
+			if c < 0x80 or c >= 0xC0 then return false end
+		end
+		i = i + len
+	end
+	return true
+end
+
+-- (failing first: ORDER.fit cut a note at the byte count, so a German or Russian note could end in half a letter)
+test("reorder: v4 the longest German and Russian note ends on a whole character, and the D is 255 bytes or less", function()
+	local w = T.newWorld({ seed = SEED + 16 })
+	local d = R.driver(w, T.ANITA, { netOnly = true, version = NEW })
+	T.settle(w)
+	local ORDER = d.W.Mod("Net.Transport").ORDER
+	eq(ORDER.whole("ab\195"), "ab", "a lone lead byte goes")
+	eq(ORDER.whole("ab\208\175"), "ab\208\175", "a whole two-byte letter stays")
+	eq(ORDER.whole("ab\226\130"), "ab", "a three-byte letter cut after two bytes goes whole")
+	eq(ORDER.whole("abc"), "abc", "plain text stays")
+	local notes = { de = ("Größe über Straße "):rep(12), ru = ("Привет, ездим в Оргриммар "):rep(8) }
+	for lang, note in pairs(notes) do
+		for shift = 0, 3 do -- (every cut position against the letters' bytes)
+			local t = { ("P"):rep(64 + shift), 1413, 99999, 99999, 999999, ("s"):rep(12), "open", 1, 4, d.W.Faction(), NEW,
+				("b"):rep(12), "9", "9", ("R"):rep(40), "1", ("S"):rep(48), "3:600", "1", "9", "600", "9999", note, "1", "1", "", "400" }
+			local text = d.W.Encode("D", unpack(t, 1, 27))
+			local out = ORDER.text({ chan = "CHANNEL", kind = "D", text = text })
+			ok(#out <= 255, lang .. " " .. shift .. ": 255 bytes or less (" .. #out .. ")")
+			local _, _, f = d.W.Decode(out)
+			ok(f and wholeUtf8(f[23] or ""), lang .. " " .. shift .. ": the note ends on a whole character")
+			ok(wholeUtf8(out), lang .. " " .. shift .. ": the whole D is whole UTF-8")
+		end
+	end
+	T.clean(w)
+end)
