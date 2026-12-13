@@ -238,7 +238,8 @@ NETK.SEED_SILENT = 1800 -- a starter name that did not answer our question goes 
 -- head block (its oldest-seen names) give way to as many names from this client's own place in the rest of the list. With the
 -- head of the list offline (the red team's T2: names 1-8 gone, open drivers at 12, 19 and 27) the walk from the head reached
 -- them only after one or two 60-s rounds; now clients spread over the rest of the list from the first question, while the
--- newest-seen names (where the chaos scene's open drivers are) are still asked first. Same number of questions.
+-- newest-seen names (where the chaos scene's open drivers are) are still asked first. Same number of questions; from the second
+-- round on the walk is as before (the 3 head names left out follow the second block).
 NETK.SEEDS_OWN = 3
 local function seedSpot(e, n, off, t)
 	local k, m = NETK.SEEDS_KNOWN, NETK.SEEDS_OWN
@@ -248,7 +249,7 @@ local function seedSpot(e, n, off, t)
 	local rest = n - k
 	if rest > 0 then
 		if o < k and o >= k - m then
-			i = 2 * k - 0.5 + o / 100 -- (the head block's oldest-seen: after this client's own names, before the second block)
+			i = 4 * k - 0.5 + o / 100 -- (the head block's oldest-seen: after the second block, so the walk from the second round on is as before)
 		elseif o >= k and (o - k - off) % rest < m then
 			i = 2 * k - 1 -- (this client's own names: after the rest of the head block)
 		end
