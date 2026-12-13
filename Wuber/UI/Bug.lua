@@ -391,13 +391,11 @@ local function failedSends(net)
 end
 
 local function ringFigures()
-	if not W.RINGS_ON then return "none" end
-	local told = 0
+	local told, s = 0, {}
 	for _, d in pairs(W.drivers) do
 		if d.told then told = told + 1 end
 	end
-	local list = W.Mod("Net.RingList")
-	local s = list and list.stats and list.stats() or {}
+	if W.RINGS_ON then s = W.Mod("Net.RingList").stats() end -- rings
 	local t = { told = told, provisional = tonumber(s.provisional) or 0, subscribers = tonumber(s.subscribers) or 0,
 		lists_sent = tonumber(s.sent) or 0 }
 	return pairsLine(t)
