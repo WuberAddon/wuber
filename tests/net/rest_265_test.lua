@@ -167,7 +167,8 @@ test("rest 2.6.5 T2: a new rider whose first 8 starter names are offline still f
 			ok(questionsFrom(w, TESTCHAR, mark) <= cap, "no more questions in the first minute than the polite cap, got " .. questionsFrom(w, TESTCHAR, mark))
 		end
 	end
-	ok(first and first <= 60, "a first driver within 60 s (got " .. tostring(first) .. ")")
+	-- (two rounds of the open window's pace, NETK.OPEN_EVERY: the first round's 8 starter names are the offline ones)
+	ok(first and first <= 75, "a first driver within 75 s (got " .. tostring(first) .. ")")
 	T.clean(w)
 end)
 

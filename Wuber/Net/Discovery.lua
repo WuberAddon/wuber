@@ -762,8 +762,9 @@ function W.WhisperRound(scope, force, opening)
 		maxQ = math.min(NETK.ROUND_MAX, math.max(0, left))
 	end
 	local picked, seedsPicked = {}, 0
-	-- 2.6.5 (the pre-mortem's cold start): while we list no driver at all, twice the starter names a round
-	local seedsMax = next(W.drivers) == nil and NETK.SEEDS_PER_ROUND * 2 or NETK.SEEDS_PER_ROUND
+	-- 2.6.5 (the pre-mortem's cold start): while we list no driver at all, every starter name we keep (the round's own cap and
+	-- NETK.Q_CAP still hold): a starter name that bounces or stays silent gives its place to the next one for the next round
+	local seedsMax = next(W.drivers) == nil and NETK.SEEDS_KNOWN or NETK.SEEDS_PER_ROUND
 	for _, e in ipairs(list) do
 		if #picked >= maxQ then break end
 		if isPureSeed(e) then
