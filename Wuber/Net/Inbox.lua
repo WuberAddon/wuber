@@ -153,8 +153,11 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	elseif kind == "P" then
 		heardQueue(key, f)
 	elseif kind == "B" then
-		-- a rider booked with another driver: no more answers or pushes to them
+		-- a rider booked with another driver: no more pushes to them. 2.6.5: a question she asks after it is answered (her ride
+		-- elsewhere has ended or she looks again: Net.Beacons askerBooked reads fb.ended as for a ride with us that ended)
 		fb.booked[key], fb.riders[key] = now(), nil
+		fb.ended = fb.ended or {}
+		fb.ended[key] = fb.booked[key]
 	elseif kind == "F" then
 		CX.flyHeard(addr, key, f) -- shared flight prices (2.2.1)
 	else

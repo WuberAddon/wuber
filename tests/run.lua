@@ -2291,6 +2291,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/names_news_test", -- a K only when it tells the peer a name she does not hold; a founder's directory offers the drivers heard lately
 	"net/speed_feel_test", -- 2.6.5: how fast a rider sees the drivers when nobody has the channel (guard; the speed bar when switched on)
 	"net/lists_ignored_265_test", -- 2.6.5: a known driver named in a whispered list is asked at once; a finished ride does not silence the driver
+	"net/rest_265_test", -- 2.6.5: the booked silences, cold start, the outbox points, place codes
 	"net/all_for_one_265_test", -- 2.6.5: ask one driver in turn and hear all; the version in every question; one name upward
 	"net/rings_265_packed_test", "net/rings_265_codes_test", "net/reorder_265_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
