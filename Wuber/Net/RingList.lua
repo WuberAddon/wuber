@@ -873,12 +873,11 @@ local function trustCall(name, ...)
 end
 
 local function malformed(key)
-	local a, rr = S.asked[key], W.Mod("Net.RingRider") -- (troll-proof: only an answer to my own question is judged; one nobody asked for is not)
-	if not ((a and a.what == "d" and now() - a.at <= K.ASKED_KEEP) or (rr and type(rr.expects) == "function" and rr.expects(key))) then S.stats.ignored = S.stats.ignored + 1 return end
 	S.stats.malformed = S.stats.malformed + 1
 	local g = W.Mod("Net.RingGuard")
-	if g and type(g.malformed) == "function" then g.malformed(key, "M") end
-	trustCall("malformed", key)
+	if g and type(g.malformed) == "function" then g.malformed(key, "M") end -- (the guard's own business: that one sender)
+	local a, rr = S.asked[key], W.Mod("Net.RingRider") -- (troll-proof: only an answer to my own question can pause my lists)
+	if (a and a.what == "d" and now() - a.at <= K.ASKED_KEEP) or (rr and type(rr.expects) == "function" and rr.expects(key)) then trustCall("malformed", key) end
 end
 
 -- Stages one whisper through the budget (key gets a suffix so a list never replaces the ring upkeep's own message to the
