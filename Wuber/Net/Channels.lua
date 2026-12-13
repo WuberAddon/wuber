@@ -844,7 +844,7 @@ function runStep(d)
 	if doubt[n] ~= d then return end
 	-- (one free slot: the third test makes its own join, so that its refusal can be seen: B8 v3)
 	if d.seq and d.step == #CHK.RETRIES - 1 and isJoined(d.name) and not d.rejoin then
-		d.rejoin = true
+		d.rejoin, d.rejoinAt = true, now()
 		return leave(d.name, function() W.After(1, function() runStep(d) end) end)
 	end
 	d.rejoin = nil
@@ -857,7 +857,8 @@ function runStep(d)
 			return scheduleTest(d, now() + CHK.RETRIES[1]) -- (the same test again: it never counts as failed)
 		end
 		d.testAt = at or d.testAt
-		d.lastRefused = (why == "nojoin")
+		-- (the third test's own join: refused, also when the game's rejoin came before the test looked)
+		d.lastRefused = (why == "nojoin") or (d.rejoinAt ~= nil and (refusedAt[n] or -1e9) >= d.rejoinAt)
 		if d.lastRefused then d.refused[n] = true end
 		d.step = d.step + 1
 		if d.step >= #CHK.RETRIES then return verdict(d) end
