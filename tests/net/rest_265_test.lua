@@ -1,4 +1,5 @@
--- Tests for 2.6.5: the rest of the network fixes (the pre-mortem's T2 and T3 scenes, and the channel and outbox points).
+-- Tests for 2.6.5: the rest of the network fixes (the pre-mortem's T2 and T3 scenes, T1 beside the cold start,
+-- and the channel and outbox points).
 --   T3 the booked silences: a driver told "B" (the rider booked someone else), and a driver whose accepted ride with the
 --      rider was cancelled or declined, ignored that rider's questions for 10 minutes. Now a question asked after either is
 --      answered, and a 2.6.5 rider sends no "B" at all (a released driver that hears one still goes silent for 10 minutes).
@@ -229,6 +230,78 @@ test("rest 2.6.5 T2: a server the code cannot name still gets a starter list (no
 	end
 	eq(n, 8, "eight starter names to ask")
 	eq(founders, 0, "never the founders off their ruleset")
+	T.clean(w)
+end)
+
+-- The pre-mortem's scene T1 beside the cold start: a rider whose own driver's answer is lost lists nobody, and must not
+-- answer that with a question to every starter name and founder at once (the red team counted 5 to 7 questions a minute).
+local function isStarter(r, target)
+	local k = r.W.Key(target)
+	for _, n in ipairs(r.W.SEED_FOUNDERS) do if r.W.Key(n) == k then return true end end
+	for _, n in ipairs(STARTERS) do if r.W.Key(n) == k then return true end end
+	return false
+end
+local function qsTo(w, r, from, since, starter)
+	local n = 0
+	for i = (since or 0) + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == from and e.prefix == "WUBER" and e.chatType == "WHISPER" and e.result == 0 and (e.text:find("^Q~") or e.text == "Q")
+			and type(e.target) == "string" and isStarter(r, e.target:match("^([^%-]+)") or e.target) == starter then
+			n = n + 1
+		end
+	end
+	return n
+end
+local OWN = "Ada Quiet" -- online, not running Wuber: she never answers and never bounces (her answer is lost, as in T1)
+local function ownWorld()
+	local w = T.newWorld({ seed = SEED, realm = H.FOUNDER_REALM })
+	w:addBot(OWN)
+	local r = T.rider(w, TESTCHAR)
+	starters(r)
+	w:splitChannel(r, "fresh")
+	r.W.db.seenDrivers[r.W.Key(OWN)] = { name = OWN, addr = OWN, at = r.env.time() - 60, place = "Ratchet" }
+	T.settle(w)
+	w:advance(30)
+	return w, r
+end
+
+test("rest 2.6.5 T1: a rider who lists nobody and asked her own driver in the last 12 s asks no starter name or founder in that round; the next round does", function()
+	local w, r = ownWorld()
+	r.W.Mod("Net.Base").fb.qAt[r.W.Key(OWN)] = r.env.time() - 5 -- (her own driver asked 5 s ago, as the opening turn does; her answer is lost)
+	local mark = #w.addonLog
+	r.W.UI.Show("home")
+	w:advance(5)
+	eq(qsTo(w, r, TESTCHAR, mark, true), 0, "no starter name or founder while her own question is fresh (was: all of them in the same round)")
+	w:advance(70)
+	ok(qsTo(w, r, TESTCHAR, mark, true) >= 1, "with her driver silent, the next round asks the starter names")
+	T.clean(w)
+end)
+
+test("rest 2.6.5 T2: the cold round's starter names not sent yet when a driver answers stay unasked", function()
+	local w, r = coldWorld()
+	local mark = #w.addonLog
+	r.W.UI.Show("home")
+	w:advance(2)
+	w:addBot("Bea Early", { spot = "Ratchet" })
+	w:inject("Bea Early", "D~1~Ratchet~1413~500~500~6000~~open~1~0~~2.6.5~~~~Stormrage", "WHISPER", r)
+	w:advance(20)
+	ok(r.W.drivers[r.W.Key("Bea Early")], "the driver who answered is listed")
+	local n = qsTo(w, r, TESTCHAR, mark, true)
+	ok(n <= 4, "the rest of the cold round was not sent (" .. n .. " starter questions; was 12 or more)")
+	T.clean(w)
+end)
+
+test("rest 2.6.5 T1: once she lists a driver, a round asks at most 2 starter names, the founders among them", function()
+	local w, r = coldWorld()
+	w:addBot("Bea Early", { spot = "Ratchet" })
+	w:inject("Bea Early", "D~1~Ratchet~1413~500~500~6000~~open~1~0~~2.6.5~~~~Stormrage", "WHISPER", r)
+	w:advance(2)
+	ok(r.W.drivers[r.W.Key("Bea Early")], "she lists a driver")
+	local mark = #w.addonLog
+	r.W.WhisperRound("full")
+	w:advance(15)
+	local n = qsTo(w, r, TESTCHAR, mark, true)
+	ok(n <= 2, "at most 2 starter names or founders in the round (" .. n .. "; was the 4 founders and 2 starter names)")
 	T.clean(w)
 end)
 

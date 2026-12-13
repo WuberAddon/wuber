@@ -3,7 +3,7 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST,
---   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,SEED_SILENT,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX}
+--   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,OWN_WAIT,SEED_SILENT,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX}
 -- Internals: capLeft, directoryGone, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper,
 --   held / newsFor (the names a peer holds already, from our Ks to her and hers to us: a K with nothing else is not sent; sets
 --   Net.Transport.namesLeft)
@@ -59,6 +59,7 @@ NETK.BOUNCE_KEEP = 14400   -- a row of bounces (fb.bounced) is forgotten this lo
 NETK.KNOWN_MAX = 40        -- known drivers (confirmed) asked at most
 NETK.SEEDS_KNOWN = 8       -- starter-list seeds kept at most in KnownDrivers
 NETK.SEEDS_PER_ROUND = 2   -- starter-list seeds asked at most in one whisper round
+NETK.OWN_WAIT = 12         -- (pre-mortem T1) a question to a driver of our own this fresh: starter names wait (the fail-over time)
 NETK.PEERS_MAX = 30        -- contacts kept (W.db.peers)
 NETK.GOSSIP_NAMES = 8      -- names in a K
 NETK.GOSSIP_FRESH = 1800   -- only drivers heard directly in the last 30 min are passed on
@@ -198,6 +199,11 @@ end
 
 local function isPureSeed(e)
 	return e.seed and not e.founder and not e.fav and not e.club and not e.seen and not e.trip and not e.helper
+end
+
+-- a starter name or a founder this client knows only as such (never heard from, never saved by the player)
+local function isStarterName(e)
+	return (e.seed or e.founder) and not e.fav and not e.club and not e.seen and not e.trip and not e.helper
 end
 
 -- 2.6.5 (the pre-mortem's cold start): the starter names of every ruleset, for a client whose ruleset is unknown
@@ -722,6 +728,26 @@ function W.WhisperRound(scope, force, opening)
 	for _, e in ipairs(W.Contacts()) do
 		if not known[e.key] and not W.IsHidden(e.key) then consider(e) end
 	end
+	-- (pre-mortem T1) while she lists nobody, a driver of her own (saved, a favourite, her club, a past trip) asked in the last
+	-- NETK.OWN_WAIT s (and not bounced) means the starter names and founders wait for the next round: one lost answer does not
+	-- bring a crowd of questions, and a round with no fresh question of her own asks them all as before (spec A10)
+	local listsNobody = next(W.drivers) == nil
+	if listsNobody then
+		local function own(e) return (e.fav or e.seen or e.club or e.trip) and not isStarterName(e) end
+		local waits = false
+		for _, e in ipairs(knownDrivers) do
+			if waits then break end
+			local q = fb.qAt[e.key]
+			waits = own(e) and q ~= nil and t - q < NETK.OWN_WAIT and not BaseMod.away(e.key, t)
+		end
+		if waits then
+			local kept = {}
+			for _, e in ipairs(list) do
+				if not isStarterName(e) then kept[#kept + 1] = e end
+			end
+			list = kept
+		end
+	end
 	local function tier(e)
 		if e.fav then return 1 end
 		if e.club then return 2 end
@@ -764,10 +790,12 @@ function W.WhisperRound(scope, force, opening)
 	local picked, seedsPicked = {}, 0
 	-- 2.6.5 (the pre-mortem's cold start): while we list no driver at all, every starter name we keep (the round's own cap and
 	-- NETK.Q_CAP still hold): a starter name that bounces or stays silent gives its place to the next one for the next round
-	local seedsMax = next(W.drivers) == nil and NETK.SEEDS_KNOWN or NETK.SEEDS_PER_ROUND
+	local seedsMax = listsNobody and NETK.SEEDS_KNOWN or NETK.SEEDS_PER_ROUND
+	-- (pre-mortem T1) once she lists anybody, the founders count among the starter names of the round (they head the list)
+	local listsAnybody = not listsNobody
 	for _, e in ipairs(list) do
 		if #picked >= maxQ then break end
-		if isPureSeed(e) then
+		if isPureSeed(e) or (listsAnybody and isStarterName(e)) then
 			if seedsPicked < seedsMax then
 				seedsPicked = seedsPicked + 1
 				picked[#picked + 1] = e
@@ -776,8 +804,12 @@ function W.WhisperRound(scope, force, opening)
 			picked[#picked + 1] = e
 		end
 	end
+	-- (pre-mortem T2) the cold round's starter names and founders are only for finding a first driver: one not sent yet when
+	-- a driver is listed stays unasked (and keeps its place among the kept names), so the first minute stays within its count
+	local coldPlan = listsNobody
 	for i = 1, #picked do
 		local e = picked[i]
+		local q0 = fb.qAt[e.key]
 		fb.qAt[e.key] = t
 		fb.qSent[#fb.qSent + 1] = t
 		if helperState.valid and e.helper then
@@ -795,6 +827,10 @@ function W.WhisperRound(scope, force, opening)
 			local h = fb.chanHeard[e.key]
 			if h and now() - h < NETK.CHANNEL_FRESH and W.drivers[e.key] then return end
 			if BaseMod.away(e.key, now()) then return end
+			if coldPlan and i > 1 and next(W.drivers) ~= nil and isStarterName(e) then
+				if fb.qAt[e.key] == t then fb.qAt[e.key] = q0 end
+				return
+			end
 			fb.qAddr[e.key] = e.addr
 			local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
 			local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)

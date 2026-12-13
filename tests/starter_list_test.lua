@@ -236,6 +236,8 @@ test("starter list: WhisperRound core skips pure seeds, full whispers every kept
 		end
 	end
 
+	-- (2.6.5, pre-mortem T1: a question to her own driver this fresh makes the starter names wait NETK.OWN_WAIT s)
+	w:advance(r.W.Mod("Net.Base").NETK.OWN_WAIT + 1)
 	local nFull = r.W.WhisperRound("full", true)
 	eq(nFull, 8, "full round, listing nobody yet (2.6.5): every kept pure seed (NETK.SEEDS_KNOWN, 8)")
 	local pureAsked = 0
