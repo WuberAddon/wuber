@@ -17,7 +17,7 @@ local function play(Mod, n, minutes, seed)
 	local d = {}
 	for i = 1, n do
 		d[i] = { openAt = math.random() * 600, open = false, pending = false, deferUntil = 0, nextStill = math.huge,
-			changeAt = nil, lastSent = nil }
+			changeAt = nil, lastSent = nil, tries = 0 }
 	end
 	local heard = {}      -- send times (whole seconds), oldest first
 	local heardBy = {}    -- driver -> last time heard (for "drivers heard")
@@ -41,16 +41,16 @@ local function play(Mod, n, minutes, seed)
 			if x.open then
 				if not x.pending and math.random() < CHANGE_P then x.pending, x.changeAt = true, t end
 				if t >= x.deferUntil and (x.pending or t >= x.nextStill) then
-					local wait = Mod.decide(rate, x.pending, math.random(), known, math.random())
+					local wait = Mod.decide(rate, x.pending, math.random(), known, math.random(), x.tries)
 					if wait == 0 then
 						inFlight[#inFlight + 1] = i
 						perMin[math.floor(t / 60)] = (perMin[math.floor(t / 60)] or 0) + 1
 						if x.pending and x.changeAt then delays[#delays + 1] = t - x.changeAt end
 						if x.lastSent and t - x.lastSent > K.TTL then drops = drops + 1 end
-						x.pending, x.changeAt, x.lastSent = false, nil, t
+						x.pending, x.changeAt, x.lastSent, x.tries = false, nil, t, 0
 						x.nextStill = t + K.EVERY * (1 + (math.random() * 2 - 1) * K.JITTER)
 					else
-						x.deferUntil = t + wait
+						x.deferUntil, x.tries = t + wait, x.tries + 1
 					end
 				end
 			end
@@ -98,10 +98,12 @@ test("channel scale 265: B7 the rule: below 20 a minute a small world goes at on
 		eq(Mod.decide(5, false, r, 10, 0.5), 0, "'still here' on a quiet channel goes")
 		eq(Mod.decide(12, false, r, 20, 0.5), 0, "12 a minute, 20 drivers: goes")
 	end
-	local wait = Mod.decide(20, true, 0, 1, 0.5)
+	local wait = Mod.decide(20, true, 0, 1, 0.5, 0)
 	ok(wait >= 2 and wait <= 15, "a change from 20 a minute waits 2-15 s (" .. wait .. ")")
-	wait = Mod.decide(25, false, 0, 1, 0.5)
+	wait = Mod.decide(25, false, 0, 1, 0.5, 0)
 	ok(wait >= 30 and wait <= 60, "'still here' from 20 a minute waits 30-60 s (" .. wait .. ")")
+	eq(Mod.decide(25, true, 0, 1, 0.5, 1), 2 * Mod.decide(25, true, 0, 1, 0.5, 0), "a second wait in a row doubles")
+	eq(Mod.decide(25, false, 0, 1, 0.5, 10), Mod.K.WAIT_MAX, "never past the longest wait")
 	T.clean(w)
 end)
 
@@ -221,6 +223,7 @@ test("channel scale 265: B12 no channel walk: field 27 empty; a whispered D with
 	for i = 17, 25 do f[i] = "" end
 	f[26], f[27] = "", "3"
 	d.W.SendTo(TESTCHAR, "D", unpack(f, 1, 27))
+	f[5] = 50001 -- (a newer row: not the same D again)
 	d.W.SendTo(TESTCHAR, "D", unpack(f, 1, 27))
 	w:advance(5)
 	local texts = {}

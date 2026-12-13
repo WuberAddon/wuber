@@ -45,6 +45,37 @@ end
 
 local function hears(r, d) return r.W.drivers[r.W.Key(d.player.name)] ~= nil end
 
+-- Why a rider's row of a driver went (for the failure text): the row as last seen and the rider's channel state.
+local lastRow = {}
+local function seeRows(r, drivers)
+	for _, d in ipairs(drivers) do
+		local x = r.W.drivers[r.W.Key(d.player.name)]
+		if x then
+			lastRow[r.player.name .. d.player.name] = ("heard=%s chanAt=%s place=%s via=%s told=%s whisperAt=%s t=%s"):format(
+				tostring(x.heard), tostring(x.chanAt), tostring(x.chanPlace), tostring(x.via), tostring(x.told),
+				tostring(x.whisperAt), tostring(r.W.Mod("Net.Base").now()))
+		end
+	end
+end
+local function why(r, d, w)
+	local lastD, lastX, xs = "-", "-", {}
+	if w then
+		for _, e in ipairs(w.addonLog) do
+			if e.from == d.player.name then
+				local k = (e.text or ""):sub(1, 1)
+				if k == "D" and e.chatType == "CHANNEL" then lastD = e.at .. "/" .. tostring(e.channel) .. "/" .. tostring(e.result) end
+				if k == "X" then xs[#xs + 1] = e.at .. "/" .. e.chatType end
+			end
+		end
+		lastX = table.concat(xs, ",", math.max(1, #xs - 3))
+	end
+	local B = d.W.Mod("Net.Beacons")
+	return "[" .. tostring(lastRow[r.player.name .. d.player.name]) .. " rider on " .. tostring(r.W.CHANNEL)
+		.. (r.W.OnNetwork() and "" or " (out)") .. "; driver on " .. tostring(d.W.CHANNEL)
+		.. (d.W.OnNetwork() and "" or " (out)") .. " open=" .. tostring(B.beaconFor and B.beaconFor(nil) ~= nil)
+		.. " lastChanD=" .. lastD .. " X=" .. lastX .. " " .. tostring(d.W.ChannelStatusLine and d.W.ChannelStatusLine()) .. "]"
+end
+
 local function knows(r, list)
 	local seen = {}
 	for _, d in ipairs(list) do
@@ -198,8 +229,9 @@ test("channel slots 265: B10 half the drivers move to the next name 2 minutes be
 		local function look()
 			for _, r in ipairs(riders) do
 				for _, d in ipairs(drivers) do
-					if not hears(r, d) then lost[#lost + 1] = r.player.name .. "-" .. d.player.name .. "@" .. w.time end
+					if not hears(r, d) then lost[#lost + 1] = r.player.name .. "-" .. d.player.name .. "@" .. w.time .. why(r, d, w) end
 				end
+				seeRows(r, drivers)
 			end
 		end
 		for _ = 1, 24 do w:advance(5) look() end
@@ -220,6 +252,7 @@ test("channel slots 265: B11 one driver with a false refusal moves alone; two mo
 		T.settle(w, 30)
 		ok(onName2(w, drivers) ~= nil, "seed " .. seed .. ": every driver on name 2")
 		local n2, n3 = chan(drivers[1]).Name(2), chan(drivers[1]).Name(3)
+		local kills = chan(drivers[3]).status().kills24 -- (WuberNet's death on arrival is #822's to count or not)
 		w:disableChannel(n2, function(c) return c == drivers[1] end) -- (only she is refused)
 		ok(until_(w, DIES, function() return drivers[1].W.CHANNEL == n3 and drivers[1].W.OnNetwork() end) ~= nil,
 			"seed " .. seed .. ": the false walker moved")
@@ -234,7 +267,7 @@ test("channel slots 265: B11 one driver with a false refusal moves alone; two mo
 			return drivers[3].W.CHANNEL == n3 and drivers[4].W.CHANNEL == n3 and drivers[3].W.OnNetwork() and drivers[4].W.OnNetwork()
 		end)
 		ok(took ~= nil and took <= 10, "seed " .. seed .. ": every driver over within 10 s (" .. tostring(took) .. ")")
-		eq(chan(drivers[3]).status().kills24, 0, "seed " .. seed .. ": following is no strike")
+		eq(chan(drivers[3]).status().kills24, kills, "seed " .. seed .. ": following is no strike")
 		T.clean(w)
 	end
 end)
@@ -258,7 +291,8 @@ test("channel slots 265: B13 a rider with a stale saved name is on the drivers' 
 		local want = chan(r).Name(k)
 		ok(until_(w, DIES + 200, function() return r.W.CHANNEL == want and r.W.OnNetwork() end) ~= nil,
 			"the rider followed to " .. want)
-		ok(until_(w, 60, function() return hears(r, drivers[1]) and hears(r, drivers[2]) end) ~= nil, "both drivers listed")
+		local got = until_(w, 60, function() seeRows(r, drivers) return hears(r, drivers[1]) and hears(r, drivers[2]) end)
+		ok(got ~= nil, "both drivers listed on " .. want .. " " .. why(r, drivers[1], w) .. why(r, drivers[2], w))
 	end
 	local s = chan(r).state()
 	local dead = 0

@@ -9,8 +9,9 @@
 --     K.STILL_WAIT..2 x K.STILL_WAIT s and a change K.DEFER_MIN..K.DEFER_MAX s, then is looked at again; only the newest
 --     D ever goes (the beacon's own wait). Below K.T a D goes with the chance (K.T - rate) x K.SHARE / drivers heard (1
 --     while that is 1 or more, so a small world is never held): every driver hears the same count at the same moment, and
---     without it hundreds of waiting drivers would all go in the second the count dips under K.T. Nothing about it goes
---     on the wire.
+--     without it hundreds of waiting drivers would all go in the second the count dips under K.T. Each wait in a row
+--     doubles, up to K.WAIT_MAX (the drivers that wait are not heard, so their number is not known: the doubling keeps
+--     the ones looking again in any second few). Nothing about it goes on the wire.
 --   * B4: while her LIVE is WuberNet none of this applies: she speaks there as 2.6.4 did (a D every NETK.BEACON_EVERY s,
 --     a channel question answered the old way), because old clients drop a driver 150 s after her last D.
 --   * B12: her D carries the place of her LIVE name in the walk (field 27, a number; empty when she is on no channel or
@@ -40,6 +41,7 @@ local K = {
 	RATE_WINDOW = 60,    -- s of LIVE traffic counted
 	DRIVERS_WINDOW = 1800, -- s a driver heard on our channels counts
 	SHARE = 3,           -- below K.T: the go chance is (K.T - rate) x SHARE / drivers heard
+	WAIT_MAX = 900,      -- s: each wait in a row doubles up to this
 	TTL = 660,           -- s a row last heard on a channel lives (name 2 on)
 }
 Mod.K = K
@@ -49,19 +51,20 @@ local BeaconsMod = W.Mod("Net.Beacons")
 local SlotsMod = W.Mod("Net.ChannelSlots")
 local now = BaseMod.now
 
-local S = { heard = {}, drivers = {}, probe = false, held = 0 }
+local S = { heard = {}, drivers = {}, probe = false, held = 0, tries = 0 }
 
 ---------------------------------------------------------------------------
 -- The pure rule (the scale test plays thousands of drivers with it)
 ---------------------------------------------------------------------------
 
 -- Whether a D goes now: 0 = now, else the seconds to wait (then it is looked at again). rate: LIVE messages in the last
--- minute; changed: a change (or the first D after opening); r, r2: random numbers in [0, 1); n: drivers heard (herself too).
-function Mod.decide(rate, changed, r, n, r2)
+-- minute; changed: a change (or the first D after opening); r, r2: random numbers in [0, 1); n: drivers heard (herself too);
+-- tries: waits in a row before this look.
+function Mod.decide(rate, changed, r, n, r2, tries)
 	rate, r, r2 = tonumber(rate) or 0, r or math.random(), r2 or math.random()
 	if rate < K.T and r < (K.T - rate) * K.SHARE / math.max(1, tonumber(n) or 1) then return 0 end
-	if changed then return K.DEFER_MIN + r2 * (K.DEFER_MAX - K.DEFER_MIN) end
-	return K.STILL_WAIT * (1 + r2)
+	local wait = changed and (K.DEFER_MIN + r2 * (K.DEFER_MAX - K.DEFER_MIN)) or (K.STILL_WAIT * (1 + r2))
+	return math.min(wait * 2 ^ math.min(tonumber(tries) or 0, 10), K.WAIT_MAX)
 end
 
 ---------------------------------------------------------------------------
@@ -127,10 +130,12 @@ BeaconsMod.scaleHold = function(changed, first)
 		S.probe = false
 		return 0
 	end
-	local wait = Mod.decide(Mod.rate(), changed or first, math.random(), Mod.drivers(), math.random())
+	local wait = Mod.decide(Mod.rate(), changed or first, math.random(), Mod.drivers(), math.random(), S.tries)
 	if wait > 0 then
-		S.held = S.held + 1
+		S.held, S.tries = S.held + 1, S.tries + 1
 		W.net.chanScaleHeld = (W.net.chanScaleHeld or 0) + 1
+	else
+		S.tries = 0
 	end
 	return wait
 end
@@ -171,5 +176,5 @@ function Mod.status()
 end
 
 function Mod.reset()
-	S.heard, S.drivers, S.probe, S.held = {}, {}, false, 0
+	S.heard, S.drivers, S.probe, S.held, S.tries = {}, {}, false, 0, 0
 end

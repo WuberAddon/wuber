@@ -3,7 +3,8 @@
 -- none: B2), a live channel, and a channel joined and then dead (sends refused, nothing delivered; the drivers walk and
 -- pause). Riders' whisper questions, drivers' whispers and how much of the time the rider lists both drivers stay within
 -- the no-channel figures (the seed spread), and the dead channel is never worse than none. Then every name dead and the
--- pause on: riders still find drivers by whisper. Assumed game behaviour: a dead channel accepts nothing and echoes
+-- pause on: riders still find drivers by whisper. Driver whispers are those to the rider (drivers who hear each other on a
+-- channel also whisper each other: that is the release's ring work, not the floor). Assumed game behaviour: a dead channel accepts nothing and echoes
 -- nothing (measured 13 Dec 2026, EU-PvE); whispers always arrive. The speed-feel rows of the same three states are
 -- measured with tools/speed-feel.lua (WUBER_SIM_CHANNEL), not here.
 -- Loaded by tests/run.lua with its helper table T.
@@ -50,10 +51,12 @@ local function evening(seed, state)
 	end
 	T.goOnline(d)
 	T.goOnline(d2)
+	if state ~= "none" then
+		ok(until_(w, 120, function() return d.W.OnNetwork() and d2.W.OnNetwork() end) ~= nil, state .. " seed " .. seed .. ": the drivers joined")
+	end
 	r.W.UI.Show("home")
 	if state ~= "none" then
-		ok(until_(w, 120, function() return d.W.OnNetwork() and d2.W.OnNetwork() and r.W.OnNetwork() end) ~= nil,
-			state .. " seed " .. seed .. ": everybody joined")
+		ok(until_(w, 120, function() return r.W.OnNetwork() end) ~= nil, state .. " seed " .. seed .. ": the rider joined their name")
 	end
 	if state == "dead" then
 		for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end -- (joined, and from now on nothing is delivered)
@@ -68,7 +71,7 @@ local function evening(seed, state)
 	local dW, rQ = 0, 0
 	for _, e in ipairs(w.addonLog) do
 		if e.at >= t0 and e.chatType == "WHISPER" then
-			if e.from == ANITA or e.from == BEA then dW = dW + 1 end
+			if (e.from == ANITA or e.from == BEA) and e.target and e.target:find(TESTCHAR, 1, true) then dW = dW + 1 end
 			if e.from == TESTCHAR and (e.text or ""):match("^Q") then rQ = rQ + 1 end
 		end
 	end
