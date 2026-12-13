@@ -1488,7 +1488,8 @@ function Mod.turnTable(key, fields, b, t)
 	end
 	if #out == 0 then return nil end
 	return out, others, function()
-		S.gap[key], S.deck = t, deck or S.deck		dropSub(key) -- (a subscription she held from an older question of hers is over: tables replace it)
+		S.gap[key], S.deck = t, deck or S.deck
+		dropSub(key) -- (a subscription she held from an older question of hers is over: tables replace it)
 		S.stats.tables = S.stats.tables + 1
 		S.stats.f = S.stats.f + #out
 		if packed then S.stats.z = S.stats.z + #out end

@@ -19,6 +19,9 @@
 --   * spec A4: no second D to one asker within 15 s; spec A6: whispers shuffled on the ask-in-turn path change nothing.
 --   * spec v2: A2 the opening's per-client order, A4 the table's draw, B12 the place in a table header, B6/A5 a table's
 --     "closed" turns a channel-only row into a told row; a closing driver whispers only drivers whose own D reached her.
+--   * spec v3: B6/A5 a channel only adds (a row she whispered in the last 150 s keeps its standing); A4 the question's one name
+--     is a driver held by whisper only (unit, and 29 channel drivers with one on none); A1 "none itself": with no channel the
+--     rider lists two known drivers at least 9 tenths of the time after the first minute.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -1535,6 +1538,95 @@ test("spec A4 v3: a table question's one name is a driver the rider holds by whi
 	eq(named, 20, "every question to a channel driver names the driver she lacks")
 	r.W.drivers[lone] = nil
 	ok(inner(keys[1], t) ~= nil, "with nobody by whisper only, a channel driver as today")
+	T.clean(w)
+end)
+
+test("spec A4 v3: 29 drivers on a live channel and one who is on none: every channel driver holds her first-hand within 15 minutes of riders' questions", function()
+	-- three real channel drivers who also hold 26 more channel drivers (so each table carries a random 11 of 28), one real driver
+	-- on no channel whom only the rider has heard (by whisper), and a rider with her window open for 15 minutes. With the random
+	-- hint about 1 question in 18 names her; v3's hint names her at once.
+	local w = T.newWorld({ seed = 71 })
+	local chans = {}
+	for i = 1, 3 do chans[i] = tDriver(w, dname(i), { netOnly = true }) end
+	local lone = tDriver(w, "Lone Nochan", { netOnly = true })
+	w:splitChannel(lone, "none")
+	for i = 1, 26 do w:addBot("Fk" .. alpha(i) .. " Drv", { spot = SPOT }) end -- (real players: a whisper to one does not bounce)
+	T.settle(w)
+	for _, c in ipairs(chans) do T.goOnline(c) end
+	T.goOnline(lone)
+	w:advance(30)
+	local names = { dname(1), dname(2), dname(3), "Lone Nochan" }
+	local r = tRider(w, names)
+	T.settle(w)
+	local kl = r.W.Key("Lone Nochan")
+	-- (the rider sends no names of her own: only a question's one name may introduce the lone driver)
+	r.W.Mod("Net.Base").NETK.GOSSIP_CAP = 0
+	-- each second: the channel keeps every channel driver fresh (heard on it now), in the drivers and in the rider; the rider's
+	-- 26 extra rows are of an older version, so she asks only the four real drivers in turn
+	local function channelSecond()
+		for _, c in ipairs(chans) do channelRows(c, 26, now(c), "Fk") end
+		local t = now(r)
+		for _, key in ipairs(channelRows(r, 26, t, "Fk")) do r.W.drivers[key].ver = "2.6.4" end
+		for i = 1, 3 do
+			local d = listed(r, dname(i))
+			if d and not d.told then d.chanAt, d.via = t, "CHANNEL" end
+		end
+	end
+	channelSecond()
+	r.W.UI.Toggle(true)
+	local t0, heldAt = now(r), {}
+	for _ = 1, 900 do
+		w:advance(1)
+		channelSecond()
+		for i, c in ipairs(chans) do
+			local d = c.W.drivers[c.W.Key("Lone Nochan")]
+			if not heldAt[i] and d and not d.told then heldAt[i] = now(r) - t0 end
+		end
+		if heldAt[1] and heldAt[2] and heldAt[3] then break end
+	end
+	local tables, hinted = 0, 0
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do
+		if q.ask == "l" and q.to ~= "Lone Nochan" then
+			tables = tables + 1
+			if q.fields[9] == "Lone Nochan" then hinted = hinted + 1 end
+		end
+	end
+	local rd = listed(r, "Lone Nochan")
+	ok(rd and not rd.told and not rd.chanAt, "the rider holds her by whisper only")
+	eq(kl, chans[1].W.Key("Lone Nochan"), "one key for her")
+	for i = 1, 3 do
+		ok(heldAt[i] ~= nil, "channel driver " .. i .. " holds her first-hand within 15 minutes (" .. tostring(heldAt[i]) .. " s; questions "
+			.. tables .. ", naming her " .. hinted .. ")")
+	end
+	T.clean(w)
+end)
+
+test("spec A1 v3 (none itself): no channel anywhere, two open drivers she knows and her window open: the rider lists both at least 9 tenths of the time after the first minute", function()
+	-- (REPORT of the 5144 run: 50% on a branch without ask in turn; this is the whisper side alone, on the ask-in-turn path)
+	local w = T.newWorld({ seed = 72 })
+	local a = tDriver(w, dname(1), { netOnly = true })
+	local b = tDriver(w, dname(2), { netOnly = true })
+	w:splitChannel(a, "none-a")
+	w:splitChannel(b, "none-b")
+	T.settle(w)
+	T.goOnline(a) T.goOnline(b)
+	w:advance(30)
+	local r = tRider(w, { dname(1), dname(2) })
+	T.settle(w)
+	r.W.UI.Toggle(true)
+	w:advance(60)
+	local samples, got = 0, { 0, 0 }
+	for _ = 1, 228 do -- (19 minutes, a look every 5 s)
+		w:advance(5)
+		samples = samples + 1
+		for i = 1, 2 do
+			local d = listed(r, dname(i))
+			if d and not d.told and d.state == "open" then got[i] = got[i] + 1 end
+		end
+	end
+	for i = 1, 2 do
+		ok(got[i] >= 0.9 * samples, "driver " .. i .. " listed " .. got[i] .. " of " .. samples .. " looks")
+	end
 	T.clean(w)
 end)
 
