@@ -7,7 +7,8 @@
 --   NETK.{CANT_SEND_PROBE,MAX_LOW,FLY_QUEUED,SAME_QUIET}, W.SendRoute / Mod.sendRoute (the guild and group route's Q or K),
 --   Mod.dropped(kind) (one message given up, counted in W.net.dropped and by kind in W.net.droppedBy), Mod.answersWaiting()
 --   (Net.Beacons: the waiting whispers that are not a K), Mod.flyRoom() and
---   Mod.queuedFor(kind, key) (Net.Flights: is there room for a flight price, is one still waiting for this player)
+--   Mod.queuedFor(kind, key) (Net.Flights: is there room for a flight price, is one still waiting for this player),
+--   Mod.namesLeft(key, text) (set by Net.Discovery: called when a whispered K has left for that player)
 -- Internals: COALESCE, ROUTE, transmitRoute, enqueue, hideInvitePopup, money, whisperKind, ASK / ask (the "can this player be whispered?"
 --   check before a hidden whisper; Mod.ASK holds its numbers, Mod.ask its state; counters W.net.notSent, W.net.askSilent),
 --   evict, order, SAME / lastOut (the same words to the same player are not sent twice in a row: W.net.merged, W.net.mergedBy),
@@ -69,6 +70,8 @@ local function noteOut(item)
 	if not fam then return end
 	local key = W.Key(item.target)
 	if not key then return end
+	-- (Net.Discovery keeps the names a peer has had from us: counted when the K leaves, never when it is only queued)
+	if item.kind == "K" and Mod.namesLeft then W.Safe("names told", Mod.namesLeft, key, item.text) end
 	local t = now()
 	if lastOutN > 300 then
 		lastOutN = 0
