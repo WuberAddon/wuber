@@ -1236,7 +1236,7 @@ test("channel limit: the rider says so once and shows network unavailable", func
 		r.W.net.cantSend = true -- (2.6.5: off the channel alone can still whisper; the line is for a client that can't either)
 		r.W.UI.Show("home")
 		w:advance(1)
-		ok(#r:findText("[Nn]etwork") > 0, "network unavailable shown (" .. list(r:visibleTexts()) .. ")")
+		ok(#r:findText("can't send messages") > 0, "cannot send shown (" .. list(r:visibleTexts()) .. ")")
 	end
 	clean(w)
 end)
