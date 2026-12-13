@@ -5,7 +5,8 @@
 -- walked all the defaults and checked the crew again; the count of riders heard asking asked twice for every rider.
 --   1. With the Drive tab open and 300 riders heard asking, a second of her own code stays under the budget, the riders
 --      add little to it, and her settings are made sane about 200 times a second, not at every question about them
---      (before: 3,430,000 instructions a second, 690,000 of them for the riders; now 2,450,000 and 320,000).
+--      (before: 2,690,000 instructions a second, 470,000 of them for the riders, her settings made sane 1,120 times a
+--      second; now 2,450,000, 320,000 and 200).
 --   2. The short cuts give the answers the long way gave: the settings inside a pass (DR.CharOnce) are the same table,
 --      a value written inside is read back, an unsound value is made sound again right after the pass; the count of
 --      riders asking is the same with and without the pass; a text's width is the sum of its letters' widths, the
@@ -51,7 +52,7 @@ local function measure(w, d, seconds)
 	return m:figures()
 end
 
-test("drive cost: the open Drive tab costs a driver under 3,000,000 instructions a second, 300 riders heard asking add under 500,000, and her settings are made sane under 300 times a second", function()
+test("drive cost: the open Drive tab costs a driver under 3,000,000 instructions a second, 300 riders heard asking add under 400,000, and her settings are made sane under 300 times a second", function()
 	local w, d, who = openDriver()
 	local W = d.W
 	W.UI.Toggle(true)
@@ -79,7 +80,7 @@ test("drive cost: the open Drive tab costs a driver under 3,000,000 instructions
 		quiet.instrPerSec, busy.instrPerSec, rows, extra, busy.perSec.peak, asksPerSec))
 	eq(rows, ASKERS, "every asker is on her list of riders heard")
 	ok(busy.instrPerSec < 3000000, string.format("a second of the open Drive tab costs %.0f instructions (budget 3,000,000)", busy.instrPerSec))
-	ok(extra < 500000, string.format("300 riders heard asking add %.0f instructions a second (budget 500,000)", extra))
+	ok(extra < 400000, string.format("300 riders heard asking add %.0f instructions a second (budget 400,000)", extra))
 	ok(asksPerSec < 300, string.format("her settings are made sane %.0f times a second (budget 300: half as much again as today's 203)", asksPerSec))
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
