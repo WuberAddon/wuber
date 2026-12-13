@@ -397,10 +397,12 @@ local function transmit(item)
 		return false
 	end
 	if type(res) == "number" and THROTTLED[res] then
-		-- (Net.Channels) a throttled channel message is dropped at once and the channel slows down: retrying it at the head
-		-- of the queue held every whisper behind it (the hybrid study: answers in 23 s instead of 5 s)
-		if item.chan == "CHANNEL" and W.CHANNEL_CYCLE_ON and ChanMod.throttled then
-			ChanMod.throttled()
+		-- 2.6.5: a channel message the game throttles is dropped at once (the next beacon says it again) and Net.Channels
+		-- slows the channel down: retried at the head of the queue it held every whisper behind it (answers in 23 s, not 5 s)
+		if item.chan == "CHANNEL" then
+			W.net.chanThrottled = (W.net.chanThrottled or 0) + 1
+			item.done = nil -- (not sent: nothing to count as sent)
+			if W.CHANNEL_CYCLE_ON and ChanMod.throttled then ChanMod.throttled() end
 			dropped(item.kind)
 			return true
 		end
