@@ -173,7 +173,7 @@ test("rest 2.6.5 T2: a new rider whose first 8 starter names are offline still f
 	T.clean(w)
 end)
 
-test("rest 2.6.5 T2: two new riders keep the list's first eight (newest seen first), each in her own order", function()
+test("rest 2.6.5 T2: two new riders keep the list's first five (newest seen first), each in her own order, and three of her own further down", function()
 	local w = T.newWorld({ seed = SEED, realm = H.FOUNDER_REALM })
 	local a = T.rider(w, TESTCHAR)
 	local b = T.rider(w, "Ana Smith")
@@ -189,14 +189,58 @@ test("rest 2.6.5 T2: two new riders keep the list's first eight (newest seen fir
 	local sa, sb = seeds(a), seeds(b) -- (before any round: a name asked and not answered goes to the back)
 	eq(#sa, 8, "eight starter names kept")
 	eq(#sb, 8, "eight for the other rider too")
-	local head = {}
-	for i = 1, 8 do head[a.W.Key(STARTERS[i])] = true end
-	for i = 1, 8 do
-		ok(head[sa[i]], "the list's first 8 (the likeliest to drive): " .. tostring(sa[i]))
-		ok(head[sb[i]], "the same 8 for the other rider: " .. tostring(sb[i]))
+	local head, late = {}, {}
+	for i = 1, 5 do head[a.W.Key(STARTERS[i])] = true end
+	for i = 9, #STARTERS do late[a.W.Key(STARTERS[i])] = true end
+	for i = 1, 5 do
+		ok(head[sa[i]], "the list's first 5 (the likeliest to drive) asked first: " .. tostring(sa[i]))
+		ok(head[sb[i]], "the same 5 first for the other rider: " .. tostring(sb[i]))
 	end
-	ok(table.concat(sa, ",") ~= table.concat(sb, ","), "each in her own order (not the same first question)")
+	for i = 6, 8 do
+		ok(late[sa[i]], "then a name past the list's first 8: " .. tostring(sa[i]))
+		ok(late[sb[i]], "for the other rider too: " .. tostring(sb[i]))
+	end
+	ok(table.concat(sa, ",", 1, 5) ~= table.concat(sb, ",", 1, 5), "each in her own order (not the same first question)")
+	ok(table.concat(sa, ",", 6, 8) ~= table.concat(sb, ",", 6, 8), "each her own names further down (spread over the list)")
 	T.clean(w)
+end)
+
+-- The red team's T2 scene (13 Dec): a rider who knows no driver, no channel, the founders and the first 8 starter names
+-- offline, the open drivers the 12th, 19th and 27th starter names. Walking the list from its head, 8 a round, every rider
+-- reached them only after one or two 60-s rounds (64-125 s); with three names of her own further down in her first round,
+-- most riders list one within seconds. (Which riders do depends on where their names put them: the bar is most of them.)
+local T2_SEEDS = { STARTERS[12], STARTERS[19], STARTERS[27] }
+test("rest 2.6.5 T2: with the first 8 starter names offline, most new riders list an open driver within 10 s", function()
+	local fast, slow = 0, {}
+	for _, rider in ipairs({ TESTCHAR, "Ana Smith", "Zeno Gorse", "Holt Ashby", "Nora Frost", "Faro Ashby" }) do
+		local w = T.newWorld({ seed = SEED, realm = H.FOUNDER_REALM })
+		local ds = {}
+		for i, n in ipairs(T2_SEEDS) do
+			ds[i] = T.driver(w, n)
+			w:splitChannel(ds[i], "d" .. i)
+		end
+		local r = T.rider(w, rider)
+		starters(r)
+		w:splitChannel(r, "fresh")
+		T.settle(w)
+		for _, d in ipairs(ds) do T.goOnline(d) end
+		w:advance(30)
+		local mark = #w.addonLog
+		r.W.UI.Show("home")
+		local first
+		for s = 1, 60 do
+			w:advance(1)
+			if not first then
+				for _, n in ipairs(T2_SEEDS) do
+					if r.W.drivers[r.W.Key(n)] then first = s break end
+				end
+			end
+		end
+		if first and first <= 10 then fast = fast + 1 else slow[#slow + 1] = rider .. " " .. tostring(first) end
+		ok(questionsFrom(w, rider, mark) <= 12, "at most 12 questions in the first minute (pre-mortem T2), got " .. questionsFrom(w, rider, mark))
+		T.clean(w)
+	end
+	ok(fast >= 4, "at least 4 of 6 riders list an open driver within 10 s (got " .. fast .. "; slower: " .. table.concat(slow, ", ") .. ")")
 end)
 
 -- The red team's chaos scene (13 Dec): a rider who knows no driver, on a world where the channel is dead for her faction, the

@@ -3,7 +3,7 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST,
---   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,OWN_WAIT,SEED_SILENT,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
+--   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,OWN_WAIT,SEED_SILENT,SEEDS_OWN,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
 -- Internals: capLeft, directoryGone, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper,
 --   held / newsFor (the names a peer holds already, from our Ks to her and hers to us: a K with nothing else is not sent; sets
 --   Net.Transport.namesLeft)
@@ -234,11 +234,26 @@ end
 -- drivers near the head: found nobody for over 60 s three times as often in the red team's chaos scene.)
 -- A lower number = kept first.
 NETK.SEED_SILENT = 1800 -- a starter name that did not answer our question goes to the back for this long
+-- 2.6.5 (T2 with the chaos fix kept): of the NETK.SEEDS_KNOWN kept while we list nobody, the last NETK.SEEDS_OWN places of the
+-- head block (its oldest-seen names) give way to as many names from this client's own place in the rest of the list. With the
+-- head of the list offline (the red team's T2: names 1-8 gone, open drivers at 12, 19 and 27) the walk from the head reached
+-- them only after one or two 60-s rounds; now clients spread over the rest of the list from the first question, while the
+-- newest-seen names (where the chaos scene's open drivers are) are still asked first. Same number of questions; from the second
+-- round on the walk is as before (the 3 head names left out follow the second block).
+NETK.SEEDS_OWN = 3
 local function seedSpot(e, n, off, t)
-	local k = NETK.SEEDS_KNOWN
+	local k, m = NETK.SEEDS_KNOWN, NETK.SEEDS_OWN
 	local o = (e.seedPos or e.seedOrder or 1) - 1
 	local b = o - o % k -- (the first name of its block)
-	local i = b + (o - b + off) % math.max(1, math.min(k, n - b))
+	local i = 2 * (b + (o - b + off) % math.max(1, math.min(k, n - b)))
+	local rest = n - k
+	if rest > 0 then
+		if o < k and o >= k - m then
+			i = 4 * k - 0.5 + o / 100 -- (the head block's oldest-seen: after the second block, so the walk from the second round on is as before)
+		elseif o >= k and (o - k - off) % rest < m then
+			i = 2 * k - 1 -- (this client's own names: after the rest of the head block)
+		end
+	end
 	if BaseMod.away(e.key, t) then return i + 2000 end
 	local q, a = fb.qAt[e.key], fb.answeredAt[e.key]
 	if q and t - q > 20 and t - q < NETK.SEED_SILENT and not (a and a >= q) then return i + 1000 end
