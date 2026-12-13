@@ -283,7 +283,7 @@ test("mutation discovery: maybeRejoin does not leave channel while in combat", f
 
 	w:leaveCombat(r)
 	w:advance(10)
-	eq(r.leftChannels, 1, "rejoins once out of combat")
-	eq(r.W.net.rejoined, true, "rejoined flag is set after leaving combat")
+	eq(r.leftChannels, nil, "out of combat neither: the rejoin is refused (2.6.5)")
+	eq(r.W.net.rejoined, false, "rejoined flag stays false")
 	T.clean(w)
 end)
