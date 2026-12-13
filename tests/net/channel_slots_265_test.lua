@@ -447,3 +447,61 @@ test("channel slots 265: saved per world: the LIVE name proven live and when, th
 	eq(a.dead[old:lower()], nil, "not dead in the Alliance world")
 	T.clean(w)
 end)
+
+-- The maintainer's fixed call (13 Dec 2026): Wuber never stops working. Every channel dead and the breaker tripped: the
+-- riders still find the drivers by whisper, as well as on an evening with no channel at all (the whisper-only figures).
+local function floorWithSlots(seed, killMidway)
+	local w = slotWorld(seed)
+	local d = T.driver(w, ANITA)
+	local d2 = T.driver(w, BEA, { spot = "Orgrimmar" })
+	local r = T.rider(w, TESTCHAR)
+	local stamp = r.env.time()
+	r.W.db.seenDrivers = { [r.W.Key(ANITA)] = { name = ANITA, addr = ANITA, at = stamp - 10 },
+		[r.W.Key(BEA)] = { name = BEA, addr = BEA, at = stamp - 10 } }
+	if not killMidway then
+		for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end -- (no channel at all, all evening)
+	end
+	T.settle(w, 60)
+	T.goOnline(d)
+	T.goOnline(d2)
+	r.W.UI.Show("home")
+	ok(until_(w, 240, function() return hears(r, d) and hears(r, d2) end) ~= nil, "seed " .. seed .. ": the rider lists both drivers")
+	if killMidway then
+		for i = 1, 40 do w:disableChannel(chan(r).Name(i)) end -- (every name dies mid-evening)
+	end
+	ok(until_(w, 4 * DIES, function() return chan(d).status().breaker and chan(d2).status().breaker end) ~= nil,
+		"seed " .. seed .. ": the drivers' breaker tripped")
+	local t0, shown, samples = w.time, 0, 0
+	for _ = 1, 120 do
+		w:advance(5)
+		samples = samples + 2
+		if hears(r, d) then shown = shown + 1 end
+		if hears(r, d2) then shown = shown + 1 end
+	end
+	local dW, rQ = 0, 0
+	for _, e in ipairs(w.addonLog) do
+		if e.at >= t0 and e.chatType == "WHISPER" then
+			if e.from == ANITA or e.from == BEA then dW = dW + 1 end
+			if e.from == TESTCHAR and (e.text or ""):match("^Q") then rQ = rQ + 1 end
+		end
+	end
+	ok(not d.W.OnNetwork() and not d2.W.OnNetwork(), "seed " .. seed .. ": the drivers are on whispers only")
+	ok(not r.W.net.warned and not d.W.net.warned, "nothing said in chat")
+	T.clean(w)
+	return { listed = shown / samples, dW = dW, rQ = rQ }
+end
+
+test("channel slots 265: every channel dead and the breaker tripped: riders still find drivers by whisper, within the whisper-only figures", function()
+	local worse = {}
+	for seed = 1, 3 do
+		local base = floorWithSlots(seed, false)
+		local killed = floorWithSlots(seed, true)
+		local tag = ("seed %d: listed %.0f%% / %.0f%%, driver whispers %d / %d, rider questions %d / %d"):format(seed,
+			killed.listed * 100, base.listed * 100, killed.dW, base.dW, killed.rQ, base.rQ)
+		ok(killed.listed >= 0.8, "the drivers stay listed after every channel died (" .. tag .. ")")
+		if killed.listed < base.listed - 0.1 or killed.dW > base.dW * 1.3 + 5 or killed.rQ > base.rQ * 1.3 + 5 then
+			worse[#worse + 1] = tag
+		end
+	end
+	eq(#worse, 0, "no figure worse than whispers alone (killed / whisper-only: " .. table.concat(worse, "; ") .. ")")
+end)
