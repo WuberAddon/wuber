@@ -246,6 +246,7 @@ local S = {
 	coldSending = false, -- true while her cold Q is handed to W.SendChannel (Mod.maySend lets it through)
 	coldSeen = {},     -- [rider key .. "|" .. id] = now(): cold Qs a driver has looked at
 	coldRider = {},    -- [rider key] = now(): a driver's last cold answer to that rider
+	coldLater = {},    -- [rider key] = a cold Q heard inside her K.COLD_RIDER_GAP, looked at again when it ends
 	coldAnswers = {},  -- times of a driver's cold answers (her budget)
 	openOn = {},       -- [lower name] = { [driver key] = now() }: drivers heard OPEN on that name (their D)
 	otherDAt = {},     -- [lower name] = now(): the last D heard there
@@ -1313,7 +1314,7 @@ end
 
 -- Net.Inbox, a Q heard on a channel of ours: true when it is a cold ask (a version and a request id) that this handles,
 -- so the old public answer is not given; false for any other Q (an older rider's: answered the old way).
-function Mod.coldHeard(addr, key, f, chanName, localID)
+function Mod.coldHeard(addr, key, f, chanName, localID, late)
 	if not Mod.on() or type(f) ~= "table" or type(key) ~= "string" then return false end
 	local id = type(f[8]) == "string" and f[8]:match("^(%w%w%w%w)$") or nil
 	local ver = type(f[7]) == "string" and W.Clean(f[7], 12) or ""
@@ -1330,6 +1331,18 @@ function Mod.coldHeard(addr, key, f, chanName, localID)
 	local last = S.coldRider[key]
 	if last and t - last < K.COLD_RIDER_GAP then
 		S.stats.coldSkipped = S.stats.coldSkipped + 1
+		-- (14 Dec 2026) a rider who asks again inside the gap still lists nobody (she lost the answer, or started afresh):
+		-- this Q is looked at again once the gap ends, not dropped, or her next ask is K.COLD_COOL s away. One per rider.
+		if not S.coldLater[key] then
+			local later = { seen = seen }
+			S.coldLater[key] = later
+			W.After(last + K.COLD_RIDER_GAP - t, function()
+				if S.coldLater[key] ~= later then return end -- (a reset since)
+				S.coldLater[key] = nil
+				S.coldSeen[seen] = nil
+				W.Safe("cold heard", Mod.coldHeard, addr, key, f, chanName, localID, true)
+			end)
+		end
 		return true
 	end
 	local l = nameOf(chanName, localID) or lower(W.CHANNEL) or ""
@@ -1337,6 +1350,10 @@ function Mod.coldHeard(addr, key, f, chanName, localID)
 	for k, at in pairs(on) do
 		if t - at > K.COLD_KNOWN then on[k] = nil
 		elseif k ~= me and k ~= key then known[#known + 1] = k end
+	end
+	if #known == 0 and late then -- (she has waited the gap already: no second wait)
+		W.Safe("cold answer", coldAnswer, addr, key, id, ver)
+		return true
 	end
 	if #known == 0 then
 		W.After(K.COLD_WAIT_MIN + math.random() * (K.COLD_WAIT_MAX - K.COLD_WAIT_MIN), function()
@@ -1634,7 +1651,7 @@ function Mod.reset()
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
 	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
-	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers = nil, false, {}, {}, {}
+	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers, S.coldLater = nil, false, {}, {}, {}, {}
 	S.sideAt = {}
 	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil
 	S.oldAt, S.oldD, S.oldSig, S.oldNext, S.oldOnline, S.oldXAt = nil, -1e9, nil, -1e9, false, -1e9
