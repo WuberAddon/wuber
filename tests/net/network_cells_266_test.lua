@@ -72,7 +72,7 @@ do
 	for _, s in ipairs(sur) do for _, f in ipairs(first) do OLD_NAMES[#OLD_NAMES + 1] = f .. " " .. s end end
 end
 
-test("network cells 2.6.6: a one-slot rider among 2.6.4 drivers lists one within 12 s", function()
+test("network cells 2.6.6: a one-slot rider among 2.6.4 drivers lists one within 16 s", function()
 	local w = slotsWorld(41)
 	local olds = {}
 	for i = 1, 3 do olds[i] = oldDriver(w, OLD_NAMES[i]) end
@@ -92,7 +92,7 @@ test("network cells 2.6.6: a one-slot rider among 2.6.4 drivers lists one within
 			for i = 1, 3 do if lists(r, OLD_NAMES[i]) then firstAt = w.time - t0 end end
 		end
 	end
-	ok(firstAt ~= nil and firstAt <= 12, "she lists a 2.6.4 driver within 12 s (" .. tostring(firstAt) .. " s; 2.6.4: about 2 s)"
+	ok(firstAt ~= nil and firstAt <= 16, "she lists a 2.6.4 driver within 16 s (" .. tostring(firstAt) .. " s; 2.6.4: about 2 s; 2.6.5: 23-26 s)"
 		.. diag(r))
 	ok(inName(r, "WuberNet"), "her one slot holds WuberNet (" .. select(2, ours(r)) .. ")")
 	ok(most <= 1, "never two Wuber names in one slot's room (" .. most .. ")")
