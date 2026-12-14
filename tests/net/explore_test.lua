@@ -69,6 +69,10 @@ test("net.explore: the flight masters whose town is filed under another name (Ru
 	local e = W.Explore.For(ruttheran)
 	eq(e.tier, 1)
 	eq(e.drivers[1].byPlace, true)
+	only(W, { driver(W, "Velka", "Rut'theran Village") })
+	e = W.Explore.For(ruttheran)
+	eq(e.tier, 1, "a driver to the town of the flight master itself")
+	eq(e.drivers[1].byPlace, true)
 	T.clean(w)
 end)
 

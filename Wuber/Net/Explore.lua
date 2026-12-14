@@ -40,11 +40,11 @@ end
 function EX.PlaceOf(id)
 	local n = node(id)
 	if not n then return nil end
-	local p = exact(W.NormPlace(W.FLY.NodePlace(n[1]) or n[1]))
+	-- (the name Core.Flights files it under comes first: Rut'theran Village is Darnassus, Moonglade is Nighthaven)
+	local k = W.FLY.TaxiData().place[id]
+	local p = k and exact(k) or nil
 	if not (p and (p.kind == "town" or p.kind == "city")) then
-		-- (a town Core.Flights files under another name: Rut'theran Village is Darnassus, Moonglade is Nighthaven)
-		local k = W.FLY.TaxiData().place[id]
-		p = k and exact(k) or p
+		p = exact(W.NormPlace(W.FLY.NodePlace(n[1]) or n[1]))
 	end
 	if p and (p.kind == "town" or p.kind == "city") then return p.name end
 	return nil
@@ -85,10 +85,15 @@ function EX.For(id)
 	local out = { tier = 3, place = n and EX.PlaceOf(id) or nil, drivers = {} }
 	if not n then return out end
 	local near, far, seen = {}, {}, {}
-	if out.place then
-		for _, d in ipairs(W.DriverList.OpenFor(out.place)) do
-			seen[d.key] = true
-			near[#near + 1] = { d = d, byPlace = true }
+	-- (the flight master's town may be a place of its own too: Rut'theran Village beside Darnassus)
+	local names, own = { out.place }, W.FlightMasterPlace(id)
+	if own and own.name ~= out.place then names[#names + 1] = own.name end
+	for _, name in ipairs(names) do
+		for _, d in ipairs(W.DriverList.OpenFor(name)) do
+			if not seen[d.key] then
+				seen[d.key] = true
+				near[#near + 1] = { d = d, byPlace = true }
+			end
 		end
 	end
 	for _, d in ipairs(W.DriverList.Sorted("best", takes)) do
