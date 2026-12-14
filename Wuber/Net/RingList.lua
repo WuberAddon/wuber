@@ -1470,8 +1470,7 @@ function Mod.turnTable(key, fields, b, t)
 	if not Mod.ensure() then return nil end
 	local q = Mod.parseQ(fields)
 	if not (q and q.turn) or onRideWithMe(key) then return nil end
-	local gapAt = S.gap[key]
-	if gapAt and t - gapAt < K.LIST_GAP then return nil end
+	if S.gap[key] and t - S.gap[key] < K.LIST_GAP then return nil end
 	local packed = q.packed == true and K.PACKED_ON == true
 	local max = packed and K.TABLE_ROWS * K.TABLE_Z or K.TABLE_ROWS
 	local rows, deck = tableRows(q.place, key, t, max)
