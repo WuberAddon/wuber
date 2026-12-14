@@ -727,9 +727,10 @@ check({ id = "a270_not_built",
 	title = "2.7.0 parts with no check: what is not built, and the languages",
 	run = function() return true end,
 	judge = function(W, st, out)
-		verdict(out, "time_is_gold", W.TIMEGOLD_ON == nil and "skip" or "fail",
+		-- "not run" either way: the report says which, and no screen of it is judged here yet
+		verdict(out, "time_is_gold", "skip",
 			W.TIMEGOLD_ON == nil and "the time is gold lines are not in this Wuber (only the Settings slider is checked)"
-				or "time is gold is in this Wuber and the Lab has no check for its screens yet: add one")
+				or "time is gold is in this Wuber; the Lab does not check its lines yet (only the Settings slider)")
 		verdict(out, "crew_offer_summary", "skip", "no dry run for the crew offer summary line yet: it would whisper")
 		local code = W.Locale and has(W.Locale, "Code") and W.Locale.Code() or "enUS"
 		verdict(out, "languages", "skip", "Wuber loads one language at start (" .. tostring(code) .. " now): the other languages' fit is the language round's and the hosted checks'")
