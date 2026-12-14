@@ -1,7 +1,7 @@
 -- Module: Drive.Leads
 -- Purpose: Lead whisper-back notes, reason codes, and relayed public-request reply (Wuber 2.6.3).
 -- API: W.Drive, DR.REPLY_CODES, DR.HEARD_GAP, DR.LEAD_TTL_WHISPER, DR.LEAD_TTL_BUSY, DR.LEAD_AGAIN, DR.LEAD_SOUND_GAP, DR.RELAY_RING_HOLD, DR.ReplyNote, DR.ReplyStatus, DR.ReplyTip, DR.RelayReply, DR.ManualReplyState, DR.Forward, DR.Heard, DR.LeadLife, DR.LeadAgain
--- Internals: (none)
+-- Internals: RaidJoinSound
 -- Uses: Drive.AutoReply, Drive.Queue (DR.TryReply, DR.Find, DR.AgreedPrice, DR.IsLeader, DR.Role, DR.apps at run time)
 -- Events: listens Listen DRIVE_STATE
 -- Standalone: no
@@ -421,3 +421,33 @@ W.Listen("DRIVE_STATE", function(c, was)
 		holdRelayRing(c)
 	end
 end)
+
+local inviteRoster
+local lastJoinSoundAt = -100
+local JOIN_SOUND_CD = 1.5
+
+function Mod.RaidJoinSound(roster, isOpen, now)
+	if not DR.InRaid() then
+		inviteRoster = nil
+		return
+	end
+	if not W.InGroup() or #roster >= DR.GroupSize() - 1 then
+		local current = {}
+		local play = inviteRoster and isOpen
+			and DR.Role() == "driver"
+			and not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off"))
+		local played = false
+		for _, m in ipairs(roster) do
+			if play and not played and not inviteRoster[m.key]
+				and not (m.guid and inviteRoster[m.guid])
+				and now - lastJoinSoundAt >= JOIN_SOUND_CD then
+				W.Sound("invite")
+				lastJoinSoundAt = now
+				played = true
+			end
+			current[m.key] = true
+			if m.guid then current[m.guid] = true end
+		end
+		inviteRoster = current
+	end
+end
