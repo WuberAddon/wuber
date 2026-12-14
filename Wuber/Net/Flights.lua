@@ -91,8 +91,8 @@ end
 local function readsNewTowns(key)
 	if fly.newTowns[key] then return true end
 	local d = W.drivers[key] or W.hiddenDrivers[key]
-	local v = fly.vers[key] or (d and d.ver)
-	return v ~= nil and W.VerAtLeast(v, "2.7.0")
+	local v = fly.vers[key] or (d and not d.told and d.ver) -- (a told row is hearsay: her version is not known from it)
+	return v and W.VerAtLeast(v, "2.7.0") and true or false
 end
 
 -- The version a rider's ride request carried (Net.Requests).
