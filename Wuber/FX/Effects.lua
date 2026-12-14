@@ -339,6 +339,7 @@ end
 ---------------------------------------------------------------------------
 
 local driver
+local driverShown = false        -- what driverOn last asked of the frame (created hidden)
 local live, liveCount = {}, 0   -- flipbooks animating now
 local waiting = {}               -- flipbooks that want to animate (over the cap): shown static
 local playing = {}               -- screen effects running
@@ -347,7 +348,10 @@ local stepList = {} -- the flipbooks to step this frame (a copy of `live`, reuse
 
 local function driverOn()
 	if not driver then return end
-	if liveCount > 0 or next(playing) then driver:Show() else driver:Hide() end
+	local want = liveCount > 0 or next(playing) ~= nil
+	if want == driverShown then return end -- every frame asks; the frame is only told of a change
+	driverShown = want
+	if want then driver:Show() else driver:Hide() end
 end
 
 local stepBook, applyFrame, updateEffect, releaseEffect, loadSprites
@@ -661,43 +665,51 @@ local function crownExtra(book, t, steps)
 		book.glow:SetAlpha(a)
 	end
 	-- a glint flashing on a gem every few seconds
+	-- (crownExtra alone anchors, shows and hides the glint and the motes: each has the one CENTER anchor, so SetPoint
+	-- replaces it with no ClearAllPoints first, and Show or Hide is called only when it changes what is on screen)
 	if book.glint then
-		if mode == "off" then
-			book.glint:Hide()
-		else
+		local on = false
+		if mode ~= "off" then
 			local period = 2.6
 			local u = ((t + ph) % period) / period
 			local cyc = floor((t + ph) / period)
 			if u < 0.16 then
+				on = true
 				local spot = GLINTS[(cyc + floor(ph)) % #GLINTS + 1]
 				local k = sin(u / 0.16 * pi)
 				local s = size * (0.25 + 0.35 * k)
 				book.glint:SetSize(s, s)
-				book.glint:ClearAllPoints()
-				book.glint:SetPoint("CENTER", book, "CENTER", spot[1] * size, spot[2] * size)
+				local x, y = spot[1] * size, spot[2] * size
+				if book.glintX ~= x or book.glintY ~= y then -- one spot for a whole flash
+					book.glint:SetPoint("CENTER", book, "CENTER", x, y)
+					book.glintX, book.glintY = x, y
+				end
 				book.glint:SetAlpha(k)
-				book.glint:Show()
-			else
-				book.glint:Hide()
 			end
+		end
+		if book.glintShown ~= on then
+			if on then book.glint:Show() else book.glint:Hide() end
+			book.glintShown = on
 		end
 	end
 	-- motes circling the crown (full effects only)
 	if book.motes then
+		local on = mode == "full"
+		local change = book.motesShown ~= on
 		for i, m in ipairs(book.motes) do
-			if mode ~= "full" then
-				m:Hide()
-			else
+			if on then
 				local a = t * 1.4 + ph + i * 2.094
 				local depth = sin(a)                 -- in front when positive
-				m:ClearAllPoints()
 				m:SetPoint("CENTER", book, "CENTER", cos(a) * size * 0.56, -0.08 * size + depth * size * 0.12 + sin(t * 3 + i) * size * 0.05)
 				local s = size * (0.12 + 0.05 * depth)
 				m:SetSize(s, s)
 				m:SetAlpha(0.35 + 0.45 * (depth + 1) / 2)
-				m:Show()
+			end
+			if change then
+				if on then m:Show() else m:Hide() end
 			end
 		end
+		book.motesShown = on
 	end
 end
 
@@ -750,6 +762,7 @@ function FX.Crown(parent, size, seed, look)
 		book.glow = glow
 		book.glint = addSprite(book, "star", "OVERLAY", 3, { 1, 0.95, 0.8 }, "ADD", true)
 		book.glint:Hide()
+		book.glintShown = false
 		book.motes = {}
 		for i = 1, 3 do
 			local col = gold and (i == 2 and { 1, 0.93, 0.70 } or C.gold) or (i == 2 and C.gold or C.magenta)
@@ -757,6 +770,7 @@ function FX.Crown(parent, size, seed, look)
 			m:Hide()
 			book.motes[i] = m
 		end
+		book.motesShown = false
 		book.extra = crownExtra
 		book.SetCrownSize = function(self, s)
 			s = W.Num(s) or self.size
@@ -1211,7 +1225,6 @@ updateEffect = function(fx, tnow)
 					if L.twinkle then a = a * (0.55 + 0.45 * sin(p.tw + lt * 22)) end
 					local s = size * p.size
 					p.tex:SetSize(s, s)
-					p.tex:ClearAllPoints()
 					p.tex:SetPoint("CENTER", fx.box, "CENTER", x * size * 0.5, y * size * 0.5)
 					if L.part == "coin" then
 						local f = floor(p.frame + lt * p.fspd) % 8
