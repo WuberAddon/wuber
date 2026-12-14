@@ -345,7 +345,7 @@ local SIDE = {
 	["Menethil Harbor"] = "A",
 }
 local MY_SIDE = { Horde = "H", Alliance = "A" }
-for _, p in ipairs(W.PLACES) do p.side = SIDE[p.name] end
+for _, p in ipairs(W.PLACES) do p.side = SIDE[p.name] or p.side end -- (never wipes a side the table already carries)
 
 -- Whether this character can use the place: its own side's or a neutral one (every place while the side is unknown).
 function W.PlaceForMe(p)

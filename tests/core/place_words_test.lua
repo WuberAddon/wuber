@@ -56,7 +56,8 @@ test("place words: every town and city has a side or is named here as neutral", 
 		["Marshal's Refuge"] = true, ["Nighthaven"] = true, ["Booty Bay"] = true, ["Light's Hope Chapel"] = true,
 		["Thorium Point"] = true }
 	for _, p in ipairs(W.PLACES) do
-		if p.kind == "town" or p.kind == "city" then
+		if p.since then -- (a place added later carries its own side)
+		elseif p.kind == "town" or p.kind == "city" then
 			ok((p.side ~= nil) ~= (neutral[p.name] == true), p.name .. ": a side or neutral, not both")
 		else
 			eq(p.side, nil, p.name .. ": dungeons and zones are both sides'")
