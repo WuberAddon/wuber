@@ -542,7 +542,8 @@ function W.DestHere()
 	-- (2.7.0) a flight master's town (no map pin): the player's world position near its flight master, any language
 	do
 		local m, mx, my = W.MyPosition()
-		local town = mx and my and nearTown(W.WorldPos(m, mx, my)) or nil
+		local wc, wx, wy = W.WorldPos(m, mx, my)
+		local town = wc and nearTown(wc, wx, wy) or nil
 		if town then return town.name, town end
 	end
 	local zone = str(call(GetRealZoneText)) or str(call(GetZoneText))

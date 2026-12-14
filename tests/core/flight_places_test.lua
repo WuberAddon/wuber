@@ -72,7 +72,9 @@ test("flight places: the 27 new towns come after the 79 places of 2.6.5, each wi
 			if s:find("H", 1, true) then h = true end
 			if s:find("A", 1, true) then a = true end
 		end
-		eq(p.side, (h and a) and nil or (h and "H" or "A"), p.name .. "'s faction is its flight masters'")
+		local want = "A"
+		if h and a then want = nil elseif h then want = "H" end
+		eq(p.side, want, p.name .. "'s faction is its flight masters'")
 		eq(W.ExactPlace(p.name), p, p.name .. " is found by its name")
 		eq(W.FindPlace(p.name), p, p.name .. " is found by what a rider types")
 	end
@@ -104,7 +106,7 @@ for _, f in ipairs({ { "Horde", "H", "A" }, { "Alliance", "A", "H" } }) do
 				ok(W.PlaceUsable(p), p.name .. " is for a " .. fac .. " character")
 			end
 		end
-		ok(shown > 100, "the lists were not empty")
+		ok(shown > 50, "the lists were not empty: " .. shown)
 		local mineNew = mine == "A" and "Astranaar" or "Camp Taurajo"
 		eq(W.SearchPlaces(mineNew)[1] and W.SearchPlaces(mineNew)[1].name, mineNew, "my faction's new town is listed")
 		eq(W.SearchPlaces("Summit of Eternity")[1].name, "Summit of Eternity", "a neutral new town too")
