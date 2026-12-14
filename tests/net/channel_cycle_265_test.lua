@@ -3,8 +3,8 @@
 -- skip set, dead only on the game's refusal at the last look, the 24 h pause, the outbox). Tests named "v2" or "v3" are
 -- that version's lists; with one free slot the control comes after the tests. A name is dead only while CHK.DEAD_ON is
 -- set (v4: off until the in-game check), so the tests of dead names, strikes and the pause switch it on. Every
--- (region and realm type, faction) is its own world with its own walk; each walk starts with WuberNet, then the faction's
--- own names, computed the same way by every client. Only an open driver tests her name and writes anything down; a rider
+-- (region and realm type, faction) is its own world with its own walk; each walk starts with the faction's own first
+-- name (faction first; WuberNet is no place of the walk), the names computed the same way by every client. Only an open driver tests her name and writes anything down; a rider
 -- never writes a dead name, a strike or a pause. Each test builds its own world.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -126,7 +126,7 @@ local function openDriver(w, name, opts)
 	return d
 end
 
-test("channel cycle 265 walk: every client of a faction computes the same names; WuberNet first; the factions share only WuberNet", function()
+test("channel cycle 265 walk: every client of a faction computes the same names; the faction's own name first; WuberNet is no place; the factions share no name", function()
 	for seed = 1, 2 do
 		local w = cycWorld(seed)
 		local d = T.driver(w, ANITA)
@@ -137,7 +137,9 @@ test("channel cycle 265 walk: every client of a faction computes the same names;
 		T.goOnline(d)
 		local names = chan(d).Names()
 		ok(#names >= 6, "seed " .. seed .. ": a list of names (" .. #names .. ")")
-		eq(names[1], "WuberNet", "seed " .. seed .. ": WuberNet first (old versions sit there)")
+		eq(names[1], "WuberRideH", "seed " .. seed .. ": the faction's own name first")
+		eq(chan(d).indexOf("WuberNet"), nil, "seed " .. seed .. ": WuberNet is no place of the walk")
+		ok(chan(d).isName("WuberNet"), "seed " .. seed .. ": but WuberNet is still a name of ours")
 		for _, c in ipairs({ r, r2 }) do
 			eq(table.concat(chan(c).Names(), ","), table.concat(names, ","), "seed " .. seed .. ": the same list on every client")
 		end
@@ -151,13 +153,13 @@ test("channel cycle 265 walk: every client of a faction computes the same names;
 	local w = cycWorld(1)
 	local c = T.rider(w, TESTCHAR)
 	local horde, shared = {}, {}
-	for i = 2, 10000 do horde[chan(c).Name(i, "H"):lower()] = true end
-	for i = 2, 10000 do
+	for i = 1, 10000 do horde[chan(c).Name(i, "H"):lower()] = true end
+	for i = 1, 10000 do
 		local a = chan(c).Name(i, "A")
 		if horde[a:lower()] then shared[#shared + 1] = a end
 		if i < 50 then ok(chan(c).isName(a) and chan(c).isName(chan(c).Name(i, "H")), "ours: " .. a) end
 	end
-	eq(#shared, 0, "no name shared by the factions past WuberNet (" .. table.concat(shared, ",", 1, math.min(#shared, 5)) .. ")")
+	eq(#shared, 0, "no name shared by the factions (" .. table.concat(shared, ",", 1, math.min(#shared, 5)) .. ")")
 	ok(not chan(c).isName("General") and not chan(c).isName("WuberNetTest"), "names that are not ours")
 	T.clean(w)
 end)
@@ -457,12 +459,13 @@ end)
 
 test("channel cycle 265 B4 B9: three worlds at once: EU-PvE Horde dead on arrival (no strike), EU-PvE Alliance alive, US-PvP Horde alive then dies (one strike)", function()
 	local w = cycWorld(2)
-	w:disableChannel("WuberNet", function(c)
-		return (c.player.faction or "Horde") == "Horde" and c.realm == EU
-	end)
 	local hEU = T.driver(w, ANITA, { realm = EU })
 	local aEU = T.driver(w, BOB, { realm = EU, faction = "Alliance" })
 	local hUS = T.driver(w, BEA, { realm = US })
+	local first = chan(hEU).Name(1) -- (the Horde's first name)
+	w:disableChannel(first, function(c)
+		return (c.player.faction or "Horde") == "Horde" and c.realm == EU
+	end)
 	deadOn(hEU, aEU, hUS)
 	T.settle(w, 40)
 	local firstUse = w.time
@@ -475,20 +478,20 @@ test("channel cycle 265 B4 B9: three worlds at once: EU-PvE Horde dead on arriva
 		"three worlds (" .. chan(hEU).world() .. ", " .. chan(aEU).world() .. ", " .. chan(hUS).world() .. ")")
 	ok(until_(w, DIES, function() return on(hEU, 2) end) ~= nil, "EU-PvE Horde: LIVE = its second name")
 	ok(chan(hEU).Name(2):find("H") ~= nil, "a Horde name (" .. chan(hEU).Name(2) .. ")")
-	eq(chan(hEU).status().kills24, 0, "EU-PvE Horde: WuberNet was never alive for it: no strike")
-	ok(until_(w, DIES, function() return deadCount(hEU) == 1 end) ~= nil, "EU-PvE Horde: WuberNet dead by its own test, tested beside name 2")
+	eq(chan(hEU).status().kills24, 0, "EU-PvE Horde: its first name was never alive for it: no strike")
+	ok(until_(w, DIES, function() return deadCount(hEU) == 1 end) ~= nil, "EU-PvE Horde: its first name dead by its own test, tested beside name 2")
 	eq(hEU.W.CHANNEL, chan(hEU).Name(2), "EU-PvE Horde: still speaking on name 2")
 	w:advance(300)
-	eq(aEU.W.CHANNEL, "WuberNet", "EU-PvE Alliance stays on its live WuberNet")
-	eq(hUS.W.CHANNEL, "WuberNet", "US-PvP Horde on its live WuberNet")
+	eq(aEU.W.CHANNEL, chan(aEU).Name(1), "EU-PvE Alliance stays on its live first name")
+	eq(hUS.W.CHANNEL, first, "US-PvP Horde on its live first name")
 	eq(aEU.W.OnNetwork() and hUS.W.OnNetwork(), true, "both in it")
-	w.disabledChannels["wubernet"] = function(c)
+	w.disabledChannels[first:lower()] = function(c)
 		return (c.player.faction or "Horde") == "Horde"
 	end
-	for _, ch in ipairs(hUS.player.channels) do if ch.name:lower() == "wubernet" then ch.deaf = true end end
-	ok(until_(w, DIES, function() return on(hUS, 2) and deadCount(hUS) == 1 end) ~= nil, "US-PvP Horde: WuberNet died, LIVE = name 2")
+	for _, ch in ipairs(hUS.player.channels) do if ch.name:lower() == first:lower() then ch.deaf = true end end
+	ok(until_(w, DIES, function() return on(hUS, 2) and deadCount(hUS) == 1 end) ~= nil, "US-PvP Horde: its first name died, LIVE = name 2")
 	eq(chan(hUS).status().kills24, 1, "US-PvP Horde: one strike (it was alive)")
-	eq(aEU.W.CHANNEL, "WuberNet", "EU-PvE Alliance untouched")
+	eq(aEU.W.CHANNEL, chan(aEU).Name(1), "EU-PvE Alliance untouched")
 	eq(chan(aEU).status().kills24 + deadCount(aEU), 0, "nothing dead or counted in the Alliance world")
 	T.clean(w)
 end)
@@ -700,15 +703,15 @@ end)
 
 test("channel cycle 265 B8 v4: a troll passwords names 2 and 3 for 60 s: every driver who went to 4 is back on 2 within 40 minutes, never out of 4 before her echo on 2", function()
 	local w = cycWorld(2)
-	w:disableChannel("WuberNet")
 	local ds = {}
 	for i, who in ipairs({ ANITA, BEA, BOB }) do ds[i] = deadOn(T.driver(w, who)) end
+	w:disableChannel(chan(ds[1]).Name(1))
 	T.settle(w, 40)
 	for _, d in ipairs(ds) do T.goOnline(d) end
 	ok(until_(w, DIES, function()
 		for _, d in ipairs(ds) do if not (on(d, 2) and deadCount(d) == 1) then return false end end
 		return true
-	end) ~= nil, "every driver on name 2 (WuberNet dead here)")
+	end) ~= nil, "every driver on name 2 (name 1 dead here)")
 	w:advance(60)
 	local names = chan(ds[1]).Names(4)
 	local t0 = w.time
@@ -738,18 +741,19 @@ test("channel cycle 265 B8 v4: a troll passwords names 2 and 3 for 60 s: every d
 	T.clean(w)
 end)
 
-test("channel cycle 265 B8 v4: WuberNet silent for 3 minutes on a world where it lives: the drivers are back on it within 40 minutes", function()
+test("channel cycle 265 B8 v4: the first name silent for 3 minutes on a world where it lives: the drivers are back on it within 40 minutes", function()
 	local w = cycWorld(1)
 	local ds = { openDriver(w, ANITA), openDriver(w, BEA) }
 	w:advance(60)
 	local t0 = w.time
-	for _, d in ipairs(ds) do w:muteChannel("WuberNet", d) end
+	local n1 = chan(ds[1]).Name(1)
+	for _, d in ipairs(ds) do w:muteChannel(n1, d) end
 	w:advance(180)
-	for _, d in ipairs(ds) do w:muteChannel("WuberNet", d, false) end
+	for _, d in ipairs(ds) do w:muteChannel(n1, d, false) end
 	ok(until_(w, 2400 - (w.time - t0), function()
 		for _, d in ipairs(ds) do if not on(d, 1) then return false end end
 		return true
-	end) ~= nil, "both back on WuberNet within 40 minutes" .. why(ds[1]))
+	end) ~= nil, "both back on the first name within 40 minutes" .. why(ds[1]))
 	for _, d in ipairs(ds) do eq(deadCount(d), 0, d.player.name .. ": nothing dead") end
 	T.clean(w)
 end)
@@ -841,7 +845,7 @@ test("channel cycle 265 B14: strikes older than 24 h do not count; an old 'until
 	local world = chan(d).world()
 	local saved = w:logout(d)
 	local old = T.H.EPOCH - 90000
-	saved.Wuber.chanCycle = { worlds = { [world] = { dead = { wubernet = old, [chan(d).Name(2):lower()] = old },
+	saved.Wuber.chanCycle = { worlds = { [world] = { dead = { wubernet = old, [chan(d).Name(1):lower()] = old, [chan(d).Name(2):lower()] = old },
 		kills = { old, old }, breaker = "2.6.5" } } }
 	local d2 = deadOn(openDriver(w, ANITA, { saved = saved }))
 	eq(d2.W.CHANNEL, chan(d2).Name(3), "the old dead names are skipped")
@@ -960,7 +964,7 @@ test("channel cycle 265 B8 v3 B9 v3: a password on names 2 and 3: on name 4 this
 	local w = cycWorld(1)
 	local probe = T.rider(w, TESTCHAR)
 	local names = chan(probe).Names(5)
-	w:disableChannel(names[1]) -- (WuberNet refused here)
+	w:disableChannel(names[1]) -- (name 1 refused here)
 	for i = 2, 3 do password(w, names[i]) end
 	local d = deadOn(T.driver(w, ANITA))
 	T.settle(w, 40)
@@ -1044,8 +1048,8 @@ test("channel cycle 265 B8 v3 B2: one free slot: the same verdicts, one name at 
 	T.clean(w)
 	-- dead on arrival
 	local w2 = cycWorld(2)
-	w2:disableChannel("WuberNet")
 	local d2 = deadOn(T.driver(w2, ANITA))
+	w2:disableChannel(chan(d2).Name(1))
 	T.settle(w2, 40)
 	limitTo(d2, #d2.player.channels)
 	T.goOnline(d2)
@@ -1053,7 +1057,7 @@ test("channel cycle 265 B8 v3 B2: one free slot: the same verdicts, one name at 
 	ok(until_(w2, DIES, function()
 		most2 = math.max(most2, ourJoined(d2))
 		return on(d2, 2) and deadCount(d2) == 1
-	end) ~= nil, "WuberNet dead on arrival: dead, she speaks on the second name" .. why(d2))
+	end) ~= nil, "her first name dead on arrival: dead, she speaks on the second name" .. why(d2))
 	eq(most2, 1, "never two Wuber names at once")
 	eq(chan(d2).status().kills24, 0, "no strike: never alive for her")
 	T.clean(w2)
@@ -1227,12 +1231,12 @@ test("channel cycle 265 B5 v2: a D dropped at second 5 goes by itself when the m
 	T.clean(w)
 end)
 
-test("channel cycle 265 B4 v2: on a live WuberNet, three riders asking every 20 s and a driver who changes her row every 10 s: never over 6 a minute, never more than 75 s without a D there", function()
+test("channel cycle 265 B4 v2: on a live first name, three riders asking every 20 s and a driver who changes her row every 10 s: never over 6 a minute, never more than 75 s without a D there", function()
 	for seed = 1, 3 do
 		local w = cycWorld(seed)
 		local riders = { T.rider(w, TESTCHAR), T.rider(w, BOB), T.rider(w, BEA) }
 		local d = openDriver(w, ANITA)
-		eq(d.W.CHANNEL, "WuberNet", "seed " .. seed .. ": on WuberNet")
+		eq(d.W.CHANNEL, chan(d).Name(1), "seed " .. seed .. ": on the first name")
 		local t0 = w.time
 		local asked, changed, price = -1e9, -1e9, 20000
 		while w.time - t0 < 600 do

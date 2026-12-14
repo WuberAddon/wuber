@@ -1,4 +1,4 @@
--- Horde's silently killed WuberNet (the maintainer's in-game check, 13 Dec 2026, tests 9 and 9b): /join WuberNet does
+-- Horde's silently killed first name (WuberRideH, once WuberNet) (the maintainer's in-game check, 13 Dec 2026, tests 9 and 9b): /join of it does
 -- nothing at all. GetChannelName stays 0, a send to id 0 answers 7, and the game prints no notice. GetChannelList may
 -- still list the name, or may not. The unit harness's w:disableChannel is the other kind (listed, deaf, NOT_ALLOWED_IN_CHANNEL),
 -- so this file fakes the silent kind itself. Spec v4 B8 (the control steps on past a name that does not let her in; no sign within
@@ -12,21 +12,21 @@ local EU = "CAMWOW EU5 Realm 5 PvE"
 
 local function chan(c) return c.W.Mod("Net.Channels") end
 
--- The game of 13 Dec: a Horde join of WuberNet silently does nothing. listed: the name still shows in GetChannelList
+-- The game of 13 Dec: a Horde join of the first name (WuberRideH) silently does nothing. listed: the name still shows in GetChannelList
 -- with id 0 (as in test 9); else it is not listed at all.
 local function silentKill(w, listed)
 	local real = w.joinChannel
 	function w.joinChannel(self, client, name)
-		if type(name) == "string" and name:lower() == "wubernet" and (client.player.faction or "Horde") == "Horde" then
+		if type(name) == "string" and name:lower() == "wuberrideh" and (client.player.faction or "Horde") == "Horde" then
 			client.joinCalls = (client.joinCalls or 0) + 1
 			if listed then
-				for _, c in ipairs(client.player.channels) do if c.name:lower() == "wubernet" then return end end
+				for _, c in ipairs(client.player.channels) do if c.name:lower() == "wuberrideh" then return end end
 				local used = {}
 				for _, c in ipairs(client.player.channels) do used[c.index] = true end
 				local i = 1
 				while used[i] do i = i + 1 end
 				-- (pending for good: listed, but GetChannelName gives 0)
-				table.insert(client.player.channels, { index = i, name = "WuberNet", pending = true, deaf = true })
+				table.insert(client.player.channels, { index = i, name = "WuberRideH", pending = true, deaf = true })
 				table.sort(client.player.channels, function(a, b) return a.index < b.index end)
 			end
 			return
@@ -36,17 +36,17 @@ local function silentKill(w, listed)
 end
 
 local function speaking(c)
-	return c.W.OnNetwork() and type(c.W.CHANNEL) == "string" and c.W.CHANNEL:lower() ~= "wubernet"
+	return c.W.OnNetwork() and type(c.W.CHANNEL) == "string" and c.W.CHANNEL:lower() ~= "wuberrideh"
 end
 
-test("Horde: a WuberNet join that gives id 0 and no notice moves to the next name within 45 s, and riders follow", function()
+test("Horde: a first-name join that gives id 0 and no notice moves to the next name within 45 s, and riders follow", function()
 	for _, case in ipairs({
 		{ settle = 40, listed = false }, { settle = 40, listed = true },
 		-- (the shift opened 3 s after login, inside the loading screen's quiet: the sign that is dropped there must be
 		-- looked at again when the quiet ends, not at the next minute's join)
 		{ settle = 3, listed = false }, { settle = 3, listed = true },
 	}) do
-		local tag = ("opened %d s after login, WuberNet %s"):format(case.settle, case.listed and "listed with id 0" or "not listed")
+		local tag = ("opened %d s after login, the first name %s"):format(case.settle, case.listed and "listed with id 0" or "not listed")
 		local w = T.newWorld({ seed = 5 })
 		w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
 		silentKill(w, case.listed)
@@ -100,7 +100,7 @@ local KINDS = {
 		function w.joinChannel(self, client, name)
 			real(self, client, name)
 			if hordeClient(client) then
-				for _, c in ipairs(client.player.channels) do if c.name:lower() == "wubernet" then c.deaf = true end end
+				for _, c in ipairs(client.player.channels) do if c.name:lower() == "wuberrideh" then c.deaf = true end end
 			end
 		end
 	end,
@@ -113,12 +113,12 @@ local KINDS = {
 			joining = false
 		end
 		function w.channelDisabledFor(self, client, name)
-			if not joining and tostring(name):lower() == "wubernet" and hordeClient(client) then return true end
+			if not joining and tostring(name):lower() == "wuberrideh" and hordeClient(client) then return true end
 			return realOff(self, client, name)
 		end
 	end,
 	-- every join is answered NOT_ALLOWED_IN_CHANNEL, every send 7
-	refused = function(w) w:disableChannel("WuberNet", hordeClient) end,
+	refused = function(w) w:disableChannel("WuberRideH", hordeClient) end,
 }
 
 local function cold(kind)
@@ -144,15 +144,15 @@ local function cold(kind)
 	T.clean(w)
 end
 
-test("Horde: opened 3 s after login, WuberNet takes her messages and echoes nothing: on the next name within 45 s", function()
+test("Horde: opened 3 s after login, the first name takes her messages and echoes nothing: on the next name within 45 s", function()
 	cold("noecho")
 end)
 
-test("Horde: opened 3 s after login, WuberNet lets her join and refuses every send: on the next name within 45 s", function()
+test("Horde: opened 3 s after login, the first name lets her join and refuses every send: on the next name within 45 s", function()
 	cold("lost")
 end)
 
-test("Horde: opened 3 s after login, WuberNet refuses her join with a notice: on the next name within 45 s", function()
+test("Horde: opened 3 s after login, the first name refuses her join with a notice: on the next name within 45 s", function()
 	cold("refused")
 end)
 
@@ -167,6 +167,9 @@ test("Horde: a look left over from before a reset does nothing", function()
 	chan(d).reset()
 	-- (a reset also ends the quiet: a later join that fails would be a sign and join on its own, so signs are silenced here)
 	chan(d).sign = function() return false end
+	-- (faction first: the slots' own tick joins a missing LIVE at once, a path of its own with the same reset: it is held back
+	-- here so that only the old look can be what the count sees)
+	d.W.Mod("Net.ChannelSlots").tick = function() end
 	local base, looks = d.W.Mod("Net.Base"), 0
 	local real = base.resetJoinTry
 	base.resetJoinTry = function(...) looks = looks + 1 return real(...) end

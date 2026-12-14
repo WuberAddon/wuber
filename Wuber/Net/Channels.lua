@@ -118,7 +118,8 @@ local CHK = {
 	TEST_WINDOW = 300,    -- ...in any this many s at most: their own allowance, outside PER_MIN
 	TEST_LOOK = 1,        -- s between two looks for a test's echo
 	ECHO_WAIT = 10,       -- s our own channel message has to come back in
-	ECHO_EVERY = 60,      -- s between two echo checks at most
+	ECHO_EVERY = 15,      -- s between two echo checks at most (faction first: her D are minutes apart on a governed name, so
+	                      -- nearly each one is looked at; a check sends nothing)
 	LIMIT_SPARE = 18,     -- joined channels at which Wuber joins nothing more (the game's limit is 20, measured on EU only)
 	-- The game's own "you can only be in N channels" line: its GlobalStrings name(s); the client's format string is
 	-- matched (any language), never English words. When seen, N - 2 replaces LIMIT_SPARE.
@@ -1241,7 +1242,9 @@ function Mod.notice(kind, name, user, target, who)
 		if not n or not Mod.isName(n) or not listed()[n] or isMe(who) then return false end
 		-- (on WuberNet she owns, Net.Base clears it, as released: owner by the game's OWNER_CHANGED for that name, and
 		-- able to clear (IsDisplayChannelOwner alone speaks of the channel shown in the channel pane, any channel))
-		if n == CHK.OLD:lower() and owned[n] and type(IsDisplayChannelOwner) == "function"
+		-- (faction first: only where WuberNet is still the name she speaks on, the old path; the bridge's WuberNet is a
+		-- lock like any name of ours, so it is skipped and NEXT held again)
+		if n == CHK.OLD:lower() and lower(W.CHANNEL) == n and owned[n] and type(IsDisplayChannelOwner) == "function"
 			and select(2, pcall(IsDisplayChannelOwner)) == true then
 			return false
 		end

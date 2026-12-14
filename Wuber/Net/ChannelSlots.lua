@@ -1128,6 +1128,7 @@ function Mod.coldAsk()
 	local here = lower(W.CHANNEL)
 	if not here or S.leaving[here] or not planned(here) then return false end
 	local t, c = now(), S.cold
+	if c and c.name ~= here then c = nil end -- (faction first: a new name is a new ask; the cool was the old name's)
 	if c and c.tries >= K.COLD_TRIES then
 		if t - c.sentAt < K.COLD_COOL then return false end
 		c = nil
@@ -1187,6 +1188,19 @@ local function coldAnswer(addr, key, id, ver)
 	S.coldAnswers = keep
 	if #keep >= K.COLD_BUDGET then
 		S.stats.coldSkipped = S.stats.coldSkipped + 1
+		-- (faction first: a wave of cold riders on her faction's name, where "still here" goes every 5 minutes, would wait
+		-- for the next one: one public D instead, once in K.COLD_WINDOW s, only while the name is quiet enough for the
+		-- governor (Net.ChannelScale's K.T a minute); one D serves every rider there)
+		local B0, scale = W.Mod("Net.Beacons"), W.Mod("Net.ChannelScale")
+		local quiet = not (scale.rate and scale.K) or scale.rate() < scale.K.T
+		if quiet and t - (S.coldPublicAt or -1e9) >= K.COLD_WINDOW and B0.beaconFor and B0.beaconArgs then
+			local b = B0.beaconFor(nil)
+			if b and W.SendChannel("D", B0.beaconArgs(b)) then
+				S.coldPublicAt = t
+				S.stats.coldPublic = (S.stats.coldPublic or 0) + 1
+				say("cold_public", id)
+			end
+		end
 		return false
 	end
 	local B = W.Mod("Net.Beacons")
@@ -1355,7 +1369,7 @@ function Mod.reset()
 	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil
 	S.oldAt, S.oldD, S.oldSig, S.oldNext, S.oldOnline, S.oldXAt = nil, -1e9, nil, -1e9, false, -1e9
 	S.oldAnswerAt, S.oldEchoAt, S.oldMiss, S.oldTakenAt = -1e9, -1e9, 0, nil
-	S.liveKick, S.liveKickAt, S.driveWas = nil, nil, false
+	S.liveKick, S.liveKickAt, S.driveWas, S.coldPublicAt = nil, nil, false, nil
 	S.stats = freshStats()
 end
 
