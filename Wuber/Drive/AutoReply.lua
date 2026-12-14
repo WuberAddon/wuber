@@ -339,14 +339,14 @@ function DR.PortalAsk(text)
 		local forTips = hasPhrase(norm, "for tips") or hasPhrase(norm, "tips welcome") or hasPhrase(norm, "tips appreciated")
 		local me = hasPhrase(norm, "me")
 		if forTips and not me and not hasPhrase(norm, "can") and not hasPhrase(norm, "anyone") then
-			return nil, "a Mage's advert"
+			return nil, "seller word"
 		end
 		local plural, asking = false, me or text:find("?", 1, true) ~= nil
 		for _, w in ipairs(words) do
 			if w == "ports" or w == "portals" then plural = true end
 			if PORTAL_WANT[w] then asking = true end
 		end
-		if plural and not asking then return nil, "a Mage's advert" end
+		if plural and not asking then return nil, "seller word" end
 	end
 	if hasPhrase(norm, "port me") or hasPhrase(norm, "tp me") or startsPortal then want = true end
 	if not want then return nil, "no asking shape" end
