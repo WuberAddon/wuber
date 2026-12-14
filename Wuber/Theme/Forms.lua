@@ -380,16 +380,34 @@ function T.EdgeFade(view, opts)
 	if type(T.OnTheme) == "function" then
 		T.OnTheme(fd, function(self) self:SetColour(self.colour) end)
 	end
-	holder:SetScript("OnUpdate", function(_, elapsed)
+	local origUpdate = fd.Update
+	function fd.Update(self)
+		origUpdate(self)
+		local above, below, h = amounts(self)
+		self._lastAbove, self._lastBelow, self._lastH = above, below, h
+	end
+	local function onEdgeUpdate(_, elapsed)
+		if fd.thumb then pcall(fd.Follow, fd) end
 		fd.wait = fd.wait - (tonumber(elapsed) or 0)
-		if fd.wait > 0 then
-			-- the bar follows the smooth scroll every frame (the fades 5 times a second)
-			if fd.thumb then pcall(fd.Follow, fd) end
-			return
+		if fd.wait <= 0 then
+			fd.wait = 0.2
+			local prevA, prevB, prevH = fd._lastAbove, fd._lastBelow, fd._lastH
+			pcall(fd.Update, fd)
+			if not fd.dragging and prevA == fd._lastAbove and prevB == fd._lastBelow and prevH == fd._lastH then
+				holder:SetScript("OnUpdate", nil)
+			end
 		end
-		fd.wait = 0.2
-		pcall(fd.Update, fd)
-	end)
+	end
+	function fd.Wake(self)
+		self.wait = 0
+		if not holder:GetScript("OnUpdate") then
+			holder:SetScript("OnUpdate", onEdgeUpdate)
+		end
+	end
+	Try(view, "HookScript", "OnMouseWheel", function() fd:Wake() end)
+	Try(view, "HookScript", "OnSizeChanged", function() fd:Wake() end)
+	Try(view, "HookScript", "OnShow", function() fd:Wake() end)
+	holder:SetScript("OnUpdate", onEdgeUpdate)
 	view.edgeFade = fd
 	return fd
 end
@@ -398,6 +416,9 @@ end
 -- { top, bottom } in content units from the content's top. A frame that holds rows of its own (T.RowGroup: snapRows) gives
 -- its shown rows instead of itself; a frame that spans two or more rows stacked inside it (the card behind a list's rows) is only
 -- their backdrop and gives nothing; rows that overlap are one (the words and the count on one line).
+local function packKids(fr) return { fr:GetChildren() } end
+local function packRegs(fr) return { fr:GetRegions() } end
+
 local function collectRows(c, view)
 	local ct = tonumber(Try(c, "GetTop"))
 	if not ct then return nil end
@@ -418,16 +439,20 @@ local function collectRows(c, view)
 	end
 	local function reach(fr, depth, t, b)
 		if depth < 5 then
-			local okK, kids = pcall(function() return { fr:GetChildren() } end)
-			for _, k in ipairs(okK and kids or {}) do
-				if Try(k, "IsShown") == true then t, b = reach(k, depth + 1, t, b) end
+			local okK, kids = pcall(packKids, fr)
+			if okK and kids then
+				for _, k in ipairs(kids) do
+					if Try(k, "IsShown") == true then t, b = reach(k, depth + 1, t, b) end
+				end
 			end
 		end
-		local okR, regs = pcall(function() return { fr:GetRegions() } end)
-		for _, r in ipairs(okR and regs or {}) do
-			if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then
-				local rt, rb = ink(r)
-				if rt then t, b = math.max(t, rt), math.min(b, rb) end
+		local okR, regs = pcall(packRegs, fr)
+		if okR and regs then
+			for _, r in ipairs(regs) do
+				if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then
+					local rt, rb = ink(r)
+					if rt then t, b = math.max(t, rt), math.min(b, rb) end
+				end
 			end
 		end
 		return t, b
@@ -435,12 +460,14 @@ local function collectRows(c, view)
 	local add
 	-- a card of two or more rows stacked in it (the riders who left, the ones who owe): its own rows are the rows
 	local function stacked(fr)
-		local okK, kids = pcall(function() return { fr:GetChildren() } end)
+		local okK, kids = pcall(packKids, fr)
 		local spans = {}
-		for _, k in ipairs(okK and kids or {}) do
-			if Try(k, "IsShown") == true then
-				local kt, kb = tonumber(Try(k, "GetTop")), tonumber(Try(k, "GetBottom"))
-				if kt and kb and kt - kb >= 20 then spans[#spans + 1] = { kt, kb } end
+		if okK and kids then
+			for _, k in ipairs(kids) do
+				if Try(k, "IsShown") == true then
+					local kt, kb = tonumber(Try(k, "GetTop")), tonumber(Try(k, "GetBottom"))
+					if kt and kb and kt - kb >= 20 then spans[#spans + 1] = { kt, kb } end
+				end
 			end
 		end
 		table.sort(spans, function(a, b) return a[1] > b[1] end)
@@ -454,13 +481,17 @@ local function collectRows(c, view)
 	-- are the rows then; so are a stacked card's when it is more than half the view (it would leave the view half empty
 	-- when it did not fit under what is above it)
 	local function addInside(fr, depth)
-		local okK, kids = pcall(function() return { fr:GetChildren() } end)
-		for _, k in ipairs(okK and kids or {}) do
-			if Try(k, "IsShown") == true then add(k, depth + 1) end
+		local okK, kids = pcall(packKids, fr)
+		if okK and kids then
+			for _, k in ipairs(kids) do
+				if Try(k, "IsShown") == true then add(k, depth + 1) end
+			end
 		end
-		local okR, regs = pcall(function() return { fr:GetRegions() } end)
-		for _, r in ipairs(okR and regs or {}) do
-			if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r, depth + 1) end
+		local okR, regs = pcall(packRegs, fr)
+		if okR and regs then
+			for _, r in ipairs(regs) do
+				if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r, depth + 1) end
+			end
 		end
 	end
 	function add(fr, depth)
@@ -481,21 +512,25 @@ local function collectRows(c, view)
 			bottom = math.floor((ct - b) * 100 + 0.5) / 100,
 		}
 	end
-	local okC, kids = pcall(function() return { c:GetChildren() } end)
-	for _, f in ipairs(okC and kids or {}) do
-		if Try(f, "IsShown") == true then
-			if f.snapRows and type(f.rows) == "table" then
-				for _, row in ipairs(f.rows) do
-					if Try(row, "IsShown") == true then add(row) end
+	local okC, kids = pcall(packKids, c)
+	if okC and kids then
+		for _, f in ipairs(kids) do
+			if Try(f, "IsShown") == true then
+				if f.snapRows and type(f.rows) == "table" then
+					for _, row in ipairs(f.rows) do
+						if Try(row, "IsShown") == true then add(row) end
+					end
+				else
+					add(f)
 				end
-			else
-				add(f)
 			end
 		end
 	end
-	local okR, regs = pcall(function() return { c:GetRegions() } end)
-	for _, r in ipairs(okR and regs or {}) do
-		if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r) end
+	local okR, regs = pcall(packRegs, c)
+	if okR and regs then
+		for _, r in ipairs(regs) do
+			if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r) end
+		end
 	end
 	local keep = {}
 	for i, a in ipairs(atoms) do
@@ -633,8 +668,42 @@ function T.Scroll(parent, opts)
 		fitView(y)
 		pcall(fd.Update, fd)
 	end
+	local function snapStamp(view)
+		local ct = tonumber(Try(c, "GetTop"))
+		if not ct then return nil end
+		local h = tonumber(Try(c, "GetHeight")) or 0
+		local okC, kids = pcall(packKids, c)
+		local okR, regs = pcall(packRegs, c)
+		local parts = { tostring(h), tostring(view), tostring(okC and kids and #kids or 0), tostring(okR and regs and #regs or 0) }
+		if okC and kids then
+			for _, f in ipairs(kids) do
+				local sh = Try(f, "IsShown") == true
+				parts[#parts + 1] = tostring(f) .. (sh and ":1" or ":0")
+				if sh then
+					local ft, fb = tonumber(Try(f, "GetTop")), tonumber(Try(f, "GetBottom"))
+					parts[#parts + 1] = ft and fb and (math.floor((ct - ft) * 100 + 0.5) .. "," .. math.floor((ct - fb) * 100 + 0.5)) or "nil"
+					if f.snapRows and type(f.rows) == "table" then
+						parts[#parts + 1] = "r" .. #f.rows
+						for _, row in ipairs(f.rows) do
+							parts[#parts + 1] = Try(row, "IsShown") == true and "1" or "0"
+						end
+					end
+				end
+			end
+		end
+		if okR and regs then
+			for _, r in ipairs(regs) do
+				if type(r.GetText) == "function" then
+					local sh = Try(r, "IsShown") == true
+					parts[#parts + 1] = tostring(r) .. (sh and ":1:" or ":0:") .. (sh and tostring(Try(r, "GetText") or "") or "")
+				end
+			end
+		end
+		return table.concat(parts, "|")
+	end
 	function s.SetRows(self, list)
 		if not snapOn then return end
+		if not self._inSnap then self._snapStamp = nil end
 		local was = rows ~= nil
 		rows = list and #list > 0 and joinRows(list) or nil
 		if rows then
@@ -662,20 +731,39 @@ function T.Scroll(parent, opts)
 		for i = 1, maxStop do out[i] = stops[i] end
 		return out
 	end
-	function s.Snap(self)
-		local list = snapOn and collectRows(c, fullH())
+	function s.Snap(self, force)
+		if not snapOn then return end
+		local view = fullH()
+		local stamp = not force and snapStamp(view) or nil
+		if stamp and stamp == self._snapStamp and rows then return end
+		local list = collectRows(c, view)
+		self._inSnap = true
 		self:SetRows(list)
+		self._inSnap = nil
+		self._snapStamp = stamp or snapStamp(view)
 	end
-	function s.SetContentHeight(self, h)
+	function s.SetContentHeight(self, h, forceSnap)
 		h = math.max(1, tonumber(h) or 1)
-		c:SetHeight(h)
+		local sameH = self._lastContentH == h
+		if not sameH then
+			self._lastContentH = h
+			c:SetHeight(h)
+		end
 		local view = fullH()
 		if view <= 0 then view = tonumber(Try(self, "GetHeight")) or h end
 		if rows then
-			self:Resnap()
+			if forceSnap or not sameH or self._lastViewH ~= view then
+				self._lastViewH = view
+				self:Resnap()
+			end
 			return
 		end
-		self.max = math.max(0, h - view)
+		local newMax = math.max(0, h - view)
+		if not forceSnap and sameH and self._lastViewH == view and self.max == newMax then
+			return
+		end
+		self._lastViewH = view
+		self.max = newMax
 		if self.target > self.max then self:ScrollTo(self.max, true) end
 		pcall(fd.Update, fd)
 	end
@@ -692,6 +780,20 @@ function T.Scroll(parent, opts)
 		end
 		pcall(fd.Update, fd)
 	end
+	local function onScrollUpdate(self, elapsed)
+		if self.offset == self.target then
+			self:SetScript("OnUpdate", nil)
+			return
+		end
+		local k = math.min(1, (tonumber(elapsed) or 0) * 14)
+		local y = self.offset + (self.target - self.offset) * k
+		if math.abs(y - self.target) < 0.5 then y = self.target end
+		local ok = pcall(place, y)
+		if not ok then self.offset = self.target end
+		if self.offset == self.target then
+			self:SetScript("OnUpdate", nil)
+		end
+	end
 	function s.ScrollTo(self, y, instant)
 		y = math.max(0, math.min(self.max or 0, tonumber(y) or 0))
 		if rows and stops then
@@ -703,7 +805,15 @@ function T.Scroll(parent, opts)
 			fitView(y)
 		end
 		self.target = y
-		if instant then place(y) end
+		if instant then
+			place(y)
+			self:SetScript("OnUpdate", nil)
+		elseif self.offset ~= self.target then
+			if not self:GetScript("OnUpdate") then
+				self:SetScript("OnUpdate", onScrollUpdate)
+			end
+			fd:Wake()
+		end
 	end
 	s:SetScript("OnMouseWheel", function(self, delta)
 		local d = tonumber(delta) or 0
@@ -720,14 +830,6 @@ function T.Scroll(parent, opts)
 	-- (#839) a list refits when its size changes or it is shown again, never by asking for its height every frame
 	s:SetScript("OnSizeChanged", function(self) self:Refit() end)
 	s:SetScript("OnShow", function(self) self:Refit() end)
-	s:SetScript("OnUpdate", function(self, elapsed)
-		if self.offset == self.target then return end
-		local k = math.min(1, (tonumber(elapsed) or 0) * 14)
-		local y = self.offset + (self.target - self.offset) * k
-		if math.abs(y - self.target) < 0.5 then y = self.target end
-		local ok = pcall(place, y)
-		if not ok then self.offset = self.target end
-	end)
 	return s
 end
 
