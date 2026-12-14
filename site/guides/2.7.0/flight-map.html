@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The flight map in Wuber 2.7.0: missing paths and open drivers</title>
+<meta name="description" content="See which flight paths your character is missing in WoW Forever, which open Wuber drivers summon near them, and how Wuber counts your flight map locally.">
+<meta name="theme-color" content="#883FDA">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+<link rel="apple-touch-icon" href="../../assets/img/apple-touch-icon.png">
+<link rel="preload" href="../../assets/fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../assets/fonts/inter-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.shot-placeholder{width:min(260px,80vw);min-height:360px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px;text-align:center;background:var(--panel);border:2px dashed var(--brass);border-radius:18px;color:var(--muted)}
+.shot-placeholder .tag{margin:0}
+.shot-placeholder strong{color:var(--text);font-size:.98rem}
+.shot-placeholder span{font-size:.86rem;line-height:1.45}
+</style>
+<script>document.documentElement.classList.add("js");setTimeout(function(){if(!window.WUBER_READY){document.documentElement.classList.remove("js")}},2500)</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="https://wuber.io/" aria-label="Wuber home">
+      <img src="../../assets/img/logo-96.webp" width="40" height="40" alt="">
+      <span>Wuber</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="Open menu">Menu</button>
+    <nav class="nav" id="main-nav" aria-label="Main">
+      <a href="index.html" aria-current="page">2.7.0 Guides</a>
+      <a href="https://wuber.io/guides/">All Guides</a>
+      <a href="https://wuber.io/download/">Install</a>
+      <a href="https://wuber.io/helper/">Helper</a>
+      <a href="https://wuber.io/faq/">FAQ</a>
+      <a class="nav-wide" href="https://wuber.io/changelog/">Changelog</a>
+      <a class="ext" href="https://discord.gg/FH6d3977nS" rel="noopener">Discord</a>
+      <a class="nav-wide ext" href="https://www.youtube.com/@WuberAddon/live" rel="noopener">Watch live</a>
+      <a class="btn btn-gold btn-sm nav-cta-mobile" href="https://wuber.io/download/">Get Wuber</a>
+    </nav>
+    <a class="btn btn-gold btn-sm top-cta" href="https://wuber.io/download/">Get Wuber</a>
+  </div>
+</header>
+<main id="main">
+<header class="page-head">
+  <div class="wrap narrow">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="https://wuber.io/">Home</a>
+      <span class="sep" aria-hidden="true">/</span>
+      <a href="https://wuber.io/guides/">Guides</a>
+      <span class="sep" aria-hidden="true">/</span>
+      <a href="index.html">Wuber 2.7.0</a>
+      <span class="sep" aria-hidden="true">/</span>
+      <span aria-current="page">The flight map</span>
+    </nav>
+    <p class="eyebrow">Guide · Wuber 2.7.0 · Riders</p>
+    <h1>The flight map: paths you lack and who summons there</h1>
+    <p class="lede">Wuber 2.7.0 remembers which flight paths each character has learned, lists the ones you are still missing, and shows open drivers who can summon you right to them.</p>
+  </div>
+</header>
+<div class="wrap narrow prose">
+<nav class="toc" aria-label="On this page"><p>On this page</p><ol>
+<li><a href="#how-it-counts">How Wuber counts your flight paths</a></li>
+<li><a href="#missing-list">Driver open now and No driver right now</a></li>
+<li><a href="#both-factions">Horde and Alliance</a></li>
+<li><a href="#privacy-settings">Privacy and Settings</a></li>
+<li><a href="#faq">Questions</a></li>
+</ol></nav>
+
+<h2 id="how-it-counts">How Wuber counts your flight paths</h2>
+<div class="split">
+<div>
+<p>Open any flight master's flight map once on a continent and Wuber counts every flight path that character already knows there. It also ticks a path off automatically whenever you land at a flight master.</p>
+<p>Each continent has its own status chip on the Explore page: <strong>counted</strong> or <strong>not counted yet</strong>. If you have only opened a flight map on one continent, Wuber tells you to open a flight map on the other continent once so it can count both.</p>
+<p>Already have a flight path that still shows as missing? Open the flight map there once and it is ticked off.</p>
+</div>
+<figure>
+<div class="shot-placeholder" role="img" aria-label="Screenshot placeholder: Wuber 2.7.0 Flight map page showing continent status chips and missing flight paths">
+  <span class="tag">Picture placeholder</span>
+  <strong>Flight map shelf (2.7.0)</strong>
+  <span>In-game phone shot of the Flight map page: Kalimdor and Eastern Kingdoms chips, Driver open now rows, and prices.</span>
+</div>
+<figcaption>Placeholder: the Flight map view on the Explore page.</figcaption>
+</figure>
+</div>
+
+<h2 id="missing-list">Driver open now and No driver right now</h2>
+<p>Your missing flight paths are split into two groups on the <a href="explore-row.html">Explore page</a>:</p>
+<ul>
+<li><strong>Driver open now.</strong> Missing flight paths where an open Wuber driver is summoning to that town or standing nearby. If a driver is close by rather than right at the flight master, Wuber shows how far away they are in yards. Click the row to open that place's page, check the fare and book with your own click.</li>
+<li><strong>No driver right now.</strong> Missing flight paths with no open driver at the moment. Each row shows your nearest known flight path and a minimum mount ride from there, plus <strong>Pin a bounty</strong> so drivers know someone wants a summon to that town.</li>
+</ul>
+<p>When a missing flight path also has a <a href="stowaways.html">Stowaway</a> out today, Explore highlights both on the same row so one summon gets you both.</p>
+
+<figure>
+<div class="shot-placeholder" role="img" aria-label="Screenshot placeholder: Missing flight path row with nearest known flight path and Pin a bounty button">
+  <span class="tag">Picture placeholder</span>
+  <strong>Missing path details (2.7.0)</strong>
+  <span>In-game phone shot of a missing flight path row showing nearest flight path, ride time and Pin a bounty.</span>
+</div>
+<figcaption>Placeholder: a missing flight path with no open driver right now.</figcaption>
+</figure>
+
+<h2 id="both-factions">Horde and Alliance</h2>
+<p>Each character only sees the flight paths its own faction can use, plus neutral flight masters. Counts are saved per character, so alts on different factions or levels each keep their own progress.</p>
+<p>Wuber 2.7.0 also adds 27 more flight-master towns as places you can be summoned to, so every flight master on both continents has a place of its own. See <a href="places-and-commands.html">places for both factions and /wuber &lt;place&gt;</a>.</p>
+
+<h2 id="privacy-settings">Privacy and Settings</h2>
+<p>Wuber counts your flight paths only while you have a flight map open, or when you land. It never opens a flight map on its own, never clicks anything for you, and sends nothing about your flight paths to anyone. Nothing is sent.</p>
+<p>If you want to hide the card from your Ride screen, open <strong>Settings</strong> and switch off <strong>Flight map card</strong>.</p>
+
+<h2 id="faq">Questions</h2>
+<details class="faq"><summary>Why does one continent say "not counted yet"?</summary><div><p>The game only lets Wuber read a continent's flight paths while you have a flight map open on that continent. Visit any flight master there once to count it.</p></div></details>
+<details class="faq"><summary>Are my flight paths shared with other players?</summary><div><p>No. Your flight-path count stays on your own PC and is kept per character. Nothing is sent.</p></div></details>
+<details class="faq"><summary>What happens once I have every flight path?</summary><div><p>Wuber shows that you have all of your faction's flight paths, and your Explore card stays clear for Stowaways.</p></div></details>
+
+<aside class="install reveal" aria-label="Install Wuber">
+  <div class="install-main">
+    <img src="../../assets/img/logo-96.webp" width="56" height="56" alt="" loading="lazy">
+    <div>
+      <p class="install-title">Get Wuber for WoW Forever</p>
+      <p class="muted">Version 2.7.0. Install it from CurseForge, Wago Addons, WowUp or GitHub Releases, restart the game, then type the command below.</p>
+    </div>
+  </div>
+  <div class="install-actions">
+    <a class="btn btn-gold" href="https://www.curseforge.com/wow/addons/wuber" rel="noopener">Download on CurseForge</a>
+    <a class="btn btn-ghost" href="https://addons.wago.io/addons/wuber" rel="noopener">Wago Addons</a>
+    <button class="cmd" type="button" data-copy="/wuber" aria-label="Copy the command /wuber"><code>/wuber</code><span class="cmd-tag">Copy</span></button>
+    <a class="btn btn-ghost" href="https://discord.gg/FH6d3977nS" rel="noopener">Ask on Discord</a>
+  </div>
+</aside>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div>
+      <a class="brand" href="https://wuber.io/" aria-label="Wuber home"><img src="../../assets/img/logo-96.webp" width="32" height="32" alt="" loading="lazy"><span>Wuber</span></a>
+      <p class="muted">A World of Warcraft: Forever addon that books a Warlock summon like a ride. Version 2.7.0.</p>
+    </div>
+    <nav aria-label="2.7.0 Guides">
+      <h2 class="foot-h">2.7.0 Guides</h2>
+      <a href="index.html">2.7.0 overview</a>
+      <a href="places-and-commands.html">Places and /wuber &lt;place&gt;</a>
+      <a href="time-is-gold.html">My time is worth</a>
+      <a href="stowaways.html">Stowaways</a>
+      <a href="explore-row.html">The Explore row</a>
+    </nav>
+    <nav aria-label="Wuber">
+      <h2 class="foot-h">Wuber</h2>
+      <a class="ext" href="https://www.curseforge.com/wow/addons/wuber" rel="noopener">CurseForge</a>
+      <a class="ext" href="https://addons.wago.io/addons/wuber" rel="noopener">Wago Addons</a>
+      <a class="ext" href="https://wowup.io/addons/search?q=wuber" rel="noopener">WowUp</a>
+      <a class="ext" href="https://github.com/WuberAddon/wuber/releases" rel="noopener">GitHub Releases</a>
+      <a class="ext" href="https://discord.gg/FH6d3977nS" rel="noopener">Discord</a>
+      <a href="https://wuber.io/guides/">All guides</a>
+      <a href="https://wuber.io/faq/">FAQ</a>
+      <a href="https://wuber.io/privacy/">Privacy</a>
+    </nav>
+  </div>
+  <div class="wrap legal">
+    <p>World of Warcraft is a trademark of Blizzard Entertainment. Wuber is a fan-made addon, not affiliated with Blizzard.</p>
+    <p>Wuber is open source under the GPL-3.0 licence. Text by the Wuber maintainers.</p>
+  </div>
+</footer>
+<script src="../../assets/site.js" defer></script>
+</body>
+</html>
