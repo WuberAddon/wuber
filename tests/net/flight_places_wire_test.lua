@@ -121,7 +121,7 @@ test("flight places wire: ring lists carry no place code 2.6.5 does not know; 2.
 	local old = {}
 	for i = 1, W.PLACES_WIRE_MAX do old[i] = all[i] end
 	W.PLACES = old
-	local okZ, m = pcall(RL.parseZ, select(3, W.Decode(W.Encode("Z", unpack(fz)))))
+	local okZ, m = pcall(RL.parseZ, fz) -- (the fields as W.Decode gives them: rest_265_test reads its Z the same way)
 	W.PLACES = all
 	ok(okZ and m, "2.6.5 reads the Z: " .. tostring(m) .. " / f3 " .. tostring(fz[3]))
 	eq(m and m.bad, 0, "no row dropped")

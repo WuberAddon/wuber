@@ -699,8 +699,7 @@ end
 -- the code items in order as { code, key }; nil for another what or without a table.
 function Mod.buildI(what, rows, tab, sync, place)
 	if not (what == "f" or what == "c") or type(tab) ~= "table" or type(sync) ~= "string" or not sync:match("^%w%w$") then return nil end
-	place = W.PlaceWireText(place) -- (2.7.0: every list's places as they travel: a new town as its zone, never a name 2.6.5 lacks)
-	local hears, spare = placeFlag(), #cleanPlace(place)
+	local hears, spare = placeFlag(), #cleanPlace(W.PlaceWireText(place)) -- (2.7.0: places as they travel: a new town as its zone)
 	local base = #("I~" .. tostring(W.PROTO)) + 1 + #hears + 1 + 1 + #sync
 	local list, index, f3len, rowsLen = {}, {}, 0, 0
 	local out, refs, done = {}, {}, {}
@@ -749,7 +748,7 @@ function Mod.buildI(what, rows, tab, sync, place)
 		end
 		used = used + 1
 	end
-	if #list == 0 then list[1] = cleanPlace(place) end
+	if #list == 0 then list[1] = cleanPlace(W.PlaceWireText(place)) end
 	local fields = { hears, what .. sync, table.concat(list, ";") }
 	for _, e in ipairs(out) do fields[#fields + 1] = e end
 	return fields, took, used, refs

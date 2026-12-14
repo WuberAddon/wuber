@@ -1995,6 +1995,5 @@ W.Listen("GROUPFINDER", function()
 end)
 
 -- internals other modules use (bound at load by later modules, or called late)
-Mod.buildHome = buildHome
-Mod.pickWhereTiles, Mod.defaultWatchPlace = pickWhereTiles, defaultWatchPlace -- (2.7.0: Alliance capitals; tests/core/flight_places_test.lua)
+Mod.buildHome, Mod.pickWhereTiles, Mod.defaultWatchPlace = buildHome, pickWhereTiles, defaultWatchPlace -- (2.7.0 tests: flight_places_test)
 Mod.homeFrame = homeFrame
