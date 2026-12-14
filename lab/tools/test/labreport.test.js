@@ -586,6 +586,25 @@ test('slide check: "== Slide check" part: not answered yet, then the answer, the
   assert.match(R.htmlReport(data, [], files, new Date()), /<h2>Slide check<\/h2><p><b>Cut off<\/b>/);
 });
 
+// (12 Dec 2026) the timing pass says where an open's time went, and how many strings of text Wuber had made
+test('speed: a row with parts prints where the call went, and the pass prints the count of strings', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'labspeedparts-'));
+  const sv = path.join(dir, '_forever_', 'WTF', 'Account', 'T1', 'SavedVariables');
+  fs.mkdirSync(sv, { recursive: true });
+  fs.writeFileSync(path.join(sv, 'WuberLab.lua'), 'WuberLabDB = { ["chars"] = { ["Anita Lift"] = { ["lines"] = {} } }, ["autoCheck"] = { ["v"] = 1, ["started"] = 1795300000, ["ended"] = 1795300060, ' +
+    '["char"] = "Anita Lift", ["counts"] = { ["pass"] = 1, ["look"] = 0, ["skip"] = 0, ["info"] = 0 }, ["screens"] = {}, ["results"] = {}, ["steps"] = {}, ["shots"] = {}, ' +
+    '["speed"] = { ["v"] = 1, ["startKB"] = 2048.25, ["endKB"] = 2300.25, ["texts"] = 4321, ["rows"] = { ' +
+    '{ ["id"] = "open1", ["label"] = "open the window", ["ms"] = 3979.9, ["frame"] = 4000, ["frames"] = 2, ["kb"] = 802, ["kbEnd"] = 802, ["parts"] = "ZoomIn 3890.2, RefreshNow 15.1, other 74.6" }, ' +
+    '{ ["id"] = "fold", ["label"] = "the fold button: fold it again", ["ms"] = 0.01, ["frame"] = 17, ["frames"] = 60, ["kb"] = 1, ["kbEnd"] = 1 } } } } }');
+  const data = R.load(R.findFiles(path.join(dir, '_forever_', 'WTF')));
+  const txt = R.speedText(data).join('\n');
+  assert.match(txt, /open1 \| open the window \| 3979\.9 ms \| worst frame 4000\.0 ms \| \+802 KB\n {6}where the call went \(ms\): ZoomIn 3890\.2, RefreshNow 15\.1, other 74\.6/);
+  assert.ok(!/fold it again[^\n]*\n {6}where the call went/.test(txt), 'a row without parts prints no such line');
+  assert.match(txt, /Strings of text Wuber had made when the pass began: 4321/);
+  assert.match(R.speedHtml(data), /<th>where the call went \(ms\)<\/th>.*ZoomIn 3890\.2, RefreshNow 15\.1, other 74\.6/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 // (speed job 2749) The Auto check's timing pass: WuberLabDB.autoCheck.speed -> the "Speed" section
 test('speed: the timing pass reads as one row per screen change and the total memory; no pass says so', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'labspeed-'));

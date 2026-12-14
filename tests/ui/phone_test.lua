@@ -48,14 +48,18 @@ test("ui.window 2.3.2 C1: the first-show text refresh survives (OnShow is not re
 	w:advance(5)
 	local W = c.W
 	local n = 0
-	local real = W.Theme.RefreshText
+	-- (script time) the first shows refresh the text with T.RefreshTextSoon: the strings on screen at once, the hidden
+	-- ones a few each frame (before: T.RefreshText, all of them in the one script). Either one is the refresh.
+	local real, soon = W.Theme.RefreshText, W.Theme.RefreshTextSoon
 	W.Theme.RefreshText = function(...) n = n + 1 return real(...) end
+	W.Theme.RefreshTextSoon = function(...) n = n + 1 return soon(...) end
 	local win = W.UI.state.win
 	win:Hide()
 	win:Show()
 	w:advance(1)
-	W.Theme.RefreshText = real
-	ok(n >= 1, "RefreshText ran on show (" .. n .. ")")
+	W.Theme.RefreshText, W.Theme.RefreshTextSoon = real, soon
+	ok(n >= 1, "the text refresh ran on show (" .. n .. ")")
+	eq(W.Theme.RefreshWaiting(), 0, "and no string still waits for its refresh a second later")
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)

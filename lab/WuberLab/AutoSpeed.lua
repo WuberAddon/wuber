@@ -7,8 +7,12 @@
 --     frame   the worst frame time (ms) over the next second: one OnUpdate on a Lab frame adds up elapsed, per frame
 --     kb      Wuber's memory a second after the change minus just before it (UpdateAddOnMemoryUsage + GetAddOnMemoryUsage("Wuber"),
 --             read outside the watched frames); kbEnd the same (kept for older reports)
+--     parts   (12 Dec 2026) where the call's time went: Wuber's own calls inside it, timed one by one, each without what it
+--             calls of the others ("ZoomIn 3890.2, RefreshNow 15.1, other 60.0": "other" is the rest of the call, e.g. placing
+--             and raising the window). Found because an open of the tour's window took 4 s in one script and nothing said where.
 --     shown, unfolded, fits  the window after the change (proof the change happened; fits: room to unfold)
---   plus Wuber's total memory at the start and the end.
+--   plus Wuber's total memory at the start and the end, and how many strings of text Wuber has made (texts): the cost of
+--   an open grows with them.
 -- Where it goes: WuberLabDB.autoCheck.speed = { v, rows = { { id, label, ms, frame, frames, kb, kbEnd, note } }, startKB, endKB };
 -- tools/labreport.js prints the "Speed" section from it.
 --
@@ -119,6 +123,79 @@ local CHANGES = {
 }
 L.SPEED_CHANGES = CHANGES
 
+-- (12 Dec 2026) the parts of a change: { name in the report, where the function lives, its key }. While one change runs each
+-- is swapped for a timed copy and put back straight after (also when the change breaks); nothing is left wrapped.
+local PARTS = {
+	{ "ZoomIn", function(W) return W.Theme.Animate end, "ZoomIn" },
+	{ "ZoomOut", function(W) return W.Theme.Animate end, "ZoomOut" },
+	{ "FadeIn", function(W) return W.Theme.Animate end, "FadeIn" },
+	{ "FadeOut", function(W) return W.Theme.Animate end, "FadeOut" },
+	{ "RefreshText", function(W) return W.Theme end, "RefreshText" },
+	{ "RefreshTextSoon", function(W) return W.Theme end, "RefreshTextSoon" },
+	{ "RefreshTextUnder", function(W) return W.Theme end, "RefreshTextUnder" },
+	{ "RefreshShown", function(W) return W.Theme end, "RefreshShown" },
+	{ "RefreshNow", function(W) return W.UI end, "RefreshNow" },
+	{ "BuildSettings", function(W) return W.UI end, "BuildSettings" },
+	{ "SyncSecure", function(W) return W.UI end, "SyncSecure" },
+	{ "FlashMinimap", function(W) return W.UI end, "FlashMinimap" },
+	{ "Fold.Apply", function(W) return W.UI.Fold end, "Apply" },
+	{ "Driver.RefreshNow", function(W) return W.Driver end, "RefreshNow" },
+	{ "Sound", function(W) return W end, "Sound" },
+	{ "Fire", function(W) return W end, "Fire" },
+	{ "FindLog.Window", function(W) return W.FindLog end, "Window" },
+}
+local function packed(...) return { n = select("#", ...), ... } end
+-- runs call(W) with the parts timed; returns ok, err, and the parts' words (nil where the game has no profile clock)
+local function timed(W, call)
+	local prof = rawget(_G, "debugprofilestop")
+	if type(prof) ~= "function" then
+		local ok, err = pcall(call, W)
+		return ok, err, nil
+	end
+	local sum, stack, undo = {}, {}, {}
+	for _, p in ipairs(PARTS) do
+		local okT, tbl = pcall(p[2], W)
+		local orig = okT and type(tbl) == "table" and tbl[p[3]] or nil
+		if type(orig) == "function" then
+			undo[#undo + 1] = { tbl, p[3], orig }
+			local name = p[1]
+			tbl[p[3]] = function(...)
+				local t0 = num(prof()) or 0
+				stack[#stack + 1] = 0
+				local r = packed(pcall(orig, ...))
+				local took = (num(prof()) or t0) - t0
+				local inner = table.remove(stack) or 0
+				sum[name] = (sum[name] or 0) + math.max(0, took - inner)
+				if #stack > 0 then stack[#stack] = stack[#stack] + took end
+				if not r[1] then error(r[2], 0) end
+				return unpack(r, 2, r.n)
+			end
+		end
+	end
+	local t0 = num(prof()) or 0
+	local ok, err = pcall(call, W)
+	local total = (num(prof()) or t0) - t0
+	for i = #undo, 1, -1 do undo[i][1][undo[i][2]] = undo[i][3] end
+	local list, known = {}, 0
+	for name, ms in pairs(sum) do
+		known = known + ms
+		if ms >= 0.05 then list[#list + 1] = { name, ms } end
+	end
+	if total - known >= 0.05 then list[#list + 1] = { "other", total - known } end
+	table.sort(list, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+	local words = {}
+	for i = 1, math.min(8, #list) do words[i] = ("%s %.1f"):format(list[i][1], list[i][2]) end
+	return ok, err, #words > 0 and table.concat(words, ", ") or nil
+end
+-- how many strings of text Wuber has made (W.Theme.allText); nil when it keeps no such list
+local function textCount(W)
+	local all = type(W.Theme) == "table" and W.Theme.allText
+	if type(all) ~= "table" then return nil end
+	local n = 0
+	for _ in pairs(all) do n = n + 1 end
+	return n
+end
+
 local d -- the pass in progress: { W, i, rows, frame, ... }
 
 local function stop(why)
@@ -150,9 +227,10 @@ local function runChange(c, m0)
 	local W = d.W
 	local row = { id = c[1], label = c[2] }
 	local t0 = profNow()
-	local ok, err = pcall(c[3], W)
+	local ok, err, parts = timed(W, c[3])
 	local t1 = profNow()
 	row.ms = (t0 and t1) and math.max(0, t1 - t0) or 0
+	row.parts = parts
 	if not ok then row.note = "error: " .. tostring(err):sub(1, 120) end
 	row.frame, row.frames = 0, 0
 	d.rows[#d.rows + 1] = row
@@ -206,7 +284,7 @@ local function begin(W)
 	f:Show()
 	d = { W = W, i = 0, rows = {}, frame = f, startKB = memKB(), fold = copy(W.db.fold) }
 	-- what the Auto check saves: the table is filled as the pass goes, so a pass stopped early keeps its rows
-	d.out = { v = 1, rows = d.rows, startKB = d.startKB }
+	d.out = { v = 1, rows = d.rows, startKB = d.startKB, texts = textCount(W) }
 	L.speedRows = d.out
 	L.After(0.2, nextChange)
 end
