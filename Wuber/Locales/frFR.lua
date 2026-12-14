@@ -4285,8 +4285,8 @@ L["Rush Hour"] = "Heure de pointe"
 L["Complete 3 paid summons within 20 minutes."] = "Effectuez 3 invocations payées en moins de 20 minutes."
 
 L["Your Wuber Helper is out of date: wuber.io/helper"] = "Votre Wuber Helper est obsolète : wuber.io/helper"
-L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "Les nouveaux pilotes voient leur premier service en cinq étapes, plus dix médailles de conduite, les passagers aidés, la progression Pionnier et le type de royaume mémorisé dans les réglages."
-L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Les cliqueurs obtiennent leur compteur de clics, une carte de fin de service, des alertes de besoin de cliqueurs et l'option Rester entre les portails, et les passagers voient les pilotes plus vite."
+L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "Les nouveaux chauffeurs voient leur premier service en cinq étapes, plus dix médailles de conduite, les passagers aidés, la progression Pionnier et le type de royaume mémorisé dans les réglages."
+L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Les cliqueurs obtiennent leur compteur de clics, une carte de fin de service, des alertes de besoin de cliqueurs et l'option Rester entre les portails, et les passagers voient plus vite les chauffeurs ouverts."
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
 L["Goal reached"] = "Objectif atteint"
 -- FX/Moments.lua (2.6.5 after dark: the thanks after a ride)
@@ -4310,7 +4310,7 @@ L["Nothing to report yet. Play a little longer, then try again."] = "Rien à sig
 L["Coupon available"] = "Coupon disponible"
 L["Coupon redeemed"] = "Coupon utilisé"
 L["Issue coupon"] = "Émettre un coupon"
-L["Marks this summon paid at no charge"] = "Marque cette invocation payée sans frais"
+L["Marks this summon paid at no charge"] = "Marque cette invocation comme payée, sans frais"
 L["One complimentary future summon"] = "Une future invocation sans frais"
 L["Redeem coupon"] = "Utiliser coupon"
 L["Saved on this account for your Warlocks. Never sent to other players."] = "Enregistré sur ce compte pour vos démonistes. Jamais envoyé aux autres joueurs."

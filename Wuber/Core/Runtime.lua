@@ -708,6 +708,8 @@ end
 -- The player's name can be unknown at login: asked again once the world is loaded.
 W.On("PLAYER_ENTERING_WORLD", function()
 	if not W.myName or W.myName == "?" then learnName() end
+	-- (login and every loading screen: the character's side, server id and realm type for the saved file; Core.Base)
+	W.Safe("char facts", W.SaveCharFacts)
 end)
 
 W.On("PLAYER_LOGIN", function()
