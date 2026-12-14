@@ -149,6 +149,9 @@ test("channel slots 265: B1 v2 nothing at login; a driver holds LIVE and NEXT, a
 		eq((ours(r)), 0, "seed " .. seed .. ": the rider joined nothing at login")
 		eq((ours(d)), 0, "seed " .. seed .. ": the driver joined nothing at login")
 		local before = #r.player.channels
+		-- (her one look at WuberNet was taken in an earlier session and heard no 2.6.4 client: the rider's bridge does not
+		-- hold it; rider_bridge_265_test)
+		chan(r).state().oldLookAt = 1
 		T.goOnline(d)
 		ok(until_(w, 60, function() return d.W.OnNetwork() and inList(d, chan(d).Name(1)) end) ~= nil,
 			"seed " .. seed .. ": the shift started: the driver holds LIVE (the first name) and NEXT")

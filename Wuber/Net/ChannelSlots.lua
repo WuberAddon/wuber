@@ -1128,8 +1128,11 @@ local function coldHash(s)
 end
 Mod.coldHash = coldHash -- (tests)
 
-local function listsAnyone()
-	return type(W.drivers) == "table" and next(W.drivers) ~= nil
+-- Whether she lists any driver (key: that driver).
+local function listsAnyone(key)
+	local d = type(W.drivers) == "table" and W.drivers or nil
+	if key then return d ~= nil and d[key] ~= nil end
+	return d ~= nil and next(d) ~= nil
 end
 
 -- Her cold Q's echo did not come back and nothing at all was heard on that name: with no voice, the name is set aside.
@@ -1392,7 +1395,7 @@ local function coldWhispers()
 	for _, e in ipairs(list) do
 		if n >= K.OLD_WHISPERS then break end
 		local asked = fb and type(fb.qAt) == "table" and fb.qAt[e.key] or nil
-		if e.key and e.addr and not e.unconfirmed and not W.drivers[e.key] and not (asked and t - asked < gap)
+		if e.key and e.addr and not e.unconfirmed and not listsAnyone(e.key) and not (asked and t - asked < gap)
 			and not (BaseMod.away and BaseMod.away(e.key, t)) then
 			if not D.sendMentionQ(e.key, e.addr) then break end -- (the cap is spent)
 			n = n + 1

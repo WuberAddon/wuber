@@ -1,7 +1,8 @@
 -- 2.6.5, faction first (the maintainer's question of 13 Dec 2026, Claude's pick; the network spec's Walk, LIVE and B4):
 -- place 1 is the faction's own first name and WuberNet is no place of a 2.6.5 walk. A 2.6.5 driver who heard a 2.6.4
 -- client in the last 30 minutes holds WuberNet beside her LIVE as the bridge, in NEXT's slot, and speaks there as 2.6.4
--- did; with none heard for 30 minutes she leaves it and holds NEXT again. Riders on 2.6.5 never join WuberNet. Never
+-- did; with none heard for 30 minutes she leaves it and holds NEXT again. Riders on 2.6.5 join WuberNet only as their own
+-- bridge (rider_bridge_265_test). Never
 -- three Wuber names; Horde and Alliance never share a name.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -123,7 +124,8 @@ test("faction first: a 2.6.5 rider and driver meet on the faction name within 10
 		ok(metAt ~= nil and metAt <= 10, tag .. ": they meet on " .. tostring(chan(d).Name(1)) .. " within 10 s ("
 			.. tostring(metAt) .. " s; driver on " .. tostring(d.W.CHANNEL) .. ", rider on " .. tostring(r.W.CHANNEL) .. ")")
 		eq(joins[ANITA] or 0, 0, tag .. ": the driver never joined WuberNet")
-		eq(joins[TESTCHAR] or 0, 0, tag .. ": the rider never joined WuberNet")
+		-- (the rider's bridge, 14 Dec: her one look a session may try WuberNet once; never again while it fails)
+		ok((joins[TESTCHAR] or 0) <= 1, tag .. ": the rider tried WuberNet at most once, her look (" .. tostring(joins[TESTCHAR]) .. ")")
 		T.clean(w)
 	end
 end)
@@ -174,7 +176,9 @@ test("faction first: a 2.6.5 driver who heard a 2.6.4 rider holds her faction na
 	eq(gaps, 0, "looks in ten minutes at which the 2.6.4 rider did not list her")
 	ok(most <= 2, "never three Wuber names in ten minutes (" .. most .. ": " .. mostNames .. ")")
 	ok(lists(r, ANITA), "the 2.6.5 rider lists her")
-	eq(joins[TESTCHAR] or 0, 0, "the 2.6.5 rider never joined WuberNet")
+	-- (the rider's bridge, 14 Dec: she heard the 2.6.4 rider, so she may hold WuberNet beside her faction name, never as LIVE)
+	ok(r.W.CHANNEL ~= nil and r.W.CHANNEL:lower() ~= "wubernet", "the 2.6.5 rider's LIVE is never WuberNet (" .. tostring(r.W.CHANNEL) .. ")")
+	ok((ours(r)) <= 2, "the 2.6.5 rider never in three Wuber names (" .. select(2, ours(r)) .. ")")
 	local st = d.W.Mod("Net.ChannelSlots").status().stats
 	ok(st.oldD >= 9, "her D on WuberNet about every minute (" .. st.oldD .. ")")
 	T.clean(w)
