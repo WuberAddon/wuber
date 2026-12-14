@@ -114,12 +114,24 @@ local ADVERTS = {
 	"Portals for tips! %s",
 	"Portals up %s, tips appreciated",
 	"port service to %s",
+	"Ports to %s from %s",
+	"-- Ports to %s from %s --",
+	"Portals to %s from %s",
+	"ports from %2$s to %1$s",
 }
 -- buyers, and lines with no seller word: read as in 2.6.5
 local ASKS = {
 	"portal to %s",
 	"Portals to %s",
-	"Ports to %s from %s",
+	"port to %s from %2$s",
+	"WTB ports to %s from %2$s",
+	"LF ports to %s from %2$s",
+	"need ports to %s from %2$s",
+	"anyone doing ports to %s from %2$s",
+	"can someone do ports to %s from %2$s",
+	"ports to %s from %2$s pls",
+	"ports to %s from %2$s?",
+	"ports to %s",
 	"WTB port to %s",
 	"wtb portal %s",
 	"LF port %s",
@@ -174,10 +186,52 @@ for faction, cities in pairs(CITIES) do
 	end)
 end
 
+-- The maintainer's own examples (14 Dec), each way
+test("862: the plural advert shape is a seller's, a singular or asking line is a buyer's", function()
+	local _, _, DR = setup()
+	for _, line in ipairs({ "Ports to UC from ORG", "-- Ports to UC from ORG --", "Portals to TB from Org",
+		"ports from org to uc" }) do
+		eq(DR.PortalSeller(line), true, line)
+		eq(DR.PortalAsk(line), nil, line)
+	end
+	for _, line in ipairs({ "port from uc to org", "anyone port from UC to Org?", "WTB port to UC", "LF port uc",
+		"need a port to UC pls", "wtb portal org", "wtb ports to UC from org", "lf ports from org to uc",
+		"lfm ports to UC from org", "need ports to UC from org", "anyone ports from org to uc",
+		"can someone do ports to UC from org", "ports to UC from org pls", "ports to UC from org?" }) do
+		eq(DR.PortalSeller(line), false, line)
+	end
+	for _, line in ipairs({ "WTB port to UC", "LF port uc", "need a port to UC pls" }) do
+		eq(DR.PortalAsk(line), "Undercity", line)
+	end
+end)
+
+-- docs/corpus-270: the labelled chat lines. The seller rule drops no BUYER line.
+test("862: the corpus: no BUYER line is taken for a seller's", function()
+	local _, _, DR = setup()
+	local f = assert(io.open("docs/corpus-270/portal-lines.tsv", "rb"))
+	local buyers, sellers, caught = 0, 0, 0
+	for row in f:lines() do
+		local line, label = row:match("^([^\t]*)\t([^\t]*)\t")
+		if label == "BUYER" then
+			buyers = buyers + 1
+			eq(DR.PortalSeller(line), false, line)
+		elseif label == "SELLER" then
+			sellers = sellers + 1
+			if DR.PortalSeller(line) then caught = caught + 1 end
+			eq(DR.PortalAsk(line), nil, "a seller's line is no portal request: " .. line)
+		end
+	end
+	f:close()
+	eq(buyers, 122, "BUYER lines read")
+	eq(sellers, 112, "SELLER lines read")
+	ok(caught > 0, "the rule reads some of them")
+end)
+
 test("862: seller lines invite, whisper and list nobody", function()
 	local w, a, DR = setup()
 	for _, line in ipairs({ LINE, "WTS portals Org UC TB", "selling ports, tips welcome",
-		"Ports to UC from ORG for tips", "port from uc to org for tips" }) do
+		"Ports to UC from ORG for tips", "port from uc to org for tips", "Ports to UC from ORG",
+		"-- Ports to UC from ORG --", "ports from org to uc" }) do
 		say(w, a, line)
 		eq(invitesTo(w), 0, "not invited: " .. line)
 		eq(#w:whispersTo(MAGE), 0, "not whispered: " .. line)
@@ -186,7 +240,7 @@ test("862: seller lines invite, whisper and list nobody", function()
 end)
 
 test("862: a buyer's portal line is still invited", function()
-	for _, line in ipairs({ "WTB port to UC", "LF port uc", "need a port to UC pls", "Ports to UC from ORG" }) do
+	for _, line in ipairs({ "WTB port to UC", "LF port uc", "need a port to UC pls", "port to UC from ORG" }) do
 		local w, a = setup()
 		say(w, a, line)
 		eq(invitesTo(w), 1, "invited: " .. line)

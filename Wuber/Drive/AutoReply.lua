@@ -1,7 +1,7 @@
 -- Module: Drive.AutoReply
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
---   DR.ReplyPlace, DR.PortalAsk, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
+--   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
 --   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply
 -- Internals: NeedsMageSupplies
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
@@ -292,6 +292,37 @@ local function hasPhrase(norm, p)
 	return (" " .. norm .. " "):find(" " .. p .. " ", 1, true) ~= nil
 end
 
+-- (#862) A Mage selling portals, in a line that asks for nothing: "tips", "portals up", or the advert shape plural
+-- "Ports"/"Portals" + "to <place>" + "from <place>" in either order (the maintainer, 14 Dec). "WTS", "selling",
+-- "port service" and a price are refused elsewhere in DR.PortalAsk. One "port from X to Y" is a buyer.
+function DR.PortalSeller(text)
+	text = W.Str(text)
+	if not text or text:find("?", 1, true) then return false end
+	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
+	local words, me = {}, false
+	for w in norm:gmatch("%S+") do
+		if PORTAL_WANT[w] or w == "lfm" then return false end
+		words[#words + 1] = w
+	end
+	for _, p in ipairs({ "port me", "ports me", "tp me", "can i", "can you", "can u", "could i", "could you" }) do
+		if hasPhrase(norm, p) then return false end
+	end
+	if hasPhrase(norm, "tips") or hasPhrase(norm, "portals up") or hasPhrase(norm, "ports up") then
+		-- "me" alone keeps a tips line a buyer's ("portal me to X, tips")
+		return not hasPhrase(norm, "me")
+	end
+	if not (hasPhrase(norm, "ports") or hasPhrase(norm, "portals")) then return false end
+	local to, from = false, false
+	for i, w in ipairs(words) do
+		local nxt = words[i + 1]
+		-- ("if" is Ironforge after "to" or "from"; the place reader skips it as an English word)
+		if nxt and DR.PlaceEntry and (nxt == "if" or DR.PlaceEntry(nxt) or (words[i + 2] and DR.PlaceEntry(nxt .. " " .. words[i + 2]))) then
+			if w == "to" or w == "2" then to = true elseif w == "from" then from = true end
+		end
+	end
+	return to and from
+end
+
 function DR.PortalAsk(text)
 	text = W.Str(text)
 	if not text or text == "" or #text > 160 then return nil, "no text" end
@@ -334,13 +365,7 @@ function DR.PortalAsk(text)
 		end
 	end
 	if not hasPortal then return nil, "no portal word" end
-	-- (#862) a Mage selling portals says so: "tips" or "portals up" in a line that asks for nothing ("WTS", "selling",
-	-- "port service" and a price are refused elsewhere here). A place, or "ports to X from Y", is never a seller sign.
-	if not want and (hasPhrase(norm, "tips") or hasPhrase(norm, "portals up") or hasPhrase(norm, "ports up")) then
-		local me = hasPhrase(norm, "me") or hasPhrase(norm, "can i") or hasPhrase(norm, "can you") or hasPhrase(norm, "can u")
-			or hasPhrase(norm, "could i") or hasPhrase(norm, "could you")
-		if not me then return nil, "seller word" end
-	end
+	if DR.PortalSeller(text) then return nil, "seller word" end
 	if hasPhrase(norm, "port me") or hasPhrase(norm, "tp me") or startsPortal then want = true end
 	if not want then return nil, "no asking shape" end
 	for _, p in ipairs(advPhrases) do
