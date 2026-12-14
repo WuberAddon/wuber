@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Which hosted checks does this pull request need? (the maintainer's gate change of 14 Dec 2026.) Standard library only.
 
-  python3 tools/ci-scope.py --event pull_request|push|schedule|workflow_dispatch
+  python3 tools/ci-scope.py --event pull_request|push|schedule|workflow_dispatch [--head-ref BRANCH]
 
 Prints (and writes to GITHUB_OUTPUT):
   heavy=yes|no   no: a docs-only pull request. Only the quick checks run (ci.yml: quick and quick-changed).
   layout=yes|no  no: no screen, word or layout-check input changed. The layout and layout-extra jobs of checks-heavy.yml
                  pass at once, like the languages pass (tools/text-scope.sh).
 Read from the tested merge commit: the files that differ from its first parent (checkout with fetch-depth 2 or more).
-Anything but a pull request (push to main, nightly, by hand), a commit that is no merge, and every doubt answer yes.
+Anything but a pull request (push to main, nightly, by hand), a release pull request (head release/...; also read from
+the environment's HEAD_REF), a commit that is no merge, and every doubt answer yes.
 """
 import argparse
 import os
@@ -79,8 +80,10 @@ def show(rev, path):
         return None
 
 
-def decide(event):
+def decide(event, head_ref=""):
     """(heavy, layout, why)"""
+    if (head_ref or "").startswith("release/"):
+        return True, True, "release pull request (%s): everything runs" % head_ref
     if event != "pull_request":
         return True, True, "not a pull request (%s): everything runs" % (event or "no event")
     try:
@@ -103,7 +106,9 @@ def decide(event):
 def main(argv=None, env=os.environ):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--event", required=True)
-    heavy, layout, why = decide(ap.parse_args(argv).event)
+    ap.add_argument("--head-ref", default=env.get("HEAD_REF", ""))
+    a = ap.parse_args(argv)
+    heavy, layout, why = decide(a.event, a.head_ref)
     lines = "heavy=%s\nlayout=%s\n" % ("yes" if heavy else "no", "yes" if layout else "no")
     print("ci-scope: " + why)
     sys.stdout.write(lines)

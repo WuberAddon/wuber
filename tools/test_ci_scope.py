@@ -59,6 +59,13 @@ class Layout(unittest.TestCase):
         self.assertTrue(layout(p, after=None))
 
 
+class Release(unittest.TestCase):
+    def test_a_release_head_runs_everything(self):
+        # no git call is made: the head alone decides, so a docs-only release change still runs every check
+        for event in ("pull_request", "push"):
+            self.assertEqual(S.decide(event, "release/2.7.0")[:2], (True, True))
+
+
 class Git(unittest.TestCase):
     """The diff is the merge commit against its first parent."""
 

@@ -22,11 +22,12 @@ def problems(env):
     elif qc not in ("success", "skipped"):  # quick-changed only runs for pull requests
         out.append("quick-changed: %s" % qc)
     heavy = env.get("HEAVY")
-    if event == "pull_request" and env.get("HEAVY_NEEDED") == "no" and heavy == "skipped":
+    release = (env.get("HEAD_REF") or "").startswith("release/")
+    if event == "pull_request" and env.get("HEAVY_NEEDED") == "no" and heavy == "skipped" and not release:
         pass  # a docs-only pull request: quick's tools/ci-scope.py said no heavy checks
     elif heavy == "success":
         pass  # ran here
-    elif (heavy == "skipped" and env.get("WHERE") == "garage" and env.get("WAIT") == "success"
+    elif (not release and heavy == "skipped" and env.get("WHERE") == "garage" and env.get("WAIT") == "success"
           and env.get("REMOTE") == "success"):
         pass  # ran in the proven overflow run
     else:

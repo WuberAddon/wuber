@@ -108,6 +108,8 @@ jobs:
           expect: ${{ inputs.sha }}
       - name: Did the screens or words change?
         id: scope
+        env:
+          HEAD_REF: ${{ inputs.head_ref }} # a release pull request runs everything
         run: python3 tools/ci-scope.py --event "${{ inputs.event }}"
       - name: Install Lua 5.1
         if: steps.scope.outputs.layout == 'yes'
@@ -150,6 +152,8 @@ jobs:
           expect: ${{ inputs.sha }}
       - name: Did the screens or words change?
         id: scope
+        env:
+          HEAD_REF: ${{ inputs.head_ref }} # a release pull request runs everything
         run: python3 tools/ci-scope.py --event "${{ inputs.event }}"
       - name: Install Lua 5.1
         if: steps.scope.outputs.layout == 'yes'
@@ -196,8 +200,10 @@ jobs:
         env:
           EVENT: ${{ inputs.event }}
           BASE: ${{ inputs.base_ref }}
+          HEAD_REF: ${{ inputs.head_ref }}
         run: |
           if [ "$EVENT" != pull_request ]; then echo "run=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          case "$HEAD_REF" in release/*) echo "run=yes" >> "$GITHUB_OUTPUT"; echo "release pull request: everything runs"; exit 0 ;; esac
           # tools/text-scope.sh: the one list tools/pr-checks.sh uses too (Locales, UI, Theme, player text in Drive, the gate's own files)
           scope=$(bash tools/text-scope.sh "$(git merge-base "origin/$BASE" HEAD)")
           echo "$scope"

@@ -74,6 +74,8 @@ jobs:
       - uses: ./.github/actions/merge-check
       - name: Which checks does this change need?
         id: scope
+        env:
+          HEAD_REF: ${{ github.head_ref }} # a release pull request runs everything
         run: python3 tools/ci-scope.py --event "${{ github.event_name }}"
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
@@ -240,6 +242,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           QUICK: ${{ needs.quick.result }}
           HEAVY_NEEDED: ${{ needs.quick.outputs.heavy }}
+          HEAD_REF: ${{ github.head_ref }}
           QUICK_CHANGED: ${{ needs.quick-changed.result }}
           HEAVY: ${{ needs.heavy.result }}
           WHERE: ${{ needs.route.outputs.where }}

@@ -2,6 +2,7 @@
 """Tests of the CI overflow wiring (tools/ci-overflow, .github/workflows/ci.yml and checks-heavy.yml).
 The point: the overflow runs the IDENTICAL heavy checks, and all-checks never passes a commit whose heavy checks did not
 pass here or in a proven overflow run. Standard library only (runs in the hosted "quick" job)."""
+import importlib.util
 import os
 import re
 import sys
@@ -145,6 +146,29 @@ class Decide(unittest.TestCase):
         self.check(False, HEAVY="skipped", WHERE="", WAIT="skipped", REMOTE="")
         self.check(True, HEAVY="success", WHERE="garage", WAIT="success", REMOTE="fallback")
         self.check(False, HEAVY="failure", WHERE="garage", WAIT="success", REMOTE="fallback")
+
+
+class ReleasePath(unittest.TestCase):
+    """A release pull request's path never changes: every job, all on our own runners."""
+
+    def test_route_stays_home(self):
+        for mode in ("on", "always"):
+            self.assertEqual(route.static_reason(dict(BASE, CI_OVERFLOW=mode, HEAD_REF="release/2.7.0")),
+                             "release pull request")
+
+    def test_scope_rules_answer_run_everything(self):
+        spec = importlib.util.spec_from_file_location("ci_scope", os.path.join(ROOT, "tools", "ci-scope.py"))
+        scope = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(scope)
+        self.assertEqual(scope.decide("pull_request", "release/2.7.0")[:2], (True, True))
+        self.assertIn("release/*) echo \"run=yes\"", HEAVY)
+        self.assertEqual(HEAVY.count("HEAD_REF: " + E + " inputs.head_ref }}"), 3)
+
+    def test_skipped_heavy_fails_a_release(self):
+        for kv in ({"HEAVY_NEEDED": "no", "WHERE": ""},
+                   {"HEAVY_NEEDED": "yes", "WHERE": "garage", "WAIT": "success", "REMOTE": "success"}):
+            env = dict(OK, HEAVY="skipped", HEAD_REF="release/2.7.0", **kv)
+            self.assertNotEqual(decide.problems(env), [], env)
 
 
 BASE = {"CI_OVERFLOW": "on", "EVENT": "pull_request", "REPO": "WuberAddon/wuber", "HEAD_REPO": "WuberAddon/wuber",
