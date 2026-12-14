@@ -30,7 +30,6 @@
 --
 local _, W = ...
 local Mod = W.Module("UI.Rider.Home", { "UI.Kit", "UI.Rider.HomeMap", "UI.Rider.Cards", "UI.Rider.ListBar" })
-
 local KitMod = W.Mod("UI.Kit")
 local HomeMapMod = W.Mod("UI.Rider.HomeMap")
 local CardsMod = W.Mod("UI.Rider.Cards")
@@ -71,13 +70,11 @@ local noGlow = T.NoGlow -- (design round 1) the shared no-op glow, Theme.Widgets
 local A = T.Animate
 local Try = T.Try
 local UI = W.UI
-
 -- (HUNT-52) the first seconds after login: the network join is still pending, so "can't reach" waits
 -- (the join is tried at once and again every 10 s; after JOIN_GRACE the line shows as before)
 local JOIN_GRACE = 15
 local loginAt = nil
 W.OnLogin(function() loginAt = now() end)
-
 -- "Tell me when a driver to X comes online" (W.ToggleWatch from Net; W.db.watch by place key).
 local function watchKey(place)
 	local fn = W.WatchKey or W.PlaceKey
@@ -1013,6 +1010,7 @@ local function updateWhere(s, all)
 		setShown(w.pay1, true); setShown(w.pay2, true)
 		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest((not (W.net and W.net.cantSend)) and go or nil, selected) end
 	end
+	if UI.FlightMap then UI.FlightMap.WhereSlot(w, w.allBtn, w.pay2:IsShown() and w.pay2 or go) end
 end
 
 local function buildHome(body)
@@ -1270,7 +1268,8 @@ local function buildHome(body)
 			T.Fit(s.bell.label); s.listTop = s.listTop + 38
 		end
 		local mine, bc = UI.BountyMine(), s.bountyChip
-		s.emptyUnder = nil
+		s.emptyUnder, s.flightRow = nil, nil
+		if UI.FlightMap then local fh, fr = UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", #list == 0) s.listTop = s.listTop + fh if fr then s.emptyUnder = fr end end
 		local deferForYou = (not f) and (not s.wide) and (ud ~= nil) and (#list > 0) and s.forYou ~= nil and type(CardsMod.layoutForYou) == "function"
 		if not deferForYou then
 			local fyH = (not f and s.forYou and type(CardsMod.layoutForYou) == "function") and CardsMod.layoutForYou(s, s.listTop) or 0
@@ -1321,8 +1320,6 @@ local function buildHome(body)
 		else
 			rc:Hide()
 		end
-			if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
-		do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
 		local raidMain = raid ~= nil and not raid.queued
 		if ud then
 			u.key = ud.key
@@ -1338,6 +1335,9 @@ local function buildHome(body)
 			u.key = nil
 			u:Hide()
 		end
+			if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
+		do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
+		if UI.FlightMap and #list == 0 and not f then UI.FlightMap.EmptySlot(s, content, PAD) end
 		-- (2.3.2, E2) the card is gone because no driver serves the usual place: say so, no button
 		local note = s.usualNote
 		local upl = (not f and not ud and not own and onNetwork()) and usualPlace() or nil
@@ -1384,6 +1384,7 @@ local function buildHome(body)
 		end
 		local function placeBelowRows(rowsH)
 			local top, totalRowsH = s.gfPushed and (s.listTop or 0) or (s.rowsTop or s.listTop or 0), s.gfPushed and 0 or (rowsH or 0)
+			if UI.FlightMap and not s.gfPushed then local fh = UI.FlightMap.HomeSlot(content, PAD, totalRowsH > 0 and (top + totalRowsH + 8) or top, "under", #list == 0) if fh > 0 then totalRowsH = totalRowsH + fh end end
 			if not s.gfPushed and s.gfFirst and (s.gfBlockH or 0) > 0 then
 				local gy = totalRowsH > 0 and (top + totalRowsH + 8) or top
 				s.gfFirst:ClearAllPoints(); s.gfFirst:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -gy)
@@ -1584,6 +1585,8 @@ local function buildHome(body)
 					plainTop = (seenBlockOn or e.moreOpen == true) and 6 or (s.preGfUnder and 15 or 19)
 					if plain and not bplace then e.title:ClearAllPoints() e.title:SetPoint("TOP", e, "TOP", 0, -plainTop) end
 				end
+				if s.flightRow and need(plainTop) > room and s.flightRow == (belowGF and s.preGfUnder or s.emptyUnder) then local under; under, off = UI.FlightMap.DropEmpty(s, e, clip, EMPTY_GAP, PAD, belowGF); avail = clipH - off
+					room = bplace and (avail - (T.MAIN.foot - 8) - T.MAIN.h - 12) or (avail - 8); plainTop = (seenBlockOn or e.moreOpen == true) and 6 or (under and 15 or 19); if plain and not bplace then e.title:ClearAllPoints() e.title:SetPoint("TOP", e, "TOP", 0, -plainTop) end end
 				local top = plain and plainTop or (24 + 56 + 16)
 				local function dropDisc()
 					top = plainTop
@@ -1889,7 +1892,6 @@ local function homeFrame(s, elapsed)
 	end
 	-- (the scroll bar is the shared T.EdgeFade one; Home no longer draws a second)
 end
-
 -- (REC-01) /wuber why, read only: why "Your usual" (the card, s.update) is not on Home, or nil when it
 -- shows; the first rule in s.update's order.
 function Mod.WhyUsual()
@@ -1932,7 +1934,6 @@ function Mod.WhyUsual()
 	end
 	return W.Lf("Your usual: nobody is open at %s.", upl)
 end
-
 local BOUNTY_WHY = W.LWords(function() return {
 	drive = W.L["Bounties (driving): off in Settings."],
 	served = W.L["Bounty offers: a driver already serves that place."],
@@ -1984,7 +1985,6 @@ function Mod.WhyBounty()
 	if ownBeacon() then return BOUNTY_WHY.own end
 	return nil
 end
-
 W.Listen("SETTINGS", function(key)
 	if key == "advanced" or key == "groupFinder" or key == "heardSellers" then UI.Refresh(true) end
 end)

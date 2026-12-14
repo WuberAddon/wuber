@@ -106,7 +106,7 @@ local function noise(e)
 end
 
 -- the node types the fake's flight map makes (tests/lib/fakes8.lua World:openTaxiMap)
-CF.TAXI_TYPES = { CURRENT = true, REACHABLE = true, NONE = true }
+CF.TAXI_TYPES = { CURRENT = true, REACHABLE = true, DISTANT = true }
 
 local function geomSize(o) return type(o) == "table" and num(o.w) and (sv(o.w) .. " x " .. sv(o.h)) or nil end
 

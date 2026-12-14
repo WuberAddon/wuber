@@ -628,6 +628,7 @@ W.FlightMapShownAt = 0
 local function mapOpened()
 	W.Safe("flights", W.LearnFlights)
 	W.Safe("flight nodes", W.LearnFlightNodes)
+	if W.FlightKnown then W.Safe("flight known", W.FlightKnown.MapOpened) end -- (nil: /reload with the old file list)
 	times("MapOpened")
 	W.Fire("FLIGHTS")
 end
@@ -736,7 +737,7 @@ function W.FlightInfo(dest)
 end
 
 -- Whether `place` is a flight point on the currently open flight map that cannot be flown to
--- (not "CURRENT" and not "REACHABLE", e.g. "NONE" for an undiscovered flight point).
+-- (not "CURRENT" and not "REACHABLE", e.g. "DISTANT" for one the character doesn't have).
 function W.FlightUnreachable(place)
 	local shown = false
 	for _, f in ipairs({ TaxiFrame or false, FlightMapFrame or false }) do

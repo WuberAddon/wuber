@@ -106,6 +106,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Net/HelperChannels.lua",
 	-- 2.6.5: free chat channel slots and the one-time tip
 	"Net/Slots.lua",
+	-- 2.7.0: flight map filler (which flight paths a character has; the page follows)
+	"Core/FlightKnown.lua", "Net/Explore.lua", "UI/Rider/FlightMap.lua",
 	-- 2.6.1: Scroll of Liminal Passage anti-abuse protection
 	"Drive/ScrollHop.lua",
 	-- 2.6.3: Lead whisper-back notes and relayed public-request reply

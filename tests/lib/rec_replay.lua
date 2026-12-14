@@ -517,7 +517,7 @@ local function taxiOpen(cx, row)
 	local nodes = {}
 	if d then
 		for i, n in ipairs(d.nodes) do
-			nodes[i] = { name = str(n[1]) or ("Node " .. i), type = str(n[2]) or "NONE", cost = num(n[3]) or 0, x = num(n[4]) or 0, y = num(n[5]) or 0 }
+			nodes[i] = { name = str(n[1]) or ("Node " .. i), type = str(n[2]) or "DISTANT", cost = num(n[3]) or 0, x = num(n[4]) or 0, y = num(n[5]) or 0 }
 		end
 		cx.lastNodes = nodes
 	else

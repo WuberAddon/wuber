@@ -96,7 +96,7 @@ local UI = W.UI
 
 local screens = {}
 ui.screens = screens
-local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, sorry = 5 }
+local SCREEN_RANK = { home = 1, flightmap = 2, confirm = 2, finding = 3, found = 4, done = 5, sorry = 5 }
 
 -- (2.6.5) height, width: read once for all the big pieces (T.ScreenSize)
 local function screenSize()
@@ -695,7 +695,7 @@ function UI.SelectTab(name)
 	if not found then return false end
 	local old = ui.tab
 	-- (r53 A) a click on the Ride tab while Ride is up leaves the driver's confirm page for Home (a ride in progress keeps its page)
-	if old == name and name == "Ride" and ui.manual == "confirm" and not ui.settingsOpen then
+	if old == name and name == "Ride" and (ui.manual == "confirm" or ui.manual == "flightmap") and not ui.settingsOpen then
 		local rv = rideView()
 		if not (rv and not ui.dismissed[rv.id]) then
 			ui.manual = "home"
@@ -748,6 +748,7 @@ local function wantedScreen()
 	end
 	if bookActive then return "finding" end
 	if ui.manual == "confirm" and (ui.confirmKey or ui.placeName) then return "confirm" end
+	if ui.manual == "flightmap" and screens.flightmap then return "flightmap" end
 	return "home"
 end
 
@@ -1057,6 +1058,7 @@ local function buildWindow()
 	screens.found = RideMod.buildFound(ride)
 	screens.done = DoneMod.buildDone(ride)
 	screens.sorry = DoneMod.buildSorry(ride)
+	if UI.FlightMap then screens.flightmap = UI.FlightMap.Build(ride) end
 	ui.tab = "Ride"
 	ride:Show()
 	if type(UI.BuildTrips) == "function" then
@@ -1338,6 +1340,7 @@ function UI.Show(screen, arg)
 		if rv and rideActive(rv) then ui.peek = rv.id end
 		if wantedScreen() == "home" then goTo("home", nil, shut) end
 	elseif screens[screen] then
+		if screen == "flightmap" then ui.manual = screen end
 		goTo(screen, arg, shut)
 	end
 	UI.Refresh(true)

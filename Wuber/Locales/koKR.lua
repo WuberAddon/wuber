@@ -4326,6 +4326,30 @@ L["Window height changes after combat"] = "전투 후에 창 높이가 변경됩
 -- UI/WhatsNew.lua (2.6.5)
 L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
 L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+
+-- UI/Rider/FlightMap.lua
+L["All %d flight paths. Nice one!"] = "비행 경로 %d개 모두 완료. 잘했어요!"
+L["%s: %d of %d. %s: open a flight map there to count it."] = "%s: %d / %d. %s: 그곳에서 비행 지도를 열면 집계됩니다."
+L["%d of %d flight paths"] = "비행 경로 %d / %d"
+L["FLIGHT MAP"] = "비행 지도"
+L["%s, %d yards away"] = "%s, %d미터 거리"
+L["Nobody summons there right now"] = "지금 그곳으로 소환하는 기사가 없습니다"
+L["From %s, your nearest flight path: a ride of at least %d min"] = "가장 가까운 비행 경로 %s에서 탈것으로 최소 %d분"
+L["%s: counted"] = "%s: 집계됨"
+L["%s: not counted yet"] = "%s: 아직 미집계"
+L["%d to go · %d with a driver open now"] = "남은 경로 %d · 지금 예약 가능한 기사 %d명"
+L["Open any flight map once."] = "아무 비행 지도나 한 번 열어 보세요."
+L["Wuber then lists the flight paths this character still lacks, and who can summon you there."] = "그러면 Wuber가 이 캐릭터에게 아직 없는 비행 경로와 그곳으로 소환해 줄 수 있는 사람을 보여 줍니다."
+L["Driver open now"] = "지금 예약 가능한 기사"
+L["No driver right now"] = "지금 기사 없음"
+L["Wuber counts your flight paths when you open a flight map. Nothing is sent."] = "비행 지도를 열면 Wuber가 비행 경로를 집계합니다. 아무것도 전송되지 않습니다."
+L["Got one of these already? Open the flight map there and it's ticked off."] = "이미 배운 경로가 있나요? 그곳에서 비행 지도를 열면 완료로 표시됩니다."
+L["Flight map"] = "비행 지도"
+L["FLIGHT PATHS NOTED"] = "비행 경로 확인됨"
+L["%d of %d in %s"] = "%d / %d개 (%s)"
+L["Wuber can show the %d you lack and who summons there."] = "Wuber가 아직 없는 경로 %d곳과 그곳으로 소환하는 사람을 보여 줄 수 있습니다."
+L["Flight map card"] = "비행 지도 카드"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
@@ -4484,11 +4508,4 @@ L["Riders find drivers faster and more reliably: Wuber uses your own faction's c
 -- L["tells the price, "] = "가격을 알리는 중, "
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
-
-
-
-
-
-
-
 end

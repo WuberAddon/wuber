@@ -19,7 +19,7 @@ local function addDriver(r, key, opts)
 	}
 end
 
-test("cant_fly: W.FlightUnreachable distinguishes CURRENT, REACHABLE, NONE, off-map, and closed map", function()
+test("cant_fly: W.FlightUnreachable distinguishes CURRENT, REACHABLE, DISTANT, off-map, and closed map", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Thunder Bluff", screenW = 1365, screenH = 768 })
 	T.settle(w)
@@ -30,7 +30,7 @@ test("cant_fly: W.FlightUnreachable distinguishes CURRENT, REACHABLE, NONE, off-
 	w:openTaxiMap(r, H.realTaxi("Kalimdor", "Thunder Bluff", { known = { "Orgrimmar" } }))
 	eq(W.FlightUnreachable("Thunder Bluff"), false, "false for CURRENT node")
 	eq(W.FlightUnreachable("Orgrimmar"), false, "false for REACHABLE node")
-	eq(W.FlightUnreachable("Gadgetzan"), true, "true for undiscovered NONE node on this map")
+	eq(W.FlightUnreachable("Gadgetzan"), true, "true for undiscovered DISTANT node on this map")
 	eq(W.FlightUnreachable("Undercity"), false, "false for place not on this continent's map")
 
 	w:closeTaxiMap(r)

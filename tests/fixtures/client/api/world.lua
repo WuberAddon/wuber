@@ -776,10 +776,10 @@ return {
 		name = "TaxiNodeGetType",
 		calls = 3,
 		first = "Wuber/Core/Flights.lua:303",
-		fake = "TaxiNodeGetType(slot) is nil before first TAXIMAP_OPENED; once open returns 'CURRENT', 'REACHABLE', or 'NONE'",
+		fake = "TaxiNodeGetType(slot) is nil before first TAXIMAP_OPENED; once open returns 'CURRENT', 'REACHABLE', or 'DISTANT'",
 		evidence = "one-real-case",
-		source = "tests/fixtures/rec/lab-real-facts.lua:199 (taxi.reachable)",
-		build = "71037",
+		source = "tests/fixtures/rec/lab-real-facts.lua:199 (taxi.reachable); the word DISTANT: Lab 'Flight map facts', 9 Dec, build 71346",
+		build = "71346",
 	},
 	{
 		name = "TaxiNodeName",
