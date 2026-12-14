@@ -40,7 +40,7 @@ E.ART = {
 -- not pictures: a one-shot burst (FX/Effects.lua) plays for a second or two over whatever is on screen and is gone: its
 -- sprites (parts.tga's glow, ring, sparks and coins, the turning rays and runes) and the milestone burst's sheet (the
 -- 2 s celebration on the milestone pop's disc, under the pop's own words). The portal sheets stay pictures.
-E.ART_NOT = { "[/\\]fx[/\\]parts", "[/\\]fx[/\\]rays", "[/\\]fx[/\\]runes", "[/\\]fx[/\\]milestone" }
+E.ART_NOT = { "[/\\]fx[/\\]parts", "[/\\]fx[/\\]rays", "[/\\]fx[/\\]runes", "[/\\]fx[/\\]milestone", "[/\\]fx[/\\]ad_milestone" }
 function E.isArt(path)
 	path = tostring(path or "")
 	for _, pat in ipairs(E.ART_NOT) do

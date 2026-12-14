@@ -4289,6 +4289,8 @@ L["New drivers see their first shift in five steps, plus ten driving medals, rid
 L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Los ayudantes de portal ven su conteo de clics, tarjeta de fin de turno, avisos de clic y una opción Quedarse entre portales, mientras los pasajeros ven conductores antes."
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
 L["Goal reached"] = "Objetivo alcanzado"
+-- FX/Moments.lua (2.6.5 after dark: the thanks after a ride)
+L["Thanks for riding with Wuber"] = "Gracias por viajar con Wuber"
 L["Set goal"] = "Fijar objetivo"
 L["Tonight's goal"] = "Objetivo de esta noche"
 L["Tonight: %s"] = "Esta noche: %s"
