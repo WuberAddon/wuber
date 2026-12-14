@@ -88,3 +88,62 @@ test("still here 265: a reloaded rider kicked off her name lists all 40 within 6
 	ok((tt.confirm or 0) >= 1, "a confirm turn went (" .. tostring(tt.confirm) .. ")")
 	T.clean(w)
 end)
+
+-- The confirm turn against the other two things due at that moment (the second PC's review of #866). Three drivers listed,
+-- then one table from one of them with 13 rows: 12 are taken on her word, the 13th waits for a second teller.
+local function tableWorld()
+	local w = slotWorld(1)
+	local drivers = {}
+	for i, name in ipairs({ "Bran Ashvale", "Corv Ashvale", "Dusk Ashvale" }) do
+		drivers[i] = T.driver(w, name)
+		T.goOnline(drivers[i])
+		w:advance(0.5)
+	end
+	w:advance(30)
+	local r = T.rider(w, TESTCHAR)
+	r.W.UI.Show("home")
+	w:advance(90)
+	local mod = r.W.Mod("Net.RingTurn")
+	local function overTable()
+		local teller, rows = r.W.Key(drivers[1].player.name), {}
+		for i = 1, 13 do
+			local name = "Told " .. string.char(64 + i) .. "row"
+			rows[i] = { key = r.W.Key(name), name = name, state = "o", age = 1, place = "", price = 0, mark = 1 }
+		end
+		mod.TT.asked[teller] = { at = r.W.Mod("Net.Base").now(), rec = {}, why = "poll" }
+		local waitN = mod.TT.waitN
+		mod.heard(teller, { what = "f", form = "Z", place = "", rows = rows })
+		ok(mod.TT.waitN > waitN, "a row waits for a second teller (" .. (mod.TT.waitN - waitN) .. ")")
+	end
+	return w, r, mod.TT, overTable
+end
+
+test("still here 265: a confirm turn is not given to a name of unknown version on a K.UNKNOWN_EVERY-th turn", function()
+	local w, r, TT, overTable = tableWorld()
+	local base = r.W.Mod("Net.Base")
+	TT.nextAt = base.now() + 40
+	TT.turns = r.W.Mod("Net.RingRider").K.UNKNOWN_EVERY - 1
+	local ghost = "Ghost Ashvale"
+	base.fb.unconfirmed[r.W.Key(ghost)] = { name = ghost, addr = ghost, at = base.now() }
+	local confirm, unknown = TT.st.confirm or 0, TT.st.unknown
+	overTable()
+	w:advance(4)
+	ok((TT.st.confirm or 0) == confirm + 1, "the confirm turn went (" .. tostring(TT.st.confirm) .. ")")
+	ok(TT.st.unknown == unknown, "no plain question took its place (" .. (TT.st.unknown - unknown) .. ")")
+	T.clean(w)
+end)
+
+test("still here 265: a poll due within K.CONFIRM_WAIT is the confirm turn, with its reserve when the question budget is spent", function()
+	local w, r, TT, overTable = tableWorld()
+	local base = r.W.Mod("Net.Base")
+	TT.nextAt = base.now() + 1
+	TT.turns = 0
+	local spent = 0 -- (topped up to exactly NETK.Q_CAP in the last 70 s: the reserve above it is still free)
+	for _, at in ipairs(base.fb.qSent) do if base.now() - at < 70 then spent = spent + 1 end end
+	for _ = spent + 1, base.NETK.Q_CAP do base.fb.qSent[#base.fb.qSent + 1] = base.now() end
+	local confirm = TT.st.confirm or 0
+	overTable()
+	w:advance(4)
+	ok((TT.st.confirm or 0) == confirm + 1, "the turn went as the confirm turn (" .. tostring(TT.st.confirm) .. ")")
+	T.clean(w)
+end)

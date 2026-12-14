@@ -495,9 +495,13 @@ local function turnStep(t)
 		TT.rest = nil
 	end
 	if t >= TT.nextAt then
-		-- every K.UNKNOWN_EVERY-th turn asks a name of unknown version instead (and any turn with nobody else to ask)
-		TT.turns = TT.turns + 1
-		local sent = TT.turns % K.UNKNOWN_EVERY == 0 and askUnknown(t)
+		-- every K.UNKNOWN_EVERY-th turn asks a name of unknown version instead (and any turn with nobody else to ask); a
+		-- confirm turn is no such turn and is not counted: rows are waiting for a table
+		local sent = false
+		if not TT.confirmDue then
+			TT.turns = TT.turns + 1
+			sent = TT.turns % K.UNKNOWN_EVERY == 0 and askUnknown(t)
+		end
 		local e, waitTo
 		if not sent then
 			e, waitTo = pickNext(t, TT.last)
@@ -660,9 +664,11 @@ local function confirmSoon(t)
 		if t - at < K.POLL then keep[#keep + 1] = at end
 	end
 	TT.confirms = keep
-	if #keep >= K.CONFIRM_MAX or TT.nextAt <= t + K.CONFIRM_WAIT then return end
+	local soon = TT.nextAt <= t + K.CONFIRM_WAIT -- (a turn is due by then anyway: it is the confirm turn, with its reserve)
+	if (soon and TT.confirmDue) or #keep >= K.CONFIRM_MAX then return end
 	keep[#keep + 1] = t
-	TT.nextAt, TT.confirmDue = t + K.CONFIRM_WAIT, true
+	TT.confirmDue = true
+	if not soon then TT.nextAt = t + K.CONFIRM_WAIT end
 	TT.st.confirmTurns = (TT.st.confirmTurns or 0) + 1
 end
 
