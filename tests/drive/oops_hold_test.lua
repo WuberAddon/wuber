@@ -466,3 +466,74 @@ for how, lift in pairs(LIFTS) do
 		eq(invitesTo(w), before + 1, "invited by itself again")
 	end)
 end
+
+-- The driver's own hold and an Oops's hold are kept apart: only Oops's is lifted by an invite by hand.
+local function oopsMark(DR) return (DR.db.book.oopsHold or {})[key(MAGE)] end
+
+-- the player's next line is a lead (held), and the driver invites them by hand
+local function handInvite(w, a, DR)
+	if DR.customers[key(MAGE)] then DR.Remove(DR.customers[key(MAGE)], "drop") end
+	w:advance(90)
+	local before = invitesTo(w)
+	say(w, a, NEW_LINE)
+	local lead = DR.customers[key(MAGE)]
+	eq(lead and lead.state, "lead", "listed for the driver to decide")
+	eq(invitesTo(w), before, "not invited by itself")
+	DR.Invite(lead)
+	w:advance(5)
+	eq(invitesTo(w), before + 1, "the click invites")
+end
+
+test("862: Oops on a player the driver already holds leaves the hold the driver's", function()
+	local w, a, DR = setup()
+	say(w, a, ASK)
+	eq(invitesTo(w), 1, "invited by itself")
+	DR.SetServeHold(MAGE, true)
+	eq(DR.Oops(DR.customers[key(MAGE)]), true, "Oops")
+	w:advance(5)
+	eq(oopsMark(DR), nil, "not marked as Oops's hold")
+	handInvite(w, a, DR)
+	ok(DR.ServeHold(MAGE), "the driver's hold stays")
+end)
+
+test("862: an Oops hold that ran out leaves no mark in the book", function()
+	local w, a, DR = setup()
+	wrongInviteThenOops(w, a, DR, ASK)
+	eq(oopsMark(DR), true, "control: Oops's hold")
+	w:skipRealClock((DR.BOOK.HOLD_DAYS + 1) * DAY)
+	eq(DR.ServeHold(MAGE), nil, "run out")
+	eq(oopsMark(DR), nil, "no mark left behind")
+	DR.SetServeHold(MAGE, true)
+	handInvite(w, a, DR)
+	ok(DR.ServeHold(MAGE), "the driver's later hold stays")
+end)
+
+test("862: a hold the driver sets while an Oops hold runs is the driver's", function()
+	local w, a, DR = setup()
+	wrongInviteThenOops(w, a, DR, ASK)
+	eq(oopsMark(DR), true, "control: Oops's hold")
+	DR.SetServeHold(MAGE, true)
+	handInvite(w, a, DR)
+	ok(DR.ServeHold(MAGE), "the driver's hold stays")
+end)
+
+test("862: a held player's plain whisper lifts nothing, a request from their Wuber app does", function()
+	local w = H.NewWorld({})
+	local a = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", shards = 10 })
+	local r = w:addClient(MAGE, { spot = "Orgrimmar", class = "MAGE", money = 1000000 })
+	w:advance(15)
+	local DR = a.W.Drive
+	DR.opts().autoInvite, DR.opts().watchPublic, DR.opts().autoPublic = true, true, true
+	ok(DR.SetOpen(true), "open")
+	w:advance(3)
+	wrongInviteThenOops(w, a, DR, ASK)
+	w:botWhisper(MAGE, a, "summon pls")
+	w:advance(9)
+	ok(DR.ServeHold(MAGE), "still held")
+	eq(invitesTo(w), 1, "nobody is invited")
+	eq(DR.customers[key(MAGE)] and DR.customers[key(MAGE)].state, "lead", "listed for the driver to decide")
+	ok(r.W.RequestRide(key(ANA)), "requested")
+	w:advance(9)
+	eq(DR.ServeHold(MAGE), nil, "the app request lifts the hold")
+	ok(DR.customers[key(MAGE)] and DR.customers[key(MAGE)].wuberRide, "and the ride is taken")
+end)
