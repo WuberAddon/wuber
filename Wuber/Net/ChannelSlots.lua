@@ -744,6 +744,11 @@ function Mod.tick()
 		if S.lastLive then
 			S.stats.moves = S.stats.moves + 1
 			say("move", S.lastLive .. " -> " .. tostring(live))
+			-- (a rider's failed joins were the old name's: her new name is not held to Net.Base's once a minute after two)
+			if not Mod.tester() and BaseMod.resetJoinTry then
+				W.net.joinFails = 0
+				BaseMod.resetJoinTry()
+			end
 		end
 		S.lastLive, S.liveSince = live, now()
 	end

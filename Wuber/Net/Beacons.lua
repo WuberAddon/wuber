@@ -1035,10 +1035,6 @@ local function tickBeacon()
 	end
 	-- (a wait running for this same beacon: nothing new; a change while it runs is looked at at once, holdBeacon)
 	if (beacon.pending and beacon.pendSig == signature(b)) or not (W.OnNetwork() or W.CommunityIndex()) then return end
-	if not beacon.online or signature(b) ~= beacon.sig or now() >= beacon.nextAt then
-		W.SendBeacon()
-		return
-	end
 	-- (Net.Channels, B5 v2) a D of hers was dropped (budget, hold, an outage's rest): her newest D goes once, as soon as
 	-- one would pass
 	local CH = W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")
@@ -1048,6 +1044,11 @@ local function tickBeacon()
 		-- (the dropped D was a change: it goes again as one, not as an unchanged "still here", Net.ChannelScale)
 		if beacon.changed then beacon.sig = nil end
 		W.SendBeacon()
+		return
+	end
+	if not beacon.online or signature(b) ~= beacon.sig or now() >= beacon.nextAt then
+		W.SendBeacon()
+		return
 	end
 end
 
