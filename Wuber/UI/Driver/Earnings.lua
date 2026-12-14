@@ -1442,16 +1442,17 @@ function D.HeatInfo(hm, cell)
 		end
 		need, two = best, true
 	end
-	local h = two and 44 or 28
-	hm.pill:SetHeight(h)
-	hm.pill.fill:SetHeight(h)
 	hm.pill:SetWidth(math.min(room, need) + 2 * PILL_PAD) -- sized first, so the text's fit measures the new width
 	-- (design round 4, F) the hint ("Tap a square for its numbers.") is caption text, no pill; a tapped square's numbers keep theirs
 	hm.pill.fill:SetShown(cell ~= nil)
 	hm.info:SetTextColor(T.RGB(cell and "white" or "muted"))
 	hm.info:SetText(text)
+	-- (2.7.0) two lines as tall as the client's font draws them (Korean's run taller): the pill and card grow with them
+	local h = two and math.max(44, math.ceil(N(hm.info:GetStringHeight()) or 0) + 16) or 28
+	hm.pill:SetHeight(h)
+	hm.pill.fill:SetHeight(h)
 	setShown(hm.pill, text ~= "")
-	local cardH = (N(hm.baseH) or 0) + (two and 16 or 0)
+	local cardH = (N(hm.baseH) or 0) + h - 28
 	local grew = math.abs((N(hm:GetHeight()) or 0) - cardH) > 0.5
 	if hm.baseH then hm:SetHeight(cardH) end
 	return grew
