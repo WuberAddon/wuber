@@ -54,7 +54,7 @@ NETK.FLY_CHAN_MAX = 1
 NETK.FLY_CHAN_MIN = 10
 NETK.FLY_CHAN_MAX_DELAY = 180
 local fly = { sent = {}, lastTo = {}, count = {}, sentTo = {}, heardFrom = {}, wants = {}, capable = {}, inAt = {},
-	asked = {}, retry = {}, checked = {}, queued = {}, seen = {}, later = {}, chanSent = {},
+	asked = {}, retry = {}, checked = {}, queued = {}, seen = {}, later = {}, chanSent = {}, vers = {}, newTowns = {},
 	out = 0, heard = 0, prunedAt = 0 }
 W.FlyNet = fly -- read by the tests
 
@@ -81,6 +81,25 @@ end
 
 local function sig(c, t) return tostring(c or "") .. "/" .. tostring(t or "") end
 
+-- (2.7.0) A copy older than 2.7.0 drops every entry that names a 2.7.0 town, so such an entry goes unasked only to a peer
+-- known to read it: her beacon or ride request said 2.7.0 or later, or she named such a town to us.
+local function newTown(k)
+	local p = W.ExactPlace(k or "")
+	return p ~= nil and p.since ~= nil
+end
+
+local function readsNewTowns(key)
+	if fly.newTowns[key] then return true end
+	local d = W.drivers[key] or W.hiddenDrivers[key]
+	local v = fly.vers[key] or (d and d.ver)
+	return v ~= nil and W.VerAtLeast(v, "2.7.0")
+end
+
+-- The version a rider's ride request carried (Net.Requests).
+function fly.heardVer(key, ver)
+	fly.vers[key], fly.checked[key] = ver, nil
+end
+
 -- The entries for an F to `key`, ranked, fitting one message; and their texts.
 local function pick(key)
 	local list = W.FlightShareList()
@@ -94,10 +113,11 @@ local function pick(key)
 	local d = W.drivers[key]
 	local dp = d and W.ExactPlace(d.dest or "")
 	local dest = dp and W.NormPlace(dp.name) or nil
-	local cand = {}
+	local cand, reads = {}, readsNewTowns(key)
 	for _, e in ipairs(list) do
 		local sg = sig(e.c, e.t)
-		if sentTo[e.k] ~= sg and heard[e.k] ~= sg then
+		if sentTo[e.k] ~= sg and heard[e.k] ~= sg
+			and (reads or wants[e.from .. "|" .. e.to] or not (newTown(e.from) or newTown(e.to))) then
 			local rank = 3
 			if wants[e.from .. "|" .. e.to] then
 				rank = 0
@@ -184,7 +204,7 @@ end
 -- the last half hour. Checked at most once a FLY_GAP, from the F paths themselves.
 local FORGET = 1800
 local PEER_MAPS = { "lastTo", "count", "sentTo", "heardFrom", "wants", "capable", "inAt", "checked", "queued", "seen",
-	"later", "chanSent" }
+	"later", "chanSent", "vers", "newTowns" }
 local function forget(t)
 	if t - fly.prunedAt < NETK.FLY_GAP then return end
 	fly.prunedAt = t
@@ -332,6 +352,7 @@ function CX.flyHeard(addr, key, f)
 		for _ in pairs(wants) do n = n + 1 end
 		for i = 3, math.min(#f, 5) do
 			local a, b = W.FLY.places(s, tostring(f[i]):match("^([^:]+):([^:]+)$"))
+			if a and (newTown(a) or newTown(b)) then fly.newTowns[key] = true end
 			if a and n < NETK.FLY_WANTS then
 				wants[a .. "|" .. b] = true
 				n = n + 1
@@ -347,6 +368,7 @@ function CX.flyHeard(addr, key, f)
 		local a, b, c, age, secs = tostring(f[i]):match("^([^:]+):([^:]+):(%d*):(%d+):(%d*)$")
 		local fa, fb0 = W.FLY.places(s, a, b)
 		local mins = fa and W.Int(age)
+		if fa and (newTown(fa) or newTown(fb0)) then fly.newTowns[key] = true end
 		if mins then
 			local cn, sn = W.Int(c), W.Int(secs)
 			if cn and (cn <= 0 or cn > W.FLY.MAX_COPPER) then cn = nil end

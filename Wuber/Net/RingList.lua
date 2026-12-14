@@ -376,7 +376,7 @@ end
 -- may come without it (Net.Beacons turnAnswer); fields 8 and 9 are then empty when unused.
 function Mod.qFields(place, ask, codes, ver, sync, hint, held)
 	if not (ask == "l" or ask == "s" or ask == "d") then return nil end
-	local out = { cleanPlace(place), ask, codesText(codes) }
+	local out = { cleanPlace(W.PlaceMatch(place)), ask, codesText(codes) } -- (the travelling name: an older copy knows no other)
 	if ask ~= "d" and type(ver) == "string" then
 		ver = W.Clean(ver, 12)
 		if ver ~= "" then out[4] = ver end
@@ -902,10 +902,10 @@ end
 -- Rows I can give
 ---------------------------------------------------------------------------
 
--- Two places are the same place when W.NormPlace says so (the one rule of this module); an empty place is no place.
+-- Two places are the same place when what they travel as (W.PlaceMatch) is one by W.NormPlace; an empty place is no place.
 local function same(a, b)
-	local na = W.NormPlace(a)
-	return na ~= "" and na == W.NormPlace(b)
+	local na = W.NormPlace(W.PlaceMatch(a))
+	return na ~= "" and na == W.NormPlace(W.PlaceMatch(b))
 end
 
 local function sortRows(rows)

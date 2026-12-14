@@ -81,6 +81,7 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | A shared flight price goes out at most once per this many seconds. | `NETK.FLY_GAP` | 60 | `Wuber/Net/Flights.lua` |
 | At most this many shared flight messages in the cap window. | `NETK.FLY_CAP` | 4 | `Wuber/Net/Flights.lua` |
 | A shared flight price goes out unasked only when nothing else waits to be sent, and never to an open driver. An asked price is answered. | (rule) | | `Wuber/Net/Flights.lua` |
+| A flight price naming a 2.7.0 town goes unasked only to a peer known to be 2.7.0 or later (older copies drop it). The new towns add town pairs to share, so a 2.7.0 peer can get messages for longer; the limits on these rows do not change. | (rule) | | `Wuber/Net/Flights.lua` |
 | Shared flight prices go to at most this many peers. | `NETK.FLY_PEER_MAX` | 10 | `Wuber/Net/Flights.lua` |
 | A flight message holds at most this many entries. | `NETK.FLY_ENTRIES` | 6 | `Wuber/Net/Flights.lua` |
 | A flight message is at most this many bytes. | `NETK.FLY_BYTES` | 250 | `Wuber/Net/Flights.lua` |

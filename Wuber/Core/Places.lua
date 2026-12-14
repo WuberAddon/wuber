@@ -5,7 +5,7 @@
 --   W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam,
 --   W.CleanService, W.PlaceLabel,
 --   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue,
---   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
+--   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceMatch, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
 --   W.FlightMasterPlace
 -- Internals: call, exact, ZONE_WORDS, SIDE_OF, F, TOWN_YARDS, nodeWorld, nearTown
 -- Uses: Core.Words (W.Words, the blocked-word lists)
@@ -445,6 +445,13 @@ function W.PlaceWireText(text)
 	if type(text) ~= "string" then return "" end
 	local w = W.PlaceWire(text)
 	return type(w) == "string" and w or text
+end
+
+-- What two places are matched as in a list question and its rows: the text each travels as, so an older copy's zone and my
+-- own new town there are one place. The name itself where the zone is not known here (Unknown would match any such town).
+function W.PlaceMatch(text)
+	local w = W.PlaceWireText(text)
+	return w == "Unknown" and text or w
 end
 
 -- What a heard text names, given a place of my own it may stand for: mine when the text is mine's wire form (a 2.7.0 town
