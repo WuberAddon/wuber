@@ -317,6 +317,9 @@ end
 -- listed, advertised, invited or whispered by itself (a ride already going on finishes).
 function DR.CrewShort()
 	if not DR.on or DR.Mode() ~= "sell" then return false end
+	-- TEST BUILDS ONLY: the Lab bar's two-account test has nobody to click. W.LabCrewWaiver is set by it for the session
+	-- (never saved) and counts only beside the test-build marker (W.IsTestBuild), which a published zip never has.
+	if W.LabCrewWaiver == true and W.IsTestBuild() then return false end
 	return DR.CrewHere() < DR.CREW_NEED
 end
 local autoSeen = nil

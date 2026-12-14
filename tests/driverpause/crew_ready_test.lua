@@ -237,3 +237,22 @@ test("crew ready 11: reword guard for Paused: crew not complete in all 10 langua
 		T.clean(w)
 	end
 end)
+
+test("crew ready: the Lab's crew waiver opens a solo driver only in a marked test build", function()
+	local w, a, DR = setup({})
+	a.W.LabCrewWaiver = true
+	eq(a.W.IsTestBuild(), false, "no marker: a published build")
+	eq(DR.CrewShort(), true, "without the marker the waiver does nothing")
+	local okOpen, why = DR.SetOpen(true)
+	eq(okOpen, false, "still refused")
+	eq(why, "crew", "for the crew")
+	a.testBuild = true
+	eq(DR.CrewShort(), false, "a test build with the waiver on")
+	eq(DR.CrewStops(), false, "nothing stops for the crew")
+	eq(DR.AutoPauseReason(), nil, "not paused for the crew")
+	eq(DR.SetOpen(true), true, "opens with no crew")
+	a.W.LabCrewWaiver = nil
+	eq(DR.CrewShort(), true, "a test build without the waiver keeps the rule")
+	eq(DR.AutoPauseReason(), "crew", "and pauses for it")
+	T.clean(w)
+end)
