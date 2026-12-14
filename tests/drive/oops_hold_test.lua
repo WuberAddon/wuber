@@ -223,15 +223,27 @@ test("862: the corpus: no BUYER line is taken for a seller's", function()
 	end
 	f:close()
 	eq(buyers, 122, "BUYER lines read")
-	eq(sellers, 112, "SELLER lines read")
-	ok(caught > 0, "the rule reads some of them")
+	eq(sellers, 114, "SELLER lines read")
+	eq(caught, 14, "SELLER lines the rule reads")
+end)
+
+test("862: a tips advert saying \"me\" is still a seller's, a buyer saying \"me\" is not", function()
+	local _, _, DR = setup()
+	for _, line in ipairs({ "-- Ports to UC from ORG -- For Tips! ask me", "-- Ports to UC from ORG -- For Tips! hit me up" }) do
+		eq(DR.PortalSeller(line), true, line)
+		eq(DR.PortalAsk(line), nil, line)
+	end
+	for _, line in ipairs({ "portal me to UC, tips", "port me to UC from org, tips", "can you port me to UC, tips" }) do
+		eq(DR.PortalSeller(line), false, line)
+	end
 end)
 
 test("862: seller lines invite, whisper and list nobody", function()
 	local w, a, DR = setup()
 	for _, line in ipairs({ LINE, "WTS portals Org UC TB", "selling ports, tips welcome",
 		"Ports to UC from ORG for tips", "port from uc to org for tips", "Ports to UC from ORG",
-		"-- Ports to UC from ORG --", "ports from org to uc" }) do
+		"-- Ports to UC from ORG --", "ports from org to uc", "-- Ports to UC from ORG -- For Tips! ask me",
+		"-- Ports to UC from ORG -- For Tips! hit me up" }) do
 		say(w, a, line)
 		eq(invitesTo(w), 0, "not invited: " .. line)
 		eq(#w:whispersTo(MAGE), 0, "not whispered: " .. line)
@@ -316,3 +328,65 @@ test("862: Lift then Oops again holds them again", function()
 	eq(select(2, DR.OopsPortal("WTB port to UC", MAGE, "ignore", nil, "Undercity")),
 		"you marked this player's invite as wrong", "marked again")
 end)
+
+-- 2.6.5 saved an Oops as a mark alone: no hold, so no "Lift" on the card and a hand invite cleared nothing.
+-- At login each mark gets the hold a new Oops sets.
+local DAY = 86400
+
+-- a 2.6.5 WuberDB, then a /reload into this version
+local function upgraded(players)
+	local w, a, DR = setup()
+	local norm = DR.Norm(ASK)
+	DR.db.oops = { players = players(a), lines = { [norm] = 5000.5 }, log = { { text = ASK, at = 5000.5 } } }
+	a = w:reload(a)
+	w:advance(5)
+	DR = a.W.Drive
+	ok(DR.SetOpen(true), "open again")
+	w:advance(3)
+	return w, a, DR
+end
+
+-- 2.6.5 stamped a mark with the game's uptime clock, which is no date
+local function uptimeMark() return { [key(MAGE)] = 5000.5 } end
+
+test("862: a 2.6.5 mark gets a hold at login, on the card and over the portal path", function()
+	local w, a, DR = upgraded(uptimeMark)
+	local till = DR.ServeHold(MAGE)
+	ok(till, "held")
+	ok(math.abs(till - (a.env.time() + DR.BOOK.HOLD_DAYS * DAY)) < 60, "30 days from now")
+	say(w, a, "WTB port to UC")
+	eq(invitesTo(w), 0, "not invited")
+end)
+
+test("862: a 2.6.5 mark with a saved date is held from that date, an old one is gone", function()
+	local at
+	local _, _, DR = upgraded(function(a)
+		at = a.env.time() - 10 * DAY
+		return { [key(MAGE)] = at, ["old mark"] = a.env.time() - 40 * DAY }
+	end)
+	eq(DR.ServeHold(MAGE), at + DR.BOOK.HOLD_DAYS * DAY, "counted from the mark")
+	eq(DR.ServeHold("Old Mark"), nil, "run out")
+	eq(DR.db.oops.players["old mark"], nil, "and unmarked")
+end)
+
+test("862: a hold the driver set themselves stays theirs for a marked player", function()
+	local _, _, DR = upgraded(function(a)
+		a.W.Drive.SetServeHold(MAGE, true)
+		return uptimeMark()
+	end)
+	DR.LiftOopsHold(MAGE)
+	ok(DR.ServeHold(MAGE), "a hand invite does not lift it")
+end)
+
+for how, lift in pairs(LIFTS) do
+	test("862: after " .. how .. " a 2.6.5 marked player is served again", function()
+		local w, a, DR = upgraded(uptimeMark)
+		lift(w, a, DR)
+		if DR.customers[key(MAGE)] then DR.Remove(DR.customers[key(MAGE)], "drop") end
+		w:advance(90)
+		local before = invitesTo(w)
+		say(w, a, NEW_LINE)
+		eq(DR.ServeHold(MAGE), nil, "no hold on the card")
+		eq(invitesTo(w), before + 1, "invited by itself again")
+	end)
+end

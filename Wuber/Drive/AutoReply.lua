@@ -307,9 +307,9 @@ function DR.PortalSeller(text)
 	for _, p in ipairs({ "port me", "ports me", "tp me", "can i", "can you", "can u", "could i", "could you" }) do
 		if hasPhrase(norm, p) then return false end
 	end
-	if hasPhrase(norm, "tips") or hasPhrase(norm, "portals up") or hasPhrase(norm, "ports up") then
-		-- "me" alone keeps a tips line a buyer's ("portal me to X, tips")
-		return not hasPhrase(norm, "me")
+	-- "me" keeps these words from deciding ("portal me to X, tips"); the advert shape below is still asked ("ask me")
+	if (hasPhrase(norm, "tips") or hasPhrase(norm, "portals up") or hasPhrase(norm, "ports up")) and not hasPhrase(norm, "me") then
+		return true
 	end
 	if not (hasPhrase(norm, "ports") or hasPhrase(norm, "portals")) then return false end
 	local to, from = false, false
