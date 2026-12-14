@@ -10,6 +10,7 @@ Read `AGENTS.md` first; it points to `ROLES.md`, `CODE-RULES.md`, and the `wow-a
 - **Space swarm PRs:** Open at most one new PR every 5 minutes, and keep at most 4 open `google` PRs waiting for checks at once; the rest wait as pushed branches until one finishes.
 - **Lane scoping:** Prefer one PR per lane; docs-only and report-only lanes may share one PR.
 - **Keep docs and report PRs pure:** Docs-only PRs (only `docs/**`, `*.md` outside `Wuber/` and `lab/`, `.agents/**`, `GEMINI.md`) run the quick checks only, in minutes instead of a 37-job run. Never mix a test, tool, or addon file into a docs PR; put tests in their own PR.
+- **Quick gates the suite; avoid unrelated UI/Locale edits:** GitHub runs the heavy suite only after quick checks pass, and the 9 layout jobs only when screens or words changed. Run `lua5.1 tools/check.lua` and your changed tests locally before every push (a red quick check stops the whole run), and do not touch UI, Theme, Locales, or layout files in a PR that does not need them (it turns the layout jobs on).
 - **Check runner load before a batch:** Run `gh api repos/WuberAddon/wuber/actions/runs?status=queued --jq .total_count`; above 6 queued runs, hold non-urgent pushes.
 - **2,000-line limit is a warning only:** Since 14 Dec 2026 (the maintainer: "its an arbitrary limit"), the 2,000-line module limit is a WARNING only. Never split, squeeze, or delete comments just to fit it, and never blame it in a PR body.
 
