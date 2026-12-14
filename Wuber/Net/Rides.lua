@@ -512,7 +512,13 @@ local function heardDecline(key, f)
 	local r = rideFrom(key, rideId(f[1]))
 	if not r or (RANK[r.state] or 0) >= RANK.summoning then return end
 	local reason = f[2]
-	if not (reason and REASONS[reason]) then reason = "busy" end
+	-- one this version does not know: the plain words, never another reason's
+	if not (reason and REASONS[reason]) then reason = "other" end
+	-- (2.7.0) a driver before 2.7.0 answers "blocked" to a helper in their group too
+	if reason == "blocked" and W.InGroupWith(r.driverKey) then
+		local d = W.drivers[r.driverKey]
+		if not (d and d.ver and W.VerAtLeast(d.ver, "2.7.0")) then reason = "helper" end
+	end
 	if booking.active and r.id == booking.rideId then
 		bookingAdvanceOrEnd(r, "declined", reason)
 		return
