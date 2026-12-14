@@ -152,7 +152,7 @@ test("drive.cut: a 3-window crew, 5 summons: casts, clicks and gold the same in 
 		eq(rows[CAL].share, 15000, who .. "Cal's share")
 	end
 	local text = ana.W.Drive.CutText()
-	eq(text, "Shift split: Bea 1g 80s, Ana 1g 70s, Cal 1g 50s")
+	eq(text, "Shift split: Bea Jones 1g 80s, Ana Smith 1g 70s, Cal Brown 1g 50s")
 	eq(ana.W.SpamReason(text), nil, "passes the spam check")
 	ok(not text:lower():find("gold"), "never the word")
 	-- equal
