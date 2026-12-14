@@ -298,6 +298,7 @@ function load(files) {
   const login = {};
   let photoTour = null;
   let autoCheck = null;        // (job 105c) the newest Auto check run (WuberLabDB.autoCheck)
+  const taxi = {};             // flight map facts per character (WuberLabDB.taxi, TaxiFacts.lua)
   const facts = {};            // (job 129) Game facts: id -> every entry of every account (WuberLabDB.facts)
   const passive = { on: [], sessions: [], release: {} };
   const trail = [];            // the usage trail (Trail.lua): "trail" and "huh" lines
@@ -335,6 +336,11 @@ function load(files) {
       if (!old || run.todo < old.todo || (run.todo === old.todo && (run.ended || 0) > (old.ended || 0))) runs[run.sid] = run;
     }
     // photo tour: the newest saved one (by end, else start time)
+    if (db.taxi && typeof db.taxi === 'object' && !Array.isArray(db.taxi)) {
+      for (const [who, t] of Object.entries(db.taxi)) {
+        if (t && typeof t === 'object') (taxi[who] || (taxi[who] = [])).push(t);
+      }
+    }
     if (db.photoTour && typeof db.photoTour === 'object') {
       const got = findTour(db, []);
       if (got && (!photoTour || (got.ended || got.started) > (photoTour.ended || photoTour.started))) photoTour = got;
@@ -408,7 +414,7 @@ function load(files) {
     trail.push({ t: Number(m[1]), char: m[2] || '?', kind: m[3], text: m[4], seq: seq++ });
   }
   trail.sort((a, b) => a.t - b.t || a.seq - b.seq);
-  return { chars, lines, problems, plan, runs: runList, login, photoTour, passive, trail, autoCheck, facts };
+  return { chars, lines, problems, plan, runs: runList, login, photoTour, passive, trail, autoCheck, facts, taxi };
 }
 
 // ---------------------------------------------------------------------------
@@ -852,6 +858,53 @@ function speedHtml(data) {
   }
   h.push('</table><p>Wuber\'s total memory: ' + (sp.startKB === null ? '?' : sp.startKB.toFixed(0)) + ' KB at the start, ' + (sp.endKB === null ? '?' : sp.endKB.toFixed(0)) + ' KB at the end</p>');
   return h.join('');
+}
+
+// Flight map facts (lab/WuberLab/TaxiFacts.lua): WuberLabDB.taxi[character] = { opens, paths, speed, closed }
+function taxiText(data) {
+  const out = ['== Flight map facts (read by itself at every flight map; a_taxi_closed in the Auto check)'];
+  const names = Object.keys((data && data.taxi) || {}).sort();
+  if (!names.length) { out.push('Nothing saved yet (open any flight map, or press Auto check, then Reload).'); return out; }
+  const at = (t) => (typeof t === 'number' ? day(t) + ' ' + clock(t) : '?');
+  const flat = (v) => (v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => k + '=' + flat(v[k])).join(' ') + '}' : String(v));
+  const list = (v) => asArray(v).filter((x) => x && typeof x === 'object');
+  for (const who of names) {
+    const all = data.taxi[who];
+    const opens = all.flatMap((t) => list(t.opens)).sort((a, b) => a.at - b.at);
+    const paths = all.flatMap((t) => list(t.paths)).sort((a, b) => a.at - b.at);
+    const closed = all.map((t) => t.closed).filter(Boolean).sort((a, b) => a.at - b.at).pop();
+    const speed = all.map((t) => t.speed).filter(Boolean).sort((a, b) => a.v - b.v).pop();
+    out.push('-- ' + who);
+    if (closed) {
+      out.push('  With no flight map open (' + at(closed.at) + '):');
+      for (const r of list(closed.rows)) out.push('    ' + r.call + ' -> ' + r.answer);
+    } else out.push('  With no flight map open: not asked yet (Auto check).');
+    const newest = new Map(); // the rows of the newest open of each flight map
+    for (const o of opens) newest.set(o.map, o);
+    out.push('  Flight maps opened: ' + opens.length + (opens.length ? '' : ' (none yet)'));
+    for (const o of opens) {
+      const slots = list(o.nodes);
+      const j = o.join || {};
+      out.push('  ' + at(o.at) + ' map ' + o.map + ': ' + slots.length + ' slots, ' + list(o.rows).length + ' C_TaxiMap rows; join: ' + (j.one || 0) + ' of ' + (j.slots || 0) + ' slot names have exactly one row of the same name');
+      for (const s of slots) if (s.rows !== 1) out.push('    no join: slot ' + s.slot + ' ' + s.name + ' (' + (s.rows || 0) + ' rows)');
+      const c = o.compare;
+      if (c) {
+        const bad = [['not saved', c.missing], ['not matched to a flight master', c.unmatched], ['saved ids outside W.TAXI', c.outside]]
+          .map(([what, v]) => [what, asArray(v)]).filter(([, v]) => v.length).map(([what, v]) => what + ': ' + v.join('; '));
+        out.push('    Wuber saved ' + c.known + ' of the ' + c.can + ' you can fly to' + (bad.length ? ' | ' + bad.join(' | ') : ' | all there, nothing extra'));
+      }
+      if (newest.get(o.map) !== o) continue;
+      for (const s of slots) out.push('    slot ' + s.slot + ' | ' + (s.name || '?') + ' | ' + (s.type || '?') + ' | cost ' + (s.cost === undefined ? '?' : s.cost) + ' | id ' + (s.id === undefined ? '-' : s.id));
+      for (const r of list(o.rows)) out.push('    row ' + flat(r));
+    }
+    out.push('  New flight path messages: ' + (paths.length ? paths.length : 'none heard yet'));
+    for (const p of paths) out.push('    ' + at(p.at) + ' nearest ' + (p.name || '?') + ' (' + (p.yards === undefined ? '?' : p.yards) + ' yd); a flight map ' + (p.opened ? 'opened' : 'did NOT open') + ' within 2 s' + (p.wasOpen ? ' (one was already open)' : ''));
+    out.push('  Fastest ground speed seen: ' + (speed ? speed.v.toFixed(1) + ' yd/s (' + (speed.zone || '?') + ', ' + at(speed.at) + ')' : 'none yet'));
+  }
+  return out;
+}
+function taxiHtml(data) {
+  return '<h2>Flight map facts</h2><pre>' + esc(taxiText(data).slice(1).join('\n')) + '</pre>';
 }
 
 function autoText(data) {
@@ -1518,6 +1571,8 @@ function textReport(data, rides, files, when) {
   out.push('');
   for (const l of factsText(data)) out.push(l);
   out.push('');
+  for (const l of taxiText(data)) out.push(l);
+  out.push('');
   for (const l of slideText(data)) out.push(l);
   out.push('');
   for (const l of tourText(data)) out.push(l);
@@ -1699,6 +1754,7 @@ function htmlReport(data, rides, files, when) {
   h.push(autoHtml(data));
   h.push(speedHtml(data));
   h.push(factsHtml(data));
+  h.push(taxiHtml(data));
   h.push(slideHtml(data));
   h.push(tourHtml(data));
   h.push(passiveHtml(data));
@@ -1833,7 +1889,7 @@ function main(argv) {
   return { htmlPath, txtPath, trailPath, files, data, rides };
 }
 
-module.exports = { speedText, speedHtml, readSpeed, slideText, slideHtml, factsText, factsHtml, factRows, readFacts, FACT_IDS, autoText, autoHtml, readAuto, autoGroups, stepLabel, STEP_NAMES, strugglesText, timelineText, trailStruggles, trailTimeline, trailEvents, parseTrail, nearestShot, STRUGGLE, passiveText, passiveItems, blockedText, readTaintLog, tourText, photoRows, findTour, shotName, runText, planRows, parseLua, parseLuaFile, resolveWTF, findFiles, load, buildRides, textReport, htmlReport, main };
+module.exports = { taxiText, taxiHtml, speedText, speedHtml, readSpeed, slideText, slideHtml, factsText, factsHtml, factRows, readFacts, FACT_IDS, autoText, autoHtml, readAuto, autoGroups, stepLabel, STEP_NAMES, strugglesText, timelineText, trailStruggles, trailTimeline, trailEvents, parseTrail, nearestShot, STRUGGLE, passiveText, passiveItems, blockedText, readTaintLog, tourText, photoRows, findTour, shotName, runText, planRows, parseLua, parseLuaFile, resolveWTF, findFiles, load, buildRides, textReport, htmlReport, main };
 
 if (require.main === module) {
   try {
@@ -1855,6 +1911,8 @@ if (require.main === module) {
     for (const l of speedText(r.data)) console.log(l);
     console.log('');
     for (const l of factsText(r.data)) console.log(l);
+    console.log('');
+    for (const l of taxiText(r.data)) console.log(l);
     console.log('');
     for (const l of slideText(r.data)) console.log(l);
     console.log('');
