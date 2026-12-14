@@ -179,6 +179,8 @@ G.rider3 = {
 	{ id = "Dan was already gifted on 17 Nov <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "[circle] <Button> @FlightMap.lua", action = "click", on = "flightmap_page", expect = "changed" },
 	{ id = "FLIGHT MAP <Button> @FlightMap.lua", action = "click", on = "flightmap_row", expect = "changed" },
+	{ id = "Show me <Button> @FlightMap.lua", action = "click", on = "flightmap_card", expect = "changed" },
+	{ id = "[icons] <Button> @FlightMap.lua", action = "click", on = "flightmap_card", expect = "changed" },
 	{ id = "Dan is off the list <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 G.rider4 = {

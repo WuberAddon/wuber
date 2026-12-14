@@ -173,6 +173,37 @@ test("ui.rider.flightmap: all learned is said once, then the row goes", function
 	T.clean(w)
 end)
 
+test("ui.rider.flightmap: the card buttons take a real click", function()
+	for _, which in ipairs({ "x", "show" }) do
+		local w, r, W = world()
+		W.db.coach = true
+		w:advance(30)
+		w:openTaxiMap(r, H.realTaxi("Kalimdor", "Thunder Bluff", { known = { "Orgrimmar" } }))
+		w:advance(1)
+		local c = W.UI.FlightMap.Card()
+		ok(c and c:IsShown(), "the card shows")
+		if which == "show" then
+			r:clickText("Show me")
+			w:advance(1)
+			eq(W.UI.state.screen, "flightmap")
+		else
+			local cross
+			for _, child in ipairs({ c:GetChildren() }) do
+				for _, b in ipairs({ child, child:GetChildren() }) do
+					if b.GetObjectType and b:GetObjectType() == "Button" and b:GetWidth() < 40 then cross = cross or b end
+				end
+			end
+			ok(cross, "the cross")
+			r:clickOn(cross)
+			w:advance(1)
+		end
+		ok(not c:IsShown(), "the card is gone")
+		eq(W.db.hints.flightPaths, true)
+		eq(#w.errors, 0, table.concat(w.errors, "\n"))
+		T.clean(w)
+	end
+end)
+
 test("ui.rider.flightmap: the card beside the flight map shows once per account and not with Tips off", function()
 	local w, r, W = world()
 	W.db.coach = true
