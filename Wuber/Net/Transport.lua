@@ -371,7 +371,7 @@ local function transmit(item)
 		end
 	end
 	local text, orderKey, order = ORDER.text(item)
-	if private and item.chan == "CHANNEL" then text = W.LAB_WRAP .. text end
+	if private and item.chan == "CHANNEL" then text = W.TEST_WRAP .. text end
 	local out = { pcall(CI.SendAddonMessage, W.PREFIX, text, item.chan, target) }
 	-- Send-result counter (read by the tests and by diagnostics; never alters send behaviour)
 	local results = W.net.results

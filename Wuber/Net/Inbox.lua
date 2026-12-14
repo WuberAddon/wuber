@@ -75,9 +75,9 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	local key = W.Key(addr)
 	chan = str(chan)
 	if not (addr and name and key) then return end
-	-- (TEST BUILDS ONLY) a private test driver's channel message (W.LAB_WRAP): a published build reads no such kind
+	-- (TEST BUILDS ONLY) a private test driver's channel message (W.TEST_WRAP): a published build reads no such kind
 	local wire = chan == "CHANNEL" and str(text)
-	if wire and wire:sub(1, #W.LAB_WRAP) == W.LAB_WRAP and W.IsTestBuild() then text = wire:sub(#W.LAB_WRAP + 1) end
+	if wire and wire:sub(1, #W.TEST_WRAP) == W.TEST_WRAP and W.IsTestBuild() then text = wire:sub(#W.TEST_WRAP + 1) end
 	-- over the Wuber community's channel rather than WuberNet (counted apart: WuberNet's
 	-- echo and "others heard" figures drive the whisper fallback's rejoin check)
 	local viaComm = chan == "CHANNEL" and W.IsCommunityChannel(localID, chanName)

@@ -317,7 +317,7 @@ end
 -- listed, advertised, invited or whispered by itself (a ride already going on finishes).
 function DR.CrewShort()
 	if not DR.on or DR.Mode() ~= "sell" then return false end
-	-- TEST BUILDS ONLY: the Lab bar's two-account test has nobody to click (W.LabPrivate, Core.Base: the waiver beside
+	-- TEST BUILDS ONLY: the two-account test has nobody to click (W.LabPrivate, Core.Base: the waiver beside
 	-- the test-build marker, which a published zip never has; while it is on only the test's partner gets anything)
 	if W.LabPrivate() then return false end
 	return DR.CrewHere() < DR.CREW_NEED

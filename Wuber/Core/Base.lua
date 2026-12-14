@@ -66,11 +66,11 @@ function W.IsTestBuild()
 	local ok, v = pcall(get, ADDON, "X-Wuber-Test-Build")
 	return ok and v == "1"
 end
--- TEST BUILDS ONLY: the Lab bar's two-account test (W.LabCrewWaiver, set for the session and counted only beside the
+-- TEST BUILDS ONLY: the two-account test (W.LabCrewWaiver, set for the session and counted only beside the
 -- marker) opens a driver on the live network, so that driver is private: she answers, invites and whispers only the
--- test's other account (W.LabCrewPartner), and her channel beacon goes out behind W.LAB_WRAP, a kind no released
+-- test's other account (W.LabCrewPartner), and her channel beacon goes out behind W.TEST_WRAP, a kind no released
 -- Wuber reads (Net.Transport wraps it, a test build's Net.Inbox unwraps it).
-W.LAB_WRAP = "LT~"
+W.TEST_WRAP = "LT~"
 function W.LabPrivate()
 	return W.LabCrewWaiver == true and W.IsTestBuild()
 end
