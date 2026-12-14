@@ -32,7 +32,7 @@ local function truth(fn, ...) local v = call(fn, ...) return v == true or v == 1
 local function blocked()
 	if W.InInstance() then return "instance" end
 	if truth(UnitOnTaxi, "player") then return "taxi" end
-	if truth(UnitIsDeadOrGhost, "player") or W.InCombat() or truth(UnitAffectingCombat, "player") then return "busy" end
+	if truth(rawget(_G, "UnitIsDeadOrGhost"), "player") or W.InCombat() or truth(UnitAffectingCombat, "player") then return "busy" end
 	return nil
 end
 

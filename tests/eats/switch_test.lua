@@ -44,6 +44,10 @@ local function load(how)
 	local w = T.newWorld()
 	local seen = { switch = 0, files = 0 }
 	local c = E.mage(w, T.TESTCHAR, { rewrite = function(addon, file, text)
+		-- (2.7.0) Stowaways loads after Eats: the spy counts Eats files only, so it stops where Stowaways starts
+		if addon == "Wuber" and file:gsub("/", "\\") == "Stow\\Core.lua" then
+			return "do local _, W = ... ; if W.eatsSpy then W.eatsSpy.done = true end end\n" .. text
+		end
 		if addon ~= "Wuber" or not E.isEats(file) then return text end
 		seen.files = seen.files + 1
 		if how == "none" then return "" end

@@ -54,7 +54,7 @@ end
 local Game = {}
 Game.__index = Game
 
-function Game:miss(list)
+function Game.miss(self, list)
 	self.misses, self.clean = self.misses + 1, false
 	list = out(list, "miss")
 	if not self.eased and self.misses >= MISSES_TO_EASE then
@@ -64,11 +64,11 @@ function Game:miss(list)
 	return list
 end
 
-function Game:pause()
+function Game.pause(self)
 	self.paused, self.held = true, false
 end
 
-function Game:resume()
+function Game.resume(self)
 	if not self.paused then return end
 	self.paused = false
 	if self.kind == "address" and (self.phase == "say" or self.phase == "swap") then
@@ -83,7 +83,7 @@ local function clamp(v, a, b) if v < a then return a elseif v > b then return b 
 local Lift = setmetatable({}, { __index = Game })
 Lift.__index = Lift
 
-function Lift:plan()
+function Lift.plan(self)
 	local cfg, assist = self.cfg, self.eased and 1 or 0
 	if self.reduce then
 		local next = self.rng(#HEIGHTS - 1)
@@ -105,11 +105,11 @@ function Lift:plan()
 	end
 end
 
-function Lift:move(to, speed)
+function Lift.move(self, to, speed)
 	self.seg = { from = self.y, to = to, t = 0, d = math.max(0.16, math.abs(to - self.y) / speed) }
 end
 
-function Lift:step(dt, list)
+function Lift.step(self, dt, list)
 	local cfg = self.cfg
 	-- the creature
 	local seg = self.seg
@@ -169,7 +169,7 @@ function Lift:step(dt, list)
 	return list
 end
 
-function Lift:tick(dt)
+function Lift.tick(self, dt)
 	dt = W.Num(dt)
 	if self.done or self.paused or not dt or dt <= 0 then return NONE end
 	dt = math.min(dt, 0.25)
@@ -183,38 +183,38 @@ function Lift:tick(dt)
 	return list or NONE
 end
 
-function Lift:press() if not (self.done or self.paused) then self.held = true end return NONE end
-function Lift:release() self.held = false return NONE end
-function Lift:click() return NONE end
+function Lift.press(self) if not (self.done or self.paused) then self.held = true end return NONE end
+function Lift.release(self) self.held = false return NONE end
+function Lift.click(self) return NONE end
 
 -- address ----------------------------------------------------------------------
 local Address = setmetatable({}, { __index = Game })
 Address.__index = Address
 
-function Address:stepTime()
+function Address.stepTime(self)
 	if self.reduce then return self.eased and 1.3 or 1.0 end
 	return self.cfg.step * (self.eased and 1.3 or 1)
 end
 
-function Address:litTime()
+function Address.litTime(self)
 	if self.reduce then return 0.8 end
 	return self:stepTime() * 0.6
 end
 
-function Address:say()
+function Address.say(self)
 	self.phase, self.said, self.t, self.lit = "wait", 0, 0.6, nil
 end
 
-function Address:listen()
+function Address.listen(self)
 	self.phase, self.lit, self.pos = "listen", nil, self.pos or 0
 end
 
-function Address:hint()
+function Address.hint(self)
 	if self.eased and self.phase == "listen" then return self.sequence[self.pos + 1] end
 	return nil
 end
 
-function Address:tick(dt)
+function Address.tick(self, dt)
 	dt = W.Num(dt)
 	if self.done or self.paused or not dt or dt <= 0 then return NONE end
 	dt = math.min(dt, 0.25)
@@ -257,7 +257,7 @@ function Address:tick(dt)
 	return NONE
 end
 
-function Address:click(rune)
+function Address.click(self, rune)
 	if self.done or self.paused or self.phase ~= "listen" then return NONE end
 	rune = W.Num(rune)
 	if not rune or rune < 1 or rune > 4 then return NONE end
@@ -280,8 +280,8 @@ function Address:click(rune)
 	return list
 end
 
-function Address:press() return NONE end
-function Address:release() return NONE end
+function Address.press(self) return NONE end
+function Address.release(self) return NONE end
 
 -- Stow.NewGame(kind, rarity, seed, opts): a new game, or nil for a kind it does not know.
 function Stow.NewGame(kind, rarity, seed, opts)
