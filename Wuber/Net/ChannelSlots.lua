@@ -107,6 +107,7 @@ local K = {
 	STEP_MAX = 3,       -- names set aside so in STEP_SKIP s at most (never a walk through every name)
 	SIDE_MAX = 4,       -- H (Clickers wanted) and W (a bounty) on the channel: at most this many ...
 	SIDE_WINDOW = 60,   -- ... in this many seconds
+	SAME_FAIL = 5,      -- s in which a second word of a rider's failed join of one name is the same failure
 }
 Mod.K = K
 
@@ -190,6 +191,7 @@ local S = {
 	otherDAt = {},     -- [lower name] = now(): the last D heard there
 	skip = {},         -- [lower name] = until: a rider with no voice set that name aside (dead, refused, no echo)
 	uiWas = false,     -- her window was open at the last quick look
+	quietLook = {},    -- [lower name] = true: a failed join inside the loading-screen quiet, looked at again after it
 	sideAt = {},       -- now() of each H or W let on the channel in the last K.SIDE_WINDOW s (Mod.maySend)
 	stats = freshStats(),
 }
@@ -547,7 +549,8 @@ function Mod.blockJoin()
 	for l in pairs(list) do if C.isName and C.isName(l) then mine = mine + 1 end end
 	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
 	if here and not list[here] and not S.pending[here] and mine >= 2 then return true end
-	return not retryOk(here)
+	-- (the wait is a rider's: once she is an open driver her live name is tried at once, so the walk can judge it)
+	return not Mod.tester() and not retryOk(here)
 end
 
 -- A rider's join that did not take (B13 v2): once more after K.RETRY_SOON s, then not for K.RETRY_LATER s. Nothing within
@@ -566,8 +569,28 @@ end
 
 local function riderFailed(l)
 	if not l then return end
-	if now() - S.loadAt < K.LOAD_QUIET then return end
+	local quiet = K.LOAD_QUIET - (now() - S.loadAt)
+	if quiet > 0 then
+		-- (the failure counts for nothing now, and is looked at again when the quiet ends: a rider who opened her window
+		-- just after login never stepped off a dead name, and followed her drivers only at their next answer)
+		if not S.quietLook[l] then
+			S.quietLook[l] = true
+			W.After(quiet + 1, function()
+				S.quietLook[l] = nil
+				if not Mod.on() or Mod.tester() or S.pending[l] then return end
+				local id = type(GetChannelName) == "function" and tonumber((GetChannelName(l))) or nil
+				if id and id > 0 then return end
+				for _, p in ipairs(Mod.plan()) do
+					if p.name:lower() == l then riderFailed(l) return end
+				end
+			end)
+		end
+		return
+	end
 	local r = S.retry[l] or { fails = 0, nextAt = 0 }
+	-- (one join told twice, the game's refusal notice and the look that finds her not joined: one failure)
+	if r.at and now() - r.at < K.SAME_FAIL then return end
+	r.at = now()
 	r.fails = r.fails + 1
 	local lockWait = lockedJoin(l)
 	r.nextAt = now() + (lockWait or ((r.fails % 2 == 1) and K.RETRY_SOON or K.RETRY_LATER))
@@ -1159,7 +1182,7 @@ function Mod.reset()
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
 	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers = nil, false, {}, {}, {}
-	S.sideAt = {}
+	S.sideAt, S.quietLook = {}, {}
 	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil
 	S.stats = freshStats()
 end
