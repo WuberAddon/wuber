@@ -30,7 +30,6 @@
 --
 local _, W = ...
 local Mod = W.Module("UI.Rider.Home", { "UI.Kit", "UI.Rider.HomeMap", "UI.Rider.Cards", "UI.Rider.ListBar" })
-
 local KitMod = W.Mod("UI.Kit")
 local HomeMapMod = W.Mod("UI.Rider.HomeMap")
 local CardsMod = W.Mod("UI.Rider.Cards")
@@ -71,13 +70,11 @@ local noGlow = T.NoGlow -- (design round 1) the shared no-op glow, Theme.Widgets
 local A = T.Animate
 local Try = T.Try
 local UI = W.UI
-
 -- (HUNT-52) the first seconds after login: the network join is still pending, so "can't reach" waits
 -- (the join is tried at once and again every 10 s; after JOIN_GRACE the line shows as before)
 local JOIN_GRACE = 15
 local loginAt = nil
 W.OnLogin(function() loginAt = now() end)
-
 -- "Tell me when a driver to X comes online" (W.ToggleWatch from Net; W.db.watch by place key).
 local function watchKey(place)
 	local fn = W.WatchKey or W.PlaceKey
@@ -964,6 +961,7 @@ local function updateWhere(s, all)
 	for _, pk in ipairs(picks) do if samePlace(pk.place, selected) then selected, found = pk.place, true break end end
 	if not found then selected = picks[1] and picks[1].place or nil end
 	ui.wherePlace, w.selectedPlace = selected, selected
+	if UI.FlightMap then UI.FlightMap.WhereSlot(w, w.allBtn) end
 	local tileW = math.floor((INNER - 8) / 2)
 	local function tileHeight(t)
 		return math.max(54, 23 + math.max(T.DrawnSize("body"), math.ceil(N(t.title:GetStringHeight()) or 0)) + math.max(T.DrawnSize("sub"), math.ceil(N(t.sub:GetStringHeight()) or 0)))
@@ -1271,6 +1269,7 @@ local function buildHome(body)
 		end
 		local mine, bc = UI.BountyMine(), s.bountyChip
 		s.emptyUnder = nil
+		if UI.FlightMap then local fh, fr = UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", #list == 0 and not f) s.listTop = s.listTop + fh if fr then s.emptyUnder = fr end end
 		local deferForYou = (not f) and (not s.wide) and (ud ~= nil) and (#list > 0) and s.forYou ~= nil and type(CardsMod.layoutForYou) == "function"
 		if not deferForYou then
 			local fyH = (not f and s.forYou and type(CardsMod.layoutForYou) == "function") and CardsMod.layoutForYou(s, s.listTop) or 0
@@ -1321,8 +1320,6 @@ local function buildHome(body)
 		else
 			rc:Hide()
 		end
-			if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
-		do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
 		local raidMain = raid ~= nil and not raid.queued
 		if ud then
 			u.key = ud.key
@@ -1338,6 +1335,8 @@ local function buildHome(body)
 			u.key = nil
 			u:Hide()
 		end
+			if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
+		do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
 		-- (2.3.2, E2) the card is gone because no driver serves the usual place: say so, no button
 		local note = s.usualNote
 		local upl = (not f and not ud and not own and onNetwork()) and usualPlace() or nil
@@ -1384,6 +1383,7 @@ local function buildHome(body)
 		end
 		local function placeBelowRows(rowsH)
 			local top, totalRowsH = s.gfPushed and (s.listTop or 0) or (s.rowsTop or s.listTop or 0), s.gfPushed and 0 or (rowsH or 0)
+			if UI.FlightMap and not s.gfPushed then local fh = UI.FlightMap.HomeSlot(content, PAD, totalRowsH > 0 and (top + totalRowsH + 8) or top, "under", #list == 0 and not f) if fh > 0 then totalRowsH = totalRowsH + fh end end
 			if not s.gfPushed and s.gfFirst and (s.gfBlockH or 0) > 0 then
 				local gy = totalRowsH > 0 and (top + totalRowsH + 8) or top
 				s.gfFirst:ClearAllPoints(); s.gfFirst:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -gy)

@@ -3037,4 +3037,31 @@ return {
 	{ id = "Show a tip <Button> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Report a bug <Button> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Send feedback <Button> @Panel.lua", screen = "netreport_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @FlightMap.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sort: Price <Button> @ListBar.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Free only <Button> @ListBar.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Button> @Cards.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

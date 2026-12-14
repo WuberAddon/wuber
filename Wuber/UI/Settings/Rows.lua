@@ -1627,6 +1627,7 @@ local function buildRiding8(c, y)
 			set("birdTip", on)
 			set("flightOffers", on)
 		end)
+	y = toggleRow(c, y, "flightMapCard", W.L["Flight map card"], "", "", function() return db().flightMapCard ~= false end, function(on) set("flightMapCard", on and true or false) end)
 	-- (2.6.0) a favourite starts driving: one quiet toast with a Ride button (Net.Favourites, on by default)
 	y = toggleRow(c, y, "favOnline", W.L["Favourite drivers online"], W.L["A note with a Ride button when a favourite starts driving."],
 		W.L["Shows a small note with a Ride button when a driver you gave a heart starts driving. At most once per driver every 2 hours, never in combat or in an instance. Off: no note."],

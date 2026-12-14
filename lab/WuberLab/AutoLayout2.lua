@@ -3707,6 +3707,68 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/flightmap_screens.lua (2.7.0): the flight map's page, row and card. The character's saved flight
+-- paths, the hints and the guide mark are put back by KIT.undo; nothing is sent.
+---------------------------------------------------------------------------
+
+do
+	local function counted(w, both)
+		local char, db = w.Char(), w.db
+		local fly, explore, hints, coach = char.fly, db.explore, db.hints, db.coach
+		undo(function()
+			char.fly, db.explore, db.hints, db.coach = fly, explore, hints, coach
+			w.UI.FlightMap.HideCard()
+		end)
+		local side = w.Faction() == "Alliance" and "A" or "H"
+		local known = side == "H" and { [22] = true, [23] = true, [25] = true } or { [2] = true, [6] = true }
+		char.fly = { side = side, known = known, seen = { [1] = 1, [0] = both and 1 or nil } }
+		db.explore = { opened = true }
+	end
+	local function haveMap(W)
+		return type(W.UI) == "table" and type(W.UI.FlightMap) == "table" and haveTour("home")
+	end
+	local function add(id, title, prepare, folded)
+		screen({ id = id, side = "rider", unfold = not folded, title = title, declares = folded and KIT.NO_UNFOLD or nil,
+			need = gate("the flight map (UI.Rider.FlightMap, the tour's home)", haveMap),
+			run = function(w)
+				local r = runOf("home")(w)
+				if r ~= true then return r end
+				return prepare(w)
+			end })
+	end
+	local function page(both, drivers)
+		return function(w)
+			counted(w, both)
+			if not drivers then
+				for _, key in ipairs({ "OpenFor", "Sorted" }) do
+					if shotStub(w.DriverList, key, function() return {} end) == false then return "no shot stub (L.PhotoKit)" end
+				end
+			end
+			w.UI.Show("flightmap")
+			refreshUI(w)
+			return true
+		end
+	end
+	add("flightmap_page", "Flight map page: both continents counted", page(true, true), true)
+	add("flightmap_one", "Flight map page: one continent counted, nobody driving", page(false, false), true)
+	add("flightmap_row", "Rider home: the flight map row", function(w)
+		counted(w, false)
+		w.UI.state.homeList = true
+		refreshUI(w)
+		return true
+	end)
+	add("flightmap_card", "The card beside the flight map", function(w)
+		counted(w, false)
+		w.db.coach, w.db.hints = true, nil
+		w.UI.Toggle(false)
+		local map = w.UI.FlightMap.StandIn()
+		undo(function() map:Hide() end)
+		if not w.UI.FlightMap.TryCard(map) then return "the card did not show" end
+		return true
+	end)
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

@@ -19,5 +19,8 @@ Wuber is under the GNU General Public License, version 3 only (see `LICENSE`). T
 
 Flagged libraries with an incompatible licence: none found.
 
+## Ideas credited
+Flight path knowledge model (known set, continent checked, nearest flight master for the 'new flight path' message) after Polestar, Copyright (c) 2026 The Polestar authors, GPL-3.0-only. No code or data copied.
+
 ## Why art is not relicensed
 The GPL covers Wuber's code. The textures and the logo are the author's artwork and stay under the terms they were published with; this change does not touch them. Old tagged releases stay under the MIT License.
