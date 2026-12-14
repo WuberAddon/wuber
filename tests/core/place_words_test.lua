@@ -3,11 +3,13 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANA = T.ANA
 
+-- A character of the game's faction "Horde", "Alliance" or "Neutral" (no side yet). W.Faction is not stubbed: the addon
+-- reads UnitFactionGroup itself and makes "H", "A" or "" of it.
 local function sided(faction)
 	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR)
+	local r = T.rider(w, T.TESTCHAR, { faction = faction })
 	T.settle(w)
-	r.W.Faction = function() return faction end
+	eq(r.W.Faction(), ({ Horde = "H", Alliance = "A", Neutral = "" })[faction], faction .. ": the addon's own faction")
 	return w, r, r.W
 end
 
@@ -46,6 +48,15 @@ test("place words: Alliance gets its own places and the neutral ones", function(
 		{ "sw", "Stormwind" }, { "if", "Ironforge" }, { "darn", "Darnassus" }, { "theramore", "Theramore" },
 		{ "menethil", "Menethil Harbor" }, { "booty", "Booty Bay" }, { "gadget", "Gadgetzan" }, { "tanaris", "Tanaris" },
 		{ "uc", "none" }, { "org", "none" }, { "crossroads", "none" }, { "tarren mill", "none" },
+	})
+	T.clean(w)
+end)
+
+test("place words: a character with no side yet is offered every place", function()
+	local w, _, W = sided("Neutral")
+	table_(W, {
+		{ "sw", "Stormwind" }, { "org", "Orgrimmar" }, { "theramore", "Theramore" }, { "crossroads", "Crossroads" },
+		{ "booty", "Booty Bay" },
 	})
 	T.clean(w)
 end)

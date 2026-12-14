@@ -344,14 +344,15 @@ local SIDE = {
 	["Feathermoon Stronghold"] = "A", ["Theramore"] = "A", ["Auberdine"] = "A", ["Southshore"] = "A",
 	["Menethil Harbor"] = "A",
 }
-local MY_SIDE = { Horde = "H", Alliance = "A" }
 for _, p in ipairs(W.PLACES) do p.side = SIDE[p.name] or p.side end -- (never wipes a side the table already carries)
 
 -- Whether this character can use the place: its own side's or a neutral one (every place while the side is unknown).
 function W.PlaceForMe(p)
 	if type(p) ~= "table" then return false end
-	local mine = MY_SIDE[W.Faction and W.Faction() or ""]
-	return p.side == nil or mine == nil or p.side == mine
+	local usable = call(W.PlaceUsable, p) -- (the one side rule, once it is here; nil while it is not)
+	if usable ~= nil then return usable ~= false end
+	local mine = W.Faction and W.Faction() or "" -- ("H", "A", or "" while unknown)
+	return p.side == nil or (mine ~= "H" and mine ~= "A") or p.side == mine
 end
 
 -- Whether destination `dest` is a town or dungeon inside zone `zone` (both names as written in W.PLACES).
