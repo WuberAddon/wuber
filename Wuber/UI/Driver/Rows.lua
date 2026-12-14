@@ -107,7 +107,7 @@ function D.Describe(c, t)
 	elseif s == "arrived" then
 		if c.walked then return W.L["is here (no ride)"], "", "muted" end
 		-- (#792) a ride given as a gift: nothing to collect, so no price words
-		if c.gifted then return W.L["landed"], W.L["Gifted"], "glow" end
+		if c.gifted then return W.L["Gifted"], "", "glow" end
 		-- they pay the summoner who cast them; one without Wuber can't see the trade
 		local payee = D.PayeeName(c)
 		if c.payeeBlind and payee then return W.Lf("paid? ask %s", payee), W.Lf("owes %s", money(due(c))), "gold" end

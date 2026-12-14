@@ -260,11 +260,11 @@ test("#792 gifted summon before arrival skips trade, reminder, and nonpayment; f
 
 	-- The row and its tooltip say they were gifted, never that they owe or pay
 	local what, right = d.W.Driver.Describe(c)
-	eq(right, "Gifted", "row right-hand text")
-	eq(what, "landed", "row words")
+	eq(what, "Gifted", "row words")
+	eq(right, "", "no amount beside them")
 	c.payeeBlind = true
 	what, right = d.W.Driver.Describe(c)
-	eq(what .. "|" .. right, "landed|Gifted", "no 'paid? ask' for a gift either")
+	eq(what .. "|" .. right, "Gifted|", "no 'paid? ask' for a gift either")
 	local tip = d.W.Driver.RowTip(c)
 	ok(not tip:find("Pays ", 1, true) and not tip:find("they paid", 1, true), "tooltip asks for no gold: " .. tip)
 	c.payeeBlind = nil
