@@ -800,7 +800,7 @@ function Mod.tick()
 	end
 	for _, p in ipairs(plan) do
 		local l = p.name:lower()
-		if l ~= live and not list[l] and not S.pending[l] and not S.leaving[l] and retryOk(l) and not held[l] then
+		if l ~= live and not list[l] and not S.pending[l] and not S.leaving[l] and (Mod.tester() or retryOk(l)) and not held[l] then
 			join(p.name)
 			return
 		end

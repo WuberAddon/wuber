@@ -72,6 +72,28 @@ test("slots sweep 265: a Horde driver who opened her window before GO ONLINE is 
 	T.clean(w)
 end)
 
+test("slots sweep 265: a driver's standby name is not held by the wait from her failed join of it as a rider", function()
+	local w = slotWorld(23)
+	local d = T.driver(w, ANITA)
+	T.settle(w, 60)
+	d.W.UI.Toggle(true)
+	w:advance(10)
+	local nx = chan(d).Name(2)
+	slots(d).signGate(nx, "nojoin")
+	w:advance(10)
+	slots(d).signGate(nx, "nojoin") -- (two failures: ten minutes)
+	w:advance(5)
+	T.goOnline(d)
+	local function holds()
+		for _, c in ipairs(d.player.channels) do
+			if c.name:lower() == nx:lower() and not c.pending then return true end
+		end
+		return false
+	end
+	ok(until_(w, 60, holds) ~= nil, "she holds her standby name within a minute of going online")
+	T.clean(w)
+end)
+
 test("slots sweep 265: a rider whose join was refused and then found missing waits one minute, not ten", function()
 	local w = slotWorld(5)
 	local r = T.rider(w, "Nora Frost", { faction = "Horde" })
