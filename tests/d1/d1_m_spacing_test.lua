@@ -31,6 +31,7 @@ test("d1 m: Home's bell button sits the same gap under a two-line heading as und
 		local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", screenW = 1920, screenH = 1080 })
 		T.settle(w)
 		T.goOnline(d) w:advance(5)
+		r.W.PlaceForMe = function() return true end -- (this Horde rider searches an Alliance town, the longest name: the side filter is not under test)
 		r.W.UI.Toggle(true) w:advance(2.5)
 		local function gap(place, pattern)
 			for _, dv in pairs(r.W.drivers) do dv.dest = place end

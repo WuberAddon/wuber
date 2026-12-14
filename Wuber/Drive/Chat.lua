@@ -572,15 +572,16 @@ function DR.Pending()
 		elseif c.state == "paid" then
 			if not c.thanked and DR.Speaks(c.cashier) then kind = (c.paid or 0) > (c.price or 0) and "tip" or "thanks" end
 		elseif c.state == "arrived" then
+			local chase = o.remindPay ~= false -- off: the driver is never asked to tell a rider they owe the rest
 			if c.wantsPrice and not c.priceTold and not c.walked and due(c) > 0 then
 				if c.short then
-					if DR.Speaks(c.cashier) then kind = "short" end
+					if chase and DR.Speaks(c.cashier) then kind = "short" end
 				elseif DR.Speaks(c.caster) then
 					kind = "pay"
 				end
 			elseif c.short and not c.shortTold and not c.gifted then
-				if DR.Speaks(c.cashier) then kind = "short" end
-			elseif o.remindPay ~= false and (c.tries or 0) > 0 and not c.reminded and due(c) > 0
+				if chase and DR.Speaks(c.cashier) then kind = "short" end
+			elseif chase and (c.tries or 0) > 0 and not c.reminded and due(c) > 0
 				and not c.walked and t - (c.arrivedAt or t) >= 25 and DR.Speaks(c.caster) then
 				kind = "pay"
 			end
