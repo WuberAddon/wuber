@@ -228,9 +228,11 @@ local function heardRequest(addr, name, key, f, byChat)
 	local voucher = (f[7] or ""):match("^%w%w%w%w%w%w%w%w$")
 	local offer = netInt(f[8], 0, NETK.MAX_PRICE, nil) -- (offers in the app) the rider's own price; nil when absent or not a number
 	if ver ~= "" then noteVersion(id, key, ver) end
+	if ver ~= "" and W.FlyNet then W.FlyNet.heardVer(key, ver) end
 	local ride = {
 		id = id, buyer = addr, name = name, buyerKey = key,
-		dest = dest ~= "" and dest or b.dest,
+		-- (2.7.0) my beacon's town sent as its zone (W.PlaceWire): the R names it back as that zone, it is my town
+		dest = dest ~= "" and (W.PlaceFromWire and W.PlaceFromWire(dest, b.dest) or dest) or b.dest,
 		price = price, at = now(), state = "new",
 		tier = tier, rides = rides, label = W.RiderLabel(tier, rides),
 		chat = byChat or nil, -- asked by chat only (the rider can't send addon messages)

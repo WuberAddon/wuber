@@ -2256,7 +2256,7 @@ local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider
 	readFile = readFile, dir = dir })
 for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_test", "core/runtime_cache_test", "core/places_dest_test", "core/place_words_test",
 	"net/many_clients_test",
-	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
+	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test", "core/flight_places_test",
 	"net/portal_test", "net/test_build_quiet_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/channel_join_265_test", "net/helper_channels_265_test", "net/reload_rides_test",
 	"net/rings_switch_test", -- rings build: the switch, the hook guard, off = unchanged
 	"net/rings_outbox_test", -- rings build: placeholder, filled by its part
@@ -2310,6 +2310,8 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/speed_feel_test", -- 2.6.5: how fast a rider sees the drivers when nobody has the channel (guard; the speed bar when switched on)
 	"net/lists_ignored_265_test", -- 2.6.5: a known driver named in a whispered list is asked at once; a finished ride does not silence the driver
 	"net/rest_265_test", -- 2.6.5: the booked silences, cold start, the outbox points, place codes
+	"net/flight_places_wire_test", -- 2.7.0: the flight masters' new towns never reach a 2.6.5 copy by a name or code it lacks
+	"net/flight_places_old_peer_test", -- 2.7.0: an older rider's filtered list question is answered; new-town flight prices stay with 2.7.0
 	"net/all_for_one_265_test", -- 2.6.5: ask one driver in turn and hear all; the version in every question; one name upward
 	"net/gemini_rings_265_test", -- 2.6.5: Gemini's review, items 2, 3, 6, 10a and 12, each proven first
 	"net/chatgpt_rings_265_test", -- 2.6.5: ChatGPT's review, items 4, 6 and 9, each proven first

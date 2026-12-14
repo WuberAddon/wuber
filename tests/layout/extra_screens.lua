@@ -525,6 +525,8 @@ function X.install(L, W)
 					w.Driver.ShowSheet("sheet")
 					local s = w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.sheet
 					if not (s and s.layout and s.results) then return "no price and place card" end
+					-- (a fresh card: no text cursor left in a box by an earlier click on this screen)
+					for _, box in ipairs({ s.price, s.search, s.also, s.service }) do box.edit:ClearFocus() end
 					s.mode = "choose" s.layout()
 					s.results("ea")
 					return true

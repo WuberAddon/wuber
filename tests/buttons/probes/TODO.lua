@@ -973,7 +973,7 @@ return {
 	{ id = "Search places (Undercity, Ratchet...) <Frame> @Sheets.lua", screen = "sheet_places" },
 	{ id = "(no label) Sheets.lua <EditBox> @Sheets.lua", screen = "sheet_places" },
 	{ id = "Eastern Plaguelands <Button> @Sheets.lua", screen = "sheet_places" },
-	{ id = "Feathermoon Stronghold <Button> @Sheets.lua", screen = "sheet_places" },
+	{ id = "Dire Maul <Button> @Sheets.lua", screen = "sheet_places" },
 	{ id = "Sun Rock Retreat <Button> @Sheets.lua", screen = "sheet_places" },
 	{ id = "uc, under city <Frame> @Sheets.lua", screen = "sheet_places" },
 	{ id = "Anita Lift <Frame> @Sheets.lua", screen = "sheet_places" },
@@ -2289,7 +2289,7 @@ return {
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "where_to_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[circle] <Button> @Window.lua", screen = "where_to_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Ride <Button> @Window.lua", screen = "where_to_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "where_to_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undercity <Button> @Home.lua", screen = "where_to_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "where_to_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Orgrimmar <Button> @Home.lua", screen = "where_to_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Somewhere else <Button> @Home.lua", screen = "where_to_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2306,7 +2306,7 @@ return {
 	{ id = "Free only <Button> @ListBar.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undercity <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(long text) <Button> @Cards.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[icons] <Button> @Cards.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2314,7 +2314,7 @@ return {
 	{ id = "Free only <Button> @ListBar.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undercity <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(long text) <Button> @Cards.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[icons] <Button> @Cards.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2322,7 +2322,7 @@ return {
 	{ id = "Free only <Button> @ListBar.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undercity <Button> @Home.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(long text) <Button> @Cards.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[icons] <Button> @Cards.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2687,7 +2687,7 @@ return {
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "See what's new <Button> @WhatsNew.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undercity <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(long text) <Button> @Cards.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[icons] <Button> @Cards.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line

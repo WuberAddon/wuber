@@ -742,8 +742,8 @@ function UI.FillPlaceChips(s, all)
 	if not row then return end
 	local count, order = {}, {}
 	for _, d in ipairs(all or {}) do
-		local k = d.dest
-		if k and k ~= "" and k ~= "Unknown" then
+		local k = d.dest -- (2.7.0: no chip for another faction's own town, W.PlaceUsable; her row still shows under "All")
+		if k and k ~= "" and k ~= "Unknown" and call(W.PlaceUsable, k) ~= false then
 			if not count[k] then order[#order + 1] = k count[k] = 0 end
 			count[k] = count[k] + (d.state == "paused" and 0.5 or 1)
 		end
@@ -845,7 +845,7 @@ local ALLIANCE_CAPITALS = { "Stormwind", "Ironforge", "Darnassus" }
 
 local function defaultWatchPlace(seenToday)
 	if type(seenToday) == "table" and seenToday[1] and S(seenToday[1].place) and not atHere(seenToday[1].place) then return seenToday[1].place end
-	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "Alliance" and ALLIANCE_CAPITALS or HORDE_CAPITALS
+	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do if not atHere(cap) then return cap end end
 	return caps[1]
 end
@@ -889,7 +889,7 @@ local function pickWhereTiles(all)
 	end)
 	local picks, seen = {}, {}
 	local function addPlace(place, title)
-		if not place or #picks >= 3 then return end
+		if not place or #picks >= 3 or call(W.PlaceUsable, place) == false then return end -- (2.7.0: never another faction's own town)
 		for _, k in ipairs(seen) do if samePlace(k, place) then return end end
 		seen[#seen + 1] = place
 		local lp = minPrice[place]
@@ -901,7 +901,7 @@ local function pickWhereTiles(all)
 	end
 	addPlace(usualPlace())
 	for _, name in ipairs(order) do addPlace(name) end
-	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "Alliance" and ALLIANCE_CAPITALS or HORDE_CAPITALS
+	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do addPlace(cap) end
 	return picks, openTotal, maxC
 end
@@ -1995,5 +1995,5 @@ W.Listen("GROUPFINDER", function()
 end)
 
 -- internals other modules use (bound at load by later modules, or called late)
-Mod.buildHome = buildHome
+Mod.buildHome, Mod.pickWhereTiles, Mod.defaultWatchPlace = buildHome, pickWhereTiles, defaultWatchPlace -- (2.7.0 tests: flight_places_test)
 Mod.homeFrame = homeFrame
