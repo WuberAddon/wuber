@@ -1066,7 +1066,7 @@ local function buildFound(body)
 			if card.vigCrown then card.vigCrown:Hide() end
 		end
 		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
-		card.price:SetText((type(rv.raw) == "table" and rv.raw.gifted) and W.L["Gift"] or money(rv.price))
+		card.price:SetText((type(rv.raw) == "table" and rv.raw.gifted) and W.L["Gift"] or money(rv.price)) -- (the fare of the card's driver row: it sizes itself)
 		-- (text fit) the place takes the room the driver's line leaves beside it (its typed 90 at the least), as the game draws both
 		local serviceW = math.min(160, math.ceil(N(card.service:GetStringWidth()) or 160))
 		card.dest:SetWidth(math.max(90, INNER - 16 - 70 - 8 - serviceW))
