@@ -62,6 +62,7 @@ local TT = {
 	named = {},       -- key -> when a table last named her open (an older driver it names is asked herself less often)
 	shuf = {},        -- key -> her per-client place in "the rest" of the opening (spec A2 v2; a hash, kept for the session)
 	recheck = {},     -- key -> when a table said otherwise of a driver I hold first-hand (she is asked herself at the next turn)
+	waiting = {},     -- key -> { from, at }: a row one teller's K.TOLD_PER_TELLER refused, taken when another teller gives it too
 }
 Mod.TT = TT -- (Net.RingRider reads it: the opening, the closed window's rest, the stats)
 
@@ -514,6 +515,9 @@ local function turnStep(t)
 	for k, until_ in pairs(TT.ban) do
 		if t >= until_ then TT.ban[k] = nil end
 	end
+	for k, w in pairs(TT.waiting) do
+		if t - w.at > K.TURN_KEEP then TT.waiting[k] = nil end
+	end
 	TT.noneListed = next(W.drivers) == nil
 	turnAudit(t)
 end
@@ -611,10 +615,22 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 	local xAt = listCodec().saidXAt and listCodec().saidXAt(key)
 	if xAt and t - row.age <= xAt then L.st.refused = L.st.refused + 1 return end -- (she said X to me after that word)
 	if toldCount() >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return end
-	if soleRows(from) >= K.TOLD_PER_TELLER then L.st.refused = L.st.refused + 1 return end -- (one teller cannot fill my told rows)
+	-- (one teller cannot fill my told rows. 14 Dec 2026, the still-here cadence: a cold ask's answers carry up to 36 rows each,
+	-- so a row her cap refused waits K.TURN_KEEP s; another teller who gives it too confirms it: no longer one teller's word)
+	local w = TT.waiting[key]
+	if w and (w.from == from or t - w.at > K.TURN_KEEP or TT.caught[w.from]) then w = nil end
+	if not w and soleRows(from) >= K.TOLD_PER_TELLER then
+		TT.waiting[key] = { from = from, at = t }
+		L.st.refused = L.st.refused + 1 return
+	end
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return end
+	TT.waiting[key] = nil
 	W.drivers[key] = buildRow(row, place, from, t)
 	L.told[key] = { vouchers = { [from] = t }, firsts = row.mark == 1 and { [from] = true } or {}, tellers = { [from] = true }, since = t }
+	if w then -- (both vouch for it)
+		L.told[key].vouchers[w.from], L.told[key].tellers[w.from] = w.at, true
+		TT.st.confirmed = (TT.st.confirmed or 0) + 1
+	end
 	L.st.toldTotal = L.st.toldTotal + 1
 	L.changed = true
 end
