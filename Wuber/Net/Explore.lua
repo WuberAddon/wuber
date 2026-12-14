@@ -10,10 +10,10 @@
 -- Test: tests/net/explore_test.lua
 -- From: new in Wuber 2.7.0
 --
--- A flight master is a node of W.TAXI ({ name, continent, world x, world y, sides }). Drivers, best first in
--- the driver list's own order (favourites first), in tiers:
---   1  drives to the flight master's town (a Wuber place), or says they stand within NEAR yards of it
---   2  their destination or position is within REACH yards, same continent
+-- A flight master is a node of W.TAXI ({ name, continent, world x, world y, sides }). Drivers, in tiers
+-- (W.DriverList.AtFlightMaster's own order and distances):
+--   1  drives to the flight master's town (a Wuber place), or says they stand at it: favourites first
+--   2  their destination or position is near, same continent: nearest first
 --   3  nobody
 -- Summon drivers only: what is listed comes from W.drivers, which never holds a Mage or a portal.
 
@@ -23,7 +23,6 @@ local PlacesMod = W.Mod("Core.Places")
 local exact = PlacesMod.exact
 local num = W.Num
 
-local NEAR, REACH = 150, 1500
 -- the fastest ground mount, yards a second: the floor under a ride's time
 local RIDE_SPEED = 14
 
@@ -56,56 +55,31 @@ local function yards(cont, x, y, n)
 	return math.sqrt(dx * dx + dy * dy)
 end
 
--- where a driver says they stand, and where they summon to: the nearer of the two, or nil
-local function positionYards(d, n)
-	if not (d.mapID and d.x and d.y) then return nil end
-	local cont, x, y = W.WorldPos(d.mapID, d.x, d.y)
-	return cont and yards(cont, x, y, n) or nil
-end
-
-local function destYards(d, n)
-	local p = d.dest and W.FindPlace(d.dest)
-	if not p then return nil end
-	local cont, x, y = W.PlaceWorld(p)
-	return cont and yards(cont, x, y, n) or nil
-end
-
-local function takes(d)
-	if type(d) ~= "table" or d.state ~= "open" or d.key == W.myKey then return false end
-	if W.RINGS_ON and W.Mod("Net.RingRider").isTold(d) then return false end -- rings
-	if W.IsHidden and W.IsHidden(d.key) then return false end
-	if W.InGroup and W.InGroup() and not (W.InGroupWith and W.InGroupWith(d.key)) then return false end
-	return true
-end
-
 -- Explore.For(nodeId) -> { tier = 1|2|3, place = the town's place or nil,
 --   drivers = { { d = driver, byPlace = true|nil, yards = n|nil }, ... } (best first) }
+-- The drivers are W.DriverList.AtFlightMaster's (its "at" is tier 1, its "near" tier 2; nothing for the other side's
+-- flight master).
 function EX.For(id)
 	local n = node(id)
 	local out = { tier = 3, place = n and EX.PlaceOf(id) or nil, drivers = {} }
-	if not n then return out end
+	local res = n and W.DriverList.AtFlightMaster(id) or nil
+	if not res then return out end
 	local near, far, seen = {}, {}, {}
-	-- (the flight master's town may be a place of its own too: Rut'theran Village beside Darnassus)
-	local names, own = { out.place }, W.FlightMasterPlace(id)
-	if own and own.name ~= out.place then names[#names + 1] = own.name end
-	for _, name in ipairs(names) do
-		for _, d in ipairs(W.DriverList.OpenFor(name)) do
-			if not seen[d.key] then
-				seen[d.key] = true
-				near[#near + 1] = { d = d, byPlace = true }
-			end
+	local function at(d, byPlace)
+		if not seen[d.key] then
+			seen[d.key] = true
+			near[#near + 1] = { d = d, byPlace = byPlace }
 		end
 	end
-	for _, d in ipairs(W.DriverList.Sorted("best", takes)) do
-		if not seen[d.key] then
-			local here, there = positionYards(d, n), destYards(d, n)
-			if here and here <= NEAR then
-				near[#near + 1] = { d = d, yards = here }
-			else
-				local y = math.min(here or math.huge, there or math.huge)
-				if y <= REACH then far[#far + 1] = { d = d, yards = y } end
-			end
-		end
+	-- (the page may file this flight master under another town than its own: Rut'theran Village under Darnassus, whose
+	-- drivers count too, first)
+	local own = W.FlightMasterPlace(id)
+	if out.place and not (own and own.name == out.place) then
+		for _, d in ipairs(W.DriverList.OpenFor(out.place)) do at(d, true) end
+	end
+	for _, d in ipairs(res.at) do at(d, own and d.dest and W.SamePlace(d.dest, own.name) or nil) end
+	for _, e in ipairs(res.near) do
+		if not seen[e.d.key] then far[#far + 1] = { d = e.d, yards = e.yards } end
 	end
 	if near[1] then
 		out.tier, out.drivers = 1, near

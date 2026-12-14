@@ -4581,6 +4581,11 @@ L["By summon: %s, usually about %s."] = "Призывом: %s, обычно пр
 L["Open a flight map here once and Wuber can compare flying with a summon."] = "Откройте здесь карту полётов один раз, и Wuber сможет сравнить перелёт с призывом."
 L["What an hour of your time is worth, in gold. Wuber uses it to tell you if a fare is worth it, before you book. It's your number: set it how you like."] = "Сколько стоит час вашего времени, в золоте. По этому Wuber подсказывает до заказа, стоит ли платить такую цену. Это ваша цифра: задайте любую."
 
+-- UI/Rider/FlightMap.lua
+L["Explore"] = "Разведка"
+L["Flight map %d of %d"] = "Карта перелётов: %d из %d"
+L["%s: flight path and %s, %s"] = "%s: перелёт и %s, %s"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

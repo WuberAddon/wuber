@@ -1269,7 +1269,7 @@ local function buildHome(body)
 		end
 		local mine, bc = UI.BountyMine(), s.bountyChip
 		s.emptyUnder, s.flightRow = nil, nil
-		if UI.FlightMap then local fh, fr = UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", #list == 0) s.listTop = s.listTop + fh if fr then s.emptyUnder = fr end end
+		if UI.FlightMap then local fh, fr = UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", #list == 0, not s.wide and (ud ~= nil or (s.forYou ~= nil and type(W.ForYou) == "function" and #(W.ForYou() or {}) > 0))) s.listTop = s.listTop + fh if fr then s.emptyUnder = fr end end
 		local deferForYou = (not f) and (not s.wide) and (ud ~= nil) and (#list > 0) and s.forYou ~= nil and type(CardsMod.layoutForYou) == "function"
 		if not deferForYou then
 			local fyH = (not f and s.forYou and type(CardsMod.layoutForYou) == "function") and CardsMod.layoutForYou(s, s.listTop) or 0
@@ -1576,6 +1576,7 @@ local function buildHome(body)
 				end
 				local room = bplace and (avail - (T.MAIN.foot - 8) - T.MAIN.h - 12) or (avail - 8)
 				local belowGF = false
+				if s.gfPushed and s.flightRow and s.flightRow == s.preGfUnder and need(plainTop) > room and need(plainTop) <= room + s.flightH then UI.FlightMap.Yield(s, content, PAD); off = s.listTop - UI.LIST_PAD + 4; avail = clipH - off; room = bplace and (avail - (T.MAIN.foot - 8) - T.MAIN.h - 12) or (avail - 8) end
 				if s.gfPushed and need(plainTop) > room then
 					belowGF = true
 					s.gfPushed = false

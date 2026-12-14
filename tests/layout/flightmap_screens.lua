@@ -66,6 +66,16 @@ function X.install(L, W)
 					K.stub(w.DriverList, key, function() return {} end)
 				end
 			end
+			-- one spot in a zone with a flight path still lacked, so the "flight path and ..." line is in the picture
+			local S, tour = w.Stow, K and type(K.tour) == "function" and K.tour()
+			if type(S) == "table" and tour and type(K.stub) == "function" then
+				tour.shotStubs = tour.shotStubs or {}
+				tour.shotStubs[#tour.shotStubs + 1] = { S, "Spots", S.Spots }
+				K.stub(S, "Spots", function(day, side)
+					return { day = day, side = side, slots = { { id = "c1", creature = "s2", rarity = "common", place = "Feralas",
+						kind = "zone", from = day * 86400, to = (day + 1) * 86400 } } }
+				end)
+			end
 			w.UI.Show("flightmap")
 			if w.UI.RefreshNow then w.UI.RefreshNow() end
 			return true
