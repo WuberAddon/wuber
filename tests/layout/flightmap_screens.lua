@@ -33,7 +33,7 @@ function X.install(L, W)
 	local function counted(w, both)
 		local char = w.Char()
 		if not saved then saved = { char = char, fly = char.fly, explore = w.db.explore, hints = w.db.hints, coach = w.db.coach } end
-		local side = w.Faction() == "Alliance" and "A" or "H"
+		local side = w.Faction() == "A" and "A" or "H"
 		local known = side == "H" and { [22] = true, [23] = true, [25] = true } or { [2] = true, [6] = true }
 		char.fly = { side = side, known = known, seen = { [1] = 1, [0] = both and 1 or nil } }
 		w.db.explore = { opened = true }

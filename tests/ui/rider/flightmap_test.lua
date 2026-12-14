@@ -98,16 +98,16 @@ test("ui.rider.flightmap: the page lists drivers and nobody, names no Mage, send
 	eq(W.UI.state.screen, "flightmap")
 	local page = texts(W.UI.state.screens.flightmap.frame)
 	ok(has(page, "Flight map"))
-	ok(has(page, "Kalimdor: checked"))
-	ok(has(page, "Eastern Kingdoms: not checked yet"))
+	ok(has(page, "Kalimdor: counted"))
+	ok(has(page, "Eastern Kingdoms: not counted yet"))
 	ok(has(page, "Driver open now"))
 	ok(has(page, "No driver right now"))
-	ok(has(page, "Nobody drives there right now."))
+	ok(has(page, "Nobody summons there right now"))
 	ok(has(page, "Zappi"))
 	ok(not has(page, "Mage"), "no Mage row")
 	ok(not has(page, "Portal"), "no portal row")
 	for _, t in ipairs(page) do
-		ok(not t:find("Ride from") or t:find("at least %d+ min"), "a floor is always 'at least': " .. t)
+		ok(not t:find("From .-, your nearest flight path") or t:find("at least %d+ min"), "a floor is always 'at least': " .. t)
 	end
 	eq(count(), before, "drawing the page sends nothing")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
@@ -155,7 +155,7 @@ test("ui.rider.flightmap: a near row opens the driver page", function()
 	ok(target, "a flight path within reach of a driver but not their town")
 	W.UI.Show("flightmap")
 	w:advance(1)
-	r:clickText("Nessa, .* yd away", { pattern = true })
+	r:clickText("Nessa, .* yards away", { pattern = true })
 	w:advance(1)
 	eq(W.UI.state.screen, "confirm")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
@@ -229,3 +229,52 @@ test("ui.rider.flightmap: the card beside the flight map shows once per account 
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)
 end)
+
+test("ui.rider.flightmap: the layout check's row and card show on an Alliance character", function()
+	local w, r, W = world("Alliance")
+	local L = { PHOTO_SCREENS = { { id = "home", run = function() return true end } }, PhotoReset = function() end }
+	assert(loadfile(H.root .. "/tests/layout/flightmap_screens.lua"))().install(L, W)
+	local screens = {}
+	for _, s in ipairs(L.PHOTO_SCREENS) do screens[s.id] = s end
+	W.UI.Toggle(true)
+	w:advance(1)
+	eq(screens.flightmap_row.run(W), true)
+	eq(W.Char().fly.side, "A")
+	ok(W.UI.FlightMap.State() ~= nil, "the row has a state")
+	eq(screens.flightmap_card.run(W), true)
+	L.PhotoReset(W)
+	T.clean(w)
+end)
+
+local LAB_DIR = os.getenv("WUBER_LAB_DIR") or (H.root .. "/lab/WuberLab")
+if H.exists(LAB_DIR .. "/AutoLayout2.lua") then
+	test("ui.rider.flightmap: the Lab's Auto check passes the row and the card on an Alliance character", function()
+		local had = H.ADDONS.WuberLab
+		H.ADDONS.WuberLab = LAB_DIR
+		local passed, err = pcall(function()
+			local w = T.newWorld()
+			local c = w:addClient("Watcher", { spot = "Stormwind", faction = "Alliance", class = "WARLOCK", money = 100000,
+				addons = { "Wuber", "WuberLab" }, allowMissing = not T.HAVE_UI, screenW = 1920, screenH = 1080 })
+			T.settle(w)
+			c.env.Screenshot = function() c.env.C_Timer.After(0.2, function() c:fire("SCREENSHOT_SUCCEEDED") end) end
+			local L = c.ns.WuberLab
+			ok(L.AutoStart({ words = { "flightmap_row", "flightmap_card" } }), "started")
+			for _ = 1, 1800 do
+				if not L.AutoRunning() then break end
+				w:advance(1)
+			end
+			ok(not L.AutoRunning(), "ended")
+			-- (a row that passes is only counted; one that does not is listed)
+			for _, row in ipairs(L.lastAuto and L.lastAuto.results or {}) do
+				if row.id == "flightmap_row" or row.id == "flightmap_card" then
+					ok(row.status == "info", row.id .. " " .. tostring(row.status) .. ": " .. tostring(row.detail))
+				end
+			end
+			local counts = L.lastAuto and L.lastAuto.counts or {}
+			eq(counts.skip or 0, 0, "skipped")
+			ok((counts.pass or 0) >= 2, "both rows ran")
+		end)
+		H.ADDONS.WuberLab = had
+		if not passed then error(err, 0) end
+	end)
+end

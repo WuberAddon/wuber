@@ -60,6 +60,18 @@ test("net.explore: a town that is a place is matched by name; tier 1 by destinat
 	T.clean(w)
 end)
 
+test("net.explore: the flight masters whose town is filed under another name (Rut'theran, Moonglade)", function()
+	local w, r, W = world("Alliance")
+	local ruttheran = node(W, "Rut'theran Village", "A")
+	eq(W.Explore.PlaceOf(ruttheran), "Darnassus")
+	eq(W.Explore.PlaceOf(node(W, "Moonglade", "A")), "Nighthaven")
+	only(W, { driver(W, "Zappi", "Darnassus") })
+	local e = W.Explore.For(ruttheran)
+	eq(e.tier, 1)
+	eq(e.drivers[1].byPlace, true)
+	T.clean(w)
+end)
+
 test("net.explore: a driver near the flight master is tier 2 with the yards; a far one is nobody", function()
 	local w, r, W = world()
 	local id = node(W, "Freewind Post", "H")

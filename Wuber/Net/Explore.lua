@@ -41,6 +41,11 @@ function EX.PlaceOf(id)
 	local n = node(id)
 	if not n then return nil end
 	local p = exact(W.NormPlace(W.FLY.NodePlace(n[1]) or n[1]))
+	if not (p and (p.kind == "town" or p.kind == "city")) then
+		-- (a town Core.Flights files under another name: Rut'theran Village is Darnassus, Moonglade is Nighthaven)
+		local k = W.FLY.TaxiData().place[id]
+		p = k and exact(k) or p
+	end
 	if p and (p.kind == "town" or p.kind == "city") then return p.name end
 	return nil
 end

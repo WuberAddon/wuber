@@ -92,10 +92,10 @@ local function isNew()
 end
 
 local function rowLine(s)
-	if s.complete then return W.Lf("All %d flight paths", s.total) end
+	if s.complete then return W.Lf("All %d flight paths. Nice one!", s.total) end
 	local one, other = s.checked[1], s.unchecked[1]
 	if other then
-		return W.Lf("%s: %d of %d. %s: open a flight map there once.", one.name, one.known, one.total, other.name)
+		return W.Lf("%s: %d of %d. %s: open a flight map there to count it.", one.name, one.known, one.total, other.name)
 	end
 	return W.Lf("%d of %d flight paths", s.known, s.total)
 end
@@ -112,7 +112,6 @@ local function buildRow(parent)
 	r.label = T.Text(r, "caption", "accent", "LEFT", "bold")
 	r.label:SetPoint("TOPLEFT", r, "TOPLEFT", PAD, -8)
 	r.tag = T.Text(r, "caption", "teal", "LEFT", "bold")
-	r.tag:SetPoint("LEFT", r.label, "RIGHT", 8, 0)
 	r.line = T.Para(r, "sub", "white", INNER - PAD * 2 - 20, "medium")
 	r.chevron = T.Text(r, "body", "muted", "RIGHT", "bold")
 	r.chevron:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
@@ -128,6 +127,10 @@ local function paintRow(r, s, compact)
 	r.tag:SetText(W.L["New"])
 	r.label:SetShown(not compact)
 	r.tag:SetShown(new and not compact)
+	-- (the label has the row's width, so a long translation stays inside it; the tag follows the words)
+	r.label:SetPoint("RIGHT", r, "TOPRIGHT", -PAD, -(8 + T.DrawnSize("caption") / 2))
+	r.tag:ClearAllPoints()
+	r.tag:SetPoint("LEFT", r.label, "LEFT", (N(r.label:GetStringWidth()) or 0) + 8, 0)
 	local top = compact and 6 or (8 + T.DrawnSize("caption") + 4)
 	local h = r.line:SetPara(rowLine(s))
 	r.line:ClearAllPoints()
@@ -245,13 +248,13 @@ local function pathRow(id)
 	local n = W.FLY.TaxiData().nodes[id]
 	local town = W.Explore.PlaceOf(id)
 	local e = W.Explore.For(id)
-	local out = { title = town and W.PlaceLabel(town) or n[1], lines = {}, tier = e.tier }
+	local out = { title = town and W.PlaceLabel(town) or n[1], rowPara = {}, tier = e.tier }
 	local best = e.drivers[1]
 	if best then
 		local d = best.d
 		local who = S(d.short) or S(d.name) or ""
-		local near = e.tier == 2 and W.Lf("%s, %d yd away", who, math.floor((best.yards or 0) + 0.5)) or W.Lf("with %s", who)
-		out.lines[#out.lines + 1] = near .. " · " .. money(N(d.price) or 0)
+		local near = e.tier == 2 and W.Lf("%s, %d yards away", who, math.floor((best.yards or 0) + 0.5)) or W.Lf("with %s", who)
+		out.rowPara[#out.rowPara + 1] = near .. " · " .. money(N(d.price) or 0)
 		if e.tier == 1 and best.byPlace and town then
 			out.open = function() UI.Show("place", town) end
 		else
@@ -259,11 +262,11 @@ local function pathRow(id)
 			out.open = function() UI.Show("confirm", key) end
 		end
 	else
-		out.lines[#out.lines + 1] = W.L["Nobody drives there right now."]
+		out.rowPara[#out.rowPara + 1] = W.L["Nobody summons there right now"]
 	end
 	local minutes, from = W.Explore.Floor(id)
 	if minutes then
-		out.lines[#out.lines + 1] = W.Lf("Ride from %s (your nearest flight path): at least %d min", from, minutes)
+		out.rowPara[#out.rowPara + 1] = W.Lf("From %s, your nearest flight path: a ride of at least %d min", from, minutes)
 	end
 	return out
 end
@@ -290,7 +293,7 @@ local function updatePage(s)
 	-- (a label keeps its own size and colour: one pool a style)
 	local styles = s.styles
 	local used = {}
-	local function line(style, str, gap)
+	local function linePara(style, str, gap)
 		local pool = styles[style]
 		used[style] = (used[style] or 0) + 1
 		local fs = pool[used[style]]
@@ -306,8 +309,8 @@ local function updatePage(s)
 		y = y + h + (gap or 6)
 	end
 	-- the chips: one line a continent
-	for _, c in ipairs(sum.checked) do line("chip", W.Lf("%s: checked", c.name), 2) end
-	for _, c in ipairs(sum.unchecked) do line("chip", W.Lf("%s: not checked yet", c.name), 2) end
+	for _, c in ipairs(sum.checked) do linePara("chip", W.Lf("%s: counted", c.name), 2) end
+	for _, c in ipairs(sum.unchecked) do linePara("chip", W.Lf("%s: not counted yet", c.name), 2) end
 	y = y + 6
 	local open, none = {}, {}
 	for _, c in ipairs(sum.checked) do
@@ -317,20 +320,20 @@ local function updatePage(s)
 		end
 	end
 	if sum.complete then
-		line("big", W.Lf("All %d flight paths", sum.total), 10)
+		linePara("big", W.Lf("All %d flight paths. Nice one!", sum.total), 10)
 	elseif #sum.checked > 0 then
-		if #open + #none > 0 then line("big", W.Lf("%d to go. A driver is open for %d of them now.", #open + #none, #open), 10) end
+		if #open + #none > 0 then linePara("big", W.Lf("%d to go · %d with a driver open now", #open + #none, #open), 10) end
 		if #sum.unchecked > 0 then
 			local a, b = sum.checked[1], sum.unchecked[1]
-			line("note", W.Lf("%s: %d of %d. %s: open a flight map there once.", a.name, a.known, a.total, b.name), 10)
+			linePara("note", W.Lf("%s: %d of %d. %s: open a flight map there to count it.", a.name, a.known, a.total, b.name), 10)
 		end
 	else
-		line("big", W.L["Open any flight map once."], 4)
-		line("note", W.L["Wuber then lists the flight paths this character still lacks, and who can summon you there."], 10)
+		linePara("big", W.L["Open any flight map once."], 4)
+		linePara("note", W.L["Wuber then lists the flight paths this character still lacks, and who can summon you there."], 10)
 	end
 	local function section(title, list)
 		if #list == 0 then return end
-		line("section", title, 6)
+		linePara("section", title, 6)
 		for _, row in ipairs(list) do
 			nRow = nRow + 1
 			local r = s.paths[nRow]
@@ -341,7 +344,7 @@ local function updatePage(s)
 			local ht = r.title:SetPara(row.title)
 			r.title:ClearAllPoints()
 			r.title:SetPoint("TOPLEFT", r, "TOPLEFT", PAD, -8)
-			local hs = r.sub:SetPara(table.concat(row.lines, "\n"))
+			local hs = r.sub:SetPara(table.concat(row.rowPara, "\n"))
 			r.sub:ClearAllPoints()
 			r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", PAD, -(8 + ht + 2))
 			local h = math.ceil(8 + ht + 2 + hs + 8)
@@ -357,8 +360,8 @@ local function updatePage(s)
 	end
 	section(W.L["Driver open now"], open)
 	section(W.L["No driver right now"], none)
-	line("foot", W.L["Wuber learns your flight paths when you open a flight map. Nothing about them is sent to anyone."], 6)
-	line("foot", W.L["Already have one of these? Open the flight map there once."], 6)
+	linePara("foot", W.L["Wuber counts your flight paths when you open a flight map. Nothing is sent."], 6)
+	linePara("foot", W.L["Got one of these already? Open the flight map there and it's ticked off."], 6)
 	for name, pool in pairs(styles) do
 		for i = (used[name] or 0) + 1, #pool do pool[i]:Hide() end
 	end
@@ -380,6 +383,7 @@ function FM.Build(body)
 	T.Tip(s.back, W.L["Back"])
 	s.title = T.Text(f, "heading", "white", "LEFT", "bold")
 	s.title:SetPoint("LEFT", s.back, "RIGHT", 12, 0)
+	s.title:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, -32)
 	s.title:SetText(W.L["Flight map"])
 	s.scroll = T.Scroll(f, { snap = true }) -- (whole rows: a row is never cut at the foot)
 	s.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -54)
@@ -446,6 +450,7 @@ local function buildCard()
 	c.card:SetAllPoints(c)
 	c.label = T.Text(c.card, "caption", "accent", "LEFT", "bold")
 	c.label:SetPoint("TOPLEFT", c, "TOPLEFT", 12, -10)
+	c.label:SetPoint("TOPRIGHT", c, "TOPRIGHT", -28, -10) -- (short of the cross)
 	c.label:SetText(W.L["FLIGHT PATHS NOTED"])
 	c.big = T.Para(c.card, "body", "white", CARD_W - 24, "bold")
 	c.sub = T.Para(c.card, "caption", "muted", CARD_W - 24, "regular")

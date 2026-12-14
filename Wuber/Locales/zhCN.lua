@@ -4326,6 +4326,30 @@ L["Window height changes after combat"] = "窗口高度将在战斗后更改"
 -- UI/WhatsNew.lua (2.6.5)
 L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
 L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+
+-- UI/Rider/FlightMap.lua
+L["All %d flight paths. Nice one!"] = "全部 %d 条飞行路线已开。干得好！"
+L["%s: %d of %d. %s: open a flight map there to count it."] = "%s：%d/%d。%s：在那里打开一次飞行地图即可统计。"
+L["%d of %d flight paths"] = "已开 %d/%d 条飞行路线"
+L["FLIGHT MAP"] = "飞行地图"
+L["%s, %d yards away"] = "%s，相距 %d 码"
+L["Nobody summons there right now"] = "目前没有人召唤到那里"
+L["From %s, your nearest flight path: a ride of at least %d min"] = "从你最近的飞行点 %s 出发：骑马至少 %d 分钟"
+L["%s: counted"] = "%s：已统计"
+L["%s: not counted yet"] = "%s：尚未统计"
+L["%d to go · %d with a driver open now"] = "还差 %d 处 · %d 处有司机开放"
+L["Open any flight map once."] = "打开任意一次飞行地图。"
+L["Wuber then lists the flight paths this character still lacks, and who can summon you there."] = "之后 Wuber 会列出这个角色还缺少的飞行路线，以及谁可以召唤你过去。"
+L["Driver open now"] = "当前有司机开放"
+L["No driver right now"] = "当前暂无司机"
+L["Wuber counts your flight paths when you open a flight map. Nothing is sent."] = "打开飞行地图时，Wuber 会统计你的飞行路线。不会发送任何数据。"
+L["Got one of these already? Open the flight map there and it's ticked off."] = "已经开过其中某处？在那里打开飞行地图就会自动勾选。"
+L["Flight map"] = "飞行地图"
+L["FLIGHT PATHS NOTED"] = "飞行路线已记录"
+L["%d of %d in %s"] = "已开 %d/%d（%s）"
+L["Wuber can show the %d you lack and who summons there."] = "Wuber 可以显示你还缺少的 %d 处飞行点，以及谁能召唤到那里。"
+L["Flight map card"] = "飞行地图卡片"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"
@@ -4484,11 +4508,4 @@ L["Riders find drivers faster and more reliably: Wuber uses your own faction's c
 -- L["tells the price, "] = "告知价格，"
 -- L["the summoning spell"] = "召唤法术"
 -- L["would cost "] = "飞到这里本来要花 "
-
-
-
-
-
-
-
 end

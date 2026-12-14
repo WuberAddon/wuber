@@ -4425,6 +4425,30 @@ L["Window height changes after combat"] = "Высота окна изменит�
 -- UI/WhatsNew.lua (2.6.5)
 L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
 L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+
+-- UI/Rider/FlightMap.lua
+L["All %d flight paths. Nice one!"] = "Все %d перелётов. Отлично!"
+L["%s: %d of %d. %s: open a flight map there to count it."] = "%s: %d из %d. %s: откройте там карту перелётов для подсчёта."
+L["%d of %d flight paths"] = "%d из %d перелётов"
+L["FLIGHT MAP"] = "КАРТА ПЕРЕЛЁТОВ"
+L["%s, %d yards away"] = "%s, в %d м"
+L["Nobody summons there right now"] = "Сейчас туда никто не призывает"
+L["From %s, your nearest flight path: a ride of at least %d min"] = "От %s, ближайшего перелёта: верхом не меньше %d мин"
+L["%s: counted"] = "%s: учтено"
+L["%s: not counted yet"] = "%s: ещё не учтено"
+L["%d to go · %d with a driver open now"] = "Осталось %d · %d с открытым водителем"
+L["Open any flight map once."] = "Откройте один раз любую карту перелётов."
+L["Wuber then lists the flight paths this character still lacks, and who can summon you there."] = "Тогда Wuber покажет, каких перелётов ещё нет у этого персонажа и кто может вас туда призвать."
+L["Driver open now"] = "Водитель открыт"
+L["No driver right now"] = "Сейчас нет водителя"
+L["Wuber counts your flight paths when you open a flight map. Nothing is sent."] = "Wuber считает ваши перелёты при открытии карты перелётов. Ничего не отправляется."
+L["Got one of these already? Open the flight map there and it's ticked off."] = "Уже открыли какую-то из них? Откройте там карту перелётов, и она отметится."
+L["Flight map"] = "Карта перелётов"
+L["FLIGHT PATHS NOTED"] = "ПЕРЕЛЁТЫ УЧТЕНЫ"
+L["%d of %d in %s"] = "%d из %d, %s"
+L["Wuber can show the %d you lack and who summons there."] = "Wuber покажет недостающие перелёты (%d) и тех, кто туда призывает."
+L["Flight map card"] = "Карточка перелётов"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"
@@ -4584,11 +4608,4 @@ L["Riders find drivers faster and more reliably: Wuber uses your own faction's c
 -- L["tells the price, "] = "называет цену, "
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
-
-
-
-
-
-
-
 end

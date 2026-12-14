@@ -30,6 +30,7 @@ drawn	%d min
 drawn	%d min ago
 drawn	%d more listings mention Wuber: open the Group Finder
 drawn	%d more verified summons to %s
+drawn	%d of %d in %s
 drawn	%d of %d place was left when this version came out.
 drawn	%d of %d places were left when this version came out.
 drawn	%d of them to %s
@@ -60,6 +61,7 @@ drawn	%d shards in the team
 drawn	%d summon
 drawn	%d summons
 drawn	%d to %s
+drawn	%d to go · %d with a driver open now
 drawn	%d trips
 drawn	%d waiting
 drawn	%d%% tip
@@ -131,8 +133,11 @@ drawn	%s · Set by you.
 drawn	%s · level %d+
 drawn	%s · no flight
 drawn	%s, or %s
+drawn	%s: %d of %d. %s: open a flight map there to count it.
 drawn	%s: %s
 drawn	%s: %s.
+drawn	%s: counted
+drawn	%s: not counted yet
 drawn	%s: off.
 drawn	+%d more below
 drawn	+%d more in Wuber's Drive tab
@@ -279,6 +284,7 @@ drawn	Don't show
 drawn	Don't show again
 drawn	Done
 drawn	Drive with Wuber
+drawn	Driver open now
 drawn	Driver sounds
 drawn	Drivers can block riders who don't pay.
 drawn	Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click.
@@ -311,6 +317,8 @@ drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
 drawn	Exit the game completely and start it again once: this update adds new files.
 drawn	Explorer
+drawn	FLIGHT MAP
+drawn	FLIGHT PATHS NOTED
 drawn	Far Post
 drawn	Fares only
 drawn	Favourite driver: %s
@@ -330,6 +338,7 @@ drawn	First fare
 drawn	First fare!
 drawn	First rider
 drawn	Five in a Shift
+drawn	Flight map
 drawn	Flight offers
 drawn	Fly
 drawn	Flying you didn't have to do.
@@ -451,6 +460,7 @@ drawn	No charge
 drawn	No clickers on the board right now.
 drawn	No driver is open right now.
 drawn	No driver is open to %s right now.
+drawn	No driver right now
 drawn	No drivers online
 drawn	No moving it by accident.
 drawn	No note
@@ -802,6 +812,7 @@ drawn	Wuber Eats is off (Settings)
 drawn	Wuber Eats is unavailable on this client
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
 drawn	Wuber Eats: on/off
+drawn	Wuber can show the %d you lack and who summons there.
 drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.
 drawn	Wuber channel (optional)
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
