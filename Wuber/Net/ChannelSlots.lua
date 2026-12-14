@@ -127,6 +127,7 @@ local K = {
 	STEP_MAX = 3,       -- names set aside so in STEP_SKIP s at most (never a walk through every name)
 	COLD_NOD = 3,       -- s after her last cold try came back with nobody listed: the name is set aside too (coldNod) ...
 	NOD_SKIP = 120,     -- ... for this long only (drivers who were all busy then are heard there again soon)
+	NOD_LOOKS = 12,     -- looks (K.COLD_NOD s apart) for a queued try or her WuberNet Q's answer time, at most
 	-- (Fable's sweep, M11) a rider's saved name (the last name she heard a driver on) ages: older than this it names no
 	-- place; and when it gives her no driver's D for SAVED_QUIET s since she was in it (no voice), it is set aside
 	SAVED_LIFE = 86400,
@@ -479,6 +480,13 @@ Mod.silentName = silentName -- (tests)
 
 local stepAside -- (below)
 
+-- Whether her saved name was saved from a D heard on name l since she was in it (this stay), not in an earlier session.
+local function heardHere(l)
+	local since = S.inSince[l]
+	local at = tonumber(worldState().heardAt)
+	return since ~= nil and at ~= nil and clock() - at <= now() - since
+end
+
 -- (Fable's sweep, M11) A rider on her saved name with no voice: once it has given her no driver's D for K.SAVED_QUIET s
 -- since she was in it, it is set aside (stepAside), so her walk falls back to the Helper's name or place 1, where her
 -- world's drivers may have moved back to. Returns whether it was set aside.
@@ -507,9 +515,11 @@ Mod.savedQuiet = savedQuiet -- (tests)
 function stepAside(l, why)
 	if not l or Mod.tester() then return false end
 	-- (only the place nothing named; and her saved name once it stayed quiet: savedQuiet)
-	-- (and, on her cold Q's answer, nod: a saved or Helper's name too, which gave her nobody to list)
+	-- (and, on her cold Q's answer, nod: a Helper's name, or a saved name that gave her nobody to list; never a saved place 1
+	-- from before this stay there, M11: her drivers come online there)
 	local from = S.placeFrom
-	if from ~= "fallback" and not (from == "saved" and (why == "quiet" or why == "nod")) and not (from == "helper" and why == "nod") then
+	local savedOk = from == "saved" and (why == "quiet" or (why == "nod" and (Mod.placeOf(l) ~= 1 or heardHere(l))))
+	if from ~= "fallback" and not savedOk and not (from == "helper" and why == "nod") then
 		return false
 	end
 	local _, total = Mod.named()
@@ -1229,21 +1239,25 @@ end
 -- sat on place 1 for good, as her own Q comes back there) Her last try came back, K.COLD_NOD s ago, and she still lists
 -- nobody: no driver answered either try (K.COLD_GAP + K.COLD_NOD s since the first, longer than any answer's wait), so
 -- nobody she can ride with is there. The name is set aside as a silent one, and she walks on to the next name.
--- Never with room for one Wuber name only (Mod.oneSlotSwap's). A try still in the send queue, or taken but not yet back, is waited for (K.COLD_NOD s at a time, a few times at most).
+-- Never with room for one Wuber name only (Mod.oneSlotSwap's). A try still in the send queue, or taken but not yet back,
+-- and her Q on WuberNet (Mod.riderOldTick) are waited for (K.COLD_NOD s at a time, K.NOD_LOOKS times at most).
 local function coldNod(c, n)
 	if S.cold ~= c or not c.name or listsAnyone() then return end
 	if Mod.riderFree() < 2 then return end -- (room for one Wuber name only: the one-slot swap decides that slot)
 	local back, t = S.echoAt or -1e9, now()
 	n = (n or 0) + 1
+	local function again(s) if n <= K.NOD_LOOKS then W.After(s, function() coldNod(c, n) end) end end
 	if back < c.sentAt then
 		local taken = S.takenAt or -1e9
-		if n <= 4 and (taken < c.sentAt or t - taken < K.COLD_ECHO) then W.After(K.COLD_NOD, function() coldNod(c, n) end) end
+		if taken < c.sentAt or t - taken < K.COLD_ECHO then again(K.COLD_NOD) end
 		return
 	end
-	if t - back < K.COLD_NOD then
-		if n <= 4 then W.After(K.COLD_NOD - (t - back), function() coldNod(c, n) end) end
-		return
-	end
+	if t - back < K.COLD_NOD then return again(K.COLD_NOD - (t - back)) end
+	-- (her WuberNet look first, where 2.6.4 drivers answer: she walks on only once her Q there had its answer time, or
+	-- WuberNet is no use to her)
+	local C = chan()
+	local oldUsable = not (C.off and C.off()) and (not C.usable or C.usable(oldName()) == true)
+	if oldUsable and not (S.rOldQAt and t - S.rOldQAt >= K.OLD_ECHO) then return again(K.COLD_NOD) end
 	coldStep(c.name, "nod")
 end
 Mod.coldNod = coldNod -- (tests)

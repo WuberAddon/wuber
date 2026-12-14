@@ -54,7 +54,6 @@ test("never worse 265: drivers kicked off place 1 and 2; a new rider still lists
 	local r = T.rider(w, TESTCHAR)
 	r.W.UI.Show("home")
 	local at = until_(w, 45, function() return listed(r, drivers) > 0 end)
-	print("kick265 first driver at " .. tostring(at))
-	ok(at ~= nil, "a driver listed within 45 s (rider: " .. names(r) .. "; driver: " .. names(drivers[1]) .. ")")
+	ok(at ~= nil, "a driver listed within 45 s (" .. tostring(at) .. " s; rider: " .. names(r) .. "; driver: " .. names(drivers[1]) .. ")")
 	T.clean(w)
 end)
