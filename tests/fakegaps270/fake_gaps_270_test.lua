@@ -1,4 +1,4 @@
--- Pinned-assumption tests for Wuber 2.7.0 fake-game gaps (tests/harness.lua and tests/lib/*.lua
+-- Shape tests for the gaps Wuber 2.7.0 found (and closed) in the fake game (tests/harness.lua and tests/lib/*.lua
 -- vs Blizzard UI 1.60.1.71037). Every test cites its Blizzard UI source path relative to src/.
 local T = ...
 local H = T.H
@@ -84,7 +84,7 @@ test("fakegaps270 GetChannelName and GetChannelList shapes and numbering [Blizza
 	eq(list[6], false)
 end)
 
-test("fakegaps270 PARTY_INVITE_REQUEST payload slot 7/8 swap gap [Blizzard_APIDocumentationGenerated/PartyInfoDocumentation.lua:342]", function()
+test("fakegaps270 PARTY_INVITE_REQUEST payload slot 7 allowMultipleRoles, slot 8 inviterGUID [Blizzard_APIDocumentationGenerated/PartyInfoDocumentation.lua:342]", function()
 	local w, c, env = bare()
 	local b = w:addClient(T.BOB, { spot = "Orgrimmar", class = "MAGE", addons = {}, allowMissing = true })
 	local got
@@ -94,9 +94,9 @@ test("fakegaps270 PARTY_INVITE_REQUEST payload slot 7/8 swap gap [Blizzard_APIDo
 	w:invite(b, T.ANITA)
 	w:advance(1)
 	eq(got.n, 9)
-	-- Docs: #7 allowMultipleRoles (bool), #8 inviterGUID (WOWGUID). Harness swaps them:
-	eq(type(got[7]), "string")
-	eq(type(got[8]), "boolean")
+	-- Matched: docs #7 allowMultipleRoles (bool), #8 inviterGUID (WOWGUID)
+	eq(type(got[7]), "boolean")
+	eq(type(got[8]), "string")
 end)
 
 test("fakegaps270 protected widget methods in combat [Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687 | SimpleButtonAPIDocumentation.lua:271]", function()
@@ -132,18 +132,22 @@ test("fakegaps270 C_Spell.GetSpellInfo and GetSpellCooldown shapes and nil cases
 	local info = env.C_Spell.GetSpellInfo(698)
 	ok(type(info) == "table")
 	eq(info.spellID, 698)
-	-- Known gap: SpellInfo docs define 7 non-nilable fields; harness only populates name and spellID
-	eq(info.iconID, nil)
-	eq(info.castTime, nil)
+	-- Matched: all 7 non-nilable SpellInfo fields of the docs are there
+	eq(type(info.name), "string")
+	eq(type(info.iconID), "number")
+	eq(type(info.originalIconID), "number")
+	eq(type(info.castTime), "number")
+	eq(type(info.minRange), "number")
+	eq(type(info.maxRange), "number")
 
 	local cd = env.C_Spell.GetSpellCooldown(698)
 	ok(type(cd) == "table")
 	eq(cd.startTime, 0)
 	eq(cd.duration, 0)
 	eq(cd.isEnabled, true)
-	-- Known gap: SpellCooldownInfo docs define isActive and modRate
-	eq(cd.isActive, nil)
-	eq(cd.modRate, nil)
+	-- Matched: SpellCooldownInfo docs define isActive and modRate
+	eq(cd.isActive, false)
+	eq(cd.modRate, 1)
 end)
 
 test("fakegaps270 GetTradePlayerItemInfo and GetTradeTargetItemInfo shapes [Blizzard_UIPanels_Game/Mainline/TradeFrame.lua:102,151]", function()
@@ -153,11 +157,16 @@ test("fakegaps270 GetTradePlayerItemInfo and GetTradeTargetItemInfo shapes [Bliz
 	eq(env.GetTradeTargetItemInfo(1), nil)
 	w:openTrade(c, b)
 	w:tradeItem(c, 1, 5512, 1)
-	-- Known gap: TradeFrame.lua:102 unpacks 8 values (enchantment at #5, itemID at #8); harness returns 6
-	eq(select("#", env.GetTradePlayerItemInfo(1)), 6)
-	-- Known gap: TradeFrame.lua:151 unpacks 7 values (itemID at #7); harness returns 6
-	eq(select("#", b.env.GetTradeTargetItemInfo(1)), 6)
-	eq(env.GetTradeTargetItemLink, nil)
+	-- Matched: TradeFrame.lua:102 unpacks 8 values (enchantment at #5, itemID at #8)
+	eq(select("#", env.GetTradePlayerItemInfo(1)), 8)
+	local _, _, _, _, enchant, _, _, mine = env.GetTradePlayerItemInfo(1)
+	eq(enchant, nil)
+	eq(mine, 5512)
+	-- Matched: TradeFrame.lua:151 unpacks 7 values (itemID at #7)
+	eq(select("#", b.env.GetTradeTargetItemInfo(1)), 7)
+	local _, _, _, _, _, _, theirs = b.env.GetTradeTargetItemInfo(1)
+	eq(theirs, 5512)
+	ok(b.env.GetTradeTargetItemLink(1):find("item:5512", 1, true) ~= nil)
 end)
 
 test("fakegaps270 GetInboxHeaderInfo shape [Blizzard_MailFrame/MailFrame.lua:340]", function()
@@ -165,16 +174,15 @@ test("fakegaps270 GetInboxHeaderInfo shape [Blizzard_MailFrame/MailFrame.lua:340
 	eq(env.GetInboxHeaderInfo(1), nil)
 	w:mail(c, { sender = T.BOB, money = 100, subject = "Hi" })
 	w:openMailbox(c)
-	-- Known gap: MailFrame.lua:340 unpacks 15 values (firstItemQuantity, firstItemLink); harness returns 13
-	eq(select("#", env.GetInboxHeaderInfo(1)), 13)
+	-- Matched: MailFrame.lua:340 unpacks 15 values (firstItemQuantity, firstItemLink)
+	eq(select("#", env.GetInboxHeaderInfo(1)), 15)
 end)
 
 test("fakegaps270 C_LFGList.GetSearchResults and RemoveListing [Blizzard_APIDocumentationGenerated/LFGListInfoDocumentation.lua:446 | Blizzard_GroupFinder_VanillaStyle/Blizzard_LFGVanilla_Listing.lua:330]", function()
 	local w, c, env = bare()
 	ok(type(env.C_LFGList.RemoveListing) == "function")
-	-- Known gap: default GetSearchResults returns 1 value instead of 2 (totalResultsFound, results)
-	eq(select("#", env.C_LFGList.GetSearchResults()), 1)
-	w.lfg.retailShape = true
+	-- Matched: GetSearchResults returns 2 values by default (totalResultsFound, results)
+	eq(select("#", env.C_LFGList.GetSearchResults()), 2)
 	local n, res = env.C_LFGList.GetSearchResults()
 	eq(n, 0)
 	ok(type(res) == "table")
@@ -190,8 +198,8 @@ test("fakegaps270 C_ChatInfo, UnitClass, GetNormalizedRealmName, WOW_PROJECT_ID,
 	eq(env.UnitLevel("party4"), 0)
 	eq(type(env.GetNormalizedRealmName()), "string")
 	eq(env.WOW_PROJECT_ID, 18)
-	-- Known unimplemented globals in harness
-	eq(env.C_AddOns.GetNumAddOns, nil)
-	eq(env.InCinematic, nil)
-	eq(env.IsResting, nil)
+	-- Matched: these calls are in the fake game now
+	eq(env.C_AddOns.GetNumAddOns(), #c.addons)
+	eq(env.InCinematic(), false)
+	eq(env.IsResting(), false)
 end)
