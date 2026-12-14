@@ -53,9 +53,9 @@ local function knows(r, list)
 	r.W.db.seenDrivers = seen
 end
 
--- Drivers settled on name 2 (WuberNet dead in this world from the start).
+-- Drivers settled on name 2 (the faction's first name dead in this world from the start).
 local function onName2(w, drivers)
-	w:disableChannel("WuberNet")
+	w:disableChannel(chan(drivers[1]).Name(1))
 	for _, d in ipairs(drivers) do T.goOnline(d) end
 	return until_(w, 600, function()
 		for _, d in ipairs(drivers) do
@@ -66,16 +66,16 @@ local function onName2(w, drivers)
 end
 
 -- #1 (a release blocker; confirmed by the chat): with no voice, no saved name and no Helper a rider's plan was empty, so
--- blockJoin kept her out of every channel until a whispered driver named one (2.6.4 joined WuberNet after 6 s).
-test("gemini 265 #1: a new rider with no Helper, no saved name and no driver heard joins WuberNet at once", function()
+-- blockJoin kept her out of every channel until a whispered driver named one (2.6.4 joined WuberNet after 6 s; 2.6.5 joins her faction's first name).
+test("gemini 265 #1: a new rider with no Helper, no saved name and no driver heard joins the faction's first name at once", function()
 	for seed = 1, 2 do
 		local w = slotWorld(seed)
 		local r = T.rider(w, TESTCHAR)
 		T.settle(w, 30)
 		r.W.UI.Show("home")
-		ok(until_(w, 20, function() return r.W.OnNetwork() and inList(r, "WuberNet") end) ~= nil,
-			"seed " .. seed .. ": in WuberNet within 20 s of opening the window (" .. names(r) .. ")")
-		eq(r.W.CHANNEL, "WuberNet", "seed " .. seed .. ": WuberNet is her place 1")
+		ok(until_(w, 20, function() return r.W.OnNetwork() and inList(r, chan(r).Name(1)) end) ~= nil,
+			"seed " .. seed .. ": in the first name within 20 s of opening the window (" .. names(r) .. ")")
+		eq(r.W.CHANNEL, chan(r).Name(1), "seed " .. seed .. ": the faction's first name is her place 1")
 		T.clean(w)
 	end
 end)
@@ -85,7 +85,7 @@ test("gemini 265 #1: after that fallback the walk still works: her drivers on na
 	local d = T.driver(w, ANITA)
 	local r = T.rider(w, TESTCHAR)
 	T.settle(w, 30)
-	ok(onName2(w, { d }) ~= nil, "setup: the driver is on name 2 (WuberNet dead here)")
+	ok(onName2(w, { d }) ~= nil, "setup: the driver is on name 2 (the first name dead here)")
 	knows(r, { d })
 	r.W.UI.Show("home")
 	local two = chan(r).Name(2)
@@ -97,30 +97,34 @@ end)
 
 -- #4: kicked from LIVE and NEXT (both names stay listed for minutes): the control met no free slot of ours, latched the
 -- one-slot control, re-tested NEXT and rested in an outage 5, 10, 20, 30 minutes on name 2, never trying name 4.
--- (LIVE WuberNet, made by another player first, NEXT name 2)
-local function onWuberNet(w, d)
+-- (LIVE the faction's first name, made by another player first, NEXT name 2) Her echo is checked on every send, so the
+-- kick may be seen while both names are still listed (no free slot of ours for the control): she may be back on the
+-- kicked name once the game lets her in again; what counts is a name of ours where her own message comes back after
+-- the kick.
+local function onFirstName(w, d)
 	local first = T.rider(w, BOB)
 	T.settle(w, 30)
-	first.env.JoinTemporaryChannel("WuberNet")
+	local C = chan(d)
+	first.env.JoinTemporaryChannel(C.Name(1))
 	w:advance(3)
 	T.goOnline(d)
-	local C = chan(d)
-	return until_(w, 120, function() return d.W.CHANNEL == "WuberNet" and d.W.OnNetwork() and inList(d, C.Name(2)) end)
+	return until_(w, 120, function() return d.W.CHANNEL == C.Name(1) and d.W.OnNetwork() and inList(d, C.Name(2)) end)
 end
 
 test("gemini 265 #4: a driver kicked from her two names gets back on a channel of ours within 15 minutes", function()
 	local w = slotWorld(1)
 	local d = T.driver(w, ANITA)
 	local C = chan(d)
-	ok(onWuberNet(w, d) ~= nil, "setup: LIVE WuberNet and NEXT name 2 (" .. names(d) .. ")")
+	ok(onFirstName(w, d) ~= nil, "setup: LIVE name 1 and NEXT name 2 (" .. names(d) .. ")")
 	w:advance(30)
-	w:kickFromChannel("WuberNet", d, { stuck = 90 })
+	local kickedAt = C.clock()
+	w:kickFromChannel(C.Name(1), d, { stuck = 90 })
 	w:kickFromChannel(C.Name(2), d, { stuck = 90 })
 	local back = until_(w, 900, function()
-		local i = C.indexOf(d.W.CHANNEL)
-		return i ~= nil and i >= 3 and d.W.OnNetwork() and C.aliveFor(d.W.CHANNEL)
+		local at = type(d.W.CHANNEL) == "string" and tonumber(C.state().echoed[d.W.CHANNEL:lower()])
+		return C.indexOf(d.W.CHANNEL) ~= nil and d.W.OnNetwork() and at ~= nil and at > kickedAt
 	end)
-	ok(back ~= nil, "her own message comes back on name 3 or later (" .. tostring(d.W.CHANNEL) .. ": " .. names(d) .. "; "
+	ok(back ~= nil, "her own message comes back on a name of ours after the kick (" .. tostring(d.W.CHANNEL) .. ": " .. names(d) .. "; "
 		.. tostring(d.W.ChannelStatusLine and d.W.ChannelStatusLine()) .. ")")
 	ok(ours(d) <= 3, "never more names of ours than the two kicked ones and the new one (" .. names(d) .. ")")
 	T.clean(w)
@@ -165,9 +169,9 @@ test("gemini 265 #7a: a driver whose two names are locked during a fight never h
 	local w = slotWorld(1)
 	local d = T.driver(w, ANITA)
 	local C = chan(d)
-	ok(onWuberNet(w, d) ~= nil, "setup: LIVE WuberNet and NEXT name 2 (" .. names(d) .. ")")
+	ok(onFirstName(w, d) ~= nil, "setup: LIVE name 1 and NEXT name 2 (" .. names(d) .. ")")
 	w:enterCombat(d)
-	w:setChannelPassword("WuberNet", "pw", "Stranger")
+	w:setChannelPassword(C.Name(1), "pw", "Stranger")
 	w:advance(2)
 	w:setChannelPassword(C.Name(2), "pw", "Stranger")
 	local most = 0
@@ -215,20 +219,21 @@ test("gemini 265 #8a: a rider whose drivers come back to her name during a fight
 		if client == r then left[#left + 1] = { name = tostring(name):lower(), at = self.time } end
 		return realLeave(self, client, name)
 	end
-	chan(r).state().heardLive = "WuberNet"
+	local one = chan(r).Name(1)
+	chan(r).state().heardLive = one
 	r.W.UI.Show("home")
-	ok(until_(w, 30, function() return inList(r, "WuberNet") and r.W.OnNetwork() end) ~= nil, "setup: in WuberNet")
+	ok(until_(w, 30, function() return inList(r, one) and r.W.OnNetwork() end) ~= nil, "setup: in the first name")
 	w:enterCombat(r)
 	chan(r).state().heardLive = chan(r).Name(3) -- (her drivers' place moved)
 	w:advance(7)
-	chan(r).state().heardLive = "WuberNet" -- (and came back, still in the fight)
+	chan(r).state().heardLive = one -- (and came back, still in the fight)
 	w:advance(7)
 	local t0 = w.time
 	w:leaveCombat(r)
 	w:advance(3)
 	local wrong = 0
-	for _, e in ipairs(left) do if e.at >= t0 and e.name == "wubernet" then wrong = wrong + 1 end end
-	eq(wrong, 0, "WuberNet is not left after the fight (" .. names(r) .. ")")
+	for _, e in ipairs(left) do if e.at >= t0 and e.name == one:lower() then wrong = wrong + 1 end end
+	eq(wrong, 0, "the first name is not left after the fight (" .. names(r) .. ")")
 	T.clean(w)
 end)
 
@@ -237,10 +242,11 @@ test("gemini 265 #8b: a rider kicked from her name follows her drivers' new name
 	local w = slotWorld(1)
 	local r = T.rider(w, TESTCHAR)
 	T.settle(w, 30)
-	chan(r).state().heardLive = "WuberNet"
+	local one = chan(r).Name(1)
+	chan(r).state().heardLive = one
 	r.W.UI.Show("home")
-	ok(until_(w, 30, function() return inList(r, "WuberNet") and r.W.OnNetwork() end) ~= nil, "setup: in WuberNet")
-	w:kickFromChannel("WuberNet", r, { stuck = 270 })
+	ok(until_(w, 30, function() return inList(r, one) and r.W.OnNetwork() end) ~= nil, "setup: in the first name")
+	w:kickFromChannel(one, r, { stuck = 270 })
 	local three = chan(r).Name(3)
 	chan(r).state().heardLive = three
 	ok(until_(w, 60, function() return r.W.CHANNEL == three and r.W.OnNetwork() end) ~= nil,
@@ -308,35 +314,42 @@ test("gemini 265 #10c: a driver whose own message has not come back on her name 
 	T.clean(w)
 end)
 
--- #11 (b): owning any channel shown in the channel pane (IsDisplayChannelOwner) made a stranger's password on WuberNet
+-- #11 (b): owning any channel shown in the channel pane (IsDisplayChannelOwner) made a stranger's password on the first name
 -- "hers to clear", so she stayed in a passworded name.
-test("gemini 265 #11b: a driver who owns another channel still steps off WuberNet when a stranger puts a password on it", function()
+test("gemini 265 #11b: a driver who owns another channel still steps off the first name when a stranger puts a password on it", function()
 	local w = slotWorld(1)
 	local first = T.rider(w, BOB)
 	local d = T.driver(w, ANITA)
+	local one = chan(d).Name(1)
 	T.settle(w, 30)
-	first.env.JoinTemporaryChannel("WuberNet")
+	first.env.JoinTemporaryChannel(one)
 	w:advance(2)
-	w:setChannelOwner("WuberNet", first)
+	w:setChannelOwner(one, first)
 	w:setChannelOwner("MyGuildChat", d) -- (she owns a channel of her own)
 	T.goOnline(d)
-	ok(until_(w, 60, function() return d.W.OnNetwork() and d.W.CHANNEL == "WuberNet" end) ~= nil, "setup: the driver is on WuberNet")
-	w:setChannelPassword("WuberNet", "pw", "Stranger")
-	ok(until_(w, 15, function() return chan(d).skipped("WuberNet") end) ~= nil, "the password is a lock: WuberNet is skipped")
+	ok(until_(w, 60, function() return d.W.OnNetwork() and d.W.CHANNEL == one end) ~= nil, "setup: the driver is on the first name")
+	w:setChannelPassword(one, "pw", "Stranger")
+	ok(until_(w, 15, function() return chan(d).skipped(one) end) ~= nil, "the password is a lock: the first name is skipped")
 	T.clean(w)
 end)
 
-test("gemini 265 #11b: the owner of WuberNet (the game made her owner) still clears a password there as released", function()
+-- (faction first: WuberNet is only the bridge a 2.6.4 client's question opens; a password there is a lock even for its
+-- owner: the bridge is skipped by the ladder and she holds NEXT again, as on any name of ours)
+test("gemini 265 #11b: the owner of WuberNet, the bridge (the game made her owner), skips it on a stranger's password", function()
 	local w = slotWorld(1)
 	local d = T.driver(w, ANITA)
+	local old = w:addClient(BOB, { spot = "Orgrimmar", class = "MAGE", channelCycle = false, channelSlots = false, version = "2.6.4" })
 	T.settle(w, 30)
 	T.goOnline(d)
-	ok(until_(w, 60, function() return d.W.OnNetwork() and d.W.CHANNEL == "WuberNet" end) ~= nil, "setup: the driver is on WuberNet")
+	ok(until_(w, 60, function() return d.W.OnNetwork() end) ~= nil, "setup: the driver is on a channel")
+	old.W.Mod("Net.Transport").whisperKind(ANITA, "Q", unpack(old.W.Mod("Net.Beacons").qArgs()))
+	ok(until_(w, 120, function() return inList(d, "WuberNet") end) ~= nil, "setup: she holds WuberNet as the bridge (" .. names(d) .. ")")
 	w:setChannelOwner("WuberNet", d)
 	w:setChannelPassword("WuberNet", "pw", "Stranger")
 	w:advance(3)
-	ok(not chan(d).skipped("WuberNet"), "not a lock for the owner")
-	eq(w.channels["wubernet"].password, nil, "she cleared it")
+	ok(chan(d).skipped("WuberNet"), "a lock: the bridge's WuberNet is skipped")
+	ok(until_(w, 30, function() return not inList(d, "WuberNet") and inList(d, chan(d).Name(2)) end) ~= nil,
+		"off WuberNet, NEXT held again (" .. names(d) .. ")")
 	T.clean(w)
 end)
 

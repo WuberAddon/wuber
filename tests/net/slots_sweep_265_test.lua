@@ -24,11 +24,11 @@ local function until_(w, limit, fn)
 	return nil
 end
 
--- A Horde driver whose WuberNet is dead, open and settled on the walk's name 2.
+-- A Horde driver whose first walk name is dead (faction first: her faction's own name), open and settled on name 2.
 local function onName2(seed)
 	local w = slotWorld(seed)
-	w:disableChannel("WuberNet")
 	local d = T.driver(w, ANITA, { faction = "Horde", spot = "Orgrimmar" })
+	w:disableChannel(chan(d).Name(1))
 	T.settle(w, 20)
 	T.goOnline(d)
 	ok(until_(w, 600, function() return d.W.OnNetwork() and d.W.CHANNEL == chan(d).Name(2) end) ~= nil,
@@ -51,8 +51,9 @@ end
 ---------------------------------------------------------------------------
 test("slots sweep 265: a Horde driver who opened her window before GO ONLINE is not kept off her channel by the rider's wait", function()
 	local w = slotWorld(3)
-	w:disableChannel("WuberNet")
 	local d = T.driver(w, ANITA, { faction = "Horde", spot = "Orgrimmar" })
+	local first = chan(d).Name(1):lower() -- (faction first: place 1 is her faction's own name)
+	w:disableChannel(chan(d).Name(1))
 	T.settle(w, 20)
 	local tried = {}
 	local real = w.joinChannel
@@ -60,14 +61,19 @@ test("slots sweep 265: a Horde driver who opened her window before GO ONLINE is 
 		if client == d then tried[#tried + 1] = { name = tostring(name):lower(), at = self.time } end
 		return real(self, client, name)
 	end
-	d.W.UI.Toggle(true) -- (as a rider: the dead WuberNet refuses her, a wait starts)
+	d.W.UI.Toggle(true) -- (as a rider: the dead first name refuses her, a wait starts)
 	w:advance(30)
 	local t = w.time
 	T.goOnline(d)
 	w:advance(20)
-	local again = false
-	for _, x in ipairs(tried) do if x.at >= t and x.name == "wubernet" then again = true end end
-	ok(again, "as a driver she tries her live name at once, not after the rider's wait")
+	-- (faction first: her rider's walk may have set the dead first name aside and put her on name 2 already; either she
+	-- is on a channel now or she tried one of our names since she went online)
+	local again = d.W.OnNetwork()
+	for _, x in ipairs(tried) do if x.at >= t and chan(d).isName(x.name) then again = true end end
+	local seen = {}
+	for _, x in ipairs(tried) do seen[#seen + 1] = x.name .. "@" .. (x.at - t) end
+	ok(again, "as a driver she tries her live name at once, not after the rider's wait (first " .. first .. "; tried "
+		.. table.concat(seen, ",") .. "; on " .. tostring(d.W.CHANNEL) .. ")")
 	ok(until_(w, 240, function() return d.W.OnNetwork() end) ~= nil, "and she is on a channel (" .. tostring(d.W.CHANNEL) .. ")")
 	T.clean(w)
 end)

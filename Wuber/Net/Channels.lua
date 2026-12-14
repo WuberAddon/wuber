@@ -1,8 +1,11 @@
 -- Module: Net.Channels
 -- Purpose: The small hidden channel's name walk (2.6.5; the network spec of 13 Dec 2026, v4: rules B2, B5, B8, B9, B14,
 --   B15, A12). Every world (region and realm type, or the realm name when the ruleset is not known, and faction) has its
---   own walk, learned live by every client; nothing found in one world is used in another. Each walk starts with WuberNet
---   (old versions sit there; it is tried like any other name), then names of the faction's own. No central list:
+--   own walk, learned live by every client; nothing found in one world is used in another. Faction first (the maintainer's
+--   question of 13 Dec 2026, Claude's pick): every name of the walk is the faction's own, place 1 too; WuberNet (where
+--   2.6.4 and older clients sit) is no place of a 2.6.5 walk. An open driver who heard a 2.6.4 client in the last 30
+--   minutes holds it beside LIVE as the bridge (Net.ChannelSlots), in NEXT's slot; it is skipped by the ladder when it
+--   refuses her or stays silent, never tested, dead or a strike. Unknown faction: no name at all. No central list:
 --   Mod.Name(i, faction) is computed. Only an open driver tests her name and writes anything down (a rider never writes a
 --   dead name, a strike, a skip or a pause). There is no saved place. LIVE is the name she speaks on: picked at a start
 --   (a login, a new shift, channels back on) as the lowest usable name (neither dead nor skipped); after that it stays
@@ -48,8 +51,8 @@
 --   Mod.dirtySent, Mod.throttled, Mod.resting, Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base (now, fb, resetJoinTry)
 -- Later: Net.FindLog (W.FindLog.Channel: find log lines "suspect", "well", "control", "outage", "skipped", "locked",
---   "killed", "silent", "paused", "noroom", "none"), Drive.Core (W.Drive.IsOpen, read at run time), Net.Beacons
---   (W.ChannelTestD), Net.Transport (W.SendChannelOn), Net.Inbox (notice: the lock notices), Net.ChannelSlots (liveFrom:
+--   "killed", "silent", "paused", "noroom", "none"), Net.Beacons (W.BeaconFor: who is an open driver, read at run time;
+--   W.ChannelTestD), Net.Transport (W.SendChannelOn), Net.Inbox (notice: the lock notices), Net.ChannelSlots (liveFrom:
 --   where a rider starts; signGate; only when that module is in the build)
 -- Events: listens PLAYER_LOGIN (picks the name before the first join), PLAYER_ENTERING_WORLD (the loading-screen quiet),
 --   CHAT_MSG_SYSTEM (the game's own "you can only be in N channels" line, by the client's own format string),
@@ -64,9 +67,9 @@ local Mod = W.Module("Net.Channels", { "Core.Base", "Net.Base" })
 if W.CHANNEL_CYCLE_ON == nil then W.CHANNEL_CYCLE_ON = true end
 
 local CHK = {
-	OLD = "WuberNet",     -- the first name of every world's walk (2.6.4 and older clients only know it)
+	OLD = "WuberNet",     -- 2.6.4 and older clients only know it: no place in the walk, only the bridge's name (Net.ChannelSlots)
 	PREFIX = "Wuber",     -- every name says openly whose it is
-	-- The words of the walk after WuberNet. Name(i, f) = PREFIX .. WORDS[k] .. faction letter (.. a round number after
+	-- The words of the walk, place 1 on. Name(i, f) = PREFIX .. WORDS[k] .. faction letter (.. a round number after
 	-- the first round). Past the words the list goes on with numbers, so it never ends.
 	WORDS = { "Ride", "Lift", "Road", "Trip", "Fare", "Route", "Wheel", "Lane", "Mile", "Path", "Hop", "Way" },
 	KILLS_MAX = 3,        -- strikes in one world within KILL_WINDOW that pause channels in that world
@@ -111,11 +114,13 @@ local CHK = {
 	-- leave, then not again in its skip time (at least SKIP[1]); it keeps its slot in the list meanwhile.
 	STUCK_RETRY = 120,
 	LIMIT_LINE = 5,       -- s after the game's limit line in which a failed join is no sign
+	-- s a sign waits at most for an older doubt's name it gave up to leave the game's list (the game's leave is
+	-- asynchronous, and waits out a fight), before it counts the free slots for its control
+	LEAVE_WAIT = 10,
 	TEST_MAX = 12,        -- B8's test sends (the control, the tests in place, the last look, the look down)...
 	TEST_WINDOW = 300,    -- ...in any this many s at most: their own allowance, outside PER_MIN
 	TEST_LOOK = 1,        -- s between two looks for a test's echo
 	ECHO_WAIT = 10,       -- s our own channel message has to come back in
-	ECHO_EVERY = 60,      -- s between two echo checks at most
 	LIMIT_SPARE = 18,     -- joined channels at which Wuber joins nothing more (the game's limit is 20, measured on EU only)
 	-- The game's own "you can only be in N channels" line: its GlobalStrings name(s); the client's format string is
 	-- matched (any language), never English words. When seen, N - 2 replaces LIMIT_SPARE.
@@ -198,12 +203,12 @@ local function myFaction()
 	return factionLetter(type(W.Faction) == "function" and W.Faction() or "")
 end
 
--- The i-th name of a faction's walk (1-based): 1 is WuberNet, then the faction's own names. Every client computes it.
+-- The i-th name of a faction's walk (1-based): the faction's own names from place 1 on (faction first: WuberNet is no
+-- place of the walk). Every client computes it.
 function Mod.Name(i, f)
 	i = tonumber(i)
-	if not i or i < 1 then return nil end
-	if i == 1 then return CHK.OLD end
-	local k = i - 2
+	if not i or i < 1 or i ~= math.floor(i) then return nil end
+	local k = i - 1
 	local n = #CHK.WORDS
 	local round = math.floor(k / n)
 	return CHK.PREFIX .. CHK.WORDS[k % n + 1] .. factionLetter(f or myFaction()) .. (round > 0 and tostring(round + 1) or "")
@@ -296,7 +301,8 @@ Mod.skipLeft = function(name)
 end
 
 -- (ChatGPT's review, item 11) A name of the walk built while this client's faction is not known yet ("X" for both
--- factions: they would meet there) is never usable: such a client waits for its faction (WuberNet stays, as for both).
+-- factions: they would meet there) is never usable: such a client waits for its faction (faction first: it has no name
+-- at all until then).
 local function xName(n)
 	return n ~= CHK.OLD:lower() and Mod.isName(n) and n:match("x%d*$") ~= nil
 end
@@ -320,6 +326,10 @@ local function skipName(n, kind)
 	if W.FindLog then W.FindLog.Channel("skipped", n .. " " .. kind) end
 	return true
 end
+
+-- (faction first, Net.ChannelSlots) The bridge's WuberNet gave her nothing (kind "silent"): skipped by the ladder, like a
+-- name of the walk, never a sign, a death or a strike. Returns whether it was newly skipped.
+Mod.skipBridge = function(kind) return skipName(CHK.OLD:lower(), kind or "silent") end
 
 -- The lowest usable name of this world and its place (look: as a look down sees it).
 local function lowest(s, look)
@@ -381,7 +391,10 @@ end
 -- Skips a name she steps over (a lock, a refused join, a silent name) and counts it: more than CHK.SKIP_MAX names
 -- stepped over since her last own echo: no channel for CHK.SKIP[1] s (one timer; nothing saved). Returns true then.
 local stepped = 0
+local OLD_L = CHK.OLD:lower()
 local function stepOver(n, kind)
+	-- (faction first: the bridge's WuberNet is no name of her walk: skipped by the ladder, never counted as stepped over)
+	if n == OLD_L then skipName(n, kind) return false end
 	if not skipName(n, kind) then return false end
 	stepped = stepped + 1
 	if stepped > CHK.SKIP_MAX and now() >= noneUntil then
@@ -395,12 +408,15 @@ local function stepOver(n, kind)
 end
 
 -- Whether this client tests its name and writes signs, dead names, skips, strikes and pauses: an open driver only. A
--- rider cannot test a name (she never sends), so she never judges one.
+-- rider cannot test a name (she never sends), so she never judges one. (Fable's sweep, M1) An open driver is one with a
+-- public beacon (W.BeaconFor), the same question Net.ChannelSlots asks: a driver whose beacon comes from another addon
+-- (WuberAPI.SetDriver) or from Net's plain driver walks too, and a Warlock open in the engine with no beacon yet (crew not
+-- complete) is a rider for both modules, never a driver for one and a rider for the other.
 function Mod.tester()
-	local DR = W.Drive
-	if type(DR) ~= "table" or type(DR.IsOpen) ~= "function" then return false end
-	local ok, open = pcall(DR.IsOpen)
-	return ok and open == true
+	local bf = W.BeaconFor
+	if type(bf) ~= "function" then return false end
+	local ok, b = pcall(bf, nil)
+	return ok and b ~= nil
 end
 
 -- The game's channel list: { [lower name] = true }, and how many channels are joined.
@@ -448,7 +464,7 @@ local lockAt = {}        -- [lower name] = session time a lock notice last named
 local doubt = {}
 local echoS = {}         -- [lower name] = session time her own message last came back there
 local loadAt = -1e9      -- the last loading screen
-local echo = { checkAt = -1e9, pending = false }
+local echo = { pending = false } -- (Mod.sent) a check running; next: the newest send since, checked once it ends
 local speak              -- the name she speaks on while it is not her LIVE (the control's name)
 local controlOn = {}     -- [lower name] = true: the control or a look down runs there (no sign there counts)
 local look               -- the look down running now: { name, from }
@@ -547,6 +563,12 @@ local function joinName(name)
 	-- control starts waits for it; the control then runs as with one free slot)
 	local mine, k = 0, lower(name)
 	for m in pairs(list) do if m ~= k and Mod.isName(m) then mine = mine + 1 end end
+	-- (faction first: the bridge's WuberNet holds NEXT's slot; the control, a look down or a last look takes that slot
+	-- briefly: WuberNet is left now, and Net.ChannelSlots joins it again once nothing is held there)
+	if mine >= 2 and k ~= OLD_L and list[OLD_L] and not (type(W.InCombat) == "function" and W.InCombat()) then
+		leave(CHK.OLD)
+		mine = mine - 1
+	end
 	if mine >= 2 then return false end
 	local join = (type(JoinTemporaryChannel) == "function" and JoinTemporaryChannel)
 		or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
@@ -678,7 +700,7 @@ function Mod.echoed(name)
 	if not n or not Mod.isName(n) then return end
 	local s = state()
 	s.heard[n], s.echoed[n] = clock(), clock()
-	s.live, s.liveAt = n, clock()
+	if n ~= OLD_L then s.live, s.liveAt = n, clock() end -- (the bridge's WuberNet is no place of her walk)
 	echoS[n] = now()
 	unheld[n] = nil
 	stepped = 0 -- (the cap counts the names stepped over since her last own echo)
@@ -1134,6 +1156,24 @@ function Mod.sign(name, why)
 		return false
 	end
 	if doubt[n] or controlOn[n] then return false end -- (being tested: the same trouble told again)
+	-- (Fable's sweep, M4) a sign about a name she does not speak on (NEXT, a name Net.ChannelSlots holds or has left) is
+	-- no doubt about her voice: a join of it that was refused or did not take steps over that name (NEXT is then the next
+	-- usable name by itself); any other sign there is not hers to judge.
+	if n ~= lower(W.CHANNEL) and n ~= lower(live) and n ~= lower(speak) then
+		if why == "nojoin" or why == "refused" then stepOver(n, "refused") end
+		return false
+	end
+	if n == OLD_L then return false end -- (faction first: never her LIVE; the bridge's own failures are Net.ChannelSlots')
+	-- (job 5202's finding) she speaks on the name an older doubt's control echoed on, and that name gives a sign too: the
+	-- older doubt's name (which failed its tests and is held only for them) is given up now, so its slot is free and this
+	-- control runs at once, not after three tests in place (about 155 s)
+	local gone = {}
+	for _, old in pairs(doubt) do
+		if type(old.control) == "string" and lower(old.control) == n then
+			gone[#gone + 1] = lower(old.name)
+			giveUp(old, old.lastRefused and "refused" or "silent")
+		end
+	end
 	stats.signs = stats.signs + 1
 	stats.doubts = stats.doubts + 1
 	local real = Mod.Name(Mod.indexOf(n)) or name
@@ -1142,21 +1182,34 @@ function Mod.sign(name, why)
 	doubt[n] = d
 	if W.FindLog then W.FindLog.Channel("suspect", n .. " " .. tostring(why)) end
 	scheduleTest(d, t + CHK.RETRIES[1])
-	local list, count = listed()
-	-- (her tests need a slot of their own for a name she is not in; one free slot: the tests first, then the control alone)
-	if Mod.limit() - count - (list[n] and 0 or 1) < 1 then
-		d.seq = true
-		return true
-	end
-	runControl(d, function(c, why2)
+	-- (the given-up name's leave goes out now, but the game lists it until its answer comes, a fight later: counted now
+	-- it took the control's slot and she waited for the three tests in place, about 155 s)
+	local waited = 0
+	local function start()
 		if doubt[n] ~= d then return end
-		if c then
-			stats.controlsPassed = stats.controlsPassed + 1
-			return speakOn(d, c)
+		local list, count = listed()
+		for _, g in ipairs(gone) do
+			if list[g] and waited < CHK.LEAVE_WAIT then
+				waited = waited + 1
+				return W.After(1, start)
+			end
 		end
-		if why2 == "noslot" then d.seq = true return end
-		d.control = false -- (the verdict runs it once more)
-	end)
+		-- (her tests need a slot of their own for a name she is not in; one free slot: the tests first, then the control alone)
+		if Mod.limit() - count - (list[n] and 0 or 1) < 1 then
+			d.seq = true
+			return
+		end
+		runControl(d, function(c, why2)
+			if doubt[n] ~= d then return end
+			if c then
+				stats.controlsPassed = stats.controlsPassed + 1
+				return speakOn(d, c)
+			end
+			if why2 == "noslot" then d.seq = true return end
+			d.control = false -- (the verdict runs it once more)
+		end)
+	end
+	start()
 	return true
 end
 
@@ -1208,7 +1261,9 @@ function Mod.notice(kind, name, user, target, who)
 		if not n or not Mod.isName(n) or not listed()[n] or isMe(who) then return false end
 		-- (on WuberNet she owns, Net.Base clears it, as released: owner by the game's OWNER_CHANGED for that name, and
 		-- able to clear (IsDisplayChannelOwner alone speaks of the channel shown in the channel pane, any channel))
-		if n == CHK.OLD:lower() and owned[n] and type(IsDisplayChannelOwner) == "function"
+		-- (faction first: only where WuberNet is still the name she speaks on, the old path; the bridge's WuberNet is a
+		-- lock like any name of ours, so it is skipped and NEXT held again)
+		if n == CHK.OLD:lower() and lower(W.CHANNEL) == n and owned[n] and type(IsDisplayChannelOwner) == "function"
 			and select(2, pcall(IsDisplayChannelOwner)) == true then
 			return false
 		end
@@ -1299,7 +1354,7 @@ end
 -- of something else, never a Wuber-like name outside this faction's walk). Returns whether the name was ours.
 function Mod.passwordAsked(name)
 	local n = lower(name)
-	if not W.CHANNEL_CYCLE_ON or not n or not Mod.indexOf(n) then return false end
+	if not W.CHANNEL_CYCLE_ON or not n or not (Mod.indexOf(n) or n == OLD_L) then return false end
 	local function close()
 		if not CHK.PASSWORD.dialog or type(StaticPopup_Hide) ~= "function" then return end
 		-- (never in a fight: the dialog is closed once it is over)
@@ -1340,6 +1395,7 @@ function Mod.lookDown()
 	local list, count = listed()
 	local nx = Mod.nextAfter(here)
 	local heldNext = nx and lower(nx) ~= lower(here) and lower(nx) ~= lower(L) and list[lower(nx)] and nx or nil
+	if not heldNext and list[OLD_L] then heldNext = CHK.OLD end -- (the bridge holds NEXT's slot: it gives way the same)
 	if Mod.limit() - count + (heldNext and 1 or 0) < 1 then return false end -- (no slot for it)
 	lookDueAt = t + CHK.LOOK_DOWN * (1 + (math.random() * 2 - 1) * CHK.LOOK_JITTER)
 	local k = lower(L)
@@ -1402,23 +1458,37 @@ function Mod.joinFailed(name)
 	Mod.sign(name, "nojoin")
 end
 
+-- One echo check: the send at t on name comes back within CHK.ECHO_WAIT s, else a dead sign. One runs at a time; the
+-- newest send made meanwhile is checked when it ends.
+local function echoCheck(name, t)
+	local n = lower(name)
+	echo.pending = true
+	W.After(math.max(1, t + CHK.ECHO_WAIT - now()), function()
+		echo.pending = false
+		local nx = echo.next
+		echo.next = nil
+		if not (echoedSince(name, t) or lastThrottle >= t) and lower(W.CHANNEL) == n and W.OnNetwork() then
+			Mod.sign(name, "noecho")
+			return
+		end
+		local k = nx and lower(nx.name)
+		if k and not doubt[k] and not controlOn[k] then echoCheck(nx.name, nx.t) end
+	end)
+end
+
 -- Net.Base, after every channel send the game took (name: where it went; test: one of B8's tests, which watch their own
--- echo): now and then check that it comes back (a live channel echoes our own message at once; none within
--- CHK.ECHO_WAIT s is a dead sign). Only a send that passed the budget and the game took gets here (a dropped or
--- throttled one never does); open drivers only; never for a name in doubt or under the control.
+-- echo): check that it comes back (a live channel echoes our own message at once; none within CHK.ECHO_WAIT s is a dead
+-- sign). Every send is checked (the check costs nothing; a sign only starts the control, which decides): checked now and
+-- then only, a driver muted just after a send went on unseen until her next beacon, about five minutes. Only a send
+-- that passed the budget and the game took gets here (a dropped or throttled one never does); open drivers only; never
+-- for a name in doubt or under the control.
 function Mod.sent(name, test)
-	if not W.CHANNEL_CYCLE_ON or test or echo.pending or not Mod.tester() then return end
+	if not W.CHANNEL_CYCLE_ON or test or not Mod.tester() then return end
 	name = name or W.CHANNEL
 	local n = lower(name)
 	if not n or doubt[n] or controlOn[n] then return end
-	local t = now()
-	if t - echo.checkAt < CHK.ECHO_EVERY then return end
-	echo.pending, echo.checkAt = true, t
-	W.After(CHK.ECHO_WAIT, function()
-		echo.pending = false
-		if echoedSince(name, t) or lastThrottle >= t then return end
-		if lower(W.CHANNEL) == n and W.OnNetwork() then Mod.sign(name, "noecho") end
-	end)
+	if echo.pending then echo.next = { name = name, t = now() } return end
+	echoCheck(name, now())
 end
 
 local function prune(t)
@@ -1452,6 +1522,8 @@ function Mod.mayTransmit(kind, test, name)
 		Mod.dirty = false
 		return true
 	end
+	-- (faction first: the bridge's sends on WuberNet are no tests: B4, inside the one minute's budget)
+	if test and lower(name) == OLD_L then test = false end
 	if test then
 		if not testRoom() then
 			stats.testsUnsent = stats.testsUnsent + 1
@@ -1532,7 +1604,7 @@ function Mod.status()
 end
 W.ChannelStatus = Mod.status
 
--- The same as one line: "world=eu-pve|H name=WuberNet #1 joined=yes kills24=0 dead=- paused=no ...".
+-- The same as one line: "world=eu-pve|H name=WuberRideH #1 joined=yes kills24=0 dead=- paused=no ...".
 function Mod.statusLine()
 	local st = Mod.status()
 	return ("world=%s name=%s #%s joined=%s kills24=%d dead=%s paused=%s capped=%d throttled=%d skipped=%d"):format(
@@ -1546,7 +1618,7 @@ W.ChannelStatusLine = Mod.statusLine
 function Mod.reset()
 	sentAt, holdUntil, hold, lastThrottle, leaving, doubt, echoS = {}, 0, CHK.HOLD, -1e9, {}, {}, {}
 	testsAt, testSentAt, leftAt, held, outAt, refusedAt, lockAt = {}, {}, {}, {}, {}, {}, {}
-	loadAt, echo = -1e9, { checkAt = -1e9, pending = false }
+	loadAt, echo = -1e9, { pending = false }
 	speak, controlOn, rest, Mod.dirty = nil, {}, { untilT = -1e9, wait = CHK.REST }, false
 	for k, v in pairs(stats) do stats[k] = type(v) == "table" and {} or 0 end
 	skip, skipLevel, noneUntil, stepped, unheld = {}, {}, -1e9, 0, {}
