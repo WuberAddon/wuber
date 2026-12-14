@@ -164,7 +164,10 @@ local function handle(s, events)
 			face(s, "delighted", 0.7)
 		elseif e == "miss" then
 			s.hits = 0
-			say(s, WORDS.miss, 1.2)
+			-- the creature's own line beside the cheeky face, under the game's word
+			local id = s.spot.creature
+			s.misses[id] = (s.misses[id] or 0) + 1
+			say(s, WORDS.miss .. "\n" .. (Stow.MissLine(id, s.misses[id]) or ""), 2.2)
 			face(s, "cheeky", 1.1)
 		elseif e == "eased" then
 			say(s, WORDS.eased, 3.5)
@@ -242,7 +245,7 @@ end
 -- The payoff: the portal, the hop, the sticker (about two seconds, no input)
 ---------------------------------------------------------------------------
 
-local function result(s)
+local function result(s, entry)
 	local card, c = s.card, Stow.BY_ID[s.spot.creature]
 	local w = tonumber((s.area:GetWidth())) or 360
 	local inner = w - 36
@@ -267,7 +270,7 @@ local function result(s)
 	line(card.count, W.Lf("%d of %d picked up", n, of))
 	line(card.clean, s.clean and WORDS.clean or nil)
 	line(card.best, s.best and W.Lf("Best time: %s", Stow.Duration(s.best)) or nil)
-	line(card.joke, Stow.Joke(c.id))
+	line(card.said, Stow.PickedLine(c.id, entry and entry.n)) -- (entry.n counts this one: first, second, first)
 	-- the double booking: a second one at the same spot, once the first is picked up
 	local extra
 	if not s.demo then
@@ -369,7 +372,7 @@ function payoff(s, quiet) -- (quiet: the "done" demo, a still picture)
 	s.creature:Face("delighted")
 	s.creature:Look(0, 0)
 	s.faceT = nil
-	result(s)
+	result(s, entry)
 	s.card:Hide()
 	s.pay = { t = 0, x = s.creatureX or 180, y = s.creatureY or 200, size = SIZE[g.kind] }
 	W.Sound("fare8")
@@ -406,7 +409,7 @@ local function buildCard(s)
 	card.count = line("sub", "muted")
 	card.clean = line("sub", "gold", "bold")
 	card.best = line("sub", "muted")
-	card.joke = line("sub", "glow")
+	card.said = line("sub", "glow")
 	card.another = line("body", "gold", "bold")
 	card.pick = T.Pill(card, WORDS.pick, "primary", 220, 36)
 	card.pick:SetScript("OnClick", function()
@@ -426,7 +429,7 @@ local function buildPage()
 	local UI = W.UI
 	local body = UI.GetTab and UI.GetTab("Ride")
 	if not (body and UI.AddPage) then return nil end
-	local s = { hits = 0, eyeT = 0, ringOn = {} }
+	local s = { hits = 0, eyeT = 0, ringOn = {}, misses = {} }
 	local f = Stow.PageFrame(body, "", function()
 		s.game, s.pay = nil, nil
 		halt(s)

@@ -57,6 +57,9 @@ test("stow stage: Give it a lift, played with a held mouse button: the payoff en
 	ok(L.sees(c, "Fizzle joined your Passenger list"), "who")
 	ok(L.sees(c, "1 of 8 picked up"), "the count")
 	ok(L.sees(c, "Best time: "), "the time")
+	ok(L.sees(c, "\"Zap! Going up!\""), "the first pickup line")
+	eq(S.PickedLine("s1", 2), "\"Ooh, do that again!\"", "then the second")
+	eq(S.PickedLine("s1", 3), "\"Zap! Going up!\"", "then the first again")
 	T.clean(w)
 end)
 
@@ -99,6 +102,10 @@ test("stow stage: three misses ease the game", function()
 		ok(listen(w, s), "listening " .. n)
 		L.click(c, s.runes[s.game.sequence[1] % 4 + 1])
 		ok(L.sees(c, n < 3 and "Missed" or "It giggles. Let's make it easier."), "said " .. n)
+		if n < 3 then
+			ok(L.sees(c, S.MissLine("s4", n)), "Backseat's own line, taking turns")
+			ok(S.MissLine("s4", 1) ~= S.MissLine("s4", 2), "two lines")
+		end
 	end
 	eq(s.game.eased, true, "eased")
 	eq(s.game.clean, false, "no star")

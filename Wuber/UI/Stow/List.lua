@@ -1,6 +1,6 @@
 -- Module: UI.Stow.List
 -- Purpose: Stowaways (2.7.0): the Passenger list page. Eight creatures: a shadow and its hint line while it is missing;
---   once picked up, how often, where and when first, the best time, the clean star and its joke.
+--   once picked up, its bio, how often, where and when first, the best time, the clean star and its joke.
 -- API: Stow.OpenList
 -- Internals: WORDS, FACE, PAD, page, entry, draw, buildPage
 -- Uses: Stow.Core, Stow.Data, Stow.Timetable, Stow.List, UI.Stow.Card, UI.Kit
@@ -34,6 +34,7 @@ local function entry(parent, w)
 	r.x = PAD + FACE + 10
 	local tw = w - r.x - PAD
 	r.name = T.Para(r, "body", "white", tw, "bold")
+	r.bio = T.Para(r, "caption", "white", tw)
 	r.count = T.Para(r, "caption", "muted", tw)
 	r.first = T.Para(r, "caption", "muted", tw)
 	r.best = T.Para(r, "caption", "muted", tw)
@@ -69,6 +70,7 @@ local function fill(r, c, w)
 	r.creature:Set(c, e and "calm" or "shadow")
 	local y = PAD
 	y = show(r, r.name, y, e and c.name or WORDS.missing)
+	y = show(r, r.bio, y, e and Stow.Bio(c.id) or nil)
 	y = show(r, r.count, y, e and (W.Lf("x%d", tonumber(e.n) or 1)) or nil)
 	y = show(r, r.first, y, e and e.first and W.Lf("First picked up: %s, %s", W.PlaceLabel(e.where), when(e.first)) or nil)
 	y = show(r, r.best, y, e and e.best and W.Lf("Best time: %s", Stow.Duration(e.best)) or nil)

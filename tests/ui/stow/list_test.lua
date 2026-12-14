@@ -25,6 +25,7 @@ test("stow passenger list: empty: eight shadows, their hints, nobody on board", 
 	eq(count(c, "Not picked up yet"), 8, "eight missing")
 	ok(L.sees(c, "Likes thunderstorms. Out all day."), "a hint")
 	ok(not L.sees(c, "Did someone order a spark?"), "no joke yet")
+	ok(not L.sees(c, "Fell out of a summon"), "no bio yet")
 	T.clean(w)
 end)
 
@@ -37,6 +38,7 @@ test("stow passenger list: a picked up creature: name, count, where first, best 
 	w:advance(1.5)
 	ok(L.sees(c, "1 of 8 picked up"), "count")
 	ok(L.sees(c, "Fizzle"), "name")
+	ok(L.sees(c, "Fell out of a summon in a thunderstorm and kept the spark."), "bio")
 	ok(L.sees(c, "x2"), "times")
 	ok(L.sees(c, "First picked up: Ratchet, "), "where first")
 	ok(L.sees(c, "Best time: 1:15"), "best")

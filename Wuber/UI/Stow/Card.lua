@@ -4,8 +4,8 @@
 --   per account, when a Stowaway's zone is entered with Wuber shut. Stow.ExploreShelf has the shape of Eats.HomeSlot:
 --   the Explore page places it; until that page exists it has a page of its own (Stow.OpenShelf).
 -- API: Stow.Creature, Stow.PageFrame, Stow.Clock, Stow.Today, Stow.ExploreShelf, Stow.RefreshShelf, Stow.OpenShelf,
---   Stow.RowReason, Stow.MaybeToast, Stow.Hint, Stow.Joke, Stow.SettingsOpen
--- Internals: HINTS, JOKES, PAD, GAP, FACE_ROW, RARE_SOON, WORDS, REASON, RARITY, shelves, tall, tex, para, bars, spotRow, listOf, draw, redraw, slot, buildPage
+--   Stow.RowReason, Stow.MaybeToast, Stow.Hint, Stow.Joke, Stow.Bio, Stow.PickedLine, Stow.MissLine, Stow.SettingsOpen
+-- Internals: HINTS, JOKES, BIOS, PICKED, MISSED, turn, PAD, GAP, FACE_ROW, RARE_SOON, WORDS, REASON, RARITY, shelves, tall, tex, para, bars, spotRow, listOf, draw, redraw, slot, buildPage
 -- Uses: Stow.Core, Stow.Data, Stow.Timetable, Stow.Here, Stow.List, UI.Kit
 -- Later: UI.Window (UI.AddPage, UI.Show), Net.DriverList (W.DriverList.OpenFor), UI.Toasts (UI.Toast), UI.Stow.Stage
 --   (Stow.OpenStage), UI.Stow.List (Stow.OpenList)
@@ -70,8 +70,46 @@ local JOKES = W.LWords(function() return {
 	s8 = W.L["\"What day is it?\""],
 } end)
 
+-- the bio (Passenger list, once picked up) and two lines each for a pickup and a miss in its game, which take turns
+local BIOS = W.LWords(function() return {
+	s1 = W.L["Fell out of a summon in a thunderstorm and kept the spark."],
+	s2 = W.L["Has had its thumb out since the very first summon. Not fussy where to."],
+	s3 = W.L["Knows a quicker way to everywhere. Has never once timed it."],
+	s4 = W.L["Holds the map upside down and still tells you where to turn."],
+	s5 = W.L["Took a roundabout once and never looked for the way off."],
+	s6 = W.L["Wears a cone so it can close any road it likes. Usually the short one."],
+	s7 = W.L["Missed its connection long ago and got comfy instead."],
+	s8 = W.L["Came from somewhere it was already tomorrow. Hasn't slept since."],
+} end)
+local PICKED = W.LWords(function() return {
+	s1 = { W.L["\"Zap! Going up!\""], W.L["\"Ooh, do that again!\""] },
+	s2 = { W.L["\"A lift! Knew you'd stop.\""], W.L["\"Thumbs up! Let's go.\""] },
+	s3 = { W.L["\"Correct. I'm impressed.\""], W.L["\"See? Quicker than walking.\""] },
+	s4 = { W.L["\"Finally, someone who listens!\""], W.L["\"Left, left, right. Perfect.\""] },
+	s5 = { W.L["\"Wheee! Up we go!\""], W.L["\"Round and up! Again?\""] },
+	s6 = { W.L["\"Oh! The long way worked.\""], W.L["\"Lovely route. Shall we?\""] },
+	s7 = { W.L["\"Mmm. Carry me.\""], W.L["\"Wake me when we land.\""] },
+	s8 = { W.L["\"Is it morning? Let's go!\""], W.L["\"At last. I was wide awake.\""] },
+} end)
+local MISSED = W.LWords(function() return {
+	s1 = { W.L["\"Too quick for you!\""], W.L["\"Whoops. Static.\""] },
+	s2 = { W.L["\"No rush. I can wait.\""], W.L["\"Next one, maybe.\""] },
+	s3 = { W.L["\"Not that one. Think.\""], W.L["\"Wrong turn. I'd know.\""] },
+	s4 = { W.L["\"No, no. The OTHER one.\""], W.L["\"I did say second rune.\""] },
+	s5 = { W.L["\"Whoops! Round again!\""], W.L["\"Dizzy? Me too!\""] },
+	s6 = { W.L["\"Hmm. Road closed. Again?\""], W.L["\"Wrong turning. Nice view, though.\""] },
+	s7 = { W.L["\"Zzz... huh? Again?\""], W.L["\"Too bumpy. Gently...\""] },
+	s8 = { W.L["\"No... or was that yesterday?\""], W.L["\"Too early. Or too late.\""] },
+} end)
+
+local function turn(lines, n) return lines and lines[((n or 1) - 1) % #lines + 1] end
+
 function Stow.Hint(id) return HINTS[id] end
 function Stow.Joke(id) return JOKES[id] end
+function Stow.Bio(id) return BIOS[id] end
+-- Stow.PickedLine(id, n), Stow.MissLine(id, n): the line for the n-th time (first, second, first, ...)
+function Stow.PickedLine(id, n) return turn(PICKED[id], n) end
+function Stow.MissLine(id, n) return turn(MISSED[id], n) end
 
 ---------------------------------------------------------------------------
 -- A creature: body, eye whites, pupils (they move), Shortcut's glasses; or one full face (blink, cheeky); or a shadow

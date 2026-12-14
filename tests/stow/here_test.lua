@@ -80,3 +80,22 @@ test("stow here: a watch looks on a zone change and every two seconds, until it 
 	eq(n, 4, "stopped")
 	T.clean(w)
 end)
+
+test("stow here: a flight master's town the place table lacks, and Light's Hope, count from their own positions", function()
+	local w, c, S = load()
+	local W = c.W
+	local spotAt
+	W.WorldPos = function() return spotAt[1], spotAt[2], spotAt[3] end
+	W.ExactPlace = (function(real) return function(n) if n == "Darkshire" then return nil end return real(n) end end)(W.ExactPlace)
+	spotAt = { 0, -10515.5, -1261.7 + 200 }
+	eq(at(S, "Darkshire").here, true, "200 yards from its flight master")
+	spotAt = { 0, -10515.5, -1261.7 + 900 }
+	local h = at(S, "Darkshire")
+	eq(h.here, false, "900 yards off")
+	eq(h.bars, 4, "it still tells how near")
+	spotAt = { 0, 2299.3, -5313.9 + 100 }
+	eq(at(S, "Light's Hope Chapel").here, true, "at the flight masters, whatever the table's pin says")
+	spotAt = { 1, 7793.6, -2403.5 }
+	eq(at(S, "Nighthaven").here, true, "Nighthaven")
+	T.clean(w)
+end)

@@ -54,8 +54,11 @@ end
 
 function Stow.Here(spot)
 	local out = { here = false, bars = 1 }
-	local place = type(spot) == "table" and W.ExactPlace(spot.place) or nil
-	if not place then
+	local name = type(spot) == "table" and spot.place or nil
+	local place = name and W.ExactPlace(name) or nil
+	local pin = name and Stow.PINS[name] or nil -- a town the place table lacks, or has at another spot
+	if pin and place and not Stow.ALWAYS[name] then pin = nil end
+	if not (place or pin) then
 		out.reason = "finding"
 		return out
 	end
@@ -63,7 +66,8 @@ function Stow.Here(spot)
 	if out.reason then return out end
 	local mapID, x, y = W.MyPosition()
 	local cont, wx, wy = W.WorldPos(mapID, x, y)
-	local pc, px, py = W.PlaceWorld(place)
+	local pc, px, py
+	if pin then pc, px, py = pin[1], pin[2], pin[3] else pc, px, py = W.PlaceWorld(place) end
 	if cont and pc then
 		if cont ~= pc then
 			out.reason = "continent"
@@ -77,11 +81,10 @@ function Stow.Here(spot)
 		out.reason = "finding"
 		return out
 	end
-	if place.kind == "zone" then
+	if place and place.kind == "zone" then
 		out.here = zoneMatches(place, mapID)
 	else
-		local name = W.DestHere()
-		out.here = W.SamePlace(name, place.name) or (out.yards ~= nil and out.yards <= Stow.HERE_YARDS)
+		out.here = W.SamePlace(W.DestHere(), name) or (out.yards ~= nil and out.yards <= Stow.HERE_YARDS)
 	end
 	if out.here then out.bars = 5 end
 	return out

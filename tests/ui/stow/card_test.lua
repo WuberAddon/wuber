@@ -68,6 +68,18 @@ test("stow card: the reasons on the rows, and Find a summon opens the place page
 	T.clean(w)
 end)
 
+test("stow card: a town the place table does not have yet: its name, and Find a summon without an error", function()
+	local w, c, S = L.load()
+	L.spots(S, { { id = "c1", place = "Darkshire", kind = "town" } })
+	S.OpenShelf()
+	w:advance(1.5)
+	ok(L.sees(c, "Darkshire"), "its name")
+	c:clickText("Find a summon")
+	w:advance(1)
+	eq(S.errors, 0, "no error")
+	T.clean(w)
+end)
+
 test("stow card: all picked up says so and when the next spot is", function()
 	local w, c, S = L.load()
 	L.spots(S, { { id = "c1", place = "The Barrens" } })
