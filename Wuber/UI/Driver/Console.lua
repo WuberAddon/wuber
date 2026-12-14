@@ -360,7 +360,7 @@ function D.PaintSideChip(b, m, turn)
 	T.SetIcon(b.glyph, m.role == "lock" and "summon" or "ride")
 	local silent = m.silent == true
 	b.glyph:SetVertexColor(T.RGB(silent and "off" or (m.role == "lock" and "glow" or "white")))
-	b.name:SetText(m.key == W.myKey and W.L["You"] or W.Short(S(m.name) or "?"))
+	b.name:SetText(m.key == W.myKey and W.L["You"] or W.Full(S(m.name) or "?"))
 	b.name:SetTextColor(T.RGB(silent and "off" or "white"))
 	local words, colour = D.ChipCount(m) -- (round 9) the folded chips' words
 	-- (text fit group 6) the count is as wide as its words (the game's measure, 100 at least) and the name takes the rest

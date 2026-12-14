@@ -503,7 +503,7 @@ function D.PaintCut(s, c, y, crewView, shares)
 			l.what.wuberMin = T.SIZE.sub
 			card.lines[i] = l
 		end
-		local nm = x.key == W.myKey and W.L["You"] or W.Short(x.name)
+		local nm = x.key == W.myKey and W.L["You"] or W.Full(x.name)
 		-- the name takes what it needs, the words and the money get the rest of the row
 		local nameW = math.min(140, math.ceil(T.MeasureText(nm, "sub", "bold") * 1.08) + 6)
 		l.name:SetWidth(nameW)

@@ -460,17 +460,17 @@ D.screens.raidpick = function(parent)
 			elseif p.app then
 				local inCrew = dr("CrewEntry", p.key) -- (already crew: no card, he summons at once)
 				local okOffer = dr("OfferCrew", p.name, "raid")
-				if not inCrew or okOffer == false then toast(okOffer == false and W.Lf("Couldn't ask %s", short(p.name)) or W.Lf("Asked %s to summon", short(p.name)), okOffer == false and "warn" or "info") end
+				if not inCrew or okOffer == false then toast(okOffer == false and W.Lf("Couldn't ask %s", ScreensMod.crewName(p.name)) or W.Lf("Asked %s to summon", ScreensMod.crewName(p.name)), okOffer == false and "warn" or "info") end
 			elseif type(DR.AddPlainSummoner) == "function" then
 				-- nil: the crew is full, he is not added, so no "summons" toast (the switch flips back off)
 				if dr("AddPlainSummoner", p.name) then
-					toast(W.Lf("%s summons (no Wuber: your button calls them in raid chat)", short(p.name)), "info")
+					toast(W.Lf("%s summons (no Wuber: your button calls them in raid chat)", ScreensMod.crewName(p.name)), "info")
 				else
 					crewFull()
 				end
 			else
 				if dr("AddPlainHelper", p.name, "L") then
-					toast(W.Lf("%s summons (no Wuber: your button calls them in raid chat)", short(p.name)), "info")
+					toast(W.Lf("%s summons (no Wuber: your button calls them in raid chat)", ScreensMod.crewName(p.name)), "info")
 				else
 					crewFull()
 				end
@@ -501,7 +501,7 @@ D.screens.raidpick = function(parent)
 			local o = type(DR.offers) == "table" and DR.offers[p.key] or nil
 			local waiting = not n and ((type(o) == "table" and o.state == "waiting") or p.offer == "waiting")
 			local said = not n and ((type(o) == "table" and o.state) or p.offer)
-			r.name:SetText(p.me and W.Lf("You (%s)", short(p.name)) or short(p.name))
+			r.name:SetText(p.me and W.Lf("You (%s)", ScreensMod.crewName(p.name)) or ScreensMod.crewName(p.name))
 			r.name:SetTextColor(T.RGB(D.ClassColour and D.ClassColour(p.class) or "glow"))
 			r.app:SetChip(p.app and "Wuber" or W.L["no Wuber"], p.app and "glow" or "off")
 			local bits = {}
@@ -838,7 +838,7 @@ function D.SplitText(cut)
 	if not text then
 		local bits = {}
 		for _, x in ipairs(cut.rows or {}) do
-			if N(x.share) and x.share > 0 then bits[#bits + 1] = W.Short(x.name) .. " " .. money(x.share) end
+			if N(x.share) and x.share > 0 then bits[#bits + 1] = W.Full(x.name) .. " " .. money(x.share) end
 		end
 		if #bits == 0 then return nil end
 		text = "Shift split: " .. table.concat(bits, ", ")
@@ -1148,7 +1148,7 @@ function D.PaintSplit(s, sh)
 			p.lines[i] = l
 		end
 		-- one size: a line too long for 230 px drops its casts and clicks, never shrinks
-		local who = x.key == W.myKey and W.L["You"] or W.Short(x.name)
+		local who = x.key == W.myKey and W.L["You"] or W.Full(x.name)
 		local words = " · " .. D.CutWords(x.casts, x.clicks)
 		if T.MeasureText(who .. words, "sub", "medium") * 1.04 > 230 then words = "" end
 		l.name:SetText(who .. T.Code("muted") .. words .. "|r")

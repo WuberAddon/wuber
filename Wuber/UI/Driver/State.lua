@@ -104,6 +104,7 @@ local function inCombat() return call(W.InCombat) == true end
 local function setShown(f, on) if on then f:Show() else f:Hide() end end
 local function money(c) return W.Money(N(c) or 0) end
 local function short(n) return W.Short(S(n) or "?") end
+local function crewName(n) return W.Full(S(n) or "?") end -- crew characters often share a first name
 local function safeScript(frame, script, fn)
 	frame:SetScript(script, function(...)
 		local ok, err = pcall(fn, ...)
@@ -284,7 +285,7 @@ function D.PayeeName(c)
 	if type(c) ~= "table" then return nil end
 	local k = S(dr("Payee", c.name)) or S(c.payee)
 	if not k or k == W.myKey then return nil end
-	return short(S(dr("WhoIs", k)) or k)
+	return crewName(S(dr("WhoIs", k)) or k)
 end
 
 ---------------------------------------------------------------------------
@@ -1032,5 +1033,5 @@ Mod.money = money
 Mod.now = now
 Mod.safeScript = safeScript
 Mod.setShown = setShown
-Mod.short = short
+Mod.short, Mod.crewName = short, crewName
 Mod.toast = toast

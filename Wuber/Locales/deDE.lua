@@ -2069,6 +2069,7 @@ L["could not send"] = "konnte nicht gesendet werden"
 L["%s runs Wuber %s, this window %s - update the older one."] = "%s nutzt Wuber %s, dieses Fenster %s - aktualisiere das ältere."
 L["you are no longer in %s's crew."] = "du bist nicht mehr in der Crew von %s."
 L["Nobody called %s is online, so that crew offer is gone."] = "Niemand namens %s ist online, daher ist das Crew-Angebot verfallen."
+L["%d of your crew got the offer; %d are not online"] = "%d aus deiner Crew haben das Angebot bekommen; %d sind nicht online"
 
 -- Drive/Queue.lua
 L["%s asked for %s, not %s: on your list because you added them."] = "%s wollte %s, nicht %s: steht auf deiner Liste, weil du die Person hinzugefügt hast."

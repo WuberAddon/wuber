@@ -3,7 +3,7 @@
 --   and text helpers, sounds, combat/group facts, the blocked-action guard, and start-up (ADDON_LOADED ->
 --   InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
 -- API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen,
---   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.UnitName, W.Me, W.Int, W.Split,
+--   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.UnitName, W.Me, W.Int, W.Split,
 --   W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.InCombat, W.InGroup, W.AfterCombat,
 --   W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 -- Internals: (none)
@@ -255,6 +255,12 @@ end
 -- box reads both "First-Surname" and "First Surname"; only the first survives text after it.
 function W.Tell(name)
 	return (tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", "-"))
+end
+
+-- The whole name without its realm ("Ana Smith"): for crew characters and my own, which often share a first name.
+function W.Full(name)
+	if type(name) ~= "string" then return "?" end
+	return W.SplitName(name) or name
 end
 
 -- "Ana Smith" -> "Ana"

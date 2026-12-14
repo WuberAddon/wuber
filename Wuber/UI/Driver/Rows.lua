@@ -420,7 +420,7 @@ function D.DescribeRaid(row, t)
 		return W.L["has the summon window"], ago, "glow"
 	end
 	if by then
-		local who = by == W.myKey and W.L["you"] or short(S(dr("WhoIs", by)) or by)
+		local who = by == W.myKey and W.L["you"] or StateMod.crewName(S(dr("WhoIs", by)) or by)
 		return W.Lf("summoning (%s)", who), ago, "glow"
 	end
 	if seenWhat then return seenWhat, ago, seenColour end
@@ -1145,7 +1145,7 @@ function D.PaintRow(r, c, t)
 	r.name:SetTextColor(T.RGB(colour == "off" and "muted" or "white"))
 	local via
 	if c.state ~= "done" and not S(c.helperOf) then via = S(c.heardVia) end
-	local heard = via and W.Lf("heard by %s", short(S(dr("WhoIs", via)) or via)) or nil
+	local heard = via and W.Lf("heard by %s", StateMod.crewName(S(dr("WhoIs", via)) or via)) or nil
 	local src = heard or SOURCE_TEXT[c.source or ""]
 	local forms, inlineHeard
 	if c.state == "lead" then

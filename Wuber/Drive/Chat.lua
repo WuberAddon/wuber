@@ -307,7 +307,7 @@ function DR.PayeeHasApp(name)
 	return not DR.PayeeBlind(c)
 end
 
--- A short name for a crew key ("Bea").
+-- The name of a crew key ("Bea Jones").
 function DR.ShortOf(key)
 	if type(key) ~= "string" or key == "" then return nil end
 	local n = call("WhoIs", key)
@@ -391,7 +391,7 @@ local function filled(kind, c, draft, limit)
 		payto = to,
 		places = DR.PlacesText(),
 		summoner = who(c and c.summoner),
-		caster = who(c and c.caster) ~= "" and who(c and c.caster) or W.Short(W.Me()),
+		caster = who(c and c.caster) ~= "" and who(c and c.caster) or W.Full(W.Me()),
 	}
 	local own = spoken(kind, template)
 	if own then

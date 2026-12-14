@@ -255,7 +255,7 @@ function DR.CutText()
 	local rows = DR.Cut()
 	local parts = {}
 	for _, r in ipairs(rows) do
-		if r.share > 0 then parts[#parts + 1] = W.Short(r.name) .. " " .. W.Money(r.share) end
+		if r.share > 0 then parts[#parts + 1] = W.Full(r.name) .. " " .. W.Money(r.share) end
 	end
 	if #parts == 0 then return nil end
 	local text = "Shift split: " .. parts[1]
