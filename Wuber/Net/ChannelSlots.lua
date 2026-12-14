@@ -65,13 +65,13 @@
 --   The channel log for the test addon (W.ChannelLogOn, set by it only; nil for players): the last K.LOG_MAX events.
 -- API: W.CHANNEL_SLOTS_ON (the switch, on), W.ChannelSlots (diagnostics), W.ChannelWalkLine (netreport), W.ChannelLog,
 --   W.ChannelLogText, W.channelLog, W.ChannelPlaceFlag
--- Internals: K (the constants), Mod.on, Mod.inUse, Mod.role, Mod.tester, Mod.liveFrom, Mod.placeOf, Mod.noteNamed,
+-- Internals: K (the constants), Mod.on, Mod.inUse, Mod.role, Mod.tester, Mod.liveFrom, Mod.walkedTo, Mod.placeOf, Mod.noteNamed,
 --   Mod.named, Mod.plan, Mod.tick, Mod.heard, Mod.echo, Mod.sent, Mod.maySend, Mod.blockJoin,
 --   Mod.signGate, Mod.listed, Mod.provenLive, Mod.place, Mod.lastChan, Mod.leftAt, Mod.leftovers, Mod.drop,
 --   Mod.noteLeft, Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base, Net.Channels; at call time Net.Beacons (beaconFor), Net.ChannelScale (noteHeard),
 --   Net.HelperChannels (W.HelperChannelHint, when in the build)
--- Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, signGate, noteLeft), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug
+-- Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, walkedTo, signGate, noteLeft), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug
 --   (W.ChannelLogText, W.ChannelWalkLine), the rider's ring list (W.ChannelPlaceFlag, noteNamed from a table header)
 -- Events: login (a 5 s clock), PLAYER_ENTERING_WORLD (leftovers, the loading-screen quiet)
 -- Standalone: no
@@ -543,6 +543,22 @@ local function setAside(i)
 	local n = i and C.Name and C.Name(i)
 	local u = n and S.skip[n:lower()]
 	return u ~= nil and now() < u
+end
+
+-- (Net.Channels.sync's start of a shift) Whether this client came to name by her own rider walk past names she set aside,
+-- with no driver's voice to keep her there. Such a name is no start for a driver, though her cold Q came back on it: she
+-- starts at the first usable name, where drivers come online (her rider's set-asides and waits do not hold a driver).
+function Mod.walkedTo(name)
+	local i = Mod.placeOf(name)
+	if not i then return false end
+	local _, total = Mod.named()
+	if total > 0 then return false end
+	local C = chan()
+	for j = 1, i - 1 do
+		local n = C.Name and C.Name(j)
+		if n and S.skip[n:lower()] then return true end
+	end
+	return false
 end
 
 -- A rider's places (B13 v4): the most named (a tie: the freshest voice's place); the next one too as the bridge (K.VOICES_MIN voices and
