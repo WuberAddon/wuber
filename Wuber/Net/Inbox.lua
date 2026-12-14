@@ -74,6 +74,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	local name = W.CleanName(addr)
 	local key = W.Key(addr)
 	chan = str(chan)
+	chanName = str(chanName) -- (a channel name the client keeps secret: the number names it, Net.ChannelSlots)
 	if not (addr and name and key) then return end
 	-- over the Wuber community's channel rather than WuberNet (counted apart: WuberNet's
 	-- echo and "others heard" figures drive the whisper fallback's rejoin check)
@@ -148,7 +149,10 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		if W.BusyZones then W.Safe("busy zones", W.BusyZones.Heard, key) end
 		if W.HourLog then W.Safe("hour log", W.HourLog.HeardAsk) end
 		if chan == "CHANNEL" then
-			heardPing(viaComm)
+			-- (2.6.5) a rider's cold ask (a version and a request id): a few drivers answer it by whisper (Net.ChannelSlots
+			-- coldHeard); any other Q gets the old public answer
+			local slots = not viaComm and W.Mod("Net.ChannelSlots")
+			if not (slots and slots.coldHeard and slots.coldHeard(addr, key, f, chanName, localID)) then heardPing(viaComm) end
 		else
 			if f[1] == "1" then fb.peerOnChanAt = now() end -- they hear others on the channel
 			local turnF -- (2.6.5: a table question is owed my table, with my D only when she lacks it: Net.Beacons turnAnswer)

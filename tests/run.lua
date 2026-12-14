@@ -2282,6 +2282,8 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/channel_refused_265_test", -- 2.6.5: a channel the game refuses on every join is given up (and tried later), not fought
 	"net/channel_cycle_265_test", -- 2.6.5: the channel name walk: dead names never rejoined, the breaker, the budget, the floor
 	"net/channel_slots_265_test", -- 2.6.5: LIVE and NEXT on first use, drivers only, no split, following, riders' names, netreport
+	"net/slots_sweep_265_test", -- 2.6.5, the final sweep: rider wait, refusal counted once, the governor per player, the cold ask at 200
+	"net/never_worse_265_test", -- 2.6.5, the never-worse grid: one or two free slots, the cold ask, unread game channels, a dead first name
 	"net/channel_scale_265_test", -- 2.6.5: the governor at 30, 300 and 3,000 drivers, WuberNet as 2.6.4, row life, field 27
 	"net/channel_floor_265_test", -- 2.6.5: whispers the same with no channel, a live one and a dead one; every name dead
 	"net/horde_walk_265_test", -- 2.6.5: a WuberNet the game kills silently (Horde, 13 Dec): drivers step on, riders follow
@@ -2289,6 +2291,8 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/nothing_unasked_265_test", -- 2.6.5: no row pushed on a change, no reflex flight price to an open driver
 	"net/network_words_265_test", -- 2.6.5: the cannot-send lines, their words on Home and their translations
 	"net/slot_words_265_test", -- 2.6.5: free chat channel slots, the one-time tip and its row
+	"net/gemini_channels_265_test", -- 2.6.5: the channel items of the code review, each proven by a test that failed first
+	"net/chatgpt_net_265_test", -- 2.6.5: ChatGPT's network review, the channel items 7, 8 and 11
 	"net/bounce_265_test", -- 2.6.5: a bounced name is left alone (longer each time); a whisper-heard driver is asked once before her row lapses
 	"net/bounce_source_test", -- names that are offline when they are passed on: aged names of a K, a founder's directory, a bounced driver in no K
 	"net/real_load_test", -- the real-load scene: a 2.6.4 driver among the clients of a real evening gives the recorded figures within a fifth

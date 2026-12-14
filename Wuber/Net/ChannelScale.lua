@@ -4,8 +4,10 @@
 --   whatever the number of drivers:
 --   * B3: "still here" (her unchanged D) every K.EVERY s, moved by up to K.JITTER; a change goes at once (changes close
 --     together go as one: the beacon's own NETK.BEACON_GAP); her X (closed) is never held.
---   * B7, the governor: she counts the messages she heard on LIVE in the last K.RATE_WINDOW s (her own echo too) and the
---     drivers she heard on our channels in the last K.DRIVERS_WINDOW s. From K.T a minute her "still here" waits
+--   * B7, the governor: she counts the drivers' rows (D and X, K.PER_SENDER of one player at most, so no one account can
+--     hold the others' rows off the name) she heard on LIVE in the last K.RATE_WINDOW s (her own echo too) and the
+--     drivers she heard on our channels in the last K.DRIVERS_WINDOW s. Her first D after opening or joining is never
+--     held. From K.T a minute her "still here" waits
 --     K.STILL_WAIT..2 x K.STILL_WAIT s and a change K.DEFER_MIN..K.DEFER_MAX s, then is looked at again; only the newest
 --     D ever goes (the beacon's own wait). Below K.T a D goes with the chance (K.T - rate) x K.SHARE / drivers heard (1
 --     while that is 1 or more, so a small world is never held): every driver hears the same count at the same moment, and
@@ -50,6 +52,7 @@ local K = {
 	DEFER_MAX = 15,      -- ... up to this
 	STILL_WAIT = 30,     -- s a held "still here" waits at least (plus up to the same again)
 	RATE_WINDOW = 60,    -- s of LIVE traffic counted
+	PER_SENDER = 2,      -- messages of one player counted in that window at most
 	DRIVERS_WINDOW = 1800, -- s a driver heard on our channels counts
 	SHARE = 3,           -- below K.T: the go chance is (K.T - rate) x SHARE / drivers heard
 	WAIT_MAX = 900,      -- s: each wait in a row doubles up to this
@@ -76,10 +79,10 @@ local BeaconsMod = W.Mod("Net.Beacons")
 local SlotsMod = W.Mod("Net.ChannelSlots")
 local now = BaseMod.now
 
--- heard: times of LIVE messages; drivers: key -> last heard; sigs: key -> her last D's fields that make a change;
+-- heard: times of LIVE messages; from: key -> the times of hers counted there; drivers: key -> last heard; sigs: key -> her last D's fields that make a change;
 -- changes: times of changes heard on LIVE; floorFig: this shift's floor; change: { at, lone } her change waiting to go;
 -- changeAt: when her last change began
-local S = { heard = {}, drivers = {}, sigs = {}, changes = {}, held = 0, tries = 0, lastD = nil, floor = 0, lone = 0,
+local S = { heard = {}, from = {}, drivers = {}, sigs = {}, changes = {}, held = 0, tries = 0, lastD = nil, floor = 0, lone = 0,
 	floorFig = nil, change = nil, changeAt = -1e9 }
 
 ---------------------------------------------------------------------------
@@ -143,6 +146,9 @@ local function prune(t)
 		if t - at < K.RATE_WINDOW then keep[#keep + 1] = at end
 	end
 	S.heard = keep
+	for k, at in pairs(S.from) do
+		if t - (at[#at] or 0) >= K.RATE_WINDOW then S.from[k] = nil end
+	end
 	keep = {}
 	for _, at in ipairs(S.changes) do
 		if t - at < K.CHG_WINDOW then keep[#keep + 1] = at end
@@ -154,9 +160,30 @@ local function prune(t)
 end
 
 -- Net.ChannelSlots: a message heard on one of our channels (live: on LIVE; kind "echo": our own came back there).
+-- (13 Dec 2026, the cold ask: a channel Q is counted apart, S.q, never in the rate that holds the drivers' D: a wave of
+-- riders asking must not keep the answers off the name)
+-- (the final sweep: only D, X and her own echo count, and K.PER_SENDER a window from one player: an honest driver sends
+-- about one in five minutes, and one account sending every 2 s held every driver's row off the name)
+local function counts(kind, key, t)
+	if kind == "echo" then return true end
+	if (kind ~= "D" and kind ~= "X") or not key then return false end
+	local keep = {}
+	for _, at in ipairs(S.from[key] or {}) do
+		if t - at < K.RATE_WINDOW then keep[#keep + 1] = at end
+	end
+	S.from[key] = keep
+	if #keep >= K.PER_SENDER then return false end
+	keep[#keep + 1] = t
+	return true
+end
+
 function Mod.noteHeard(live, kind, key)
 	local t = now()
-	if live then S.heard[#S.heard + 1] = t end
+	if live and kind == "Q" then
+		S.q = (S.q or 0) + 1
+	elseif live and counts(kind, key, t) then
+		S.heard[#S.heard + 1] = t
+	end
 	if kind == "D" and key then S.drivers[key] = t end
 	if #S.heard > 400 then prune(t) end
 end
@@ -221,15 +248,18 @@ BeaconsMod.scaleHold = function(changed, first)
 	if first or not S.floorFig then -- (her own floor, drawn once a shift)
 		S.floorFig = K.FLOOR_MIN + math.random() * (K.FLOOR_MAX - K.FLOOR_MIN)
 	end
-	if first then S.lastD, S.change = nil, nil end
+	if first then -- (her first D after opening or joining is never held: the riders there have no row of hers)
+		S.lastD, S.change, S.tries = nil, nil, 0
+		return 0
+	end
 	local ch = S.change
-	if changed and not first and not ch then
+	if changed and not ch then
 		-- (a lone change: none of hers in the K.LONE_GAP s before, and a D of hers already went on LIVE this shift)
 		ch = { at = t, lone = S.lastD ~= nil and t - S.changeAt >= K.LONE_GAP }
 		S.change, S.changeAt = ch, t
 	end
 	local o = { floor = S.floorFig, lone = ch ~= nil and ch.lone, age = ch and (t - ch.at) or 0, changes = Mod.changes() }
-	local wait, floor = Mod.hold(Mod.rate(), changed or first, math.random(), Mod.drivers(), math.random(), S.tries,
+	local wait, floor = Mod.hold(Mod.rate(), changed, math.random(), Mod.drivers(), math.random(), S.tries,
 		S.lastD and (t - S.lastD) or nil, o)
 	if floor then -- (B7, the floor: nobody goes 10 minutes without a D)
 		S.floor = S.floor + 1
@@ -269,6 +299,11 @@ BeaconsMod.scaleHeard = function(d, f, via)
 		if l and type(W.CHANNEL) == "string" and l == W.CHANNEL:lower() then Mod.noteChange(d.key, f) end
 		return
 	end
+	-- (a whispered D names a place only from a driver this client asked this session: a stranger's unasked D, three of
+	-- them saying the same empty name, must not outvote her own drivers)
+	-- (the community's D comes here too and is not held to that)
+	local fb = BaseMod.fb
+	if via == "WHISPER" and (type(fb) ~= "table" or type(fb.qAt) ~= "table" or not fb.qAt[d.key]) then return end
 	local i = (f[27] or ""):match("^%d+$") and tonumber(f[27]) or nil
 	if i and SlotsMod.noteNamed then SlotsMod.noteNamed(d.key, i) end
 end
@@ -285,11 +320,11 @@ function Mod.lives(d, t)
 end
 
 function Mod.status()
-	return { rate = Mod.rate(), drivers = Mod.drivers(), held = S.held, floor = S.floor, lone = S.lone,
+	return { rate = Mod.rate(), drivers = Mod.drivers(), held = S.held, floor = S.floor, lone = S.lone, q = S.q or 0,
 		changes = Mod.changes(), floorFig = S.floorFig, active = active() }
 end
 
 function Mod.reset()
 	S.heard, S.drivers, S.sigs, S.changes, S.held, S.tries, S.lastD, S.floor = {}, {}, {}, {}, 0, 0, nil, 0
-	S.lone, S.floorFig, S.change, S.changeAt = 0, nil, nil, -1e9
+	S.lone, S.floorFig, S.change, S.changeAt, S.q, S.from = 0, nil, nil, -1e9, 0, {}
 end

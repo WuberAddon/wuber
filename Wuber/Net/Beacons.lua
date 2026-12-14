@@ -660,7 +660,10 @@ function W.SendBeacon()
 	beacon.gen, beacon.pending, beacon.dueAt, beacon.pendSig = (beacon.gen or 0) + 1, false, nil, nil -- (a timer still out is spent)
 	W.SendChannel("D", beaconArgs(b))
 	CX.beacon(b, changed)
-	beacon.online, beacon.sig, beacon.at = true, signature(b), now()
+	-- (changed: this D, or one before it the channel budget dropped (Net.Channels' dirty mark), was a change)
+	local CHd = W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")
+	local unsent = beacon.changed == true and type(CHd) == "table" and CHd.dirty == true
+	beacon.online, beacon.sig, beacon.at, beacon.changed = true, signature(b), now(), (changed or unsent) == true
 	beacon.nextAt = now() + ((Mod.scaleEvery and Mod.scaleEvery()) or (NETK.BEACON_EVERY + (math.random() * 2 - 1) * NETK.BEACON_JITTER))
 	beaconedPrices[b.price] = now()
 	return true
@@ -1032,17 +1035,20 @@ local function tickBeacon()
 	end
 	-- (a wait running for this same beacon: nothing new; a change while it runs is looked at at once, holdBeacon)
 	if (beacon.pending and beacon.pendSig == signature(b)) or not (W.OnNetwork() or W.CommunityIndex()) then return end
-	if not beacon.online or signature(b) ~= beacon.sig or now() >= beacon.nextAt then
-		W.SendBeacon()
-		return
-	end
 	-- (Net.Channels, B5 v2) a D of hers was dropped (budget, hold, an outage's rest): her newest D goes once, as soon as
 	-- one would pass
 	local CH = W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")
 	if CH and CH.dirty and W.OnNetwork() and CH.room and CH.room() then
 		CH.dirty = false
 		if CH.dirtySent then CH.dirtySent() end
+		-- (the dropped D was a change: it goes again as one, not as an unchanged "still here", Net.ChannelScale)
+		if beacon.changed then beacon.sig = nil end
 		W.SendBeacon()
+		return
+	end
+	if not beacon.online or signature(b) ~= beacon.sig or now() >= beacon.nextAt then
+		W.SendBeacon()
+		return
 	end
 end
 
@@ -1090,6 +1096,9 @@ end
 BaseMod.onJoined = function()
 	if fb.pingLost then lastPing, fb.pingLost = -1000, nil end -- (a refused join: the question before it was lost)
 	channelPing() -- just arrived: ask the drivers where they are
+	-- (2.6.5: a rider's channel Q is held; a rider who lists nobody sends her cold ask instead, Net.ChannelSlots)
+	local slots = W.Mod("Net.ChannelSlots")
+	if slots and slots.coldAsk then W.Safe("cold ask", slots.coldAsk) end
 	beacon.online = false -- a new channel session: the first beacon goes at once
 	W.SendBeacon()
 end
