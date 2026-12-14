@@ -293,9 +293,6 @@ local function skipped(n)
 	return false
 end
 Mod.skipped = function(name) return skipped(lower(name)) end
--- (faction first, Net.ChannelSlots) The bridge's WuberNet gave her nothing (kind "silent"): skipped by the ladder, like a
--- name of the walk, never a sign, a death or a strike. Returns whether it was newly skipped.
-Mod.skipBridge = function(kind) return skipName(CHK.OLD:lower(), kind or "silent") end
 -- Seconds a name stays skipped (0: not skipped); for the tests and the netreport.
 Mod.skipLeft = function(name)
 	local n = lower(name)
@@ -328,6 +325,10 @@ local function skipName(n, kind)
 	if W.FindLog then W.FindLog.Channel("skipped", n .. " " .. kind) end
 	return true
 end
+
+-- (faction first, Net.ChannelSlots) The bridge's WuberNet gave her nothing (kind "silent"): skipped by the ladder, like a
+-- name of the walk, never a sign, a death or a strike. Returns whether it was newly skipped.
+Mod.skipBridge = function(kind) return skipName(CHK.OLD:lower(), kind or "silent") end
 
 -- The lowest usable name of this world and its place (look: as a look down sees it).
 local function lowest(s, look)

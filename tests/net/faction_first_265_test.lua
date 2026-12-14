@@ -224,3 +224,24 @@ test("faction first: a bridging driver whose LIVE is refused runs her control in
 	ok(inName(d, "WuberNet"), "the bridge holds WuberNet again after the verdict (" .. select(2, ours(d)) .. ")")
 	T.clean(w)
 end)
+
+test("faction first: a bridge whose WuberNet takes her D and never echoes it (muted) is skipped, and NEXT is held again", function()
+	local w, d = bridgeScene(11)
+	local C = chan(d)
+	w:advance(30)
+	ok(inName(d, "WuberNet"), "bridging (" .. select(2, ours(d)) .. ")")
+	w:muteChannel("WuberNet", d, true)
+	local t0, offAt, most = w.time, nil, 0
+	while w.time - t0 <= 240 do
+		w:advance(1)
+		local n = ours(d)
+		if n > most then most = n end
+		if not offAt and not inName(d, "WuberNet") and inName(d, C.Name(2)) then offAt = w.time - t0 end
+	end
+	ok(offAt ~= nil and offAt <= 150, "off WuberNet and on NEXT within two of her minutely D (" .. tostring(offAt) .. ")")
+	ok(C.skipped("WuberNet"), "WuberNet skipped by the ladder")
+	eq(d.W.CHANNEL, C.Name(1), "her LIVE untouched")
+	eq(#(C.state().dead or {}), 0, "nothing dead")
+	ok(most <= 2, "never three Wuber names (" .. most .. ")")
+	T.clean(w)
+end)
