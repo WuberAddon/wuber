@@ -571,7 +571,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/cards_test.lua` (not written yet); standalone: no
 
 #### 61. UI.Rider.ListBar
-`Wuber/UI/Rider/ListBar.lua`, 278 lines. the thin sort and filter row of Home's driver list (Sort chip, Free only chip; it stands right above the driver rows), the grey line under it that says listings cannot be checked, and under the list: "N busy drivers hidden · Show" and "Seen in the last 48 hours". Also the one place that decides whether a driver's note may be shown (NoteOf). Reads the roster rules from W.DriverList (Net.DriverList, Build A).
+`Wuber/UI/Rider/ListBar.lua`, 278 lines. the thin sort and filter row of Home's driver list (Sort chip, Open now chip; it stands right above the driver rows), the grey line under it that says listings cannot be checked, and under the list: "N busy drivers hidden · Show" and "Seen in the last 48 hours". Also the one place that decides whether a driver's note may be shown (NoteOf). Reads the roster rules from W.DriverList (Net.DriverList, Build A).
 
 - API: UI.Rider.ListBar.Order, SetOrder, NextOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot
 - Uses: UI.Kit; Later: UI.Rider.Cards (the note on the row and in its tip), UI.Rider.Confirm (the note under the name), UI.Rider.Home (places the bar and the foot, filters and orders the list)
