@@ -71,7 +71,7 @@ local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price",
 	"destWire", "destOk", "saved", "savedHow", "fromZone", "position", "tier", "rides",
 	"origGroup", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
-	"payee", "payto", "summoner", "summonedBy", "crew",
+	"payee", "payto", "summoner", "summonedBy", "crew", "gifted",
 	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent)
 
 -- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
@@ -112,6 +112,7 @@ local function saveTrip(r)
 		dest = r.dest, price = r.price, stars = r.stars, saved = r.saved,
 		savedValue = r.saved and W.TimeValue(r.saved) or nil, fromZone = r.fromZone,
 		flightCost = r.flightCost, flightExact = r.flightExact, unpaid = r.unpaid or nil, -- (ended by the rider or by itself, never paid through Wuber)
+		gift = r.gifted or nil, -- (2.7.0) the driver gifted it: no fare
 		savedHow = r.saved and (r.savedHow == "own" or r.savedHow == "shared") and r.savedHow or nil } -- (2.3.0: none = about)
 	W.AddTrip(r.trip)
 	W.Safe("milestones", W.CheckMilestones)
@@ -483,7 +484,8 @@ local function heardAccept(addr, key, f)
 	end
 	-- the fare may come down (the driver cut the price), never up past what the rider asked
 	-- at, and never under the network's lowest fare
-	if r.voucher then
+	if r.gifted then r.price = 0 -- (2.7.0) a gifted ride stays without a fare
+	elseif r.voucher then
 		-- 2.3.0: we named a raincheck; field 4 "1" = the book took it: the fare less its cover is due
 		r.fare = r.fare or localInt(r.price) or W.MIN_PRICE
 		local fare = price and clamp(price, W.MIN_PRICE, math.max(W.MIN_PRICE, r.fare)) or r.fare
@@ -520,8 +522,42 @@ local function heardDecline(key, f)
 	finish(r, "declined", reason)
 end
 
+-- Whether a trade window is open.
+local function tradeShown()
+	if W.tradeOpen then return true end
+	local f = TradeFrame
+	if type(f) ~= "table" or type(f.IsShown) ~= "function" then return false end
+	local ok, shown = pcall(f.IsShown, f)
+	return ok and W.Plain(shown) == true
+end
+
+-- (2.7.0) S with the stage "gift": the driver gives us this ride. No fare from now on: a trade open for it is
+-- closed (else, say there is nothing to pay), a landed ride is done, and the screen says who gave it.
+local function heardGift(key, id)
+	local r = W.ride
+	if not (r and id and r.id == id and r.driverKey == key) then return end
+	if r.gifted or r.paid or r.state == "cancelled" or r.state == "declined" or r.state == "failed" then return end
+	r.heardAt = now()
+	r.gifted, r.price, r.unpaid, r.moneyBefore = true, 0, nil, nil
+	local trip = r.trip
+	for i = not trip and W.db and W.db.rides and #W.db.rides or 0, 1, -1 do -- after a /reload: find it by id
+		if W.db.rides[i].id == r.id then trip = W.db.rides[i] break end
+	end
+	if trip then trip.price, trip.gift, trip.unpaid = 0, true, nil end
+	if tradeShown() then
+		local partner = W.Key(W.UnitName("npc"))
+		if (partner and W.RideTrader(r, partner)) or (not partner and rideGroup(r)) then
+			if W.InCombat() or not W.Try("trade-close", CloseTrade) then W.Fire("GIFT_NOPAY", r) end
+		end
+	end
+	if (RANK[r.state] or 0) >= RANK.arrived then advance(r, "done") end
+	W.Fire("GIFTED", r)
+	fireRide(r)
+end
+
 -- S: rideId, stage
 local function heardStage(key, f)
+	if f[2] == "gift" then return heardGift(key, rideId(f[1])) end
 	local r = rideFrom(key, rideId(f[1]))
 	local stage = f[2] and (STAGE_ALIAS[f[2]] or f[2])
 	if not r or not (stage and STAGES[stage]) then return end
@@ -984,13 +1020,6 @@ W.On("TRADE_SHOW", function() W.tradeOpen = true end)
 W.On("TRADE_CLOSED", function() W.tradeOpen = false end)
 W.On("TRADE_REQUEST_CANCEL", function() W.tradeOpen = false end)
 
-local function tradeShown()
-	if W.tradeOpen then return true end
-	local f = TradeFrame
-	if type(f) ~= "table" or type(f.IsShown) ~= "function" then return false end
-	local ok, shown = pcall(f.IsShown, f)
-	return ok and W.Plain(shown) == true
-end
 
 -- How to pay (WoW Forever lets only the game's own interface put gold in a trade, and only
 -- the player's click on Trade accepts it, so Wuber never touches the money): the exact words

@@ -1,5 +1,5 @@
 -- Spanish Home, folded: the list hint line ("Los conductores fijan su propio precio y nota...") under the Sort and
--- Free only chips lay half under the bottom of the list's view when the heading "Conductores conectados" wrapped to
+-- Open now chips lay half under the bottom of the list's view when the heading "Conductores conectados" wrapped to
 -- two lines (the language-rounds fix, group L 6) AND "Your usual" stood in the list: the view ends above the Ride
 -- again button, and the line crossed its bottom edge by 7 px. English never wraps that heading: its numbers stay.
 -- Loaded by tests/run.lua with its helper table T.

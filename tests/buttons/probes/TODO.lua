@@ -2303,7 +2303,7 @@ return {
 	{ id = "2 <Button> @Minimap.lua", screen = "settings_undo" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "settings_undo_news" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Undercity <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2311,7 +2311,7 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Undercity <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2319,7 +2319,7 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Undercity <Button> @Home.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2331,7 +2331,7 @@ return {
 	{ id = "2 <Button> @Minimap.lua", screen = "messages_line_next" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Back <Button> @Home.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2340,7 +2340,7 @@ return {
 	{ id = "Booty Bay <Button> @Home.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Back <Button> @Home.lua", screen = "simple_home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "simple_home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "simple_home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "simple_home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "simple_home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "simple_home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "simple_home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2350,7 +2350,7 @@ return {
 	{ id = "2 <Button> @Minimap.lua", screen = "simple_confirm" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Back <Button> @Home.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2359,7 +2359,7 @@ return {
 	{ id = "Booty Bay <Button> @Home.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Back <Button> @Home.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2368,7 +2368,7 @@ return {
 	{ id = "Booty Bay <Button> @Home.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Back <Button> @Home.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2393,7 +2393,7 @@ return {
 	{ id = "2 <Button> @Minimap.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "tip_chip" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2401,7 +2401,7 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2409,7 +2409,7 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2417,7 +2417,7 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2425,7 +2425,7 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2433,7 +2433,7 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2441,7 +2441,7 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "home_heard_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "home_heard_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "home_heard_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "home_heard_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "home_heard_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "home_heard_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2632,7 +2632,7 @@ return {
 	{ id = "Ride <Button> @Window.lua", screen = "home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Trips <Button> @Window.lua", screen = "home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Drive <Button> @Window.lua", screen = "home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2650,7 +2650,7 @@ return {
 	{ id = "Ride <Button> @Window.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Trips <Button> @Window.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Drive <Button> @Window.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2677,7 +2677,7 @@ return {
 	{ id = "Ride <Button> @Window.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Trips <Button> @Window.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Drive <Button> @Window.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2712,7 +2712,7 @@ return {
 	{ id = "Ride <Button> @Window.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Trips <Button> @Window.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Drive <Button> @Window.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line

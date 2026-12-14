@@ -47,7 +47,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/Transport.lua` (`Net.Transport`): single outgoing message queue with token bucket/priorities (`W.SendChannel`, `W.SendTo`, `W.FlushQueue`) and group/invite/summon actions.
 - `Wuber/Net/Beacons.lua` (`Net.Beacons`): driver beacons (`D`/`X`/`Q`) both ways: rider-side driver list (`W.DriversSorted`, `W.Ping`) and driver-side broadcasting (`W.SendBeacon`, `W.SetDriving`).
 - `Wuber/Net/DriverList.lua` (`Net.DriverList`): the data side of the rider's driver list: the driver's note (D field 23), the price and ready-now sorts, the free-only filter and the 48-hour per-place counts (`W.DriverList`).
-- `Wuber/Net/Requests.lua` (`Net.Requests`): driver-side ride protocol (`W.AcceptRequest`, `W.DeclineRequest`, `W.SendStage`, `W.SendQueue`) and `/reload` restoration.
+- `Wuber/Net/Requests.lua` (`Net.Requests`): driver-side ride protocol (`W.AcceptRequest`, `W.DeclineRequest`, `W.SendStage`, `W.SendGift`, `W.SendQueue`) and `/reload` restoration.
 - `Wuber/Net/Rides.lua` (`Net.Rides`): rider-side ride lifecycle (`W.RequestRide`, `W.CancelRide`, `W.EndRide`, `W.Rate`), auto-accept, arrival, and trade-window payment tracking (`W.PayFare`, `W.FareLeft`).
 - `Wuber/Net/Favourites.lua` (`Net.Favourites`): favourites, watched destinations, hidden drivers, "your usual" (`W.Usual`), and online/watch toasts.
 - `Wuber/Net/Discovery.lua` (`Net.Discovery`): whisper rounds, gossip mesh (`K`), known drivers, contacts, founders' directory, and driver announces (`W.WhisperRound`, `W.KnownDrivers`).
@@ -126,7 +126,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 - `Wuber/Drive/Cut.lua` (`Drive.Cut`): clicker cut ledger (`DR.Cut`, `DR.CutSplit`, `DR.CutText`, `DR.CutLog`) for crew shift splits.
 - `Wuber/Drive/Raincheck.lua` (`Drive.Raincheck`): authoritative driver raincheck book (`DR.RaincheckEligible`, `DR.GiveRaincheck`, `DR.RaincheckRedeem`, `DR.Rainchecks`).
 - `Wuber/Drive/Rank.lua` (`Drive.Rank`): driver rank count from verified rider-reported summons (`DR.RankCount`, `DR.RankInfo`).
-- `Wuber/Drive/Book.lua` (`Drive.Book`): driver customer book (`DR.BookEntry`, `DR.SetNote`, `DR.SetGifted`, `DR.CustomerFacts`) with crew-window sync.
+- `Wuber/Drive/Book.lua` (`Drive.Book`): driver customer book (`DR.BookEntry`, `DR.SetNote`, `DR.SetGifted`, `DR.CanGift`, `DR.GiftRide`, `DR.CustomerFacts`) with crew-window sync.
 - `Wuber/Drive/Mail.lua` (`Drive.Mail`): after-the-ride mail instructions and inbox header scan (`DR.MailLine`, `DR.MailScan`, `DR.MailNote`).
 - `Wuber/Drive/Trust.lua` (`Drive.Trust`): the driver's joined view of the player's notes on a rider (empty module so far; a later step fills it).
 - `Wuber/Drive/ScrollHop.lua` (`Drive.ScrollHop`): Scroll of Liminal Passage (item 213548, spell 434752) anti-abuse protection for Warlock summon drivers, on by default (`DR.OnPartySpellcast`, `DR.OnArrivalWithoutSummon`, `DR.Unblock`, `DR.ScrollHopTick`).

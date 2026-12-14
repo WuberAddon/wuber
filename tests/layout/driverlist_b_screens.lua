@@ -3,7 +3,7 @@
 -- button probe gate list every extra scene, so these stay out of the standing sweep):
 --   WUBER_LAYOUT_DRIVERLIST=1 lua5.1 tools/layout-check.lua --screen home_list
 --   home_list_notes    every driver's second line carries a note of 32 bytes; the list is sorted Ready now
---   home_list_free     Free only is on and some drivers are busy: "N busy drivers hidden · Show" under the list
+--   home_list_free     Open now is on and some drivers are busy: "N busy drivers hidden · Show" under the list
 --   home_list_stale    one driver was last heard 131 s ago: "heard 2 min ago" ends its second line
 --   home_list_recent   nobody online: the recent places (three, the longest names) stand above the empty state
 --   home_list_short    one driver and the recent places under the short list
@@ -54,7 +54,7 @@ function X.install(L, W)
 		for _, k in ipairs(keys(w)) do w.drivers[k].note = "Free summons for guild and pals!" end
 		shotStub(w.db, "ui", { driverSort = "ready" })
 	end)
-	scene("home_list_free", "home", "Rider home: Free only on, busy drivers hidden", function(w)
+	scene("home_list_free", "home", "Rider home: Open now on, busy drivers hidden", function(w)
 		local ks = keys(w)
 		for i, k in ipairs(ks) do
 			if i % 2 == 0 then w.drivers[k].state = "busy" w.drivers[k].queue = 2 end

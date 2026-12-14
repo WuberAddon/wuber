@@ -18,7 +18,7 @@ local KEYS = {
 	-- Confirm and Cards: the state "Open" of a driver is not the word "Open" of an opening hour
 	"driver state: Open",
 	-- the load-time words
-	"Free only", "Heard in chat", "Kalimdor", "Eastern Kingdoms", "A bounty is a wish, not a payment. You still pay the driver's fare.",
+	"Open now", "Heard in chat", "Kalimdor", "Eastern Kingdoms", "A bounty is a wish, not a payment. You still pay the driver's fare.",
 	"Sort: Price", "Whisper", "Their group is full right now.",
 }
 
@@ -144,7 +144,7 @@ test("locale k3 rider: words kept from load time follow the language: English at
 		}
 	end
 	local want = {
-		free = "Free only", sort = "Sort: Price", heading = "Heard in chat", whisper = "Whisper", kal = "Kalimdor", east = "Eastern Kingdoms",
+		free = "Open now", sort = "Sort: Price", heading = "Heard in chat", whisper = "Whisper", kal = "Kalimdor", east = "Eastern Kingdoms",
 		note = "A bounty is a wish, not a payment. You still pay the driver's fare.",
 	}
 	local w = T.newWorld()
