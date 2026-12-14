@@ -802,7 +802,7 @@ local function fillHistory(top)
 			local sub = W.Lf("with %s", W.Short(S(t.driver) or W.L["a driver"])) .. (when and (" · " .. when) or "")
 			if saved and saved > 0 then sub = sub .. " · " .. W.Lf("saved %s", UI.Duration(saved)) end
 			r.sub:SetText(sub)
-			r.price:SetText(money(N(t.price) or 0))
+			r.price:SetText(t.gift and W.L["Gift"] or money(N(t.price) or 0))
 			local stars = math.floor(N(t.stars) or 0)
 			for k, st in ipairs(r.stars) do
 				st:SetVertexColor(T.RGB(k <= stars and "glow" or "line"))

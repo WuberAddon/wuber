@@ -305,6 +305,16 @@ local function buildMini()
 		if not (UI.Show and call(UI.Show, "drive")) then toast(W.L["Driving isn't available here"], "info") end
 	end)
 	T.Tip(f.main, W.L["Main window"], W.L["Open the full Wuber window on the Drive tab."])
+	-- (2.7.0) the window's Skip / Gift ride, here too: beside Main window, never over the big button
+	f.skip = T.Pill(f, W.L["Skip"], "dark", 90, MAIN_H)
+	f.skip.fill:SetColor("raised")
+	safeScript(f.skip, "OnClick", function()
+		D.PillClick()
+		f.dirty = true
+		D.UpdateMini()
+	end)
+	T.Tip(f.skip, function() return D.PillWord() end, function() return D.PillTip() end)
+	f.skip:Hide()
 	f.more = T.Text(f, "caption", "muted", "CENTER", "medium")
 	f.more:SetWidth(284)
 	f.run = T.Text(f, "caption", "gold", "CENTER", "medium")
@@ -729,7 +739,21 @@ local function updateMini()
 		-- (20 Nov hotfix) the gauge draws above the pills, so a pill can never cover the shard count
 		pcall(f.fuel.SetFrameLevel, f.fuel, (tonumber(f.pause:GetFrameLevel()) or 0) + 3)
 	end
-	f.main:SetWidth(wdt - 16)
+	local mainW = wdt - 16
+	local kind = D.PillKind()
+	if kind then
+		local word = D.PillWord()
+		local need = math.ceil(N((T.FitWidth(f.skip.label, word))) or 0) + MAIN_H
+		local skipW = math.min(math.max(64, need), math.floor((wdt - 20) / 2))
+		mainW = mainW - 4 - skipW
+		f.skip:SetWidth(skipW)
+		f.skip:SetLabel(word)
+		f.skip:ClearAllPoints()
+		f.skip:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -(y + PILL_H + 4))
+	end
+	f.skip:SetShown(kind ~= nil)
+	f.main:SetWidth(mainW)
+	f.main:SetLabel(W.L["Main window"])
 	f.main:ClearAllPoints()
 	f.main:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -(y + PILL_H + 4))
 	f:SetHeight(y + FOOT)
