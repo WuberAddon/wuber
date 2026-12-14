@@ -1627,11 +1627,11 @@ local function buildRiding8(c, y)
 			set("birdTip", on)
 			set("flightOffers", on)
 		end)
-	y = toggleRow(c, y, "flightMapCard", W.L["Flight map card"], "", "", function() return db().flightMapCard ~= false end, function(on) set("flightMapCard", on and true or false) end)
 	-- (2.6.0) a favourite starts driving: one quiet toast with a Ride button (Net.Favourites, on by default)
 	y = toggleRow(c, y, "favOnline", W.L["Favourite drivers online"], W.L["A note with a Ride button when a favourite starts driving."],
 		W.L["Shows a small note with a Ride button when a driver you gave a heart starts driving. At most once per driver every 2 hours, never in combat or in an instance. Off: no note."],
 		function() return db().favOnline ~= false end, function(on) set("favOnline", on and true or false) end)
+	y = toggleRow(c, y, "flightMapCard", W.L["Flight map card"], "", "", function() return db().flightMapCard ~= false end, function(on) set("flightMapCard", on and true or false) end)
 	-- (2.6.0) the weekly recap card on the first login of each week (UI.Weekly, on by default)
 	y = toggleRow(c, y, "weeklyRecap", W.L["Weekly recap"], W.L["A card with your last week, on your first login each Monday."],
 		W.L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."],

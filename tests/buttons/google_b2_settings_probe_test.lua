@@ -20,6 +20,8 @@ local PROBES = {
 	{ key = "flightOffers", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.birdTip ~= false and W.db.flightOffers ~= false end },
 	-- (2.6.0) the favourite driver online toast
+	{ key = "flightMapCard", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.flightMapCard ~= false end },
 	{ key = "favOnline", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.favOnline ~= false end },
 	-- (2.6.0) the weekly recap pop-up (tests/look260/weekly_recap_test.lua clicks it too)

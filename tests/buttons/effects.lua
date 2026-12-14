@@ -177,6 +177,9 @@ G.rider3 = {
 	{ id = "Move to top <Button> @Sheets.lua", action = "click", on = "sheet_coupon_menu", expect = "changed" },
 	{ id = "Take off the list <Button> @Sheets.lua", action = "click", on = "sheet_coupon_menu", expect = "changed" },
 	{ id = "Dan was already gifted on 17 Nov <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "[circle] <Button> @FlightMap.lua", action = "click", on = "flightmap_page", expect = "changed" },
+	{ id = "FLIGHT MAP <Button> @FlightMap.lua", action = "click", on = "flightmap_row", expect = "changed" },
+	{ id = "Dan is off the list <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
