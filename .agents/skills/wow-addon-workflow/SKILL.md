@@ -32,21 +32,36 @@ The heavy work runs on GitHub, not on the PC (the maintainer, 9 Dec 2026). This 
 - Never pass `--mode`.
 - Paste the summary line into the pull request description, as a line of its own: `pr-checks: mode=light ... => PASS ...` or `pr-checks: PASS (small change: scrub only)`.
 - The hosted check `tools/pr-gate-check.py` reads it (the older fast and full gate lines still count). A release pull request (`release/<x.y.z>`) carries `release-gate:` lines written by `tools/release.sh`. A pull request of docs or release text only can carry the label `no-gate`; Dependabot is skipped.
-- The description is read when the check runs: after editing it, re-run the failed check.
+- The description is read when the check runs: never close/reopen a pull request or re-run jobs on an old merge commit—say on the board that a retest is needed so Claude's retest tool runs it one pull request at a time.
+
+### CI habits and PR pacing (before pushing)
+- **Sync and check first:** Run `git fetch origin && git merge origin/main` (no rebase, no force) and `lua5.1 tools/check.lua` (syntax, globals, module line warnings). If `main` itself fails `check.lua`, do NOT push; say so on the board and wait.
+- **One push when green:** Push a pull request branch once, after its local gate passes. Do not push again while that pull request's GitHub run is still in progress unless the run already failed; batch follow-up fixes into one push.
+- **Real PASS gate line only:** Put the real light-gate line `pr-checks: mode=light ... => PASS ...` in the pull request body. Never open a pull request with a `FAIL` line or blame `main` in it: fix it or wait.
+- **No close/reopen or manual re-runs:** Never close/reopen pull requests to re-test, and never re-run jobs on an old merge commit. Say on the board that a retest is needed; Claude's retest tool handles it one pull request at a time.
+- **Space swarm PRs:** Open at most one new pull request every 5 minutes, and keep at most 4 open `google` pull requests waiting for checks at once; the rest wait as pushed branches until one finishes.
+- **Lane scoping:** Prefer one pull request per lane; docs-only and report-only lanes may share one pull request.
+- **Check runner load before a batch:** Run `gh api repos/WuberAddon/wuber/actions/runs?status=queued --jq .total_count`; above 6 queued runs, hold non-urgent pushes.
+- **2,000-line limit is a warning only:** Since 14 Dec 2026 (the maintainer: "its an arbitrary limit"), the 2,000-line module limit is a WARNING only. Never split, squeeze, or delete comments just to fit it, and never blame it in a pull request body.
 
 ## 2. Addon hard rules
 - Lua 5.1 only; at most 200 locals per function/chunk (aim for 170 or fewer), at most 60 upvalues.
+- **2,000-line module limit is a warning only** (since 14 Dec 2026; the maintainer: "its an arbitrary limit"): never split, squeeze, or delete comments just to fit it, and never blame it in a pull request body.
 - Never Scale-animate a frame holding text (alpha, translation, size only).
 - Protected actions (chat, cast, target, trade accept, invites) only from a secure button on a real hardware click. Secure frames are created at login, never shown, moved or changed in combat. Never `C_TradeInfo.SetTradeMoney`.
 - Hook with `hooksecurefunc` / `HookScript`; never replace Blizzard globals; do not insert into shared Blizzard tables or dropdowns (taint).
 - Addon messages at most 250 bytes through one throttled outbox; trust only the event's sender, never a name in the payload.
 - Handlers run under pcall. New files need a full game restart; a /reload is enough otherwise (say which in the pull request).
 - Forbidden in this client (not just protected; any call pops "blocked from an action only available to the Blizzard UI"): registering COMBAT_LOG_EVENT_UNFILTERED, CombatLogGetCurrentEventInfo, C_Club.SendCharacterInvitation, RegisterAllEvents. The list is `tools/forbidden.lua`; add new ones there.
+- **Mages get only Wuber Eats deliveries, nothing else, ever:** No Mage portals, no coupons for anything Mage. Ride coupons exist for Warlock summons only.
 - **Scroll of Liminal Passage (7 Dec 2026):** Mages still get no portals. Scroll of Liminal Passage is allowed in 2.6.1 as (a) driver protection, on by default, and (b) an opt-in Wuber-to-Wuber hop route behind a switch.
 
 ## 2b. Safe parallelism and wave speedups
 - Before starting any multi-step job or wave, check file lists for safe parallelism: run disjoint `Wuber/` modules in parallel; build the code + tests phase of locale-colliding steps without touching `Wuber/Locales/*.lua`, then add the 9 languages and open the pull request once `Wuber/Locales/` is free; start read-only previews and Lab probes early.
-- Keep a single `Wuber/Locales/` writer at a time, never have two Lua writers on the same files, and keep at most 3 pull requests testing at once.
+- Keep a single `Wuber/Locales/` writer at a time, never have two Lua writers on the same files, and keep at most 4 open `google` pull requests waiting for checks at once.
+- Space swarm pull requests: open at most one new pull request every 5 minutes (the rest wait as pushed branches until one finishes), and prefer one pull request per lane (docs-only and report-only lanes may share one pull request).
+- Check runner load before pushing a batch (`gh api repos/WuberAddon/wuber/actions/runs?status=queued --jq .total_count`); above 6 queued runs, hold non-urgent pushes.
+- **Swarm models:** Every swarm member runs **Gemini 4 Neon** at **MEDIUM** effort; use Carbon only when the maintainer names it for one job.
 
 ## 3. Offline testing: the fake game
 - `tests/harness.lua` is a Lua 5.1 fake of the WoW API (frames, regions, units, a manual clock, events, addon messages, chat, trades, saved variables) that runs every module headless. It raises on forbidden calls like the client does; a test that leaves a violation fails, even inside pcall.
@@ -74,11 +89,7 @@ Keep the whole round short: about 20 to 45 minutes, not hours.
 - Internal builds use a "-dev" version when the addon announces versions to others; the real number is set only in the build that goes to players. Never reuse a released number.
 - A release needs: the whole suite green (the hosted checks), check.lua with 0 failures, the map regenerated, a changelog that covers everything since the last version players got, a security read of the diff, and a test of that exact build in game.
 - On every release, check every page of `site/` so its screenshots use the most recent in-game test screenshots for that release, styled to match the current site phone style (`site/README.md`, transparent rounded outline, `tools/site-images.py --check`, zero personal names).
-<<<<<<< HEAD
-- One branch per release, `release/<x.y.z>`; its fixes go on it with the lightweight local gate only. `bash tools/release.sh <x.y.z>` then sets the version first, pushes once, waits for the hosted checks on that same commit (the proof; `--local-wide` is opt-in only), and builds the zip (`tools/make_release_zip.py`, which stamps the version and refuses personal names), sha256, release notes and CurseForge texts last from that commit; it never merges, tags or releases. After the maintainer's yes, `bash tools/release.sh <x.y.z> --ship` merges (a merge commit), checks the merged main tree is the tested tree, tags it and builds the zip from main (`docs/RELEASING.md`).
-=======
 - One branch per release, `release/<x.y.z>`; its fixes go on it with the light gate only. `bash tools/release.sh <x.y.z>` then sets the version first, pushes once, waits for the hosted checks on that commit (the proof; `--local-wide` only when the maintainer asks) and builds the zip (`tools/make_release_zip.py`, which stamps the version and refuses personal names), sha256, release notes and CurseForge texts last from that commit; it never merges, tags or releases. After the maintainer's yes, `bash tools/release.sh <x.y.z> --ship` merges (a merge commit), checks the merged main tree is the tested tree, tags it and builds the zip from main (`docs/RELEASING.md`).
->>>>>>> origin/main
 - The maintainer makes the GitHub release, and publishing it triggers `addon-hosts` to upload the zip to CurseForge automatically (never hand-upload a duplicate). Contributors and tools never publish, upload or push to main.
 - CurseForge page HTML is a whitelist (div/section/img/iframe, limited inline styles); images go in the project's Media tab.
 
