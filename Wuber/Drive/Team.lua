@@ -840,7 +840,7 @@ end
 -- Hearing
 ---------------------------------------------------------------------------
 
-local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true, ADD = true, DROP = true, GR = true,
+local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true, ADD = true, DROP = true, GR = true, FAIL = true,
 	THX = true, HELP = true, CAST = true, ["END"] = true, PAID = true, ST = true, BLK = true, UBL = true,
 	-- 2.1 raid summons: queue add, drop, move to top, channel started
 	RA = true, RD = true, RT = true, CH = true,

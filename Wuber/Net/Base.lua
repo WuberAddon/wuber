@@ -7,7 +7,7 @@
 --   W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork,
 --   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.fallback, W.SystemFilter,
 --   W.CheckChannel, W.NetKind, W.VerAtLeast, W.SeenHere, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty),
---   NETK.{DRIVER_TTL,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,SEEN_STALE,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
+--   NETK.{DRIVER_TTL,OFFER_WAIT,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,SEEN_STALE,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
@@ -80,6 +80,7 @@ NETK.BEACON_EVERY = 60   -- seconds between beacons (plus or minus BEACON_JITTER
 NETK.BEACON_JITTER = 10
 NETK.BEACON_GAP = 5      -- changes are beaconed at most once per this many seconds
 NETK.Q_QUIET = 15        -- a driver answers at most one Q in this many seconds
+NETK.OFFER_WAIT = 20      -- after a summon's note, a rider whose game has not asked them says "no summon here"
 NETK.PING_GAP = 20       -- a rider sends Q at most once per this, and not after hearing one
 NETK.ACCEPT_WINDOW = 30  -- Wuber's own driver mode: unanswered requests get "N busy"
 NETK.BURST = 4           -- messages that may go out at once
@@ -140,10 +141,11 @@ end
 
 -- the 2.3.0 kinds: the handler is the owning module's `heard` (it loads after Net.Inbox, so it
 -- is looked up when a message comes, never at load)
-local function lateHandler(module)
+local function lateHandler(module, name)
+	name = name or "heard"
 	return function(...)
 		local m = W.Mod(module)
-		if m and type(m.heard) == "function" then return m.heard(...) end
+		if m and type(m[name]) == "function" then return m[name](...) end
 	end
 end
 W.NetKind("G", {}, lateHandler("Net.Portal"))         -- portal tracker (driver -> rider)
@@ -151,9 +153,11 @@ W.NetKind("V", {}, lateHandler("Net.Raincheck"))      -- raincheck (both ways)
 W.NetKind("W", { channel = true, whisperToo = true }, lateHandler("Net.Bounty")) -- want-to-go bounty
 W.NetKind("L", {}, lateHandler("Drive.Rank"))         -- 2.4: landed, the rider's own arrival report (rider -> driver; an older Wuber drops it)
 W.NetKind("Y", {}, lateHandler("Drive.Queue"))        -- summon accepted report (rider -> driver; an older Wuber drops it)
+W.NetKind("U", {}, lateHandler("Drive.Queue", "unheard")) -- 2.7.0: "no summon here" (rider -> driver; an older Wuber drops it)
 W.NetKind("J", {}, lateHandler("Drive.ScrollHop"))    -- 2.6.1: Scroll of Liminal Passage hop ask/accept/decline (Wuber-to-Wuber only)
 -- S stages on the wire; "waiting" (an older word for portal) is sent as "portal"
-local STAGES = { invited = true, summoning = true, portal = true, arrived = true, paid = true, done = true }
+-- ("failed", 2.7.0, is no step of the ride: the summon did not go through; an older rider drops it)
+local STAGES = { invited = true, summoning = true, portal = true, arrived = true, paid = true, done = true, failed = true }
 local STAGE_ALIAS = { waiting = "portal" }
 W.STAGES = { "invited", "summoning", "portal", "arrived", "paid", "done" }
 W.DECLINE_REASONS = { "busy", "full", "closed", "blocked", "price", "helper", "crew", "hold" }

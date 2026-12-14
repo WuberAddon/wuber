@@ -349,7 +349,7 @@ end
 
 -- a ride's own fields (also 2.1-2.3's); after "|" its Wuber ride, kept on a lead put back (Drive.Net ends it)
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
-	.. "busyTold farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted rideId prepaid payeeBlind askWhere whereTold "
+	.. "busyTold farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
 	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
@@ -957,6 +957,8 @@ local function noteLeftEarly(c, why)
 	-- (2.7.0) a ride they took up (accepted summon) or finished a short while ago: leaving is no walk-out
 	local done = DR.finished[c.key]
 	if c.summonAccepted or (done and GetTime() - done <= DR.LEFT_EARLY_KEEP) then return end
+	-- (2.7.0) their summon did not go through: leaving after that is no walk-out
+	if c.summonFailed then return end
 	local asked = c.source ~= "group" or c.wuberRide ~= nil or c.msg ~= nil
 	DR.leftEarly[c.key] = { key = c.key, name = c.name, at = GetTime(), why = why, asked = asked }
 end
@@ -1131,6 +1133,20 @@ function Mod.heard(_, _, key, fields)
 		return true
 	end
 	return false
+end
+
+-- (2.7.0) "No summon here" (kind U, 1 field: rideId) from the rider's own Wuber: the game never asked them. Not
+-- believed while the ritual for them is still running (their clickers may be slow), here or in a crew window.
+function Mod.unheard(_, _, key, fields)
+	key = W.Key(str(key))
+	local c = key and DR.customers[key]
+	local id = type(fields) == "table" and str(fields[1]) or nil
+	if not c or not id or c.wuberRide ~= id or c.summonAccepted then return false end
+	if c.state ~= "waiting" and not (c.state == "summoning" and c.caster == myKey()) then return false end
+	if DR.cast and W.Key(DR.cast.name or "") == key then return false end
+	if DR.SummonPending and DR.SummonPending(c) then return false end
+	DR.Do("FAIL", c.name)
+	return true
 end
 
 -- Riders who left owing: blocked (or reported) once the grace is over and they still owe.
@@ -1530,6 +1546,21 @@ local function ritual(c, phase, data)
 	W.Fire("DRIVE_RITUAL", c.name, phase, data)
 end
 
+-- (2.7.0) A summon that did not go through (a dropped ritual, an offer that ran out or never reached the rider):
+-- the row is ready to summon again, this rider first on the next click, the driver told, and no hold if they leave
+-- (noteLeftEarly). Set before the state changes: Net tells the rider as it hears the change.
+local function summonFailed(c)
+	if not c or (c.state ~= "summoning" and c.state ~= "waiting") or c.summonAccepted then return false end
+	c.summonFailed = true
+	local first = true
+	for _, other in pairs(DR.customers) do if other.priority then first = false end end
+	if first then c.priority = true end
+	DR.SetState(c, "joined")
+	if DR.Alert and open() then DR.Alert(W.Lf("Summon for %s didn't go through: summon again", W.Short(c.name)), "info") end
+	return true
+end
+DR.SummonFailed = summonFailed
+
 -- kind and fields as in Drive_Team.lua; `from` is the key of the crew window that saw it.
 function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 	if not DR.db then return end
@@ -1710,6 +1741,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 	if kind == "CAST" then
 		-- b: the summoner without Wuber whose cast a crew window saw
 		c.caster, c.castAt, c.endSeen, c.endAt, c.summonAccepted = namedCaster(b) or from, now, nil, nil, nil
+		c.summonFailed = nil
 		c.tries = (c.tries or 0) + 1
 		c.priority, c.helps, c.awayAt, c.called, c.calledAt = nil, nil, nil, nil, nil
 		if RANK[c.state] < RANK.arrived then DR.SetState(c, "summoning") end
@@ -1732,10 +1764,13 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				c.endAt = now
 				DR.SetState(c, "waiting")
 			else
-				DR.SetState(c, "joined")
+				if not summonFailed(c) then DR.SetState(c, "joined") end
 			end
 			ritual(c, b == "1" and "s" or "f", { mine = mine })
 		end
+	elseif kind == "FAIL" then
+		-- (2.7.0) a crew window knows the summon did not reach the rider
+		summonFailed(c)
 	elseif kind == "HELP" then
 		-- b (2.3.0): a helper without Wuber the caster's (or the network driver's)
 		-- window saw hold the portal; believed only during that rider's summon, for a group member
@@ -1992,8 +2027,10 @@ function DR.QueueTick(now)
 				end
 			elseif state == "summoning" and (now - (c.castAt or c.at or now) > DR.CAST_TTL
 				or (DR.ClaimGone and DR.ClaimGone(c.caster, now))) then
-				DR.SetState(c, "joined") -- (review 2.2 #4: also when the caster left or went silent)
+				summonFailed(c) -- (review 2.2 #4: also when the caster left or went silent)
+				DR.SetState(c, "joined")
 			elseif state == "waiting" and now - (c.endAt or c.at or now) > DR.WAIT_TTL then
+				summonFailed(c)
 				DR.SetState(c, "joined")
 			elseif state == "joined" and opts.awayGuard and not c.awayAt and age > DR.AWAY_AFTER
 				and now - (DR.driverActAt or 0) > DR.AWAY_AFTER and (not unit or DR.Online(unit))

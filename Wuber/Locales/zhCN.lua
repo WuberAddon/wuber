@@ -922,6 +922,8 @@ L["Accept the portal when it pops up."] = "传送门出现时请接受。"
 L["Stay put"] = "原地等待"
 L["Your portal to %s is coming."] = "通往%s的传送门即将出现。"
 L["Your summon is under way"] = "你的召唤正在进行"
+L["Summon didn't go through, the driver is trying again"] = "召唤没有成功，司机正在重试"
+L["The driver's summon is finishing..."] = "司机的召唤即将完成……"
 L["Almost there"] = "快到了"
 L["When the summon window shows, accept it."] = "召唤窗口出现时，请接受。"
 L["Welcome to %s."] = "欢迎来到%s。"
@@ -2084,6 +2086,7 @@ L["Click the summoning portal - %s is on the way!"] = "点击召唤传送门—�
 L["You left %s: you summon to %s now, where you stand."] = "你已离开%s：现在你召唤到%s，也就是你所站的位置。"
 L["Three invites in a row went unanswered. If those players never saw one, invite by hand (/invite Name): they still become riders."] = "连续三次邀请都没有回应。如果这些玩家根本没看到邀请，请手动邀请（/invite Name）：他们仍会成为乘客。"
 L["Paused: %s waited 4 minutes for a summon. Resume when you're back."] = "已暂停：%s等了4分钟的召唤。你回来后再恢复。"
+L["Summon for %s didn't go through: summon again"] = "对%s的召唤没有成功：请再次召唤"
 
 -- Drive/Queue.lua (not converted yet)
 L["caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "] = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "

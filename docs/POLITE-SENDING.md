@@ -75,6 +75,7 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | Limit | Constant | Value | Where |
 |---|---|---|---|
 | A rider sends Q at most once per this many seconds. | `NETK.PING_GAP` | 20 | `Wuber/Net/Base.lua` |
+| After the driver's note that the summon is under way or finishing, a rider whose game has not asked them for it says "no summon here" (kind U), once per note; nothing is repeated. | `NETK.OFFER_WAIT` | 20 | `Wuber/Net/Base.lua` |
 | R is sent once more after this many seconds without A or N. | `NETK.RESEND_AFTER` | 8 | `Wuber/Net/Base.lua` |
 | A booking asks at most this many open drivers one after another. | `NETK.BOOK_MAX` | 3 | `Wuber/Net/Base.lua` |
 | A booking moves on to the next driver after this many seconds of silence (each ask may resend R once after 8 s). | `NETK.BOOK_STEP` | 20 | `Wuber/Net/Base.lua` |

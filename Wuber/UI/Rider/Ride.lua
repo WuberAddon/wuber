@@ -156,10 +156,10 @@ local function foundTexts(rv)
 		return W.Lf("%s invited you", who), W.L["Join the group to be summoned."],
 			W.L["Accept the invite"], W.Lf("Click Accept invite below to join %s's group.", who)
 	elseif st == "ingroup" then
-		return W.L["You're in the group"], "",
+		return W.L["You're in the group"], rv.summonFailed and W.L["Summon didn't go through, the driver is trying again"] or "",
 			W.L["Stay put"], W.L["Accept the portal when it pops up."]
 	elseif st == "summoning" then
-		return W.L["Your summon is under way"], W.Lf("Your portal to %s is coming.", dest),
+		return rv.finishing and W.L["The driver's summon is finishing..."] or W.L["Your summon is under way"], W.Lf("Your portal to %s is coming.", dest),
 			W.L["Almost there"], W.L["When the summon window shows, accept it."]
 	elseif st == "arrived" then
 		return W.L["You've arrived"], W.Lf("Welcome to %s.", dest),
@@ -211,7 +211,8 @@ function UI.RitualText(rv)
 	elseif phase == "h" then
 		return W.Lf("Opening rift... %s/%s clickers tapped", tapped, need), tapped, need
 	elseif phase == "s" then
-		return W.L["Summon sent - accept it!"], need, need
+		-- (2.7.0) not "accept it" before the game has asked
+		return rv.portalUp and W.L["Summon sent - accept it!"] or W.L["The driver's summon is finishing..."], need, need
 	elseif phase == "f" then
 		return W.L["The rift closed - trying again"], 0, need
 	end

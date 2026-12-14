@@ -71,7 +71,7 @@ local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price",
 	"destWire", "destOk", "saved", "savedHow", "fromZone", "position", "tier", "rides",
 	"origGroup", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
-	"payee", "payto", "summoner", "summonedBy", "crew",
+	"payee", "payto", "summoner", "summonedBy", "crew", "finishing", "summonFailed",
 	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent)
 
 -- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
@@ -526,12 +526,36 @@ local function heardDecline(key, f)
 	finish(r, "declined", reason)
 end
 
+-- (2.7.0) A summon note with no summon box: after NETK.OFFER_WAIT the driver is told once per note that nothing
+-- came. A later note starts the wait afresh.
+local function watchOffer(r, stage)
+	if r.summonUp or r.toldNoSummon == stage then return end
+	r.offerWatch = (r.offerWatch or 0) + 1
+	local watch = r.offerWatch
+	W.After(NETK.OFFER_WAIT, function()
+		if W.ride ~= r or r.offerWatch ~= watch or r.summonUp or r.summonAccepted or r.stage ~= stage or r.state ~= "summoning" then return end
+		r.toldNoSummon = stage
+		W.SendTo(r.addr, "U", r.id)
+	end)
+end
+
 -- S: rideId, stage
 local function heardStage(key, f)
 	local r = rideFrom(key, rideId(f[1]))
 	local stage = f[2] and (STAGE_ALIAS[f[2]] or f[2])
 	if not r or not (stage and STAGES[stage]) then return end
 	r.heardAt = now()
+	if stage == "failed" then
+		-- the summon did not go through: back to waiting in the group. A summon box the game has put up stands.
+		if r.summonUp or (RANK[r.state] or 0) >= RANK.arrived then return end
+		r.stage, r.stageSeen = "invited", STAGE_ORDER.invited
+		r.finishing, r.toldNoSummon, r.offerWatch = nil, nil, (r.offerWatch or 0) + 1
+		r.summonFailed = true
+		if r.state == "summoning" or r.state == "portal" then
+			r.state, r.changed = (W.InGroup() and "ingroup" or "accepted"), now()
+		end
+		return fireRide(r)
+	end
 	-- a step that arrives after a later one (whispers can cross): it does not move the label, the payee or the crew back
 	local order = STAGE_ORDER[stage]
 	if r.stageSeen and order < r.stageSeen then return end
@@ -555,7 +579,15 @@ local function heardStage(key, f)
 	end
 	-- 2.3.0: paid by trade before the summon: the driver's "paid" isn't arriving (a failure may ask for a raincheck)
 	if stage == "paid" and r.paid and (RANK[r.state] or 0) < RANK.arrived then return fireRide(r) end
-	if not advance(r, STAGE_STATE[stage]) then fireRide(r) end
+	local state = STAGE_STATE[stage]
+	if stage == "summoning" or stage == "portal" then
+		r.summonFailed = nil
+		-- the driver's ritual is over, but only the game's own box says the summon is here
+		r.finishing = stage == "portal" and not r.summonUp or nil
+		if r.finishing then state = "summoning" end
+	end
+	if not advance(r, state) then fireRide(r) end
+	if stage == "summoning" or stage == "portal" then watchOffer(r, stage) end
 end
 
 -- P: rideId, position, eta (only from our ride's driver). Sets r.position (1 = next), r.heardAt,
@@ -754,6 +786,7 @@ W.On("CONFIRM_SUMMON", function()
 	local r = W.ride
 	if not W.RideActive() or (RANK[r.state] or 0) < RANK.accepted then return end
 	r.summonUp = true
+	r.finishing, r.summonFailed = nil, nil
 	-- who really cast it (a Warlock of the driver's): may take the fare (review 2.2 #1)
 	-- (the game may not have filled the name yet: askSummoner looks again each second for about 5 s)
 	local function askSummoner()
