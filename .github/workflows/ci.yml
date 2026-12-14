@@ -13,7 +13,7 @@
 #   workflow_dispatch, nightly         (quick-changed is skipped: it only makes sense for a pull request)
 # tools/ci-scope.py (step "scope" of quick) decides what a pull request needs: docs only = every changed file is under docs/,
 # .agents/ or release/changes/, a *.md outside Wuber/, lab/, tests/, tools/ and .github/, or text under site/. Nothing that
-# is code. Push to main, nightly and runs by hand always run everything.
+# is code. Push to main, nightly and runs by hand always run everything. The heavy jobs start only after "quick" passed.
 # Every pull request that changes code gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
 # so the local gate stays light (tools/pr-checks.sh: check.lua, the changed-file tests, scrub) and these jobs prove the rest.
 #   quick          scrub check + its tests, public-text check of the release files and the PR text, check.lua (which also fails on forbidden calls)   (about 1 minute)
@@ -132,7 +132,8 @@ jobs:
           WUBER_LOGIN_MEM_WARN: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) && '1' || '' }}
         run: QC_JOBS="$(nproc)" bash tools/quick-check.sh --no-plain --since "origin/${{ github.base_ref }}"
   route:
-    # needs quick's "scope" output: a docs-only pull request has no heavy jobs
+    # heavy jobs start only after "quick" passed (a red quick skips route, overflow-wait and heavy), and a docs-only pull
+    # request has none at all
     needs: quick
     if: needs.quick.outputs.heavy != 'no'
     runs-on: ubuntu-latest
@@ -206,7 +207,7 @@ jobs:
           if-no-files-found: ignore
   heavy:
     needs: [quick, route, overflow-wait]
-    if: ${{ !cancelled() && needs.quick.outputs.heavy != 'no' && (needs.route.outputs.where != 'garage' || needs.overflow-wait.outputs.result == 'fallback') }}
+    if: ${{ !cancelled() && needs.quick.result == 'success' && needs.quick.outputs.heavy != 'no' && (needs.route.outputs.where != 'garage' || needs.overflow-wait.outputs.result == 'fallback') }}
     uses: ./.github/workflows/checks-heavy.yml
     with:
       repository: ${{ github.repository }}
@@ -258,6 +259,7 @@ jobs:
           if-no-files-found: ignore
   # Fallback, switched off. Turn it on only if the Linux job cannot run tests that call cmd.exe.
   checks-windows-fallback:
+    needs: quick
     if: ${{ false }}
     runs-on: windows-latest
     timeout-minutes: 45

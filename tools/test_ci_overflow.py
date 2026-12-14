@@ -86,9 +86,16 @@ class Identical(unittest.TestCase):
         self.assertIn("needs: [quick, quick-changed, route, overflow-wait, heavy]", block)
         self.assertIn("python3 tools/ci-overflow/decide.py", block)
         self.assertIn("if: " + E + " !cancelled() }}", block)  # every outcome but a cancel is judged
-        self.assertIn("if: " + E + " !cancelled() && needs.quick.outputs.heavy != 'no' && "
+        self.assertIn("if: " + E + " !cancelled() && needs.quick.result == 'success' && needs.quick.outputs.heavy != 'no' && "
                       "(needs.route.outputs.where != 'garage' || needs.overflow-wait.outputs.result == 'fallback') }}",
                       job_block(CI, "heavy"))
+
+    def test_heavy_starts_only_after_quick(self):
+        for job, needs in (("route", "needs: quick"), ("heavy", "needs: [quick, route, overflow-wait]"),
+                           ("checks-windows-fallback", "needs: quick")):
+            self.assertIn("    " + needs + "\n", job_block(CI, job))
+        self.assertIn("if: needs.quick.outputs.heavy != 'no'\n", job_block(CI, "route"))
+        self.assertIn("needs: route\n", job_block(CI, "overflow-wait"))
 
     def test_concurrency_never_cancels_release_runs(self):
         m = re.search(r"^concurrency:\n  group: (.*)\n  cancel-in-progress: (.*)\n", CI, re.M)

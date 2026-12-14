@@ -13,6 +13,7 @@ wuber-garage organisation instead, in the repository wuber-garage/wuber-overflow
   except the `@ref`), started by workflow_dispatch on the overflow repository's main, named after this run and commit,
   and it called checks-heavy.yml with the very bytes of this commit's file (the run's referenced_workflows), with all 33
   jobs present. Anything else: fallback, the jobs run here.
+- The overflow starts only after the run's "quick" job passed, and never for a docs-only pull request (`tools/ci-scope.py`).
 - `tools/test_ci_overflow.py` (run by the hosted "quick" job) fails when the two sides could differ: a heavy step back in
   ci.yml, different inputs, a different job count, checks-heavy.yml reading github.* instead of its inputs.
 
