@@ -211,24 +211,26 @@ check({ id = "a270_stow_factions",
 		-- every spot of the pool a side can ever be given: it has a position to walk to, and is not the other side's town
 		if type(S.POOL) == "table" and has(W, "ExactPlace") and has(W, "PlaceWorld") then
 			for _, side in ipairs({ "H", "A" }) do
-				local total, bad = 0, {}
+				local total, bad, unread = 0, {}, {}
 				for _, p in ipairs(S.POOL) do
 					if p.side == side or p.side == "B" then
 						total = total + 1
 						local place = W.ExactPlace(p.name)
 						local pin = type(S.PINS) == "table" and S.PINS[p.name] or nil
-						local cont, x, y
-						if pin and (not place or (type(S.ALWAYS) == "table" and S.ALWAYS[p.name])) then cont, x, y = pin[1], pin[2], pin[3]
-						elseif place then cont, x, y = W.PlaceWorld(place) end
 						local why
-						if not ((cont == 0 or cont == 1) and num(x) and num(y)) then why = "no position"
+						-- reachable from data: a zone by its map, a town or door by its spot on a map or its own position
+						local spot = place and num(place.mapID) and (place.kind == "zone" or (num(place.x) and num(place.y)))
+						if not (spot or pin) then why = "no position"
 						elseif place and has(W, "PlaceUsable") and not W.PlaceUsable(place, side) then why = "the other faction's town" end
-						if why then bad[#bad + 1] = p.name .. ": " .. why end
+						if why then bad[#bad + 1] = p.name .. ": " .. why
+						elseif place and not pin and place.kind ~= "zone" and not W.PlaceWorld(place) then unread[#unread + 1] = p.name end
 					end
 				end
 				verdict(out, "stow_pool_reachable_" .. side, total > 0 and #bad == 0 and "pass" or "fail",
-					("%d spots in the pool, %s"):format(total, #bad == 0 and "each with a position, none the other faction's"
-						or table.concat(bad, "; ", 1, math.min(#bad, 5))))
+					("%d spots in the pool, %s%s"):format(total, #bad == 0 and "each with a position, none the other faction's"
+						or table.concat(bad, "; ", 1, math.min(#bad, 5)),
+						#unread == 0 and "" or ("; the game gives no distance for " .. #unread .. " (their name still counts): "
+							.. table.concat(unread, ", ", 1, math.min(#unread, 5)))))
 			end
 		end
 		if has(W, "PlaceUsable") and type(W.PLACES) == "table" then
@@ -335,14 +337,11 @@ local function openSpot(S, W, st, game)
 end
 
 -- the shelf's "Pick it up" button for the spot, as the player would press it
-local function pickButton(frame, id, depth)
-	if type(frame) ~= "table" or depth > 8 or type(frame.GetChildren) ~= "function" then return nil end
-	for _, child in ipairs({ frame:GetChildren() }) do
-		if type(child.spot) == "table" and child.spot.id == id and child.pick and child:IsShown() then
-			return child.pick:IsShown() and child.pick or nil
+local function pickButton(shelf, id)
+	for _, row in ipairs(type(shelf) == "table" and shelf.rows or {}) do
+		if type(row.spot) == "table" and row.spot.id == id and row:IsShown() then
+			return row.pick:IsShown() and row.pick or nil
 		end
-		local found = pickButton(child, id, depth + 1)
-		if found then return found end
 	end
 	return nil
 end
@@ -373,9 +372,15 @@ local function openStage(W, st, game)
 		frame = open(...)
 		return frame
 	end)
+	local draw, shelf = S.ExploreShelf, nil
+	patch(S, "ExploreShelf", function(...)
+		local room, made = draw(...)
+		shelf = made or shelf
+		return room, made
+	end)
+	if has(W.UI, "Show") then W.UI.Show("home") end -- (a shelf already open would not be drawn again)
 	if not S.OpenShelf() then return "the shelf did not open" end
-	local body = has(W.UI, "GetTab") and W.UI.GetTab("Ride") or nil
-	local button = pickButton(body, st.spot.id, 0)
+	local button = pickButton(shelf, st.spot.id)
 	st.pressed = button ~= nil and (X.press(button))
 	local s = frame and frame.wuberStage
 	if not s or not s.game then
@@ -497,7 +502,7 @@ for _, v in ipairs({
 			if not S then return why end
 			if not has(S, "OpenStage") then return "no game page (Stow.OpenStage)" end
 			if L.InCombat() then return "not in combat" end
-			if type(S.Here) ~= "function" or not has(S, "OpenShelf") then return "Stowaways' screens are not in this Wuber" end
+			if not (has(S, "Here") and has(S, "OpenShelf") and has(S, "ExploreShelf")) then return "Stowaways' screens are not in this Wuber" end
 			if has(S, "Blocked") and S.Blocked() then return "cannot look for a Stowaway just now (" .. S.Blocked() .. ")" end
 			st.S = S
 			return openStage(W, st, v[1])
