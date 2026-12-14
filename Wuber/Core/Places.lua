@@ -4,8 +4,10 @@
 -- API: W.PLACES, W.CleanDest, W.NormPlace, W.ExactPlace, W.FindPlace, W.SearchPlaces, W.PlaceAt,
 --   W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam,
 --   W.CleanService, W.PlaceLabel,
---   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue
--- Internals: call, exact, ZONE_WORDS
+--   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue,
+--   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
+--   W.FlightMasterPlace
+-- Internals: call, exact, ZONE_WORDS, SIDE_OF, F, TOWN_YARDS, nodeWorld, nearTown
 -- Uses: Core.Words (W.Words, the blocked-word lists)
 -- Later: (none)
 -- Events: listens (none); fires (none)
@@ -28,6 +30,10 @@
 --   W.SPAM_WORDS, W.CleanService(text, fallbackName)  a driver's service name (anti-spam)
 --   W.WorldPos(mapID, x, y) continent and world position of a map point (guarded)
 --   W.TravelSaved(dest)    flying time a summon saves from here; W.TimeValue(seconds)
+--   W.PlaceUsable(p, side) whether a place is for this faction: its own and neutral ones (lists show only these)
+--   W.PlaceWire(name)      the text a place travels as (2.7.0: a town an older copy does not know goes as its zone)
+--   W.PlaceFromBeacon(dest, mapID, x, y)  a heard beacon's place: the town back from the zone and the position
+--   W.FlightMasterPlace(id) the place of a flight master (W.TAXI.nodes id), or nil
 --   W.SUMMON_SECS          seconds a summon takes when the driver is ready (30): the one number the Fly or
 --                          summon card and the bird card take off the flight
 --   W.FlightCost(from, to), W.FlightTime(from, to), W.FlightInfo(dest)  real flight prices and
@@ -144,6 +150,63 @@ W.PLACES = {
 	P("zone", "Mount Hyjal", nil, 0.5, 0.5, nil, { "hyjal", "mt hyjal", "hyjal summit" }),
 }
 
+-- (2.7.0) How many places a 2.6.5 copy knows: the first 79 above, in this order (frozen: tests/net/rest_265_test.lua; their
+-- numbers travel as place codes, Net.RingList). A place after them never travels by its own name: W.PlaceWire.
+W.PLACES_WIRE_MAX = 79
+
+-- side: "H" or "A" for a place only that faction's flight master serves (its capitals and towns), nil for both (neutral
+-- towns, dungeons, zones). The same towns Core.Flights' FLY.SIDE names.
+local SIDE_OF = {}
+for _, n in ipairs({ "Undercity", "Orgrimmar", "Thunder Bluff", "Crossroads", "Camp Mojache", "Brackenwall Village",
+	"Splintertree Post", "Sun Rock Retreat", "Shadowprey Village", "Freewind Post", "Valormok", "Grom'gol", "Tarren Mill",
+	"Kargath", "Stonard", "Hammerfall", "Revantusk Village" }) do SIDE_OF[n] = "H" end
+for _, n in ipairs({ "Stormwind", "Ironforge", "Darnassus", "Feathermoon Stronghold", "Theramore", "Auberdine", "Southshore",
+	"Menethil Harbor" }) do SIDE_OF[n] = "A" end
+for _, p in ipairs(W.PLACES) do p.side = SIDE_OF[p.name] end
+
+-- (2.7.0) The flight masters' towns that were no places before: every W.TAXI node (Core.Flights) whose name is no place
+-- above (27 towns, 28 nodes). One entry per town:
+--   side   "H" / "A" (that faction's flight master only), nil (both factions')
+--   taxi   its W.TAXI.nodes ids: the flight master's world position is the town's (no map pin: no uiMapID is guessed)
+--   wire   the zone a 2.6.5 copy names for a driver standing there (W.DestHere's zone, in English): what an older copy
+--          is sent instead of the town (W.PlaceWire). nil where the zone's English name is not known here.
+--   since  "2.7.0": the place is new (never sent by its name, never given a place code)
+local function F(name, side, taxi, zone, names)
+	return { name = name, kind = "town", zone = zone, wire = zone, side = side, taxi = taxi, names = names or {}, since = "2.7.0" }
+end
+local NEW_TOWNS = {
+	-- Eastern Kingdoms
+	F("Sentinel Hill", "A", { 4 }, "Westfall"),
+	F("Lakeshire", "A", { 5 }, "Redridge Mountains"),
+	F("Thelsamar", "A", { 8 }, "Loch Modan"),
+	F("The Sepulcher", "H", { 10 }, "Silverpine Forest", { "sepulcher" }),
+	F("Darkshire", "A", { 12 }, "Duskwood"),
+	F("Refuge Pointe", "A", { 16 }, "Arathi Highlands", { "refuge point" }),
+	F("Aerie Peak", "A", { 43 }, "The Hinterlands", { "aerie" }),
+	F("Nethergarde Keep", "A", { 45 }, "Blasted Lands", { "nethergarde" }),
+	F("Chillwind Camp", "A", { 66 }, "Western Plaguelands", { "chillwind" }),
+	F("Flame Crest", "H", { 70 }, "Burning Steppes", { "flamecrest" }),
+	F("Morgan's Vigil", "A", { 71 }, "Burning Steppes", { "morgans", "morgan vigil" }),
+	F("Rog'mar", "H", { 3203 }, "The Riverglades", { "rog mar" }),
+	F("Tidegear Coast", "A", { 3205 }, nil, { "tidegear" }),
+	F("Powderfuse Port", nil, { 3274, 3275 }, "The Riverglades", { "powderfuse" }),
+	F("Farholde Keep", "A", { 3276 }, nil, { "farholde" }),
+	-- Kalimdor
+	F("Rut'theran Village", "A", { 27 }, "Teldrassil", { "rut theran", "ruttheran" }),
+	F("Astranaar", "A", { 28 }, "Ashenvale", { "astranar" }),
+	F("Thalanaar", "A", { 31 }, "Feralas", {}),
+	F("Stonetalon Peak", "A", { 33 }, "Stonetalon Mountains", {}),
+	F("Nijel's Point", "A", { 37 }, "Desolace", { "nijel", "nijels" }),
+	F("Bloodvenom Post", "H", { 48 }, "Felwood", { "bloodvenom" }),
+	F("Zoram'gar Outpost", "H", { 58 }, "Ashenvale", { "zoramgar", "zoram gar" }),
+	F("Talrendis Point", "A", { 64 }, "Azshara", { "talrendis" }),
+	F("Talonbranch Glade", "A", { 65 }, "Felwood", { "talonbranch" }),
+	F("Camp Taurajo", "H", { 77 }, "The Barrens", { "taurajo" }),
+	F("Summit of Eternity", nil, { 559 }, "Mount Hyjal", {}),
+	F("Tainted Foothills", nil, { 3242 }, "Mount Hyjal", {}),
+}
+for _, p in ipairs(NEW_TOWNS) do W.PLACES[#W.PLACES + 1] = p end
+
 ---------------------------------------------------------------------------
 -- Names
 ---------------------------------------------------------------------------
@@ -233,13 +296,14 @@ end
 
 -- Places for a search box: the exact match first, then names that start with the text,
 -- then names that contain it. At most `max` (default 8). Empty text: an empty list.
-function W.SearchPlaces(text, max)
+-- (2.7.0) Only places for side (default: this character's faction; W.PlaceUsable): never another faction's own town.
+function W.SearchPlaces(text, max, side)
 	max = num(max) or 8
 	local out, seen = {}, {}
 	local n = W.NormPlace(text)
 	if n == "" then return out end
 	local function add(p)
-		if p and not seen[p] and #out < max then
+		if p and not seen[p] and #out < max and W.PlaceUsable(p, side) then
 			seen[p] = true
 			out[#out + 1] = p
 		end
@@ -283,6 +347,124 @@ function W.PlaceAt(mapID, x, y)
 		end
 	end
 	return best
+end
+
+---------------------------------------------------------------------------
+-- (2.7.0) Faction, flight masters and the wire
+---------------------------------------------------------------------------
+
+-- A place's faction: "H", "A", or nil (both). p: a W.PLACES entry or a name.
+function W.PlaceSide(p)
+	if type(p) ~= "table" then p = exact(p) end
+	return type(p) == "table" and p.side or nil
+end
+
+-- Whether a place is for a character of side ("H" or "A"; nil: this character's): its own side's and neutral places.
+-- Every place LIST a player sees asks this (Where to?, its tiles, the driver's place search, the flight map); a lookup by
+-- name (W.FindPlace, W.ExactPlace) never does: a place's name stays its identity for everyone. No faction known: all.
+function W.PlaceUsable(p, side)
+	if side == nil and type(W.Faction) == "function" then
+		local ok, s = pcall(W.Faction)
+		side = ok and s or nil
+	end
+	if side ~= "H" and side ~= "A" then return true end
+	if type(p) ~= "table" then p = exact(p) end
+	if type(p) ~= "table" then return true end
+	return p.side == nil or p.side == side
+end
+
+-- A flight master's world position (W.TAXI, Core.Flights: read when asked): continent, wx, wy; nil when not known.
+local function nodeWorld(id)
+	local T = type(W.TAXI) == "table" and type(W.TAXI.nodes) == "table" and W.TAXI.nodes or nil
+	local n = T and T[id]
+	if type(n) ~= "table" or type(n[2]) ~= "number" or type(n[3]) ~= "number" or type(n[4]) ~= "number" then return nil end
+	return n[2], n[3], n[4]
+end
+
+-- Yards from a town's flight master within which a position counts as that town (a town is about 200 yards across).
+local TOWN_YARDS = 250
+W.TOWN_YARDS = TOWN_YARDS
+
+-- The 2.7.0 town (a place with taxi ids) nearest a world position within TOWN_YARDS on that continent, for side (nil: any),
+-- and its yards; nil when none.
+local function nearTown(cont, wx, wy, side)
+	cont, wx, wy = num(cont), num(wx), num(wy)
+	if not (cont and wx and wy) then return nil end
+	local best, bestD
+	for _, p in ipairs(W.PLACES) do
+		if type(p.taxi) == "table" and (side == nil or p.side == nil or p.side == side) then
+			for _, id in ipairs(p.taxi) do
+				local c, x, y = nodeWorld(id)
+				if c == cont then
+					local d = math.sqrt((x - wx) ^ 2 + (y - wy) ^ 2)
+					if d <= TOWN_YARDS and (not bestD or d < bestD) then best, bestD = p, d end
+				end
+			end
+		end
+	end
+	return best, bestD
+end
+W.TownNear = nearTown
+
+-- The place of a flight master (a W.TAXI.nodes id): the town that names it (2.7.0 towns by their taxi ids, the older
+-- places by the node's name: "Feathermoon" is Feathermoon Stronghold, "Moonglade" Nighthaven), or nil.
+function W.FlightMasterPlace(id)
+	id = num(id)
+	if not id then return nil end
+	for _, p in ipairs(W.PLACES) do
+		if type(p.taxi) == "table" then
+			for _, t in ipairs(p.taxi) do if t == id then return p end end
+		end
+	end
+	local T = type(W.TAXI) == "table" and type(W.TAXI.nodes) == "table" and W.TAXI.nodes or nil
+	local n = T and T[id]
+	local p = type(n) == "table" and type(n[1]) == "string" and exact(n[1]) or nil
+	if p and p.kind ~= "zone" then return p end
+	return nil
+end
+
+-- The text a place travels as. A place a 2.6.5 copy knows (the first W.PLACES_WIRE_MAX) and any text no place knows go as
+-- given. A 2.7.0 town goes as its zone (p.wire: exactly what a 2.6.5 driver standing there sends, so an older copy shows
+-- what it showed before); a town whose zone is not known here goes as the zone the player stands in when here is true (a
+-- driver's own beacon: what 2.6.5 sends), else "Unknown". name may be a W.PLACES entry.
+function W.PlaceWire(name, here)
+	local p = name
+	if type(p) ~= "table" then p = exact(name) end
+	if type(p) ~= "table" or not p.since then return name end
+	if p.wire then return p.wire end
+	if here then
+		local okz, z = pcall(W.ZoneHere)
+		z = okz and str(z) or nil
+		if z and not W.SamePlace(z, p.name) then return z end
+	end
+	return "Unknown"
+end
+
+-- What a heard text names, given a place of my own it may stand for: mine when the text is mine's wire form (a 2.7.0 town
+-- sent as its zone: a rider's R names the dest my beacon sent), else the text.
+function W.PlaceFromWire(text, mine)
+	local p = mine and exact(mine)
+	if type(text) == "string" and p and p.since and W.SamePlace(W.PlaceWire(p, true), text) then return p.name end
+	return text
+end
+
+-- A heard beacon's place as this rider shows it (Net.Beacons): dest as W.ValidDest gave it, unless it is not a town, city or
+-- dungeon (a zone, the driver's map name, "Unknown") and the driver stands at a 2.7.0 town of my side: then that town (an
+-- older copy and a 2.7.0 driver both send the zone there). The town's own zone only: a driver in Ashenvale who says
+-- "The Barrens" stays "The Barrens".
+function W.PlaceFromBeacon(dest, mapID, x, y, side)
+	local p = exact(dest or "")
+	if p and p.kind ~= "zone" then return dest end
+	local cont, wx, wy = W.WorldPos(mapID, x, y)
+	if not cont then return dest end
+	if side == nil and type(W.Faction) == "function" then
+		local ok, s = pcall(W.Faction)
+		side = ok and (s == "H" or s == "A") and s or nil
+	end
+	local town = nearTown(cont, wx, wy, side)
+	if not town then return dest end
+	if p and town.wire and W.NormPlace(town.wire) ~= W.NormPlace(p.name) then return dest end
+	return town.name
 end
 
 local function call(fn, ...)
@@ -349,6 +531,12 @@ function W.DestHere()
 				end
 			end
 		end
+	end
+	-- (2.7.0) a flight master's town (no map pin): the player's world position near its flight master, any language
+	do
+		local m, mx, my = W.MyPosition()
+		local town = mx and my and nearTown(W.WorldPos(m, mx, my)) or nil
+		if town then return town.name, town end
 	end
 	local zone = str(call(GetRealZoneText)) or str(call(GetZoneText))
 	if zone then
@@ -565,6 +753,14 @@ end
 function W.PlaceWorld(p)
 	if type(p) ~= "table" then return nil end
 	local c = p.world
+	if not c and type(p.taxi) == "table" then
+		-- (2.7.0) a flight master's town: its flight master's position (W.TAXI)
+		local cont, wx, wy = nodeWorld(p.taxi[1])
+		if cont then
+			c = { cont, wx, wy }
+			p.world = c
+		end
+	end
 	if not c then
 		local cont, wx, wy = W.WorldPos(p.mapID, p.x, p.y)
 		if not cont then return nil end

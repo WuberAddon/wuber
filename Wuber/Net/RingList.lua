@@ -124,10 +124,20 @@ local function wholeCopper(price)
 	return n
 end
 
+-- (2.7.0) A row's place as it travels: a flight master's town a 2.6.5 copy does not know goes as its zone (W.PlaceWire), in
+-- every list (M, Z, I) and in the check codes, so a 2.6.5 reader never meets a place it cannot read and both ends hash the
+-- same text. Reading is unchanged (byte for byte the 2.6.5 code).
+local function wirePlace(place)
+	if type(place) ~= "string" or type(W.PlaceWire) ~= "function" then return place end
+	local w = W.PlaceWire(place)
+	return type(w) == "string" and w or place
+end
+
 -- The check code of a row: two characters 0-9a-z of a hash of key, state letter, price and the row's place (W.NormPlace of
 -- the cleaned place, "" when none), so a driver who only moves is news too. Collisions are possible (1,296 values): it only
 -- ever says "do I need to be sent this row".
 function Mod.code(key, state, price, place)
+	place = wirePlace(place) -- (2.7.0: the place as it travels, so a 2.7.0 town hashes as the zone a 2.6.5 copy reads)
 	local np = type(place) == "string" and W.NormPlace(W.CleanDest(place)) or ""
 	local s = tostring(key or "") .. "|" .. (Mod.letter(state) or "?") .. "|" .. string.format("%d", wholeCopper(price)) .. "|" .. np
 	local h = 5381
@@ -296,7 +306,7 @@ function Mod.buildM(what, a, b, c)
 		if took >= K.MAX_ROWS then break end
 		local enc = Mod.encodeRow(row)
 		if enc then
-			local p = cleanPlace(type(row) == "table" and row.place or "")
+			local p = cleanPlace(wirePlace(type(row) == "table" and row.place or ""))
 			local np = W.NormPlace(p)
 			local at = index[np]
 			local newF3 = f3len
@@ -315,7 +325,7 @@ function Mod.buildM(what, a, b, c)
 		end
 		used = used + 1
 	end
-	if #list == 0 then list[1] = cleanPlace(place) end
+	if #list == 0 then list[1] = cleanPlace(wirePlace(place)) end
 	local fields = { hears, what, table.concat(list, ";"), f4 }
 	for _, e in ipairs(encoded) do fields[#fields + 1] = e end
 	return fields, took, used
@@ -511,6 +521,7 @@ local function placeWire(p)
 		for i, e in ipairs(W.PLACES or {}) do PLACE_IX[W.NormPlace(e.name)] = PLACE_IX[W.NormPlace(e.name)] or i end
 	end
 	local i = PLACE_IX[W.NormPlace(p)]
+	if i and W.PLACES_WIRE_MAX and i > W.PLACES_WIRE_MAX then i = nil end -- (2.7.0: a code only for a place 2.6.5 knows)
 	return i and ("#" .. P.to(i, 2)) or p
 end
 function Mod.placeCode(i) return P.to(i, 2) end
@@ -532,7 +543,7 @@ function Mod.buildZ(what, rows, unknown, place, tag)
 	local encoded, took, used, prev = {}, 0, 0, nil
 	for _, row in ipairs(type(rows) == "table" and rows or {}) do
 		if took >= K.PACKED_ROWS then break end
-		local p = cleanPlace(type(row) == "table" and row.place or "")
+		local p = cleanPlace(wirePlace(type(row) == "table" and row.place or ""))
 		local np = W.NormPlace(p)
 		local at = index[np]
 		local enc, after = Mod.packRow(row, at or #list + 1, prev)
@@ -553,7 +564,7 @@ function Mod.buildZ(what, rows, unknown, place, tag)
 		end
 		used = used + 1
 	end
-	if #list == 0 then list[1] = placeWire(cleanPlace(place)) end
+	if #list == 0 then list[1] = placeWire(cleanPlace(wirePlace(place))) end
 	local fields = { hears, what, table.concat(list, ";"), f4 }
 	for _, e in ipairs(encoded) do fields[#fields + 1] = e end
 	return fields, took, used
@@ -699,6 +710,7 @@ end
 -- the code items in order as { code, key }; nil for another what or without a table.
 function Mod.buildI(what, rows, tab, sync, place)
 	if not (what == "f" or what == "c") or type(tab) ~= "table" or type(sync) ~= "string" or not sync:match("^%w%w$") then return nil end
+	place = wirePlace(place)
 	local hears, spare = placeFlag(), #cleanPlace(place)
 	local base = #("I~" .. tostring(W.PROTO)) + 1 + #hears + 1 + 1 + #sync
 	local list, index, f3len, rowsLen = {}, {}, 0, 0
@@ -709,7 +721,7 @@ function Mod.buildI(what, rows, tab, sync, place)
 		local key = type(row) == "table" and (row.key or W.Key(row.name)) or nil
 		local letter = key and Mod.letter(row.state)
 		if letter and not done[key] then
-			local p = cleanPlace(row.place or "")
+			local p = cleanPlace(wirePlace(row.place or ""))
 			local np = W.NormPlace(p)
 			local held = tab[key]
 			if held and C.owner(tab, held.code) ~= key then held = nil end -- (another driver has her code: the name goes)
