@@ -1229,9 +1229,10 @@ end
 -- sat on place 1 for good, as her own Q comes back there) Her last try came back, K.COLD_NOD s ago, and she still lists
 -- nobody: no driver answered either try (K.COLD_GAP + K.COLD_NOD s since the first, longer than any answer's wait), so
 -- nobody she can ride with is there. The name is set aside as a silent one, and she walks on to the next name.
--- A try still in the send queue, or taken but not yet back, is waited for (K.COLD_NOD s at a time, a few times at most).
+-- Never with room for one Wuber name only (Mod.oneSlotSwap's). A try still in the send queue, or taken but not yet back, is waited for (K.COLD_NOD s at a time, a few times at most).
 local function coldNod(c, n)
 	if S.cold ~= c or not c.name or listsAnyone() then return end
+	if Mod.riderFree() < 2 then return end -- (room for one Wuber name only: the one-slot swap decides that slot)
 	local back, t = S.echoAt or -1e9, now()
 	n = (n or 0) + 1
 	if back < c.sentAt then
