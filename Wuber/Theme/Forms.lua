@@ -1724,7 +1724,8 @@ local function wholeOwner(fs, parent)
 		owner:SetAllPoints(fs)
 		Try(owner, "EnableMouse", true)
 		Try(owner, "SetMouseClickEnabled", false)
-		Try(owner, "SetPropagateMouseClicks", true)
+		-- restricted in a fight (1.60.1): clicks are already off above, so they pass through without it
+		if not W.InCombat() then Try(owner, "SetPropagateMouseClicks", true) end
 		owner.wuberWholeMouse = true
 		return owner
 	end

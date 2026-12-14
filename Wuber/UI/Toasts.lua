@@ -56,10 +56,12 @@ local function seen(f) return type(f) == "table" and W.Plain(Try(f, "IsVisible")
 local function dockShown(f)
 	if seen(f) then return true end
 	if not f.isDocked then return false end
+	-- SELECTED_DOCK_FRAME is the tab on screen. FCF_GetCurrentChatFrame is only the tab whose menu was last
+	-- opened, so it is one more place to look, never the only one.
 	local cur = rawget(_G, "FCF_GetCurrentChatFrame")
-	local sel = type(cur) == "function" and select(2, pcall(cur)) or nil
-	if type(sel) ~= "table" then sel = rawget(_G, "SELECTED_CHAT_FRAME") end
-	return type(sel) == "table" and sel ~= f and sel.isDocked and seen(sel) or false
+	local function up(sel) return type(sel) == "table" and sel ~= f and sel.isDocked and seen(sel) end
+	return up(rawget(_G, "SELECTED_DOCK_FRAME")) or up(rawget(_G, "SELECTED_CHAT_FRAME"))
+		or up(type(cur) == "function" and select(2, pcall(cur)) or nil) or false
 end
 
 -- ChatBox(edit): the default chat frame's box with its tab row, whichever docked tab is selected
