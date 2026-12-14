@@ -67,6 +67,7 @@ code,kbd{font-family:var(--mono);font-size:.9em;background:#1c1c2a;border:1px so
 .news:hover{color:var(--text);border-color:var(--gold);transform:translateY(-1px)}
 .hero-text .news{display:flex;width:fit-content}
 @media (prefers-reduced-motion:reduce){.news:hover{transform:none}}
+@media (max-width:640px){.hero-text .news{flex-wrap:wrap;width:auto;border-radius:14px;padding:10px 14px;row-gap:6px}.news span{flex:1 1 100%}.news i{display:none}}
 .hero h1 em{font-style:normal;color:var(--gold)}
 .hero .lede{font-size:1.2rem;color:#cfcce0;max-width:34em}
 .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin:0}

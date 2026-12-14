@@ -108,7 +108,8 @@ M.EXIST = { "JoinTemporaryChannel", "JoinChannelByName", "JoinPermanentChannel",
 	"ERR_TRADE_COMPLETE", "ERR_DECLINE_GROUP_S", "ERR_ALREADY_IN_GROUP_S", "ERR_BAD_PLAYER_NAME_S", "ERR_IGNORING_YOU_S", "GetTaxiMapID",
 	"GetZonePVPInfo", "TaxiIsDirectFlight", "AcceptGroup", "GetChannelList", "Ambiguate", "SendChatMessage", "UNKNOWNOBJECT",
 	"Enum.FlightPathFaction", "Enum.SummonStatus", "C_IncomingSummon", "C_Secrets", "C_RestrictedActions", "C_PvP.GetZonePVPInfo",
-	"C_ChatInfo.RequestCanLocalWhisperTarget", "C_ChatInfo.AreOutgoingAddonChatMessagesRestricted", "OpenMapAPI" }
+	"C_ChatInfo.RequestCanLocalWhisperTarget", "C_ChatInfo.AreOutgoingAddonChatMessagesRestricted", "OpenMapAPI",
+	"C_TaxiMap", "ERR_NEWTAXIPATH" }
 
 local STRATA = { "WORLD", "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP", "BLIZZARD", "NOT_A_STRATUM" }
 local LEVELS = { -1, 0, 1, 9999, 10000, 10001, 65535, 65536 }
