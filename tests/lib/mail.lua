@@ -7,7 +7,8 @@
 --   GetInboxNumItems()        -> shown, total: the mails in the open mailbox (0, 0 while it is closed:
 --                             the real inbox is only filled at a mailbox)
 --   GetInboxHeaderInfo(i)     -> packageIcon, stationeryIcon, sender, subject, money, CODAmount, daysLeft,
---                             hasItem, wasRead, wasReturned, textCreated, canReply, isGM (nothing for an
+--                             hasItem, wasRead, wasReturned, textCreated, canReply, isGM, firstItemQuantity,
+--                             firstItemLink (nothing for an
 --                             index with no mail, or while the mailbox is closed). A mail made with
 --                             secret = true returns the client's secret value for every field
 -- The calls that write (send a mail, set its money, take money or items out) are on
@@ -46,11 +47,11 @@ return function(H, World, Client)
 			if not m then return nil end
 			if m.secret then
 				local s = H.SECRET
-				return s, s, s, s, s, s, s, s, s, s, s, s, s
+				return s, s, s, s, s, s, s, s, s, s, s, s, s, s, s
 			end
 			return nil, "Interface\\Stationery\\Stationery_Parchment", m.sender, m.subject or "", m.money or 0, m.cod or 0,
 				m.daysLeft or 30, m.hasItem and 1 or nil, m.read == true, m.returned == true, true, m.canReply ~= false,
-				m.gm == true
+				m.gm == true, m.hasItem and 1 or nil, nil -- (15 values: firstItemQuantity, firstItemLink)
 		end
 	end
 
