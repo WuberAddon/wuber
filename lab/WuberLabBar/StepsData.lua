@@ -8,7 +8,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 1, t = "Start WoW fully closed on both, log both in and stand together: same faction, not grouped. A game in English." },
 		{ k = "s", n = 2, t = "Press Auto test on the Lab bar on both, then leave them alone. At the chime, tap a key on both windows (a jump is fine). Press the big button each time it shows (B twice to reload, then both once to save)." },
 		{ k = "h", t = "Only you can do this (optional)" },
-		{ k = "s", n = 3, t = "One paid ride: A opens, B books, takes it and pays (Sounds on: A hears one chime, at the full price only). B opens Ride right after: A is listed within 30 seconds." },
+		{ k = "s", n = 3, t = "One paid ride (needs two more players to click the portal, so not with just your two accounts): A opens, B books, takes it and pays (Sounds on: A hears one chime, at the full price only). B opens Ride right after: A is listed within 30 seconds." },
 		{ k = "t", t = "Then say \"done\". Every check says PASS or FAIL in chat and is saved. Anything wrong: take a screenshot and say which check." },
 	},
 }

@@ -160,6 +160,12 @@ local function isOpen()
 	local dr = w and w.Drive
 	return dr and dr.IsOpen and dr.IsOpen() and true or false
 end
+-- Wuber lets a test build open with no crew while this is on: this session only, never saved
+local function crewWaiver(on)
+	local w = W()
+	if w then w.LabCrewWaiver = on or nil end
+end
+T.endCrewWaiver = function() crewWaiver(false) end
 -- A: open or close as a driver, the way the Drive tab's button does
 local function setOpen(on)
 	local w = W()
@@ -336,6 +342,7 @@ end
 
 local PLAN = {
 	{ by = "A", name = "A opens as a driver", run = function(done)
+		crewWaiver(true) -- two accounts cannot make a crew of 3 (a test build only, see Drive.Service)
 		openWindow("drive")
 		later(2, function() local ok, why = setOpen(true); done(ok, why) end)
 	end },
@@ -566,6 +573,7 @@ end
 local function finish()
 	local s = state()
 	if not s or s.done then return end
+	crewWaiver(false)
 	for _, m in ipairs(s.blocked or {}) do record("No blocked action", false, m) end
 	if not s.blocked then record("No blocked action", true) end
 	local pass, fail = 0, 0
@@ -732,6 +740,7 @@ local function start()
 	if inCombat() then return say("not in a fight: press Auto test again after it") end
 	if not W() then return say("Wuber is not loaded") end
 	if state() then restore() end
+	crewWaiver(false)
 	gen = gen + 1
 	register()
 	local okC, _, class = pcall(UnitClass, "player")

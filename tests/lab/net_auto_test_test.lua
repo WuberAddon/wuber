@@ -42,6 +42,8 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	local a = w:addClient("Anita Lift", { spot = "Stormwind", faction = "Alliance", class = "WARLOCK", addons = ADDONS, allowMissing = true })
 	local b = w:addClient("Second Rider", { spot = "Stormwind", faction = "Alliance", class = "PRIEST", addons = ADDONS, allowMissing = true })
 	T.settle(w)
+	-- the real game's crew rule (the fake keeps it off for older tests), on a test install: the run waives it for A
+	a.crewRule, a.testBuild = true, true
 	stubLab(a)
 	stubLab(b)
 	b.env.WuberDB.favs = b.env.WuberDB.favs or {}
@@ -83,6 +85,7 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	eq(reloads, 2, "the rider is asked to reload twice")
 	local sa, sb = a.env.WuberLabBarDB.auto, b.env.WuberLabBarDB.auto
 	ok(sa.done, "A finished")
+	eq(a.env.Wuber.LabCrewWaiver, nil, "the crew waiver is taken back")
 	ok(sb.done, "B finished")
 	-- the rider with no names to whisper finds the driver only when the build joins WuberNet at once for her: before
 	-- that change she joins no channel, and the case must say so

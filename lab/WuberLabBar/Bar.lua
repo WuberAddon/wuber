@@ -308,6 +308,8 @@ end, true)
 
 button("End test", 104, "End test: marks \"potato end\" with a screenshot, switches the trail and the flight recorder off, then asks you to click More, then Reload, so every log and the recording are saved (the game blocks a reload from an addon). Then log out normally (not Alt-F4) and tell Claude. Say \"potato\" out loud as you click it.", function()
 	markTestClick()
+	local net = rawget(_G, "WuberLabNetTest")
+	if net and net.endCrewWaiver then net.endCrewWaiver() end
 	lab("huh potato end")
 	ding()
 	if trailOn() then lab("trail off") end
