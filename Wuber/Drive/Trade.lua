@@ -362,7 +362,7 @@ function DR.PumpTrade()
 	if type(list) ~= "table" then return end
 	for _, c in ipairs(list) do
 		local unit = DR.units and DR.units[c.key]
-		if c.state == "arrived" and unit and not c.walked and (c.tries or 0) > 0 and (tonumber(call("Due", c)) or 0) > 0
+		if c.state == "arrived" and unit and not c.walked and not c.gifted and (c.tries or 0) > 0 and (tonumber(call("Due", c)) or 0) > 0
 			and not (DR.PayeeBlind and DR.PayeeBlind(c))
 			and DR.Speaks and DR.Speaks((DR.PayeeKey and DR.PayeeKey(c)) or c.caster)
 			and (c.tradeTries or 0) < 2 and t - (c.arrivedAt or t) >= 3 and t - (c.tradeAt or -100) >= 20

@@ -271,7 +271,7 @@ function DR.Count(state)
 	return n
 end
 
-function DR.Due(c) return math.max(0, (c and c.price or 0) - (c and c.paid or 0)) end
+function DR.Due(c) if c and c.gifted then return 0 end return math.max(0, (c and c.price or 0) - (c and c.paid or 0)) end
 
 -- Never a rider: crew, the alert character, a group member marked "Not a rider".
 function DR.NeverRider(k)
@@ -337,7 +337,7 @@ end
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
 	.. "busyTold farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
-	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
+	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
 	-- (accept lower price) a deal is for one ride: a finished ride, or one never taken up in time, takes no deal along
 	if c.agreed and (c.state == "paid" or c.state == "done" or GetTime() - (tonumber(c.agreedAt) or 0) > DR.DEAL_KEEP) then dropDeal(c) end
@@ -773,11 +773,11 @@ W.On("CHAT_MSG_YELL", function(text, sender, _, _, _, _, _, _, _, _, _, guid) he
 
 local inviteLog = {}
 
--- A ride in progress: invited, in the group, being summoned, or landed and not yet paid.
+-- A ride in progress: invited, in the group, being summoned, or landed and not yet paid (a gifted one is finished).
 function DR.Busy()
 	for _, c in pairs(DR.customers) do
 		local s = c.state
-		if s == "invited" or s == "joined" or s == "summoning" or s == "waiting" or (s == "arrived" and not c.walked) then
+		if s == "invited" or s == "joined" or s == "summoning" or s == "waiting" or (s == "arrived" and not c.walked and not c.gifted) then
 			return true
 		end
 	end
@@ -932,7 +932,7 @@ local EARLY = { invited = true, joined = true, summoning = true }
 
 local function noteLeftEarly(c, why)
 	if type(c) ~= "table" or not c.key or not EARLY[c.state] then return end
-	if (c.paid or 0) > 0 or c.prepaid or c.voucher or c.cameWith or c.helperOf then return end
+	if (c.paid or 0) > 0 or c.prepaid or c.voucher or c.gifted or c.cameWith or c.helperOf then return end
 	if DR.BlockEntry and DR.BlockEntry(c.key) then return end
 	DR.leftEarly[c.key] = { key = c.key, name = c.name, at = GetTime(), why = why }
 end
@@ -1031,7 +1031,7 @@ local function left(c)
 	else
 		local now = GetTime()
 		-- (AUD-20) this window left the group itself: the rider is still there, not a walk-out
-		if c.state == "arrived" and (c.tries or 0) > 0 and not c.walked and not selfLeft and DR.DecidesNonPayer(c) then
+		if c.state == "arrived" and (c.tries or 0) > 0 and not c.walked and not c.gifted and not selfLeft and DR.DecidesNonPayer(c) then
 			-- with crew windows about, a PAID may still be on its way: decided in a moment; a solo driver waits 2 s for the trade timers
 			DR.owing[c.key] = { c = c, at = now, grace = crewHere() and DR.OWING_GRACE or 2 }
 		elseif (c.state == "summoning" or c.state == "waiting") and (c.tries or 0) > 0 and not c.walked and not selfLeft and DR.DecidesNonPayer(c) and DR.Due(c) > 0 then
@@ -1195,8 +1195,7 @@ function DR.SyncRoster()
 					if c.state == "lead" and c.askedFor then
 						DR.Alert(W.Lf("%s joined, but asked for %s.", W.Short(c.name), c.askedFor), "info")
 					end
-					DR.SetState(c, "joined")
-				end
+					DR.SetState(c, "joined")				end
 			elseif DR.moved[m.key] and DR.moved[m.key].invited and now - (DR.moved[m.key].at or now) < DR.MOVED_TTL then
 				-- the invite for a place we left, accepted late: not a rider (owed the sorry whisper)
 				DR.ignored[m.key] = true
@@ -1492,6 +1491,7 @@ local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride)
 	if flags:find("g", 1, true) then c.greeted = true end
 	if flags:find("t", 1, true) then c.thanked = true end
 	if flags:find("r", 1, true) then c.reminded = true end
+	if flags:find("G", 1, true) then c.gifted = true end -- (#792) a crew window stamped this ride as a gift
 	-- 2.3.0: flag n = a 2.3.0 app rider (the window that took the request knows from R field 6)
 	if flags:find("n", 1, true) and not c.wuberVer then c.wuberVer = "2.3.0" end
 	if flags:find("s", 1, true) then
@@ -1917,7 +1917,7 @@ end
 -- row says "is here (no ride)" as before.
 DR.WALK_HOLD = 4
 function DR.ArrivedAnotherWay(c, now)
-	if c.state ~= "joined" or not c.farSeen or (c.tries or 0) > 0 or c.caster or c.prepaid or c.voucher or c.cameWith then return false end
+	if c.state ~= "joined" or not c.farSeen or (c.tries or 0) > 0 or c.caster or c.prepaid or c.voucher or c.gifted or c.cameWith then return false end
 	if (c.paid or 0) > 0 or c.tradeAt or c.boxed or c.priority then return false end
 	if DR.Role() ~= "driver" or (W.InGroup() and not DR.IsLeader()) then return false end
 	c.hereSince = c.hereSince or now
@@ -1996,4 +1996,3 @@ function DR.QueueTick(now)
 		end
 	end
 end
-
