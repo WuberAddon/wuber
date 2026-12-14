@@ -43,6 +43,7 @@
 --
 -- The group says who joined, who left and who stands here; the other steps come from facts
 -- (DR.Apply) that each crew window tells the others.
+
 local _, W = ...
 local Mod = W.Module("Drive.Queue", { "Drive.Careful", "Drive.AutoReply" })
 W.Drive = W.Drive or {}
