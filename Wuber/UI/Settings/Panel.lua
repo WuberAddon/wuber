@@ -213,6 +213,7 @@ local function build(win)
 
 	-- Riding: Advanced (no heading)
 	local ridingAdv = makePage("riding", true)
+	st.ridingAdv = ridingAdv
 	y = RowsMod.buildRidingAdv(ridingAdv, 6)
 	y = toggleRow(ridingAdv, y, "autoAccept", W.L["Auto-accept my driver's invite"], W.L["Only the driver you booked; nobody else."],
 		W.L["When the driver you booked invites you, Wuber joins their group for you. Invites from anyone else are left alone."],
@@ -221,11 +222,16 @@ local function build(win)
 		W.L["Leaves the driver's group by itself a few seconds after you've paid (never in combat)."],
 		function() return db().autoLeave ~= false end, function(on) set("autoLeave", on) end)
 	local r
-	r, y = row(ridingAdv, RowsMod.thankRows(ridingAdv, y), W.L["My time is worth"], W.L["for time saved"],
-		W.L["Wuber shows how much flying each summon saves. This turns that time into gold, so you can see if a fare is worth it."], "slider")
+	y = RowsMod.thankRows(ridingAdv, y)
+	st.worthY = y -- (OpenSettings("worth"): the "worth it" line's link)
+	r, y = row(ridingAdv, y, W.L["My time is worth"], W.L["for time saved"],
+		W.TIMEGOLD_ON and W.L["What an hour of your time is worth, in gold. Wuber uses it to tell you if a fare is worth it, before you book. It's your number: set it how you like."]
+			or W.L["Wuber shows how much flying each summon saves. This turns that time into gold, so you can see if a fare is worth it."], "slider")
+	st.worthRow = r
 	local worth = T.Slider(r, INNER - 28, {
 		min = 10000, max = 1000000, step = 10000, value = N(db().timeValue) or 100000, format = timeFormat, labelW = 100,
-		onChange = function(v) set("timeValue", v) end,
+		-- (timeValueSet: the player has moved the slider; only the words next to the number change)
+		onChange = function(v) set("timeValueSet", true) set("timeValue", v) end,
 	})
 	worth.holder:SetPoint("TOPLEFT", r.below, "TOPLEFT", 0, 0)
 	T.Tip(worth, W.L["My time is worth"], W.L["Drag to set how much an hour of your time is worth, from 1g to 100g."])
@@ -587,7 +593,7 @@ function UI.LayoutSettings()
 	local top = 0
 	st.frameTop = {}
 	for _, fr in ipairs(st.chain or {}) do
-		local show = (fr.page ~= "driving" or warlock) and (not fr.adv or adv)
+		local show = (fr.page ~= "driving" or warlock) and (not fr.adv or adv or (st.showWorth and fr == st.ridingAdv))
 		if show then
 			local h = N(fr.baseH) or 0
 			fr:SetHeight(h)
@@ -751,11 +757,12 @@ function UI.OpenSettings(where)
 	-- a fresh start: no search, the home (or the section asked for)
 	st.query = ""
 	st.showDriving = (where == "drive" or where == "bell")
+	st.showWorth = where == "worth" -- (its row is on Riding's Advanced page: shown in Simple mode too when asked for)
 	if st.find then st.find.box:SetText("") FindMod.paint("") end
 	st.view = "home"
 	UI.UpdateSettings()
-	-- "drive": the Driving section; "bell": its alert character row; "eats": the Wuber Eats row in Riding; a section key: that section
-	local key = (where == "drive" or where == "bell") and "driving" or (where == "eats" and "riding") or S(where)
+	-- "drive": the Driving section; "bell": its alert character row; "eats": the Wuber Eats row in Riding; "worth": "My time is worth"; a section key: that section
+	local key = (where == "drive" or where == "bell") and "driving" or ((where == "eats" or where == "worth") and "riding") or S(where)
 	local shown = false
 	for _, r in ipairs(Mod.sectionRanges()) do
 		if r.key == key then shown = true end
@@ -766,12 +773,14 @@ function UI.OpenSettings(where)
 	local function rowScroll()
 		if where == "bell" then st.bellUntil = (N(GetTime()) or 0) + 5 end
 		local y = where == "bell" and ((st.frameTop and st.frameTop[st.driveAdv] or st.driveTop or 0) + (st.bellY or 0))
+			or where == "worth" and ((st.frameTop and st.frameTop[st.ridingAdv] or 0) + (st.worthY or 0))
 			or ((st.frameTop and st.frameTop[st.riding] or 0) + (st.eatsY or 0))
 		st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, y - 8)); st.scroll = st.scrollTarget
 		st.content:ClearAllPoints()
 		st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
 	end
-	if shown and (where == "bell" or where == "eats") then rowScroll() end
+	if shown and (where == "bell" or where == "eats" or where == "worth") then rowScroll() end
+	if shown and where == "worth" then FindMod.flash(st.worthRow) end
 	ui.animUntil = (N(GetTime()) or 0) + 0.3
 	if UI.SyncSecure then UI.SyncSecure() end
 	W.Fire("PAGE")
@@ -786,7 +795,7 @@ function UI.OpenSettings(where)
 	coverSoon(ui)
 	-- the page layout (wide window) puts the section back to its top: scroll to the row again
 	UI.Refresh(true)
-	if shown and (where == "bell" or where == "eats") then rowScroll() end
+	if shown and (where == "bell" or where == "eats" or where == "worth") then rowScroll() end
 	return true
 end
 

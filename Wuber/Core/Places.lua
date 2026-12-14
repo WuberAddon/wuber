@@ -4,7 +4,7 @@
 -- API: W.PLACES, W.CleanDest, W.NormPlace, W.ExactPlace, W.FindPlace, W.SearchPlaces, W.PlaceAt,
 --   W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam,
 --   W.CleanService, W.PlaceLabel,
---   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue
+--   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue, W.OwnWay
 -- Internals: call, exact, ZONE_WORDS
 -- Uses: Core.Words (W.Words, the blocked-word lists)
 -- Later: (none)
@@ -28,6 +28,7 @@
 --   W.SPAM_WORDS, W.CleanService(text, fallbackName)  a driver's service name (anti-spam)
 --   W.WorldPos(mapID, x, y) continent and world position of a map point (guarded)
 --   W.TravelSaved(dest)    flying time a summon saves from here; W.TimeValue(seconds)
+--   W.OwnWay(dest)         how this character gets there alone, from the flight paths it really has
 --   W.SUMMON_SECS          seconds a summon takes when the driver is ready (30): the one number the Fly or
 --                          summon card and the bird card take off the flight
 --   W.FlightCost(from, to), W.FlightTime(from, to), W.FlightInfo(dest)  real flight prices and
@@ -677,6 +678,91 @@ function W.TimeValue(seconds)
 	local v = seconds * rate / 3600
 	if v >= 10000 then return math.floor(v / 100 + 0.5) * 100 end
 	return math.floor(v + 0.5)
+end
+
+-- "Time is gold" (2.7.0): how this character gets to `dest` on their own, from the flight paths they really
+-- have (Core.FlightKnown). nil: nothing can be said, show the lines as they were (W.TIMEGOLD_ON or the flight
+-- map off, another continent, in an instance, a place too near, or a number missing). Else one of
+--   { state = "unchecked" }  this continent's flight map was never read
+--   { state = "known", next = nil }  the character has the destination's flight path: flying there is right
+--   { state = "walk", from = place, flight = secs, ride = secs, total = secs, about = bool, next = secs|nil,
+--     nextFrom = place } fly to the nearest path they have, then ride. total is a floor in whole minutes: the
+--     ride is a straight line at the fastest mount speed, a flight that was not timed counts 4/5, and the ride
+--     to the first flight master is left out.
+local OWN_MARGIN = 0.8 -- an estimated flight counts this much in "at least"
+
+local function nearestKnown(nodes, side, cont, x, y)
+	local best, id
+	for k, n in pairs(nodes) do
+		if n[2] == cont and type(n[5]) == "string" and n[5]:find(side, 1, true) and W.FlightKnown.Is(k) then
+			local dx, dy = x - n[3], y - n[4]
+			local d = math.sqrt(dx * dx + dy * dy)
+			if not best or d < best or (d == best and k < id) then best, id = d, k end
+		end
+	end
+	return id, best
+end
+
+-- The destination's own flight points this side can use, else the one nearest to it.
+local function goals(data, side, place, cont, x, y)
+	local function mine(n) return type(n) == "table" and type(n[5]) == "string" and n[5]:find(side, 1, true) ~= nil end
+	local out = {}
+	for _, id in ipairs(data.at[W.NormPlace(place.name)] or {}) do
+		if mine(data.nodes[id]) then out[#out + 1] = id end
+	end
+	if out[1] then return out, true end
+	local best, pick
+	for id, n in pairs(data.nodes) do
+		if mine(n) and n[2] == cont then
+			local dx, dy = x - n[3], y - n[4]
+			local d = dx * dx + dy * dy
+			if not best or d < best or (d == best and id < pick) then best, pick = d, id end
+		end
+	end
+	return { pick }, false
+end
+
+function W.OwnWay(dest)
+	local FK, EX = W.FlightKnown, W.Explore
+	if not (W.TIMEGOLD_ON and W.FLIGHTMAP_ON and FK and EX and W.FLY and W.FLY.TaxiData) then return nil end
+	local place = exact(dest) or W.FindPlace(dest)
+	local side = W.Faction and W.Faction() or nil
+	if not place or (side ~= "H" and side ~= "A") or W.InInstance() then return nil end
+	local mapID, mx, my = W.MyPosition()
+	local rc, rx, ry = W.WorldPos(mapID, mx, my)
+	local dc, dx, dy = W.PlaceWorld(place)
+	if not (rc and dc and rc == dc) then return nil end
+	local direct = math.sqrt((rx - dx) ^ 2 + (ry - dy) ^ 2)
+	if direct < 400 then return nil end
+	local c = FK.Gaps().perContinent[dc]
+	if not c then return nil end
+	if not c.checked then return { state = "unchecked" } end
+	local data = W.FLY.TaxiData()
+	local ids, own = goals(data, side, place, dc, dx, dy)
+	for _, id in ipairs(ids) do
+		if FK.Is(id) then return { state = "known" } end
+	end
+	local to, toDirect = nearestKnown(data.nodes, side, dc, dx, dy)
+	local dep = nearestKnown(data.nodes, side, dc, rx, ry)
+	-- (riding straight from here as short or shorter, or no flight to take: nothing to say about flying)
+	if not to or not dep or dep == to or direct <= toDirect then return nil end
+	local from, start = EX.PlaceOf(to), EX.PlaceOf(dep)
+	if not (from and start) or not W.FlightTime then return nil end
+	local flight, src = W.FlightTime(start, from)
+	flight = num(flight)
+	if not flight then return nil end
+	local ride = toDirect / EX.RIDE_SPEED
+	if ride < 60 then return nil end
+	local about = src ~= "own" and src ~= "shared"
+	local out = {
+		state = "walk", from = from, flight = flight, ride = math.floor(ride / 60) * 60, about = about,
+		total = math.floor(((about and OWN_MARGIN or 1) * flight + ride) / 60) * 60,
+	}
+	if own then
+		local direct2 = num((W.FlightTime(start, place.name)))
+		if direct2 then out.next, out.nextFrom = direct2, start end
+	end
+	return out
 end
 
 -- exports (REFACTOR-MAP section 2)

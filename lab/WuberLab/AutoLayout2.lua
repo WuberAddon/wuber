@@ -3769,6 +3769,35 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/timegold_screens.lua (2.7.0 "time is gold"): the place page and the booking screen with a flight
+--- path the character lacks. W.OwnWay is a shot stub, put back at the next reset; nothing is sent.
+---------------------------------------------------------------------------
+
+do
+	local walk = { state = "walk", from = "Thunder Bluff", flight = 420, ride = 660, total = 1020, about = true,
+		next = 540, nextFrom = "Orgrimmar" }
+	local function add(id, base, title, own, show)
+		screen({ id = id, side = "rider", title = title,
+			need = gate("time is gold (W.OwnWay) and the place page", function(W) return type(W.OwnWay) == "function" and haveTour(base) end),
+			run = function(w)
+				if shotStub(w, "OwnWay", function() return own end) == false then return "no shot stub (L.PhotoKit)" end
+				local r = runOf(base)(w)
+				if r ~= true then return r end
+				if show then
+					w.UI.Show("confirm", show)
+					refreshUI(w)
+				end
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
+				if not (s and s.gold and s.gold:IsShown()) then return "the time is gold card is not shown" end
+				return true
+			end })
+	end
+	add("gold_place", "confirm_place", "Place page: fly to the nearest path you have, then ride", walk)
+	add("gold_unread", "confirm_place", "Place page before the flight map was read", { state = "unchecked" })
+	add("gold_dial", "confirm", "Booking: the dial and verdict for a flight path the character lacks", walk, "mia runner")
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

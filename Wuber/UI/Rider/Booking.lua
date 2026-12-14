@@ -20,6 +20,8 @@
 --     tip; opts.wait = seconds the summon takes when known, e.g. the ride's eta; else a ready driver's
 --     d.avgSummon, their average from D field 21, else W.SUMMON_SECS) or nil when nothing about
 --     flying is known (the dial then stays hidden: H10).
+--   Booking.Gold(info, opts), Booking.GoldCard(parent, w), Booking.OwnLines(info), Booking.RateLine()
+--     -> "time is gold" (2.7.0): the lines under a comparison, their card and the rate link.
 --   Booking.Dial(parent, w, h) -> dial frame; dial:Set(info) (nil hides it), dial:SetSize(w, h)
 --     (88 folded, 96 unfolded: from 96 the bigger arc); dial.verdict / dial.line / dial.flyText / dial.summonText.
 --   Booking.RouteHeader(parent, w) -> header frame (w x 32); header:Set(from, to, via),
@@ -36,6 +38,7 @@ local call = KitMod.call
 local duration = KitMod.duration
 local money = KitMod.money
 local setShown = KitMod.setShown
+local safeScript = KitMod.safeScript
 local T = W.Theme
 local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end -- n wrapped lines, spacing between them
 local Try = T.Try
@@ -75,6 +78,7 @@ end
 -- "Summon wins by 7 min" / "Flying is 27s cheaper, 7 min slower" / "About the same"
 function Mod.Verdict(info, benefit)
 	local saved = N(info.timeSaved) or 0
+	if info.own and info.own.state == "walk" then return W.Lf("Saves at least %s", duration(saved)) end
 	if math.abs(benefit or 0) < 1000 then return W.L["About the same"] end
 	if benefit > 0 then
 		if saved >= 60 then
@@ -181,10 +185,187 @@ function Mod.Via(dest)
 	return "boat"
 end
 
+-- A time that is a floor, in whole minutes (never rounded up).
+local function atLeast(sec) return math.max(0, math.floor((N(sec) or 0) / 60) * 60) end
+local MIN_SAVED = 120 -- under 2 minutes a saving is not mentioned
+
+local function waitText(sec)
+	if sec >= 60 then return duration(sec) end
+	return W.Lf("%d sec", math.floor(sec + 0.5))
+end
+
+-- (2.7.0 time is gold) "On your own: fly to X, about 7 min, then ride at least 11 min." / "By summon: 12g,
+-- usually about 2 min." for a trip whose flight path the character lacks (info.own).
+function Mod.OwnLines(info)
+	local own = info and info.own
+	if not own or own.state ~= "walk" then return nil end
+	local from = W.PlaceLabel(own.from)
+	local mine = own.about and W.Lf("On your own: fly to %s, about %s, then ride at least %s.", from, duration(own.flight), duration(own.ride))
+		or W.Lf("On your own: fly to %s, %s, then ride at least %s.", from, duration(own.flight), duration(own.ride))
+	return mine, W.Lf("By summon: %s, usually about %s.", money(info.fare), waitText(info.wait or info.ready))
+end
+
+local function smallPrint()
+	return W.L['"About" times are worked out from the flight paths, not timed. Rides are a straight line at mount speed: the real road is longer.']
+end
+
+-- "Your time: 10g an hour ..." with the words for a slider the player has not moved yet.
+function Mod.RateLine()
+	local db = type(W.db) == "table" and W.db or {}
+	local rate = N(db.timeValue) or 100000
+	if db.timeValueSet or rate ~= 100000 then return W.Lf("Your time: %s an hour. Change it in Settings.", money(rate)) end
+	return W.Lf('Your time: %s an hour to start with. Set "My time is worth" in Settings.', money(rate))
+end
+
+-- What the "time is gold" card says under a comparison, or nil. info = Mod.DialInfo's numbers;
+-- opts.place: the place page (no dial above, so the card says the saving itself).
+-- Returns { rows = { { text =, style =, drop = n|nil } }, rate = text|nil, tip = text|nil }; a row with a drop
+-- number is left out, highest first, when the screen has no room.
+function Mod.Gold(info, opts)
+	local own = info and info.own
+	if not own or not W.TIMEGOLD_ON then return nil end
+	if own.state == "unchecked" then
+		if not (opts and opts.place) then return nil end
+		return { rows = { { text = W.L["Open a flight map here once and Wuber can compare flying with a summon."], style = "muted" } } }
+	end
+	local saved = atLeast(info.timeSaved)
+	if saved < MIN_SAVED or (info.crossing and own.state == "known") then return nil end
+	local place, walk = opts and opts.place, own.state == "walk"
+	local fare = math.max(0, N(info.fare) or 0)
+	local value = N(call(W.TimeValue, saved)) or 0
+	-- what the summon costs over flying there, when that price is known
+	local extra = fare - (walk and 0 or math.max(0, N(info.flightCost) or 0))
+	local rows = {}
+	local function add(text, style, drop) rows[#rows + 1] = { text = text, style = style, drop = drop } end
+	if walk and place then
+		local mine, theirs = Mod.OwnLines(info)
+		add(mine, "muted", 4)
+		add(theirs, "muted", 3)
+		add(W.Lf("Saves at least %s", duration(saved)), "head")
+	elseif place then
+		add(info.flyAbout and W.Lf("Summon is about %s faster", duration(info.timeSaved)) or W.Lf("Summon is %s faster", duration(info.timeSaved)), "head")
+	end
+	if walk then
+		add(W.Lf("Worth at least %s of your time", money(value)), "muted", 1)
+		if fare > 0 then add(W.Lf("At most %s for each minute saved", money(math.ceil(fare / (saved / 60)))), "muted", 2) end
+	end
+	add(value >= extra and W.L["Worth it at your rate"] or W.L["Costs more than the time it saves, at your rate"], "verdict")
+	if walk and place and own.next then
+		add(W.Lf("Next time, fly here: about %s from %s.", duration(own.next), W.PlaceLabel(own.nextFrom)), "muted", 5)
+	end
+	local tip
+	if walk then
+		local mine, theirs = Mod.OwnLines(info)
+		tip = mine .. " " .. theirs .. " " .. smallPrint()
+	end
+	return { rows = rows, rate = Mod.RateLine(), tip = tip }
+end
+
+-- The card itself. card:Set(model, room) shows what fits in `room` and returns its height, or hides
+-- and returns nil (no model, or not even the short form fits).
+function Mod.GoldCard(parent, width)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(width, 40)
+	f.bg = T.Rounded(f, "card", 14, "BACKGROUND", 0)
+	local inner = width - 24
+	local styles = { head = { "sub", "white", "bold" }, muted = { "caption", "muted", "regular" }, verdict = { "caption", "white", "bold" } }
+	local pool = {}
+	local link = CreateFrame("Button", nil, f)
+	link:RegisterForClicks("LeftButtonUp")
+	link.text = T.Para(link, "caption", "glow", inner, "medium")
+	link.text:SetPoint("TOPLEFT", link, "TOPLEFT", 0, 0)
+	safeScript(link, "OnClick", function() if UI.OpenSettings then UI.OpenSettings("worth") end end)
+	f.link = link
+	f:EnableMouse(true)
+	T.Tip(f, W.L["My time is worth"], function() return f.tip end)
+
+	function f.Set(self, model, room)
+		for _, fs in ipairs(pool) do fs:Hide() end
+		link:Hide()
+		if not model then self:Hide() return nil end
+		local used, rows = {}, {}
+		for i, r in ipairs(model.rows) do
+			local key = i .. r.style
+			local fs = used[key]
+			for _, p in ipairs(pool) do
+				if not fs and p.style == r.style and not p.taken then fs = p end
+			end
+			if not fs then
+				local st = styles[r.style]
+				fs = T.Para(self, st[1], st[2], inner, st[3])
+				fs.style = r.style
+				pool[#pool + 1] = fs
+			end
+			fs.taken = true
+			fs:Show()
+			rows[#rows + 1] = { fs = fs, drop = r.drop, h = math.ceil(N(fs:SetPara(r.text)) or 0) }
+		end
+		for _, p in ipairs(pool) do p.taken = nil end
+		local linkH = 0
+		if model.rate then
+			linkH = math.ceil(N(link.text:SetPara(model.rate)) or 0)
+			link:SetSize(inner, linkH)
+		end
+		local function total()
+			local h = 16
+			for _, r in ipairs(rows) do h = h + r.h + 3 end
+			return h + (model.rate and linkH + 3 or 0) - 3
+		end
+		while N(room) and total() > room do
+			local worst
+			for i, r in ipairs(rows) do
+				if r.drop and (not worst or r.drop > rows[worst].drop) then worst = i end
+			end
+			if not worst then break end
+			rows[worst].fs:Hide()
+			table.remove(rows, worst)
+		end
+		local h = total()
+		if N(room) and h > room then self:Hide() return nil end
+		local y = 8
+		for _, r in ipairs(rows) do
+			r.fs:ClearAllPoints()
+			r.fs:SetPoint("TOPLEFT", self, "TOPLEFT", 12, -y)
+			y = y + r.h + 3
+		end
+		if model.rate then
+			link:ClearAllPoints()
+			link:SetPoint("TOPLEFT", self, "TOPLEFT", 12, -y)
+			link:Show()
+		end
+		self.tip = model.tip or smallPrint()
+		self.model = model
+		self:SetHeight(h)
+		self:Show()
+		return h
+	end
+	f:Hide()
+	return f
+end
+
 -- The numbers for one driver, or nil when nothing about flying is known.
 function Mod.DialInfo(d, total, opts)
 	if type(d) ~= "table" or not S(d.dest) then return nil end
 	opts = opts or {}
+	-- (2.7.0) the destination's flight path is not this character's: fly to the nearest one, then ride
+	local own = type(W.OwnWay) == "function" and call(W.OwnWay, d.dest) or nil
+	local ready = UI.SummonWait(d)
+	local wait, waitKnown = N(opts.wait), false
+	if wait then
+		waitKnown = true
+	elseif N(d.queue) == 0 then
+		wait, waitKnown = ready, true
+	end
+	if type(own) == "table" and own.state == "walk" then
+		local saved = atLeast(own.total - (wait or ready))
+		if saved >= MIN_SAVED then
+			return {
+				dest = d.dest, own = own, flySecs = own.total, flyAbout = false, fare = N(total) or N(d.price) or 0,
+				flyHead = W.L["On your own"], wait = wait, ready = ready, waitKnown = waitKnown, timeSaved = saved,
+			}
+		end
+		own = nil -- (too little to mention: the lines as they were)
+	end
 	local flySecs, how, measured
 	if type(W.TravelSaved) == "function" then flySecs, how, measured = call(W.TravelSaved, d.dest) end
 	flySecs = N(flySecs)
@@ -210,14 +391,8 @@ function Mod.DialInfo(d, total, opts)
 	end
 	if not flySecs and not flyCost then return nil end
 	-- FEAT-01: a ready driver's summon is their own average when they send one (10..900 s), else the default
-	local ready = UI.SummonWait(d)
-	local wait, waitKnown = N(opts.wait), false
-	if wait then
-		waitKnown = true
-	elseif N(d.queue) == 0 then
-		wait, waitKnown = ready, true
-	end
 	local info = {
+		own = own, ready = ready,
 		dest = d.dest, flySecs = flySecs, flyAbout = flyAbout, flightCost = flyCost, fare = N(total) or N(d.price) or 0,
 		crossing = crossing, flyHead = crossing and ((flyCost or 0) > 0 and (crossing == "zeppelin" and W.L["Fly + zeppelin"] or W.L["Fly + boat"]) or (crossing == "zeppelin" and W.L["Zeppelin"] or W.L["Boat"])) or nil,
 		wait = wait, waitKnown = waitKnown,
@@ -335,6 +510,8 @@ function Mod.Dial(parent, w, h)
 	T.Tip(dial, W.L["Fly or summon?"], function()
 		local i = dial.info
 		if not i then return nil end
+		local mine, theirs = Mod.OwnLines(i)
+		if mine then return mine .. " " .. theirs .. " " .. smallPrint() end
 		if i.flyAbout then return W.L["Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it costs more than flying. A flight time with about in front is worked out from the flight paths, not timed."] end
 		return W.L["Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it costs more than flying."]
 	end)
@@ -381,6 +558,7 @@ function Mod.Dial(parent, w, h)
 		-- (design 1 P) in gold, so "23s" beside a time is never read as seconds
 		local function coins(c) return T.Code("gold") .. (c > 0 and money(c) or "0g") .. "|r" end
 		if info.flightCost then fly[#fly + 1] = info.flightCost > 0 and (flyBoth and W.Lf("costing %s", coins(info.flightCost)) or coins(info.flightCost)) or "free" end -- (not a key: no rider word that says "free" is wrapped, tests/r52/h_nofree_rider_test.lua)
+		if info.own and info.own.state == "walk" then fly = { W.Lf("In all: at least %s", duration(info.flySecs)) } end
 		self.flyText:SetText(table.concat(fly, " · "))
 		T.FitOrWrap(self.flyText) -- (r33, HUNT-98) shrink first; a line still too long wraps
 		self.flyHead:SetText(S(info.flyHead) or W.L["Fly"])
