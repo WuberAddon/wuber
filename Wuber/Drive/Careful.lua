@@ -1,6 +1,6 @@
 -- Module: Drive.Careful
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
--- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure,
+-- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsPortal, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure,
 --   DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 -- Internals: IsWhisperIf
 -- Uses: Drive.Places
@@ -379,6 +379,14 @@ local function oopsReason(text, sender)
 	return nil
 end
 
+-- A portal line (Drive.AutoReply's DR.PortalAsk) skips DR.Careful's verdict, so the driver's Oops is asked here:
+-- marked wrong (the player or the words), it is a lead and no portal request.
+function DR.OopsPortal(text, sender, verdict, why, portalPlace)
+	local marked = portalPlace and oopsReason(text, sender)
+	if marked then return "lead", marked, nil end
+	return verdict, why, portalPlace
+end
+
 function DR.CanOops(c)
 	if type(c) ~= "table" then return false end
 	if not c.auto or c.auto == "" then return false end
@@ -407,6 +415,8 @@ function DR.Oops(c)
 		end
 	end
 	if type(DR.CountWrong) == "function" then DR.CountWrong(c) end
+	-- (#862) and no more by itself: held like "don't serve again until" (Drive.Book) until the driver invites them
+	if type(DR.OopsHold) == "function" then DR.OopsHold(c.name or key) end
 	c.oops = true
 	-- (R50-03) the player said this invite was wrong: the row is no automatic invite any more (no Oops again, no
 	-- self-sent lines in Drive.AutoLines); what it was is kept in c.wrongAuto

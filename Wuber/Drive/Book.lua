@@ -3,7 +3,7 @@
 --   "Get Wuber" stamp, the facts the earnings log already has (rides, last ride, last place), and the
 --   book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
 -- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CustomerFacts, DR.Customers, DR.GetAppState,
---   DR.ServeHold, DR.SetServeHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
+--   DR.ServeHold, DR.SetServeHold, DR.OopsHold, DR.LiftOopsHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
 --   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice
 -- Internals: book, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
 --   ask (my open BKQ per crew window), ownList, appHeard (who sent a Wuber addon message this session)
@@ -612,6 +612,7 @@ function DR.ServeHold(name)
 	if not t then return nil end
 	if t <= stamp() then
 		b.hold[k] = nil
+		if type(b.oopsHold) == "table" then b.oopsHold[k] = nil end
 		return nil
 	end
 	return t
@@ -628,8 +629,26 @@ function DR.SetServeHold(name, on)
 		b.hold = {}
 	end
 	b.hold[k] = on == true and (stamp() + BOOK.HOLD_DAYS * 86400) or nil
+	-- a hold the driver set or lifted themselves is theirs, not an Oops's
+	if type(b.oopsHold) == "table" then b.oopsHold[k] = nil end
 	call("Changed")
 	return b.hold[k]
+end
+
+-- "Oops, wrong invite" (Drive.Careful) holds the player the same way; only that hold is marked, so the driver's
+-- invite by hand (Drive.Queue) lifts it and leaves a hold they set themselves.
+function DR.OopsHold(name)
+	local k = keyOf(name)
+	if not k or DR.ServeHold(name) then return end
+	if not DR.SetServeHold(name, true) then return end
+	local b = book(false)
+	if type(b.oopsHold) ~= "table" then b.oopsHold = {} end
+	b.oopsHold[k] = true
+end
+
+function DR.LiftOopsHold(name)
+	local b, k = book(false), keyOf(name)
+	if b and k and type(b.oopsHold) == "table" and b.oopsHold[k] then DR.SetServeHold(name, false) end
 end
 
 ---------------------------------------------------------------------------
