@@ -86,8 +86,9 @@ class Identical(unittest.TestCase):
         self.assertIn("needs: [quick, quick-changed, route, overflow-wait, heavy]", block)
         self.assertIn("python3 tools/ci-overflow/decide.py", block)
         self.assertIn("if: " + E + " !cancelled() }}", block)  # every outcome but a cancel is judged
-        self.assertIn("if: " + E + " !cancelled() && (needs.route.outputs.where != 'garage' || "
-                      "needs.overflow-wait.outputs.result == 'fallback') }}", job_block(CI, "heavy"))
+        self.assertIn("if: " + E + " !cancelled() && needs.quick.outputs.heavy != 'no' && "
+                      "(needs.route.outputs.where != 'garage' || needs.overflow-wait.outputs.result == 'fallback') }}",
+                      job_block(CI, "heavy"))
 
     def test_concurrency_never_cancels_release_runs(self):
         m = re.search(r"^concurrency:\n  group: (.*)\n  cancel-in-progress: (.*)\n", CI, re.M)
@@ -120,6 +121,13 @@ class Decide(unittest.TestCase):
         self.check(False, QUICK="failure")
         self.check(False, QUICK_CHANGED="skipped")
         self.check(True, EVENT="push", QUICK_CHANGED="skipped")
+
+    def test_docs_only(self):
+        self.check(True, HEAVY="skipped", HEAVY_NEEDED="no", WHERE="", WAIT="skipped")
+        self.check(False, HEAVY="skipped", HEAVY_NEEDED="yes", WHERE="", WAIT="skipped")
+        self.check(False, HEAVY="skipped", HEAVY_NEEDED="", WHERE="", WAIT="skipped")  # quick red before its scope step
+        self.check(False, HEAVY="skipped", HEAVY_NEEDED="no", WHERE="", WAIT="skipped", QUICK="failure")
+        self.check(False, HEAVY="skipped", HEAVY_NEEDED="no", WHERE="", WAIT="skipped", EVENT="push", QUICK_CHANGED="skipped")
 
     def test_overflow(self):
         self.check(True, HEAVY="skipped", WHERE="garage", WAIT="success", REMOTE="success")

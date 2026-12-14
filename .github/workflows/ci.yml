@@ -8,9 +8,13 @@
 # Every job starts with the merge-check step (.github/actions/merge-check): it prints the tested commit and warns (never fails) when a pull request's merge commit is stale.
 # Which jobs run for which event (the required check is "all-checks"; do not rename it):
 #   pull_request (also Dependabot)     quick, quick-changed, suite x18, layout x9, layout-extra, layout-languages x5, all-checks   (36 jobs)
+#   pull_request, docs only            quick, quick-changed, all-checks (route, overflow-wait and heavy are skipped)
 #   push to main or claude/look-260,   quick, suite x18, layout x9, layout-extra, layout-languages x5, all-checks (waits for every job)
 #   workflow_dispatch, nightly         (quick-changed is skipped: it only makes sense for a pull request)
-# Every pull request gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
+# tools/ci-scope.py (step "scope" of quick) decides what a pull request needs: docs only = every changed file is under docs/,
+# .agents/ or release/changes/, a *.md outside Wuber/, lab/, tests/, tools/ and .github/, or text under site/. Nothing that
+# is code. Push to main, nightly and runs by hand always run everything.
+# Every pull request that changes code gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
 # so the local gate stays light (tools/pr-checks.sh: check.lua, the changed-file tests, scrub) and these jobs prove the rest.
 #   quick          scrub check + its tests, public-text check of the release files and the PR text, check.lua (which also fails on forbidden calls)   (about 1 minute)
 #   quick-changed  PR scope check (tools/pr-gate-check.py), then tools/quick-check.sh --no-plain for the files the PR changes
@@ -59,9 +63,16 @@ jobs:
   quick:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      heavy: ${{ steps.scope.outputs.heavy }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # tools/ci-scope.py reads the merge commit's change against its first parent
       - uses: ./.github/actions/merge-check
+      - name: Which checks does this change need?
+        id: scope
+        run: python3 tools/ci-scope.py --event "${{ github.event_name }}"
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: Scrub check (no personal data in the tree)
@@ -88,6 +99,8 @@ jobs:
         run: python3 tools/test_pr_gate_check.py
       - name: CI overflow wiring's own tests (tools/ci-overflow)
         run: python3 tools/test_ci_overflow.py
+      - name: CI scope's own tests (tools/ci-scope.py)
+        run: python3 tools/test_ci_scope.py
       - name: Merge drivers' own tests (tools/merge-drivers, tools/premerge.py)
         run: python3 tests/tools/merge_drivers_test.py
   quick-changed:
@@ -119,6 +132,9 @@ jobs:
           WUBER_LOGIN_MEM_WARN: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) && '1' || '' }}
         run: QC_JOBS="$(nproc)" bash tools/quick-check.sh --no-plain --since "origin/${{ github.base_ref }}"
   route:
+    # needs quick's "scope" output: a docs-only pull request has no heavy jobs
+    needs: quick
+    if: needs.quick.outputs.heavy != 'no'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -189,8 +205,8 @@ jobs:
           path: remote-failed/
           if-no-files-found: ignore
   heavy:
-    needs: [route, overflow-wait]
-    if: ${{ !cancelled() && (needs.route.outputs.where != 'garage' || needs.overflow-wait.outputs.result == 'fallback') }}
+    needs: [quick, route, overflow-wait]
+    if: ${{ !cancelled() && needs.quick.outputs.heavy != 'no' && (needs.route.outputs.where != 'garage' || needs.overflow-wait.outputs.result == 'fallback') }}
     uses: ./.github/workflows/checks-heavy.yml
     with:
       repository: ${{ github.repository }}
@@ -220,6 +236,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           QUICK: ${{ needs.quick.result }}
+          HEAVY_NEEDED: ${{ needs.quick.outputs.heavy }}
           QUICK_CHANGED: ${{ needs.quick-changed.result }}
           HEAVY: ${{ needs.heavy.result }}
           WHERE: ${{ needs.route.outputs.where }}

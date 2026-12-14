@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """ci.yml job "all-checks": pass only when every check passed on this commit, here or in the proven overflow run.
 
-Env: EVENT, QUICK, QUICK_CHANGED, HEAVY (needs.<job>.result), WHERE (route's output), WAIT (overflow-wait's result),
+Env: EVENT, QUICK, QUICK_CHANGED, HEAVY (needs.<job>.result), HEAVY_NEEDED (quick's output "heavy": "no" for a docs-only
+pull request, whose "heavy" is skipped), WHERE (route's output), WAIT (overflow-wait's result),
 REMOTE (overflow-wait's output result), REMOTE_URL. A skipped "heavy" counts only when route sent the run to the
 overflow and overflow-wait proved and passed it; anything else that is not "success" fails.
 """
@@ -21,7 +22,9 @@ def problems(env):
     elif qc not in ("success", "skipped"):  # quick-changed only runs for pull requests
         out.append("quick-changed: %s" % qc)
     heavy = env.get("HEAVY")
-    if heavy == "success":
+    if event == "pull_request" and env.get("HEAVY_NEEDED") == "no" and heavy == "skipped":
+        pass  # a docs-only pull request: quick's tools/ci-scope.py said no heavy checks
+    elif heavy == "success":
         pass  # ran here
     elif (heavy == "skipped" and env.get("WHERE") == "garage" and env.get("WAIT") == "success"
           and env.get("REMOTE") == "success"):
@@ -33,6 +36,8 @@ def problems(env):
 
 def main(env=os.environ):
     where = "the overflow run " + env.get("REMOTE_URL", "") if env.get("HEAVY") == "skipped" else "our own runners"
+    if env.get("HEAVY_NEEDED") == "no":
+        where = "no runner (docs only)"
     print("event: %s; quick %s, quick-changed %s; heavy checks on %s" % (
         env.get("EVENT"), env.get("QUICK"), env.get("QUICK_CHANGED"), where))
     bad = problems(env)
