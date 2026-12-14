@@ -147,6 +147,9 @@ local K = {
 	-- The one-slot swap (14 Dec 2026): a rider with room for one Wuber name only
 	SWAP_NOBODY = 60,   -- s listing nobody on WuberNet before her one slot goes back to her faction name ...
 	SWAP_REST = 600,    -- ... where it then stays this long before WuberNet is tried again (no ping-pong)
+	-- 2.6.6 (14 Dec 2026, the never-worse grid's one-slot cells: 20-37 s to the first 2.6.4 driver, 2.6.4 2-4 s)
+	SWAP_NOD = 6,       -- s after her first cold Q on her faction name went (and came back) with no driver listed: the swap
+	                    -- starts then, not only after K.RIDER_OLD_WAIT
 }
 Mod.K = K
 
@@ -214,7 +217,7 @@ local function freshStats()
 	return { joins = 0, leaves = 0, failed = 0, held = 0, moves = 0, nextHeard = 0, retries = 0, bridges = 0, xAgain = 0,
 		leftovers = 0, asides = 0, lockWaits = 0, coldAsks = 0, coldAnswers = 0, coldSkipped = 0, coldTaken = 0, steps = 0,
 		oldD = 0, oldX = 0, oldAnswers = 0, oldSkips = 0, riderBridges = 0, riderOldQ = 0, oldLooks = 0, coldWhispers = 0,
-		oneSlotSwaps = 0, swapBacks = 0, signs = {} }
+		oneSlotSwaps = 0, swapBacks = 0, driverLooks = 0, signs = {} }
 end
 
 local S = {
@@ -242,7 +245,7 @@ local S = {
 	x = nil,           -- { at, again }: her last channel X, for B3's second X
 	lastChan = nil,    -- the channel of the message Net.Inbox is reading now
 	places = {},       -- [faction .. lower name] = place (cache)
-	cold = nil,        -- a rider's cold request: { id, tries, sentAt, name, senders = { [driver key] = true } }
+	cold = nil,        -- a rider's cold request: { id, tries, sentAt, firstAt, name, senders = { [driver key] = true } }
 	coldSending = false, -- true while her cold Q is handed to W.SendChannel (Mod.maySend lets it through)
 	coldSeen = {},     -- [rider key .. "|" .. id] = now(): cold Qs a driver has looked at
 	coldRider = {},    -- [rider key] = now(): a driver's last cold answer to that rider
@@ -274,6 +277,9 @@ local S = {
 	swapAt = nil,      -- now() her one slot went to WuberNet (nil: her faction name holds it)
 	swapListAt = nil,  -- now() she last listed a driver while swapped
 	swapRest = -1e9,   -- no swap before then (K.SWAP_REST after a swap ended)
+	-- the driver's look (2.6.6)
+	dLookFrom = nil,   -- now() her look at WuberNet began (driverLook)
+	dLooked = false,   -- that look was decided (once a session)
 	stats = freshStats(),
 }
 
@@ -797,13 +803,48 @@ function Mod.noteVersion(key, kind, f)
 	if type(ws) == "table" then ws.oldHeardAt = clock() end
 end
 
+-- Whether her saved world asks for a look at WuberNet: a 2.6.4 client heard on it in K.OLD_DAYS, or nobody ever looked.
+local function oldLookDue(ws)
+	if type(ws) ~= "table" then return false end
+	local heard = tonumber(ws.oldHeardAt)
+	return ws.oldLookAt == nil or (heard ~= nil and clock() - heard <= K.OLD_DAYS)
+end
+
+-- Whether a 2.6.4 client was heard in the last K.OLD_KEEP s (or her X on WuberNet went K.OLD_X_KEEP s ago or less).
+local function oldFresh(t)
+	return (S.oldAt ~= nil and t - S.oldAt <= K.OLD_KEEP) or t - S.oldXAt < K.OLD_X_KEEP
+end
+
+-- 2.6.6 (14 Dec 2026, the never-worse grid: a one-slot rider among mixed drivers listed only the 2.6.5 half for minutes,
+-- because no 2.6.5 driver had heard a 2.6.4 client yet, so none held WuberNet and no table named the 2.6.4 half). The
+-- driver's look: once a session, at the start of her first shift, while her saved world says a 2.6.4 client was heard
+-- in K.OLD_DAYS or nobody looked, she holds WuberNet in NEXT's slot for K.OLD_LOOK s and LISTENS only (no D, no Q: no
+-- send of hers goes there for it). A 2.6.4 driver's D (every 60 s) or rider's Q heard there starts the bridge itself.
+-- The look counts as her world's look (oldLookAt). Returns whether the look holds WuberNet now.
+local function driverLook(t)
+	if S.dLookFrom then
+		local inAt = S.inSince[oldName():lower()]
+		local from = (inAt and inAt >= S.dLookFrom) and inAt or S.dLookFrom
+		return t - from < K.OLD_LOOK and t - S.dLookFrom < K.OLD_LOOK * 2 -- (a join that never takes ends it too)
+	end
+	if S.dLooked or not driving() then return false end
+	S.dLooked = true
+	local ws = worldState()
+	if not oldLookDue(ws) then return false end
+	S.dLookFrom = t
+	ws.oldLookAt = clock()
+	S.stats.driverLooks = S.stats.driverLooks + 1
+	say("old_look", "driver")
+	return true
+end
+
 -- Whether this client holds WuberNet now as the bridge, in NEXT's slot: a driver (open, or in her K.AFTER s) who heard a
--- 2.6.4 client in the last K.OLD_KEEP s (or whose X there went K.OLD_X_KEEP s ago or less), channels not off, and
--- WuberNet usable for her (Net.Channels: not skipped, not dead).
+-- 2.6.4 client in the last K.OLD_KEEP s (or whose X there went K.OLD_X_KEEP s ago or less), or whose look holds it
+-- (driverLook), channels not off, and WuberNet usable for her (Net.Channels: not skipped, not dead).
 function Mod.bridgeOn()
 	if not Mod.on() or Mod.role() ~= "driver" then return false end
 	local t = now()
-	if not ((S.oldAt and t - S.oldAt <= K.OLD_KEEP) or t - S.oldXAt < K.OLD_X_KEEP) then return false end
+	if not oldFresh(t) and not driverLook(t) then return false end
 	local C = chan()
 	if C.off and C.off() then return false end
 	return not C.usable or C.usable(oldName()) == true
@@ -876,6 +917,7 @@ end
 -- on a change (NETK.BEACON_GAP apart); after her close her X (once).
 local function bridgeTick()
 	if not Mod.bridgeOn() or not indexOf(oldName()) then return end
+	if not oldFresh(now()) and not S.oldOnline then return end -- (her look listens only: nothing of hers goes there)
 	if not driving() then
 		if S.oldOnline then Mod.bridgeX() end
 		return
@@ -905,7 +947,8 @@ local function leave(name, after)
 	local function go()
 		if type(W.InCombat) == "function" and W.InCombat() then
 			waited = true
-			W.After(5, go)
+			-- (2.6.6: the moment the fight ends, not up to 5 s later; a one-slot rider's swap waits on this leave)
+			if type(W.AfterCombat) == "function" then W.AfterCombat(go) else W.After(5, go) end
 			return
 		end
 		-- (a leave that waited out a fight looks again: a name the plan did not hold then and holds now stays)
@@ -1244,6 +1287,7 @@ function Mod.coldAsk()
 	if not (ok and sent) then return false end -- (not sent: no wait starts)
 	c = c or { id = id, tries = 0, senders = {} }
 	c.tries, c.sentAt, c.name = c.tries + 1, t, lower(W.CHANNEL)
+	c.firstAt = c.firstAt or t
 	S.cold = c
 	S.stats.coldAsks = S.stats.coldAsks + 1
 	say("cold_ask", c.tries .. " " .. tostring(c.name))
@@ -1390,10 +1434,7 @@ end
 -- Her one look a session: while her saved world says a 2.6.4 client was heard in the last K.OLD_DAYS, or she never looked.
 local function lookDue()
 	if S.looked then return false end
-	local ws = worldState()
-	if type(ws) ~= "table" then return false end
-	local heard = tonumber(ws.oldHeardAt)
-	return ws.oldLookAt == nil or (heard ~= nil and clock() - heard <= K.OLD_DAYS)
+	return oldLookDue(worldState())
 end
 
 -- Why a rider wants WuberNet now: "old" (a 2.6.4 client heard in K.OLD_KEEP s), "nobody" (she lists no driver
@@ -1453,7 +1494,8 @@ function Mod.riderOldTick()
 	if not swapped and not Mod.riderBridgeOn() then return end
 	local name = oldName()
 	local l = name:lower()
-	if not indexOf(name) or S.pending[l] or S.leaving[l] then return end
+	-- (2.6.6: her Q goes as soon as the game lists her in WuberNet, not K.JOIN_LOOK s later when the join is judged)
+	if not indexOf(name) or S.leaving[l] then return end
 	-- (swapped, WuberNet is her only name: W.OnNetwork, which asks for her faction name, is not asked)
 	if not (swapped or (W.OnNetwork and W.OnNetwork())) or silenced() or type(W.SendChannelOn) ~= "function" then return end
 	local t = now()
@@ -1508,13 +1550,26 @@ function Mod.oneSlotSwap()
 		if listsAnyone() then S.swapListAt = t end
 		local base = math.max(S.swapListAt or -1e9, S.inSince[oldName():lower()] or S.swapAt)
 		if t - base >= K.SWAP_NOBODY then return swapEnd("nobody", true) end
+		-- (2.6.6: a swap that began on an unanswered cold ask, K.SWAP_NOD) she lists a driver, while no 2.6.4 client was
+		-- heard since the swap, K.OLD_ECHO s after WuberNet was joined: 2.6.5 drivers answered late, by whisper; her
+		-- faction name is where they speak
+		local inOld = S.inSince[oldName():lower()]
+		if listsAnyone() and (S.oldAt or -1e9) < S.swapAt and inOld and t - inOld >= K.OLD_ECHO then
+			return swapEnd("new", true)
+		end
 		if t - math.max(S.oldAt or -1e9, S.swapAt) > K.OLD_KEEP + K.AFTER then return swapEnd("old_gone", true) end
 		return true
 	end
 	if t < S.swapRest then return false end
 	local here = lower(W.CHANNEL)
 	local since = here and S.inSince[here]
-	if not since or isOld(here) or not indexOf(W.CHANNEL) or listsAnyone() or t - since < K.RIDER_OLD_WAIT then return false end
+	if not since or isOld(here) or not indexOf(W.CHANNEL) or listsAnyone() then return false end
+	-- (2.6.6) K.RIDER_OLD_WAIT s on her faction name, or sooner: her first cold Q there went K.SWAP_NOD s ago, came back,
+	-- and no driver answered it (2.6.5 drivers answer a cold Q by whisper within K.COLD_WAIT_MAX s)
+	local c = S.cold
+	local nod = c ~= nil and c.name == here and c.firstAt ~= nil and c.firstAt >= since and (S.echoAt or -1e9) >= c.firstAt
+		and t - c.firstAt >= K.SWAP_NOD
+	if t - since < K.RIDER_OLD_WAIT and not nod then return false end
 	local ws = worldState()
 	local heard = tonumber(ws.oldHeardAt)
 	if not (ws.oldLookAt == nil or (heard ~= nil and clock() - heard <= K.OLD_DAYS)) then return false end
@@ -1659,6 +1714,7 @@ function Mod.reset()
 	S.liveKick, S.liveKickAt, S.driveWas, S.coldPublicAt = nil, nil, false, nil
 	S.rbUntil, S.rbOn, S.lookFrom, S.looked, S.rOldQIn, S.rOldQAt, S.rbJoinLook = -1e9, false, nil, false, nil, -1e9, nil
 	S.swapAt, S.swapListAt, S.swapRest = nil, nil, -1e9
+	S.dLookFrom, S.dLooked = nil, false
 	S.stats = freshStats()
 end
 
@@ -1694,7 +1750,12 @@ function Mod.quick()
 	-- (the rider's bridge: WuberNet joined at once when it is wanted, and her one Q there as soon as she is in)
 	if not driving() then
 		local want = Mod.riderBridgeOn() or Mod.oneSlotSwap()
-		if want and not indexOf(oldName()) and not S.rbJoinLook then S.rbJoinLook = true; Mod.tick()
+		if want and not indexOf(oldName()) then
+			-- (2.6.6: the swap's leave of her faction name has gone: WuberNet is joined now, not at the next K.TICK)
+			local here = lower(W.CHANNEL)
+			local gone = S.swapAt ~= nil and not (here and not isOld(here) and (S.leaving[here] or (Mod.listed())[here]))
+			local stage = gone and 2 or 1
+			if (S.rbJoinLook or 0) < stage then S.rbJoinLook = stage; Mod.tick() end
 		elseif not want then S.rbJoinLook = nil end
 		Mod.riderOldTick()
 	end
