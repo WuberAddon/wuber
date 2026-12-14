@@ -410,6 +410,7 @@ function W.CancelMacro()
 	return "/w " .. to .. " " .. text
 end
 
+local STAGE_ORDER = { invited = 1, summoning = 2, portal = 3, arrived = 4, paid = 5, done = 6 }
 local STAGE_STATE = { invited = "invited", summoning = "summoning", portal = "portal", arrived = "arrived", paid = "done", done = "done" }
 
 local function rideFrom(key, id)
@@ -492,6 +493,7 @@ local function heardAccept(addr, key, f)
 		if type(r.raincheck) == "table" then r.raincheck.taken = r.voucherTaken == true end -- (UI.RaincheckCover)
 		r.price = r.voucherTaken and math.max(0, fare - (r.voucherCover or 0)) or fare
 		W.Fire("RAINCHECK", r.voucherTaken and "taken" or "refused", r.voucher)
+	elseif price == 0 then r.price = 0 -- a ride the driver covers (a coupon): nothing to pay
 	elseif price then r.price = clamp(price, W.MIN_PRICE, math.max(W.MIN_PRICE, localInt(r.price) or W.MIN_PRICE)) end
 	r.eta = netInt(f[3], 0, 3600, 0)
 	r.etaAt = now() + r.eta
@@ -523,8 +525,12 @@ local function heardStage(key, f)
 	local r = rideFrom(key, rideId(f[1]))
 	local stage = f[2] and (STAGE_ALIAS[f[2]] or f[2])
 	if not r or not (stage and STAGES[stage]) then return end
-	r.stage = stage
 	r.heardAt = now()
+	-- a step that arrives after a later one (whispers can cross): it does not move the label, the payee or the crew back
+	local order = STAGE_ORDER[stage]
+	if r.stageSeen and order < r.stageSeen then return end
+	r.stageSeen = order
+	r.stage = stage
 	-- 2.1: whom to pay (the summoner who casts), shown as "Pay Bea"
 	local payee = f[3] and W.CleanName(f[3])
 	if payee and payee ~= "" and W.Key(payee) then r.payee, r.payto = payee, W.Short(payee) end
@@ -1276,15 +1282,16 @@ do
 		bookingAdvanceOrEnd(r, "timeout", nil)
 	end
 
-	-- (2.6.5 review item 1) whether the driver still offers this booking as heard now: open, for the booked place, at or
-	-- under the rider's cap (the plan was made up to a minute ago; a later driver may have moved or raised the price since)
+	-- (2.6.5 review item 1) whether the driver still offers this booking as heard now: open or busy (a busy driver queues
+	-- new riders; a paused one is skipped), for the booked place, at or under the rider's cap (the plan was made up to a
+	-- minute ago; a later driver may have moved or raised the price since)
 	-- (the one reader of the driver table here: Net.DriverList's open list, which already leaves out a told row)
-	local function openFor(place, cap)
-		return W.DriverList and W.DriverList.OpenFor and W.DriverList.OpenFor(place, cap) or {}
+	local function openFor(place, cap, busyToo)
+		return W.DriverList and W.DriverList.OpenFor and W.DriverList.OpenFor(place, cap, busyToo) or {}
 	end
 
 	local function stillOffered(key)
-		for _, d in ipairs(openFor(booking.place, booking.maxCopper)) do
+		for _, d in ipairs(openFor(booking.place, booking.maxCopper, true)) do
 			if d.key == key then return true end
 		end
 		return false

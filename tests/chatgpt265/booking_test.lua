@@ -54,6 +54,18 @@ test("chatgpt 265 item 1: a fallback booking capped at 1g never asks a driver wh
 	T.clean(w)
 end)
 
+test("2.6.5 sweep M7: a booking for Ratchet still asks the other driver who only turned busy with a rider of her own", function()
+	local w = fallbackCase(function(d) d.state = "busy" end)
+	eq(rTo(w, T.TESTCHAR, BEA), 1, "the busy driver is still the fallback: she takes new riders into her line")
+	T.clean(w)
+end)
+
+test("2.6.5 sweep M7: a booking for Ratchet does not ask the other driver who paused in the meantime", function()
+	local w = fallbackCase(function(d) d.state = "paused" end)
+	eq(rTo(w, T.TESTCHAR, BEA), 0, "no request went to the paused driver")
+	T.clean(w)
+end)
+
 -- Anita drives one rider at a time; Bob waits in her queue (tests/dec/dec_a_queue_wait_test.lua's set-up).
 local function queued()
 	local w = T.newWorld()

@@ -523,9 +523,9 @@ local function placeRead(seg)
 	return type(e) == "table" and e.name or false
 end
 
-function Mod.buildZ(what, rows, unknown, place)
+function Mod.buildZ(what, rows, unknown, place, tag)
 	if not (what == "f" or what == "c" or what == "s") then return nil end
-	local hears, f4 = placeFlag(), what == "s" and codesText(unknown) or ""
+	local hears, f4 = placeFlag(), what == "s" and codesText(unknown) or (what == "f" and type(tag) == "string" and tag:match("^%w%w%w%w$") and "@" .. tag) or "" -- (tag: a cold answer's id)
 	local base = #("Z~" .. tostring(W.PROTO)) + 1 + #hears + 1 + #what + 1 + #f4
 	local list, index, f3len, rowsLen = {}, {}, 0, 0
 	local encoded, took, used, prev = {}, 0, 0, nil
@@ -574,7 +574,7 @@ function Mod.parseZ(fields)
 	end
 	local hears, chanPlace = readHeader(fields[1])
 	local m = { hears = hears, chanPlace = chanPlace, what = what, place = places[1], places = places, rows = {}, bad = 0,
-		unknown = what == "s" and parseCodes(fields[4]) or {} }
+		unknown = what == "s" and parseCodes(fields[4]) or {}, cold = what == "f" and type(fields[4]) == "string" and fields[4]:match("^@(%w%w%w%w)$") or nil }
 	local seen, prev = {}, nil
 	for i = 5, #fields do
 		local row, _, after = Mod.unpackRow(fields[i], prev)
@@ -1482,7 +1482,7 @@ function Mod.turnTable(key, fields, b, t)
 	local packed = q.packed == true and K.PACKED_ON == true
 	local out = {}
 	for _ = 1, packed and 1 or 2 do
-		local fields2, _, used = (packed and Mod.buildZ or Mod.buildM)("f", rows, nil, q.place)
+		local fields2, _, used = (packed and Mod.buildZ or Mod.buildM)("f", rows, nil, q.place, packed and fields.cold or nil) -- (a cold answer's id)
 		if not fields2 then break end
 		out[#out + 1] = { packed and "Z" or "M", unpack(fields2, 1, table.maxn(fields2)) }
 		for _ = 1, used do table.remove(rows, 1) end
@@ -1731,9 +1731,10 @@ function Mod.heardZ(addr, name, key, fields, chan)
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		m.form = "Z"
-		noteNamed(key, m.chanPlace)
 		local rr = W.Mod("Net.RingRider")
-		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
+		-- (her header's place is a voice only once the table is taken as an answer: a late or unasked one names nothing)
+		if rr and type(rr.heardM) == "function" then
+			if rr.heardM(addr, name, key, m) == true then noteNamed(key, m.chanPlace) end
 		else S.stats.ignored = S.stats.ignored + 1 end
 	end)
 	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
@@ -1764,8 +1765,8 @@ function Mod.heardI(addr, name, key, fields, chan)
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		m.form = "I"
-		noteNamed(key, m.chanPlace)
-		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
+		if rr and type(rr.heardM) == "function" then
+			if rr.heardM(addr, name, key, m) == true then noteNamed(key, m.chanPlace) end
 		else S.stats.ignored = S.stats.ignored + 1 end
 		if rr and type(rr.syncNext) == "function" then rr.syncNext(key) end
 	end)

@@ -225,7 +225,12 @@ test("usual_hours: ordering in WhisperRound and KnownDrivers (fav > usual > rece
 	w:inject(chanName, dLine("open"), "CHANNEL")
 	w:advance(10)
 
+	-- (2.6.5: the round asks saved drivers in a random order, so that no saved driver is always asked first. Every driver
+	-- draws the same number here: the order left is the known drivers' own, usual-now first, on every machine.)
+	local realRandom = math.random
+	math.random = function() return 0.5 end
 	local sentN = W.WhisperRound("full", true)
+	math.random = realRandom
 	ok(sentN >= 3, "whisper round queued at least 3")
 	w:advance(10) -- let staggered sends fire
 

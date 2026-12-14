@@ -87,6 +87,26 @@ local K = {
 	LOG_MAX = 500,      -- lines of the test addon's channel log
 	SIDE_MAX = 4,       -- H (Clickers wanted) and W (a bounty) on the channel: at most this many ...
 	SIDE_WINDOW = 60,   -- ... in this many seconds
+	-- The cold ask (13 Dec 2026, the never-worse grid: a cold rider's first driver took 20-40 s on a live WuberNet, 2.6.4
+	-- 2-9 s): a rider who lists nobody sends ONE channel Q carrying a request id; a few open drivers, chosen by a hash of
+	-- the rider's and their own names, answer it by whisper with their D and a table tagged with that id.
+	COLD_TRIES = 2,     -- channel Qs of one cold request at most ...
+	COLD_GAP = 6,       -- ... this many seconds apart, while nothing came
+	COLD_COOL = 120,    -- s after the last try before a rider who still lists nobody asks again
+	COLD_KEEP = 15,     -- s after a try in which a table tagged with its id is taken
+	COLD_SENDERS = 3,   -- drivers whose tagged tables one request takes
+	COLD_KNOWN = 300,   -- s a driver heard open on a name counts for the ranking
+	COLD_TOP = 2,       -- drivers who answer a cold Q (the first by the hash) ...
+	COLD_TOP_FEW = 3,   -- ... this many when the answering driver knows fewer than COLD_FEW others on that name
+	COLD_FEW = 4,
+	COLD_WAIT_MIN = 1,  -- s: a driver who knows nobody else there answers after a wait of this ...
+	COLD_WAIT_MAX = 4,  -- ... up to this, and only when no other driver's D was heard there meanwhile
+	COLD_BUDGET = 6,    -- cold answers a driver gives in COLD_WINDOW s at most (then the Q is skipped)
+	COLD_WINDOW = 60,
+	COLD_RIDER_GAP = 30, -- s: one rider gets one cold answer from this driver at most (another id is the same rider)
+	COLD_ECHO = 5,      -- s her cold Q has to come back in, on a name where nothing at all was heard ...
+	STEP_SKIP = 600,    -- ... else (and after a join that did not take), with no voice, she sets that name aside this long
+	STEP_MAX = 3,       -- names set aside so in STEP_SKIP s at most (never a walk through every name)
 }
 Mod.K = K
 
@@ -133,7 +153,8 @@ local say = W.ChannelLog
 
 local function freshStats()
 	return { joins = 0, leaves = 0, failed = 0, held = 0, moves = 0, nextHeard = 0, retries = 0, bridges = 0, xAgain = 0,
-		leftovers = 0, asides = 0, lockWaits = 0, signs = {} }
+		leftovers = 0, asides = 0, lockWaits = 0, coldAsks = 0, coldAnswers = 0, coldSkipped = 0, coldTaken = 0, steps = 0,
+		signs = {} }
 end
 
 local S = {
@@ -161,6 +182,15 @@ local S = {
 	lastChan = nil,    -- the channel of the message Net.Inbox is reading now
 	places = {},       -- [faction .. lower name] = place (cache)
 	sideAt = {},       -- now() of each H or W let on the channel in the last K.SIDE_WINDOW s (Mod.maySend)
+	cold = nil,        -- a rider's cold request: { id, tries, sentAt, name, senders = { [driver key] = true } }
+	coldSending = false, -- true while her cold Q is handed to W.SendChannel (Mod.maySend lets it through)
+	coldSeen = {},     -- [rider key .. "|" .. id] = now(): cold Qs a driver has looked at
+	coldRider = {},    -- [rider key] = now(): a driver's last cold answer to that rider
+	coldAnswers = {},  -- times of a driver's cold answers (her budget)
+	openOn = {},       -- [lower name] = { [driver key] = now() }: drivers heard OPEN on that name (their D)
+	otherDAt = {},     -- [lower name] = now(): the last D heard there
+	skip = {},         -- [lower name] = until: a rider with no voice set that name aside (dead, refused, no echo)
+	uiWas = false,     -- her window was open at the last quick look
 	stats = freshStats(),
 }
 
@@ -350,6 +380,34 @@ local function asideLapse()
 end
 Mod.silentName = silentName -- (tests)
 
+-- (A, the never-worse grid) A rider with no voice whose name gave her nothing (a join that did not take, a password, her
+-- cold Q not back on a name where nothing at all was heard) sets that name aside for K.STEP_SKIP s, so her walk goes on
+-- to the next name of her faction, where the drivers walk too. Voices decide alone when there are any; at most K.STEP_MAX
+-- names set aside at once (nothing is hammered: one join each, K.JOIN_GAP apart). Returns whether it was set aside.
+local function stepAside(l, why)
+	if not l or Mod.tester() or S.placeFrom ~= "fallback" then return false end -- (only the place nothing named)
+	local _, total = Mod.named()
+	if total > 0 then return false end
+	local t, n = now(), 0
+	for k, u in pairs(S.skip) do
+		if t >= u then S.skip[k] = nil else n = n + 1 end
+	end
+	if S.skip[l] or n >= K.STEP_MAX then return false end
+	S.skip[l] = t + K.STEP_SKIP
+	S.stats.steps = S.stats.steps + 1
+	say("step", l .. " " .. tostring(why))
+	return true
+end
+Mod.stepAside = stepAside -- (tests)
+
+-- Whether a rider set place i aside (stepAside).
+local function setAside(i)
+	local C = chan()
+	local n = i and C.Name and C.Name(i)
+	local u = n and S.skip[n:lower()]
+	return u ~= nil and now() < u
+end
+
 -- A rider's places (B13 v4): the most named (a tie: the freshest voice's place); the next one too as the bridge (K.VOICES_MIN voices and
 -- K.BRIDGE_SHARE of all, K.BRIDGE_MAX s at most, once per pair of places in K.BRIDGE_FORGET s). No voice: her saved name, else the Helper's.
 local function riderPlaces()
@@ -366,17 +424,18 @@ local function riderPlaces()
 				S.stats.bridges = S.stats.bridges + 1
 				say("bridge", pair)
 			end
-			if t - at <= K.BRIDGE_MAX then return best, best + 1 end
+			if t - at <= K.BRIDGE_MAX then S.placeFrom = "voices" return best, best + 1 end
 		end
+		S.placeFrom = "voices"
 		return best, nil
 	end
 	local saved = Mod.placeOf(worldState().heardLive)
-	if saved then return saved, nil end
+	if saved and not setAside(saved) then S.placeFrom = "saved" return saved, nil end
 	if type(W.HelperChannelHint) == "function" then -- (the Helper's live name: a stand-in, never a voice)
 		local C = chan()
 		local ok, name = pcall(W.HelperChannelHint, C.world and C.world() or nil)
 		local i = ok and Mod.placeOf(name) or nil
-		if i then return i, nil end
+		if i and not setAside(i) then S.placeFrom = "helper" return i, nil end
 	end
 	-- (nothing names a place: WuberNet, place 1, at once, as 2.6.4 joined it; or the first name after it Net.Channels holds
 	-- usable. Her voices move her on from there: a new rider with no Helper is never left out of every channel)
@@ -384,7 +443,7 @@ local function riderPlaces()
 	for i = 1, K.PLACE_MAX do
 		local n = C.Name and C.Name(i)
 		if not n then break end
-		if not C.usable or C.usable(n) then return i, nil end
+		if (not C.usable or C.usable(n)) and not setAside(i) then S.placeFrom = "fallback" return i, nil end
 	end
 	return nil
 end
@@ -458,6 +517,10 @@ function Mod.plan()
 	local _, total, ours = Mod.listed()
 	local spare = (C.limit and C.limit()) or (C.CHK and C.CHK.LIMIT_SPARE) or 18 -- (N - 2 once the game's limit line was seen)
 	local room = spare - (total - ours)
+	-- (B, the never-worse grid: with one or two slots free a new rider never joined, 2.6.4 joined at 2 s) a rider's one name,
+	-- LIVE, may take any free slot of the game's limit (spare + 2), as 2.6.4's did; the two spare slots stay for her bridge
+	-- and for a driver's NEXT and tests
+	if role ~= "driver" and room < 1 and spare + 2 - (total - ours) >= 1 then room = 1 end
 	while #out > math.max(0, room) do table.remove(out) end
 	return out, room
 end
@@ -511,6 +574,7 @@ local function riderFailed(l)
 	S.retry[l] = r
 	S.stats.retries = S.stats.retries + 1
 	say("rider_retry", l .. " " .. (r.nextAt - now()))
+	stepAside(l, lockWait and "lock" or "nojoin")
 end
 
 -- Net.Channels.sign, first: false = no sign (riders never test: B13; her failed join waits, riderFailed). Counts the
@@ -679,6 +743,11 @@ function Mod.tick()
 		if S.lastLive then
 			S.stats.moves = S.stats.moves + 1
 			say("move", S.lastLive .. " -> " .. tostring(live))
+			-- (a rider's failed joins were the old name's: her new name is not held to Net.Base's once a minute after two)
+			if not Mod.tester() and BaseMod.resetJoinTry then
+				W.net.joinFails = 0
+				BaseMod.resetJoinTry()
+			end
 		end
 		S.lastLive, S.liveSince = live, now()
 	end
@@ -778,6 +847,11 @@ function Mod.heard(kind, key, f, chanName, localID)
 	local live = lower(W.CHANNEL)
 	local scale = W.Mod("Net.ChannelScale")
 	if scale.noteHeard then scale.noteHeard(l == live, kind, key) end
+	if (kind == "D" or kind == "X") and key then -- (the cold ask: who is open there)
+		S.openOn[l] = S.openOn[l] or {}
+		S.openOn[l][key] = (kind == "D" and type(f) == "table" and f[7] == "open") and now() or nil
+		if kind == "D" then S.otherDAt[l] = now() end
+	end
 	if kind == "D" and key then
 		Mod.noteNamed(key, Mod.placeOf(l)) -- (a D heard on a channel names that channel)
 		if l ~= live then S.stats.nextHeard = S.stats.nextHeard + 1 end
@@ -805,7 +879,191 @@ end
 
 -- Net.Base, after every channel send the game took.
 function Mod.sent()
-	S.sentAt = now()
+	S.sentAt, S.takenAt = now(), now()
+end
+
+---------------------------------------------------------------------------
+-- The cold ask (the never-worse grid, 13 Dec 2026; the maintainer's bar: a cold rider on a working channel lists her
+-- first open driver within about 10 s)
+---------------------------------------------------------------------------
+-- A rider who lists no driver sends ONE channel Q when she is in her name (Net.Beacons onJoined, and the look), with a
+-- request id as field 8 (fields 4 to 6 stay empty: 2.6.4 reads them; 2.6.4 drivers answer it with a public D, as always).
+-- No answer: once more K.COLD_GAP s later, then nothing for K.COLD_COOL s. A try counts only when W.SendChannel took it.
+-- A 2.6.5 open driver who hears it answers only when she is among the first K.COLD_TOP (K.COLD_TOP_FEW when she knows
+-- fewer than K.COLD_FEW others there) of the drivers she heard open on that name in K.COLD_KNOWN s plus herself, ranked by
+-- a hash of the rider's key and theirs: the same few for every listener, never a lottery. One who knows nobody there waits
+-- K.COLD_WAIT_MIN..MAX s and answers only when no other D was heard there meanwhile. The answer is a table question's
+-- (Net.Beacons turnAnswer: her D, then her table with the id in its fourth field), at most K.COLD_BUDGET in
+-- K.COLD_WINDOW s and one per rider in K.COLD_RIDER_GAP s. The rider takes tagged tables from K.COLD_SENDERS drivers within
+-- K.COLD_KEEP s of a try (the turn code, under the rules of a turn's answer); the D makes the first listing.
+
+local COLD_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+local function coldId()
+	local out = {}
+	for i = 1, 4 do
+		local k = math.random(1, #COLD_DIGITS)
+		out[i] = COLD_DIGITS:sub(k, k)
+	end
+	return table.concat(out)
+end
+
+-- A string's hash (djb2, whole numbers below 2^32: the same on every client).
+local function coldHash(s)
+	local h = 5381
+	for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
+	return h
+end
+Mod.coldHash = coldHash -- (tests)
+
+local function listsAnyone()
+	return type(W.drivers) == "table" and next(W.drivers) ~= nil
+end
+
+-- Her cold Q's echo did not come back and nothing at all was heard on that name: with no voice, the name is set aside.
+local function coldEcho(c)
+	if S.cold ~= c or not c.name or listsAnyone() then return end
+	if (S.echoAt or -1e9) >= c.sentAt or (S.takenAt or -1e9) < c.sentAt then return end
+	local heard = S.msgAt[c.name]
+	if heard and heard >= (S.inSince[c.name] or c.sentAt) then return end
+	if stepAside(c.name, "silent") then
+		W.After(1, function()
+			if BaseMod.resetJoinTry then BaseMod.resetJoinTry() end -- (her next name at once, not after the 10 s join wait)
+			W.CheckChannel(true)
+		end)
+	end
+end
+
+-- The rider's cold Q. Returns whether one went.
+function Mod.coldAsk()
+	if not Mod.on() or Mod.tester() or Mod.role() ~= "rider" then return false end
+	if not (W.OnNetwork and W.OnNetwork()) or silenced() or listsAnyone() then return false end
+	-- (only on the name her plan holds: never on one she is leaving, whose echo would also clear its leave tries)
+	local here = lower(W.CHANNEL)
+	if not here or S.leaving[here] or not planned(here) then return false end
+	local t, c = now(), S.cold
+	if c and c.tries >= K.COLD_TRIES then
+		if t - c.sentAt < K.COLD_COOL then return false end
+		c = nil
+	end
+	if c and t - c.sentAt < K.COLD_GAP then return false end
+	local B = W.Mod("Net.Beacons")
+	if type(B.qArgs) ~= "function" then return false end
+	local args = B.qArgs("")
+	for i = #args + 1, 7 do args[i] = "" end
+	local id = c and c.id or coldId()
+	args[8] = id
+	S.coldSending = true
+	local ok, sent = pcall(W.SendChannel, "Q", unpack(args, 1, 8))
+	S.coldSending = false
+	if not (ok and sent) then return false end -- (not sent: no wait starts)
+	c = c or { id = id, tries = 0, senders = {} }
+	c.tries, c.sentAt, c.name = c.tries + 1, t, lower(W.CHANNEL)
+	S.cold = c
+	S.stats.coldAsks = S.stats.coldAsks + 1
+	say("cold_ask", c.tries .. " " .. tostring(c.name))
+	W.After(K.COLD_ECHO, function() coldEcho(c) end)
+	if c.tries < K.COLD_TRIES then
+		W.After(K.COLD_GAP, function()
+			if S.cold == c then W.Safe("cold ask", Mod.coldAsk) end
+		end)
+	end
+	return true
+end
+
+-- Tests: an open cold request with this id, as if its first try had just gone.
+function Mod.coldSet(id)
+	S.cold = { id = id, tries = 1, sentAt = now(), name = lower(W.CHANNEL), senders = {} }
+end
+
+-- The turn code asks: whether a table tagged with id from driver key belongs to her open cold request (it then counts that
+-- driver among its K.COLD_SENDERS).
+function Mod.coldMatch(key, id)
+	local c = S.cold
+	if type(key) ~= "string" or not c or c.id ~= id or now() - c.sentAt > K.COLD_KEEP then return false end
+	if c.senders[key] then return true end
+	local n = 0
+	for _ in pairs(c.senders) do n = n + 1 end
+	if n >= K.COLD_SENDERS then return false end
+	c.senders[key] = true
+	S.stats.coldTaken = S.stats.coldTaken + 1
+	return true
+end
+
+-- One cold answer (within her budget): the rider is owed a table question's answer, tagged with her id.
+local function coldAnswer(addr, key, id, ver)
+	local t = now()
+	if not driving() then return false end
+	local keep = {}
+	for _, at in ipairs(S.coldAnswers) do
+		if t - at < K.COLD_WINDOW then keep[#keep + 1] = at end
+	end
+	S.coldAnswers = keep
+	if #keep >= K.COLD_BUDGET then
+		S.stats.coldSkipped = S.stats.coldSkipped + 1
+		return false
+	end
+	local B = W.Mod("Net.Beacons")
+	if type(B.heardWhisperPing) ~= "function" then return false end
+	keep[#keep + 1] = t
+	S.coldRider[key] = t
+	S.stats.coldAnswers = S.stats.coldAnswers + 1
+	say("cold_answer", id)
+	B.heardWhisperPing(addr, key, nil, { "", "", "", "", "l", "", ver, cold = id })
+	return true
+end
+
+-- Net.Inbox, a Q heard on a channel of ours: true when it is a cold ask (a version and a request id) that this handles,
+-- so the old public answer is not given; false for any other Q (an older rider's: answered the old way).
+function Mod.coldHeard(addr, key, f, chanName, localID)
+	if not Mod.on() or type(f) ~= "table" or type(key) ~= "string" then return false end
+	local id = type(f[8]) == "string" and f[8]:match("^(%w%w%w%w)$") or nil
+	local ver = type(f[7]) == "string" and W.Clean(f[7], 12) or ""
+	if not id or ver == "" then return false end
+	if not driving() then return true end
+	local t, me = now(), myKey()
+	if key == me then return true end
+	for k, at in pairs(S.coldSeen) do
+		if t - at > K.COLD_COOL then S.coldSeen[k] = nil end
+	end
+	local seen = key .. "|" .. id
+	if S.coldSeen[seen] then return true end
+	S.coldSeen[seen] = t
+	local last = S.coldRider[key]
+	if last and t - last < K.COLD_RIDER_GAP then
+		S.stats.coldSkipped = S.stats.coldSkipped + 1
+		return true
+	end
+	local l = nameOf(chanName, localID) or lower(W.CHANNEL) or ""
+	local on, known = S.openOn[l] or {}, {}
+	for k, at in pairs(on) do
+		if t - at > K.COLD_KNOWN then on[k] = nil
+		elseif k ~= me and k ~= key then known[#known + 1] = k end
+	end
+	if #known == 0 then
+		W.After(K.COLD_WAIT_MIN + math.random() * (K.COLD_WAIT_MAX - K.COLD_WAIT_MIN), function()
+			if (S.otherDAt[l] or -1e9) >= t then
+				S.stats.coldSkipped = S.stats.coldSkipped + 1
+				return
+			end
+			W.Safe("cold answer", coldAnswer, addr, key, id, ver)
+		end)
+		return true
+	end
+	local top = #known < K.COLD_FEW and K.COLD_TOP_FEW or K.COLD_TOP
+	known[#known + 1] = me
+	local h = {}
+	for _, k in ipairs(known) do h[k] = coldHash(key .. "|" .. k) end
+	table.sort(known, function(a, b)
+		if h[a] ~= h[b] then return h[a] < h[b] end
+		return a < b
+	end)
+	for i = 1, math.min(top, #known) do
+		if known[i] == me then
+			coldAnswer(addr, key, id, ver)
+			return true
+		end
+	end
+	return true
 end
 
 -- B3 v2: her channel X, looked for K.X_ECHO s; none came back: once more, K.X_AGAIN s after the first.
@@ -845,6 +1103,7 @@ function Mod.maySend(kind)
 		if not (S.x and S.x.again == true and now() - S.x.at <= K.X_AGAIN + 1) then xSent() end
 		return true
 	end
+	if kind == "Q" and S.coldSending then return true end -- (her cold ask: Mod.coldAsk)
 	S.stats.held = S.stats.held + 1
 	-- (a held Q still counts as asked for the silent-channel whisper round; the rejoin check never judges a channel by it)
 	if kind == "Q" and BaseMod.fb then BaseMod.fb.pingHeld = true end
@@ -904,6 +1163,8 @@ function Mod.reset()
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
 	S.sentAt, S.echoAt, S.lastChan, S.places, S.sideAt = nil, -1e9, nil, {}, {}
+	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers = nil, false, {}, {}, {}
+	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil
 	S.stats = freshStats()
 end
 
@@ -915,6 +1176,27 @@ W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReloadingUi)
 	end
 end)
 
+-- A rider who just opened her window is looked at at once (her name joined now, not at the next K.TICK or the next
+-- 10 s check), and a rider in her name who lists nobody sends her cold ask (Mod.coldAsk keeps its own waits).
+function Mod.quick()
+	if not Mod.on() then return end
+	local open = uiShown()
+	local opened = open and not S.uiWas
+	S.uiWas = open
+	if not open then return end
+	if opened and not driving() then
+		Mod.tick()
+		-- (a rider with contacts whom nothing names a place yet waits for their whispered answers, which name it: the next
+		-- look joins; a rider who knows nobody joins at once)
+		local seen = W.db and W.db.seenDrivers
+		local wait = riderPlaces() and S.placeFrom == "fallback" and type(seen) == "table" and next(seen) ~= nil
+		if not (W.OnNetwork and W.OnNetwork()) and not wait then W.CheckChannel(true) end
+	end
+	local c = S.cold
+	if not listsAnyone() and not (c and c.tries >= K.COLD_TRIES and now() - c.sentAt < K.COLD_COOL) then Mod.coldAsk() end
+end
+
 W.OnLogin(function()
 	W.Every(K.TICK, function() W.Safe("channel slots", Mod.tick) end)
+	W.Every(1, function() W.Safe("channel slots quick", Mod.quick) end)
 end)

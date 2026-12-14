@@ -154,9 +154,15 @@ local function prune(t)
 end
 
 -- Net.ChannelSlots: a message heard on one of our channels (live: on LIVE; kind "echo": our own came back there).
+-- (13 Dec 2026, the cold ask: a channel Q is counted apart, S.q, never in the rate that holds the drivers' D: a wave of
+-- riders asking must not keep the answers off the name)
 function Mod.noteHeard(live, kind, key)
 	local t = now()
-	if live then S.heard[#S.heard + 1] = t end
+	if live and kind == "Q" then
+		S.q = (S.q or 0) + 1
+	elseif live then
+		S.heard[#S.heard + 1] = t
+	end
 	if kind == "D" and key then S.drivers[key] = t end
 	if #S.heard > 400 then prune(t) end
 end
@@ -271,8 +277,9 @@ BeaconsMod.scaleHeard = function(d, f, via)
 	end
 	-- (a whispered D names a place only from a driver this client asked this session: a stranger's unasked D, three of
 	-- them saying the same empty name, must not outvote her own drivers)
+	-- (the community's D comes here too and is not held to that)
 	local fb = BaseMod.fb
-	if type(fb) ~= "table" or type(fb.qAt) ~= "table" or not fb.qAt[d.key] then return end
+	if via == "WHISPER" and (type(fb) ~= "table" or type(fb.qAt) ~= "table" or not fb.qAt[d.key]) then return end
 	local i = (f[27] or ""):match("^%d+$") and tonumber(f[27]) or nil
 	if i and SlotsMod.noteNamed then SlotsMod.noteNamed(d.key, i) end
 end
@@ -289,11 +296,11 @@ function Mod.lives(d, t)
 end
 
 function Mod.status()
-	return { rate = Mod.rate(), drivers = Mod.drivers(), held = S.held, floor = S.floor, lone = S.lone,
+	return { rate = Mod.rate(), drivers = Mod.drivers(), held = S.held, floor = S.floor, lone = S.lone, q = S.q or 0,
 		changes = Mod.changes(), floorFig = S.floorFig, active = active() }
 end
 
 function Mod.reset()
 	S.heard, S.drivers, S.sigs, S.changes, S.held, S.tries, S.lastD, S.floor = {}, {}, {}, {}, 0, 0, nil, 0
-	S.lone, S.floorFig, S.change, S.changeAt = 0, nil, nil, -1e9
+	S.lone, S.floorFig, S.change, S.changeAt, S.q = 0, nil, nil, -1e9, 0
 end

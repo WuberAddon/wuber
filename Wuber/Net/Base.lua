@@ -986,7 +986,32 @@ end
 local GAME_CHANNELS = { general = true, trade = true, services = true, lookingforgroup = true,
 	localdefense = true, worlddefense = true, guildrecruitment = true }
 local JOIN_FALLBACK = 60 -- s with no game channel at all before we join anyway
+local JOIN_SETTLE = 4    -- s a list of channels none of which is known as the game's stays the same before we join
 local SLOT_SWAPS = 40    -- swaps a session at most (another addon could keep moving channels)
+
+-- (ChatGPT review 10) The game's own channels as this client names them (EnumerateServerChannels: in its language), as
+-- lower first words; read once. A name of the list whose first word is one of them is the game's too.
+local serverNames
+local function serverChannel(name)
+	if serverNames == nil then
+		serverNames = false
+		local enum = rawget(_G, "EnumerateServerChannels")
+		if type(enum) == "function" then
+			local res = { pcall(enum) }
+			if res[1] then
+				serverNames = {}
+				for i = 2, table.maxn(res) do
+					local n = str(res[i])
+					local first = n and n:lower():match("^(%S+)")
+					if first then serverNames[first] = true end
+				end
+			end
+		end
+	end
+	if not serverNames then return false end
+	local first = name:lower():match("^(%S+)")
+	return first ~= nil and serverNames[first] == true
+end
 
 -- The joined channels but ours, by number: { index, game } (game: one of the game's own).
 local function otherChannels()
@@ -998,7 +1023,7 @@ local function otherChannels()
 		local id, name = num(res[i]), str(res[i + 1])
 		if id and id > 0 and name and not isOurChannel(name) then
 			local base = type(W.ChannelBase) == "function" and W.ChannelBase(name) or name:lower():match("^(%a+)")
-			out[#out + 1] = { index = id, game = GAME_CHANNELS[base or ""] == true }
+			out[#out + 1] = { index = id, game = GAME_CHANNELS[base or ""] == true or serverChannel(name) }
 		end
 	end
 	return out
@@ -1006,14 +1031,25 @@ end
 
 -- Whether a join may go now: one of the game's own channels is in (so they keep their numbers),
 -- or none has come for a minute (the player may have left them all). No channel list: yes.
-local waitSince
+-- (ChatGPT review 10) Channels in, none of them known as the game's (a client whose names we do not read, a player who
+-- left General and Trade): the list has come, so the game's own are not waiting for a lower number; once it stayed the
+-- same for JOIN_SETTLE s we join (a game channel that still comes is moved before ours: keepAfterGame). An empty list
+-- keeps the minute's wait (a fresh login's channels may still come and must keep /1 and /2).
+local waitSince, listSince, listCount
 local function joinReady()
 	if type(GetChannelList) ~= "function" then return true end
-	for _, c in ipairs(otherChannels()) do
-		if c.game then waitSince = nil return true end
+	local others = otherChannels()
+	for _, c in ipairs(others) do
+		if c.game then waitSince, listSince = nil, nil return true end
 	end
 	local t = now()
 	waitSince = waitSince or t
+	if #others > 0 then
+		if listCount ~= #others then listSince, listCount = t, #others end
+		if t - listSince >= JOIN_SETTLE then return true end
+	else
+		listSince, listCount = nil, nil
+	end
 	return t - waitSince >= JOIN_FALLBACK
 end
 

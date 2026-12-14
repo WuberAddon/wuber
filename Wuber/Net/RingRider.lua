@@ -58,6 +58,7 @@ local K = {
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
 	TOLD_MAX = 60,                 -- told rows held at most
+	TOLD_PER_TELLER = 12,          -- ... of them on one teller's word alone (a table question's answer; a row a second teller also gave does not count)
 	OLD_GAP = 60,                  -- an older-version driver is asked by the rounds at most this often (30 until 2.6.5's turns)
 	ASKED_KEEP = 260,              -- an M is taken this long after the question it answers (a c: while the subscription runs; above RENEW)
 	SEND_WAIT = 30,                -- a question that the outbox has not sent after this long counts as failed
@@ -101,6 +102,10 @@ local K = {
 	UNKNOWN_EVERY = 4,             -- turns: every this many-th turn asks a name of unknown version (saved list, to confirm) ...
 	UNKNOWN_GAP = 300,             -- ... by a plain question, each at most once in this long (an older driver no table names)
 	SOLE_WAIT = 12,                -- turns: the rider's own checks look only at rows one driver alone has given this long
+	TELL_LAG = 5,                  -- turns: another driver's row of her updates a driver I hold first-hand only when its news is this much
+	                               -- newer than her own (ages are whole seconds, and her D may reach two players some seconds apart)
+	LANDED_CAP = 4,                -- turns: a 2.6.5 driver whose D answered my plain question is asked for her table at once only while
+	                               -- fewer than this many questions of mine left in the last 60 s (else at the next turn)
 }
 Mod.K = K
 
@@ -1348,13 +1353,13 @@ function Mod.expects(key)
 	if a and t - a.at <= K.ASKED_KEEP then return true end
 	if L.home and L.home.key == key then return true end
 	local ta = turnOn() and tt().asked[key]
-	return ta ~= nil and ta ~= false and t - ta.at <= K.TURN_KEEP
+	return ta ~= nil and ta ~= false and not ta.probe and t - ta.at <= K.TURN_KEEP
 end
 
 function Mod.heardM(addr, name, key, m)
-	if not Mod.listsOn() or amOpen() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return end
+	if not Mod.listsOn() or amOpen() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return false end
 	local ok, err = pcall(function()
-		if turnOn() then return turnHeard(key, m) end -- (2.6.5: a table from a driver I asked in turn)
+		if turnOn() then return turnHeard(key, m) == true end -- (2.6.5: a table from a driver I asked in turn)
 		local t, a, h = now(), L.asked[key], L.home
 		local good = false
 		if a and h and t - a.at <= K.ASKED_KEEP then
@@ -1434,8 +1439,10 @@ function Mod.heardM(addr, name, key, m)
 			L.changed = false
 			W.DriversChanged()
 		end
+		return true
 	end)
 	if not ok then L.st.errors, L.lastError = L.st.errors + 1, tostring(err) end
+	return ok and err == true -- (true: the list was taken as an answer to my question)
 end
 
 ---------------------------------------------------------------------------
@@ -1501,15 +1508,19 @@ end
 -- confirmed and older-version drivers (each at most once per OLD_GAP); everybody else is the lighthouse's business. Forced
 -- rounds ("Ping drivers") and the closed window's rounds are as in section A.
 -- round: the round's own list (see amOpenIn); without it "am I an open driver?" is asked every time, as before.
--- Is a turn waiting on somebody? With nobody listed, a saved name that let a turn question go unanswered 15 s does not.
+-- Is a turn waiting on somebody? Only while somebody is listed: with nobody listed the turn asks its two saved names and the
+-- rounds ask the Helper's drivers, founders and starter names as before (saved names online but not driving never answer, and
+-- a turn reaches only the freshest few of them, so waiting on them stopped the rounds for the whole look).
 local function turnWaitsOn(t)
-	local fb, cands = base().fb, openCandidates(t, true)
-	if next(W.drivers) ~= nil then return #cands > 0 end
-	for _, c in ipairs(cands) do
-		local m = tt().miss[c.key]
-		if c.first or not (m and t - m.last >= 15 and (fb.answeredAt[c.key] or -1) < m.last) then return true end
-	end
-	return false
+	if next(W.drivers) == nil then return false end
+	return #openCandidates(t, true) > 0
+end
+
+-- (for Net.Discovery) Was the question to key at time q a turn's own? The rounds' "a driver of her own was asked just now"
+-- counts only the rounds' questions: the turn's opening question to a saved name holds no starter name back.
+function Mod.turnAsked(key, q)
+	local a = tt().asked[key]
+	return a ~= nil and q ~= nil and math.abs(a.at - q) < 1
 end
 
 function Mod.skip(e, scope, force, round)
