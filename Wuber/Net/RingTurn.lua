@@ -635,7 +635,8 @@ end
 -- A table (an M, Z or I of kind f or c) from a driver I asked in turn.
 local function turnHeard(key, m)
 	local t, a = now(), TT.asked[key]
-	if (not a or a.probe or t - a.at > K.TURN_KEEP) and m.cold then a = coldAsked(key, m.cold, t) or a end
+	-- (a driver asked a plain question only owes no table, but her tagged answer to my cold ask still counts)
+	if m.cold and (not a or a.probe or t - a.at > K.TURN_KEEP) then a = coldAsked(key, m.cold, t) or a end
 	if not a or a.probe or t - a.at > K.TURN_KEEP or (m.what ~= "f" and m.what ~= "c") then L.st.ignored = L.st.ignored + 1 return end -- (a plain question asks no table)
 	-- one question takes K.TABLES packed tables and K.ANSWER_ROWS rows of them (2.6.5 riders are ready for a driver of a later
 	-- version who sends more than one); any other form keeps K.TABLE_ROWS

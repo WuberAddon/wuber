@@ -79,6 +79,7 @@ DR.GroupChannel = groupChannel -- (Net.GroupRoute asks Team's own pick: RAID in 
 -- true when dealt with (sent or not sendable), false to try again later
 local function transmit(item)
 	local ch, target = item.ch, item.target
+	if W.LabPrivate() and (ch ~= "WHISPER" or W.LabStranger(target)) then return true end -- (test builds only)
 	if ch ~= "WHISPER" then
 		ch = groupChannel()
 		if not ch then return true end

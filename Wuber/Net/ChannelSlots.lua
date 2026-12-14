@@ -111,6 +111,7 @@ local K = {
 	SAVED_QUIET = 60,
 	SIDE_MAX = 4,       -- H (Clickers wanted) and W (a bounty) on the channel: at most this many ...
 	SIDE_WINDOW = 60,   -- ... in this many seconds
+	SAME_FAIL = 5,      -- s in which a second word of a rider's failed join of one name is the same failure
 }
 Mod.K = K
 
@@ -579,7 +580,8 @@ function Mod.blockJoin()
 	for l in pairs(list) do if C.isName and C.isName(l) then mine = mine + 1 end end
 	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
 	if here and not list[here] and not S.pending[here] and mine >= 2 then return true end
-	return not retryOk(here)
+	-- (the wait is a rider's: once she is an open driver her live name is tried at once, so the walk can judge it)
+	return not Mod.tester() and not retryOk(here)
 end
 
 -- A rider's join that did not take (B13 v2): once more after K.RETRY_SOON s, then not for K.RETRY_LATER s. Nothing within
@@ -600,6 +602,9 @@ local function riderFailed(l)
 	if not l then return end
 	if now() - S.loadAt < K.LOAD_QUIET then return end
 	local r = S.retry[l] or { fails = 0, nextAt = 0 }
+	-- (one join told twice, the game's refusal notice and the look that finds her not joined: one failure)
+	if r.at and now() - r.at < K.SAME_FAIL then return end
+	r.at = now()
 	r.fails = r.fails + 1
 	local lockWait = lockedJoin(l)
 	r.nextAt = now() + (lockWait or ((r.fails % 2 == 1) and K.RETRY_SOON or K.RETRY_LATER))
@@ -827,7 +832,7 @@ function Mod.tick()
 	end
 	for _, p in ipairs(plan) do
 		local l = p.name:lower()
-		if l ~= live and not list[l] and not S.pending[l] and not S.leaving[l] and retryOk(l) and not held[l] then
+		if l ~= live and not list[l] and not S.pending[l] and not S.leaving[l] and (Mod.tester() or retryOk(l)) and not held[l] then
 			join(p.name)
 			return
 		end
@@ -1197,8 +1202,9 @@ function Mod.reset()
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
-	S.sentAt, S.echoAt, S.lastChan, S.places, S.sideAt = nil, -1e9, nil, {}, {}
+	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers = nil, false, {}, {}, {}
+	S.sideAt = {}
 	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil
 	S.stats = freshStats()
 end

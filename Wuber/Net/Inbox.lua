@@ -76,6 +76,9 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	chan = str(chan)
 	chanName = str(chanName) -- (a channel name the client keeps secret: the number names it, Net.ChannelSlots)
 	if not (addr and name and key) then return end
+	-- (TEST BUILDS ONLY) a private test driver's channel message (W.TEST_WRAP): a published build reads no such kind
+	local wire = chan == "CHANNEL" and str(text)
+	if wire and wire:sub(1, #W.TEST_WRAP) == W.TEST_WRAP and W.IsTestBuild() then text = wire:sub(#W.TEST_WRAP + 1) end
 	-- over the Wuber community's channel rather than WuberNet (counted apart: WuberNet's
 	-- echo and "others heard" figures drive the whisper fallback's rejoin check)
 	local viaComm = chan == "CHANNEL" and W.IsCommunityChannel(localID, chanName)
@@ -92,6 +95,9 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	end
 	local kind, proto, f = W.Decode(text)
 	if not kind then return end
+	-- (W.LabStranger) a private test driver still hears others' beacons (her channels stay judged alive), nothing that
+	-- asks her for anything
+	if kind ~= "D" and kind ~= "X" and W.LabStranger(addr) then return end
 	W.NetCount("r", kind)
 	BaseMod.backOnline(key) -- over any route: she is on, whatever "No player named" said before
 	if chan == "GUILD" or chan == "PARTY" or chan == "RAID" then

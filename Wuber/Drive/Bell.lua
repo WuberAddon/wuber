@@ -123,6 +123,7 @@ local function canSend()
 	if not name or not mk then return false end
 	local key = W.Key(name)
 	if not key or key == mk then return false end -- this window is the alert character
+	if W.LabStranger(name) then return false end -- (test builds only: a private test driver)
 	if W.IsBlocked and W.IsBlocked("bell") then return false end
 	-- DR.Whisper (the paced outbox) drops everything while the game refuses addon messages
 	if type(DR.Whisper) == "function" and W.IsBlocked and W.IsBlocked("comm") then return false end

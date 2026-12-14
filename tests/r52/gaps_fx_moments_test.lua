@@ -58,9 +58,9 @@ test("fx.moments: the portal and the arrival play once per ride; a 5-star rating
 	eq(has(calls, "arrival"), 1, "paying and done do not play it again")
 	FX.OnRide(nil) FX.OnRide({ id = "r10" }) FX.OnRide("junk")
 	FX.OnRating("r9", TESTCHAR, 4)
-	eq(has(calls, "coins"), 0, "4 stars: no shower")
+	eq(has(calls, "fivestar"), 0, "4 stars: nothing")
 	FX.OnRating("r9", TESTCHAR, 5)
-	eq(has(calls, "coins"), 1, "5 stars: coins") -- Moments.lua:158-160
+	eq(has(calls, "fivestar"), 1, "5 stars: the five-star moment (2.6.5)") -- Moments.lua FX.OnRating
 	restore()
 	T.clean(w)
 end)
