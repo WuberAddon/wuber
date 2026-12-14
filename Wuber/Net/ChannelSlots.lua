@@ -960,7 +960,7 @@ function Mod.tick()
 	-- (faction first: an open driver's LIVE comes before anything beside it: while it is missing, Net.Base's join of it
 	-- goes now, not at its own next look, and nothing else is joined; at most once in K.JOIN_GAP * 2 s for one name)
 	local p1 = plan[1]
-	if p1 and Mod.tester() and p1.name:lower() == live and not list[live] and not S.pending[live] then
+	if p1 and (Mod.tester() or retryOk(live)) and p1.name:lower() == live and not list[live] and not S.pending[live] then
 		if S.liveKick ~= live or now() - (S.liveKickAt or -1e9) >= K.JOIN_GAP * 2 then
 			S.liveKick, S.liveKickAt = live, now()
 			if BaseMod.resetJoinTry then BaseMod.resetJoinTry() end
