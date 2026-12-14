@@ -15,6 +15,8 @@ return function(T)
 	-- today's timetable replaced by these slots (the screens read it through Stow.Spots)
 	function L.spots(S, slots)
 		S.Spots = function(day, side)
+			-- the real one answers nil for anything else: the screen must ask with its own side, not the game's word
+			assert(side == "H" or side == "A", "the screen asked for the timetable with side " .. tostring(side))
 			local out = {}
 			for i, s in ipairs(slots) do
 				out[i] = { id = s.id or ("c" .. i), creature = s.creature or "s1", rarity = s.rarity or "common", place = s.place,
