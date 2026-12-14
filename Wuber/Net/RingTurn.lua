@@ -63,6 +63,8 @@ local TT = {
 	shuf = {},        -- key -> her per-client place in "the rest" of the opening (spec A2 v2; a hash, kept for the session)
 	recheck = {},     -- key -> when a table said otherwise of a driver I hold first-hand (she is asked herself at the next turn)
 	waiting = {},     -- key -> { from, at }: a row one teller's K.TOLD_PER_TELLER refused, taken when another teller gives it too
+	waitN = 0,        -- rows set waiting so far; confirms = times the next turn was brought forward for them
+	confirms = {},
 }
 Mod.TT = TT -- (Net.RingRider reads it: the opening, the closed window's rest, the stats)
 
@@ -303,7 +305,8 @@ local function askTurn(e, t, why)
 		-- (a subscription of 260 s, one of her 20 places). She gets a plain question; her D says her version, and an updated
 		-- driver is asked for her table as soon as it lands (turnStep, a.probe)
 		if not probeQ(e, t, rec) then return false end
-	elseif not ask(e, "l", "", {}, rec, { hint = pickHint(e.key, t), held = type(d) == "table" and not d.told and d.heard ~= nil }) then return false end
+	elseif not ask(e, "l", "", {}, rec, { hint = pickHint(e.key, t), held = type(d) == "table" and not d.told and d.heard ~= nil,
+		reserve = why == "confirm" and K.CONFIRM_MAX or nil }) then return false end
 	local tellers
 	if isTold and L.told[e.key] then
 		tellers = {}
@@ -498,7 +501,7 @@ local function turnStep(t)
 		local e, waitTo
 		if not sent then
 			e, waitTo = pickNext(t, TT.last)
-			sent = (e and askTurn(e, t, "poll")) or (not waitTo and askUnknown(t))
+			sent = (e and askTurn(e, t, TT.confirmDue and "confirm" or "poll")) or (not waitTo and askUnknown(t))
 			if sent and e and next(W.drivers) == nil then
 				-- (pre-mortem T1) while she lists nobody, a turn asks two of the opening's names, as the opening does: two drivers
 				-- whose first answers were both lost are not asked a turn (K.POLL) apart
@@ -507,6 +510,7 @@ local function turnStep(t)
 				end
 			end
 		end
+		TT.confirmDue = nil
 		if sent then
 			TT.pollAt, TT.emptyAt = t, nil
 			TT.nextAt = t + spread(K.POLL, K.POLL_SPREAD)
@@ -620,7 +624,7 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 	local w = TT.waiting[key]
 	if w and (w.from == from or t - w.at > K.TURN_KEEP or TT.caught[w.from]) then w = nil end
 	if not w and soleRows(from) >= K.TOLD_PER_TELLER then
-		TT.waiting[key] = { from = from, at = t }
+		TT.waiting[key], TT.waitN = { from = from, at = t }, TT.waitN + 1
 		L.st.refused = L.st.refused + 1 return
 	end
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return end
@@ -646,6 +650,20 @@ local function coldAsked(key, id, t)
 	TT.asked[key] = a
 	TT.st.cold = (TT.st.cold or 0) + 1
 	return a
+end
+
+-- (14 Dec 2026, the still-here cadence) A table left rows waiting for a second teller: the next turn K.CONFIRM_WAIT s from
+-- now, not a whole K.POLL (a reloaded rider whose one table told 12 of 36), at most K.CONFIRM_MAX times in K.POLL s.
+local function confirmSoon(t)
+	local keep = {}
+	for _, at in ipairs(TT.confirms) do
+		if t - at < K.POLL then keep[#keep + 1] = at end
+	end
+	TT.confirms = keep
+	if #keep >= K.CONFIRM_MAX or TT.nextAt <= t + K.CONFIRM_WAIT then return end
+	keep[#keep + 1] = t
+	TT.nextAt, TT.confirmDue = t + K.CONFIRM_WAIT, true
+	TT.st.confirmTurns = (TT.st.confirmTurns or 0) + 1
 end
 
 -- A table (an M, Z or I of kind f or c) from a driver I asked in turn.
@@ -680,7 +698,7 @@ local function turnHeard(key, m)
 	TT.gotAt = t
 	TT.st.tables = TT.st.tables + 1
 	L.st.lists[m.what] = L.st.lists[m.what] + 1
-	local me, said = base().myKey(), TT.said[key]
+	local me, said, waitN = base().myKey(), TT.said[key], TT.waitN
 	for _, row in ipairs(m.rows) do
 		local rk = type(row.key) == "string" and row.key or nil
 		-- (a row an earlier table of this answer carried counts once; it is still merged: the newer word stands)
@@ -698,6 +716,7 @@ local function turnHeard(key, m)
 			if d and d.state ~= "paused" then W.NetHeard("table", rk) end
 		end
 	end
+	if TT.waitN > waitN then confirmSoon(t) end
 	if K.SELF_AUDIT and a.rows > 0 and not L.selfAudited[key] then TT.audits[key] = true end
 	if L.changed then
 		L.changed = false
