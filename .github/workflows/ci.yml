@@ -201,7 +201,10 @@ jobs:
       pr_head: ${{ github.event.pull_request.head.sha }}
   all-checks:
     needs: [quick, quick-changed, route, overflow-wait, heavy]
-    if: always()
+    # not after a cancel: a run cancelled by a newer push would otherwise hold the newer run "pending" until this job got
+    # a runner at the back of the queue. The cancelled run's head is no longer the pull request's head, and the merge
+    # tools need all-checks SUCCESS on the head, so a skipped all-checks never lets anything merge.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

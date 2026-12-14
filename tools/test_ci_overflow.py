@@ -85,6 +85,7 @@ class Identical(unittest.TestCase):
         block = job_block(CI, "all-checks")
         self.assertIn("needs: [quick, quick-changed, route, overflow-wait, heavy]", block)
         self.assertIn("python3 tools/ci-overflow/decide.py", block)
+        self.assertIn("if: " + E + " !cancelled() }}", block)  # every outcome but a cancel is judged
         self.assertIn("if: " + E + " !cancelled() && (needs.route.outputs.where != 'garage' || "
                       "needs.overflow-wait.outputs.result == 'fallback') }}", job_block(CI, "heavy"))
 
