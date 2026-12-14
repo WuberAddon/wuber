@@ -254,6 +254,7 @@ class NoPlain(unittest.TestCase):
     def test_light_gate_runs_the_changed_file_tests_in_2_processes_and_its_pass_line_is_accepted(self):
         ran, out = self.gate("Wuber/Core/Base.lua")
         self.assertIn("--no-map", ran, out)
+        self.assertIn("--light", ran, out)
         self.assertIn("QC_JOBS=2", ran, out)
         self.assertIn("pr-checks: PASS (light gate)", out)
         last = out.strip().splitlines()[-1]
@@ -267,6 +268,7 @@ class NoPlain(unittest.TestCase):
         ran, out = self.gate("Wuber/Core/Base.lua", "--mode", "fast")
         self.assertIn("--since", ran, out)
         self.assertNotIn("--no-map", ran, out)
+        self.assertNotIn("--light", ran, out)
         self.assertNotIn("QC_JOBS=2", ran, out)
 
     def test_changed_code_passes_no_plain_and_says_so(self):

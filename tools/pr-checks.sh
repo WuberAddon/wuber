@@ -3,11 +3,14 @@
 # (job 2749; made so a helper runs one command instead of many steps).
 # It first reads what the branch changed against --base (default origin/main; tools/pr-scope.lua decides):
 #   LIGHT gate (the maintainer, 9 Dec 2026: the hosted checks prove the rest), the DEFAULT for every branch that is not small:
-#     1. check.lua  2. only the tests for the changed files (tools/quick-check.sh --since <merge base> --no-map: the changed test files and
-#     the test files written for or naming a changed module, never the coverage map's thousands), at most 2 Lua processes; a branch that
+#     1. check.lua  2. the tests for the changed files (tools/quick-check.sh --since <merge base> --no-map --light: the changed test files and
+#     the test files written for or naming a changed module; the cheap whole-repo rule tests (TOC and file bookkeeping, locale key parity,
+#     text fit coverage, API ledger, fakepins2, static surface, file size warnings: about 30 s); the effects table tests of a changed
+#     Settings, Rider or Driver screen when they are small; the coverage map's tests only when it picks few, never its thousands; job 5080,
+#     12 Dec 2026: half of the red hosted runs failed on such a test), at most 2 Lua processes; a branch that
 #     only adds tests or edits Markdown runs those test files once, in 1 process, with the click ratchet  3. the scrub check, both lists
 #     (--private, else WUBER_PRIVATE_PATTERNS). Below-normal priority. NO layout check, NO languages pass and NO whole suite: the hosted
-#     checks run all three on every pull request and are required to merge. Aim: under 2 minutes. It prints "pr-checks: PASS (light gate)"
+#     checks run all three on every pull request and are required to merge. Aim: under 4 minutes. It prints "pr-checks: PASS (light gate)"
 #     and the summary line "pr-checks: mode=light ... => PASS ..."; paste the summary line into the pull request description.
 #     Run one local gate at a time. --layout auto|full|quick, --mode fast, --mode full, --suite, --wide, --baseline, --record and
 #     --hosted ask for more and run the gates below.
@@ -223,7 +226,7 @@ if [ "$wide" = 1 ] && [ -z "$WUBER_SUITE_LOCK" ]; then
 fi
 echo "pr-checks: $gate gate: $sreason"
 if [ "$gate" = light ]; then
-  echo "pr-checks: light gate: check.lua, the changed-file tests (at most 2 Lua processes) and scrub run here; no layout check, languages pass or whole suite: the hosted checks run them and are required to merge"
+  echo "pr-checks: light gate: check.lua, the changed-file tests, the cheap whole-repo rule tests (at most 2 Lua processes) and scrub run here; no layout check, languages pass or whole suite: the hosted checks run them and are required to merge"
 elif [ "$light" = 1 ] && [ "$gate" = fast ]; then
   echo "pr-checks: fast gate for changed code: check.lua, the changed-file tests and a short layout check on the changed screens run here; the whole suite runs once per release on the release commit (tools/release.sh) and the hosted full suite is the required check"
 elif [ "$light" = 1 ]; then
@@ -432,8 +435,9 @@ if [ "$light" = 1 ] && ! { [ "$gate" = light ] && [ "$smode" = fast ]; }; then
   quick_ran=1
   qc_once "$since"
   qcjobs="${QC_JOBS:-8}"
-  # the light gate: at most 2 Lua processes, and only the files' own tests (no coverage map)
-  if [ "$gate" = light ]; then qcjobs=2; qcflags+=(--no-map); fi
+  # the light gate: at most 2 Lua processes; the files' own tests plus the cheap whole-repo rule tests (--light; the coverage map only
+  # when its pick is small)
+  if [ "$gate" = light ]; then qcjobs=2; qcflags+=(--no-map --light); fi
   if QC_JOBS="$qcjobs" bash tools/quick-check.sh . --since "$since" "${qcflags[@]}" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
 fi
 # 2. the suite
@@ -497,7 +501,7 @@ if [ "$fail" = 0 ] && [ "$smode" = small ]; then
   echo "pr-checks: PASS (small change: scrub only)"
 elif [ "$fail" = 0 ]; then
   echo "pr-checks: PASS ($gate gate${last:+, since last pass $last})"
-  [ "$gate" = light ] && echo "pr-checks: the light gate here means check.lua, the changed-file tests and scrub passed; the hosted checks (full suite, layout, languages) are the required proof"
+  [ "$gate" = light ] && echo "pr-checks: the light gate here means check.lua, the changed-file tests, the whole-repo rule tests and scrub passed; the hosted checks (full suite, layout, languages) are the required proof"
   [ "$light" = 1 ] && [ "$gate" = fast ] && echo "pr-checks: the fast gate here means the cheap local checks, the changed-file tests and the layout check of the changed screens passed; the hosted full suite is the required check"
   [ "$light" = 1 ] && [ "$gate" = full ] && echo "pr-checks: the full gate here means the cheap local checks plus the changed-file tests passed; the hosted full suite is the required check"
 fi
