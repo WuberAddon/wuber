@@ -187,12 +187,23 @@ function L.Probe8Taxi()
 	if not s then return end
 	local n = num(call(rawget(_G, "NumTaxiNodes"))) or 0
 	if n == 0 then return end -- (the map's nodes not there yet: nothing learned)
-	local reach = 0
+	local reach, rows = 0, {}
 	for i = 1, math.min(n, 300) do
-		if str(call(rawget(_G, "TaxiNodeGetType"), i)) == "REACHABLE" then reach = reach + 1 end
+		local kind = str(call(rawget(_G, "TaxiNodeGetType"), i))
+		if kind == "REACHABLE" then reach = reach + 1 end
+		rows[#rows + 1] = i .. " " .. (str(call(rawget(_G, "TaxiNodeName"), i)) or "?") .. " " .. (kind or "?")
 	end
 	s.taxi = { at = L.Epoch(), reach = reach, nodes = n }
 	L.Log("probe", ("flight map: %d of %d nodes reachable"):format(reach, n))
+	local text = "" -- the rows, in as many lines as they need (a line holds 300 bytes)
+	for _, row in ipairs(rows) do
+		if text ~= "" and #text + #row > 270 then
+			L.Log("probe", "flight map rows: " .. text)
+			text = ""
+		end
+		text = text == "" and row or (text .. "; " .. row)
+	end
+	if text ~= "" then L.Log("probe", "flight map rows: " .. text) end
 end
 local function noPaths()
 	local s = store()
