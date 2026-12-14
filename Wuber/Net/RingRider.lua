@@ -102,6 +102,10 @@ local K = {
 	UNKNOWN_EVERY = 4,             -- turns: every this many-th turn asks a name of unknown version (saved list, to confirm) ...
 	UNKNOWN_GAP = 300,             -- ... by a plain question, each at most once in this long (an older driver no table names)
 	SOLE_WAIT = 12,                -- turns: the rider's own checks look only at rows one driver alone has given this long
+	TELL_LAG = 5,                  -- turns: another driver's row of her updates a driver I hold first-hand only when its news is this much
+	                               -- newer than her own (ages are whole seconds, and her D may reach two players some seconds apart)
+	LANDED_CAP = 4,                -- turns: a 2.6.5 driver whose D answered my plain question is asked for her table at once only while
+	                               -- fewer than this many questions of mine left in the last 60 s (else at the next turn)
 }
 Mod.K = K
 
@@ -1349,13 +1353,13 @@ function Mod.expects(key)
 	if a and t - a.at <= K.ASKED_KEEP then return true end
 	if L.home and L.home.key == key then return true end
 	local ta = turnOn() and tt().asked[key]
-	return ta ~= nil and ta ~= false and t - ta.at <= K.TURN_KEEP
+	return ta ~= nil and ta ~= false and not ta.probe and t - ta.at <= K.TURN_KEEP
 end
 
 function Mod.heardM(addr, name, key, m)
-	if not Mod.listsOn() or amOpen() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return end
+	if not Mod.listsOn() or amOpen() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return false end
 	local ok, err = pcall(function()
-		if turnOn() then return turnHeard(key, m) end -- (2.6.5: a table from a driver I asked in turn)
+		if turnOn() then return turnHeard(key, m) == true end -- (2.6.5: a table from a driver I asked in turn)
 		local t, a, h = now(), L.asked[key], L.home
 		local good = false
 		if a and h and t - a.at <= K.ASKED_KEEP then
@@ -1435,8 +1439,10 @@ function Mod.heardM(addr, name, key, m)
 			L.changed = false
 			W.DriversChanged()
 		end
+		return true
 	end)
 	if not ok then L.st.errors, L.lastError = L.st.errors + 1, tostring(err) end
+	return ok and err == true -- (true: the list was taken as an answer to my question)
 end
 
 ---------------------------------------------------------------------------
