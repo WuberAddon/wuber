@@ -5647,6 +5647,30 @@ function Client:click(f, button, alreadyHit)
 	return true
 end
 
+-- The mouse goes down on the frame on top at a screen point, `seconds` of world time pass, and it comes up again (on the same
+-- frame, as the game sends it, wherever the mouse is by then): a held button. A Button gets its clicks too. `during(frame)`,
+-- when given, runs while the button is still down. Returns the frame that was pressed.
+function Client:hold(x, y, seconds, button, during)
+	button = button or "LeftButton"
+	local f = self:moveMouse(x, y)
+	if not f then error("hold: nothing takes the mouse at " .. tostring(x) .. ", " .. tostring(y), 2) end
+	local s, w = S[f], self.world
+	local clicks = (s.otype == "Button" or s.otype == "CheckButton") and s.enabled ~= false and s.clicks or nil
+	w.hardware = self
+	if w.mouseEvents ~= false then self:fire("GLOBAL_MOUSE_DOWN", button) end
+	runScript(f, "OnMouseDown", button)
+	if clicks and (clicks[button .. "Down"] or clicks.AnyDown) then self:runClick(f, button, true) end
+	w.hardware = nil
+	w:advance(seconds or 0)
+	if during then during(f) end
+	w.hardware = self
+	runScript(f, "OnMouseUp", button)
+	if clicks and (clicks[button .. "Up"] or clicks.AnyUp) then self:runClick(f, button, false) end
+	if w.mouseEvents ~= false then self:fire("GLOBAL_MOUSE_UP", button) end
+	w.hardware = nil
+	return f
+end
+
 -- The frame a mouse click at a screen point lands on: the topmost visible frame there that
 -- takes the mouse, ranked as the real client ranks it (run 3, issue #36; proven by the Lab's GetMouseFoci samples,
 -- 122 of 122 rows where level order and the game disagreed, none against):
