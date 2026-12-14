@@ -240,12 +240,42 @@ local function sweep(hero)
 	end)
 end
 
--- the slot's own words show only while no big button is docked over it
-local function slotWords(v, docked)
+-- (speed, 2.7.0) The console is drawn again and again. What this file alone shows and hides is remembered on the
+-- frame and written only when it changes; colours, pill looks and words are compared with what the widget itself
+-- records (a theme switch and a text refresh keep those records true).
+local function shownAt(f, key, on)
+	on = on and true or false
+	if f.wuberDrawn == nil then f.wuberDrawn = {} end
+	if f.wuberDrawn[key] ~= on then
+		f.wuberDrawn[key] = on
+		setShown(f[key], on)
+	end
+end
+
+-- a fill or slice (T.NineSlice, T.PillFill) records the colour and alpha it was last painted with
+local function paintAt(slice, colour, alpha)
+	if slice.colour ~= colour or slice.alpha ~= alpha then slice:SetColor(colour, alpha) end
+end
+
+local function wordsAt(fs, text)
+	if fs.wuberText ~= text then fs:SetText(text) end
+end
+
+-- whether a pill's label colour is what a draw leaves: white of its own (white = true), else none
+local function labelAt(pill, white)
+	local own = pill.ownColour
+	if not white then return own == nil end
+	if own == nil then return false end
+	local r, g, b, a = T.RGB("white")
+	return own[1] == r and own[2] == g and own[3] == b and own[4] == a
+end
+
+-- the slot's own words show only while no big button is docked over it (noLine: idle or closed draws no line)
+local function slotWords(v, docked, noLine)
 	local slot = v.slot
-	setShown(slot.title, not docked)
-	setShown(slot.sub, not docked)
-	setShown(slot.bar, not docked)
+	shownAt(slot, "title", not docked)
+	shownAt(slot, "sub", not docked)
+	shownAt(slot, "bar", not docked and not noLine)
 end
 D.SlotWords = slotWords
 
@@ -253,7 +283,7 @@ local function drawSlot(v)
 	local plan = dr("Plan")
 	plan = type(plan) == "table" and plan or {}
 	local slot, hero = v.slot, v.hero
-	slot.title:SetText(S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"]))
+	wordsAt(slot.title, S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"]))
 	local T = W.Theme
 	if T and T.SIZE and T.SetFont then
 		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"
@@ -263,22 +293,21 @@ local function drawSlot(v)
 		end
 		if T.Fit then pcall(T.Fit, slot.title) end
 	end
-	slot.sub:SetText(S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
+	wordsAt(slot.sub, S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
 	local pc = S(plan.color) or "off"
 	local colour = ({ go = "gold", wait = "amber", alert = "red", off = "off", idle = "off" })[pc] or "accent"
-	slot.barFill:SetColor(colour)
+	paintAt(slot.barFill, colour)
 	local look = HERO[pc] or HERO.off
 	-- the colours keep alpha 1; how strong each is, is the region's alpha
-	hero.glow:SetColor(look[1])
+	paintAt(hero.glow, look[1])
 	hero.glow:SetAlpha(look[2])
-	hero.rim:SetColor(look[3])
+	paintAt(hero.rim, look[3])
 	hero.rim:SetAlpha(look[4])
 	hero.fill:Paint(look[5])
 	local B = DR.Button
-	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown())
-	if colour == "off" then setShown(slot.bar, false) end -- S3: no line while idle or closed
+	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown(), colour == "off") -- S3: no line while idle or closed
 	-- Skip in the card's top band (not secure: it may come and go in a fight)
-	setShown(v.skip, adv() and type(dr("SkipTarget")) == "table")
+	shownAt(v, "skip", adv() and type(dr("SkipTarget")) == "table")
 	-- a new click is due: one sweep of light
 	local due = plan.type ~= nil
 	if due and not hero.wasDue and hero:IsVisible() then sweep(hero) end
@@ -289,15 +318,15 @@ local function drawControls(v)
 	local open, paused = IsOpen(), IsPaused()
 	local helper = D.Role() == "helper"
 	local raid = RaidMode()
-	setShown(v.open, not helper)
-	setShown(v.clock, not helper and not raid)
-	setShown(v.pause, not helper)
-	setShown(v.advert, not helper and not raid)
-	setShown(v.pick, not helper and raid)
+	shownAt(v, "open", not helper)
+	shownAt(v, "clock", not helper and not raid)
+	shownAt(v, "pause", not helper)
+	shownAt(v, "advert", not helper and not raid)
+	shownAt(v, "pick", not helper and raid)
 	-- the Sell / Raid header: for the character that runs the service
 	local runs = D.Role() == "driver" and (type(DR.SetMode) == "function" or raid)
 	local bar = runs and (adv() or raid or inRaid())
-	setShown(v.modeBar, bar)
+	shownAt(v, "modeBar", bar)
 	if bar and v.modeBar.value ~= (raid and "raid" or "sell") then v.modeBar:SetValue(raid and "raid" or "sell") end
 	-- (design 2, P2) the switch is in the header zone, left of the window's buttons (D.PlaceModeBar, looked at on
 	-- every draw: the fold button comes and goes): it takes 2 more than the buttons do. Only when its words do not
@@ -327,31 +356,41 @@ local function drawControls(v)
 		v.scroll:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0)
 	end
 	if helper then return end
-	if raid then
-		v.open:SetActive(true)
-		v.open:SetLabel(open and W.L["Close"] or W.L["Start"])
-		v.open:SetStyle(open and "dark" or "primary")
-		if open then v.open.label:SetTextColor(T.RGB("white")) end
+	-- Open and Pause: the label is set (and fitted) on every draw, the pill is painted again only when it differs
+	local function openPill(label, active)
+		local style = open and "dark" or "primary"
+		local repaint = v.open.inactive ~= (not active) or v.open.style ~= style or not labelAt(v.open, open)
+		if repaint then v.open:SetActive(active) end
+		v.open:SetLabel(label)
+		if repaint then
+			v.open:SetStyle(style)
+			if open then v.open.label:SetTextColor(T.RGB("white")) end
+		end
+	end
+	local function pausePill()
+		local style = paused and "violet" or "dark"
 		v.pause:SetLabel(paused and W.L["Resume"] or W.L["Pause"])
-		v.pause:SetStyle(paused and "violet" or "dark")
-		v.pause:SetActive(open)
+		if v.pause.inactive ~= (not open) or v.pause.style ~= style or v.pause.ownColour ~= nil then
+			v.pause:SetStyle(style)
+			v.pause:SetActive(open)
+		end
+	end
+	if raid then
+		openPill(open and W.L["Close"] or W.L["Start"], true)
+		pausePill()
 		v.pause:SetAlpha(open and 1 or 0.5) -- (round 13, I24) dimmed while stopped
 		local n = #List("Summoners")
 		v.pick:SetLabel(W.L["Warlocks"]) -- (round 13, I17: whole in its pill; the chips below list them)
-		v.pick:SetStyle(n > 0 and "dark" or "violet")
+		local look = n > 0 and "dark" or "violet"
+		if v.pick.style ~= look or v.pick.ownColour ~= nil then v.pick:SetStyle(look) end
 		return
 	end
 	local shiftMins = D.ShiftMinutes()
-	v.clock.label:SetText(shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
-	v.clock.fill:SetColor(shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
-	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
+	wordsAt(v.clock.label, shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
+	paintAt(v.clock.fill, shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
 	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
-	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true))
-	v.open:SetStyle(open and "dark" or "primary")
-	if open then v.open.label:SetTextColor(T.RGB("white")) end
-	v.pause:SetLabel(paused and W.L["Resume"] or W.L["Pause"])
-	v.pause:SetStyle(paused and "violet" or "dark")
-	v.pause:SetActive(open)
+	openPill(open and W.L["Close"] or W.LC("button", "Open"), open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true))
+	pausePill()
 	D.PaintAdvert(v, open)
 	-- (round 13, I24) closed: Pause and Advertise do nothing, so they look dimmed (alpha only)
 	v.pause:SetAlpha(open and 1 or 0.5)

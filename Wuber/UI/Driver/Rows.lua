@@ -577,7 +577,9 @@ end
 -- room for the right-hand text before it is set, so T.Fit measures it at its base size, not
 -- at the width the last (shorter) text left behind
 local function roomRight(r)
-	r.right:SetWidth(math.max(68, (N(r:GetWidth()) or 300) * 0.5))
+	local wdt = N(r:GetWidth()) or 300
+	r.right:SetWidth(math.max(68, wdt * 0.5))
+	return wdt -- the row's width, for layRow in the same paint
 end
 
 -- Lays a row out: the name and what on one line (with the chips under them when shown).
@@ -594,11 +596,11 @@ end
 -- second (r.grown; base height = what the list gave the row). Lists place the next row by r:GetHeight().
 local CHIP_LINE = 22 -- an 18-high chip and 4 clear
 local RowsTextW = textW
-local function layRow(r)
+local function layRow(r, wdt) -- wdt: the row's width when this paint has read it already
 	-- (#260, #272) the room a row gives its name and its right-hand words: textW (the font table's width) plus 7%, as the game
 	-- draws them (Build.lua and Mini.lua use textW as it is, with their own spare)
 	local function textW(fs) return math.ceil(RowsTextW(fs) * 1.07) end
-	local wdt = N(r:GetWidth()) or 300
+	wdt = wdt or N(r:GetWidth()) or 300
 	-- the height the list gave the row: ours less what we added, unless the list has set it again since
 	local hNow = N(r:GetHeight()) or ROW_H
 	local base = (r.laidH and math.abs(hNow - r.laidH) < 0.5) and (hNow - (r.grown or 0)) or hNow
@@ -629,21 +631,18 @@ local function layRow(r)
 	-- clear of the Options button; else first in the chip flow under them. Never cut.
 	local owes = r.owes ~= nil and r.owes:IsShown()
 	local owesIn, owesX = false, 0
+	local owesW
 	if owes then
-		local tw = N(r.owes:GetWidth()) or 60
+		owesW = N(r.owes:GetWidth()) or 60
 		local ww = math.ceil(need * 1.07)
 		local nameBox = math.max(20, nw)
-		if not stacked and nameBox + ww + 6 + tw <= room then
+		if not stacked and nameBox + ww + 6 + owesW <= room then
 			owesIn, owesX = true, x0 + nameBox + ww + 6
 			r.what:SetWidth(math.max(20, ww))
 		end
 	end
 	local owesFlow = owes and not owesIn and r.owes or false
-	local coupon = r.coupon ~= nil and r.coupon:IsShown()
-	local invite = r.getapp ~= nil and r.getapp:IsShown()
-	local replyBtn = r.replyBtn ~= nil and r.replyBtn:IsShown()
 	local pass = r.pass ~= nil and r.pass:IsShown()
-	local chips = invite or coupon or r.again:IsShown() or r.station:IsShown() or (r.heard ~= nil and r.heard:IsShown()) or (r.reply ~= nil and r.reply:IsShown()) or replyBtn or pass or owesFlow ~= false
 	-- the chip lines first (their count is the row's height): line 1 is the row's second line
 	local line, x = 1, x0
 	local full = wdt - 8
@@ -652,23 +651,25 @@ local function layRow(r)
 	local function flow(limit) -- limit: where the first chip line ends
 		line, x, places = 1, x0, {}
 		for _, chip in ipairs({ owesFlow, r.coupon or false, r.heard or false, r.reply or false, r.replyBtn or false, r.station, r.again, r.getapp or false }) do
-			if chip and chip:IsShown() then
-				local cw = N(chip:GetWidth()) or 60
+			-- (the owes tag is in the list only when shown, and its width is read above)
+			if chip and (chip == owesFlow or chip:IsShown()) then
+				local cw = chip == owesFlow and owesW or N(chip:GetWidth()) or 60
 				if x + cw > limit and (x > x0 or limit < full) then
 					line, x, limit = line + 1, x0, full
 				end
-				places[#places + 1] = { chip, x, line }
+				places[#places + 1] = { chip, x, line, cw }
 				x = x + cw + 5
 			end
 		end
 	end
 	flow(stacked and column or full)
+	local chips = #places > 0 or pass -- every shown chip has a place
 	local lift = 0 -- the button up 2 and the chip lines down 1: only for a chip under the button's column
 	local low = 0 -- a 44-high row: the button OPT_LOW high and up 1 (over an 18-high pill) or 2 instead
 	if not stacked then
 		local under, underH = false, 0
 		for _, pl in ipairs(places) do
-			if pl[3] == 1 and pl[2] + (N(pl[1]:GetWidth()) or 60) > column then
+			if pl[3] == 1 and pl[2] + pl[4] > column then
 				under = true
 				underH = math.max(underH, N(pl[1]:GetHeight()) or 20)
 			end
@@ -693,24 +694,33 @@ local function layRow(r)
 	if math.abs(hNow - r.laidH) > 0.01 then r:SetHeight(r.laidH) end
 	-- a place by the row's left or right edge, dy from the middle of its base height (a grown row hangs
 	-- its lines from the top, so the first two stay where an ungrown row has them)
+	-- A region already there is left alone: only this function anchors these regions, always to r, so the four
+	-- values kept on the region are its whole anchor.
 	local function put(region, side, dx, dy)
+		local top = grown > 0
+		if top then dy = dy - base / 2 end
+		if region.laySide == side and region.layTop == top and region.layX == dx and region.layY == dy then return end
+		region.laySide, region.layTop, region.layX, region.layY = side, top, dx, dy
 		region:ClearAllPoints()
-		if grown > 0 then
-			region:SetPoint(side, r, "TOP" .. side, dx, dy - base / 2)
-		else
-			region:SetPoint(side, r, side, dx, dy)
-		end
+		region:SetPoint(side, r, top and ("TOP" .. side) or side, dx, dy)
 	end
 	put(r.disc, "LEFT", 10, 0)
 	local moreH = low > 0 and OPT_LOW or OPT_H
-	if math.abs((N(r.more:GetHeight()) or OPT_H) - moreH) > 0.01 then r.more:SetHeight(moreH) end
+	-- (only D.Row and this line size the Options button)
+	if (r.moreH or OPT_H) ~= moreH then
+		r.moreH = moreH
+		r.more:SetHeight(moreH)
+	end
 	put(r.more, "RIGHT", -6, stacked and -11 or (chips and 9 + 2 * lift + low or 0))
 	local two = chips or stacked
 	-- (HUNT-119) with a chip line under, the right text rides the name's line, clear of the pill
 	put(r.right, "RIGHT", -(stacked and 8 or (optW() + 10)), two and 9 or 0)
 	put(r.name, "LEFT", x0, two and 9 or 0)
-	r.what:ClearAllPoints()
-	r.what:SetPoint("LEFT", r.name, "RIGHT", 0, 0)
+	if not r.whatPlaced then -- always after the name: it follows the name by itself
+		r.whatPlaced = true
+		r.what:ClearAllPoints()
+		r.what:SetPoint("LEFT", r.name, "RIGHT", 0, 0)
+	end
 	if owesIn then put(r.owes, "LEFT", owesX, two and 9 or 0) end
 	for _, p in ipairs(places) do put(p[1], "LEFT", p[2], -11 - lift - (p[3] - 1) * CHIP_LINE) end
 	if pass then
@@ -1004,7 +1014,7 @@ function D.PaintRaidRow(r, row, t)
 	r.name:SetText(name)
 	r.name:SetTextColor(T.RGB("white"))
 	r.what:SetText(" · " .. what)
-	roomRight(r)
+	local wdt = roomRight(r)
 	r.right:SetText(right or "")
 	r.right:SetTextColor(T.RGB("muted"))
 	paintDisc(r, name, rc)
@@ -1016,7 +1026,7 @@ function D.PaintRaidRow(r, row, t)
 	paintReply(r, nil)
 	paintReplyBtn(r, nil)
 	if D.PaintMarks then D.PaintMarks(r, nil) end -- round 9 (UI.Driver.Customers)
-	layRow(r)
+	layRow(r, wdt)
 	-- (2.4) the game's word on the summon gives way to a shorter form where the row is too narrow (never cut)
 	local forms = SUMMON.forms[what]
 	for i = 2, forms and #forms or 0 do
@@ -1162,7 +1172,7 @@ function D.PaintRow(r, c, t)
 	end
 	r.what:SetText(" · " .. forms[1])
 	paintHeard(r, nil)
-	roomRight(r)
+	local wdt = roomRight(r)
 	local owes = r.flat and c.state == "arrived" and rc == "gold" and S(right) ~= nil and right ~= "" -- (look 2.6) the tag
 	paintOwes(r, owes and right or nil)
 	if owes then right = "" end -- the Options button keeps the right end
@@ -1179,7 +1189,7 @@ function D.PaintRow(r, c, t)
 	paintReply(r, c)
 	paintReplyBtn(r, c)
 	if D.PaintMarks then D.PaintMarks(r, c) end -- round 9: note and gift marks
-	layRow(r)
+	layRow(r, wdt)
 	local picked = 1
 	for i = 2, #forms do
 		if fits(r.what) then break end
@@ -1188,9 +1198,9 @@ function D.PaintRow(r, c, t)
 	end
 	if inlineHeard and picked > inlineHeard then
 		paintHeard(r, heard)
-		layRow(r)
+		layRow(r, wdt)
 	elseif not fits(r.what) then
-		layRow(r)
+		layRow(r, wdt)
 	end
 	rowArcane(r, c)
 	r:SetAlpha((c.state == "lead" and c.busy) and 0.5 or 1)
