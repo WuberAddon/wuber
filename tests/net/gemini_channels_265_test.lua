@@ -97,7 +97,9 @@ end)
 
 -- #4: kicked from LIVE and NEXT (both names stay listed for minutes): the control met no free slot of ours, latched the
 -- one-slot control, re-tested NEXT and rested in an outage 5, 10, 20, 30 minutes on name 2, never trying name 4.
--- (LIVE WuberNet, made by another player first, NEXT name 2)
+-- (LIVE WuberNet, made by another player first, NEXT name 2) Her echo is checked on every send, so the kick is seen while
+-- both names are still listed (no free slot of ours for the control): she may be back on WuberNet once the game lets
+-- her in again; what counts is a name of ours where her own message comes back after the kick.
 local function onWuberNet(w, d)
 	local first = T.rider(w, BOB)
 	T.settle(w, 30)
@@ -114,13 +116,14 @@ test("gemini 265 #4: a driver kicked from her two names gets back on a channel o
 	local C = chan(d)
 	ok(onWuberNet(w, d) ~= nil, "setup: LIVE WuberNet and NEXT name 2 (" .. names(d) .. ")")
 	w:advance(30)
+	local kickedAt = C.clock()
 	w:kickFromChannel("WuberNet", d, { stuck = 90 })
 	w:kickFromChannel(C.Name(2), d, { stuck = 90 })
 	local back = until_(w, 900, function()
-		local i = C.indexOf(d.W.CHANNEL)
-		return i ~= nil and i >= 3 and d.W.OnNetwork() and C.aliveFor(d.W.CHANNEL)
+		local at = type(d.W.CHANNEL) == "string" and tonumber(C.state().echoed[d.W.CHANNEL:lower()])
+		return C.indexOf(d.W.CHANNEL) ~= nil and d.W.OnNetwork() and at ~= nil and at > kickedAt
 	end)
-	ok(back ~= nil, "her own message comes back on name 3 or later (" .. tostring(d.W.CHANNEL) .. ": " .. names(d) .. "; "
+	ok(back ~= nil, "her own message comes back on a name of ours after the kick (" .. tostring(d.W.CHANNEL) .. ": " .. names(d) .. "; "
 		.. tostring(d.W.ChannelStatusLine and d.W.ChannelStatusLine()) .. ")")
 	ok(ours(d) <= 3, "never more names of ours than the two kicked ones and the new one (" .. names(d) .. ")")
 	T.clean(w)
