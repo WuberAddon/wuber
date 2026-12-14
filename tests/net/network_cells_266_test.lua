@@ -3,8 +3,9 @@
 --     that slot to WuberNet (20 s to the first driver; 2.6.4: 2 s). Now her first cold ask that comes back with no
 --     driver's answer starts the swap 6 s after it went, and WuberNet is joined the moment her faction name is left.
 -- (2) A one-slot rider among mixed drivers listed only the 2.6.5 half for minutes: no 2.6.5 driver had heard a 2.6.4
---     client yet, so none held WuberNet and no table named the 2.6.4 half. Now a 2.6.5 driver takes one look at
---     WuberNet (60 s, listening only) at the start of her first shift while her world may have 2.6.4 clients.
+--     client yet in that session, so none held WuberNet and no table named the 2.6.4 half. Now a 2.6.5 driver whose saved
+--     world heard a 2.6.4 client in the last 7 days takes one look at WuberNet (60 s, listening only) at the start of
+--     her first shift; a driver whose world never heard one takes none.
 -- (3) A rider with NO free slot among 2.6.4 drivers listed 40-45% at 5 min (2.6.4: 100%): with turns on she asked no
 --     driver for a list, and 2.6.4 drivers answer no table. Now, while nobody can be asked in turn, she asks one 2.6.4
 --     driver for her list as 2.6.4 did.
@@ -58,6 +59,12 @@ local function oldDriver(w, name, spot)
 	return c
 end
 
+-- (her saved world: a 2.6.4 client was heard on it a day ago; nothing in this session)
+local function heardOldYesterday(d)
+	local st = chan(d).state()
+	st.oldHeardAt = (d.env.GetServerTime and d.env.GetServerTime() or d.env.time()) - 86400
+end
+
 local OLD_NAMES = {}
 do
 	local first = { "Gorn", "Hilt", "Iska", "Jory", "Kael", "Lira", "Mott" }
@@ -101,6 +108,8 @@ test("network cells 2.6.6: a one-slot rider among mixed drivers lists the 2.6.4 
 	local r = T.rider(w, TESTCHAR, { channels = 19 })
 	r.W.ChannelLogOn = true
 	T.settle(w, 40)
+	heardOldYesterday(n1)
+	heardOldYesterday(n2)
 	for _, d in ipairs(olds) do d.W.SetDriving(true) end
 	n1.W.SetDriving(true)
 	n2.W.SetDriving(true)
@@ -124,50 +133,46 @@ test("network cells 2.6.6: a one-slot rider among mixed drivers lists the 2.6.4 
 	T.clean(w)
 end)
 
-test("network cells 2.6.6: a driver's look at WuberNet: once, 60 s, listening only; none in a world without 2.6.4", function()
+test("network cells 2.6.6: a driver's look at WuberNet: only when her world heard 2.6.4 lately; once, 60 s, listening only", function()
 	local w = slotsWorld(45)
 	local d = T.driver(w, ANITA, { netOnly = true })
+	local f = T.driver(w, BOB, { netOnly = true, spot = "Crossroads" })
 	d.W.ChannelLogOn = true
 	T.settle(w, 40)
+	heardOldYesterday(d) -- (f: a world that never heard a 2.6.4 client)
 	local sentOld = 0
 	local send = w.sendAddon
 	function w.sendAddon(self, client, prefix, text, chatType, target)
-		if client == d and chatType == "CHANNEL" and type(target) ~= "nil" then
+		if chatType == "CHANNEL" and (client == d or client == f) then
+			local nm = target
 			local id = tonumber(target)
-			local nm = id and d.env.GetChannelName and select(2, d.env.GetChannelName(id)) or target
+			if id and client.env.GetChannelName then nm = select(2, client.env.GetChannelName(id)) end
 			if type(nm) == "string" and nm:lower() == "wubernet" then sentOld = sentOld + 1 end
 		end
 		return send(self, client, prefix, text, chatType, target)
 	end
 	d.W.SetDriving(true)
-	local t0, onFrom, onTo, stays, mostNames = w.time, nil, nil, 0, 0
+	f.W.SetDriving(true)
+	local t0, onFrom, onTo, stays, fOn, most = w.time, nil, nil, 0, false, 0
 	local was = false
-	while w.time - t0 <= 600 do
+	while w.time - t0 <= 400 do
 		w:advance(1)
 		local on = inName(d, "WuberNet")
 		if on and not was then stays = stays + 1 onFrom = onFrom or (w.time - t0) end
 		if was and not on and not onTo then onTo = w.time - t0 end
 		was = on
+		if inName(f, "WuberNet") then fOn = true end
 		local n = ours(d)
-		if n > mostNames then mostNames = n end
+		if n > most then most = n end
 	end
 	eq(stays, 1, "one look at WuberNet" .. diag(d))
 	ok(onFrom ~= nil and onFrom <= 20, "at the start of her shift (" .. tostring(onFrom) .. ")")
 	ok(onTo ~= nil and onTo - onFrom <= 70, "about 60 s (" .. tostring(onFrom) .. " -> " .. tostring(onTo) .. ")")
-	eq(sentOld, 0, "nothing of hers sent on WuberNet in her look")
-	ok(mostNames <= 2, "never a third Wuber name (" .. mostNames .. ")")
+	eq(sentOld, 0, "nothing sent on WuberNet in the look (no 2.6.4 client there)")
+	ok(most <= 2, "never a third Wuber name (" .. most .. ")")
 	eq(slots(d).status().stats.driverLooks, 1, "one look counted")
-	-- her next session: her world heard no 2.6.4 client, and she looked: no look
-	d.W.SetDriving(false)
-	w:advance(200)
-	slots(d).reset()
-	d.W.SetDriving(true)
-	local t1, again = w.time, false
-	while w.time - t1 <= 200 do
-		w:advance(1)
-		if inName(d, "WuberNet") then again = true end
-	end
-	ok(not again, "no look in her next session (no 2.6.4 client heard)" .. diag(d))
+	ok(not fOn, "a driver whose world never heard a 2.6.4 client takes no look")
+	eq(slots(f).status().stats.driverLooks, 0, "no look counted for her")
 	T.clean(w)
 end)
 

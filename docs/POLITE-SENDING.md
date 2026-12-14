@@ -121,7 +121,7 @@ These limits live in the constants tables of the two ring files (their `K`), so 
 | An advert line is at most this many bytes. | `NETK.ADVERT_MAX` | 200 | `Wuber/Net/Outreach.lua` |
 | A periodic D goes to the community this many seconds after the last copy. | `CX.EVERY` | 80 | `Wuber/Net/Community.lua` |
 | A rider's Q copy to the community goes at most this often (seconds). | `CX.Q_GAP` | 60 | `Wuber/Net/Community.lua` |
-| (2.6.6) A 2.6.5 driver's look at WuberNet lasts this many seconds: once a session, at the start of her first shift, only while her world heard a 2.6.4 client in the last 7 days or nobody looked. She sends nothing there in it (a 2.6.4 client heard there starts the bridge, whose sends are counted as before). | `K.OLD_LOOK` | 60 | `Wuber/Net/ChannelSlots.lua` |
+| (2.6.6) A 2.6.5 driver's look at WuberNet lasts this many seconds: once a session, at the start of her first shift, only while her saved world heard a 2.6.4 client in the last 7 days (never on a world where none was heard). She sends nothing there in it (a 2.6.4 client heard there starts the bridge, whose sends are counted as before). | `K.OLD_LOOK` | 60 | `Wuber/Net/ChannelSlots.lua` |
 | (2.6.6) A rider with room for one Wuber name swaps it to WuberNet this many seconds after her first cold Q on her faction name went, came back, and no driver answered (else after 15 s, `K.RIDER_OLD_WAIT`). Nothing more is sent for it: her one Q on WuberNet, as before. | `K.SWAP_NOD` | 6 | `Wuber/Net/ChannelSlots.lua` |
 
 ## Wuber Eats (what a Mage and a buyer send each other)

@@ -25,8 +25,8 @@
 --   holds WuberNet in that slot instead (Mod.oneSlotSwap); back when no 2.6.4 client was heard for K.OLD_KEEP s and
 --   K.AFTER s more, or she listed nobody there for K.SWAP_NOBODY s, then her faction name for K.SWAP_REST s at least.
 --   2.6.6 (14 Dec 2026, the never-worse grid): the swap also starts K.SWAP_NOD s after her first cold Q there came back
---   with no driver's answer, and ends when only 2.6.5 drivers answered her; a 2.6.5 driver takes one listen-only look at
---   WuberNet (K.OLD_LOOK s, once a session, driverLook) while her world may have 2.6.4 clients.
+--   with no driver's answer, and ends when only 2.6.5 drivers answered her; a 2.6.5 driver whose saved world heard a 2.6.4
+--   client in K.OLD_DAYS takes one listen-only look at WuberNet (K.OLD_LOOK s, once a session, driverLook).
 --   B2 v4: a driver two slots (LIVE and NEXT, Net.Channels.nextAfter(LIVE): never a name it has skipped or written dead),
 --   never a third: while Net.Channels holds a name for its control, a look down or a test (Mod.holds), that name takes
 --   NEXT's slot and NEXT is left. A rider one (a second only as B13's bridge). Free slots only, COUNTED: never past
@@ -818,12 +818,13 @@ local function oldFresh(t)
 	return (S.oldAt ~= nil and t - S.oldAt <= K.OLD_KEEP) or t - S.oldXAt < K.OLD_X_KEEP
 end
 
--- 2.6.6 (14 Dec 2026, the never-worse grid: a one-slot rider among mixed drivers listed only the 2.6.5 half for minutes,
--- because no 2.6.5 driver had heard a 2.6.4 client yet, so none held WuberNet and no table named the 2.6.4 half). The
--- driver's look: once a session, at the start of her first shift, while her saved world says a 2.6.4 client was heard
--- in K.OLD_DAYS or nobody looked, she holds WuberNet in NEXT's slot for K.OLD_LOOK s and LISTENS only (no D, no Q: no
--- send of hers goes there for it). A 2.6.4 driver's D (every 60 s) or rider's Q heard there starts the bridge itself.
--- The look counts as her world's look (oldLookAt). Returns whether the look holds WuberNet now.
+-- 2.6.6 (14 Dec 2026, the never-worse grid: a one-slot rider among mixed drivers listed only the 2.6.5 half for minutes:
+-- no 2.6.5 driver had heard a 2.6.4 client yet in this session, so none held WuberNet and no table named the 2.6.4 half;
+-- the bridge only began when a 2.6.4 client happened to whisper one of them). The driver's look: once a session, at the
+-- start of her first shift, while her SAVED world says a 2.6.4 client was heard in the last K.OLD_DAYS (never on a world
+-- where none was heard: a fresh driver takes no look), she holds WuberNet in NEXT's slot for K.OLD_LOOK s and LISTENS
+-- only (no D, no Q of hers goes there for it). A 2.6.4 driver's D (every 60 s) or rider's Q heard there starts the bridge
+-- itself. Returns whether the look holds WuberNet now.
 local function driverLook(t)
 	if S.dLookFrom then
 		local inAt = S.inSince[oldName():lower()]
@@ -833,9 +834,9 @@ local function driverLook(t)
 	if S.dLooked or not driving() then return false end
 	S.dLooked = true
 	local ws = worldState()
-	if not oldLookDue(ws) then return false end
+	local heard = type(ws) == "table" and tonumber(ws.oldHeardAt) or nil
+	if not (heard and clock() - heard <= K.OLD_DAYS) then return false end
 	S.dLookFrom = t
-	ws.oldLookAt = clock()
 	S.stats.driverLooks = S.stats.driverLooks + 1
 	say("old_look", "driver")
 	return true
