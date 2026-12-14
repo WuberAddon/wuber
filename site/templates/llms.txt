@@ -18,6 +18,8 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 - `/wuber test`: Check my game
 - `/wuber why`: what Wuber is hiding right now and why
 - `/wuber minimap`: show or hide the minimap button
+- `/wuber improve`: copy chat lines Wuber was unsure about, names removed (`/wuber improve clear` empties the list; nothing is sent)
+- `/wuber netreport`: counts-only report of how Wuber's messages went this session, no player names (nothing is sent)
 - `/wuber bug`: open Report a bug (nothing is sent; you copy the report)
 - `/wuber findlog`: show how and when Wuber found each driver (stays on your PC)
 - `/wuber eats off`: turn Wuber Eats off or on (`on` brings it back)
@@ -31,6 +33,9 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 - Wuber Helper and faster cross-layer finds: an optional Windows app ({{base}}helper/) shares one driver list per realm and faction so open drivers show up within seconds across layers; guild and group driver sharing is on by default in Settings.
 - Safety and blocks: drivers can block a rider who left or declined before the summon, and Scroll of Liminal Passage abuse protection is on by default (hop routes are off in {{version}}).
 - Raid summons: summons for your own raid at no charge.
+- Ride effects: twelve moments of a ride have their own effect (booking taken, driver found, new portal, portal on the driver's nameplate, beam-up, arrival, thanks, fare paid, big tip, five stars, tonight's goal, milestones). Founder and VIG drivers turn the summon gold. Reduce motion shows still pictures; effects never play in combat.
+- Chat channels: Wuber uses your faction's own channel first, with WuberNet as a backup. If the game will not let a character into the hidden channel, hidden whispers still find drivers and book rides. A channel that stops working is replaced automatically. You are in the channel only while the window is open or your shift is running, and for two minutes after (a delivering Wuber Eats Mage stays). Wuber uses at most two free channel slots and never leaves a channel of yours; keep 3 free for the fastest updates (Check my game shows them).
+- Also: a gold goal for tonight, ride coupons (a free summon a driver gives a player), a note to Warlocks when riders wait where no driver is open, and a `Normal` or `Tall` window.
 - Driver titles, Trophy shelf and Your week: Learner, Cabbie (10), Black Cab (50), Chauffeur (250), Has The Knowledge (1000); Trophy shelf on Trips shows every medal and how to earn it; Your week recaps rides, time saved and medals.
 - Nine languages (machine translated).
 
