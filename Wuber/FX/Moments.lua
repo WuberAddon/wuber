@@ -471,7 +471,7 @@ function FX.PlayBeam(r, opts)
 	local c = gold and { 0.976, 0.773, 0.243 } or info.tint or FX.AD_VIOLET
 	card.art:SetVertexColor(c[1], c[2], c[3], 1)
 	local dur = info.count / info.fps
-	local run = { start = W.Num(GetTime()) or 0, still = still, gold = gold, dur = dur, info = info, card = card }
+	local run = { start = clock(), still = still, gold = gold, dur = dur, info = info, card = card }
 	beam.run = run
 	beamFrame(card.art, info, still and (info.still or 0) or 0)
 	local peak = 0.85
@@ -479,7 +479,7 @@ function FX.PlayBeam(r, opts)
 	card:Show()
 	card:SetScript("OnUpdate", function()
 		if beam.run ~= run then return end
-		local t = (W.Num(GetTime()) or 0) - run.start
+		local t = clock() - run.start
 		if t >= dur then beamStop() return end
 		if run.still then return end
 		local fr = math.min(info.count - 1, math.floor(t * info.fps))

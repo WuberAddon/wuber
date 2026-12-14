@@ -876,13 +876,13 @@ function P.BeamOn(riderKey, casterKey, gold)
 	local c = gold and { 0.976, 0.773, 0.243 } or info.tint or fx.AD_VIOLET
 	h.art:SetVertexColor(c[1], c[2], c[3], 1)
 	h.art:SetTexCoord(fx.FrameCoords(info.sheet, info.first))
-	local run = { start = W.Num(GetTime()) or 0, gold = gold == true, dur = info.count / info.fps }
+	local run = { start = clock(), gold = gold == true, dur = info.count / info.fps }
 	beamP.unit, beamP.key, beamP.run = unit, riderKey, run
 	h:SetAlpha(0)
 	h:Show()
 	h:SetScript("OnUpdate", function()
 		if beamP.run ~= run then return end
-		local t = (W.Num(GetTime()) or 0) - run.start
+		local t = clock() - run.start
 		if t >= run.dur then beamRelease() return end
 		local fr = math.min(info.count - 1, math.floor(t * info.fps))
 		if fr ~= run.frame then
