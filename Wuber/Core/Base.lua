@@ -66,6 +66,20 @@ function W.IsTestBuild()
 	local ok, v = pcall(get, ADDON, "X-Wuber-Test-Build")
 	return ok and v == "1"
 end
+-- TEST BUILDS ONLY: the Lab bar's two-account test (W.LabCrewWaiver, set for the session and counted only beside the
+-- marker) opens a driver on the live network, so that driver is private: she answers, invites and whispers only the
+-- test's other account (W.LabCrewPartner), and her channel beacon goes out behind W.LAB_WRAP, a kind no released
+-- Wuber reads (Net.Transport wraps it, a test build's Net.Inbox unwraps it).
+W.LAB_WRAP = "LT~"
+function W.LabPrivate()
+	return W.LabCrewWaiver == true and W.IsTestBuild()
+end
+-- true: this character is private and name is not the partner (nobody is, while the partner is unknown)
+function W.LabStranger(name)
+	if not W.LabPrivate() then return false end
+	local k = W.Key(W.Str(name))
+	return k == nil or (k ~= W.Key(W.LabCrewPartner) and k ~= W.Key(W.UnitName("player")))
+end
 -- the version this window puts on the wire (beacon, ride request, crew hello, bell): W.VERSION, with "-dev" after it in a test install
 function W.WireVersion()
 	local v = W.VERSION

@@ -256,3 +256,63 @@ test("crew ready: the Lab's crew waiver opens a solo driver only in a marked tes
 	eq(DR.AutoPauseReason(), "crew", "and pauses for it")
 	T.clean(w)
 end)
+
+-- the Lab's two-account test is on the live network: while the waiver is on, the driver is private to her partner
+local function privacy(marked)
+	local w, a, DR = setup({})
+	local b, c = T.rider(w, BEA), T.rider(w, CAL)
+	a.testBuild, b.testBuild = marked, marked
+	a.crewRule = marked -- (unmarked: the old solo harness, so that she can open at all)
+	a.W.LabCrewWaiver, a.W.LabCrewPartner = true, BEA
+	T.settle(w)
+	eq(DR.SetOpen(true), true, "open")
+	w:advance(10)
+	return w, a, DR, b, c
+end
+
+local function whisperedTo(w, from, to)
+	local n = 0
+	for _, x in ipairs(w.whispers) do
+		if x.from == from and x.to == to then n = n + 1 end
+	end
+	return n
+end
+
+test("crew ready: with the Lab's waiver on, only the partner hears the driver or gets a booking", function()
+	local w, a, DR, b, c = privacy(true)
+	ok(b.W.drivers[key(ANA)], "the partner lists the driver")
+	eq(c.W.drivers[key(ANA)], nil, "a third rider never lists her")
+	-- everything a stranger could try: a ride request, a chat request, a whisper and a line in public chat
+	c.W.SendTo(ANA, "R", c.W.NewRideId(), SPOT, "5000", "0", "")
+	w:botWhisper(CAL, a, "WTB summon to " .. SPOT .. " for 50s")
+	w:advance(5)
+	w:botWhisper(CAL, a, "inv")
+	say(w, faction(a), "WTB summon to " .. SPOT, "Dan Dyer", true)
+	w:advance(30)
+	eq(invitesTo(w, CAL), 0, "no invite for the stranger")
+	eq(invitesTo(w, "Dan Dyer"), 0, "nor for public chat")
+	eq(DR.customers[key(CAL)], nil, "not on the list")
+	eq(#a.W.incoming, 0, "no request taken")
+	eq(whisperedTo(w, ANA, CAL), 0, "no whisper back")
+	eq(a.W.Invite(CAL), false, "nothing invites a stranger")
+	-- a stranger already on the list from before the waiver is never picked
+	a.W.LabCrewWaiver = nil
+	w:botWhisper(CAL, a, "inv")
+	a.W.LabCrewWaiver = true
+	eq(DR.NextWaiting(), nil, "no stranger is next")
+	ok(b.W.RequestRide(key(ANA)), "the partner books")
+	w:advance(10)
+	ok(DR.customers[key(BEA)], "and is taken")
+	DR.SetOpen(false)
+	w:advance(10)
+	eq(b.W.drivers[key(ANA)], nil, "her closing reaches the partner")
+	T.clean(w)
+end)
+
+test("crew ready: without the test-build marker the waiver makes nobody private", function()
+	local w, a, _, b, c = privacy(false)
+	eq(a.W.LabPrivate(), false, "a published build")
+	ok(b.W.drivers[key(ANA)], "the partner lists her")
+	ok(c.W.drivers[key(ANA)], "and so does anyone else")
+	T.clean(w)
+end)

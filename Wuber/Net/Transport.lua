@@ -307,6 +307,14 @@ local function transmit(item)
 		W.net.failed = W.net.failed + 1
 		return true
 	end
+	-- (TEST BUILDS ONLY, W.LabPrivate) a private test driver: nothing to a stranger, nothing over the guild, group or
+	-- community routes, and her channel message goes wrapped (below)
+	local private = W.LabPrivate()
+	if private and (item.route or item.target == CX.TARGET
+		or (item.chan == "WHISPER" and W.LabStranger(item.target))) then
+		dropped(item.kind)
+		return true, true
+	end
 	if item.route then return transmitRoute(item) end
 	local target = item.target
 	if item.target == CX.TARGET then
@@ -363,6 +371,7 @@ local function transmit(item)
 		end
 	end
 	local text, orderKey, order = ORDER.text(item)
+	if private and item.chan == "CHANNEL" then text = W.LAB_WRAP .. text end
 	local out = { pcall(CI.SendAddonMessage, W.PREFIX, text, item.chan, target) }
 	-- Send-result counter (read by the tests and by diagnostics; never alters send behaviour)
 	local results = W.net.results
@@ -1018,7 +1027,7 @@ end
 -- Invites a player to our group (no click needed). Returns whether the call went through.
 function W.Invite(name)
 	name = address(name)
-	if not name then return false end
+	if not name or W.LabStranger(name) then return false end
 	local fn = type(C_PartyInfo) == "table" and C_PartyInfo.InviteUnit or nil
 	if type(fn) ~= "function" then fn = InviteUnit end
 	if type(fn) ~= "function" then return false end
