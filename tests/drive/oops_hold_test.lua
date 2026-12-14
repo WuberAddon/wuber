@@ -246,3 +246,73 @@ test("862: a buyer's portal line is still invited", function()
 		eq(invitesTo(w), 1, "invited: " .. line)
 	end
 end)
+
+-- Lifting the hold Oops made lifts Oops's memory of the player too: a card with no hold blocks nothing. The words
+-- marked wrong stay marked, so each rider below comes back with other words.
+local NEW_LINE = "need summon to Undercity please"
+
+local LIFTS = {
+	["an invite by hand"] = function(w, a, DR)
+		say(w, a, ASK)
+		DR.Invite(DR.customers[key(MAGE)])
+		w:advance(5)
+	end,
+	["Lift on the customer card"] = function(_, _, DR)
+		DR.SetServeHold(MAGE, false)
+	end,
+	["the 30 days running out"] = function(w, _, DR)
+		local b = DR.db.book
+		b.hold[key(MAGE)] = 1 -- the hold's date is long past
+	end,
+}
+
+for how, lift in pairs(LIFTS) do
+	for _, reload in ipairs({ false, true }) do
+		test("862: after " .. how .. (reload and " and a /reload" or "") .. " the player is served again", function()
+			local w, a, DR = setup()
+			wrongInviteThenOops(w, a, DR, ASK)
+			if reload then
+				a = w:reload(a)
+				w:advance(5)
+				DR = a.W.Drive
+				ok(DR.SetOpen(true), "open again")
+				w:advance(3)
+			end
+			lift(w, a, DR)
+			if reload then
+				a = w:reload(a)
+				w:advance(5)
+				DR = a.W.Drive
+				ok(DR.SetOpen(true), "open again")
+				w:advance(3)
+			end
+			if DR.customers[key(MAGE)] then DR.Remove(DR.customers[key(MAGE)], "drop") end
+			w:advance(90)
+			local before, whispers = invitesTo(w), #w:whispersTo(MAGE)
+			say(w, a, NEW_LINE)
+			eq(DR.ServeHold(MAGE), nil, "no hold on the card")
+			eq(invitesTo(w), before + 1, "invited by itself again")
+			ok(#w:whispersTo(MAGE) >= whispers, "whisper count never falls")
+		end)
+	end
+end
+
+test("862: after a lifted hold a portal line is answered again", function()
+	local w, a, DR = setup()
+	wrongInviteThenOops(w, a, DR, ASK)
+	DR.SetServeHold(MAGE, false)
+	eq(DR.OopsPortal("WTB port to UC", MAGE, "ignore", nil, "Undercity"), "ignore", "the player is no longer marked")
+	eq(select(2, DR.OopsPortal(ASK, MAGE, "ignore", nil, "Undercity")), "you marked these words as a wrong invite",
+		"the words stay marked")
+end)
+
+test("862: Lift then Oops again holds them again", function()
+	local w, a, DR = setup()
+	wrongInviteThenOops(w, a, DR, ASK)
+	DR.SetServeHold(MAGE, false)
+	say(w, a, NEW_LINE)
+	eq(DR.Oops(DR.customers[key(MAGE)]), true, "Oops again")
+	ok(DR.ServeHold(MAGE), "held")
+	eq(select(2, DR.OopsPortal("WTB port to UC", MAGE, "ignore", nil, "Undercity")),
+		"you marked this player's invite as wrong", "marked again")
+end)

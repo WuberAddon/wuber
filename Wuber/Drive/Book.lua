@@ -619,6 +619,7 @@ function DR.ServeHold(name)
 	if t <= stamp() then
 		b.hold[k] = nil
 		if type(b.oopsHold) == "table" then b.oopsHold[k] = nil end
+		call("OopsForget", k)
 		return nil
 	end
 	return t
@@ -628,6 +629,7 @@ end
 function DR.SetServeHold(name, on)
 	local k = keyOf(name)
 	if not k then return nil end
+	if on ~= true then call("OopsForget", k) end -- a lifted hold blocks nothing, Oops's mark included
 	local b = book(on == true)
 	if not b then return nil end
 	if type(b.hold) ~= "table" then
