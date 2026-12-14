@@ -70,6 +70,7 @@ local K = {
 	TURN_ON = true,       -- false: a list question with a version is answered as a lighthouse, and a rider keeps one home (the tests of that design)
 	TURN_MIN_VER = "2.6.5", -- a list question whose field 7 says this version or a newer one asks for my table
 	TABLE_ROWS = 12,      -- rows in one table (one packed list; two M for an asker who reads no packed list)
+	TABLE_Z = 3,          -- packed lists in one table at most (14 Dec: 1 Z lost n=40 rows between 5-min "still here"s; riders read 3)
 	X_KEEP = 300,         -- (2.6.5) a driver's own X is kept this long: a table's older word of her builds no row
 	CLOSED_TELL = 300,    -- a driver I held first-hand who closed or left is told as gone in my tables this long
 	HINT_GAP = 20,        -- the one name a table question may carry: I ask at most one such name in this many seconds ...
@@ -1421,10 +1422,9 @@ local function drawRows(rows, keep)
 	return sortRows(out), deck
 end
 
-local function tableRows(p, except, t)
-	local rows = heldRows(p, except, false)
-	local deck
-	if #rows > K.TABLE_ROWS - 1 then rows, deck = drawRows(rows, K.TABLE_ROWS - 1) end
+local function tableRows(p, except, t, max)
+	local rows, deck, max = heldRows(p, except, false), nil, max or K.TABLE_ROWS
+	if #rows > max - 1 then rows, deck = drawRows(rows, max - 1) end
 	local have = {}
 	for _, r in ipairs(rows) do have[r.key] = true end
 	local gone = {}
@@ -1438,7 +1438,7 @@ local function tableRows(p, except, t)
 		return a.key < b.key
 	end)
 	for _, r in ipairs(gone) do rows[#rows + 1] = r end
-	while #rows > K.TABLE_ROWS do table.remove(rows) end
+	while #rows > max do table.remove(rows) end
 	return rows, deck
 end
 
@@ -1470,18 +1470,18 @@ function Mod.turnTable(key, fields, b, t)
 	if not Mod.ensure() then return nil end
 	local q = Mod.parseQ(fields)
 	if not (q and q.turn) or onRideWithMe(key) then return nil end
-	local gapAt = S.gap[key]
-	if gapAt and t - gapAt < K.LIST_GAP then return nil end
-	local rows, deck = tableRows(q.place, key, t)
+	if S.gap[key] and t - S.gap[key] < K.LIST_GAP then return nil end
+	local packed = q.packed == true and K.PACKED_ON == true
+	local max = packed and K.TABLE_ROWS * K.TABLE_Z or K.TABLE_ROWS
+	local rows, deck = tableRows(q.place, key, t, max)
 	local others = #rows
 	local me = W.CleanName(W.UnitName("player"))
 	if type(b) == "table" and me and (q.place == "" or same(b.dest, q.place)) then
 		table.insert(rows, 1, { name = me, key = myKey(), state = b.state, price = b.price, place = b.dest, age = 0, mark = 1 })
-		if #rows > K.TABLE_ROWS then table.remove(rows) others = others - 1 end
+		if #rows > max then table.remove(rows) others = others - 1 end
 	end
-	local packed = q.packed == true and K.PACKED_ON == true
 	local out = {}
-	for _ = 1, packed and 1 or 2 do
+	for _ = 1, packed and max / K.TABLE_ROWS or 2 do
 		local fields2, _, used = (packed and Mod.buildZ or Mod.buildM)("f", rows, nil, q.place, packed and fields.cold or nil) -- (a cold answer's id)
 		if not fields2 then break end
 		out[#out + 1] = { packed and "Z" or "M", unpack(fields2, 1, table.maxn(fields2)) }
