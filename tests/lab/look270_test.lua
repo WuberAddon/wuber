@@ -137,3 +137,47 @@ test("lab look270: /lab auto stop forgets a pending run, and words of its own st
 	eq(L.db.autoResume, nil)
 	eq(L.AutoStop(), false, "nothing to stop")
 end)
+
+test("lab look270: the real pickup happens where you stand, and Stowaways is put back as it was", function()
+	local w, c, L = setup()
+	local S = c.W.Stow
+	if not (S and S.OpenShelf) then return clean(w) end
+	c.W.db.stow = { list = { s1 = { n = 3, first = 1, where = "Ratchet" } }, toast = true }
+	c.W.Char().stow = { got = { ["1:c1"] = true } }
+	local nothingSent = watchSends(w, c)
+	ok(L.AutoStart({ words = { "a270_stow_lift", "a270_stow_address" }, exact = true }), "started")
+	finish(w, L)
+	local r = look(c)
+	for _, game in ipairs({ "lift", "address" }) do
+		for _, part in ipairs({ "pickup", "eases", "finishes", "portal", "saved", "in_list" }) do
+			local name = "stow_" .. game .. "_" .. part
+			eq(r[name] and r[name].status, "pass", name .. ": " .. tostring(r[name] and r[name].value or (r["a270_stow_" .. game] or {}).value))
+		end
+	end
+	eq(S.LabSpotOverride, nil, "the pretend switch is off again")
+	local list = c.W.db.stow.list
+	eq(list.s1.n, 3, "the list as it was")
+	local n = 0
+	for _ in pairs(list) do n = n + 1 end
+	eq(n, 1, "nobody new on it")
+	eq(c.W.db.stow.toast, true)
+	eq(c.W.Char().stow.got["1:c1"], true, "today's marks as they were")
+	eq(L.db.stowSnap, nil, "no copy left")
+	nothingSent()
+	clean(w)
+end)
+
+test("lab look270: a pickup check cut off by a /reload is put back at the next login", function()
+	local w, c, L = setup()
+	if not c.W.Stow then return clean(w) end
+	c.W.db.stow = { list = { s2 = { n = 9 } } }
+	L.db.stowSnap = { who = L.me, account = { list = { s1 = { n = 1 } } }, char = nil }
+	c = w:reload(c)
+	settle(w)
+	w:advance(3)
+	eq(c.W.db.stow.list.s2, nil, "what the check saved is gone")
+	eq(c.W.db.stow.list.s1.n, 1, "what was there is back")
+	eq(c.W.Stow.LabSpotOverride, nil)
+	eq(c.ns.WuberLab.db.stowSnap, nil)
+	clean(w)
+end)

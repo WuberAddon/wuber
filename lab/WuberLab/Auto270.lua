@@ -2,8 +2,9 @@
 -- own functions and reads Wuber's own frames; nothing is sent, nothing secure or protected is touched, and nothing outside
 -- the game sends input. Each check writes one named result line to WuberLabDB.look270[character] (tools\labreport prints
 -- "== 2.7.0 look"), with the value it saw; a failed one is also a "look" in the Auto check.
---   Auto check screens (a270_*): today's Stowaway places for both factions, the shelf, both games played to the end through
---   the stage's own scripts (three misses first), the eyes, the pickup into the Passenger list, the new Settings switches,
+--   Auto check screens (a270_*): today's Stowaway places for both factions and every pool spot's position, the shelf, a real
+--   pickup of one creature per game where the character stands (the Lab pretends the spot is here; three misses first, the
+--   portal, the Passenger list, then all put back), the eyes, the new Settings switches,
 --   the flight map page and row, Oops' hold, and a line for what is not built yet.
 --   Passive, at every flight map the player opens: the game's own list against Wuber's "still needed" list, and the card.
 -- A part of Wuber that is missing is "skip", never an error. New file: restart the game once.
@@ -207,6 +208,29 @@ check({ id = "a270_stow_factions",
 			verdict(out, "stow_faction_safe_" .. side, ok and "pass" or "fail",
 				("%d spots over %d days, %s"):format(slots, DAYS + 1, ok and "none unsafe" or (#bad > 0 and table.concat(bad, "; ") or "no spots at all")))
 		end
+		-- every spot of the pool a side can ever be given: it has a position to walk to, and is not the other side's town
+		if type(S.POOL) == "table" and has(W, "ExactPlace") and has(W, "PlaceWorld") then
+			for _, side in ipairs({ "H", "A" }) do
+				local total, bad = 0, {}
+				for _, p in ipairs(S.POOL) do
+					if p.side == side or p.side == "B" then
+						total = total + 1
+						local place = W.ExactPlace(p.name)
+						local pin = type(S.PINS) == "table" and S.PINS[p.name] or nil
+						local cont, x, y
+						if pin and (not place or (type(S.ALWAYS) == "table" and S.ALWAYS[p.name])) then cont, x, y = pin[1], pin[2], pin[3]
+						elseif place then cont, x, y = W.PlaceWorld(place) end
+						local why
+						if not ((cont == 0 or cont == 1) and num(x) and num(y)) then why = "no position"
+						elseif place and has(W, "PlaceUsable") and not W.PlaceUsable(place, side) then why = "the other faction's town" end
+						if why then bad[#bad + 1] = p.name .. ": " .. why end
+					end
+				end
+				verdict(out, "stow_pool_reachable_" .. side, total > 0 and #bad == 0 and "pass" or "fail",
+					("%d spots in the pool, %s"):format(total, #bad == 0 and "each with a position, none the other faction's"
+						or table.concat(bad, "; ", 1, math.min(#bad, 5))))
+			end
+		end
 		if has(W, "PlaceUsable") and type(W.PLACES) == "table" then
 			for _, side in ipairs({ "H", "A" }) do
 				local towns, bad = 0, {}
@@ -276,20 +300,90 @@ local function fire(f, name, ...)
 	return fn ~= nil
 end
 
--- a real pickup (not a demo) on a spot of the check's own: what it saves is put back after
-local function openStage(W, st, creature)
+---------------------------------------------------------------------------
+-- The real pickup, where the character stands: the Lab pretends one of today's spots is here (Stow.LabSpotOverride, which
+-- Stowaways reads only while this Lab is loaded), presses the shelf's own button, plays the game and reads the list.
+-- Everything saved by it is put back; a copy is kept in WuberLabDB first, so a /reload in the middle puts it back too.
+---------------------------------------------------------------------------
+
+local function putBack()
+	local snap = type(L.db) == "table" and L.db.stowSnap or nil
+	local W = W_()
+	if type(snap) ~= "table" or not (W and type(W.db) == "table") then return end
+	W.db.stow = snap.account
+	if snap.who == L.me then
+		local char = has(W, "Char") and W.Char() or nil
+		if type(char) ~= "table" then return end
+		char.stow = snap.char
+	end
+	L.db.stowSnap = nil
+end
+
+L.OnLogin(function() L.After(1, function() L.Safe("2.7.0 put Stowaways back", putBack) end) end)
+
+local function openSpot(S, W, st, game)
+	local spots, day, now = S.Today()
+	if not spots then return "no timetable yet (side or time unknown)" end
+	for _, s in ipairs(S.Open(spots, now)) do
+		local c = S.BY_ID[s.creature]
+		if c and c.game == game and not s.surprise then
+			st.spot, st.day, st.creature = s, day, s.creature
+			return true
+		end
+	end
+	return "no creature with this game is out just now"
+end
+
+-- the shelf's "Pick it up" button for the spot, as the player would press it
+local function pickButton(frame, id, depth)
+	if type(frame) ~= "table" or depth > 8 or type(frame.GetChildren) ~= "function" then return nil end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if type(child.spot) == "table" and child.spot.id == id and child.pick and child:IsShown() then
+			return child.pick:IsShown() and child.pick or nil
+		end
+		local found = pickButton(child, id, depth + 1)
+		if found then return found end
+	end
+	return nil
+end
+
+local function openStage(W, st, game)
 	local S = st.S
-	local db, char = W.db, has(W, "Char") and W.Char() or nil
-	keep(db, "stow")
-	keep(char, "stow")
-	local day = S.Day(S.Now()) or 0
-	local frame = S.OpenStage({ id = "lab270-" .. creature, creature = creature, rarity = "common", place = "Ratchet", kind = "town" }, day)
-	local s = frame and frame.wuberStage
-	if not s or not s.game then return "the game page did not open" end
+	local char = has(W, "Char") and W.Char() or nil
+	if type(W.db) ~= "table" or type(char) ~= "table" then return "Wuber's saved data is not loaded" end
+	local why = openSpot(S, W, st, game)
+	if why ~= true then return why end
+	putBack() -- (a copy left over from a run that was cut off)
+	L.db.stowSnap = { who = L.me, account = deep(W.db.stow), char = deep(char.stow) }
+	undo(function()
+		rawset(S, "LabSpotOverride", nil)
+		pcall(putBack)
+		if has(S, "RefreshShelf") then pcall(S.RefreshShelf) end
+		if has(W.UI, "Show") then pcall(W.UI.Show, "home") end
+	end)
+	char.stow = nil -- (nothing counts as picked up today while the check runs)
 	if has(W, "Sound") then patch(W, "Sound", function() end) end -- (a fast game would be a burst of notes)
-	st.s, st.creature, st.steps, st.errors = s, creature, 0, num(S.errors) or 0
-	st.had = has(S, "Entry") and S.Entry(creature) and (num(S.Entry(creature).n) or 0) or 0
-	undo(function() if has(S, "HideDemo") then pcall(S.HideDemo) end end)
+	if type(W.FX) == "table" and has(W.FX, "Play") then patch(W.FX, "Play", function() end) end
+	rawset(S, "LabSpotOverride", st.spot.place)
+	local here = S.Here(st.spot)
+	if not here.here then return "Wuber does not take the pretend spot here (" .. tostring(here.reason or "no switch in this Wuber") .. ")" end
+	local open = S.OpenStage
+	local frame
+	patch(S, "OpenStage", function(...)
+		frame = open(...)
+		return frame
+	end)
+	if not S.OpenShelf() then return "the shelf did not open" end
+	local body = has(W.UI, "GetTab") and W.UI.GetTab("Ride") or nil
+	local button = pickButton(body, st.spot.id, 0)
+	st.pressed = button ~= nil and (X.press(button))
+	local s = frame and frame.wuberStage
+	if not s or not s.game then
+		st.noStage = button and "the button opened no game" or "no Pick it up button on the shelf for this spot"
+		return true
+	end
+	st.s, st.steps, st.errors = s, 0, num(S.errors) or 0
+	st.had = has(S, "Entry") and S.Entry(st.creature) and (num(S.Entry(st.creature).n) or 0) or 0
 	return true
 end
 
@@ -321,6 +415,7 @@ local function liftStep(W, st)
 			end
 		end
 		update(s.frame, STEP)
+		if s.portal and s.portal:IsShown() then st.portal = true end
 		noteEased(st)
 		st.steps = st.steps + 1
 		if st.steps >= LIMIT then return true end
@@ -348,6 +443,7 @@ local function addressStep(W, st)
 		local update = script(s.frame, "OnUpdate")
 		if not update then return true end
 		update(s.frame, STEP)
+		if s.portal and s.portal:IsShown() then st.portal = true end
 		noteEased(st)
 		st.steps = st.steps + 1
 		if st.steps >= LIMIT then return true end
@@ -357,6 +453,10 @@ end
 
 local function judgeGame(W, st, out, game)
 	local S, s = st.S, st.s
+	verdict(out, "stow_" .. game .. "_pickup", st.pressed and s and "pass" or "fail",
+		("%s pretended here: %s"):format(tostring(st.spot.place), st.pressed and s and "Pick it up pressed on the shelf, the game opened"
+			or st.noStage or "the button did not press"))
+	if not s then return end
 	local g = s.game
 	local e = st.eased
 	verdict(out, "stow_" .. game .. "_eases", e and e.at >= 3 and e.said and e.said ~= "" and "pass" or "fail",
@@ -368,10 +468,15 @@ local function judgeGame(W, st, out, game)
 	local shown = card and card:IsShown() and card.sticker and card.sticker:IsShown()
 	verdict(out, "stow_" .. game .. "_finishes", g and g.done and shown and "pass" or "fail",
 		("game %s after %d steps; payoff card %s"):format(g and g.done and "finished" or "not finished", st.steps, shown and "with its sticker" or "not shown"))
+	verdict(out, "stow_" .. game .. "_portal", st.portal and "pass" or "fail",
+		st.portal and "the portal opened for it" or "no portal during the payoff")
+	verdict(out, "stow_" .. game .. "_saved", S.Got(st.day, st.spot.id) and "pass" or "fail",
+		S.Got(st.day, st.spot.id) and "marked as picked up here today" or "not marked as picked up")
 	local c = S.BY_ID and S.BY_ID[st.creature]
 	local entry = has(S, "Entry") and S.Entry(st.creature)
 	local listed = false
-	if entry and has(S, "OpenList") and S.OpenList() then
+	local listButton = card and card.list
+	if entry and listButton and X.press(listButton) then -- (the card's own "Passenger list" button)
 		listed = onScreen(X.scan(W), c and c.name or st.creature)
 	end
 	verdict(out, "stow_" .. game .. "_in_list", entry and (num(entry.n) or 0) == st.had + 1 and listed and "pass" or "fail",
@@ -382,20 +487,25 @@ local function judgeGame(W, st, out, game)
 end
 
 for _, v in ipairs({
-	{ "lift", "s1", "Give it a lift", liftStep },
-	{ "address", "s4", "Repeat the address", addressStep },
+	{ "lift", "Give it a lift", liftStep },
+	{ "address", "Repeat the address", addressStep },
 }) do
 	check({ id = "a270_stow_" .. v[1], maxWait = 30,
-		title = "Stowaways: " .. v[3] .. " played to the end, three misses first, then the sticker in the list (put back after)",
+		title = "Stowaways: a real pickup where you stand, " .. v[2] .. " with three misses, then the Passenger list (put back after)",
 		run = function(W, st)
 			local S, why = stow(W)
 			if not S then return why end
 			if not has(S, "OpenStage") then return "no game page (Stow.OpenStage)" end
 			if L.InCombat() then return "not in combat" end
+			if type(S.Here) ~= "function" or not has(S, "OpenShelf") then return "Stowaways' screens are not in this Wuber" end
+			if has(S, "Blocked") and S.Blocked() then return "cannot look for a Stowaway just now (" .. S.Blocked() .. ")" end
 			st.S = S
-			return openStage(W, st, v[2])
+			return openStage(W, st, v[1])
 		end,
-		step = v[4],
+		step = function(W, st)
+			if not st.s then return true end
+			return v[3](W, st)
+		end,
 		judge = function(W, st, out) judgeGame(W, st, out, v[1]) end })
 end
 
