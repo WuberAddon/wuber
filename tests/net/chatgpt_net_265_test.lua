@@ -44,7 +44,7 @@ local function knows(r, list)
 	r.W.db.seenDrivers = seen
 end
 
--- #7: a rider follows her drivers' voices to name 2 (WuberNet is dead for them, alive for her) and then opens as a
+-- #7: a rider follows her drivers' voices to name 2 (the faction's first name is dead for them, alive for her) and then opens as a
 -- driver herself; name 2 takes her messages and delivers none of hers (an owner muted her there). v1 adopted the name she
 -- was in as her LIVE at once, with no echo of her own on it; spec B9 v3: a driver's LIVE is the lowest usable name, so a
 -- name only her rider voices chose is no start unless her own message came back on it.
@@ -53,7 +53,7 @@ local function riderOnName2(seed)
 	local d = T.driver(w, ANITA)
 	local me = T.driver(w, TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w, 30)
-	w:disableChannel("WuberNet", function(c) return c == d end)
+	w:disableChannel(chan(d).Name(1), function(c) return c == d end)
 	T.goOnline(d)
 	local two = chan(d).Name(2)
 	ok(until_(w, 600, function() return d.W.CHANNEL == two and d.W.OnNetwork() end) ~= nil,
@@ -70,10 +70,11 @@ test("chatgpt 265 #7: a rider who opens as a driver on a name that never echoed 
 	local w, _, me, two = riderOnName2(2)
 	w:muteChannel(two, me, true)
 	me.W.Driver.SetOnline(true)
+	local one = chan(me).Name(1)
 	local spoke = until_(w, 30, function()
-		return me.W.CHANNEL == "WuberNet" and me.W.OnNetwork() and chan(me).aliveFor("WuberNet")
+		return me.W.CHANNEL == one and me.W.OnNetwork() and chan(me).aliveFor(one)
 	end)
-	ok(spoke ~= nil, "she speaks on WuberNet within 30 s and her own message comes back there (" .. tostring(me.W.CHANNEL)
+	ok(spoke ~= nil, "she speaks on the faction's first name within 30 s and her own message comes back there (" .. tostring(me.W.CHANNEL)
 		.. ": " .. names(me) .. ")")
 	T.clean(w)
 end)
@@ -95,7 +96,7 @@ test("chatgpt 265 #7: a driver who closes and opens again keeps the name her own
 	local w = slotWorld(3)
 	local d = T.driver(w, ANITA)
 	T.settle(w, 30)
-	w:disableChannel("WuberNet")
+	w:disableChannel(chan(d).Name(1))
 	T.goOnline(d)
 	local two = chan(d).Name(2)
 	ok(until_(w, 600, function() return d.W.CHANNEL == two and d.W.OnNetwork() and chan(d).aliveFor(two) end) ~= nil,
@@ -186,8 +187,9 @@ test("chatgpt 265 #11: a driver whose faction is not known yet joins no X name; 
 	local d = T.driver(w, ANITA)
 	T.settle(w, 30)
 	local real = d.env.UnitFactionGroup
+	local one = chan(d).Name(1)
 	d.env.UnitFactionGroup = function() return nil end
-	w:disableChannel("WuberNet")
+	w:disableChannel(one)
 	T.goOnline(d)
 	local xs = false
 	until_(w, 240, function()

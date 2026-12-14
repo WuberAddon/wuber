@@ -8,7 +8,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-local TESTCHAR, ANITA, BEA = T.TESTCHAR, T.ANITA, T.BEA
+local TESTCHAR, ANITA, BEA, BOB = T.TESTCHAR, T.ANITA, T.BEA, T.BOB
 
 -- One world of n drivers for minutes; returns per-minute LIVE counts, change delays, and rows a listener would drop.
 -- opts.editors: drivers 1..editors change every opts.editEvery s; opts.steady: the others never change (only "still
@@ -241,7 +241,7 @@ end)
 local function newWorld(seed, killOld)
 	local w = T.newWorld({ seed = seed })
 	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
-	if killOld then w:disableChannel("WuberNet") end
+	if killOld then w:disableChannel("WuberRideH") end -- (the Horde faction's first name of the walk)
 	return w
 end
 
@@ -319,33 +319,46 @@ test("channel scale 265: v4 a D heard over the Wuber community is no walk channe
 	T.clean(w)
 end)
 
--- B4: while LIVE is WuberNet a 2.6.5 driver speaks as 2.6.4 did: a D about every minute.
-test("channel scale 265: B4 on WuberNet a driver beacons every minute as 2.6.4 did; from name 2 on every 5 minutes", function()
-	for _, killOld in ipairs({ false, true }) do
-		local w = newWorld(2, killOld)
+-- B4: faction first: on her faction's names a driver speaks a D about every 5 minutes; only the bridge (WuberNet, held while she
+-- heard a 2.6.4 client in the last 30 minutes) is spoken on as 2.6.4 did, a D about every minute.
+test("channel scale 265: B4 on the bridge (WuberNet) a driver beacons every minute as 2.6.4 did; on her LIVE name every 5 minutes", function()
+	for _, case in ipairs({ { killOld = false }, { killOld = true }, { bridge = true } }) do
+		local w = newWorld(2, case.killOld)
 		local d = T.driver(w, ANITA)
+		local old = case.bridge and w:addClient(BOB, { spot = "Orgrimmar", class = "MAGE", channelCycle = false, channelSlots = false,
+			version = "2.6.4" })
 		T.settle(w, 30)
 		T.goOnline(d)
-		ok(until_(w, 500, function() return d.W.OnNetwork() and (d.W.CHANNEL ~= "WuberNet") == killOld end) ~= nil,
+		local C = d.W.Mod("Net.Channels")
+		local live = case.killOld and C.Name(2) or C.Name(1)
+		ok(until_(w, 500, function() return d.W.OnNetwork() and d.W.CHANNEL == live end) ~= nil,
 			"on its LIVE name (" .. tostring(d.W.CHANNEL) .. ")")
-		w:advance(60)
+		if old then
+			-- (a 2.6.4 client whispers her a Q: she holds WuberNet as the bridge and speaks there every minute)
+			old.W.Mod("Net.Transport").whisperKind(ANITA, "Q", unpack(old.W.Mod("Net.Beacons").qArgs()))
+		end
+		w:advance(90)
 		local t0 = w.time
 		w:advance(1200)
-		local n = 0
+		local onLive, onNet = 0, 0
 		for _, e in ipairs(w.addonLog) do
-			if e.at > t0 and e.from == ANITA and e.chatType == "CHANNEL" and (e.text or ""):match("^D") then n = n + 1 end
+			if e.at > t0 and e.from == ANITA and e.chatType == "CHANNEL" and (e.text or ""):match("^D") then
+				if (e.channel or ""):lower() == "wubernet" then onNet = onNet + 1
+				elseif (e.channel or ""):lower() == live:lower() then onLive = onLive + 1 end
+			end
 		end
-		if killOld then
-			ok(n >= 3 and n <= 6, "name 2: about 4 D in 20 minutes (" .. n .. ")")
+		if case.bridge then
+			ok(onNet >= 16, "WuberNet (the bridge): about 20 D in 20 minutes (" .. onNet .. ")")
 		else
-			ok(n >= 16, "WuberNet: about 20 D in 20 minutes (" .. n .. ")")
+			ok(onLive >= 3 and onLive <= 6, (case.killOld and "name 2" or "name 1") .. ": about 4 D in 20 minutes (" .. onLive .. ")")
+			eq(onNet, 0, "no D on WuberNet with no 2.6.4 client about")
 		end
 		T.clean(w)
 	end
 end)
 
--- B6's row life: a row last heard on a channel from name 2 on lives 11 minutes; on WuberNet today's 150 s.
-test("channel scale 265: B6 a row heard on name 2 lives 11 minutes, on WuberNet 150 s; her X ends it at once", function()
+-- B6's row life: a row last heard on any name of the walk lives 11 minutes; on WuberNet today's 150 s.
+test("channel scale 265: B6 a row heard on a faction name lives 11 minutes, on WuberNet 150 s; her X ends it at once", function()
 	local w = newWorld(3, true)
 	local d = T.driver(w, ANITA)
 	local d2 = T.driver(w, BEA)
@@ -355,7 +368,7 @@ test("channel scale 265: B6 a row heard on name 2 lives 11 minutes, on WuberNet 
 	T.settle(w, 30)
 	T.goOnline(d)
 	T.goOnline(d2)
-	ok(until_(w, 500, function() return d.W.CHANNEL ~= "WuberNet" and d.W.OnNetwork() end) ~= nil, "the driver on name 2")
+	ok(until_(w, 500, function() return d.W.CHANNEL == d.W.Mod("Net.Channels").Name(2) and d.W.OnNetwork() end) ~= nil, "the driver on name 2")
 	r.W.UI.Show("home")
 	ok(until_(w, 400, function()
 		local x = r.W.drivers[key]
@@ -367,7 +380,8 @@ test("channel scale 265: B6 a row heard on name 2 lives 11 minutes, on WuberNet 
 		eq(S.lives(x, x.chanAt + 650), true, "alive at 650 s")
 		eq(S.lives(x, x.chanAt + 670), false, "not by the channel at 670 s")
 	end
-	eq(S.lives({ chanAt = 0, chanPlace = 1 }, 10), false, "WuberNet: today's rule decides")
+	eq(S.lives({ chanAt = 0, chanPlace = 1 }, 10), true, "a row heard on the faction's first name (place 1) lives 11 minutes")
+	eq(S.lives({ chanAt = 0 }, 10), false, "WuberNet (no place): today's 150 s rule decides")
 	-- the driver closes: her X removes the row at once
 	T.goOffline(d)
 	ok(until_(w, 10, function() return r.W.drivers[key] == nil end) ~= nil, "her X removed the row")
@@ -382,7 +396,7 @@ test("channel scale 265: B12 field 27 is the place of LIVE in the walk, field 28
 		T.settle(w, 30)
 		if d.W.DriverList and d.W.DriverList.SetNote then d.W.DriverList.SetNote(string.rep("x", 60)) end
 		T.goOnline(d)
-		ok(until_(w, 500, function() return d.W.OnNetwork() and (d.W.CHANNEL ~= "WuberNet") == killOld end) ~= nil, "on LIVE")
+		ok(until_(w, 500, function() local C = d.W.Mod("Net.Channels") return d.W.OnNetwork() and d.W.CHANNEL == (killOld and C.Name(2) or C.Name(1)) end) ~= nil, "on LIVE")
 		local t0 = w.time
 		w:advance(400)
 		local f, seen = nil, 0

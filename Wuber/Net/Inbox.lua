@@ -99,6 +99,10 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	-- asks her for anything
 	if kind ~= "D" and kind ~= "X" and W.LabStranger(addr) then return end
 	W.NetCount("r", kind)
+	do -- (2.6.5, faction first: a 2.6.4 client heard by any route keeps an open driver's bridge on WuberNet)
+		local slots = W.Mod("Net.ChannelSlots")
+		if slots.noteVersion then W.Safe("old client", slots.noteVersion, key, kind, f) end
+	end
 	BaseMod.backOnline(key) -- over any route: she is on, whatever "No player named" said before
 	if chan == "GUILD" or chan == "PARTY" or chan == "RAID" then
 		-- the guild and group route (Net.GroupRoute): only a Q (answered by whisper, the asker never pushed to) and a K
@@ -158,7 +162,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			-- (2.6.5) a rider's cold ask (a version and a request id): a few drivers answer it by whisper (Net.ChannelSlots
 			-- coldHeard); any other Q gets the old public answer
 			local slots = not viaComm and W.Mod("Net.ChannelSlots")
-			if not (slots and slots.coldHeard and slots.coldHeard(addr, key, f, chanName, localID)) then heardPing(viaComm) end
+			if not (slots and slots.coldHeard and slots.coldHeard(addr, key, f, chanName, localID)) then heardPing(viaComm, chanName, localID) end
 		else
 			if f[1] == "1" then fb.peerOnChanAt = now() end -- they hear others on the channel
 			local turnF -- (2.6.5: a table question is owed my table, with my D only when she lacks it: Net.Beacons turnAnswer)
