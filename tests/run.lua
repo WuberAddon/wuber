@@ -2284,11 +2284,13 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/channel_slots_265_test", -- 2.6.5: LIVE and NEXT on first use, drivers only, no split, following, riders' names, netreport
 	"net/slots_sweep_265_test", -- 2.6.5, the final sweep: rider wait, refusal counted once, the governor per player, the cold ask at 200
 	"net/never_worse_265_test", -- 2.6.5, the never-worse grid: one or two free slots, the cold ask, unread game channels, a dead first name
+	"net/never_worse_kick_265_test", -- 2.6.5, the never-worse grid: drivers kicked off places 1 and 2; a new rider walks on to them
 	"net/still_here_265_test", -- 2.6.5: tables of 3 packed lists, a second teller confirms, the confirm turn (the still-here cadence)
 	"net/channel_scale_265_test", -- 2.6.5: the governor at 30, 300 and 3,000 drivers, WuberNet as 2.6.4, row life, field 27
 	"net/channel_floor_265_test", -- 2.6.5: whispers the same with no channel, a live one and a dead one; every name dead
 	"net/horde_walk_265_test", -- 2.6.5: a WuberNet the game kills silently (Horde, 13 Dec): drivers step on, riders follow
 	"net/fresh_rider_265_test", -- 2.6.5: a fresh rider with no names to whisper lists the driver within 60 s
+	"net/full_answer_266_test", -- 2.6.6: a rider's own question gets the D again, also 13 s after the last one
 	"net/faction_first_265_test", -- 2.6.5: faction first: place 1 is the faction's name; the 2.6.4 bridge on WuberNet
 	"net/rider_bridge_265_test", -- 2.6.5: a rider holds WuberNet as her bridge while 2.6.4 is heard or she lists nobody
 	"net/one_slot_bridge_265_test", -- 2.6.5: a one-slot rider swaps her one slot to WuberNet while 2.6.4 is about

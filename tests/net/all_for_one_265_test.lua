@@ -866,7 +866,7 @@ test("all for one: a table question gets ONE whisper when the asker holds my row
 	T.clean(w) T.clean(w2)
 end)
 
-test("spec A4: no D to an asker who was whispered the same D in the last 15 s, whatever her field 10 says", function()
+test("spec A4 (2.6.6): no second D while the last one is on its way; after 5 s an asker who says she lacks it gets it", function()
 	local w = T.newWorld({ seed = 37 })
 	local d1 = tDriver(w, dname(1), { netOnly = true })
 	local d2 = tDriver(w, dname(2), { netOnly = true })
@@ -881,20 +881,20 @@ test("spec A4: no D to an asker who was whispered the same D in the last 15 s, w
 	w:advance(11)
 	local a = kindsTo(w, me, "Twice Asker", mark)
 	eq(a.D, 1, "first question: my row")
-	-- asked again 11 s after (past the 10 s list gap), still saying she lacks my row: the table, no second D
+	-- asked again 11 s after (past the 10 s list gap), still saying she lacks my row: the whole answer (2.6.5 sent the
+	-- table alone under 15 s, and a table lists no driver)
 	mark = #w.addonLog
 	w:inject("Twice Asker", q, "WHISPER", d1)
 	w:advance(3)
 	a = kindsTo(w, me, "Twice Asker", mark)
-	eq(a.D, 0, "the same D 11 s ago: no second one (" .. a.D .. ")")
-	eq(a.Z, 1, "the table still goes")
-	-- past 15 s since that D, the same question gets my row again (a lost D is sent again)
-	w:advance(12)
+	eq(a.D, 1, "she says she lacks it 11 s after the D: it goes again (" .. a.D .. ")")
+	eq(a.Z, 1, "with the table")
+	-- the same question again at once: that D is still on its way
 	mark = #w.addonLog
 	w:inject("Twice Asker", q, "WHISPER", d1)
-	w:advance(3)
+	w:advance(1)
 	a = kindsTo(w, me, "Twice Asker", mark)
-	eq(a.D, 1, "26 s after the D: she says she lacks it, so it goes again")
+	eq(a.D, 0, "no second copy within 5 s (" .. a.D .. ")")
 	T.clean(w)
 end)
 

@@ -193,14 +193,14 @@ test("net.grouproute: a driving client answers a guild Q by whisper with its own
 	end
 	local before = answersTo(BOB)
 	w:inject(BOB, "Q~1~1", "GUILD", d)
-	w:advance(5)
+	w:advance(2)
 	ok(answersTo(BOB) > before, "Anita whispered her D to the asker")
 	eq(count(w, "D", ANITA, "GUILD") + count(w, "D", ANITA, "PARTY") + count(w, "D", ANITA, "RAID"), 0, "never a D over the route")
 	eq(fb.riders[DW.Key(BOB)], nil, "the asker is not on the push list")
-	-- the same ask again at once: the usual one-answer-per-rider-per-15-s cap holds
+	-- the same ask again at once: the usual one-answer-per-rider-per-5-s cap holds
 	local once = answersTo(BOB)
 	w:inject(BOB, "Q~1~1", "GUILD", d)
-	w:advance(3)
+	w:advance(2)
 	eq(answersTo(BOB), once, "the reply cap applies")
 	-- a rider who heard her sends a K (the names), not a Q, and only once per 30 minutes
 	upto(w, 100)

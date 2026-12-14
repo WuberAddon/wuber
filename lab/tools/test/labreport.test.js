@@ -657,3 +657,38 @@ test('flight map facts: the census, the rows, the join per open, a new path, the
   assert.match(R.taxiText({}).join('\n'), /Nothing saved yet/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('stowaways facts: clock agreement, the two factions, here, cursor inside, hold timings and stage frame rate', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'labstow-'));
+  const put = (account, body) => {
+    const sv = path.join(dir, '_forever_', 'WTF', 'Account', account, 'SavedVariables');
+    fs.mkdirSync(sv, { recursive: true });
+    fs.writeFileSync(path.join(sv, 'WuberLab.lua'), 'WuberLabDB = { ["chars"] = {}, ["stow"] = { ' + body + ' } }');
+  };
+  put('T1', '["Anita Lift"] = { ' +
+    '["clock"] = { { ["at"] = 1795300000, ["server"] = 1795300001, ["pc"] = 1795300000, ["day"] = 20779 } }, ' +
+    '["faction"] = { { ["at"] = 1795300000, ["side"] = "H", ["day"] = 20779, ["slots"] = { "c1|s1|common|100|200|Tanaris|B", "r|s8|rare|100|200|Theramore|A" } } }, ' +
+    '["here"] = { { ["at"] = 1795300100, ["zone"] = "Tanaris", ["sub"] = "Gadgetzan", ["dest"] = "Gadgetzan", ["spots"] = { "Tanaris|here|0", "Feralas|away|2500" } } }, ' +
+    '["cursor"] = { { ["at"] = 1795300200, ["x"] = 200, ["y"] = 200, ["ui"] = 1, ["scale"] = 0.5, ["left"] = 300, ["bottom"] = 300, ["width"] = 200, ["height"] = 200 }, ' +
+    '{ ["at"] = 1795300201, ["x"] = 900, ["y"] = 200, ["ui"] = 1, ["scale"] = 0.5, ["left"] = 300, ["bottom"] = 300, ["width"] = 200, ["height"] = 200 } }, ' +
+    '["hold"] = { { ["at"] = 1795300300, ["held"] = 0.5, ["down"] = 1, ["up"] = 2 }, { ["at"] = 1795300301, ["held"] = 1.5 }, { ["at"] = 1795300302, ["held"] = 2, ["lost"] = "no mouse up" } }, ' +
+    '["stage"] = { { ["at"] = 1795300400, ["game"] = "lift", ["before"] = 60, ["during"] = 58.4, ["low"] = 51, ["cut"] = 0 } } }');
+  put('T2', '["Wuber Rocks"] = { ' +
+    '["clock"] = { { ["at"] = 1795300010, ["server"] = 1795300011, ["pc"] = 1795300010, ["day"] = 20779 } }, ' +
+    '["faction"] = { { ["at"] = 1795300010, ["side"] = "A", ["day"] = 20779, ["slots"] = { "c1|s1|common|100|200|Feralas|B", "r|s8|rare|100|200|Theramore|A" } } } }');
+  const files = R.findFiles(path.join(dir, '_forever_', 'WTF'));
+  const data = R.load(files);
+  const txt = R.stowText(data).join('\n');
+  assert.match(txt, /^== Stowaways facts/);
+  assert.match(txt, /Clock agreement: AGREE \(2 accounts, 0 s apart\)/);
+  assert.match(txt, /day 20779 faction comparison: SAME creatures and hours \(2 slots\)/);
+  assert.match(txt, /WRONG POOL: Theramore is A only/);
+  assert.match(txt, /DestHere Gadgetzan; here at: Tanaris \| Tanaris here 0; Feralas away 2500/);
+  assert.match(txt, /Cursor inside the window: 1 of 2 \(50%\)/);
+  assert.match(txt, /Hold timings: 2 released \(shortest 0\.50 s, middle 1\.50 s, longest 1\.50 s\), 1 without a release \(no mouse up after 2\.00 s\)/);
+  assert.match(txt, /Stage frame rate, lift \(Anita Lift\): 60 before, 58 during \(lowest 51\); no cut text/);
+  assert.ok(R.textReport(data, [], files, new Date()).includes('== Stowaways facts'));
+  assert.match(R.htmlReport(data, [], files, new Date()), /<h2>Stowaways facts<\/h2>/);
+  assert.match(R.stowText({}).join('\n'), /Nothing saved yet/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

@@ -196,3 +196,110 @@ test("drive.trade: duplicate TRADE_CLOSED at same timestamp does not overwrite D
 	eq(DR.Stats().copper, 50000, "UI_INFO_MESSAGE after duplicate TRADE_CLOSED still counts pre-reload 5g")
 	T.clean(w)
 end)
+
+test("#792 gifted summon before arrival skips trade, reminder, and nonpayment; future ride still billed", function()
+	local w = T.newWorld()
+	local d = T.driver(w, ANITA, { spot = "Orgrimmar" })
+	local r = T.rider(w, TESTCHAR, { spot = "Ratchet", money = 200000 })
+	T.settle(w)
+	T.goOnline(d)
+	local DR = d.W.Drive
+	DR.opts().autoTrade = true
+	DR.opts().remindPay = true
+
+	-- Control: non-gifted arrived rider triggers InitiateTrade
+	local ride = r.W.RequestRide("anita lift")
+	ok(ride, "ride requested")
+	w:advance(1)
+	ok(d.W.AcceptRequest(ride.id, 5), "driver accepted")
+	w:advance(1)
+	w:invite(d, TESTCHAR)
+	w:advance(0.5)
+	if not r.W.InGroup() then
+		r.env.AcceptGroup()
+		w:advance(1)
+	end
+	local c = DR.customers[RIDER_KEY]
+	ok(c ~= nil, "rider record exists")
+	c.tries = 1
+	c.price = 50000
+	c.paid = 0
+	c.caster = d.W.myKey
+	DR.SetState(c, "summoning")
+
+	local tradesOpened = 0
+	local origInitiate = d.env.InitiateTrade
+	local origCID = d.env.CheckInteractDistance
+	d.env.InitiateTrade = function() tradesOpened = tradesOpened + 1 end
+	d.env.CheckInteractDistance = function(_, dist)
+		if dist == 2 then return true end
+		return origCID and origCID(_, dist) or false
+	end
+
+	-- Positive control: without gifted flag, arrival triggers trade
+	c.arrivedAt = d.W.Now() - 30
+	DR.SetState(c, "arrived")
+	DR.PumpTrade()
+	eq(tradesOpened, 1, "control: non-gifted arrived rider triggers InitiateTrade")
+
+	-- Reset trade tries and mark gifted while summoning before arrival
+	c.tradeTries = 0
+	c.tradeAt = nil
+	tradesOpened = 0
+	DR.SetState(c, "summoning")
+	local okG = DR.SetGifted(c.name)
+	ok(okG == true, "DR.SetGifted stamps customer")
+	eq(c.gifted, true, "current ride is marked gifted")
+	eq(DR.Due(c), 0, "due is 0 for a gifted summon")
+
+	-- Arrive: trade must NOT open
+	c.arrivedAt = d.W.Now() - 30
+	DR.SetState(c, "arrived")
+	DR.PumpTrade()
+	eq(tradesOpened, 0, "gifted summon does not auto-open trade on arrival")
+
+	-- The row and its tooltip say they were gifted, never that they owe or pay
+	local what, right = d.W.Driver.Describe(c)
+	eq(what, "Gifted", "row words")
+	eq(right, "", "no amount beside them")
+	c.payeeBlind = true
+	what, right = d.W.Driver.Describe(c)
+	eq(what .. "|" .. right, "Gifted|", "no 'paid? ask' for a gift either")
+	local tip = d.W.Driver.RowTip(c)
+	ok(not tip:find("Pays ", 1, true) and not tip:find("they paid", 1, true), "tooltip asks for no gold: " .. tip)
+	c.payeeBlind = nil
+
+	-- A gifted rider who has landed is finished: the driver is not held busy
+	eq(DR.Busy(), false, "gifted arrived rider does not keep the driver busy")
+	c.gifted = nil
+	eq(DR.Busy(), true, "control: an unpaid arrived rider does")
+	c.gifted = true
+
+	-- No pay or "short" whisper is owed
+	c.short, c.shortTold = true, nil
+	c.wantsPrice, c.priceTold, c.reminded = true, nil, nil
+	for _, e in ipairs(DR.Pending()) do
+		ok(e.c ~= c or (e.kind ~= "pay" and e.kind ~= "short"), "no " .. tostring(e.kind) .. " whisper for a gift")
+	end
+	c.short, c.wantsPrice = nil, nil
+
+	-- Nonpayment: the gifted rider really leaves the party; nothing is owed and nobody is reported
+	local nonPayerCalls = 0
+	local origNonPayer = DR.NonPayer
+	DR.NonPayer = function() nonPayerCalls = nonPayerCalls + 1 end
+	w:leave(TESTCHAR)
+	w:advance(5)
+	eq(DR.customers[RIDER_KEY], nil, "control: the rider left and left(c) took them off the list")
+	eq(DR.owing[RIDER_KEY], nil, "gifted rider is not added to DR.owing")
+	eq(nonPayerCalls, 0, "gifted rider never triggers DR.NonPayer")
+	DR.NonPayer = origNonPayer
+
+	-- Future ride: ResetRide clears c.gifted and restores normal billing
+	DR.ResetRide(c)
+	eq(c.gifted, nil, "ResetRide clears c.gifted for the next ride")
+	ok(DR.Due(c) > 0, "future ride for previously gifted customer is still billed")
+
+	d.env.InitiateTrade = origInitiate
+	d.env.CheckInteractDistance = origCID
+	T.clean(w)
+end)
