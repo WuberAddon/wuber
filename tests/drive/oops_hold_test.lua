@@ -309,6 +309,82 @@ for how, lift in pairs(LIFTS) do
 	end
 end
 
+-- The clearest real request there is: the held player books through their own Wuber (Drive.Net's onRequest).
+for _, reload in ipairs({ false, true }) do
+	test("862: a held player who asks through their own Wuber" .. (reload and " after a /reload" or "") ..
+		" lifts the hold and is taken", function()
+		local w = H.NewWorld({})
+		local a = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", shards = 10 })
+		local r = w:addClient(MAGE, { spot = "Orgrimmar", class = "MAGE", money = 1000000 })
+		w:advance(15)
+		local DR = a.W.Drive
+		DR.opts().autoInvite, DR.opts().watchPublic, DR.opts().autoPublic = true, true, true
+		ok(DR.SetOpen(true), "open")
+		w:advance(3)
+		wrongInviteThenOops(w, a, DR, ASK)
+		ok(DR.ServeHold(MAGE), "control: held")
+		if reload then
+			a = w:reload(a)
+			w:advance(5)
+			DR = a.W.Drive
+			ok(DR.SetOpen(true), "open again")
+			w:advance(10)
+			ok(DR.ServeHold(MAGE), "control: still held")
+		end
+		local declined = {}
+		local decline = a.W.DeclineRequest
+		a.W.DeclineRequest = function(id, reason, ...)
+			declined[#declined + 1] = reason
+			return decline(id, reason, ...)
+		end
+		ok(r.W.RequestRide(key(ANA)), "requested")
+		w:advance(9)
+		eq(table.concat(declined, ","), "", "not declined")
+		eq(DR.ServeHold(MAGE), nil, "the hold is lifted")
+		local c = DR.customers[key(MAGE)]
+		ok(c and c.wuberRide, "the Wuber ride is taken")
+		ok(c.state ~= "lead", "a rider, not a lead")
+	end)
+end
+
+-- The wrong invite is often declined too: that is no "left early" against the same player's own booking.
+test("862: a held player who declined the wrong invite is taken when they ask through Wuber", function()
+	local w = H.NewWorld({})
+	local a = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", shards = 10 })
+	local r = w:addClient(MAGE, { spot = "Orgrimmar", class = "MAGE", money = 1000000 })
+	w:advance(15)
+	local DR = a.W.Drive
+	DR.opts().autoInvite, DR.opts().watchPublic, DR.opts().autoPublic = true, true, true
+	ok(DR.SetOpen(true), "open")
+	w:advance(3)
+	say(w, a, ASK)
+	eq(invitesTo(w), 1, "invited")
+	eq(DR.Oops(DR.customers[key(MAGE)]), true, "Oops")
+	r.env.DeclineGroup()
+	w:advance(90)
+	ok(r.W.RequestRide(key(ANA)), "requested")
+	w:advance(9)
+	eq(DR.ServeHold(MAGE), nil, "the hold is lifted")
+	local c = DR.customers[key(MAGE)]
+	ok(c and c.wuberRide, "the Wuber ride is taken")
+end)
+
+test("862: a request through Wuber leaves a hold the driver set themselves", function()
+	local w = H.NewWorld({})
+	local a = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", shards = 10 })
+	local r = w:addClient(MAGE, { spot = "Orgrimmar", class = "MAGE", money = 1000000 })
+	w:advance(15)
+	local DR = a.W.Drive
+	DR.SetServeHold(MAGE, true)
+	ok(DR.SetOpen(true), "open")
+	w:advance(10)
+	ok(r.W.RequestRide(key(ANA)), "requested")
+	w:advance(9)
+	ok(DR.ServeHold(MAGE), "the driver's own hold stays")
+	local c = DR.customers[key(MAGE)]
+	ok(not (c and c.wuberRide), "no ride taken")
+end)
+
 test("862: after a lifted hold a portal line is answered again", function()
 	local w, a, DR = setup()
 	wrongInviteThenOops(w, a, DR, ASK)

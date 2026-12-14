@@ -680,7 +680,10 @@ end
 
 function DR.LiftOopsHold(name)
 	local b, k = book(false), keyOf(name)
-	if b and k and type(b.oopsHold) == "table" and b.oopsHold[k] then DR.SetServeHold(name, false) end
+	if b and k and type(b.oopsHold) == "table" and b.oopsHold[k] then
+		DR.SetServeHold(name, false)
+		if DR.leftEarly then DR.leftEarly[k] = nil end -- declining or leaving the wrong invite was no "left early"
+	end
 end
 
 ---------------------------------------------------------------------------

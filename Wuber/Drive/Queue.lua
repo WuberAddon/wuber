@@ -445,7 +445,7 @@ function DR.Request(name, source, msg)
 	end
 	local k = W.Key(name)
 	if not k or DR.db.blocklist[k] or DR.NeverRider(k) then return nil end
-	DR.ignored[k] = nil; if (source == "manual" or (source == "whisper" and DR.WuberLine(msg))) and DR.LiftOopsHold then DR.LiftOopsHold(name) end
+	DR.ignored[k] = nil; if (source == "manual" or source == "wuber" or (source == "whisper" and DR.WuberLine(msg))) and DR.LiftOopsHold then DR.LiftOopsHold(name) end
 	local c = DR.customers[k]
 	if c then
 		if c.state ~= "lead" and c.state ~= "done" then return c end -- already being served
