@@ -41,6 +41,48 @@ test("eats beacon 265: a delivering Mage's beacon reaches a rider on a healthy c
 	T.clean(w)
 end)
 
+-- How many of our channel names the game lists for this client.
+local function ourNames(c)
+	local _, _, ours = c.W.Mod("Net.ChannelSlots").listed()
+	return ours
+end
+
+test("eats beacon 265: a delivering Mage with the window closed for 5 minutes still sends her courier beacon", function()
+	local w = slotWorld(2)
+	local m = E.mage(w, MAGE)
+	local b = T.rider(w, RIDER, { class = "WARRIOR" })
+	T.settle(w, 30)
+	m.W.UI.Show("home")
+	b.W.UI.Show("home")
+	ok(until_(w, 60, function() return m.W.OnNetwork() and b.W.OnNetwork() and m.W.CHANNEL == b.W.CHANNEL end) ~= nil,
+		"setup: Mage and rider in the same name of ours")
+	m:setBag(5350, 40)
+	m.W.Eats.SignUp()
+	eq(m.W.Eats.SetDelivering(true), true, "Delivering: on")
+	m.W.UI.Toggle(false)
+	w:advance(1) -- (the closing animation)
+	eq(m.W.UI.IsShown(), false, "setup: the window is closed")
+	w:advance(300)
+	eq(m.W.Eats.Delivering(), true, "still Delivering")
+	ok(m.W.OnNetwork(), "the Mage still holds a name of ours")
+	local before = #T.msgs(w, "E", MAGE, "CHANNEL")
+	local most = 0
+	for _ = 1, 180 do
+		w:advance(1)
+		most = math.max(most, ourNames(m))
+	end
+	ok(#T.msgs(w, "E", MAGE, "CHANNEL") >= before + 2, "beacons still go out, one a minute")
+	ok(most >= 1 and most <= 2, "one or two Wuber channels, never more (" .. most .. ")")
+	eq(#b.W.Eats.Couriers(), 1, "and the rider's list still shows the courier")
+	-- the 2-minute tail after Delivering stops, then no name of ours is held
+	m.W.Eats.SetDelivering(false)
+	w:advance(100)
+	ok(ourNames(m) >= 1, "100 s after Delivering stopped the name is still held")
+	w:advance(40)
+	eq(ourNames(m), 0, "after the 2-minute tail no Wuber channel is held")
+	T.clean(w)
+end)
+
 -- Every channel kind, and whether the send gate lets it through for a player whose window is open and for an open driver.
 -- (D and X are a driver's; Q stays off the channel: a rider's questions go by whisper, her cold ask apart.)
 local GATE = {

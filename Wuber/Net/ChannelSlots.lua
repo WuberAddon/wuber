@@ -3,6 +3,8 @@
 --   Whispers are the network; one small hidden channel per world sits on top, where only open drivers speak.
 --   B1: only those who use it now are in it. An open driver holds LIVE and NEXT from the start of her shift until
 --   K.AFTER s after she closes; a rider holds her name(s) while her Wuber window is open and K.AFTER s after it closes.
+--   A Wuber Eats Mage who is Delivering holds them as a rider does, window shut too (her courier beacon goes only there),
+--   and K.AFTER s after Delivering stops.
 --   Nobody else is in any Wuber name; nothing is joined at login. At most one join of ours every K.JOIN_GAP s; every
 --   name hidden, nothing printed. Leftovers (v3): for as long as Wuber is not in use, every look (K.TICK s) leaves any walk
 --   name found joined (the game brings a crashed session's channels back seconds after the first screen).
@@ -161,6 +163,7 @@ end
 local S = {
 	driveAt = nil,     -- the last look at which this client was an open driver (B1: she stays K.AFTER s after her close)
 	uiAt = nil,        -- the last look at which her Wuber window was open (B1: a rider stays K.AFTER s after)
+	eatsAt = nil,      -- the last look at which Wuber Eats "Delivering" was on (B1: a courier stays K.AFTER s after)
 	drove = false,     -- this client was an open driver this session (her X may still go)
 	pending = {},      -- [lower name] = when our join of it went
 	leaving = {},      -- [lower name] = true while we leave it
@@ -223,14 +226,27 @@ local function uiShown()
 	return ok and shown == true
 end
 
--- B1: "driver" (an open driver, or one who closed less than K.AFTER s ago), "rider" (her window is open, or closed less
--- than K.AFTER s ago), or nil (not in use: no Wuber name is held).
+-- Whether this Mage is Delivering for Wuber Eats now.
+local function delivering()
+	local E = W.Eats
+	if type(E) ~= "table" or type(E.Delivering) ~= "function" then return false end
+	local ok, on = pcall(E.Delivering)
+	return ok and on == true
+end
+
+local function recent(at, t)
+	return at ~= nil and t - at <= K.AFTER
+end
+
+-- B1: "driver" (an open driver, or one who closed less than K.AFTER s ago), "rider" (her window is open or she is a
+-- Delivering courier, or either ended less than K.AFTER s ago), or nil (not in use: no Wuber name is held).
 function Mod.role()
 	local t = now()
 	if driving() then S.driveAt = t end
 	if uiShown() then S.uiAt = t end
-	if S.driveAt and t - S.driveAt <= K.AFTER then return "driver" end
-	if S.uiAt and t - S.uiAt <= K.AFTER then return "rider" end
+	if delivering() then S.eatsAt = t end
+	if recent(S.driveAt, t) then return "driver" end
+	if recent(S.uiAt, t) or recent(S.eatsAt, t) then return "rider" end
 	return nil
 end
 
@@ -937,6 +953,7 @@ end
 -- The rider's cold Q. Returns whether one went.
 function Mod.coldAsk()
 	if not Mod.on() or Mod.tester() or Mod.role() ~= "rider" then return false end
+	if not recent(S.uiAt, now()) then return false end -- (a courier with her window shut is not looking for a ride)
 	if not (W.OnNetwork and W.OnNetwork()) or silenced() or listsAnyone() then return false end
 	-- (only on the name her plan holds: never on one she is leaving, whose echo would also clear its leave tries)
 	local here = lower(W.CHANNEL)
@@ -1161,6 +1178,7 @@ end
 -- Tests: forget the session.
 function Mod.reset()
 	S.driveAt, S.uiAt, S.drove, S.pending, S.leaving, S.retry, S.named = nil, nil, false, {}, {}, {}, {}
+	S.eatsAt = nil
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
