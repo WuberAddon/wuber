@@ -132,6 +132,9 @@ test("stow silent: the Stow files hold no secure template, no forbidden call, no
 		local src = T.readFile(T.dir .. "/../Wuber/" .. file:gsub("\\", "/"))
 		ok(src, file)
 		local body = code(src or "")
+		-- (the game page's one frame script runs only while a game or the payoff is on screen; tests/ui/stow/stage_test.lua
+		-- holds it to that)
+		if file:gsub("/", "\\") == "UI\\Stow\\Stage.lua" then body = body:gsub("OnUpdate", "") end
 		for _, word in ipairs({ "Secure", "OnUpdate", "SendChatMessage", "SendAddonMessage", "NetKind", "W%.Net[%.:]", "RunMacro", "InteractUnit", "TargetUnit", "math%.random" }) do
 			ok(not body:find(word), file .. ": " .. word)
 		end

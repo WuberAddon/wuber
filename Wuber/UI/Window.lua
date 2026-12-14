@@ -5,8 +5,8 @@
 --   and the action bars (UI.ClearOfHud, UI.Toasts, at run time); a saved place (W.db.pos) is never moved.
 -- API: UI.WantedScale, UI.ApplyScale, UI.MigrateScale, UI.WantedHeight, UI.ApplyHeight, UI.Raise, UI.AddTab, UI.GetTab, UI.SelectTab,
 --   UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown,
---   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
---   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove
+--   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.AddPage, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
+--   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove, UI.AddPage
 -- Internals: savePosition, screens, tabShown, syncTabs, syncDriveTabMark
 -- (design 2, C) The screen from the top: a 56-high header ZONE (UI.HEAD_H) that draws nothing: an invisible strip
 --   (ui.top) the window is dragged by, UNDER the pages, and at its right end the round buttons (fold, cog, x: 32
@@ -97,6 +97,7 @@ local UI = W.UI
 local screens = {}
 ui.screens = screens
 local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, sorry = 5 }
+local pages = {} -- (2.7.0) Ride pages a module made itself (UI.AddPage)
 
 -- (2.6.5) height, width: read once for all the big pieces (T.ScreenSize)
 local function screenSize()
@@ -667,6 +668,15 @@ local function addTabNow(name, buildFn)
 	return body
 end
 
+-- (2.7.0) AddPage(name, page, rank): a Ride page a module made itself: page = { frame (a child of the Ride tab's body),
+-- enter, update, leaveScreen }. UI.Show(name, arg) opens it and it stays until another page, a ride or a booking takes over.
+function UI.AddPage(name, page, rank)
+	name = S(name)
+	if not (name and type(page) == "table" and page.frame) or (screens[name] and not pages[name]) then return false end
+	screens[name], pages[name], SCREEN_RANK[name] = page, true, rank or 2
+	return true
+end
+
 -- AddTab(name, buildFn): a tab in the window's tab bar (at the bottom). buildFn(body) runs once, when the
 -- window is built (at login), under W.Safe; body is 360 x 544 from the top of the screen (the primary
 -- pane: it stays 360 wide when the window unfolds) and is shown while its tab is selected.
@@ -695,7 +705,7 @@ function UI.SelectTab(name)
 	if not found then return false end
 	local old = ui.tab
 	-- (r53 A) a click on the Ride tab while Ride is up leaves the driver's confirm page for Home (a ride in progress keeps its page)
-	if old == name and name == "Ride" and ui.manual == "confirm" and not ui.settingsOpen then
+	if old == name and name == "Ride" and (ui.manual == "confirm" or pages[ui.manual]) and not ui.settingsOpen then
 		local rv = rideView()
 		if not (rv and not ui.dismissed[rv.id]) then
 			ui.manual = "home"
@@ -748,6 +758,7 @@ local function wantedScreen()
 	end
 	if bookActive then return "finding" end
 	if ui.manual == "confirm" and (ui.confirmKey or ui.placeName) then return "confirm" end
+	if pages[ui.manual] then return ui.manual end
 	return "home"
 end
 
@@ -1338,7 +1349,14 @@ function UI.Show(screen, arg)
 		if rv and rideActive(rv) then ui.peek = rv.id end
 		if wantedScreen() == "home" then goTo("home", nil, shut) end
 	elseif screens[screen] then
-		goTo(screen, arg, shut)
+		if pages[screen] then
+			ui.manual, ui.confirmKey, ui.placeName = screen, nil, nil
+			local rv = rideView()
+			if rv and ENDED[rv.state] and not ui.dismissed[rv.id] then UI.Dismiss(true) ui.manual = screen end
+			if wantedScreen() == screen then goTo(screen, arg, shut) end
+		else
+			goTo(screen, arg, shut)
+		end
 	end
 	UI.Refresh(true)
 	return true

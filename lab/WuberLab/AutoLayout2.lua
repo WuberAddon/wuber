@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua and stow_screens.lua,
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -3704,6 +3704,83 @@ do
 			if w.Driver and type(w.Driver.OpenMenu) == "function" then w.Driver.OpenMenu(c) end
 			return true
 		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/stow_screens.lua: Stowaways (2.7.0: stow_shelf, stow_stage_lift, stow_stage_address, stow_payoff,
+-- stow_list). The day's spots, what is picked up and the drivers are shot stubs; the game pages show the demo creature,
+-- which is never saved.
+---------------------------------------------------------------------------
+
+do
+	local SPOTS = {
+		{ id = "c1", creature = "s2", rarity = "common", place = "The Barrens", kind = "zone" },
+		{ id = "r", creature = "s8", rarity = "rare", place = "Gadgetzan", kind = "town" },
+		{ id = "c2", creature = "s1", rarity = "common", place = "Booty Bay", kind = "town" },
+	}
+	local function putAway(w)
+		local S = type(w) == "table" and w.Stow
+		if type(S) == "table" and type(S.HideDemo) == "function" then pcall(S.HideDemo) end
+		if type(w) == "table" and w.UI and type(w.UI.Show) == "function" then pcall(w.UI.Show, "home") end
+	end
+	local function haveStow(W)
+		local S = type(W) == "table" and W.Stow
+		return type(S) == "table" and type(S.OpenShelf) == "function" and type(S.ShowDemo) == "function"
+	end
+	local GOT = {
+		s1 = { n = 2, first = 1, where = "Ratchet", best = 75, clean = true },
+		s2 = { n = 1, first = 1, where = "The Barrens", best = 90 },
+	}
+	for _, v in ipairs({
+		{ "stow_shelf", "Stowaways: the shelf, one here and two elsewhere", function(S)
+			if not S.OpenShelf() then return false end
+			S.RefreshShelf()
+			return true
+		end },
+		{ "stow_stage_lift", "Stowaways: Give it a lift", function(S) return S.ShowDemo("lift") ~= nil end },
+		{ "stow_stage_address", "Stowaways: Repeat the address", function(S) return S.ShowDemo("address") ~= nil end },
+		{ "stow_payoff", "Stowaways: picked up, the count and the joke", function(S) return S.ShowDemo("done") ~= nil end },
+		{ "stow_list", "Stowaways: the Passenger list, two picked up", function(S)
+			shotStub(S, "Entry", function(id) return GOT[id] end)
+			shotStub(S, "Count", function() return 2, 8 end)
+			return S.OpenList()
+		end },
+	}) do
+		screen({ id = v[1], side = "rider", title = v[2],
+			need = gate("Stowaways' screens (UI.Stow)", haveStow),
+			run = function(w)
+				local S = w.Stow
+				undo(function(W) putAway(W) end)
+				w.db.coach = true
+				for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight", "UI.Weekly" }) do
+					local M = mod(w, name)
+					if M and type(M.Hide) == "function" then pcall(M.Hide) end
+				end
+				if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, true) end
+				if type(S.HideDemo) == "function" then pcall(S.HideDemo) end
+				if shotStub(S, "IsOn", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(S, "Spots", function(day, side)
+					local out = {}
+					for i, s in ipairs(SPOTS) do
+						out[i] = { id = s.id, creature = s.creature, rarity = s.rarity, place = s.place, kind = s.kind,
+							from = day * 86400, to = (day + 1) * 86400 }
+					end
+					return { day = day, side = side, slots = out }
+				end)
+				shotStub(S, "Got", function() return false end)
+				shotStub(S, "Here", function(spot)
+					if spot.place == "The Barrens" then return { here = true, bars = 5 } end
+					if spot.place == "Gadgetzan" then return { here = false, bars = 3, yards = 2400 } end
+					return { here = false, bars = 0, reason = "continent" }
+				end)
+				if type(w.DriverList) == "table" then
+					shotStub(w.DriverList, "OpenFor", function() return { { name = "Zarandilel", price = 50000 } } end)
+				end
+				if not v[3](S) then return "the Stowaways page did not open" end
+				return true
+			end,
+			hide = function() putAway(L.W()) end })
+	end
 end
 
 ---------------------------------------------------------------------------

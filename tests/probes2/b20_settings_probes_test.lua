@@ -9,6 +9,9 @@ local META = {
 		{ key = "eatsOff", label = "Wuber Eats: on/off", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "suggestions", label = "Suggestions", sec = "riding", adv = false }, -- (2.6.3 05a) on by default
+		{ key = "stowOff", label = "Stowaways", sec = "riding", adv = false }, -- (2.7.0) on by default
+		{ key = "stowOpen", label = "Stowaways", sec = "riding", adv = false }, -- (2.7.0) opens the shelf
+		{ key = "stowEasy", label = "Easy pickups", sec = "riding", adv = false }, -- (2.7.0) off by default
 		{ key = "driverNote", label = "Note for riders", sec = "driving", adv = true },
 		{ key = "_info:seen", label = "What riders see about you", sec = "driving", adv = true, infoOnly = true },
 		{ key = "drive.skipLowOffers", label = "Skip requests that offer less than my price", sec = "driving", adv = true },
@@ -805,6 +808,38 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 	w:advance(0.3)
 	eq(W.UI.Bug.Shown(), true, "clicking unfolded nav Report a bug opened Bug sheet")
 	W.UI.Bug.Close()
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 Settings Riding: Stowaways switch, its Open button and Easy pickups work via clickOn", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.coach = true
+	local st = openSection(ctx, "riding", false)
+	local function click(key, label)
+		local ctl = st.controls[key]
+		ok(ctl, label .. " exists")
+		c:scrollIntoView(ctl)
+		w:advance(0.2)
+		clearOfTop(c, w, st, ctl)
+		assertTopmost(c, ctl, label)
+		c:clickOn(ctl)
+		w:advance(0.4)
+		return ctl
+	end
+	local on = click("stowOff", "Stowaways switch")
+	eq(on.on, false, "Stowaways off")
+	eq(W.db.stowOff, true, "saved off")
+	click("stowOff", "Stowaways switch (back on)")
+	eq(W.db.stowOff, nil, "back on")
+	local easy = click("stowEasy", "Easy pickups switch")
+	eq(easy.on, true, "Easy pickups on")
+	eq(W.db.stowEasy, true, "saved")
+	click("stowEasy", "Easy pickups switch (back off)")
+	eq(W.db.stowEasy, nil, "back off")
+	click("stowOpen", "Stowaways Open button")
+	w:advance(0.6)
+	ok(hasText(c, "STOWAWAYS"), "the shelf opened")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

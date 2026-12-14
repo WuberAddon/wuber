@@ -1,7 +1,7 @@
 -- Module: Stow.Here
 -- Purpose: "am I at this spot?", the signal bars on the way, and why it cannot tell. Reads the client only; sends nothing
 --   and keeps nothing running unless a screen is watching.
--- API: Stow.Here, Stow.Bars, Stow.Watch
+-- API: Stow.Here, Stow.Bars, Stow.Watch, Stow.InZone, Stow.Blocked
 -- Internals: call, truth, blocked, zoneMatches, watchers, ticker, look, stop
 -- Uses: Stow.Core, Stow.Data, Core.Places
 -- Later: (none)
@@ -85,6 +85,16 @@ function Stow.Here(spot)
 	end
 	if out.here then out.bars = 5 end
 	return out
+end
+
+-- what stops a look altogether ("instance", "taxi", "busy"), or nil
+function Stow.Blocked() return blocked() end
+
+-- the character is in this zone spot's zone: names only, no position maths (for the one toast while Wuber is shut)
+function Stow.InZone(spot)
+	local place = type(spot) == "table" and spot.kind == "zone" and W.ExactPlace(spot.place) or nil
+	if not place then return false end
+	return zoneMatches(place, (W.MyPosition())) == true
 end
 
 local watchers, ticker = {}, nil

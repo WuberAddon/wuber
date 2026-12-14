@@ -10,7 +10,7 @@
 -- Test: tests/stow/games_test.lua
 -- From: new in Wuber 2.7.0 (feel and timings from the browser prototype)
 --
--- g = Stow.NewGame(kind, rarity, seed, { easy = bool, reduce = bool })
+-- g = Stow.NewGame(kind, rarity, seed, { easy = bool })
 --   g:tick(dt), g:press(), g:release(), g:click(rune) -> a list of events: "hit", "perfect", "miss", "eased", "done"
 --   g:pause(), g:resume()   (a fight: nothing moves or counts, what was won stays)
 --   g.done, g.misses, g.clean (no miss yet), g.eased, g.seconds (time played)
@@ -18,8 +18,8 @@
 --   address: g.length, g.sequence, g.phase ("wait", "say", "swap", "listen", "done"), g.pos (runes already given back),
 --     g.lit (the rune glowing now, or nil), g.place[rune] (its corner 1..4), g:hint() (the next rune, eased only)
 -- Three misses ease the game once (wider and slower) and lose the clean star; no limit, no wait. Easy pickups: eased from
--- the start (the star can still be earned). Reduce motion: the lift creature jumps between five fixed heights and runes stay
--- lit instead of flashing.
+-- the start (the star can still be earned). Reduce motion changes nothing here: the games play the same for everyone (the
+-- maintainer, 14 Dec 2026); a fight pauses them.
 local _, W = ...
 local Stow = W.Mod("Stow.Core")
 W.Module("Stow.Games", { "Stow.Core", "Stow.Timetable" })
@@ -36,7 +36,6 @@ local LIFT = {
 	rare = { need = 5.5, speed = 170, tol = 30, rest = { 0.25, 0.6 }, dart = true, feint = true },
 }
 local LOW, HIGH, UNDER = 52, 336, 44             -- the creature's range, and how far below it the pad's middle sits
-local HEIGHTS = { 80, 140, 200, 260, 320 }       -- Reduce motion: the five fixed heights
 local ADDRESS = {
 	common = { n = 4, step = 0.75 },
 	uncommon = { n = 4, step = 0.65 },
@@ -85,13 +84,6 @@ Lift.__index = Lift
 
 function Lift.plan(self)
 	local cfg, assist = self.cfg, self.eased and 1 or 0
-	if self.reduce then
-		local next = self.rng(#HEIGHTS - 1)
-		if HEIGHTS[next] >= self.y then next = next + 1 end
-		self.y = HEIGHTS[next]
-		self.rest = self.eased and 1.5 or 1.2
-		return
-	end
 	local speed = cfg.speed * (1 - 0.15 * assist)
 	local dir = self.rng() < 0.5 and -1 or 1
 	if self.y < LOW + 60 then dir = 1 elseif self.y > HIGH - 60 then dir = -1 end
@@ -192,12 +184,10 @@ local Address = setmetatable({}, { __index = Game })
 Address.__index = Address
 
 function Address.stepTime(self)
-	if self.reduce then return self.eased and 1.3 or 1.0 end
 	return self.cfg.step * (self.eased and 1.3 or 1)
 end
 
 function Address.litTime(self)
-	if self.reduce then return 0.8 end
 	return self:stepTime() * 0.6
 end
 
@@ -291,7 +281,7 @@ function Stow.NewGame(kind, rarity, seed, opts)
 	local table_ = class == Lift and LIFT or ADDRESS
 	local g = setmetatable({
 		kind = kind, rarity = table_[rarity] and rarity or "common", rng = Stow.Rng(W.Num(seed) or 1),
-		reduce = opts.reduce and true or false, eased = opts.easy and true or false,
+		eased = opts.easy and true or false,
 		misses = 0, clean = true, done = false, paused = false, held = false, seconds = 0,
 	}, class)
 	g.cfg = table_[g.rarity]

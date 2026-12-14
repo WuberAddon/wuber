@@ -105,19 +105,17 @@ test("stow games: lift: Easy pickups starts eased and the star can still be earn
 	T.clean(w)
 end)
 
-test("stow games: lift: Reduce motion moves the creature only in five steps, every 1.2 seconds", function()
+test("stow games: Reduce motion changes nothing: the same seed plays the same, frame for frame", function()
 	local w, _, S = load()
-	local g = S.NewGame("lift", "common", 4, { reduce = true })
-	local seen, changes, last = {}, 0, g.creature
-	for _ = 1, 500 do
-		g:tick(0.02)
-		if g.creature ~= last then changes, last = changes + 1, g.creature end
-		seen[g.creature] = true
+	for _, kind in ipairs({ "lift", "address" }) do
+		local a, b = S.NewGame(kind, "common", 4), S.NewGame(kind, "common", 4, { reduce = true })
+		for i = 1, 300 do
+			a:tick(0.02)
+			b:tick(0.02)
+			eq(b.creature, a.creature, kind .. ": the creature, frame " .. i)
+			eq(b.lit, a.lit, kind .. ": the lit rune, frame " .. i)
+		end
 	end
-	local n = 0
-	for _ in pairs(seen) do n = n + 1 end
-	ok(n <= 6, "five heights and the start: " .. n)
-	ok(changes >= 6 and changes <= 9, "about one jump in 1.2 seconds over 10: " .. changes)
 	T.clean(w)
 end)
 
@@ -173,7 +171,7 @@ test("stow games: address: a wrong rune is a miss and the same sequence comes ag
 	T.clean(w)
 end)
 
-test("stow games: address: a pause keeps the runes already given; Reduce motion keeps them lit longer", function()
+test("stow games: address: a pause keeps the runes already given", function()
 	local w, _, S = load()
 	local g = S.NewGame("address", "common", 8)
 	ok(listen(g))
@@ -185,12 +183,6 @@ test("stow games: address: a pause keeps the runes already given; Reduce motion 
 	eq(g.pos, 1, "the hit is kept")
 	g:click(g.sequence[2]) -- direct-click: the game state machine's own click(rune), no frame
 	eq(g.pos, 2, "on we go")
-	local slow = S.NewGame("address", "common", 8, { reduce = true })
-	local t = 0
-	while not slow.lit and t < 3 do slow:tick(0.05) t = t + 0.05 end
-	local on = 0
-	while slow.lit do slow:tick(0.05) on = on + 0.05 end
-	ok(on >= 0.75 and on <= 0.9, "lit 0.8 seconds: " .. on)
 	eq(S.NewGame("dial", "common", 1), nil, "no such game")
 	T.clean(w)
 end)
