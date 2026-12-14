@@ -41,6 +41,7 @@ The heavy work runs on GitHub, not on the PC (the maintainer, 9 Dec 2026). This 
 - **No close/reopen or manual re-runs:** Never close/reopen pull requests to re-test, and never re-run jobs on an old merge commit. Say on the board that a retest is needed; Claude's retest tool handles it one pull request at a time.
 - **Space swarm PRs:** Open at most one new pull request every 5 minutes, and keep at most 4 open `google` pull requests waiting for checks at once; the rest wait as pushed branches until one finishes.
 - **Lane scoping:** Prefer one pull request per lane; docs-only and report-only lanes may share one pull request.
+- **Keep docs and report PRs pure:** Docs-only pull requests (only `docs/**`, `*.md` outside `Wuber/` and `lab/`, `.agents/**`, `GEMINI.md`) run the quick checks only, in minutes instead of a 37-job run. Never mix a test, tool, or addon file into a docs pull request; put tests in their own pull request.
 - **Check runner load before a batch:** Run `gh api repos/WuberAddon/wuber/actions/runs?status=queued --jq .total_count`; above 6 queued runs, hold non-urgent pushes.
 - **2,000-line limit is a warning only:** Since 14 Dec 2026 (the maintainer: "its an arbitrary limit"), the 2,000-line module limit is a WARNING only. Never split, squeeze, or delete comments just to fit it, and never blame it in a pull request body.
 
