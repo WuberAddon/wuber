@@ -1027,3 +1027,120 @@ test("#794 raid join plays invite sound per new member with cooldown and respect
 	DR.Selling = origSelling
 	T.clean(w)
 end)
+
+test("#793 portal request asking for food or water stays a lead unless an active Eats Mage is in crew", function()
+	local w, a, DR = setup({ spot = "Orgrimmar" })
+	local W = a.W
+	local o = DR.opts()
+	o.watchPublic = true
+	o.autoPublic = true
+	o.answerPortals = true
+	o.autoInvite = false
+
+	-- Save originals we override
+	local origEats = W.Eats
+	local origClass = DR.UnitClassKey
+	local origOnline = DR.Online
+	local origForward = DR.Forward
+	local origSend = DR.Send
+	local origIsLeader = DR.IsLeader
+	local origRole = DR.Role
+
+	local function resetCustomers()
+		for k in pairs(DR.customers) do DR.customers[k] = nil end
+	end
+
+	-- Case A: no Eats Mage in crew -> food/water/misspellings stay a lead
+	W.Eats = nil
+	local lines = {
+		{ name = "Water One", text = "wtb port to org and water" },
+		{ name = "Mage Water", text = "lf portal to org + magewater" },
+		{ name = "Watter Two", text = "wtb port org watter" },
+		{ name = "Food Water", text = "lf port org lvl 55 foodwater" },
+		{ name = "Food Three", text = "wtb port org food" },
+	}
+	for _, case in ipairs(lines) do
+		resetCustomers()
+		DR.PublicLine(case.text, case.name, true)
+		local c = DR.Find(case.name)
+		ok(c ~= nil, case.name .. ": recorded as lead")
+		eq(c and c.state, "lead", case.name .. ": stays a lead without Eats Mage")
+	end
+
+	-- Case B: plain portal request without food/water still auto-queues
+	resetCustomers()
+	DR.PublicLine("wtb port to org", "Plain Port", true)
+	local plain = DR.Find("Plain Port")
+	ok(plain ~= nil and (plain.state == "queued" or plain.state == "invited"), "plain portal request still auto-queues")
+
+	-- Case C: active Eats Mage in group
+	DR.units["mage courier"] = "party1"
+	DR.UnitClassKey = function(k) return k == "mage courier" and "MAGE" or (origClass and origClass(k)) end
+	DR.Online = function(u) return u == "party1" or (origOnline and origOnline(u)) end
+	W.Eats = {
+		Delivering = function() return false end,
+		CanMake = function() return 0 end,
+		Couriers = function()
+			return { { key = "mage courier", maxWater = 5, maxFood = 0 } }
+		end,
+	}
+	resetCustomers()
+	DR.PublicLine("wtb port to org and water", "Water Ok", true)
+	local cok = DR.Find("Water Ok")
+	ok(cok ~= nil and (cok.state == "queued" or cok.state == "invited"), "water request auto-queues with active water Mage")
+
+	-- Mage only has food (maxWater = 0): water request stays a lead
+	W.Eats.Couriers = function()
+		return { { key = "mage courier", maxWater = 0, maxFood = 5 } }
+	end
+	resetCustomers()
+	DR.PublicLine("wtb port to org and water", "Water No", true)
+	local cno = DR.Find("Water No")
+	eq(cno and cno.state, "lead", "water request stays lead when Mage only offers food")
+
+	-- Case D: this window is a delivering Eats Mage
+	W.Eats = {
+		Delivering = function() return true end,
+		CanMake = function(kind) return kind == "water" and 5 or 0 end,
+		Couriers = function() return {} end,
+	}
+	resetCustomers()
+	DR.PublicLine("wtb port to org and water", "Self Mage", true)
+	local cself = DR.Find("Self Mage")
+	ok(cself ~= nil and (cself.state == "queued" or cself.state == "invited"), "delivering Mage with water auto-queues")
+
+	-- CanMake returning nil does not error and stays a lead
+	W.Eats.CanMake = function() return nil end
+	resetCustomers()
+	DR.PublicLine("wtb port to org and water", "Nil Make", true)
+	local cnil = DR.Find("Nil Make")
+	eq(cnil and cnil.state, "lead", "nil CanMake does not error and stays a lead")
+
+	-- Case E: helper window forwards as lead with no portalPlace and sends no ASK port
+	W.Eats = nil
+	local fwdVerdict, fwdPortal, askPortSent = nil, "unset", false
+	local origInGroup = W.InGroup
+	local origSelling = DR.Selling
+	W.InGroup = function() return true end
+	DR.Selling = function() return true end
+	DR.IsLeader = function() return false end
+	DR.Role = function() return "helper" end
+	DR.Forward = function(_, _, v, p) fwdVerdict, fwdPortal = v, p end
+	DR.Send = function(kind, _, sub) if kind == "ASK" and sub == "port" then askPortSent = true end end
+	resetCustomers()
+	DR.PublicLine("wtb port to org and water", "Helper Case", true)
+	eq(fwdVerdict, "lead", "helper forwards water portal request as lead")
+	eq(fwdPortal, nil, "helper clears portalPlace when forwarding as lead")
+	eq(askPortSent, false, "helper does not send ASK port")
+
+	DR.Selling = origSelling
+	W.InGroup = origInGroup
+	W.Eats = origEats
+	DR.UnitClassKey = origClass
+	DR.Online = origOnline
+	DR.Forward = origForward
+	DR.Send = origSend
+	DR.IsLeader = origIsLeader
+	DR.Role = origRole
+	T.clean(w)
+end)

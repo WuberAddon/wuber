@@ -281,7 +281,7 @@ test("hotfix 02: driver's own Q queued during drain goes out within 3 s", functi
 	T.clean(w)
 end)
 
-test("hotfix 02: state flips (open then stop 3s later -> X, changed sig within 15s -> 2nd D)", function()
+test("hotfix 02: state flips (open then stop 3s later -> X, changed sig: no push, asking again within 15s -> 2nd D)", function()
 	local w = T.newWorld()
 	local d = T.driver(w, ANITA, { spot = "Ratchet" })
 	w:addBot(BOB)
@@ -327,7 +327,10 @@ test("hotfix 02: state flips (open then stop 3s later -> X, changed sig within 1
 	eq(bobDs(), 1, "first sig answered for BOB")
 	d.W.Char().price = 70000
 	w:advance(2)
-	eq(bobDs(), 2, "changed signature within 15 s gives second D to BOB")
+	eq(bobDs(), 1, "a changed signature is not pushed to BOB (2.6.5)")
+	w:inject(BOB, "Q~1~0", "WHISPER", d)
+	w:advance(2)
+	eq(bobDs(), 2, "he asks again within 15 s of the old answer: the changed signature gives a second D")
 	-- Same signature within 15 s gives no third D
 	w:inject(BOB, "Q~1~0", "WHISPER", d)
 	w:advance(2)

@@ -28,6 +28,10 @@ local function lastD(w)
 	return all[#all]
 end
 
+-- (2.6.5 A6: every D also carries its order number in field 26, added after the beacon is built and fitted; with that
+-- number taken off, the bytes are as before)
+local function unnumbered(e) return e and { text = (e.text:gsub("~+%d+$", "")) } or e end
+
 test("r8 E: D field 18: a hot drop reaches the rider (level, when); none or garbled -> 0; a quiet beacon is unchanged", function()
 	local w = T.newWorld()
 	local d = dangerDriver(w, 2, 40)
@@ -35,7 +39,7 @@ test("r8 E: D field 18: a hot drop reaches the rider (level, when); none or garb
 	T.settle(w)
 	T.goOnline(d)
 	w:advance(3)
-	local f = T.fields(lastD(w))
+	local f = T.fields(unnumbered(lastD(w)))
 	eq(#f, 20, "fields 1-18 after kind and proto")
 	eq(f[19], "", "field 17: no summoner")
 	eq(f[20], "2:40", "field 18: level 2, 40 s ago")
@@ -59,7 +63,7 @@ test("r8 E: D field 18: a hot drop reaches the rider (level, when); none or garb
 	T.settle(w2)
 	T.goOnline(d2)
 	w2:advance(3)
-	eq(#T.fields(lastD(w2)), 18, "a quiet beacon: fields 1-16 only")
+	eq(#T.fields(unnumbered(lastD(w2))), 18, "a quiet beacon: fields 1-16 only")
 	eq(r2.W.drivers["anita lift"].danger, 0, "danger 0")
 	T.clean(w2)
 end)

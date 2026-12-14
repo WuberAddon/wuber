@@ -81,10 +81,10 @@ test("fx.effects: FrameCoords gives a cell's rectangle on its sheet", function()
 	eq(l, 0, "crown 0: left") eq(rr, 0.125, "right") eq(t, 0, "top") eq(b, 0.25, "bottom") -- Effects.lua:146-156
 	l, rr, t, b = FX.FrameCoords("crown", 9) -- column 1, row 1
 	eq(l, 0.125, "crown 9: left") eq(rr, 0.25, "right") eq(t, 0.25, "top") eq(b, 0.5, "bottom")
-	l, rr, t, b = FX.FrameCoords("portal_open", 3) -- 1024 x 512 sheet, 128 cells
+	l, rr, t, b = FX.FrameCoords("portal_open", 3) -- (2.6.5) the summon's first variation: 1024 x 512 sheet, 128 cells, 8 columns
 	eq(l, 0.375, "portal_open 3: left") eq(rr, 0.5, "right") eq(t, 0, "top") eq(b, 0.25, "bottom")
-	l, rr, t, b = FX.FrameCoords("portal_open", 8) -- the next row
-	eq(l, 0, "portal_open 8: left") eq(t, 0.25, "top") eq(b, 0.5, "bottom")
+	l, rr, t, b = FX.FrameCoords("portal_open", 16) -- two rows down (the second page of the art)
+	eq(l, 0, "portal_open 8: left") eq(t, 0.5, "top") eq(b, 0.75, "bottom")
 	l, rr, t, b = FX.FrameCoords("coins", 0) -- the grid starts 192 px down the shared parts sheet
 	eq(t, 0.75, "coins: top at y0 = 192 of 256") eq(b, 1, "bottom at the sheet's end") -- Effects.lua:65, 155
 	T.clean(w)

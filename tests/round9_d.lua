@@ -51,6 +51,10 @@ end
 -- The ride passphrase: off by default (the author), D field 19, the captain's CFG field 12
 ---------------------------------------------------------------------------
 
+-- (2.6.5 A6: every D also carries its order number in field 26, added after the beacon is built and fitted; with that
+-- number taken off, the bytes are as before)
+local function unnumbered(e) return e and { text = (e.text:gsub("~+%d+$", "")) } or e end
+
 test("r9 driver: passphrase - off by default: no D field 19, riders' entry has no showPass", function()
 	local w = newWorld()
 	local d = T.driver(w, ANA, { spot = SPOT })
@@ -63,7 +67,7 @@ test("r9 driver: passphrase - off by default: no D field 19, riders' entry has n
 	eq(W.db.drive.opts.showPass, nil, "nothing saved until the driver changes it")
 	local e = lastD(w)
 	ok(e, "a D beacon")
-	local f = T.fields(e)
+	local f = T.fields(unnumbered(e))
 	eq(f[21], nil, "no field 19 (" .. e.text .. ")")
 	local dr = r.W.drivers[key(ANA)]
 	ok(dr, "the rider lists the driver")
@@ -81,7 +85,7 @@ test("r9 driver: passphrase - off by default: no D field 19, riders' entry has n
 	DR.SetOpt("showPass", false)
 	w:advance(8)
 	e = lastD(w)
-	eq(T.fields(e)[21], nil, "off: no field 19")
+	eq(T.fields(unnumbered(e))[21], nil, "off: no field 19")
 	eq(r.W.drivers[key(ANA)].showPass, nil, "the rider's entry: off again")
 	clean(w)
 end)

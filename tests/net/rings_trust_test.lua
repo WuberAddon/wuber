@@ -768,7 +768,7 @@ local function rQs(w, r)
 	local out = {}
 	for _, m in ipairs(T.msgs(w, "Q", r.player.name, "WHISPER")) do
 		local _, _, f = r.W.Decode(m.text)
-		out[#out + 1] = { to = m.target, at = m.at, fields = f, ask = f and f[5] or nil }
+		out[#out + 1] = { to = m.target, at = m.at, fields = f, ask = f and f[5] ~= "" and f[5] or nil }
 	end
 	return out
 end
@@ -984,7 +984,7 @@ test("rings trust hearsay (rider): a told row is never in anything this rider se
 				if type(e.target) == "string" and e.target:lower() == n:lower() then
 					-- (2.6.5: the one whisper a told name gets is her own plain check of the home's rows: a plain Q, once)
 					local _, _, f = r.W.Decode(e.text)
-					ok(e.text:match("^Q~") and f and f[5] == nil, "only a plain check was whispered to " .. n .. " (" .. e.text:sub(1, 30) .. ")")
+					ok(e.text:match("^Q~") and f and (f[5] or "") == "", "only a plain check was whispered to " .. n .. " (" .. e.text:sub(1, 30) .. ")")
 					checks[n] = (checks[n] or 0) + 1
 					ok(checks[n] <= 1, "checked once only: " .. n)
 				end
@@ -1124,6 +1124,9 @@ test("rings trust fall-back: malformed lists from three different senders inside
 	local G = c.W.Mod("Net.RingGuard")
 	local bad = "Nobody:o:6000:5:1" -- not a name to whisper: a malformed row
 	ring(w, c, 3)
+	-- (2.6.5, troll-proof: only a list that answers a question of hers can pause her lists; here every one does.
+	-- tests/net/gemini_rings_265_test.lua: unasked ones never do)
+	c.W.Mod("Net.RingRider").expects = function() return true end
 	eq(TR.listsOk(), true, "lists are on at the start")
 	local function badM(from)
 		bot(w, from)
@@ -1158,7 +1161,7 @@ test("rings trust fall-back: malformed lists from three different senders inside
 	local qs = qsFrom(w, c)
 	for i = mark + 1, #qs do
 		if qs[i].q then fieldQ = fieldQ + 1 else plainQ = plainQ + 1 end
-		ok(#qs[i].f <= 3, "a Q with today's fields only")
+		ok((qs[i].f[4] or "") == "" and (qs[i].f[5] or "") == "" and (qs[i].f[6] or "") == "", "a Q with today's fields only (2.6.5: and the version in field 7)")
 	end
 	ok(plainQ >= 1, "today's questions go on (" .. plainQ .. ")")
 	eq(fieldQ, 0, "no Q with the list fields")

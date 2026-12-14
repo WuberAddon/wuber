@@ -16,7 +16,7 @@ local F = {}
 F.NEW = {
 	Core = { "Core/Base.lua", "Core/Stats.lua", "Core/Runtime.lua", "Core/Perf.lua" },
 	Places = { "Core/Words.lua", "Core/Places.lua", "Core/Flights.lua" },
-	Net = { "Net/Base.lua", "Net/FindLog.lua", "Net/Update.lua", "Net/Community.lua", "Net/Transport.lua", "Net/Beacons.lua", "Net/DriverList.lua", "Net/Requests.lua",
+	Net = { "Net/Base.lua", "Net/Channels.lua", "Net/FindLog.lua", "Net/Update.lua", "Net/Community.lua", "Net/Transport.lua", "Net/Beacons.lua", "Net/DriverList.lua", "Net/Requests.lua",
 		"Net/Rides.lua", "Net/Favourites.lua", "Net/Discovery.lua", "Net/Outreach.lua", "Net/Heard.lua", "Net/Flights.lua",
 		"Net/Inbox.lua", "Net/Provider.lua" },
 	Theme = { "Theme/Tokens.lua", "Theme/Anim.lua", "Theme/Widgets.lua", "Theme/Forms.lua", "Theme/Flow.lua" },
@@ -100,12 +100,18 @@ F.ADDED = { "Core/Registry.lua",
 	"Net/ForYou.lua",
 	-- 2.6.3: local-only "Next stop" heading layer
 	"Net/Heading.lua",
+	-- 2.6.5: the channel slot plan and the LIVE channel's scale guard
+	"Net/ChannelSlots.lua", "Net/ChannelScale.lua",
+	-- 2.6.5: the Helper file's channel news for this world
+	"Net/HelperChannels.lua",
+	-- 2.6.5: free chat channel slots and the one-time tip
+	"Net/Slots.lua",
 	-- 2.6.1: Scroll of Liminal Passage anti-abuse protection
 	"Drive/ScrollHop.lua",
 	-- 2.6.3: Lead whisper-back notes and relayed public-request reply
 	"Drive/Leads.lua",
 	-- 2.6.4: the rings build (all behind W.RINGS_ON, off)
-	"Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingList.lua", "Net/RingTrust.lua" }
+	"Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingTurn.lua", "Net/RingList.lua", "Net/RingTrust.lua" }
 
 local H -- set by F.init (the harness: H.tocFiles, H.ADDONS, H.exists)
 

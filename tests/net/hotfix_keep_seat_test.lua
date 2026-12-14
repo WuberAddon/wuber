@@ -50,7 +50,7 @@ test("hotfix keep seat (1): rider with working channel and peer hearing others n
 	T.clean(w)
 end)
 
-test("hotfix keep seat (2): rider with working channel and nobody else never leaves, still runs silent-ping whisper round", function()
+test("hotfix keep seat (2): rider with working channel and nobody else never leaves, and runs no forced round after the silent ping (2.6.5)", function()
 	local w = dofile(T.dir .. "/lib/rings_off.lua")(T)(T.newWorld({ realm = T.H.FOUNDER_REALM }))
 	for _, name in ipairs({ ANITA, BOB, ANA }) do
 		local c = T.rider(w, name)
@@ -69,9 +69,10 @@ test("hotfix keep seat (2): rider with working channel and nobody else never lea
 	ok(r.W.fallback.echoAt ~= nil, "rider heard its own channel echo")
 
 	w:advance(90)
-	eq(#whisperedQs(w, TESTCHAR, ANITA), 2, "silent-ping whisper round still runs after 75 s")
-	eq(#whisperedQs(w, TESTCHAR, BOB), 2, "silent-ping whisper round asked Bob too")
-	eq(#whisperedQs(w, TESTCHAR, ANA), 2, "silent-ping whisper round asked Ana too")
+	-- (2.6.5: no forced whisper round 75 s after a ping nobody answered; a rider with the window open asks in turn)
+	eq(#whisperedQs(w, TESTCHAR, ANITA), 1, "no forced round to Anita after the silent ping")
+	eq(#whisperedQs(w, TESTCHAR, BOB), 1, "nor to Bob")
+	eq(#whisperedQs(w, TESTCHAR, ANA), 1, "nor to Ana")
 
 	w:advance(510)
 	eq(r.leftChannels, nil, "working channel with echo never leaves")
@@ -79,7 +80,7 @@ test("hotfix keep seat (2): rider with working channel and nobody else never lea
 	T.clean(w)
 end)
 
-test("hotfix keep seat (3): refused rider keeps its one retry per session", function()
+test("hotfix keep seat (3): a silent channel is never left and joined again (2.6.5)", function()
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
 	local r = T.rider(w, TESTCHAR)
 	refuseChannel(r)
@@ -88,11 +89,11 @@ test("hotfix keep seat (3): refused rider keeps its one retry per session", func
 	ok(r.W.fallback.pingAt ~= nil, "rider pingAt is set")
 
 	w:advance(90)
-	eq(r.leftChannels, 1, "refused rider leaves once within 90 s")
-	eq(r.W.net.rejoined, true, "rejoined is true after retry")
+	eq(r.leftChannels, nil, "not left")
+	eq(r.W.net.rejoined, false, "rejoined stays false")
 
 	w:advance(600)
-	eq(r.leftChannels, 1, "refused rider never retries a second time in the session")
+	eq(r.leftChannels, nil, "not left later either")
 	T.clean(w)
 end)
 
@@ -134,7 +135,7 @@ test("hotfix keep seat (5): driver with working channel and peer hearing others 
 	T.clean(w)
 end)
 
-test("hotfix keep seat (6): combat guard blocks refused rider rejoin until combat ends", function()
+test("hotfix keep seat (6): no leave-and-join during or after a fight either (2.6.5)", function()
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
 	local r = T.rider(w, TESTCHAR)
 	refuseChannel(r)
@@ -143,7 +144,7 @@ test("hotfix keep seat (6): combat guard blocks refused rider rejoin until comba
 	ok(r.W.fallback.pingAt ~= nil, "rider pingAt is set")
 
 	w:advance(30)
-	eq(r.leftChannels, nil, "not yet rejoined before 75 s")
+	eq(r.leftChannels, nil, "not left before 75 s")
 
 	w:enterCombat(r)
 	w:advance(120)
@@ -152,7 +153,7 @@ test("hotfix keep seat (6): combat guard blocks refused rider rejoin until comba
 
 	w:leaveCombat(r)
 	w:advance(10)
-	eq(r.leftChannels, 1, "rejoins once out of combat")
-	eq(r.W.net.rejoined, true, "rejoined flag is set after leaving combat")
+	eq(r.leftChannels, nil, "out of combat neither")
+	eq(r.W.net.rejoined, false, "rejoined flag stays false")
 	T.clean(w)
 end)

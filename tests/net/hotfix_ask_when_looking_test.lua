@@ -223,6 +223,7 @@ end)
 test("hotfix 03 (5): window opens asks all 20 within 25s; burst gap 120s; cap holds after", function()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR)
+	r.W.Mod("Net.RingList").K.TURN_ON = false -- (the opening burst of a rider who does not ask in turn; with turns her opening is pinned in all_for_one_265_test)
 	local names = addOnlineDrivers(w, r, 20, "OpenDrv")
 	T.settle(w)
 	w:advance(620) -- wait 10+ min with window closed so all are due and qSent is clear
@@ -331,7 +332,7 @@ test("hotfix 03 (8): no Q while RideActive, opening round included", function()
 end)
 
 -- 9. Founders, both ways (item 5):
---    (a) closed window: founder never heard gets no Q; founder heard yesterday gets <= 4 in 1800 s;
+--    (a) closed window: founder never heard gets no Q; founder heard two hours ago gets <= 4 in 1800 s;
 --    (b) 12 due in one ordinary round: founder not picked ahead of a driver who answered 100 s ago;
 --    (c) login round still asks a founder.
 test("hotfix 03 (9): founders like anybody else in closed/ordinary rounds, still asked at login", function()
@@ -342,7 +343,8 @@ test("hotfix 03 (9): founders like anybody else in closed/ordinary rounds, still
 	T.rider(w, fSeen)
 	local r = T.rider(w, TESTCHAR)
 	local stamp = r.env.time()
-	r.W.db.seenDrivers[r.W.Key(fSeen)] = { name = fSeen, addr = fSeen, at = stamp - 86400 }
+	-- (heard two hours ago: a saved driver last heard over a day ago is not asked with the window closed, Net.Base longGone)
+	r.W.db.seenDrivers[r.W.Key(fSeen)] = { name = fSeen, addr = fSeen, at = stamp - 7200 }
 	T.settle(w)
 	-- (c) login round asked founder
 	ok(#whisperedQs(w, TESTCHAR, fNever) >= 1, "login round still asks founder")
@@ -387,7 +389,7 @@ test("hotfix 03 (10): opening round orders same tier by e.seen descending; ordin
 	for i = 1, 20 do offsets[i] = (21 - i) * 60 end -- Driver01 oldest (1200s ago), Driver20 newest (60s ago)
 	local names = addOnlineDrivers(w, r, 20, "OrdDrv", { atOffsets = offsets })
 	T.settle(w)
-	w:advance(620)
+	w:advance(680) -- (2.6.5: no forced round after the silent ping, so the closed rounds fall at 300 s steps; open 85 s after one, when all are due)
 	local before = #whisperedQs(w, TESTCHAR)
 	r.W.UI.Toggle(true)
 	w:advance(25)
@@ -417,6 +419,7 @@ end)
 test("hotfix 03 (11): opening window within 10s of login still runs 40-driver opening burst", function()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR)
+	r.W.Mod("Net.RingList").K.TURN_ON = false -- (the opening burst of a rider who does not ask in turn, as in (5))
 	local names = addOnlineDrivers(w, r, 20, "EarlyDrv")
 	w:advance(2) -- within 10 s of login, before round.loginDone
 	r.W.UI.Toggle(true)

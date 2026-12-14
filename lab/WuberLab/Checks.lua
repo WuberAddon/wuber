@@ -724,9 +724,9 @@ L.AddCheck({ id = "login_settings", login = true, who = "cast", timeout = 10,
 	end })
 
 -- Wuber's self-test runs 8 s after login, often before Wuber has joined its network channel
--- (the tester's test, 18 Nov: "Network channel joined" failed on every window). A fail of a LATE item
+-- (the tester's test, 18 Nov: "Wuber channel (optional)" failed on every window). A fail of a LATE item
 -- runs the self-test again about 60 s after login before it counts.
-local SELFTEST_LATE = { ["Network channel joined"] = true }
+local SELFTEST_LATE = { ["Wuber channel (optional)"] = true }
 local SELFTEST_AGAIN = 60 -- seconds after login
 
 L.AddCheck({ id = "login_selftest", login = true, who = "cast", timeout = 90,

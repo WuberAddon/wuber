@@ -288,7 +288,7 @@ test("rings upkeep: the check is one plain Q about every 60 s to ONE member, tak
 	local qs = {}
 	for _, m in ipairs(sent(w, "Q", ANITA)) do if m.at >= t0 then qs[#qs + 1] = m end end
 	ok(#qs >= 4 and #qs <= 8, "about one Q every 60 s over 360 s (" .. #qs .. ")")
-	local Q = a.W.Encode("Q", a.W.Mod("Net.Beacons").chanFlag())
+	local Q = a.W.Encode("Q", unpack(a.W.Mod("Net.Beacons").qArgs())) -- (2.6.5: every question says the version in field 7)
 	local lastAt, prev = {}, nil
 	for i, m in ipairs(qs) do
 		eq(m.text, Q, "Q " .. i .. " is the ordinary whispered Q")
@@ -602,7 +602,7 @@ end)
 
 test("rings upkeep: a driver with the build and one without it at one place both see each other, and a rider can book either", function()
 	local w = T.newWorld({ seed = 5 })
-	local a = ringDriver(w, BOB, { minVer = "2.6.5" }) -- the other driver counts as an older one: told, no member
+	local a = ringDriver(w, BOB, { minVer = "9.9.9" }) -- the other driver counts as an older one: told, no member
 	local b = R.driver(w, ANA, { netOnly = true, rewrite = R.strip, spot = SPOT })
 	w:splitChannel(b, "copy bob")
 	local r = R.rider(w, TESTCHAR, { rewrite = R.off })
@@ -878,7 +878,7 @@ local function membersAndRiders(what)
 	return w, a, members, riders, at
 end
 
-test("rings upkeep: on a change the ring members who also asked hear it first (the outbox's one whisper a second: 15 of 20 within 15 s, all 20 within 25 s), exactly once; the 30 riders who asked follow within the budget, once each", function()
+test("rings upkeep: on a change the ring members who also asked hear it (the outbox's one whisper a second: 15 of 20 within 15 s, all 20 within 25 s), exactly once; the 30 riders who asked are not told the change (2.6.5: nothing unasked)", function()
 	local w, a, members, riders, at = membersAndRiders("change")
 	w:advance(15)
 	local early, riderEarly = 0, 0
@@ -890,7 +890,7 @@ test("rings upkeep: on a change the ring members who also asked hear it first (t
 	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " has my D within 25 s, once") end
 	w:advance(175)
 	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D in all") end
-	for _, nm in ipairs(riders) do eq(countSince(w, "D", nm, at), 1, nm .. " (a rider) got exactly one D") end
+	for _, nm in ipairs(riders) do eq(countSince(w, "D", nm, at), 0, nm .. " (a rider) is not pushed the change") end
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
 	T.clean(w)
 end)
@@ -980,7 +980,7 @@ test("rings upkeep: the ring's 'has a ride' test equals the addon's for every ri
 	T.clean(w)
 end)
 
-test("rings upkeep: a driver with 100 askers and a ring of 40 who changes her price every 20 s still sends no more than 30 discovery whispers in any rolling minute: today's push to every asker is paced by the same budget", function()
+test("rings upkeep: a driver with 100 askers and a ring of 40 who changes her price every 20 s still sends no more than 30 discovery whispers in any rolling minute: nothing of it is pushed to the askers (2.6.5)", function()
 	local w, a = lone()
 	crowd(w, a, 1, 40)
 	if a.standIn then
@@ -1014,9 +1014,7 @@ test("rings upkeep: a driver with 100 askers and a ring of 40 who changes her pr
 		pushes = pushes + n
 		if n >= 1 then told = told + 1 end
 	end
-	-- (the ring closure part: with the budget binding, ring work goes before answers to plain questions at most 3 sends in a
-	-- row, so today's push to plain askers keeps one send in four: about 37 in 5 minutes; here 40 members change price every 20 s)
-	ok(pushes >= 25, "today's push really went to askers, at the budget's pace (" .. pushes .. " D to askers in 5 minutes, " .. told .. " of 100 told)")
+	eq(pushes, 0, "no price change is pushed to plain askers (" .. told .. " of 100 told)")
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
 	T.clean(w)
 end)
@@ -1034,7 +1032,7 @@ local function askedAndTold()
 	return w, a, members
 end
 
-test("rings upkeep: a ring member who asked and then stops being my target (the ring narrows to my place at 40 and she is elsewhere) still gets my next D from today's push", function()
+test("rings upkeep: a ring member who asked and then stops being my target (the ring narrows to my place at 40 and she is elsewhere) is back on today's push list: not pushed a change, told my close", function()
 	local w, a = lone40()
 	local far = crowd(w, a, 1, 1, "Orgrimmar")[1]
 	crowd(w, a, 2, 5)
@@ -1050,7 +1048,11 @@ test("rings upkeep: a ring member who asked and then stops being my target (the 
 	local at = w.time
 	a.W.Char().price = 7000
 	w:advance(60)
-	eq(countSince(w, "D", far, at), 1, "she got my next D, once, from today's push")
+	eq(countSince(w, "D", far, at), 0, "my next change is not pushed to her")
+	at = w.time
+	T.goOffline(a)
+	w:advance(60)
+	eq(countSince(w, "X", far, at), 1, "she got my close, once, from today's push")
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
 	T.clean(w)
 end)

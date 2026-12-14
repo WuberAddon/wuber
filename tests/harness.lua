@@ -1805,7 +1805,7 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_EN
 	"FRIENDLIST_UPDATE", "IGNORELIST_UPDATE", "PLAYER_ALIVE", "PLAYER_DEAD", "PLAYER_UNGHOST", "INSTANCE_GROUP_SIZE_CHANGED",
 	"RAID_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED", "UNIT_PORTRAIT_UPDATE", "CINEMATIC_START", "CINEMATIC_STOP",
 	"LOADING_SCREEN_ENABLED", "LOADING_SCREEN_DISABLED", "CHANNEL_COUNT_UPDATE", "CHANNEL_ROSTER_UPDATE", "CHANNEL_FLAGS_UPDATED",
-	"CHANNEL_LEFT", "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE", "UPDATE_CHAT_WINDOWS", "UPDATE_CHAT_COLOR",
+	"CHANNEL_LEFT", "CHANNEL_PASSWORD_REQUEST", "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE", "UPDATE_CHAT_WINDOWS", "UPDATE_CHAT_COLOR",
 	"PLAYER_CAMPING", "PLAYER_QUITING", "TIME_PLAYED_MSG", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "UNIT_AURA",
 	"PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "TAXIMAP_OPENED", "TAXIMAP_CLOSED", "MINIMAP_UPDATE_ZOOM", "MINIMAP_PING",
 	"NAME_PLATE_CREATED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "FORBIDDEN_NAME_PLATE_CREATED",
@@ -3147,6 +3147,14 @@ function H.NewWorld(opts)
 		whispers = {}, macros = {}, invites = {}, violations = {}, blocked = {}, errors = {}, missingFiles = {},
 		addonLog = {}, summons = {}, casts = 0, trades = 0, ritualName = "Ritual of Summoning",
 	}, World)
+	-- (2.6.5) tools/speed-feel.lua and other scenes measure the channel work with WUBER_SIM_CHANNEL=walk (Net.Channels' name
+	-- walk alone), =slots (the walk and the slot plan) or =dead (the slot plan, every Wuber name dead all evening), Forever's
+	-- channel limit 20; unset: as every test (WuberNet alone)
+	local sim = os.getenv and os.getenv("WUBER_SIM_CHANNEL")
+	if sim == "walk" or sim == "slots" or sim == "dead" then
+		w.channelCycle, w.channelSlots, w.channelLimit = true, sim ~= "walk", 20
+		w.wuberNamesDead = sim == "dead"
+	end
 	return w
 end
 
@@ -3289,7 +3297,7 @@ function World:joinChannel(client, name)
 		client.joinFailures = (client.joinFailures or 0) + 1
 		return
 	end
-	if self.joinFails or #p.channels >= 10 then
+	if self.joinFails or #p.channels >= (self.channelLimit or 10) then -- (w.channelLimit: Forever's is 20, 13 Dec 2026)
 		self:after(self.joinDelay, function()
 			client:fire("CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", name, "", "", 0, 0, name)
 		end, client, "channel join")
@@ -3307,6 +3315,9 @@ function World:joinChannel(client, name)
 	-- again. client.refuseJoins = n: its next n joins go so.
 	local refused = (client.refuseJoins or 0) > 0
 	if refused then client.refuseJoins = client.refuseJoins - 1 end
+	-- w:disableChannel(name[, who]): the game has switched the name off (for every client, or for those who(client) picks:
+	-- a faction or a realm type): every join is refused so, every send there is answered 7.
+	if self:channelDisabledFor(client, name) then refused = true end
 	local entry = { index = index, name = name, pending = true, deaf = refused or nil }
 	table.insert(p.channels, entry)
 	table.sort(p.channels, function(a, b) return a.index < b.index end)
@@ -3365,10 +3376,94 @@ function World:setLocale(loc, o)
 	return H.locales.setWorld(self, loc, o)
 end
 
-function World:leaveChannel(client, name)
+-- The game switches a channel name off (Net.Channels' name walk), for every client or only for those who(client) picks
+-- (one faction, one realm type: the game keeps one channel per faction, and each realm type is its own world): their
+-- entries go deaf, sends there come back 7 and every later join is refused with NOT_ALLOWED_IN_CHANNEL. As in the game
+-- (13 Dec 2026), GetChannelList's disabled flag stays false: nothing in the list says so.
+function World:disableChannel(name, who)
+	self.disabledChannels = self.disabledChannels or {}
+	self.disabledChannels[name:lower()] = who or true
+	for _, c in ipairs(self.clients or {}) do
+		if self:channelDisabledFor(c, name) then
+			for _, ch in ipairs(c.player and c.player.channels or {}) do
+				if ch.name:lower() == name:lower() then ch.deaf = true end
+			end
+		end
+	end
+end
+
+-- Real time (time(), GetServerTime) jumps secs ahead while the session's own clock (GetTime, timers) does not: a client
+-- left logged in for a day without stepping every frame of it (Net.Channels' 24 h pause).
+function World:skipRealClock(secs)
+	self.realShift = (self.realShift or 0) + secs
+end
+
+-- The PC's own clock (time(), date()) put forward or back by secs; the server's (GetServerTime) is untouched.
+function World:skipPcClock(secs)
+	self.pcShift = (self.pcShift or 0) + secs
+end
+
+-- A channel's owner mutes client on it (Net.Channels v3: a silent name): her joins still take, the game takes her sends
+-- (or answers opts.result), nothing she sends arrives anywhere. opts.notice: the game also tells her (a MUTED notice, as
+-- documented; whether it does is not proven in game). on = false lifts it.
+function World:muteChannel(name, client, on, opts)
+	local k = name:lower()
+	self.channels[k] = self.channels[k] or { name = name, members = {} }
+	local ch = self.channels[k]
+	ch.muted = ch.muted or {}
+	if on == false then ch.muted[client] = nil return end
+	ch.muted[client] = opts or true
+	if opts and opts.notice then
+		client:fire("CHAT_MSG_CHANNEL_NOTICE", "MUTED", "", "", name, "", "", 0, 0, name)
+	end
+end
+
+-- A channel's owner kicks client out of it (Net.Channels v3): her entry goes as if she had left, without her leave.
+-- opts.notice: the game tells her (a CHAT_MSG_CHANNEL_NOTICE_USER PLAYER_KICKED naming her; not proven in game).
+function World:kickFromChannel(name, client, opts)
 	local p = client.player
 	for i, c in ipairs(p.channels) do
 		if c.name:lower() == name:lower() then
+			-- opts.stuck = s (in game 13 Dec 2026): the kicked client keeps the name listed with its number, its sends are
+			-- taken (0) and arrive nowhere, and its leaves and joins do nothing for that many seconds
+			if opts and opts.stuck then
+				c.deaf, c.stuckUntil = true, self.time + opts.stuck
+				local ch = self.channels[name:lower()]
+				if ch then ch.members[client] = nil end
+				return true
+			end
+			table.remove(p.channels, i)
+			local ch = self.channels[name:lower()]
+			if ch then ch.members[client] = nil end
+			if opts and opts.notice then
+				client:fire("CHAT_MSG_CHANNEL_NOTICE_USER", "PLAYER_KICKED", p.name, "", name, opts.by or "Owner", "", "", 0, 0, name)
+			end
+			client:fire("CHANNEL_UI_UPDATE")
+			return true
+		end
+	end
+	return false
+end
+
+function World:channelDisabledFor(client, name)
+	if self.wuberNamesDead and type(name) == "string" and name:lower():match("^wuber") then return true end
+	local d = self.disabledChannels and type(name) == "string" and self.disabledChannels[name:lower()]
+	if not d then return false end
+	if type(d) == "function" then return d(client) == true end
+	return true
+end
+
+-- w.leaveLag = s: the leave takes that long to show (as in the game, LeaveChannelByName is asynchronous: the name stays
+-- listed until the server answers); nil or 0: at once.
+function World:leaveChannel(client, name, now_)
+	if (self.leaveLag or 0) > 0 and not now_ then
+		self:after(self.leaveLag, function() self:leaveChannel(client, name, true) end, client, "leave")
+		return
+	end
+	local p = client.player
+	for i, c in ipairs(p.channels) do
+		if c.name:lower() == name:lower() then
+			if c.stuckUntil and self.time < c.stuckUntil then return end -- (kicked: the leave does nothing yet)
 			table.remove(p.channels, i)
 			local ch = self.channels[name:lower()]
 			if ch then ch.members[client] = nil end
@@ -3592,6 +3687,19 @@ function World:sendAddon(client, prefix, text, chatType, target)
 			return H.SEND_RESULT.InvalidChannel
 		end
 		entry.channel = c.name
+		if self:channelDisabledFor(client, c.name) then -- (w:disableChannel: switched off by the game)
+			entry.result = H.SEND_RESULT.InvalidChannel
+			self.addonLog[#self.addonLog + 1] = entry
+			return H.SEND_RESULT.InvalidChannel
+		end
+		local mch = self.channels[c.name:lower()]
+		local muted = mch and mch.muted and mch.muted[client]
+		if muted then -- (w:muteChannel: the owner muted her: the game takes the send, or answers muted.result; nothing arrives)
+			local res = type(muted) == "table" and muted.result or 0
+			entry.result, entry.muted = res, true
+			self.addonLog[#self.addonLog + 1] = entry
+			return res
+		end
 		if c.name:lower():find("^community:") then
 			client.commSends = (client.commSends or 0) + 1
 			local how = self.communitySend
@@ -3676,7 +3784,7 @@ function World:sendAddon(client, prefix, text, chatType, target)
 			-- maybe "Name-Realm"
 			to = self:player(target:gsub("%-[^%-]+$", ""))
 		end
-		self:after(self.latency, function()
+		self:after(self:whisperDelay(), function()
 			if not to or not to.online then
 				-- the chat window shows it unless a message filter hides it
 				w.failedAddonWhispers = (w.failedAddonWhispers or 0) + 1
@@ -3690,6 +3798,10 @@ function World:sendAddon(client, prefix, text, chatType, target)
 	elseif chatType == "CHANNEL" then
 		local index = tonumber(target)
 		local cname = entry.channel
+		-- w.echoDelay (seconds, or function(client) -> seconds or nil): the sender's own copy comes back that much later
+		-- (math.huge: never), as on a busy evening; everybody else's as usual
+		local late = w.echoDelay
+		if type(late) == "function" then late = late(client) end
 		self:after(self.latency, function()
 			for _, ch in ipairs(p.channels) do -- (a refused join: nothing sent there arrives)
 				if ch.deaf and ch.name:lower() == tostring(cname):lower() then return end
@@ -3698,7 +3810,14 @@ function World:sendAddon(client, prefix, text, chatType, target)
 				if c.alive and c.prefixes[prefix] and w:sameCopy(client, c, cname) then
 					local local_ = nil
 					for _, ch in ipairs(c.player.channels) do if ch.name:lower() == cname:lower() then local_ = ch.index end end
-					c:fire("CHAT_MSG_ADDON", prefix, text, "CHANNEL", c:secretArg("sender", from), "", 0, local_ or 0, cname, 0)
+					local function deliver()
+						if c.alive then c:fire("CHAT_MSG_ADDON", prefix, text, "CHANNEL", c:secretArg("sender", from), "", 0, local_ or 0, cname, 0) end
+					end
+					if c == client and type(late) == "number" then
+						if late ~= math.huge then w:after(late, deliver, client, "late echo") end
+					else
+						deliver()
+					end
 				end
 			end
 		end, client, "addon channel")
@@ -3728,6 +3847,21 @@ function World:sendAddon(client, prefix, text, chatType, target)
 	return 0
 end
 
+-- Reordered delivery (measured in game, 13 Dec 2026: a burst of 20 addon whispers all arrived, out of order). OFF unless a
+-- test calls it, so every other run keeps its numbers. Each whispered addon message then takes up to spread seconds more,
+-- by a generator of its own (math.random is not touched): messages of one burst from one sender to one receiver arrive in a
+-- seeded random order. spread 0 or seed nil: off again.
+function World:reorderWhispers(seed, spread)
+	self.reorder = seed and (spread or 1) > 0 and { x = seed % 2147483646 + 1, spread = spread or 1 } or nil
+end
+
+function World:whisperDelay()
+	local r = self.reorder
+	if not r then return self.latency end
+	r.x = (r.x * 16807) % 2147483647
+	return self.latency + r.spread * r.x / 2147483647
+end
+
 -- A message from someone without the addon (a bot, an attacker): delivered as the game would.
 -- chatType "CHANNEL" reaches every member of channelName (default WuberNet); "WHISPER" reaches toClient.
 function World:inject(fromName, text, chatType, toClient, prefix, channelName)
@@ -3744,7 +3878,11 @@ function World:inject(fromName, text, chatType, toClient, prefix, channelName)
 		end
 	else
 		if toClient.prefixes[prefix] then
-			toClient:fire("CHAT_MSG_ADDON", prefix, text, chatType or "WHISPER", from, toClient.player.name, 0, 0, "", 0)
+			local function arrive()
+				toClient:fire("CHAT_MSG_ADDON", prefix, text, chatType or "WHISPER", from, toClient.player.name, 0, 0, "", 0)
+			end
+			if self.reorder and (chatType or "WHISPER") == "WHISPER" then self:after(self:whisperDelay(), arrive, toClient, "addon whisper")
+			else arrive() end
 		end
 	end
 end
@@ -6181,9 +6319,10 @@ function World:addClient(name, opts)
 		local m = (19 * 60 + 17 + math.floor(w.time / 60)) % 1440
 		return math.floor(m / 60), m % 60
 	end
-	env.GetServerTime = function() return H.EPOCH + math.floor(w.time) end
-	env.time = function(t) if t then return os.time(t) end return H.EPOCH + math.floor(w.time) end
-	env.date = function(fmt, t) return os.date(fmt, t or (H.EPOCH + math.floor(w.time))) end
+	-- (w:skipRealClock) real time may run on without the session's frames: the client sat for a day
+	env.GetServerTime = function() return H.EPOCH + math.floor(w.time) + (w.realShift or 0) end
+	env.time = function(t) if t then return os.time(t) end return H.EPOCH + math.floor(w.time) + (w.realShift or 0) + (w.pcShift or 0) end
+	env.date = function(fmt, t) return os.date(fmt, t or (H.EPOCH + math.floor(w.time) + (w.realShift or 0) + (w.pcShift or 0))) end
 	env.debugprofilestop = function() return w.time * 1000 end
 	-- (speed job 2749) the memory calls the Lab's timing pass reads: this one Lua state's heap, in KB
 	env.UpdateAddOnMemoryUsage = function() end
@@ -7007,9 +7146,10 @@ function World:addClient(name, opts)
 	end
 	env.StaticPopup_FindVisible = function(which) return client.popups[which] end
 	env.StaticPopup_Visible = function(which) if client.popups[which] then return "StaticPopup1", client.popups[which] end end
-	env.StaticPopup_Hide = function(which)
+	env.StaticPopup_Hide = function(which, data)
 		local d = client.popups[which]
 		if not d then return end
+		if data ~= nil and d.data ~= nil and d.data ~= data then return end -- (the game's own rule: only the dialog with that data)
 		client.popups[which] = nil
 		client.hiddenPopups = (client.hiddenPopups or 0) + 1
 		if which == "PARTY_INVITE" and not d.inviteAccepted then
@@ -7018,7 +7158,7 @@ function World:addClient(name, opts)
 			env.DeclineGroup()
 		end
 	end
-	env.StaticPopup_Show = function(which) client.popups[which] = { which = which } return client.popups[which] end
+	env.StaticPopup_Show = function(which, _, _, data) client.popups[which] = { which = which, data = data } return client.popups[which] end
 
 	-- summons
 	env.C_SummonInfo = {
@@ -7588,6 +7728,18 @@ function World:addClient(name, opts)
 	-- client.crewRule = true at run time (tests/driverpause/crew_ready_test.lua). Only the check is wrapped (through
 	-- the table, as every caller asks it); nothing is saved.
 	client.crewRule = opts.crewRule == true
+	-- (2.6.5) The channel name walk (Net.Channels, on in the game): older tests keep the one name WuberNet and its waits, so
+	-- their transcripts stay as they were; a test opts in with opts.channelCycle at creation or w.channelCycle = true.
+	if client.W then
+		local cyc = opts.channelCycle
+		if cyc == nil then cyc = self.channelCycle end
+		client.W.CHANNEL_CYCLE_ON = cyc == true
+		-- (2.6.5) the slot plan on top of the walk (Net.ChannelSlots, on in the game: LIVE past WuberNet, standbys, drivers
+		-- only): opts.channelSlots or w.channelSlots = true; the walk's own tests keep the one current name.
+		local slots = opts.channelSlots
+		if slots == nil then slots = self.channelSlots end
+		client.W.CHANNEL_SLOTS_ON = slots == true
+	end
 	local drv = client.W and client.W.Drive
 	if drv and type(drv.CrewShort) == "function" then
 		local realShort = drv.CrewShort

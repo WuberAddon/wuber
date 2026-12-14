@@ -1,6 +1,6 @@
 # CurseForge page text
 
-The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.4.md`.
+The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.5.md`.
 
 Rules for this page: never describe Wuber's price and never call Wuber free (only the separate OpenMap addon is free); every claim must match the current release and the code; features listed under "Not yet tried in the real game" in the release notes are not promoted here; the pictures are uploaded on the project's Images tab and are retaken for each release.
 
@@ -56,6 +56,20 @@ Tip: put "[Wuber]" in your trade chat adverts so Wuber users can spot you.
 Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default the only chat line Wuber sends by itself is one whisper back to someone asking for a summon in public chat (switch it off in Settings, Driving); the greeting and reminder messages only send on their own if you turn them on.
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
+
+## New in 2.6.5
+
+2.6.5 is about finding drivers: faster and more reliably, even when chat channels fail. There are new effects for every ride and a long list of fixes. **After updating, exit the game completely and start it again once:** this update adds new addon files, so a `/reload` is not enough.
+
+- **New effects:** twelve moments of a ride have their own effect: a booking taken, a driver found, the summon opening a new portal, a portal turning on your driver's nameplate while their Warlock casts, a column of light that lifts you away when your summon arrives, your arrival, the thanks after a ride, a paid fare, a big tip, five stars, tonight's goal and milestones. With a Founder or VIG driver your summon turns gold. **Reduce motion** shows still pictures instead, and effects never play in combat.
+- **Finding drivers:** an empty list asks once and a couple of drivers answer straight away, one driver's answer fills your list while the window is open, and drivers are found soon after you log in even when the game is slow to let Wuber into its channel. On busy realms one message carries up to twelve drivers, names are sent once, drivers share one network up to 64 open drivers and busy drivers answer riders sooner.
+- **Chat channels:** Wuber uses your faction's own channel first, with WuberNet as a backup while players on older versions are around. Without the channel you can still find drivers and book rides by hidden whispers, and if a channel stops working Wuber moves on by itself. You are in the hidden channel only while the window is open or your shift is running, and for two minutes after (a Wuber Eats Mage who is delivering stays in it too). For the fastest updates, keep 3 chat channel slots free: **Check my game** shows how many you have.
+- **Tonight's goal &amp; ride coupons:** Set a gold goal for tonight on **Earnings**, watch it on a thin bar on your Drive console and see progress on **Shift complete**. It stays on your computer. Give any player a free summon from **Customers** or a queue row's Options menu: the ride is marked paid on arrival.
+- **Riders waiting &amp; pinned wishes:** Warlocks who are online and not driving see when two or more riders are waiting at places where no driver is open (a gold dot and place list on the minimap button, a mark on the **Drive** tab, and a quiet note with **Open up** or **See how**, switchable in **Settings** under **Driving**). Warlocks who are online with their crew in the group and not driving also get a quiet note with **Open my shift** when two or more riders pin a wish for the same place.
+- **Customers, Blocked, sound, Tall window &amp; `/wuber improve`:** Block or unblock a player directly from **Customers**, search **Blocked** by name with newest entries first, hear a sound when a customer's payment is ready to accept on the big button, pick **Normal** or **Tall** window height in **Settings** &gt; **Window**, and type `/wuber improve` to copy chat lines Wuber was unsure about, with player names removed (Wuber sends nothing; `/wuber improve clear` empties the list).
+- **Fixes:** many fixes to finding drivers, chat channels, booking and payments, small game windows and speed. Recent early leavers now show as manual leads instead of being invited again automatically, and trainer questions are no longer read as summon leads.
+
+Upgrading from 2.6.4 or earlier: replace the folder, then exit the game completely and start it again once. A `/reload` is not enough, because this update adds new files.
 
 ## New in 2.6.4
 
@@ -167,7 +181,8 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 ## Good to know
 
-- **Upgrading to 2.6.4:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
+- **Upgrading to 2.6.5:** replace the folder, then exit the game completely and start it again once; a `/reload` is not enough.
+- **Chat channels:** Wuber uses at most two free chat channel slots and never leaves a channel of yours. For the fastest updates, keep 3 free.
 - In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
 - Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
 

@@ -2,10 +2,10 @@
 -- Four screens of the Auto check (L.AUTO_SCREENS: they run inside /lab auto and the Auto round, or alone as /lab auto a_net).
 -- None of them shows a screen: each one drives or reads Wuber's real network code in the real game and writes down what it saw.
 --
---   a_net_channel   the hidden channel: joined (NET-1), and a lost join is repaired quickly (NET-2). The repair is the real one:
---                   the row tells Wuber "the game refused a channel send" twice in a row (Net.Base channelSent(false), the
---                   very call the outbox makes for a real refusal), Wuber leaves the channel and joins it again by its usual
---                   path, and the row times it: back within N.BACK_WITHIN seconds, exactly one repair, no failed join.
+--   a_net_channel   the hidden channel: joined (NET-1), and a refused channel is left alone (NET-2). Read only: where the game
+--                   has refused the channel on this login, the row checks that Wuber gave it up (not listed, no repair);
+--                   where it has not, NET-2 is a skip. Nothing is drilled: a made-up refusal would cost the real channel
+--                   for 10 minutes.
 --   a_net_bounce    a name that bounced ("No player named"): left alone 5 minutes, then 30, then an hour, a Q, K, D or X to her
 --                   is not queued, the line is kept out of the chat window, and a sign that she is back ends it (NET-4). The
 --                   player is made up and NEVER whispered: the row plays the game's own line (ERR_CHAT_PLAYER_NOT_FOUND_S with
@@ -19,22 +19,20 @@
 --                   the game's answers never count more than was sent, and the outbox gives up little of what it is offered.
 --
 -- What one player cannot do alone is written down as a skip whose words start with N.ALONE ("skipped: alone"), step NET-6:
--- a second client hearing this one after the repair, a real player who logs off and comes back, and an answer to a second
+-- a second client hearing this one on the channel, a real player who logs off and comes back, and an answer to a second
 -- client leaving ahead of the burst.
 --
 -- Safety. The rows write nothing to another player: what they send is the burst's nine addon whispers to this character's
 -- own name (Wuber drops its own echo before reading it, and the text is not a Wuber message anyway). The burst starts only
 -- on an empty outbox: messages Wuber already had waiting when the tour began are first let out by its own flush, at its own
 -- pace (they would leave at the tour's end anyway); if some still wait after N.DRAIN_WAIT seconds, the row is skipped
--- ("outbox busy"). No chat line, no channel message of the rows' own, no invite. The bounce row sends nothing at all. The channel row leaves and joins Wuber's own
--- hidden channel once (one of the eight repairs a session allows), never in combat (the Auto check stops for a fight).
+-- ("outbox busy"). No chat line, no channel message of the rows' own, no invite. The bounce and channel rows send nothing at all.
 -- No protected call, no hook, no secure frame, nothing of the game replaced: only Wuber's own insecure functions are called.
 -- The tour keeps Wuber's senders stubbed while these rows run (Photo.lua); a row takes the real function it needs from the
--- tour's kit (K.real) and calls it directly. The one name put back for a few seconds is W.CheckChannel (the repair's own
--- timers call it by that name, and it sends nothing itself); verify() stubs it again, and the tour's end puts everything back.
+-- tour's kit (K.real) and calls it directly.
 -- What the rows add to Wuber's session counters is kept in L.netOwn and taken off again where a share is judged:
--- 2 refused channel sends and 1 repair (the drill), 4 messages counted as held back (the bounce row), 2 given up and 9 sent
--- (the burst); Leylines' own bounce count gets 3 (the made-up name).
+-- 4 messages counted as held back (the bounce row), 2 given up and 9 sent (the burst); Leylines' own bounce count gets 3
+-- (the made-up name).
 --
 -- Results: like every Auto check row, in WuberLabDB.autoCheck.results (each line has its step id, so passes are kept too)
 -- and .steps["NET-1"] .. ["NET-6"]; tools/labreport.js prints them.
@@ -49,9 +47,6 @@ local fn = K.fn
 local N = {
 	NAME = "Wuberlab Nobodyzq", -- the made-up player of the bounce row (never whispered)
 	MARK = "LAB~net~",          -- how the burst's own messages start: not a Wuber message, so no Wuber reads it
-	BACK_WITHIN = 10,           -- seconds from the second refused send to the new join: "quickly"
-	DRILL_MAX = 15,             -- the drill gives up waiting after this long
-	DRILL_SETTLE = 6.6,         -- ... and never ends sooner: 3 s to the new join, 3 s to that join's own check, a margin
 	BURST_MAX = 20,             -- seconds the burst may take
 	DRAIN_WAIT = 8,             -- seconds the burst waits for an outbox with messages in it to empty (else: skipped)
 	ROOM = 20,                  -- whispers the rolling minute must still allow (Net.RingBudget) for the burst to keep its order
@@ -61,12 +56,12 @@ local N = {
 	SHARE_MIN = 50,             -- ... judged from this many messages on
 	FLY_SLACK = 5,              -- flight prices given up before it counts (or a tenth of what was sent)
 	TILL_SLACK = 2,             -- seconds a bounce's wait may differ from Wuber's number
-	STEPS = { JOINED = "NET-1", REPAIR = "NET-2", COUNTERS = "NET-3", BOUNCE = "NET-4", BURST = "NET-5", ALONE = "NET-6" },
+	STEPS = { JOINED = "NET-1", REPAIR = "NET-2", COUNTERS = "NET-3", BOUNCE = "NET-4", BURST = "NET-5", ALONE = "NET-6", CYCLE = "NET-7" },
 	ALONE = "skipped: alone",
 }
 L.AUTO_NET = N
 -- what these rows themselves added to Wuber's session counters (this login)
-L.netOwn = L.netOwn or { sent = 0, dropped = 0, refused = 0, rejoins = 0, notSent = 0 }
+L.netOwn = L.netOwn or { sent = 0, dropped = 0, notSent = 0 }
 
 local SCREENS = L.AUTO_SCREENS
 local function screen(s)
@@ -175,195 +170,76 @@ end
 local function count(n, one, many) return n .. " " .. (n == 1 and one or many) end
 
 ---------------------------------------------------------------------------
--- a_net_channel: joined, and a lost join repaired quickly
+-- a_net_channel: joined, and a refused channel left alone
 ---------------------------------------------------------------------------
 
 local function chanIndex(W)
 	return fn(W, "ChannelIndex") and num(L.call(W.ChannelIndex)) or nil
 end
 
--- W.CheckChannel as the tour holds it (a stub that does nothing) / as Wuber made it
-local function checkChannelReal(W, d)
-	if d.held ~= nil then return end
-	local real = K.real(W, "CheckChannel")
-	if type(real) ~= "function" or real == W.CheckChannel then return end
-	d.held = W.CheckChannel
-	K.stub(W, "CheckChannel", real)
-end
-local function checkChannelHeld(W, d)
-	if d.held == nil then return end
-	K.stub(W, "CheckChannel", d.held)
-	d.held = nil
-end
--- After the drill: Wuber's channel check goes back behind the tour's stub. Not while the channel is still out: then it stays
--- Wuber's own for the rest of the run, so that Wuber's next look can join (it sends nothing itself; the tour's end puts every
--- name back). -> whether it stayed live
-local function chanSettle(W, d)
-	if d.started and d.leftAt and not d.backAt and not chanIndex(W) then return d.held ~= nil end
-	checkChannelHeld(W, d)
-	return false
-end
-
-local function chanStart(W, d)
+local function chanVerify(W)
+	local S = N.STEPS
 	local base = mods(W)
-	local NETK = netk(W, base)
 	local net = W.net
+	if type(net) ~= "table" or not (base and fn(base, "barred") and fn(base, "joinRefused")) then
+		return "skip", "this Wuber does not give a refused channel up (older than 2.6.5)"
+	end
+	local out = {}
 	local fb = type(W.fallback) == "table" and W.fallback or {}
 	local t = clock(base)
-	d.idx0, d.joined0 = chanIndex(W), net.joined == true
-	d.rejoins0, d.refused0, d.fails0 = num(net.chanRejoins) or 0, num(net.chanRefused) or 0, num(net.joinFails) or 0
-	d.took0 = taken(type(net.results) == "table" and net.results.CHANNEL or nil)
-	d.own0 = { refused = L.netOwn.refused, rejoins = L.netOwn.rejoins }
-	d.othersAge = num(fb.chanOthersAt) and (t - fb.chanOthersAt) or nil
-	d.echoAge = num(fb.echoAt) and (t - fb.echoAt) or nil
-	d.joinedAge = num(fb.joinedAt) and (t - fb.joinedAt) or nil
-	d.locked, d.warned = net.locked == true, net.warned == true
-	local cap = num(NETK.REJOIN_MAX) or 8
-	if not d.idx0 then
-		d.skip = "not in the Wuber channel: nothing to repair"
-	elseif base.repairing() == true then
-		d.skip = "Wuber is repairing the channel just now"
-	elseif type(rawget(_G, "LeaveChannelByName")) ~= "function" then
-		d.skip = "this game has no LeaveChannelByName"
-	elseif d.rejoins0 >= cap then
-		d.skip = ("this login has used all its %d repairs"):format(cap)
-	elseif fn(base, "joinReady") and L.call(base.joinReady) ~= true then
-		-- (Wuber joins its channel only after one of the game's own, or a minute without any: a repair would take that long by design)
-		d.skip = "none of the game's own channels is joined: Wuber would wait a minute before joining its channel again"
-	end
-	if d.skip then
-		d.done = true
-		return
-	end
-	-- the drill: the game "refuses" as many channel sends in a row as it takes (the call the outbox makes for a real refusal)
-	d.t0 = t
-	d.lostAfter = num(NETK.LOST_AFTER) or 2
-	for _ = 1, d.lostAfter do pcall(base.channelSent, false) end
-	L.netOwn.refused = L.netOwn.refused + d.lostAfter
-	d.started = base.repairing() == true
-	if not d.started then
-		d.done = true
-		return
-	end
-	L.netOwn.rejoins = L.netOwn.rejoins + 1
-	-- the repair's own timers call W.CheckChannel by name: they must find Wuber's, not the tour's stub
-	checkChannelReal(W, d)
-end
-
-local function chanPoll(W, d)
-	local base = mods(W)
-	local t = clock(base)
-	local idx = chanIndex(W)
-	if not d.leftAt and not idx then d.leftAt = t end
-	if d.leftAt and not d.backAt and idx and W.net.joined == true then d.backAt, d.idx1 = t, idx end
-	local waited = t - d.t0
-	if (d.backAt and waited >= N.DRILL_SETTLE) or waited >= N.DRILL_MAX then
-		d.done = true
-		d.fails1, d.rejoins1 = num(W.net.joinFails) or 0, num(W.net.chanRejoins) or 0
-		d.stillBusy = base.repairing() == true
-	end
-end
-
-local function chanVerify(W, d)
-	local S = N.STEPS
-	local out = {}
-	local live = chanSettle(W, d)
+	local idx, barred = chanIndex(W), base.barred() == true
+	local refused, given = num(net.chanRefused) or 0, num(net.chanBarred) or 0
+	local took = taken(type(net.results) == "table" and net.results.CHANNEL or nil)
+	local othersAge = num(fb.chanOthersAt) and (t - fb.chanOthersAt) or nil
+	local echoAge = num(fb.echoAt) and (t - fb.echoAt) or nil
+	local joinedAge = num(fb.joinedAt) and (t - fb.joinedAt) or nil
+	-- the game's own last words on the channel, as Wuber kept them
+	local said = ""
+	if type(net.chanNotice) == "table" and str(net.chanNotice.name) then said = said .. "; last notice " .. net.chanNotice.name end
+	if type(net.chanSend) == "table" and str(net.chanSend.result) then said = said .. "; last send answer " .. net.chanSend.result end
 	-- NET-1: joined, and its sends taken
-	if d.idx0 and d.joined0 then
-		out[#out + 1] = result("joined", "pass", ("in the Wuber channel as channel %d%s"):format(d.idx0,
-			d.joinedAge and (", joined " .. secs(d.joinedAge) .. " before this row") or ""), S.JOINED)
-	elseif d.idx0 then
-		out[#out + 1] = result("joined", "look", ("the game lists the Wuber channel as channel %d, but Wuber has not noticed that it joined"):format(d.idx0), S.JOINED)
+	if idx and net.joined == true and not barred then
+		out[#out + 1] = result("joined", "pass", ("in the Wuber channel as channel %d%s"):format(idx,
+			joinedAge and (", joined " .. secs(joinedAge) .. " before this row") or ""), S.JOINED)
 	else
-		out[#out + 1] = result("joined", "look", ("not in the Wuber channel (failed joins %d%s%s)"):format(d.fails0,
-			d.locked and ", the channel has a password" or "", d.warned and ", the player was told" or ""), S.JOINED)
+		out[#out + 1] = result("joined", "look", ("not in the Wuber channel (failed joins %d%s%s)%s"):format(num(net.joinFails) or 0,
+			net.locked and ", the channel has a password" or "", net.warned and ", the player was told" or "", said), S.JOINED)
 	end
-	local refused, repairs = d.refused0 - d.own0.refused, d.rejoins0 - d.own0.rejoins
-	if d.took0 == 0 and refused <= 0 then
+	if took == 0 and refused <= 0 then
 		out[#out + 1] = result("channel sends", "info", "no channel message has gone out yet on this login: nothing to judge")
-	elseif refused >= (d.lostAfter or 2) and repairs <= 0 then
-		out[#out + 1] = result("channel sends", "look", ("%s refused (not in that channel) and no repair ran; %d taken"):format(count(refused, "channel send was", "channel sends were"), d.took0), S.JOINED)
 	else
-		out[#out + 1] = result("channel sends", "pass", ("the game took %s on this login; %d refused, %s before this row"):format(count(d.took0, "channel send", "channel sends"), math.max(0, refused), count(math.max(0, repairs), "repair", "repairs")), S.JOINED)
+		out[#out + 1] = result("channel sends", "pass", ("the game took %s on this login; %d refused"):format(count(took, "channel send", "channel sends"), refused), S.JOINED)
 	end
-	if d.othersAge then
-		out[#out + 1] = result("others heard", "pass", "another client was heard on the channel " .. secs(d.othersAge) .. " before this row", S.JOINED)
-	elseif d.echoAge then
-		out[#out + 1] = result("others heard", "info", "only this client's own echo so far (" .. secs(d.echoAge) .. " before this row): nobody else heard on the channel since it joined")
+	if othersAge then
+		out[#out + 1] = result("others heard", "pass", "another client was heard on the channel " .. secs(othersAge) .. " before this row", S.JOINED)
+	elseif echoAge then
+		out[#out + 1] = result("others heard", "info", "only this client's own echo so far (" .. secs(echoAge) .. " before this row): nobody else heard on the channel since it joined")
 	else
 		out[#out + 1] = result("others heard", "info", "nothing heard on the channel since it joined (no message of its own sent there yet either)")
 	end
-	-- NET-2: the repair drill
-	local name = "lost join repaired"
-	if d.skip then
-		out[#out + 1] = result(name, "skip", d.skip, S.REPAIR)
-	elseif not d.started then
-		if d.rejoins0 > 0 then
-			-- (after a repair Wuber waits 1, 5, then 15 minutes before the next one, until the game takes a channel send again)
-			out[#out + 1] = result(name, "skip", ("the channel was repaired earlier on this login (%s, %d of them this row's own) and Wuber's wait before the next repair still runs: nothing started (run /lab auto a_net_channel again in a few minutes)"):format(
-				count(d.rejoins0, "repair", "repairs"), d.own0.rejoins), S.REPAIR)
-		else
-			out[#out + 1] = result(name, "look", ("%d refused channel sends in a row started no repair"):format(d.lostAfter or 2), S.REPAIR)
-		end
-	elseif not d.leftAt then
-		out[#out + 1] = result(name, "look", ("the repair started, but the channel was never left (%s later)"):format(secs(N.DRILL_MAX)), S.REPAIR)
-	elseif not d.backAt then
-		out[#out + 1] = result(name, "look", ("left the channel and not back in it %s later (failed joins %d)%s"):format(secs(N.DRILL_MAX), d.fails1 or 0,
-			live and ": Wuber's own channel check stays live for the rest of this run and joins it" or ""), S.REPAIR)
+	-- NET-2: a refused channel is left alone
+	local name = "refused channel left alone"
+	if barred and (not idx or (fn(base, "repairing") and base.repairing() == true)) then
+		out[#out + 1] = result(name, "pass", ("the game refused the channel: Wuber gave it up (%s on this login) and waits before the next try%s"):format(
+			count(given, "time", "times"), said), S.REPAIR)
+	elseif barred then
+		out[#out + 1] = result(name, "look", ("the channel is given up but still listed as channel %d%s"):format(idx, said), S.REPAIR)
+	elseif given > 0 then
+		out[#out + 1] = result(name, "info", ("the channel was given up %s earlier on this login and has been tried again%s"):format(count(given, "time", "times"), said))
 	else
-		local took = d.backAt - d.t0
-		local bad = {}
-		if took > N.BACK_WITHIN then bad[#bad + 1] = ("it took longer than %d s"):format(N.BACK_WITHIN) end
-		if d.rejoins1 - d.rejoins0 ~= 1 then bad[#bad + 1] = ("%d repairs were counted, not 1"):format(d.rejoins1 - d.rejoins0) end
-		if (d.fails1 or 0) > d.fails0 then bad[#bad + 1] = "the new join was counted as failed" end
-		if d.stillBusy then bad[#bad + 1] = "the repair never ended" end
-		local line = ("%d refused channel sends in a row: Wuber left the channel and was back in it %s later (channel %d before, %d after; the refused sends are this row's own, no real send was refused by it)"):format(
-			d.lostAfter or 2, secs(took), d.idx0, d.idx1 or 0)
-		if #bad > 0 then line = line .. ": " .. table.concat(bad, "; ") end
-		out[#out + 1] = result(name, #bad == 0 and "pass" or "look", line, S.REPAIR)
+		out[#out + 1] = result(name, "skip", "the game has not refused the channel on this login: nothing to judge", S.REPAIR)
 	end
-	out[#out + 1] = alone("heard by a second client after the repair", "two accounts: the second one must hear this one's next channel message after the new join")
+	out[#out + 1] = alone("heard by a second client on the channel", "two accounts: the second one must hear this one's next channel message")
 	return out
 end
 
-screen({ id = "a_net_channel", side = "rider", noWin = true, maxWait = N.DRILL_MAX + 3, steps = { N.STEPS.JOINED, N.STEPS.REPAIR },
-	title = "Network: the Wuber channel is joined, and a lost join is repaired quickly (the real repair, started by the Lab)",
+screen({ id = "a_net_channel", side = "rider", noWin = true, maxWait = 3, steps = { N.STEPS.JOINED, N.STEPS.REPAIR },
+	title = "Network: the Wuber channel is joined, and a refused channel is left alone (read only)",
 	run = function(W)
-		local base = mods(W)
-		if type(W.net) ~= "table" or not (base and fn(base, "channelSent") and fn(base, "repairing")) then
-			return "this Wuber has no channel repair (older than 2.6.5): skipped"
-		end
-		data().netChan = { phase = 0 }
+		if type(W.net) ~= "table" then return "this Wuber has no network counters: skipped" end
 		return true
 	end,
-	ready = function(W)
-		local d = data().netChan
-		if type(d) ~= "table" then return true end
-		if d.phase == 0 then
-			d.phase = 1
-			local okS, err = pcall(chanStart, W, d)
-			if not okS then d.err, d.done = tostring(err):sub(1, 200), true end
-			return false
-		end
-		if not d.done then
-			local okP, err = pcall(chanPoll, W, d)
-			if not okP then d.err, d.done = tostring(err):sub(1, 200), true end
-		end
-		return d.done == true
-	end,
-	verify = function(W)
-		local d = data().netChan
-		if type(d) ~= "table" then return "skip", "the row did not start" end
-		if d.err then
-			chanSettle(W, d)
-			return { result("channel", "look", "the check itself broke: " .. d.err, N.STEPS.REPAIR) }
-		end
-		if d.phase == 0 or (d.started and not d.done) then
-			chanSettle(W, d)
-			return { result("lost join repaired", "look", "the row ran out of time before the repair was over", N.STEPS.REPAIR) }
-		end
-		return chanVerify(W, d)
-	end })
+	verify = chanVerify })
 
 ---------------------------------------------------------------------------
 -- a_net_bounce: a name that bounced is left alone, longer each time
@@ -725,7 +601,7 @@ function N.counters(W)
 	for _, k in ipairs({ "sent", "failed", "heard", "dropped" }) do
 		if not whole(net[k]) then bad[#bad + 1] = k .. "=" .. L.show(net[k]) end
 	end
-	for _, k in ipairs({ "merged", "notSent", "askSilent", "chanRefused", "chanRejoins", "hardFails", "routeRefused", "joinFails" }) do
+	for _, k in ipairs({ "merged", "notSent", "askSilent", "chanRefused", "chanBarred", "hardFails", "routeRefused", "joinFails" }) do
 		if net[k] ~= nil and not whole(net[k]) then bad[#bad + 1] = k .. "=" .. L.show(net[k]) end
 	end
 	out[#out + 1] = result("whole numbers", #bad == 0 and "pass" or "look", #bad == 0
@@ -800,5 +676,61 @@ screen({ id = "a_net_counters", side = "rider", noWin = true, maxWait = 3, steps
 	verify = function(W)
 		local okV, a = pcall(N.counters, W)
 		if not okV then return { result("counters", "look", "the check itself broke: " .. tostring(a):sub(1, 200), N.STEPS.COUNTERS) } end
+		return a
+	end })
+
+---------------------------------------------------------------------------
+-- a_net_cycle: the channel name walk (Net.Channels, 2.6.5), read only
+---------------------------------------------------------------------------
+
+-- Logs the world (ruleset | faction), the current name, its place in the walk, whether this character is in it, the member count (where the game gives
+-- one), the dead names, the strikes of the last 24 h and the 24 h pause; pass when the state agrees with itself: not paused
+-- and in the current name, or paused and in none of ours. Sends nothing, joins nothing, leaves nothing.
+function N.cycle(W)
+	local S = N.STEPS.CYCLE
+	local out = {}
+	local st = fn(W, "ChannelStatus") and L.call(W.ChannelStatus) or nil
+	if type(st) ~= "table" then
+		return { result("name walk", "skip", "this Wuber has no channel name walk (before 2.6.5): skipped", S) }
+	end
+	local line = fn(W, "ChannelStatusLine") and L.call(W.ChannelStatusLine) or "?"
+	-- the member count, where this client has a call for it (not proven in Forever: "?" otherwise)
+	local members = "?"
+	local getNum, getName = rawget(_G, "GetNumChannelMembers"), rawget(_G, "GetChannelName")
+	if type(getNum) == "function" and type(getName) == "function" and st.joined then
+		local okI, id = pcall(getName, W.CHANNEL)
+		if okI and num(id) and num(id) > 0 then
+			local okM, m = pcall(getNum, num(id))
+			if okM and num(m) then members = tostring(num(m)) end
+		end
+	end
+	out[#out + 1] = result("channel state", "info", tostring(line) .. " members=" .. members, S)
+	if st.on ~= true then
+		out[#out + 1] = result("name walk", "look", "the walk is switched off (W.CHANNEL_CYCLE_ON): it ships on", S)
+		return out
+	end
+	local okState
+	if st.off then
+		okState = st.joined ~= true
+	else
+		okState = st.joined == true and str(W.CHANNEL) == str(st.name)
+	end
+	out[#out + 1] = result("name walk", okState and "pass" or "look", okState
+		and (st.off and "channels are paused for a day in this world and this character is in none of ours: whispers carry everything"
+			or ("in the current name %s (#%s)"):format(tostring(st.name), tostring(st.index)))
+		or ("the state does not agree: off=%s joined=%s W.CHANNEL=%s current=%s (a join may still be on its way: run it again in a minute)"):format(
+			tostring(st.off), tostring(st.joined), tostring(W.CHANNEL), tostring(st.name)), S)
+	return out
+end
+
+screen({ id = "a_net_cycle", side = "rider", noWin = true, maxWait = 3, steps = { N.STEPS.CYCLE },
+	title = "Network: the channel name walk: the current name, members, dead names, strikes in 24 h and the pause (read only)",
+	run = function(W)
+		if type(W.net) ~= "table" then return "this Wuber has no network counters: skipped" end
+		return true
+	end,
+	verify = function(W)
+		local okV, a = pcall(N.cycle, W)
+		if not okV then return { result("name walk", "look", "the check itself broke: " .. tostring(a):sub(1, 200), N.STEPS.CYCLE) } end
 		return a
 	end })

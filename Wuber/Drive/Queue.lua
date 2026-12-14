@@ -707,6 +707,7 @@ local function publicLine(text, sender, inMarket)
 			dealNow = { key = key, price = offered, place = (how == "match" and named) or portalPlace or nil }
 		end
 	end
+	if portalPlace and verdict ~= "invite" and W.Mod("Drive.AutoReply").NeedsMageSupplies(text) then if helper and DR.Forward then DR.Forward(sender, text, "lead", nil) end; local c = DR.customers[key]; if not c or c.state == "lead" then DR.Lead(sender, text, "public") end; return end
 	if helper and DR.Forward then DR.Forward(sender, text, verdict, portalPlace) end
 	local c = DR.customers[key]
 	if c and c.state ~= "lead" and c.state ~= "done" then return end -- already a rider: a second price changes nothing
@@ -856,6 +857,7 @@ end
 
 -- The invite itself (DR.PumpInvites, and DR.Invite's row click): marks them invited, tells the crew.
 local function inviteOne(pick, now, converts)
+	if W.LabStranger(pick.name) then return end -- (test builds only: a private test driver)
 	local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or rawget(_G, "InviteUnit")
 	if not W.Try("invite", invite, pick.name) then return end
 	DR.lastInviteAt = now
@@ -911,7 +913,7 @@ end
 -- Next queued rider who would be invited when there is room (shared with Drive.Plan step 3).
 function DR.NextWaiting()
 	for _, c in ipairs(DR.Sorted()) do
-		if c.state == "queued" and DR.PlaceOK(c) and askOK(c) and not (c.source ~= "manual" and ((DR.ServeHold and DR.ServeHold(c.key)) or leftEarly(c.key))) then return c end
+		if c.state == "queued" and not W.LabStranger(c.name) and DR.PlaceOK(c) and askOK(c) and not (c.source ~= "manual" and ((DR.ServeHold and DR.ServeHold(c.key)) or leftEarly(c.key))) then return c end
 	end
 end
 
@@ -1277,7 +1279,7 @@ W.On("PARTY_INVITE_REQUEST", function(sender)
 	if not DR.on or not DR.Active() or not o().autoAccept then return end
 	sender = str(sender)
 	local k = sender and W.Key(sender)
-	if not k or k == myKey() or not DR.TrustKey(k) then return end
+	if not k or k == myKey() or not DR.TrustKey(k) or W.LabStranger(sender) then return end
 	local accept = rawget(_G, "AcceptGroup")
 	if type(accept) ~= "function" then return end
 	if not W.Try("accept", accept) then return end

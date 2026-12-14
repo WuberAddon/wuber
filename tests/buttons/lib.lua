@@ -235,7 +235,9 @@ function Lib.signature(ctx)
 			if s.otype == "EditBox" and f.GetText then parts[#parts + 1] = "edit" .. i .. tostring(f:GetText()) end
 		end
 	end
-	return table.concat(parts, "\1") .. "\2" .. table.concat(ids, ",")
+	-- the window's height and theme: Tall and the theme buttons redraw the window without a new word or frame (that is a change)
+	local ph, db = ctx.W and ctx.W.UI and ctx.W.UI.PHONE, ctx.W and ctx.W.db
+	return table.concat(parts, "\1") .. "\2" .. table.concat(ids, ",") .. "\2" .. tostring(ph and ph.h) .. "\2" .. tostring(db and db.theme)
 end
 
 -- what the fake game has recorded as sent so far, one counter per channel the harness keeps: addon messages, whispers, public chat,
@@ -274,7 +276,7 @@ local GROUPS = {
 	rider5 = { "sheet_places", "sheet_fm_unknown", "sheet_done", "sheet_home_online" },
 	rider6 = { "inflight", "pay_part", "finding_grouped", "blocked_off", "blocked_full", "crew_noanswer_long" },
 	settings1 = { "settings", "settings_driving", "settings_search", "settings_search_pay", "settings_nomatch" },
-	simple = { "simple_" }, settings3 = { "settings_" }, settings2 = { "settings_opened", "settings_invite", "help", "help_", "wuber_test", "bug_window", "feedback_sheet", "improve_sheet" }, floats = { "float_", "chat_float" },
+	simple = { "simple_" }, settings3 = { "settings_" }, settings2 = { "settings_opened", "settings_invite", "help", "help_", "wuber_test", "bug_window", "feedback_sheet", "improve_sheet", "netreport_sheet" }, floats = { "float_", "chat_float" },
 }
 Lib.GROUP_NAMES = { "rider1", "rider2", "rider3", "rider4", "driver1", "driver2", "driver3", "earnings", "earnings2", "earnings3", "earnings4", "rider5", "rider6", "settings1", "settings2", "settings3", "simple", "floats" }
 function Lib.groupOf(id)
