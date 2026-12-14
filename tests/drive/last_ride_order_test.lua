@@ -37,14 +37,14 @@ local function pays(w, a, copper)
 	w:tradeAccept(w:player(DAN))
 	w:advance(0.3)
 	local b = a.env.WuberDriveButton
-	if a.W.Drive.Find(DAN).state == "arrived" then a:click(b) end -- the trade's Accept, on the big button
+	if a.W.Drive.Find(DAN).state == "arrived" then a:clickOn(b) end -- the trade's Accept, on the big button
 	w:advance(2)
 end
 
 local function press(w, a)
 	local b = a.env.WuberDriveButton
 	ok(b and H.visible(b), "the big button")
-	a:click(b)
+	a:clickOn(b)
 	w:advance(2)
 end
 
