@@ -5,7 +5,7 @@
 --   W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam,
 --   W.CleanService, W.PlaceLabel,
 --   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue,
---   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
+--   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
 --   W.FlightMasterPlace
 -- Internals: call, exact, ZONE_WORDS, SIDE_OF, F, TOWN_YARDS, nodeWorld, nearTown
 -- Uses: Core.Words (W.Words, the blocked-word lists)
@@ -151,7 +151,7 @@ W.PLACES = {
 }
 
 -- (2.7.0) How many places a 2.6.5 copy knows: the first 79 above, in this order (frozen: tests/net/rest_265_test.lua; their
--- numbers travel as place codes, Net.RingList). A place after them never travels by its own name: W.PlaceWire.
+-- numbers travel as place codes in the drivers' lists). A place after them never travels by its own name: W.PlaceWire.
 W.PLACES_WIRE_MAX = 79
 
 -- side: "H" or "A" for a place only that faction's flight master serves (its capitals and towns), nil for both (neutral
@@ -438,6 +438,13 @@ function W.PlaceWire(name, here)
 		if z and not W.SamePlace(z, p.name) then return z end
 	end
 	return "Unknown"
+end
+
+-- W.PlaceWire for any text (a list row's place, a check code's): always a string, "" for none.
+function W.PlaceWireText(text)
+	if type(text) ~= "string" then return "" end
+	local w = W.PlaceWire(text)
+	return type(w) == "string" and w or text
 end
 
 -- What a heard text names, given a place of my own it may stand for: mine when the text is mine's wire form (a 2.7.0 town

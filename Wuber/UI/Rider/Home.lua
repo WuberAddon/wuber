@@ -742,9 +742,8 @@ function UI.FillPlaceChips(s, all)
 	if not row then return end
 	local count, order = {}, {}
 	for _, d in ipairs(all or {}) do
-		local k = d.dest
-		-- (2.7.0) never a chip for another faction's own town (W.PlaceUsable; such a driver still shows under "All")
-		if k and k ~= "" and k ~= "Unknown" and (type(W.PlaceUsable) ~= "function" or call(W.PlaceUsable, k) ~= false) then
+		local k = d.dest -- (2.7.0: no chip for another faction's own town, W.PlaceUsable; her row still shows under "All")
+		if k and k ~= "" and k ~= "Unknown" and call(W.PlaceUsable, k) ~= false then
 			if not count[k] then order[#order + 1] = k count[k] = 0 end
 			count[k] = count[k] + (d.state == "paused" and 0.5 or 1)
 		end
@@ -843,18 +842,10 @@ Mod.foldLayout = foldLayout
 
 local HORDE_CAPITALS = { "Orgrimmar", "Undercity", "Thunder Bluff" }
 local ALLIANCE_CAPITALS = { "Stormwind", "Ironforge", "Darnassus" }
--- (2.7.0) this character's capitals: W.Faction says "A" or "H" (it said "Alliance" here before, so an Alliance character
--- got the Horde capitals)
-local function myCapitals()
-	local f = type(W.Faction) == "function" and call(W.Faction) or ""
-	return (f == "A" or f == "Alliance") and ALLIANCE_CAPITALS or HORDE_CAPITALS
-end
--- (2.7.0) a place this character's faction can use (W.PlaceUsable): another faction's own town is never a tile
-local function usablePlace(place) return type(W.PlaceUsable) ~= "function" or call(W.PlaceUsable, place) ~= false end
 
 local function defaultWatchPlace(seenToday)
 	if type(seenToday) == "table" and seenToday[1] and S(seenToday[1].place) and not atHere(seenToday[1].place) then return seenToday[1].place end
-	local caps = myCapitals()
+	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do if not atHere(cap) then return cap end end
 	return caps[1]
 end
@@ -898,7 +889,7 @@ local function pickWhereTiles(all)
 	end)
 	local picks, seen = {}, {}
 	local function addPlace(place, title)
-		if not place or #picks >= 3 or not usablePlace(place) then return end
+		if not place or #picks >= 3 or call(W.PlaceUsable, place) == false then return end -- (2.7.0: never another faction's own town)
 		for _, k in ipairs(seen) do if samePlace(k, place) then return end end
 		seen[#seen + 1] = place
 		local lp = minPrice[place]
@@ -910,12 +901,10 @@ local function pickWhereTiles(all)
 	end
 	addPlace(usualPlace())
 	for _, name in ipairs(order) do addPlace(name) end
-	local caps = myCapitals()
+	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do addPlace(cap) end
 	return picks, openTotal, maxC
 end
-
-Mod.pickWhereTiles, Mod.defaultWatchPlace = pickWhereTiles, defaultWatchPlace -- (2.7.0: tests/core/flight_places_test.lua)
 
 local function whereText(parent, size, colour, justify, weight, w)
 	local fs = T.Text(parent, size, colour, justify, weight); fs:SetWidth(w); Try(fs, "SetWordWrap", true); Try(fs, "SetMaxLines", 0); return fs
@@ -2007,4 +1996,5 @@ end)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.buildHome = buildHome
+Mod.pickWhereTiles, Mod.defaultWatchPlace = pickWhereTiles, defaultWatchPlace -- (2.7.0: Alliance capitals; tests/core/flight_places_test.lua)
 Mod.homeFrame = homeFrame
