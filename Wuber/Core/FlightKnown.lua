@@ -10,7 +10,7 @@
 -- Events: listens (none: Core.Flights calls MapOpened when the map opens, Core.FlightTimes calls Landed)
 -- Standalone: no
 -- Test: tests/core/flightknown_test.lua
--- From: new in Wuber 2.6.6
+-- From: new in Wuber 2.7.0
 --
 -- W.Char().fly = { side = "H"|"A", known = { [nodeId] = true }, seen = { [continent] = time } }.
 -- A node id is a key of W.TAXI.nodes; a continent is that node's (0 Eastern Kingdoms, 1 Kalimdor).

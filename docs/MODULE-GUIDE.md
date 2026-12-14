@@ -75,7 +75,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/ForYou.lua` (`Net.ForYou`): local-only "For you" ride suggestions (`W.ForYou`): Hearthstone cooldown bind city and quest counts per zone; never sends anything and never stores quest titles.
 - `Wuber/Net/Heading.lua` (`Net.Heading`): local-only "Next stop" heading layer (`W.Heading`): reader precedence, safety rules, short-hop filtering, and change throttling for destination readers; never sends or stores anything.
 - `Wuber/Net/Slots.lua` (`Net.Slots`): free chat channel slots (`W.FreeChannelSlots`) and the one-time chat tip when fewer than 3 are free; reads the game's channel list only.
-- `Wuber/Net/Explore.lua` (`Net.Explore`): which open drivers can take a rider to a flight master they don't have yet (reads only). Empty until the flight map page is built (2.6.6).
+- `Wuber/Net/Explore.lua` (`Net.Explore`): which open drivers can take a rider to a flight master they don't have yet (reads only). Empty until the flight map page is built (2.7.0).
 
 ## `Wuber/Theme/`
 
@@ -197,7 +197,7 @@ Rider-facing screens: Home, Confirm/Booking, Ride progress, Payment/Tips, Done/S
 - `Wuber/UI/Rider/Cards.lua` (`UI.Rider.Cards`): driver row/card builder, avatar/badge, heart/favourite/hide menu, and search filtering.
 - `Wuber/UI/Rider/HeardRows.lua` (`UI.Rider.HeardRows`): the "Heard in chat" block on Home (`UI.HeardBlock`): rows for heard sellers with a Whisper button; never a driver card.
 - `Wuber/UI/Rider/ScrollHop.lua` (`UI.Rider.ScrollHop`): the Wuber-to-Wuber Scroll of Liminal Passage ("Scroll Hop") booking card on Home (`Mod.HomeSlot`); shown only behind `W.SCROLL_HOP_ON` for Mages.
-- `Wuber/UI/Rider/FlightMap.lua` (`UI.Rider.FlightMap`): the Ride page's flight map card and its page. Empty until built (2.6.6).
+- `Wuber/UI/Rider/FlightMap.lua` (`UI.Rider.FlightMap`): the Ride page's flight map card and its page. Empty until built (2.7.0).
 - `Wuber/UI/Rider/Home.lua` (`UI.Rider.Home`): Home screen, driver list (`UI.LayoutCards`), "Your usual", raid card, empty state, and bounty pin controls.
 - `Wuber/UI/Rider/Booking.lua` (`UI.Rider.Booking`): shared booking widgets: Fly-vs-Summon dial (`Booking.Dial`, `Score`, `Verdict`) and route header (`Booking.RouteHeader`).
 - `Wuber/UI/Rider/Confirm.lua` (`UI.Rider.Confirm`): Confirm booking screen and Finding screen (`UI.TierChip`, `UI.RaincheckCover`).

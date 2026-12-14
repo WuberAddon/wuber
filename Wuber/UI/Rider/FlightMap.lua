@@ -7,7 +7,7 @@
 -- Events: listens (none)
 -- Standalone: no
 -- Test: tests/core/flightknown_test.lua
--- From: new in Wuber 2.6.6
+-- From: new in Wuber 2.7.0
 --
 
 local _, W = ...
