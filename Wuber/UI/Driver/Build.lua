@@ -1404,9 +1404,28 @@ local function drawTenMore(v, y, t)
 	return y + h + 8
 end
 
+-- (speed, 2.7.0) The first-shift list is drawn again on every console draw. Its frames are shown, hidden, anchored
+-- and coloured only in this file (a theme switch repaints the colours to the values T.RGB then gives), so each of
+-- these is remembered on the widget and written only when it changes. The words, T.Fit and the height read are not
+-- remembered: a late font or a text refresh can change them with nothing here changing.
+local function shiftShown(f, on)
+	if f.wuberShiftShown ~= on then
+		f.wuberShiftShown = on
+		setShown(f, on)
+	end
+end
+
+local function shiftAt(row, card, y)
+	if row.wuberShiftY ~= y then
+		row.wuberShiftY = y
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -y)
+	end
+end
+
 local function hideFirstShift(card)
-	if card.shiftHead then card.shiftHead:Hide() end
-	for _, row in ipairs(card.shiftRows or {}) do row:Hide() end
+	if card.shiftHead then shiftShown(card.shiftHead, false) end
+	for _, row in ipairs(card.shiftRows or {}) do shiftShown(row, false) end
 end
 
 local function drawFirstShift(card, ticks, hasBad, ly)
@@ -1420,15 +1439,18 @@ local function drawFirstShift(card, ticks, hasBad, ly)
 			T.Lines(card.shiftHead, 2)
 		end
 		card.shiftHead:SetText(W.L["Your first shift"])
-		card.shiftHead:ClearAllPoints()
-		card.shiftHead:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -(ly + 4))
-		card.shiftHead:SetPoint("RIGHT", card, "RIGHT", -14, 0)
+		if card.shiftHead.wuberShiftY ~= ly then
+			card.shiftHead.wuberShiftY = ly
+			card.shiftHead:ClearAllPoints()
+			card.shiftHead:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -(ly + 4))
+			card.shiftHead:SetPoint("RIGHT", card, "RIGHT", -14, 0)
+		end
 		T.Fit(card.shiftHead)
-		setShown(card.shiftHead, true)
+		shiftShown(card.shiftHead, true)
 		local headH = math.max(14, math.ceil(N(T.Try(card.shiftHead, "GetStringHeight")) or 14))
 		ly = ly + 4 + headH + 4
 	elseif card.shiftHead then
-		card.shiftHead:Hide()
+		shiftShown(card.shiftHead, false)
 	end
 	card.shiftRows = card.shiftRows or {}
 	for i, tk in ipairs(ticks) do
@@ -1444,19 +1466,33 @@ local function drawFirstShift(card, ticks, hasBad, ly)
 			T.Lines(row.text, 2)
 			card.shiftRows[i] = row
 		end
-		T.SetIcon(row.icon, tk.done and "check" or "ring")
-		row.icon:SetVertexColor(T.RGB(tk.done and "teal" or "muted"))
+		local done = tk.done and true or false
+		if row.wuberShiftDone ~= done then
+			row.wuberShiftDone = done
+			T.SetIcon(row.icon, done and "check" or "ring")
+		end
+		local ir, ig, ib = T.RGB(done and "teal" or "muted")
+		if row.wuberIconR ~= ir or row.wuberIconG ~= ig or row.wuberIconB ~= ib then
+			row.wuberIconR, row.wuberIconG, row.wuberIconB = ir, ig, ib
+			row.icon:SetVertexColor(T.RGB(done and "teal" or "muted")) -- (read again here: the theme repaint follows the last T.RGB)
+		end
 		row.text:SetText(S(tk.label) or "")
-		row.text:SetTextColor(T.RGB(tk.done and "white" or "muted"))
+		local tr, tg, tb = T.RGB(done and "white" or "muted")
+		if row.wuberTextR ~= tr or row.wuberTextG ~= tg or row.wuberTextB ~= tb then
+			row.wuberTextR, row.wuberTextG, row.wuberTextB = tr, tg, tb
+			row.text:SetTextColor(T.RGB(done and "white" or "muted"))
+		end
 		T.Fit(row.text)
 		local rowH = math.max(18, math.ceil(N(T.Try(row.text, "GetStringHeight")) or 14) + 4)
-		row:SetHeight(rowH)
-		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
-		setShown(row, true)
+		if row.wuberShiftH ~= rowH then
+			row.wuberShiftH = rowH
+			row:SetHeight(rowH)
+		end
+		shiftAt(row, card, ly)
+		shiftShown(row, true)
 		ly = ly + rowH + 2
 	end
-	for i = #ticks + 1, #card.shiftRows do card.shiftRows[i]:Hide() end
+	for i = #ticks + 1, #card.shiftRows do shiftShown(card.shiftRows[i], false) end
 	return ly
 end
 
@@ -1476,7 +1512,7 @@ local function hasActiveAlertOrQueue()
 end
 
 local function hideFirstShiftCard(v)
-	if v.firstShift then v.firstShift:Hide() end
+	if v.firstShift then shiftShown(v.firstShift, false) end
 end
 
 local function drawFirstShiftCard(v, y, ticks)
@@ -1499,10 +1535,16 @@ local function drawFirstShiftCard(v, y, ticks)
 	local titleH = math.max(16, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 16))
 	local ly = 12 + titleH + 8
 	ly = drawFirstShift(card, ticks, false, ly)
-	card:SetHeight(ly + 8)
-	card:ClearAllPoints()
-	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	setShown(card, true)
+	if card.wuberShiftH ~= ly + 8 then
+		card.wuberShiftH = ly + 8
+		card:SetHeight(ly + 8)
+	end
+	if card.wuberShiftY ~= y then
+		card.wuberShiftY = y
+		card:ClearAllPoints()
+		card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	end
+	shiftShown(card, true)
 	return y + ly + 8 + 12
 end
 
