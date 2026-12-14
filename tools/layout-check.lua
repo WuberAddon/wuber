@@ -699,3 +699,4 @@ end
 local okMain, errMain = xpcall(main, debug.traceback)
 if not okMain then die("the checker itself failed: " .. tostring(errMain)) end
 os.exit(0)
+-- load test 2 (throwaway, never merged)
