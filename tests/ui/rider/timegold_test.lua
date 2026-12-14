@@ -199,7 +199,7 @@ test("time is gold: the rate line opens Settings at My time is worth, in Simple 
 		driver(W, "Zappi", DEST, 20000)
 		local s = showPlace(w, W)
 		ok(s.gold.link:IsShown(), "link")
-		s.gold.link:GetScript("OnClick")(s.gold.link)
+		r:clickOn(s.gold.link)
 		w:advance(2)
 		local st = W.UI.settings
 		ok(W.UI.SettingsShown(), "Settings open")
