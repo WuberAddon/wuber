@@ -161,6 +161,38 @@ local function stackCard(s, blocks)
 	s.stackEnd = y
 end
 
+-- (2.7.0 time is gold) Puts the card in the stack at `at` with the room the sheet has left beside the other
+-- blocks, or hides it. How-you-pay stays as its own row when the card fits beside it whole (but for the last
+-- line); else its words move into the card and its row's room is the card's, so nothing is lost.
+local function placeGold(s, blocks, model, at)
+	local need, pay = 58 + (s.headExtra or 0), 0
+	for _, b in ipairs(blocks) do
+		need = need + b.h + GAP
+		if b.frame == s.pay then pay = b.h + GAP end
+	end
+	local room = KitMod.BodyH() - (s.wide and WIDE_TOP or 100) - (54 + PAD + 8) - need - GAP
+	local h, lost = s.gold:Set(model, room)
+	local words = s.note and s.note.wuberText
+	if model and pay > 0 and (not h or (lost and lost <= 3)) then
+		local rows = {}
+		for i, r in ipairs(model.rows) do rows[i] = r end
+		if words then rows[#rows + 1] = { text = words, style = "muted" } end
+		local bigger = s.gold:Set({ rows = rows, rate = model.rate, tip = model.tip }, room + pay)
+		-- (nothing at all would show: the card without them; the price stays on the Request button)
+		if not bigger and not h then bigger = s.gold:Set(model, room + pay) end
+		if bigger then
+			h = bigger
+			for i = #blocks, 1, -1 do
+				if blocks[i].frame == s.pay then table.remove(blocks, i) end
+			end
+			s.pay:Hide()
+		else
+			h = s.gold:Set(model, room)
+		end
+	end
+	if h then table.insert(blocks, math.min(at, #blocks + 1), { frame = s.gold, h = h }) end
+end
+
 -- Confirm (the author's pick, 02 v3): the route on a map strip up to a glowing portal pin, then one
 -- sheet: "Summon to Undercity" with the fare big on the right, a violet pill with what the
 -- summon saves ("Net 27s vs flying", only what we know), the driver card
@@ -248,6 +280,7 @@ local function buildConfirm(body)
 	s.saved:Hide()
 	-- the dial: Fly <-> Summon, in place of the pill when flying is known
 	s.dial = Booking.Dial(card, INNER, 88)
+	s.gold = Booking.GoldCard(card, INNER) -- (2.7.0 time is gold) under the driver card, never above it
 	-- (Simple mode) one wrapped text line in place of the dial
 	local ds = T.Card(card, INNER, 36, { colour = "card", radius = 14, shadow = false })
 	ds.text = T.Text(ds, "sub", "white", "LEFT", "medium")
@@ -452,6 +485,8 @@ local function buildConfirm(body)
 		-- (round 9, S1) the same time as the dial's verdict: the flying saved less the wait for
 		-- the summon (Booking.DialInfo's timeSaved), so "wins by about 3 min" and "3 min faster" agree
 		local info = Booking.DialInfo(d, total)
+		-- (2.7.0) no flight path there: the dial and the card below say it, never a flight price or "faster"
+		if info and info.own and info.own.state == "walk" then return nil end
 		local sec = info and N(info.flySecs) and N(info.timeSaved) or nil
 		-- (round 12, item 5) under "Flying wins" / "About the same" a bare "3 min faster" read as if
 		-- flying were the faster one: the line names the summon then ("worth about" still only
@@ -533,7 +568,7 @@ local function buildConfirm(body)
 		card.avatar:SetVertexColor(T.RGB("accent"))
 		row:SetHeight(70)
 		setShown(row, true)
-		for _, h in ipairs({ s.dial, s.dialSimple, s.saved, s.pvp, s.rc }) do h:Hide() end
+		for _, h in ipairs({ s.dial, s.dialSimple, s.saved, s.pvp, s.rc, s.gold }) do h:Hide() end
 		if Mod.side and Mod.side.about then Mod.side.about:Hide() end
 		s.route:SetMaxWidth(s.wide and (INNER - 46) or INNER)
 		setShown(s.route, not atDest)
@@ -570,6 +605,21 @@ local function buildConfirm(body)
 			blocks[#blocks + 1] = { frame = s.warn, h = 44, dy = 4, also = s.limitLink }
 		end
 		s.whisper = nil
+		-- (2.7.0 time is gold) the trip against this character's own way there, at the price and the slowest
+		-- summon of the drivers listed
+		if not atDest and W.TIMEGOLD_ON then
+			local slow
+			for _, entry in ipairs(drivers) do
+				local w = UI.SummonWait(entry)
+				if not slow or w > slow then slow = w end
+			end
+			local info = hi and Booking.DialInfo({ dest = place, price = hi }, hi, { wait = slow }) or nil
+			if not info then
+				local own = W.OwnWay(place)
+				if own and own.state == "unchecked" then info = { own = own } end
+			end
+			placeGold(s, blocks, Booking.Gold(info, { place = true }), 2)
+		end
 		stackCard(s, blocks)
 		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
 		if why then
@@ -606,7 +656,7 @@ local function buildConfirm(body)
 			s.request:SetActive(false)
 			-- (AUD-134) the earlier driver's price, route, dial and rows go
 			card.price:SetText("")
-			for _, f in ipairs({ s.route, s.dial, s.dialSimple, s.saved, s.pvp, s.rc, pay, s.warn, s.leave, row }) do f:Hide() end
+			for _, f in ipairs({ s.route, s.dial, s.dialSimple, s.saved, s.pvp, s.rc, s.gold, pay, s.warn, s.leave, row }) do f:Hide() end
 			if Mod.side and Mod.side.about then Mod.side.about:Hide() end
 			if s.map then s.map.routeDest = nil end
 			return
@@ -778,10 +828,6 @@ local function buildConfirm(body)
 			setShown(s.warn, true)
 			blocks[#blocks + 1] = { frame = s.warn, h = 4 * (T.DrawnSize("sub") + T.Spacing("sub")), dy = 4 }
 		end
-		Mod.wideBlocks(s, blocks, d, total, line, info, again ~= nil)
-		stackCard(s, blocks)
-		-- (round 37, REV-r37-1) the map after the sheet and the route header are laid out: the pin keeps clear of the header
-		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
 		local inside = type(W.InInstance) == "function" and call(W.InInstance) == true
 		local due = N(d.price) or 0
 		if useRc then due = math.max(0, due - cover) end
@@ -797,6 +843,15 @@ local function buildConfirm(body)
 		s.note:SetText(inside and W.L["You're inside: your driver waits until you're out"]
 			or (payText .. (d.seats == 0 and W.L[" · group full"] or "")))
 		if rcId then s.rc.sub:SetText(s.note.wuberText or payText) end
+		-- (2.7.0 time is gold) the verdict at the player's own rate, right under the driver card
+		local gold = info and Booking.Gold(info) or nil
+		local after
+		for i, b in ipairs(blocks) do if b.frame == row then after = i + 1 end end
+		placeGold(s, blocks, gold, after or (#blocks + 1))
+		Mod.wideBlocks(s, blocks, d, total, line, info, again ~= nil)
+		stackCard(s, blocks)
+		-- (round 37, REV-r37-1) the map after the sheet and the route header are laid out: the pin keeps clear of the header
+		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
 		if why == "here" then
 			local place = type(W.AlreadyAt) == "function" and call(W.AlreadyAt, d.dest) or d.dest
 			s.request:SetLabel(W.Lf("You're already in %s.", tostring(place)))
