@@ -806,6 +806,7 @@ Mod.StopVig = stopVigCard
 W.Listen("RIDE", function(r) FX.OnRide(r) end)
 W.Listen("RATING", function(id, name, stars) FX.OnRating(id, name, stars) end)
 W.Listen("PAID", function(id) FX.OnPaid(id) end) -- if NET ever fires it
+W.Listen("GIFTED", function(r) FX.OnPaid("gift:" .. tostring(r.id)) end) -- (2.7.0) the approved paid flash
 W.Listen("DRIVE_RITUAL", function(...) FX.OnDriveRitual(...) end)
 W.Listen("DRIVE_PAID", function(...) FX.OnDrivePaid(...) end)
 W.Listen("DRIVE_PAID", goalAfterPaid) -- (2.6.5) Tonight's goal
