@@ -4360,7 +4360,7 @@ L["Wuber can show the %d you lack and who summons there."] = "O Wuber pode mostr
 L["Flight map card"] = "Cartão do mapa de voo"
 
 -- UI/Rider/Booking.lua (time is gold)
-L["On your own"] = "Por conta própria"
+L["On your own"] = "Sozinho"
 L["In all: at least %s"] = "No total: pelo menos %s"
 L["Saves at least %s"] = "Poupa pelo menos %s"
 L["Worth at least %s of your time"] = "Pelo menos %s do seu tempo"

@@ -817,6 +817,7 @@ drawn	World
 drawn	World Walker
 drawn	World map: best with the free OpenMap addon.
 drawn	Worth at least %s of your time
+drawn	Worth it at your rate
 drawn	Wuber Eats is off (Settings)
 drawn	Wuber Eats is unavailable on this client
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.

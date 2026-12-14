@@ -3794,6 +3794,8 @@ do
 	end
 	add("gold_place", "confirm_place", "Place page: fly to the nearest path you have, then ride", walk)
 	add("gold_unread", "confirm_place", "Place page before the flight map was read", { state = "unchecked" })
+	add("gold_costs", "confirm", "Booking: a small saving, so the fare is more than the time it saves",
+		{ state = "walk", from = "Thunder Bluff", flight = 60, ride = 120, total = 180, about = false }, "mia runner")
 	add("gold_dial", "confirm", "Booking: the dial and verdict for a flight path the character lacks", walk, "mia runner")
 end
 

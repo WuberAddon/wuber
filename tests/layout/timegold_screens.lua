@@ -1,6 +1,7 @@
 -- Layout scenes for "time is gold" (2.7.0). Installed by tests/layout/extra_screens.lua.
 --   gold_place    the place page: the longest form of the card (fly, then ride) under the drivers
 --   gold_unread   the place page before this continent's flight map was ever read
+--   gold_costs    the same with a saving worth less than the fare (the other verdict)
 --   gold_dial     the booking screen: the dial and the card for a flight path the character lacks
 -- W.OwnWay is a shot stub (the numbers do not hang on where the tour's rider stands), put back at the next reset.
 -- Returns install(L, W): adds the screens, returns the ids it added.
@@ -44,6 +45,8 @@ function X.install(L, W)
 	end
 	scene("gold_place", "confirm_place", "Place page: fly to the nearest path you have, then ride", walk)
 	scene("gold_unread", "confirm_place", "Place page before the flight map was read", { state = "unchecked" })
+	scene("gold_costs", "confirm", "Booking: a small saving, so the fare is more than the time it saves",
+		{ state = "walk", from = "Thunder Bluff", flight = 60, ride = 120, total = 180, about = false }, "mia runner")
 	scene("gold_dial", "confirm", "Booking: the dial and verdict for a flight path the character lacks", walk, "mia runner")
 	return added
 end
