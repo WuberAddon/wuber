@@ -554,6 +554,18 @@ local function findBigOverPhone(S, F)
 	end
 end
 
+-- The big button steps aside for the phone only a few ticks after the phone opens (Drive/Button.lua), and a screen can be
+-- settled before that. True while it lies over a control: the tour then waits up to L.AUTO_HOLD s before the audit, which
+-- judges whatever is there by then, so a button that stays put is still reported.
+L.AUTO_HOLD = 1
+local function bigStillOver(W)
+	local b = rawget(_G, "WuberDriveButton")
+	if m(b, "IsShown") ~= true then return false end
+	local F = { seen = {}, allowed = 0, key = "", buttons = {} }
+	findBigOverPhone(scan(W), F)
+	return #F.buttons > 0
+end
+
 local function findButtons(S, F)
 	pcall(findBigOverPhone, S, F)
 	local list = {}
@@ -924,6 +936,11 @@ function X.toasted(words, since)
 		end
 	end
 	return false
+end
+
+function hooks.hold(W)
+	if not run then return false end
+	return bigStillOver(W)
 end
 
 -- The settled screen looked over (the tour calls this before its shot).
