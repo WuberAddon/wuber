@@ -146,3 +146,109 @@ test("ride history: an empty log, or no rider, shows no tooltip and raises nothi
 	eq(a.W.Theme.TipOwner(), nil, "a row with no rider")
 	T.clean(w)
 end)
+
+-- (the tests below use the queue row the console itself drew, and log lines the addon itself wrote)
+
+-- the console's row for the rider with this key
+local function consoleRow(a, key)
+	a.W.UI.ShowDrive("console")
+	a.world:advance(1)
+	local c = a.W.Drive.customers[key]
+	for _, r in ipairs(a.W.Driver.ui.console.rows) do
+		if r.c == c and T.H.visible(r) then return r end
+	end
+	error("no row drawn for " .. key)
+end
+
+test("ride history: a click on the ride count does what the click on the row does", function()
+	for _, button in ipairs({ "LeftButton", "RightButton" }) do
+		local w, a, DR = driver()
+		DR.SetOpt("autoInvite", false) -- the row's left click is then the invite
+		DR.LogRide(5000, "Zed Return", "t", 5000)
+		w:advance(5)
+		queueZed(w, a)
+		local r = consoleRow(a, "zed return")
+		ok(T.H.visible(r.again), "the row shows the ride count")
+		eq(DR.customers["zed return"].state, "lead", "waiting for the click")
+		eq(a:clickOn(r.again, button), r, button .. ": the row takes the click, not the chip on it")
+		w:advance(1)
+		if button == "RightButton" then
+			eq(DR.customers["zed return"], nil, "the right click dropped the rider, as on the row")
+		else
+			local state = DR.customers["zed return"].state
+			ok(state == "invited" or state == "joined", "the left click invited the rider, as on the row: " .. state)
+		end
+		T.clean(w)
+	end
+end)
+
+test("ride history: a real ride and trade show on the rider's next ride", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
+	local rider = T.rider(w, T.TESTCHAR, { spot = "Ratchet", money = 200000 })
+	T.settle(w)
+	T.goOnline(d, { price = 5000 })
+	local DR, key = d.W.Drive, (T.TESTCHAR:lower():gsub("[%s%-]+", " "))
+	local ride = rider.W.RequestRide("anita lift")
+	ok(ride, "ride requested")
+	w:advance(1)
+	ok(d.W.AcceptRequest(ride.id, 5), "driver accepted")
+	w:advance(1)
+	w:invite(d, T.TESTCHAR)
+	w:advance(0.5)
+	if not rider.W.InGroup() then
+		rider.env.AcceptGroup()
+		w:advance(1)
+	end
+	w:move(T.TESTCHAR, "Orgrimmar")
+	DR.Do("ARRIVED", T.TESTCHAR)
+	w:advance(1)
+	ok(w:openTrade(rider, d), "trade opened")
+	w:advance(0.5)
+	w:typeTradeMoney(rider.player, 0, 75, 0) -- 25s over the fare
+	w:tradeAccept(rider.player)
+	w:advance(0.3)
+	w:tradeAccept(d.player)
+	w:advance(2)
+	eq(DR.Stats().copper, 7500, "the trade is in the log")
+
+	-- the ride is over: they leave the group and the row goes, then they ask again
+	rider.env.C_PartyInfo.LeaveParty()
+	w:advance(180)
+	eq(DR.customers[key], nil, "the finished ride's row is gone")
+	d:chatEvent("CHAT_MSG_WHISPER", "summon", T.TESTCHAR)
+	w:advance(1)
+	ok(DR.customers[key], "queued again")
+
+	local r = consoleRow(d, key)
+	ok(T.H.visible(r.again), "the row shows the ride count")
+	r.again:GetScript("OnEnter")(r.again)
+	local tt = d.env.GameTooltip
+	ok(tt:IsShown(), "the tooltip")
+	local text = {}
+	for i = 1, 4 do
+		local fs = d.env["GameTooltipTextLeft" .. i]
+		if fs and fs:IsShown() and fs:GetText() then text[#text + 1] = fs:GetText() end
+	end
+	text = table.concat(text, "\n")
+	ok(text:find("Recent rides (1 of 1)", 1, true), text)
+	ok(text:find(" · Org · 75s (25s Tip)", 1, true), "the place and the amount: " .. text)
+	ok(text:find("Average tip: 25s", 1, true), text)
+	T.clean(w)
+end)
+
+test("ride history: a comma in a name or a place does not move the logged fields", function()
+	local w, a, DR = driver()
+	DR.SetDest("Gadgetzan, Tanaris")
+	ok(DR.Dest():find(",", 1, true), "the place has a comma: " .. DR.Dest())
+	DR.LogRide(7000, "Zed,Return", "t", 5000)
+	w:advance(5)
+	queueZed(w, a)
+	local h = DR.RecentRides("Zed Return")
+	eq(h.total, 1, "the rider's ride is found")
+	eq(h.rides[1].dest, "Gadgetzan Tanaris", "the place")
+	eq(h.rides[1].paid, 7000, "what was paid")
+	eq(h.rides[1].price, 5000, "the fare")
+	eq(h.rides[1].tip, 2000, "the tip")
+	T.clean(w)
+end)
