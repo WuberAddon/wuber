@@ -166,6 +166,18 @@ local function oldName()
 end
 local function isOld(l) return l ~= nil and l == oldName():lower() end
 
+-- The name a channel message came on: the client's, or by its number when the client keeps the name secret.
+local function nameOf(chanName, localID)
+	local n = lower(chanName)
+	if n and n ~= "" then return n end
+	local id = tonumber(localID)
+	if id and id > 0 and type(GetChannelName) == "function" then
+		local ok, _, name = pcall(GetChannelName, id)
+		if ok then return lower(name) end
+	end
+	return nil
+end
+
 -- The server's time (v3: saved times are the server's; the PC clock only where the client lacks GetServerTime).
 local function clock()
 	local fn = rawget(_G, "GetServerTime")
@@ -841,8 +853,8 @@ end
 
 -- Net.Beacons' heardPing: a channel Q heard on WuberNet (a 2.6.4 rider's) is answered there, the old way: her D after
 -- 0.5 to 3 s, one in K.OLD_ANSWER_GAP s at most. Returns whether it was the bridge's (true: nothing goes on LIVE for it).
-function Mod.bridgeAnswer(chanName)
-	if not isOld(lower(chanName)) then return false end
+function Mod.bridgeAnswer(chanName, localID)
+	if not isOld(nameOf(chanName, localID)) then return false end
 	-- (the network merge, 14 Dec 2026: with the slots off, or while WuberNet is the name she speaks on, it is the plain
 	-- channel of old and its Q gets the plain answer; the hosted suite's 49 old-channel tests heard no driver at all)
 	if not Mod.on() or isOld(lower(W.CHANNEL)) then return false end
@@ -1082,17 +1094,6 @@ end
 ---------------------------------------------------------------------------
 -- Hearing (Net.Inbox) and sending (Net.Transport, Net.Base)
 ---------------------------------------------------------------------------
-
-local function nameOf(chanName, localID)
-	local n = lower(chanName)
-	if n and n ~= "" then return n end
-	local id = tonumber(localID)
-	if id and id > 0 and type(GetChannelName) == "function" then
-		local ok, _, name = pcall(GetChannelName, id)
-		if ok then return lower(name) end
-	end
-	return nil
-end
 
 -- B9 v3: the last name on which her OWN message came back, written as live / liveAt (server time) in the world's table
 -- (WuberDB.chanCycle.worlds[world], which the Helper reads after logout): a note only, nothing starts from it.

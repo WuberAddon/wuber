@@ -1067,11 +1067,11 @@ end
 -- the last beacon), but a driver answers at most one Q per Q_QUIET seconds: riders hold
 -- their own Q for 20 s after hearing any, so this keeps a crowd from flooding the channel.
 local replyPending, lastQReply = false, -1000
-local function heardPing(viaComm, chanName)
+local function heardPing(viaComm, chanName, localID)
 	-- (2.6.5, faction first) a Q heard on WuberNet is a 2.6.4 rider's: answered there by the bridge (Net.ChannelSlots), the
 	-- old way, never on her LIVE
 	local CS = not viaComm and W.Mod("Net.ChannelSlots")
-	if CS and CS.bridgeAnswer and CS.bridgeAnswer(chanName) then return end
+	if CS and CS.bridgeAnswer and CS.bridgeAnswer(chanName, localID) then return end
 	if viaComm then
 		-- a Q over the community: answered there alone, with the same quiet time
 		comm.lastQHeard = now()

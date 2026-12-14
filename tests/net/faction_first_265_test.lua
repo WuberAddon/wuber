@@ -184,6 +184,23 @@ test("faction first: a 2.6.5 driver who heard a 2.6.4 rider holds her faction na
 	T.clean(w)
 end)
 
+test("faction first: a 2.6.4 rider's Q on WuberNet is answered there when the client keeps the channel's name secret", function()
+	local w, d, old = bridgeScene(5)
+	w:advance(60)
+	ok(inName(d, "WuberNet"), "bridging (" .. select(2, ours(d)) .. ")")
+	local q = old.W.Encode("Q", unpack(old.W.Mod("Net.Beacons").qArgs()))
+	w:logout(old)
+	w:advance(120)
+	local S = d.W.Mod("Net.ChannelSlots")
+	local id = d.env.GetChannelName("WuberNet")
+	ok((tonumber(id) or 0) > 0, "WuberNet has a number (" .. tostring(id) .. ")")
+	local before = S.status().stats.oldAnswers
+	d:fire("CHAT_MSG_ADDON", d.W.PREFIX, q, "CHANNEL", BOB, "", 0, id, nil, 0)
+	w:advance(5)
+	eq(S.status().stats.oldAnswers - before, 1, "her answer on WuberNet")
+	T.clean(w)
+end)
+
 test("faction first: no 2.6.4 client heard for 30 minutes: she leaves WuberNet and holds NEXT again", function()
 	local w, d, old = bridgeScene(7)
 	local C = chan(d)
