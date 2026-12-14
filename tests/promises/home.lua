@@ -525,8 +525,8 @@ return function(Hunt)
 		when = function(sit) return riderish(sit) and is(sit, "net", { none = true, one = true, many = true }) and is(sit, "role", "rider") end,
 		check = function(ctx)
 			local s = openHome(ctx)
-			-- (a town this character's side can use: the box names no other side's town)
-			local town = ctx.W.Faction() == "A" and "Ironforge" or "Undercity"
+			-- (a town this character's side can use, and one tests/hunt/dials/net.lua puts no driver in)
+			local town = ctx.W.Faction() == "A" and "Ironforge" or "Orgrimmar"
 			search(ctx, town)
 			local btn = (s.bell and ctx:visible(s.bell)) and s.bell
 				or (s.empty and s.empty.watch and ctx:visible(s.empty.watch) and s.empty.watch) or nil
