@@ -1064,6 +1064,10 @@ L["This ride didn't work out"] = "Diese Fahrt hat nicht geklappt"
 L["Something went wrong along the way. Try another driver."] = "Unterwegs ist etwas schiefgelaufen. Versuche einen anderen Fahrer."
 L["%s can't take this one"] = "%s kann diese Fahrt nicht übernehmen"
 L["They can't take your ride right now."] = "Er kann deine Fahrt gerade nicht übernehmen."
+L["You're helping %s right now"] = "Du hilfst gerade %s"
+L["Leave their group first, then ask for a ride."] = "Verlass zuerst die Gruppe, dann frag nach einer Fahrt."
+L["You're on their crew, so they can't take you as a rider."] = "Du bist in dieser Crew und kannst hier nicht mitfahren."
+L["Try again a little later."] = "Versuch es etwas später noch mal."
 
 -- UI/Moments.lua
 L["Accept the summon to %s!"] = "Nimm die Beschwörung nach %s an!"

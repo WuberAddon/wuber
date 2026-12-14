@@ -185,10 +185,13 @@ end
 
 DR.leftEarly = DR.leftEarly or {}
 DR.LEFT_EARLY_KEEP = 1800
+-- (2.7.0) [key] = when a ride of theirs was last finished (landed, paid or done), memory only: no hold after that
+DR.finished = DR.finished or {}
 local function leftEarly(k)
 	local e = k and DR.leftEarly and DR.leftEarly[k]
 	if not e then return false end
-	if GetTime() - (e.at or 0) <= DR.LEFT_EARLY_KEEP then return true end
+	-- someone invited by hand who never asked: the Block row stays, their own first request is not held
+	if GetTime() - (e.at or 0) <= DR.LEFT_EARLY_KEEP then return e.asked ~= false end
 	DR.leftEarly[k] = nil
 	return false
 end
@@ -222,6 +225,7 @@ function DR.SetState(c, state)
 	if state == "summoning" or state == "waiting" or state == "arrived" or state == "paid" or state == "done" then
 		DR.driverActAt = c.at
 	end
+	if (state == "arrived" or state == "paid" or state == "done") and c.key then DR.finished[c.key] = c.at end
 	W.Fire("DRIVE_STATE", c, was)
 	DR.Changed()
 end
@@ -276,6 +280,16 @@ function DR.Due(c) if c and c.gifted then return 0 end return math.max(0, (c and
 -- Never a rider: crew, the alert character, a group member marked "Not a rider".
 function DR.NeverRider(k)
 	return k == nil or k == myKey() or DR.IsCrewKey(k) or DR.IsBellKey(k) or DR.helpers[k] == true
+end
+
+-- (2.7.0) Why a request of theirs was not taken, where the cause is known: "helper" (marked "Not a rider"), "crew"
+-- (my crew, or the alert character) or "hold" ("Don't serve again until", or left before the summon); else nil.
+function DR.WhyNot(k)
+	if not k then return nil end
+	if DR.helpers[k] then return "helper" end
+	if DR.IsCrewKey(k) or DR.IsBellKey(k) then return "crew" end
+	if (DR.ServeHold and DR.ServeHold(k)) or leftEarly(k) then return "hold" end
+	return nil
 end
 
 ---------------------------------------------------------------------------
@@ -335,7 +349,7 @@ end
 
 -- a ride's own fields (also 2.1-2.3's); after "|" its Wuber ride, kept on a lead put back (Drive.Net ends it)
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
-	.. "busyTold farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt rideId prepaid payeeBlind askWhere whereTold "
+	.. "busyTold farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
 	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
@@ -566,6 +580,12 @@ local function onWhisper(text, sender)
 		return
 	end
 	local c = DR.customers[key]
+	-- (2.7.0) paid and still in the group, clearly asking again (not a thank-you): a new ride
+	if c and c.state == "paid" and DR.units[key] and (DR.WuberLine(text)
+		or (DR.Classify(text) == "request" and DR.Careful and DR.Careful(text, "whisper", sender) == "invite")) then
+		DR.Remove(c, "rebook")
+		c = nil
+	end
 	if c and hearing and not c.guid then c.guid = hearing end
 	if c and c.state ~= "lead" and c.state ~= "done" then
 		c.msg = text
@@ -934,7 +954,11 @@ local function noteLeftEarly(c, why)
 	if type(c) ~= "table" or not c.key or not EARLY[c.state] then return end
 	if (c.paid or 0) > 0 or c.prepaid or c.voucher or c.gifted or c.cameWith or c.helperOf then return end
 	if DR.BlockEntry and DR.BlockEntry(c.key) then return end
-	DR.leftEarly[c.key] = { key = c.key, name = c.name, at = GetTime(), why = why }
+	-- (2.7.0) a ride they took up (accepted summon) or finished a short while ago: leaving is no walk-out
+	local done = DR.finished[c.key]
+	if c.summonAccepted or (done and GetTime() - done <= DR.LEFT_EARLY_KEEP) then return end
+	local asked = c.source ~= "group" or c.wuberRide ~= nil or c.msg ~= nil
+	DR.leftEarly[c.key] = { key = c.key, name = c.name, at = GetTime(), why = why, asked = asked }
 end
 
 local function toPattern(fmt)

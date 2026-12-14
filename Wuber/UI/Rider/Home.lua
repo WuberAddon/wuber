@@ -845,7 +845,7 @@ local ALLIANCE_CAPITALS = { "Stormwind", "Ironforge", "Darnassus" }
 
 local function defaultWatchPlace(seenToday)
 	if type(seenToday) == "table" and seenToday[1] and S(seenToday[1].place) and not atHere(seenToday[1].place) then return seenToday[1].place end
-	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "Alliance" and ALLIANCE_CAPITALS or HORDE_CAPITALS
+	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do if not atHere(cap) then return cap end end
 	return caps[1]
 end
@@ -901,7 +901,7 @@ local function pickWhereTiles(all)
 	end
 	addPlace(usualPlace())
 	for _, name in ipairs(order) do addPlace(name) end
-	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "Alliance" and ALLIANCE_CAPITALS or HORDE_CAPITALS
+	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do addPlace(cap) end
 	return picks, openTotal, maxC
 end

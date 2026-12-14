@@ -86,6 +86,30 @@ function X.install(L, W)
 		end,
 	})
 
+	-- (2.7.0) why a driver said no: helping them already (the title says so), on their crew, or held a while
+	local function showWhy(w, reason)
+		shotStub(w, "Booking", { ON = false })
+		shotStub(w, "ride", {
+			id = "shot-why-" .. reason, driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
+			dest = "Booty Bay", price = 0, state = "declined", reason = reason, at = 1,
+		})
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("sorry") end
+		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens.sorry
+		if not (s and s.frame and s.frame:IsShown()) then return "sorry screen not shown" end
+		return true
+	end
+	for _, reason in ipairs({ "helper", "crew", "hold" }) do
+		addScreen({
+			id = "sorry_why_" .. reason,
+			side = "rider",
+			title = "Sorry screen: the driver's reason is '" .. reason .. "' (2.7.0)",
+			run = function(w) return showWhy(w, reason) end,
+		})
+	end
+
 	return added
 end
 
