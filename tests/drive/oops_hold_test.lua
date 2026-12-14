@@ -537,3 +537,30 @@ test("862: a held player's plain whisper lifts nothing, a request from their Wub
 	eq(DR.ServeHold(MAGE), nil, "the app request lifts the hold")
 	ok(DR.customers[key(MAGE)] and DR.customers[key(MAGE)].wuberRide, "and the ride is taken")
 end)
+
+-- A crew window passes on what it hears ("relay"). That is neither the driver's hand nor the player's own app.
+test("862: a held player heard by a crew window stays held on the driver's window", function()
+	local BEA = "Bea Reed"
+	local function crewSaved(me, captain, other)
+		return { Wuber = { chars = { [me:lower()] = { crew = { { name = other, role = "lock", app = true } },
+			captain = captain, wizard = true } } } }
+	end
+	local w = H.NewWorld({})
+	local a = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", shards = 10, saved = crewSaved(ANA, "", BEA) })
+	local b = w:addClient(BEA, { spot = "Undercity", class = "WARLOCK", shards = 10, saved = crewSaved(BEA, ANA, ANA) })
+	w:group({ ANA, BEA })
+	w:addBot(MAGE, { spot = "Orgrimmar", class = "MAGE", acceptsInvites = false })
+	w:advance(15)
+	local DR = a.W.Drive
+	ok(DR.SetOpen(true), "open")
+	w:advance(3)
+	DR.opts().autoInvite, DR.opts().watchPublic, DR.opts().autoPublic = true, true, true
+	b.W.Drive.opts().watchPublic, b.W.Drive.opts().autoPublic = true, false
+	wrongInviteThenOops(w, a, DR, ASK)
+	eq(DR.customers[key(MAGE)], nil, "control: no row left on the driver's window")
+	local before = invitesTo(w)
+	say(w, b, NEW_LINE) -- only the crew window hears it
+	eq(DR.customers[key(MAGE)] and DR.customers[key(MAGE)].state, "lead", "passed on, and listed for the driver to decide")
+	ok(DR.ServeHold(MAGE), "still held")
+	eq(invitesTo(w), before, "nobody is invited")
+end)
