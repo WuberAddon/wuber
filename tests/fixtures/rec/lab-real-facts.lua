@@ -199,7 +199,7 @@ return {
 	  fact = "TaxiNodeGetType(i)=='REACHABLE' counted per known path: Wuber Rocks at Thunder Bluff before learning anything 0 of 22; after reaching Orgrimmar 1 of 22 (10 opens); Anita (Orgrimmar) 3 of 22 (7 opens). Costs seen: TB->Orgrimmar 50c, Orgrimmar->Crossroads 99c, Camp Taurajo->Crossroads 110c, Orgrimmar->Ratchet/Taurajo 0 (cost reads 0 for those).",
 	  value = "type 'REACHABLE' for known destinations; 'CURRENT' for here",
 	  verdict = "AGREES (type words); costs CANNOT SHOW",
-	  fake = "types CURRENT/REACHABLE/NONE exist; costs only test-supplied",
+	  fake = "types CURRENT/REACHABLE/DISTANT exist; costs only test-supplied",
 	  harness = "harness.lua:5650-5653",
 	  evidence = "Wuber Rocks 21 Nov 00:08:28 'flight map: 1 of 22 nodes reachable'; WuberDB.flights['H|thunder bluff|orgrimmar'].c=50" },
 	{ id = "taxi.positions",

@@ -280,6 +280,7 @@ local function landed()
 	local secs = now() - p.startAt
 	local FLY, s = W.FLY, side()
 	if secs < FLY.MIN_SECS or secs > FLY.MAX_SECS or s ~= p.side or not landedAt(p.to) then return end
+	if W.FlightKnown then W.Safe("flight known", W.FlightKnown.Landed, p.to) end -- (nil: /reload with the old file list)
 	local t = FLY.SetOwnTime(s, p.from, p.to, secs)
 	if not t then return end
 	calibrate(p.from, p.to, math.floor(secs + 0.5))

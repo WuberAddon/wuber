@@ -30,6 +30,7 @@ Foundation layer: addon constants, rulesets, module registry, event bus, place/f
 - `Wuber/Core/Flights.lua` (`Core.Flights`): flight cost and duration lookups (`W.FlightCost`, `W.FlightTime`, `W.TAXI`) and learned-price store.
 - `Wuber/Core/FlightPaths.lua` (`Core.FlightPaths`): generated flight route polylines (`W.TAXI_PATHS`) and continent bounds (`W.TAXI_BOUNDS`) for the world map.
 - `Wuber/Core/FlightTimes.lua` (`Core.FlightTimes`): records real flight times (`TakeTaxiNode`), calibrates spline estimates (`W.FlightRoute`, `W.OnTaxi`, `W.FlightLeft`), and fits flight-map coordinates.
+- `Wuber/Core/FlightKnown.lua` (`Core.FlightKnown`): which flight paths each character has, read from an open flight map and from landings (`W.FlightKnown.MapOpened`, `Landed`, `Is`, `Gaps`; `W.FLIGHTMAP_ON`). Reads only, nothing is sent.
 - `Wuber/Core/Wrapped.lua` (`Core.Wrapped`): pure monthly recap calculations for Azeroth Wrapped (`Core.Wrapped.Month`/`Range`/`MonthName`/`Key`).
 
 ## `Wuber/Net/`
@@ -74,6 +75,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/ForYou.lua` (`Net.ForYou`): local-only "For you" ride suggestions (`W.ForYou`): Hearthstone cooldown bind city and quest counts per zone; never sends anything and never stores quest titles.
 - `Wuber/Net/Heading.lua` (`Net.Heading`): local-only "Next stop" heading layer (`W.Heading`): reader precedence, safety rules, short-hop filtering, and change throttling for destination readers; never sends or stores anything.
 - `Wuber/Net/Slots.lua` (`Net.Slots`): free chat channel slots (`W.FreeChannelSlots`) and the one-time chat tip when fewer than 3 are free; reads the game's channel list only.
+- `Wuber/Net/Explore.lua` (`Net.Explore`): which open drivers can take a rider to a flight master they don't have yet (reads only). Empty until the flight map page is built (2.6.6).
 
 ## `Wuber/Theme/`
 
@@ -195,6 +197,7 @@ Rider-facing screens: Home, Confirm/Booking, Ride progress, Payment/Tips, Done/S
 - `Wuber/UI/Rider/Cards.lua` (`UI.Rider.Cards`): driver row/card builder, avatar/badge, heart/favourite/hide menu, and search filtering.
 - `Wuber/UI/Rider/HeardRows.lua` (`UI.Rider.HeardRows`): the "Heard in chat" block on Home (`UI.HeardBlock`): rows for heard sellers with a Whisper button; never a driver card.
 - `Wuber/UI/Rider/ScrollHop.lua` (`UI.Rider.ScrollHop`): the Wuber-to-Wuber Scroll of Liminal Passage ("Scroll Hop") booking card on Home (`Mod.HomeSlot`); shown only behind `W.SCROLL_HOP_ON` for Mages.
+- `Wuber/UI/Rider/FlightMap.lua` (`UI.Rider.FlightMap`): the Ride page's flight map card and its page. Empty until built (2.6.6).
 - `Wuber/UI/Rider/Home.lua` (`UI.Rider.Home`): Home screen, driver list (`UI.LayoutCards`), "Your usual", raid card, empty state, and bounty pin controls.
 - `Wuber/UI/Rider/Booking.lua` (`UI.Rider.Booking`): shared booking widgets: Fly-vs-Summon dial (`Booking.Dial`, `Score`, `Verdict`) and route header (`Booking.RouteHeader`).
 - `Wuber/UI/Rider/Confirm.lua` (`UI.Rider.Confirm`): Confirm booking screen and Finding screen (`UI.TierChip`, `UI.RaincheckCover`).

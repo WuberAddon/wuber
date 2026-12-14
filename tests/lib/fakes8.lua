@@ -31,7 +31,7 @@
 --
 -- World helpers (w = the World, c = a client):
 --   w:openTaxiMap(c, nodes, opts)   a flight master's map opens: nodes = { { name, type =
---       "CURRENT"|"REACHABLE"|"NONE", cost, x, y }, ... } (World:openTaxi's nodes plus map x, y), or
+--       "CURRENT"|"REACHABLE"|"DISTANT", cost, x, y }, ... } (World:openTaxi's nodes plus map x, y), or
 --       H.realTaxi(continent, town, { known = { towns } }): the real client's whole continent map.
 --       Makes the game's map frame the first time (opts.frame: "TaxiFrame" (default, 603 x 638 at
 --       TOPLEFT 16,-118 of UIParent as measured on the real client; opts.frameSize = "old": the former
@@ -270,8 +270,8 @@ return function(H, World, Client)
 	-- `here` (a town: "Thunder Bluff") sees on the real client, for w:openTaxiMap: EVERY node of the
 	-- continent ("Kalimdor": 22, "Eastern Kingdoms": 13 of the recorded 14), as the game spells it, in id
 	-- order (the real order is not recorded), with the recorded TaxiNodePosition (0, 0 when there is
-	-- none). `here` is CURRENT, the towns in opts.known REACHABLE, every other node "NONE" (the real word
-	-- for those is not recorded). A REACHABLE node costs the recorded TaxiNodeCost (some are 0), else
+	-- none). `here` is CURRENT, the towns in opts.known REACHABLE, every other node "DISTANT" (the real word,
+	-- Lab "Flight map facts", 9 Dec, build 71346). A REACHABLE node costs the recorded TaxiNodeCost (some are 0), else
 	-- opts.costs[town], else 0. The list carries mapID (the continent) and nodeID per node, so
 	-- C_TaxiMap.GetAllTaxiNodes answers for it.
 	function H.realTaxi(continent, hereTown, opts)
@@ -285,7 +285,7 @@ return function(H, World, Client)
 		local list, found = { mapID = cont.mapID, continent = continent }, false
 		for _, n in ipairs(cont.nodes) do
 			local town = n.name:match("^([^,]+)") or n.name
-			local node = { name = n.name, nodeID = n.id, x = n.x, y = n.y, type = "NONE" }
+			local node = { name = n.name, nodeID = n.id, x = n.x, y = n.y, type = "DISTANT" }
 			if town == hereTown then
 				node.type, node.cost, found = "CURRENT", 0, true
 			elseif known[town] then
@@ -343,7 +343,7 @@ return function(H, World, Client)
 				end
 				btn:ClearAllPoints()
 				btn:SetPoint("CENTER", route, "TOPLEFT", (n.x or 0.5) * 580, -(n.y or 0.5) * 580)
-				S[btn].shown = n.type ~= "NONE"
+				S[btn].shown = n.type ~= "DISTANT"
 			end
 		end
 		self:openTaxi(client, nodes)

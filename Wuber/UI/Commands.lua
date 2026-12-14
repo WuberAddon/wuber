@@ -725,6 +725,10 @@ function W.MissingParts()
 	if type(W.Heading) ~= "table" then out[#out + 1] = "Net_Heading" end
 	if type(W.FreeChannelSlots) ~= "function" then out[#out + 1] = "Net_Slots" end
 	if not W.modules["Net.Channels"] then out[#out + 1] = "Net_Channels" end -- (2.6.5: the name walk; without it W.CHANNEL_CYCLE_ON stays nil, the one name as before)
+	-- (2.6.6: the flight map's files; without the first the flight paths are not remembered)
+	if type(W.FlightKnown) ~= "table" then out[#out + 1] = "Core_FlightKnown" end
+	if not W.modules["Net.Explore"] then out[#out + 1] = "Net_Explore" end
+	if not W.modules["UI.Rider.FlightMap"] then out[#out + 1] = "UI_Rider_FlightMap" end
 	-- Theme/Flow.lua (2.6.0): rows that flow; the screens fall back to their old widths without it
 	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it

@@ -901,7 +901,7 @@ local NODES = {
 	{ name = "Orgrimmar, Durotar", type = "REACHABLE", cost = 50, x = 0.6234, y = 0.2713 },
 	{ name = "Crossroads, The Barrens", type = "REACHABLE", cost = 30, x = 0.5571, y = 0.4402 },
 	{ name = "Ratchet, The Barrens", type = "REACHABLE", cost = 30, x = 0.6301, y = 0.4610 },
-	{ name = "Sun Rock Retreat, Stonetalon Mountains", type = "NONE", cost = 0, x = 0.3712, y = 0.3920 },
+	{ name = "Sun Rock Retreat, Stonetalon Mountains", type = "DISTANT", cost = 0, x = 0.3712, y = 0.3920 },
 }
 
 -- Plays the ten minutes. Returns the world, the last rider window and the driver; WuberRecDB is the rider's.
