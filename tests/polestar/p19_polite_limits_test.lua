@@ -36,18 +36,28 @@ test("polestar 19: every number in docs/POLITE-SENDING.md is the live limit", fu
 	if not doc then return end
 	local rows, seen = 0, {}
 	for line in doc:gmatch("[^\r\n]+") do
-		local name, value, file = line:match("|%s*`([%w_%.]+)`%s*|%s*(%d+)%s*|%s*`([^`:]+)`%s*|")
+		local name, value, file, lineNo = line:match("|%s*`([%w_%.]+)`%s*|%s*(%d+)%s*|%s*`([^`:]+):?(%d*)`%s*|")
 		if name then
 			rows = rows + 1
 			eq(seen[name], nil, name .. " is listed once")
 			seen[name] = true
-			eq(live(W, name), tonumber(value), name .. " in the doc equals the live value")
+			-- (BK is a local table of Net.Bounty, not exported: its rows are checked against the file below)
+			if name:match("^BK%.") == nil then
+				eq(live(W, name), tonumber(value), name .. " in the doc equals the live value")
+			end
 			local src = readAll(T.dir .. "/../" .. file)
 			ok(src, file .. " exists")
 			if src then
 				local short = name:match("%.([%w_]+)$")
 				local pat = "%f[%w_]" .. short:gsub("%p", "%%%0") .. "%s*=%s*" .. value .. "%f[%D]"
 				ok(src:find(pat), file .. " sets " .. short .. " = " .. value)
+				if lineNo ~= "" then -- "file:line": that line of the file is the one that sets it
+					local n = 0
+					for l in (src .. "\n"):gmatch("([^\n]*)\n") do
+						n = n + 1
+						if n == tonumber(lineNo) then ok(l:find(pat), file .. ":" .. lineNo .. " is the line that sets " .. short) end
+					end
+				end
 			end
 		end
 	end

@@ -188,7 +188,8 @@ local function formatResults(res)
 	return table.concat(parts, " ")
 end
 
--- (2.6.5) what the outbox gave up, by kind, the repeats it did not send, and the channel rejoins after refused sends;
+-- (2.6.5) what the outbox gave up, by kind, the repeats it did not send, the channel rejoins after refused sends, and
+-- the game's last channel notice and last channel send result with their age;
 -- nothing on a Wuber that does not count them.
 local function formatDropped(net)
 	local parts = {}
@@ -200,6 +201,12 @@ local function formatDropped(net)
 	if L.num(net.merged) then parts[#parts + 1] = "merged=" .. L.num(net.merged) end
 	if L.num(net.chanRefused) then parts[#parts + 1] = "chanRefused=" .. L.num(net.chanRefused) end
 	if L.num(net.chanRejoins) then parts[#parts + 1] = "chanRejoins=" .. L.num(net.chanRejoins) end
+	for _, k in ipairs({ { "chanNotice", "name" }, { "chanSend", "result" } }) do
+		local e = net[k[1]]
+		if type(e) == "table" and L.str(e[k[2]]) then
+			parts[#parts + 1] = string.format("%s=%s(%.0fs ago)", k[1], L.str(e[k[2]]), L.Now() - (L.num(e.at) or 0))
+		end
+	end
 	return table.concat(parts, " ")
 end
 
@@ -326,7 +333,7 @@ local function wire()
 	local W = L.W()
 	if W and type(W.FindLog) == "table" and type(W.FindLog.Channel) == "function" then
 		L.Hook(W.FindLog, "Channel", function(kind, detail)
-			if kind == "rejoin" then rejoinWhy = L.str(detail) or "?" end -- (its leave writes the one line: the hook above)
+			if kind == "rejoin" or kind == "barred" then rejoinWhy = L.str(detail) or "?" end -- (its leave writes the one line: the hook above)
 			if kind == "rejoin" and detail == "isolated" then logFindLogRejoin() end
 		end)
 	end

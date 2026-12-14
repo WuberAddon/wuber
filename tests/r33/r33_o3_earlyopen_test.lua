@@ -2,9 +2,10 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 -- Round 33 (HUNT-52): opening Wuber in the first seconds after login, while the network join is still pending,
--- must not say "Can't reach the Wuber network"; once the join delay is over and it truly is not joined, it says so.
+-- must not say "Wuber can't send messages". 2.6.5: a join that keeps failing no longer says so either (whispers still
+-- carry the network: tests/net/network_means_whisper_265_test.lua); only an account that can't send addon messages does.
 
-local LINE = "Can't reach the Wuber network"
+local LINE = "Wuber can't send messages right now"
 
 local function has(r)
 	for _, s in ipairs(r:visibleTexts()) do
@@ -21,6 +22,11 @@ test("r33 o3: Home opened just after login does not say it cannot reach the netw
 	ok(not has(r), "no alarm in the first seconds")
 	w:advance(30)
 	r.W.UI.Refresh(true)
-	ok(has(r), "after the join delay, with the join still failing, it says so as before")
+	ok(not has(r), "after the join delay, with the join still failing: whispers work, no alarm (2.6.5)")
+	r.W.net.cantSend = true
+	w:advance(1)
+	r.W.UI.Refresh(true)
+	w:advance(1)
+	ok(has(r), "an account that can't send addon messages is told")
 	T.clean(w)
 end)

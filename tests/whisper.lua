@@ -92,11 +92,14 @@ test("whisper: a rider in another channel copy sees the founder by whisper, gets
 	ok(lines:find("channel joined, 1 driver by whisper", 1, true), "status: " .. lines)
 	ok(lines:find("Drivers online: 1 (Anita Lift: CAMWOW EU4 Realm 7 PvE, by whisper).", 1, true), "status realm line: " .. lines)
 	eq(#r.W.NetStatusLines(), 2, "as many status lines as before")
-	-- a change of price reaches the whisper-only rider within a few seconds
+	-- a change of price is not pushed (2.6.5): the whisper-only rider hears it on asking again
 	d.W.Char().price = 7000
 	d.env.WuberAPI.Beacon()
+	w:advance(25)
+	eq(r.W.drivers["anita lift"].price, 5000, "the new price is not pushed")
+	ok(r.W.Ping(), "ping again")
 	w:advance(7)
-	eq(r.W.drivers["anita lift"].price, 7000, "new price pushed by whisper")
+	eq(r.W.drivers["anita lift"].price, 7000, "new price heard by whisper")
 	-- paused and back
 	T.goOffline(d)
 	w:advance(3)
@@ -127,7 +130,7 @@ test("whisper: a rider in another channel copy sees the founder by whisper, gets
 	clean(w)
 end)
 
-test("whisper: offline founders and favourites: 'No player named' hidden, not asked again for 30 / 5 min", function()
+test("whisper: offline founders and favourites: 'No player named' hidden, not asked again for 5 min", function()
 	local w = ringsOff(newWorld({ realm = T.H.FOUNDER_REALM }))
 	w:addBot("Bob Stone").online = false
 	local r = client(w, TESTCHAR, { saved = { Wuber = { favs = { ["bob stone"] = true } } } })
@@ -137,17 +140,17 @@ test("whisper: offline founders and favourites: 'No player named' hidden, not as
 	eq(notFoundShown(r), 0, "no 'No player named' in chat")
 	for _, k in ipairs({ "anita lift", "farra way", "hayley cab", "wuber rocks" }) do
 		local left = (fb.offlineUntil[k] or 0) - w.time
-		ok(left > 1700 and left <= 1800, k .. " offline for 30 min: " .. left)
+		ok(left > 250 and left <= 300, k .. " offline for 5 min, like anybody: " .. left)
 	end
 	local left = (fb.offlineUntil["bob stone"] or 0) - w.time
 	ok(left > 250 and left <= 300, "a favourite offline for 5 min: " .. left)
 	eq(r.W.drivers["bob stone"], nil, "nobody listed")
-	-- seven minutes of pings: Bob asked again after 5 min, the founders not
+	-- seven minutes of pings: Bob and the founders are asked again after 5 min
 	for _ = 1, 7 do
 		w:advance(60)
 		r.W.Ping()
 	end
-	eq(#whispered(w, "Q", TESTCHAR, FARRA), 1, "Farra asked once")
+	eq(#whispered(w, "Q", TESTCHAR, FARRA), 2, "Farra asked again after 5 min")
 	eq(#whispered(w, "Q", TESTCHAR, "Bob Stone"), 2, "Bob asked again after 5 min")
 	eq(notFoundShown(r), 0, "still nothing in chat")
 	clean(w)

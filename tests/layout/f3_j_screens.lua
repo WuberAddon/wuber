@@ -186,6 +186,26 @@ function X.install(L, W)
 			if stageGame then restoreStage(stageGame) end
 		end }
 	added[#added + 1] = "whatsnew_list_264"
+	-- (2.6.5) the card for 2.6.5 opened (its three lines), so its words are drawn in the sweep (not only the longest entry's)
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "whatsnew_list_265", side = "rider", unfold = true,
+		title = "What's new card for 2.6.5 opened by [See what's new], over the phone",
+		run = function(w)
+			w.db.coach = true
+			local okc, Coach = pcall(w.Mod, "UI.Coach")
+			if okc and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+			w.UI.Show("home")
+			local F = w.UI.Fold
+			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+			clearStage(w)
+			if not (type(M.NOTES) == "table" and M.NOTES["2.6.5"]) then return "UI.WhatsNew has no 2.6.5 entry" end
+			if not M.Show("2.6.5", true) then return "the What's new card did not show" end
+			return true
+		end,
+		hide = function()
+			M.Hide()
+			if stageGame then restoreStage(stageGame) end
+		end }
+	added[#added + 1] = "whatsnew_list_265"
 	return added
 end
 

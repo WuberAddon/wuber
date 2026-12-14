@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4038 keys in all.
-count	1809
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4078 keys in all.
+count	1807
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Pioneer Driver
@@ -131,8 +131,6 @@ drawn	%s · Set by you.
 drawn	%s · level %d+
 drawn	%s · no flight
 drawn	%s, or %s
-drawn	%s. Tap to put it where the cursor is.
-drawn	%s. For example: %s. Tap to put it where the cursor is.
 drawn	%s: %s
 drawn	%s: %s.
 drawn	%s: off.
@@ -174,6 +172,7 @@ drawn	Advanced: one whisper, then they whisper you.
 drawn	Advertise
 drawn	Advertise deliveries
 drawn	Advertise in these
+drawn	After login, Wuber finds drivers sooner on busy realms, spends fewer whispers sharing the list, and stays in its channel.
 drawn	Alert character
 drawn	All
 drawn	All %d checks passed. Your game runs Wuber fully.
@@ -256,6 +255,8 @@ drawn	Confirmed summons: %d
 drawn	Contrast
 drawn	Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out.
 drawn	Count a smaller payment as paid
+drawn	Coupon available
+drawn	Coupon redeemed
 drawn	Crew
 drawn	Crew messages: %d sent, %d refused, %d heard
 drawn	Crowns over heads (nameplates)
@@ -282,6 +283,7 @@ drawn	Driver sounds
 drawn	Drivers can block riders who don't pay.
 drawn	Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click.
 drawn	Drivers can show a two-word passphrase, so you know you've got the right Warlock.
+drawn	Drivers get Tonight's goal, local ride coupons for summons, a payment-ready sound, and a Tall window option in Settings.
 drawn	Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool.
 drawn	Drivers on the world map
 drawn	Drivers online
@@ -378,6 +380,7 @@ drawn	Invite riders who whisper me
 drawn	Invite to Wuber
 drawn	Invited %s
 drawn	Invites and groups
+drawn	Issue coupon
 drawn	It can take a while. That is normal.
 drawn	It reaches every Wuber on your realm.
 drawn	Just 10 more minutes
@@ -388,6 +391,7 @@ drawn	Keep this window open to summon. The big button is set to show only in Wub
 drawn	Key for the big button
 drawn	Last ride: %d rider to go
 drawn	Last ride: %d riders to go
+drawn	Later
 drawn	Leave
 drawn	Leave group
 drawn	Leave it empty to use where you stand.
@@ -408,6 +412,7 @@ drawn	Make a report to copy. Nothing is sent.
 drawn	Map
 drawn	Map pins %s · minimap %s
 drawn	Mark as paid
+drawn	Marks this summon paid at no charge
 drawn	Me
 drawn	Messages
 drawn	Money and where you are
@@ -423,10 +428,11 @@ drawn	Name riders see
 drawn	Name-Realm (empty: off)
 drawn	Narrow
 drawn	Need clickers yourself?
-drawn	Network channel joined
 drawn	Never serve them again
 drawn	Never serve them again (shift-right-click)
 drawn	New best night!
+drawn	New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings.
+drawn	New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders.
 drawn	New title
 drawn	Next
 drawn	Next stop %s? %s summons there · %s.
@@ -460,6 +466,7 @@ drawn	Nobody summons to %s right now
 drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
 drawn	None set
+drawn	Normal
 drawn	Not a rider (a helper)
 drawn	Not known
 drawn	Not now
@@ -472,9 +479,11 @@ drawn	Nothing is said (right-click)
 drawn	Nothing yet this week. Your rides, summons and medals show up here.
 drawn	Ocean
 drawn	Off
+drawn	Off-duty Warlocks see waiting riders and pinned wishes; plus Customers block, Blocked search, /wuber improve, and fixes.
 drawn	Off: they're asked for the rest.
 drawn	Offer
 drawn	One Warlock casts. Two more click the portal.
+drawn	One complimentary future summon
 drawn	One fare today keeps your %d-day streak.
 drawn	One line in public chat, by the same click.
 drawn	One summon at no charge, up to %s, until %s.
@@ -523,6 +532,7 @@ drawn	Pioneer Driver No. %d
 drawn	Pioneer Driver: %d of %d confirmed summons.
 drawn	Play Wuber sounds on the Master channel
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
+drawn	Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner.
 drawn	Portals, sparkles and celebrations.
 drawn	Post a picture of this card in the Wuber Discord's pioneers channel.
 drawn	Post an advert when I go online
@@ -552,6 +562,7 @@ drawn	Realm type
 drawn	Realm type: %s
 drawn	Realm type: not known. Please write it in your post.
 drawn	Receive your first tip from a rider.
+drawn	Redeem coupon
 drawn	Reduce motion
 drawn	Regulars: percent off
 drawn	Regulars: rides needed
@@ -574,6 +585,8 @@ drawn	Reset to default
 drawn	Resume
 drawn	Ride again · %s · %s
 drawn	Ride ended
+drawn	Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail.
+drawn	Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button.
 drawn	Riders you've helped: %d
 drawn	Riders you've helped: %d (+%d tonight)
 drawn	Rides
@@ -590,6 +603,7 @@ drawn	Search settings
 drawn	Search the Group Finder
 drawn	See all drivers
 drawn	See my week
+drawn	See what it takes
 drawn	See what your game supports.
 drawn	See what's new
 drawn	Seen earlier today
@@ -660,6 +674,8 @@ drawn	Summons
 drawn	Take down
 drawn	Take off the list
 drawn	Taking turns
+drawn	Tall
+drawn	Taller lists show more rows.
 drawn	Tap Advertise above to post in chat.
 drawn	Tap a square for its numbers.
 drawn	Tell %s
@@ -670,7 +686,6 @@ drawn	Tell the guild
 drawn	Tell us what would make Wuber better.
 drawn	Ten Riders
 drawn	Test
-drawn	Thank you for riding with %s
 drawn	Thank-you message
 drawn	Thank-yous
 drawn	Thanks
@@ -778,16 +793,17 @@ drawn	Whoever clicks first
 drawn	Why can't I see anyone?
 drawn	Wide
 drawn	Wide pages
+drawn	Window height
 drawn	Window size
 drawn	World
 drawn	World Walker
 drawn	World map: best with the free OpenMap addon.
-drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
 drawn	Wuber Eats is off (Settings)
 drawn	Wuber Eats is unavailable on this client
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
 drawn	Wuber Eats: on/off
 drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.
+drawn	Wuber channel (optional)
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
 drawn	Wuber is looking for drivers. Got a Warlock, or a friend with one?
 drawn	Wuber network
@@ -918,15 +934,3 @@ drawn	worth about %s of your time
 drawn	your crew clicks the portal
 drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
-drawn	New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings.
-drawn	Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner.
-drawn	Coupon available
-drawn	Coupon redeemed
-drawn	Issue coupon
-drawn	Marks this summon paid at no charge
-drawn	One complimentary future summon
-drawn	Redeem coupon
-drawn	Normal
-drawn	Tall
-drawn	Taller lists show more rows.
-drawn	Window height

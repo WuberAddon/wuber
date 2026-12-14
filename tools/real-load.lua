@@ -12,7 +12,8 @@
 --   --release TAG [v2.6.4]   the release the recording was made with
 --   --addon-dir <folder>     the code under test is that Wuber folder [this checkout's]
 --   --old VERSION=<folder>   (repeatable) a Wuber folder for the old clients of that version, instead of its tag (v<VERSION>)
---   --set KNOB=VALUE         (repeatable) a number knob of the scene (clients, noChannel, knowDriver, gonePool, churnEvery ...)
+--   --set KNOB=VALUE         (repeatable) a number knob of the scene (clients, noChannel, knowDriver, gonePool, churnEvery,
+--                            ownDirectory, ownWindow ...)
 --   --json <file>            one JSON line per run (refused inside the repository except under tests/out)
 -- The old versions come from the tags of this clone (extracted once into the system's temporary folder); a clone without
 -- tags needs --old for each version of the mix, or plays them all with the first one's code.

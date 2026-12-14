@@ -114,6 +114,12 @@ notes["2.6.4"] = {
 	W.L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
+notes["2.6.5"] = {
+	title = W.L["What's new in Wuber 2.6"],
+	W.L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."],
+	W.L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."],
+	W.L["Exit the game completely and start it again once: this update adds new files."],
+}
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 

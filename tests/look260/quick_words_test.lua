@@ -12,10 +12,13 @@ end
 test("quick words 1 (C5): network offline message tells player what to do", function()
 	local w = T.newWorld({ joinFails = true })
 	local r = T.rider(w, T.TESTCHAR, { spot = "Ratchet" })
+	-- (2.6.5: a failed join alone is no longer offline, whispers carry the network; the line is for a client that truly
+	-- can't reach it, out of the channel and unable to send addon messages)
+	r.W.net.cantSend = true
 	r:slash("/wuber")
 	w:advance(30)
 	r.W.UI.Refresh(true)
-	ok(hasVisible(r, "Can't reach the Wuber network. Leave a chat channel, then type /reload."), "offline line tells player what to do")
+	ok(hasVisible(r, "Wuber can't send messages right now. It keeps trying; drivers' adverts in chat still show."), "offline line tells player what to do")
 	T.clean(w)
 end)
 

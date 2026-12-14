@@ -34,7 +34,8 @@
 -- by themselves"). sendWhisper below is the only call here, and with Drive.AutoReply's the only two in Wuber:
 -- tools/check.lua (check 8) and the fake game (tests/harness.lua, H.linesRule) fail any other. The limits are hard
 -- rules, each with a test:
---   * a WHISPER only, tried once at the line's own moment (above) and never sent later;
+--   * a WHISPER only, tried once at the line's own moment (above) and never sent later (a line refused only by
+--     the 2-second gap after another line is looked at again once the gap is over, every limit checked again);
 --   * only to this driver's RIDER: on the list, in the group (joined, being summoned, landed), who asked this
 --     window by the app or by a whisper the careful gate took as a clear request (c.auto). Never a lead, never someone
 --     invited from public chat or added by hand, never a Wuber driver, a crew member, a helper or a blocked player.
@@ -100,13 +101,19 @@ function DR.SetLineOn(kind, on)
 end
 
 -- Why no self-sent whisper may go to `key` right now (pacing), or nil.
+local gapRefused = false -- the last CanLine refusal was only the 2-second gap after another line (it passes by itself)
+local gapTimer = false   -- a second look is booked for when that gap is over
+
 local function paced(key, kind, now)
 	local L, minute = DR.LINES, 0
 	for i = #sent, 1, -1 do
 		local s = sent[i]
 		local age = math.max(0, now - s.at)
 		if age < 60 then minute = minute + 1 end
-		if age < L.gap then return string.format("another line went by itself under %s seconds ago", L.gap) end
+		if age < L.gap then
+			gapRefused = true
+			return string.format("another line went by itself under %s seconds ago", L.gap)
+		end
 		if s.key == key then
 			if age < L.person then return string.format("another line went to them under %s seconds ago", L.person) end
 			if s.kind == kind and age < L.same then return "the same line went to them under 10 minutes ago" end
@@ -163,6 +170,7 @@ end
 -- line itself (DR.Text) is in the language other players are written to (Drive.Chat, DR.WritesEnglish), and its
 -- length is counted in bytes on that line.
 function DR.CanLine(kind, c)
+	gapRefused = false
 	if not KIND[kind] then return false, "no such line" end
 	if not DR.LineOn(kind) then return false, "switched off" end
 	if type(c) ~= "table" then return false, "no rider" end
@@ -223,7 +231,7 @@ end
 
 local function sendWhisper(line, target)
 	local ci = rawget(_G, "C_ChatInfo")
-	if type(ci) ~= "table" then return false end
+	if type(ci) ~= "table" or W.LabStranger(target) then return false end
 	ci.SendChatMessage(line, "WHISPER", nil, target)
 	return true
 end
@@ -277,7 +285,23 @@ local function once(kind, c)
 	local ride = rideOf(c)
 	if t[kind] == ride then return false end
 	t[kind] = ride
-	DR.TryLine(kind, c)
+	local went = DR.TryLine(kind, c)
+	-- refused only because another line went a moment ago (two riders due in the same pass): that is no real
+	-- try. It is looked at again once the gap is over, at most 4 times, with every limit checked again.
+	if not went and gapRefused and kind ~= "greet" then
+		local n = (t[kind .. "#"] or 0) + 1
+		if n <= 4 then
+			t[kind .. "#"] = n
+			t[kind] = nil
+			if not gapTimer then
+				gapTimer = true
+				W.After(DR.LINES.gap + 0.05, function()
+					gapTimer = false
+					DR.PumpLines()
+				end)
+			end
+		end
+	end
 	return true
 end
 

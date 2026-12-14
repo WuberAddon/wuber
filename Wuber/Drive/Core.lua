@@ -2,7 +2,7 @@
 -- Purpose: Driver engine core (was Drive_Core.lua).
 -- API: W.Drive, DR.SHARD_ITEM, DR.RITUAL_ID, DR.RITUAL_NAME, DR.MACRO_MAX, DR.TEXT_MAX, DR.customers,
 --   DR.units, DR.peers, DR.apps, DR.session, DR.ignored, DR.helpers, DR.comm, DR.KEYWORDS,
---   DR.OPT_DEFAULTS, DR.OPT_LATE, DR.Opt, DR.CHAR_KEYS, DR.CleanOpt, DR.InitDB, DR.opts, DR.char, DR.Changed, DR.Alert,
+--   DR.OPT_DEFAULTS, DR.OPT_LATE, DR.Opt, DR.CHAR_KEYS, DR.CleanOpt, DR.InitDB, DR.opts, DR.char, DR.CharOnce, DR.Changed, DR.Alert,
 --   DR.PUBLIC_POPUP, DR.PUBLIC_WARNING, DR.SetAutoPublic, DR.PlacePublicWarning, DR.RestorePublicWarning,
 --   DR.Lock, DR.Class, DR.IsWarlock, DR.InCrew, DR.Role, DR.Active, DR.SetRunner, DR.IsRunner,
 --   DR.CaptainKey, DR.Captain, DR.IsCaptain, DR.CrewEntry, DR.IsCrewKey, DR.IsCrew, DR.TrustKey,
@@ -370,7 +370,9 @@ function DR.opts()
 end
 
 -- This character's driver settings (W.Char(), with the engine's keys made sane).
+local charHeld, charKept = 0, nil -- (DR.CharOnce: inside a pass that only reads, the first answer stands)
 function DR.char()
+	if charKept then return charKept end
 	local c = W.Char()
 	for k, def in pairs(DR.CHAR_KEYS) do
 		if type(c[k]) ~= type(def) then c[k] = def end
@@ -400,7 +402,21 @@ function DR.char()
 	-- the chosen summoners (full names, cast order) and the stations switched off
 	if type(c.summoners) ~= "table" then c.summoners = {} end
 	if type(c.stations) ~= "table" then c.stations = {} end
+	if charHeld > 0 then charKept = c end
 	return c
+end
+
+-- Runs fn(...) with the settings looked up and made sane once, not at every DR.char() inside it: for a pass that only
+-- reads them (a redraw, a count over the riders heard: on a busy evening such a pass asked hundreds of times a second,
+-- each time walking every default). The table is the same one, so a value written inside the pass is read back at once;
+-- it is made sane again by the first DR.char() after the pass. Passes may nest; an error inside is passed on.
+function DR.CharOnce(fn, ...)
+	charHeld = charHeld + 1
+	local ok, a, b, c = pcall(fn, ...)
+	charHeld = charHeld - 1
+	if charHeld <= 0 then charHeld, charKept = 0, nil end
+	if not ok then error(a, 0) end
+	return a, b, c
 end
 
 ---------------------------------------------------------------------------
@@ -1321,15 +1337,17 @@ local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "trie
 
 local function snapshot()
 	if not DR.on then return end
-	local list = {}
+	local list, clock = {}, GetTime()
 	for _, c in pairs(DR.customers) do
 		-- (AU24-36) a rider still waiting in the queue (not invited yet) is saved too
-		if DR.Rank and (DR.Rank(c.state) >= DR.Rank("joined") or c.state == "queued") then
+		if DR.Rank and (DR.Rank(c.state) >= DR.Rank("joined") or c.state == "queued" or c.state == "invited") then
 			local s = {}
 			for _, k in ipairs(SNAP) do
 				local v = c[k]
 				if type(v) == "string" or type(v) == "number" or type(v) == "boolean" then s[k] = v end
 			end
+			-- an invited rider: how long the invite has been out, so its deadline carries over
+			if c.state == "invited" then s.inviteAge = math.max(0, clock - (c.invitedAt or c.at or clock)) end
 			list[#list + 1] = s
 		end
 	end
@@ -1365,24 +1383,30 @@ local function restore()
 	local list = {} -- in the order they came (the saved list is in no order)
 	for _, s in ipairs(q.list) do if type(s) == "table" then list[#list + 1] = s end end
 	table.sort(list, function(x, y) return (tonumber(x.order) or 0) < (tonumber(y.order) or 0) end)
+	local clock = GetTime()
 	for _, s in ipairs(list) do
 		local k = type(s) == "table" and W.Key(s.key)
 		-- (HUNT-126) a paid rider who had already left the group when the queue was saved comes back as the live
 		-- list kept him (DR.SyncRoster leaves a "gone" row alone); anybody else must still be in the group
 		local waiting = s.state == "queued" -- (AU24-36) not invited yet: not in the group, back as queued with a fresh time
-		local here = k and (waiting or DR.units[k] or (s.state == "paid" and s.gone == true))
-		if here and not DR.IsCrewKey(k) and DR.Rank and (waiting or DR.Rank(s.state) >= DR.Rank("joined")) and not (waiting and DR.units[k]) then
+		-- an invited rider who has not joined: still invited (no second invite goes out); one who joined meanwhile is joined
+		local invited = s.state == "invited" and not DR.units[k or ""]
+		local here = k and (waiting or invited or DR.units[k] or (s.state == "paid" and s.gone == true))
+		if here and not DR.IsCrewKey(k) and DR.Rank and (waiting or s.state == "invited" or DR.Rank(s.state) >= DR.Rank("joined")) and not (waiting and DR.units[k]) then
 			local cust = DR.customers[k]
-			if not cust and DR.Create then cust = DR.Create(s.name or k, waiting and "queued" or "joined", s.source or "group") end
+			if not cust and DR.Create then cust = DR.Create(s.name or k, waiting and "queued" or invited and "invited" or "joined", s.source or "group") end
 			if cust then
 				for _, key in ipairs(SNAP) do
 					if key ~= "key" and key ~= "order" and s[key] ~= nil then cust[key] = s[key] end
 				end
 				if waiting then cust.state = "queued"
+				elseif invited then cust.state = "invited"
 				elseif DR.Rank(cust.state) < DR.Rank("joined") then cust.state = "joined" end
 				cust.cameWith, cust.helperOf = nil, nil
-				cust.at = GetTime()
-				if cust.state == "arrived" then cust.arrivedAt = GetTime() end
+				cust.at = clock
+				cust.inviteAge = nil
+				if invited then cust.invitedAt = clock - (tonumber(s.inviteAge) or 0) end
+				if cust.state == "arrived" then cust.arrivedAt = clock end
 			end
 		end
 	end

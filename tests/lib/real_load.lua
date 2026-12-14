@@ -68,12 +68,34 @@ RL.REAL = {
 	{ id = "answerP90", what = "driver: seconds from question to answer (9 in 10 within)" },
 	{ id = "late", what = "driver: share of the answers later than 10 s", share = true },
 	{ id = "firstRow", what = "a player who logs in and looks: seconds to the first driver (median)", note = "three looks were timed: 0, 19 and 78 s" },
+	{ id = "answerP99", what = "driver: seconds from question to answer (99 in 100 within)" },
+	{ id = "sentK", what = "driver: names for peers (K) that left a minute" },
+	{ id = "dropK", what = "driver: names for peers (K) given up a minute" },
+	-- what the other clients show (read off their own driver lists every 5 s)
+	{ id = "listedOurs", what = "other clients: share that list the driver, at any moment", share = true },
+	{ id = "listedAll", what = "other clients: open drivers each lists, at any moment" },
+	{ id = "lapseFirst", what = "clients of the first version of the mix: times an hour the driver drops off one's list" },
+	{ id = "bounceAll", what = "every client: 'No player named' a minute, each" },
 }
 
 ---------------------------------------------------------------------------
 -- The knobs
 ---------------------------------------------------------------------------
 RL.KNOBS = {
+	-- THE SPEED MEASUREMENTS (RL.speedRealm sets them; all off here, so the calibrated scene above does not move)
+	speed = false,       -- true: read every looking client's own list every second (M.speed)
+	rideEvery = 0,       -- mean idle seconds of a driver before her next paid ride starts (0: no rides)
+	rideLen = { 60, 120 }, -- seconds a ride lasts: a request waits (queue 1), she is busy, she is open again
+	newDrivers = 0,      -- this many more open drivers on the code under test
+	driversNoChannel = 0, -- 1: the other drivers hear nothing on the channel either
+	-- driverVer = "2.6.4": the driver under test runs that release instead of the code under test
+	-- lateDriver = version, openAt = second: one more driver of that version opens then
+	-- closeAt = second: the first of the other drivers ends her shift then
+	-- lookers = { { version, n }, ... }: measured riders who open the window on a fixed cycle
+	lookerCycle = { 180, 540 }, -- open the first 180 of every 540 s, each looker a step later (6 minutes shut, so that a
+	                     -- look mostly starts without the list of the one before: a shut client keeps a driver 150 s)
+	burst = 0,           -- this many more riders on the code under test who all open within 10 s at burstAt (seconds)
+	-- (in a mix, in drivers or in lookers the version "new" is the code under test)
 	seed = 1,
 	minutes = 30,        -- played in all
 	warm = 10,           -- of which not counted
@@ -119,6 +141,10 @@ RL.KNOBS = {
 	ownGone = 50,        -- the same for the driver under test (the real one's saved list held 57 drivers) ...
 	ownOthersGone = 0,   -- ... and for the other characters on the code under test. Why: none of the 129 names that bounced on
 	                     -- the real looking character bounced twice, so they were names told in a K, not saved ones asked again
+	ownDirectory = 0,    -- gone drivers in the founders' directory of each character on the code under test (a founder answers a
+	                     -- question with names from it). 0: the recording does not say how many the real ones held, and the
+	                     -- calibrated figures were made without. A what-if knob: the real driver's saved list held 57 drivers
+	ownDirectoryAge = { 3600, 14 * 86400 }, -- seconds since each of those was heard
 	noPrices = 0.25,     -- share of the clients that hold no flight price at all (they never send an F). Why: 12 to 27 in 100 real
 	                     -- askers sent none. This knob sets the drops: a 2.6.4 driver offers a price back at every whisper of a
 	                     -- player who ever sent her one, and with her outbox full each offer is counted as dropped (0.73 drops a
@@ -217,9 +243,10 @@ function RL.run(o)
 	for k, v in pairs(o or {}) do p[k] = v end
 	local oldDirs = p.oldDirs or {}
 	local firstVer = p.mix[1][1]
-	if not oldDirs[firstVer] then error("real load: no folder for the old clients' version " .. firstVer .. " (o.oldDirs)", 2) end
+	if firstVer ~= "new" and not oldDirs[firstVer] then error("real load: no folder for the old clients' version " .. firstVer .. " (o.oldDirs)", 2) end
 	local folded = {}
 	local function dirOf(ver)
+		if ver == "new" then return p.testDir end -- nil: this checkout's
 		if oldDirs[ver] then return oldDirs[ver] end
 		folded[ver] = true
 		return oldDirs[firstVer]
@@ -320,9 +347,11 @@ function RL.run(o)
 	local testDirs = p.testDir and { Wuber = p.testDir } or nil
 	-- (p.fullDriver: the whole addon, window and Drive mode too, as the game loads it; the figures above were calibrated
 	-- with the light one, and tools/flood-cost.lua measures the whole one)
-	local driver = p.fullDriver and Swarm.addClient(w, RL.DRIVER, { class = "WARLOCK", spot = "Ratchet", addonDirs = testDirs })
-		or Swarm.addClient(w, RL.DRIVER, { light = true, driver = true, addonDirs = testDirs })
-	driver.swarmRole = "driver"
+	local driverDirs = testDirs
+	if p.driverVer then driverDirs = { Wuber = dirOf(p.driverVer) } end
+	local driver = p.fullDriver and Swarm.addClient(w, RL.DRIVER, { class = "WARLOCK", spot = "Ratchet", addonDirs = driverDirs })
+		or Swarm.addClient(w, RL.DRIVER, { light = true, driver = true, addonDirs = driverDirs })
+	driver.swarmRole, driver.rlVersion = "driver", p.driverVer or "new"
 	local own = { driver }
 	local closedOwn = {}
 	for i, name in ipairs(p.ownClosed or {}) do
@@ -349,6 +378,33 @@ function RL.run(o)
 		drivers[#drivers + 1] = c
 	end
 
+	-- (speed scene) more open drivers on the code under test, and one who opens later
+	local function addDriver(ver)
+		local i = #drivers
+		local c = Swarm.addClient(w, newName(), { light = true, driver = true, addonDirs = { Wuber = dirOf(ver) }, spot = p.driverPlaces[(i - 1) % #p.driverPlaces + 1] })
+		c.swarmRole, c.rlVersion = "driver", ver
+		drivers[#drivers + 1] = c
+		return c
+	end
+	for _ = 1, p.newDrivers or 0 do addDriver("new") end
+	local late = p.openAt and addDriver(p.lateDriver or "new") or nil
+	if p.driversNoChannel == 1 then
+		for i = 2, #drivers do w:splitChannel(drivers[i], "driver alone " .. i) end
+	end
+	if p.rideEvery and p.rideEvery > 0 then
+		for _, c in ipairs(drivers) do
+			local W, env = c.W, c.env
+			W.SetLocalDriver(function()
+				if W.Char().drive ~= true then return nil end
+				local m = env.C_Map.GetBestMapForUnit("player")
+				local pos = m and env.C_Map.GetPlayerMapPosition(m, "player")
+				local sub = env.GetSubZoneText()
+				return { dest = c.swarmDest or (sub ~= "" and sub) or env.GetZoneText(), mapID = m, x = pos and pos.x, y = pos and pos.y,
+					price = W.Char().price or W.MIN_PRICE, service = W.Char().service or W.Me(), state = c.simState or "open", queue = c.simQueue or 0, team = 1, seats = 4 }
+			end)
+		end
+	end
+
 	-- the drivers of the last day who are not online
 	local gone = {}
 	for i = 1, p.gonePool do
@@ -359,11 +415,23 @@ function RL.run(o)
 		if #gone == 0 then return end
 		for _ = 1, n do remember(c, gone[int(1, #gone)], int(lo, hi)) end
 	end
+	local function seedDirectory(c, n)
+		local db = c.W.db
+		if not db or n <= 0 or #gone == 0 then return end
+		db.directory = type(db.directory) == "table" and db.directory or {}
+		for _ = 1, n do
+			local name = gone[int(1, #gone)]
+			local key = c.W.Key(name)
+			local ago = int(p.ownDirectoryAge[1], p.ownDirectoryAge[2])
+			if key and not db.directory[key] then db.directory[key] = { name = name, lastSeen = c.env.time() - ago } end
+		end
+	end
 	for _, c in ipairs(own) do
 		for i = 2, #drivers do
 			if rnd() < p.knowDriver then remember(c, drivers[i].player.name, int(10, 3600)) end
 		end
 		rememberGone(c, c == driver and p.ownGone or p.ownOthersGone, p.goneAge[1], 14 * 86400)
+		seedDirectory(c, p.ownDirectory or 0)
 		seedFlights(c, int(p.prices[1], p.prices[2]))
 	end
 
@@ -377,8 +445,8 @@ function RL.run(o)
 		end
 		return firstVer
 	end
-	local function addOld()
-		local ver = pickVersion()
+	local function addOld(want)
+		local ver = want or pickVersion()
 		local c = Swarm.addClient(w, newName(), { light = true, addonDirs = { Wuber = dirOf(ver) } })
 		c.swarmRole, c.rlVersion = "closed", ver
 		versions[tostring(c.W.VERSION)] = (versions[tostring(c.W.VERSION)] or 0) + 1
@@ -396,13 +464,23 @@ function RL.run(o)
 	table.sort(joinAt)
 	local joined = 0
 
+	-- (speed scene) the measured lookers and the riders of the burst: they log in spread over the same time as the others
+	local lookers, bursters, probes = {}, {}, {}
+	for _, e in ipairs(p.lookers or {}) do
+		for _ = 1, e[2] do probes[#probes + 1] = { ver = e[1], list = lookers } end
+	end
+	for _ = 1, p.burst or 0 do probes[#probes + 1] = { ver = "new", list = bursters } end
+	for i, pr in ipairs(probes) do pr.at = 1 + floor((i - 1) * math.min(p.loginOver, p.warm * 60) * 0.8 / #probes) end
+	local probeN = 0
+
 	w:advance(15)
 	if p.ownWindow then
 		for _, c in ipairs(closedOwn) do Swarm.setWindow(c, true) end
 	end
 	for i, d in ipairs(drivers) do
 		seedFlights(d, math.max(12, p.prices[2]))
-		if d == driver and p.fullDriver then d.W.Driver.SetOnline(true) else d.W.SetDriving(true) end
+		if d == late then -- she opens at openAt
+		elseif d == driver and p.fullDriver then d.W.Driver.SetOnline(true) else d.W.SetDriving(true) end
 	end
 	w:advance(5)
 	local ctx = { w = w, driver = driver, own = own, drivers = drivers, warmEnd = warmEnd }
@@ -410,9 +488,53 @@ function RL.run(o)
 
 	-- question to answer at the driver under test, read off every whisper that leaves
 	local pendingQ, lastAnswer, answerSecs, askers = {}, {}, {}, {}
+	-- (speed scene) what every looking client's own list shows, second by second. Samples are lists and counts only, so
+	-- RL.speedMerge can add runs together
+	local SP = { looks = {}, open = {}, close = {}, answer = { secs = {}, unanswered = 0, never = 0 },
+		burst = { secs = {}, unanswered = 0, never = 0 }, driverSent = 0, driverSecs = 0, dropped = 0, minutes = 0, changes = 0 }
+	local looking = {} -- name -> her look, while her window is open
+	local byName, pend, answeredAt, askedBy = {}, {}, {}, {}
+	for _, d in ipairs(drivers) do byName[d.player.name] = d end
+	local s2 = (floor(p.seed) * 104729 + 777) % 2147483647
+	if s2 == 0 then s2 = 1 end
+	local function rnd2() s2 = (s2 * 16807) % 2147483647 return s2 / 2147483647 end
+	local ANSWER = { D = true, X = true, Z = true, M = true, I = true }
+	local burstNames = {}
+	local function speedSent(from, to, kind, now)
+		if kind == "Q" then
+			local l = looking[from]
+			if l then
+				if now - l.at <= 10 then l.q10 = l.q10 + 1 else l.qLater = l.qLater + 1 end
+			end
+		end
+		if byName[from] and from ~= RL.DRIVER and counted() then SP.driverSent = SP.driverSent + 1 end
+		local d = byName[to]
+		if kind == "Q" and d then
+			local key = to .. "\1" .. from
+			local la = answeredAt[key]
+			if not pend[key] and not (la and now - la < 16) and d.W.Char().drive == true and now >= warmEnd then
+				pend[key] = { at = now, burst = burstNames[from] }
+				askedBy[key] = askedBy[key] or { first = now, answered = 0, burst = burstNames[from] }
+			end
+		elseif ANSWER[kind] and byName[from] then
+			local key = from .. "\1" .. to
+			answeredAt[key] = now
+			local q = pend[key]
+			if q then
+				pend[key] = nil
+				local t = q.burst and SP.burst or SP.answer
+				t.secs[#t.secs + 1] = now - q.at
+			end
+			if askedBy[key] then askedBy[key].answered = askedBy[key].answered + 1 end
+		end
+	end
+
 	local realSend = w.sendAddon
 	function w.sendAddon(self, client, prefix, text, chatType, target)
 		local res = realSend(self, client, prefix, text, chatType, target)
+		if p.speed and prefix == "WUBER" and chatType == "WHISPER" and (res == 0 or res == nil) and type(target) == "string" then
+			speedSent(client.player.name, target:match("^([^%-]+)") or target, text:match("^([^~]*)"), self.time)
+		end
 		if prefix == "WUBER" and chatType == "WHISPER" and (res == 0 or res == nil) and type(target) == "string" then
 			local from = client.player.name
 			local to = target:match("^([^%-]+)") or target
@@ -452,7 +574,173 @@ function RL.run(o)
 		end
 	end
 
+	local function group(t, g)
+		local x = t[g]
+		if not x then x = {} t[g] = x end
+		return x
+	end
+	local function lookStats(g)
+		local x = SP.looks[g]
+		if not x then x = { first = {}, all = {}, q10 = {}, full = 0, secs = 0, right = 0, rows = 0, qLater = 0, laterSecs = 0 } SP.looks[g] = x end
+		return x
+	end
+	-- a look ends: the window shut, the client left, or the run is over
+	local function endLook(name, l, now)
+		looking[name] = nil
+		if not l.counted or l.g == "burst" then return end
+		local x, dur = lookStats(l.g), now - l.at
+		-- (a look too short to tell is not counted against the list: 30 s for the first driver, 175 s for all)
+		if l.first then x.first[#x.first + 1] = l.first elseif dur >= 30 then x.first[#x.first + 1] = 999 end
+		if l.all then x.all[#x.all + 1] = l.all elseif dur >= 175 then x.all[#x.all + 1] = 999 end
+		if dur >= 10 then
+			x.q10[#x.q10 + 1] = l.q10
+			x.qLater, x.laterSecs = x.qLater + l.qLater, x.laterSecs + dur - 10
+		end
+	end
+	local events = {} -- the driver who opened or closed, and who was looking then
+	local function rows(c, d) return c.W.drivers[c.W.Key(d.player.name)] end
+	local function watchLook(c, g, now)
+		local name, l = c.player.name, looking[c.player.name]
+		if not c.swarmWindow then
+			if l then endLook(name, l, now) end
+			return
+		end
+		if not l then
+			l = { c = c, g = g, at = now, q10 = 0, qLater = 0, counted = counted() }
+			looking[name] = l
+		end
+		local open, have = 0, 0
+		for _, d in ipairs(drivers) do
+			if d.W.Char().drive == true then
+				open = open + 1
+				local row = rows(c, d)
+				if row then
+					have = have + 1
+					if l.counted and g ~= "burst" then
+						local x = lookStats(g)
+						x.rows = x.rows + 1
+						if row.state == (d.simState or "open") then x.right = x.right + 1 end
+					end
+				end
+			end
+		end
+		if have > 0 and not l.first then l.first = now - l.at end
+		if open > 0 and have == open and not l.all then l.all = now - l.at end
+		if l.counted and g ~= "burst" then
+			local x = lookStats(g)
+			x.secs = x.secs + 1
+			if have == open then x.full = x.full + 1 end
+		end
+	end
+	local function watchEvents(now, ended)
+		for _, e in ipairs(events) do
+			for name, t in pairs(e.who) do
+				local out = group(e.kind == "open" and SP.open or SP.close, t.g)
+				local there = rows(t.c, e.d) ~= nil
+				if there == (e.kind == "open") then
+					out[#out + 1] = now - e.at
+					e.who[name] = nil
+				elseif not t.c.swarmWindow or ended or now - e.at >= 200 then
+					if now - e.at >= 175 then out[#out + 1] = 999 end -- (a shorter watch cannot tell)
+					e.who[name] = nil
+				end
+			end
+		end
+	end
+	local function measured(fn)
+		for _, c in ipairs(olds) do fn(c, c.rlVersion) end
+		if rider then fn(rider, "new") end
+		for _, c in ipairs(lookers) do fn(c, c.rlVersion) end
+		for _, c in ipairs(bursters) do fn(c, "burst") end
+	end
+	local function speedSecond(sec)
+		while probeN < #probes and probes[probeN + 1].at <= sec do
+			probeN = probeN + 1
+			local pr = probes[probeN]
+			local c = addOld(pr.ver)
+			pr.list[#pr.list + 1] = c
+			if pr.list == bursters then burstNames[c.player.name] = true end
+		end
+		local ev = nil
+		if late and sec == p.openAt then
+			late.W.SetDriving(true)
+			ev = { kind = "open", d = late }
+		elseif p.closeAt and sec == p.closeAt and drivers[2] then
+			drivers[2].W.SetDriving(false)
+			ev = { kind = "close", d = drivers[2] }
+		end
+		-- the measured lookers: their cycle, and all of them looking when a driver opens or closes
+		local on, cycle = p.lookerCycle[1], p.lookerCycle[2]
+		for i, c in ipairs(lookers) do
+			local want = (sec + floor((i - 1) * cycle / #lookers)) % cycle < on
+			for _, at in ipairs({ p.openAt, p.closeAt }) do
+				if sec >= at - 60 and sec <= at + 200 then want = true end
+			end
+			if (c.swarmWindow == true) ~= want then Swarm.setWindow(c, want) end
+		end
+		for i, c in ipairs(bursters) do
+			local at = p.burstAt + (i - 1) % 10
+			if sec == at then Swarm.setWindow(c, true) elseif sec == at + 180 then Swarm.setWindow(c, false) end
+		end
+		if p.rideEvery and p.rideEvery > 0 then
+			for _, d in ipairs(drivers) do
+				local r, changed = d.simRide, false
+				if not r then
+					if d.W.Char().drive == true and rnd2() < 1 / p.rideEvery then
+						d.simRide = { at = w.time, len = p.rideLen[1] + floor(rnd2() * (p.rideLen[2] - p.rideLen[1] + 1)) }
+						d.simQueue, changed = 1, true
+					end
+				elseif not r.busy and w.time - r.at >= 5 then
+					r.busy, d.simState, d.simQueue, changed = true, "busy", 0, true
+				elseif r.busy and w.time - r.at >= r.len then
+					d.simRide, d.simState, changed = nil, "open", true
+				end
+				if changed and counted() then SP.changes = SP.changes + 1 end
+			end
+		end
+		if ev then
+			ev.at, ev.who = w.time, {}
+			measured(function(c, g)
+				-- (a closed driver can only leave a list she is on)
+				if c.swarmWindow and g ~= "burst" and (ev.kind == "open" or rows(c, ev.d)) then
+					ev.who[c.player.name] = { c = c, g = g }
+					if windowUntil[c] then windowUntil[c] = math.max(windowUntil[c], w.time + 200) end
+				end
+			end)
+			events[#events + 1] = ev
+		end
+		measured(function(c, g) watchLook(c, g, w.time) end)
+		watchEvents(w.time)
+		if counted() then
+			for i = 2, #drivers do
+				if drivers[i].W.Char().drive == true then SP.driverSecs = SP.driverSecs + 1 end
+			end
+		end
+	end
+
 	local freshWatch, firstRow, listed = {}, {}, { sum = 0, n = 0, ours = 0 }
+	-- every 5 counted seconds, each other client's own list: does it show the driver under test, how many of the open drivers,
+	-- and did the driver under test drop off it since the last look (by the client's version)
+	local shows, lists = {}, {}
+	local function look()
+		for _, c in ipairs(olds) do
+			local ver = c.rlVersion or "?"
+			local b = lists[ver]
+			if not b then
+				b = { n = 0, ours = 0, sum = 0, lapses = 0 }
+				lists[ver] = b
+			end
+			local n = 0
+			for _, d in ipairs(drivers) do
+				if c.W.drivers[c.W.Key(d.player.name)] then n = n + 1 end
+			end
+			local on = c.W.drivers[c.W.Key(RL.DRIVER)] ~= nil
+			b.n, b.sum = b.n + 1, b.sum + n
+			if on then b.ours = b.ours + 1 end
+			if shows[c] and not on then b.lapses = b.lapses + 1 end
+			shows[c] = on or nil
+		end
+	end
 	local leftN = 0
 	local snapped = false
 	for sec = 1, p.minutes * 60 do
@@ -466,6 +754,7 @@ function RL.run(o)
 			snapshot()
 			if p.onCounted then p.onCounted(ctx) end
 		end
+		if sec % 5 == 0 and counted() then look() end
 		if sec % 5 == 0 then
 			for _, c in ipairs(olds) do
 				local u = windowUntil[c]
@@ -486,6 +775,9 @@ function RL.run(o)
 			olds[i] = olds[#olds]
 			olds[#olds] = nil
 			windowUntil[out] = nil
+			local l = looking[out.player.name]
+			if l then endLook(out.player.name, l, w.time) end
+			for _, e in ipairs(events) do e.who[out.player.name] = nil end
 			Swarm.retire(A, out)
 			w:closeClient(out, true)
 			out.player.client = nil
@@ -521,6 +813,7 @@ function RL.run(o)
 				if c.W.drivers[c.W.Key(RL.DRIVER)] then listed.ours = listed.ours + 1 end
 			end
 		end
+		if p.speed then speedSecond(sec) end
 		if p.progress and sec % 300 == 0 then p.progress(sec / 60, p.minutes) end
 	end
 	local endAt = w.time
@@ -597,7 +890,16 @@ function RL.run(o)
 	local none = 0
 	for _, v in ipairs(firstRow) do if v >= 999 then none = none + 1 end end
 	M.fresh = { n = fr.n, median = fr.median, p90 = fr.p90, none = none }
-	M.listed = { drivers = listed.n > 0 and listed.sum / listed.n or 0, ours = listed.n > 0 and listed.ours / listed.n or 0 }
+	M.listed = { drivers = listed.n > 0 and listed.sum / listed.n or 0, ours = listed.n > 0 and listed.ours / listed.n or 0, by = {} }
+	local all = { n = 0, ours = 0, sum = 0, lapses = 0 }
+	for ver, b in pairs(lists) do
+		-- (a look is 5 s of one client: lapses an hour of one client)
+		M.listed.by[ver] = { ours = b.ours / b.n, drivers = b.sum / b.n, lapses = b.lapses / (b.n * 5 / 3600), looks = b.n }
+		for k, v in pairs(b) do all[k] = all[k] + v end
+	end
+	if all.n > 0 then
+		M.listed.oursNow, M.listed.driversNow, M.listed.lapses = all.ours / all.n, all.sum / all.n, all.lapses / (all.n * 5 / 3600)
+	end
 	-- every client's bounces a minute (the old clients too)
 	local bn, cm = 0, 0
 	for _, r in ipairs(A.recs) do
@@ -606,6 +908,20 @@ function RL.run(o)
 		end
 	end
 	M.bouncePerClientMinute = bn / math.max(1, (p.clients + #drivers + #own - 1) * mins)
+	if p.speed then
+		for name, l in pairs(looking) do endLook(name, l, endAt) end
+		watchEvents(endAt, true)
+		for _, q in pairs(pend) do
+			local t = q.burst and SP.burst or SP.answer
+			if endAt - q.at > 30 then t.unanswered = t.unanswered + 1 end
+		end
+		for _, a in pairs(askedBy) do
+			local t = a.burst and SP.burst or SP.answer
+			if endAt - a.first > 30 and a.answered == 0 then t.never = t.never + 1 end
+		end
+		SP.dropped, SP.minutes = M.driver.dropped * mins, mins
+		M.speed = SP
+	end
 	local nOld, n263 = 0, 0
 	for ver, n in pairs(versions) do
 		nOld = nOld + n
@@ -650,6 +966,16 @@ local GET = {
 	answerP90 = function(M) return M.answer.p90 end,
 	late = function(M) return M.answer.late end,
 	firstRow = function(M) return M.fresh.median end,
+	answerP99 = function(M) return M.answer.p99 end,
+	sentK = function(M) return M.driver.sentBy.K or 0 end,
+	dropK = function(M) return M.driver.droppedBy and M.driver.droppedBy.K or 0 end,
+	listedOurs = function(M) return M.listed.oursNow or 0 end,
+	listedAll = function(M) return M.listed.driversNow or 0 end,
+	lapseFirst = function(M)
+		local b = M.listed.by[M.firstVersion]
+		return b and b.lapses or 0
+	end,
+	bounceAll = function(M) return M.bouncePerClientMinute end,
 }
 
 -- The mean of the same figure over several runs (seeds): RealLoad.average({ M1, M2, ... }) gives a table RealLoad.compare reads.
@@ -676,6 +1002,200 @@ function RL.compare(M)
 		rows[#rows + 1] = { id = r.id, what = r.what, lo = r.lo, hi = r.hi, sim = sim, ok = ok, note = r.note, share = r.share }
 	end
 	return rows
+end
+
+---------------------------------------------------------------------------
+-- The speed measurements: how fast a rider sees the drivers, with and without the channel
+---------------------------------------------------------------------------
+RL.SPEED_SETS = { "T", "R", "U", "F", "F6", "M" }
+RL.SPEED_REALM_WORDS = {
+	T = "the in-game check of 12 December: 4 accounts and 6 older clients, a founder the only driver, just after a ride with her",
+	R = "release evening: only our characters updated; the other drivers on 2.6.3, 2.6.3, 2.5.3",
+	U = "two in three updated; drivers: ours and two updated, one on 2.5.3",
+	F = "everyone updated, 4 drivers",
+	F6 = "everyone updated, 6 drivers",
+	M = "everyone updated except the drivers, all 4 on 2.6.4",
+}
+RL.SPEED_VERSIONS = { "2.6.4", "2.6.3", "2.6.1", "2.5.3" }
+
+-- The options of RL.run for one realm. channel: true = everybody hears the channel (the reference), false = nobody does.
+-- The measured lookers are a few extra riders of each version the realm can have (2.6.4 riders only in R and M).
+function RL.speedRealm(realm, channel)
+	local o = { speed = true, rideEvery = 126, openAt = 12 * 60, closeAt = 18 * 60, burst = 20, burstAt = 25 * 60,
+		noChannel = channel and 0 or 1, ownChannel = channel and true or false, driversNoChannel = channel and 0 or 1 }
+	local mix = { { "2.6.3", 0.67 }, { "2.6.1", 0.17 }, { "2.5.3", 0.16 } }
+	if realm == "R" then
+		o.mix, o.drivers, o.lateDriver = mix, { "2.6.3", "2.6.3", "2.5.3" }, "2.6.3"
+		o.lookers = { { "new", 10 }, { "2.6.4", 4 }, { "2.6.3", 4 }, { "2.6.1", 3 }, { "2.5.3", 3 } }
+	elseif realm == "U" then
+		o.mix = { { "new", 0.67 }, { "2.6.1", 0.17 }, { "2.5.3", 0.16 } }
+		o.drivers, o.lateDriver = { "new", "new", "2.5.3" }, "new"
+		o.lookers = { { "new", 10 }, { "2.6.1", 3 }, { "2.5.3", 3 } }
+	elseif realm == "F" or realm == "F6" then
+		o.mix, o.drivers, o.lateDriver = { { "new", 1 } }, { "new", "new", "new" }, "new"
+		o.lookers = { { "new", 10 } }
+		if realm == "F6" then o.newDrivers = 2 end
+	elseif realm == "M" then
+		o.mix, o.drivers, o.lateDriver, o.driverVer = { { "new", 1 } }, { "2.6.4", "2.6.4", "2.6.4" }, "2.6.4", "2.6.4"
+		o.lookers = { { "new", 10 }, { "2.6.4", 4 } }
+	else
+		error("real load: no realm " .. tostring(realm), 2)
+	end
+	return o
+end
+
+-- THE STEPS SCENE (realm T): the in-game check of 12 December 2026 that the busy evening does not show. Few players, a
+-- founder the only open driver, four accounts, nobody on the channel, a few clients of older releases. A founder rider
+-- books her, is served, she reports it done, the rider closes the ride's card and opens Wuber again to look for the next
+-- ride. In game the driver then answered that rider nothing for 10 minutes and the rider listed nobody.
+-- o: seed, testDir, oldDirs (a version with no folder plays with the code under test), channel (true: all hear it)
+-- Returns { speed = { steps = { again = { s }, blind = { s }, booked = n } }, errors, violations, firstErrors }:
+--   again  seconds from that look to an answer of hers reaching the rider (999: none in 13 minutes)
+--   blind  seconds of those 13 minutes in which the rider, window open, had no driver on the list
+--   booked 1 when the ride went through the real request and accept
+function RL.stepsScene(o)
+	local w = H.NewWorld({ realm = H.FOUNDER_REALM, seed = o.seed or 1 })
+	Swarm.fastClock(w)
+	local dirs = o.testDir and { Wuber = o.testDir } or nil
+	local function add(name, extra)
+		local c = Swarm.addClient(w, name, extra)
+		if not o.channel then w:splitChannel(c, "alone " .. name) end
+		return c
+	end
+	local d = add(RL.DRIVER, { light = true, driver = true, addonDirs = dirs })
+	local r = add("Wuber Rocks", { light = true, addonDirs = dirs })
+	add("Farra Way", { light = true, addonDirs = dirs })
+	add("Hayley Cab", { light = true, addonDirs = dirs })
+	for i, ver in ipairs({ "2.6.3", "2.6.3", "2.6.3", "2.6.3", "2.6.1", "2.5.3" }) do
+		local old = o.oldDirs and o.oldDirs[ver]
+		add(FIRST[i] .. " " .. SUR[i], { light = true, addonDirs = old and { Wuber = old } or dirs })
+	end
+	local answered
+	local realSend = w.sendAddon
+	function w.sendAddon(self, client, prefix, text, chatType, target)
+		local res = realSend(self, client, prefix, text, chatType, target)
+		if answered == false and client == d and prefix == "WUBER" and chatType == "WHISPER" and (res == 0 or res == nil)
+			and tostring(target):match("^([^%-]+)") == "Wuber Rocks" and text:find("^[DMZI]~") then
+			answered = self.time
+		end
+		return res
+	end
+	w:advance(15)
+	d.W.SetDriving(true)
+	w:advance(300)
+	local key = r.W.Key(RL.DRIVER)
+	Swarm.setWindow(r, true)
+	w:advance(45)
+	r.W.RequestRide(key)
+	w:advance(5)
+	local booked, inc = 0, d.W.incoming and d.W.incoming[1]
+	if inc then
+		d.W.AcceptRequest(inc.id, 5)
+		w:advance(30)
+		if inc.state == "accepted" then booked = 1 end
+		d.W.SendStage(inc.id, "done", "Wuber Rocks")
+	end
+	w:advance(2)
+	r.W.ClearRide()
+	Swarm.setWindow(r, false)
+	w:advance(5)
+	Swarm.setWindow(r, true)
+	local look, blind = w.time, 0
+	answered = false
+	for _ = 1, 780 do
+		w:advance(1)
+		if not next(r.W.drivers) then blind = blind + 1 end
+	end
+	local errors = {}
+	for i = 1, math.min(3, #w.errors) do errors[i] = tostring(w.errors[i]):match("^[^\n]*") end
+	return { speed = { steps = { again = { answered and answered - look or 999 }, blind = { blind }, booked = booked } },
+		errors = #w.errors, violations = #w.violations, firstErrors = errors }
+end
+
+-- Adds the samples of one run into pool (lists joined, counts added). Returns pool.
+function RL.speedMerge(pool, s)
+	for k, v in pairs(s) do
+		if type(v) == "table" then
+			pool[k] = pool[k] or {}
+			RL.speedMerge(pool[k], v)
+		elseif type(k) == "number" then
+			pool[#pool + 1] = v
+		else
+			pool[k] = (pool[k] or 0) + v
+		end
+	end
+	return pool
+end
+
+local function at(list, q)
+	if not list or #list == 0 then return nil end
+	local v = {}
+	for i = 1, #list do v[i] = list[i] end
+	table.sort(v)
+	return v[math.max(1, math.min(#v, math.ceil(#v * q)))]
+end
+local function above(list, x)
+	if not list or #list == 0 then return nil end
+	local n = 0
+	for _, v in ipairs(list) do if v > x then n = n + 1 end end
+	return n / #list
+end
+local function per(a, b) if b and b > 0 then return a / b end end
+
+-- One row a figure. kind: "s" seconds (999 = never), "p" a share, "n" a count or rate. higher: more is better.
+-- bar: the number 2.6.5 must meet (nil: no number; the row may only not get worse)
+local function row(id, what, kind, bar, get, higher) return { id = id, what = what, kind = kind, bar = bar, get = get, higher = higher } end
+local function L(g) return function(P) return P.looks and P.looks[g] or {} end end
+local new = L("new")
+local ROWS = {
+	row("S1m", "S1 first driver listed, median", "s", 5, function(P) return at(new(P).first, 0.5) end),
+	row("S1p", "S1 first driver listed, 9 in 10 within", "s", 10, function(P) return at(new(P).first, 0.9) end),
+	row("S1x", "S1 first driver listed, slowest", "s", 30, function(P) return at(new(P).first, 1) end),
+	row("S2m", "S2 all open drivers listed, median", "s", 15, function(P) return at(new(P).all, 0.5) end),
+	row("S2p", "S2 all open drivers listed, 9 in 10 within", "s", 30, function(P) return at(new(P).all, 0.9) end),
+	row("S2n", "S2 looks never complete in 3 minutes", "p", 0.02, function(P) return above(new(P).all, 998) end),
+	row("S2f", "S2 looking time with a full list", "p", 0.95, function(P) return per(new(P).full or 0, new(P).secs) end, true),
+	row("S3o", "S3 new driver listed, 9 in 10 within", "s", 90, function(P) return at(P.open and P.open.new, 0.9) end),
+	row("S3x", "S3 new driver listed, slowest", "s", 180, function(P) return at(P.open and P.open.new, 1) end),
+	row("S3c", "S3 closed driver gone, 9 in 10 within", "s", 150, function(P) return at(P.close and P.close.new, 0.9) end),
+	row("S4p", "S4 drivers answer, 9 in 10 within", "s", 10, function(P) return at(P.answer.secs, 0.9) end),
+	row("S4l", "S4 answers later than 10 s", "p", nil, function(P) return above(P.answer.secs, 10) end),
+	row("S4u", "S4 questions unanswered after 30 s", "n", 0, function(P) return P.answer.unanswered end),
+	row("S4a", "S4 askers never answered", "n", 0, function(P) return P.answer.never end),
+	row("S4bp", "S4 20 riders open together: 9 in 10 answered within", "s", 10, function(P) return at(P.burst.secs, 0.9) end),
+	row("S4bu", "S4 20 riders open together: unanswered after 30 s", "n", 0, function(P) return P.burst.unanswered end),
+	row("S5", "S5 open/busy shown right while looking", "p", 0.75, function(P) return per(new(P).right or 0, new(P).rows) end, true),
+	row("S6d", "S6 whispers an ordinary driver sends a minute", "n", 30, function(P) return per(P.driverSent * 60, P.driverSecs) end),
+	row("S6x", "S6 messages dropped a minute at the measured driver", "n", 1, function(P) return per(P.dropped, P.minutes) end),
+	row("S6q", "S6 questions in a look's first 10 s, 9 in 10 at most", "n", 3, function(P) return at(new(P).q10, 0.9) end),
+	row("S6m", "S6 questions a minute after that", "n", 2, function(P) return per((new(P).qLater or 0) * 60, new(P).laterSecs) end),
+}
+for _, v in ipairs(RL.SPEED_VERSIONS) do
+	local g = L(v)
+	local held = v == "2.6.4" or v == "2.6.3" -- 2.6.1 and 2.5.3 keep a driver 150 s by their own rule: no number
+	ROWS[#ROWS + 1] = row("O1f " .. v, "O1 " .. v .. ": first driver, 9 in 10 within", "s", held and 15 or nil, function(P) return at(g(P).first, 0.9) end)
+	ROWS[#ROWS + 1] = row("O1a " .. v, "O1 " .. v .. ": all drivers, 9 in 10 within", "s", held and 120 or nil, function(P) return at(g(P).all, 0.9) end)
+	ROWS[#ROWS + 1] = row("O2 " .. v, "O2 " .. v .. ": new driver listed, 9 in 10 within", "s", held and 240 or nil, function(P) return at(P.open and P.open[v], 0.9) end)
+end
+RL.SPEED_ROWS = ROWS
+-- the rows of the steps scene (RL.stepsScene), the worst of the seeds
+RL.STEPS_ROWS = {
+	row("T1", "T time with no driver listed, the 13 minutes after a ride", "s", 10, function(P) return at(P.steps.blind, 1) end),
+	row("T2", "T the driver who just served answers that rider again", "s", 30, function(P) return at(P.steps.again, 1) end),
+}
+
+-- nil: no figure or no number to meet
+function RL.speedMeets(r, v)
+	if v == nil or r.bar == nil then return nil end
+	if r.higher then return v >= r.bar end
+	return v <= r.bar
+end
+
+function RL.speedText(r, v)
+	if v == nil then return "-" end
+	if r.kind == "p" then return string.format("%.0f%%", v * 100) end
+	if r.kind == "s" then return v >= 999 and "never" or (string.format("%.0f", v) .. " s") end
+	return v == floor(v) and string.format("%d", v) or string.format("%.1f", v)
 end
 
 -- a figure as text; share: a share of 1, written as a percentage

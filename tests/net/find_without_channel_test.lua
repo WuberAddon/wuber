@@ -27,7 +27,7 @@ local function makeD(dest)
 	return "D~1~" .. (dest or "Ratchet") .. "~1413~500~500~5000~~open~1~0~~2.6.2"
 end
 
-test("find-without-channel (a): silent channel runs a whisper round and rejoins within 90 s; working channel does not; rejoin at most once per 5 min", function()
+test("find-without-channel (a): a silent channel runs no extra whisper round (2.6.5) and never leaves the channel; working channel runs none", function()
 	-- Silent channel: rider with 3 seen drivers, isolated channel copy
 	local w = ringsOff(T.newWorld({ realm = T.H.FOUNDER_REALM }))
 	for _, name in ipairs({ ANITA, BOB, ANA }) do
@@ -48,17 +48,16 @@ test("find-without-channel (a): silent channel runs a whisper round and rejoins 
 	eq(qAfterLogin, 1, "initial login round asked Anita once")
 	eq(r.leftChannels, nil, "not rejoined yet right after login")
 
-	-- Advance to 90s after ping: silent channel triggers one extra whisper round and one rejoin
+	-- Advance to 90s after ping: no extra whisper round 75 s after the silent ping any more (2.6.5: a rider with the window
+	-- open asks open drivers in turn; with it closed the closed-window rounds go on as before), and no leave-and-join
 	w:advance(90)
-	eq(#whisperedQs(w, TESTCHAR, ANITA), 2, "silent channel ran an extra whisper round to seen driver within 90 s")
-	eq(#whisperedQs(w, TESTCHAR, BOB), 2, "silent channel asked Bob too")
-	eq(#whisperedQs(w, TESTCHAR, ANA), 2, "silent channel asked Ana too")
-	eq(r.leftChannels, 1, "silent channel triggered channel rejoin within 90 s")
-	ok(r.W.net.rejoined, "W.net.rejoined is set")
+	eq(#whisperedQs(w, TESTCHAR, ANITA), 1, "silent channel: no extra whisper round to a seen driver")
+	eq(#whisperedQs(w, TESTCHAR, BOB), 1, "nor to Bob")
+	eq(#whisperedQs(w, TESTCHAR, ANA), 1, "nor to Ana")
+	eq(r.leftChannels, nil, "silent channel: not left")
 
-	-- Advance 6 more minutes: rejoin is never attempted more than once per 5 min (or session)
 	w:advance(360)
-	eq(r.leftChannels, 1, "rejoin is not attempted again within 5+ minutes")
+	eq(r.leftChannels, nil, "not left later either")
 	T.clean(w)
 
 	-- Working channel: another player heard on the channel -> no extra round, no rejoin
@@ -227,7 +226,7 @@ test("find-without-channel (f): unhiding a whisper-only driver between 150 s and
 	T.clean(w)
 end)
 
-test("find-without-channel (g): after silent-channel rejoin, closed window does not run a second forced whisper round 75 s later", function()
+test("find-without-channel (g): a closed window runs no forced whisper round after a silent channel (2.6.5)", function()
 	local w = ringsOff(T.newWorld({ realm = T.H.FOUNDER_REALM }))
 	local c = T.rider(w, ANITA)
 	w:splitChannel(c, "other")
@@ -240,9 +239,9 @@ test("find-without-channel (g): after silent-channel rejoin, closed window does 
 	T.settle(w)
 	eq(#whisperedQs(w, TESTCHAR, ANITA), 1, "initial login round asked Anita once")
 	w:advance(90)
-	eq(#whisperedQs(w, TESTCHAR, ANITA), 2, "silent-channel round asked Anita a second time and rejoined")
-	eq(r.leftChannels, 1, "rejoined once")
+	eq(#whisperedQs(w, TESTCHAR, ANITA), 1, "no forced round after the silent ping")
+	eq(r.leftChannels, nil, "the channel was not left")
 	w:advance(90)
-	eq(#whisperedQs(w, TESTCHAR, ANITA), 2, "no second forced full round 75 s after rejoin")
+	eq(#whisperedQs(w, TESTCHAR, ANITA), 1, "nor later")
 	T.clean(w)
 end)

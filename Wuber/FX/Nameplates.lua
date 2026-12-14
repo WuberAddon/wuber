@@ -1,12 +1,15 @@
 -- Module: FX.Nameplates
 -- Purpose: crowns and badges over heads, and the mouse-over tooltip line (was Nameplates.lua).
--- API: W.Plates
+-- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal;
+--   P.BeamOn, P.BeamOff, P.Beam: the rider beamed up)
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
 -- Uses: Theme.Widgets
 --   (T.PioneerLook, T.PioneerBadge, T.PIONEER are read at run time)
 -- Later: (none)
 -- Events: listens On NAME_PLATE_UNIT_ADDED, On NAME_PLATE_UNIT_REMOVED, On PLAYER_ENTERING_WORLD, Listen
---   SETTINGS, Listen DRIVERS, login; fires (none)
+--   SETTINGS, Listen DRIVERS, Listen RITUAL, Listen RIDE, Listen DRIVE_RITUAL, On PLAYER_REGEN_DISABLED, On
+--   PLAYER_REGEN_ENABLED, login;
+--   fires (none)
 -- Standalone: no
 -- Test: tests/fx/nameplates_test.lua
 -- From: Nameplates.lua 1-481 (Wuber 2.2.1)
@@ -637,8 +640,299 @@ P.HookTooltip = hookTooltip
 -- Events
 ---------------------------------------------------------------------------
 
-W.On("NAME_PLATE_UNIT_ADDED", function(unit) P.OnPlateAdded(unit) end)
-W.On("NAME_PLATE_UNIT_REMOVED", function(unit) P.OnPlateRemoved(unit) end)
+---------------------------------------------------------------------------
+-- (2.6.5) The warlock's portal: while a Wuber driver casts the summon for MY ride (Net.Portal's RITUAL, phase "c",
+-- its casterKey: the driver or one of their crew, any doubt nil), a portal sprite turns on that warlock's nameplate,
+-- behind the name (a genuine founder's or VIG's gold summon in gold). Only on a
+-- nameplate the game shows; never in combat (hidden at once, nothing re-parented or moved then); not under Reduce
+-- motion or with effects off. It opens over 0.39 s from 67% size, turns while the cast lasts and closes the same way
+-- when the cast ends, the ride ends or the plate goes. The same rules as the over-head marks: one anchor, an explicit
+-- size, never the plate's size or position, parented under pcall. No text in it, so its size may move.
+---------------------------------------------------------------------------
+
+local function clock() return W.Num(GetTime()) or 0 end
+
+local CAST_SIZE = 72         -- px: the portal on the plate
+local CAST_OPEN = 7 / 18     -- s: opening and closing (seven frames at the art's 18 fps)
+local CAST_MAX = 30          -- s: a cast never heard to end closes by itself
+local cast = { key = nil, unit = nil, holder = nil, at = 0, gold = false }
+
+local function castWanted()
+	local fx = W.FX
+	if not (fx and type(fx.Mode) == "function") or fx.Mode() == "off" then return false end -- Reduce motion reads "off" too
+	return not W.InCombat()
+end
+
+local function castHolder()
+	if cast.holder then return cast.holder end
+	local fx = W.FX
+	if not (fx and type(fx.Variant) == "function") then return nil end
+	local h = CreateFrame("Frame", nil, UIParent)
+	call(h, "SetFrameStrata", "BACKGROUND") -- behind the plate's name
+	call(h, "EnableMouse", false)
+	h:SetSize(CAST_SIZE, CAST_SIZE)
+	h:Hide()
+	cast.holder = h
+	return h
+end
+
+local function castRelease()
+	local h = cast.holder
+	cast.unit, cast.closing, cast.opened = nil, nil, nil
+	if not h then return end
+	h:SetScript("OnUpdate", nil)
+	h:Hide()
+	h:ClearAllPoints()
+	pcall(h.SetParent, h, UIParent)
+end
+
+local function castAnimate(h)
+	local t = clock()
+	local k
+	if cast.closing then
+		k = 1 - (t - cast.closing) / CAST_OPEN
+		if k <= 0 then castRelease() return end
+	else
+		k = math.min(1, (t - (cast.opened or t)) / CAST_OPEN)
+	end
+	k = math.max(0, math.min(1, k))
+	local ease = 1 - (1 - k) ^ 3
+	local s = math.floor(CAST_SIZE * (0.67 + 0.33 * ease) + 0.5)
+	if h.book then h.book:SetSize(s, s) end
+	h:SetAlpha(ease)
+end
+
+-- the plate of the caster, or nil (a visible nameplate unit whose name is the caster's)
+local function castUnit()
+	if not cast.key then return nil end
+	if cast.unit and playerKey(cast.unit) == cast.key and getPlate(cast.unit) then return cast.unit end
+	for i = 1, 40 do
+		local unit = "nameplate" .. i
+		if playerKey(unit) == cast.key then return unit end
+	end
+	return nil
+end
+
+-- puts the portal on the caster's plate now (or takes it off): every change goes through here
+function P.CastPortalUpdate()
+	if not cast.key or not castWanted() then
+		if cast.holder and cast.holder:IsShown() then
+			if W.InCombat() then cast.holder:Hide() cast.unit = nil else castRelease() end -- in combat: only hidden
+		end
+		return false
+	end
+	if clock() - cast.at > CAST_MAX then P.CastPortalOff() return false end
+	local unit = castUnit()
+	local plate = unit and getPlate(unit)
+	if not plate then
+		if cast.holder and cast.holder:IsShown() then castRelease() end
+		return false
+	end
+	local h = castHolder()
+	if not h then return false end
+	if cast.unit ~= unit or not h:IsShown() then
+		h:ClearAllPoints()
+		if not pcall(h.SetParent, h, plate) then pcall(h.SetParent, h, UIParent) end
+		call(h, "SetFrameStrata", "BACKGROUND")
+		h:SetSize(CAST_SIZE, CAST_SIZE)
+		h:SetPoint("CENTER", plate, "CENTER", 0, 0)
+		if not h.book then
+			local fx = W.FX
+			local name = fx.ResolveBook("plate", fx.Variant("plate"))
+			h.book = fx.Flipbook(h, name, CAST_SIZE)
+			if not h.book then return false end
+			h.book:ClearAllPoints()
+			h.book:SetPoint("CENTER", h, "CENTER", 0, 0)
+		end
+		if cast.gold then h.book.tintOverride = { 0.976, 0.773, 0.243 } else h.book.tintOverride = nil end
+		h.book.texSet = false
+		cast.unit, cast.opened, cast.closing = unit, cast.opened or clock(), nil
+		h:SetScript("OnUpdate", castAnimate)
+		h:SetAlpha(0)
+		h:Show()
+		if h.book.Refresh then pcall(h.book.Refresh, h.book) end
+	end
+	return true
+end
+
+-- my driver's warlock started casting my summon (casterKey: a key Net.Portal trusts; gold: W.GoldSummon said so)
+function P.CastPortalOn(casterKey, gold)
+	casterKey = W.Str(casterKey)
+	if not casterKey then return P.CastPortalOff() end
+	if cast.key ~= casterKey then
+		castRelease()
+		if cast.holder and cast.holder.book then
+			cast.holder.book:Hide()
+			cast.holder.book = nil -- a new cast draws its book again
+		end
+	end
+	cast.key, cast.at, cast.gold = casterKey, clock(), gold == true
+	return P.CastPortalUpdate()
+end
+
+-- the cast ended (any other phase, the ride over): it closes the way it opened
+function P.CastPortalOff()
+	cast.key = nil
+	local h = cast.holder
+	if not (h and h:IsShown()) then castRelease() return false end
+	if W.InCombat() then h:Hide() cast.unit = nil return false end
+	if not cast.closing then cast.closing = clock() end
+	return false
+end
+
+-- (the tests) the holder while it shows, its caster's key and unit
+function P.CastPortal()
+	local h = cast.holder
+	return (h and h:IsShown()) and h or nil, cast.key, cast.unit
+end
+
+local function onRitual(rit, r)
+	if type(rit) ~= "table" or type(r) ~= "table" or r ~= W.ride then return end
+	if rit.phase == "c" and rit.casterKey then
+		local gold = false
+		local f = W.GoldSummon or W.FounderSummon
+		if type(f) == "function" then
+			local okG, res = pcall(f, r)
+			gold = okG and res == true
+		end
+		P.CastPortalOn(rit.casterKey, gold)
+	else
+		P.CastPortalOff()
+	end
+end
+W.Listen("RITUAL", function(rit, r) W.Safe("cast portal", onRitual, rit, r) end)
+
+---------------------------------------------------------------------------
+-- (2.6.5, moment 12) The rider beamed up, seen by others: when this window's crew sends a rider's summon (Drive.Queue's
+-- DRIVE_RITUAL phase "s", in every crew window) and that rider's nameplate shows here, the beam (FX BOOKS.beam, the
+-- same art as the rider's own screen) plays once over it: the column stands on the plate and rises above the name.
+-- Only the driver's crew knows a summon went out (no new message is sent for a look). Only on a nameplate the game
+-- shows; never in combat (hidden at once, released after it); not under Reduce motion or with effects off; it ends
+-- by itself after its 1.8 s, or when the plate goes. The same rules as the marks: one anchor, an explicit size,
+-- never the plate's size or position, parented under pcall. Gold when the rider is a founder or a VIG, or the
+-- summoning driver is.
+---------------------------------------------------------------------------
+
+local BEAM_W, BEAM_H = 48, 96 -- px on the plate
+local beamP = { holder = nil, unit = nil, key = nil, seen = {} }
+
+local function beamRelease()
+	local h = beamP.holder
+	beamP.unit, beamP.key, beamP.run = nil, nil, nil
+	if not h then return end
+	h:SetScript("OnUpdate", nil)
+	h:Hide()
+	h:ClearAllPoints()
+	pcall(h.SetParent, h, UIParent)
+end
+P.BeamOff = beamRelease
+
+local function beamGoldFor(riderKey, casterKey)
+	for _, k in ipairs({ riderKey, casterKey }) do
+		if k then
+			local okC, c = pcall(W.IsCreator, k)
+			if okC and c == true then return true end
+			if type(W.IsVig) == "function" then
+				local okV, v = pcall(W.IsVig, k)
+				if okV and v == true then return true end
+			end
+		end
+	end
+	return false
+end
+P.BeamGoldFor = beamGoldFor
+
+-- plays the beam on this rider's plate now (riderKey: a key; gold: nil = decide). true when it shows.
+function P.BeamOn(riderKey, casterKey, gold)
+	riderKey = W.Str(riderKey)
+	local fx = W.FX
+	if not riderKey or not (fx and type(fx.BookInfo) == "function") or not castWanted() then return false end
+	local info = fx.BookInfo("beam")
+	local sheet = info and fx.SheetInfo(info.sheet)
+	if not sheet then return false end
+	local unit
+	for i = 1, 40 do
+		if playerKey("nameplate" .. i) == riderKey then unit = "nameplate" .. i break end
+	end
+	local plate = unit and getPlate(unit)
+	if not plate then return false end
+	beamRelease()
+	local h = beamP.holder
+	if not h then
+		h = CreateFrame("Frame", nil, UIParent)
+		call(h, "EnableMouse", false)
+		h.art = h:CreateTexture(nil, "ARTWORK")
+		h.art:SetAllPoints(h)
+		beamP.holder = h
+	end
+	if not pcall(h.SetParent, h, plate) then pcall(h.SetParent, h, UIParent) end
+	call(h, "SetFrameStrata", "BACKGROUND") -- behind the plate's name
+	h:SetSize(BEAM_W, BEAM_H)
+	-- the art's foot (FX.BEAM_FOOT down the frame) on the plate's bottom edge: the column rises through the name
+	h:SetPoint("BOTTOM", plate, "BOTTOM", 0, -math.floor(BEAM_H * (1 - (fx.BEAM_FOOT or 0.879)) + 0.5))
+	local okT = pcall(h.art.SetTexture, h.art, "Interface\\AddOns\\Wuber\\Media\\fx\\" .. sheet.file)
+	if okT then pcall(h.art.SetBlendMode, h.art, "ADD") end
+	if gold == nil then gold = beamGoldFor(riderKey, W.Str(casterKey) and W.Key(W.Str(casterKey)) or nil) end
+	local c = gold and { 0.976, 0.773, 0.243 } or info.tint or fx.AD_VIOLET
+	h.art:SetVertexColor(c[1], c[2], c[3], 1)
+	h.art:SetTexCoord(fx.FrameCoords(info.sheet, info.first))
+	local run = { start = clock(), gold = gold == true, dur = info.count / info.fps }
+	beamP.unit, beamP.key, beamP.run = unit, riderKey, run
+	h:SetAlpha(0)
+	h:Show()
+	h:SetScript("OnUpdate", function()
+		if beamP.run ~= run then return end
+		local t = clock() - run.start
+		if t >= run.dur then beamRelease() return end
+		local fr = math.min(info.count - 1, math.floor(t * info.fps))
+		if fr ~= run.frame then
+			run.frame = fr
+			h.art:SetTexCoord(fx.FrameCoords(info.sheet, info.first + fr))
+		end
+		h:SetAlpha(math.max(0, math.min(1, t / 0.1, (run.dur - t) / 0.2)))
+	end)
+	return true
+end
+
+-- (the tests) the holder while it shows, its rider's key and unit, the run
+function P.Beam()
+	local h = beamP.holder
+	return (h and h:IsShown()) and h or nil, beamP.key, beamP.unit, beamP.run
+end
+
+W.Listen("DRIVE_RITUAL", function(name, phase, data)
+	if phase ~= "s" or type(data) ~= "table" then return end
+	local key = W.Str(data.key) or (W.Str(name) and W.Key(W.Str(name)))
+	if not key then return end
+	local once = tostring(W.Plain(data.ride) or "?") .. ":" .. key
+	if beamP.seen[once] then return end
+	beamP.seen[once] = true
+	W.Safe("plate beam", P.BeamOn, key, data.caster)
+end)
+W.Listen("RIDE", function(r)
+	if not cast.key then return end
+	if type(r) ~= "table" or r ~= W.ride or r.state == "arrived" or r.state == "done" or (r.state ~= "portal" and r.state ~= "summoning" and r.state ~= "ingroup" and r.state ~= "invited" and r.state ~= "accepted") then
+		P.CastPortalOff()
+	end
+end)
+W.On("PLAYER_REGEN_DISABLED", function()
+	if cast.holder and cast.holder:IsShown() then cast.holder:Hide() cast.unit = nil end -- our own frame only
+	if beamP.holder and beamP.holder:IsShown() then beamP.holder:Hide() beamP.run = nil end -- (released after combat)
+end)
+W.On("PLAYER_REGEN_ENABLED", function()
+	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end
+	if beamP.holder and not beamP.run and beamP.unit then beamRelease() end
+end)
+
+W.On("NAME_PLATE_UNIT_ADDED", function(unit)
+	P.OnPlateAdded(unit)
+	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end
+end)
+W.On("NAME_PLATE_UNIT_REMOVED", function(unit)
+	P.OnPlateRemoved(unit)
+	if cast.unit == unit then castRelease() end
+	if beamP.unit == unit then beamRelease() end
+end)
 W.On("PLAYER_ENTERING_WORLD", function()
 	-- a new zone rebuilds the plates
 	P.ReleaseAll()
@@ -651,6 +945,7 @@ end)
 
 W.Listen("SETTINGS", function(key)
 	if key == nil or key == "plates" then P.Refresh() end
+	if cast.key and (key == nil or key == "fx" or key == "reduceMotion") then W.Safe("cast portal", P.CastPortalUpdate) end
 end)
 W.Listen("DRIVERS", function()
 	-- a beacon brought a badge or took one away: the sweep sorts it out (cheap)

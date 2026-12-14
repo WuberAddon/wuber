@@ -206,8 +206,9 @@ end
 -- overlays and the tests keep their places; the phone's parts hang outside it.
 ---------------------------------------------------------------------------
 
--- Signal bars: 4 = on the channel and drivers heard, 3 = on the channel and Wuber messages
--- heard, 2 = on the channel and nothing heard yet, 0 = not on the network.
+-- Signal bars: 4 = on the network and drivers heard, 3 = on the network and Wuber messages
+-- heard, 2 = on the network and nothing heard yet, 0 = not on the network (UI.Kit onNetwork: in the
+-- channel, or able to whisper whatever the channel does).
 function UI.SignalBars()
 	if not onNetwork() then return 0 end
 	if #UI.Drivers() > 0 then return 4 end
@@ -217,7 +218,7 @@ function UI.SignalBars()
 end
 
 local SIGNAL_TIP = W.LWords(function() return {
-	[0] = W.L["Not on Wuber's network yet: it joins by itself in a moment."],
+	[0] = W.L["Wuber can't send messages yet. It keeps trying by itself."],
 	[2] = W.L["On Wuber's network. No drivers heard yet."],
 	[3] = W.L["On Wuber's network and hearing it. No drivers online right now."],
 	[4] = W.L["On Wuber's network with drivers online. Full bars."],

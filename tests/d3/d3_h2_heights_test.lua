@@ -57,7 +57,9 @@ test("d3 h2: done: the headline starts clear of the pulse ring round the badge, 
 	local s = r.W.UI.state.screens.done
 	local Th = r.W.Theme
 	local b, t = H.rect(s.badge), H.rect(s.title)
-	ok(t.l - (b.l + b.w) >= (70 - 32) / 2 + 4, "the words start " .. (t.l - (b.l + b.w)) .. " from the badge: the ring reaches 19 past it")
+	-- (2.6.5) in the window's own units (the ring is measured in them): this short screen draws the phone at about 0.91
+	local gap = (t.l - (b.l + b.w)) / H.effScale(s.title)
+	ok(gap >= (70 - 32) / 2 + 4, "the words start " .. gap .. " from the badge: the ring reaches 19 past it")
 	local need = 2 * Th.DrawnSize("heading") + Th.Spacing("heading")
 	ok(s.title:GetNumLines() < 2 or s.top:GetHeight() >= need, "two lines fit the row: " .. s.top:GetHeight() .. " vs " .. need)
 	T.clean(w)

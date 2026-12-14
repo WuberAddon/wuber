@@ -2,18 +2,21 @@
 -- Purpose: The one outgoing queue: token bucket, priorities, transmit, W.SendChannel / W.SendTo
 --   / W.FlushQueue; groups, invites and summons (W.Invite, W.AcceptInvite,
 --   W.AcceptSummon...).
--- API: W.FlushQueue, W.QueueLength, W.SendChannel, CX.send, W.SendTo, W.InGroupWith, W.Invite,
+-- API: W.FlushQueue, W.QueueLength, W.SendChannel, W.SendChannelOn (Net.Channels' tests: a D on one named channel), CX.send, W.SendTo, W.InGroupWith, W.Invite,
 --   W.LeaveGroup, W.AcceptInvite, W.AcceptSummon, W.IsWarlock,
 --   NETK.{CANT_SEND_PROBE,MAX_LOW,FLY_QUEUED,SAME_QUIET}, W.SendRoute / Mod.sendRoute (the guild and group route's Q or K),
 --   Mod.dropped(kind) (one message given up, counted in W.net.dropped and by kind in W.net.droppedBy), Mod.answersWaiting()
 --   (Net.Beacons: the waiting whispers that are not a K), Mod.flyRoom() and
---   Mod.queuedFor(kind, key) (Net.Flights: is there room for a flight price, is one still waiting for this player)
+--   Mod.queuedFor(kind, key) (Net.Flights: is there room for a flight price, is one still waiting for this player),
+--   Mod.namesLeft(key, text) (set by Net.Discovery: called when a whispered K has left for that player)
 -- Internals: COALESCE, ROUTE, transmitRoute, enqueue, hideInvitePopup, money, whisperKind, ASK / ask (the "can this player be whispered?"
 --   check before a hidden whisper; Mod.ASK holds its numbers, Mod.ask its state; counters W.net.notSent, W.net.askSilent),
 --   evict, order, SAME / lastOut (the same words to the same player are not sent twice in a row: W.net.merged, W.net.mergedBy),
 --   HELD_BACK (kinds not whispered to a name inside its "No player named" back-off)
 -- Uses: Net.Base, Net.Community
--- Later: Drive.Queue (W.Drive.customers[key].guid, read at run time: the GUID of a whisper target)
+-- Later: Drive.Queue (W.Drive.customers[key].guid, read at run time: the GUID of a whisper target), Net.Channels (mayTransmit,
+--   throttled: the channel's own budget; loads before, named here because it is reached through W.Mod). A channel message
+--   dropped before the game is asked (not in the channel, the budget) takes no turn of the outbox (A12 v2).
 -- Events: listens ENCOUNTER_START, ENCOUNTER_END, PLAYER_ENTERING_WORLD; from the first whisper check only (never at
 --   load): CAN_LOCAL_WHISPER_TARGET_RESPONSE, CHAT_MSG_SYSTEM; fires NETWORK
 -- Standalone: no
@@ -28,6 +31,7 @@ local _, W = ...
 local Mod = W.Module("Net.Transport", { "Net.Base", "Net.Community" })
 local BaseMod = W.Mod("Net.Base")
 local CommunityMod = W.Mod("Net.Community")
+local ChanMod = W.modules["Net.Channels"] and W.Mod("Net.Channels") or {} -- (the name walk's own channel budget; loads after Net.Base; none after a /reload with the old file list)
 local CHANNEL_KINDS, KINDS, NETK, WHISPER_TOO, address = BaseMod.CHANNEL_KINDS, BaseMod.KINDS, BaseMod.NETK, BaseMod.WHISPER_TOO, BaseMod.address
 local call, fb, myKey, now = BaseMod.call, BaseMod.fb, BaseMod.myKey, BaseMod.now
 local CX, comm = CommunityMod.CX, CommunityMod.comm
@@ -67,6 +71,8 @@ local function noteOut(item)
 	if not fam then return end
 	local key = W.Key(item.target)
 	if not key then return end
+	-- (Net.Discovery keeps the names a peer has had from us: counted when the K leaves, never when it is only queued)
+	if item.kind == "K" and Mod.namesLeft then W.Safe("names told", Mod.namesLeft, key, item.text) end
 	local t = now()
 	if lastOutN > 300 then
 		lastOutN = 0
@@ -191,10 +197,107 @@ local function transmitRoute(item)
 	end
 	if res == nil or res == true or res == 0 then
 		W.net.sent = W.net.sent + 1
+		W.NetCount("s", item.kind)
 	else
 		W.net.routeRefused = (W.net.routeRefused or 0) + 1
 	end
 	return true
+end
+
+-- (2.6.5) Whispers arrive out of order, and a channel message races the whispers, so every D and X this client sends
+-- (by whisper or on a channel) carries its number as field 26, past every field a released reader reads: Net.Inbox drops
+-- one that a later one overtook. One counter for all of them (the network spec v3, A6): n = the larger of the last + 1
+-- and the SERVER's seconds since ORDER.DAY0 (GetServerTime; the PC clock only where the client lacks it), and the last
+-- number is saved with the character (W.Char().orderLast), so a /reload, a relog, a crash, a corrected PC clock or another
+-- PC never sends it backwards; a saved number more than ORDER.AHEAD s ahead of the server clock is dropped. The number is
+-- never left out to fit: text gives way instead, the note first (D field 23), then the summoner (17), the place (1) and
+-- the realm (15, shown only); last of all the place in the walk (27, may be empty): never longer than ORDER.MAX bytes.
+local ORDER = { KEEP = 10, FIELD = 26, CUT = { 23, 17, 1, 15 }, MAX = 250, out = {}, last = 0, loaded = false, AHEAD = 86400,
+	DAY0 = 1793491200 } -- MAX: bytes (AGENTS.md: we stay at 250); out: key -> { n, at }; DAY0: 1 Nov 2026 00:00 UTC, a fixed day (the numbers stay 7 digits for months)
+function ORDER.clock()
+	local fn = rawget(_G, "GetServerTime")
+	if type(fn) ~= "function" then fn = rawget(_G, "time") end
+	if type(fn) ~= "function" then return 0 end
+	local ok, v = pcall(fn)
+	return ok and math.floor(tonumber(v) or 0) or 0
+end
+local function charTable()
+	if type(W.Char) ~= "function" then return nil end
+	local ok, c = pcall(W.Char)
+	return (ok and type(c) == "table") and c or nil
+end
+function ORDER.next()
+	local now0 = ORDER.clock() - ORDER.DAY0
+	if not ORDER.loaded then
+		local c = charTable()
+		if c then
+			ORDER.loaded = true
+			local saved = tonumber(c.orderLast)
+			if saved and saved <= now0 + ORDER.AHEAD then ORDER.last = math.max(ORDER.last, math.floor(saved)) end
+		end
+	end
+	local n = math.max(ORDER.last + 1, now0)
+	ORDER.last = n
+	local c = charTable()
+	if c then c.orderLast = n end
+	return n
+end
+Mod.ORDER = ORDER -- (tests)
+-- (v4) A cut text never ends in half a letter: a trailing UTF-8 lead byte, or a lead byte whose continuation bytes were cut
+-- away, goes with them (a German or Russian note cut to the byte count ends on a whole character).
+function ORDER.whole(s)
+	local n = #s
+	local i = n
+	while i > 0 and i > n - 4 do
+		local b = s:byte(i)
+		if b < 0x80 then return s end -- (ASCII: whole)
+		if b >= 0xC0 then -- (a lead byte: how long its letter is)
+			local len = (b >= 0xF0 and 4) or (b >= 0xE0 and 3) or 2
+			if n - i + 1 >= len then return s end
+			return s:sub(1, i - 1)
+		end
+		i = i - 1
+	end
+	return s
+end
+function ORDER.fit(text)
+	local over = #text - ORDER.MAX
+	if over <= 0 then return text end
+	local parts = W.Split(text) -- kind, protocol, then the fields: field i is parts[i + 2]
+	for _, i in ipairs(ORDER.CUT) do
+		local v = parts[i + 2] or ""
+		local cut = math.max(0, math.min(over, #v))
+		if cut > 0 then
+			local s = ORDER.whole(v:sub(1, #v - cut))
+			parts[i + 2], over = s, over - (#v - #s)
+		end
+	end
+	if over > 0 and parts[ORDER.FIELD + 3] and parts[ORDER.FIELD + 3] ~= "" then -- (the place in the walk: may be empty)
+		over = over - #parts[ORDER.FIELD + 3]
+		parts[ORDER.FIELD + 3] = ""
+		while #parts > ORDER.FIELD + 2 and parts[#parts] == "" do parts[#parts] = nil end
+	end
+	return table.concat(parts, "~")
+end
+function ORDER.text(item)
+	if (item.chan ~= "WHISPER" and item.chan ~= "CHANNEL") or (item.kind ~= "D" and item.kind ~= "X") then return item.text end
+	local key = item.chan == "WHISPER" and W.Key(item.target) or nil
+	local n = ORDER.next()
+	local text = item.text
+	if n > 0 then
+		local _, tildes = text:gsub("~", "~") -- the kind, the protocol, then one "~" before each field
+		local numbered = text .. ("~"):rep(ORDER.FIELD - (tildes - 1)) .. n
+		if tildes - 1 < ORDER.FIELD then
+			text = ORDER.fit(numbered)
+		else -- (a D with fields past 26, Net.ChannelScale's 27 and 28: the number goes into its empty field 26)
+			local parts = W.Split(text)
+			if (parts[ORDER.FIELD + 2] or "") == "" then
+				parts[ORDER.FIELD + 2] = tostring(n)
+				text = ORDER.fit(table.concat(parts, "~"))
+			end
+		end
+	end
+	return text, key, n
 end
 
 -- true: done with (sent, or can never be sent); false: the game said "too fast", later
@@ -203,6 +306,14 @@ local function transmit(item)
 	if type(CI) ~= "table" or type(CI.SendAddonMessage) ~= "function" then
 		W.net.failed = W.net.failed + 1
 		return true
+	end
+	-- (TEST BUILDS ONLY, W.LabPrivate) a private test driver: nothing to a stranger, nothing over the guild, group or
+	-- community routes, and her channel message goes wrapped (below)
+	local private = W.LabPrivate()
+	if private and (item.route or item.target == CX.TARGET
+		or (item.chan == "WHISPER" and W.LabStranger(item.target))) then
+		dropped(item.kind)
+		return true, true
 	end
 	if item.route then return transmitRoute(item) end
 	local target = item.target
@@ -231,6 +342,7 @@ local function transmit(item)
 		else
 			comm.fails = 0
 			comm.sent = comm.sent + 1
+			W.NetCount("s", item.kind)
 			if comm.firstResult == nil then
 				comm.firstResult = "ok (" .. tostring(r) .. ")"
 				CX.note("first send: " .. comm.firstResult .. " on channel " .. target)
@@ -239,13 +351,28 @@ local function transmit(item)
 		return true
 	end
 	if item.chan == "CHANNEL" then
-		target = W.ChannelIndex() -- read again: the index can change
+		-- read again: the index can change (a test of Net.Channels goes on its own name, beside W.CHANNEL)
+		if item.onName then
+			local ok, id = pcall(GetChannelName, item.onName)
+			target = (ok and type(id) == "number" and id > 0) and id or nil
+		else
+			target = W.ChannelIndex()
+		end
+		-- (A12 v2) a channel message dropped before the game is asked takes no turn of the outbox: true, true (with the
+		-- name walk on, the game's default; tests without it keep their transcripts)
 		if not target then
 			dropped(item.kind)
-			return true
+			return true, W.CHANNEL_CYCLE_ON == true
+		end
+		-- (Net.Channels) over Wuber's own channel budget: dropped, never held in front of a whisper
+		if ChanMod.mayTransmit and not ChanMod.mayTransmit(item.kind, item.onName ~= nil, item.onName) then
+			dropped(item.kind)
+			return true, true
 		end
 	end
-	local out = { pcall(CI.SendAddonMessage, W.PREFIX, item.text, item.chan, target) }
+	local text, orderKey, order = ORDER.text(item)
+	if private and item.chan == "CHANNEL" then text = W.TEST_WRAP .. text end
+	local out = { pcall(CI.SendAddonMessage, W.PREFIX, text, item.chan, target) }
 	-- Send-result counter (read by the tests and by diagnostics; never alters send behaviour)
 	local results = W.net.results
 	if type(results) ~= "table" then
@@ -258,6 +385,7 @@ local function transmit(item)
 		results[item.chan] = row
 	end
 	if not out[1] then
+		if item.chan == "CHANNEL" then W.net.chanSend = { result = "error", at = now() } end
 		row["error"] = (row["error"] or 0) + 1
 		W.net.failed = W.net.failed + 1
 		noteHardFail()
@@ -270,6 +398,7 @@ local function transmit(item)
 	if n >= 2 then res = plain(out[n]) end
 	local rkey = tostring(res)
 	row[rkey] = (row[rkey] or 0) + 1
+	if item.chan == "CHANNEL" then W.net.chanSend = { result = rkey, at = now() } end -- (this session only)
 	-- (a plain false counts as sent: this client's answers can't be trusted, see Theme's
 	-- SetFont, and a false alarm here would switch the account to listen-only)
 	if res == CHAT_LOCKED then
@@ -277,6 +406,15 @@ local function transmit(item)
 		return false
 	end
 	if type(res) == "number" and THROTTLED[res] then
+		-- 2.6.5: a channel message the game throttles is dropped at once (the next beacon says it again) and Net.Channels
+		-- slows the channel down: retried at the head of the queue it held every whisper behind it (answers in 23 s, not 5 s)
+		if item.chan == "CHANNEL" then
+			W.net.chanThrottled = (W.net.chanThrottled or 0) + 1
+			item.done = nil -- (not sent: nothing to count as sent)
+			if W.CHANNEL_CYCLE_ON and ChanMod.throttled then ChanMod.throttled() end
+			dropped(item.kind)
+			return true
+		end
 		item.tries = (item.tries or 0) + 1
 		if item.tries < 10 then return false end
 		W.net.failed = W.net.failed + 1
@@ -292,19 +430,21 @@ local function transmit(item)
 	end
 	if res == nil or res == true or res == 0 then
 		W.net.sent = W.net.sent + 1
+		W.NetCount("s", item.kind)
 		W.net.hardFails = 0
 		if W.net.cantSend then
 			W.net.cantSend = false
 			W.Fire("NETWORK", W.OnNetwork())
 		end
 		if item.chan == "WHISPER" then noteOut(item) end
-		if item.chan == "CHANNEL" and BaseMod.channelSent then BaseMod.channelSent(true) end
+		if orderKey then ORDER.out[orderKey] = { n = order, at = now() } end
+		if item.chan == "CHANNEL" and BaseMod.channelSent then BaseMod.channelSent(true, item.onName or W.CHANNEL, item.onName ~= nil) end
 	else
 		W.net.failed = W.net.failed + 1
 		-- not in the channel any more, or not in a group: not the account's fault
 		if not (res == 7 or res == 5) then noteHardFail() end
-		-- "not in that channel" although the game's list still shows ours: Net.Base leaves and joins again (with a back-off)
-		if item.chan == "CHANNEL" and res == NOT_IN_CHANNEL and BaseMod.channelSent then BaseMod.channelSent(false) end
+		-- "not in that channel" although the game's list still shows ours: Net.Base gives the channel up (with a back-off)
+		if item.chan == "CHANNEL" and res == NOT_IN_CHANNEL and BaseMod.channelSent then BaseMod.channelSent(false, item.onName or W.CHANNEL, item.onName ~= nil) end
 	end
 	return true
 end
@@ -377,15 +517,25 @@ function W.FlushQueue()
 	end
 	while #queue > 0 and tokens >= needed() do
 		if W.RINGS_ON and W.Mod("Net.RingBudget").arrange(queue) then break end -- rings
-		if not transmit(queue[1]) then
+		local head = queue[1]
+		local done, free = transmit(head)
+		if not done then
 			if now() < holdUntil then break end -- (locked: the budget stays)
 			tokens = 0
 			break
 		end
-		local item = table.remove(queue, 1)
-		tokens = tokens - 1
-		if W.RINGS_ON then W.Mod("Net.RingBudget").sent(item, queue) end -- rings
-		if item.done then W.Safe("sent", item.done) end -- (shared flight prices count what went)
+		-- (a flush started inside transmit, e.g. by a dropped D's dirty mark, may have taken the head already: remove this
+		-- item, never the one behind it)
+		local item
+		for i, q in ipairs(queue) do
+			if q == head then item = table.remove(queue, i) break end
+		end
+		item = item or head
+		if not free then -- (A12 v2: a channel message dropped unasked costs no turn and was never sent)
+			tokens = tokens - 1
+			if W.RINGS_ON then W.Mod("Net.RingBudget").sent(item, queue) end -- rings
+			if item.done then W.Safe("sent", item.done) end -- (shared flight prices count what went)
+		end
 	end
 	if #queue > 0 then
 		local rate = NETK.RATE
@@ -473,7 +623,7 @@ local function answersWaiting()
 	return n
 end
 
-local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
+local function enqueue(chan, target, kind, text, coalesce, done, urgent, route, onName)
 	local stale -- a waiting beacon that an urgent newer one replaces: it goes only once the new one is really queued
 	if coalesce then
 		for i, item in ipairs(queue) do
@@ -498,7 +648,8 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 	end
 	local isBeacon = chan == "CHANNEL" and (kind == "D" or kind == "X")
 	local prio = priority(chan, kind, urgent, route)
-	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, done = done, route = route }
+	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, done = done, route = route,
+		onName = onName }
 	item.ord = order(prio, chan, kind)
 	if W.RINGS_ON then item.ord = W.Mod("Net.RingBudget").order(item) end -- rings
 	local ord = item.ord
@@ -577,6 +728,8 @@ local lastBeaconState -- the state of the last channel beacon handed to the queu
 -- when not on the network.
 function W.SendChannel(kind, ...)
 	if not CHANNEL_KINDS[kind] or not W.OnNetwork() then return false end
+	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: only drivers send on the channel)
+	if slots.maySend and not slots.maySend(kind) then return false end
 	local coalesce = COALESCE[kind] or "beacon"
 	local urgent = false
 	if kind == "D" then
@@ -587,6 +740,16 @@ function W.SendChannel(kind, ...)
 		return queued
 	end
 	return enqueue("CHANNEL", nil, kind, W.Encode(kind, ...), coalesce)
+end
+
+-- One of Net.Channels' tests (B8 v2): her D on one channel name of ours, which may not be W.CHANNEL; it goes like any
+-- channel message (the same queue, budget and outbox turn) and a newer test of the same name replaces a waiting one.
+-- Returns whether it was queued (false: not in that channel).
+function W.SendChannelOn(name, kind, ...)
+	if not CHANNEL_KINDS[kind] or type(name) ~= "string" or type(GetChannelName) ~= "function" then return false end
+	local ok, id = pcall(GetChannelName, name)
+	if not (ok and type(id) == "number" and id > 0) then return false end
+	return enqueue("CHANNEL", nil, kind, W.Encode(kind, ...), "test:" .. name:lower(), nil, nil, nil, name)
 end
 
 -- The guild and group route's one send (Net.GroupRoute): a Q or K on GUILD, PARTY or RAID, at the channel's priority and
@@ -660,7 +823,11 @@ local function tellNotFound(target)
 		or "No player named '%s' is currently playing."
 	local okF, line = pcall(string.format, fmt, target)
 	local onEvent = W.frame and W.frame.GetScript and select(2, pcall(W.frame.GetScript, W.frame, "OnEvent"))
-	if okF and type(onEvent) == "function" then pcall(onEvent, W.frame, "CHAT_MSG_SYSTEM", line) end
+	if okF and type(onEvent) == "function" then
+		W.net.telling = true -- (no bounce of the game's: /wuber netreport does not count it)
+		pcall(onEvent, W.frame, "CHAT_MSG_SYSTEM", line)
+		W.net.telling = nil
+	end
 end
 
 local function release(key, h)
@@ -860,7 +1027,7 @@ end
 -- Invites a player to our group (no click needed). Returns whether the call went through.
 function W.Invite(name)
 	name = address(name)
-	if not name then return false end
+	if not name or W.LabStranger(name) then return false end
 	local fn = type(C_PartyInfo) == "table" and C_PartyInfo.InviteUnit or nil
 	if type(fn) ~= "function" then fn = InviteUnit end
 	if type(fn) ~= "function" then return false end

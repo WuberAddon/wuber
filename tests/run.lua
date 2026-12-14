@@ -228,7 +228,7 @@ local function driver(w, name, opts)
 		secrets = opts.secrets, openMap = opts.openMap, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs,
 		roundOne = opts.roundOne, mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare,
 		lockEngine = opts.netOnly or opts.lockEngine, loadRR = opts.loadRR, shards = opts.shards, simple = opts.simple,
-		locale = opts.locale, languageOn = opts.languageOn })
+		locale = opts.locale, languageOn = opts.languageOn, realm = opts.realm, version = opts.version })
 	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
 	if opts.netOnly then netOnly(c) end
 	return c
@@ -240,7 +240,7 @@ local function rider(w, name, opts)
 		money = opts.money or 100000, secrets = opts.secrets, openMap = opts.openMap, screenW = opts.screenW, screenH = opts.screenH,
 		physH = opts.physH, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs, roundOne = opts.roundOne,
 		mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare, version = opts.version, simple = opts.simple,
-		locale = opts.locale, languageOn = opts.languageOn })
+		locale = opts.locale, languageOn = opts.languageOn, realm = opts.realm })
 	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
 	return c
 end
@@ -1233,9 +1233,10 @@ test("channel limit: the rider says so once and shows network unavailable", func
 	for _, l in ipairs(r.chatLines) do if l:find("Couldn't join") or l:find("network") then n = n + 1 end end
 	eq(n, 1, "said once (" .. list(r.chatLines, " / ") .. ")")
 	if HAVE_UI then
+		r.W.net.cantSend = true -- (2.6.5: off the channel alone can still whisper; the line is for a client that can't either)
 		r.W.UI.Show("home")
 		w:advance(1)
-		ok(#r:findText("[Nn]etwork") > 0, "network unavailable shown (" .. list(r:visibleTexts()) .. ")")
+		ok(#r:findText("can't send messages") > 0, "cannot send shown (" .. list(r:visibleTexts()) .. ")")
 	end
 	clean(w)
 end)
@@ -2255,7 +2256,7 @@ local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider
 for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_test", "core/runtime_cache_test", "core/places_dest_test",
 	"net/many_clients_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
-	"net/portal_test", "net/test_build_quiet_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/channel_join_265_test", "net/reload_rides_test",
+	"net/portal_test", "net/test_build_quiet_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/channel_join_265_test", "net/helper_channels_265_test", "net/reload_rides_test",
 	"net/rings_switch_test", -- rings build: the switch, the hook guard, off = unchanged
 	"net/rings_outbox_test", -- rings build: placeholder, filled by its part
 	"net/rings_inbox_test", -- rings build: placeholder, filled by its part
@@ -2276,19 +2277,50 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/rings_c_review_test", -- rings: a home that dropped my subscription (2.6.4 keeps it 150 s), second opinion and self-check rows
 	"net/rings_265_ring64_test", -- rings: 2.6.5 ring limit 64, a second opinion judged on what the second driver can know
 	"net/driver_outbox_265_test", -- 2.6.5: a busy driver's outbox (answers first, Ks last, flight prices not re-offered, drops counted by kind)
-	"net/channel_recover_265_test", -- 2.6.5: sends refused with "not in that channel" -> leave and join again, with a back-off
+	"net/channel_recover_265_test", -- 2.6.5: sends refused with "not in that channel" -> given up, tried at 10/30/60 min
+	"net/channel_words_265_test", -- 2.6.5: the game's last channel notice and send answer are kept
+	"net/channel_refused_265_test", -- 2.6.5: a channel the game refuses on every join is given up (and tried later), not fought
+	"net/channel_cycle_265_test", -- 2.6.5: the channel name walk: dead names never rejoined, the breaker, the budget, the floor
+	"net/channel_slots_265_test", -- 2.6.5: LIVE and NEXT on first use, drivers only, no split, following, riders' names, netreport
+	"net/slots_sweep_265_test", -- 2.6.5, the final sweep: rider wait, refusal counted once, the governor per player, the cold ask at 200
+	"net/never_worse_265_test", -- 2.6.5, the never-worse grid: one or two free slots, the cold ask, unread game channels, a dead first name
+	"net/still_here_265_test", -- 2.6.5: tables of 3 packed lists, a second teller confirms, the confirm turn (the still-here cadence)
+	"net/channel_scale_265_test", -- 2.6.5: the governor at 30, 300 and 3,000 drivers, WuberNet as 2.6.4, row life, field 27
+	"net/channel_floor_265_test", -- 2.6.5: whispers the same with no channel, a live one and a dead one; every name dead
+	"net/horde_walk_265_test", -- 2.6.5: a WuberNet the game kills silently (Horde, 13 Dec): drivers step on, riders follow
+	"net/fresh_rider_265_test", -- 2.6.5: a fresh rider with no names to whisper lists the driver within 60 s
+	"net/faction_first_265_test", -- 2.6.5: faction first: place 1 is the faction's name; the 2.6.4 bridge on WuberNet
+	"net/rider_bridge_265_test", -- 2.6.5: a rider holds WuberNet as her bridge while 2.6.4 is heard or she lists nobody
+	"net/one_slot_bridge_265_test", -- 2.6.5: a one-slot rider swaps her one slot to WuberNet while 2.6.4 is about
+	"net/network_means_whisper_265_test", -- 2.6.5: a given-up channel is still "on the network" on screen (whispers work)
+	"net/nothing_unasked_265_test", -- 2.6.5: no row pushed on a change, no reflex flight price to an open driver
+	"net/network_words_265_test", -- 2.6.5: the cannot-send lines, their words on Home and their translations
+	"net/slot_words_265_test", -- 2.6.5: free chat channel slots, the one-time tip and its row
+	"net/gemini_channels_265_test", -- 2.6.5: the channel items of the code review, each proven by a test that failed first
+	"net/chatgpt_net_265_test", -- 2.6.5: ChatGPT's network review, the channel items 7, 8 and 11
+	"net/fable_walk_265_test", -- 2.6.5: Fable's sweep, the walk: one open-driver predicate, NEXT is no doubt, saved names age, a muted name moves fast
+	"net/eats_beacon_265_test", -- 2.6.5: the courier beacon passes the channel send gate
 	"net/bounce_265_test", -- 2.6.5: a bounced name is left alone (longer each time); a whisper-heard driver is asked once before her row lapses
+	"net/bounce_source_test", -- names that are offline when they are passed on: aged names of a K, a founder's directory, a bounced driver in no K
 	"net/real_load_test", -- the real-load scene: a 2.6.4 driver among the clients of a real evening gives the recorded figures within a fifth
-	"net/rings_265_packed_test", "net/rings_265_codes_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
+	"net/names_news_test", -- a K only when it tells the peer a name she does not hold; a founder's directory offers the drivers heard lately
+	"net/speed_feel_test", -- 2.6.5: how fast a rider sees the drivers when nobody has the channel (guard; the speed bar when switched on)
+	"net/lists_ignored_265_test", -- 2.6.5: a known driver named in a whispered list is asked at once; a finished ride does not silence the driver
+	"net/rest_265_test", -- 2.6.5: the booked silences, cold start, the outbox points, place codes
+	"net/all_for_one_265_test", -- 2.6.5: ask one driver in turn and hear all; the version in every question; one name upward
+	"net/gemini_rings_265_test", -- 2.6.5: Gemini's review, items 2, 3, 6, 10a and 12, each proven first
+	"net/chatgpt_rings_265_test", -- 2.6.5: ChatGPT's review, items 4, 6 and 9, each proven first
+	"net/fable_whisper_265_test", -- 2.6.5: the Fable sweep's whisper-floor findings M5, M8, M9, M10 and M12, each proven first
+	"net/rings_265_packed_test", "net/rings_265_codes_test", "net/reorder_265_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
 	"round8_e",
 	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/next_stop_card_test", "ui/commands_test",
-	"ui/bug_test", "ui/feedback_test", "ui/window_test", "ui/alpha_test",
+	"ui/bug_test", "ui/netreport_test", "ui/feedback_test", "ui/window_test", "ui/alpha_test",
 	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/settings/scroll_rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test", "ui/driver/scroll_blocked_test", "ui/driver/scroll_banners_test", "ui/rider/scroll_hop_card_test",
 	"drive/danger_test", "drive/plan_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test",
-	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test",
+	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test", "fx/after_dark_test", "fx/beam_up_test",
 	"theme/tokens_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "theme/fit_test", "theme/flow_test", "ui/lists_test", "drive/button_test",
-	"drive/button_seen_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/crewoffer_clear_test", "run1_h_removal",
+	"drive/button_seen_test", "ui/tiny_window_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/crewoffer_clear_test", "run1_h_removal",
 	"scenes/scenes_test",
 	"upgrade/upgrade_saved_vars", -- F2: saved data of older versions upgrades cleanly
 	"upgrade/upgrade_truncated_totals", -- saved totals cut short (no drivers or places table) are counted again

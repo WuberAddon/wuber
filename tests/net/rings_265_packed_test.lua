@@ -132,7 +132,7 @@ test("rings packed: a Z is built within 250 bytes and 12 rows, read back whole, 
 	local text = c.W.Encode("Z", unpack(f))
 	ok(#text <= 250, "at most 250 bytes: " .. #text)
 	eq(text, "Z~" .. c.W.PROTO .. "~" .. table.concat(f, "~"), "the encoder shortened nothing")
-	eq(f[2], "f", "f2 is what") eq(f[3], SPOT, "f3 is the place") eq(f[4], "", "f4 is empty except for a second opinion")
+	eq(f[2], "f", "f2 is what") eq(f[3], "#07", "f3 is the place, by its code (2.6.5: a place of W.PLACES)") eq(f[4], "", "f4 is empty except for a second opinion")
 	local _, tookM = RL.buildM("f", rows)
 	eq(tookM, 6, "the M of the same rows holds six")
 	local kind, _, fields = c.W.Decode(text)
@@ -147,7 +147,7 @@ test("rings packed: a Z is built within 250 bytes and 12 rows, read back whole, 
 	local pm = RL.parseM(select(3, c.W.Decode(c.W.Encode("M", unpack(fm)))))
 	local pz = RL.parseZ(select(3, c.W.Decode(c.W.Encode("Z", unpack(fz)))))
 	eq(#pm.rows, 6, "six rows by M") eq(R.digest(pz), R.digest(pm), "the Z reads as the very table the M reads as")
-	eq(fz[3], fm[3], "the places field is the M's")
+	eq(fz[3], "#07;#02;;#0O", "the places field is the M's, places of W.PLACES by their codes") eq(fm[3], "Ratchet;Orgrimmar;;Booty Bay", "the M's as before")
 	ok(#c.W.Encode("Z", unpack(fz)) < #c.W.Encode("M", unpack(fm)), "in fewer bytes")
 	-- a second opinion: the unknown codes in field 4, as in an M
 	local s = RL.buildZ("s", { row("Ana Smith", "o", 6000, 1, 1, SPOT) }, { "aa", "bb", "zz" })
@@ -156,7 +156,7 @@ test("rings packed: a Z is built within 250 bytes and 12 rows, read back whole, 
 	-- a driver's check is never packed; an unknown what is not built
 	eq(RL.buildZ("d", mixed), nil, "no packed answer to a driver's check") eq(RL.buildZ("x", mixed), nil, "an unknown what is not built")
 	local e = RL.buildZ("f", {}, nil, SPOT)
-	eq(#e, 4, "no rows: still a message") eq(e[3], SPOT, "with the place asked") eq(#RL.parseZ(e).rows, 0, "read as no rows")
+	eq(#e, 4, "no rows: still a message") eq(e[3], "#07", "with the place asked") eq(#RL.parseZ(e).rows, 0, "read as no rows")
 	-- a row that cannot be encoded is skipped, and counted as used
 	local _, took3, used3 = RL.buildZ("c", { row("Bad", "o", 6000), row("Ana Smith", "o", 6000), row("Zed Peer", "o", 3) })
 	eq(took3, 1, "only the good row goes") eq(used3, 3, "all three entries used up")
@@ -443,7 +443,7 @@ local function qsFrom(w, r)
 	local out = {}
 	for _, m in ipairs(T.msgs(w, "Q", r.player.name, "WHISPER")) do
 		local _, _, f = r.W.Decode(m.text)
-		out[#out + 1] = { to = m.target, at = m.at, fields = f, ask = f and f[5] or nil, text = m.text }
+		out[#out + 1] = { to = m.target, at = m.at, fields = f, ask = f and f[5] ~= "" and f[5] or nil, text = m.text }
 	end
 	return out
 end

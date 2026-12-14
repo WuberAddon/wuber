@@ -31,9 +31,9 @@
 return function(T)
 	local R = {}
 
-	R.RING_FILES = { "Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingList.lua",
+	R.RING_FILES = { "Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingTurn.lua", "Net/RingList.lua",
 		"Net/RingTrust.lua" }
-	R.RING_MODULES = { "Net.Rings", "Net.RingBudget", "Net.RingGuard", "Net.RingRider", "Net.RingList", "Net.RingTrust" }
+	R.RING_MODULES = { "Net.Rings", "Net.RingBudget", "Net.RingGuard", "Net.RingRider", "Net.RingTurn", "Net.RingList", "Net.RingTrust" }
 	R.DEFINITION = "W.RINGS_ON = true" -- as shipped
 
 	local ringFile = {}
@@ -132,6 +132,12 @@ return function(T)
 			-- (only where the module is loaded: asking for a module that is not there is an error at login)
 			local RL = c.W and c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList")
 			if RL and type(RL.K) == "table" and RL.K.PACKED_ON ~= nil then RL.K.PACKED_ON = false end
+		end
+		if not o.turn then
+			-- (2.6.5, ask in turn: the ring tests are the tests of the home design, which a rider keeps when turns are off;
+			-- tests/net/all_for_one_265_test.lua asks for turns with opts.turn, and opts.packed, which turns need)
+			local RL = c.W and c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList")
+			if RL and type(RL.K) == "table" and RL.K.TURN_ON ~= nil then RL.K.TURN_ON = false end
 		end
 		if not o.codes then
 			-- (the code list, kind I, likewise: only rings_265_codes_test asks for it, with opts.codes)

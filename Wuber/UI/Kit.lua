@@ -475,9 +475,15 @@ local function inGroupWith(key)
 	return call(W.InGroupWith, key) == true
 end
 
+-- On the network (2.6.5) = this client can whisper: in the channel, or logged in with the whisper path open (the whisper
+-- rounds' own test, Net.Discovery W.WhisperRound: saved data loaded and the account not "can't send"). Not the channel
+-- state: a channel being joined, refused and repaired, given up, or tried again after a wait (Net.Base) is still the
+-- network, because whispers carry it. Offline only before login or when no addon message can be sent.
+-- (W.OnNetwork keeps its exact meaning, in the channel, for the Net code and the diagnostics.)
 local function onNetwork()
 	if type(W.OnNetwork) ~= "function" then return true end
-	return call(W.OnNetwork) ~= false
+	if call(W.OnNetwork) ~= false then return true end
+	return W.loggedIn == true and W.db ~= nil and not (type(W.net) == "table" and W.net.cantSend)
 end
 
 local function cancellable(rv)

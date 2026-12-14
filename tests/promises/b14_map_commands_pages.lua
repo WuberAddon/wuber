@@ -250,7 +250,7 @@ return function(Hunt)
 			ctx:note("/wuber ping")
 			ctx:advance(0.2)
 			local ok = chatHas(ctx, n, "Drivers have been asked to check in.")
-				or chatHas(ctx, n, "You're not on the Wuber network yet.")
+				or chatHas(ctx, n, "Wuber can't send messages right now.")
 				or chatHas(ctx, n, "before asking again.")
 			if not ok then
 				ctx:fail("Typing /wuber ping did not print a known ping status line.", lastChat(ctx))

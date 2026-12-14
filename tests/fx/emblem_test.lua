@@ -200,6 +200,10 @@ test("fx.emblem: unforgeable: no message gives one; a listed Pioneer's hide flag
 	T.clean(w)
 end)
 
+-- (2.6.5 A6: every D also carries its order number in field 26, added after the beacon is built and fitted; with that
+-- number taken off, the bytes are as before)
+local function unnumbered(e) return e and { text = (e.text:gsub("~+%d+$", "")) } or e end
+
 test("fx.emblem: a Pioneer who hides theirs flags it on their beacon (field 20) and pings (field 2); others' messages are unchanged", function()
 	local w = T.newWorld()
 	local d = T.driver(w, CAL)
@@ -212,7 +216,7 @@ test("fx.emblem: a Pioneer who hides theirs flags it on their beacon (field 20) 
 	local before = T.msgs(w, "D", CAL)
 	local allD = T.msgs(w, "D")
 	ok(#before > 0, "Cal beacons: D total " .. #allD .. " from " .. tostring(allD[1] and allD[1].from))
-	eq(T.fields(before[#before])[22], nil, "no field 20 while his emblem shows")
+	eq(T.fields(unnumbered(before[#before]))[22], nil, "no field 20 while his emblem shows")
 	eq(d.W.EmblemFlag(), nil)
 	d.W.SlashCommand("emblem mine off")
 	eq(d.W.db.myEmblem, false, "saved")

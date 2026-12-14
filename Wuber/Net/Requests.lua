@@ -49,7 +49,12 @@ end
 local function remember(id, key)
 	if not id or finished[id] then return end
 	finished[id] = key or true
-	if type(key) == "string" then fb.booked[key] = now() end
+	if type(key) == "string" then
+		fb.booked[key] = now()
+		-- (Net.Beacons askerBooked: a question the rider asks after this is answered)
+		fb.ended = fb.ended or {}
+		fb.ended[key] = fb.booked[key]
+	end
 	finishedOrder[#finishedOrder + 1] = id
 	if #finishedOrder > 40 then finished[table.remove(finishedOrder, 1)] = nil end
 	if W.db then
@@ -79,6 +84,13 @@ local function removeIncoming(r, done)
 		if other == r then
 			table.remove(W.incoming, i)
 			if done then remember(r.id, r.buyerKey) end
+			-- 2.6.5: an accepted ride that goes without ending paid/done (cancelled, declined, timed out) ends its booking like
+			-- one that ended: the rider's next question is answered (Net.Beacons askerBooked), not ignored for 10 minutes
+			local bk = r.buyerKey
+			if not done and r.state == "accepted" and type(bk) == "string" and fb.booked[bk] then
+				fb.ended = fb.ended or {}
+				fb.ended[bk] = fb.booked[bk]
+			end
 			return true
 		end
 	end
@@ -104,7 +116,7 @@ end
 -- A Wuber ride the driver's engine still has after a /reload:
 -- back in W.incoming as accepted, so the rider's cancel and rating still count. ver (2.3.2,
 -- optional): the rider's version the engine kept (c.wuberVer), so Net.Portal's G still goes.
-function W.RestoreIncoming(id, buyer, dest, price, stage, ver)
+function W.RestoreIncoming(id, buyer, dest, price, stage, ver, voucher, gross)
 	id = rideId(id)
 	local addr = address(buyer)
 	local key = addr and W.Key(addr)
@@ -115,11 +127,18 @@ function W.RestoreIncoming(id, buyer, dest, price, stage, ver)
 		remember(id, key)
 		return false
 	end
-	W.incoming[#W.incoming + 1] = {
+	local entry = {
 		id = id, buyer = addr, name = W.CleanName(addr) or addr, buyerKey = key,
 		dest = W.CleanDest(dest or ""), price = localInt(price) or 0, at = now(), acceptedAt = now(),
 		state = "accepted", stage = str(stage), eta = 5, restored = true, riderVer = ver ~= "" and ver or nil,
 	}
+	-- a raincheck the book took (voucher, gross fare: the row's own): a repeated A says what the first said,
+	-- the whole fare and "taken", so the rider subtracts the cover once
+	local vid = str(voucher)
+	if vid and vid:match("^%w%w%w%w%w%w%w%w$") and localInt(gross) and localInt(gross) > 0 then
+		entry.voucher, entry.voucherTaken, entry.price = vid, true, localInt(gross)
+	end
+	W.incoming[#W.incoming + 1] = entry
 	W.Fire("REQUESTS", W.incoming)
 	return true
 end
@@ -142,6 +161,7 @@ end
 -- A's fields: rideId, price, eta, and (2.3.0) "1" / "0" when the R named a raincheck: taken
 -- or not (old riders ignore it; a ride without one sends A as before).
 local function acceptArgs(id, price, eta, r)
+	if r and r.free and not r.voucher then price = 0 end -- (a fare the driver covers: every A, also a repeated one, names 0)
 	if r and r.voucher then return id, price, eta, r.voucherTaken and "1" or "0" end
 	return id, price, eta
 end
@@ -248,7 +268,9 @@ end
 -- ride's price. The invite is up to the caller (W.Invite). Returns whether A was sent.
 -- taken (2.3.0, optional): the driver's raincheck book took the raincheck the R named (A's
 -- last field "1"; the price is then the fare it covers part of, as locked).
-function W.AcceptRequest(id, eta, buyer, price, taken)
+-- free (optional): the driver covers the whole fare (a coupon); A then names 0, which a rider
+-- of this version shows as a free ride (an older rider keeps the lowest fare it clamps to).
+function W.AcceptRequest(id, eta, buyer, price, taken, free)
 	id = rideId(id)
 	if not id then return false end
 	local r = findIncoming(id, W.Key(buyer))
@@ -256,7 +278,10 @@ function W.AcceptRequest(id, eta, buyer, price, taken)
 	if not to then return false end
 	eta = clamp(localInt(eta) or 5, 0, 3600)
 	local charged = localInt(price)
-	if charged then
+	if r then r.free = (free and charged == 0) or nil end
+	if charged and free and charged == 0 then
+		-- (the request keeps its asked price)
+	elseif charged then
 		charged = clamp(charged, W.MIN_PRICE, NETK.MAX_PRICE)
 		if r then r.price = charged end
 	end

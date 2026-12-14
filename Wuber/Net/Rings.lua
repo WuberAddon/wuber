@@ -29,9 +29,9 @@
 --      whisper to her bounced: she is gone, seen with my own eyes. The row itself is dropped by the existing code.
 --   4. Net.Discovery gossipNames, first line:  return Mod.names(except). The names of a K come from first-hand word only.
 --   No hook is needed in Net.Inbox: a D or an X from the driver herself is handled by the existing code, and the
---   module reads the result (W.drivers) at its next tick. The Q of the check is the same three fields every whispered Q
---   carries (the fields are written inline in three places of Net.Discovery, so they cannot be handed over by a one-line
---   hook; qArgs repeats the choice, and a test pins that a check is byte for byte an ordinary whispered Q).
+--   module reads the result (W.drivers) at its next tick. The Q of the check carries the fields every whispered Q carries
+--   (2.6.5: one builder for all of them, Net.Beacons qArgs, which qArgs here calls; a test pins that a check is byte for
+--   byte an ordinary whispered Q).
 --
 -- The rules as built (the rings design, with today's messages only: D, X, Q, K):
 --   1. Who is in my ring: only while I have a beacon. The candidates are the drivers I hold first-hand (a row of
@@ -267,14 +267,10 @@ local function xArgs()
 	end
 end
 
--- The fields of a whispered Q, as every place in Net.Discovery that sends one writes them.
+-- The fields of a whispered Q: the one builder every question of the addon uses (Net.Beacons qArgs: fields 1 to 3, 4 to 6
+-- empty, 7 the version), so a check stays byte for byte an ordinary question.
 local function qArgs()
-	local chan = W.Mod("Net.Beacons").chanFlag()
-	local emblemOff = W.EmblemFlag and W.EmblemFlag()
-	local vig = W.VigFlag and W.VigFlag()
-	if vig then return { chan, emblemOff or "", vig } end
-	if emblemOff then return { chan, emblemOff } end
-	return { chan }
+	return W.Mod("Net.Beacons").qArgs()
 end
 Mod.qArgs = qArgs
 
@@ -494,6 +490,8 @@ local function lives(d, t, NETK)
 	local ttl = Mod.ttl(d)
 	if ttl == nil then ttl = W.Mod("Net.RingRider").ttl(d) end -- (a told row's life is the rider's: 0 when nobody tracks it)
 	if ttl then return t - (d.heard or 0) <= ttl end
+	local scale = W.Mod("Net.ChannelScale") -- (2.6.5: a row last heard on a name of the walk lives 11 minutes)
+	if scale.lives and scale.lives(d, t) then return true end
 	return not (t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER))
 end
 
