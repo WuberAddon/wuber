@@ -428,14 +428,7 @@ Mod.beamStop = beamStop
 
 -- the rider's own look, or the summon's (any doubt: violet)
 local function beamGold(r)
-	local me = type(W.Me) == "function" and W.Me() or W.myKey
-	local okC, creator = pcall(W.IsCreator, me)
-	if okC and creator == true then return true end
-	if type(W.IsVig) == "function" then
-		local okV, vig = pcall(W.IsVig, me)
-		if okV and vig == true then return true end
-	end
-	return isGold(r)
+	return FX.RiderGold() or isGold(r)
 end
 Mod.beamGold = beamGold
 
