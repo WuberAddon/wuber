@@ -1201,12 +1201,22 @@ local function listsAnyone(key)
 end
 
 -- Her cold Q's echo did not come back and nothing at all was heard on that name: with no voice, the name is set aside.
+-- (14 Dec, drivers kicked off places 1 and 2) Her Q did come back on her last try, but no driver's D was heard on that
+-- name since she was in it (her first try was K.COLD_GAP + K.COLD_ECHO s ago, longer than any answer's wait): nobody
+-- drives there, so it is set aside the same way and she walks on to the next name, where the drivers went.
 local function coldEcho(c)
 	if S.cold ~= c or not c.name or listsAnyone() then return end
-	if (S.echoAt or -1e9) >= c.sentAt or (S.takenAt or -1e9) < c.sentAt then return end
-	local heard = S.msgAt[c.name]
-	if heard and heard >= (S.inSince[c.name] or c.sentAt) then return end
-	if stepAside(c.name, "silent") then
+	if (S.takenAt or -1e9) < c.sentAt then return end
+	local since = S.inSince[c.name] or c.sentAt
+	local why = "silent"
+	if (S.echoAt or -1e9) >= c.sentAt then
+		if c.tries < K.COLD_TRIES or (S.otherDAt[c.name] or -1e9) >= since then return end
+		why = "nod"
+	else
+		local heard = S.msgAt[c.name]
+		if heard and heard >= since then return end
+	end
+	if stepAside(c.name, why) then
 		W.After(1, function()
 			if BaseMod.resetJoinTry then BaseMod.resetJoinTry() end -- (her next name at once, not after the 10 s join wait)
 			W.CheckChannel(true)

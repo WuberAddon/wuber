@@ -2284,6 +2284,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/channel_slots_265_test", -- 2.6.5: LIVE and NEXT on first use, drivers only, no split, following, riders' names, netreport
 	"net/slots_sweep_265_test", -- 2.6.5, the final sweep: rider wait, refusal counted once, the governor per player, the cold ask at 200
 	"net/never_worse_265_test", -- 2.6.5, the never-worse grid: one or two free slots, the cold ask, unread game channels, a dead first name
+	"net/never_worse_kick_265_test", -- 2.6.5, the never-worse grid: drivers kicked off places 1 and 2; a new rider walks on to them
 	"net/channel_scale_265_test", -- 2.6.5: the governor at 30, 300 and 3,000 drivers, WuberNet as 2.6.4, row life, field 27
 	"net/channel_floor_265_test", -- 2.6.5: whispers the same with no channel, a live one and a dead one; every name dead
 	"net/horde_walk_265_test", -- 2.6.5: a WuberNet the game kills silently (Horde, 13 Dec): drivers step on, riders follow
