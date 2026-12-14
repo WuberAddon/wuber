@@ -111,11 +111,13 @@ local CHK = {
 	-- leave, then not again in its skip time (at least SKIP[1]); it keeps its slot in the list meanwhile.
 	STUCK_RETRY = 120,
 	LIMIT_LINE = 5,       -- s after the game's limit line in which a failed join is no sign
+	-- s a sign waits at most for an older doubt's name it gave up to leave the game's list (the game's leave is
+	-- asynchronous, and waits out a fight), before it counts the free slots for its control
+	LEAVE_WAIT = 10,
 	TEST_MAX = 12,        -- B8's test sends (the control, the tests in place, the last look, the look down)...
 	TEST_WINDOW = 300,    -- ...in any this many s at most: their own allowance, outside PER_MIN
 	TEST_LOOK = 1,        -- s between two looks for a test's echo
 	ECHO_WAIT = 10,       -- s our own channel message has to come back in
-	ECHO_EVERY = 60,      -- s between two echo checks at most
 	LIMIT_SPARE = 18,     -- joined channels at which Wuber joins nothing more (the game's limit is 20, measured on EU only)
 	-- The game's own "you can only be in N channels" line: its GlobalStrings name(s); the client's format string is
 	-- matched (any language), never English words. When seen, N - 2 replaces LIMIT_SPARE.
@@ -451,7 +453,7 @@ local lockAt = {}        -- [lower name] = session time a lock notice last named
 local doubt = {}
 local echoS = {}         -- [lower name] = session time her own message last came back there
 local loadAt = -1e9      -- the last loading screen
-local echo = { checkAt = -1e9, pending = false }
+local echo = { pending = false } -- (Mod.sent) a check running; next: the newest send since, checked once it ends
 local speak              -- the name she speaks on while it is not her LIVE (the control's name)
 local controlOn = {}     -- [lower name] = true: the control or a look down runs there (no sign there counts)
 local look               -- the look down running now: { name, from }
@@ -1147,8 +1149,12 @@ function Mod.sign(name, why)
 	-- (job 5202's finding) she speaks on the name an older doubt's control echoed on, and that name gives a sign too: the
 	-- older doubt's name (which failed its tests and is held only for them) is given up now, so its slot is free and this
 	-- control runs at once, not after three tests in place (about 155 s)
+	local gone = {}
 	for _, old in pairs(doubt) do
-		if type(old.control) == "string" and lower(old.control) == n then giveUp(old, old.lastRefused and "refused" or "silent") end
+		if type(old.control) == "string" and lower(old.control) == n then
+			gone[#gone + 1] = lower(old.name)
+			giveUp(old, old.lastRefused and "refused" or "silent")
+		end
 	end
 	stats.signs = stats.signs + 1
 	stats.doubts = stats.doubts + 1
@@ -1158,21 +1164,34 @@ function Mod.sign(name, why)
 	doubt[n] = d
 	if W.FindLog then W.FindLog.Channel("suspect", n .. " " .. tostring(why)) end
 	scheduleTest(d, t + CHK.RETRIES[1])
-	local list, count = listed()
-	-- (her tests need a slot of their own for a name she is not in; one free slot: the tests first, then the control alone)
-	if Mod.limit() - count - (list[n] and 0 or 1) < 1 then
-		d.seq = true
-		return true
-	end
-	runControl(d, function(c, why2)
+	-- (the given-up name's leave goes out now, but the game lists it until its answer comes, a fight later: counted now
+	-- it took the control's slot and she waited for the three tests in place, about 155 s)
+	local waited = 0
+	local function start()
 		if doubt[n] ~= d then return end
-		if c then
-			stats.controlsPassed = stats.controlsPassed + 1
-			return speakOn(d, c)
+		local list, count = listed()
+		for _, g in ipairs(gone) do
+			if list[g] and waited < CHK.LEAVE_WAIT then
+				waited = waited + 1
+				return W.After(1, start)
+			end
 		end
-		if why2 == "noslot" then d.seq = true return end
-		d.control = false -- (the verdict runs it once more)
-	end)
+		-- (her tests need a slot of their own for a name she is not in; one free slot: the tests first, then the control alone)
+		if Mod.limit() - count - (list[n] and 0 or 1) < 1 then
+			d.seq = true
+			return
+		end
+		runControl(d, function(c, why2)
+			if doubt[n] ~= d then return end
+			if c then
+				stats.controlsPassed = stats.controlsPassed + 1
+				return speakOn(d, c)
+			end
+			if why2 == "noslot" then d.seq = true return end
+			d.control = false -- (the verdict runs it once more)
+		end)
+	end
+	start()
 	return true
 end
 
@@ -1418,23 +1437,37 @@ function Mod.joinFailed(name)
 	Mod.sign(name, "nojoin")
 end
 
+-- One echo check: the send at t on name comes back within CHK.ECHO_WAIT s, else a dead sign. One runs at a time; the
+-- newest send made meanwhile is checked when it ends.
+local function echoCheck(name, t)
+	local n = lower(name)
+	echo.pending = true
+	W.After(math.max(1, t + CHK.ECHO_WAIT - now()), function()
+		echo.pending = false
+		local nx = echo.next
+		echo.next = nil
+		if not (echoedSince(name, t) or lastThrottle >= t) and lower(W.CHANNEL) == n and W.OnNetwork() then
+			Mod.sign(name, "noecho")
+			return
+		end
+		local k = nx and lower(nx.name)
+		if k and not doubt[k] and not controlOn[k] then echoCheck(nx.name, nx.t) end
+	end)
+end
+
 -- Net.Base, after every channel send the game took (name: where it went; test: one of B8's tests, which watch their own
--- echo): now and then check that it comes back (a live channel echoes our own message at once; none within
--- CHK.ECHO_WAIT s is a dead sign). Only a send that passed the budget and the game took gets here (a dropped or
--- throttled one never does); open drivers only; never for a name in doubt or under the control.
+-- echo): check that it comes back (a live channel echoes our own message at once; none within CHK.ECHO_WAIT s is a dead
+-- sign). Every send is checked (the check costs nothing; a sign only starts the control, which decides): checked now and
+-- then only, a driver muted just after a send went on unseen until her next beacon, about five minutes. Only a send
+-- that passed the budget and the game took gets here (a dropped or throttled one never does); open drivers only; never
+-- for a name in doubt or under the control.
 function Mod.sent(name, test)
-	if not W.CHANNEL_CYCLE_ON or test or echo.pending or not Mod.tester() then return end
+	if not W.CHANNEL_CYCLE_ON or test or not Mod.tester() then return end
 	name = name or W.CHANNEL
 	local n = lower(name)
 	if not n or doubt[n] or controlOn[n] then return end
-	local t = now()
-	if t - echo.checkAt < CHK.ECHO_EVERY then return end
-	echo.pending, echo.checkAt = true, t
-	W.After(CHK.ECHO_WAIT, function()
-		echo.pending = false
-		if echoedSince(name, t) or lastThrottle >= t then return end
-		if lower(W.CHANNEL) == n and W.OnNetwork() then Mod.sign(name, "noecho") end
-	end)
+	if echo.pending then echo.next = { name = name, t = now() } return end
+	echoCheck(name, now())
 end
 
 local function prune(t)
@@ -1562,7 +1595,7 @@ W.ChannelStatusLine = Mod.statusLine
 function Mod.reset()
 	sentAt, holdUntil, hold, lastThrottle, leaving, doubt, echoS = {}, 0, CHK.HOLD, -1e9, {}, {}, {}
 	testsAt, testSentAt, leftAt, held, outAt, refusedAt, lockAt = {}, {}, {}, {}, {}, {}, {}
-	loadAt, echo = -1e9, { checkAt = -1e9, pending = false }
+	loadAt, echo = -1e9, { pending = false }
 	speak, controlOn, rest, Mod.dirty = nil, {}, { untilT = -1e9, wait = CHK.REST }, false
 	for k, v in pairs(stats) do stats[k] = type(v) == "table" and {} or 0 end
 	skip, skipLevel, noneUntil, stepped, unheld = {}, {}, -1e9, 0, {}

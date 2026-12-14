@@ -3453,7 +3453,13 @@ function World:channelDisabledFor(client, name)
 	return true
 end
 
-function World:leaveChannel(client, name)
+-- w.leaveLag = s: the leave takes that long to show (as in the game, LeaveChannelByName is asynchronous: the name stays
+-- listed until the server answers); nil or 0: at once.
+function World:leaveChannel(client, name, now_)
+	if (self.leaveLag or 0) > 0 and not now_ then
+		self:after(self.leaveLag, function() self:leaveChannel(client, name, true) end, client, "leave")
+		return
+	end
 	local p = client.player
 	for i, c in ipairs(p.channels) do
 		if c.name:lower() == name:lower() then

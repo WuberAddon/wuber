@@ -394,6 +394,9 @@ local function savedQuiet()
 	local l = lower(W.CHANNEL)
 	local since = l and S.inSince[l]
 	if not since or Mod.placeOf(l) ~= Mod.placeOf(worldState().heardLive) then return false end
+	-- (never place 1, whatever its name: her walk falls back there anyway, and her drivers come online there: a rider who
+	-- opened Wuber while no driver was online was moved onto place 2 for K.STEP_SKIP s)
+	if Mod.placeOf(l) == 1 then return false end
 	if now() - math.max(since, S.otherDAt[l] or -1e9) < K.SAVED_QUIET then return false end
 	if not stepAside(l, "quiet") then return false end
 	W.After(1, function()
@@ -970,6 +973,9 @@ function Mod.coldAsk()
 	local here = lower(W.CHANNEL)
 	if not here or S.leaving[here] or not planned(here) then return false end
 	local t, c = now(), S.cold
+	-- (a cold request belongs to its name: one moved off a silent name, by savedQuiet or her cold echo, asks afresh on the
+	-- new name, not after the old name's K.COLD_COOL wait)
+	if c and c.name ~= here then c = nil end
 	if c and c.tries >= K.COLD_TRIES then
 		if t - c.sentAt < K.COLD_COOL then return false end
 		c = nil
