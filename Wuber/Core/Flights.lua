@@ -358,12 +358,14 @@ local function taxiData()
 	taxi.nodes = T.nodes
 	for id, n in pairs(T.nodes) do
 		local nm = W.NormPlace(n[1])
-		local p = exact(NODE_PLACE[nm] or nm)
-		if p and (p.kind == "town" or p.kind == "city") then
-			local k = W.NormPlace(p.name)
-			taxi.at[k] = taxi.at[k] or {}
-			table.insert(taxi.at[k], id)
-			taxi.place[id] = k
+		-- (2.7.0) one flight master may serve a city (Darnassus) and be a town of its own (Rut'theran Village) too
+		for _, p in ipairs({ exact(NODE_PLACE[nm] or nm) or false, NODE_PLACE[nm] and exact(nm) or false }) do
+			if p and (p.kind == "town" or p.kind == "city") then
+				local k = W.NormPlace(p.name)
+				taxi.at[k] = taxi.at[k] or {}
+				table.insert(taxi.at[k], id)
+				taxi.place[id] = taxi.place[id] or k
+			end
 		end
 	end
 	local function link(a, b, c, s)

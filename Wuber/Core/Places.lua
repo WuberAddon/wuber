@@ -543,7 +543,8 @@ function W.DestHere()
 	do
 		local m, mx, my = W.MyPosition()
 		local wc, wx, wy = W.WorldPos(m, mx, my)
-		local town = wc and nearTown(wc, wx, wy) or nil
+		local oks, s = pcall(W.Faction) -- (never another faction's own town; no faction known: any)
+		local town = wc and nearTown(wc, wx, wy, oks and (s == "H" or s == "A") and s or nil) or nil
 		if town then return town.name, town end
 	end
 	local zone = str(call(GetRealZoneText)) or str(call(GetZoneText))

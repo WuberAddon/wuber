@@ -143,6 +143,25 @@ test("flight places: standing at a flight master's town names it, on both contin
 	end
 end)
 
+test("flight places: standing at an enemy-only town's flight master never names it; your own side's does", function()
+	-- { flight master, its town, the town's own faction, the other one }
+	for _, c in ipairs({ { 28, "Astranaar", "Alliance", "Horde" }, { 77, "Camp Taurajo", "Horde", "Alliance" } }) do
+		for _, at in ipairs({ { c[3], true }, { c[4], false } }) do
+			local w, r = rider(at[1])
+			local W = r.W
+			w:placePlayer(w:player(T.TESTCHAR), nodeSpot(W, c[1], 60, ""))
+			local name, p = W.DestHere()
+			if at[2] then
+				eq(name, c[2], at[1] .. " at " .. c[2])
+			else
+				ok(name ~= c[2], at[1] .. " at " .. c[2] .. " is not told the enemy's town")
+				ok(W.PlaceUsable(p or name), at[1] .. " is told a place of their own side or a neutral one: " .. tostring(name))
+			end
+			T.clean(w)
+		end
+	end
+end)
+
 test("flight places: a heard zone at a town of my side is that town again; never an enemy town, never another zone", function()
 	local w, r = rider("Alliance")
 	local W = r.W
