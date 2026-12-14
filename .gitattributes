@@ -11,3 +11,10 @@
 *.otf binary
 *.blp binary
 *.zip binary
+
+# Merge drivers for generated files (tools/merge-drivers/README.md). git uses them only after the one-time
+# python tools/merge-drivers/setup.py in the clone; tools/premerge.py <PR> does that and merges the base in with them.
+tests/fixtures/test-times.txt merge=wuber-test-times
+tests/locale/fit_known.lua merge=wuber-fit-known
+tests/locale/fit_coverage.txt merge=wuber-fit-coverage
+tests/tools/merge_drivers_data/*.tar.xz binary
