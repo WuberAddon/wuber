@@ -80,8 +80,8 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 
 	-- 2. C_* Namespace calls (36)
 	eq(type(e.C_AddOns.DisableAddOn), "function", "C_AddOns.DisableAddOn exists")
-	eq(e.C_AddOns.GetAddOnInfo, nil, "C_AddOns.GetAddOnInfo is nil (not modelled)")
-	eq(e.C_AddOns.GetNumAddOns, nil, "C_AddOns.GetNumAddOns is nil (not modelled)")
+	eq(type(e.C_AddOns.GetNumAddOns()), "number", "C_AddOns.GetNumAddOns returns a number")
+	eq(select("#", e.C_AddOns.GetAddOnInfo(1)), 6, "C_AddOns.GetAddOnInfo returns 6 values")
 	eq(e.C_AddOns.GetAddOnMetadata("Wuber", "Version"), "1.0.0", "C_AddOns.GetAddOnMetadata reads a toc field")
 	eq(e.C_AddOns.GetAddOnMetadata("Wuber", "X-Wuber-Test-Build"), nil, "C_AddOns.GetAddOnMetadata: no test marker unless marked")
 	eq(type(e.C_AddOns.IsAddOnLoaded), "function", "C_AddOns.IsAddOnLoaded exists")
@@ -220,8 +220,8 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 	eq(type(e.GetTime), "function", "GetTime exists")
 	eq(type(e.GetTime()), "number", "GetTime returns number")
 
-	eq(e.InCinematic, nil, "InCinematic is nil (not modelled)")
-	eq(e.IsInCinematicScene, nil, "IsInCinematicScene is nil (not modelled)")
+	eq(e.InCinematic(), false, "InCinematic returns false")
+	eq(e.IsInCinematicScene(), false, "IsInCinematicScene returns false")
 
 	eq(type(e.IsInInstance), "function", "IsInInstance exists")
 	local inInst, instType = e.IsInInstance()
@@ -256,7 +256,7 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 	eq(e.canaccessvalue("x"), true, "canaccessvalue returns true for plain value")
 	eq(type(e.date), "function", "date exists")
 	eq(type(e.date("%Y-%m-%d")), "string", "date returns formatted string")
-	eq(e.debugstack, nil, "debugstack is nil (not modelled)")
+	eq(type(e.debugstack()), "string", "debugstack returns a string")
 	eq(type(e.geterrorhandler), "function", "geterrorhandler exists")
 	eq(type(e.geterrorhandler()), "function", "geterrorhandler returns function")
 	eq(type(e.hooksecurefunc), "function", "hooksecurefunc exists")

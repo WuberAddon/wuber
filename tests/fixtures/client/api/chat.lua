@@ -137,7 +137,7 @@ return {
 		name = "FCF_GetCurrentChatFrame",
 		calls = 1,
 		first = "Wuber/UI/Toasts.lua:57",
-		fake = "not modelled: returns nil",
+		fake = "Returns the chat frame whose tab menu was last opened (CURRENT_CHAT_FRAME_ID), else nothing.",
 		evidence = "guess",
 		source = "tests/harness.lua (FCF_GetCurrentChatFrame is not defined; Wuber/UI/Toasts.lua:57 guards with rawget and falls back to SELECTED_CHAT_FRAME)",
 		build = nil,
