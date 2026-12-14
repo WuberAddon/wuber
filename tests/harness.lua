@@ -8052,7 +8052,7 @@ function World:openTaxi(client, nodes)
 	local env = client.env
 	env.NumTaxiNodes = function() return #nodes end
 	env.TaxiNodeName = function(i) return nodes[i] and nodes[i].name or nil end
-	env.TaxiNodeGetType = function(i) return nodes[i] and nodes[i].type or "DISTANT" end
+	env.TaxiNodeGetType = function(i) return nodes[i] and (nodes[i].type or "DISTANT") or "NONE" end
 	env.TaxiNodeCost = function(i) return nodes[i] and nodes[i].cost or 0 end
 	-- (REC 22 Nov: 18 flight-map closes on the real client, no TAXIMAP_OPENED at all) w.noTaxiOpened = true
 	-- opens the map without it (default off: Wuber still depends on the event)
