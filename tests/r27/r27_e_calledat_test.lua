@@ -36,7 +36,7 @@ test("r27 AUD-07: after a plain Warlock's summon fails, the runner's button does
 	w:addBot("Dan Miller", { spot = "Orgrimmar" })
 	w:botWhisper("Dan Miller", mia, "summon pls") w:advance(4)
 	eq(state(mia, "Dan Miller"), "joined")
-	eq(plan(mia).title, "Ask Bea to summon Dan", "control: the first call is offered")
+	eq(plan(mia).title, "Ask Bea Jones to summon Dan", "control: the first call is offered")
 	press(mia) w:advance(1)
 	w:botCast(BEA, "Dan Miller") w:advance(1)
 	eq(state(mia, "Dan Miller"), "summoning", "control: the summon started")
@@ -44,7 +44,7 @@ test("r27 AUD-07: after a plain Warlock's summon fails, the runner's button does
 	eq(state(mia, "Dan Miller"), "joined", "the failed summon puts Dan back to joined")
 	w:advance(3)
 	local p = plan(mia)
-	ok(p.title == "Ask Bea to summon Dan",
+	ok(p.title == "Ask Bea Jones to summon Dan",
 		"the failed summon is over, but the big button reads '" .. tostring(p.title) .. "' / '" .. tostring(p.sub) .. "' instead of asking Bea again (calledAt "
 		.. tostring(customer(mia, "Dan Miller").calledAt) .. " not cleared)")
 	clean(w)

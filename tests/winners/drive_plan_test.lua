@@ -181,12 +181,12 @@ test('breakit Drive.Plan: Bea is not asked for a second rider straight after bei
 	w:advance(4)
 	eq(DR.customers['dan miller'].state, 'joined', 'Dan is waiting in the group')
 	eq(DR.customers['eve long'].state, 'joined', 'Eve is waiting in the group')
-	ok(DR.Plan().title:find('Ask Bea to summon') ~= nil, 'control: the button offers one call')
+	ok(DR.Plan().title:find('Ask Bea Jones to summon') ~= nil, 'control: the button offers one call')
 	local b = mia.env.WuberDriveButton
 	ok(b ~= nil and T.H.visible(b), 'the big button is shown')
 	mia:click(b)
 	w:advance(1)
-	eq(#mia:findText('Ask Bea to summon'), 0, 'Bea is not asked for another rider while the call she just got is fresh')
+	eq(#mia:findText('Ask Bea Jones to summon'), 0, 'Bea is not asked for another rider while the call she just got is fresh')
 	T.clean(w)
 end)
 
@@ -217,7 +217,7 @@ test('breakit Drive.Plan: the button offers to ask Bea again once her call has c
 	w:addBot('Dan Miller', { spot = 'Orgrimmar' })
 	w:botWhisper('Dan Miller', mia, 'summon pls')
 	w:advance(4)
-	eq(DR.Plan().title, 'Ask Bea to summon Dan', 'control: the first call is offered')
+	eq(DR.Plan().title, 'Ask Bea Jones to summon Dan', 'control: the first call is offered')
 	local b = mia.env.WuberDriveButton
 	ok(b ~= nil and T.H.visible(b), 'the big button is shown')
 	mia:click(b)
@@ -228,7 +228,7 @@ test('breakit Drive.Plan: the button offers to ask Bea again once her call has c
 	mia.env.GetTime = function() return target end
 	DR.Changed()
 	w:advance(0.1)
-	ok(#mia:findText('Ask Bea to summon') > 0, 'once the call has cooled down the button offers to ask Bea again')
+	ok(#mia:findText('Ask Bea Jones to summon') > 0, 'once the call has cooled down the button offers to ask Bea again')
 	T.clean(w)
 end)
 

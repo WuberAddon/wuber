@@ -1155,7 +1155,8 @@ function D.PaintRow(r, c, t)
 	r.name:SetTextColor(T.RGB(colour == "off" and "muted" or "white"))
 	local via
 	if c.state ~= "done" and not S(c.helperOf) then via = S(c.heardVia) end
-	local heard = via and W.Lf("heard by %s", StateMod.crewName(S(dr("WhoIs", via)) or via)) or nil
+	-- (the first name here: a full one drops the line from a narrow row, #752)
+	local heard = via and W.Lf("heard by %s", short(S(dr("WhoIs", via)) or via)) or nil
 	local src = heard or SOURCE_TEXT[c.source or ""]
 	local forms, inlineHeard
 	if c.state == "lead" then

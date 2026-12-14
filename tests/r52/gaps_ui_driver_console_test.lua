@@ -342,7 +342,7 @@ test("ui.driver.console: a crew chip says You for me, the short name for others,
 	eq(b.turn, true, "it is my turn to cast")
 	ok(b.star:IsShown(), "the star shows on whose turn it is")
 	D.PaintSideChip(b, vex, W.myKey)
-	eq(plain(b.name:GetText()), "Vex", "others by first name (W.Short)")
+	eq(plain(b.name:GetText()), "Vex Shade", "others by their whole name")
 	eq(plain(b.count:GetText()), "no Wuber", "a Warlock without Wuber: nobody sees their shards")
 	eq(b.turn, false, "not their turn")
 	ok(not b.star:IsShown(), "no star")

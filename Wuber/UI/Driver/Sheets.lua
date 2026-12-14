@@ -501,7 +501,7 @@ D.screens.raidpick = function(parent)
 			local o = type(DR.offers) == "table" and DR.offers[p.key] or nil
 			local waiting = not n and ((type(o) == "table" and o.state == "waiting") or p.offer == "waiting")
 			local said = not n and ((type(o) == "table" and o.state) or p.offer)
-			r.name:SetText(p.me and W.Lf("You (%s)", ScreensMod.crewName(p.name)) or ScreensMod.crewName(p.name))
+			r.name:SetText(p.me and W.Lf("You (%s)", short(p.name)) or ScreensMod.crewName(p.name)) -- ("You" says which of mine; a full name is cut here)
 			r.name:SetTextColor(T.RGB(D.ClassColour and D.ClassColour(p.class) or "glow"))
 			r.app:SetChip(p.app and "Wuber" or W.L["no Wuber"], p.app and "glow" or "off")
 			local bits = {}

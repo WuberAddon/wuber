@@ -4,7 +4,7 @@
 --   DR.CommBacklog, DR.Send, DR.Whisper, DR.Do, DR.Hello, DR.SyncStates, DR.StationsWire,
 --   DR.SendConfig, DR.SendService, DR.SendBlocklist, DR.SendCrew, DR.CrewList, DR.SyncAnswerer,
 --   DR.SyncOut, DR.SyncNow, DR.OfferCrew, DR.AnswerOffer, DR.RemoveCrew, DR.LeaveCrew, DR.OnTeamAddon,
---   DR.GroupChannel, DR.OfferTick, DR.OFFERS, DR.KnownOffline, DR.StartTeam, DR.SendState, DR.SendBulk, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
+--   DR.GroupChannel, DR.OfferTick, DR.OFFERS, DR.KnownOffline, DR.CrewWhisper, DR.StartTeam, DR.SendState, DR.SendBulk, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
 --   own price, typed place, largest group, kick and whisper mode: kept aside in W.Char().crewOwn while the captain's
 --   CFG rules, put back once on every way out of the crew)
 -- Internals: (none)
@@ -225,12 +225,15 @@ end
 -- A group fact on the low-priority bulk lane (a sync, e.g. the raincheck book to a window that joins).
 function DR.SendBulk(kind, ...) sendBulk(kind, ...) end
 
+local meta -- set while a crew whisper is queued (crewWhisper): what to note when it leaves
+
 -- One WUBERT addon whisper (crew offers, the alert character).
 function DR.Whisper(target, kind, ...)
 	if DR.Lock and DR.Lock() == "rr" then return end
 	target = str(target)
 	if not target then return end
-	queue({ text = pack(kind, ...), ch = "WHISPER", target = target })
+	local m = meta
+	queue({ text = pack(kind, ...), ch = "WHISPER", target = target, onSent = m and m.sent or nil, click = m and m.click })
 end
 
 -- A fact of my own: applied here, then told to the others (as text, so this window reads
@@ -569,21 +572,25 @@ DR.OFFERS = { BURST = 4, EVERY = 1 } -- offers at once, then one each EVERY seco
 local SETTLE = 4   -- s after the last offer left or was refused: the click's answer is in
 local QUIET = 5    -- s after a crew whisper left: the game's line about that name is ours
 
+local function clock() return GetTime() end
 local quiet = {}   -- key -> when a crew whisper of mine last left, until the game's line about it is hidden
 local asks = {}    -- key -> the click that asked them
 local click        -- the offers of this frame
 local offerWait = {}
 local offerTokens, offerFill, pumping = DR.OFFERS.BURST, 0, false
 
+local crewWhisper -- (below)
+
 local function pumpOffers()
-	local now = GetTime()
+	local now = clock()
 	if now - offerFill >= DR.OFFERS.EVERY then
 		offerTokens = math.min(DR.OFFERS.BURST, offerTokens + math.floor((now - offerFill) / DR.OFFERS.EVERY))
 		offerFill = now
 	end
 	while offerTokens > 0 and offerWait[1] do
 		offerTokens = offerTokens - 1
-		queue(table.remove(offerWait, 1))
+		local o = table.remove(offerWait, 1)
+		crewWhisper(o.target, o.click, "TO", o.service)
 	end
 	if offerWait[1] and not pumping then
 		pumping = true
@@ -596,14 +603,19 @@ end
 
 local function left(item)
 	local k = W.Key(item.target)
-	if k then quiet[k] = GetTime() end
+	if k then quiet[k] = clock() end
 	local b = item.click
-	if b then b.unsent, b.last = b.unsent - 1, GetTime() end
+	if b then b.unsent, b.last = b.unsent - 1, clock() end
 end
 
-local function crewWhisper(target, b, kind, ...)
-	return { text = pack(kind, ...), ch = "WHISPER", target = target, onSent = left, click = b }
+function crewWhisper(target, b, kind, ...)
+	meta = { sent = left, click = b }
+	DR.Whisper(target, kind, ...)
+	meta = nil
 end
+
+-- (the CRW after a yes is one of my crew whispers too: heardWhisper sits above this)
+function DR.CrewWhisper(target, kind, ...) crewWhisper(target, nil, kind, ...) end
 
 local function report(b)
 	b.done = true
@@ -618,12 +630,12 @@ end
 local function watch(b)
 	W.After(1, function()
 		if b.done then return end
-		if b.unsent <= 0 and GetTime() - b.last >= SETTLE then report(b) else watch(b) end
+		if b.unsent <= 0 and clock() - b.last >= SETTLE then report(b) else watch(b) end
 	end)
 end
 
 local function asked(k)
-	local now = GetTime()
+	local now = clock()
 	if not click or click.at ~= now or click.done then
 		click = { at = now, last = now, n = 0, offN = 0, unsent = 0, off = {}, keys = {} }
 		watch(click)
@@ -635,7 +647,7 @@ end
 
 local function notOnline(b, k, name)
 	if b.off[k] then return end
-	b.off[k], b.offN, b.offName, b.last = true, b.offN + 1, name, GetTime()
+	b.off[k], b.offN, b.offName, b.last = true, b.offN + 1, name, clock()
 end
 
 local function guildOffline(k)
@@ -672,7 +684,7 @@ function DR.KnownOffline(name)
 	if not k then return false end
 	local unit = DR.units and DR.units[k]
 	if unit then return DR.Online(unit) == false end
-	local now = GetTime()
+	local now = clock()
 	local peer = DR.peers and DR.peers[k]
 	if peer and now - (peer.at or -1000) <= 45 then return false end
 	local Net = W.Mod and W.Mod("Net.Base")
@@ -708,9 +720,9 @@ function DR.OfferCrew(name, kind)
 		DR.Changed()
 		return false, "offline"
 	end
-	DR.offers[k] = { name = name, at = GetTime(), state = "waiting", kind = kind == "raid" and "raid" or nil }
+	DR.offers[k] = { name = name, at = clock(), state = "waiting", kind = kind == "raid" and "raid" or nil }
 	b.unsent = b.unsent + 1
-	offerWait[#offerWait + 1] = crewWhisper(name, b, "TO", service)
+	offerWait[#offerWait + 1] = { target = name, click = b, service = service }
 	pumpOffers()
 	W.Fire("DRIVE_CREW")
 	DR.Changed()
@@ -930,7 +942,7 @@ local function heardWhisper(kind, key, sender, p)
 			DR.Send("CRW", list)
 			for _, m in ipairs(DR.char().crew) do
 				if m.app ~= false and not (DR.units[W.Key(m.name) or "?"]) and not DR.KnownOffline(m.name) then
-					queue(crewWhisper(m.name, nil, "CRW", list))
+					DR.CrewWhisper(m.name, "CRW", list)
 				end
 			end
 		end
@@ -1093,7 +1105,7 @@ local line = { seen = {} }
 local function ownBounce(frame, text)
 	local k = W.Key(type(W.NotFoundName) == "function" and W.NotFoundName(text) or nil)
 	if not k then return false end
-	local now = GetTime()
+	local now = clock()
 	if line.key ~= k or line.at ~= now or line.seen[frame or 0] then
 		local left_ = quiet[k]
 		line.key, line.at, line.seen = k, now, {}

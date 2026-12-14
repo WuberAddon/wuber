@@ -10,6 +10,9 @@ local LIST = {
 	-------------------------------------------------------------------------
 	-- intended
 	-------------------------------------------------------------------------
+	-- (crew names in full, by request: crew characters have two-word names and alts often share the first one)
+	{ kind = "words", screen = "^pioneer_claim_card/folded", detail = "^73 words", reason = "the crew strip names each crew member in full (first and second name): 4 words over, and first names alone cannot tell alts apart" },
+	{ kind = "words", screen = "^wishes_closed_toast/folded", detail = "^73 words", reason = "the same crew strip, full names" },
 	{ kind = "boxes", detail = "half over HomeMap%.lua:%d+", reason = "rider home and Confirm: the sheet, the filter tags and the cards sit on the map strip on purpose" },
 	{ kind = "boxes", screen = "^tipcard", key = "^Tips%.lua:%d+%(Forms%.lua%) fill", detail = "half over Home%.lua:%d+", reason = "the login tip is a sheet over Home's page (design round 2): the page behind it is dimmed and covered on purpose" },
 	{ kind = "boxes", key = " over WorldMap%.lua:%d+", reason = "World view: price tags sit beside the pins and the OpenMap hint lies on the map strip on purpose" },
