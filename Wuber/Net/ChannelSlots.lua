@@ -17,7 +17,11 @@
 --   rider holds WuberNet as her second Wuber name, only while she heard a 2.6.4 client in the last K.OLD_KEEP s, or lists
 --   no driver K.RIDER_OLD_WAIT s after her faction name was joined, and K.AFTER s more (her one look a session, K.OLD_LOOK
 --   s, while her saved world says a 2.6.4 client was heard in K.OLD_DAYS, or she never looked); once there she sends ONE
---   cold Q on it (2.6.4 drivers answer it with their D). WuberNet is never her LIVE and names no place.
+--   cold Q on it (2.6.4 drivers answer it with their D). WuberNet is never her LIVE and names no place. The one-slot swap
+--   (14 Dec 2026): a rider with room for one Wuber name only (Mod.riderFree) who lists no driver K.RIDER_OLD_WAIT s after
+--   her faction name was joined, while her saved world says a 2.6.4 client was heard in K.OLD_DAYS (or she never looked),
+--   holds WuberNet in that slot instead (Mod.oneSlotSwap); back when no 2.6.4 client was heard for K.OLD_KEEP s and
+--   K.AFTER s more, or she listed nobody there for K.SWAP_NOBODY s, then her faction name for K.SWAP_REST s at least.
 --   B2 v4: a driver two slots (LIVE and NEXT, Net.Channels.nextAfter(LIVE): never a name it has skipped or written dead),
 --   never a third: while Net.Channels holds a name for its control, a look down or a test (Mod.holds), that name takes
 --   NEXT's slot and NEXT is left. A rider one (a second only as B13's bridge). Free slots only, COUNTED: never past
@@ -137,6 +141,9 @@ local K = {
 	OLD_DAYS = 604800,  -- s (server time): a 2.6.4 client heard this recently (saved per world) gives her the look again
 	OLD_WHISPERS = 3,   -- known drivers her cold ask also asks by whisper when she lists nobody
 	SAME_FAIL = 5,      -- s in which a second word of a rider's failed join of one name is the same failure
+	-- The one-slot swap (14 Dec 2026): a rider with room for one Wuber name only
+	SWAP_NOBODY = 60,   -- s listing nobody on WuberNet before her one slot goes back to her faction name ...
+	SWAP_REST = 600,    -- ... where it then stays this long before WuberNet is tried again (no ping-pong)
 }
 Mod.K = K
 
@@ -192,7 +199,7 @@ local function freshStats()
 	return { joins = 0, leaves = 0, failed = 0, held = 0, moves = 0, nextHeard = 0, retries = 0, bridges = 0, xAgain = 0,
 		leftovers = 0, asides = 0, lockWaits = 0, coldAsks = 0, coldAnswers = 0, coldSkipped = 0, coldTaken = 0, steps = 0,
 		oldD = 0, oldX = 0, oldAnswers = 0, oldSkips = 0, riderBridges = 0, riderOldQ = 0, oldLooks = 0, coldWhispers = 0,
-		signs = {} }
+		oneSlotSwaps = 0, swapBacks = 0, signs = {} }
 end
 
 local S = {
@@ -246,6 +253,10 @@ local S = {
 	looked = false,    -- that look was decided (once a session)
 	rOldQIn = nil,     -- the WuberNet stay (its inSince) in which her Q went there
 	rOldQAt = -1e9,    -- now() her last Q on WuberNet went
+	-- the one-slot swap
+	swapAt = nil,      -- now() her one slot went to WuberNet (nil: her faction name holds it)
+	swapListAt = nil,  -- now() she last listed a driver while swapped
+	swapRest = -1e9,   -- no swap before then (K.SWAP_REST after a swap ended)
 	stats = freshStats(),
 }
 
@@ -562,6 +573,14 @@ function Mod.listed()
 	return out, total, ours
 end
 
+-- The Wuber names a rider may hold in all: the game's limit (Net.Channels' spare + 2) minus the channels that are not ours.
+function Mod.riderFree()
+	local C = chan()
+	local _, total, ours = Mod.listed()
+	local spare = (C.limit and C.limit()) or (C.CHK and C.CHK.LIMIT_SPARE) or 18
+	return spare + 2 - (total - ours)
+end
+
 -- What this client should hold in its world now: { { role, name }, ... }, cut to the free slots; and the slots Wuber may
 -- hold in all (Net.Channels' limit minus the channels that are not ours). Not in use, paused or off: nothing.
 function Mod.plan()
@@ -591,6 +610,9 @@ function Mod.plan()
 			local nx = (not held and C.nextAfter) and C.nextAfter(live) or nil
 			if nx and nx:lower() ~= live:lower() and K.STANDBY > 0 then out[2] = { role = "next", name = nx } end
 		end
+	elseif Mod.oneSlotSwap() then
+		-- (the one-slot swap: room for one Wuber name only, and WuberNet holds it; her faction name waits)
+		out[1] = { role = "old", name = oldName() }
 	else
 		local a, b = riderPlaces()
 		if not a then return out, 0 end
@@ -640,6 +662,12 @@ function Mod.blockJoin()
 	for l in pairs(list) do if C.isName and C.isName(l) then mine = mine + 1 end end
 	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
 	if here and not list[here] and not S.pending[here] and mine >= 2 then return true end
+	-- (a rider with room for one Wuber name: nothing is joined while another of ours still holds it, a leave waiting out a
+	-- fight or the swap's WuberNet; and her faction name not at all while the swap holds that slot)
+	if not Mod.tester() and here and not list[here] and not S.pending[here] then
+		if S.swapAt and not isOld(here) then return true end
+		if mine >= 1 and Mod.riderFree() <= 1 then return true end
+	end
 	-- (the wait is a rider's: once she is an open driver her live name is tried at once, so the walk can judge it)
 	return not Mod.tester() and not retryOk(here)
 end
@@ -1008,6 +1036,8 @@ function Mod.tick()
 		return
 	end
 	if now() - S.lastJoin < K.JOIN_GAP then return end
+	-- (the one-slot swap: WuberNet is joined only once her faction name is gone from the game's list)
+	if S.swapAt and live and not isOld(live) and (S.leaving[live] or (Mod.listed())[live]) then return end
 	-- (B2 v4: never a third Wuber name, whoever holds the other two: a name being left still counts until it is gone)
 	local mine = 0
 	for l in pairs(list) do if C.isName and C.isName(l) then mine = mine + 1 end end
@@ -1351,6 +1381,11 @@ end
 -- WuberNet is unusable for her (Net.Channels: skipped, dead).
 function Mod.riderBridgeOn()
 	if not Mod.on() or Mod.tester() or Mod.role() ~= "rider" then return false end
+	-- (room for one Wuber name only: no second name; the one-slot swap decides that slot, Mod.oneSlotSwap)
+	if Mod.riderFree() < 2 then
+		S.rbOn = false
+		return false
+	end
 	local C = chan()
 	if (C.off and C.off()) or (C.usable and C.usable(oldName()) ~= true) then return false end
 	local t = now()
@@ -1369,11 +1404,13 @@ end
 -- channel Q with their D; a bridging 2.6.5 driver as a cold ask), and again every K.COLD_COOL s while she lists nobody.
 -- Her Q not back within K.OLD_ECHO s while nothing at all was heard there: WuberNet is skipped (the ladder, "silent").
 function Mod.riderOldTick()
-	if not Mod.riderBridgeOn() then return end
+	local swapped = S.swapAt ~= nil and Mod.oneSlotSwap()
+	if not swapped and not Mod.riderBridgeOn() then return end
 	local name = oldName()
 	local l = name:lower()
 	if not indexOf(name) or S.pending[l] or S.leaving[l] then return end
-	if not (W.OnNetwork and W.OnNetwork()) or silenced() or type(W.SendChannelOn) ~= "function" then return end
+	-- (swapped, WuberNet is her only name: W.OnNetwork, which asks for her faction name, is not asked)
+	if not (swapped or (W.OnNetwork and W.OnNetwork())) or silenced() or type(W.SendChannelOn) ~= "function" then return end
 	local t = now()
 	S.inSince[l] = S.inSince[l] or t
 	local since = S.inSince[l]
@@ -1396,6 +1433,50 @@ function Mod.riderOldTick()
 			say("old_skip", "rider silent")
 		end
 	end)
+end
+
+-- The one-slot swap (14 Dec 2026, the maintainer's question on the rider-bridge grid, decided in chat: with one free
+-- slot a rider who lists nobody held her faction name, and 2.6.4 drivers speak only on WuberNet). Ends the swap.
+local function swapEnd(why, rest)
+	if not S.swapAt then return false end
+	S.swapAt, S.swapListAt = nil, nil
+	if rest then S.swapRest = now() + K.SWAP_REST end
+	S.stats.swapBacks = S.stats.swapBacks + 1
+	say("one_slot_back", tostring(why))
+	W.After(1, function() W.Safe("one slot back", Mod.tick) end) -- (WuberNet left, her faction name joined: one look)
+	return false
+end
+
+-- Whether a rider with room for one Wuber name only (Mod.riderFree) holds WuberNet in it now instead of her faction name.
+-- It starts when her faction name lists no driver K.RIDER_OLD_WAIT s after it was joined, while her saved world says a
+-- 2.6.4 client was heard in the last K.OLD_DAYS (or she never looked). It ends when no 2.6.4 client was heard for
+-- K.OLD_KEEP s and the K.AFTER s tail, or she listed nobody for K.SWAP_NOBODY s on WuberNet: then her faction name for
+-- K.SWAP_REST s before another try. Never a driver's; never while channels are off or WuberNet is unusable for her.
+function Mod.oneSlotSwap()
+	if not Mod.on() or Mod.tester() or Mod.role() ~= "rider" then return swapEnd("role") end
+	local C = chan()
+	if (C.off and C.off()) or (C.usable and C.usable(oldName()) ~= true) then return swapEnd("unusable", true) end
+	if Mod.riderFree() ~= 1 then return swapEnd("room") end -- (none: nothing at all; two: the rider's bridge)
+	local t = now()
+	if S.swapAt then
+		if listsAnyone() then S.swapListAt = t end
+		local base = math.max(S.swapListAt or -1e9, S.inSince[oldName():lower()] or S.swapAt)
+		if t - base >= K.SWAP_NOBODY then return swapEnd("nobody", true) end
+		if t - math.max(S.oldAt or -1e9, S.swapAt) > K.OLD_KEEP + K.AFTER then return swapEnd("old_gone", true) end
+		return true
+	end
+	if t < S.swapRest then return false end
+	local here = lower(W.CHANNEL)
+	local since = here and S.inSince[here]
+	if not since or isOld(here) or not indexOf(W.CHANNEL) or listsAnyone() or t - since < K.RIDER_OLD_WAIT then return false end
+	local ws = worldState()
+	local heard = tonumber(ws.oldHeardAt)
+	if not (ws.oldLookAt == nil or (heard ~= nil and clock() - heard <= K.OLD_DAYS)) then return false end
+	S.swapAt, S.swapListAt = t, nil
+	ws.oldLookAt = clock() -- (a try is her look: with no 2.6.4 client heard since, none in her later sessions)
+	S.stats.oneSlotSwaps = S.stats.oneSlotSwaps + 1
+	say("one_slot_swap", here)
+	return true
 end
 
 -- (option c) A rider who lists nobody: her cold ask also asks up to K.OLD_WHISPERS known drivers by whisper (a plain Q,
@@ -1529,6 +1610,7 @@ function Mod.reset()
 	S.oldAnswerAt, S.oldEchoAt, S.oldMiss, S.oldTakenAt = -1e9, -1e9, 0, nil
 	S.liveKick, S.liveKickAt, S.driveWas, S.coldPublicAt = nil, nil, false, nil
 	S.rbUntil, S.rbOn, S.lookFrom, S.looked, S.rOldQIn, S.rOldQAt, S.rbJoinLook = -1e9, false, nil, false, nil, -1e9, nil
+	S.swapAt, S.swapListAt, S.swapRest = nil, nil, -1e9
 	S.stats = freshStats()
 end
 
@@ -1563,7 +1645,7 @@ function Mod.quick()
 	if not listsAnyone() and not (c and c.tries >= K.COLD_TRIES and now() - c.sentAt < K.COLD_COOL) then Mod.coldAsk() end
 	-- (the rider's bridge: WuberNet joined at once when it is wanted, and her one Q there as soon as she is in)
 	if not driving() then
-		local want = Mod.riderBridgeOn()
+		local want = Mod.riderBridgeOn() or Mod.oneSlotSwap()
 		if want and not indexOf(oldName()) and not S.rbJoinLook then S.rbJoinLook = true; Mod.tick()
 		elseif not want then S.rbJoinLook = nil end
 		Mod.riderOldTick()
