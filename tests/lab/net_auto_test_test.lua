@@ -47,7 +47,7 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	local svc = assert(io.open(H.root .. "/Wuber/Drive/Service.lua", "rb"))
 	local hasWaiver = svc:read("*a"):find("LabCrewWaiver", 1, true) ~= nil
 	svc:close()
-	if hasWaiver then a.crewRule, a.testBuild = true, true end
+	if hasWaiver then a.crewRule, a.testBuild, b.testBuild = true, true, true end
 	stubLab(a)
 	stubLab(b)
 	b.env.WuberDB.favs = b.env.WuberDB.favs or {}
@@ -73,6 +73,7 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 		if button and button:IsShown() and not s.done then
 			reloads = reloads + 1
 			b = w:reload(b)
+			b.testBuild = a.testBuild
 			stubLab(b)
 			listen(b, "B")
 		end

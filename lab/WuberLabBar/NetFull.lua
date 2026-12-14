@@ -163,7 +163,9 @@ end
 -- Wuber lets a test build open with no crew while this is on: this session only, never saved
 local function crewWaiver(on)
 	local w = W()
-	if w then w.LabCrewWaiver = on or nil end
+	local s = state()
+	-- while it is on, Wuber answers, invites and whispers only the other account (the live network hears nothing)
+	if w then w.LabCrewWaiver, w.LabCrewPartner = on or nil, on and s and s.partner or nil end
 end
 T.endCrewWaiver = function() crewWaiver(false) end
 -- A: open or close as a driver, the way the Drive tab's button does
