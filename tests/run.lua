@@ -620,7 +620,8 @@ test("tools/check.lua catches each kind of problem (synthetic files)", function(
 	has("FAIL Net/Wrong.lua:0 Net.Right depends on Net.None, which no TOC file defines", "a missing dependency")
 	has("FAIL Net/Base.lua:3 W.Mod(\"Net.Later\"): no module of that name in the TOC", "W.Mod of an unknown module")
 	has("FAIL Net/Bare.lua:0 a module file needs exactly one W.Module(\"Net.Bare\"", "a module file without W.Module")
-	has("FAIL Net/Huge.lua:0 2013 lines (a module's cap is 2000)", "a module over 2,000 lines")
+	has("WARN Net/Huge.lua:0 2013 lines (over 2,000 lines: split it when there is a natural seam)", "a module over 2,000 lines: a warning")
+	hasNot("FAIL Net/Huge.lua", "a long module is not a failure")
 	hasNot("Legacy.lua", "an old (legacy) file has no size cap")
 	-- the allow-list: an existing load-time call stays allowed for the old file's code
 	local allowed = run({ { old = "Load", call = "W.Thing" }, { old = "Load", call = "boot" } })
