@@ -24,7 +24,9 @@
 #                  balanced by tests/fixtures/test-times.txt for any shard count); the failing-test names of each shard are uploaded
 #                  (36 jobs a run, at most 35 at once: one run uses GitHub Pro's 40-job limit and leaves room for another pull
 #                  request's quick and quick-changed to start; a second full run waits for free runners)
-#   layout (x9)    tools/layout-check.lua, one game window at one size each (3 windows x 3 sizes)
+#   layout (x9)    tools/layout-check.lua, one game window at one size each (3 windows x 3 sizes); on a pull request only when
+#                  tools/ci-scope.py says screens, words or the check's inputs changed (else the job passes at once and says so);
+#                  layout-extra the same
 #   layout-extra   the Daylight pass and the route walks (under a minute)
 #   layout-languages (x5)  (text fit gate) the layout check's languages pass split across 5 runners (--languages-only --locales ...: nine languages at 1920x1080@1, each with its
 #                  margin, judged by tests/locale/fit_known.lua); on a pull request only when tools/text-scope.sh says words players see
