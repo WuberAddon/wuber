@@ -571,7 +571,7 @@ function Stow.OpenStage(spot, day, demo)
 	return s.frame
 end
 
--- the Lab's Auto check and the screen shots: the stage with a demo creature ("lift", "address", or "done": the payoff's
+-- the screen shots and the automatic check: the stage with a demo creature ("lift", "address", or "done": the payoff's
 -- end), never saved
 function Stow.ShowDemo(kind)
 	local c = Stow.BY_ID[kind == "address" and "s4" or "s1"]

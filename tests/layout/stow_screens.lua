@@ -17,6 +17,8 @@ local SPOTS = {
 
 function X.install(L, W)
 	local added = {}
+	local okS, Stowaways = pcall(W.Mod, "Stow.Core")
+	if not (okS and type(Stowaways) == "table" and type(Stowaways.OpenShelf) == "function") then return added end
 	local K = L.PhotoKit
 	local function shotStub(tbl, key, value)
 		local t = K and type(K.tour) == "function" and K.tour()

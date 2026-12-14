@@ -5,7 +5,7 @@
 --   the Explore page places it; until that page exists it has a page of its own (Stow.OpenShelf).
 -- API: Stow.Creature, Stow.PageFrame, Stow.Clock, Stow.Today, Stow.ExploreShelf, Stow.RefreshShelf, Stow.OpenShelf,
 --   Stow.RowReason, Stow.MaybeToast, Stow.Hint, Stow.Joke, Stow.SettingsOpen
--- Internals: HINTS, JOKES, PAD, GAP, FACE_ROW, RARE_SOON, WORDS, REASON, RARITY, shelves, tex, para, bars, spotRow, listOf, draw, redraw, slot, buildPage
+-- Internals: HINTS, JOKES, PAD, GAP, FACE_ROW, RARE_SOON, WORDS, REASON, RARITY, shelves, tall, tex, para, bars, spotRow, listOf, draw, redraw, slot, buildPage
 -- Uses: Stow.Core, Stow.Data, Stow.Timetable, Stow.Here, Stow.List, UI.Kit
 -- Later: UI.Window (UI.AddPage, UI.Show), Net.DriverList (W.DriverList.OpenFor), UI.Toasts (UI.Toast), UI.Stow.Stage
 --   (Stow.OpenStage), UI.Stow.List (Stow.OpenList)
@@ -84,6 +84,9 @@ local EYES = {
 	{ { 128, 154 }, { 128, 154 } }, { { 116, 146 }, { 116, 146 } }, { { 151, 137 }, { 151, 137 } }, { { 127, 125 }, { 127, 125 } },
 	{ { 128, 157 }, { 128, 157 } }, { { 128, 155 }, { 128, 155 } }, { { 116.5, 119 }, { 117, 116 } }, { { 128, 151 }, { 128, 151 } },
 }
+
+-- a region's height as a number, or nil while the game has none
+local function tall(f) return tonumber((f:GetHeight())) end
 
 local function tex(f, file, sub)
 	local t = f:CreateTexture(nil, "ARTWORK", nil, sub)
@@ -309,7 +312,7 @@ local function drawRow(r, e, day, w)
 	if button then
 		button:ClearAllPoints()
 		button:SetPoint("TOPLEFT", r, "TOPLEFT", PAD, -y)
-		y = y + (tonumber((button:GetHeight())) or 34) + GAP
+		y = y + (tall(button) or 34) + GAP
 	end
 	local h = y - GAP + PAD
 	r:SetSize(w, h)
@@ -386,14 +389,14 @@ local function draw(shelf)
 	for i = #list + 1, #shelf.rows do shelf.rows[i]:Hide() end
 	shelf.listBtn:ClearAllPoints()
 	shelf.listBtn:SetPoint("TOPLEFT", shelf, "TOPLEFT", 0, -y)
-	y = y + (tonumber((shelf.listBtn:GetHeight())) or 36) + 4
+	y = y + (tall(shelf.listBtn) or 36) + 4
 	shelf:SetSize(w, y)
 end
 
 local function redraw(shelf)
-	local was = tonumber((shelf:GetHeight())) or 0
+	local was = tall(shelf) or 0
 	Stow.Safe("shelf", draw, shelf)
-	if math.abs((tonumber((shelf:GetHeight())) or 0) - was) > 0.5 and shelf.onResize then Stow.Safe("shelf size", shelf.onResize) end
+	if math.abs((tall(shelf) or 0) - was) > 0.5 and shelf.onResize then Stow.Safe("shelf size", shelf.onResize) end
 end
 
 local function build(holder, width)
@@ -437,7 +440,7 @@ local function slot(content, width, x, y)
 	shelf:ClearAllPoints()
 	shelf:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
 	shelf:Show()
-	return (tonumber((shelf:GetHeight())) or 0) + 8, shelf
+	return (tall(shelf) or 0) + 8, shelf
 end
 
 -- Stow.ExploreShelf(content, width, x, y) -> room, shelf (never throws: 0 on any error or with Stowaways off)
@@ -478,7 +481,7 @@ local function buildPage()
 		fill()
 		local shelf = s.scroll.content.wuberStowShelf
 		if shelf then
-			shelf.onResize = function() s.scroll:SetContentHeight((tonumber((shelf:GetHeight())) or 0) + 16) end
+			shelf.onResize = function() s.scroll:SetContentHeight((tall(shelf) or 0) + 16) end
 		end
 		s.scroll:ScrollTo(0, true)
 	end
@@ -513,10 +516,10 @@ function Stow.SettingsOpen(r)
 	local function dim() open:SetAlpha(Stow.State() == "off" and 0.4 or 1) end
 	W.Listen("SETTINGS", dim)
 	dim()
-	local before = tonumber((r:GetHeight())) or 0
+	local before = tall(r) or 0
 	r.below = f
 	r.group:Layout()
-	local extra = (tonumber((r:GetHeight())) or before) - before
+	local extra = (tall(r) or before) - before
 	r.group.nextY = r.group.nextY + extra
 	return extra, open
 end
