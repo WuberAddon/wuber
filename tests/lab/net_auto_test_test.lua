@@ -100,24 +100,19 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	ok(sa.done, "A finished")
 	eq(a.env.Wuber.LabCrewWaiver, nil, "the crew waiver is taken back")
 	ok(sb.done, "B finished")
-	-- the rider with no names to whisper finds the driver only when the build joins WuberNet at once for her: before
-	-- that change she joins no channel, and the case must say so
-	local f = assert(io.open(H.root .. "/Wuber/Net/ChannelSlots.lua", "rb"))
-	local hasFix = f:read("*a"):find("WuberNet, place 1", 1, true) ~= nil
-	f:close()
+	-- the rider with no names to whisper is answered when the driver's rider gap ends, so her case passes too
 	local noSeed
 	for _, c in ipairs(sb.checks) do
 		if c.name:find("no names to whisper", 1, true) then noSeed = c end
 	end
 	ok(noSeed, "the no-names rider case ran")
-	io.write(("no-names rider (fix %s): %s %s\n"):format(hasFix and "in" or "not in", noSeed.result, noSeed.detail))
-	eq(noSeed.result, hasFix and "PASS" or "FAIL", "no-names rider: " .. noSeed.detail)
+	io.write(("no-names rider: %s %s\n"):format(noSeed.result, noSeed.detail))
+	eq(noSeed.result, "PASS", "no-names rider: " .. noSeed.detail)
 	ok(#b.env.Wuber.SeedList() > 0 and #b.env.Wuber.SEED_FOUNDERS > 0, "the built-in names are back")
 	local fails, passes = {}, 0
 	for _, s in ipairs({ sa, sb }) do
 		for _, c in ipairs(s.checks) do
-			-- (both sides save the rider's case: without the change it is the one FAIL)
-			if c.result == "FAIL" and not (c.name == noSeed.name and not hasFix) then fails[#fails + 1] = s.role .. " " .. c.name .. " (" .. c.detail .. ")" end
+			if c.result == "FAIL" then fails[#fails + 1] = s.role .. " " .. c.name .. " (" .. c.detail .. ")" end
 			if c.result == "PASS" then passes = passes + 1 end
 		end
 	end
