@@ -317,7 +317,6 @@ drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
 drawn	Exit the game completely and start it again once: this update adds new files.
 drawn	Explorer
-drawn	FLIGHT MAP
 drawn	FLIGHT PATHS NOTED
 drawn	Far Post
 drawn	Fares only
