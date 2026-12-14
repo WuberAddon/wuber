@@ -58,8 +58,8 @@ test("perf270 Theme.Tokens: SetText, SetWidth, and T.Fit skip redundant work whe
 
 	measureCalls = 0
 	Th.SetFont(fs, "heading", "bold")
-	Th.Fit(fs)
-	ok(measureCalls > 0, "T.Fit runs after SetFont changes font")
+	fs:SetWidth(60)
+	ok(measureCalls > 0, "SetWidth with same width still runs T.Fit after SetFont changes font")
 
 	Th.MeasureText = origMeasure
 	T.clean(w)

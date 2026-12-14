@@ -427,13 +427,18 @@ function T.OwnFont(eb)
 	return true
 end
 
+local fontDirty = setmetatable({}, { __mode = "k" })
+
 function T.SetFont(fs, size, weight)
 	local px = fontSize(size)
 	if type(size) == "string" and not weight then weight = T.WEIGHT[size] end
 	-- remembered for fitting: the size asked for (base) and the size drawn now
 	if type(fs) == "table" then
 		fs.wuberPx, fs.wuberWeight = px, weight or "medium"
-		if not fs.wuberFitting then fs.wuberBase = px end
+		if not fs.wuberFitting then
+			fs.wuberBase = px
+			fontDirty[fs] = true
+		end
 		T.allText[fs] = true
 	end
 	-- Arial Narrow runs small next to Inter: a touch larger keeps the layout
@@ -968,6 +973,7 @@ end
 
 function T.Fit(fs)
 	if type(fs) ~= "table" or fs.wuberFitting or not fs.wuberBase then return end
+	fontDirty[fs] = nil
 	-- (text fit) a label bound to its box (T.Box) runs the ladder in every language, also in the client's own font
 	-- (Russian, Korean, Chinese: measured by the game); every other label is fitted as before
 	local box = fs.wuberBox
@@ -1123,14 +1129,14 @@ function T.Text(parent, size, colour, justify, weight, layer)
 	if type(setText) == "function" and type(setWidth) == "function" then
 		fs.SetText = function(self, text)
 			local t = text ~= nil and tostring(text) or ""
-			if t == self.wuberText then return end
+			if t == self.wuberText and not fontDirty[self] then return end
 			setText(self, text)
 			self.wuberText = t
 			T.Fit(self)
 		end
 		fs.SetWidth = function(self, w)
 			local nw = tonumber(w)
-			if nw and self.wuberRoom == nw then return end
+			if nw and self.wuberRoom == nw and not fontDirty[self] then return end
 			setWidth(self, w)
 			self.wuberRoom = nw
 			T.Fit(self)
