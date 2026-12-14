@@ -1,9 +1,10 @@
-# THE overflow workflow. Its one copy is tools/ci-overflow/overflow.yml in WuberAddon/wuber; the overflow repository
-# wuber-garage/wuber-overflow holds it as .github/workflows/overflow.yml, unchanged except the @ref of the "uses:" line.
-# WuberAddon/wuber's own run checks that before it trusts a result (tools/ci-overflow/wait.py), so the two cannot drift.
-# It holds no test steps of its own: it calls WuberAddon/wuber's checks-heavy.yml, the very file the home run calls,
-# on the commit Wuber's run asked for. No secrets; the checkout is a public read.
-name: overflow
+# THE overflow workflow. Its one copy is tools/ci-overflow/split.yml in WuberAddon/wuber; the overflow repository
+# wuber-garage/wuber-overflow holds it as .github/workflows/split.yml, unchanged except the @ref of the "uses:" line
+# (the dispatcher on the maintainer's PC writes main's copy there). WuberAddon/wuber's own run checks that before it
+# trusts a result (tools/ci-overflow/wait.py), so the two cannot drift. It holds no test steps of its own: it calls
+# WuberAddon/wuber's checks-heavy.yml, the very file the home run calls, on the commit Wuber's run asked for, for the
+# overflow's share of the jobs (part: overflow). No secrets; the checkout is a public read.
+name: split
 run-name: ${{ inputs.title }}
 on:
   workflow_dispatch:
@@ -43,3 +44,4 @@ jobs:
       base_ref: ${{ inputs.base_ref }}
       head_ref: ${{ inputs.head_ref }}
       pr_head: ${{ inputs.pr_head }}
+      part: overflow

@@ -7,7 +7,8 @@
 #
 # Every job starts with the merge-check step (.github/actions/merge-check): it prints the tested commit and warns (never fails) when a pull request's merge commit is stale.
 # Which jobs run for which event (the required check is "all-checks"; do not rename it):
-#   pull_request (also Dependabot)     quick, quick-changed, suite x18, layout x9, layout-extra, layout-languages x5, all-checks   (36 jobs)
+#   pull_request (also Dependabot)     quick, quick-changed, suite x18, layout x9, layout-extra, layout-languages x5, all-checks   (36 jobs,
+#                                      20 of them in the overflow when split, plus route and overflow-wait)
 #   pull_request, docs only            quick, quick-changed, all-checks (route, overflow-wait and heavy are skipped)
 #   push to main or claude/look-260,   quick, suite x18, layout x9, layout-extra, layout-languages x5, all-checks (waits for every job)
 #   workflow_dispatch, nightly         (quick-changed is skipped: it only makes sense for a pull request)
@@ -33,16 +34,19 @@
 #                  changed (Wuber/Theme, UI, Locales, player text in Drive, the gate's own files; else the job passes at once and says so);
 #                  always on main, by hand and nightly. tools/pr-checks.sh runs the same pass locally only when asked (--mode fast).
 #   all-checks     merges the failing-test lists; it needs every job
-# The heavy jobs (suite, layout, layout-extra, layout-languages: 33 jobs) live in .github/workflows/checks-heavy.yml and run
-# either here (job "heavy") or, when WuberAddon's runners are all busy, in the overflow repository in the wuber-garage org,
-# which calls that same file on the same commit (tools/ci-overflow/README.md):
-#   route          decides home or overflow and starts the overflow run (repository variable CI_OVERFLOW: off or unset =
-#                  always home, the one switch back; on = overflow only while our own runners are busy; always = overflow
-#                  whenever it can, for tests). The secret OVERFLOW_DISPATCH_TOKEN can only start, read and cancel runs in
-#                  the overflow repository; no test step ever sees it, and forks never get it (they always run here).
-#   overflow-wait  (overflow only) waits for the overflow run, checks it ran this commit with this tree's checks-heavy.yml,
-#                  and passes its result on; if it does not start in time or cannot be trusted, "heavy" runs here instead
-#   heavy          the heavy jobs here (when route said home, or the overflow fell back)
+# The heavy jobs (suite, layout, layout-extra, layout-languages: 33 jobs) live in .github/workflows/checks-heavy.yml.
+# A pull request into main and a push to main are SPLIT: 13 of the 33 run here (job "heavy", WuberAddon's 40 runners) and
+# 20 at the same time in the overflow repository in the wuber-garage org (60 runners), which calls that same file on the
+# same commit (tools/ci-overflow/README.md). Release runs and pull requests into a release branch run all 33 here.
+#   route          decides split or all-home and starts the overflow run (repository variable CI_OVERFLOW: off or unset =
+#                  always home, the one switch back; on or always = split). It stays home when the dispatcher on the
+#                  maintainer's PC has not written its heartbeat (variable CI_OVERFLOW_HEARTBEAT) for over 2 minutes.
+#                  The secret OVERFLOW_DISPATCH_TOKEN can only start, read and cancel runs in the overflow repository;
+#                  no test step ever sees it, and forks never get it (they always run here).
+#   overflow-wait  (split only) waits for the overflow run, checks it ran this commit with this tree's checks-heavy.yml,
+#                  and passes its result on
+#   heavy          the jobs here: all 33, or the 13 of the home share
+#   fallback       the 20 overflow jobs here, when the overflow run did not start in 3 minutes or cannot be trusted
 name: checks
 on:
   pull_request:
@@ -156,7 +160,7 @@ jobs:
           OVERFLOW_TOKEN: ${{ secrets.OVERFLOW_DISPATCH_TOKEN }}
           CI_OVERFLOW: ${{ vars.CI_OVERFLOW }}
           CI_OVERFLOW_MAX_RUNS: ${{ vars.CI_OVERFLOW_MAX_RUNS }}
-          CI_HOME_SLOTS: ${{ vars.CI_HOME_SLOTS }}
+          CI_OVERFLOW_HEARTBEAT: ${{ vars.CI_OVERFLOW_HEARTBEAT }} # written by the dispatcher on the maintainer's PC
           EVENT: ${{ github.event_name }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
@@ -193,7 +197,8 @@ jobs:
           RUN_ATTEMPT: ${{ github.run_attempt }}
         run: python3 tools/ci-overflow/wait.py
       - name: Failing-test lists of the overflow run
-        if: always() && steps.wait.outputs.run_id != ''
+        # only a result that counts: after a fallback the checks run again here, and those lists are the true ones
+        if: always() && (steps.wait.outputs.result == 'success' || steps.wait.outputs.result == 'failure')
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.OVERFLOW_DISPATCH_TOKEN }}
@@ -204,14 +209,15 @@ jobs:
           find remote-dl -type f -name 'failed-*.txt' -exec cp {} remote-failed/ \;
           ls remote-failed
       - uses: actions/upload-artifact@v7
-        if: always() && steps.wait.outputs.run_id != ''
+        if: always() && (steps.wait.outputs.result == 'success' || steps.wait.outputs.result == 'failure')
         with:
           name: failed-overflow
           path: remote-failed/
           if-no-files-found: ignore
   heavy:
-    needs: [quick, route, overflow-wait]
-    if: ${{ !cancelled() && needs.quick.result == 'success' && needs.quick.outputs.heavy != 'no' && (needs.route.outputs.where != 'garage' || needs.overflow-wait.outputs.result == 'fallback') }}
+    # all 33 jobs when route said home; its home share (part=home) when the run is split, at the same time as the overflow
+    needs: [quick, route]
+    if: ${{ !cancelled() && needs.quick.result == 'success' && needs.quick.outputs.heavy != 'no' }}
     uses: ./.github/workflows/checks-heavy.yml
     with:
       repository: ${{ github.repository }}
@@ -220,8 +226,23 @@ jobs:
       base_ref: ${{ github.base_ref }}
       head_ref: ${{ github.head_ref }}
       pr_head: ${{ github.event.pull_request.head.sha }}
+      part: ${{ needs.route.outputs.where == 'garage' && 'home' || 'all' }}
+  fallback:
+    # the overflow's share at home: it did not start in time, could not be trusted, or waiting for it broke. A real red
+    # (result failure) is not run again: it fails all-checks.
+    needs: [quick, route, overflow-wait]
+    if: ${{ !cancelled() && needs.route.outputs.where == 'garage' && needs.overflow-wait.outputs.result != 'success' && needs.overflow-wait.outputs.result != 'failure' }}
+    uses: ./.github/workflows/checks-heavy.yml
+    with:
+      repository: ${{ github.repository }}
+      sha: ${{ github.sha }}
+      event: ${{ github.event_name }}
+      base_ref: ${{ github.base_ref }}
+      head_ref: ${{ github.head_ref }}
+      pr_head: ${{ github.event.pull_request.head.sha }}
+      part: overflow
   all-checks:
-    needs: [quick, quick-changed, route, overflow-wait, heavy]
+    needs: [quick, quick-changed, route, overflow-wait, heavy, fallback]
     # not after a cancel: a run cancelled by a newer push would otherwise hold the newer run "pending" until this job got
     # a runner at the back of the queue. The cancelled run's head is no longer the pull request's head, and the merge
     # tools need all-checks SUCCESS on the head, so a skipped all-checks never lets anything merge.
@@ -245,6 +266,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           QUICK_CHANGED: ${{ needs.quick-changed.result }}
           HEAVY: ${{ needs.heavy.result }}
+          FALLBACK: ${{ needs.fallback.result }}
           WHERE: ${{ needs.route.outputs.where }}
           WAIT: ${{ needs.overflow-wait.result }}
           REMOTE: ${{ needs.overflow-wait.outputs.result }}
