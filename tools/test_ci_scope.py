@@ -20,6 +20,7 @@ def layout(paths, before=LOGIC, after=LOGIC, lines=()):
 
 class Docs(unittest.TestCase):
     def test_docs_only(self):
+        self.fail("throwaway: a red quick job")
         for p in ("README.md", "AGENTS.md", "GEMINI.md", "docs/a.md", "docs/pic.png", "release/changes/x.md",
                   "release/notes.md", "site/index.html", "site/a.txt", ".agents/skills/x/SKILL.md", ".agents/notes.txt"):
             self.assertTrue(S.docs_only([p]), p)
