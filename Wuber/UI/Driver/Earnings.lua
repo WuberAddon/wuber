@@ -63,8 +63,9 @@ local function dayName(n)
 	local name = S(names[n])
 	return name and W.L[name] or WDAY[n % 7] or "?"
 end
--- (2.7.0) every per-hour figure names the days it averages, in these words
-local SPANS = W.LWords(function() return { today = W.L["average, today"], week = W.L["average, last 7 days"], month = W.L["average, last 30 days"] } end)
+-- (2.7.0) every per-hour figure names the days it averages, in these words. Each is only drawn joined into a label
+-- that wraps to a second line (perSub, the chart's caption: T.Lines( room), or a tooltip (tests: "earnings clear 5")
+local SPANS = W.LWords(function() return { today = W.L["average, today"], week = W.L["average, last 7 days"], month = W.L["average, last 30 days"] } end) -- Lines(
 
 local ENOUGH = 30 -- open minutes a bar needs before it counts
 
@@ -235,21 +236,32 @@ local function buildChart(s, ch, top)
 	ch.legend:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -(ch.base + 22))
 	ch.key = D.BuildRampKey(box)
 	ch.key:SetPoint("TOPRIGHT", box, "TOPRIGHT", -14, -(ch.base + 21))
-	ch.legend:SetWidth(INNER - 28 - ch.key.keyW - 8)
 	-- (w4) a legend that is cut on one line takes a second line, and the card is that much taller; the room is
 	-- taken for the longest of the three periods' words, so it holds whichever is chosen
-	local more = 0
-	for _, range in ipairs({ "today", "week", "month" }) do
-		ch.legend:SetText(W.L["Gold an hour, by time of day"] .. " · " .. SPANS[range])
-		if more == 0 and T.CutOneLine(ch.legend) then
-			D.WrapLines(ch.legend, 2)
-			more = T.DrawnSize("caption") + T.Spacing("caption")
+	local legend, room, more = ch.legend, INNER - 28 - ch.key.keyW - 8, 0
+	local function anyCut(isCut)
+		for _, range in ipairs({ "today", "week", "month" }) do
+			legend:SetText(W.L["Gold an hour, by time of day"] .. " · " .. SPANS[range])
+			if isCut() then return true end
+		end
+		return false
+	end
+	legend:SetWidth(room)
+	if anyCut(function() return T.CutOneLine(legend) end) then
+		D.WrapLines(legend, 2)
+		more = T.DrawnSize("caption") + T.Spacing("caption")
+		-- (2.7.0) still cut beside a wide colour key: the words take the whole width and the key goes under them
+		if anyCut(function() return type(legend.IsTruncated) == "function" and call(legend.IsTruncated, legend) == true end) then
+			room = INNER - 28
+			legend:SetWidth(room)
+			ch.key:SetPoint("TOPRIGHT", box, "TOPRIGHT", -14, -(ch.base + 24 + 2 * more))
+			more = more + 18
 		end
 	end
-	ch.legend:SetText(W.L["Gold an hour, by time of day"] .. " · " .. SPANS.today)
+	legend:SetText(W.L["Gold an hour, by time of day"] .. " · " .. SPANS.today)
 	ch.legendHit = CreateFrame("Frame", nil, box)
 	ch.legendHit:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -(ch.base + 20))
-	ch.legendHit:SetSize(INNER - 28 - ch.key.keyW - 8, 16 + more)
+	ch.legendHit:SetSize(room, 16 + more)
 	ch.legendHit:EnableMouse(true)
 	T.Tip(ch.legendHit, W.L["Gold an hour, by time of day"], W.L["Hollow: under 30 min open"])
 	return top + ch.base + 22 + 24 + more
@@ -665,7 +677,8 @@ local function sliceLift(content, view)
 		for _, r in ipairs({ f:GetRegions() }) do
 			local tx = r:GetObjectType() == "FontString" and r:IsShown() and r:GetText()
 			local t, b = N(r:GetTop()), N(r:GetBottom())
-			if type(tx) == "string" and tx:match("%S") and t and b and top - t < edge - 0.5 and top - b > edge + 0.5 then
+			-- (2.7.0) a text that starts exactly on the edge counts too: the game's rounding cuts it
+			if type(tx) == "string" and tx:match("%S") and t and b and top - t < edge + 0.5 and top - b > edge + 0.5 then
 				edge = top - t - 2
 			end
 		end

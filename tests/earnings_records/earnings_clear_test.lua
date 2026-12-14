@@ -7,9 +7,9 @@ local test, eq, ok = T.test, T.eq, T.ok
 local DAY = 86400
 local NAMES = { [0] = "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
 
-local function world(seed, advanced)
+local function world(seed, advanced, loc)
 	local w = T.newWorld()
-	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	local a = T.driver(w, T.ANITA, { spot = "Undercity", locale = loc, languageOn = loc ~= nil })
 	w:advance(15)
 	local W = a.W
 	local time, date = a.env.time, a.env.date or os.date
@@ -100,7 +100,7 @@ test("earnings clear 3: the best square's numbers show before any tap", function
 	for _, c in ipairs(e.heat.cells) do
 		if c ~= e.heat.bestCell then other = c break end
 	end
-	other:GetScript("OnClick")(other, "LeftButton")
+	a:clickOn(other)
 	w:advance(1)
 	e.update()
 	ok(box():find("nothing yet", 1, true), "the tapped square: " .. box())
@@ -117,6 +117,27 @@ test("earnings clear 4: a week with no hour with a ride hides the line", functio
 		local w, _, e = world(seed)
 		ok(e.bestHour and not e.bestHour:IsShown(), "hidden")
 		eq(e.bestHour:GetText() or "", "", "and empty")
+		T.clean(w)
+	end
+end)
+
+-- the three periods' words are only ever drawn joined into two labels that wrap (the line under the big figure and the
+-- chart's caption), so the sweep's text fit coverage cannot see them: every language, period and width here instead
+test("earnings clear 5: the labels that name the span are whole in all nine languages", function()
+	for _, loc in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+		local w, a, e = world(function(hour)
+			hour(0, { 100000 }, 60)
+			return week(hour)
+		end, true, loc)
+		eq(a.W.Locale.Code(), loc, "a client in that language")
+		for i = 1, 3 do
+			tap(a, w, e, i)
+			local spans = { a.W.L["average, today"], a.W.L["average, last 7 days"], a.W.L["average, last 30 days"] }
+			for name, fs in pairs({ sub = e.perSub, legend = e.chart.legend, best = e.bestHour }) do
+				if name ~= "best" then ok(plain(fs:GetText()):find(spans[i], 1, true), loc .. " " .. name .. ": " .. plain(fs:GetText())) end
+				ok(not fs:IsTruncated(), tostring(fs:GetWidth()) .. " lines=" .. tostring(fs.wuberLines) .. " wrapped=" .. tostring(fs.wuberWrapped) .. " font=" .. tostring(select(2, fs:GetFont())) .. " sw=" .. tostring(fs:GetStringWidth()) .. " h=" .. tostring(fs:GetStringHeight()) .. " chartshown=" .. tostring(e.chart.chartBox:IsShown()) .. " " .. loc .. " " .. name .. " is cut: " .. plain(fs:GetText()))
+			end
+		end
 		T.clean(w)
 	end
 end)
