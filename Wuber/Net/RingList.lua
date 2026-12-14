@@ -1731,9 +1731,10 @@ function Mod.heardZ(addr, name, key, fields, chan)
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		m.form = "Z"
-		noteNamed(key, m.chanPlace)
 		local rr = W.Mod("Net.RingRider")
-		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
+		-- (her header's place is a voice only once the table is taken as an answer: a late or unasked one names nothing)
+		if rr and type(rr.heardM) == "function" then
+			if rr.heardM(addr, name, key, m) == true then noteNamed(key, m.chanPlace) end
 		else S.stats.ignored = S.stats.ignored + 1 end
 	end)
 	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
@@ -1764,8 +1765,8 @@ function Mod.heardI(addr, name, key, fields, chan)
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		m.form = "I"
-		noteNamed(key, m.chanPlace)
-		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
+		if rr and type(rr.heardM) == "function" then
+			if rr.heardM(addr, name, key, m) == true then noteNamed(key, m.chanPlace) end
 		else S.stats.ignored = S.stats.ignored + 1 end
 		if rr and type(rr.syncNext) == "function" then rr.syncNext(key) end
 	end)
