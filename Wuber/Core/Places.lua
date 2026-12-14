@@ -369,7 +369,7 @@ local function lowerWords(s)
 	end)
 	s = s:gsub("\208([\129\144-\175])", function(c)
 		local n = c:byte()
-		if n == 129 then return "\209\145" end
+		if n == 129 then return string.char(209, 145) end -- (built here: matched, never drawn)
 		if n <= 159 then return "\208" .. string.char(n + 32) end
 		return "\209" .. string.char(n - 32)
 	end)
