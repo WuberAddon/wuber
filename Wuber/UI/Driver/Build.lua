@@ -435,6 +435,53 @@ do
 	end
 end
 
+-- (2.7.0) The pill beside the big button, the window's and the small console's: "gift" once the ride it is about
+-- is under way, else "skip"; nil: no pill (Simple mode, nobody, or that ride is a gift already).
+local UNDER_WAY = { summoning = true, waiting = true, arrived = true }
+function D.PillKind()
+	if type(W.Advanced) ~= "function" or not W.Advanced() then return nil end
+	local c = dr("SkipTarget")
+	if type(c) ~= "table" then return nil end
+	local under = dr("Mode") ~= "raid" and c.state ~= "paid" and c.state ~= "done" and c.state ~= "lead"
+		and (UNDER_WAY[c.state] or (tonumber(c.tries) or 0) > 0)
+	if not under then return "skip" end
+	if c.gifted then return nil end
+	return "gift"
+end
+
+function D.PillWord()
+	return D.PillKind() == "gift" and W.L["Gift ride"] or W.L["Skip"]
+end
+
+function D.PillTip()
+	local c = dr("SkipTarget")
+	local who = type(c) == "table" and short(c.name) or W.L["this rider"]
+	if D.PillKind() == "gift" then return W.Lf("Gift %s's ride: no fare, no reminder, nobody is blocked.", who) end
+	return W.Lf("Skip %s: off the list, nothing is said. Shift-click: skip and block.", who)
+end
+
+function D.PillClick()
+	if D.PillKind() == "gift" then
+		local c = dr("SkipTarget")
+		if call(DR.GiftRide, c) == true then toast(W.Lf("%s's ride is a gift", short(c.name)), "info") end
+		D.Refresh()
+		return
+	end
+	local block = call(IsShiftKeyDown) == true
+	-- (AUD-196) "and blocked" only when Skip really put them on the blocklist: a rider only owed a
+	-- sorry (or a raider) is just skipped, so Shift-click gets the plain Skip's toast
+	local list = type(DR.db) == "table" and DR.db.blocklist
+	local target = block and dr("SkipTarget")
+	local key = type(target) == "table" and W.Key and call(W.Key, target.name)
+	local was = key and type(list) == "table" and list[key] ~= nil
+	local c = call(DR.Skip, block)
+	if type(c) == "table" then
+		local now = key and type(list) == "table" and list[key] ~= nil
+		toast((block and now and not was) and W.Lf("%s is skipped and blocked", short(c.name)) or W.Lf("%s is skipped", short(c.name)), "info")
+	end
+	D.Refresh()
+end
+
 -- The hero card: the big button's slot (the lower part; the secure WuberDriveButton is laid
 -- over it) under a band that holds the Skip pill. The card's violet fill, rim and glow are
 -- drawn here; docked, the button shows only its words and its accent line on top.
@@ -506,26 +553,8 @@ local function buildSlot(v)
 	safeScript(skip, "OnEnter", function(self) self.fill:SetColor("white", 0.2) end)
 	safeScript(skip, "OnLeave", function(self) self.fill:SetColor("white", 0.12) end)
 	T.Press(skip, { fill = skip.fill })
-	safeScript(skip, "OnClick", function()
-		local block = call(IsShiftKeyDown) == true
-		-- (AUD-196) "and blocked" only when Skip really put them on the blocklist: a rider only owed a
-		-- sorry (or a raider) is just skipped, so Shift-click gets the plain Skip's toast
-		local list = type(DR.db) == "table" and DR.db.blocklist
-		local target = block and dr("SkipTarget")
-		local key = type(target) == "table" and W.Key and call(W.Key, target.name)
-		local was = key and type(list) == "table" and list[key] ~= nil
-		local c = call(DR.Skip, block)
-		if type(c) == "table" then
-			local now = key and type(list) == "table" and list[key] ~= nil
-			toast((block and now and not was) and W.Lf("%s is skipped and blocked", short(c.name)) or W.Lf("%s is skipped", short(c.name)), "info")
-		end
-		D.Refresh()
-	end)
-	T.Tip(skip, W.L["Skip"], function()
-		local c = dr("SkipTarget")
-		local who = type(c) == "table" and short(c.name) or W.L["this rider"]
-		return W.Lf("Skip %s: off the list, nothing is said. Shift-click: skip and block.", who)
-	end)
+	safeScript(skip, "OnClick", function() D.PillClick() end)
+	T.Tip(skip, function() return D.PillWord() end, function() return D.PillTip() end)
 	skip:Hide()
 	v.skip = skip
 

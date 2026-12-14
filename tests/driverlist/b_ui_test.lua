@@ -1,4 +1,4 @@
--- Driver list, Build B: the list bar on Home (Sort, Free only, hidden count, recent places), the driver's note on the row,
+-- Driver list, Build B: the list bar on Home (Sort, Open now, hidden count, recent places), the driver's note on the row,
 -- in its tip and on Confirm, the "heard" words for a quiet driver, and asking a driver as before.
 -- Loaded by tests/run.lua with its helper table T (tests/driverlist/ is found by name, no line needed there).
 local T = ...
@@ -90,7 +90,7 @@ for _, n in ipairs({ 0, 1, 12 }) do
 				ok(has(r, "Tell me when a driver opens") and has(r, "More"), "the empty state has main button and More")
 			else
 				ok(has(r, "Sort: Price"), "the Sort chip shows: " .. texts(r))
-				ok(has(r, "Free only"), "the Free only chip shows")
+				ok(has(r, "Open now"), "the Open now chip shows")
 				ok(has(r, "Drivers set their own price and note. Wuber can't check them."), "the grey line shows")
 				ok(H.visible(s.listBar), "the bar frame is up")
 			end
@@ -137,8 +137,8 @@ test("driver list B: the Sort chip switches Price and Ready now, reorders and is
 	T.clean(w2)
 end)
 
--- 3. Free only
-test("driver list B: Free only hides busy, paused and full drivers, says how many, Show turns it off, never saved", function()
+-- 3. Open now
+test("driver list B: Open now hides busy, paused and full drivers, says how many, Show turns it off, never saved", function()
 	local w = T.newWorld()
 	local r = rider(w)
 	beacon(w, "Open One", { price = 5000 })
@@ -148,7 +148,7 @@ test("driver list B: Free only hides busy, paused and full drivers, says how man
 	showHome(w, r)
 	eq(order(r), "open one,full one,busy one,paused one", "control: everyone is listed")
 	ok(not has(r, "hidden"), "no hidden line yet")
-	r:clickText("Free only")
+	r:clickText("Open now")
 	w:advance(1)
 	eq(order(r), "open one", "only the free driver")
 	ok(has(r, "3 busy drivers hidden · Show"), "the grey line says how many: " .. texts(r))
@@ -156,7 +156,7 @@ test("driver list B: Free only hides busy, paused and full drivers, says how man
 	w:advance(1)
 	eq(order(r), "open one,full one,busy one,paused one", "Show turns it off")
 	ok(not has(r, "hidden"), "the line is gone")
-	r:clickText("Free only")
+	r:clickText("Open now")
 	w:advance(1)
 	eq(order(r), "open one", "on again")
 	local saved = r.W.db.ui
@@ -165,12 +165,12 @@ test("driver list B: Free only hides busy, paused and full drivers, says how man
 	T.clean(w)
 end)
 
-test("driver list B: Free only with everyone busy leaves the line and the chip, not the empty screen", function()
+test("driver list B: Open now with everyone busy leaves the line and the chip, not the empty screen", function()
 	local w = T.newWorld()
 	local r = rider(w)
 	beacon(w, "Busy One", { state = "busy", queue = 1 })
 	showHome(w, r)
-	r:clickText("Free only")
+	r:clickText("Open now")
 	w:advance(1)
 	ok(has(r, "1 busy driver hidden · Show"), "one hidden: " .. texts(r))
 	ok(not has(r, "No drivers online"), "the empty screen does not say nobody is online")
@@ -320,7 +320,7 @@ test("driver list B: requesting from a row goes through Confirm and the existing
 	local before = #w:messages(nil, TESTCHAR)
 	r:clickText("Sort: Price")
 	w:advance(1)
-	r:clickText("Free only")
+	r:clickText("Open now")
 	w:advance(1)
 	eq(#w:messages(nil, TESTCHAR), before, "the list bar sends nothing")
 	local key = r.W.Key(T.ANITA)
@@ -349,7 +349,7 @@ local function takesItsClick(r, f, what)
 	ok(p == f, what .. " is covered by " .. tostring(top and top:GetDebugName()))
 end
 
-test("driver list B: Sort, Free only, Show and a recent place each take their own click", function()
+test("driver list B: Sort, Open now, Show and a recent place each take their own click", function()
 	local w = T.newWorld()
 	local r = rider(w)
 	seen(w, "Orgrimmar", { "Aa One", "Aa Two" })
@@ -359,8 +359,8 @@ test("driver list B: Sort, Free only, Show and a recent place each take their ow
 	showHome(w, r)
 	local s = r.W.UI.state.screens.home
 	takesItsClick(r, s.listBar.sort, "the Sort chip")
-	takesItsClick(r, s.listBar.free, "the Free only chip")
-	r:clickText("Free only")
+	takesItsClick(r, s.listBar.free, "the Open now chip")
+	r:clickText("Open now")
 	w:advance(1)
 	takesItsClick(r, s.listFoot.show, "the Show button")
 	-- the chip is under the fold of a short window: the player scrolls the list to its end

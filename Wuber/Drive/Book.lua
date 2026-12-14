@@ -2,7 +2,7 @@
 -- Purpose: the driver's customer book (round 9, Y1 and Y3): one note per rider, the Gifted stamp and the
 --   "Get Wuber" stamp, the facts the earnings log already has (rides, last ride, last place), and the
 --   book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
--- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CustomerFacts, DR.Customers, DR.GetAppState,
+-- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.CustomerFacts, DR.Customers, DR.GetAppState,
 --   DR.ServeHold, DR.SetServeHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
 --   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice
 -- Internals: book, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
@@ -601,6 +601,23 @@ function DR.SetGifted(name)
 	pushAll(rec)
 	call("Changed")
 	return true, rec.gift
+end
+
+-- (2.7.0) Whether c's ride can still be made a gift: a listed ride, not yet paid or finished, not already one.
+function DR.CanGift(c)
+	return type(c) == "table" and not c.gifted and not c.prepaid and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid"
+		and DR.customers ~= nil and DR.customers[c.key] == c
+end
+
+-- (2.7.0) "Gift ride": no fare for this one ride, at any point of it. The mark is the ride's own: the book's
+-- once-per-customer stamp is neither needed nor a limit. Returns true when the ride became a gift.
+function DR.GiftRide(c)
+	if not DR.CanGift(c) then return false end
+	c.gifted = true
+	c.short, c.shortTold = nil, nil
+	if W.InGroup() then call("SendState", c) end -- the crew windows bill this ride too
+	call("Changed")
+	return true
 end
 
 -- Whether this rider left owing (Drive.Mail's list: it goes when they pay, or after 30 days).

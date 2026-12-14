@@ -476,9 +476,9 @@ W.blocked = {}
 -- cap names: "accept" (AcceptGroup), "trade" (AcceptTrade / SetTradeMoney), "leave" (LeaveParty);
 -- 2.0's driver engine adds "invite" (InviteUnit), "chat" (SendChatMessage), "comm" (the
 -- crew's addon messages), "bell" (the alert character's whispers) and "trade-open"
--- (InitiateTrade).
+-- (InitiateTrade); "trade-close" (CloseTrade, 2.7.0: a gifted ride's trade).
 local CAP_OF = { { "AcceptGroup", "accept" }, { "DeclineGroup", "decline" }, { "AcceptTrade", "trade" }, { "SetTradeMoney", "trade" },
-	{ "LeaveParty", "leave" }, { "InitiateTrade", "trade-open" }, { "InviteUnit", "invite" },
+	{ "LeaveParty", "leave" }, { "InitiateTrade", "trade-open" }, { "CloseTrade", "trade-close" }, { "InviteUnit", "invite" },
 	{ "SendChatMessage", "chat" } }
 local QUIET = { accept = true, decline = true, leave = true }
 local guard, lastTry = nil, nil
