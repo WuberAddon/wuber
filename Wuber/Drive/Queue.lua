@@ -1422,18 +1422,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 	end
 	c.cashier, c.paidAt = from, now
 	if c.paid >= price or byHand or o().acceptUnder then
-		c.short = nil
-		if RANK[c.state] < RANK.paid then
-			-- 2.3.0: a 2.3.0 app rider in the group who paid by trade before arriving is
-			-- still summoned; "paid" once here (QueueTick), so a ride that fails first can earn a raincheck
-			if not byHand and RANK[c.state] >= RANK.joined and RANK[c.state] < RANK.arrived
-				and W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0") then
-				c.prepaid = true
-			else
-				DR.session.rides = DR.session.rides + 1
-				DR.SetState(c, "paid")
-			end
-		end
+		DR.Settle(c, byHand)
 	else
 		c.short, c.shortTold = true, nil
 	end
@@ -1938,6 +1927,7 @@ function DR.QueueTick(now)
 	if DR.AutoPauseCheck then DR.AutoPauseCheck() end -- (driver auto pause) a flight has no event of its own at landing
 	if DR.CheckLastRide then DR.CheckLastRide() end
 	DR.PlaceSweep()
+	DR.SettleShort()
 	for key, c in pairs(DR.customers) do
 		local unit = DR.units[key]
 		local state, age = c.state, now - (c.at or now)

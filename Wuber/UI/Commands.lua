@@ -13,7 +13,8 @@
 -- From: Commands.lua 1-481 (Wuber 2.2.1)
 --
 -- Commands: /wuber (and /ride) open or close the app; everything else lives in the app's
--- Settings screen. "/wuber help" (and any word Wuber doesn't know) opens Settings.
+-- Settings screen. "/wuber help" opens Settings. Any other words are read as a place ("/wuber tanaris",
+-- "/ride take me to booty bay": W.PlaceFromWords), and open its page, or "Where to?" with the words in it.
 -- "/wuber netreport" opens this session's network report to copy (UI.Bug: counts only, no names; a line on Help says so).
 -- "/wuber bug" opens the bug report to copy (UI.Bug; also "Report a bug" in Settings and Help).
 --
@@ -635,6 +636,27 @@ end
 
 ---------------------------------------------------------------------------
 
+-- "/wuber <place>" (and "/ride <place>"): the place's page, for this character's side. A zone opens the "Where to?"
+-- list of the drivers going anywhere in it. A line that names no place, or two equally, opens "Where to?" with the
+-- words in the box. It only opens pages: a request always needs the player's own click.
+local function goTo(line)
+	local ui = W.UI
+	if type(ui) ~= "table" or type(ui.Show) ~= "function" or type(ui.SetSearch) ~= "function"
+		or type(W.PlaceFromWords) ~= "function" then
+		help()
+		return
+	end
+	local place, _, words = W.PlaceFromWords(line)
+	if words == "settings" or words == "options" or words == "help" then
+		help()
+	elseif place and place.kind ~= "zone" then
+		W.Safe("place", ui.Show, "place", place.name)
+	else
+		W.Safe("where to", ui.Show, "book")
+		W.Safe("where to", ui.SetSearch, place and place.name or words, not place)
+	end
+end
+
 local function run(msg)
 	msg = (str(msg) or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	local cmd, rest = msg:match("^(%S*)%s*(.-)$")
@@ -689,8 +711,11 @@ local function run(msg)
 		W.Safe("eats", W.Eats.Command, rest) -- (2.6.0) /wuber eats on | off: Wuber Eats' saved switch (Eats/Switch.lua)
 	elseif cmd == "vig" then
 		if type(W.UnlockVig) == "function" then W.Safe("vig", W.UnlockVig, rest) end
+	elseif cmd == "help" or cmd == "settings" or cmd == "options" or cmd == "perf" or cmd == "emblem"
+		or cmd == "language" or cmd == "eats" then
+		help() -- the Settings screen (also a command word whose part isn't loaded)
 	else
-		help() -- "help", "settings", "options" or anything else: the Settings screen
+		goTo(msg)
 	end
 end
 W.SlashCommand = run

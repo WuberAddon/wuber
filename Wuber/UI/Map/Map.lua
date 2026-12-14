@@ -222,11 +222,7 @@ end
 -- The known place under the cursor on the world map (W.PLACES entry), or nil. A place counts
 -- within ~26 pixels of its spot; on a city's own map, anywhere. wide = true (a click) also
 -- takes the nearest place on the zone under the cursor, then the zone's main place.
-function M.PlaceUnderCursor(wide)
-	if not MapShown() then return nil end
-	local child, shown = Canvas(), ShownMapID()
-	if not (child and shown) then return nil end
-	local stitched = Stitched()
+local function PlaceAtCursor(wide, child, shown, stitched) -- what the caller has read of the shown map
 	local cx, cy, u, v = CursorOnCanvas(child, shown, stitched)
 	if not cx then return nil end
 	local w, h, s = CanvasMetrics(child)
@@ -286,6 +282,13 @@ function M.PlaceUnderCursor(wide)
 		if ok and type(p) == "table" then return p end
 	end
 	return MainPlace(zoneMap)
+end
+
+function M.PlaceUnderCursor(wide)
+	if not MapShown() then return nil end
+	local child, shown = Canvas(), ShownMapID()
+	if not (child and shown) then return nil end
+	return PlaceAtCursor(wide, child, shown, Stitched())
 end
 
 -- drivers to a place (open or busy, not paused, not hidden, not me): count, cheapest fare
@@ -394,6 +397,7 @@ local function HoverTag(child)
 	text:SetTextColor(TEXT[1], TEXT[2], TEXT[3], 1)
 	tag.text = text
 	tag:Hide()
+	tag.wuberShown = false
 	hover.tag = tag
 	return tag
 end
@@ -438,6 +442,7 @@ local function CornerButton()
 		end)
 	end)
 	b:Hide()
+	b.wuberShown = false
 	hover.button = b
 	return b
 end
@@ -604,7 +609,7 @@ local function UpdateOnlyPill()
 	PaintOnlyPill(b, W.db and W.db.mapOnly and true or false)
 	PlaceOnlyPill()
 	b:Show()
-	if hover.button and hover.button:IsShown() then PlaceCornerButton(hover.button) end
+	if hover.button and hover.button.wuberShown then PlaceCornerButton(hover.button) end
 end
 
 function M.Veil()
@@ -615,22 +620,28 @@ function M.OnlyPill()
 	return onlyPill
 end
 
+-- the tag and the corner button are shown and hidden here alone, so their own flag says which they are
+local function SetHoverShown(f, on)
+	if not f or f.wuberShown == on then return end
+	f.wuberShown = on
+	if on then f:Show() else f:Hide() end
+end
+
 local function HideHover()
-	if hover.tag then hover.tag:Hide() end
-	if hover.button then hover.button:Hide() end
+	SetHoverShown(hover.tag, false)
+	SetHoverShown(hover.button, false)
 	hover.place, hover.at = nil, nil
 end
 
--- 10 Hz while the map shows: the tag by the cursor and the corner button
-local function UpdateHover()
+-- 10 Hz while the map shows: the tag by the cursor and the corner button (shown, stitched: the tick has read them)
+local function UpdateHover(shown, stitched)
 	local child = Canvas()
 	if not (child and MapShown() and PinsOn()) then HideHover() return end
-	local place = M.PlaceUnderCursor(false)
-	local now = W.Now()
+	if not shown then shown, stitched = ShownMapID(), Stitched() end
+	local place = shown and PlaceAtCursor(false, child, shown, stitched)
 	local b = CornerButton()
 	if place then
-		hover.place, hover.at = place, now
-		local shown, stitched = ShownMapID(), Stitched()
+		hover.place, hover.at = place, W.Now()
 		local cx, cy = CursorOnCanvas(child, shown, stitched)
 		local w, h, s = CanvasMetrics(child)
 		local tag = HoverTag(child)
@@ -647,17 +658,24 @@ local function UpdateHover()
 				tag.level = level
 				tag:SetFrameLevel(math.min(9990, level))
 			end
-			tag:Show()
+			SetHoverShown(tag, true)
 		else
-			tag:Hide()
+			SetHoverShown(tag, false)
 		end
-	elseif hover.tag then
-		hover.tag:Hide()
+	else
+		SetHoverShown(hover.tag, false)
 	end
 	if not b then return end
-	local okm, overButton = call(b, "IsMouseOver")
-	overButton = okm and W.Plain(overButton) == true and b:IsShown()
-	local keep = hover.place and (place or overButton or (hover.at and now - hover.at <= GRACE))
+	-- over a place it stays; else (after one) while the cursor is on the shown button, or for GRACE seconds
+	local keep = place
+	if not keep and hover.place then
+		local over = false
+		if b.wuberShown then
+			local okm, on = call(b, "IsMouseOver")
+			over = okm and W.Plain(on) == true
+		end
+		keep = over or (hover.at and W.Now() - hover.at <= GRACE)
+	end
 	if keep then
 		local p = place or hover.place
 		if b.place ~= p then
@@ -672,14 +690,14 @@ local function UpdateHover()
 			b:SetFrameLevel(math.min(9990, level + 600))
 		end
 		PlaceCornerButton(b)
-		b:Show()
+		SetHoverShown(b, true)
 	else
 		hover.place = nil
-		b:Hide()
+		SetHoverShown(b, false)
 		b.place = nil
 	end
 end
-M.UpdateHover = UpdateHover
+M.UpdateHover = function() UpdateHover() end
 
 -- Ctrl + left click on the map (a click, not the end of a drag)
 local downX, downY, downPlace
@@ -809,9 +827,9 @@ local function Tick(self, elapsed)
 			Layout(false)
 			UpdateRoute()
 		end
-		UpdateHover()
+		UpdateHover(id, st)
 		PlaceOnlyPill()
-		if hover.button and hover.button:IsShown() then PlaceCornerButton(hover.button) end
+		if hover.button and hover.button.wuberShown then PlaceCornerButton(hover.button) end
 	end)
 end
 

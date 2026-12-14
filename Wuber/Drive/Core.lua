@@ -464,10 +464,17 @@ function DR.Lock()
 	return nil
 end
 
+-- A character's class cannot change while the interface is loaded (another character means a reload), so one
+-- readable answer after login is kept. Nothing, an error or a secret value is asked again, as is a replaced UnitClass.
+local classFile, classFn
 function DR.Class()
-	if type(UnitClass) ~= "function" then return nil end
-	local ok, _, file = pcall(UnitClass, "player")
-	return ok and str(file) or nil
+	local fn = UnitClass
+	if type(fn) ~= "function" then return nil end
+	if fn == classFn then return classFile end
+	local ok, _, file = pcall(fn, "player")
+	local token = ok and str(file) or nil
+	if token and W.loggedIn then classFile, classFn = token, fn end
+	return token
 end
 
 function DR.IsWarlock() return DR.Class() == "WARLOCK" end

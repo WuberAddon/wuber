@@ -27,12 +27,20 @@ local UI = W.UI
 -- Minimap button
 ---------------------------------------------------------------------------
 
+local function shownFrame(name)
+	local f = rawget(_G, name)
+	if type(f) == "table" and type(f.IsVisible) == "function" and f:IsVisible() then return f end
+	return nil
+end
+
 local function boxOf(f, ue)
-	if not (type(f) == "table" and type(f.IsVisible) == "function" and f:IsVisible()) then return nil end
-	local l, r, bt, tp, e = N(f:GetLeft()), N(f:GetRight()), N(f:GetBottom()), N(f:GetTop()), N(f:GetEffectiveScale())
-	if not (l and r and bt and tp and e and ue > 0) then return nil end
+	if not f then return nil end
+	local l, bt, w, h = f:GetRect()
+	l, bt, w, h = N(l), N(bt), N(w), N(h)
+	local e = N(f:GetEffectiveScale())
+	if not (l and bt and w and h and e) then return nil end
 	local k = e / ue
-	return { l * k, r * k, bt * k, tp * k }
+	return { l * k, (l + w) * k, bt * k, (bt + h) * k }
 end
 
 local function overlapsBox(a, b)
@@ -42,21 +50,23 @@ end
 local function dodgeAngle(b, baseDeg, r)
 	if type(InCombatLockdown) == "function" and call(InCombatLockdown) == true then return baseDeg end
 	if type(UIParent) ~= "table" then return baseDeg end
+	-- with neither drive frame on screen there is nothing to step away from: measure nothing
+	local drive, mini = shownFrame("WuberDriveButton"), shownFrame("WuberDriveMini")
+	if not (drive or mini) then return baseDeg end
 	local ue = N(UIParent:GetEffectiveScale())
-	local sw, sh = N(UIParent:GetWidth()), N(UIParent:GetHeight())
+	local sw, sh = UIParent:GetSize()
+	sw, sh = N(sw), N(sh)
 	local me = N(Minimap:GetEffectiveScale())
 	local mx, my = Minimap:GetCenter()
 	mx, my = N(mx), N(my)
 	if not (ue and ue > 0 and sw and sh and me and me > 0 and mx and my) then return baseDeg end
 	local avoid = {}
-	for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini" }) do
-		local box = boxOf(rawget(_G, name), ue)
-		if box then avoid[#avoid + 1] = box end
-	end
+	avoid[#avoid + 1] = boxOf(drive, ue)
+	avoid[#avoid + 1] = boxOf(mini, ue)
 	if #avoid == 0 then return baseDeg end
 	local k = me / ue
-	local bw = (N(b:GetWidth()) or 32) * k
-	local bh = (N(b:GetHeight()) or 32) * k
+	local bw, bh = b:GetSize()
+	bw, bh = (N(bw) or 32) * k, (N(bh) or 32) * k
 	local cx0, cy0 = mx * k, my * k
 	local rk = r * k
 	local function clearAt(deg, checkScreen)
