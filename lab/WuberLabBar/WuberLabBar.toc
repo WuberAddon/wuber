@@ -5,6 +5,10 @@
 ## Version: 1.0.0
 ## Dependencies: WuberLab
 ## SavedVariablesPerCharacter: WuberLabBarDB
+## SavedVariables: WuberLabNetLog
 
 StepsData.lua
+NetTest.lua
+NetAuto.lua
+NetFull.lua
 Bar.lua

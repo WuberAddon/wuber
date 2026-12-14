@@ -4,4 +4,5 @@ Changelog: New effects for every big moment of a ride: the summon portal, a book
 # Wuber/FX/Moments.lua (the thanks after a ride; driver found, booking, five stars and Tonight's goal on their existing events)
 # Wuber/FX/Nameplates.lua (the warlock's portal on my driver's nameplate while they cast my summon)
 Player text: Thanks for riding with Wuber
-Restart: yes (new art files in Wuber/Media/fx)
+# new art files in Wuber/Media/fx
+Restart: yes

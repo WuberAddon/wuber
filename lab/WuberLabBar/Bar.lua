@@ -308,6 +308,8 @@ end, true)
 
 button("End test", 104, "End test: marks \"potato end\" with a screenshot, switches the trail and the flight recorder off, then asks you to click More, then Reload, so every log and the recording are saved (the game blocks a reload from an addon). Then log out normally (not Alt-F4) and tell Claude. Say \"potato\" out loud as you click it.", function()
 	markTestClick()
+	local net = rawget(_G, "WuberLabNetTest")
+	if net and net.endCrewWaiver then net.endCrewWaiver() end
 	lab("huh potato end")
 	ding()
 	if trailOn() then lab("trail off") end
@@ -327,6 +329,14 @@ button("Auto round", 112, "Auto round: the game looks over the Wuber screens by 
 	taintForRun()
 	factsForGood()
 	lab("round")
+end, true)
+
+-- the whole two-account test (NetFull.lua): pressed once on each account
+button("Auto test", 100, "Auto test: the whole 2.6.5 test by itself. Press it on your Warlock and on your second account, standing together and not grouped (Shift-click on the second one if it is a Warlock too). Then leave both alone (about 25 minutes) and press the big button each time it shows. Every check says PASS or FAIL in chat.", function()
+	local T = rawget(_G, "WuberLabNetTest")
+	if not (T and T.actions["Auto test"]) then say("NetFull.lua isn't loaded: close the game fully and start it again") return end
+	taintForRun()
+	T.actions["Auto test"]()
 end, true)
 
 button("Steps", 72, "Shows or hides the testing session steps (what is left for you to do by hand, with tick boxes).", function() toggleNote() end)
@@ -471,6 +481,10 @@ item("Full Auto round", "Full Auto round: the whole round on any language (every
 	factsForGood()
 	lab("round full")
 end)
+item("Network test", "Network test (2.6.5): buttons for the channel checks: your Wuber channels, the net report, filling and freeing channel slots, and the two account password, mute, kick and ban checks. What happens is printed with CK in front and saved for Claude.", function()
+	local T = rawget(_G, "WuberLabNetTest")
+	if T then T.Toggle() else say("Network test isn't loaded (a new file: restart the game fully once)") end
+end)
 item("Channel check", "Channel check (reads only, sends nothing): lists the chat channels this game client has joined, by their names in its language, which one Wuber's advert would post in, and the advert line itself. For the language round.", function()
 	local W = wuberW()
 	if not W then say("Wuber isn't loaded") return end
@@ -545,7 +559,8 @@ local function makeReloadButton()
 	if reloadBtn then return end
 	local b = CreateFrame("Button", "WuberLabBarReload", menu, "SecureActionButtonTemplate")
 	b:SetSize(MENU_W - 16, ITEM_H); b:SetPoint("TOPLEFT", menu, "TOPLEFT", 8, -reloadY)
-	b:RegisterForClicks("AnyUp")
+	b:RegisterForClicks("LeftButtonUp")
+	b:SetAttribute("useOnKeyDown", false) -- (without it the click does nothing when "cast on key down" is on)
 	b:SetAttribute("type", "macro")
 	b:SetAttribute("macrotext", "/reload")
 	skin(b, "Reload", false)
