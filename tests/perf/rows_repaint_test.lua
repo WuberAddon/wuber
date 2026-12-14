@@ -136,3 +136,25 @@ test("perf rows: a repaint that changes nothing moves no region and makes far fe
 	for i, count in ipairs(moved) do eq(count, 0, "nothing is cleared or placed again, case " .. i) end
 	T.clean(w)
 end)
+
+-- the "owes" tag: beside the state words where it fits there whole, else first on the line under the name
+test("perf rows: the owes tag sits beside the name on a wide row and under it on a narrow one", function()
+	local w, D, parent, flags = setup()
+	local step = STEPS[5] -- landed, has not paid
+	local function middle(x) return (x:GetTop() + x:GetBottom()) / 2 end
+
+	local wide = newRow(D, parent, 340, 0)
+	paint(D, flags, wide, step, 340)
+	ok(wide.owes and wide.owes:IsShown(), "wide: the tag shows")
+	eq(wide.owes:GetLeft() - wide.what:GetRight(), 6, "wide: right after the state words")
+	eq(middle(wide.owes), middle(wide.name), "wide: on the name's line")
+	ok(wide.owes:GetRight() <= wide.more:GetLeft(), "wide: clear of the Options button")
+
+	local narrow = newRow(D, parent, 260, 100)
+	paint(D, flags, narrow, step, 260)
+	ok(narrow.owes and narrow.owes:IsShown(), "narrow: the tag shows")
+	ok(middle(narrow.more) > middle(narrow), "narrow: the Options button is still on the name's line, so only the tag had no room")
+	eq(narrow.owes:GetLeft(), narrow.name:GetLeft(), "narrow: starts where the name does")
+	ok(narrow.owes:GetTop() <= narrow.name:GetBottom(), "narrow: on the line under the name")
+	T.clean(w)
+end)
