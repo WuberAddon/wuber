@@ -24,6 +24,9 @@
 --   her faction name was joined, while her saved world says a 2.6.4 client was heard in K.OLD_DAYS (or she never looked),
 --   holds WuberNet in that slot instead (Mod.oneSlotSwap); back when no 2.6.4 client was heard for K.OLD_KEEP s and
 --   K.AFTER s more, or she listed nobody there for K.SWAP_NOBODY s, then her faction name for K.SWAP_REST s at least.
+--   2.6.6 (14 Dec 2026, the never-worse grid): the swap also starts K.SWAP_NOD s after her first cold Q there came back
+--   with no driver's answer, and ends when only 2.6.5 drivers answered her; a 2.6.5 driver takes one listen-only look at
+--   WuberNet (K.OLD_LOOK s, once a session, driverLook) while her world may have 2.6.4 clients.
 --   B2 v4: a driver two slots (LIVE and NEXT, Net.Channels.nextAfter(LIVE): never a name it has skipped or written dead),
 --   never a third: while Net.Channels holds a name for its control, a look down or a test (Mod.holds), that name takes
 --   NEXT's slot and NEXT is left. A rider one (a second only as B13's bridge). Free slots only, COUNTED: never past
