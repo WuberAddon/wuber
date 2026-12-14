@@ -9,6 +9,7 @@ test("r47 h3: the Home heading for the longest place stops short of its count", 
 	T.settle(w)
 	T.goOnline(d) w:advance(5)
 	for _, dv in pairs(r.W.drivers) do dv.dest = "Feathermoon Stronghold" end -- the longest place
+	r.W.PlaceForMe = function() return true end -- (this Horde rider searches an Alliance town, the longest name: the side filter is not under test)
 	r.W.UI.Toggle(true) w:advance(2.5)
 	r.W.UI.Show("home") w:advance(1)
 	r.W.UI.SetSearch("Feathermoon Stronghold") w:advance(1)

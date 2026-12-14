@@ -9,6 +9,7 @@ local function setup(place, opts)
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080, saved = { Wuber = { coach = true } } })
 	w:advance(15)
 	local W, UI = c.W, c.W.UI
+	W.PlaceForMe = function() return true end -- (this Horde rider searches an Alliance town, the longest name: the side filter is not under test)
 	if opts.gf then
 		W.db.groupFinder = true
 		if opts.tall then
