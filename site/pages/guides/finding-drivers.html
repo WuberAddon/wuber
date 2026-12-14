@@ -1,0 +1,75 @@
+<!--meta {"crumbs":[["Guides","guides/"]],"schema":["article","faq"],"og_type":"article","path":"guides/finding-drivers/","title":"Wuber: finding drivers and chat channels in WoW Forever","description":"How Wuber finds Warlock drivers, which chat channel it uses, what to do when you have few free channel slots, and how to run Check my game.","h1":"Finding drivers and chat channels","crumb":"Finding drivers"}-->
+<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Guide · Riders and drivers</p><h1>Finding drivers and chat channels</h1><p class="lede">Wuber finds drivers for you. Here is what it does with chat channels, how to give it room, and what to check when the list is empty.</p></div></header>
+<div class="wrap narrow prose">
+<nav class="toc" aria-label="On this page"><p>On this page</p><ol>
+<li><a href="#how">How drivers reach your list</a></li>
+<li><a href="#channel">Your faction's channel first</a></li>
+<li><a href="#slots">When you have few free channel slots</a></li>
+<li><a href="#check">Check my game</a></li>
+<li><a href="#empty">Still nobody there?</a></li>
+<li><a href="#questions">Quick answers</a></li>
+</ol></nav>
+
+<h2 id="how">How drivers reach your list</h2>
+<div class="split">
+<div>
+<p>Open Wuber and leave the window open for a moment. You only see drivers on your own realm and faction who run Wuber and are open.</p>
+<ul>
+<li>When your list is empty, the first answer is drawn at once.</li>
+<li>While the window is open, Wuber asks one open driver at a time for the drivers they know, so busy drivers get fewer questions and answer sooner.</li>
+<li>With the <a href="{{root}}helper/">Wuber Helper</a> for Windows and no hidden channel, the drivers the Helper heard latest are asked first.</li>
+<li>Drivers who have not updated yet still show up.</li>
+</ul>
+</div>
+<figure><img class="shot" src="{{root}}assets/img/ride-list-360.webp" srcset="{{root}}assets/img/ride-list-360.webp 360w, {{root}}assets/img/ride-list-720.webp 720w" sizes="(max-width: 640px) 70vw, 260px" width="260" height="454" alt="Wuber's Ride screen with the drivers online, their places and prices" loading="lazy" decoding="async"><figcaption>The Ride screen: open drivers, with their place and price.</figcaption></figure>
+</div>
+
+<h2 id="channel">Your faction's channel first</h2>
+<p>Wuber uses a hidden chat channel of your own faction first. You never see messages in it. A second channel, WuberNet, stays as a backup while players on older versions are around.</p>
+<ul>
+<li><strong>Whispers carry on without the channel.</strong> If the game will not let your character into the hidden channel, you can still find drivers and book rides.</li>
+<li><strong>It moves on by itself.</strong> If the channel stops working, drivers move to the next of their faction's channel names and riders follow them.</li>
+<li><strong>It comes back.</strong> If Wuber loses its channel while you play, it quietly joins again. If someone puts a password on a Wuber channel, the box is closed and Wuber moves on.</li>
+<li><strong>Only while you use it.</strong> You are in the channel while the window is open or your shift is running, and for two minutes after. A Wuber Eats Mage who is delivering stays in it too.</li>
+<li><strong>Your channels are left alone.</strong> Wuber uses at most two free slots, after the game's own channels, and never leaves a channel of yours.</li>
+</ul>
+
+<h2 id="slots">When you have few free channel slots</h2>
+<p>The game limits how many chat channels a character can be in. For the fastest updates, keep <strong>3 chat channel slots free</strong>. When your free slots run low, Wuber gives you a tip.</p>
+<ol>
+<li>Look at how many are free in <strong>Check my game</strong> (below).</li>
+<li>Leave a channel you no longer use: type <code>/leave</code> and the channel's number.</li>
+<li>Run the check again, then open Wuber.</li>
+</ol>
+<p>You do not have to do this to use Wuber. With only one or two slots free it still joins, and with none you can still find drivers and book rides by hidden whispers.</p>
+
+<h2 id="check">Check my game</h2>
+<div class="split">
+<div>
+<p>Open <strong>Settings</strong>, <strong>This window</strong>, and press <strong>Check my game</strong>, or type <code>/wuber test</code>. It lists what your game supports, including the line <strong>Chat channel slots free</strong> out of the 3 wanted.</p>
+<p>If you ask for help, this is a good picture to share.</p>
+</div>
+<figure><img class="shot" src="{{root}}assets/img/check-my-game-360.webp" srcset="{{root}}assets/img/check-my-game-360.webp 360w, {{root}}assets/img/check-my-game-720.webp 720w" sizes="(max-width: 640px) 70vw, 260px" width="260" height="454" alt="Check my game showing all checks passed, with 3 of 3 chat channel slots free" loading="lazy" decoding="async"><figcaption>Check my game, with all three slots free.</figcaption></figure>
+</div>
+
+<h2 id="empty">Still nobody there?</h2>
+<div class="split">
+<div>
+<ol>
+<li>Wait a minute. It may simply be that nobody is open.</li>
+<li>Under <strong>More</strong> on the Ride screen, tap <strong>Ping drivers</strong>, or ask to be told when a driver opens.</li>
+<li>Check the <strong>Free only</strong> chip: it hides busy and paused drivers.</li>
+<li>Read <strong>Help: finding drivers</strong> in Settings.</li>
+<li>Type <code>/wuber findlog</code> to see how and when Wuber found each driver, or <code>/wuber netreport</code> for a counts-only report of this session, with no player names. Neither is sent anywhere.</li>
+</ol>
+<p>More fixes are in <a href="{{root}}guides/troubleshooting/">troubleshooting</a>.</p>
+</div>
+<figure><img class="shot" src="{{root}}assets/img/finding-help-360.webp" srcset="{{root}}assets/img/finding-help-360.webp 360w, {{root}}assets/img/finding-help-720.webp 720w" sizes="(max-width: 640px) 70vw, 260px" width="260" height="454" alt="The How Wuber finds drivers page inside the addon" loading="lazy" decoding="async"><figcaption>The same help is inside Wuber, in Settings.</figcaption></figure>
+</div>
+
+<h2 id="questions">Quick answers</h2>
+<details class="faq"><summary>Do I need to join a channel myself?</summary><div><p>No. Wuber joins its own hidden channel when you open the window or start a shift.</p></div></details>
+<details class="faq"><summary>Will Wuber move my General or Trade channel?</summary><div><p>No. It takes its slots after the game's own channels and never leaves a channel of yours.</p></div></details>
+<details class="faq"><summary>Can I use Wuber with no free channel slot?</summary><div><p>Yes. Hidden whispers still find drivers and book rides. A free slot or three makes updates faster.</p></div></details>
+{{install}}
+</div>
