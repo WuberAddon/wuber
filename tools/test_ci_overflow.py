@@ -29,7 +29,7 @@ MIRROR = read("tools/ci-overflow/overflow.yml")
 
 
 def job_block(text, job):
-    m = re.search(r"^  %s:\n((?:    .*\n|\s*\n)+)" % re.escape(job), text, re.M)
+    m = re.search(r"^  " + re.escape(job) + r":\n((?:    .*\n|\s*\n)+)", text, re.M)
     return m.group(1) if m else ""
 
 
