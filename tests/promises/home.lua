@@ -525,7 +525,9 @@ return function(Hunt)
 		when = function(sit) return riderish(sit) and is(sit, "net", { none = true, one = true, many = true }) and is(sit, "role", "rider") end,
 		check = function(ctx)
 			local s = openHome(ctx)
-			search(ctx, "Ironforge")
+			-- (a town this character's side can use: the box names no other side's town)
+			local town = ctx.W.Faction() == "A" and "Ironforge" or "Undercity"
+			search(ctx, town)
 			local btn = (s.bell and ctx:visible(s.bell)) and s.bell
 				or (s.empty and s.empty.watch and ctx:visible(s.empty.watch) and s.empty.watch) or nil
 			if not btn then ctx:fail("You search for a place nobody goes to and there is no Tell me button.", joined(ctx)) end
@@ -533,11 +535,11 @@ return function(Hunt)
 			ctx:advance(0.5)
 			ctx:note("tap Tell me")
 			if not has(ctx, "tell you when") then
-				ctx:fail("You tap Tell me for Ironforge and Wuber does not say it will tell you.", joined(ctx))
+				ctx:fail("You tap Tell me for " .. town .. " and Wuber does not say it will tell you.", joined(ctx))
 			end
-			local _, name = driverOpens(ctx, "Ironforge", 9000)
-			if not waitFor(ctx, "to Ironforge is online", 15) then
-				ctx:fail(("You watch Ironforge with Tell me, then %s opens there and fifteen seconds later you have not been told."):format(name), joined(ctx))
+			local _, name = driverOpens(ctx, town, 9000)
+			if not waitFor(ctx, "to " .. town .. " is online", 15) then
+				ctx:fail(("You watch " .. town .. " with Tell me, then %s opens there and fifteen seconds later you have not been told."):format(name), joined(ctx))
 			end
 		end,
 	}
