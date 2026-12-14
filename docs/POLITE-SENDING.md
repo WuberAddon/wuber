@@ -114,6 +114,8 @@ These limits live in the constants tables of the two ring files (their `K`), so 
 
 ## The channel and public chat
 
+A rider who lists no driver asks on her channel name (ChannelSlots `K.COLD_TRIES` 2 tries, `K.COLD_GAP` 6 s apart, then none for `K.COLD_COOL` 120 s). On her faction's first name she stays there when nobody answers, and looks ahead from her second slot at the next `K.STEP_MAX` 3 names, one question each (`K.LOOK_WAIT` 6 s on a name), at most once in `K.LOOK_REST` 600 s.
+
 | Limit | Constant | Value | Where |
 |---|---|---|---|
 | A "[Wuber]" advert is posted at most once per this many seconds. | `W.ADVERT_GAP` | 900 | `Wuber/Net/Outreach.lua` |
