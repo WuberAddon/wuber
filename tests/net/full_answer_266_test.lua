@@ -14,8 +14,8 @@ local function lists(r)
 	return r.W.drivers[key] ~= nil and not r.W.IsHidden(key)
 end
 
--- The driver whispers her D (a plain question from the rider, answered), and ago s after that question the rider, who has
--- forgotten everything and left her Wuber names, has the window opening 5 s later. Seconds until she lists the driver.
+-- The driver whispers her D (a plain question from the rider, answered). The rider forgets everything, leaves her Wuber
+-- names and opens the window ago s after that question (5 or more). Seconds from then until she lists the driver.
 local function forgetful(seed, faction, ago)
 	local w = T.newWorld({ seed = seed, realm = H.FOUNDER_REALM })
 	w.channelCycle, w.channelSlots = true, true
@@ -28,7 +28,8 @@ local function forgetful(seed, faction, ago)
 	w:advance(120)
 	ok(lists(r), faction .. " seed " .. seed .. ": she finds the driver first")
 	pcall(r.W.UI.Toggle, false)
-	r.W.SendTo(ANITA, "Q", "")
+	-- (her question as her own client words it: one with no version would read as a 2.6.4 client and start the bridge)
+	r.W.SendTo(ANITA, "Q", unpack(r.W.Mod("Net.Beacons").qArgs("")))
 	w:advance(ago - 5)
 	local C = r.W.Mod("Net.Channels")
 	local function out()
@@ -67,7 +68,7 @@ test("full answer 2.6.6: a rider who lost everything 13 s after a D lists the dr
 	local seeds = os.getenv("WUBER_ASKED_SEEDS") or "1,2,3"
 	for _, faction in ipairs({ "Alliance", "Horde" }) do
 		for s in seeds:gmatch("%d+") do
-			local took = forgetful(tonumber(s), faction, 13)
+			local took = forgetful(tonumber(s), faction, 6) -- (join and cold Q take about 7 s more: 13 s after the D)
 			ok(took < 60, ("%s seed %s: listed after %.1f s"):format(faction, s, took))
 		end
 	end
