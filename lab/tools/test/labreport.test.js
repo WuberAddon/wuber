@@ -627,3 +627,33 @@ test('speed: the timing pass reads as one row per screen change and the total me
   assert.match(R.speedText({ autoCheck: null }).join('\n'), /No timing pass/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('flight map facts: the census, the rows, the join per open, a new path, the speed and the comparison', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'labtaxi-'));
+  const sv = path.join(dir, '_forever_', 'WTF', 'Account', 'T1', 'SavedVariables');
+  fs.mkdirSync(sv, { recursive: true });
+  fs.writeFileSync(path.join(sv, 'WuberLab.lua'), 'WuberLabDB = { ["chars"] = {}, ["taxi"] = { ["Anita Lift"] = { ' +
+    '["closed"] = { ["at"] = 1795300000, ["rows"] = { { ["call"] = "NumTaxiNodes()", ["answer"] = "number:0" } } }, ' +
+    '["opens"] = { { ["at"] = 1795300100, ["map"] = 1414, ["nodes"] = { ' +
+    '{ ["slot"] = 1, ["name"] = "Orgrimmar, Durotar", ["type"] = "CURRENT", ["cost"] = 0, ["id"] = 23, ["rows"] = 1 }, ' +
+    '{ ["slot"] = 2, ["name"] = "Gadgetzan, Tanaris", ["type"] = "DISTANT", ["cost"] = 0, ["rows"] = 0 } }, ' +
+    '["rows"] = { { ["name"] = "Orgrimmar, Durotar", ["nodeID"] = 23, ["position"] = { ["x"] = 0.5, ["y"] = 0.25 } } }, ' +
+    '["join"] = { ["one"] = 1, ["slots"] = 2 }, ["compare"] = { ["can"] = 1, ["known"] = 0, ["missing"] = { "Orgrimmar, Durotar" }, ["unmatched"] = {}, ["outside"] = {} } } }, ' +
+    '["paths"] = { { ["at"] = 1795300200, ["name"] = "Gadgetzan", ["yards"] = 4, ["opened"] = true } }, ' +
+    '["speed"] = { ["v"] = 14, ["at"] = 1795300300, ["zone"] = "Durotar" } } } }');
+  const data = R.load(R.findFiles(path.join(dir, '_forever_', 'WTF')));
+  const txt = R.taxiText(data).join('\n');
+  assert.match(txt, /^== Flight map facts/);
+  assert.match(txt, /NumTaxiNodes\(\) -> number:0/);
+  assert.match(txt, /map 1414: 2 slots, 1 C_TaxiMap rows; join: 1 of 2/);
+  assert.match(txt, /no join: slot 2 Gadgetzan, Tanaris \(0 rows\)/);
+  assert.match(txt, /slot 1 \| Orgrimmar, Durotar \| CURRENT \| cost 0 \| id 23/);
+  assert.match(txt, /row \{name=Orgrimmar, Durotar nodeID=23 position=\{x=0\.5 y=0\.25\}\}/);
+  assert.match(txt, /Wuber saved 0 of the 1 you can fly to \| not saved: Orgrimmar, Durotar/);
+  assert.match(txt, /nearest Gadgetzan \(4 yd\); a flight map opened within 2 s/);
+  assert.match(txt, /Fastest ground speed seen: 14\.0 yd\/s \(Durotar/);
+  assert.ok(R.textReport(data, [], R.findFiles(path.join(dir, '_forever_', 'WTF')), new Date()).includes('== Flight map facts'));
+  assert.match(R.htmlReport(data, [], R.findFiles(path.join(dir, '_forever_', 'WTF')), new Date()), /<h2>Flight map facts<\/h2>/);
+  assert.match(R.taxiText({}).join('\n'), /Nothing saved yet/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
