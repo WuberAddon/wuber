@@ -1240,7 +1240,8 @@ end
 -- nobody: no driver answered either try (K.COLD_GAP + K.COLD_NOD s since the first, longer than any answer's wait), so
 -- nobody she can ride with is there. The name is set aside as a silent one, and she walks on to the next name.
 -- Never with room for one Wuber name only (Mod.oneSlotSwap's). A try still in the send queue, or taken but not yet back,
--- and her Q on WuberNet (Mod.riderOldTick) are waited for (K.COLD_NOD s at a time, K.NOD_LOOKS times at most).
+-- and her Q on WuberNet (Mod.riderOldTick) are waited for, one not yet sent too (K.COLD_NOD s at a time, K.NOD_LOOKS
+-- times at most; a Q on WuberNet still not sent and answered then holds her no longer).
 local function coldNod(c, n)
 	if S.cold ~= c or not c.name or listsAnyone() then return end
 	if Mod.riderFree() < 2 then return end -- (room for one Wuber name only: the one-slot swap decides that slot)
@@ -1257,7 +1258,8 @@ local function coldNod(c, n)
 	-- WuberNet is no use to her)
 	local C = chan()
 	local oldUsable = not (C.off and C.off()) and (not C.usable or C.usable(oldName()) == true)
-	if oldUsable and not (S.rOldQAt and t - S.rOldQAt >= K.OLD_ECHO) then return again(K.COLD_NOD) end
+	-- (rOldQIn: nil until a Q went, and again when the game did not take it)
+	if oldUsable and n <= K.NOD_LOOKS and not (S.rOldQIn and t - S.rOldQAt >= K.OLD_ECHO) then return again(K.COLD_NOD) end
 	coldStep(c.name, "nod")
 end
 Mod.coldNod = coldNod -- (tests)
