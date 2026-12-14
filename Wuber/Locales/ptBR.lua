@@ -4333,9 +4333,8 @@ L["Taller lists show more rows."] = "Listas mais altas mostram mais linhas."
 L["Window height"] = "Altura da janela"
 L["Window height changes after combat"] = "A altura da janela muda após o combate"
 -- UI/WhatsNew.lua (2.6.5)
-L["After login, Wuber finds drivers sooner on busy realms, spends fewer whispers sharing the list, and stays in its channel."] = "Após entrar, o Wuber encontra motoristas antes em reinos cheios, envia menos sussurros para a lista e mantém seu canal."
-L["Drivers get Tonight's goal, local ride coupons for summons, a payment-ready sound, and a Tall window option in Settings."] = "Motoristas ganham Meta de hoje, cupons locais para evocações, som de pagamento pronto e a opção de janela Alta em Configurações."
-L["Off-duty Warlocks see waiting riders and pinned wishes; plus Customers block, Blocked search, /wuber improve, and fixes."] = "Bruxos fora de serviço veem passageiros esperando e desejos fixados; além de bloqueio em Clientes, busca em Bloqueados, /wuber improve e correções."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"
