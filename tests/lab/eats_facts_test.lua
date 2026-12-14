@@ -54,7 +54,7 @@ test("lab eats facts: 14 items and 14 spells, nil GetItemInfo gives press again,
 	eq(rec1.spells[1].spellKnown, nil, "IsSpellKnown not read on non-Mage")
 	eq(rec1.level, 60, "plain UnitLevel")
 	eq(rec1.tradeTargetItemInfo, true, "GetTradeTargetItemInfo exists")
-	eq(rec1.tradeTargetItemLink, false, "GetTradeTargetItemLink absent in default fake")
+	eq(rec1.tradeTargetItemLink, true, "GetTradeTargetItemLink exists, as in the real client")
 
 	-- Advance so GetItemInfo caches all 14 items, then press again
 	w:advance(1)

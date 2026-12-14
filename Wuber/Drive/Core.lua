@@ -464,10 +464,17 @@ function DR.Lock()
 	return nil
 end
 
+-- A character's class cannot change while the interface is loaded (another character means a reload), so one
+-- readable answer after login is kept. Nothing, an error or a secret value is asked again, as is a replaced UnitClass.
+local classFile, classFn
 function DR.Class()
-	if type(UnitClass) ~= "function" then return nil end
-	local ok, _, file = pcall(UnitClass, "player")
-	return ok and str(file) or nil
+	local fn = UnitClass
+	if type(fn) ~= "function" then return nil end
+	if fn == classFn then return classFile end
+	local ok, _, file = pcall(fn, "player")
+	local token = ok and str(file) or nil
+	if token and W.loggedIn then classFile, classFn = token, fn end
+	return token
 end
 
 function DR.IsWarlock() return DR.Class() == "WARLOCK" end
@@ -907,15 +914,15 @@ function DR.FinishedInGroup()
 	if DR.opts().kickAfter == false or not (W.InGroup() and DR.IsLeader()) then return out end
 	local t = GetTime()
 	for _, c in pairs(DR.customers or {}) do
-		local finished = c.state == "done" or c.state == "paid"
+		local finished = c.state == "done" or c.state == "paid" or (c.state == "arrived" and c.gifted and not c.walked)
 		if finished and DR.units[c.key] ~= nil and not DR.IsCrewKey(c.key)
 			and (c.kicks or 0) < 3 and t - (c.kickedAt or -100) >= 8 then
 			out[#out + 1] = c
 		end
 	end
 	table.sort(out, function(a, b)
-		local ta = a.doneAt or a.paidAt or a.at or 0
-		local tb = b.doneAt or b.paidAt or b.at or 0
+		local ta = a.doneAt or a.paidAt or a.arrivedAt or a.at or 0
+		local tb = b.doneAt or b.paidAt or b.arrivedAt or b.at or 0
 		if ta ~= tb then return ta < tb end
 		if (a.order or 0) ~= (b.order or 0) then return (a.order or 0) < (b.order or 0) end
 		return (a.key or "") < (b.key or "")

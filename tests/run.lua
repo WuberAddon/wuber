@@ -620,7 +620,8 @@ test("tools/check.lua catches each kind of problem (synthetic files)", function(
 	has("FAIL Net/Wrong.lua:0 Net.Right depends on Net.None, which no TOC file defines", "a missing dependency")
 	has("FAIL Net/Base.lua:3 W.Mod(\"Net.Later\"): no module of that name in the TOC", "W.Mod of an unknown module")
 	has("FAIL Net/Bare.lua:0 a module file needs exactly one W.Module(\"Net.Bare\"", "a module file without W.Module")
-	has("FAIL Net/Huge.lua:0 2013 lines (a module's cap is 2000)", "a module over 2,000 lines")
+	has("WARN Net/Huge.lua:0 2013 lines (over 2,000 lines: split it when there is a natural seam)", "a module over 2,000 lines: a warning")
+	hasNot("FAIL Net/Huge.lua", "a long module is not a failure")
 	hasNot("Legacy.lua", "an old (legacy) file has no size cap")
 	-- the allow-list: an existing load-time call stays allowed for the old file's code
 	local allowed = run({ { old = "Load", call = "W.Thing" }, { old = "Load", call = "boot" } })
@@ -2253,7 +2254,7 @@ end
 -- (tests/lib/contract.lua: registered, deps = header Uses, public names and their types).
 local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider = rider, eq = eq, ok = ok, list = list,
 	readFile = readFile, dir = dir })
-for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_test", "core/runtime_cache_test", "core/places_dest_test",
+for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_test", "core/runtime_cache_test", "core/places_dest_test", "core/place_words_test",
 	"net/many_clients_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
 	"net/portal_test", "net/test_build_quiet_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/channel_join_265_test", "net/helper_channels_265_test", "net/reload_rides_test",
@@ -2322,7 +2323,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"drive/danger_test", "drive/plan_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test",
 	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test", "fx/after_dark_test", "fx/beam_up_test",
 	"theme/tokens_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "theme/fit_test", "theme/flow_test", "ui/lists_test", "drive/button_test",
-	"drive/button_seen_test", "ui/tiny_window_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/crewoffer_clear_test", "run1_h_removal",
+	"drive/button_seen_test", "ui/tiny_window_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/client_calls_270_test", "fakegame/fake_shapes_270_test", "ui/crewoffer_clear_test", "run1_h_removal",
 	"scenes/scenes_test",
 	"upgrade/upgrade_saved_vars", -- F2: saved data of older versions upgrades cleanly
 	"upgrade/upgrade_truncated_totals", -- saved totals cut short (no drivers or places table) are counted again

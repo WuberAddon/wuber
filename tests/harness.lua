@@ -1957,6 +1957,16 @@ function Frame:EnableKeyboard(v)
 	st(self).keyboard = v and true or false
 	if H.keyRules then H.keyOp(self, "kb:" .. tostring(v and true or false)) end
 end
+-- restricted in a fight, like the keyboard one below (1.60.1 docs: HasRestrictions)
+function Frame:SetPropagateMouseClicks(v)
+	local s = st(self)
+	if s.client.player.combat then
+		local w = s.client.world
+		w.violations[#w.violations + 1] = s.client.player.name .. ": SetPropagateMouseClicks in combat"
+		return
+	end
+	s.propagateClicks = v and true or false
+end
 function Frame:SetPropagateKeyboardInput(v)
 	local s = st(self)
 	if s.client.player.combat then
@@ -4545,7 +4555,7 @@ function World:invite(client, name)
 			c.popups.PARTY_INVITE = { which = "PARTY_INVITE" }
 			-- (REC invite.args, 41 of 41) the inviter and 8 more: isTank, isHealer, isDamage, isNativeRealm, allowMultipleRoles,
 			-- inviterGUID, questSessionActive (the 7 documented for retail) and one this client adds (meaning unknown)
-			c:fire("PARTY_INVITE_REQUEST", c:secretArg("sender", inviter.name), false, false, false, true, false, "Player-1-x", false, false)
+			c:fire("PARTY_INVITE_REQUEST", c:secretArg("sender", inviter.name), false, false, false, true, false, false, "Player-1-x", false)
 			-- (REC chat.system.lines, 41 of 41) the invitee's line, in the same frame, after the event
 			c:fire("CHAT_MSG_SYSTEM", ("|Hplayer:%s|h[%s]|h has invited you to join a group."):format(inviter.name, inviter.name))
 		end, c, "invite")
@@ -6564,6 +6574,12 @@ function World:addClient(name, opts)
 			client.disabledCalls = (client.disabledCalls or 0) + 1
 		end,
 		EnableAddOn = function(n) if type(n) == "string" then p.disabledAddons[n] = nil end end,
+		GetNumAddOns = function() return #client.addons end,
+		GetAddOnInfo = function(n) -- name, title, notes, loadable, reason, security
+			local name = client.addons[n] or n
+			if type(name) ~= "string" then return nil end
+			return name, name, "", true, "", "INSECURE"
+		end,
 		GetAddOnEnableState = function(n, character)
 			if type(n) == "number" then return 2 end
 			if p.disabledAddons[n] then return 0 end
@@ -6711,6 +6727,28 @@ function World:addClient(name, opts)
 		if not u or not p.group or not p.group.raid then return nil end
 		for i, n in ipairs(p.group.members) do if n == u.name then return i end end
 	end
+	-- the tab whose menu was last opened (CURRENT_CHAT_FRAME_ID), nil before that: never "the tab on screen"
+	env.FCF_GetCurrentChatFrame = function()
+		local id = env.CURRENT_CHAT_FRAME_ID
+		if id then return env["ChatFrame" .. id] end
+	end
+	env.InCinematic = function() return false end
+	env.IsInCinematicScene = function() return false end
+	env.IsMacClient = function() return false end
+	env.debugstack = function() return debug.traceback() end
+	-- the roster of p.guild: every player of this world in it (total, online, online with mobile)
+	local function roster()
+		local out = {}
+		if p.guild and p.guild ~= "" then
+			for _, q in pairs(w.players) do
+				if q.guild == p.guild then out[#out + 1] = q.name end
+			end
+		end
+		table.sort(out)
+		return out
+	end
+	env.GetNumGuildMembers = function() local n = #roster() return n, n, n end
+	env.GetGuildRosterInfo = function(i) return roster()[tonumber(i) or 0] end
 	env.IsInGroup = function() return p.group ~= nil end
 	env.IsInRaid = function() return p.group ~= nil and p.group.raid end
 	env.IsInGuild = function() return p.guild ~= nil and p.guild ~= "" end
@@ -6797,6 +6835,14 @@ function World:addClient(name, opts)
 		if type(cd) == "table" then return cd.start or 0, cd.duration or 0, cd.enable ~= nil and cd.enable or 1 end
 		return 0, 0, 1
 	end
+	-- the two namespaced reads of the same clock (1.60.1: enable is a number on C_Container, a boolean on C_Item)
+	local itemCooldown = env.GetItemCooldown
+	env.C_Container = { GetItemCooldown = function(id) return itemCooldown(id) end }
+	env.C_Item.GetItemCooldown = function(id)
+		local start, duration, enable = itemCooldown(id)
+		return start, duration, enable == 1
+	end
+	env.IsResting = function() return p.resting == true end
 	env.C_QuestLog = {
 		GetNumQuestLogEntries = function()
 			if client.secrets.C_QuestLog then return SECRET, SECRET end
@@ -6818,15 +6864,17 @@ function World:addClient(name, opts)
 	env.C_Spell = {
 		GetSpellInfo = function(spell)
 			if client.bookBlankUntil and w.time < client.bookBlankUntil then return nil end
-			if (spell == w.ritualName or spell == 698) and p.knowsRitual then return { name = w.ritualName, spellID = 698 } end
+			if (spell == w.ritualName or spell == 698) and p.knowsRitual then
+				return { name = w.ritualName, spellID = 698, iconID = 136223, originalIconID = 136223, castTime = 5000, minRange = 0, maxRange = 0 }
+			end
 			return -- unknown spell: no values (A1)
 		end,
 		GetSpellName = function(id) if id == 698 then return w.ritualName end end,
 		GetSpellCooldown = function(spell)
 			if spell ~= w.ritualName and spell ~= 698 then return end -- unknown spell: no values (A1)
 			local left = (p.cooldownUntil or 0) - w.time
-			if left <= 0 then return { startTime = 0, duration = 0, isEnabled = true } end
-			return { startTime = w.time, duration = left, isEnabled = true }
+			if left <= 0 then return { startTime = 0, duration = 0, isEnabled = true, isActive = false, modRate = 1 } end
+			return { startTime = w.time, duration = left, isEnabled = true, isActive = true, modRate = 1 }
 		end,
 	}
 	env.IsPlayerSpell = function(id) return env.IsSpellKnown(id) end -- (PF-041 L7: the real client has it)
@@ -7228,7 +7276,9 @@ function World:addClient(name, opts)
 			client:fire("ADDON_ACTION_FORBIDDEN", client:callerAddon(), "UNKNOWN()") -- (REC trade.forbidden.func, 7 of 7)
 		end,
 	}
-	-- (Wuber Eats E4) the items World:tradeItem put in the window: name, texture, count, quality, isUsable, enchantment
+	-- (Wuber Eats E4) the items World:tradeItem put in the window. 1.60.1 TradeFrame.lua: your own slot gives name, texture,
+	-- numItems, quality, enchantment, canLoseTransmog, isBound, itemID; the other side's name, texture, numItems, quality,
+	-- isUsable, enchantment, itemID
 	local function tradeSlot(of, slot)
 		local t = p.trade
 		local who = t and (of == "player" and p or other(t, p))
@@ -7239,18 +7289,20 @@ function World:addClient(name, opts)
 	env.GetTradePlayerItemInfo = function(slot)
 		local it, name = tradeSlot("player", slot)
 		if not it then return nil end
-		return name, 132794, it.count, 1, true, nil
+		return name, 132794, it.count, 1, nil, false, false, it.id
 	end
 	env.GetTradeTargetItemInfo = function(slot)
 		local it, name = tradeSlot("target", slot)
 		if not it then return nil end
-		return name, 132794, it.count, 1, true, nil
+		return name, 132794, it.count, 1, true, nil, it.id
 	end
-	env.GetTradePlayerItemLink = function(slot)
-		local it, name = tradeSlot("player", slot)
+	local function tradeLink(of, slot)
+		local it, name = tradeSlot(of, slot)
 		if not it then return nil end
 		return "|cffffffff|Hitem:" .. it.id .. "::::::::60:::::|h[" .. name .. "]|h|r"
 	end
+	env.GetTradePlayerItemLink = function(slot) return tradeLink("player", slot) end
+	env.GetTradeTargetItemLink = function(slot) return tradeLink("target", slot) end
 	env.InitiateTrade = function(unit)
 		local u = client:unit(unit)
 		w.tradeOpens = (w.tradeOpens or 0) + 1
@@ -7414,7 +7466,12 @@ function World:addClient(name, opts)
 			end,
 		}
 		env.TooltipUtil = { GetDisplayedUnit = function(tt) local n, u = tt:GetUnit() return n, u end }
-		env.Enum.TooltipDataType = { Item = 0, Spell = 1, Unit = 2, Corpse = 3, Object = 4 }
+		env.Enum.TooltipDataType = {
+			Item = 0, Spell = 1, Unit = 2, Corpse = 3, Object = 4, Currency = 5, BattlePet = 6, UnitAura = 7,
+			AzeriteEssence = 8, CompanionPet = 9, Mount = 10, PetAction = 11, Achievement = 12,
+			EnhancedConduit = 13, EquipmentSet = 14, InstanceLock = 15, PvPBrawl = 16, RecipeRankInfo = 17,
+			Totem = 18, Toy = 19, CorruptionCleanser = 20, MinimapMouseover = 21, Flyout = 22, Quest = 23,
+			QuestPartyProgress = 24, Macro = 25, Debug = 26, Outfit = 27 }
 	end
 
 	-- OpenMap (optional)

@@ -82,6 +82,7 @@ test("lab scroll facts: reads item 213548, tooltip, resting, uninvite, nil GetIt
 	c.env.GetItemCooldown = function(id)
 		if id == 213548 then return 100, 300, 1 end
 	end
+	c.env.C_Item.GetItemCooldown = c.env.GetItemCooldown -- (the Lab reads C_Item first)
 	c.env.IsResting = function() return true end
 	c.env.C_PartyInfo.UninviteUnit = function() end
 
