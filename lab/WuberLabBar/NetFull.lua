@@ -336,11 +336,16 @@ local function makeReloadButton()
 end
 local function askReload(why)
 	calm(function()
-		makeReloadButton()
-		if not reloadBtn then return end
-		reloadText:SetText(why .. "\nClick here, or type /reload")
-		reloadBtn:Show()
-		say("PRESS the big button: " .. why .. " (or type /reload)")
+		-- 14 Dec: no button any more; tell the tester to type /reload, again every 15 s until he does
+		local function tell()
+			say("TYPE /reload NOW: " .. why)
+			if RaidNotice_AddMessage and RaidWarningFrame then
+				RaidNotice_AddMessage(RaidWarningFrame, "TYPE /reload NOW", (ChatTypeInfo and ChatTypeInfo["RAID_WARNING"]) or { r = 1, g = 0.2, b = 0.2 })
+			end
+			pcall(PlaySound, (type(SOUNDKIT) == "table" and SOUNDKIT.RAID_WARNING) or 8959, "Master")
+		end
+		tell()
+		if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(15, tell) end
 	end)
 end
 
@@ -681,7 +686,7 @@ local function met(partner)
 	local s = state()
 	s.partner = partner
 	later(3, function() leave(MEET) end)
-	say("found " .. short(partner) .. ". This is " .. roleWord(s.role) .. ". Leave both accounts alone now; press only the big button when it shows.")
+	say("found " .. short(partner) .. ". This is " .. roleWord(s.role) .. ". Leave both accounts alone now; type /reload only when the screen says TYPE /reload NOW.")
 	mirror()
 end
 
