@@ -3,7 +3,7 @@
 --   T.Tag, T.AlertCard, and the list row (design 2): T.RowGroup, group:Row, T.RowHeading. (2.6.0 look) T.FlatCard: the one
 --   flat-card look (the fill in the colour of the surface under it, a 1 px "line" edge). T.EdgeFade is the one look for every clipped list (soft top/bottom edges and a thin
 --   scroll bar shown while the list can scroll).
--- API: T.Line, T.Outline, Outline:SetColor, Outline:SetAlpha, Outline:SetShown, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.SheetCard, T.ListButton, T.ParaLines, T.ParaFit, T.Para, T.Tag, T.AlertCard,
+-- API: T.Line, T.Outline, Outline:SetColor, Outline:SetAlpha, Outline:SetShown, T.SELECTION_ALPHA, T.PaintSelection, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.SheetCard, T.ListButton, T.ParaLines, T.ParaFit, T.Para, T.Tag, T.AlertCard,
 --   T.CutOneLine, T.WholeOnHover, T.RowGroup, T.FlatCard, Group:Row, Group:Layout, Group:LayoutNow, T.RowHeading, T.ROW, Row:SetTitle, Row:SetSub, Row:SetValue, Row:SetShown, Row:Wash, Row:Unwash
 --   T.WholeOnHover(fs, owner): hovering the owner (default: the nearest mouse-taking ancestor up to 3 up, else a hover-only frame over the label) shows the whole text of a one-line label that is cut at that moment, as the first words of the tip card, before the owner's own T.Tip words; T.Fit sets it on every label it finds cut.
 -- Internals: wholeOwner, WHOLE_MAX_H, fadeTex, paintFade, measure, BAR, barTex, amounts, paintBar, ROW, rowRoom, rowLayout, rowTip, routed, dress, reduced, FIT, MOT, easeOut, easeIn, run, finish
@@ -92,6 +92,14 @@ function T.Outline(frame, colour, thick)
 end
 
 -- T.Field(parent, w, h, opts): an edit box on a dark pill.
+-- (2.6.5) T.PaintSelection(edit box): the colour behind selected text. The game's own paints near-white over our
+-- white text, so a selected copy box showed solid white blocks. The theme's accent, see-through, keeps it readable.
+T.SELECTION_ALPHA = 0.45
+function T.PaintSelection(eb)
+	local r, g, b = T.RGB("accent")
+	Try(eb, "SetHighlightColor", r, g, b, T.SELECTION_ALPHA)
+end
+
 -- opts: { justify = "LEFT", max = 32, size = "body", placeholder = text, get = fn() -> text,
 --         onCommit = fn(text) (Enter or focus lost, when the text changed; with get the field shows
 --           get() again after, without get it keeps what was typed),
@@ -127,8 +135,12 @@ function T.Field(parent, w, h, opts)
 	T.OwnFont(eb)
 	T.SetFont(eb, opts.size or "body", "medium")
 	eb:SetTextColor(T.RGB("white"))
+	T.PaintSelection(eb)
 	if type(T.OnTheme) == "function" then
-		T.OnTheme(eb, function(self) self:SetTextColor(T.RGB("white")) end)
+		T.OnTheme(eb, function(self)
+			self:SetTextColor(T.RGB("white"))
+			T.PaintSelection(self)
+		end)
 	end
 	Try(eb, "SetJustifyH", opts.justify or "LEFT")
 	if opts.multi then Try(eb, "SetJustifyV", "TOP") end

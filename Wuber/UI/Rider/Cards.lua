@@ -740,6 +740,10 @@ local function buildSearch(sheet)
 	T.SetFont(e, "heading", "bold")
 	Try(e, "SetTextColor", 1, 1, 1, 1)
 	Try(e, "SetTextInsets", 0, 0, 0, 0)
+	if T.PaintSelection then -- (nil on a /reload with the old Theme)
+		T.PaintSelection(e)
+		if T.OnTheme then T.OnTheme(e, T.PaintSelection) end
+	end
 	box.edit = e
 	box.hint = T.Text(box, "heading", "white", "LEFT", "bold")
 	box.hint:SetPoint("LEFT", box, "LEFT", 46, 0)

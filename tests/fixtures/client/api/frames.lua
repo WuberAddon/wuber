@@ -165,4 +165,14 @@ return {
 	{ name = "StaticPopup_Show", calls = 1, first = "Wuber/Drive/Core.lua:319", fake = "Shows the named static popup dialog and returns the dialog frame or nil.", evidence = "guess", source = "tests/surface/apisurface.lua (S.blizz, no doc flags)", build = nil, game = "lab-ui-panel" },
 	{ name = ":GetItem", calls = 1, first = "Wuber/FX/Nameplates.lua:515", fake = "not modelled: returns nil on GameTooltip unless stubbed in a test.", evidence = "one-real-case", source = "tests/fx/hearthstone_tip_test.lua:20", build = "1.60.1 (71346)" },
 	{ name = ":RegisterCallback", calls = 5, first = "Wuber/Net/Heading.lua:580", fake = "not modelled: returns nil on widgets (CallbackHandler-1.0 / addon callback method, stubbed per test).", evidence = "docs", source = "CallbackHandler-1.0 / addon public callback docs (called via pcall on TomTom.RegisterCallback)", build = nil, offline = "addon callback handler only (not a Blizzard frame API)" },
+	{
+		name = ":SetHighlightColor",
+		calls = 1,
+		first = "Wuber/Theme/Forms.lua:100",
+		fake = "records the colour behind an EditBox's selected text (H.state[box].selectionColor).",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua (aut)",
+		build = nil,
+		offline = "addon's own edit boxes only",
+	},
 }

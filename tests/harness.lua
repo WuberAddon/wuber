@@ -2277,6 +2277,11 @@ function EditBox:SetFont(path, size, flags)
 end
 function EditBox:GetFont() local f = sharedEditFont(self) or st(self).font if f then return f.path, f.size, f.flags end end
 function EditBox:SetTextColor(r, g, b, a) end
+-- the colour behind selected text is recorded: H.state[box].selectionColor = { r, g, b, a } (never set: the client's own)
+function EditBox:SetHighlightColor(r, g, b, a)
+	if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then argerr(self, "SetHighlightColor", "Usage: SetHighlightColor(r, g, b [, a])") end
+	st(self).selectionColor = { r, g, b, a or 1 }
+end
 function EditBox:SetTextInsets(l, r, t, b) end
 function EditBox:SetJustifyH(j) end
 function EditBox:SetJustifyV(j) end
