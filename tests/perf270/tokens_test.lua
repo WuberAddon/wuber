@@ -48,9 +48,6 @@ test("perf270 Theme.Tokens: SetText, SetWidth, and T.Fit skip redundant work whe
 	eq(rawWidthCalls, 0, "SetWidth with unchanged width skips raw SetWidth")
 	eq(measureCalls, 0, "SetWidth with unchanged width skips T.Fit")
 
-	Th.Fit(fs)
-	eq(measureCalls, 0, "direct T.Fit with unchanged width, text, and font skips refit")
-
 	-- Changing text, width, or font still runs T.Fit
 	fs:SetText("Different long enough string to fit")
 	ok(rawTextCalls == 1 and measureCalls > 0, "SetText with new text updates and refits")

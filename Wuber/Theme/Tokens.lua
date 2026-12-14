@@ -966,79 +966,30 @@ local function flushWhole()
 	end
 end
 
-local function fitUnchanged(fs, text, room, lines, wrapOn, shrinkFirst, pop, box)
-	if not fs.wuberFitDone then return false end
-	if fs.wuberFitText ~= text or fs.wuberFitRoom ~= room
-		or fs.wuberFitBase ~= fs.wuberBase or fs.wuberFitWeight ~= fs.wuberWeight
-		or fs.wuberFitPx ~= fs.wuberPx or fs.wuberFitLines ~= lines
-		or fs.wuberFitWrap ~= wrapOn or fs.wuberFitShrink ~= shrinkFirst
-		or fs.wuberFitMin ~= fs.wuberMin or fs.wuberFitPop ~= pop then
-		return false
-	end
-	if box then
-		if fs.wuberBoxAsks then return false end
-		local bw = tonumber((Try(box.frame, "GetWidth")))
-		if fs.wuberFitBoxW ~= bw or fs.wuberFitLocked ~= box.locked then return false end
-	end
-	return true
-end
-
-local function markFit(fs, text, room, lines, wrapOn, shrinkFirst, pop, box)
-	fs.wuberFitDone = not (box and fs.wuberBoxAsks)
-	fs.wuberFitText = text
-	fs.wuberFitRoom = room
-	fs.wuberFitBase = fs.wuberBase
-	fs.wuberFitWeight = fs.wuberWeight
-	fs.wuberFitPx = fs.wuberPx
-	fs.wuberFitLines = lines
-	fs.wuberFitWrap = wrapOn
-	fs.wuberFitShrink = shrinkFirst
-	fs.wuberFitMin = fs.wuberMin
-	fs.wuberFitPop = pop
-	if box then
-		fs.wuberFitBoxW = tonumber((Try(box.frame, "GetWidth")))
-		fs.wuberFitLocked = box.locked
-	else
-		fs.wuberFitBoxW = nil
-		fs.wuberFitLocked = nil
-	end
-end
-
 function T.Fit(fs)
 	if type(fs) ~= "table" or fs.wuberFitting or not fs.wuberBase then return end
 	-- (text fit) a label bound to its box (T.Box) runs the ladder in every language, also in the client's own font
 	-- (Russian, Korean, Chinese: measured by the game); every other label is fitted as before
 	local box = fs.wuberBox
 	local live = box ~= nil
-	local text = fs.wuberText or ""
-	local room = roomOf(fs)
-	local lines = fs.wuberLines or ((tonumber(fs.wuberMaxLines) or 0) >= 2 and fs.wuberMaxLines) or 1
-	local wrapOn = fs.wuberWrapOn and true or false
-	local shrinkFirst = fs.wuberShrinkFirst and true or false
-	local pop = T.poppins ~= false
-	if fitUnchanged(fs, text, room, lines, wrapOn, shrinkFirst, pop, box) then return end
 	if T.poppins == false and not live then
 		-- (2.6.0, one code path) the client's own font: Inter's table cannot measure it, so the game's own answer fits the
 		-- label: back to full size on one line, then a label allowed more lines wraps and one still cut shrinks (realFit)
-		if fs.wuberWrapOn and not fs.wuberLines then
-			markFit(fs, text, room, lines, wrapOn, shrinkFirst, pop, nil)
-			return
-		end
+		if fs.wuberWrapOn and not fs.wuberLines then return end
 		fs.wuberFitting = true
 		if fs.wuberPx ~= fs.wuberBase then pcall(T.SetFont, fs, fs.wuberBase, fs.wuberWeight) end
 		if fs.wuberLines then Try(fs, "SetWordWrap", false) end
 		fs.wuberWrapped = false
 		fs.wuberFitting = false
 		realFit(fs, nil)
-		markFit(fs, text, room, lines, wrapOn, shrinkFirst, pop, nil)
 		return
 	end
 	-- a label its maker lets wrap already has room (more lines); leave its size alone
 	if fs.wuberWrapOn and not fs.wuberLines then
 		-- S12: drawn a notch up only when that adds no line (a wrapped label's layout keeps)
 		local base, flat = fs.wuberBase, nil
-		local wroom = drawn(base) ~= base and room
-		if wroom and lineCount(text, drawn(base), fs.wuberWeight, wroom) > lineCount(text, base, fs.wuberWeight, wroom) then
+		local room = drawn(base) ~= base and roomOf(fs)
+		if room and lineCount(fs.wuberText or "", drawn(base), fs.wuberWeight, room) > lineCount(fs.wuberText or "", base, fs.wuberWeight, room) then
 			flat = true
 		end
 		if fs.wuberPx ~= base or fs.wuberFlat ~= flat then
@@ -1047,7 +998,6 @@ function T.Fit(fs)
 			pcall(T.SetFont, fs, fs.wuberBase, fs.wuberWeight)
 			fs.wuberFitting = false
 		end
-		markFit(fs, text, room, lines, wrapOn, shrinkFirst, pop, box)
 		return
 	end
 	if live then
@@ -1055,20 +1005,22 @@ function T.Fit(fs)
 		local ok, err = pcall(Box.fit, fs, box)
 		fs.wuberFitting = false
 		if not ok then W.Error("fit", err) end
-		room = roomOf(fs)
 	end
+	local text = fs.wuberText or ""
 	local base, weight = fs.wuberBase, fs.wuberWeight
+	local room = roomOf(fs)
 	local px, wrap = base, false
 	-- (2.4 fix round 3, stage A) a label allowed more lines (T.Lines, or SetMaxLines of 2 or more) wraps first,
 	-- at full size; it shrinks only when its lines still do not hold the text, and then only as far as they do
-	local shrinkTwo = shrinkFirst and lines >= 2
+	local lines = fs.wuberLines or ((tonumber(fs.wuberMaxLines) or 0) >= 2 and fs.wuberMaxLines) or 1
+	local shrinkFirst = fs.wuberShrinkFirst and lines >= 2
 	if room and text ~= "" and T.MeasureText(text, base, weight) > room then
-		if lines >= 2 and not shrinkTwo and wraps(text, base, weight, room, lines) then
+		if lines >= 2 and not shrinkFirst and wraps(text, base, weight, room, lines) then
 			wrap = true
 		else
 			-- never drawn below 9 (S12 draws small sizes a notch up, so the floor is asked for in drawn px)
 			local low = fs.wuberMin or math.max(drawn(8) >= 9 and 8 or 9, math.floor(base * 0.8))
-			if shrinkTwo then
+			if shrinkFirst then
 				-- (T.FitOrWrap) one line at a smaller size first; still too long at the smallest: two lines from full size
 				while T.MeasureText(text, px, weight) > room do
 					local nxt = nextSmaller(px, low)
@@ -1106,12 +1058,11 @@ function T.Fit(fs)
 	if px ~= fs.wuberPx or wasFlat then pcall(T.SetFont, fs, px, weight) end
 	-- (20 Nov hotfix) a label allowed two lines keeps word wrap on even when our estimate says one line
 	-- fits: the game draws some strings wider than the estimate, and with wrap off it cut them ("tap Res...")
-	if fs.wuberLines or lines >= 2 then Try(fs, "SetWordWrap", wrap or (lines >= 2 and not shrinkTwo)) end
+	if fs.wuberLines or lines >= 2 then Try(fs, "SetWordWrap", wrap or (lines >= 2 and not shrinkFirst)) end
 	fs.wuberFitting = false
 	fs.wuberWrapped = wrap
 	realFit(fs, live and box or nil)
 	if live then pcall(Box.check, fs) end
-	markFit(fs, text, room, lines, wrapOn, shrinkFirst, pop, box)
 	-- (design round 4) still one line and cut: hovering it will show the whole text (T.WholeOnHover, Theme.Forms)
 	-- (the game's answer can come before the label is laid out, and a hook set now would not survive the widget's own
 	-- SetScript): so a label our measure finds too wide is looked at again a moment later, once it is laid out
