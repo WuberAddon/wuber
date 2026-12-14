@@ -368,6 +368,7 @@ function T.EdgeFade(view, opts)
 		if (tonumber(Try(holder, "GetFrameLevel")) or 0) ~= lvl + self.lift then Try(holder, "SetFrameLevel", lvl + self.lift) end
 		local above, below, h = amounts(self)
 		self.viewH = h
+		self._lastAbove, self._lastBelow, self._lastH = above, below, h
 		if self.source then self.fOff, self.fMax = above, above + below end
 		paintBar(self, above, below, h)
 		local size = math.max(4, math.min(self.size, math.floor(h / 4)))
@@ -380,12 +381,6 @@ function T.EdgeFade(view, opts)
 	if type(T.OnTheme) == "function" then
 		T.OnTheme(fd, function(self) self:SetColour(self.colour) end)
 	end
-	local origUpdate = fd.Update
-	function fd.Update(self)
-		origUpdate(self)
-		local above, below, h = amounts(self)
-		self._lastAbove, self._lastBelow, self._lastH = above, below, h
-	end
 	local function onEdgeUpdate(_, elapsed)
 		if fd.thumb then pcall(fd.Follow, fd) end
 		fd.wait = fd.wait - (tonumber(elapsed) or 0)
@@ -393,7 +388,7 @@ function T.EdgeFade(view, opts)
 			fd.wait = 0.2
 			local prevA, prevB, prevH = fd._lastAbove, fd._lastBelow, fd._lastH
 			pcall(fd.Update, fd)
-			if not fd.dragging and prevA == fd._lastAbove and prevB == fd._lastBelow and prevH == fd._lastH then
+			if opts.managed and not fd.dragging and prevA == fd._lastAbove and prevB == fd._lastBelow and prevH == fd._lastH then
 				holder:SetScript("OnUpdate", nil)
 			end
 		end
@@ -599,7 +594,7 @@ function T.Scroll(parent, opts)
 	s.content = c
 	s.offset, s.target, s.max = 0, 0, 0
 	local fd = T.EdgeFade(clip, { colour = opts and opts.colour, size = opts and opts.size, lift = opts and opts.lift, content = c,
-		source = snapOn and function() return s.offset, s.max end or nil })
+		managed = true, source = snapOn and function() return s.offset, s.max end or nil })
 	s.edgeFade = fd -- (a snap list: the fade is also on s.clip, the frame that clips)
 	local rows, stops, maxStop, spare
 	local function fullH() return tonumber(Try(s, "GetHeight")) or 0 end
@@ -668,42 +663,8 @@ function T.Scroll(parent, opts)
 		fitView(y)
 		pcall(fd.Update, fd)
 	end
-	local function snapStamp(view)
-		local ct = tonumber(Try(c, "GetTop"))
-		if not ct then return nil end
-		local h = tonumber(Try(c, "GetHeight")) or 0
-		local okC, kids = pcall(packKids, c)
-		local okR, regs = pcall(packRegs, c)
-		local parts = { tostring(h), tostring(view), tostring(okC and kids and #kids or 0), tostring(okR and regs and #regs or 0) }
-		if okC and kids then
-			for _, f in ipairs(kids) do
-				local sh = Try(f, "IsShown") == true
-				parts[#parts + 1] = tostring(f) .. (sh and ":1" or ":0")
-				if sh then
-					local ft, fb = tonumber(Try(f, "GetTop")), tonumber(Try(f, "GetBottom"))
-					parts[#parts + 1] = ft and fb and (math.floor((ct - ft) * 100 + 0.5) .. "," .. math.floor((ct - fb) * 100 + 0.5)) or "nil"
-					if f.snapRows and type(f.rows) == "table" then
-						parts[#parts + 1] = "r" .. #f.rows
-						for _, row in ipairs(f.rows) do
-							parts[#parts + 1] = Try(row, "IsShown") == true and "1" or "0"
-						end
-					end
-				end
-			end
-		end
-		if okR and regs then
-			for _, r in ipairs(regs) do
-				if type(r.GetText) == "function" then
-					local sh = Try(r, "IsShown") == true
-					parts[#parts + 1] = tostring(r) .. (sh and ":1:" or ":0:") .. (sh and tostring(Try(r, "GetText") or "") or "")
-				end
-			end
-		end
-		return table.concat(parts, "|")
-	end
 	function s.SetRows(self, list)
 		if not snapOn then return end
-		if not self._inSnap then self._snapStamp = nil end
 		local was = rows ~= nil
 		rows = list and #list > 0 and joinRows(list) or nil
 		if rows then
@@ -731,39 +692,17 @@ function T.Scroll(parent, opts)
 		for i = 1, maxStop do out[i] = stops[i] end
 		return out
 	end
-	function s.Snap(self, force)
-		if not snapOn then return end
-		local view = fullH()
-		local stamp = not force and snapStamp(view) or nil
-		if stamp and stamp == self._snapStamp and rows then return end
-		local list = collectRows(c, view)
-		self._inSnap = true
+	function s.Snap(self)
+		local list = snapOn and collectRows(c, fullH())
 		self:SetRows(list)
-		self._inSnap = nil
-		self._snapStamp = stamp or snapStamp(view)
 	end
-	function s.SetContentHeight(self, h, forceSnap)
+	function s.SetContentHeight(self, h)
 		h = math.max(1, tonumber(h) or 1)
-		local sameH = self._lastContentH == h
-		if not sameH then
-			self._lastContentH = h
-			c:SetHeight(h)
-		end
+		c:SetHeight(h)
 		local view = fullH()
 		if view <= 0 then view = tonumber(Try(self, "GetHeight")) or h end
-		if rows then
-			if forceSnap or not sameH or self._lastViewH ~= view then
-				self._lastViewH = view
-				self:Resnap()
-			end
-			return
-		end
-		local newMax = math.max(0, h - view)
-		if not forceSnap and sameH and self._lastViewH == view and self.max == newMax then
-			return
-		end
-		self._lastViewH = view
-		self.max = newMax
+		if rows then self:Resnap() return end
+		self.max = math.max(0, h - view)
 		if self.target > self.max then self:ScrollTo(self.max, true) end
 		pcall(fd.Update, fd)
 	end
@@ -780,20 +719,6 @@ function T.Scroll(parent, opts)
 		end
 		pcall(fd.Update, fd)
 	end
-	local function onScrollUpdate(self, elapsed)
-		if self.offset == self.target then
-			self:SetScript("OnUpdate", nil)
-			return
-		end
-		local k = math.min(1, (tonumber(elapsed) or 0) * 14)
-		local y = self.offset + (self.target - self.offset) * k
-		if math.abs(y - self.target) < 0.5 then y = self.target end
-		local ok = pcall(place, y)
-		if not ok then self.offset = self.target end
-		if self.offset == self.target then
-			self:SetScript("OnUpdate", nil)
-		end
-	end
 	function s.ScrollTo(self, y, instant)
 		y = math.max(0, math.min(self.max or 0, tonumber(y) or 0))
 		if rows and stops then
@@ -807,11 +732,7 @@ function T.Scroll(parent, opts)
 		self.target = y
 		if instant then
 			place(y)
-			self:SetScript("OnUpdate", nil)
 		elseif self.offset ~= self.target then
-			if not self:GetScript("OnUpdate") then
-				self:SetScript("OnUpdate", onScrollUpdate)
-			end
 			fd:Wake()
 		end
 	end
@@ -830,6 +751,14 @@ function T.Scroll(parent, opts)
 	-- (#839) a list refits when its size changes or it is shown again, never by asking for its height every frame
 	s:SetScript("OnSizeChanged", function(self) self:Refit() end)
 	s:SetScript("OnShow", function(self) self:Refit() end)
+	s:SetScript("OnUpdate", function(self, elapsed)
+		if self.offset == self.target then return end
+		local k = math.min(1, (tonumber(elapsed) or 0) * 14)
+		local y = self.offset + (self.target - self.offset) * k
+		if math.abs(y - self.target) < 0.5 then y = self.target end
+		local ok = pcall(place, y)
+		if not ok then self.offset = self.target end
+	end)
 	return s
 end
 

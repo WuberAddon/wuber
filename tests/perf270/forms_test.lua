@@ -14,7 +14,7 @@ local function setup()
 	return W, w, W.Theme, host, env
 end
 
-test("perf270: Theme.Forms SetContentHeight/Snap caches unchanged row geometry without tree walk", function()
+test("perf270: Theme.Forms Snap reflects row hide/show and resize without stale cache", function()
 	local _, w, Th, host, env = setup()
 	local s = Th.Scroll(host, { snap = true })
 	s:SetAllPoints(host)
@@ -22,17 +22,11 @@ test("perf270: Theme.Forms SetContentHeight/Snap caches unchanged row geometry w
 	local c = s.content
 	c:SetWidth(300)
 
-	local childWalks = 0
 	local rowFrames = {}
 	for i = 1, 5 do
 		local row = env.CreateFrame("Frame", nil, c)
 		row:SetSize(280, 60)
 		row:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -((i - 1) * 70))
-		local origChildren = row.GetChildren
-		row.GetChildren = function(self)
-			childWalks = childWalks + 1
-			return origChildren(self)
-		end
 		local fs = Th.Text(row, "body", "text", "LEFT", "regular")
 		fs:SetPoint("LEFT", row, "LEFT", 8, 0)
 		fs:SetText("Row " .. i)
@@ -43,27 +37,23 @@ test("perf270: Theme.Forms SetContentHeight/Snap caches unchanged row geometry w
 	s:Snap()
 	local stops1 = s:Stops()
 	ok(type(stops1) == "table" and #stops1 >= 2, "initial Snap collects stops")
-	ok(childWalks > 0, "initial Snap walks child rows")
 
-	-- Second call with identical height, view, and children must not re-walk child frames
-	childWalks = 0
+	-- Hiding the last row while keeping content height unchanged must still update stops
+	rowFrames[5]:Hide()
 	s:SetContentHeight(400)
 	s:Snap()
-	eq(childWalks, 0, "repeat SetContentHeight+Snap skips child tree walk when unchanged")
 	local stops2 = s:Stops()
-	eq(#stops2, #stops1, "cached stops match initial stops")
+	ok(#stops2 < #stops1, "stops update when a row is hidden even with same content height")
 
-	-- Hiding the last row invalidates the geometry cache and updates stops
-	rowFrames[5]:Hide()
-	s:SetContentHeight(330)
+	-- Showing the row again restores the original stops
+	rowFrames[5]:Show()
 	s:Snap()
-	ok(childWalks > 0, "Snap re-walks when content height / child visibility changes")
 	local stops3 = s:Stops()
-	ok(#stops3 < #stops1, "stops update when a row is hidden")
+	eq(#stops3, #stops1, "stops restore when row is shown again")
 	T.clean(w)
 end)
 
-test("perf270: Theme.Forms EdgeFade detaches OnUpdate when idle and wakes on scroll", function()
+test("perf270: Theme.Forms Scroll EdgeFade detaches OnUpdate when idle and wakes on scroll", function()
 	local _, w, Th, host, env = setup()
 	local s = Th.Scroll(host)
 	s:SetAllPoints(host)
@@ -71,36 +61,28 @@ test("perf270: Theme.Forms EdgeFade detaches OnUpdate when idle and wakes on scr
 	s:SetContentHeight(600)
 	w:advance(0.5)
 
-	eq(fd.holder:GetScript("OnUpdate"), nil, "EdgeFade OnUpdate is detached when scroll is idle")
-	eq(s:GetScript("OnUpdate"), nil, "Scroll OnUpdate is detached when offset == target")
+	eq(fd.holder:GetScript("OnUpdate"), nil, "Scroll EdgeFade OnUpdate is detached when scroll is idle")
 	ok(fd:Shown("bottom") and not fd:Shown("top"), "fades still accurate when idle at top")
 
-	-- Smooth scroll attaches OnUpdate while moving, then detaches again once settled
+	-- Smooth scroll wakes EdgeFade while moving, then detaches again once settled
 	s:ScrollTo(200)
-	ok(s:GetScript("OnUpdate") ~= nil, "Scroll OnUpdate attaches while offset ~= target")
+	ok(fd.holder:GetScript("OnUpdate") ~= nil, "Scroll EdgeFade wakes on smooth scroll")
 	w:advance(1.5)
 	eq(s.offset, 200, "smooth scroll reaches target")
-	eq(s:GetScript("OnUpdate"), nil, "Scroll OnUpdate detaches after reaching target")
-	eq(fd.holder:GetScript("OnUpdate"), nil, "EdgeFade OnUpdate detaches after settling")
+	eq(fd.holder:GetScript("OnUpdate"), nil, "Scroll EdgeFade OnUpdate detaches after settling")
 	ok(fd:Shown("top") and fd:Shown("bottom"), "both fades shown in middle")
 
-	-- Standalone EdgeFade with source also detaches when idle and wakes on mouse wheel
+	-- Standalone EdgeFade with external source keeps following source changes on the next frame
 	local off, max = 0, 300
 	local view2 = env.CreateFrame("Frame", nil, env.UIParent)
 	view2:SetSize(200, 100)
 	view2:SetPoint("CENTER", host:GetParent(), "CENTER", 0, 0)
 	local fd2 = Th.EdgeFade(view2, { source = function() return off, max end })
 	w:advance(0.5)
-	eq(fd2.holder:GetScript("OnUpdate"), nil, "standalone EdgeFade detaches when idle")
-	ok(fd2:Shown("bottom"), "standalone EdgeFade updated before detaching")
-
-	-- Simulate mouse wheel moving source offset
+	ok(fd2:Shown("bottom"), "standalone EdgeFade updated")
+	local before = fd2.thumb:GetTop()
 	off = 150
-	local wheel = view2:GetScript("OnMouseWheel")
-	if wheel then wheel(view2, -1) end
-	w:advance(0.25)
-	ok(fd2:Shown("top") and fd2:Shown("bottom"), "standalone EdgeFade wakes on wheel and updates fades")
-	w:advance(0.5)
-	eq(fd2.holder:GetScript("OnUpdate"), nil, "standalone EdgeFade detaches again once settled")
+	w:advance(1 / 60)
+	ok(math.abs((fd2.thumb:GetTop() or 0) - (before or 0)) > 1, "standalone EdgeFade thumb follows external source on next frame")
 	T.clean(w)
 end)
