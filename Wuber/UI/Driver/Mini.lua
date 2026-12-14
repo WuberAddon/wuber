@@ -305,16 +305,6 @@ local function buildMini()
 		if not (UI.Show and call(UI.Show, "drive")) then toast(W.L["Driving isn't available here"], "info") end
 	end)
 	T.Tip(f.main, W.L["Main window"], W.L["Open the full Wuber window on the Drive tab."])
-	-- (2.7.0) the window's Skip / Gift ride, here too: beside Main window, never over the big button
-	f.skip = T.Pill(f, W.L["Gift ride"], "dark", 148, MAIN_H)
-	f.skip.fill:SetColor("raised")
-	safeScript(f.skip, "OnClick", function()
-		D.PillClick()
-		f.dirty = true
-		D.UpdateMini()
-	end)
-	T.Tip(f.skip, function() return D.PillWord() end, function() return D.PillTip() end)
-	f.skip:Hide()
 	f.more = T.Text(f, "caption", "muted", "CENTER", "medium")
 	f.more:SetWidth(284)
 	f.run = T.Text(f, "caption", "gold", "CENTER", "medium")
@@ -326,6 +316,16 @@ local function buildMini()
 	if type(D.BuildGoalBar) == "function" then f.goalBar = D.BuildGoalBar(f, 284) end
 	f.reply = D.ReplyChip(f)
 	f.reply:Hide()
+	-- (2.7.0) the window's Skip / Gift ride, here too: beside Main window, never over the big button
+	f.skip = T.Pill(f, W.L["Gift ride"], "dark", 148, MAIN_H)
+	f.skip.fill:SetColor("raised")
+	safeScript(f.skip, "OnClick", function()
+		D.PillClick()
+		f.dirty = true
+		D.UpdateMini()
+	end)
+	T.Tip(f.skip, function() return D.PillWord() end, function() return D.PillTip() end)
+	f.skip:Hide()
 	f:Hide()
 	st.mini = f
 	return f
