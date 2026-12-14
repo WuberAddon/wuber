@@ -394,3 +394,52 @@ test("gemini 265 #12: the password dialog of a name of ours is not touched in a 
 	ok(#hides > 0, "the dialog is closed once the fight is over")
 	T.clean(w)
 end)
+
+-- (the second PC's review of #847) #5's "solicited only" is about WHISPERED D: a D over the Wuber community names its
+-- place as before, also from a driver this client never asked.
+test("gemini 265 #5: a D heard over the Wuber community still names its place without a question of ours", function()
+	local w = slotWorld(1)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 30)
+	local SL, B = slots(r), r.W.Mod("Net.Beacons")
+	local real, got = SL.noteNamed, {}
+	SL.noteNamed = function(key, i) got[#got + 1] = key .. "=" .. tostring(i) end
+	local f = {}
+	f[27] = "3"
+	B.scaleHeard({ key = "Commdriver-Realm", heard = 100, viaComm = true }, f, "CHANNEL")
+	B.scaleHeard({ key = "Stranger-Realm", heard = 100 }, f, "WHISPER")
+	SL.noteNamed = real
+	eq(table.concat(got, " "), "Commdriver-Realm=3", "the community D names place 3, the unasked whisper nothing")
+	T.clean(w)
+end)
+
+-- (the second PC's review of #847) #9a again: the dropped change waits out an outage longer than the "still here" time.
+test("gemini 265 #9a: a dropped change that waits past the next still-here time still goes as a change", function()
+	local w = slotWorld(1)
+	local d = T.driver(w, ANITA)
+	T.settle(w, 30)
+	ok(onName2(w, { d }) ~= nil, "setup: the driver is on name 2")
+	w:advance(30)
+	local B = d.W.Mod("Net.Beacons")
+	local real, calls = B.scaleHold, {}
+	B.scaleHold = function(changed, first)
+		calls[#calls + 1] = { at = w.time, changed = changed }
+		return real(changed, first)
+	end
+	chan(d).throttled()
+	d.W.Char().price = 77000
+	w:advance(10)
+	ok(chan(d).dirty == true, "setup: her changed D was dropped (dirty)")
+	local onNetwork = d.W.OnNetwork
+	d.W.OnNetwork = function() return false end -- (an outage's rest, longer than K.EVERY and its jitter)
+	w:advance(400)
+	local back = w.time
+	d.W.OnNetwork = onNetwork
+	w:advance(20)
+	local after
+	for _, c in ipairs(calls) do if c.at >= back and not after then after = c end end
+	ok(after ~= nil, "her D is looked at again once she is back")
+	eq(after and after.changed, true, "and it counts as a change")
+	B.scaleHold = real
+	T.clean(w)
+end)
