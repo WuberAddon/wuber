@@ -67,6 +67,14 @@ G.rider2 = {
 	{ id = "No more alerts for Ratchet <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 G.rider3 = {
+	-- (2.7.0) Stowaways' screens
+	{ id = "Dan is off the list <Button> @Toasts.lua", action = "click", on = "stow_shelf", expect = "changed" },
+	{ id = "[circle] <Button> @Card.lua", action = "click", on = "stow_shelf", expect = "changed" },
+	{ id = "Find a summon <Button> @Card.lua", action = "click", on = "stow_shelf", expect = "changed" },
+	{ id = "[color] <Button> @Stage.lua", action = "click", on = "stow_stage_lift", expect = "same", why = "the play area: a press and release raises the pad for one frame; no text or frame changes" },
+	{ id = "[glow] <Button> @Stage.lua", action = "click", on = "stow_stage_address", expect = "changed" },
+	{ id = "Picked up! <Button> @Stage.lua", action = "click", on = "stow_payoff", expect = "same", why = "the finished card: the play area behind it takes the click and no game runs" },
+	{ id = "Passenger list <Button> @Stage.lua", action = "click", on = "stow_payoff", expect = "changed" },
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Wide <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },

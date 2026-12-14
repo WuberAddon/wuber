@@ -367,7 +367,7 @@ local function updatePage(s)
 	s.scroll:Snap()
 end
 
--- The pushed page (UI.Window: screens.flightmap).
+-- The pushed page (UI.Window: a Ride page, UI.AddPage).
 function FM.Build(body)
 	local s = { frame = CreateFrame("Frame", nil, body), paths = {} }
 	local f = s.frame
@@ -409,6 +409,7 @@ function FM.Build(body)
 		updatePage(s)
 	end
 	st.page = s
+	UI.AddPage("flightmap", s, 2)
 	return s
 end
 

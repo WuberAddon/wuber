@@ -4,7 +4,7 @@
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
 -- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv, syncStarterNote,
---   buildWindow8, languageRow, eatsRow, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
+--   buildWindow8, languageRow, eatsRow, stowRows, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
 --   one quiet row that states what Wuber sends, and how much; its numbers are the code's: see SENDING);
@@ -1646,6 +1646,7 @@ local function buildRiding8(c, y)
 		W.L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."],
 		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
 	y = Mod.eatsRow(c, y)
+	y = Mod.stowRows(c, y)
 	-- (2.6.3, 263-D3) rider price limit for one-tap place booking: 1g..20g, default 10g
 	local limitRow
 	limitRow, y = row(c, y, W.L["Most I'll pay for a one-tap ride"], W.L["per summon"], W.L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."], "slider")
@@ -1693,6 +1694,21 @@ function Mod.eatsRow(parent, y)
 		end)
 	end
 	return y
+end
+
+-- (2.7.0) "Stowaways" (on by default, with "Open" for its page) and "Easy pickups" (off), only when Stowaways is built
+function Mod.stowRows(parent, y)
+	local Stow = W.Stow
+	if not (type(Stow) == "table" and type(Stow.SetOn) == "function") then return y end
+	local r
+	y, r = toggleRow(parent, y, "stowOff", W.L["Stowaways"], "", W.L["Daily creatures to pick up at places around the world. Nothing is sent to anyone."],
+		function() return db().stowOff ~= true end, function(on) call(Stow.SetOn, on and true or false) end)
+	if type(Stow.SettingsOpen) == "function" then
+		local extra, open = Stow.SettingsOpen(r)
+		st.controls.stowOpen, y = open, y + (extra or 0)
+	end
+	return toggleRow(parent, y, "stowEasy", W.L["Easy pickups"], "", W.L["Easier games, always. You can still earn every creature."],
+		function() return db().stowEasy == true end, function(on) call(Stow.SetEasy, on and true or false) end)
 end
 
 -- (2.5.0, the languages) "Show Wuber in English": only on a client whose language Wuber shows to players, so an

@@ -234,6 +234,20 @@ Wuber Eats (2.6.0, Mages deliver conjured food and water): the fail-safe core, i
 - `Wuber/Eats/Titles.lua` (`Eats.Titles`): The Mage's lowly delivery titles and their promotion toasts. (empty module so far; a later step fills it).
 - `Wuber/Eats/Advert.lua` (`Eats.Advert`): The Mage's chat advert: only on the Mage's own click on the secure advert overlay. (empty module so far; a later step fills it).
 
+## `Wuber/Stow/`
+
+Stowaways (2.7.0, creatures to pick up at places): the timetable, the being-there check, the Passenger list and the two games as pure logic; nothing is sent. Read `Wuber/Stow/Core.lua` and `Wuber/Stow/Data.lua` first. Covered by `tests/stow/`. Easy to get wrong: the pool and the generator are frozen (`tests/stow/timetable_test.lua` holds three days), so a change to them needs a pool version that starts on a later day.
+
+- `Wuber/Stow/Core.lua` (`Stow.Core`): Stowaways (2.7.0, little portal creatures to pick up at places around the world), the fail-safe core: the code switch (Stow.ENABLED, the first code line), the Stow table (published as W.Stow only when the switch is on), the error budget (Stow.Safe), the saved switches (WuberDB.stowOff, WuberDB.stowEasy), the server clock and the player's side. Nothing is ever sent: there is no net kind, no chat line and no message of any sort.
+- `Wuber/Stow/Data.lua` (`Stow.Data`): Stowaways' data: the eight creatures, the zone colour table, the frozen place pool (v1) with each place's side and the reason for it, and the numbers of the daily timetable.
+- `Wuber/Stow/Timetable.lua` (`Stow.Timetable`): the daily timetable, a pure function of the date and the side. Its own Park-Miller generator (never math.random, never the effects' one), so nothing else in Wuber or the game can move a spot.
+- `Wuber/Stow/Here.lua` (`Stow.Here`): "am I at this spot?", the signal bars on the way, and why it cannot tell. Reads the client only; sends nothing and keeps nothing running unless a screen is watching.
+- `Wuber/Stow/List.lua` (`Stow.List`): the Passenger list (account-wide) and the "picked up here today" marks (per character). Saved data only.
+- `Wuber/Stow/Games.lua` (`Stow.Games`): the two pickup games as pure state machines (no frames, no clock of their own): "lift" (Give it a lift) and "address" (Repeat the address). The screen draws what they say and feeds them the player's mouse.
+- `Wuber/UI/Stow/Card.lua` (`UI.Stow.Card`): Stowaways (2.7.0): the Stowaways shelf: today's spots, their signal bars and the open driver for each. (empty module so far; a later step fills it)
+- `Wuber/UI/Stow/Stage.lua` (`UI.Stow.Stage`): Stowaways (2.7.0): the game page: draws what Stow.Games says, the creature and its eyes, the payoff. (empty module so far; a later step fills it)
+- `Wuber/UI/Stow/List.lua` (`UI.Stow.List`): Stowaways (2.7.0): the Passenger list page. (empty module so far; a later step fills it)
+
 ## `Wuber/UI/Eats/`
 
 The Wuber Eats screens. Only the Ride home card draws anything so far. Covered by `tests/eats/card_states_test.lua`.

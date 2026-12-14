@@ -758,6 +758,10 @@ function W.MissingParts()
 	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it
 	if type(W.Theme) ~= "table" or type(W.Theme.Stack) ~= "function" then out[#out + 1] = "Theme_Stack" end
+	-- Stowaways (2.7.0): a /reload after the update keeps the old file list, so the new files are not there yet
+	for _, n in ipairs({ "Stow.Core", "Stow.Data", "Stow.Timetable", "Stow.Here", "Stow.List", "Stow.Games", "UI.Stow.Card", "UI.Stow.Stage", "UI.Stow.List" }) do
+		if not W.modules[n] then out[#out + 1] = (n:gsub("%.", "_")) end
+	end
 	for _, p in ipairs(MOD_PARTS) do
 		local ok, mod = false, nil
 		if W.modules[p[1]] then ok, mod = pcall(W.Mod, p[1]) end -- (asking the registry for a module not loaded is a login error)
