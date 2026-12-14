@@ -650,6 +650,8 @@ P.HookTooltip = hookTooltip
 -- size, never the plate's size or position, parented under pcall. No text in it, so its size may move.
 ---------------------------------------------------------------------------
 
+local function clock() return W.Num(GetTime()) or 0 end
+
 local CAST_SIZE = 72         -- px: the portal on the plate
 local CAST_OPEN = 7 / 18     -- s: opening and closing (seven frames at the art's 18 fps)
 local CAST_MAX = 30          -- s: a cast never heard to end closes by itself
@@ -685,7 +687,7 @@ local function castRelease()
 end
 
 local function castAnimate(h)
-	local t = (W.Num(GetTime()) or 0)
+	local t = clock()
 	local k
 	if cast.closing then
 		k = 1 - (t - cast.closing) / CAST_OPEN
@@ -719,7 +721,7 @@ function P.CastPortalUpdate()
 		end
 		return false
 	end
-	if (W.Num(GetTime()) or 0) - cast.at > CAST_MAX then P.CastPortalOff() return false end
+	if clock() - cast.at > CAST_MAX then P.CastPortalOff() return false end
 	local unit = castUnit()
 	local plate = unit and getPlate(unit)
 	if not plate then
@@ -744,7 +746,7 @@ function P.CastPortalUpdate()
 		end
 		if cast.gold then h.book.tintOverride = { 0.976, 0.773, 0.243 } else h.book.tintOverride = nil end
 		h.book.texSet = false
-		cast.unit, cast.opened, cast.closing = unit, cast.opened or (W.Num(GetTime()) or 0), nil
+		cast.unit, cast.opened, cast.closing = unit, cast.opened or clock(), nil
 		h:SetScript("OnUpdate", castAnimate)
 		h:SetAlpha(0)
 		h:Show()
@@ -764,7 +766,7 @@ function P.CastPortalOn(casterKey, gold)
 			cast.holder.book = nil -- a new cast draws its book again
 		end
 	end
-	cast.key, cast.at, cast.gold = casterKey, W.Num(GetTime()) or 0, gold == true
+	cast.key, cast.at, cast.gold = casterKey, clock(), gold == true
 	return P.CastPortalUpdate()
 end
 
@@ -774,7 +776,7 @@ function P.CastPortalOff()
 	local h = cast.holder
 	if not (h and h:IsShown()) then castRelease() return false end
 	if W.InCombat() then h:Hide() cast.unit = nil return false end
-	if not cast.closing then cast.closing = W.Num(GetTime()) or 0 end
+	if not cast.closing then cast.closing = clock() end
 	return false
 end
 

@@ -20,6 +20,8 @@ local Mod = W.Module("FX.Moments", {})
 
 local FX = W.FX
 
+local function clock() return W.Num(GetTime()) or 0 end
+
 ---------------------------------------------------------------------------
 -- The ride's screen moments (rider) and the driver's bursts
 ---------------------------------------------------------------------------
@@ -164,7 +166,7 @@ function FX.OnPaid(id, buyer)
 	local key = tostring(W.Plain(id) or "?")
 	if paidSeen[key] then return end
 	paidSeen[key] = true
-	local t = W.Num(GetTime()) or 0
+	local t = clock()
 	local who = shortWho(buyer)
 	if FX.paidAt and t - FX.paidAt < 5 and samePayer(who) then return end -- DRIVE_PAID just burst for it
 	FX.paidAt, FX.paidWho = t, who
@@ -183,7 +185,7 @@ end
 function FX.FareRun()
 	local n = FX.fareRun or 0
 	if n < 2 or not FX.fareRunAt then return 0 end
-	local t = W.Num(GetTime()) or 0
+	local t = clock()
 	if t - FX.fareRunAt >= FARE_RUN_GAP then return 0 end
 	return n
 end
@@ -195,7 +197,7 @@ end
 function FX.OnDrivePaid(name, copper, tip, cashierKey, mine, how)
 	copper, tip = W.Num(copper) or 0, W.Num(tip) or 0
 	if not mine or how ~= "t" or copper <= 0 then return nil end
-	local t = W.Num(GetTime()) or 0
+	local t = clock()
 	local who = shortWho(name)
 	if FX.paidAt and t - FX.paidAt < 5 and samePayer(who) then return nil end -- (another rider's payment still bursts)
 	FX.paidAt, FX.paidWho = t, who
@@ -345,14 +347,14 @@ function FX.PlayThanks(r, forced, byDriver)
 	local name = W.Plain(r.driver)
 	name = type(name) == "string" and (W.Short and W.Short(name) or name) or ""
 	card.who:SetText(name)
-	local run = { start = W.Num(GetTime()) or 0, book = book, info = info, still = still, coupon = coupon, variant = n, gold = gold }
+	local run = { start = clock(), book = book, info = info, still = still, coupon = coupon, variant = n, gold = gold }
 	thanksRun = run
 	thanksArt(card, book, still and (info.still or 0) or 0, gold)
 	card:SetAlpha(still and 1 or 0)
 	card:Show()
 	card:SetScript("OnUpdate", function()
 		if thanksRun ~= run then return end
-		local t = (W.Num(GetTime()) or 0) - run.start
+		local t = clock() - run.start
 		if t >= THANKS_HOLD then thanksStop() return end
 		if run.still then return end
 		local fr = math.min(info.count - 1, math.floor(t * info.fps))
@@ -371,7 +373,7 @@ local function thanksTry()
 	local p = thanksPending
 	if not p then return end
 	local r = p.ride
-	local t = W.Num(GetTime()) or 0
+	local t = clock()
 	if t - p.at > THANKS_WAIT or loading then
 		if t - p.at > THANKS_WAIT then thanksPending = nil end
 		return
@@ -396,7 +398,7 @@ function Mod.thanksWatch(r)
 	if thanksSeen[id] then return end
 	if not W.Num(r.arrivedAt) or r.removed or r.unpaid then return end
 	thanksSeen[id] = true
-	thanksPending = { ride = r, at = W.Num(GetTime()) or 0, gold = driverGold[id] or isGold(r, "arrival") }
+	thanksPending = { ride = r, at = clock(), gold = driverGold[id] or isGold(r, "arrival") }
 	thanksTry()
 end
 
@@ -594,7 +596,7 @@ local function stepVig(self)
 		self:Hide()
 		return
 	end
-	local t = (W.Num(GetTime()) or 0) - run.start
+	local t = clock() - run.start
 	local h, cy, cs = run.h, run.cy, run.cs
 	local kickerY = cy - cs * 0.5 - 34
 	local titleY = kickerY - 50
@@ -734,7 +736,7 @@ local function playVig(replay)
 	local calm = handle == nil
 	local kickerY = cy - cs * 0.5 - 34
 	local titleY = kickerY - 50
-	vigRun = { start = W.Num(GetTime()) or 0, h = h, cy = cy, cs = cs, calm = calm, handle = handle, replay = replay }
+	vigRun = { start = clock(), h = h, cy = cy, cs = cs, calm = calm, handle = handle, replay = replay }
 	if calm then
 		setAlpha(card.halo, 0.5)
 		card.halo:Show()
