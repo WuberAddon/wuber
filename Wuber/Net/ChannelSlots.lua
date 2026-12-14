@@ -1345,8 +1345,8 @@ local function coldNod(c, n)
 	if oldUsable and n <= K.NOD_LOOKS and not (S.rOldQIn and t - S.rOldQAt >= K.OLD_ECHO) then return again(K.COLD_NOD) end
 	local from = S.placeFrom
 	if from == "fallback" or Mod.placeOf(c.name) == 1 then
-		-- (a saved place 1 from an earlier session: her drivers come online there, M11)
-		if from == "saved" and not heardHere(c.name) then return end
+		-- (a saved place 1 from an earlier session too: she stays on it, M11, and looks ahead as a new rider does, so drivers
+		-- kicked off it are found)
 		return lookStart(c)
 	end
 	coldStep(c.name, "nod")
