@@ -606,6 +606,10 @@ function Mod.plan()
 	-- LIVE, may take any free slot of the game's limit (spare + 2), as 2.6.4's did; the two spare slots stay for her bridge
 	-- and for a driver's NEXT and tests
 	if role ~= "driver" and room < 1 and spare + 2 - (total - ours) >= 1 then room = 1 end
+	-- (the rider's bridge: WuberNet may take the second of those two spare slots, never one that is not free)
+	if role ~= "driver" and out[2] and out[2].role == "old" and room < 2 then
+		room = math.max(room, math.min(2, spare + 2 - (total - ours)))
+	end
 	while #out > math.max(0, room) do table.remove(out) end
 	return out, room
 end
