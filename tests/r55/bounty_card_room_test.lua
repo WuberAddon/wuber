@@ -6,10 +6,10 @@ local function setup(place, opts)
 	opts = opts or {}
 	local untag = E.tag({ Wuber = H.ADDONS.Wuber })
 	local w = T.newWorld()
-	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080, saved = { Wuber = { coach = true } } })
+	-- (an Alliance rider: the longest place name is an Alliance town)
+	local c = T.rider(w, T.TESTCHAR, { spot = "Stormwind", faction = "Alliance", screenW = 1920, screenH = 1080, saved = { Wuber = { coach = true } } })
 	w:advance(15)
 	local W, UI = c.W, c.W.UI
-	W.PlaceForMe = function() return true end -- (this Horde rider searches an Alliance town, the longest name: the side filter is not under test)
 	if opts.gf then
 		W.db.groupFinder = true
 		if opts.tall then
