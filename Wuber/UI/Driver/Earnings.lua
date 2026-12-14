@@ -645,49 +645,73 @@ end
 local dataVer = 0 -- bumped when anything the page's words come from changes (the lift's stamp)
 for _, ev in ipairs({ "DRIVE", "DRIVE_CREW", "DRIVE_LOG", "DRIVE_PAID", "DRIVE_RANK", "SETTINGS" }) do W.Listen(ev, function() dataVer = dataVer + 1 end) end
 local CUE_STRIP = 28 -- the cue's height (22) plus a gap, kept free at the view's bottom while it may show
+local function isShownUnder(r, content)
+	if not r:IsShown() then return false end
+	local p = r:GetParent()
+	while p and p ~= content do
+		if not p:IsShown() then return false end
+		p = p:GetParent()
+	end
+	return p == content
+end
+local function collectTextRefs(s, content)
+	local skip = {}
+	if s.heat and s.heat.cells then
+		for _, b in ipairs(s.heat.cells) do skip[b] = true end
+	end
+	if s.heatW and s.heatW.cells then
+		for _, b in ipairs(s.heatW.cells) do skip[b] = true end
+	end
+	local refs = {}
+	local function walk(f)
+		if skip[f] then return end
+		for _, r in ipairs({ f:GetRegions() }) do
+			if r:GetObjectType() == "FontString" then refs[#refs + 1] = r end
+		end
+		for _, ch in ipairs({ f:GetChildren() }) do walk(ch) end
+	end
+	walk(content)
+	return refs
+end
 -- the view's bottom edge never slices a text at the top of the page (the layout checker's
 -- "clipped"): it ends just above the first text it would cut, so the rest waits whole below it. Positions are
 -- from the content's top, so the scroll offset doesn't matter; shown, not visible: the page may be hidden yet. Returns how far the edge goes up (px).
-local function sliceLift(content, view)
+local function sliceLift(content, view, refs)
 	local top = N(content:GetTop())
-	if not top or view <= 0 then return 0 end
+	if not top or view <= 0 or not refs then return 0 end
 	local edge = view
-	local function walk(f)
-		for _, r in ipairs({ f:GetRegions() }) do
-			local tx = r:GetObjectType() == "FontString" and r:IsShown() and r:GetText()
-			local t, b = N(r:GetTop()), N(r:GetBottom())
-			if type(tx) == "string" and tx:match("%S") and t and b and top - t < edge - 0.5 and top - b > edge + 0.5 then
-				edge = top - t - 2
-			end
-		end
-		for _, ch in ipairs({ f:GetChildren() }) do if ch:IsShown() then walk(ch) end end
-	end
 	for _ = 1, 4 do -- a lifted edge can land in a text above: again until it rests in a gap
 		local was = edge
-		walk(content)
+		for _, r in ipairs(refs) do
+			if isShownUnder(r, content) then
+				local tx = r:GetText()
+				local t, b = N(r:GetTop()), N(r:GetBottom())
+				if type(tx) == "string" and tx:match("%S") and t and b and top - t < edge - 0.5 and top - b > edge + 0.5 then
+					edge = top - t - 2
+				end
+			end
+		end
 		if edge == was then break end
 	end
 	return math.max(0, math.min(80, math.floor(view - edge + 0.5)))
 end
 -- when scrolled to the bottom, the view's top edge (at `edge` px below content's top) should not
 -- slice a text either: returns the small extra bottom padding (px) to push `edge` past it into a gap.
-local function sliceTopPad(content, edge)
+local function sliceTopPad(content, edge, refs)
 	local top = N(content:GetTop())
-	if not top or edge <= 0 then return 0 end
+	if not top or edge <= 0 or not refs then return 0 end
 	local cur = edge
-	local function walk(f)
-		for _, r in ipairs({ f:GetRegions() }) do
-			local tx = r:GetObjectType() == "FontString" and r:IsShown() and r:GetText()
-			local t, b = N(r:GetTop()), N(r:GetBottom())
-			if type(tx) == "string" and tx:match("%S") and t and b and top - t < cur - 0.5 and top - b > cur + 0.5 then
-				cur = top - b + 1
-			end
-		end
-		for _, ch in ipairs({ f:GetChildren() }) do if ch:IsShown() then walk(ch) end end
-	end
 	for _ = 1, 4 do -- a nudged edge can land in a text below: again until it rests in a gap
 		local was = cur
-		walk(content)
+		for _, r in ipairs(refs) do
+			if isShownUnder(r, content) then
+				local tx = r:GetText()
+				local t, b = N(r:GetTop()), N(r:GetBottom())
+				if type(tx) == "string" and tx:match("%S") and t and b and top - t < cur - 0.5 and top - b > cur + 0.5 then
+					cur = top - b + 1
+				end
+			end
+		end
 		if cur == was then break end
 	end
 	return math.max(0, math.min(80, math.floor(cur - edge + 0.5)))
@@ -700,7 +724,17 @@ local function applyStrip(s, c, bottom, contentH)
 	local pad = 0
 	-- and a little more when the edge would slice the heatmap's hour labels (or any text)
 	if need then
-		-- (speed) the lift walks every text on the page asking the layout for its edges; the page only moves when its data, words
+		if not N(c:GetTop()) then
+			if not s.liftDeferred then
+				s.liftDeferred = true
+				W.After(0, function()
+					s.liftDeferred = nil
+					if s.frame:IsShown() and s.update then s.update() end
+				end)
+			end
+			return 0
+		end
+		-- (speed) the lift checks known page text widgets asking the layout for their edges; the page only moves when its data, words
 		-- or sizes do, so the answer is kept under a stamp of what they are and asked again only when the stamp changes
 		local iou, cut, thanks = s.iou, s.cutW or s.cut, s.thanks
 		local heat = s.heatW or s.heat
@@ -711,9 +745,14 @@ local function applyStrip(s, c, bottom, contentH)
 			tostring(N(s.dash and s.dash:GetHeight())), tostring(heat and heat.picked),
 			tostring(heat and N(heat:GetHeight())), tostring(s.goalRow and s.goalRow:IsShown() and s.goalRow.desc:GetText()) }, "|")
 		if s.liftStamp ~= stamp then
-			s.liftValue = sliceLift(c, full - CUE_STRIP)
+			local refsKey = table.concat({ tostring(s.cut), tostring(s.iou), tostring(s.thanks), tostring(s.goalRow), tostring(s.rc == c) }, "|")
+			if not s.textRefs or s.textRefsKey ~= refsKey then
+				s.textRefs = collectTextRefs(s, c)
+				s.textRefsKey = refsKey
+			end
+			s.liftValue = sliceLift(c, full - CUE_STRIP, s.textRefs)
 			local view = full - CUE_STRIP - (s.liftValue or 0)
-			s.bottomPad = contentH and contentH > view and sliceTopPad(c, contentH - view) or 0
+			s.bottomPad = contentH and contentH > view and sliceTopPad(c, contentH - view, s.textRefs) or 0
 			-- a page the game has not placed yet (no top) answers 0: asked again next time, not kept
 			s.liftStamp = N(c:GetTop()) and stamp or nil
 		end
@@ -823,14 +862,15 @@ D.screens.earnings = function(parent)
 	s.cue.label:SetText(W.L["Scroll for more"])
 	s.cue:SetWidth(math.ceil(T.MeasureText(W.L["Scroll for more"], "caption", "medium") * 1.08) + 26)
 	s.cue:Hide()
-	s.cueTick = CreateFrame("Frame", nil, s.frame)
-	s.cueTick.wait = 0
-	safeScript(s.cueTick, "OnUpdate", function(self, elapsed)
-		self.wait = self.wait - (N(elapsed) or 0)
-		if self.wait > 0 then return end
-		self.wait = 0.2
-		moreCue(s)
-	end)
+	local fd = s.scroll.edgeFade
+	if fd and type(fd.Update) == "function" then
+		local origUpdate = fd.Update
+		fd.Update = function(self, ...)
+			origUpdate(self, ...)
+			moreCue(s)
+		end
+	end
+	s.frame:HookScript("OnShow", function() moreCue(s) end)
 	s.top = chip(c)
 	T.Tip(s.top, W.L["Top window"], W.L["Your best three hours in a row, by gold per open hour. Open then."])
 	s.try = chip(c)

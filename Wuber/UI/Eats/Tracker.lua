@@ -59,16 +59,30 @@ local function newPin(tr)
 	return p
 end
 
+local draw
 local function build(holder, inner, role)
 	local f = CreateFrame("Frame", nil, holder)
 	f:SetSize(inner, 1)
-	local tr = { frame = f, role = role, inner = inner }
+	local tr = { frame = f, holder = holder, role = role, inner = inner }
 	tr.courier = T.Para(f, "sub", "white", inner, "medium")
 	tr.panel = HM.NewPanel(f, { w = inner, h = PANEL_H })
 	tr.pin = newPin(tr)
 	tr.status = T.Para(f, "sub", "muted", inner)
 	tr.estimate = T.Para(f, "sub", "white", inner)
 	tr.joke = T.Para(f, "sub", "muted", inner)
+	f:HookScript("OnShow", function()
+		if not tr._dirty then return end
+		tr._dirty = nil
+		if tr.role == "buyer" then
+			local o = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
+			if o and o.state == "accepted" then
+				local ok, h = Eats.Safe("tracker", draw, tr, o)
+				if ok then tr._lastH = h end
+			end
+		else
+			Eats.DrawTrack(tr.holder, tr.inner)
+		end
+	end)
 	f:Hide()
 	return tr
 end
@@ -116,7 +130,7 @@ local function courierText(o)
 	return name .. " \194\183 " .. title
 end
 
-local function draw(tr, o)
+draw = function(tr, o)
 	tr.id, tr.buyerName = o.id, o.buyerName
 	local buyer = tr.role == "buyer"
 	local y = 0
@@ -158,6 +172,7 @@ function Eats.TrackerDraw(holder, inner, y)
 	local o = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
 	if not (o and o.state == "accepted") then
 		if tr then
+			tr._dirty = nil
 			tr.frame:Hide()
 			tr.pin:Hide()
 			route(tr, nil)
@@ -167,7 +182,11 @@ function Eats.TrackerDraw(holder, inner, y)
 	if not tr then
 		tr = build(holder, tonumber(inner) or 300, "buyer")
 		holder.wuberEatsTracker = tr
+	elseif not holder:IsVisible() then
+		tr._dirty = true
+		return y + (tr._lastH or 0) + GAP
 	end
+	tr._dirty = nil
 	tr.frame:ClearAllPoints()
 	tr.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
 	local ok, h = Eats.Safe("tracker", draw, tr, o)
@@ -175,6 +194,7 @@ function Eats.TrackerDraw(holder, inner, y)
 		tr.frame:Hide()
 		return y
 	end
+	tr._lastH = h
 	return y + h + GAP
 end
 
@@ -191,6 +211,7 @@ function Eats.DrawTrack(holder, inner)
 	local tr = holder.wuberEatsTrack
 	if not o then
 		if tr then
+			tr._dirty = nil
 			tr.pin:Hide()
 			route(tr, nil)
 		end
@@ -200,7 +221,14 @@ function Eats.DrawTrack(holder, inner)
 	if not tr then
 		tr = build(holder, tonumber(inner) or 300, "mage")
 		holder.wuberEatsTrack = tr
+	else
+		local parent = holder:GetParent()
+		if parent and not parent:IsVisible() then
+			tr._dirty = true
+			return
+		end
 	end
+	tr._dirty = nil
 	tr.frame:ClearAllPoints()
 	tr.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
 	local ok, h = Eats.Safe("console-track", draw, tr, o)

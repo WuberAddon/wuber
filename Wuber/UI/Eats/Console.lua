@@ -46,6 +46,7 @@ local WORDS = W.LWords(function() return {
 Eats.CONSOLE_WORDS = WORDS
 
 local consoles = {} -- every console made (one per holder), redrawn on EATS and SETTINGS
+local redraw, syncSecure
 
 -- a click in combat: refused, the console says so until combat ends
 local function refuse(con)
@@ -123,6 +124,13 @@ local function build(holder, width)
 		end
 	end)
 	con.title:SetScript("OnLeave", function(self) T.TipHide(self) end)
+	con:HookScript("OnShow", function(self)
+		if self._dirty then
+			self._dirty = nil
+			redraw(self)
+			syncSecure()
+		end
+	end)
 	con:Hide()
 	return con
 end
@@ -302,7 +310,7 @@ local function draw(con)
 	con:Show()
 end
 
-local function redraw(con)
+redraw = function(con)
 	if Eats.broken then W.Safe("eats console", draw, con) else Eats.Safe("console", draw, con) end
 end
 
@@ -315,19 +323,29 @@ function Eats.Console(holder, width)
 		holder.wuberEatsConsole = con
 		consoles[#consoles + 1] = con
 	end
+	con._dirty = nil
 	redraw(con)
 	return con
 end
 
 -- the secure overlays follow the pills (UI.SyncSecure does nothing in combat)
-local function syncSecure()
+syncSecure = function()
 	local UI = W.UI
 	if type(UI) == "table" and type(UI.SyncSecure) == "function" then pcall(UI.SyncSecure) end
 end
 
 function Eats.RefreshConsole()
-	for _, con in ipairs(consoles) do redraw(con) end
-	syncSecure()
+	local any = false
+	for _, con in ipairs(consoles) do
+		if con:IsVisible() then
+			con._dirty = nil
+			redraw(con)
+			any = true
+		else
+			con._dirty = true
+		end
+	end
+	if any then syncSecure() end
 end
 
 -- Eats.AdvertTarget() -> the "Advertise deliveries" pill the overlay may lie over now (shown, a plan ready), else nil
