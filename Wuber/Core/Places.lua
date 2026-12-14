@@ -4,13 +4,14 @@
 -- API: W.PLACES, W.CleanDest, W.NormPlace, W.ExactPlace, W.FindPlace, W.SearchPlaces, W.PlaceAt,
 --   W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam,
 --   W.CleanService, W.PlaceLabel,
+--   W.PlaceFromWords, W.PlaceForMe, W.InZone, W.EditDistance, W.TyposAllowed,
 --   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue, W.OwnWay
 -- Internals: call, exact, ZONE_WORDS
 -- Uses: Core.Words (W.Words, the blocked-word lists)
 -- Later: (none)
 -- Events: listens (none); fires (none)
 -- Standalone: no
--- Test: tests/core/places_test.lua
+-- Test: tests/core/places_test.lua, tests/core/place_words_test.lua
 -- From: Places.lua 1-547 (Wuber 2.2.1)
 --
 -- Places: the summon spots riders ask for. Each has the map it sits on (uiMapID) and where
@@ -22,6 +23,8 @@
 --   W.NormPlace(text)      "Light's Hope" -> "lights hope"
 --   W.FindPlace(text)      a place from what a rider typed ("uc", "org", "booty"), or nil
 --   W.SearchPlaces(text)   every place that starts with / contains what was typed
+--   W.PlaceFromWords(line)  the place a typed line means on this side ("take me to booty bay", a typo), or nil
+--                          and the places that fit equally
 --   W.PlaceAt(mapID, x, y) the place at a map position, or nil
 --   W.DestHere()           where the player stands: its name, and the place if it is one
 --   W.ValidDest(dest, mapID, x, y)  a driver's dest as riders may see it (anti-spam)
@@ -262,6 +265,247 @@ function W.SearchPlaces(text, max)
 	return out
 end
 
+local function call(fn, ...)
+	if type(fn) ~= "function" then return nil end
+	local ok, a, b, c = pcall(fn, ...)
+	if not ok then return nil end
+	return a, b, c
+end
+
+---------------------------------------------------------------------------
+-- A place from a typed line: "/wuber <place>" and the "Where to?" box
+---------------------------------------------------------------------------
+
+-- The edit distance between a and b (added, dropped, changed, two swapped), or limit + 1.
+-- Three rows kept for every call (no tables made per call).
+local ROWS = { {}, {}, {} }
+-- (perf audit, 26 Nov 2026) Most words a chat line holds are nowhere near a place name, and the grid below costs
+-- length x length steps for each name. Every edit (added, dropped, changed, two swapped) takes at most one letter
+-- of a away from b's letters, so when more than limit of a's letters have no partner in b the distance is over
+-- the limit: said after one pass over each word. A count of the letters, kept for every call (no tables made per call).
+local LETTERS = {}
+for c = 0, 255 do LETTERS[c] = 0 end -- every letter has its slot from the start: counting and clearing never grows or shrinks the table
+local function farApart(a, b, limit)
+	for j = 1, #b do
+		local c = b:byte(j)
+		LETTERS[c] = LETTERS[c] + 1
+	end
+	local alone = 0
+	for i = 1, #a do
+		local c = a:byte(i)
+		local n = LETTERS[c]
+		if n > 0 then LETTERS[c] = n - 1 else alone = alone + 1 end
+	end
+	for j = 1, #b do LETTERS[b:byte(j)] = 0 end
+	return alone > limit
+end
+local function distance(a, b, limit)
+	local la, lb = #a, #b
+	if math.abs(la - lb) > limit then return limit + 1 end
+	if farApart(a, b, limit) then return limit + 1 end
+	local prev2, prev, cur = ROWS[3], ROWS[1], ROWS[2]
+	for j = 0, lb do prev[j] = j end
+	for i = 1, la do
+		cur[0] = i
+		local best = i
+		local ca = a:byte(i)
+		for j = 1, lb do
+			local cb = b:byte(j)
+			local cost = ca == cb and 0 or 1
+			local v = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+			if i > 1 and j > 1 and ca == b:byte(j - 1) and a:byte(i - 1) == cb then
+				v = math.min(v, prev2[j - 2] + 1)
+			end
+			cur[j] = v
+			if v < best then best = v end
+		end
+		if best > limit then return limit + 1 end
+		prev2, prev, cur = prev, cur, prev2
+	end
+	return prev[lb]
+end
+W.EditDistance = distance
+
+-- Typos a name of this length may carry: none below six letters, one up to seven, two from eight.
+function W.TyposAllowed(n)
+	if n < 6 then return 0 end
+	if n < 8 then return 1 end
+	return 2
+end
+
+-- Which side each town and city belongs to (the game's: "H" or "A"). Not listed: both sides. Dungeons and zones are
+-- never listed. A new town or city must be added here or to the neutral list in tests/core/place_words_test.lua.
+local SIDE = {
+	["Undercity"] = "H", ["Orgrimmar"] = "H", ["Thunder Bluff"] = "H",
+	["Stormwind"] = "A", ["Ironforge"] = "A", ["Darnassus"] = "A",
+	["Crossroads"] = "H", ["Camp Mojache"] = "H", ["Brackenwall Village"] = "H", ["Splintertree Post"] = "H",
+	["Sun Rock Retreat"] = "H", ["Shadowprey Village"] = "H", ["Freewind Post"] = "H", ["Valormok"] = "H",
+	["Grom'gol"] = "H", ["Tarren Mill"] = "H", ["Kargath"] = "H", ["Stonard"] = "H", ["Hammerfall"] = "H",
+	["Revantusk Village"] = "H",
+	["Feathermoon Stronghold"] = "A", ["Theramore"] = "A", ["Auberdine"] = "A", ["Southshore"] = "A",
+	["Menethil Harbor"] = "A",
+}
+for _, p in ipairs(W.PLACES) do p.side = SIDE[p.name] or p.side end -- (never wipes a side the table already carries)
+
+-- Whether this character can use the place: its own side's or a neutral one (every place while the side is unknown).
+function W.PlaceForMe(p)
+	if type(p) ~= "table" then return false end
+	local usable = call(W.PlaceUsable, p) -- (the one side rule, once it is here; nil while it is not)
+	if usable ~= nil then return usable ~= false end
+	local mine = W.Faction and W.Faction() or "" -- ("H", "A", or "" while unknown)
+	return p.side == nil or (mine ~= "H" and mine ~= "A") or p.side == mine
+end
+
+-- Whether destination `dest` is a town or dungeon inside zone `zone` (both names as written in W.PLACES).
+function W.InZone(dest, zone)
+	local p = exact(dest)
+	return p ~= nil and p.zone ~= nil and p.zone == zone
+end
+
+-- Lower case that knows the accented Latin capitals and the Cyrillic ones (string.lower only surely knows ASCII).
+local function lowerWords(s)
+	s = s:lower()
+	s = s:gsub("\195([\128-\158])", function(c)
+		local n = c:byte()
+		return n ~= 151 and ("\195" .. string.char(n + 32)) or nil
+	end)
+	s = s:gsub("\208([\129\144-\175])", function(c)
+		local n = c:byte()
+		if n == 129 then return string.char(209, 145) end -- (built here: matched, never drawn)
+		if n <= 159 then return "\208" .. string.char(n + 32) end
+		return "\209" .. string.char(n - 32)
+	end)
+	return s
+end
+
+-- W.NormPlace for every language: letters outside ASCII are kept as typed, ASCII punctuation is a space.
+local function wordsOf(text)
+	local s = str(text)
+	if not s then return "" end
+	s = lowerWords(s):gsub("['`]", ""):gsub("\226\128\153", "")
+	s = s:gsub("[%z\1-\47\58-\64\91-\96\123-\127]+", " "):gsub("^ +", ""):gsub(" +$", "")
+	return s
+end
+
+local LEAD_INS = { hey = true, wuber = true, please = true, take = true, me = true, to = true, summon = true,
+	port = true, go = true, i = true, want = true, need = true, a = true, ride = true }
+-- the first word of a translated map name that a player leaves out ("Les Tarides" -> "tarides")
+local ARTICLES = { the = true, der = true, die = true, das = true, le = true, la = true, les = true, el = true,
+	los = true, las = true, o = true, os = true, as = true }
+
+-- Every name of every place as { name, place }: the English names and nicknames, then the names the game itself gives
+-- the cities and zones in its own language, and the ones Wuber shows. Kept while the language stays and the game has
+-- answered.
+local nameList, nameCode
+
+local function placeNames()
+	local code = W.Locale and W.Locale.Code and W.Locale.Code() or ""
+	if nameList and nameCode == code then return nameList end
+	local list, answered = {}, false
+	local function add(text, p)
+		local n = wordsOf(text)
+		if n == "" then return end
+		list[#list + 1] = { n, p }
+		local first, rest = n:match("^(%S+) (.+)$")
+		if first and ARTICLES[first] then list[#list + 1] = { rest, p } end
+	end
+	for _, p in ipairs(W.PLACES) do add(p.name, p) end
+	for _, p in ipairs(W.PLACES) do
+		for _, n in ipairs(p.names) do add(n, p) end
+	end
+	for _, p in ipairs(W.PLACES) do
+		if (p.kind == "city" or p.kind == "zone") and p.mapID then
+			local info = C_Map and C_Map.GetMapInfo and W.Plain(call(C_Map.GetMapInfo, p.mapID))
+			if type(info) == "table" and str(info.name) then
+				answered = true
+				add(info.name, p)
+			end
+			local label = W.PlaceLabel(p.name)
+			if label ~= p.name then add(label, p) end
+		end
+	end
+	if answered then nameList, nameCode = list, code end
+	return list
+end
+
+local function chars(s)
+	local n = 0
+	for _ in s:gmatch("[^\128-\191]") do n = n + 1 end
+	return n
+end
+
+local function addOnce(out, p)
+	for _, q in ipairs(out) do
+		if q == p then return end
+	end
+	out[#out + 1] = p
+end
+
+-- The places a run of words names: by a whole name, else by its first letters (three; two in Chinese or Korean).
+local function namedBy(run, list, out)
+	local found = false
+	for _, e in ipairs(list) do
+		if e[1] == run and W.PlaceForMe(e[2]) then
+			addOnce(out, e[2])
+			found = true
+		end
+	end
+	if found or run == "the" then return end
+	local wide = run:byte(1) >= 227
+	if chars(run) < (wide and 2 or 3) then return end
+	for _, e in ipairs(list) do
+		if e[1]:sub(1, #run) == run and W.PlaceForMe(e[2]) then addOnce(out, e[2]) end
+	end
+end
+
+-- The places a run of words is a small typo away from (the closest ones only). ASCII words only.
+local function typoOf(run, list, out, best)
+	if run:find("[\128-\255]") then return best end
+	for _, e in ipairs(list) do
+		local name, p = e[1], e[2]
+		local limit = W.TyposAllowed(#name)
+		if limit > 0 and W.PlaceForMe(p) then
+			local d = distance(run, name, limit)
+			if d <= limit then
+				if d < best then
+					best = d
+					for i = #out, 1, -1 do out[i] = nil end
+				end
+				if d == best then addOnce(out, p) end
+			end
+		end
+	end
+	return best
+end
+
+-- The place a typed line means, for this character's side. Returns the place; or nil and the places that fit equally
+-- well (none: nothing fits), and always, third, the line without its lead-in words ("take me to").
+-- whole: match the whole line only (the search box, where a driver's name may be typed).
+function W.PlaceFromWords(text, whole)
+	local words = {}
+	for w in wordsOf(text):gmatch("%S+") do words[#words + 1] = w end
+	while not whole and words[1] and LEAD_INS[words[1]] do table.remove(words, 1) end
+	local line, n = table.concat(words, " "), #words
+	if n == 0 then return nil, {}, line end
+	local list = placeNames()
+	local shortest = whole and n or 1
+	-- the whole line first, then every run of words, longest first
+	for size = n, shortest, -1 do
+		local out = {}
+		for i = 1, n - size + 1 do namedBy(table.concat(words, " ", i, i + size - 1), list, out) end
+		if #out == 1 then return out[1], out, line end
+		if #out > 1 then return nil, out, line end
+	end
+	-- then one typo pass
+	for size = n, shortest, -1 do
+		local out, best = {}, 99
+		for i = 1, n - size + 1 do best = typoOf(table.concat(words, " ", i, i + size - 1), list, out, best) end
+		if #out == 1 then return out[1], out, line end
+		if #out > 1 then return nil, out, line end
+	end
+	return nil, {}, line
+end
+
 ---------------------------------------------------------------------------
 -- Positions
 ---------------------------------------------------------------------------
@@ -284,13 +528,6 @@ function W.PlaceAt(mapID, x, y)
 		end
 	end
 	return best
-end
-
-local function call(fn, ...)
-	if type(fn) ~= "function" then return nil end
-	local ok, a, b, c = pcall(fn, ...)
-	if not ok then return nil end
-	return a, b, c
 end
 
 local function getXY(p)

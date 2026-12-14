@@ -733,6 +733,7 @@ function X.install(L, W)
 					local d = type(w.drivers) == "table" and w.drivers["bob stone"]
 					if d then n = 1 shotStub(d, "dest", "Feathermoon Stronghold") end
 					if n == 0 then return "the tour has no drivers" end
+					shotStub(w, "PlaceForMe", function() return true end) -- (an Alliance town on a Horde tour: name it anyway)
 					w.UI.Show("home")
 					if w.UI.SetSearch then w.UI.SetSearch("Feathermoon Stronghold") end
 					if w.UI.RefreshNow then w.UI.RefreshNow() end

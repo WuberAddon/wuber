@@ -1,20 +1,42 @@
 name: merge-check
-description: Prints which commit this job tests and warns when the tested pull request merge is based on an old tip of the base branch. Only prints; never fails a job.
+description: Prints which commit this job tests and warns when the tested pull request merge is based on an old tip of the base branch. Only prints; fails only when "expect" is given and the checked-out commit is not that commit.
+inputs:
+  event:
+    description: the event of Wuber's own run (default github.event_name; the reusable heavy checks pass it, because in the overflow repository github.* is that repository's run)
+    required: false
+    default: ""
+  pr-head:
+    description: the pull request's head commit (default github.event.pull_request.head.sha)
+    required: false
+    default: ""
+  pr-base:
+    description: the pull request's base branch (default github.event.pull_request.base.ref)
+    required: false
+    default: ""
+  expect:
+    description: the commit this job must test; the step fails when HEAD is another commit (empty = no such check)
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
     - name: Print the tested commit and warn if the merge is stale
       shell: bash
       env:
-        EVENT: ${{ github.event_name }}
-        PR_HEAD: ${{ github.event.pull_request.head.sha }}
-        PR_BASE: ${{ github.event.pull_request.base.ref }}
+        EVENT: ${{ inputs.event || github.event_name }}
+        PR_HEAD: ${{ inputs.pr-head || github.event.pull_request.head.sha }}
+        PR_BASE: ${{ inputs.pr-base || github.event.pull_request.base.ref }}
+        EXPECT: ${{ inputs.expect }}
       run: |
         # A pull request run tests refs/pull/N/merge as it was when the event fired, and a plain re-run keeps that old merge commit.
         # If main moved since, the run tests an old main. Close the pull request, wait 60 s, reopen it: that builds a fresh merge commit.
         set +e
         tested="$(git rev-parse HEAD)"
         echo "MERGE-CHECK tested commit:   $tested (event: $EVENT)"
+        if [ -n "$EXPECT" ] && [ "$tested" != "$EXPECT" ]; then
+          echo "MERGE-CHECK WRONG COMMIT: this job was asked to test $EXPECT"
+          exit 1
+        fi
         if [ "$EVENT" != pull_request ]; then
           echo "MERGE-CHECK push event (or not a pull request): the tested commit is the branch tip, no merge to compare"
           exit 0

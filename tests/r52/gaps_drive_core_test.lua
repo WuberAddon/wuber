@@ -71,6 +71,66 @@ test("Drive.Core: contract (registered, deps, header, public names)", function()
 	T.clean(w)
 end)
 
+-- 2.7.0 (from the garage's search): a character's class cannot change while the interface is loaded
+test("drive.core: DR.Class asks the game once, and again after an answer it cannot use", function()
+	local w, a, DR = setup({ open = true })
+	local real = a.env.UnitClass
+	local calls = 0
+	local function counted(fn)
+		return function(...)
+			calls = calls + 1
+			return fn(...)
+		end
+	end
+	-- a minute of driving: only the engine's own questions about this character (other modules ask for themselves)
+	local minute = 0
+	a.env.UnitClass = function(unit)
+		-- (level 2 is pcall itself; level 3 is the line that asked)
+		local from = debug.getinfo(3, "S")
+		if unit == "player" and from and from.source:find("Drive[/\\]Core%.lua") then minute = minute + 1 end
+		return real(unit)
+	end
+	w:advance(60)
+	ok(minute <= 1, "at most one question in a minute of driving, got " .. minute)
+
+	a.env.UnitClass = counted(real)
+	for _ = 1, 100 do
+		eq(DR.Class(), "WARLOCK")
+		eq(DR.IsWarlock(), true)
+	end
+	eq(calls, 1, "200 asks, one question")
+
+	-- another answer from the game (a replaced call) is read, not the kept one
+	a.env.UnitClass = counted(function() return "Mage", "MAGE", 8 end)
+	eq(DR.Class(), "MAGE")
+	eq(DR.IsWarlock(), false)
+
+	-- nothing, an error and a secret value are not kept: the game is asked again each time
+	local bad = {
+		nothing = function() return nil end,
+		error = function() error("no class today") end,
+		secret = function() return H.SECRET, H.SECRET, H.SECRET end,
+	}
+	for what, fn in pairs(bad) do
+		a.env.UnitClass = counted(fn)
+		calls = 0
+		eq(DR.Class(), nil, what)
+		eq(DR.Class(), nil, what .. " again")
+		eq(calls, 2, what .. ": asked both times")
+	end
+
+	-- asked before it can answer, then answering: the answer is read
+	local ready = false
+	a.env.UnitClass = counted(function(...) if ready then return real(...) end end)
+	eq(DR.Class(), nil)
+	ready = true
+	eq(DR.Class(), "WARLOCK")
+
+	a.env.UnitClass = real
+	eq(DR.Class(), "WARLOCK")
+	T.clean(w)
+end)
+
 -- guard: coverage, fable-2411 draft adopted in r52
 test("drive.core: options are made sane (CleanOpt): ranges, steps, the old 'direct' mode, keywords, junk", function()
 	local W, w = T.contract("Drive.Core", "tests/drive/core_test.lua", {})

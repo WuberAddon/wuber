@@ -1349,8 +1349,9 @@ end
 
 function UI.IsShown() return ui.win ~= nil and ui.win:IsShown() end
 
--- SetSearch(text): fills Home's "Where to?" box and filters the drivers ("" clears it).
-function UI.SetSearch(text)
+-- SetSearch(text, plain): fills Home's "Where to?" box and filters the drivers ("" clears it). plain: don't read a
+-- place into the text.
+function UI.SetSearch(text, plain)
 	text = S(text) or ""
 	local home = screens.home
 	local e = home and home.search and home.search.edit
@@ -1359,7 +1360,7 @@ function UI.SetSearch(text)
 		e:ClearFocus()
 		home.search.Hint()
 	end
-	CardsMod.applySearch(text, true)
+	CardsMod.applySearch(text, true, plain)
 	return ui.filter
 end
 

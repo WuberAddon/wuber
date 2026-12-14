@@ -1,0 +1,215 @@
+# The heavy checks: suite x18, layout x9, layout-extra, layout-languages x5 (33 jobs).
+# ONE file, called two ways, so the two sides can never differ:
+#   at home:   .github/workflows/ci.yml, job "heavy" (uses: ./.github/workflows/checks-heavy.yml), on WuberAddon/wuber's own runners
+#   overflow:  tools/ci-overflow/overflow.yml, copied into the overflow repository in the wuber-garage org, which calls THIS file
+#              (WuberAddon/wuber/.github/workflows/checks-heavy.yml@main) on that org's runners when ours are all busy.
+# Every step reads the tested commit and the pull request facts from the inputs, never from github.*, because in the
+# overflow repository github.* describes the overflow run, not Wuber's pull request.
+# The overflow side's result only counts when tools/ci-overflow/wait.py has checked that the run used this file's exact
+# bytes (referenced_workflows) and the overflow.yml of this tree; tools/test_ci_overflow.py checks the wiring.
+name: checks-heavy
+on:
+  workflow_call:
+    inputs:
+      repository:
+        description: the repository to test (always WuberAddon/wuber)
+        type: string
+        required: true
+      sha:
+        description: the exact commit to test (a pull request's merge commit, or the pushed commit)
+        type: string
+        required: true
+      event:
+        description: the event of Wuber's own run (pull_request, push, schedule, workflow_dispatch)
+        type: string
+        required: true
+      base_ref:
+        description: the pull request's base branch (empty outside pull requests)
+        type: string
+        default: ""
+      head_ref:
+        description: the pull request's head branch (empty outside pull requests)
+        type: string
+        default: ""
+      pr_head:
+        description: the pull request's head commit (empty outside pull requests)
+        type: string
+        default: ""
+permissions:
+  contents: read
+env:
+  WUBER_LUA: lua5.1
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/merge-check
+        with:
+          event: ${{ inputs.event }}
+          pr-head: ${{ inputs.pr_head }}
+          pr-base: ${{ inputs.base_ref }}
+          expect: ${{ inputs.sha }}
+      - name: Install Lua 5.1
+        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
+      - name: Tests, shards ${{ matrix.group }}, +18, +36, +54 of 72, all four at once
+        env:
+          WUBER_LOGIN_MEM_WARN: ${{ (inputs.event == 'pull_request' && !startsWith(inputs.head_ref, 'release/')) && '1' || '' }}
+        run: |
+          mkdir -p tests/out
+          g=${{ matrix.group }}; pids=(); ks=()
+          for k in $g $((g + 18)) $((g + 36)) $((g + 54)); do
+            bash tools/ci-shard.sh "$k" 72 > "tests/out/ci-shard-$k.txt" 2>&1 &
+            pids+=("$!"); ks+=("$k")
+          done
+          code=0
+          for i in "${!pids[@]}"; do wait "${pids[$i]}" || code=1; tail -n 1 "tests/out/ci-shard-${ks[$i]}.txt"; done
+          exit $code
+      - name: Failing tests of these shards
+        if: always()
+        run: |
+          for f in tests/out/failed-*-of-72.txt; do echo "== $f: $(grep -c . "$f" || true) failing"; cat "$f"; done
+          grep -h -A12 '^FAIL  ' tests/out/ci-shard-*.txt | head -n 200 || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: failed-suite-${{ matrix.group }}
+          path: tests/out/failed-*-of-72.txt
+          if-no-files-found: warn
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        window: ["2662x2089", "1920x1080", "3840x2160"]
+        size: ["1", "1.5", "2.2"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/merge-check
+        with:
+          event: ${{ inputs.event }}
+          pr-head: ${{ inputs.pr_head }}
+          pr-base: ${{ inputs.base_ref }}
+          expect: ${{ inputs.sha }}
+      - name: Install Lua 5.1
+        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
+      - name: Layout check, window ${{ matrix.window }} at size ${{ matrix.size }}
+        run: |
+          set -o pipefail
+          mkdir -p tests/out
+          c=${{ matrix.window }}-${{ matrix.size }}
+          at='@'
+          lua5.1 tools/layout-check.lua --no-daylight --no-routes --config "${{ matrix.window }}${at}${{ matrix.size }}" 2>&1 | tee tests/out/layout-$c.log
+      - name: Failing layout lines
+        if: always()
+        run: |
+          c=${{ matrix.window }}-${{ matrix.size }}
+          { grep -E ' \| ' tests/out/layout-$c.log || true; grep -E '^GAUNTLET|result [0-9]' tests/out/layout-$c.log | tail -n 2; } > tests/out/failed-layout-$c.txt
+          cat tests/out/failed-layout-$c.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: failed-layout-${{ matrix.window }}-${{ matrix.size }}
+          path: tests/out/failed-layout-${{ matrix.window }}-${{ matrix.size }}.txt
+          if-no-files-found: warn
+  layout-extra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/merge-check
+        with:
+          event: ${{ inputs.event }}
+          pr-head: ${{ inputs.pr_head }}
+          pr-base: ${{ inputs.base_ref }}
+          expect: ${{ inputs.sha }}
+      - name: Install Lua 5.1
+        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
+      - name: Layout check, Daylight pass
+        run: lua5.1 tools/layout-check.lua --daylight-only
+      - name: Layout check, route walks
+        run: lua5.1 tools/layout-check.lua --routes-only
+  layout-languages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # deDE, ruRU and zhCN walk every screen (one runner each); the other six walk fewer screens (three a runner)
+        batch:
+          - name: a
+            locales: "deDE"
+          - name: b
+            locales: "ruRU"
+          - name: c
+            locales: "zhCN"
+          - name: d
+            locales: "frFR,esES,esMX"
+          - name: e
+            locales: "ptBR,koKR,zhTW"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/merge-check
+        with:
+          event: ${{ inputs.event }}
+          pr-head: ${{ inputs.pr_head }}
+          pr-base: ${{ inputs.base_ref }}
+          expect: ${{ inputs.sha }}
+      - name: Did the words or the screens change?
+        id: scope
+        env:
+          EVENT: ${{ inputs.event }}
+          BASE: ${{ inputs.base_ref }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then echo "run=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # tools/text-scope.sh: the one list tools/pr-checks.sh uses too (Locales, UI, Theme, player text in Drive, the gate's own files)
+          scope=$(bash tools/text-scope.sh "$(git merge-base "origin/$BASE" HEAD)")
+          echo "$scope"
+          case "$scope" in
+            "languages=run"*) echo "run=yes" >> "$GITHUB_OUTPUT" ;;
+            *) echo "run=no" >> "$GITHUB_OUTPUT"
+               echo "no words players see changed (tools/text-scope.sh): the languages pass is skipped" ;;
+          esac
+      - name: Install Lua 5.1
+        if: steps.scope.outputs.run == 'yes'
+        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
+      - name: Layout check, languages batch ${{ matrix.batch.name }} (${{ matrix.batch.locales }})
+        if: steps.scope.outputs.run == 'yes'
+        run: |
+          set -o pipefail
+          mkdir -p tests/out
+          lua5.1 tools/layout-check.lua --languages-only --locales "${{ matrix.batch.locales }}" --jobs 4 2>&1 | tee "tests/out/layout-languages-${{ matrix.batch.name }}.log"
+      - name: Failing language lines
+        if: always() && steps.scope.outputs.run == 'yes'
+        run: |
+          { grep -E ' \| ' "tests/out/layout-languages-${{ matrix.batch.name }}.log" | grep -v '\[known: ' || true; grep -E '^GAUNTLET|result [0-9]' "tests/out/layout-languages-${{ matrix.batch.name }}.log" | tail -n 2; } > "tests/out/failed-layout-languages-${{ matrix.batch.name }}.txt"
+          cat "tests/out/failed-layout-languages-${{ matrix.batch.name }}.txt"
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.scope.outputs.run == 'yes'
+        with:
+          name: failed-layout-languages-${{ matrix.batch.name }}
+          path: tests/out/failed-layout-languages-${{ matrix.batch.name }}.txt
+          if-no-files-found: warn

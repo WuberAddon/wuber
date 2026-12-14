@@ -273,7 +273,8 @@ RP.FILL = {
 	CHAT_MSG_CHANNEL = CHAT_FILL, CHAT_MSG_PARTY = CHAT_FILL, CHAT_MSG_PARTY_LEADER = CHAT_FILL, CHAT_MSG_RAID = CHAT_FILL,
 	CHAT_MSG_RAID_LEADER = CHAT_FILL, CHAT_MSG_CHANNEL_NOTICE = { [3] = "", [6] = "" },
 	GROUP_JOINED = { [2] = "Party-1-1" }, GROUP_LEFT = { [2] = "Party-1-1" },
-	PARTY_INVITE_REQUEST = { [7] = function(cx, a) return guidOf(cx, a[1]) end },
+	-- 8 is inviterGUID; 7 is allowMultipleRoles, but the older recordings of the fake game dropped a GUID there
+	PARTY_INVITE_REQUEST = { [7] = function(cx, a) return guidOf(cx, a[1]) end, [8] = function(cx, a) return guidOf(cx, a[1]) end },
 	UNIT_SPELLCAST_SENT = { [3] = CAST_GUID }, UNIT_SPELLCAST_START = { [2] = CAST_GUID }, UNIT_SPELLCAST_CHANNEL_START = { [2] = CAST_GUID },
 	UNIT_SPELLCAST_CHANNEL_STOP = { [2] = CAST_GUID }, UNIT_SPELLCAST_SUCCEEDED = { [2] = CAST_GUID },
 	UNIT_SPELLCAST_FAILED = { [2] = CAST_GUID }, UNIT_SPELLCAST_INTERRUPTED = { [2] = CAST_GUID },
