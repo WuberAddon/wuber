@@ -481,6 +481,9 @@ local REASON_TEXT = W.LWords(function() return {
 	closed = W.L["They've just closed for now."],
 	blocked = W.L["They can't take your request."],
 	price = W.L["Their price has just changed."],
+	helper = W.L["Leave their group first, then ask for a ride."],
+	crew = W.L["You're on their crew, so they can't take you as a rider."],
+	hold = W.L["Try again a little later."],
 } end)
 
 -- The cheapest open or busy driver to the same place, not the one who said no.
@@ -660,7 +663,11 @@ local function buildSorry(body)
 			s.sub:SetText(W.L["Something went wrong along the way. Try another driver."])
 			T.SetIcon(s.glyph, "close")
 		else
-			s.title:SetText(W.Lf("%s can't take this one", who))
+			if rv and rv.reason == "helper" then
+				s.title:SetText(W.Lf("You're helping %s right now", who))
+			else
+				s.title:SetText(W.Lf("%s can't take this one", who))
+			end
 			s.sub:SetText(REASON_TEXT[rv and rv.reason or ""] or W.L["They can't take your ride right now."])
 			T.SetIcon(s.glyph, "close")
 		end
