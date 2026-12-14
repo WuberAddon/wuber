@@ -432,6 +432,7 @@ drawn	Never serve them again
 drawn	Never serve them again (shift-right-click)
 drawn	New best night!
 drawn	New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings.
+drawn	New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders.
 drawn	New title
 drawn	Next
 drawn	Next stop %s? %s summons there · %s.
@@ -584,6 +585,7 @@ drawn	Reset to default
 drawn	Resume
 drawn	Ride again · %s · %s
 drawn	Ride ended
+drawn	Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail.
 drawn	Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button.
 drawn	Riders you've helped: %d
 drawn	Riders you've helped: %d (+%d tonight)
