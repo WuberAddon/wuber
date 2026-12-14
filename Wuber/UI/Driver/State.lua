@@ -708,10 +708,15 @@ function D.AdvertTarget(which)
 	if not (v and v:IsVisible()) or D.sub or D.SheetOpen() or Provider() or not Char() then return nil end
 	-- any class may run (and advertise) a service; raid summons never advertise
 	if D.Role() ~= "driver" or RaidMode() then return nil end
-	if inCombat() then return nil end
 	local open = IsOpen()
+	-- (speed, 2.7.0) each pill can post in one state only: the combat question is asked for that one only
 	if which == "go" then
 		if open or not advertOn() then return nil end
+	elseif which ~= "advert" or not open then
+		return nil
+	end
+	if inCombat() then return nil end
+	if which == "go" then
 		if not v.open:IsVisible() then return nil end
 		-- (AUD-130) Open would be refused (a non-Warlock with nobody to summon): no advert goes out
 		if not IsWarlock() then
@@ -722,12 +727,10 @@ function D.AdvertTarget(which)
 		if dr("CrewStops") == true then return nil end
 		if not D.AdvertPlan() then return nil end
 		return v.open
-	elseif which == "advert" then
-		if not open or not v.advert:IsVisible() then return nil end
-		if not D.AdvertPlan() then return nil end
-		return v.advert
 	end
-	return nil
+	if not v.advert:IsVisible() then return nil end
+	if not D.AdvertPlan() then return nil end
+	return v.advert
 end
 
 local function channelLabel(plan)
@@ -820,11 +823,11 @@ function D.TenMoreInfo(t)
 		D.ClearTenMore()
 		return nil
 	end
-	t = t or now()
 	if stayState.tenDone then
 		return { mode = "done", rides = stayState.tenDone.rides, copper = stayState.tenDone.copper }
 	end
 	if stayState.tenEnd then
+		t = t or now() -- (speed, 2.7.0) the clock is read only while a timer runs
 		if t < stayState.tenEnd then
 			return { mode = "counting", left = math.max(0, math.ceil(stayState.tenEnd - t)) }
 		end
@@ -926,13 +929,13 @@ function D.CheckPraise(t)
 		streakUi.praiseAt = nil
 		return nil
 	end
-	t = N(t) or now()
 	local n = type(DR.TonightRides) == "function" and (N(DR.TonightRides()) or 0) or 0
 	local text = praiseTextFor(n)
 	if not text then return nil end
 	local today = type(DR.ServerDay) == "function" and DR.ServerDay() or 0
 	local mark = tostring(today) .. ":" .. tostring(n)
 	if streakUi.praised[mark] then return nil end
+	t = N(t) or now() -- (speed, 2.7.0) the clock is read only when there is praise to time
 	if streakUi.lastPraiseAt and (t - streakUi.lastPraiseAt) < PRAISE_COOLDOWN then return nil end
 	streakUi.praised[mark] = true
 	streakUi.lastPraiseAt = t
@@ -947,9 +950,11 @@ function D.PraiseLine(t)
 		streakUi.praiseAt = nil
 		return nil
 	end
-	t = N(t) or now()
-	if streakUi.praiseN and streakUi.praiseAt and (t - streakUi.praiseAt) <= PRAISE_SHOW then
-		return praiseTextFor(streakUi.praiseN)
+	if streakUi.praiseN and streakUi.praiseAt then
+		t = N(t) or now()
+		if (t - streakUi.praiseAt) <= PRAISE_SHOW then
+			return praiseTextFor(streakUi.praiseN)
+		end
 	end
 	streakUi.praiseN = nil
 	streakUi.praiseAt = nil
