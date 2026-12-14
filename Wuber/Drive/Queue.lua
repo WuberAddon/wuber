@@ -18,7 +18,7 @@
 -- Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service
 --   (DR.SendConfig, DR.Summoners: a Warlock who left a typed place), Drive.Chat (DR.PlacesText),
 --   Drive.Book (DR.ServeHold: a held rider's request is a lead, never queued by itself; DR.RegularPrice: a returning rider's lower fare),
---   Drive.Log (DR.CountRide: the lifetime count of a fare paid just after the rider left)
+--   Drive.Log (DR.CountRide: the lifetime count of a fare paid just after the rider left), Drive.Leads (RaidJoinSound)
 -- Events: listens On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL, On CHAT_MSG_SAY, On CHAT_MSG_YELL, On
 --   CHAT_MSG_SYSTEM, On GROUP_ROSTER_UPDATE, On GROUP_JOINED, On GROUP_LEFT, On PARTY_LEADER_CHANGED,
 --   On PARTY_INVITE_REQUEST; fires DRIVE_MODE, DRIVE_PAID, DRIVE_RAID, DRIVE_REMOVED, DRIVE_REQUEST, DRIVE_STATE,
@@ -707,6 +707,7 @@ local function publicLine(text, sender, inMarket)
 			dealNow = { key = key, price = offered, place = (how == "match" and named) or portalPlace or nil }
 		end
 	end
+	if portalPlace and verdict ~= "invite" and W.Mod("Drive.AutoReply").NeedsMageSupplies(text) then if helper and DR.Forward then DR.Forward(sender, text, "lead", nil) end; local c = DR.customers[key]; if not c or c.state == "lead" then DR.Lead(sender, text, "public") end; return end
 	if helper and DR.Forward then DR.Forward(sender, text, verdict, portalPlace) end
 	local c = DR.customers[key]
 	if c and c.state ~= "lead" and c.state ~= "done" then return end -- already a rider: a second price changes nothing
@@ -831,8 +832,7 @@ function DR.HandLead(force)
 	local unit, name = DR.LeadTarget()
 	if not unit then return nil end
 	DR.handLeadAt = now
-	-- C_PartyInfo.PromoteToLeader(name) on Forever 1.60.1 (not a protected call); the name as
-	-- invites take it
+	-- C_PartyInfo.PromoteToLeader(name) on Forever 1.60.1 (not a protected call); the name as invites take it
 	local promote = (C_PartyInfo and C_PartyInfo.PromoteToLeader) or rawget(_G, "PromoteToLeader")
 	if not name or not W.Try("promote", promote, DR.CleanName(name) or name) then return nil end
 	return name
@@ -1179,6 +1179,7 @@ function DR.SyncRoster()
 		end
 	end
 	for _, m in ipairs(roster) do units[m.key] = m.unit end
+	local ld = W.Mod and W.Mod("Drive.Leads"); if ld and ld.RaidJoinSound then ld.RaidJoinSound(roster, isOpen, now) end
 	local fresh = {}
 	for _, m in ipairs(roster) do
 		if not DR.NeverRider(m.key) then
@@ -1440,8 +1441,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 	DR.Changed()
 end
 
--- A crew window's locked fare for a rider (ASK / ST, ): every window bills
--- the same fare, whatever the price is now.
+-- A crew window's locked fare for a rider (ASK / ST, ): every window bills the same fare, whatever the price is now.
 local function lockPrice(c, price)
 	price = W.Int(price)
 	if not c or not price or price < (W.MIN_PRICE or 5000) then return end

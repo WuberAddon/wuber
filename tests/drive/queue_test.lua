@@ -909,3 +909,238 @@ test("drive.queue: H4 review: an exact match for another place beats a typo for 
 	eq(select(2, asked("summon to darkshore")), 1, "and only that one")
 	T.clean(w)
 end)
+
+test("#794 raid join plays invite sound per new member with cooldown and respects sound settings", function()
+	local w, a, DR = setup({ spot = "Orgrimmar" })
+	local W = a.W
+	W.db.sound = true
+	W.db.driverSounds = "all"
+
+	local played = {}
+	local origPlaySound = a.env.PlaySound
+	a.env.PlaySound = function(id)
+		played[#played + 1] = id
+		return true, 1
+	end
+	local origInGroup = W.InGroup
+	local origInRaid = DR.InRaid
+	local origGroupSize = DR.GroupSize
+	local origRoster = DR.Roster
+	local origRole = DR.Role
+	local origSelling = DR.Selling
+
+	local inRaid, selling, size = true, true, 3
+	local roster = {
+		{ key = "alice one", name = "Alice One", unit = "raid1" },
+		{ key = "bob two", name = "Bob Two", unit = "raid2" },
+	}
+	W.InGroup = function() return true end
+	DR.InRaid = function() return inRaid end
+	DR.GroupSize = function() return size end
+	DR.Roster = function() return roster end
+	DR.Role = function() return "driver" end
+	DR.Selling = function() return selling end
+
+	local function countInvite()
+		local n = 0
+		for _, id in ipairs(played) do
+			if id == 881 or id == "invite" then n = n + 1 end
+		end
+		return n
+	end
+
+	-- Initial sync with existing members plays NO sound (reload/login)
+	DR.SyncRoster()
+	eq(countInvite(), 0, "initial sync does not play join sound for existing raid members")
+
+	-- Repeated sync with same members plays NO sound
+	DR.SyncRoster()
+	eq(countInvite(), 0, "repeated sync with same members plays no sound")
+
+	-- New member joins -> plays sound 881 once
+	roster[#roster + 1] = { key = "carol three", name = "Carol Three", unit = "raid3" }
+	size = 4
+	DR.SyncRoster()
+	eq(countInvite(), 1, "first new raid member plays invite sound (881)")
+
+	-- Two more join within cooldown (< 1.5s) -> cooldown prevents spam
+	w:advance(0.5)
+	roster[#roster + 1] = { key = "dave four", name = "Dave Four", unit = "raid4" }
+	roster[#roster + 1] = { key = "erin five", name = "Erin Five", unit = "raid5" }
+	size = 6
+	DR.SyncRoster()
+	eq(countInvite(), 1, "cooldown prevents spam when multiple members join within 1.5s")
+
+	-- Advance past cooldown (>= 1.5s), another joins -> plays again
+	w:advance(2.0)
+	roster[#roster + 1] = { key = "frank six", name = "Frank Six", unit = "raid6" }
+	size = 7
+	DR.SyncRoster()
+	eq(countInvite(), 2, "new member after cooldown plays invite sound again")
+
+	-- Incomplete roster (#roster < GroupSize - 1) -> no sound
+	w:advance(2.0)
+	size = 9 -- missing member
+	DR.SyncRoster()
+	eq(countInvite(), 2, "incomplete roster does not play sound")
+	size = 7
+
+	-- Sound setting: fares / off -> no sound
+	w:advance(2.0)
+	W.db.driverSounds = "fares"
+	roster[#roster + 1] = { key = "grace seven", name = "Grace Seven", unit = "raid7" }
+	size = 8
+	DR.SyncRoster()
+	eq(countInvite(), 2, "driverSounds=fares suppresses join sound")
+
+	w:advance(2.0)
+	W.db.driverSounds = "off"
+	roster[#roster + 1] = { key = "heidi eight", name = "Heidi Eight", unit = "raid8" }
+	size = 9
+	DR.SyncRoster()
+	eq(countInvite(), 2, "driverSounds=off suppresses join sound")
+
+	-- Not in raid -> no sound
+	w:advance(2.0)
+	W.db.driverSounds = "all"
+	inRaid = false
+	roster[#roster + 1] = { key = "ivan nine", name = "Ivan Nine", unit = "raid9" }
+	size = 10
+	DR.SyncRoster()
+	eq(countInvite(), 2, "non-raid party does not play raid join sound")
+
+	-- Driver closed -> no sound
+	w:advance(2.0)
+	inRaid = true
+	selling = false
+	roster[#roster + 1] = { key = "judy ten", name = "Judy Ten", unit = "raid10" }
+	size = 11
+	DR.SyncRoster()
+	eq(countInvite(), 2, "closed driver does not play raid join sound")
+
+	a.env.PlaySound = origPlaySound
+	W.InGroup = origInGroup
+	DR.InRaid = origInRaid
+	DR.GroupSize = origGroupSize
+	DR.Roster = origRoster
+	DR.Role = origRole
+	DR.Selling = origSelling
+	T.clean(w)
+end)
+
+test("#793 portal request asking for food or water stays a lead unless an active Eats Mage is in crew", function()
+	local w, a, DR = setup({ spot = "Orgrimmar" })
+	local W = a.W
+	local o = DR.opts()
+	o.watchPublic = true
+	o.autoPublic = true
+	o.answerPortals = true
+	o.autoInvite = false
+
+	-- Save originals we override
+	local origEats = W.Eats
+	local origClass = DR.UnitClassKey
+	local origOnline = DR.Online
+	local origForward = DR.Forward
+	local origSend = DR.Send
+	local origIsLeader = DR.IsLeader
+	local origRole = DR.Role
+
+	local function resetCustomers()
+		for k in pairs(DR.customers) do DR.customers[k] = nil end
+	end
+
+	-- Case A: no Eats Mage in crew -> food/water/misspellings stay a lead
+	W.Eats = nil
+	local lines = {
+		{ name = "Water One", text = "wtb port to org and water" },
+		{ name = "Mage Water", text = "lf portal to org + magewater" },
+		{ name = "Watter Two", text = "wtb port org watter" },
+		{ name = "Food Water", text = "lf port org lvl 55 foodwater" },
+		{ name = "Food Three", text = "wtb port org food" },
+	}
+	for _, case in ipairs(lines) do
+		resetCustomers()
+		DR.PublicLine(case.text, case.name, true)
+		local c = DR.Find(case.name)
+		ok(c ~= nil, case.name .. ": recorded as lead")
+		eq(c and c.state, "lead", case.name .. ": stays a lead without Eats Mage")
+	end
+
+	-- Case B: plain portal request without food/water still auto-queues
+	resetCustomers()
+	DR.PublicLine("wtb port to org", "Plain Port", true)
+	local plain = DR.Find("Plain Port")
+	ok(plain ~= nil and (plain.state == "queued" or plain.state == "invited"), "plain portal request still auto-queues")
+
+	-- Case C: active Eats Mage in group
+	DR.units["mage courier"] = "party1"
+	DR.UnitClassKey = function(k) return k == "mage courier" and "MAGE" or (origClass and origClass(k)) end
+	DR.Online = function(u) return u == "party1" or (origOnline and origOnline(u)) end
+	W.Eats = {
+		Delivering = function() return false end,
+		CanMake = function() return 0 end,
+		Couriers = function()
+			return { { key = "mage courier", maxWater = 5, maxFood = 0 } }
+		end,
+	}
+	resetCustomers()
+	DR.PublicLine("wtb port to org and water", "Water Ok", true)
+	local cok = DR.Find("Water Ok")
+	ok(cok ~= nil and (cok.state == "queued" or cok.state == "invited"), "water request auto-queues with active water Mage")
+
+	-- Mage only has food (maxWater = 0): water request stays a lead
+	W.Eats.Couriers = function()
+		return { { key = "mage courier", maxWater = 0, maxFood = 5 } }
+	end
+	resetCustomers()
+	DR.PublicLine("wtb port to org and water", "Water No", true)
+	local cno = DR.Find("Water No")
+	eq(cno and cno.state, "lead", "water request stays lead when Mage only offers food")
+
+	-- Case D: this window is a delivering Eats Mage
+	W.Eats = {
+		Delivering = function() return true end,
+		CanMake = function(kind) return kind == "water" and 5 or 0 end,
+		Couriers = function() return {} end,
+	}
+	resetCustomers()
+	DR.PublicLine("wtb port to org and water", "Self Mage", true)
+	local cself = DR.Find("Self Mage")
+	ok(cself ~= nil and (cself.state == "queued" or cself.state == "invited"), "delivering Mage with water auto-queues")
+
+	-- CanMake returning nil does not error and stays a lead
+	W.Eats.CanMake = function() return nil end
+	resetCustomers()
+	DR.PublicLine("wtb port to org and water", "Nil Make", true)
+	local cnil = DR.Find("Nil Make")
+	eq(cnil and cnil.state, "lead", "nil CanMake does not error and stays a lead")
+
+	-- Case E: helper window forwards as lead with no portalPlace and sends no ASK port
+	W.Eats = nil
+	local fwdVerdict, fwdPortal, askPortSent = nil, "unset", false
+	local origInGroup = W.InGroup
+	local origSelling = DR.Selling
+	W.InGroup = function() return true end
+	DR.Selling = function() return true end
+	DR.IsLeader = function() return false end
+	DR.Role = function() return "helper" end
+	DR.Forward = function(_, _, v, p) fwdVerdict, fwdPortal = v, p end
+	DR.Send = function(kind, _, sub) if kind == "ASK" and sub == "port" then askPortSent = true end end
+	resetCustomers()
+	DR.PublicLine("wtb port to org and water", "Helper Case", true)
+	eq(fwdVerdict, "lead", "helper forwards water portal request as lead")
+	eq(fwdPortal, nil, "helper clears portalPlace when forwarding as lead")
+	eq(askPortSent, false, "helper does not send ASK port")
+
+	DR.Selling = origSelling
+	W.InGroup = origInGroup
+	W.Eats = origEats
+	DR.UnitClassKey = origClass
+	DR.Online = origOnline
+	DR.Forward = origForward
+	DR.Send = origSend
+	DR.IsLeader = origIsLeader
+	DR.Role = origRole
+	T.clean(w)
+end)

@@ -873,6 +873,15 @@ local function step(myGen, i)
 		-- (job 105c) Auto check: the settled screen is looked over first (cut text, overlaps, tooltips...: AutoCheck.lua),
 		-- then the shot a moment later, once the hover looks its tooltip pass left have faded
 		if tour.auto and not e.audited then
+			if type(tour.auto.hold) == "function" then -- (the big button may still be on its way out of the phone's way)
+				local okH, hold = pcall(tour.auto.hold, W, e)
+				if okH and hold == true then
+					e.holdSince = e.holdSince or now()
+					if now() - e.holdSince < (num(L.AUTO_HOLD) or 1) then
+						return L.After(L.PHOTO_POLL, function() shot(settled, why) end)
+					end
+				end
+			end
 			e.audited = true
 			if type(tour.auto.audit) == "function" then
 				local okA, errA = pcall(tour.auto.audit, W, e, settled, why)
