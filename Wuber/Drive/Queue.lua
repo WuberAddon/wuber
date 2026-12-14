@@ -832,8 +832,7 @@ function DR.HandLead(force)
 	local unit, name = DR.LeadTarget()
 	if not unit then return nil end
 	DR.handLeadAt = now
-	-- C_PartyInfo.PromoteToLeader(name) on Forever 1.60.1 (not a protected call); the name as
-	-- invites take it
+	-- C_PartyInfo.PromoteToLeader(name) on Forever 1.60.1 (not a protected call); the name as invites take it
 	local promote = (C_PartyInfo and C_PartyInfo.PromoteToLeader) or rawget(_G, "PromoteToLeader")
 	if not name or not W.Try("promote", promote, DR.CleanName(name) or name) then return nil end
 	return name
@@ -1442,8 +1441,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 	DR.Changed()
 end
 
--- A crew window's locked fare for a rider (ASK / ST, ): every window bills
--- the same fare, whatever the price is now.
+-- A crew window's locked fare for a rider (ASK / ST, ): every window bills the same fare, whatever the price is now.
 local function lockPrice(c, price)
 	price = W.Int(price)
 	if not c or not price or price < (W.MIN_PRICE or 5000) then return end
