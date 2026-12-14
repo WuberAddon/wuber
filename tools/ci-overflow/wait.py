@@ -21,14 +21,6 @@ POLL = 30
 TOTAL_LIMIT = 90 * 60
 
 
-def find_run(name):
-    d = common.api("repos/%s/actions/workflows/overflow.yml/runs?event=workflow_dispatch&per_page=100"
-                   % common.OVERFLOW_REPO) or {}
-    runs = [r for r in d.get("workflow_runs", []) if r.get("display_title") == name]
-    runs.sort(key=lambda r: r.get("id", 0))
-    return runs[-1] if runs else None
-
-
 def proof_problem(run, mirror_text, ref_blob, local_heavy_blob):
     """Why this run cannot be trusted as ours, or None. Pure: the caller fetches the texts."""
     if (run.get("repository") or {}).get("full_name") != common.OVERFLOW_REPO:
@@ -77,7 +69,7 @@ def main(env=os.environ, sleep=time.sleep, clock=time.monotonic):
     while True:
         waited = clock() - t0
         try:
-            run = find_run(name)
+            run = common.find_run(name)
         except Exception as e:  # GitHub hiccup: try again, the limits below still apply
             print("could not list the overflow runs (%s); trying again" % e)
             run = None

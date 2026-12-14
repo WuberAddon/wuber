@@ -81,6 +81,14 @@ def remote_blob(repo, path, ref):
     return meta.get("sha") if isinstance(meta, dict) else None
 
 
+def find_run(name):
+    """The newest overflow.yml run named name (started by workflow_dispatch), or None."""
+    d = api("repos/%s/actions/workflows/overflow.yml/runs?event=workflow_dispatch&per_page=100" % OVERFLOW_REPO) or {}
+    runs = [r for r in d.get("workflow_runs", []) if r.get("display_title") == name]
+    runs.sort(key=lambda r: r.get("id", 0))
+    return runs[-1] if runs else None
+
+
 def output(env=None, **kv):
     """Step outputs (the env's GITHUB_OUTPUT file) and the same lines on stdout."""
     out = (os.environ if env is None else env).get("GITHUB_OUTPUT")

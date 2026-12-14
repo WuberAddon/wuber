@@ -9,7 +9,10 @@ Always home, whatever the switch says: forks (the dispatcher only serves this re
 pull requests and runs other than pull_request or push to main, a commit whose checks-heavy.yml differs from the one the
 overflow calls, an overflow repository that cannot be read or whose overflow.yml differs from tools/ci-overflow/overflow.yml,
 and an overflow already running CI_OVERFLOW_MAX_RUNS (default 2) borrowed runs.
-On "garage" it starts the overflow run itself (workflow_dispatch of overflow.yml with the secret OVERFLOW_DISPATCH_TOKEN,
+A route job can wait a long time for one of our own runners when they are all busy, so the watcher on the maintainer's PC
+may already have started the overflow run of this very run and commit (same name); then route adopts it (after the same
+checks) instead of starting a second one.
+On "garage" it otherwise starts the overflow run itself (workflow_dispatch of overflow.yml with the secret OVERFLOW_DISPATCH_TOKEN,
 which can only start and cancel Actions runs in the overflow repository; forks never get it, so they stay home).
 Any error here, a missing token or a refused start included, means home: a broken route never blocks a check.
 """
@@ -93,8 +96,15 @@ def main(env=os.environ):
             mirror = common.api("repos/%s/contents/%s" % (common.OVERFLOW_REPO, common.OVERFLOW_FILE), raw=True)
             ref = common.heavy_ref(mirror) if mirror else None
             ref_blob = common.remote_blob(env["REPO"], common.HEAVY_FILE, ref) if ref else None
-            why = overflow_reason(mirror, ref_blob, common.local_blob(common.HEAVY_FILE), overflow_active(),
-                                  int(env.get("CI_OVERFLOW_MAX_RUNS") or 2))
+            name = common.title(env["REPO"], env["RUN_ID"], env["RUN_ATTEMPT"], env["SHA"])
+            existing = common.find_run(name)
+            why = overflow_reason(mirror, ref_blob, common.local_blob(common.HEAVY_FILE),
+                                  0 if existing else overflow_active(), int(env.get("CI_OVERFLOW_MAX_RUNS") or 2))
+            if why is None and existing:
+                print("route: overflow (wuber-garage runners); adopted the run already started for us: %s (%s)"
+                      % (existing.get("html_url"), name))
+                common.output(env, where="garage")
+                return 0
             if why is None and mode != "always":
                 queued_runs, jobs = home_load(env["REPO"], env.get("RUN_ID"))
                 print("home: %d other runs queued, %d jobs queued or running in other runs" % (queued_runs, jobs))
