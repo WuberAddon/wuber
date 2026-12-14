@@ -143,10 +143,18 @@ local function invoke(obj, method, ...)
 	return f(obj, ...)
 end
 
+-- a widget's type never changes: asked once a widget (weak keys: the answer goes with the widget)
+local typeOf = setmetatable({}, { __mode = "k" })
+
 function T.Try(obj, method, ...)
 	if obj == nil then return nil end
+	local isType = method == "GetObjectType"
+	if isType and typeOf[obj] then return typeOf[obj] end
 	local ok, a, b, c, d = pcall(invoke, obj, method, ...)
-	if ok then return a, b, c, d end
+	if ok then
+		if isType and type(a) == "string" then typeOf[obj] = a end
+		return a, b, c, d
+	end
 	return nil
 end
 local Try = T.Try
@@ -706,7 +714,6 @@ function Box.fit(fs, box)
 	local f = box.frame
 	Box.pad(fs, box)
 	local text = fs.wuberText or ""
-	local need = T.FitWidth(fs, text)
 	-- not placed yet (a call site sets its points after it is made): sized once it is, a moment later
 	if not box.free and (tonumber(Try(f, "GetNumPoints")) or 0) == 0 then
 		-- (a few asks only: a frame never placed must not ask every frame; it is fitted when shown, or at its next SetText)
@@ -731,10 +738,16 @@ function Box.fit(fs, box)
 	fs.wuberBoxAsks = nil
 	local frozen = Box.frozen(box)
 	local width = tonumber((Try(f, "GetWidth"))) or box.min
-	local raw = need / T.FIT.margin
-	if not frozen and not Box.pinned(f, "LEFT", "RIGHT") then
+	local grows = not frozen and not Box.pinned(f, "LEFT", "RIGHT")
+	-- measured only where it is read (a box that may grow, or one with two lines), and before Box.size runs any onGrow
+	local need, raw
+	if box.lines >= 2 or (grows and not box.keep) then
+		need = T.FitWidth(fs, text)
+		raw = need / T.FIT.margin
+	end
+	if grows then
 		-- step 1: words that fit the width they were given (by the game's measure and Inter's) keep it; else the margin
-		width = raw <= box.min - box.pad and box.min or math.max(box.min, math.min(math.ceil(need + box.pad), Box.max(box)))
+		width = (box.keep or raw <= box.min - box.pad) and box.min or math.max(box.min, math.min(math.ceil(need + box.pad), Box.max(box)))
 		Box.size(box, "SetWidth", width)
 	end
 	fs.wuberBoxRoom = math.max(1, width - box.pad)
@@ -769,9 +782,11 @@ function Box.check(fs)
 	local text = fs.wuberText or ""
 	local game = Try(fs, "IsTruncated")
 	local room = fs.wuberBoxRoom
-	local need = text ~= "" and T.FitWidth(fs, text) or 0
-	local bad = game == true
-	if game == nil and room then bad = need > room * ((fs.wuberWrapped and 2) or 1) end
+	local bad, need = game == true, 0
+	if bad or (game == nil and room) then -- (a label that fits needs no measure)
+		need = text ~= "" and T.FitWidth(fs, text) or 0
+		if game == nil then bad = need > room * ((fs.wuberWrapped and 2) or 1) end
+	end
 	local e, list = fs.wuberFail, T.fitFails
 	if bad then
 		if not e then
@@ -997,7 +1012,7 @@ function T.Fit(fs)
 	end
 	local text = fs.wuberText or ""
 	local base, weight = fs.wuberBase, fs.wuberWeight
-	local room = roomOf(fs)
+	local room = text ~= "" and roomOf(fs) or nil -- (no words: nothing to fit, the anchors are not asked)
 	local px, wrap = base, false
 	-- (2.4 fix round 3, stage A) a label allowed more lines (T.Lines, or SetMaxLines of 2 or more) wraps first,
 	-- at full size; it shrinks only when its lines still do not hold the text, and then only as far as they do
@@ -1358,13 +1373,14 @@ function Pill3:SetShown(shown)
 	pillShow(self)
 end
 
+local PILL_COORDS = { { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } } -- the two caps and the middle of Media/pill
 function T.PillFill(frame, colour, h, layer, sub)
 	local s = setmetatable({ parts = {}, frame = frame, layer = layer or "BACKGROUND", sub = sub or 0 }, Pill3)
-	local coords = { { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }
+	local art = T.MEDIA .. "pill"
 	for i = 1, 3 do
 		local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
-		t:SetTexture(T.MEDIA .. "pill")
-		t:SetTexCoord(coords[i][1], coords[i][2], 0, 1)
+		t:SetTexture(art)
+		t:SetTexCoord(PILL_COORDS[i][1], PILL_COORDS[i][2], 0, 1)
 		s.parts[i] = t
 	end
 	local l, m, r = s.parts[1], s.parts[2], s.parts[3]
