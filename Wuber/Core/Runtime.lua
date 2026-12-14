@@ -397,10 +397,11 @@ end
 -- open/close: the bag sounds; found: the ready check; alert (the summon is up): the raid
 -- warning; click: a button; coin/tip/fare1..fare8: driver fare chime and rising run ladder;
 -- lead: new chat request chime (falls back to ping if the client refuses it);
--- trade: customer payment ready on the big button (falls back to 891 MONEY_FRAME_OPEN if refused).
+-- trade: customer payment ready on the big button (falls back to 891 MONEY_FRAME_OPEN if refused);
+-- invite: new customer joined the raid while driving.
 W.SOUND = {
 	open = 850, close = 851, ping = 3175, found = 8960, alert = 8959, click = 856,
-	coin = 120, tip = 888, lead = 278769, trade = 39516,
+	coin = 120, tip = 888, lead = 278769, trade = 39516, invite = 881,
 	fare1 = 856, fare2 = 841, fare3 = 850, fare4 = 851, fare5 = 3175, fare6 = 5274, fare7 = 8960, fare8 = 8959,
 }
 
