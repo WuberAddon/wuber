@@ -2,7 +2,7 @@
 -- Purpose: Queue rows: what a row says (D.Describe, D.RowTip), what its clicks do (D.RowAction,
 --   D.RowClick, D.OpenMenu, raid rows), D.Row / D.PaintRow.
 -- API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.CopyName, D.OpenMenu, D.RaidAction,
---   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain,
+--   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain, D.HookAgainTip,
 --   D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp
 -- Internals: paintOwes (look 2.6: "owes 50s" as a gold-tinted tag after the state words, console rows only), paintCoupon (#766: lazy "Coupon available" / "Coupon redeemed" chip), layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
 --   the next row by its height), textW, paintGetApp (the "Invite to Wuber" pill on a chat rider's row, made
@@ -555,6 +555,7 @@ function D.Row(parent, w)
 	-- a returning rider (review #19): "3rd ride with you", on the second line
 	r.again = T.Chip(r, "", "muted")
 	r.again:Hide()
+	D.HookAgainTip(r)
 	-- the station this rider is summoned at (only with 2+ stations)
 	r.station = T.Chip(r, "", "glow")
 	r.station:Hide()
@@ -800,6 +801,48 @@ W.Listen("DRIVE_LOG", function() againCache = {} end)
 -- still going on must not outlive it
 W.Listen("DRIVE_REMOVED", function() againCache = {} end)
 W.Listen("DRIVE_STATE", function(_, was) if was == nil then againCache = {} end end)
+
+-- (#837) the chip's tooltip: the rider's last rides with you, read from the log only on hover
+local function rideDay(at)
+	local shown = W.Locale and type(W.Locale.ShortDate) == "function" and call(W.Locale.ShortDate, at)
+	if shown then return shown end
+	local ok, text = pcall(date, "%b %d", at)
+	return ok and type(text) == "string" and (text:gsub(" 0", " ")) or ""
+end
+
+local function rideLine(ride)
+	local parts = { rideDay(ride.at) }
+	if ride.dest ~= "" then
+		local place = W.ExactPlace and W.ExactPlace(ride.dest)
+		parts[#parts + 1] = place and place.short or W.Clean(W.PlaceLabel(ride.dest), 14)
+	end
+	local paid = money(ride.paid)
+	if (ride.tip or 0) > 0 then paid = paid .. " " .. W.Lf("(%s Tip)", money(ride.tip)) end
+	parts[#parts + 1] = paid
+	return table.concat(parts, " · ")
+end
+
+function D.HookAgainTip(r)
+	local chip = r.again
+	-- the mouse is noticed, clicks and holds still reach the row under the chip
+	if type(chip.SetMouseMotionEnabled) ~= "function" or type(chip.SetMouseClickEnabled) ~= "function" then return end
+	call(chip.SetMouseMotionEnabled, chip, true)
+	call(chip.SetMouseClickEnabled, chip, false)
+	local history
+	T.Tip(chip, function()
+		history = r.c and type(DR.RecentRides) == "function" and call(DR.RecentRides, S(r.c.name)) or nil
+		if not history or #history.rides == 0 then return nil end
+		return W.Lf("Recent rides (%d of %d)", #history.rides, history.total)
+	end, function()
+		local lines = {}
+		for i, ride in ipairs(history.rides) do lines[i] = rideLine(ride) end
+		if (history.avgTip or 0) > 0 then
+			lines[#lines + 1] = " "
+			lines[#lines + 1] = W.Lf("Average tip: %s", money(history.avgTip))
+		end
+		return table.concat(lines, "\n")
+	end)
+end
 
 -- the "3rd ride with you" chip (none for a first ride, or a raid row); a lead's row says "2 rides with you"
 local function paintAgain(r, c)
