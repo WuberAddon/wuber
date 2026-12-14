@@ -110,6 +110,34 @@ function X.install(L, W)
 		})
 	end
 
+
+	-- (2.7.0) a summon that is finishing with no box yet, and one that did not go through
+	local function showSummonNote(w, extra)
+		shotStub(w, "Booking", { ON = false })
+		local ride = { id = "shot-note", driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
+			dest = "Booty Bay", price = 0, at = 1, grouped = true }
+		for k, v in pairs(extra) do ride[k] = v end
+		shotStub(w, "ride", ride)
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("ride") end
+		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens.ride
+		if not (s and s.frame and s.frame:IsShown()) then return "ride screen not shown" end
+		return true
+	end
+	for _, v in ipairs({
+		{ "ride_finishing", "the driver's summon is finishing", { state = "summoning", finishing = true } },
+		{ "ride_summon_failed", "the summon did not go through", { state = "ingroup", summonFailed = true } },
+	}) do
+		addScreen({
+			id = v[1],
+			side = "rider",
+			title = "Ride screen: " .. v[2] .. " (2.7.0)",
+			run = function(w) return showSummonNote(w, v[3]) end,
+		})
+	end
+
 	return added
 end
 
