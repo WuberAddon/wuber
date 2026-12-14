@@ -28,6 +28,7 @@ AutoSteps5.lua
 AutoSteps6.lua
 AutoSteps7.lua
 TaxiFacts.lua
+StowFacts.lua
 AutoKeys.lua
 AutoButtons.lua
 AutoSpeed.lua

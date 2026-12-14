@@ -299,6 +299,7 @@ function load(files) {
   let photoTour = null;
   let autoCheck = null;        // (job 105c) the newest Auto check run (WuberLabDB.autoCheck)
   const taxi = {};             // flight map facts per character (WuberLabDB.taxi, TaxiFacts.lua)
+  const stow = {};             // Stowaways facts per character (WuberLabDB.stow, StowFacts.lua), with their account
   const facts = {};            // (job 129) Game facts: id -> every entry of every account (WuberLabDB.facts)
   const passive = { on: [], sessions: [], release: {} };
   const trail = [];            // the usage trail (Trail.lua): "trail" and "huh" lines
@@ -339,6 +340,11 @@ function load(files) {
     if (db.taxi && typeof db.taxi === 'object' && !Array.isArray(db.taxi)) {
       for (const [who, t] of Object.entries(db.taxi)) {
         if (t && typeof t === 'object') (taxi[who] || (taxi[who] = [])).push(t);
+      }
+    }
+    if (db.stow && typeof db.stow === 'object' && !Array.isArray(db.stow)) {
+      for (const [who, t] of Object.entries(db.stow)) {
+        if (t && typeof t === 'object') (stow[who] || (stow[who] = [])).push({ account, t });
       }
     }
     if (db.photoTour && typeof db.photoTour === 'object') {
@@ -414,7 +420,7 @@ function load(files) {
     trail.push({ t: Number(m[1]), char: m[2] || '?', kind: m[3], text: m[4], seq: seq++ });
   }
   trail.sort((a, b) => a.t - b.t || a.seq - b.seq);
-  return { chars, lines, problems, plan, runs: runList, login, photoTour, passive, trail, autoCheck, facts, taxi };
+  return { chars, lines, problems, plan, runs: runList, login, photoTour, passive, trail, autoCheck, facts, taxi, stow };
 }
 
 // ---------------------------------------------------------------------------
@@ -905,6 +911,112 @@ function taxiText(data) {
 }
 function taxiHtml(data) {
   return '<h2>Flight map facts</h2><pre>' + esc(taxiText(data).slice(1).join('\n')) + '</pre>';
+}
+
+// Stowaways facts (lab/WuberLab/StowFacts.lua): WuberLabDB.stow[character] = { clock, faction, stage, here, cursor, hold },
+// each the last 20 records of that check
+function stowText(data) {
+  const out = ['== Stowaways facts (a_stow_* in the Auto check; where, cursor and hold watched by themselves)'];
+  const stow = (data && data.stow) || {};
+  if (!Object.keys(stow).length) {
+    out.push('Nothing saved yet: run Auto check with the Stowaways build, move the mouse over Wuber, play Give it a lift.');
+    return out;
+  }
+  const at = (t) => (typeof t === 'number' ? day(t) + ' ' + clock(t) : '?');
+  const rows = (check) => Object.keys(stow).sort()
+    .flatMap((who) => stow[who].flatMap(({ account, t }) => asArray(t[check]).filter((r) => r && typeof r === 'object').map((r) => ({ ...r, who, account }))))
+    .sort((a, b) => (a.at || 0) - (b.at || 0));
+  const num = (v) => typeof v === 'number';
+  const n0 = (v) => (num(v) ? v.toFixed(0) : '?');
+
+  // the server clock against the PC clock, which the accounts share
+  const clocks = rows('clock').filter((r) => num(r.server) && num(r.pc));
+  if (clocks.length) {
+    const byAccount = new Map(); // the newest reading of each account
+    for (const r of clocks) byAccount.set(r.account, r);
+    for (const r of byAccount.values()) out.push('  clock ' + r.account + ' (' + r.who + ', ' + at(r.at) + '): server minus PC ' + (r.server - r.pc) + ' s, day ' + r.day);
+    const offs = [...byAccount.values()].map((r) => r.server - r.pc);
+    const spread = Math.max(...offs) - Math.min(...offs);
+    out.push('  Clock agreement: ' + (byAccount.size < 2 ? 'one account only so far' : (spread <= 2 ? 'AGREE' : 'DIFFER') + ' (' + byAccount.size + ' accounts, ' + spread + ' s apart)'));
+  } else out.push('  Clock: no reading yet (Auto check).');
+
+  // the same day on a Horde and an Alliance character
+  const byDay = new Map();
+  for (const r of rows('faction')) {
+    const slots = asArray(r.slots).filter((s) => typeof s === 'string').map((s) => s.split('|'));
+    if (!slots.length || (r.side !== 'H' && r.side !== 'A')) continue;
+    if (!byDay.has(r.day)) byDay.set(r.day, {});
+    byDay.get(r.day)[r.side] = { who: r.who, slots };
+  }
+  if (!byDay.size) out.push('  Faction comparison: no timetable recorded yet.');
+  for (const [d, sides] of [...byDay].sort((a, b) => a[0] - b[0])) {
+    for (const side of ['H', 'A']) {
+      const s = sides[side];
+      if (!s) continue;
+      out.push('  day ' + d + ' ' + side + ' (' + s.who + '): ' + s.slots.map((f) => f[1] + ' ' + f[5]).join('; '));
+      const wrong = s.slots.filter((f) => f[6] === 'H' || f[6] === 'A').filter((f) => f[6] !== side);
+      if (wrong.length) out.push('    WRONG POOL: ' + wrong.map((f) => f[5] + ' is ' + f[6] + ' only').join('; '));
+    }
+    if (!sides.H || !sides.A) {
+      out.push('  day ' + d + ' faction comparison: only ' + (sides.H ? 'Horde' : 'Alliance') + ' so far');
+      continue;
+    }
+    const shared = (s) => s.slots.map((f) => f.slice(0, 5).join('|')).sort();
+    const h = shared(sides.H);
+    const a = shared(sides.A);
+    const only = (x, y) => x.filter((v) => !y.includes(v));
+    const same = h.length === a.length && !only(h, a).length && !only(a, h).length;
+    out.push('  day ' + d + ' faction comparison: ' + (same ? 'SAME creatures and hours (' + h.length + ' slots)'
+      : 'DIFFER; Horde only: ' + (only(h, a).join(', ') || '-') + '; Alliance only: ' + (only(a, h).join(', ') || '-')));
+  }
+
+  // where the character stood and what Stowaways said
+  const here = rows('here');
+  out.push('  Zone changes recorded: ' + here.length);
+  for (const r of here.slice(-10)) {
+    const spots = asArray(r.spots).map((s) => String(s).split('|'));
+    const told = spots.filter((f) => f[1] === 'here').map((f) => f[0]);
+    out.push('    ' + at(r.at) + ' ' + r.who + ': ' + (r.zone || '?') + (r.sub ? ' / ' + r.sub : '') + ', DestHere ' + (r.dest || '-') +
+      (spots.length ? '; here at: ' + (told.join(', ') || 'none') + ' | ' + spots.map((f) => f[0] + ' ' + f[1] + ' ' + f[2]).join('; ') : ''));
+  }
+
+  // does the cursor the game reports fall inside the window it says the mouse is over
+  const cursor = rows('cursor').filter((r) => [r.x, r.y, r.left, r.bottom, r.width, r.height].every(num));
+  if (cursor.length) {
+    // the rect is in the window's own units, the cursor in screen pixels: the rect's pixels are rect * the window's scale
+    const usable = cursor.filter((r) => num(r.scale) && r.scale > 0);
+    const inside = usable.filter((r) => {
+      const x = r.x / r.scale;
+      const y = r.y / r.scale;
+      return x >= r.left && x <= r.left + r.width && y >= r.bottom && y <= r.bottom + r.height;
+    });
+    out.push('  Cursor inside the window: ' + inside.length + ' of ' + usable.length + (usable.length ? ' (' + Math.round(100 * inside.length / usable.length) + '%)' : ''));
+    const last = cursor[cursor.length - 1];
+    out.push('    newest: cursor ' + n0(last.x) + ',' + n0(last.y) + '; UIParent scale ' + last.ui + '; window scale ' + last.scale +
+      '; rect ' + [last.left, last.bottom, last.width, last.height].map(n0).join(' '));
+  } else out.push('  Cursor: nothing yet (needs the Stow files and the mouse over Wuber).');
+
+  // how a held mouse button behaved
+  const hold = rows('hold').filter((r) => num(r.held));
+  if (hold.length) {
+    const ok = hold.filter((r) => !r.lost).map((r) => r.held).sort((a, b) => a - b);
+    const lost = hold.filter((r) => r.lost);
+    out.push('  Hold timings: ' + ok.length + ' released' + (ok.length ? ' (shortest ' + ok[0].toFixed(2) + ' s, middle ' + ok[Math.floor(ok.length / 2)].toFixed(2) + ' s, longest ' + ok[ok.length - 1].toFixed(2) + ' s)' : '') +
+      ', ' + lost.length + ' without a release' + (lost.length ? ' (' + lost.map((r) => r.lost + ' after ' + r.held.toFixed(2) + ' s').join(', ') + ')' : ''));
+  } else out.push('  Hold timings: no game of Give it a lift yet.');
+
+  const stage = rows('stage');
+  if (!stage.length) out.push('  Stage frame rate: not measured yet (Auto check).');
+  const newest = new Map();
+  for (const r of stage) newest.set(r.who + '|' + r.game, r);
+  for (const r of newest.values()) {
+    out.push('  Stage frame rate, ' + r.game + ' (' + r.who + '): ' + n0(r.before) + ' before, ' + n0(r.during) + ' during (lowest ' + n0(r.low) + '); ' +
+      (r.cut ? r.cut + ' cut texts, e.g. "' + r.cutText + '"' : 'no cut text'));
+  }
+  return out;
+}
+function stowHtml(data) {
+  return '<h2>Stowaways facts</h2><pre>' + esc(stowText(data).slice(1).join('\n')) + '</pre>';
 }
 
 function autoText(data) {
@@ -1573,6 +1685,8 @@ function textReport(data, rides, files, when) {
   out.push('');
   for (const l of taxiText(data)) out.push(l);
   out.push('');
+  for (const l of stowText(data)) out.push(l);
+  out.push('');
   for (const l of slideText(data)) out.push(l);
   out.push('');
   for (const l of tourText(data)) out.push(l);
@@ -1755,6 +1869,7 @@ function htmlReport(data, rides, files, when) {
   h.push(speedHtml(data));
   h.push(factsHtml(data));
   h.push(taxiHtml(data));
+  h.push(stowHtml(data));
   h.push(slideHtml(data));
   h.push(tourHtml(data));
   h.push(passiveHtml(data));
@@ -1889,7 +2004,7 @@ function main(argv) {
   return { htmlPath, txtPath, trailPath, files, data, rides };
 }
 
-module.exports = { taxiText, taxiHtml, speedText, speedHtml, readSpeed, slideText, slideHtml, factsText, factsHtml, factRows, readFacts, FACT_IDS, autoText, autoHtml, readAuto, autoGroups, stepLabel, STEP_NAMES, strugglesText, timelineText, trailStruggles, trailTimeline, trailEvents, parseTrail, nearestShot, STRUGGLE, passiveText, passiveItems, blockedText, readTaintLog, tourText, photoRows, findTour, shotName, runText, planRows, parseLua, parseLuaFile, resolveWTF, findFiles, load, buildRides, textReport, htmlReport, main };
+module.exports = { stowText, stowHtml, taxiText, taxiHtml, speedText, speedHtml, readSpeed, slideText, slideHtml, factsText, factsHtml, factRows, readFacts, FACT_IDS, autoText, autoHtml, readAuto, autoGroups, stepLabel, STEP_NAMES, strugglesText, timelineText, trailStruggles, trailTimeline, trailEvents, parseTrail, nearestShot, STRUGGLE, passiveText, passiveItems, blockedText, readTaintLog, tourText, photoRows, findTour, shotName, runText, planRows, parseLua, parseLuaFile, resolveWTF, findFiles, load, buildRides, textReport, htmlReport, main };
 
 if (require.main === module) {
   try {
@@ -1913,6 +2028,8 @@ if (require.main === module) {
     for (const l of factsText(r.data)) console.log(l);
     console.log('');
     for (const l of taxiText(r.data)) console.log(l);
+    console.log('');
+    for (const l of stowText(r.data)) console.log(l);
     console.log('');
     for (const l of slideText(r.data)) console.log(l);
     console.log('');
