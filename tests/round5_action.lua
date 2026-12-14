@@ -111,7 +111,7 @@ test("r5 action: the new messages pass the spam check and fit a macro, with long
 		local text = DR.Text(kind, c, t)
 		ok(#text <= DR.TEXT_MAX, kind .. " (payee) is " .. #text .. " bytes")
 	end
-	eq(DR.Text("callsum", { name = "Dan Miller", summoner = "bea jones" }), "Bea Jones: please summon Dan")
+	eq(DR.Text("callsum", { name = "Dan Miller", summoner = "bea jones" }), "Bea: please summon Dan")
 	eq(DR.Text("raidclick", { name = "Dan Miller" }), "Summoning Dan - click the portal please")
 	eq(DR.Text("raidsum", { name = "Dan Miller", caster = "bea jones" }), "Summon coming from Bea - accept it when it pops")
 	-- a message the driver writes may use the new placeholders
@@ -141,7 +141,7 @@ test("r5 action: {payto} - riders are told to trade the summoner who casts them;
 	-- the runner marked it paid for Bea (no Wuber there): the thanks names Bea
 	beas.cashier = "ana smith"
 	DR.SummonerHasApp = function(k) return k ~= "bea jones" end
-	ok(DR.Text("thanks", beas):find("Bea Jones got your 50s", 1, true), DR.Text("thanks", beas))
+	ok(DR.Text("thanks", beas):find("Bea got your 50s", 1, true), DR.Text("thanks", beas))
 	eq(DR.PayeeBlind(beas), true, "nobody can watch Bea's trades")
 	eq(DR.KeyHasApp("ana smith"), true)
 	clean(w)

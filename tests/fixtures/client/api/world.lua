@@ -1013,7 +1013,7 @@ return {
 		evidence = "docs",
 		source = "tests/surface/apisurface.lua S.ns.C_FriendList (the client lists it)",
 		build = nil,
-		game = "crew_friends: send a crew offer to a character the friends list shows offline; nothing is whispered",
+		offline = "tests/crew/crew_offers_offline_test.lua stubs the friends list: an offline friend is not whispered",
 	},
 	{
 		name = "C_FriendList.GetNumFriends",
@@ -1023,6 +1023,6 @@ return {
 		evidence = "docs",
 		source = "tests/surface/apisurface.lua S.ns.C_FriendList (the client lists it)",
 		build = nil,
-		game = "crew_friends: send a crew offer to a character the friends list shows offline; nothing is whispered",
+		offline = "tests/crew/crew_offers_offline_test.lua stubs the friends list: an offline friend is not whispered",
 	},
 }
