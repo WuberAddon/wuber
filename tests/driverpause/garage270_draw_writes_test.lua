@@ -148,7 +148,7 @@ test("garage270 console draw: a second, different text is written into the card'
 	ok(title == v.slot.title, "the same font string")
 	eq(title:GetText(), "Open · waiting for riders", "the second title, read back from the card")
 
-	v.clock:GetScript("OnClick")(v.clock, "LeftButton")
+	a:clickOn(v.clock)
 	D.RefreshNow()
 	ok(clock:GetText() ~= "--", "the second shift clock words: " .. tostring(clock:GetText()))
 
