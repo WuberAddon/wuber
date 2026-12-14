@@ -70,6 +70,8 @@ def overflow_reason(mirror_text, heavy_ref_blob, local_heavy_blob, active_runs, 
 def home_load(repo, own_run):
     queued = common.api("repos/%s/actions/runs?status=queued&per_page=100" % repo) or {}
     queued_runs = [r for r in queued.get("workflow_runs", []) if str(r.get("id")) != str(own_run)]
+    if queued_runs:
+        return len(queued_runs), 0  # busy already: spare the API calls (this run's token allows 1000 an hour)
     running = common.api("repos/%s/actions/runs?status=in_progress&per_page=100" % repo) or {}
     jobs = 0
     for r in running.get("workflow_runs", []):
