@@ -334,19 +334,12 @@ function DR.PortalAsk(text)
 		end
 	end
 	if not hasPortal then return nil, "no portal word" end
-	-- (#862) a Mage selling portals, not a rider: "for tips", or "Ports to X" with no asking word at all
-	if not buyer then
-		local forTips = hasPhrase(norm, "for tips") or hasPhrase(norm, "tips welcome") or hasPhrase(norm, "tips appreciated")
-		local me = hasPhrase(norm, "me")
-		if forTips and not me and not hasPhrase(norm, "can") and not hasPhrase(norm, "anyone") then
-			return nil, "seller word"
-		end
-		local plural, asking = false, me or text:find("?", 1, true) ~= nil
-		for _, w in ipairs(words) do
-			if w == "ports" or w == "portals" then plural = true end
-			if PORTAL_WANT[w] then asking = true end
-		end
-		if plural and not asking then return nil, "seller word" end
+	-- (#862) a Mage selling portals says so: "tips" or "portals up" in a line that asks for nothing ("WTS", "selling",
+	-- "port service" and a price are refused elsewhere here). A place, or "ports to X from Y", is never a seller sign.
+	if not want and (hasPhrase(norm, "tips") or hasPhrase(norm, "portals up") or hasPhrase(norm, "ports up")) then
+		local me = hasPhrase(norm, "me") or hasPhrase(norm, "can i") or hasPhrase(norm, "can you") or hasPhrase(norm, "can u")
+			or hasPhrase(norm, "could i") or hasPhrase(norm, "could you")
+		if not me then return nil, "seller word" end
 	end
 	if hasPhrase(norm, "port me") or hasPhrase(norm, "tp me") or startsPortal then want = true end
 	if not want then return nil, "no asking shape" end

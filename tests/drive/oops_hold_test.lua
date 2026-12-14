@@ -103,45 +103,92 @@ test("862: a Mage's advert from the report is no ride request", function()
 	eq(DR.customers[key(MAGE)], nil, "not listed")
 end)
 
+-- "%1$s" is the city the driver serves, "%2$s" another one
 local ADVERTS = {
 	"-- Ports to %s from %s -- For Tips!",
-	"Portals to %s",
-	"Ports to %s from %s",
+	"Ports to %s from %s for tips",
 	"portal to %s for tips",
 	"WTS port to %s",
+	"WTS portals %s %s TB",
+	"selling ports to %s, tips welcome",
 	"Portals for tips! %s",
+	"Portals up %s, tips appreciated",
+	"port service to %s",
 }
+-- buyers, and lines with no seller word: read as in 2.6.5
 local ASKS = {
 	"portal to %s",
+	"Portals to %s",
+	"Ports to %s from %s",
 	"WTB port to %s",
+	"wtb portal %s",
+	"LF port %s",
+	"need a port to %s pls",
 	"port to %s pls",
 	"LF portals to %s",
+	"anyone port %s?",
 	"can i get a port to %s for tips?",
+	"can you port me to %s, tips",
 	"anyone doing portals to %s?",
 }
+-- "port from X to Y" was never read by the portal path in 2.6.5 (the careful gate reads it): no seller word either
+local FROM_TO = {
+	"port from %2$s to %1$s",
+	"anyone port from %2$s to %1$s?",
+}
 local CITIES = {
-	Horde = { { "Orgrimmar", "UC" }, { "Undercity", "Org" }, { "Thunder Bluff", "Org" } },
+	Horde = { { "Orgrimmar", "UC" }, { "Undercity", "Org" }, { "Thunder Bluff", "Org", "TB" } },
 	Alliance = { { "Stormwind", "IF" }, { "Ironforge", "SW" }, { "Darnassus", "SW" } },
 }
 
+local function fill(f, city, other)
+	return (f:gsub("%%(%d)%$s", function(n) return n == "1" and city or other end):format(city, other))
+end
+
 for faction, cities in pairs(CITIES) do
-	test("862: " .. faction .. " cities: advert lines are no request, asking lines still are", function()
+	test("862: " .. faction .. " cities: only a seller word drops a line, buyers are still read", function()
 		local w = H.NewWorld({})
 		local a = w:addClient(ANA, { spot = cities[1][1], class = "WARLOCK", faction = faction, shards = 10 })
 		w:advance(15)
 		local DR = a.W.Drive
 		for _, c in ipairs(cities) do
 			DR.SetDest(c[1])
+			local said = c[3] or c[1] -- "LF port Thunder Bluff" (two words after "port") was not read in 2.6.5 either
 			ok(DR.SetOpen(true), "open " .. c[1])
 			w:advance(3)
 			for _, f in ipairs(ADVERTS) do
-				local line = f:format(c[1], c[2])
+				local line = fill(f, said, c[2])
 				eq(DR.PortalAsk(line), nil, line)
 			end
 			for _, f in ipairs(ASKS) do
-				local line = f:format(c[1])
+				local line = fill(f, said, c[2])
 				eq(DR.PortalAsk(line), c[1], line)
+			end
+			for _, f in ipairs(FROM_TO) do
+				local line = fill(f, said, c[2])
+				local place, why = DR.PortalAsk(line)
+				eq(place, nil, line)
+				eq(why, "no portal word", line)
 			end
 		end
 	end)
 end
+
+test("862: seller lines invite, whisper and list nobody", function()
+	local w, a, DR = setup()
+	for _, line in ipairs({ LINE, "WTS portals Org UC TB", "selling ports, tips welcome",
+		"Ports to UC from ORG for tips", "port from uc to org for tips" }) do
+		say(w, a, line)
+		eq(invitesTo(w), 0, "not invited: " .. line)
+		eq(#w:whispersTo(MAGE), 0, "not whispered: " .. line)
+		eq(DR.customers[key(MAGE)], nil, "not listed: " .. line)
+	end
+end)
+
+test("862: a buyer's portal line is still invited", function()
+	for _, line in ipairs({ "WTB port to UC", "LF port uc", "need a port to UC pls", "Ports to UC from ORG" }) do
+		local w, a = setup()
+		say(w, a, line)
+		eq(invitesTo(w), 1, "invited: " .. line)
+	end
+end)
