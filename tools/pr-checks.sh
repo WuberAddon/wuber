@@ -492,6 +492,8 @@ if [ "$langs" = run ]; then
 fi
 # 4. the scrub check on the committed tree
 run_scrub_local
+# warning only: test stubs of Wuber's own functions (tools/stub-report.lua). It never changes the verdict.
+[ -f tools/stub-report.lua ] && { "$LUA" tools/stub-report.lua --base "$base" || true; }
 verdict=PASS; [ "$fail" = 1 ] && verdict=FAIL
 if [ "$fail" = 0 ] && [ "$smode" = small ]; then
   echo "pr-checks: PASS (small change: scrub only)"

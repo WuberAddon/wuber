@@ -1,7 +1,7 @@
 -- Module: Net.Requests
 -- Purpose: Driver side of a ride: incoming R, accept/decline, stages, queue places, cancels and
 --   ratings (W.AcceptRequest, W.SendStage, W.SendQueue...).
--- API: W.RestoreFinished, W.RestoreIncoming, W.AcceptRequest, W.DeclineRequest, W.SendStage,
+-- API: W.RestoreFinished, W.RestoreIncoming, W.AcceptRequest, W.DeclineRequest, W.SendStage, W.SendGift,
 --   W.SendQueue
 -- Internals: heardCancel, heardRating, heardRequest, tickIncoming, lastR, verByRide (2.3.0:
 --   rideId -> { key, ver } from R field 6, or W.RestoreIncoming's ver after a /reload), acceptArgs,
@@ -352,6 +352,16 @@ function W.SendStage(id, stage, buyer, payee, crew)
 		remember(id, W.Key(to)) -- the ride is no longer listed: its rating may still come
 	end
 	return sent
+end
+
+-- (2.7.0) Tells the rider this ride is a gift: S with the stage "gift". A rider's Wuber before 2.7.0 knows no such
+-- stage and drops it. Returns whether it was sent.
+function W.SendGift(id, buyer)
+	id = rideId(id)
+	if not id then return false end
+	local to = target(findIncoming(id, W.Key(buyer)), buyer)
+	if not to then return false end
+	return W.SendTo(to, "S", id, "gift")
 end
 
 -- Tells the rider their place in the queue: whispers P (rideId, position 1 = next, eta

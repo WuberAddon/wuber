@@ -4,14 +4,16 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, TESTCHAR = T.ANITA, T.TESTCHAR
 
--- a landed rider who owes 1g and hands over 50s; before(DR) sets the driver up first
-local function paidHalf(before)
+-- a landed rider who owes 1g and has paid nothing yet; before(DR) sets the driver up first,
+-- step.ask runs when the rider has whispered for the summon, step.cast before they are moved to the driver
+local function landed(before, step)
+	step = step or {}
 	local w = T.newWorld()
 	local d = T.driver(w, ANITA, { spot = "Orgrimmar" })
 	local r = T.rider(w, TESTCHAR, { spot = "Ratchet", money = 500000 })
 	T.settle(w)
 	local DR = d.W.Drive
-	DR.char().price = 10000
+	DR.SetPrice(10000)
 	if before then before(DR) end
 	T.goOnline(d)
 	w:advance(1)
@@ -23,21 +25,48 @@ local function paidHalf(before)
 		r.env.AcceptGroup()
 		w:advance(1)
 	end
+	if step.ask then
+		w:botWhisper(TESTCHAR, d, step.ask)
+		w:advance(1)
+	end
+	if step.cast then
+		DR.Do("CAST", TESTCHAR)
+		w:advance(1)
+	end
 	w:move(TESTCHAR, "Orgrimmar")
 	DR.Do("ARRIVED", TESTCHAR)
-	w:advance(1)
+	w:advance(3)
 	local k = d.W.Key(TESTCHAR)
 	local c = DR.customers[k]
 	ok(c, "the rider is on the list")
-	c.price = 10000
-	ok(w:openTrade(r, d), "trade opened")
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	eq(c.price, 10000, "the driver's price")
+	return w, d, r, c, k
+end
+
+-- the rider hands the driver this much silver in a real trade
+local function pay(w, d, r, silver)
+	-- after a summon the trade window can be open already
+	ok(r.player.trade or w:openTrade(r, d), "trade opened")
+	w:typeTradeMoney(r.player, 0, silver, 0)
 	w:tradeAccept(r.player)
 	w:advance(0.3)
 	w:tradeAccept(d.player)
 	w:advance(2)
+end
+
+-- a landed rider who owes 1g and hands over 50s
+local function paidHalf(before)
+	local w, d, r, c, k = landed(before)
+	pay(w, d, r, 50)
 	eq(c.paid, 5000, "half of the price came in")
 	return w, d, r, c, k
+end
+
+local function pending(d, kind)
+	for _, p in ipairs(d.W.Drive.Pending()) do
+		if p.kind == kind then return true end
+	end
+	return false
 end
 
 -- everything that would ask the driver to tell the rider they paid short
@@ -140,5 +169,103 @@ test("underpaid: reminders switched off after the short trade take the prompt aw
 	eq(asked(d), "", "no prompt")
 	d:slash("/wuber drive remind on")
 	ok(toldShort(d), "on again: asked as before")
+	T.clean(w)
+end)
+
+test("underpaid: switched on, a landed rider who has paid nothing is not counted as paid", function()
+	local w, d, _, c = landed(function(DR) DR.SetOpt("acceptUnder", true) end, { cast = true })
+	local DR = d.W.Drive
+	local rides = DR.session.rides
+	w:advance(10)
+	eq(c.state, "arrived", "nothing paid: the ride stays open")
+	eq(DR.Due(c), 10000, "the full price is still due")
+	eq(DR.session.rides, rides, "no ride counted")
+	T.clean(w)
+end)
+
+test("underpaid: a tip traded after the ride is paid does not count the ride twice", function()
+	local w, d, r, c = landed()
+	local DR = d.W.Drive
+	local rides = DR.session.rides
+	pay(w, d, r, 100)
+	eq(c.state, "paid", "control: paid in full")
+	eq(DR.session.rides, rides + 1, "control: counted")
+	pay(w, d, r, 50)
+	eq(c.paid, 15000, "control: the tip came in")
+	eq(DR.session.rides, rides + 1, "one ride, counted once")
+	T.clean(w)
+end)
+
+test("underpaid: reminders off, a rider who asked the price first is not whispered for the rest", function()
+	local function askedPriceThenPaidHalf(before)
+		local w, d, r, c = landed(before, { cast = true })
+		w:botWhisper(TESTCHAR, d, "how much?")
+		w:advance(1)
+		ok(c.wantsPrice and not c.priceTold, "control: the price question is open")
+		pay(w, d, r, 50)
+		ok(c.short and c.wantsPrice and not c.priceTold, "control: short, the question still open")
+		return w, d
+	end
+	local w, d = askedPriceThenPaidHalf()
+	ok(pending(d, "short"), "control: with reminders on the whisper for the rest is owed: " .. asked(d))
+	T.clean(w)
+	w, d = askedPriceThenPaidHalf(function(DR) DR.SetOpt("remindPay", false) end)
+	ok(not pending(d, "short"), "reminders off: " .. asked(d))
+	T.clean(w)
+end)
+
+test("underpaid: reminders off, no pay reminder after a try that had already started", function()
+	local function waited(before)
+		local w, d, _, c = landed(before, { cast = true })
+		ok((c.tries or 0) > 0, "control: a summon was tried")
+		eq(c.state, "arrived", "control: landed")
+		w:advance(30)
+		return w, d
+	end
+	local w, d = waited()
+	ok(pending(d, "pay"), "control: with reminders on the reminder is owed: " .. asked(d))
+	T.clean(w)
+	w, d = waited(function(DR) DR.SetOpt("remindPay", false) end)
+	ok(not pending(d, "pay"), "reminders off: " .. asked(d))
+	T.clean(w)
+end)
+
+test("underpaid: a Wuber rider who paid before arriving is left alone and is still summoned", function()
+	local w = T.newWorld()
+	local d = T.driver(w, ANITA, { spot = "Orgrimmar" })
+	local r = T.rider(w, TESTCHAR, { spot = "Ratchet", money = 500000 })
+	T.settle(w)
+	local DR = d.W.Drive
+	DR.SetPrice(10000)
+	DR.SetOpt("acceptUnder", true)
+	T.goOnline(d)
+	local ride = r.W.RequestRide(d.W.myKey)
+	ok(ride, "ride requested")
+	w:advance(1)
+	ok(d.W.AcceptRequest(ride.id, 5), "driver accepted")
+	w:advance(1)
+	w:invite(d, TESTCHAR)
+	w:advance(0.5)
+	if not r.W.InGroup() then
+		r.env.AcceptGroup()
+		w:advance(1)
+	end
+	local rides = DR.session.rides
+	local c = DR.customers[d.W.Key(TESTCHAR)]
+	ok(c and c.state == "joined", "control: in the group, not yet summoned")
+	DR.Do("PAID", TESTCHAR, 5000) -- the trade's own fact: the two are too far apart to trade here
+	w:advance(2)
+	eq(c.paid, 5000, "control: paid before arriving")
+	eq(c.prepaid, true, "kept for the arrival")
+	w:advance(10)
+	eq(c.state, "joined", "still waiting for the summon")
+	eq(DR.session.rides, rides, "not counted before the summon")
+	DR.Do("CAST", TESTCHAR)
+	w:advance(1)
+	eq(c.state, "summoning", "still summoned")
+	w:move(TESTCHAR, "Orgrimmar")
+	w:advance(3)
+	eq(c.state, "paid", "arrived: paid")
+	eq(DR.session.rides, rides + 1, "counted once, on arrival")
 	T.clean(w)
 end)

@@ -469,6 +469,10 @@ local function afterChange()
 		local c = customerOf(key)
 		if not c then
 			rideGone(key, r)
+		elseif c.gifted and r.giftSent ~= c.state then
+			-- (2.7.0) the rider is told, and told again at each later step (a lost whisper must not leave them paying)
+			r.giftSent = c.state
+			W.SendGift(r.id, r.buyer)
 		elseif r.price and c.price ~= r.price and c.coupon ~= "available" and c.coupon ~= "redeemed"
 			and (c.state == "joined" or c.state == "queued" or c.state == "invited") then
 			c.price = r.price
@@ -539,7 +543,7 @@ end
 -- the game knows of, the last one brought nothing: ready to summon again (and they are told so).
 function resummon(c, key, id, buyer, ride, was, kept)
 	local live = (DR.cast and W.Key(DR.cast.name or "") == key) or call("SummonPending", c) == true
-	local free = c.coupon == "available" or c.coupon == "redeemed"
+	local free = c.coupon == "available" or c.coupon == "redeemed" or c.gifted
 	local price = tonumber(was and was.price) or tonumber(c.wuberPrice) or kept
 	local r = { id = id, buyer = buyer, stage = live and 0 or STAGE_RANK.summoning, price = price, at = now(), label = ride.label }
 	NET.rides[key] = r

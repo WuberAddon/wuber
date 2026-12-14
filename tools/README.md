@@ -28,6 +28,7 @@ Check and helper tools for working on Wuber. Run them from the repository root o
 One-line index of the helper scripts here (the full list with their flags is in each file's header).
 
 - `check.lua`: the static checks (syntax, globals, locals/upvalues, forbidden calls from `forbidden.lua`, bytecode), about a second. Run after every change.
+- `stub-report.lua`: warning only, never fails: counts the tests that replace one of Wuber's own functions without a `-- stub:` comment. Printed by `pr-checks.sh` and in the pull request's check summary.
 - `surface/static-surface.lua`: the static API surface pass (`--help`): reads every Lua file of the TOCs with its own lexer (no luac here) and reports P (protected / ReloadUI shapes), B4 (a secret answer compared before issecretvalue), U (undocumented); needs no test to run the code, about 1 s for the whole addon. Judged by `tests/surface/static_surface_test.lua`.
 - `surface/gen-surface.py`: builds `tests/surface/apisurface.lua` (the API surface the opt-in guard judges by) from the client's interface source; regenerate on every client patch (`--help`, `surface/README.md`).
 - `quick-check.sh` / `quick-check.ps1`: checks only what the change touches. Its `surface` group runs those tests again with the API surface guard on (`--no-surface` skips it); it also runs the click ratchet (`--no-ratchet` skips it).
