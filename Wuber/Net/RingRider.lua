@@ -59,6 +59,8 @@ local K = {
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
 	TOLD_MAX = 60,                 -- told rows held at most
 	TOLD_PER_TELLER = 12,          -- ... of them on one teller's word alone (a table question's answer; a row a second teller also gave does not count)
+	CONFIRM_WAIT = 2,              -- 2.6.5 (14 Dec): a table that left rows waiting for a second teller brings the next turn this close ...
+	CONFIRM_MAX = 2,               -- ... at most this many times in K.POLL s
 	OLD_GAP = 60,                  -- an older-version driver is asked by the rounds at most this often (30 until 2.6.5's turns)
 	ASKED_KEEP = 260,              -- an M is taken this long after the question it answers (a c: while the subscription runs; above RENEW)
 	SEND_WAIT = 30,                -- a question that the outbox has not sent after this long counts as failed
@@ -914,7 +916,8 @@ local function ask(e, what, place, codes, rec, turn)
 	local fb, NETK = B.fb, B.NETK
 	local t = now()
 	if W.RideActive and W.RideActive() then return false end
-	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
+	-- (a confirm turn, Net.RingTurn: K.CONFIRM_MAX questions above the shared cap; one table there confirms up to 24 waiting rows)
+	if D.capLeft(fb.qSent, t, NETK.Q_CAP + (turn and turn.reserve or 0), 70) <= 0 then return false end
 	-- (2.6.5: field 7, my version, asks for the packed list; never for a driver whose own D showed an older version)
 	-- (2.6.5: field 8 after it on a list question, my token and the last code list of hers I read, asks for the code list)
 	local codec = listCodec()
