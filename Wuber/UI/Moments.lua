@@ -41,6 +41,11 @@ local UI = W.UI
 -- Ride toasts and the minimap flash
 ---------------------------------------------------------------------------
 
+-- (2.7.0) a gifted ride (Net.Rides): the paid flash (FX.Moments) and one line saying who gave it
+local function giver(r) return W.Short(r.driver or "") end
+W.Listen("GIFTED", function(r) UI.Toast(W.Lf("%s gifted you this ride!", giver(r)), "paid") end)
+W.Listen("GIFT_NOPAY", function(r) UI.Toast(W.Lf("No need to pay: %s gifted this ride", giver(r)), "warn") end)
+
 local function onRide()
 	local rv = rideView()
 	if not rv then return end

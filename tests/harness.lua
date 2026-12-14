@@ -7289,6 +7289,7 @@ function World:addClient(name, opts)
 		w:tradeAccept(p)
 	end
 	env.CancelTrade = function() w:tradeCancel(p) end
+	env.CloseTrade = function() w:tradeCancel(p) end
 	local tradeButton = child("Button", "TradeFrameTradeButton")
 	tradeButton:SetScript("OnClick", function() env.AcceptTrade() end)
 	env.TradeFrame = child("Frame", "TradeFrame")
