@@ -106,6 +106,8 @@ function D.Describe(c, t)
 		return W.L["has the summon window"], secs(t - (N(c.endAt) or N(c.at) or t)), "glow"
 	elseif s == "arrived" then
 		if c.walked then return W.L["is here (no ride)"], "", "muted" end
+		-- (#792) a ride given as a gift: nothing to collect, so no price words
+		if c.gifted then return W.L["landed"], W.L["Gifted"], "glow" end
 		-- they pay the summoner who cast them; one without Wuber can't see the trade
 		local payee = D.PayeeName(c)
 		if c.payeeBlind and payee then return W.Lf("paid? ask %s", payee), W.Lf("owes %s", money(due(c))), "gold" end
@@ -155,7 +157,7 @@ function D.RowTip(c)
 	if pass then lines[#lines + 1] = W.Lf("Passphrase: %s (the rider sees the same words).", pass) end
 	if D.CustomerTip then D.CustomerTip(c, lines) end -- round 9: the note and the Gifted stamp
 	if S(c.station) and #D.Stations() >= 2 then lines[#lines + 1] = W.Lf("Summoned at %s.", W.PlaceLabel(S(c.station))) end
-	local payee = D.PayeeName(c)
+	local payee = not c.gifted and D.PayeeName(c) or nil
 	if payee and c.payeeBlind then
 		lines[#lines + 1] = W.Lf("%s has no Wuber, so nobody sees the trade: ask %s if they paid, then Mark as paid.", payee, payee)
 	elseif payee then

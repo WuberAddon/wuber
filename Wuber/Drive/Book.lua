@@ -593,7 +593,10 @@ function DR.SetGifted(name)
 	local rec = ensure(b, name)
 	rec.gift = stamp()
 	local c = DR.customers and DR.customers[k]
-	if c and c.state ~= "done" then c.gifted = true end
+	if c and c.state ~= "done" then
+		c.gifted = true
+		if W.InGroup() then call("SendState", c) end -- the crew windows bill this ride too
+	end
 	touch(b, rec)
 	pushAll(rec)
 	call("Changed")

@@ -258,13 +258,38 @@ test("#792 gifted summon before arrival skips trade, reminder, and nonpayment; f
 	DR.PumpTrade()
 	eq(tradesOpened, 0, "gifted summon does not auto-open trade on arrival")
 
-	-- Nonpayment: leaving after arrival must NOT add to DR.owing or call DR.NonPayer
+	-- The row and its tooltip say they were gifted, never that they owe or pay
+	local what, right = d.W.Driver.Describe(c)
+	eq(right, "Gifted", "row right-hand text")
+	eq(what, "landed", "row words")
+	c.payeeBlind = true
+	what, right = d.W.Driver.Describe(c)
+	eq(what .. "|" .. right, "landed|Gifted", "no 'paid? ask' for a gift either")
+	local tip = d.W.Driver.RowTip(c)
+	ok(not tip:find("Pays ", 1, true) and not tip:find("they paid", 1, true), "tooltip asks for no gold: " .. tip)
+	c.payeeBlind = nil
+
+	-- A gifted rider who has landed is finished: the driver is not held busy
+	eq(DR.Busy(), false, "gifted arrived rider does not keep the driver busy")
+	c.gifted = nil
+	eq(DR.Busy(), true, "control: an unpaid arrived rider does")
+	c.gifted = true
+
+	-- No pay or "short" whisper is owed
+	c.short, c.shortTold = true, nil
+	c.wantsPrice, c.priceTold, c.reminded = true, nil, nil
+	for _, e in ipairs(DR.Pending()) do
+		ok(e.c ~= c or (e.kind ~= "pay" and e.kind ~= "short"), "no " .. tostring(e.kind) .. " whisper for a gift")
+	end
+	c.short, c.wantsPrice = nil, nil
+
+	-- Nonpayment: the gifted rider really leaves the party; nothing is owed and nobody is reported
 	local nonPayerCalls = 0
 	local origNonPayer = DR.NonPayer
 	DR.NonPayer = function() nonPayerCalls = nonPayerCalls + 1 end
-	d.env.LeaveParty = d.env.LeaveParty or function() end
-	DR.units[RIDER_KEY] = nil
-	DR.OwingTick(d.W.Now() + 60)
+	w:leave(TESTCHAR)
+	w:advance(5)
+	eq(DR.customers[RIDER_KEY], nil, "control: the rider left and left(c) took them off the list")
 	eq(DR.owing[RIDER_KEY], nil, "gifted rider is not added to DR.owing")
 	eq(nonPayerCalls, 0, "gifted rider never triggers DR.NonPayer")
 	DR.NonPayer = origNonPayer

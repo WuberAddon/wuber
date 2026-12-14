@@ -773,11 +773,12 @@ W.On("CHAT_MSG_YELL", function(text, sender, _, _, _, _, _, _, _, _, _, guid) he
 
 local inviteLog = {}
 
--- A ride in progress: invited, in the group, being summoned, or landed and not yet paid.
+-- A ride in progress: invited, in the group, being summoned, or landed and not yet paid (a gifted rider who has
+-- landed is finished: nothing to pay).
 function DR.Busy()
 	for _, c in pairs(DR.customers) do
 		local s = c.state
-		if s == "invited" or s == "joined" or s == "summoning" or s == "waiting" or (s == "arrived" and not c.walked) then
+		if s == "invited" or s == "joined" or s == "summoning" or s == "waiting" or (s == "arrived" and not c.walked and not c.gifted) then
 			return true
 		end
 	end
@@ -1196,6 +1197,8 @@ function DR.SyncRoster()
 						DR.Alert(W.Lf("%s joined, but asked for %s.", W.Short(c.name), c.askedFor), "info")
 					end
 					DR.SetState(c, "joined")
+					-- (#792) stamped Gifted before they joined: the crew windows can hear it now
+					if c.gifted and DR.SendState then DR.SendState(c) end
 				end
 			elseif DR.moved[m.key] and DR.moved[m.key].invited and now - (DR.moved[m.key].at or now) < DR.MOVED_TTL then
 				-- the invite for a place we left, accepted late: not a rider (owed the sorry whisper)
@@ -1493,6 +1496,7 @@ local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride)
 	if flags:find("g", 1, true) then c.greeted = true end
 	if flags:find("t", 1, true) then c.thanked = true end
 	if flags:find("r", 1, true) then c.reminded = true end
+	if flags:find("G", 1, true) then c.gifted = true end -- (#792) a crew window stamped this ride as a gift
 	-- 2.3.0: flag n = a 2.3.0 app rider (the window that took the request knows from R field 6)
 	if flags:find("n", 1, true) and not c.wuberVer then c.wuberVer = "2.3.0" end
 	if flags:find("s", 1, true) then
