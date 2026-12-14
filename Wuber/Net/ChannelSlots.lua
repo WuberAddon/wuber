@@ -125,6 +125,8 @@ local K = {
 	COLD_ECHO = 5,      -- s her cold Q has to come back in, on a name where nothing at all was heard ...
 	STEP_SKIP = 600,    -- ... else (and after a join that did not take), with no voice, she sets that name aside this long
 	STEP_MAX = 3,       -- names set aside so in STEP_SKIP s at most (never a walk through every name)
+	COLD_NOD = 3,       -- s after her last cold try came back with nobody listed: the name is set aside too (coldNod) ...
+	NOD_SKIP = 120,     -- ... for this long only (drivers who were all busy then are heard there again soon)
 	-- (Fable's sweep, M11) a rider's saved name (the last name she heard a driver on) ages: older than this it names no
 	-- place; and when it gives her no driver's D for SAVED_QUIET s since she was in it (no voice), it is set aside
 	SAVED_LIFE = 86400,
@@ -505,7 +507,11 @@ Mod.savedQuiet = savedQuiet -- (tests)
 function stepAside(l, why)
 	if not l or Mod.tester() then return false end
 	-- (only the place nothing named; and her saved name once it stayed quiet: savedQuiet)
-	if S.placeFrom ~= "fallback" and not (why == "quiet" and S.placeFrom == "saved") then return false end
+	-- (and, on her cold Q's answer, nod: a saved or Helper's name too, which gave her nobody to list)
+	local from = S.placeFrom
+	if from ~= "fallback" and not (from == "saved" and (why == "quiet" or why == "nod")) and not (from == "helper" and why == "nod") then
+		return false
+	end
 	local _, total = Mod.named()
 	if total > 0 then return false end
 	local t, n = now(), 0
@@ -513,7 +519,7 @@ function stepAside(l, why)
 		if t >= u then S.skip[k] = nil else n = n + 1 end
 	end
 	if S.skip[l] or n >= K.STEP_MAX then return false end
-	S.skip[l] = t + K.STEP_SKIP
+	S.skip[l] = t + (why == "nod" and K.NOD_SKIP or K.STEP_SKIP)
 	S.stats.steps = S.stats.steps + 1
 	say("step", l .. " " .. tostring(why))
 	return true
@@ -1200,29 +1206,46 @@ local function listsAnyone(key)
 	return d ~= nil and next(d) ~= nil
 end
 
+-- A name her cold ask found empty is set aside (stepAside); her next name is joined at once, not after the 10 s join wait.
+local function coldStep(l, why)
+	if not stepAside(l, why) then return false end
+	W.After(1, function()
+		if BaseMod.resetJoinTry then BaseMod.resetJoinTry() end
+		W.CheckChannel(true)
+	end)
+	return true
+end
+
 -- Her cold Q's echo did not come back and nothing at all was heard on that name: with no voice, the name is set aside.
--- (14 Dec, drivers kicked off places 1 and 2) Her Q did come back on her last try, but no driver's D was heard on that
--- name since she was in it (her first try was K.COLD_GAP + K.COLD_ECHO s ago, longer than any answer's wait): nobody
--- drives there, so it is set aside the same way and she walks on to the next name, where the drivers went.
 local function coldEcho(c)
 	if S.cold ~= c or not c.name or listsAnyone() then return end
-	if (S.takenAt or -1e9) < c.sentAt then return end
-	local since = S.inSince[c.name] or c.sentAt
-	local why = "silent"
-	if (S.echoAt or -1e9) >= c.sentAt then
-		if c.tries < K.COLD_TRIES or (S.otherDAt[c.name] or -1e9) >= since then return end
-		why = "nod"
-	else
-		local heard = S.msgAt[c.name]
-		if heard and heard >= since then return end
-	end
-	if stepAside(c.name, why) then
-		W.After(1, function()
-			if BaseMod.resetJoinTry then BaseMod.resetJoinTry() end -- (her next name at once, not after the 10 s join wait)
-			W.CheckChannel(true)
-		end)
-	end
+	if (S.echoAt or -1e9) >= c.sentAt or (S.takenAt or -1e9) < c.sentAt then return end
+	local heard = S.msgAt[c.name]
+	if heard and heard >= (S.inSince[c.name] or c.sentAt) then return end
+	coldStep(c.name, "silent")
 end
+
+-- (14 Dec, drivers kicked off places 1 and 2: they lock-skip both and settle further on, while a new rider with no voice
+-- sat on place 1 for good, as her own Q comes back there) Her last try came back, K.COLD_NOD s ago, and she still lists
+-- nobody: no driver answered either try (K.COLD_GAP + K.COLD_NOD s since the first, longer than any answer's wait), so
+-- nobody she can ride with is there. The name is set aside as a silent one, and she walks on to the next name.
+-- A try still in the send queue, or taken but not yet back, is waited for (K.COLD_NOD s at a time, a few times at most).
+local function coldNod(c, n)
+	if S.cold ~= c or not c.name or listsAnyone() then return end
+	local back, t = S.echoAt or -1e9, now()
+	n = (n or 0) + 1
+	if back < c.sentAt then
+		local taken = S.takenAt or -1e9
+		if n <= 4 and (taken < c.sentAt or t - taken < K.COLD_ECHO) then W.After(K.COLD_NOD, function() coldNod(c, n) end) end
+		return
+	end
+	if t - back < K.COLD_NOD then
+		if n <= 4 then W.After(K.COLD_NOD - (t - back), function() coldNod(c, n) end) end
+		return
+	end
+	coldStep(c.name, "nod")
+end
+Mod.coldNod = coldNod -- (tests)
 
 -- The rider's cold Q. Returns whether one went.
 function Mod.coldAsk()
@@ -1258,6 +1281,7 @@ function Mod.coldAsk()
 	say("cold_ask", c.tries .. " " .. tostring(c.name))
 	if c.tries == 1 then W.Safe("cold whispers", function() Mod.coldWhispers() end) end
 	W.After(K.COLD_ECHO, function() coldEcho(c) end)
+	if c.tries >= K.COLD_TRIES then W.After(K.COLD_NOD, function() coldNod(c) end) end
 	if c.tries < K.COLD_TRIES then
 		W.After(K.COLD_GAP, function()
 			if S.cold == c then W.Safe("cold ask", Mod.coldAsk) end
