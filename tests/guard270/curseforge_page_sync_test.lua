@@ -156,6 +156,8 @@ test("curseforge page sync: CurseForge-safe HTML and players-only text", functio
 	ok(not lower:find("<iframe", 1, true), "no <iframe> tag")
 	ok(not lower:find("javascript:", 1, true), "no javascript: URLs")
 	ok(not lower:find("%son%a+%s*="), "no inline on*= event handlers")
+	ok(not html:find("**", 1, true), "no raw Markdown ** markers leaked into HTML")
+	ok(not html:find("`", 1, true), "no raw Markdown backticks leaked into HTML")
 
 	local badTags = {}
 	for tag in lower:gmatch("</?([a-z][a-z0-9]*)") do
