@@ -270,7 +270,7 @@ local function result(s, entry)
 	line(card.count, W.Lf("%d of %d picked up", n, of))
 	line(card.clean, s.clean and WORDS.clean or nil)
 	line(card.best, s.best and W.Lf("Best time: %s", Stow.Duration(s.best)) or nil)
-	line(card.said, Stow.PickedLine(c.id, entry and entry.n)) -- (entry.n counts this one: first, second, first)
+	line(card.said, Stow.PickedLine(c.id, entry and tonumber(entry.n))) -- (entry.n counts this one: first, second, first)
 	-- the double booking: a second one at the same spot, once the first is picked up
 	local extra
 	if not s.demo then

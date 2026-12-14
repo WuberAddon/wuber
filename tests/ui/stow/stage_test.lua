@@ -95,6 +95,18 @@ test("stow stage: Repeat the address, clicked on the runes: a fight pauses and k
 	T.clean(w)
 end)
 
+test("stow stage: a later pickup says a pickup line, the two taking turns", function()
+	local w, c, S = L.load()
+	local day = S.Day(S.Now())
+	S.PickUp({ id = "c9", creature = "s4", place = "Ratchet" }, day, { seconds = 9 })
+	local s = L.stage(w, c, S, "s4")
+	ok(listen(w, s), "it listens")
+	for i = 1, #s.game.sequence do L.click(c, s.runes[s.game.sequence[i]]) end
+	w:advance(2.6)
+	ok(L.sees(c, S.PickedLine("s4", 2)), "the second pickup says the second line")
+	T.clean(w)
+end)
+
 test("stow stage: three misses ease the game", function()
 	local w, c, S = L.load()
 	local s = L.stage(w, c, S, "s4")
