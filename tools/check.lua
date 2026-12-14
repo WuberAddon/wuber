@@ -19,7 +19,8 @@
 --              a function another file defines, directly or through a local function of its own
 --              it calls there, except W.Module, W.Mod, W.On, W.Listen, W.OnLogin and the allow-list
 --              ALLOW_LOAD (the ones that exist: REFACTOR-MAP fact 6's three, and Drive_Places')
---  5 size      a new module file (not in tools/check-legacy.txt): FAIL > 2,000 lines, WARN > 1,500 (the author 20 Nov: raised from 1,200);
+--  5 size      a new module file (not in tools/check-legacy.txt): WARN > 1,500 lines, and another WARN line > 2,000 (split it
+--              when there is a natural seam); never a FAIL (the maintainer 14 Dec 2026: no hard cap);
 --              not the language files Locales/<locale>.lua (one line per text, written by tools/i18n/i18n.lua)
 --  6 modules   a new module file has exactly one W.Module("<its path with dots>", { deps }); no
 --              two share a name; every dep is a module earlier in the TOC; every W.Mod("x") names
@@ -57,7 +58,7 @@
 
 local C = {}
 
-C.LIMITS = { localsWarn = 150, localsFail = 170, upvaluesWarn = 50, upvaluesFail = 60, sizeWarn = 1500, sizeFail = 2000 }
+C.LIMITS = { localsWarn = 150, localsFail = 170, upvaluesWarn = 50, upvaluesFail = 60, sizeWarn = 1500, sizeSplit = 2000 }
 
 -- generic load-time calls every module may make
 C.LOAD_OK = { ["W.Module"] = true, ["W.Mod"] = true, ["W.On"] = true, ["W.Listen"] = true, ["W.OnLogin"] = true, ["W.LWords"] = true }
@@ -1078,7 +1079,7 @@ function C.check(opts)
 			local n = select(2, P.src:gsub("\n", "\n")) + 1
 			-- (localisation) a language file is one line per text, written by tools/i18n/i18n.lua: no size cap
 			if P.file:find("^Locales/") then n = 0 end
-			if n > L.sizeFail then fail(P.file, 0, n .. " lines (a module's cap is " .. L.sizeFail .. ")")
+			if n > L.sizeSplit then warn(P.file, 0, n .. " lines (over 2,000 lines: split it when there is a natural seam)")
 			elseif n > L.sizeWarn then warn(P.file, 0, n .. " lines (over " .. L.sizeWarn .. ")") end
 			local found = {}
 			for name, rest in code(P.src):gmatch("W%.Module%(%s*\"([^\"]+)\"%s*([^%)]*)") do

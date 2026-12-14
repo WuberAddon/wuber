@@ -90,7 +90,7 @@ test("gf c2.1: both shapes of GetSearchResults list the driver", function()
 	for _, shape in ipairs({ "table", "retail" }) do
 		local w, d, r = world(true)
 		d:lfgPost(NOTE, 1001, "Ashenvale")
-		w.lfg.retailShape = shape == "retail"
+		w.lfg.listOnly = shape == "table" -- "retail" is what 1.60.1 answers
 		eq(search(r), true)
 		eq(r.W.GroupFinder.ListedZone(key(r, T.ANITA)), "Ashenvale", shape)
 		T.clean(w)

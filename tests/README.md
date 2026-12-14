@@ -87,7 +87,7 @@ compares global reads and writes with `tools/globals-baseline.txt` (a new read i
 local; `--write-globals` remakes the list, a reviewed change), fails a load-time call into
 another file unless allow-listed, and, for new module files (not in `tools/check-legacy.txt`),
 enforces one `W.Module("<path.with.dots>", { deps })`, deps earlier in the TOC, known `W.Mod`
-targets and the 1,200-line cap. Per-module tests live in `tests/<area>/<module>_test.lua`
+targets. A long module is a warning only (over 1,500 lines, and again over 2,000), never a failure. Per-module tests live in `tests/<area>/<module>_test.lua`
 (today `tests/core/registry_test.lua`).
 
 The exit code is 0 when every test passes. The whole suite is several thousand tests: a serial run takes many minutes, 16 shards (`tools/suite-par.sh`) about a minute and a half on a 16-core PC. While working run a filtered run or `tools/quick-check.sh`.
