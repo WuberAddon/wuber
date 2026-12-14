@@ -159,7 +159,7 @@ local function foundTexts(rv)
 		return W.L["You're in the group"], rv.summonFailed and W.L["Summon didn't go through, the driver is trying again"] or "",
 			W.L["Stay put"], W.L["Accept the portal when it pops up."]
 	elseif st == "summoning" then
-		return rv.finishing and W.L["The driver's summon is finishing..."] or W.L["Your summon is under way"], W.Lf("Your portal to %s is coming.", dest),
+		return W.L["Your summon is under way"], rv.finishing and W.L["The driver's summon is finishing..."] or W.Lf("Your portal to %s is coming.", dest),
 			W.L["Almost there"], W.L["When the summon window shows, accept it."]
 	elseif st == "arrived" then
 		return W.L["You've arrived"], W.Lf("Welcome to %s.", dest),

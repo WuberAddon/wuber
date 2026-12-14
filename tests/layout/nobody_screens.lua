@@ -120,9 +120,9 @@ function X.install(L, W)
 		shotStub(w, "ride", ride)
 		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
 		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
-		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("ride") end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("found") end
 		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
-		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens.ride
+		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens.found
 		if not (s and s.frame and s.frame:IsShown()) then return "ride screen not shown" end
 		return true
 	end

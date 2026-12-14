@@ -660,6 +660,7 @@ drawn	Summon
 drawn	Summon %s
 drawn	Summon %s. Fly %s.
 drawn	Summon 10 different paying riders.
+drawn	Summon didn't go through, the driver is trying again
 drawn	Summon is %s faster
 drawn	Summon is about %s faster
 drawn	Summon me
@@ -699,6 +700,7 @@ drawn	The %s costs nothing, %s slower
 drawn	The %s costs nothing, about %s slower
 drawn	The Group Finder is not available
 drawn	The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent.
+drawn	The driver's summon is finishing...
 drawn	The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon.
 drawn	The game didn't answer an addon message check.
 drawn	The portal is up

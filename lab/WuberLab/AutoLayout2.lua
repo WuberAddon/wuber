@@ -2291,6 +2291,30 @@ do
 			need = gate("decline reason screen (W.ride on the sorry screen)", function(W) return type(W.UI) == "table" end),
 			run = function(w) return showWhy(w, reason) end })
 	end
+
+	-- (2.7.0) a summon that is finishing with no box yet, and one that did not go through
+	local function showSummonNote(w, extra)
+		if shotStub(w, "Booking", { ON = false }) == false then return "no shot stub (L.PhotoKit)" end
+		local ride = { id = "shot-note", driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
+			dest = "Booty Bay", price = 0, at = 1, grouped = true }
+		for k, v in pairs(extra) do ride[k] = v end
+		shotStub(w, "ride", ride)
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("found") end
+		if w.UI then refreshUI(w) end
+		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens.found
+		if not (s and s.frame and s.frame:IsShown()) then return "ride screen not shown" end
+		return true
+	end
+	for _, v in ipairs({
+		{ "ride_finishing", "the driver's summon is finishing", { state = "summoning", finishing = true } },
+		{ "ride_summon_failed", "the summon did not go through", { state = "ingroup", summonFailed = true } },
+	}) do
+		screen({ id = v[1], side = "rider", title = "Ride screen: " .. v[2] .. " (2.7.0)",
+			need = gate("ride screen (W.ride)", function(W) return type(W.UI) == "table" end),
+			run = function(w) return showSummonNote(w, v[3]) end })
+	end
 end
 
 ---------------------------------------------------------------------------
