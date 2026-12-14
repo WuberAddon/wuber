@@ -2298,6 +2298,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/rest_265_test", -- 2.6.5: the booked silences, cold start, the outbox points, place codes
 	"net/all_for_one_265_test", -- 2.6.5: ask one driver in turn and hear all; the version in every question; one name upward
 	"net/gemini_rings_265_test", -- 2.6.5: Gemini's review, items 2, 3, 6, 10a and 12, each proven first
+	"net/chatgpt_rings_265_test", -- 2.6.5: ChatGPT's review, items 4, 6 and 9, each proven first
 	"net/fable_whisper_265_test", -- 2.6.5: the Fable sweep's whisper-floor findings M5, M8, M9, M10 and M12, each proven first
 	"net/rings_265_packed_test", "net/rings_265_codes_test", "net/reorder_265_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
