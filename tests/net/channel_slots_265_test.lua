@@ -488,7 +488,7 @@ test("channel slots 265: B13 v3 a rider with a stale saved name is on the driver
 	r.W.UI.Show("home")
 	local n2 = chan(r).Name(1)
 	ok(until_(w, 60, function() return r.W.CHANNEL == n2 and r.W.OnNetwork() end) ~= nil, "on the drivers' name")
-	for k = 3, 5 do
+	for k = 2, 4 do
 		-- (each move kills a name that was alive for the drivers: a strike; three in 24 h would pause them (B14), which is
 		-- not this test's matter: the strikes are a day old here)
 		for _, d in ipairs(drivers) do
@@ -686,10 +686,10 @@ test("channel slots 265: B12 v3 a driver's voice is gone the second her X is rea
 	ok(onName1(w, drivers) ~= nil, "the drivers on name 1")
 	knows(r, drivers)
 	r.W.UI.Show("home")
-	ok(until_(w, 600, function() return (slots(r).named())[2] == 2 end) ~= nil, "two voices name place 2 " .. riderState(r))
+	ok(until_(w, 600, function() return (slots(r).named())[1] == 2 end) ~= nil, "two voices name place 1 " .. riderState(r))
 	T.goOffline(drivers[1])
 	ok(until_(w, 30, function() return not hears(r, drivers[1]) end) ~= nil, "her X read: her row is gone")
-	eq((slots(r).named())[2], 1, "and with it her voice")
+	eq((slots(r).named())[1], 1, "and with it her voice")
 	T.clean(w)
 end)
 
@@ -1073,27 +1073,28 @@ test("channel slots 265: B2 v4 a driver with free slots in a doubt and a control
 	end
 end)
 
--- A rider in "WuberNet" who is in use, with the plan the test sets; leaves of that name are counted (and do nothing
+-- A rider in her first name, "the old name", who is in use, with the plan the test sets; leaves of that name are counted (and do nothing
 -- when stuck, as after a kick: it stays listed).
 local function oldNameRider(seed, stuck)
 	local w = slotWorld(seed)
 	local r = T.rider(w, TESTCHAR)
 	T.settle(w, 30)
+	local old = chan(r).Name(1)
 	local sent, real = {}, w.leaveChannel
 	function w.leaveChannel(self, client, cname)
-		if type(cname) == "string" and cname:lower() == "wubernet" then
+		if type(cname) == "string" and cname:lower() == old:lower() then
 			sent[#sent + 1] = self.time			if stuck then return end
 		end
 		return real(self, client, cname)
 	end
 	local plan = {}
 	slots(r).plan = function() return plan end
-	r.env.JoinTemporaryChannel("WuberNet")
+	r.env.JoinTemporaryChannel(old)
 	r.W.UI.Show("home")
 	w:advance(1)
-	ok(inList(r, "WuberNet"), "she is in the old name")
-	eq(r.W.CHANNEL, "WuberNet", "it is the name she holds")
-	local function move() plan[1] = { name = chan(r).Name(1), role = "live" } end
+	ok(inList(r, old), "she is in the old name")
+	eq(r.W.CHANNEL, old, "it is the name she holds")
+	local function move() plan[1] = { name = chan(r).Name(2), role = "live" } end
 	return w, r, sent, move
 end
 
@@ -1102,7 +1103,7 @@ test("channel slots 265: a rider with no plan yet keeps her leave tries; she lea
 	w:advance(300)
 	eq(#sent, 0, "no plan: nothing is left")
 	move()
-	ok(until_(w, 30, function() return not inList(r, "WuberNet") end) ~= nil, "she left the old name (leaves sent: " .. #sent .. ")")
+	ok(until_(w, 30, function() return not inList(r, chan(r).Name(1)) end) ~= nil, "she left the old name (leaves sent: " .. #sent .. ")")
 	T.clean(w)
 end)
 

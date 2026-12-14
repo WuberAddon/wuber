@@ -1252,7 +1252,7 @@ test("channel cycle 265 B4 v2: on a live first name, three riders asking every 2
 		end
 		local times, gap, last = {}, 0, t0
 		for _, e in ipairs(chanSent(w, ANITA, t0)) do
-			if e.channel and e.channel:lower() == "wubernet" then
+			if e.channel and e.channel:lower() == chan(d).Name(1):lower() then
 				times[#times + 1] = e.at
 				if e.kind == "D" then
 					gap = math.max(gap, e.at - last)
