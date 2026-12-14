@@ -1,7 +1,10 @@
 -- Starter list (W.SEEDS) ranking and caps:
 --   - founders 1, favourites/club 2, heard/rode 3, pure seeds 4
 --   - at most NETK.SEEDS_KNOWN (8) pure seeds kept in KnownDrivers
---   - at most NETK.SEEDS_PER_ROUND (2) pure seeds asked in one WhisperRound
+--   - at most NETK.SEEDS_PER_ROUND (2) pure seeds asked in one WhisperRound; 2.6.5: while the rider lists no driver at all,
+--     every kept seed (the round's own cap NETK.ROUND_MAX still holds)
+--   - 2.6.5: the kept seeds are the list's first 8 (it is built newest-seen first), each client in its own order; a name that
+--     bounced or stayed silent goes to the back, so the whole list is walked 8 at a time
 --   - a driver who is both a seed and a favourite ranks as a favourite
 --   - simulated clients start with an empty W.SEEDS unless opts.seeds is passed
 
@@ -75,10 +78,17 @@ test("starter list: 30 EU-PvE seeds + favs + heard -> favs & heard before seeds,
 	ok(maxFav < minHeard, "all favourites rank before heard drivers")
 	ok(maxHeard < minSeed, "all heard drivers rank before seeds")
 	eq(pureSeeds, 8, "at most NETK.SEEDS_KNOWN (8) pure seeds kept when 30 are given")
-	ok(idx["seed01 lock"], "first seed is kept")
-	eq(idx["seed30 lock"], nil, "seed past cap is trimmed")
+	for i = 1, 5 do -- (2.6.5: the list's first 5, newest seen first, while none of them bounced or stayed silent)
+		ok(idx[string.format("seed%02d lock", i)], "the kept seeds hold the first 5 of the list: seed " .. i)
+	end
+	local own = 0 -- (2.6.5 T2: and NETK.SEEDS_OWN from the client's own place past the list's first 8)
+	for i = 9, 30 do
+		if idx[string.format("seed%02d lock", i)] then own = own + 1 end
+	end
+	eq(own, 3, "3 kept seeds of the client's own past the list's first 8")
 
-	-- WhisperRound cap: with 1 fav + 1 heard + 30 seeds (and founders already asked), at most 2 seeds asked per round
+	-- WhisperRound cap: with 1 fav + 1 heard + 30 seeds (and founders already asked), listing no driver yet (2.6.5): every kept
+	-- seed, up to the round's own cap NETK.ROUND_MAX (8)
 	local r2 = w:addClient("Rider Two", {
 		spot = "Orgrimmar",
 		class = "MAGE",
@@ -98,8 +108,8 @@ test("starter list: 30 EU-PvE seeds + favs + heard -> favs & heard before seeds,
 	for k in pairs(qAt) do
 		if k:match("^seed%d%d lock$") then seedCount = seedCount + 1 end
 	end
-	eq(n, 4, "asked 1 fav + 1 heard + 2 seeds = 4")
-	eq(seedCount, 2, "at most NETK.SEEDS_PER_ROUND (2) seeds asked in one round")
+	eq(n, 8, "asked 1 fav + 1 heard + 6 seeds = the round's cap of 8")
+	eq(seedCount, 6, "while listing nobody, seeds fill the round (was NETK.SEEDS_PER_ROUND, 2)")
 
 	-- Cap not reached: 1 seed on US-PvP -> 1 kept, 1 asked
 	local r3 = w:addClient("Rider Three", {
@@ -202,7 +212,7 @@ test("starter list: founders rank first on EU-PvE and are excluded off founder r
 	clean(w)
 end)
 
-test("starter list: WhisperRound core skips pure seeds, full whispers up to 2", function()
+test("starter list: WhisperRound core skips pure seeds, full whispers every kept seed while listing nobody", function()
 	local w = newWorld({ realm = H.FOUNDER_REALM })
 	local thirty = makeSeeds(30)
 	local r = w:addClient(TESTCHAR, {
@@ -230,19 +240,45 @@ test("starter list: WhisperRound core skips pure seeds, full whispers up to 2", 
 		end
 	end
 
+	-- (2.6.5, pre-mortem T1: a question to her own driver this fresh makes the starter names wait NETK.OWN_WAIT s)
+	w:advance(r.W.Mod("Net.Base").NETK.OWN_WAIT + 1)
 	local nFull = r.W.WhisperRound("full", true)
-	eq(nFull, 2, "full round whispers up to NETK.SEEDS_PER_ROUND (2) pure seeds")
+	eq(nFull, 8, "full round, listing nobody yet (2.6.5): every kept pure seed (NETK.SEEDS_KNOWN, 8)")
 	local pureAsked = 0
 	for k in pairs(r.W.fallback.qAt) do
 		if k:match("^seed%d%d lock$") and k ~= "seed25 lock" then
 			pureAsked = pureAsked + 1
 		end
 	end
-	eq(pureAsked, 2, "exactly 2 pure seeds whispered in full round")
+	eq(pureAsked, 8, "exactly the 8 kept pure seeds whispered in full round")
 	clean(w)
 end)
 
-test("starter list: pure seeds preserve SeedList order instead of sorting alphabetically", function()
+test("starter list (spec A10): once the rider lists anybody, a full round asks 2 kept seeds (NETK.SEEDS_PER_ROUND)", function()
+	local w = newWorld({ realm = H.FOUNDER_REALM })
+	local r = w:addClient(TESTCHAR, {
+		spot = "Orgrimmar",
+		class = "MAGE",
+		allowMissing = true,
+		seeds = { ["EU-PvE"] = makeSeeds(30) },
+	})
+	for _, fk in ipairs({ "anita lift", "farra way", "hayley cab", "wuber rocks" }) do
+		r.W.fallback.offlineUntil[fk] = r.env.time() + 1800
+	end
+	-- she lists one driver (not a seed)
+	r.W.drivers["listed lock"] = { key = "listed lock", name = "Listed", addr = "Listed", dest = "Orgrimmar", price = 5000,
+		state = "open", at = r.env.GetTime(), heardAt = r.env.GetTime() }
+	r.W.WhisperRound("full", true)
+	local pureAsked = 0
+	for k in pairs(r.W.fallback.qAt) do
+		if k:match("^seed%d%d lock$") then pureAsked = pureAsked + 1 end
+	end
+	eq(pureAsked, r.W.Mod("Net.Base").NETK.SEEDS_PER_ROUND, "2 kept seeds a round once she lists anybody")
+	eq(r.W.Mod("Net.Base").NETK.SEEDS_PER_ROUND, 2, "(NETK.SEEDS_PER_ROUND is 2)")
+	clean(w)
+end)
+
+test("starter list: pure seeds keep SeedList order (its first 5 in the client's own order, then her own further down), not sorted alphabetically", function()
 	local w = newWorld({ realm = "CAMWOW US2 Realm 1 PvP" })
 	local r = w:addClient(TESTCHAR, {
 		spot = "Orgrimmar",
@@ -259,10 +295,17 @@ test("starter list: pure seeds preserve SeedList order instead of sorting alphab
 	})
 	local kd = r.W.KnownDrivers()
 	eq(#kd, 8, "kept 8 pure seeds")
-	eq(kd[1].key, "zebra lock", "first seed in SeedList stays first")
-	eq(kd[8].key, "sierra lock", "8th seed in SeedList stays 8th")
-	for _, e in ipairs(kd) do
-		ok(e.key ~= "alpha lock" and e.key ~= "bravo lock", "later seeds trimmed even if alphabetically earlier")
+	local pos = {}
+	for i, n in ipairs({ "zebra lock", "yankee lock", "xray lock", "whiskey lock", "victor lock", "uniform lock", "tango lock",
+		"sierra lock", "alpha lock", "bravo lock" }) do pos[n] = i end
+	for i = 1, 5 do ok(pos[kd[i].key] <= 5, "seed " .. i .. " is one of the list's first 5: " .. kd[i].key) end
+	local turns = 0 -- (the first 5 go round the SeedList's order from the client's own place: it wraps at most once)
+	for i = 1, 4 do
+		if pos[kd[i + 1].key] < pos[kd[i].key] then turns = turns + 1 end
 	end
+	ok(turns <= 1, "the first 5 in the SeedList's order, from the client's own place")
+	-- (2.6.5 T2: then the names past the list's first 8, her own, then the head's oldest-seen)
+	ok(pos[kd[6].key] > 8 and pos[kd[7].key] > 8, "then the names past the first 8: " .. kd[6].key .. ", " .. kd[7].key)
+	eq(kd[8].key, "uniform lock", "then the list's 6th")
 	clean(w)
 end)

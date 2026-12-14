@@ -28,6 +28,11 @@ local function inject(w, name, f)
 	w:advance(0.5)
 end
 local BASE = { "D", "1", "Ratchet", "1413", "500", "500", "5000", "", "open", "1", "4", "", "2.3.4-dev", "", "0", "1", "", "1" }
+-- (2.6.5 A6 v2: every D also carries its order number in field 26, added after the beacon is built and fitted; with
+-- that number taken off, the bytes are as before)
+local function bare(text) return (text:gsub("~+%d+$", "")) end
+local function unnumbered(e) return { text = bare(e.text) } end
+
 local function with(extra, n)
 	local f = {}
 	for i = 1, n or #BASE do f[i] = BASE[i] end
@@ -52,7 +57,7 @@ test("driver list A: a driver with a note beacons it as field 23, fields 17-22 e
 	d.W.Char().driverNote = NOTE
 	w:advance(10)
 	local e = lastD(w, d)
-	local f = T.fields(e)
+	local f = T.fields(unnumbered(e))
 	eq(f[25], NOTE, "field 23 (after kind and protocol)")
 	for i = 19, 24 do eq(f[i], "", "field " .. (i - 2) .. " is empty") end
 	eq(#f, 25, "nothing after the note")
@@ -91,17 +96,17 @@ end)
 test("driver list A: no note: the D is byte for byte what it was, 16 fields", function()
 	local w, d = online()
 	w:advance(10)
-	local none = lastD(w, d).text
+	local none = bare(lastD(w, d).text)
 	eq(#T.fields({ text = none }), 18, "kind, protocol and 16 fields")
 	d.W.Char().driverNote = NOTE
 	w:advance(10)
-	ok(lastD(w, d).text ~= none, "control: the note changes the D")
+	ok(bare(lastD(w, d).text) ~= none, "control: the note changes the D")
 	d.W.Char().driverNote = nil
 	w:advance(10)
-	eq(lastD(w, d).text, none, "the note removed: the same bytes again")
+	eq(bare(lastD(w, d).text), none, "the note removed: the same bytes again")
 	d.W.Char().driverNote = ""
 	w:advance(10)
-	eq(lastD(w, d).text, none, "an empty note: the same bytes")
+	eq(bare(lastD(w, d).text), none, "an empty note: the same bytes")
 	T.clean(w)
 end)
 
@@ -133,21 +138,24 @@ local function worst(w, d, note)
 	return e, dest, service, summoner
 end
 
-test("driver list A: the worst-case D with the longest note is at most 250 bytes and the note is in it", function()
+test("driver list A: the worst-case D with the longest note is at most 250 bytes with its number and the note is in it", function()
 	local w, d = online()
 	local max = d.W.DriverList.NOTE_MAX
 	local note = LONG:sub(1, max)
 	ok(#LONG >= max, "setup: a note as long as NOTE_MAX")
 	local e, dest, service, summoner = worst(w, d, note)
-	local f = T.fields(e)
-	ok(#e.text <= 250, "the longest D is " .. #e.text .. " bytes")
+	local f = T.fields(unnumbered(e))
+	ok(#e.text <= 250, "the longest D is " .. #e.text .. " bytes with its number")
 	eq(f[3], dest, "the dest whole")
 	eq(f[8], service, "the service whole")
 	eq(f[17], string.rep("R", 32), "the realm whole")
 	eq(f[19], summoner, "the summoner whole")
 	eq(f[23], "900", "the average whole")
 	eq(f[24], "99999", "the rank whole")
-	eq(f[25], note, "the longest note whole")
+	-- (in this worst case the order number takes its bytes from the end of the note: the note gives way first)
+	local sent = f[25] or ""
+	eq(sent, note:sub(1, #sent), "the note is the start of hers")
+	ok(#sent >= #note - 8, "and no more than the number's bytes short (" .. #sent .. " of " .. #note .. ")")
 	eq(d.W.DriverList.Full(), false, "not full")
 	T.clean(w)
 end)
@@ -160,8 +168,8 @@ test("driver list A: a note pushed past the limit is left out of that beacon, ev
 	local note = string.rep("Free summons ", 5):sub(1, 60):gsub(" $", "")
 	local e, dest, service, summoner = worst(w, d, note)
 	DL.NOTE_MAX = was
-	local f = T.fields(e)
-	ok(#e.text <= 250, "the D is " .. #e.text .. " bytes")
+	local f = T.fields(unnumbered(e))
+	ok(#e.text <= 250, "the D is " .. #e.text .. " bytes with its number")
 	eq(f[25], nil, "the note is not in it")
 	eq(f[3], dest, "the dest whole")
 	eq(f[8], service, "the service whole")
@@ -223,7 +231,7 @@ test("driver list A: a spammy note is refused on the driver side and dropped on 
 	-- driver side: a spammy note is never sent
 	d.W.Char().driverNote = "Visit www.goldshop.com"
 	w:advance(10)
-	eq(#T.fields(lastD(w, d)), 18, "no field 23 for a refused note")
+	eq(#T.fields(unnumbered(lastD(w, d))), 18, "no field 23 for a refused note")
 	-- rider side: dropped
 	local r = T.rider(w, TESTCHAR)
 	T.settle(w)

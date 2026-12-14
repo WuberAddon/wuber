@@ -1,6 +1,6 @@
 # CurseForge page text
 
-The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.4.md`.
+The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.5.md`.
 
 Rules for this page: never describe Wuber's price and never call Wuber free (only the separate OpenMap addon is free); every claim must match the current release and the code; features listed under "Not yet tried in the real game" in the release notes are not promoted here; the pictures are uploaded on the project's Images tab and are retaken for each release.
 
@@ -56,6 +56,18 @@ Tip: put "[Wuber]" in your trade chat adverts so Wuber users can spot you.
 Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default the only chat line Wuber sends by itself is one whisper back to someone asking for a summon in public chat (switch it off in Settings, Driving); the greeting and reminder messages only send on their own if you turn them on.
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
+
+## New in 2.6.5
+
+Faster driver discovery after login, lighter driver lists on busy realms, Tonight's gold goal, local ride coupons for summons, waiting-rider indicators and pinned-wish notes for off-duty Warlocks, Tall window, Customers block and unblock, Blocked list search, payment-ready sound, `/wuber improve`, and driver fixes.
+
+- **Faster login & busy-realm lists:** After you log in, Wuber finds drivers within seconds even when the game is slow to let it into its channel. On busy realms drivers spend fewer whispers sharing the driver list (packed lists hold up to twelve drivers, names are sent once, and changes travel together as short codes), drivers share one network up to 64 open drivers, busy drivers answer riders sooner, and Wuber quietly rejoins its hidden channel if it is lost during play.
+- **Tonight's goal & ride coupons:** Set a gold goal for tonight on **Earnings**, track your shift's fares on a thin Drive console bar, and see progress on **Shift complete** (local only, nothing lost if missed). Issue a local ride coupon for summons to any player from **Customers** or a queue row's Options menu: Wuber waives the fare on their next summon and marks it paid on arrival.
+- **Riders waiting & pinned wishes:** Warlocks who are online and not driving see when two or more riders are waiting at places where no driver is open (a gold dot and place list on the minimap button, a mark on the **Drive** tab, and a quiet note with **Open up** or **See how**, switchable in **Settings** under **Driving**). Warlocks who are online with their crew in the group and not driving also get a quiet note with **Open my shift** when two or more riders pin a wish for the same place.
+- **Customers, Blocked, sound, Tall window & `/wuber improve`:** Block or unblock a player directly from **Customers** (with a **Blocked** tag), search **Blocked** by player name with newest entries first, hear a sound once per trade when a customer's payment is ready to accept on the big button, pick **Normal** or **Tall** window height in **Settings** > **Window**, and type `/wuber improve` to copy up to 200 public-chat summon requests Wuber was unsure about (names replaced by `<name>`, nothing sent by Wuber; `/wuber improve clear` empties it).
+- **Early leavers, relayed invites & fixes:** Recent early leavers (last 30 minutes) now show as manual leads instead of auto-reinviting; **Left before the summon** rows show full names with surnames; relayed automatic invites offer **Oops, wrong invite**; **Pin a bounty** aligns in **More**; plus six driver fixes (crew leads no longer queue `"already in a group"`, clicker `"heard by"` stays visible across row widths and through payment, Shift-clicking on **Clickers** copies the name, portal requests can still auto-invite with automatic replies off, and trainer questions are no longer read as summon leads).
+
+Upgrading from 2.6.4: replace the folder; this update adds no new addon files, so a `/reload` is enough (if updating from 2.6.3 or earlier, exit the game completely and start it again once).
 
 ## New in 2.6.4
 
@@ -167,7 +179,7 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 ## Good to know
 
-- **Upgrading to 2.6.4:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
+- **Upgrading to 2.6.5:** replace the folder and `/reload` if updating from 2.6.4 (if updating from 2.6.3 or earlier, exit the game completely and start it again once, because earlier updates added new files).
 - In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
 - Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
 

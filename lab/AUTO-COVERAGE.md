@@ -145,6 +145,7 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | whatsnew_list_253 | AutoLayout2.lua | folded+unfolded |
 | whatsnew_list_260 | AutoLayout2.lua | folded+unfolded |
 | whatsnew_list_264 | AutoLayout2.lua | folded+unfolded |
+| whatsnew_list_265 | AutoLayout2.lua | folded+unfolded |
 | console_close_keep | AutoLayout2.lua | folded+unfolded |
 | console_close_line | AutoLayout2.lua | folded+unfolded |
 | console_last_ride_one | AutoLayout2.lua | folded+unfolded |
@@ -255,16 +256,17 @@ One check was added to every screen's "buttons" kind: the floating big button (W
 
 ## Network rows (2.6.5)
 
-Four rows in AutoNet.lua test Wuber's network code, not a screen. They run in every whole Auto check and Auto round (not in the language run), or alone: `/lab auto a_net` (about 25 seconds). Each result line carries a step id, so a pass is kept in the report with its numbers.
+Five rows in AutoNet.lua test Wuber's network code, not a screen. They run in every whole Auto check and Auto round (not in the language run), or alone: `/lab auto a_net` (about 25 seconds). Each result line carries a step id, so a pass is kept in the report with its numbers.
 
 | Row | Step | What it proves in the real game |
 |---|---|---|
 | a_net_channel | NET-1 | The Wuber channel is joined, the game takes its channel sends, and whether anyone else was heard there. |
-| a_net_channel | NET-2 | A lost join is repaired quickly. The row tells Wuber twice that the game refused a channel send (the call the outbox makes for a real refusal). Wuber must leave the channel and be back in it within 10 seconds, with one repair counted and no failed join. |
+| a_net_channel | NET-2 | A refused channel is left alone. Read only: where the game has refused the channel on this login, Wuber has given it up (not listed, waiting before the next try); where it has not, a skip. |
 | a_net_bounce | NET-4 | A name that bounced ("No player named") is left alone for 5 minutes, then 30, then an hour; a Q, K, D or X for her is not queued; the line is kept out of chat; a sign that she is back ends the wait. |
 | a_net_burst | NET-5 | Eleven messages offered to the real outbox the wrong way round: two flight prices too many are refused and counted by kind; the other nine leave ride message first, then the question, the names, the flight prices, at the outbox's pace, and the game takes them all. |
 | a_net_counters | NET-3 | The outbox's counters are whole numbers, what was given up adds up by kind, and the outbox gave up at most a quarter of what it was offered on this login. Read only; it runs last so the rows above are in the numbers. |
-| all three | NET-6 | What one player cannot do, each a skip that starts "skipped: alone": a second client hearing this one after the repair, a real player who logs off and comes back, an answer to a second client leaving ahead of the burst. |
+| a_net_cycle | NET-7 | The channel name walk (2.6.5), read only: logs the current name and its place in the walk, joined or not, the member count where the game gives one, the dead names, the strikes of the last 24 h and the 24 h pause; pass when that agrees with itself (not paused and in the current name, or paused and in none of ours). |
+| all three | NET-6 | What one player cannot do, each a skip that starts "skipped: alone": a second client hearing this one on the channel, a real player who logs off and comes back, an answer to a second client leaving ahead of the burst. |
 
 What leaves the client:
 
@@ -278,3 +280,17 @@ A row is skipped, with its reason, when it cannot judge: a Wuber older than 2.6.
 What the rows add to Wuber's session counters (2 refused channel sends, 1 repair, 4 held back, 9 sent, 2 given up) is kept in `L.netOwn` and taken off where a share is judged.
 
 tests/lab/auto_net_test.lua runs the rows in the fake game: every step passes on the current Wuber, only whispers to the player's own name leave, WuberDB and the stubbed names are put back; and on a Wuber copy with one 2.6.5 fix undone the step says look (five such copies).
+
+## Hand-step rows (2.6.5)
+
+Four rows in AutoHand.lua do what the tester did by hand in the in-game step list. They run in every whole Auto check and Auto round, or alone: `/lab auto a_hand`. Local only: nothing leaves the client, every setting or saved table a row changes is put back by the row.
+
+| Row | Step | The hand step it replaces | What it proves in the real game |
+|---|---|---|---|
+| a_hand_tall | HAND-TALL | Settings, Window height: Normal to Tall, lists show more rows, back to Normal | The Ride list's view grows by at least one row at Tall and is exactly as before at Normal. Skipped in a fight, and when the game window has no room for Tall (Wuber's own toast case). |
+| a_hand_bounty | HAND-BOUNTY | Ride, More: "Pin a bounty" lines up with the two buttons under it | With the real client's font: the coin and words are one group within 3 of the pill's centre, the coin 4 to 12 from the words, both inside the pill, and the pill's edges line up with Ping drivers and Why can't I see anyone? |
+| a_hand_coupon | HAND-COUPON | Drive, Customers: issue a ride coupon to an alt, check it, remove it | A coupon issued to a made-up name shows on that name's Customers row with "Coupon available", and is gone once removed. Nothing is sent to the name. |
+| a_hand_slots | HAND-SLOTS | "Your General and Trade keep /1 and /2" (2.6.0, 2.6.5) | General is /1, Trade (when joined) is /2, Wuber's hidden channel is neither. English client only (skip elsewhere). |
+| a_hand_free | HAND-FREE-SLOTS | "How many chat channel slots are free?" (2.6.5) | Wuber counts the free slots from the real channel list; the row shows the number. Skipped when the game gives no list. |
+
+tests/lab/auto_hand_test.lua runs the rows in the fake game: every step passes on the current Wuber with nothing sent and WuberDB put back; on a Wuber copy with the fix undone (Tall height rule, the bounty coin's place, a coupon holder on Customers) the step says look and says why; a game with Wuber's channel at /1 says look; a German client skips the slot row.

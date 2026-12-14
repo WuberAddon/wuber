@@ -53,7 +53,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.6.4"
+W.VERSION = "2.6.5"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -65,6 +65,20 @@ function W.IsTestBuild()
 	if type(get) ~= "function" then return false end
 	local ok, v = pcall(get, ADDON, "X-Wuber-Test-Build")
 	return ok and v == "1"
+end
+-- TEST BUILDS ONLY: the two-account test (W.LabCrewWaiver, set for the session and counted only beside the
+-- marker) opens a driver on the live network, so that driver is private: she answers, invites and whispers only the
+-- test's other account (W.LabCrewPartner), and her channel beacon goes out behind W.TEST_WRAP, a kind no released
+-- Wuber reads (Net.Transport wraps it, a test build's Net.Inbox unwraps it).
+W.TEST_WRAP = "LT~"
+function W.LabPrivate()
+	return W.LabCrewWaiver == true and W.IsTestBuild()
+end
+-- true: this character is private and name is not the partner (nobody is, while the partner is unknown)
+function W.LabStranger(name)
+	if not W.LabPrivate() then return false end
+	local k = W.Key(W.Str(name))
+	return k == nil or (k ~= W.Key(W.LabCrewPartner) and k ~= W.Key(W.UnitName("player")))
 end
 -- the version this window puts on the wire (beacon, ride request, crew hello, bell): W.VERSION, with "-dev" after it in a test install
 function W.WireVersion()

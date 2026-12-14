@@ -180,6 +180,7 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	if not key then return end
 	if W.RINGS_ON then W.Mod("Net.Rings").bounced(key, whisperedRecently(key)) end -- rings
 	if whisperedRecently(key) then
+		if not W.net.telling then W.NetCount("b") end
 		-- our whisper fallback asked someone offline: not again for 5 min (rider), and no
 		-- more of our changes to a rider who left (driver). A name that bounces again is left alone longer each time
 		-- (row.till: NETK.OFFLINE_FOR, OFFLINE_FOUNDER, OFFLINE_AGAIN: 5 min, 30 min, an hour), until a sign that player is on again (Net.Base Mod.backOnline):
@@ -191,10 +192,12 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 			fb.bounced[key] = row
 		end
 		row.n, row.at = row.n + 1, now()
-		local step = row.n + ((W.IsCreator(key) or W.IsSeed(key)) and 1 or 0) -- founders and seeds: often not on
+		local seed = W.IsSeed(key) and not W.IsCreator(key) -- (2.6.5: the founders' names are on the seed list but back off like anyone)
+		local step = row.n + ((seed or BaseMod.longGone(key)) and 1 or 0) -- built-in names, drivers not heard for a day: often not on
 		row.till = now() + (step <= 1 and NETK.OFFLINE_FOR or step == 2 and NETK.OFFLINE_FOUNDER or NETK.OFFLINE_AGAIN)
-		fb.offlineUntil[key] = now() + ((W.IsCreator(key) or W.IsSeed(key)) and NETK.OFFLINE_FOUNDER or NETK.OFFLINE_FOR)
+		fb.offlineUntil[key] = now() + (seed and NETK.OFFLINE_FOUNDER or NETK.OFFLINE_FOR)
 		fb.riders[key] = nil
+		if fb.direct then fb.direct[key] = nil end -- (her name is in no K of ours until she is heard herself)
 		if fb.unconfirmed and fb.unconfirmed[key] then
 			-- a name from gossip nobody plays: dropped, not taken again for 30 min
 			fb.unconfirmed[key] = nil
@@ -407,6 +410,7 @@ function W.CancelMacro()
 	return "/w " .. to .. " " .. text
 end
 
+local STAGE_ORDER = { invited = 1, summoning = 2, portal = 3, arrived = 4, paid = 5, done = 6 }
 local STAGE_STATE = { invited = "invited", summoning = "summoning", portal = "portal", arrived = "arrived", paid = "done", done = "done" }
 
 local function rideFrom(key, id)
@@ -438,15 +442,12 @@ function W.CheckArrival()
 	arrive(r)
 end
 
--- (review 2.2 #14) Booked: the other drivers we whispered a Q in the last 5.5 min hear B, so
--- they stop pushing us their D. One tiny whisper each, once.
-local function tellBooked(except)
-	local t = now()
-	for k, addr in pairs(fb.qAddr) do
-		local at = fb.qAt[k]
-		fb.qAddr[k] = nil
-		if k ~= except and at and t - at <= NETK.RIDER_KEEP then W.SendTo(addr, "B") end
-	end
+-- (review 2.2 #14) Booked: the other drivers we whispered a Q in the last 5.5 min used to hear B, so they stopped pushing
+-- us their D. 2.6.5: no B any more. A 2.6.5 driver pushes nothing, and a released driver (2.6.4 and older) that hears B
+-- answers none of our questions for 10 minutes, also after this ride ends or is cancelled (the pre-mortem's booked
+-- silence). The addresses are still dropped, as before.
+local function tellBooked()
+	for k in pairs(fb.qAddr) do fb.qAddr[k] = nil end
 end
 
 -- When the ride's driver was last heard: a ride message (A, S, P: r.heardAt), the driver's
@@ -492,11 +493,12 @@ local function heardAccept(addr, key, f)
 		if type(r.raincheck) == "table" then r.raincheck.taken = r.voucherTaken == true end -- (UI.RaincheckCover)
 		r.price = r.voucherTaken and math.max(0, fare - (r.voucherCover or 0)) or fare
 		W.Fire("RAINCHECK", r.voucherTaken and "taken" or "refused", r.voucher)
+	elseif price == 0 then r.price = 0 -- a ride the driver covers (a coupon): nothing to pay
 	elseif price then r.price = clamp(price, W.MIN_PRICE, math.max(W.MIN_PRICE, localInt(r.price) or W.MIN_PRICE)) end
 	r.eta = netInt(f[3], 0, 3600, 0)
 	r.etaAt = now() + r.eta
 	r.heardAt = now()
-	if not r.acceptedAt then tellBooked(key) end
+	if not r.acceptedAt then tellBooked() end
 	r.acceptedAt = r.acceptedAt or now()
 	if booking.active and r.id == booking.rideId then bookingAccept() end
 	if not advance(r, "accepted") then fireRide(r) end
@@ -523,8 +525,12 @@ local function heardStage(key, f)
 	local r = rideFrom(key, rideId(f[1]))
 	local stage = f[2] and (STAGE_ALIAS[f[2]] or f[2])
 	if not r or not (stage and STAGES[stage]) then return end
-	r.stage = stage
 	r.heardAt = now()
+	-- a step that arrives after a later one (whispers can cross): it does not move the label, the payee or the crew back
+	local order = STAGE_ORDER[stage]
+	if r.stageSeen and order < r.stageSeen then return end
+	r.stageSeen = order
+	r.stage = stage
 	-- 2.1: whom to pay (the summoner who casts), shown as "Pay Bea"
 	local payee = f[3] and W.CleanName(f[3])
 	if payee and payee ~= "" and W.Key(payee) then r.payee, r.payto = payee, W.Short(payee) end
@@ -652,9 +658,23 @@ local function autoAcceptInvite(r)
 	if not W.Try("accept", AcceptGroup) then return false end
 	r.autoAccepted = true
 	hideInvitePopup()
-	W.After(0.2, hideInvitePopup)
-	W.After(1, hideInvitePopup)
+	-- (2.6.5 review item 11) the late hides are for this invite's box only: a newer invite's box is left alone
+	local seq = inviteSeq
+	W.After(0.2, function() if inviteSeq == seq then hideInvitePopup() end end)
+	W.After(1, function() if inviteSeq == seq then hideInvitePopup() end end)
 	return true
+end
+
+-- (2.6.5 review item 10) Whether key is someone the ride's driver named for it: the payee, the summoner or the crew
+-- (S fields 3 on), so an invite from them is the ride's.
+local function rideTeam(r, key)
+	if not key then return false end
+	if r.payee and W.Key(r.payee) == key then return true end
+	if r.summoner and W.Key(r.summoner) == key then return true end
+	for _, k in ipairs(type(r.crew) == "table" and r.crew or {}) do
+		if k == key then return true end
+	end
+	return false
 end
 
 -- Invited: any invite while we wait for one (a teammate of the driver may send it). Only
@@ -687,6 +707,11 @@ W.On("PARTY_INVITE_REQUEST", function(inviter)
 	if (RANK[r.state] or 0) >= RANK.invited and not fromDriver and r.inviter then return end
 	-- (a request by chat only has no A: any invite then may be the driver's team)
 	if not fromDriver and (RANK[r.state] or 0) < RANK.accepted and not r.noAddon then return end
+	-- (2.6.5 review item 10) a rider waiting in line (told a place: r.position) takes someone else's invite as the ride's
+	-- only when the driver named them, or said the invite is out (S invited, which a driver sends a rider it takes from
+	-- its queue): a friend's invite is the game's business, and leaves the ride alone. A rider accepted straight away (no
+	-- place) still takes a teammate's invite as before (the "Accept invite" button)
+	if not fromDriver and not r.noAddon and r.position and r.stage ~= "invited" and not rideTeam(r, key) then return end
 	r.inviter = key
 	local trusted = fromDriver
 	-- accepted first, so the "invited" toast already knows Wuber joined the rider (no "Accept the invite.")
@@ -1257,6 +1282,21 @@ do
 		bookingAdvanceOrEnd(r, "timeout", nil)
 	end
 
+	-- (2.6.5 review item 1) whether the driver still offers this booking as heard now: open or busy (a busy driver queues
+	-- new riders; a paused one is skipped), for the booked place, at or under the rider's cap (the plan was made up to a
+	-- minute ago; a later driver may have moved or raised the price since)
+	-- (the one reader of the driver table here: Net.DriverList's open list, which already leaves out a told row)
+	local function openFor(place, cap, busyToo)
+		return W.DriverList and W.DriverList.OpenFor and W.DriverList.OpenFor(place, cap, busyToo) or {}
+	end
+
+	local function stillOffered(key)
+		for _, d in ipairs(openFor(booking.place, booking.maxCopper, true)) do
+			if d.key == key then return true end
+		end
+		return false
+	end
+
 	local function askNext(token)
 		if not booking.active or booking.token ~= token then return nil end
 		while booking.index < #booking.list do
@@ -1264,7 +1304,7 @@ do
 			local entry = booking.list[booking.index]
 			booking.asking = entry
 			W.ride = nil
-			local r = W.RequestRide(entry.key)
+			local r = stillOffered(entry.key) and W.RequestRide(entry.key) or nil
 			if r then
 				booking.rideId = r.id
 				local myToken, myId = token, r.id
@@ -1302,7 +1342,7 @@ do
 
 	function W.Booking.Plan(place, maxCopper)
 		local cap = maxCopper ~= nil and num(maxCopper) or nil
-		local all = W.DriverList and W.DriverList.OpenFor and W.DriverList.OpenFor(place, cap) or {}
+		local all = openFor(place, cap)
 		local picks = {}
 		local limit = math.min(#all, NETK.BOOK_MAX)
 		for i = 1, limit do

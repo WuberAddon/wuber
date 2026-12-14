@@ -98,8 +98,12 @@ local screens = {}
 ui.screens = screens
 local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, sorry = 5 }
 
+-- (2.6.5) height, width: read once for all the big pieces (T.ScreenSize)
 local function screenSize()
-	return N(UIParent:GetHeight()) or 0, N(UIParent:GetWidth()) or 0
+	local T = W.Theme
+	if not (T and T.ScreenSize) then return 0, 0 end
+	local w, h = T.ScreenSize()
+	return N(h) or 0, N(w) or 0
 end
 
 -- The scale the whole phone fits the screen at (a little room to spare).
@@ -109,6 +113,18 @@ local function fitScale()
 	if h > 0 then s = math.min(s, (h - 8) / KitMod.PhoneH()) end
 	if w > 0 then s = math.min(s, (w - 8) / PHONE_W) end
 	return s
+end
+
+-- (2.6.5) Small game windows: with no size chosen, the whole phone (at its Normal height) takes at most 36% of the
+-- screen's width and 78% of its height on a short screen (1280x720 or 1366x768 at UI scale 1), a share that grows to
+-- the whole screen on a tall one (T.ScreenShare), so big screens keep 1.15. Never under PHONE_MIN (its smallest
+-- texts stay readable), unless the screen itself is smaller still (fitScale). The Window size slider wins over this.
+local PHONE_SHARE_SHORT, PHONE_SHARE_TALL, PHONE_MIN = { 0.36, 0.78 }, { 1, 1 }, 0.8
+local function shareScale()
+	local T = W.Theme
+	local s = T and T.ScreenShare and T.ScreenShare(PHONE_W, KitMod.WIN_H + KitMod.PhoneH() - KitMod.WinH(), PHONE_SHARE_SHORT, PHONE_SHARE_TALL)
+	if not s then return 2 end
+	return math.max(PHONE_MIN, s)
 end
 
 local TALL_H = 820
@@ -125,7 +141,7 @@ local function baseScale()
 	local db = W.db or {}
 	local saved = N(db.scale)
 	if saved then return clamp(math.min(clamp(saved, 0.4, 2), s), 0.4, 2) end
-	return clamp(math.min(UI.DEFAULT_SCALE, s), 0.5, UI.DEFAULT_SCALE)
+	return clamp(math.min(UI.DEFAULT_SCALE, s, shareScale()), 0.5, UI.DEFAULT_SCALE) -- (#838) the size a small screen really draws
 end
 
 -- Pure height computation: Normal (600) or Tall (up to 820, capped by screen height / scale - chrome).
@@ -167,7 +183,7 @@ local function wantedScale()
 	local db = W.db or {}
 	local s = N(db.scale)
 	if s then return clamp(math.min(clamp(s, 0.4, 2), fitScale()), 0.4, 2) end
-	return clamp(math.min(UI.DEFAULT_SCALE, fitScale()), 0.5, UI.DEFAULT_SCALE)
+	return clamp(math.min(UI.DEFAULT_SCALE, fitScale(), shareScale()), 0.5, UI.DEFAULT_SCALE)
 end
 UI.WantedScale = wantedScale
 
@@ -1348,7 +1364,21 @@ end
 -- Start-up and events
 ---------------------------------------------------------------------------
 
-W.Listen("DRIVERS", function() UI.Refresh() end)
+-- (2.6.5) The first driver of an empty list is drawn at the next frame: Net.Beacons tells the screens of her at once
+-- (its hook slot firstSoon) and the window does not wait out the quarter second that gathers changes. ui.listedNone: the
+-- list on screen was empty when "DRIVERS" last came. Read through UI.Drivers, the list the screens draw.
+local function listedAny()
+	local list = UI.Drivers and UI.Drivers()
+	return type(list) == "table" and list[1] ~= nil
+end
+W.Mod("Net.Beacons").firstSoon = function()
+	return (ui.listedNone ~= false and UI.IsShown() and listedAny()) and true or false
+end
+W.Listen("DRIVERS", function()
+	local any = listedAny()
+	UI.Refresh(ui.listedNone ~= false and any)
+	ui.listedNone = not any
+end)
 W.Listen("FLIGHTS", function() UI.Refresh() end) -- a flight price came (own, shared or measured)
 W.Listen("RIDE", function()
 	W.Safe("ride toast", MomentsMod.onRide)

@@ -566,7 +566,7 @@ function T.Scroll(parent, opts)
 	local fd = T.EdgeFade(clip, { colour = opts and opts.colour, size = opts and opts.size, lift = opts and opts.lift, content = c,
 		source = snapOn and function() return s.offset, s.max end or nil })
 	s.edgeFade = fd -- (a snap list: the fade is also on s.clip, the frame that clips)
-	local rows, stops, maxStop, spare, fullSeen
+	local rows, stops, maxStop, spare
 	local function fullH() return tonumber(Try(s, "GetHeight")) or 0 end
 	-- the clip's bottom edge: spare px above the view's own bottom (0: the whole view)
 	local function setSpare(n)
@@ -625,7 +625,6 @@ function T.Scroll(parent, opts)
 		if not (snapOn and rows and #rows > 0) then return end
 		local full = fullH()
 		if full <= 1 then return end
-		fullSeen = full
 		build(full)
 		local old = self.target
 		local y = stops[stopIndex(old)]
@@ -641,7 +640,7 @@ function T.Scroll(parent, opts)
 		if rows then
 			self:Resnap()
 		elseif was then
-			stops, maxStop, fullSeen = nil, nil, nil
+			stops, maxStop = nil, nil
 			setSpare(0)
 			local view = fullH()
 			self.max = math.max(0, (tonumber(Try(c, "GetHeight")) or 0) - view)
@@ -672,7 +671,6 @@ function T.Scroll(parent, opts)
 		c:SetHeight(h)
 		local view = fullH()
 		if view <= 0 then view = tonumber(Try(self, "GetHeight")) or h end
-		fullSeen = view
 		if rows then
 			self:Resnap()
 			return
@@ -685,7 +683,6 @@ function T.Scroll(parent, opts)
 		if rows then self:Resnap() return end
 		local view = fullH()
 		if view <= 1 then return end
-		fullSeen = view
 		local h = tonumber(Try(c, "GetHeight")) or 0
 		self.max = math.max(0, h - view)
 		if self.target > self.max then
@@ -720,9 +717,10 @@ function T.Scroll(parent, opts)
 		end
 		self:ScrollTo(self.target - d * 60)
 	end)
+	-- (#839) a list refits when its size changes or it is shown again, never by asking for its height every frame
 	s:SetScript("OnSizeChanged", function(self) self:Refit() end)
+	s:SetScript("OnShow", function(self) self:Refit() end)
 	s:SetScript("OnUpdate", function(self, elapsed)
-		if fullH() ~= fullSeen then self:Refit() end
 		if self.offset == self.target then return end
 		local k = math.min(1, (tonumber(elapsed) or 0) * 14)
 		local y = self.offset + (self.target - self.offset) * k

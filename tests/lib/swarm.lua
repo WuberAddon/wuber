@@ -1095,6 +1095,9 @@ function Swarm.scenario(opts)
 				if not p.packed then RL.K.PACKED_ON = false
 				elseif not p.keepVersionFloor then RL.K.PACKED_MIN_VER = c.W.VERSION end
 			end
+			-- (2.6.5) ask in turn rides on the packed list (a rider whose questions say no version keeps the home design);
+			-- p.turn == false pins the home design with the packed list on
+			if RL and type(RL.K) == "table" and RL.K.TURN_ON ~= nil and p.turn == false then RL.K.TURN_ON = false end
 			-- (2.6.5) the code list (kind I): the same rule as the packed list. p.codes == false pins the lists to Z (or M).
 			if RL and type(RL.K) == "table" and RL.K.CODES_ON ~= nil then
 				if p.codes == false then RL.K.CODES_ON = false
@@ -1357,6 +1360,8 @@ function Swarm.scenario(opts)
 				scn.homeChance = true
 				local RR = r.alive and r.W.Mod and r.W.Mod("Net.RingRider")
 				local h = RR and type(RR.home) == "function" and RR.home()
+				-- (2.6.5, asking in turn: no home; a rider who heard a driver's table counts as one served by the lists)
+				if not h and RR and type(RR.turnStats) == "function" then h = (RR.turnStats().tables or 0) > 0 end
 				if h then scn.homeKeys[r.player.name] = true end
 			end
 		end
@@ -1473,7 +1478,7 @@ function Swarm.assertRings(scn)
 		error("swarm: a --rings run in which no ring ever formed (two drivers open together for 5 minutes, no ring member: is the version floor above the clients' version?)", 0)
 	end
 	if p.rings == "lists" and scn.ringMax > 0 and scn.homeChance and next(scn.homeKeys) == nil then
-		error("swarm: a --rings lists run in which no rider ever got a home", 0)
+		error("swarm: a --rings lists run in which no rider ever got a home (or, asking in turn, a driver's table)", 0)
 	end
 end
 

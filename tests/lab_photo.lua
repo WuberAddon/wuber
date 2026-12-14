@@ -391,7 +391,7 @@ end)
 test("lab photo: a small screen shoots only the folded pages and says why the unfolded ones are skipped", function()
 	local w = newWorld()
 	local c = w:addClient("Anita Lift", { spot = "Undercity", class = "WARLOCK", addons = { "Wuber", "WuberLab" },
-		allowMissing = not HAVE_UI, screenW = 640, screenH = 720 })
+		allowMissing = not HAVE_UI, screenW = 560, screenH = 720 }) -- (2.6.5) the smaller phone unfolds on a 640-wide screen
 	settle(w)
 	local L = labOf(c)
 	local shots = cameraOn(c)

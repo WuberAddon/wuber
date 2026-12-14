@@ -46,7 +46,11 @@ for _, sz in ipairs({ { 1920, 1080 }, { 1600, 900 }, { 1366, 768 } }) do
 		local ow, oh = overlap(rectOf(pill), rectOf(win))
 		eq(ow * oh, 0, "the pill and Wuber's window share no area (" .. ow .. " x " .. oh .. ")")
 		ok(pill:GetLeft() >= sc:GetLeft(), "the pill is inside the map on the left")
-		ok(pill:GetLeft() < sc:GetLeft() + 40, "the pill is in the bottom-left corner")
+		-- (2.6.5) a 768-tall screen draws the window smaller, and it may leave the pill's bottom-right home clear: the pill
+		-- then stays there (the no-overlap check above holds either way); the taller screens still cover the home
+		local inLeft, inRight = pill:GetLeft() < sc:GetLeft() + 40, pill:GetRight() > sc:GetRight() - 40
+		ok(inLeft or inRight, "the pill is in a bottom corner")
+		if sz[2] >= 900 then ok(inLeft, "the pill is in the bottom-left corner") end
 		ok(pill:GetBottom() < sc:GetBottom() + 40, "the pill is at the bottom")
 
 		-- the real hit order: a click on the pill's centre lands on the pill

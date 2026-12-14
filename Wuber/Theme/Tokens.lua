@@ -7,7 +7,8 @@
 --   T.LayoutsHeld (speed: the refreshes lay each list card out once), T.textEpoch, T.FONT_WAIT, T.WatchFont,
 --   T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth,
 --   T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
---   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER
+--   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER,
+--   T.SHARE_SHORT, T.SHARE_TALL, T.ScreenSize, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take)
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
 -- Later: (none)
@@ -481,10 +482,18 @@ local ACCENT_W = 561
 Mod.FONT_W, Mod.ACCENT_W = INTER_W, ACCENT_W
 
 -- MeasureText(text, size, weight): how wide the text is in Inter (UI units), a little generous.
+-- (the sum of a text's letter widths never changes: kept per weight, so a label redrawn every second with the same
+-- words is not added up again letter by letter; forgotten whole at 600 texts, so a clock's texts cannot pile up)
+local sums, sumCount = {}, 0
 local function measureAt(text, px, weight)
-	text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW")
+	text = tostring(text or "")
 	local tbl = INTER_W[weight or "medium"] or INTER_W.medium
-	local sum = 0
+	local kept = sums[tbl]
+	local sum = kept and kept[text]
+	if sum then return sum * px / 1000 * 1.03 end
+	local raw = text
+	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW")
+	sum = 0
 	for i = 1, #text do
 		local b = text:byte(i)
 		if b >= 32 and b <= 126 then
@@ -495,6 +504,13 @@ local function measureAt(text, px, weight)
 			sum = sum + ACCENT_W -- one character that isn't plain ASCII (its other bytes add nothing)
 		end
 	end
+	if sumCount >= 600 then sums, sumCount, kept = {}, 0, nil end
+	if not kept then
+		kept = {}
+		sums[tbl] = kept
+	end
+	kept[raw] = sum
+	sumCount = sumCount + 1
 	return sum * px / 1000 * 1.03
 end
 function T.MeasureText(text, size, weight)
@@ -1747,3 +1763,41 @@ function T.SetTheme(id)
 end
 
 W.OnLogin(function() T.ApplyTheme(T.ThemeId()) end)
+
+---------------------------------------------------------------------------
+-- (2.6.5) Small game windows: the share of the screen a big piece may take
+---------------------------------------------------------------------------
+
+-- The screen is UIParent after the UI scale (1280x720 and 1366x768 windows at UI scale 1 are 768 units tall; a 1080p
+-- screen at UI scale 0.71 is 1080). A short screen (SHARE_SHORT units tall or less) gives each piece its small share,
+-- a tall one (SHARE_TALL or more) its big share, which is set so big screens keep the sizes they always had.
+local SHARE_SHORT, SHARE_TALL = 800, 1080
+T.SHARE_SHORT, T.SHARE_TALL = SHARE_SHORT, SHARE_TALL
+
+-- The screen's width and height (UIParent after the UI scale), each nil when not known.
+function T.ScreenSize()
+	local ok, sw, sh = pcall(function() local u = UIParent return u:GetWidth(), u:GetHeight() end)
+	if not ok then return nil, nil end
+	return W.Num(sw), W.Num(sh)
+end
+
+-- 0 on a short screen, 1 on a tall one, in between on the ones between; nil when the screen's size is not known.
+function T.Roomy()
+	local _, h = T.ScreenSize()
+	if not h or h <= 0 then return nil end
+	return math.max(0, math.min(1, (h - SHARE_SHORT) / (SHARE_TALL - SHARE_SHORT)))
+end
+
+-- The largest scale at which a box w x h (in its own units at scale 1) takes no more than its share of the screen:
+-- small = { share of the width, share of the height } on a short screen, big = the same on a tall one (nil: small).
+-- nil when the screen's size is not known (the caller keeps the size it had).
+function T.ScreenShare(w, h, small, big)
+	local sw, sh = T.ScreenSize()
+	w, h = W.Num(w), W.Num(h)
+	if not (sw and sh and w and h) or sw <= 0 or sh <= 0 or w <= 0 or h <= 0 or type(small) ~= "table" then return nil end
+	big = type(big) == "table" and big or small
+	local k = T.Roomy() or 0
+	local shareW = small[1] + (big[1] - small[1]) * k
+	local shareH = small[2] + (big[2] - small[2]) * k
+	return math.min(shareW * sw / w, shareH * sh / h)
+end

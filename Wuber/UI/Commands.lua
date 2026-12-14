@@ -4,7 +4,7 @@
 -- API: W.SelfTest, W.SlashCommand, W.MissingParts, SLASH_WUBER1, SLASH_WUBER2, BINDING_HEADER_WUBER, BINDING_NAME_WUBER_TOGGLE
 -- Internals: (none)
 -- Uses: (none: Core via W)
--- Later: Core.Perf (W.Perf.Command: /wuber perf), FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug; UI.Bug.OpenImprove: /wuber improve), Drive.Careful (DR.ClearUnsure: /wuber improve clear), UI.Tips (IsOn, SetOn, ShowNow, ShowAgain: /wuber tips),
+-- Later: Core.Perf (W.Perf.Command: /wuber perf), FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug; UI.Bug.OpenImprove: /wuber improve; UI.Bug.OpenNetReport: /wuber netreport), Drive.Careful (DR.ClearUnsure: /wuber improve clear), UI.Tips (IsOn, SetOn, ShowNow, ShowAgain: /wuber tips),
 --   /wuber why: UI.Tips (Why), UI.Bird (Why), UI.FlightPins (Why), UI.InFlight (Why), UI.Driver.Customers (WhyInvite), UI.Rider.Home (WhyUsual, WhyBounty),
 --   UI.Coach (Why), Net.Update (Why), UI.Moments (WhyMilestone), UI.WhatsNew (Why)
 -- Events: listens login; fires SETTINGS
@@ -14,6 +14,7 @@
 --
 -- Commands: /wuber (and /ride) open or close the app; everything else lives in the app's
 -- Settings screen. "/wuber help" (and any word Wuber doesn't know) opens Settings.
+-- "/wuber netreport" opens this session's network report to copy (UI.Bug: counts only, no names; a line on Help says so).
 -- "/wuber bug" opens the bug report to copy (UI.Bug; also "Report a bug" in Settings and Help).
 --
 -- "/wuber tips" turns the login tips on and shows one now (already on: the last tip again); "/wuber tips off" turns them off (also Settings > Riding > Tips).
@@ -38,6 +39,20 @@ local Y = "|cffffd200" -- command colour
 local R = "|r"
 
 local function say(text) W.Print(text) end
+
+-- The game's own words for the last channel notice, without the channel's name in brackets; the notice's name where
+-- the game has no sentence for it, or one that needs a player's name. nil: no notice this session.
+local function channelReason()
+	local notice = type(W.net) == "table" and W.net.chanNotice or nil
+	local name = type(notice) == "table" and str(notice.name) or nil
+	if not name then return nil end
+	local text = str(_G["CHAT_" .. name .. "_NOTICE"])
+	if text then
+		text = text:gsub("|Hchannel:[^|]*|h%[[^%]]*%]|h", ""):gsub("%[%%s%]", ""):match("^%s*(.-)%s*$")
+		if text ~= "" and not text:find("%", 1, true) then return text end
+	end
+	return name
+end
 
 local function toggleWindow()
 	local ui = W.UI
@@ -96,6 +111,17 @@ local function improve(rest)
 	end
 end
 
+-- /wuber netreport: this session's network figures to copy, counts only (UI.Bug); nothing is sent.
+local function netReport()
+	local ui = W.UI
+	local b = type(ui) == "table" and ui.Bug or nil
+	if type(b) == "table" and type(b.OpenNetReport) == "function" then
+		W.Safe("netreport", b.OpenNetReport)
+	else
+		say(W.L["The bug report isn't loaded. Restart the game to finish updating Wuber."])
+	end
+end
+
 local function drive(arg)
 	local provider = W.Provider()
 	if provider then
@@ -119,7 +145,7 @@ local function drive(arg)
 		say(W.L["Driver mode isn't loaded, so riders can't see you yet."])
 	elseif on then
 		say(W.Lf("You're online as a driver at %s.", W.Money(c.price)))
-		if not W.OnNetwork() then say(W.L["You're not on the Wuber network yet, so riders can't see you unless your community is joined."]) end
+		if not W.Mod("UI.Kit").onNetwork() then say(W.L["Wuber can't send messages right now, so riders may not see you. Your adverts in chat still work."]) end
 	else
 		say(W.L["You're offline."])
 	end
@@ -199,7 +225,8 @@ local function ping()
 	if sent then
 		say(W.L["Drivers have been asked to check in."])
 	elseif why == "offline" then
-		say(W.L["You're not on the Wuber network yet."])
+		-- (a channel given up still reaches drivers by whisper: nobody known to ask is not "off the network")
+		W.Print(W.Mod("UI.Kit").onNetwork() and W.L["Can't ping right now"] or W.L["Wuber can't send messages right now."])
 	else
 		say(W.Lf("Wait %s s before asking again.", tostring(why)))
 	end
@@ -557,7 +584,12 @@ function W.SelfTest()
 		{ "ChatFrame_AddMessageEventFilter", has(ChatFrame_AddMessageEventFilter)
 			or (type(ChatFrameUtil) == "table" and has(ChatFrameUtil.AddMessageEventFilter)) },
 	})
-	add(W.L["Network channel joined"], W.OnNetwork(), { W.L["not joined yet (or 10 channels already)"] })
+	-- the reason is the game's own last notice about our channel (Net.Inbox keeps it for this session)
+	local reason = channelReason()
+	add(W.L["Wuber channel (optional)"], W.OnNetwork(), { reason and W.Lf("not joined: %s", reason) or nil })
+	-- (2.6.5) free chat channel slots, counted up to the 3 wanted; information, never a failed check
+	local free = W.FreeChannelSlots and W.FreeChannelSlots()
+	if free then add(W.Lf("Chat channel slots free: %d of 3 wanted", math.min(free, 3)), true) end
 	group(W.L["Invites and groups"], {
 		{ "InviteUnit", (type(C_PartyInfo) == "table" and has(C_PartyInfo.InviteUnit)) or has(InviteUnit) },
 		{ "AcceptGroup", has(AcceptGroup) },
@@ -637,6 +669,8 @@ local function run(msg)
 		bug()
 	elseif cmd == "improve" then
 		improve(rest)
+	elseif cmd == "netreport" then
+		netReport()
 	elseif cmd == "findlog" then
 		if type(W.FindLog) == "table" then
 			if rest:lower() == "clear" and type(W.FindLog.Clear) == "function" then
@@ -673,7 +707,7 @@ local DRIVE_PARTS = {
 }
 -- Rider-side parts that load late: a table of that name under W.UI (UI.Bug, UI.Fold, UI.Share, UI.Bird, UI.Tips).
 local UI_PARTS = { "Bug", "Fold", "Share" }
-local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" } } -- modules without a UI.* table: a function on the module
+local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" } } -- modules without a UI.* table: a function on the module
 function W.MissingParts()
 	local DR = W.Drive
 	local out = {}
@@ -687,16 +721,20 @@ function W.MissingParts()
 	if type(W.Words) ~= "table" then out[#out + 1] = "Core_Words" end -- Core/Words.lua (2.4.2): the spam check reads it
 	if type(W.FindLog) ~= "table" then out[#out + 1] = "Net_FindLog" end
 	if type(W.ForYou) ~= "function" then out[#out + 1] = "Net_ForYou" end
+	if type(W.HelperChannelHint) ~= "function" then out[#out + 1] = "Net_HelperChannels" end
 	if type(W.Heading) ~= "table" then out[#out + 1] = "Net_Heading" end
+	if type(W.FreeChannelSlots) ~= "function" then out[#out + 1] = "Net_Slots" end
+	if not W.modules["Net.Channels"] then out[#out + 1] = "Net_Channels" end -- (2.6.5: the name walk; without it W.CHANNEL_CYCLE_ON stays nil, the one name as before)
 	-- Theme/Flow.lua (2.6.0): rows that flow; the screens fall back to their old widths without it
 	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it
 	if type(W.Theme) ~= "table" or type(W.Theme.Stack) ~= "function" then out[#out + 1] = "Theme_Stack" end
 	for _, p in ipairs(MOD_PARTS) do
-		local ok, mod = pcall(W.Mod, p[1])
+		local ok, mod = false, nil
+		if W.modules[p[1]] then ok, mod = pcall(W.Mod, p[1]) end -- (asking the registry for a module not loaded is a login error)
 		if not ok or type(mod) ~= "table" or type(mod[p[2]]) ~= "function" then out[#out + 1] = p[1]:gsub("%.", "_") end
 	end
-	if W.RINGS_WAS_ON then for _, p in ipairs({ { "Rings", "tick" }, { "RingBudget", "arrange" }, { "RingGuard", "drop" }, { "RingRider", "tick" }, { "RingList", "tick" }, { "RingTrust", "tick" } }) do if not (W.modules["Net." .. p[1]] and type(W.Mod("Net." .. p[1])[p[2]]) == "function") then out[#out + 1] = "Net_" .. p[1] end end end -- rings
+	if W.RINGS_WAS_ON then for _, p in ipairs({ { "Rings", "tick" }, { "RingBudget", "arrange" }, { "RingGuard", "drop" }, { "RingRider", "tick" }, { "RingTurn", "step" }, { "RingList", "tick" }, { "RingTrust", "tick" } }) do if not (W.modules["Net." .. p[1]] and type(W.Mod("Net." .. p[1])[p[2]]) == "function") then out[#out + 1] = "Net_" .. p[1] end end end -- rings
 	return out
 end
 if W.RINGS_ON then W.RINGS_WAS_ON = true; for _, n in ipairs(W.MissingParts()) do if n:find("^Net_Ring") then W.RINGS_ON, W.RINGS_LISTS_ON = false, false end end end -- rings

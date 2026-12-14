@@ -4,7 +4,7 @@
 -- total new texture budget < 7 MB, expected frame counts and content, strict 2 px transparent
 -- gutters on every cell,
 -- numeric seamless loop continuity (last -> first step matches mean adjacent step),
--- edge-dilated BLEND RGB (no black halo fringe), and byte-identity of all 15 existing FX TGAs.
+-- edge-dilated BLEND RGB (no black halo fringe), and byte-identity of the existing FX TGAs (2.6.5: the portal's opening, arrival and milestone sheets left for the after-dark art).
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -110,18 +110,13 @@ local ALL_NEW = {
 }
 
 local EXISTING_BASELINE = {
-	["arrival.tga"]          = { size = 2097170, a = 50948, b = 32913, djb = 1393984667 }, -- 2.6.0: the flat effects
-	["arrival_gold.tga"]     = { size = 2097170, a = 46189, b = 10010, djb = 1876080480 }, -- (tools/make_media.py;
 	["badges.tga"]           = { size = 1048594, a = 1071,  b = 46430, djb = 1319177670 }, -- 2.6.0: the flat phone tiles (tools/make_media.py)
 	["crown.tga"]            = { size = 524306,  a = 9909,  b = 31235, djb = 1642202544 },
 	["emblem.tga"]           = { size = 2097170, a = 64852, b = 3370,  djb = 1823739836 }, -- 2.6.0: the flat phone disc
 	["emblem_teal.tga"]      = { size = 2097170, a = 40834, b = 34308, djb = 1345913607 }, -- (tools/make_media.py)
-	["milestone.tga"]        = { size = 1048594, a = 60198, b = 16515, djb = 1701972295 }, -- the gold twin by
-	["parts.tga"]            = { size = 524306,  a = 55946, b = 19464, djb = 1447003043 }, -- make_fx.py --gold)
+	["parts.tga"]            = { size = 524306,  a = 55946, b = 19464, djb = 1447003043 },
 	["portal_loop.tga"]      = { size = 1048594, a = 7863,  b = 43121, djb = 11986725   },
 	["portal_loop_gold.tga"] = { size = 1048594, a = 48055, b = 5663,  djb = 1201369522 },
-	["portal_open.tga"]      = { size = 2097170, a = 29165, b = 49812, djb = 1518744691 },
-	["portal_open_gold.tga"] = { size = 2097170, a = 29282, b = 21347, djb = 1712869432 },
 	["rays.tga"]             = { size = 262162,  a = 11350, b = 32586, djb = 1827283541 },
 	["runes.tga"]            = { size = 262162,  a = 26754, b = 28300, djb = 1331241771 },
 	["runes_gold.tga"]       = { size = 262162,  a = 23874, b = 2246,  djb = 1913466015 },
@@ -270,7 +265,7 @@ end)
 
 -- (2.6.0, N1) the arcane tether left the addon (tests/fx/look_removed_test.lua): its strip and cap checks went with it
 
-test("arcane fx: all 15 existing Wuber/Media/fx TGA sheets decode byte-identical to baseline", function()
+test("arcane fx: the existing Wuber/Media/fx TGA sheets decode byte-identical to baseline", function()
 	for name, want in pairs(EXISTING_BASELINE) do
 		local raw = tgaUncompressed(T.readFile(FXDIR .. "/" .. name))
 		ok(raw, name .. " still exists and decodes")

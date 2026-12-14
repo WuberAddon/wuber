@@ -119,7 +119,9 @@ test("h24 v bk: Trips (folded and unfolded) the big page title overlaps no word 
 			tr.scrollTarget = 0 w:advance(0.3)
 			local view = H.rect(tr.clip)
 			local t = H.rect(tr.title)
-			ok(t.h >= 34, "the title is display size (" .. t.h .. ")")
+			-- (2.6.5) in the window's own units: display size is 28 with its 1.2 line, 33.6 (34 on screen held only at 1.15)
+			local th = t.h / H.effScale(tr.title)
+			ok(th >= 33, "the title is display size (" .. th .. ")")
 			for _, it in ipairs(inView(tr.content, view)) do
 				if it.obj ~= tr.title then
 					ok(not overlap(it.r, t), (folded and "folded " or "unfolded ") .. n .. " trips: the title lies over '" .. plain(it.what):sub(1, 24) .. "'")
