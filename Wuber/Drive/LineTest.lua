@@ -2,7 +2,7 @@
 -- Purpose: The dry run behind "What would this line do?": what Auto mode would do with one chat line, and why.
 -- API: DR.WouldDo
 -- Internals: SOURCES, money, careful
--- Uses: Drive.Careful, Drive.Service
+-- Uses: Drive.Careful, Drive.AutoReply, Drive.Service
 -- Later: UI.Settings.Rows (the Settings box calls DR.WouldDo)
 -- Events: (none)
 -- Standalone: no
@@ -14,7 +14,8 @@
 -- nothing, invites nobody, and changes no queue, lead, customer or saved value.
 
 local _, W = ...
-local Mod = W.Module("Drive.LineTest", { "Drive.Careful", "Drive.Service" })
+local Mod = W.Module("Drive.LineTest", { "Drive.Careful", "Drive.AutoReply", "Drive.Service" })
+local AutoReplyMod = W.Mod("Drive.AutoReply")
 
 W.Drive = W.Drive or {}
 local DR = W.Drive
@@ -88,7 +89,11 @@ function DR.WouldDo(text, source)
 	-- (the public reader treats a portal request for one place we serve like a request)
 	if isPublic and verdict ~= "invite" and opts.answerPortals ~= false and DR.PortalAsk then
 		portal = DR.PortalAsk(text)
-		if portal then verdict, reason = "invite", W.Lf("a portal request for %s", tostring(portal)) end
+		if portal then
+			local needsSupplies = AutoReplyMod and AutoReplyMod.NeedsMageSupplies and AutoReplyMod.NeedsMageSupplies(text)
+			verdict = needsSupplies and "lead" or "invite"
+			reason = W.Lf("a portal request for %s", tostring(portal))
+		end
 	end
 	if verdict == "ignore" then return result("ignore", why(reason)) end
 	-- the price rules (public chat, and whispers that clearly ask)
