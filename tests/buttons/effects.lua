@@ -153,7 +153,7 @@ G.rider3 = {
 	{ id = "2 <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Ratchet <Button> @Home.lua", action = "click", on = "where_to_three", expect = "changed" },
 	{ id = "Sort: Price <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
-	{ id = "Free only <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "Open now <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "All <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "(long text) <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "[icons] <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },

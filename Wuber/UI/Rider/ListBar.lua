@@ -1,5 +1,5 @@
 -- Module: UI.Rider.ListBar
--- Purpose: the thin sort and filter row of Home's driver list (Sort chip, Free only chip; it stands right above the
+-- Purpose: the thin sort and filter row of Home's driver list (Sort chip, Open now chip; it stands right above the
 --   driver rows), and under the list: "N busy drivers hidden · Show", "Seen in the last 48 hours", and the grey line
 --   that says listings cannot be checked. Also the one place that decides whether a driver's note may be
 --   shown (NoteOf). Reads the roster rules from W.DriverList (Net.DriverList, Build A).
@@ -15,7 +15,7 @@
 --
 -- Sort is kept in W.db.ui.driverSort ("price" = Home's order as it always was, "ready" = open first, then busy by
 -- the shortest queue, then paused; "best" (2.6.0) = W.DriverList's overall order: ready now, a complete crew, the
--- shorter queue and usual summon, the lower price, more confirmed summons). The chip goes Price, Ready now, Best. Free only is the rider's choice for this session only: a rider who left it on
+-- shorter queue and usual summon, the lower price, more confirmed summons). The chip goes Price, Ready now, Best. Open now is the rider's choice for this session only: a rider who left it on
 -- and sees an empty list next week would think Wuber is dead. Nothing here sends anything: the chips only change
 -- what the rider's own list shows; a tap on a recent place is the existing bell (UI.ToggleWatch).
 
@@ -41,17 +41,17 @@ local WORDS = W.LWords(function() return {
 	sortPrice = W.L["Sort: Price"],
 	sortReady = W.L["Sort: Ready now"],
 	sortBest = W.L["Sort: Best"],
-	free = W.L["Free only"],
+	free = W.L["Open now"],
 	line = W.L["Drivers set their own price and note. Wuber can't check them."],
 	recent = W.L["Seen in the last 48 hours:"],
 	sortTipTitle = W.L["Sort the list"],
 	sortTipBody = W.L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] .. " " .. W.L["Best: drivers who can summon you now come first, then the quickest and cheapest."],
-	freeTipTitle = W.L["Free only"],
+	freeTipTitle = W.L["Open now"],
 	freeTipBody = W.L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."],
 	lineTipTitle = W.L["Listings are not checked"],
 	lineTipBody = W.L["Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon."],
 	showTipTitle = W.L["Show every driver"],
-	showTipBody = W.L["Turn Free only off."],
+	showTipBody = W.L["Turn Open now off."],
 	recentTipBody = W.L["Places where two or more drivers were seen in the last 48 hours. Tap one to be told when a driver to that place comes online."],
 } end)
 Mod.WORDS = WORDS
@@ -95,8 +95,8 @@ function Mod.NoteOf(d)
 	return n
 end
 
--- The rows Home shows: list (already matched to the search) kept to free drivers while Free only is on, in the
--- chosen order. Returns the new list and how many drivers Free only left out.
+-- The rows Home shows: list (already matched to the search) kept to open drivers while Open now is on, in the
+-- chosen order. Returns the new list and how many drivers Open now left out.
 function Mod.Apply(list)
 	local out, hidden = {}, 0
 	local DL = W.DriverList
@@ -210,7 +210,7 @@ function Mod.LayoutBar(s, on, y)
 end
 
 -- Under the list: the hidden count, the recent places, and the listings note. Places the foot at y; returns its height
--- with the gap under it (0: hidden). hidden: how many drivers Free only left out; shown: rows on the list.
+-- with the gap under it (0: hidden). hidden: how many drivers Open now left out; shown: rows on the list.
 function Mod.LayoutFoot(s, hidden, shown, y)
 	local foot = s.listFoot
 	if not foot then return 0 end
