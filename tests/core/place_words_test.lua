@@ -77,6 +77,146 @@ test("place words: every town and city has a side or is named here as neutral", 
 	T.clean(w)
 end)
 
+test("place words: every town and city of the first 79 places is offered to its own faction only", function()
+	local SIDES = dofile(T.dir .. "/lib/place_sides.lua") -- (typed from the game's facts, not from the addon's list)
+	for faction, mine in pairs({ Horde = "H", Alliance = "A" }) do
+		local w, _, W = sided(faction)
+		local seen = 0
+		for i = 1, 79 do
+			local p = W.PLACES[i]
+			local side = "" -- (dungeons and zones are both factions')
+			if p.kind == "town" or p.kind == "city" then
+				side = SIDES[p.name]
+				ok(side, p.name .. ": not in tests/lib/place_sides.lua")
+				seen = seen + 1
+			end
+			local want = side == "" or side == mine
+			eq(W.PlaceForMe(p), want, faction .. ": " .. p.name)
+			if W.PlaceUsable then eq(W.PlaceUsable(p), want, faction .. " (PlaceUsable): " .. p.name) end
+		end
+		local listed = 0
+		for _ in pairs(SIDES) do listed = listed + 1 end
+		eq(seen, listed, "every town in the table is one of the places")
+		T.clean(w)
+	end
+end)
+
+test("place words: /wuber feathermoon opens its page for an Alliance character, not for a Horde one", function()
+	for faction, usable in pairs({ Horde = false, Alliance = true }) do
+		local w = T.newWorld()
+		local r = T.rider(w, T.TESTCHAR, { faction = faction })
+		T.settle(w)
+		local W = r.W
+		local sent = W.net.sent
+		r:slash("/wuber feathermoon")
+		if W.UI.state.splashing then W.UI.EndSplash() end
+		w:advance(0.5)
+		W.UI.RefreshNow()
+		local ui = W.UI.state
+		if usable then
+			eq(ui.screen, "confirm", faction .. ": the place's page")
+			eq(ui.placeName, "Feathermoon Stronghold", faction)
+		else
+			eq(ui.screen, "home", faction .. ": no place page for an enemy town")
+			eq(ui.filter and ui.filter.place, nil, faction .. ": no place picked")
+			eq(ui.screens.home.search.edit:GetText(), "feathermoon", faction .. ": the words are in the box")
+		end
+		eq(W.Booking.State().active and true or false, false, faction .. ": nothing booked")
+		ok(W.net.sent - sent <= 0, faction .. ": nothing sent")
+		eq(#w.errors, 0, table.concat(w.errors, "; "))
+		T.clean(w)
+	end
+end)
+
+-- Every one-word name of length len (a place's own, or one players type) with the letters at the given positions made
+-- wrong, where no OTHER name of any place (samePlaceToo), or of another place, comes within two edits of the result:
+-- so only the name itself can explain what the matcher answers.
+local function misspelt(W, len, positions, samePlaceToo)
+	local all = {}
+	for _, p in ipairs(W.PLACES) do
+		all[#all + 1] = { W.NormPlace(p.name), p }
+		for _, n in ipairs(p.names) do all[#all + 1] = { W.NormPlace(n), p } end
+	end
+	local out = {}
+	for _, e in ipairs(all) do
+		local name, p = e[1], e[2]
+		if #name == len and name:match("^%a+$") then
+			local word = name
+			for _, i in ipairs(positions) do
+				local wrong = word:sub(i, i) == "q" and "j" or "q"
+				word = word:sub(1, i - 1) .. wrong .. word:sub(i + 1)
+			end
+			local clear = true
+			for _, o in ipairs(all) do
+				local other = o[1] ~= name and (samePlaceToo or o[2] ~= p)
+				if other and W.EditDistance(word, o[1], 2) <= 2 then clear = false break end
+			end
+			if clear then out[#out + 1] = { word = word, name = name, place = p.name } end
+		end
+	end
+	ok(#out > 0, "control: there are names of " .. len .. " letters to misspell")
+	return out
+end
+
+test("place words: typos start at six letters, and two of them at eight", function()
+	local w, _, W = sided("Neutral") -- (every place offered: the limits are under test, not the sides)
+	for _, m in ipairs(misspelt(W, 5, { 3 }, true)) do
+		eq(gives(W, m.word), "none", "5 letters, one wrong: " .. m.word .. " for " .. m.name)
+	end
+	for _, m in ipairs(misspelt(W, 6, { 3 })) do
+		eq(gives(W, m.word), m.place, "6 letters, one wrong: " .. m.word .. " for " .. m.name)
+	end
+	for _, m in ipairs(misspelt(W, 7, { 2, 5 }, true)) do
+		eq(gives(W, m.word), "none", "7 letters, two wrong: " .. m.word .. " for " .. m.name)
+	end
+	for _, m in ipairs(misspelt(W, 8, { 2, 5 })) do
+		eq(gives(W, m.word), m.place, "8 letters, two wrong: " .. m.word .. " for " .. m.name)
+	end
+	T.clean(w)
+end)
+
+-- A Horde rider on Home with the "Where to?" box ready for typing.
+local function atTheBox(w)
+	local r = T.rider(w, T.TESTCHAR)
+	T.settle(w)
+	local UI = r.W.UI
+	UI.Toggle(true)
+	w:advance(2.5)
+	UI.Show("home")
+	w:advance(1)
+	return r, UI.state, UI.state.screens.home.search.edit
+end
+
+test("place words: the Where to? box keeps every word, unlike the command", function()
+	local w = T.newWorld()
+	local r, ui, box = atTheBox(w)
+	local function picked(text)
+		r:type(box, text, false)
+		w:advance(0.5)
+		return ui.filter and ui.filter.place
+	end
+	eq(picked("gadget"), "Gadgetzan", "control: the box does read a place")
+	eq(picked("to gadget"), nil, "a lead-in word is not dropped: it may be part of a driver's name")
+	eq(picked("gadget express"), nil, "one word naming a place does not make the whole line that place")
+	eq(picked("dgetz"), nil, "letters from the middle of a name match nothing")
+	eq(#w.errors, 0, table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
+test("place words: Enter in the Where to? box with two places fitting opens the first", function()
+	local w = T.newWorld()
+	local r, ui, box = atTheBox(w)
+	eq(gives(r.W, "zul"), "ask", "control: two places fit")
+	r:type(box, "zul")
+	w:advance(1)
+	r.W.UI.RefreshNow()
+	w:advance(0.3)
+	eq(ui.filter and ui.filter.place, "Zul'Farrak", "the first of them")
+	ok(r:findText("^Drivers to Zul'Farrak", true)[1], "its list is headed on Home")
+	eq(#w.errors, 0, table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
 test("place words: the game's own names for cities and zones, in any script", function()
 	local w, r, W = sided("Horde")
 	local names = { [1446] = "Танарис", [1413] = "Das Brachland", [1454] = "奥格瑞玛", [1452] = "Berceau-de-l'Hiver" }
