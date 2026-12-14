@@ -260,7 +260,7 @@ test("d2 g: the OpenMap line is the last row of the drivers list, with its x", f
 	-- it no longer floats over the map: it stands under the list's top
 	ok(hint:GetTop() <= home.clip:GetTop() + 0.01, "inside the list, not over the map")
 	ok(hint.close and H.visible(hint.close), "its x")
-	-- (driver list) the Sort and Free only bar above the list puts the last row under the fold of this window: the player scrolls to it
+	-- (driver list) the Sort and Open now bar above the list puts the last row under the fold of this window: the player scrolls to it
 	c:scrollIntoView(hint.close)
 	c:click(hint.close)
 	w:advance(1)

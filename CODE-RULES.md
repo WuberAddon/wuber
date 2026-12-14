@@ -38,7 +38,7 @@ Wuber is a WoW Forever (Interface 16001, Lua 5.1) addon: a Warlock summon called
 - Never copy `W.db`, `W.Char()`, `W.drivers`, `W.ride`, `W.incoming` or `W.SendStage` into a module-level local. A local that is reassigned and used elsewhere is a hook slot or accessor on `Mod`, never an exported value.
 - Do not write into another module's table, except a hook slot its header lists (`sets X.y`).
 - **Public names never change.** `W.*`, `UI.*`, `DR.*`, `D.*`, `T.*`, `FX.*`, `W.Map.*`, `WuberAPI.*` keep name and behaviour, even if you move the code. Tests replace many of them at run time: a call made through a table must stay a call through that table (and one through a local stays local).
-- A module is 100 to 2,000 lines (check.lua warns over 1,500). Split by job, not by size.
+- A module has no hard line cap (check.lua only warns, over 1,500 and over 2,000 lines). Split by job, when there is a natural seam, not by size.
 
 ## Add a new module
 

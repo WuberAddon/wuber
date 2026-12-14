@@ -461,6 +461,10 @@ local function afterChange()
 		local c = customerOf(key)
 		if not c then
 			rideGone(key, r)
+		elseif c.gifted and r.giftSent ~= c.state then
+			-- (2.7.0) the rider is told, and told again at each later step (a lost whisper must not leave them paying)
+			r.giftSent = c.state
+			W.SendGift(r.id, r.buyer)
 		elseif r.price and c.price ~= r.price and c.coupon ~= "available" and c.coupon ~= "redeemed"
 			and (c.state == "joined" or c.state == "queued" or c.state == "invited") then
 			c.price = r.price

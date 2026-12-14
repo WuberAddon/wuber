@@ -449,11 +449,12 @@ local function nowWall()
 	return (type(time) == "function" and time()) or 0
 end
 
--- Unfinished riders listed (every state except lead, done and paid).
+-- Unfinished riders listed (every state except lead, done, paid and a landed gifted summon).
 function DR.UnfinishedCount()
 	local n = 0
 	for _, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
-		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid" then
+		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid"
+			and not (c.state == "arrived" and c.gifted and not c.walked) then
 			n = n + 1
 		end
 	end
@@ -700,6 +701,7 @@ function DR.SetOpt(key, value)
 		if DR.PumpInvites then DR.PumpInvites() end
 	end
 	if key == "ritual" then DR.lastCd = nil end
+	if key == "acceptUnder" and DR.SettleShort then DR.SettleShort() end
 	if key == "clickersOffline" or key == "crewOnCall" then DR.AutoPauseCheck() end -- (2.5.1/2.6.2) the crew pause lifts or comes back at once
 	W.Fire("SETTINGS", "drive." .. key)
 	DR.Changed()
