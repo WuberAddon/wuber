@@ -907,15 +907,15 @@ function DR.FinishedInGroup()
 	if DR.opts().kickAfter == false or not (W.InGroup() and DR.IsLeader()) then return out end
 	local t = GetTime()
 	for _, c in pairs(DR.customers or {}) do
-		local finished = c.state == "done" or c.state == "paid"
+		local finished = c.state == "done" or c.state == "paid" or (c.state == "arrived" and c.gifted and not c.walked)
 		if finished and DR.units[c.key] ~= nil and not DR.IsCrewKey(c.key)
 			and (c.kicks or 0) < 3 and t - (c.kickedAt or -100) >= 8 then
 			out[#out + 1] = c
 		end
 	end
 	table.sort(out, function(a, b)
-		local ta = a.doneAt or a.paidAt or a.at or 0
-		local tb = b.doneAt or b.paidAt or b.at or 0
+		local ta = a.doneAt or a.paidAt or a.arrivedAt or a.at or 0
+		local tb = b.doneAt or b.paidAt or b.arrivedAt or b.at or 0
 		if ta ~= tb then return ta < tb end
 		if (a.order or 0) ~= (b.order or 0) then return (a.order or 0) < (b.order or 0) end
 		return (a.key or "") < (b.key or "")
@@ -1324,7 +1324,7 @@ end
 
 local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "tries", "caster", "cashier",
 	"greeted", "thanked", "reminded", "walked", "wuberRide", "wuberBuyer", "wuberLabel", "wuberPrice", "dest", "station", "wuberVer", "prepaid",
-	"voucher", "cover", "fullFare", "paidAt", -- (round 9) a redeemed raincheck: paid on arrival after a /reload
+	"voucher", "cover", "fullFare", "paidAt", "gifted", -- (round 9) a redeemed raincheck: paid on arrival after a /reload
 	"coupon", "couponReqId", "couponNotified", "couponPaid", -- (#766) ride coupon state across /reload
 	-- (2.4 fix round, HUNT-120) an automatic invite stays one (Oops is still offered, an Oops clicked is still owed);
 	-- (HUNT-126) "gone": a paid rider who has left the group (his row stays for the thanks). Old saved data has none of them.

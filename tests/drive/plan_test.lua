@@ -79,6 +79,33 @@ test("drive.plan: I13 the queue row follows the big button (Summon / Summoning /
 	T.clean(w)
 end)
 
+test("#792 drive.plan: a Gifted stamp reaches the crew windows (before and after the rider joins)", function()
+	for _, early in ipairs({ false, true }) do
+		local w = H.NewWorld({ restricted = true })
+		local names = { ANA, BEA, CAL }
+		local ana = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", saved = { Wuber = crewSaved(ANA, names, ANA) } })
+		local bea = w:addClient(BEA, { spot = SPOT, class = "WARLOCK", saved = { Wuber = crewSaved(BEA, names, ANA) } })
+		w:addClient(CAL, { spot = SPOT, class = "WARLOCK", saved = { Wuber = crewSaved(CAL, names, ANA) } })
+		w:group(names)
+		w:advance(1)
+		ana.W.Drive.SetOpen(true)
+		w:advance(2)
+		w:addBot("Dan Miller")
+		w:botWhisper("Dan Miller", ana, "summon pls")
+		if not early then w:advance(3.5) end
+		local c = ana.W.Drive.customers[key("Dan Miller")]
+		ok(c, "Dan is on the list")
+		if early then ok(ana.W.Drive.Rank(c.state) < ana.W.Drive.Rank("joined"), "control: not joined yet: " .. c.state) end
+		ok(ana.W.Drive.SetGifted("Dan Miller"), "stamped")
+		w:advance(8)
+		local other = bea.W.Drive.customers[key("Dan Miller")]
+		ok(other, "the other window lists Dan")
+		eq(other.gifted, true, (early and "stamped before joining" or "stamped in the group") .. ": the crew window knows")
+		eq(bea.W.Drive.Due(other), 0, "and asks nothing")
+		T.clean(w)
+	end
+end)
+
 -- raid summons: a raider who has the summon window is listed on the console
 -- ("has the summon window"), so the button must not say "nobody waiting" while they are there.
 test("drive.plan BRIEF20 B5: raid summons never say nobody waiting while a raider has the summon window", function()
