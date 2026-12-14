@@ -24,6 +24,7 @@
 --                       unfolded, with the same checks, and shoots each named screen once (plus any look). "/lab auto all"
 --                       or a note naming none: every screen. The start line says about how many seconds it takes.
 --   L.AutoStop()        /lab auto stop
+--   A run cut off by a /reload goes on by itself after the login (or on the next press) with the screens left.
 --
 -- It NEVER presses anything that talks to other players: the only clicks are the named, local ones in
 -- AutoSteps.lua (Reset, Replay tips, switches that are put back), and while it runs the tour has every sender
@@ -1078,7 +1079,60 @@ local function watchJudge(r, subset)
 	return { n = n, seen = seen, missing = missing }
 end
 
+---------------------------------------------------------------------------
+-- Cut off by a /reload (or a logout): the next run goes on with the screens that are left (WuberLabDB.autoResume)
+---------------------------------------------------------------------------
+
+L.AUTO_RESUME_AUTO = 900    -- seconds: younger than this, the run goes on by itself after the login
+L.AUTO_RESUME_HAND = 1800   -- seconds: younger than this, the next "Auto check" goes on from where it was
+L.AUTO_RESUME_WAIT = 10     -- seconds after the login before it goes on by itself
+
+local function clock() return num(L.call(rawget(_G, "time"))) or 0 end
+
+-- the pending run of this character and this Wuber, at most maxAge old
+local function pendingRun(maxAge)
+	local db = L.db
+	local p = type(db) == "table" and db.autoResume
+	if type(p) ~= "table" or type(p.prior) ~= "table" or type(p.opts) ~= "table" then return nil end
+	local W = L.W()
+	if p.char ~= L.me or p.wuber ~= (W and str(W.VERSION)) or clock() - (num(p.at) or 0) > maxAge then return nil end
+	return p
+end
+
+-- the ids every view of which the cut-off run had looked at (or skipped)
+local function doneIds(prior)
+	local seen = {}
+	local function mark(id, view)
+		seen[id] = seen[id] or {}
+		seen[id][view] = true
+	end
+	for _, r in ipairs(prior.screens or {}) do mark(r.id, r.view) end
+	for _, r in ipairs(prior.results or {}) do if r.kind == "screen" then mark(r.id, r.view) end end
+	local out = {}
+	for _, s in ipairs(L.AutoScreens()) do
+		local v = seen[s.id]
+		if v and (s.only == "unfolded" or v.folded) and (not (s.unfold or s.only == "unfolded") or v.unfolded) then out[s.id] = true end
+	end
+	return out
+end
+
+-- the cut-off part's rows in front of this part's (a screen looked at again is kept once: the newer)
+local function mergePrior(r, prior)
+	local again = {}
+	for _, row in ipairs(r.screens) do again[row.id] = true end
+	local function front(old, new)
+		local out = {}
+		for _, row in ipairs(old or {}) do if not again[row.id] then out[#out + 1] = row end end
+		for _, row in ipairs(new) do out[#out + 1] = row end
+		return out
+	end
+	r.screens, r.results = front(prior.screens, r.screens), front(prior.results, r.results)
+	for k, v in pairs(prior.counts or {}) do r.counts[k] = (r.counts[k] or 0) + v end
+	for id, v in pairs(prior.steps or {}) do r.steps[id] = r.steps[id] or v end
+end
+
 function hooks.done(reason, last)
+	if run and run.prior then mergePrior(run, run.prior) end
 	local watched = nil
 	if run and not reason then
 		local okW, w = pcall(watchJudge, run, run.subset ~= nil)
@@ -1103,7 +1157,11 @@ function hooks.done(reason, last)
 		round = r.round, lang = r.lang }
 	saved.speed = L.SpeedTake and L.SpeedTake() or nil -- (speed job 2749) the timing pass's rows (AutoSpeed.lua)
 	saved.fit = L.AutoFitLines(L.W and L.W()) -- (text fit) the labels the fit rule could not fit, printed after the summary
-	if db then db.autoCheck = saved end
+	saved.resumed = r.prior and true or nil
+	if db then
+		db.autoCheck = saved
+		db.autoResume = reason == "logout" and { char = L.me, wuber = r.wuber, at = clock(), opts = r.opts, prior = saved } or nil
+	end
 	L.lastAuto = saved
 	if L.GameFactsInstant then pcall(L.GameFactsInstant, "auto") end -- (job 129) Game facts: the instant checks, at the end of a run
 	local line = ("Auto check%s: %d passed, %s"):format(reason and (" stopped (" .. tostring(reason) .. ") after " .. plural(#r.screens, "screen", "screens")) or "",
@@ -1212,6 +1270,16 @@ function L.AutoStart(opts)
 			for _, w in ipairs(words) do named[tostring(w):lower()] = true end
 		end
 	end
+	-- cut off by a /reload a moment ago and not asked for anything of its own: the screens that are left
+	local resume = pendingRun(L.AUTO_RESUME_HAND)
+	if resume and not (opts.fresh or (opts.words and #opts.words > 0 and not opts.resume)
+		or (opts.round == true) ~= (resume.opts.round == true) or (opts.lang == true) ~= (resume.opts.lang == true)) then
+		local o = resume.opts
+		opts = { words = o.words, exact = o.exact, full = o.full, round = o.round, lang = o.lang, shots = o.shots, shotWords = o.shotWords, resume = true }
+		if type(o.words) == "table" and #o.words > 0 then words, exact = o.words, o.exact == true end
+	else
+		resume = nil
+	end
 	local only
 	if words then
 		local ids, unknown = resolve(words, exact)
@@ -1225,6 +1293,21 @@ function L.AutoStart(opts)
 			for _, w in ipairs(opts.shotWords) do named[tostring(w):lower()] = true end
 		end
 	end
+	if resume then
+		local gone, rest = doneIds(resume.prior), {}
+		local ids = only
+		if not ids then
+			ids = {}
+			for _, s in ipairs(L.AutoScreens()) do ids[#ids + 1] = s.id end
+		end
+		for _, id in ipairs(ids) do if not gone[id] then rest[#rest + 1] = id end end
+		if #rest > 0 then
+			only = rest
+			say("Auto check: it was cut off, so it goes on with the " .. #rest .. " screens that are left.")
+		else
+			resume = nil
+		end
+	end
 	local up, win = rawget(_G, "UIParent"), winOf(W)
 	local cvar = rawget(_G, "C_CVar")
 	local getCVar = type(cvar) == "table" and cvar.GetCVar or rawget(_G, "GetCVar")
@@ -1234,7 +1317,9 @@ function L.AutoStart(opts)
 		allShots = opts.shots == true,
 		round = opts.round == true or nil, -- (job 4575) the Auto round: the photo tour's screenshots in the same walk (LangRound.lua)
 		lang = opts.lang == true or nil, -- (job 4579) the language run: only the screens a language test needs (LangRound.lua)
-		started = math.floor(L.Epoch and L.Epoch() or 0), wuber = str(W.VERSION), subset = only and table.concat(words, " ") or nil,
+		started = math.floor(L.Epoch and L.Epoch() or 0), wuber = str(W.VERSION), subset = only and words and table.concat(words, " ") or nil,
+		prior = resume and resume.prior or nil,
+		opts = { words = opts.words, exact = opts.exact, full = opts.full, round = opts.round, lang = opts.lang, shots = opts.shots, shotWords = opts.shotWords },
 		targeted = (opts.words == nil or #opts.words == 0) and only ~= nil or nil, shotNamed = named,
 		stepsFile = type(steps) == "table" and str(steps.name) or nil,
 		screen = ("%.0f x %.0f, UI scale %.2f"):format(num(m(up, "GetWidth")) or 0, num(m(up, "GetHeight")) or 0, num(m(up, "GetEffectiveScale")) or 0),
@@ -1269,8 +1354,22 @@ function L.AutoStart(opts)
 	return true
 end
 
+L.OnLogin(function()
+	L.After(L.AUTO_RESUME_WAIT, function()
+		local p = not run and pendingRun(L.AUTO_RESUME_AUTO)
+		if p then L.AutoStart({ resume = true, round = p.opts.round, lang = p.opts.lang }) end
+	end)
+end)
+
 function L.AutoStop(reason)
-	if not run then return false end
+	if not run then
+		-- (a run waiting to go on after a reload is called off)
+		if L.db and L.db.autoResume then
+			L.db.autoResume = nil
+			return true
+		end
+		return false
+	end
 	L.TourStop(reason or "/lab auto stop")
 	return true
 end

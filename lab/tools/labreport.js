@@ -300,6 +300,7 @@ function load(files) {
   let autoCheck = null;        // (job 105c) the newest Auto check run (WuberLabDB.autoCheck)
   const taxi = {};             // flight map facts per character (WuberLabDB.taxi, TaxiFacts.lua)
   const stow = {};             // Stowaways facts per character (WuberLabDB.stow, StowFacts.lua), with their account
+  const look = {};             // the 2.7.0 look: WuberLabDB.look270[character][check] = the newest result (Auto270.lua)
   const facts = {};            // (job 129) Game facts: id -> every entry of every account (WuberLabDB.facts)
   const passive = { on: [], sessions: [], release: {} };
   const trail = [];            // the usage trail (Trail.lua): "trail" and "huh" lines
@@ -345,6 +346,16 @@ function load(files) {
     if (db.stow && typeof db.stow === 'object' && !Array.isArray(db.stow)) {
       for (const [who, t] of Object.entries(db.stow)) {
         if (t && typeof t === 'object') (stow[who] || (stow[who] = [])).push({ account, t });
+      }
+    }
+    if (db.look270 && typeof db.look270 === 'object' && !Array.isArray(db.look270)) {
+      for (const [who, t] of Object.entries(db.look270)) {
+        if (!t || typeof t !== 'object') continue;
+        for (const [name, r] of Object.entries(t)) {
+          if (!r || typeof r !== 'object') continue;
+          const mine = look[who] || (look[who] = {});
+          if (!mine[name] || (r.at || 0) >= (mine[name].at || 0)) mine[name] = r;
+        }
       }
     }
     if (db.photoTour && typeof db.photoTour === 'object') {
@@ -420,7 +431,7 @@ function load(files) {
     trail.push({ t: Number(m[1]), char: m[2] || '?', kind: m[3], text: m[4], seq: seq++ });
   }
   trail.sort((a, b) => a.t - b.t || a.seq - b.seq);
-  return { chars, lines, problems, plan, runs: runList, login, photoTour, passive, trail, autoCheck, facts, taxi, stow };
+  return { chars, lines, problems, plan, runs: runList, login, photoTour, passive, trail, autoCheck, facts, taxi, stow, look };
 }
 
 // ---------------------------------------------------------------------------
@@ -1017,6 +1028,31 @@ function stowText(data) {
 }
 function stowHtml(data) {
   return '<h2>Stowaways facts</h2><pre>' + esc(stowText(data).slice(1).join('\n')) + '</pre>';
+}
+
+// The 2.7.0 look (lab/WuberLab/Auto270.lua): one line per check per character, the newest result. Fails first.
+function lookText(data) {
+  const out = ['== 2.7.0 look (what the Lab checked itself: PASS, FAIL or not run, with the value it saw)'];
+  const look = (data && data.look) || {};
+  const names = Object.keys(look).sort();
+  if (!names.length) {
+    out.push('Nothing saved yet: press Auto check on the Lab bar.');
+    return out;
+  }
+  const word = { pass: 'PASS', fail: 'FAIL', skip: 'not run' };
+  const rank = { fail: 0, pass: 1, skip: 2 };
+  for (const who of names) {
+    const rows = Object.entries(look[who]).sort((a, b) => ((rank[a[1].status] ?? 0) - (rank[b[1].status] ?? 0)) || a[0].localeCompare(b[0]));
+    const n = (s) => rows.filter(([, r]) => r.status === s).length;
+    const blocked = Math.max(0, ...rows.map(([, r]) => r.blocked || 0));
+    const taint = rows.map(([, r]) => r.taintLog).filter(Boolean).pop() || '?';
+    out.push('  ' + who + ': ' + n('pass') + ' pass, ' + n('fail') + ' FAIL, ' + n('skip') + ' not run; blocked actions ' + blocked + ', taint log ' + taint);
+    for (const [name, r] of rows) out.push('    ' + (word[r.status] || 'FAIL').padEnd(8) + name + ': ' + r.value);
+  }
+  return out;
+}
+function lookHtml(data) {
+  return '<h2>2.7.0 look</h2><pre>' + esc(lookText(data).slice(1).join('\n')) + '</pre>';
 }
 
 function autoText(data) {
@@ -1679,6 +1715,8 @@ function textReport(data, rides, files, when) {
   out.push('');
   for (const l of autoText(data)) out.push(l);
   out.push('');
+  for (const l of lookText(data)) out.push(l);
+  out.push('');
   for (const l of speedText(data)) out.push(l);
   out.push('');
   for (const l of factsText(data)) out.push(l);
@@ -1868,6 +1906,7 @@ function htmlReport(data, rides, files, when) {
   h.push(autoHtml(data));
   h.push(speedHtml(data));
   h.push(factsHtml(data));
+  h.push(lookHtml(data));
   h.push(taxiHtml(data));
   h.push(stowHtml(data));
   h.push(slideHtml(data));
@@ -2004,7 +2043,7 @@ function main(argv) {
   return { htmlPath, txtPath, trailPath, files, data, rides };
 }
 
-module.exports = { stowText, stowHtml, taxiText, taxiHtml, speedText, speedHtml, readSpeed, slideText, slideHtml, factsText, factsHtml, factRows, readFacts, FACT_IDS, autoText, autoHtml, readAuto, autoGroups, stepLabel, STEP_NAMES, strugglesText, timelineText, trailStruggles, trailTimeline, trailEvents, parseTrail, nearestShot, STRUGGLE, passiveText, passiveItems, blockedText, readTaintLog, tourText, photoRows, findTour, shotName, runText, planRows, parseLua, parseLuaFile, resolveWTF, findFiles, load, buildRides, textReport, htmlReport, main };
+module.exports = { lookText, lookHtml, stowText, stowHtml, taxiText, taxiHtml, speedText, speedHtml, readSpeed, slideText, slideHtml, factsText, factsHtml, factRows, readFacts, FACT_IDS, autoText, autoHtml, readAuto, autoGroups, stepLabel, STEP_NAMES, strugglesText, timelineText, trailStruggles, trailTimeline, trailEvents, parseTrail, nearestShot, STRUGGLE, passiveText, passiveItems, blockedText, readTaintLog, tourText, photoRows, findTour, shotName, runText, planRows, parseLua, parseLuaFile, resolveWTF, findFiles, load, buildRides, textReport, htmlReport, main };
 
 if (require.main === module) {
   try {
@@ -2026,6 +2065,8 @@ if (require.main === module) {
     for (const l of speedText(r.data)) console.log(l);
     console.log('');
     for (const l of factsText(r.data)) console.log(l);
+    console.log('');
+    for (const l of lookText(r.data)) console.log(l);
     console.log('');
     for (const l of taxiText(r.data)) console.log(l);
     console.log('');
