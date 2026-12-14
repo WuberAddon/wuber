@@ -3776,12 +3776,17 @@ end
 do
 	local walk = { state = "walk", from = "Thunder Bluff", flight = 420, ride = 660, total = 1020, about = true,
 		next = 540, nextFrom = "Orgrimmar" }
+	-- the row under it: "confirm_place" is a row of this file, "confirm" is the tour's
+	local function row(id)
+		for _, s in ipairs(L.AUTO_SCREENS) do if s.id == id then return s end end
+	end
 	local function add(id, base, title, own, show)
-		screen({ id = id, side = "rider", title = title,
-			need = gate("time is gold (W.OwnWay) and the place page", function(W) return type(W.OwnWay) == "function" and haveTour(base) end),
+		screen({ id = id, side = "rider", title = title, unfold = show ~= nil,
+			need = gate("time is gold (W.OwnWay) and the place page", function(W) return type(W.OwnWay) == "function" and (row(base) ~= nil or haveTour(base)) end),
 			run = function(w)
 				if shotStub(w, "OwnWay", function() return own end) == false then return "no shot stub (L.PhotoKit)" end
-				local r = runOf(base)(w)
+				local under = row(base)
+				local r = (under and under.run or runOf(base))(w)
 				if r ~= true then return r end
 				if show then
 					w.UI.Show("confirm", show)
