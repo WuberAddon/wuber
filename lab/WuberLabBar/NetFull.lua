@@ -315,8 +315,14 @@ local function makeReloadButton()
 	local b = CreateFrame("Button", "WuberLabAutoReload", UIParent, "SecureActionButtonTemplate")
 	b:SetSize(440, 70)
 	b:SetPoint("TOP", UIParent, "TOP", 0, -140)
-	b:SetFrameStrata("DIALOG")
-	b:RegisterForClicks("AnyUp")
+	-- above Wuber's window, its sheets and its cards
+	b:SetFrameStrata("TOOLTIP")
+	b:SetFrameLevel(1000)
+	b:EnableMouse(true)
+	-- acts on the mouse coming up whatever "cast on key down" says: with only an up click registered and no
+	-- useOnKeyDown, a client with that setting on (the default) does nothing at all
+	b:RegisterForClicks("LeftButtonUp")
+	b:SetAttribute("useOnKeyDown", false)
 	b:SetAttribute("type", "macro")
 	b:SetAttribute("macrotext", "/reload")
 	local bg = b:CreateTexture(nil, "BACKGROUND")
@@ -332,9 +338,9 @@ local function askReload(why)
 	calm(function()
 		makeReloadButton()
 		if not reloadBtn then return end
-		reloadText:SetText(why)
+		reloadText:SetText(why .. "\nClick here, or type /reload")
 		reloadBtn:Show()
-		say("PRESS the big button: " .. why)
+		say("PRESS the big button: " .. why .. " (or type /reload)")
 	end)
 end
 

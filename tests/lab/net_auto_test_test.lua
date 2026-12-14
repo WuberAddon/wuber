@@ -26,6 +26,13 @@ local function stubLab(c)
 	-- the fake game takes 10 channels, not 20, and says nothing about it: the game's own line is said here
 	c:fire("CHAT_MSG_SYSTEM", "You can only be in 10 channels at a time.")
 end
+-- one real click on a reload button, with whatever is on top of it taking the mouse: true when its /reload macro ran
+local function clickReload(w, c, button)
+	local before = #w.macros
+	c:clickOn(button)
+	local m = w.macros[#w.macros]
+	return #w.macros == before + 1 and m.by == c.player.name and m.text == "/reload"
+end
 local function press(c)
 	for _, ch in ipairs({ c.env.WuberLabBarFrame:GetChildren() }) do
 		if ch.GetText and ch:GetText() == "Auto test" then return c:clickOn(ch) end
@@ -72,6 +79,7 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 		local s = b.env.WuberLabBarDB.auto
 		if button and button:IsShown() and not s.done then
 			reloads = reloads + 1
+			ok(clickReload(w, b, button), "one click on the big button runs /reload (reload " .. reloads .. ")")
 			b = w:reload(b)
 			b.testBuild = a.testBuild
 			stubLab(b)
@@ -116,7 +124,18 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	eq(table.concat(fails, "; "), "", "no check fails")
 	ok(passes >= 30, "checks passed: " .. passes)
 	ok(b.env.WuberDB.favs["old friend"], "what the rider had saved comes back")
-	ok(b.env.WuberLabAutoReload:IsShown(), "the save button shows at the end")
+	local save = b.env.WuberLabAutoReload
+	ok(save:IsShown(), "the save button shows at the end")
+	ok(save:IsProtected(), "it is a secure button")
+	eq(save:GetAttribute("type"), "macro", "a macro button")
+	eq(save:GetAttribute("macrotext"), "/reload", "its macro reloads")
+	eq(save:GetAttribute("useOnKeyDown"), false, "it acts on the mouse coming up")
+	ok(save:IsMouseEnabled(), "it takes the mouse")
+	eq(save:GetFrameStrata(), "TOOLTIP", "above Wuber's window")
+	eq(b.env.WuberLabBarReload:GetAttribute("useOnKeyDown"), false, "More > Reload acts on the mouse coming up too")
+	b.env.Wuber.UI.Show()
+	w:advance(2)
+	ok(clickReload(w, b, save), "one click runs /reload with Wuber's window open")
 	eq(a.env.WuberLabNetLog.auto[1].done, true, "A's log is marked finished")
 	eq(#(a.errors or {}), 0, "no errors on A: " .. tostring((a.errors or {})[1]))
 	eq(#(b.errors or {}), 0, "no errors on B: " .. tostring((b.errors or {})[1]))
