@@ -1507,8 +1507,7 @@ function Mod.riderOldTick()
 	if not swapped and not Mod.riderBridgeOn() then return end
 	local name = oldName()
 	local l = name:lower()
-	-- (2.6.6: her Q goes as soon as the game lists her in WuberNet, not K.JOIN_LOOK s later when the join is judged)
-	if not indexOf(name) or S.leaving[l] then return end
+	if not indexOf(name) or S.pending[l] or S.leaving[l] then return end
 	-- (swapped, WuberNet is her only name: W.OnNetwork, which asks for her faction name, is not asked)
 	if not (swapped or (W.OnNetwork and W.OnNetwork())) or silenced() or type(W.SendChannelOn) ~= "function" then return end
 	local t = now()

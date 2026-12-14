@@ -1258,6 +1258,15 @@ Mod.inner = { trust = trust, spread = spread, toldCount = toldCount, setPlace = 
 	dropTold = dropTold, usable = usable, ask = ask, selfCheck = selfCheck, STATE = STATE }
 
 
+-- (2.6.6) Whether this rider has no free channel slot for a Wuber name (Net.ChannelSlots.riderFree), so whispers are all
+-- she has.
+local function noSlot()
+	local cs = W.modules and W.modules["Net.ChannelSlots"] and W.Mod("Net.ChannelSlots")
+	if not (cs and type(cs.riderFree) == "function") then return false end
+	local ok, free = pcall(cs.riderFree)
+	return ok and type(free) == "number" and free < 1
+end
+
 -- (2.6.6) Whether a 2.6.4 driver who speaks lists is listed first-hand, open (a lighthouse of old to ask).
 local function oldAbout()
 	for key, d in pairs(W.drivers) do
@@ -1300,8 +1309,9 @@ local function step()
 	-- (2.6.6, the never-worse grid: a rider with no free channel slot among 2.6.4 drivers listed 40-45% at 5 min, 2.6.4
 	-- 100%: with turns on she asked no driver for a list, and a 2.6.4 driver answers no table) while nobody can be asked
 	-- in turn and a 2.6.4 driver is listed first-hand, the home of old: one 2.6.4 lighthouse's list, as 2.6.4 asked it
-	-- (the same questions, renewals and second opinion; no new kind). A driver of this version heard ends it: turns again.
-	L.oldHome = turn and on and place ~= nil and not turnActive(t) and oldAbout()
+	-- (the same questions, renewals and second opinion; no new kind). Only for a rider with no free channel slot (whispers
+	-- are all she has; in a channel she hears the drivers and their bridge). A driver of this version heard ends it.
+	L.oldHome = turn and on and place ~= nil and noSlot() and not turnActive(t) and oldAbout()
 	if turn and not L.oldHome then
 		if L.home then loseHome(t) end -- (no home with turns: a switch flipped while one was held)
 		expireTold(t, true)
