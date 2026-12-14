@@ -2269,6 +2269,28 @@ do
 		run = function(w)
 			return showNobody(w, { id = "shot-nobody-open", place = "Booty Bay", asked = false })
 		end })
+
+	-- (2.7.0) why a driver said no: helping them already (the title says so), on their crew, or held a while
+	local function showWhy(w, reason)
+		if shotStub(w, "Booking", { ON = false }) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(w, "ride", {
+			id = "shot-why-" .. reason, driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
+			dest = "Booty Bay", price = 0, state = "declined", reason = reason, at = 1,
+		})
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("sorry") end
+		if w.UI then refreshUI(w) end
+		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens.sorry
+		if not (s and s.frame and s.frame:IsShown()) then return "sorry screen not shown" end
+		return true
+	end
+	for _, reason in ipairs({ "helper", "crew", "hold" }) do
+		screen({ id = "sorry_why_" .. reason, side = "rider",
+			title = "Sorry screen: the driver's reason is '" .. reason .. "' (2.7.0)",
+			need = gate("decline reason screen (W.ride on the sorry screen)", function(W) return type(W.UI) == "table" end),
+			run = function(w) return showWhy(w, reason) end })
+	end
 end
 
 ---------------------------------------------------------------------------

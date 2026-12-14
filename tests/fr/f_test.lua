@@ -8,10 +8,10 @@ local PLACE = "Feathermoon Stronghold"
 
 local function setup(simple)
 	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
+	-- (an Alliance rider: the longest place name is an Alliance town)
+	local r = T.rider(w, T.TESTCHAR, { spot = "Stormwind", faction = "Alliance" })
 	T.settle(w)
 	if simple then r.W.Advanced = function() return false end end
-	r.W.PlaceForMe = function() return true end -- (this Horde rider searches an Alliance town, the longest name: the side filter is not under test)
 	r.W.UI.Toggle(true) w:advance(2.5)
 	r.W.UI.Show("home") w:advance(1)
 	r.W.UI.SetSearch(PLACE) w:advance(1)
