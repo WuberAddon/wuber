@@ -225,6 +225,7 @@ test("channel slots 265: B2 16 other channels: LIVE and NEXT; 17: LIVE only; 18:
 		ok(all <= 18, case.others .. " others: never past 18 (" .. all .. ")")
 		eq(all - n, mine, case.others .. " others: none of the player's channels left")
 		if case.want > 0 then
+			chan(r).state().oldLookAt = 1 -- (her one look at WuberNet was taken before: rider_bridge_265_test)
 			r.W.UI.Show("home")
 			w:advance(60)
 			eq((ours(r)), 1, case.others .. " others at the driver: the rider holds one name")
