@@ -118,3 +118,42 @@ test("eats beacon 265: every channel kind is listed, and none is held that shoul
 	end
 	T.clean(w)
 end)
+
+
+-- (the network merge, 14 Dec 2026) A Delivering Mage counts as a rider for the channel plan (her beacon needs a name of
+-- ours), but with her window shut she is not looking for a ride: the rider's bridge to WuberNet and the one-slot swap
+-- (both for a rider who lists no driver) are not hers. Else a courier with one free slot moved it to WuberNet, where no
+-- 2.6.5 rider hears her beacon, and one with two joined WuberNet as a second name.
+local function inWuberNet(c)
+	for _, ch in ipairs(c.player.channels) do
+		if ch.name:lower() == "wubernet" and not ch.pending then return true end
+	end
+	return false
+end
+
+for _, room in ipairs({ { label = "two free slots", channels = nil }, { label = "one free slot", channels = 19 } }) do
+	test("eats beacon 265: a delivering Mage with her window shut (" .. room.label .. ") never goes to WuberNet", function()
+		local w = slotWorld(4)
+		local m = E.mage(w, MAGE, { channels = room.channels })
+		T.settle(w, 30)
+		m.W.Mod("Net.ChannelSlots").noteVersion("Someone-Elsewhere", "Q", {}) -- (a 2.6.4 client heard on her world lately)
+		m.W.UI.Show("home")
+		ok(until_(w, 60, function() return m.W.OnNetwork() end) ~= nil, "setup: the Mage holds a name of ours")
+		m:setBag(5350, 40)
+		m.W.Eats.SignUp()
+		eq(m.W.Eats.SetDelivering(true), true, "Delivering: on")
+		m.W.UI.Toggle(false)
+		w:advance(1)
+		eq(m.W.UI.IsShown(), false, "setup: the window is closed")
+		w:advance(200) -- (her window's 2-minute tail, and a leave)
+		local before, everOld = #T.msgs(w, "E", MAGE, "CHANNEL"), false
+		for _ = 1, 240 do
+			w:advance(1)
+			if inWuberNet(m) then everOld = true end
+		end
+		ok(not everOld, "never in WuberNet with the window shut (" .. room.label .. ")")
+		ok(m.W.OnNetwork(), "still in her faction name")
+		ok(#T.msgs(w, "E", MAGE, "CHANNEL") >= before + 2, "her beacons still go out")
+		T.clean(w)
+	end)
+end

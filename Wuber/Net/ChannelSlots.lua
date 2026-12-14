@@ -1399,6 +1399,11 @@ end
 -- WuberNet is unusable for her (Net.Channels: skipped, dead).
 function Mod.riderBridgeOn()
 	if not Mod.on() or Mod.tester() or Mod.role() ~= "rider" then return false end
+	-- (a Delivering Wuber Eats Mage with her window shut is a rider only for her courier beacon: she looks for no driver)
+	if not recent(S.uiAt, now()) then
+		S.rbOn = false
+		return false
+	end
 	-- (room for one Wuber name only: no second name; the one-slot swap decides that slot, Mod.oneSlotSwap)
 	if Mod.riderFree() < 2 then
 		S.rbOn = false
@@ -1472,6 +1477,7 @@ end
 -- K.SWAP_REST s before another try. Never a driver's; never while channels are off or WuberNet is unusable for her.
 function Mod.oneSlotSwap()
 	if not Mod.on() or Mod.tester() or Mod.role() ~= "rider" then return swapEnd("role") end
+	if not recent(S.uiAt, now()) then return swapEnd("role") end -- (a courier with her window shut: her faction name)
 	local C = chan()
 	if (C.off and C.off()) or (C.usable and C.usable(oldName()) ~= true) then return swapEnd("unusable", true) end
 	if Mod.riderFree() ~= 1 then return swapEnd("room") end -- (none: nothing at all; two: the rider's bridge)
