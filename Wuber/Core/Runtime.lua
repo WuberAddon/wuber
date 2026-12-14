@@ -132,9 +132,16 @@ function W.On(event, fn)
 	list[#list + 1] = fn
 end
 
+-- (TEST BUILDS ONLY, W.LabStranger) events a private test driver never hears from a stranger; the value is where the
+-- sender stands. Wuber's own addon messages are judged by kind in Net.Inbox instead.
+local FROM = { CHAT_MSG_ADDON = 4, CHAT_MSG_WHISPER = 2, CHAT_MSG_CHANNEL = 2, CHAT_MSG_SAY = 2, CHAT_MSG_YELL = 2,
+	CHAT_MSG_PARTY = 2, CHAT_MSG_PARTY_LEADER = 2, CHAT_MSG_RAID = 2, CHAT_MSG_RAID_LEADER = 2 }
+
 frame:SetScript("OnEvent", function(_, event, ...)
 	local list = handlers[event]
 	if not list then return end
+	if W.LabCrewWaiver == true and FROM[event] and not (event == "CHAT_MSG_ADDON" and ... == W.PREFIX)
+		and W.LabStranger((select(FROM[event], ...))) then return end
 	if cacheDepth > 0 then clearCache() end
 	cacheDepth = cacheDepth + 1
 	local p = W.Perf
@@ -701,6 +708,8 @@ end
 -- The player's name can be unknown at login: asked again once the world is loaded.
 W.On("PLAYER_ENTERING_WORLD", function()
 	if not W.myName or W.myName == "?" then learnName() end
+	-- (login and every loading screen: the character's side, server id and realm type for the saved file; Core.Base)
+	W.Safe("char facts", W.SaveCharFacts)
 end)
 
 W.On("PLAYER_LOGIN", function()

@@ -639,6 +639,9 @@ function W.SendBeacon()
 			beacon.online, beacon.sig = false, nil
 			W.SendChannel("X")
 		end
+		-- (2.6.5, faction first: her X on WuberNet too, where the bridge spoke for 2.6.4 riders)
+		local CS = W.Mod("Net.ChannelSlots")
+		if CS.bridgeX then W.Safe("bridge X", CS.bridgeX) end
 		if comm.online then
 			comm.online = false
 			CX.send("X")
@@ -660,7 +663,10 @@ function W.SendBeacon()
 	beacon.gen, beacon.pending, beacon.dueAt, beacon.pendSig = (beacon.gen or 0) + 1, false, nil, nil -- (a timer still out is spent)
 	W.SendChannel("D", beaconArgs(b))
 	CX.beacon(b, changed)
-	beacon.online, beacon.sig, beacon.at = true, signature(b), now()
+	-- (changed: this D, or one before it the channel budget dropped (Net.Channels' dirty mark), was a change)
+	local CHd = W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")
+	local unsent = beacon.changed == true and type(CHd) == "table" and CHd.dirty == true
+	beacon.online, beacon.sig, beacon.at, beacon.changed = true, signature(b), now(), (changed or unsent) == true
 	beacon.nextAt = now() + ((Mod.scaleEvery and Mod.scaleEvery()) or (NETK.BEACON_EVERY + (math.random() * 2 - 1) * NETK.BEACON_JITTER))
 	beaconedPrices[b.price] = now()
 	return true
@@ -679,7 +685,7 @@ NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or notices
 NETK.CLOSED_X = 300     -- (2.6.5) a table asker in this long after I closed gets my X (once each)
 NETK.TURN_WAIT = 6      -- (2.6.5) ... one waiting this long goes before first questions (newest first, she would starve under load)
 NETK.TURN_LATE = 20     -- (2.6.5) a table question not answered this long after it came gets a plain answer (the D)
-NETK.TURN_BUSY = 4      -- (2.6.5) more askers than this waiting: a table asker who lacks my D gets the D alone (her next turn brings the table)
+NETK.TURN_BUSY = 4      -- (2.6.5) more askers than this waiting (open-notices do not count): a table asker who lacks my D gets the D alone (her next turn brings the table)
 NETK.TURN_D_KEEP = 300  -- (2.6.5) a table asker whispered my D this lately holds it: her table goes alone (its own row has state, price)
 NETK.TURN_D_SAME = 15   -- (2.6.5) ... and one whispered this same D this lately gets no second one, whatever her question says (field 10)
 
@@ -837,7 +843,10 @@ local function drainOwed(base)
 		if a.at ~= b.at then return a.at > b.at end
 		return a.key < b.key
 	end)
-	local sentCount = 0
+	local sentCount, asking = 0, 0
+	for _, r in ipairs(list) do
+		if not r.notice then asking = asking + 1 end -- (only askers make her busy: open-notices wait behind every question)
+	end
 	for _, r in ipairs(list) do
 		if sentCount >= slots then break end
 		t = now()
@@ -848,7 +857,7 @@ local function drainOwed(base)
 			local sig = rb and signature(rb) or "X"
 			local sent, n, dSent = false, 1, true
 			if rb and r.turn then
-				n, dSent = turnAnswer(r, rb, t, #list > NETK.TURN_BUSY)
+				n, dSent = turnAnswer(r, rb, t, asking > NETK.TURN_BUSY)
 				sent = n ~= false
 			elseif rb and r.late and told[r.key] and told[r.key].sig == sig and t - told[r.key].at < NETK.TURN_D_SAME then
 				sent, n, dSent = true, 0, false -- (a late table question: she was whispered this same D lately)
@@ -862,6 +871,8 @@ local function drainOwed(base)
 				if dSent then told[r.key] = { sig = sig, at = t, rest = rb and restSig(rb) or nil } end
 				fb.replyAt[r.key] = t
 				sentCount = sentCount + n
+			elseif BaseMod.away(r.key, t) then
+				owed[r.key] = nil -- (her name bounced: the send was held back, not the outbox full; the others behind her go on)
 			else
 				break
 			end
@@ -1027,17 +1038,20 @@ local function tickBeacon()
 	end
 	-- (a wait running for this same beacon: nothing new; a change while it runs is looked at at once, holdBeacon)
 	if (beacon.pending and beacon.pendSig == signature(b)) or not (W.OnNetwork() or W.CommunityIndex()) then return end
-	if not beacon.online or signature(b) ~= beacon.sig or now() >= beacon.nextAt then
-		W.SendBeacon()
-		return
-	end
 	-- (Net.Channels, B5 v2) a D of hers was dropped (budget, hold, an outage's rest): her newest D goes once, as soon as
 	-- one would pass
 	local CH = W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")
 	if CH and CH.dirty and W.OnNetwork() and CH.room and CH.room() then
 		CH.dirty = false
 		if CH.dirtySent then CH.dirtySent() end
+		-- (the dropped D was a change: it goes again as one, not as an unchanged "still here", Net.ChannelScale)
+		if beacon.changed then beacon.sig = nil end
 		W.SendBeacon()
+		return
+	end
+	if not beacon.online or signature(b) ~= beacon.sig or now() >= beacon.nextAt then
+		W.SendBeacon()
+		return
 	end
 end
 
@@ -1053,7 +1067,11 @@ end
 -- the last beacon), but a driver answers at most one Q per Q_QUIET seconds: riders hold
 -- their own Q for 20 s after hearing any, so this keeps a crowd from flooding the channel.
 local replyPending, lastQReply = false, -1000
-local function heardPing(viaComm)
+local function heardPing(viaComm, chanName, localID)
+	-- (2.6.5, faction first) a Q heard on WuberNet is a 2.6.4 rider's: answered there by the bridge (Net.ChannelSlots), the
+	-- old way, never on her LIVE
+	local CS = not viaComm and W.Mod("Net.ChannelSlots")
+	if CS and CS.bridgeAnswer and CS.bridgeAnswer(chanName, localID) then return end
 	if viaComm then
 		-- a Q over the community: answered there alone, with the same quiet time
 		comm.lastQHeard = now()
@@ -1085,6 +1103,9 @@ end
 BaseMod.onJoined = function()
 	if fb.pingLost then lastPing, fb.pingLost = -1000, nil end -- (a refused join: the question before it was lost)
 	channelPing() -- just arrived: ask the drivers where they are
+	-- (2.6.5: a rider's channel Q is held; a rider who lists nobody sends her cold ask instead, Net.ChannelSlots)
+	local slots = W.Mod("Net.ChannelSlots")
+	if slots and slots.coldAsk then W.Safe("cold ask", slots.coldAsk) end
 	beacon.online = false -- a new channel session: the first beacon goes at once
 	W.SendBeacon()
 end
@@ -1106,3 +1127,5 @@ Mod.qArgs = qArgs
 Mod.askerBooked = askerBooked
 Mod.beaconFor, Mod.chanFlag, Mod.driverTTL, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, driverTTL, heardBeacon, heardPing, heardWhisperPing, impl
 Mod.tickBeacon, Mod.whisperBeacon = tickBeacon, whisperBeacon
+Mod.signature = signature -- (2.6.5, Net.ChannelSlots' bridge: a change goes on WuberNet at once)
+Mod.beaconArgs = beaconArgs -- (2.6.5, Net.ChannelSlots: a public D when her cold answers are spent)

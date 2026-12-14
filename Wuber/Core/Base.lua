@@ -4,7 +4,7 @@
 --   defaults and W.InitDB / W.Char.
 -- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
 --   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.VIG_CODES, W.VIG_REVOKED, W.MIN_PRICE,
---   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.SetRuleset, W.RulesetChosen, W.OnFounderRuleset, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
+--   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.SetRuleset, W.RulesetChosen, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced
 -- Internals: (none)
@@ -65,6 +65,20 @@ function W.IsTestBuild()
 	if type(get) ~= "function" then return false end
 	local ok, v = pcall(get, ADDON, "X-Wuber-Test-Build")
 	return ok and v == "1"
+end
+-- TEST BUILDS ONLY: the two-account test (W.LabCrewWaiver, set for the session and counted only beside the
+-- marker) opens a driver on the live network, so that driver is private: she answers, invites and whispers only the
+-- test's other account (W.LabCrewPartner), and her channel beacon goes out behind W.TEST_WRAP, a kind no released
+-- Wuber reads (Net.Transport wraps it, a test build's Net.Inbox unwraps it).
+W.TEST_WRAP = "LT~"
+function W.LabPrivate()
+	return W.LabCrewWaiver == true and W.IsTestBuild()
+end
+-- true: this character is private and name is not the partner (nobody is, while the partner is unknown)
+function W.LabStranger(name)
+	if not W.LabPrivate() then return false end
+	local k = W.Key(W.Str(name))
+	return k == nil or (k ~= W.Key(W.LabCrewPartner) and k ~= W.Key(W.UnitName("player")))
 end
 -- the version this window puts on the wire (beacon, ride request, crew hello, bell): W.VERSION, with "-dev" after it in a test install
 function W.WireVersion()
@@ -436,6 +450,37 @@ end
 -- Whether this client may whisper the founders (it plays on their ruleset).
 function W.OnFounderRuleset()
 	return W.Ruleset() == W.FOUNDER_RULESET
+end
+
+-- Facts about this character for a tool that reads the saved file (the Wuber Helper), written at login and after
+-- every loading screen (Core.Runtime): its side as the beacon carries it, "H" or "A", in W.db.chars[W.myKey].faction,
+-- and the server id of its GUID in .server, the one fact about its realm the game still gives when it names none
+-- (build 71037). W.Ruleset is asked as well, so the realm type it knows is remembered (.ruleset) once the character's
+-- name is known. A character the game calls Neutral has no side saved; while the game gives no answer, what was saved
+-- stays. Nothing here is shown or sent. Returns the saved side and server id (nil: not known).
+local SIDES = { Horde = "H", Alliance = "A" }
+function W.SaveCharFacts()
+	local db, me = W.db, W.myKey
+	if type(db) ~= "table" or type(db.chars) ~= "table" or type(me) ~= "string" or me == "?" or me == "" then return nil end
+	local c = db.chars[me]
+	if type(c) ~= "table" then
+		c = {}
+		db.chars[me] = c
+	end
+	if type(UnitFactionGroup) == "function" then
+		local ok, v = pcall(UnitFactionGroup, "player")
+		local f = ok and W.Str(v) or nil
+		local side = f and SIDES[f] or nil
+		if side then
+			if c.faction ~= side then c.faction = side end
+		elseif f == "Neutral" and c.faction ~= nil then
+			c.faction = nil
+		end
+	end
+	local id = playerServerId()
+	if id and c.server ~= id then c.server = id end
+	W.Ruleset()
+	return c.faction, c.server
 end
 
 -- Seed drivers per ruleset: asked by whisper at login like the founders (and with the same

@@ -191,13 +191,14 @@ end
 
 -- Open drivers for `place` at or under `maxCopper` (optional), favourites first (`W.IsFav`), then "best".
 -- Excludes self, hidden drivers (`W.DriversSorted` already drops them), and drivers when the rider is in another group.
-function DL.OpenFor(place, maxCopper)
+-- busyToo: busy drivers stay in (a booking already under way: a busy driver takes new riders into her line).
+function DL.OpenFor(place, maxCopper, busyToo)
 	place = W.Str(place)
 	if not place or place == "" then return {} end
 	local cap = maxCopper ~= nil and num(maxCopper) or nil
 	local inOtherGroup = W.InGroup and W.InGroup()
 	local list = DL.Sorted("best", function(d)
-		if type(d) ~= "table" or d.state ~= "open" then return false end
+		if type(d) ~= "table" or not (d.state == "open" or (busyToo and d.state == "busy")) then return false end
 		if W.RINGS_ON and W.Mod("Net.RingRider").isTold(d) then return false end -- rings
 		if not d.dest or not W.SamePlace(d.dest, place) then return false end
 		if d.key == W.myKey then return false end

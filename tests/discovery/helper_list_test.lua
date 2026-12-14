@@ -266,7 +266,7 @@ test("helper list: Settings line uses made time, chat line printed once per list
 
 	-- Open Settings > Driving and verify the line under starter-list row
 	c.W.UI.Toggle("settings")
-	w:advance(0.1)
+	w:advance(1) -- Settings is built once the window's opening animation has ended (before: inside the first open)
 	local rowsMod = c.W.Mod("UI.Settings.Rows")
 	local note = rowsMod and rowsMod.st and rowsMod.st.notes and rowsMod.st.notes.helperList
 	ok(note and note.text, "Settings > Driving has helperList note under starter-list row")

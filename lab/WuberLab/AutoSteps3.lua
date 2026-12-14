@@ -336,7 +336,9 @@ screen({ id = "a_options_page", side = "rider", maxWait = 4,
 -- GL-04: the key binding "Open or close Wuber"
 ---------------------------------------------------------------------------
 
-screen({ id = "a_keybinding", side = "rider", maxWait = 6,
+-- how long the key's action may take to show, at most (s)
+local KEY_SHOWS = 3
+screen({ id = "a_keybinding", side = "rider", maxWait = 8,
 	title = 'Key Bindings: "Open or close Wuber" is in the game\'s list and what its key runs opens and closes Wuber',
 	run = runOf("home"),
 	ready = function(W)
@@ -357,12 +359,18 @@ screen({ id = "a_keybinding", side = "rider", maxWait = 6,
 			return false
 		elseif d.phase == 1 then
 			if t - d.at < 0.7 then return false end
+			-- (12 Dec 2026) the look waits until the window has changed, KEY_SHOWS s at most. It used to come 0.7 s after the
+			-- action whatever the window did. In the real game, with every tour screen built, the close call alone took 0.75 s
+			-- (the 2.6.5 round), so the look came before the 0.18 s close animation had drawn a frame, the window still
+			-- counted as shown, and the second action shut it again: "true, true, false" for a key that works.
+			if shown(win) == d.before and t - d.at < KEY_SHOWS then return false end
 			d.one = shown(win)
 			d.err2 = select(2, pcall(slash, ""))
 			d.at, d.phase = t, 2
 			return false
 		end
 		if t - d.at < 2.6 then return false end -- the floating big button re-places itself up to 2 s after the window moves (Drive/Button.lua)
+		if shown(win) == d.one and t - d.at < KEY_SHOWS then return false end -- (as above: an open call took 4 s there)
 		d.two = shown(win)
 		d.phase = 3
 		return true
@@ -400,6 +408,9 @@ screen({ id = "a_keybinding", side = "rider", maxWait = 6,
 			out[#out + 1] = result("binding runs", "skip", "no /wuber handler or no window to run the key's action on", "GL-04")
 		elseif d.err1 or d.err2 then
 			out[#out + 1] = result("binding runs", "look", "fail: what the key runs broke: " .. tostring(d.err1 or d.err2), "GL-04")
+		elseif d.phase ~= 3 then
+			out[#out + 1] = result("binding runs", "look", ("fail: the check did not reach its end in the screen's wait: the window was %s, after the key's action %s"):format(
+				tostring(d.before), tostring(d.one)), "GL-04")
 		elseif d.one ~= d.before and d.two == d.before then
 			out[#out + 1] = result("binding runs", "pass", ("run once the window %s, run again it %s"):format(d.one and "opened" or "closed", d.two and "opened" or "closed"), "GL-04")
 		else

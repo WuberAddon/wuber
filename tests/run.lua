@@ -2282,12 +2282,22 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/channel_refused_265_test", -- 2.6.5: a channel the game refuses on every join is given up (and tried later), not fought
 	"net/channel_cycle_265_test", -- 2.6.5: the channel name walk: dead names never rejoined, the breaker, the budget, the floor
 	"net/channel_slots_265_test", -- 2.6.5: LIVE and NEXT on first use, drivers only, no split, following, riders' names, netreport
+	"net/slots_sweep_265_test", -- 2.6.5, the final sweep: rider wait, refusal counted once, the governor per player, the cold ask at 200
+	"net/never_worse_265_test", -- 2.6.5, the never-worse grid: one or two free slots, the cold ask, unread game channels, a dead first name
 	"net/channel_scale_265_test", -- 2.6.5: the governor at 30, 300 and 3,000 drivers, WuberNet as 2.6.4, row life, field 27
 	"net/channel_floor_265_test", -- 2.6.5: whispers the same with no channel, a live one and a dead one; every name dead
+	"net/horde_walk_265_test", -- 2.6.5: a WuberNet the game kills silently (Horde, 13 Dec): drivers step on, riders follow
+	"net/faction_first_265_test", -- 2.6.5: faction first: place 1 is the faction's name; the 2.6.4 bridge on WuberNet
+	"net/rider_bridge_265_test", -- 2.6.5: a rider holds WuberNet as her bridge while 2.6.4 is heard or she lists nobody
+	"net/one_slot_bridge_265_test", -- 2.6.5: a one-slot rider swaps her one slot to WuberNet while 2.6.4 is about
 	"net/network_means_whisper_265_test", -- 2.6.5: a given-up channel is still "on the network" on screen (whispers work)
 	"net/nothing_unasked_265_test", -- 2.6.5: no row pushed on a change, no reflex flight price to an open driver
 	"net/network_words_265_test", -- 2.6.5: the cannot-send lines, their words on Home and their translations
 	"net/slot_words_265_test", -- 2.6.5: free chat channel slots, the one-time tip and its row
+	"net/gemini_channels_265_test", -- 2.6.5: the channel items of the code review, each proven by a test that failed first
+	"net/chatgpt_net_265_test", -- 2.6.5: ChatGPT's network review, the channel items 7, 8 and 11
+	"net/fable_walk_265_test", -- 2.6.5: Fable's sweep, the walk: one open-driver predicate, NEXT is no doubt, saved names age, a muted name moves fast
+	"net/eats_beacon_265_test", -- 2.6.5: the courier beacon passes the channel send gate
 	"net/bounce_265_test", -- 2.6.5: a bounced name is left alone (longer each time); a whisper-heard driver is asked once before her row lapses
 	"net/bounce_source_test", -- names that are offline when they are passed on: aged names of a K, a founder's directory, a bounced driver in no K
 	"net/real_load_test", -- the real-load scene: a 2.6.4 driver among the clients of a real evening gives the recorded figures within a fifth
@@ -2296,6 +2306,9 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/lists_ignored_265_test", -- 2.6.5: a known driver named in a whispered list is asked at once; a finished ride does not silence the driver
 	"net/rest_265_test", -- 2.6.5: the booked silences, cold start, the outbox points, place codes
 	"net/all_for_one_265_test", -- 2.6.5: ask one driver in turn and hear all; the version in every question; one name upward
+	"net/gemini_rings_265_test", -- 2.6.5: Gemini's review, items 2, 3, 6, 10a and 12, each proven first
+	"net/chatgpt_rings_265_test", -- 2.6.5: ChatGPT's review, items 4, 6 and 9, each proven first
+	"net/fable_whisper_265_test", -- 2.6.5: the Fable sweep's whisper-floor findings M5, M8, M9, M10 and M12, each proven first
 	"net/rings_265_packed_test", "net/rings_265_codes_test", "net/reorder_265_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
 	"round8_e",
@@ -2303,7 +2316,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"ui/bug_test", "ui/netreport_test", "ui/feedback_test", "ui/window_test", "ui/alpha_test",
 	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/settings/scroll_rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test", "ui/driver/scroll_blocked_test", "ui/driver/scroll_banners_test", "ui/rider/scroll_hop_card_test",
 	"drive/danger_test", "drive/plan_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test",
-	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test",
+	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test", "fx/after_dark_test", "fx/beam_up_test",
 	"theme/tokens_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "theme/fit_test", "theme/flow_test", "ui/lists_test", "drive/button_test",
 	"drive/button_seen_test", "ui/tiny_window_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/crewoffer_clear_test", "run1_h_removal",
 	"scenes/scenes_test",

@@ -520,7 +520,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 	a:fire("DISPLAY_SIZE_CHANGED")
 	eq(K.WinH(), math.floor((900 - 8) / 1.15 - 57), "DISPLAY_SIZE_CHANGED clamps Tall to 900 @ 1.15")
 
-	a.env.UIParent:SetSize(1280, 700)
+	a.env.UIParent:SetSize(1280, 560) -- (#838) 700 high has room for Tall at the size such a screen draws; 560 has none
 	a:fire("UI_SCALE_CHANGED")
 	eq(K.WinH(), 600, "UI_SCALE_CHANGED falls back to 600 on small screen")
 
@@ -560,7 +560,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 	eq(K.WinH(), 600, "deferred Normal applies after PLAYER_REGEN_ENABLED")
 
 	-- Small-screen user click falls back to 600 and toasts
-	a.env.UIParent:SetSize(1280, 700)
+	a.env.UIParent:SetSize(1280, 560)
 	a:clickOn(seg.buttons[2])
 	w:advance(0.1)
 	eq(W.db.winHeight, "tall", "Tall saved even when screen is currently too small")

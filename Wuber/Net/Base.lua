@@ -487,13 +487,18 @@ W.HideChannel = hideChannel
 -- and the waits of "A channel the game refuses" below.
 local MAIN_CHANNEL = W.CHANNEL
 
+-- Net.Channels (2.6.5, a new file): after an update with only a /reload the game keeps the old file list and it is not
+-- loaded (W.MissingParts asks for a restart); then an empty table, so nothing asks the registry for a module that is not there.
+local NO_CHAN = {}
+local function chanMod() return W.modules["Net.Channels"] and W.Mod("Net.Channels") or NO_CHAN end
+
 local function isOurChannel(s)
 	s = str(s)
 	if not s then return false end
 	s = s:lower():gsub("^%d+%.%s*", "")
 	if s == W.CHANNEL:lower() then return true end
 	if s == MAIN_CHANNEL:lower() then return true end -- (the old name, while the walk uses another)
-	local chan = W.Mod("Net.Channels")
+	local chan = chanMod()
 	return chan.isName ~= nil and chan.isName(s) == true
 end
 
@@ -941,7 +946,7 @@ local lastClear, clearLater -- when this character last cleared a password, and 
 -- clear it (SetChannelPassword with an empty word; if that fails, treat the channel as locked), otherwise do nothing.
 -- refused = true: our join was refused for a password. Locked means the failed-join line is the password one. Says it at once if the 10-channels line was already printed.
 function Mod.channelPassword(refused, name)
-	local chan = W.Mod("Net.Channels")
+	local chan = chanMod()
 	if refused and W.CHANNEL_CYCLE_ON and chan.passwordAsked then -- (the walk: a password on a name of ours is a lock and
 		-- the game's password dialog for it is closed, B8 v4)
 		local n = str(name)
@@ -981,7 +986,32 @@ end
 local GAME_CHANNELS = { general = true, trade = true, services = true, lookingforgroup = true,
 	localdefense = true, worlddefense = true, guildrecruitment = true }
 local JOIN_FALLBACK = 60 -- s with no game channel at all before we join anyway
+local JOIN_SETTLE = 4    -- s a list of channels none of which is known as the game's stays the same before we join
 local SLOT_SWAPS = 40    -- swaps a session at most (another addon could keep moving channels)
+
+-- (ChatGPT review 10) The game's own channels as this client names them (EnumerateServerChannels: in its language), as
+-- lower first words; read once. A name of the list whose first word is one of them is the game's too.
+local serverNames
+local function serverChannel(name)
+	if serverNames == nil then
+		serverNames = false
+		local enum = rawget(_G, "EnumerateServerChannels")
+		if type(enum) == "function" then
+			local res = { pcall(enum) }
+			if res[1] then
+				serverNames = {}
+				for i = 2, table.maxn(res) do
+					local n = str(res[i])
+					local first = n and n:lower():match("^(%S+)")
+					if first then serverNames[first] = true end
+				end
+			end
+		end
+	end
+	if not serverNames then return false end
+	local first = name:lower():match("^(%S+)")
+	return first ~= nil and serverNames[first] == true
+end
 
 -- The joined channels but ours, by number: { index, game } (game: one of the game's own).
 local function otherChannels()
@@ -993,7 +1023,7 @@ local function otherChannels()
 		local id, name = num(res[i]), str(res[i + 1])
 		if id and id > 0 and name and not isOurChannel(name) then
 			local base = type(W.ChannelBase) == "function" and W.ChannelBase(name) or name:lower():match("^(%a+)")
-			out[#out + 1] = { index = id, game = GAME_CHANNELS[base or ""] == true }
+			out[#out + 1] = { index = id, game = GAME_CHANNELS[base or ""] == true or serverChannel(name) }
 		end
 	end
 	return out
@@ -1001,14 +1031,25 @@ end
 
 -- Whether a join may go now: one of the game's own channels is in (so they keep their numbers),
 -- or none has come for a minute (the player may have left them all). No channel list: yes.
-local waitSince
+-- (ChatGPT review 10) Channels in, none of them known as the game's (a client whose names we do not read, a player who
+-- left General and Trade): the list has come, so the game's own are not waiting for a lower number; once it stayed the
+-- same for JOIN_SETTLE s we join (a game channel that still comes is moved before ours: keepAfterGame). An empty list
+-- keeps the minute's wait (a fresh login's channels may still come and must keep /1 and /2).
+local waitSince, listSince, listCount
 local function joinReady()
 	if type(GetChannelList) ~= "function" then return true end
-	for _, c in ipairs(otherChannels()) do
-		if c.game then waitSince = nil return true end
+	local others = otherChannels()
+	for _, c in ipairs(others) do
+		if c.game then waitSince, listSince = nil, nil return true end
 	end
 	local t = now()
 	waitSince = waitSince or t
+	if #others > 0 then
+		if listCount ~= #others then listSince, listCount = t, #others end
+		if t - listSince >= JOIN_SETTLE then return true end
+	else
+		listSince, listCount = nil, nil
+	end
 	return t - waitSince >= JOIN_FALLBACK
 end
 
@@ -1020,29 +1061,58 @@ end
 -- Without the swap nothing is done: leaving and joining again would take the same lowest free
 -- number.
 local slotSwaps, moving = 0, false
+
+-- The number of a joined channel by name, else nil.
+local function indexOfName(name)
+	if type(GetChannelName) ~= "function" then return nil end
+	local ok, id = pcall(GetChannelName, name)
+	id = ok and num(id) or nil
+	return (id and id > 0) and id or nil
+end
+
+-- Every channel of ours that is joined (W.CHANNEL and, 2.6.5, the walk's other name she holds: NEXT, a test's), as
+-- names, lowest number first.
+local function ourJoined()
+	local out = {}
+	if type(GetChannelList) ~= "function" then return out end
+	local res = { pcall(GetChannelList) }
+	if not res[1] then return out end
+	local ids = {}
+	for i = 2, #res, 3 do
+		local id, name = num(res[i]), str(res[i + 1])
+		if id and id > 0 and name and isOurChannel(name) then out[#out + 1] = name; ids[name] = id end
+	end
+	table.sort(out, function(a, b) return ids[a] < ids[b] end)
+	return out
+end
+
 local function keepAfterGame()
 	if moving then return end
 	local CI = C_ChatInfo
 	local swap = type(CI) == "table" and CI.SwapChatChannelsByChannelIndex
 	if type(swap) ~= "function" or slotSwaps >= SLOT_SWAPS then return end
 	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next update or the 10 s check)
-	local ours = W.ChannelIndex()
-	if not ours or ours <= 0 then return end
+	if not W.ChannelIndex() then return end
 	moving = true
-	for _ = 1, 10 do
-		local lastGame, nextUp
-		for _, c in ipairs(otherChannels()) do
-			if c.index > ours then
-				if c.game and (not lastGame or c.index > lastGame) then lastGame = c.index end
-				if not nextUp or c.index < nextUp then nextUp = c.index end
+	-- (every name of ours, not only W.CHANNEL: a NEXT left below the city's channels pushes them down a number)
+	for _, name in ipairs(ourJoined()) do
+		local ours = indexOfName(name)
+		for _ = 1, 10 do
+			if not ours then break end
+			local lastGame, nextUp
+			for _, c in ipairs(otherChannels()) do
+				if c.index > ours then
+					if c.game and (not lastGame or c.index > lastGame) then lastGame = c.index end
+					if not nextUp or c.index < nextUp then nextUp = c.index end
+				end
 			end
+			if not lastGame or slotSwaps >= SLOT_SWAPS then break end
+			slotSwaps = slotSwaps + 1
+			pcall(swap, ours, nextUp)
+			local moved = indexOfName(name)
+			if moved ~= nextUp then break end -- not done yet: look again at the game's next update
+			ours = moved
 		end
-		if not lastGame or slotSwaps >= SLOT_SWAPS then break end
-		slotSwaps = slotSwaps + 1
-		pcall(swap, ours, nextUp)
-		local moved = W.ChannelIndex()
-		if moved ~= nextUp then break end -- not done yet: look again at the game's next update
-		ours = moved
 	end
 	moving = false
 end
@@ -1051,7 +1121,7 @@ end
 -- true/false), keeps it after the game's channels, and with tryJoin joins it when not in it
 -- (at most every 10 s, and only once the game's channels are in). Returns whether we are in it.
 function W.CheckChannel(tryJoin)
-	local chan = W.Mod("Net.Channels") -- (the name walk: dead names left, W.CHANNEL on the current name; off = no join)
+	local chan = chanMod() -- (the name walk: dead names left, W.CHANNEL on the current name; off = no join)
 	if W.CHANNEL_CYCLE_ON and chan.sync then
 		chan.sync()
 		if chan.off() or not chan.mayJoin() then tryJoin = false end -- (paused, a dead sign's retry wait, or no room)
@@ -1104,7 +1174,7 @@ function W.CheckChannel(tryJoin)
 			if W.FindLog then W.FindLog.Channel("join_failed", W.net.locked and "password" or "failed") end
 			-- (the walk) a join that does not take with room to spare (counted): Net.Channels decides (a dead sign at once
 			-- unless the game's limit line just came; the control decides, so a false one costs nothing); said nowhere in chat
-			local chan = W.Mod("Net.Channels")
+			local chan = chanMod()
 			if W.CHANNEL_CYCLE_ON and chan.joinFailed then
 				if not chan.atLimit() then chan.joinFailed(tried) end
 				return
@@ -1139,7 +1209,7 @@ NETK.BAR_WAITS = { 600, 1800, 3600 }
 -- why: "refused" (the join's notice) or "lost" (refused sends). delay: seconds before the leave (a refused join's own
 -- updates come first).
 local function barChannel(why, delay, name)
-	local chan = W.Mod("Net.Channels")
+	local chan = chanMod()
 	if W.CHANNEL_CYCLE_ON and chan.sign then
 		lost = 0
 		W.net.chanBarred = (W.net.chanBarred or 0) + 1
@@ -1170,10 +1240,10 @@ end
 -- also answers while its own list still shows the channel: a driver on 11 Dec 2026, 109 in a row).
 -- name: the channel it went on (Net.Channels' tests send on a name beside W.CHANNEL); test: one of those tests.
 function Mod.channelSent(accepted, name, test)
-	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent() end -- (2.6.5: the echo time)
+	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent(name) end -- (2.6.5: the echo time)
 	if accepted then
 		lost, bar.n = 0, 0
-		local chan = W.Mod("Net.Channels")
+		local chan = chanMod()
 		if W.CHANNEL_CYCLE_ON and chan.sent then chan.sent(name, test) end -- (the walk: does it come back?)
 		return
 	end
@@ -1192,7 +1262,7 @@ function Mod.joinRefused(name, kind) -- (Net.Inbox; kind: the notice, NOT_ALLOWE
 	local n = str(name)
 	if n and n ~= "" and n:lower():gsub("^%d+%.%s*", "") ~= W.CHANNEL:lower() then
 		-- (with the walk, a refusal of any of our names is a dead sign of that name)
-		local chan = W.Mod("Net.Channels")
+		local chan = chanMod()
 		if W.CHANNEL_CYCLE_ON and chan.isName and chan.isName(n) then barChannel(why, 1, (n:gsub("^%d+%.%s*", ""))) end
 		return
 	end

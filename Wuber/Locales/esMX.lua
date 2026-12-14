@@ -3321,7 +3321,7 @@ L["Open my shift"] = "Abrir mi turno"
 -- [2.6.5 05b] TODO: translate (05t)
 L["Drivers wanted: %s. Nobody is open there."] = "Se buscan conductores: %s. Nadie está abierto ahí."
 L["and %d more"] = "y %d más"
-L["Drivers wanted: %d riders asked, nobody is open."] = "Se buscan conductores: %d pasajeros preguntaron, nadie está abierto."
+L["Drivers wanted: %d riders asked, nobody is open."] = "Se buscan conductores: %d pasajeros pidieron viaje, nadie está abierto."
 L["%d riders are looking for a ride. Nobody is open."] = "%d pasajeros buscan viaje. Nadie está abierto."
 L["Open up"] = "Abrir"
 L["See how"] = "Ver cómo"
@@ -4241,7 +4241,7 @@ L["Confirmed summon: %d"] = "Invocación confirmada: %d"
 L["Confirmed summons: %d"] = "Invocaciones confirmadas: %d"
 L["Post a picture of this card in the Wuber Discord's pioneers channel."] = "Publica una captura de esta tarjeta en el canal pioneers del Discord de Wuber."
 -- [05d] TODO: translate (08t)
-L["%s needs a clicker."] = "%s necesita un clicador."
+L["%s needs a clicker."] = "%s necesita un clicker."
 L["Click to help"] = "Clic para ayudar"
 
 -- (2.6.4 06b: riders helped, English TODO; translated in 08t)
@@ -4289,9 +4289,11 @@ L["Complete 3 paid summons within 20 minutes."] = "Completa 3 invocaciones pagad
 
 L["Your Wuber Helper is out of date: wuber.io/helper"] = "Tu Wuber Helper está desactualizado: wuber.io/helper"
 L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "Los conductores nuevos ven su primer turno en cinco pasos, más diez medallas de conducción, pasajeros ayudados, progreso de Pionero y el tipo de reino recordado en Ajustes."
-L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Los ayudantes de portal ven su conteo de clics, tarjeta de fin de turno, avisos de clic y una opción Quedarse entre portales, mientras los pasajeros ven conductores antes."
+L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Los ayudantes de portal ven su conteo de clics, tarjeta de fin de turno, avisos de clic y una opción Quedarse entre portales, mientras los pasajeros ven antes a los conductores abiertos."
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
 L["Goal reached"] = "Meta alcanzada"
+-- FX/Moments.lua (2.6.5 after dark: the thanks after a ride)
+L["Thanks for riding with Wuber"] = "Gracias por viajar con Wuber"
 L["Set goal"] = "Fijar meta"
 L["Tonight's goal"] = "Meta de esta noche"
 L["Tonight: %s"] = "Esta noche: %s"

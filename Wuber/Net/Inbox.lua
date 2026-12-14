@@ -74,7 +74,11 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	local name = W.CleanName(addr)
 	local key = W.Key(addr)
 	chan = str(chan)
+	chanName = str(chanName) -- (a channel name the client keeps secret: the number names it, Net.ChannelSlots)
 	if not (addr and name and key) then return end
+	-- (TEST BUILDS ONLY) a private test driver's channel message (W.TEST_WRAP): a published build reads no such kind
+	local wire = chan == "CHANNEL" and str(text)
+	if wire and wire:sub(1, #W.TEST_WRAP) == W.TEST_WRAP and W.IsTestBuild() then text = wire:sub(#W.TEST_WRAP + 1) end
 	-- over the Wuber community's channel rather than WuberNet (counted apart: WuberNet's
 	-- echo and "others heard" figures drive the whisper fallback's rejoin check)
 	local viaComm = chan == "CHANNEL" and W.IsCommunityChannel(localID, chanName)
@@ -91,7 +95,14 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	end
 	local kind, proto, f = W.Decode(text)
 	if not kind then return end
+	-- (W.LabStranger) a private test driver still hears others' beacons (her channels stay judged alive), nothing that
+	-- asks her for anything
+	if kind ~= "D" and kind ~= "X" and W.LabStranger(addr) then return end
 	W.NetCount("r", kind)
+	do -- (2.6.5, faction first: a 2.6.4 client heard by any route keeps an open driver's bridge on WuberNet)
+		local slots = W.Mod("Net.ChannelSlots")
+		if slots.noteVersion then W.Safe("old client", slots.noteVersion, key, kind, f) end
+	end
 	BaseMod.backOnline(key) -- over any route: she is on, whatever "No player named" said before
 	if chan == "GUILD" or chan == "PARTY" or chan == "RAID" then
 		-- the guild and group route (Net.GroupRoute): only a Q (answered by whisper, the asker never pushed to) and a K
@@ -148,7 +159,10 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		if W.BusyZones then W.Safe("busy zones", W.BusyZones.Heard, key) end
 		if W.HourLog then W.Safe("hour log", W.HourLog.HeardAsk) end
 		if chan == "CHANNEL" then
-			heardPing(viaComm)
+			-- (2.6.5) a rider's cold ask (a version and a request id): a few drivers answer it by whisper (Net.ChannelSlots
+			-- coldHeard); any other Q gets the old public answer
+			local slots = not viaComm and W.Mod("Net.ChannelSlots")
+			if not (slots and slots.coldHeard and slots.coldHeard(addr, key, f, chanName, localID)) then heardPing(viaComm, chanName, localID) end
 		else
 			if f[1] == "1" then fb.peerOnChanAt = now() end -- they hear others on the channel
 			local turnF -- (2.6.5: a table question is owed my table, with my D only when she lacks it: Net.Beacons turnAnswer)

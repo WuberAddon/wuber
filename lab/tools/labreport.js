@@ -816,9 +816,9 @@ function readSpeed(s) {
   if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
   const n = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
   return {
-    startKB: n(s.startKB), endKB: n(s.endKB), stopped: s.stopped ? String(s.stopped) : '',
+    startKB: n(s.startKB), endKB: n(s.endKB), stopped: s.stopped ? String(s.stopped) : '', texts: n(s.texts),
     rows: asArray(s.rows).filter((r) => r && typeof r === 'object').map((r) => ({
-      id: String(r.id || '?'), label: String(r.label || ''), ms: n(r.ms), frame: n(r.frame), kb: n(r.kb), kbEnd: n(r.kbEnd), note: r.note ? String(r.note) : '' })),
+      id: String(r.id || '?'), label: String(r.label || ''), ms: n(r.ms), frame: n(r.frame), kb: n(r.kb), kbEnd: n(r.kbEnd), note: r.note ? String(r.note) : '', parts: r.parts ? String(r.parts) : '' })),
   };
 }
 const f1 = (x) => (x === null || x === undefined ? '?' : x.toFixed(1));
@@ -832,7 +832,10 @@ function speedText(data) {
   out.push('Change | what | ms (the call) | worst frame ms (next 1 s) | Wuber memory KB (1 s after the change minus just before)');
   for (const r of sp.rows) {
     out.push('  ' + r.id + ' | ' + (r.label || '-') + ' | ' + f1(r.ms) + ' ms | worst frame ' + f1(r.frame) + ' ms | ' + kbSigned(r.kb) + ' KB' + (r.note ? ' | ' + r.note : ''));
+    // (12 Dec 2026) where the call's time went, when the pass timed its parts
+    if (r.parts) out.push('      where the call went (ms): ' + r.parts);
   }
+  if (sp.texts !== null && sp.texts !== undefined) out.push('Strings of text Wuber had made when the pass began: ' + sp.texts + ' (an open and a close cost more the more there are).');
   out.push('Wuber\'s total memory: ' + (sp.startKB === null ? '?' : sp.startKB.toFixed(0)) + ' KB at the start, ' + (sp.endKB === null ? '?' : sp.endKB.toFixed(0)) + ' KB at the end' +
     (sp.startKB !== null && sp.endKB !== null ? ' (' + kbSigned(sp.endKB - sp.startKB) + ' KB over the pass)' : '') + '.');
   return out;
@@ -843,9 +846,9 @@ function speedHtml(data) {
   const sp = data.autoCheck && data.autoCheck.speed;
   if (!sp) { h.push('<p class="muted">No timing pass in the last Auto check.</p>'); return h.join(''); }
   if (sp.stopped) h.push('<p class="red">stopped early: ' + esc(sp.stopped) + '</p>');
-  h.push('<table><tr><th>change</th><th>what</th><th>ms</th><th>worst frame ms</th><th>memory KB (1 s after)</th></tr>');
+  h.push('<table><tr><th>change</th><th>what</th><th>ms</th><th>worst frame ms</th><th>memory KB (1 s after)</th><th>where the call went (ms)</th></tr>');
   for (const r of sp.rows) {
-    h.push('<tr><td>' + esc(r.id) + '</td><td>' + esc(r.label) + '</td><td>' + f1(r.ms) + '</td><td>' + f1(r.frame) + '</td><td>' + kbSigned(r.kb) + '</td></tr>');
+    h.push('<tr><td>' + esc(r.id) + '</td><td>' + esc(r.label) + '</td><td>' + f1(r.ms) + '</td><td>' + f1(r.frame) + '</td><td>' + kbSigned(r.kb) + '</td><td class="muted">' + esc(r.parts || '') + '</td></tr>');
   }
   h.push('</table><p>Wuber\'s total memory: ' + (sp.startKB === null ? '?' : sp.startKB.toFixed(0)) + ' KB at the start, ' + (sp.endKB === null ? '?' : sp.endKB.toFixed(0)) + ' KB at the end</p>');
   return h.join('');

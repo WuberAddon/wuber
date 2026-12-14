@@ -523,9 +523,9 @@ local function placeRead(seg)
 	return type(e) == "table" and e.name or false
 end
 
-function Mod.buildZ(what, rows, unknown, place)
+function Mod.buildZ(what, rows, unknown, place, tag)
 	if not (what == "f" or what == "c" or what == "s") then return nil end
-	local hears, f4 = placeFlag(), what == "s" and codesText(unknown) or ""
+	local hears, f4 = placeFlag(), what == "s" and codesText(unknown) or (what == "f" and type(tag) == "string" and tag:match("^%w%w%w%w$") and "@" .. tag) or "" -- (tag: a cold answer's id)
 	local base = #("Z~" .. tostring(W.PROTO)) + 1 + #hears + 1 + #what + 1 + #f4
 	local list, index, f3len, rowsLen = {}, {}, 0, 0
 	local encoded, took, used, prev = {}, 0, 0, nil
@@ -574,7 +574,7 @@ function Mod.parseZ(fields)
 	end
 	local hears, chanPlace = readHeader(fields[1])
 	local m = { hears = hears, chanPlace = chanPlace, what = what, place = places[1], places = places, rows = {}, bad = 0,
-		unknown = what == "s" and parseCodes(fields[4]) or {} }
+		unknown = what == "s" and parseCodes(fields[4]) or {}, cold = what == "f" and type(fields[4]) == "string" and fields[4]:match("^@(%w%w%w%w)$") or nil }
 	local seen, prev = {}, nil
 	for i = 5, #fields do
 		local row, _, after = Mod.unpackRow(fields[i], prev)
@@ -875,8 +875,9 @@ end
 local function malformed(key)
 	S.stats.malformed = S.stats.malformed + 1
 	local g = W.Mod("Net.RingGuard")
-	if g and type(g.malformed) == "function" then g.malformed(key, "M") end
-	trustCall("malformed", key)
+	if g and type(g.malformed) == "function" then g.malformed(key, "M") end -- (the guard's own business: that one sender)
+	local a, rr = S.asked[key], W.Mod("Net.RingRider") -- (troll-proof: only an answer to my own question can pause my lists)
+	if (a and a.what == "d" and now() - a.at <= K.ASKED_KEEP) or (rr and type(rr.expects) == "function" and rr.expects(key)) then trustCall("malformed", key) end
 end
 
 -- Stages one whisper through the budget (key gets a suffix so a list never replaces the ring upkeep's own message to the
@@ -1481,7 +1482,7 @@ function Mod.turnTable(key, fields, b, t)
 	local packed = q.packed == true and K.PACKED_ON == true
 	local out = {}
 	for _ = 1, packed and 1 or 2 do
-		local fields2, _, used = (packed and Mod.buildZ or Mod.buildM)("f", rows, nil, q.place)
+		local fields2, _, used = (packed and Mod.buildZ or Mod.buildM)("f", rows, nil, q.place, packed and fields.cold or nil) -- (a cold answer's id)
 		if not fields2 then break end
 		out[#out + 1] = { packed and "Z" or "M", unpack(fields2, 1, table.maxn(fields2)) }
 		for _ = 1, used do table.remove(rows, 1) end
@@ -1701,8 +1702,8 @@ function Mod.heard(addr, name, key, fields, chan)
 				S.stats.ignored = S.stats.ignored + 1
 				return
 			end
+			pull(key, m, t) -- (before the question is spent: a bad row in it is judged as an answer)
 			S.asked[key] = nil
-			pull(key, m, t)
 		else
 			-- f, c and s are for riders: the rider side takes them (when it is there and asked for them)
 			m.form = "M" -- (2.6.5: the form it came in; a table question answered with an M came from a 2.6.4 driver)
@@ -1730,18 +1731,17 @@ function Mod.heardZ(addr, name, key, fields, chan)
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		m.form = "Z"
-		noteNamed(key, m.chanPlace)
 		local rr = W.Mod("Net.RingRider")
-		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
+		-- (her header's place is a voice only once the table is taken as an answer: a late or unasked one names nothing)
+		if rr and type(rr.heardM) == "function" then
+			if rr.heardM(addr, name, key, m) == true then noteNamed(key, m.chanPlace) end
 		else S.stats.ignored = S.stats.ignored + 1 end
 	end)
 	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
 end
 
--- The handler of the kind I, the code list (2.6.5; Net.Inbox, whisper only). The rider side says whether codes may be read
--- from this message (its token is hers and its number the next: Net.RingRider.syncTab gives her table for this sender);
--- the message is then read into the table an M gives and handed on like an M. Codes that could not be read, or a row that
--- could not, end her token (Net.RingRider.syncNote); only a row that cannot be read at all counts as malformed.
+-- The handler of the kind I, the code list (2.6.5; Net.Inbox, whisper only): read with her table (Net.RingRider.syncTab) and handed on
+-- like an M. Codes or a row that could not be read end her token (syncNote); only a row that cannot be read at all is malformed.
 function Mod.heardI(addr, name, key, fields, chan)
 	if not Mod.on() or K.CODES_ON ~= true or K.PACKED_ON ~= true or chan ~= "WHISPER" then return end
 	local rr, tok, tab
@@ -1765,8 +1765,8 @@ function Mod.heardI(addr, name, key, fields, chan)
 		if not m or m.bad > 0 then malformed(key) end
 		if not m then return end
 		m.form = "I"
-		noteNamed(key, m.chanPlace)
-		if rr and type(rr.heardM) == "function" then rr.heardM(addr, name, key, m)
+		if rr and type(rr.heardM) == "function" then
+			if rr.heardM(addr, name, key, m) == true then noteNamed(key, m.chanPlace) end
 		else S.stats.ignored = S.stats.ignored + 1 end
 		if rr and type(rr.syncNext) == "function" then rr.syncNext(key) end
 	end)
