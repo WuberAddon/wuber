@@ -138,7 +138,7 @@ test("stow games: address: the runes are said, then given back; the last one is 
 		eq(g.phase, "listen", "it listens")
 		ok(lit >= 1 and lit <= case[2], "runes light one by one")
 		for i = 1, g.length do
-			local list = g:click(g.sequence[i])
+			local list = g:click(g.sequence[i]) -- direct-click: the game state machine's own click(rune), no frame
 			ok(has(list, i < g.length and "hit" or "perfect"), "rune " .. i)
 		end
 		ok(g.done, "done")
@@ -156,11 +156,11 @@ test("stow games: address: a wrong rune is a miss and the same sequence comes ag
 	local w, _, S = load()
 	local g = S.NewGame("address", "common", 3)
 	local seq = table.concat(g.sequence, ",")
-	eq(#g:click(1), 0, "a click before it listens does nothing")
+	eq(#g:click(1), 0, "a click before it listens does nothing") -- direct-click: the game state machine's own click(rune), no frame
 	local eased = 0
 	for n = 1, 4 do
 		ok(listen(g), "listening " .. n)
-		local list = g:click(g.sequence[1] % 4 + 1)
+		local list = g:click(g.sequence[1] % 4 + 1) -- direct-click: the game state machine's own click(rune), no frame
 		ok(has(list, "miss"), "a miss")
 		if has(list, "eased") then eased = eased + 1 eq(n, 3, "at the third") end
 		eq(g.pos, 0, "from the first rune again")
@@ -177,13 +177,13 @@ test("stow games: address: a pause keeps the runes already given; Reduce motion 
 	local w, _, S = load()
 	local g = S.NewGame("address", "common", 8)
 	ok(listen(g))
-	g:click(g.sequence[1])
+	g:click(g.sequence[1]) -- direct-click: the game state machine's own click(rune), no frame
 	g:pause()
-	eq(#g:click(g.sequence[2]), 0, "paused: no click counts")
+	eq(#g:click(g.sequence[2]), 0, "paused: no click counts") -- direct-click: the game state machine's own click(rune), no frame
 	g:tick(1)
 	g:resume()
 	eq(g.pos, 1, "the hit is kept")
-	g:click(g.sequence[2])
+	g:click(g.sequence[2]) -- direct-click: the game state machine's own click(rune), no frame
 	eq(g.pos, 2, "on we go")
 	local slow = S.NewGame("address", "common", 8, { reduce = true })
 	local t = 0

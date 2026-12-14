@@ -43,7 +43,7 @@ local function playDay(w, c)
 		g:press()
 		g:tick(0.2)
 		g:release()
-		for i = 1, 4 do g:click(i) end
+		for i = 1, 4 do g:click(i) end -- direct-click: the game state machine's own click(rune), no frame
 		S.PickUp(s, day, { seconds = 5, clean = true })
 		S.Visible(t, s.from)
 		w:advance(3)
