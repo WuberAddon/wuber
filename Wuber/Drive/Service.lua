@@ -462,7 +462,8 @@ function DR.UnfinishedCount()
 end
 
 -- (#920) Riders who have paid (or had a gift ride) but whose finish still waits for the big button: the
--- thank-you whisper, and with "remove right after thank you" the uninvite this window leads.
+-- thank-you whisper, and with "remove right after thank you" the uninvite this window leads. A thanked rider
+-- who has left owes nothing.
 function DR.LastRideOwed()
 	local opts = DR.opts()
 	local kick = opts.kickNow == true and opts.kickAfter ~= false and W.InGroup() and DR.IsLeader()
@@ -470,7 +471,6 @@ function DR.LastRideOwed()
 	for key, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
 		local over = c.state == "done" or c.state == "paid" or (c.state == "arrived" and c.gifted and not c.walked)
 		if (c.state == "paid" and not c.thanked)
-			or (c.state == "done" and not DR.units[key]) -- gone: the queue's clock takes the row off (it stops at close)
 			or (kick and over and DR.units[key] and not DR.IsCrewKey(key) and (c.kicks or 0) < 3) then
 			n = n + 1
 		end
@@ -524,6 +524,10 @@ function DR.CheckLastRide()
 	if closingLastRide or not DR.LastRide() then return false end
 	if DR.UnfinishedCount() > 0 or DR.LastRideOwed() > 0 then return false end
 	closingLastRide = true
+	-- the riders' clock stops at close: take off the rows of thanked riders who have left, which it would have
+	for key, c in pairs(DR.customers) do
+		if c.state == "done" and not DR.units[key] then DR.Remove(c, "done") end
+	end
 	local ch = DR.char()
 	if ch then ch.lastRide = nil end
 	if DR.ClearStay then DR.ClearStay() end

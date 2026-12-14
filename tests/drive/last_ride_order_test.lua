@@ -99,3 +99,17 @@ test("#920 last ride: a gift ride is removed before the service closes", functio
 	ok(not DR.IsOpen(), "then the service closes")
 	T.clean(w)
 end)
+
+test("#920 last ride: a thanked rider who has left holds nothing, and the row goes at close", function()
+	local w, a, DR, c = lastRide()
+	arrive(w, c)
+	ok(DR.SetLastRide(true), "Last ride on")
+	-- thanked and already out of the group, before the riders' clock has taken the row off
+	c.state, c.thanked = "done", true
+	DR.units[c.key] = nil
+	eq(DR.LastRideOwed(), 0, "nothing left to do for this rider")
+	ok(DR.CheckLastRide(), "closes at once")
+	ok(not DR.IsOpen(), "closed")
+	eq(DR.Find(DAN), nil, "no row left behind")
+	T.clean(w)
+end)
