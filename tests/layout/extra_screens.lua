@@ -682,6 +682,9 @@ function X.install(L, W)
 					end
 				end
 				if n == 0 then return "the tour has no drivers to make busy" end
+				-- (2.7.0) this scene is about the driver cards and scrolls to the list's end: the flight map row (there once an
+				-- earlier shot's flight map was read; it has shots of its own) would be left half above the view
+				shotStub(w.db, "flightMapCard", false)
 				w.UI.Show("home")
 				if w.UI.RefreshNow then w.UI.RefreshNow() end
 				-- the list scrolls and the tour's window puts a card across its bottom edge: scroll to the end. The tour
