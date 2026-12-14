@@ -947,12 +947,21 @@ local function leave(name, after)
 	local l = lower(name)
 	if not l or S.leaving[l] or type(LeaveChannelByName) ~= "function" then return end
 	S.leaving[l] = true
-	local was, waited = planned(l), false
+	local was, waited, round = planned(l), false, 0
 	local function go()
 		if type(W.InCombat) == "function" and W.InCombat() then
 			waited = true
-			-- (2.6.6: the moment the fight ends, not up to 5 s later; a one-slot rider's swap waits on this leave)
-			if type(W.AfterCombat) == "function" then W.AfterCombat(go) else W.After(5, go) end
+			-- (2.6.6: also the moment the fight ends, not up to 5 s later; a one-slot rider's swap waits on this leave.
+			-- Whichever comes first goes; the other is spent.)
+			round = round + 1
+			local mine = round
+			local function again()
+				if mine ~= round then return end
+				round = round + 1
+				go()
+			end
+			if type(W.AfterCombat) == "function" then W.AfterCombat(again) end
+			W.After(5, again)
 			return
 		end
 		-- (a leave that waited out a fight looks again: a name the plan did not hold then and holds now stays)
