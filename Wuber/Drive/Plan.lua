@@ -662,6 +662,7 @@ function DR.Plan()
 			local kicks = 0
 			for _, c in ipairs(sorted()) do
 				local over = c.state == "done" or (c.state == "paid" and (thanking[c.key] or t - (c.paidAt or c.at or t) > 60))
+					or (c.state == "arrived" and c.gifted and not c.walked)
 				if over and kicks < 2 and units()[c.key] and not call("IsCrewKey", c.key) and (c.kicks or 0) < 3 and t - (c.kickedAt or -100) >= 8 then
 					if add({ "/uninvite " .. c.name }) then
 						marks[#marks + 1] = { kind = "kick", c = c }
