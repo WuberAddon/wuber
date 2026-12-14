@@ -707,6 +707,7 @@ local function publicLine(text, sender, inMarket)
 			dealNow = { key = key, price = offered, place = (how == "match" and named) or portalPlace or nil }
 		end
 	end
+	if portalPlace and verdict ~= "invite" and W.Mod("Drive.AutoReply").NeedsMageSupplies(text) then if helper and DR.Forward then DR.Forward(sender, text, "lead", nil) end; local c = DR.customers[key]; if not c or c.state == "lead" then DR.Lead(sender, text, "public") end; return end
 	if helper and DR.Forward then DR.Forward(sender, text, verdict, portalPlace) end
 	local c = DR.customers[key]
 	if c and c.state ~= "lead" and c.state ~= "done" then return end -- already a rider: a second price changes nothing

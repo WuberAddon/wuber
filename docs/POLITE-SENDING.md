@@ -170,6 +170,20 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | A row goes this many seconds after its sender's last message. | `CL.ROW_KEEP` | 360 | `Wuber/Net/Clickers.lua` |
 | One message per sender is counted per this many seconds. | `CL.SENDER_GAP` | 60 | `Wuber/Net/Clickers.lua` |
 
+## Wishes (kind W, the rider's pinned bounty and the driver's wanted list)
+
+| Limit | Constant | Value | Where |
+|---|---|---|---|
+| A wish lasts this many seconds (30 minutes), then it ends. | `BK.LIFE` | 1800 | `Wuber/Net/Bounty.lua:47` |
+| A wish is sent again every this many seconds while it is active. | `BK.EVERY` | 300 | `Wuber/Net/Bounty.lua:48` |
+| A wish is sent at most this many times. | `BK.SENDS` | 6 | `Wuber/Net/Bounty.lua:49` |
+| Never more than one wish send a minute (the send waits a second longer than this, for the clock's whole seconds). | `BK.GAP` | 60 | `Wuber/Net/Bounty.lua:50` |
+| Each wish send goes by whisper to at most this many drivers from the rider's whisper round. | `BK.WHISPERS` | 6 | `Wuber/Net/Bounty.lua:55` |
+| Driver: one counted wish per sender is kept per this many seconds. | `BK.SENDER_GAP` | 60 | `Wuber/Net/Bounty.lua:51` |
+| Driver: a changed wish (another place or price) from the same sender counts after this many seconds instead. | `BK.CHANGE_GAP` | 30 | `Wuber/Net/Bounty.lua:52` |
+| Driver: at most this many senders' wishes are kept. | `BK.MAX_SENDERS` | 200 | `Wuber/Net/Bounty.lua:54` |
+| Driver: a pledge over this many times the median is left out of the price range. | `BK.OUTLIER` | 3 | `Wuber/Net/Bounty.lua:56` |
+
 ## Everything that leaves the addon (the shared send budget)
 
 | Limit | Constant | Value | Where |
@@ -183,4 +197,4 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | After this many channel sends in a row are refused with "not in that channel" (or at once when a join is refused), the channel is given up: left once, and joined again after 10 min, then 30 min, then hourly, until a channel send is accepted. | `NETK.LOST_AFTER` | 2 | `Wuber/Net/Base.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
-Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 96 limits.
+Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 120 limits.

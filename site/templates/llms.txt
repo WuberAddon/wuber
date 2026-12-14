@@ -41,6 +41,8 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 
 ## Guides
 - How to get a summon in WoW Forever: {{base}}guides/get-a-summon/
+- Finding drivers and chat channels (faction channel first, few free channel slots, Check my game): {{base}}guides/finding-drivers/
+- Ride effects (the 12 moments, gold rides, Reduce motion): {{base}}guides/ride-effects/
 - For you, Next stop and one-click booking: {{base}}guides/for-you-and-next-stop/
 - Wuber Eats (order conjured water and food from a Mage): {{base}}guides/wuber-eats/
 - Sell summons for gold as a Warlock (pricing, taking less gold, calculator): {{base}}guides/sell-summons/
