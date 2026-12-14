@@ -3041,7 +3041,6 @@ return {
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[circle] <Button> @Window.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Ride <Button> @Window.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "[circle] <Button> @FlightMap.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Trips <Button> @Window.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Drive <Button> @Window.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "2 <Button> @Minimap.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -3064,4 +3063,6 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "FLIGHT MAP <Button> @FlightMap.lua", screen = "flightmap_row" }, -- clicked for real in tests/ui/rider/flightmap_test.lua
+	{ id = "[circle] <Button> @FlightMap.lua", screen = "flightmap_page" }, -- clicked for real in tests/ui/rider/flightmap_test.lua
 }

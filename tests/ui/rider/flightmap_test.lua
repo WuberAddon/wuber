@@ -127,7 +127,7 @@ test("ui.rider.flightmap: clicking the top frame of a row opens the place page, 
 	r:clickText("FLIGHT MAP")
 	eq(W.UI.state.screen, "flightmap")
 	w:advance(1)
-	r:click(W.UI.state.screens.flightmap.back)
+	r:clickOn(W.UI.state.screens.flightmap.back)
 	eq(W.UI.state.screen, "home", "the back arrow")
 	w:advance(1)
 	r:clickText("FLIGHT MAP")

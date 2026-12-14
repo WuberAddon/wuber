@@ -75,6 +75,7 @@ function X.install(L, W)
 	scene("flightmap_one", "home", "Flight map page: one continent counted, nobody driving", page(false, false))
 	scene("flightmap_row", "home", "Rider home: the flight map row", function(w)
 		counted(w, false)
+		w.db.explore = { fresh = false } -- (still "New": the row stands above the list, in the picture)
 		w.UI.state.homeList = true
 		if w.UI.RefreshNow then w.UI.RefreshNow() else w.UI.Refresh(true) end
 		return true
