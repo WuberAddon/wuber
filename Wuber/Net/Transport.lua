@@ -107,6 +107,14 @@ local function sameAsLast(key, kind, text)
 	return true
 end
 
+-- (2.6.6) name asked me herself, so she does not hold what I told her before, unless it left less than gap s ago (still
+-- on its way to her): the next D to her goes even with the same words. SAME_QUIET stays for everything she did not ask for.
+function Mod.askedAgain(name, gap)
+	local key = W.Key(name)
+	local e = key and lastOut[key]
+	if e and e.b and now() - e.b.at >= gap then e.b = nil end
+end
+
 local tokens, lastRefill = NETK.BURST, nil
 local flushPending = false
 local flushWake = 0 -- when the pending flush timer fires
