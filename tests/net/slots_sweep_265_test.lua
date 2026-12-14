@@ -37,10 +37,11 @@ local function onName2(seed)
 	return w, d
 end
 
-local function chanD(w, who, from)
+local function chanD(w, who, from, holds)
 	local n = 0
 	for _, e in ipairs(w.addonLog) do
-		if e.at > from and e.from == who and e.chatType == "CHANNEL" and (e.text or ""):match("^D") then n = n + 1 end
+		if e.at >= from and e.from == who and e.chatType == "CHANNEL" and (e.text or ""):match("^D")
+			and e.text:find(holds, 1, true) then n = n + 1 end
 	end
 	return n
 end
@@ -123,7 +124,7 @@ test("slots sweep 265: a Horde driver's price change reaches the channel while o
 	local t = w.time
 	d.W.Drive.SetPrice(77000)
 	flood(20)
-	ok(chanD(w, d.player.name, t) > 0, "her change is on the channel within 20 s (heard " .. scale(d).rate() .. " a minute)")
+	ok(chanD(w, d.player.name, t, "~77000~") > 0, "her change is on the channel within 20 s (heard " .. scale(d).rate() .. " a minute)")
 	T.clean(w)
 end)
 
@@ -155,51 +156,45 @@ test("slots sweep 265: a cold rider is answered within 10 s though the drivers' 
 	T.clean(w)
 end)
 
--- 200 open drivers on one name, each told of the others (all of them, then about 60 in 100), then three cold asks to
--- each: how many answer. One world for both (200 clients are about all this Lua holds).
+-- 200 open drivers on one name, each knowing about 60 in 100 of the others, then all of them; three cold asks each way:
+-- how many answer. One client decides for all 200 in turn, under each one's key (200 clients are more than this Lua
+-- holds): the ranking is by the rider's and the drivers' names alone.
 test("slots sweep 265: at 200 drivers only a few answer a cold rider, known to each other or only about half", function()
 	local w = slotWorld(19)
-	local ds = {}
-	for i = 1, 200 do
-		local n = "Driver" .. string.char(97 + (i - 1) % 26) .. string.char(97 + math.floor((i - 1) / 26)) .. " Brook"
-		ds[i] = w:addClient(n, { spot = "Ratchet", class = "WARLOCK", faction = "Horde", lockEngine = true })
-		T.netOnly(ds[i])
-		ds[i].W.SetDriving(true)
-	end
+	local d = w:addClient("Driver Brook", { spot = "Ratchet", class = "WARLOCK", faction = "Horde", lockEngine = true })
+	T.netOnly(d)
+	d.W.SetDriving(true)
 	w:advance(5)
+	local S, mine = slots(d), d.W.myKey
+	-- (she stays an open driver under every key)
+	local B = d.W.Mod("Net.Beacons")
+	local beaconFor, open = B.beaconFor, B.beaconFor(nil)
+	ok(open ~= nil, "she is open")
+	B.beaconFor = function() return open end
+	local keys = {}
+	for i = 1, 200 do
+		keys[i] = d.W.Key("Driver" .. string.char(97 + (i - 1) % 26) .. string.char(97 + math.floor((i - 1) / 26)) .. " Brook")
+	end
 	local f = {}
 	f[7] = "open"
-	local function answered()
+	local function ask(rider, id, share)
 		local n = 0
-		for _, d in ipairs(ds) do n = n + (slots(d).status().stats.coldAnswers or 0) end
+		for i = 1, #keys do
+			S.reset()
+			d.W.myKey = keys[i]
+			for j = 1, #keys do
+				if i ~= j and (i * 7919 + j * 104729) % 100 < share then S.heard("D", keys[j], f, d.W.CHANNEL) end
+			end
+			S.coldHeard(rider, d.W.Key(rider), { "", "", "", "", "", "", "2.6.5", id }, d.W.CHANNEL)
+			n = n + (S.status().stats.coldAnswers or 0)
+		end
 		return n
 	end
-	local function ask(rider, id)
-		local before = answered()
-		for _, d in ipairs(ds) do
-			slots(d).coldHeard(rider, d.W.Key(rider), { "", "", "", "", "", "", "2.6.5", id }, d.W.CHANNEL)
-		end
-		w:advance(5)
-		return answered() - before
-	end
-	local function tell(share)
-		for i, d in ipairs(ds) do
-			local S = slots(d)
-			for j, other in ipairs(ds) do
-				if i ~= j and (i * 7919 + j * 104729) % 100 < share then
-					S.heard("D", d.W.Key(other.player.name), f, d.W.CHANNEL)
-				end
-			end
-		end
-	end
-	tell(60)
 	for k, rider in ipairs({ "Nora Frost", "Mira Dunmore", "Tess Corrin" }) do
-		local n = ask(rider, "ha1" .. k)
+		local n = ask(rider, "ha1" .. k, 60)
 		ok(n >= 1 and n <= 10, "half known, cold ask " .. k .. ": " .. n)
+		eq(ask(rider, "al1" .. k, 100), 2, "all known, cold ask " .. k)
 	end
-	tell(100)
-	for k, rider in ipairs({ "Ora Frost", "Pia Dunmore", "Una Corrin" }) do
-		eq(ask(rider, "al1" .. k), 2, "all known, cold ask " .. k)
-	end
+	d.W.myKey, B.beaconFor = mine, beaconFor
 	T.clean(w)
 end)
