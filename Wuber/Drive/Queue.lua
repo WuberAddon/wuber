@@ -1386,6 +1386,34 @@ local TEMPLATE_KINDS = { advert = true, greet = true, price = true, offer = true
 	tip = true, short = true, busy = true, refuse = true,
 	where = true, callsum = true, raidsum = true, raidclick = true, getapp = true } -- 2.1; getapp: round 9
 
+-- The fare counts as paid: nothing is short any more and the ride goes on to "paid".
+local function settle(c, byHand)
+	c.short = nil
+	if RANK[c.state] >= RANK.paid then return end
+	-- 2.3.0: a 2.3.0 app rider in the group who paid by trade before arriving is
+	-- still summoned; "paid" once here (QueueTick), so a ride that fails first can earn a raincheck
+	if not byHand and RANK[c.state] >= RANK.joined and RANK[c.state] < RANK.arrived
+		and W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0") then
+		c.prepaid = true
+	else
+		DR.session.rides = DR.session.rides + 1
+		DR.SetState(c, "paid")
+	end
+end
+
+-- "Count a smaller payment as paid" holds for a ride that was short before it was switched on too (switched on
+-- after the trade, or saved that way): that rider is not asked for the rest any more. Read from what was paid,
+-- not from c.short, which a /reload does not keep.
+function DR.SettleShort()
+	if not o().acceptUnder then return end
+	local short = {}
+	for _, c in pairs(DR.customers) do
+		if (c.paid or 0) > 0 and not c.prepaid and (RANK[c.state] or RANK.done) < RANK.paid then short[#short + 1] = c end
+	end
+	for _, c in ipairs(short) do settle(c) end
+	if #short > 0 then DR.Changed() end
+end
+
 local function applyPaid(c, key, from, mine, a, b, c3, now)
 	local copper = math.max(0, math.min(99999999, W.Int(b) or 0))
 	local byHand = c3 == "m"
@@ -1422,18 +1450,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 	end
 	c.cashier, c.paidAt = from, now
 	if c.paid >= price or byHand or o().acceptUnder then
-		c.short = nil
-		if RANK[c.state] < RANK.paid then
-			-- 2.3.0: a 2.3.0 app rider in the group who paid by trade before arriving is
-			-- still summoned; "paid" once here (QueueTick), so a ride that fails first can earn a raincheck
-			if not byHand and RANK[c.state] >= RANK.joined and RANK[c.state] < RANK.arrived
-				and W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0") then
-				c.prepaid = true
-			else
-				DR.session.rides = DR.session.rides + 1
-				DR.SetState(c, "paid")
-			end
-		end
+		settle(c, byHand)
 	else
 		c.short, c.shortTold = true, nil
 	end
@@ -1938,6 +1955,7 @@ function DR.QueueTick(now)
 	if DR.AutoPauseCheck then DR.AutoPauseCheck() end -- (driver auto pause) a flight has no event of its own at landing
 	if DR.CheckLastRide then DR.CheckLastRide() end
 	DR.PlaceSweep()
+	DR.SettleShort()
 	for key, c in pairs(DR.customers) do
 		local unit = DR.units[key]
 		local state, age = c.state, now - (c.at or now)
