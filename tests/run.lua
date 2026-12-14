@@ -2289,6 +2289,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/channel_floor_265_test", -- 2.6.5: whispers the same with no channel, a live one and a dead one; every name dead
 	"net/horde_walk_265_test", -- 2.6.5: a WuberNet the game kills silently (Horde, 13 Dec): drivers step on, riders follow
 	"net/fresh_rider_265_test", -- 2.6.5: a fresh rider with no names to whisper lists the driver within 60 s
+	"net/full_answer_266_test", -- 2.6.6: a rider's own question gets the D again, also 13 s after the last one
 	"net/faction_first_265_test", -- 2.6.5: faction first: place 1 is the faction's name; the 2.6.4 bridge on WuberNet
 	"net/rider_bridge_265_test", -- 2.6.5: a rider holds WuberNet as her bridge while 2.6.4 is heard or she lists nobody
 	"net/one_slot_bridge_265_test", -- 2.6.5: a one-slot rider swaps her one slot to WuberNet while 2.6.4 is about

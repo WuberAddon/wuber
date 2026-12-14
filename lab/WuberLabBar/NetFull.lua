@@ -483,12 +483,7 @@ local PLAN = {
 				local detail = took .. " s; channels: " .. (#c > 0 and table.concat(c, ", ") or "none")
 					.. (before ~= "" and ("; already in " .. before .. " at the start") or "")
 				restore()
-				if not ok and horde() then
-					-- Horde's WuberNet is dead on this realm: with nobody to whisper there is no way to be found
-					return done(nil, "dead channel: whisper only, no seed: expected 0; " .. detail
-						.. "; WuberNet id=" .. tostring(okId and id or "?"))
-				end
-				done(ok, detail)
+				done(ok, detail .. "; WuberNet id=" .. tostring(okId and id or "?"))
 			end)
 		end)
 	end },
