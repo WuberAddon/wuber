@@ -136,6 +136,7 @@ local K = {
 	OLD_LOOK = 60,      -- s her one look at WuberNet in a session lasts (a 2.6.4 client heard there keeps her: OLD_KEEP)
 	OLD_DAYS = 604800,  -- s (server time): a 2.6.4 client heard this recently (saved per world) gives her the look again
 	OLD_WHISPERS = 3,   -- known drivers her cold ask also asks by whisper when she lists nobody
+	SAME_FAIL = 5,      -- s in which a second word of a rider's failed join of one name is the same failure
 }
 Mod.K = K
 
@@ -444,6 +445,9 @@ local function savedQuiet()
 	local l = lower(W.CHANNEL)
 	local since = l and S.inSince[l]
 	if not since or Mod.placeOf(l) ~= Mod.placeOf(worldState().heardLive) then return false end
+	-- (never place 1, whatever its name: her walk falls back there anyway, and her drivers come online there: a rider who
+	-- opened Wuber while no driver was online was moved onto place 2 for K.STEP_SKIP s)
+	if Mod.placeOf(l) == 1 then return false end
 	if now() - math.max(since, S.otherDAt[l] or -1e9) < K.SAVED_QUIET then return false end
 	if not stepAside(l, "quiet") then return false end
 	W.After(1, function()
@@ -636,7 +640,8 @@ function Mod.blockJoin()
 	for l in pairs(list) do if C.isName and C.isName(l) then mine = mine + 1 end end
 	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
 	if here and not list[here] and not S.pending[here] and mine >= 2 then return true end
-	return not retryOk(here)
+	-- (the wait is a rider's: once she is an open driver her live name is tried at once, so the walk can judge it)
+	return not Mod.tester() and not retryOk(here)
 end
 
 -- A rider's join that did not take (B13 v2): once more after K.RETRY_SOON s, then not for K.RETRY_LATER s. Nothing within
@@ -657,6 +662,9 @@ local function riderFailed(l)
 	if not l then return end
 	if now() - S.loadAt < K.LOAD_QUIET then return end
 	local r = S.retry[l] or { fails = 0, nextAt = 0 }
+	-- (one join told twice, the game's refusal notice and the look that finds her not joined: one failure)
+	if r.at and now() - r.at < K.SAME_FAIL then return end
+	r.at = now()
 	r.fails = r.fails + 1
 	local lockWait = lockedJoin(l)
 	r.nextAt = now() + (lockWait or ((r.fails % 2 == 1) and K.RETRY_SOON or K.RETRY_LATER))
@@ -1010,7 +1018,7 @@ function Mod.tick()
 	end
 	for _, p in ipairs(plan) do
 		local l = p.name:lower()
-		if l ~= live and not list[l] and not S.pending[l] and not S.leaving[l] and retryOk(l) and not held[l] then
+		if l ~= live and not list[l] and not S.pending[l] and not S.leaving[l] and (Mod.tester() or retryOk(l)) and not held[l] then
 			join(p.name)
 			return
 		end
@@ -1162,7 +1170,9 @@ function Mod.coldAsk()
 	local here = lower(W.CHANNEL)
 	if not here or S.leaving[here] or not planned(here) then return false end
 	local t, c = now(), S.cold
-	if c and c.name ~= here then c = nil end -- (faction first: a new name is a new ask; the cool was the old name's)
+	-- (a cold request belongs to its name: one moved off a silent name, by savedQuiet or her cold echo, asks afresh on the
+	-- new name, not after the old name's K.COLD_COOL wait)
+	if c and c.name ~= here then c = nil end
 	if c and c.tries >= K.COLD_TRIES then
 		if t - c.sentAt < K.COLD_COOL then return false end
 		c = nil
@@ -1511,8 +1521,9 @@ function Mod.reset()
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
-	S.sentAt, S.echoAt, S.lastChan, S.places, S.sideAt = nil, -1e9, nil, {}, {}
+	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers = nil, false, {}, {}, {}
+	S.sideAt = {}
 	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil
 	S.oldAt, S.oldD, S.oldSig, S.oldNext, S.oldOnline, S.oldXAt = nil, -1e9, nil, -1e9, false, -1e9
 	S.oldAnswerAt, S.oldEchoAt, S.oldMiss, S.oldTakenAt = -1e9, -1e9, 0, nil

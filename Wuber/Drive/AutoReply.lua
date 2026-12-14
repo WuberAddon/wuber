@@ -206,7 +206,7 @@ end
 
 local function sendWhisper(line, target)
 	local ci = rawget(_G, "C_ChatInfo")
-	if type(ci) ~= "table" then return false end
+	if type(ci) ~= "table" or W.LabStranger(target) then return false end
 	ci.SendChatMessage(line, "WHISPER", nil, target)
 	return true
 end

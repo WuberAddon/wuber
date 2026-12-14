@@ -97,7 +97,10 @@ end)
 
 -- #4: kicked from LIVE and NEXT (both names stay listed for minutes): the control met no free slot of ours, latched the
 -- one-slot control, re-tested NEXT and rested in an outage 5, 10, 20, 30 minutes on name 2, never trying name 4.
--- (LIVE the faction's first name, made by another player first, NEXT name 2)
+-- (LIVE the faction's first name, made by another player first, NEXT name 2) Her echo is checked on every send, so the
+-- kick may be seen while both names are still listed (no free slot of ours for the control): she may be back on the
+-- kicked name once the game lets her in again; what counts is a name of ours where her own message comes back after
+-- the kick.
 local function onFirstName(w, d)
 	local first = T.rider(w, BOB)
 	T.settle(w, 30)
@@ -114,16 +117,14 @@ test("gemini 265 #4: a driver kicked from her two names gets back on a channel o
 	local C = chan(d)
 	ok(onFirstName(w, d) ~= nil, "setup: LIVE name 1 and NEXT name 2 (" .. names(d) .. ")")
 	w:advance(30)
-	local kickAt = w.time
+	local kickedAt = C.clock()
 	w:kickFromChannel(C.Name(1), d, { stuck = 90 })
 	w:kickFromChannel(C.Name(2), d, { stuck = 90 })
 	local back = until_(w, 900, function()
-		local i = C.indexOf(d.W.CHANNEL)
-		-- (faction first: her LIVE is a faction name with a 5-minute "still here", so the kick's 90 s are over before her
-		-- next send finds it; the kicked name lets her in again and echoes: back on it is back)
-		return i ~= nil and d.W.OnNetwork() and C.aliveFor(d.W.CHANNEL) and w.time - kickAt > 90
+		local at = type(d.W.CHANNEL) == "string" and tonumber(C.state().echoed[d.W.CHANNEL:lower()])
+		return C.indexOf(d.W.CHANNEL) ~= nil and d.W.OnNetwork() and at ~= nil and at > kickedAt
 	end)
-	ok(back ~= nil, "her own message comes back on a name of ours (" .. tostring(d.W.CHANNEL) .. ": " .. names(d) .. "; "
+	ok(back ~= nil, "her own message comes back on a name of ours after the kick (" .. tostring(d.W.CHANNEL) .. ": " .. names(d) .. "; "
 		.. tostring(d.W.ChannelStatusLine and d.W.ChannelStatusLine()) .. ")")
 	ok(ours(d) <= 3, "never more names of ours than the two kicked ones and the new one (" .. names(d) .. ")")
 	T.clean(w)

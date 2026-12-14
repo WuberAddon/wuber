@@ -250,7 +250,9 @@ function UI.ShowNextPop()
 	A.Pop(f.disc, 0.5, 0.12)
 	W.Sound(888) -- the level-up fanfare
 	if T.FxLevel() ~= "off" and W.FX and type(W.FX.Play) == "function" then
-		local ok, err = pcall(W.FX.Play, gold and "milestone_gold" or "milestone", f.disc, { size = 180 })
+		-- (2.6.5) the light round a ride milestone is gold for the founder as well as for a VIG
+		local popGold = gold or (type(W.FX.RiderGold) == "function" and W.FX.RiderGold())
+		local ok, err = pcall(W.FX.Play, popGold and "milestone_gold" or "milestone", f.disc, { size = 180 })
 		if not ok then W.Error("FX milestone", err) end
 	end
 	local token = (f.token or 0) + 1

@@ -134,11 +134,58 @@ test("fable 265 M11: a rider whose saved name stays silent falls back to the fir
 	T.clean(w)
 end)
 
+-- M11, place 1: her saved name is place 1 (WuberNet; under faction first, her faction's name), where her walk falls
+-- back to anyway. A returning rider who opened Wuber while no driver was online had place 1 set aside after 60 s and was
+-- moved onto place 2 for ten minutes, away from where her drivers come online.
+test("fable 265 M11 (place 1): a rider whose saved name is place 1 stays there while no driver is online", function()
+	local w = slotWorld(16)
+	local r = savedRider(w, 1, 3600)
+	local one = chan(r).Name(1)
+	T.settle(w, 30)
+	r.W.UI.Show("home")
+	ok(until_(w, 30, function() return inList(r, one) end) ~= nil, "setup: she joins place 1 (" .. names(r) .. ")")
+	local moved
+	until_(w, 180, function()
+		if r.W.CHANNEL ~= one then moved = moved or tostring(r.W.CHANNEL) end
+		return false
+	end)
+	ok(moved == nil, "she stays on place 1 (moved to " .. tostring(moved) .. ": " .. names(r) .. ")")
+	ok(slots(r).status().stats.steps == 0, "place 1 is never set aside (" .. tostring(slots(r).status().stats.steps) .. ")")
+	T.clean(w)
+end)
+
+-- M11, the cold ask: her two cold Qs went on the silent saved name; once moved off it, her cold ask stayed on its
+-- 120 s wait and she listed nobody on WuberNet until a driver's periodic beacon came. A new name is a new cold ask.
+test("fable 265 M11 (cold ask): a rider moved off her silent saved name asks at once on WuberNet", function()
+	local w = slotWorld(14)
+	local d = T.driver(w, ANITA)
+	local one = chan(d).Name(1) -- (place 1: WuberNet, or under faction first her faction's name)
+	local r = savedRider(w, 3, 3600)
+	T.settle(w, 30)
+	T.goOnline(d)
+	ok(until_(w, 60, function() return d.W.CHANNEL == one and d.W.OnNetwork() end) ~= nil, "setup: the driver is on place 1")
+	r.W.UI.Show("home")
+	ok(until_(w, 30, function() return slots(r).status().stats.coldAsks >= 2 end) ~= nil,
+		"setup: her two cold Qs go on her saved name (" .. names(r) .. ")")
+	local before = slots(r).status().stats.coldAsks
+	ok(until_(w, 120, function() return r.W.CHANNEL == one and inList(r, one) end) ~= nil,
+		"setup: she moves to place 1 (" .. tostring(r.W.CHANNEL) .. ": " .. names(r) .. ")")
+	ok(until_(w, 15, function() return slots(r).status().stats.coldAsks > before end) ~= nil,
+		"a cold Q goes on place 1 within 15 s of her move (" .. tostring(slots(r).status().stats.coldAsks) .. ")")
+	ok(until_(w, 15, function() return listsDriver(r, d) end) ~= nil, "and she lists the driver")
+	T.clean(w)
+end)
+
 -- (job 5202's separate finding) A driver's name goes silent for her (an owner muted her: her sends are taken, nothing comes
 -- back). The noecho sign started a control on NEXT, but she only spoke on another name after the verdict's re-run, about
 -- 155 s later: the mute came while the doubt about her first name still ran, and that name and hers took both slots. She now
 -- speaks where her message comes back well inside a minute. (The second case, long after her move, is a guard.)
-for _, case in ipairs({ { tag = "two minutes after her move", wait = 120 }, { tag = "long after her move", wait = 900 } }) do
+-- (lag: the game's leave is asynchronous, as in WoW: the older doubt's name she gives up is still listed on that frame)
+for _, case in ipairs({ { tag = "two minutes after her move", wait = 120 }, { tag = "long after her move", wait = 900 },
+	{ tag = "a leave that takes a second", wait = 120, lag = 1 },
+	-- (muted 20 s after a send: her echo was checked only once a minute, so the send at the mute went unchecked and she
+	-- noticed at her next beacon, about five minutes later; on the hosted runners' numbers "long after" was such a case)
+	{ tag = "muted 20 s after a send", wait = 120, sendBefore = 20 } }) do
 	test("fable 265 noecho (" .. case.tag .. "): a driver muted on her name speaks where her message comes back within 60 s", function()
 		local w = slotWorld(15)
 		local d = T.driver(w, ANITA)
@@ -149,6 +196,11 @@ for _, case in ipairs({ { tag = "two minutes after her move", wait = 120 }, { ta
 		ok(until_(w, 600, function() return d.W.CHANNEL == two and d.W.OnNetwork() and chan(d).aliveFor(two) end) ~= nil,
 			"setup: she speaks on name 2")
 		w:advance(case.wait)
+		if case.sendBefore then
+			d.W.SendBeacon()
+			w:advance(case.sendBefore)
+		end
+		w.leaveLag = case.lag
 		d.W.ChannelLogOn = true
 		w:muteChannel(two, d, true)
 		-- (faction first: her name is governed, so an unchanged D may wait for her "still here"; a price change is a lone
