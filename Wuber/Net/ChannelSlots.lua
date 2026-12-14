@@ -191,7 +191,6 @@ local S = {
 	otherDAt = {},     -- [lower name] = now(): the last D heard there
 	skip = {},         -- [lower name] = until: a rider with no voice set that name aside (dead, refused, no echo)
 	uiWas = false,     -- her window was open at the last quick look
-	quietLook = {},    -- [lower name] = true: a failed join inside the loading-screen quiet, looked at again after it
 	sideAt = {},       -- now() of each H or W let on the channel in the last K.SIDE_WINDOW s (Mod.maySend)
 	stats = freshStats(),
 }
@@ -569,24 +568,7 @@ end
 
 local function riderFailed(l)
 	if not l then return end
-	local quiet = K.LOAD_QUIET - (now() - S.loadAt)
-	if quiet > 0 then
-		-- (the failure counts for nothing now, and is looked at again when the quiet ends: a rider who opened her window
-		-- just after login never stepped off a dead name, and followed her drivers only at their next answer)
-		if not S.quietLook[l] then
-			S.quietLook[l] = true
-			W.After(quiet + 1, function()
-				S.quietLook[l] = nil
-				if not Mod.on() or Mod.tester() or S.pending[l] then return end
-				local id = type(GetChannelName) == "function" and tonumber((GetChannelName(l))) or nil
-				if id and id > 0 then return end
-				for _, p in ipairs(Mod.plan()) do
-					if p.name:lower() == l then riderFailed(l) return end
-				end
-			end)
-		end
-		return
-	end
+	if now() - S.loadAt < K.LOAD_QUIET then return end
 	local r = S.retry[l] or { fails = 0, nextAt = 0 }
 	-- (one join told twice, the game's refusal notice and the look that finds her not joined: one failure)
 	if r.at and now() - r.at < K.SAME_FAIL then return end
@@ -1187,7 +1169,7 @@ function Mod.reset()
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
 	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers = nil, false, {}, {}, {}
-	S.sideAt, S.quietLook = {}, {}
+	S.sideAt = {}
 	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil
 	S.stats = freshStats()
 end
