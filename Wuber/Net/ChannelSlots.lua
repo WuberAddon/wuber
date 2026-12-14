@@ -779,6 +779,7 @@ function Mod.noteVersion(key, kind, f)
 	end
 	if not S.oldAt then say("old_heard", kind) end
 	S.oldAt = now()
+	if not Mod.on() then return end -- (slots off: nothing saved; WuberDB gets no chanCycle from this alone)
 	local ws = worldState() -- (the rider's bridge: her look in later sessions, K.OLD_DAYS)
 	if type(ws) == "table" then ws.oldHeardAt = clock() end
 end
@@ -842,6 +843,9 @@ end
 -- 0.5 to 3 s, one in K.OLD_ANSWER_GAP s at most. Returns whether it was the bridge's (true: nothing goes on LIVE for it).
 function Mod.bridgeAnswer(chanName)
 	if not isOld(lower(chanName)) then return false end
+	-- (the network merge, 14 Dec 2026: with the slots off, or while WuberNet is the name she speaks on, it is the plain
+	-- channel of old and its Q gets the plain answer; the hosted suite's 49 old-channel tests heard no driver at all)
+	if not Mod.on() or isOld(lower(W.CHANNEL)) then return false end
 	if not driving() or not Mod.bridgeOn() or not indexOf(oldName()) then return true end
 	local t = now()
 	if t - S.oldAnswerAt < K.OLD_ANSWER_GAP then return true end
