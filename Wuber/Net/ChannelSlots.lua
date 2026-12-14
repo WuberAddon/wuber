@@ -1567,7 +1567,7 @@ function Mod.oneSlotSwap()
 	-- (2.6.6) K.RIDER_OLD_WAIT s on her faction name, or sooner: her first cold Q there went K.SWAP_NOD s ago, came back,
 	-- and no driver answered it (2.6.5 drivers answer a cold Q by whisper within K.COLD_WAIT_MAX s)
 	local c = S.cold
-	local nod = c ~= nil and c.name == here and c.firstAt ~= nil and c.firstAt >= since and (S.echoAt or -1e9) >= c.firstAt
+	local nod = c ~= nil and c.name == here and c.firstAt ~= nil and c.firstAt >= since - K.TICK and (S.echoAt or -1e9) >= c.firstAt
 		and t - c.firstAt >= K.SWAP_NOD
 	if t - since < K.RIDER_OLD_WAIT and not nod then return false end
 	local ws = worldState()
