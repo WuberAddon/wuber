@@ -56,6 +56,12 @@ class FreeWord(unittest.TestCase):
     def test_calling_wuber_free_is_refused(self):
         self.assertTrue(M.scan_free("a.lua", 'L.x = "Wuber is free for everyone."'))
         self.assertTrue(M.scan_free("a.lua", 'L.x = "Wuber is free, no fee."'))
+        self.assertTrue(M.scan_free("a.lua", 'L.x = "Wuber summons you for free."'))
+
+    def test_free_channel_slots_are_allowed(self):
+        line = 'L.x = "Wuber works best with 3 free chat channel slots. You have %d free."'
+        self.assertEqual(M.scan_free("a.lua", line), [])
+        self.assertEqual(M.scan_free("a.lua", 'L.x = "the free slots Wuber works best with"'), [])
 
 
 class NoWordFile(unittest.TestCase):

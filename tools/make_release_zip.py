@@ -157,6 +157,7 @@ def scan_text(name, text):
 #   - "Free, no adverts, no invites": the raid-summons button's tooltip (Driver/Build.lua)
 #   - the free OpenMap addon: another addon
 #   - "free, busy or paused": a driver's state (a driver who is free to take a ride), not a price
+#   - "free chat channel slots" / "free slots": empty chat channel slots, not a price
 # Lines with "free" but no "Wuber" (OpenMap, free seats, a Lua variable) are never flagged.
 _FREE_RE = re.compile(r"(?<![A-Za-z0-9_])free(?![A-Za-z0-9_])", re.I)
 FREE_ALLOWED = [re.compile(p, re.I) for p in (
@@ -164,6 +165,7 @@ FREE_ALLOWED = [re.compile(p, re.I) for p in (
     r"Free, no adverts, no invites",
     r"free OpenMap addon|OpenMap \(free|Free addon: drivers",
     r"free, busy or paused",
+    r"free chat channel slots|free slots",
 )]
 
 

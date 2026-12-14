@@ -76,7 +76,7 @@ jobs:
   quick-changed:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # a pull request that touches the test machinery runs every test part here once, guarded (about 11 minutes)
+    timeout-minutes: 60 # a release pull request re-tests every file changed since main here, with the surface guard (about 30-50 minutes)
     permissions:
       contents: read
       pull-requests: read
