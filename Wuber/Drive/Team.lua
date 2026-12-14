@@ -279,11 +279,12 @@ end
 
 -- One rider's ST. 2.3.0: field 9 the Wuber ride id; flag v = the fare a raincheck
 -- lowered (any amount, even under the minimum); flag n = a 2.3.0 app rider (paid before arriving:
--- still summoned, see DR.Apply's PAID). Field 9 and flag n only for a 2.3.0 rider (or a raincheck):
+-- still summoned, see DR.Apply's PAID); flag G = this ride is a gift (#792: no window asks them for gold). Field 9 and flag n only for a 2.3.0 rider (or a raincheck):
 -- for older riders the ST is the 2.2 one, byte for byte.
 function DR.SendState(c, flags)
 	flags = flags or ((c.greeted and "g" or "") .. (c.thanked and "t" or "") .. (c.reminded and "r" or "") .. ((c.tries or 0) > 0 and "s" or ""))
 	if c.voucher then flags = flags .. "v" end
+	if c.gifted then flags = flags .. "G" end
 	local new = W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0")
 	if new then flags = flags .. "n" end
 	if new or c.voucher then
@@ -311,6 +312,11 @@ function DR.StationsWire()
 	end
 	return table.concat(parts, ",")
 end
+
+-- (#792) a rider stamped Gifted before they joined: the crew windows can hear it now
+W.Listen("DRIVE_STATE", function(c, was)
+	if type(c) == "table" and c.gifted and c.state == "joined" and was ~= "joined" then DR.SendState(c) end
+end)
 
 -- CFG: open (selling), price, maxGroup, kick, whisperMode, dest; 2.1: stations, mode, raid running;
 -- round 9: field 12 "1" = riders see the ride passphrase (DR.PassWire; "" when off, so the CFG is as before);
