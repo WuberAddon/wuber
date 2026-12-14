@@ -129,3 +129,31 @@ test("garage270 console draw: an unchanged card and controls are not painted aga
 
 	T.clean(w)
 end)
+
+-- the writes above are skipped when the text is the same: a different text must still land in the same font string
+test("garage270 console draw: a second, different text is written into the card's same font strings", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
+	w:advance(15)
+	local D = a.W.Driver
+	T.openDrive(a)
+	local v = D.ui.console
+	D.RefreshNow()
+	local title, clock = v.slot.title, v.clock.label
+	eq(title:GetText(), "Closed", "the first text")
+	eq(clock:GetText(), "--", "the first shift clock words")
+
+	D.SetOnline(true)
+	D.RefreshNow()
+	ok(title == v.slot.title, "the same font string")
+	eq(title:GetText(), "Open · waiting for riders", "the second title, read back from the card")
+
+	v.clock:GetScript("OnClick")(v.clock, "LeftButton")
+	D.RefreshNow()
+	ok(clock:GetText() ~= "--", "the second shift clock words: " .. tostring(clock:GetText()))
+
+	D.SetOnline(false)
+	D.RefreshNow()
+	eq(title:GetText(), "Closed", "and back again")
+	T.clean(w)
+end)
