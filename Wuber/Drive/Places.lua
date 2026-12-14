@@ -213,62 +213,11 @@ end
 -- Typos
 ---------------------------------------------------------------------------
 
--- The edit distance between a and b (added, dropped, changed, two swapped), or limit + 1.
--- Three rows kept for every call (no tables made per call).
-local ROWS = { {}, {}, {} }
--- (perf audit, 26 Nov 2026) Most words a chat line holds are nowhere near a place name, and the grid below costs
--- length x length steps for each name. Every edit (added, dropped, changed, two swapped) takes at most one letter
--- of a away from b's letters, so when more than limit of a's letters have no partner in b the distance is over
--- the limit: said after one pass over each word. A count of the letters, kept for every call (no tables made per call).
-local LETTERS = {}
-for c = 0, 255 do LETTERS[c] = 0 end -- every letter has its slot from the start: counting and clearing never grows or shrinks the table
-local function farApart(a, b, limit)
-	for j = 1, #b do
-		local c = b:byte(j)
-		LETTERS[c] = LETTERS[c] + 1
-	end
-	local alone = 0
-	for i = 1, #a do
-		local c = a:byte(i)
-		local n = LETTERS[c]
-		if n > 0 then LETTERS[c] = n - 1 else alone = alone + 1 end
-	end
-	for j = 1, #b do LETTERS[b:byte(j)] = 0 end
-	return alone > limit
-end
-local function distance(a, b, limit)
-	local la, lb = #a, #b
-	if math.abs(la - lb) > limit then return limit + 1 end
-	if farApart(a, b, limit) then return limit + 1 end
-	local prev2, prev, cur = ROWS[3], ROWS[1], ROWS[2]
-	for j = 0, lb do prev[j] = j end
-	for i = 1, la do
-		cur[0] = i
-		local best = i
-		local ca = a:byte(i)
-		for j = 1, lb do
-			local cb = b:byte(j)
-			local cost = ca == cb and 0 or 1
-			local v = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
-			if i > 1 and j > 1 and ca == b:byte(j - 1) and a:byte(i - 1) == cb then
-				v = math.min(v, prev2[j - 2] + 1)
-			end
-			cur[j] = v
-			if v < best then best = v end
-		end
-		if best > limit then return limit + 1 end
-		prev2, prev, cur = prev, cur, prev2
-	end
-	return prev[lb]
-end
+-- (the edit distance and the typo allowance are Core.Places': the rider's "/wuber <place>" uses the same)
+local distance = W.EditDistance
 DR.Distance = distance
 
--- Typos a name of this length may carry: none below six letters, one up to seven, two from eight.
-local function allowed(n)
-	if n < 6 then return 0 end
-	if n < 8 then return 1 end
-	return 2
-end
+local allowed = W.TyposAllowed
 
 local function near(norm, phrase, words)
 	if has(norm, phrase) then return true end
