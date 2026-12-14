@@ -239,24 +239,22 @@ function Mod.Gold(info, opts)
 	local function add(text, style, drop) rows[#rows + 1] = { text = text, style = style, drop = drop } end
 	if walk and place then
 		local mine, theirs = Mod.OwnLines(info)
-		add(mine, "muted", 4)
-		add(theirs, "muted", 3)
+		add(mine, "muted", 2)
+		add(theirs, "muted", 4)
 		add(W.Lf("Saves at least %s", duration(saved)), "head")
 	elseif place then
 		add(info.flyAbout and W.Lf("Summon is about %s faster", duration(info.timeSaved)) or W.Lf("Summon is %s faster", duration(info.timeSaved)), "head")
 	end
 	if walk then
 		add(W.Lf("Worth at least %s of your time", money(value)), "muted", 1)
-		if fare > 0 then add(W.Lf("At most %s for each minute saved", money(math.ceil(fare / (saved / 60)))), "muted", 2) end
+		if fare > 0 then add(W.Lf("At most %s for each minute saved", money(math.ceil(fare / (saved / 60)))), "muted", 3) end
 	end
 	add(value >= extra and W.L["Worth it at your rate"] or W.L["Costs more than the time it saves, at your rate"], "verdict")
-	if walk and place and own.next then
-		add(W.Lf("Next time, fly here: about %s from %s.", duration(own.next), W.PlaceLabel(own.nextFrom)), "muted", 5)
-	end
 	local tip
 	if walk then
 		local mine, theirs = Mod.OwnLines(info)
-		tip = mine .. " " .. theirs .. " " .. smallPrint()
+		local after = own.next and " " .. W.Lf("Next time, fly here: about %s from %s.", duration(own.next), W.PlaceLabel(own.nextFrom)) or ""
+		tip = mine .. " " .. theirs .. after .. " " .. smallPrint()
 	end
 	return { rows = rows, rate = Mod.RateLine(), tip = tip }
 end
@@ -270,14 +268,14 @@ function Mod.GoldCard(parent, width)
 	local inner = width - 24
 	local styles = { head = { "sub", "white", "bold" }, muted = { "caption", "muted", "regular" }, verdict = { "caption", "white", "bold" } }
 	local pool = {}
+	f:EnableMouse(true)
+	T.Tip(f, W.L["My time is worth"], function() return f.tip end)
 	local link = CreateFrame("Button", nil, f)
 	link:RegisterForClicks("LeftButtonUp")
 	link.text = T.Para(link, "caption", "glow", inner, "medium")
 	link.text:SetPoint("TOPLEFT", link, "TOPLEFT", 0, 0)
 	safeScript(link, "OnClick", function() if UI.OpenSettings then UI.OpenSettings("worth") end end)
 	f.link = link
-	f:EnableMouse(true)
-	T.Tip(f, W.L["My time is worth"], function() return f.tip end)
 
 	function f.Set(self, model, room)
 		for _, fs in ipairs(pool) do fs:Hide() end
@@ -311,6 +309,7 @@ function Mod.GoldCard(parent, width)
 			for _, r in ipairs(rows) do h = h + r.h + 3 end
 			return h + (model.rate and linkH + 3 or 0) - 3
 		end
+		local lost -- (the lowest drop number left out: the most wanted line the room did not hold)
 		while N(room) and total() > room do
 			local worst
 			for i, r in ipairs(rows) do
@@ -318,6 +317,7 @@ function Mod.GoldCard(parent, width)
 			end
 			if not worst then break end
 			rows[worst].fs:Hide()
+			lost = rows[worst].drop
 			table.remove(rows, worst)
 		end
 		local h = total()
@@ -337,7 +337,7 @@ function Mod.GoldCard(parent, width)
 		self.model = model
 		self:SetHeight(h)
 		self:Show()
-		return h
+		return h, lost
 	end
 	f:Hide()
 	return f

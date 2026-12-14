@@ -197,6 +197,7 @@ drawn	Asking %s · accepted
 drawn	Asking %s · declined
 drawn	Asking %s · no answer
 drawn	Asking %s...
+drawn	At most %s for each minute saved
 drawn	At most once every 15 minutes, never in combat, only when you click. Change the line in Messages.
 drawn	At once
 drawn	Auto
@@ -221,6 +222,7 @@ drawn	Bring friends to click the portal
 drawn	Busy hour in %d min
 drawn	Button: your click sends them.
 drawn	By clicks
+drawn	By summon: %s, usually about %s.
 drawn	CLICK THE PORTAL
 drawn	Cabbie
 drawn	Can't fly to %s? %s summons there · %s.
@@ -259,6 +261,7 @@ drawn	Complete your first paid summon.
 drawn	Confirmed summons: %d
 drawn	Contrast
 drawn	Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out.
+drawn	Costs more than the time it saves, at your rate
 drawn	Count a smaller payment as paid
 drawn	Coupon available
 drawn	Coupon redeemed
@@ -380,6 +383,7 @@ drawn	I can click
 drawn	I have a second account to alert
 drawn	I need clickers
 drawn	In %s. %s
+drawn	In all: at least %s
 drawn	In those ten minutes: %d riders, %s. Another ten?
 drawn	In your bags
 drawn	In your own words (empty: sends nothing).
@@ -492,6 +496,8 @@ drawn	Off
 drawn	Off-duty Warlocks see waiting riders and pinned wishes; plus Customers block, Blocked search, /wuber improve, and fixes.
 drawn	Off: they're asked for the rest.
 drawn	Offer
+drawn	On your own
+drawn	On your own: fly to %s, about %s, then ride at least %s.
 drawn	One Warlock casts. Two more click the portal.
 drawn	One complimentary future summon
 drawn	One fare today keeps your %d-day streak.
@@ -503,6 +509,7 @@ drawn	Only when the group is full and another rider is waiting. Shared with your
 drawn	Only you and your own windows see notes. Never the rider.
 drawn	Open
 drawn	Open - waiting for riders
+drawn	Open a flight map here once and Wuber can compare flying with a summon.
 drawn	Open drivers now: lowest %s, middle %s, highest %s
 drawn	Open for %d minutes
 drawn	Open for 15 minutes
@@ -605,6 +612,7 @@ drawn	Rose
 drawn	Running
 drawn	Rush Hour
 drawn	Save
+drawn	Saves at least %s
 drawn	Scroll for more
 drawn	Scroll for your trips
 drawn	Search by name
@@ -808,6 +816,7 @@ drawn	Window size
 drawn	World
 drawn	World Walker
 drawn	World map: best with the free OpenMap addon.
+drawn	Worth at least %s of your time
 drawn	Wuber Eats is off (Settings)
 drawn	Wuber Eats is unavailable on this client
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
@@ -869,6 +878,7 @@ drawn	Your report
 drawn	Your ride · %s to %s
 drawn	Your summon is under way
 drawn	Your summons: %s
+drawn	Your time: %s an hour to start with. Set "My time is worth" in Settings.
 drawn	Your week on Wuber
 drawn	Your whispers. Tap one to change it.
 drawn	Your wish is pinned: drivers see it.

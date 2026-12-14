@@ -97,6 +97,7 @@ test("time is gold: the place page says the flight, the ride, the saving, the wo
 	ok(has(s.gold, "Costs more than the time it saves, at your rate"), "10g an hour against 9g")
 	ok(has(s.gold, 'Your time: 10g an hour to start with. Set "My time is worth" in Settings.'), "default rate")
 	ok(has(s.gold, "Thunder Bluff") or s.gold.tip:find("Thunder Bluff", 1, true), "names the path it flies to")
+	ok(s.gold.tip:find("\"About\" times are worked out", 1, true), "says what was estimated")
 	T.clean(w)
 end)
 
@@ -148,6 +149,17 @@ test("time is gold: a flight path the character has keeps the dial and adds the 
 	ok(s.dial:IsShown() and not has(s.dial, "On your own"), "today's dial")
 	ok(s.gold:IsShown() and has(s.gold, "at your rate"), "verdict")
 	ok(not has(s.gold, "at least"), "no floor claimed for an estimate")
+	T.clean(w)
+end)
+
+test("time is gold: the place page keeps the payment line beside the card", function()
+	local w, r, W = world()
+	driver(W, "Zappi", DEST, 20000)
+	local s = showPlace(w, W)
+	ok(s.gold:IsShown() and has(s.frame, "Pay by trade after you arrive"), "place page")
+	ok(has(s.gold, "At most "), "the gold per minute line is on screen: " .. all(s.gold))
+	s = showDriver(w, W, "Zappi")
+	ok(s.gold:IsShown() and has(s.frame, "Trade 2g after you arrive"), "booking: " .. all(s.frame))
 	T.clean(w)
 end)
 
