@@ -313,6 +313,11 @@ function DR.StationsWire()
 	return table.concat(parts, ",")
 end
 
+-- (#792) a rider stamped Gifted before they joined: the crew windows can hear it now
+W.Listen("DRIVE_STATE", function(c, was)
+	if type(c) == "table" and c.gifted and c.state == "joined" and was ~= "joined" then DR.SendState(c) end
+end)
+
 -- CFG: open (selling), price, maxGroup, kick, whisperMode, dest; 2.1: stations, mode, raid running;
 -- round 9: field 12 "1" = riders see the ride passphrase (DR.PassWire; "" when off, so the CFG is as before);
 -- 2.5.1: field 13 "1" = "Keep driving with clickers offline" (DR.ClickersOfflineWire; "" when off, as before)

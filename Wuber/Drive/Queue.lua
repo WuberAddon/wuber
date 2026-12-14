@@ -773,8 +773,7 @@ W.On("CHAT_MSG_YELL", function(text, sender, _, _, _, _, _, _, _, _, _, guid) he
 
 local inviteLog = {}
 
--- A ride in progress: invited, in the group, being summoned, or landed and not yet paid (a gifted rider who has
--- landed is finished: nothing to pay).
+-- A ride in progress: invited, in the group, being summoned, or landed and not yet paid (a gifted one is finished).
 function DR.Busy()
 	for _, c in pairs(DR.customers) do
 		local s = c.state
@@ -1196,10 +1195,7 @@ function DR.SyncRoster()
 					if c.state == "lead" and c.askedFor then
 						DR.Alert(W.Lf("%s joined, but asked for %s.", W.Short(c.name), c.askedFor), "info")
 					end
-					DR.SetState(c, "joined")
-					-- (#792) stamped Gifted before they joined: the crew windows can hear it now
-					if c.gifted and DR.SendState then DR.SendState(c) end
-				end
+					DR.SetState(c, "joined")				end
 			elseif DR.moved[m.key] and DR.moved[m.key].invited and now - (DR.moved[m.key].at or now) < DR.MOVED_TTL then
 				-- the invite for a place we left, accepted late: not a rider (owed the sorry whisper)
 				DR.ignored[m.key] = true
