@@ -5,7 +5,7 @@
 --   FX.TitleEmblem, FX.MyTitle, FX.Clip, FX.SheetInfo, FX.BookInfo, FX.Hash, FX.Mode, FX.FrameCoords, FX.TryNative, FX.Crown, FX.Badge,
 --   FX.Flipbook, FX.Has, Handle:Stop, Handle:IsPlaying, FX.Play, FX.Fullscreen, FX.StopAll, FX.Refresh,
 --   FX.Stats, FX.Model, FX.Goldify (the *_gold effects: portal_open_gold, portal_loop_gold, arrival_gold),
---   FX.Variants, FX.Variant, FX.ResolveBook, FX.AD_VIOLET (2.6.5: the after-dark moments' random variations)
+--   FX.Variants, FX.Variant, FX.ResolveBook, FX.AD_VIOLET, FX.AD_GOLD (2.6.5: the after-dark moments)
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -58,8 +58,10 @@ local SHEETS = {
 	crown_gold = { file = "crown_gold", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
 	crown_gold_big = { file = "crown_gold_big", w = 1024, h = 512, cell = 96, cols = 10, blend = "BLEND" },
 	badges = { file = "badges", w = 512, h = 512, cell = 64, cols = 8, blend = "BLEND" },
-	-- (2.6.5) the portal, arrival, milestone and paid art are the "after dark" sheets below (AFTER_DARK): white light
-	-- tinted in the game, the founder's gold the same sheet in gold
+	portal_loop = { file = "portal_loop", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" },
+	portal_loop_gold = { file = "portal_loop_gold", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" },
+	-- (2.6.5) the portal's opening, arrival, milestone and paid art are the "after dark" sheets below (AD): white light
+	-- tinted in the game, the gold version the same sheet in gold
 	marks_gold = { file = "marks_gold", w = 512, h = 128, cell = 64, cols = 8, blend = "BLEND" },
 	coins = { file = "parts", w = 512, h = 256, cell = 64, cols = 8, y0 = 192, blend = "BLEND" },
 	-- the arcane pack (tools/make_fx.py --arcane: rift, wisps, hourglass, title emblems, portal key;
@@ -82,6 +84,8 @@ local BOOKS = {
 	crown = { sheet = "crown", first = 0, count = 32, fps = 16, loop = true },
 	crown_gold = { sheet = "crown_gold", first = 0, count = 32, fps = 16, loop = true },
 	crown_gold_big = { sheet = "crown_gold_big", first = 0, count = 32, fps = 16, loop = true },
+	portal_loop = { sheet = "portal_loop", first = 0, count = 16, fps = 20, loop = true },
+	portal_loop_gold = { sheet = "portal_loop_gold", first = 0, count = 16, fps = 20, loop = true },
 	coin = { sheet = "coins", first = 0, count = 8, fps = 16, loop = true },
 }
 for id, first in pairs(BADGE_FIRST) do
@@ -93,43 +97,46 @@ for n, id in ipairs(FX.BADGE_IDS) do
 end
 
 -- 2.6.5 "after dark": the round-2 moments (tools/make_fx_after_dark.py makes Media/fx/ad_<moment>_<letter>.tga). Each
--- sheet is 512 x 512, 16 frames in a 4 x 4 grid of cell px, white light in alpha (ADD), tinted here: violet, and gold
--- only where it means money or the founder. A moment keeps every finished variation; FX.Variant draws one at random
--- each time it plays (a private generator: the shared math.random numbers, ride ids among them, never move).
+-- sheet is 1024 x 512, 32 frames in an 8 x 4 grid of cell px played at 18 fps, white light in alpha (ADD), tinted here:
+-- violet, and gold only where it means money, the founder or a VIG (the rider's own moments: FX.RiderGold).
 -- still: the frame shown face-on under Reduce motion.
 local AD_VIOLET = { 0.663, 0.455, 0.961 } -- #A974F5
 local AD_GOLD = { 0.976, 0.773, 0.243 } -- C.gold (C is defined below)
+local AD_FRAMES, AD_FPS, AD_STILL = 32, 18, 16
 local AD = {
-	summon = { cell = 128, fps = 16, still = { a = 8, b = 9, c = 8, d = 9 } },
-	booking = { cell = 96, fps = 16, still = { c = 8, a = 9, b = 8, d = 9 } },
-	found = { cell = 96, fps = 22, still = { a = 7, b = 8, c = 9, d = 7 } },
-	arrival = { cell = 96, fps = 16, still = { a = 9, b = 8, c = 9, d = 8 } },
-	thanks = { cell = 128, fps = 16, still = { a = 7, b = 7, c = 7, d = 7 } },
-	thanks_coupon = { cell = 96, fps = 24, still = { a = 7, b = 7, c = 7, d = 7 } },
-	complete = { cell = 96, fps = 16, still = { c = 8, a = 8, b = 8, d = 8 }, gold = true },
-	bigfare = { cell = 96, fps = 16, still = { a = 8, b = 9, c = 9, d = 8 }, gold = true },
-	fivestar = { cell = 96, fps = 16, still = { a = 8, b = 8, c = 9, d = 8 } },
-	goal = { cell = 96, fps = 16, still = { b = 9, a = 8, c = 8, d = 9 }, gold = true },
-	milestone = { cell = 96, fps = 16, still = { a = 8, b = 8, c = 9, d = 8 } },
-	plate = { cell = 64, fps = 14, still = { c = 8, a = 8, b = 8, d = 8, e = 8 } }, -- the warlock's portal (FX.Nameplates)
+	summon = { cell = 128 }, booking = { cell = 96 }, found = { cell = 96 }, arrival = { cell = 96 },
+	thanks = { cell = 128 }, thanks_coupon = { cell = 96 }, complete = { cell = 96, gold = true },
+	bigfare = { cell = 96, gold = true }, fivestar = { cell = 96 }, goal = { cell = 96, gold = true },
+	milestone = { cell = 96 }, plate = { cell = 64 }, -- plate: the warlock's portal (FX.Nameplates)
 }
--- the letters in play order: ChatGPT's pick first (EFFECTS.md "My picks"), then the rest
+-- the variations shipped, one line per moment: a later release adds letters here (and PICKS in the converter), and
+-- FX.Variant then draws one at random each play
 local AD_ORDER = {
-	summon = "abcd", booking = "cabd", found = "abcd", arrival = "abcd", thanks = "abcd", thanks_coupon = "abcd",
-	complete = "cabd", bigfare = "abcd", fivestar = "abcd", goal = "bacd", milestone = "abcd", plate = "cabde",
+	summon = "c",
+	booking = "c",
+	found = "a",
+	arrival = "a",
+	thanks = "a",
+	thanks_coupon = "a",
+	complete = "d",
+	bigfare = "d",
+	fivestar = "b",
+	goal = "b",
+	milestone = "c",
+	plate = "a",
 }
 -- slot (the book name an effect asks for) -> its variations, parallel lists (index n is the same letter in each)
 local VARIANTS = {}
-local function adBooks(moment, slot, first, count, extra)
+local function adBooks(moment, slot, extra)
 	local m = AD[moment]
 	local list = {}
 	for x in AD_ORDER[moment]:gmatch("%a") do
 		local sheet = "ad_" .. moment .. "_" .. x
 		if not SHEETS[sheet] then
-			SHEETS[sheet] = { file = sheet, w = 512, h = 512, cell = m.cell, cols = 4, blend = "ADD" }
+			SHEETS[sheet] = { file = sheet, w = 1024, h = 512, cell = m.cell, cols = 8, blend = "ADD" }
 		end
 		local name = slot and (sheet .. "_" .. slot) or sheet
-		local b = { sheet = sheet, first = first or 0, count = count or 16, fps = m.fps, still = m.still[x],
+		local b = { sheet = sheet, first = 0, count = AD_FRAMES, fps = AD_FPS, still = AD_STILL,
 			tint = m.gold and AD_GOLD or AD_VIOLET }
 		for k, v in pairs(extra or {}) do b[k] = v end
 		BOOKS[name] = b
@@ -138,14 +145,13 @@ local function adBooks(moment, slot, first, count, extra)
 	return list
 end
 for moment in pairs(AD) do VARIANTS[moment] = adBooks(moment) end
--- the summon: the dials engage, the corridor opens and closes (16 frames); held open (the rider's summon), the portal
--- breathes back and forth over frames 4-11 (starting from 11, where the sheet stands at loopAt) until it ends
-VARIANTS.portal_open = adBooks("summon", "open", 0, 16)
-VARIANTS.portal_loop = adBooks("summon", "loop", 4, 8, { loop = true, bounce = true, phase = 7 })
-VARIANTS.portal_open_gold, VARIANTS.portal_loop_gold = VARIANTS.portal_open, VARIANTS.portal_loop
+-- the summon's opening, once; held open (the rider's summon) it hands off to the turning portal loop (portal_loop below)
+VARIANTS.portal_open = adBooks("summon", "open")
+VARIANTS.portal_open_gold = VARIANTS.portal_open
 VARIANTS.arrival_gold, VARIANTS.milestone_gold = VARIANTS.arrival, VARIANTS.milestone
 VARIANTS.paid, VARIANTS.coins = VARIANTS.complete, VARIANTS.bigfare
-VARIANTS.plate = adBooks("plate", "loop", 0, 16, { loop = true }) -- one seamless cycle, repeating while the cast lasts
+VARIANTS.plate = adBooks("plate", "loop", { loop = true }) -- one seamless cycle, repeating while the cast lasts
+FX.AD_GOLD = AD_GOLD
 FX.AD_VIOLET = AD_VIOLET
 -- (2.6.5, moment 12) "Beamed up": a column of light comes down onto the rider as their summon arrives (FX.Moments
 -- PlayBeam on the rider's screen; FX.Nameplates on the rider's nameplate for the driver's crew). The maintainer's pick
@@ -226,8 +232,7 @@ function FX.BookInfo(name)
 	local b = BOOKS[name] or (VARIANTS[name] and BOOKS[resolveBook(name, 1)]) -- (2.6.5) a moment: its first variation
 	if not b then return nil end
 	return { sheet = b.sheet, first = b.first, count = b.count, fps = b.fps, loop = b.loop == true,
-		fullOnly = b.fullOnly == true, overlay = b.overlay == true, badge = b.badge, still = b.still, tint = b.tint,
-		bounce = b.bounce == true, phase = b.phase }
+		fullOnly = b.fullOnly == true, overlay = b.overlay == true, badge = b.badge, still = b.still, tint = b.tint }
 end
 
 -- parts.tga (512x256): x, y, w, h. runes and rays are files of their own (they turn).
@@ -875,15 +880,16 @@ end
 
 local EFFECTS = {}
 
--- (2.6.5) the whole summon sheet once (1 s at 16 fps) when it plays alone; looping (the rider's summon), the open
--- portal's back-and-forth run takes over at loopAt, where the sheet would start to close
+-- (2.6.5) the new opening once (32 frames at 18 fps, fading itself out); held open (the rider's summon), the turning
+-- portal loop fades in under its last part and keeps turning until the summon lands (held: drawn only while looping)
 EFFECTS.portal_open = {
-	size = 260, dur = 1.0, loopAt = 0.75, loopBook = "portal_loop",
+	size = 260, dur = 32 / 18, held = true,
 	layers = {
 		{ kind = "sprite", part = "glow", w = 1.25, col = C.violet, a = 0.55, t0 = 0, fin = 0.5, s0 = 0.2, s1 = 1, sdur = 0.7 },
 		{ kind = "sprite", part = "runes", w = 1.12, col = C.bright, a = 0.9, t0 = 0.12, fin = 0.45, s0 = 0.6, s1 = 1, sdur = 0.8, spin = -22 },
 		{ kind = "sprite", part = "runes", w = 0.82, col = C.magenta, a = 0.45, t0 = 0.3, fin = 0.5, s0 = 0.5, s1 = 1, sdur = 0.9, spin = 34 },
-		{ kind = "book", book = "portal_open", w = 1.0, t0 = 0, col = AD_VIOLET }, -- (2.6.5) one of the summon variations
+		{ kind = "book", book = "portal_open", w = 1.0, t0 = 0, col = AD_VIOLET },
+		{ kind = "book", book = "portal_loop", w = 1.0, t0 = 1.11, fin = 0.56, loop = true, held = true },
 		{ kind = "sprite", part = "rays", w = 1.2, col = C.magenta, a = 0.55, t0 = 0.24, t1 = 1.1, fin = 0.08, fout = 0.6, s0 = 0.5, s1 = 1.3, sdur = 0.8, spin = 40 },
 		{ kind = "sprite", part = "flare", w = 1.6, h = 0.4, col = C.hot, a = 0.9, t0 = 0.26, t1 = 0.8, fin = 0.05, fout = 0.45, s0 = 0.4, s1 = 1.2, sdur = 0.5 },
 		{ kind = "burst", part = "spark", n = 26, at = 0.3, life = { 0.6, 1.0 }, speed = { 0.5, 1.2 }, drag = 2.4, grav = 0,
@@ -904,15 +910,14 @@ EFFECTS.portal_loop = {
 	layers = {
 		{ kind = "sprite", part = "glow", w = 1.25, col = C.violet, a = 0.5, t0 = 0, fin = 0.3, pulse = 0.1 },
 		{ kind = "sprite", part = "runes", w = 1.12, col = C.bright, a = 0.85, t0 = 0, fin = 0.3, spin = -22 },
-		{ kind = "book", book = "portal_loop", w = 1.0, t0 = 0, loop = true, col = AD_VIOLET },
+		{ kind = "book", book = "portal_loop", w = 1.0, t0 = 0, loop = true },
 	},
 }
 
 -- (2.6.5) the after-dark moments: each is its book alone, one of the moment's variations at random (FX.Variant), the
--- whole sheet once (16 frames). The gold twins (arrival_gold, milestone_gold) are the same sheets tinted gold.
+-- whole sheet once (32 frames). The gold twins (arrival_gold, milestone_gold) are the same sheets tinted gold.
 local function adEffect(slot, size, col)
-	local m = AD[slot] or AD.summon
-	return { size = size, dur = 16 / m.fps, layers = { { kind = "book", book = slot, w = 1.0, t0 = 0, col = col } } }
+	return { size = size, dur = AD_FRAMES / AD_FPS, layers = { { kind = "book", book = slot, w = 1.0, t0 = 0, col = col } } }
 end
 -- the rider: the booking taken (W.Booking), a driver found (the ride accepted), the arrival
 EFFECTS.booking = adEffect("booking", 260, AD_VIOLET)
@@ -963,7 +968,6 @@ local GOLD_MAP = {
 local function goldOf(def)
 	local g = {}
 	for k, v in pairs(def) do g[k] = v end
-	if def.loopBook then g.loopBook = def.loopBook .. "_gold" end
 	g.layers = {}
 	for i, L in ipairs(def.layers) do
 		local n = {}
@@ -1096,7 +1100,7 @@ local function resetEffect(fx, opts)
 	fx.opts = opts
 	fx.start = now()
 	fx.stopAt, fx.fadeAt = nil, nil
-	fx.looping = opts.loop == true and (EFFECTS[fx.name].loop or EFFECTS[fx.name].loopBook) and true or false
+	fx.looping = opts.loop == true and (EFFECTS[fx.name].loop or EFFECTS[fx.name].held) and true or false
 	local def = EFFECTS[fx.name]
 	if def.loop then fx.looping = true end
 	if fx.looping and opts.hold then
@@ -1149,8 +1153,6 @@ updateEffect = function(fx, tnow)
 		end
 	end
 	fx.box:SetAlpha(clamp01(fade) * (fx.alpha or 1))
-	local loopAt = def.loopAt or def.dur
-	local loopT = fx.looping and not def.loop and t > loopAt
 	for _, layer in ipairs(fx.layers) do
 		local L = layer.def
 		if layer.book then
@@ -1158,28 +1160,14 @@ updateEffect = function(fx, tnow)
 			local bd = b.def
 			local lt = t - (L.t0 or 0)
 			local want = resolveBook(L.book, fx.variant)
-			if loopT and def.loopBook then
-				local lb = resolveBook(def.loopBook, fx.variant)
-				if b.name ~= lb then
-					b.name = lb
-					b.def = BOOKS[lb]
-					b.texSet, b.shown = false, nil
-				end
-				lt = t - loopAt
-				bd = b.def
-			elseif b.name ~= want then
+			if b.name ~= want then
 				b.name = want
 				b.def = BOOKS[want]
 				b.texSet, b.shown = false, nil
 				bd = b.def
 			end
 			local fr = floor(lt * bd.fps)
-			if bd.bounce and bd.count > 1 then
-				-- (2.6.5) back and forth over the run, from its phase: no jump where a loop starts again
-				local period = 2 * (bd.count - 1)
-				local k = (max(0, fr) + (bd.phase or 0)) % period
-				fr = k < bd.count and k or period - k
-			elseif bd.loop or L.loop then
+			if bd.loop or L.loop then
 				fr = fr % bd.count
 			elseif fr >= bd.count then
 				fr = bd.count - 1
@@ -1188,7 +1176,10 @@ updateEffect = function(fx, tnow)
 			local w = size * (L.w or 1)
 			b:SetSize(w, w)
 			applyFrame(b)
-			b.tex:SetAlpha(lt >= 0 and (L.a or 1) or 0)
+			local a = lt >= 0 and (L.a or 1) or 0
+			if L.fin then a = a * clamp01(lt / L.fin) end
+			if L.held and not fx.looping then a = 0 end
+			b.tex:SetAlpha(a)
 		elseif layer.tex then
 			local a = envelope(t, L.t0 or 0, L.t1, L.fin, L.fout)
 			if L.pulse then a = a * (1 - L.pulse + L.pulse * sin(t * 3.2)) end

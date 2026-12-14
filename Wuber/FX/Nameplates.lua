@@ -643,15 +643,15 @@ P.HookTooltip = hookTooltip
 ---------------------------------------------------------------------------
 -- (2.6.5) The warlock's portal: while a Wuber driver casts the summon for MY ride (Net.Portal's RITUAL, phase "c",
 -- its casterKey: the driver or one of their crew, any doubt nil), a portal sprite turns on that warlock's nameplate,
--- behind the name (one of the moment's variations at random; the founder's genuine gold summon in gold). Only on a
+-- behind the name (a genuine founder's or VIG's gold summon in gold). Only on a
 -- nameplate the game shows; never in combat (hidden at once, nothing re-parented or moved then); not under Reduce
--- motion or with effects off. It opens over 0.57 s from 67% size, turns while the cast lasts and closes the same way
+-- motion or with effects off. It opens over 0.39 s from 67% size, turns while the cast lasts and closes the same way
 -- when the cast ends, the ride ends or the plate goes. The same rules as the over-head marks: one anchor, an explicit
 -- size, never the plate's size or position, parented under pcall. No text in it, so its size may move.
 ---------------------------------------------------------------------------
 
 local CAST_SIZE = 72         -- px: the portal on the plate
-local CAST_OPEN = 0.571      -- s: opening and closing
+local CAST_OPEN = 7 / 18     -- s: opening and closing (seven frames at the art's 18 fps)
 local CAST_MAX = 30          -- s: a cast never heard to end closes by itself
 local cast = { key = nil, unit = nil, holder = nil, at = 0, gold = false }
 
@@ -761,7 +761,7 @@ function P.CastPortalOn(casterKey, gold)
 		castRelease()
 		if cast.holder and cast.holder.book then
 			cast.holder.book:Hide()
-			cast.holder.book = nil -- a new cast draws its variation again
+			cast.holder.book = nil -- a new cast draws its book again
 		end
 	end
 	cast.key, cast.at, cast.gold = casterKey, W.Num(GetTime()) or 0, gold == true

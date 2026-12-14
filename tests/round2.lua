@@ -1092,7 +1092,7 @@ end
 
 -- visible textures that show an effect sheet (Media\fx\...)
 -- (2.6.5) the portal, arrival and milestone art are the after-dark sheets (Media/fx/ad_<moment>_<letter>)
-local AD_PART = { portal_open = "ad_summon_", portal_loop = "ad_summon_", arrival = "ad_arrival_", milestone = "ad_milestone_" }
+local AD_PART = { portal_open = "ad_summon_", arrival = "ad_arrival_", milestone = "ad_milestone_" }
 local function fxShown(c, part)
 	local out = {}
 	local want = part and (AD_PART[part] or part)
