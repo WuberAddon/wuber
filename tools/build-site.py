@@ -348,21 +348,22 @@ def render(meta, cfg, tpl, root=None):
         dl_portal = '<div class="dl-portal" title="Total downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">%s</div>' % dl_inner
     else:
         dl_portal = (
-            '<a class="dl-portal" href="%sdownload/" '
+            '<a class="dl-portal" href="%s" rel="noopener" '
             'aria-label="%s Downloads across CurseForge, Wago Addons, WowUp and GitHub Releases" '
             'title="Total downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">%s</a>'
-        ) % (root, html.escape(dl_count), dl_inner)
+        ) % (cfg["curseforge"], html.escape(dl_count), dl_inner)
     values = {
         "root": root, "title": html.escape(meta["title"]), "description": html.escape(meta["description"]),
         "canonical": url, "og_image": base + cfg["og_image"], "og_type": meta.get("og_type", "website"),
         "theme_color": cfg["theme_color"], "jsonld": jsonld(meta, cfg, url),
         "crumbs": breadcrumbs_html(meta, root), "version": cfg["version"], "curseforge": cfg["curseforge"],
+        "curseforge_title": html.escape(cfg["curseforge_title"]), "potato_mode": cfg["potato_mode"],
         "wago": cfg["wago"], "wowup": cfg["wowup"], "github_releases": cfg["github_releases"],
         "downloads_count": html.escape(dl_count), "download_portal": dl_portal,
         "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"], "year": str(date.today().year),
         "robots": meta.get("robots", "index,follow"), "body_class": meta.get("body_class", "page"),
-        "other_stores": "".join('<a class="btn btn-ghost" href="%s" rel="noopener">%s</a>' % (html.escape(s["url"]), html.escape(s["name"]))
-                                for s in cfg.get("other_stores", [])),
+        "other_stores": " · ".join('<a href="%s" rel="noopener">%s</a>' % (html.escape(s["url"]), html.escape(s["name"]))
+                                   for s in cfg.get("other_stores", [])),
         "modified": meta["modified"],
     }
     body = fill(body, dict(values, install=fill(read(os.path.join(SITE, "templates", "install.html")), values)))
