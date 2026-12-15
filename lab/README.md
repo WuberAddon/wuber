@@ -58,6 +58,15 @@ game once. Offline test: `lua5.1 test/autocheck_test.lua [quick]` (Wuber's fake 
 
 **Network rows (2.6.5):** the Auto check also runs four rows that test Wuber's network code in the real game (`/lab auto a_net` runs only them, about 25 seconds): the channel is joined and a lost join is repaired within 10 seconds (the real repair, started by the Lab), a name that bounced is left alone 5 minutes, then 30, then an hour, a burst of nine whispers to the character's own name leaves the outbox in priority order and at its pace, and the outbox's drop counters add up. Nothing reaches another player. What needs a second account is reported as "skipped: alone". The table: **AUTO-COVERAGE.md**, "Network rows". New file `AutoNet.lua`: restart the game once.
 
+**The 2.7.0 look (Auto270.lua):** screens `a270_*` in the same Auto check: today's Stowaway places safe for Horde and
+Alliance (30 days, from data) and every pool spot's position, the shelf, then a real pickup of one creature per game where
+you stand (the Lab pretends that spot is here through `Stow.LabSpotOverride`, which Wuber reads only while the Lab is
+loaded; shelf button, game with three misses first, portal, sticker, Passenger list; the saved Stowaways data is copied
+first and put back, also after a /reload), the eyes, the new Settings switches, the flight map page and row, and
+Oops' hold on a made-up line (nothing sent; saves put back). A flight map you open is judged by itself and said in chat.
+Lines go to `WuberLabDB.look270[character]`; the report prints **== 2.7.0 look**. A run cut off by a /reload goes on by
+itself 10 s after login (`/lab auto stop` drops it). A part this Wuber lacks is "not run".
+
 ## The language run (job 4579): the Auto round in a few minutes per language
 The maintainer runs the Auto round once per language, nine times. On a client whose language Wuber shows, the Lab bar's
 Auto round button (`/lab round`, or `/lab round lang` anywhere) is the LANGUAGE RUN: it walks only `L.LANG_RUN`
