@@ -525,6 +525,8 @@ function X.install(L, W)
 					w.Driver.ShowSheet("sheet")
 					local s = w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.sheet
 					if not (s and s.layout and s.results) then return "no price and place card" end
+					-- (a fresh card: no text cursor left in a box by an earlier click on this screen)
+					for _, box in ipairs({ s.price, s.search, s.also, s.service }) do box.edit:ClearFocus() end
 					s.mode = "choose" s.layout()
 					s.results("ea")
 					return true
@@ -682,6 +684,9 @@ function X.install(L, W)
 					end
 				end
 				if n == 0 then return "the tour has no drivers to make busy" end
+				-- (2.7.0) this scene is about the driver cards and scrolls to the list's end: the flight map row (there once an
+				-- earlier shot's flight map was read; it has shots of its own) would be left half above the view
+				shotStub(w.db, "flightMapCard", false)
 				w.UI.Show("home")
 				if w.UI.RefreshNow then w.UI.RefreshNow() end
 				-- the list scrolls and the tour's window puts a card across its bottom edge: scroll to the end. The tour
@@ -1629,6 +1634,33 @@ function X.install(L, W)
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
 		local ch = dir and loadfile(dir .. "/coupon_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.7.0) the flight map's page, row and card, then "time is gold": tests/layout/flightmap_screens.lua,
+	-- tests/layout/timegold_screens.lua
+	for _, name in ipairs({ "/flightmap_screens.lua", "/timegold_screens.lua" }) do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. name)
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.7.0) Stowaways: tests/layout/stow_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/stow_screens.lua")
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then

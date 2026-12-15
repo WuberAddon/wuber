@@ -50,6 +50,8 @@ F.NEW = {
 F.ADDED = { "Core/Registry.lua",
 	-- 2.6.0: Wuber Eats (loads last; most files are empty until later changes fill them)
 	"Eats/Core.lua", "Eats/Switch.lua", "Eats/Probe.lua", "Eats/Items.lua", "Eats/Net.lua", "Eats/Mage.lua", "Eats/Order.lua", "Eats/Handover.lua", "Eats/Track.lua", "Eats/Titles.lua", "Eats/Advert.lua", "UI/Eats/Card.lua", "UI/Eats/Console.lua", "UI/Eats/Shop.lua", "UI/Eats/Handover.lua", "UI/Eats/Tracker.lua",
+	-- 2.7.0: Stowaways (loads after Eats)
+	"Stow/Core.lua", "Stow/Data.lua", "Stow/Timetable.lua", "Stow/Here.lua", "Stow/List.lua", "Stow/Games.lua", "UI/Stow/Card.lua", "UI/Stow/Stage.lua", "UI/Stow/List.lua",
 	-- 2.5.0: localisation (Polestar's approach): the language files and the lookup
 	"Locales/deDE.lua", "Locales/esES.lua", "Locales/esMX.lua", "Locales/frFR.lua", "Locales/koKR.lua", "Locales/ptBR.lua", "Locales/ruRU.lua", "Locales/zhCN.lua", "Locales/zhTW.lua",
 	"Core/Locale.lua",
@@ -106,6 +108,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Net/HelperChannels.lua",
 	-- 2.6.5: free chat channel slots and the one-time tip
 	"Net/Slots.lua",
+	-- 2.7.0: flight map filler (which flight paths a character has; the page follows)
+	"Core/FlightKnown.lua", "Net/Explore.lua", "UI/Rider/FlightMap.lua",
 	-- 2.6.1: Scroll of Liminal Passage anti-abuse protection
 	"Drive/ScrollHop.lua",
 	-- 2.6.3: Lead whisper-back notes and relayed public-request reply

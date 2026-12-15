@@ -2256,7 +2256,7 @@ local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider
 	readFile = readFile, dir = dir })
 for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_test", "core/runtime_cache_test", "core/places_dest_test", "core/place_words_test",
 	"net/many_clients_test",
-	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
+	"core/flightpaths_test", "core/flighttimes_test", "core/flightknown_test", "net/explore_test", "ui/rider/flightmap_test", "ui/rider/explore_join_test", "ui/rider/timegold_test", "core/wrapped_test", "core/flight_places_test",
 	"net/portal_test", "net/test_build_quiet_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/channel_join_265_test", "net/helper_channels_265_test", "net/reload_rides_test",
 	"net/rings_switch_test", -- rings build: the switch, the hook guard, off = unchanged
 	"net/rings_outbox_test", -- rings build: placeholder, filled by its part
@@ -2311,6 +2311,8 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/speed_feel_test", -- 2.6.5: how fast a rider sees the drivers when nobody has the channel (guard; the speed bar when switched on)
 	"net/lists_ignored_265_test", -- 2.6.5: a known driver named in a whispered list is asked at once; a finished ride does not silence the driver
 	"net/rest_265_test", -- 2.6.5: the booked silences, cold start, the outbox points, place codes
+	"net/flight_places_wire_test", -- 2.7.0: the flight masters' new towns never reach a 2.6.5 copy by a name or code it lacks
+	"net/flight_places_old_peer_test", -- 2.7.0: an older rider's filtered list question is answered; new-town flight prices stay with 2.7.0
 	"net/all_for_one_265_test", -- 2.6.5: ask one driver in turn and hear all; the version in every question; one name upward
 	"net/gemini_rings_265_test", -- 2.6.5: Gemini's review, items 2, 3, 6, 10a and 12, each proven first
 	"net/chatgpt_rings_265_test", -- 2.6.5: ChatGPT's review, items 4, 6 and 9, each proven first
@@ -2318,7 +2320,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/rings_265_packed_test", "net/rings_265_codes_test", "net/reorder_265_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
 	"round8_e",
-	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/next_stop_card_test", "ui/commands_test",
+	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/next_stop_card_test", "ui/stow/stage_test", "ui/stow/list_test", "ui/stow/card_test", "ui/commands_test",
 	"ui/bug_test", "ui/netreport_test", "ui/feedback_test", "ui/window_test", "ui/alpha_test",
 	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/settings/scroll_rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test", "ui/driver/scroll_blocked_test", "ui/driver/scroll_banners_test", "ui/rider/scroll_hop_card_test",
 	"drive/danger_test", "drive/plan_test", "drive/last_ride_order_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/oops_hold_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test", "drive/underpaid_setting_test",

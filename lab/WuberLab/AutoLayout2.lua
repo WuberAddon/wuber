@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua and stow_screens.lua,
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -3770,6 +3770,181 @@ do
 			if w.Driver and type(w.Driver.OpenMenu) == "function" then w.Driver.OpenMenu(c) end
 			return true
 		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/flightmap_screens.lua (2.7.0): the flight map's page, row and card. The character's saved flight
+-- paths, the hints and the guide mark are put back by KIT.undo; nothing is sent.
+---------------------------------------------------------------------------
+
+do
+	local function counted(w, both)
+		local char, db = w.Char(), w.db
+		local fly, explore, hints, coach = char.fly, db.explore, db.hints, db.coach
+		undo(function()
+			char.fly, db.explore, db.hints, db.coach = fly, explore, hints, coach
+			w.UI.FlightMap.HideCard()
+		end)
+		local side = w.Faction() == "A" and "A" or "H"
+		local known = side == "H" and { [22] = true, [23] = true, [25] = true } or { [2] = true, [6] = true }
+		char.fly = { side = side, known = known, seen = { [1] = 1, [0] = both and 1 or nil } }
+		db.explore = { opened = true }
+	end
+	local function haveMap(W)
+		return type(W.UI) == "table" and type(W.UI.FlightMap) == "table" and haveTour("home")
+	end
+	local function add(id, title, prepare, folded)
+		screen({ id = id, side = "rider", unfold = not folded, title = title, declares = folded and KIT.NO_UNFOLD or nil,
+			need = gate("the flight map (UI.Rider.FlightMap, the tour's home)", haveMap),
+			run = function(w)
+				local r = runOf("home")(w)
+				if r ~= true then return r end
+				return prepare(w)
+			end })
+	end
+	local function page(both, drivers)
+		return function(w)
+			counted(w, both)
+			if not drivers then
+				for _, key in ipairs({ "OpenFor", "Sorted" }) do
+					if shotStub(w.DriverList, key, function() return {} end) == false then return "no shot stub (L.PhotoKit)" end
+				end
+			end
+			w.UI.Show("flightmap")
+			refreshUI(w)
+			return true
+		end
+	end
+	add("flightmap_page", "Flight map page: both continents counted", page(true, true), true)
+	add("flightmap_one", "Flight map page: one continent counted, nobody driving", page(false, false), true)
+	add("flightmap_row", "Rider home: the flight map row", function(w)
+		counted(w, false)
+		w.UI.state.homeList = true
+		refreshUI(w)
+		return true
+	end)
+	add("flightmap_card", "The card beside the flight map", function(w)
+		counted(w, false)
+		w.db.coach, w.db.hints = true, nil
+		w.UI.Toggle(false)
+		local map = w.UI.FlightMap.StandIn()
+		undo(function() map:Hide() end)
+		if not w.UI.FlightMap.TryCard(map) then return "the card did not show" end
+		return true
+	end)
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/timegold_screens.lua (2.7.0 "time is gold"): the place page and the booking screen with a flight
+--- path the character lacks. W.OwnWay is a shot stub, put back at the next reset; nothing is sent.
+---------------------------------------------------------------------------
+
+do
+	local walk = { state = "walk", from = "Thunder Bluff", flight = 420, ride = 660, total = 1020, about = true,
+		next = 540, nextFrom = "Orgrimmar" }
+	-- the row under it: "confirm_place" is a row of this file, "confirm" is the tour's
+	local function row(id)
+		for _, s in ipairs(L.AUTO_SCREENS) do if s.id == id then return s end end
+	end
+	local function add(id, base, title, own, show)
+		screen({ id = id, side = "rider", title = title, unfold = show ~= nil,
+			need = gate("time is gold (W.OwnWay) and the place page", function(W) return type(W.OwnWay) == "function" and (row(base) ~= nil or haveTour(base)) end),
+			run = function(w)
+				if shotStub(w, "OwnWay", function() return own end) == false then return "no shot stub (L.PhotoKit)" end
+				local under = row(base)
+				local r = (under and under.run or runOf(base))(w)
+				if r ~= true then return r end
+				if show then
+					w.UI.Show("confirm", show)
+					refreshUI(w)
+				end
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
+				if not (s and s.gold and s.gold:IsShown()) then return "the time is gold card is not shown" end
+				return true
+			end })
+	end
+	add("gold_place", "confirm_place", "Place page: fly to the nearest path you have, then ride", walk)
+	add("gold_unread", "confirm_place", "Place page before the flight map was read", { state = "unchecked" })
+	add("gold_costs", "confirm", "Booking: a small saving, so the fare is more than the time it saves",
+		{ state = "walk", from = "Thunder Bluff", flight = 60, ride = 120, total = 180, about = false }, "mia runner")
+	add("gold_dial", "confirm", "Booking: the dial and verdict for a flight path the character lacks", walk, "mia runner")
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/stow_screens.lua: Stowaways (2.7.0: stow_shelf, stow_stage_lift, stow_stage_address, stow_payoff,
+-- stow_list). The day's spots, what is picked up and the drivers are shot stubs; the game pages show the demo creature,
+-- which is never saved.
+---------------------------------------------------------------------------
+
+do
+	local SPOTS = {
+		{ id = "c1", creature = "s2", rarity = "common", place = "The Barrens", kind = "zone" },
+		{ id = "r", creature = "s8", rarity = "rare", place = "Gadgetzan", kind = "town" },
+		{ id = "c2", creature = "s1", rarity = "common", place = "Booty Bay", kind = "town" },
+	}
+	local function putAway(w)
+		local S = type(w) == "table" and w.Stow
+		if type(S) == "table" and type(S.HideDemo) == "function" then pcall(S.HideDemo) end
+		if type(w) == "table" and w.UI and type(w.UI.Show) == "function" then pcall(w.UI.Show, "home") end
+	end
+	local function haveStow(W)
+		local S = type(W) == "table" and W.Stow
+		return type(S) == "table" and type(S.OpenShelf) == "function" and type(S.ShowDemo) == "function"
+	end
+	local GOT = {
+		s1 = { n = 2, first = 1, where = "Ratchet", best = 75, clean = true },
+		s2 = { n = 1, first = 1, where = "The Barrens", best = 90 },
+	}
+	for _, v in ipairs({
+		{ "stow_shelf", "Stowaways: the shelf, one here and two elsewhere", function(S)
+			if not S.OpenShelf() then return false end
+			S.RefreshShelf()
+			return true
+		end },
+		{ "stow_stage_lift", "Stowaways: Give it a lift", function(S) return S.ShowDemo("lift") ~= nil end },
+		{ "stow_stage_address", "Stowaways: Repeat the address", function(S) return S.ShowDemo("address") ~= nil end },
+		{ "stow_payoff", "Stowaways: picked up, the count and the joke", function(S) return S.ShowDemo("done") ~= nil end },
+		{ "stow_list", "Stowaways: the Passenger list, two picked up", function(S)
+			shotStub(S, "Entry", function(id) return GOT[id] end)
+			shotStub(S, "Count", function() return 2, 8 end)
+			return S.OpenList()
+		end },
+	}) do
+		screen({ id = v[1], side = "rider", title = v[2],
+			need = gate("Stowaways' screens (UI.Stow)", haveStow),
+			run = function(w)
+				local S = w.Stow
+				undo(function(W) putAway(W) end)
+				w.db.coach = true
+				for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight", "UI.Weekly" }) do
+					local M = mod(w, name)
+					if M and type(M.Hide) == "function" then pcall(M.Hide) end
+				end
+				if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, true) end
+				if type(S.HideDemo) == "function" then pcall(S.HideDemo) end
+				if shotStub(S, "IsOn", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(S, "Spots", function(day, side)
+					local out = {}
+					for i, s in ipairs(SPOTS) do
+						out[i] = { id = s.id, creature = s.creature, rarity = s.rarity, place = s.place, kind = s.kind,
+							from = day * 86400, to = (day + 1) * 86400 }
+					end
+					return { day = day, side = side, slots = out }
+				end)
+				shotStub(S, "Got", function() return false end)
+				shotStub(S, "Here", function(spot)
+					if spot.place == "The Barrens" then return { here = true, bars = 5 } end
+					if spot.place == "Gadgetzan" then return { here = false, bars = 3, yards = 2400 } end
+					return { here = false, bars = 0, reason = "continent" }
+				end)
+				if type(w.DriverList) == "table" then
+					shotStub(w.DriverList, "OpenFor", function() return { { name = "Zarandilel", price = 50000 } } end)
+				end
+				if not v[3](S) then return "the Stowaways page did not open" end
+				return true
+			end,
+			hide = function() putAway(L.W()) end })
+	end
 end
 
 ---------------------------------------------------------------------------

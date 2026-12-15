@@ -5657,6 +5657,30 @@ function Client:click(f, button, alreadyHit)
 	return true
 end
 
+-- The mouse goes down on the frame on top at a screen point, `seconds` of world time pass, and it comes up again (on the same
+-- frame, as the game sends it, wherever the mouse is by then): a held button. A Button gets its clicks too. `during(frame)`,
+-- when given, runs while the button is still down. Returns the frame that was pressed.
+function Client:hold(x, y, seconds, button, during)
+	button = button or "LeftButton"
+	local f = self:moveMouse(x, y)
+	if not f then error("hold: nothing takes the mouse at " .. tostring(x) .. ", " .. tostring(y), 2) end
+	local s, w = S[f], self.world
+	local clicks = (s.otype == "Button" or s.otype == "CheckButton") and s.enabled ~= false and s.clicks or nil
+	w.hardware = self
+	if w.mouseEvents ~= false then self:fire("GLOBAL_MOUSE_DOWN", button) end
+	runScript(f, "OnMouseDown", button)
+	if clicks and (clicks[button .. "Down"] or clicks.AnyDown) then self:runClick(f, button, true) end
+	w.hardware = nil
+	w:advance(seconds or 0)
+	if during then during(f) end
+	w.hardware = self
+	runScript(f, "OnMouseUp", button)
+	if clicks and (clicks[button .. "Up"] or clicks.AnyUp) then self:runClick(f, button, false) end
+	if w.mouseEvents ~= false then self:fire("GLOBAL_MOUSE_UP", button) end
+	w.hardware = nil
+	return f
+end
+
 -- The frame a mouse click at a screen point lands on: the topmost visible frame there that
 -- takes the mouse, ranked as the real client ranks it (run 3, issue #36; proven by the Lab's GetMouseFoci samples,
 -- 122 of 122 rows where level order and the game disagreed, none against):
@@ -6643,7 +6667,7 @@ function World:addClient(name, opts)
 	env.UnitIsUnit = function(a, b) local x, y = client:unit(a), client:unit(b) return x ~= nil and x == y end
 	-- (UnitGUID and UnitIsPlayer: one definition each, in tests/lib/fakes8.lua, which knows NPCs and the secret-GUID mode)
 	env.UnitIsConnected = function(unit) local u = client:unit(unit) return u ~= nil and u.online end
-	env.UnitIsDeadOrGhost = function(unit) return false end
+	env.UnitIsDeadOrGhost = function(unit) local u = client:unit(unit) return u ~= nil and u.dead == true end -- (player.dead)
 	-- (driver auto pause) the away flag: a test sets c.player.afk = true
 	env.UnitIsAFK = function(unit) return unit == "player" and p.afk == true end
 	env.UnitIsVisible = function(unit) local u = client:unit(unit) return u ~= nil and u.online and u.zone == p.zone end
@@ -8104,13 +8128,13 @@ end
 
 -- OpenMap tells its callbacks something (CallbackHandler: a function gets (event, ...))
 -- A flight master's map opens (SPEC5 flight costs): nodes = { { name = "Ratchet, The Barrens",
--- type = "CURRENT"|"REACHABLE"|"NONE", cost = copper }, ... }. NumTaxiNodes, TaxiNodeName,
+-- type = "CURRENT"|"REACHABLE"|"DISTANT", cost = copper }, ... }. NumTaxiNodes, TaxiNodeName,
 -- TaxiNodeGetType and TaxiNodeCost answer from them, then TAXIMAP_OPENED fires.
 function World:openTaxi(client, nodes)
 	local env = client.env
 	env.NumTaxiNodes = function() return #nodes end
 	env.TaxiNodeName = function(i) return nodes[i] and nodes[i].name or nil end
-	env.TaxiNodeGetType = function(i) return nodes[i] and nodes[i].type or "NONE" end
+	env.TaxiNodeGetType = function(i) return nodes[i] and (nodes[i].type or "DISTANT") or "NONE" end
 	env.TaxiNodeCost = function(i) return nodes[i] and nodes[i].cost or 0 end
 	-- (REC 22 Nov: 18 flight-map closes on the real client, no TAXIMAP_OPENED at all) w.noTaxiOpened = true
 	-- opens the map without it (default off: Wuber still depends on the event)

@@ -17,9 +17,18 @@ local PROBES = {
 		get = function(W) return W.db.heardSellers == true end },
 	{ key = "eatsOff", sec = "riding", adv = false, kind = "toggle", -- (2.6.0) Wuber Eats: on/off, on by default
 		get = function(W) return W.db.eatsOff ~= true end },
+	-- (2.7.0) Stowaways (on by default), its Open button, and Easy pickups
+	{ key = "stowOff", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.stowOff ~= true end },
+	{ key = "stowOpen", sec = "riding", adv = false,
+		skip = "action button: opens the Stowaways shelf, no saved setting (clicked in tests/probes2/b20_settings_probes_test.lua)" },
+	{ key = "stowEasy", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.stowEasy == true end },
 	{ key = "flightOffers", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.birdTip ~= false and W.db.flightOffers ~= false end },
 	-- (2.6.0) the favourite driver online toast
+	{ key = "flightMapCard", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.flightMapCard ~= false end },
 	{ key = "favOnline", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.favOnline ~= false end },
 	-- (2.6.0) the weekly recap pop-up (tests/look260/weekly_recap_test.lua clicks it too)

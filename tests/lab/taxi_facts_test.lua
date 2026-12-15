@@ -55,8 +55,9 @@ test("lab taxi facts: an open flight map saves its slots, its rows, the name joi
 	eq(o.rows[1].position.y, 0.25, "with every key")
 	eq(o.join.one, 2) eq(o.join.slots, 3)
 	eq(o.nodes[1].id, 23) eq(o.nodes[3].rows, 0, "no row for Gadgetzan")
-	eq(o.compare.can, 2) eq(o.compare.known, 1)
-	eq(o.compare.missing[1], "Thunder Bluff, Mulgore")
+	-- (2.7.0) Wuber learns the flight paths from the open map itself, so by now it knows both
+	eq(o.compare.can, 2) eq(o.compare.known, 2)
+	eq(#o.compare.missing, 0)
 	eq(o.compare.outside[1], "9999")
 	for _ = 1, 12 do
 		c:fire("TAXIMAP_CLOSED")
