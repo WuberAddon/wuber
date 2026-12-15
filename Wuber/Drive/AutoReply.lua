@@ -940,23 +940,46 @@ function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, 
 	return ok, why
 end
 
-local SUPPLY_WORDS = {
-	water = { "water", "watter", "watr", "wter", "waetr", "watre" },
-	food = { "food", "fod", "foood", "fodo" },
+-- A supply word counts only as a whole word, alone or run together with these joiners ("magewater",
+-- "foodandwater", "waterpls"), so "fodder" and "pewter" ask for nothing. A longer piece comes before its start.
+local SUPPLY_PIECES = {
+	water = { "watter", "waetr", "watre", "water", "watr", "wter" },
+	food = { "foood", "food", "fodo", "fod" },
+	other = { "conjured", "conj", "mage", "and", "n", "stacks", "stack", "please", "pls", "plz" },
 }
 
-local function supplyRequested(text, kind)
-	for _, keyword in ipairs(SUPPLY_WORDS[kind]) do
-		if text:find(keyword, 1, true) then return true end
+-- what one word asks for: water, food (nothing when any part of it is something else)
+local function supplyWord(word)
+	local water, food = false, false
+	local at = 1
+	while at <= #word do
+		local hit
+		for kind, pieces in pairs(SUPPLY_PIECES) do
+			for _, piece in ipairs(pieces) do
+				if word:sub(at, at + #piece - 1) == piece then
+					hit = piece
+					water, food = water or kind == "water", food or kind == "food"
+					break
+				end
+			end
+			if hit then break end
+		end
+		if not hit then
+			if at == #word and word:sub(at) == "s" then break end -- "waters"
+			return false, false
+		end
+		at = at + #hit
 	end
-	return false
+	return water, food
 end
 
 function Mod.NeedsMageSupplies(text)
 	if type(text) ~= "string" then return false end
-	local low = text:lower()
-	local water = supplyRequested(low, "water")
-	local food = supplyRequested(low, "food")
+	local water, food = false, false
+	for word in text:lower():gmatch("%a+") do
+		local w, f = supplyWord(word)
+		water, food = water or w, food or f
+	end
 	if not water and not food then return false end
 	local E = type(W.Eats) == "table" and W.Eats or nil
 	if not E then return true end

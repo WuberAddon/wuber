@@ -1,8 +1,8 @@
 -- Module: Stow.Here
 -- Purpose: "am I at this spot?", the signal bars on the way, and why it cannot tell. Reads the client only; sends nothing
 --   and keeps nothing running unless a screen is watching.
--- API: Stow.Here, Stow.Bars, Stow.Watch, Stow.InZone, Stow.Blocked
--- Internals: call, truth, blocked, zoneMatches, watchers, ticker, look, stop
+-- API: Stow.Here, Stow.Bars, Stow.Watch, Stow.InZone, Stow.Blocked, Stow.LabSpotOverride
+-- Internals: call, truth, blocked, labPretends, zoneMatches, watchers, ticker, look, stop
 -- Uses: Stow.Core, Stow.Data, Core.Places
 -- Later: (none)
 -- Events: listens ZONE_CHANGED, ZONE_CHANGED_NEW_AREA, ZONE_CHANGED_INDOORS; fires (none)
@@ -36,6 +36,15 @@ local function blocked()
 	return nil
 end
 
+-- The developer Lab's "pretend this spot is here" switch. Stow.LabSpotOverride is one spot's place name, set by the Wuber
+-- Lab addon's own code (never ships) and read here alone. It counts only while the Lab addon is loaded, is held in memory
+-- only (gone after a /reload), and no Settings row, slash command or saved value sets it.
+local function labPretends(name)
+	if Stow.LabSpotOverride == nil or Stow.LabSpotOverride ~= name then return false end
+	local C = rawget(_G, "C_AddOns")
+	return truth(type(C) == "table" and C.IsAddOnLoaded or rawget(_G, "IsAddOnLoaded"), "WuberLab")
+end
+
 local function zoneMatches(place, mapID)
 	if mapID == place.mapID then return true end
 	local z = W.Str(call(GetRealZoneText)) or W.Str(call(GetZoneText))
@@ -64,6 +73,10 @@ function Stow.Here(spot)
 	end
 	out.reason = blocked()
 	if out.reason then return out end
+	if labPretends(name) then
+		out.here, out.bars = true, 5
+		return out
+	end
 	local mapID, x, y = W.MyPosition()
 	local cont, wx, wy = W.WorldPos(mapID, x, y)
 	local pc, px, py

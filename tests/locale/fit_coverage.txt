@@ -897,7 +897,6 @@ drawn	a wish, not a payment
 drawn	about %d min
 drawn	about %s
 drawn	about 1 min
-drawn	an hour · target %s
 drawn	auto: 5, or 10 with a crew of 3+
 drawn	casts %s
 drawn	click Open below

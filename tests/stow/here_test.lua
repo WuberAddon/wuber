@@ -126,3 +126,75 @@ test("stow here: a pinned town the place table also has is measured from the tab
 	ok(h.yards and h.yards > 1000, "measured from the flight masters: " .. tostring(h.yards))
 	T.clean(w)
 end)
+
+-- The developer Lab's "pretend this spot is here" switch (Stow.LabSpotOverride): nothing a player has can turn it on.
+local function addonLoaded(c, name, on)
+	local C = c.env.C_AddOns
+	local real = C.IsAddOnLoaded
+	C.IsAddOnLoaded = function(n)
+		if n == name then return on, on end
+		return real(n)
+	end
+end
+
+test("stow here: the Lab's pretend switch is ignored without the Lab addon", function()
+	local w, c, S = load("Ratchet")
+	eq(S.LabSpotOverride, nil, "off to begin with")
+	S.LabSpotOverride = "Booty Bay"
+	local h = at(S, "Booty Bay")
+	eq(h.here, false, "no Lab, no pretending")
+	eq(h.reason, "continent", "the real answer")
+	addonLoaded(c, "WuberLab", false)
+	eq(at(S, "Booty Bay").here, false, "installed but not loaded is not loaded")
+	T.clean(w)
+end)
+
+test("stow here: with the Lab loaded the pretend switch moves one spot only, and a fight still stops it", function()
+	local w, c, S, p = load("Ratchet")
+	addonLoaded(c, "WuberLab", true)
+	eq(at(S, "Booty Bay").here, false, "the Lab alone changes nothing")
+	S.LabSpotOverride = "Booty Bay"
+	local h = at(S, "Booty Bay")
+	eq(h.here, true, "pretended")
+	eq(h.bars, 5)
+	eq(at(S, "Tanaris").here, false, "another spot is not")
+	eq(at(S, "Ratchet").here, true, "where you really are still counts")
+	p.combat = true
+	eq(at(S, "Booty Bay").reason, "busy", "not in a fight")
+	p.combat = false
+	S.LabSpotOverride = nil
+	eq(at(S, "Booty Bay").here, false, "switched off again")
+	T.clean(w)
+end)
+
+test("stow here: the pretend switch is never saved, is gone after a reload, and nothing else in Wuber writes it", function()
+	local w, c, S = load("Ratchet")
+	S.LabSpotOverride = "Booty Bay"
+	local function holds(t, seen)
+		if type(t) ~= "table" or seen[t] then return false end
+		seen[t] = true
+		for k, v in pairs(t) do
+			if k == "LabSpotOverride" or v == "Booty Bay" and k == "override" or holds(v, seen) then return true end
+		end
+		return false
+	end
+	ok(not holds(c.W.db, {}), "not in the account's saved values")
+	ok(not holds(c.W.Char(), {}), "nor the character's")
+	c = w:reload(c)
+	T.settle(w)
+	eq(c.W.Stow.LabSpotOverride, nil, "a reload clears it")
+	-- no Settings row and no slash command can set it: no Wuber file but Stow/Here.lua names it at all
+	local named = {}
+	for line in (T.readFile(T.dir .. "/../Wuber/Wuber.toc") or ""):gmatch("[^\r\n]+") do
+		if line:match("%.lua%s*$") and line:sub(1, 1) ~= "#" then
+			local path = line:gsub("%s+$", ""):gsub("\\", "/")
+			local src = T.readFile(T.dir .. "/../Wuber/" .. path)
+			ok(src, path)
+			if src and src:find("LabSpotOverride", 1, true) then named[#named + 1] = path end
+		end
+	end
+	eq(table.concat(named, " "), "Stow/Here.lua", "only the reader")
+	local here = T.readFile(T.dir .. "/../Wuber/Stow/Here.lua"):gsub("%-%-[^\n]*", "")
+	ok(not here:find("LabSpotOverride%s*=[^=]"), "and it never sets it")
+	T.clean(w)
+end)
