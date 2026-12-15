@@ -79,7 +79,7 @@ class Collection(unittest.TestCase):
             {"id": "browser_source", "name": "Chat box", "settings": {"is_local_file": True, "local_file": PLACEHOLDER + "/panel.html"}},
             {"id": "browser_source", "name": "Extra card", "settings": {"is_local_file": True, "local_file": PLACEHOLDER + "/chat-box.html"}},
             {"id": "browser_source", "name": "Feed", "settings": {"url": "https://socialstream.ninja/dock.html"}},
-            {"id": "text_gdiplus_v3", "name": "Lines", "settings": {"read_from_file": True, "file": "C:/x/chat.txt"}},
+            {"id": "text_gdiplus_v3", "name": "Lines", "settings": {"read_from_file": True, "file": "folder/chat.txt"}},
         ):
             col = load("Wuber-stream-4k.json")
             col["sources"].append(dict(bad, uuid="u"))
