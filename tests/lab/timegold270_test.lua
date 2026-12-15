@@ -179,6 +179,7 @@ end)
 -- whole minutes, in all 180 s (the ride before rounding was 119 s, so the total is more than flight + ride)
 local function roundedOwnWay(W)
 	local real = W.OwnWay
+	-- stub: the real W.OwnWay returns the way on your own from the map; the fake game's map cannot be made to give a flight of 90 s and a ride of 119 s
 	W.OwnWay = function(dest)
 		local own = real(dest)
 		if type(own) == "table" and own.state == "walk" then
@@ -205,6 +206,7 @@ test("lab timegold270: a total two minutes more than flight plus ride still fail
 	local W = c.W
 	roundedOwnWay(W)
 	local rounded = W.OwnWay
+	-- stub: the same numbers with the total a whole minute too high, which the real W.OwnWay never returns
 	W.OwnWay = function(dest)
 		local own = rounded(dest)
 		if type(own) == "table" and own.state == "walk" then own.total = 240 end
@@ -221,6 +223,7 @@ test("lab timegold270: a real driver at the place who asks more than the made-up
 	local W = c.W
 	-- a stub that makes every way there 30 minutes, so the saving does not depend on the map
 	local real = W.OwnWay
+	-- stub: the real W.OwnWay returns the way from the map; here it is a flight of 10 min and a ride of 20 min wherever that is
 	W.OwnWay = function(dest)
 		local own = real(dest)
 		if type(own) == "table" and own.state == "walk" then
