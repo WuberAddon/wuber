@@ -91,8 +91,6 @@ return {
 			["rank_own/unfolded | Console.lua:447(Tokens.lua) text | cut"] = "cut: cut short ('...') ('黑色出租车 · 73次召�~')",
 			["sheet_places/folded | Sheets.lua:125(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Eastern Plaguelands')",
 			["finding_grouped/unfolded | Cards.lua:276(Tokens.lua) FontString | overlap"] = "overlap: overlaps Cards.lua:276(Tokens.lua) sub \"前往Thunder Bluff · 无�~\" (6 x 11) ('123g 45s 67c')",
-			["inflight/folded | Home.lua:1012(Tokens.lua) FontString | overlap"] = "overlap: overlaps Home.lua:605(Tokens.lua) title \"目前没有人召唤到Feat~\" (172 x 18)",
-			["inflight/unfolded | Home.lua:1012(Tokens.lua) FontString | overlap"] = "overlap: overlaps Home.lua:605(Tokens.lua) title \"目前没有人召唤到Feat~\" (172 x 18)",
 		},
 		zhTW = {
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('你的小隊中需要另外�~')",
