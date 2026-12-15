@@ -301,7 +301,7 @@ function W.AcceptRequest(id, eta, buyer, price, taken, free)
 	return true
 end
 
--- Declines a request: whispers N with a reason (busy, full, closed, blocked, price; any
+-- Declines a request: whispers N with a reason (busy, full, closed, blocked, price, helper, crew, hold; any
 -- other is sent as busy) and drops it from W.incoming. Returns whether N was sent.
 function W.DeclineRequest(id, reason, buyer)
 	id = rideId(id)

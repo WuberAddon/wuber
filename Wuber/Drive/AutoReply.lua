@@ -480,7 +480,7 @@ end
 local function isLeftEarly(key)
 	local tbl = type(DR.leftEarly) == "table" and DR.leftEarly or nil
 	local e = key and tbl and tbl[key]
-	if type(e) ~= "table" then return false end
+	if type(e) ~= "table" or e.asked == false then return false end
 	local now = W.Now and W.Now() or (type(GetTime) == "function" and GetTime() or 0)
 	local keep = DR.LEFT_EARLY_KEEP or 1800
 	if now - (e.at or 0) <= keep then return true end
