@@ -734,7 +734,8 @@ local function onRating(rideId, buyer, stars)
 	if stars < 1 or stars > 5 then return end
 	NET.rated[rideId] = true
 	DR.LogRating(rideId, buyer, stars)
-	W.Print(W.Plural(stars, "%2$s rated the ride %1$d star.", "%2$s rated the ride %1$d stars.", W.ShowName(W.CleanName(buyer) or buyer, "rider", "as")))
+	local who = W.ShowName(W.CleanName(buyer) or buyer, "rider", "as")
+	W.Print(W.Plural(stars, "%2$s rated the ride %1$d star.", "%2$s rated the ride %1$d stars.", who))
 end
 
 local function guarded(where, fn)

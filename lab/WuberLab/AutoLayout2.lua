@@ -4002,13 +4002,13 @@ do
 end
 
 ---------------------------------------------------------------------------
--- tests/layout/hide_names_screens.lua: 2.7.1 Streaming: hide names, on, over the tour's home, confirm and console_open
+-- tests/layout/hide_names_screens.lua: 2.7.1 Streaming: hide names, on, over the tour's home, confirm and customers
 ---------------------------------------------------------------------------
 
 do
 	local function haveHide(W)
 		return type(W.ShowName) == "function" and type(W.streamAlias) == "table"
-			and haveTour("home") and haveTour("confirm") and haveTour("console_open")
+			and haveTour("home") and haveTour("confirm") and haveTour("customers")
 	end
 	-- the setting and the numbers put back by L.PhotoReset (WuberDB is the same text afterwards)
 	local function dressed(base)
@@ -4031,11 +4031,11 @@ do
 		end
 	end
 	for _, s in ipairs({
-		{ "hide_names_home", "home", "rider", "Rider home with Streaming: hide names on, every driver as Driver n" },
-		{ "hide_names_confirm", "confirm", "rider", "Confirm with Streaming: hide names on, the driver as Driver n" },
-		{ "hide_names_console", "console_open", "driver", "Driver console with Streaming: hide names on, the riders as Rider n" } }) do
-		screen({ id = s[1], side = s[3], unfold = true, title = s[4],
-			need = gate("Streaming: hide names (W.ShowName, the tour's home, confirm and console_open)", haveHide),
+		{ "hide_names_home", "home", "rider", true, "Rider home with Streaming: hide names on, every driver as Driver n" },
+		{ "hide_names_confirm", "confirm", "rider", true, "Confirm with Streaming: hide names on, the driver as Driver n" },
+		{ "hide_names_customers", "customers", "driver", true, "Customers with Streaming: hide names on, every rider as Rider n" } }) do
+		screen({ id = s[1], side = s[3], unfold = s[4], title = s[5],
+			need = gate("Streaming: hide names (W.ShowName, the tour's home, confirm and customers)", haveHide),
 			run = dressed(s[2]),
 			hide = function()
 				local b = tourScreen(s[2])

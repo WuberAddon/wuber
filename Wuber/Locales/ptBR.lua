@@ -4518,6 +4518,18 @@ L["%s: flight path and %s, %s"] = "%s: rota de voo e %s, %s"
 L["Recent rides (%d of %d)"] = "Corridas recentes (%d de %d)"
 L["(%s Tip)"] = "(gorjeta %s)"
 L["Average tip: %s"] = "Gorjeta média: %s"
+-- Core/Runtime.lua, UI/Settings/Rows.lua, UI/Driver/Rows.lua (2.7.1: Streaming: hide names)
+L["Driver %d"] = "Motorista %d"
+L["Rider %d"] = "Passageiro %d"
+L["Seller %d"] = "Vendedor %d"
+L["Clicker %d"] = "Clique %d"
+L["Mage %d"] = "Mago %d"
+L["Streaming: hide names"] = "Streaming: ocultar nomes"
+L["Other players show as Rider 1 or Driver 2 in Wuber."] = "Outros jogadores aparecem no Wuber como Passageiro 1 ou Motorista 2."
+L["On: Wuber's own windows show other players as Rider 1, Driver 2 and so on instead of their names, so a stream of your screen does not show them there. A player keeps the same number until you log out. Whispers, invites and trades still use their real names, and the game's own windows and chat do not change. Nothing about it is sent to other players. Off: names show as usual."] = "Ligado: as janelas do Wuber mostram os outros jogadores como Passageiro 1, Motorista 2 e assim por diante, em vez dos nomes, para que a sua transmissão não os mostre ali. Cada jogador mantém o mesmo número até você sair do jogo. Sussurros, convites e trocas continuam usando os nomes reais, e as janelas e o chat do jogo não mudam. Nada disso é enviado a outros jogadores. Desligado: os nomes aparecem como de costume."
+L["stream streaming streamer twitch youtube obs broadcast privacy private hide names rider driver anonymous"] = "stream streaming streamer twitch youtube obs transmissão privacidade privado ocultar nomes passageiro motorista anônimo"
+L["Names are hidden while Streaming is on."] = "Os nomes ficam ocultos enquanto o Streaming está ligado."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"

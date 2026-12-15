@@ -331,6 +331,7 @@ local function buildConfirm(body)
 	local favW = math.ceil(N(T.MeasureText(W.L["Favourite"], "caption", "regular")) or 42)
 	local heartW = N(card.heart:GetWidth()) or 18
 	local favRoom = 12 + math.max(0, math.ceil((favW - heartW) / 2)) + math.ceil((heartW + favW) / 2)
+	card.favRoom = favRoom -- (2.7.1) the "10th ride with ..." chip keeps out of the Favourite word's room
 	card.service = T.Text(row, "body", "white", "LEFT", "bold")
 	card.service:SetPoint("TOPLEFT", row, "TOPLEFT", 74, -17)
 	card.service.wuberMin = T.SIZE.caption
@@ -695,7 +696,13 @@ local function buildConfirm(body)
 		-- (2.3.2, I29) a returning rider: "10th ride with Mia" in the driver card, folded too (none
 		-- for a first ride; the chip is made the first time it is wanted)
 		local again = adv and Mod.againLine(d) or nil
-		if again then Mod.againChip(card):SetChip(again, "muted") end
+		local drop = 0
+		if again then
+			local chip = Mod.againChip(card)
+			chip:SetChip(again, "muted")
+			-- (2.7.1) a longer name than "Mia" ("Driver 1", a long real name): a chip that reaches under the Favourite word goes a little lower
+			if chip:GetWidth() > INNER - 74 - (card.favRoom or 0) - 2 then drop = 6 end
+		end
 		if card.again then setShown(card.again, again ~= nil) end
 		-- (HUNT-118) the grey line wrapped: the card grows a line and the chip goes down with it
 		-- (design 1) by the line's real height: wrapped lines have room between them now, and a third line counts too
@@ -720,10 +727,10 @@ local function buildConfirm(body)
 			card.note:SetText("")
 			card.note:Hide()
 		end
-		local rowH = (again and Mod.ROW_AGAIN or 70) + extra + noteH
+		local rowH = (again and Mod.ROW_AGAIN or 70) + extra + noteH + drop
 		if card.again then
 			card.again:ClearAllPoints()
-			card.again:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58 - extra - noteH)
+			card.again:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58 - extra - noteH - drop)
 		end
 		row:SetHeight(rowH)
 		card.avatar:SetVertexColor(T.RGB(d.creator and "goldDeep" or "accent"))

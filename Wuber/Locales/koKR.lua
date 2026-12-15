@@ -4509,6 +4509,18 @@ L["%s: flight path and %s, %s"] = "%s: 비행 경로와 %s, %s"
 L["Recent rides (%d of %d)"] = "최근 탑승 (%d/%d)"
 L["(%s Tip)"] = "(팁 %s)"
 L["Average tip: %s"] = "평균 팁: %s"
+-- Core/Runtime.lua, UI/Settings/Rows.lua, UI/Driver/Rows.lua (2.7.1: Streaming: hide names)
+L["Driver %d"] = "기사 %d"
+L["Rider %d"] = "승객 %d"
+L["Seller %d"] = "판매자 %d"
+L["Clicker %d"] = "도우미 %d"
+L["Mage %d"] = "마법사 %d"
+L["Streaming: hide names"] = "스트리밍: 이름 숨기기"
+L["Other players show as Rider 1 or Driver 2 in Wuber."] = "다른 플레이어가 Wuber에서 승객 1 또는 기사 2로 표시됩니다."
+L["On: Wuber's own windows show other players as Rider 1, Driver 2 and so on instead of their names, so a stream of your screen does not show them there. A player keeps the same number until you log out. Whispers, invites and trades still use their real names, and the game's own windows and chat do not change. Nothing about it is sent to other players. Off: names show as usual."] = "켜짐: Wuber 창에서 다른 플레이어를 이름 대신 승객 1, 기사 2 등으로 표시하므로 방송 화면에 이름이 나오지 않습니다. 플레이어는 로그아웃할 때까지 같은 번호를 유지합니다. 귓속말, 초대, 거래에는 계속 실제 이름이 쓰이며, 게임 자체 창과 채팅은 바뀌지 않습니다. 다른 플레이어에게 전송되는 것은 없습니다. 꺼짐: 이름이 평소처럼 표시됩니다."
+L["stream streaming streamer twitch youtube obs broadcast privacy private hide names rider driver anonymous"] = "stream streaming streamer twitch youtube obs 스트리밍 방송 개인정보 숨기기 이름 승객 기사 익명"
+L["Names are hidden while Streaming is on."] = "스트리밍이 켜져 있는 동안에는 이름이 숨겨집니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"

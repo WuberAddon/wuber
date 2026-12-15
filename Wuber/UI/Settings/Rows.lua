@@ -128,7 +128,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Thank-you message"]] = W.L["thank you thanks whisper message text reset goodbye"],
 	[W.L["Login tips"]] = W.L["login tips hints help tip advice learn how tutorial coach replay"],
 	[W.L["Check my game"]] = W.L["test diagnose problems broken"],
-	[W.L["Streaming: hide names"]] = W.L["stream streaming streamer twitch youtube obs broadcast privacy private hide names rider driver anonymous"], -- 2.7.1
+	[W.L["Streaming: hide names"]] = W.L["stream streaming streamer twitch youtube obs broadcast privacy private hide names rider driver anonymous"], -- 2.7.1 (a Settings row's search words)
 	[W.L["Show Wuber in English"]] = W.L["language english translation translate locale german french spanish portuguese russian korean chinese"],
 } end)
 

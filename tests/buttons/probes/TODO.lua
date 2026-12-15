@@ -4471,4 +4471,17 @@ return {
 	{ id = "Blocked (1) <Button> @Build.lua", screen = "hide_names_console" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Earnings <Button> @Build.lua", screen = "hide_names_console" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Customers <Button> @Build.lua", screen = "hide_names_console" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Screens.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Mira <Frame> @Customers.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Mira <EditBox> @Customers.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Issue coupon <Button> @Customers.lua", screen = "hide_names_customers" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
