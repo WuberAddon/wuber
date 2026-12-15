@@ -3482,6 +3482,7 @@ L["Note"] = "Заметка"
 L["Your own note about this rider. Only you and your own windows see it; the rider never does."] = "Ваша личная заметка об этом пассажире. Её видите только вы и ваши окна; пассажир - никогда."
 L["Gifted"] = "Подарок"
 L["Gift ride"] = "Подарить поездку"
+L["Crew ride"] = "Рейс команды"
 L["Gift %s's ride: no fare, no reminder, nobody is blocked."] = "Подарить поездку игроку %s: без платы и напоминаний, никто не блокируется."
 L["%s's ride is a gift"] = "Поездка игрока %s — подарок"
 L["%s gifted you this ride!"] = "%s дарит вам эту поездку!"
@@ -4600,6 +4601,10 @@ L["Explore"] = "Разведка"
 L["Flight map %d of %d"] = "Карта перелётов: %d из %d"
 L["%s: flight path and %s, %s"] = "%s: перелёт и %s, %s"
 
+-- UI/Driver/Rows.lua (2.7.0)
+L["Recent rides (%d of %d)"] = "Недавние поездки (%d из %d)"
+L["(%s Tip)"] = "(чаевые: %s)"
+L["Average tip: %s"] = "Средние чаевые: %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

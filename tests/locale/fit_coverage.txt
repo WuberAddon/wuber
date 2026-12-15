@@ -269,6 +269,7 @@ drawn	Coupon available
 drawn	Coupon redeemed
 drawn	Crew
 drawn	Crew messages: %d sent, %d refused, %d heard
+drawn	Crew ride
 drawn	Crowns over heads (nameplates)
 drawn	Custom
 drawn	Customers

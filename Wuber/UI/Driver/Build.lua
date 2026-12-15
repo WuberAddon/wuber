@@ -444,7 +444,7 @@ function D.PillKind()
 	if type(c) ~= "table" then return nil end
 	local under = dr("Mode") ~= "raid" and c.state ~= "paid" and c.state ~= "done" and c.state ~= "lead"
 		and (UNDER_WAY[c.state] or (tonumber(c.tries) or 0) > 0)
-	if not under then return "skip" end
+	if not under or c.crewRide then return "skip" end
 	if c.gifted then return nil end
 	return "gift"
 end

@@ -3466,6 +3466,7 @@ L["Note"] = "메모"
 L["Your own note about this rider. Only you and your own windows see it; the rider never does."] = "이 승객에 대한 내 메모입니다. 나와 내 다른 창만 볼 수 있으며 승객에게는 보이지 않습니다."
 L["Gifted"] = "선물함"
 L["Gift ride"] = "탑승 선물"
+L["Crew ride"] = "팀원 탑승"
 L["Gift %s's ride: no fare, no reminder, nobody is blocked."] = "%s님의 탑승을 선물합니다: 요금도 알림도 없고, 아무도 차단되지 않습니다."
 L["%s's ride is a gift"] = "%s님의 탑승을 선물했습니다"
 L["%s gifted you this ride!"] = "%s님이 이 탑승을 선물했습니다!"
@@ -4500,6 +4501,10 @@ L["Explore"] = "탐험"
 L["Flight map %d of %d"] = "비행 지도 %d / %d"
 L["%s: flight path and %s, %s"] = "%s: 비행 경로와 %s, %s"
 
+-- UI/Driver/Rows.lua (2.7.0)
+L["Recent rides (%d of %d)"] = "최근 탑승 (%d/%d)"
+L["(%s Tip)"] = "(팁 %s)"
+L["Average tip: %s"] = "평균 팁: %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"

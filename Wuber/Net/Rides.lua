@@ -71,7 +71,7 @@ local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price",
 	"destWire", "destOk", "saved", "savedHow", "fromZone", "position", "tier", "rides",
 	"origGroup", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
-	"payee", "payto", "summoner", "summonedBy", "crew", "gifted",
+	"payee", "payto", "summoner", "summonedBy", "crew", "gifted", "crewRide",
 	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent)
 
 -- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
@@ -107,7 +107,7 @@ end
 -- The finished ride into the trip history (W.AddTrip), then the milestones (one
 -- "MILESTONE" event at most).
 local function saveTrip(r)
-	if r.trip then return end
+	if r.trip or r.crewRide then return end -- (2.7.0) a crew ride is no trip: it counts for nothing
 	r.trip = { id = r.id, at = clock(), driver = r.driver, driverKey = r.driverKey, service = r.service,
 		dest = r.dest, price = r.price, stars = r.stars, saved = r.saved,
 		savedValue = r.saved and W.TimeValue(r.saved) or nil, fromZone = r.fromZone,
@@ -344,7 +344,7 @@ end
 function W.Rate(stars)
 	local r = W.ride
 	stars = localInt(stars)
-	if not r or r.rated or not stars or r.unpaid then return false end -- unpaid: nothing to rate
+	if not r or r.rated or not stars or r.unpaid or r.crewRide then return false end -- unpaid or crew: nothing to rate
 	local rank = RANK[r.state]
 	if not rank or rank < RANK.arrived then return false end
 	-- a rating is for a ride that is paid (or over and not unpaid): not before paying
@@ -484,7 +484,7 @@ local function heardAccept(addr, key, f)
 	end
 	-- the fare may come down (the driver cut the price), never up past what the rider asked
 	-- at, and never under the network's lowest fare
-	if r.gifted then r.price = 0 -- (2.7.0) a gifted ride stays without a fare
+	if r.gifted or r.crewRide then r.price = 0 -- (2.7.0) a gifted or crew ride stays without a fare
 	elseif r.voucher then
 		-- 2.3.0: we named a raincheck; field 4 "1" = the book took it: the fare less its cover is due
 		r.fare = r.fare or localInt(r.price) or W.MIN_PRICE
@@ -541,7 +541,7 @@ end
 -- closed (else, say there is nothing to pay), a landed ride is done, and the screen says who gave it.
 local function heardGift(key, id)
 	local r = W.ride
-	if not (r and id and r.id == id and r.driverKey == key) then return end
+	if not (r and id and r.id == id and r.driverKey == key) or r.crewRide then return end
 	if r.gifted or r.paid or r.state == "cancelled" or r.state == "declined" or r.state == "failed" then return end
 	r.heardAt = now()
 	r.gifted, r.price, r.unpaid, r.moneyBefore = true, 0, nil, nil
@@ -562,8 +562,20 @@ local function heardGift(key, id)
 end
 
 -- S: rideId, stage
+-- (2.7.0) S with the stage "crew": we are the driver's crew, so this ride has no fare, no rating and no history.
+local function heardCrew(key, id)
+	local r = W.ride
+	if not (r and id and r.id == id and r.driverKey == key) or r.crewRide then return end
+	if r.paid or r.state == "cancelled" or r.state == "declined" or r.state == "failed" then return end
+	r.heardAt = now()
+	r.crewRide, r.price, r.unpaid, r.moneyBefore = true, 0, nil, nil
+	if (RANK[r.state] or 0) >= RANK.arrived then advance(r, "done") end
+	fireRide(r)
+end
+
 local function heardStage(key, f)
 	if f[2] == "gift" then return heardGift(key, rideId(f[1])) end
+	if f[2] == "crew" then return heardCrew(key, rideId(f[1])) end
 	local r = rideFrom(key, rideId(f[1]))
 	local stage = f[2] and (STAGE_ALIAS[f[2]] or f[2])
 	if not r or not (stage and STAGES[stage]) then return end
@@ -977,7 +989,7 @@ end
 -- Whispers the driver a thank-you once after a paid or free ride, before Wuber leaves the group.
 function W.ThankDriver(r)
 	if not (W.db and W.db.thankWhisper) then return false end
-	if not r or r.doneByTimeout or r.endedBy or r.unpaid or r.thankSent or r.thankQueued then return false end
+	if not r or r.doneByTimeout or r.endedBy or r.unpaid or r.crewRide or r.thankSent or r.thankQueued then return false end
 	if not ((type(r.paid) == "number" and r.paid > 0) or (r.price or 0) <= 0) then return false end
 	if W.IsBlocked and W.IsBlocked("chat") then return false end
 	if (W.InInstance and W.InInstance()) or inRaidNow() then return false end
@@ -997,7 +1009,7 @@ end
 -- Leaves the driver's group 3 s after a paid ride (W.db.autoLeave), never in combat (it
 -- waits), and only when nobody from the group we were in before the ride is with us.
 function W.AutoLeave(r)
-	if not (W.db and W.db.autoLeave) or not r or r.doneByTimeout or r.endedBy or r.leaveQueued then return false end
+	if not (W.db and W.db.autoLeave) or not r or r.crewRide or r.doneByTimeout or r.endedBy or r.leaveQueued then return false end -- (crew stay: they click)
 	-- already in a group (even the driver's own) when booking: that group is the rider's to keep
 	if r.wasGrouped then return false end
 	r.leaveQueued = true

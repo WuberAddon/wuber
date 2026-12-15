@@ -203,7 +203,7 @@ function DR.CanLine(kind, c)
 	end
 	if type(W.drivers) == "table" and W.drivers[key] then return false, "another driver" end
 	if type(DR.IsCrewKey) == "function" and DR.IsCrewKey(key) then return false, "a crew member" end
-	if type(DR.NeverRider) ~= "function" or DR.NeverRider(key) then return false, "never a rider" end
+	if type(DR.NeverRider) ~= "function" or c.crewRide or DR.NeverRider(key) then return false, "never a rider" end
 	if type(DR.ServeHold) == "function" and DR.ServeHold(key) then return false, "not served again yet" end
 	local db = DR.db
 	if type(db) ~= "table" or type(db.blocklist) ~= "table" or db.blocklist[key] then return false, "blocked" end

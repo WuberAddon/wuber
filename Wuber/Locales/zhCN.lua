@@ -3466,6 +3466,7 @@ L["Note"] = "备注"
 L["Your own note about this rider. Only you and your own windows see it; the rider never does."] = "你对这位乘客的私人备注。只有你和你自己的窗口能看到，乘客永远看不到。"
 L["Gifted"] = "已赠送"
 L["Gift ride"] = "赠送行程"
+L["Crew ride"] = "车队行程"
 L["Gift %s's ride: no fare, no reminder, nobody is blocked."] = "赠送%s的行程：不收车费，不提醒，也不屏蔽任何人。"
 L["%s's ride is a gift"] = "%s的行程已作为礼物赠送"
 L["%s gifted you this ride!"] = "%s把这趟行程送给了你！"
@@ -4500,6 +4501,10 @@ L["Explore"] = "探索"
 L["Flight map %d of %d"] = "飞行地图 %d/%d"
 L["%s: flight path and %s, %s"] = "%s：飞行路线和%s，%s"
 
+-- UI/Driver/Rows.lua (2.7.0)
+L["Recent rides (%d of %d)"] = "最近行程（%d/%d）"
+L["(%s Tip)"] = "（%s小费）"
+L["Average tip: %s"] = "平均小费：%s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"

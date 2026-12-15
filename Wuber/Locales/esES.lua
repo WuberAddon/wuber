@@ -3466,6 +3466,7 @@ L["Note"] = "Nota"
 L["Your own note about this rider. Only you and your own windows see it; the rider never does."] = "Tu propia nota sobre este pasajero. Solo tú y tus propias ventanas la veis; el pasajero nunca."
 L["Gifted"] = "Regalado"
 L["Gift ride"] = "Regalar viaje"
+L["Crew ride"] = "Viaje de equipo"
 L["Gift %s's ride: no fare, no reminder, nobody is blocked."] = "Regala el viaje de %s: sin tarifa, sin recordatorio, nadie queda bloqueado."
 L["%s's ride is a gift"] = "El viaje de %s es un regalo"
 L["%s gifted you this ride!"] = "¡%s te ha regalado este viaje!"
@@ -4500,6 +4501,10 @@ L["Explore"] = "Explorar"
 L["Flight map %d of %d"] = "Mapa de vuelo %d de %d"
 L["%s: flight path and %s, %s"] = "%s: ruta de vuelo y %s, %s"
 
+-- UI/Driver/Rows.lua (2.7.0)
+L["Recent rides (%d of %d)"] = "Viajes recientes (%d de %d)"
+L["(%s Tip)"] = "(propina: %s)"
+L["Average tip: %s"] = "Propina media: %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
