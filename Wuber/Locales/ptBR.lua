@@ -4317,7 +4317,7 @@ L["Portal clickers get their click count, end-of-shift summary card, clicker req
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
 L["Goal reached"] = "Meta atingida"
 -- FX/Moments.lua (2.6.5 after dark: the thanks after a ride)
-L["Thanks for riding with Wuber"] = "Obrigado por viajar com a Wuber"
+L["Thanks for riding with Wuber"] = "Obrigado por viajar com o Wuber"
 L["Set goal"] = "Definir meta"
 L["Tonight's goal"] = "Meta desta noite"
 L["Tonight: %s"] = "Esta noite: %s"
@@ -4351,8 +4351,8 @@ L["Taller lists show more rows."] = "Listas mais altas mostram mais linhas."
 L["Window height"] = "Altura da janela"
 L["Window height changes after combat"] = "A altura da janela muda após o combate"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "Novos efeitos em cada corrida: nova abertura de portal, passageiros teleportados, um momento de agradecimento e efeitos dourados para Fundadores."
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Passageiros encontram motoristas mais rápido e com mais confiabilidade: o Wuber usa primeiro o canal da sua facção e continua por sussurro se os canais falharem."
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "Todas as %d rotas de voo. Muito bem!"

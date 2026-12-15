@@ -4303,8 +4303,8 @@ L["Rush Hour"] = "尖峰時段"
 L["Complete 3 paid summons within 20 minutes."] = "在 20 分鐘內完成 3 次付費召喚。"
 
 L["Your Wuber Helper is out of date: wuber.io/helper"] = "你的 Wuber Helper 已過時：wuber.io/helper"
-L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "新司機可按五步完成首次出車，並新增十枚駕駛獎章、已幫助乘客數、先驅司機進度及設定中的伺服器類型記憶。"
-L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "點擊者可查看點擊次數、班次總結卡、求助提示及傳送門間的「留下」選項，乘客也能更快看到開放的司機。"
+L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "新司機可按五步完成首個班次，並新增十枚駕駛獎章、已幫助乘客數、先驅司機進度及設定中的伺服器類型記憶。"
+L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "傳送門點擊者可查看點擊次數、班次總結卡、點擊者請求提示及傳送門間的「留下」選項，乘客也能更快看到開放的司機。"
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
 L["Goal reached"] = "目標已達成"
 -- FX/Moments.lua (2.6.5 after dark: the thanks after a ride)
@@ -4342,8 +4342,8 @@ L["Taller lists show more rows."] = "更高的清單可顯示更多列。"
 L["Window height"] = "視窗高度"
 L["Window height changes after combat"] = "視窗高度將在戰鬥後變更"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "每次行程皆有全新特效：全新的傳送門開啟效果、乘客傳送光束、感謝搭乘時刻，以及創始人專屬金色特效。"
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "乘客能更快、更穩定地找到司機：Wuber 會優先使用本陣營頻道，頻道無法使用時會改以密語繼續通訊。"
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "全部 %d 條飛行路線已開。太棒了！"

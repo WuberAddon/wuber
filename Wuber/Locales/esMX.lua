@@ -4345,8 +4345,8 @@ L["Taller lists show more rows."] = "Las listas más altas muestran más filas."
 L["Window height"] = "Altura de ventana"
 L["Window height changes after combat"] = "La altura cambia después del combate"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "Nuevos efectos en cada viaje: nueva apertura de portal, pasajeros teletransportados, un momento de agradecimiento y efectos dorados para Fundadores."
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Los pasajeros encuentran conductores más rápido y con mayor confiabilidad: Wuber usa primero el canal de tu facción y sigue por susurro si fallan los canales."
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "Las %d rutas de vuelo. ¡Bien hecho!"

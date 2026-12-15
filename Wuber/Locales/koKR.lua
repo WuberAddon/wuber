@@ -4261,7 +4261,7 @@ L["Click to help"] = "클릭해서 돕기"
 
 -- (2.6.4 06b: riders helped, English TODO; translated in 08t)
 L["Riders you've helped: %d"] = "도움을 준 승객: %d명"
-L["Riders you've helped: %d (+%d tonight)"] = "도움을 준 승객: %d (오늘 +%d)"
+L["Riders you've helped: %d (+%d tonight)"] = "도움을 준 승객: %d (오늘 밤 +%d)"
 -- 2.6.4 04c (translated in 08t)
 L["Pioneer Driver No. %d"] = "개척자 기사 %d호"
 L["Pioneer Driver No. %d: one of Wuber's first drivers"] = "개척자 기사 %d호: Wuber 초기 기사 중 한 명"
@@ -4342,8 +4342,8 @@ L["Taller lists show more rows."] = "목록이 길어져 더 많은 줄이 보�
 L["Window height"] = "창 높이"
 L["Window height changes after combat"] = "전투 후에 창 높이가 변경됩니다"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "모든 탑승에 새 효과가 추가됩니다: 새 차원문 열림, 승객 전송 연출, 감사 인사 순간, 창립자용 황금 효과."
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "승객이 기사를 더 빠르고 안정적으로 찾습니다: Wuber는 먼저 내 진영 채널을 사용하고, 채널이 실패하면 귓속말로 이어 갑니다."
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "비행 경로 %d개 모두 완료. 잘했어요!"

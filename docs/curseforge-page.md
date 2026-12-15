@@ -19,7 +19,7 @@ Warlock summon service and summoning portals, plus Mage conjured food and water 
 <!-- DESCRIPTION-START -->
 **Never type "WTB summon" again.**
 
-WoW Forever · Command: `/wuber` · Click-gated: every cast and trade is yours · [Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Discord](https://discord.gg/FH6d3977nS) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
+WoW Forever · Command: `/wuber` · Click-gated: every cast and trade is yours · [Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber) · [Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Discord](https://discord.gg/FH6d3977nS) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
 
 Wuber is a warlock summoning service for WoW Forever: Uber for Warlock summons. Find a warlock to summon you, or sell your own summons for gold, without spamming "WTB summon" or "LFS" in trade chat.
 
