@@ -103,11 +103,11 @@ test("r8 driver: fuel - the tip names me and the crew's Warlocks (unknown counts
 	}
 	local w, a, W, DR = console({ shards = 12, crew = crew })
 	local _, _, tip = W.Driver.FuelInfo()
-	eq(tip, "Soul Shards: you 12 · crew 19 (Farra 9, Hayley 10). Each summon uses one.", "the tip")
+	eq(tip, "Soul Shards: you 12 · crew 19 (Farra Lock 9, Hayley Lock 10). Each summon uses one.", "the tip")
 	ok(tipOf(a, W.Driver.ui.console.status.fuel):find("you 12 · crew 19", 1, true), "the gauge's own tooltip")
 	crew[3].shards = nil
 	_, _, tip = W.Driver.FuelInfo()
-	eq(tip, "Soul Shards: you 12 · crew 9 (Farra 9, Hayley ?). Each summon uses one.", "an unknown count shows ? and adds nothing")
+	eq(tip, "Soul Shards: you 12 · crew 9 (Farra Lock 9, Hayley Lock ?). Each summon uses one.", "an unknown count shows ? and adds nothing")
 	DR.Shards = function() return nil end
 	_, _, tip = W.Driver.FuelInfo()
 	eq(tip, "Soul Shards: not known yet. Each summon uses one.", "unknown")
@@ -224,7 +224,7 @@ test("r8 driver: cut - the crew chips' tips and Earnings' Crew view show this sh
 	ok(s.cut and T.H.visible(s.cut), "the This shift card")
 	eq(s.cut.lines[1].name.wuberText, "You", "me first")
 	eq(s.cut.lines[1].what.wuberText:match("^5 casts"), "5 casts", "my casts (then the share)")
-	eq(s.cut.lines[2].name.wuberText, "Farra", "Farra")
+	eq(s.cut.lines[2].name.wuberText, "Farra Lock", "Farra")
 	eq(s.cut.lines[2].what.wuberText:match("^9 clicks"), "9 clicks", "her clicks (then the share)")
 	clean(w)
 end)

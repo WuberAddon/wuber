@@ -13,7 +13,7 @@
 --       H|orgrimmar|camp taurajo 0, H|camp taurajo|crossroads 110, H|camp taurajo|ratchet 0,
 --       H|camp taurajo|orgrimmar 0
 -- Not recorded, so chosen here (each says so): the order of the nodes (here by id), the type word of a
--- node that is not REACHABLE or CURRENT (the addon counted REACHABLE only: here "NONE"), the 22nd
+-- node that is not REACHABLE or CURRENT (since recorded: "DISTANT", Lab "Flight map facts", 9 Dec), the 22nd
 -- Kalimdor node (63 Nighthaven: in flightNodes.H but with no position, so 0, 0), the 14th Eastern
 -- Kingdoms node (unknown: left out, so the fake's Eastern Kingdoms map has 13).
 return {

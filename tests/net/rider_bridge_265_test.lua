@@ -242,7 +242,7 @@ test("rider bridge: returning rider, no 2.6.4 heard: not stepped off place 1 in 
 	returningRider(33, false)
 end)
 
-test("rider bridge: returning rider whose WuberNet join never finishes: she still walks on from place 1", function()
+test("rider bridge: returning rider whose WuberNet join never finishes: she still looks ahead, and stays on place 1", function()
 	local w = slotsWorld(35)
 	local d = T.driver(w, ANITA, { netOnly = true })
 	local r = T.rider(w, TESTCHAR)
@@ -257,10 +257,12 @@ test("rider bridge: returning rider whose WuberNet join never finishes: she stil
 	local first = chan(r).Name(1)
 	r.W.UI.Show("home")
 	local t0, leftAt = w.time, nil
-	while w.time - t0 <= 90 and not leftAt do
+	while w.time - t0 <= 90 do
 		w:advance(0.5)
-		if r.W.CHANNEL ~= first then leftAt = w.time - t0 end
+		if not leftAt and r.W.CHANNEL ~= first then leftAt = w.time - t0 end
 	end
-	ok(leftAt ~= nil, "off place 1 within 90 s" .. diag(r))
+	local x = r.W.Mod("Net.ChannelSlots").status().stats
+	ok(leftAt == nil, "left place 1 at " .. tostring(leftAt) .. " s" .. diag(r))
+	ok((x.lookAsks or 0) == 3, "asked on 3 names ahead within 90 s: " .. tostring(x.lookAsks) .. diag(r))
 	T.clean(w)
 end)

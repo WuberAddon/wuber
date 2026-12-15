@@ -368,12 +368,16 @@ end
 local function sendStage(c, r)
 	local stage = STAGE[c.state]
 	if not stage then return end
+	-- (2.7.0) a landed crew ride is over: a rider app before 2.6.5 cannot read a fare of 0 and would sit at the pay step
+	if c.crewRide and stage == "arrived" then stage = "done" end
 	local rank = STAGE_RANK[stage]
 	if rank <= (r.stage or 0) then return end -- sent already (or a later one)
 	r.stage = rank
 	W.SendStage(r.id, stage, r.buyer, payeeOf(c), crewNames())
 	if stage == "paid" or stage == "done" then r.over = true end
 end
+
+local resummon -- (defined with the requests)
 
 local function orderOf(c) return tonumber(c.order) or tonumber(c.at) or 0 end
 
@@ -435,6 +439,12 @@ local function stateChanged(c, was)
 		c.wuberRide, c.wuberBuyer, c.wuberPrice = nil, nil, nil
 		return
 	end
+	-- (2.7.0) the summon did not go through: the rider is told once, and the next summon's stages are sent again
+	if c.state == "joined" and c.summonFailed and (r.stage or 0) >= STAGE_RANK.summoning then
+		r.stage = STAGE_RANK.invited
+		W.SendStage(r.id, "failed", r.buyer)
+		return
+	end
 	if not STAGE[c.state] and c.state ~= "lead" then
 		-- dropped, blocked or otherwise off the list
 		if customerOf(key) ~= c then rideGone(key, r) end
@@ -461,6 +471,10 @@ local function afterChange()
 		local c = customerOf(key)
 		if not c then
 			rideGone(key, r)
+		elseif c.gifted and r.giftSent ~= c.state then
+			-- (2.7.0) the rider is told, and told again at each later step (a lost whisper must not leave them paying)
+			r.giftSent = c.state
+			W.SendGift(r.id, r.buyer, c.crewRide and "crew")
 		elseif r.price and c.price ~= r.price and c.coupon ~= "available" and c.coupon ~= "redeemed"
 			and (c.state == "joined" or c.state == "queued" or c.state == "invited") then
 			c.price = r.price
@@ -507,7 +521,7 @@ local function logNet(what)
 end
 
 local function decline(ride, buyer, reason)
-	logNet("wdec")
+	if not call("CrewRideKey", W.Key(buyer)) then logNet("wdec") end
 	local k = W.Key(buyer)
 	if k then
 		NET.held[k] = now()
@@ -527,12 +541,29 @@ local function isBlocked(key)
 	return type(d) == "table" and type(d.blocklist) == "table" and d.blocklist[key] ~= nil
 end
 
+-- (2.7.0) The row of a rider who asks again takes the new ride. With no ritual running for them and no summon box
+-- the game knows of, the last one brought nothing: ready to summon again (and they are told so).
+function resummon(c, key, id, buyer, ride, was, kept)
+	local live = (DR.cast and W.Key(DR.cast.name or "") == key) or call("SummonPending", c) == true
+	local free = c.coupon == "available" or c.coupon == "redeemed" or c.gifted
+	local price = tonumber(was and was.price) or tonumber(c.wuberPrice) or kept
+	local r = { id = id, buyer = buyer, stage = live and 0 or STAGE_RANK.summoning, price = price, at = now(), label = ride.label }
+	NET.rides[key] = r
+	c.wuberRide, c.wuberBuyer, c.wuberLabel = id, buyer, ride.label
+	local ver = str(ride.riderVer) or str(ride.version)
+	c.wuberVer = ver and W.Clean(ver, 12) or nil
+	W.AcceptRequest(id, 5, buyer, free and 0 or price, nil, free or nil)
+	if live then sendStage(c, r) else call("Do", "FAIL", c.name) end
+	if W.InGroup() then call("SendState", c) end
+	checkBeacon()
+end
+
 local function onRequest(ride)
 	if type(ride) ~= "table" then return end
 	local id, buyer = str(ride.id), str(ride.buyer)
 	if not id or not buyer then return end
-	logNet("wreq")
 	local key = W.Key(buyer)
+	if not call("CrewRideKey", key) then logNet("wreq") end -- (2.7.0) a crew ride is no demand
 	if not key then return end
 	if isBlocked(key) then
 		call("BlockedAskToast", buyer)
@@ -592,21 +623,36 @@ local function onRequest(ride)
 	local old = DR.customers and DR.customers[key]
 	local oldRide = old and call("RideIdOf", old)
 	local newVer = W.VerAtLeast and W.VerAtLeast(str(ride.riderVer), "2.3.0")
-	if old and not oldRide and (old.state == "paid" or old.state == "done") then
+	-- (2.7.0) a gifted ride that has landed is as finished as a paid one
+	local finished = old and (old.state == "paid" or old.state == "done" or (old.state == "arrived" and old.gifted and not old.walked))
+	if old and not oldRide and finished then
 		call("Remove", old, "rebook") -- a finished whisper or manual ride: the new Wuber ride starts fresh
 	elseif oldRide and oldRide ~= id then
 		local rank = call("Rank", old.state) or 0
-		local held = old.voucher or (newVer and rank >= (call("Rank", "summoning") or 5) and rank <= (call("Rank", "arrived") or 7))
+		local held = old.voucher or (newVer and not finished and rank >= (call("Rank", "summoning") or 5) and rank <= (call("Rank", "arrived") or 7))
+		-- (2.7.0) asking again for the same place while their summon is being cast, or after one that brought them
+		-- nothing, is a resummon: the row stays and takes the new ride id
+		local was = NET.rides[key]
+		-- Only while no summon is truly under way for them: our own ritual on the row, or one of ours that is
+		-- no longer running. A summon that went out, or another window's, keeps the old answer (AUD-30).
+		if held and not cancelledAt and newVer and not old.voucher and not old.summonAccepted
+			and old.state == "summoning" and old.caster == W.myKey
+			and not (was and was.label and ride.label and was.label ~= ride.label) then
+			resummon(old, key, id, buyer, ride, was, kept)
+			return
+		end
 		if held and not cancelledAt then
 			W.DeclineRequest(id, "busy", buyer)
 			return
 		end
 		-- (a paid or done row of the old ride never carries over to the new ride id, any rider version)
-		if newVer or held or old.state == "paid" or old.state == "done" then call("Remove", old, "rebook") end
+		if newVer or held or finished then call("Remove", old, "rebook") end
 	end
 	local c = call("Request", buyer, "wuber", "WTB summon to " .. wuberDest(here) .. " (Wuber)")
 	if type(c) ~= "table" then
-		decline(ride, buyer, "blocked") -- one of the crew, or a name that can't be served
+		-- one of the crew, a helper, held, or a name that can't be served: a 2.7.0 rider is told which
+		local why = W.VerAtLeast and W.VerAtLeast(str(ride.riderVer), "2.7.0") and call("WhyNot", key)
+		decline(ride, buyer, why or "blocked")
 		return
 	end
 	local ckey = c.key or key
@@ -620,6 +666,10 @@ local function onRequest(ride)
 	if deal and deal < kept then kept = deal NET.rides[ckey].price, c.wuberPrice = kept, kept end
 	local charged = tonumber(kept) or tonumber(c.price) or current
 	local covered = c.coupon == "available" or c.coupon == "redeemed"
+	if c.crewRide then
+		kept, charged, covered = 0, 0, false
+		c.price, c.wuberPrice, NET.rides[ckey].price = 0, 0, 0
+	end
 	if covered then
 		if not c.fullFare and (tonumber(kept) or 0) > 0 then c.fullFare = kept end
 		c.price = 0
@@ -629,7 +679,7 @@ local function onRequest(ride)
 	local before = ahead(c)
 	-- 2.3.0: a raincheck (R field 7) the book takes lowers the fare due; A's last
 	-- field tells the rider it was taken. The book decides; the sender is the event's sender.
-	local taken = ride.voucher ~= nil and call("RaincheckRedeem", ride.voucher, key, charged, c) == true
+	local taken = ride.voucher ~= nil and not c.crewRide and call("RaincheckRedeem", ride.voucher, key, charged, c) == true
 	if taken then
 		-- the fare due is kept like a locked price; the crew windows hear it (ST flag v)
 		NET.rides[ckey].price, c.wuberPrice = c.price, c.price
@@ -642,8 +692,12 @@ local function onRequest(ride)
 		call("SendState", c)
 	end
 	-- a fare the driver covers (a coupon) is quoted as 0; a raincheck named in the request keeps its quote
-	local free = covered and ride.voucher == nil
+	local free = c.crewRide or (covered and ride.voucher == nil) -- (2.7.0) a crew ride: 0 is what an older rider app reads as free
 	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, free and 0 or charged, taken or nil, free or nil)
+	if c.crewRide then
+		NET.rides[ckey].giftSent = c.state
+		W.SendGift(id, buyer, "crew")
+	end
 	sendStage(c, NET.rides[ckey]) -- invited already (the invite goes out at once with room)
 	checkQueue()                  -- still waiting: their place in the queue
 	checkBeacon()
@@ -674,6 +728,7 @@ end
 local function onRating(rideId, buyer, stars)
 	rideId, buyer, stars = str(rideId), str(buyer), tonumber(plain(stars))
 	if not rideId or not buyer or not stars or NET.rated[rideId] then return end
+	if call("CrewRideKey", W.Key(buyer)) then return end -- (2.7.0) no rating for a crew ride
 	if isBlocked(W.Key(buyer) or "") then return end -- (never from a blocked rider)
 	stars = math.floor(stars)
 	if stars < 1 or stars > 5 then return end

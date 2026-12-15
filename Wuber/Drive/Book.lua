@@ -2,8 +2,8 @@
 -- Purpose: the driver's customer book (round 9, Y1 and Y3): one note per rider, the Gifted stamp and the
 --   "Get Wuber" stamp, the facts the earnings log already has (rides, last ride, last place), and the
 --   book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
--- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CustomerFacts, DR.Customers, DR.GetAppState,
---   DR.ServeHold, DR.SetServeHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
+-- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.CustomerFacts, DR.Customers, DR.GetAppState,
+--   DR.ServeHold, DR.SetServeHold, DR.OopsHold, DR.OopsMigrate, DR.LiftOopsHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
 --   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice
 -- Internals: book, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
 --   ask (my open BKQ per crew window), ownList, appHeard (who sent a Wuber addon message this session)
@@ -301,6 +301,7 @@ local function pump()
 	turnN = turnN + 1
 	turn[item.key] = turnN
 	sentAt[item.key] = now()
+	if type(W.ExpectNotFound) == "function" then W.ExpectNotFound(item.key, 5) end -- the game's line about this whisper is ours (one)
 	call("Whisper", item.to, item.kind, unpack(item.args))
 end
 
@@ -496,7 +497,8 @@ end)
 
 -- "No player named X is currently playing." just after the sync whispered X (a marked window outside my
 -- group that logged off): X's waiting messages go, and X is not whispered again until it is heard.
--- Returns X's key when the line is about such a window (the chat filter then hides it).
+-- Returns X's key when the line is about such a window. (What the chat shows is Net.Base's W.OwnNotFound: one line for each
+-- whisper, the claim made where the sync whispers.)
 local function notFound(text)
 	local name = type(W.NotFoundName) == "function" and W.NotFoundName(text) or nil
 	local k = name and W.Key(name)
@@ -517,9 +519,9 @@ W.OnLogin(function()
 		or (type(ChatFrameUtil) == "table" and type(ChatFrameUtil.AddMessageEventFilter) == "function"
 			and function(event, fn) return ChatFrameUtil.AddMessageEventFilter(event, fn) end) or nil
 	if add then
-		pcall(add, "CHAT_MSG_SYSTEM", function(_, _, msg)
-			local ok, k = pcall(notFound, msg)
-			return ok and k ~= nil
+		pcall(add, "CHAT_MSG_SYSTEM", function(frame, _, msg)
+			local ok, hide = pcall(W.OwnNotFound, frame, msg)
+			return ok and hide == true
 		end)
 	end
 end)
@@ -603,6 +605,23 @@ function DR.SetGifted(name)
 	return true, rec.gift
 end
 
+-- (2.7.0) Whether c's ride can still be made a gift: a listed ride, not yet paid or finished, not already one.
+function DR.CanGift(c)
+	return type(c) == "table" and not c.gifted and not c.prepaid and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid"
+		and DR.customers ~= nil and DR.customers[c.key] == c
+end
+
+-- (2.7.0) "Gift ride": no fare for this one ride, at any point of it. The mark is the ride's own: the book's
+-- once-per-customer stamp is neither needed nor a limit. Returns true when the ride became a gift.
+function DR.GiftRide(c)
+	if not DR.CanGift(c) then return false end
+	c.gifted = true
+	c.short, c.shortTold = nil, nil
+	if W.InGroup() then call("SendState", c) end -- the crew windows bill this ride too
+	call("Changed")
+	return true
+end
+
 -- Whether this rider left owing (Drive.Mail's list: it goes when they pay, or after 30 days).
 function DR.OwesFare(name)
 	local rec = call("MailRecord", name)
@@ -618,6 +637,8 @@ function DR.ServeHold(name)
 	if not t then return nil end
 	if t <= stamp() then
 		b.hold[k] = nil
+		if type(b.oopsHold) == "table" then b.oopsHold[k] = nil end
+		call("OopsForget", k)
 		return nil
 	end
 	return t
@@ -627,6 +648,7 @@ end
 function DR.SetServeHold(name, on)
 	local k = keyOf(name)
 	if not k then return nil end
+	if on ~= true then call("OopsForget", k) end -- a lifted hold blocks nothing, Oops's mark included
 	local b = book(on == true)
 	if not b then return nil end
 	if type(b.hold) ~= "table" then
@@ -634,8 +656,53 @@ function DR.SetServeHold(name, on)
 		b.hold = {}
 	end
 	b.hold[k] = on == true and (stamp() + BOOK.HOLD_DAYS * 86400) or nil
+	-- a hold the driver set or lifted themselves is theirs, not an Oops's
+	if type(b.oopsHold) == "table" then b.oopsHold[k] = nil end
 	call("Changed")
 	return b.hold[k]
+end
+
+-- "Oops, wrong invite" (Drive.Careful) holds the player the same way; only that hold is marked, so the driver's
+-- invite by hand (Drive.Queue) lifts it and leaves a hold they set themselves.
+function DR.OopsHold(name)
+	local k = keyOf(name)
+	if not k or DR.ServeHold(name) then return end
+	if not DR.SetServeHold(name, true) then return end
+	local b = book(false)
+	if type(b.oopsHold) ~= "table" then b.oopsHold = {} end
+	b.oopsHold[k] = true
+end
+
+-- 2.6.5 saved an Oops as a mark alone (Drive.Careful). At login a mark with no hold gets one: HOLD_DAYS from the
+-- mark's date, else from now (2.6.5 stamped the game's uptime clock, which is no date). Run out already: unmarked.
+function DR.OopsMigrate()
+	local d = W.db and W.db.drive
+	local marks = type(d) == "table" and type(d.oops) == "table" and d.oops.players
+	if type(marks) ~= "table" or not next(marks) then return end
+	local b = book(true)
+	if type(b.hold) ~= "table" then b.hold = {} end
+	if type(b.oopsHold) ~= "table" then b.oopsHold = {} end
+	local now = stamp()
+	for k, at in pairs(marks) do
+		if not b.hold[k] then
+			at = tonumber(at)
+			if not at or at < 1e9 or at > now then at = now end
+			local till = at + BOOK.HOLD_DAYS * 86400
+			if till > now then
+				b.hold[k], b.oopsHold[k] = till, true
+			else
+				marks[k] = nil
+			end
+		end
+	end
+end
+
+function DR.LiftOopsHold(name)
+	local b, k = book(false), keyOf(name)
+	if b and k and type(b.oopsHold) == "table" and b.oopsHold[k] then
+		DR.SetServeHold(name, false)
+		if DR.leftEarly then DR.leftEarly[k] = nil end -- declining or leaving the wrong invite was no "left early"
+	end
 end
 
 ---------------------------------------------------------------------------

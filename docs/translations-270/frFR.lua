@@ -1,6 +1,6 @@
 -- Wuber 2.7.0 translations ahead: frFR
 -- Terms: Chauffeur, Passager, Invocation, Portail, Équipe, Service, Tarif, Pourboire,
---        Carte de vol, Trajet de vol, Maître de vol, Prime, Paramètres, Combat, Passager clandestin / Passagers clandestins, Liste des passagers.
+--        Carte de vol, Trajet de vol, Maître de vol, Prime, Paramètres, Combat, Clandestin / Clandestins (passager clandestin), Liste des passagers.
 -- Creature names (Fizzle, Hitch, Shortcut, Backseat, Roundabout, Detour, Layover, Jetlag) stay in English.
 -- Towns/commands in /wuber tanaris and /ride booty bay stay in English per WORDS-270.md #104.
 
@@ -13,8 +13,8 @@ return {
   ["%s: %d of %d. %s: open a flight map there to count it."] = "%s : %d sur %d. %s : ouvrez une carte de vol là-bas pour compter.",
   ["Fill my flight map"] = "Compléter ma carte",
   ["All %d flight paths. Nice one!"] = "Tous les %d trajets de vol. Bravo !",
-  ["Flight map %d of %d · %d Stowaways out today"] = "Carte %d sur %d · %d passagers clandestins aujourd'hui",
-  ["Flight map %d of %d · 1 Stowaway out today"] = "Carte %d sur %d · 1 passager clandestin aujourd'hui",
+  ["Flight map %d of %d · %d Stowaways out today"] = "Carte %d sur %d · %d clandestins aujourd'hui",
+  ["Flight map %d of %d · 1 Stowaway out today"] = "Carte %d sur %d · 1 clandestin aujourd'hui",
   ["Open any flight map and Wuber starts counting"] = "Ouvrez une carte de vol et Wuber commence à compter",
 
   -- B. Explore page: the flight map (WORDS-270 #10-#23)
@@ -58,17 +58,17 @@ return {
   ["What an hour of your time is worth, in gold. Wuber uses it to tell you if a fare is worth it, before you book. It's your number: set it how you like."] = "Ce que vaut une heure de votre temps, en or. Wuber s'en sert pour vous dire si un tarif vaut le coup avant de réserver. C'est votre chiffre : réglez-le à votre guise.",
   ["Flight map card"] = "Carte des trajets",
   ["Shows the flight paths you're missing and who can summon you there. Nothing is sent."] = "Affiche vos trajets de vol manquants et qui peut vous y invoquer. Rien n'est envoyé.",
-  ["Stowaways"] = "Passagers clandestins", -- LEN>1.4x (21/9 = 2.33x)
+  ["Stowaways"] = "Clandestins",
   ["Little portal creatures to pick up around the world, in new spots every day. Nothing is sent."] = "Petites créatures de portail à recueillir dans le monde, à de nouveaux endroits chaque jour. Rien n'est envoyé.",
   ["Easy pickups"] = "Prises faciles",
-  ["Easier games, every time. You can still pick up every Stowaway."] = "Jeux plus faciles, à chaque fois. Vous pouvez toujours recueillir chaque passager clandestin.", -- LEN>1.4x (93/63 = 1.48x)
+  ["Easier games, every time. You can still pick up every Stowaway."] = "Jeux plus faciles, à chaque fois. Vous pouvez toujours recueillir chaque clandestin.",
 
   -- E. Explore page: Stowaways (WORDS-270 #49-#67)
-  ["STOWAWAYS"] = "PASSAGERS CLANDESTINS", -- LEN>1.4x (21/9 = 2.33x)
-  ["%d Stowaways out today"] = "%d passagers clandestins dehors aujourd'hui", -- LEN>1.4x (43/22 = 1.95x)
-  ["1 Stowaway out today"] = "1 passager clandestin dehors aujourd'hui", -- LEN>1.4x (40/20 = 2.00x)
+  ["STOWAWAYS"] = "CLANDESTINS",
+  ["%d Stowaways out today"] = "%d clandestins aujourd'hui",
+  ["1 Stowaway out today"] = "1 clandestin aujourd'hui",
   ["Rare: %s, %s to %s"] = "Rare : %s, %s à %s",
-  ["A Stowaway is here!"] = "Un passager clandestin est ici !", -- LEN>1.4x (32/19 = 1.68x)
+  ["A Stowaway is here!"] = "Un clandestin est ici !",
   ["Pick it up"] = "Le recueillir",
   ["Signal: %d of 5"] = "Signal : %d sur 5",
   ["Anywhere in %s"] = "N'importe où en %s",
@@ -128,7 +128,7 @@ return {
   ["Know where you're going? Type /wuber tanaris or /ride booty bay."] = "Vous savez où aller ? Tapez /wuber tanaris ou /ride booty bay.",
   ["What's new in Wuber 2.7"] = "Nouveautés de Wuber 2.7",
   ["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "Explorer : voyez les trajets de vol manquants, qui peut vous y invoquer et si le tarif vaut votre temps.",
-  ["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "Passagers clandestins : de petites créatures de portail apparaissent chaque jour. Trouvez-en une, gagnez son jeu et ajoutez-la à votre Liste des passagers.",
+  ["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "Clandestins : de petites créatures de portail apparaissent chaque jour. Trouvez-en une, gagnez son jeu et ajoutez-la à votre Liste des passagers.",
   ["Exit the game completely and start it again once: this update adds new files."] = "Quittez complètement le jeu et relancez-le une fois : cette mise à jour ajoute de nouveaux fichiers.",
 
   -- Approved 14 Dec fallback wordings (WORDS-270 suggested-change pairs)

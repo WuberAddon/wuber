@@ -1,5 +1,5 @@
 -- Topmost-frame click probes (c:frameAt / c:clickOn) for every button added or updated since v2.4.5:
---   UI/Rider/ListBar.lua (Sort chip, Free only chip, busy-hidden Show button, recent-places chips)
+--   UI/Rider/ListBar.lua (Sort chip, Open now chip, busy-hidden Show button, recent-places chips)
 --   UI/Rider/HeardRows.lua + UI/Secure.lua (Heard in chat Whisper button + WuberHeardButton overlay)
 --   UI/Driver/Mini.lua (WuberDriveMini Main window pill + crew-short Open pill)
 --   UI/Driver/Build.lua + UI/Driver/Draw.lua (crew-short Open & Advertise pills, owing card Block & Dismiss)
@@ -8,7 +8,7 @@ local META = {
 	buttons = {
 		{ id = "Sort: Price <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "Sort: Ready now <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
-		{ id = "Free only <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
+		{ id = "Open now <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "3 busy drivers hidden \194\183 Show <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "1 busy driver hidden \194\183 Show <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "Ratchet (2) <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
@@ -136,7 +136,7 @@ local function openRiderHome(ctx)
 end
 
 ---------------------------------------------------------------------------
--- 1. UI/Rider/ListBar.lua: Sort chip, Free only chip, Show button, Recent places
+-- 1. UI/Rider/ListBar.lua: Sort chip, Open now chip, Show button, Recent places
 ---------------------------------------------------------------------------
 
 test("probes2 b20 ListBar: Sort chip goes Price, Ready now, Best via topmost click and reorders rows", function()
@@ -175,7 +175,7 @@ test("probes2 b20 ListBar: Sort chip goes Price, Ready now, Best via topmost cli
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
-test("probes2 b20 ListBar: Free only chip hides non-free drivers and Show button restores them", function()
+test("probes2 b20 ListBar: Open now chip hides non-free drivers and Show button restores them", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	injectBeacon(w, "Open One", { price = 5000, state = "open" })
@@ -186,13 +186,13 @@ test("probes2 b20 ListBar: Free only chip hides non-free drivers and Show button
 	local s = openRiderHome(ctx)
 	local freeBtn = s.listBar and s.listBar.free
 	local LB = W.Mod("UI.Rider.ListBar")
-	assertTopmost(c, freeBtn, "Free only chip")
-	eq(LB.FreeOnly(), false, "Free only starts off")
+	assertTopmost(c, freeBtn, "Open now chip")
+	eq(LB.FreeOnly(), false, "Open now starts off")
 	eq(rowOrder(W), "open one,full one,busy one,paused one", "all four drivers shown")
 
 	c:clickOn(freeBtn)
 	w:advance(0.6)
-	eq(LB.FreeOnly(), true, "clicking Free only turned filter on")
+	eq(LB.FreeOnly(), true, "clicking Open now turned filter on")
 	eq(rowOrder(W), "open one", "only open free driver remains")
 	ok(hasText(c, "3 busy drivers hidden \194\183 Show"), "screen shows 3 busy drivers hidden · Show")
 
@@ -202,20 +202,20 @@ test("probes2 b20 ListBar: Free only chip hides non-free drivers and Show button
 	assertTopmost(c, showBtn, "3 busy drivers hidden · Show button")
 	c:clickOn(showBtn)
 	w:advance(0.6)
-	eq(LB.FreeOnly(), false, "clicking Show turned Free only off")
+	eq(LB.FreeOnly(), false, "clicking Show turned Open now off")
 	ok(not hasText(c, "busy drivers hidden"), "hidden count line cleared")
 	eq(rowOrder(W), "open one,full one,busy one,paused one", "all four drivers shown again")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
-test("probes2 b20 ListBar: Free only with only a busy driver shows 1 busy driver hidden and toggles back", function()
+test("probes2 b20 ListBar: Open now with only a busy driver shows 1 busy driver hidden and toggles back", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	injectBeacon(w, "Busy Solo", { price = 5000, state = "busy", queue = 1 })
 
 	local s = openRiderHome(ctx)
 	local freeBtn = s.listBar and s.listBar.free
-	assertTopmost(c, freeBtn, "Free only chip")
+	assertTopmost(c, freeBtn, "Open now chip")
 	c:clickOn(freeBtn)
 	w:advance(0.6)
 	ok(hasText(c, "1 busy driver hidden \194\183 Show"), "singular hidden count shown")

@@ -440,6 +440,7 @@ function Mod.RaidJoinSound(roster, isOpen, now)
 		for _, m in ipairs(roster) do
 			if play and not played and not inviteRoster[m.key]
 				and not (m.guid and inviteRoster[m.guid])
+				and not (DR.NeverRider and DR.NeverRider(m.key))
 				and now - lastJoinSoundAt >= JOIN_SOUND_CD then
 				W.Sound("invite")
 				lastJoinSoundAt = now

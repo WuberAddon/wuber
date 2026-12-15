@@ -525,6 +525,8 @@ function X.install(L, W)
 					w.Driver.ShowSheet("sheet")
 					local s = w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.sheet
 					if not (s and s.layout and s.results) then return "no price and place card" end
+					-- (a fresh card: no text cursor left in a box by an earlier click on this screen)
+					for _, box in ipairs({ s.price, s.search, s.also, s.service }) do box.edit:ClearFocus() end
 					s.mode = "choose" s.layout()
 					s.results("ea")
 					return true
@@ -682,6 +684,12 @@ function X.install(L, W)
 					end
 				end
 				if n == 0 then return "the tour has no drivers to make busy" end
+				-- (2.7.0) this scene is about the driver cards and scrolls to the list's end: the flight map row (there once an
+				-- earlier shot's flight map was read; it has shots of its own) would be left half above the view
+				shotStub(w.db, "flightMapCard", false)
+				-- (2.7.0) the same for the Stowaway row: the rider stands in a capital and a spot of the day is often right
+				-- there, so the row would stand above the Sort chips and the scroll to the end would cut them (zhTW, 10 px)
+				shotStub(w.db, "stowOff", true)
 				w.UI.Show("home")
 				if w.UI.RefreshNow then w.UI.RefreshNow() end
 				-- the list scrolls and the tour's window puts a card across its bottom edge: scroll to the end. The tour
@@ -733,6 +741,7 @@ function X.install(L, W)
 					local d = type(w.drivers) == "table" and w.drivers["bob stone"]
 					if d then n = 1 shotStub(d, "dest", "Feathermoon Stronghold") end
 					if n == 0 then return "the tour has no drivers" end
+					shotStub(w, "PlaceForMe", function() return true end) -- (an Alliance town on a Horde tour: name it anyway)
 					w.UI.Show("home")
 					if w.UI.SetSearch then w.UI.SetSearch("Feathermoon Stronghold") end
 					if w.UI.RefreshNow then w.UI.RefreshNow() end
@@ -776,12 +785,18 @@ function X.install(L, W)
 							local place = (type(w.FLY) == "table" and type(w.FLY.NodePlace) == "function" and w.FLY.NodePlace(raw))
 								or raw:match("^([^,]+)") or raw
 							place = place:match("^%s*(.-)%s*$")
-							if place ~= "" and (not bestPlace or #place > #bestPlace) then
+							-- (2.7.0, the one side rule) a place of this rider's own side or a neutral one: the harness rider is Horde, and a
+							-- Horde rider is never flown to an Alliance town (Feathermoon Stronghold, the longest name on the map)
+							local mine = type(w.PlaceUsable) ~= "function" or w.PlaceUsable(place) ~= false
+							if mine and place ~= "" and (not bestPlace or #place > #bestPlace) then
 								bestPlace = place
 							end
 						end
 					end
 					if not bestPlace then return "no flight point names on the map" end
+					-- (2.7.0) the "home_search_long" shot before this one leaves its search for Feathermoon Stronghold on Home, a search a
+					-- Horde rider can no longer make: start from a Home with no search, as the other shots that follow it do
+					if w.UI.state then w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil end
 					local origOnTaxi = w.OnTaxi
 					w.OnTaxi = function() return false end
 					IF.Hide()
@@ -1628,6 +1643,33 @@ function X.install(L, W)
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
 		local ch = dir and loadfile(dir .. "/coupon_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.7.0) the flight map's page, row and card, then "time is gold": tests/layout/flightmap_screens.lua,
+	-- tests/layout/timegold_screens.lua
+	for _, name in ipairs({ "/flightmap_screens.lua", "/timegold_screens.lua" }) do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. name)
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.7.0) Stowaways: tests/layout/stow_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/stow_screens.lua")
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then

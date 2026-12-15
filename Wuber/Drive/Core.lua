@@ -464,10 +464,17 @@ function DR.Lock()
 	return nil
 end
 
+-- A character's class cannot change while the interface is loaded (another character means a reload), so one
+-- readable answer after login is kept. Nothing, an error or a secret value is asked again, as is a replaced UnitClass.
+local classFile, classFn
 function DR.Class()
-	if type(UnitClass) ~= "function" then return nil end
-	local ok, _, file = pcall(UnitClass, "player")
-	return ok and str(file) or nil
+	local fn = UnitClass
+	if type(fn) ~= "function" then return nil end
+	if fn == classFn then return classFile end
+	local ok, _, file = pcall(fn, "player")
+	local token = ok and str(file) or nil
+	if token and W.loggedIn then classFile, classFn = token, fn end
+	return token
 end
 
 function DR.IsWarlock() return DR.Class() == "WARLOCK" end
@@ -620,7 +627,7 @@ function DR.SetCrewMember(name, role, app)
 	m.app = app ~= false
 	-- a crew member is never a customer
 	local cust = DR.customers[k]
-	if cust then
+	if cust and not cust.crewRide then
 		DR.customers[k] = nil
 		W.Fire("DRIVE_REMOVED", cust, "crew")
 	end
@@ -907,15 +914,15 @@ function DR.FinishedInGroup()
 	if DR.opts().kickAfter == false or not (W.InGroup() and DR.IsLeader()) then return out end
 	local t = GetTime()
 	for _, c in pairs(DR.customers or {}) do
-		local finished = c.state == "done" or c.state == "paid"
-		if finished and DR.units[c.key] ~= nil and not DR.IsCrewKey(c.key)
+		local finished = c.state == "done" or c.state == "paid" or (c.state == "arrived" and c.gifted and not c.walked)
+		if finished and DR.units[c.key] ~= nil and not DR.IsCrewKey(c.key) and not c.crewRide
 			and (c.kicks or 0) < 3 and t - (c.kickedAt or -100) >= 8 then
 			out[#out + 1] = c
 		end
 	end
 	table.sort(out, function(a, b)
-		local ta = a.doneAt or a.paidAt or a.at or 0
-		local tb = b.doneAt or b.paidAt or b.at or 0
+		local ta = a.doneAt or a.paidAt or a.arrivedAt or a.at or 0
+		local tb = b.doneAt or b.paidAt or b.arrivedAt or b.at or 0
 		if ta ~= tb then return ta < tb end
 		if (a.order or 0) ~= (b.order or 0) then return (a.order or 0) < (b.order or 0) end
 		return (a.key or "") < (b.key or "")
@@ -1325,6 +1332,7 @@ end
 local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "tries", "caster", "cashier",
 	"greeted", "thanked", "reminded", "walked", "wuberRide", "wuberBuyer", "wuberLabel", "wuberPrice", "dest", "station", "wuberVer", "prepaid",
 	"voucher", "cover", "fullFare", "paidAt", "gifted", -- (round 9) a redeemed raincheck: paid on arrival after a /reload
+	"crewRide", -- (2.7.0) one of the crew being summoned
 	"coupon", "couponReqId", "couponNotified", "couponPaid", -- (#766) ride coupon state across /reload
 	-- (2.4 fix round, HUNT-120) an automatic invite stays one (Oops is still offered, an Oops clicked is still owed);
 	-- (HUNT-126) "gone": a paid rider who has left the group (his row stays for the thanks). Old saved data has none of them.
@@ -1392,7 +1400,7 @@ local function restore()
 		-- an invited rider who has not joined: still invited (no second invite goes out); one who joined meanwhile is joined
 		local invited = s.state == "invited" and not DR.units[k or ""]
 		local here = k and (waiting or invited or DR.units[k] or (s.state == "paid" and s.gone == true))
-		if here and not DR.IsCrewKey(k) and DR.Rank and (waiting or s.state == "invited" or DR.Rank(s.state) >= DR.Rank("joined")) and not (waiting and DR.units[k]) then
+		if here and (not DR.IsCrewKey(k) or s.crewRide) and DR.Rank and (waiting or s.state == "invited" or DR.Rank(s.state) >= DR.Rank("joined")) and not (waiting and DR.units[k]) then
 			local cust = DR.customers[k]
 			if not cust and DR.Create then cust = DR.Create(s.name or k, waiting and "queued" or invited and "invited" or "joined", s.source or "group") end
 			if cust then
@@ -1445,6 +1453,7 @@ DR.on = false
 
 W.OnLogin(function()
 	DR.InitDB()
+	if DR.OopsMigrate then DR.OopsMigrate() end -- (#862) Drive.Book: a 2.6.5 Oops gets its hold
 	rrLock = rrDriving()
 	DR.char()
 	-- (the old addon's data, or the seed kept from it: read here, at login, never at load)

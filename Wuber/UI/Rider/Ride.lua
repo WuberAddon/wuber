@@ -156,10 +156,10 @@ local function foundTexts(rv)
 		return W.Lf("%s invited you", who), W.L["Join the group to be summoned."],
 			W.L["Accept the invite"], W.Lf("Click Accept invite below to join %s's group.", who)
 	elseif st == "ingroup" then
-		return W.L["You're in the group"], "",
+		return W.L["You're in the group"], rv.summonFailed and W.L["Summon didn't go through, the driver is trying again"] or "",
 			W.L["Stay put"], W.L["Accept the portal when it pops up."]
 	elseif st == "summoning" then
-		return W.L["Your summon is under way"], W.Lf("Your portal to %s is coming.", dest),
+		return W.L["Your summon is under way"], rv.finishing and W.L["The driver's summon is finishing..."] or W.Lf("Your portal to %s is coming.", dest),
 			W.L["Almost there"], W.L["When the summon window shows, accept it."]
 	elseif st == "arrived" then
 		return W.L["You've arrived"], W.Lf("Welcome to %s.", dest),
@@ -211,6 +211,8 @@ function UI.RitualText(rv)
 	elseif phase == "h" then
 		return W.Lf("Opening rift... %s/%s clickers tapped", tapped, need), tapped, need
 	elseif phase == "s" then
+		-- (2.7.0) no offer after the wait ("no summon here" went): stop saying "accept it"
+		if rv.unheard and not rv.portalUp then return W.L["The driver's summon is finishing..."], need, need end
 		return W.L["Summon sent - accept it!"], need, need
 	elseif phase == "f" then
 		return W.L["The rift closed - trying again"], 0, need
@@ -1042,7 +1044,8 @@ local function buildFound(body)
 		s.tip.head:SetText(headText)
 		s.tip.body:SetText(tipText)
 		card.name:SetText(rv.driver)
-		card.service:SetText(rv.summoner and W.Lf("Summoned by %s", rv.summoner) or (rv.service or W.L["Wuber driver"]))
+		local crew = type(rv.raw) == "table" and rv.raw.crewRide -- (2.7.0) said on the second line: no fare to show
+		card.service:SetText(crew and W.L["Crew ride"] or rv.summoner and W.Lf("Summoned by %s", rv.summoner) or (rv.service or W.L["Wuber driver"]))
 		s.tier:Update()
 		founderLook(hero, rv)
 		if not paying then fitHeader(s, rv) end
@@ -1066,7 +1069,7 @@ local function buildFound(body)
 			if card.vigCrown then card.vigCrown:Hide() end
 		end
 		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
-		card.price:SetText(money(rv.price))
+		card.price:SetText(crew and "" or (type(rv.raw) == "table" and rv.raw.gifted) and W.L["Gift"] or money(rv.price)) -- (the fare of the card's driver row: it sizes itself)
 		-- (text fit) the place takes the room the driver's line leaves beside it (its typed 90 at the least), as the game draws both
 		local serviceW = math.min(160, math.ceil(N(card.service:GetStringWidth()) or 160))
 		card.dest:SetWidth(math.max(90, INNER - 16 - 70 - 8 - serviceW))

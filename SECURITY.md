@@ -20,7 +20,7 @@ Wuber is a client-side game addon with no server. Examples that count:
 Not a security problem: a wrong price, a missing driver, a layout fault. Open a normal issue for those.
 
 ## Versions
-Only the newest release on CurseForge is supported.
+Only the newest release on [CurseForge](https://www.curseforge.com/wow/addons/wuber) is supported.
 
 ## Thanks
 Reporters who ask to be named are named in the release notes of the fix.

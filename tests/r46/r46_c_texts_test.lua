@@ -60,6 +60,6 @@ test("r46 c: AUD-75: a crew Warlock under a trusted helper-leader is told to ask
 	for _, l in ipairs(ana.W.Drive.Readiness()) do
 		if l.ok == false and l.text:find("leads the group", 1, true) then text = l.text end
 	end
-	eq(text, "Mia leads the group: only the leader can invite. Ask Mia to make you leader.")
+	eq(text, "Mia Stone leads the group: only the leader can invite. Ask Mia Stone to make you leader.")
 	T.clean(w)
 end)

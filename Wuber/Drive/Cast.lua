@@ -775,6 +775,11 @@ W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
 	end
 	local cast = DR.cast
 	if not (cast and cast.channel) or cast.stopped then return end
+	-- (2.7.0) the game said the ritual was interrupted: nothing was summoned, whoever had clicked
+	if cast.broken then
+		finish(false)
+		return
+	end
 	if cast.holds then heldHelpers(cast, now()) end
 	-- The channel is over. Did the summon go out, or was the ritual dropped? A helper who
 	-- clicked the portal has said so (HELP): that settles it.
@@ -813,7 +818,15 @@ local function failed(unit, guid, spellID)
 end
 
 W.On("UNIT_SPELLCAST_FAILED", failed)
-W.On("UNIT_SPELLCAST_INTERRUPTED", failed)
+W.On("UNIT_SPELLCAST_INTERRUPTED", function(unit, guid, spellID)
+	local cast = DR.cast
+	if mine(unit) and cast and cast.channel then
+		-- only this very cast's own id counts (another press during the channel carries another)
+		if cast.guid and plain(guid) == cast.guid and isRitual(spellID) then cast.broken = true end
+		return
+	end
+	failed(unit, guid, spellID)
+end)
 
 local function busyWith(fn)
 	if type(fn) ~= "function" then return false end

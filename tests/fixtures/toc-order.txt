@@ -19,6 +19,7 @@ Core\Places.lua
 Core\Flights.lua
 Core\FlightPaths.lua
 Core\FlightTimes.lua
+Core\FlightKnown.lua
 Core\Wrapped.lua
 Net\Base.lua
 Net\Channels.lua
@@ -58,6 +59,7 @@ Net\Heading.lua
 Net\ChannelSlots.lua
 Net\ChannelScale.lua
 Net\Slots.lua
+Net\Explore.lua
 Theme\Tokens.lua
 Theme\Anim.lua
 Theme\Widgets.lua
@@ -77,6 +79,7 @@ UI\Rider\Cards.lua
 UI\Rider\ListBar.lua
 UI\Rider\HeardRows.lua
 UI\Rider\ScrollHop.lua
+UI\Rider\FlightMap.lua
 UI\Rider\Home.lua
 UI\Rider\Booking.lua
 UI\Rider\Confirm.lua
@@ -174,3 +177,12 @@ UI\Eats\Console.lua
 UI\Eats\Shop.lua
 UI\Eats\Handover.lua
 UI\Eats\Tracker.lua
+Stow\Core.lua
+Stow\Data.lua
+Stow\Timetable.lua
+Stow\Here.lua
+Stow\List.lua
+Stow\Games.lua
+UI\Stow\Card.lua
+UI\Stow\Stage.lua
+UI\Stow\List.lua

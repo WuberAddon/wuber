@@ -2735,8 +2735,8 @@
 0.703	driver list B: the bar draws on Home with 12 drivers, folded
 1.116	driver list B: the bar draws on Home with 12 drivers, unfolded
 1.536	driver list B: the Sort chip switches Price and Ready now, reorders and is kept over a reload
-0.721	driver list B: Free only hides busy, paused and full drivers, says how many, Show turns it off, never saved
-0.829	driver list B: Free only with everyone busy leaves the line and the chip, not the empty screen
+0.721	driver list B: Open now hides busy, paused and full drivers, says how many, Show turns it off, never saved
+0.829	driver list B: Open now with everyone busy leaves the line and the chip, not the empty screen
 0.805	driver list B: a note shows on the row, in its tip and on Confirm
 0.596	driver list B: a long note wraps, the row grows and nothing is cut
 0.698	driver list B: with Show drivers' notes off, or a hidden driver, no note shows
@@ -2744,7 +2744,7 @@
 0.964	driver list B: recent places show only with 2+ drivers, at most 3, a tap sets the bell, Ping drivers stays
 0.696	driver list B: the recent line sits under a short list and not under a long one
 0.990	driver list B: requesting from a row goes through Confirm and the existing R, no new message kinds
-0.682	driver list B: Sort, Free only, Show and a recent place each take their own click
+0.682	driver list B: Sort, Open now, Show and a recent place each take their own click
 1.378	driver list C: Note for riders saves per character, survives a reload, and empty means no note
 0.767	driver list C: a spammy note is refused with the reason, a good one is kept and sends no beacon at once
 0.740	driver list C: the line under the box says everyone sees the note; the full-beacon state shows its line
@@ -6084,8 +6084,8 @@
 0.330	portal normal 2: same text when invites are off
 0.242	portal normal 3: a portal request and a summon request get identical text
 1.705	probes2 b20 ListBar: Sort chip goes Price, Ready now, Best via topmost click and reorders rows
-1.933	probes2 b20 ListBar: Free only chip hides non-free drivers and Show button restores them
-2.138	probes2 b20 ListBar: Free only with only a busy driver shows 1 busy driver hidden and toggles back
+1.933	probes2 b20 ListBar: Open now chip hides non-free drivers and Show button restores them
+2.138	probes2 b20 ListBar: Open now with only a busy driver shows 1 busy driver hidden and toggles back
 2.209	probes2 b20 ListBar: recent place chip toggles watch alert immediately even behind WhatsNew card
 2.296	probes2 b20 HeardRows: Whisper button clicks through WuberHeardButton, sends whisper, updates row, and blocks in combat
 1.884	probes2 b20 Mini: Main window pill opens Drive tab, and refuses in combat or cinematic
@@ -9188,3 +9188,7 @@
 0.053	zip smoke: no Wuber.toc at all fails with one problem
 0.106	zip smoke: the repository's own Wuber/ passes the file checks (what a built zip is made of)
 0.128	zip smoke live: the unpacked zip loads in the fake game, logs in, and says the release version
+150.000	channel floor 265: A1 v3, seeds 1 to 12: dead from the start within the no-channel spread, both ways
+150.000	channel floor 265: A1 v3, seeds 1 to 12: a live channel is never worse than no channel
+150.000	channel floor 265: A1 v3, seeds 1 to 12: live for 5 minutes, then dead is never worse than no channel
+150.000	channel floor 265: A1 v3, seeds 1 to 12: no channel made two ways, measured

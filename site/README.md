@@ -16,12 +16,15 @@ Python 3.8+, standard library only. To look at it the way it is served (from the
 
 | Path | What |
 |---|---|
-| `site.json` | The base URL (change `base_url` to move the site to its own domain; every canonical, sitemap and social link follows), the CurseForge, Discord, GitHub and YouTube (channel and live stream) links, the theme colour. `other_stores` is the slot for Wago or WowUp: add `{"name": "Wago", "url": "..."}` once Wuber is really listed there and the install card shows a button for it. |
+| `site.json` | The base URL (change `base_url` to move the site to its own domain; every canonical, sitemap and social link follows), the CurseForge (link and listing title), Potato Mode, Discord, GitHub and YouTube (channel and live stream) links, the theme colour. `other_stores` is the slot for Wago or WowUp: add `{"name": "Wago", "url": "..."}` once Wuber is really listed there and the install card shows a button for it. |
+| `site.json` `addons` | The list behind the Our addons page (`pages/addons.html`) and the footer's "More from the creator of Wuber" block: one line per addon with `name`, `url`, `line` and an optional `image` (a picture in `assets/img/addons/`). A later addon is one more line. |
 | `templates/base.html` | The page frame: head, meta and social tags, header, footer. |
 | `templates/install.html` | The install card at the end of every guide (`{{install}}` in a page). |
 | `templates/llms.txt` | The summary for AI search tools, written to `/llms.txt`. |
 | `pages/` | One file per page. Each starts with `<!--meta {...}-->`: `path`, `title`, `description`, `crumb` and `crumbs` (the breadcrumb trail), `schema` (`software`, `article`, `faq`). `{{root}}` before an internal link makes it work under any base path. A `<details class="faq">` becomes a FAQPage entry when the page lists `faq` in `schema`. |
 | `assets/` | CSS, the one small script, the Inter subset (400 and 700, Latin, from `Wuber/Media/fonts`, SIL OFL in `assets/fonts/OFL.txt`) and the images. |
+
+Every download and "Get Wuber" button points to the CurseForge page (`curseforge` in `site.json`); Wago Addons, WowUp and GitHub Releases stay as small "Also on" links. `pages/press.html` is the press page, linked from the footer, which also carries the "More from the creator of Wuber" block.
 
 The Changelog page is not in `pages/`: the build writes it from `docs/release-notes-<version>.md` (else
 `release/CHANGELOG-<version>.md`) for every version with a `v<version>` tag, and from the GitHub Release when the

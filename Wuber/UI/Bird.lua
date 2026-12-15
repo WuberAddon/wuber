@@ -430,7 +430,8 @@ local openToken = 0
 local function tryShow(token)
 	if token ~= openToken then return end
 	W.Safe("bird", function()
-		local _, why = Mod.Show()
+		local offered, why = Mod.Show()
+		if not offered and why ~= "wait" and UI.FlightMap then UI.FlightMap.TryCard() end
 		if why == "wait" and mapFrame() then W.After(CHECK, function() tryShow(token) end) end
 	end)
 end

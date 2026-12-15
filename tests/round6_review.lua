@@ -243,7 +243,7 @@ test("r6 review #5: an END from a summoner who lost the claim leaves the claimer
 	for _, c in ipairs({ dru, cal, bea }) do
 		eq(DRof(c).raidRows[key("Raider Ra")].claimedBy, key(BEA), c.player.name .. ": the lower key (Bea) keeps Ra")
 	end
-	ok(list(alerts):find("Bea has Raider: stop your summon.", 1, true), "Cal told to stop: " .. list(alerts))
+	ok(list(alerts):find("Bea Jones has Raider: stop your summon.", 1, true), "Cal told to stop: " .. list(alerts))
 	ok(not list(alerts):find("Click the summoning portal", 1, true), "not also told to click the portal: " .. list(alerts))
 	DC.cast = nil
 	DC.Do("END", "Raider Ra", 0) -- Cal cancels

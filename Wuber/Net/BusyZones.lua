@@ -146,6 +146,10 @@ local function ignored(key)
 	end
 	local DR = W.Drive
 	if type(DR) == "table" then
+		if type(DR.IsBellKey) == "function" then
+			local ok, bell = pcall(DR.IsBellKey, key)
+			if ok and bell then return true end
+		end
 		if type(DR.IsCrewKey) == "function" then
 			local ok, crew = pcall(DR.IsCrewKey, key)
 			if ok and crew then return true end

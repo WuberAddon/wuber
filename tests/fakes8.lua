@@ -114,7 +114,7 @@ test("harness r8: the flight map (TaxiFrame, TaxiNodePosition), TakeTaxiNode hoo
 	local r = T.rider(w, nil, { spot = "Undercity" })
 	w:advance(4) -- (REC login.pew.fresh) the login's own ZONE_CHANGED_NEW_AREA comes about 3 s after it
 	local env = r.env
-	eq(rawget(env, "TaxiFrame"), nil, "no TaxiFrame before the first open")
+	ok(env.TaxiFrame and not env.TaxiFrame:IsShown(), "TaxiFrame is there from login, hidden")
 	local got = listener(r, { "TAXIMAP_OPENED", "TAXIMAP_CLOSED", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED",
 		"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED" })
 	local hooked = {}

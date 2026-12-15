@@ -64,7 +64,7 @@ test("crew relog 1: a clicker logs out to relog: the Drive screen says whom it w
 	w:rosterChanged(g)
 	w:advance(2)
 	eq(DR.AutoPauseReason(), "crew", "paused for the crew while only two can click (the 2.4.8 rule)")
-	local want = "Waiting for Cal to come back online: driving goes on by itself."
+	local want = "Waiting for Cal Brown to come back online: driving goes on by itself."
 	eq(DR.Plan().sub, want, "the plan names who it waits for")
 	redraw(a)
 	ok(hasText(a, want), "the Drive screen says so")
@@ -146,7 +146,7 @@ test("crew relog 5: eight Warlocks in split groups: the waiting line names only 
 	w:rosterChanged(g)
 	w:advance(2)
 	eq(DR.AutoPauseReason(), "crew", "paused: only two here can click")
-	eq(DR.Plan().sub, "Waiting for Bea to come back online: driving goes on by itself.", "names only Bea")
+	eq(DR.Plan().sub, "Waiting for Bea Jones to come back online: driving goes on by itself.", "names only Bea")
 	w:player(BEA).online = true
 	w:advance(2)
 	eq(DR.AutoPauseReason(), nil, "back: goes on by itself")

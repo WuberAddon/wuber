@@ -5,7 +5,7 @@
 --   the last 48 hours (from this PC's own seenDrivers; nothing is sent or asked for).
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
 --   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
---   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange
+--   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.AtFlightMaster (2.7.0)
 -- Internals: readyRank, crewFull, bestBefore, noteOf, mine; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
 --   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
@@ -40,6 +40,8 @@ local DL = {
 	SEEN_TODAY_SECS = 86400, -- "seen earlier today" (last 24 hours)
 	SEEN_TODAY_MIN = 1,      -- one driver is enough for a row in the empty Ride block
 	SEEN_TODAY_PLACES = 3,   -- at most this many places listed
+	AT_YARDS = 150,      -- (2.7.0) AtFlightMaster: a driver this near the flight master is "at" it
+	NEAR_YARDS = 1500,   -- (2.7.0) AtFlightMaster: "near" (about 2 minutes on a fast mount, in a straight line)
 }
 W.DriverList = DL
 
@@ -217,6 +219,65 @@ function DL.OpenFor(place, maxCopper, busyToo)
 	end
 	for _, d in ipairs(rest) do favs[#favs + 1] = d end
 	return favs
+end
+
+-- (2.7.0) Open drivers at or near one flight master (a W.TAXI.nodes id): the lookup of the flight map page. Reads only,
+-- sends nothing. Returns { at = { drivers }, near = { { d = driver, yards = n }, ... } } or nil (an id W.TAXI does not
+-- have, or a flight master of the other faction: never listed). at: drivers whose destination is that flight master's
+-- town (W.FlightMasterPlace; DL.OpenFor's rules and order: favourites first, then best), then drivers whose beacon
+-- position is within AT_YARDS of it. near: the other open drivers whose position, or whose destination's position, is
+-- within NEAR_YARDS on the same continent, nearest first. Summon drivers only (W.drivers: no Mage portals); maxCopper
+-- as for OpenFor.
+function DL.AtFlightMaster(nodeId, maxCopper)
+	local T = type(W.TAXI) == "table" and type(W.TAXI.nodes) == "table" and W.TAXI.nodes or nil
+	local n = T and T[num(nodeId) or -1]
+	if type(n) ~= "table" or type(n[3]) ~= "number" or type(n[4]) ~= "number" then return nil end
+	local side = W.Faction and W.Faction() or ""
+	if (side == "H" or side == "A") and type(n[5]) == "string" and not n[5]:find(side, 1, true) then return nil end
+	local cont, fx, fy = n[2], n[3], n[4]
+	local place = W.FlightMasterPlace and W.FlightMasterPlace(nodeId) or nil
+	local out, taken = { at = {}, near = {} }, {}
+	if place then
+		for _, d in ipairs(DL.OpenFor(place.name, maxCopper)) do
+			out.at[#out.at + 1], taken[d.key] = d, true
+		end
+	end
+	local function yardsTo(c, x, y)
+		if c ~= cont or type(x) ~= "number" or type(y) ~= "number" then return nil end
+		return math.sqrt((x - fx) ^ 2 + (y - fy) ^ 2)
+	end
+	local cap = maxCopper ~= nil and num(maxCopper) or nil
+	local inOtherGroup = W.InGroup and W.InGroup()
+	local rest = DL.Sorted("best", function(d)
+		if type(d) ~= "table" or d.state ~= "open" or taken[d.key] or d.key == W.myKey then return false end
+		if W.RINGS_ON and W.Mod("Net.RingRider").isTold(d) then return false end -- rings
+		if W.IsHidden and W.IsHidden(d.key) then return false end
+		if inOtherGroup and not (W.InGroupWith and W.InGroupWith(d.key)) then return false end
+		if cap and (num(d.price) or 0) > cap then return false end
+		return true
+	end)
+	local near = {}
+	for _, d in ipairs(rest) do
+		local okW, c, x, y = pcall(W.WorldPos, d.mapID, d.x, d.y)
+		local yd = okW and yardsTo(c, x, y) or nil
+		if yd and yd <= DL.AT_YARDS then
+			out.at[#out.at + 1] = d
+		else
+			local dp = W.ExactPlace and W.ExactPlace(d.dest or "") or nil
+			if dp and dp.kind ~= "zone" and W.PlaceWorld then
+				local okP, pc, px, py = pcall(W.PlaceWorld, dp)
+				local pyd = okP and yardsTo(pc, px, py) or nil
+				if pyd and (not yd or pyd < yd) then yd = pyd end
+			end
+			if yd and yd <= DL.NEAR_YARDS then near[#near + 1] = { d = d, yards = math.floor(yd + 0.5) } end
+		end
+	end
+	table.sort(near, function(a, b)
+		if a.yards ~= b.yards then return a.yards < b.yards end
+		return tostring(a.d.key) < tostring(b.d.key)
+	end)
+	out.near = near
+	return out
 end
 
 -- Whether key is this character or (driving) one of its own crew: left out of the price hint.

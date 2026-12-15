@@ -85,7 +85,14 @@ local function knownPlace(text)
 	end
 	return nil
 end
-Bounty.Place = knownPlace -- (for the UI: whether a search names a place a bounty can be for)
+-- (2.7.0) and one of this character's own side or a neutral one (W.PlaceUsable): never the other faction's own town.
+-- Heard wishes keep knownPlace: the side of a heard wish is checked against hers already.
+local function usablePlace(text)
+	local p = knownPlace(text)
+	if p and W.PlaceUsable and W.PlaceUsable(p) == false then return nil end
+	return p
+end
+Bounty.Place = usablePlace -- (for the UI: whether a search names a place a bounty can be for)
 
 -- The rider's bounty while it lasts, else nil (read only).
 local function mine()
@@ -191,7 +198,7 @@ end
 -- (the "now summons to" toast). Returns true, or false and why: "place" (not a known town,
 -- city or dungeon), "served" (an open driver serves it), "ride" (a ride is under way).
 function Bounty.Pin(place, copper)
-	place = knownPlace(place)
+	place = usablePlace(place)
 	if not place then return false, "place" end
 	if served(place) then return false, "served" end
 	if W.RideActive and W.RideActive() then return false, "ride" end

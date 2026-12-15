@@ -127,8 +127,8 @@ end
 -- The check code of a row: two characters 0-9a-z of a hash of key, state letter, price and the row's place (W.NormPlace of
 -- the cleaned place, "" when none), so a driver who only moves is news too. Collisions are possible (1,296 values): it only
 -- ever says "do I need to be sent this row".
-function Mod.code(key, state, price, place)
-	local np = type(place) == "string" and W.NormPlace(W.CleanDest(place)) or ""
+function Mod.code(key, state, price, place) -- (2.7.0: the place as it travels, W.PlaceWireText: a new town hashes as its zone)
+	local np = type(place) == "string" and W.NormPlace(W.CleanDest(W.PlaceWireText(place))) or ""
 	local s = tostring(key or "") .. "|" .. (Mod.letter(state) or "?") .. "|" .. string.format("%d", wholeCopper(price)) .. "|" .. np
 	local h = 5381
 	for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end -- exact in a double
@@ -296,7 +296,7 @@ function Mod.buildM(what, a, b, c)
 		if took >= K.MAX_ROWS then break end
 		local enc = Mod.encodeRow(row)
 		if enc then
-			local p = cleanPlace(type(row) == "table" and row.place or "")
+			local p = cleanPlace(W.PlaceWireText(type(row) == "table" and row.place or ""))
 			local np = W.NormPlace(p)
 			local at = index[np]
 			local newF3 = f3len
@@ -315,7 +315,7 @@ function Mod.buildM(what, a, b, c)
 		end
 		used = used + 1
 	end
-	if #list == 0 then list[1] = cleanPlace(place) end
+	if #list == 0 then list[1] = cleanPlace(W.PlaceWireText(place)) end
 	local fields = { hears, what, table.concat(list, ";"), f4 }
 	for _, e in ipairs(encoded) do fields[#fields + 1] = e end
 	return fields, took, used
@@ -376,7 +376,7 @@ end
 -- may come without it (Net.Beacons turnAnswer); fields 8 and 9 are then empty when unused.
 function Mod.qFields(place, ask, codes, ver, sync, hint, held)
 	if not (ask == "l" or ask == "s" or ask == "d") then return nil end
-	local out = { cleanPlace(place), ask, codesText(codes) }
+	local out = { cleanPlace(W.PlaceMatch(place)), ask, codesText(codes) } -- (the travelling name: an older copy knows no other)
 	if ask ~= "d" and type(ver) == "string" then
 		ver = W.Clean(ver, 12)
 		if ver ~= "" then out[4] = ver end
@@ -511,7 +511,7 @@ local function placeWire(p)
 		for i, e in ipairs(W.PLACES or {}) do PLACE_IX[W.NormPlace(e.name)] = PLACE_IX[W.NormPlace(e.name)] or i end
 	end
 	local i = PLACE_IX[W.NormPlace(p)]
-	return i and ("#" .. P.to(i, 2)) or p
+	return i and i <= W.PLACES_WIRE_MAX and ("#" .. P.to(i, 2)) or p -- (2.7.0: a code only for the places 2.6.5 knows)
 end
 function Mod.placeCode(i) return P.to(i, 2) end
 
@@ -532,7 +532,7 @@ function Mod.buildZ(what, rows, unknown, place, tag)
 	local encoded, took, used, prev = {}, 0, 0, nil
 	for _, row in ipairs(type(rows) == "table" and rows or {}) do
 		if took >= K.PACKED_ROWS then break end
-		local p = cleanPlace(type(row) == "table" and row.place or "")
+		local p = cleanPlace(W.PlaceWireText(type(row) == "table" and row.place or ""))
 		local np = W.NormPlace(p)
 		local at = index[np]
 		local enc, after = Mod.packRow(row, at or #list + 1, prev)
@@ -553,7 +553,7 @@ function Mod.buildZ(what, rows, unknown, place, tag)
 		end
 		used = used + 1
 	end
-	if #list == 0 then list[1] = placeWire(cleanPlace(place)) end
+	if #list == 0 then list[1] = placeWire(cleanPlace(W.PlaceWireText(place))) end
 	local fields = { hears, what, table.concat(list, ";"), f4 }
 	for _, e in ipairs(encoded) do fields[#fields + 1] = e end
 	return fields, took, used
@@ -699,7 +699,7 @@ end
 -- the code items in order as { code, key }; nil for another what or without a table.
 function Mod.buildI(what, rows, tab, sync, place)
 	if not (what == "f" or what == "c") or type(tab) ~= "table" or type(sync) ~= "string" or not sync:match("^%w%w$") then return nil end
-	local hears, spare = placeFlag(), #cleanPlace(place)
+	local hears, spare = placeFlag(), #cleanPlace(W.PlaceWireText(place)) -- (2.7.0: places as they travel: a new town as its zone)
 	local base = #("I~" .. tostring(W.PROTO)) + 1 + #hears + 1 + 1 + #sync
 	local list, index, f3len, rowsLen = {}, {}, 0, 0
 	local out, refs, done = {}, {}, {}
@@ -709,7 +709,7 @@ function Mod.buildI(what, rows, tab, sync, place)
 		local key = type(row) == "table" and (row.key or W.Key(row.name)) or nil
 		local letter = key and Mod.letter(row.state)
 		if letter and not done[key] then
-			local p = cleanPlace(row.place or "")
+			local p = cleanPlace(W.PlaceWireText(row.place or ""))
 			local np = W.NormPlace(p)
 			local held = tab[key]
 			if held and C.owner(tab, held.code) ~= key then held = nil end -- (another driver has her code: the name goes)
@@ -748,7 +748,7 @@ function Mod.buildI(what, rows, tab, sync, place)
 		end
 		used = used + 1
 	end
-	if #list == 0 then list[1] = cleanPlace(place) end
+	if #list == 0 then list[1] = cleanPlace(W.PlaceWireText(place)) end
 	local fields = { hears, what .. sync, table.concat(list, ";") }
 	for _, e in ipairs(out) do fields[#fields + 1] = e end
 	return fields, took, used, refs
@@ -902,10 +902,10 @@ end
 -- Rows I can give
 ---------------------------------------------------------------------------
 
--- Two places are the same place when W.NormPlace says so (the one rule of this module); an empty place is no place.
+-- Two places are the same place when what they travel as (W.PlaceMatch) is one by W.NormPlace; an empty place is no place.
 local function same(a, b)
-	local na = W.NormPlace(a)
-	return na ~= "" and na == W.NormPlace(b)
+	local na = W.NormPlace(W.PlaceMatch(a))
+	return na ~= "" and na == W.NormPlace(W.PlaceMatch(b))
 end
 
 local function sortRows(rows)

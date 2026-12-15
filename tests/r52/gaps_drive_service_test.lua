@@ -130,7 +130,7 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("drive.service: WhoIs gives short names; SetOpt refuses an unknown habit; SetDest cleans the place", function()
 	local w, d, DR = setup()
-	eq(DR.WhoIs(AKEY), "Anita", "me, short")
+	eq(DR.WhoIs(AKEY), "Anita Lift", "me, in full")
 	eq(DR.WhoIs("bob stone"), "Bob", "a stranger: the first name, capitalised") -- Service.lua:461
 	eq(DR.SetOpt("noSuchHabit", true), nil, "an unknown habit is refused") -- Drive/Core.lua:116
 	local dest = DR.SetDest("Ratchet|cffff0000\nRed")

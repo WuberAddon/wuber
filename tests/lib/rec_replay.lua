@@ -273,7 +273,8 @@ RP.FILL = {
 	CHAT_MSG_CHANNEL = CHAT_FILL, CHAT_MSG_PARTY = CHAT_FILL, CHAT_MSG_PARTY_LEADER = CHAT_FILL, CHAT_MSG_RAID = CHAT_FILL,
 	CHAT_MSG_RAID_LEADER = CHAT_FILL, CHAT_MSG_CHANNEL_NOTICE = { [3] = "", [6] = "" },
 	GROUP_JOINED = { [2] = "Party-1-1" }, GROUP_LEFT = { [2] = "Party-1-1" },
-	PARTY_INVITE_REQUEST = { [7] = function(cx, a) return guidOf(cx, a[1]) end },
+	-- 8 is inviterGUID; 7 is allowMultipleRoles, but the older recordings of the fake game dropped a GUID there
+	PARTY_INVITE_REQUEST = { [7] = function(cx, a) return guidOf(cx, a[1]) end, [8] = function(cx, a) return guidOf(cx, a[1]) end },
 	UNIT_SPELLCAST_SENT = { [3] = CAST_GUID }, UNIT_SPELLCAST_START = { [2] = CAST_GUID }, UNIT_SPELLCAST_CHANNEL_START = { [2] = CAST_GUID },
 	UNIT_SPELLCAST_CHANNEL_STOP = { [2] = CAST_GUID }, UNIT_SPELLCAST_SUCCEEDED = { [2] = CAST_GUID },
 	UNIT_SPELLCAST_FAILED = { [2] = CAST_GUID }, UNIT_SPELLCAST_INTERRUPTED = { [2] = CAST_GUID },
@@ -496,13 +497,16 @@ end
 
 local function geomFrame(cx, name, o)
 	local env = cx.c.env
-	if rawget(env, name) or type(o) ~= "table" then return end
+	local old = env[name]
+	if (old and not cx.H.state[old].atLogin) or type(o) ~= "table" then return end
 	if o.prot or not num(o.w) then
 		cx:cannot("taxi frame geometry", name .. " was protected or had no size when recorded: the fake's own guess is used")
 		return
 	end
-	local f = cx.H.createFrame(cx.c, "Frame", name, env.UIParent)
+	-- (the TaxiFrame there since login takes the recorded place, and keeps its scripts)
+	local f = old or cx.H.createFrame(cx.c, "Frame", name, env.UIParent)
 	f:SetSize(o.w, o.h)
+	f:ClearAllPoints()
 	f:SetPoint("BOTTOMLEFT", env.UIParent, "BOTTOMLEFT", num(o.l) or 0, num(o.b) or 0)
 	if str(o.strata) then f:SetFrameStrata(o.strata) end
 	if num(o.lvl) then f:SetFrameLevel(o.lvl) end
@@ -516,7 +520,7 @@ local function taxiOpen(cx, row)
 	local nodes = {}
 	if d then
 		for i, n in ipairs(d.nodes) do
-			nodes[i] = { name = str(n[1]) or ("Node " .. i), type = str(n[2]) or "NONE", cost = num(n[3]) or 0, x = num(n[4]) or 0, y = num(n[5]) or 0 }
+			nodes[i] = { name = str(n[1]) or ("Node " .. i), type = str(n[2]) or "DISTANT", cost = num(n[3]) or 0, x = num(n[4]) or 0, y = num(n[5]) or 0 }
 		end
 		cx.lastNodes = nodes
 	else

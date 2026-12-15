@@ -327,13 +327,15 @@ end)
 
 test("ui.rider.place_page: [proof 4] placeBlock uses W.SamePlace and skips hidden drivers", function()
 	local w = T.newWorld()
-	local r = T.rider(w)
+	-- (Stormwind is an Alliance town: the rider is Alliance, since the one side rule refuses another faction's own town)
+	local r = T.rider(w, nil, { faction = "Alliance", spot = "Ironforge" })
 	local W = r.W
 	W.Booking.ON = true
 	-- Driver at "Stormwind" while place is alias "sw"; rider in a group not with driver
-	local d1 = makeDriver(w, ANA, "Stormwind", 10000)
+	local d1 = T.driver(w, ANA, { spot = "Stormwind", netOnly = true, faction = "Alliance" })
+	T.goOnline(d1, { price = 10000 })
 	T.settle(w)
-	local other = w:addClient("OtherGuy", { spot = "Orgrimmar" })
+	local other = w:addClient("OtherGuy", { spot = "Ironforge", faction = "Alliance" })
 	w:group({ W.myName, "OtherGuy" })
 
 	W.UI.Show("place", "sw")

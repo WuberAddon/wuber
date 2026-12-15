@@ -536,7 +536,8 @@ local function isPlaceServedByOpen(place, openDests)
 	return false
 end
 
-local function ridersLooking()
+-- list: the drivers as UI.Drivers() has just given them, when the caller has them to hand (else they are read here)
+local function ridersLooking(list)
 	if W.db and W.db.ridersWaiting == false then return nil end
 	if type(W.IsWarlock) ~= "function" then error("W.IsWarlock missing") end
 	if call(W.IsWarlock) ~= true or DR.on == false or dr("IsOpen") == true or dr("IsCaptain") == false then return nil end
@@ -547,7 +548,7 @@ local function ridersLooking()
 	if W.InInstance() == true then return nil end
 	local UI = W.UI
 	if not (type(UI) == "table" and type(UI.Drivers) == "function") then error("UI.Drivers missing") end
-	local src = call(UI.Drivers)
+	local src = list ~= nil and list or call(UI.Drivers)
 	local openDests, anyOpen = {}, false
 	for _, drv in pairs(type(src) == "table" and src or {}) do
 		if type(drv) == "table" and drv.state == "open" and not (drv.told or (type(drv.raw) == "table" and drv.raw.told)) then

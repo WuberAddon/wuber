@@ -115,7 +115,7 @@ test("r47 b6: C59r-6: control: ticking a Warlock without Wuber with room in the 
 	local w, dru, row = setup(0)
 	dru:clickOn(row.toggle) w:advance(1)
 	ok(dru.W.Drive.CrewEntry(key(WAR)), "control: he is in the crew")
-	ok(#dru:findText("Wick summons", false, true) > 0, "control: toast says he summons: " .. T.list(dru:visibleTexts()):sub(1, 300))
+	ok(#dru:findText("Wick Lock summons", false, true) > 0, "control: toast says he summons: " .. T.list(dru:visibleTexts()):sub(1, 300))
 	T.clean(w)
 end)
 
@@ -124,7 +124,7 @@ test("r47 b6: C59r-6: the crew is full (8): ticking a Warlock without Wuber toas
 	eq(#dru.W.Char().crew, 8, "control: the crew is full")
 	dru:clickOn(row.toggle) w:advance(1)
 	local added = dru.W.Drive.CrewEntry(key(WAR)) ~= nil
-	local toast = #dru:findText("Wick summons", false, true) > 0
+	local toast = #dru:findText("Wick Lock summons", false, true) > 0
 	ok(not (toast and not added), "the toast reads 'Wick summons (no Wuber...)' but he was not added (crew full): the switch flipped back off: " ..
 		T.list(dru:visibleTexts()):sub(1, 400))
 	T.clean(w)

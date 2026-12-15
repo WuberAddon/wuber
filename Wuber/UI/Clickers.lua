@@ -624,7 +624,7 @@ local function shareLine()
 	if type(rows) ~= "table" then return nil end
 	for _, r in ipairs(rows) do
 		if r.key == partner and (tonumber(r.share) or 0) > 0 then
-			return W.Lf("Wuber: suggested share for %s so far: %s", W.Short(name), W.Money(r.share))
+			return W.Lf("Wuber: suggested share for %s so far: %s", W.Full(name), W.Money(r.share))
 		end
 	end
 	return nil

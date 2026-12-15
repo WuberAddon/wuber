@@ -8,7 +8,8 @@ local PLACE = "Feathermoon Stronghold"
 
 local function setup(simple)
 	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
+	-- (an Alliance rider: the longest place name is an Alliance town)
+	local r = T.rider(w, T.TESTCHAR, { spot = "Stormwind", faction = "Alliance" })
 	T.settle(w)
 	if simple then r.W.Advanced = function() return false end end
 	r.W.UI.Toggle(true) w:advance(2.5)

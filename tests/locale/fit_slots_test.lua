@@ -558,6 +558,32 @@ local function selfSizing()
 	end
 	local out = {}
 	for k, u in pairs(uses) do if u.all > 0 and u.self == u.all then out[k] = true end end
+	-- (2.7.0) Stowaways keeps its lines in tables and draws them later with T.Para (wraps and grows): paragraphs, though
+	-- the line that names the key does not say so. A key also used outside these files keeps the rule above.
+	local para, other = {}, {}
+	for _, rel in ipairs(wuberFiles()) do
+		if not rel:find("^Locales/") then
+			local into = rel:find("^UI/Stow/") and para or other
+			local src = readAll(root .. "/Wuber/" .. rel) or ""
+			if into == other then -- outside Stowaways only a use that is not self-sizing counts (a settings row is)
+				local kept = {}
+				for line in src:gmatch("[^\n]+") do
+					local selfLine = false
+					for _, p in ipairs(SELF) do if line:find(p) then selfLine = true break end end
+					if not selfLine then kept[#kept + 1] = line end
+				end
+				src = table.concat(kept, "\n")
+			end
+			for q in src:gmatch('W%.L%[%s*("[^\n]-")%s*%]') do
+				local k = unquote(q)
+				if k then into[k] = true end
+			end
+			for one, many in src:gmatch('W%.Plural%([^,\n]+,%s*("[^"\n]*"),%s*("[^"\n]*")') do
+				into[unquote(one)], into[unquote(many)] = true, true
+			end
+		end
+	end
+	for k in pairs(para) do if not other[k] then out[k] = true end end
 	return out
 end
 

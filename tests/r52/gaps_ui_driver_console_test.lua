@@ -51,6 +51,56 @@ test("ui.driver.console: contract (registered, deps = header Uses, public names)
 	T.clean(w)
 end)
 
+-- 2.7.0 (from the garage's search): the cheap Lua guards are read first, the two game questions last
+test("ui.driver.console: D.Slot asks the game if the console is on screen only when its own state allows a slot", function()
+	local w, a, W, D = open()
+	local ui, st = D.ui, W.UI.state
+	local calls = 0
+	local function counted(obj, name)
+		local real = obj[name]
+		obj[name] = function(...) calls = calls + 1; return real(...) end
+	end
+	counted(ui.console, "IsVisible")
+	counted(st.win, "IsShown")
+	local function ask(what, want, asked)
+		calls = 0
+		eq(D.Slot(), want, what)
+		eq(calls, asked, what .. ": game questions")
+	end
+	ask("on screen", ui.console.slot, 2)
+	for _, flag in ipairs({ "settingsOpen", "moving", "closing", "splashing" }) do
+		local was = st[flag]
+		st[flag] = true
+		ask(flag, nil, 0)
+		st[flag] = was
+		ask(flag .. " over", ui.console.slot, 2)
+	end
+	local tab = st.tab
+	st.tab = "Ride"
+	ask("another tab", nil, 0)
+	st.tab = tab
+	D.sub = "crew"
+	ask("a page over the console", nil, 0)
+	D.sub = nil
+	D.pageMoving = true
+	ask("a page on its way", nil, 0)
+	D.pageMoving = nil
+	local sheetOpen = D.SheetOpen
+	D.SheetOpen = function() return true end
+	ask("a sheet over the slot", nil, 0)
+	D.SheetOpen = sheetOpen
+	ask("back", ui.console.slot, 2)
+	st.win:Hide()
+	ask("window hidden", nil, 1)
+	st.win:Show()
+	ask("window shown again", ui.console.slot, 2)
+	ui.console:Hide()
+	ask("console hidden", nil, 1)
+	ui.console:Show()
+	ask("console shown again", ui.console.slot, 2)
+	T.clean(w)
+end)
+
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.driver.console: ShowScreen pushes a page over the console, 'console' pops it, and the big button's slot waits", function()
 	local w, a, W, D = open()
@@ -292,7 +342,7 @@ test("ui.driver.console: a crew chip says You for me, the short name for others,
 	eq(b.turn, true, "it is my turn to cast")
 	ok(b.star:IsShown(), "the star shows on whose turn it is")
 	D.PaintSideChip(b, vex, W.myKey)
-	eq(plain(b.name:GetText()), "Vex", "others by first name (W.Short)")
+	eq(plain(b.name:GetText()), "Vex Shade", "others by their whole name")
 	eq(plain(b.count:GetText()), "no Wuber", "a Warlock without Wuber: nobody sees their shards")
 	eq(b.turn, false, "not their turn")
 	ok(not b.star:IsShown(), "no star")

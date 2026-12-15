@@ -7,7 +7,7 @@
 -- Internals: RK, OPS, IOU_OPS, known, sent, heardN, tracked, use, unwanted, waiting, bump, heardGive, store, unixTime, validId,
 --   expire, count, remember, heardOk; hook slot heard (kind V, called by Net.Base's W.NetKind handler)
 -- Uses: Net.Base, Net.Transport, Net.Rides
--- Later: Drive.Team (DR.Send for the IOU fact)
+-- Later: Drive.Team (DR.Send for the IOU fact), Drive.Queue (unheard, the nosummon word)
 -- Events: listens RIDE (remembers the last paid, failed ride: W.db.rcFailed); fires RAINCHECK
 -- Standalone: no
 -- Test: tests/net/raincheck_test.lua
@@ -23,6 +23,7 @@
 --   V~1~give~<rideId>~<id 8>~<expires unix>~<cover copper>~<service <=32>   driver -> rider (<= 80 B)
 --   V~1~ok~<id>   V~1~no~<id>                                        rider -> driver
 --   V~1~void~<id>~<reason <=12>                                     driver -> rider
+--   V~1~nosummon~<rideId>   (2.7.0) "no summon here", once per summon note (Drive.Queue)  rider -> driver
 -- The driver's side hears ask / ok / no as W.Fire("RAINCHECK", "ask", rideId, senderKey, addr),
 -- ("accept" | "decline", id, senderKey, addr): the sender is always the event's sender.
 -- R field 7 (Net.Rides) names the raincheck when the rider books its crew; A's last field "1"
@@ -62,7 +63,7 @@ local RK = {
 	HEARD_TRIES = 4,    -- waits of HEARD at most (one more each while the outbox still holds messages)
 }
 Mod.RK = RK -- read by tests/polestar/p19_polite_limits_test.lua
-local OPS = { ask = true, give = true, ok = true, no = true, void = true }
+local OPS = { ask = true, give = true, ok = true, no = true, void = true, nosummon = true }
 local IOU_OPS = { i = true, a = true, u = true, v = true }
 
 local Raincheck = {}
@@ -407,11 +408,18 @@ local function heardGive(addr, name, key, f)
 	W.Fire("RAINCHECK", "offer", id)
 end
 
--- V: ask / give / ok / no / void
+-- V: ask / give / ok / no / void / nosummon
 function Mod.heard(addr, name, key, f, chan)
 	if chan ~= "WHISPER" then return end
 	local op = f[1]
 	if not (op and OPS[op]) then return end
+	if op == "nosummon" then -- (2.7.0) not a raincheck word: Drive.Queue's, with its own count
+		local id, m = rideId(f[2]), W.Mod("Drive.Queue")
+		if id and m and type(m.unheard) == "function" and bump(heardN, "nosummon|" .. key .. "|" .. id, RK.PER_RIDE) then
+			m.unheard(addr, name, key, { id })
+		end
+		return
+	end
 	local about = (op == "ask" or op == "give") and rideId(f[2]) or validId(f[2])
 	if not about or not bump(heardN, key .. "|" .. about, RK.PER_RIDE) then return end
 	if op == "give" then

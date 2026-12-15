@@ -3,7 +3,7 @@
 --   and text helpers, sounds, combat/group facts, the blocked-action guard, and start-up (ADDON_LOADED ->
 --   InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
 -- API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen,
---   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.UnitName, W.Me, W.Int, W.Split,
+--   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.UnitName, W.Me, W.Int, W.Split,
 --   W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.InCombat, W.InGroup, W.AfterCombat,
 --   W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 -- Internals: (none)
@@ -227,6 +227,8 @@ end
 function W.SplitName(name)
 	name = W.Str(name)
 	if not name then return nil end
+	-- no "-" in it: none of the three rules below can apply, the name stays as it is
+	if not name:find("-", 1, true) then return name end
 	local person = name:match("^(%S+ %S+)%-.+$")
 	if person then return person end
 	local base, tail = name:match("^(.-)%-([^%-]+)$")
@@ -242,12 +244,27 @@ end
 -- "Ana Smith-OurRealm" are all "ana smith". On WoW Forever the realm is the server node
 -- ("CAMWOW EU4 Realm 5"), which differs between characters who can still whisper each other
 -- by name, so any realm is dropped. A hyphen inside a name part stays ("jean-luc picard").
+-- (A name without a "-" has one key for good: nothing in it depends on the realm, so the answer is kept per spelling. A name
+-- with a "-" may end in our own realm, which the game can still be telling us late, so it is worked out every time.)
+local keyOf, keyCount = {}, 0
 function W.Key(name)
-	name = W.SplitName(name)
+	local plain = W.Str(name)
+	if not plain then return nil end
+	local cacheable = not plain:find("-", 1, true)
+	if cacheable then
+		local hit = keyOf[plain]
+		if hit ~= nil then return hit or nil end
+	end
+	name = W.SplitName(plain)
 	if not name then return nil end
 	local k = name:lower():gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
 	k = k:gsub("%-+", "-"):gsub(" %-", " "):gsub("%- ", " "):gsub("^%-", ""):gsub("%-$", "")
-	if k == "" then return nil end
+	if k == "" then k = nil end
+	if cacheable then
+		if keyCount >= 4000 then keyOf, keyCount = {}, 0 end
+		keyOf[plain] = k or false
+		keyCount = keyCount + 1
+	end
 	return k
 end
 
@@ -255,6 +272,12 @@ end
 -- box reads both "First-Surname" and "First Surname"; only the first survives text after it.
 function W.Tell(name)
 	return (tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", "-"))
+end
+
+-- The whole name without its realm ("Ana Smith"): for crew characters and my own, which often share a first name.
+function W.Full(name)
+	if type(name) ~= "string" then return "?" end
+	return W.SplitName(name) or name
 end
 
 -- "Ana Smith" -> "Ana"
@@ -401,7 +424,8 @@ end
 -- invite: new customer joined the raid while driving.
 W.SOUND = {
 	open = 850, close = 851, ping = 3175, found = 8960, alert = 8959, click = 856,
-	coin = 120, tip = 888, lead = 278769, trade = 39516, invite = 881,
+	coin = 120, tip = 888, lead = 278769, trade = 39516,
+	invite = (rawget(_G, "SOUNDKIT") or {}).IG_PLAYER_INVITE or 880,
 	fare1 = 856, fare2 = 841, fare3 = 850, fare4 = 851, fare5 = 3175, fare6 = 5274, fare7 = 8960, fare8 = 8959,
 }
 
@@ -476,9 +500,9 @@ W.blocked = {}
 -- cap names: "accept" (AcceptGroup), "trade" (AcceptTrade / SetTradeMoney), "leave" (LeaveParty);
 -- 2.0's driver engine adds "invite" (InviteUnit), "chat" (SendChatMessage), "comm" (the
 -- crew's addon messages), "bell" (the alert character's whispers) and "trade-open"
--- (InitiateTrade).
+-- (InitiateTrade); "trade-close" (CloseTrade, 2.7.0: a gifted ride's trade).
 local CAP_OF = { { "AcceptGroup", "accept" }, { "DeclineGroup", "decline" }, { "AcceptTrade", "trade" }, { "SetTradeMoney", "trade" },
-	{ "LeaveParty", "leave" }, { "InitiateTrade", "trade-open" }, { "InviteUnit", "invite" },
+	{ "LeaveParty", "leave" }, { "InitiateTrade", "trade-open" }, { "CloseTrade", "trade-close" }, { "InviteUnit", "invite" },
 	{ "SendChatMessage", "chat" } }
 local QUIET = { accept = true, decline = true, leave = true }
 local guard, lastTry = nil, nil
