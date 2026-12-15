@@ -2270,27 +2270,6 @@ do
 			return showNobody(w, { id = "shot-nobody-open", place = "Booty Bay", asked = false })
 		end })
 
-	-- (2.7.0) a crew ride: the ride card and the end screen say so, with no fare and no rating
-	local function showCrew(w, state, page)
-		if shotStub(w, "Booking", { ON = false }) == false then return "no shot stub (L.PhotoKit)" end
-		shotStub(w, "ride", {
-			id = "shot-crew-" .. state, driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
-			dest = "Booty Bay", price = 0, state = state, crewRide = true, at = 1,
-		})
-		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
-		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
-		if w.UI and type(w.UI.Show) == "function" then w.UI.Show(page) end
-		if w.UI then refreshUI(w) end
-		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens[page]
-		if not (s and s.frame and s.frame:IsShown()) then return page .. " screen not shown" end
-		return true
-	end
-	for _, v in ipairs({ { "crew_ride", "ingroup", "found" }, { "crew_ride_done", "done", "done" } }) do
-		screen({ id = v[1], side = "rider", title = "Crew ride: the " .. v[3] .. " screen says so (2.7.0)",
-			need = gate("crew ride screens (W.ride on the " .. v[3] .. " screen)", function(W) return type(W.UI) == "table" end),
-			run = function(w) return showCrew(w, v[2], v[3]) end })
-	end
-
 	-- (2.7.0) why a driver said no: helping them already (the title says so), on their crew, or held a while
 	local function showWhy(w, reason)
 		if shotStub(w, "Booking", { ON = false }) == false then return "no shot stub (L.PhotoKit)" end
@@ -2311,6 +2290,27 @@ do
 			title = "Sorry screen: the driver's reason is '" .. reason .. "' (2.7.0)",
 			need = gate("decline reason screen (W.ride on the sorry screen)", function(W) return type(W.UI) == "table" end),
 			run = function(w) return showWhy(w, reason) end })
+	end
+
+	-- (2.7.0) a crew ride: the ride card and the end screen say so, with no fare and no rating
+	local function showCrew(w, state, page)
+		if shotStub(w, "Booking", { ON = false }) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(w, "ride", {
+			id = "shot-crew-" .. state, driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
+			dest = "Booty Bay", price = 0, state = state, crewRide = true, at = 1,
+		})
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show(page) end
+		if w.UI then refreshUI(w) end
+		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens[page]
+		if not (s and s.frame and s.frame:IsShown()) then return page .. " screen not shown" end
+		return true
+	end
+	for _, v in ipairs({ { "crew_ride", "ingroup", "found" }, { "crew_ride_done", "done", "done" } }) do
+		screen({ id = v[1], side = "rider", title = "Crew ride: the " .. v[3] .. " screen says so (2.7.0)",
+			need = gate("crew ride screens (W.ride on the " .. v[3] .. " screen)", function(W) return type(W.UI) == "table" end),
+			run = function(w) return showCrew(w, v[2], v[3]) end })
 	end
 end
 
