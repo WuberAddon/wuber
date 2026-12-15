@@ -276,8 +276,8 @@ test("stow card: the row's driver is a real open one; a paused one is not shown"
 	local c = T.rider(w, T.TESTCHAR, { spot = "Ratchet" })
 	T.settle(w)
 	local S = c.W.Stow
-	local spot = outNow(S, "town")
-	local d = T.driver(w, T.ANA, { spot = atPlace(c, spot.place) })
+	local spot = outNow(S, "city") -- (a town is out only in some blocks now; the first stop, a capital, all day)
+	local d = T.driver(w, T.ANA, { spot = spot.place })
 	T.goOnline(d, { price = 50000 })
 	w:advance(10)
 	ok(S.OpenShelf(), "the page")
