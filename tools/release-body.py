@@ -7,7 +7,7 @@
 
 The notes file starts with instructions for the CurseForge changelog box ("Paste everything below the line ..."), then a line "---",
 then the text players read. Only the part after the first "---" line goes on the GitHub release (and so to the Discord post); a file
-with no such line is printed whole. Exit 0: printed; exit 1: the file is missing or the player part is empty; exit 2: bad usage.
+with no such line is printed whole. The output always ends with the link to Wuber's CurseForge page. Exit 0: printed; exit 1: the file is missing or the player part is empty; exit 2: bad usage.
 """
 import os
 import re
@@ -15,6 +15,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULE = re.compile(r"^\s{0,3}---+\s*$")
+DOWNLOAD_URL = "https://www.curseforge.com/wow/addons/wuber"
+DOWNLOAD_LINE = "[Get Wuber on CurseForge](%s)" % DOWNLOAD_URL
 
 
 def player_part(text):
@@ -24,6 +26,14 @@ def player_part(text):
         if RULE.match(line):
             return "\n".join(lines[i + 1:]).strip() + "\n"
     return text.replace("\r\n", "\n").strip() + "\n"
+
+
+def with_download_link(body):
+    """The body with the CurseForge link as its last line (not added twice when the last line already has it)."""
+    body = body.replace("\r\n", "\n").rstrip("\n") + "\n"
+    if DOWNLOAD_URL in body.rstrip("\n").split("\n")[-1]:
+        return body
+    return body + "\n" + DOWNLOAD_LINE + "\n"
 
 
 def main(argv):
@@ -62,6 +72,7 @@ def main(argv):
     if not body.strip():
         print("release-body: %s has nothing after its first --- line" % path, file=sys.stderr)
         return 1
+    body = with_download_link(body)
     if out:
         with open(out, "w", encoding="utf-8", newline="\n") as f:
             f.write(body)
