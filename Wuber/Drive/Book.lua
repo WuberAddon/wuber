@@ -301,6 +301,7 @@ local function pump()
 	turnN = turnN + 1
 	turn[item.key] = turnN
 	sentAt[item.key] = now()
+	if type(W.ExpectNotFound) == "function" then W.ExpectNotFound(item.key, 5) end -- the game's line about this whisper is ours (one)
 	call("Whisper", item.to, item.kind, unpack(item.args))
 end
 
@@ -496,7 +497,8 @@ end)
 
 -- "No player named X is currently playing." just after the sync whispered X (a marked window outside my
 -- group that logged off): X's waiting messages go, and X is not whispered again until it is heard.
--- Returns X's key when the line is about such a window (the chat filter then hides it).
+-- Returns X's key when the line is about such a window. (What the chat shows is Net.Base's W.OwnNotFound: one line for each
+-- whisper, the claim made where the sync whispers.)
 local function notFound(text)
 	local name = type(W.NotFoundName) == "function" and W.NotFoundName(text) or nil
 	local k = name and W.Key(name)
@@ -517,9 +519,9 @@ W.OnLogin(function()
 		or (type(ChatFrameUtil) == "table" and type(ChatFrameUtil.AddMessageEventFilter) == "function"
 			and function(event, fn) return ChatFrameUtil.AddMessageEventFilter(event, fn) end) or nil
 	if add then
-		pcall(add, "CHAT_MSG_SYSTEM", function(_, _, msg)
-			local ok, k = pcall(notFound, msg)
-			return ok and k ~= nil
+		pcall(add, "CHAT_MSG_SYSTEM", function(frame, _, msg)
+			local ok, hide = pcall(W.OwnNotFound, frame, msg)
+			return ok and hide == true
 		end)
 	end
 end)

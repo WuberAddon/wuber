@@ -1,7 +1,8 @@
--- Stowaways is fair to both factions. The pool is rows: a shared place, or a Horde place and its Alliance twin, so the
+-- Stowaways is fair to both factions. The pool is rows: a shared place, or a Horde capital and its Alliance twin, so the
 -- date picks rows and both sides get the same creatures, rarity, hours and kind of place. Checked: the counts the pool must
 -- hold per side, every place against the place table (or the flight masters), a year walked day by day, the first stops'
--- shares over ten years, and that the two number streams are not one another shifted.
+-- shares over ten years, and that the two number streams are not one another shifted. (Cut again on 15 Dec: capitals and
+-- served places only; tests/stow/city_spots_test.lua holds the half-in-capitals rule and the served list.)
 -- Positions: Stow.PINS, else a flight master of that name (the game's own table), else the approximate ones below.
 -- lua tests/run.lua "stow fairness"
 local T = ...
@@ -56,8 +57,8 @@ test("stow fairness: the pool is equal for both sides in every count", function(
 		local r = rows[p.row]
 		r[#r + 1] = p
 	end
-	eq(#S.POOL, 83, "83 spots")
-	eq(#order, 63, "63 rows")
+	eq(#S.POOL, 32, "32 spots")
+	eq(#order, 29, "29 rows")
 	local shared, twins = 0, 0
 	for _, id in ipairs(order) do
 		local r = rows[id]
@@ -69,22 +70,20 @@ test("stow fairness: the pool is equal for both sides in every count", function(
 			eq(r[1].side .. r[2].side, "HA", "a Horde place and an Alliance one: " .. id)
 			eq(r[1].kind, r[2].kind, "kind: " .. id)
 			eq(table.concat(r[1].creatures, " "), table.concat(r[2].creatures, " "), "creatures: " .. id)
-			eq(r[1].first == true, r[2].first == true, "first stop: " .. id)
 			eq(r[1].guards, r[2].guards, "guards: " .. id)
 		end
 	end
-	eq(shared, 43) eq(twins, 20)
+	eq(shared, 26) eq(twins, 3)
 
 	-- per side: every count, written out
 	for _, side in ipairs({ "H", "A" }) do
-		local n = { total = 0, own = 0, first = 0, zone = 0, town = 0, dungeon = 0, low = 0, mid = 0, high = 0,
+		local n = { total = 0, own = 0, city = 0, zone = 0, town = 0, dungeon = 0, low = 0, mid = 0, high = 0,
 			common = 0, uncommon = 0, rare = 0, unguarded = 0 }
 		local by, seen = {}, {}
 		for _, p in ipairs(S.POOL) do
 			if p.side == side or p.side == "B" then
 				n.total, n[p.kind], n[p.band] = n.total + 1, n[p.kind] + 1, n[p.band] + 1
 				if p.side == side then n.own = n.own + 1 end
-				if p.first then n.first = n.first + 1 end
 				if not p.guards then n.unguarded = n.unguarded + 1 end
 				ok(not seen[p.name], "once: " .. p.name)
 				seen[p.name] = true
@@ -96,15 +95,15 @@ test("stow fairness: the pool is equal for both sides in every count", function(
 				for k in pairs(r) do n[k] = n[k] + 1 end
 			end
 		end
-		eq(n.total, 63, side .. " spots") eq(n.own, 20, side .. " its own")
-		eq(n.zone, 23, side .. " zones") eq(n.town, 28, side .. " towns") eq(n.dungeon, 12, side .. " doors")
-		eq(n.common, 28, side .. " common spots") eq(n.uncommon, 40, side .. " uncommon spots")
-		eq(n.rare, 6, side .. " rare spots") eq(n.first, 5, side .. " first stops") eq(n.unguarded, 3, side .. " without guards")
-		eq(n.low + n.mid + n.high, 63, side .. " bands")
-		eq(("%d %d %d"):format(n.low, n.mid, n.high), side == "H" and "13 27 23" or "14 24 25", side .. " bands, as written")
+		eq(n.total, 29, side .. " spots") eq(n.own, 3, side .. " its own") eq(n.city, 3, side .. " capitals")
+		eq(n.zone, 10, side .. " zones") eq(n.town, 7, side .. " towns") eq(n.dungeon, 9, side .. " doors")
+		eq(n.common, 13, side .. " common spots") eq(n.uncommon, 19, side .. " uncommon spots")
+		eq(n.rare, 6, side .. " rare spots") eq(n.unguarded, 0, side .. " without guards")
+		eq(n.low + n.mid + n.high, 29, side .. " bands")
+		eq(("%d %d %d"):format(n.low, n.mid, n.high), "4 13 12", side .. " bands, as written")
 		local per = {}
 		for i = 1, 8 do per[i] = by["s" .. i] or 0 end
-		eq(table.concat(per, " "), "11 12 33 13 28 12 12 6", side .. " spots per creature")
+		eq(table.concat(per, " "), "9 9 18 9 12 9 10 6", side .. " spots per creature")
 	end
 	local rare = {}
 	for _, p in ipairs(S.POOL) do
@@ -123,7 +122,7 @@ test("stow fairness: the pool is equal for both sides in every count", function(
 	eq(rarity.common, 5) eq(rarity.uncommon, 2) eq(rarity.rare, 1)
 	local zones = 0
 	for _ in pairs(S.ZONE_COLOR) do zones = zones + 1 end
-	eq(zones, 27, "27 zone colours")
+	eq(zones, 32, "32 zone colours: the 27 zones and the five a capital stands in")
 	T.clean(w)
 end)
 
@@ -141,7 +140,6 @@ test("stow fairness: every place is in the place table, or is a flight master's 
 			ok(S.PINS[p.name], "it has a position: " .. p.name)
 		end
 		ok(at(p.name), "a position: " .. p.name)
-		ok(not place or place.kind ~= "city", "no capital: " .. p.name)
 		if p.kind == "town" then
 			local node = p.name == "Feathermoon Stronghold" and "Feathermoon" or p.name == "Nighthaven" and "Moonglade" or p.name
 			local sides = ""
@@ -191,13 +189,13 @@ test("stow fairness: a year, day by day, is full and the same for both sides", f
 				if not p or p.name ~= s.place then bad(day .. " " .. side .. ": " .. s.place .. " is not their spot of " .. s.row) end
 				if s.surprise then
 					if not byId[s.after] or byId[s.after].row ~= s.row then bad(day .. " " .. side .. ": the surprise is not at its first") end
-				elseif used[s.row] and used[s.row] ~= s.id then
+				elseif used[s.row] and used[s.row] ~= s.id and not (p and p.kind == "city") then -- (a capital may come again)
 					bad(day .. " " .. side .. ": " .. s.row .. " twice")
 				end
 				if not s.surprise then used[s.row] = s.id end
 				byId[s.id] = s
-				if s.id == "c1" and not (p and p.first) then bad(day .. ": no first stop, " .. s.place) end
-				if s.id:match("^u%d%-1$") and not (p and p.kind == "town" and p.guards) then bad(day .. ": no guards, " .. s.place) end
+				if s.id == "c1" and not (p and p.kind == "city") then bad(day .. ": no first stop in a capital, " .. s.place) end
+				if s.id:match("^u%d%-1$") and not (p and p.kind == "city") then bad(day .. ": no capital, " .. s.place) end
 				if p then
 					local fits = false
 					for _, c in ipairs(p.creatures) do fits = fits or c == s.creature end
@@ -221,32 +219,21 @@ test("stow fairness: a year, day by day, is full and the same for both sides", f
 	T.clean(w)
 end)
 
-test("stow fairness: ten years: each first stop comes up within a quarter of its share; the streams are independent", function()
+test("stow fairness: ten years: each capital is the first stop on about a third of the days; the streams are independent", function()
 	local w = T.newWorld()
 	local S = T.rider(w).W.Stow
-	-- the share a row should have: each of the five commons is the first stop one day in five, evenly over its rows
-	local rows, lists = {}, {}
-	for _, p in ipairs(S.POOL) do
-		if p.first and p.side == "H" then
-			rows[#rows + 1] = p
-			for _, c in ipairs(p.creatures) do
-				if S.BY_ID[c].rarity == "common" then lists[c] = (lists[c] or 0) + 1 end
+	local days = 3650
+	for _, side in ipairs({ "H", "A" }) do
+		local seen = {}
+		for day = FIRST, FIRST + days - 1 do
+			for _, s in ipairs(S.Spots(day, side).slots) do
+				if s.id == "c1" then seen[s.place] = (seen[s.place] or 0) + 1 end
 			end
 		end
-	end
-	local days, seen = 3650, {}
-	for day = FIRST, FIRST + days - 1 do
-		for _, s in ipairs(S.Spots(day, "H").slots) do
-			if s.id == "c1" then seen[s.row] = (seen[s.row] or 0) + 1 end
+		for _, name in ipairs(CAPITALS[side]) do
+			local n = seen[name] or 0
+			ok(math.abs(n - days / 3) <= days / 3 / 4, ("%s %s: %d days of %.0f"):format(side, name, n, days / 3))
 		end
-	end
-	for _, p in ipairs(rows) do
-		local share = 0
-		for _, c in ipairs(p.creatures) do
-			if lists[c] then share = share + 1 / 5 / lists[c] end
-		end
-		local n = seen[p.row] or 0
-		ok(math.abs(n - share * days) <= share * days / 4, ("%s: %d days of %.0f"):format(p.name, n, share * days))
 	end
 	-- the first numbers of the two streams differ by another amount nearly every day
 	local gaps, distinct = {}, 0

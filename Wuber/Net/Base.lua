@@ -5,7 +5,7 @@
 -- API: W.drivers, W.incoming, W.ride, W.net, W.STAGES, W.DECLINE_REASONS, W.BADGES,
 --   W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName,
 --   W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork,
---   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.fallback, W.SystemFilter,
+--   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.ExpectNotFound, W.OwnNotFound, W.fallback, W.SystemFilter,
 --   W.CheckChannel, W.NetKind, W.VerAtLeast, W.SeenHere, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty),
 --   NETK.{DRIVER_TTL,OFFER_WAIT,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,SEEN_STALE,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
@@ -530,6 +530,60 @@ function W.NotFoundName(text)
 	end
 	local ok, who = pcall(string.match, text, notFoundPattern)
 	return ok and who or nil
+end
+
+-- Whose is the game's "No player named X" line? Each whisper of ours the game may bounce (Drive.Book's window sync, Drive.Team's
+-- crew offers) is one claim on one line about X for `window` seconds (W.ExpectNotFound). The chat filter of each of them asks
+-- W.OwnNotFound, which hides ONE line for each claim and spends it: two whispers = two lines hidden whoever sent them, and a
+-- line after that (the player's own /w) stays. Every chat window asks about the same line: the same answer for all of them.
+local NF_CAP = 8
+local claims, claimKeys = {}, 0 -- key -> { { at, window } } oldest first
+local nfLine = { seen = {} }    -- the line being asked about: its name, the time, the windows that have asked, the answer
+
+local function freshClaims(list, t)
+	local keep = {}
+	for _, c in ipairs(list) do
+		if t - c.at <= c.window then keep[#keep + 1] = c end
+	end
+	return keep
+end
+
+function W.ExpectNotFound(key, window)
+	if type(key) ~= "string" or key == "" then return end
+	local t = now()
+	local list = claims[key]
+	if not list then
+		claimKeys = claimKeys + 1
+		if claimKeys > 64 then -- names that were whispered once and never asked about again
+			for k, l in pairs(claims) do
+				if #freshClaims(l, t) == 0 then claims[k] = nil end
+			end
+			claimKeys = 0
+			for _ in pairs(claims) do claimKeys = claimKeys + 1 end
+		end
+	end
+	list = freshClaims(list or {}, t)
+	if #list >= NF_CAP then table.remove(list, 1) end
+	list[#list + 1] = { at = t, window = num(window) or 5 }
+	claims[key] = list
+end
+
+function W.OwnNotFound(frame, text)
+	local k = W.Key(W.NotFoundName(text))
+	if not k then return false end
+	local t = now()
+	frame = frame or 0
+	if nfLine.key ~= k or nfLine.at ~= t or nfLine.seen[frame] then
+		nfLine.key, nfLine.at, nfLine.seen, nfLine.hide = k, t, {}, false
+		local list = claims[k] and freshClaims(claims[k], t)
+		if list and #list > 0 then
+			table.remove(list, 1)
+			nfLine.hide = true
+		end
+		claims[k] = list and #list > 0 and list or nil
+	end
+	nfLine.seen[frame] = true
+	return nfLine.hide
 end
 
 ---------------------------------------------------------------------------

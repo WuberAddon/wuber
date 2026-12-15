@@ -1290,13 +1290,24 @@ end
 -- The last `limit` (default 5) of those rides, newest first (#837: the tooltip on the queue row's ride count).
 -- Grouped as DR.RideCount counts them. -> { total, rides = { { at, dest, paid, price, tip }, ... }, avgTip }.
 -- price and tip are nil when no line of the ride says the fare (a crew mate's line, an old line); avgTip is
--- over the listed rides that have a tip, or nil when none says the fare. Reads the whole log: call on hover only.
+-- over the listed rides that have a tip, or nil when none says the fare. Reads the whole log once, then keeps the answer.
+-- The answer is kept until the log changes (the tooltip asks on every hover; 50,000 lines took 0.037 s to read):
+-- DRIVE_LOG throws it away, and a log whose lists are other tables or another length is read again.
+local recentKept, recentRides, recentTeam, recentRideN, recentTeamN = {}, nil, nil, 0, 0
+W.Listen("DRIVE_LOG", function() recentKept = {} end)
+
 function DR.RecentRides(name, limit)
 	local out = { total = 0, rides = {} }
 	local k = type(name) == "string" and W.Key(name)
 	local l = log()
 	if not k or not l then return out end
 	local before = rideCutoff(k)
+	if recentRides ~= l.rides or recentTeam ~= l.team or recentRideN ~= #l.rides or recentTeamN ~= #l.team then
+		recentKept = {}
+		recentRides, recentTeam, recentRideN, recentTeamN = l.rides, l.team, #l.rides, #l.team
+	end
+	local keep = k .. "|" .. tostring(limit or 5) .. "|" .. tostring(before)
+	if recentKept[keep] then return recentKept[keep] end
 	local lines = {}
 	for _, list in ipairs({ l.rides, l.team }) do
 		local mine = list == l.rides -- "name,dest,how,price"; a team line has no how or price
@@ -1342,6 +1353,7 @@ function DR.RecentRides(name, limit)
 		out.rides[#out.rides + 1] = { at = r.at, dest = r.dest, paid = r.paid, price = r.price, tip = tip }
 	end
 	if known > 0 then out.avgTip = math.floor(sum / known + 0.5) end
+	recentKept[keep] = out
 	return out
 end
 
