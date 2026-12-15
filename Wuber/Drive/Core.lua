@@ -1453,6 +1453,7 @@ DR.on = false
 
 W.OnLogin(function()
 	DR.InitDB()
+	if DR.OopsMigrate then DR.OopsMigrate() end -- (#862) Drive.Book: a 2.6.5 Oops gets its hold
 	rrLock = rrDriving()
 	DR.char()
 	-- (the old addon's data, or the seed kept from it: read here, at login, never at load)

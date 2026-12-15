@@ -475,7 +475,7 @@ function DR.Request(name, source, msg)
 	-- (2.7.0) crew and the alert character ask through Wuber (or a crew window), or are added by hand
 	local crew = DR.CrewRideKey(k)
 	if DR.NeverRider(k) and not (crew and (source == "wuber" or source == "manual" or source == "relay")) then return nil end
-	DR.ignored[k] = nil
+	DR.ignored[k] = nil; if (source == "manual" or source == "wuber" or (source == "whisper" and DR.WuberLine(msg))) and DR.LiftOopsHold then DR.LiftOopsHold(name) end
 	local c = DR.customers[k]
 	if c and c.crewRide and c.state == "arrived" and not c.walked then DR.Remove(c, "rebook") c = nil end -- landed: over
 	if c then
@@ -723,10 +723,10 @@ local function publicLine(text, sender, inMarket)
 	if DR.HasGameLink and DR.HasGameLink(text) then return end -- (LRN-06) a linked item or spell is no request
 	local verdict, why, want = "ignore", nil, nil
 	if DR.Careful then verdict, why, want = DR.Careful(text, "public", sender) end
-	-- the demand log still hears a buyer for a place we don't serve (logged, never listed); a seller's
-	-- line or a bare place name ("Port Orgrimmar") is no demand
+	-- the demand log hears a buyer for a place we don't serve (never listed); a seller or bare place name is no demand
 	if want and DR.LogAsk and (verdict ~= "ignore" or why == "another place" or why == "no place named" or why == "unclear destination") then DR.LogAsk(want, sender, text, inMarket) end
 	local portalPlace = (opts.answerPortals ~= false and DR.PortalAsk) and DR.PortalAsk(text) or nil
+	verdict, why, portalPlace = DR.OopsPortal(text, sender, verdict, why, portalPlace) -- (#862)
 	if verdict == "ignore" and not portalPlace then return end
 	if DR.db.blocklist[key] then return end
 	if verdict == "lead" and DR.RecordUnsure then DR.RecordUnsure(text, why, sender) end
