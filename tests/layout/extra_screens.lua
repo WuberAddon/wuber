@@ -785,12 +785,18 @@ function X.install(L, W)
 							local place = (type(w.FLY) == "table" and type(w.FLY.NodePlace) == "function" and w.FLY.NodePlace(raw))
 								or raw:match("^([^,]+)") or raw
 							place = place:match("^%s*(.-)%s*$")
-							if place ~= "" and (not bestPlace or #place > #bestPlace) then
+							-- (2.7.0, the one side rule) a place of this rider's own side or a neutral one: the harness rider is Horde, and a
+							-- Horde rider is never flown to an Alliance town (Feathermoon Stronghold, the longest name on the map)
+							local mine = type(w.PlaceUsable) ~= "function" or w.PlaceUsable(place) ~= false
+							if mine and place ~= "" and (not bestPlace or #place > #bestPlace) then
 								bestPlace = place
 							end
 						end
 					end
 					if not bestPlace then return "no flight point names on the map" end
+					-- (2.7.0) the "home_search_long" shot before this one leaves its search for Feathermoon Stronghold on Home, a search a
+					-- Horde rider can no longer make: start from a Home with no search, as the other shots that follow it do
+					if w.UI.state then w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil end
 					local origOnTaxi = w.OnTaxi
 					w.OnTaxi = function() return false end
 					IF.Hide()
