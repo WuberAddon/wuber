@@ -831,6 +831,7 @@ test("no stray globals: only Wuber, WuberDB, WuberAPI, SLASH_WUBER*, frames name
 			local allowed = k == "_G" or k == "Wuber" or k == "WuberDB" or k == "WuberAPI"
 				or k == "BINDING_HEADER_WUBER" or k == "BINDING_NAME_WUBER_TOGGLE" or k == "BINDING_NAME_CLICK WuberDriveButton:LeftButton" -- (2.4) the game's Key Bindings names: Wuber/Bindings.xml
 				or (type(k) == "string" and (k:match("^SLASH_WUBER%d+$") or (k:match("^Wuber") and (H.state[c.env[k]] ~= nil or H.fonts[c.env[k]]))))
+				or (type(c.env[k]) == "table" and H.state[c.env[k]] ~= nil and H.state[c.env[k]].atLogin == true) -- (the game's own frames made at login: TaxiFrame, TaxiRouteMap)
 			ok(allowed, c.player.name .. ": a stray global: " .. tostring(k) .. " (written at " .. tostring(c.globalWrites[k]) .. ")")
 		end
 		for k, at in pairs(c.globalWrites) do
@@ -2326,7 +2327,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"drive/danger_test", "drive/plan_test", "drive/last_ride_order_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/oops_hold_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test", "drive/underpaid_setting_test",
 	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test", "fx/after_dark_test", "fx/beam_up_test",
 	"theme/tokens_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "theme/fit_test", "theme/flow_test", "ui/lists_test", "drive/button_test",
-	"drive/button_seen_test", "ui/tiny_window_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/client_calls_270_test", "fakegame/fake_shapes_270_test", "ui/crewoffer_clear_test", "run1_h_removal",
+	"drive/button_seen_test", "ui/tiny_window_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/client_calls_270_test", "fakegame/fake_shapes_270_test", "fakegame/fake_taxi_270_test", "ui/crewoffer_clear_test", "run1_h_removal",
 	"scenes/scenes_test",
 	"upgrade/upgrade_saved_vars", -- F2: saved data of older versions upgrades cleanly
 	"upgrade/upgrade_truncated_totals", -- saved totals cut short (no drivers or places table) are counted again

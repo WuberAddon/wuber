@@ -497,13 +497,16 @@ end
 
 local function geomFrame(cx, name, o)
 	local env = cx.c.env
-	if rawget(env, name) or type(o) ~= "table" then return end
+	local old = env[name]
+	if (old and not cx.H.state[old].atLogin) or type(o) ~= "table" then return end
 	if o.prot or not num(o.w) then
 		cx:cannot("taxi frame geometry", name .. " was protected or had no size when recorded: the fake's own guess is used")
 		return
 	end
-	local f = cx.H.createFrame(cx.c, "Frame", name, env.UIParent)
+	-- (the TaxiFrame there since login takes the recorded place, and keeps its scripts)
+	local f = old or cx.H.createFrame(cx.c, "Frame", name, env.UIParent)
 	f:SetSize(o.w, o.h)
+	f:ClearAllPoints()
 	f:SetPoint("BOTTOMLEFT", env.UIParent, "BOTTOMLEFT", num(o.l) or 0, num(o.b) or 0)
 	if str(o.strata) then f:SetFrameStrata(o.strata) end
 	if num(o.lvl) then f:SetFrameLevel(o.lvl) end
