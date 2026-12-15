@@ -368,7 +368,7 @@ function FM.ChipState()
 		local left = S.Left()
 		if left > 0 then return { "count", W.Plural(left, "%d Stowaway out today", "%d Stowaways out today"), tostring(left) } end
 		local spots, _, now = S.Today()
-		if spots and #S.Visible(spots, now) > 0 then return { "done", W.L["All of today's Stowaways picked up."], "" } end
+		if spots and #S.Visible(spots, now) > 0 then return { "done", "", "" } end -- (its words are the chip's tip: buildChip)
 		return nil
 	end)
 	if ok and type(got) == "table" then return got[1], got[2], got[3] end
@@ -392,8 +392,9 @@ local function buildChip(parent)
 		local S = W.Stow
 		if type(S) == "table" and type(S.OpenShelf) == "function" then S.Safe("chip", S.OpenShelf) end
 	end)
-	-- the tip carries the whole sentence: the chip shows it only when it fits on one line (never for "done")
-	T.Tip(c, W.L["Stowaways"], function(f) return f.tipWords end)
+	-- the tip carries the whole sentence: the chip shows it only when it fits on one line. "done" never shows it: its
+	-- sentence is the tip's alone, so it is named here, where the tip is made (the text fit gate reads it as a tooltip's)
+	T.Tip(c, W.L["Stowaways"], function(f) return f.kind == "done" and W.L["All of today's Stowaways picked up."] or f.tipWords end)
 	return c
 end
 
@@ -417,6 +418,7 @@ local function paintChip(c, w, kind, text, short)
 	c.dot:SetVertexColor(T.RGB(kind == "done" and "glow" or "gold"))
 	c.fill:SetColor(kind == "here" and "gold" or "raised", kind == "here" and 0.16 or nil)
 	c.tipWords = text
+	c.kind = kind
 	-- the words on ONE line, or the short form (the count alone, or the dot alone): a chip never takes two lines, so it
 	-- never reaches the line under the heading, whatever the language, window or size ("done" is always the dot)
 	local words = text
