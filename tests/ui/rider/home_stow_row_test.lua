@@ -13,10 +13,12 @@ local function home(n, here, tall)
 	local W = r.W
 	if tall then W.db.winHeight = "tall" if W.UI.ApplyHeight then W.UI.ApplyHeight() end end
 	local S = W.Stow
+	-- stub: today's timetable is one spot, in the rider's capital (here) or in Feralas (not here), so the row does not depend on the clock
 	S.Spots = function(day, side)
 		return { day = day, side = side, slots = { { id = "c1", creature = "s2", rarity = "common", place = here and "Orgrimmar" or "Feralas",
 			kind = here and "city" or "zone", from = day * 86400, to = (day + 1) * 86400 } } }
 	end
+	-- stub: the rider stands at that spot (the real answer reads where the player is; the fake player has no zone to compare)
 	if here then S.Here = function() return { here = true, bars = 5 } end end
 	W.drivers = W.drivers or {}
 	for i = 1, n do

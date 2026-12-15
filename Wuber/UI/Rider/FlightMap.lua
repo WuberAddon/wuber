@@ -12,7 +12,7 @@
 --   while Stowaways is built: the shelf, the row's count and reason, today's spots)
 -- Events: listens Listen STOW, Listen SETTINGS, On TAXIMAP_CLOSED, On PLAYER_REGEN_DISABLED, OnLogin
 -- Standalone: no
--- Test: tests/ui/rider/flightmap_test.lua, tests/ui/rider/home_stow_row_test.lua
+-- Test: tests/ui/rider/flightmap_test.lua
 -- From: new in Wuber 2.7.0
 --
 -- Saved: W.db.flightMapCard (the Settings switch, default on); W.db.explore = { fresh, since, opened } for the
