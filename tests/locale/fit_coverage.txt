@@ -324,6 +324,7 @@ drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
 drawn	Exit the game completely and start it again once: this update adds new files.
 drawn	Explore
+drawn	Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time.
 drawn	Explorer
 drawn	FLIGHT PATHS NOTED
 drawn	Far Post
@@ -681,6 +682,7 @@ drawn	Start delivering
 drawn	Stay
 drawn	Stay a minute for the next portal?
 drawn	Stay put
+drawn	Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list.
 drawn	Stronger
 drawn	Suggest places you might want to go on Ride home.
 drawn	Suggested share: %s
@@ -808,6 +810,7 @@ drawn	What would make Wuber better?
 drawn	What's new in Wuber 2.4
 drawn	What's new in Wuber 2.5
 drawn	What's new in Wuber 2.6
+drawn	What's new in Wuber 2.7
 drawn	When full
 drawn	When riders wait
 drawn	Where I stand

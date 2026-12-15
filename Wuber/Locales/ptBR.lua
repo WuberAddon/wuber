@@ -4526,6 +4526,11 @@ L["Adds no earnings. If they use Wuber, it can still count toward your rank."] =
 L["Takes %s off your list."] = "Tira %s da sua lista."
 L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "Sem sussurro e sem cobrança. Se usar o Wuber, a pessoa vê que você não pode fazer a viagem. Ela pode pedir de novo."
 L["Shift-click: skip and block them."] = "Shift + clique: pular e bloquear."
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Novidades do Wuber 2.7"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "Explorar: veja as rotas de voo que faltam, quem pode evocar você até lá e se a tarifa vale o seu tempo."
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "Clandestinos: pequenas criaturas de portal aparecem pelo mundo todo dia. Encontre uma, vença o jogo dela e adicione-a à sua lista de passageiros."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"

@@ -4517,6 +4517,11 @@ L["Adds no earnings. If they use Wuber, it can still count toward your rank."] =
 L["Takes %s off your list."] = "将%s从你的列表中移除。"
 L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "不发密语，不收费。如果对方使用Wuber，会看到你无法接这趟行程。对方可以再次请求。"
 L["Shift-click: skip and block them."] = "Shift+点击：跳过并屏蔽。"
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Wuber 2.7 新内容"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "探索：查看你缺少的飞行路线、谁能把你召唤到那里，以及车费是否值得你的时间。"
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "偷渡客：小小的传送门生物每天出现在世界各地。找到一只，赢下它的小游戏，把它加入你的乘客名单。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"
