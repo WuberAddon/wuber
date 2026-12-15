@@ -140,3 +140,149 @@ test("flight places wire: ring lists carry no place code 2.6.5 does not know; 2.
 	ok(RL.code("aa test", "o", 5000, "Ratchet") ~= RL.code("aa test", "o", 5000, "The Barrens"), "an older town keeps its own")
 	T.clean(w)
 end)
+
+local ASTRANAAR_NODE = 28
+
+local function astranaar(W)
+	local s = nodeSpot(W, ASTRANAAR_NODE, 40)
+	s.zone = "Ashenvale"
+	return s
+end
+
+local function table270()
+	local w, r = pair()
+	local W = r.W
+	T.clean(w)
+	return W
+end
+
+-- a real Alliance driver standing at Astranaar's flight master (version "2.7.0" unless given)
+local function driverThere(w, N, version)
+	local d = T.driver(w, T.ANA, { spot = astranaar(N), faction = "Alliance", version = version or "2.7.0" })
+	T.settle(w)
+	T.goOnline(d, { price = 10000 })
+	return d
+end
+
+-- every addon message of one client, decoded
+local function sentBy(w, c, kind)
+	local out = {}
+	for _, e in ipairs(w.addonLog) do
+		if e.from == c.player.name and e.prefix == "WUBER" then
+			local k, _, f = c.W.Decode(e.text)
+			if k == kind then out[#out + 1] = { f = f, text = e.text, to = e.target } end
+		end
+	end
+	return out
+end
+
+test("flight places wire: a real driver in Astranaar is listed there for my faction; 2.6.5 reads her line as Ashenvale", function()
+	local N = table270()
+	local w = T.newWorld()
+	local a = T.rider(w, T.TESTCHAR, { faction = "Alliance", spot = "Stormwind", version = "2.7.0" })
+	local h = T.rider(w, T.BEA, { faction = "Horde", spot = "Orgrimmar", version = "2.7.0" })
+	T.settle(w)
+	local d = driverThere(w, N)
+	w:advance(30)
+	eq(d.W.DestHere(), "Astranaar", "the driver stands in the town")
+	local list = a.W.DriverList.OpenFor("Astranaar")
+	eq(#list, 1, "the Alliance rider has one driver for Astranaar")
+	eq(list[1] and list[1].name, T.ANA, "that driver")
+	a:slash("/wuber")
+	w:advance(3)
+	ok(table.concat(a:visibleTexts(), "\n"):find("Astranaar", 1, true), "her window names Astranaar")
+	eq(#h.W.DriverList.OpenFor("Astranaar"), 0, "the Horde rider has nobody there")
+	eq(#h.W.SearchPlaces("Astranaar"), 0, "and is not offered Astranaar")
+	h:slash("/wuber")
+	w:advance(3)
+	ok(not table.concat(h:visibleTexts(), "\n"):find("Astranaar", 1, true), "the Horde window does not name it")
+	-- the line she really sent, read by 2.6.5's own place table
+	local old = places265(a)
+	local lines = sentBy(w, d, "D")
+	ok(#lines > 0, "she sent her beacon")
+	for _, m in ipairs(lines) do
+		local f = m.f
+		eq(f[1], "Ashenvale", "the zone on the wire")
+		local shown = old.ValidDest(old.CleanDest(f[1]), tonumber(f[2]), tonumber(f[3]) / 1000, tonumber(f[4]) / 1000)
+		eq(shown, "Ashenvale", "2.6.5 shows the zone, never another town")
+	end
+	T.clean(w)
+end)
+
+test("flight places wire: a rider's list question for a new town, and the list back, name it as 2.6.5 knows it", function()
+	local N = table270()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { faction = "Alliance", spot = "Stormwind", version = "2.7.0" })
+	T.settle(w)
+	local d = driverThere(w, N)
+	w:advance(30)
+	ok(r.W.DriverList.OpenFor("Astranaar")[1], "she is heard")
+	-- cut off from the channel from here: the second driver can only reach the rider through the first one's list
+	w:splitChannel(r, "lonely")
+	local d2 = T.driver(w, T.BOB, { spot = astranaar(N), faction = "Alliance", version = "2.7.0" })
+	T.settle(w)
+	T.goOnline(d2, { price = 9000 })
+	w:advance(30)
+	-- a list question names one place only while riders keep one list driver (2.6.5+ asks each driver in turn for every place)
+	for _, c in ipairs({ r, d, d2 }) do c.W.Mod("Net.RingList").K.TURN_ON = false end
+	r.W.Mod("Net.RingRider").want("Astranaar")
+	r.W.UI.Toggle(true)
+	w:advance(120)
+	local asked = 0
+	for _, m in ipairs(sentBy(w, r, "Q")) do
+		if m.f[5] and m.f[5] ~= "" then
+			asked = asked + 1
+			eq(m.f[4], "Ashenvale", "the town travels by its zone's name: " .. m.text)
+		end
+	end
+	ok(asked > 0, "a list question left")
+	local codes, zone = {}, nil
+	for k = 1, r.W.PLACES_WIRE_MAX do
+		codes[r.W.Mod("Net.RingList").placeCode(k)] = true
+		if r.W.PLACES[k].name == "Ashenvale" then zone = k end
+	end
+	ok(zone, "Ashenvale is one of the 79")
+	for _, c in ipairs({ r, d, d2 }) do
+		for _, e in ipairs(w.addonLog) do
+			if e.from == c.player.name and e.prefix == "WUBER" and not e.text:find("^F~") then
+				for code in e.text:gmatch("#(%w%w)") do
+					ok(codes[code], "a code of one of the 79: " .. e.text)
+				end
+				ok(not e.text:find("Astranaar", 1, true), "no new name on the wire: " .. e.text)
+			end
+		end
+	end
+	local lists = 0
+	for _, kind in ipairs({ "I", "M", "Z" }) do
+		for _, m in ipairs(sentBy(w, d, kind)) do
+			if m.to == r.player.name and m.text:find("Bob Stone", 1, true) then
+				lists = lists + 1
+				ok(m.text:find("~Ashenvale~", 1, true) or m.text:find(r.W.Mod("Net.RingList").placeCode(zone), 1, true),
+					"the list names the zone: " .. m.text)
+			end
+		end
+	end
+	ok(lists > 0, "a list with the second driver came back")
+	ok(r.W.drivers[r.W.Key(T.BOB)], "the second driver reached the rider by that list")
+	T.clean(w)
+end)
+
+test("flight places wire: a ride asked of a driver in a new town names the town on the driver's side", function()
+	local N = table270()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { faction = "Alliance", spot = "Stormwind", version = "2.7.0" })
+	T.settle(w)
+	local d = driverThere(w, N)
+	w:advance(30)
+	local ride, why = r.W.RequestRide(r.W.Key(T.ANA))
+	ok(ride, "the ride is asked: " .. tostring(why))
+	w:advance(5)
+	local lines = sentBy(w, r, "R")
+	eq(lines[1] and lines[1].f[2], "Ashenvale", "the request names the zone on the wire")
+	local inc = d.W.incoming[1]
+	ok(inc, "the driver has the request")
+	eq(inc and inc.dest, "Astranaar", "the driver's side says the town")
+	local text = table.concat(d:visibleTexts(), "\n")
+	ok(text:find("Astranaar", 1, true), "the driver's screen names Astranaar: " .. text)
+	T.clean(w)
+end)

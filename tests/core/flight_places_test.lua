@@ -113,7 +113,8 @@ for _, f in ipairs({ { "Horde", "H", "A" }, { "Alliance", "A", "H" } }) do
 		eq(W.SearchPlaces("Gadgetzan")[1].name, "Gadgetzan", "and a neutral old one")
 		-- Where to?'s tiles: this faction's capitals (an Alliance character got the Horde's before 2.7.0), never an enemy town
 		local Home = W.Mod("UI.Rider.Home")
-		if Home and Home.pickWhereTiles then
+		ok(Home and Home.pickWhereTiles and Home.defaultWatchPlace, "the exports this check needs: without them it would check nothing")
+		do
 			local enemyTown = mine == "A" and "Crossroads" or "Astranaar"
 			local all = { { key = "x1", name = "X One", dest = enemyTown, state = "open", price = 5000 } }
 			local picks = Home.pickWhereTiles(all)
@@ -208,5 +209,102 @@ test("flight places: AtFlightMaster lists drivers at and near one flight master,
 	local before = #w:messages()
 	W.DriverList.AtFlightMaster(28)
 	eq(#w:messages(), before, "nothing sent")
+	T.clean(w)
+end)
+
+local SIDES = dofile(T.dir .. "/lib/place_sides.lua") -- (typed from the game's facts, not read from the addon's lists)
+
+test("flight places: every town and city of 2.6.5 is for the faction the game gives it", function()
+	local wH, h = rider("Horde")
+	local wA, a = rider("Alliance")
+	eq(h.W.Faction(), "H", "the Horde character")
+	eq(a.W.Faction(), "A", "the Alliance character")
+	local seen = 0
+	for i = 1, h.W.PLACES_WIRE_MAX do
+		local p = h.W.PLACES[i]
+		if p.kind == "town" or p.kind == "city" then
+			local side = SIDES[p.name]
+			ok(side, p.name .. " is not in tests/lib/place_sides.lua")
+			if side then
+				eq(h.W.PlaceUsable(p.name), side ~= "A", p.name .. " for a Horde character")
+				eq(a.W.PlaceUsable(p.name), side ~= "H", p.name .. " for an Alliance character")
+				seen = seen + 1
+			end
+		end
+	end
+	local typed = 0
+	for _ in pairs(SIDES) do typed = typed + 1 end
+	eq(seen, typed, "every town in the table is one of the 79 places")
+	T.clean(wH) T.clean(wA)
+end)
+
+-- a spot in Ashenvale's own words, so many yards east of a flight master
+local function ashenvale(W, id, dx)
+	local s = nodeSpot(W, id, dx)
+	s.zone = "Ashenvale"
+	return s
+end
+
+-- the drivers' positions need the flight table before any client exists
+local function table270()
+	local w, r = rider("Alliance")
+	local W = r.W
+	T.clean(w)
+	return W
+end
+
+local function driverAt(w, name, spot, price)
+	local d = T.driver(w, name, { spot = spot, faction = "Alliance", version = "2.7.0", netOnly = true })
+	T.settle(w)
+	T.goOnline(d, { price = price })
+	return d
+end
+
+test("flight places: at a flight master, a driver over my price cap, one I hid and myself are not listed", function()
+	local N = table270()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { faction = "Alliance", spot = "Stormwind", version = "2.7.0" })
+	T.settle(w)
+	-- all of them 800 yards from Astranaar's flight master: near it, not in the town
+	driverAt(w, "Bea Jones", ashenvale(N, 28, 800), 5000)
+	driverAt(w, "Cal Brown", ashenvale(N, 28, 700), 90000)
+	driverAt(w, "Ana Smith", ashenvale(N, 28, 600), 5000)
+	w:advance(30)
+	local W = r.W
+	local function near(cap)
+		local res = W.DriverList.AtFlightMaster(28, cap)
+		ok(res, "a list")
+		local names = {}
+		for _, d in ipairs(res.at) do names[#names + 1] = d.name end
+		for _, e in ipairs(res.near) do names[#names + 1] = e.d.name end
+		table.sort(names)
+		return table.concat(names, ", ")
+	end
+	eq(near(), "Ana Smith, Bea Jones, Cal Brown", "all three are heard and near")
+	eq(near(10000), "Ana Smith, Bea Jones", "the one over the price cap is not listed")
+	W.HideDriver(W.Key("Ana Smith"))
+	eq(near(10000), "Bea Jones", "the one I hid is not listed")
+	T.clean(w)
+end)
+
+test("flight places: my own driver character is not listed to me at a flight master", function()
+	local N = table270()
+	local w = T.newWorld()
+	local me = driverAt(w, "Ana Smith", ashenvale(N, 28, 600), 5000)
+	local other = driverAt(w, "Bea Jones", ashenvale(N, 28, 700), 5000)
+	w:advance(30)
+	local res = me.W.DriverList.AtFlightMaster(28)
+	ok(res, "a list")
+	eq(#res.at, 0, "nobody in the town")
+	eq(#res.near, 1, "one driver near: not myself")
+	eq(res.near[1] and res.near[1].d.name, other.player.name, "the other one")
+	T.clean(w)
+end)
+
+test("flight places: a flight master two places claim keeps the first name", function()
+	local w, r = rider("Alliance")
+	local W = r.W
+	eq(W.Explore.PlaceOf(27), "Darnassus", "Rut'theran's flight master is shown under the city")
+	eq(W.FlightMasterPlace(27).name, "Rut'theran Village", "and is a town of its own too")
 	T.clean(w)
 end)
