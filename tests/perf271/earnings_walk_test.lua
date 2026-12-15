@@ -118,8 +118,7 @@ test("perf271 earnings: the heatmap's squares hold no word and no frame (what th
 		local w, W, s = earn("me", wide)
 		local heat = wide and s.heatW or s.heat
 		ok(heat and #heat.cells == 168, "the " .. (wide and "unfolded" or "folded") .. " heatmap has 168 squares")
-		local pick = heat.cells[30]:GetScript("OnClick")
-		pick(heat.cells[30]) w:advance(1) -- direct-click: the square's own script; this test looks at what the squares hold, not at the hit test
+		heat.cells[30]:GetScript("OnClick")(heat.cells[30]) w:advance(1) -- direct-click: the square's own script; this test looks at what the squares hold, not at the hit test
 		s.update() w:advance(1)
 		for _, b in ipairs(heat.cells) do
 			ok(b.wuberNoText == true, "a square is marked as holding no words")
