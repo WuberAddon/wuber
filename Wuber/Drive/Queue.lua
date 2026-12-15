@@ -459,7 +459,7 @@ function DR.Request(name, source, msg)
 	end
 	local k = W.Key(name)
 	if not k or DR.db.blocklist[k] or DR.NeverRider(k) then return nil end
-	DR.ignored[k] = nil
+	DR.ignored[k] = nil; if (source == "manual" or source == "wuber" or (source == "whisper" and DR.WuberLine(msg))) and DR.LiftOopsHold then DR.LiftOopsHold(name) end
 	local c = DR.customers[k]
 	if c then
 		if c.state ~= "lead" and c.state ~= "done" then return c end -- already being served
@@ -705,10 +705,10 @@ local function publicLine(text, sender, inMarket)
 	if DR.HasGameLink and DR.HasGameLink(text) then return end -- (LRN-06) a linked item or spell is no request
 	local verdict, why, want = "ignore", nil, nil
 	if DR.Careful then verdict, why, want = DR.Careful(text, "public", sender) end
-	-- the demand log still hears a buyer for a place we don't serve (logged, never listed); a seller's
-	-- line or a bare place name ("Port Orgrimmar") is no demand
+	-- the demand log hears a buyer for a place we don't serve (never listed); a seller or bare place name is no demand
 	if want and DR.LogAsk and (verdict ~= "ignore" or why == "another place" or why == "no place named" or why == "unclear destination") then DR.LogAsk(want, sender, text, inMarket) end
 	local portalPlace = (opts.answerPortals ~= false and DR.PortalAsk) and DR.PortalAsk(text) or nil
+	verdict, why, portalPlace = DR.OopsPortal(text, sender, verdict, why, portalPlace) -- (#862)
 	if verdict == "ignore" and not portalPlace then return end
 	if DR.db.blocklist[key] then return end
 	if verdict == "lead" and DR.RecordUnsure then DR.RecordUnsure(text, why, sender) end
@@ -727,7 +727,7 @@ local function publicLine(text, sender, inMarket)
 			dealNow = { key = key, price = offered, place = (how == "match" and named) or portalPlace or nil }
 		end
 	end
-	if portalPlace and verdict ~= "invite" and W.Mod("Drive.AutoReply").NeedsMageSupplies(text) then if helper and DR.Forward then DR.Forward(sender, text, "lead", nil) end; local c = DR.customers[key]; if not c or c.state == "lead" then DR.Lead(sender, text, "public") end; return end
+	if portalPlace and verdict ~= "invite" and W.Mod("Drive.AutoReply").NeedsMageSupplies(text) then if helper and DR.Forward then DR.Forward(sender, text, "lead", nil) end; local c = DR.customers[key]; if not c or c.state == "lead" then c = DR.Lead(sender, text, "public"); if c then c.portalAsk = portalPlace end end; return end
 	if helper and DR.Forward then DR.Forward(sender, text, verdict, portalPlace) end
 	local c = DR.customers[key]
 	if c and c.state ~= "lead" and c.state ~= "done" then return end -- already a rider: a second price changes nothing
