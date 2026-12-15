@@ -762,6 +762,14 @@ local function goldParts(W)
 	end
 	local ok, B = pcall(W.Mod, "UI.Rider.Booking")
 	if not (ok and has(B, "DialInfo") and has(B, "Gold") and has(B, "RateLine")) then return nil, "the booking screen's time is gold lines are not in this Wuber" end
+	if not (type(W.Booking) == "table" and has(W.Booking, "Plan")) then return nil, "the driver list for a place is not in this Wuber" end
+	if W.Booking.ON ~= true then return nil, "booking from a place page is switched off in this Wuber: the page lists no driver, so no card is drawn" end
+	if has(W, "InGroup") then
+		local okG, inGroup = pcall(W.InGroup)
+		if okG and inGroup == true then
+			return nil, "this character is in a group: Wuber's place page says to leave it first and lists no driver, so the time is gold lines are not read now"
+		end
+	end
 	return { FK = FK, EX = EX, UI = UI, B = B }
 end
 
@@ -805,11 +813,55 @@ end
 
 local function goldShown(s) return type(s) == "table" and type(s.gold) == "table" and s.gold:IsShown() == true end
 
+-- What the place page reads (UI/Rider/Confirm.lua updatePlace): the drivers Booking.Plan lists for the place at the
+-- player's one-tap limit, the highest price among them and the slowest summon wait (SummonWait of each listed entry).
+local function goldPlan(W, dest)
+	local B = type(W.Booking) == "table" and W.Booking or nil
+	if not (B and B.ON == true and has(B, "Plan")) then return nil end
+	local g = tonumber(W.db and W.db.bookMaxGold)
+	if not g or g ~= g then g = 10 end
+	g = math.max(1, math.min(20, math.floor(g + 0.5)))
+	local ok, plan = pcall(B.Plan, dest, g * 10000)
+	return ok and type(plan) == "table" and plan or nil
+end
+
+-- The page's model for a place with the page's own inputs; nil when it lists no driver (then it shows no card).
+-- Second value: the price the page uses (the highest listed).
 local function goldModel(W, st, dest)
-	local d = { dest = dest, price = GOLD_PRICE, queue = 0 }
-	local drv = W.drivers[st.key]
-	local wait = drv and st.P.UI.SummonWait(drv) or nil
-	return st.P.B.DialInfo(d, GOLD_PRICE, { wait = wait })
+	local plan = goldPlan(W, dest)
+	local hi, slow
+	for _, entry in ipairs(plan and plan.drivers or {}) do
+		local p = num(entry.price) or 0
+		if not hi or p > hi then hi = p end
+		local wait = st.P.UI.SummonWait(entry)
+		if not slow or wait > slow then slow = wait end
+	end
+	if not hi then return nil end
+	return st.P.B.DialInfo({ dest = dest, price = hi }, hi, { wait = slow }), hi
+end
+
+local function goldWalks(info) return type(info) == "table" and type(info.own) == "table" and info.own.state == "walk" end
+
+-- Made-up paths for a character whose flight map on this continent is unread: the start towns (Horde on Kalimdor,
+-- Alliance on Eastern Kingdoms), else the two paths of this side nearest to where the character stands.
+local START_PATHS = { H = { [1] = { 22, 23 } }, A = { [0] = { 2, 6 } } }
+local function goldMadeUp(W, side, rc, x, y)
+	local known = {}
+	local fixed = START_PATHS[side] and START_PATHS[side][rc]
+	if fixed then
+		for _, id in ipairs(fixed) do known[id] = true end
+		return known
+	end
+	local nodes = has(W.FLY, "TaxiData") and W.FLY.TaxiData().nodes or {}
+	local near = {}
+	for id, n in pairs(nodes) do
+		if type(n) == "table" and n[2] == rc and type(n[5]) == "string" and n[5]:find(side, 1, true) and num(n[3]) and num(n[4]) then
+			near[#near + 1] = { id = id, d = (n[3] - x) ^ 2 + (n[4] - y) ^ 2 }
+		end
+	end
+	table.sort(near, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.id < b.id end)
+	for i = 1, math.min(2, #near) do known[near[i].id] = true end
+	return known
 end
 
 -- one more drawn page to read: prep shows it, read judges it a second later (Wuber draws the driver list on its own clock)
@@ -831,10 +883,13 @@ check({ id = "a270_time_gold",
 		if not st.real then
 			-- no flight map read on this continent yet: made-up paths (a start town or two), put back after
 			keep(char, "fly")
-			char.fly = { side = side, known = side == "H" and { [22] = true, [23] = true } or { [2] = true, [6] = true }, seen = { [0] = 1, [1] = 1 } }
+			local _, rx, ry = W.WorldPos(W.MyPosition())
+			char.fly = { side = side, known = goldMadeUp(W, side, rc, num(rx) or 0, num(ry) or 0), seen = { [0] = 1, [1] = 1 } }
 		end
-		for _, k in ipairs({ "timeValue", "timeValueSet", "advanced" }) do keep(W.db, k) end
+		for _, k in ipairs({ "timeValue", "timeValueSet", "advanced", "bookMaxGold" }) do keep(W.db, k) end
 		W.db.advanced = true
+		-- (the made-up driver asks 2g: the place page lists only drivers at or under the player's one-tap limit)
+		if (num(W.db.bookMaxGold) or 10) * 10000 < GOLD_PRICE then W.db.bookMaxGold = math.ceil(GOLD_PRICE / 10000) end
 		st.walk, st.known = goldPlaces(W, P, side)
 		-- a made-up driver in Wuber's own list, at the town in question
 		st.key = W.Key(GOLD_WHO)
@@ -849,7 +904,7 @@ check({ id = "a270_time_gold",
 		local walk, known = st.walk, st.known
 		local function put(id, status, value) st.res[id] = { status = status, value = value } end
 		local info = walk and goldModel(W, st, walk.name) or nil
-		local tooSmall = walk and not (info and info.own and info.own.state == "walk") and "the saving over a summon is too small for the lines to say anything here" or nil
+		local tooSmall = walk and not goldWalks(info) and "the saving over a summon is too small, or no driver is listed, for the lines to say anything here" or nil
 		local none = "no town to fly to first (see time_gold_own_way)"
 		local worthIt, costs = W.L["Worth it at your rate"], W.L["Costs more than the time it saves, at your rate"]
 
@@ -862,6 +917,9 @@ check({ id = "a270_time_gold",
 			goldStage(st, "time_gold_place_page", function() st.dest = walk.name goldShow(W, st, "place", walk.name) end, function()
 				local s, S0 = goldShow(W, st, "place", walk.name)
 				local missing = {}
+				if not goldWalks((goldModel(W, st, walk.name))) then
+					return put("time_gold_place_page", "skip", ("the drivers listed for %s change the numbers: the page leaves the saving out"):format(walk.name))
+				end
 				if not goldShown(s) then missing[#missing + 1] = "the card is not shown" else
 					for _, key in ipairs({ "Saves at least %s", "Worth at least %s of your time" }) do
 						if not onScreen(S0, words(W, key)) then missing[#missing + 1] = '"' .. words(W, key) .. '"' end
@@ -877,7 +935,7 @@ check({ id = "a270_time_gold",
 			end)
 
 			-- the verdict and the rate line follow the rate the player sets: one drawn page per rate
-			local wrong, seen = {}, {}
+			local wrong, seen, noCard = {}, {}, false
 			for n, rate in ipairs(GOLD_RATES) do
 				goldStage(st, "time_gold_rates", function()
 					W.db.timeValue, W.db.timeValueSet = rate, true
@@ -885,7 +943,9 @@ check({ id = "a270_time_gold",
 				end, function()
 					local s, S0 = goldShow(W, st, "place", walk.name)
 					local i = goldModel(W, st, walk.name)
-					local worth = i and i.own and has(W, "TimeValue") and (num(W.TimeValue(i.timeSaved)) or 0) >= GOLD_PRICE
+					if not goldWalks(i) then noCard = true end
+					-- (worth it as the page works it out: the time saved at the rate, against the highest price listed)
+					local worth = i and i.own and has(W, "TimeValue") and (num(W.TimeValue(i.timeSaved)) or 0) >= (num(i.fare) or 0)
 					local want, other = worth and worthIt or costs, worth and costs or worthIt
 					seen[#seen + 1] = ("%s: %s"):format(W.Money(rate), worth and "worth it" or "costs more")
 					if not goldShown(s) then wrong[#wrong + 1] = W.Money(rate) .. ": no card"
@@ -896,7 +956,9 @@ check({ id = "a270_time_gold",
 							wrong[#wrong + 1] = W.Money(rate) .. ': the rate line says "' .. tostring(model.rate) .. '"'
 						end
 					end
-					if n == #GOLD_RATES then
+					if n == #GOLD_RATES and noCard then
+						put("time_gold_rates", "skip", ("the drivers listed for %s change the numbers: the page leaves the saving out"):format(walk.name))
+					elseif n == #GOLD_RATES then
 						put("time_gold_rates", #wrong == 0 and "pass" or "fail",
 							("an hour of the player's time at %s; %s"):format(table.concat(seen, ", "),
 								#wrong == 0 and "the verdict and the rate line follow it" or table.concat(wrong, "; ", 1, math.min(#wrong, 3))))
@@ -1004,7 +1066,8 @@ check({ id = "a270_time_gold",
 			end
 			if not haveFrom then bad[#bad + 1] = "flies to " .. tostring(own.from) .. ", a path this character does not have" end
 			if not (num(own.flight) and own.flight > 0 and num(own.ride) and own.ride >= 60 and own.ride % 60 == 0
-				and num(own.total) and own.total % 60 == 0 and own.total <= own.flight + own.ride) then
+				and num(own.total) and own.total % 60 == 0 and own.total < own.flight + own.ride + 60) then
+				-- (the addon floors the ride and the total each to whole minutes, so the total can be up to a minute over flight + ride)
 				bad[#bad + 1] = "numbers that do not add up (flight " .. tostring(own.flight) .. ", ride " .. tostring(own.ride) .. ", in all " .. tostring(own.total) .. ")"
 			end
 			for id in pairs(nodes) do

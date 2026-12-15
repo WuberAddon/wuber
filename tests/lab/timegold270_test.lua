@@ -14,9 +14,9 @@ H.ADDONS.WuberLab = LAB_DIR
 
 local ID = "a270_time_gold"
 
-local function setup(read)
+local function setup(read, spot)
 	local w = newWorld({})
-	local c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK", level = 60, money = 100000, faction = "Horde",
+	local c = w:addClient("Anita Lift", { spot = spot or "Orgrimmar", class = "WARLOCK", level = 60, money = 100000, faction = "Horde",
 		addons = { "Wuber", "WuberLab" }, allowMissing = not T.HAVE_UI, screenW = 1920, screenH = 1080 })
 	settle(w)
 	c.env.Screenshot = function() c.env.C_Timer.After(0.2, function() c:fire("SCREENSHOT_SUCCEEDED") end) end
@@ -171,4 +171,118 @@ test("lab timegold270: switched off in the code, or not in this Wuber: skip, not
 		if k:find("^time_gold") then eq(e.status, "skip", k .. ": " .. tostring(e.value)) end
 	end
 	clean(w2)
+end)
+
+-- (review of the first version: four ways the check could fail a real character that is right)
+
+-- stub: the real W.OwnWay with the numbers the way the addon rounds them: a flight of 90 s that was timed, a ride of 60 s
+-- whole minutes, in all 180 s (the ride before rounding was 119 s, so the total is more than flight + ride)
+local function roundedOwnWay(W)
+	local real = W.OwnWay
+	W.OwnWay = function(dest)
+		local own = real(dest)
+		if type(own) == "table" and own.state == "walk" then
+			local o = {}
+			for k, v in pairs(own) do o[k] = v end
+			o.flight, o.ride, o.total, o.about = 90, 60, 180, false
+			return o
+		end
+		return own
+	end
+end
+
+test("lab timegold270: a total that is a minute more than flight plus ride, as the addon rounds it, passes", function()
+	local w, c, L = setup(true)
+	roundedOwnWay(c.W)
+	runIt(w, L)
+	local r = look(c)
+	eq(r.time_gold_own_way and r.time_gold_own_way.status, "pass", tostring(r.time_gold_own_way and r.time_gold_own_way.value))
+	clean(w)
+end)
+
+test("lab timegold270: a total two minutes more than flight plus ride still fails the check", function()
+	local w, c, L = setup(true)
+	local W = c.W
+	roundedOwnWay(W)
+	local rounded = W.OwnWay
+	W.OwnWay = function(dest)
+		local own = rounded(dest)
+		if type(own) == "table" and own.state == "walk" then own.total = 240 end
+		return own
+	end
+	runIt(w, L)
+	local r = look(c)
+	eq(r.time_gold_own_way and r.time_gold_own_way.status, "fail", tostring(r.time_gold_own_way and r.time_gold_own_way.value))
+	clean(w)
+end)
+
+test("lab timegold270: a real driver at the place who asks more than the made-up one: the verdict is judged at the price the page uses", function()
+	local w, c, L = setup(true)
+	local W = c.W
+	-- a stub that makes every way there 30 minutes, so the saving does not depend on the map
+	local real = W.OwnWay
+	W.OwnWay = function(dest)
+		local own = real(dest)
+		if type(own) == "table" and own.state == "walk" then
+			local o = {}
+			for k, v in pairs(own) do o[k] = v end
+			o.flight, o.ride, o.total, o.about = 600, 1200, 1800, false
+			return o
+		end
+		return own
+	end
+	-- a real driver at every town asks 10g: at 10g an hour the half hour is worth less than that, at 100g an hour more
+	local n = 0
+	for _, p in ipairs(W.PLACES) do
+		if type(p) == "table" and (p.kind == "town" or p.kind == "city") then
+			n = n + 1
+			local key = W.Key("Realdriver" .. n)
+			W.drivers[key] = { key = key, name = "Realdriver" .. n, short = "Realdriver" .. n, addr = "Realdriver" .. n, dest = p.name,
+				state = "open", price = 100000, heard = W.Now() }
+		end
+	end
+	runIt(w, L)
+	local r = look(c)
+	for _, name in ipairs({ "time_gold_place_page", "time_gold_rates", "time_gold_booking" }) do
+		ok(r[name] and r[name].status ~= "fail", name .. ": " .. tostring(r[name] and r[name].value))
+	end
+	eq(r.time_gold_rates and r.time_gold_rates.status, "pass", tostring(r.time_gold_rates and r.time_gold_rates.value))
+	clean(w)
+end)
+
+test("lab timegold270: a limit of 1g on one-tap rides does not hide the made-up driver; the limit is put back", function()
+	local w, c, L = setup(true)
+	local W = c.W
+	W.db.bookMaxGold = 1
+	runIt(w, L)
+	local r = look(c)
+	for _, name in ipairs(LINES) do
+		eq(r[name] and r[name].status, "pass", name .. ": " .. tostring(r[name] and r[name].value))
+	end
+	eq(W.db.bookMaxGold, 1, "the limit as it was")
+	clean(w)
+end)
+
+test("lab timegold270: in a group the lines are skipped with the reason named, none fail", function()
+	local w, c, L = setup(true)
+	c.env.IsInGroup = function() return true end
+	runIt(w, L)
+	local r = look(c)
+	for _, name in ipairs(LINES) do
+		eq(r[name] and r[name].status, "skip", name .. ": " .. tostring(r[name] and r[name].value))
+		ok(tostring(r[name] and r[name].value):find("group", 1, true), "names the group: " .. tostring(r[name] and r[name].value))
+	end
+	clean(w)
+end)
+
+test("lab timegold270: a Horde character on Eastern Kingdoms with no flight map read gets made-up paths there, not skipped lines", function()
+	local w, c, L = setup(false, "Undercity")
+	local W = c.W
+	eq(W.Char().fly, nil, "no flight paths to begin with")
+	runIt(w, L)
+	local r = look(c)
+	eq(r.time_gold_own_way and r.time_gold_own_way.status, "pass", tostring(r.time_gold_own_way and r.time_gold_own_way.value))
+	ok(tostring(r.time_gold_own_way.value):find("made-up", 1, true), "says the paths were made up: " .. tostring(r.time_gold_own_way.value))
+	eq(W.Char().fly, nil, "the flight paths as they were: none")
+	clean(w)
 end)
