@@ -258,6 +258,7 @@ drawn	Count a smaller payment as paid
 drawn	Coupon available
 drawn	Coupon redeemed
 drawn	Crew
+drawn	Crew ride
 drawn	Crew messages: %d sent, %d refused, %d heard
 drawn	Crowns over heads (nameplates)
 drawn	Custom
@@ -396,6 +397,7 @@ drawn	Leave
 drawn	Leave group
 drawn	Leave it empty to use where you stand.
 drawn	Leave the driver's group after I pay
+drawn	Leave their group first, then ask for a ride.
 drawn	Left before the summon
 drawn	Left-click: open or close. Right-click: your driver console. Shift-right-click: pause or resume driving. Drag: move.
 drawn	Light
@@ -729,6 +731,7 @@ drawn	Trade %s %s
 drawn	Trade %s after you arrive
 drawn	Trophy shelf
 drawn	Try %s %s
+drawn	Try again a little later.
 drawn	Try another driver
 drawn	Try another word, like sound, invite or map.
 drawn	Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board.
@@ -834,10 +837,12 @@ drawn	You saved %s of flying · saved to your trips
 drawn	You saved about %s of flying · saved to your trips
 drawn	You show on other players' Clickers tab. Riders see you once 2 clickers are in your group.
 drawn	You're closed
+drawn	You're helping %s right now
 drawn	You're in a crew: your captain asks for clickers.
 drawn	You're in a group. Leave it so %s can invite you.
 drawn	You're in the group
 drawn	You're next
+drawn	You're on their crew, so they can't take you as a rider.
 drawn	You've arrived
 drawn	Your %s in Azeroth
 drawn	Your %s in short
@@ -867,7 +872,6 @@ drawn	a wish, not a payment
 drawn	about %d min
 drawn	about %s
 drawn	about 1 min
-drawn	an hour · target %s
 drawn	auto: 5, or 10 with a crew of 3+
 drawn	casts %s
 drawn	click Open below

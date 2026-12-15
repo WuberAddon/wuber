@@ -106,7 +106,8 @@ W.net = { sent = 0, failed = 0, heard = 0, dropped = 0, joined = false, warned =
 	rejoined = false }   -- never set now: a silent channel is not left and joined again (Mod.rejoin)
 
 local STATES = { open = true, busy = true, paused = true }
-local REASONS = { busy = true, full = true, closed = true, blocked = true, price = true }
+local REASONS = { busy = true, full = true, closed = true, blocked = true, price = true, helper = true, crew = true,
+	hold = true }
 -- (B, 2.2: "booked elsewhere" by whisper from a rider; F, 2.2.1: shared flight prices (see
 -- "Shared flight prices"); older clients drop both)
 local KINDS = { D = true, X = true, Q = true, R = true, A = true, N = true, C = true, S = true, T = true, P = true, K = true, B = true, F = true }
@@ -155,7 +156,7 @@ W.NetKind("J", {}, lateHandler("Drive.ScrollHop"))    -- 2.6.1: Scroll of Limina
 local STAGES = { invited = true, summoning = true, portal = true, arrived = true, paid = true, done = true }
 local STAGE_ALIAS = { waiting = "portal" }
 W.STAGES = { "invited", "summoning", "portal", "arrived", "paid", "done" }
-W.DECLINE_REASONS = { "busy", "full", "closed", "blocked", "price" }
+W.DECLINE_REASONS = { "busy", "full", "closed", "blocked", "price", "helper", "crew", "hold" }
 
 -- Driver badges a driver may pick (W.Char().badge) and beacon: id, name, texture (the Media
 -- file FX makes for it; FX owns the id -> sheet-cell map). Unknown ids show nothing. The

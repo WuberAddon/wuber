@@ -1042,7 +1042,8 @@ local function buildFound(body)
 		s.tip.head:SetText(headText)
 		s.tip.body:SetText(tipText)
 		card.name:SetText(rv.driver)
-		card.service:SetText(rv.summoner and W.Lf("Summoned by %s", rv.summoner) or (rv.service or W.L["Wuber driver"]))
+		local crew = type(rv.raw) == "table" and rv.raw.crewRide -- (2.7.0) said on the second line: no fare to show
+		card.service:SetText(crew and W.L["Crew ride"] or rv.summoner and W.Lf("Summoned by %s", rv.summoner) or (rv.service or W.L["Wuber driver"]))
 		s.tier:Update()
 		founderLook(hero, rv)
 		if not paying then fitHeader(s, rv) end
@@ -1066,7 +1067,7 @@ local function buildFound(body)
 			if card.vigCrown then card.vigCrown:Hide() end
 		end
 		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
-		card.price:SetText(money(rv.price))
+		card.price:SetText(crew and "" or (type(rv.raw) == "table" and rv.raw.gifted) and W.L["Gift"] or money(rv.price)) -- (the fare of the card's driver row: it sizes itself)
 		-- (text fit) the place takes the room the driver's line leaves beside it (its typed 90 at the least), as the game draws both
 		local serviceW = math.min(160, math.ceil(N(card.service:GetStringWidth()) or 160))
 		card.dest:SetWidth(math.max(90, INNER - 16 - 70 - 8 - serviceW))

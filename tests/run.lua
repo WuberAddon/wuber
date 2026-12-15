@@ -2286,6 +2286,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/slots_sweep_265_test", -- 2.6.5, the final sweep: rider wait, refusal counted once, the governor per player, the cold ask at 200
 	"net/never_worse_265_test", -- 2.6.5, the never-worse grid: one or two free slots, the cold ask, unread game channels, a dead first name
 	"net/never_worse_kick_265_test", -- 2.6.5, the never-worse grid: drivers kicked off places 1 and 2; a new rider walks on to them
+	"net/waiting_rider_270_test", -- 2.7.0: a rider on a quiet realm stays on her faction's first name (looks ahead from her second slot)
 	"net/still_here_265_test", -- 2.6.5: tables of 3 packed lists, a second teller confirms, the confirm turn (the still-here cadence)
 	"net/channel_scale_265_test", -- 2.6.5: the governor at 30, 300 and 3,000 drivers, WuberNet as 2.6.4, row life, field 27
 	"net/channel_floor_265_test", -- 2.6.5: whispers the same with no channel, a live one and a dead one; every name dead
@@ -2320,7 +2321,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/next_stop_card_test", "ui/commands_test",
 	"ui/bug_test", "ui/netreport_test", "ui/feedback_test", "ui/window_test", "ui/alpha_test",
 	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/settings/scroll_rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test", "ui/driver/scroll_blocked_test", "ui/driver/scroll_banners_test", "ui/rider/scroll_hop_card_test",
-	"drive/danger_test", "drive/plan_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test",
+	"drive/danger_test", "drive/plan_test", "drive/last_ride_order_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/oops_hold_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test", "drive/underpaid_setting_test",
 	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test", "fx/after_dark_test", "fx/beam_up_test",
 	"theme/tokens_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "theme/fit_test", "theme/flow_test", "ui/lists_test", "drive/button_test",
 	"drive/button_seen_test", "ui/tiny_window_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/client_calls_270_test", "fakegame/fake_shapes_270_test", "ui/crewoffer_clear_test", "run1_h_removal",
@@ -2387,7 +2388,7 @@ do
 end
 
 -- Round 15 (agent E): the forbidden list, the taint.log reader and the release checklist (tests/tools/)
-for _, part in ipairs({ "tools/forbidden_test", "tools/taint_test", "tools/known_bugs_check_test", "tools/checklist_test", "tools/shard_test", "tools/known_test", "tools/sweep_known_test", "tools/sweep_own_repro_test", "tools/transcript_test", "tools/lint_test", "tools/perf_own_test", "layout/engine_test", "r24_c_layout", "r25_b_tipsettings", "r25_g_layout", "r26_b_helptip", "r26_e_layout_world", "r13_d4c_scenes", "j2935_a_pay_trade" }) do
+for _, part in ipairs({ "tools/forbidden_test", "tools/taint_test", "tools/known_bugs_check_test", "tools/checklist_test", "tools/shard_test", "tools/known_test", "tools/sweep_known_test", "tools/sweep_own_repro_test", "tools/transcript_test", "tools/lint_test", "tools/perf_own_test", "tools/stub_report_test", "layout/engine_test", "r24_c_layout", "r25_b_tipsettings", "r25_g_layout", "r26_b_helptip", "r26_e_layout_world", "r13_d4c_scenes", "j2935_a_pay_trade" }) do
 	local chunk = loadfile(dir .. "/" .. part .. ".lua")
 	if chunk then
 		chunk({ H = H, test = test, runOne = runOne, eq = eq, ok = ok, list = list, newWorld = newWorld, rider = rider,
