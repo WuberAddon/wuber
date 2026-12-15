@@ -329,16 +329,20 @@ function DR.PortalAsk(text)
 	if DR.HasGameLink and DR.HasGameLink(text) then return nil, "game link" end
 	if text:lower():find("[wuber]", 1, true) then return nil, "wuber tag" end
 	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
-	local padded = " " .. norm .. " "
-	if padded:find(" %d+ ?[gsc] ") or padded:find(" %d+ ?gold ") or padded:find(" %d+ ?silver ") or padded:find(" %d+ ?copper ") then
-		return nil, "price"
-	end
 	local words = {}
 	for w in norm:gmatch("%S+") do words[#words + 1] = w end
-	local buyer, want, sellish = false, text:find("?", 1, true) ~= nil, false
+	local buyer, priceBuyer, want, sellish = false, false, text:find("?", 1, true) ~= nil, false
 	for _, w in ipairs(words) do
-		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
+		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then
+			buyer, priceBuyer = true, true
+		elseif w == "buying" or w == "buy" or w == "paying" or w == "pay" or w == "looking" or w == "lookin" or w == "iso" then
+			priceBuyer = true
+		end
 		if PORTAL_WANT[w] then want = true end
+	end
+	local padded = " " .. norm .. " "
+	if not priceBuyer and (padded:find(" %d+ ?[gsc] ") or padded:find(" %d+ ?gold ") or padded:find(" %d+ ?silver ") or padded:find(" %d+ ?copper ")) then
+		return nil, "price"
 	end
 	local placesMod = W.Mod and W.Mod("Drive.Places") or {}
 	local sellTbl = type(placesMod.SELL) == "table" and placesMod.SELL or {}
@@ -353,7 +357,11 @@ function DR.PortalAsk(text)
 			if i == 1 then startsPortal = true end
 		elseif w == "port" or w == "ports" then
 			local nxt, prv = words[i + 1], words[i - 1]
-			if nxt == "to" or nxt == "2" or nxt == "me" or prv == "mage" or (nxt and DR.PlaceEntry and DR.PlaceEntry(nxt) ~= nil) then
+			local nxt2 = nxt and words[i + 2] and (nxt .. " " .. words[i + 2]) or nil
+			if nxt == "to" or nxt == "2" or nxt == "me" or prv == "mage"
+				or (buyer and nxt == "from")
+				or (nxt == "sum" or nxt == "summ" or nxt == "summon" or nxt == "summons")
+				or (nxt and DR.PlaceEntry and (DR.PlaceEntry(nxt) ~= nil or (nxt2 and DR.PlaceEntry(nxt2) ~= nil))) then
 				hasPortal = true
 				if i == 1 and (nxt == "to" or nxt == "from" or nxt == "me") then startsPortal = true end
 			end

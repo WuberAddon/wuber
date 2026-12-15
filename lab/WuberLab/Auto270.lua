@@ -720,6 +720,73 @@ check({ id = "a270_oops",
 	end })
 
 ---------------------------------------------------------------------------
+-- Portal parser (#957): all 27 public-chat lines through DR.PortalAsk and DR.WouldDo, nothing sent.
+---------------------------------------------------------------------------
+
+local PORTAL_957_LINES = {
+	"wtb port to uc", "WTB portal from TB to UC", "lf port to uc from org",
+	"WTB mage port TB to UC", "LF port TB>UC", "LF Port Org --> UC",
+	"LF port to UC from TB", "wtb port to UC from org", "LF Portal/Sum TB-> UC",
+	"WTB mage portal to UC", "wtb port tb to uc", "lf portal from tb to uc",
+	"lf port TB to UC", "LF port to UC in Org", "LF port ORG to UC",
+	"WTB port TB > UC 60s", "wtb port org to uc 50s", "buying port to UC from TB",
+	"WTB port TB > UC", "WTB Port Org to UC", "any port to UC from TB?",
+	"looking for port to UC.", "wtb port to undercity from thunder bluff", "wtb port uc",
+	"LF portal ORG to UC", "need port to UC", "lf port to uc",
+}
+local PORTAL_957_REJECT = {
+	"portal to Undercity 1g", "Ports to UC 50s", "WTS port to UC 50s",
+	"-- Ports to UC from ORG -- For Tips!", "LF port", "LF MAGE portal",
+}
+
+check({ id = "a271_portal_parser",
+	title = "Portal parser (#957): all 27 public lines through DR.PortalAsk and DR.WouldDo, nothing sent",
+	run = function(W, st)
+		local DR = mod(W, "Drive")
+		if not (has(DR, "PortalAsk") and has(DR, "WouldDo") and has(DR, "char") and has(DR, "opts")) then
+			return "the portal parser or line tester is not in this Wuber"
+		end
+		st.DR = DR
+		return true
+	end,
+	judge = function(W, st, out)
+		local DR = st.DR
+		local ch, opts = DR.char(), DR.opts()
+		local oldOn, oldRole, oldOpen, oldPause, oldServed = DR.on, DR.Role, DR.IsOpen, DR.AutoPauseReason, DR.ServedPlaces
+		local oldDest, oldPrice = ch and ch.dest, ch and ch.price
+		local oldWatch, oldAutoPub, oldAnsPort = opts and opts.watchPublic, opts and opts.autoPublic, opts and opts.answerPortals
+		local badAsk, badDo, badRej = {}, {}, {}
+		local okRun, err = pcall(function()
+			DR.on = true
+			DR.Role = function() return "driver" end
+			DR.IsOpen = function() return true end
+			DR.AutoPauseReason = function() return nil end
+			DR.ServedPlaces = function() return { "Undercity" } end
+			if ch then ch.dest, ch.price = "Undercity", 5000 end
+			if opts then opts.watchPublic, opts.autoPublic, opts.answerPortals = true, true, true end
+			for _, line in ipairs(PORTAL_957_LINES) do
+				if DR.PortalAsk(line) ~= "Undercity" then badAsk[#badAsk + 1] = line end
+				local r = DR.WouldDo(line, "public")
+				if not (r and r.action == "invite") then badDo[#badDo + 1] = line end
+			end
+			for _, line in ipairs(PORTAL_957_REJECT) do
+				local r = DR.WouldDo(line, "public")
+				if DR.PortalAsk(line) ~= nil or (r and r.action == "invite") then badRej[#badRej + 1] = line end
+			end
+		end)
+		DR.on, DR.Role, DR.IsOpen, DR.AutoPauseReason, DR.ServedPlaces = oldOn, oldRole, oldOpen, oldPause, oldServed
+		if ch then ch.dest, ch.price = oldDest, oldPrice end
+		if opts then opts.watchPublic, opts.autoPublic, opts.answerPortals = oldWatch, oldAutoPub, oldAnsPort end
+		if not okRun then
+			return verdict(out, "portal_parser_957", "fail", "error: " .. tostring(err))
+		end
+		local okAll = #badAsk == 0 and #badDo == 0 and #badRej == 0
+		verdict(out, "portal_parser_957", okAll and "pass" or "fail",
+			okAll and ("all %d lines matched Undercity and invited; %d sellers/non-requests rejected"):format(#PORTAL_957_LINES, #PORTAL_957_REJECT)
+				or ("PortalAsk missed %d, WouldDo missed %d, reject leaked %d"):format(#badAsk, #badDo, #badRej))
+	end })
+
+---------------------------------------------------------------------------
 -- Time is gold: fly or summon, from the flight paths this character really has (Core.Places W.OwnWay, UI.Rider.Booking)
 -- The numbers, the place page's card at three rates of "My time is worth", the same page with the flight map unread, a
 -- town whose path the character has, and the booking screen. A made-up driver stands in Wuber's own list while it runs
