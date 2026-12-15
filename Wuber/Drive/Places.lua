@@ -4,7 +4,7 @@
 --   DR.PlaceIn, DR.Mentions, DR.HasGameLink, DR.PublicWant, DR.AskedPlaces, DR.MapOf, DR.PlaceOf, DR.Stations, DR.WorkStations,
 --   DR.MultiStation, DR.StationList, DR.SetStation, DR.StationOf, DR.MyStation, DR.ForMyStation,
 --   DR.DestIn, DR.Route, DR.ArrivedAt
--- Internals: SELL, SELLISH, ADVERT_PHRASES
+-- Internals: SELL, SELLISH, ADVERT_PHRASES, NearWord
 -- Uses: (none)
 -- Later: Drive.Careful (IsWhisperIf at run time)
 -- Events: listens Listen DRIVE_STATIONS; fires DRIVE_STATIONS
@@ -467,7 +467,8 @@ local function singlesNow()
 				local n = entry[i]
 				if type(n) == "string" and allowed(#n) > 0 then
 					-- a name of several words is also matched by one word written without the spaces: joined to it
-					SINGLES[n] = { allowed(#n), (n:gsub(" ", "")) }
+					local spelt = n:gsub(" ", "")
+					SINGLES[n] = { allowed(#n), spelt }
 				end
 			end
 		end
@@ -497,81 +498,90 @@ local function nearWord(word)
 	if WORD_NEAR_N >= 4000 then WORD_NEAR, WORD_NEAR_N = {}, 0 end
 	return near
 end
-function DR.Mentions(words)
-	local mine, others = {}, {}
-	local destEntry = DR.PlaceEntry(DR.Dest and DR.Dest() or "")
-	local singles = singlesNow()
-	local nears = {} -- per word of this line: what it is near
-	local reach = { [0] = 0 } -- reach[i]: the letters of words 1..i written with a space after each (a run of words' length without writing it)
-	for i = 1, #words do reach[i] = reach[i - 1] + #words[i] + 1 end
-	local function scan(names, from, into, skipEntry)
-		for idx = from, #names do
-			local n = names[idx]
-			-- (perf audit) a name's word count, typo allowance and joined spelling do not change: worked out once
-			local info = NAME_INFO[n]
-			if not info then
-				local count = 1
-				for _ in n:gmatch(" ") do count = count + 1 end
-				info = { count, allowed(#n), (n:gsub(" ", "")) }
-				NAME_INFO[n] = info
-			end
-			local nw, limit, joined = info[1], info[2], info[3]
-			if nw == 1 then
-				-- (perf audit) the common case, a one-word name: a word is far from it unless its length is within the allowance
-				local listed = singles[n] ~= nil
-				local ln = #n
-				for i = 1, #words do
-					local chunk = words[i]
-					local lc = #chunk
-					if chunk == n then
-						into[#into + 1] = { at = i, name = n, entry = skipEntry, dist = 0 }
-					elseif limit > 0 and lc >= 4 and lc - ln <= limit and ln - lc <= limit then
-						local dist
-						if listed then
-							local near = nears[i]
-							if not near then near = nearWord(chunk) nears[i] = near end
-							dist = near[n]
-						else
-							dist = distance(chunk, n, limit)
-							if dist > limit then dist = nil end
-						end
-						if dist then into[#into + 1] = { at = i, name = n, entry = skipEntry, dist = dist } end
-					end
-				end
-			else
+Mod.NearWord = nearWord
+-- (perf audit, 2.7.0) What reading one line keeps in tables made once, not for every line: the line's words, what each is
+-- near and the length of each run of words (each line sets them afresh; nothing reads them after it).
+local SCAN_WORDS
+local NEARS, REACH = {}, { [0] = 0 }
+local function scan(names, from, into, skipEntry)
+	local words, nears, reach, singles = SCAN_WORDS, NEARS, REACH, SINGLES
+	for idx = from, #names do
+		local n = names[idx]
+		-- (perf audit) a name's word count, typo allowance and joined spelling do not change: worked out once
+		local info = NAME_INFO[n]
+		if not info then
+			local count = 1
+			for _ in n:gmatch(" ") do count = count + 1 end
+			local spelt = n:gsub(" ", "")
+			info = { count, allowed(#n), spelt }
+			NAME_INFO[n] = info
+		end
+		local nw, limit, joined = info[1], info[2], info[3]
+		if nw == 1 then
+			-- (perf audit) the common case, a one-word name: a word is far from it unless its length is within the allowance
 			local listed = singles[n] ~= nil
 			local ln = #n
 			for i = 1, #words do
-				local hit, dist = false, 0
-				if i + nw - 1 <= #words then
-					-- (perf audit) the run's length is known without writing it: only a run about as long as the name is looked at
-					local clen = reach[i + nw - 1] - reach[i - 1] - 1
-					if clen == ln or (limit > 0 and clen >= 4 and clen - ln <= limit and ln - clen <= limit) then
-						local chunk = table.concat(words, " ", i, i + nw - 1)
-						if chunk == n then
-							hit = true
-						elseif limit > 0 and #chunk >= 4 then
-							dist = distance(chunk, n, limit)
-							hit = dist <= limit
-						end
-					end
-				end
-				if not hit and nw > 1 and limit > 0 and #words[i] >= 4 then
+				local chunk = words[i]
+				local lc = #chunk
+				if chunk == n then
+					into[#into + 1] = { at = i, name = n, entry = skipEntry, dist = 0 }
+				elseif limit > 0 and lc >= 4 and lc - ln <= limit and ln - lc <= limit then
+					local dist
 					if listed then
 						local near = nears[i]
-						if not near then near = nearWord(words[i]) nears[i] = near end
+						if not near then near = nearWord(chunk) nears[i] = near end
 						dist = near[n]
-						hit = dist ~= nil
 					else
-						dist = distance(words[i], joined, limit)
+						dist = distance(chunk, n, limit)
+						if dist > limit then dist = nil end
+					end
+					if dist then into[#into + 1] = { at = i, name = n, entry = skipEntry, dist = dist } end
+				end
+			end
+		else
+		local listed = singles[n] ~= nil
+		local ln = #n
+		for i = 1, #words do
+			local hit, dist = false, 0
+			if i + nw - 1 <= #words then
+				-- (perf audit) the run's length is known without writing it: only a run about as long as the name is looked at
+				local clen = reach[i + nw - 1] - reach[i - 1] - 1
+				if clen == ln or (limit > 0 and clen >= 4 and clen - ln <= limit and ln - clen <= limit) then
+					local chunk = table.concat(words, " ", i, i + nw - 1)
+					if chunk == n then
+						hit = true
+					elseif limit > 0 and #chunk >= 4 then
+						dist = distance(chunk, n, limit)
 						hit = dist <= limit
 					end
 				end
-				if hit then into[#into + 1] = { at = i, name = n, entry = skipEntry, dist = dist } end
 			end
+			if not hit and nw > 1 and limit > 0 and #words[i] >= 4 then
+				if listed then
+					local near = nears[i]
+					if not near then near = nearWord(words[i]) nears[i] = near end
+					dist = near[n]
+					hit = dist ~= nil
+				else
+					dist = distance(words[i], joined, limit)
+					hit = dist <= limit
+				end
 			end
+			if hit then into[#into + 1] = { at = i, name = n, entry = skipEntry, dist = dist } end
+		end
 		end
 	end
+end
+function DR.Mentions(words)
+	local mine, others = {}, {}
+	local destEntry = DR.PlaceEntry(DR.Dest and DR.Dest() or "")
+	singlesNow()
+	-- per word of this line: what it is near
+	for i = 1, #words do NEARS[i] = nil end
+	-- REACH[i]: the letters of words 1..i written with a space after each (a run of words' length without writing it)
+	for i = 1, #words do REACH[i] = REACH[i - 1] + #words[i] + 1 end
+	SCAN_WORDS = words
 	scan(DR.DestNames(), 1, mine)
 	local found = {}
 	for _, entry in ipairs(PLACES) do

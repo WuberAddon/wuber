@@ -346,10 +346,49 @@ local ROWS = { {}, {}, {} }
 -- (perf audit, 26 Nov 2026) Most words a chat line holds are nowhere near a place name, and the grid below costs
 -- length x length steps for each name. Every edit (added, dropped, changed, two swapped) takes at most one letter
 -- of a away from b's letters, so when more than limit of a's letters have no partner in b the distance is over
--- the limit: said after one pass over each word. A count of the letters, kept for every call (no tables made per call).
+-- the limit: said after one pass over the word.
+-- (2.7.0) Most words are far from most place names (a word of six letters shares two or three letters with a name), and
+-- counting both words' letters was most of the cost of reading a chat line, which holds each new word against the
+-- hundred and more names. So first one cheap pass: a name's letters (a to z, the apostrophe, the space and the hyphen)
+-- are one number, a bit for each letter it has (made once and kept: the place names come to about five hundred
+-- spellings, so up to 1,024 are kept), and a word's letters that the name has none of are counted against it, stopping
+-- as soon as there are more than limit of them. Each of those has no partner in the name, so the count below would
+-- have found at least as many: the answer is the same for every pair, and no string, table or pattern is made per
+-- call. (A letter outside that list is not counted by this pass, only by the count below.)
+local BIT, BIT2 = {}, {} -- letter -> 2^k, 2^(k+1)
+do
+	local alphabet = "abcdefghijklmnopqrstuvwxyz' -"
+	for k = 1, #alphabet do
+		local c = alphabet:byte(k)
+		BIT[c], BIT2[c] = 2 ^ (k - 1), 2 ^ k
+	end
+end
+local MASK, MASK_N = {}, 0
+local function maskOf(b)
+	local m = MASK[b]
+	if m then return m end
+	m = 0
+	for j = 1, #b do
+		local c = b:byte(j)
+		local p = BIT[c]
+		if p and m % BIT2[c] < p then m = m + p end
+	end
+	if MASK_N >= 1024 then MASK, MASK_N = {}, 0 end -- (names are fixed: this only turns over for spellings made up on the spot)
+	MASK[b], MASK_N = m, MASK_N + 1
+	return m
+end
 local LETTERS = {}
 for c = 0, 255 do LETTERS[c] = 0 end -- every letter has its slot from the start: counting and clearing never grows or shrinks the table
 local function farApart(a, b, limit)
+	local m, out = maskOf(b), 0
+	for i = 1, #a do
+		local c = a:byte(i)
+		local p = BIT[c]
+		if p and m % BIT2[c] < p then
+			out = out + 1
+			if out > limit then return true end
+		end
+	end
 	for j = 1, #b do
 		local c = b:byte(j)
 		LETTERS[c] = LETTERS[c] + 1
