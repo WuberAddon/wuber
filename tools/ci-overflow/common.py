@@ -8,12 +8,13 @@ import urllib.error
 import urllib.request
 
 OVERFLOW_REPO = "wuber-garage/wuber-overflow"
-OVERFLOW_FILE = ".github/workflows/overflow.yml"
+OVERFLOW_FILE = ".github/workflows/split.yml"
 HEAVY_FILE = ".github/workflows/checks-heavy.yml"
 HEAVY_USES = "WuberAddon/wuber/" + HEAVY_FILE
 HEAVY_JOBS = 33  # suite x18, layout x9, layout-extra, layout-languages x5
+OVERFLOW_JOBS = 20  # of those, the overflow's share (checks-heavy.yml input part=overflow): suite x11, layout x5, extra, languages x3
 HERE = os.path.dirname(os.path.abspath(__file__))
-MIRROR = os.path.join(HERE, "overflow.yml")
+MIRROR = os.path.join(HERE, "split.yml")
 USES_RE = re.compile(r"(uses:\s*" + re.escape(HEAVY_USES) + r")@(\S+)")
 
 
@@ -66,7 +67,7 @@ def api(path, raw=False, tries=3, method="GET", data=None):
             if i == tries - 1 or method != "GET":
                 raise
         except (urllib.error.URLError, TimeoutError, OSError):
-            if i == tries - 1:
+            if i == tries - 1 or method != "GET":  # a POST is tried once: its failure must reach the caller
                 raise
         time.sleep(3 * (i + 1))
 
@@ -82,8 +83,8 @@ def remote_blob(repo, path, ref):
 
 
 def find_run(name):
-    """The newest overflow.yml run named name (started by workflow_dispatch), or None."""
-    d = api("repos/%s/actions/workflows/overflow.yml/runs?event=workflow_dispatch&per_page=100" % OVERFLOW_REPO) or {}
+    """The newest split.yml run named name (started by workflow_dispatch), or None."""
+    d = api("repos/%s/actions/workflows/split.yml/runs?event=workflow_dispatch&per_page=100" % OVERFLOW_REPO) or {}
     runs = [r for r in d.get("workflow_runs", []) if r.get("display_title") == name]
     runs.sort(key=lambda r: r.get("id", 0))
     return runs[-1] if runs else None

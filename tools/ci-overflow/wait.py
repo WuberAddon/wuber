@@ -2,13 +2,14 @@
 """ci.yml job "overflow-wait": wait for the overflow run of this commit and pass its result on.
 
 Outputs: result = success | failure | fallback, url, run_id.
-  success   the overflow run passed, and it is proven to be ours: the run of tools/ci-overflow/overflow.yml (same text but
+  success   the overflow run passed, and it is proven to be ours: the run of tools/ci-overflow/split.yml (same text but
             the @ref) on the overflow repository's main, started by workflow_dispatch, named after this run and commit,
             and it called checks-heavy.yml with the very bytes of this commit's file (referenced_workflows), all
-            33 heavy jobs present and green
+            20 jobs of the overflow's share present and green
   failure   the same proven run failed: a real red, the job fails so all-checks fails (the run's link is printed)
-  fallback  no run started in CI_OVERFLOW_START_MINUTES (default 8), or it could not be proven, or it was cancelled,
-            or it ran over 90 minutes: ci.yml's "heavy" job then runs the checks here, so a check is never lost
+  fallback  no run started in CI_OVERFLOW_START_MINUTES (default 3), or it could not be proven, or it was cancelled,
+            or it ran over 90 minutes, or GitHub could not be read: ci.yml's "fallback" job then runs those checks here,
+            so a check is never lost
 """
 import os
 import sys
@@ -32,10 +33,10 @@ def proof_problem(run, mirror_text, ref_blob, local_heavy_blob):
     if run.get("head_branch") != "main":
         return "not on the overflow repository's main (%s)" % run.get("head_branch")
     if mirror_text is None:
-        return "its overflow.yml cannot be read"
+        return "its split.yml cannot be read"
     with open(common.MIRROR, encoding="utf-8") as fh:
         if common.normalise(fh.read()) != common.normalise(mirror_text):
-            return "its overflow.yml differs from tools/ci-overflow/overflow.yml"
+            return "its split.yml differs from tools/ci-overflow/split.yml"
     if ref_blob is None:
         return "it did not call %s" % common.HEAVY_USES
     if ref_blob != local_heavy_blob:
@@ -53,15 +54,16 @@ def heavy_ref_blob(run, repo):
 
 def jobs_problem(jobs):
     heavy = [j for j in jobs if j.get("name", "").startswith("heavy / ")]
-    if len(heavy) < common.HEAVY_JOBS:
-        return "only %d of the %d heavy jobs ran" % (len(heavy), common.HEAVY_JOBS)
-    bad = [j["name"] for j in heavy if j.get("conclusion") != "success"]
+    ran = [j for j in heavy if j.get("conclusion") != "skipped"]  # the home share's jobs never appear here as run
+    if len(ran) < common.OVERFLOW_JOBS:
+        return "only %d of the %d heavy jobs of the overflow's share ran" % (len(ran), common.OVERFLOW_JOBS)
+    bad = [j["name"] for j in ran if j.get("conclusion") != "success"]
     return ("not green: " + ", ".join(bad)) if bad else None
 
 
 def main(env=os.environ, sleep=time.sleep, clock=time.monotonic):
     name = common.title(env["REPO"], env["RUN_ID"], env["RUN_ATTEMPT"], env["SHA"])
-    start_limit = float(env.get("CI_OVERFLOW_START_MINUTES") or 8) * 60
+    start_limit = float(env.get("CI_OVERFLOW_START_MINUTES") or 3) * 60
     local_heavy = common.local_blob(common.HEAVY_FILE)
     t0 = clock()
     proven = False
@@ -92,11 +94,17 @@ def main(env=os.environ, sleep=time.sleep, clock=time.monotonic):
             if problem:
                 return fallback(env, "the overflow run %s cannot be trusted: %s" % (run.get("html_url"), problem), run)
             proven = True
-            print("overflow run %s: proven (same overflow.yml, same checks-heavy.yml, this commit)" % run.get("html_url"))
+            print("overflow run %s: proven (same split.yml, same checks-heavy.yml, this commit)" % run.get("html_url"))
         status = run.get("status")
         if status == "completed":
-            d = common.api("repos/%s/actions/runs/%s/jobs?per_page=100&filter=latest"
-                           % (common.OVERFLOW_REPO, run["id"])) or {}
+            try:
+                d = common.api("repos/%s/actions/runs/%s/jobs?per_page=100&filter=latest"
+                               % (common.OVERFLOW_REPO, run["id"])) or {}
+            except Exception as e:
+                if run.get("conclusion") != "failure":  # a real red stays red; anything else runs here again
+                    return fallback(env, "could not read the overflow run's jobs (%s)" % e)
+                print("could not read the overflow run's jobs (%s)" % e)
+                d = {}
             jobs = d.get("jobs", [])
             for j in sorted(jobs, key=lambda j: j.get("name", "")):
                 print("  %-55s %s" % (j.get("name"), j.get("conclusion")))
@@ -131,5 +139,13 @@ def fallback(env, why, run=None):
     return 0
 
 
+def run(env=os.environ):
+    """main(), but whatever goes wrong while waiting means fallback: the checks run at home, a good change never fails."""
+    try:
+        return main(env)
+    except Exception as e:
+        return fallback(env, "waiting for the overflow broke (%s: %s)" % (type(e).__name__, e))
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())
