@@ -67,7 +67,7 @@ return {
 			["customers_mail/folded | Customers.lua:747(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('上次：17 Nov · Orgrimmar~')",
 			["customers_mail/unfolded | Customers.lua:747(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('上次：17 Nov · Orgrimmar~')",
 			["demand/unfolded | \"3位乘客 · 40s–60s · 最新2分...\" | tofu"] = "tofu: U+2013 – is not in arkai_t.ttf (gb2312)",
-			["demand/unfolded | Console.lua:421(Tokens.lua) gold | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (bottom by 3) ('3g 80s')",
+			["demand/unfolded | Console.lua:432(Tokens.lua) gold | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (bottom by 3) ('3g 80s')",
 			["earnings/unfolded | \"最佳时段：19:00–22:00\" | tofu"] = "tofu: U+2013 – is not in arkai_t.ttf (gb2312)",
 			["earnings/unfolded | Earnings.lua:438(Tokens.lua) text | overlap"] = "overlap: overlaps Earnings.lua:436(Tokens.lua) text '试试周一 22:00' (9 x 13) ('最佳时段：19:00–22:00')",
 			["earnings_empty/unfolded | Earnings.lua:734(Tokens.lua) label | cut"] = "cut: cut short ('...') ('重置统计')",
