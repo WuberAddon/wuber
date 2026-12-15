@@ -356,21 +356,22 @@ end
 local CHIP_H, CHIP_GAP, CHIP_CHROME = 24, 8, 34 -- the pill's own height, its gap to the heading, dot and padding
 
 -- What the chip says, from Stowaways alone: "here" (a spot where the rider stands, gold), "count" (spots still out today)
--- or "done" (every spot of today picked up, muted), then its words. nil: no chip (Stowaways off, nothing out or picked
--- up today).
+-- or "done" (every spot of today picked up, muted), then its words, then its short form for a window too narrow for the
+-- words on one line (the count alone; nothing for "here", the colour says it). "done" is always the dot alone: its
+-- words are the tooltip's. nil: no chip (Stowaways off, nothing out or picked up today).
 function FM.ChipState()
 	local S = stow()
 	if not S then return nil end
 	local ok, got = S.Safe("chip", function()
 		local reason = S.RowReason()
-		if reason and reason.kind == "here" then return { "here", reason.text } end
+		if reason and reason.kind == "here" then return { "here", reason.text, "" } end
 		local left = S.Left()
-		if left > 0 then return { "count", W.Plural(left, "%d Stowaway out today", "%d Stowaways out today") } end
+		if left > 0 then return { "count", W.Plural(left, "%d Stowaway out today", "%d Stowaways out today"), tostring(left) } end
 		local spots, _, now = S.Today()
-		if spots and #S.Visible(spots, now) > 0 then return { "done", W.L["All of today's Stowaways picked up."] } end
+		if spots and #S.Visible(spots, now) > 0 then return { "done", W.L["All of today's Stowaways picked up."], "" } end
 		return nil
 	end)
-	if ok and type(got) == "table" then return got[1], got[2] end
+	if ok and type(got) == "table" then return got[1], got[2], got[3] end
 	return nil
 end
 
@@ -381,17 +382,18 @@ local function buildChip(parent)
 	c.fill = T.PillFill(c, "raised", CHIP_H, "BACKGROUND", 0)
 	c.dot = T.Circle(c, 8, "gold", "ARTWORK")
 	c.dot:SetPoint("LEFT", c, "LEFT", 10, 0)
-	-- the words: one line while they fit, two (never cut) when the language needs them
+	-- the words: one line, or the short form when they do not fit (paintChip)
 	c.label = T.Text(c, "caption", "white", "LEFT", "bold")
 	c.label:SetPoint("LEFT", c.dot, "RIGHT", 6, 0)
-	Try(c.label, "SetWordWrap", true)
-	T.Lines(c.label, 2)
+	Try(c.label, "SetWordWrap", false)
+	T.Lines(c.label, 1)
 	T.Press(c, { fill = c.fill })
 	safeScript(c, "OnClick", function()
 		local S = W.Stow
 		if type(S) == "table" and type(S.OpenShelf) == "function" then S.Safe("chip", S.OpenShelf) end
 	end)
-	T.Tip(c, W.L["Stowaways"])
+	-- the tip carries the whole sentence: the chip shows it only when it fits on one line (never for "done")
+	T.Tip(c, W.L["Stowaways"], function(f) return f.tipWords end)
 	return c
 end
 
@@ -405,7 +407,7 @@ local function plainHeading(w)
 	end
 end
 
-local function paintChip(c, w, kind, text)
+local function paintChip(c, w, kind, text, short)
 	local head = w.heading
 	local headW = math.min(INNER - 80, math.ceil(T.FitWidth(head, head:GetText() or "")) + 12)
 	head:SetWidth(headW)
@@ -414,20 +416,42 @@ local function paintChip(c, w, kind, text)
 	c.label:SetTextColor(T.RGB(kind == "here" and "gold" or kind == "done" and "muted" or "white"))
 	c.dot:SetVertexColor(T.RGB(kind == "done" and "glow" or "gold"))
 	c.fill:SetColor(kind == "here" and "gold" or "raised", kind == "here" and 0.16 or nil)
-	c.label:SetWidth(room)
-	c.label:SetText(text)
-	local wide = math.ceil(T.FitWidth(c.label, text))
-	local lw = math.min(room, wide)
-	c.label:SetWidth(lw)
-	c.label:SetText(text)
+	c.tipWords = text
+	-- the words on ONE line, or the short form (the count alone, or the dot alone): a chip never takes two lines, so it
+	-- never reaches the line under the heading, whatever the language, window or size ("done" is always the dot)
+	local words = text
+	if kind == "done" then
+		words = ""
+	else
+		c.label:SetWidth(room)
+		c.label:SetText(text)
+		if math.ceil(T.FitWidth(c.label, text)) > room then words = short or "" end
+	end
+	local w1 = 0
+	if words ~= "" then
+		c.label:SetWidth(room)
+		c.label:SetText(words)
+		w1 = math.min(room, math.ceil(T.FitWidth(c.label, words)))
+		c.label:SetWidth(w1)
+		c.label:SetText(words)
+		c.label:Show()
+		c.dot:ClearAllPoints()
+		c.dot:SetPoint("LEFT", c, "LEFT", 10, 0)
+	else
+		c.label:SetText("")
+		c.label:Hide()
+		c.dot:ClearAllPoints()
+		c.dot:SetPoint("CENTER", c, "CENTER", 0, 0)
+	end
+	local cw = words ~= "" and (w1 + CHIP_CHROME) or CHIP_H
 	local h = CHIP_H
-	if wide > room then h = math.max(CHIP_H, math.ceil(N(c.label:GetStringHeight()) or 0) + 12) end
-	c:SetSize(lw + CHIP_CHROME, h)
+	c:SetSize(cw, h)
 	c.fill:SetHeight(h)
 	local top = 8 + math.floor((line - h) / 2)
 	c:ClearAllPoints()
 	c:SetPoint("TOPRIGHT", w, "TOPLEFT", PAD + INNER, -top)
-	-- a chip taller than the heading line and its gap (two lines of words) moves the line under it down, so nothing overlaps
+	-- a chip taller than the heading line and its gap moves the line under it down, so nothing overlaps (the chip is one
+	-- line high now, so this is 0 unless the heading's own line is shorter than the chip)
 	local extra = math.max(0, top + h - (8 + line) - 2) -- (the 2 is the gap the line already keeps)
 	if w.count then w.count:ClearAllPoints(); w.count:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -2 - extra) end
 	w.chipWide = true
@@ -435,12 +459,12 @@ local function paintChip(c, w, kind, text)
 end
 
 --- The chip beside the heading of "Where to?": how many of today's Stowaways are still out, "A Stowaway is here!" in
---- gold when one is where the rider stands, "All of today's Stowaways picked up." when none is left. It takes no
---- height of its own (the heading's line); a click opens the Stowaways page. Gone with Stowaways off. Never throws.
+--- gold when one is where the rider stands, a muted dot (its tip: "All of today's Stowaways picked up.") when none is
+--- left. One line high, on the heading's line; a click opens the Stowaways page. Gone with Stowaways off. Never throws.
 function FM.WhereChip(w)
 	W.Safe("flight map", function()
 		if type(w) ~= "table" or not w.heading then return end
-		local kind, text = FM.ChipState()
+		local kind, text, short = FM.ChipState()
 		local c = st.chip
 		if not kind then
 			if c then c:Hide() end
@@ -452,7 +476,7 @@ function FM.WhereChip(w)
 			c = buildChip(w)
 			st.chip = c
 		end
-		paintChip(c, w, kind, text)
+		paintChip(c, w, kind, text, short)
 	end)
 end
 

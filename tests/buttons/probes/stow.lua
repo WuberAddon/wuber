@@ -112,9 +112,9 @@ return {
 		check = function(ctx) assert(screen(ctx) == "stow", "not the Stowaways page: " .. tostring(screen(ctx))) end,
 	},
 	{
-		id = "All of today's Stowaways picked up. <Button> @FlightMap.lua",
+		id = "[pill] <Button> @FlightMap.lua",
 		on = "where_chip_done",
-		does = "The muted chip beside Where to? (all picked up) opens the Stowaways page.",
+		does = "The muted dot beside Where to? (all picked up; its tip says so) opens the Stowaways page.",
 		check = function(ctx) assert(screen(ctx) == "stow", "not the Stowaways page: " .. tostring(screen(ctx))) end,
 	},
 }

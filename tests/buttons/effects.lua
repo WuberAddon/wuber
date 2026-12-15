@@ -191,7 +191,7 @@ G.rider3 = {
 	{ id = "1 Stowaway out today <Button> @FlightMap.lua", action = "click", on = "where_to_empty", expect = "changed" },
 	{ id = "3 Stowaways out today <Button> @FlightMap.lua", action = "click", on = "where_chip_count", expect = "changed" },
 	{ id = "A Stowaway is here! <Button> @FlightMap.lua", action = "click", on = "where_chip_here", expect = "changed" },
-	{ id = "All of today's Stowaways picked up. <Button> @FlightMap.lua", action = "click", on = "where_chip_done", expect = "changed" },
+	{ id = "[pill] <Button> @FlightMap.lua", action = "click", on = "where_chip_done", expect = "changed", why = "the chip's dot alone (all picked up): its words are the tip's" },
 	{ id = "Passenger list <Button> @Card.lua", action = "click", on = "flightmap_page", expect = "changed" },
 	{ id = "Show me <Button> @FlightMap.lua", action = "click", on = "flightmap_card", expect = "changed" },
 	{ id = "[icons] <Button> @FlightMap.lua", action = "click", on = "flightmap_card", expect = "changed" },
