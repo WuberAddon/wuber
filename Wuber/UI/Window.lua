@@ -1340,6 +1340,9 @@ function UI.Show(screen, arg)
 		return true
 	end
 	if low == "place" then
+		-- (2.7.0) never the other faction's own town, whoever asks (W.PlaceUsable: the one side rule)
+		local want = type(arg) == "table" and S(arg.name) or S(arg)
+		if want and call(W.PlaceUsable, want) == false then return false end
 		UI.Toggle(true)
 		if ui.tab ~= "Ride" then UI.SelectTab("Ride") end
 		local rv0 = rideView()
