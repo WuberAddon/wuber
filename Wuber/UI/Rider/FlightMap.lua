@@ -1,14 +1,16 @@
 -- Module: UI.Rider.FlightMap
--- Purpose: the flight map's row on the Ride page, its page (the flight paths this character lacks and who can
---   summon the player there) and the once-per-account card beside the flight map. Reads only: nothing is sent,
+-- Purpose: Explore (2.7.0): its row on the Ride page, its page with two shelves (the Stowaways shelf, then the flight
+--   paths this character lacks and who can summon the player there) and the once-per-account card beside the flight
+--   map. A lacked flight path in the same place or zone as one of today's spots says so. Reads only: nothing is sent,
 --   nothing is clicked for the player; a row opens the place page or the driver's page Wuber already has.
 -- API: W.UI.FlightMap, W.UI.FlightMap.State, W.UI.FlightMap.HomeSlot, W.UI.FlightMap.EmptySlot,
---   W.UI.FlightMap.DropEmpty, W.UI.FlightMap.WhereSlot, W.UI.FlightMap.Build,
+--   W.UI.FlightMap.Yield, W.UI.FlightMap.DropEmpty, W.UI.FlightMap.WhereSlot, W.UI.FlightMap.Build,
 --   W.UI.FlightMap.Card, W.UI.FlightMap.TryCard, W.UI.FlightMap.HideCard, W.UI.FlightMap.StandIn
 -- Internals: buildRow, paintRow, buildPage, updatePage, buildCard, continentName
 -- Uses: UI.Kit, Core.Places, Core.FlightKnown, Net.Explore
--- Later: UI.Rider.Home (the two slots), UI.Window (the page), UI.Bird (the card)
--- Events: listens On TAXIMAP_CLOSED, On PLAYER_REGEN_DISABLED, OnLogin
+-- Later: UI.Rider.Home (the two slots), UI.Window (the page), UI.Bird (the card), UI.Stow.Card (through W.Stow, only
+--   while Stowaways is built: the shelf, the row's count and reason, today's spots)
+-- Events: listens Listen STOW, Listen SETTINGS, On TAXIMAP_CLOSED, On PLAYER_REGEN_DISABLED, OnLogin
 -- Standalone: no
 -- Test: tests/ui/rider/flightmap_test.lua
 -- From: new in Wuber 2.7.0
@@ -70,15 +72,31 @@ local function summary()
 	return out
 end
 
--- The row's state, or nil when nothing is shown: off, no continent counted yet, or all learned and said once.
+-- Stowaways, while it is built and on: the public table, else nil
+local function stow()
+	local S = W.Stow
+	if type(S) == "table" and type(S.IsOn) == "function" and S.IsOn() then return S end
+	return nil
+end
+
+-- The row's state, or nil when neither part has something to say. s.flight: the flight map's part (not when it is off,
+-- no continent is counted yet, or all learned was said once); s.stow: spots still out today; s.reason: what is true
+-- right now (Stow.RowReason: a spot where you stand, the rare one).
 function FM.State()
-	if not on() then return nil end
-	local s = summary()
-	if #s.checked == 0 then return nil end
-	if s.complete then
+	local s = on() and summary() or { checked = {}, unchecked = {} }
+	local flight = #s.checked > 0
+	if flight and s.complete then
 		local f = W.Char().fly
-		if f and f.doneShown and not st.shownDone then return nil end
+		if f and f.doneShown and not st.shownDone then flight = false end
 	end
+	local S, left, reason = stow(), 0, nil
+	if S then
+		left = S.Left()
+		local ok, r = S.Safe("row reason", S.RowReason)
+		if ok then reason = r end
+	end
+	if not (flight or left > 0 or reason) then return nil end
+	s.flight, s.stow, s.reason = flight, left, reason
 	return s
 end
 
@@ -91,13 +109,24 @@ local function isNew()
 	return now - (e.since or now) < NEW_DAYS * 86400
 end
 
-local function rowLine(s)
+local function flightLine(s)
 	if s.complete then return W.Lf("All %d flight paths. Nice one!", s.total) end
 	local one, other = s.checked[1], s.unchecked[1]
 	if other then
 		return W.Lf("%s: %d of %d. %s: open a flight map there to count it.", one.name, one.known, one.total, other.name)
 	end
 	return W.Lf("%d of %d flight paths", s.known, s.total)
+end
+
+local function rowLine(s)
+	if s.reason then return s.reason.text end
+	if s.stow == 0 then return flightLine(s) end
+	local out = W.Plural(s.stow, "%d Stowaway out today", "%d Stowaways out today")
+	if not s.flight then return out end
+	if s.complete then return flightLine(s) end -- (said once)
+	-- a continent not counted yet is left out of the two numbers: the page says to open a flight map there
+	local counted = s.unchecked[1] and s.checked[1] or s
+	return W.Lf("Flight map %d of %d", counted.known, counted.total) .. " \194\183 " .. out
 end
 
 ---------------------------------------------------------------------------
@@ -124,7 +153,8 @@ end
 
 local function paintRow(r, s, compact)
 	local row, new = r, isNew()
-	row.label:SetText(W.L["FLIGHT MAP"]) -- (the row's label is as wide as its words)
+	-- (the row's label is as wide as its words)
+	row.label:SetText((s.reason or not s.flight) and W.L["STOWAWAYS"] or W.L["FLIGHT MAP"])
 	r.tag:SetText(W.L["New"])
 	r.label:SetShown(not compact)
 	r.tag:SetShown(new and not compact)
@@ -134,7 +164,7 @@ local function paintRow(r, s, compact)
 	r.line:SetPoint("TOPLEFT", r, "TOPLEFT", PAD, -top)
 	h = math.ceil(top + h + 6)
 	r:SetHeight(h)
-	if s.complete then
+	if s.complete and s.flight and not s.reason then
 		st.shownDone = true
 		local f = W.Char().fly
 		if f then f.doneShown = true end
@@ -147,6 +177,7 @@ local function rowFor(key, parent)
 	if not r or r:GetParent() ~= parent then
 		if r then r:Hide() end
 		r = buildRow(parent)
+		T.Tip(r, W.L["Explore"])
 		st.rows[key] = r
 	end
 	return r
@@ -157,16 +188,23 @@ local function hideRow(key)
 	if r then r:Hide() end
 end
 
--- The driver list's row. Home asks "top" first (there while it is "New" and drivers are listed), then, with an
+-- the row stands above the drivers while it is "New" or something is true right now
+local function rises(s) return isNew() or s.reason ~= nil end
+
+-- The driver list's row. Home asks "top" first (there while it rises and drivers are listed), then, with an
 -- empty list, "empty" as the last card above the empty state (Home hides it again when that leaves no room), or
--- "under" the driver rows (its standing place). Returns the room used and the row; never throws (0 on any error).
-function FM.HomeSlot(content, x, y, where, empty)
+-- "under" the driver rows (its standing place). tight (said with "top", kept for "under"): the folded list with "Your
+-- usual" or "For you" in it has no room above the drivers, so the row stays under them. Returns the room used and the
+-- row; never throws (0 on any error).
+function FM.HomeSlot(content, x, y, where, empty, tight)
 	local ok, h, row = pcall(function()
 		local s = FM.State()
 		if not s then hideRow("list") return 0 end
+		if where == "top" then st.tight = tight end
+		local up = rises(s) and not st.tight
 		if where == "top" then
-			if empty or not isNew() then hideRow("list") return 0 end
-		elseif where == "under" and (empty or isNew()) then
+			if empty or not up then hideRow("list") return 0 end
+		elseif where == "under" and (empty or up) then
 			return 0
 		end
 		local r = rowFor("list", content)
@@ -186,6 +224,22 @@ function FM.EmptySlot(s, content, x)
 	if not row then return end
 	s.flightRow, s.flightH, s.flightPrev = row, h, s.emptyUnder
 	s.listTop, s.emptyUnder = s.listTop + h, row
+end
+
+-- The empty list with the Group Finder card under the row: the row steps aside before the card would have to move
+-- below the empty state (the card gets a ride now; the row does not).
+function FM.Yield(s, content, pad)
+	local h = s.flightH
+	s.flightRow:Hide()
+	s.flightRow = nil
+	local y = s.listTop - (s.gfBlockH or 0) - 8 - h
+	s.gfFirst:ClearAllPoints()
+	if s.flightPrev then
+		s.gfFirst:SetPoint("TOPLEFT", s.flightPrev, "BOTTOMLEFT", 0, -8)
+	else
+		s.gfFirst:SetPoint("TOPLEFT", content, "TOPLEFT", pad, -y)
+	end
+	s.listTop, s.preGfTop, s.preGfUnder = s.listTop - h, s.preGfTop - h, s.flightPrev
 end
 
 -- No room for the empty state beside it: the row steps aside and the empty state takes its old place (belowGF:
@@ -240,8 +294,61 @@ end
 
 local money = KitMod.money
 
+-- today's spots of this side that a trip could still take in: not picked up, not over, no surprise still hidden; the
+-- rare one first, then the earliest. nil with Stowaways off.
+local function todaysSpots()
+	local S = stow()
+	if not S then return nil end
+	local ok, list = S.Safe("double value", function()
+		local spots, _, now = S.Today()
+		if not spots then return nil end
+		local out = {}
+		for i, sp in ipairs(spots.slots) do
+			if sp.to > now and not S.Got(spots.day, sp.id) and (not sp.surprise or S.Got(spots.day, sp.after)) then
+				out[#out + 1] = { spot = sp, at = i }
+			end
+		end
+		table.sort(out, function(a, b)
+			local ra, rb = a.spot.rarity == "rare", b.spot.rarity == "rare"
+			if ra ~= rb then return ra end
+			if a.spot.from ~= b.spot.from then return a.spot.from < b.spot.from end
+			return a.at < b.at
+		end)
+		return out
+	end)
+	return ok and list or nil
+end
+
+local function zoneOf(name)
+	local p = name and W.ExactPlace(name)
+	if not p then return nil end
+	return p.kind == "zone" and p.name or p.zone
+end
+
+-- "one summon, two wins": the line for a lacked flight path that shares its place, else its zone, with a spot; or nil
+local function doubleLine(id, town, spots)
+	if not spots then return nil end
+	local master = W.FlightMasterPlace(id)
+	local own = master and master.name
+	local zone = zoneOf(own or town)
+	local hit, where
+	for _, e in ipairs(spots) do
+		if e.spot.place == town or e.spot.place == own then hit, where = e.spot, e.spot.place break end
+	end
+	if not hit and zone then
+		for _, e in ipairs(spots) do
+			if zoneOf(e.spot.place) == zone then hit, where = e.spot, zone break end
+		end
+	end
+	local S = stow()
+	local creature = hit and S and S.BY_ID[hit.creature]
+	if not creature then return nil end
+	local hours = hit.to - hit.from >= S.TIMES.day and "24h" or (S.Clock(hit.from) .. "-" .. S.Clock(hit.to))
+	return W.Lf("%s: flight path and %s, %s", W.PlaceLabel(where), creature.name, hours)
+end
+
 -- one missing flight path as the page shows it: { title, lines, open = function or nil }
-local function pathRow(id)
+local function pathRow(id, spots)
 	local n = W.FLY.TaxiData().nodes[id]
 	local town = W.Explore.PlaceOf(id)
 	local e = W.Explore.For(id)
@@ -261,6 +368,7 @@ local function pathRow(id)
 	else
 		out.rowPara[#out.rowPara + 1] = W.L["Nobody summons there right now"]
 	end
+	out.rowPara[#out.rowPara + 1] = doubleLine(id, town, spots)
 	local minutes, from = W.Explore.Floor(id)
 	if minutes then
 		out.rowPara[#out.rowPara + 1] = W.Lf("From %s, your nearest flight path: a ride of at least %d min", from, minutes)
@@ -305,14 +413,26 @@ local function updatePage(s)
 		fs:Show()
 		y = y + h + (gap or 6)
 	end
+	-- the Stowaways shelf first (it changes every day); it takes no room while Stowaways is off
+	local S = W.Stow
+	if type(S) == "table" and type(S.ExploreShelf) == "function" then
+		local room, shelf = S.ExploreShelf(content, INNER, PAD, y)
+		if shelf then shelf.onResize = s.update end
+		if room == 0 and content.wuberStowShelf then content.wuberStowShelf:Hide() end
+		if room > 0 then
+			y = y + room + 6
+			linePara("section", W.L["FLIGHT MAP"], 6)
+		end
+	end
 	-- the chips: one line a continent
 	for _, c in ipairs(sum.checked) do linePara("chip", W.Lf("%s: counted", c.name), 2) end
 	for _, c in ipairs(sum.unchecked) do linePara("chip", W.Lf("%s: not counted yet", c.name), 2) end
 	y = y + 6
 	local open, none = {}, {}
+	local spots = todaysSpots()
 	for _, c in ipairs(sum.checked) do
 		for _, id in ipairs(c.missing) do
-			local row = pathRow(id)
+			local row = pathRow(id, spots)
 			if row.open then open[#open + 1] = row else none[#none + 1] = row end
 		end
 	end
@@ -381,7 +501,7 @@ function FM.Build(body)
 	s.title = T.Text(f, "heading", "white", "LEFT", "bold")
 	s.title:SetPoint("LEFT", s.back, "RIGHT", 12, 0)
 	s.title:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, -32)
-	s.title:SetText(W.L["Flight map"])
+	s.title:SetText(W.L["Explore"])
 	s.scroll = T.Scroll(f, { snap = true }) -- (whole rows: a row is never cut at the foot)
 	s.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -54)
 	s.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 8)
@@ -548,6 +668,15 @@ function FM.TryCard(standIn) -- (standIn: a screenshot's and the layout check's 
 	A.FadeIn(c, 0.2)
 	return true
 end
+
+-- Stowaways turned on or off: the page lays its shelves out again
+local function relayout()
+	if st.page then W.Safe("flight map", st.page.update) end
+end
+W.Listen("STOW", relayout)
+W.Listen("SETTINGS", function(key)
+	if key == "stowOff" then relayout() end
+end)
 
 -- the player's own close of the flight map counts as seen; a fight hiding it does not
 W.On("TAXIMAP_CLOSED", function()

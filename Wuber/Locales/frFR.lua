@@ -4496,6 +4496,11 @@ L["By summon: %s, usually about %s."] = "Par invocation : %s, en général envir
 L["Open a flight map here once and Wuber can compare flying with a summon."] = "Ouvrez une carte des vols ici une fois et Wuber pourra comparer le vol à une invocation."
 L["What an hour of your time is worth, in gold. Wuber uses it to tell you if a fare is worth it, before you book. It's your number: set it how you like."] = "Ce que vaut une heure de votre temps, en or. Wuber s'en sert pour vous dire si un prix vaut le coup, avant de réserver. C'est votre chiffre : réglez-le comme vous voulez."
 
+-- UI/Rider/FlightMap.lua
+L["Explore"] = "Explorer"
+L["Flight map %d of %d"] = "Carte de vol %d sur %d"
+L["%s: flight path and %s, %s"] = "%s : trajet de vol et %s, %s"
+
 -- UI/Driver/Rows.lua (2.7.0)
 L["Recent rides (%d of %d)"] = "Courses récentes (%d sur %d)"
 L["(%s Tip)"] = "(pourboire %s)"

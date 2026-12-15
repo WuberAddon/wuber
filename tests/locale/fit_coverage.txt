@@ -7,6 +7,8 @@ drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Pioneer Driver
 drawn	%d Pioneer Drivers
+drawn	%d Stowaway out today
+drawn	%d Stowaways out today
 drawn	%d Warlock
 drawn	%d Wuber player checked for drivers
 drawn	%d Wuber players checked for drivers
@@ -320,6 +322,7 @@ drawn	Equal
 drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
 drawn	Exit the game completely and start it again once: this update adds new files.
+drawn	Explore
 drawn	Explorer
 drawn	FLIGHT PATHS NOTED
 drawn	Far Post
@@ -342,6 +345,7 @@ drawn	First fare!
 drawn	First rider
 drawn	Five in a Shift
 drawn	Flight map
+drawn	Flight map %d of %d
 drawn	Flight offers
 drawn	Fly
 drawn	Flying you didn't have to do.
@@ -612,6 +616,7 @@ drawn	Riding
 drawn	Rose
 drawn	Running
 drawn	Rush Hour
+drawn	STOWAWAYS
 drawn	Save
 drawn	Saves at least %s
 drawn	Scroll for more

@@ -4496,6 +4496,11 @@ L["By summon: %s, usually about %s."] = "召唤：%s，通常约%s。"
 L["Open a flight map here once and Wuber can compare flying with a summon."] = "在这里打开一次飞行地图，Wuber就能比较飞行和召唤。"
 L["What an hour of your time is worth, in gold. Wuber uses it to tell you if a fare is worth it, before you book. It's your number: set it how you like."] = "你一小时的时间值多少金币。预订前，Wuber用它告诉你车费值不值。这个数字由你决定，想设多少都行。"
 
+-- UI/Rider/FlightMap.lua
+L["Explore"] = "探索"
+L["Flight map %d of %d"] = "飞行地图 %d/%d"
+L["%s: flight path and %s, %s"] = "%s：飞行路线和%s，%s"
+
 -- UI/Driver/Rows.lua (2.7.0)
 L["Recent rides (%d of %d)"] = "最近行程（%d/%d）"
 L["(%s Tip)"] = "（%s小费）"

@@ -2,8 +2,9 @@
 -- Purpose: Stowaways (2.7.0): the Stowaways shelf (today's spots, their signal bars and the open driver for each), the
 --   drawing of a creature that the three Stow screens share, the reason the Explore row may rise, and the one toast, once
 --   per account, when a Stowaway's zone is entered with Wuber shut. Stow.ExploreShelf has the shape of Eats.HomeSlot:
---   the Explore page places it; until that page exists it has a page of its own (Stow.OpenShelf).
--- API: Stow.Creature, Stow.PageFrame, Stow.Clock, Stow.Today, Stow.ExploreShelf, Stow.RefreshShelf, Stow.OpenShelf,
+--   the Explore page (UI.Rider.FlightMap) places it above the flight map; it also has a page of its own (Stow.OpenShelf:
+--   the Settings row, the toast and the way back from the stage).
+-- API: Stow.Creature, Stow.PageFrame, Stow.Clock, Stow.Today, Stow.ExploreShelf, Stow.Left, Stow.RefreshShelf, Stow.OpenShelf,
 --   Stow.RowReason, Stow.MaybeToast, Stow.Hint, Stow.Joke, Stow.Bio, Stow.PickedLine, Stow.MissLine, Stow.SettingsOpen
 -- Internals: HINTS, JOKES, BIOS, PICKED, MISSED, turn, PAD, GAP, FACE_ROW, RARE_SOON, WORDS, REASON, RARITY, shelves, tall, tex, para, bars, spotRow, listOf, draw, redraw, slot, buildPage
 -- Uses: Stow.Core, Stow.Data, Stow.Timetable, Stow.Here, Stow.List, UI.Kit
@@ -373,6 +374,18 @@ local function listOf(spots, now)
 		return a.at < b.at
 	end)
 	return out, left
+end
+
+-- Stow.Left() -> how many of today's open spots are still to pick up (the Explore row's count; 0 with Stowaways off)
+function Stow.Left()
+	if not Stow.IsOn() then return 0 end
+	local ok, n = Stow.Safe("left", function()
+		local spots, _, now = Stow.Today()
+		if not spots then return 0 end
+		local _, left = listOf(spots, now)
+		return left
+	end)
+	return ok and n or 0
 end
 
 -- the rare slot that is open or still to come today, not picked up

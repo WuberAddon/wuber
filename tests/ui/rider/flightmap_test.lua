@@ -8,6 +8,7 @@ local function world(faction)
 	local w = T.newWorld()
 	local r = T.rider(w, nil, { spot = faction == "Alliance" and "Stormwind" or "Thunder Bluff", faction = faction })
 	T.settle(w)
+	r.W.db.stowOff = true -- the flight map's part alone here; the two together: tests/ui/rider/explore_join_test.lua
 	return w, r, r.W
 end
 
@@ -97,7 +98,7 @@ test("ui.rider.flightmap: the page lists drivers and nobody, names no Mage, send
 	W.UI.Refresh(true)
 	eq(W.UI.state.screen, "flightmap")
 	local page = texts(W.UI.state.screens.flightmap.frame)
-	ok(has(page, "Flight map"))
+	ok(has(page, "Explore"))
 	ok(has(page, "Kalimdor: counted"))
 	ok(has(page, "Eastern Kingdoms: not counted yet"))
 	ok(has(page, "Driver open now"))
