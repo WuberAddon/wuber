@@ -1,0 +1,67 @@
+<!--meta {"crumbs":[],"schema":["article","faq"],"og_type":"article","path":"streamers/","title":"For streamers: the Wuber Streamer Kit for WoW Forever","description":"A kit for players who stream WoW Forever with Wuber: OBS scenes, privacy masks, a Wuber panel, auto-protect, chat commands, titles and Stream Deck plans.","h1":"The Wuber Streamer Kit","crumb":"For streamers"}-->
+<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">For streamers</p><h1>The Wuber Streamer Kit</h1><p class="lede">Everything you need to stream WoW Forever with Wuber without showing other players' names, chat or whispers by accident. Thank you for spreading the word. Inside: scenes, privacy masks, a Wuber panel, an auto-protect guide, chat commands, titles and Stream Deck plans.</p></div></header>
+<div class="wrap narrow prose">
+<nav class="toc" aria-label="On this page"><p>On this page</p><ol>
+<li><a href="#get">Get the kit</a></li>
+<li><a href="#inside">What is inside</a></li>
+<li><a href="#five-minutes">Set up in five minutes</a></li>
+<li><a href="#test">Test with a recording first</a></li>
+<li><a href="#privacy">What it does for privacy, and what it cannot do</a></li>
+<li><a href="#chat">Viewer chat stays off the stream</a></li>
+<li><a href="#logo">Using the Wuber logo on your stream</a></li>
+<li><a href="#faq">Questions</a></li>
+</ol></nav>
+
+<h2 id="get">Get the kit</h2>
+<p>The kit is a zip of files and guides that you unzip on your own PC. Download it from <a href="{{github_releases}}" rel="noopener">GitHub Releases</a> (the release called Wuber Streamer Kit), or read the files first in the <a href="{{github}}/tree/main/streamer-kit" rel="noopener">streamer-kit folder of the Wuber repository</a>. You still need <a href="{{curseforge}}" rel="noopener">Wuber from CurseForge</a> in your game.</p>
+<div class="callout"><p>The code in the kit is under the GNU General Public License version 3, like Wuber. The Wuber logo is yours to show: see <a href="#logo">below</a>.</p></div>
+
+<h2 id="inside">What is inside</h2>
+<ul>
+<li><strong>OBS scenes.</strong> An importable scene collection: Live (the game window only), Starting soon, Be right back, Privacy screen and the masks. It has no profile, no stream keys and no accounts.</li>
+<li><strong>The Wuber panel.</strong> A small card for your stream with the Wuber logo, the CurseForge link and wuber.io.</li>
+<li><strong>Privacy masks.</strong> Solid boxes over the places other players' names, chat and whispers can show, with one list you can edit and starting positions for 1280x720, 1920x1080, 2560x1440 and 3840x2160.</li>
+<li><strong>A check for browsers and Display Capture.</strong> A small tool that reads a scene collection and tells you if it could ever show a browser or your whole screen.</li>
+<li><strong>Auto-protect.</strong> How to make OBS cut to the away screen by itself when a login screen, a browser or another private window comes up, and how to make your own template pictures.</li>
+<li><strong>In-game privacy settings.</strong> The options in the game that need turning off before you stream.</li>
+<li><strong>A private chat pop-up guide.</strong> How to read your own YouTube and Twitch chat on one monitor, with a filter, for your eyes only. No scene shows viewer chat.</li>
+<li><strong>Titles, descriptions and chat commands.</strong> Ready to paste, with the !wuber and !summon lines.</li>
+<li><strong>Stream Deck plans and key icons.</strong> Key layouts for a small and a large deck, and 17 icons in the Wuber look.</li>
+<li><strong>A Shorts routine.</strong> How to cut 20 to 40 second clips from a stream and check them before posting.</li>
+</ul>
+
+<h2 id="five-minutes">Set up in five minutes</h2>
+<ol>
+<li>Install OBS Studio if you do not have it, and unzip the kit somewhere that will stay put.</li>
+<li>Run the folder script in the kit (obs\set-kit-folder.ps1). It makes two ready-to-import files that point at your folder.</li>
+<li>In OBS choose Scene Collection, Import, and pick the 1080p file (or the 4K one for a 4K canvas).</li>
+<li>In the scene Wuber - Live, point Wow game capture and Game audio at the World of Warcraft window.</li>
+<li>Set the in-game options listed in the privacy guide.</li>
+<li>Open the masks page in your normal browser with ?edit=1 and move the boxes to where your chat, whispers and Wuber windows sit.</li>
+</ol>
+
+<h2 id="test">Test with a recording first</h2>
+<p>Never test live. Record a minute with your chat, whispers, trade window and friends list open, then play the file back and pause at each moment. If any other player's name or words are readable, move a box and record again. <strong>The starting positions for the masks are placeholders, not measurements of your screen.</strong> Do not go live with them.</p>
+
+<h2 id="privacy">What it does for privacy, and what it cannot do</h2>
+<ul>
+<li>OBS captures only the World of Warcraft window. Nothing else on your PC, such as a browser, Battle.net, a password manager, Discord or your e-mail, can appear in the picture.</li>
+<li>The masks cover chat, whispers and the Wuber lists inside the game window with solid boxes.</li>
+<li>The auto-protect guide cuts to the away screen when another window comes in front or a login or disconnect screen shows.</li>
+</ul>
+<p>It cannot hide what you did not cover: a whisper or trade window that is outside a box, a name over a character's head, or the first fraction of a second before OBS reacts. The guides say which in-game settings to change so that fewer things need covering, and the recording test finds the rest.</p>
+
+<h2 id="chat">Viewer chat stays off the stream</h2>
+<p>The chat pop-up in the kit shows only on your own screen and is never captured. No scene has a chat box, and the kit's check fails if one is added.</p>
+<p><strong>On Twitch, never show chat or alerts from other platforms, or links to other streaming sites, on your stream</strong> (Twitch's simulcasting rules). A merged YouTube and Twitch chat is for you only, off stream. Platform rules change: check each platform's current rules before you go live.</p>
+
+<h2 id="logo">Using the Wuber logo on your stream</h2>
+<p><strong>Use the Wuber logo however you like</strong> on your stream: overlays, panels, thumbnails, videos and posts. All we ask: please don't sell it, and don't suggest that Wuber endorses you. Thank you for spreading the word.</p>
+
+<h2 id="faq">Questions</h2>
+<details class="faq"><summary>Does the kit add anything to Wuber or to the game?</summary><p>No. The kit is files and guides that run on your own PC. It does not change Wuber, it sends nothing from the game, and it does not touch the game's files.</p></details>
+<details class="faq"><summary>Does the kit connect players to each other?</summary><p>No. It has no bot, no shared Discord server, no private messages between players and no feature that links a viewer to a player. Summons are booked inside the game through Wuber. The chat commands in the kit only answer your own viewers with a link, and the guides ask you not to collect viewers' character names or personal details, or to move them into private messages. There is no contact between players outside the game.</p></details>
+<details class="faq"><summary>Will OBS record my chat pop-up?</summary><p>Not if you capture only the game window, which is how the kit's scenes work. The chat guide has a five-minute recording test so you can prove it on your own PC before you go live.</p></details>
+<details class="faq"><summary>Where do I get help?</summary><p>Ask on the <a href="{{discord}}" rel="noopener">Wuber Discord</a>, or read the <a href="{{root}}guides/troubleshooting/">troubleshooting guide</a> if the problem is with Wuber itself.</p></details>
+{{install}}
+</div>
