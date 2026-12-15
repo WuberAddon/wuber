@@ -526,7 +526,7 @@ function D.PaintCut(s, c, y, crewView, shares)
 		end
 		local nm = x.key == W.myKey and W.L["You"] or W.Full(x.name)
 		-- the name takes what it needs, the words and the money get the rest of the row
-		local nameW = math.min(140, math.ceil(T.MeasureText(nm, "sub", "bold") * 1.08) + 6)
+		local nameW = math.min(140, math.ceil(math.max(T.MeasureText(nm, "sub", "bold"), tonumber((T.FitWidth(l.name, nm))) or 0) * 1.12) + 6)
 		l.name:SetWidth(nameW)
 		l.what:SetWidth(w - 28 - nameW - 6)
 		l.name:SetText(nm)
