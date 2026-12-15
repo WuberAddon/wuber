@@ -106,7 +106,7 @@ local function btnDB()
 	return d.button
 end
 
-local function short(name) return W.ShowName(name) end -- (2.7.1) drawn by Drive.Plan: W.ShowName ("Streaming: hide names")
+local function short(name) return W.ShowName(name, "rider") end -- (2.7.1) drawn by Drive.Plan: W.ShowName ("Streaming: hide names")
 local function money(c) return W.Money(c) end
 local function sorted()
 	local l = call("Sorted")

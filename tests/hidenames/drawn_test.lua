@@ -19,7 +19,9 @@ local function riderWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768, saved = { Wuber = { coach = false } } })
 	w:advance(15)
 	local W = r.W
+	-- stub: the real W.TravelSaved reads the flight paths the character knows; the fake game has none, and the page only needs a number
 	W.TravelSaved = function() return 540 end
+	-- stub: the real W.FlightCost prices a flight path; the fake game has none, and the page only needs a number
 	W.FlightCost = function() return 2300, 1 end
 	W.drivers = W.drivers or {}
 	for i, nm in ipairs({ "Zebulon Quillon", "Marigold Thistle" }) do

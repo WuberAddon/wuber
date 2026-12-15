@@ -55,13 +55,12 @@ test("hide names: my own name, a question mark, an empty name and a placeholder 
 	T.clean(w)
 end)
 
-test("hide names: no role, a driver Wuber has heard is a driver, anyone else a rider", function()
+test("hide names: no role is a rider; a role is kept from the first sight", function()
 	local w, r, W = load()
 	W.db.streamHide = true
-	W.drivers = W.drivers or {}
-	W.drivers[W.Key("Ann Pike")] = { name = "Ann Pike", key = W.Key("Ann Pike") }
-	eq(W.ShowName("Ann Pike"), "Driver 1", "a heard driver")
-	eq(W.ShowName("Mo Hart"), "Rider 1", "anyone else")
+	eq(W.ShowName("Mo Hart"), "Rider 1", "no role: a rider")
+	eq(W.ShowName("Mo Hart", "driver"), "Rider 1", "the first role stays")
+	eq(W.ShowName("Ann Pike", "driver"), "Driver 1", "a driver")
 	T.clean(w)
 end)
 

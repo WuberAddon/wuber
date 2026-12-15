@@ -291,8 +291,7 @@ end
 -- nothing sent, saved, matched or whispered ever goes through it (those keep the real name). Off (the default) it is
 -- W.Short(name) (first name), W.Full(name) with form "full" (crew, who share first names) or the name as given with form "as". On (W.db.streamHide) every
 -- player but me shows as "Rider 1", "Driver 2", ...: one number per player for the whole session, counted per role, and
--- the role a player is first drawn in stays theirs. role: "rider", "driver", "seller" (heard in public chat, never a driver), "clicker" (the Clickers tab) or "mage" (Wuber Eats); none = a
--- driver Wuber has heard, else a rider.
+-- the role a player is first drawn in stays theirs. role: "rider", "driver", "seller" (heard in public chat, never a driver), "clicker" (the Clickers tab) or "mage" (Wuber Eats); none = a rider.
 -- A text that is no name ("", "?", a placeholder like "your driver" the caller leaves alone) is returned as it is.
 W.streamAlias = { byKey = {}, shown = {}, count = { rider = 0, driver = 0, seller = 0, clicker = 0, mage = 0 } }
 function W.StreamOn() return type(W.db) == "table" and W.db.streamHide == true end
@@ -307,7 +306,7 @@ function W.ShowName(name, role, form)
 	local hit = a.byKey[key]
 	if not hit then
 		if role ~= "rider" and role ~= "driver" and role ~= "seller" and role ~= "clicker" and role ~= "mage" then
-			role = (type(W.drivers) == "table" and W.drivers[key] ~= nil) and "driver" or "rider"
+			role = "rider"
 		end
 		a.count[role] = a.count[role] + 1
 		hit = { role = role, n = a.count[role] }

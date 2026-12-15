@@ -881,7 +881,7 @@ end
 function DR.LeadFix()
 	local unit, name = DR.LeadTarget()
 	if not unit or not name then return nil end
-	local short = W.ShowName(name)
+	local short = W.ShowName(name, "rider")
 	return { unit = unit, name = name, short = short, title = W.Lf("Give lead to %s", short),
 		run = function() return DR.HandLead(true) end }
 end
