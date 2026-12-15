@@ -981,6 +981,60 @@ do
 		end,
 		usual = function() return { dest = "Orgrimmar", driverKey = "vex" } end,
 	})
+	-- (2.7.0) the Stowaways chip beside "Where to?" (tests/layout/rider_wait_screens.lua: where_chip_count, where_chip_here,
+	-- where_chip_done): the day's spots, what is picked up and where the rider stands are shot stubs, put back by the Auto check
+	local function chipScreen(id, title, slots, here)
+		screen({ id = id, side = "rider", unfold = false, title = title,
+			need = gate("the Stowaways chip (Stow.Spots, W.Booking)", function(W)
+				local S = type(W) == "table" and W.Stow
+				return type(S) == "table" and type(S.Spots) == "function" and type(S.Got) == "function" and type(S.Here) == "function"
+					and type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function"
+			end),
+			run = function(w)
+				return withPlaceBooking(w, function()
+					if w.db then w.db.advanced = false; w.db.coach = true end
+					local Coach = w.Mod and w.Mod("UI.Coach")
+					if type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+					local drivers = function() return { { key = "vex", name = "Vex", dest = "Orgrimmar", price = 10000, state = "open", team = 3 } } end
+					shotStub(w.UI, "Drivers", drivers)
+					shotStub(w, "Usual", function() return nil end)
+					local S = w.Stow
+					if shotStub(S, "IsOn", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+					shotStub(S, "Spots", function(day, side)
+						local out = {}
+						for i, s in ipairs(slots) do
+							out[i] = { id = "c" .. i, creature = "s2", rarity = "common", place = s.place, kind = s.kind or "zone",
+								from = day * 86400, to = (day + 1) * 86400 }
+						end
+						return { day = day, side = side, slots = out }
+					end)
+					shotStub(S, "Got", function(_, sid) for i, s in ipairs(slots) do if sid == "c" .. i then return s.got == true end end return false end)
+					shotStub(S, "Here", function(spot) return { here = here and spot.id == "c1" or false, bars = 5 } end)
+					if w.Booking then
+						shotStub(w.Booking, "Plan", function(place, maxCopper)
+							local cap = tonumber(maxCopper) or 100000
+							local out = {}
+							for _, d in ipairs(drivers()) do
+								if d.state == "open" and d.dest == place and (tonumber(d.price) or 0) <= cap then
+									out[#out + 1] = { key = d.key, name = d.name, price = d.price, driver = d }
+								end
+							end
+							return { place = place, maxCopper = cap, drivers = out, count = #out }
+						end)
+					end
+					if w.UI.state then w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil end
+					w.UI.Show("home")
+					if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+					refreshUI(w)
+					local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.home
+					if not (s and s.where and s.where:IsShown()) then return "Where to? view not shown" end
+					return true
+				end)
+			end })
+	end
+	chipScreen("where_chip_count", "Simple Home Where to? with the Stowaways chip: three out today", { { place = "Feralas" }, { place = "Durotar" }, { place = "Orgrimmar", kind = "city" } })
+	chipScreen("where_chip_here", "Simple Home Where to? with the Stowaways chip: one is here", { { place = "Orgrimmar", kind = "city" }, { place = "Feralas" } }, true)
+	chipScreen("where_chip_done", "Simple Home Where to? with the Stowaways chip: all picked up", { { place = "Feralas", got = true }, { place = "Durotar", got = true } })
 	whereScreen("where_to_long", "Simple Home Where to? with long place name and up to button (2.6.3 03b)", {
 		drivers = function()
 			return {

@@ -1010,7 +1010,7 @@ local function updateWhere(s, all)
 		setShown(w.pay1, true); setShown(w.pay2, true)
 		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest((not (W.net and W.net.cantSend)) and go or nil, selected) end
 	end
-	if UI.FlightMap then UI.FlightMap.WhereSlot(w, w.allBtn, w.pay2:IsShown() and w.pay2 or go) end
+	if UI.FlightMap then UI.FlightMap.WhereSlot(w, w.allBtn, w.pay2:IsShown() and w.pay2 or go) UI.FlightMap.WhereChip(w) end
 end
 
 local function buildHome(body)
