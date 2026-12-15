@@ -4304,7 +4304,7 @@ L["Rush Hour"] = "Stoßzeit"
 L["Complete 3 paid summons within 20 minutes."] = "Schließe 3 bezahlte Beschwörungen innerhalb von 20 Minuten ab."
 
 L["Your Wuber Helper is out of date: wuber.io/helper"] = "Dein Wuber Helper ist veraltet: wuber.io/helper"
-L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "Neue Fahrer sehen ihre erste Schicht in fünf Schritten, dazu zehn Fahrmedaillen, geholfene Fahrgäste, Pionier-Fortschritt und den gemerkten Realmtyp in den Einstellungen."
+L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "Neue Fahrer sehen ihre erste Schicht in fünf Schritten, dazu zehn Fahrmedaillen, unterstützte Fahrgäste, Pionier-Fahrer-Fortschritt und den gemerkten Realmtyp in den Einstellungen."
 L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "Portal-Klicker erhalten ihren Klickzähler, eine Schicht-Zusammenfassung, Klicker-Hinweise und eine Bleiben-Option zwischen Portalen, während Fahrgäste offene Fahrer schneller sehen."
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
 L["Goal reached"] = "Ziel erreicht"
@@ -4343,8 +4343,8 @@ L["Taller lists show more rows."] = "Höhere Listen zeigen mehr Zeilen."
 L["Window height"] = "Fensterhöhe"
 L["Window height changes after combat"] = "Fensterhöhe ändert sich nach dem Kampf"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "Neue Effekte für jede Fahrt: eine neue Portalöffnung, hochgebeamte Fahrgäste, ein „Danke“-Moment und goldene Effekte für Gründer."
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Fahrgäste finden Fahrer schneller und zuverlässiger: Wuber nutzt zuerst den Kanal deiner Fraktion und weicht auf Flüstern aus, wenn Kanäle ausfallen."
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "Alle %d Flugrouten. Gut gemacht!"
@@ -4518,6 +4518,11 @@ L["Adds no earnings. If they use Wuber, it can still count toward your rank."] =
 L["Takes %s off your list."] = "Nimmt %s von deiner Liste."
 L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "Kein Flüstern, keine Kosten. Nutzt der Fahrgast Wuber, sieht er, dass du die Fahrt nicht annehmen kannst. Er kann erneut anfragen."
 L["Shift-click: skip and block them."] = "Shift-Klick: überspringen und blockieren."
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Neu in Wuber 2.7"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "Entdecken: Sieh, welche Flugrouten dir fehlen, wer dich dorthin beschwören kann und ob der Fahrpreis deine Zeit wert ist."
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "Blinde Passagiere: Kleine Portalwesen tauchen jeden Tag überall in der Welt auf. Finde eines, gewinne sein Spiel und setze es auf deine Passagierliste."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"

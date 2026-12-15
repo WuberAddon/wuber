@@ -4261,7 +4261,7 @@ L["Click to help"] = "클릭해서 돕기"
 
 -- (2.6.4 06b: riders helped, English TODO; translated in 08t)
 L["Riders you've helped: %d"] = "도움을 준 승객: %d명"
-L["Riders you've helped: %d (+%d tonight)"] = "도움을 준 승객: %d (오늘 +%d)"
+L["Riders you've helped: %d (+%d tonight)"] = "도움을 준 승객: %d (오늘 밤 +%d)"
 -- 2.6.4 04c (translated in 08t)
 L["Pioneer Driver No. %d"] = "개척자 기사 %d호"
 L["Pioneer Driver No. %d: one of Wuber's first drivers"] = "개척자 기사 %d호: Wuber 초기 기사 중 한 명"
@@ -4342,8 +4342,8 @@ L["Taller lists show more rows."] = "목록이 길어져 더 많은 줄이 보�
 L["Window height"] = "창 높이"
 L["Window height changes after combat"] = "전투 후에 창 높이가 변경됩니다"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "모든 탑승에 새 효과가 추가됩니다: 새 차원문 열림, 승객 전송 연출, 감사 인사 순간, 창립자용 황금 효과."
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "승객이 기사를 더 빠르고 안정적으로 찾습니다: Wuber는 먼저 내 진영 채널을 사용하고, 채널이 실패하면 귓속말로 이어 갑니다."
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "비행 경로 %d개 모두 완료. 잘했어요!"
@@ -4517,6 +4517,11 @@ L["Adds no earnings. If they use Wuber, it can still count toward your rank."] =
 L["Takes %s off your list."] = "%s님을 목록에서 뺍니다."
 L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "귓속말도 요금도 없습니다. 상대가 Wuber를 쓰면 탑승을 맡을 수 없다고 표시됩니다. 다시 요청할 수 있습니다."
 L["Shift-click: skip and block them."] = "Shift+클릭: 건너뛰고 차단."
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Wuber 2.7의 새로운 점"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "탐험: 아직 없는 비행 경로, 그곳으로 소환해 줄 수 있는 사람, 요금이 시간 값을 하는지 확인하세요."
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "밀항자: 작은 차원문 생물들이 매일 세계 곳곳에 나타납니다. 하나를 찾아 게임에서 이기고 승객 명단에 올리세요."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"

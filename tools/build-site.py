@@ -395,7 +395,7 @@ def render(meta, cfg, tpl, root=None):
         "addon_cards": addon_cards(cfg, root), "addon_footer": addon_footer(cfg),
         "wago": cfg["wago"], "wowup": cfg["wowup"], "github_releases": cfg["github_releases"],
         "downloads_count": html.escape(dl_count), "download_portal": dl_portal,
-        "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"], "year": str(date.today().year),
+        "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"], "kofi": cfg["kofi"], "year": str(date.today().year),
         "robots": meta.get("robots", "index,follow"), "body_class": meta.get("body_class", "page"),
         "other_stores": " · ".join('<a href="%s" rel="noopener">%s</a>' % (html.escape(s["url"]), html.escape(s["name"]))
                                    for s in cfg.get("other_stores", [])),

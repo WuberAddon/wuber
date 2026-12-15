@@ -743,7 +743,7 @@ L["Riders see you as paused. Open up on the Drive tab to take riders."] = "Los p
 L["Riders see you in %s for %s. No other drivers are online."] = "Los pasajeros te ven en %s por %s. No hay más conductores conectados."
 L["Your bounty is up: drivers see you want it."] = "Tu recompensa está activa: los conductores ven que la quieres."
 L["Pin a bounty so drivers see you want it:"] = "Fija una recompensa para que los conductores vean que lo quieres:"
-L["Wuber can't send messages right now. It keeps trying; drivers' adverts in chat still show."] = "Wuber no puede enviar mensajes ahora mismo. Sigue probando; los anuncios de conductores aún salen en el chat."
+L["Wuber can't send messages right now. It keeps trying; drivers' adverts in chat still show."] = "Wuber no puede enviar mensajes ahora mismo. Sigue intentando; los anuncios de conductores aún salen en el chat."
 L["Usually here %s"] = "Normalmente aquí %s"
 L["Last driver seen %s. Drivers appear here as soon as they open."] = "Último conductor visto %s. Los conductores aparecen aquí en cuanto abren."
 L["Drivers show up here the moment they go online. Fares from %s."] = "Los conductores aparecen aquí en cuanto se conectan. Tarifas desde %s."
@@ -4342,8 +4342,8 @@ L["Taller lists show more rows."] = "Las listas más altas muestran más filas."
 L["Window height"] = "Altura de ventana"
 L["Window height changes after combat"] = "La altura de ventana cambia tras el combate"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "Nuevos efectos en cada viaje: nueva apertura de portal, pasajeros teletransportados, un momento de agradecimiento y efectos dorados para Fundadores."
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Los pasajeros encuentran conductores más rápido y con mayor fiabilidad: Wuber usa primero el canal de tu facción y sigue por susurro si fallan los canales."
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "Las %d rutas de vuelo. ¡Bien hecho!"
@@ -4517,6 +4517,11 @@ L["Adds no earnings. If they use Wuber, it can still count toward your rank."] =
 L["Takes %s off your list."] = "Quita a %s de tu lista."
 L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "Sin susurro y sin cobro. Si usa Wuber, ve que no puedes hacer el viaje. Puede volver a pedirlo."
 L["Shift-click: skip and block them."] = "Shift + clic: omitir y bloquear."
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Novedades de Wuber 2.7"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "Explorar: mira qué rutas de vuelo te faltan, quién puede invocarte allí y si la tarifa compensa tu tiempo."
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "Polizones: pequeñas criaturas de portal aparecen cada día por el mundo. Encuentra una, gana su juego y añádela a tu lista de pasajeros."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
