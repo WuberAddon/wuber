@@ -1185,7 +1185,8 @@ local function buildHome(body)
 		s.staggerNext = true
 	end
 
-	function s.update()
+	local runUpdate
+	function runUpdate()
 		local all = UI.Drivers()
 		local list = {}
 		for _, d in ipairs(all) do
@@ -1406,7 +1407,10 @@ local function buildHome(body)
 			end
 			if UI.FlightMap then -- (2.7.0) a Stowaways-only row ends the page
 				local h = N(s.content:GetHeight()) or height
-				local th = UI.FlightMap.TailSlot(content, h, N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8))
+				local view = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8)
+				-- a row lifted above the drivers keeps a page that fits fitting: a layout that changed it is run again
+				if UI.FlightMap.Settle(h, view) then s.flightAgain = true end
+				local th = UI.FlightMap.TailSlot(content, h, view)
 				if th > 0 then growContent(h + th) end
 			end
 		end
@@ -1673,6 +1677,17 @@ local function buildHome(body)
 		end
 		if not empty and (ui.scroll or 0) > (ui.scrollMax or 0) then ui.scroll = ui.scrollMax or 0; content:ClearAllPoints(); content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, ui.scroll) end
 		s.search.Hint()
+	end
+
+	-- (2.7.0) the layout, and once more when the room the Stowaway row takes above the drivers had to change
+	function s.update()
+		s.flightAgain = nil
+		runUpdate()
+		if s.flightAgain then
+			s.flightAgain = nil
+			runUpdate()
+			s.flightAgain = nil
+		end
 	end
 
 	function s.tick() -- every 10 s while shown: the "Updated..." texts

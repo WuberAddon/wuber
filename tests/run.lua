@@ -2297,6 +2297,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/faction_first_265_test", -- 2.6.5: faction first: place 1 is the faction's name; the 2.6.4 bridge on WuberNet
 	"net/rider_bridge_265_test", -- 2.6.5: a rider holds WuberNet as her bridge while 2.6.4 is heard or she lists nobody
 	"net/one_slot_bridge_265_test", -- 2.6.5: a one-slot rider swaps her one slot to WuberNet while 2.6.4 is about
+	"net/network_cells_266_test", -- 2.6.6: one-slot swap on an unanswered cold ask, the driver's look, the home of old with no slot
 	"net/network_means_whisper_265_test", -- 2.6.5: a given-up channel is still "on the network" on screen (whispers work)
 	"net/nothing_unasked_265_test", -- 2.6.5: no row pushed on a change, no reflex flight price to an open driver
 	"net/network_words_265_test", -- 2.6.5: the cannot-send lines, their words on Home and their translations
@@ -2321,7 +2322,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/rings_265_packed_test", "net/rings_265_codes_test", "net/reorder_265_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
 	"round8_e",
-	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/next_stop_card_test", "ui/stow/stage_test", "ui/stow/list_test", "ui/stow/card_test", "ui/commands_test",
+	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/rider/home_stow_row_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/next_stop_card_test", "ui/stow/stage_test", "ui/stow/list_test", "ui/stow/card_test", "ui/commands_test",
 	"ui/bug_test", "ui/netreport_test", "ui/feedback_test", "ui/window_test", "ui/alpha_test",
 	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/settings/scroll_rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test", "ui/driver/scroll_blocked_test", "ui/driver/scroll_banners_test", "ui/rider/scroll_hop_card_test",
 	"drive/danger_test", "drive/plan_test", "drive/last_ride_order_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/oops_hold_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test", "drive/underpaid_setting_test",

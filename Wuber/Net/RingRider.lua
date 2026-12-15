@@ -1258,6 +1258,23 @@ Mod.inner = { trust = trust, spread = spread, toldCount = toldCount, setPlace = 
 	dropTold = dropTold, usable = usable, ask = ask, selfCheck = selfCheck, STATE = STATE }
 
 
+-- (2.6.6) Whether this rider has no free channel slot for a Wuber name (Net.ChannelSlots.riderFree), so whispers are all
+-- she has.
+local function noSlot()
+	local cs = W.modules and W.modules["Net.ChannelSlots"] and W.Mod("Net.ChannelSlots")
+	if not (cs and type(cs.riderFree) == "function") then return false end
+	local ok, free = pcall(cs.riderFree)
+	return ok and type(free) == "number" and free < 1
+end
+
+-- (2.6.6) Whether a 2.6.4 driver who speaks lists is listed first-hand, open (a lighthouse of old to ask).
+local function oldAbout()
+	for key, d in pairs(W.drivers) do
+		if not d.told and d.state == "open" and capable(d) and oldDriver(key) then return true end
+	end
+	return false
+end
+
 local function step()
 	local t = now()
 	if S.burstAt then
@@ -1289,7 +1306,13 @@ local function step()
 	end
 	-- (a home made for everything keeps its home when a place is picked: its list covers every place)
 	local turn = turnOn()
-	if turn then
+	-- (2.6.6, the never-worse grid: a rider with no free channel slot among 2.6.4 drivers listed 40-45% at 5 min, 2.6.4
+	-- 100%: with turns on she asked no driver for a list, and a 2.6.4 driver answers no table) while nobody can be asked
+	-- in turn and a 2.6.4 driver is listed first-hand, the home of old: one 2.6.4 lighthouse's list, as 2.6.4 asked it
+	-- (the same questions, renewals and second opinion; no new kind). Only for a rider with no free channel slot (whispers
+	-- are all she has; in a channel she hears the drivers and their bridge). A driver of this version heard ends it.
+	L.oldHome = turn and on and place ~= nil and noSlot() and not turnActive(t) and oldAbout()
+	if turn and not L.oldHome then
 		if L.home then loseHome(t) end -- (no home with turns: a switch flipped while one was held)
 		expireTold(t, true)
 	else
@@ -1297,7 +1320,7 @@ local function step()
 	end
 	if not on then tt().on, tt().thirdAt, tt().rest = false, nil, nil end
 	if on then scanOld(t) whereAsk(t) end
-	if on and turn then
+	if on and turn and not L.oldHome then
 		turnStep(t)
 	elseif on and place then
 		if L.home then
@@ -1362,7 +1385,9 @@ end
 function Mod.heardM(addr, name, key, m)
 	if not Mod.listsOn() or amOpen() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return false end
 	local ok, err = pcall(function()
-		if turnOn() then return turnHeard(key, m) == true end -- (2.6.5: a table from a driver I asked in turn)
+		-- (2.6.5: a table from a driver I asked in turn; 2.6.6: not my home of old's list, or her second opinion's)
+		local mine = L.home and (L.home.key == key or (L.second ~= nil and L.second.key == key))
+		if turnOn() and not mine then return turnHeard(key, m) == true end
 		local t, a, h = now(), L.asked[key], L.home
 		local good = false
 		if a and h and t - a.at <= K.ASKED_KEEP then

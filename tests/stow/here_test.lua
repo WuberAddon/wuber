@@ -105,20 +105,8 @@ end)
 test("stow here: a pinned town the place table also has is measured from the table, Light's Hope from its pin", function()
 	local w, c, S, p = load()
 	local W = c.W
-	local checked = 0
-	for name, pin in pairs(S.PINS) do
-		local place = W.ExactPlace(name)
-		if place and not S.ALWAYS[name] then
-			local cont, wx, wy = W.PlaceWorld(place)
-			standAt(w, p, cont, wx, wy, "Nowhere")
-			local h = at(S, name)
-			eq(h.here, true, name .. ": at the table's spot")
-			ok(h.yards and h.yards < 1, name .. ": yards from the table's spot: " .. tostring(h.yards))
-			checked = checked + 1
-		end
-	end
-	ok(checked > 0, "some town has both")
-	-- Light's Hope is the other way round: the table's map pin is not where its flight masters stand
+	-- (the pool once held towns whose pin the place table also had; none is left now: only the two ALWAYS pins remain)
+	for name in pairs(S.PINS) do ok(S.ALWAYS[name], "every pin is one the table has wrong: " .. name) end
 	local cont, wx, wy = W.PlaceWorld(W.ExactPlace("Light's Hope Chapel"))
 	standAt(w, p, cont, wx, wy, "Eastern Plaguelands")
 	local h = at(S, "Light's Hope Chapel")
