@@ -28,16 +28,16 @@ python -c "import csv, collections; rows = list(csv.DictReader(open('docs/corpus
 Output:
 
 ```text
-Total: 360
+Total: 362
 Non-English: 90
 By label:
   BUYER: 122
   FOOD: 58
   OTHER: 68
-  SELLER: 112
+  SELLER: 114
 By language:
   deDE: 10
-  enUS: 270
+  enUS: 272
   esES: 10
   esMX: 10
   frFR: 10

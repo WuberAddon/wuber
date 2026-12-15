@@ -3,7 +3,7 @@
 --   "Get Wuber" stamp, the facts the earnings log already has (rides, last ride, last place), and the
 --   book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
 -- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.CustomerFacts, DR.Customers, DR.GetAppState,
---   DR.ServeHold, DR.SetServeHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
+--   DR.ServeHold, DR.SetServeHold, DR.OopsHold, DR.OopsMigrate, DR.LiftOopsHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
 --   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice
 -- Internals: book, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
 --   ask (my open BKQ per crew window), ownList, appHeard (who sent a Wuber addon message this session)
@@ -635,6 +635,8 @@ function DR.ServeHold(name)
 	if not t then return nil end
 	if t <= stamp() then
 		b.hold[k] = nil
+		if type(b.oopsHold) == "table" then b.oopsHold[k] = nil end
+		call("OopsForget", k)
 		return nil
 	end
 	return t
@@ -644,6 +646,7 @@ end
 function DR.SetServeHold(name, on)
 	local k = keyOf(name)
 	if not k then return nil end
+	if on ~= true then call("OopsForget", k) end -- a lifted hold blocks nothing, Oops's mark included
 	local b = book(on == true)
 	if not b then return nil end
 	if type(b.hold) ~= "table" then
@@ -651,8 +654,53 @@ function DR.SetServeHold(name, on)
 		b.hold = {}
 	end
 	b.hold[k] = on == true and (stamp() + BOOK.HOLD_DAYS * 86400) or nil
+	-- a hold the driver set or lifted themselves is theirs, not an Oops's
+	if type(b.oopsHold) == "table" then b.oopsHold[k] = nil end
 	call("Changed")
 	return b.hold[k]
+end
+
+-- "Oops, wrong invite" (Drive.Careful) holds the player the same way; only that hold is marked, so the driver's
+-- invite by hand (Drive.Queue) lifts it and leaves a hold they set themselves.
+function DR.OopsHold(name)
+	local k = keyOf(name)
+	if not k or DR.ServeHold(name) then return end
+	if not DR.SetServeHold(name, true) then return end
+	local b = book(false)
+	if type(b.oopsHold) ~= "table" then b.oopsHold = {} end
+	b.oopsHold[k] = true
+end
+
+-- 2.6.5 saved an Oops as a mark alone (Drive.Careful). At login a mark with no hold gets one: HOLD_DAYS from the
+-- mark's date, else from now (2.6.5 stamped the game's uptime clock, which is no date). Run out already: unmarked.
+function DR.OopsMigrate()
+	local d = W.db and W.db.drive
+	local marks = type(d) == "table" and type(d.oops) == "table" and d.oops.players
+	if type(marks) ~= "table" or not next(marks) then return end
+	local b = book(true)
+	if type(b.hold) ~= "table" then b.hold = {} end
+	if type(b.oopsHold) ~= "table" then b.oopsHold = {} end
+	local now = stamp()
+	for k, at in pairs(marks) do
+		if not b.hold[k] then
+			at = tonumber(at)
+			if not at or at < 1e9 or at > now then at = now end
+			local till = at + BOOK.HOLD_DAYS * 86400
+			if till > now then
+				b.hold[k], b.oopsHold[k] = till, true
+			else
+				marks[k] = nil
+			end
+		end
+	end
+end
+
+function DR.LiftOopsHold(name)
+	local b, k = book(false), keyOf(name)
+	if b and k and type(b.oopsHold) == "table" and b.oopsHold[k] then
+		DR.SetServeHold(name, false)
+		if DR.leftEarly then DR.leftEarly[k] = nil end -- declining or leaving the wrong invite was no "left early"
+	end
 end
 
 ---------------------------------------------------------------------------
