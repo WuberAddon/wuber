@@ -693,15 +693,20 @@ function W.Plain(v)
 	return v
 end
 
+-- W.Str / W.Num answer the same as "W.Plain first, then the type": a value of the wrong type is nil whether it is secret or
+-- not, so it is turned away at once (type() is allowed on a secret); only a string or a number is asked about secrecy,
+-- and only a plain one is compared. They are called thousands of times in one redraw, hence no call through W.Plain.
 function W.Str(v)
-	v = W.Plain(v)
-	if type(v) == "string" and v ~= "" then return v end
+	if type(v) ~= "string" then return nil end
+	if secret(v) then return nil end
+	if v ~= "" then return v end
 	return nil
 end
 
 function W.Num(v)
-	v = W.Plain(v)
-	if type(v) == "number" and v == v then return v end
+	if type(v) ~= "number" then return nil end
+	if secret(v) then return nil end
+	if v == v then return v end
 	return nil
 end
 

@@ -730,6 +730,15 @@ local function getXY(p)
 	return p:GetXY()
 end
 
+-- A position vector's own x and y fields (what its GetXY returns), when both are numbers: no call, no closure.
+local function fields(v)
+	if type(v) ~= "table" then return nil end
+	local x = num(rawget(v, "x"))
+	local y = x and num(rawget(v, "y"))
+	if y then return x, y end
+	return nil
+end
+
 -- Map ID -> city place (whole map is the city) or true (has a town/dungeon); built once from W.PLACES (at most #W.PLACES entries, never grown).
 local spotByMap = {}
 for _, p in ipairs(W.PLACES) do
@@ -750,6 +759,8 @@ function W.MyPosition()
 	if not mapID then return nil end
 	local pos = call(CM.GetPlayerMapPosition, mapID, "player")
 	if pos == nil or W.Plain(pos) == nil then return mapID end
+	local fx, fy = fields(pos)
+	if fx then return mapID, fx, fy end
 	local ok, x, y = pcall(getXY, pos)
 	if not ok then return mapID end
 	return mapID, num(x), num(y)
@@ -776,7 +787,9 @@ function W.DestHere()
 		if spot then
 			local pos = call(CM.GetPlayerMapPosition, mapID, "player")
 			if pos ~= nil and W.Plain(pos) ~= nil then
-				local ok, px, py = pcall(getXY, pos)
+				local px, py = fields(pos)
+				local ok = px ~= nil
+				if not ok then ok, px, py = pcall(getXY, pos) end
 				if ok then
 					p = W.PlaceAt(mapID, num(px), num(py))
 					if p then return p.name, p end
@@ -970,6 +983,8 @@ end
 local function vecXY(v)
 	v = W.Plain(v)
 	if v == nil then return nil end
+	local x, y = fields(v)
+	if x then return x, y end
 	if type(v) == "table" or type(v) == "userdata" then
 		local ok, a, b = pcall(function() if v.GetXY then return v:GetXY() end return v.x, v.y end)
 		if ok then

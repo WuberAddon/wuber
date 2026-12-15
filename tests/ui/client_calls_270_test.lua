@@ -57,3 +57,23 @@ test("client calls 270: the chat box is still seen after another tab's menu was 
 	ok(W.UI.ChatBox() ~= nil, "the chat on screen is still seen")
 	T.clean(w)
 end)
+
+-- With no selected tab to go by, the tab whose menu was opened is the one place left to look: the chat box is there
+-- while that other tab shows, and gone when it does not.
+test("client calls 270: the other tab's menu is open: the chat box is seen only while that tab shows", function()
+	local w, d, W = setup()
+	local env = d.env
+	local cf1, cf2 = env.DEFAULT_CHAT_FRAME, env.ChatFrame2
+	cf1.isDocked, cf2.isDocked = 1, 1
+	cf1:ClearAllPoints()
+	cf1:SetPoint("BOTTOMLEFT", env.UIParent, "BOTTOMLEFT", 20, 20)
+	cf1:SetSize(400, 160)
+	cf1:Hide()
+	env.SELECTED_DOCK_FRAME, env.SELECTED_CHAT_FRAME = nil, nil
+	env.CURRENT_CHAT_FRAME_ID = 2 -- what a right click on the second tab leaves behind
+	cf2:Show()
+	ok(W.UI.ChatBox() ~= nil, "the other tab shows: there is a chat box to keep clear of")
+	cf2:Hide()
+	eq(W.UI.ChatBox(), nil, "the other tab is hidden too: nothing to keep clear of")
+	T.clean(w)
+end)

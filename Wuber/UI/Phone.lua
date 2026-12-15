@@ -211,7 +211,7 @@ end
 -- channel, or able to whisper whatever the channel does).
 function UI.SignalBars()
 	if not onNetwork() then return 0 end
-	if #UI.Drivers() > 0 then return 4 end
+	if #UI.Drivers(1) > 0 then return 4 end
 	local net = type(W.net) == "table" and W.net or nil
 	if net and (N(net.heard) or 0) > 0 then return 3 end
 	return 2

@@ -227,6 +227,8 @@ end
 function W.SplitName(name)
 	name = W.Str(name)
 	if not name then return nil end
+	-- no "-" in it: none of the three rules below can apply, the name stays as it is
+	if not name:find("-", 1, true) then return name end
 	local person = name:match("^(%S+ %S+)%-.+$")
 	if person then return person end
 	local base, tail = name:match("^(.-)%-([^%-]+)$")
@@ -242,12 +244,27 @@ end
 -- "Ana Smith-OurRealm" are all "ana smith". On WoW Forever the realm is the server node
 -- ("CAMWOW EU4 Realm 5"), which differs between characters who can still whisper each other
 -- by name, so any realm is dropped. A hyphen inside a name part stays ("jean-luc picard").
+-- (A name without a "-" has one key for good: nothing in it depends on the realm, so the answer is kept per spelling. A name
+-- with a "-" may end in our own realm, which the game can still be telling us late, so it is worked out every time.)
+local keyOf, keyCount = {}, 0
 function W.Key(name)
-	name = W.SplitName(name)
+	local plain = W.Str(name)
+	if not plain then return nil end
+	local cacheable = not plain:find("-", 1, true)
+	if cacheable then
+		local hit = keyOf[plain]
+		if hit ~= nil then return hit or nil end
+	end
+	name = W.SplitName(plain)
 	if not name then return nil end
 	local k = name:lower():gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
 	k = k:gsub("%-+", "-"):gsub(" %-", " "):gsub("%- ", " "):gsub("^%-", ""):gsub("%-$", "")
-	if k == "" then return nil end
+	if k == "" then k = nil end
+	if cacheable then
+		if keyCount >= 4000 then keyOf, keyCount = {}, 0 end
+		keyOf[plain] = k or false
+		keyCount = keyCount + 1
+	end
 	return k
 end
 
