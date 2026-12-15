@@ -4,7 +4,7 @@
 --   UI.Driver.Sheets' since 2.3).
 -- API: D.TopWindow, D.screens.earnings, D.HeatGrid, D.BuildHeatmap, D.HeatInfo, D.PaintHeatmap,
 --   D.CutRows, D.CutFor, D.CutWords, D.CutRowWords, D.CutRuleText, D.RaincheckCounts, D.PaintCut,
---   D.PaintIou, D.FOLD.earnings, D.OwnCutRows
+--   D.PaintIou, D.FOLD.earnings, D.OwnCutRows, D.BestSquare
 -- Internals: figureSize (the per-hour number steps hero, display, title until it fits its 160 px room), steady (the lit part of a choice: shown or hidden, never an alpha change), moreCue
 --   ("Scroll for more" on narrow Earnings); hm.onResize (a heatmap card's owner re-lays out after a tap)
 -- Uses: UI.Driver.Screens
@@ -46,6 +46,7 @@ local function setOpt(key, v)
 	W.Fire("SETTINGS", "drive." .. key)
 end
 
+local HM_DAYS -- (the heat map's day names, set with its constants below)
 local eside -- (2.3) the earnings page's side pane, when it has unfolded once (D.FOLD.earnings)
 local SIDE_W = 324 -- what fits in it at x PAD (18 px padding, as the rider's pages)
 
@@ -62,6 +63,10 @@ local function dayName(n)
 	local name = S(names[n])
 	return name and W.L[name] or WDAY[n % 7] or "?"
 end
+-- (2.7.0) every per-hour figure names the days it averages, in these words. Each is only drawn joined into a label
+-- that wraps to a second line (perSub, the chart's caption: T.Lines( room), or a tooltip (tests: "earnings clear 5")
+local SPANS = W.LWords(function() return { today = W.L["average, today"], week = W.L["average, last 7 days"], month = W.L["average, last 30 days"] } end) -- Lines(
+
 local ENOUGH = 30 -- open minutes a bar needs before it counts
 
 -- (round 9, S2) money earned: never "free" (W.Money's word for a fare of nothing): nothing earned is "0g".
@@ -197,7 +202,7 @@ local function buildChart(s, ch, top)
 			local open = N(d.open) or 0
 			local parts = {}
 			if open >= ENOUGH then
-				parts[1] = W.Lf("%s per open hour", gph((N(d.copper) or 0) / (open / 60)))
+				parts[1] = W.Lf("%s per open hour", gph((N(d.copper) or 0) / (open / 60))) .. " · " .. (SPANS[s.range] or SPANS.today)
 			elseif open > 0 then
 				parts[1] = W.L["not enough time open yet"]
 			else
@@ -231,17 +236,32 @@ local function buildChart(s, ch, top)
 	ch.legend:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -(ch.base + 22))
 	ch.key = D.BuildRampKey(box)
 	ch.key:SetPoint("TOPRIGHT", box, "TOPRIGHT", -14, -(ch.base + 21))
-	ch.legend:SetWidth(INNER - 28 - ch.key.keyW - 8)
-	ch.legend:SetText(W.L["Gold an hour, by time of day"])
-	-- (w4) a legend that is cut on one line takes a second line, and the card is that much taller
-	local more = 0
-	if T.CutOneLine(ch.legend) then
-		D.WrapLines(ch.legend, 2)
-		more = T.DrawnSize("caption") + T.Spacing("caption")
+	-- (w4) a legend that is cut on one line takes a second line, and the card is that much taller; the room is
+	-- taken for the longest of the three periods' words, so it holds whichever is chosen
+	local legend, room, more = ch.legend, INNER - 28 - ch.key.keyW - 8, 0
+	local function anyCut(isCut)
+		for _, range in ipairs({ "today", "week", "month" }) do
+			legend:SetText(W.L["Gold an hour, by time of day"] .. " · " .. SPANS[range])
+			if isCut() then return true end
+		end
+		return false
 	end
+	legend:SetWidth(room)
+	if anyCut(function() return T.CutOneLine(legend) end) then
+		D.WrapLines(legend, 2)
+		more = T.DrawnSize("caption") + T.Spacing("caption")
+		-- (2.7.0) still cut beside a wide colour key: the words take the whole width and the key goes under them
+		if anyCut(function() return type(legend.IsTruncated) == "function" and call(legend.IsTruncated, legend) == true end) then
+			room = INNER - 28
+			legend:SetWidth(room)
+			ch.key:SetPoint("TOPRIGHT", box, "TOPRIGHT", -14, -(ch.base + 24 + 2 * more))
+			more = more + 18
+		end
+	end
+	legend:SetText(W.L["Gold an hour, by time of day"] .. " · " .. SPANS.today)
 	ch.legendHit = CreateFrame("Frame", nil, box)
 	ch.legendHit:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -(ch.base + 20))
-	ch.legendHit:SetSize(INNER - 28 - ch.key.keyW - 8, 16 + more)
+	ch.legendHit:SetSize(room, 16 + more)
 	ch.legendHit:EnableMouse(true)
 	T.Tip(ch.legendHit, W.L["Gold an hour, by time of day"], W.L["Hollow: under 30 min open"])
 	return top + ch.base + 22 + 24 + more
@@ -284,6 +304,7 @@ local function paintChart(s)
 		end
 	end
 	setShown(ch.key, anyOpen)
+	ch.legend:SetText(W.L["Gold an hour, by time of day"] .. " · " .. (SPANS[s.range] or SPANS.today))
 	local box = ch.chartBox
 	local ty = ch.base - math.floor(CHART_H * target / top + 0.5)
 	local width = 24 * (BAR_W + BAR_GAP)
@@ -656,7 +677,8 @@ local function sliceLift(content, view)
 		for _, r in ipairs({ f:GetRegions() }) do
 			local tx = r:GetObjectType() == "FontString" and r:IsShown() and r:GetText()
 			local t, b = N(r:GetTop()), N(r:GetBottom())
-			if type(tx) == "string" and tx:match("%S") and t and b and top - t < edge - 0.5 and top - b > edge + 0.5 then
+			-- (2.7.0) a text that starts exactly on the edge counts too: the game's rounding cuts it
+			if type(tx) == "string" and tx:match("%S") and t and b and top - t < edge + 0.5 and top - b > edge + 0.5 then
 				edge = top - t - 2
 			end
 		end
@@ -705,7 +727,7 @@ local function applyStrip(s, c, bottom, contentH)
 		local iou, cut, thanks = s.iou, s.cutW or s.cut, s.thanks
 		local heat = s.heatW or s.heat
 		local stamp = table.concat({ dataVer, full, bottom, tostring(contentH), s.range, s.scope, tostring(adv()), tostring(c == (s.side and s.side.content)),
-			tostring(s.stats:GetText()), tostring(s.allTime and s.allTime:GetText()), tostring(s.bestShift and s.bestShift:GetText()),
+			tostring(s.stats:GetText()), tostring(s.allTime and s.allTime:GetText()), tostring(s.bestShift and s.bestShift:GetText()), tostring(s.bestHour and s.bestHour:GetText()),
 			tostring(s.topText), tostring(s.tryText), tostring(iou and iou:IsShown() and iou.text:GetText()),
 			tostring(cut and cut:IsShown() and cut:GetHeight()), tostring(thanks and thanks:IsShown() and thanks:GetHeight()),
 			tostring(N(s.dash and s.dash:GetHeight())), tostring(heat and heat.picked),
@@ -787,6 +809,11 @@ D.screens.earnings = function(parent)
 	s.bestShift:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -150)
 	s.bestShift:SetWidth(INNER - 30)
 	s.bestShift:Hide()
+	s.bestHour = T.Text(dash, "caption", "gold", "LEFT", "medium")
+	s.bestHour:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -166)
+	s.bestHour:SetWidth(INNER - 30)
+	D.WrapLines(s.bestHour, 2)
+	s.bestHour:Hide()
 	s.statsHit = CreateFrame("Frame", nil, dash)
 	s.statsHit:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -116)
 	s.statsHit:SetSize(INNER - 30, 18)
@@ -832,7 +859,7 @@ D.screens.earnings = function(parent)
 		moreCue(s)
 	end)
 	s.top = chip(c)
-	T.Tip(s.top, W.L["Top window"], W.L["Your best three hours in a row, by gold per open hour. Open then."])
+	T.Tip(s.top, W.L["Top window"], function() return W.L["Your best three hours in a row, by gold per open hour. Open then."] .. " · " .. (SPANS[s.range] or SPANS.today) end)
 	s.try = chip(c)
 	T.Tip(s.try, W.L["Try this hour"], W.L["Riders asked for summons at this hour while you were closed."])
 	s.reset = CreateFrame("Button", nil, c)
@@ -944,8 +971,8 @@ D.screens.earnings = function(parent)
 		T.SetFont(s.per, figureSize(figure), "bold")
 		s.per:SetText(figure)
 		s.per:SetTextColor(T.RGB(per and "gold" or "off"))
-		local subText = per and ((per >= target) and W.Lf("an hour · above your %s target", gph(target))
-			or W.Lf("an hour · target %s", gph(target))) or W.L["Open for a while to see what you make an hour."]
+		local subText = per and (W.L["an hour open"] .. " · " .. SPANS[s.range] .. " · " .. ((per >= target) and W.Lf("above your %s target", gph(target))
+			or W.Lf("target %s", gph(target)))) or W.L["Open for a while to see what you make an hour."]
 		s.perSub:SetText(subText)
 		local subW = math.max(T.MeasureText(subText, "sub", "regular"), N((T.FitWidth(s.perSub, subText))) or 0) * 1.08
 		local subMore = 0
@@ -999,6 +1026,18 @@ D.screens.earnings = function(parent)
 		else
 			s.bestShift:SetText("")
 			s.bestShift:Hide()
+		end
+		-- (2.7.0) the peak hour of the last 7 days, whatever period is chosen: the heat map's own best square
+		local bwd, bh, brate = D.BestSquare(D.HeatGrid(7, scope))
+		if bwd then
+			s.bestHour:ClearAllPoints()
+			s.bestHour:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -nextY)
+			s.bestHour:SetText(W.Lf("Best hour, last 7 days: %s · %s an hour", HM_DAYS[bwd] .. " " .. ("%02d:00"):format(bh), gph(brate)))
+			s.bestHour:Show()
+			nextY = nextY + math.max(12, math.ceil(N(s.bestHour:GetStringHeight()) or 12)) + 2
+		else
+			s.bestHour:SetText("")
+			s.bestHour:Hide()
 		end
 		local hasExtra = nextY > 134 + subMore
 		local chartShift = hasExtra and math.max(0, nextY + 2 - dash.chartTop) or subMore
@@ -1179,7 +1218,7 @@ local HM_LEFT, HM_CELL, HM_GAP = 36, 15, 1
 -- the heatmap's tip: the original sentence with only the colour words changed (one local so it can be swapped)
 local PILL_PAD = 14 -- the tapped hour's words to its pill's ends
 local HM_ORDER = { 1, 2, 3, 4, 5, 6, 0 } -- Mon .. Sun (wday 0 = Sunday, as DR.WDAYS)
-local HM_DAYS = W.LWords(function() return { [0] = W.L["Sun"], W.L["Mon"], W.L["Tue"], W.L["Wed"], W.L["Thu"], W.L["Fri"], W.L["Sat"] } end)
+HM_DAYS = W.LWords(function() return { [0] = W.L["Sun"], W.L["Mon"], W.L["Tue"], W.L["Wed"], W.L["Thu"], W.L["Fri"], W.L["Sat"] } end)
 
 -- DR.Heatmap's answer as grid[wday][hour] = { copper, rides, open, asks }; also takes a flat
 -- list of slots ({ wday, hour, ... }, as DR.BestHours' slots). nil when there is none.
@@ -1403,16 +1442,17 @@ function D.HeatInfo(hm, cell)
 		end
 		need, two = best, true
 	end
-	local h = two and 44 or 28
-	hm.pill:SetHeight(h)
-	hm.pill.fill:SetHeight(h)
 	hm.pill:SetWidth(math.min(room, need) + 2 * PILL_PAD) -- sized first, so the text's fit measures the new width
 	-- (design round 4, F) the hint ("Tap a square for its numbers.") is caption text, no pill; a tapped square's numbers keep theirs
 	hm.pill.fill:SetShown(cell ~= nil)
 	hm.info:SetTextColor(T.RGB(cell and "white" or "muted"))
 	hm.info:SetText(text)
+	-- (2.7.0) two lines as tall as the client's font draws them (Korean's run taller): the pill and card grow with them
+	local h = two and math.max(44, math.ceil(N(hm.info:GetStringHeight()) or 0) + 16) or 28
+	hm.pill:SetHeight(h)
+	hm.pill.fill:SetHeight(h)
 	setShown(hm.pill, text ~= "")
-	local cardH = (N(hm.baseH) or 0) + (two and 16 or 0)
+	local cardH = (N(hm.baseH) or 0) + h - 28
 	local grew = math.abs((N(hm:GetHeight()) or 0) - cardH) > 0.5
 	if hm.baseH then hm:SetHeight(cardH) end
 	return grew
@@ -1442,26 +1482,37 @@ local function heatColour(e, best)
 	return T.RGB("panel")
 end
 
+-- (2.7.0) the best square of a grid: the most gold per open hour among hours open long enough to have a rate,
+-- the first in the grid's own order (Mon..Sun, then the hour) on a tie. Returns wday, hour, copper per hour, or nil.
+function D.BestSquare(grid)
+	local wday, hour, best = nil, nil, 0
+	for _, wd in ipairs(HM_ORDER) do
+		for h = 0, 23 do
+			local e = grid and grid[wd] and grid[wd][h]
+			if e and e.open >= HEAT_ENOUGH and e.copper / (e.open / 60) > best then
+				wday, hour, best = wd, h, e.copper / (e.open / 60)
+			end
+		end
+	end
+	if not wday then return nil end
+	return wday, hour, best
+end
+
 function D.PaintHeatmap(hm, days, scope)
 	local grid = D.HeatGrid(days, scope)
 	hm.grid = grid
 	hm.title:SetText(W.Lf("Best hours, last %s days", days))
 	hm.sub:SetText(W.L["tap a square"])
-	local best, bestCell = 0, nil
-	if grid then
-		for _, row in pairs(grid) do
-			for _, e in pairs(row) do
-				if e.open >= HEAT_ENOUGH then best = math.max(best, e.copper / (e.open / 60)) end
-			end
-		end
-	end
+	local bestDay, bestHour, best = D.BestSquare(grid)
+	local bestCell = nil
+	best = best or 0
 	for _, b in ipairs(hm.cells) do
 		local e = grid and grid[b.wday] and grid[b.wday][b.hour]
 		local r, g, bl, al, outlined = heatColour(e, best)
 		b.fill:SetColorTexture(r, g, bl, al)
 		if outlined and not b.edge then b.edge = T.Outline(b, "accent", 1) end
 		if b.edge then b.edge:SetShown(outlined == true) end
-		if e and e.open >= HEAT_ENOUGH and best > 0 and e.copper / (e.open / 60) >= best and not bestCell then bestCell = b end
+		if b.wday == bestDay and b.hour == bestHour then bestCell = b end
 	end
 	setShown(hm.empty, grid == nil)
 	setShown(hm.key, grid ~= nil)
@@ -1472,7 +1523,8 @@ function D.PaintHeatmap(hm, days, scope)
 		glide(hm, nil)
 	end
 	if hm.picked then glide(hm, hm.picked) end
-	if hm.picked then D.HeatInfo(hm, hm.picked) else D.HeatInfo(hm, nil) end
+	-- (2.7.0) before a tap the box reads the best square's numbers
+	D.HeatInfo(hm, hm.picked or bestCell)
 	hm.bestCell = bestCell
 	return grid ~= nil
 end

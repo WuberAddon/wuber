@@ -292,7 +292,13 @@ function DR.PlaceEntry(name)
 end
 
 -- Every name the destination goes by: its own, its place's names, and "Also called" words.
+-- The last answer is kept: it follows from the destination and the "Also called" words alone (the place names are
+-- built once, at load), and every chat line asks. Callers only read the list.
+local destList, destFor, destWordsFor
 function DR.DestNames()
+	local dest = DR.Dest and DR.Dest() or ""
+	local words = tostring(DR.char and DR.char().destWords or "")
+	if destList and dest == destFor and words == destWordsFor then return destList end
 	local out, seen = {}, {}
 	local function add(n)
 		n = bare(n)
@@ -301,14 +307,13 @@ function DR.DestNames()
 			out[#out + 1] = n
 		end
 	end
-	local dest = DR.Dest and DR.Dest() or ""
 	add(dest)
 	local entry = DR.PlaceEntry(dest)
 	if entry then
 		for i = 2, #entry do add(entry[i]) end
 	end
-	local words = DR.char and DR.char().destWords or ""
-	for w in tostring(words or ""):gmatch("[^,]+") do add(w) end
+	for w in words:gmatch("[^,]+") do add(w) end
+	destList, destFor, destWordsFor = out, dest, words
 	return out
 end
 
@@ -676,13 +681,15 @@ function DR.HasGameLink(text)
 	return type(text) == "string" and text:find("|H%a+[:%d]", 1) ~= nil and text:find("|h", 1, true) ~= nil
 end
 
+-- One line's words and the driver's own keywords: the same two tables for every line (nothing keeps them).
+local lineWords, mineKw = {}, {}
 function DR.PublicWant(text)
 	if type(text) ~= "string" or #text > 160 then return nil end
 	if DR.HasGameLink(text) then return nil end
 	if text:lower():find("[wuber]", 1, true) then return nil end
 	local norm = DR.Norm((text:gsub(">+", " to ")))   -- "org > uc" reads as "org to uc"
 	local topic, want, sellish = false, text:find("?", 1, true) ~= nil, false
-	local mineKw = {}
+	for kw in pairs(mineKw) do mineKw[kw] = nil end
 	local o = DR.opts and DR.opts() or {}
 	for _, kw in ipairs(type(o.keywords) == "table" and o.keywords or {}) do
 		kw = tostring(kw):lower()
@@ -692,16 +699,17 @@ function DR.PublicWant(text)
 		end
 	end
 	-- (AU24-03) "whisper"/"ready" are seller words only when the line does not ask to buy
-	local buyer = false
+	local buyer, words, count = false, lineWords, 0
 	for w in norm:gmatch("%S+") do
+		count = count + 1
+		words[count] = w
 		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
 		for _, p in ipairs(JOINED) do
 			local rest = w:match(p)
 			if rest and rest ~= "" and rest:find("^s?um") then buyer = true end
 		end
 	end
-	local words = {}
-	for w in norm:gmatch("%S+") do words[#words + 1] = w end
+	for i = #words, count + 1, -1 do words[i] = nil end -- a longer line before this one
 	if isTrainingAsk(words) then return nil end
 	for i, w in ipairs(words) do
 		if SELL[w] and not (buyer and SOFT_SELL[w]) then return nil end
@@ -966,15 +974,18 @@ function DR.WorkStations()
 			end
 		end
 	end
+	if #out == 0 then return out end -- no station: nobody to count as a helper
 	-- the helpers (any crew member, the runner too) where they stand
 	local others = { W.myKey }
 	for _, m in ipairs(DR.char().crew) do others[#others + 1] = W.Key(m.name) end
 	local cap = DR.char().captain
 	if cap ~= "" then others[#others + 1] = W.Key(cap) end
+	local runner = #out > 1 and DR.CaptainKey() or nil -- with one station there is nothing to put first
 	local runnerPlace
 	for _, k in ipairs(others) do
+		local place
 		if k and not isSummoner[k] and (k == W.myKey or DR.units[k]) then
-			local place = DR.PlaceOf(k)
+			place = DR.PlaceOf(k)
 			local st = place and byPlace[W.NormPlace(place)]
 			if st then
 				local dup = false
@@ -982,7 +993,7 @@ function DR.WorkStations()
 				if not dup then st.helpers[#st.helpers + 1] = k end
 			end
 		end
-		if k and k == DR.CaptainKey() then runnerPlace = DR.PlaceOf(k) end
+		if k and k == runner then runnerPlace = place or DR.PlaceOf(k) end
 	end
 	for _, st in ipairs(out) do
 		st.ready = #st.summoners >= 1 and #st.summoners + #st.helpers >= 3
@@ -1010,13 +1021,22 @@ end
 -- Two or more open stations: riders are routed (else 2.0 exactly).
 function DR.MultiStation()
 	if DR.Mode and DR.Mode() == "raid" then return false end
-	return #openStations() >= 2
+	local open = 0
+	for _, st in ipairs(DR.Stations()) do
+		if st.open then
+			open = open + 1
+			if open >= 2 then return true end
+		end
+	end
+	return false
 end
 
 -- "Undercity, Orgrimmar": where we summon to (open stations).
 function DR.StationList()
 	local names = {}
-	for _, st in ipairs(openStations()) do names[#names + 1] = st.place end
+	for _, st in ipairs(DR.Stations()) do
+		if st.open then names[#names + 1] = st.place end
+	end
 	return table.concat(names, ", ")
 end
 

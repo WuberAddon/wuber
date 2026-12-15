@@ -468,6 +468,16 @@ return {
 
 	-- Globals (42)
 	{
+		name = "CloseTrade",
+		calls = 1,
+		first = "Wuber/Net/Rides.lua:550",
+		fake = "CloseTrade() closes the open trade window on both sides (as CancelTrade).",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua lists CloseTrade with no protected flag; addons call it with no click (TradeDispenser, F field notes); not in tools/forbidden.lua",
+		build = nil,
+		game = "trade_close: gift a ride while the rider's trade window is open, no blocked-action pop-up",
+	},
+	{
 		name = "CreateVector2D",
 		calls = 13,
 		first = "Wuber/Core/Places.lua:486",

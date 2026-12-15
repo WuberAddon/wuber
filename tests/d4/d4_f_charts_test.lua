@@ -166,9 +166,20 @@ test("d4 f: the key says 'less' and 'more' at caption size, clear of the squares
 	T.clean(w)
 end)
 
-test("d4 f: the hint 'Tap a square for its numbers.' is plain caption text (no pill) until a square is tapped; the two tips are text too", function()
+-- (2.7.0 "Earnings says what it averages", the maintainer's pick) before any tap the box shows the best square's
+-- numbers; the hint is what a grid with no best square (no hour open long enough to have a rate) still says
+test("d4 f: before a tap the box shows the best square's numbers; with no best square the hint is plain caption text (no pill); the two tips are text too", function()
 	local w, a, s = earnings()
 	local hm = s.heat
+	a.W.Driver.PaintHeatmap(hm, 7, "me")
+	ok(hm.info:GetText():find("Fri 13:00", 1, true) == 1, "the best square's numbers before a tap: " .. hm.info:GetText())
+	ok(not hm.pill.fill.hidden, "in their pill")
+	local heatmap = a.W.Drive.Heatmap
+	a.W.Drive.Heatmap = function(days)
+		local g = heatmap(days)
+		for d = 0, 6 do for h = 0, 23 do g[d][h].open = math.min(g[d][h].open, 10) end end
+		return g
+	end
 	a.W.Driver.PaintHeatmap(hm, 7, "me")
 	eq(hm.info:GetText(), "Tap a square for its numbers.", "the same words")
 	ok(hm.pill:IsShown(), "the words are shown")
@@ -176,6 +187,8 @@ test("d4 f: the hint 'Tap a square for its numbers.' is plain caption text (no p
 	local r, g, b = hm.info:GetTextColor()
 	local m = a.W.Theme.C.muted
 	ok(same(r, m[1]) and same(g, m[2]) and same(b, m[3]), "in the muted colour")
+	a.W.Drive.Heatmap = heatmap
+	a.W.Driver.PaintHeatmap(hm, 7, "me")
 	-- a tapped square keeps its numbers pill
 	local cell
 	for _, c in ipairs(hm.cells) do if c.wday == 5 and c.hour == 13 then cell = c end end

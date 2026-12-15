@@ -401,7 +401,7 @@ local function scanDynamicPost245Controls()
 		end
 	end
 
-	-- (a) ListBar on Home (Sort, Free only, busy hidden Show)
+	-- (a) ListBar on Home (Sort, Open now, busy hidden Show)
 	local ctx1 = Lib.newWorld()
 	local w1, W1 = ctx1.w, ctx1.W
 	W1.db.coach = true

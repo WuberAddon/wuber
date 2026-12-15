@@ -17,8 +17,8 @@
 -- never a bookable card. The empty line's usual hours need 5 sightings on 3 days (local time); else the last
 -- driver seen. No bounty or "usual" offer for the city you stand in.
 -- Uses: UI.Kit, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.ListBar
--- (UI.Rider.ListBar draws the Sort and Free only chips under the place chips and the hidden-driver count and the recent
--- places under the list; Home applies Free only and the chosen order and places those pieces.)
+-- (UI.Rider.ListBar draws the Sort and Open now chips under the place chips and the hidden-driver count and the recent
+-- places under the list; Home applies Open now and the chosen order and places those pieces.)
 -- Later: UI.Rider.HeardRows (UI.HeardBlock.Layout, Tick: the "Heard in chat" block under the drivers), UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World
 --   control and the world view in the side pane), UI.Share (Register, State: Tell a Warlock share pill), UI.Window (syncTabs)
 -- Unfolded: the drivers' sheet fills the left pane from y 16; Home's map moves
@@ -845,7 +845,7 @@ local ALLIANCE_CAPITALS = { "Stormwind", "Ironforge", "Darnassus" }
 
 local function defaultWatchPlace(seenToday)
 	if type(seenToday) == "table" and seenToday[1] and S(seenToday[1].place) and not atHere(seenToday[1].place) then return seenToday[1].place end
-	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "Alliance" and ALLIANCE_CAPITALS or HORDE_CAPITALS
+	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do if not atHere(cap) then return cap end end
 	return caps[1]
 end
@@ -901,7 +901,7 @@ local function pickWhereTiles(all)
 	end
 	addPlace(usualPlace())
 	for _, name in ipairs(order) do addPlace(name) end
-	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "Alliance" and ALLIANCE_CAPITALS or HORDE_CAPITALS
+	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do addPlace(cap) end
 	return picks, openTotal, maxC
 end
@@ -1121,7 +1121,7 @@ local function buildHome(body)
 	s.forYou = type(CardsMod.buildForYou) == "function" and CardsMod.buildForYou(content) or nil
 	s.bountyChip = buildBountyChip(content)
 	s.ownChip = buildOwnChip(content)
-	-- the Sort and Free only chips; the hidden count and the recent places (a game that did not load ListBar.lua draws none)
+	-- the Sort and Open now chips; the hidden count and the recent places (a game that did not load ListBar.lua draws none)
 	if type(ListBarMod.Build) == "function" then s.listBar, s.listFoot = ListBarMod.Build(s, content) end
 	s.empty.bounty = buildBounty(s.empty)
 
@@ -1235,7 +1235,7 @@ local function buildHome(body)
 		local showCount = adv and #list > 0
 		s.count:SetText(showCount and W.Lf("%d open · %d online", open, #list) or "")
 		setShown(s.count, showCount)
-		-- the list bar: Free only leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
+		-- the list bar: Open now leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
 		local hiddenN = 0
 		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list) end
 		s.barPushed = false
@@ -1370,8 +1370,8 @@ local function buildHome(body)
 		else
 			note:Hide()
 		end
-		-- the Sort and Free only chips and the grey line under them stand right above the driver rows (while there is a
-		-- list, or Free only hid it)
+		-- the Sort and Open now chips and the grey line under them stand right above the driver rows (while there is a
+		-- list, or Open now hid it)
 		if type(ListBarMod.LayoutBar) == "function" then s.listTop = s.listTop + ListBarMod.LayoutBar(s, #list > 0 or hiddenN > 0, s.listTop) end
 		local keepScroll = ui.scrollTarget -- (H24-14) an empty state taller than the list scrolls (below)
 		s.preGfUnder, s.preGfTop = s.emptyUnder, s.listTop

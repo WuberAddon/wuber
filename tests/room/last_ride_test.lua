@@ -174,14 +174,17 @@ test("last ride: closes itself with Shift complete when last unfinished rider fi
 
 	-- Re-enable Last ride, then finish the arrived rider -> closes by itself and shows Shift complete
 	addGroupBots(w, a, { "Paid One", "Arrived Two" })
-	addRider(DR, "Paid One", "paid", { order = 1, paidAt = a.W.Now() - 10, gone = false })
+	addRider(DR, "Paid One", "paid", { order = 1, paidAt = a.W.Now() - 10, gone = false, thanked = true })
 	local r2 = addRider(DR, "Arrived Two", "arrived", { order = 2 })
 	DR.LogRide(5000, ANA, "Arrived Two", 5000)
 	T.openDrive(a)
 	ok(DR.SetLastRide(true), "Last ride re-enabled")
 	DR.SetState(r2, "paid")
 	w:advance(1)
-	ok(not DR.IsOpen(), "shift closed by itself when last unfinished rider paid")
+	ok(DR.IsOpen(), "(#920) still open: the last rider's thank-you is owed")
+	DR.MarkSent(r2, "thanks")
+	w:advance(1)
+	ok(not DR.IsOpen(), "shift closed by itself when last unfinished rider paid and was thanked")
 	eq(DR.LastRide(), false, "Last ride cleared on close")
 	local sh = a.W.Driver.ui and a.W.Driver.ui.sheets and a.W.Driver.ui.sheets.shift
 	ok(a.W.Driver.lastShift ~= nil and sh and sh.frame and sh.frame.open, "Shift complete card shown via W.Driver.SetOnline")
