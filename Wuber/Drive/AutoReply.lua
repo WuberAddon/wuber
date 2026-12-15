@@ -1,7 +1,7 @@
 -- Module: Drive.AutoReply
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
---   DR.ReplyPlace, DR.PortalAsk, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
+--   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
 --   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply
 -- Internals: NeedsMageSupplies
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
@@ -292,6 +292,37 @@ local function hasPhrase(norm, p)
 	return (" " .. norm .. " "):find(" " .. p .. " ", 1, true) ~= nil
 end
 
+-- (#862) A Mage selling portals, in a line that asks for nothing: "tips", "portals up", or the advert shape plural
+-- "Ports"/"Portals" + "to <place>" + "from <place>" in either order (the maintainer, 14 Dec). "WTS", "selling",
+-- "port service" and a price are refused elsewhere in DR.PortalAsk. One "port from X to Y" is a buyer.
+function DR.PortalSeller(text)
+	text = W.Str(text)
+	if not text or text:find("?", 1, true) then return false end
+	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
+	local words, me = {}, false
+	for w in norm:gmatch("%S+") do
+		if PORTAL_WANT[w] or w == "lfm" then return false end
+		words[#words + 1] = w
+	end
+	for _, p in ipairs({ "port me", "ports me", "tp me", "can i", "can you", "can u", "could i", "could you" }) do
+		if hasPhrase(norm, p) then return false end
+	end
+	-- "me" keeps these words from deciding ("portal me to X, tips"); the advert shape below is still asked ("ask me")
+	if (hasPhrase(norm, "tips") or hasPhrase(norm, "portals up") or hasPhrase(norm, "ports up")) and not hasPhrase(norm, "me") then
+		return true
+	end
+	if not (hasPhrase(norm, "ports") or hasPhrase(norm, "portals")) then return false end
+	local to, from = false, false
+	for i, w in ipairs(words) do
+		local nxt = words[i + 1]
+		-- ("if" is Ironforge after "to" or "from"; the place reader skips it as an English word)
+		if nxt and DR.PlaceEntry and (nxt == "if" or DR.PlaceEntry(nxt) or (words[i + 2] and DR.PlaceEntry(nxt .. " " .. words[i + 2]))) then
+			if w == "to" or w == "2" then to = true elseif w == "from" then from = true end
+		end
+	end
+	return to and from
+end
+
 function DR.PortalAsk(text)
 	text = W.Str(text)
 	if not text or text == "" or #text > 160 then return nil, "no text" end
@@ -334,6 +365,7 @@ function DR.PortalAsk(text)
 		end
 	end
 	if not hasPortal then return nil, "no portal word" end
+	if DR.PortalSeller(text) then return nil, "seller word" end
 	if hasPhrase(norm, "port me") or hasPhrase(norm, "tp me") or startsPortal then want = true end
 	if not want then return nil, "no asking shape" end
 	for _, p in ipairs(advPhrases) do
@@ -908,23 +940,46 @@ function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, 
 	return ok, why
 end
 
-local SUPPLY_WORDS = {
-	water = { "water", "watter", "watr", "wter", "waetr", "watre" },
-	food = { "food", "fod", "foood", "fodo" },
+-- A supply word counts only as a whole word, alone or run together with these joiners ("magewater",
+-- "foodandwater", "waterpls"), so "fodder" and "pewter" ask for nothing. A longer piece comes before its start.
+local SUPPLY_PIECES = {
+	water = { "watter", "waetr", "watre", "water", "watr", "wter" },
+	food = { "foood", "food", "fodo", "fod" },
+	other = { "conjured", "conj", "mage", "and", "n", "stacks", "stack", "please", "pls", "plz" },
 }
 
-local function supplyRequested(text, kind)
-	for _, keyword in ipairs(SUPPLY_WORDS[kind]) do
-		if text:find(keyword, 1, true) then return true end
+-- what one word asks for: water, food (nothing when any part of it is something else)
+local function supplyWord(word)
+	local water, food = false, false
+	local at = 1
+	while at <= #word do
+		local hit
+		for kind, pieces in pairs(SUPPLY_PIECES) do
+			for _, piece in ipairs(pieces) do
+				if word:sub(at, at + #piece - 1) == piece then
+					hit = piece
+					water, food = water or kind == "water", food or kind == "food"
+					break
+				end
+			end
+			if hit then break end
+		end
+		if not hit then
+			if at == #word and word:sub(at) == "s" then break end -- "waters"
+			return false, false
+		end
+		at = at + #hit
 	end
-	return false
+	return water, food
 end
 
 function Mod.NeedsMageSupplies(text)
 	if type(text) ~= "string" then return false end
-	local low = text:lower()
-	local water = supplyRequested(low, "water")
-	local food = supplyRequested(low, "food")
+	local water, food = false, false
+	for word in text:lower():gmatch("%a+") do
+		local w, f = supplyWord(word)
+		water, food = water or w, food or f
+	end
 	if not water and not food then return false end
 	local E = type(W.Eats) == "table" and W.Eats or nil
 	if not E then return true end

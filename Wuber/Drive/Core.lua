@@ -627,7 +627,7 @@ function DR.SetCrewMember(name, role, app)
 	m.app = app ~= false
 	-- a crew member is never a customer
 	local cust = DR.customers[k]
-	if cust then
+	if cust and not cust.crewRide then
 		DR.customers[k] = nil
 		W.Fire("DRIVE_REMOVED", cust, "crew")
 	end
@@ -915,7 +915,7 @@ function DR.FinishedInGroup()
 	local t = GetTime()
 	for _, c in pairs(DR.customers or {}) do
 		local finished = c.state == "done" or c.state == "paid" or (c.state == "arrived" and c.gifted and not c.walked)
-		if finished and DR.units[c.key] ~= nil and not DR.IsCrewKey(c.key)
+		if finished and DR.units[c.key] ~= nil and not DR.IsCrewKey(c.key) and not c.crewRide
 			and (c.kicks or 0) < 3 and t - (c.kickedAt or -100) >= 8 then
 			out[#out + 1] = c
 		end
@@ -1332,6 +1332,7 @@ end
 local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "tries", "caster", "cashier",
 	"greeted", "thanked", "reminded", "walked", "wuberRide", "wuberBuyer", "wuberLabel", "wuberPrice", "dest", "station", "wuberVer", "prepaid",
 	"voucher", "cover", "fullFare", "paidAt", "gifted", -- (round 9) a redeemed raincheck: paid on arrival after a /reload
+	"crewRide", -- (2.7.0) one of the crew being summoned
 	"coupon", "couponReqId", "couponNotified", "couponPaid", -- (#766) ride coupon state across /reload
 	-- (2.4 fix round, HUNT-120) an automatic invite stays one (Oops is still offered, an Oops clicked is still owed);
 	-- (HUNT-126) "gone": a paid rider who has left the group (his row stays for the thanks). Old saved data has none of them.
@@ -1399,7 +1400,7 @@ local function restore()
 		-- an invited rider who has not joined: still invited (no second invite goes out); one who joined meanwhile is joined
 		local invited = s.state == "invited" and not DR.units[k or ""]
 		local here = k and (waiting or invited or DR.units[k] or (s.state == "paid" and s.gone == true))
-		if here and not DR.IsCrewKey(k) and DR.Rank and (waiting or s.state == "invited" or DR.Rank(s.state) >= DR.Rank("joined")) and not (waiting and DR.units[k]) then
+		if here and (not DR.IsCrewKey(k) or s.crewRide) and DR.Rank and (waiting or s.state == "invited" or DR.Rank(s.state) >= DR.Rank("joined")) and not (waiting and DR.units[k]) then
 			local cust = DR.customers[k]
 			if not cust and DR.Create then cust = DR.Create(s.name or k, waiting and "queued" or invited and "invited" or "joined", s.source or "group") end
 			if cust then
@@ -1452,6 +1453,7 @@ DR.on = false
 
 W.OnLogin(function()
 	DR.InitDB()
+	if DR.OopsMigrate then DR.OopsMigrate() end -- (#862) Drive.Book: a 2.6.5 Oops gets its hold
 	rrLock = rrDriving()
 	DR.char()
 	-- (the old addon's data, or the seed kept from it: read here, at login, never at load)
