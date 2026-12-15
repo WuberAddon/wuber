@@ -4,6 +4,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local L = dofile(T.dir .. "/ui/stow/lib.lua")(T)
+local H = T.H
 
 local SLOTS = {
 	{ id = "c1", place = "Booty Bay", kind = "town" },
@@ -14,11 +15,20 @@ local SLOTS = {
 test("stow card: the rows: here first, then the rare one, the driver and price, no Mage and no portal", function()
 	local w, c, S = L.load()
 	L.spots(S, SLOTS)
-	c.W.DriverList.OpenFor = function(place)
-		if place == "Gadgetzan" then return { { name = "Zedwarlock", price = 50000 } } end
-		return {}
+	local d = T.driver(w, T.ANA, { spot = "Gadgetzan" })
+	T.goOnline(d, { price = 50000 })
+	w:advance(10)
+	-- Wuber's window opened once first: the rider's own question to a driver it has just heard is not the shelf's
+	c.W.UI.Toggle(true)
+	w:advance(10)
+	local function mine()
+		local n = 0
+		for _, e in ipairs(w.addonLog) do
+			if e.from == T.TESTCHAR then n = n + 1 end
+		end
+		return n
 	end
-	local sent = #w.addonLog
+	local sent = mine()
 	ok(S.OpenShelf(), "the page")
 	w:advance(1.5)
 	local all = L.text(c)
@@ -29,7 +39,7 @@ test("stow card: the rows: here first, then the rare one, the driver and price, 
 	ok(L.sees(c, "Pick it up"), "its button")
 	ok(L.sees(c, "Find a summon"), "the others")
 	ok(L.sees(c, "Other continent"), "why not, across the sea")
-	ok(L.sees(c, "Zedwarlock"), "the open driver")
+	ok(L.sees(c, "Ana"), "the open driver")
 	ok(not all:find("Mage") and not all:lower():find("portal"), "no Mage, no portal: " .. all)
 	local order = {}
 	for _, t in ipairs(c:visibleTexts()) do
@@ -40,7 +50,7 @@ test("stow card: the rows: here first, then the rare one, the driver and price, 
 	c:clickText("Pick it up")
 	w:advance(1)
 	ok(L.sees(c, "Give it a lift"), "the stage")
-	eq(#w.addonLog, sent, "nothing sent")
+	eq(mine(), sent, "the rider sends nothing")
 	T.clean(w)
 end)
 
@@ -54,10 +64,10 @@ test("stow card: the reasons on the rows, and Find a summon opens the place page
 	w:advance(2.5)
 	ok(L.sees(c, "Step outside to look"), "in a dungeon")
 	p.instance = nil
-	c.env.UnitOnTaxi = function() return true end
+	p.onTaxi = true
 	w:advance(2.5)
 	ok(L.sees(c, "Land first"), "on a flight")
-	c.env.UnitOnTaxi = function() return false end
+	p.onTaxi = false
 	w:advance(2.5)
 	ok(L.sees(c, "A Stowaway is here!"), "and back")
 	L.spots(S, { { id = "c1", place = "Booty Bay", kind = "town" } })
@@ -146,5 +156,140 @@ test("stow card: one toast in a Stowaway's zone with Wuber shut, once per accoun
 	w:advance(1.5)
 	ok(not L.sees(c, "A Stowaway is hiding"), "never again")
 	ok(#w.addonLog >= sent, "log")
+	T.clean(w)
+end)
+
+-- The tests from here on use the real timetable, the game's own faction and real clients.
+
+-- a map position for a place of the place table: its own world position, on the continent's map
+local function atPlace(c, name)
+	local cont, wx, wy = c.W.PlaceWorld(c.W.ExactPlace(name))
+	local mapID = cont == 1 and 1414 or 1415
+	local x, y = H.fromWorld(cont, wx, wy, mapID)
+	return { mapID = mapID, x = x, y = y, zone = name, sub = name }
+end
+
+-- the first spot of that kind out right now for the character's side
+local function outNow(S, kind)
+	local spots, _, now = S.Today()
+	for _, s in ipairs(S.Visible(spots, now)) do
+		if s.kind == kind then return s end
+	end
+	error("no " .. kind .. " spot is out")
+end
+
+test("stow card: an Alliance character's shelf lists the Alliance places and no Horde-only one", function()
+	local w = T.newWorld({ frameStep = 0.02 })
+	local c = T.rider(w, T.TESTCHAR, { faction = "Alliance", spot = "Stormwind" })
+	T.settle(w)
+	local S = c.W.Stow
+	eq(S.Side(), "A", "the addon's own side, from the game's Alliance")
+	local now = S.Now()
+	local day = S.Day(now)
+	local mine = {}
+	for _, s in ipairs(S.Spots(day, "A").slots) do mine[s.place] = true end
+	ok(S.OpenShelf(), "the page")
+	w:advance(1.5)
+	local text = L.text(c)
+	for _, s in ipairs(S.Visible(S.Spots(day, "A"), now)) do
+		ok(text:find(s.place, 1, true), "its place is listed: " .. s.place)
+	end
+	local others = 0
+	for _, s in ipairs(S.Visible(S.Spots(day, "H"), now)) do
+		if not mine[s.place] then
+			others = others + 1
+			ok(not text:find(s.place, 1, true), "no Horde-only place: " .. s.place)
+		end
+	end
+	ok(others > 0, "today has places only the Horde gets")
+	T.clean(w)
+end)
+
+test("stow card: a character with no side yet: an empty shelf, no reason, no toast, no error, nothing sent", function()
+	local w = T.newWorld({ frameStep = 0.02 })
+	local c = T.rider(w, T.TESTCHAR, { faction = "Neutral", spot = "Ratchet" })
+	T.settle(w)
+	local S = c.W.Stow
+	local sent = #w.addonLog
+	eq(S.Side(), nil, "no side")
+	eq(S.Today(), nil, "no timetable")
+	ok(S.OpenShelf(), "the page")
+	w:advance(3)
+	ok(L.sees(c, "STOWAWAYS"), "the label")
+	for _, part in ipairs({ "out today", "picked up", "Find a summon", "Pick it up", "Rare: " }) do
+		ok(not L.sees(c, part), "nothing about today: " .. part)
+	end
+	eq(S.RowReason(), nil, "no reason")
+	c.W.UI.Toggle(false)
+	c:fire("ZONE_CHANGED_NEW_AREA")
+	w:advance(1.5)
+	ok(not L.sees(c, "A Stowaway is hiding"), "no toast")
+	eq(S.errors, 0, "no error")
+	eq(#w.addonLog, sent, "nothing sent")
+	T.clean(w)
+end)
+
+test("stow card: the toast is once per account, also after a reload, saved as stow.toast", function()
+	local w = T.newWorld({ frameStep = 0.02 })
+	local c = T.rider(w, T.TESTCHAR, { spot = "Ratchet" })
+	T.settle(w)
+	-- the first-open tips, skipped as a player does: no toast before that
+	c.W.UI.Toggle(true)
+	w:advance(10)
+	c:clickText("Skip tips")
+	w:advance(2)
+	c.W.UI.Toggle(false)
+	w:advance(5)
+	local S = c.W.Stow
+	local p = w:player(T.TESTCHAR)
+	local spot = outNow(S, "zone")
+	w:placePlayer(p, { mapID = 1415, x = 0.5, y = 0.5, zone = spot.place, sub = "" })
+	-- dead: dropped
+	p.dead = true
+	c:fire("ZONE_CHANGED_NEW_AREA")
+	w:advance(1.5)
+	ok(not L.sees(c, "A Stowaway is hiding"), "quiet while dead")
+	p.dead = false
+	c:fire("ZONE_CHANGED_NEW_AREA")
+	w:advance(1.5)
+	ok(L.sees(c, "A Stowaway is hiding somewhere in " .. spot.place .. "."), "the toast")
+	eq(c.env.WuberDB.stow.toast, true, "saved")
+	w:advance(30)
+	ok(not L.sees(c, "A Stowaway is hiding"), "gone by itself")
+
+	local again = w:reload(c)
+	T.settle(w)
+	S = again.W.Stow
+	eq(again.env.WuberDB.stow.toast, true, "the reload read it back")
+	ok(S.InZone(spot) and not S.Blocked() and not again.W.UI.IsShown(), "everything else still calls for a toast")
+	again:fire("ZONE_CHANGED_NEW_AREA")
+	w:advance(1.5)
+	ok(not L.sees(again, "A Stowaway is hiding"), "not after a reload either")
+	eq(S.MaybeToast(), false, "and asked straight out: no")
+	w:advance(1.5)
+	ok(not L.sees(again, "A Stowaway is hiding"), "no toast")
+	T.clean(w)
+end)
+
+test("stow card: the row's driver is a real open one; a paused one is not shown", function()
+	local w = T.newWorld({ frameStep = 0.02 })
+	local c = T.rider(w, T.TESTCHAR, { spot = "Ratchet" })
+	T.settle(w)
+	local S = c.W.Stow
+	local spot = outNow(S, "town")
+	local d = T.driver(w, T.ANA, { spot = atPlace(c, spot.place) })
+	T.goOnline(d, { price = 50000 })
+	w:advance(10)
+	ok(S.OpenShelf(), "the page")
+	w:advance(3)
+	local line = "Ana Smith \194\183 " .. c.W.Money(50000)
+	ok(L.sees(c, line), "the driver and the price at " .. spot.place .. ": " .. L.text(c))
+	d.W.Drive.SetPaused(true)
+	w:advance(30)
+	ok(not L.sees(c, "Ana Smith"), "paused: not shown")
+	ok(L.sees(c, "Find a summon"), "the button is still there")
+	d.W.Drive.SetPaused(false)
+	w:advance(30)
+	ok(L.sees(c, line), "back when the driver resumes")
 	T.clean(w)
 end)

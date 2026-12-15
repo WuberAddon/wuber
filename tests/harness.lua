@@ -6667,7 +6667,7 @@ function World:addClient(name, opts)
 	env.UnitIsUnit = function(a, b) local x, y = client:unit(a), client:unit(b) return x ~= nil and x == y end
 	-- (UnitGUID and UnitIsPlayer: one definition each, in tests/lib/fakes8.lua, which knows NPCs and the secret-GUID mode)
 	env.UnitIsConnected = function(unit) local u = client:unit(unit) return u ~= nil and u.online end
-	env.UnitIsDeadOrGhost = function(unit) return false end
+	env.UnitIsDeadOrGhost = function(unit) local u = client:unit(unit) return u ~= nil and u.dead == true end -- (player.dead)
 	-- (driver auto pause) the away flag: a test sets c.player.afk = true
 	env.UnitIsAFK = function(unit) return unit == "player" and p.afk == true end
 	env.UnitIsVisible = function(unit) local u = client:unit(unit) return u ~= nil and u.online and u.zone == p.zone end
