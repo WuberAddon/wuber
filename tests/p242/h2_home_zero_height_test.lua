@@ -82,7 +82,7 @@ end)
 
 -- the same with your bounty's row up (152 of the list's 238): the OpenMap line was let in on the short room too
 test("p242 H2: G1: heights 0 with your bounty's row up: the stack still ends above Ping drivers", function()
-	local w, c, W, UI = setup("Ironforge")
+	local w, c, W, UI = setup("Orgrimmar")
 	local e = UI.state.screens.home.empty
 	local back = zeroHeights(e)
 	UI.Refresh(true)

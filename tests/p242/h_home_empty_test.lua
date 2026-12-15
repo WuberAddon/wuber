@@ -86,7 +86,7 @@ local function stackClear(c, label)
 end
 
 test("p242 H: H24-14: folded Home, nobody online, your bounty's row up: the stack ends above Ping drivers (J2-F122/F123)", function()
-	local w, c, W, UI = setup({ pin = "Ironforge" })
+	local w, c, W, UI = setup({ pin = "Orgrimmar" })
 	local s, e = stackClear(c, "bounty up")
 	ok(H.visible(s.bountyChip), "the bounty row shows")
 	eq(e.title:GetText(), "No drivers online", "the title reads the same")
@@ -95,26 +95,26 @@ test("p242 H: H24-14: folded Home, nobody online, your bounty's row up: the stac
 end)
 
 test("p242 H: H24-14: the same at a smaller screen and a large UI scale", function()
-	local w, c = setup({ pin = "Ironforge", sw = 1365, sh = 768 })
+	local w, c = setup({ pin = "Orgrimmar", sw = 1365, sh = 768 })
 	stackClear(c, "1365x768")
 	T.clean(w)
 end)
 
 test("p242 H: H24-14: unfolded Home with your bounty's row up: the stack ends above Ping drivers", function()
-	local w, c = setup({ pin = "Ironforge", wide = true })
+	local w, c = setup({ pin = "Orgrimmar", wide = true })
 	stackClear(c, "unfolded")
 	T.clean(w)
 end)
 
 test("p242 H: H24-14: your usual place is the bounty's place: main button stays and stack stays clean", function()
-	local w, c, W, UI = setup({ pin = "Ironforge", usual = "Ironforge" })
+	local w, c, W, UI = setup({ pin = "Orgrimmar", usual = "Orgrimmar" })
 	local s, e = stackClear(c, "usual = bounty")
 	ok(e.watch:IsVisible(), "main Tell me when a driver opens button stays visible")
 	T.clean(w)
 end)
 
 test("p242 H: H24-14: your usual place is another place: main button watches it and the empty state scrolls cleanly", function()
-	local w, c, W, UI = setup({ pin = "Ironforge", usual = "Thunder Bluff" })
+	local w, c, W, UI = setup({ pin = "Orgrimmar", usual = "Thunder Bluff" })
 	local s, e = stackClear(c, "usual elsewhere")
 	ok(e.watch:IsVisible(), "the main bell for Thunder Bluff shows")
 	eq(e.watch.place, "Thunder Bluff", "the bell watches the usual place")
@@ -123,7 +123,7 @@ test("p242 H: H24-14: your usual place is another place: main button watches it 
 end)
 
 test("p242 H: H24-14: a searched place with your bounty up elsewhere: the stack stays clean", function()
-	local w, c, W, UI = setup({ pin = "Ironforge", search = "Durotar" })
+	local w, c, W, UI = setup({ pin = "Orgrimmar", search = "Durotar" })
 	stackClear(c, "search Durotar")
 	T.clean(w)
 end)
@@ -138,7 +138,7 @@ end)
 
 -- the bounty taken down (the hunt's last step): back to the whole list's room
 test("p242 H: H24-14 guard: after the bounty is taken down the stack stays clean", function()
-	local w, c, W, UI = setup({ pin = "Ironforge", usual = "Thunder Bluff" })
+	local w, c, W, UI = setup({ pin = "Orgrimmar", usual = "Thunder Bluff" })
 	UI.CancelBounty()
 	w:advance(1)
 	local s, e = stackClear(c, "taken down")

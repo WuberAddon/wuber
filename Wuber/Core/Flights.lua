@@ -61,18 +61,6 @@ local FLY = {
 }
 W.FLY = FLY
 
--- Towns whose flight master serves one side only (neutral towns have one for each side).
-FLY.SIDE = {}
-for _, n in ipairs({ "Orgrimmar", "Undercity", "Thunder Bluff", "Crossroads", "Camp Mojache", "Brackenwall Village",
-	"Splintertree Post", "Sun Rock Retreat", "Shadowprey Village", "Freewind Post", "Valormok", "Grom'gol",
-	"Tarren Mill", "Kargath", "Stonard", "Hammerfall", "Revantusk Village" }) do
-	FLY.SIDE[W.NormPlace(n)] = "H"
-end
-for _, n in ipairs({ "Stormwind", "Ironforge", "Darnassus", "Feathermoon Stronghold", "Theramore", "Auberdine",
-	"Southshore", "Menethil Harbor" }) do
-	FLY.SIDE[W.NormPlace(n)] = "A"
-end
-
 local function flightDB()
 	local d0 = W.db
 	if type(d0) ~= "table" then return nil end
@@ -111,10 +99,9 @@ end
 local function town(s, name)
 	local p = exact(name or "")
 	if not p or (p.kind ~= "town" and p.kind ~= "city") then return nil end
-	local k = W.NormPlace(p.name)
-	local only = FLY.SIDE[k]
+	local only = W.PlaceSide(p) -- (the one side rule: the town's own faction, from its flight masters; nil: both)
 	if only and only ~= s then return nil end
-	return k
+	return W.NormPlace(p.name)
 end
 
 -- Both ends of a shared entry (store keys), or nil.

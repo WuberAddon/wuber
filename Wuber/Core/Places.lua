@@ -159,7 +159,7 @@ W.PLACES = {
 W.PLACES_WIRE_MAX = 79
 
 -- side: "H" or "A" for a place only that faction's flight master serves (its capitals and towns), nil for both (neutral
--- towns, dungeons, zones). The same towns Core.Flights' FLY.SIDE names.
+-- towns, dungeons, zones). Core.Flights reads it too (W.PlaceSide).
 local SIDE_OF = {}
 for _, n in ipairs({ "Undercity", "Orgrimmar", "Thunder Bluff", "Crossroads", "Camp Mojache", "Brackenwall Village",
 	"Splintertree Post", "Sun Rock Retreat", "Shadowprey Village", "Freewind Post", "Valormok", "Grom'gol", "Tarren Mill",
@@ -561,6 +561,14 @@ local function namedBy(run, list, out)
 	end
 end
 
+-- Whether a run of words is, whole, a name of a place that is not for this character (the other faction's own town).
+local function namesOtherSide(run, list)
+	for _, e in ipairs(list) do
+		if e[1] == run and not W.PlaceForMe(e[2]) then return true end
+	end
+	return false
+end
+
 -- The places a run of words is a small typo away from (the closest ones only). ASCII words only.
 local function typoOf(run, list, out, best)
 	if run:find("[\128-\255]") then return best end
@@ -598,6 +606,8 @@ function W.PlaceFromWords(text, whole)
 		for i = 1, n - size + 1 do namedBy(table.concat(words, " ", i, i + size - 1), list, out) end
 		if #out == 1 then return out[1], out, line end
 		if #out > 1 then return nil, out, line end
+		-- (2.7.0) the whole line is exactly the other faction's own town: nothing fits, never a zone that shares a word
+		if size == n and namesOtherSide(line, list) then return nil, {}, line end
 	end
 	-- then one typo pass
 	for size = n, shortest, -1 do
