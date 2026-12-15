@@ -184,6 +184,7 @@ local function drawStatus(v)
 		word = W.Lf("%s's crew", cap and cap ~= "" and short(cap) or W.L["Your captain"])
 	elseif lastRide then
 		local left = N(dr("UnfinishedCount")) or 0
+		if left == 0 then left = N(dr("LastRideOwed")) or 0 end -- (#920) only the thank-you or uninvite is left
 		word = W.Plural(left, "Last ride: %d rider to go", "Last ride: %d riders to go")
 	else
 		word = st[1]
@@ -278,7 +279,9 @@ local function drawSlot(v)
 	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown())
 	if colour == "off" then setShown(slot.bar, false) end -- S3: no line while idle or closed
 	-- Skip in the card's top band (not secure: it may come and go in a fight)
-	setShown(v.skip, adv() and type(dr("SkipTarget")) == "table")
+	-- (2.7.0) "Gift ride" once the ride is under way (Build.lua D.PillKind)
+	setShown(v.skip, D.PillKind() ~= nil)
+	if v.skip:IsShown() then v.skip.label:SetText(D.PillWord()) end
 	-- a new click is due: one sweep of light
 	local due = plan.type ~= nil
 	if due and not hero.wasDue and hero:IsVisible() then sweep(hero) end

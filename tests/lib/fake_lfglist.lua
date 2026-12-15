@@ -8,8 +8,8 @@
 --   ids } (nil: both fake activities), failNext = true (the next search answers LFG_LIST_SEARCH_FAILED),
 --   silent = true (searches are never answered), removeError = true (RemoveListing raises),
 --   secretFields = { leaderName = true, comment = true, numMembers = true, activityIDs = true, name = true, areaName = true } (only these
---   fields are secret: a mixed case), secretIds = true (every result id is secret), retailShape = true (GetSearchResults answers
---   count, ids), callLog = { { name, hw } per call: hw is true when it ran inside the client's hardware click } }.
+--   fields are secret: a mixed case), secretIds = true (every result id is secret), listOnly = true (GetSearchResults answers
+--   the ids alone, an older shape; by default count, ids as in 1.60.1), callLog = { { name, hw } per call: hw is true when it ran inside the client's hardware click } }.
 -- Activities: 1001 (category 10, "dungeon") and 2001 (category 20, "raid").
 -- In the client: C_LFGList.{HasActiveEntryInfo, GetActiveEntryInfo, RemoveListing, Search (a hardware click only: refused
 --   and recorded as a violation otherwise; answered after 1 s), GetSearchResults, GetSearchResultInfo,
@@ -105,8 +105,8 @@ return function(H, World, Client)
 			GetSearchResults = call("GetSearchResults", function()
 				local out = {}
 				for i, id in ipairs(client.lfgResults or {}) do out[i] = L.secretIds and SECRET or id end
-				if L.retailShape then return #out, out end
-				return out
+				if L.listOnly then return out end
+				return #out, out
 			end),
 			GetSearchResultInfo = call("GetSearchResultInfo", function(id)
 				local l = byId(w, id)

@@ -461,6 +461,10 @@ local function afterChange()
 		local c = customerOf(key)
 		if not c then
 			rideGone(key, r)
+		elseif c.gifted and r.giftSent ~= c.state then
+			-- (2.7.0) the rider is told, and told again at each later step (a lost whisper must not leave them paying)
+			r.giftSent = c.state
+			W.SendGift(r.id, r.buyer)
 		elseif r.price and c.price ~= r.price and c.coupon ~= "available" and c.coupon ~= "redeemed"
 			and (c.state == "joined" or c.state == "queued" or c.state == "invited") then
 			c.price = r.price
@@ -592,21 +596,25 @@ local function onRequest(ride)
 	local old = DR.customers and DR.customers[key]
 	local oldRide = old and call("RideIdOf", old)
 	local newVer = W.VerAtLeast and W.VerAtLeast(str(ride.riderVer), "2.3.0")
-	if old and not oldRide and (old.state == "paid" or old.state == "done") then
+	-- (2.7.0) a gifted ride that has landed is as finished as a paid one
+	local finished = old and (old.state == "paid" or old.state == "done" or (old.state == "arrived" and old.gifted and not old.walked))
+	if old and not oldRide and finished then
 		call("Remove", old, "rebook") -- a finished whisper or manual ride: the new Wuber ride starts fresh
 	elseif oldRide and oldRide ~= id then
 		local rank = call("Rank", old.state) or 0
-		local held = old.voucher or (newVer and rank >= (call("Rank", "summoning") or 5) and rank <= (call("Rank", "arrived") or 7))
+		local held = old.voucher or (newVer and not finished and rank >= (call("Rank", "summoning") or 5) and rank <= (call("Rank", "arrived") or 7))
 		if held and not cancelledAt then
 			W.DeclineRequest(id, "busy", buyer)
 			return
 		end
 		-- (a paid or done row of the old ride never carries over to the new ride id, any rider version)
-		if newVer or held or old.state == "paid" or old.state == "done" then call("Remove", old, "rebook") end
+		if newVer or held or finished then call("Remove", old, "rebook") end
 	end
 	local c = call("Request", buyer, "wuber", "WTB summon to " .. wuberDest(here) .. " (Wuber)")
 	if type(c) ~= "table" then
-		decline(ride, buyer, "blocked") -- one of the crew, or a name that can't be served
+		-- one of the crew, a helper, held, or a name that can't be served: a 2.7.0 rider is told which
+		local why = W.VerAtLeast and W.VerAtLeast(str(ride.riderVer), "2.7.0") and call("WhyNot", key)
+		decline(ride, buyer, why or "blocked")
 		return
 	end
 	local ckey = c.key or key

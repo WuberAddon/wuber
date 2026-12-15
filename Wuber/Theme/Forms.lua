@@ -372,10 +372,21 @@ function T.EdgeFade(view, opts)
 		if self.source then self.fOff, self.fMax = above, above + below end
 		paintBar(self, above, below, h)
 		local size = math.max(4, math.min(self.size, math.floor(h / 4)))
-		self.top:SetHeight(size)
-		self.bottom:SetHeight(size)
-		self.top:SetShown(above > 1)
-		self.bottom:SetShown(below > 1)
+		-- written only when they change (only this function writes the two textures' height and shown state)
+		if self.fadeH ~= size then
+			self.fadeH = size
+			self.top:SetHeight(size)
+			self.bottom:SetHeight(size)
+		end
+		local topOn, botOn = above > 1, below > 1
+		if self.topOn ~= topOn then
+			self.topOn = topOn
+			self.top:SetShown(topOn)
+		end
+		if self.botOn ~= botOn then
+			self.botOn = botOn
+			self.bottom:SetShown(botOn)
+		end
 	end
 	fd:SetColour(fd.colour)
 	if type(T.OnTheme) == "function" then
@@ -607,12 +618,18 @@ function T.Scroll(parent, opts)
 		clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
 		clip:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, n)
 	end
-	local function place(y)
+	-- anchoredAt: the offset the content is anchored at (only place() moves it after this). quiet: the caller updates
+	-- the fades itself right after.
+	local anchoredAt = 0
+	local function place(y, quiet)
 		s.offset = y
-		c:ClearAllPoints()
-		c:SetPoint("TOPLEFT", s, "TOPLEFT", 0, y)
-		c:SetPoint("RIGHT", s, "RIGHT", 0, 0)
-		pcall(fd.Update, fd)
+		if anchoredAt ~= y then
+			c:ClearAllPoints()
+			c:SetPoint("TOPLEFT", s, "TOPLEFT", 0, y)
+			c:SetPoint("RIGHT", s, "RIGHT", 0, 0)
+			anchoredAt = y
+		end
+		if not quiet then pcall(fd.Update, fd) end
 	end
 	-- the stops: where the page may rest (the top of a row; 0 for the first), and the last one worth reaching (from there the
 	-- last row is whole)
@@ -659,7 +676,7 @@ function T.Scroll(parent, opts)
 		local old = self.target
 		local y = stops[stopIndex(old)]
 		self.target = y
-		if math.abs(self.offset - old) < 0.5 then place(y) end
+		if math.abs(self.offset - old) < 0.5 then place(y, true) end
 		fitView(y)
 		pcall(fd.Update, fd)
 	end
@@ -715,7 +732,7 @@ function T.Scroll(parent, opts)
 		if self.target > self.max then
 			self:ScrollTo(self.max, true)
 		elseif self.offset > self.max then
-			place(self.max)
+			place(self.max, true)
 		end
 		pcall(fd.Update, fd)
 	end
@@ -1755,7 +1772,8 @@ local function wholeOwner(fs, parent)
 		owner:SetAllPoints(fs)
 		Try(owner, "EnableMouse", true)
 		Try(owner, "SetMouseClickEnabled", false)
-		Try(owner, "SetPropagateMouseClicks", true)
+		-- restricted in a fight (1.60.1): clicks are already off above, so they pass through without it
+		if not W.InCombat() then Try(owner, "SetPropagateMouseClicks", true) end
 		owner.wuberWholeMouse = true
 		return owner
 	end

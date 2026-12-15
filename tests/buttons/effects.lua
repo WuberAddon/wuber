@@ -146,7 +146,7 @@ G.rider3 = {
 	{ id = "Ratchet <Button> @Home.lua", action = "click", on = "where_to_three", expect = "changed" },
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", action = "click", on = "where_to_long", expect = "same", why = "Feathermoon Stronghold is already the selected tile on where_to_long, so clicking it keeps the same selection" },
 	{ id = "Sort: Price <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
-	{ id = "Free only <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "Open now <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "All <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "(long text) <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "[icons] <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },

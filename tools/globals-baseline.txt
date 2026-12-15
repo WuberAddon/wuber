@@ -25,6 +25,7 @@ read ChatFrame_RemoveChannel
 read Chat_GetCommunitiesChannelName
 read CheckInteractDistance
 read ClearOverrideBindings
+read CloseTrade
 read ConfirmSummon
 read Constants
 read CreateColor
