@@ -90,6 +90,17 @@ end
 
 -- A held raincheck this driver would take: id, cover (copper), or nil. The rider's
 -- copy grants nothing; the driver's book decides when the request comes (R field 7).
+-- (2.7.0) In a driver's group without having ridden with them: most likely there to click. The Request button's
+-- tooltip says so before asking (the request still goes: a driver serves anyone in the group who is not clicking).
+function UI.HelpingTip(key)
+	if not key or not W.InGroupWith(key) then return nil end
+	local r = W.ride
+	if r and r.driverKey == key and (r.state == "arrived" or r.state == "paid" or r.state == "done") then return nil end
+	local d = UI.Driver(key)
+	return W.Lf("You're helping %s right now", d and d.short or W.Short(key)) .. "\n"
+		.. W.L["Leave their group first, then ask for a ride."]
+end
+
 local function raincheckFor(d)
 	local R = W.Raincheck
 	if not d or type(R) ~= "table" or type(R.ForDriver) ~= "function" then return nil end
@@ -462,6 +473,8 @@ local function buildConfirm(body)
 		UI.Toast(W.L["One moment - click Request again"], "info")
 	end)
 	T.Tip(s.request, W.L["Request summon"], function()
+		local helping = UI.HelpingTip(ui.confirmKey)
+		if helping then return helping end
 		if inCombat() then return W.L["Sends your request now. The chat whisper can't be sent in combat; the driver still gets it."] end
 		return W.L["Whispers the driver and sends your request. You pay after you arrive."]
 			.. (s.whisper and ("\n\n" .. W.Lf("Whispers: \"%s\"", s.whisper)) or "")

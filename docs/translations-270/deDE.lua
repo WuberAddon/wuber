@@ -154,7 +154,7 @@ return {
   ["\"Whoops. Static.\""] = "„Ups. Statik.“",
 
   ["Has had its thumb out since the very first summon. Not fussy where to."] = "Hält seit der allerersten Beschwörung den Daumen raus. Ziel egal.",
-  ["\"A lift! Knew you'd stop.\""] = "„Eine Mitfahrgelegenheit! Wusste, du hältst an.“", -- LEN>1.4x (48/26 = 1.85x)
+  ["\"A lift! Knew you'd stop.\""] = "„Eine Mitfahrt! Wusste, du hältst an.“", -- LEN>1.4x (38/26 = 1.46x)
   ["\"Thumbs up! Let's go.\""] = "„Daumen hoch! Los geht's.“",
   ["\"No rush. I can wait.\""] = "„Keine Eile. Ich kann warten.“",
   ["\"Next one, maybe.\""] = "„Vielleicht beim nächsten.“", -- LEN>1.4x (27/18 = 1.50x)

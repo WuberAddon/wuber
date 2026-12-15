@@ -184,6 +184,7 @@ local function drawStatus(v)
 		word = W.Lf("%s's crew", cap and cap ~= "" and short(cap) or W.L["Your captain"])
 	elseif lastRide then
 		local left = N(dr("UnfinishedCount")) or 0
+		if left == 0 then left = N(dr("LastRideOwed")) or 0 end -- (#920) only the thank-you or uninvite is left
 		word = W.Plural(left, "Last ride: %d rider to go", "Last ride: %d riders to go")
 	else
 		word = st[1]

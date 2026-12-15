@@ -63,7 +63,7 @@ WuberAPI.Accept = guarded("Accept", function(id, buyer, eta, price)
 	return W.AcceptRequest(id, eta, buyer, price)
 end)
 
--- Declines a ride: whispers N to the buyer (reason busy, full, closed, blocked, price).
+-- Declines a ride: whispers N to the buyer (reason busy, full, closed, blocked, price, helper, crew, hold).
 WuberAPI.Decline = guarded("Decline", function(id, buyer, reason)
 	return W.DeclineRequest(id, reason, buyer)
 end)
