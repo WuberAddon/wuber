@@ -451,12 +451,12 @@ return function(Hunt)
 		end,
 	}
 
-	-- (2.7.0 side rule) a town of this character's own side that no hunt driver serves (the other faction's own town gives no
-	-- bounty card, no Tell me and no usual place)
+	-- (2.7.0 side rule) a town of this character's own side that no hunt driver serves and the hunt rider does not stand in (the
+	-- other faction's own town gives no bounty card, no Tell me and no usual place; where she stands gives no bounty card either)
 	local function ownTown(ctx)
 		local f = ctx and ctx.W and ctx.W.Faction and ctx.W.Faction()
 		if f == nil and ctx and ctx.me and ctx.me.player then f = (ctx.me.player.faction == "Alliance") and "A" or "H" end
-		return f == "A" and "Ironforge" or "Orgrimmar"
+		return f == "A" and "Ironforge" or "Camp Mojache"
 	end
 
 	Hunt.promise{
