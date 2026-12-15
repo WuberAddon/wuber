@@ -34,7 +34,7 @@
 -- Results: WuberLabDB.autoCheck (the last run; tools/labreport.js prints it after a /reload)
 --   { v, started, ended, char, wuber, lab, stepsFile, reason, planned, done, minutes, screen, window, api,
 --     counts = { pass, look, skip, info },
---     screens = { { id, view, title, n, at, pass = "cut offscreen ...", texts, tips, secure } },   n: its shot's number
+--     screens = { { id, view, title, n, at, pass = "cut offscreen ...", texts, tips, secure, counts } },   n: its shot's number
 --     results = { { id, view, kind, status, detail, steps } },   every result that isn't a plain pass, and every one
 --                                                                 that stands in for a manual step
 --     steps = { ["HUNT-72"] = "pass" | "look" | "skip" },        the manual steps (newest STEPS-*.md) it stood in for
@@ -951,6 +951,8 @@ function hooks.audit(W, e)
 	local key = e.key
 	local F = newFindings(key)
 	local meta = {}
+	local before = {}
+	for k, v in pairs(run.counts) do before[k] = v end
 	local S0 = look(W, F, meta)
 	local okS, errS = pcall(scrollPass, W, F, meta, S0)
 	if not okS then meta.err = show(errS) end
@@ -982,6 +984,10 @@ function hooks.audit(W, e)
 	end
 	local row = { id = s.id, view = e.view, title = tostring(s.title or ""), pass = table.concat(passed, " "), texts = meta.texts or 0,
 		tips = F.tips, secure = meta.secure or 0, scans = meta.scans or 1, allowed = F.allowed > 0 and F.allowed or nil }
+	row.counts = {} -- this view's own tally (a resumed run is counted from the rows it keeps)
+	for k, v in pairs(run.counts) do
+		if v > (before[k] or 0) then row.counts[k] = v - (before[k] or 0) end
+	end
 	if F.noTruncated then run.noTruncated = true end
 	run.screens[#run.screens + 1] = row
 	run.byKey[key] = row
@@ -1120,6 +1126,7 @@ end
 local function mergePrior(r, prior)
 	local again = {}
 	for _, row in ipairs(r.screens) do again[row.id] = true end
+	for _, row in ipairs(r.results) do if row.kind == "screen" then again[row.id] = true end end
 	local function front(old, new)
 		local out = {}
 		for _, row in ipairs(old or {}) do if not again[row.id] then out[#out + 1] = row end end
@@ -1127,7 +1134,11 @@ local function mergePrior(r, prior)
 		return out
 	end
 	r.screens, r.results = front(prior.screens, r.screens), front(prior.results, r.results)
-	for k, v in pairs(prior.counts or {}) do r.counts[k] = (r.counts[k] or 0) + v end
+	-- counted again from what is kept: the views' own tallies, and one for each screen that was skipped (it has no view row)
+	r.counts = {}
+	local function add(k, v) r.counts[k] = (r.counts[k] or 0) + v end
+	for _, row in ipairs(r.screens) do for k, v in pairs(row.counts or {}) do add(k, v) end end
+	for _, row in ipairs(r.results) do if row.kind == "screen" then add(row.status, 1) end end
 	for id, v in pairs(prior.steps or {}) do r.steps[id] = r.steps[id] or v end
 end
 
@@ -1259,6 +1270,16 @@ function L.AutoStart(opts)
 	local W = L.W()
 	L.speedRows = nil
 	local steps = rawget(_G, "WuberLabBarSteps")
+	-- cut off by a /reload a moment ago and not asked for anything of its own: the screens that are left. Decided first,
+	-- so that the run's own "full" (/lab auto all) is back before the Steps note's names are read.
+	local resume = pendingRun(L.AUTO_RESUME_HAND)
+	if resume and not (opts.fresh or (opts.words and #opts.words > 0 and not opts.resume)
+		or (opts.round == true) ~= (resume.opts.round == true) or (opts.lang == true) ~= (resume.opts.lang == true)) then
+		local o = resume.opts
+		opts = { words = o.words, exact = o.exact, full = o.full, round = o.round, lang = o.lang, shots = o.shots, shotWords = o.shotWords, resume = true }
+	else
+		resume = nil
+	end
 	-- (job 2913) A targeted check: with no words of its own, the run walks only the screens the Steps note names
 	-- (WuberLabBarSteps.auto, from "<!-- auto: home_bounty home -->" in STEPS-*.md). /lab auto all (opts.full) or a note
 	-- with no names: every screen, as before. Each named screen also gets its one screenshot.
@@ -1269,16 +1290,6 @@ function L.AutoStart(opts)
 			words, exact, named = steps.auto, true, {}
 			for _, w in ipairs(words) do named[tostring(w):lower()] = true end
 		end
-	end
-	-- cut off by a /reload a moment ago and not asked for anything of its own: the screens that are left
-	local resume = pendingRun(L.AUTO_RESUME_HAND)
-	if resume and not (opts.fresh or (opts.words and #opts.words > 0 and not opts.resume)
-		or (opts.round == true) ~= (resume.opts.round == true) or (opts.lang == true) ~= (resume.opts.lang == true)) then
-		local o = resume.opts
-		opts = { words = o.words, exact = o.exact, full = o.full, round = o.round, lang = o.lang, shots = o.shots, shotWords = o.shotWords, resume = true }
-		if type(o.words) == "table" and #o.words > 0 then words, exact = o.words, o.exact == true end
-	else
-		resume = nil
 	end
 	local only
 	if words then
@@ -1320,7 +1331,7 @@ function L.AutoStart(opts)
 		started = math.floor(L.Epoch and L.Epoch() or 0), wuber = str(W.VERSION), subset = only and words and table.concat(words, " ") or nil,
 		prior = resume and resume.prior or nil,
 		opts = { words = opts.words, exact = opts.exact, full = opts.full, round = opts.round, lang = opts.lang, shots = opts.shots, shotWords = opts.shotWords },
-		targeted = (opts.words == nil or #opts.words == 0) and only ~= nil or nil, shotNamed = named,
+		targeted = (opts.words == nil or #opts.words == 0) and words ~= nil or nil, shotNamed = named,
 		stepsFile = type(steps) == "table" and str(steps.name) or nil,
 		screen = ("%.0f x %.0f, UI scale %.2f"):format(num(m(up, "GetWidth")) or 0, num(m(up, "GetHeight")) or 0, num(m(up, "GetEffectiveScale")) or 0),
 		window = win and ("%.0f x %.0f, scale %.2f"):format(num(m(win, "GetWidth")) or 0, num(m(win, "GetHeight")) or 0, num(m(win, "GetScale")) or 0) or "?",
@@ -1345,7 +1356,7 @@ function L.AutoStart(opts)
 			return undo(text, ...)
 		end)
 	end
-	if only then
+	if only and words then -- (a resumed run of everything has said how many are left)
 		local secs, n = L.AutoEstimate(L.AutoScreensOf and L.AutoScreensOf(only) or nil, run.allShots)
 		run.planSecs = secs
 		say(("Auto check of %d screens only%s: about %d s"):format(#only, run.targeted and " (the ones this run's Steps note names)" or "", secs))
