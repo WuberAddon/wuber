@@ -113,9 +113,12 @@ test("lab taxi facts: a_taxi_closed survives every call being nil or erroring, a
 	ok(screen, "the screen exists")
 	local addon, chat = #w.addonLog, 0
 	c.env.SendChatMessage = function() chat = chat + 1 end
-	c.env.NumTaxiNodes, c.env.GetTaxiMapID, c.env.C_TaxiMap = nil, nil, nil
+	-- the fake game now answers these from login (NumTaxiNodes etc. exist before any map): "every call nil" means
+	-- taking them out of the game's own function table too, or the fake's answer shows through the empty globals
+	for _, name in ipairs({ "NumTaxiNodes", "GetTaxiMapID", "C_TaxiMap" }) do c.env[name], c.api[name] = nil, nil end
 	local out = screen.verify()
-	eq(#out, 6) eq(out[1].detail, "no such call")
+	eq(#out, 6)
+	for _, r in ipairs(out) do eq(r.detail, "no such call", r.name) end
 	local function boom() error("boom") end
 	c.env.NumTaxiNodes, c.env.GetTaxiMapID = boom, boom
 	c.env.C_TaxiMap = { GetAllTaxiNodes = boom, GetTaxiNodesForMap = boom, ShouldMapShowTaxiNodes = boom }

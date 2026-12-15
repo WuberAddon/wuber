@@ -2313,6 +2313,7 @@ local function checkGlobals(c)
 		local allowed = k == "_G" or k == "Wuber" or k == "WuberDB" or k == "WuberAPI"
 			or k == "BINDING_HEADER_WUBER" or k == "BINDING_NAME_WUBER_TOGGLE" or k == "BINDING_NAME_CLICK WuberDriveButton:LeftButton" -- (2.4) the game's Key Bindings names: Wuber/Bindings.xml
 			or (type(k) == "string" and (k:match("^SLASH_WUBER%d+$") or (k:match("^Wuber") and (H.state[c.env[k]] ~= nil or H.fonts[c.env[k]]))))
+			or (type(c.env[k]) == "table" and H.state[c.env[k]] ~= nil and H.state[c.env[k]].atLogin == true) -- (the game's own frames made at login: TaxiFrame, TaxiRouteMap)
 		ok(allowed, c.player.name .. ": a stray global: " .. tostring(k) .. " (written at " .. tostring(c.globalWrites[k]) .. ")")
 	end
 	for k, at in pairs(c.globalWrites) do
