@@ -8,7 +8,7 @@
 --   DR.CrewWaitLine (2.5.1: a crew member relogging),
 --   DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine, DR.CrewOnCall (2.5.1/2.6.2: "Keep driving with clickers offline", "Open with my crew on call"),
 --   DR.ClickersOfflineWire, DR.ClickersOfflineHeard (2.5.1: a crew window follows its captain's setting),
---   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
+--   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
@@ -102,11 +102,15 @@ DR.CREW_NEED = 3
 W.LWords(function() DR.CREW_LINE = W.L["Open needs 2 others in your group to click the portal: invite them from Crew."] end) -- a string other files read at use
 
 -- The people in my group who can click the portal: me and the crew members in my group who are online (the game
--- keeps a disconnected member in the group, but they cannot click).
+-- keeps a disconnected member in the group, but they cannot click). (2.7.0) The one being summoned on a crew ride
+-- cannot click their own portal: not counted until they have landed.
+local BEING_SUMMONED = { invited = true, joined = true, summoning = true, waiting = true }
 function DR.CrewHere()
 	local n = 0
 	for _, m in ipairs(DR.Crew()) do
-		if m.here and (m.me or DR.Online(DR.units[m.key]) ~= false) then n = n + 1 end
+		local c = not m.me and DR.customers and DR.customers[m.key]
+		local riding = c and c.crewRide and BEING_SUMMONED[c.state]
+		if m.here and not riding and (m.me or DR.Online(DR.units[m.key]) ~= false) then n = n + 1 end
 	end
 	return n
 end
@@ -461,6 +465,23 @@ function DR.UnfinishedCount()
 	return n
 end
 
+-- (#920) Riders who have paid (or had a gift ride) but whose finish still waits for the big button: the
+-- thank-you whisper, and with "remove right after thank you" the uninvite this window leads. A thanked rider
+-- who has left owes nothing.
+function DR.LastRideOwed()
+	local opts = DR.opts()
+	local kick = opts.kickNow == true and opts.kickAfter ~= false and W.InGroup() and DR.IsLeader()
+	local n = 0
+	for key, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
+		local over = c.state == "done" or c.state == "paid" or (c.state == "arrived" and c.gifted and not c.walked)
+		if (c.state == "paid" and not c.thanked)
+			or (kick and over and DR.units[key] and not DR.IsCrewKey(key) and not c.crewRide and (c.kicks or 0) < 3) then
+			n = n + 1
+		end
+	end
+	return n
+end
+
 -- Last ride: take no new riders, finish the ones we have, then close.
 function DR.LastRide()
 	if not DR.on or not DR.Selling() then return false end
@@ -505,8 +526,12 @@ end
 function DR.CheckLastRide()
 	if DR.IsCaptain and not DR.IsCaptain() then return false end
 	if closingLastRide or not DR.LastRide() then return false end
-	if DR.UnfinishedCount() > 0 then return false end
+	if DR.UnfinishedCount() > 0 or DR.LastRideOwed() > 0 then return false end
 	closingLastRide = true
+	-- the riders' clock stops at close: take off the rows of thanked riders who have left, which it would have
+	for key, c in pairs(DR.customers) do
+		if c.state == "done" and not DR.units[key] then DR.Remove(c, "done") end
+	end
 	local ch = DR.char()
 	if ch then ch.lastRide = nil end
 	if DR.ClearStay then DR.ClearStay() end

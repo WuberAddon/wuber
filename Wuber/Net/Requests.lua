@@ -1,7 +1,7 @@
 -- Module: Net.Requests
 -- Purpose: Driver side of a ride: incoming R, accept/decline, stages, queue places, cancels and
 --   ratings (W.AcceptRequest, W.SendStage, W.SendQueue...).
--- API: W.RestoreFinished, W.RestoreIncoming, W.AcceptRequest, W.DeclineRequest, W.SendStage,
+-- API: W.RestoreFinished, W.RestoreIncoming, W.AcceptRequest, W.DeclineRequest, W.SendStage, W.SendGift,
 --   W.SendQueue
 -- Internals: heardCancel, heardRating, heardRequest, tickIncoming, lastR, verByRide (2.3.0:
 --   rideId -> { key, ver } from R field 6, or W.RestoreIncoming's ver after a /reload), acceptArgs,
@@ -301,7 +301,7 @@ function W.AcceptRequest(id, eta, buyer, price, taken, free)
 	return true
 end
 
--- Declines a request: whispers N with a reason (busy, full, closed, blocked, price; any
+-- Declines a request: whispers N with a reason (busy, full, closed, blocked, price, helper, crew, hold; any
 -- other is sent as busy) and drops it from W.incoming. Returns whether N was sent.
 function W.DeclineRequest(id, reason, buyer)
 	id = rideId(id)
@@ -345,13 +345,23 @@ function W.SendStage(id, stage, buyer, payee, crew)
 	if #args == 3 and not payee then args[3] = nil end
 	local sent = W.SendTo(to, "S", unpack(args))
 	if r then
-		r.stage = stage
+		r.stage = stage ~= "failed" and stage or "invited" -- ("failed" is a note, not a step the ride stands at)
 		if stage == "paid" or stage == "done" then removeIncoming(r, true) end
 		W.Fire("REQUESTS", W.incoming)
 	elseif sent and (stage == "paid" or stage == "done") then
 		remember(id, W.Key(to)) -- the ride is no longer listed: its rating may still come
 	end
 	return sent
+end
+
+-- (2.7.0) Tells the rider this ride is a gift: S with the stage "gift". A rider's Wuber before 2.7.0 knows no such
+-- stage and drops it. Returns whether it was sent. stage "crew": the gift is a ride for one of the driver's crew.
+function W.SendGift(id, buyer, stage)
+	id = rideId(id)
+	if not id then return false end
+	local to = target(findIncoming(id, W.Key(buyer)), buyer)
+	if not to then return false end
+	return W.SendTo(to, "S", id, stage or "gift")
 end
 
 -- Tells the rider their place in the queue: whispers P (rideId, position 1 = next, eta

@@ -855,7 +855,7 @@ function DR.CancelCoupon(name)
 end
 
 local function couponStateHook(c)
-	if type(c) ~= "table" or not W.Str(c.name) then return end
+	if type(c) ~= "table" or c.crewRide or not W.Str(c.name) then return end -- (2.7.0) a crew ride has no fare to cover
 	if c.state == "paid" or c.state == "done" then
 		c.couponPaid = true
 		return

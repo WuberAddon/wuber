@@ -401,7 +401,8 @@ end
 -- invite: new customer joined the raid while driving.
 W.SOUND = {
 	open = 850, close = 851, ping = 3175, found = 8960, alert = 8959, click = 856,
-	coin = 120, tip = 888, lead = 278769, trade = 39516, invite = 881,
+	coin = 120, tip = 888, lead = 278769, trade = 39516,
+	invite = (rawget(_G, "SOUNDKIT") or {}).IG_PLAYER_INVITE or 880,
 	fare1 = 856, fare2 = 841, fare3 = 850, fare4 = 851, fare5 = 3175, fare6 = 5274, fare7 = 8960, fare8 = 8959,
 }
 
@@ -476,9 +477,9 @@ W.blocked = {}
 -- cap names: "accept" (AcceptGroup), "trade" (AcceptTrade / SetTradeMoney), "leave" (LeaveParty);
 -- 2.0's driver engine adds "invite" (InviteUnit), "chat" (SendChatMessage), "comm" (the
 -- crew's addon messages), "bell" (the alert character's whispers) and "trade-open"
--- (InitiateTrade).
+-- (InitiateTrade); "trade-close" (CloseTrade, 2.7.0: a gifted ride's trade).
 local CAP_OF = { { "AcceptGroup", "accept" }, { "DeclineGroup", "decline" }, { "AcceptTrade", "trade" }, { "SetTradeMoney", "trade" },
-	{ "LeaveParty", "leave" }, { "InitiateTrade", "trade-open" }, { "InviteUnit", "invite" },
+	{ "LeaveParty", "leave" }, { "InitiateTrade", "trade-open" }, { "CloseTrade", "trade-close" }, { "InviteUnit", "invite" },
 	{ "SendChatMessage", "chat" } }
 local QUIET = { accept = true, decline = true, leave = true }
 local guard, lastTry = nil, nil

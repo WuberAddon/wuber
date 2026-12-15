@@ -75,6 +75,7 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | Limit | Constant | Value | Where |
 |---|---|---|---|
 | A rider sends Q at most once per this many seconds. | `NETK.PING_GAP` | 20 | `Wuber/Net/Base.lua` |
+| After the driver's note that the summon is under way or finishing, a rider whose game has not asked them for it says "no summon here" (kind V, word nosummon), once per note; nothing is repeated. | `NETK.OFFER_WAIT` | 20 | `Wuber/Net/Base.lua` |
 | R is sent once more after this many seconds without A or N. | `NETK.RESEND_AFTER` | 8 | `Wuber/Net/Base.lua` |
 | A booking asks at most this many open drivers one after another. | `NETK.BOOK_MAX` | 3 | `Wuber/Net/Base.lua` |
 | A booking moves on to the next driver after this many seconds of silence (each ask may resend R once after 8 s). | `NETK.BOOK_STEP` | 20 | `Wuber/Net/Base.lua` |
@@ -113,6 +114,8 @@ These limits live in the constants tables of the two ring files (their `K`), so 
 - A closed window asks nobody but its favourites and drivers last seen at a watched place: one question in 10 minutes in all (RingRider `K.CLOSED_GAP`).
 
 ## The channel and public chat
+
+A rider who lists no driver asks on her channel name (ChannelSlots `K.COLD_TRIES` 2 tries, `K.COLD_GAP` 6 s apart, then none for `K.COLD_COOL` 120 s). On her faction's first name she stays there when nobody answers, and looks ahead from her second slot at the next `K.STEP_MAX` 3 names, one question each (`K.LOOK_WAIT` 6 s on a name), at most once in `K.LOOK_REST` 600 s.
 
 | Limit | Constant | Value | Where |
 |---|---|---|---|

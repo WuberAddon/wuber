@@ -285,6 +285,7 @@ function DR.SendState(c, flags)
 	flags = flags or ((c.greeted and "g" or "") .. (c.thanked and "t" or "") .. (c.reminded and "r" or "") .. ((c.tries or 0) > 0 and "s" or ""))
 	if c.voucher then flags = flags .. "v" end
 	if c.gifted then flags = flags .. "G" end
+	if c.crewRide then flags = flags .. "C" end
 	local new = W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0")
 	if new then flags = flags .. "n" end
 	if new or c.voucher then
@@ -474,9 +475,9 @@ local function heardHello(key, name, p)
 	-- (a member's role learned late - an offer taken out of the group -
 	-- reaches the other windows at once)
 	if m and m.role ~= roleWas and DR.IsCaptain() then DR.SendCrew() end
-	-- a crew member is never a customer
+	-- a crew member is never a customer (2.7.0: except for a crew ride)
 	local c = DR.customers[key]
-	if c then
+	if c and not c.crewRide then
 		DR.customers[key] = nil
 		W.Fire("DRIVE_REMOVED", c, "crew")
 	end
@@ -745,7 +746,7 @@ local function applyCrew(list)
 	for _, m in ipairs(crew) do
 		local k = W.Key(m.name)
 		local c = k and DR.customers[k]
-		if c then
+		if c and not c.crewRide then
 			DR.customers[k] = nil
 			W.Fire("DRIVE_REMOVED", c, "crew")
 		end
@@ -840,7 +841,7 @@ end
 -- Hearing
 ---------------------------------------------------------------------------
 
-local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true, ADD = true, DROP = true, GR = true,
+local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true, ADD = true, DROP = true, GR = true, FAIL = true,
 	THX = true, HELP = true, CAST = true, ["END"] = true, PAID = true, ST = true, BLK = true, UBL = true,
 	-- 2.1 raid summons: queue add, drop, move to top, channel started
 	RA = true, RD = true, RT = true, CH = true,

@@ -146,7 +146,7 @@ G.rider3 = {
 	{ id = "Ratchet <Button> @Home.lua", action = "click", on = "where_to_three", expect = "changed" },
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", action = "click", on = "where_to_long", expect = "same", why = "Feathermoon Stronghold is already the selected tile on where_to_long, so clicking it keeps the same selection" },
 	{ id = "Sort: Price <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
-	{ id = "Free only <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "Open now <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "All <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "(long text) <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "[icons] <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
@@ -430,8 +430,8 @@ G.earnings = {
 	{ id = "Drive <Button> @Window.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "[circle] <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "earnings", expect = "changed" },
-	{ id = "Today <Button> @Earnings.lua", action = "click", on = "earnings", expect = "same", why = "Today is already the active range segment on earnings, so clicking it changes nothing" },
-	{ id = "7 days <Button> @Earnings.lua", action = "click", on = "earnings", expect = "changed" },
+	{ id = "Today <Button> @Earnings.lua", action = "click", on = "earnings", expect = "changed" }, -- (the walk's earnings screen sits on 7 days; the chart's caption names the period)
+	{ id = "7 days <Button> @Earnings.lua", action = "click", on = "earnings", expect = "same", why = "7 days is already the active range segment on earnings, so clicking it changes nothing" },
 	{ id = "30 days <Button> @Earnings.lua", action = "click", on = "earnings", expect = "changed" },
 	{ id = "[color] <Button> @Earnings.lua", action = "click", on = "earnings", expect = "same", why = "clicking the heatmap cell updates/keeps the selected cell without changing visibleTexts in this state" },
 }

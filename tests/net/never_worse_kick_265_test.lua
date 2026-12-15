@@ -1,7 +1,8 @@
 -- 2.6.5, the never-worse grid's kickdriver cell: drivers kicked from the faction's place 1 and place 2 lock-skip both
 -- (Net.Channels' lock ladder) and settle on 3 and 4. A new rider with no voice and no saved name falls back to place 1
 -- (ChannelSlots riderPlaces), where only her own echo comes back. Her cold Q, back on both tries with no driver's D on that
--- name, sets it aside (coldEcho "nod"), so she walks on to the drivers' names. Bar: one listed within 45 s (2.6.4: 3 s).
+-- name, has her look ahead at the next names from her second slot (coldNod, lookStart), where she hears them. Bar: one
+-- listed within 45 s (2.6.4: 3 s).
 local T = ...
 local test, ok = T.test, T.ok
 local TESTCHAR = T.TESTCHAR
@@ -31,7 +32,8 @@ local function slotWorld(seed)
 	return w
 end
 
-test("never worse 265: drivers kicked off place 1 and 2; a new rider still lists one within 45 s (2.6.4: 3 s)", function()
+-- A returning rider has a saved place 1 (she last heard a driver there, an hour ago): she looks ahead as a new rider does.
+local function findKicked(savedPlace1)
 	local w = slotWorld(1)
 	local drivers = {}
 	for i, n in ipairs({ "Bran Ashvale", "Corv Ashvale", "Dusk Ashvale" }) do
@@ -52,8 +54,23 @@ test("never worse 265: drivers kicked off place 1 and 2; a new rider still lists
 	ok(until_(w, 120, function() local l = drivers[1].W.CHANNEL return l ~= C.Name(1) and l ~= C.Name(2) and drivers[1].W.OnNetwork() end) ~= nil,
 		"setup: drivers walked past places 1 and 2 (" .. names(drivers[1]) .. ")")
 	local r = T.rider(w, TESTCHAR)
+	if savedPlace1 then
+		local s = chan(r).state()
+		s.heardLive, s.heardAt = chan(r).Name(1), chan(r).clock() - 3600
+	end
 	r.W.UI.Show("home")
 	local at = until_(w, 45, function() return listed(r, drivers) > 0 end)
 	ok(at ~= nil, "a driver listed within 45 s (" .. tostring(at) .. " s; rider: " .. names(r) .. "; driver: " .. names(drivers[1]) .. ")")
 	T.clean(w)
+	return at
+end
+
+test("never worse 265: drivers kicked off place 1 and 2; a new rider still lists one within 45 s (2.6.4: 3 s)", function()
+	findKicked(false)
+end)
+
+-- (one test for both: the suite runs tests in shards, so one test cannot read another's time)
+test("never worse 270: drivers kicked off place 1 and 2; a returning rider with a saved place 1 lists one as soon as a new rider", function()
+	local new, back = findKicked(false), findKicked(true)
+	ok(new ~= nil and back ~= nil and back <= new + 2, "returning rider " .. tostring(back) .. " s, new rider " .. tostring(new) .. " s")
 end)
