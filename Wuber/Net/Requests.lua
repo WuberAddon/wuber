@@ -347,7 +347,7 @@ function W.SendStage(id, stage, buyer, payee, crew)
 	if #args == 3 and not payee then args[3] = nil end
 	local sent = W.SendTo(to, "S", unpack(args))
 	if r then
-		r.stage = stage
+		r.stage = stage ~= "failed" and stage or "invited" -- ("failed" is a note, not a step the ride stands at)
 		if stage == "paid" or stage == "done" then removeIncoming(r, true) end
 		W.Fire("REQUESTS", W.incoming)
 	elseif sent and (stage == "paid" or stage == "done") then

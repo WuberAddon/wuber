@@ -922,6 +922,8 @@ L["Accept the portal when it pops up."] = "차원문 창이 뜨면 수락하세�
 L["Stay put"] = "그 자리에 계세요"
 L["Your portal to %s is coming."] = "%s(으)로 가는 내 차원문이 오고 있습니다."
 L["Your summon is under way"] = "소환이 진행 중입니다"
+L["Summon didn't go through, the driver is trying again"] = "소환이 되지 않았습니다. 기사가 다시 시도합니다"
+L["The driver's summon is finishing..."] = "기사의 소환이 마무리되는 중..."
 L["Almost there"] = "거의 다 왔어요"
 L["When the summon window shows, accept it."] = "소환 창이 뜨면 수락하세요."
 L["Welcome to %s."] = "%s에 오신 것을 환영합니다."
@@ -2084,6 +2086,7 @@ L["Click the summoning portal - %s is on the way!"] = "소환 차원문을 클�
 L["You left %s: you summon to %s now, where you stand."] = "%s에서 나왔습니다: 이제 내가 서 있는 %s(으)로 소환합니다."
 L["Three invites in a row went unanswered. If those players never saw one, invite by hand (/invite Name): they still become riders."] = "연속 세 번의 초대에 응답이 없었습니다. 그 플레이어들이 초대를 보지 못했다면 직접 초대하세요 (/invite Name). 그래도 승객이 됩니다."
 L["Paused: %s waited 4 minutes for a summon. Resume when you're back."] = "일시 중지: %s님이 소환을 4분 기다렸습니다. 돌아오면 재개하세요."
+L["Summon for %s didn't go through: summon again"] = "%s님 소환이 되지 않았습니다: 다시 소환하세요"
 
 -- Drive/Queue.lua (not converted yet)
 L["caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "] = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
