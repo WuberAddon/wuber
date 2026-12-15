@@ -396,6 +396,14 @@ return function(Hunt)
 	}
 
 	-- 7. Your usual nobody's there note
+	-- (2.7.0 side rule) a town of this character's own side that no hunt driver serves (the other faction's own town gives no
+	-- bounty card, no Tell me and no usual place)
+	local function ownTown(ctx)
+		local f = ctx and ctx.W and ctx.W.Faction and ctx.W.Faction()
+		if f == nil and ctx and ctx.me and ctx.me.player then f = (ctx.me.player.faction == "Alliance") and "A" or "H" end
+		return f == "A" and "Ironforge" or "Orgrimmar"
+	end
+
 	Hunt.promise{
 		id = "b4home.usual_nobody_note",
 		area = "Home",
@@ -405,18 +413,20 @@ return function(Hunt)
 		needs = { saved = "fresh", net = "one", role = "rider" },
 		when = function(sit) return riderish(sit) end,
 		pre = function(ctx)
+			local town = ownTown(ctx)
 			local d = wdb(ctx)
 			d.rides = d.rides or {}
 			local t = 1700000000 - 5 * 86400
 			for i = 1, 3 do
-				d.rides[#d.rides + 1] = { dest = "Ironforge", driver = "Ghost Driver", driverKey = "ghost driver", price = 5000, at = t + i * 3600, stars = 5 }
+				d.rides[#d.rides + 1] = { dest = town, driver = "Ghost Driver", driverKey = "ghost driver", price = 5000, at = t + i * 3600, stars = 5 }
 			end
 		end,
 		check = function(ctx)
+			local town = ownTown(ctx)
 			openHome(ctx)
 			ctx:advance(16)
-			if not has(ctx, "Your usual: Ironforge - nobody's there right now") then
-				ctx:fail("Your usual place is Ironforge, nobody serves Ironforge while another driver is online, and Home does not show the nobody's there note.", joined(ctx))
+			if not has(ctx, "Your usual: " .. town .. " - nobody's there right now") then
+				ctx:fail("Your usual place is " .. town .. ", nobody serves " .. town .. " while another driver is online, and Home does not show the nobody's there note.", joined(ctx))
 			end
 		end,
 	}
@@ -551,13 +561,14 @@ return function(Hunt)
 		kind = "scenario",
 		when = function(sit) return riderish(sit) and is(sit, "net", { none = true, one = true, many = true }) and is(sit, "role", "rider") end,
 		check = function(ctx)
+			local town = ownTown(ctx)
 			local s = openHome(ctx)
 			setAdvanced(ctx, true)
 			s = openHome(ctx)
-			search(ctx, "Ironforge")
+			search(ctx, town)
 			local customBtn = ctx.me:button("Custom")
 			if not (customBtn and ctx:visible(customBtn)) then
-				ctx:fail("You search Ironforge in Advanced mode and no Custom bounty amount pill shows.", joined(ctx))
+				ctx:fail("You search " .. town .. " in Advanced mode and no Custom bounty amount pill shows.", joined(ctx))
 			end
 			ctx.me:clickOn(customBtn)
 			ctx:advance(0.4)
@@ -575,8 +586,8 @@ return function(Hunt)
 			ctx.me:clickText("Pin 60s")
 			ctx:advance(1)
 			ctx:note("click Pin 60s")
-			if not hasPat(ctx, "Your bounty: 60s for Ironforge") then
-				ctx:fail("You pin a 60s custom bounty for Ironforge and Home does not show Your bounty: 60s for Ironforge.", joined(ctx))
+			if not hasPat(ctx, "Your bounty: 60s for " .. town) then
+				ctx:fail("You pin a 60s custom bounty for " .. town .. " and Home does not show Your bounty: 60s for " .. town .. ".", joined(ctx))
 			end
 		end,
 	}
@@ -590,9 +601,10 @@ return function(Hunt)
 		kind = "scenario",
 		when = function(sit) return riderish(sit) and is(sit, "net", { none = true, one = true, many = true }) and is(sit, "role", "rider") end,
 		check = function(ctx)
+			local town = ownTown(ctx)
 			openHome(ctx)
 			setAdvanced(ctx, false)
-			search(ctx, "Ironforge")
+			search(ctx, town)
 			for _, t in ipairs(ctx:texts()) do
 				if t:match("^Pin %d") or t == "Pin a bounty so drivers see you want it:" then
 					ctx:fail("In Simple mode, searching a town nobody summons to still shows the bounty pinning card.", joined(ctx))

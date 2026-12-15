@@ -1068,6 +1068,15 @@ return function(Hunt)
 		return c
 	end
 
+	-- (2.7.0 side rule) the two towns these wishes pin: this character's own side (a bounty for the other faction's own town
+	-- is refused), and none a hunt driver serves. The words of a failure say the same two towns.
+	local T1, T2
+	local function wishTowns(ctx)
+		if ctx.W.Faction() == "A" then return "Ironforge", "Darnassus" end
+		return "Orgrimmar", "Camp Mojache"
+	end
+	local function N(text) return (text:gsub("Ironforge", T1):gsub("Darnassus", T2)) end
+
 	Hunt.promise{
 		id = "wish.drivers_see_it",
 		area = "Wish",
@@ -1077,12 +1086,13 @@ return function(Hunt)
 		when = function(sit) return riderDay(sit) and is(sit, "net", { one = true, many = true, late = true }) end,
 		check = function(ctx)
 			conditions(ctx)
+			T1, T2 = wishTowns(ctx)
 			local c = peerDriver(ctx)
-			pin(ctx, "Ironforge", 8000)
-			local d = waitDemand(ctx, c, "Ironforge", 30)
-			if not d then ctx:fail("You pin a bounty for Ironforge and a driver on your realm, open for business, does not see that anyone wants it.", onScreen(ctx)) end
-			if d.riders ~= 1 then ctx:fail(("One rider wants Ironforge and a driver sees %d riders."):format(d.riders)) end
-			if d.low ~= 8000 then ctx:fail(("You offer 80s for Ironforge and the driver sees %d copper."):format(d.low)) end
+			pin(ctx, T1, 8000)
+			local d = waitDemand(ctx, c, T1, 30)
+			if not d then ctx:fail(N("You pin a bounty for Ironforge and a driver on your realm, open for business, does not see that anyone wants it."), onScreen(ctx)) end
+			if d.riders ~= 1 then ctx:fail(N("One rider wants Ironforge and a driver sees %d riders."):format(d.riders)) end
+			if d.low ~= 8000 then ctx:fail(N("You offer 80s for Ironforge and the driver sees %d copper."):format(d.low)) end
 		end,
 	}
 
@@ -1095,11 +1105,12 @@ return function(Hunt)
 		when = WISH_WHEN,
 		check = function(ctx)
 			conditions(ctx)
+			T1, T2 = wishTowns(ctx)
 			atHome(ctx)
 			clearGateCards(ctx)
-			pin(ctx, "Ironforge", 8000)
+			pin(ctx, T1, 8000)
 			local function left()
-				if not (has(ctx, "Your bounty:", true) and has(ctx, "for Ironforge", true)) then return nil end
+				if not (has(ctx, "Your bounty:", true) and has(ctx, "for " .. T1, true)) then return nil end
 				local s = ctx:mod("UI.Window")
 				local home = s and s.screens and s.screens.home
 				local sub = home and home.bountyChip and home.bountyChip.row and home.bountyChip.row.sub
@@ -1111,11 +1122,11 @@ return function(Hunt)
 				return t and tonumber(t:match("^(%d+) min$"))
 			end
 			local a = left()
-			if not a then ctx:fail("You pin a bounty on Home and the chip does not say how many minutes are left.", onScreen(ctx)) end
+			if not a then ctx:fail(N("You pin a bounty on Home and the chip does not say how many minutes are left."), onScreen(ctx)) end
 			if a < 28 or a > 30 then ctx:fail(("A bounty you pinned a moment ago says %d minutes left, not about 30."):format(a), onScreen(ctx)) end
 			ctx:advance(600)
 			local b = left()
-			if not b then ctx:fail("Ten minutes after you pinned a bounty its chip is gone or does not say the minutes left.", onScreen(ctx)) end
+			if not b then ctx:fail(N("Ten minutes after you pinned a bounty its chip is gone or does not say the minutes left."), onScreen(ctx)) end
 			if b < 18 or b > 21 then ctx:fail(("Ten minutes after you pinned a bounty its chip says %d minutes left, not about 20."):format(b), onScreen(ctx)) end
 		end,
 	}
@@ -1129,15 +1140,16 @@ return function(Hunt)
 		when = function(sit) return riderDay(sit) and is(sit, "net", { one = true, many = true, late = true }) end,
 		check = function(ctx)
 			conditions(ctx)
+			T1, T2 = wishTowns(ctx)
 			local c = peerDriver(ctx)
 			atHome(ctx)
-			pin(ctx, "Ironforge", 8000)
+			pin(ctx, T1, 8000)
 			ctx:advance(1850)
-			if ctx.W.Bounty.Mine() or has(ctx, "Your bounty: .- for Ironforge", false) then
-				ctx:fail("Thirty-one minutes after you pinned a bounty it is still yours: its chip is still up.", onScreen(ctx))
+			if ctx.W.Bounty.Mine() or has(ctx, "Your bounty: .- for " .. T1, false) then
+				ctx:fail(N("Thirty-one minutes after you pinned a bounty it is still yours: its chip is still up."), onScreen(ctx))
 			end
-			if demandOf(ctx, c, "Ironforge") then
-				ctx:fail("Thirty-one minutes after a rider pinned a bounty, drivers still see that they want the place.", "demand still listed")
+			if demandOf(ctx, c, T1) then
+				ctx:fail(N("Thirty-one minutes after a rider pinned a bounty, drivers still see that they want the place."), "demand still listed")
 			end
 		end,
 	}
@@ -1151,23 +1163,24 @@ return function(Hunt)
 		when = function(sit) return riderDay(sit) and is(sit, "net", { one = true, many = true, late = true }) end,
 		check = function(ctx)
 			conditions(ctx)
+			T1, T2 = wishTowns(ctx)
 			local c = peerDriver(ctx)
 			atHome(ctx)
-			pin(ctx, "Ironforge", 8000)
+			pin(ctx, T1, 8000)
 			ctx:advance(70)
-			pin(ctx, "Darnassus", 9000)
+			pin(ctx, T2, 9000)
 			ctx:advance(70)
-			waitDemand(ctx, c, "Darnassus", 30)
+			waitDemand(ctx, c, T2, 30)
 			local mine = ctx.W.Bounty.Mine()
-			if not (mine and mine.place == "Darnassus") then
-				ctx:fail("You pin Ironforge and then Darnassus and your bounty is not for Darnassus.", onScreen(ctx))
+			if not (mine and mine.place == T2) then
+				ctx:fail(N("You pin Ironforge and then Darnassus and your bounty is not for Darnassus."), onScreen(ctx))
 			end
-			if has(ctx, "Your bounty: .- for Ironforge", false) then ctx:fail("You pin Ironforge and then Darnassus and Home still shows the Ironforge bounty.", onScreen(ctx)) end
-			if not demandOf(ctx, c, "Darnassus") then
-				ctx:fail("You replace your bounty with one for Darnassus and the drivers never see Darnassus wanted.", "no demand for Darnassus")
+			if has(ctx, "Your bounty: .- for " .. T1, false) then ctx:fail(N("You pin Ironforge and then Darnassus and Home still shows the Ironforge bounty."), onScreen(ctx)) end
+			if not demandOf(ctx, c, T2) then
+				ctx:fail(N("You replace your bounty with one for Darnassus and the drivers never see Darnassus wanted."), "no demand for Darnassus")
 			end
-			if demandOf(ctx, c, "Ironforge") then
-				ctx:fail("You replace your Ironforge bounty with one for Darnassus and the drivers still see Ironforge wanted too.", "demand for Ironforge and Darnassus")
+			if demandOf(ctx, c, T1) then
+				ctx:fail(N("You replace your Ironforge bounty with one for Darnassus and the drivers still see Ironforge wanted too."), "demand for Ironforge and Darnassus")
 			end
 		end,
 	}
@@ -1182,20 +1195,21 @@ return function(Hunt)
 		when = function(sit) return riderDay(sit) and is(sit, "net", { one = true, many = true, late = true }) end,
 		check = function(ctx)
 			conditions(ctx)
+			T1, T2 = wishTowns(ctx)
 			local c = peerDriver(ctx)
 			atHome(ctx)
-			pin(ctx, "Ironforge", 8000)
+			pin(ctx, T1, 8000)
 			ctx:advance(18.5)
-			pin(ctx, "Darnassus", 9000)
+			pin(ctx, T2, 9000)
 			ctx:advance(90)
 			local mine = ctx.W.Bounty.Mine()
-			if not (mine and mine.place == "Darnassus") then ctx:cannot("the bounty is not for Darnassus on the rider side") end
-			if not demandOf(ctx, c, "Darnassus") then
-				ctx:fail("You pin Ironforge, change it to Darnassus 20 seconds later, and ninety seconds after that the drivers do not see Darnassus wanted.",
-					demandOf(ctx, c, "Ironforge") and "drivers still show Ironforge" or "no demand")
+			if not (mine and mine.place == T2) then ctx:cannot(N("the bounty is not for Darnassus on the rider side")) end
+			if not demandOf(ctx, c, T2) then
+				ctx:fail(N("You pin Ironforge, change it to Darnassus 20 seconds later, and ninety seconds after that the drivers do not see Darnassus wanted."),
+					demandOf(ctx, c, T1) and "drivers still show " .. T1 or "no demand")
 			end
-			if demandOf(ctx, c, "Ironforge") then
-				ctx:fail("You change your bounty to Darnassus within a minute and the drivers still show Ironforge wanted.", "demand for Ironforge")
+			if demandOf(ctx, c, T1) then
+				ctx:fail(N("You change your bounty to Darnassus within a minute and the drivers still show Ironforge wanted."), "demand for Ironforge")
 			end
 		end,
 	}
@@ -1209,17 +1223,18 @@ return function(Hunt)
 		when = WISH_WHEN,
 		check = function(ctx)
 			conditions(ctx)
+			T1, T2 = wishTowns(ctx)
 			atHome(ctx)
 			clearGateCards(ctx)
-			pin(ctx, "Ironforge", 8000)
-			local _, name = driverOpens(ctx, "Ironforge", 9000)
+			pin(ctx, T1, 8000)
+			local _, name = driverOpens(ctx, T1, 9000)
 			local t = waitToast(ctx, "Your bounty ended", 16)
 			if not t then
-				ctx:fail(("You pin a bounty for Ironforge, %s opens there, and Wuber does not tell you your bounty ended."):format(name), onScreen(ctx))
+				ctx:fail(N("You pin a bounty for Ironforge, %s opens there, and Wuber does not tell you your bounty ended."):format(name), onScreen(ctx))
 			end
-			if ctx.W.Bounty.Mine() then ctx:fail("A driver opens for your bounty's place and the bounty is still yours.", onScreen(ctx)) end
+			if ctx.W.Bounty.Mine() then ctx:fail(N("A driver opens for your bounty's place and the bounty is still yours."), onScreen(ctx)) end
 			ctx:advance(3)
-			if has(ctx, "Bounty: Ironforge", true) then ctx:fail("A driver opens for your bounty's place and its chip stays on Home.", onScreen(ctx)) end
+			if has(ctx, "Bounty: " .. T1, true) then ctx:fail(N("A driver opens for your bounty's place and its chip stays on Home."), onScreen(ctx)) end
 		end,
 	}
 
