@@ -3,7 +3,7 @@
 -- API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet,
 --   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours,
 --   DR.BestHours, DR.TryHours, DR.BusySoon, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight, DR.EarningsRecords,
---   DR.WDAYS, DR.Heatmap, DR.RideCount, DR.RidersHelped, DR.ShiftCheck, DR.ShiftSummary,
+--   DR.WDAYS, DR.Heatmap, DR.RideCount, DR.RecentRides, DR.RidersHelped, DR.ShiftCheck, DR.ShiftSummary,
 --   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the
 --   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
@@ -1264,15 +1264,20 @@ end
 
 local ONE_RIDE = 1800 -- payments this close together are one ride
 
+-- lines from this log time on belong to the ride going on now (nil: the rider is not in the queue)
+local function rideCutoff(k)
+	local c = DR.customers and DR.customers[k]
+	if not c then return nil end
+	return tonumber(c.since) or (now() - ONE_RIDE) -- (no stamp: restored after a /reload)
+end
+
 function DR.RideCount(name)
 	local k = type(name) == "string" and W.Key(name)
 	if not k then return 0 end
 	rideIndex = rideIndex or indexRides()
 	local times = rideIndex[k]
 	if not times then return 0 end
-	local c = DR.customers and DR.customers[k]
-	local before = c and tonumber(c.since) or nil
-	if c and not before then before = now() - ONE_RIDE end -- (restored after a /reload)
+	local before = rideCutoff(k)
 	local n, last = 0, nil
 	for _, at in ipairs(times) do
 		if before and at >= before then break end
@@ -1280,6 +1285,64 @@ function DR.RideCount(name)
 		last = at
 	end
 	return n, last
+end
+
+-- The last `limit` (default 5) of those rides, newest first (#837: the tooltip on the queue row's ride count).
+-- Grouped as DR.RideCount counts them. -> { total, rides = { { at, dest, paid, price, tip }, ... }, avgTip }.
+-- price and tip are nil when no line of the ride says the fare (a crew mate's line, an old line); avgTip is
+-- over the listed rides that have a tip, or nil when none says the fare. Reads the whole log: call on hover only.
+function DR.RecentRides(name, limit)
+	local out = { total = 0, rides = {} }
+	local k = type(name) == "string" and W.Key(name)
+	local l = log()
+	if not k or not l then return out end
+	local before = rideCutoff(k)
+	local lines = {}
+	for _, list in ipairs({ l.rides, l.team }) do
+		local mine = list == l.rides -- "name,dest,how,price"; a team line has no how or price
+		for _, line in ipairs(list) do
+			local at, copper, rest = tostring(line):match("^(%d+),(%d+),(.*)$")
+			local who = rest and rest:match("^([^,]*)")
+			at = tonumber(at)
+			if at and who ~= "" and W.Key(who) == k and not (before and at >= before) then
+				local p = {}
+				for f in (rest .. ","):gmatch("([^,]*),") do p[#p + 1] = f end
+				lines[#lines + 1] = { at = at, seq = #lines, copper = tonumber(copper) or 0, dest = p[2] or "",
+					how = mine and p[3] or nil, price = mine and tonumber(p[4] or "") or nil }
+			end
+		end
+	end
+	table.sort(lines, function(a, b)
+		if a.at ~= b.at then return a.at < b.at end
+		return a.seq < b.seq
+	end)
+	local all, ride = {}, nil
+	for _, x in ipairs(lines) do
+		if not ride or x.at - ride.last > ONE_RIDE then
+			ride = { at = x.at, dest = "", paid = 0, hand = 0 }
+			all[#all + 1] = ride
+		end
+		ride.last = x.at
+		if ride.dest == "" then ride.dest = x.dest end
+		if x.price and x.price > 0 then ride.price = math.max(ride.price or 0, x.price) end
+		-- gold marked paid by hand, then traded, is the same gold (as the lifetime stats count it)
+		if x.how == "m" then
+			ride.hand, ride.paid = ride.hand + x.copper, ride.paid + x.copper
+		else
+			local cover = math.min(ride.hand, x.copper)
+			ride.hand, ride.paid = ride.hand - cover, ride.paid + x.copper - cover
+		end
+	end
+	out.total = #all
+	local sum, known = 0, 0
+	for i = #all, math.max(1, #all - (limit or 5) + 1), -1 do
+		local r = all[i]
+		local tip = r.price and math.max(0, r.paid - r.price) or nil
+		if tip then sum, known = sum + tip, known + 1 end
+		out.rides[#out.rides + 1] = { at = r.at, dest = r.dest, paid = r.paid, price = r.price, tip = tip }
+	end
+	if known > 0 then out.avgTip = math.floor(sum / known + 0.5) end
+	return out
 end
 
 -- A rider's first sight in this window, in log time (RideCount leaves their ride out).

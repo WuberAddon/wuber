@@ -4344,6 +4344,10 @@ L["Window height changes after combat"] = "La altura cambia después del combate
 -- UI/WhatsNew.lua (2.6.5)
 L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
 L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+-- UI/Driver/Rows.lua (2.7.0)
+L["Recent rides (%d of %d)"] = "Viajes recientes (%d de %d)"
+L["(%s Tip)"] = "(propina: %s)"
+L["Average tip: %s"] = "Propina promedio: %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
