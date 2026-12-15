@@ -4,7 +4,7 @@
 --   map. A lacked flight path in the same place or zone as one of today's spots says so. Reads only: nothing is sent,
 --   nothing is clicked for the player; a row opens the place page or the driver's page Wuber already has.
 -- API: W.UI.FlightMap, W.UI.FlightMap.State, W.UI.FlightMap.HomeSlot, W.UI.FlightMap.EmptySlot,
---   W.UI.FlightMap.Yield, W.UI.FlightMap.DropEmpty, W.UI.FlightMap.WhereSlot, W.UI.FlightMap.Build,
+--   W.UI.FlightMap.Yield, W.UI.FlightMap.DropEmpty, W.UI.FlightMap.TailSlot, W.UI.FlightMap.WhereSlot, W.UI.FlightMap.Build,
 --   W.UI.FlightMap.Card, W.UI.FlightMap.TryCard, W.UI.FlightMap.HideCard, W.UI.FlightMap.StandIn
 -- Internals: buildRow, paintRow, buildPage, updatePage, buildCard, continentName
 -- Uses: UI.Kit, Core.Places, Core.FlightKnown, Net.Explore
@@ -188,8 +188,8 @@ local function hideRow(key)
 	if r then r:Hide() end
 end
 
--- the row stands above the drivers while it is "New" or something is true right now
-local function rises(s) return isNew() or s.reason ~= nil end
+-- the row stands above the drivers while something is true right now, or while a row with the flight map in it is "New"
+local function rises(s) return s.reason ~= nil or (s.flight and isNew()) end
 
 -- The driver list's row. Home asks "top" first (there while it rises and drivers are listed), then, with an
 -- empty list, "empty" as the last card above the empty state (Home hides it again when that leaves no room), or
@@ -200,11 +200,18 @@ function FM.HomeSlot(content, x, y, where, empty, tight)
 	local ok, h, row = pcall(function()
 		local s = FM.State()
 		if not s then hideRow("list") return 0 end
-		if where == "top" then st.tight = tight end
+		if where == "top" then st.tight, st.tail = tight, nil end
 		local up = rises(s) and not st.tight
 		if where == "top" then
 			if empty or not up then hideRow("list") return 0 end
 		elseif where == "under" and (empty or up) then
+			return 0
+		end
+		-- (2.7.0) Stowaways alone with nothing live, drivers listed: not between the list and what is under it, but at the
+		-- very end of the page (FM.TailSlot)
+		if where == "under" and not s.flight and not s.reason then
+			st.tail, st.tailX = s, x
+			hideRow("list")
 			return 0
 		end
 		local r = rowFor("list", content)
@@ -218,7 +225,27 @@ function FM.HomeSlot(content, x, y, where, empty, tight)
 	return h or 0, row
 end
 
--- The empty list's place for the row: the last card above the empty state.
+--- The Stowaways-only row, at the very end of the page (content, height tall, in a view that tall): HomeSlot "under"
+--- kept it back. It pushes nothing down, and it stays off when it alone would make a page that fits start to scroll.
+--- Returns the room used; never throws (0 on any error).
+function FM.TailSlot(content, height, view)
+	local s = st.tail
+	st.tail = nil
+	if not s then return 0 end
+	local ok, h = pcall(function()
+		local r = rowFor("list", content)
+		local rh = paintRow(r, s) + 8
+		if height <= view + 1 and height + rh > view + 1 then r:Hide() return 0 end
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", content, "TOPLEFT", st.tailX, -height)
+		r:Show()
+		return rh
+	end)
+	if not ok then W.Error("flight map", h) return 0 end
+	return h or 0
+end
+
+--- The empty list's place for the row: the last card above the empty state.
 function FM.EmptySlot(s, content, x)
 	local h, row = FM.HomeSlot(content, x, s.listTop, "empty")
 	if not row then return end

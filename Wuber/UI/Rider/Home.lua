@@ -1404,6 +1404,11 @@ local function buildHome(body)
 				if noteOnly and footH > 0 and footY < clipH and footY + footH > clipH then footY = math.ceil(clipH) + 2; footH = ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0 end
 				if footH > 0 then growContent(footY + footH + UI.LIST_PAD - 6) end
 			end
+			if UI.FlightMap then -- (2.7.0) a Stowaways-only row ends the page
+				local h = N(s.content:GetHeight()) or height
+				local th = UI.FlightMap.TailSlot(content, h, N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8))
+				if th > 0 then growContent(h + th) end
+			end
 		end
 		if deferForYou or #list > 0 or hiddenN > 0 then
 			placeBelowRows((s.rows and s.rows:IsShown()) and (N(s.rows.height) or N(s.rows:GetHeight()) or 0) or 0)

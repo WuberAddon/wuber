@@ -216,15 +216,37 @@ test("ui.rider.explore: the row opens the page, and a spot's button on it opens 
 	T.clean(w)
 end)
 
-test("ui.rider.explore: with no flight map read the row is called Stowaways, and a click opens the page", function()
-	local w, r, W, S = world("Horde")
-	W.Char().fly = nil
-	L.spots(S, { { place = "Feralas" } })
-	open(W)
+local function home(w, W, drivers)
+	for i = 1, drivers do
+		local k = "Driver" .. i
+		W.drivers[k] = { key = k, name = k, short = k, addr = k, dest = "Ratchet", state = "open", price = 20000, heard = W.Now() }
+	end
 	W.UI.Show("home")
 	W.UI.state.homeList = true
 	W.UI.Toggle(true)
 	W.UI.Refresh(true)
+	w:advance(1)
+end
+
+test("ui.rider.explore: Stowaways alone never makes a page that fits start to scroll", function()
+	local w, _, W, S = world("Horde")
+	W.Char().fly = nil
+	L.spots(S, { { place = "Feralas" } })
+	home(w, W, 1)
+	local s = W.UI.state.screens.home
+	ok(s.content:GetHeight() <= s.clip:GetHeight() + 1, "one driver still fits")
+	eq(#w.errors, 0, table.concat(w.errors, "\n"))
+	T.clean(w)
+end)
+
+test("ui.rider.explore: with no flight map read the row is called Stowaways, ends the list, and opens the page", function()
+	local w, r, W, S = world("Horde")
+	W.Char().fly = nil
+	L.spots(S, { { place = "Feralas" } })
+	home(w, W, 3)
+	local s = W.UI.state.screens.home
+	local wheel = s.clip:GetScript("OnMouseWheel") or (s.scroll and s.scroll:GetScript("OnMouseWheel"))
+	for _ = 1, 30 do if wheel then wheel(s.clip, -1) else s.clip:SetVerticalScroll(s.content:GetHeight() - s.clip:GetHeight()) end end
 	w:advance(1)
 	r:clickText("STOWAWAYS")
 	w:advance(1)

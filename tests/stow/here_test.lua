@@ -127,32 +127,11 @@ test("stow here: a pinned town the place table also has is measured from the tab
 	T.clean(w)
 end)
 
--- The developer Lab's "pretend this spot is here" switch (Stow.LabSpotOverride): nothing a player has can turn it on.
-local function addonLoaded(c, name, on)
-	local C = c.env.C_AddOns
-	local real = C.IsAddOnLoaded
-	C.IsAddOnLoaded = function(n)
-		if n == name then return on, on end
-		return real(n)
-	end
-end
-
-test("stow here: the Lab's pretend switch is ignored without the Lab addon", function()
-	local w, c, S = load("Ratchet")
-	eq(S.LabSpotOverride, nil, "off to begin with")
-	S.LabSpotOverride = "Booty Bay"
-	local h = at(S, "Booty Bay")
-	eq(h.here, false, "no Lab, no pretending")
-	eq(h.reason, "continent", "the real answer")
-	addonLoaded(c, "WuberLab", false)
-	eq(at(S, "Booty Bay").here, false, "installed but not loaded is not loaded")
-	T.clean(w)
-end)
-
-test("stow here: with the Lab loaded the pretend switch moves one spot only, and a fight still stops it", function()
+-- The developer-only "pretend this spot is here" switch (Stow.LabSpotOverride): nothing a player has can turn it on.
+test("stow here: the pretend switch moves one spot only, and a fight still stops it", function()
 	local w, c, S, p = load("Ratchet")
-	addonLoaded(c, "WuberLab", true)
-	eq(at(S, "Booty Bay").here, false, "the Lab alone changes nothing")
+	eq(S.LabSpotOverride, nil, "off to begin with")
+	eq(at(S, "Booty Bay").here, false, "the real answer")
 	S.LabSpotOverride = "Booty Bay"
 	local h = at(S, "Booty Bay")
 	eq(h.here, true, "pretended")

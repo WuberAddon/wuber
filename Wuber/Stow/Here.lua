@@ -36,13 +36,10 @@ local function blocked()
 	return nil
 end
 
--- The developer Lab's "pretend this spot is here" switch. Stow.LabSpotOverride is one spot's place name, set by the Wuber
--- Lab addon's own code (never ships) and read here alone. It counts only while the Lab addon is loaded, is held in memory
--- only (gone after a /reload), and no Settings row, slash command or saved value sets it.
+-- A developer-only "pretend this spot is here" switch. Stow.LabSpotOverride is one spot's place name; nothing that ships
+-- sets it, it is held in memory only (gone after a /reload), and no Settings row, slash command or saved value can set it.
 local function labPretends(name)
-	if Stow.LabSpotOverride == nil or Stow.LabSpotOverride ~= name then return false end
-	local C = rawget(_G, "C_AddOns")
-	return truth(type(C) == "table" and C.IsAddOnLoaded or rawget(_G, "IsAddOnLoaded"), "WuberLab")
+	return Stow.LabSpotOverride ~= nil and Stow.LabSpotOverride == name
 end
 
 local function zoneMatches(place, mapID)
