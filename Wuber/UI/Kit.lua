@@ -266,7 +266,9 @@ local function sortDrivers(list)
 end
 
 -- Every driver heard, open first, then busy, then paused; cheapest first within each.
-function UI.Drivers()
+-- UI.Drivers(1): just the first one that has a view, in no order (what "is anyone heard" needs: the signal bars ask it at
+-- every redraw, and a view of all forty is a lot to make for a yes or a no); the list is empty exactly when the full list is.
+function UI.Drivers(atMost)
 	local src
 	if type(W.DriversSorted) == "function" then
 		local list = call(W.DriversSorted)
@@ -284,6 +286,7 @@ function UI.Drivers()
 		if v and not seen[v.key] then
 			seen[v.key] = true
 			out[#out + 1] = v
+			if atMost and #out >= atMost then return out end
 		end
 	end
 	return sortDrivers(out)
@@ -306,7 +309,9 @@ local function rideView()
 		id = S(r.id) or tostring(r), driver = S(r.driver) or W.L["your driver"], driverKey = S(r.driverKey),
 		dest = S(r.dest) or W.L["your destination"], price = N(r.price), state = S(r.state) or "requesting",
 		at = N(r.at), eta = N(r.eta), etaAt = N(r.etaAt), stage = S(r.stage), reason = S(r.reason),
-		service = S(r.service), summonUp = W.Plain(r.summonUp) == true, grouped = W.Plain(r.grouped) == true,
+		service = S(r.service), summonUp = W.Plain(r.summonUp) == true,
+		finishing = W.Plain(r.finishing) == true,
+		unheard = r.toldNoSummon ~= nil and r.toldNoSummon == r.stage, summonFailed = W.Plain(r.summonFailed) == true, grouped = W.Plain(r.grouped) == true,
 		stars = N(r.stars), rated = W.Plain(r.rated) == true, raw = r,
 		position = N(r.position), saved = N(r.saved),
 		-- who to pay: the summoner who cast you; who casts, when not the driver

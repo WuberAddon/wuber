@@ -4,7 +4,7 @@
 --   DR.CommBacklog, DR.Send, DR.Whisper, DR.Do, DR.Hello, DR.SyncStates, DR.StationsWire,
 --   DR.SendConfig, DR.SendService, DR.SendBlocklist, DR.SendCrew, DR.CrewList, DR.SyncAnswerer,
 --   DR.SyncOut, DR.SyncNow, DR.OfferCrew, DR.AnswerOffer, DR.RemoveCrew, DR.LeaveCrew, DR.OnTeamAddon,
---   DR.GroupChannel, DR.OfferTick, DR.StartTeam, DR.SendState, DR.SendBulk, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
+--   DR.GroupChannel, DR.OfferTick, DR.OFFERS, DR.KnownOffline, DR.CrewWhisper, DR.StartTeam, DR.SendState, DR.SendBulk, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
 --   own price, typed place, largest group, kick and whisper mode: kept aside in W.Char().crewOwn while the captain's
 --   CFG rules, put back once on every way out of the crew)
 -- Internals: (none)
@@ -120,8 +120,9 @@ function DR.FlushComm()
 			tokens = 0
 			return
 		end
-		table.remove(lane, 1)
+		local item = table.remove(lane, 1)
 		tokens = tokens - 1
+		if item.onSent then item.onSent(item) end
 	end
 end
 
@@ -224,12 +225,15 @@ end
 -- A group fact on the low-priority bulk lane (a sync, e.g. the raincheck book to a window that joins).
 function DR.SendBulk(kind, ...) sendBulk(kind, ...) end
 
+local meta -- set while a crew whisper is queued (crewWhisper): what to note when it leaves
+
 -- One WUBERT addon whisper (crew offers, the alert character).
 function DR.Whisper(target, kind, ...)
 	if DR.Lock and DR.Lock() == "rr" then return end
 	target = str(target)
 	if not target then return end
-	queue({ text = pack(kind, ...), ch = "WHISPER", target = target })
+	local m = meta
+	queue({ text = pack(kind, ...), ch = "WHISPER", target = target, onSent = m and m.sent or nil, click = m and m.click })
 end
 
 -- A fact of my own: applied here, then told to the others (as text, so this window reads
@@ -279,11 +283,13 @@ end
 
 -- One rider's ST. 2.3.0: field 9 the Wuber ride id; flag v = the fare a raincheck
 -- lowered (any amount, even under the minimum); flag n = a 2.3.0 app rider (paid before arriving:
--- still summoned, see DR.Apply's PAID). Field 9 and flag n only for a 2.3.0 rider (or a raincheck):
+-- still summoned, see DR.Apply's PAID); flag G = this ride is a gift (#792: no window asks them for gold). Field 9 and flag n only for a 2.3.0 rider (or a raincheck):
 -- for older riders the ST is the 2.2 one, byte for byte.
 function DR.SendState(c, flags)
 	flags = flags or ((c.greeted and "g" or "") .. (c.thanked and "t" or "") .. (c.reminded and "r" or "") .. ((c.tries or 0) > 0 and "s" or ""))
 	if c.voucher then flags = flags .. "v" end
+	if c.gifted then flags = flags .. "G" end
+	if c.crewRide then flags = flags .. "C" end
 	local new = W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0")
 	if new then flags = flags .. "n" end
 	if new or c.voucher then
@@ -311,6 +317,11 @@ function DR.StationsWire()
 	end
 	return table.concat(parts, ",")
 end
+
+-- (#792) a rider stamped Gifted before they joined: the crew windows can hear it now
+W.Listen("DRIVE_STATE", function(c, was)
+	if type(c) == "table" and c.gifted and c.state == "joined" and was ~= "joined" then DR.SendState(c) end
+end)
 
 -- CFG: open (selling), price, maxGroup, kick, whisperMode, dest; 2.1: stations, mode, raid running;
 -- round 9: field 12 "1" = riders see the ride passphrase (DR.PassWire; "" when off, so the CFG is as before);
@@ -468,9 +479,9 @@ local function heardHello(key, name, p)
 	-- (a member's role learned late - an offer taken out of the group -
 	-- reaches the other windows at once)
 	if m and m.role ~= roleWas and DR.IsCaptain() then DR.SendCrew() end
-	-- a crew member is never a customer
+	-- a crew member is never a customer (2.7.0: except for a crew ride)
 	local c = DR.customers[key]
-	if c then
+	if c and not c.crewRide then
 		DR.customers[key] = nil
 		W.Fire("DRIVE_REMOVED", c, "crew")
 	end
@@ -479,7 +490,7 @@ local function heardHello(key, name, p)
 	local theirs = p[3] and (tostring(p[3]):gsub("%-%a[%w%.]*$", ""))
 	if not known and p[3] and theirs ~= W.VERSION and not DR.versionHint then
 		DR.versionHint = true
-		W.Print(W.Lf("%s runs Wuber %s, this window %s - update the older one.", W.Short(name), theirs, W.VERSION))
+		W.Print(W.Lf("%s runs Wuber %s, this window %s - update the older one.", W.Full(name), theirs, W.VERSION))
 	end
 	if wantsSync then
 		if DR.SyncAnswerer() then
@@ -555,6 +566,135 @@ function DR.ValidName(name, loose)
 	return true
 end
 
+-- A crew of many characters is mostly offline (several game accounts, a few logged in). Crew offers leave at the polite
+-- pace (docs/POLITE-SENDING.md), nobody Wuber already knows is offline is whispered, the game's "No player named" line
+-- is hidden for these whispers only, and the offers of one click that reached nobody are told in one line.
+DR.OFFERS = { BURST = 4, EVERY = 1 } -- offers at once, then one each EVERY seconds
+local SETTLE = 4   -- s after the last offer left or was refused: the click's answer is in
+local QUIET = 5    -- s after a crew whisper left: the game's line about that name is ours
+
+local function clock() return GetTime() end
+local asks = {}    -- key -> the click that asked them
+local click        -- the offers of this frame
+local offerWait = {}
+local offerTokens, offerFill, pumping = DR.OFFERS.BURST, 0, false
+
+local crewWhisper -- (below)
+
+local function pumpOffers()
+	local now = clock()
+	if now - offerFill >= DR.OFFERS.EVERY then
+		offerTokens = math.min(DR.OFFERS.BURST, offerTokens + math.floor((now - offerFill) / DR.OFFERS.EVERY))
+		offerFill = now
+	end
+	while offerTokens > 0 and offerWait[1] do
+		offerTokens = offerTokens - 1
+		local o = table.remove(offerWait, 1)
+		crewWhisper(o.target, o.click, "TO", o.service)
+	end
+	if offerWait[1] and not pumping then
+		pumping = true
+		W.After(DR.OFFERS.EVERY, function()
+			pumping = false
+			pumpOffers()
+		end)
+	end
+end
+
+local function left(item)
+	local k = W.Key(item.target)
+	if k and type(W.ExpectNotFound) == "function" then W.ExpectNotFound(k, QUIET) end
+	local b = item.click
+	if b then b.unsent, b.last = b.unsent - 1, clock() end
+end
+
+function crewWhisper(target, b, kind, ...)
+	meta = { sent = left, click = b }
+	DR.Whisper(target, kind, ...)
+	meta = nil
+end
+
+-- (the CRW after a yes is one of my crew whispers too: heardWhisper sits above this)
+function DR.CrewWhisper(target, kind, ...) crewWhisper(target, nil, kind, ...) end
+
+local function report(b)
+	b.done = true
+	if b.offN == 0 then return end
+	if b.offN == 1 then
+		W.Print(W.Lf("Nobody called %s is online, so that crew offer is gone.", W.Full(b.offName)))
+	else
+		W.Print(W.Lf("%d of your crew got the offer; %d are not online", b.n - b.offN, b.offN))
+	end
+end
+
+local function watch(b)
+	W.After(1, function()
+		if b.done then return end
+		if b.unsent <= 0 and clock() - b.last >= SETTLE then report(b) else watch(b) end
+	end)
+end
+
+local function asked(k)
+	local now = clock()
+	if not click or click.at ~= now or click.done then
+		click = { at = now, last = now, n = 0, offN = 0, unsent = 0, off = {}, keys = {} }
+		watch(click)
+	end
+	if not click.keys[k] then click.keys[k], click.n = true, click.n + 1 end
+	asks[k] = click
+	return click
+end
+
+local function notOnline(b, k, name)
+	if b.off[k] then return end
+	b.off[k], b.offN, b.offName, b.last = true, b.offN + 1, name, clock()
+end
+
+local function guildOffline(k)
+	if type(IsInGuild) ~= "function" or type(GetNumGuildMembers) ~= "function" or type(GetGuildRosterInfo) ~= "function" then return nil end
+	local okG, inG = pcall(IsInGuild)
+	if not okG or plain(inG) ~= true then return nil end
+	local okN, n = pcall(GetNumGuildMembers)
+	n = okN and tonumber(plain(n)) or 0
+	for i = 1, math.min(n, 1000) do
+		local r = { pcall(GetGuildRosterInfo, i) }
+		local name = r[1] and str(r[2])
+		if name and W.Key(W.SplitName(name)) == k then return plain(r[10]) == false end
+	end
+	return nil
+end
+
+local function friendOffline(k)
+	local F = C_FriendList
+	if type(F) ~= "table" or type(F.GetNumFriends) ~= "function" or type(F.GetFriendInfoByIndex) ~= "function" then return nil end
+	local okN, n = pcall(F.GetNumFriends)
+	n = okN and tonumber(plain(n)) or 0
+	for i = 1, math.min(n, 200) do
+		local ok, info = pcall(F.GetFriendInfoByIndex, i)
+		local name = ok and type(info) == "table" and str(info.name)
+		if name and W.Key(W.SplitName(name)) == k then return plain(info.connected) == false end
+	end
+	return nil
+end
+
+-- True only when Wuber can tell cheaply that this character is offline: the group says so, or (not heard lately) the
+-- friends list or the guild roster does. Nothing is remembered: the next click looks again.
+function DR.KnownOffline(name)
+	local k = W.Key(name)
+	if not k then return false end
+	local unit = DR.units and DR.units[k]
+	if unit then return DR.Online(unit) == false end
+	local now = clock()
+	local peer = DR.peers and DR.peers[k]
+	if peer and now - (peer.at or -1000) <= 45 then return false end
+	local Net = W.Mod and W.Mod("Net.Base")
+	local heard = Net and Net.fb and Net.fb.chanHeard[k]
+	if heard and now - heard <= 90 then return false end
+	local off = friendOffline(k)
+	if off == nil then off = guildOffline(k) end
+	return off == true
+end
+
 function DR.OfferCrew(name, kind)
 	name = W.Clean(name, 48)
 	local k = W.Key(name)
@@ -571,8 +711,19 @@ function DR.OfferCrew(name, kind)
 	local ch = DR.char()
 	local service = (ch.service ~= "" and ch.service) or W.myName or ""
 	if kind == "raid" then service = "raid" end
-	DR.offers[k] = { name = name, at = GetTime(), state = "waiting", kind = kind == "raid" and "raid" or nil }
-	DR.Whisper(name, "TO", service)
+	if DR.Lock and DR.Lock() == "rr" then return false, "offline" end
+	local b = asked(k)
+	if DR.KnownOffline(name) then
+		DR.offers[k] = nil
+		notOnline(b, k, name)
+		W.Fire("DRIVE_CREW")
+		DR.Changed()
+		return false, "offline"
+	end
+	DR.offers[k] = { name = name, at = clock(), state = "waiting", kind = kind == "raid" and "raid" or nil }
+	b.unsent = b.unsent + 1
+	offerWait[#offerWait + 1] = { target = name, click = b, service = service }
+	pumpOffers()
 	W.Fire("DRIVE_CREW")
 	DR.Changed()
 	return true
@@ -739,7 +890,7 @@ local function applyCrew(list)
 	for _, m in ipairs(crew) do
 		local k = W.Key(m.name)
 		local c = k and DR.customers[k]
-		if c then
+		if c and not c.crewRide then
 			DR.customers[k] = nil
 			W.Fire("DRIVE_REMOVED", c, "crew")
 		end
@@ -790,7 +941,9 @@ local function heardWhisper(kind, key, sender, p)
 			local list = DR.CrewList()
 			DR.Send("CRW", list)
 			for _, m in ipairs(DR.char().crew) do
-				if m.app ~= false and not (DR.units[W.Key(m.name) or "?"]) then DR.Whisper(m.name, "CRW", list) end
+				if m.app ~= false and not (DR.units[W.Key(m.name) or "?"]) and not DR.KnownOffline(m.name) then
+					DR.CrewWhisper(m.name, "CRW", list)
+				end
 			end
 		end
 		W.Fire("DRIVE_CREW")
@@ -806,7 +959,7 @@ local function heardWhisper(kind, key, sender, p)
 			forgetCrewState()
 			DR.peers = DR.peers or {}
 			for k in pairs(DR.peers) do DR.peers[k] = nil end
-			W.Print(W.Lf("you are no longer in %s's crew.", W.Short(sender)))
+			W.Print(W.Lf("you are no longer in %s's crew.", W.Full(sender)))
 		elseif DR.IsCaptain() and DR.CrewEntry(key) then
 			DR.DropCrewMember(key)
 			DR.offers[key] = nil
@@ -834,7 +987,7 @@ end
 -- Hearing
 ---------------------------------------------------------------------------
 
-local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true, ADD = true, DROP = true, GR = true,
+local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true, ADD = true, DROP = true, GR = true, FAIL = true,
 	THX = true, HELP = true, CAST = true, ["END"] = true, PAID = true, ST = true, BLK = true, UBL = true,
 	-- 2.1 raid summons: queue add, drop, move to top, channel started
 	RA = true, RD = true, RT = true, CH = true,
@@ -935,9 +1088,31 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	local o = k and DR.offers[k]
 	if not o or o.state ~= "waiting" then return end
 	DR.offers[k] = nil
-	W.Print(W.Lf("Nobody called %s is online, so that crew offer is gone.", W.Short(o.name or who)))
+	local b = asks[k]
+	if b and not b.done then
+		notOnline(b, k, o.name or who)
+		if b.n == 1 then report(b) end
+	else
+		W.Print(W.Lf("Nobody called %s is online, so that crew offer is gone.", W.Full(o.name or who)))
+	end
 	W.Fire("DRIVE_CREW")
 	DR.Changed()
+end)
+
+-- The game's "No player named" line for a crew whisper of mine is hidden: one line for each whisper that left (W.ExpectNotFound
+-- above, spent by W.OwnNotFound in Net.Base, shared with Drive.Book's sync), so a second line about that name (the player's
+-- own /w) stays.
+
+W.OnLogin(function()
+	local add = (type(ChatFrame_AddMessageEventFilter) == "function" and ChatFrame_AddMessageEventFilter)
+		or (type(ChatFrameUtil) == "table" and type(ChatFrameUtil.AddMessageEventFilter) == "function"
+			and function(event, fn) return ChatFrameUtil.AddMessageEventFilter(event, fn) end) or nil
+	if add then
+		pcall(add, "CHAT_MSG_SYSTEM", function(frame, _, msg)
+			local ok, hide = pcall(W.OwnNotFound, frame, msg)
+			return ok and hide == true
+		end)
+	end
 end)
 DR.OnTeamAddon = onAddon -- tests
 

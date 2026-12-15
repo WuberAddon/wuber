@@ -10,7 +10,7 @@ Players pay each other in game gold. Wuber never puts gold in a trade and never 
 
 ## 2. Install and update
 
-1. Download the latest release zip from Wuber's CurseForge page.
+1. Download the latest release zip from [Wuber's CurseForge page](https://www.curseforge.com/wow/addons/wuber).
 2. Unzip it so that the folder `Wuber` sits inside your game's `Interface\AddOns` folder.
 3. Start the game, tick Wuber on the AddOns list and type `/wuber`.
 

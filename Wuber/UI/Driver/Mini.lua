@@ -116,7 +116,7 @@ local function buildOffer()
 		if not who then return end
 		dr("AnswerOffer", who, yes)
 		if yes then
-			toast(f.raid and W.Lf("You summon for %s's raid", short(who)) or W.Lf("You're in %s's crew", short(who)), "found")
+			toast(f.raid and W.Lf("You summon for %s's raid", ScreensMod.crewName(who)) or W.Lf("You're in %s's crew", ScreensMod.crewName(who)), "found")
 		end
 		D.Refresh(true)
 	end
@@ -182,7 +182,7 @@ function UI.CrewOffer(fromName, service, resume)
 	if not fromName then return false end
 	offerCard = offerCard or buildOffer()
 	local f = offerCard
-	local who = short(fromName)
+	local who = ScreensMod.crewName(fromName)
 	f.from = fromName
 	local svc = S(service)
 	f.raid = svc == "raid"
@@ -316,6 +316,16 @@ local function buildMini()
 	if type(D.BuildGoalBar) == "function" then f.goalBar = D.BuildGoalBar(f, 284) end
 	f.reply = D.ReplyChip(f)
 	f.reply:Hide()
+	-- (2.7.0) the window's Skip / Gift ride, here too: beside Main window, never over the big button
+	f.skip = T.Pill(f, W.L["Gift ride"], "dark", 148, MAIN_H)
+	f.skip.fill:SetColor("raised")
+	safeScript(f.skip, "OnClick", function()
+		D.PillClick()
+		f.dirty = true
+		D.UpdateMini()
+	end)
+	T.Tip(f.skip, function() return D.PillWord() end, function() return D.PillTip() end)
+	f.skip:Hide()
 	f:Hide()
 	st.mini = f
 	return f
@@ -598,11 +608,21 @@ local function updateMini()
 		f.grow = grow
 		anchorMini(f)
 	end
+	-- (2.7.0) Skip / Gift ride beside Main window; on a line of its own where the two words do not fit one
+	local kind = D.PillKind()
+	local word, skipW, ownLine
+	if kind then
+		local function need(fs, text) return math.ceil(N((T.FitWidth(fs, text))) or 0) + MAIN_H end
+		word = D.PillWord()
+		skipW = math.max(64, need(f.skip.label, word))
+		ownLine = skipW + 4 + need(f.main.label, W.L["Main window"]) > wdt - 16
+	end
+	local foot = FOOT + (ownLine and MAIN_H + 4 or 0)
 	local y = 8
 	local room = N(f.ay)
 	if f.openHeader and type(D.PaintOpenHeader) == "function" then
 		local shown, hh = D.PaintOpenHeader(f.openHeader, wdt - 16, true)
-		if shown and (not room or y + hh + 4 + FOOT <= room) then
+		if shown and (not room or y + hh + 4 + foot <= room) then
 			f.openHeader:ClearAllPoints()
 			f.openHeader:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -y)
 			y = y + hh + 4
@@ -613,7 +633,7 @@ local function updateMini()
 	if f.goalBar and type(D.PaintGoalBar) == "function" then
 		if open and not raid then
 			local shown, gh = call(D.PaintGoalBar, f.goalBar, wdt - 16)
-			if shown and (not room or y + gh + 4 + FOOT <= room) then
+			if shown and (not room or y + gh + 4 + foot <= room) then
 				f.goalBar:ClearAllPoints()
 				f.goalBar:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -y)
 				y = y + gh + 4
@@ -638,7 +658,7 @@ local function updateMini()
 		if i <= n then
 			if raid then D.PaintRaidRow(r, list[i], t) else D.PaintRow(r, list[i], t) end
 			local rh = N(r:GetHeight()) or 44
-			local foot = (#list > i and 16 or 0) + FOOT
+			local foot = (#list > i and 16 or 0) + foot
 			if (budget and i > 1 and y + rh + 4 > budget) or (room and y + rh + 4 + foot > room) then
 				n = i - 1
 				r:Hide()
@@ -653,7 +673,7 @@ local function updateMini()
 	end
 	local run = type(W.FX) == "table" and type(W.FX.FareRun) == "function" and N(W.FX.FareRun()) or 0
 	local runExtra = run >= 2 and 16 or 0
-	if #list > n and (not room or y + 16 + runExtra + FOOT <= room) then
+	if #list > n and (not room or y + 16 + runExtra + foot <= room) then
 		f.more:ClearAllPoints()
 		f.more:SetPoint("TOP", f, "TOP", 0, -y)
 		f.more:SetText(W.Lf("+%d more in Wuber's Drive tab", #list - n))
@@ -662,7 +682,7 @@ local function updateMini()
 	else
 		f.more:Hide()
 	end
-	if run >= 2 and (not room or y + 16 + FOOT <= room) then
+	if run >= 2 and (not room or y + 16 + foot <= room) then
 		f.run:SetWidth(wdt - 16)
 		f.run:ClearAllPoints()
 		f.run:SetPoint("TOP", f, "TOP", 0, -y)
@@ -673,7 +693,7 @@ local function updateMini()
 		f.run:Hide()
 	end
 	local chipState = open and D.ReplyChipState() or nil
-	local chipFits = chipState and (not room or y + 24 + FOOT <= room)
+	local chipFits = chipState and (not room or y + 24 + foot <= room)
 	if f.reply then
 		if chipFits then
 			f.reply:Paint()
@@ -729,10 +749,20 @@ local function updateMini()
 		-- (20 Nov hotfix) the gauge draws above the pills, so a pill can never cover the shard count
 		pcall(f.fuel.SetFrameLevel, f.fuel, (tonumber(f.pause:GetFrameLevel()) or 0) + 3)
 	end
-	f.main:SetWidth(wdt - 16)
+	local mainW = wdt - 16
+	if kind then
+		if not ownLine then mainW = mainW - 4 - skipW end
+		f.skip:SetWidth(ownLine and wdt - 16 or skipW)
+		f.skip:SetLabel(word)
+		f.skip:ClearAllPoints()
+		f.skip:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -(y + PILL_H + 4 + (ownLine and MAIN_H + 4 or 0)))
+	end
+	f.skip:SetShown(kind ~= nil)
+	f.main:SetWidth(mainW)
+	f.main:SetLabel(W.L["Main window"])
 	f.main:ClearAllPoints()
 	f.main:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -(y + PILL_H + 4))
-	f:SetHeight(y + FOOT)
+	f:SetHeight(y + foot)
 	if not f:IsShown() then f:Show() end
 end
 -- (a repaint only reads the driver's settings: they are looked up once for it, DR.CharOnce)

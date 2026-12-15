@@ -1,6 +1,8 @@
 {
   "base_url": "https://wuber.io/",
   "curseforge": "https://www.curseforge.com/wow/addons/wuber",
+  "curseforge_title": "Wuber - Summoning Portals, Food & Water Delivery",
+  "potato_mode": "https://www.curseforge.com/wow/addons/potato-mode",
   "wago": "https://addons.wago.io/addons/wuber",
   "wowup": "https://wowup.io/addons/search?q=wuber",
   "github_releases": "https://github.com/WuberAddon/wuber/releases",
@@ -12,6 +14,16 @@
   "og_image": "assets/img/og-1200x630.png",
   "description": "Wuber is a World of Warcraft: Forever addon that books a Warlock summon like a ride. Riders see open Warlocks, their place and price, and request with a click; Warlocks get a queue and one big button.",
   "downloads_fallback": 10424,
+  "addons": [
+    {"name":"Wuber","url":"https://www.curseforge.com/wow/addons/wuber","line":"Warlock summons booked like a ride, and food and water delivered by Mages.","image":"assets/img/logo-512.webp"},
+    {"name":"Potato Mode","url":"https://www.curseforge.com/wow/addons/potato-mode","line":"A lighter game for low-end PCs and multiboxing."},
+    {"name":"Dimmer Switch","url":"https://www.curseforge.com/wow/addons/dimmer-switch-fps-boost","line":"Low frame rate? One button turns Secondary Lighting down, shows your frame rate before and after, and puts it back in one click.","image":"assets/img/addons/dimmer-switch.png"},
+    {"name":"Oi!","url":"https://www.curseforge.com/wow/addons/oi-summon-ready-check-alert","line":"Tabbed out and missed a summon? It flashes your taskbar, plays a sound and shows who is summoning you and how long is left.","image":"assets/img/addons/oi.png"},
+    {"name":"Count Your Change","url":"https://www.curseforge.com/wow/addons/count-your-change-trade-scam-warning","line":"Shows what the other player is giving you in big letters, and warns you if their offer changes before you accept.","image":"assets/img/addons/count-your-change.png"},
+    {"name":"Indoor Voice","url":"https://www.curseforge.com/wow/addons/indoor-voice-multibox-sound-mute","line":"Playing with several WoW windows open? One button turns the sound down on your other windows, and they still ring when someone needs you.","image":"assets/img/addons/indoor-voice.png"},
+    {"name":"Pull Rank","url":"https://www.curseforge.com/wow/addons/pull-rank-highest-spell-ranks-on-action-bars","line":"Trained a new rank and still casting the old one? It moves your action bars to the new rank for you.","image":"assets/img/addons/pull-rank.png"},
+    {"name":"Elbow Room","url":"https://www.curseforge.com/wow/addons/elbow-room-overlap-fix-ui-layout-tidy","line":"Overlapping frames? One click tidies your UI layout for your screen, and one click puts it all back.","image":"assets/img/addons/elbow-room.png"}
+  ],
   "other_stores": [
     {"name": "Wago Addons", "url": "https://addons.wago.io/addons/wuber"},
     {"name": "WowUp", "url": "https://wowup.io/addons/search?q=wuber"},

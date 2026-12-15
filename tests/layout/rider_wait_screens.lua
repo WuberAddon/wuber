@@ -208,6 +208,7 @@ function X.install(L, W)
 	local function whereScene(id, title, setup)
 		table.insert(L.PHOTO_SCREENS, { id = id, side = "rider", unfold = false, title = title,
 			run = function(w)
+				if w._chipRestore then pcall(w._chipRestore) end -- (the Stowaways chip's stubs of the screen before)
 				return startPlaceBooking(w, function()
 					if w.db then w.db.advanced = false; w.db.coach = true end
 					local Coach = w.Mod and w.Mod("UI.Coach")
@@ -272,6 +273,39 @@ function X.install(L, W)
 		end
 		w.Usual = function() return { dest = "Orgrimmar", driverKey = "vex" } end
 	end)
+	-- (2.7.0) the Stowaways chip beside "Where to?": the day's spots, what is picked up and where the rider stands are stubbed
+	-- for the shot (the walk shows a screen without the tour's own stubs, so these are put back by the scene's own restore,
+	-- and by the next Where to? screen when no restore ran): the three things the chip says besides one out
+	local function chipScene(id, title, slots, here)
+		whereScene(id, title, function(w)
+			w.UI.Drivers = function() return { { key = "vex", name = "Vex", dest = "Orgrimmar", price = 10000, state = "open", team = 3 } } end
+			w.Usual = function() return nil end
+			local S = w.Stow
+			if type(S) ~= "table" or type(S.Spots) ~= "function" then return end
+			local orig = { IsOn = S.IsOn, Spots = S.Spots, Got = S.Got, Here = S.Here }
+			local back = w._whereRestore
+			local function restore()
+				for k, v in pairs(orig) do S[k] = v end
+				w._chipRestore = nil
+			end
+			w._chipRestore = restore
+			w._whereRestore = function() restore() if back then back() end end
+			S.IsOn = function() return true end
+			S.Spots = function(day, side)
+				local out = {}
+				for i, s in ipairs(slots) do
+					out[i] = { id = "c" .. i, creature = "s2", rarity = "common", place = s.place, kind = s.kind or "zone",
+						from = day * 86400, to = (day + 1) * 86400 }
+				end
+				return { day = day, side = side, slots = out }
+			end
+			S.Got = function(_, sid) for i, s in ipairs(slots) do if sid == "c" .. i then return s.got == true end end return false end
+			S.Here = function(spot) return { here = here and spot.id == "c1", bars = 5 } end
+		end)
+	end
+	chipScene("where_chip_count", "Simple Home Where to? with the Stowaways chip: three out today", { { place = "Feralas" }, { place = "Durotar" }, { place = "Orgrimmar", kind = "city" } })
+	chipScene("where_chip_here", "Simple Home Where to? with the Stowaways chip: one is here", { { place = "Orgrimmar", kind = "city" }, { place = "Feralas" } }, true)
+	chipScene("where_chip_done", "Simple Home Where to? with the Stowaways chip: all picked up", { { place = "Feralas", got = true }, { place = "Durotar", got = true } })
 	whereScene("where_to_long", "Simple Home Where to? with long place name and up to button (2.6.3 03b)", function(w)
 		w.UI.Drivers = function()
 			return {

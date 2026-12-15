@@ -10,6 +10,11 @@ local LIST = {
 	-------------------------------------------------------------------------
 	-- intended
 	-------------------------------------------------------------------------
+	-- (crew names in full, by request: crew characters have two-word names and alts often share the first one)
+	{ kind = "words", screen = "^pioneer_claim_card/folded", detail = "^73 words", reason = "the crew strip names each crew member in full (first and second name): 4 words over, and first names alone cannot tell alts apart" },
+	{ kind = "words", screen = "^wishes_closed_toast/unfolded", detail = "^121 words", reason = "the same crew strip, full names (the count of a whole sweep)" },
+	{ kind = "words", screen = "^console_left_early/unfolded", detail = "^123 words", reason = "the same crew strip, full names" },
+	{ kind = "words", screen = "^wishes_closed_toast/folded", detail = "^73 words", reason = "the same crew strip, full names" },
 	{ kind = "boxes", detail = "half over HomeMap%.lua:%d+", reason = "rider home and Confirm: the sheet, the filter tags and the cards sit on the map strip on purpose" },
 	{ kind = "boxes", screen = "^tipcard", key = "^Tips%.lua:%d+%(Forms%.lua%) fill", detail = "half over Home%.lua:%d+", reason = "the login tip is a sheet over Home's page (design round 2): the page behind it is dimmed and covered on purpose" },
 	{ kind = "boxes", key = " over WorldMap%.lua:%d+", reason = "World view: price tags sit beside the pins and the OpenMap hint lies on the map strip on purpose" },
@@ -61,6 +66,7 @@ local LIST = {
 	{ kind = "words", screen = "^pay_trade/", known = "43 words today, budget 40: the rider's pay page with the trade open (job 2858's new tour screen); waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^chat_home/", known = "74 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^confirm/", known = "53 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^gold_", reason = "time is gold (2.7.0): the fly-then-ride figures, the saving, its worth, the gold per minute, the verdict and the player's rate are all asked for, as in the approved wireframe" },
 	{ kind = "words", screen = "^confirm_avg", known = "99 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^confirm_dial", known = "123 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^confirm_usual_", known = "140 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
@@ -126,6 +132,7 @@ local LIST = {
 	{ kind = "words", screen = "^whatsnew_list_251/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines). Test configuration, not the card's text" },
 	{ kind = "clipped", screen = "^console_close_%a+/unfolded", key = "^Build%.lua:%d+%(Tokens%.lua%) ", detail = "view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "the Drive console's page scrolls in the wide view too: with the close-window caption (2.5.1) under the empty card the page is a little longer than its view, and the view's bottom edge crosses the next heading (Messages) as on the folded console; whole once scrolled" },
 	-- the Drive console's "Left before the summon" card (tests/layout/left_early_screens.lua)
+	{ kind = "clipped", screen = "^stow_list/", key = "^List%.lua:%d+%(Tokens%.lua%) ", detail = "view List%.lua:%d+%(Forms%.lua%) Frame %(bottom", reason = "the Passenger list scrolls: eight creatures are longer than the page, so a line can lie across the view's bottom edge; whole once scrolled" },
 	{ kind = "clipped", screen = "^console_left_early/unfolded", key = "^Build%.lua:%d+%(Tokens%.lua%) ", detail = "view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "the Drive console's page scrolls in the wide view too: with the Left before the summon card (two riders) above the empty card the page is longer than its view, and the view's bottom edge crosses the Waiting for riders heading, as console_close_* do; whole once scrolled" },
 	-- (2.5.2) the 2.5.2 What's new card (tests/layout/f3_j_screens.lua)
 	{ kind = "words", screen = "^whatsnew_list_252/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is two lines). Test configuration, not the card's text" },

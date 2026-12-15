@@ -26,11 +26,42 @@ test("r52 c: with no route map, the marker sits in the map art (InsetBg), not th
 		local b = rawget(env, "TaxiButton" .. i)
 		if b then b:Hide() end
 	end
-	env.TaxiRouteMap = nil
+	-- (taken out of the game's own function table too: the fake game has the route map from login, as the real client,
+	-- so an empty global alone lets it show through)
+	env.TaxiRouteMap, r.api.TaxiRouteMap = nil, nil
 	local bg = tf.InsetBg or env.CreateFrame("Frame", "TaxiFrameInsetBgC", tf)
 	tf.InsetBg = bg
 	bg:ClearAllPoints()
 	-- a small corner of the frame, so a point placed against the whole frame cannot land inside it by chance
+	bg:SetPoint("TOPLEFT", tf, "TOPLEFT", 10, -30)
+	bg:SetSize(120, 100)
+	bg:Show()
+	Mod.Refresh()
+	w:advance(1.1)
+	local pin = Mod.Pins()[1]
+	ok(pin and pin.marker and H.visible(pin.marker), "the marker shows")
+	local m, a = H.rect(pin.marker), H.rect(bg)
+	local cx, cy = m.l + m.w / 2, m.b + m.h / 2
+	ok(cx >= a.l - 1 and cx <= a.l + a.w + 1 and cy >= a.b - 1 and cy <= a.b + a.h + 1,
+		string.format("the marker centre (%.0f, %.0f) is inside the map art (%.0f..%.0f, %.0f..%.0f)", cx, cy, a.l, a.l + a.w, a.b, a.b + a.h))
+	T.clean(w)
+end)
+
+test("r52 c: with the route map there but hidden (the real client always has it), the marker sits in the map art", function()
+	local w, r, Mod = pinSetup()
+	local env = r.env
+	local tf = env.TaxiFrame
+	ok(tf, "control: TaxiFrame exists")
+	local route = env.TaxiRouteMap
+	ok(route, "control: the route map exists, as in the real client")
+	route:Hide()
+	for i = 1, 60 do
+		local b = rawget(env, "TaxiButton" .. i)
+		if b then b:Hide() end
+	end
+	local bg = tf.InsetBg or env.CreateFrame("Frame", "TaxiFrameInsetBgC2", tf)
+	tf.InsetBg = bg
+	bg:ClearAllPoints()
 	bg:SetPoint("TOPLEFT", tf, "TOPLEFT", 10, -30)
 	bg:SetSize(120, 100)
 	bg:Show()

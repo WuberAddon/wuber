@@ -12,7 +12,7 @@ local VALID_EVIDENCE = {
 
 test("b4 api world: ledger schema, honest evidence, and fake-game conformance", function()
 	local rows = assert(dofile(LEDGER_PATH))
-	ok(type(rows) == "table" and #rows == 101, "ledger has 101 rows")
+	ok(type(rows) == "table" and #rows == 104, "ledger has 104 rows")
 
 	local seen = {}
 	for i, row in ipairs(rows) do
@@ -80,8 +80,8 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 
 	-- 2. C_* Namespace calls (36)
 	eq(type(e.C_AddOns.DisableAddOn), "function", "C_AddOns.DisableAddOn exists")
-	eq(e.C_AddOns.GetAddOnInfo, nil, "C_AddOns.GetAddOnInfo is nil (not modelled)")
-	eq(e.C_AddOns.GetNumAddOns, nil, "C_AddOns.GetNumAddOns is nil (not modelled)")
+	eq(type(e.C_AddOns.GetNumAddOns()), "number", "C_AddOns.GetNumAddOns returns a number")
+	eq(select("#", e.C_AddOns.GetAddOnInfo(1)), 6, "C_AddOns.GetAddOnInfo returns 6 values")
 	eq(e.C_AddOns.GetAddOnMetadata("Wuber", "Version"), "1.0.0", "C_AddOns.GetAddOnMetadata reads a toc field")
 	eq(e.C_AddOns.GetAddOnMetadata("Wuber", "X-Wuber-Test-Build"), nil, "C_AddOns.GetAddOnMetadata: no test marker unless marked")
 	eq(type(e.C_AddOns.IsAddOnLoaded), "function", "C_AddOns.IsAddOnLoaded exists")
@@ -154,7 +154,7 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 
 	eq(type(e.C_TaxiMap.GetAllTaxiNodes), "function", "C_TaxiMap.GetAllTaxiNodes exists")
 	eq(type(e.C_TaxiMap.GetAllTaxiNodes(1414)), "table", "C_TaxiMap.GetAllTaxiNodes returns table")
-	eq(e.C_TaxiMap.GetTaxiNodesForMap, nil, "C_TaxiMap.GetTaxiNodesForMap is nil (not modelled)")
+	eq(type(e.C_TaxiMap.GetTaxiNodesForMap(1414)), "table", "C_TaxiMap.GetTaxiNodesForMap returns table")
 
 	eq(type(e.C_Timer.After), "function", "C_Timer.After exists")
 	eq(e.C_Timer.After(0.1, function() end), nil, "C_Timer.After returns nil")
@@ -220,8 +220,8 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 	eq(type(e.GetTime), "function", "GetTime exists")
 	eq(type(e.GetTime()), "number", "GetTime returns number")
 
-	eq(e.InCinematic, nil, "InCinematic is nil (not modelled)")
-	eq(e.IsInCinematicScene, nil, "IsInCinematicScene is nil (not modelled)")
+	eq(e.InCinematic(), false, "InCinematic returns false")
+	eq(e.IsInCinematicScene(), false, "IsInCinematicScene returns false")
 
 	eq(type(e.IsInInstance), "function", "IsInInstance exists")
 	local inInst, instType = e.IsInInstance()
@@ -231,11 +231,11 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 	eq(type(e.IsMounted), "function", "IsMounted exists")
 	eq(e.IsMounted(), false, "IsMounted returns false")
 
-	eq(e.GetTaxiMapID, nil, "GetTaxiMapID is nil (not modelled)")
-	eq(e.NumTaxiNodes, nil, "NumTaxiNodes is nil before first TAXIMAP_OPENED")
-	eq(e.TaxiNodeCost, nil, "TaxiNodeCost is nil before first TAXIMAP_OPENED")
-	eq(e.TaxiNodeGetType, nil, "TaxiNodeGetType is nil before first TAXIMAP_OPENED")
-	eq(e.TaxiNodeName, nil, "TaxiNodeName is nil before first TAXIMAP_OPENED")
+	eq(e.GetTaxiMapID(), nil, "GetTaxiMapID returns nil with no flight map open")
+	eq(e.NumTaxiNodes(), 0, "NumTaxiNodes is 0 before the first flight map")
+	eq(e.TaxiNodeCost(1), 0, "TaxiNodeCost is 0 before the first flight map")
+	eq(e.TaxiNodeGetType(1), "NONE", "TaxiNodeGetType is NONE before the first flight map")
+	eq(e.TaxiNodeName(1), nil, "TaxiNodeName is nil before the first flight map")
 	eq(type(e.TakeTaxiNode), "function", "TakeTaxiNode exists")
 	eq(type(e.TaxiNodePosition), "function", "TaxiNodePosition exists")
 	local tx, ty = e.TaxiNodePosition(1)
@@ -256,7 +256,7 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 	eq(e.canaccessvalue("x"), true, "canaccessvalue returns true for plain value")
 	eq(type(e.date), "function", "date exists")
 	eq(type(e.date("%Y-%m-%d")), "string", "date returns formatted string")
-	eq(e.debugstack, nil, "debugstack is nil (not modelled)")
+	eq(type(e.debugstack()), "string", "debugstack returns a string")
 	eq(type(e.geterrorhandler), "function", "geterrorhandler exists")
 	eq(type(e.geterrorhandler()), "function", "geterrorhandler returns function")
 	eq(type(e.hooksecurefunc), "function", "hooksecurefunc exists")

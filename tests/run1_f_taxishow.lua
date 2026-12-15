@@ -15,7 +15,7 @@ local function showOnly(w, r, frameName, nodes)
 	local env = r.env
 	env.NumTaxiNodes = function() return #nodes end
 	env.TaxiNodeName = function(i) return nodes[i] and nodes[i].name or nil end
-	env.TaxiNodeGetType = function(i) return nodes[i] and nodes[i].type or "NONE" end
+	env.TaxiNodeGetType = function(i) return nodes[i] and nodes[i].type or "DISTANT" end
 	env.TaxiNodeCost = function(i) return nodes[i] and nodes[i].cost or 0 end
 	local f = rawget(env, frameName)
 	if not f then

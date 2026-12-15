@@ -1,6 +1,6 @@
 -- Module: Drive.Trade
 -- Purpose: Reading payment in the trade window (was Drive_Trade.lua).
--- API: W.Drive, DR.trade, DR.TradeUpdate, DR.TradeDone, DR.PumpTrade
+-- API: W.Drive, DR.trade, DR.TradeUpdate, DR.TradeDone, DR.PumpTrade, DR.Settle, DR.SettleShort
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -176,6 +176,35 @@ W.On("PLAYER_TRADE_MONEY", update)
 W.On("TRADE_TARGET_ITEM_CHANGED", update)
 W.On("TRADE_PLAYER_ITEM_CHANGED", update)
 W.On("TRADE_UPDATE", update)
+
+-- The fare counts as paid: nothing is short any more and the ride goes on to "paid".
+function DR.Settle(c, byHand)
+	c.short = nil
+	local rank = DR.Rank(c.state)
+	if rank >= DR.Rank("paid") then return end
+	-- 2.3.0: a 2.3.0 app rider in the group who paid by trade before arriving is
+	-- still summoned; "paid" once here (QueueTick), so a ride that fails first can earn a raincheck
+	if not byHand and rank >= DR.Rank("joined") and rank < DR.Rank("arrived")
+		and W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0") then
+		c.prepaid = true
+	else
+		DR.session.rides = DR.session.rides + 1
+		DR.SetState(c, "paid")
+	end
+end
+
+-- "Count a smaller payment as paid" holds for a ride that was short before it was switched on too (switched on
+-- after the trade, or saved that way): that rider is not asked for the rest any more. Read from what was paid,
+-- not from c.short, which a /reload does not keep.
+function DR.SettleShort()
+	if not opts().acceptUnder then return end
+	local short = {}
+	for _, c in pairs(DR.customers) do
+		if (c.paid or 0) > 0 and not c.prepaid and DR.Rank(c.state) < DR.Rank("paid") then short[#short + 1] = c end
+	end
+	for _, c in ipairs(short) do DR.Settle(c) end
+	if #short > 0 then DR.Changed() end
+end
 
 -- The trade went through: who paid what. Only a COMPLETED trade counts (2.2, review #3): the
 -- game said "Trade complete", or both sides had accepted when the window closed and no
@@ -362,7 +391,7 @@ function DR.PumpTrade()
 	if type(list) ~= "table" then return end
 	for _, c in ipairs(list) do
 		local unit = DR.units and DR.units[c.key]
-		if c.state == "arrived" and unit and not c.walked and (c.tries or 0) > 0 and (tonumber(call("Due", c)) or 0) > 0
+		if c.state == "arrived" and unit and not c.walked and not c.gifted and (c.tries or 0) > 0 and (tonumber(call("Due", c)) or 0) > 0
 			and not (DR.PayeeBlind and DR.PayeeBlind(c))
 			and DR.Speaks and DR.Speaks((DR.PayeeKey and DR.PayeeKey(c)) or c.caster)
 			and (c.tradeTries or 0) < 2 and t - (c.arrivedAt or t) >= 3 and t - (c.tradeAt or -100) >= 20

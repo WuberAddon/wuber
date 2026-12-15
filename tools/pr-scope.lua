@@ -49,7 +49,7 @@ end
 
 -- gate and CI machinery under tools/: a change here is never small
 local GATE = {
-	"^tools/pr%-checks%.sh$", "^tools/quick%-check%.", "^tools/ci%-shard%.sh$", "^tools/suite[%w%-]*%.sh$", "^tools/fresh%-suite%.sh$",
+	"^tools/pr%-checks%.sh$", "^tools/quick%-check%.", "^tools/ci%-shard%.sh$", "^tools/ci%-scope%.py$", "^tools/test_ci_", "^tools/ci%-overflow/", "^tools/suite[%w%-]*%.sh$", "^tools/fresh%-suite%.sh$",
 	"^tools/cpu%-friendly%.sh$", "^tools/check%.lua$", "^tools/forbidden%.lua$", "^tools/taint%.lua$", "^tools/pr%-scope%.lua$",
 	"^tools/pr%-gate%-check%.py$", "^tools/arch%-guard%.lua$", "^tools/unwrap%-check%.py$", "^tools/click%-ratchet%.lua$",
 	"^tools/quick%-select%.lua$", "^tools/tests%-for%.lua$", "^tools/coverage%-map%.lua$", "^tools/map%.lua$", "^tools/layout%-check%.lua$",

@@ -2,7 +2,7 @@
 -- Purpose: Queue rows: what a row says (D.Describe, D.RowTip), what its clicks do (D.RowAction,
 --   D.RowClick, D.OpenMenu, raid rows), D.Row / D.PaintRow.
 -- API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.CopyName, D.OpenMenu, D.RaidAction,
---   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain,
+--   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain, D.HookAgainTip,
 --   D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp
 -- Internals: paintOwes (look 2.6: "owes 50s" as a gold-tinted tag after the state words, console rows only), paintCoupon (#766: lazy "Coupon available" / "Coupon redeemed" chip), layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
 --   the next row by its height), textW, paintGetApp (the "Invite to Wuber" pill on a chat rider's row, made
@@ -79,7 +79,7 @@ local function summonSays(c, t, right)
 end
 
 -- What a row says about its rider, the right-hand text and its colour (RR's describe()).
-function D.Describe(c, t)
+local function describe(c, t)
 	t = t or now()
 	local s = c.state
 	if S(c.helperOf) then return W.Lf("came with %s?", short(c.helperOf)), "", "muted" end
@@ -94,6 +94,7 @@ function D.Describe(c, t)
 	elseif s == "invited" then
 		return W.L["invited"], secs(t - (N(c.invitedAt) or N(c.at) or t)), "muted"
 	elseif s == "joined" then
+		if c.summonFailed then return W.L["summon again"], "", "red" end
 		local what, right, colour = summonSays(c, t)
 		if what then return what, right, colour end
 		return (N(c.tries) or 0) > 0 and W.L["summon again"] or W.L["ready to summon"], "", "white"
@@ -106,6 +107,8 @@ function D.Describe(c, t)
 		return W.L["has the summon window"], secs(t - (N(c.endAt) or N(c.at) or t)), "glow"
 	elseif s == "arrived" then
 		if c.walked then return W.L["is here (no ride)"], "", "muted" end
+		-- (#792) a ride given as a gift: nothing to collect, so no price words
+		if c.gifted then return W.L["Gifted"], "", "glow" end
 		-- they pay the summoner who cast them; one without Wuber can't see the trade
 		local payee = D.PayeeName(c)
 		if c.payeeBlind and payee then return W.Lf("paid? ask %s", payee), W.Lf("owes %s", money(due(c))), "gold" end
@@ -115,6 +118,17 @@ function D.Describe(c, t)
 		return c.gone and W.L["paid, left"] or W.L["paid"], (N(c.paid) or 0) > 0 and money(c.paid) or "", "glow"
 	end
 	return W.L["done"], (N(c.paid) or 0) > 0 and money(c.paid) or "", "muted"
+end
+
+-- (2.7.0) a crew ride says so in place of the waiting words (queued, ready to summon, landed); a row with news of
+-- the summon itself keeps its words, and the tooltip says "Crew ride" at every step
+function D.Describe(c, t)
+	local what, right, colour = describe(c, t)
+	if c.crewRide and (c.state == "queued" or (c.state == "joined" and what == W.L["ready to summon"])
+		or (c.state == "arrived" and not c.walked)) then
+		what = W.L["Crew ride"]
+	end
+	return what, right, colour
 end
 
 local SOURCE_TEXT = W.LWords(function() return { whisper = W.L["whisper"], public = W.L["in chat"], manual = W.L["added by you"], group = W.L["in your group"] } end)
@@ -151,11 +165,12 @@ function D.RowTip(c)
 	local replyTip = dr("ReplyTip", c)
 	if S(replyTip) then lines[#lines + 1] = replyTip end
 	if c.source == "wuber" then lines[#lines + 1] = W.L["Booked through the Wuber app."] end
+	if c.crewRide then lines[#lines + 1] = W.L["Crew ride"] end
 	local pass = D.Passphrase(c)
 	if pass then lines[#lines + 1] = W.Lf("Passphrase: %s (the rider sees the same words).", pass) end
 	if D.CustomerTip then D.CustomerTip(c, lines) end -- round 9: the note and the Gifted stamp
 	if S(c.station) and #D.Stations() >= 2 then lines[#lines + 1] = W.Lf("Summoned at %s.", W.PlaceLabel(S(c.station))) end
-	local payee = D.PayeeName(c)
+	local payee = not c.gifted and D.PayeeName(c) or nil
 	if payee and c.payeeBlind then
 		lines[#lines + 1] = W.Lf("%s has no Wuber, so nobody sees the trade: ask %s if they paid, then Mark as paid.", payee, payee)
 	elseif payee then
@@ -171,7 +186,7 @@ function D.RowTip(c)
 	else
 		lines[#lines + 1] = W.L["Click: options."]
 	end
-	lines[#lines + 1] = W.L["Ctrl-click: mark as paid."]
+	if not c.crewRide then lines[#lines + 1] = W.L["Ctrl-click: mark as paid."] end
 	lines[#lines + 1] = W.L["Shift-click: copy the name."] -- RowTip
 	lines[#lines + 1] = W.L["Right-click: take off the list."]
 	lines[#lines + 1] = W.L["Shift-right-click: block (never serve again)."]
@@ -418,7 +433,7 @@ function D.DescribeRaid(row, t)
 		return W.L["has the summon window"], ago, "glow"
 	end
 	if by then
-		local who = by == W.myKey and W.L["you"] or short(S(dr("WhoIs", by)) or by)
+		local who = by == W.myKey and W.L["you"] or StateMod.crewName(S(dr("WhoIs", by)) or by)
 		return W.Lf("summoning (%s)", who), ago, "glow"
 	end
 	if seenWhat then return seenWhat, ago, seenColour end
@@ -553,6 +568,7 @@ function D.Row(parent, w)
 	-- a returning rider (review #19): "3rd ride with you", on the second line
 	r.again = T.Chip(r, "", "muted")
 	r.again:Hide()
+	D.HookAgainTip(r)
 	-- the station this rider is summoned at (only with 2+ stations)
 	r.station = T.Chip(r, "", "glow")
 	r.station:Hide()
@@ -575,7 +591,9 @@ end
 -- room for the right-hand text before it is set, so T.Fit measures it at its base size, not
 -- at the width the last (shorter) text left behind
 local function roomRight(r)
-	r.right:SetWidth(math.max(68, (N(r:GetWidth()) or 300) * 0.5))
+	local wdt = N(r:GetWidth()) or 300
+	r.right:SetWidth(math.max(68, wdt * 0.5))
+	return wdt -- the row's width, for layRow in the same paint
 end
 
 -- Lays a row out: the name and what on one line (with the chips under them when shown).
@@ -592,11 +610,11 @@ end
 -- second (r.grown; base height = what the list gave the row). Lists place the next row by r:GetHeight().
 local CHIP_LINE = 22 -- an 18-high chip and 4 clear
 local RowsTextW = textW
-local function layRow(r)
+local function layRow(r, wdt) -- wdt: the row's width when this paint has read it already
 	-- (#260, #272) the room a row gives its name and its right-hand words: textW (the font table's width) plus 7%, as the game
 	-- draws them (Build.lua and Mini.lua use textW as it is, with their own spare)
 	local function textW(fs) return math.ceil(RowsTextW(fs) * 1.07) end
-	local wdt = N(r:GetWidth()) or 300
+	wdt = wdt or N(r:GetWidth()) or 300
 	-- the height the list gave the row: ours less what we added, unless the list has set it again since
 	local hNow = N(r:GetHeight()) or ROW_H
 	local base = (r.laidH and math.abs(hNow - r.laidH) < 0.5) and (hNow - (r.grown or 0)) or hNow
@@ -627,21 +645,18 @@ local function layRow(r)
 	-- clear of the Options button; else first in the chip flow under them. Never cut.
 	local owes = r.owes ~= nil and r.owes:IsShown()
 	local owesIn, owesX = false, 0
+	local owesW
 	if owes then
-		local tw = N(r.owes:GetWidth()) or 60
+		owesW = N(r.owes:GetWidth()) or 60
 		local ww = math.ceil(need * 1.07)
 		local nameBox = math.max(20, nw)
-		if not stacked and nameBox + ww + 6 + tw <= room then
+		if not stacked and nameBox + ww + 6 + owesW <= room then
 			owesIn, owesX = true, x0 + nameBox + ww + 6
 			r.what:SetWidth(math.max(20, ww))
 		end
 	end
 	local owesFlow = owes and not owesIn and r.owes or false
-	local coupon = r.coupon ~= nil and r.coupon:IsShown()
-	local invite = r.getapp ~= nil and r.getapp:IsShown()
-	local replyBtn = r.replyBtn ~= nil and r.replyBtn:IsShown()
 	local pass = r.pass ~= nil and r.pass:IsShown()
-	local chips = invite or coupon or r.again:IsShown() or r.station:IsShown() or (r.heard ~= nil and r.heard:IsShown()) or (r.reply ~= nil and r.reply:IsShown()) or replyBtn or pass or owesFlow ~= false
 	-- the chip lines first (their count is the row's height): line 1 is the row's second line
 	local line, x = 1, x0
 	local full = wdt - 8
@@ -650,23 +665,25 @@ local function layRow(r)
 	local function flow(limit) -- limit: where the first chip line ends
 		line, x, places = 1, x0, {}
 		for _, chip in ipairs({ owesFlow, r.coupon or false, r.heard or false, r.reply or false, r.replyBtn or false, r.station, r.again, r.getapp or false }) do
-			if chip and chip:IsShown() then
-				local cw = N(chip:GetWidth()) or 60
+			-- (the owes tag is in the list only when shown, and its width is read above)
+			if chip and (chip == owesFlow or chip:IsShown()) then
+				local cw = chip == owesFlow and owesW or N(chip:GetWidth()) or 60
 				if x + cw > limit and (x > x0 or limit < full) then
 					line, x, limit = line + 1, x0, full
 				end
-				places[#places + 1] = { chip, x, line }
+				places[#places + 1] = { chip, x, line, cw }
 				x = x + cw + 5
 			end
 		end
 	end
 	flow(stacked and column or full)
+	local chips = #places > 0 or pass -- every shown chip has a place
 	local lift = 0 -- the button up 2 and the chip lines down 1: only for a chip under the button's column
 	local low = 0 -- a 44-high row: the button OPT_LOW high and up 1 (over an 18-high pill) or 2 instead
 	if not stacked then
 		local under, underH = false, 0
 		for _, pl in ipairs(places) do
-			if pl[3] == 1 and pl[2] + (N(pl[1]:GetWidth()) or 60) > column then
+			if pl[3] == 1 and pl[2] + pl[4] > column then
 				under = true
 				underH = math.max(underH, N(pl[1]:GetHeight()) or 20)
 			end
@@ -691,24 +708,33 @@ local function layRow(r)
 	if math.abs(hNow - r.laidH) > 0.01 then r:SetHeight(r.laidH) end
 	-- a place by the row's left or right edge, dy from the middle of its base height (a grown row hangs
 	-- its lines from the top, so the first two stay where an ungrown row has them)
+	-- A region already there is left alone: only this function anchors these regions, always to r, so the four
+	-- values kept on the region are its whole anchor.
 	local function put(region, side, dx, dy)
+		local top = grown > 0
+		if top then dy = dy - base / 2 end
+		if region.laySide == side and region.layTop == top and region.layX == dx and region.layY == dy then return end
+		region.laySide, region.layTop, region.layX, region.layY = side, top, dx, dy
 		region:ClearAllPoints()
-		if grown > 0 then
-			region:SetPoint(side, r, "TOP" .. side, dx, dy - base / 2)
-		else
-			region:SetPoint(side, r, side, dx, dy)
-		end
+		region:SetPoint(side, r, top and ("TOP" .. side) or side, dx, dy)
 	end
 	put(r.disc, "LEFT", 10, 0)
 	local moreH = low > 0 and OPT_LOW or OPT_H
-	if math.abs((N(r.more:GetHeight()) or OPT_H) - moreH) > 0.01 then r.more:SetHeight(moreH) end
+	-- (only D.Row and this line size the Options button)
+	if (r.moreH or OPT_H) ~= moreH then
+		r.moreH = moreH
+		r.more:SetHeight(moreH)
+	end
 	put(r.more, "RIGHT", -6, stacked and -11 or (chips and 9 + 2 * lift + low or 0))
 	local two = chips or stacked
 	-- (HUNT-119) with a chip line under, the right text rides the name's line, clear of the pill
 	put(r.right, "RIGHT", -(stacked and 8 or (optW() + 10)), two and 9 or 0)
 	put(r.name, "LEFT", x0, two and 9 or 0)
-	r.what:ClearAllPoints()
-	r.what:SetPoint("LEFT", r.name, "RIGHT", 0, 0)
+	if not r.whatPlaced then -- always after the name: it follows the name by itself
+		r.whatPlaced = true
+		r.what:ClearAllPoints()
+		r.what:SetPoint("LEFT", r.name, "RIGHT", 0, 0)
+	end
 	if owesIn then put(r.owes, "LEFT", owesX, two and 9 or 0) end
 	for _, p in ipairs(places) do put(p[1], "LEFT", p[2], -11 - lift - (p[3] - 1) * CHIP_LINE) end
 	if pass then
@@ -798,6 +824,48 @@ W.Listen("DRIVE_LOG", function() againCache = {} end)
 -- still going on must not outlive it
 W.Listen("DRIVE_REMOVED", function() againCache = {} end)
 W.Listen("DRIVE_STATE", function(_, was) if was == nil then againCache = {} end end)
+
+-- (#837) the chip's tooltip: the rider's last rides with you, read from the log only on hover
+local function rideDay(at)
+	local shown = W.Locale and type(W.Locale.ShortDate) == "function" and call(W.Locale.ShortDate, at)
+	if shown then return shown end
+	local ok, text = pcall(date, "%b %d", at)
+	return ok and type(text) == "string" and (text:gsub(" 0", " ")) or ""
+end
+
+local function rideLine(ride)
+	local parts = { rideDay(ride.at) }
+	if ride.dest ~= "" then
+		local place = W.ExactPlace and W.ExactPlace(ride.dest)
+		parts[#parts + 1] = place and place.short or W.Clean(W.PlaceLabel(ride.dest), 14)
+	end
+	local paid = money(ride.paid)
+	if (ride.tip or 0) > 0 then paid = paid .. " " .. W.Lf("(%s Tip)", money(ride.tip)) end
+	parts[#parts + 1] = paid
+	return table.concat(parts, " · ")
+end
+
+function D.HookAgainTip(r)
+	local chip = r.again
+	-- the mouse is noticed, clicks and holds still reach the row under the chip
+	if type(chip.SetMouseMotionEnabled) ~= "function" or type(chip.SetMouseClickEnabled) ~= "function" then return end
+	call(chip.SetMouseMotionEnabled, chip, true)
+	call(chip.SetMouseClickEnabled, chip, false)
+	local history
+	T.Tip(chip, function()
+		history = r.c and type(DR.RecentRides) == "function" and call(DR.RecentRides, S(r.c.name)) or nil
+		if not history or #history.rides == 0 then return nil end
+		return W.Lf("Recent rides (%d of %d)", #history.rides, history.total)
+	end, function()
+		local lines = {}
+		for i, ride in ipairs(history.rides) do lines[i] = rideLine(ride) end
+		if (history.avgTip or 0) > 0 then
+			lines[#lines + 1] = " "
+			lines[#lines + 1] = W.Lf("Average tip: %s", money(history.avgTip))
+		end
+		return table.concat(lines, "\n")
+	end)
+end
 
 -- the "3rd ride with you" chip (none for a first ride, or a raid row); a lead's row says "2 rides with you"
 local function paintAgain(r, c)
@@ -1002,7 +1070,7 @@ function D.PaintRaidRow(r, row, t)
 	r.name:SetText(name)
 	r.name:SetTextColor(T.RGB("white"))
 	r.what:SetText(" · " .. what)
-	roomRight(r)
+	local wdt = roomRight(r)
 	r.right:SetText(right or "")
 	r.right:SetTextColor(T.RGB("muted"))
 	paintDisc(r, name, rc)
@@ -1014,7 +1082,7 @@ function D.PaintRaidRow(r, row, t)
 	paintReply(r, nil)
 	paintReplyBtn(r, nil)
 	if D.PaintMarks then D.PaintMarks(r, nil) end -- round 9 (UI.Driver.Customers)
-	layRow(r)
+	layRow(r, wdt)
 	-- (2.4) the game's word on the summon gives way to a shorter form where the row is too narrow (never cut)
 	local forms = SUMMON.forms[what]
 	for i = 2, forms and #forms or 0 do
@@ -1143,6 +1211,7 @@ function D.PaintRow(r, c, t)
 	r.name:SetTextColor(T.RGB(colour == "off" and "muted" or "white"))
 	local via
 	if c.state ~= "done" and not S(c.helperOf) then via = S(c.heardVia) end
+	-- (the first name here: a full one drops the line from a narrow row, #752)
 	local heard = via and W.Lf("heard by %s", short(S(dr("WhoIs", via)) or via)) or nil
 	local src = heard or SOURCE_TEXT[c.source or ""]
 	local forms, inlineHeard
@@ -1160,7 +1229,7 @@ function D.PaintRow(r, c, t)
 	end
 	r.what:SetText(" · " .. forms[1])
 	paintHeard(r, nil)
-	roomRight(r)
+	local wdt = roomRight(r)
 	local owes = r.flat and c.state == "arrived" and rc == "gold" and S(right) ~= nil and right ~= "" -- (look 2.6) the tag
 	paintOwes(r, owes and right or nil)
 	if owes then right = "" end -- the Options button keeps the right end
@@ -1177,7 +1246,7 @@ function D.PaintRow(r, c, t)
 	paintReply(r, c)
 	paintReplyBtn(r, c)
 	if D.PaintMarks then D.PaintMarks(r, c) end -- round 9: note and gift marks
-	layRow(r)
+	layRow(r, wdt)
 	local picked = 1
 	for i = 2, #forms do
 		if fits(r.what) then break end
@@ -1186,9 +1255,9 @@ function D.PaintRow(r, c, t)
 	end
 	if inlineHeard and picked > inlineHeard then
 		paintHeard(r, heard)
-		layRow(r)
+		layRow(r, wdt)
 	elseif not fits(r.what) then
-		layRow(r)
+		layRow(r, wdt)
 	end
 	rowArcane(r, c)
 	r:SetAlpha((c.state == "lead" and c.busy) and 0.5 or 1)

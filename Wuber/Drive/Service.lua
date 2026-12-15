@@ -8,7 +8,7 @@
 --   DR.CrewWaitLine (2.5.1: a crew member relogging),
 --   DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine, DR.CrewOnCall (2.5.1/2.6.2: "Keep driving with clickers offline", "Open with my crew on call"),
 --   DR.ClickersOfflineWire, DR.ClickersOfflineHeard (2.5.1: a crew window follows its captain's setting),
---   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
+--   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
@@ -102,11 +102,15 @@ DR.CREW_NEED = 3
 W.LWords(function() DR.CREW_LINE = W.L["Open needs 2 others in your group to click the portal: invite them from Crew."] end) -- a string other files read at use
 
 -- The people in my group who can click the portal: me and the crew members in my group who are online (the game
--- keeps a disconnected member in the group, but they cannot click).
+-- keeps a disconnected member in the group, but they cannot click). (2.7.0) The one being summoned on a crew ride
+-- cannot click their own portal: not counted until they have landed.
+local BEING_SUMMONED = { invited = true, joined = true, summoning = true, waiting = true }
 function DR.CrewHere()
 	local n = 0
 	for _, m in ipairs(DR.Crew()) do
-		if m.here and (m.me or DR.Online(DR.units[m.key]) ~= false) then n = n + 1 end
+		local c = not m.me and DR.customers and DR.customers[m.key]
+		local riding = c and c.crewRide and BEING_SUMMONED[c.state]
+		if m.here and not riding and (m.me or DR.Online(DR.units[m.key]) ~= false) then n = n + 1 end
 	end
 	return n
 end
@@ -125,7 +129,7 @@ end
 local function offlineCrew()
 	local names = {}
 	for _, m in ipairs(DR.Crew()) do
-		if m.here and not m.me and DR.CrewOffline(m.key) then names[#names + 1] = W.Short(m.name) end
+		if m.here and not m.me and DR.CrewOffline(m.key) then names[#names + 1] = W.Full(m.name) end
 	end
 	return names
 end
@@ -180,7 +184,7 @@ end
 local function missingCrew()
 	local names = {}
 	for _, m in ipairs(DR.Crew()) do
-		if not m.me and not m.here then names[#names + 1] = W.Short(m.name) end
+		if not m.me and not m.here then names[#names + 1] = W.Full(m.name) end
 	end
 	return names
 end
@@ -269,7 +273,7 @@ function DR.CrewParkedLine()
 	end
 	local all = {}
 	for _, m in ipairs(DR.Crew()) do
-		if not m.me then all[#all + 1] = W.Short(m.name) end
+		if not m.me then all[#all + 1] = W.Full(m.name) end
 	end
 	return W.Lf("Crew on call: invite %s when a rider is waiting.", table.concat(all, ", "))
 end
@@ -449,11 +453,29 @@ local function nowWall()
 	return (type(time) == "function" and time()) or 0
 end
 
--- Unfinished riders listed (every state except lead, done and paid).
+-- Unfinished riders listed (every state except lead, done, paid and a landed gifted summon).
 function DR.UnfinishedCount()
 	local n = 0
 	for _, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
-		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid" then
+		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid"
+			and not (c.state == "arrived" and c.gifted and not c.walked) then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+-- (#920) Riders who have paid (or had a gift ride) but whose finish still waits for the big button: the
+-- thank-you whisper, and with "remove right after thank you" the uninvite this window leads. A thanked rider
+-- who has left owes nothing.
+function DR.LastRideOwed()
+	local opts = DR.opts()
+	local kick = opts.kickNow == true and opts.kickAfter ~= false and W.InGroup() and DR.IsLeader()
+	local n = 0
+	for key, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
+		local over = c.state == "done" or c.state == "paid" or (c.state == "arrived" and c.gifted and not c.walked)
+		if (c.state == "paid" and not c.thanked)
+			or (kick and over and DR.units[key] and not DR.IsCrewKey(key) and not c.crewRide and (c.kicks or 0) < 3) then
 			n = n + 1
 		end
 	end
@@ -504,8 +526,12 @@ end
 function DR.CheckLastRide()
 	if DR.IsCaptain and not DR.IsCaptain() then return false end
 	if closingLastRide or not DR.LastRide() then return false end
-	if DR.UnfinishedCount() > 0 then return false end
+	if DR.UnfinishedCount() > 0 or DR.LastRideOwed() > 0 then return false end
 	closingLastRide = true
+	-- the riders' clock stops at close: take off the rows of thanked riders who have left, which it would have
+	for key, c in pairs(DR.customers) do
+		if c.state == "done" and not DR.units[key] then DR.Remove(c, "done") end
+	end
 	local ch = DR.char()
 	if ch then ch.lastRide = nil end
 	if DR.ClearStay then DR.ClearStay() end
@@ -700,6 +726,7 @@ function DR.SetOpt(key, value)
 		if DR.PumpInvites then DR.PumpInvites() end
 	end
 	if key == "ritual" then DR.lastCd = nil end
+	if key == "acceptUnder" and DR.SettleShort then DR.SettleShort() end
 	if key == "clickersOffline" or key == "crewOnCall" then DR.AutoPauseCheck() end -- (2.5.1/2.6.2) the crew pause lifts or comes back at once
 	W.Fire("SETTINGS", "drive." .. key)
 	DR.Changed()
@@ -860,13 +887,15 @@ end
 -- Whether the payee runs Wuber (a trade with a summoner without it can't be seen).
 function DR.PayeeHasApp(name) return DR.SummonerHasApp(DR.Payee(name)) end
 
--- A short name for a key.
+-- The name of a crew key (whole: crew characters often share a first name).
 function DR.WhoIs(key)
-	if key == myKey() then return W.Short(W.myName or "you") end
+	if key == myKey() then return W.Full(W.myName or "you") end
 	local peer = key and DR.peers[key]
-	if peer then return W.Short(peer.name) end
+	if peer then return W.Full(peer.name) end
 	local m = DR.CrewEntry(key)
-	if m then return W.Short(m.name) end
+	if m then return W.Full(m.name) end
+	local captain = DR.char().captain
+	if captain ~= "" and W.Key(captain) == key then return W.Full(captain) end
 	return key and (key:gsub("^%l", string.upper):match("^(%S+)")) or "?"
 end
 
@@ -890,7 +919,7 @@ function DR.TeamShards()
 	for _, x in ipairs(peers) do
 		local s = x.peer.shards or -1
 		if s >= 0 then total = total + s end
-		parts[#parts + 1] = W.Short(x.peer.name) .. " " .. (s >= 0 and s or "?")
+		parts[#parts + 1] = W.Full(x.peer.name) .. " " .. (s >= 0 and s or "?")
 	end
 	return total, table.concat(parts, "   ")
 end

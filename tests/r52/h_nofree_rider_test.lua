@@ -94,12 +94,12 @@ test("r52 h: the rider screens say 'at no charge' or 'costs nothing', never free
 end)
 
 -- r52 H (localisation): the same decision for the words the rider screens send through the language layer, and for the
--- nine translations (a translation meaning "free" is as wrong as the English word). Two uses stay: the OpenMap addon
--- really is a free download (not a ride or a summon), and the "Free only" chip means drivers who are open now.
+-- nine translations (a translation meaning "free" is as wrong as the English word). One use stays: the OpenMap addon
+-- really is a free download (not a ride or a summon). The driver list's filter is "Open now", never a word for free.
 local RIDER_FILES = { "Moments" }
 for _, f in ipairs({ "Rider/Booking", "Rider/Cards", "Rider/Confirm", "Rider/Done", "Rider/HeardRows", "Rider/Home", "Rider/HomeMap", "Rider/ListBar", "Rider/Pay", "Rider/Ride", "Rider/SeaRoute", "Rider/Trips", "Rider/WorldMap", "Rider/Wrapped" }) do RIDER_FILES[#RIDER_FILES + 1] = f end
 local function sayingFree(str) return str:find("%f[%a][Ff]ree%f[%A]") ~= nil end
-local function allowedFree(str) return str:find("OpenMap", 1, true) ~= nil or str:find("Free only", 1, true) ~= nil end
+local function allowedFree(str) return str:find("OpenMap", 1, true) ~= nil end
 
 test("r52 h: no wrapped rider word says free, and no translation of the screens means free (F19-F32)", function()
 	-- the detector itself: it finds a free inside W.L / W.Lf / W.Plural and ignores plain code

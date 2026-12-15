@@ -797,7 +797,7 @@ test("r6 engine: flight costs: what a flight master showed, else the game's own 
 		{ name = "Ratchet, The Barrens", type = "CURRENT", cost = 0 },
 		{ name = "Gadgetzan, Tanaris", type = "REACHABLE", cost = 2345 },
 		{ name = "Orgrimmar, Durotar", type = "REACHABLE", cost = 610 },
-		{ name = "Everlook, Winterspring", type = "NONE", cost = 0 },
+		{ name = "Everlook, Winterspring", type = "DISTANT", cost = 0 },
 	})
 	-- the author (2.2.1): always the full list price; a seen price (maybe discounted) never replaces it
 	c, ex, src = W.FlightCost(nil, "Gadgetzan")

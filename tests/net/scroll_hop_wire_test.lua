@@ -210,7 +210,7 @@ test("net.scrollhop: Mage eligibility checks (class, resting, scroll count, C_Co
 	eq(whyC1, "cooldown", "reason: cooldown (C_Container)")
 
 	-- Cooldown via C_Item.GetItemCooldown (active cooldown > 1.5s)
-	m.env.C_Container = nil
+	m.env.C_Container = false -- (false, as above: the harness has a C_Container too)
 	m.env.C_Item = { GetItemCooldown = function() return nowT, 300, 1 end }
 	local okC2, whyC2 = m.W.RequestScrollHop("Keldorn", 5000)
 	eq(okC2, false, "C_Item cooldown blocks hop")

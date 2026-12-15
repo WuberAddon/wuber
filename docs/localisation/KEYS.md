@@ -566,7 +566,7 @@ word comes from the client instead.
 | Sort: Price | UI/Rider/ListBar.lua:41 | label |  |  |  |
 | Sort: Ready now | UI/Rider/ListBar.lua:42 | label |  |  |  |
 | Sort: Best | UI/Rider/ListBar.lua:43 | label |  |  |  |
-| Free only | UI/Rider/ListBar.lua:44 (+1) | label |  |  |  |
+| Open now | UI/Rider/ListBar.lua:44 (+1) | label |  |  |  |
 | Drivers set their own price and note. Wuber can't check them. | UI/Rider/ListBar.lua:45 | sentence |  |  | glossary: driver |
 | Seen in the last 48 hours: | UI/Rider/ListBar.lua:46 | sentence |  |  |  |
 | Sort the list | UI/Rider/ListBar.lua:47 | label |  |  |  |
@@ -576,7 +576,7 @@ word comes from the client instead.
 | Listings are not checked | UI/Rider/ListBar.lua:51 | label |  |  |  |
 | Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon. | UI/Rider/ListBar.lua:52 | sentence |  |  | glossary: driver, summon |
 | Show every driver | UI/Rider/ListBar.lua:53 | label |  |  | glossary: driver |
-| Turn Free only off. | UI/Rider/ListBar.lua:54 | sentence |  |  |  |
+| Turn Open now off. | UI/Rider/ListBar.lua:54 | sentence |  |  |  |
 | Places where two or more drivers were seen in the last 48 hours. Tap one to be told when a driver to that place comes online. | UI/Rider/ListBar.lua:55 | sentence |  |  | glossary: driver |
 |  busy driver hidden · Show | UI/Rider/ListBar.lua:60 | sentence |  |  | glossary: driver |
 |  busy drivers hidden · Show | UI/Rider/ListBar.lua:60 | sentence |  |  | glossary: driver |
@@ -1787,7 +1787,7 @@ word comes from the client instead.
 | If a driver removes you from the group at the summon box, the ride now ends with "Removed from the group". Map pulses are calmer. | UI/WhatsNew.lua:49 | sentence |  |  | glossary: driver, group, ride, summon |
 | Drivers: Customers shows the last ride's tip, and you can type "WTS" in your own advert line. | UI/WhatsNew.lua:50 | sentence |  |  | glossary: driver, ride, tip |
 | Drivers: Settings, Driving has "Skip requests that offer less than my price" and "Lowest price I accept". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console. | UI/WhatsNew.lua:54 | sentence |  |  | glossary: driver, rider |
-| Riders: the driver list has a "Sort: Price" / "Sort: Ready now" chip, a "Free only" chip and drivers' notes. | UI/WhatsNew.lua:55 | sentence |  |  | glossary: driver, rider |
+| Riders: the driver list has a "Sort: Price" / "Sort: Ready now" chip, a "Open now" chip and drivers' notes. | UI/WhatsNew.lua:55 | sentence |  |  | glossary: driver, rider |
 | Exit the game completely and start it again once: this update adds new files. | UI/WhatsNew.lua:56 (+4) | sentence |  |  |  |
 | New arcane effects on the rider and driver screens. Settings, Sound, "Effects" turns them down (Light) or off. | UI/WhatsNew.lua:60 | sentence |  |  | glossary: driver, rider |
 | Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing. | UI/WhatsNew.lua:61 | sentence |  |  | glossary: driver, group |

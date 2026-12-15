@@ -112,6 +112,8 @@ function D.config(cfg, opts)
 		stage("flightmap")
 		w:fly(r, 2, 240, "Tarren Mill")
 		w:advance(3)
+		local flew, why = Daylight.flightStarted(r)
+		if not flew then error("the flight did not start: " .. why) end
 		stage("inflight")
 		w:advance(245)
 	end)

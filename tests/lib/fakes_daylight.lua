@@ -99,6 +99,16 @@ local function hideFlightTimer(client)
 	if ft then ft:Hide() end
 end
 
+-- Did the flight really start? A test that opens the map and calls w:fly passes quietly when TakeTaxiNode
+-- finds the map closed (it returns early and nothing flies), so the daylight tests ask this after take-off.
+-- Returns true, or false and what is missing.
+function M.flightStarted(client)
+	local t = client.taxi
+	if not (t and t.flight) then return false, "no flight was taken (TakeTaxiNode found no open map)" end
+	if client.env.UnitOnTaxi("player") ~= true then return false, "UnitOnTaxi('player') is not true" end
+	return true, "on the taxi"
+end
+
 function M.attach(H, world, client, opts)
 	opts = opts or {}
 	if opts.unitFrames then
@@ -110,17 +120,6 @@ function M.attach(H, world, client, opts)
 			ph:SetPoint("TOPLEFT", client.env.UIParent, "LEFT", 16, 160)
 			ph:Show()
 		end
-	end
-
-	-- The real TaxiFrame exists from login (Wuber hooks its OnShow then; hookMaps runs at PLAYER_ENTERING_WORLD).
-	if rawget(client.env, "TaxiFrame") == nil then
-		local g = world.TAXI_FRAMES_FALLBACK or { w = 603, h = 638, x = 16, y = -118 } -- as tests/lib/fakes8.lua FRAMES.TaxiFrame
-		local f0 = H.createFrame(client, "Frame", "TaxiFrame", client.env.UIParent)
-		f0:SetSize(g.w, g.h)
-		f0:SetPoint("TOPLEFT", client.env.UIParent, "TOPLEFT", g.x, g.y)
-		f0:SetFrameStrata("HIGH")
-		f0:Hide()
-		client:fire("PLAYER_ENTERING_WORLD", false, false)
 	end
 
 	-- Wrap world.openTaxiMap for this world to simulate Daylight's post-open TaxiFrame layout
@@ -138,10 +137,8 @@ function M.attach(H, world, client, opts)
 		local tf = rawget(c.env, (openOpts and openOpts.frame) or "TaxiFrame")
 		if tf and (not openOpts or openOpts.frame == nil or openOpts.frame == "TaxiFrame") then
 			ensureInsetAndButtons(H, c, tf, nodes)
-			-- the fake's openTaxiMap sets the frame shown without its OnShow; the real client runs OnShow
-			-- (Daylight's and Wuber's hooks), so run it: hidden, then shown
-			tf:Hide()
-			tf:Show()
+			-- (no Hide/Show here: the fake's openTaxiMap already showed the frame and ran its OnShow, and the
+			-- frame's OnHide closes the map, so a Hide would end the map before TakeTaxiNode could fly)
 			local delay = opts.taxiDelay or 0.2
 			self:after(delay, function()
 				if tf:IsShown() then

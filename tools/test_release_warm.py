@@ -106,6 +106,7 @@ class Build(unittest.TestCase):
         self.assertLess(cl.index("- Ten. (#10)"), cl.index("- Nine. (#9)"))
         pt = r.read("release", "DRAFT-PLAYER-TEXT-2.4.10.md")
         self.assertIn("* Nine for players.", pt)
+        self.assertTrue(pt.rstrip().endswith("(https://www.curseforge.com/wow/addons/wuber)"), "the player text ends with the CurseForge link")
         self.assertNotIn("Ten", pt)
         self.assertIn("Full game restart needed", pt)
         self.assertIn("map: skipped", out)

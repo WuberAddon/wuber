@@ -195,3 +195,74 @@ test("rider bridge: no 2.6.4 client anywhere: one short look, then never WuberNe
 	eq(SL.status().stats.oldLooks, 0, "no look counted")
 	T.clean(w)
 end)
+
+-- (the second PC's review of PR #865) The walk off a name where nobody answered her cold ask (coldNod) waits for her
+-- WuberNet Q: one not yet sent is pending, as one not yet answered is. Without that a returning rider walked off place 1
+-- at about 9 s, before her Q went, and every step started the K.RIDER_OLD_WAIT wait again.
+local function returningRider(seed, heard, joinDelay)
+	local w = slotsWorld(seed)
+	local d1, d2 = oldDriver(w, ANA), oldDriver(w, BEA)
+	local r = T.rider(w, TESTCHAR)
+	r.W.ChannelLogOn = true
+	T.settle(w, 40)
+	d1.W.SetDriving(true)
+	d2.W.SetDriving(true)
+	w:advance(90)
+	local state = chan(r).state()
+	state.oldLookAt = 1 -- (she looked in an earlier session)
+	if heard then state.oldHeardAt = r.env.GetServerTime() end
+	if joinDelay then
+		local join = w.joinChannel
+		w.joinChannel = function(self, client, name)
+			if client ~= r or name:lower() ~= "wubernet" then return join(self, client, name) end
+			local usual = self.joinDelay
+			self.joinDelay = joinDelay
+			join(self, client, name)
+			self.joinDelay = usual
+		end
+	end
+	local first = chan(r).Name(1)
+	r.W.UI.Show("home")
+	local t0, firstAt, leftAt = w.time, nil, nil
+	while w.time - t0 <= 45 and not firstAt do
+		w:advance(0.5)
+		if lists(r, ANA) or lists(r, BEA) then firstAt = w.time - t0
+		elseif not leftAt and r.W.CHANNEL ~= first then leftAt = w.time - t0 end
+	end
+	ok(leftAt == nil, "not stepped off place 1 before her WuberNet Q was answered (left at " .. tostring(leftAt) .. " s)" .. diag(r))
+	ok(firstAt ~= nil, "a 2.6.4 driver listed within 45 s" .. diag(r))
+	T.clean(w)
+end
+
+test("rider bridge: returning rider, 2.6.4 heard, WuberNet join 12 s late: not stepped off place 1 before her Q there", function()
+	returningRider(31, true, 12)
+end)
+
+test("rider bridge: returning rider, no 2.6.4 heard: not stepped off place 1 in the 15 s before WuberNet", function()
+	returningRider(33, false)
+end)
+
+test("rider bridge: returning rider whose WuberNet join never finishes: she still looks ahead, and stays on place 1", function()
+	local w = slotsWorld(35)
+	local d = T.driver(w, ANITA, { netOnly = true })
+	local r = T.rider(w, TESTCHAR)
+	r.W.ChannelLogOn = true
+	T.settle(w, 40)
+	chan(r).state().oldLookAt = 1
+	local join = w.joinChannel
+	w.joinChannel = function(self, client, name)
+		if client == r and name:lower() == "wubernet" then return end
+		return join(self, client, name)
+	end
+	local first = chan(r).Name(1)
+	r.W.UI.Show("home")
+	local t0, leftAt = w.time, nil
+	while w.time - t0 <= 90 do
+		w:advance(0.5)
+		if not leftAt and r.W.CHANNEL ~= first then leftAt = w.time - t0 end
+	end
+	local x = r.W.Mod("Net.ChannelSlots").status().stats
+	ok(leftAt == nil, "left place 1 at " .. tostring(leftAt) .. " s" .. diag(r))
+	ok((x.lookAsks or 0) == 3, "asked on 3 names ahead within 90 s: " .. tostring(x.lookAsks) .. diag(r))
+	T.clean(w)
+end)

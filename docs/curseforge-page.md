@@ -6,12 +6,12 @@ Rules for this page: never describe Wuber's price and never call Wuber free (onl
 
 ## Title (the CurseForge project name)
 
-Wuber - Warlock Summons
+Wuber - Summoning Portals, Food & Water Delivery
 
-## Short description (the CurseForge summary box, under 60 words)
+## Short description (the CurseForge summary box, under 60 words; the live one since 15 Dec)
 
 <!-- SHORT-DESCRIPTION-START -->
-Wuber connects players who want a Warlock summon with players who sell them on WoW Forever, with rider and driver tools in one download, even when public chat channels miss each other. Riders see open drivers, prices and flight times in one window and on the maps; drivers get one big button that walks through each step.
+Warlock summon service and summoning portals, plus Mage conjured food and water delivery, in WoW Forever: book in one click.
 <!-- SHORT-DESCRIPTION-END -->
 
 ## Description (paste from here down)

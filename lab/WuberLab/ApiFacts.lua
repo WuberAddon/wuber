@@ -1041,6 +1041,11 @@ local CHECKS = {
 		end,
 	},
 	{
+		id = "trade_close: gift a ride while the rider's trade window is open, no blocked-action pop-up",
+		title = "CloseTrade",
+		run = function() return fnPresence("CloseTrade", gfn("CloseTrade")) end,
+	},
+	{
 		id = "trade_initiate: click trade button on arrived rider",
 		title = "InitiateTrade",
 		run = function() return fnPresence("InitiateTrade", gfn("InitiateTrade")) end,

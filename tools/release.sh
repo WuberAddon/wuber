@@ -249,6 +249,7 @@ if [ "$ship" = 0 ]; then
   git show "$sha:release/CHANGELOG-$ver.md" > "$out/CHANGELOG-$ver.md"
   git show "$sha:docs/release-notes-$ver.md" > "$out/curseforge-changelog-$ver.md"
   "$PY" tools/release-body.py --file "$out/curseforge-changelog-$ver.md" --out "$out/github-release-$ver.md" || die "tools/release-body.py could not make the GitHub release body from docs/release-notes-$ver.md"
+  grep -q 'https://www.curseforge.com/wow/addons/wuber' "$out/github-release-$ver.md" || die "the GitHub release body for $ver does not end with the CurseForge link"
   texts=("$out/CHANGELOG-$ver.md" "$out/curseforge-changelog-$ver.md" "$out/github-release-$ver.md")
   for f in docs/curseforge-page.md release/curseforge-page.html; do
     if git cat-file -e "$sha:$f" 2>/dev/null; then git show "$sha:$f" > "$out/$(basename "$f")"; texts+=("$out/$(basename "$f")"); fi

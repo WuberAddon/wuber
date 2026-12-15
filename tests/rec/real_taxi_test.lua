@@ -132,7 +132,12 @@ test("rec: real: Core/Flights.lua learns the right things from the 22 real nodes
 	eq(n, 1, "only the one known route")
 	local want = fact("taxi.nodeids").value
 	local nodes = W.db.flightNodes and W.db.flightNodes.H or {}
-	for id, name in pairs(nodes) do eq(name, want[id], "node " .. id .. " as the real flightNodes.H") end
+	-- (2.7.0) a flight master's town that became a place (Zoram'gar Outpost, Camp Taurajo...) is learned too: the real
+	-- flightNodes.H was saved before it was one
+	for id, name in pairs(nodes) do
+		local p = W.FlightMasterPlace(id)
+		eq(name, want[id] or (p and p.since and W.NormPlace(p.name)) or false, "node " .. id .. " as the real flightNodes.H")
+	end
 	ok(nodes[22] == "thunder bluff" and nodes[23] == "orgrimmar" and nodes[80] == "ratchet", "the main nodes learned")
 	local cal = W.db.mapCal and W.db.mapCal[1]
 	ok(cal, "a Kalimdor calibration")

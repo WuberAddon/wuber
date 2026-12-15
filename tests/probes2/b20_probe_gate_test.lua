@@ -158,6 +158,7 @@ local function loadCoverage()
 		["Favourite drivers online"] = { "favOnline" }, -- (2.6.0) the favourite driver online toast
 		["Weekly recap"] = { "weeklyRecap" }, -- (2.6.0) the weekly recap card
 		["Suggestions"] = { "suggestions" }, -- (2.6.3 05a) For you suggestions on Ride home
+		["Flight map card"] = { "flightMapCard" }, -- (2.7.0) the flight map's row on the Ride page
 		["Chat channels"] = { "drive.watchChannels", "drive.adChannels" },
 		["Request words"] = { "drive.keywords" },
 		["How whispers leave"] = { "drive.whisperMode" },
@@ -401,7 +402,7 @@ local function scanDynamicPost245Controls()
 		end
 	end
 
-	-- (a) ListBar on Home (Sort, Free only, busy hidden Show)
+	-- (a) ListBar on Home (Sort, Open now, busy hidden Show)
 	local ctx1 = Lib.newWorld()
 	local w1, W1 = ctx1.w, ctx1.W
 	W1.db.coach = true

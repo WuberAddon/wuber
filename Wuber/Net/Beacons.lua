@@ -143,6 +143,8 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.destWire = wire ~= "" and wire or nil
 	d.dest, d.destOk = W.ValidDest(wire, d.mapID, d.x, d.y)
 	if not d.destWire then d.destWire = d.dest end
+	-- (2.7.0) a zone said at a flight master's town of my side: that town (destWire stays as sent: the R names it back)
+	if W.PlaceFromBeacon then d.dest = W.PlaceFromBeacon(d.dest, d.mapID, d.x, d.y) end
 	d.price = netInt(f[5], 0, NETK.MAX_PRICE, 0)
 	if d.price < W.MIN_PRICE then
 		-- below the network's lowest fare: not shown to riders at all
@@ -549,7 +551,11 @@ end
 local function beaconArgs(b)
 	local x = b.x and math.floor(b.x * 1000 + 0.5) or nil
 	local y = b.y and math.floor(b.y * 1000 + 0.5) or nil
-	local t = { b.dest, b.mapID, x, y, b.price, b.service, b.state, b.team, b.seats, W.Faction(),
+	-- (2.7.0) a flight master's town older copies do not know goes as its zone, as a 2.6.5 driver there sends it (W.PlaceWire);
+	-- a 2.7.0 rider gets the town back from the position (W.PlaceFromBeacon)
+	local dest = b.dest
+	if W.PlaceWire then dest = W.PlaceWire(dest, true) end
+	local t = { dest, b.mapID, x, y, b.price, b.service, b.state, b.team, b.seats, W.Faction(),
 		W.WireVersion(), b.badge, b.queue, chanFlag(), W.RealmHere(), b.unlisted and "0" or "1" }
 	local tail = { b.summoner, (b.danger or 0) > 0 and (b.danger .. ":" .. (b.dangerSecs or 0)) or nil,
 		b.showPass and "1" or nil, (W.EmblemFlag and W.EmblemFlag()) or nil, b.avgSummon, b.rank }
@@ -680,18 +686,20 @@ local fallbackWaiting = TransportMod.answersWaiting -- (2.6.5: a waiting K, whic
 
 NETK.RIDER_KEEP = 330   -- a rider who whispered us a Q is told when we open or close for this long (5.5 min: riders ask a quiet driver every 5 min)
 NETK.PUSH_MAX = 600     -- memory cap of fb.riders (oldest go first)
-NETK.REPLY_QUIET = 15   -- one whispered answer per rider per this many seconds
+NETK.REPLY_QUIET = 5    -- (2.6.6) one whispered answer per rider per this many seconds: from then on her question gets my D again
 NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or notices for this long
 NETK.CLOSED_X = 300     -- (2.6.5) a table asker in this long after I closed gets my X (once each)
 NETK.TURN_WAIT = 6      -- (2.6.5) ... one waiting this long goes before first questions (newest first, she would starve under load)
 NETK.TURN_LATE = 20     -- (2.6.5) a table question not answered this long after it came gets a plain answer (the D)
 NETK.TURN_BUSY = 4      -- (2.6.5) more askers than this waiting (open-notices do not count): a table asker who lacks my D gets the D alone (her next turn brings the table)
 NETK.TURN_D_KEEP = 300  -- (2.6.5) a table asker whispered my D this lately holds it: her table goes alone (its own row has state, price)
-NETK.TURN_D_SAME = 15   -- (2.6.5) ... and one whispered this same D this lately gets no second one, whatever her question says (field 10)
+NETK.TURN_D_SAME = 5    -- (2.6.6) ... and one whispered this same D this lately (still on its way) gets no second one
 
--- Our beacon by addon whisper to one rider. Returns whether it was queued.
-local function whisperBeacon(addr, b)
+-- Our beacon by addon whisper to one rider. Returns whether it was queued. asked: she asked for it herself (2.6.6:
+-- Net.Transport askedAgain).
+local function whisperBeacon(addr, b, asked)
 	if not b then return false end
+	if asked then TransportMod.askedAgain(addr, NETK.REPLY_QUIET) end
 	if not whisperKind(addr, "D", beaconArgs(b)) then return false end
 	local t = now()
 	beaconedPrices[b.price] = t
@@ -757,11 +765,11 @@ local function turnAnswer(r, rb, t, busy)
 	local dDue = not same and not (held and prev and prev.sig ~= "X" and t - prev.at < NETK.TURN_D_KEEP and prev.rest == restSig(rb))
 	local msgs, others, went
 	if type(Mod.turnTable) == "function" then msgs, others, went = Mod.turnTable(r.key, r.turn, rb, t) end
-	if dDue and (busy or not msgs or others == 0) then return whisperBeacon(r.addr, rb) and 1 or false, true end
+	if dDue and (busy or not msgs or others == 0) then return whisperBeacon(r.addr, rb, true) and 1 or false, true end
 	if not msgs then return 0, false end
 	local n = 0
 	if dDue then
-		if not whisperBeacon(r.addr, rb) then return false end
+		if not whisperBeacon(r.addr, rb, true) then return false end
 		n = 1
 	end
 	local tabled = false
@@ -859,10 +867,10 @@ local function drainOwed(base)
 			if rb and r.turn then
 				n, dSent = turnAnswer(r, rb, t, asking > NETK.TURN_BUSY)
 				sent = n ~= false
-			elseif rb and r.late and told[r.key] and told[r.key].sig == sig and t - told[r.key].at < NETK.TURN_D_SAME then
-				sent, n, dSent = true, 0, false -- (a late table question: she was whispered this same D lately)
+			elseif rb and r.late and told[r.key] and told[r.key].sig == sig and told[r.key].at > r.at - NETK.TURN_D_SAME then
+				sent, n, dSent = true, 0, false -- (a late table question: this same D went to her since she asked, or just before)
 			elseif rb then
-				sent = whisperBeacon(r.addr, rb)
+				sent = whisperBeacon(r.addr, rb, not r.notice)
 			else
 				sent = whisperKind(r.addr, "X")
 			end

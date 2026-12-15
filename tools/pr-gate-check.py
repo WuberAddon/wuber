@@ -26,7 +26,7 @@ LINE = re.compile(r"^[ \t]*pr-checks: PASS \((?:(fast|full|hosted) gate(?:, run 
 LIGHT_LINE = re.compile(r"^[ \t]*pr-checks: (?:PASS \(light gate(?:, since last pass [0-9a-f]{7,40})?\)[ \t]*|mode=light\b[^\n]*=> PASS\b[^\n]*)$", re.M)
 
 # the same lists as tools/pr-scope.lua (GATE, RULES, CODE); keep them in step
-GATE = [r"^tools/pr-checks\.sh$", r"^tools/quick-check\.", r"^tools/ci-shard\.sh$", r"^tools/suite[\w-]*\.sh$", r"^tools/fresh-suite\.sh$",
+GATE = [r"^tools/pr-checks\.sh$", r"^tools/quick-check\.", r"^tools/ci-shard\.sh$", r"^tools/ci-scope\.py$", r"^tools/test_ci_", r"^tools/ci-overflow/", r"^tools/suite[\w-]*\.sh$", r"^tools/fresh-suite\.sh$",
         r"^tools/cpu-friendly\.sh$", r"^tools/check\.lua$", r"^tools/forbidden\.lua$", r"^tools/taint\.lua$", r"^tools/pr-scope\.lua$",
         r"^tools/pr-gate-check\.py$", r"^tools/arch-guard\.lua$", r"^tools/unwrap-check\.py$", r"^tools/click-ratchet\.lua$",
         r"^tools/quick-select\.lua$", r"^tools/tests-for\.lua$", r"^tools/coverage-map\.lua$", r"^tools/map\.lua$", r"^tools/layout-check\.lua$",

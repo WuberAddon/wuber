@@ -8,7 +8,7 @@
         prints the post for a notes file (to look at one before a release)
 
 The post is short: "**<name> is out**", the summary line, the first Important point as one line, then each section's bullets with
-only their bold lead-in (the text up to the first colon, without "(everyone)"-style audience notes), then the link. A leading block
+only their bold lead-in (the text up to the first colon, without "(everyone)"-style audience notes), then the link and a last line "Get Wuber on CurseForge: <link>". A leading block
 that holds the CurseForge paste instructions (up to and including the first "---" line) is dropped. When the post would be too long,
 whole sections are dropped from the end (then whole bullets), so it never ends with a heading or a cut-off line.
 """
@@ -16,6 +16,7 @@ import json
 import re
 import sys
 
+CURSEFORGE = "https://www.curseforge.com/wow/addons/wuber"   # every post ends with this link
 LIMIT = 1900          # Discord allows 2000 characters; keep a margin
 SKIP = {"translations"}   # sections not worth a Discord line
 # Sections meant for testers or the maintainer, never for players (matched on the lower-case heading).
@@ -119,6 +120,7 @@ def render(name, url, summary, important, sections):
     for title, bullets in sections:
         blocks.append("**%s**\n" % title + "\n".join("\u2022 **%s**" % b for b in bullets))
     blocks.append("Download and full notes: <%s>" % url)
+    blocks.append("Get Wuber on CurseForge: <%s>" % CURSEFORGE)
     return "\n\n".join(blocks)
 
 

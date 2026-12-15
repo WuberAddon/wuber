@@ -80,9 +80,9 @@ local function shardList(list)
 		local n = N(m.shards)
 		if n and n >= 0 then
 			total, known = total + n, true
-			parts[#parts + 1] = short(m.name) .. " " .. math.floor(n)
+			parts[#parts + 1] = StateMod.crewName(m.name) .. " " .. math.floor(n)
 		elseif m.app ~= false then
-			parts[#parts + 1] = short(m.name) .. " ?"
+			parts[#parts + 1] = StateMod.crewName(m.name) .. " ?"
 		end
 	end
 	return known and math.floor(total) or nil, parts
@@ -181,9 +181,10 @@ local function drawStatus(v)
 	local lastRide = not helper and not raid and key ~= "combat" and dr("LastRide") == true
 	local word
 	if helper then
-		word = W.Lf("%s's crew", cap and cap ~= "" and short(cap) or W.L["Your captain"])
+		word = W.Lf("%s's crew", cap and cap ~= "" and StateMod.crewName(cap) or W.L["Your captain"])
 	elseif lastRide then
 		local left = N(dr("UnfinishedCount")) or 0
+		if left == 0 then left = N(dr("LastRideOwed")) or 0 end -- (#920) only the thank-you or uninvite is left
 		word = W.Plural(left, "Last ride: %d rider to go", "Last ride: %d riders to go")
 	else
 		word = st[1]
@@ -278,7 +279,9 @@ local function drawSlot(v)
 	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown())
 	if colour == "off" then setShown(slot.bar, false) end -- S3: no line while idle or closed
 	-- Skip in the card's top band (not secure: it may come and go in a fight)
-	setShown(v.skip, adv() and type(dr("SkipTarget")) == "table")
+	-- (2.7.0) "Gift ride" once the ride is under way (Build.lua D.PillKind)
+	setShown(v.skip, D.PillKind() ~= nil)
+	if v.skip:IsShown() then v.skip.label:SetText(D.PillWord()) end
 	-- a new click is due: one sweep of light
 	local due = plan.type ~= nil
 	if due and not hero.wasDue and hero:IsVisible() then sweep(hero) end
@@ -1242,7 +1245,7 @@ local function layChips(pool, parent, list, y, turn)
 		T.SetIcon(b.glyph, m.role == "lock" and "summon" or "ride")
 		local silent = m.silent == true
 		b.glyph:SetVertexColor(T.RGB(silent and "off" or (m.role == "lock" and "glow" or "gold")))
-		local nm = m.key == W.myKey and W.L["You"] or short(m.name)
+		local nm = m.key == W.myKey and W.L["You"] or StateMod.crewName(m.name)
 		b.name:SetText(nm)
 		b.name:SetTextColor(T.RGB(silent and "off" or "white"))
 		-- (round 9, S7) "You · 10 shards", never "You10"; "· no Wuber" (D.ChipCount)
@@ -1298,7 +1301,7 @@ local function drawNames(v, crew, y)
 		v.crewTurns = b
 	end
 	local names = {}
-	for _, m in ipairs(crew) do names[#names + 1] = m.key == W.myKey and W.L["You"] or short(m.name) end
+	for _, m in ipairs(crew) do names[#names + 1] = m.key == W.myKey and W.L["You"] or StateMod.crewName(m.name) end
 	local text = table.concat(names, " · ")
 	local fs, b = v.crewNames, v.crewTurns
 	local full = SLOT_W - 8

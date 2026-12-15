@@ -665,7 +665,10 @@ function Mod.sync()
 		local here = lower(W.CHANNEL)
 		-- (ChatGPT's review, item 7: only a name her own message came back on in the last CHK.ALIVE s; a rider's name,
 		-- which her drivers' voices chose, is no start)
-		if here and list[here] and Mod.isName(here) and usable(here, s) and Mod.indexOf(here) and Mod.aliveFor(here) then
+		-- (nor one her empty-name walk as a rider took her to, past names she set aside: Net.ChannelSlots.walkedTo)
+		local CS = slotsMod()
+		if here and list[here] and Mod.isName(here) and usable(here, s) and Mod.indexOf(here) and Mod.aliveFor(here)
+			and not (CS and CS.walkedTo and CS.walkedTo(here)) then
 			setLive(Mod.Name(Mod.indexOf(here)))
 		else
 			local first = lowest(s)

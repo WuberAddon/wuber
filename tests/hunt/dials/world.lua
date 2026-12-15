@@ -109,7 +109,7 @@ return function(Hunt)
 		for _, s in ipairs(pool) do
 			if s ~= here and NODE[s] then
 				n = n + 1
-				list[#list + 1] = { name = NODE[s], type = known and "REACHABLE" or "NONE", cost = known and (200 + 150 * n) or 0,
+				list[#list + 1] = { name = NODE[s], type = known and "REACHABLE" or "DISTANT", cost = known and (200 + 150 * n) or 0,
 					x = 0.2 + 0.1 * n, y = 0.4 + 0.05 * n }
 			end
 		end

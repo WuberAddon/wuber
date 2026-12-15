@@ -324,7 +324,7 @@ test("r5 ui: scenario 6: a summoner's card says 'Summon for Dru's raid?'", funct
 	w:advance(15)
 	b.W.UI.CrewOffer("Dru Lead", "raid")
 	w:advance(1)
-	ok(has(b, "Summon for Dru's raid?", true), texts(b))
+	ok(has(b, "Summon for Dru Lead's raid?", true), texts(b))
 	ok(has(b, "big button that summons the next raider", true), texts(b))
 	clean(w)
 end)

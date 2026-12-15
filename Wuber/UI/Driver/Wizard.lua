@@ -17,7 +17,7 @@ local ScreensMod = W.Mod("UI.Driver.Screens")
 local Char, INNER, PAD, Pool = ScreensMod.Char, ScreensMod.INNER, ScreensMod.PAD, ScreensMod.Pool
 local Screen, call, dr, nameOf = ScreensMod.Screen, ScreensMod.call, ScreensMod.dr, ScreensMod.nameOf
 local para, safeScript, setShown = ScreensMod.para, ScreensMod.safeScript, ScreensMod.setShown
-local short, st, toast = ScreensMod.short, ScreensMod.st, ScreensMod.toast
+local short, st, toast = ScreensMod.crewName, ScreensMod.st, ScreensMod.toast
 local T = W.Theme
 local A = T.Animate
 local Try = T.Try
@@ -250,6 +250,7 @@ local function offer(name)
 	local ok, why = dr("OfferCrew", name)
 	if ok then
 		toast(W.Lf("Crew offer sent to %s", short(name)), "info")
+	elseif why == "offline" then -- (Drive.Team says it in chat, one line for the whole click)
 	elseif why == "badname" then
 		toast(W.L["That isn't a player's name. Type the name as the game shows it (each part 2 to 12 letters), with -Realm for another realm."], "warn")
 	elseif why == "member" then

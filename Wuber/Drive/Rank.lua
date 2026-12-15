@@ -106,6 +106,7 @@ function Mod.heard(addr, name, key, fields)
 	if not c.wuberRide or c.wuberRide ~= id then return false end
 	if (num(c.tries) or 0) < 1 then return false end
 	if c.walked == true then return false end
+	if c.crewRide then return false end
 	if callDR("IsCrewKey", key) then return false end
 	if callDR("NeverRider", key) then return false end
 	local today = todayDay()

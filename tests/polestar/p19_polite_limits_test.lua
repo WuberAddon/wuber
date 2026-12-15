@@ -13,6 +13,7 @@ local function live(W, name)
 	if owner == "RK" then return W.Mod("Net.Raincheck").RK and W.Mod("Net.Raincheck").RK[key] end
 	if owner == "CL" then return W.Clickers and W.Clickers.LIMITS and W.Clickers.LIMITS[key] end
 	if owner == "W" then return W[key] end
+	if owner == "OFFERS" then return W.Drive.OFFERS[key] end
 	if owner == "EATS" then -- (Wuber Eats, 2.6.0) the EATS table of Wuber/Eats/Net.lua
 		local m = W.Mod("Eats.Net")
 		return type(m) == "table" and type(m.EATS) == "table" and m.EATS[key] or nil

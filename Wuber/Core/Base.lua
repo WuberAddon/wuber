@@ -232,6 +232,7 @@ function W.UnlockVig(code, t1, t2)
 end
 W.MIN_PRICE = 5000      -- 50s: the lowest fare on the network (drivers' time is worth it).
                         -- Riders never see a driver beaconing less; drivers can't set less.
+W.TIMEGOLD_ON = true     -- 2.7.0: "time is gold" (W.OwnWay): fly-or-summon from the flight paths this character has; false = the old lines
 W.SCROLL_HOP_ON = false -- 2.6.1: Scroll of Liminal Passage hop route switch (anti-abuse protection is on by default)
 W.RINGS_ON = true       -- 2.6.4: first-hand rings (Net.Rings and the Ring* files); a developer switch, no setting, no command, no saved value
 W.RINGS_LISTS_ON = true  -- 2.6.4: the list message M and the new Q fields (Net.RingList); needs W.RINGS_ON, same kind of switch
@@ -692,15 +693,20 @@ function W.Plain(v)
 	return v
 end
 
+-- W.Str / W.Num answer the same as "W.Plain first, then the type": a value of the wrong type is nil whether it is secret or
+-- not, so it is turned away at once (type() is allowed on a secret); only a string or a number is asked about secrecy,
+-- and only a plain one is compared. They are called thousands of times in one redraw, hence no call through W.Plain.
 function W.Str(v)
-	v = W.Plain(v)
-	if type(v) == "string" and v ~= "" then return v end
+	if type(v) ~= "string" then return nil end
+	if secret(v) then return nil end
+	if v ~= "" then return v end
 	return nil
 end
 
 function W.Num(v)
-	v = W.Plain(v)
-	if type(v) == "number" and v == v then return v end
+	if type(v) ~= "number" then return nil end
+	if secret(v) then return nil end
+	if v == v then return v end
 	return nil
 end
 

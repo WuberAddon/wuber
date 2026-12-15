@@ -451,6 +451,14 @@ return function(Hunt)
 		end,
 	}
 
+	-- (2.7.0 side rule) a town of this character's own side that no hunt driver serves and the hunt rider does not stand in (the
+	-- other faction's own town gives no bounty card, no Tell me and no usual place; where she stands gives no bounty card either)
+	local function ownTown(ctx)
+		local f = ctx and ctx.W and ctx.W.Faction and ctx.W.Faction()
+		if f == nil and ctx and ctx.me and ctx.me.player then f = (ctx.me.player.faction == "Alliance") and "A" or "H" end
+		return f == "A" and "Ironforge" or "Camp Mojache"
+	end
+
 	Hunt.promise{
 		id = "home.search_nobody_says_so",
 		area = "Home",
@@ -459,15 +467,16 @@ return function(Hunt)
 		kind = "scenario",
 		when = function(sit) return riderish(sit) and is(sit, "net", { none = true, one = true, many = true }) end,
 		check = function(ctx)
+			local town = ownTown(ctx)
 			openHome(ctx)
-			search(ctx, "Ironforge")
+			search(ctx, town)
 			local t = joined(ctx)
-			if not (t:find("Nobody summons to", 1, true) or t:find("No drivers to", 1, true) or t:find("Drivers to Ironforge", 1, true)) then
-				ctx:fail("You search for Ironforge, where no driver goes, and Home says nothing about it.", t)
+			if not (t:find("Nobody summons to", 1, true) or t:find("No drivers to", 1, true) or t:find("Drivers to " .. town, 1, true)) then
+				ctx:fail("You search for " .. town .. ", where no driver goes, and Home says nothing about it.", t)
 			end
 			for _, d in ipairs(ctx.facts.drivers or {}) do
 				if has(ctx, d.name) then
-					ctx:fail(("You search for Ironforge and %s, who goes to %s, is listed."):format(d.name, d.dest), t)
+					ctx:fail(("You search for " .. town .. " and %s, who goes to %s, is listed."):format(d.name, d.dest), t)
 				end
 			end
 		end,
@@ -525,7 +534,9 @@ return function(Hunt)
 		when = function(sit) return riderish(sit) and is(sit, "net", { none = true, one = true, many = true }) and is(sit, "role", "rider") end,
 		check = function(ctx)
 			local s = openHome(ctx)
-			search(ctx, "Ironforge")
+			-- (a town this character's side can use, and one tests/hunt/dials/net.lua puts no driver in)
+			local town = ctx.W.Faction() == "A" and "Ironforge" or "Orgrimmar"
+			search(ctx, town)
 			local btn = (s.bell and ctx:visible(s.bell)) and s.bell
 				or (s.empty and s.empty.watch and ctx:visible(s.empty.watch) and s.empty.watch) or nil
 			if not btn then ctx:fail("You search for a place nobody goes to and there is no Tell me button.", joined(ctx)) end
@@ -533,11 +544,11 @@ return function(Hunt)
 			ctx:advance(0.5)
 			ctx:note("tap Tell me")
 			if not has(ctx, "tell you when") then
-				ctx:fail("You tap Tell me for Ironforge and Wuber does not say it will tell you.", joined(ctx))
+				ctx:fail("You tap Tell me for " .. town .. " and Wuber does not say it will tell you.", joined(ctx))
 			end
-			local _, name = driverOpens(ctx, "Ironforge", 9000)
-			if not waitFor(ctx, "to Ironforge is online", 15) then
-				ctx:fail(("You watch Ironforge with Tell me, then %s opens there and fifteen seconds later you have not been told."):format(name), joined(ctx))
+			local _, name = driverOpens(ctx, town, 9000)
+			if not waitFor(ctx, "to " .. town .. " is online", 15) then
+				ctx:fail(("You watch " .. town .. " with Tell me, then %s opens there and fifteen seconds later you have not been told."):format(name), joined(ctx))
 			end
 		end,
 	}
@@ -550,8 +561,9 @@ return function(Hunt)
 		kind = "scenario",
 		when = function(sit) return riderish(sit) and is(sit, "net", { none = true, one = true, many = true }) and is(sit, "role", "rider") end,
 		check = function(ctx)
+			local town = ownTown(ctx)
 			local s = openHome(ctx)
-			search(ctx, "Ironforge")
+			search(ctx, town)
 			if s.bell and ctx:visible(s.bell) then
 				ctx.me:clickOn(s.bell)
 			else
@@ -564,24 +576,24 @@ return function(Hunt)
 					ctx:advance(0.5)
 					ctx:note("switch to Simple mode (/wuber advanced)")
 					search(ctx, "")
-					search(ctx, "Ironforge")
+					search(ctx, town)
 					tm = ctx.me:findText("^Tell me$", false, false)
 				end
-				if #tm == 0 then ctx:cannot("neither the bell nor Tell me is on screen for Ironforge") end
+				if #tm == 0 then ctx:cannot("neither the bell nor Tell me is on screen for " .. town) end
 				ctx.me:clickOn(tm[1])
 			end
 			ctx:advance(0.5)
-			ctx:note("watch Ironforge")
+			ctx:note("watch " .. town)
 			search(ctx, "")
 			ctx.w:enterCombat(ctx.me)
 			ctx:note("combat starts")
-			local _, name = driverOpens(ctx, "Ironforge", 9000)
-			if waitFor(ctx, "to Ironforge is online", 12) then
+			local _, name = driverOpens(ctx, town, 9000)
+			if waitFor(ctx, "to " .. town .. " is online", 12) then
 				ctx:fail("A driver to the place you watch opens while you are in combat and Wuber tells you in the middle of the fight.", joined(ctx))
 			end
 			ctx.w:leaveCombat(ctx.me)
 			ctx:note("combat ends")
-			if not waitFor(ctx, "to Ironforge is online", 12) then
+			if not waitFor(ctx, "to " .. town .. " is online", 12) then
 				ctx:fail(("%s opened at the place you watch while you were in combat and after the fight Wuber never told you."):format(name), joined(ctx))
 			end
 		end,
@@ -808,18 +820,19 @@ return function(Hunt)
 		kind = "scenario",
 		when = function(sit) return riderish(sit) and is(sit, "net", { none = true, one = true, many = true }) and is(sit, "role", "rider") end,
 		check = function(ctx)
+			local town = ownTown(ctx)
 			openHome(ctx)
 			ctx:advance(8)
-			search(ctx, "Ironforge")
+			search(ctx, town)
 			local pin = nil
 			for _, t in ipairs(ctx:texts()) do if t:match("^Pin %d") then pin = t end end
-			if not pin then ctx:fail("You search for Ironforge, where nobody goes, and Home offers no way to pin a bounty.", joined(ctx)) end
+			if not pin then ctx:fail("You search for " .. town .. ", where nobody goes, and Home offers no way to pin a bounty.", joined(ctx)) end
 			ctx.me:clickText(pin)
 			ctx:advance(1)
 			ctx:note("tap " .. pin)
 			search(ctx, "")
-			local t = hasPat(ctx, "^Your bounty: .- for Ironforge")
-			if not t then ctx:fail("You pin a bounty for Ironforge and Home shows no bounty chip.", joined(ctx)) end
+			local t = hasPat(ctx, "^Your bounty: .- for " .. town)
+			if not t then ctx:fail("You pin a bounty for " .. town .. " and Home shows no bounty chip.", joined(ctx)) end
 			-- 2.4: the title is "Your bounty: 50s for Ironforge"; the minutes are in the sub-line under it
 			local mins
 			do
@@ -837,8 +850,8 @@ return function(Hunt)
 			ctx:reload()
 			ctx:advance(4)
 			openHome(ctx)
-			if not hasPat(ctx, "^Your bounty: .- for Ironforge") then
-				ctx:fail("You pin a bounty for Ironforge, /reload, and the bounty chip is gone.", joined(ctx))
+			if not hasPat(ctx, "^Your bounty: .- for " .. town) then
+				ctx:fail("You pin a bounty for " .. town .. ", /reload, and the bounty chip is gone.", joined(ctx))
 			end
 			local s = homeScr(ctx)
 			local close = s.bountyChip and s.bountyChip.close
@@ -846,7 +859,7 @@ return function(Hunt)
 			ctx.me:clickOn(close)
 			ctx:advance(1)
 			ctx:note("take the bounty down")
-			if hasPat(ctx, "^Your bounty: .- for Ironforge") then ctx:fail("You take your bounty down and the chip is still there.", joined(ctx)) end
+			if hasPat(ctx, "^Your bounty: .- for " .. town) then ctx:fail("You take your bounty down and the chip is still there.", joined(ctx)) end
 		end,
 	}
 

@@ -31,13 +31,17 @@
 --
 -- World helpers (w = the World, c = a client):
 --   w:openTaxiMap(c, nodes, opts)   a flight master's map opens: nodes = { { name, type =
---       "CURRENT"|"REACHABLE"|"NONE", cost, x, y }, ... } (World:openTaxi's nodes plus map x, y), or
+--       "CURRENT"|"REACHABLE"|"DISTANT", cost, x, y }, ... } (World:openTaxi's nodes plus map x, y), or
 --       H.realTaxi(continent, town, { known = { towns } }): the real client's whole continent map.
 --       Makes the game's map frame the first time (opts.frame: "TaxiFrame" (default, 603 x 638 at
 --       TOPLEFT 16,-118 of UIParent as measured on the real client; opts.frameSize = "old": the former
 --       384 x 512 at 16,-116), "FlightMapFrame" (618 x 482, never seen on this client), or false for
 --       none), shows it, then TAXIMAP_OPENED. opts.takeoff = seconds from TakeTaxiNode to take-off.
 --   C_TaxiMap.GetAllTaxiNodes(uiMapID)  the open map's nodes with ids ({ nodeID, name, slotIndex })
+--   C_TaxiMap.GetTaxiNodesForMap(uiMapID)  the same continent's nodes in the client's MapTaxiNodeInfo shape,
+--       open map or not ({ nodeID, position, name, atlasName, faction, textureKit, isUndiscovered })
+--   GetTaxiMapID()                  the open map's mapID; nil with no map open or a list that carries none.
+--       w:openTaxiMap(c, nodes, { noMapID = true }): a client that does not name the open map
 --       (The real client always has its TaxiFrame, hidden; here it exists from the first open.)
 --   w:closeTaxiMap(c)               hides the map frame, TAXIMAP_CLOSED
 --   w:takeTaxi(c, slot)             the player clicks node `slot` (TakeTaxiNode through the client's
@@ -208,6 +212,17 @@ return function(H, World, Client)
 			return n.x or 0, n.y or 0
 		end
 		api.UnitOnTaxi = function(unit) local u = client:unit(unit) return u ~= nil and u.onTaxi == true end
+		-- The slot reads are game functions, there from login; with no map opened yet they have nothing to
+		-- name (the exact answers away from a flight master are not recorded: Lab "Flight map facts" asks).
+		-- World:openTaxi puts the open map's answers over them.
+		api.NumTaxiNodes = function() return 0 end
+		api.TaxiNodeName = function() return nil end
+		api.TaxiNodeGetType = function() return "NONE" end
+		api.TaxiNodeCost = function() return 0 end
+		-- a Vector2DMixin, as the position of a C_TaxiMap row
+		local function vec(x, y) return { x = x, y = y, GetXY = function() return x, y end } end
+		-- Enum.FlightPathState of a slot's type word (TaxiMapDocumentation.lua)
+		local STATE = { CURRENT = 0, REACHABLE = 1 }
 		-- C_TaxiMap (the real client has it: WuberDB.flightNodes.H holds 27 node ids read from it): the
 		-- open map's nodes when they carry ids (H.realTaxi's lists do) and uiMapID is their continent;
 		-- else an empty list. Hand-made node lists have no ids, so older tests see nothing new.
@@ -217,11 +232,34 @@ return function(H, World, Client)
 				local out = {}
 				if not (t and t.open and t.nodes and t.nodes.mapID and t.nodes.mapID == uiMapID) then return out end
 				for i, n in ipairs(t.nodes) do
-					if n.nodeID then out[#out + 1] = { nodeID = n.nodeID, name = n.name, slotIndex = i } end
+					-- (TaxiNodeInfo, TaxiMapDocumentation.lua: every field; specialIconCostString is nilable)
+					if n.nodeID then
+						out[#out + 1] = { nodeID = n.nodeID, name = n.name, slotIndex = i, position = vec(n.x or 0, n.y or 0),
+							state = STATE[n.type] or 2, textureKit = "", useSpecialIcon = false, isMapLayerTransition = false }
+					end
+				end
+				return out
+			end,
+			-- (Blizzard_APIDocumentationGenerated/TaxiMapDocumentation.lua: "without considering the current flight
+			-- master", so the last list this client was shown answers for its continent, open or not)
+			GetTaxiNodesForMap = function(uiMapID)
+				local t = client.taxi
+				local out = {}
+				if not (t and t.nodes and t.nodes.mapID and t.nodes.mapID == uiMapID) then return out end
+				for _, n in ipairs(t.nodes) do
+					if n.nodeID then
+						out[#out + 1] = { nodeID = n.nodeID, name = n.name, position = vec(n.x or 0, n.y or 0),
+							atlasName = "", faction = n.faction or 0, textureKit = "", isUndiscovered = n.type == "DISTANT" }
+					end
 				end
 				return out
 			end,
 		}
+		api.GetTaxiMapID = function()
+			local t = client.taxi
+			if not (t and t.open and t.nodes) or t.noMapID then return nil end
+			return t.nodes.mapID
+		end
 		api.CloseTaxiMap = function() w:closeTaxiMap(client) end
 		api.TakeTaxiNode = function(slot)
 			local t = client.taxi
@@ -257,6 +295,23 @@ return function(H, World, Client)
 	}
 	F.TAXI_FRAMES = FRAMES
 
+	-- TaxiFrame and its TaxiRouteMap are there from login, hidden (Blizzard_UIPanels_Game/*/TaxiFrame.xml), so an
+	-- addon can hook them before the first flight master; hiding TaxiFrame closes the flight map (its OnHide).
+	function F.frames(client)
+		local env, w = client.env, client.world
+		local g = FRAMES.TaxiFrame
+		local f = H.createFrame(client, "Frame", "TaxiFrame", env.UIParent)
+		f:SetSize(g.w, g.h)
+		f:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", g.x, g.y)
+		f:SetFrameStrata("HIGH")
+		S[f].gameFrame, S[f].atLogin, S[f].shown = true, true, false
+		f:SetScript("OnHide", function() w:closeTaxiMap(client) end)
+		local route = H.createFrame(client, "Frame", "TaxiRouteMap", f)
+		route:SetSize(580, 580)
+		route:SetPoint("TOPLEFT", f, "TOPLEFT", 11, -28)
+		S[route].atLogin = true
+	end
+
 	-- The real flight maps (tests/fixtures/rec/lab-taxi.lua), loaded on first use.
 	local here = (debug.getinfo(1, "S").source or ""):gsub("^@", ""):gsub("\\", "/")
 	local fixturesDir = (here:match("^(.*)/lib/[^/]*$") or "tests") .. "/fixtures/rec/"
@@ -270,8 +325,8 @@ return function(H, World, Client)
 	-- `here` (a town: "Thunder Bluff") sees on the real client, for w:openTaxiMap: EVERY node of the
 	-- continent ("Kalimdor": 22, "Eastern Kingdoms": 13 of the recorded 14), as the game spells it, in id
 	-- order (the real order is not recorded), with the recorded TaxiNodePosition (0, 0 when there is
-	-- none). `here` is CURRENT, the towns in opts.known REACHABLE, every other node "NONE" (the real word
-	-- for those is not recorded). A REACHABLE node costs the recorded TaxiNodeCost (some are 0), else
+	-- none). `here` is CURRENT, the towns in opts.known REACHABLE, every other node "DISTANT" (the real word,
+	-- Lab "Flight map facts", 9 Dec, build 71346). A REACHABLE node costs the recorded TaxiNodeCost (some are 0), else
 	-- opts.costs[town], else 0. The list carries mapID (the continent) and nodeID per node, so
 	-- C_TaxiMap.GetAllTaxiNodes answers for it.
 	function H.realTaxi(continent, hereTown, opts)
@@ -285,7 +340,7 @@ return function(H, World, Client)
 		local list, found = { mapID = cont.mapID, continent = continent }, false
 		for _, n in ipairs(cont.nodes) do
 			local town = n.name:match("^([^,]+)") or n.name
-			local node = { name = n.name, nodeID = n.id, x = n.x, y = n.y, type = "NONE" }
+			local node = { name = n.name, nodeID = n.id, x = n.x, y = n.y, type = "DISTANT" }
 			if town == hereTown then
 				node.type, node.cost, found = "CURRENT", 0, true
 			elseif known[town] then
@@ -302,11 +357,11 @@ return function(H, World, Client)
 		opts = opts or {}
 		local t = client.taxi or {}
 		client.taxi = t
-		t.nodes, t.open, t.takeoff = nodes, true, opts.takeoff
+		t.nodes, t.open, t.takeoff, t.noMapID = nodes, true, opts.takeoff, opts.noMapID
 		local fname = opts.frame
 		if fname == nil then fname = "TaxiFrame" end
 		if fname then
-			local f = rawget(client.env, fname)
+			local f = client.env[fname] -- (TaxiFrame is a game global: not found by rawget)
 			if not f then
 				local g = (fname == "TaxiFrame" and opts.frameSize == "old" and FRAMES.TaxiFrameOld) or FRAMES[fname] or FRAMES.TaxiFrame
 				f = H.createFrame(client, "Frame", fname, client.env.UIParent)
@@ -314,16 +369,20 @@ return function(H, World, Client)
 				f:SetPoint("TOPLEFT", client.env.UIParent, "TOPLEFT", g.x, g.y)
 				f:SetFrameStrata("HIGH")
 				S[f].gameFrame = true
+				S[f].shown = false
+			elseif fname == "TaxiFrame" and opts.frameSize == "old" then
+				f:SetSize(FRAMES.TaxiFrameOld.w, FRAMES.TaxiFrameOld.h)
+				f:ClearAllPoints()
+				f:SetPoint("TOPLEFT", client.env.UIParent, "TOPLEFT", FRAMES.TaxiFrameOld.x, FRAMES.TaxiFrameOld.y)
 			end
 			t.frame = f
-			S[f].shown = true
 		end
 		-- (PF-057, B16 on build 71037) a TaxiRouteMap of 580 x 580 inside TaxiFrame and one TaxiButton per node,
 		-- shown for CURRENT and REACHABLE nodes (the real read: 22 buttons, 2 shown, with one known node)
 		local tf = client.taxi.frame
 		if tf and fname == "TaxiFrame" then
 			local env = client.env
-			local route = rawget(env, "TaxiRouteMap")
+			local route = env.TaxiRouteMap
 			if not route then
 				route = H.createFrame(client, "Frame", "TaxiRouteMap", tf)
 				route:SetSize(580, 580)
@@ -343,10 +402,10 @@ return function(H, World, Client)
 				end
 				btn:ClearAllPoints()
 				btn:SetPoint("CENTER", route, "TOPLEFT", (n.x or 0.5) * 580, -(n.y or 0.5) * 580)
-				S[btn].shown = n.type ~= "NONE"
+				S[btn].shown = n.type ~= "DISTANT"
 			end
 		end
-		self:openTaxi(client, nodes)
+		self:openTaxi(client, nodes, fname and t.frame or nil)
 	end
 
 	function World:closeTaxiMap(client)
@@ -354,7 +413,7 @@ return function(H, World, Client)
 		if not (t and t.open) then return end
 		t.open = false
 		if t.frame then
-			S[t.frame].shown = false
+			t.frame:Hide()
 			-- the node buttons go with the map (they are shown per open, never left over from the last map)
 			for i = 1, #(t.nodes or {}) do
 				local btn = rawget(client.env, "TaxiButton" .. i)

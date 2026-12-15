@@ -120,6 +120,8 @@ test("bs2 item04: WuberInFlight is clear of DaylightUIFlightTimer bar", function
 	w:openTaxiMap(r, UC_TM)
 	w:fly(r, 2, 240, "Tarren Mill")
 	w:advance(3)
+	local flew, why = Daylight.flightStarted(r)
+	ok(flew, "the flight started (the map stayed open for TakeTaxiNode): " .. why)
 
 	local c = r.env.WuberInFlight
 	local ft = r.env.DaylightUIFlightTimer
@@ -148,6 +150,8 @@ test("bs2 item04: WuberInFlight is movable and saves dragged position", function
 	w:openTaxiMap(r, UC_TM)
 	w:fly(r, 2, 240, "Tarren Mill")
 	w:advance(3)
+	local flew, why = Daylight.flightStarted(r)
+	ok(flew, "the flight started (the map stayed open for TakeTaxiNode): " .. why)
 
 	local c = r.env.WuberInFlight
 	ok(c and H.visible(c), "WuberInFlight is visible")
@@ -172,6 +176,8 @@ test("bs2 item04: WuberInFlight is movable and saves dragged position", function
 	w:openTaxiMap(r, UC_TM)
 	w:fly(r, 2, 240, "Tarren Mill")
 	w:advance(3)
+	local flew, why = Daylight.flightStarted(r)
+	ok(flew, "the flight started (the map stayed open for TakeTaxiNode): " .. why)
 	ok(H.visible(c), "WuberInFlight visible on second flight: " .. tostring(r.W.Mod("UI.InFlight").Why()))
 	eq(math.floor(c:GetLeft() + 0.5), 120, "restored dragged x")
 	w:advance(245)

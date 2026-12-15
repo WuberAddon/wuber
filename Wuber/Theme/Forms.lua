@@ -368,28 +368,52 @@ function T.EdgeFade(view, opts)
 		if (tonumber(Try(holder, "GetFrameLevel")) or 0) ~= lvl + self.lift then Try(holder, "SetFrameLevel", lvl + self.lift) end
 		local above, below, h = amounts(self)
 		self.viewH = h
+		self._lastAbove, self._lastBelow, self._lastH = above, below, h
 		if self.source then self.fOff, self.fMax = above, above + below end
 		paintBar(self, above, below, h)
 		local size = math.max(4, math.min(self.size, math.floor(h / 4)))
-		self.top:SetHeight(size)
-		self.bottom:SetHeight(size)
-		self.top:SetShown(above > 1)
-		self.bottom:SetShown(below > 1)
+		-- written only when they change (only this function writes the two textures' height and shown state)
+		if self.fadeH ~= size then
+			self.fadeH = size
+			self.top:SetHeight(size)
+			self.bottom:SetHeight(size)
+		end
+		local topOn, botOn = above > 1, below > 1
+		if self.topOn ~= topOn then
+			self.topOn = topOn
+			self.top:SetShown(topOn)
+		end
+		if self.botOn ~= botOn then
+			self.botOn = botOn
+			self.bottom:SetShown(botOn)
+		end
 	end
 	fd:SetColour(fd.colour)
 	if type(T.OnTheme) == "function" then
 		T.OnTheme(fd, function(self) self:SetColour(self.colour) end)
 	end
-	holder:SetScript("OnUpdate", function(_, elapsed)
+	local function onEdgeUpdate(_, elapsed)
+		if fd.thumb then pcall(fd.Follow, fd) end
 		fd.wait = fd.wait - (tonumber(elapsed) or 0)
-		if fd.wait > 0 then
-			-- the bar follows the smooth scroll every frame (the fades 5 times a second)
-			if fd.thumb then pcall(fd.Follow, fd) end
-			return
+		if fd.wait <= 0 then
+			fd.wait = 0.2
+			local prevA, prevB, prevH = fd._lastAbove, fd._lastBelow, fd._lastH
+			pcall(fd.Update, fd)
+			if opts.managed and not fd.dragging and prevA == fd._lastAbove and prevB == fd._lastBelow and prevH == fd._lastH then
+				holder:SetScript("OnUpdate", nil)
+			end
 		end
-		fd.wait = 0.2
-		pcall(fd.Update, fd)
-	end)
+	end
+	function fd.Wake(self)
+		self.wait = 0
+		if not holder:GetScript("OnUpdate") then
+			holder:SetScript("OnUpdate", onEdgeUpdate)
+		end
+	end
+	Try(view, "HookScript", "OnMouseWheel", function() fd:Wake() end)
+	Try(view, "HookScript", "OnSizeChanged", function() fd:Wake() end)
+	Try(view, "HookScript", "OnShow", function() fd:Wake() end)
+	holder:SetScript("OnUpdate", onEdgeUpdate)
 	view.edgeFade = fd
 	return fd
 end
@@ -398,6 +422,9 @@ end
 -- { top, bottom } in content units from the content's top. A frame that holds rows of its own (T.RowGroup: snapRows) gives
 -- its shown rows instead of itself; a frame that spans two or more rows stacked inside it (the card behind a list's rows) is only
 -- their backdrop and gives nothing; rows that overlap are one (the words and the count on one line).
+local function packKids(fr) return { fr:GetChildren() } end
+local function packRegs(fr) return { fr:GetRegions() } end
+
 local function collectRows(c, view)
 	local ct = tonumber(Try(c, "GetTop"))
 	if not ct then return nil end
@@ -418,16 +445,20 @@ local function collectRows(c, view)
 	end
 	local function reach(fr, depth, t, b)
 		if depth < 5 then
-			local okK, kids = pcall(function() return { fr:GetChildren() } end)
-			for _, k in ipairs(okK and kids or {}) do
-				if Try(k, "IsShown") == true then t, b = reach(k, depth + 1, t, b) end
+			local okK, kids = pcall(packKids, fr)
+			if okK and kids then
+				for _, k in ipairs(kids) do
+					if Try(k, "IsShown") == true then t, b = reach(k, depth + 1, t, b) end
+				end
 			end
 		end
-		local okR, regs = pcall(function() return { fr:GetRegions() } end)
-		for _, r in ipairs(okR and regs or {}) do
-			if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then
-				local rt, rb = ink(r)
-				if rt then t, b = math.max(t, rt), math.min(b, rb) end
+		local okR, regs = pcall(packRegs, fr)
+		if okR and regs then
+			for _, r in ipairs(regs) do
+				if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then
+					local rt, rb = ink(r)
+					if rt then t, b = math.max(t, rt), math.min(b, rb) end
+				end
 			end
 		end
 		return t, b
@@ -435,12 +466,14 @@ local function collectRows(c, view)
 	local add
 	-- a card of two or more rows stacked in it (the riders who left, the ones who owe): its own rows are the rows
 	local function stacked(fr)
-		local okK, kids = pcall(function() return { fr:GetChildren() } end)
+		local okK, kids = pcall(packKids, fr)
 		local spans = {}
-		for _, k in ipairs(okK and kids or {}) do
-			if Try(k, "IsShown") == true then
-				local kt, kb = tonumber(Try(k, "GetTop")), tonumber(Try(k, "GetBottom"))
-				if kt and kb and kt - kb >= 20 then spans[#spans + 1] = { kt, kb } end
+		if okK and kids then
+			for _, k in ipairs(kids) do
+				if Try(k, "IsShown") == true then
+					local kt, kb = tonumber(Try(k, "GetTop")), tonumber(Try(k, "GetBottom"))
+					if kt and kb and kt - kb >= 20 then spans[#spans + 1] = { kt, kb } end
+				end
 			end
 		end
 		table.sort(spans, function(a, b) return a[1] > b[1] end)
@@ -454,13 +487,17 @@ local function collectRows(c, view)
 	-- are the rows then; so are a stacked card's when it is more than half the view (it would leave the view half empty
 	-- when it did not fit under what is above it)
 	local function addInside(fr, depth)
-		local okK, kids = pcall(function() return { fr:GetChildren() } end)
-		for _, k in ipairs(okK and kids or {}) do
-			if Try(k, "IsShown") == true then add(k, depth + 1) end
+		local okK, kids = pcall(packKids, fr)
+		if okK and kids then
+			for _, k in ipairs(kids) do
+				if Try(k, "IsShown") == true then add(k, depth + 1) end
+			end
 		end
-		local okR, regs = pcall(function() return { fr:GetRegions() } end)
-		for _, r in ipairs(okR and regs or {}) do
-			if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r, depth + 1) end
+		local okR, regs = pcall(packRegs, fr)
+		if okR and regs then
+			for _, r in ipairs(regs) do
+				if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r, depth + 1) end
+			end
 		end
 	end
 	function add(fr, depth)
@@ -481,21 +518,25 @@ local function collectRows(c, view)
 			bottom = math.floor((ct - b) * 100 + 0.5) / 100,
 		}
 	end
-	local okC, kids = pcall(function() return { c:GetChildren() } end)
-	for _, f in ipairs(okC and kids or {}) do
-		if Try(f, "IsShown") == true then
-			if f.snapRows and type(f.rows) == "table" then
-				for _, row in ipairs(f.rows) do
-					if Try(row, "IsShown") == true then add(row) end
+	local okC, kids = pcall(packKids, c)
+	if okC and kids then
+		for _, f in ipairs(kids) do
+			if Try(f, "IsShown") == true then
+				if f.snapRows and type(f.rows) == "table" then
+					for _, row in ipairs(f.rows) do
+						if Try(row, "IsShown") == true then add(row) end
+					end
+				else
+					add(f)
 				end
-			else
-				add(f)
 			end
 		end
 	end
-	local okR, regs = pcall(function() return { c:GetRegions() } end)
-	for _, r in ipairs(okR and regs or {}) do
-		if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r) end
+	local okR, regs = pcall(packRegs, c)
+	if okR and regs then
+		for _, r in ipairs(regs) do
+			if type(r.GetText) == "function" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r) end
+		end
 	end
 	local keep = {}
 	for i, a in ipairs(atoms) do
@@ -564,7 +605,7 @@ function T.Scroll(parent, opts)
 	s.content = c
 	s.offset, s.target, s.max = 0, 0, 0
 	local fd = T.EdgeFade(clip, { colour = opts and opts.colour, size = opts and opts.size, lift = opts and opts.lift, content = c,
-		source = snapOn and function() return s.offset, s.max end or nil })
+		managed = true, source = snapOn and function() return s.offset, s.max end or nil })
 	s.edgeFade = fd -- (a snap list: the fade is also on s.clip, the frame that clips)
 	local rows, stops, maxStop, spare
 	local function fullH() return tonumber(Try(s, "GetHeight")) or 0 end
@@ -577,12 +618,18 @@ function T.Scroll(parent, opts)
 		clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
 		clip:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, n)
 	end
-	local function place(y)
+	-- anchoredAt: the offset the content is anchored at (only place() moves it after this). quiet: the caller updates
+	-- the fades itself right after.
+	local anchoredAt = 0
+	local function place(y, quiet)
 		s.offset = y
-		c:ClearAllPoints()
-		c:SetPoint("TOPLEFT", s, "TOPLEFT", 0, y)
-		c:SetPoint("RIGHT", s, "RIGHT", 0, 0)
-		pcall(fd.Update, fd)
+		if anchoredAt ~= y then
+			c:ClearAllPoints()
+			c:SetPoint("TOPLEFT", s, "TOPLEFT", 0, y)
+			c:SetPoint("RIGHT", s, "RIGHT", 0, 0)
+			anchoredAt = y
+		end
+		if not quiet then pcall(fd.Update, fd) end
 	end
 	-- the stops: where the page may rest (the top of a row; 0 for the first), and the last one worth reaching (from there the
 	-- last row is whole)
@@ -629,7 +676,7 @@ function T.Scroll(parent, opts)
 		local old = self.target
 		local y = stops[stopIndex(old)]
 		self.target = y
-		if math.abs(self.offset - old) < 0.5 then place(y) end
+		if math.abs(self.offset - old) < 0.5 then place(y, true) end
 		fitView(y)
 		pcall(fd.Update, fd)
 	end
@@ -671,10 +718,7 @@ function T.Scroll(parent, opts)
 		c:SetHeight(h)
 		local view = fullH()
 		if view <= 0 then view = tonumber(Try(self, "GetHeight")) or h end
-		if rows then
-			self:Resnap()
-			return
-		end
+		if rows then self:Resnap() return end
 		self.max = math.max(0, h - view)
 		if self.target > self.max then self:ScrollTo(self.max, true) end
 		pcall(fd.Update, fd)
@@ -688,7 +732,7 @@ function T.Scroll(parent, opts)
 		if self.target > self.max then
 			self:ScrollTo(self.max, true)
 		elseif self.offset > self.max then
-			place(self.max)
+			place(self.max, true)
 		end
 		pcall(fd.Update, fd)
 	end
@@ -703,7 +747,11 @@ function T.Scroll(parent, opts)
 			fitView(y)
 		end
 		self.target = y
-		if instant then place(y) end
+		if instant then
+			place(y)
+		elseif self.offset ~= self.target then
+			fd:Wake()
+		end
 	end
 	s:SetScript("OnMouseWheel", function(self, delta)
 		local d = tonumber(delta) or 0
@@ -1724,7 +1772,8 @@ local function wholeOwner(fs, parent)
 		owner:SetAllPoints(fs)
 		Try(owner, "EnableMouse", true)
 		Try(owner, "SetMouseClickEnabled", false)
-		Try(owner, "SetPropagateMouseClicks", true)
+		-- restricted in a fight (1.60.1): clicks are already off above, so they pass through without it
+		if not W.InCombat() then Try(owner, "SetPropagateMouseClicks", true) end
 		owner.wuberWholeMouse = true
 		return owner
 	end

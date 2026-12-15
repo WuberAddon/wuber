@@ -378,7 +378,7 @@ test("lab gated: no flight map: the bird is left out and the log names both fram
 	c:slash("/lab tour bird")
 	w:advance(1)
 	local l = has(logSince(c, n0), "left out bird: the flight map isn't open")
-	ok(l and l:find("TaxiFrame not loaded, FlightMapFrame not loaded", 1, true), "frames named: " .. tostring(l))
+	ok(l and l:find("TaxiFrame hidden, FlightMapFrame not loaded", 1, true), "frames named (the real client has TaxiFrame from login, hidden; it has no FlightMapFrame): " .. tostring(l))
 	-- the map opened then closed
 	w:openTaxiMap(c, ORG, { frame = "FlightMapFrame" })
 	w:closeTaxiMap(c)

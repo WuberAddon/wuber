@@ -26,10 +26,11 @@ Foundation layer: addon constants, rulesets, module registry, event bus, place/f
 - `Wuber/Core/Runtime.lua` (`Core.Runtime`): logging (`W.Print`/`Error`/`Safe`/`Debug`), timers (`W.After`/`Every`), event bus (`W.On`/`Listen`/`Fire`/`OnLogin`), name/money/text helpers, sounds, combat/group checks, and blocked-action guard.
 - `Wuber/Core/Perf.lua` (`Core.Perf`): off-by-default handler-timing probe (`/wuber perf on|off|report`) using `debugprofilestop`, auto-off after 10 minutes.
 - `Wuber/Core/Words.lua` (`Core.Words`): editable blocked-word and place-nickname data (`W.Words`, `W.SPAM_WORDS`).
-- `Wuber/Core/Places.lua` (`Core.Places`): `W.PLACES` table, place search/matching, anti-spam checks (`W.SpamReason`, `W.SentenceSpam`), world positions, and travel time saved (`W.TravelSaved`).
+- `Wuber/Core/Places.lua` (`Core.Places`): `W.PLACES` table, place search/matching (2.7.0: every flight master's town, faction tags, `W.PlaceUsable`, the wire form `W.PlaceWire` for older copies), anti-spam checks (`W.SpamReason`, `W.SentenceSpam`), world positions, and travel time saved (`W.TravelSaved`).
 - `Wuber/Core/Flights.lua` (`Core.Flights`): flight cost and duration lookups (`W.FlightCost`, `W.FlightTime`, `W.TAXI`) and learned-price store.
 - `Wuber/Core/FlightPaths.lua` (`Core.FlightPaths`): generated flight route polylines (`W.TAXI_PATHS`) and continent bounds (`W.TAXI_BOUNDS`) for the world map.
 - `Wuber/Core/FlightTimes.lua` (`Core.FlightTimes`): records real flight times (`TakeTaxiNode`), calibrates spline estimates (`W.FlightRoute`, `W.OnTaxi`, `W.FlightLeft`), and fits flight-map coordinates.
+- `Wuber/Core/FlightKnown.lua` (`Core.FlightKnown`): which flight paths each character has, read from an open flight map and from landings (`W.FlightKnown.MapOpened`, `Landed`, `Is`, `Gaps`; `W.FLIGHTMAP_ON`). Reads only, nothing is sent.
 - `Wuber/Core/Wrapped.lua` (`Core.Wrapped`): pure monthly recap calculations for Azeroth Wrapped (`Core.Wrapped.Month`/`Range`/`MonthName`/`Key`).
 
 ## `Wuber/Net/`
@@ -46,7 +47,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/Transport.lua` (`Net.Transport`): single outgoing message queue with token bucket/priorities (`W.SendChannel`, `W.SendTo`, `W.FlushQueue`) and group/invite/summon actions.
 - `Wuber/Net/Beacons.lua` (`Net.Beacons`): driver beacons (`D`/`X`/`Q`) both ways: rider-side driver list (`W.DriversSorted`, `W.Ping`) and driver-side broadcasting (`W.SendBeacon`, `W.SetDriving`).
 - `Wuber/Net/DriverList.lua` (`Net.DriverList`): the data side of the rider's driver list: the driver's note (D field 23), the price and ready-now sorts, the free-only filter and the 48-hour per-place counts (`W.DriverList`).
-- `Wuber/Net/Requests.lua` (`Net.Requests`): driver-side ride protocol (`W.AcceptRequest`, `W.DeclineRequest`, `W.SendStage`, `W.SendQueue`) and `/reload` restoration.
+- `Wuber/Net/Requests.lua` (`Net.Requests`): driver-side ride protocol (`W.AcceptRequest`, `W.DeclineRequest`, `W.SendStage`, `W.SendGift`, `W.SendQueue`) and `/reload` restoration.
 - `Wuber/Net/Rides.lua` (`Net.Rides`): rider-side ride lifecycle (`W.RequestRide`, `W.CancelRide`, `W.EndRide`, `W.Rate`), auto-accept, arrival, and trade-window payment tracking (`W.PayFare`, `W.FareLeft`).
 - `Wuber/Net/Favourites.lua` (`Net.Favourites`): favourites, watched destinations, hidden drivers, "your usual" (`W.Usual`), and online/watch toasts.
 - `Wuber/Net/Discovery.lua` (`Net.Discovery`): whisper rounds, gossip mesh (`K`), known drivers, contacts, founders' directory, and driver announces (`W.WhisperRound`, `W.KnownDrivers`).
@@ -74,6 +75,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/ForYou.lua` (`Net.ForYou`): local-only "For you" ride suggestions (`W.ForYou`): Hearthstone cooldown bind city and quest counts per zone; never sends anything and never stores quest titles.
 - `Wuber/Net/Heading.lua` (`Net.Heading`): local-only "Next stop" heading layer (`W.Heading`): reader precedence, safety rules, short-hop filtering, and change throttling for destination readers; never sends or stores anything.
 - `Wuber/Net/Slots.lua` (`Net.Slots`): free chat channel slots (`W.FreeChannelSlots`) and the one-time chat tip when fewer than 3 are free; reads the game's channel list only.
+- `Wuber/Net/Explore.lua` (`Net.Explore`): which open drivers can take a rider to a flight master they don't have yet (reads only). Empty until the flight map page is built (2.7.0).
 
 ## `Wuber/Theme/`
 
@@ -124,7 +126,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 - `Wuber/Drive/Cut.lua` (`Drive.Cut`): clicker cut ledger (`DR.Cut`, `DR.CutSplit`, `DR.CutText`, `DR.CutLog`) for crew shift splits.
 - `Wuber/Drive/Raincheck.lua` (`Drive.Raincheck`): authoritative driver raincheck book (`DR.RaincheckEligible`, `DR.GiveRaincheck`, `DR.RaincheckRedeem`, `DR.Rainchecks`).
 - `Wuber/Drive/Rank.lua` (`Drive.Rank`): driver rank count from verified rider-reported summons (`DR.RankCount`, `DR.RankInfo`).
-- `Wuber/Drive/Book.lua` (`Drive.Book`): driver customer book (`DR.BookEntry`, `DR.SetNote`, `DR.SetGifted`, `DR.CustomerFacts`) with crew-window sync.
+- `Wuber/Drive/Book.lua` (`Drive.Book`): driver customer book (`DR.BookEntry`, `DR.SetNote`, `DR.SetGifted`, `DR.CanGift`, `DR.GiftRide`, `DR.CustomerFacts`) with crew-window sync.
 - `Wuber/Drive/Mail.lua` (`Drive.Mail`): after-the-ride mail instructions and inbox header scan (`DR.MailLine`, `DR.MailScan`, `DR.MailNote`).
 - `Wuber/Drive/Trust.lua` (`Drive.Trust`): the driver's joined view of the player's notes on a rider (empty module so far; a later step fills it).
 - `Wuber/Drive/ScrollHop.lua` (`Drive.ScrollHop`): Scroll of Liminal Passage (item 213548, spell 434752) anti-abuse protection for Warlock summon drivers, on by default (`DR.OnPartySpellcast`, `DR.OnArrivalWithoutSummon`, `DR.Unblock`, `DR.ScrollHopTick`).
@@ -195,6 +197,7 @@ Rider-facing screens: Home, Confirm/Booking, Ride progress, Payment/Tips, Done/S
 - `Wuber/UI/Rider/Cards.lua` (`UI.Rider.Cards`): driver row/card builder, avatar/badge, heart/favourite/hide menu, and search filtering.
 - `Wuber/UI/Rider/HeardRows.lua` (`UI.Rider.HeardRows`): the "Heard in chat" block on Home (`UI.HeardBlock`): rows for heard sellers with a Whisper button; never a driver card.
 - `Wuber/UI/Rider/ScrollHop.lua` (`UI.Rider.ScrollHop`): the Wuber-to-Wuber Scroll of Liminal Passage ("Scroll Hop") booking card on Home (`Mod.HomeSlot`); shown only behind `W.SCROLL_HOP_ON` for Mages.
+- `Wuber/UI/Rider/FlightMap.lua` (`UI.Rider.FlightMap`): the Ride page's flight map card and its page. Empty until built (2.7.0).
 - `Wuber/UI/Rider/Home.lua` (`UI.Rider.Home`): Home screen, driver list (`UI.LayoutCards`), "Your usual", raid card, empty state, and bounty pin controls.
 - `Wuber/UI/Rider/Booking.lua` (`UI.Rider.Booking`): shared booking widgets: Fly-vs-Summon dial (`Booking.Dial`, `Score`, `Verdict`) and route header (`Booking.RouteHeader`).
 - `Wuber/UI/Rider/Confirm.lua` (`UI.Rider.Confirm`): Confirm booking screen and Finding screen (`UI.TierChip`, `UI.RaincheckCover`).
@@ -230,6 +233,20 @@ Wuber Eats (2.6.0, Mages deliver conjured food and water): the fail-safe core, i
 - `Wuber/Eats/Track.lua` (`Eats.Track`): The Mage's position for the order's buyer: only after the accept, at most every 15 s, never saved. (empty module so far; a later step fills it).
 - `Wuber/Eats/Titles.lua` (`Eats.Titles`): The Mage's lowly delivery titles and their promotion toasts. (empty module so far; a later step fills it).
 - `Wuber/Eats/Advert.lua` (`Eats.Advert`): The Mage's chat advert: only on the Mage's own click on the secure advert overlay. (empty module so far; a later step fills it).
+
+## `Wuber/Stow/`
+
+Stowaways (2.7.0, creatures to pick up at places): the timetable, the being-there check, the Passenger list and the two games as pure logic; nothing is sent. Read `Wuber/Stow/Core.lua` and `Wuber/Stow/Data.lua` first. Covered by `tests/stow/`. Easy to get wrong: the pool and the generator are frozen (`tests/stow/timetable_test.lua` holds three days), so a change to them needs a pool version that starts on a later day.
+
+- `Wuber/Stow/Core.lua` (`Stow.Core`): Stowaways (2.7.0, little portal creatures to pick up at places around the world), the fail-safe core: the code switch (Stow.ENABLED, the first code line), the Stow table (published as W.Stow only when the switch is on), the error budget (Stow.Safe), the saved switches (WuberDB.stowOff, WuberDB.stowEasy), the server clock and the player's side. Nothing is ever sent: there is no net kind, no chat line and no message of any sort.
+- `Wuber/Stow/Data.lua` (`Stow.Data`): Stowaways' data: the eight creatures, the zone colour table, the frozen place pool (v1) with each place's side and the reason for it, and the numbers of the daily timetable.
+- `Wuber/Stow/Timetable.lua` (`Stow.Timetable`): the daily timetable, a pure function of the date and the side. Its own Park-Miller generator (never math.random, never the effects' one), so nothing else in Wuber or the game can move a spot.
+- `Wuber/Stow/Here.lua` (`Stow.Here`): "am I at this spot?", the signal bars on the way, and why it cannot tell. Reads the client only; sends nothing and keeps nothing running unless a screen is watching.
+- `Wuber/Stow/List.lua` (`Stow.List`): the Passenger list (account-wide) and the "picked up here today" marks (per character). Saved data only.
+- `Wuber/Stow/Games.lua` (`Stow.Games`): the two pickup games as pure state machines (no frames, no clock of their own): "lift" (Give it a lift) and "address" (Repeat the address). The screen draws what they say and feeds them the player's mouse.
+- `Wuber/UI/Stow/Card.lua` (`UI.Stow.Card`): Stowaways (2.7.0): the Stowaways shelf: today's spots, their signal bars and the open driver for each. (empty module so far; a later step fills it)
+- `Wuber/UI/Stow/Stage.lua` (`UI.Stow.Stage`): Stowaways (2.7.0): the game page: draws what Stow.Games says, the creature and its eyes, the payoff. (empty module so far; a later step fills it)
+- `Wuber/UI/Stow/List.lua` (`UI.Stow.List`): Stowaways (2.7.0): the Passenger list page. (empty module so far; a later step fills it)
 
 ## `Wuber/UI/Eats/`
 

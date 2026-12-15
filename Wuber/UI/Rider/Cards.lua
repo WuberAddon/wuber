@@ -697,6 +697,8 @@ local function matches(d, filter)
 			local same = call(W.SamePlace, d.dest, filter.place)
 			if same == true then return true end
 			if same == nil and d.dest:lower() == filter.place:lower() then return true end
+			-- a zone searched: the drivers to its towns and dungeons too
+			if call(W.InZone, d.dest, filter.place) == true then return true end
 		elseif d.dest:lower() == filter.place:lower() then
 			return true
 		end
@@ -709,13 +711,24 @@ local function matches(d, filter)
 		or d.name:lower():find(t, 1, true) ~= nil
 end
 
-local function applySearch(text, final)
+-- The place typed into the box, on this character's side: what W.PlaceFromWords makes of the whole text (a typo too),
+-- else the first of the places it could be.
+local function typedPlace(text)
+	if #text < 2 then return nil end
+	if type(W.PlaceFromWords) ~= "function" then return call(W.FindPlace, text) end
+	local place, choices = W.PlaceFromWords(text, true)
+	return place or choices[1]
+end
+
+-- plain: text "/wuber <words>" could not tell a place from, searched as written until the player changes it.
+local function applySearch(text, final, plain)
 	text = S(text)
 	if text then text = text:gsub("^%s+", ""):gsub("%s+$", "") end
+	if plain then ui.searchPlain = text elseif text ~= ui.searchPlain then ui.searchPlain = nil end
 	if not text or text == "" then
 		ui.filter = nil
 	else
-		local place = (#text >= 2) and call(W.FindPlace, text)
+		local place = ui.searchPlain == nil and typedPlace(text) or nil
 		local name = type(place) == "table" and S(place.name) or nil
 		ui.filter = name and { place = name, text = text } or { text = text }
 		if final and name and W.db then W.db.lastDest = name end
@@ -769,6 +782,7 @@ local function buildSearch(sheet)
 	end)
 	safeScript(e, "OnEnterPressed", function(self)
 		self:ClearFocus()
+		ui.searchPlain = nil -- the player's own Enter: read it as a place again
 		applySearch(self:GetText(), true)
 		local f = ui.filter
 		if f and f.place then

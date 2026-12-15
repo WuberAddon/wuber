@@ -236,6 +236,7 @@ test("05c home folded: belowGF + plain re-anchors e.title to -19 when preGfUnder
 	local w, r, s = setupFoldedHome({ usual = true, forYou = false })
 	local W, UI = r.W, r.W.UI
 	W.drivers = {}
+	W.db.stowOff = true -- nothing above the empty state in this case (with Stowaways on the Explore row stands there)
 	W.db.groupFinder = true
 	W.GroupFinder.Pending = function() return true end
 	W.GroupFinder.ExtraCount = function() return 999 end
@@ -269,6 +270,7 @@ test("05c home folded: belowGF + plain re-anchors e.title to -19 when preGfUnder
 	local w2, r2, s2 = setupFoldedHome({ usual = true, forYou = false })
 	local W2, UI2 = r2.W, r2.W.UI
 	W2.drivers = {}
+	W2.db.stowOff = true
 	W2.db.groupFinder = true
 	W2.Bounty.Mine = function() return { place = "Gadgetzan", copper = 5000, at = os.time() - 120, left = 1680 } end
 	UI2.RefreshNow()

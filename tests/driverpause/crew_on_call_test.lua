@@ -10,7 +10,7 @@ local ANA, BEA, CAL, DAN = "Ana Smith", "Bea Jones", "Cal Brown", "Dan Rider"
 local SPOT = "Undercity"
 local LABEL = "Open with my crew on call"
 local NEED_CREW_TIP = "Save two crew members in Crew first."
-local INVITE_LINE = "Crew on call: invite Bea, Cal when a rider is waiting."
+local INVITE_LINE = "Crew on call: invite Bea Jones, Cal Brown when a rider is waiting."
 local CHIP_TEXT = "Busy · crew on call: a short extra wait"
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
