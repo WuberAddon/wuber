@@ -54,6 +54,17 @@ function Lib.newWorld()
 			pcall(x.install, L, W)
 		end
 	end
+	-- (2.7.0) The walk's rider stands in a capital, and now a Stowaway of the real day is often right there, at the hour the
+	-- walk has reached: Home would show the row for it (its label, a "here" line, "Pick it up") in screens that are about
+	-- other things, and which controls a screen has would depend on the clock. Today's timetable is one spot in Feralas, a
+	-- zone the rider is not in; the screens of Stowaways' own controls are in tests/buttons/probes/stow.lua and the real
+	-- clicks of the row in tests/ui/rider/home_stow_row_test.lua.
+	if type(W.Stow) == "table" and type(W.Stow.Spots) == "function" then
+		W.Stow.Spots = function(day, side)
+			return { day = day, side = side, slots = { { id = "c1", creature = "s2", rarity = "common", place = "Feralas", kind = "zone",
+				from = day * 86400, to = (day + 1) * 86400 } } }
+		end
+	end
 	local ctx = { w = w, c = c, W = W, L = L, screenW = unitW, screenH = unitH, clicked = {} }
 	ctx.errors0 = #w.errors
 	return ctx

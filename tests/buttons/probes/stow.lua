@@ -22,6 +22,12 @@ return {
 		check = function(ctx) assert(screen(ctx) == "place" or screen(ctx) == "confirm", "not the place: " .. tostring(screen(ctx))) end,
 	},
 	{
+		id = "Passenger list <Button> @Card.lua",
+		on = "stow_shelf",
+		does = "Passenger list opens the list of every Stowaway picked up and the shadows still to find.",
+		check = function(ctx) assert(screen(ctx) == "stowList", "not the list: " .. tostring(screen(ctx))) end,
+	},
+	{
 		id = "[circle] <Button> @Card.lua",
 		on = "stow_stage_lift",
 		does = "The game page's back button leaves the (demo) game.",
