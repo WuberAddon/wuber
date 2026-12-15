@@ -4,7 +4,7 @@
 --   map. A lacked flight path in the same place or zone as one of today's spots says so. Reads only: nothing is sent,
 --   nothing is clicked for the player; a row opens the place page or the driver's page Wuber already has.
 -- API: W.UI.FlightMap, W.UI.FlightMap.State, W.UI.FlightMap.HomeSlot, W.UI.FlightMap.EmptySlot,
---   W.UI.FlightMap.Yield, W.UI.FlightMap.DropEmpty, W.UI.FlightMap.TailSlot, W.UI.FlightMap.WhereSlot, W.UI.FlightMap.Build,
+--   W.UI.FlightMap.Yield, W.UI.FlightMap.DropEmpty, W.UI.FlightMap.TailSlot, W.UI.FlightMap.Settle, W.UI.FlightMap.WhereSlot, W.UI.FlightMap.Build,
 --   W.UI.FlightMap.Card, W.UI.FlightMap.TryCard, W.UI.FlightMap.HideCard, W.UI.FlightMap.StandIn
 -- Internals: buildRow, paintRow, buildPage, updatePage, buildCard, continentName
 -- Uses: UI.Kit, Core.Places, Core.FlightKnown, Net.Explore
@@ -12,7 +12,7 @@
 --   while Stowaways is built: the shelf, the row's count and reason, today's spots)
 -- Events: listens Listen STOW, Listen SETTINGS, On TAXIMAP_CLOSED, On PLAYER_REGEN_DISABLED, OnLogin
 -- Standalone: no
--- Test: tests/ui/rider/flightmap_test.lua
+-- Test: tests/ui/rider/flightmap_test.lua, tests/ui/rider/home_stow_row_test.lua
 -- From: new in Wuber 2.7.0
 --
 -- Saved: W.db.flightMapCard (the Settings switch, default on); W.db.explore = { fresh, since, opened } for the
@@ -162,6 +162,7 @@ local function paintRow(r, s, compact)
 	local h = r.line:SetPara(rowLine(s))
 	r.line:ClearAllPoints()
 	r.line:SetPoint("TOPLEFT", r, "TOPLEFT", PAD, -top)
+	st.lineH = h
 	h = math.ceil(top + h + 6)
 	r:SetHeight(h)
 	if s.complete and s.flight and not s.reason then
@@ -198,10 +199,17 @@ local function rises(s) return s.reason ~= nil or (s.flight and isNew()) end
 -- row; never throws (0 on any error).
 function FM.HomeSlot(content, x, y, where, empty, tight)
 	local ok, h, row = pcall(function()
+		if where == "top" then st.live, st.topUsed = false, 0 end
 		local s = FM.State()
 		if not s then hideRow("list") return 0 end
 		if where == "top" then st.tight, st.tail = tight, nil end
 		local up = rises(s) and not st.tight
+		-- (2.7.0) something true right now (a Stowaway where you stand) lifts the row above the drivers only while that
+		-- leaves the page as it was: FM.Settle counts the room after the layout and says "compact" (one line) or "tail"
+		-- (the very end of the page, gone when it alone would start the scroll); the layout is run again once
+		st.live = s.reason ~= nil and up
+		local held = st.live and st.mode == "tail"
+		if held then up = false end
 		if where == "top" then
 			if empty or not up then hideRow("list") return 0 end
 		elseif where == "under" and (empty or up) then
@@ -209,16 +217,18 @@ function FM.HomeSlot(content, x, y, where, empty, tight)
 		end
 		-- (2.7.0) Stowaways alone with nothing live, drivers listed: not between the list and what is under it, but at the
 		-- very end of the page (FM.TailSlot)
-		if where == "under" and not s.flight and not s.reason then
+		if where == "under" and ((not s.flight and not s.reason) or held) then
 			st.tail, st.tailX = s, x
 			hideRow("list")
 			return 0
 		end
 		local r = rowFor("list", content)
-		local rh = paintRow(r, s)
+		local small = where == "top" and st.live and st.mode == "compact"
+		local rh = paintRow(r, s, small)
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
 		r:Show()
+		if where == "top" then st.topUsed = rh + 8 end
 		return rh + 8, r
 	end)
 	if not ok then W.Error("flight map", h) return 0 end
@@ -243,6 +253,30 @@ function FM.TailSlot(content, height, view)
 	end)
 	if not ok then W.Error("flight map", h) return 0 end
 	return h or 0
+end
+
+--- After a layout of a page with drivers (content tall, in a view that tall; before TailSlot): does the row that stands
+--- above the drivers for something live keep the page as it was? Whole (a label and a line) when the page still fits with
+--- it, or when the end of the page is out of sight by more than the row is tall (nothing the player sees is pushed away);
+--- one line when only that keeps a page that fits from scrolling; else held to the end of the page (where it is gone if
+--- it alone would start the scroll), so the controls under the drivers (Show, the Group Finder button) stay where they
+--- were. True when that changed, so Home lays the page out again once.
+function FM.Settle(height, view)
+	local ok, changed = pcall(function()
+		if not st.live or not st.lineH then st.mode = nil return false end
+		local base = height - (st.topUsed or 0)
+		local whole = math.ceil(8 + T.DrawnSize("caption") + 4 + st.lineH + 6) + 8
+		local one = math.ceil(6 + st.lineH + 6) + 8
+		local want
+		if base + whole <= view + 1 or base > view + 1 + whole then want = nil
+		elseif base + one <= view + 1 then want = "compact"
+		else want = "tail" end
+		if want == st.mode then return false end
+		st.mode = want
+		return true
+	end)
+	if not ok then W.Error("flight map", changed) return false end
+	return changed == true
 end
 
 --- The empty list's place for the row: the last card above the empty state.
