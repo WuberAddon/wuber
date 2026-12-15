@@ -172,3 +172,86 @@ test("crew ride: a helper who is not crew is still refused, and a plain rider pa
 	ok(DR.Due(c) > 0, "pays the fare")
 	T.clean(w)
 end)
+
+-- A rider app from before 2.7.0: it knows neither "crew" nor "gift" as a stage, so those messages are dropped. All it
+-- can understand is a fare of 0 in the driver's answer.
+-- 2.6.4 and older also read a fare of 0 as the lowest fare (clamps: the answer's 0 is rewritten so).
+local function olderRider(w, r, clamps)
+	r.W.VERSION = clamps and "2.6.4" or "2.6.5"
+	local send = w.sendAddon
+	w.sendAddon = function(world, client, prefix, text, chatType, target)
+		if prefix == "WUBER" and (text:match("^S~%d+~[^~]*~crew$") or text:match("^S~%d+~[^~]*~gift$")) then return 0 end
+		if clamps and prefix == "WUBER" then text = text:gsub("^(A~%d+~[^~]*~)0~", "%1" .. r.W.MIN_PRICE .. "~") end
+		return send(world, client, prefix, text, chatType, target)
+	end
+end
+
+test("crew ride: a rider app from before 2.7.0 is quoted no fare and the ride finishes", function()
+	local w, d, r, DR = setup()
+	olderRider(w, r)
+	ok(DR.AddPlainHelper(RIDER), "added to the crew")
+	book(w, d, r)
+	eq(r.W.ride.price, 0, "nothing to pay")
+	eq(r.W.ride.crewRide, nil, "the old app never heard of a crew ride")
+	summon(w, d, r)
+	eq(r.W.ride.state, "done", "finished without a trade")
+	eq(r.W.ride.price, 0, "still nothing to pay")
+	T.clean(w)
+end)
+
+test("crew ride: a 2.6.4 or older rider app cannot be quoted 0, but its ride still ends when they land", function()
+	local w, d, r, DR = setup()
+	olderRider(w, r, true)
+	r.W.db.autoLeave = false
+	ok(DR.AddPlainHelper(RIDER), "added to the crew")
+	book(w, d, r)
+	eq(r.W.ride.price, r.W.MIN_PRICE, "what that app makes of a free ride")
+	summon(w, d, r)
+	eq(r.W.ride.state, "done", "not left waiting to pay")
+	eq(DR.Due(DR.Find(RIDER)), 0, "the driver asks for nothing")
+	T.clean(w)
+end)
+
+-- the alert character need not be crew, so only the row's own mark says it stays in the group
+for _, who in ipairs({ "a crew member", "the alert character" }) do
+	test("crew ride: " .. who .. " is never removed from the group after landing", function()
+		local w, d, r, DR = setup()
+		if who == "a crew member" then
+			ok(DR.AddPlainHelper(RIDER), "added to the crew")
+		else
+			DR.db.bell.name = RIDER
+			ok(not DR.IsCrewKey(KEY), "not crew")
+		end
+		DR.opts().kickNow = true
+		book(w, d, r)
+		summon(w, d, r)
+		local c = DR.Find(RIDER)
+		eq(c and c.state, "arrived", "landed")
+		ok(DR.units[KEY] ~= nil and DR.IsLeader(), "in the driver's group, which the driver leads")
+		eq(#DR.FinishedInGroup(), 0, "not someone to remove for room")
+		eq(DR.LastRideOwed(), 0, "Last ride does not wait to remove them")
+		local seen = {}
+		local function uninvites(v)
+			if type(v) == "string" then return v:find("/uninvite", 1, true) ~= nil end
+			if type(v) ~= "table" or seen[v] then return false end
+			seen[v] = true
+			for _, x in pairs(v) do if uninvites(x) then return true end end
+			return false
+		end
+		eq(uninvites(DR.Plan()), false, "the big button does not remove them")
+		T.clean(w)
+	end)
+end
+
+test("crew ride: the Done screen offers no Leave group, also where Wuber may not leave by itself", function()
+	local w, d, r, DR = setup()
+	ok(DR.AddPlainHelper(RIDER), "added to the crew")
+	book(w, d, r)
+	summon(w, d, r)
+	eq(r.W.ride.state, "done")
+	r.W.db.blockedBuild = { [r.W.Build()] = { leave = true } }
+	r.W.UI.Show("done")
+	w:advance(1)
+	eq(#r:findText("Leave group"), 0, "crew stay in the group")
+	T.clean(w)
+end)

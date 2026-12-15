@@ -368,6 +368,8 @@ end
 local function sendStage(c, r)
 	local stage = STAGE[c.state]
 	if not stage then return end
+	-- (2.7.0) a landed crew ride is over: a rider app before 2.6.5 cannot read a fare of 0 and would sit at the pay step
+	if c.crewRide and stage == "arrived" then stage = "done" end
 	local rank = STAGE_RANK[stage]
 	if rank <= (r.stage or 0) then return end -- sent already (or a later one)
 	r.stage = rank
@@ -654,7 +656,7 @@ local function onRequest(ride)
 		call("SendState", c)
 	end
 	-- a fare the driver covers (a coupon) is quoted as 0; a raincheck named in the request keeps its quote
-	local free = covered and ride.voucher == nil
+	local free = c.crewRide or (covered and ride.voucher == nil) -- (2.7.0) a crew ride: 0 is what an older rider app reads as free
 	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, free and 0 or charged, taken or nil, free or nil)
 	if c.crewRide then
 		NET.rides[ckey].giftSent = c.state

@@ -475,7 +475,7 @@ function DR.LastRideOwed()
 	for key, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
 		local over = c.state == "done" or c.state == "paid" or (c.state == "arrived" and c.gifted and not c.walked)
 		if (c.state == "paid" and not c.thanked)
-			or (kick and over and DR.units[key] and not DR.IsCrewKey(key) and (c.kicks or 0) < 3) then
+			or (kick and over and DR.units[key] and not DR.IsCrewKey(key) and not c.crewRide and (c.kicks or 0) < 3) then
 			n = n + 1
 		end
 	end

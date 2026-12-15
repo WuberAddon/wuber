@@ -381,7 +381,7 @@ local function buildDone(body)
 		if not rv then return end
 		local r = rv.raw
 		local unpaid = r and r.unpaid
-		local showLeave = not unpaid and W.IsBlocked("leave") and (not W.db or W.db.autoLeave ~= false)
+		local showLeave = not unpaid and not (r and r.crewRide) and W.IsBlocked("leave") and (not W.db or W.db.autoLeave ~= false)
 			and inGroup() and not (r and r.wasGrouped) and inRideGroup(r) and not hasOrigGroupMember(r)
 		s.leaveShown = showLeave and true or false
 		setShown(s.leave, showLeave)
