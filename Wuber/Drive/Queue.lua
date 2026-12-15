@@ -1135,7 +1135,7 @@ function Mod.heard(_, _, key, fields)
 	return false
 end
 
--- (2.7.0) "No summon here" (kind U, 1 field: rideId) from the rider's own Wuber: the game never asked them. Not
+-- (2.7.0) "No summon here" (V nosummon, handed on by Net.Raincheck; 1 field: rideId) from the rider's own Wuber: the game never asked them. Not
 -- believed while the ritual for them is still running (their clickers may be slow), here or in a crew window.
 function Mod.unheard(_, _, key, fields)
 	key = W.Key(str(key))

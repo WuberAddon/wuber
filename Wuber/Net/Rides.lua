@@ -570,7 +570,8 @@ local function watchOffer(r, stage)
 	W.After(NETK.OFFER_WAIT, function()
 		if W.ride ~= r or r.offerWatch ~= watch or r.summonUp or r.summonAccepted or r.stage ~= stage or r.state ~= "summoning" then return end
 		r.toldNoSummon = stage
-		W.SendTo(r.addr, "U", r.id)
+		W.SendTo(r.addr, "V", "nosummon", r.id) -- (a V word, not a new kind: an older Wuber drops it)
+		fireRide(r)
 	end)
 end
 
@@ -587,6 +588,7 @@ local function heardStage(key, f)
 		r.stage, r.stageSeen = "invited", STAGE_ORDER.invited
 		r.finishing, r.toldNoSummon, r.offerWatch = nil, nil, (r.offerWatch or 0) + 1
 		r.summonFailed = true
+		if r.ritual and r.ritual.phase == "s" then r.ritual = nil end -- (no "summon sent" card for it any more)
 		if r.state == "summoning" or r.state == "portal" then
 			r.state, r.changed = (W.InGroup() and "ingroup" or "accepted"), now()
 		end

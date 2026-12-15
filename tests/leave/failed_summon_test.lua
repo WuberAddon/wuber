@@ -256,3 +256,21 @@ test("failed summon: an interrupted channel is no summon", function()
 	ok(c.summonFailed)
 	T.clean(w)
 end)
+
+test("failed summon: the tracker says accept it when the summon is sent, and stops once no offer came", function()
+	local w, d, r, DR = setup()
+	booked(w, d, r, DR)
+	r.W.db.advanced = true
+	d.W.Mod("Drive.Queue").unheard = function() return false end -- an older driver ignores "no summon here"
+	cast(w, d)
+	completeUnheard(w)
+	w:advance(5)
+	local function card()
+		says(r, FINISHING)
+		return r.W.UI.state.screens.found.kitchen.text.wuberText
+	end
+	eq(card(), "Summon sent - accept it!", "just sent" .. screen(r))
+	w:advance(30)
+	eq(card(), FINISHING, "no offer came" .. screen(r))
+	T.clean(w)
+end)

@@ -307,7 +307,8 @@ local function rideView()
 		dest = S(r.dest) or W.L["your destination"], price = N(r.price), state = S(r.state) or "requesting",
 		at = N(r.at), eta = N(r.eta), etaAt = N(r.etaAt), stage = S(r.stage), reason = S(r.reason),
 		service = S(r.service), summonUp = W.Plain(r.summonUp) == true,
-		finishing = W.Plain(r.finishing) == true, summonFailed = W.Plain(r.summonFailed) == true, grouped = W.Plain(r.grouped) == true,
+		finishing = W.Plain(r.finishing) == true,
+		unheard = r.toldNoSummon ~= nil and r.toldNoSummon == r.stage, summonFailed = W.Plain(r.summonFailed) == true, grouped = W.Plain(r.grouped) == true,
 		stars = N(r.stars), rated = W.Plain(r.rated) == true, raw = r,
 		position = N(r.position), saved = N(r.saved),
 		-- who to pay: the summoner who cast you; who casts, when not the driver

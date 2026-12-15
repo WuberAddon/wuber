@@ -211,8 +211,9 @@ function UI.RitualText(rv)
 	elseif phase == "h" then
 		return W.Lf("Opening rift... %s/%s clickers tapped", tapped, need), tapped, need
 	elseif phase == "s" then
-		-- (2.7.0) not "accept it" before the game has asked
-		return rv.portalUp and W.L["Summon sent - accept it!"] or W.L["The driver's summon is finishing..."], need, need
+		-- (2.7.0) no offer after the wait ("no summon here" went): stop saying "accept it"
+		if rv.unheard and not rv.portalUp then return W.L["The driver's summon is finishing..."], need, need end
+		return W.L["Summon sent - accept it!"], need, need
 	elseif phase == "f" then
 		return W.L["The rift closed - trying again"], 0, need
 	end

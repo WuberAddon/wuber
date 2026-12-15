@@ -160,7 +160,7 @@ test("r8 c: found - the live tracker per phase, pips by alpha only", function()
 	local phases = {
 		{ "c", 0, "Opening rift..." }, { "h", 1, "Opening rift... 1/2 clickers tapped" },
 		{ "h", 2, "Opening rift... 2/2 clickers tapped" }, { "f", 0, "The rift closed - trying again" },
-		{ "s", 2, "The driver's summon is finishing..." }, -- (2.7.0) the game has not asked yet
+		{ "s", 2, "Summon sent - accept it!" },
 	}
 	for _, p in ipairs(phases) do
 		r.W.ride.ritual = { phase = p[1], tapped = p[2], need = 2, caster = "Anita Lift" }
@@ -168,10 +168,6 @@ test("r8 c: found - the live tracker per phase, pips by alpha only", function()
 		w:advance(1)
 		eq(s.kitchen.text.wuberText, p[3], "phase " .. p[1])
 	end
-	r.W.ride.state, r.W.ride.summonUp = "portal", true -- the game's own box is up
-	r.W.UI.Refresh(true)
-	w:advance(1)
-	eq(s.kitchen.text.wuberText, "Summon sent - accept it!", "phase s with the box up")
 	ok(s.kitchen.pips[1]:GetAlpha() > 0.9 and s.kitchen.pips[2]:GetAlpha() > 0.9, "both pips lit")
 	for _, pip in ipairs(s.kitchen.pips) do
 		local sc = H.state[pip].scale
@@ -1211,7 +1207,7 @@ test("r8 c e2e: the live tracker on Found follows the driver's G messages, phase
 	local s = r.W.UI.state.screens.found
 	local want = {
 		{ "t", 0, "Anita is getting ready" }, { "c", 0, "Opening rift..." }, { "h", 1, "Opening rift... 1/2 clickers tapped" },
-		{ "h", 2, "Opening rift... 2/2 clickers tapped" }, { "s", 2, "The driver's summon is finishing..." }, -- (2.7.0) no box yet
+		{ "h", 2, "Opening rift... 2/2 clickers tapped" }, { "s", 2, "Summon sent - accept it!" },
 	}
 	for _, p in ipairs(want) do
 		d.W.SendRitual(ride.id, TESTCHAR, p[1], p[2], 2, ANITA, 0)
@@ -1219,9 +1215,6 @@ test("r8 c e2e: the live tracker on Found follows the driver's G messages, phase
 		ok(H.visible(s.kitchen), "the tracker shows (" .. p[1] .. ")")
 		eq(s.kitchen.text.wuberText, p[3], "phase " .. p[1] .. " " .. p[2])
 	end
-	r:fire("CONFIRM_SUMMON", 0, false)
-	w:advance(2)
-	eq(s.kitchen.text.wuberText, "Summon sent - accept it!", "the game has asked")
 	ok(s.kitchen.pips[1]:GetAlpha() > 0.9 and s.kitchen.pips[2]:GetAlpha() > 0.9, "both pips lit")
 	clean(w)
 end)

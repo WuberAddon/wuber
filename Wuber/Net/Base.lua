@@ -141,11 +141,10 @@ end
 
 -- the 2.3.0 kinds: the handler is the owning module's `heard` (it loads after Net.Inbox, so it
 -- is looked up when a message comes, never at load)
-local function lateHandler(module, name)
-	name = name or "heard"
+local function lateHandler(module)
 	return function(...)
 		local m = W.Mod(module)
-		if m and type(m[name]) == "function" then return m[name](...) end
+		if m and type(m.heard) == "function" then return m.heard(...) end
 	end
 end
 W.NetKind("G", {}, lateHandler("Net.Portal"))         -- portal tracker (driver -> rider)
@@ -153,7 +152,6 @@ W.NetKind("V", {}, lateHandler("Net.Raincheck"))      -- raincheck (both ways)
 W.NetKind("W", { channel = true, whisperToo = true }, lateHandler("Net.Bounty")) -- want-to-go bounty
 W.NetKind("L", {}, lateHandler("Drive.Rank"))         -- 2.4: landed, the rider's own arrival report (rider -> driver; an older Wuber drops it)
 W.NetKind("Y", {}, lateHandler("Drive.Queue"))        -- summon accepted report (rider -> driver; an older Wuber drops it)
-W.NetKind("U", {}, lateHandler("Drive.Queue", "unheard")) -- 2.7.0: "no summon here" (rider -> driver; an older Wuber drops it)
 W.NetKind("J", {}, lateHandler("Drive.ScrollHop"))    -- 2.6.1: Scroll of Liminal Passage hop ask/accept/decline (Wuber-to-Wuber only)
 -- S stages on the wire; "waiting" (an older word for portal) is sent as "portal"
 -- ("failed", 2.7.0, is no step of the ride: the summon did not go through; an older rider drops it)

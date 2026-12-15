@@ -631,8 +631,10 @@ local function onRequest(ride)
 		-- (2.7.0) asking again for the same place while their summon is being cast, or after one that brought them
 		-- nothing, is a resummon: the row stays and takes the new ride id
 		local was = NET.rides[key]
+		-- Only while no summon is truly under way for them: our own ritual on the row, or one of ours that is
+		-- no longer running. A summon that went out, or another window's, keeps the old answer (AUD-30).
 		if held and not cancelledAt and newVer and not old.voucher and not old.summonAccepted
-			and (old.state == "summoning" or old.state == "waiting")
+			and old.state == "summoning" and old.caster == W.myKey
 			and not (was and was.label and ride.label and was.label ~= ride.label) then
 			resummon(old, key, id, buyer, ride, was, kept)
 			return
