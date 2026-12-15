@@ -9188,3 +9188,7 @@
 0.053	zip smoke: no Wuber.toc at all fails with one problem
 0.106	zip smoke: the repository's own Wuber/ passes the file checks (what a built zip is made of)
 0.128	zip smoke live: the unpacked zip loads in the fake game, logs in, and says the release version
+150.000	channel floor 265: A1 v3, seeds 1 to 12: dead from the start within the no-channel spread, both ways
+150.000	channel floor 265: A1 v3, seeds 1 to 12: a live channel is never worse than no channel
+150.000	channel floor 265: A1 v3, seeds 1 to 12: live for 5 minutes, then dead is never worse than no channel
+150.000	channel floor 265: A1 v3, seeds 1 to 12: no channel made two ways, measured
