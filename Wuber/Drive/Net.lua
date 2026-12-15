@@ -377,6 +377,8 @@ local function sendStage(c, r)
 	if stage == "paid" or stage == "done" then r.over = true end
 end
 
+local resummon -- (defined with the requests)
+
 local function orderOf(c) return tonumber(c.order) or tonumber(c.at) or 0 end
 
 -- Riders in the queue ahead of this one.
@@ -435,6 +437,12 @@ local function stateChanged(c, was)
 		end
 		NET.rides[key] = nil
 		c.wuberRide, c.wuberBuyer, c.wuberPrice = nil, nil, nil
+		return
+	end
+	-- (2.7.0) the summon did not go through: the rider is told once, and the next summon's stages are sent again
+	if c.state == "joined" and c.summonFailed and (r.stage or 0) >= STAGE_RANK.summoning then
+		r.stage = STAGE_RANK.invited
+		W.SendStage(r.id, "failed", r.buyer)
 		return
 	end
 	if not STAGE[c.state] and c.state ~= "lead" then
@@ -533,6 +541,23 @@ local function isBlocked(key)
 	return type(d) == "table" and type(d.blocklist) == "table" and d.blocklist[key] ~= nil
 end
 
+-- (2.7.0) The row of a rider who asks again takes the new ride. With no ritual running for them and no summon box
+-- the game knows of, the last one brought nothing: ready to summon again (and they are told so).
+function resummon(c, key, id, buyer, ride, was, kept)
+	local live = (DR.cast and W.Key(DR.cast.name or "") == key) or call("SummonPending", c) == true
+	local free = c.coupon == "available" or c.coupon == "redeemed" or c.gifted
+	local price = tonumber(was and was.price) or tonumber(c.wuberPrice) or kept
+	local r = { id = id, buyer = buyer, stage = live and 0 or STAGE_RANK.summoning, price = price, at = now(), label = ride.label }
+	NET.rides[key] = r
+	c.wuberRide, c.wuberBuyer, c.wuberLabel = id, buyer, ride.label
+	local ver = str(ride.riderVer) or str(ride.version)
+	c.wuberVer = ver and W.Clean(ver, 12) or nil
+	W.AcceptRequest(id, 5, buyer, free and 0 or price, nil, free or nil)
+	if live then sendStage(c, r) else call("Do", "FAIL", c.name) end
+	if W.InGroup() then call("SendState", c) end
+	checkBeacon()
+end
+
 local function onRequest(ride)
 	if type(ride) ~= "table" then return end
 	local id, buyer = str(ride.id), str(ride.buyer)
@@ -605,6 +630,17 @@ local function onRequest(ride)
 	elseif oldRide and oldRide ~= id then
 		local rank = call("Rank", old.state) or 0
 		local held = old.voucher or (newVer and not finished and rank >= (call("Rank", "summoning") or 5) and rank <= (call("Rank", "arrived") or 7))
+		-- (2.7.0) asking again for the same place while their summon is being cast, or after one that brought them
+		-- nothing, is a resummon: the row stays and takes the new ride id
+		local was = NET.rides[key]
+		-- Only while no summon is truly under way for them: our own ritual on the row, or one of ours that is
+		-- no longer running. A summon that went out, or another window's, keeps the old answer (AUD-30).
+		if held and not cancelledAt and newVer and not old.voucher and not old.summonAccepted
+			and old.state == "summoning" and old.caster == W.myKey
+			and not (was and was.label and ride.label and was.label ~= ride.label) then
+			resummon(old, key, id, buyer, ride, was, kept)
+			return
+		end
 		if held and not cancelledAt then
 			W.DeclineRequest(id, "busy", buyer)
 			return

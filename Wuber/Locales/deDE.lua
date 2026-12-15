@@ -923,6 +923,8 @@ L["Accept the portal when it pops up."] = "Nimm das Portal an, wenn es erscheint
 L["Stay put"] = "Bleib, wo du bist"
 L["Your portal to %s is coming."] = "Dein Portal nach %s kommt gleich."
 L["Your summon is under way"] = "Deine Beschwörung läuft"
+L["Summon didn't go through, the driver is trying again"] = "Beschwörung hat nicht geklappt, der Fahrer versucht es noch mal"
+L["The driver's summon is finishing..."] = "Die Beschwörung des Fahrers wird gerade fertig …"
 L["Almost there"] = "Fast da"
 L["When the summon window shows, accept it."] = "Wenn das Beschwörungsfenster erscheint, nimm es an."
 L["Welcome to %s."] = "Willkommen in %s."
@@ -2085,6 +2087,7 @@ L["Click the summoning portal - %s is on the way!"] = "Klicke das Portal - %s is
 L["You left %s: you summon to %s now, where you stand."] = "Du hast %s verlassen: Du beschwörst jetzt nach %s, wo du stehst."
 L["Three invites in a row went unanswered. If those players never saw one, invite by hand (/invite Name): they still become riders."] = "Drei Einladungen in Folge blieben unbeantwortet. Falls diese Spieler nie eine gesehen haben, lade sie von Hand ein (/invite Name): Sie werden trotzdem Fahrgäste."
 L["Paused: %s waited 4 minutes for a summon. Resume when you're back."] = "Pausiert: %s hat 4 Minuten auf eine Beschwörung gewartet. Setze fort, wenn du zurück bist."
+L["Summon for %s didn't go through: summon again"] = "Beschwörung für %s hat nicht geklappt: noch mal beschwören"
 
 -- Drive/Queue.lua (not converted yet)
 L["caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "] = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "

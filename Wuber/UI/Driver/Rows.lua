@@ -94,6 +94,7 @@ local function describe(c, t)
 	elseif s == "invited" then
 		return W.L["invited"], secs(t - (N(c.invitedAt) or N(c.at) or t)), "muted"
 	elseif s == "joined" then
+		if c.summonFailed then return W.L["summon again"], "", "red" end
 		local what, right, colour = summonSays(c, t)
 		if what then return what, right, colour end
 		return (N(c.tries) or 0) > 0 and W.L["summon again"] or W.L["ready to summon"], "", "white"

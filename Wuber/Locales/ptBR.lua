@@ -926,6 +926,8 @@ L["Accept the portal when it pops up."] = "Aceite o portal quando ele aparecer."
 L["Stay put"] = "Fique parado"
 L["Your portal to %s is coming."] = "Seu portal para %s está chegando."
 L["Your summon is under way"] = "Evocação em andamento"
+L["Summon didn't go through, the driver is trying again"] = "A invocação não deu certo, o motorista está tentando de novo"
+L["The driver's summon is finishing..."] = "A invocação do motorista está terminando..."
 L["Almost there"] = "Quase lá"
 L["When the summon window shows, accept it."] = "Quando a janela de evocação aparecer, aceite."
 L["Welcome to %s."] = "Bem-vindo a %s."
@@ -2091,6 +2093,7 @@ L["Click the summoning portal - %s is on the way!"] = "Clique no portal de evoca
 L["You left %s: you summon to %s now, where you stand."] = "Você saiu de %s: agora você evoca para %s, de onde está."
 L["Three invites in a row went unanswered. If those players never saw one, invite by hand (/invite Name): they still become riders."] = "Três convites seguidos ficaram sem resposta. Se esses jogadores nunca viram um, convide à mão (/invite Nome): eles ainda se tornam passageiros."
 L["Paused: %s waited 4 minutes for a summon. Resume when you're back."] = "Em pausa: %s esperou 4 minutos por uma evocação. Retome quando voltar."
+L["Summon for %s didn't go through: summon again"] = "A invocação de %s não deu certo: invoque de novo"
 
 -- Drive/Queue.lua (not converted yet)
 L["caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "] = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
