@@ -1,6 +1,8 @@
 {
   "base_url": "https://wuber.io/",
   "curseforge": "https://www.curseforge.com/wow/addons/wuber",
+  "curseforge_title": "Wuber - Summoning Portals, Food & Water Delivery",
+  "potato_mode": "https://www.curseforge.com/wow/addons/potato-mode",
   "wago": "https://addons.wago.io/addons/wuber",
   "wowup": "https://wowup.io/addons/search?q=wuber",
   "github_releases": "https://github.com/WuberAddon/wuber/releases",

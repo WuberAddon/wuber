@@ -7,6 +7,7 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 ## Get it
 - Download (CurseForge): {{curseforge}}
 - Install guide: {{base}}download/
+- Press page (facts, pictures, links): {{base}}press/
 - Source code: {{github}}
 - Discord: {{discord}}
 - Live stream (YouTube): {{live}}
