@@ -196,6 +196,9 @@ G.rider3 = {
 	{ id = "Show me <Button> @FlightMap.lua", action = "click", on = "flightmap_card", expect = "changed" },
 	{ id = "[icons] <Button> @FlightMap.lua", action = "click", on = "flightmap_card", expect = "changed" },
 	{ id = "Dan is off the list <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	-- (2.7.1) Streaming: hide names: the Confirm page drawn with the setting on
+	{ id = "[circle] <Button> @Confirm.lua", action = "click", on = "hide_names_confirm", expect = "changed" },
+	{ id = "Driver went offline <Button> @Confirm.lua", action = "click", on = "hide_names_confirm", expect = "same", why = "when the driver is offline Confirm disables the button (SetActive(false)), so a click does nothing" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },

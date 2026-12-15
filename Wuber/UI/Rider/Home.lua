@@ -1944,7 +1944,7 @@ function Mod.WhyUsual()
 				break
 			end
 		end
-		local nm = S(d.who) or S(d.key)
+		local nm = S(d.who) or (S(d.name) and W.ShowName(S(d.name), "driver", "as")) or (S(d.key) and W.ShowName(S(d.key), "driver", "as"))
 		if d.state == "paused" and nm then return W.Lf("Your usual: %s is paused right now.", nm) end
 		if other and nm then return W.Lf("Your usual: %s is not open at %s right now.", nm, upl) end
 	elseif not d and key then

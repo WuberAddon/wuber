@@ -385,7 +385,7 @@ local function cardMarks(c, d)
 	end
 	setShown(av.disc, not has)
 	setShown(av.initial, not has and not crown and not vigCrown)
-	local initial = initialOf(d.who or d.service)
+	local initial = initialOf((S(d.name) and W.ShowName(S(d.name), "driver", "as")) or (S(d.service) and W.ShowService(S(d.service), S(d.name))) or d.who)
 	if av.initialShown ~= initial then
 		av.initialShown = initial
 		av.initial:SetText(initial)
