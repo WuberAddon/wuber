@@ -96,6 +96,7 @@ end
 -- The fare of a new ride for c: the deal heard just now (the first accepted price wins), else a deal kept on the
 -- record, else the driver's price.
 local function rideFare(c)
+	if c.crewRide then return 0 end
 	if dealNow and c and dealNow.key == c.key and not c.agreed then
 		c.agreed, c.agreedFor, c.agreedAt = dealNow.price, dealNow.place, GetTime()
 	end
@@ -277,8 +278,20 @@ end
 
 function DR.Due(c) if c and c.gifted then return 0 end return math.max(0, (c and c.price or 0) - (c and c.paid or 0)) end
 
+-- (2.7.0) My crew or my alert character, who may be summoned too: a "crew ride" (no fare, counts for nothing).
+function DR.CrewRideKey(k)
+	return k ~= nil and k ~= myKey() and not DR.helpers[k] and (DR.IsCrewKey(k) or DR.IsBellKey(k)) and true or false
+end
+
+-- Marks a row as a crew ride: no money changes hands (the same paths as a gifted ride).
+local function crewRide(c) c.crewRide, c.gifted, c.price = true, true, 0 end
+DR.MakeCrewRide = crewRide
+
 -- Never a rider: crew, the alert character, a group member marked "Not a rider".
+-- (2.7.0) While one of the crew has a crew ride on the list, they are its rider.
 function DR.NeverRider(k)
+	local c = k and DR.customers[k]
+	if c and c.crewRide and not DR.helpers[k] then return false end
 	return k == nil or k == myKey() or DR.IsCrewKey(k) or DR.IsBellKey(k) or DR.helpers[k] == true
 end
 
@@ -287,7 +300,7 @@ end
 function DR.WhyNot(k)
 	if not k then return nil end
 	if DR.helpers[k] then return "helper" end
-	if DR.IsCrewKey(k) or DR.IsBellKey(k) then return "crew" end
+	if DR.IsCrewKey(k) or DR.IsBellKey(k) then return (DR.ServeHold and DR.ServeHold(k)) and "hold" or "crew" end
 	if (DR.ServeHold and DR.ServeHold(k)) or leftEarly(k) then return "hold" end
 	return nil
 end
@@ -351,7 +364,7 @@ end
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
 	.. "busyTold farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
-	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
+	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
 	-- (accept lower price) a deal is for one ride: a finished ride, or one never taken up in time, takes no deal along
 	if c.agreed and (c.state == "paid" or c.state == "done" or GetTime() - (tonumber(c.agreedAt) or 0) > DR.DEAL_KEEP) then dropDeal(c) end
@@ -458,14 +471,18 @@ function DR.Request(name, source, msg)
 		if ok and refuse then return nil end
 	end
 	local k = W.Key(name)
-	if not k or DR.db.blocklist[k] or DR.NeverRider(k) then return nil end
-	DR.ignored[k] = nil
+	if not k or DR.db.blocklist[k] then return nil end
+	-- (2.7.0) crew and the alert character ask through Wuber (or a crew window), or are added by hand
+	local crew = DR.CrewRideKey(k)
+	if DR.NeverRider(k) and not (crew and (source == "wuber" or source == "manual" or source == "relay")) then return nil end
+	DR.ignored[k] = nil; if (source == "manual" or source == "wuber" or (source == "whisper" and DR.WuberLine(msg))) and DR.LiftOopsHold then DR.LiftOopsHold(name) end
 	local c = DR.customers[k]
+	if c and c.crewRide and c.state == "arrived" and not c.walked then DR.Remove(c, "rebook") c = nil end -- landed: over
 	if c then
 		if c.state ~= "lead" and c.state ~= "done" then return c end -- already being served
 	end
 	-- "Don't serve again until" (Drive.Book) or left early within 30m: listed as a lead so the driver decides by hand
-	if source ~= "manual" and ((DR.ServeHold and DR.ServeHold(k)) or leftEarly(k)) then
+	if source ~= "manual" and ((DR.ServeHold and DR.ServeHold(k)) or (not crew and leftEarly(k))) then
 		if c then
 			c.msg = msg or c.msg
 			resetRide(c)
@@ -503,6 +520,7 @@ function DR.Request(name, source, msg)
 	else
 		c = create(name, "queued", source)
 	end
+	if crew then crewRide(c) end
 	c.msg = msg or c.msg
 	DR.moved[k] = nil -- asked again: for the place we serve now
 	if not multi() and not named then c.askFor = place end
@@ -557,7 +575,7 @@ function DR.SetPriority(c)
 end
 
 function DR.MarkPaid(c)
-	if c then DR.Do("PAID", c.name, 0, "m") end
+	if c and not c.crewRide then DR.Do("PAID", c.name, 0, "m") end
 end
 
 -- "Not a rider": a helper in the group (the rider's friend who clicks).
@@ -705,10 +723,10 @@ local function publicLine(text, sender, inMarket)
 	if DR.HasGameLink and DR.HasGameLink(text) then return end -- (LRN-06) a linked item or spell is no request
 	local verdict, why, want = "ignore", nil, nil
 	if DR.Careful then verdict, why, want = DR.Careful(text, "public", sender) end
-	-- the demand log still hears a buyer for a place we don't serve (logged, never listed); a seller's
-	-- line or a bare place name ("Port Orgrimmar") is no demand
+	-- the demand log hears a buyer for a place we don't serve (never listed); a seller or bare place name is no demand
 	if want and DR.LogAsk and (verdict ~= "ignore" or why == "another place" or why == "no place named" or why == "unclear destination") then DR.LogAsk(want, sender, text, inMarket) end
 	local portalPlace = (opts.answerPortals ~= false and DR.PortalAsk) and DR.PortalAsk(text) or nil
+	verdict, why, portalPlace = DR.OopsPortal(text, sender, verdict, why, portalPlace) -- (#862)
 	if verdict == "ignore" and not portalPlace then return end
 	if DR.db.blocklist[key] then return end
 	if verdict == "lead" and DR.RecordUnsure then DR.RecordUnsure(text, why, sender) end
@@ -727,7 +745,7 @@ local function publicLine(text, sender, inMarket)
 			dealNow = { key = key, price = offered, place = (how == "match" and named) or portalPlace or nil }
 		end
 	end
-	if portalPlace and verdict ~= "invite" and W.Mod("Drive.AutoReply").NeedsMageSupplies(text) then if helper and DR.Forward then DR.Forward(sender, text, "lead", nil) end; local c = DR.customers[key]; if not c or c.state == "lead" then DR.Lead(sender, text, "public") end; return end
+	if portalPlace and verdict ~= "invite" and W.Mod("Drive.AutoReply").NeedsMageSupplies(text) then if helper and DR.Forward then DR.Forward(sender, text, "lead", nil) end; local c = DR.customers[key]; if not c or c.state == "lead" then c = DR.Lead(sender, text, "public"); if c then c.portalAsk = portalPlace end end; return end
 	if helper and DR.Forward then DR.Forward(sender, text, verdict, portalPlace) end
 	local c = DR.customers[key]
 	if c and c.state ~= "lead" and c.state ~= "done" then return end -- already a rider: a second price changes nothing
@@ -1434,6 +1452,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 	-- (H24-13) a rider who left the group a moment ago: the PAID still counts for them
 	local gone = key and DR.recentLeft[key]
 	if not c and gone and GetTime() - gone.at <= DR.LEFT_KEEP then c = gone.c end
+	if c and c.crewRide then return end -- (2.7.0) a crew ride is never paid: nothing to count
 	if not byHand then DR.session.copper = DR.session.copper + copper end
 	local before = c and (c.paid or 0) or 0
 	local price = c and (c.price or 0) or 0
@@ -1495,7 +1514,9 @@ end
 DR.AppDeal = crewDeal -- (offers in the app) an offer the driver's rules took: the same record a chat deal keeps
 
 local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride)
-	if mine or not key or not DR.units[key] or DR.NeverRider(key) then return end
+	-- (2.7.0) flag C: the sending window summons one of its crew
+	local crew = (f or ""):find("C", 1, true) ~= nil and key ~= myKey() and not DR.helpers[key or ""]
+	if mine or not key or not DR.units[key] or (DR.NeverRider(key) and not crew) then return end
 	-- 2.3.0: another ride id for a listed rider (they booked again): the old row's ride is over
 	if c and ride and ride:match("^%a%a%a%a%a%a$") and (c.wuberRide or c.rideId) and (c.wuberRide or c.rideId) ~= ride then
 		DR.Remove(c, "rebook")
@@ -1521,6 +1542,7 @@ local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride)
 	if flags:find("t", 1, true) then c.thanked = true end
 	if flags:find("r", 1, true) then c.reminded = true end
 	if flags:find("G", 1, true) then c.gifted = true end -- (#792) a crew window stamped this ride as a gift
+	if crew then crewRide(c) end
 	-- 2.3.0: flag n = a 2.3.0 app rider (the window that took the request knows from R field 6)
 	if flags:find("n", 1, true) and not c.wuberVer then c.wuberVer = "2.3.0" end
 	if flags:find("s", 1, true) then
@@ -1672,7 +1694,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 			if b == nil then station(DR.Find(a)) return end
 			-- the leader's list: queued (or invited) in this window too
 			local k = W.Key(a)
-			if not k or DR.NeverRider(k) or DR.db.blocklist[k] or DR.units[k] then return end
+			if not k or (DR.NeverRider(k) and not DR.CrewRideKey(k)) or DR.db.blocklist[k] or DR.units[k] then return end
 			local c = DR.customers[k]
 			if not c then
 				c = create(a, "queued", "relay")
@@ -1681,6 +1703,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				resetRide(c)
 				DR.SetState(c, "queued")
 			end
+			if DR.CrewRideKey(k) then crewRide(c) end
 			if b == "invited" and c.state == "queued" then
 				c.invitedAt = now
 				DR.SetState(c, "invited")

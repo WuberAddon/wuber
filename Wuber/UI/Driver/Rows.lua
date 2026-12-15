@@ -79,7 +79,7 @@ local function summonSays(c, t, right)
 end
 
 -- What a row says about its rider, the right-hand text and its colour (RR's describe()).
-function D.Describe(c, t)
+local function describe(c, t)
 	t = t or now()
 	local s = c.state
 	if S(c.helperOf) then return W.Lf("came with %s?", short(c.helperOf)), "", "muted" end
@@ -120,6 +120,17 @@ function D.Describe(c, t)
 	return W.L["done"], (N(c.paid) or 0) > 0 and money(c.paid) or "", "muted"
 end
 
+-- (2.7.0) a crew ride says so in place of the waiting words (queued, ready to summon, landed); a row with news of
+-- the summon itself keeps its words, and the tooltip says "Crew ride" at every step
+function D.Describe(c, t)
+	local what, right, colour = describe(c, t)
+	if c.crewRide and (c.state == "queued" or (c.state == "joined" and what == W.L["ready to summon"])
+		or (c.state == "arrived" and not c.walked)) then
+		what = W.L["Crew ride"]
+	end
+	return what, right, colour
+end
+
 local SOURCE_TEXT = W.LWords(function() return { whisper = W.L["whisper"], public = W.L["in chat"], manual = W.L["added by you"], group = W.L["in your group"] } end)
 
 -- (2.3) The two words an app rider sees on their Found screen ("Violet Otter"), from
@@ -154,6 +165,7 @@ function D.RowTip(c)
 	local replyTip = dr("ReplyTip", c)
 	if S(replyTip) then lines[#lines + 1] = replyTip end
 	if c.source == "wuber" then lines[#lines + 1] = W.L["Booked through the Wuber app."] end
+	if c.crewRide then lines[#lines + 1] = W.L["Crew ride"] end
 	local pass = D.Passphrase(c)
 	if pass then lines[#lines + 1] = W.Lf("Passphrase: %s (the rider sees the same words).", pass) end
 	if D.CustomerTip then D.CustomerTip(c, lines) end -- round 9: the note and the Gifted stamp
@@ -174,7 +186,7 @@ function D.RowTip(c)
 	else
 		lines[#lines + 1] = W.L["Click: options."]
 	end
-	lines[#lines + 1] = W.L["Ctrl-click: mark as paid."]
+	if not c.crewRide then lines[#lines + 1] = W.L["Ctrl-click: mark as paid."] end
 	lines[#lines + 1] = W.L["Shift-click: copy the name."] -- RowTip
 	lines[#lines + 1] = W.L["Right-click: take off the list."]
 	lines[#lines + 1] = W.L["Shift-right-click: block (never serve again)."]

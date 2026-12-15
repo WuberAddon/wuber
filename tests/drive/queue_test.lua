@@ -944,7 +944,7 @@ test("#794 raid join plays invite sound per new member with cooldown and respect
 	local function countInvite()
 		local n = 0
 		for _, id in ipairs(played) do
-			if id == 881 or id == "invite" then n = n + 1 end
+			if id == a.env.SOUNDKIT.IG_PLAYER_INVITE or id == "invite" then n = n + 1 end
 		end
 		return n
 	end
@@ -957,11 +957,11 @@ test("#794 raid join plays invite sound per new member with cooldown and respect
 	DR.SyncRoster()
 	eq(countInvite(), 0, "repeated sync with same members plays no sound")
 
-	-- New member joins -> plays sound 881 once
+	-- New member joins -> plays the invite sound once
 	roster[#roster + 1] = { key = "carol three", name = "Carol Three", unit = "raid3" }
 	size = 4
 	DR.SyncRoster()
-	eq(countInvite(), 1, "first new raid member plays invite sound (881)")
+	eq(countInvite(), 1, "first new raid member plays invite sound")
 
 	-- Two more join within cooldown (< 1.5s) -> cooldown prevents spam
 	w:advance(0.5)

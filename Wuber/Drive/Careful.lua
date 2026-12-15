@@ -1,6 +1,6 @@
 -- Module: Drive.Careful
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
--- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure,
+-- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsPortal, DR.OopsForget, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure,
 --   DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 -- Internals: IsWhisperIf
 -- Uses: Drive.Places
@@ -369,6 +369,8 @@ local function oopsReason(text, sender)
 	local o = oopsDB(false)
 	if not o then return nil end
 	local key = type(sender) == "string" and sender ~= "" and W.Key(sender) or nil
+	-- a hold that has run out takes the player's mark with it (Drive.Book's ServeHold tidies both)
+	if key and DR.ServeHold then DR.ServeHold(sender) end
 	if key and type(o.players) == "table" and o.players[key] then
 		return "you marked this player's invite as wrong"
 	end
@@ -377,6 +379,20 @@ local function oopsReason(text, sender)
 		return "you marked these words as a wrong invite"
 	end
 	return nil
+end
+
+-- The player's hold has ended (lifted or run out, Drive.Book): the player is no longer marked. The words stay.
+function DR.OopsForget(key)
+	local o = oopsDB(false)
+	if o and type(o.players) == "table" and key then o.players[key] = nil end
+end
+
+-- A portal line (Drive.AutoReply's DR.PortalAsk) skips DR.Careful's verdict, so the driver's Oops is asked here:
+-- marked wrong (the player or the words), it is a lead and no portal request.
+function DR.OopsPortal(text, sender, verdict, why, portalPlace)
+	local marked = portalPlace and oopsReason(text, sender)
+	if marked then return "lead", marked, nil end
+	return verdict, why, portalPlace
 end
 
 function DR.CanOops(c)
@@ -392,6 +408,9 @@ end
 function DR.Oops(c)
 	if not DR.CanOops(c) then return false end
 	local key = c.key or (type(c.name) == "string" and W.Key(c.name)) or nil
+	-- (#862) and no more by itself: held like "don't serve again until" (Drive.Book) until the driver invites them.
+	-- Before the mark below: tidying an old, run-out hold forgets the player
+	if type(DR.OopsHold) == "function" then DR.OopsHold(c.name or key) end
 	local o = oopsDB(true)
 	if o then
 		local at = oopsStamp()

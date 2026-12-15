@@ -137,6 +137,25 @@ function X.install(L, W)
 			run = function(w) return showSummonNote(w, v[3]) end,
 		})
 	end
+	-- (2.7.0) a crew ride: the ride card and the end screen say "Crew ride" instead of a fare and a rating
+	local function showCrew(w, state, screen)
+		shotStub(w, "Booking", { ON = false })
+		shotStub(w, "ride", {
+			id = "shot-crew-" .. state, driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
+			dest = "Booty Bay", price = 0, state = state, crewRide = true, at = 1,
+		})
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show(screen) end
+		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens[screen]
+		if not (s and s.frame and s.frame:IsShown()) then return screen .. " screen not shown" end
+		return true
+	end
+	for _, v in ipairs({ { "crew_ride", "ingroup", "found" }, { "crew_ride_done", "done", "done" } }) do
+		addScreen({ id = v[1], side = "rider", title = "Crew ride: the " .. v[3] .. " screen says so (2.7.0)",
+			run = function(w) return showCrew(w, v[2], v[3]) end })
+	end
 
 	return added
 end

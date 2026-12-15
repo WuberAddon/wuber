@@ -13,4 +13,8 @@ return {
 		known = "zhCN, zhTW: the flight price runs out of its pin on home in a tour started at home (--screen home); the full pass has it on other shots (tests/locale/fit_known.lua)" },
 	{ locale = "ruRU", kind = "clipped", screen = "^console_left_early/folded", what = "^Draw%.lua:%d+%(Tokens%.lua%) label ", detail = "^cut by its view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom",
 		reason = "ruRU folded: the Drive console's page scrolls; with the Left before the summon card (two riders, tests/layout/left_early_screens.lua) above the empty card the view's bottom edge crosses the second row's Block and Dismiss pills; whole once scrolled" },
+	-- (2.7.0, job 5357) Earnings names the days beside each per-hour figure and adds the week's best hour: a few words over
+	{ locale = "ruRU,frFR,esES,esMX,ptBR", kind = "words", screen = "^earnings_thanks/folded", reason = "Earnings' best-hour line and the span words (the maintainer's ask of 14 Dec): 71 to 73 words against 70; waits for the Earnings rewrite (the word rule, plan 3)" },
+	{ locale = "ptBR", kind = "words", screen = "^earnings_tips/unfolded", reason = "the same new lines: 123 words against 120; waits for the Earnings rewrite (the word rule, plan 3)" },
+	{ locale = "koKR", kind = "clipped", screen = "^earnings[%a_]*/unfolded", what = "^Earnings%.lua:%d+%(Tokens%.lua%) ", detail = "%(bottom", reason = "koKR unfolded: the right pane scrolls; the box now shows the best square's two lines before a tap, so Tonight's goal under the grid crosses the view's bottom edge; whole once scrolled" },
 }
