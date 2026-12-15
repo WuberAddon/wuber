@@ -4315,4 +4315,5 @@ return {
 	{ id = "Drive <Button> @Window.lua", screen = "stow_list" },
 	{ id = "2 <Button> @Minimap.lua", screen = "stow_list" },
 	{ id = "Clickers <Button> @Window.lua", screen = "stow_list" },
+	{ id = "Open now <Button> @ListBar.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
