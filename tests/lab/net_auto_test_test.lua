@@ -1,5 +1,6 @@
 -- Wuber Lab Bar, "Auto test" (lab/WuberLabBar/NetFull.lua): two clients press it once each and the whole run goes
--- through by itself, with the rider's two reloads pressed when the button shows. Every check passes on this build.
+-- through by itself, with the rider's two reloads done when the run says TYPE /reload NOW (there is no button to press).
+-- Every check passes on this build.
 local T = ...
 local H, test, ok, eq = T.H, T.test, T.ok, T.eq
 
@@ -25,13 +26,6 @@ local function stubLab(c)
 	end
 	-- the fake game takes 10 channels, not 20, and says nothing about it: the game's own line is said here
 	c:fire("CHAT_MSG_SYSTEM", "You can only be in 10 channels at a time.")
-end
--- one real click on a reload button, with whatever is on top of it taking the mouse: true when its /reload macro ran
-local function clickReload(w, c, button)
-	local before = #w.macros
-	c:clickOn(button)
-	local m = w.macros[#w.macros]
-	return #w.macros == before + 1 and m.by == c.player.name and m.text == "/reload"
 end
 local function press(c)
 	for _, ch in ipairs({ c.env.WuberLabBarFrame:GetChildren() }) do
@@ -59,11 +53,12 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	stubLab(b)
 	b.env.WuberDB.favs = b.env.WuberDB.favs or {}
 	b.env.WuberDB.favs["old friend"] = true
-	local nudges = {}
+	local nudges, asked = {}, {}
 	local function listen(c, who)
 		local print0 = c.env.print
 		c.env.print = function(msg, ...)
 			if tostring(msg):find("tap a key on this window now", 1, true) then nudges[who] = (nudges[who] or 0) + 1 end
+			if tostring(msg):find("TYPE /reload NOW: ", 1, true) then asked[who] = (asked[who] or 0) + 1 end
 			return print0(msg, ...)
 		end
 	end
@@ -76,10 +71,9 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	for _ = 1, 4000 do
 		w:advance(1)
 		local button = b.env.WuberLabAutoReload
-		local s = b.env.WuberLabBarDB.auto
-		if button and button:IsShown() and not s.done then
-			reloads = reloads + 1
-			ok(clickReload(w, b, button), "one click on the big button runs /reload (reload " .. reloads .. ")")
+		ok(not (button and button:IsShown()), "no big reload button shows")
+		if asked.B and not b.env.WuberLabBarDB.auto.done then
+			reloads, asked.B = reloads + 1, nil
 			b = w:reload(b)
 			b.testBuild = a.testBuild
 			stubLab(b)
@@ -92,7 +86,10 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	ok((nudges.A or 0) >= 1, "A is nudged to tap a key")
 	ok((nudges.B or 0) >= 1, "B is nudged to tap a key")
 	local seen = (nudges.A or 0) + (nudges.B or 0)
+	local askA, askB = asked.A or 0, asked.B or 0
+	ok(askA >= 1 and askB >= 1, "both are told to type /reload at the end")
 	w:advance(1000)
+	ok(asked.A > askA and asked.B > askB, "they are told again until they reload")
 	eq((nudges.A or 0) + (nudges.B or 0), seen, "no nudge after the test ends")
 	eq(a.env.WuberLabBarDB.auto.checks[1].afk, false, "AFK is logged with each check")
 	eq(reloads, 2, "the rider is asked to reload twice")
@@ -120,17 +117,8 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	ok(passes >= 30, "checks passed: " .. passes)
 	ok(b.env.WuberDB.favs["old friend"], "what the rider had saved comes back")
 	local save = b.env.WuberLabAutoReload
-	ok(save:IsShown(), "the save button shows at the end")
-	ok(save:IsProtected(), "it is a secure button")
-	eq(save:GetAttribute("type"), "macro", "a macro button")
-	eq(save:GetAttribute("macrotext"), "/reload", "its macro reloads")
-	eq(save:GetAttribute("useOnKeyDown"), false, "it acts on the mouse coming up")
-	ok(save:IsMouseEnabled(), "it takes the mouse")
-	eq(save:GetFrameStrata(), "TOOLTIP", "above Wuber's window")
+	ok(not (save and save:IsShown()), "no save button at the end")
 	eq(b.env.WuberLabBarReload:GetAttribute("useOnKeyDown"), false, "More > Reload acts on the mouse coming up too")
-	b.env.Wuber.UI.Show()
-	w:advance(2)
-	ok(clickReload(w, b, save), "one click runs /reload with Wuber's window open")
 	eq(a.env.WuberLabNetLog.auto[1].done, true, "A's log is marked finished")
 	eq(#(a.errors or {}), 0, "no errors on A: " .. tostring((a.errors or {})[1]))
 	eq(#(b.errors or {}), 0, "no errors on B: " .. tostring((b.errors or {})[1]))

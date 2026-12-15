@@ -191,7 +191,7 @@ test("dec c: AUD-226 a full crew of 8 and one more Warlock ticked: the toast say
 	eq(#dru.W.Char().crew, 8, "control: the crew is full")
 	dru:clickOn(row.toggle) w:advance(1)
 	ok(dru.W.Drive.CrewEntry(key(WAR)) == nil, "he is not added")
-	eq(#dru:findText("Wick summons", false, true), 0, "no 'summons' toast")
+	eq(#dru:findText("Wick Lock summons", false, true), 0, "no 'summons' toast")
 	ok(#dru:findText("Crew is full (8 players)", true, true) > 0 or #dru:findText("Crew is full (8 players)", false, true) > 0,
 		"the toast 'Crew is full (8 players)' shows: " .. T.list(dru:visibleTexts()):sub(1, 300))
 	T.clean(w)
@@ -201,7 +201,7 @@ test("dec c: AUD-226 with room in the crew the Warlock is added and nothing says
 	local w, dru, row = raidPick(7)
 	dru:clickOn(row.toggle) w:advance(1)
 	ok(dru.W.Drive.CrewEntry(key(WAR)), "he is in the crew")
-	ok(#dru:findText("Wick summons", false, true) > 0, "the toast says he summons")
+	ok(#dru:findText("Wick Lock summons", false, true) > 0, "the toast says he summons")
 	eq(#dru:findText("Crew is full", false, true), 0, "no 'Crew is full' toast")
 	T.clean(w)
 end)

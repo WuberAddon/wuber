@@ -86,6 +86,77 @@ function X.install(L, W)
 		end,
 	})
 
+	-- (2.7.0) why a driver said no: helping them already (the title says so), on their crew, or held a while
+	local function showWhy(w, reason)
+		shotStub(w, "Booking", { ON = false })
+		shotStub(w, "ride", {
+			id = "shot-why-" .. reason, driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
+			dest = "Booty Bay", price = 0, state = "declined", reason = reason, at = 1,
+		})
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("sorry") end
+		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens.sorry
+		if not (s and s.frame and s.frame:IsShown()) then return "sorry screen not shown" end
+		return true
+	end
+	for _, reason in ipairs({ "helper", "crew", "hold" }) do
+		addScreen({
+			id = "sorry_why_" .. reason,
+			side = "rider",
+			title = "Sorry screen: the driver's reason is '" .. reason .. "' (2.7.0)",
+			run = function(w) return showWhy(w, reason) end,
+		})
+	end
+
+
+	-- (2.7.0) a summon that is finishing with no box yet, and one that did not go through
+	local function showSummonNote(w, extra)
+		shotStub(w, "Booking", { ON = false })
+		local ride = { id = "shot-note", driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
+			dest = "Booty Bay", price = 0, at = 1, grouped = true }
+		for k, v in pairs(extra) do ride[k] = v end
+		shotStub(w, "ride", ride)
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("found") end
+		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens.found
+		if not (s and s.frame and s.frame:IsShown()) then return "ride screen not shown" end
+		return true
+	end
+	for _, v in ipairs({
+		{ "ride_finishing", "the driver's summon is finishing", { state = "summoning", finishing = true } },
+		{ "ride_summon_failed", "the summon did not go through", { state = "ingroup", summonFailed = true } },
+	}) do
+		addScreen({
+			id = v[1],
+			side = "rider",
+			title = "Ride screen: " .. v[2] .. " (2.7.0)",
+			run = function(w) return showSummonNote(w, v[3]) end,
+		})
+	end
+	-- (2.7.0) a crew ride: the ride card and the end screen say "Crew ride" instead of a fare and a rating
+	local function showCrew(w, state, screen)
+		shotStub(w, "Booking", { ON = false })
+		shotStub(w, "ride", {
+			id = "shot-crew-" .. state, driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
+			dest = "Booty Bay", price = 0, state = state, crewRide = true, at = 1,
+		})
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show(screen) end
+		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens[screen]
+		if not (s and s.frame and s.frame:IsShown()) then return screen .. " screen not shown" end
+		return true
+	end
+	for _, v in ipairs({ { "crew_ride", "ingroup", "found" }, { "crew_ride_done", "done", "done" } }) do
+		addScreen({ id = v[1], side = "rider", title = "Crew ride: the " .. v[3] .. " screen says so (2.7.0)",
+			run = function(w) return showCrew(w, v[2], v[3]) end })
+	end
+
 	return added
 end
 

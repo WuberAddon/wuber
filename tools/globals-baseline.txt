@@ -25,10 +25,12 @@ read ChatFrame_RemoveChannel
 read Chat_GetCommunitiesChannelName
 read CheckInteractDistance
 read ClearOverrideBindings
+read CloseTrade
 read ConfirmSummon
 read Constants
 read CreateColor
 read CreateFont
+read C_FriendList
 read CreateFrame
 read CreateVector2D
 read DEFAULT_CHAT_FRAME

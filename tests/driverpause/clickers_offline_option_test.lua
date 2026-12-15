@@ -12,7 +12,7 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local ANA, BEA, CAL = "Ana Smith", "Bea Jones", "Cal Brown"
 local SPOT = "Undercity"
 local LABEL = "Keep driving with clickers offline"
-local PARKED = "Clickers offline: log in Cal to summon riders."
+local PARKED = "Clickers offline: log in Cal Brown to summon riders."
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
@@ -96,7 +96,7 @@ test("clickers offline 2: setting off, a clicker logs out: the old crew pause, o
 	w:advance(2)
 	eq(DR.AutoPauseReason(), "crew", "paused for the crew (2.4.8)")
 	eq(DR.NetBeacon(), nil, "not listed")
-	eq(DR.Plan().sub, "Waiting for Cal to come back online: driving goes on by itself.", "the 2.5.1 waiting line")
+	eq(DR.Plan().sub, "Waiting for Cal Brown to come back online: driving goes on by itself.", "the 2.5.1 waiting line")
 	T.clean(w)
 end)
 
@@ -138,7 +138,7 @@ test("clickers offline 4: setting on, the clickers are offline before Open: the 
 	w:advance(2)
 	openByClick(w, a, DR)
 	eq(DR.AutoPauseReason(), nil, "not paused")
-	eq(DR.Plan().sub, "Clickers offline: log in Bea, Cal to summon riders.", "names both")
+	eq(DR.Plan().sub, "Clickers offline: log in Bea Jones, Cal Brown to summon riders.", "names both")
 	T.clean(w)
 end)
 

@@ -1,5 +1,5 @@
 -- Whispers are the floor (2.6.5, the network spec v3 of 13 Dec 2026, A1): the whisper side does not know channels exist.
--- The same evening is played four times, seeds 1 to 12 (WUBER_FLOOR_SEEDS=n for fewer), judged on the seed spread (runs
+-- The same evening is played in several ways, seeds 1 to 12 (WUBER_FLOOR_SEEDS=n for fewer), judged on the seed spread (runs
 -- are not paired: the channel modules draw random numbers, so one seed's evenings are not the same evening): no channel
 -- at all (every slot taken by the player's own channels, so Wuber joins none: B2); a live channel; a channel dead from the
 -- first second (every name switched off before anybody joins: joins refused, nothing ever delivered); a channel live for
@@ -87,6 +87,10 @@ local function evening(seed, state)
 	if state == "none" then eq(ours(r) + ours(d), 0, "none seed " .. seed .. ": no channel of ours joined") end
 	ok(not r.W.net.warned and not d.W.net.warned, "nothing said in chat")
 	T.clean(w)
+	-- (let this evening's clients go: kept to the end of its test, the evenings of one test took over 1 GB and ran
+	-- a PC out of memory)
+	T.H.release()
+	collectgarbage("collect")
 	local per = samples / 2
 	return { listed = shown / samples, dW = dW / MINUTES, rQ = rQ / MINUTES, l1 = s1 / per, l2 = s2 / per }
 end
@@ -104,17 +108,19 @@ local function mean(rows, k)
 end
 
 local SEEDS = tonumber(os.getenv("WUBER_FLOOR_SEEDS")) or 12
-local STATES = { "none", "off", "live", "deadstart", "livedead" }
 
--- (failing first: v2's "dead" evening began live for a minute, and it was checked against "none" one way only)
-test("channel floor 265: A1 v3 four evenings, seeds 1 to 12: dead from the start within the no-channel spread both ways; live never worse", function()
+-- "none" and the other evenings asked for, SEEDS of each. Returns the results by state, the line that prints them, and
+-- band(figure, least slack): the no-channel spread of one figure, widened by itself.
+-- One test per judged state: as one test the 60 evenings held a single shard about four times longer than any other (each
+-- test plays its own "none" evenings, because the shards are separate processes).
+local function play(states)
 	local res = {}
-	for _, state in ipairs(STATES) do res[state] = {} end
+	for _, state in ipairs(states) do res[state] = {} end
 	for seed = 1, SEEDS do
-		for _, state in ipairs(STATES) do res[state][seed] = evening(seed, state) end
+		for _, state in ipairs(states) do res[state][seed] = evening(seed, state) end
 	end
 	local lines = {}
-	for _, state in ipairs(STATES) do
+	for _, state in ipairs(states) do
 		local lo, hi = spread(res[state], "listed")
 		lines[#lines + 1] = ("%s: listed %.0f%% (%.0f-%.0f; %.0f/%.0f), driver whispers %.2f/min, rider questions %.2f/min"):format(state,
 			mean(res[state], "listed") * 100, lo * 100, hi * 100, mean(res[state], "l1") * 100, mean(res[state], "l2") * 100,
@@ -127,22 +133,37 @@ test("channel floor 265: A1 v3 four evenings, seeds 1 to 12: dead from the start
 		local s = math.max(floor, hi - lo)
 		return lo - s, hi + s
 	end
+	print("    " .. tag)
+	return res, tag, band
+end
+
+-- (failing first: v2's "dead" evening began live for a minute, and it was checked against "none" one way only)
+test("channel floor 265: A1 v3, seeds 1 to 12: dead from the start within the no-channel spread, both ways", function()
+	local res, tag, band = play({ "none", "deadstart" })
 	local llo, lhi = band("listed", 0.05)
 	local qlo, qhi = band("rQ", 0.1)
 	local wlo, whi = band("dW", 0.1)
-	-- dead from the first second: within the no-channel figures, both ways
 	local dl, dq, dw = mean(res.deadstart, "listed"), mean(res.deadstart, "rQ"), mean(res.deadstart, "dW")
 	ok(dl >= llo and dl <= lhi, "dead from the start: listed within the no-channel spread, both ways (" .. tag .. ")")
 	ok(dq >= qlo and dq <= qhi, "dead from the start: rider questions a minute within the no-channel spread (" .. tag .. ")")
 	ok(dw >= wlo and dw <= whi, "dead from the start: driver whispers a minute within the no-channel spread (" .. tag .. ")")
-	-- live, and live then dead: never worse than none
-	for _, state in ipairs({ "live", "livedead" }) do
+end)
+
+for _, case in ipairs({ { "live", "a live channel" }, { "livedead", "live for 5 minutes, then dead" } }) do
+	local state = case[1]
+	test("channel floor 265: A1 v3, seeds 1 to 12: " .. case[2] .. " is never worse than no channel", function()
+		local res, tag, band = play({ "none", state })
+		local llo = band("listed", 0.05)
+		local _, qhi = band("rQ", 0.1)
 		ok(mean(res[state], "listed") >= llo, state .. ": listed no worse than no channel (" .. tag .. ")")
 		ok(mean(res[state], "rQ") <= qhi, state .. ": rider questions a minute not above no channel (" .. tag .. ")")
-	end
-	-- measured, not gated: none against the 9-tenths bar; none made the other way (free slots, joins failing)
+	end)
+end
+
+-- measured, not gated: none against the 9-tenths bar; none made the other way (free slots, joins failing)
+test("channel floor 265: A1 v3, seeds 1 to 12: no channel made two ways, measured", function()
+	local res = play({ "none", "off" })
 	local noneBar = mean(res.none, "listed") >= 0.9
-	print("    " .. tag)
 	print(("    none against the 9-tenths bar: %s; 20 own channels %.0f%% against free slots with failing joins %.0f%%"):format(
 		noneBar and "met" or "NOT met (spec A1 v3: to be explained before it gates)", mean(res.none, "listed") * 100,
 		mean(res.off, "listed") * 100))

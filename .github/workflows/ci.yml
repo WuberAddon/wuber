@@ -7,10 +7,15 @@
 #
 # Every job starts with the merge-check step (.github/actions/merge-check): it prints the tested commit and warns (never fails) when a pull request's merge commit is stale.
 # Which jobs run for which event (the required check is "all-checks"; do not rename it):
-#   pull_request (also Dependabot)     quick, quick-changed, suite x18, layout x9, layout-extra, layout-languages x5, all-checks   (36 jobs)
+#   pull_request (also Dependabot)     quick, quick-changed, suite x18, layout x9, layout-extra, layout-languages x5, all-checks   (36 jobs,
+#                                      20 of them in the overflow when split, plus route and overflow-wait)
+#   pull_request, docs only            quick, quick-changed, all-checks (route, overflow-wait and heavy are skipped)
 #   push to main or claude/look-260,   quick, suite x18, layout x9, layout-extra, layout-languages x5, all-checks (waits for every job)
 #   workflow_dispatch, nightly         (quick-changed is skipped: it only makes sense for a pull request)
-# Every pull request gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
+# tools/ci-scope.py (step "scope" of quick) decides what a pull request needs: docs only = every changed file is under docs/,
+# .agents/ or release/changes/, a *.md outside Wuber/, lab/, tests/, tools/ and .github/, or text under site/. Nothing that
+# is code. Push to main, nightly and runs by hand always run everything. The heavy jobs start only after "quick" passed.
+# Every pull request that changes code gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
 # so the local gate stays light (tools/pr-checks.sh: check.lua, the changed-file tests, scrub) and these jobs prove the rest.
 #   quick          scrub check + its tests, public-text check of the release files and the PR text, check.lua (which also fails on forbidden calls)   (about 1 minute)
 #   quick-changed  PR scope check (tools/pr-gate-check.py), then tools/quick-check.sh --no-plain for the files the PR changes
@@ -20,13 +25,28 @@
 #                  balanced by tests/fixtures/test-times.txt for any shard count); the failing-test names of each shard are uploaded
 #                  (36 jobs a run, at most 35 at once: one run uses GitHub Pro's 40-job limit and leaves room for another pull
 #                  request's quick and quick-changed to start; a second full run waits for free runners)
-#   layout (x9)    tools/layout-check.lua, one game window at one size each (3 windows x 3 sizes)
+#   layout (x9)    tools/layout-check.lua, one game window at one size each (3 windows x 3 sizes); on a pull request only when
+#                  tools/ci-scope.py says screens, words or the check's inputs changed (else the job passes at once and says so);
+#                  layout-extra the same
 #   layout-extra   the Daylight pass and the route walks (under a minute)
 #   layout-languages (x5)  (text fit gate) the layout check's languages pass split across 5 runners (--languages-only --locales ...: nine languages at 1920x1080@1, each with its
 #                  margin, judged by tests/locale/fit_known.lua); on a pull request only when tools/text-scope.sh says words players see
 #                  changed (Wuber/Theme, UI, Locales, player text in Drive, the gate's own files; else the job passes at once and says so);
 #                  always on main, by hand and nightly. tools/pr-checks.sh runs the same pass locally only when asked (--mode fast).
 #   all-checks     merges the failing-test lists; it needs every job
+# The heavy jobs (suite, layout, layout-extra, layout-languages: 33 jobs) live in .github/workflows/checks-heavy.yml.
+# A pull request into main and a push to main are SPLIT: 13 of the 33 run here (job "heavy", WuberAddon's 40 runners) and
+# 20 at the same time in the overflow repository in the wuber-garage org (60 runners), which calls that same file on the
+# same commit (tools/ci-overflow/README.md). Release runs and pull requests into a release branch run all 33 here.
+#   route          decides split or all-home and starts the overflow run (repository variable CI_OVERFLOW: off or unset =
+#                  always home, the one switch back; on or always = split). It stays home when the dispatcher on the
+#                  maintainer's PC has not written its heartbeat (variable CI_OVERFLOW_HEARTBEAT) for over 2 minutes.
+#                  The secret OVERFLOW_DISPATCH_TOKEN can only start, read and cancel runs in the overflow repository;
+#                  no test step ever sees it, and forks never get it (they always run here).
+#   overflow-wait  (split only) waits for the overflow run, checks it ran this commit with this tree's checks-heavy.yml,
+#                  and passes its result on
+#   heavy          the jobs here: all 33, or the 13 of the home share
+#   fallback       the 20 overflow jobs here, when the overflow run did not start in 3 minutes or cannot be trusted
 name: checks
 on:
   pull_request:
@@ -37,18 +57,30 @@ on:
     - cron: "17 3 * * *"
 permissions:
   contents: read
+# One run per pull request and one for main: a newer push cancels the older run, queued or running, of the same pull request
+# or of main. Release pull requests (head release/...), pushes to other branches, the nightly run and runs by hand get a group
+# of their own (the run id), so nothing ever cancels them.
 concurrency:
-  group: checks-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: checks-${{ github.workflow }}-${{ ((github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 env:
   WUBER_LUA: lua5.1
 jobs:
   quick:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      heavy: ${{ steps.scope.outputs.heavy }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # tools/ci-scope.py reads the merge commit's change against its first parent
       - uses: ./.github/actions/merge-check
+      - name: Which checks does this change need?
+        id: scope
+        env:
+          HEAD_REF: ${{ github.head_ref }} # a release pull request runs everything
+        run: python3 tools/ci-scope.py --event "${{ github.event_name }}"
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: Scrub check (no personal data in the tree)
@@ -73,6 +105,10 @@ jobs:
         run: lua5.1 tools/check.lua
       - name: Gate-line checker's own tests
         run: python3 tools/test_pr_gate_check.py
+      - name: CI overflow wiring's own tests (tools/ci-overflow)
+        run: python3 tools/test_ci_overflow.py
+      - name: CI scope's own tests (tools/ci-scope.py)
+        run: python3 tools/test_ci_scope.py
       - name: Merge drivers' own tests (tools/merge-drivers, tools/premerge.py)
         run: python3 tests/tools/merge_drivers_test.py
   quick-changed:
@@ -103,147 +139,118 @@ jobs:
           WUBER_QUICK_PART_TIMEOUT: 2400 # seconds a whole test part may take on this runner (600 where it is not set)
           WUBER_LOGIN_MEM_WARN: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) && '1' || '' }}
         run: QC_JOBS="$(nproc)" bash tools/quick-check.sh --no-plain --since "origin/${{ github.base_ref }}"
-  suite:
+      - name: Test stubs of Wuber's own functions (warning only)
+        if: always()
+        continue-on-error: true
+        run: lua5.1 tools/stub-report.lua --base "origin/${{ github.base_ref }}" | tee -a "$GITHUB_STEP_SUMMARY"
+  route:
+    # heavy jobs start only after "quick" passed (a red quick skips route, overflow-wait and heavy), and a docs-only pull
+    # request has none at all
+    needs: quick
+    if: needs.quick.outputs.heavy != 'no'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      where: ${{ steps.route.outputs.where }}
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/merge-check
-      - name: Install Lua 5.1
-        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
-      - name: Tests, shards ${{ matrix.group }}, +18, +36, +54 of 72, all four at once
+      - name: Home or overflow?
+        id: route
         env:
-          WUBER_LOGIN_MEM_WARN: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) && '1' || '' }}
-        run: |
-          mkdir -p tests/out
-          g=${{ matrix.group }}; pids=(); ks=()
-          for k in $g $((g + 18)) $((g + 36)) $((g + 54)); do
-            bash tools/ci-shard.sh "$k" 72 > "tests/out/ci-shard-$k.txt" 2>&1 &
-            pids+=("$!"); ks+=("$k")
-          done
-          code=0
-          for i in "${!pids[@]}"; do wait "${pids[$i]}" || code=1; tail -n 1 "tests/out/ci-shard-${ks[$i]}.txt"; done
-          exit $code
-      - name: Failing tests of these shards
-        if: always()
-        run: |
-          for f in tests/out/failed-*-of-72.txt; do echo "== $f: $(grep -c . "$f" || true) failing"; cat "$f"; done
-          grep -h -A12 '^FAIL  ' tests/out/ci-shard-*.txt | head -n 200 || true
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: failed-suite-${{ matrix.group }}
-          path: tests/out/failed-*-of-72.txt
-          if-no-files-found: warn
-  layout:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        window: ["2662x2089", "1920x1080", "3840x2160"]
-        size: ["1", "1.5", "2.2"]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/merge-check
-      - name: Install Lua 5.1
-        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
-      - name: Layout check, window ${{ matrix.window }} at size ${{ matrix.size }}
-        run: |
-          set -o pipefail
-          mkdir -p tests/out
-          c=${{ matrix.window }}-${{ matrix.size }}
-          at='@'
-          lua5.1 tools/layout-check.lua --no-daylight --no-routes --config "${{ matrix.window }}${at}${{ matrix.size }}" 2>&1 | tee tests/out/layout-$c.log
-      - name: Failing layout lines
-        if: always()
-        run: |
-          c=${{ matrix.window }}-${{ matrix.size }}
-          { grep -E ' \| ' tests/out/layout-$c.log || true; grep -E '^GAUNTLET|result [0-9]' tests/out/layout-$c.log | tail -n 2; } > tests/out/failed-layout-$c.txt
-          cat tests/out/failed-layout-$c.txt
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: failed-layout-${{ matrix.window }}-${{ matrix.size }}
-          path: tests/out/failed-layout-${{ matrix.window }}-${{ matrix.size }}.txt
-          if-no-files-found: warn
-  layout-extra:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/merge-check
-      - name: Install Lua 5.1
-        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
-      - name: Layout check, Daylight pass
-        run: lua5.1 tools/layout-check.lua --daylight-only
-      - name: Layout check, route walks
-        run: lua5.1 tools/layout-check.lua --routes-only
-  layout-languages:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        # deDE, ruRU and zhCN walk every screen (one runner each); the other six walk fewer screens (three a runner)
-        batch:
-          - name: a
-            locales: "deDE"
-          - name: b
-            locales: "ruRU"
-          - name: c
-            locales: "zhCN"
-          - name: d
-            locales: "frFR,esES,esMX"
-          - name: e
-            locales: "ptBR,koKR,zhTW"
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/merge-check
-      - name: Did the words or the screens change?
-        id: scope
-        env:
+          GH_TOKEN: ${{ github.token }}
+          OVERFLOW_TOKEN: ${{ secrets.OVERFLOW_DISPATCH_TOKEN }}
+          CI_OVERFLOW: ${{ vars.CI_OVERFLOW }}
+          CI_OVERFLOW_MAX_RUNS: ${{ vars.CI_OVERFLOW_MAX_RUNS }}
+          CI_OVERFLOW_HEARTBEAT: ${{ vars.CI_OVERFLOW_HEARTBEAT }} # written by the dispatcher on the maintainer's PC
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.base_ref }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: python3 tools/ci-overflow/route.py
+  overflow-wait:
+    needs: route
+    if: needs.route.outputs.where == 'garage'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      result: ${{ steps.wait.outputs.result }}
+      url: ${{ steps.wait.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Wait for the overflow run of this commit
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OVERFLOW_TOKEN: ${{ secrets.OVERFLOW_DISPATCH_TOKEN }}
+          CI_OVERFLOW_START_MINUTES: ${{ vars.CI_OVERFLOW_START_MINUTES }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: python3 tools/ci-overflow/wait.py
+      - name: Failing-test lists of the overflow run
+        # only a result that counts: after a fallback the checks run again here, and those lists are the true ones
+        if: always() && (steps.wait.outputs.result == 'success' || steps.wait.outputs.result == 'failure')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.OVERFLOW_DISPATCH_TOKEN }}
+          REMOTE_RUN: ${{ steps.wait.outputs.run_id }}
         run: |
-          if [ "$EVENT" != pull_request ]; then echo "run=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
-          # tools/text-scope.sh: the one list tools/pr-checks.sh uses too (Locales, UI, Theme, player text in Drive, the gate's own files)
-          scope=$(bash tools/text-scope.sh "$(git merge-base "origin/$BASE" HEAD)")
-          echo "$scope"
-          case "$scope" in
-            "languages=run"*) echo "run=yes" >> "$GITHUB_OUTPUT" ;;
-            *) echo "run=no" >> "$GITHUB_OUTPUT"
-               echo "no words players see changed (tools/text-scope.sh): the languages pass is skipped" ;;
-          esac
-      - name: Install Lua 5.1
-        if: steps.scope.outputs.run == 'yes'
-        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
-      - name: Layout check, languages batch ${{ matrix.batch.name }} (${{ matrix.batch.locales }})
-        if: steps.scope.outputs.run == 'yes'
-        run: |
-          set -o pipefail
-          mkdir -p tests/out
-          lua5.1 tools/layout-check.lua --languages-only --locales "${{ matrix.batch.locales }}" --jobs 4 2>&1 | tee "tests/out/layout-languages-${{ matrix.batch.name }}.log"
-      - name: Failing language lines
-        if: always() && steps.scope.outputs.run == 'yes'
-        run: |
-          { grep -E ' \| ' "tests/out/layout-languages-${{ matrix.batch.name }}.log" | grep -v '\[known: ' || true; grep -E '^GAUNTLET|result [0-9]' "tests/out/layout-languages-${{ matrix.batch.name }}.log" | tail -n 2; } > "tests/out/failed-layout-languages-${{ matrix.batch.name }}.txt"
-          cat "tests/out/failed-layout-languages-${{ matrix.batch.name }}.txt"
+          mkdir -p remote-dl remote-failed
+          gh run download "$REMOTE_RUN" -R wuber-garage/wuber-overflow -p 'failed-*' -D remote-dl || echo "could not download the overflow run's lists (see its page)"
+          find remote-dl -type f -name 'failed-*.txt' -exec cp {} remote-failed/ \;
+          ls remote-failed
       - uses: actions/upload-artifact@v7
-        if: always() && steps.scope.outputs.run == 'yes'
+        if: always() && (steps.wait.outputs.result == 'success' || steps.wait.outputs.result == 'failure')
         with:
-          name: failed-layout-languages-${{ matrix.batch.name }}
-          path: tests/out/failed-layout-languages-${{ matrix.batch.name }}.txt
-          if-no-files-found: warn
+          name: failed-overflow
+          path: remote-failed/
+          if-no-files-found: ignore
+  heavy:
+    # all 33 jobs when route said home; its home share (part=home) when the run is split, at the same time as the overflow
+    needs: [quick, route]
+    if: ${{ !cancelled() && needs.quick.result == 'success' && needs.quick.outputs.heavy != 'no' }}
+    uses: ./.github/workflows/checks-heavy.yml
+    with:
+      repository: ${{ github.repository }}
+      sha: ${{ github.sha }}
+      event: ${{ github.event_name }}
+      base_ref: ${{ github.base_ref }}
+      head_ref: ${{ github.head_ref }}
+      pr_head: ${{ github.event.pull_request.head.sha }}
+      part: ${{ needs.route.outputs.where == 'garage' && 'home' || 'all' }}
+  fallback:
+    # the overflow's share at home: it did not start in time, could not be trusted, or waiting for it broke. A real red
+    # (result failure) is not run again: it fails all-checks.
+    needs: [quick, route, overflow-wait]
+    if: ${{ !cancelled() && needs.route.outputs.where == 'garage' && needs.overflow-wait.outputs.result != 'success' && needs.overflow-wait.outputs.result != 'failure' }}
+    uses: ./.github/workflows/checks-heavy.yml
+    with:
+      repository: ${{ github.repository }}
+      sha: ${{ github.sha }}
+      event: ${{ github.event_name }}
+      base_ref: ${{ github.base_ref }}
+      head_ref: ${{ github.head_ref }}
+      pr_head: ${{ github.event.pull_request.head.sha }}
+      part: overflow
   all-checks:
-    needs: [quick, quick-changed, suite, layout, layout-extra, layout-languages]
-    if: always()
+    needs: [quick, quick-changed, route, overflow-wait, heavy, fallback]
+    # not after a cancel: a run cancelled by a newer push would otherwise hold the newer run "pending" until this job got
+    # a runner at the back of the queue. The cancelled run's head is no longer the pull request's head, and the merge
+    # tools need all-checks SUCCESS on the head, so a skipped all-checks never lets anything merge.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -258,23 +265,23 @@ jobs:
       - name: Merge the failing-test lists and decide
         env:
           EVENT: ${{ github.event_name }}
-          QUICK: ${{ needs.quick.result }} ${{ needs.quick-changed.result }} ${{ needs.layout-extra.result }}
-          FULL: ${{ needs.suite.result }} ${{ needs.layout.result }} ${{ needs.layout-languages.result }}
+          QUICK: ${{ needs.quick.result }}
+          HEAVY_NEEDED: ${{ needs.quick.outputs.heavy }}
+          HEAD_REF: ${{ github.head_ref }}
+          QUICK_CHANGED: ${{ needs.quick-changed.result }}
+          HEAVY: ${{ needs.heavy.result }}
+          FALLBACK: ${{ needs.fallback.result }}
+          WHERE: ${{ needs.route.outputs.where }}
+          WAIT: ${{ needs.overflow-wait.result }}
+          REMOTE: ${{ needs.overflow-wait.outputs.result }}
+          REMOTE_URL: ${{ needs.overflow-wait.outputs.url }}
         run: |
-          if [ "$EVENT" = pull_request ]; then
-            RESULTS="$QUICK $FULL"   # a pull request is judged on every job, the full suite and layout included
-          else
-            RESULTS="${QUICK/ skipped / success } $FULL"   # quick-changed is skipped outside pull requests
-          fi
-          echo "event: $EVENT; job results: $RESULTS"
           echo "== failing tests (all shards) =="
           cat failed/failed-*-of-*.txt 2>/dev/null | sort | tee merged-failed.txt
           echo "== failing layout lines (all windows) =="
           cat failed/failed-layout-*.txt 2>/dev/null || true
           echo "== $(grep -c . merged-failed.txt) failing tests in total =="
-          for r in $RESULTS; do
-            if [ "$r" != success ]; then echo "a job did not succeed ($r)"; exit 1; fi
-          done
+          python3 tools/ci-overflow/decide.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -283,6 +290,7 @@ jobs:
           if-no-files-found: ignore
   # Fallback, switched off. Turn it on only if the Linux job cannot run tests that call cmd.exe.
   checks-windows-fallback:
+    needs: quick
     if: ${{ false }}
     runs-on: windows-latest
     timeout-minutes: 45

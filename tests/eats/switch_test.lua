@@ -44,6 +44,10 @@ local function load(how)
 	local w = T.newWorld()
 	local seen = { switch = 0, files = 0 }
 	local c = E.mage(w, T.TESTCHAR, { rewrite = function(addon, file, text)
+		-- (2.7.0) Stowaways loads after Eats: the spy counts Eats files only, so it stops where Stowaways starts
+		if addon == "Wuber" and file:gsub("/", "\\") == "Stow\\Core.lua" then
+			return "do local _, W = ... ; if W.eatsSpy then W.eatsSpy.done = true end end\n" .. text
+		end
 		if addon ~= "Wuber" or not E.isEats(file) then return text end
 		seen.files = seen.files + 1
 		if how == "none" then return "" end
@@ -65,7 +69,8 @@ test("eats switch: the TOC lists every Eats file after every other Wuber file", 
 	ok(files, "Wuber.toc reads")
 	local firstEats, lastOther
 	for i, f in ipairs(files or {}) do
-		if E.isEats(f) then firstEats = firstEats or i else lastOther = i end
+		-- (2.7.0) the Stowaways block is a feature of its own and loads after Eats
+		if E.isEats(f) then firstEats = firstEats or i elseif not f:find("Stow[/\\]") then lastOther = i end
 	end
 	ok(firstEats, "the TOC lists the Eats files")
 	ok(firstEats and lastOther and firstEats > lastOther, "Eats loads last (first Eats file " .. tostring(firstEats) .. ", last other file " .. tostring(lastOther) .. ")")

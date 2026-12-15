@@ -60,7 +60,7 @@ DR.bell = DR.bell or { sent = 0, failed = 0, heard = 0, ignored = 0 }
 local stat = DR.bell
 
 local function myKey() return W.Key(W.Me()) end
-local function me() return W.Short(W.Me()) end
+local function me() return W.Full(W.Me()) end
 
 local function clean(text, max)
 	text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
@@ -201,7 +201,7 @@ local function leadName()
 		for _, m in ipairs(roster) do
 			if type(m) == "table" and m.unit and isCrewKey(m.key or W.Key(m.name)) then
 				local ok, is = pcall(UnitIsGroupLeader, m.unit)
-				if ok and W.Plain(is) == true then return W.Short(m.name) end
+				if ok and W.Plain(is) == true then return W.Full(m.name) end
 			end
 		end
 	end
@@ -759,7 +759,7 @@ function DR.BellSet(name)
 	local key = W.Key(name)
 	if not key then return false, W.L["no such name"] end
 	if key ~= myKey() and isCrewKey(key) then
-		return false, W.Lf("%s is in your crew - the alert character is a character on another account", W.Short(name))
+		return false, W.Lf("%s is in your crew - the alert character is a character on another account", W.Full(name))
 	end
 	b.name = name
 	queue, helloAt, awayAt = {}, nil, nil

@@ -5,8 +5,8 @@
 --   and the action bars (UI.ClearOfHud, UI.Toasts, at run time); a saved place (W.db.pos) is never moved.
 -- API: UI.WantedScale, UI.ApplyScale, UI.MigrateScale, UI.WantedHeight, UI.ApplyHeight, UI.Raise, UI.AddTab, UI.GetTab, UI.SelectTab,
 --   UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown,
---   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
---   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove
+--   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.AddPage, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
+--   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove, UI.AddPage
 -- Internals: savePosition, screens, tabShown, syncTabs, syncDriveTabMark
 -- (design 2, C) The screen from the top: a 56-high header ZONE (UI.HEAD_H) that draws nothing: an invisible strip
 --   (ui.top) the window is dragged by, UNDER the pages, and at its right end the round buttons (fold, cog, x: 32
@@ -97,6 +97,7 @@ local UI = W.UI
 local screens = {}
 ui.screens = screens
 local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, sorry = 5 }
+local pages = {} -- (2.7.0) Ride pages a module made itself (UI.AddPage)
 
 -- (2.6.5) height, width: read once for all the big pieces (T.ScreenSize)
 local function screenSize()
@@ -320,8 +321,11 @@ UI.HEAD_ROW = HEAD.row
 local TAB_GLYPH = { ["Ride"] = "ride", ["Trips"] = "clock", ["Drive"] = "wheel", ["Clickers"] = "click" }
 local pushed = {}
 
-local function headButtons()
-	return { ui.close, ui.gear, ui.phone and ui.phone.fold }
+-- the header buttons right to left: the x, the cog, the fold button (no table made per look)
+local function headButton(i)
+	if i == 1 then return ui.close end
+	if i == 2 then return ui.gear end
+	return ui.phone and ui.phone.fold
 end
 
 -- The header buttons that show, right to left from 16 inside the window's right edge, 8 apart.
@@ -330,9 +334,9 @@ function UI.HeadLayout()
 	if not top then return end
 	local x = -HEAD.edge
 	for i = 1, 3 do
-		local b = headButtons()[i]
+		local b = headButton(i)
 		-- (the x keeps its place while it is hidden: Wrapped's own x stands there)
-		if b and (b:IsShown() or i == 1) then
+		if b and (i == 1 or b:IsShown()) then
 			b:ClearAllPoints()
 			b:SetPoint("RIGHT", top, "RIGHT", x, 0)
 			x = x - (N(b:GetWidth()) or HEAD.btn) - HEAD.gap
@@ -345,7 +349,7 @@ end
 -- game's own dialogs that lie over Wuber.
 -- the round "back" chevrons of the pushed pages (UI.HeadPush's frames): Button children flagged wuberBackArrow (T.RoundButton with the "back" glyph), looked
 -- for down to four levels (each page makes its own; none has a name to look up)
-local function backButtons(list)
+local function backButtons(list, seenOnly)
 	local function walk(f, depth)
 		if type(f) ~= "table" or type(f.GetChildren) ~= "function" then return end
 		for _, c in ipairs({ f:GetChildren() }) do
@@ -356,7 +360,10 @@ local function backButtons(list)
 			end
 		end
 	end
-	for i = 1, #pushed do walk(pushed[i], 1) end
+	-- (seenOnly) a page that is not visible has no visible arrow: it is not walked
+	for i = 1, #pushed do
+		if not seenOnly or pushed[i]:IsVisible() then walk(pushed[i], 1) end
+	end
 	return list
 end
 
@@ -389,16 +396,19 @@ end
 -- The width the header buttons take at the right (see the top of this file).
 function UI.HeadRoom(where)
 	if not ui.win then return 0 end
-	local wide = (N(ui.win:GetWidth()) or WIN_W) > WIN_W + 1
-	if where == "side" then
-		if not wide then return 0 end
-	elseif where ~= "most" and where ~= "plain" and where ~= "x" and wide then
-		return 0
+	-- the window's width is read only where the answer depends on it
+	if where ~= "most" and where ~= "plain" and where ~= "x" then
+		local wide = (N(ui.win:GetWidth()) or WIN_W) > WIN_W + 1
+		if where == "side" then
+			if not wide then return 0 end
+		elseif wide then
+			return 0
+		end
 	end
 	local w, n = HEAD.edge, 0
 	for i = 1, (where == "x" and 1 or where == "plain" and 2 or 3) do
-		local b = headButtons()[i]
-		if b and (where == "most" or where == "plain" or b:IsShown() or i == 1) then
+		local b = headButton(i)
+		if b and (i == 1 or where == "most" or where == "plain" or b:IsShown()) then
 			local bw = N(b:GetWidth()) or HEAD.btn
 			if where == "most" and i == 3 then bw = math.max(bw, HEAD.foldW) end
 			w = w + bw + (n > 0 and HEAD.gap or 0)
@@ -438,11 +448,17 @@ function UI.HeadHit()
 	if not (top and win and top.SetHitRectInsets) then return 0 end
 	local list = {}
 	for i = 1, #headControls do list[#list + 1] = headControls[i] end
-	backButtons(list)
-	local wl, wt, wr, wb = N(win:GetLeft()), N(win:GetTop()), N(win:GetRight()), N(win:GetBottom())
+	backButtons(list, true)
+	-- the window's rect is read once, and only when a control is visible
+	local wl, wt, wr, wb, read
 	local inset, rinset = 0, 0
 	for _, c in ipairs(list) do
-		if c.IsVisible and c:IsVisible() and wl and wt and wr and wb then
+		if c.IsVisible and c:IsVisible() then
+			if not read then
+				read = true
+				wl, wt, wr, wb = N(win:GetLeft()), N(win:GetTop()), N(win:GetRight()), N(win:GetBottom())
+			end
+			if not (wl and wt and wr and wb) then break end
 			local l, r, t, b = N(c:GetLeft()), N(c:GetRight()), N(c:GetTop()), N(c:GetBottom())
 			if l and r and t and b then
 				local cx, cy = (l + r) / 2, (t + b) / 2
@@ -457,9 +473,14 @@ function UI.HeadHit()
 		end
 	end
 	-- the strip keeps at least HEAD.dragMin to the left of the round buttons: it can always start a drag
-	local room = math.max(UI.HeadRoom(), UI.HeadRoom("side"))
-	inset = math.max(0, math.min(inset, (N(top:GetWidth()) or (wr - wl)) - room - HEAD.dragMin))
-	rinset = math.max(0, math.min(rinset, (N(top:GetWidth()) or (wr - wl)) - inset - HEAD.dragMin))
+	-- (nothing cut off the strip: the buttons' room and the strip's width are not needed)
+	if inset > 0 then
+		local room = math.max(UI.HeadRoom(), UI.HeadRoom("side"))
+		inset = math.max(0, math.min(inset, (N(top:GetWidth()) or (wr - wl)) - room - HEAD.dragMin))
+	end
+	if rinset > 0 then
+		rinset = math.max(0, math.min(rinset, (N(top:GetWidth()) or (wr - wl)) - inset - HEAD.dragMin))
+	end
 	if top.wuberHitLeft ~= inset or top.wuberHitRight ~= rinset then
 		top.wuberHitLeft, top.wuberHitRight = inset, rinset
 		top:SetHitRectInsets(inset, rinset, 0, 0)
@@ -667,6 +688,15 @@ local function addTabNow(name, buildFn)
 	return body
 end
 
+-- (2.7.0) AddPage(name, page, rank): a Ride page a module made itself: page = { frame (a child of the Ride tab's body),
+-- enter, update, leaveScreen }. UI.Show(name, arg) opens it and it stays until another page, a ride or a booking takes over.
+function UI.AddPage(name, page, rank)
+	name = S(name)
+	if not (name and type(page) == "table" and page.frame) or (screens[name] and not pages[name]) then return false end
+	screens[name], pages[name], SCREEN_RANK[name] = page, true, rank or 2
+	return true
+end
+
 -- AddTab(name, buildFn): a tab in the window's tab bar (at the bottom). buildFn(body) runs once, when the
 -- window is built (at login), under W.Safe; body is 360 x 544 from the top of the screen (the primary
 -- pane: it stays 360 wide when the window unfolds) and is shown while its tab is selected.
@@ -695,7 +725,7 @@ function UI.SelectTab(name)
 	if not found then return false end
 	local old = ui.tab
 	-- (r53 A) a click on the Ride tab while Ride is up leaves the driver's confirm page for Home (a ride in progress keeps its page)
-	if old == name and name == "Ride" and ui.manual == "confirm" and not ui.settingsOpen then
+	if old == name and name == "Ride" and (ui.manual == "confirm" or pages[ui.manual]) and not ui.settingsOpen then
 		local rv = rideView()
 		if not (rv and not ui.dismissed[rv.id]) then
 			ui.manual = "home"
@@ -748,6 +778,7 @@ local function wantedScreen()
 	end
 	if bookActive then return "finding" end
 	if ui.manual == "confirm" and (ui.confirmKey or ui.placeName) then return "confirm" end
+	if pages[ui.manual] then return ui.manual end
 	return "home"
 end
 
@@ -1057,6 +1088,7 @@ local function buildWindow()
 	screens.found = RideMod.buildFound(ride)
 	screens.done = DoneMod.buildDone(ride)
 	screens.sorry = DoneMod.buildSorry(ride)
+	if UI.FlightMap then UI.FlightMap.Build(ride) end -- (a Ride page: UI.AddPage)
 	ui.tab = "Ride"
 	ride:Show()
 	if type(UI.BuildTrips) == "function" then
@@ -1139,10 +1171,12 @@ end
 -- Refreshing
 ---------------------------------------------------------------------------
 
-local function syncDriveTabMark()
+-- known: the answer to "are riders looking" when the minimap has just worked it out in this same redraw (else asked here)
+local function syncDriveTabMark(known)
 	if not ui.tabs then return end
 	local dm = W.Mod("UI.Driver.Demand")
-	local show = type(dm) == "table" and type(dm.ridersLooking) == "function" and call(dm.ridersLooking) ~= nil
+	local show = known
+	if show == nil then show = type(dm) == "table" and type(dm.ridersLooking) == "function" and call(dm.ridersLooking) ~= nil end
 	for _, tab in ipairs(ui.tabs) do
 		if tab.name == "Drive" and tab.button then
 			local b = tab.button
@@ -1168,8 +1202,11 @@ end
 function UI.RefreshNow()
 	ui.dirty = false
 	ui.lastRefresh = now()
+	MinimapMod.wantedNow = nil
 	W.Safe("minimap", MinimapMod.refreshMinimap)
-	pcall(syncDriveTabMark)
+	local known = MinimapMod.wantedNow
+	MinimapMod.wantedNow = nil
+	pcall(syncDriveTabMark, known)
 	local win = ui.win
 	if not (win and win:IsShown()) then return end
 	raise()
@@ -1338,7 +1375,14 @@ function UI.Show(screen, arg)
 		if rv and rideActive(rv) then ui.peek = rv.id end
 		if wantedScreen() == "home" then goTo("home", nil, shut) end
 	elseif screens[screen] then
-		goTo(screen, arg, shut)
+		if pages[screen] then
+			ui.manual, ui.confirmKey, ui.placeName = screen, nil, nil
+			local rv = rideView()
+			if rv and ENDED[rv.state] and not ui.dismissed[rv.id] then UI.Dismiss(true) ui.manual = screen end
+			if wantedScreen() == screen then goTo(screen, arg, shut) end
+		else
+			goTo(screen, arg, shut)
+		end
 	end
 	UI.Refresh(true)
 	return true
@@ -1346,8 +1390,9 @@ end
 
 function UI.IsShown() return ui.win ~= nil and ui.win:IsShown() end
 
--- SetSearch(text): fills Home's "Where to?" box and filters the drivers ("" clears it).
-function UI.SetSearch(text)
+-- SetSearch(text, plain): fills Home's "Where to?" box and filters the drivers ("" clears it). plain: don't read a
+-- place into the text.
+function UI.SetSearch(text, plain)
 	text = S(text) or ""
 	local home = screens.home
 	local e = home and home.search and home.search.edit
@@ -1356,7 +1401,7 @@ function UI.SetSearch(text)
 		e:ClearFocus()
 		home.search.Hint()
 	end
-	CardsMod.applySearch(text, true)
+	CardsMod.applySearch(text, true, plain)
 	return ui.filter
 end
 

@@ -241,14 +241,16 @@ end
 
 -- The big button's slot while the console is really on screen, else nil.
 function D.Slot()
-	if not ui or not ui.console or not ui.console:IsVisible() then return nil end
+	if not ui or not ui.console then return nil end
 	local U = W.UI
 	local st = U and U.state
-	if not st or not st.win or not st.win:IsShown() then return nil end
+	if not st or not st.win then return nil end
 	if st.tab ~= "Drive" or st.settingsOpen or st.moving or st.closing or st.splashing then return nil end
 	if D.sub or D.pageMoving then return nil end -- (design 2, N) nor while a page is on its way
 	-- an open price / place sheet lies over the slot: the secure button must not sit above it
 	if D.SheetOpen() then return nil end
+	-- the game is asked last: the tests above are plain Lua and answer most calls
+	if not ui.console:IsVisible() or not st.win:IsShown() then return nil end
 	return ui.console.slot
 end
 
@@ -360,7 +362,7 @@ function D.PaintSideChip(b, m, turn)
 	T.SetIcon(b.glyph, m.role == "lock" and "summon" or "ride")
 	local silent = m.silent == true
 	b.glyph:SetVertexColor(T.RGB(silent and "off" or (m.role == "lock" and "glow" or "white")))
-	b.name:SetText(m.key == W.myKey and W.L["You"] or W.Short(S(m.name) or "?"))
+	b.name:SetText(m.key == W.myKey and W.L["You"] or W.Full(S(m.name) or "?"))
 	b.name:SetTextColor(T.RGB(silent and "off" or "white"))
 	local words, colour = D.ChipCount(m) -- (round 9) the folded chips' words
 	-- (text fit group 6) the count is as wide as its words (the game's measure, 100 at least) and the name takes the rest

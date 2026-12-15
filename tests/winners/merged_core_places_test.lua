@@ -36,7 +36,8 @@ test("breakit Core.Places: typing r offers Ratchet first (4 cases)", function()
 	local cases = {
 		{ "breakit Core.Places: typing r offers Ratchet first", "r", "Ratchet", "the place that starts with r is offered first" },
 		{ "breakit Core.Places: typing ra offers Ratchet before places that only contain ra", "ra", "Ratchet", "the place whose name starts with ra comes first" },
-		{ "breakit Core.Places: typing a offers Auberdine first", "a", "Auberdine", "the place whose name starts with a is offered first" },
+		-- (2.7.0) the driver here is Horde: Auberdine (the Alliance's) is not offered, the Horde's first "a" place is
+		{ "breakit Core.Places: typing a offers Auberdine first", "a", "Ahn'Qiraj", "the place whose name starts with a is offered first (for the Horde)" },
 		{ "breakit Core.Places: typing 'the org' offers Orgrimmar", "the org", "Orgrimmar", "the place with 'the' in front is offered" },
 	}
 	for _, case in ipairs(cases) do

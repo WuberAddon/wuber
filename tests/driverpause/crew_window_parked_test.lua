@@ -14,7 +14,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANA, BEA, CAL = "Ana Smith", "Bea Jones", "Cal Brown"
 local SPOT = "Undercity"
-local PARKED = "Clickers offline: log in Cal to summon riders."
+local PARKED = "Clickers offline: log in Cal Brown to summon riders."
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 local function cast(plan) return type(plan.macrotext) == "string" and plan.macrotext:find("/cast", 1, true) ~= nil end
 local function says(plan, what)

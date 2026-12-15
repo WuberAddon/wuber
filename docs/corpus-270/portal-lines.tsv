@@ -1,0 +1,363 @@
+line	label	language	why
+wtb port to uc	BUYER	enUS	WTB request for Undercity portal
+LF port from uc to org	BUYER	enUS	LF request for portal from Undercity to Orgrimmar
+anyone port org?	BUYER	enUS	Asking if anyone can open an Orgrimmar portal
+port from uc to org	BUYER	enUS	Bare 'port from X to Y' without seller sign is BUYER
+port from org to tb	BUYER	enUS	Bare 'port from X to Y' without seller sign is BUYER
+port from sw to if	BUYER	enUS	Bare 'port from X to Y' without seller sign is BUYER
+port from if to darn	BUYER	enUS	Bare 'port from X to Y' without seller sign is BUYER
+port from darn to sw	BUYER	enUS	Bare 'port from X to Y' without seller sign is BUYER
+port from tb to uc	BUYER	enUS	Bare 'port from X to Y' without seller sign is BUYER
+wtb port to if 1g	BUYER	enUS	WTB Ironforge portal offering 1g
+wtb port to sw pls	BUYER	enUS	WTB Stormwind portal
+WTB PORT TO ORG!!	BUYER	enUS	All-caps WTB Orgrimmar portal
+wtb prot to uc	BUYER	enUS	Typo 'prot' in WTB Undercity portal request
+lf potal to ironforge	BUYER	enUS	Typo 'potal' in LF Ironforge portal request
+any mage in org for uc port?	BUYER	enUS	Asking a mage in Orgrimmar for an Undercity portal
+any mage in sw for darn port? tipping 2g	BUYER	enUS	Buyer asking for Darnassus portal and offering a tip
+need a port to tb asap	BUYER	enUS	Requesting Thunder Bluff portal
+need port to ironfroge pls :)	BUYER	enUS	Typo 'ironfroge' with emote requesting portal
+can someone port me to sw? will tip	BUYER	enUS	Asking for Stormwind portal with tip
+can any mage port me from uc to org pls	BUYER	enUS	Asking mage for UC to Org portal
+lf mage port to darnassus 50s	BUYER	enUS	LF Darnassus portal offering 50s
+wtb portal to thunder bluff	BUYER	enUS	WTB Thunder Bluff portal
+wtb portal to stormwind 1g50s	BUYER	enUS	WTB Stormwind portal offering 1g50s
+anyone selling ports to uc?	BUYER	enUS	Asking if anyone is selling Undercity portals
+any mages selling a port to if in sw?	BUYER	enUS	Buyer looking for a mage selling Ironforge portal
+lf port to org from kargath	BUYER	enUS	LF portal to Orgrimmar from Kargath
+need a port out of darn to sw pls ty	BUYER	enUS	Requesting portal from Darnassus to Stormwind
+plz port to uc i have rune	BUYER	enUS	Asking for Undercity portal supplying own rune
+wtb org port at bank roof	BUYER	enUS	WTB Orgrimmar portal at bank roof
+lf if port by ah	BUYER	enUS	LF Ironforge portal near auction house
+mage port to uc? 1g	BUYER	enUS	Question asking for UC portal offering 1g
+port to sw? will tip 1g	BUYER	enUS	Question asking for SW portal offering tip
+need port org -> uc	BUYER	enUS	Requesting portal from Orgrimmar to Undercity
+port sw -> darn pls	BUYER	enUS	Requesting portal from Stormwind to Darnassus
+wtb port to orgrimmar 2g	BUYER	enUS	WTB Orgrimmar portal offering 2g
+lf port to undercity	BUYER	enUS	LF Undercity portal
+any mage in if can port me to darn?	BUYER	enUS	Asking Ironforge mage for Darnassus portal
+yo any mage on for a quick port to tb?	BUYER	enUS	Casual request for Thunder Bluff portal
+wtb port from ironforge to stormwind	BUYER	enUS	WTB portal from Ironforge to Stormwind
+port to darnassus from stormwind	BUYER	enUS	Bare 'port to X from Y' without seller sign is BUYER
+port to uc from org	BUYER	enUS	Bare 'port to X from Y' without seller sign is BUYER
+lf1m mage for port to if 1g tip	BUYER	enUS	LF mage for Ironforge portal with 1g tip
+paying 2g for port to uc right now	BUYER	enUS	Buyer offering 2g for Undercity portal
+paying 75s for a sw port	BUYER	enUS	Buyer offering 75s for Stormwind portal
+wtb port to if have mats + 50s tip	BUYER	enUS	WTB Ironforge portal with rune and 50s tip
+anyone in uc can port me to tb? <3	BUYER	enUS	Asking for UC to TB portal with heart emote
+NEED PORT TO IF PLS IM LATE FOR RAID	BUYER	enUS	All-caps urgent request for Ironforge portal
+wtb quick port to org	BUYER	enUS	WTB Orgrimmar portal
+lf portal to sw from ironforge	BUYER	enUS	LF portal from Ironforge to Stormwind
+could i get a port to uc pls?	BUYER	enUS	Polite request for Undercity portal
+wtb sum to dm	BUYER	enUS	WTB Warlock summon to Dire Maul
+wtb summon to booty bay 5g	BUYER	enUS	WTB summon to Booty Bay offering 5g
+lf summon to kargath	BUYER	enUS	LF summon to Kargath
+any locks summoning to brm?	BUYER	enUS	Asking if Warlocks are summoning to Blackrock Mountain
+need a sum to mara pls	BUYER	enUS	Requesting summon to Maraudon
+WTB SUMMON TO SILITHUS 10G	BUYER	enUS	All-caps WTB Silithus summon offering 10g
+lf sum to epl / lights hope	BUYER	enUS	LF summon to Eastern Plaguelands
+wtb sumon to sm	BUYER	enUS	Typo 'sumon' in WTB Scarlet Monastery summon
+anyone summoning to felwood for songflower?	BUYER	enUS	Asking for Felwood summon
+wtb summon to winterspring 8g	BUYER	enUS	WTB Winterspring summon offering 8g
+lf lock summon to tanaris / gad	BUYER	enUS	LF summon to Tanaris/Gadgetzan
+need summon to yojamba island pls	BUYER	enUS	Requesting summon to Yojamba Isle
+wtb sum to zg island 5g	BUYER	enUS	WTB Zul'Gurub island summon
+any warlock summoning to desolace?	BUYER	enUS	Asking for Desolace summon
+wtb summon to ratchet 3g	BUYER	enUS	WTB Ratchet summon offering 3g
+lf summon to stv arena	BUYER	enUS	LF summon to Stranglethorn arena
+paying 5g for a sum to kargath	BUYER	enUS	Buyer offering 5g for Kargath summon
+wtb bb sum	BUYER	enUS	Short WTB Booty Bay summon
+need sum to dm north for buffs	BUYER	enUS	Requesting Dire Maul North summon
+anyone doing summons to ony lair?	BUYER	enUS	Asking if anyone is summoning to Onyxia's Lair
+wtb summon to org from bb	BUYER	enUS	WTB summon to Orgrimmar from Booty Bay
+lf summon to sw	BUYER	enUS	LF summon to Stormwind
+wtb sum to if 4g	BUYER	enUS	WTB Ironforge summon offering 4g
+any locks at dm tributing / summoning?	BUYER	enUS	Asking for Dire Maul summon
+wtb port to darn pls im stuck in if	BUYER	enUS	WTB Darnassus portal from Ironforge
+lf mage in tb for org port	BUYER	enUS	LF Thunder Bluff mage for Orgrimmar portal
+port to org pls 1g	BUYER	enUS	Requesting Orgrimmar portal offering 1g
+wtb port uc 80s	BUYER	enUS	WTB Undercity portal offering 80s
+any mage got a spare port to sw?	BUYER	enUS	Asking mage for Stormwind portal
+looking for a port to ironforge	BUYER	enUS	Looking for Ironforge portal
+looking for summon to maraudon	BUYER	enUS	Looking for Maraudon summon
+wtb port to tb from uc	BUYER	enUS	WTB portal from Undercity to Thunder Bluff
+lf port darn -> if	BUYER	enUS	LF portal from Darnassus to Ironforge
+anyone porting to org right now?	BUYER	enUS	Asking if anyone is porting to Orgrimmar
+wtb port to sw my hs is on cd :(	BUYER	enUS	WTB Stormwind portal with emote
+need sum to aq gates 10g	BUYER	enUS	Requesting AQ gates summon offering 10g
+wtb summon to naxx / epl	BUYER	enUS	WTB Naxxramas/EPL summon
+lf lock sum to badlands	BUYER	enUS	LF Badlands summon
+anybody porting from if to sw?	BUYER	enUS	Asking for Ironforge to Stormwind portal
+wtb port to orgimar	BUYER	enUS	Typo 'orgimar' in WTB Orgrimmar portal
+lf port to underctiy	BUYER	enUS	Typo 'underctiy' in LF Undercity portal
+wtb port to stormwnd 1g	BUYER	enUS	Typo 'stormwnd' in WTB Stormwind portal
+any mage in darn for if port? tipping	BUYER	enUS	Asking for Darnassus to Ironforge portal with tip
+wtb dm sum 5g /w me	BUYER	enUS	WTB Dire Maul summon offering 5g
+lf quick port to uc before boat	BUYER	enUS	LF Undercity portal
+Ports to UC from ORG -- for tips!	SELLER	enUS	Explicit seller sign: 'for tips!'
+WTS portals	SELLER	enUS	Explicit seller sign: 'WTS'
+selling ports, tips welcome	SELLER	enUS	Explicit seller sign: 'selling' and 'tips welcome'
+summons 5g /w	SELLER	enUS	Explicit seller sign: offered price '5g /w'
+WTS ports to SW/IF/Darn 1g /w for inv	SELLER	enUS	Explicit seller sign: WTS + 1g price
+WTS ports to ORG/UC/TB 1g each!	SELLER	enUS	Explicit seller sign: WTS + 1g price
+Selling portals to Ironforge and Stormwind - tips appreciated!	SELLER	enUS	Explicit seller sign: selling + tips appreciated
+WTS portal to UC 80s or your rune + tip	SELLER	enUS	Explicit seller sign: WTS + 80s price
+Mage selling ports in ORG (UC/TB) 1g /w me	SELLER	enUS	Explicit seller sign: selling + 1g
+WTS PORTALS TO ALL CITIES 1G!! /w for invite	SELLER	enUS	All-caps WTS portals with 1g price
+Opening ports to SW/Darn from IF - tips welcome :)	SELLER	enUS	Explicit seller sign: 'tips welcome'
+Selling ports from UC to ORG/TB 1g	SELLER	enUS	Explicit seller sign: selling + 1g
+WTS Darnassus port 2g /w	SELLER	enUS	Explicit seller sign: WTS + 2g
+WTS IF port from SW 1g at trade district	SELLER	enUS	Explicit seller sign: WTS + 1g
+Portals to Org/UC/TB open at bank roof - tips appreciated	SELLER	enUS	Explicit seller sign: 'tips appreciated'
+WTS prots to sw / if 1g	SELLER	enUS	Typo 'prots' with explicit WTS + 1g
+selling potals to uc/org 75s /w	SELLER	enUS	Typo 'potals' with explicit selling + 75s
+Cheap ports to IF/Darn 50s + rune or 1g my rune!	SELLER	enUS	Explicit seller sign: offered prices 50s / 1g
+WTS Org port 1g fast inv	SELLER	enUS	Explicit seller sign: WTS + 1g
+WTS TB port from Org 1g	SELLER	enUS	Explicit seller sign: WTS + 1g
+Ports to SW/IF/Darn for tips /w	SELLER	enUS	Explicit seller sign: 'for tips'
+WTS mage ports all alliance cities 1g50s	SELLER	enUS	Explicit seller sign: WTS + 1g50s
+WTS mage ports all horde cities 1g	SELLER	enUS	Explicit seller sign: WTS + 1g
+Selling portal to Stormwind from Ironforge - 1g	SELLER	enUS	Explicit seller sign: selling + 1g
+Selling portal to Undercity from Orgrimmar - 1g	SELLER	enUS	Explicit seller sign: selling + 1g
+Ports from IF to SW/Darn - any tip welcome!	SELLER	enUS	Explicit seller sign: 'any tip welcome'
+Ports from ORG to UC/TB - 1g my rune, 50s yours	SELLER	enUS	Explicit seller sign: offered prices 1g / 50s
+WTS port to Darn from IF 1g /w	SELLER	enUS	Explicit seller sign: WTS + 1g
+WTS quick ports to UC 1g by org ah	SELLER	enUS	Explicit seller sign: WTS + 1g
+Selling SW/IF ports at Darn bank - tips!	SELLER	enUS	Explicit seller sign: selling + tips
+WTS portal to Thunder Bluff 1g	SELLER	enUS	Explicit seller sign: WTS + 1g
+WTS portal to Ironforge 1g	SELLER	enUS	Explicit seller sign: WTS + 1g
+WTS portal to Stormwind 1g	SELLER	enUS	Explicit seller sign: WTS + 1g
+WTS portal to Orgrimmar 1g	SELLER	enUS	Explicit seller sign: WTS + 1g
+Mage taxi! Ports to SW/IF/Darn for 1g /w	SELLER	enUS	Explicit seller sign: offered price 1g
+Express ports to UC/TB - 1g /w for instant inv!	SELLER	enUS	Explicit seller sign: offered price 1g
+WTS ports! SW / IF / Darn - 90s each	SELLER	enUS	Explicit seller sign: WTS + 90s
+Selling ports in SW, 1g for IF or Darn	SELLER	enUS	Explicit seller sign: selling + 1g
+Selling ports in UC, 1g for Org or TB	SELLER	enUS	Explicit seller sign: selling + 1g
+Free ports to SW/IF with your rune (tips welcome)	SELLER	enUS	Explicit seller sign: 'tips welcome'
+WTS portals to all capitals 1g /w me	SELLER	enUS	Explicit seller sign: WTS + 1g
+WTS port to Org from Kargath 2g	SELLER	enUS	Explicit seller sign: WTS + 2g
+WTS port to IF from BRM 2g	SELLER	enUS	Explicit seller sign: WTS + 2g
+WTS summon to DM 5g /w 'dm'	SELLER	enUS	Explicit seller sign: WTS + 5g
+WTS summons to Booty Bay 5g - whisper 'bb' for auto inv!	SELLER	enUS	Explicit seller sign: WTS + 5g
+Selling summons to Kargath 5g /w	SELLER	enUS	Explicit seller sign: selling + 5g
+WTS BRM / MC / BWL summons 6g /w for inv	SELLER	enUS	Explicit seller sign: WTS + 6g
+WTS SUMMONS TO MARA 5G! Fast clickers!	SELLER	enUS	All-caps WTS Maraudon summons + 5g
+Summons to SM 4g /w 'sm'	SELLER	enUS	Explicit seller sign: offered price 4g
+WTS Silithus summons 10g /w	SELLER	enUS	Explicit seller sign: WTS + 10g
+WTS EPL / Light's Hope summons 8g	SELLER	enUS	Explicit seller sign: WTS + 8g
+Selling Felwood songflower summons 7g /w	SELLER	enUS	Explicit seller sign: selling + 7g
+WTS Winterspring summons 8g /w 'ws'	SELLER	enUS	Explicit seller sign: WTS + 8g
+WTS Tanaris / Gadgetzan summons 5g	SELLER	enUS	Explicit seller sign: WTS + 5g
+WTS Yojamba Isle / ZG summons 5g /w 'zg'	SELLER	enUS	Explicit seller sign: WTS + 5g
+Selling Desolace / Maraudon summons 5g	SELLER	enUS	Explicit seller sign: selling + 5g
+WTS Ratchet summons 3g /w	SELLER	enUS	Explicit seller sign: WTS + 3g
+WTS STV / Booty Bay summons 4g fast!	SELLER	enUS	Explicit seller sign: WTS + 4g
+Warlock summoning to DM North 5g /w	SELLER	enUS	Explicit seller sign: offered price 5g
+WTS Onyxia Lair summons 6g /w 'ony'	SELLER	enUS	Explicit seller sign: WTS + 6g
+Selling AQ gates summons 10g - 2 clickers ready	SELLER	enUS	Explicit seller sign: selling + 10g
+WTS Naxx / EPL summons 8g /w	SELLER	enUS	Explicit seller sign: WTS + 8g
+Summons to Booty Bay - 5g, tips appreciated!	SELLER	enUS	Explicit seller sign: 5g + tips appreciated
+WTS Org summons from BB 5g	SELLER	enUS	Explicit seller sign: WTS + 5g
+WTS SW summons 4g /w	SELLER	enUS	Explicit seller sign: WTS + 4g
+WTS IF summons 4g /w	SELLER	enUS	Explicit seller sign: WTS + 4g
+Selling DM tribute summons 5g /w me	SELLER	enUS	Explicit seller sign: selling + 5g
+WTS sum to bb 4g50s	SELLER	enUS	Explicit seller sign: WTS + 4g50s
+WTS sumon to kargath 5g	SELLER	enUS	Typo 'sumon' with explicit WTS + 5g
+Selling summs to DM / BB / Kargath 5g each!	SELLER	enUS	Explicit seller sign: selling + 5g
+Warlock taxi! Summons to Mara 5g /w	SELLER	enUS	Explicit seller sign: offered price 5g
+WTS port to UC 1g /w	SELLER	enUS	Explicit seller sign: WTS + 1g
+WTS port to ORG 1g /w	SELLER	enUS	Explicit seller sign: WTS + 1g
+WTS port to TB 1g /w	SELLER	enUS	Explicit seller sign: WTS + 1g
+WTS port to SW 1g /w	SELLER	enUS	Explicit seller sign: WTS + 1g
+WTS port to IF 1g /w	SELLER	enUS	Explicit seller sign: WTS + 1g
+WTS port to Darn 1g50s /w	SELLER	enUS	Explicit seller sign: WTS + 1g50s
+Selling ports to all cities! 1g or tip	SELLER	enUS	Explicit seller sign: selling + 1g / tip
+Ports to IF/SW/Darn - 1g /w me :D	SELLER	enUS	Explicit seller sign: offered price 1g
+Ports to ORG/UC/TB - 1g /w me!	SELLER	enUS	Explicit seller sign: offered price 1g
+WTS Summons to Badlands 5g /w	SELLER	enUS	Explicit seller sign: WTS + 5g
+WTS Summons to Azshara 7g /w	SELLER	enUS	Explicit seller sign: WTS + 7g
+WTS Summons to Un'Goro 6g /w	SELLER	enUS	Explicit seller sign: WTS + 6g
+Selling ports at Org bank, tips welcome!	SELLER	enUS	Explicit seller sign: selling + tips welcome
+Selling ports at IF bridge, 1g!	SELLER	enUS	Explicit seller sign: selling + 1g
+wtb mage water	FOOD	enUS	WTB Mage water
+lf mage food and water	FOOD	enUS	LF Mage food and water
+any mage got 55 water? will tip	FOOD	enUS	Asking Mage for level 55 water
+wtb 4 stacks of crystal water 1g	FOOD	enUS	WTB Conjured Crystal Water
+can i get some conjured water pls	FOOD	enUS	Requesting conjured water
+need mage food/water in if	FOOD	enUS	Requesting Mage food and water in Ironforge
+wtb 55 water in org 1g	FOOD	enUS	WTB level 55 water in Orgrimmar
+any mage in sw can make me 6 stacks of water?	FOOD	enUS	Asking Mage in Stormwind for water
+lf mage for water before raid 2g tip	FOOD	enUS	LF Mage for water with tip
+wtb conjured cinnamon rolls and water	FOOD	enUS	WTB Conjured Cinnamon Rolls and water
+any mage on for food and water pls :)	FOOD	enUS	Asking Mage for food and water
+need 45 water in uc pls	FOOD	enUS	Requesting level 45 water in Undercity
+wtb mage food 50s	FOOD	enUS	WTB Mage food
+lf 55 water + food by org bank	FOOD	enUS	LF level 55 water and food
+can a mage hook me up with some water? will tip 1g	FOOD	enUS	Asking Mage for water with 1g tip
+WTB MAGE WATER PLS	FOOD	enUS	All-caps WTB Mage water
+wtb 6 stacks of 55 water 2g	FOOD	enUS	WTB 6 stacks of level 55 water
+any mage got sparkling water?	FOOD	enUS	Asking Mage for Conjured Sparkling Water
+need mage water in tb pls ty	FOOD	enUS	Requesting Mage water in Thunder Bluff
+wtb mage wtaer 1g	FOOD	enUS	Typo 'wtaer' requesting Mage water
+lf mage fod and water in darn	FOOD	enUS	Typo 'fod' requesting Mage food and water
+anyone got lvl 55 mage water in sw?	FOOD	enUS	Asking for level 55 Mage water in Stormwind
+need some mage bread and water pls	FOOD	enUS	Requesting Mage food and water
+wtb 5 stacks crystal water at if ah	FOOD	enUS	WTB Conjured Crystal Water at Ironforge AH
+any kind mage spare some 55 water? <3	FOOD	enUS	Asking Mage for level 55 water
+lf mage to conjure water 1g tip	FOOD	enUS	LF Mage to conjure water
+wtb 4 stacks of mage food and 4 water	FOOD	enUS	WTB Mage food and water
+need 55 water for bwl raid pls	FOOD	enUS	Requesting level 55 water for raid
+any mage in kargath got water?	FOOD	enUS	Asking Mage in Kargath for water
+wtb lvl 45 mage water 50s	FOOD	enUS	WTB level 45 Mage water
+can any mage make me some sweet rolls?	FOOD	enUS	Asking Mage for Conjured Sweet Rolls
+lf mage water in booty bay	FOOD	enUS	LF Mage water in Booty Bay
+wtb 3 stacks of conjured water	FOOD	enUS	WTB conjured water
+need mage food pls im starving lol	FOOD	enUS	Requesting Mage food
+any mage at org bank for 55 water? tipping 1g	FOOD	enUS	Asking Mage for level 55 water with tip
+wtb max rank mage water	FOOD	enUS	WTB max rank Mage water
+lf mage water & food in uc	FOOD	enUS	LF Mage water and food in Undercity
+could a mage trade me some 55 water pls?	FOOD	enUS	Asking Mage for level 55 water
+wtb mage food/water 1g in sw	FOOD	enUS	WTB Mage food/water in Stormwind
+any mage got conjured mineral water?	FOOD	enUS	Asking Mage for Conjured Mineral Water
+the uc portal room is upstairs	OTHER	enUS	Location info about Undercity portal room
+where is the portal trainer in org?	OTHER	enUS	Asking for portal trainer NPC location
+where is the portal trainer in sw?	OTHER	enUS	Asking for Stormwind portal trainer NPC
+wtb rune of portals x20	OTHER	enUS	Buying reagent item, not a portal ride
+wts rune of teleportation 15s each	OTHER	enUS	Selling reagent item, not a portal ride
+i forgot to buy rune of portals lol	OTHER	enUS	Casual chat about forgetting reagents
+do mages get portal to theramore in classic?	OTHER	enUS	Game mechanics question about mage spells
+the dark portal doesnt open until tbc	OTHER	enUS	Lore/expansion chat mentioning portal
+wtb port wine for cooking	OTHER	enUS	Buying port wine item, not a teleport
+anyone know where the summon stone for SM is?	OTHER	enUS	Asking about meeting stone location
+lockbox opening in sw tips welcome	OTHER	enUS	Rogue lockpicking service, not port/summon
+wts enchanting fiery weapon + tips	OTHER	enUS	Enchanting service, not port/summon
+LFM MC need 1 warlock and 2 healers /w	OTHER	enUS	Raid recruitment, not buying a summon
+LFM UBRS need mage and tank	OTHER	enUS	Dungeon recruitment, not buying a port
+mage lfg scholo	OTHER	enUS	Mage looking for dungeon group
+warlock lfg strat live	OTHER	enUS	Warlock looking for dungeon group
+my hearthstone is on cd for 45 mins rip	OTHER	enUS	Complaining about hearthstone cooldown
+just took the boat to booty bay	OTHER	enUS	Travel chatter about boat
+zeppelin to uc just left :(	OTHER	enUS	Travel chatter about zeppelin
+how much do people usually tip for a port?	OTHER	enUS	Price check question, not buying or selling
+dont pay 10g for an org port thats a scam	OTHER	enUS	Chat commentary about portal prices
+what level do mages learn portal to ironforge?	OTHER	enUS	Level requirement question
+what level do warlocks get ritual of summoning?	OTHER	enUS	Spell level question
+does ritual of summoning work inside instances?	OTHER	enUS	Game mechanics question
+need 2 clickers for our guild raid	OTHER	enUS	Guild raid coordination, not public taxi
+wts savory deviate delight 2g per stack	OTHER	enUS	Selling cooked food item, not mage food/port
+wtb elixir of the mongoose x5	OTHER	enUS	Buying alchemy potion
+wts mooncloth bag 25g	OTHER	enUS	Selling bag
+how do i get from org to uc without a port?	OTHER	enUS	Asking about zeppelin route
+take the tram from sw to if its free	OTHER	enUS	Giving travel advice about Deeprun Tram
+the if to sw tram is so fast	OTHER	enUS	Chat about Deeprun Tram
+is the uc elevator still killing people lol	OTHER	enUS	Joke about Undercity elevator
+who dropped a portal to darnassus on the raid loot haha	OTHER	enUS	Joke about portal roulette
+haha mage put a portal to tb right on the summon stone	OTHER	enUS	Story about portal prank
+wtb arcane powder x40	OTHER	enUS	Buying reagent item
+wts soul bag 15g /w	OTHER	enUS	Selling Warlock bag
+LF enchanter with crusader in org	OTHER	enUS	Looking for enchanter
+LF blacksmith to craft lionheart helm	OTHER	enUS	Looking for blacksmith
+anyone selling morning glory dew?	OTHER	enUS	Vendor drink, not mage conjured water
+where is the water vendor in kargath?	OTHER	enUS	Asking for vendor NPC location
+wtb roasted quail x20	OTHER	enUS	Buying vendor/cooked food, not mage food
+selling grilled squid 1g each	OTHER	enUS	Selling buff food
+mage class quest in dustwallow is annoying	OTHER	enUS	Quest chat
+warlock epic mount quest costs so much gold	OTHER	enUS	Mount quest chat
+can you summon someone who is in combat?	OTHER	enUS	Mechanics question about summoning
+portal roulette after raid was hilarious	OTHER	enUS	Raid banter about portals
+fly from org to ratchet then take boat to bb	OTHER	enUS	Travel directions
+if auction house is so laggy today	OTHER	enUS	City chat about lag
+darnassus is always empty lol	OTHER	enUS	City chat
+sw trade chat is wild tonight	OTHER	enUS	General city chat
+Suche Port nach OG zahle 1g	BUYER	deDE	German buyer requesting Orgrimmar portal for 1g
+Port von UC nach OG	BUYER	deDE	Bare 'Port von X nach Y' without seller sign is BUYER
+Suche Port nach SW oder IF pls	BUYER	deDE	German buyer requesting Stormwind or Ironforge portal
+VK Portale nach SW/IF/Darn gegen TG /w	SELLER	deDE	Explicit German seller sign: VK + gegen TG (tip)
+Verkaufe Portale nach OG/UC/TB 1g /w	SELLER	deDE	Explicit German seller sign: Verkaufe + 1g
+Biete Hexer Port nach BB 5g /w	SELLER	deDE	Explicit German seller sign: Biete + 5g
+Suche Mage fuer Wasser und Brot in OG	FOOD	deDE	German request for Mage water and bread
+Kann mir ein Magier 55er Wasser machen? Gebe TG	FOOD	deDE	German request for level 55 Mage water
+Wo steht der Portallehrer in Sturmwind?	OTHER	deDE	Asking for Stormwind portal trainer NPC
+Der Zeppelin nach Unterstadt ist gerade weg	OTHER	deDE	Chat about missing the Undercity zeppelin
+Cherche TP Org svp 1po	BUYER	frFR	French buyer requesting Orgrimmar portal for 1g
+TP de UC vers Org	BUYER	frFR	Bare 'TP de X vers Y' without seller sign is BUYER
+Besoin d'un TP vers Hurlevent svp	BUYER	frFR	French buyer requesting Stormwind portal
+Vends TP SW/IF/Darn contre pourboire /w	SELLER	frFR	Explicit French seller sign: Vends + pourboire
+Vends portails Org/UC/TB 1po /w moi	SELLER	frFR	Explicit French seller sign: Vends + 1po
+Vends TP demo Baie-du-Butin 5po /w	SELLER	frFR	Explicit French seller sign: Vends + 5po
+Un mage pour de l'eau et du pain svp?	FOOD	frFR	French request for Mage water and bread
+Achete eau de mage lvl 55 a Forgefer	FOOD	frFR	French WTB level 55 Mage water
+Ou est le maitre des portails a Orgrimmar?	OTHER	frFR	Asking for Orgrimmar portal trainer NPC
+Prends le tram entre Hurlevent et Forgefer	OTHER	frFR	Advice to take the Deeprun Tram
+Compro portal a Ventormenta 1g	BUYER	esES	Spanish (esES) buyer requesting Stormwind portal
+Portal de Entrañas a Orgrimmar	BUYER	esES	Bare 'Portal de X a Y' without seller sign is BUYER
+Algun mago para portal a Forjaz pls?	BUYER	esES	Spanish (esES) buyer requesting Ironforge portal
+Vendo portales a SW/IF/Darn propina bienvenida /w	SELLER	esES	Explicit Spanish seller sign: Vendo + propina
+Vendo portales a Org/UC/TB 1g /w	SELLER	esES	Explicit Spanish seller sign: Vendo + 1g
+Vendo invocaciones a Bahia del Botin 5g /w	SELLER	esES	Explicit Spanish seller sign: Vendo + 5g
+Algun mago me hace agua y comida porfa?	FOOD	esES	Spanish (esES) request for Mage water and food
+Compro agua de mago nv 55 en Org	FOOD	esES	Spanish (esES) WTB level 55 Mage water
+Donde esta el instructor de portales en Forjaz?	OTHER	esES	Asking for Ironforge portal trainer NPC
+El barco a Bahia del Botin tarda mucho	OTHER	esES	Chat about boat to Booty Bay
+Busco portal a Org doy 1g	BUYER	esMX	Latin American Spanish buyer requesting Org portal
+Portal de Org a UC	BUYER	esMX	Bare 'Portal de X a Y' without seller sign is BUYER
+Ocupo invocacion a Maraudon pago 5g	BUYER	esMX	esMX buyer requesting Maraudon summon
+Vendo portales a Ventormenta/Forjaz 1g /w	SELLER	esMX	Explicit Spanish seller sign: Vendo + 1g
+Hago portales a Org/UC/TB con propina /w	SELLER	esMX	Explicit Spanish seller sign: con propina
+Vendo summons a Kargath 5g rapidos /w	SELLER	esMX	Explicit Spanish seller sign: Vendo + 5g
+Me regalan agua de mago 55 porfa?	FOOD	esMX	esMX request for level 55 Mage water
+Busco mago para agua y pan en Ventormenta	FOOD	esMX	esMX request for Mage water and bread
+Compro runa de portales x10	OTHER	esMX	Buying Rune of Portals reagent
+Ya se fue el zepelín a Entrañas jaja	OTHER	esMX	Chat about missing the zeppelin
+куплю портал в оргри 1г	BUYER	ruRU	Russian buyer requesting Orgrimmar portal for 1g
+портал из подгорода в оргриммар	BUYER	ruRU	Bare 'портал из X в Y' without seller sign is BUYER
+ищу суммон в пиратскую бухту 5г	BUYER	ruRU	Russian buyer requesting Booty Bay summon
+продаю порталы в шторм/стальгорн/дарнас 1г /w	SELLER	ruRU	Explicit Russian seller sign: продаю + 1г
+открою порталы в оргри/пг/гу за чаевые /w	SELLER	ruRU	Explicit Russian seller sign: за чаевые (for tips)
+продам суммон в дм 5г /w	SELLER	ruRU	Explicit Russian seller sign: продам + 5г
+маги дайте воды 55 плз в оргри	FOOD	ruRU	Russian request for level 55 Mage water
+куплю воду и еду у мага в шторме	FOOD	ruRU	Russian WTB Mage water and food
+где стоит учитель порталов в стальгорне?	OTHER	ruRU	Asking for Ironforge portal trainer NPC
+куплю руну порталов 20шт	OTHER	ruRU	Buying Rune of Portals reagent
+오그리마 포탈 구합니다 1골	BUYER	koKR	Korean buyer requesting Orgrimmar portal for 1g
+언더시티에서 오그리마 포탈	BUYER	koKR	Bare 'X에서 Y 포탈' without seller sign is BUYER
+무법항 소환 구해요 5골	BUYER	koKR	Korean buyer requesting Booty Bay summon
+스톰/아이언포지/다르나서스 포탈 팝니다 1골 귓	SELLER	koKR	Explicit Korean seller sign: 팝니다 + 1골
+오그/언더/썬더 포탈 열어드려요 팁 환영	SELLER	koKR	Explicit Korean seller sign: 팁 환영 (tips welcome)
+혈장 소환 팝니다 5골 귓주세요	SELLER	koKR	Explicit Korean seller sign: 팝니다 + 5골
+법사님 55 물빵 좀 부탁드려요	FOOD	koKR	Korean request for level 55 Mage water/bread
+스톰윈드 법사님 물 좀 살 수 있을까요	FOOD	koKR	Korean request to buy Mage water
+오그리마 포탈 상급자 어디에 있나요?	OTHER	koKR	Asking for Orgrimmar portal trainer NPC
+차원이동의 룬 20개 삽니다	OTHER	koKR	Buying Rune of Portals reagent
+求奥格瑞玛传送门 给1G	BUYER	zhCN	Simplified Chinese buyer requesting Orgrimmar portal
+幽暗城到奥格瑞玛传送门	BUYER	zhCN	Bare 'X到Y传送门' without seller sign is BUYER
+求藏宝海湾术士拉人 5G	BUYER	zhCN	Simplified Chinese buyer requesting Booty Bay summon
+专业法师开门 暴风/铁炉堡/达纳苏斯 1G 密	SELLER	zhCN	Explicit zhCN seller sign: offered price 1G
+出售奥格/幽暗/雷霆崖传送门 1G 随喜小费	SELLER	zhCN	Explicit zhCN seller sign: 出售 + 1G + 小费
+厄运之槌术士拉人 5G 秒拉 密	SELLER	zhCN	Explicit zhCN seller sign: offered price 5G
+求法师大水面包 给小费	FOOD	zhCN	Simplified Chinese request for Mage water/bread
+奥格银行求法师做几组55水	FOOD	zhCN	Simplified Chinese request for level 55 Mage water
+暴风城传送门训练师在哪里?	OTHER	zhCN	Asking for Stormwind portal trainer NPC
+收购传送门符文20个	OTHER	zhCN	Buying Rune of Portals reagent
+徵求奧格瑪傳送門 1G	BUYER	zhTW	Traditional Chinese buyer requesting Orgrimmar portal
+幽暗城到奧格瑪傳送門	BUYER	zhTW	Bare 'X到Y傳送門' without seller sign is BUYER
+徵藏寶海灣術士拉人 5G	BUYER	zhTW	Traditional Chinese buyer requesting Booty Bay summon
+法師開門 暴風城/鐵爐堡/達納蘇斯 1G 密	SELLER	zhTW	Explicit zhTW seller sign: offered price 1G
+販賣奧格/幽暗/雷霆崖傳送門 隨喜小費 /w	SELLER	zhTW	Explicit zhTW seller sign: 販賣 + 小費
+瑪拉頓術士拉人 5G 密我進組	SELLER	zhTW	Explicit zhTW seller sign: offered price 5G
+求法師做55大水麵包 給小費	FOOD	zhTW	Traditional Chinese request for level 55 Mage water/bread
+鐵爐堡求法師給幾組水謝謝	FOOD	zhTW	Traditional Chinese request for Mage water
+鐵爐堡傳送門訓練師在哪裡?	OTHER	zhTW	Asking for Ironforge portal trainer NPC
+請問暗黑之門什麼時候開?	OTHER	zhTW	Question about Dark Portal opening
+Compro portal pra Org 1g	BUYER	ptBR	Portuguese buyer requesting Orgrimmar portal for 1g
+Portal de Cidade Baixa pra Orgrimmar	BUYER	ptBR	Bare 'Portal de X pra Y' without seller sign is BUYER
+Procuro summon pra Angra do Butim 5g	BUYER	ptBR	Portuguese buyer requesting Booty Bay summon
+Vendo portais SW/IF/Darn aceito gorjeta /w	SELLER	ptBR	Explicit Portuguese seller sign: Vendo + gorjeta
+Vendo portais Org/UC/TB 1g /w	SELLER	ptBR	Explicit Portuguese seller sign: Vendo + 1g
+Vendo summon pra Maraudon 5g /w	SELLER	ptBR	Explicit Portuguese seller sign: Vendo + 5g
+Algum mago faz agua 55 e comida? dou gorjeta	FOOD	ptBR	Portuguese request for level 55 Mage water and food
+Preciso de agua de mago em Ventobravo pf	FOOD	ptBR	Portuguese request for Mage water in Stormwind
+Onde fica o treinador de portais em Altaforja?	OTHER	ptBR	Asking for Ironforge portal trainer NPC
+O barco pra Angra do Butim acabou de sair	OTHER	ptBR	Chat about missing the Booty Bay boat
+-- Ports to UC from ORG -- For Tips! ask me	SELLER	enUS	Plural advert with tips; "ask me" asks for nothing
+-- Ports to UC from ORG -- For Tips! hit me up	SELLER	enUS	Plural advert with tips; "hit me up" asks for nothing

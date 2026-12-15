@@ -45,7 +45,7 @@ end
 test("r33 o4 AUD-101: control, whispers on (macro): the call line goes with Dan's greeting", function()
 	local w, mia, DR = setup(false)
 	local p = DR.Plan()
-	ok(p.macrotext:find("/p Bea: please summon Dan", 1, true), "the call line: " .. tostring(p.macrotext))
+	ok(p.macrotext:find("/p Bea Jones: please summon Dan", 1, true), "the call line: " .. tostring(p.macrotext))
 	press(mia)
 	w:advance(1)
 	ok(#w:whispersTo("Dan Miller") >= 1, "Dan got the greeting whisper")
@@ -56,7 +56,7 @@ test("r33 o4 AUD-101: whispers by chat box: Dan, summoned by a Warlock without W
 	local w, mia, DR = setup(true)
 	eq(DR.ChatMode(), "box")
 	local p = DR.Plan()
-	ok(p.macrotext and p.macrotext:find("/p Bea: please summon Dan", 1, true), "setup: the click asks Bea in party chat: " .. tostring(p.macrotext))
+	ok(p.macrotext and p.macrotext:find("/p Bea Jones: please summon Dan", 1, true), "setup: the click asks Bea in party chat: " .. tostring(p.macrotext))
 	local boxFor = p.box and p.box.kind
 	press(mia)
 	w:advance(1)

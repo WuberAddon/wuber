@@ -90,10 +90,10 @@ test("d1 k: the Ride screen has a button 'Tell me when one opens' and no bell-on
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	T.goOnline(d) w:advance(5)
-	for _, dv in pairs(r.W.drivers) do dv.dest = "Feathermoon Stronghold" end
+	for _, dv in pairs(r.W.drivers) do dv.dest = "Camp Mojache" end -- (a place this Horde rider can use)
 	r.W.UI.Toggle(true) w:advance(2.5)
 	r.W.UI.Show("home") w:advance(1)
-	r.W.UI.SetSearch("Feathermoon Stronghold") w:advance(1)
+	r.W.UI.SetSearch("Camp Mojache") w:advance(1)
 	r.W.UI.RefreshNow() w:advance(0.3)
 	local label = r:findText("^Tell me when one opens$", true)[1]
 	ok(label, "the words are drawn")

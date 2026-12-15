@@ -106,7 +106,8 @@ test("b4 api chat: ledger schema, honest evidence, and fake-game conformance", f
 	eq(type(cc.env.C_Club.GetInvitationsForSelf()), "table", "C_Club.GetInvitationsForSelf returns table")
 
 	-- 4. Globals
-	eq(c.env.FCF_GetCurrentChatFrame, nil, "FCF_GetCurrentChatFrame is nil (not modelled)")
+	eq(type(c.env.FCF_GetCurrentChatFrame), "function", "FCF_GetCurrentChatFrame exists")
+	eq(c.env.FCF_GetCurrentChatFrame(), nil, "nil until a tab menu was opened")
 
 	eq(type(c.env.GetChannelList), "function", "GetChannelList exists")
 	local chIdx, chName, chDisabled = c.env.GetChannelList()

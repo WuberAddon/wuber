@@ -37,10 +37,10 @@ end)
 test("conform b: a shorter map hides the buttons beyond its nodes (PF-057)", function()
 	local w, r = taxiWorld()
 	local all = H.realTaxi("Kalimdor", "Orgrimmar")
-	for _, n in ipairs(all) do if n.type == "NONE" then n.type = "REACHABLE" end end
+	for _, n in ipairs(all) do if n.type == "DISTANT" then n.type = "REACHABLE" end end
 	w:openTaxiMap(r, all) -- every button shown; then opened again, still open, with a shorter list
 	local short = H.realTaxi("Kalimdor", "Orgrimmar", { known = { "Crossroads" } })
-	for _, n in ipairs(short) do if n.type == "NONE" then n.type = "REACHABLE" end end
+	for _, n in ipairs(short) do if n.type == "DISTANT" then n.type = "REACHABLE" end end
 	while #short > 5 do short[#short] = nil end
 	w:openTaxiMap(r, short)
 	local shown = 0

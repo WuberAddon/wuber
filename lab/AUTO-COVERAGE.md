@@ -201,7 +201,19 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | home_eats_mage | AutoLayout2.lua | folded+unfolded |
 | home_eats_on | AutoLayout2.lua | folded+unfolded |
 | settings_helper_outdated | AutoLayout2.lua | unfolded |
+| stow_shelf | AutoLayout2.lua | folded |
+| stow_stage_lift | AutoLayout2.lua | folded |
+| stow_stage_address | AutoLayout2.lua | folded |
+| stow_payoff | AutoLayout2.lua | folded |
+| stow_list | AutoLayout2.lua | folded |
 | pay_part | AutoLayout2.lua | folded+unfolded |
+| sorry_why_helper | AutoLayout2.lua | folded |
+| sorry_why_crew | AutoLayout2.lua | folded |
+| sorry_why_hold | AutoLayout2.lua | folded |
+| ride_finishing | AutoLayout2.lua | folded |
+| ride_summon_failed | AutoLayout2.lua | folded |
+| crew_ride | AutoLayout2.lua | folded |
+| crew_ride_done | AutoLayout2.lua | folded |
 | login_paused | none: stays a hand step (see below) | folded |
 | login_drive | none: stays a hand step (see below) | folded |
 

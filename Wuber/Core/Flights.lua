@@ -358,12 +358,14 @@ local function taxiData()
 	taxi.nodes = T.nodes
 	for id, n in pairs(T.nodes) do
 		local nm = W.NormPlace(n[1])
-		local p = exact(NODE_PLACE[nm] or nm)
-		if p and (p.kind == "town" or p.kind == "city") then
-			local k = W.NormPlace(p.name)
-			taxi.at[k] = taxi.at[k] or {}
-			table.insert(taxi.at[k], id)
-			taxi.place[id] = k
+		-- (2.7.0) one flight master may serve a city (Darnassus) and be a town of its own (Rut'theran Village) too
+		for _, p in ipairs({ exact(NODE_PLACE[nm] or nm) or false, NODE_PLACE[nm] and exact(nm) or false }) do
+			if p and (p.kind == "town" or p.kind == "city") then
+				local k = W.NormPlace(p.name)
+				taxi.at[k] = taxi.at[k] or {}
+				table.insert(taxi.at[k], id)
+				taxi.place[id] = taxi.place[id] or k
+			end
 		end
 	end
 	local function link(a, b, c, s)
@@ -626,6 +628,7 @@ W.FlightMapShownAt = 0
 local function mapOpened()
 	W.Safe("flights", W.LearnFlights)
 	W.Safe("flight nodes", W.LearnFlightNodes)
+	if W.FlightKnown then W.Safe("flight known", W.FlightKnown.MapOpened) end -- (nil: /reload with the old file list)
 	times("MapOpened")
 	W.Fire("FLIGHTS")
 end
@@ -734,7 +737,7 @@ function W.FlightInfo(dest)
 end
 
 -- Whether `place` is a flight point on the currently open flight map that cannot be flown to
--- (not "CURRENT" and not "REACHABLE", e.g. "NONE" for an undiscovered flight point).
+-- (not "CURRENT" and not "REACHABLE", e.g. "DISTANT" for one the character doesn't have).
 function W.FlightUnreachable(place)
 	local shown = false
 	for _, f in ipairs({ TaxiFrame or false, FlightMapFrame or false }) do

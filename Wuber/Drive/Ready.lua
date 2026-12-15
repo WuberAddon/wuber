@@ -274,12 +274,12 @@ function DR.Readiness()
 	if lock == "provider" then add(false, W.L["Another addon drives for Wuber now."]) end
 	local runner = DR.Role() == "driver" and ch.captain == ""
 	if not DR.IsWarlock() and not runner then
-		add(ch.captain ~= "", ch.captain ~= "" and W.Lf("In %s's crew: you click the portal.", W.Short(ch.captain))
+		add(ch.captain ~= "", ch.captain ~= "" and W.Lf("In %s's crew: you click the portal.", W.Full(ch.captain))
 			or W.L["Set up driving to run a summoning service with a Warlock friend."])
 		local _, to = DR.LeadTarget()
 		if to then
 			add(false, W.L["You lead the group: only the leader can invite riders."],
-				{ W.Lf("Make %s leader", W.Short(to)), function() DR.HandLead(true) end })
+				{ W.Lf("Make %s leader", W.Full(to)), function() DR.HandLead(true) end })
 		end
 		return out
 	end
@@ -410,7 +410,7 @@ function DR.Readiness()
 				or W.L["Another window leads and invites; this one helps."])
 		elseif DR.Mode() ~= "raid" then -- raid summons never invite, so the lead does not matter
 			local lk, lname = DR.LeaderOf()
-			local who = lname and W.Short(lname) or W.L["Someone else"]
+			local who = lname and W.Full(lname) or W.L["Someone else"]
 			add(false, W.Lf("%s leads the group: only the leader can invite. Ask %s to make you leader.", who, who))
 		end
 	end

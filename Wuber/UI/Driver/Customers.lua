@@ -307,7 +307,8 @@ local function noteRow(s, b)
 	f.gift = T.ListButton(f, 180, 46, W.L["Gifted"], nil, "gift", "glow")
 	f.gift:SetPoint("RIGHT", f, "RIGHT", 0, 0)
 	safeScript(f.gift, "OnClick", function() s.pick("gifted") end)
-	T.Tip(f.gift, W.L["Gifted"], function()
+	T.Tip(f.gift, function() return dr("CanGift", s.c) == true and W.L["Gift ride"] or W.L["Gifted"] end, function()
+		if dr("CanGift", s.c) == true then return W.Lf("Gift %s's ride: no fare, no reminder, nobody is blocked.", short(s.c.name)) end
 		local at = giftOf(s.c and s.c.name)
 		if at then return W.Lf("You gave them a ride as a gift on %s. The stamp stops you gifting them twice.", dayText(at) or "?") end
 		return W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too."]
@@ -373,8 +374,10 @@ function D.CustomerMenu(s, list, item, c)
 	if not s.items.custnote then s.items.custnote = noteRow(s, s.list or s.frame.body) end
 	local at = giftOf(c.name)
 	local row = s.items.custnote
-	row.gift.label:SetText(at and W.Lf("Gifted %s", dayText(at) or "") or W.L["Gifted"])
-	row.gift.label:SetTextColor(T.RGB(at and "muted" or "white"))
+	-- (2.7.0) a ride still to be paid: "Gift ride" (whatever the stamp says); else the stamp, as before
+	local canGift = dr("CanGift", c) == true
+	row.gift.label:SetText(canGift and W.L["Gift ride"] or at and W.Lf("Gifted %s", dayText(at) or "") or W.L["Gifted"])
+	row.gift.label:SetTextColor(T.RGB((at and not canGift) and "muted" or "white"))
 	local rec = entry(c.name)
 	row.note.label:SetText((rec and S(rec.note)) and W.L["Edit note"] or W.L["Note..."])
 	row.fit()
@@ -424,6 +427,13 @@ function D.CustomerPick(s, id)
 		D.ShowSheet("note", c)
 		return true
 	elseif id == "gifted" then
+		if dr("GiftRide", c) == true then
+			dr("SetGifted", c.name) -- (2.7.0) the book keeps the date of the first one
+			toast(W.Lf("%s's ride is a gift", short(c.name)), "info")
+			s.frame:Close()
+			D.Refresh(true)
+			return true
+		end
 		local okG, at = dr("SetGifted", c and c.name)
 		if okG then
 			toast(W.Lf("%s stamped gifted %s", short(c and c.name), dayText(at) or W.L["today"]), "info")
@@ -515,8 +525,8 @@ function D.CrewOwnMark(r, m)
 				return
 			end
 			-- the other window sends and takes notes only once it has marked this one too
-			toast(on and W.Lf("Notes go to %s once it marks this window too", short(r.ownName))
-				or W.Lf("Notes no longer go to %s", short(r.ownName)), "info")
+			toast(on and W.Lf("Notes go to %s once it marks this window too", ScreensMod.crewName(r.ownName))
+				or W.Lf("Notes no longer go to %s", ScreensMod.crewName(r.ownName)), "info")
 		end)
 		T.Tip(r.own, W.L["My own window"], W.L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."])
 		r.ownLabel = T.Text(r, "caption", "muted", "CENTER", "medium")
