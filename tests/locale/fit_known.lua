@@ -50,7 +50,6 @@ return {
 			["sheet_places/folded | Sheets.lua:119(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Оставьте пусты�~')",
 			["simple_sheet/folded | Sheets.lua:119(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Оставьте пусты�~')",
 			["wizard_summoner/folded | Wizard.lua:534(Tokens.lua) sub | cut"] = "cut: cut short (\"...\") ('главный призыв�~')",
-			["inflight/folded | Home.lua:404(Tokens.lua) label | clipped"] = "clipped: cut by its view Home.lua:895 Frame (bottom by 8) ('Закрепить 50s')",
 		},
 		koKR = {
 			["console_open/unfolded | Earnings.lua:1072(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('칸을 누르세요')",
