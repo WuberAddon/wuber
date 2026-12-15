@@ -4,6 +4,11 @@
 -- tests/speed/runs.lua). The cost is the holding of each word of a line against every place name (Drive.Places' near,
 -- nearWord and the scan of a line), each pair first counting both words' letters. The limits below are what 2.6.5
 -- cost through the same meter and the same scene; the budget table (tests/speed/runs.lua) is not touched.
+-- (Real time and garbage, 2.7.0 review: the instruction meter does not see work done inside string functions, so a way
+-- of counting that builds new strings and patterns for each word and name looked cheap and made more garbage than the
+-- plain count. The fourth test holds the garbage: hearing words makes no new strings or tables per name, and a burst
+-- of lines makes less than the plain count did: 160 lines of new words, 284 KB before this change's letter pass
+-- and its reuse of the tables a line is read with, 1,444 KB with the string-built pattern, 177 KB now.)
 -- The second test holds the answer of nearWord to the plain rule: a word is near a name when the edit distance
 -- between them is within the name's typo allowance. The third holds the edit distance itself (Core.Places'
 -- EditDistance, which the cost went out of) to 2.6.5's answers for 20,000 made-up pairs.
@@ -202,5 +207,49 @@ test("place words: the edit distance answers as it did on 2.6.5 for 20,000 pairs
 	end
 	ok(checked == 20000, "pairs checked: " .. checked)
 	ok(far > 3000 and far < 19000, "pairs over the limit (both answers were tried): " .. far)
+	T.clean(w)
+end)
+
+-- a word of a chat line against a place name, over and over: no new string, table or pattern is made for a pair
+test("place words: holding words against place names makes no garbage per pair, and a burst of chat lines little", function()
+	local w, c = Scenes.world(H, {})
+	local W = c.W
+	local DR = W.Drive
+	local words = { "summon", "undercity", "orgrimmar", "stormwind", "ironforge", "thunder", "bluf", "darnassis", "tarren", "mill", "booty", "gadgetzan", "selling", "portal", "cheap", "thanks" }
+	local names = { "undercity", "orgrimmar", "stormwind", "ironforge", "thunderbluff", "darnassus", "gadgetzan", "ratchet", "everlook", "southshore" }
+	for _, n in ipairs(names) do W.EditDistance("warmup", n, 1) end -- (a name's letters are counted the first time it is used)
+	collectgarbage("collect") collectgarbage("stop")
+	local g0 = collectgarbage("count")
+	local calls = 0
+	for _ = 1, 40 do
+		for _, wd in ipairs(words) do
+			for _, n in ipairs(names) do W.EditDistance(wd, n, W.TyposAllowed(#n)) calls = calls + 1 end
+		end
+	end
+	local pairsKB = collectgarbage("count") - g0
+	collectgarbage("restart")
+	ok(calls == 6400, "pairs held: " .. calls)
+	ok(pairsKB < 2, ("the edit distance of %d pairs made %.1f KB of garbage"):format(calls, pairsKB))
+	-- 200 chat lines of words the place list has never seen, each line read once (its words first seen)
+	local lines = {}
+	local seed = 31337
+	local function rnd(n) seed = (seed * 1103515245 + 12345) % 2147483648 return seed % n + 1 end
+	for i = 1, 200 do
+		local t = {}
+		for k = 1, 8 do
+			local len, s = rnd(6) + 3, {}
+			for j = 1, len do s[j] = string.char(96 + rnd(26)) end
+			t[k] = table.concat(s)
+		end
+		lines[i] = t
+	end
+	DR.Mentions({ "warmup" })
+	for i = 1, 40 do DR.Mentions(lines[i]) end -- (the names' letters and the tables the reading keeps are made)
+	collectgarbage("collect") collectgarbage("stop")
+	g0 = collectgarbage("count")
+	for i = 41, 200 do DR.Mentions(lines[i]) end
+	local burstKB = collectgarbage("count") - g0
+	collectgarbage("restart")
+	ok(burstKB < 230, ("160 chat lines made %.1f KB of garbage"):format(burstKB))
 	T.clean(w)
 end)
