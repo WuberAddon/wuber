@@ -4420,10 +4420,10 @@ L["No unsure requests recorded yet."] = "Неясных запросов пок�
 L["Requests Wuber was unsure about"] = "Запросы, в которых Wuber не уверен"
 L["Type /wuber improve clear to empty this list."] = "Введите /wuber improve clear, чтобы очистить этот список."
 -- UI/Bug.lua & UI/Settings/Panel.lua (2.6.5: /wuber netreport)
-L["/wuber netreport: a network report to copy and share (counts only, no names)"] = "/wuber netreport: отчет о сети, чтобы скопировать и поделиться (только цифры, без имен)"
-L["How Wuber's messages went this session, as counts only: no player names. Wuber never sends this anywhere. Copy it and paste it where you like, for example the Wuber Discord, to help make Wuber faster."] = "Как проходили сообщения Wuber за этот сеанс, только в цифрах: без имен игроков. Wuber никуда это не отправляет. Скопируйте и вставьте куда угодно, например в Discord Wuber, чтобы помочь сделать Wuber быстрее."
-L["Network report"] = "Отчет о сети"
-L["Nothing to report yet. Play a little longer, then try again."] = "Пока нечего сообщить. Поиграйте еще немного и попробуйте снова."
+L["/wuber netreport: a network report to copy and share (counts only, no names)"] = "/wuber netreport: отчёт о сети, чтобы скопировать и поделиться (только цифры, без имён)"
+L["How Wuber's messages went this session, as counts only: no player names. Wuber never sends this anywhere. Copy it and paste it where you like, for example the Wuber Discord, to help make Wuber faster."] = "Как проходили сообщения Wuber за этот сеанс, только в цифрах: без имён игроков. Wuber никуда это не отправляет. Скопируйте и вставьте куда угодно, например в Discord Wuber, чтобы помочь сделать Wuber быстрее."
+L["Network report"] = "Отчёт о сети"
+L["Nothing to report yet. Play a little longer, then try again."] = "Пока нечего сообщить. Поиграйте ещё немного и попробуйте снова."
 -- Drive/Raincheck.lua & UI/Driver/Customers.lua & UI/Driver/Rows.lua (2.6.5 step 09h-a: Ride coupons; translated in 09ht)
 L["Coupon available"] = "Купон доступен"
 L["Coupon redeemed"] = "Купон погашен"
@@ -4442,8 +4442,8 @@ L["Taller lists show more rows."] = "В высоком окне списки п�
 L["Window height"] = "Высота окна"
 L["Window height changes after combat"] = "Высота окна изменится после боя"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "Новые эффекты для каждой поездки: новое открытие портала, пассажиры, поднятые лучом, момент благодарности и золотые эффекты для Основателей."
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Пассажиры находят водителей быстрее и надёжнее: Wuber сначала использует канал вашей фракции и переходит на шёпот, если каналы недоступны."
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "Все %d перелётов. Отлично!"

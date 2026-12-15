@@ -761,7 +761,7 @@ L["Bounty offers: drivers are online right now."] = "悬赏：现在有司机在
 L["Bounty offers: not while your raid runs summons."] = "悬赏：团队召唤进行期间不可用。"
 L["Bounty offers: only for a town or city."] = "悬赏：仅限城镇或城市。"
 L["Bounty offers: you are already there."] = "悬赏：你已经在那里了。"
-L["Bounty offers: Wuber can't send messages right now."] = "悬赏：Wuber暂时无法发送消息。"
+L["Bounty offers: Wuber can't send messages right now."] = "悬赏报价：Wuber暂时无法发送消息。"
 L["Bounty offers: you already have one pinned."] = "悬赏：你已发布了一个悬赏。"
 L["Bounty offers: you are an open driver."] = "悬赏：你是开放中的司机。"
 
@@ -4304,8 +4304,8 @@ L["Rush Hour"] = "高峰时段"
 L["Complete 3 paid summons within 20 minutes."] = "在 20 分钟内完成 3 次付费召唤。"
 
 L["Your Wuber Helper is out of date: wuber.io/helper"] = "你的 Wuber Helper 已过时：wuber.io/helper"
-L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "新司机可按五步完成首次出车，并新增十枚驾驶奖章、已帮助乘客数、先驱司机进度及设置中的服务器类型记忆。"
-L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "点击者可查看点击次数、班次总结卡、求助提示及传送门间的“留下”选项，乘客也能更快看到开放的司机。"
+L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "新司机可按五步完成首个班次，并新增十枚驾驶奖章、已帮助乘客数、先驱司机进度及设置中的服务器类型记忆。"
+L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "传送门点击者可查看点击次数、班次总结卡、点击者请求提示及传送门间的“留下”选项，乘客也能更快看到开放的司机。"
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
 L["Goal reached"] = "目标已达成"
 -- FX/Moments.lua (2.6.5 after dark: the thanks after a ride)
@@ -4343,8 +4343,8 @@ L["Taller lists show more rows."] = "更高的列表可显示更多行。"
 L["Window height"] = "窗口高度"
 L["Window height changes after combat"] = "窗口高度将在战斗后更改"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "每次行程均有全新特效：全新的传送门开启效果、乘客传送光束、感谢乘坐时刻，以及创始人专属金色特效。"
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "乘客能更快、更稳定地找到司机：Wuber会优先使用本阵营频道，频道不可用时通过密语继续通信。"
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "全部 %d 条飞行路线已开。干得好！"
