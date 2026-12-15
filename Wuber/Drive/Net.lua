@@ -464,7 +464,7 @@ local function afterChange()
 		elseif c.gifted and r.giftSent ~= c.state then
 			-- (2.7.0) the rider is told, and told again at each later step (a lost whisper must not leave them paying)
 			r.giftSent = c.state
-			W.SendGift(r.id, r.buyer)
+			W.SendGift(r.id, r.buyer, c.crewRide and "crew")
 		elseif r.price and c.price ~= r.price and c.coupon ~= "available" and c.coupon ~= "redeemed"
 			and (c.state == "joined" or c.state == "queued" or c.state == "invited") then
 			c.price = r.price
@@ -511,7 +511,7 @@ local function logNet(what)
 end
 
 local function decline(ride, buyer, reason)
-	logNet("wdec")
+	if not call("CrewRideKey", W.Key(buyer)) then logNet("wdec") end
 	local k = W.Key(buyer)
 	if k then
 		NET.held[k] = now()
@@ -535,8 +535,8 @@ local function onRequest(ride)
 	if type(ride) ~= "table" then return end
 	local id, buyer = str(ride.id), str(ride.buyer)
 	if not id or not buyer then return end
-	logNet("wreq")
 	local key = W.Key(buyer)
+	if not call("CrewRideKey", key) then logNet("wreq") end -- (2.7.0) a crew ride is no demand
 	if not key then return end
 	if isBlocked(key) then
 		call("BlockedAskToast", buyer)
@@ -628,6 +628,10 @@ local function onRequest(ride)
 	if deal and deal < kept then kept = deal NET.rides[ckey].price, c.wuberPrice = kept, kept end
 	local charged = tonumber(kept) or tonumber(c.price) or current
 	local covered = c.coupon == "available" or c.coupon == "redeemed"
+	if c.crewRide then
+		kept, charged, covered = 0, 0, false
+		c.price, c.wuberPrice, NET.rides[ckey].price = 0, 0, 0
+	end
 	if covered then
 		if not c.fullFare and (tonumber(kept) or 0) > 0 then c.fullFare = kept end
 		c.price = 0
@@ -637,7 +641,7 @@ local function onRequest(ride)
 	local before = ahead(c)
 	-- 2.3.0: a raincheck (R field 7) the book takes lowers the fare due; A's last
 	-- field tells the rider it was taken. The book decides; the sender is the event's sender.
-	local taken = ride.voucher ~= nil and call("RaincheckRedeem", ride.voucher, key, charged, c) == true
+	local taken = ride.voucher ~= nil and not c.crewRide and call("RaincheckRedeem", ride.voucher, key, charged, c) == true
 	if taken then
 		-- the fare due is kept like a locked price; the crew windows hear it (ST flag v)
 		NET.rides[ckey].price, c.wuberPrice = c.price, c.price
@@ -652,6 +656,10 @@ local function onRequest(ride)
 	-- a fare the driver covers (a coupon) is quoted as 0; a raincheck named in the request keeps its quote
 	local free = covered and ride.voucher == nil
 	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, free and 0 or charged, taken or nil, free or nil)
+	if c.crewRide then
+		NET.rides[ckey].giftSent = c.state
+		W.SendGift(id, buyer, "crew")
+	end
 	sendStage(c, NET.rides[ckey]) -- invited already (the invite goes out at once with room)
 	checkQueue()                  -- still waiting: their place in the queue
 	checkBeacon()
@@ -682,6 +690,7 @@ end
 local function onRating(rideId, buyer, stars)
 	rideId, buyer, stars = str(rideId), str(buyer), tonumber(plain(stars))
 	if not rideId or not buyer or not stars or NET.rated[rideId] then return end
+	if call("CrewRideKey", W.Key(buyer)) then return end -- (2.7.0) no rating for a crew ride
 	if isBlocked(W.Key(buyer) or "") then return end -- (never from a blocked rider)
 	stars = math.floor(stars)
 	if stars < 1 or stars > 5 then return end

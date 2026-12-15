@@ -355,13 +355,13 @@ function W.SendStage(id, stage, buyer, payee, crew)
 end
 
 -- (2.7.0) Tells the rider this ride is a gift: S with the stage "gift". A rider's Wuber before 2.7.0 knows no such
--- stage and drops it. Returns whether it was sent.
-function W.SendGift(id, buyer)
+-- stage and drops it. Returns whether it was sent. stage "crew": the gift is a ride for one of the driver's crew.
+function W.SendGift(id, buyer, stage)
 	id = rideId(id)
 	if not id then return false end
 	local to = target(findIncoming(id, W.Key(buyer)), buyer)
 	if not to then return false end
-	return W.SendTo(to, "S", id, "gift")
+	return W.SendTo(to, "S", id, stage or "gift")
 end
 
 -- Tells the rider their place in the queue: whispers P (rideId, position 1 = next, eta

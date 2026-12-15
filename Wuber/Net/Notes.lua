@@ -254,7 +254,7 @@ local function endedFact(r)
 end
 
 W.Listen("RIDE", function(r)
-	if type(r) ~= "table" then return end
+	if type(r) ~= "table" or r.crewRide then return end
 	local rank = RANK[r.state] or 0
 	if not ENDED[r.state] then
 		if rank > (top[r] or 0) then top[r] = rank end

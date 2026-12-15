@@ -316,6 +316,7 @@ function DR.LogRaid(name)
 	local l = log()
 	local k = W.Key(name)
 	if not l or not k then return end
+	if (DR.CrewRideKey and DR.CrewRideKey(k)) then return end -- (2.7.0) a crew ride counts for nothing
 	local t = now()
 	if raidSeen[k] and t - raidSeen[k] < 600 then return end
 	raidSeen[k] = t
@@ -569,7 +570,7 @@ end)
 -- "paid"), when Drive.Queue counts it in the session (DR.CountRide)
 local counted = setmetatable({}, { __mode = "k" })
 local function countRide(c)
-	if type(c) ~= "table" or counted[c] or locked() then return end
+	if type(c) ~= "table" or counted[c] or c.crewRide or locked() then return end
 	counted[c] = true
 	local me = W.Key(W.Me())
 	local cashier = c.cashier and W.Key(c.cashier)

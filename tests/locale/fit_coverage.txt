@@ -258,6 +258,7 @@ drawn	Count a smaller payment as paid
 drawn	Coupon available
 drawn	Coupon redeemed
 drawn	Crew
+drawn	Crew ride
 drawn	Crew messages: %d sent, %d refused, %d heard
 drawn	Crowns over heads (nameplates)
 drawn	Custom

@@ -38,7 +38,6 @@ local function says(r, text)
 end
 
 local HELPING, LEAVE = "You're helping Anita right now", "Leave their group first, then ask for a ride."
-local CREW = "You're on their crew, so they can't take you as a rider."
 local HOLD, BLOCKED = "Try again a little later.", "They can't take your request."
 
 local function markedHelper(w, d, DR)
@@ -70,13 +69,13 @@ test("why no: a helper gets the reason 'helper' from a 2.7.0 driver", function()
 	T.clean(w)
 end)
 
-test("why no: a crew member is told they are on the crew; an older rider keeps 'blocked'", function()
+test("why no: a crew member is not refused (2.7.0 crew ride), by a new or an older rider app", function()
 	for _, ver in ipairs({ "2.7.0", false }) do
 		local w, d, r, DR = setup(ver or nil)
 		ok(DR.AddPlainHelper(RIDER), "added to the crew")
 		book(w, d, r)
-		eq(r.W.ride.reason, ver and "crew" or "blocked")
-		ok(says(r, ver and CREW or BLOCKED), "the line (" .. table.concat(r:visibleTexts(), " | ") .. ")")
+		served(d, r, "crew")
+		eq(r.W.ride.price, 0, "nothing to pay")
 		T.clean(w)
 	end
 end)

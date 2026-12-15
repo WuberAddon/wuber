@@ -102,11 +102,15 @@ DR.CREW_NEED = 3
 W.LWords(function() DR.CREW_LINE = W.L["Open needs 2 others in your group to click the portal: invite them from Crew."] end) -- a string other files read at use
 
 -- The people in my group who can click the portal: me and the crew members in my group who are online (the game
--- keeps a disconnected member in the group, but they cannot click).
+-- keeps a disconnected member in the group, but they cannot click). (2.7.0) The one being summoned on a crew ride
+-- cannot click their own portal: not counted until they have landed.
+local BEING_SUMMONED = { invited = true, joined = true, summoning = true, waiting = true }
 function DR.CrewHere()
 	local n = 0
 	for _, m in ipairs(DR.Crew()) do
-		if m.here and (m.me or DR.Online(DR.units[m.key]) ~= false) then n = n + 1 end
+		local c = not m.me and DR.customers and DR.customers[m.key]
+		local riding = c and c.crewRide and BEING_SUMMONED[c.state]
+		if m.here and not riding and (m.me or DR.Online(DR.units[m.key]) ~= false) then n = n + 1 end
 	end
 	return n
 end

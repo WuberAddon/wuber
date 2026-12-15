@@ -291,6 +291,7 @@ local function buildDone(body)
 		UI.Dismiss()
 	end)
 	T.Tip(s.done, W.L["Done"], function()
+		if s.crew then return W.L["Back to the list of drivers."] end
 		return s.unpaid and W.L["Back to the drivers. An unpaid ride isn't saved in Trips."] or W.L["Back to the drivers. This trip is saved in Trips."]
 	end, "ANCHOR_TOP")
 	-- the arrival share (5.12): once per ride, in a group, never in combat
@@ -399,10 +400,11 @@ local function buildDone(body)
 		s.unpaid = unpaid and true or false
 		-- the screen can open a moment before the ride is marked unpaid: stop any celebration then
 		if unpaid and s.ring then s.token = nil s.ring:Stop() end
-		for _, st in ipairs(s.stars) do setShown(st, not unpaid) end
+		s.crew = r and r.crewRide and true or false -- (2.7.0) a crew ride: no rating, nothing saved
+		for _, st in ipairs(s.stars) do setShown(st, not unpaid and not s.crew) end
 		setShown(av, not unpaid)
 		setShown(rate.q, not unpaid)
-		setShown(rate.note, not unpaid)
+		setShown(rate.note, not unpaid and not s.crew)
 		setShown(s.unpaidText, unpaid)
 		if unpaid then
 			s.title:SetText(W.L["Ride ended"])
@@ -426,6 +428,19 @@ local function buildDone(body)
 			rate:ClearAllPoints()
 			rate:SetPoint("TOP", f, "TOP", 0, -88)
 			s.rateY = 88
+			s.habit:Hide()
+			sp:Hide()
+			fp:Hide()
+			s.centreTop()
+			return
+		end
+		if s.crew then
+			rate:SetHeight(96)
+			rate:ClearAllPoints()
+			rate:SetPoint("TOP", f, "TOP", 0, -112)
+			s.rateY = 112
+			s.title:SetText(W.PlaceLabel(rv.dest))
+			rate.q:SetText(W.L["Crew ride"])
 			s.habit:Hide()
 			sp:Hide()
 			fp:Hide()
