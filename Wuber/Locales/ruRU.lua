@@ -1065,6 +1065,10 @@ L["This ride didn't work out"] = "Поездка не удалась"
 L["Something went wrong along the way. Try another driver."] = "По дороге что-то пошло не так. Попробуйте другого водителя."
 L["%s can't take this one"] = "%s не может взять эту поездку"
 L["They can't take your ride right now."] = "Он сейчас не может взять вашу поездку."
+L["You're helping %s right now"] = "Вы сейчас помогаете: %s"
+L["Leave their group first, then ask for a ride."] = "Сначала выйдите из группы, потом просите поездку."
+L["You're on their crew, so they can't take you as a rider."] = "Вы в этой команде, поэтому поездку заказать нельзя."
+L["Try again a little later."] = "Попробуйте чуть позже."
 
 -- UI/Moments.lua
 L["Accept the summon to %s!"] = "Примите призыв в %s!"

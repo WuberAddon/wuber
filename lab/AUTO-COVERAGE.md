@@ -207,6 +207,9 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | stow_payoff | AutoLayout2.lua | folded |
 | stow_list | AutoLayout2.lua | folded |
 | pay_part | AutoLayout2.lua | folded+unfolded |
+| sorry_why_helper | AutoLayout2.lua | folded |
+| sorry_why_crew | AutoLayout2.lua | folded |
+| sorry_why_hold | AutoLayout2.lua | folded |
 | login_paused | none: stays a hand step (see below) | folded |
 | login_drive | none: stays a hand step (see below) | folded |
 

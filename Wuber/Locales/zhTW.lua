@@ -1063,6 +1063,10 @@ L["This ride didn't work out"] = "這趟行程沒有成功"
 L["Something went wrong along the way. Try another driver."] = "途中出了點問題。請試試其他司機。"
 L["%s can't take this one"] = "%s 無法接這一單"
 L["They can't take your ride right now."] = "他們現在無法接你的行程。"
+L["You're helping %s right now"] = "你正在幫%s的忙"
+L["Leave their group first, then ask for a ride."] = "先離開對方的隊伍，再叫車。"
+L["You're on their crew, so they can't take you as a rider."] = "你是對方的隊員，不能以乘客身分下單。"
+L["Try again a little later."] = "請稍後再試。"
 
 -- UI/Moments.lua
 L["Accept the summon to %s!"] = "接受前往 %s 的召喚！"

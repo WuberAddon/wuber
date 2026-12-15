@@ -1063,6 +1063,10 @@ L["This ride didn't work out"] = "이 탑승은 성사되지 않았습니다"
 L["Something went wrong along the way. Try another driver."] = "도중에 문제가 생겼습니다. 다른 기사를 시도해 보세요."
 L["%s can't take this one"] = "%s님은 이번 건을 받을 수 없습니다"
 L["They can't take your ride right now."] = "지금은 탑승을 받을 수 없습니다."
+L["You're helping %s right now"] = "지금 %s님을 돕는 중입니다"
+L["Leave their group first, then ask for a ride."] = "먼저 그 파티에서 나간 뒤 이동을 요청하세요."
+L["You're on their crew, so they can't take you as a rider."] = "같은 팀원이라 승객으로 받을 수 없습니다."
+L["Try again a little later."] = "잠시 후 다시 시도하세요."
 
 -- UI/Moments.lua
 L["Accept the summon to %s!"] = "%s(으)로 가는 소환을 수락하세요!"
