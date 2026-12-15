@@ -223,8 +223,8 @@ local function Tooltip(pin)
 	local Th = W.Theme
 	local d = Driver(pin.key)
 	if not (type(Th) == "table" and type(Th.TipShow) == "function" and d) then return end
-	local name = Text(d.name, "?")
-	local service = Text(d.service, name)
+	local name = W.ShowName(Text(d.name, "?"), "driver", "as")
+	local service = W.ShowService(Text(d.service, name), Text(d.name, "?"))
 	local lines = {}
 	local function add(words, colour) lines[#lines + 1] = { words, colour } end
 	if service ~= name then add(name, "muted") end

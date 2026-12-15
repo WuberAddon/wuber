@@ -129,7 +129,7 @@ end
 local function offlineCrew()
 	local names = {}
 	for _, m in ipairs(DR.Crew()) do
-		if m.here and not m.me and DR.CrewOffline(m.key) then names[#names + 1] = W.Full(m.name) end
+		if m.here and not m.me and DR.CrewOffline(m.key) then names[#names + 1] = W.ShowName(m.name, "driver", "full") end
 	end
 	return names
 end
@@ -184,7 +184,7 @@ end
 local function missingCrew()
 	local names = {}
 	for _, m in ipairs(DR.Crew()) do
-		if not m.me and not m.here then names[#names + 1] = W.Full(m.name) end
+		if not m.me and not m.here then names[#names + 1] = W.ShowName(m.name, "driver", "full") end
 	end
 	return names
 end
@@ -273,7 +273,7 @@ function DR.CrewParkedLine()
 	end
 	local all = {}
 	for _, m in ipairs(DR.Crew()) do
-		if not m.me then all[#all + 1] = W.Full(m.name) end
+		if not m.me then all[#all + 1] = W.ShowName(m.name, "driver", "full") end
 	end
 	return W.Lf("Crew on call: invite %s when a rider is waiting.", table.concat(all, ", "))
 end
@@ -899,6 +899,13 @@ function DR.WhoIs(key)
 	return key and (key:gsub("^%l", string.upper):match("^(%S+)")) or "?"
 end
 
+-- (2.7.1) DR.WhoIs for a screen, a line or a toast (W.ShowName: "Streaming: hide names"). Whispers and net text keep DR.WhoIs.
+function DR.WhoShown(key)
+	local real = DR.WhoIs(key)
+	if type(key) ~= "string" or key == "" or key == myKey() or not W.StreamOn() then return real end
+	return W.ShowName(key, "driver", "full")
+end
+
 ---------------------------------------------------------------------------
 -- Soul Shards
 ---------------------------------------------------------------------------
@@ -919,7 +926,7 @@ function DR.TeamShards()
 	for _, x in ipairs(peers) do
 		local s = x.peer.shards or -1
 		if s >= 0 then total = total + s end
-		parts[#parts + 1] = W.Full(x.peer.name) .. " " .. (s >= 0 and s or "?")
+		parts[#parts + 1] = W.ShowName(x.peer.name, "driver", "full") .. " " .. (s >= 0 and s or "?")
 	end
 	return total, table.concat(parts, "   ")
 end

@@ -341,7 +341,7 @@ local function drawRow(r, e, day, w)
 	local driver
 	if not e.done and W.DriverList and W.DriverList.OpenFor then
 		local d = W.DriverList.OpenFor(spot.place)[1]
-		if d then driver = tostring(d.name or d.key) .. " \194\183 " .. W.Money(d.price) end
+		if d then driver = W.ShowName(tostring(d.name or d.key), "driver", "as") .. " \194\183 " .. W.Money(d.price) end
 	end
 	y = put(r.driver, r, PAD, y, driver)
 	local button = nil

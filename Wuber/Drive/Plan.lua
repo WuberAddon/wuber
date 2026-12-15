@@ -301,7 +301,7 @@ local function addCall(plan, add, whisperOf, chatMode, c, key)
 		ok = add({ line })
 	end
 	if not ok then return false end
-	local who, marks = DR.ShortOf and DR.ShortOf(key) or key, plan.marks
+	local who, marks = DR.ShortShown and DR.ShortShown(key) or key, plan.marks
 	if greets then marks[#marks + 1] = { kind = "greet", c = c } end
 	marks[#marks + 1] = { kind = "callsum", c = c, summoner = key }
 	plan.doing[#plan.doing + 1] = W.Lf("Ask %s to summon %s", who, short(c.name))
@@ -458,7 +458,7 @@ local function raidTitle(plan)
 	elseif busyName and busyCaster ~= W.myKey then
 		plan.color = "alert"
 		plan.title = W.L["CLICK THE PORTAL"]
-		plan.sub = W.Lf("right-click the portal (%s summons %s)", tostring((DR.ShortOf and DR.ShortOf(busyCaster)) or W.L["a Warlock"]), short(busyName))
+		plan.sub = W.Lf("right-click the portal (%s summons %s)", tostring((DR.ShortShown and DR.ShortShown(busyCaster)) or W.L["a Warlock"]), short(busyName))
 	elseif call("IsPaused") == true then
 		plan.color, plan.title, plan.sub = "wait", W.Lf("Paused · %s waiting", n), W.L["nobody is summoned: tap Resume"]
 	elseif W.IsWarlock() and opts().needShards ~= false and (call("Shards") == 0 or plan.simDry) then
@@ -511,7 +511,7 @@ local function title(plan)
 			plan.color = "alert"
 			plan.title = W.L["CLICK THE PORTAL"]
 			local p = busyCaster and DR.peers and DR.peers[busyCaster]
-			local who = (p and p.name and short(p.name)) or (busyCaster and call("WhoIs", busyCaster)) or W.L["your crew"]
+			local who = (p and p.name and short(p.name)) or (busyCaster and call("WhoShown", busyCaster)) or W.L["your crew"]
 			plan.sub = W.Lf("right-click the portal (%s is casting)", tostring(who))
 		end
 		if also then plan.sub = W.Lf("%s · also %s", plan.sub, also) end
@@ -537,7 +537,7 @@ local function title(plan)
 		plan.sub = call("CrewParkedLine") or call("CrewWaitLine") or DR.CREW_LINE
 	elseif plan.up and W.IsWarlock() and not plan.mayCast then
 		plan.color = "wait"
-		plan.title = W.Lf("%s summons %s", tostring(call("WhoIs", plan.turn) or W.L["Your crew"]), short(plan.up.name))
+		plan.title = W.Lf("%s summons %s", tostring(call("WhoShown", plan.turn) or W.L["Your crew"]), short(plan.up.name))
 		plan.sub = W.L["click the portal here when it opens"]
 	elseif plan.up and plan.dry then
 		plan.color = "wait"
@@ -546,7 +546,7 @@ local function title(plan)
 		if DR.SimHooks then plan.sub = W.Lf("%s isn't in test mode: a real summon needs Soul Shards", short(plan.up.name)) end
 	elseif plan.up and not W.IsWarlock() then
 		plan.color = "wait"
-		local who = plan.turn and DR.ShortOf and DR.ShortOf(plan.turn)
+		local who = plan.turn and DR.ShortShown and DR.ShortShown(plan.turn)
 		plan.title = W.Lf("%s summons %s", who or W.L["Your Warlock"], short(plan.up.name))
 		plan.sub = (now() - (plan.up.calledAt or -100) < CALL_AGAIN) and W.L["asked in chat - click the portal when it opens"]
 			or W.L["click the portal when it opens"]

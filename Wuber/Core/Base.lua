@@ -766,6 +766,7 @@ W.DEFAULTS = {
 	showNotes = true,       -- "Show my notes on players" (Net.Notes): marks and lines from the player's own private notes; they never leave the PC
 	suggestions = true,     -- "Suggestions" (UI.Rider.Home / Cards): "For you" suggestions on Ride home
 	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
+	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wuber's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default
 	theme = "classic",      -- window theme: "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean" or "rose" (Theme.Tokens)
 }
 

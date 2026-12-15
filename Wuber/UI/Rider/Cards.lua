@@ -63,7 +63,7 @@ local function toggleFav(key, name)
 		W.db.favs[key] = on or nil
 		W.Fire("SETTINGS", "favs")
 	end
-	local who = name and W.Short(name) or W.L["This driver"]
+	local who = name and W.ShowName(name, "driver") or W.L["This driver"]
 	UI.Toast(on and W.Lf("%s is a favourite. We'll tell you when they're online.", who) or W.Lf("%s is no longer a favourite", who), on and "fav" or "info")
 	UI.Refresh(true)
 	return on
@@ -79,7 +79,7 @@ local function hideDriver(key, name)
 		W.db.hidden[key] = true
 		W.Fire("SETTINGS", "hidden")
 	end
-	UI.Toast(W.Lf("%s is hidden. Show them again in Settings.", name and W.Short(name) or W.L["That driver"]), "info")
+	UI.Toast(W.Lf("%s is hidden. Show them again in Settings.", name and W.ShowName(name, "driver") or W.L["That driver"]), "info")
 	UI.Refresh(true)
 end
 UI.HideDriver = hideDriver
@@ -314,8 +314,8 @@ local function buildCard(parent)
 	end, function(self)
 		local d = self.view
 		if not d then return nil end
-		local lines = W.Lf("%s summons you to %s for %s.", d.name, W.PlaceLabel(d.dest), money(d.price))
-		if d.summoner then lines = W.Lf("%s runs it; %s (a Warlock) summons you to %s for %s. You pay %s.", d.name, d.summoner, W.PlaceLabel(d.dest), money(d.price), d.summoner) end
+		local lines = W.Lf("%s summons you to %s for %s.", d.who or d.name, W.PlaceLabel(d.dest), money(d.price))
+		if d.summoner then lines = W.Lf("%s runs it; %s (a Warlock) summons you to %s for %s. You pay %s.", d.who or d.name, d.summoner, W.PlaceLabel(d.dest), money(d.price), d.summoner) end
 		-- (design 2) the crown after the name is gone: its words are here
 		if d.creator then lines = lines .. W.L[" A Wuber founder. Wuber was made by this driver's team."] end
 		local look = T.PioneerLook(d.key) -- the shipped list only; a founder: none
@@ -385,7 +385,7 @@ local function cardMarks(c, d)
 	end
 	setShown(av.disc, not has)
 	setShown(av.initial, not has and not crown and not vigCrown)
-	local initial = initialOf(d.name or d.service)
+	local initial = initialOf(d.who or d.service)
 	if av.initialShown ~= initial then
 		av.initialShown = initial
 		av.initial:SetText(initial)
@@ -889,7 +889,7 @@ end
 local function forYouChipText(it)
 	local place = W.PlaceLabel(it.place)
 	local d = type(it.driver) == "table" and it.driver or nil
-	local dName = d and (S(d.service) or S(d.name) or S(d.key)) or nil
+	local dName = d and ((S(d.service) and W.ShowService(S(d.service), S(d.name))) or (S(d.name) and W.ShowName(S(d.name), "driver", "as")) or (S(d.key) and W.ShowName(S(d.key), "driver", "as"))) or nil
 	local dPrice = d and money(N(d.price) or 0) or nil
 	local n = math.max(1, N(it.count) or 1)
 	if it.kind == "home" then

@@ -714,7 +714,7 @@ local function onCancel(rideId, buyer)
 	local rank = tonumber(call("Rank", c and c.state or "")) or 0
 	local summoning = tonumber(call("Rank", "summoning")) or 99
 	if type(c) == "table" and rank >= summoning then
-		W.Print(W.Lf("%s cancelled on Wuber, but the summon has begun.", c.name))
+		W.Print(W.Lf("%s cancelled on Wuber, but the summon has begun.", W.ShowName(c.name, "rider", "as")))
 		return
 	end
 	NET.rides[key] = nil
@@ -722,7 +722,7 @@ local function onCancel(rideId, buyer)
 		call("Do", "DROP", c.name) -- first: the book frees a raincheck tied to this ride while it still has its id
 		c.wuberRide, c.wuberBuyer, c.wuberPrice = nil, nil, nil
 	end
-	W.Print(W.Lf("%s cancelled their Wuber ride.", W.CleanName(buyer)))
+	W.Print(W.Lf("%s cancelled their Wuber ride.", W.ShowName(W.CleanName(buyer) or "?", "rider", "as")))
 end
 
 local function onRating(rideId, buyer, stars)
@@ -734,7 +734,7 @@ local function onRating(rideId, buyer, stars)
 	if stars < 1 or stars > 5 then return end
 	NET.rated[rideId] = true
 	DR.LogRating(rideId, buyer, stars)
-	W.Print(W.Plural(stars, "%2$s rated the ride %1$d star.", "%2$s rated the ride %1$d stars.", W.CleanName(buyer) or buyer))
+	W.Print(W.Plural(stars, "%2$s rated the ride %1$d star.", "%2$s rated the ride %1$d stars.", W.ShowName(W.CleanName(buyer) or buyer, "rider", "as")))
 end
 
 local function guarded(where, fn)

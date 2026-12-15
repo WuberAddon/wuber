@@ -165,8 +165,9 @@ function showTradePay()
 		-- a stranger opened trade mid-ride: no "Type 50 in silver" under their trade, a warning
 		if tradePay then tradePay:Hide() end
 		local raw = (rv or rideView() or {}).raw or {}
-		local payTo = S(raw.payto) or (S(raw.driver) and W.Short(raw.driver)) or W.L["your driver"]
-		UI.Toast(W.Lf("%s isn't your driver or crew. Don't pay this trade: pay %s.", W.Short(S(call(W.UnitName, "npc")) or partner), payTo), "warn")
+		local payTo = (S(raw.payto) and (S(raw.payee) and W.ShowName(S(raw.payee), "driver") or W.ShowName(S(raw.payto), "driver")))
+			or (S(raw.driver) and W.ShowName(raw.driver, "driver")) or W.L["your driver"]
+		UI.Toast(W.Lf("%s isn't your driver or crew. Don't pay this trade: pay %s.", W.ShowName(S(call(W.UnitName, "npc")) or partner, "rider"), payTo), "warn")
 		return
 	end
 	if not rv then

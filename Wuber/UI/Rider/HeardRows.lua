@@ -99,7 +99,7 @@ end
 local function fillRow(row, r)
 	row.heardKey = r.key
 	local price = r.price and W.Money(r.price) or WORDS.noPrice
-	row:SetTitle(r.name)
+	row:SetTitle(W.ShowName(r.name, "seller", "as"))
 	local whispered = W.Heard.WasWhispered(r.key)
 	if whispered then
 		row:SetSub(WORDS.whispered)
@@ -114,7 +114,7 @@ local function fillRow(row, r)
 		T.Reserve(row.button, { WORDS.button })
 	end
 	local ask = "WTB summon to " .. r.place .. (r.price and (" for " .. W.Money(r.price)) or "")
-	row.heardTip.title = W.Lf("Whisper %s", r.name)
+	row.heardTip.title = W.Lf("Whisper %s", W.ShowName(r.name, "seller", "as"))
 	-- (the whisper itself, ask, is what gets sent: English, never translated)
 	if r.text ~= "" then
 		row.heardTip.body = W.Lf("Sends one whisper from you: \"%s\". After that it is between you and them. Wuber does not follow this ride.\nThey wrote: \"%s\"", ask, r.text)

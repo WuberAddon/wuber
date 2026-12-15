@@ -159,9 +159,9 @@ local function placeKey(raw)
 end
 
 local function driverName(d)
-	local svc = S(d.service)
+	local svc = S(d.service) and W.ShowService(S(d.service), S(d.name))
 	if svc and svc ~= "" then return svc end
-	local nm = S(d.name)
+	local nm = S(d.who) or (S(d.name) and W.ShowName(S(d.name), "driver", "as"))
 	if nm and nm ~= "" then return nm end
 	local sh = S(d.short)
 	if sh and sh ~= "" then return sh end

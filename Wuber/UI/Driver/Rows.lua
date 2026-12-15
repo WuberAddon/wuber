@@ -307,6 +307,8 @@ end
 function D.CopyName(c, anchor)
 	local name = type(c) == "table" and S(c.name) or nil
 	if not name then return nil end
+	-- (2.7.1) the copy box shows the whole real name: never while names are hidden
+	if W.StreamOn() then toast(W.L["Names are hidden while Streaming is on."], "info") return nil end
 	copyFrame = copyFrame or buildCopyName()
 	copyFrame.copyText = name
 	placeCopyName(copyFrame, anchor)
@@ -561,7 +563,7 @@ function D.Row(parent, w)
 		if self.raidRow then return D.RaidRowClick(self.c, button or "LeftButton") end
 		D.RowClick(self.c, button or "LeftButton", self)
 	end)
-	T.Tip(r, function(self) return S(self.c and self.c.name) or W.L["Rider"] end, function(self)
+	T.Tip(r, function(self) local n = self.c and S(self.c.name) return n and W.ShowName(n, "rider", "as") or W.L["Rider"] end, function(self)
 		if self.raidRow then return D.RaidTip(self.c) end
 		return D.RowTip(self.c)
 	end)

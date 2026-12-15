@@ -97,7 +97,7 @@ function UI.HelpingTip(key)
 	local r = W.ride
 	if r and r.driverKey == key and (r.state == "arrived" or r.state == "paid" or r.state == "done") then return nil end
 	local d = UI.Driver(key)
-	return W.Lf("You're helping %s right now", d and d.short or W.Short(key)) .. "\n"
+	return W.Lf("You're helping %s right now", d and d.short or W.ShowName(key, "driver")) .. "\n"
 		.. W.L["Leave their group first, then ask for a ride."]
 end
 
@@ -355,7 +355,7 @@ local function buildConfirm(body)
 	T.Tip(row, function() return card.service.wuberText end, function()
 		local d = s.last
 		if not d then return nil end
-		local line = W.Lf("%s summons you to %s.", d.name, W.PlaceLabel(d.dest))
+		local line = W.Lf("%s summons you to %s.", d.who or d.name, W.PlaceLabel(d.dest))
 		if d.team >= 3 then
 			return line .. " " .. W.L["Their crew clicks the portal: nobody else needed."]
 		elseif not d.onCall then
@@ -1060,15 +1060,15 @@ local function buildFinding(body)
 			if curKey and entry.key == curKey then break end
 			local dec = declinedByKey[entry.key]
 			if dec then
-				parts[#parts + 1] = W.Lf("Asking %s · declined", dec.name or entry.name)
+				parts[#parts + 1] = W.Lf("Asking %s · declined", W.ShowName(dec.name or entry.name, "driver", "as"))
 			else
-				parts[#parts + 1] = W.Lf("Asking %s · no answer", entry.name)
+				parts[#parts + 1] = W.Lf("Asking %s · no answer", W.ShowName(entry.name, "driver", "as"))
 			end
 		end
 		if bs.accepted then
-			parts[#parts + 1] = W.Lf("Asking %s · accepted", bs.accepted.name)
+			parts[#parts + 1] = W.Lf("Asking %s · accepted", W.ShowName(bs.accepted.name, "driver", "as"))
 		elseif bs.asking then
-			parts[#parts + 1] = W.Lf("Asking %s...", bs.asking.name)
+			parts[#parts + 1] = W.Lf("Asking %s...", W.ShowName(bs.asking.name, "driver", "as"))
 		end
 		return table.concat(parts, " · ")
 	end
@@ -1184,7 +1184,7 @@ function Mod.againLine(d)
 	if type(d) ~= "table" or not d.key then return nil end
 	local n = ridesWith(d)
 	if n < 1 then return nil end
-	return W.Lf("%s ride with %s", ordinal(n + 1), tostring(d.short or d.name or ""))
+	return W.Lf("%s ride with %s", ordinal(n + 1), tostring(d.short or d.who or ""))
 end
 
 -- "About this driver": rides with you (the trips kept), the fare against the usual one to that

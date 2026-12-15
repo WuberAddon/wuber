@@ -87,7 +87,7 @@ function Mod.DecideCard(state)
 	local whyNot = nil
 	if hopState == "pending" then
 		canHop = false
-		whyNot = W.Lf("Waiting for %s to answer", S(state.driver) or "?")
+		whyNot = W.Lf("Waiting for %s to answer", S(state.driver) and W.ShowName(S(state.driver), "driver", "as") or "?")
 	elseif hopState == "declined" then
 		canHop = false
 		whyNot = W.L["Declined"]
@@ -100,7 +100,7 @@ function Mod.DecideCard(state)
 	end
 	return {
 		badge = W.L["Scroll Hop · Wuber-to-Wuber"], -- drawn by a T.Para line (wraps; the card grows)
-		title = W.Lf("Hop to %s · %s", S(state.driver) or "?", feeStr),
+		title = W.Lf("Hop to %s · %s", S(state.driver) and W.ShowName(S(state.driver), "driver", "as") or "?", feeStr),
 		sub = W.L["Separate from Warlock summons · Paid by hand in trade"], -- drawn by a T.Para line (wraps; the card grows)
 		reqResting = W.L["Both resting"], -- drawn by a T.Para line (wraps; the card grows)
 		reqScroll = W.L["Scroll ready"], -- drawn by a T.Para line (wraps; the card grows)

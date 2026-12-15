@@ -36,6 +36,7 @@ local META = {
 		{ key = "drive.bellForget", label = "Alert character", sec = "driving", adv = true },
 		{ key = "nameplates", label = "Turn on friendly nameplates", sec = "sound", adv = false },
 		{ key = "driverSounds", label = "Driver sounds", sec = "sound", adv = false },
+		{ key = "streamHide", label = "Streaming: hide names", sec = "window", adv = false }, -- (2.7.1) off by default
 		{ key = "resetPos", label = "Window size", sec = "window", adv = false },
 		{ key = "check", label = "Check my game", sec = "window", adv = false },
 		{ key = "realmTypeBtn", label = "Realm type", sec = "window", adv = false, optional = true },

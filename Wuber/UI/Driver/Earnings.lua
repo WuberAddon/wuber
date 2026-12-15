@@ -524,7 +524,7 @@ function D.PaintCut(s, c, y, crewView, shares)
 			l.what.wuberMin = T.SIZE.sub
 			card.lines[i] = l
 		end
-		local nm = x.key == W.myKey and W.L["You"] or W.Full(x.name)
+		local nm = x.key == W.myKey and W.L["You"] or W.ShowName(x.name, "driver", "full")
 		-- the name takes what it needs, the words and the money get the rest of the row
 		local nameW = math.min(140, math.ceil(math.max(T.MeasureText(nm, "sub", "bold"), tonumber((T.FitWidth(l.name, nm))) or 0) * 1.12) + 6)
 		l.name:SetWidth(nameW)
@@ -612,7 +612,7 @@ local function paintThanks(s, c, y)
 		local entry = list[i]
 		if entry then
 			row:SetWidth(w - 28)
-			row:SetText(W.Lf("%s: %s", entry.name, entry.text))
+			row:SetText(W.Lf("%s: %s", W.ShowName(entry.name, "rider", "as"), entry.text))
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", s.thanks, "TOPLEFT", 14, -ry)
 			row:Show()

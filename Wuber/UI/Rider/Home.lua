@@ -224,7 +224,7 @@ local function raidAction()
 		UI.Toast(W.L["You're off the summon list"], "info")
 	else
 		local ok, why = call(DRr.RaidAsk)
-		if ok == false then UI.Toast(S(why) or W.L["Couldn't ask right now"], "warn") else UI.Toast(W.Lf("Asked %s's Warlocks for a summon", W.Short(info.runner)), "found") end
+		if ok == false then UI.Toast(S(why) or W.L["Couldn't ask right now"], "warn") else UI.Toast(W.Lf("Asked %s's Warlocks for a summon", W.ShowName(info.runner, "driver")), "found") end
 	end
 	UI.Refresh(true)
 end
@@ -257,7 +257,7 @@ function UI.BuildRaidCard(content)
 	u:EnableMouse(true)
 	T.Tip(u, W.L["Raid summons"], W.L["Your raid leader runs summons at no charge for the raid with Wuber. Ask here instead of typing in raid chat."])
 	function u.Paint(self, info)
-		local who = W.Short(info.runner)
+		local who = W.ShowName(info.runner, "driver")
 		local sums = type(info.summoners) == "table" and info.summoners or {}
 		self.title:SetText(info.queued and (info.state == "summoning" and W.L["Your summon is coming"] or W.L["You're on the summon list"]) or W.Lf("Get summoned to %s", S(info.place) or W.L["the raid"]))
 		local pos = N(info.position)
@@ -1944,11 +1944,11 @@ function Mod.WhyUsual()
 				break
 			end
 		end
-		local nm = S(d.name) or S(d.key)
+		local nm = S(d.who) or S(d.key)
 		if d.state == "paused" and nm then return W.Lf("Your usual: %s is paused right now.", nm) end
 		if other and nm then return W.Lf("Your usual: %s is not open at %s right now.", nm, upl) end
 	elseif not d and key then
-		local nm = S(type(u) == "table" and u.driver) or key
+		local nm = S(type(u) == "table" and u.driver) and W.ShowName(S(u.driver), "driver", "as") or W.ShowName(key, "driver", "as")
 		for _, o in ipairs(UI.Drivers()) do
 			local od = S(o.dest)
 			if o.state == "open" and o.key ~= myKey() and od

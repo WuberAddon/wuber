@@ -449,8 +449,8 @@ local function heardO(msg, sender)
 		mageName = W.Me(), rows = msg.rows, fee = Eats.BeaconFee and Eats.BeaconFee() or Eats.Fee(), map = msg.map, level = msg.level,
 		state = "waiting", at = clock() }
 	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("offer-answer", timeoutAnswer, msg.id) end)
-	W.Print(W.Lf("%s ordered food or water. Open Wuber to answer.", tostring(sender.name)))
-	toast(W.Lf("%s ordered. Open Wuber to answer.", tostring(sender.name)), "advert")
+	W.Print(W.Lf("%s ordered food or water. Open Wuber to answer.", W.ShowName(tostring(sender.name), "rider", "as")))
+	toast(W.Lf("%s ordered. Open Wuber to answer.", W.ShowName(tostring(sender.name), "rider", "as")), "advert")
 	if W.Sound then W.Sound("found") end
 	W.Fire("EATS", "offer", msg.id)
 	W.Fire("EATS", "order")
@@ -594,9 +594,9 @@ function Eats.OfferText(o)
 	local zone = Mod.zoneName(o.map) or "?"
 	local who
 	if Eats.RANKS and type(o.level) == "number" and o.level >= 1 then
-		who = W.Lf("%s in %s \194\183 level %d", tostring(o.buyerName or "?"), zone, math.floor(o.level)) -- drawn by the offer's T.Para who line (wraps; the console grows)
+		who = W.Lf("%s in %s \194\183 level %d", W.ShowName(tostring(o.buyerName or "?"), "rider", "as"), zone, math.floor(o.level)) -- drawn by the offer's T.Para who line (wraps; the console grows)
 	else
-		who = W.Lf("%s in %s", tostring(o.buyerName or "?"), zone)
+		who = W.Lf("%s in %s", W.ShowName(tostring(o.buyerName or "?"), "rider", "as"), zone)
 	end
 	return who, offerRowsText(o), W.Lf("Fee: %s", W.Money(o.fee or 0)),
 		o.state == "accepted" and WORDS.mageAccepted or (o.state ~= "waiting" and (WORDS[o.state] or WORDS.bcancel)) or nil

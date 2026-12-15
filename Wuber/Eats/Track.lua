@@ -285,7 +285,7 @@ end
 function Eats.PinTip(id)
 	local t = tracks[W.Plain(id) or ""]
 	if not (t and t.role == "buyer") then return nil end
-	return W.Lf("Your Mage: %s", tostring(t.mageName or "?")), WORDS.tip -- drawn in the pin's tip card (T.TipShow wraps)
+	return W.Lf("Your Mage: %s", W.ShowName(tostring(t.mageName or "?"), "mage", "as")), WORDS.tip -- drawn in the pin's tip card (T.TipShow wraps)
 end
 
 -- Eats.TrackJoke(id) -> kind, line of the joke a real fact allows now (the buyer's), else nil. Best first: "nearby"
