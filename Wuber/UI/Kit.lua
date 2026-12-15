@@ -266,7 +266,9 @@ local function sortDrivers(list)
 end
 
 -- Every driver heard, open first, then busy, then paused; cheapest first within each.
-function UI.Drivers()
+-- UI.Drivers(1): just the first one that has a view, in no order (what "is anyone heard" needs: the signal bars ask it at
+-- every redraw, and a view of all forty is a lot to make for a yes or a no); the list is empty exactly when the full list is.
+function UI.Drivers(atMost)
 	local src
 	if type(W.DriversSorted) == "function" then
 		local list = call(W.DriversSorted)
@@ -284,6 +286,7 @@ function UI.Drivers()
 		if v and not seen[v.key] then
 			seen[v.key] = true
 			out[#out + 1] = v
+			if atMost and #out >= atMost then return out end
 		end
 	end
 	return sortDrivers(out)
