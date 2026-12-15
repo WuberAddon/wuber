@@ -21,6 +21,28 @@ const C = require('../release-check.js');
 
 const SAMPLE = sampleDir(path.join(__dirname, 'sample'));
 
+test('2.7.0 look: the newest result per character and check, fails first, blocked actions counted', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lab-look-'));
+  const put = (account, body) => {
+    const f = path.join(dir, 'WTF', 'Account', account, 'SavedVariables');
+    fs.mkdirSync(f, { recursive: true });
+    fs.writeFileSync(path.join(f, 'WuberLab.lua'), 'WuberLabDB = { ["chars"] = {}, ["look270"] = { ' + body + ' } }\n');
+  };
+  put('A1', '["Anita Lift"] = { ["stow_eyes"] = { ["status"] = "pass", ["value"] = "4 of 4", ["at"] = 10, ["blocked"] = 0, ["taintLog"] = "2" }, ' +
+    '["fm_card"] = { ["status"] = "fail", ["value"] = "covers the map", ["at"] = 11 }, ["time_is_gold"] = { ["status"] = "skip", ["value"] = "not built", ["at"] = 12 } }');
+  put('A2', '["Anita Lift"] = { ["stow_eyes"] = { ["status"] = "fail", ["value"] = "older", ["at"] = 5 } }');
+  const files = R.findFiles(path.join(dir, 'WTF'));
+  const data = R.load(files);
+  const txt = R.lookText(data).join('\n');
+  assert.match(txt, /Anita Lift: 1 pass, 1 FAIL, 1 not run; blocked actions 0, taint log 2/);
+  assert.ok(txt.indexOf('FAIL    fm_card') < txt.indexOf('PASS    stow_eyes'), 'fails first');
+  assert.doesNotMatch(txt, /older/);
+  assert.match(R.textReport(data, [], files, new Date()), /== 2\.7\.0 look/);
+  assert.match(R.htmlReport(data, [], files, new Date()), /<h2>2\.7\.0 look<\/h2>/);
+  assert.match(R.lookText({}).join('\n'), /Nothing saved yet/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('parser: WoW SavedVariables syntax, safely', () => {
   const src = [
     '',
