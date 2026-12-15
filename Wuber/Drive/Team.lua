@@ -574,7 +574,6 @@ local SETTLE = 4   -- s after the last offer left or was refused: the click's an
 local QUIET = 5    -- s after a crew whisper left: the game's line about that name is ours
 
 local function clock() return GetTime() end
-local quiet = {}   -- key -> when a crew whisper of mine last left, until the game's line about it is hidden
 local asks = {}    -- key -> the click that asked them
 local click        -- the offers of this frame
 local offerWait = {}
@@ -604,7 +603,7 @@ end
 
 local function left(item)
 	local k = W.Key(item.target)
-	if k then quiet[k] = clock() end
+	if k and type(W.ExpectNotFound) == "function" then W.ExpectNotFound(k, QUIET) end
 	local b = item.click
 	if b then b.unsent, b.last = b.unsent - 1, clock() end
 end
@@ -1100,22 +1099,9 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	DR.Changed()
 end)
 
--- The game's "No player named" line for a crew whisper of mine is hidden: one line for each whisper that left, so a
--- second line about that name (the player's own /w) stays. Every chat window asks about the same line: same answer.
-local line = { seen = {} }
-local function ownBounce(frame, text)
-	local k = W.Key(type(W.NotFoundName) == "function" and W.NotFoundName(text) or nil)
-	if not k then return false end
-	local now = clock()
-	if line.key ~= k or line.at ~= now or line.seen[frame or 0] then
-		local left_ = quiet[k]
-		line.key, line.at, line.seen = k, now, {}
-		line.hide = left_ ~= nil and now - left_ <= QUIET
-		if line.hide then quiet[k] = nil end
-	end
-	line.seen[frame or 0] = true
-	return line.hide
-end
+-- The game's "No player named" line for a crew whisper of mine is hidden: one line for each whisper that left (W.ExpectNotFound
+-- above, spent by W.OwnNotFound in Net.Base, shared with Drive.Book's sync), so a second line about that name (the player's
+-- own /w) stays.
 
 W.OnLogin(function()
 	local add = (type(ChatFrame_AddMessageEventFilter) == "function" and ChatFrame_AddMessageEventFilter)
@@ -1123,7 +1109,7 @@ W.OnLogin(function()
 			and function(event, fn) return ChatFrameUtil.AddMessageEventFilter(event, fn) end) or nil
 	if add then
 		pcall(add, "CHAT_MSG_SYSTEM", function(frame, _, msg)
-			local ok, hide = pcall(ownBounce, frame, msg)
+			local ok, hide = pcall(W.OwnNotFound, frame, msg)
 			return ok and hide == true
 		end)
 	end
