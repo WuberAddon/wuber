@@ -427,7 +427,10 @@ function T.OwnFont(eb)
 	return true
 end
 
+-- The unchanged-SetText/SetWidth skips (T.Text): fontDirty = the font or line count changed since the last fit;
+-- fitRoom = the room that fit used (none: it took a path that never skips).
 local fontDirty = setmetatable({}, { __mode = "k" })
+local fitRoom = setmetatable({}, { __mode = "k" })
 
 function T.SetFont(fs, size, weight)
 	local px = fontSize(size)
@@ -967,13 +970,15 @@ local function flushWhole()
 	wholeQueue = {}
 	for fs in pairs(q) do
 		fs.wuberWholeAsk = nil
-		if not fs.wuberWhole and T.CutOneLine(fs) then T.WholeOnHover(fs) end
+		-- (each on its own, as with a timer each: one label's error must not leave the rest without their hover)
+		local ok, err = pcall(function() if not fs.wuberWhole and T.CutOneLine(fs) then T.WholeOnHover(fs) end end)
+		if not ok then W.Error("fit", err) end
 	end
 end
 
 function T.Fit(fs)
 	if type(fs) ~= "table" or fs.wuberFitting or not fs.wuberBase then return end
-	fontDirty[fs] = nil
+	fontDirty[fs], fitRoom[fs] = nil, nil
 	-- (text fit) a label bound to its box (T.Box) runs the ladder in every language, also in the client's own font
 	-- (Russian, Korean, Chinese: measured by the game); every other label is fitted as before
 	local box = fs.wuberBox
@@ -1015,6 +1020,7 @@ function T.Fit(fs)
 	local text = fs.wuberText or ""
 	local base, weight = fs.wuberBase, fs.wuberWeight
 	local room = roomOf(fs)
+	fitRoom[fs] = room
 	local px, wrap = base, false
 	-- (2.4 fix round 3, stage A) a label allowed more lines (T.Lines, or SetMaxLines of 2 or more) wraps first,
 	-- at full size; it shrinks only when its lines still do not hold the text, and then only as far as they do
@@ -1114,6 +1120,7 @@ function T.Text(parent, size, colour, justify, weight, layer)
 		-- (2.4 fix round 3) T.Fit knows the lines a label may take
 		fs.SetMaxLines = function(self, n, ...)
 			self.wuberMaxLines = tonumber(n)
+			fontDirty[self] = true
 			return setMax(self, n, ...)
 		end
 	end
@@ -1127,16 +1134,23 @@ function T.Text(parent, size, colour, justify, weight, layer)
 		end
 	end
 	if type(setText) == "function" and type(setWidth) == "function" then
+		-- The skips below never trust a remembered value alone: the string itself is asked too, so a write that went
+		-- past these two (SetSize, a raw or formatted write, a screen setting wuberRoom) is put right.
+		local getText, getWidth = fs.GetText, fs.GetWidth
 		fs.SetText = function(self, text)
 			local t = text ~= nil and tostring(text) or ""
-			if t == self.wuberText and not fontDirty[self] then return end
+			if t == self.wuberText and not fontDirty[self] and getText(self) == t then return end
 			setText(self, text)
 			self.wuberText = t
 			T.Fit(self)
 		end
 		fs.SetWidth = function(self, w)
 			local nw = tonumber(w)
-			if nw and self.wuberRoom == nw and not fontDirty[self] then return end
+			-- only a label whose room is this number: a box or two anchors can have moved since the last fit
+			if nw and self.wuberRoom == nw and fitRoom[self] == nw and not fontDirty[self] and not self.wuberBox
+				and (tonumber(Try(self, "GetNumPoints")) or 0) < 2 and getWidth(self) == nw then
+				return
+			end
 			setWidth(self, w)
 			self.wuberRoom = nw
 			T.Fit(self)
