@@ -221,7 +221,7 @@ test("drive.team: the game saying nobody of that name plays drops a waiting offe
 	ok(A.offers[key("Zed Gone")], "control: the row waits")
 	w:advance(3) -- the fake game answers an addon whisper to nobody with the system line (harness sendAddon)
 	eq(A.offers[key("Zed Gone")], nil, "the offer is gone")
-	ok(ana:said("Nobody called Zed is online, so that crew offer is gone."), "the captain is told")
+	ok(ana:said("Nobody called Zed Gone is online, so that crew offer is gone."), "the captain is told")
 	ok(A.OfferCrew(T.BEA), "an offer to Bea")
 	w:advance(3)
 	B.AnswerOffer(T.ANA, false)
@@ -261,7 +261,7 @@ test("drive.team: a TL from a stranger keeps me in my crew; my captain's TL take
 	eq(B.char().captain, "", "out of the crew")
 	eq(#B.char().crew, 0, "no crew list")
 	eq(bea.W.Char().crewOwn, nil, "her own settings are back")
-	ok(bea:said("you are no longer in Ana's crew"), "Bea is told")
+	ok(bea:said("you are no longer in Ana Smith's crew"), "Bea is told")
 	T.clean(w)
 end)
 

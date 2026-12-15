@@ -2074,6 +2074,7 @@ L["could not send"] = "보내지 못함"
 L["%s runs Wuber %s, this window %s - update the older one."] = "%s님은 Wuber %s, 이 창은 %s입니다 - 오래된 쪽을 업데이트하세요."
 L["you are no longer in %s's crew."] = "%s님의 크루에서 나갔습니다."
 L["Nobody called %s is online, so that crew offer is gone."] = "%s(이)라는 사람이 접속 중이 아니라서 그 크루 제안이 사라졌습니다."
+L["%d of your crew got the offer; %d are not online"] = "크루원 %d명이 제안을 받았고, %d명은 접속 중이 아닙니다"
 
 -- Drive/Queue.lua
 L["%s asked for %s, not %s: on your list because you added them."] = "%s님은 %s을(를) 요청했지만 %s은(는) 아니었습니다: 내가 추가한 사람이라 목록에 있습니다."

@@ -116,7 +116,7 @@ local function buildOffer()
 		if not who then return end
 		dr("AnswerOffer", who, yes)
 		if yes then
-			toast(f.raid and W.Lf("You summon for %s's raid", short(who)) or W.Lf("You're in %s's crew", short(who)), "found")
+			toast(f.raid and W.Lf("You summon for %s's raid", ScreensMod.crewName(who)) or W.Lf("You're in %s's crew", ScreensMod.crewName(who)), "found")
 		end
 		D.Refresh(true)
 	end
@@ -182,7 +182,7 @@ function UI.CrewOffer(fromName, service, resume)
 	if not fromName then return false end
 	offerCard = offerCard or buildOffer()
 	local f = offerCard
-	local who = short(fromName)
+	local who = ScreensMod.crewName(fromName)
 	f.from = fromName
 	local svc = S(service)
 	f.raid = svc == "raid"

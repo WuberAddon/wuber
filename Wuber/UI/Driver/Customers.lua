@@ -525,8 +525,8 @@ function D.CrewOwnMark(r, m)
 				return
 			end
 			-- the other window sends and takes notes only once it has marked this one too
-			toast(on and W.Lf("Notes go to %s once it marks this window too", short(r.ownName))
-				or W.Lf("Notes no longer go to %s", short(r.ownName)), "info")
+			toast(on and W.Lf("Notes go to %s once it marks this window too", ScreensMod.crewName(r.ownName))
+				or W.Lf("Notes no longer go to %s", ScreensMod.crewName(r.ownName)), "info")
 		end)
 		T.Tip(r.own, W.L["My own window"], W.L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."])
 		r.ownLabel = T.Text(r, "caption", "muted", "CENTER", "medium")

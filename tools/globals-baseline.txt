@@ -30,6 +30,7 @@ read ConfirmSummon
 read Constants
 read CreateColor
 read CreateFont
+read C_FriendList
 read CreateFrame
 read CreateVector2D
 read DEFAULT_CHAT_FRAME

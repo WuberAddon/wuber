@@ -113,6 +113,15 @@ These limits live in the constants tables of the two ring files (their `K`), so 
 - Each driver whose table gave the rider at least 2 rows that no other driver gave for 12 s (RingRider `K.SOLE_WAIT`) has up to 4 of them checked by the rider's own plain question (`K.SELF_CHECKS`), once a session, never in a look's first 10 s (`K.AUDIT_AFTER`), one driver's checks begun per 4 s (`K.AUDIT_GAP`), the questions themselves at most one per 4 s (Net.RingTrust `K.VERIFY_GAP`).
 - A closed window asks nobody but its favourites and drivers last seen at a watched place: one question in 10 minutes in all (RingRider `K.CLOSED_GAP`).
 
+## Crew offers (whispers to the captain's own crew)
+
+| Limit | Constant | Value | Where |
+|---|---|---|---|
+| Crew offers that may go out at once. | `OFFERS.BURST` | 4 | `Wuber/Drive/Team.lua` |
+| After that, one crew offer goes each this many seconds. | `OFFERS.EVERY` | 1 | `Wuber/Drive/Team.lua` |
+
+A character Wuber already knows is offline (the group, the friends list or the guild roster says so) gets no crew whisper.
+
 ## The channel and public chat
 
 A rider who lists no driver asks on her channel name (ChannelSlots `K.COLD_TRIES` 2 tries, `K.COLD_GAP` 6 s apart, then none for `K.COLD_COOL` 120 s). On her faction's first name she stays there when nobody answers, and looks ahead from her second slot at the next `K.STEP_MAX` 3 names, one question each (`K.LOOK_WAIT` 6 s on a name), at most once in `K.LOOK_REST` 600 s.

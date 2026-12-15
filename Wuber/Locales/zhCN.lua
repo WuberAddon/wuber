@@ -2074,6 +2074,7 @@ L["could not send"] = "无法发送"
 L["%s runs Wuber %s, this window %s - update the older one."] = "%s运行的Wuber为%s，本窗口为%s——请更新较旧的那个。"
 L["you are no longer in %s's crew."] = "你已不在%s的车队中。"
 L["Nobody called %s is online, so that crew offer is gone."] = "没有名为%s的人在线，因此该车队邀请已失效。"
+L["%d of your crew got the offer; %d are not online"] = "车队中有%d人收到了邀请；%d人不在线"
 
 -- Drive/Queue.lua
 L["%s asked for %s, not %s: on your list because you added them."] = "%s请求的是%s，而不是%s：因为是你添加的，所以在你的列表中。"

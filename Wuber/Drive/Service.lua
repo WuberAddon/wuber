@@ -129,7 +129,7 @@ end
 local function offlineCrew()
 	local names = {}
 	for _, m in ipairs(DR.Crew()) do
-		if m.here and not m.me and DR.CrewOffline(m.key) then names[#names + 1] = W.Short(m.name) end
+		if m.here and not m.me and DR.CrewOffline(m.key) then names[#names + 1] = W.Full(m.name) end
 	end
 	return names
 end
@@ -184,7 +184,7 @@ end
 local function missingCrew()
 	local names = {}
 	for _, m in ipairs(DR.Crew()) do
-		if not m.me and not m.here then names[#names + 1] = W.Short(m.name) end
+		if not m.me and not m.here then names[#names + 1] = W.Full(m.name) end
 	end
 	return names
 end
@@ -273,7 +273,7 @@ function DR.CrewParkedLine()
 	end
 	local all = {}
 	for _, m in ipairs(DR.Crew()) do
-		if not m.me then all[#all + 1] = W.Short(m.name) end
+		if not m.me then all[#all + 1] = W.Full(m.name) end
 	end
 	return W.Lf("Crew on call: invite %s when a rider is waiting.", table.concat(all, ", "))
 end
@@ -887,13 +887,15 @@ end
 -- Whether the payee runs Wuber (a trade with a summoner without it can't be seen).
 function DR.PayeeHasApp(name) return DR.SummonerHasApp(DR.Payee(name)) end
 
--- A short name for a key.
+-- The name of a crew key (whole: crew characters often share a first name).
 function DR.WhoIs(key)
-	if key == myKey() then return W.Short(W.myName or "you") end
+	if key == myKey() then return W.Full(W.myName or "you") end
 	local peer = key and DR.peers[key]
-	if peer then return W.Short(peer.name) end
+	if peer then return W.Full(peer.name) end
 	local m = DR.CrewEntry(key)
-	if m then return W.Short(m.name) end
+	if m then return W.Full(m.name) end
+	local captain = DR.char().captain
+	if captain ~= "" and W.Key(captain) == key then return W.Full(captain) end
 	return key and (key:gsub("^%l", string.upper):match("^(%S+)")) or "?"
 end
 
@@ -917,7 +919,7 @@ function DR.TeamShards()
 	for _, x in ipairs(peers) do
 		local s = x.peer.shards or -1
 		if s >= 0 then total = total + s end
-		parts[#parts + 1] = W.Short(x.peer.name) .. " " .. (s >= 0 and s or "?")
+		parts[#parts + 1] = W.Full(x.peer.name) .. " " .. (s >= 0 and s or "?")
 	end
 	return total, table.concat(parts, "   ")
 end

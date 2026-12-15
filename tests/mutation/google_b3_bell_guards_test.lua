@@ -52,8 +52,8 @@ test("mutation b3 bell: non-leader driver in a non-crew group falls back to own 
 	w:advance(2)
 	ok(a.W.Drive.Ring("Test lead fallback", true), "driver sends an alert")
 	w:advance(2)
-	eq(wub.W.db.drive.bell.lead, "Anita", "alert character records the driver as lead when group leader is not crew")
-	ok(wub.env.WuberBell and wub.env.WuberBell.sub:GetText() == "Swap to Anita", "banner shows driver name, not generic fallback")
+	eq(wub.W.db.drive.bell.lead, "Anita Lift", "alert character records the driver as lead when group leader is not crew")
+	ok(wub.env.WuberBell and wub.env.WuberBell.sub:GetText() == "Swap to Anita Lift", "banner shows driver name, not generic fallback")
 	T.clean(w)
 end)
 

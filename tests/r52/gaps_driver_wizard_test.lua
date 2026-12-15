@@ -306,18 +306,18 @@ test("ui.driver.wizard: a person row says what the offer is doing and offers the
 	eq(btn, "Add", "and Add") -- Wizard.lua:182
 	DR.offers[key] = { name = "Wanda Lock", at = r.env.GetTime(), state = "waiting" }
 	sub, btn = paint("add")
-	eq(sub, "Waiting for Wanda to tap Yes", "waiting") -- Wizard.lua:108
+	eq(sub, "Waiting for Wanda Lock to tap Yes", "waiting") -- Wizard.lua:108
 	eq(btn, "Ask again", "Ask again")
 	DR.offers[key].state = "noapp"
 	sub, btn = paint("add")
-	eq(sub, "No answer: Wanda may not have Wuber", "no answer") -- Wizard.lua:106
+	eq(sub, "No answer: Wanda Lock may not have Wuber", "no answer") -- Wizard.lua:106
 	eq(btn, "Add anyway", "Add anyway")
 	DR.offers[key].state = "no"
 	sub = paint("add")
-	eq(sub, "Wanda said no", "said no") -- Wizard.lua:105
+	eq(sub, "Wanda Lock said no", "said no") -- Wizard.lua:105
 	DR.offers[key].state = "yes"
 	sub = paint("add")
-	eq(sub, "Wanda joined", "joined") -- Wizard.lua:107
+	eq(sub, "Wanda Lock joined", "joined") -- Wizard.lua:107
 	DR.offers[key] = nil
 	sub, btn = paint("member")
 	eq(btn, "Remove", "a crew member's row offers Remove") -- Wizard.lua:185
