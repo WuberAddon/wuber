@@ -101,3 +101,37 @@ test("side guards: an other-side town typed whole shows nothing, never a zone th
 		T.clean(w2)
 	end
 end)
+
+-- A wish saved by 2.6.5 for the other side's town (any town was allowed then): at login it must cause no error and no stuck
+-- row: it shows like any wish, comes down with "Take down" and ends by time; and the pin button's refusal is a toast, never silent.
+test("side guards: a wish saved for the other side's town by an older version ends cleanly", function()
+	local w, r = rider("Horde")
+	local W, UI = r.W, r.W.UI
+	W.db.bounty = { place = "Ironforge", copper = 5000, at = T.H.EPOCH + math.floor(w.time), sends = 0, lastAt = 0 }
+	UI.Toggle(true)
+	w:advance(5)
+	UI.Show("home")
+	w:advance(2)
+	eq(#w.errors, 0, "login with the old wish: " .. table.concat(w.errors, "; "))
+	local mine = UI.BountyMine()
+	ok(mine and mine.place == "Ironforge", "the old wish shows as her wish")
+	-- "Take down" works (no stuck row)
+	eq(UI.CancelBounty(), true, "the old wish comes down")
+	w:advance(1)
+	eq(UI.BountyMine(), nil, "no wish left")
+	eq(W.db.bounty, nil, "nothing kept")
+	-- pinning it again is refused with a toast, not silently
+	local toasts = {}
+	local toast = UI.Toast
+	UI.Toast = function(text, kind) toasts[#toasts + 1] = text return toast(text, kind) end
+	eq(UI.PinBounty("Ironforge", 5000), false, "the other side's town is not pinned")
+	ok(#toasts >= 1, "the refusal is told (a toast), not silent")
+	UI.Toast = toast
+	-- the old wish left alone ends by time
+	W.db.bounty = { place = "Ironforge", copper = 5000, at = T.H.EPOCH + math.floor(w.time), sends = 0, lastAt = 0 }
+	for _ = 1, 7 do w:advance(300) end
+	eq(UI.BountyMine(), nil, "the old wish ended by time")
+	eq(W.db.bounty, nil, "and is not kept")
+	eq(#w.errors, 0, table.concat(w.errors, "; "))
+	T.clean(w)
+end)
