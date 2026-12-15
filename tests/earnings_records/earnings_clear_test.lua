@@ -7,7 +7,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 local DAY = 86400
 local NAMES = { [0] = "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
 
-local function world(seed, advanced, loc)
+local function world(seed, advanced, loc, wide)
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity", locale = loc, languageOn = loc ~= nil })
 	w:advance(15)
@@ -25,6 +25,7 @@ local function world(seed, advanced, loc)
 		return NAMES[tonumber(date("%w", at))] .. " " .. date("%H", at) .. ":00"
 	end
 	local when = seed(hour, date)
+	W.UI.WindowWide(wide == true)
 	T.openDrive(a)
 	W.UI.ShowDrive("earnings")
 	w:advance(1)
@@ -139,5 +140,25 @@ test("earnings clear 5: the labels that name the span are whole in all nine lang
 			end
 		end
 		T.clean(w)
+	end
+end)
+
+-- the added line and the taller box push the heat map down the page: every square is still the player's to tap, after
+-- at most a turn of the wheel, in every language, folded and unfolded, before any tap and after one
+test("earnings clear 6: every square of the heat map can be scrolled to and tapped", function()
+	for _, loc in ipairs({ false, "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+		for _, wide in ipairs({ false, true }) do
+			local w, a, e = world(week, true, loc or nil, wide)
+			local hm = (e.heatW and e.heatW:IsVisible()) and e.heatW or e.heat
+			local where = (loc or "enGB") .. (wide and " unfolded" or " folded")
+			local lost = {}
+			for _, cell in ipairs(hm.cells) do
+				a:scrollIntoView(cell)
+				if a:topAt(cell) ~= cell then lost[#lost + 1] = cell.wday .. "/" .. cell.hour end
+			end
+			eq(#hm.cells, 168, where)
+			eq(table.concat(lost, " "), "", where .. ": squares a player cannot tap")
+			T.clean(w)
+		end
 	end
 end)
