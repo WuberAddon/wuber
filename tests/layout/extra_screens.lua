@@ -687,6 +687,9 @@ function X.install(L, W)
 				-- (2.7.0) this scene is about the driver cards and scrolls to the list's end: the flight map row (there once an
 				-- earlier shot's flight map was read; it has shots of its own) would be left half above the view
 				shotStub(w.db, "flightMapCard", false)
+				-- (2.7.0) the same for the Stowaway row: the rider stands in a capital and a spot of the day is often right
+				-- there, so the row would stand above the Sort chips and the scroll to the end would cut them (zhTW, 10 px)
+				shotStub(w.db, "stowOff", true)
 				w.UI.Show("home")
 				if w.UI.RefreshNow then w.UI.RefreshNow() end
 				-- the list scrolls and the tour's window puts a card across its bottom edge: scroll to the end. The tour
