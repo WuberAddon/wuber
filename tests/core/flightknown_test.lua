@@ -179,12 +179,9 @@ end)
 
 test("core.flightknown: reading the map and landing send nothing", function()
 	local w, r, W = world()
-	W.LearnFlights = function() end -- (the old price sharing is not what is tested)
+	open(w, r, { "Orgrimmar" })
+	-- (no time passes from here: what the game's own map event starts, the old price sharing, is not counted)
 	local before = #w.addonLog
-	local list = H.realTaxi("Kalimdor", "Thunder Bluff", { known = { "Orgrimmar" } })
-	r.env.NumTaxiNodes = function() return #list end
-	r.env.TaxiNodeName = function(i) return list[i] and list[i].name end
-	r.env.TaxiNodeGetType = function(i) return list[i] and list[i].type end
 	W.FlightKnown.MapOpened()
 	W.FlightKnown.Landed("orgrimmar")
 	W.FlightKnown.Gaps()
