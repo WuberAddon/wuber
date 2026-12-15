@@ -5,7 +5,7 @@
     - always on top, see-through-ish, click-through (your mouse clicks go to the game),
     - never given the keyboard focus (so the stream's auto-protect, which cuts to AFK when another window is in front, does not trigger),
     - gone by itself after about 40 seconds.
-  Two jobs: (1) the RECORDING TEST in guides\CHAT-POPUP.md (part A, step 6): prove the OBS recording does not contain this window;
+  Two jobs: (1) the RECORDING TEST in guides\CHAT-POPUP.md (section 5): prove the OBS recording does not contain this window;
   (2) a safe way to see how big and where a pop-up will sit before you set up the real chat tool.
 
   Run (from PowerShell, with the game already on screen):   powershell -ExecutionPolicy Bypass -File chat\chat-popup-test.ps1

@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-3.0-only (Wuber Streamer Kit, see NOTICE.md)
   python build_collection.py --canvas 2560x1440 --game 2560x1440 --name "Wuber stream 1440p" --out my.json
 
 Scenes: Wuber - Live (game, masks, panel, game audio, mic), Wuber - Starting soon, Wuber - Be right back (the AFK scene: a Back soon
-card and the panel, no game, no mic), Wuber - Privacy screen, and the nested Wuber - Masks.
+card and the panel, no game, no mic), Wuber - Auto away (a copy of Be right back that only the auto-protect macros use), Wuber - Privacy screen, and the nested Wuber - Masks.
 
 Safety by construction:
   * the game is a Game Capture of the one WoW window; no Display Capture, no Window Capture, no web browser anywhere
@@ -116,18 +116,25 @@ def build(CW, CH, GW, GH, name):
     s_live = scene("Wuber - Live", [item(game, 1, fit=True), item(s_masks, 2, fit=True),
                                     item(panel, 3, CW - PW - 20 * K, CH - PH - 20 * K, PW, PH),
                                     item(game_audio, 4), item(mic, 5)])
-    s_soon = scene("Wuber - Starting soon", [item(night, 1, fit=True), item(soon, 2, fit=True),
+    MX, MY, MW, MH = 0.1 * CW, 0.1 * CH, 0.8 * CW, 0.8 * CH     # the big texts keep a 10% margin on every side
+    s_soon = scene("Wuber - Starting soon", [item(night, 1, fit=True), item(soon, 2, MX, MY, MW, MH),
                                              item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH)])
-    s_priv = scene("Wuber - Privacy screen", [item(night2, 1, fit=True), item(back, 2, fit=True),
+    s_priv = scene("Wuber - Privacy screen", [item(night2, 1, fit=True), item(back, 2, MX, MY, MW, MH),
                                               item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH)])
     # AFK scene: no game source, no mic source, no game audio source in it at all.
-    s_brb = scene("Wuber - Be right back", [item(night3, 1, fit=True),
-                                            item(banner, 2, (CW - 480 * K) / 2, 250 * K, 480 * K, 300 * K),
-                                            item(panel, 3, (CW - PW) / 2, CH - PH - 120 * K, PW, PH)])
+    def away(nm):
+        return scene(nm, [item(night3, 1, fit=True),
+                          item(banner, 2, (CW - 480 * K) / 2, 250 * K, 480 * K, 300 * K),
+                          item(panel, 3, (CW - PW) / 2, CH - PH - 120 * K, PW, PH)])
 
-    sources = [s_live, s_soon, s_brb, s_priv, s_masks, game, masks, panic, panel, banner,
+    s_brb = away("Wuber - Be right back")
+    # The auto-protect macros switch to and from this one only, so they never undo your own AFK key.
+    s_auto = away("Wuber - Auto away")
+
+    sources = [s_live, s_soon, s_brb, s_auto, s_priv, s_masks, game, masks, panic, panel, banner,
                night, night2, night3, soon, back, game_audio, mic]
-    order = ["Wuber - Live", "Wuber - Starting soon", "Wuber - Be right back", "Wuber - Privacy screen", "Wuber - Masks"]
+    order = ["Wuber - Live", "Wuber - Starting soon", "Wuber - Be right back", "Wuber - Auto away", "Wuber - Privacy screen",
+             "Wuber - Masks"]
     return {
         "current_scene": "Wuber - Starting soon", "current_program_scene": "Wuber - Starting soon",
         "scene_order": [{"name": n} for n in order],

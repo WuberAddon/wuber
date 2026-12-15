@@ -10,6 +10,7 @@ It only reads the file. To check a collection you already use: in OBS choose Sce
 
 The rules:
   * no Display Capture, Window Capture or Monitor Capture anywhere (they record everything on screen, toasts and browsers included);
+  * no Desktop Audio (neither an Audio Output Capture source nor OBS's global Desktop Audio device): it carries every Windows sound;
   * Game Capture only in "Capture specific window" mode, and only of the WoW window;
   * a Browser Source only as a LOCAL .html file (OBS's own built-in page engine, not your web browser), never a web address;
     with --overlay FOLDER the file must be inside that folder;
@@ -26,6 +27,8 @@ FORBIDDEN_IDS = {"window_capture", "monitor_capture", "display_capture", "screen
                  "pipewire-screen-capture-source", "pipewire-window-capture-source"}
 # viewer chat stays off the stream: no page or text-from-file source that is a chat box or a chat feed
 CHAT_WORDS = re.compile(r"chat|social[ _-]?stream|socialstream|\bssn\b", re.I)
+DESKTOP_AUDIO_IDS = {"wasapi_output_capture", "pulse_output_capture", "coreaudio_output_capture"}
+DESKTOP_AUDIO = "Desktop Audio is not allowed (it puts every Windows sound on the stream; set it to Disabled in Settings, Audio)"
 GAME_EXES = ("wow.exe", "wowclassic.exe", "wow-64.exe", "wowb.exe")
 
 
@@ -45,6 +48,9 @@ def check_collection(col, overlay=None, game_exes=GAME_EXES):
     """Problems found in an OBS scene collection (a loaded JSON dict). An empty list means it follows the rules."""
     problems = []
     ov = os.path.normcase(os.path.normpath(overlay)) if overlay else None
+    for key in col:
+        if str(key).startswith("DesktopAudioDevice"):
+            problems.append("%s: %s" % (key, DESKTOP_AUDIO))
     for s in col.get("sources", []):
         sid, nm, st = s.get("id", ""), s.get("name", "?"), s.get("settings", {}) or {}
         shown = [nm]
@@ -54,6 +60,8 @@ def check_collection(col, overlay=None, game_exes=GAME_EXES):
             shown += [st.get("file", ""), st.get("text_file", "")]
         if (sid == "browser_source" or sid.startswith("text_")) and any(CHAT_WORDS.search(str(t or "")) for t in shown):
             problems.append("%s: a chat box is not allowed (viewer chat stays off the stream, on your own screen only)" % nm)
+        if sid in DESKTOP_AUDIO_IDS:
+            problems.append("%s: %s" % (nm, DESKTOP_AUDIO))
         if sid in FORBIDDEN_IDS:
             problems.append("%s: %s is not allowed (no Display, Window or Monitor Capture, ever)" % (nm, sid))
         if sid == "browser_source":
@@ -113,7 +121,7 @@ def main(argv):
             for p in problems:
                 print("  - " + p)
         else:
-            print("%s: OK (no Display Capture, no Window Capture, no web browser, no chat box, only local pages)" % path)
+            print("%s: OK (no Display Capture, no Window Capture, no web browser, no chat box, no Desktop Audio, only local pages)" % path)
     return 1 if bad else 0
 
 

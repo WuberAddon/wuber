@@ -1,6 +1,6 @@
 {
   "_comment": "The lists behind the auto-protect rules (guides\\AUTO-PROTECT.md). Add the programs you use. The Advanced Scene Switcher macros in that guide are built from these lists; nothing reads this file by itself.",
-  "afk_scene": "Wuber - Be right back",
+  "afk_scene": "Wuber - Auto away",
   "live_scene": "Wuber - Live",
   "return_after_clear_s": 3,
   "game": {

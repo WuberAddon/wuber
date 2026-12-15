@@ -86,6 +86,27 @@ class Collection(unittest.TestCase):
             found = cc.check_collection(col, PLACEHOLDER)
             self.assertTrue([p for p in found if "chat box is not allowed" in p], bad["name"] + " " + str(found))
 
+    def test_desktop_audio_fails(self):
+        col = load("Wuber-stream-4k.json")
+        col["sources"].append({"name": "Speakers", "id": "wasapi_output_capture", "uuid": "u", "settings": {}})
+        self.assertTrue([p for p in cc.check_collection(col, PLACEHOLDER) if "Desktop Audio" in p])
+        for key in ("DesktopAudioDevice1", "DesktopAudioDevice2"):
+            col = load("Wuber-stream-4k.json")
+            col[key] = {"name": "Desktop Audio", "id": "wasapi_output_capture", "settings": {"device_id": "default"}}
+            self.assertTrue([p for p in cc.check_collection(col, PLACEHOLDER) if "Desktop Audio" in p], key)
+
+    def test_auto_protect_uses_its_own_scene(self):
+        with open(os.path.join(KIT, "autoprotect", "autoprotect-lists.json"), encoding="utf-8") as fh:
+            lists = json.load(fh)
+        with open(os.path.join(KIT, "guides", "AUTO-PROTECT.md"), encoding="utf-8") as fh:
+            guide = fh.read()
+        self.assertEqual((lists["afk_scene"], lists["live_scene"]), ("Wuber - Auto away", "Wuber - Live"))
+        self.assertIn('current scene is "Wuber - Live"', guide)
+        self.assertIn('current scene is "Wuber - Auto away"', guide)
+        self.assertNotIn("mute** \"Mic/Aux\"", guide)
+        for fn in FILES:
+            self.assertIn("Wuber - Auto away", [s["name"] for s in load(fn)["scene_order"]], fn)
+
     def test_command_line_exit_codes(self):
         tool = os.path.join(KIT, "tools", "check_collection.py")
         good = os.path.join(KIT, "obs", "Wuber-stream-4k.json")
@@ -116,11 +137,12 @@ class Collection(unittest.TestCase):
         for fn in FILES:
             col = load(fn)
             by = {s["name"]: s for s in col["sources"]}
-            inside = {it["name"] for it in by["Wuber - Be right back"]["settings"]["items"]}
-            self.assertIn("Wuber panel", inside)
-            self.assertIn("Back soon banner", inside)
-            for forbidden in ("Wow game capture", "Game audio", "Mic/Aux", "Wuber - Masks", "Wuber - Live"):
-                self.assertNotIn(forbidden, inside)
+            for away in ("Wuber - Be right back", "Wuber - Auto away"):
+                inside = {it["name"] for it in by[away]["settings"]["items"]}
+                self.assertIn("Wuber panel", inside)
+                self.assertIn("Back soon banner", inside)
+                for forbidden in ("Wow game capture", "Game audio", "Mic/Aux", "Wuber - Masks", "Wuber - Live"):
+                    self.assertNotIn(forbidden, inside)
             priv = {it["name"] for it in by["Wuber - Privacy screen"]["settings"]["items"]}
             for forbidden in ("Wow game capture", "Game audio", "Mic/Aux", "Wuber - Masks", "Wuber - Live"):
                 self.assertNotIn(forbidden, priv)

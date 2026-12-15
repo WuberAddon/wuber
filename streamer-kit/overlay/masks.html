@@ -18,7 +18,7 @@
     ?edit=1            show EVERY box as an outlined, named rectangle with its numbers
     ?bg=photo.png      put a picture from this folder behind the boxes (to line them up with a screenshot)
     ?level=panic       show the panic level
-    ?size=1920x1080    force a window size instead of reading the page size (one of the four sizes above)
+    ?size=1920x1080    force a game window size (in edit mode the view still fits your browser window)
 
   WHY NOT BLUR: a web page inside OBS can only blur what is on the page itself, never the game
   under it, so a blurred box would show nothing. Solid boxes also cannot be read back by
@@ -60,50 +60,40 @@
      name   : what the box hides (shown in edit mode and as the label)
      style  : "solid" (night box, gold edge) or "frost" (lighter looking, still solid)
      level  : "always" = shown all the time;  "panic" = shown only in panic level
-     one row per size ("1280x720", "1920x1080", "2560x1440", "3840x2160"): [x, y, w, h] in game-window pixels, x and y from the top-left corner
-   PLACEHOLDER POSITIONS: these are guesses for a typical window layout at each common size (1280x720,
-   1920x1080, 2560x1440, 3840x2160). They are NOT measured on your screen. Open this page as masks.html?edit=1 in
-   your normal browser (to look at it, not as a stream source), then change the numbers to cover YOUR chat,
-   whispers and windows. Do not go live with the placeholder positions: test with a recording first.
+     "2560x1440": [x, y, w, h] in the pixels of a 2560x1440 game window, x and y from the top-left corner.
+     That ONE row is scaled to every game window size (16:9). Only if one size needs its own numbers, add a row
+     for it to that box, for example "3840x2160": [x, y, w, h] in that window's pixels.
+   PLACEHOLDER POSITIONS: these are guesses for a typical window layout. They are NOT measured on your screen.
+   Open this page as masks.html?edit=1 in your normal browser (to look at it, not as a stream source): the view
+   fits your browser window. Then change the numbers to cover YOUR chat, whispers and windows. Do not go live
+   with the placeholder positions: test with a recording first.
    To add a box, copy a row. To remove one, delete its row. To hide a label, see SHOW_LABELS.
    ===================================================================================== */
 var BOXES = [
   { name: "chat"                        , style: "solid", level: "always",
-    "1280x720": [0, 460, 373.5, 260], "1920x1080": [0, 690, 560, 390],
-    "2560x1440": [0, 920, 747, 520], "3840x2160": [0, 1380, 1120.5, 780] },
+    "2560x1440": [0, 920, 747, 520] },
   { name: "whispers"                    , style: "solid", level: "always",
-    "1280x720": [0, 313.5, 346.5, 140], "1920x1080": [0, 470, 520, 210],
-    "2560x1440": [0, 627, 693, 280], "3840x2160": [0, 940.5, 1039.5, 420] },
+    "2560x1440": [0, 627, 693, 280] },
   { name: "battlenet toast"             , style: "solid", level: "always",
-    "1280x720": [0, 393.5, 226.5, 66.5], "1920x1080": [0, 590, 340, 100],
-    "2560x1440": [0, 787, 453, 133], "3840x2160": [0, 1180.5, 679.5, 199.5] },
+    "2560x1440": [0, 787, 453, 133] },
   { name: "wuber list"                  , style: "solid", level: "always",
-    "1280x720": [933.5, 120, 346.5, 360], "1920x1080": [1400, 180, 520, 540],
-    "2560x1440": [1867, 240, 693, 720], "3840x2160": [2800.5, 360, 1039.5, 1080] },
+    "2560x1440": [1867, 240, 693, 720] },
   { name: "wuber chat lines"            , style: "solid", level: "always",
-    "1280x720": [933.5, 480, 346.5, 133.5], "1920x1080": [1400, 720, 520, 200],
-    "2560x1440": [1867, 960, 693, 267], "3840x2160": [2800.5, 1440, 1039.5, 400.5] },
+    "2560x1440": [1867, 960, 693, 267] },
   { name: "trade window names"          , style: "solid", level: "always",
-    "1280x720": [26.5, 73.5, 253.5, 86.5], "1920x1080": [40, 110, 380, 130],
-    "2560x1440": [53, 147, 507, 173], "3840x2160": [79.5, 220.5, 760.5, 259.5] },
+    "2560x1440": [53, 147, 507, 173] },
   { name: "friends list"                , style: "solid", level: "always",
-    "1280x720": [1000, 40, 280, 73.5], "1920x1080": [1500, 60, 420, 110],
-    "2560x1440": [2000, 80, 560, 147], "3840x2160": [3000, 120, 840, 220.5] },
+    "2560x1440": [2000, 80, 560, 147] },
   { name: "mail"                        , style: "solid", level: "always",
-    "1280x720": [66.5, 166.5, 426.5, 280], "1920x1080": [100, 250, 640, 420],
-    "2560x1440": [133, 333, 853, 560], "3840x2160": [199.5, 499.5, 1279.5, 840] },
+    "2560x1440": [133, 333, 853, 560] },
   { name: "party frames"                , style: "solid", level: "panic",
-    "1280x720": [13.5, 40, 186.5, 220], "1920x1080": [20, 60, 280, 330],
-    "2560x1440": [27, 80, 373, 440], "3840x2160": [40.5, 120, 559.5, 660] },
+    "2560x1440": [27, 80, 373, 440] },
   { name: "target frame"                , style: "solid", level: "panic",
-    "1280x720": [206.5, 26.5, 213.5, 73.5], "1920x1080": [310, 40, 320, 110],
-    "2560x1440": [413, 53, 427, 147], "3840x2160": [619.5, 79.5, 640.5, 220.5] },
+    "2560x1440": [413, 53, 427, 147] },
   { name: "guild and community window"  , style: "solid", level: "panic",
-    "1280x720": [426.5, 100, 506.5, 466.5], "1920x1080": [640, 150, 760, 700],
-    "2560x1440": [853, 200, 1013, 933], "3840x2160": [1279.5, 300, 1519.5, 1399.5] },
+    "2560x1440": [853, 200, 1013, 933] },
   { name: "whole chat corner (panic)"   , style: "solid", level: "panic",
-    "1280x720": [0, 346.5, 520, 373.5], "1920x1080": [0, 520, 780, 560],
-    "2560x1440": [0, 693, 1040, 747], "3840x2160": [0, 1039.5, 1560, 1120.5] },
+    "2560x1440": [0, 693, 1040, 747] },
 ];
 
 var SHOW_LABELS = true;      // false = plain boxes with no text on them
@@ -122,29 +112,32 @@ var FORCE_SIZE  = null;      // e.g. "1920x1080" to ignore the page size; null =
   }
 
   try {
-    var size = q.get("size") || FORCE_SIZE || (window.innerWidth + "x" + window.innerHeight);
-    var key = null, scale = 1, W = window.innerWidth, H = window.innerHeight;
-    var known = ["1280x720", "1920x1080", "2560x1440", "3840x2160"];
-    if (known.indexOf(size) >= 0) {
-      key = size;
-    } else {
-      // Unknown window size: take the 2560x1440 row and scale it to this width.
-      key = "2560x1440";
-      scale = window.innerWidth / 2560;
-    }
-    if (size.indexOf("x") > 0 && known.indexOf(size) >= 0) {
-      var p = size.split("x"); W = +p[0]; H = +p[1];
-    }
+    var BASE = "2560x1440";
+    var size = q.get("size") || FORCE_SIZE || (edit ? BASE : window.innerWidth + "x" + window.innerHeight);
+    var p = size.split("x"), W = +p[0], H = +p[1];
+    if (!(W > 0 && H > 0)) { W = window.innerWidth; H = window.innerHeight; }
+    var scale = W / 2560;
     if (!BOXES.length) { failClosed("the list is empty"); return; }
 
+    // Edit mode draws the whole picture and then shrinks it to fit the browser window.
+    var view = edit ? Math.min(window.innerWidth / W, window.innerHeight / H) : 1;
+    if (edit) {
+      ["bg", "grid", "stage"].forEach(function (id) {
+        var s = document.getElementById(id).style;
+        s.width = W + "px"; s.height = H + "px"; s.transformOrigin = "0 0"; s.transform = "scale(" + view + ")";
+      });
+    }
+
     var notes = [];
-    if (Math.abs(window.innerWidth / window.innerHeight - 16 / 9) > 0.02) { notes.push("page is not 16:9, so the boxes will not line up with the game"); }
+    if (Math.abs(W / H - 16 / 9) > 0.02) { notes.push("page is not 16:9, so the boxes will not line up with the game"); }
     BOXES.forEach(function (b) {
-      var a = b[key];
-      if (!a || a.length !== 4) { throw new Error("box '" + b.name + "' has no " + key + " numbers"); }
+      var own = b[size];                                   // a row of its own for this size, if there is one
+      var a = own || b[BASE];
+      var k = own ? 1 : scale;
+      if (!a || a.length !== 4) { throw new Error("box '" + b.name + "' has no " + BASE + " numbers"); }
       var show = edit || b.level === "always" || level === "panic";
       if (!show) { return; }
-      var x = a[0] * scale, y = a[1] * scale, w = a[2] * scale, h = a[3] * scale;
+      var x = a[0] * k, y = a[1] * k, w = a[2] * k, h = a[3] * k;
       if (x < 0 || y < 0 || x + w > W + 0.5 || y + h > H + 0.5) {
         notes.push(b.name + " is outside the window");
       }
@@ -154,7 +147,7 @@ var FORCE_SIZE  = null;      // e.g. "1920x1080" to ignore the page size; null =
       if (edit) {
         el.innerHTML = "<span></span><small></small>";
         el.firstChild.textContent = b.name + "  (" + b.level + ")";
-        el.lastChild.textContent = "x " + a[0] + "  y " + a[1] + "  w " + a[2] + "  h " + a[3];
+        el.lastChild.textContent = (own ? size : BASE) + " row:  x " + a[0] + "  y " + a[1] + "  w " + a[2] + "  h " + a[3];
       } else if (SHOW_LABELS) {
         el.textContent = b.name;
       }
@@ -167,8 +160,7 @@ var FORCE_SIZE  = null;      // e.g. "1920x1080" to ignore the page size; null =
       document.getElementById("grid").style.display = "block";
       var info = document.getElementById("info");
       info.style.display = "block";
-      info.textContent = "edit mode | page " + window.innerWidth + "x" + window.innerHeight + " | list " + key +
-        (scale !== 1 ? " scaled x" + scale.toFixed(3) : "") + " | " + notes.length + " problem(s)" +
+      info.textContent = "edit mode | showing " + W + "x" + H + " | change the " + BASE + " numbers | " + notes.length + " problem(s)" +
         (notes.length ? ": " + notes.join("; ") : "");
     }
   } catch (err) {

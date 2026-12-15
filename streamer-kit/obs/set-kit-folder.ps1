@@ -15,6 +15,9 @@ if (-not $Folder) { $Folder = Split-Path -Parent $PSScriptRoot }
 $Folder = (Resolve-Path -LiteralPath $Folder).Path
 $overlay = Join-Path $Folder 'overlay'
 if (-not (Test-Path -LiteralPath (Join-Path $overlay 'masks.html'))) { throw "No overlay\masks.html in $Folder. Pass -Folder with the kit folder." }
+if (-not (Test-Path -LiteralPath (Join-Path $overlay 'wuber-logo.png'))) {
+  throw "No overlay\wuber-logo.png in $Folder. Use the download zip, which has it, or copy the Wuber logo there first (see README.md)."
+}
 $fwd = $Folder.Replace('\', '/').TrimEnd('/')
 foreach ($name in 'Wuber-stream-1080p', 'Wuber-stream-4k') {
   $in = Join-Path $PSScriptRoot ($name + '.json')

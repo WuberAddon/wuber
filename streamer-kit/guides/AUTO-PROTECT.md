@@ -1,6 +1,6 @@
 # Auto-protect: cut to the AFK screen when something private could show
 
-Goal: if a login screen, a disconnect box, a web browser or any other private window comes up, OBS switches to the AFK scene by itself. The rule behind it: **web browsers are never shown while you stream.**
+Goal: if a login screen, a disconnect box, a web browser or any other private window comes up, OBS leaves the Live scene by itself, for a "Back soon" scene of its own, **Wuber - Auto away**. The rule behind it: **web browsers are never shown while you stream.**
 
 Nothing here reads the game's memory, sends a key or a click into the game, or touches the game's files. It runs inside OBS and one plugin. The kit does not install the plugin for you.
 
@@ -12,13 +12,14 @@ Nothing here reads the game's memory, sends a key or a click into the game, or t
 | 2 | **Display Capture is never used** | No Display, Window or Monitor Capture in any scene. `tools\check_collection.py` fails if one appears. |
 | 3 | **No web browser, ever** | The same check fails on a Window Capture of Chrome, Edge, Firefox, Opera or Brave, on a Game Capture of anything but the WoW window, and on any Browser Source that is not a local file of this kit. |
 | 4 | **The panel, the masks and the banner are not your browser** | They are local .html files from the kit's `overlay\` folder, shown by OBS's own built-in Browser Source. They show only those files: no web address, nothing from Chrome or Edge, no sign-in. |
-| 5 | **Auto-protect: another window in front means AFK** | A browser, Battle.net, a password manager, Discord, e-mail or any window that is not the WoW window switches to the AFK scene within a moment. |
-| 6 | **The AFK scene has no game in it** | The game audio and the mic live inside the Live scene only, so in the AFK scene they are not mixed at all. A wrong switch can never show or say the game. |
+| 5 | **Auto-protect: another window in front means AFK** | A browser, Battle.net, a password manager, Discord, e-mail or any window that is not the WoW window switches from Live to Auto away within a moment. |
+| 6 | **The Auto away scene has no game in it** | The game audio and the mic live inside the Live scene only, so in Auto away they are not mixed at all. A wrong switch can never show or say the game. |
 | 7 | **The masks and the HIDE CHAT key** | Cover chat, whispers and the Wuber lists inside the game window itself (section 7). |
 
 ## 2. Install the Advanced Scene Switcher (you do this)
 
 - Source: https://github.com/WarmUpTill/SceneSwitcher (open source, GPL-2.0; also listed on the OBS forum as "Advanced Scene Switcher"). Check its releases page for the version that matches your OBS: at the time of writing its notes asked for OBS 31.1.1 or newer.
+- At the time of writing the current release is **1.37.2**. OBS 33 keeps plugins in `%ProgramData%\obs-studio\plugins\`.
 - On Windows run its installer (it detects your OBS version), then start OBS and look for **Tools, Advanced Scene Switcher**.
 - In the plugin's General tab, tick **start the plugin when OBS starts** and set the **check interval** to about 100 to 200 ms (shorter means less time before it reacts).
 
@@ -26,7 +27,7 @@ Nothing here reads the game's memory, sends a key or a click into the game, or t
 
 The lists of programs and titles are in `autoprotect\autoprotect-lists.json`. Add the programs you use. The plugin does not read that file: you type or paste the entries into the macros below.
 
-**Go to the AFK scene ("Wuber - Be right back") as soon as ANY of these is true:**
+**While Wuber - Live is on air, go to "Wuber - Auto away" as soon as ANY of these is true** (from any other scene nothing happens, so Starting soon, Privacy screen and your own AFK key stay as you left them):
 
 1. the WoW window is **not the focused window**;
 2. the WoW window's **title changed** (it must be exactly "World of Warcraft");
@@ -34,7 +35,7 @@ The lists of programs and titles are in `autoprotect\autoprotect-lists.json`. Ad
 4. a **blocked app** is in front: Battle.net, a password manager (Bitwarden, 1Password, KeePass and others), Discord, e-mail (Outlook, Thunderbird and others), chat apps, Windows sign-in or security prompts;
 5. the **video match** on "Wow game capture" sees one of your template pictures: the **WoW login screen**, the **disconnect box**, the **Logging in** box, and any screen you name (character select, realm list).
 
-**Back to the game scene ("Wuber - Live") only when ALL of these have been true for 3 seconds in a row:** the WoW window is focused with its normal title, no rule above is true, and no template matches. The automatic return does **not** unmute your mic. Only your own BACK key does (reason: if you had muted it yourself, a machine should not open it).
+**Back to the game scene ("Wuber - Live") only when ALL of these have been true for 3 seconds in a row:** the WoW window is focused with its normal title, no rule above is true, and no template matches. It returns only from Auto away, never from Be right back (your own AFK). The macros never mute or unmute your mic: it is off air in every scene but Live, and if you muted it yourself it stays muted.
 
 ### Build the two macros (Tools, Advanced Scene Switcher, Macros tab, "+")
 
@@ -51,14 +52,15 @@ The plugin's windows are worded a little differently between versions: the idea 
 | e | Video, same source | Matches pattern, `disconnect-box.png` |
 | f | Video, same source | Matches pattern, `logging-in-box.png` |
 | g | Video, same source | any optional picture (`character-select.png`, `realm-list.png`, `custom-1.png`) |
+| last | **Scene**, joined with **AND** | current scene is "Wuber - Live". Keep this row at the bottom: the plugin reads the rows from top to bottom, so it applies to all of them |
 
-Actions: **Switch scene** to "Wuber - Be right back"; **Audio, mute** "Mic/Aux" (a second lock: the mic is also not mixed in that scene). Leave "perform actions only on condition change" on. Tip for the video rows: tick "check only an area" and select the box's area; it is faster and steadier.
+Action: **Switch scene** to "Wuber - Auto away". Nothing else. Leave "perform actions only on condition change" on. Tip for the video rows: tick "check only an area" and select the box's area; it is faster and steadier.
 
 **Macro 2: "BACK TO GAME"** (below GO AFK). Conditions, joined with **AND**:
 
 | Row | Condition | Setting |
 |---|---|---|
-| a | **Scene** | current scene is "Wuber - Be right back" |
+| a | **Scene** | current scene is "Wuber - Auto away" |
 | b | **Window** | focused window title matches `^World of Warcraft$`, with the clock-icon duration modifier **"For at least" 3 seconds** |
 | c | **NOT** Video matches pattern `login-account-box.png` | with the duration modifier **"Within the last" 3 seconds** (so the row stays true for 3 seconds after the picture goes away) |
 | d, e, f | the same for the disconnect, Logging in and optional pictures | |
@@ -100,14 +102,18 @@ The plugin must be loaded and running for any of this to work. Before every stre
 
 1. Start OBS on the Wuber collection and start the **recording** (not the stream; the plugin works the same without a stream).
 2. In order, with the game running:
-   - click Notepad: the recording must show the AFK screen within a moment, and the game again about 3 seconds after you click back;
+   - click Notepad: the recording must show the Back soon screen (Auto away) within a moment, and the game again about 3 seconds after you click back;
    - open a browser with a harmless blank page: AFK;
    - Battle.net: AFK;
    - Discord, your password manager, your e-mail: AFK;
    - log out to the login screen: AFK although the game is in front;
    - cause or fake a disconnect and a "Logging in": AFK;
    - stop the plugin from its window while recording and note that nothing switches any more (that is why section 5 matters);
-   - close the game: AFK.
+   - close the game: AFK;
+   - switch to Starting soon or Privacy screen and click on OBS: the scene must **not** change;
+   - press your own AFK key with the game in front: you must **stay** on Be right back.
+
+   "AFK" in this list means the Auto away scene, and each of those tests starts on Wuber - Live.
 3. Play the recording back **frame by frame around each switch** and note how long the private thing was visible. The check interval makes it a fraction of a second at best: that is the number to judge.
 4. Tune the video threshold: if the match fires on the normal game screen, raise it; if it misses the login box, lower it. Record again.
 

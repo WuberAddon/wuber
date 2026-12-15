@@ -28,7 +28,8 @@ The game's "New chat window" and "Undock window" only float a chat frame inside 
 
 1. **Crop it out.** Put chat and whispers in one corner and set a Crop on the game capture in OBS so that corner never reaches the video. The pixels are gone, not covered. It costs a slice of the picture.
 2. **Cover it** with the masks (this kit's default). Keep chat, whispers and the Wuber lists in the same corners every session so the boxes stay right.
-3. **Talk outside the game.** Use Discord or Battle.net for private talk. They are separate windows, and Game Capture (which the scenes use) never records them. Never switch the scene to Display Capture: that would show everything, including toasts from other programs.
+
+Never switch the scene to Display Capture: that would show everything, including toasts from other programs.
 
 ## 4. Things no box can cover
 

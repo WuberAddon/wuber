@@ -5,7 +5,7 @@ You have one monitor and it is full of WoW. Chat has to come to you, in a way th
 ## The short answer
 
 1. **Main answer: a pop-up on your monitor.** A small see-through chat window that sits on top of the borderless game, lets your mouse clicks fall through to the game, shows each new YouTube or Twitch message for a few seconds and fades.
-2. **OBS does not record it.** Your scenes use **Game Capture** on the WoW window, which records what the game draws and nothing else. A pop-up is a different window, so it is not in the stream or in recordings. That is the documented behaviour and what OBS users report, but it depends on your set-up, so part A step 6 is a five-minute recording test that proves it on your PC. Do it once before going live.
+2. **OBS does not record it.** Your scenes use **Game Capture** on the WoW window, which records what the game draws and nothing else. A pop-up is a different window, so it is not in the stream or in recordings. That is the documented behaviour and what OBS users report, but it depends on your set-up, so section 5 is a five-minute recording test that proves it on your PC. Do it once before going live.
 3. **A filter so nothing nasty pops up**: four layers, the first two before the message even reaches chat (part B). Because the pop-up is private, a miss costs you a bad moment on your own screen, not on stream.
 4. **A phone or tablet on a stand as the backup**, showing the same merged chat (part C).
 5. **Nothing goes inside WoW.** No YouTube or Twitch chat is ever drawn in the game, and no addon reads it.
@@ -41,14 +41,14 @@ Social Stream Ninja is the one that does both sites and all three window tricks,
 
 ### 3. Do not let the pop-up steal focus (auto-protect)
 
-The auto-protect rules (`AUTO-PROTECT.md`) cut to the AFK scene whenever the focused window is not exactly "World of Warcraft". A click-through, always-on-top window **never takes focus**, so it does not trigger that. But **if you click on the overlay (or SSN grabs focus when a message arrives) the stream will cut to AFK**. That is the safe direction, but it will look like a glitch. The recording test below checks it: new messages must arrive with the scene staying on "Wuber - Live". The kit's own test pop-up is built so that it never takes focus: use it to see the difference.
+The auto-protect rules (`AUTO-PROTECT.md`) cut away from Wuber - Live whenever the focused window is not exactly "World of Warcraft". A click-through, always-on-top window **never takes focus**, so it does not trigger that. But **if you click on the overlay (or SSN grabs focus when a message arrives) the stream will cut to Auto away**. That is the safe direction, but it will look like a glitch. The recording test below checks it: new messages must arrive with the scene staying on "Wuber - Live". The kit's own test pop-up is built so that it never takes focus: use it to see the difference.
 
 ### 4. Does OBS Game Capture show this window? No. Why, plainly
 
 - **Game Capture** works by hooking the game's own drawing. OBS receives the pictures **the game** makes, one by one. The pop-up is another program's window, drawn by Windows on top of the screen, after and outside the game's pictures, so it is not in what OBS receives.
 - **The one case where it would be:** overlays that **inject themselves into the game** (the Discord overlay, the Steam overlay, NVIDIA and AMD overlays, Overwolf). They draw inside the game's own pictures. OBS has a Game Capture tick box for them, **"Capture third-party overlays"**. **Keep it off** (it is off by default; the kit's collection has it off).
 - **What would also show it:** Display Capture or Monitor Capture (they record the whole screen, pop-ups included). The kit never uses them, and `tools\check_collection.py` fails if one appears.
-- This comes from SSN's docs, the Streamlabs page for its own overlay ("viewers won't see the overlay if you are using a game capture source") and OBS forum reports on the tick box. It is documentation, not a measurement on your PC. Hence step 6.
+- This comes from SSN's docs, the Streamlabs page for its own overlay ("viewers won't see the overlay if you are using a game capture source") and OBS forum reports on the tick box. It is documentation, not a measurement on your PC. Hence section 5.
 
 ### 5. The recording test (once, five minutes, before the first live stream)
 

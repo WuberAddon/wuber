@@ -24,7 +24,7 @@ OBS has a WebSocket server built in. In OBS, open Tools, WebSocket Server Settin
 | 1 | GO LIVE / STOP | Streaming: start/stop (toggle) | Do the checklist in `SETUP-OBS.md` first. |
 | 2 | LIVE | Scene: Wuber - Live | The game, with masks and the Wuber panel. |
 | 3 | **AFK** | **Multi Action**: (1) Scene: Wuber - Be right back, (2) Audio mute: Mic/Aux, mute | No game, no mic and no game sound in that scene. |
-| 4 | **BACK** | **Multi Action**: (1) Audio mute: Mic/Aux, unmute, (2) Scene: Wuber - Live | The only key that unmutes the mic after an AFK. |
+| 4 | **BACK** | **Multi Action**: (1) Audio mute: Mic/Aux, unmute, (2) Scene: Wuber - Live | The only key that unmutes the mic after an AFK. It also brings you back from Auto away. |
 | 5 | PRIVACY | Scene: Wuber - Privacy screen | Full cover, "Back in a moment". No game in it at all. |
 | 6 | MIC | Audio mute toggle: Mic/Aux | Shows muted or live. |
 | 7 | HIDE CHAT | Source visibility: scene "Wuber - Masks", source "Privacy masks - PANIC", show | Turns the extra masks on in every scene. **Keep this as the backup for whispers**, which auto-protect cannot see. |
@@ -58,7 +58,7 @@ Everything is on one page, so nothing hides behind a page swap. The risky keys s
 GO LIVE sits alone in the top-left corner with a blank beside it, so a stray press does not end a live stream. AFK and BACK sit side by side in the middle. CHAT OFF is in the opposite corner from HIDE CHAT. The actions are the same as in Plan A. Two differences:
 
 - **MUSIC** (mute toggle on a source called "Music") only works once you add a "Music" source: an Application Audio Capture of your music player's window, inside Wuber - Live. Never use the whole-PC Desktop Audio. Only play music you are allowed to stream. Until it exists, leave the key blank.
-- **CHAT POP** is the **Open** action on `chat\toggle-popups.vbs` (`CHAT-POPUP.md`, part F). Leave it blank if you do not use the pop-up.
+- **CHAT POP** is the **Open** action on `chat\toggle-popups.vbs` (`CHAT-POPUP.md`, part E). Leave it blank if you do not use the pop-up.
 
 ### The six dials
 
