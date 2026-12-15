@@ -347,9 +347,21 @@ local ROWS = { {}, {}, {} }
 -- length x length steps for each name. Every edit (added, dropped, changed, two swapped) takes at most one letter
 -- of a away from b's letters, so when more than limit of a's letters have no partner in b the distance is over
 -- the limit: said after one pass over each word. A count of the letters, kept for every call (no tables made per call).
+-- (2.7.0) Most words are far from most place names (a word of six letters shares two or three letters with a name), and
+-- counting both words' letters for each of the hundred and more names a word is held against was most of the cost of
+-- reading a chat line. So first one gsub counts how many of a's characters b has no letter of at all (pattern "[^...]"
+-- made from b). Each of those has no partner in b, so when there are more than limit of them the answer is "far apart"
+-- at once, the same answer the count below gives (it counts at least as many). Any other pair is counted the long way,
+-- as before. (A name with a zero byte, or none, is always counted the long way: a pattern cannot hold a zero byte.)
+local function outsideCount(a, b)
+	if b == "" or b:find("%z") then return 0 end
+	local _, n = a:gsub("[^" .. b:gsub("%W", "%%%0") .. "]", "")
+	return n
+end
 local LETTERS = {}
 for c = 0, 255 do LETTERS[c] = 0 end -- every letter has its slot from the start: counting and clearing never grows or shrinks the table
 local function farApart(a, b, limit)
+	if outsideCount(a, b) > limit then return true end
 	for j = 1, #b do
 		local c = b:byte(j)
 		LETTERS[c] = LETTERS[c] + 1

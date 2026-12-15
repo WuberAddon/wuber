@@ -4,7 +4,7 @@
 --   DR.PlaceIn, DR.Mentions, DR.HasGameLink, DR.PublicWant, DR.AskedPlaces, DR.MapOf, DR.PlaceOf, DR.Stations, DR.WorkStations,
 --   DR.MultiStation, DR.StationList, DR.SetStation, DR.StationOf, DR.MyStation, DR.ForMyStation,
 --   DR.DestIn, DR.Route, DR.ArrivedAt
--- Internals: SELL, SELLISH, ADVERT_PHRASES
+-- Internals: SELL, SELLISH, ADVERT_PHRASES, NearWord
 -- Uses: (none)
 -- Later: Drive.Careful (IsWhisperIf at run time)
 -- Events: listens Listen DRIVE_STATIONS; fires DRIVE_STATIONS
@@ -497,6 +497,7 @@ local function nearWord(word)
 	if WORD_NEAR_N >= 4000 then WORD_NEAR, WORD_NEAR_N = {}, 0 end
 	return near
 end
+Mod.NearWord = nearWord
 function DR.Mentions(words)
 	local mine, others = {}, {}
 	local destEntry = DR.PlaceEntry(DR.Dest and DR.Dest() or "")
