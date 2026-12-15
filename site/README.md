@@ -17,6 +17,7 @@ Python 3.8+, standard library only. To look at it the way it is served (from the
 | Path | What |
 |---|---|
 | `site.json` | The base URL (change `base_url` to move the site to its own domain; every canonical, sitemap and social link follows), the CurseForge (link and listing title), Potato Mode, Discord, GitHub and YouTube (channel and live stream) links, the theme colour. `other_stores` is the slot for Wago or WowUp: add `{"name": "Wago", "url": "..."}` once Wuber is really listed there and the install card shows a button for it. |
+| `site.json` `addons` | The list behind the Our addons page (`pages/addons.html`) and the footer's "More from the creator of Wuber" block: one line per addon with `name`, `url`, `line` and an optional `image` (a picture in `assets/img/addons/`). A later addon is one more line. |
 | `templates/base.html` | The page frame: head, meta and social tags, header, footer. |
 | `templates/install.html` | The install card at the end of every guide (`{{install}}` in a page). |
 | `templates/llms.txt` | The summary for AI search tools, written to `/llms.txt`. |
