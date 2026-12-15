@@ -154,7 +154,7 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 
 	eq(type(e.C_TaxiMap.GetAllTaxiNodes), "function", "C_TaxiMap.GetAllTaxiNodes exists")
 	eq(type(e.C_TaxiMap.GetAllTaxiNodes(1414)), "table", "C_TaxiMap.GetAllTaxiNodes returns table")
-	eq(e.C_TaxiMap.GetTaxiNodesForMap, nil, "C_TaxiMap.GetTaxiNodesForMap is nil (not modelled)")
+	eq(type(e.C_TaxiMap.GetTaxiNodesForMap(1414)), "table", "C_TaxiMap.GetTaxiNodesForMap returns table")
 
 	eq(type(e.C_Timer.After), "function", "C_Timer.After exists")
 	eq(e.C_Timer.After(0.1, function() end), nil, "C_Timer.After returns nil")
@@ -231,7 +231,7 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 	eq(type(e.IsMounted), "function", "IsMounted exists")
 	eq(e.IsMounted(), false, "IsMounted returns false")
 
-	eq(e.GetTaxiMapID, nil, "GetTaxiMapID is nil (not modelled)")
+	eq(e.GetTaxiMapID(), nil, "GetTaxiMapID returns nil with no flight map open")
 	eq(e.NumTaxiNodes, nil, "NumTaxiNodes is nil before first TAXIMAP_OPENED")
 	eq(e.TaxiNodeCost, nil, "TaxiNodeCost is nil before first TAXIMAP_OPENED")
 	eq(e.TaxiNodeGetType, nil, "TaxiNodeGetType is nil before first TAXIMAP_OPENED")

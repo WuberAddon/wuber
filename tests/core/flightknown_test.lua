@@ -119,8 +119,8 @@ test("core.flightknown: on a German client the game's node list gives the id; ro
 		{ name = "Das Wegekreuz, Brachland", type = "REACHABLE", nodeID = 25 },
 		{ name = "Gadgetzan, Tanaris", type = "DISTANT", nodeID = 40 } }
 	list.mapID = 1414
-	r.env.GetTaxiMapID = function() return 1414 end
-	w:openTaxiMap(r, list)
+	w:openTaxiMap(r, list) -- (the fake's GetTaxiMapID answers the open list's mapID)
+	eq(r.env.GetTaxiMapID(), 1414)
 	w:advance(0.5)
 	eq(W.FlightKnown.Is(22), true)
 	eq(W.FlightKnown.Is(25), true)
@@ -134,7 +134,8 @@ test("core.flightknown: without the game's map id the node list is still found",
 	local w, r, W = world()
 	local list = { { name = "Donnerfels, Mulgore", type = "CURRENT", nodeID = 22 } }
 	list.mapID = 1414
-	w:openTaxiMap(r, list)
+	w:openTaxiMap(r, list, { noMapID = true })
+	eq(r.env.GetTaxiMapID(), nil)
 	w:advance(0.5)
 	eq(W.FlightKnown.Is(22), true)
 	T.clean(w)

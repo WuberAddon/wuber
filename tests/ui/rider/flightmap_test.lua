@@ -2,7 +2,8 @@
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
-local KAL = 1
+local KAL, EK = 1, 0
+local MAP = { [KAL] = 1414, [EK] = 1415 }
 
 local function world(faction)
 	local w = T.newWorld()
@@ -19,8 +20,39 @@ local function open(w, r, known)
 	w:advance(2)
 end
 
-local function driver(W, key, dest)
-	W.drivers[key] = { key = key, name = key, short = key, addr = key, dest = dest, state = "open", price = 20000, heard = W.Now() }
+-- The flight map a character of this side would see on a continent, made from Wuber's flight master table (the only
+-- recorded maps are a Horde character's, H.realTaxi): `all` marks every flight path known, else only `here`.
+local function sideMap(W, side, cont, here, all)
+	local ids = {}
+	for id, n in pairs(W.TAXI.nodes) do
+		if n[2] == cont and n[5]:find(side, 1, true) then ids[#ids + 1] = id end
+	end
+	table.sort(ids)
+	local list = { mapID = MAP[cont] }
+	for _, id in ipairs(ids) do
+		local name = W.TAXI.nodes[id][1]
+		list[#list + 1] = { name = name, nodeID = id, type = name == here and "CURRENT" or (all and "REACHABLE") or "DISTANT", cost = 0 }
+	end
+	return list
+end
+
+local function read(w, r, list)
+	w:openTaxiMap(r, list)
+	w:advance(0.5)
+	w:closeTaxiMap(r)
+	w:advance(2)
+end
+
+-- A real second client that goes online where it stands; returns their first name, which every row's
+-- text for them holds.
+local function driver(w, r, name, spot, faction)
+	local d = T.driver(w, name, { spot = spot, faction = faction })
+	T.settle(w)
+	T.goOnline(d, { price = 20000 })
+	w:advance(20)
+	local row = r.W.drivers[r.W.Key(name)]
+	ok(row and row.state == "open", name .. " was heard")
+	return name:match("^%S+")
 end
 
 -- every shown text under a frame
@@ -52,7 +84,7 @@ test("ui.rider.flightmap: no row until a continent is counted, none with the swi
 	for _, c in ipairs({ { "Horde", 35 }, { "Alliance", 37 } }) do
 		local w, r, W = world(c[1])
 		eq(W.UI.FlightMap.State(), nil, "nothing counted yet")
-		W.Char().fly = { side = c[1]:sub(1, 1), known = {}, seen = { [KAL] = 1 } }
+		read(w, r, sideMap(W, c[1]:sub(1, 1), KAL))
 		local s = W.UI.FlightMap.State()
 		eq(s.total, c[2], c[1])
 		eq(#s.checked, 1)
@@ -70,7 +102,9 @@ test("ui.rider.flightmap: a character never sees an enemy flight master; neutral
 	for _, c in ipairs({ "Horde", "Alliance" }) do
 		local w, r, W = world(c)
 		local side = c:sub(1, 1)
-		W.Char().fly = { side = side, known = {}, seen = { [0] = 1, [1] = 1 } }
+		read(w, r, sideMap(W, side, KAL))
+		read(w, r, sideMap(W, side, EK))
+		eq(#W.UI.FlightMap.State().checked, 2)
 		local listed, neutral = {}, 0
 		for _, per in pairs(W.FlightKnown.Gaps().perContinent) do
 			for _, id in ipairs(per.missing) do
@@ -91,9 +125,10 @@ end)
 test("ui.rider.flightmap: the page lists drivers and nobody, names no Mage, sends nothing", function()
 	local w, r, W = world()
 	open(w, r)
-	driver(W, "Zappi", "Crossroads")
+	local name = driver(w, r, T.ANA, "Crossroads")
 	local function count() return #(w.addonLog or {}) + #(w.whispers or {}) + #(w.chatPosts or {}) end
 	W.UI.Show("flightmap")
+	w:advance(5) -- (opening the window may ask a newly heard driver one question: that is not the page's doing)
 	local before = count()
 	W.UI.Refresh(true)
 	eq(W.UI.state.screen, "flightmap")
@@ -104,7 +139,7 @@ test("ui.rider.flightmap: the page lists drivers and nobody, names no Mage, send
 	ok(has(page, "Driver open now"))
 	ok(has(page, "No driver right now"))
 	ok(has(page, "Nobody summons there right now"))
-	ok(has(page, "Zappi"))
+	ok(has(page, name))
 	ok(not has(page, "Mage"), "no Mage row")
 	ok(not has(page, "Portal"), "no portal row")
 	for _, t in ipairs(page) do
@@ -118,7 +153,7 @@ end)
 test("ui.rider.flightmap: clicking the top frame of a row opens the place page, the row on Home the page", function()
 	local w, r, W = world()
 	open(w, r)
-	driver(W, "Zappi", "Crossroads")
+	local name = driver(w, r, T.ANA, "Crossroads")
 	W.db.ui = W.db.ui or {}
 	W.db.coach = true -- (the first-open coach card has been seen: it would lie over Home)
 	W.UI.Show("home")
@@ -134,7 +169,7 @@ test("ui.rider.flightmap: clicking the top frame of a row opens the place page, 
 	r:clickText("FLIGHT MAP")
 	w:advance(1)
 	eq(W.UI.state.screen, "flightmap", "opened again from the row")
-	r:clickText("Zappi", { pattern = true })
+	r:clickText(name, { pattern = true })
 	w:advance(1)
 	eq(W.UI.state.screen, "confirm")
 	eq(W.UI.state.placeName, "Crossroads")
@@ -145,7 +180,7 @@ end)
 test("ui.rider.flightmap: a near row opens the driver page", function()
 	local w, r, W = world()
 	open(w, r)
-	driver(W, "Nessa", "Crossroads")
+	local name = driver(w, r, T.BEA, "Crossroads")
 	local target
 	for _, per in pairs(W.FlightKnown.Gaps().perContinent) do
 		for _, id in ipairs(per.missing) do
@@ -156,7 +191,7 @@ test("ui.rider.flightmap: a near row opens the driver page", function()
 	ok(target, "a flight path within reach of a driver but not their town")
 	W.UI.Show("flightmap")
 	w:advance(1)
-	r:clickText("Nessa, .* yards away", { pattern = true })
+	r:clickText(name .. ".*, .* yards away", { pattern = true })
 	w:advance(1)
 	eq(W.UI.state.screen, "confirm")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
@@ -165,11 +200,10 @@ end)
 
 test("ui.rider.flightmap: all learned is said once, then the row goes", function()
 	local w, r, W = world()
-	local known = {}
-	for id, n in pairs(W.TAXI.nodes) do if n[5]:find("H", 1, true) then known[id] = true end end
-	W.Char().fly = { side = "H", known = known, seen = { [0] = 1, [1] = 1 } }
+	read(w, r, sideMap(W, "H", KAL, nil, true))
+	read(w, r, sideMap(W, "H", EK, nil, true))
 	ok(W.UI.FlightMap.State().complete)
-	W.Char().fly.doneShown = true
+	W.Char().fly.doneShown = true -- (the page sets this once it has said so)
 	eq(W.UI.FlightMap.State(), nil)
 	T.clean(w)
 end)
@@ -227,6 +261,46 @@ test("ui.rider.flightmap: the card beside the flight map shows once per account 
 	w:openTaxiMap(r, H.realTaxi("Kalimdor", "Thunder Bluff", { known = { "Orgrimmar" } }))
 	w:advance(1)
 	ok(not c:IsShown(), "never again")
+	eq(#w.errors, 0, table.concat(w.errors, "\n"))
+	T.clean(w)
+end)
+
+test("ui.rider.flightmap: with both continents missing paths the card speaks of the one whose map is open", function()
+	for _, c in ipairs({ { EK, KAL, "in Kalimdor" }, { KAL, EK, "in Eastern Kingdoms" } }) do
+		local w, r, W = world()
+		read(w, r, sideMap(W, "H", c[1])) -- (before the coach card was seen: no card yet)
+		eq(W.UI.FlightMap.Card(), nil, "no card so far")
+		W.db.coach = true
+		w:advance(30)
+		w:openTaxiMap(r, sideMap(W, "H", c[2]))
+		w:advance(1)
+		eq(#W.UI.FlightMap.State().checked, 2, "both continents counted")
+		local card = W.UI.FlightMap.Card()
+		ok(card and card:IsShown(), "the card shows")
+		ok(has(texts(card), c[3]), c[3] .. ": " .. table.concat(texts(card), " | "))
+		eq(#w.errors, 0, table.concat(w.errors, "\n"))
+		T.clean(w)
+	end
+end)
+
+test("ui.rider.flightmap: an Alliance character's page, the side taken from the game", function()
+	local w, r, W = world("Alliance")
+	read(w, r, sideMap(W, "A", KAL, "Auberdine"))
+	eq(W.FlightKnown.Gaps().known, 1, "the flight path they stand at")
+	eq(W.FlightKnown.Gaps().total, 37)
+	local name = driver(w, r, T.ANA, { mapID = 1438, x = 0.5, y = 0.5, zone = "Teldrassil", sub = "Darnassus" }, "Alliance")
+	W.UI.Show("flightmap")
+	w:advance(5)
+	eq(W.UI.state.screen, "flightmap")
+	local page = texts(W.UI.state.screens.flightmap.frame)
+	local all = table.concat(page, " | ")
+	ok(has(page, "Kalimdor: counted"), all)
+	ok(has(page, "Eastern Kingdoms: not counted yet"), all)
+	ok(has(page, "Driver open now"), all)
+	ok(has(page, name), all)
+	for _, enemy in ipairs({ "Crossroads", "Thunder Bluff", "Orgrimmar", "Camp Taurajo", "Freewind Post" }) do
+		ok(not has(page, enemy), "a Horde flight master is listed: " .. enemy)
+	end
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)
 end)

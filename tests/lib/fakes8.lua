@@ -38,6 +38,10 @@
 --       384 x 512 at 16,-116), "FlightMapFrame" (618 x 482, never seen on this client), or false for
 --       none), shows it, then TAXIMAP_OPENED. opts.takeoff = seconds from TakeTaxiNode to take-off.
 --   C_TaxiMap.GetAllTaxiNodes(uiMapID)  the open map's nodes with ids ({ nodeID, name, slotIndex })
+--   C_TaxiMap.GetTaxiNodesForMap(uiMapID)  the same continent's nodes in the client's MapTaxiNodeInfo shape,
+--       open map or not ({ nodeID, position, name, atlasName, faction, textureKit, isUndiscovered })
+--   GetTaxiMapID()                  the open map's mapID; nil with no map open or a list that carries none.
+--       w:openTaxiMap(c, nodes, { noMapID = true }): a client that does not name the open map
 --       (The real client always has its TaxiFrame, hidden; here it exists from the first open.)
 --   w:closeTaxiMap(c)               hides the map frame, TAXIMAP_CLOSED
 --   w:takeTaxi(c, slot)             the player clicks node `slot` (TakeTaxiNode through the client's
@@ -221,7 +225,27 @@ return function(H, World, Client)
 				end
 				return out
 			end,
+			-- (Blizzard_APIDocumentationGenerated/TaxiMapDocumentation.lua: "without considering the current flight
+			-- master", so the last list this client was shown answers for its continent, open or not)
+			GetTaxiNodesForMap = function(uiMapID)
+				local t = client.taxi
+				local out = {}
+				if not (t and t.nodes and t.nodes.mapID and t.nodes.mapID == uiMapID) then return out end
+				for _, n in ipairs(t.nodes) do
+					if n.nodeID then
+						local x, y = n.x or 0, n.y or 0
+						out[#out + 1] = { nodeID = n.nodeID, name = n.name, position = { x = x, y = y, GetXY = function() return x, y end },
+							atlasName = "", faction = n.faction or 0, textureKit = "", isUndiscovered = n.type == "DISTANT" }
+					end
+				end
+				return out
+			end,
 		}
+		api.GetTaxiMapID = function()
+			local t = client.taxi
+			if not (t and t.open and t.nodes) or t.noMapID then return nil end
+			return t.nodes.mapID
+		end
 		api.CloseTaxiMap = function() w:closeTaxiMap(client) end
 		api.TakeTaxiNode = function(slot)
 			local t = client.taxi
@@ -302,7 +326,7 @@ return function(H, World, Client)
 		opts = opts or {}
 		local t = client.taxi or {}
 		client.taxi = t
-		t.nodes, t.open, t.takeoff = nodes, true, opts.takeoff
+		t.nodes, t.open, t.takeoff, t.noMapID = nodes, true, opts.takeoff, opts.noMapID
 		local fname = opts.frame
 		if fname == nil then fname = "TaxiFrame" end
 		if fname then
