@@ -321,8 +321,11 @@ UI.HEAD_ROW = HEAD.row
 local TAB_GLYPH = { ["Ride"] = "ride", ["Trips"] = "clock", ["Drive"] = "wheel", ["Clickers"] = "click" }
 local pushed = {}
 
-local function headButtons()
-	return { ui.close, ui.gear, ui.phone and ui.phone.fold }
+-- the header buttons right to left: the x, the cog, the fold button (no table made per look)
+local function headButton(i)
+	if i == 1 then return ui.close end
+	if i == 2 then return ui.gear end
+	return ui.phone and ui.phone.fold
 end
 
 -- The header buttons that show, right to left from 16 inside the window's right edge, 8 apart.
@@ -331,9 +334,9 @@ function UI.HeadLayout()
 	if not top then return end
 	local x = -HEAD.edge
 	for i = 1, 3 do
-		local b = headButtons()[i]
+		local b = headButton(i)
 		-- (the x keeps its place while it is hidden: Wrapped's own x stands there)
-		if b and (b:IsShown() or i == 1) then
+		if b and (i == 1 or b:IsShown()) then
 			b:ClearAllPoints()
 			b:SetPoint("RIGHT", top, "RIGHT", x, 0)
 			x = x - (N(b:GetWidth()) or HEAD.btn) - HEAD.gap
@@ -346,7 +349,7 @@ end
 -- game's own dialogs that lie over Wuber.
 -- the round "back" chevrons of the pushed pages (UI.HeadPush's frames): Button children flagged wuberBackArrow (T.RoundButton with the "back" glyph), looked
 -- for down to four levels (each page makes its own; none has a name to look up)
-local function backButtons(list)
+local function backButtons(list, seenOnly)
 	local function walk(f, depth)
 		if type(f) ~= "table" or type(f.GetChildren) ~= "function" then return end
 		for _, c in ipairs({ f:GetChildren() }) do
@@ -357,7 +360,10 @@ local function backButtons(list)
 			end
 		end
 	end
-	for i = 1, #pushed do walk(pushed[i], 1) end
+	-- (seenOnly) a page that is not visible has no visible arrow: it is not walked
+	for i = 1, #pushed do
+		if not seenOnly or pushed[i]:IsVisible() then walk(pushed[i], 1) end
+	end
 	return list
 end
 
@@ -390,16 +396,19 @@ end
 -- The width the header buttons take at the right (see the top of this file).
 function UI.HeadRoom(where)
 	if not ui.win then return 0 end
-	local wide = (N(ui.win:GetWidth()) or WIN_W) > WIN_W + 1
-	if where == "side" then
-		if not wide then return 0 end
-	elseif where ~= "most" and where ~= "plain" and where ~= "x" and wide then
-		return 0
+	-- the window's width is read only where the answer depends on it
+	if where ~= "most" and where ~= "plain" and where ~= "x" then
+		local wide = (N(ui.win:GetWidth()) or WIN_W) > WIN_W + 1
+		if where == "side" then
+			if not wide then return 0 end
+		elseif wide then
+			return 0
+		end
 	end
 	local w, n = HEAD.edge, 0
 	for i = 1, (where == "x" and 1 or where == "plain" and 2 or 3) do
-		local b = headButtons()[i]
-		if b and (where == "most" or where == "plain" or b:IsShown() or i == 1) then
+		local b = headButton(i)
+		if b and (i == 1 or where == "most" or where == "plain" or b:IsShown()) then
 			local bw = N(b:GetWidth()) or HEAD.btn
 			if where == "most" and i == 3 then bw = math.max(bw, HEAD.foldW) end
 			w = w + bw + (n > 0 and HEAD.gap or 0)
@@ -439,11 +448,17 @@ function UI.HeadHit()
 	if not (top and win and top.SetHitRectInsets) then return 0 end
 	local list = {}
 	for i = 1, #headControls do list[#list + 1] = headControls[i] end
-	backButtons(list)
-	local wl, wt, wr, wb = N(win:GetLeft()), N(win:GetTop()), N(win:GetRight()), N(win:GetBottom())
+	backButtons(list, true)
+	-- the window's rect is read once, and only when a control is visible
+	local wl, wt, wr, wb, read
 	local inset, rinset = 0, 0
 	for _, c in ipairs(list) do
-		if c.IsVisible and c:IsVisible() and wl and wt and wr and wb then
+		if c.IsVisible and c:IsVisible() then
+			if not read then
+				read = true
+				wl, wt, wr, wb = N(win:GetLeft()), N(win:GetTop()), N(win:GetRight()), N(win:GetBottom())
+			end
+			if not (wl and wt and wr and wb) then break end
 			local l, r, t, b = N(c:GetLeft()), N(c:GetRight()), N(c:GetTop()), N(c:GetBottom())
 			if l and r and t and b then
 				local cx, cy = (l + r) / 2, (t + b) / 2
@@ -458,9 +473,14 @@ function UI.HeadHit()
 		end
 	end
 	-- the strip keeps at least HEAD.dragMin to the left of the round buttons: it can always start a drag
-	local room = math.max(UI.HeadRoom(), UI.HeadRoom("side"))
-	inset = math.max(0, math.min(inset, (N(top:GetWidth()) or (wr - wl)) - room - HEAD.dragMin))
-	rinset = math.max(0, math.min(rinset, (N(top:GetWidth()) or (wr - wl)) - inset - HEAD.dragMin))
+	-- (nothing cut off the strip: the buttons' room and the strip's width are not needed)
+	if inset > 0 then
+		local room = math.max(UI.HeadRoom(), UI.HeadRoom("side"))
+		inset = math.max(0, math.min(inset, (N(top:GetWidth()) or (wr - wl)) - room - HEAD.dragMin))
+	end
+	if rinset > 0 then
+		rinset = math.max(0, math.min(rinset, (N(top:GetWidth()) or (wr - wl)) - inset - HEAD.dragMin))
+	end
 	if top.wuberHitLeft ~= inset or top.wuberHitRight ~= rinset then
 		top.wuberHitLeft, top.wuberHitRight = inset, rinset
 		top:SetHitRectInsets(inset, rinset, 0, 0)
