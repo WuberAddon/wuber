@@ -4496,6 +4496,10 @@ L["By summon: %s, usually about %s."] = "소환: %s, 보통 약 %s."
 L["Open a flight map here once and Wuber can compare flying with a summon."] = "여기에서 비행 지도를 한 번 열면 Wuber가 비행과 소환을 비교해 드립니다."
 L["What an hour of your time is worth, in gold. Wuber uses it to tell you if a fare is worth it, before you book. It's your number: set it how you like."] = "당신의 시간 한 시간이 골드로 얼마인지 정합니다. Wuber는 예약 전에 요금이 그만한 가치가 있는지 알려 줄 때 사용합니다. 당신의 숫자이니 원하는 대로 정하세요."
 
+-- UI/Driver/Rows.lua (2.7.0)
+L["Recent rides (%d of %d)"] = "최근 탑승 (%d/%d)"
+L["(%s Tip)"] = "(팁 %s)"
+L["Average tip: %s"] = "평균 팁: %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"

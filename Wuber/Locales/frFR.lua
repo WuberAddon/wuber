@@ -4496,6 +4496,10 @@ L["By summon: %s, usually about %s."] = "Par invocation : %s, en général envir
 L["Open a flight map here once and Wuber can compare flying with a summon."] = "Ouvrez une carte des vols ici une fois et Wuber pourra comparer le vol à une invocation."
 L["What an hour of your time is worth, in gold. Wuber uses it to tell you if a fare is worth it, before you book. It's your number: set it how you like."] = "Ce que vaut une heure de votre temps, en or. Wuber s'en sert pour vous dire si un prix vaut le coup, avant de réserver. C'est votre chiffre : réglez-le comme vous voulez."
 
+-- UI/Driver/Rows.lua (2.7.0)
+L["Recent rides (%d of %d)"] = "Courses récentes (%d sur %d)"
+L["(%s Tip)"] = "(pourboire %s)"
+L["Average tip: %s"] = "Pourboire moyen : %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
