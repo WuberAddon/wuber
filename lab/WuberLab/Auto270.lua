@@ -720,6 +720,327 @@ check({ id = "a270_oops",
 	end })
 
 ---------------------------------------------------------------------------
+-- Time is gold: fly or summon, from the flight paths this character really has (Core.Places W.OwnWay, UI.Rider.Booking)
+-- The numbers, the place page's card at three rates of "My time is worth", the same page with the flight map unread, a
+-- town whose path the character has, and the booking screen. A made-up driver stands in Wuber's own list while it runs
+-- (nothing is sent to anyone); a character with no flight map read on this continent gets made-up paths. All put back.
+---------------------------------------------------------------------------
+
+local GOLD_LINES = { "time_gold_own_way", "time_gold_place_page", "time_gold_rates", "time_gold_unread", "time_gold_known", "time_gold_booking" }
+local GOLD_PRICE = 20000 -- the made-up driver asks 2g
+local GOLD_RATES = { 10000, 100000, 1000000 } -- 1g, 10g and 100g an hour
+local GOLD_WHO = "Labtest Gold"
+
+local function now() local f = rawget(_G, "GetTime") return type(f) == "function" and num(f()) or 0 end
+
+-- the longest fixed piece of one of Wuber's (translated) lines, its %s and %d left out
+local function words(W, key)
+	local s = type(W.L) == "table" and W.L[key] or nil
+	if type(s) ~= "string" then s = key end
+	local best = ""
+	for piece in (s .. "%s"):gmatch("(.-)%%[sd]") do
+		piece = piece:gsub("^%s+", ""):gsub("%s+$", "")
+		if #piece > #best then best = piece end
+	end
+	return best
+end
+
+local function minutes(secs) return ("%d min"):format(math.floor((num(secs) or 0) / 60)) end
+
+local function goldParts(W)
+	if type(W.OwnWay) ~= "function" then return nil, "time is gold is not in this Wuber" end
+	if W.TIMEGOLD_ON ~= true then return nil, "time is gold is switched off in the code" end
+	if W.FLIGHTMAP_ON ~= true then return nil, "the flight map is switched off in the code, so no way there can be compared" end
+	local FK, EX, UI = mod(W, "FlightKnown"), mod(W, "Explore"), mod(W, "UI")
+	if not (has(FK, "Gaps") and has(FK, "Is") and has(EX, "PlaceOf")) then return nil, "the flight paths are not read in this Wuber" end
+	if not (type(W.PLACES) == "table" and has(W, "PlaceUsable") and has(W, "Faction") and has(W, "MyPosition") and has(W, "WorldPos")
+		and has(W, "Char") and has(W, "Key") and type(W.drivers) == "table" and type(W.db) == "table") then
+		return nil, "the places or the driver list are not in this Wuber"
+	end
+	if not (has(UI, "Show") and has(UI, "RefreshNow") and has(UI, "Toggle") and has(UI, "SummonWait") and has(W, "Mod")) then
+		return nil, "the window is not in this Wuber"
+	end
+	local ok, B = pcall(W.Mod, "UI.Rider.Booking")
+	if not (ok and has(B, "DialInfo") and has(B, "Gold") and has(B, "RateLine")) then return nil, "the booking screen's time is gold lines are not in this Wuber" end
+	return { FK = FK, EX = EX, UI = UI, B = B }
+end
+
+-- The town with the longest way on your own where the character flies first (a town or a city the lines can speak of), and one whose path the character has
+local function goldPlaces(W, P, side)
+	local walk, known
+	for _, p in ipairs(W.PLACES) do
+		if type(p) == "table" and type(p.name) == "string" and (p.kind == "town" or p.kind == "city") and W.PlaceUsable(p, side) then
+			local ok, own = pcall(W.OwnWay, p.name)
+			if ok and type(own) == "table" then
+				if own.state == "walk" then
+					-- (one the lines can say something about: the saving over a summon is worth mentioning)
+					local okInfo, info = pcall(P.B.DialInfo, { dest = p.name, price = GOLD_PRICE, queue = 0 }, GOLD_PRICE, { wait = P.UI.SummonWait({}) })
+					if okInfo and type(info) == "table" and type(info.own) == "table" and info.own.state == "walk"
+						and (not walk or (num(own.total) or 0) > (num(walk.own.total) or 0)) then
+						walk = { name = p.name, own = own }
+					end
+				elseif own.state == "known" and not known then
+					known = { name = p.name }
+				end
+			end
+		end
+	end
+	return walk, known
+end
+
+-- Wuber's own page, drawn: the confirm screen's frame holds the place page and the booking screen
+local function goldShow(W, st, kind, arg)
+	local UI = st.P.UI
+	local d = W.drivers[st.key]
+	if d then d.dest, d.heard = st.dest, has(W, "Now") and W.Now() or d.heard end
+	UI.Show(kind, arg)
+	if type(UI.state) == "table" then
+		if UI.state.splashing and has(UI, "EndSplash") then UI.EndSplash() end
+		UI.state.animUntil = 0
+	end
+	UI.RefreshNow()
+	local s = type(UI.state) == "table" and type(UI.state.screens) == "table" and UI.state.screens.confirm or nil
+	return s, X.scan(W)
+end
+
+local function goldShown(s) return type(s) == "table" and type(s.gold) == "table" and s.gold:IsShown() == true end
+
+local function goldModel(W, st, dest)
+	local d = { dest = dest, price = GOLD_PRICE, queue = 0 }
+	local drv = W.drivers[st.key]
+	local wait = drv and st.P.UI.SummonWait(drv) or nil
+	return st.P.B.DialInfo(d, GOLD_PRICE, { wait = wait })
+end
+
+-- one more drawn page to read: prep shows it, read judges it a second later (Wuber draws the driver list on its own clock)
+local function goldStage(st, id, prep, read) st.plan[#st.plan + 1] = { id = id, prep = prep, read = read } end
+
+check({ id = "a270_time_gold",
+	title = "Time is gold: fly to the nearest path you have, or summon: the numbers and the lines, at three rates, nothing sent",
+	maxWait = 30,
+	run = function(W, st)
+		local P, why = goldParts(W)
+		if not P then st.why = why return true end
+		local side = W.Faction()
+		if side ~= "H" and side ~= "A" then st.why = "this character's side is not known yet" return true end
+		local rc = W.WorldPos(W.MyPosition())
+		if not rc then st.why = "no position on a map just now (a loading screen or an instance)" return true end
+		local gap = P.FK.Gaps().perContinent[rc]
+		st.P, st.side, st.real = P, side, gap ~= nil and gap.checked == true
+		local char = W.Char()
+		if not st.real then
+			-- no flight map read on this continent yet: made-up paths (a start town or two), put back after
+			keep(char, "fly")
+			char.fly = { side = side, known = side == "H" and { [22] = true, [23] = true } or { [2] = true, [6] = true }, seen = { [0] = 1, [1] = 1 } }
+		end
+		for _, k in ipairs({ "timeValue", "timeValueSet", "advanced" }) do keep(W.db, k) end
+		W.db.advanced = true
+		st.walk, st.known = goldPlaces(W, P, side)
+		-- a made-up driver in Wuber's own list, at the town in question
+		st.key = W.Key(GOLD_WHO)
+		local old = W.drivers[st.key]
+		st.dest = (st.walk or st.known or {}).name or ""
+		W.drivers[st.key] = { key = st.key, name = GOLD_WHO, short = GOLD_WHO, addr = GOLD_WHO, dest = st.dest,
+			state = "open", price = GOLD_PRICE, heard = has(W, "Now") and W.Now() or 0 }
+		undo(function() W.drivers[st.key] = old end)
+		undo(function() pcall(P.UI.Show, "home") end)
+		P.UI.Toggle(true)
+		st.plan, st.res, st.i = {}, {}, 1
+		local walk, known = st.walk, st.known
+		local function put(id, status, value) st.res[id] = { status = status, value = value } end
+		local info = walk and goldModel(W, st, walk.name) or nil
+		local tooSmall = walk and not (info and info.own and info.own.state == "walk") and "the saving over a summon is too small for the lines to say anything here" or nil
+		local none = "no town to fly to first (see time_gold_own_way)"
+		local worthIt, costs = W.L["Worth it at your rate"], W.L["Costs more than the time it saves, at your rate"]
+
+		-- the place page, in words
+		if not walk or tooSmall then
+			put("time_gold_place_page", "skip", tooSmall or none)
+			put("time_gold_rates", "skip", tooSmall or none)
+			put("time_gold_booking", "skip", tooSmall or none)
+		else
+			goldStage(st, "time_gold_place_page", function() st.dest = walk.name goldShow(W, st, "place", walk.name) end, function()
+				local s, S0 = goldShow(W, st, "place", walk.name)
+				local missing = {}
+				if not goldShown(s) then missing[#missing + 1] = "the card is not shown" else
+					for _, key in ipairs({ "Saves at least %s", "Worth at least %s of your time" }) do
+						if not onScreen(S0, words(W, key)) then missing[#missing + 1] = '"' .. words(W, key) .. '"' end
+					end
+					local tip = type(s.gold.tip) == "string" and s.gold.tip or ""
+					if not tip:find(has(W, "PlaceLabel") and W.PlaceLabel(walk.own.from) or walk.own.from, 1, true) then
+						missing[#missing + 1] = "the path it flies to (" .. tostring(walk.own.from) .. ") in the card's tip"
+					end
+					if not (onScreen(S0, worthIt) or onScreen(S0, costs)) then missing[#missing + 1] = "the verdict" end
+				end
+				put("time_gold_place_page", #missing == 0 and "pass" or "fail",
+					("the place page for %s: %s"):format(walk.name, #missing == 0 and "the saving, the worth, the path and the verdict are there" or "missing " .. table.concat(missing, ", ")))
+			end)
+
+			-- the verdict and the rate line follow the rate the player sets: one drawn page per rate
+			local wrong, seen = {}, {}
+			for n, rate in ipairs(GOLD_RATES) do
+				goldStage(st, "time_gold_rates", function()
+					W.db.timeValue, W.db.timeValueSet = rate, true
+					goldShow(W, st, "place", walk.name)
+				end, function()
+					local s, S0 = goldShow(W, st, "place", walk.name)
+					local i = goldModel(W, st, walk.name)
+					local worth = i and i.own and has(W, "TimeValue") and (num(W.TimeValue(i.timeSaved)) or 0) >= GOLD_PRICE
+					local want, other = worth and worthIt or costs, worth and costs or worthIt
+					seen[#seen + 1] = ("%s: %s"):format(W.Money(rate), worth and "worth it" or "costs more")
+					if not goldShown(s) then wrong[#wrong + 1] = W.Money(rate) .. ": no card"
+					else
+						if not onScreen(S0, want) or onScreen(S0, other) then wrong[#wrong + 1] = W.Money(rate) .. ': the verdict is not "' .. want .. '"' end
+						local model = type(s.gold.model) == "table" and s.gold.model or {}
+						if model.rate ~= W.Lf("Your time: %s an hour. Change it in Settings.", W.Money(rate)) then
+							wrong[#wrong + 1] = W.Money(rate) .. ': the rate line says "' .. tostring(model.rate) .. '"'
+						end
+					end
+					if n == #GOLD_RATES then
+						put("time_gold_rates", #wrong == 0 and "pass" or "fail",
+							("an hour of the player's time at %s; %s"):format(table.concat(seen, ", "),
+								#wrong == 0 and "the verdict and the rate line follow it" or table.concat(wrong, "; ", 1, math.min(#wrong, 3))))
+					end
+				end)
+			end
+
+			-- the booking screen: the dial says the way on your own, then the verdict
+			goldStage(st, "time_gold_booking", function()
+				W.db.timeValue, W.db.timeValueSet = 100000, true
+				goldShow(W, st, "confirm", st.key)
+			end, function()
+				local s, S0 = goldShow(W, st, "confirm", st.key)
+				local missing = {}
+				if not (type(s) == "table" and type(s.dial) == "table" and s.dial:IsShown()) then missing[#missing + 1] = "the dial" end
+				if not onScreen(S0, W.L["On your own"]) then missing[#missing + 1] = '"' .. W.L["On your own"] .. '"' end
+				if not (goldShown(s) and (onScreen(S0, worthIt) or onScreen(S0, costs))) then missing[#missing + 1] = "the verdict" end
+				put("time_gold_booking", #missing == 0 and "pass" or "fail",
+					("the booking screen for a driver at %s: %s"):format(walk.name, #missing == 0 and "the dial, the way on your own and the verdict are there" or "missing " .. table.concat(missing, ", ")))
+			end)
+		end
+
+		-- the flight map of this continent never read: it says to open one and claims no saving
+		local far = (walk or known or {}).name
+		local fly = char.fly
+		if not (far and type(fly) == "table" and type(fly.seen) == "table") then
+			put("time_gold_unread", "skip", "no town far enough to compare, or no flight map record to set aside")
+		else
+			local seenBefore = fly.seen
+			undo(function() fly.seen = seenBefore end)
+			goldStage(st, "time_gold_unread", function()
+				st.dest = far
+				fly.seen = {}
+				goldShow(W, st, "place", far)
+			end, function()
+				local s, S0 = goldShow(W, st, "place", far)
+				fly.seen = seenBefore
+				local wrong = {}
+				if not (goldShown(s) and onScreen(S0, W.L["Open a flight map here once and Wuber can compare flying with a summon."])) then wrong[#wrong + 1] = "does not say to open a flight map" end
+				if onScreen(S0, words(W, "Saves at least %s")) or onScreen(S0, worthIt) or onScreen(S0, costs) then wrong[#wrong + 1] = "claims a saving it cannot know" end
+				put("time_gold_unread", #wrong == 0 and "pass" or "fail",
+					("the place page for %s with this continent's flight map unread: %s"):format(far, #wrong == 0 and "asks for a flight map, claims nothing" or table.concat(wrong, ", ")))
+			end)
+		end
+
+		-- a town whose path the character has: no way "on your own" is claimed
+		if not known then
+			put("time_gold_known", "skip", "no town far enough whose flight path this character has")
+		else
+			goldStage(st, "time_gold_known", function() st.dest = known.name goldShow(W, st, "place", known.name) end, function()
+				local _, S0 = goldShow(W, st, "place", known.name)
+				local claims = {}
+				for _, key in ipairs({ "On your own: fly to %s, %s, then ride at least %s.", "Saves at least %s", "Worth at least %s of your time" }) do
+					if onScreen(S0, words(W, key)) then claims[#claims + 1] = '"' .. words(W, key) .. '"' end
+				end
+				put("time_gold_known", #claims == 0 and "pass" or "fail",
+					("the place page for %s, a town the character can already fly to: %s"):format(known.name,
+						#claims == 0 and "no way on your own is claimed" or "claims " .. table.concat(claims, ", ")))
+			end)
+		end
+		st.at = now()
+		return true
+	end,
+	step = function(W, st)
+		if st.why then return true end
+		local cur = st.plan[st.i]
+		if not cur then return true end
+		if not st.prepped then
+			st.prepped = true
+			local ok, err = pcall(cur.prep)
+			if not ok then
+				st.res[cur.id] = { status = "fail", value = "the check broke: " .. tostring(plain(err)) }
+				st.i, st.prepped = st.i + 1, false
+				return false
+			end
+			st.at = now()
+			return false
+		end
+		if now() < st.at + 1 then return false end
+		local ok, err = pcall(cur.read)
+		if not ok then st.res[cur.id] = { status = "fail", value = "the check broke: " .. tostring(plain(err)) } end
+		st.i, st.prepped = st.i + 1, false
+		return st.plan[st.i] == nil
+	end,
+	judge = function(W, st, out)
+		local function line(name, status, value) return verdict(out, name, status, value) end
+		if st.why then
+			for _, name in ipairs(GOLD_LINES) do line(name, "skip", st.why) end
+			return line("time_is_gold", "skip", st.why)
+		end
+		local P = st.P
+		local data = st.real and "this character's own flight paths" or "made-up flight paths (no flight map read on this continent yet)"
+		local walk = st.walk
+
+		-- the numbers, and never a path the character lacks
+		local ok, err = pcall(function()
+			if not walk then
+				return line("time_gold_own_way", "skip", ("%s: no town on this continent where flying to a path first is the way (every path known, or all too near)"):format(data))
+			end
+			local own, bad = walk.own, {}
+			local nodes = has(W.FLY, "TaxiData") and W.FLY.TaxiData().nodes or {}
+			local haveFrom = false
+			for id in pairs(nodes) do
+				if P.FK.Is(id) and P.EX.PlaceOf(id) == own.from then haveFrom = true end
+			end
+			if not haveFrom then bad[#bad + 1] = "flies to " .. tostring(own.from) .. ", a path this character does not have" end
+			if not (num(own.flight) and own.flight > 0 and num(own.ride) and own.ride >= 60 and own.ride % 60 == 0
+				and num(own.total) and own.total % 60 == 0 and own.total <= own.flight + own.ride) then
+				bad[#bad + 1] = "numbers that do not add up (flight " .. tostring(own.flight) .. ", ride " .. tostring(own.ride) .. ", in all " .. tostring(own.total) .. ")"
+			end
+			for id in pairs(nodes) do
+				if P.FK.Is(id) then
+					local at = P.EX.PlaceOf(id)
+					local other = at and W.OwnWay(at)
+					if type(other) == "table" and other.state == "walk" then bad[#bad + 1] = "says to fly first to a town whose path the character has: " .. tostring(at) end
+				end
+			end
+			line("time_gold_own_way", #bad == 0 and "pass" or "fail",
+				("%s: to %s fly to %s (%s) then ride %s, in all at least %s%s"):format(data, walk.name, tostring(own.from), minutes(own.flight), minutes(own.ride),
+					minutes(own.total), #bad == 0 and "" or "; " .. table.concat(bad, "; ", 1, math.min(#bad, 3))))
+		end)
+		if not ok then line("time_gold_own_way", "fail", "the check broke: " .. tostring(plain(err))) end
+
+		for _, name in ipairs(GOLD_LINES) do
+			local r = st.res[name]
+			if name ~= "time_gold_own_way" then
+				if r then line(name, r.status, r.value) else line(name, "skip", "this part did not get to run") end
+			end
+		end
+
+		-- the whole of it, for the 2.7.0 report's one line
+		local fails, passes = 0, 0
+		for _, row in ipairs(out) do
+			for _, name in ipairs(GOLD_LINES) do
+				if row.name == name then
+					if row.status == "look" then fails = fails + 1 elseif row.status == "pass" then passes = passes + 1 end
+				end
+			end
+		end
+		line("time_is_gold", fails > 0 and "fail" or (passes > 0 and "pass" or "skip"),
+			("%s: %d of the time_gold_* lines pass, %d fail"):format(data, passes, fails))
+	end })
+
+---------------------------------------------------------------------------
 -- What this build cannot check by itself yet
 ---------------------------------------------------------------------------
 
@@ -728,9 +1049,13 @@ check({ id = "a270_not_built",
 	run = function() return true end,
 	judge = function(W, st, out)
 		-- "not run" either way: the report says which, and no screen of it is judged here yet
-		verdict(out, "time_is_gold", "skip",
-			W.TIMEGOLD_ON == nil and "the time is gold lines are not in this Wuber (only the Settings slider is checked)"
-				or "time is gold is in this Wuber; the Lab does not check its lines yet (only the Settings slider)")
+		-- (time is gold has its own screen, a270_time_gold, which writes this line itself; a result is never overwritten by "not run")
+		local mine = type(L.db) == "table" and type(L.db.look270) == "table" and L.db.look270[L.me] or nil
+		if not (mine and mine.time_is_gold and mine.time_is_gold.status ~= "skip") then
+			verdict(out, "time_is_gold", "skip",
+				W.TIMEGOLD_ON == nil and "the time is gold lines are not in this Wuber"
+					or "not run in this pass: the time is gold lines are checked by the screen a270_time_gold")
+		end
 		verdict(out, "crew_offer_summary", "skip", "no dry run for the crew offer summary line yet: it would whisper")
 		local code = W.Locale and has(W.Locale, "Code") and W.Locale.Code() or "enUS"
 		verdict(out, "languages", "skip", "Wuber loads one language at start (" .. tostring(code) .. " now): the other languages' fit is the language round's and the hosted checks'")
