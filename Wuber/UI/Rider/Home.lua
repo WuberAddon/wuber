@@ -1441,10 +1441,13 @@ local function buildHome(body)
 			if own then bplace, up, ubounty = nil, nil, nil end
 			-- (driver list) the recent places stand above the empty state when it is the short stack (no bounty card, no bell
 			-- button, no card above it): the stack keeps all its room otherwise
-			if type(ListBarMod.LayoutFoot) == "function" and not seenBlockOn and not s.emptyUnder and not own and not mine
+			-- (2.7.0) they are a way to a ride, so the Explore row, alone above the empty state, steps aside for them
+			local alone = (s.flightRow and s.emptyUnder == s.flightRow and not s.flightPrev) and s.flightH or nil
+			if type(ListBarMod.LayoutFoot) == "function" and not seenBlockOn and (alone or not s.emptyUnder) and not own and not mine
 				and bplace == nil and ubounty == nil and wplace == nil and up == nil then
-				local footH = ListBarMod.LayoutFoot(s, 0, 0, s.listTop)
+				local footH = ListBarMod.LayoutFoot(s, 0, 0, s.listTop - (alone or 0))
 				if footH > 0 then
+					if alone then s.flightRow:Hide(); s.flightRow = nil; s.listTop = s.listTop - alone end
 					s.emptyUnder = s.listFoot
 					s.listTop = s.listTop + footH
 					s.barPushed = true
@@ -1586,7 +1589,8 @@ local function buildHome(body)
 					plainTop = (seenBlockOn or e.moreOpen == true) and 6 or (s.preGfUnder and 15 or 19)
 					if plain and not bplace then e.title:ClearAllPoints() e.title:SetPoint("TOP", e, "TOP", 0, -plainTop) end
 				end
-				if s.flightRow and need(plainTop) > room and s.flightRow == (belowGF and s.preGfUnder or s.emptyUnder) then local under; under, off = UI.FlightMap.DropEmpty(s, e, clip, EMPTY_GAP, PAD, belowGF); avail = clipH - off
+				local drive = (wantedOn and not bplace) and (need(plainTop) + 12 + wantedH) or 0 -- (2.7.0) the Explore row also steps aside for "Drive with Wuber" when that is all it takes
+				if s.flightRow and (need(plainTop) > room or (drive > avail and drive + 4 <= (s.flightPrev and avail + s.flightH or clipH))) and s.flightRow == (belowGF and s.preGfUnder or s.emptyUnder) then local under; under, off = UI.FlightMap.DropEmpty(s, e, clip, EMPTY_GAP, PAD, belowGF); avail = clipH - off
 					room = bplace and (avail - (T.MAIN.foot - 8) - T.MAIN.h - 12) or (avail - 8); plainTop = (seenBlockOn or e.moreOpen == true) and 6 or (under and 15 or 19); if plain and not bplace then e.title:ClearAllPoints() e.title:SetPoint("TOP", e, "TOP", 0, -plainTop) end end
 				local top = plain and plainTop or (24 + 56 + 16)
 				local function dropDisc()

@@ -3052,7 +3052,7 @@ return {
 	{ id = "Ride <Button> @Window.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Sort: Price <Button> @ListBar.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Free only <Button> @ListBar.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open now <Button> @ListBar.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Trips <Button> @Window.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Drive <Button> @Window.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "All <Button> @Home.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -4315,4 +4315,49 @@ return {
 	{ id = "Drive <Button> @Window.lua", screen = "stow_list" },
 	{ id = "2 <Button> @Minimap.lua", screen = "stow_list" },
 	{ id = "Clickers <Button> @Window.lua", screen = "stow_list" },
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "arrived" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "done_paid" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "done_unpaid" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "drivers_online_real" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "pass_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "pay_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "portal_founder" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "raincheck" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "stranger" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "tracker" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "worldmap" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "chat_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_usual" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "tipcard" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "worldmap_sea" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "sheet_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "sheet_home_online" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "simple_home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "where_to_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "where_to_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "where_to_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "where_to_three" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Find a summon <Button> @Card.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Passenger list <Button> @Card.lua", screen = "flightmap_page" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_heard_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

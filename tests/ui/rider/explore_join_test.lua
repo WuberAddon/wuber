@@ -41,6 +41,12 @@ local function page(w, W)
 	W.UI.Refresh(true)
 end
 
+-- one open driver, so the list is not the empty state (there "Drive with Wuber" comes first)
+local function open(W)
+	W.drivers.Zappi = { key = "Zappi", name = "Zappi", short = "Zappi", addr = "Zappi", dest = "Ratchet", state = "open",
+		price = 20000, heard = W.Now() }
+end
+
 local function sent(w) return #(w.addonLog or {}) + #(w.whispers or {}) + #(w.chatPosts or {}) end
 
 -- the row's line as the Ride page draws it
@@ -193,6 +199,7 @@ end
 test("ui.rider.explore: the row opens the page, and a spot's button on it opens the place", function()
 	local w, r, W, S = world("Horde")
 	L.spots(S, { { place = "Feralas" } })
+	open(W)
 	W.UI.Show("home")
 	W.UI.state.homeList = true
 	W.UI.Toggle(true)
@@ -205,6 +212,23 @@ test("ui.rider.explore: the row opens the page, and a spot's button on it opens 
 	w:advance(1)
 	eq(W.UI.state.screen, "confirm", "the place page")
 	eq(W.UI.state.placeName, "Feralas")
+	eq(#w.errors, 0, table.concat(w.errors, "\n"))
+	T.clean(w)
+end)
+
+test("ui.rider.explore: with no flight map read the row is called Stowaways, and a click opens the page", function()
+	local w, r, W, S = world("Horde")
+	W.Char().fly = nil
+	L.spots(S, { { place = "Feralas" } })
+	open(W)
+	W.UI.Show("home")
+	W.UI.state.homeList = true
+	W.UI.Toggle(true)
+	W.UI.Refresh(true)
+	w:advance(1)
+	r:clickText("STOWAWAYS")
+	w:advance(1)
+	eq(W.UI.state.screen, "flightmap")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)
 end)

@@ -177,6 +177,7 @@ local function rowFor(key, parent)
 	if not r or r:GetParent() ~= parent then
 		if r then r:Hide() end
 		r = buildRow(parent)
+		T.Tip(r, W.L["Explore"])
 		st.rows[key] = r
 	end
 	return r
