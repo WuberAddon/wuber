@@ -4360,4 +4360,76 @@ return {
 	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "1 Stowaway out today <Button> @FlightMap.lua", screen = "where_to_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "1 Stowaway out today <Button> @FlightMap.lua", screen = "where_to_three" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undercity <Button> @Home.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Thunder Bluff <Button> @Home.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Somewhere else <Button> @Home.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Summon me <Button> @Home.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See all drivers <Button> @Home.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undercity <Button> @Home.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Thunder Bluff <Button> @Home.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Somewhere else <Button> @Home.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Summon me <Button> @Home.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See all drivers <Button> @Home.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undercity <Button> @Home.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Thunder Bluff <Button> @Home.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Somewhere else <Button> @Home.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Summon me <Button> @Home.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See all drivers <Button> @Home.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "1 Stowaway out today <Button> @FlightMap.lua", screen = "where_to_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "1 Stowaway out today <Button> @FlightMap.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "1 Stowaway out today <Button> @FlightMap.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "1 Stowaway out today <Button> @FlightMap.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "1 Stowaway out today <Button> @FlightMap.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Tell me when a driver opens <Button> @Home.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "More <Button> @Home.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @WhatsNew.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Got it <Button> @WhatsNew.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

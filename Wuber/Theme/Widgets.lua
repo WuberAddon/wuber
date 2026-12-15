@@ -813,7 +813,11 @@ local function showTip(frame)
 		end
 	end
 	if not title then return end
-	if type(text) == "string" and text ~= "" then lines[#lines + 1] = text end
+	if type(text) == "string" and text ~= "" then
+		lines[#lines + 1] = text
+	elseif type(text) == "table" then
+		for _, line in ipairs(text) do lines[#lines + 1] = line end
+	end
 	if T.TipShow(frame, title, lines, anchor) then frame.wuberTipShown = true end
 end
 

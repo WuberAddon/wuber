@@ -627,6 +627,14 @@ return function(Hunt)
 		end,
 	}
 
+	-- (2.7.0 side rule) a town of this character's own side that no hunt driver serves and the hunt rider does not stand in (the
+	-- other faction's own town gives no bounty card, no Tell me and no usual place; where she stands gives no bounty card either)
+	local function ownTown(ctx)
+		local f = ctx and ctx.W and ctx.W.Faction and ctx.W.Faction()
+		if f == nil and ctx and ctx.me and ctx.me.player then f = (ctx.me.player.faction == "Alliance") and "A" or "H" end
+		return f == "A" and "Ironforge" or "Camp Mojache"
+	end
+
 	Hunt.promise{
 		id = "booking.bounty_ends_on_booking",
 		area = "Booking",
@@ -635,19 +643,20 @@ return function(Hunt)
 		kind = "scenario",
 		when = function(sit) return riderOnly(sit) and LIST_NETS[sit.net or "one"] and is(sit, "group", "solo") end,
 		check = function(ctx)
+			local town = ownTown(ctx)
 			local s = openHome(ctx)
 			local d = firstDriver(ctx)
 			ctx:advance(8)
-			ctx.me:type(s.search.edit, "Ironforge")
+			ctx.me:type(s.search.edit, town)
 			ctx:advance(1.2)
 			local pin
 			for _, t in ipairs(ctx:texts()) do if t:match("^Pin %d") then pin = t end end
-			if not pin then ctx:na("no bounty offer for Ironforge here") end
+			if not pin then ctx:na("no bounty offer for " .. town .. " here") end
 			ctx.me:clickText(pin)
 			ctx:advance(1)
 			ctx.me:type(s.search.edit, "")
 			ctx:advance(1.2)
-			if not has(ctx, "Bounty: Ironforge") then ctx:na("the bounty did not pin") end
+			if not has(ctx, "Bounty: " .. town) then ctx:na("the bounty did not pin") end
 			tapDriver(ctx, d)
 			requestClick(ctx)
 			ctx:advance(4)

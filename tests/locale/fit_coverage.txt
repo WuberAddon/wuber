@@ -174,6 +174,7 @@ drawn	Accept the portal when it pops up.
 drawn	Add
 drawn	Add anyway
 drawn	Add to crew
+drawn	Adds no earnings. If they use Wuber, it can still count toward your rank.
 drawn	Advanced mode
 drawn	Advanced: one whisper, then they whisper you.
 drawn	Advertise
@@ -323,6 +324,7 @@ drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
 drawn	Exit the game completely and start it again once: this update adds new files.
 drawn	Explore
+drawn	Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time.
 drawn	Explorer
 drawn	FLIGHT PATHS NOTED
 drawn	Far Post
@@ -357,6 +359,7 @@ drawn	Forget
 drawn	Founder (automatic)
 drawn	Founder (automatic): the crown shows on your card.
 drawn	Full
+drawn	Gift this ride
 drawn	Gifted
 drawn	Gifted %s
 drawn	Give lead to %s
@@ -476,10 +479,12 @@ drawn	No note
 drawn	No open driver for %s at or under %s.
 drawn	No open driver under your price limit
 drawn	No open drivers under limit
+drawn	No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it.
 drawn	No place called %s
 drawn	No settings match
 drawn	No thanks
 drawn	No tip
+drawn	No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again.
 drawn	Nobody could take it right now
 drawn	Nobody summons to %s right now
 drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
@@ -649,6 +654,7 @@ drawn	Set up driving
 drawn	Share
 drawn	Share customer notes with this window and see the chat requests it hears. Only mark your own characters.
 drawn	Shift complete
+drawn	Shift-click: skip and block them.
 drawn	Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings.
 drawn	Show a tip
 drawn	Show drivers' notes
@@ -663,6 +669,7 @@ drawn	Skip for now
 drawn	Skip requests that offer less than my price
 drawn	Skip the boat? %s summons to %s · %s.
 drawn	Skip the zeppelin? %s summons to %s · %s.
+drawn	Skip this rider
 drawn	Some pages open out to two panes.
 drawn	Something not working?
 drawn	Somewhere else
@@ -675,6 +682,7 @@ drawn	Start delivering
 drawn	Stay
 drawn	Stay a minute for the next portal?
 drawn	Stay put
+drawn	Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list.
 drawn	Stronger
 drawn	Suggest places you might want to go on Ride home.
 drawn	Suggested share: %s
@@ -802,6 +810,7 @@ drawn	What would make Wuber better?
 drawn	What's new in Wuber 2.4
 drawn	What's new in Wuber 2.5
 drawn	What's new in Wuber 2.6
+drawn	What's new in Wuber 2.7
 drawn	When full
 drawn	When riders wait
 drawn	Where I stand
