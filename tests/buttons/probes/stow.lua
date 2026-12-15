@@ -1,5 +1,5 @@
 -- Probe rows for the Stowaways screens' own controls (stow_shelf, stow_stage_lift, stow_stage_address, stow_payoff,
--- stow_list), run by tests/buttons/stow_probes_test.lua.
+-- stow_list) and for the chip beside "Where to?" (where_to_empty, where_chip_*), run by tests/buttons/stow_probes_test.lua.
 local function screen(ctx) return ctx.W.UI.state.screen end
 -- the game page a control sits on
 local function stage(ctx)
@@ -91,5 +91,30 @@ return {
 		on = "stow_list",
 		does = "The list's back button returns to the shelf.",
 		check = function(ctx) assert(screen(ctx) == "stow", "not the shelf: " .. tostring(screen(ctx))) end,
+	},
+	-- (2.7.0) the chip beside "Where to?" on the Where to? page: the day's count, "here", or all picked up; each opens the page
+	{
+		id = "1 Stowaway out today <Button> @FlightMap.lua",
+		on = "where_to_empty",
+		does = "The chip beside Where to? (one out today) opens the Stowaways page.",
+		check = function(ctx) assert(screen(ctx) == "stow", "not the Stowaways page: " .. tostring(screen(ctx))) end,
+	},
+	{
+		id = "3 Stowaways out today <Button> @FlightMap.lua",
+		on = "where_chip_count",
+		does = "The chip beside Where to? (the count) opens the Stowaways page.",
+		check = function(ctx) assert(screen(ctx) == "stow", "not the Stowaways page: " .. tostring(screen(ctx))) end,
+	},
+	{
+		id = "A Stowaway is here! <Button> @FlightMap.lua",
+		on = "where_chip_here",
+		does = "The gold chip beside Where to? (one is where you stand) opens the Stowaways page.",
+		check = function(ctx) assert(screen(ctx) == "stow", "not the Stowaways page: " .. tostring(screen(ctx))) end,
+	},
+	{
+		id = "All of today's Stowaways picked up. <Button> @FlightMap.lua",
+		on = "where_chip_done",
+		does = "The muted chip beside Where to? (all picked up) opens the Stowaways page.",
+		check = function(ctx) assert(screen(ctx) == "stow", "not the Stowaways page: " .. tostring(screen(ctx))) end,
 	},
 }

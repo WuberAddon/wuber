@@ -4,9 +4,9 @@
 --   map. A lacked flight path in the same place or zone as one of today's spots says so. Reads only: nothing is sent,
 --   nothing is clicked for the player; a row opens the place page or the driver's page Wuber already has.
 -- API: W.UI.FlightMap, W.UI.FlightMap.State, W.UI.FlightMap.HomeSlot, W.UI.FlightMap.EmptySlot,
---   W.UI.FlightMap.Yield, W.UI.FlightMap.DropEmpty, W.UI.FlightMap.TailSlot, W.UI.FlightMap.Settle, W.UI.FlightMap.WhereSlot, W.UI.FlightMap.Build,
+--   W.UI.FlightMap.Yield, W.UI.FlightMap.DropEmpty, W.UI.FlightMap.TailSlot, W.UI.FlightMap.Settle, W.UI.FlightMap.WhereSlot, W.UI.FlightMap.WhereChip, W.UI.FlightMap.ChipState, W.UI.FlightMap.Build,
 --   W.UI.FlightMap.Card, W.UI.FlightMap.TryCard, W.UI.FlightMap.HideCard, W.UI.FlightMap.StandIn
--- Internals: buildRow, paintRow, buildPage, updatePage, buildCard, continentName
+-- Internals: buildRow, paintRow, buildChip, paintChip, buildPage, updatePage, buildCard, continentName
 -- Uses: UI.Kit, Core.Places, Core.FlightKnown, Net.Explore
 -- Later: UI.Rider.Home (the two slots), UI.Window (the page), UI.Bird (the card), UI.Stow.Card (through W.Stow, only
 --   while Stowaways is built: the shelf, the row's count and reason, today's spots)
@@ -348,6 +348,121 @@ function FM.WhereSlot(parent, above, lowest)
 		if not fits() then r:Hide() end
 	end)
 end
+
+---------------------------------------------------------------------------
+-- The chip beside "Where to?" (2.7.0)
+---------------------------------------------------------------------------
+
+local CHIP_H, CHIP_GAP, CHIP_CHROME = 24, 8, 34 -- the pill's own height, its gap to the heading, dot and padding
+
+-- What the chip says, from Stowaways alone: "here" (a spot where the rider stands, gold), "count" (spots still out today)
+-- or "done" (every spot of today picked up, muted), then its words. nil: no chip (Stowaways off, nothing out or picked
+-- up today).
+function FM.ChipState()
+	local S = stow()
+	if not S then return nil end
+	local ok, got = S.Safe("chip", function()
+		local reason = S.RowReason()
+		if reason and reason.kind == "here" then return { "here", reason.text } end
+		local left = S.Left()
+		if left > 0 then return { "count", W.Plural(left, "%d Stowaway out today", "%d Stowaways out today") } end
+		local spots, _, now = S.Today()
+		if spots and #S.Visible(spots, now) > 0 then return { "done", W.L["All of today's Stowaways picked up."] } end
+		return nil
+	end)
+	if ok and type(got) == "table" then return got[1], got[2] end
+	return nil
+end
+
+local function buildChip(parent)
+	local c = CreateFrame("Button", nil, parent)
+	c:SetSize(120, CHIP_H)
+	c:RegisterForClicks("LeftButtonUp")
+	c.fill = T.PillFill(c, "raised", CHIP_H, "BACKGROUND", 0)
+	c.dot = T.Circle(c, 8, "gold", "ARTWORK")
+	c.dot:SetPoint("LEFT", c, "LEFT", 10, 0)
+	-- the words: one line while they fit, two (never cut) when the language needs them
+	c.label = T.Text(c, "caption", "white", "LEFT", "bold")
+	c.label:SetPoint("LEFT", c.dot, "RIGHT", 6, 0)
+	Try(c.label, "SetWordWrap", true)
+	T.Lines(c.label, 2)
+	T.Press(c, { fill = c.fill })
+	safeScript(c, "OnClick", function()
+		local S = W.Stow
+		if type(S) == "table" and type(S.OpenShelf) == "function" then S.Safe("chip", S.OpenShelf) end
+	end)
+	T.Tip(c, W.L["Stowaways"])
+	return c
+end
+
+-- the heading and the line under it as they are with no chip
+local function plainHeading(w)
+	local head = w.heading
+	if head and w.chipWide then
+		w.chipWide = nil
+		head:SetWidth(INNER)
+		if w.count then w.count:ClearAllPoints(); w.count:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -2) end
+	end
+end
+
+local function paintChip(c, w, kind, text)
+	local head = w.heading
+	local headW = math.min(INNER - 80, math.ceil(T.FitWidth(head, head:GetText() or "")) + 12)
+	head:SetWidth(headW)
+	local line = math.max(T.DrawnSize("heading") + 4, math.ceil(N(head:GetStringHeight()) or 0))
+	local room = INNER - headW - CHIP_GAP - CHIP_CHROME
+	c.label:SetTextColor(T.RGB(kind == "here" and "gold" or kind == "done" and "muted" or "white"))
+	c.dot:SetVertexColor(T.RGB(kind == "done" and "glow" or "gold"))
+	c.fill:SetColor(kind == "here" and "gold" or "raised", kind == "here" and 0.16 or nil)
+	c.label:SetWidth(room)
+	c.label:SetText(text)
+	local wide = math.ceil(T.FitWidth(c.label, text))
+	local lw = math.min(room, wide)
+	c.label:SetWidth(lw)
+	c.label:SetText(text)
+	local h = CHIP_H
+	if wide > room then h = math.max(CHIP_H, math.ceil(N(c.label:GetStringHeight()) or 0) + 12) end
+	c:SetSize(lw + CHIP_CHROME, h)
+	c.fill:SetHeight(h)
+	local top = 8 + math.floor((line - h) / 2)
+	c:ClearAllPoints()
+	c:SetPoint("TOPRIGHT", w, "TOPLEFT", PAD + INNER, -top)
+	-- a chip taller than the heading line and its gap (two lines of words) moves the line under it down, so nothing overlaps
+	local extra = math.max(0, top + h - (8 + line) - 2) -- (the 2 is the gap the line already keeps)
+	if w.count then w.count:ClearAllPoints(); w.count:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -2 - extra) end
+	w.chipWide = true
+	c:Show()
+end
+
+--- The chip beside the heading of "Where to?": how many of today's Stowaways are still out, "A Stowaway is here!" in
+--- gold when one is where the rider stands, "All of today's Stowaways picked up." when none is left. It takes no
+--- height of its own (the heading's line); a click opens the Stowaways page. Gone with Stowaways off. Never throws.
+function FM.WhereChip(w)
+	W.Safe("flight map", function()
+		if type(w) ~= "table" or not w.heading then return end
+		local kind, text = FM.ChipState()
+		local c = st.chip
+		if not kind then
+			if c then c:Hide() end
+			plainHeading(w)
+			return
+		end
+		if not c or c:GetParent() ~= w then
+			if c then c:Hide() end
+			c = buildChip(w)
+			st.chip = c
+		end
+		paintChip(c, w, kind, text)
+	end)
+end
+
+-- the day's count changed (a pickup, the switch): the chip says so at once
+local function repaintChip()
+	local c = st.chip
+	if c and c:GetParent() then FM.WhereChip(c:GetParent()) end
+end
+W.Listen("STOW", repaintChip)
+W.Listen("SETTINGS", function(key) if key == "stowOff" then repaintChip() end end)
 
 ---------------------------------------------------------------------------
 -- The page

@@ -187,6 +187,11 @@ G.rider3 = {
 	{ id = "[circle] <Button> @FlightMap.lua", action = "click", on = "flightmap_page", expect = "changed" },
 	{ id = "FLIGHT MAP <Button> @FlightMap.lua", action = "click", on = "flightmap_row", expect = "changed" },
 	{ id = "STOWAWAYS <Button> @FlightMap.lua", action = "click", on = "where_to_empty", expect = "changed" },
+	-- (2.7.0) the chip beside "Where to?": its words are the day's count, so its id changes with them; each click opens the Stowaways page
+	{ id = "1 Stowaway out today <Button> @FlightMap.lua", action = "click", on = "where_to_empty", expect = "changed" },
+	{ id = "3 Stowaways out today <Button> @FlightMap.lua", action = "click", on = "where_chip_count", expect = "changed" },
+	{ id = "A Stowaway is here! <Button> @FlightMap.lua", action = "click", on = "where_chip_here", expect = "changed" },
+	{ id = "All of today's Stowaways picked up. <Button> @FlightMap.lua", action = "click", on = "where_chip_done", expect = "changed" },
 	{ id = "Passenger list <Button> @Card.lua", action = "click", on = "flightmap_page", expect = "changed" },
 	{ id = "Show me <Button> @FlightMap.lua", action = "click", on = "flightmap_card", expect = "changed" },
 	{ id = "[icons] <Button> @FlightMap.lua", action = "click", on = "flightmap_card", expect = "changed" },
