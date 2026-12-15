@@ -330,4 +330,11 @@ a.btn[href*="curseforge"]:hover,a.btn[href*="curseforge"]:focus-visible,a.btn[hr
 .more-list a:hover{border-color:var(--iron-hi);border-top-color:var(--gold)}
 .more-list b{display:block;color:var(--gold);margin-bottom:2px}
 .more-list span{color:var(--muted);font-size:.92rem}
-@media (max-width:760px){.press-shots{grid-template-columns:1fr 1fr}.more-list{grid-template-columns:1fr}}
+.more-all{margin:14px 0 0}
+.more-all a{color:var(--gold);font-weight:700}
+.addon-list{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0;margin:0}
+.addon-card{display:flex;gap:18px;align-items:flex-start;height:100%}
+.addon-card img{flex:none;width:88px;height:88px;border-radius:14px}
+.addon-card h2{font-size:1.25rem;margin:0 0 .3em}
+.addon-card .btn{margin-top:14px}
+@media (max-width:760px){.press-shots{grid-template-columns:1fr 1fr}.more-list,.addon-list{grid-template-columns:1fr}}

@@ -330,6 +330,25 @@ def fetch_downloads(cfg):
     return f"{total:,}"
 
 
+def addon_cards(cfg, root):
+    """One card per addon in site.json "addons" (name, url, line, optional image), for the addons page."""
+    out = []
+    for a in cfg.get("addons", []):
+        img = ""
+        if a.get("image"):
+            img = '<img src="%s%s" width="96" height="96" alt="" loading="lazy" decoding="async">' % (root, html.escape(a["image"]))
+        out.append('<li><article class="card addon-card">%s<div><h2>%s</h2><p>%s</p>'
+                   '<a class="btn btn-gold btn-sm" href="%s" rel="noopener" aria-label="Get %s on CurseForge">Get it on CurseForge</a></div></article></li>'
+                   % (img, html.escape(a["name"]), html.escape(a["line"]), html.escape(a["url"]), html.escape(a["name"])))
+    return "\n".join(out)
+
+
+def addon_footer(cfg):
+    """The footer's "More from the creator of Wuber" list, from the same site.json "addons" list."""
+    return "\n".join('      <li><a href="%s" rel="noopener"><b>%s</b><span>%s</span></a></li>'
+                     % (html.escape(a["url"]), html.escape(a["name"]), html.escape(a["line"])) for a in cfg.get("addons", []))
+
+
 def render(meta, cfg, tpl, root=None):
     base = cfg["base_url"]
     path = meta["path"]
@@ -358,6 +377,7 @@ def render(meta, cfg, tpl, root=None):
         "theme_color": cfg["theme_color"], "jsonld": jsonld(meta, cfg, url),
         "crumbs": breadcrumbs_html(meta, root), "version": cfg["version"], "curseforge": cfg["curseforge"],
         "curseforge_title": html.escape(cfg["curseforge_title"]), "potato_mode": cfg["potato_mode"],
+        "addon_cards": addon_cards(cfg, root), "addon_footer": addon_footer(cfg),
         "wago": cfg["wago"], "wowup": cfg["wowup"], "github_releases": cfg["github_releases"],
         "downloads_count": html.escape(dl_count), "download_portal": dl_portal,
         "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"], "year": str(date.today().year),
