@@ -214,6 +214,69 @@ screen({ id = "a_bug_report", side = "settings",
 	end })
 
 ---------------------------------------------------------------------------
+-- Report a bug / Improve Wuber over the Drive tab (#952)
+---------------------------------------------------------------------------
+
+local STRATA_RANK = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+local function frameZ(fr)
+	if type(fr) ~= "table" or not (fn(fr, "GetFrameStrata") and fn(fr, "GetFrameLevel")) then return nil end
+	local s, l = str(fr:GetFrameStrata()), num(fr:GetFrameLevel())
+	if not (s and l and STRATA_RANK[s]) then return nil end
+	return STRATA_RANK[s] * 100000 + l, s .. " " .. l
+end
+
+screen({ id = "a_bug_driver_overlap", side = "driver",
+	title = "Report a bug and Improve Wuber draw above the Drive tab status strip and docked Drive button",
+	run = function(W)
+		return P.console(W, { open = true, queue = {}, plan = function(W) return { color = "idle", title = P.say(W, "Open · waiting for riders"), sub = "" } end })
+	end,
+	post = function(W)
+		local d = data()
+		d.bugOverlap = nil
+		local B = type(W.UI) == "table" and W.UI.Bug
+		if type(B) ~= "table" or not (fn(B, "Open") and fn(B, "OpenImprove") and fn(B, "Close")) then return true end
+		local dr = type(W.Driver) == "table" and W.Driver.ui and W.Driver.ui.console
+		local btn = rawget(_G, "WuberDriveButton")
+		local docked = type(W.Drive) == "table" and type(W.Drive.Button) == "table"
+			and fn(W.Drive.Button, "Docked") and W.Drive.Button.Docked() == true
+			and type(btn) == "table" and fn(btn, "IsShown") and btn:IsShown() == true
+		local res = { docked = docked, fails = {} }
+		local function checkSheet(label, openFn)
+			pcall(openFn)
+			local f = B.frame
+			local sz, st = frameZ(f and f.holder)
+			local cz, ct = frameZ(f and f.card)
+			if not (sz and cz) then
+				res.fails[#res.fails + 1] = label .. ": sheet frame missing"
+				return
+			end
+			local targets = {
+				{ name = "statusBox", fr = dr and dr.statusBox },
+				{ name = "fare", fr = dr and dr.fare },
+			}
+			if docked then targets[#targets + 1] = { name = "WuberDriveButton", fr = btn } end
+			for _, t in ipairs(targets) do
+				local tz, tt = frameZ(t.fr)
+				if tz and (sz <= tz or cz <= tz) then
+					res.fails[#res.fails + 1] = ("%s (%s / %s) not above %s (%s)"):format(label, st, ct, t.name, tt)
+				end
+			end
+		end
+		checkSheet("Bug", B.Open)
+		checkSheet("Improve", B.OpenImprove)
+		pcall(B.Close, true)
+		d.bugOverlap = res
+		return true
+	end,
+	verify = function()
+		local r = data().bugOverlap
+		if not r then return "skip", "this Wuber has no UI.Bug.Open / OpenImprove" end
+		if #r.fails > 0 then return "look", table.concat(r.fails, "; ") end
+		return "pass", r.docked and "Bug and Improve sheets draw above statusBox, fare, and docked WuberDriveButton"
+			or "Bug and Improve sheets draw above statusBox and fare"
+	end })
+
+---------------------------------------------------------------------------
 -- Drive while closed: the dimmed Pause (old hand step 9)
 ---------------------------------------------------------------------------
 

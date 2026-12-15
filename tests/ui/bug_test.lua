@@ -187,3 +187,61 @@ test("ui.bug: Report a bug in Settings and in Help opens it", function()
 	ok(UI.Bug.Shown(), "the Help row opens it")
 	T.clean(w)
 end)
+
+test("ui.bug: #952 Bug and Improve sheets draw strictly above driver status strip, fare button, and docked Drive button", function()
+	local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+	local function z(fr)
+		return (STRATA[fr:GetFrameStrata()] or 0) * 100000 + (fr:GetFrameLevel() or 0)
+	end
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Undercity" })
+	T.settle(w)
+	local W, UI = d.W, d.W.UI
+	W.Char().wizard = true
+	W.Driver.SetOnline(true)
+	T.openDrive(d)
+	W.UI.ShowDrive("console")
+	w:advance(3)
+	local v = W.Driver.ui and W.Driver.ui.console
+	local btn = d.env.WuberDriveButton
+	ok(v and v.statusBox and H.visible(v.statusBox), "control: driver statusBox is visible")
+	ok(v.fare and H.visible(v.fare), "control: driver fare button is visible")
+	ok(W.Drive.Button.Docked() and btn and btn:IsShown(), "control: big Drive button is docked over the slot")
+
+	local function assertAboveAll(sheet, label)
+		for _, fr in ipairs({ sheet.holder, sheet, sheet.card }) do
+			ok(z(fr) > z(v.statusBox), label .. ": sheet above statusBox (" .. fr:GetFrameStrata() .. " " .. fr:GetFrameLevel() .. " vs " .. v.statusBox:GetFrameStrata() .. " " .. v.statusBox:GetFrameLevel() .. ")")
+			ok(z(fr) > z(v.fare), label .. ": sheet above fare button (" .. fr:GetFrameStrata() .. " " .. fr:GetFrameLevel() .. " vs " .. v.fare:GetFrameStrata() .. " " .. v.fare:GetFrameLevel() .. ")")
+			ok(z(fr) > z(btn), label .. ": sheet above docked Drive button (" .. fr:GetFrameStrata() .. " " .. fr:GetFrameLevel() .. " vs " .. btn:GetFrameStrata() .. " " .. btn:GetFrameLevel() .. ")")
+		end
+		if UI.state.close and UI.state.close:IsShown() then
+			ok(z(UI.state.close) > z(sheet), label .. ": lifted header close button stays above sheet")
+		end
+	end
+
+	ok(UI.Bug.Open(), "Report a bug opens on Drive tab")
+	w:advance(2)
+	ok(UI.Bug.Shown(), "Report a bug is shown")
+	assertAboveAll(UI.Bug.frame, "Report a bug")
+
+	ok(UI.Bug.OpenImprove(), "Improve Wuber opens on Drive tab")
+	w:advance(2)
+	ok(UI.Bug.ImproveShown(), "Improve Wuber is shown")
+	assertAboveAll(UI.Bug.frame, "Improve Wuber")
+
+	ok(UI.Bug.OpenFeedback(), "Send feedback opens on Drive tab")
+	w:advance(2)
+	ok(UI.Bug.FeedbackShown(), "Send feedback is shown")
+	assertAboveAll(UI.Bug.feedbackFrame, "Send feedback")
+
+	-- Guard (other side of the check): when the Drive button is not docked, the sheet drops back to DIALOG (under FULLSCREEN_DIALOG)
+	UI.Bug.CloseFeedback(true)
+	UI.SelectTab("Ride")
+	w:advance(2)
+	ok(not W.Drive.Button.Docked(), "control: Drive button is not docked on Ride tab")
+	ok(UI.Bug.Open(), "Report a bug opens on Ride tab")
+	w:advance(2)
+	eq(UI.Bug.frame.holder:GetFrameStrata(), "DIALOG", "undocked sheet stays at DIALOG under floating Drive button")
+	ok(z(UI.Bug.frame.holder) > z(UI.state.win), "undocked sheet is still above WuberFrame")
+	T.clean(w)
+end)
