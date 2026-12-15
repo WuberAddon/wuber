@@ -1151,10 +1151,12 @@ end
 -- Refreshing
 ---------------------------------------------------------------------------
 
-local function syncDriveTabMark()
+-- known: the answer to "are riders looking" when the minimap has just worked it out in this same redraw (else asked here)
+local function syncDriveTabMark(known)
 	if not ui.tabs then return end
 	local dm = W.Mod("UI.Driver.Demand")
-	local show = type(dm) == "table" and type(dm.ridersLooking) == "function" and call(dm.ridersLooking) ~= nil
+	local show = known
+	if show == nil then show = type(dm) == "table" and type(dm.ridersLooking) == "function" and call(dm.ridersLooking) ~= nil end
 	for _, tab in ipairs(ui.tabs) do
 		if tab.name == "Drive" and tab.button then
 			local b = tab.button
@@ -1180,8 +1182,11 @@ end
 function UI.RefreshNow()
 	ui.dirty = false
 	ui.lastRefresh = now()
+	MinimapMod.wantedNow = nil
 	W.Safe("minimap", MinimapMod.refreshMinimap)
-	pcall(syncDriveTabMark)
+	local known = MinimapMod.wantedNow
+	MinimapMod.wantedNow = nil
+	pcall(syncDriveTabMark, known)
 	local win = ui.win
 	if not (win and win:IsShown()) then return end
 	raise()

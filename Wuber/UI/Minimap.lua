@@ -376,7 +376,8 @@ local function refreshMinimap()
 	local open, matchCount = false, 0
 	local driving = isDriving()
 	local uKey
-	for _, d in ipairs(UI.Drivers()) do
+	local drivers = UI.Drivers()
+	for _, d in ipairs(drivers) do
 		if d.state == "open" then
 			open = true
 			if not driving then
@@ -390,7 +391,9 @@ local function refreshMinimap()
 	end
 	setShown(b.badge, open)
 	local dm = W.Mod("UI.Driver.Demand")
-	local wanted = type(dm) == "table" and type(dm.ridersLooking) == "function" and call(dm.ridersLooking) ~= nil
+	-- (the list just read is handed on: ridersLooking would read the same drivers again)
+	local wanted = type(dm) == "table" and type(dm.ridersLooking) == "function" and call(dm.ridersLooking, drivers) ~= nil
+	Mod.wantedNow = wanted -- UI.RefreshNow takes it for the Drive tab's mark, the same question a moment later
 	setShown(b.wantedDot, wanted)
 	local showCount = (not driving) and matchCount > 0
 	if showCount then
