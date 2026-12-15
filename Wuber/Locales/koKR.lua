@@ -4517,6 +4517,11 @@ L["Adds no earnings. If they use Wuber, it can still count toward your rank."] =
 L["Takes %s off your list."] = "%s님을 목록에서 뺍니다."
 L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "귓속말도 요금도 없습니다. 상대가 Wuber를 쓰면 탑승을 맡을 수 없다고 표시됩니다. 다시 요청할 수 있습니다."
 L["Shift-click: skip and block them."] = "Shift+클릭: 건너뛰고 차단."
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Wuber 2.7의 새로운 점"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "탐험: 아직 없는 비행 경로, 그곳으로 소환해 줄 수 있는 사람, 요금이 시간 값을 하는지 확인하세요."
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "밀항자: 작은 차원문 생물들이 매일 세계 곳곳에 나타납니다. 하나를 찾아 게임에서 이기고 승객 명단에 올리세요."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
