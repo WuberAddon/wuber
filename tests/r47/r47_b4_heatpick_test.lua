@@ -14,6 +14,9 @@ local function setup(w)
 	w:advance(1)
 	local hm = W.UI.drive.screens.earnings.heat
 	local function cell(wd, h) for _, b in ipairs(hm.cells) do if b.wday == wd and b.hour == h then return b end end end
+	-- (2.7.0, Earnings' "Best hour, last 7 days" line) the grid starts lower: the player turns the wheel until the
+	-- lowest square tapped here (Thu 09:00) is on the page; the clicks below stay strict
+	ok(a:scrollIntoView(cell(4, 9)), "the grid scrolls into view")
 	return a, W, hm, cell
 end
 

@@ -114,7 +114,7 @@ end
 test("v24 words c: 4 Earnings: 'an hour' line, short stats line with its tooltip, legend, heatmap", function()
 	local w, a, W, e = earnings({ rides = 65, copper = 354000, tips = 29000, open = 1260, asks = 88 })
 	local sub = plain(e.perSub:GetText())
-	ok(sub:find("^an hour · "), "the line under the number starts 'an hour · ': " .. sub)
+	ok(sub:find("^an hour open · average, "), "the line under the number starts 'an hour open · average, ': " .. sub)
 	ok(not sub:find("per open hour", 1, true), "no 'per open hour'")
 	local stats = plain(e.stats:GetText())
 	ok(not stats:find("tips)", 1, true), "the stats line has no tips: " .. stats)
@@ -135,13 +135,13 @@ test("v24 words c: 4 Earnings: 'an hour' line, short stats line with its tooltip
 	-- below the target
 	W.Drive.LogTotals = function() return { rides = 1, copper = 100, tips = 0, open = 600, asks = 0 } end
 	e.update()
-	ok(plain(e.perSub:GetText()):find("^an hour · target "), "under target: 'an hour · target <x>': " .. e.perSub:GetText())
+	ok(plain(e.perSub:GetText()):find("^an hour open · average, today · target "), "under target: 'an hour open · <span> · target <x>': " .. e.perSub:GetText())
 	eq(plain(e.perSub:GetText()):find("your target", 1, true), nil, "no 'your target'")
 	-- the legend
-	eq(plain(e.chart.legend:GetText()), "Gold an hour, by time of day", "the legend")
+	eq(plain(e.chart.legend:GetText()), "Gold an hour, by time of day · average, today", "the legend")
 	local lt = e.chart.legendHit.wuberTip
 	ok(lt, "the legend has a tooltip")
-	eq(lt.title, "Gold an hour, by time of day", "its title")
+	eq(lt.title, "Gold an hour, by time of day", "its title (the rule's, without a period)")
 	eq(lt.text, "Hollow: under 30 min open", "its body")
 	eq(count(a, "hollow: under 30"), 0, "the rule is not on the screen")
 	-- the heatmap

@@ -430,8 +430,8 @@ G.earnings = {
 	{ id = "Drive <Button> @Window.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "[circle] <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "earnings", expect = "changed" },
-	{ id = "Today <Button> @Earnings.lua", action = "click", on = "earnings", expect = "same", why = "Today is already the active range segment on earnings, so clicking it changes nothing" },
-	{ id = "7 days <Button> @Earnings.lua", action = "click", on = "earnings", expect = "changed" },
+	{ id = "Today <Button> @Earnings.lua", action = "click", on = "earnings", expect = "changed" }, -- (the walk's earnings screen sits on 7 days; the chart's caption names the period)
+	{ id = "7 days <Button> @Earnings.lua", action = "click", on = "earnings", expect = "same", why = "7 days is already the active range segment on earnings, so clicking it changes nothing" },
 	{ id = "30 days <Button> @Earnings.lua", action = "click", on = "earnings", expect = "changed" },
 	{ id = "[color] <Button> @Earnings.lua", action = "click", on = "earnings", expect = "same", why = "clicking the heatmap cell updates/keeps the selected cell without changing visibleTexts in this state" },
 }
