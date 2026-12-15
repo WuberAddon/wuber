@@ -324,7 +324,7 @@ local function buildMini()
 		f.dirty = true
 		D.UpdateMini()
 	end)
-	T.Tip(f.skip, function() return D.PillWord() end, function() return D.PillTip() end)
+	T.Tip(f.skip, function() return D.PillTipTitle() end, function() return D.PillTip() end)
 	f.skip:Hide()
 	f:Hide()
 	st.mini = f
