@@ -302,7 +302,16 @@ local function spotRow(shelf, w)
 	r.find = T.Pill(r, WORDS.find, "dark", w - PAD * 2, 34)
 	r.find:SetScript("OnClick", function()
 		Stow.Safe("find", function()
-			if r.spot then W.UI.Show("place", r.spot.place) end
+			local spot = r.spot
+			if not spot then return end
+			-- a zone has no place page (a wish for a zone is refused): it goes to "Where to?" with the zone in the box,
+			-- as "/wuber <zone>" does
+			if spot.kind == "zone" and type(W.UI.SetSearch) == "function" then
+				W.UI.Show("book")
+				W.UI.SetSearch(spot.place, not (type(W.ExactPlace) == "function" and W.ExactPlace(spot.place)))
+			else
+				W.UI.Show("place", spot.place)
+			end
 		end)
 	end)
 	T.Tip(r.find, WORDS.find)
