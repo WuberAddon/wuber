@@ -99,7 +99,7 @@ local function describe(c, t)
 		if what then return what, right, colour end
 		return (N(c.tries) or 0) > 0 and W.L["summon again"] or W.L["ready to summon"], "", "white"
 	elseif s == "summoning" then
-		local who = c.caster == W.myKey and W.L["you"] or (S(dr("WhoIs", c.caster)) or "?")
+		local who = c.caster == W.myKey and W.L["you"] or (S(dr("WhoShown", c.caster)) or "?")
 		return W.Lf("summoning (%s)", who), "", "glow"
 	elseif s == "waiting" then
 		local what, right, colour = summonSays(c, t)

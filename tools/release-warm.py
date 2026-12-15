@@ -16,7 +16,7 @@ The format (see release/changes/README.md):
 
 From those files this tool writes, newest first (numbered files from the highest number down, named files first):
     release/DRAFT-CHANGELOG-<version>.md     the changelog draft, laid out like release/CHANGELOG-2.4.9.md
-    release/DRAFT-PLAYER-TEXT-<version>.md   the player text draft for the file page
+    release/DRAFT-PLAYER-TEXT-<version>.md   the player text draft for the file page (its last line links to the CurseForge page)
 and regenerates the architecture map (lua5.1 tools/map.lua --write, ARCHITECTURE.md).
 With --out DIR all three go into DIR instead (ARCHITECTURE.md as DIR/ARCHITECTURE.md) and the checkout is not
 changed; the last line says whether the committed ARCHITECTURE.md is up to date.
@@ -40,6 +40,7 @@ NAME_OK = re.compile(r"^(?:[0-9]+|[a-z0-9][a-z0-9._-]*)\.md$")
 SKIP = {"readme.md"}
 FIELD = re.compile(r"^([A-Za-z][A-Za-z ]*?)\s*:\s*(.*)$")
 KNOWN = {"for", "changelog", "player text", "restart"}
+DOWNLOAD_LINE = "[Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber)"
 RELOAD = "~~/reload~~".replace("~~", chr(96))
 
 
@@ -162,6 +163,7 @@ def player_text(version, since, entries):
             out += ["", "### " + title, ""] + ["* " + e["player"] for e in lines]
     if not shown:
         out += ["", "Nothing for players yet."]
+    out += ["", DOWNLOAD_LINE]
     return "\n".join(out) + "\n"
 
 

@@ -2774,7 +2774,6 @@ L["Skip"] = "略過"
 L["%s is skipped"] = "%s 已略過"
 L["%s is skipped and blocked"] = "%s 已略過並封鎖"
 L["this rider"] = "這位乘客"
-L["Skip %s: off the list, nothing is said. Shift-click: skip and block."] = "略過 %s：移出名單，不說任何話。Shift+點擊：略過並封鎖。"
 L["button: Open"] = "開放"
 L["Opening works after the fight"] = "戰鬥結束後才能開放"
 L["Starting works after the fight"] = "戰鬥結束後才能開始"
@@ -4520,6 +4519,19 @@ L["Other players show as Rider 1 or Driver 2 in Wuber."] = "其他玩家在 Wube
 L["On: Wuber's own windows show other players as Rider 1, Driver 2 and so on instead of their names, so a stream of your screen does not show them there. A player keeps the same number until you log out. Whispers, invites and trades still use their real names, and the game's own windows and chat do not change. Nothing about it is sent to other players. Off: names show as usual."] = "開啟：Wuber 的視窗會把其他玩家顯示為乘客 1、司機 2 等，而不是他們的名字，這樣你的直播畫面裡不會出現。玩家在你登出前保持同一個編號。密語、邀請和交易仍使用真實名字，遊戲本身的視窗和聊天不會改變。不會向其他玩家傳送任何相關資訊。關閉：名字照常顯示。"
 L["stream streaming streamer twitch youtube obs broadcast privacy private hide names rider driver anonymous"] = "stream streaming streamer twitch youtube obs 直播 實況 隱私 隱藏 名字 乘客 司機 匿名"
 L["Names are hidden while Streaming is on."] = "開啟直播時，名字會被隱藏。"
+-- UI/Driver/Build.lua (2.7.0): the Skip / Gift ride tips
+L["Skip this rider"] = "略過這位乘客"
+L["Gift this ride"] = "贈送這趟行程"
+L["%s pays no fare for this ride."] = "%s本次行程不用付車資。"
+L["No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it."] = "不發付款提醒，不封鎖任何人。如果對方使用Wuber，會得知是你贈送的。"
+L["Adds no earnings. If they use Wuber, it can still count toward your rank."] = "不計入收入。如果對方使用Wuber，仍可能計入你的等級。"
+L["Takes %s off your list."] = "將%s從你的清單中移除。"
+L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "不發密語，不收費。如果對方使用Wuber，會看到你無法接這趟行程。對方可以再次請求。"
+L["Shift-click: skip and block them."] = "Shift+點擊：略過並封鎖。"
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Wuber 2.7 新功能"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "探索：查看你缺少的飛行路線、誰能把你召喚到那裡，以及車資是否值得你的時間。"
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "偷渡客：小小的傳送門生物每天出現在世界各地。找到一隻，贏下牠的小遊戲，把牠加進你的乘客名單。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"

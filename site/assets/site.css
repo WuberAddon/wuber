@@ -241,6 +241,13 @@ details.faq>div{padding:0 18px 6px;color:#d6d3e4}
 .install-title{font-weight:700;font-size:1.12rem;margin:0 0 4px}
 .install-main .muted{margin:0;font-size:.93rem}
 .install-actions{display:flex;flex-wrap:wrap;gap:10px}
+/* support (Ko-fi): a second button beside the CurseForge one, never instead of it */
+.top-support{flex:none;border-color:var(--violet)}
+.nav a.nav-support-mobile{display:none}
+.support{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;justify-content:space-between;border:1px solid var(--iron);border-top:2px solid var(--violet);background:var(--panel);border-radius:var(--r);padding:22px;margin:30px 0 0}
+.support>div{flex:1 1 320px}
+.support h2{font-size:1.35rem;margin:0 0 .3em}
+.support p{margin:0;color:var(--muted)}
 /* footer */
 .foot{padding:56px 0 30px;background:#09090f}
 .foot-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:30px}
@@ -281,15 +288,24 @@ a.btn[href*="curseforge"]:hover,a.btn[href*="curseforge"]:focus-visible,a.btn[hr
   .foot-grid>div{grid-column:1/-1}
   .band{padding:60px 0}
 }
-@media (max-width:760px){
-  .top-row{position:relative;gap:10px;height:58px}
-  .nav-toggle{display:inline-flex;align-items:center;justify-content:center}
-  .top-cta{display:none}
+@media (max-width:1040px){
+  .top-row{position:relative;gap:10px}
+  .brand{flex:none}
+  .top-support,.top-cta{order:1;min-height:44px}
+  .top-support{margin-left:auto}
+  .nav-toggle{display:inline-flex;align-items:center;justify-content:center;order:2;margin-left:0}
   .nav{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:4px;padding:12px 16px 16px;background:var(--night);border-bottom:1px solid var(--iron);box-shadow:0 18px 36px rgba(0,0,0,.6);z-index:10;overflow:visible}
   .top.nav-open .nav{display:flex}
   .nav a{display:flex;align-items:center;min-height:44px;padding:8px 12px;font-size:1rem}
-  .nav a.nav-cta-mobile{display:inline-flex;margin-top:8px;width:100%;justify-content:center;color:#17120a;background:var(--gold)}
+}
+@media (max-width:760px){
+  .top-row{height:58px}
+  .top-cta,.top-support{display:none}
+  .nav-toggle{margin-left:auto}
+  .nav a.nav-cta-mobile,.nav a.nav-support-mobile{display:inline-flex;margin-top:8px;width:100%;justify-content:center}
+  .nav a.nav-cta-mobile{color:#17120a;background:var(--gold)}
   .nav a.nav-cta-mobile:hover{color:#17120a;background:#ffd257}
+  .nav a.nav-support-mobile{color:var(--text);border-color:var(--violet)}
 }
 @media (max-width:640px){
   body{font-size:16px}
@@ -307,6 +323,7 @@ a.btn[href*="curseforge"]:hover,a.btn[href*="curseforge"]:focus-visible,a.btn[hr
   .medals{justify-content:center}
 }
 @media (max-width:480px){
+  .support .btn{flex:1 1 100%}
   .wrap{padding-left:16px;padding-right:16px}
   .cta-row{width:100%}
   .cta-row .btn{flex:1 1 100%}
@@ -317,3 +334,24 @@ a.btn[href*="curseforge"]:hover,a.btn[href*="curseforge"]:focus-visible,a.btn[hr
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .js .reveal,.js .pop .medal{transform:none}
 }
+
+/* press page, install alternatives, footer "more from the creator" */
+.install-alt{flex:1 1 100%;margin:0;font-size:.88rem;color:var(--dim)}
+.install-alt a{color:var(--muted)}.install-alt a:hover{color:var(--gold)}
+.press-shots{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:22px 0 30px}
+.prose .press-shots figure{margin:0}
+.prose .press-shots figure .shot{width:100%}
+.more-from{margin-top:34px;padding-top:22px;border-top:1px solid var(--iron)}
+.more-list{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0;margin:6px 0 0}
+.more-list a{display:block;height:100%;padding:14px 16px;background:var(--panel);border:1px solid var(--iron);border-top:2px solid var(--brass);border-radius:var(--r);text-decoration:none;color:var(--text)}
+.more-list a:hover{border-color:var(--iron-hi);border-top-color:var(--gold)}
+.more-list b{display:block;color:var(--gold);margin-bottom:2px}
+.more-list span{color:var(--muted);font-size:.92rem}
+.more-all{margin:14px 0 0}
+.more-all a{color:var(--gold);font-weight:700}
+.addon-list{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0;margin:0}
+.addon-card{display:flex;gap:18px;align-items:flex-start;height:100%}
+.addon-card img{flex:none;width:88px;height:88px;border-radius:14px}
+.addon-card h2{font-size:1.25rem;margin:0 0 .3em}
+.addon-card .btn{margin-top:14px}
+@media (max-width:760px){.press-shots{grid-template-columns:1fr 1fr}.more-list,.addon-list{grid-template-columns:1fr}}

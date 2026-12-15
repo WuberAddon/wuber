@@ -1,5 +1,9 @@
 # Wuber
 
+**[Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber)** · [Website](https://wuber.io/) · [Discord](https://discord.gg/FH6d3977nS) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
+
+**Wuber - Summoning Portals, Food & Water Delivery.** Warlock summon service and summoning portals, plus Mage conjured food and water delivery, in WoW Forever: book in one click.
+
 Wuber is a World of Warcraft addon that lets you call a summon the way you would call a ride. It shows which Warlocks are online, where they are and what they charge, and you book one with a click. Warlocks can drive too: the Drive tab runs a queue, invites riders, opens the trade for the fare and keeps a small ledger.
 
 Summons are paid for in game gold between players; Wuber never takes or moves gold by itself and never sends a chat line without a click of yours, except the optional auto-reply a driver switches on.
@@ -12,7 +16,7 @@ In game, type `/wuber` (or `/ride`) to open Wuber. Useful subcommands: `/wuber a
 In Settings under Window, the `Theme` control switches the Wuber window live without `/reload` (`Classic`, `Daylight`, `Night`, `Fel`).
 
 ## Install
-1. Download the latest release zip from the project's CurseForge page (or from this repository's Releases when it has one).
+1. Get the latest version from [Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber) (or download the release zip from this repository's Releases when it has one).
 2. Unzip so that the folder `Wuber` sits inside your game's `Interface\AddOns` folder.
 3. Start the game, tick Wuber on the AddOns list and type `/wuber`.
 

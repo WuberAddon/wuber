@@ -38,8 +38,11 @@ def url(ver):
 
 class Post(unittest.TestCase):
     def check_post(self, text, ver):
-        self.assertNotIn("CurseForge", text)
         self.assertNotIn("Paste", text)
+        body, _, last = text.rpartition("\n\n")
+        self.assertEqual(last, "Get Wuber on CurseForge: <https://www.curseforge.com/wow/addons/wuber>")
+        self.assertNotIn("CurseForge", body, "the CurseForge words are only in the last line")
+        text = body
         self.assertIsNone(HEADING_THEN_CUT.search(text), "a heading followed by a cut mark")
         self.assertNotIn("\u2026", text)
         self.assertLess(len(text), 2000)
@@ -79,10 +82,11 @@ class Post(unittest.TestCase):
             long_ += "### Section %d\n\n" % s + "".join("* **Point %d of section %d with a long lead-in to fill the post up:** text.\n" % (b, s) for b in range(6)) + "\n"
         text = D.build("Wuber 9.9.9", url("9.9.9"), long_)
         self.assertLessEqual(len(text), D.LIMIT)
-        self.assertTrue(text.endswith("<%s>" % url("9.9.9")))
+        self.assertTrue(text.endswith("Get Wuber on CurseForge: <https://www.curseforge.com/wow/addons/wuber>"))
+        self.assertIn("Download and full notes: <%s>" % url("9.9.9"), text)
         self.assertIsNone(HEADING_THEN_CUT.search(text))
         blocks = text.split("\n\n")
-        for block in blocks[1:-1]:
+        for block in blocks[1:-2]:   # the last two blocks are the download line and the CurseForge line
             lines = block.split("\n")
             self.assertGreater(len(lines), 1, "a heading with no bullet: " + block)
             self.assertEqual(len(lines), 7, "a section was cut in the middle: " + block)
@@ -117,6 +121,11 @@ class Body(unittest.TestCase):
                 self.assertNotIn("Paste everything", body)
                 self.assertIn("### Important", body)
 
+    def test_download_link_is_last_and_never_doubled(self):
+        once = B.with_download_link("Notes.\n")
+        self.assertEqual(once, "Notes.\n\n[Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber)\n")
+        self.assertEqual(B.with_download_link(once), once)
+
     def test_no_rule_line_keeps_everything(self):
         self.assertEqual(B.player_part("Just notes.\n"), "Just notes.\n")
 
@@ -124,7 +133,8 @@ class Body(unittest.TestCase):
         r = subprocess.run([sys.executable, os.path.join(HERE, "release-body.py"), "2.5.3"], capture_output=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         out = r.stdout.decode("utf-8").replace("\r\n", "\n")
-        self.assertEqual(out, B.player_part(notes("2.5.3")))
+        self.assertEqual(out, B.with_download_link(B.player_part(notes("2.5.3"))))
+        self.assertTrue(out.rstrip().endswith("(https://www.curseforge.com/wow/addons/wuber)"))
         f = os.path.join(tempfile.mkdtemp(), "body.md")
         r = subprocess.run([sys.executable, os.path.join(HERE, "release-body.py"), "--file",
                             os.path.join(ROOT, "docs", "release-notes-2.5.2.md"), "--out", f], capture_output=True, text=True)

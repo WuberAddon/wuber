@@ -15,7 +15,7 @@
 5	tests/d2/d2_d_sheet_test.lua
 1	tests/d2/d2_e_strays_test.lua
 1	tests/d2/d2_f_main_test.lua
-7	tests/d2/d2_g_home_test.lua
+6	tests/d2/d2_g_home_test.lua
 5	tests/d2/d2_n_slide_test.lua
 3	tests/d2/d2_p2_header_test.lua
 2	tests/d2/d2_ta_backing_test.lua
@@ -54,7 +54,7 @@
 1	tests/layout/toast_fit_screens.lua
 1	tests/lessons/c2807_151_test.lua
 3	tests/mutation/google_b3_driver_build_guards_test.lua
-9	tests/mutation/google_b3_settings_rows_guards_test.lua
+8	tests/mutation/google_b3_settings_rows_guards_test.lua
 7	tests/mutation/secure_guards_test.lua
 3	tests/o2747/c_emblem_switch_test.lua
 1	tests/o2747/e_share_button_test.lua
@@ -103,7 +103,6 @@
 1	tests/r29/r29_i_latecrew_test.lua
 1	tests/r32/r32_b3_helperleft_test.lua
 1	tests/r32/r32_d2_bellportal_test.lua
-2	tests/r32/r32_h3_crewkick_test.lua
 1	tests/r32/r32_j3_crewsave_test.lua
 1	tests/r32/r32_k_hiddenid_test.lua
 1	tests/r33/r33_e3_raidbutton_test.lua
@@ -171,7 +170,7 @@
 3	tests/round5_ui.lua
 1	tests/round6_action.lua
 3	tests/round6_ui.lua
-22	tests/round8_c.lua
+20	tests/round8_c.lua
 2	tests/round9_d.lua
 4	tests/run1_a_pages.lua
 1	tests/run1_b_tipstrata.lua
@@ -199,13 +198,13 @@
 5	tests/v24/rem_diet_a_test.lua
 14	tests/v24/rem_diet_b_test.lua
 1	tests/v24/rem_rank_ui_test.lua
-5	tests/v24/rem_simple_rider_test.lua
+4	tests/v24/rem_simple_rider_test.lua
 2	tests/v24/replyswitch_test.lua
 1	tests/winners/core_wrapped_test.lua
 17	tests/winners/drive_button_test.lua
 1	tests/winners/drive_cast_test.lua
 15	tests/winners/drive_chat_test.lua
-10	tests/winners/drive_plan_test.lua
+8	tests/winners/drive_plan_test.lua
 2	tests/winners/drive_queue_test.lua
 7	tests/winners/drive_ready_test.lua
 1	tests/winners/net_rides_test.lua

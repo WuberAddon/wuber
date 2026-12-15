@@ -2775,7 +2775,6 @@ L["Skip"] = "Überspringen"
 L["%s is skipped"] = "%s wird übersprungen"
 L["%s is skipped and blocked"] = "%s wird übersprungen und gesperrt"
 L["this rider"] = "dieser Fahrgast"
-L["Skip %s: off the list, nothing is said. Shift-click: skip and block."] = "%s überspringen: von der Liste, nichts wird gesagt. Shift-Klick: überspringen und sperren."
 L["button: Open"] = "Öffnen"
 L["Opening works after the fight"] = "Öffnen klappt nach dem Kampf"
 L["Starting works after the fight"] = "Starten klappt nach dem Kampf"
@@ -4521,6 +4520,19 @@ L["Other players show as Rider 1 or Driver 2 in Wuber."] = "Andere Spieler ersch
 L["On: Wuber's own windows show other players as Rider 1, Driver 2 and so on instead of their names, so a stream of your screen does not show them there. A player keeps the same number until you log out. Whispers, invites and trades still use their real names, and the game's own windows and chat do not change. Nothing about it is sent to other players. Off: names show as usual."] = "An: Die Fenster von Wuber zeigen andere Spieler als Fahrgast 1, Fahrer 2 und so weiter statt mit ihren Namen, damit dein Stream sie dort nicht zeigt. Ein Spieler behält seine Nummer, bis du dich abmeldest. Flüstern, Einladungen und Handel nutzen weiterhin die echten Namen, und die Fenster und der Chat des Spiels ändern sich nicht. Nichts davon wird an andere Spieler gesendet. Aus: Namen werden wie gewohnt angezeigt."
 L["stream streaming streamer twitch youtube obs broadcast privacy private hide names rider driver anonymous"] = "stream streaming streamer twitch youtube obs übertragung privat privatsphäre namen ausblenden fahrgast fahrer anonym"
 L["Names are hidden while Streaming is on."] = "Namen sind ausgeblendet, solange Streaming an ist."
+-- UI/Driver/Build.lua (2.7.0): the Skip / Gift ride tips
+L["Skip this rider"] = "Diesen Fahrgast überspringen"
+L["Gift this ride"] = "Diese Fahrt schenken"
+L["%s pays no fare for this ride."] = "%s zahlt für diese Fahrt keinen Fahrpreis."
+L["No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it."] = "Keine Zahlungserinnerung, niemand wird blockiert. Nutzt der Fahrgast Wuber, erfährt er, dass du die Fahrt geschenkt hast."
+L["Adds no earnings. If they use Wuber, it can still count toward your rank."] = "Bringt keine Einnahmen. Nutzt der Fahrgast Wuber, kann die Fahrt trotzdem für deinen Rang zählen."
+L["Takes %s off your list."] = "Nimmt %s von deiner Liste."
+L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "Kein Flüstern, keine Kosten. Nutzt der Fahrgast Wuber, sieht er, dass du die Fahrt nicht annehmen kannst. Er kann erneut anfragen."
+L["Shift-click: skip and block them."] = "Shift-Klick: überspringen und blockieren."
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Neu in Wuber 2.7"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "Entdecken: Sieh, welche Flugrouten dir fehlen, wer dich dorthin beschwören kann und ob der Fahrpreis deine Zeit wert ist."
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "Blinde Passagiere: Kleine Portalwesen tauchen jeden Tag überall in der Welt auf. Finde eines, gewinne sein Spiel und setze es auf deine Passagierliste."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."

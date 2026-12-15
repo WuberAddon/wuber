@@ -453,11 +453,27 @@ function D.PillWord()
 	return D.PillKind() == "gift" and W.L["Gift ride"] or W.L["Skip"]
 end
 
+function D.PillTipTitle()
+	return D.PillKind() == "gift" and W.L["Gift this ride"] or W.L["Skip this rider"]
+end
+
+-- The tip's lines, { words, colour }. A raid has no blocklist: no Shift-click line there.
 function D.PillTip()
 	local c = dr("SkipTarget")
 	local who = type(c) == "table" and short(c.name) or W.L["this rider"]
-	if D.PillKind() == "gift" then return W.Lf("Gift %s's ride: no fare, no reminder, nobody is blocked.", who) end
-	return W.Lf("Skip %s: off the list, nothing is said. Shift-click: skip and block.", who)
+	if D.PillKind() == "gift" then
+		return {
+			{ W.Lf("%s pays no fare for this ride.", who), "white" },
+			{ W.L["No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it."], "white" },
+			{ W.L["Adds no earnings. If they use Wuber, it can still count toward your rank."], "muted" },
+		}
+	end
+	local lines = {
+		{ W.Lf("Takes %s off your list.", who), "white" },
+		{ W.L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."], "white" },
+	}
+	if dr("Mode") ~= "raid" then lines[3] = { W.L["Shift-click: skip and block them."], "muted" } end
+	return lines
 end
 
 function D.PillClick()
@@ -554,7 +570,7 @@ local function buildSlot(v)
 	safeScript(skip, "OnLeave", function(self) self.fill:SetColor("white", 0.12) end)
 	T.Press(skip, { fill = skip.fill })
 	safeScript(skip, "OnClick", function() D.PillClick() end)
-	T.Tip(skip, function() return D.PillWord() end, function() return D.PillTip() end)
+	T.Tip(skip, function() return D.PillTipTitle() end, function() return D.PillTip() end)
 	skip:Hide()
 	v.skip = skip
 
