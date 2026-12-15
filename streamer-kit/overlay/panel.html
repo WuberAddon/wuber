@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only. Wuber Streamer Kit. Code under the GPL-3.0; the Wuber logo keeps its own terms (see NOTICE.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wuber panel</title>
+<!--
+  Wuber on-screen panel for OBS (Browser source, "Local file" ticked).
+  Size in OBS: width 640, height 200. Offline: no outside requests, no web fonts.
+  Needs wuber-logo.png in this same folder (the square Wuber logo; its terms are in NOTICE.md).
+  Colours: night #0B0B16, gold #F9C53E (the wuber.io colours).
+-->
+<style>
+  :root { --night:#0B0B16; --gold:#F9C53E; --cream:#F4F1E8; }
+  html, body { margin:0; padding:0; background:transparent; overflow:hidden;
+               font-family:"Segoe UI", Arial, sans-serif; }
+  .card {
+    box-sizing:border-box; width:640px; height:200px; padding:18px 24px;
+    display:flex; align-items:center; gap:22px;
+    background:var(--night); border:3px solid var(--gold); border-radius:20px;
+    box-shadow:0 0 0 2px rgba(11,11,22,.9);
+    animation:fadein .8s ease-out both;
+  }
+  .logo { width:150px; height:150px; flex:0 0 150px; border-radius:14px; object-fit:contain; }
+  .text { min-width:0; }
+  .get   { color:var(--gold); font-size:38px; font-weight:800; line-height:1.1; letter-spacing:.2px; }
+  .url   { color:var(--cream); font-size:23px; font-weight:600; margin-top:8px; white-space:nowrap; }
+  .tag   { color:var(--cream); opacity:.75; font-size:18px; margin-top:10px; }
+  @keyframes fadein { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce) { .card { animation:none; } }
+</style>
+</head>
+<body>
+  <div class="card">
+    <img class="logo" src="wuber-logo.png" alt="Wuber">
+    <div class="text">
+      <div class="get" id="get">Get Wuber on CurseForge</div>
+      <div class="url" id="url">www.curseforge.com/wow/addons/wuber</div>
+      <div class="tag" id="tag">Book a Warlock summon like a ride &middot; wuber.io</div>
+    </div>
+  </div>
+<script>
+  // Edit the three lines here if you want other words. Keep the link the same everywhere.
+  var TEXT = {
+    get: "Get Wuber on CurseForge",
+    url: "www.curseforge.com/wow/addons/wuber",
+    tag: "Book a Warlock summon like a ride \u00B7 wuber.io"
+  };
+  document.getElementById("get").textContent = TEXT.get;
+  document.getElementById("url").textContent = TEXT.url;
+  document.getElementById("tag").textContent = TEXT.tag;
+</script>
+</body>
+</html>

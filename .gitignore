@@ -12,6 +12,8 @@ node_modules/
 .wuber-status.txt
 lab/out/
 _site/
+# added to the Streamer Kit zip from brand/ (tools/build-streamer-kit.py); never a second copy in the repository
+streamer-kit/overlay/wuber-logo.png
 
 # private scrub list: never committed
 .scrub-patterns.private.txt

@@ -1,0 +1,181 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only. Wuber Streamer Kit. Code under the GPL-3.0; the Wuber logo keeps its own terms (see NOTICE.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wuber privacy masks</title>
+<!--
+  Wuber PRIVACY MASKS for OBS (Browser source, "Local file" ticked). Offline: no outside requests.
+
+  What it is: a see-through page the size of the GAME WINDOW (1280x720, 1920x1080, 2560x1440 or 3840x2160) that
+  paints solid boxes over the places where other players' names, chat, whispers, mail and
+  friends can show. Put it ABOVE the game capture in the scene, with the same size as the game.
+
+  Two levels (so one Stream Deck key can turn the extra boxes on at once):
+    normal : only boxes with level "always"      (masks.html as it is)
+    panic  : every box, "always" and "panic"     (masks-panic.html opens this page in panic level)
+  Test it without OBS: open this file in a browser as  masks.html?edit=1
+    ?edit=1            show EVERY box as an outlined, named rectangle with its numbers
+    ?bg=photo.png      put a picture from this folder behind the boxes (to line them up with a screenshot)
+    ?level=panic       show the panic level
+    ?size=1920x1080    force a window size instead of reading the page size (one of the four sizes above)
+
+  WHY NOT BLUR: a web page inside OBS can only blur what is on the page itself, never the game
+  under it, so a blurred box would show nothing. Solid boxes also cannot be read back by
+  sharpening the video, so solid is the safe choice. "frost" is a solid box that looks lighter.
+
+  FAIL CLOSED: if the page cannot read its list, it paints the WHOLE screen solid instead of nothing.
+-->
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%; background:transparent; overflow:hidden;
+               font-family:"Segoe UI", Arial, sans-serif; }
+  #stage { position:absolute; left:0; top:0; width:100%; height:100%; }
+  .box { position:absolute; box-sizing:border-box; display:flex; align-items:center; justify-content:center;
+         color:#F9C53E; font-weight:700; letter-spacing:.5px; text-align:center; overflow:hidden; }
+  .solid { background:#0B0B16; border:2px solid #F9C53E; }
+  .frost { background:#0B0B16; border:2px solid rgba(249,197,62,.55);
+           background-image:repeating-linear-gradient(45deg, rgba(249,197,62,.10) 0 6px, rgba(0,0,0,0) 6px 12px); }
+  .edit  { background:rgba(255,0,200,.18) !important; border:2px dashed #ff00c8 !important; color:#fff; flex-direction:column; }
+  .edit small { font-weight:400; opacity:.9; }
+  #bg    { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:fill; display:none; }
+  #grid  { position:absolute; left:0; top:0; width:100%; height:100%; display:none;
+           background-image:linear-gradient(rgba(255,255,255,.15) 1px, transparent 1px),
+                            linear-gradient(90deg, rgba(255,255,255,.15) 1px, transparent 1px);
+           background-size:100px 100px; }
+  #info  { position:absolute; right:8px; top:8px; background:#000c; color:#fff; padding:6px 10px; font-size:14px; display:none; }
+  #fail  { position:absolute; left:0; top:0; width:100%; height:100%; background:#0B0B16; color:#F9C53E;
+           font-size:28px; display:none; align-items:center; justify-content:center; }
+</style>
+</head>
+<body>
+<img id="bg" alt="">
+<div id="grid"></div>
+<div id="stage"></div>
+<div id="info"></div>
+<div id="fail">Privacy masks could not load - screen hidden</div>
+
+<script>
+/* =====================================================================================
+   THE ONE LIST TO EDIT.  One row per box.
+     name   : what the box hides (shown in edit mode and as the label)
+     style  : "solid" (night box, gold edge) or "frost" (lighter looking, still solid)
+     level  : "always" = shown all the time;  "panic" = shown only in panic level
+     one row per size ("1280x720", "1920x1080", "2560x1440", "3840x2160"): [x, y, w, h] in game-window pixels, x and y from the top-left corner
+   PLACEHOLDER POSITIONS: these are guesses for a typical window layout at each common size (1280x720,
+   1920x1080, 2560x1440, 3840x2160). They are NOT measured on your screen. Open this page as masks.html?edit=1 in
+   your normal browser (to look at it, not as a stream source), then change the numbers to cover YOUR chat,
+   whispers and windows. Do not go live with the placeholder positions: test with a recording first.
+   To add a box, copy a row. To remove one, delete its row. To hide a label, see SHOW_LABELS.
+   ===================================================================================== */
+var BOXES = [
+  { name: "chat"                        , style: "solid", level: "always",
+    "1280x720": [0, 460, 373.5, 260], "1920x1080": [0, 690, 560, 390],
+    "2560x1440": [0, 920, 747, 520], "3840x2160": [0, 1380, 1120.5, 780] },
+  { name: "whispers"                    , style: "solid", level: "always",
+    "1280x720": [0, 313.5, 346.5, 140], "1920x1080": [0, 470, 520, 210],
+    "2560x1440": [0, 627, 693, 280], "3840x2160": [0, 940.5, 1039.5, 420] },
+  { name: "battlenet toast"             , style: "solid", level: "always",
+    "1280x720": [0, 393.5, 226.5, 66.5], "1920x1080": [0, 590, 340, 100],
+    "2560x1440": [0, 787, 453, 133], "3840x2160": [0, 1180.5, 679.5, 199.5] },
+  { name: "wuber list"                  , style: "solid", level: "always",
+    "1280x720": [933.5, 120, 346.5, 360], "1920x1080": [1400, 180, 520, 540],
+    "2560x1440": [1867, 240, 693, 720], "3840x2160": [2800.5, 360, 1039.5, 1080] },
+  { name: "wuber chat lines"            , style: "solid", level: "always",
+    "1280x720": [933.5, 480, 346.5, 133.5], "1920x1080": [1400, 720, 520, 200],
+    "2560x1440": [1867, 960, 693, 267], "3840x2160": [2800.5, 1440, 1039.5, 400.5] },
+  { name: "trade window names"          , style: "solid", level: "always",
+    "1280x720": [26.5, 73.5, 253.5, 86.5], "1920x1080": [40, 110, 380, 130],
+    "2560x1440": [53, 147, 507, 173], "3840x2160": [79.5, 220.5, 760.5, 259.5] },
+  { name: "friends list"                , style: "solid", level: "always",
+    "1280x720": [1000, 40, 280, 73.5], "1920x1080": [1500, 60, 420, 110],
+    "2560x1440": [2000, 80, 560, 147], "3840x2160": [3000, 120, 840, 220.5] },
+  { name: "mail"                        , style: "solid", level: "always",
+    "1280x720": [66.5, 166.5, 426.5, 280], "1920x1080": [100, 250, 640, 420],
+    "2560x1440": [133, 333, 853, 560], "3840x2160": [199.5, 499.5, 1279.5, 840] },
+  { name: "party frames"                , style: "solid", level: "panic",
+    "1280x720": [13.5, 40, 186.5, 220], "1920x1080": [20, 60, 280, 330],
+    "2560x1440": [27, 80, 373, 440], "3840x2160": [40.5, 120, 559.5, 660] },
+  { name: "target frame"                , style: "solid", level: "panic",
+    "1280x720": [206.5, 26.5, 213.5, 73.5], "1920x1080": [310, 40, 320, 110],
+    "2560x1440": [413, 53, 427, 147], "3840x2160": [619.5, 79.5, 640.5, 220.5] },
+  { name: "guild and community window"  , style: "solid", level: "panic",
+    "1280x720": [426.5, 100, 506.5, 466.5], "1920x1080": [640, 150, 760, 700],
+    "2560x1440": [853, 200, 1013, 933], "3840x2160": [1279.5, 300, 1519.5, 1399.5] },
+  { name: "whole chat corner (panic)"   , style: "solid", level: "panic",
+    "1280x720": [0, 346.5, 520, 373.5], "1920x1080": [0, 520, 780, 560],
+    "2560x1440": [0, 693, 1040, 747], "3840x2160": [0, 1039.5, 1560, 1120.5] },
+];
+
+var SHOW_LABELS = true;      // false = plain boxes with no text on them
+var FORCE_SIZE  = null;      // e.g. "1920x1080" to ignore the page size; null = read the page size
+/* ===================================================================================== */
+
+(function () {
+  var q = new URLSearchParams(location.search);
+  var edit  = q.get("edit") === "1";
+  var level = q.get("level") === "panic" ? "panic" : "normal";
+  var stage = document.getElementById("stage");
+
+  function failClosed(why) {
+    try { console.error("Wuber masks: " + why); } catch (e) {}
+    document.getElementById("fail").style.display = "flex";
+  }
+
+  try {
+    var size = q.get("size") || FORCE_SIZE || (window.innerWidth + "x" + window.innerHeight);
+    var key = null, scale = 1, W = window.innerWidth, H = window.innerHeight;
+    var known = ["1280x720", "1920x1080", "2560x1440", "3840x2160"];
+    if (known.indexOf(size) >= 0) {
+      key = size;
+    } else {
+      // Unknown window size: take the 2560x1440 row and scale it to this width.
+      key = "2560x1440";
+      scale = window.innerWidth / 2560;
+    }
+    if (size.indexOf("x") > 0 && known.indexOf(size) >= 0) {
+      var p = size.split("x"); W = +p[0]; H = +p[1];
+    }
+    if (!BOXES.length) { failClosed("the list is empty"); return; }
+
+    var notes = [];
+    if (Math.abs(window.innerWidth / window.innerHeight - 16 / 9) > 0.02) { notes.push("page is not 16:9, so the boxes will not line up with the game"); }
+    BOXES.forEach(function (b) {
+      var a = b[key];
+      if (!a || a.length !== 4) { throw new Error("box '" + b.name + "' has no " + key + " numbers"); }
+      var show = edit || b.level === "always" || level === "panic";
+      if (!show) { return; }
+      var x = a[0] * scale, y = a[1] * scale, w = a[2] * scale, h = a[3] * scale;
+      if (x < 0 || y < 0 || x + w > W + 0.5 || y + h > H + 0.5) {
+        notes.push(b.name + " is outside the window");
+      }
+      var el = document.createElement("div");
+      el.className = "box " + (b.style === "frost" ? "frost" : "solid") + (edit ? " edit" : "");
+      el.style.left = x + "px"; el.style.top = y + "px"; el.style.width = w + "px"; el.style.height = h + "px";
+      if (edit) {
+        el.innerHTML = "<span></span><small></small>";
+        el.firstChild.textContent = b.name + "  (" + b.level + ")";
+        el.lastChild.textContent = "x " + a[0] + "  y " + a[1] + "  w " + a[2] + "  h " + a[3];
+      } else if (SHOW_LABELS) {
+        el.textContent = b.name;
+      }
+      stage.appendChild(el);
+    });
+
+    if (edit) {
+      var bg = q.get("bg");
+      if (bg) { var im = document.getElementById("bg"); im.src = bg; im.style.display = "block"; }
+      document.getElementById("grid").style.display = "block";
+      var info = document.getElementById("info");
+      info.style.display = "block";
+      info.textContent = "edit mode | page " + window.innerWidth + "x" + window.innerHeight + " | list " + key +
+        (scale !== 1 ? " scaled x" + scale.toFixed(3) : "") + " | " + notes.length + " problem(s)" +
+        (notes.length ? ": " + notes.join("; ") : "");
+    }
+  } catch (err) {
+    stage.innerHTML = "";
+    failClosed(String(err && err.message || err));
+  }
+})();
+</script>
+</body>
+</html>

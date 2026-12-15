@@ -1,0 +1,186 @@
+{
+  "_comment": "The lists behind the auto-protect rules (guides\\AUTO-PROTECT.md). Add the programs you use. The Advanced Scene Switcher macros in that guide are built from these lists; nothing reads this file by itself.",
+  "afk_scene": "Wuber - Be right back",
+  "live_scene": "Wuber - Live",
+  "return_after_clear_s": 3,
+  "game": {
+    "title_regex": "^World of Warcraft$",
+    "exe": [
+      "Wow.exe",
+      "WowClassic.exe",
+      "Wow-64.exe",
+      "WowB.exe"
+    ]
+  },
+  "browsers": {
+    "exe": [
+      "chrome.exe",
+      "msedge.exe",
+      "firefox.exe",
+      "opera.exe",
+      "brave.exe",
+      "vivaldi.exe",
+      "arc.exe",
+      "waterfox.exe",
+      "librewolf.exe",
+      "chromium.exe",
+      "iexplore.exe",
+      "tor.exe"
+    ],
+    "title_regex": [
+      "Google Chrome$",
+      "Microsoft.{0,2}Edge$",
+      "Mozilla Firefox$",
+      "Brave$",
+      "Opera( GX)?$",
+      "Vivaldi$",
+      "Chromium$"
+    ]
+  },
+  "blocklist": [
+    {
+      "name": "Battle.net launcher",
+      "exe": [
+        "Battle.net.exe",
+        "Battle.net Launcher.exe",
+        "Agent.exe"
+      ],
+      "title_regex": [
+        "Battle\\.net",
+        "Blizzard"
+      ]
+    },
+    {
+      "name": "password manager",
+      "exe": [
+        "Bitwarden.exe",
+        "1Password.exe",
+        "KeePass.exe",
+        "KeePassXC.exe",
+        "LastPass.exe",
+        "Dashlane.exe",
+        "NordPass.exe",
+        "ProtonPass.exe",
+        "Keeper.exe",
+        "RoboForm.exe",
+        "Enpass.exe"
+      ],
+      "title_regex": [
+        "Bitwarden",
+        "1Password",
+        "KeePass",
+        "LastPass",
+        "Dashlane",
+        "NordPass",
+        "Proton Pass",
+        "Keeper",
+        "RoboForm",
+        "Enpass",
+        "Credential",
+        "Windows Security"
+      ]
+    },
+    {
+      "name": "Discord",
+      "exe": [
+        "Discord.exe",
+        "DiscordPTB.exe",
+        "DiscordCanary.exe"
+      ],
+      "title_regex": [
+        "Discord"
+      ]
+    },
+    {
+      "name": "mail",
+      "exe": [
+        "OUTLOOK.EXE",
+        "olk.exe",
+        "thunderbird.exe",
+        "HxOutlook.exe",
+        "Mailspring.exe",
+        "eMClient.exe"
+      ],
+      "title_regex": [
+        "Outlook",
+        "Thunderbird",
+        "Proton Mail",
+        "Gmail",
+        "Inbox"
+      ]
+    },
+    {
+      "name": "chat apps",
+      "exe": [
+        "Telegram.exe",
+        "WhatsApp.exe",
+        "Signal.exe",
+        "Slack.exe",
+        "Teams.exe",
+        "ms-teams.exe",
+        "Steam.exe",
+        "steamwebhelper.exe"
+      ],
+      "title_regex": [
+        "Telegram",
+        "WhatsApp",
+        "Signal",
+        "Slack",
+        "Microsoft Teams",
+        "^Steam$",
+        "Friends List"
+      ]
+    },
+    {
+      "name": "Windows prompts",
+      "exe": [
+        "consent.exe",
+        "CredentialUIBroker.exe",
+        "LogonUI.exe"
+      ],
+      "title_regex": [
+        "User Account Control",
+        "Sign in",
+        "Windows Hello"
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "login",
+      "name": "WoW login screen (account name box shape)",
+      "file": "templates/login-account-box.png",
+      "required": true
+    },
+    {
+      "id": "disconnect",
+      "name": "disconnect box (You have been disconnected)",
+      "file": "templates/disconnect-box.png",
+      "required": true
+    },
+    {
+      "id": "logging-in",
+      "name": "Logging in / Connecting box",
+      "file": "templates/logging-in-box.png",
+      "required": true
+    },
+    {
+      "id": "char-select",
+      "name": "character select screen (shows character names): optional",
+      "file": "templates/character-select.png",
+      "required": false
+    },
+    {
+      "id": "realm",
+      "name": "realm / server list: optional",
+      "file": "templates/realm-list.png",
+      "required": false
+    },
+    {
+      "id": "custom",
+      "name": "any other screen you name: optional",
+      "file": "templates/custom-1.png",
+      "required": false
+    }
+  ]
+}

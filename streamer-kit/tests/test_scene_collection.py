@@ -1,0 +1,169 @@
+"""Scene collection checks (stdlib unittest). Run from the kit folder:  python -m unittest discover -s tests -v
+SPDX-License-Identifier: GPL-3.0-only (Wuber Streamer Kit, see NOTICE.md)
+The hard rule: no Browser Source or Window Capture of any web browser, no Display Capture, in any scene."""
+import copy
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(KIT, "tools"))
+import check_collection as cc  # noqa: E402
+
+FILES = ["Wuber-stream-1080p.json", "Wuber-stream-4k.json"]
+PLACEHOLDER = "WUBER_KIT_FOLDER/overlay"
+
+
+def load(n):
+    with open(os.path.join(KIT, "obs", n), encoding="utf-8") as f:
+        return json.load(f)
+
+
+class Collection(unittest.TestCase):
+    def test_rebuild_matches_the_shipped_file(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = os.path.join(t, "x.json")
+            subprocess.run([sys.executable, os.path.join(KIT, "obs", "build_collection.py"), "--canvas", "3840x2160",
+                            "--name", "Wuber stream 4K", "--out", out], check=True, capture_output=True)
+            with open(out, encoding="utf-8") as fh:
+                fresh = json.load(fh)
+        shipped = load("Wuber-stream-4k.json")
+        self.assertEqual([(s["name"], s["id"]) for s in fresh["sources"]], [(s["name"], s["id"]) for s in shipped["sources"]])
+
+    def test_links_resolve(self):
+        for fn in FILES:
+            col = load(fn)
+            uu = {s["uuid"] for s in col["sources"]}
+            names = {s["name"] for s in col["sources"]}
+            for s in col["sources"]:
+                if s["id"] == "scene":
+                    for it in s["settings"]["items"]:
+                        self.assertIn(it["source_uuid"], uu, fn + ": " + s["name"])
+                        self.assertIn(it["name"], names)
+            for n in col["scene_order"]:
+                self.assertIn(n["name"], names)
+
+    def test_hard_rules_hold(self):
+        for fn in FILES:
+            self.assertEqual(cc.check_collection(load(fn), PLACEHOLDER), [], fn)
+
+    def test_no_browser_or_display_capture_anywhere(self):
+        for fn in FILES:
+            for s in load(fn)["sources"]:
+                self.assertNotIn(s["id"], cc.FORBIDDEN_IDS, s["name"])
+
+    def test_check_catches_bad_sources(self):
+        base = load("Wuber-stream-4k.json")
+        for bad_id, settings in [
+            ("window_capture", {"window": "Home - Google Chrome:Chrome_WidgetWin_1:chrome.exe"}),
+            ("window_capture", {"window": "x:y:msedge.exe"}),
+            ("monitor_capture", {"monitor": 0}),
+            ("display_capture", {}),
+            ("game_capture", {"capture_mode": "window", "window": "Tab:Chrome_WidgetWin_1:firefox.exe"}),
+            ("game_capture", {"capture_mode": "any_fullscreen"}),
+            ("browser_source", {"url": "https://www.youtube.com/", "is_local_file": False}),
+            ("browser_source", {"is_local_file": True, "local_file": "elsewhere/page.html"}),
+            ("wasapi_process_output_capture", {"window": "x:y:brave.exe"}),
+            ("vlc_source", {"playlist": [{"value": "https://example.com/a.mp4"}]}),
+            ("ffmpeg_source", {"input": "https://example.com/a.mp4", "is_local_file": False}),
+        ]:
+            col = copy.deepcopy(base)
+            col["sources"].append({"name": "BAD", "id": bad_id, "uuid": "u", "settings": settings})
+            self.assertTrue(cc.check_collection(col, PLACEHOLDER), bad_id + " " + json.dumps(settings))
+
+    def test_chat_box_source_fails(self):
+        for bad in (
+            {"id": "browser_source", "name": "Chat box", "settings": {"is_local_file": True, "local_file": PLACEHOLDER + "/panel.html"}},
+            {"id": "browser_source", "name": "Extra card", "settings": {"is_local_file": True, "local_file": PLACEHOLDER + "/chat-box.html"}},
+            {"id": "browser_source", "name": "Feed", "settings": {"url": "https://socialstream.ninja/dock.html"}},
+            {"id": "text_gdiplus_v3", "name": "Lines", "settings": {"read_from_file": True, "file": "C:/x/chat.txt"}},
+        ):
+            col = load("Wuber-stream-4k.json")
+            col["sources"].append(dict(bad, uuid="u"))
+            found = cc.check_collection(col, PLACEHOLDER)
+            self.assertTrue([p for p in found if "chat box is not allowed" in p], bad["name"] + " " + str(found))
+
+    def test_command_line_exit_codes(self):
+        tool = os.path.join(KIT, "tools", "check_collection.py")
+        good = os.path.join(KIT, "obs", "Wuber-stream-4k.json")
+        r = subprocess.run([sys.executable, tool, good], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with tempfile.TemporaryDirectory() as t:
+            bad = os.path.join(t, "bad.json")
+            col = load("Wuber-stream-4k.json")
+            col["sources"].append({"name": "BAD", "id": "display_capture", "uuid": "u", "settings": {}})
+            with open(bad, "w", encoding="utf-8") as fh:
+                json.dump(col, fh)
+            r = subprocess.run([sys.executable, tool, bad], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1, r.stdout)
+        r = subprocess.run([sys.executable, tool], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+
+    def test_only_local_pages_in_browser_sources(self):
+        for fn in FILES:
+            for s in load(fn)["sources"]:
+                if s["id"] == "browser_source":
+                    st = s["settings"]
+                    self.assertTrue(st["is_local_file"])
+                    self.assertTrue(st["local_file"].startswith(PLACEHOLDER + "/"))
+                    self.assertTrue(os.path.isfile(os.path.join(KIT, "overlay", os.path.basename(st["local_file"]))), st["local_file"])
+                    self.assertFalse(st.get("url"))
+
+    def test_afk_scene_has_no_game_and_no_mic(self):
+        for fn in FILES:
+            col = load(fn)
+            by = {s["name"]: s for s in col["sources"]}
+            inside = {it["name"] for it in by["Wuber - Be right back"]["settings"]["items"]}
+            self.assertIn("Wuber panel", inside)
+            self.assertIn("Back soon banner", inside)
+            for forbidden in ("Wow game capture", "Game audio", "Mic/Aux", "Wuber - Masks", "Wuber - Live"):
+                self.assertNotIn(forbidden, inside)
+            priv = {it["name"] for it in by["Wuber - Privacy screen"]["settings"]["items"]}
+            for forbidden in ("Wow game capture", "Game audio", "Mic/Aux", "Wuber - Masks", "Wuber - Live"):
+                self.assertNotIn(forbidden, priv)
+
+    def test_audio_lives_inside_live_scene_only(self):
+        for fn in FILES:
+            col = load(fn)
+            self.assertNotIn("DesktopAudioDevice1", col)
+            self.assertNotIn("AuxAudioDevice1", col)
+            where = {}
+            for s in col["sources"]:
+                if s["id"] == "scene":
+                    for it in s["settings"]["items"]:
+                        where.setdefault(it["name"], set()).add(s["name"])
+            self.assertEqual(where["Game audio"], {"Wuber - Live"})
+            self.assertEqual(where["Mic/Aux"], {"Wuber - Live"})
+
+    def test_no_personal_or_stream_keys_in_the_collections(self):
+        for fn in FILES:
+            with open(os.path.join(KIT, "obs", fn), encoding="utf-8") as fh:
+                text = fh.read().lower()
+            for word in ("stream_key", "streamkey", "password", "oauth", "rtmp://", "device_id\": \"{"):
+                self.assertNotIn(word, text, fn + ": " + word)
+
+    def test_masks_scale_with_the_canvas(self):
+        for fn, cw in (("Wuber-stream-1080p.json", 1920), ("Wuber-stream-4k.json", 3840)):
+            col = load(fn)
+            self.assertEqual(col["resolution"]["x"], cw)
+            by = {s["name"]: s for s in col["sources"]}
+            for sc in ("Wuber - Live", "Wuber - Masks"):
+                for it in by[sc]["settings"]["items"]:
+                    if it["name"] in ("Wow game capture", "Wuber - Masks", "Privacy masks", "Privacy masks - PANIC"):
+                        self.assertEqual(it["bounds_type"], 2, it["name"])
+                        self.assertEqual(it["bounds"]["x"], float(cw), it["name"])
+            m = by["Privacy masks"]["settings"]
+            if cw == 3840:
+                self.assertEqual((m["width"], m["height"]), (3840, 2160))
+
+    def test_panel_scaled_for_4k(self):
+        by = {s["name"]: s for s in load("Wuber-stream-4k.json")["sources"]}
+        self.assertEqual((by["Wuber panel"]["settings"]["width"], by["Wuber panel"]["settings"]["height"]), (1280, 400))
+        self.assertIn("zoom: 2", by["Wuber panel"]["settings"]["css"])
+
+
+if __name__ == "__main__":
+    unittest.main()

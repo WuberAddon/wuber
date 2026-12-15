@@ -1,0 +1,18 @@
+# Starter list for the pop-up filter (one word per line, # = comment).
+# This is only the LAST layer. The real lists live in Twitch AutoMod / blocked terms, YouTube blocked words and
+# your bot (see guides\CHAT-POPUP.md). Add your own words here; slurs are deliberately not typed into this file:
+# paste your platform's blocked-word list in instead (the matcher also catches f.u.c.k, f u c k, fuuuck and sh1t).
+fuck
+shit
+bitch
+cunt
+dick
+cock
+pussy
+asshole
+bastard
+piss
+wank
+twat
+whore
+slut
