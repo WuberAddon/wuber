@@ -63,7 +63,11 @@ Alliance (30 days, from data) and every pool spot's position, the shelf, then a 
 you stand (the Lab pretends that spot is here through `Stow.LabSpotOverride`, which Wuber reads only while the Lab is
 loaded; shelf button, game with three misses first, portal, sticker, Passenger list; the saved Stowaways data is copied
 first and put back, also after a /reload), the eyes, the new Settings switches, the flight map page and row, and
-Oops' hold on a made-up line (nothing sent; saves put back). A flight map you open is judged by itself and said in chat.
+Oops' hold on a made-up line (nothing sent; saves put back), and the time is gold lines (`a270_time_gold`: the way on your own from the
+flight paths this character really has, never to a path it lacks; the place page's card and the booking screen's dial; the verdict and
+the rate line at 1g, 10g and 100g an hour; the page with the flight map unread; a town whose path the character has. A made-up driver
+stands in Wuber's own list while it runs, and a character with no flight map read gets made-up paths: both are put back and nothing is
+sent). A flight map you open is judged by itself and said in chat.
 Lines go to `WuberLabDB.look270[character]`; the report prints **== 2.7.0 look**. A run cut off by a /reload goes on by
 itself 10 s after login (`/lab auto stop` drops it). A part this Wuber lacks is "not run".
 
