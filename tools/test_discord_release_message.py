@@ -121,6 +121,11 @@ class Body(unittest.TestCase):
                 self.assertNotIn("Paste everything", body)
                 self.assertIn("### Important", body)
 
+    def test_download_link_is_last_and_never_doubled(self):
+        once = B.with_download_link("Notes.\n")
+        self.assertEqual(once, "Notes.\n\n[Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber)\n")
+        self.assertEqual(B.with_download_link(once), once)
+
     def test_no_rule_line_keeps_everything(self):
         self.assertEqual(B.player_part("Just notes.\n"), "Just notes.\n")
 
@@ -128,7 +133,8 @@ class Body(unittest.TestCase):
         r = subprocess.run([sys.executable, os.path.join(HERE, "release-body.py"), "2.5.3"], capture_output=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         out = r.stdout.decode("utf-8").replace("\r\n", "\n")
-        self.assertEqual(out, B.player_part(notes("2.5.3")))
+        self.assertEqual(out, B.with_download_link(B.player_part(notes("2.5.3"))))
+        self.assertTrue(out.rstrip().endswith("(https://www.curseforge.com/wow/addons/wuber)"))
         f = os.path.join(tempfile.mkdtemp(), "body.md")
         r = subprocess.run([sys.executable, os.path.join(HERE, "release-body.py"), "--file",
                             os.path.join(ROOT, "docs", "release-notes-2.5.2.md"), "--out", f], capture_output=True, text=True)
