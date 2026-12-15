@@ -191,7 +191,7 @@ return {
 	  fact = "At a Horde flight master NumTaxiNodes() counts every node of the continent map, known or not: 22 on Kalimdor (Orgrimmar and Thunder Bluff, 21 Nov and Anita 20 Nov), 14 with Wuber Rocks in Undercity (Eastern Kingdoms, 19 Nov). TAXIMAP_OPENED fires and the reads work (REPORT26).",
 	  value = "22 (Kalimdor) / 14 (Eastern Kingdoms) nodes",
 	  verdict = "CANNOT SHOW (test-supplied nodes; no default continent)",
-	  fake = "NumTaxiNodes = #nodes of whatever the test passes to openTaxi (tests use 2-5 nodes); the global is nil before the first open",
+	  fake = "NumTaxiNodes = #nodes of whatever the test passes to openTaxi (tests use 2-5 nodes); 0 before the first open",
 	  harness = "harness.lua:5648-5654; lib/fakes8.lua:185-197",
 	  evidence = "Wuber Rocks 21 Nov 00:05:56 'flight map: 0 of 22 nodes reachable'; 19 Nov 21:27:31 'flight map: 0 of 14 nodes reachable'" },
 	{ id = "taxi.reachable",

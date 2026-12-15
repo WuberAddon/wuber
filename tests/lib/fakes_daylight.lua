@@ -112,17 +112,6 @@ function M.attach(H, world, client, opts)
 		end
 	end
 
-	-- The real TaxiFrame exists from login (Wuber hooks its OnShow then; hookMaps runs at PLAYER_ENTERING_WORLD).
-	if rawget(client.env, "TaxiFrame") == nil then
-		local g = world.TAXI_FRAMES_FALLBACK or { w = 603, h = 638, x = 16, y = -118 } -- as tests/lib/fakes8.lua FRAMES.TaxiFrame
-		local f0 = H.createFrame(client, "Frame", "TaxiFrame", client.env.UIParent)
-		f0:SetSize(g.w, g.h)
-		f0:SetPoint("TOPLEFT", client.env.UIParent, "TOPLEFT", g.x, g.y)
-		f0:SetFrameStrata("HIGH")
-		f0:Hide()
-		client:fire("PLAYER_ENTERING_WORLD", false, false)
-	end
-
 	-- Wrap world.openTaxiMap for this world to simulate Daylight's post-open TaxiFrame layout
 	local origOpen = world.openTaxiMap
 		world.openTaxiMap = function(self, c, nodes, openOpts)

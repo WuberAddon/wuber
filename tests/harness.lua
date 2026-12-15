@@ -6298,6 +6298,8 @@ function World:addClient(name, opts)
 	client.canvasScale = 1
 	rawset(sc, "GetCanvasScale", function(self) return client.canvasScale end)
 	rawset(sc, "GetNormalizedCursorPosition", function(self) return client.mapCursorX or 0.5, client.mapCursorY or 0.5 end)
+
+	H.fakes8.frames(client)
 	rawset(sc, "GetCanvas", function(self) return canvas end)
 	rawset(wm, "GetMapID", function(self) return client.mapID end)
 	-- (tests/lib/maptaint.lua, rule c) Wuber's own code may not show or move the map with the game's Lua
@@ -6474,7 +6476,10 @@ function World:addClient(name, opts)
 	env.ERR_NOT_LEADER = "You are not the party leader."
 	env.MAX_TRADABLE_ITEMS = 6
 	env.Constants = { CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " " } }
-	env.Enum = { SendAddonMessageResult = H.SEND_RESULT, RegisterAddonMessagePrefixResult = H.REGISTER_RESULT, UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 } }
+	env.Enum = { SendAddonMessageResult = H.SEND_RESULT, RegisterAddonMessagePrefixResult = H.REGISTER_RESULT, UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 },
+		-- (Blizzard_APIDocumentationGenerated/TaxiMapDocumentation.lua)
+		FlightPathState = { Current = 0, Reachable = 1, Unreachable = 2 },
+		FlightPathFaction = { Neutral = 0, Horde = 1, Alliance = 2 } }
 	H.rule("env.project-id")
 	env.WOW_PROJECT_ID = 18 -- (fga d) Blizzard_ProjectConstants/Camelot: WOW_PROJECT_ID = WOW_PROJECT_CAMELOT
 	env.WOW_PROJECT_CAMELOT = 18
@@ -7641,6 +7646,9 @@ function World:addClient(name, opts)
 		end,
 	})
 	rawset(env, "_G", env)
+	-- (the flight map's frames: an addon may read them with rawget(_G, name), as in the real client)
+	rawset(env, "TaxiFrame", env.TaxiFrame)
+	rawset(env, "TaxiRouteMap", env.TaxiRouteMap)
 	-- In the game the API lives in _G itself, so rawget(_G, "AcceptGroup") finds it; here it
 	-- sits behind env's __index, so rawget on the global table looks there too.
 	api.rawget = function(t, k)
@@ -8130,12 +8138,14 @@ end
 -- A flight master's map opens (SPEC5 flight costs): nodes = { { name = "Ratchet, The Barrens",
 -- type = "CURRENT"|"REACHABLE"|"DISTANT", cost = copper }, ... }. NumTaxiNodes, TaxiNodeName,
 -- TaxiNodeGetType and TaxiNodeCost answer from them, then TAXIMAP_OPENED fires.
-function World:openTaxi(client, nodes)
+function World:openTaxi(client, nodes, frame)
 	local env = client.env
 	env.NumTaxiNodes = function() return #nodes end
 	env.TaxiNodeName = function(i) return nodes[i] and nodes[i].name or nil end
 	env.TaxiNodeGetType = function(i) return nodes[i] and (nodes[i].type or "DISTANT") or "NONE" end
 	env.TaxiNodeCost = function(i) return nodes[i] and nodes[i].cost or 0 end
+	-- the game shows its map frame before addons hear the event (its OnShow runs, event or not)
+	if frame then frame:Show() end
 	-- (REC 22 Nov: 18 flight-map closes on the real client, no TAXIMAP_OPENED at all) w.noTaxiOpened = true
 	-- opens the map without it (default off: Wuber still depends on the event)
 	if not self.noTaxiOpened then H.rule("event.taximap-opened") client:fire("TAXIMAP_OPENED", 1) end
