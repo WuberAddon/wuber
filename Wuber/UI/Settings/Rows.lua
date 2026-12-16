@@ -1259,6 +1259,7 @@ local function buildDriving(drive, dy)
 		end)
 	end
 	dy = optToggle(drive, dy, "autoAccept", W.L["Accepting your crew's invites"], "", "")
+	dy = optToggle(drive, dy, "shareNotes", W.L["Sharing notes with your own accounts"], "", "")
 	local cr
 	local watchTip = W.L["The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general."]
 	local adTip = W.L["Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup."]
@@ -1301,6 +1302,7 @@ local function buildDriving(drive, dy)
 		W.L["Words that make a whisper a request, separated by spaces: summon summons summ sum inv invite ride taxi."],
 		function() return listText(dopts().keywords) end, function(t) setOpt("keywords", t) end)
 	dy = optToggle(drive, dy, "watchPublic", W.L["Listing people who ask for a summon in public chat"], "", "")
+	dy = optToggle(drive, dy, "watchBounty", W.L["Showing what riders want"], "", "")
 
 	dy = section(drive, dy + 4, W.L["Driving: whispers and trades"])
 	local wr
@@ -1821,8 +1823,6 @@ local function buildDriving3(drive, dy)
 			end
 			setOpt("showPass", on)
 		end)
-	dy = optToggle(drive, dy, "watchBounty", W.L["Showing what riders want"], "", "")
-	dy = optToggle(drive, dy, "shareNotes", W.L["Sharing notes with your own accounts"], "", "")
 	local cmd = T.Text(drive, "caption", "muted", "LEFT", "regular")
 	cmd:SetPoint("TOPLEFT", drive, "TOPLEFT", PAD + 4, -(dy + 10))
 	cmd.topY = dy + 10
