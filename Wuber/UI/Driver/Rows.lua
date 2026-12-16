@@ -592,8 +592,8 @@ end
 
 -- room for the right-hand text before it is set, so T.Fit measures it at its base size, not
 -- at the width the last (shorter) text left behind
-local function roomRight(r)
-	local wdt = N(r:GetWidth()) or 300
+local function roomRight(r, wdt)
+	wdt = wdt or N(r:GetWidth()) or 300
 	r.right:SetWidth(math.max(68, wdt * 0.5))
 	return wdt -- the row's width, for layRow in the same paint
 end
@@ -763,26 +763,28 @@ local function paintOwes(r, words)
 end
 
 -- (#766) lazy coupon chip ("Coupon available" teal / "Coupon redeemed" gold)
-local function paintCoupon(r, c)
-	local tag = nil
-	if type(c) == "table" and not S(c.helperOf) and not c.iouOnly then
-		if c.coupon == "available" or c.coupon == "redeemed" then
-			tag = c.coupon
-		elseif S(c.name) and type(DR.CouponEntry) == "function" and type(DR.CouponDecide) == "function" then
-			local rec = dr("CouponEntry", c.name)
-			if type(rec) == "table" then
-				local reqId = dr("CouponReqId", c)
-				local d = dr("CouponDecide", rec, {
-					surface = "queue",
-					service = "summon",
-					reqId = reqId,
-					raid = dr("RaidMode") == true,
-					helper = S(c.helperOf) ~= nil,
-				})
-				tag = type(d) == "table" and d.tag or nil
-			end
+local function couponTag(c)
+	if type(c) ~= "table" or S(c.helperOf) or c.iouOnly then return nil end
+	if c.coupon == "available" or c.coupon == "redeemed" then return c.coupon end
+	if S(c.name) and type(DR.CouponEntry) == "function" and type(DR.CouponDecide) == "function" then
+		local rec = dr("CouponEntry", c.name)
+		if type(rec) == "table" then
+			local reqId = dr("CouponReqId", c)
+			local d = dr("CouponDecide", rec, {
+				surface = "queue",
+				service = "summon",
+				reqId = reqId,
+				raid = dr("RaidMode") == true,
+				helper = S(c.helperOf) ~= nil,
+			})
+			return type(d) == "table" and d.tag or nil
 		end
 	end
+	return nil
+end
+
+local function paintCoupon(r, c)
+	local tag = couponTag(c)
 	if not tag then
 		if r.coupon then r.coupon:Hide() end
 		return
@@ -1061,7 +1063,7 @@ local function fits(fs)
 end
 
 function D.PaintRaidRow(r, row, t)
-	r.c, r.raidRow = row, true
+	r.c, r.raidRow, r.rowSig = row, true, nil
 	paintOwes(r, nil)
 	paintCoupon(r, nil)
 	paintAgain(r, nil)
@@ -1206,9 +1208,100 @@ local function rowArcane(r, c)
 end
 D.RowArcane = rowArcane
 
+local paintEpoch, themeHooked = 0, false
+local function bumpPaintEpoch() paintEpoch = paintEpoch + 1 end
+W.Listen("FONT_READY", bumpPaintEpoch)
+W.Listen("THEME", bumpPaintEpoch)
+W.Listen("THEME_CHANGED", bumpPaintEpoch)
+W.Listen("SETTINGS", bumpPaintEpoch)
+W.Listen("DRIVE_PAID", bumpPaintEpoch)
+W.Listen("DRIVE_LOG", bumpPaintEpoch)
+W.Listen("DRIVE_REMOVED", bumpPaintEpoch)
+W.On("UI_SCALE_CHANGED", bumpPaintEpoch)
+W.On("DISPLAY_SIZE_CHANGED", bumpPaintEpoch)
+
+local function rowSig(r, c, what, right, rc, wdt, hNow)
+	local FXm = W.FX
+	local fxMode = FXm and type(FXm.Mode) == "function" and FXm.Mode() or ""
+	local key = S(c.key) or ""
+	local via = c.state ~= "done" and not S(c.helperOf) and S(c.heardVia) or nil
+	local viaWho = via and (S(dr("WhoIs", via)) or via) or ""
+	local book = S(c.name) and dr("BookEntry", c.name) or nil
+	local hasNote = type(book) == "table" and S(book.note) ~= nil
+	local hasGift = type(book) == "table" and N(book.gift) ~= nil
+	local db = W.db
+	local stream = (type(db) == "table" and (db.streaming and "1" or "0") .. (db.streamHide and "1" or "0")) or ""
+	return table.concat({
+		tostring(c),
+		key,
+		tostring(c.name or ""),
+		tostring(c.state or ""),
+		tostring(c.helperOf or ""),
+		tostring(via or ""),
+		tostring(viaWho),
+		tostring(c.source or ""),
+		tostring(c.station or ""),
+		tostring(c.busy == true),
+		tostring(c.wantsPrice == true),
+		tostring(c.priceTold == true),
+		tostring(c.msg or ""),
+		tostring(c.askedFor or ""),
+		tostring(c.walked == true),
+		tostring(c.gifted == true),
+		tostring(c.payeeBlind == true),
+		tostring(c.paid or ""),
+		tostring(c.price or ""),
+		tostring(c.gone == true),
+		tostring(c.summonFailed == true),
+		tostring(c.tries or ""),
+		tostring(c.caster or ""),
+		tostring(couponTag(c) or ""),
+		tostring(c.again or ""),
+		tostring(c.reply or ""),
+		tostring(c.note or ""),
+		tostring(c.gift or ""),
+		tostring(what or ""),
+		tostring(right or ""),
+		tostring(rc or ""),
+		tostring(wdt),
+		tostring(hNow),
+		tostring(r.flat == true),
+		tostring(#D.Stations() >= 2),
+		tostring(D.Passphrase(c) or ""),
+		stream,
+		tostring(adv()),
+		tostring(fxMode),
+		tostring(landedAt[key] or ""),
+		tostring(D.RideCount(c.name)),
+		tostring(dr("ReplyStatus", c) or ""),
+		tostring(dr("ManualReplyState", c) or ""),
+		tostring(dr("GetAppState", c, true) or ""),
+		tostring(hasNote),
+		tostring(hasGift),
+		tostring(T.PioneerLook and T.PioneerLook(S(c.name)) or ""),
+		tostring(T.textEpoch or 0),
+		tostring(paintEpoch),
+	}, "\31")
+end
+
 function D.PaintRow(r, c, t)
+	if not themeHooked then
+		themeHooked = true
+		if type(T.OnTheme) == "function" then T.OnTheme(Mod, bumpPaintEpoch) end
+	end
 	r.c, r.raidRow = c, nil
 	local what, right, rc = D.Describe(c, t)
+	local wdt = N(r:GetWidth()) or 300
+	local hNow = N(r:GetHeight()) or ROW_H
+	local arcShown = r.arcKey and r.arcKey:IsShown()
+	local sig
+	if not arcShown and not r.wuberTipShown then
+		sig = rowSig(r, c, what, right, rc, wdt, hNow)
+		if r.rowSig == sig then
+			if not r:IsShown() then r:Show() end
+			return
+		end
+	end
 	local colour = D.STATE[c.state] or "white"
 	if S(c.helperOf) then colour = "off" end
 	local name = short(c.name)
@@ -1234,7 +1327,7 @@ function D.PaintRow(r, c, t)
 	end
 	r.what:SetText(" · " .. forms[1])
 	paintHeard(r, nil)
-	local wdt = roomRight(r)
+	roomRight(r, wdt)
 	local owes = r.flat and c.state == "arrived" and rc == "gold" and S(right) ~= nil and right ~= "" -- (look 2.6) the tag
 	paintOwes(r, owes and right or nil)
 	if owes then right = "" end -- the Options button keeps the right end
@@ -1270,6 +1363,7 @@ function D.PaintRow(r, c, t)
 	end
 	rowArcane(r, c)
 	r:SetAlpha((c.state == "lead" and c.busy) and 0.5 or 1)
+	r.rowSig = sig
 	r:Show()
 end
 
