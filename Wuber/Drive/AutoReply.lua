@@ -331,18 +331,10 @@ function DR.PortalAsk(text)
 	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
 	local words = {}
 	for w in norm:gmatch("%S+") do words[#words + 1] = w end
-	local buyer, priceBuyer, want, sellish = false, false, text:find("?", 1, true) ~= nil, false
+	local buyer, want, sellish = false, text:find("?", 1, true) ~= nil, false
 	for _, w in ipairs(words) do
-		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then
-			buyer, priceBuyer = true, true
-		elseif w == "buying" or w == "buy" or w == "paying" or w == "pay" or w == "looking" or w == "lookin" or w == "iso" then
-			priceBuyer = true
-		end
+		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
 		if PORTAL_WANT[w] then want = true end
-	end
-	local padded = " " .. norm .. " "
-	if not priceBuyer and (padded:find(" %d+ ?[gsc] ") or padded:find(" %d+ ?gold ") or padded:find(" %d+ ?silver ") or padded:find(" %d+ ?copper ")) then
-		return nil, "price"
 	end
 	local placesMod = W.Mod and W.Mod("Drive.Places") or {}
 	local sellTbl = type(placesMod.SELL) == "table" and placesMod.SELL or {}
@@ -373,6 +365,10 @@ function DR.PortalAsk(text)
 		end
 	end
 	if not hasPortal then return nil, "no portal word" end
+	local padded = " " .. norm .. " "
+	if padded:find(" %d+ ?[gsc] ") or padded:find(" %d+ ?gold ") or padded:find(" %d+ ?silver ") or padded:find(" %d+ ?copper ") then
+		return nil, "price"
+	end
 	if DR.PortalSeller(text) then return nil, "seller word" end
 	if hasPhrase(norm, "port me") or hasPhrase(norm, "tp me") or startsPortal then want = true end
 	if not want then return nil, "no asking shape" end

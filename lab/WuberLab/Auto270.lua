@@ -764,10 +764,17 @@ check({ id = "a271_portal_parser",
 			DR.ServedPlaces = function() return { "Undercity" } end
 			if ch then ch.dest, ch.price = "Undercity", 5000 end
 			if opts then opts.watchPublic, opts.autoPublic, opts.answerPortals = true, true, true end
-			for _, line in ipairs(PORTAL_957_LINES) do
-				if DR.PortalAsk(line) ~= "Undercity" then badAsk[#badAsk + 1] = line end
+			for i, line in ipairs(PORTAL_957_LINES) do
+				local isPriced = (i == 16 or i == 17)
+				local place, why = DR.PortalAsk(line)
 				local r = DR.WouldDo(line, "public")
-				if not (r and r.action == "invite") then badDo[#badDo + 1] = line end
+				if isPriced then
+					if place ~= nil or why ~= "price" then badAsk[#badAsk + 1] = line end
+					if not (r and r.action == "lead") then badDo[#badDo + 1] = line end
+				else
+					if place ~= "Undercity" then badAsk[#badAsk + 1] = line end
+					if not (r and r.action == "invite") then badDo[#badDo + 1] = line end
+				end
 			end
 			for _, line in ipairs(PORTAL_957_REJECT) do
 				local r = DR.WouldDo(line, "public")

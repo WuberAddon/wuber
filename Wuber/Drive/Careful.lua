@@ -494,8 +494,9 @@ function DR.RecordUnsure(text, why, sender)
 	if type(text) ~= "string" or why == "you marked this player's invite as wrong" or why == "you marked these words as a wrong invite" then
 		return false
 	end
-	if DR.PortalAsk and DR.PortalAsk(text) then
-		return false
+	if DR.PortalAsk then
+		local pPlace, pWhy = DR.PortalAsk(text)
+		if pPlace or pWhy == "price" then return false end
 	end
 	rememberSeenSender(sender)
 	local clean = cleanUnsureLine(text)

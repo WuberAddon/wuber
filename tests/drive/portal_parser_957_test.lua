@@ -55,11 +55,19 @@ local function setup(spot, price)
 	return w, a, DR
 end
 
-test("957: all 27 portal lines match Undercity in DR.PortalAsk and DR.WouldDo (including buyer offers with prices)", function()
+test("957: all 27 portal lines have exact DR.PortalAsk and DR.WouldDo verdicts (priced portal lines stay price-refused)", function()
 	local w, _, DR = setup("Undercity", 5000)
 	for i, line in ipairs(LINES_957) do
-		eq(DR.PortalAsk(line), "Undercity", string.format("#%d PortalAsk: %s", i, line))
-		eq(DR.WouldDo(line, "public").action, "invite", string.format("#%d WouldDo(50s): %s", i, line))
+		local isPriced = (i == 16 or i == 17)
+		local place, why = DR.PortalAsk(line)
+		if isPriced then
+			eq(place, nil, string.format("#%d PortalAsk priced nil: %s", i, line))
+			eq(why, "price", string.format("#%d PortalAsk reason price: %s", i, line))
+			eq(DR.WouldDo(line, "public").action, "lead", string.format("#%d WouldDo(50s) lead: %s", i, line))
+		else
+			eq(place, "Undercity", string.format("#%d PortalAsk: %s", i, line))
+			eq(DR.WouldDo(line, "public").action, "invite", string.format("#%d WouldDo(50s): %s", i, line))
+		end
 	end
 	-- When driver price is 70s and skipLowOffers is on, the two low-price offers (60s, 50s) skip cleanly
 	DR.char().price = 7000
@@ -71,17 +79,17 @@ test("957: all 27 portal lines match Undercity in DR.PortalAsk and DR.WouldDo (i
 	T.clean(w)
 end)
 
-test("957: hearing all 27 portal lines in public chat invites all 27 and records 0 in DR.UnsureLog", function()
+test("957: hearing all 27 portal lines in public chat invites the 25 non-priced and records 0 in DR.UnsureLog", function()
 	local w, a, DR = setup("Undercity", 5000)
 	for i, line in ipairs(LINES_957) do
 		local sender = "Rider" .. i .. "-Realm"
 		a:fire("CHAT_MSG_CHANNEL", line, sender, "", "Trade - City", "", "", 0, 2, "Trade", 0, i, "")
 		w:advance(10)
 	end
-	eq(#w.invites, 27, "all 27 clear portal requests invited")
-	eq(#DR.UnsureLog(), 0, "none of the 27 clear portal requests recorded as unsure")
-	-- Control: a genuine unsure summon line is still recorded in DR.UnsureLog
-	a:fire("CHAT_MSG_CHANNEL", "wtb summon to undercity, whisper me", "UnsureOne-Realm", "", "Trade - City", "", "", 0, 2, "Trade", 0, 99, "")
+	eq(#w.invites, 25, "25 non-priced clear portal requests invited (2 priced stay leads)")
+	eq(#DR.UnsureLog(), 0, "none of the 27 portal requests recorded as unsure")
+	-- Control: a genuine unsure summon line (even with a price) is still recorded in DR.UnsureLog
+	a:fire("CHAT_MSG_CHANNEL", "wtb summon to undercity 50s, whisper me", "UnsureOne-Realm", "", "Trade - City", "", "", 0, 2, "Trade", 0, 99, "")
 	w:advance(3)
 	eq(#DR.UnsureLog(), 1, "genuine unsure summon line still recorded")
 	T.clean(w)
