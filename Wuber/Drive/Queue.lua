@@ -75,6 +75,7 @@ DR.offerRefused = {} -- rider key -> GetTime() of the refusal (memory only; prun
 DR.WAIT_TTL = 130
 DR.CAST_TTL = 330
 DR.AWAY_AFTER = 240
+DR.OFFLINE_GRACE = 60
 local MAX_LEADS = 6
 -- (accept lower price) a deal not taken up as a ride within this many seconds is forgotten
 DR.DEAL_KEEP = 900
@@ -221,6 +222,7 @@ function DR.SetState(c, state)
 	local was = c.state
 	c.state = state
 	c.at = GetTime()
+	c.offlineAt = nil
 	if state ~= "lead" and c.key and DR.leftEarly then DR.leftEarly[c.key] = nil end
 	-- the driver at work: summoning, waiting, landing or finishing a ride is the driver's doing (AU24-01)
 	if state == "summoning" or state == "waiting" or state == "arrived" or state == "paid" or state == "done" then
@@ -997,9 +999,18 @@ local SYSTEM = {
 local systemPatterns
 
 W.On("CHAT_MSG_SYSTEM", function(text)
-	if not DR.on or not open() then return end
+	if not DR.on then return end
 	text = str(text)
 	if not text then return end
+	local nf = type(W.NotFoundName) == "function" and W.NotFoundName(text)
+	if nf then
+		local c = DR.Find(nf)
+		if c and (c.state == "queued" or c.state == "invited") then
+			c.offlineAt = c.offlineAt or GetTime()
+		end
+		return
+	end
+	if not open() then return end
 	if text == rawget(_G, "ERR_GROUP_FULL") then
 		DR.inviteHold = GetTime() + 15
 		return
@@ -1244,6 +1255,7 @@ function DR.SyncRoster()
 			local c = DR.customers[m.key]
 			if c then
 				c.name, c.gone = m.name, nil
+				if DR.Online(m.unit) ~= false then c.offlineAt = nil end
 				if RANK[c.state] < RANK.joined and not c.cameWith then
 					if c.state == "invited" then DR.inviteMisses = 0 end
 					-- (the fare stays the one locked when they asked)
@@ -1257,7 +1269,7 @@ function DR.SyncRoster()
 			elseif DR.moved[m.key] and DR.moved[m.key].invited and now - (DR.moved[m.key].at or now) < DR.MOVED_TTL then
 				-- the invite for a place we left, accepted late: not a rider (owed the sorry whisper)
 				DR.ignored[m.key] = true
-			elseif isOpen and not DR.ignored[m.key] and DR.Role() == "driver" then
+			elseif isOpen and not DR.ignored[m.key] and DR.Role() == "driver" and DR.Online(m.unit) ~= false then
 				fresh[#fresh + 1] = m
 			end
 		end
@@ -2020,9 +2032,15 @@ function DR.QueueTick(now)
 				DR.Remove(c, "expired")
 			end
 		elseif state == "queued" then
-			if age > DR.QUEUE_TTL then DR.Remove(c, "expired") end
+			if c.offlineAt and now - c.offlineAt >= DR.OFFLINE_GRACE then
+				DR.Remove(c, "missing")
+			elseif age > DR.QUEUE_TTL then
+				DR.Remove(c, "expired")
+			end
 		elseif state == "invited" then
-			if now - (c.invitedAt or c.at) > (opts.inviteTimeout or 90) then
+			if c.offlineAt and now - c.offlineAt >= DR.OFFLINE_GRACE then
+				DR.Remove(c, "missing")
+			elseif now - (c.invitedAt or c.at) > (opts.inviteTimeout or 90) then
 				DR.Remove(c, "timeout")
 				DR.inviteMisses = (DR.inviteMisses or 0) + 1
 				if DR.inviteMisses == 3 then
@@ -2030,14 +2048,25 @@ function DR.QueueTick(now)
 				end
 			end
 		elseif state == "joined" or state == "summoning" or state == "waiting" then
-			local hereNow = unit and (DR.ArrivedAt and DR.ArrivedAt(c, unit) or (not DR.ArrivedAt and DR.Here(unit)))
-			if unit and not hereNow then c.farSeen, c.hereSince = true, nil end
-			if hereNow and DR.ArrivedAnotherWay(c, now) then
+			local dropped = false
+			if unit and DR.Online(unit) == false then
+				c.offlineAt = c.offlineAt or now
+				if now - c.offlineAt >= DR.OFFLINE_GRACE then
+					DR.ignored[key] = true
+					DR.Remove(c, "missing")
+					dropped = true
+				end
+			else
+				c.offlineAt = nil
+			end
+			local hereNow = not dropped and unit and (DR.ArrivedAt and DR.ArrivedAt(c, unit) or (not DR.ArrivedAt and DR.Here(unit)))
+			if not dropped and unit and not hereNow then c.farSeen, c.hereSince = true, nil end
+			if not dropped and hereNow and DR.ArrivedAnotherWay(c, now) then
 				-- (d4 g) came by foot or another summon: held for DR.WALK_HOLD, then the row goes as a hand removal does
 				-- (2.6.1) arrival without summon and without seen scroll cast: warn-only, never auto-block
 				if DR.OnArrivalWithoutSummon then DR.OnArrivalWithoutSummon(c) end
 				if now - c.hereSince >= DR.WALK_HOLD then DR.Do("DROP", c.name) end
-			elseif hereNow then
+			elseif not dropped and hereNow then
 				c.hereSince = nil
 				if (c.tries or 0) == 0 then c.walked = true end
 				c.arrivedAt = now
@@ -2048,14 +2077,14 @@ function DR.QueueTick(now)
 					DR.session.rides = DR.session.rides + 1
 					DR.SetState(c, "paid")
 				end
-			elseif state == "summoning" and (now - (c.castAt or c.at or now) > DR.CAST_TTL
+			elseif not dropped and state == "summoning" and (now - (c.castAt or c.at or now) > DR.CAST_TTL
 				or (DR.ClaimGone and DR.ClaimGone(c.caster, now))) then
 				summonFailed(c) -- (review 2.2 #4: also when the caster left or went silent)
 				DR.SetState(c, "joined")
-			elseif state == "waiting" and now - (c.endAt or c.at or now) > DR.WAIT_TTL then
+			elseif not dropped and state == "waiting" and now - (c.endAt or c.at or now) > DR.WAIT_TTL then
 				summonFailed(c)
 				DR.SetState(c, "joined")
-			elseif state == "joined" and opts.awayGuard and not c.awayAt and age > DR.AWAY_AFTER
+			elseif not dropped and state == "joined" and opts.awayGuard and not c.awayAt and age > DR.AWAY_AFTER
 				and now - (DR.driverActAt or 0) > DR.AWAY_AFTER and (not unit or DR.Online(unit))
 				and DR.IsLeader() and DR.Role() == "driver" and not (DR.IsPaused and DR.IsPaused()) then
 				-- a rider waits 4 minutes and nobody summons: the driver is away
