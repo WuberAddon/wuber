@@ -49,10 +49,10 @@ ok(same(E.fromConfig(null, 1920, 1080), []), "no saved boxes: an empty picture")
 
 const four = E.configText(E.configObject([{ name: "Chat", x: 0, y: 1500, w: 900, h: 660 }], 3840, 2160));
 ok(same(obs(1920, 1080, four).boxes[0], [0, 750, 450, 330]), "a 4K screenshot also works on a 1080p canvas");
-ok(obs(3840, 2160, four).boxes.length === 1, "saved boxes replace the built-in guesses");
-ok(obs(3840, 2160, four, "?level=panic").boxes.length === 5, "the built-in panic boxes stay at panic level");
+ok(obs(3840, 2160, four).boxes.length === 2, "saved boxes replace the built-in guesses (plus the marker corner)");
+ok(obs(3840, 2160, four, "?level=panic").boxes.length === 6, "the built-in panic boxes stay at panic level");
 const none = obs(2560, 1440, null);
-ok(none.boxes.length === 8 && none.todo && none.shown, "no saved file: the built-in guesses and the MASKS NOT DRAWN YET line");
+ok(none.boxes.length === 9 && none.todo && none.shown, "no saved file: the built-in guesses and the MASKS NOT DRAWN YET line");
 ok(obs(2560, 1440, "// cut off").fail, "a damaged saved file hides the whole picture");
 ok(obs(2560, 1440, "window.WUBER_MASKS = {\"game\":[2560,1440],\"boxes\":[").fail, "a half-written saved file hides the whole picture");
 ok(obs(2560, 1440, "window.WUBER_MASKS = {\"game\":[2560,1440],\"boxes\":[]};").fail, "an empty saved file hides the whole picture");

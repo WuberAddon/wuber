@@ -10,8 +10,12 @@ SPDX-License-Identifier: GPL-3.0-only (Wuber Streamer Kit, see NOTICE.md)
 Most people never run this: double-clicking START HERE in the kit folder writes the collection for their own canvas straight into OBS
 (setup/wuber-kit.ps1 holds the same layout in PowerShell; tests/test_setup_tool.py proves the two give the same collection).
 
-Scenes: Wuber - Live (game, masks, panel, game audio, mic), Wuber - Starting soon, Wuber - Be right back (the AFK scene: a Back soon
-card and the panel, no game, no mic), Wuber - Auto away (a copy of Be right back that only the auto-protect macros use), Wuber - Privacy screen, and the nested Wuber - Masks.
+Scenes: Wuber - Live (the game feed, the login cover, masks, panel, game audio, mic), Wuber - Starting soon, Wuber - Be right back (the AFK scene: a Back soon
+card and the panel, no game, no mic), Wuber - Auto away (a copy of Be right back that only the auto-protect macros use), Wuber - Privacy screen, and the nested
+Wuber - Masks, Wuber - Game feed (the game capture, held back DELAY_MS by a Render Delay filter) and Wuber - Login cover.
+The login cover (fail closed): Wuber - Login cover sits above the game feed in Live and is ON in the saved file. Only the helper's watcher
+takes it off, while it sees Wuber's in-world marker in the game capture; a page under it ("Login cover backup") covers the game by
+itself whenever the watcher's heartbeat stops. The masks and the bottom bar stay above both.
 The bottom bar sits on top in Live, Starting soon, Be right back and Auto away (it hides where the Windows taskbar pops up).
 
 Safety by construction:
@@ -31,6 +35,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OVERLAY = "WUBER_KIT_FOLDER/overlay"   # placeholder; --overlay or set-kit-folder.ps1 replaces it
 WINDOW = "World of Warcraft:GxWindowClass:Wow.exe"
 MIC = "wuber-kit-pick-your-microphone"   # not a real device: OBS opens no microphone until one is picked
+# The login cover: the game picture reaches the stream this much later than OBS sees it, so the helper's watcher (setup/wuber-kit.ps1)
+# has time to put the cover up before a frame without Wuber's in-world marker (a login screen) can reach viewers. The game sound
+# is held back by the same amount so picture and sound stay together.
+DELAY_MS = 500
 
 
 def abgr(hexrgb):
@@ -83,6 +91,13 @@ def build(CW, CH, name, mic=MIC):
             "show_transition": {"duration": 0}, "hide_transition": {"duration": 0}, "private_settings": {},
         }
 
+    def delay_filter():
+        return {"prev_ver": 520093699, "name": "Login cover delay", "uuid": U(), "id": "gpu_delay", "versioned_id": "gpu_delay",
+                "settings": {"delay_ms": DELAY_MS}, "mixers": 0, "sync": 0, "flags": 0, "volume": 1.0, "balance": 0.5,
+                "enabled": True, "muted": False, "push-to-mute": False, "push-to-mute-delay": 0, "push-to-talk": False,
+                "push-to-talk-delay": 0, "hotkeys": {}, "deinterlace_mode": 0, "deinterlace_field_order": 0, "monitoring_type": 0,
+                "private_settings": {}}
+
     def scene(nm, items):
         return source(nm, "scene", {"id_counter": len(items), "custom_size": False, "items": items},
                       extra={"mixers": 0, "private_settings": {}})
@@ -118,16 +133,27 @@ def build(CW, CH, name, mic=MIC):
         "text": "Back in a moment", "align": "center", "valign": "center",
         "color": GOLD, "font": {"face": "Segoe UI", "size": int(110 * K), "style": "Bold", "flags": 1}, "extents": False})
     # Audio sources: they live INSIDE the Live scene (see the module note), they are not global devices.
-    game_audio = source("Game audio", "wasapi_process_output_capture", {"window": WINDOW, "priority": 2})
+    game_audio = source("Game audio", "wasapi_process_output_capture", {"window": WINDOW, "priority": 2},
+                        extra={"sync": DELAY_MS * 1000000})
+    # the login cover's backup: a page that covers the whole picture unless the helper's watcher says, several times a second, that
+    # it sees Wuber's marker (if the helper stops or hangs, this page covers the game by itself)
+    cover_page = local_page("Login cover backup", "cover.html", CW, CH)
     mic = source("Mic/Aux", "wasapi_input_capture", {"device_id": mic})
 
     # ---- scenes (every position below is a 1920x1080 value times K)
     s_masks = scene("Wuber - Masks", [item(masks, 1, fit=True), item(panic, 2, fit=True, visible=False)])
     PW, PH = 640 * K, 200 * K
-    s_live = scene("Wuber - Live", [item(game, 1, fit=True), item(s_masks, 2, fit=True),
-                                    item(panel, 3, CW - PW - 20 * K, CH - PH - 68 * K, PW, PH),
-                                    item(game_audio, 4), item(mic, 5), item(bar, 6, fit=True)])
     MX, MY, MW, MH = 0.1 * CW, 0.1 * CH, 0.8 * CW, 0.8 * CH     # the big texts keep a 10% margin on every side
+    # the game, held back by the login cover delay (the watcher looks at the game capture itself, which is not delayed)
+    s_feed = scene("Wuber - Game feed", [item(game, 1, fit=True)])
+    s_feed["filters"] = [delay_filter()]
+    # the login cover: ON in the saved file, so with nothing running the game is hidden; only the watcher takes it off
+    s_cover = scene("Wuber - Login cover", [item(night2, 1, fit=True), item(back, 2, MX, MY, MW, MH),
+                                            item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH)])
+    s_live = scene("Wuber - Live", [item(s_feed, 1, fit=True), item(cover_page, 2, fit=True), item(s_cover, 3, fit=True),
+                                    item(s_masks, 4, fit=True),
+                                    item(panel, 5, CW - PW - 20 * K, CH - PH - 68 * K, PW, PH),
+                                    item(game_audio, 6), item(mic, 7), item(bar, 8, fit=True)])
     s_soon = scene("Wuber - Starting soon", [item(night, 1, fit=True), item(soon, 2, MX, MY, MW, MH),
                                              item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH), item(bar, 4, fit=True)])
     s_priv = scene("Wuber - Privacy screen", [item(night2, 1, fit=True), item(back, 2, MX, MY, MW, MH),
@@ -143,10 +169,10 @@ def build(CW, CH, name, mic=MIC):
     # The auto-protect macros switch to and from this one only, so they never undo your own AFK key.
     s_auto = away("Wuber - Auto away")
 
-    sources = [s_live, s_soon, s_brb, s_auto, s_priv, s_masks, game, masks, panic, panel, banner, bar,
-               night, night2, night3, soon, back, game_audio, mic]
+    sources = [s_live, s_soon, s_brb, s_auto, s_priv, s_masks, s_feed, s_cover, game, masks, panic, panel, banner, bar,
+               night, night2, night3, soon, back, cover_page, game_audio, mic]
     order = ["Wuber - Live", "Wuber - Starting soon", "Wuber - Be right back", "Wuber - Auto away", "Wuber - Privacy screen",
-             "Wuber - Masks"]
+             "Wuber - Masks", "Wuber - Game feed", "Wuber - Login cover"]
     return {
         "current_scene": "Wuber - Starting soon", "current_program_scene": "Wuber - Starting soon",
         "scene_order": [{"name": n} for n in order],

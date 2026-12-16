@@ -19,6 +19,12 @@
         },
         {
             "name": "Wuber - Masks"
+        },
+        {
+            "name": "Wuber - Game feed"
+        },
+        {
+            "name": "Wuber - Login cover"
         }
     ],
     "name": "Wuber stream 4K",
@@ -26,16 +32,16 @@
         {
             "prev_ver": 520093699,
             "name": "Wuber - Live",
-            "uuid": "8e285b95-6885-4590-99ba-0594b8e8d62b",
+            "uuid": "dff0f7aa-ae29-4b25-94e3-6395021dd1fe",
             "id": "scene",
             "versioned_id": "scene",
             "settings": {
-                "id_counter": 6,
+                "id_counter": 8,
                 "custom_size": false,
                 "items": [
                     {
-                        "name": "Wow game capture",
-                        "source_uuid": "579fe5dd-ea26-46ef-9446-eeef5342b5c1",
+                        "name": "Wuber - Game feed",
+                        "source_uuid": "c8915858-c628-42fe-ac6d-7670bb13a8bc",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -89,8 +95,8 @@
                         "private_settings": {}
                     },
                     {
-                        "name": "Wuber - Masks",
-                        "source_uuid": "31592a6b-a726-4b3d-8e93-92b0e612be17",
+                        "name": "Login cover backup",
+                        "source_uuid": "1bec3050-3530-4701-a4a8-da3d67a422d3",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -144,8 +150,8 @@
                         "private_settings": {}
                     },
                     {
-                        "name": "Wuber panel",
-                        "source_uuid": "d01e9f8d-6f05-4aa2-995c-bf5edd55366c",
+                        "name": "Wuber - Login cover",
+                        "source_uuid": "85fc844e-19d7-486e-9133-065ad872d32e",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -162,6 +168,116 @@
                         "crop_right": 0,
                         "crop_bottom": 0,
                         "id": 3,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "pos_rel": {
+                            "x": -1.7777777777777777,
+                            "y": -1.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 3840.0,
+                            "y": 2160.0
+                        },
+                        "bounds_rel": {
+                            "x": 3.5555555555555554,
+                            "y": 2.0
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
+                    },
+                    {
+                        "name": "Wuber - Masks",
+                        "source_uuid": "79b5b311-dfef-4e75-b1fa-823a1c79f2f8",
+                        "visible": true,
+                        "locked": false,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 3840.0,
+                            "y": 2160.0
+                        },
+                        "align": 5,
+                        "bounds_type": 2,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 4,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "pos_rel": {
+                            "x": -1.7777777777777777,
+                            "y": -1.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 3840.0,
+                            "y": 2160.0
+                        },
+                        "bounds_rel": {
+                            "x": 3.5555555555555554,
+                            "y": 2.0
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
+                    },
+                    {
+                        "name": "Wuber panel",
+                        "source_uuid": "c924e991-05a6-45a5-80e6-c2c9607fb485",
+                        "visible": true,
+                        "locked": false,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 3840.0,
+                            "y": 2160.0
+                        },
+                        "align": 5,
+                        "bounds_type": 2,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 5,
                         "group_item_backup": false,
                         "pos": {
                             "x": 2520.0,
@@ -200,7 +316,7 @@
                     },
                     {
                         "name": "Game audio",
-                        "source_uuid": "54faef0d-31d4-41db-a6e9-c19ccdd9a536",
+                        "source_uuid": "5feb64fb-8886-415e-86c6-c023884e6a2c",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -216,7 +332,7 @@
                         "crop_top": 0,
                         "crop_right": 0,
                         "crop_bottom": 0,
-                        "id": 4,
+                        "id": 6,
                         "group_item_backup": false,
                         "pos": {
                             "x": 0.0,
@@ -255,7 +371,7 @@
                     },
                     {
                         "name": "Mic/Aux",
-                        "source_uuid": "e3f18a85-f063-4311-a456-e44b972c71b8",
+                        "source_uuid": "d4f6ad79-c839-4477-92c5-3f5afb7f5d7d",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -271,7 +387,7 @@
                         "crop_top": 0,
                         "crop_right": 0,
                         "crop_bottom": 0,
-                        "id": 5,
+                        "id": 7,
                         "group_item_backup": false,
                         "pos": {
                             "x": 0.0,
@@ -310,7 +426,7 @@
                     },
                     {
                         "name": "Wuber bottom bar",
-                        "source_uuid": "33a2a5f2-63dd-44a7-b072-fdd224dbb5e4",
+                        "source_uuid": "6db07c62-61f2-4829-b1bb-c951679cae13",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -326,7 +442,7 @@
                         "crop_top": 0,
                         "crop_right": 0,
                         "crop_bottom": 0,
-                        "id": 6,
+                        "id": 8,
                         "group_item_backup": false,
                         "pos": {
                             "x": 0.0,
@@ -390,7 +506,7 @@
         {
             "prev_ver": 520093699,
             "name": "Wuber - Starting soon",
-            "uuid": "5b646e98-c6d6-4100-80fd-5ee6cb9228a2",
+            "uuid": "4cd5bab0-ab94-4f63-9463-30b19df5660a",
             "id": "scene",
             "versioned_id": "scene",
             "settings": {
@@ -399,7 +515,7 @@
                 "items": [
                     {
                         "name": "Night background",
-                        "source_uuid": "c4d52cf4-782c-42c3-af9d-16cdf210c1eb",
+                        "source_uuid": "0aaf743b-e39b-4118-8f5d-3e204de8840a",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -454,7 +570,7 @@
                     },
                     {
                         "name": "Starting soon text",
-                        "source_uuid": "6f4301c3-5d87-4aee-b41d-dd0741244e1f",
+                        "source_uuid": "214afc99-f51d-4d85-9e5f-e28667cbcaa4",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -509,7 +625,7 @@
                     },
                     {
                         "name": "Wuber panel",
-                        "source_uuid": "d01e9f8d-6f05-4aa2-995c-bf5edd55366c",
+                        "source_uuid": "c924e991-05a6-45a5-80e6-c2c9607fb485",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -564,7 +680,7 @@
                     },
                     {
                         "name": "Wuber bottom bar",
-                        "source_uuid": "33a2a5f2-63dd-44a7-b072-fdd224dbb5e4",
+                        "source_uuid": "6db07c62-61f2-4829-b1bb-c951679cae13",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -644,7 +760,7 @@
         {
             "prev_ver": 520093699,
             "name": "Wuber - Be right back",
-            "uuid": "adbc123c-05d2-49ee-977f-1758977a5dbd",
+            "uuid": "eae84ff2-cb7b-4845-bd89-78bea2bb6ee7",
             "id": "scene",
             "versioned_id": "scene",
             "settings": {
@@ -653,7 +769,7 @@
                 "items": [
                     {
                         "name": "Night away",
-                        "source_uuid": "df4834fe-54ee-48f0-90e3-44693d157da2",
+                        "source_uuid": "3e858c8a-1346-485a-a4de-b512f0164c9a",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -708,7 +824,7 @@
                     },
                     {
                         "name": "Back soon banner",
-                        "source_uuid": "175c1e56-6b26-4044-90be-d1b08beb0396",
+                        "source_uuid": "7f2d9a6e-533a-4bd4-bce7-f0d568fea5c4",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -763,7 +879,7 @@
                     },
                     {
                         "name": "Wuber panel",
-                        "source_uuid": "d01e9f8d-6f05-4aa2-995c-bf5edd55366c",
+                        "source_uuid": "c924e991-05a6-45a5-80e6-c2c9607fb485",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -818,7 +934,7 @@
                     },
                     {
                         "name": "Wuber bottom bar",
-                        "source_uuid": "33a2a5f2-63dd-44a7-b072-fdd224dbb5e4",
+                        "source_uuid": "6db07c62-61f2-4829-b1bb-c951679cae13",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -898,7 +1014,7 @@
         {
             "prev_ver": 520093699,
             "name": "Wuber - Auto away",
-            "uuid": "3e4fb494-6236-43a8-95ae-9c5cd464c87b",
+            "uuid": "5f12a188-46b1-447b-9fb7-1363c67908f7",
             "id": "scene",
             "versioned_id": "scene",
             "settings": {
@@ -907,7 +1023,7 @@
                 "items": [
                     {
                         "name": "Night away",
-                        "source_uuid": "df4834fe-54ee-48f0-90e3-44693d157da2",
+                        "source_uuid": "3e858c8a-1346-485a-a4de-b512f0164c9a",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -962,7 +1078,7 @@
                     },
                     {
                         "name": "Back soon banner",
-                        "source_uuid": "175c1e56-6b26-4044-90be-d1b08beb0396",
+                        "source_uuid": "7f2d9a6e-533a-4bd4-bce7-f0d568fea5c4",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -1017,7 +1133,7 @@
                     },
                     {
                         "name": "Wuber panel",
-                        "source_uuid": "d01e9f8d-6f05-4aa2-995c-bf5edd55366c",
+                        "source_uuid": "c924e991-05a6-45a5-80e6-c2c9607fb485",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -1072,7 +1188,7 @@
                     },
                     {
                         "name": "Wuber bottom bar",
-                        "source_uuid": "33a2a5f2-63dd-44a7-b072-fdd224dbb5e4",
+                        "source_uuid": "6db07c62-61f2-4829-b1bb-c951679cae13",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -1152,7 +1268,7 @@
         {
             "prev_ver": 520093699,
             "name": "Wuber - Privacy screen",
-            "uuid": "ba466724-007f-43ef-b6f4-19c5f90a7aa6",
+            "uuid": "2bf243ae-fb0f-491b-a3bd-2bf528d13936",
             "id": "scene",
             "versioned_id": "scene",
             "settings": {
@@ -1161,7 +1277,7 @@
                 "items": [
                     {
                         "name": "Night cover",
-                        "source_uuid": "f12936e0-d033-47de-aa40-b6644fe38cad",
+                        "source_uuid": "c49de702-dca7-4327-afef-823e3259d08d",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -1216,7 +1332,7 @@
                     },
                     {
                         "name": "Back in a moment text",
-                        "source_uuid": "7b34e6eb-414b-4f62-8511-ab6b923054dd",
+                        "source_uuid": "410b1d45-6fb5-4ec0-b7af-9b39ca93bf87",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -1271,7 +1387,7 @@
                     },
                     {
                         "name": "Wuber panel",
-                        "source_uuid": "d01e9f8d-6f05-4aa2-995c-bf5edd55366c",
+                        "source_uuid": "c924e991-05a6-45a5-80e6-c2c9607fb485",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -1351,7 +1467,7 @@
         {
             "prev_ver": 520093699,
             "name": "Wuber - Masks",
-            "uuid": "31592a6b-a726-4b3d-8e93-92b0e612be17",
+            "uuid": "79b5b311-dfef-4e75-b1fa-823a1c79f2f8",
             "id": "scene",
             "versioned_id": "scene",
             "settings": {
@@ -1360,7 +1476,7 @@
                 "items": [
                     {
                         "name": "Privacy masks",
-                        "source_uuid": "cbda246f-bcbb-4876-915d-e0545db844ba",
+                        "source_uuid": "e3cc8e20-41c7-4885-a0b8-4e3a81f6197d",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -1415,7 +1531,7 @@
                     },
                     {
                         "name": "Privacy masks - PANIC",
-                        "source_uuid": "99a28d37-5186-46f4-9280-ce430d4386eb",
+                        "source_uuid": "9108122a-a54a-4be8-895b-18124d75c6f5",
                         "visible": false,
                         "locked": false,
                         "rot": 0.0,
@@ -1494,8 +1610,324 @@
         },
         {
             "prev_ver": 520093699,
+            "name": "Wuber - Game feed",
+            "uuid": "c8915858-c628-42fe-ac6d-7670bb13a8bc",
+            "id": "scene",
+            "versioned_id": "scene",
+            "settings": {
+                "id_counter": 1,
+                "custom_size": false,
+                "items": [
+                    {
+                        "name": "Wow game capture",
+                        "source_uuid": "37d2dbe0-496c-40c8-b4eb-9207c5751a5e",
+                        "visible": true,
+                        "locked": false,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 3840.0,
+                            "y": 2160.0
+                        },
+                        "align": 5,
+                        "bounds_type": 2,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 1,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "pos_rel": {
+                            "x": -1.7777777777777777,
+                            "y": -1.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 3840.0,
+                            "y": 2160.0
+                        },
+                        "bounds_rel": {
+                            "x": 3.5555555555555554,
+                            "y": 2.0
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
+                    }
+                ]
+            },
+            "mixers": 0,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "private_settings": {},
+            "filters": [
+                {
+                    "prev_ver": 520093699,
+                    "name": "Login cover delay",
+                    "uuid": "ff0a4975-07ac-4998-af70-cc8e2ccaaa0e",
+                    "id": "gpu_delay",
+                    "versioned_id": "gpu_delay",
+                    "settings": {
+                        "delay_ms": 500
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "private_settings": {}
+                }
+            ]
+        },
+        {
+            "prev_ver": 520093699,
+            "name": "Wuber - Login cover",
+            "uuid": "85fc844e-19d7-486e-9133-065ad872d32e",
+            "id": "scene",
+            "versioned_id": "scene",
+            "settings": {
+                "id_counter": 3,
+                "custom_size": false,
+                "items": [
+                    {
+                        "name": "Night cover",
+                        "source_uuid": "c49de702-dca7-4327-afef-823e3259d08d",
+                        "visible": true,
+                        "locked": false,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 3840.0,
+                            "y": 2160.0
+                        },
+                        "align": 5,
+                        "bounds_type": 2,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 1,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "pos_rel": {
+                            "x": -1.7777777777777777,
+                            "y": -1.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 3840.0,
+                            "y": 2160.0
+                        },
+                        "bounds_rel": {
+                            "x": 3.5555555555555554,
+                            "y": 2.0
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
+                    },
+                    {
+                        "name": "Back in a moment text",
+                        "source_uuid": "410b1d45-6fb5-4ec0-b7af-9b39ca93bf87",
+                        "visible": true,
+                        "locked": false,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 3840.0,
+                            "y": 2160.0
+                        },
+                        "align": 5,
+                        "bounds_type": 2,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 2,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 384.0,
+                            "y": 216.0
+                        },
+                        "pos_rel": {
+                            "x": -1.4222222222222223,
+                            "y": -0.8
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 3072.0,
+                            "y": 1728.0
+                        },
+                        "bounds_rel": {
+                            "x": 2.8444444444444446,
+                            "y": 1.6
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
+                    },
+                    {
+                        "name": "Wuber panel",
+                        "source_uuid": "c924e991-05a6-45a5-80e6-c2c9607fb485",
+                        "visible": true,
+                        "locked": false,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 3840.0,
+                            "y": 2160.0
+                        },
+                        "align": 5,
+                        "bounds_type": 2,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 3,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 1280.0,
+                            "y": 1640.0
+                        },
+                        "pos_rel": {
+                            "x": -0.5925925925925926,
+                            "y": 0.5185185185185185
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 1280.0,
+                            "y": 400.0
+                        },
+                        "bounds_rel": {
+                            "x": 1.1851851851851851,
+                            "y": 0.37037037037037035
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
+                    }
+                ]
+            },
+            "mixers": 0,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 520093699,
             "name": "Wow game capture",
-            "uuid": "579fe5dd-ea26-46ef-9446-eeef5342b5c1",
+            "uuid": "37d2dbe0-496c-40c8-b4eb-9207c5751a5e",
             "id": "game_capture",
             "versioned_id": "game_capture",
             "settings": {
@@ -1534,7 +1966,7 @@
         {
             "prev_ver": 520093699,
             "name": "Privacy masks",
-            "uuid": "cbda246f-bcbb-4876-915d-e0545db844ba",
+            "uuid": "e3cc8e20-41c7-4885-a0b8-4e3a81f6197d",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -1574,7 +2006,7 @@
         {
             "prev_ver": 520093699,
             "name": "Privacy masks - PANIC",
-            "uuid": "99a28d37-5186-46f4-9280-ce430d4386eb",
+            "uuid": "9108122a-a54a-4be8-895b-18124d75c6f5",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -1614,7 +2046,7 @@
         {
             "prev_ver": 520093699,
             "name": "Wuber panel",
-            "uuid": "d01e9f8d-6f05-4aa2-995c-bf5edd55366c",
+            "uuid": "c924e991-05a6-45a5-80e6-c2c9607fb485",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -1654,7 +2086,7 @@
         {
             "prev_ver": 520093699,
             "name": "Back soon banner",
-            "uuid": "175c1e56-6b26-4044-90be-d1b08beb0396",
+            "uuid": "7f2d9a6e-533a-4bd4-bce7-f0d568fea5c4",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -1694,7 +2126,7 @@
         {
             "prev_ver": 520093699,
             "name": "Wuber bottom bar",
-            "uuid": "33a2a5f2-63dd-44a7-b072-fdd224dbb5e4",
+            "uuid": "6db07c62-61f2-4829-b1bb-c951679cae13",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -1734,7 +2166,7 @@
         {
             "prev_ver": 520093699,
             "name": "Night background",
-            "uuid": "c4d52cf4-782c-42c3-af9d-16cdf210c1eb",
+            "uuid": "0aaf743b-e39b-4118-8f5d-3e204de8840a",
             "id": "color_source_v3",
             "versioned_id": "color_source_v3",
             "settings": {
@@ -1767,7 +2199,7 @@
         {
             "prev_ver": 520093699,
             "name": "Night cover",
-            "uuid": "f12936e0-d033-47de-aa40-b6644fe38cad",
+            "uuid": "c49de702-dca7-4327-afef-823e3259d08d",
             "id": "color_source_v3",
             "versioned_id": "color_source_v3",
             "settings": {
@@ -1800,7 +2232,7 @@
         {
             "prev_ver": 520093699,
             "name": "Night away",
-            "uuid": "df4834fe-54ee-48f0-90e3-44693d157da2",
+            "uuid": "3e858c8a-1346-485a-a4de-b512f0164c9a",
             "id": "color_source_v3",
             "versioned_id": "color_source_v3",
             "settings": {
@@ -1833,7 +2265,7 @@
         {
             "prev_ver": 520093699,
             "name": "Starting soon text",
-            "uuid": "6f4301c3-5d87-4aee-b41d-dd0741244e1f",
+            "uuid": "214afc99-f51d-4d85-9e5f-e28667cbcaa4",
             "id": "text_gdiplus_v3",
             "versioned_id": "text_gdiplus_v3",
             "settings": {
@@ -1874,7 +2306,7 @@
         {
             "prev_ver": 520093699,
             "name": "Back in a moment text",
-            "uuid": "7b34e6eb-414b-4f62-8511-ab6b923054dd",
+            "uuid": "410b1d45-6fb5-4ec0-b7af-9b39ca93bf87",
             "id": "text_gdiplus_v3",
             "versioned_id": "text_gdiplus_v3",
             "settings": {
@@ -1914,8 +2346,48 @@
         },
         {
             "prev_ver": 520093699,
+            "name": "Login cover backup",
+            "uuid": "1bec3050-3530-4701-a4a8-da3d67a422d3",
+            "id": "browser_source",
+            "versioned_id": "browser_source",
+            "settings": {
+                "is_local_file": true,
+                "local_file": "WUBER_KIT_FOLDER/overlay/cover.html",
+                "width": 3840,
+                "height": 2160,
+                "fps_custom": false,
+                "shutdown": false,
+                "restart_when_active": false,
+                "reroute_audio": false,
+                "css": "body { background-color: rgba(0, 0, 0, 0); margin: 0px auto; overflow: hidden; }"
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": true,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": [],
+                "ObsBrowser.Refresh": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 520093699,
             "name": "Game audio",
-            "uuid": "54faef0d-31d4-41db-a6e9-c19ccdd9a536",
+            "uuid": "5feb64fb-8886-415e-86c6-c023884e6a2c",
             "id": "wasapi_process_output_capture",
             "versioned_id": "wasapi_process_output_capture",
             "settings": {
@@ -1923,7 +2395,7 @@
                 "priority": 2
             },
             "mixers": 255,
-            "sync": 0,
+            "sync": 500000000,
             "flags": 0,
             "volume": 1.0,
             "balance": 0.5,
@@ -1947,7 +2419,7 @@
         {
             "prev_ver": 520093699,
             "name": "Mic/Aux",
-            "uuid": "e3f18a85-f063-4311-a456-e44b972c71b8",
+            "uuid": "d4f6ad79-c839-4477-92c5-3f5afb7f5d7d",
             "id": "wasapi_input_capture",
             "versioned_id": "wasapi_input_capture",
             "settings": {

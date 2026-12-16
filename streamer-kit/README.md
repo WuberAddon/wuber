@@ -19,6 +19,15 @@ That is the whole setup. START HERE puts the Wuber scenes into OBS for your own 
 
 There is nothing to import, no file to move and no number to type. Each step turns green when it is done, and anything still missing is listed in red.
 
+### Your login screen never reaches the stream
+
+Wuber - Live has a **login cover**: a "Back in a moment" picture that stays up unless your character is in the world.
+
+- While you play, Wuber draws a tiny mark in the top-left corner of the game. Switch it on once in Wuber: **Settings**, **This window**, **Streaming: login cover marker**. A mask on the stream hides the mark, so viewers never see it.
+- The black START HERE window looks for the mark in OBS several times a second. At the login screen, at character select, on a loading screen, after a disconnect or a crash there is no mark, so the cover stays up and your account name never shows.
+- The game reaches your stream half a second late, so the cover is always up before the login screen could show.
+- **Keep the black START HERE window open while you stream.** If it closes, the game stays covered: you never show too much, only too little.
+
 If Windows asks whether to run START HERE, choose **Run** (or **More info**, then **Run anyway**). It is a plain script that you can read: `setup\wuber-kit.ps1`.
 
 ### What START HERE does on your PC
@@ -29,6 +38,7 @@ If Windows asks whether to run START HERE, choose **Run** (or **More info**, the
 - It waits while OBS is open, and carries on when you close OBS.
 - The page it opens comes from your own PC and talks only to your own PC. Nothing is sent to the internet, and the picture of your game never leaves the browser tab.
 - Your microphone is off until you choose one by name. The kit never uses "Windows default", which is often a headset that sounds like a phone call.
+- It switches on OBS's own remote control (Tools, WebSocket Server Settings) with a long random password, for the login cover. Only this PC uses it. If you already use it, for example for a Stream Deck, your port and password are kept. If Windows asks whether OBS may use networks, you can say no: the kit does not need that.
 
 Moved the kit folder? Double-click START HERE again and it puts OBS right.
 
@@ -37,7 +47,7 @@ Moved the kit folder? Double-click START HERE again and it puts OBS right.
 | Part | Where | What it does |
 |---|---|---|
 | START HERE | the kit folder | Sets OBS up and opens the page with the four steps and the checklist. |
-| OBS scenes | made by START HERE | Live (game capture only), Starting soon, Be right back (the AFK scene), Auto away (for auto-protect), Privacy screen, and the masks. No profile, no stream keys, no accounts. |
+| OBS scenes | made by START HERE | Live (game capture only, under the login cover), Starting soon, Be right back (the AFK scene), Auto away (for auto-protect), Privacy screen, and the masks. No profile, no stream keys, no accounts. |
 | Wuber panel | `overlay\panel.html` | A small on-screen card with the Wuber logo and the CurseForge link. |
 | Bottom bar | `overlay\bottom-bar.html` | A purple strip along the bottom that hides where the Windows taskbar can pop up, with short lines about Wuber. Change the lines in `overlay\bottom-bar-lines.txt`. |
 | Privacy masks | `overlay\masks.html` | Solid boxes over the places other players' names can show. You drag them onto a screenshot of your own game in step 3. |

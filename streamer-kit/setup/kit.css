@@ -71,3 +71,10 @@ body.draw { overflow:hidden; }
 .ed-h-w, .ed-h-nw, .ed-h-sw { left:-7px; }  .ed-h-e, .ed-h-ne, .ed-h-se { right:-7px; }
 .ed-h-nw, .ed-h-se { cursor:nwse-resize; }  .ed-h-ne, .ed-h-sw { cursor:nesw-resize; }
 .ed-empty { position:fixed; left:0; right:0; top:40%; text-align:center; color:var(--dim); font-size:22px; padding:0 30px; }
+.cover { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; border: 2px solid #ff6b6b; background: rgba(255, 107, 107, .12); }
+.cover b { display: block; font-size: 1.15em; color: #ff6b6b; }
+.cover span { display: block; margin-top: 4px; opacity: .9; }
+.cover.ok { border-color: #4fd28a; background: rgba(79, 210, 138, .12); }
+.cover.ok b { color: #4fd28a; }
+.cover.wait { border-color: #888; background: rgba(136, 136, 136, .12); }
+.cover.wait b { color: #ccc; }

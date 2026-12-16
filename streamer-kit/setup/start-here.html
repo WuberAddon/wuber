@@ -39,14 +39,23 @@
       <section class="step" id="step-obs">
         <h2><span class="num">2</span> Open OBS and start the game</h2>
         <p class="big">Open OBS. It opens on the Wuber scenes by itself. Click <b>Wuber - Live</b> in the Scenes list, bottom left. Then start World of Warcraft.</p>
+        <p class="big">Log in to a character. In Wuber, open <b>Settings</b>, <b>This window</b>, and switch on <b>Streaming: login cover marker</b>.</p>
+        <p>Until then OBS shows "Back in a moment" instead of your game. That is the <b>login cover</b>: it keeps the login screen and your account name off your stream by itself, also after a disconnect or a crash. The line "Login cover" on the right turns green when it works.</p>
         <div id="pic-live"></div>
         <p>Your game shows in OBS by itself, with boxes on top of it. The boxes are starting guesses: step 3 makes them fit.</p>
         <details>
           <summary>The game picture stays black</summary>
           <p>1. Click on the game once, then look at OBS again.</p>
           <p>2. Close OBS. Right-click the OBS icon and choose <b>Run as administrator</b>. Click Wuber - Live again.</p>
-          <p>3. In Wuber - Live, double-click <b>Wow game capture</b>, set Mode to <b>Capture specific window</b>, and pick World of Warcraft in the Window list.</p>
+          <p>3. Click the scene <b>Wuber - Game feed</b>, double-click <b>Wow game capture</b>, set Mode to <b>Capture specific window</b>, and pick World of Warcraft in the Window list.</p>
           <p>Still black? Do not go live. Never add a Display Capture or a Window Capture instead: they show everything on your screen.</p>
+        </details>
+        <details>
+          <summary>OBS shows "Back in a moment" instead of my game</summary>
+          <p>1. Keep the black START HERE window open. It runs the login cover: closed, the game stays covered.</p>
+          <p>2. Be in the world with a character, not at the login screen or character select.</p>
+          <p>3. In Wuber, Settings, This window: <b>Streaming: login cover marker</b> must be on.</p>
+          <p>4. Read the line "Login cover" on the right of this page: it says what is missing.</p>
         </details>
         <details>
           <summary>OBS did not open on the Wuber scenes</summary>
@@ -79,6 +88,7 @@
       <section class="step">
         <h2>Before you go live</h2>
         <p><b>Your scenes.</b> Starting soon: before you begin. Wuber - Live: the game. Be right back: when you step away. Privacy screen: covers everything at once. Your microphone and the game sound are on air only in Wuber - Live.</p>
+        <p><b>Keep the black START HERE window open while you stream.</b> It runs the login cover. If it is closed, your stream shows "Back in a moment" instead of the game.</p>
         <p><b>If anything private shows:</b> click Privacy screen or Be right back first, fix it, then go back to Live.</p>
         <p><b>Set the game up too:</b> a few options in the game stop pop-ups with other players' names. They are in the guide <a href="../guides/PRIVACY-IN-GAME.md" target="_blank" rel="noopener">Privacy in the game</a>.</p>
         <p><b>Never add</b> a Display Capture, a Window Capture, a browser or Desktop Audio to these scenes. The checklist tells you if one is there.</p>
@@ -88,6 +98,7 @@
 
     <aside class="side">
       <h2>Check my setup</h2>
+      <div class="cover bad" id="cover">Login cover: looking...</div>
       <div class="verdict" id="verdict">Looking...</div>
       <div id="items"></div>
       <p><button id="check-go">Check again</button></p>

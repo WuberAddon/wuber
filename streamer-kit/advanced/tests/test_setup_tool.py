@@ -4,9 +4,15 @@ SPDX-License-Identifier: GPL-3.0-only (Wuber Streamer Kit, see NOTICE.md)
 Run from the kit folder:  python -m unittest discover -s advanced/tests -v
 Nothing here touches a real OBS, a real microphone or the network: every run gets its own temporary folders,
 the microphone list is made up (WUBER_KIT_TEST_MICS) and the page is only asked on 127.0.0.1."""
+import base64
+import hashlib
 import json
 import os
 import re
+import socket
+import struct
+import threading
+import zlib
 import shutil
 import subprocess
 import sys
@@ -42,6 +48,134 @@ def read(path):
 def load(path):
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
+
+
+# ---- a made-up OBS WebSocket server (obs-websocket protocol 5, stdlib only) for the login cover watcher
+def make_png(w, h, marker, s):
+    """A w x h picture of a dark game; with marker=True, Wuber's magenta and green blocks (16 game pixels each) at the top left."""
+    dark, a, b = bytes((30, 40, 50)), bytes((255, 0, 255)), bytes((0, 255, 0))
+    na, nb, mh = int(round(16 * s)), int(round(32 * s)) - int(round(16 * s)), int(round(16 * s))
+    top = b"\x00" + (a * na + b * nb + dark * (w - na - nb) if marker else dark * w)
+    rest = b"\x00" + dark * w
+    raw = top * mh + rest * (h - mh)
+
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+class FakeObs:
+    GW, GH = 1920, 1080
+
+    def __init__(self, password):
+        self.password = password
+        self.marker = False
+        self.sets = []          # (monotonic time, cover enabled)
+        self.beats = []         # (monotonic time, seen)
+        self.shots = 0
+        self.closed = False
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(5)
+        self.port = self.srv.getsockname()[1]
+        self.conns = []
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    def close(self):
+        self.closed = True
+        for c in [self.srv] + self.conns:
+            try:
+                c.close()
+            except OSError:
+                pass
+
+    def accept(self):
+        while not self.closed:
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            self.conns.append(c)
+            threading.Thread(target=self.serve, args=(c,), daemon=True).start()
+
+    @staticmethod
+    def recvn(c, n):
+        out = b""
+        while len(out) < n:
+            part = c.recv(n - len(out))
+            if not part:
+                raise OSError("gone")
+            out += part
+        return out
+
+    def read(self, c):
+        h = self.recvn(c, 2)
+        op, ln = h[0] & 15, h[1] & 127
+        if ln == 126:
+            ln = struct.unpack(">H", self.recvn(c, 2))[0]
+        elif ln == 127:
+            ln = struct.unpack(">Q", self.recvn(c, 8))[0]
+        mask = self.recvn(c, 4) if h[1] & 128 else None
+        data = self.recvn(c, ln)
+        if mask:
+            data = bytes(x ^ mask[i % 4] for i, x in enumerate(data))
+        return op, data
+
+    @staticmethod
+    def send(c, payload, op=1):
+        n = len(payload)
+        head = bytes([128 | op]) + (bytes([n]) if n < 126 else (bytes([126]) + struct.pack(">H", n) if n < 65536 else bytes([127]) + struct.pack(">Q", n)))
+        c.sendall(head + payload)
+
+    def serve(self, c):
+        try:
+            req = b""
+            while b"\r\n\r\n" not in req:
+                req += c.recv(4096)
+            key = re.search(rb"Sec-WebSocket-Key:\s*(\S+)", req, re.I).group(1)
+            acc = base64.b64encode(hashlib.sha1(key + b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest())
+            c.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + acc
+                      + b"\r\nSec-WebSocket-Protocol: obswebsocket.json\r\n\r\n")
+            salt, challenge = "c2FsdHNhbHQ=", "Y2hhbGxlbmdl"
+            self.send(c, json.dumps({"op": 0, "d": {"rpcVersion": 1, "authentication": {"salt": salt, "challenge": challenge}}}).encode())
+            secret = base64.b64encode(hashlib.sha256((self.password + salt).encode()).digest()).decode()
+            want = base64.b64encode(hashlib.sha256((secret + challenge).encode()).digest()).decode()
+            while not self.closed:
+                op, data = self.read(c)
+                if op == 8:
+                    return
+                m = json.loads(data.decode())
+                if m["op"] == 1:
+                    if m["d"].get("authentication") != want:
+                        self.send(c, struct.pack(">H", 4009) + b"Authentication failed.", op=8)
+                        return
+                    self.send(c, json.dumps({"op": 2, "d": {"negotiatedRpcVersion": 1}}).encode())
+                    continue
+                d = m["d"]
+                t, q, out = d["requestType"], d.get("requestData") or {}, None
+                if t == "GetSceneItemId":
+                    out = {"sceneItemId": {("Wuber - Live", "Wuber - Login cover"): 3, ("Wuber - Game feed", "Wow game capture"): 1}[(q["sceneName"], q["sourceName"])]}
+                elif t == "GetSceneItemTransform":
+                    out = {"sceneItemTransform": {"sourceWidth": float(self.GW), "sourceHeight": float(self.GH)}}
+                elif t == "GetSourceScreenshot":
+                    iw = int(q["imageWidth"])
+                    ih = int(round(iw * self.GH / self.GW))
+                    self.shots += 1
+                    out = {"imageData": "data:image/png;base64," + base64.b64encode(make_png(iw, ih, self.marker, iw / self.GW)).decode()}
+                elif t == "SetSceneItemEnabled":
+                    self.sets.append((time.monotonic(), q["sceneItemEnabled"]))
+                elif t == "CallVendorRequest":
+                    self.beats.append((time.monotonic(), q["requestData"]["event_data"]["seen"]))
+                self.send(c, json.dumps({"op": 7, "d": {"requestType": t, "requestId": d["requestId"],
+                                                        "requestStatus": {"result": True, "code": 100}, "responseData": out}}).encode())
+        except (OSError, ValueError, KeyError):
+            pass
+        finally:
+            try:
+                c.close()
+            except OSError:
+                pass
 
 
 @unittest.skipUnless(sys.platform == "win32" and POWERSHELL, "needs Windows PowerShell")
@@ -145,6 +279,8 @@ class SetupTool(unittest.TestCase):
             names = {s["uuid"]: s["name"] for s in col["sources"]}
             for s in col["sources"]:
                 s["uuid"] = s["name"]
+                for f in s.get("filters", []):
+                    f["uuid"] = f["name"]
                 for it in s["settings"].get("items", []) if s["id"] == "scene" else []:
                     it["source_uuid"] = names[it["source_uuid"]]
             return col
@@ -268,6 +404,150 @@ class SetupTool(unittest.TestCase):
         self.setup_ok()
         self.assertIn("SceneCollection=Wuber stream\nSceneCollectionFile=Wuber_stream\n", read(os.path.join(self.obs, "global.ini")).decode("utf-8"))
 
+    # ---- the login cover
+    def ws_config(self):
+        return os.path.join(self.obs, "plugin_config", "obs-websocket", "config.json")
+
+    def test_websocket_server_is_switched_on_once_and_a_streamers_own_is_kept(self):
+        out = self.setup_ok()
+        self.assertIn("Switched on OBS's WebSocket server", out)
+        cfg = load(self.ws_config())
+        self.assertEqual((cfg["server_enabled"], cfg["auth_required"], cfg["server_port"]), (True, True, 4455))
+        self.assertRegex(cfg["server_password"], r"^[A-Za-z0-9]{32}$")
+        first = read(self.ws_config())
+        out = self.setup_ok()
+        self.assertIn("WebSocket server is on", out)
+        self.assertEqual(read(self.ws_config()), first)               # a second run changes nothing
+        # a server the streamer switched on with their own port and password: left exactly as it is
+        own = json.dumps({"server_enabled": True, "server_port": 4466, "auth_required": True, "server_password": "their own"}).encode()
+        with open(self.ws_config(), "wb") as fh:
+            fh.write(own)
+        self.setup_ok()
+        self.assertEqual(read(self.ws_config()), own)
+        # switched off, with a port of their own: on, the port kept, a copy of the old file in the kit's backups
+        with open(self.ws_config(), "w", encoding="utf-8") as fh:
+            json.dump({"server_enabled": False, "server_port": 4477, "auth_required": False, "server_password": "", "alerts_enabled": True}, fh)
+        self.setup_ok()
+        cfg = load(self.ws_config())
+        self.assertEqual((cfg["server_enabled"], cfg["auth_required"], cfg["server_port"], cfg["alerts_enabled"]), (True, True, 4477, False))
+        self.assertTrue(cfg["server_password"])
+        self.assertTrue([f for d, _, fs in os.walk(os.path.join(self.kit, "backups")) for f in fs if f == "config.json"])
+
+    def test_the_login_cover_is_on_in_the_saved_file_and_sits_above_the_game(self):
+        self.setup_ok()
+        col = load(self.scene("Wuber_stream.json"))
+        by = {s["name"]: s for s in col["sources"]}
+        live = [i["name"] for i in by["Wuber - Live"]["settings"]["items"]]
+        self.assertEqual(live[:4], ["Wuber - Game feed", "Login cover backup", "Wuber - Login cover", "Wuber - Masks"])
+        self.assertEqual(live[-1], "Wuber bottom bar")
+        cover = [i for i in by["Wuber - Live"]["settings"]["items"] if i["name"] == "Wuber - Login cover"][0]
+        self.assertTrue(cover["visible"], "the cover is ON when OBS opens: with nothing running the game is hidden")
+        self.assertEqual([i["name"] for i in by["Wuber - Game feed"]["settings"]["items"]], ["Wow game capture"])
+        flt = by["Wuber - Game feed"]["filters"]
+        self.assertEqual([(f["id"], f["settings"]["delay_ms"], f["enabled"]) for f in flt], [("gpu_delay", bc.DELAY_MS, True)])
+        self.assertTrue(200 <= bc.DELAY_MS <= 500)                     # OBS's Render Delay goes up to 500 ms
+        self.assertEqual(by["Game audio"]["sync"], bc.DELAY_MS * 1000000)   # the sound waits as long as the picture
+        # the game capture is in the game feed only; the cover holds no game, no sound, no microphone
+        holders = [s["name"] for s in col["sources"] if s["id"] == "scene" and "Wow game capture" in [i["name"] for i in s["settings"]["items"]]]
+        self.assertEqual(holders, ["Wuber - Game feed"])
+        self.assertEqual([i["name"] for i in by["Wuber - Login cover"]["settings"]["items"]], ["Night cover", "Back in a moment text", "Wuber panel"])
+        self.assertEqual(by["Login cover backup"]["settings"]["local_file"], self.kit.replace("\\", "/") + "/overlay/cover.html")
+
+    def test_a_collection_from_an_older_kit_gets_the_cover_and_keeps_the_microphone(self):
+        self.setup_ok()
+        path = self.scene("Wuber_stream.json")
+        col = load(path)
+        gone = ("Wuber - Login cover", "Login cover backup", "Wuber - Game feed")
+        game = [s for s in col["sources"] if s["name"] == "Wow game capture"][0]
+        for s in col["sources"]:
+            if s["name"] == "Wuber - Live":
+                s["settings"]["items"] = [i for i in s["settings"]["items"] if i["name"] not in gone[:2]]
+                s["settings"]["items"][0].update({"name": "Wow game capture", "source_uuid": game["uuid"]})
+            if s["name"] == "Mic/Aux":
+                s["settings"]["device_id"] = MICS[0]["id"]
+        col["sources"] = [s for s in col["sources"] if s["name"] not in gone]
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(col, fh)
+        out = self.setup_ok()
+        self.assertIn("Added the login cover", out)
+        new = load(path)
+        by = {s["name"]: s for s in new["sources"]}
+        self.assertIn("Wuber - Login cover", by)
+        self.assertEqual(by["Mic/Aux"]["settings"]["device_id"], MICS[0]["id"])
+        self.assertEqual(cc.check_collection(new, self.kit.replace("\\", "/") + "/overlay"), [])
+        self.assertTrue([f for d, _, fs in os.walk(os.path.join(self.kit, "backups")) for f in fs if f == "Wuber_stream.json"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.obs, "basic", "scenes"))), ["Old_one.json", "Wuber_stream.json"])
+
+    def wait_for(self, what, seconds=5.0):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if what():
+                return True
+            time.sleep(0.02)
+        return False
+
+    def test_the_watcher_covers_the_game_unless_it_sees_the_marker(self):
+        self.setup_ok()
+        cfg = load(self.ws_config())
+        fake = FakeObs(cfg["server_password"])
+        self.addCleanup(fake.close)
+        cfg["server_port"] = fake.port
+        with open(self.ws_config(), "w", encoding="utf-8") as fh:
+            json.dump(cfg, fh)
+        base = self.serve()
+        # no marker: the cover is (kept) on, the heartbeat says "not seen", and the page says the cover works and the game is covered
+        self.assertTrue(self.wait_for(lambda: fake.sets and fake.beats), "the watcher reached the made-up OBS")
+        self.assertTrue(all(on for _, on in fake.sets), fake.sets)
+        self.assertFalse(any(seen for _, seen in fake.beats))
+        st, by = self.state(base)
+        cov = [i for i in st["items"] if i["id"] == "cover"][0]
+        self.assertEqual((cov["state"], cov["title"]), ("ok", "Login cover: working (the game is covered now)"))
+        # the marker shows: the cover comes off and the heartbeat says "seen"
+        fake.marker = True
+        self.assertTrue(self.wait_for(lambda: fake.sets[-1][1] is False and fake.beats[-1][1] is True), fake.sets[-3:])
+        st, by = self.state(base)
+        self.assertEqual([i["title"] for i in st["items"] if i["id"] == "cover"], ["Login cover: working"])
+        # the marker goes (a loading screen, the login screen): the cover is back well inside the delay of the game picture
+        for _ in range(5):
+            time.sleep(0.3)
+            fake.marker = False
+            t0, n = time.monotonic(), len(fake.sets)
+            self.assertTrue(self.wait_for(lambda: len(fake.sets) > n and fake.sets[-1][1] is True, 2), "cover back on")
+            gap = fake.sets[n][0] - t0
+            self.assertLess(gap, bc.DELAY_MS / 1000.0 - 0.1, "the cover is up %.0f ms after the marker went" % (gap * 1000))
+            fake.marker = True
+            self.assertTrue(self.wait_for(lambda: fake.sets[-1][1] is False, 2), "cover off again")
+        self.assertGreater(fake.shots, 10)
+        # OBS goes away: the heartbeat stops (the backup page covers) and the page turns red
+        fake.marker = True
+        fake.close()
+        self.assertTrue(self.wait_for(lambda: [i for i in self.state(base)[0]["items"] if i["id"] == "cover"][0]["state"] == "bad", 6))
+        cov = [i for i in self.state(base)[0]["items"] if i["id"] == "cover"][0]
+        self.assertEqual(cov["title"], "Login cover: not working")
+        self.assertIn("Back in a moment", cov["detail"])
+
+    def test_the_watcher_says_so_when_obs_refuses_its_password(self):
+        self.setup_ok()
+        cfg = load(self.ws_config())
+        fake = FakeObs("another password")
+        self.addCleanup(fake.close)
+        cfg["server_port"] = fake.port
+        with open(self.ws_config(), "w", encoding="utf-8") as fh:
+            json.dump(cfg, fh)
+        base = self.serve()
+        self.assertTrue(self.wait_for(lambda: "did not accept" in [i for i in self.state(base)[0]["items"] if i["id"] == "cover"][0]["detail"], 8))
+        self.assertEqual(fake.sets, [])
+
+    def test_backup_cover_page_covers_unless_the_heartbeat_says_seen(self):
+        with open(os.path.join(KIT, "overlay", "cover.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertIn('addEventListener("wuber-cover"', page)
+        self.assertRegex(page, r"var LATE = (\d+);")
+        late = int(re.search(r"var LATE = (\d+);", page).group(1))
+        self.assertLess(late, bc.DELAY_MS, "the backup covers before a delayed frame can reach the stream")
+        self.assertIn('#cover { position:absolute; left:0; top:0; width:100%; height:100%; background:var(--night);', page)
+        self.assertNotRegex(re.sub(r"<!--[\s\S]*?-->", "", page), r"https?://|fetch\(|XMLHttpRequest|WebSocket\(")   # reaches nothing
+
     # ---- the rules it checks
     def test_safety_rules_agree_with_the_python_check(self):
         base = bc.build(1920, 1080, "Wuber stream")
@@ -300,7 +580,8 @@ class SetupTool(unittest.TestCase):
         base = self.serve()
         st, by = self.state(base)
         self.assertEqual((by["setup"], by["active"], by["safe"], by["mic"], by["masks"]), ("ok", "ok", "ok", "todo", "todo"))
-        self.assertEqual(st["left"], 2)
+        self.assertEqual(by["cover"], "bad")                          # no OBS here: the login cover cannot work, and says so in red
+        self.assertEqual(st["left"], 3)
         self.assertEqual([(m["name"], m["phone"], m["picked"]) for m in st["mics"]],
                          [("Microphone (Test USB Mic)", False, False), ("Headset (Test Buds Hands-Free)", True, False)])
         # the files of the page, and only those
@@ -350,7 +631,7 @@ class SetupTool(unittest.TestCase):
         self.assertTrue(json.loads(self.ask(base + "api/masks", boxes, hdr)[1])["ok"])
         self.assertTrue([f for d, _, fs in os.walk(os.path.join(self.kit, "backups")) for f in fs if f == "masks-config.js"])
         st, by = self.state(base)
-        self.assertEqual((by["mic"], by["masks"], by["shape"], st["left"]), ("ok", "ok", "warn", 0))      # 2688x2160 is not the canvas's shape
+        self.assertEqual((by["mic"], by["masks"], by["shape"], st["left"]), ("ok", "ok", "warn", 1))      # 2688x2160 is not the canvas's shape; 1 = the login cover (no OBS here)
         self.assertEqual(by["recording"], "wait")
         with open(os.path.join(self.rec, "2026-12-16 10-00-00.mkv"), "wb") as fh:
             fh.write(b"x")

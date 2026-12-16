@@ -3,6 +3,10 @@
 (function (root) {
   "use strict";
   var BASE_W = 2560, BASE_H = 1440;
+  // Wuber's login cover marker (Wuber: Settings, This window, "Streaming: login cover marker") is a 32 x 16 pixel block in the game's
+  // top-left corner. A box always covers that corner, a little bigger: MARK in the pixels of your screenshot, MARK_GUESS (in the
+  // 2560x1440 starting-guess pixels) before you save your own boxes, big enough for any game window 860 pixels wide or more.
+  var MARK = [48, 24], MARK_GUESS = [96, 48];
 
   /* THE BUILT-IN LIST, in the pixels of a 2560x1440 game picture.
      "always" boxes are STARTING GUESSES, shown only until you save your own with Draw my masks. Never go live with them.
@@ -60,9 +64,11 @@
     BUILTIN.forEach(function (b) {
       if (b.level === "panic" ? level === "panic" : !cfg) { put(b.name, b.box[0], b.box[1], b.box[2], b.box[3], r.w / BASE_W, r.h / BASE_H); }
     });
+    // last: the corner with Wuber's login cover marker, always covered
+    if (cfg) { put("", 0, 0, MARK[0], MARK[1], r.s, r.s); } else { put("", 0, 0, MARK_GUESS[0], MARK_GUESS[1], r.w / BASE_W, r.h / BASE_H); }
     return out;
   }
 
-  var api = { BASE_W: BASE_W, BASE_H: BASE_H, BUILTIN: BUILTIN, gameRect: gameRect, readConfig: readConfig, place: place };
+  var api = { BASE_W: BASE_W, BASE_H: BASE_H, MARK: MARK, MARK_GUESS: MARK_GUESS, BUILTIN: BUILTIN, gameRect: gameRect, readConfig: readConfig, place: place };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; } else { root.WuberMasks = api; }
 })(typeof window !== "undefined" ? window : this);

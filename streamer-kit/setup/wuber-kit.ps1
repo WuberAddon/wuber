@@ -17,6 +17,17 @@
     -Do check [-Json]              print the checklist; exit 0 when nothing is left to do
     -Do build -Canvas 2560x1440 -Out FILE     write a collection file for that canvas (to import by hand)
     -Do safety -File FILE          the "only the game is captured" rules on any exported scene collection; exit 0 = OK
+    -Do watch [-Seconds N] [-WatchLog FILE] [-WatchEvery MS]   the login cover watcher alone (it also runs inside -Do serve)
+
+  The login cover (fail closed): in Wuber - Live a "Back in a moment" cover (Wuber - Login cover) sits above the game and is ON in the
+  saved scene collection. The watcher (below) talks to OBS's own WebSocket server on 127.0.0.1 only, looks at the game capture several
+  times a second and takes the cover off only while it sees Wuber's in-world marker (Wuber: Settings, This window, "Streaming: login
+  cover marker"): a tiny magenta and green block that Wuber draws in the game's top-left corner while a character is in the world. Addons
+  do not run at the login screen, at character select or after a crash, so there the marker cannot be, and the cover stays on. The game
+  picture reaches the stream $DelayMs ms late (a Render Delay filter on Wuber - Game feed), so the cover is up before any frame without the
+  marker can reach viewers. If the watcher stops, hangs or loses OBS, a page under the cover (overlay\cover.html) covers the game by
+  itself within a fraction of a second, because the watcher's heartbeat stops. Setup switches on OBS's WebSocket server with a long
+  random password if it is off (its settings file is backed up first). Nothing is sent to the internet.
   -ObsConfig FOLDER   OBS's settings folder (default %APPDATA%\obs-studio; a portable OBS keeps it in config\obs-studio)
   -Kit FOLDER         the kit folder (default: the folder above this script)
 #>
@@ -32,6 +43,9 @@ param(
   [string]$AddressFile = '',
   [int]$Port = 0,
   [int]$IdleMinutes = 240,
+  [string]$WatchLog = '',
+  [int]$WatchEvery = 100,
+  [int]$Seconds = 0,
   [switch]$NoBrowser,
   [switch]$NoWait,
   [switch]$Json
@@ -43,6 +57,8 @@ if ($env:WUBER_KIT_TEST_ADDRESS_FILE -and -not $AddressFile) { $AddressFile = $e
 
 $script:Utf8 = New-Object System.Text.UTF8Encoding($false)
 $script:MicPlaceholder = 'wuber-kit-pick-your-microphone'
+$script:DelayMs = 500          # the login cover delay: the game picture and sound reach the stream this much later (advanced\obs\build_collection.py DELAY_MS)
+$script:MarkSize = 16          # Wuber's in-world marker: two blocks of 16 x 16 screen pixels, magenta then green, top left (Wuber UI/StreamMark.lua)
 $script:GameWindow = 'World of Warcraft:GxWindowClass:Wow.exe'
 $script:GameExes = @('wow.exe', 'wowclassic.exe', 'wow-64.exe', 'wowb.exe')
 $script:ForbiddenIds = @('window_capture', 'monitor_capture', 'display_capture', 'screen_capture', 'xshm_input',
@@ -270,6 +286,14 @@ function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [st
       show_transition = @{ duration = 0 }; hide_transition = @{ duration = 0 }; private_settings = @{}
     }
   }
+  function DelayFilter {
+    return [ordered]@{
+      prev_ver = 520093699; name = 'Login cover delay'; uuid = [guid]::NewGuid().ToString(); id = 'gpu_delay'; versioned_id = 'gpu_delay'
+      settings = [ordered]@{ delay_ms = $script:DelayMs }; mixers = 0; sync = 0; flags = 0; volume = 1.0; balance = 0.5
+      enabled = $true; muted = $false; 'push-to-mute' = $false; 'push-to-mute-delay' = 0; 'push-to-talk' = $false
+      'push-to-talk-delay' = 0; hotkeys = @{}; deinterlace_mode = 0; deinterlace_field_order = 0; monitoring_type = 0; private_settings = @{}
+    }
+  }
   function Scn([string]$nm, $items) {
     return (Src $nm 'scene' ([ordered]@{ id_counter = @($items).Count; custom_size = $false; items = @($items) }) $false 0)
   }
@@ -308,13 +332,22 @@ function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [st
   $back = Txt 'Back in a moment text' 'Back in a moment' 110
   # the game sound and the mic live INSIDE the Live scene, so OBS mixes them only while Live is on air
   $gameAudio = Src 'Game audio' 'wasapi_process_output_capture' ([ordered]@{ window = $script:GameWindow; priority = 2 })
+  $gameAudio['sync'] = [int64]$script:DelayMs * 1000000          # the sound waits as long as the picture (the login cover delay)
+  # the login cover's backup: covers the whole picture unless the watcher's heartbeat says it sees Wuber's marker
+  $coverPage = Page 'Login cover backup' 'cover.html' $CW $CH
   $micSrc = Src 'Mic/Aux' 'wasapi_input_capture' ([ordered]@{ device_id = $mic })
 
   $sMasks = Scn 'Wuber - Masks' @((It $masks 1 -fit $true), (It $panic 2 -fit $true -visible $false))
   $PW = 640 * $K; $PH = 200 * $K
-  $sLive = Scn 'Wuber - Live' @((It $game 1 -fit $true), (It $sMasks 2 -fit $true),
-    (It $panel 3 ($CW - $PW - 20 * $K) ($CH - $PH - 68 * $K) $PW $PH), (It $gameAudio 4), (It $micSrc 5), (It $bar 6 -fit $true))
   $MX = 0.1 * $CW; $MY = 0.1 * $CH; $MW = 0.8 * $CW; $MH = 0.8 * $CH
+  # the game, held back by the login cover delay (the watcher looks at the game capture itself, which is not delayed)
+  $sFeed = Scn 'Wuber - Game feed' @((It $game 1 -fit $true))
+  $sFeed['filters'] = @(DelayFilter)
+  # the login cover: ON in the saved file, so with nothing running the game is hidden; only the watcher takes it off
+  $sCover = Scn 'Wuber - Login cover' @((It $night2 1 -fit $true), (It $back 2 $MX $MY $MW $MH),
+    (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH))
+  $sLive = Scn 'Wuber - Live' @((It $sFeed 1 -fit $true), (It $coverPage 2 -fit $true), (It $sCover 3 -fit $true), (It $sMasks 4 -fit $true),
+    (It $panel 5 ($CW - $PW - 20 * $K) ($CH - $PH - 68 * $K) $PW $PH), (It $gameAudio 6), (It $micSrc 7), (It $bar 8 -fit $true))
   $sSoon = Scn 'Wuber - Starting soon' @((It $night 1 -fit $true), (It $soon 2 $MX $MY $MW $MH),
     (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH), (It $bar 4 -fit $true))
   $sPriv = Scn 'Wuber - Privacy screen' @((It $night2 1 -fit $true), (It $back 2 $MX $MY $MW $MH),
@@ -326,13 +359,14 @@ function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [st
   $sBrb = Away 'Wuber - Be right back'
   $sAuto = Away 'Wuber - Auto away'
 
-  $order = @('Wuber - Live', 'Wuber - Starting soon', 'Wuber - Be right back', 'Wuber - Auto away', 'Wuber - Privacy screen', 'Wuber - Masks')
+  $order = @('Wuber - Live', 'Wuber - Starting soon', 'Wuber - Be right back', 'Wuber - Auto away', 'Wuber - Privacy screen', 'Wuber - Masks',
+    'Wuber - Game feed', 'Wuber - Login cover')
   return [ordered]@{
     current_scene = 'Wuber - Starting soon'; current_program_scene = 'Wuber - Starting soon'
     scene_order = @($order | ForEach-Object { @{ name = $_ } })
     name = $name
-    sources = @($sLive, $sSoon, $sBrb, $sAuto, $sPriv, $sMasks, $game, $masks, $panic, $panel, $banner, $bar,
-      $night, $night2, $night3, $soon, $back, $gameAudio, $micSrc)
+    sources = @($sLive, $sSoon, $sBrb, $sAuto, $sPriv, $sMasks, $sFeed, $sCover, $game, $masks, $panic, $panel, $banner, $bar,
+      $night, $night2, $night3, $soon, $back, $coverPage, $gameAudio, $micSrc)
     groups = @(); quick_transitions = @(); transitions = @(); saved_projectors = @()
     current_transition = 'Fade'; transition_duration = 300; preview_locked = $false
     scaling_enabled = $false; scaling_level = 0; scaling_off_x = 0.0; scaling_off_y = 0.0
@@ -416,6 +450,214 @@ function Get-Mics {
     } catch { }
   }
   return $list
+}
+
+# ---------------------------------------------------------------- the login cover: OBS's WebSocket server and the watcher
+function Get-WsConfigPath([string]$obs) { return Join-Path (Join-Path (Join-Path $obs 'plugin_config') 'obs-websocket') 'config.json' }
+function New-Password {
+  $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+  $bytes = New-Object byte[] 32
+  $rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
+  $rng.GetBytes($bytes); $rng.Dispose()
+  return -join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] })
+}
+# OBS's WebSocket server on, with a password. A server that is already on is left exactly as it is (the streamer's own port and
+# password, which the watcher then uses). Returns 'kept' or 'on'.
+function Set-WsConfig([string]$obs, [string]$kitFolder, [string]$stamp) {
+  $f = Get-WsConfigPath $obs
+  $cfg = $null
+  if (Test-Path -LiteralPath $f) { try { $cfg = Read-Json $f } catch { $cfg = $null } }
+  if ($cfg -and (Get-K $cfg 'server_enabled') -eq $true -and [int](Get-K $cfg 'server_port') -gt 0 -and
+      ((Get-K $cfg 'auth_required') -ne $true -or [string](Get-K $cfg 'server_password'))) { return 'kept' }
+  $new = [ordered]@{ alerts_enabled = $false; auth_required = $true; first_load = $false; server_enabled = $true; server_password = ''; server_port = 4455 }
+  if ($cfg) {
+    foreach ($k in @($cfg.Keys)) { if (-not $new.Contains([string]$k)) { $new[[string]$k] = $cfg[$k] } }
+    if ([int](Get-K $cfg 'server_port') -gt 0) { $new['server_port'] = [int](Get-K $cfg 'server_port') }
+    if ([string](Get-K $cfg 'server_password')) { $new['server_password'] = [string](Get-K $cfg 'server_password') }
+    [void](Save-Backup $kitFolder $f $stamp)
+  }
+  $new['server_enabled'] = $true; $new['auth_required'] = $true; $new['first_load'] = $false
+  if (-not $new['server_password']) { $new['server_password'] = New-Password }
+  [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $f))
+  Write-TextAtomic $f ($new | ConvertTo-Json)
+  return 'on'
+}
+function Test-HasCover($col) {
+  $names = @{}
+  foreach ($s in @(Get-K $col 'sources')) { $names[[string](Get-K $s 'name')] = 1 }
+  return ($names.ContainsKey('Wuber - Login cover') -and $names.ContainsKey('Login cover backup') -and $names.ContainsKey('Wuber - Game feed'))
+}
+
+# The watcher runs on a thread of its own (a runspace), so the page never slows it down. $shared tells the page what it sees.
+$script:WatcherCode = {
+  param($shared, [string]$cfgPath, [int]$markSize, [string]$logPath, [int]$everyMs)
+  $ErrorActionPreference = 'Stop'
+  Add-Type -AssemblyName System.Drawing
+  Add-Type -AssemblyName System.Web.Extensions
+  $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+  $ser.MaxJsonLength = [int]::MaxValue
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $LIVE = 'Wuber - Live'; $FEED = 'Wuber - Game feed'; $GAME = 'Wow game capture'; $COVER = 'Wuber - Login cover'
+  $none = [System.Threading.CancellationToken]::None
+  $buf = New-Object byte[] 262144
+  $state = @{ ws = $null; rid = 0 }
+  $log = $null
+  if ($logPath) { $log = New-Object System.IO.StreamWriter($logPath, $true, $utf8); $log.AutoFlush = $true; $log.WriteLine('utc_start,utc_shot,utc_done,seen,cover_set,shot_ms,source_w') }
+
+  function Send-Text([string]$text) {
+    $b = $utf8.GetBytes($text)
+    $t = $state.ws.SendAsync([System.ArraySegment[byte]]::new($b), [System.Net.WebSockets.WebSocketMessageType]::Text, $true, $none)
+    if (-not $t.Wait(3000)) { throw 'stalled' }
+  }
+  function Get-Text {
+    $ms = New-Object System.IO.MemoryStream
+    do {
+      $t = $state.ws.ReceiveAsync([System.ArraySegment[byte]]::new($buf), $none)
+      if (-not $t.Wait(3000)) { throw 'stalled' }
+      $r = $t.Result
+      if ($r.MessageType -eq [System.Net.WebSockets.WebSocketMessageType]::Close) {
+        if ([int]$r.CloseStatus -eq 4009) { throw 'auth' }
+        throw 'no-obs'
+      }
+      $ms.Write($buf, 0, $r.Count)
+    } while (-not $r.EndOfMessage)
+    return $utf8.GetString($ms.ToArray())
+  }
+  # one request, one answer (no events are asked for, so answers come in order); a screenshot's answer stays text
+  function Ask([string]$type, $data) {
+    $state.rid++
+    Send-Text ($ser.Serialize(@{ op = 6; d = @{ requestType = $type; requestId = [string]$state.rid; requestData = $data } }))
+    $raw = Get-Text
+    if ($type -eq 'GetSourceScreenshot') { return $raw }       # read by hand (Test-Mark): it can be big
+    $m = $ser.DeserializeObject($raw)
+    return $m['d']
+  }
+  function Connect {
+    if (-not (Test-Path -LiteralPath $cfgPath)) { throw 'websocket-off' }
+    $cfg = $ser.DeserializeObject([System.IO.File]::ReadAllText($cfgPath, $utf8))
+    if ($cfg['server_enabled'] -ne $true) { throw 'websocket-off' }
+    $port = [int]$cfg['server_port']
+    $ws = New-Object System.Net.WebSockets.ClientWebSocket
+    $ws.Options.AddSubProtocol('obswebsocket.json')
+    $state.ws = $ws
+    try { if (-not $ws.ConnectAsync([Uri]("ws://127.0.0.1:$port"), $none).Wait(2000)) { throw 'x' } } catch { throw 'no-obs' }
+    $hello = $ser.DeserializeObject((Get-Text))
+    $ident = @{ rpcVersion = 1; eventSubscriptions = 0 }
+    $auth = $hello['d']['authentication']
+    if ($auth) {
+      $sha = [System.Security.Cryptography.SHA256]::Create()
+      $secret = [Convert]::ToBase64String($sha.ComputeHash($utf8.GetBytes([string]$cfg['server_password'] + [string]$auth['salt'])))
+      $ident['authentication'] = [Convert]::ToBase64String($sha.ComputeHash($utf8.GetBytes($secret + [string]$auth['challenge'])))
+    }
+    Send-Text ($ser.Serialize(@{ op = 1; d = $ident }))
+    $m = $ser.DeserializeObject((Get-Text))
+    if ($m['op'] -ne 2) { throw 'auth' }
+  }
+  # the two blocks of the marker, read in the middle of each, in a screenshot made at a fifth of the game picture's size
+  function Test-Mark($raw, [double]$sw) {
+    if ($raw -isnot [string]) { return $false }
+    $i = $raw.IndexOf('base64,')
+    if ($i -lt 0) { return $false }
+    $j = $raw.IndexOf('"', $i)
+    $bytes = [Convert]::FromBase64String($raw.Substring($i + 7, $j - $i - 7).Replace('\/', '/'))
+    $ms = New-Object System.IO.MemoryStream(, $bytes)
+    $bmp = New-Object System.Drawing.Bitmap($ms)
+    try {
+      $s = $bmp.Width / $sw
+      $y = [int][Math]::Floor($markSize / 2.0 * $s)
+      $xa = [int][Math]::Floor($markSize / 2.0 * $s); $xb = [int][Math]::Floor($markSize * 1.5 * $s)
+      if ($bmp.Width -le $xb -or $bmp.Height -le $y) { return $false }
+      $a = $bmp.GetPixel($xa, $y); $b = $bmp.GetPixel($xb, $y)
+      return ($a.R -ge 180 -and $a.G -le 90 -and $a.B -ge 180 -and $b.R -le 90 -and $b.G -ge 180 -and $b.B -le 90)
+    } finally { $bmp.Dispose(); $ms.Dispose() }
+  }
+
+  $coverId = 0; $gameId = 0; $sw = 0.0; $lastSize = [DateTime]::MinValue; $want = $true; $lastPush = [DateTime]::MinValue
+  while (-not $shared.stop) {
+    try {
+      if ($null -eq $state.ws -or $state.ws.State -ne [System.Net.WebSockets.WebSocketState]::Open) {
+        $shared.connected = $false
+        Connect
+        $r = Ask 'GetSceneItemId' @{ sceneName = $LIVE; sourceName = $COVER }
+        if (-not $r['requestStatus']['result']) { throw 'no-live' }
+        $coverId = [int]$r['responseData']['sceneItemId']
+        $r = Ask 'GetSceneItemId' @{ sceneName = $FEED; sourceName = $GAME }
+        if (-not $r['requestStatus']['result']) { throw 'no-live' }
+        $gameId = [int]$r['responseData']['sceneItemId']
+        $want = $true; $lastPush = [DateTime]::MinValue; $lastSize = [DateTime]::MinValue
+        $shared.connected = $true; $shared.reason = ''
+      }
+      $t0 = [DateTime]::UtcNow
+      if (($t0 - $lastSize).TotalMilliseconds -ge 2000) {        # the game picture's size, every 2 s (the game window can change)
+        $r = Ask 'GetSceneItemTransform' @{ sceneName = $FEED; sceneItemId = $gameId }
+        $sw = 0.0
+        if ($r['requestStatus']['result']) { $sw = [double]$r['responseData']['sceneItemTransform']['sourceWidth'] }
+        $lastSize = $t0
+      }
+      $seen = $false
+      if ($sw -ge 64) {
+        $raw = Ask 'GetSourceScreenshot' @{ sourceName = $GAME; imageFormat = 'png'; imageWidth = [int][Math]::Max(64, [Math]::Round($sw * 0.2)) }
+        $seen = Test-Mark $raw $sw
+      }
+      $t1 = [DateTime]::UtcNow
+      $set = ''
+      if ($want -eq $seen -or ($t1 - $lastPush).TotalMilliseconds -ge 1000) {   # cover on = not seen; again every second in case someone clicked it
+        $want = -not $seen
+        [void](Ask 'SetSceneItemEnabled' @{ sceneName = $LIVE; sceneItemId = $coverId; sceneItemEnabled = $want })
+        $lastPush = $t1; $set = [string]$want
+      }
+      # the heartbeat for the backup page (overlay\cover.html): it covers the game unless this keeps coming with seen = true
+      [void](Ask 'CallVendorRequest' @{ vendorName = 'obs-browser'; requestType = 'emit_event'; requestData = @{ event_name = 'wuber-cover'; event_data = @{ seen = $seen } } })
+      $t2 = [DateTime]::UtcNow
+      $shared.lastCheck = $t2; $shared.seen = $seen; $shared.checks = [int]$shared.checks + 1
+      if ($seen) { $shared.lastSeen = $t2 }
+      if ($log) { $log.WriteLine(('{0:o},{1:o},{2:o},{3},{4},{5:0},{6:0}' -f $t0, $t1, $t2, $seen, $set, ($t1 - $t0).TotalMilliseconds, $sw)) }
+      $wait = $everyMs - ($t2 - $t0).TotalMilliseconds
+      if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
+    } catch {
+      $why = [string]$_.Exception.Message
+      if (@('no-obs', 'auth', 'websocket-off', 'no-live', 'stalled') -notcontains $why) { $why = 'no-obs' }
+      $shared.connected = $false; $shared.reason = $why; $shared.seen = $false
+      if ($log) { $log.WriteLine(('{0:o},,,,error {1},,' -f [DateTime]::UtcNow, $why)) }
+      try { if ($state.ws) { $state.ws.Dispose() } } catch { }
+      $state.ws = $null
+      Start-Sleep -Milliseconds 1000
+    }
+  }
+  if ($log) { $log.Dispose() }
+}
+function Start-Watcher {
+  $script:Shared = [hashtable]::Synchronized(@{ stop = $false; connected = $false; reason = 'starting'; seen = $false; checks = 0
+      lastCheck = [DateTime]::MinValue; lastSeen = [DateTime]::MinValue })
+  $rs = [runspacefactory]::CreateRunspace()
+  $rs.Open()
+  $ps = [powershell]::Create()
+  $ps.Runspace = $rs
+  [void]$ps.AddScript($script:WatcherCode).AddArgument($script:Shared).AddArgument((Get-WsConfigPath (Get-ObsFolder))).AddArgument($script:MarkSize).AddArgument($WatchLog).AddArgument($WatchEvery)
+  $script:WatcherRun = @{ ps = $ps; handle = $ps.BeginInvoke() }
+}
+function Get-CoverLine {
+  $sh = $script:Shared
+  $tail = ' Until it works, your stream shows "Back in a moment" instead of the game.'
+  if (-not $sh) { return @('wait', 'Login cover: only the START HERE window watches', 'Keep the black START HERE window open while you stream.') }
+  $age = ([DateTime]::UtcNow - [DateTime]$sh.lastCheck).TotalSeconds
+  if ($sh.connected -and $age -lt 2) {
+    if ($sh.seen) { return @('ok', 'Login cover: working', 'Your game is on stream. If the game goes to the login screen, disconnects, crashes or closes, the stream shows "Back in a moment" by itself.') }
+    return @('ok', 'Login cover: working (the game is covered now)', 'The stream shows "Back in a moment" until a character is in the world. Still covered in the world? In Wuber, switch on Settings, This window, "Streaming: login cover marker".')
+  }
+  $why = @{
+    'no-obs' = 'The helper cannot reach OBS. Open OBS. If OBS is open, close it and double-click START HERE again: it switches on what the helper needs (on this PC only).'
+    'websocket-off' = 'OBS''s WebSocket server is off. Close OBS and double-click START HERE again.'
+    'auth' = 'OBS did not accept the helper''s password. Close OBS and double-click START HERE again.'
+    'no-live' = 'OBS is not on the Wuber scenes, or Wuber - Live has no login cover. Close OBS and double-click START HERE again.'
+    'stalled' = 'OBS stopped answering the helper. If OBS is still open, wait a moment; if this stays red, restart OBS.'
+    'starting' = 'The helper is starting to watch.'
+  }
+  $reason = [string]$sh.reason
+  if ($sh.connected -and $age -ge 2) { $reason = 'stalled' }
+  $text = $why[$reason]
+  if (-not $text) { $text = $why['no-obs'] }
+  return @('bad', 'Login cover: not working', ($text + $tail))
 }
 
 # ---------------------------------------------------------------- steps 1 to 4
@@ -503,6 +745,19 @@ function Invoke-Setup {
         break
       }
     }
+  } elseif (-not (Test-HasCover $mine.data)) {
+    # made by an older kit: rebuilt with the login cover, the same name and file, and the microphone the streamer chose
+    $kept = Save-Backup $kitFolder $mine.file $stamp
+    $micKeep = $script:MicPlaceholder
+    foreach ($s in @(Get-K $mine.data 'sources')) {
+      if ((Get-K $s 'name') -eq 'Mic/Aux' -and (Get-K $s 'id') -eq 'wasapi_input_capture') { $d = [string](Get-K (Get-K $s 'settings') 'device_id'); if ($d) { $micKeep = $d } }
+    }
+    $col = New-Collection $CW $CH $mine.name $overlay $micKeep
+    $bad = @(Test-Safety ((New-Serializer).DeserializeObject(($col | ConvertTo-Json -Depth 40))) $overlay)
+    if ($bad.Count -gt 0) { Say '  The new collection did not pass its own safety check. Please tell us on wuber.io:' Red; $bad | ForEach-Object { Say "    $_" Red }; return 5 }
+    Write-TextAtomic $mine.file ($col | ConvertTo-Json -Depth 40)
+    Say ("  [ok] Added the login cover to ""$($mine.name)"". Your microphone choice was kept. (Copy of the old file: $kept)") Green
+    $mine = Find-Mine $obs $kitFolder
   } else {
     Say ("  [ok] OBS already has ""$($mine.name)"" for this kit folder. Nothing was changed in it.") Green
   }
@@ -515,6 +770,11 @@ function Invoke-Setup {
     if ($bad.Count -gt 0) { Say '  The new collection did not pass its own safety check. Please tell us on wuber.io:' Red; $bad | ForEach-Object { Say "    $_" Red }; return 5 }
     Say ("  [ok] Added the scene collection ""$($slot[0])"" to OBS. Your other scene collections were not touched.") Green
     $mine = Find-Mine $obs $kitFolder
+  }
+  if ((Set-WsConfig $obs $kitFolder $stamp) -eq 'on') {
+    Say '  [ok] Switched on OBS''s WebSocket server for the login cover (used from this PC only, with a long random password).' Green
+  } else {
+    Say '  [ok] OBS''s WebSocket server is on: the login cover uses it from this PC.' Green
   }
   if (Set-Active $obs $kitFolder $mine.name $mine.fileName $stamp) {
     Say ("  [ok] OBS will open on ""$($mine.name)"". Your old scenes are still in OBS's Scene Collection menu.") Green
@@ -600,6 +860,8 @@ function Get-State {
   $items = New-Object System.Collections.ArrayList
   function Add([string]$id, [string]$state, [string]$title, [string]$detail) { [void]$items.Add([ordered]@{ id = $id; state = $state; title = $title; detail = $detail }) }
   $open = Test-ObsRunning
+  $cl = Get-CoverLine
+  Add 'cover' $cl[0] $cl[1] $cl[2]
   $mics = @(Get-Mics)
   $micId = ''
   $mine = $null
@@ -800,12 +1062,14 @@ function Start-Page {
     if (-not $NoBrowser) { Start-Process (Join-Path (Join-Path $kitFolder 'setup') 'start-here.html') }
     return 6
   }
+  Start-Watcher
   $token = [guid]::NewGuid().ToString('N')
   $url = "http://127.0.0.1:$usePort/$token/setup/start-here.html"
   if ($AddressFile) { [System.IO.File]::WriteAllText($AddressFile, $url, $script:Utf8) }
   Say ''
   Say '  The START HERE page is opening in your browser.' Cyan
-  Say '  LEAVE THIS WINDOW OPEN while you set up. Close it when you have finished.' Yellow
+  Say '  LEAVE THIS WINDOW OPEN while you set up AND while you stream: it runs the login cover.' Yellow
+  Say '  (Closed, your stream shows "Back in a moment" instead of the game, so nothing private can show.)' Gray
   Say '  (The page comes from this PC only. Nothing is sent to the internet.)' Gray
   if (-not $NoBrowser) { try { Start-Process $url } catch { Say "  Open this address in your browser: $url" Yellow } }
   $last = Get-Date
@@ -818,9 +1082,12 @@ function Start-Page {
         $last = Get-Date
         try { Invoke-Request $ctx $token $usePort }
         catch { try { Send-Json $ctx 500 @{ ok = $false; message = 'The helper hit a problem. Double-click START HERE again.' } } catch { } }
-      } elseif (((Get-Date) - $last).TotalMinutes -ge $IdleMinutes) { break }
+      } elseif (((Get-Date) - $last).TotalMinutes -ge $IdleMinutes -and -not $script:Shared.connected) { break }   # never while it watches OBS
     }
-  } finally { try { $listener.Stop(); $listener.Close() } catch { } }
+  } finally {
+    try { $listener.Stop(); $listener.Close() } catch { }
+    if ($script:Shared) { $script:Shared.stop = $true }
+  }
   return 0
 }
 
@@ -836,6 +1103,20 @@ switch ($Do) {
   }
   'setup' { $code = Invoke-Setup }
   'serve' { $code = Start-Page }
+  'watch' {
+    Start-Watcher
+    $end = (Get-Date).AddSeconds($Seconds)
+    $was = ''
+    while ($Seconds -le 0 -or (Get-Date) -lt $end) {
+      Start-Sleep -Milliseconds 500
+      $cl = Get-CoverLine
+      $colour = 'Gray'
+      if ($cl[0] -eq 'ok') { $colour = 'Green' } elseif ($cl[0] -eq 'bad') { $colour = 'Red' }
+      if ($cl[1] -ne $was) { Say ('  ' + $cl[1]) $colour; $was = $cl[1] }
+    }
+    $script:Shared.stop = $true
+    Start-Sleep -Milliseconds 400
+  }
   'check' {
     $st = Get-State
     if ($Json) { $st | ConvertTo-Json -Depth 8 -Compress }
@@ -863,6 +1144,6 @@ switch ($Do) {
     $bad = @(Test-Safety (Read-Json $File) $ov)
     if ($bad.Count -eq 0) { Say "$($File): OK (only the game is captured)" Green } else { Say "$($File): $($bad.Count) problem(s)" Red; $bad | ForEach-Object { Say "  - $_" }; $code = 1 }
   }
-  default { throw "Unknown -Do $Do (start, setup, serve, check, build, safety)" }
+  default { throw "Unknown -Do $Do (start, setup, serve, watch, check, build, safety)" }
 }
 exit $code

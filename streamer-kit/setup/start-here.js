@@ -22,8 +22,8 @@
       rows.forEach(function (r) { var x = el("div", cls + (r[1] ? " " + r[1] : ""), r[0]); d.appendChild(x); });
       docks.appendChild(d);
     }
-    dock("Scenes", [["Wuber - Live", lit === "live" ? "hit" : ""], ["Wuber - Starting soon"], ["Wuber - Be right back"], ["Wuber - Auto away"], ["Wuber - Privacy screen"], ["Wuber - Masks"]], "row");
-    dock("Sources", [["Wuber bottom bar"], ["Mic/Aux"], ["Game audio"], ["Wuber panel"], ["Wuber - Masks"], ["Wow game capture"]], "row");
+    dock("Scenes", [["Wuber - Live", lit === "live" ? "hit" : ""], ["Wuber - Starting soon"], ["Wuber - Be right back"], ["Wuber - Auto away"], ["Wuber - Privacy screen"], ["Wuber - Masks"], ["Wuber - Game feed"], ["Wuber - Login cover"]], "row");
+    dock("Sources", [["Wuber bottom bar"], ["Mic/Aux"], ["Game audio"], ["Wuber panel"], ["Wuber - Masks"], ["Wuber - Login cover"], ["Login cover backup"], ["Wuber - Game feed"]], "row");
     dock("Audio Mixer", [["Game audio"], ["Mic/Aux"]], "row");
     dock("Controls", [["Start Streaming", lit === "rec" ? "nope" : ""], ["Start Recording", lit === "rec" ? "hit" : ""], ["Studio Mode"], ["Settings"], ["Exit"]], "btn");
     w.appendChild(docks);
@@ -56,8 +56,19 @@
     $("mic-go").disabled = chosen === null;
   }
 
+  // the login cover line at the top of the list: green while the helper watches OBS, red otherwise
+  function showCover(item) {
+    var c = $("cover");
+    if (!c) { return; }
+    c.className = "cover " + (item ? item.state : "bad");
+    c.textContent = "";
+    c.appendChild(el("b", "", item ? item.title : "Login cover: not working"));
+    c.appendChild(el("span", "", item ? item.detail : "The black START HERE window is closed, so nothing watches the game: your stream shows \"Back in a moment\" instead of the game. Double-click START HERE again."));
+  }
+
   function showState(state) {
     var by = {};
+    showCover(state.items.filter(function (i) { return i.id === "cover"; })[0]);
     var items = $("items");
     items.innerHTML = "";
     state.items.forEach(function (i) {
@@ -84,6 +95,7 @@
     $("offline").style.display = "block";
     $("verdict").textContent = "The setup helper is closed.";
     $("mic-go").disabled = true; $("check-go").disabled = true;
+    showCover(null);
   }
 
   function look() {

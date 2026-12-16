@@ -29,6 +29,8 @@ You get these scenes:
 - **Wuber - Auto away**: a copy of Be right back. Only the auto-protect macros use it (`AUTO-PROTECT.md`), so they never undo your own AFK key.
 - **Wuber - Privacy screen**: a full cover that says "Back in a moment".
 - **Wuber - Masks**: sits inside Live. Do not use it alone.
+- **Wuber - Game feed**: the game capture, half a second late (a Render Delay filter). It sits inside Live. Do not use it alone.
+- **Wuber - Login cover**: the "Back in a moment" cover in Live. It is on unless the login cover sees your character in the world (below).
 
 **Sound.** Because the game audio and the mic are inside the Live scene, OBS mixes them only while Live is on air. In every other scene they are silent by construction. Never add the whole-PC Desktop Audio: it would put every Windows sound on the stream. In OBS's Settings, Audio, leave Desktop Audio and Mic/Auxiliary Audio on Disabled: a microphone set there is on air in every scene.
 
@@ -40,7 +42,7 @@ Start the game with OBS open on Wuber - Live. The scene looks for the World of W
 
 - click on the game once, then look at OBS again;
 - close OBS and start it with **Run as administrator**, then look again;
-- in Wuber - Live, double-click **Wow game capture**, set Mode to **Capture specific window** and pick the World of Warcraft window; do the same for **Game audio**;
+- click the scene **Wuber - Game feed**, double-click **Wow game capture**, set Mode to **Capture specific window** and pick the World of Warcraft window; do the same for **Game audio**;
 - check **Use anti-cheat compatibility hook** is ticked.
 
 If Game Capture still cannot show the game, do not go live: never switch to Window Capture or Display Capture instead.
@@ -48,6 +50,22 @@ If Game Capture still cannot show the game, do not go live: never switch to Wind
 Run the game as a borderless or windowed-fullscreen window, not exclusive fullscreen: exclusive fullscreen hides every pop-up window you may use later (`CHAT-POPUP.md`).
 
 **Dark bars beside the game.** If the game window is a different shape from your stream (for example a narrow window on a 16:9 stream), OBS fits the whole game inside the picture and leaves dark bars. Nothing is wrong, and the masks still land on the game. To fill the picture, give the game window the same shape as your stream in the game's graphics options, then draw the masks again.
+
+## The login cover
+
+The login screen shows your account name, and the game can drop to it at any time: a disconnect, a crash, a logout. The login cover keeps it off your stream by itself. You never press anything.
+
+- **The mark.** In Wuber, **Settings**, **This window**, switch on **Streaming: login cover marker**. While a character is in the world, Wuber draws a tiny magenta and green block in the top-left corner of the game. Addons do not run at the login screen, at character select or after a crash, so the block cannot be there. A mask always covers that corner on the stream.
+- **The watcher.** The black START HERE window talks to OBS on this PC only and looks at the game picture several times a second. It takes the cover off only while it sees the block. No block, a black picture, OBS not answering: the cover stays up.
+- **The delay.** The game picture and the game sound reach the stream half a second after OBS gets them. The watcher puts the cover up well inside that time, so the cover is up before a frame of the login screen could reach viewers.
+- **The backup.** Under the cover sits a second one (the page "Login cover backup"). It covers the game by itself a quarter of a second after the watcher goes quiet, for example if the black window is closed or stops.
+- **On the START HERE page** the line "Login cover" is green while it works and red with the reason when it does not. Red means your stream shows "Back in a moment" instead of the game, never the other way round.
+
+The delay costs some video memory on the graphics card: about half a second of pictures at your canvas size (more at 4K and 60 frames per second).
+
+Optional: you can also stop the game remembering your account name on its login screen. The login cover does not need it.
+
+The **Be right back** scene (and its Stream Deck key) is still yours for stepping away: the login cover does not replace it.
 
 ## 4. The "no browser, no Display Capture" check
 
