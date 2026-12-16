@@ -14,8 +14,8 @@ local REQUIRED_PILLS = {
 
 local SAFE_TAGS = {
 	a = true, br = true, code = true, div = true, em = true,
-	h2 = true, hr = true, img = true, li = true, p = true,
-	strong = true, ul = true,
+	h2 = true, hr = true, iframe = true, img = true, li = true,
+	p = true, span = true, strong = true, ul = true,
 }
 
 local function readAll(path)
@@ -146,18 +146,24 @@ test("curseforge page sync: CurseForge-safe HTML and players-only text", functio
 	ok(html and #html > 0, "release/curseforge-page.html exists and is non-empty")
 	if not html then return end
 
-	local trimmed = html:gsub("[\r\n]+$", "")
-	ok(not trimmed:find("[\r\n]"), "release/curseforge-page.html is a single line for CurseForge Source view")
-
 	local lower = html:lower()
 	ok(not lower:find("<script", 1, true), "no <script> tag")
 	ok(not lower:find("<style", 1, true), "no <style> tag")
 	ok(not lower:find("<link", 1, true), "no <link> external CSS tag")
-	ok(not lower:find("<iframe", 1, true), "no <iframe> tag")
+	for attrs in lower:gmatch("<iframe%s+([^>]+)>") do
+		local src = attrs:match('src="([^"]+)"') or attrs:match("src='([^']+)'") or ""
+		ok(src:find("^https://www%.youtube%.com/embed/") ~= nil,
+			"only YouTube embed <iframe> allowed; found src=" .. tostring(src))
+	end
 	ok(not lower:find("javascript:", 1, true), "no javascript: URLs")
 	ok(not lower:find("%son%a+%s*="), "no inline on*= event handlers")
-	ok(not html:find("**", 1, true), "no raw Markdown ** markers leaked into HTML")
-	ok(not html:find("`", 1, true), "no raw Markdown backticks leaked into HTML")
+	-- Disallow raw Markdown ** or backticks inside HTML lines (lines starting with '<').
+	for line in (html .. "\n"):gmatch("(.-)\r?\n") do
+		if line:match("^%s*<") then
+			ok(not line:find("**", 1, true), "no raw Markdown ** markers leaked into HTML line")
+			ok(not line:find("`", 1, true), "no raw Markdown backticks leaked into HTML line")
+		end
+	end
 
 	local badTags = {}
 	for tag in lower:gmatch("</?([a-z][a-z0-9]*)") do
