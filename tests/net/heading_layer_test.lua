@@ -611,6 +611,7 @@ test("net.heading: nothing stored in W.db, nothing sent, and ForYou unchanged wi
 	T.settle(w)
 	loadBareHeading(r.W, r.env)
 
+	w:move(r.player.name, "Barrens")
 	setPlayerPos(r, 1413, 0.5, 0.5)
 	local dbBefore = copyTable(r.W.db)
 	local addonBefore = #w.addonLog

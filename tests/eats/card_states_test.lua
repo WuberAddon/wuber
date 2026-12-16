@@ -78,20 +78,12 @@ local function states(loc)
 		if type(c.W.Eats) ~= "table" then return end
 		local card = E.card(c, WIDTH)
 		w:advance(0.5)
-		checkCard(c, card, tostring(loc) .. " unavailable")
-		eq(card and E.text(card.title), L["Wuber Eats is unavailable on this client"], "unavailable title")
-		if loc then
-			ok(card and E.text(card.title) ~= "Wuber Eats is unavailable on this client", loc .. ": the title is translated")
-			ok(card and E.text(card.reason) ~= "The game didn't answer a class check.", loc .. ": the reason is translated")
-			ok(card and E.text(card.detailsLabel) ~= "Details", loc .. ": Details is translated")
-		end
+		ok(card and not H.visible(card), tostring(loc) .. " unavailable: card is hidden")
 		-- after three errors
 		local Eats = c.W.Eats
 		for i = 1, 3 do Eats.Safe("card test", function() error("eats card test " .. i) end) end
 		w:advance(0.5)
-		checkCard(c, card, tostring(loc) .. " error")
-		eq(card and E.text(card.title), L["Wuber Eats is unavailable on this client (it hit an error)"], "error title")
-		if loc then ok(card and E.text(card.title) ~= "Wuber Eats is unavailable on this client (it hit an error)", loc .. ": translated") end
+		ok(card and not H.visible(card), tostring(loc) .. " error: card is hidden")
 		w.errors = {}
 		c.W.lastError = nil
 		T.clean(w)
@@ -101,9 +93,7 @@ local function states(loc)
 		T.settle(w2)
 		local card2 = E.card(c2, WIDTH)
 		w2:advance(0.5)
-		checkCard(c2, card2, tostring(loc) .. " off")
-		eq(card2 and E.text(card2.title), c2.W.L["Wuber Eats is off (Settings)"], "off title")
-		if loc then ok(card2 and E.text(card2.title) ~= "Wuber Eats is off (Settings)", loc .. ": translated") end
+		ok(card2 and not H.visible(card2), tostring(loc) .. " off: card is hidden")
 		-- hidden (the card setting)
 		c2.W.db.eatsCard = false
 		c2.W.Eats.RefreshCard()

@@ -69,14 +69,7 @@ for _, core in ipairs(CORE) do
 			eq(Eats.State(), "unavailable", "state")
 			eq(Eats.IsOn(), false, "IsOn")
 			local card = E.card(c)
-			ok(card and H.visible(card), "the card shows")
-			if not card then return end
-			eq(E.text(card.title), c.W.L["Wuber Eats is unavailable on this client"], "the title")
-			eq(E.text(card.reason), c.W.L[core[3]], "the reason")
-			ok(card.details and H.visible(card.details), "the Details line shows")
-			eq(E.text(card.detailsLabel), c.W.L["Details"], "the Details label")
-			ok(E.text(card.details):find(core[1], 1, true), "Details names the call: " .. E.text(card.details))
-			ok((card:GetAlpha() or 1) < 1, "greyed (alpha " .. tostring(card:GetAlpha()) .. ")")
+			ok(card and not H.visible(card), "the card hides when unavailable")
 			noProbeKey(c)
 			-- the core calls failing in the fake can trouble the rest of Wuber in its first seconds: only Eats is checked here
 			w.errors = {}

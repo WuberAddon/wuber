@@ -23,7 +23,7 @@ test("m270 eats.card: detailsText error/probe, card.open toggle, line stacking, 
 	cardM.open(false)
 	eq(cardM.isOpen, false, "card.open(false) sets isOpen false")
 
-	-- L53: error state shows "errors: <n>" in card.details
+	-- unavailable state (error or probe failure) hides the card
 	local Em = m.W.Eats
 	local oldErrors = Em.errors
 	Em.errors = 3
@@ -31,16 +31,14 @@ test("m270 eats.card: detailsText error/probe, card.open toggle, line stacking, 
 	Em.CardState = function() return "unavailable" end
 	Em.State = function() return "unavailable", "error" end
 	Em.RefreshCard()
-	ok(E.text(cardM.details):find("errors: 3", 1, true) ~= nil, "error state details shows error count")
-	-- L132: card height grows from stacked lines (y + h + GAP)
-	ok((tonumber(cardM:GetHeight()) or 0) > 40, "unavailable card grows to hold stacked lines")
+	eq(H.visible(cardM), false, "error state hides the card")
 
-	-- L55: non-error unavailable state with missing probe results gives empty details
+	-- non-error unavailable state also hides the card
 	local oldProbe = Em.probe
 	Em.probe = nil
 	Em.State = function() return "unavailable", "addon" end
 	Em.RefreshCard()
-	eq(H.visible(cardM.details), false, "nil probe hides details line")
+	eq(H.visible(cardM), false, "unavailable state hides the card")
 	Em.probe, Em.errors, Em.CardState, Em.State = oldProbe, oldErrors, oldCS, oldSt
 	Em.RefreshCard()
 
