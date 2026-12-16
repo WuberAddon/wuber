@@ -328,8 +328,8 @@ return function(Hunt)
 	Hunt.promise{
 		id = "driver.pvp_warning",
 		area = "Driver",
-		text = "When an enemy player who can attack you stands near your summon spot with a nameplate in view, the Drive tab says PvP nearby.",
-		source = "tooltip (PvP nearby: An enemy player who can attack you showed near your summon spot)",
+		text = "When an enemy player who can attack you stands near your summon spot with a nameplate in view, the Drive tab says Danger nearby.",
+		source = "tooltip (Danger nearby: An enemy player who can attack you showed near your summon spot)",
 		kind = "scenario",
 		needs = { role = "warlock", enemies = "near" },
 		when = canDrive,
@@ -337,7 +337,7 @@ return function(Hunt)
 			need(ctx)
 			openDrive(ctx)
 			ctx:advance(6)
-			if not has(ctx, "PvP") then ctx:fail("A flagged enemy player stands near your summon spot with a nameplate showing and the Drive tab has no PvP warning.", allText(ctx)) end
+			if not has(ctx, "Danger nearby") then ctx:fail("A flagged enemy player stands near your summon spot with a nameplate showing and the Drive tab has no PvP warning.", allText(ctx)) end
 		end,
 	}
 

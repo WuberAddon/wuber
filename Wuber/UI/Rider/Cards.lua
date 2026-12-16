@@ -39,7 +39,7 @@ local T = W.Theme
 local A = T.Animate
 -- (design 2) the right end of a driver row: the heart's box, the chevron, the gap between them, the shield's room
 -- medal: the title medal after the name (2.6.0 look)
-local ROWK = { heart = 21, chev = 12, gap = 4, price = 2, lead = 4, shield = 24, paused = 0.55, initial = "body", medal = 18 }
+local ROWK = { heart = 21, chev = 12, gap = 4, price = 2, lead = 4, shield = 6, paused = 0.55, initial = "body", medal = 18 }
 local Try = T.Try
 local UI = W.UI
 
@@ -545,7 +545,7 @@ function UI.DangerOf(d)
 	return level, secs
 end
 
--- The warning's words: head, body ("Hot drop", "Anita's crew fought enemy players 2 min ago. You
+-- The warning's words: head, body ("Danger at the landing spot", "Anita's crew fought enemy players 2 min ago. You
 -- may land in a fight."); nil at level 0. Never a block, only a warning.
 function UI.DangerLine(level, secs, who)
 	level = N(level) or 0
@@ -559,12 +559,13 @@ function UI.DangerLine(level, secs, who)
 		elseif not secs then body = W.L["The crew fought enemy players recently. You may land in a fight."]
 		elseif secs < 60 then body = W.L["The crew fought enemy players just now. You may land in a fight."]
 		else body = W.Lf("The crew fought enemy players %s ago. You may land in a fight.", W.UI.Duration(secs)) end
-		return W.L["Hot drop"], body
+		return W.L["Danger at the landing spot"], body
 	end
-	return W.L["Hot drop"], W.L["Enemy players were seen near the summon spot."]
+	return W.L["Danger at the landing spot"], W.L["Enemy players were seen near the summon spot."]
 end
 
--- the small shield on a card whose summon spot is hot (made the first time it is needed)
+-- the shield and the word "Danger" on a card whose summon spot is hot: amber for enemies seen, red for a fight
+-- (made the first time it is needed)
 local function shieldChip(c, level)
 	if level < 1 then
 		if c.shield then c.shield:Hide() end
@@ -572,17 +573,25 @@ local function shieldChip(c, level)
 	end
 	if not c.shield then
 		local sh = CreateFrame("Frame", nil, c)
-		sh:SetSize(18, 18)
 		sh.icon = T.Icon(sh, "shield", 16, "red", "ARTWORK")
-		sh.icon:SetPoint("CENTER", sh, "CENTER")
+		sh.icon:SetPoint("LEFT", sh, "LEFT", 1, 0)
+		sh.word = T.Text(sh, "sub", "red", "LEFT", "bold")
+		sh.word:SetPoint("LEFT", sh.icon, "RIGHT", 4, 0)
+		sh.word:SetText(W.L["Danger"])
+		-- the frame is as wide as the word in the client's own font
+		local ww = math.ceil(math.max(N(T.MeasureText(W.L["Danger"], "sub", "bold")) or 0, N(sh.word:GetStringWidth()) or 0) * 1.04) + 2
+		sh.word:SetWidth(ww)
+		sh:SetSize(21 + ww, 18)
 		overCard(sh, c) -- takes the mouse for its tooltip, passes hover and clicks to the card
-		T.Tip(sh, W.L["PvP near the summon"], function()
+		T.Tip(sh, W.L["Danger at the landing spot"], function()
 			local _, body = UI.DangerLine(c.dangerLevel, c.dangerSecs, c.short)
 			return body
 		end)
 		c.shield = sh
 	end
-	c.shield.icon:SetVertexColor(T.RGB("red"))
+	local tone = level >= 2 and "red" or "amber"
+	c.shield.icon:SetVertexColor(T.RGB(tone))
+	c.shield.word:SetTextColor(T.RGB(tone))
 	c.shield:ClearAllPoints()
 	c.shield:SetPoint("RIGHT", c.price, "LEFT", -6, 0)
 	c.shield:Show()
@@ -679,7 +688,7 @@ local function fillCard(c, d, glow, hold)
 	c.glowLevel = glow or 0 -- (kept for callers: nothing glows)
 	c.dangerLevel, c.dangerSecs = UI.DangerOf(d)
 	shieldChip(c, c.dangerLevel)
-	c.blockW = pw + ROWK.price + ROWK.heart + (c.dangerLevel >= 1 and ROWK.shield or 0)
+	c.blockW = pw + ROWK.price + ROWK.heart + (c.dangerLevel >= 1 and c.shield:GetWidth() + ROWK.shield or 0)
 	creatorLook(c, d.creator)
 	vigLook(c, d.vig)
 	rankLook(c, d.rank)

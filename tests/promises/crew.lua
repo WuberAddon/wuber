@@ -718,20 +718,20 @@ end
 	---------------------------------------------------------------------------
 	-- the hot-drop shield
 	---------------------------------------------------------------------------
-	local function pvpChip(ctx) return find(ctx, "PvP nearby") ~= nil end
+	local function pvpChip(ctx) return find(ctx, "Danger nearby") ~= nil end
 
 	Hunt.promise{
 		id = "danger.enemy_near_warns",
 		area = "Danger",
-		text = "When you are open and an enemy player who can fight you shows near your summon spot, your console says PvP nearby and that riders are warned.",
-		source = "Draw (PvP nearby, riders are warned); SPEC7 5.6",
+		text = "When you are open and an enemy player who can fight you shows near your summon spot, your console says Danger nearby and that riders are warned.",
+		source = "Draw (Danger nearby, riders are warned); SPEC7 5.6",
 		kind = "scenario",
 		needs = { phone = "drive", role = "warlock", enemies = "near" },
 		check = function(ctx)
 			ctx:advance(6)
 			if not dr(ctx).IsOpen() then ctx:na("not open") end
 			if not pvpChip(ctx) then
-				ctx:fail("You are open at your summon spot, a flagged enemy player stands close with a nameplate in view, and the console shows no PvP nearby warning.")
+				ctx:fail("You are open at your summon spot, a flagged enemy player stands close with a nameplate in view, and the console shows no Danger nearby warning.")
 			end
 		end,
 	}
@@ -739,8 +739,8 @@ end
 	Hunt.promise{
 		id = "danger.fight_warns",
 		area = "Danger",
-		text = "After you fight an enemy player near your summon spot, the console warns PvP nearby and riders booking you are told of a hot drop.",
-		source = "tooltip (PvP nearby: Your crew fought enemy players ... Riders booking you see a warning)",
+		text = "After you fight an enemy player near your summon spot, the console warns Danger nearby and riders booking you are told of a hot drop.",
+		source = "tooltip (Danger nearby: Your crew fought enemy players ... Riders booking you see a warning)",
 		kind = "scenario",
 		needs = { phone = "drive", role = "warlock", enemies = "fought" },
 		-- (job 2680) not after a rain check: that dial closes and reopens the shop after the fight, and closing forgets it by design
@@ -749,7 +749,7 @@ end
 			if ctx.sit.ride == "raincheck" then ctx:na("the rain check closed and reopened the shop after the fight") end
 			ctx:advance(6)
 			if not pvpChip(ctx) then
-				ctx:fail("You fought a flagged enemy player at your summon spot a few seconds ago and the console shows no PvP nearby warning.")
+				ctx:fail("You fought a flagged enemy player at your summon spot a few seconds ago and the console shows no Danger nearby warning.")
 			end
 			local level = dr(ctx).DangerLevel()
 			if (level or 0) < 2 then
@@ -761,15 +761,15 @@ end
 	Hunt.promise{
 		id = "danger.fight_clears",
 		area = "Danger",
-		text = "The PvP nearby warning clears by itself after five quiet minutes.",
-		source = "tooltip (PvP nearby: It clears after 5 quiet minutes)",
+		text = "The Danger nearby warning clears by itself after five quiet minutes.",
+		source = "tooltip (Danger nearby: It clears after 5 quiet minutes)",
 		kind = "scenario",
 		needs = { phone = "drive", role = "warlock", enemies = "fought" },
 		check = function(ctx)
 			ctx:advance(6)
 			if not pvpChip(ctx) then ctx:na("no warning to clear") end
 			ctx:advance(330)
-			if pvpChip(ctx) then ctx:fail("Five and a half quiet minutes after a fight the PvP nearby warning is still on your console.") end
+			if pvpChip(ctx) then ctx:fail("Five and a half quiet minutes after a fight the Danger nearby warning is still on your console.") end
 		end,
 	}
 
@@ -787,7 +787,7 @@ end
 			ctx:note("close the shop")
 			ctx.w:advance(1)
 			ctx:advance(10)
-			if pvpChip(ctx) then ctx:fail("You are closed and the console still warns PvP nearby.") end
+			if pvpChip(ctx) then ctx:fail("You are closed and the console still warns Danger nearby.") end
 			local level = dr(ctx).DangerLevel()
 			if (level or 0) ~= 0 then say(ctx, "You are closed and riders are still told a hot-drop level of %s.", tostring(level)) end
 		end,

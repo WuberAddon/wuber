@@ -106,7 +106,7 @@ test("r8 c: confirm - PvP card per level, raincheck toggle; dial + PvP + rainche
 	local s = show(w, r, "confirm", "mia runner")
 	forgiveArt(w)
 	ok(H.visible(s.pvp), "the PvP card")
-	eq(s.pvp.head.wuberText, "Hot drop", "head")
+	eq(s.pvp.head.wuberText, "Danger at the landing spot", "head")
 	eq(s.pvp.body.wuberText, "Mia's crew fought enemy players 2 min ago. You may land in a fight.", "level 2")
 	ok(H.visible(s.rc) and has(r, "Use raincheck (covers 50s)", true), "the raincheck toggle: " .. texts(r))
 	ok(s.rc.toggle.on, "on by default")
@@ -226,7 +226,7 @@ test("r8 c: found - the passphrase (2.3.0 drivers only), the gold ring for a gen
 	r.W.ride.ritual = { phase = "c", danger = 2, need = 2 }
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	ok(H.visible(s.alert) and s.alert.head.wuberText == "Hot drop", "the PvP line on Found: " .. texts(r))
+	ok(H.visible(s.alert) and s.alert.head.wuberText == "Danger at the landing spot", "the PvP line on Found: " .. texts(r))
 	forgiveArt(w)
 	clean(w)
 end)
@@ -595,14 +595,14 @@ test("r19 c: F3 - folded Confirm with the flight card and a PvP warning: dial, P
 	local UI = W.UI
 	W.db.rides = {}
 	UI.DangerOf = function() return 2, 30 end
-	UI.DangerLine = function(_, _, who) return "Hot drop", "Mia's crew fought enemy players 3 min ago. You may land in a fight." end
+	UI.DangerLine = function(_, _, who) return "Danger at the landing spot", "Mia's crew fought enemy players 3 min ago. You may land in a fight." end
 	local s = show(w, r, "confirm", "mia runner")
 	local side = r.W.Mod("UI.Rider.Confirm").side
 	ok(not UI.Fold.IsUnfolded(), "folded")
 	ok(H.visible(s.dial), "the flight card shows")
 	eq(s.dial:GetHeight(), 62, "the flight card in its short form")
 	eq(s.pvp:GetHeight(), 50, "the PvP card compact")
-	ok(H.visible(s.pvp) and s.pvp.head:GetText() == "Hot drop" and s.pvp.body:GetText():find("fought enemy players"), "PvP words kept")
+	ok(H.visible(s.pvp) and s.pvp.head:GetText() == "Danger at the landing spot" and s.pvp.body:GetText():find("fought enemy players"), "PvP words kept")
 	ok(side.about and H.visible(side.about), "About this driver visible: " .. texts(r))
 	ok(H.visible(s.pay), "the how-you-pay row: " .. texts(r))
 	ok(H.visible(s.request), "Request")
@@ -884,7 +884,7 @@ test("r19 c: F3 - About this driver after a tight folded layout, unfolded: back 
 	local UI = r.W.UI
 	r.W.db.rides = {}
 	UI.DangerOf = function() return 2, 30 end
-	UI.DangerLine = function() return "Hot drop", "Mia's crew fought enemy players 3 min ago. You may land in a fight." end
+	UI.DangerLine = function() return "Danger at the landing spot", "Mia's crew fought enemy players 3 min ago. You may land in a fight." end
 	local s = show(w, r, "confirm", "mia runner")
 	local side = r.W.Mod("UI.Rider.Confirm").side
 	UI.Fold.Toggle()
@@ -1152,7 +1152,7 @@ test("r8 c e2e: a hot drop on the driver's beacon warns on Confirm; Request is s
 	local s = r.W.UI.state.screens.confirm
 	forgiveArt(w)
 	ok(H.visible(s.pvp), "the PvP card: " .. texts(r))
-	eq(s.pvp.head.wuberText, "Hot drop", "its head")
+	eq(s.pvp.head.wuberText, "Danger at the landing spot", "its head")
 	ok(tostring(s.pvp.body.wuberText):match("^Anita's crew fought enemy players %d+ min ago%. You may land in a fight%.$"),
 		"its words: " .. tostring(s.pvp.body.wuberText))
 	ok(has(r, "Request summon · 50s", true), "a warning, never a block: " .. texts(r))

@@ -131,7 +131,7 @@ test("ui.rider.cards: DangerOf clamps the level to 0..2 and reads strings and ti
 	eq(UI.DangerLine(0, nil, "Anita"), nil, "level 0: no warning") -- Cards.lua:427
 	eq(UI.DangerLine(nil), nil, "nil: no warning")
 	local head, body = UI.DangerLine(1, nil, "Anita")
-	eq(head, "Hot drop", "head") eq(body, "Enemy players were seen near the summon spot.", "level 1 body")
+	eq(head, "Danger at the landing spot", "head") eq(body, "Enemy players were seen near the summon spot.", "level 1 body")
 	head, body = UI.DangerLine(2, nil, "Anita")
 	eq(body, "Anita's crew fought enemy players recently. You may land in a fight.", "level 2, age unknown") -- Cards.lua:430
 	_, body = UI.DangerLine(2, nil, nil)

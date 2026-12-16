@@ -448,7 +448,7 @@ return function(Hunt)
 	promise{
 		id = "b5pay.card_danger_shield",
 		area = "Cards",
-		text = "A driver card with PvP near the summon spot shows a red shield icon, while a safe driver card does not.",
+		text = "A driver card with Danger at the landing spot spot shows a red shield icon, while a safe driver card does not.",
 		source = "Wuber/UI/Rider/Cards.lua:449-498,568-570",
 		kind = "scenario",
 		when = function(sit) return isRider(sit) and sit.coach ~= "not_done" end,

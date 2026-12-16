@@ -1235,7 +1235,7 @@ local function buildFound(body)
 			local dh, db = UI.DangerLine(level, secs, rv.short)
 			if dh then
 				head, bodyText = dh, db
-				s.alertTitle = W.L["PvP near the summon"]
+				s.alertTitle = W.L["Danger at the landing spot"]
 				s.alertTip = db .. " " .. W.L["Accepting is still up to you."]
 			end
 		end

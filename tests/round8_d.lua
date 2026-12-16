@@ -429,7 +429,7 @@ end)
 -- 5.6 pvp: the console's chip
 ---------------------------------------------------------------------------
 
-test("r8 driver: pvp - 'PvP nearby · riders are warned' on the console at level 1 (amber) and 2 (red)", function()
+test("r8 driver: pvp - 'Danger nearby · riders are warned' on the console at level 1 (amber) and 2 (red)", function()
 	local level = 2
 	local w, a, W, DR = console({ prepare = function(_, W2, DR2)
 		DR2.DangerLevel = function() return level, 120 end
@@ -438,7 +438,7 @@ test("r8 driver: pvp - 'PvP nearby · riders are warned' on the console at level
 	local v = D.ui.console
 	ok(v.pvp and T.H.visible(v.pvp), "the chip shows")
 	ok(tipOf(a, v.pvp):find("fought enemy players 2 min ago", 1, true), "the tip says when")
-	eq(v.pvp.label.wuberText, "PvP nearby · riders are warned", "its words")
+	eq(v.pvp.label.wuberText, "Danger nearby · riders are warned", "its words")
 	eq(v.pvp.colour, "red", "red at level 2")
 	level = 1
 	D.RefreshNow()
@@ -745,7 +745,7 @@ test("r8 driver e2e: Cal fights an enemy player; Ana's console shows the PvP chi
 	w:advance(8)
 	ana.W.Driver.RefreshNow()
 	ok(v.pvp and H.visible(v.pvp), "the chip shows on Ana's console: " .. texts(ana))
-	eq(v.pvp.label.wuberText, "PvP nearby · riders are warned", "its words")
+	eq(v.pvp.label.wuberText, "Danger nearby · riders are warned", "its words")
 	eq(v.pvp.colour, "red", "a hot drop: red")
 	T.clean(w)
 end)

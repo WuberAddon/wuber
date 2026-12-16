@@ -379,10 +379,10 @@ local function buildConfirm(body)
 	T.Tip(pay, W.L["How you pay"], W.L["Nothing now. After the summon your driver opens a trade: you type the gold yourself and click Trade."])
 	s.pay = pay
 
-	-- PvP near the summon spot (5.6): a warning, never a block
+	-- danger at the summon spot (5.6): a warning, never a block
 	s.pvp = T.AlertCard(card, INNER, 64)
 	s.pvp:EnableMouse(true)
-	T.Tip(s.pvp, W.L["PvP near the summon"], W.L["Wuber saw a fight or enemy players near where you'll land. You can still book; be ready."])
+	T.Tip(s.pvp, W.L["Danger at the landing spot"], W.L["Wuber saw a fight or enemy players near where you'll land. You can still book; be ready."])
 	s.pvp:Hide()
 	-- "Use raincheck (covers 50s)" (5.8), on by default
 	local rc = CreateFrame("Frame", nil, card)
@@ -807,7 +807,12 @@ local function buildConfirm(body)
 		if head then
 			s.pvp:SetCompact(false)
 			s.pvp:SetAlert(head, body)
-			s.pvp.edge:SetColor("red")
+			-- amber for enemies seen, red for a fight
+			local tone = level >= 2 and "red" or "amber"
+			s.pvp.edge:SetColor(tone)
+			s.pvp.ring:SetVertexColor(T.RGB(tone))
+			s.pvp.mark:SetTextColor(T.RGB(tone))
+			s.pvp.head:SetTextColor(T.RGB(tone))
 			if not s.pvp:IsShown() then A.FadeIn(s.pvp, 0.2) end
 			blocks[#blocks + 1] = { frame = s.pvp, h = 64 }
 		else
