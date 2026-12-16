@@ -278,9 +278,10 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	if Mod.noteInvite then Mod.noteInvite(d) end
 	-- 2.7.2 (Item 19): channel driver with no realm type (field 29 missing/empty and field 15 realm unknown)
 	-- gets one reachability ping whisper per 30 minutes to drop unreachable cross-realm drivers,
-	-- respecting outbox room (kRoom) and Q_CAP headroom so ring/table turns are never starved.
-	if d.via == "CHANNEL" and not d.whisperAt and (not theirs or theirs == "") and not (W.DriverBeacon and W.DriverBeacon())
-		and not W.net.cantSend and addr then
+	-- when our own ruleset is known, respecting outbox room (kRoom) and Q_CAP headroom.
+	local myRuleset = type(W.Ruleset) == "function" and W.Ruleset() or nil
+	if myRuleset and myRuleset ~= "" and d.via == "CHANNEL" and not d.whisperAt and (not theirs or theirs == "")
+		and not (W.DriverBeacon and W.DriverBeacon()) and not W.net.cantSend and addr then
 		local t = now()
 		local last = fb.reachPingAt and fb.reachPingAt[key]
 		if (not last or t - last >= NETK.REACH_PING_GAP) and (not TransportMod.kRoom or TransportMod.kRoom()) then
