@@ -218,10 +218,6 @@ D.screens.demand = function(parent)
 	s.note:SetWidth(320)
 	T.Lines(s.note, 2)
 	s.note:SetText(W.L["A bounty is a wish, not a payment: riders still pay your fare. Wuber never moves gold."])
-	s.empty = T.Text(b, "sub", "muted", "LEFT", "regular")
-	s.empty:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -6)
-	s.empty:SetWidth(320)
-	s.empty:SetText(W.L["Nobody is asking for a place right now."])
 	s.update = function()
 		local list = List(MAX_PLACES)
 		local y = 2
@@ -239,8 +235,18 @@ D.screens.demand = function(parent)
 			y = y + 64
 		end
 		for i = #list + 1, #s.rows do s.rows[i]:Hide() end
-		setShown(s.empty, #list == 0)
-		if #list == 0 then y = y + 30 end
+		if #list == 0 then
+			if not s.empty then
+				s.empty = T.Text(b, "sub", "muted", "LEFT", "regular")
+				s.empty:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -6)
+				s.empty:SetWidth(320)
+				s.empty:SetText(W.L["Nobody is asking for a place right now."])
+			end
+			s.empty:Show()
+			y = y + 30
+		elseif s.empty then
+			s.empty:Hide()
+		end
 		s.note:ClearAllPoints()
 		s.note:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(y + 4))
 		sh:SetSheetHeight(66 + y + 40)

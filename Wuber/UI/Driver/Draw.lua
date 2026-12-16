@@ -241,20 +241,67 @@ local function sweep(hero)
 	end)
 end
 
--- the slot's own words show only while no big button is docked over it
-local function slotWords(v, docked)
+local drawEpoch, themeHooked = 0, false
+local function bumpDrawEpoch() drawEpoch = drawEpoch + 1 end
+W.Listen("FONT_READY", bumpDrawEpoch)
+W.Listen("THEME", bumpDrawEpoch)
+W.Listen("THEME_CHANGED", bumpDrawEpoch)
+local function ensureDrawHooks()
+	if themeHooked then return end
+	themeHooked = true
+	if T and type(T.OnTheme) == "function" then T.OnTheme(Mod, bumpDrawEpoch) end
+	if T and type(T.RefreshText) == "function" then
+		local orig = T.RefreshText
+		T.RefreshText = function(...)
+			bumpDrawEpoch()
+			return orig(...)
+		end
+	end
+end
+
+-- (speed, 2.7.2, safe subset of #915) What this file alone shows, paints and writes is remembered on the widget
+-- and skipped when unchanged, invalidated when theme, font or text refreshes.
+local function shownAt(f, key, on)
+	on = on and true or false
+	if f.wuberDrawn == nil or f.wuberDrawnEpoch ~= drawEpoch then
+		f.wuberDrawn = {}
+		f.wuberDrawnEpoch = drawEpoch
+	end
+	if f.wuberDrawn[key] ~= on then
+		f.wuberDrawn[key] = on
+		setShown(f[key], on)
+	end
+end
+
+local function paintAt(slice, colour, alpha)
+	if slice.wuberPaintEpoch ~= drawEpoch or slice.colour ~= colour or slice.alpha ~= alpha then
+		slice.wuberPaintEpoch = drawEpoch
+		slice:SetColor(colour, alpha)
+	end
+end
+
+local function wordsAt(fs, text)
+	if fs.wuberWordsEpoch ~= drawEpoch or fs.wuberText ~= text then
+		fs.wuberWordsEpoch = drawEpoch
+		fs:SetText(text)
+	end
+end
+
+-- the slot's own words show only while no big button is docked over it (noLine: idle or closed draws no line)
+local function slotWords(v, docked, noLine)
 	local slot = v.slot
-	setShown(slot.title, not docked)
-	setShown(slot.sub, not docked)
-	setShown(slot.bar, not docked)
+	shownAt(slot, "title", not docked)
+	shownAt(slot, "sub", not docked)
+	shownAt(slot, "bar", not docked and not noLine)
 end
 D.SlotWords = slotWords
 
 local function drawSlot(v)
+	ensureDrawHooks()
 	local plan = dr("Plan")
 	plan = type(plan) == "table" and plan or {}
 	local slot, hero = v.slot, v.hero
-	slot.title:SetText(S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"]))
+	wordsAt(slot.title, S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"]))
 	local T = W.Theme
 	if T and T.SIZE and T.SetFont then
 		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"
@@ -264,24 +311,23 @@ local function drawSlot(v)
 		end
 		if T.Fit then pcall(T.Fit, slot.title) end
 	end
-	slot.sub:SetText(S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
+	wordsAt(slot.sub, S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
 	local pc = S(plan.color) or "off"
 	local colour = ({ go = "gold", wait = "amber", alert = "red", off = "off", idle = "off" })[pc] or "accent"
-	slot.barFill:SetColor(colour)
+	paintAt(slot.barFill, colour)
 	local look = HERO[pc] or HERO.off
 	-- the colours keep alpha 1; how strong each is, is the region's alpha
-	hero.glow:SetColor(look[1])
+	paintAt(hero.glow, look[1])
 	hero.glow:SetAlpha(look[2])
-	hero.rim:SetColor(look[3])
+	paintAt(hero.rim, look[3])
 	hero.rim:SetAlpha(look[4])
 	hero.fill:Paint(look[5])
 	local B = DR.Button
-	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown())
-	if colour == "off" then setShown(slot.bar, false) end -- S3: no line while idle or closed
+	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown(), colour == "off") -- S3: no line while idle or closed
 	-- Skip in the card's top band (not secure: it may come and go in a fight)
 	-- (2.7.0) "Gift ride" once the ride is under way (Build.lua D.PillKind)
-	setShown(v.skip, D.PillKind() ~= nil)
-	if v.skip:IsShown() then v.skip.label:SetText(D.PillWord()) end
+	shownAt(v, "skip", D.PillKind() ~= nil)
+	if v.skip:IsShown() then wordsAt(v.skip.label, D.PillWord()) end
 	-- a new click is due: one sweep of light
 	local due = plan.type ~= nil
 	if due and not hero.wasDue and hero:IsVisible() then sweep(hero) end
@@ -289,18 +335,19 @@ local function drawSlot(v)
 end
 
 local function drawControls(v)
+	ensureDrawHooks()
 	local open, paused = IsOpen(), IsPaused()
 	local helper = D.Role() == "helper"
 	local raid = RaidMode()
-	setShown(v.open, not helper)
-	setShown(v.clock, not helper and not raid)
-	setShown(v.pause, not helper)
-	setShown(v.advert, not helper and not raid)
-	setShown(v.pick, not helper and raid)
+	shownAt(v, "open", not helper)
+	shownAt(v, "clock", not helper and not raid)
+	shownAt(v, "pause", not helper)
+	shownAt(v, "advert", not helper and not raid)
+	shownAt(v, "pick", not helper and raid)
 	-- the Sell / Raid header: for the character that runs the service
 	local runs = D.Role() == "driver" and (type(DR.SetMode) == "function" or raid)
 	local bar = runs and (adv() or raid or inRaid())
-	setShown(v.modeBar, bar)
+	shownAt(v, "modeBar", bar)
 	if bar and v.modeBar.value ~= (raid and "raid" or "sell") then v.modeBar:SetValue(raid and "raid" or "sell") end
 	-- (design 2, P2) the switch is in the header zone, left of the window's buttons (D.PlaceModeBar, looked at on
 	-- every draw: the fold button comes and goes): it takes 2 more than the buttons do. Only when its words do not
@@ -345,8 +392,8 @@ local function drawControls(v)
 		return
 	end
 	local shiftMins = D.ShiftMinutes()
-	v.clock.label:SetText(shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
-	v.clock.fill:SetColor(shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
+	wordsAt(v.clock.label, shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
+	paintAt(v.clock.fill, shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
 	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
 	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
 	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true))

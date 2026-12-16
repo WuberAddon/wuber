@@ -336,3 +336,30 @@ test("script runs: the place clear of the action bars is the same place as befor
 	ok(r.ops <= 150000, "29 bars: " .. M.line(r))
 	T.clean(w)
 end)
+
+test("script runs: demand1 first open builds at most 20 widgets when empty, and lazy-creates s.empty", function()
+	local w, c = Scenes.world(H, {})
+	c.W.UI.Toggle(true) w:advance(1)
+	c.W.UI.SelectTab("Drive") w:advance(1)
+	local sess = M.open(c)
+	local r = sess:run("demand1 empty", function() c.W.Driver.ShowScreen("demand") end)
+	sess:close()
+	ok(r.new <= 20, "empty demand1 new widgets <= 20 (got " .. r.new .. "): " .. M.line(r))
+	local s = c.W.UI.drive.screens.demand
+	ok(s and s.empty and s.empty:IsShown(), "s.empty created and shown when empty")
+	T.clean(w)
+
+	local w2, c2 = Scenes.world(H, {})
+	c2.W.Bounty.Demand = function()
+		return { { place = "Gadgetzan", riders = 3, low = 5000, high = 10000, newest = 120 } }
+	end
+	c2.W.UI.Toggle(true) w2:advance(1)
+	c2.W.UI.SelectTab("Drive") w2:advance(1)
+	local sess2 = M.open(c2)
+	local r2 = sess2:run("demand1 1 row", function() c2.W.Driver.ShowScreen("demand") end)
+	sess2:close()
+	local s2 = c2.W.UI.drive.screens.demand
+	ok(s2 and s2.empty == nil, "s.empty is not created when demand has rows")
+	ok(r2.new <= 36, "non-empty demand1 new widgets <= 36 (got " .. r2.new .. "): " .. M.line(r2))
+	T.clean(w2)
+end)
