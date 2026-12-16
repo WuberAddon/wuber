@@ -4540,6 +4540,11 @@ L["Effects: full."] = "特效：完整。"
 L["Effects: light."] = "特效：轻量。"
 L["Effects: off."] = "特效：关闭。"
 L["Use /wuber fx off, light or on."] = "请使用 /wuber fx off、light 或 on。"
+-- UI/Settings/Rows.lua, UI/StreamMark.lua (2.7.2: Streaming: login cover marker)
+L["Streaming: login cover marker"] = "直播：登录遮挡标记"
+L["A tiny mark the Wuber Streamer Kit looks for."] = "Wuber Streamer Kit 会寻找的一个小标记。"
+L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."] = "开启：你在游戏世界中时，Wuber 会在游戏画面左上角画一个很小的双色方块。Wuber Streamer Kit 会在 OBS 中寻找它，只有方块在时才在直播中显示你的游戏，因此登录界面和你的账号名称永远不会出现在观众面前。工具包的叠加层会遮住这个方块。不会向其他玩家发送任何内容。关闭：不画方块。"
+L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "直播 串流 主播 obs 登录 遮挡 标记 账号 名称 隐藏 隐私 工具包"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"
