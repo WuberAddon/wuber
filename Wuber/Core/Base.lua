@@ -4,7 +4,7 @@
 --   defaults and W.InitDB / W.Char.
 -- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
 --   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.VIG_CODES, W.VIG_REVOKED, W.MIN_PRICE,
---   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.SetRuleset, W.RulesetChosen, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
+--   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced
 -- Internals: (none)
@@ -326,6 +326,46 @@ local function namedRuleset()
 	return rs, r, n
 end
 
+-- The realm type the game itself names now (nil: it names none, so memory or the player's choice answers).
+function W.NamedRuleset()
+	return (namedRuleset())
+end
+
+-- This character's saved entry, made when missing.
+local function charEntry(chars, me)
+	local c = chars[me]
+	if type(c) ~= "table" then
+		c = {}
+		chars[me] = c
+	end
+	return c
+end
+
+-- Saves rs beside this character with the server it holds for (`id`), and whether the player chose it. Characters are
+-- saved by name, and a same-named one on another server (another ruleset) shares the entry.
+local function setChar(c, rs, id, chosen)
+	if c.ruleset ~= rs then c.ruleset = rs end
+	if id and c.rulesetServer ~= id then c.rulesetServer = id end
+	if c.rulesetChosen ~= chosen then c.rulesetChosen = chosen end
+end
+
+local function serverMemory(db, id)
+	local sr = id and type(db.serverRuleset) == "table" and db.serverRuleset[id] or nil
+	return type(sr) == "string" and RULESETS[sr] and sr or nil
+end
+
+local function serverChosen(db, id)
+	return id ~= nil and type(db.serverRulesetChosen) == "table" and db.serverRulesetChosen[id] == true
+end
+
+local function keepServer(db, id, rs)
+	if type(db.serverRuleset) ~= "table" then db.serverRuleset = {} end
+	db.serverRuleset[id] = rs
+end
+
+-- With no realm named: the player's choice for this server, then the founders' server list (2.7.1 could save another
+-- character's type for a server), then what is known of this server, then this character's memory (never one made on
+-- another server).
 function W.Ruleset()
 	local rs, r, n = namedRuleset()
 	local db, me = W.db, W.myKey
@@ -333,70 +373,38 @@ function W.Ruleset()
 		and db.chars or nil
 	local id = playerServerId()
 	if rs then
-		if chars and RULESETS[rs] then
-			local c = chars[me]
-			if type(c) ~= "table" then
-				c = {}
-				chars[me] = c
-			end
-			if c.ruleset ~= rs then c.ruleset = rs end
-			if c.rulesetChosen then c.rulesetChosen = nil end
-		end
+		if chars and RULESETS[rs] then setChar(charEntry(chars, me), rs, id, nil) end
 		if id and type(db) == "table" and RULESETS[rs] then
-			if type(db.serverRuleset) ~= "table" then db.serverRuleset = {} end
-			if db.serverRuleset[id] ~= rs then db.serverRuleset[id] = rs end
-			if type(db.serverRulesetChosen) == "table" and db.serverRulesetChosen[id] then db.serverRulesetChosen[id] = nil end
+			if serverMemory(db, id) ~= rs then keepServer(db, id, rs) end
+			if serverChosen(db, id) then db.serverRulesetChosen[id] = nil end
 		end
 		return rs
 	end
 	if not chars then return nil end
-	local c = chars[me]
-	if id and type(db.serverRuleset) == "table" and type(db.serverRulesetChosen) == "table" and db.serverRulesetChosen[id] == true then
-		local sr = db.serverRuleset[id]
-		if type(sr) == "string" and RULESETS[sr] then
-			if type(c) ~= "table" then
-				c = {}
-				chars[me] = c
-			end
-			if c.ruleset ~= sr then c.ruleset = sr end
-			c.rulesetChosen = true
-			return sr
-		end
+	local c = type(chars[me]) == "table" and chars[me] or nil
+	local sr = serverMemory(db, id)
+	if sr and serverChosen(db, id) then
+		setChar(charEntry(chars, me), sr, id, true)
+		return sr
 	end
-	if type(c) == "table" and c.rulesetChosen == true and type(c.ruleset) == "string" and RULESETS[c.ruleset] then
-		return c.ruleset
-	end
+	local m = c and type(c.ruleset) == "string" and RULESETS[c.ruleset] and c.ruleset or nil
+	local from = c and (c.rulesetServer or c.server) -- (2.7.1 saved no .rulesetServer; .server is the last one logged)
+	if m and id and from and from ~= id then m = nil end
+	-- a choice: with a server number it is the one saved for that number (above)
+	if m and c.rulesetChosen == true and (not id or c.rulesetServer == id) then return m end
 	if (r and r ~= "") or (n and n ~= "") then return nil end -- named: the name decides unless the player chose
-	local m = type(c) == "table" and c.ruleset or nil
-	if type(m) == "string" and RULESETS[m] then
-		if id then
-			if type(db.serverRuleset) ~= "table" then db.serverRuleset = {} end
-			if db.serverRuleset[id] == nil then db.serverRuleset[id] = m end
-		end
-		return m
+	if id and W.FOUNDER_SERVERS[id] then
+		setChar(charEntry(chars, me), W.FOUNDER_RULESET, id, nil)
+		keepServer(db, id, W.FOUNDER_RULESET)
+		return W.FOUNDER_RULESET
 	end
-	-- nothing named, nothing remembered on this character: check account-wide server memory, then founders' list
-	if id then
-		local sr = type(db.serverRuleset) == "table" and db.serverRuleset[id] or nil
-		if type(sr) == "string" and RULESETS[sr] then
-			if type(c) ~= "table" then
-				c = {}
-				chars[me] = c
-			end
-			c.ruleset = sr
-			if type(db.serverRulesetChosen) == "table" and db.serverRulesetChosen[id] then c.rulesetChosen = true end
-			return sr
-		end
-		if W.FOUNDER_SERVERS[id] then
-			if type(c) ~= "table" then
-				c = {}
-				chars[me] = c
-			end
-			c.ruleset = W.FOUNDER_RULESET
-			if type(db.serverRuleset) ~= "table" then db.serverRuleset = {} end
-			db.serverRuleset[id] = W.FOUNDER_RULESET
-			return W.FOUNDER_RULESET
-		end
+	if sr then
+		setChar(charEntry(chars, me), sr, id, nil)
+		return sr
+	end
+	if m then
+		if id then keepServer(db, id, m) end
+		return m
 	end
 	return nil
 end
@@ -412,8 +420,7 @@ function W.SetRuleset(rs)
 			c = {}
 			db.chars[me] = c
 		end
-		c.ruleset = rs
-		c.rulesetChosen = true
+		setChar(c, rs, playerServerId(), true)
 	end
 	local id = playerServerId()
 	if id then
@@ -439,13 +446,18 @@ function W.RulesetChosen()
 	if rs then return false end
 	local db, me = W.db, W.myKey
 	if type(db) ~= "table" then return false end
+	local id = playerServerId()
+	if serverChosen(db, id) then return true end
 	if type(db.chars) == "table" and type(me) == "string" and me ~= "?" and me ~= "" then
 		local c = db.chars[me]
-		if type(c) == "table" and c.rulesetChosen == true then return true end
+		if type(c) == "table" and c.rulesetChosen == true then return not id or c.rulesetServer == id end
 	end
-	local id = playerServerId()
-	if id and type(db.serverRulesetChosen) == "table" and db.serverRulesetChosen[id] == true then return true end
 	return false
+end
+
+-- This character's server number, the middle of its GUID (nil: not known).
+function W.ServerId()
+	return playerServerId()
 end
 
 -- Whether this client may whisper the founders (it plays on their ruleset).
@@ -479,7 +491,11 @@ function W.SaveCharFacts()
 		end
 	end
 	local id = playerServerId()
-	if id and c.server ~= id then c.server = id end
+	if id and c.server ~= id then
+		-- the old number is what a memory without one (2.7.1) was made on: keep it beside the memory
+		if c.ruleset and not c.rulesetServer then c.rulesetServer = c.server end
+		c.server = id
+	end
 	W.Ruleset()
 	return c.faction, c.server
 end
