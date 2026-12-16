@@ -250,8 +250,12 @@ local function ensureDrawHooks()
 	if themeHooked then return end
 	themeHooked = true
 	if T and type(T.OnTheme) == "function" then T.OnTheme(Mod, bumpDrawEpoch) end
-	if T and type(T.RefreshText) == "function" and type(hooksecurefunc) == "function" then
-		hooksecurefunc(T, "RefreshText", bumpDrawEpoch)
+	if T and type(T.RefreshText) == "function" then
+		local orig = T.RefreshText
+		T.RefreshText = function(...)
+			bumpDrawEpoch()
+			return orig(...)
+		end
 	end
 end
 
