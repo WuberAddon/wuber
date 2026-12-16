@@ -1435,13 +1435,13 @@ return function(Hunt)
 			local c, d = firstDriver(ctx)
 			if (tonumber(ctx.W.drivers[key(d.name)].danger) or 0) > 0 then ctx:na("the driver already shows danger") end
 			openConfirm(ctx, d)
-			if has(ctx, "Hot drop", true) then ctx:fail("The driver has no enemies near and the booking screen warns of a hot drop.", onScreen(ctx)) end
+			if has(ctx, "Danger at the landing spot", true) then ctx:fail("The driver has no enemies near and the booking screen warns of a hot drop.", onScreen(ctx)) end
 			enemyAtDriver(ctx, c, false)
 			if not (ctx.W.drivers[key(d.name)] and (tonumber(ctx.W.drivers[key(d.name)].danger) or 0) > 0) then
 				ctx:cannot("the driver's warning never reached me")
 			end
 			openConfirm(ctx, d)
-			if not has(ctx, "Hot drop", true) then
+			if not has(ctx, "Danger at the landing spot", true) then
 				ctx:fail(("An enemy player stands by %s, you open their booking screen, and it does not warn of a hot drop."):format(d.name), onScreen(ctx))
 			end
 		end,
@@ -1462,7 +1462,7 @@ return function(Hunt)
 				ctx:cannot("the driver's warning never reached me")
 			end
 			openConfirm(ctx, d)
-			if not has(ctx, "Hot drop", true) then ctx:na("no hot-drop warning is up") end
+			if not has(ctx, "Danger at the landing spot", true) then ctx:na("no hot-drop warning is up") end
 			local ok = pcall(ctx.me.clickText, ctx.me, "^Request summon", { pattern = true })
 			if not ok then ctx:fail("A hot-drop warning is up on the booking screen and there is no Request summon button.", onScreen(ctx)) end
 			ctx:note("click Request summon")

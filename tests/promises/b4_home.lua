@@ -617,8 +617,8 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4home.pvp_shield_shown_and_tooltip",
 		area = "Home",
-		text = "When a driver's summon spot has PvP danger reported, their row on Home shows a shield whose tooltip warns PvP near the summon.",
-		source = "Wuber/UI/Rider/Cards.lua:464-491 (PvP near the summon / You may land in a fight.)",
+		text = "When a driver's summon spot has PvP danger reported, their row on Home shows a shield whose tooltip warns Danger at the landing spot.",
+		source = "Wuber/UI/Rider/Cards.lua:464-491 (Danger at the landing spot / You may land in a fight.)",
 		kind = "scenario",
 		when = function(sit) return riderish(sit) and is(sit, "net", { one = true, many = true }) and is(sit, "role", "rider") end,
 		check = function(ctx)
@@ -639,7 +639,7 @@ return function(Hunt)
 				ctx:fail("A driver has PvP danger at their summon spot and no shield shows on their row.", joined(ctx))
 			end
 			local tip = hoverTip(ctx, c.shield)
-			if not (tip:find("PvP near the summon", 1, true) and tip:find("You may land in a fight", 1, true)) then
+			if not (tip:find("Danger at the landing spot", 1, true) and tip:find("You may land in a fight", 1, true)) then
 				ctx:fail(("Hovering the PvP shield shows '%s' instead of the PvP warning."):format(tip), joined(ctx))
 			end
 		end,

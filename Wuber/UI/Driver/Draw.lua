@@ -880,7 +880,7 @@ local function drawScrollBanners(v, y)
 	return y
 end
 
--- (2.3) "PvP nearby · riders are warned": a chip while Drive.Danger's level is 1 or
+-- (2.3) "Danger nearby · riders are warned": a chip while Drive.Danger's level is 1 or
 -- 2 (made the first time it shows; no setting hides it)
 local function drawDanger(v, y)
 	local level, ago = dr("DangerLevel")
@@ -892,7 +892,7 @@ local function drawDanger(v, y)
 	if not v.pvp then
 		v.pvp = T.Chip(v.scroll.content, "", "amber")
 		v.pvp:EnableMouse(true)
-		T.Tip(v.pvp, W.L["PvP nearby"], function(self)
+		T.Tip(v.pvp, W.L["Danger nearby"], function(self)
 			local mins = self.ago and math.max(1, math.floor(self.ago / 60 + 0.5))
 			if self.level >= 2 then
 				return (mins and W.Lf("Your crew fought enemy players %d min ago.", mins) or W.L["Your crew fought enemy players a few minutes ago."])
@@ -904,7 +904,7 @@ local function drawDanger(v, y)
 		end)
 	end
 	v.pvp.level, v.pvp.ago = level, N(ago)
-	v.pvp:SetChip(W.L["PvP nearby · riders are warned"], level >= 2 and "red" or "amber")
+	v.pvp:SetChip(W.L["Danger nearby · riders are warned"], level >= 2 and "red" or "amber")
 	v.pvp:ClearAllPoints()
 	v.pvp:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	v.pvp:Show()

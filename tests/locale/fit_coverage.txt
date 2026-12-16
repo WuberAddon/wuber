@@ -275,6 +275,7 @@ drawn	Crowns over heads (nameplates)
 drawn	Custom
 drawn	Customers
 drawn	Dan Rider
+drawn	Danger nearby · riders are warned
 drawn	Day %d of your streak.
 drawn	Day Saver
 drawn	Daylight
@@ -573,7 +574,6 @@ drawn	Public chat: "wtb tp" now counts as a summon request, and "wts tp" as a su
 drawn	Put %s in the trade window for %s.
 drawn	PvE
 drawn	PvP
-drawn	PvP nearby · riders are warned
 drawn	RIDERS CANNOT SEE YOU: crew not complete.
 drawn	RIDERS SEE YOU AS BUSY: crew on call
 drawn	RP

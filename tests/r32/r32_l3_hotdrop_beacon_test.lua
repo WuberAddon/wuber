@@ -1,7 +1,7 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
--- HUNT-33: a rider booked before PvP danger starts sees "Hot drop" from the driver's beacon (D field
+-- HUNT-33: a rider booked before PvP danger starts sees "Danger at the landing spot" from the driver's beacon (D field
 -- 18) even when the live tracker's last phase message said no danger.
 
 local ANA = "Ana Smith"
@@ -28,7 +28,7 @@ end
 test("r32 l3: tracker said no danger, the driver's beacon says a fight -> Hot drop", function()
 	local w, r, s = setup({ phase = "q", danger = 0, need = 2 }, { danger = 2, dangerSecs = 120 })
 	ok(s.alertHead and H.visible(s.alert), "the warning card is up")
-	eq(s.alert.head.wuberText, "Hot drop", "its head")
+	eq(s.alert.head.wuberText, "Danger at the landing spot", "its head")
 	ok(tostring(s.alert.body and s.alert.body.wuberText):find("fought enemy players", 1, true), "the beacon's fight words")
 	T.clean(w)
 end)
@@ -40,13 +40,13 @@ test("r32 l3: danger starts after booking: the beacon's level shows without a ne
 	r.W.UI.Refresh(true)
 	w:advance(1)
 	ok(s.alertHead and H.visible(s.alert), "the card is up from the beacon")
-	eq(s.alert.head.wuberText, "Hot drop", "its head")
+	eq(s.alert.head.wuberText, "Danger at the landing spot", "its head")
 	T.clean(w)
 end)
 
 test("r32 l3: the tracker's level still shows when the beacon has none", function()
 	local w, r, s = setup({ phase = "c", danger = 2, need = 2 }, { danger = 0 })
 	ok(s.alertHead and H.visible(s.alert), "the card is up from the tracker")
-	eq(s.alert.head.wuberText, "Hot drop", "its head")
+	eq(s.alert.head.wuberText, "Danger at the landing spot", "its head")
 	T.clean(w)
 end)
