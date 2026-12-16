@@ -187,3 +187,66 @@ test("hide names: on, the rider's gifted-ride toasts and the Stowaways card draw
 	eq(#w.errors, 0, table.concat(w.errors, "; "))
 	T.clean(w)
 end)
+
+-- (2.7.2) Eats buyer status text, FirstFareCard via DRIVE_PAID, Bell W.Print lines, and Wrapped Favourite driver slide/summary
+test("hide names: on, Eats.StatusText, FirstFareCard, Bell prints, and Wrapped slides never draw a name", function()
+	local w, r, W = riderWorld()
+	W.db.streamHide = true
+
+	-- 1) Eats.StatusText
+	local st = plain(W.Eats.StatusText({ mageName = "Zebulon Quillon", state = "waiting" }))
+	eq(leaks(st), "", "Eats.StatusText leaks: " .. st)
+	ok(st:find("Mage ", 1, true), "Eats.StatusText numbers the mage: " .. st)
+
+	-- 2) Wrapped Slides (Favourite driver slide + summary slide)
+	local slides = W.Mod("UI.Rider.Wrapped").Slides({ rides = 5, places = 2, saved = 300, topDriver = "Zebulon", topDriverN = 3 })
+	local wrappedOut = {}
+	for _, sl in ipairs(slides) do
+		if sl.big then wrappedOut[#wrappedOut + 1] = plain(sl.big) end
+		for _, ln in ipairs(sl.lines or {}) do wrappedOut[#wrappedOut + 1] = plain(ln) end
+	end
+	local wrappedText = table.concat(wrappedOut, " | ")
+	eq(leaks(wrappedText), "", "Wrapped slides leak: " .. wrappedText)
+	ok(wrappedText:find("Driver ", 1, true), "Wrapped slides number the top driver: " .. wrappedText)
+	T.clean(w)
+
+	-- 3) FirstFareCard via DRIVE_PAID: keeps raw who so numbering matches W.ShowName("Ferris Wrenlow", "rider", "as")
+	local w2 = T.newWorld()
+	local a = T.driver(w2, T.ANITA, { spot = "Undercity", saved = { Wuber = { coach = false } } })
+	w2:advance(45)
+	local W2 = a.W
+	W2.db.streamHide = true
+	local ch = W2.Char()
+	if type(ch) == "table" then ch.firstFareSeen = nil; ch.firstFare = nil end
+	W2.Drive.RankInfo = function() return { n = 1, rung = 1, title = "Learner", nextAt = 10 } end
+	local expected = plain(W2.ShowName("Ferris Wrenlow", "rider", "as"))
+	W2.Fire("DRIVE_PAID", "Ferris Wrenlow", 5000, 0, nil, true, "t")
+	w2:advance(1)
+	local cardText = all(a)
+	eq(ch.firstFare and ch.firstFare.who, "Ferris Wrenlow", "DRIVE_PAID stores raw who")
+	eq(leaks(cardText), "", "FirstFareCard leaks: " .. cardText)
+	ok(cardText:find(expected, 1, true), "FirstFareCard keeps consistent rider numbering (" .. expected .. "): " .. cardText)
+
+	-- 4) Bell W.Print lines (offline alert char + team learned)
+	local printed = {}
+	local origPrint = W2.Print
+	W2.Print = function(msg) printed[#printed + 1] = plain(msg) end
+	W2.Drive.BellSet("Zebulon Quillon")
+	w2:advance(1)
+	a:fire("CHAT_MSG_SYSTEM", "No player named 'Zebulon Quillon' is currently playing.")
+	w2:advance(1)
+	local p1 = table.concat(printed, " | ")
+	eq(leaks(p1), "", "Bell offline print leaks: " .. p1)
+	ok(p1:find("Driver ", 1, true), "Bell offline print numbers the driver: " .. p1)
+
+	printed = {}
+	a:fire("CHAT_MSG_ADDON", "WUBERT", "BH~1~Rides~zebulon quillon,marigold thistle~Zebulon~2.4.4", "WHISPER", "Zebulon Quillon")
+	w2:advance(1)
+	local p2 = table.concat(printed, " | ")
+	eq(leaks(p2), "", "Bell team print leaks: " .. p2)
+	ok(p2:find("Driver ", 1, true), "Bell team print numbers the drivers: " .. p2)
+	W2.Print = origPrint
+
+	eq(#w2.errors, 0, table.concat(w2.errors, "; "))
+	T.clean(w2)
+end)

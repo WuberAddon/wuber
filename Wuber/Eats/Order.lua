@@ -542,7 +542,7 @@ end
 -- the buyer's status line for an order (Eats.Order's copy)
 function Eats.StatusText(o)
 	if type(o) ~= "table" then return nil end
-	local name = tostring(o.mageName or "?")
+	local name = W.ShowName(tostring(o.mageName or "?"), "mage", "as")
 	local s = o.state
 	if s == "waiting" then return W.Lf("Waiting for %s to answer", name) end
 	if s == "accepted" then return W.Lf("%s accepted. Your Mage is on the way.", name) end
