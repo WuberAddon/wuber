@@ -107,9 +107,9 @@ local function limitOf(kind) return kind == "advert" and (N(DR.ADVERT_MAX) or 20
 local mside -- (2.3) the messages page's side pane, once it has unfolded (D.FOLD.messages)
 local SIDE_W = 324 -- what fits in it at x PAD (18 px padding, as the rider's pages)
 
--- the rows: title and when only (the chosen one lit when unfolded); returns the list's height
+-- the rows: title only (the chosen one lit when unfolded); returns the list's height
 local function layRows(s, wide)
-	local y = 32
+	local y = 8
 	for _, r in ipairs(s.rows) do
 		local h = r.rowH or 40
 		r:SetHeight(h)
@@ -117,8 +117,6 @@ local function layRows(s, wide)
 		r:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -y)
 		r.title:ClearAllPoints()
 		r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -12)
-		r.when:ClearAllPoints()
-		r.when:SetPoint("TOPRIGHT", r, "TOPRIGHT", -12, -13)
 		r.bg:SetColor((wide and r.kind == s.kind) and "raised" or "card")
 		y = y + h + 6
 	end
@@ -347,13 +345,9 @@ D.screens.messages = function(parent)
 	st.screens.messages = s
 	local c = s.content
 	s.rows = {}
-	s.intro = para(c, "caption", "muted", INNER - 8, 2)
-	s.intro:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -4)
-	s.intro:SetText(W.L["Your whispers. Tap one to change it."])
-	local y = 32
+	local y = 8
 	for i, kind in ipairs(MSG_ORDER) do
 		local m = MESSAGES[kind]
-		local listWhen = m.list ~= nil and m.list or m[2]
 		local r = CreateFrame("Button", nil, c)
 		r:SetSize(INNER, 40)
 		r:RegisterForClicks("LeftButtonUp")
@@ -368,31 +362,15 @@ D.screens.messages = function(parent)
 			r.title:SetText(m[1])
 			tw = T.TextWidth(r.title)
 		end
-		local titleW = listWhen == "" and (INNER - 28) or math.min(INNER - 126, math.ceil(tw * 1.05) + 4)
+		local titleW = INNER - 28
 		r.title:SetWidth(titleW)
 		T.Lines(r.title, 2)
 		r.title:SetText(m[1])
 		-- without Inter T.Lines does not wrap by itself: a title wider than its room takes its second line here
 		local twoLines = T.poppins == false and tw > titleW and D.WrapLines
 		if twoLines then D.WrapLines(r.title, 2) end
-		-- (w4) the game draws some words wider than the estimate (Cyrillic, Chinese): once cut, the game's own width decides
-		if listWhen ~= "" and T.CutOneLine(r.title) then
-			titleW = math.min(INNER - 126, math.ceil(T.TextWidth(r.title) * 1.05) + 4)
-			r.title:SetWidth(titleW)
-		end
-		r.when = T.Text(r, "caption", "muted", "RIGHT", "regular")
-		r.when:SetPoint("TOPRIGHT", r, "TOPRIGHT", -12, -13)
-		local whenW = math.max(100, INNER - 38 - titleW)
-		r.when:SetWidth(whenW)
-		T.Lines(r.when, 3)
-		r.when:SetText(listWhen)
-		setShown(r.when, listWhen ~= "")
 		local th = wrapH(math.max(twoLines and 2 or 1, T.ParaLines(m[1], "body", "bold", titleW)), "body")
-		local wh = 0
-		if listWhen ~= "" then
-			wh = wrapH(math.max(1, T.ParaLines(listWhen, "caption", "regular", whenW)), "caption")
-		end
-		local h = math.max(40, math.ceil(math.max(th, wh)) + 24)
+		local h = math.max(40, math.ceil(th) + 24)
 		r.rowH = h
 		r:SetHeight(h)
 		r.kind = kind
@@ -515,7 +493,6 @@ D.screens.messages = function(parent)
 		edFoot(e, true)
 		if wide then
 			s.title:SetText(W.L["Messages"])
-			s.intro:Show()
 			for _, r in ipairs(s.rows) do
 				r:Show()
 				r.bg:SetColor(r.kind == kind and "raised" or "card")
@@ -536,7 +513,6 @@ D.screens.messages = function(parent)
 				D.WrapLines(s.title, 2)
 			end
 			for _, r in ipairs(s.rows) do r:Hide() end
-			s.intro:Hide()
 			s.scroll:ScrollTo(0, true)
 		end
 		s.preview()
@@ -549,7 +525,6 @@ D.screens.messages = function(parent)
 		s.editor:Hide()
 		edFoot(s.editor, false)
 		pcall(s.editor.field.edit.ClearFocus, s.editor.field.edit)
-		s.intro:Show()
 		for _, r in ipairs(s.rows) do
 			r:Show()
 		end

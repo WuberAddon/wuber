@@ -1299,16 +1299,8 @@ function D.BuildHeatmap(parent, w)
 	local hm = T.Card(parent, w, 196, { colour = "card", radius = 18, shadow = false })
 	hm.title = T.Text(hm, "body", "white", "LEFT", "bold")
 	hm.title:SetPoint("TOPLEFT", hm, "TOPLEFT", 14, -14)
-	hm.title:SetWidth(w - 118)
+	hm.title:SetWidth(w - 28)
 	hm.title:SetText(W.L["Best hours, last 7 days"])
-	hm.sub = T.Text(hm, "caption", "muted", "RIGHT", "regular")
-	hm.sub:SetPoint("TOPRIGHT", hm, "TOPRIGHT", -14, -16)
-	hm.sub:SetWidth(84)
-	-- (w4) a hint wider than its 84 takes two lines, a little higher, clear of the squares
-	if T.MeasureText(W.L["tap a square"], "caption", "regular") * 1.06 > 84 then
-		hm.sub:SetPoint("TOPRIGHT", hm, "TOPRIGHT", -14, -10)
-		D.WrapLines(hm.sub, 2)
-	end
 	local cw = math.floor((w - HM_LEFT - 14) / 24) -- 12 px columns on the 340 px card
 	hm.cw = cw
 	hm.cells, hm.days = {}, {}
@@ -1393,32 +1385,7 @@ function D.BuildHeatmap(parent, w)
 	T.Tip(hm, W.L["Peak hours"], W.L["Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. Outlined squares: riders asked while you were closed. Tap a square for its numbers."])
 	hm.key = D.BuildRampKey(hm)
 	hm.key:SetPoint("BOTTOMRIGHT", hm, "BOTTOMRIGHT", -14, 12)
-	hm.hollow = T.Text(hm, "caption", "muted", "LEFT", "regular")
-	hm.hollow:SetPoint("BOTTOMLEFT", hm, "BOTTOMLEFT", 14, 12)
-	local hollowW = w - 28 - hm.key.keyW - 8
-	local hollowText = W.L["Hollow: riders asked while closed."]
-	hm.hollow:SetWidth(hollowW)
-	hm.hollow:SetText(hollowText)
-	local lineH = T.DrawnSize("caption") + T.Spacing("caption")
-	local hmore = 0
-	local function isTruncated(fs) return type(fs.IsTruncated) == "function" and call(fs.IsTruncated, fs) == true end
-	if math.max(T.MeasureText(hollowText, "caption", "regular"), N((T.FitWidth(hm.hollow, hollowText))) or 0) * 1.15 > hollowW then
-		D.WrapLines(hm.hollow, 2)
-		hmore = lineH
-		if isTruncated(hm.hollow) then
-			hm.hollow:ClearAllPoints()
-			hm.hollow:SetPoint("BOTTOMLEFT", hm, "BOTTOMLEFT", 14, 12 + 16 + 4)
-			hm.hollow:SetWidth(w - 28)
-			D.WrapLines(hm.hollow, 2)
-			while (N(hm.hollow.wuberLines) or 2) < 4 and isTruncated(hm.hollow) do
-				D.WrapLines(hm.hollow, (N(hm.hollow.wuberLines) or 2) + 1)
-			end
-			local numLines = type(hm.hollow.GetNumLines) == "function" and N((call(hm.hollow.GetNumLines, hm.hollow)))
-			local lines = math.max(1, numLines or (N(hm.hollow.wuberLines) or 2))
-			hmore = 20 + (lines - 1) * lineH
-		end
-	end
-	hm.baseH = gy + 18 + 28 + 14 + 18 + hmore
+	hm.baseH = gy + 18 + 28 + 14 + 18
 	hm:SetHeight(hm.baseH)
 	return hm
 end
@@ -1521,7 +1488,6 @@ function D.PaintHeatmap(hm, days, scope)
 	local grid = D.HeatGrid(days, scope)
 	hm.grid = grid
 	hm.title:SetText(W.Lf("Best hours, last %s days", days))
-	hm.sub:SetText(W.L["tap a square"])
 	local bestDay, bestHour, best = D.BestSquare(grid)
 	local bestCell = nil
 	best = best or 0
