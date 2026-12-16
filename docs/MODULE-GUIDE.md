@@ -217,6 +217,7 @@ Settings panel, search, page navigation, and option rows/toggles/sliders. Read `
 - `Wuber/UI/Settings/Pages.lua` (`UI.Settings.Pages`): pushed Settings/Help/section page container, Help text (`UI.HELP_TITLE`, `UI.HELP`), and Blizzard AddOns options page builder.
 - `Wuber/UI/Settings/Panel.lua` (`UI.Settings.Panel`): Settings panel build/layout/update (`UI.BuildSettings`, `UI.OpenSettings`, `UI.CloseSettings`, `UI.LayoutSettings`) and `WuberOptionsPage`.
 - `Wuber/UI/Notes.lua` (`UI.Notes`): the screens of the player's private notes (empty module so far; a later step fills it).
+- `Wuber/UI/StreamMark.lua` (`UI.StreamMark`): "Streaming: login cover marker" (`WuberDB.streamMark`, off by default): a tiny two-colour block in the game's top-left corner while the player is in the world, which the Wuber Streamer Kit looks for in OBS to keep its login cover on everywhere else; a drawn texture only.
 
 ## `Wuber/Eats/`
 

@@ -117,6 +117,9 @@ test("themeswitcher b8: clicking Parchment, Ocean, Rose in Settings via Client:c
 			ok(sameRGB(ar, ag, ab, th.c.accent), id .. ": swatch accent matches theme accent")
 			ok(sameRGB(gr, gg, gb, th.c.gold), id .. ": swatch gold matches theme gold")
 
+			-- (2.7.2) the Theme row sits below the two Streaming rows: scroll the choice into view first, as a player does
+			c:scrollIntoView(btn)
+			w:advance(0.2)
 			c:clickOn(btn)
 			w:advance(0.2)
 			eq(c.W.db.theme, id, id .. ": saved to WuberDB.theme after clickOn")

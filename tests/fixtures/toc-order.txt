@@ -101,6 +101,7 @@ UI\Settings\Find.lua
 UI\Settings\Pages.lua
 UI\Settings\Panel.lua
 UI\Notes.lua
+UI\StreamMark.lua
 UI\Bird.lua
 UI\FlightPins.lua
 UI\InFlight.lua
