@@ -1737,8 +1737,8 @@ end
 
 -- (2.7.2) "Streaming: login cover marker": UI.StreamMark draws its block while in the world (it listens to SETTINGS).
 local function streamMarkRow(parent, y)
-	return toggleRow(parent, y, "streamMark", W.L["Streaming: login cover marker"], W.L["A tiny mark the Wuber Streamer Kit looks for."],
-		W.L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."],
+	-- (the tooltip is named on the row's own line: the text fit coverage reads it as a tooltip, which sizes itself)
+	return toggleRow(parent, y, "streamMark", W.L["Streaming: login cover marker"], W.L["A tiny mark the Wuber Streamer Kit looks for."], W.L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."],
 		function() return db().streamMark == true end, function(on) set("streamMark", on and true or false) end)
 end
 
