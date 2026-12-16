@@ -419,7 +419,12 @@ end
 -- (N busy) instead of being left waiting; a cancel by the rider needs no answer.
 local function rideGone(key, r, reason)
 	NET.rides[key] = nil
-	if r.over or (r.stage or 0) >= STAGE_RANK.summoning then return end
+	if r.over then return end
+	if (r.stage or 0) >= STAGE_RANK.summoning then
+		r.over = true
+		W.SendStage(r.id, "done", r.buyer)
+		return
+	end
 	if NET.cancelled[key] and now() - NET.cancelled[key] <= CANCEL_HOLD then return end
 	W.DeclineRequest(r.id, reason or "busy", r.buyer)
 end
