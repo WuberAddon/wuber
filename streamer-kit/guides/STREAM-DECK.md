@@ -57,7 +57,7 @@ Everything is on one page, so nothing hides behind a page swap. The risky keys s
 
 GO LIVE sits alone in the top-left corner with a blank beside it, so a stray press does not end a live stream. AFK and BACK sit side by side in the middle. CHAT OFF is in the opposite corner from HIDE CHAT. The actions are the same as in Plan A. Two differences:
 
-- **MUSIC** (mute toggle on a source called "Music") only works once you add a "Music" source: an Application Audio Capture of your music player's window, inside Wuber - Live. Never use the whole-PC Desktop Audio. Only play music you are allowed to stream. Until it exists, leave the key blank.
+- **MUSIC** is the mute toggle on the source called "Music", which START HERE puts in the Wuber scenes. It plays the files in the kit's `music` folder (see "Add music" on the START HERE page); with an empty folder it is silent. Never use the whole-PC Desktop Audio. Only play music you are allowed to stream.
 - **CHAT POP** is the **Open** action on `chat\toggle-popups.vbs` (`CHAT-POPUP.md`, part E). Leave it blank if you do not use the pop-up.
 
 ### The six dials
@@ -66,13 +66,13 @@ Each dial uses the OBS Studio **audio volume** action: turn for volume, press to
 
 | Dial | Label | OBS source | Notes |
 |---|---|---|---|
-| 1 | MUSIC | "Music" | Only once the source above exists. |
+| 1 | MUSIC | "Music" | In the collection. |
 | 2 | GAME | "Game audio" | In the collection. |
 | 3 | MIC | "Mic/Aux" | In the collection. Pressing it does the same as the MIC key. |
 | 4 | ALERTS | "Alerts" | Only if you add an alerts source: a local sound file or a local page, never a web address. |
 | 5 and 6 | spare | | Leave empty until something earns a dial. |
 
-There is no separate YouTube volume and Twitch volume dial: both sites get one shared mix from OBS, so it cannot make one louder than the other. Starting points (check by ear on a **recording**, never live): game about 70 percent, music about 25 percent below the game, mic so that your voice peaks near the top of the green in OBS's meter.
+There is no separate YouTube volume and Twitch volume dial: both sites get one shared mix from OBS, so it cannot make one louder than the other. Starting points, already set by START HERE (check by ear on a **recording**, never live): game about 70 percent, music about 25 percent below the game in Live, mic so that your voice peaks near the top of the green in OBS's meter.
 
 ### The touch strip
 

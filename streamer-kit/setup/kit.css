@@ -25,6 +25,9 @@ button, .button { font:inherit; font-weight:700; background:var(--gold); color:v
 button:disabled { opacity:.45; cursor:default; }
 .note { color:var(--dim); font-size:16px; }
 .say { margin-top:10px; font-weight:700; }
+.box { margin-top:12px; border:2px solid var(--line); border-radius:8px; padding:10px 14px; font-size:16px; }
+input[type="text"] { font:inherit; font-size:16px; padding:8px 10px; margin:4px 0; width:100%; border-radius:6px; border:2px solid #34295c; background:var(--night); color:var(--text); }
+input[type="range"] { vertical-align:middle; }
 .say.good { color:var(--ok); } .say.no { color:var(--bad); }
 details { margin-top:10px; background:#150f2a; border-radius:8px; padding:10px 14px; }
 summary { cursor:pointer; color:var(--gold); font-weight:700; }

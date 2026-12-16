@@ -1,0 +1,3 @@
+Put your music files in this folder (mp3, ogg, m4a, wav or flac; folders inside it are fine).
+The START HERE page shows how many it found. An empty folder is fine: your stream simply has no music.
+Only play music you're allowed to stream. See "Add music" on the START HERE page.

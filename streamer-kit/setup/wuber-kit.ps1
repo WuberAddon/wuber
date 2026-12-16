@@ -58,6 +58,12 @@ if ($env:WUBER_KIT_TEST_ADDRESS_FILE -and -not $AddressFile) { $AddressFile = $e
 
 $script:Utf8 = New-Object System.Text.UTF8Encoding($false)
 $script:MicPlaceholder = 'wuber-kit-pick-your-microphone'
+$script:MusicFiles = @('.mp3', '.ogg', '.m4a', '.wav', '.flac')
+# OBS's own numbers (1.0 = the slider at the top). Game sound about 8 dB down (the guides' "70 percent" on a Stream Deck dial); the
+# music 9 dB down on the waiting scenes, and overlay\music-core.js takes another 8 dB off in Wuber - Live, so it sits under the game.
+$script:GameVolume = 0.398
+$script:MusicVolume = 0.355
+$script:MusicScenes = @('Wuber - Live', 'Wuber - Starting soon', 'Wuber - Be right back', 'Wuber - Auto away', 'Wuber - Privacy screen')
 $script:DelayMs = 500          # the login cover delay: the game picture and sound reach the stream this much later (advanced\obs\build_collection.py DELAY_MS)
 $script:MarkSize = 16          # Wuber's in-world marker: two blocks of 16 x 16 screen pixels, magenta then green, top left (Wuber UI/StreamMark.lua)
 $script:GameWindow = 'World of Warcraft:GxWindowClass:Wow.exe'
@@ -338,6 +344,13 @@ function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [st
   $coverPage = Page 'Login cover backup' 'cover.html' $CW $CH
   $micSrc = Src 'Mic/Aux' 'wasapi_input_capture' ([ordered]@{ device_id = $mic })
 
+  $gameAudio['volume'] = $script:GameVolume
+  # the music: the kit's own player page, its sound mixed by OBS as a source of its own (never Desktop Audio)
+  $music = Src 'Music' 'browser_source' ([ordered]@{
+      is_local_file = $true; local_file = $overlay + '/music.html'; width = 16; height = 16
+      fps_custom = $false; shutdown = $false; restart_when_active = $false; reroute_audio = $true; webpage_control_level = 2
+      css = $css })
+  $music['volume'] = $script:MusicVolume
   $sMasks = Scn 'Wuber - Masks' @((It $masks 1 -fit $true), (It $panic 2 -fit $true -visible $false))
   $PW = 640 * $K; $PH = 200 * $K
   $MX = 0.1 * $CW; $MY = 0.1 * $CH; $MW = 0.8 * $CW; $MH = 0.8 * $CH
@@ -348,14 +361,14 @@ function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [st
   $sCover = Scn 'Wuber - Login cover' @((It $night2 1 -fit $true), (It $back 2 $MX $MY $MW $MH),
     (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH))
   $sLive = Scn 'Wuber - Live' @((It $sFeed 1 -fit $true), (It $coverPage 2 -fit $true), (It $sCover 3 -fit $true), (It $sMasks 4 -fit $true),
-    (It $panel 5 ($CW - $PW - 20 * $K) ($CH - $PH - 68 * $K) $PW $PH), (It $gameAudio 6), (It $micSrc 7), (It $bar 8 -fit $true))
+    (It $panel 5 ($CW - $PW - 20 * $K) ($CH - $PH - 68 * $K) $PW $PH), (It $gameAudio 6), (It $micSrc 7), (It $music 9 0 0 16 16), (It $bar 8 -fit $true))
   $sSoon = Scn 'Wuber - Starting soon' @((It $night 1 -fit $true), (It $soon 2 $MX $MY $MW $MH),
-    (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH), (It $bar 4 -fit $true))
+    (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH), (It $music 5 0 0 16 16), (It $bar 4 -fit $true))
   $sPriv = Scn 'Wuber - Privacy screen' @((It $night2 1 -fit $true), (It $back 2 $MX $MY $MW $MH),
-    (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH))
+    (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH), (It $music 4 0 0 16 16))
   function Away([string]$nm) {
     return (Scn $nm @((It $night3 1 -fit $true), (It $banner 2 (($CW - 480 * $K) / 2) (250 * $K) (480 * $K) (300 * $K)),
-        (It $panel 3 (($CW - $PW) / 2) ($CH - $PH - 120 * $K) $PW $PH), (It $bar 4 -fit $true)))
+        (It $panel 3 (($CW - $PW) / 2) ($CH - $PH - 120 * $K) $PW $PH), (It $music 5 0 0 16 16), (It $bar 4 -fit $true)))
   }
   $sBrb = Away 'Wuber - Be right back'
   $sAuto = Away 'Wuber - Auto away'
@@ -367,12 +380,66 @@ function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [st
     scene_order = @($order | ForEach-Object { @{ name = $_ } })
     name = $name
     sources = @($sLive, $sSoon, $sBrb, $sAuto, $sPriv, $sMasks, $sFeed, $sCover, $game, $masks, $panic, $panel, $banner, $bar,
-      $night, $night2, $night3, $soon, $back, $coverPage, $gameAudio, $micSrc)
+      $night, $night2, $night3, $soon, $back, $coverPage, $gameAudio, $music, $micSrc)
     groups = @(); quick_transitions = @(); transitions = @(); saved_projectors = @()
     current_transition = 'Fade'; transition_duration = 300; preview_locked = $false
     scaling_enabled = $false; scaling_level = 0; scaling_off_x = 0.0; scaling_off_y = 0.0
     'virtual-camera' = @{ type2 = 3 }; modules = @{}; resolution = [ordered]@{ x = $CW; y = $CH }; version = 2
   }
+}
+
+# ---------------------------------------------------------------- the music folder (the streamer's own files; the kit never downloads any)
+function Get-Tracks([string]$kitFolder) {          # paths below the music folder, with forward slashes
+  $dir = Join-Path $kitFolder 'music'
+  $list = New-Object System.Collections.Generic.List[string]
+  if (Test-Path -LiteralPath $dir) {
+    foreach ($f in Get-ChildItem -LiteralPath $dir -File -Recurse -ErrorAction SilentlyContinue) {
+      if ($script:MusicFiles -notcontains $f.Extension.ToLowerInvariant()) { continue }
+      $rel = $f.FullName.Substring($dir.Length + 1).Replace('\', '/')
+      if (('/' + $rel).Contains('/_to_delete/')) { continue }
+      $list.Add($rel)
+    }
+  }
+  $list.Sort([System.StringComparer]::OrdinalIgnoreCase)
+  return , $list.ToArray()
+}
+# makes the folder and its licence list if they are missing (never changes either), and tells the player page what is in it
+function Update-MusicList([string]$kitFolder) {
+  $dir = Join-Path $kitFolder 'music'
+  [void][System.IO.Directory]::CreateDirectory($dir)
+  $lic = Join-Path $dir 'LICENCES.txt'
+  if (-not (Test-Path -LiteralPath $lic)) {
+    Write-TextNew $lic ("My stream music: where it came from and why I may stream it`r`nTrack or album | Source | Licence`r`n")
+  }
+  $tracks = Get-Tracks $kitFolder
+  $text = 'window.WUBER_MUSIC = ' + (New-Serializer).Serialize(@{ tracks = [object[]]$tracks }) + ';' + [string][char]10
+  $f = Join-Path (Join-Path $kitFolder 'overlay') 'music-list.js'
+  if (-not (Test-Path -LiteralPath $f) -or [System.IO.File]::ReadAllText($f, $script:Utf8) -cne $text) { Write-TextAtomic $f $text }
+  return , $tracks
+}
+function Add-Licence($body) {
+  $parts = @()
+  foreach ($key in 'track', 'source', 'licence') {
+    $v = (([string](Get-K $body $key)) -replace '[\x00-\x1f\x7f|]', ' ').Trim()
+    if (-not $v) { return @{ ok = $false; message = 'Fill in all three: the track or album, where it came from, and its licence.' } }
+    if ($v.Length -gt 200) { $v = $v.Substring(0, 200) }
+    $parts += $v
+  }
+  $kitFolder = Get-KitFolder
+  [void](Update-MusicList $kitFolder)
+  $f = Join-Path (Join-Path $kitFolder 'music') 'LICENCES.txt'
+  $lead = ''
+  $have = [System.IO.File]::ReadAllText($f, $script:Utf8)
+  if ($have -and -not $have.EndsWith([string][char]10)) { $lead = "`r`n" }
+  [System.IO.File]::AppendAllText($f, $lead + [string]::Join(' | ', $parts) + "`r`n", $script:Utf8)
+  return @{ ok = $true; message = 'Added to music\LICENCES.txt.' }
+}
+function Open-MusicFolder {
+  $kitFolder = Get-KitFolder
+  [void](Update-MusicList $kitFolder)
+  $dir = Join-Path $kitFolder 'music'
+  if (-not $NoBrowser) { Start-Process explorer.exe -ArgumentList ('"' + $dir + '"') }
+  return @{ ok = $true; message = "Your music folder: $dir" }
 }
 
 # ---------------------------------------------------------------- "only the game is captured" (the same rules as advanced\tools\check_collection.py)
@@ -700,7 +767,7 @@ function Set-Active([string]$obs, [string]$kitFolder, [string]$name, [string]$fi
 function Invoke-Setup {
   $kitFolder = Get-KitFolder
   $overlayDir = Join-Path $kitFolder 'overlay'
-  foreach ($need in 'masks.html', 'masks-core.js', 'panel.html', 'wuber-logo.png') {
+  foreach ($need in 'masks.html', 'masks-core.js', 'panel.html', 'music.html', 'music-core.js', 'wuber-logo.png') {
     if (-not (Test-Path -LiteralPath (Join-Path $overlayDir $need))) {
       Say "  This kit folder is not complete: overlay\$need is missing." Red
       Say '  Unzip the whole Wuber Streamer Kit again (right-click the zip, Extract All) and double-click START HERE in the new folder.' Yellow
@@ -724,6 +791,7 @@ function Invoke-Setup {
     while (Test-ObsRunning) { Start-Sleep -Seconds 1 }
     Start-Sleep -Seconds 2                                     # let OBS finish writing its own files
   }
+  [void](Update-MusicList $kitFolder)
   $canvas = Get-Canvas $obs
   $CW = [int]$canvas[0]; $CH = [int]$canvas[1]
   $profileName = Read-IniValue (Get-MainIni $obs) 'Basic' 'Profile'
@@ -910,6 +978,13 @@ function Get-State {
     elseif ($seen -eq 'trying') { Add 'game' 'warn' 'OBS found the game but has no picture yet' 'Click on the game once. Still black? Close OBS, right-click the OBS icon, choose Run as administrator, and look again.' }
     else { Add 'game' 'wait' 'Game picture: not seen yet' 'Open OBS, click the scene Wuber - Live and start the game. This line turns green when OBS has the picture.' }
   }
+  # the music (optional)
+  $tracks = Update-MusicList $kitFolder
+  $hasMusic = $false
+  if ($mine) { foreach ($s in @(Get-K $mine.data 'sources')) { if ((Get-K $s 'name') -eq 'Music') { $hasMusic = $true } } }
+  if ($tracks.Count -eq 0) { Add 'music' 'warn' 'Music: none' 'Optional. No music yet: see "Add music" on this page.' }
+  elseif ($mine -and -not $hasMusic) { Add 'music' 'warn' "Music: $($tracks.Count) tracks, but no Music source in OBS" 'Your Wuber scenes have no source called Music, so the stream has none. The guide SETUP-OBS says how to add it.' }
+  else { Add 'music' 'ok' "Music: $($tracks.Count) tracks" 'It plays from the OBS source called Music. Its slider in the Audio Mixer sets how loud.' }
   # the masks
   $mi = Get-MasksInfo $kitFolder
   if (-not $mi) { Add 'masks' 'todo' 'You have not drawn your masks yet' 'The starting boxes are guesses and do not fit your screen. Do step 3 before you record.' }
@@ -942,7 +1017,7 @@ function Get-State {
   if ($shot) { $shotInfo = @{ found = $true; note = ('your newest game screenshot, taken ' + (Get-Ago $shot.LastWriteTime)) } }
   $micList = New-Object System.Collections.ArrayList
   foreach ($m in $mics) { [void]$micList.Add([ordered]@{ id = $m.id; name = $m.name; phone = [bool]$m.phone; picked = ($m.id -eq $micId) }) }
-  return [ordered]@{ ok = $true; left = $left; obsOpen = $open; items = $items; mics = $micList; shot = $shotInfo }
+  return [ordered]@{ ok = $true; left = $left; obsOpen = $open; items = $items; mics = $micList; shot = $shotInfo; tracks = $tracks.Count }
 }
 
 # ---------------------------------------------------------------- what the page may ask the helper to write
@@ -1006,7 +1081,7 @@ function Send-Bytes($ctx, [int]$code, [string]$type, [byte[]]$bytes) {
   $r.Headers['Cache-Control'] = 'no-store'
   $r.Headers['X-Content-Type-Options'] = 'nosniff'
   $r.Headers['Referrer-Policy'] = 'no-referrer'
-  $r.Headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+  $r.Headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
   $r.ContentLength64 = $bytes.Length
   if ($bytes.Length -gt 0) { $r.OutputStream.Write($bytes, 0, $bytes.Length) }
   $r.OutputStream.Close()
@@ -1028,6 +1103,8 @@ function Invoke-Request($ctx, [string]$token, [int]$port) {
     $body = (New-Serializer).DeserializeObject($sr.ReadToEnd())
     if ($rest -eq 'api/mic') { Send-Json $ctx 200 (Set-Mic ([string](Get-K $body 'id'))); return }
     if ($rest -eq 'api/masks') { Send-Json $ctx 200 (Save-Masks $body); return }
+    if ($rest -eq 'api/open-music') { Send-Json $ctx 200 (Open-MusicFolder); return }
+    if ($rest -eq 'api/licence') { Send-Json $ctx 200 (Add-Licence $body); return }
     Send-Json $ctx 404 @{ ok = $false; message = 'unknown' }; return
   }
   if ($req.HttpMethod -ne 'GET') { Send-Bytes $ctx 405 'text/plain' $none; return }
@@ -1038,6 +1115,16 @@ function Invoke-Request($ctx, [string]$token, [int]$port) {
     $type = 'image/jpeg'
     if ($shot.Extension -eq '.png') { $type = 'image/png' }
     Send-Bytes $ctx 200 $type ([System.IO.File]::ReadAllBytes($shot.FullName)); return
+  }
+  # the preview: the list, and a track by its number in that list (the page never names a file)
+  if ($rest -eq 'api/tracks') { Send-Json $ctx 200 @{ ok = $true; tracks = [object[]](Get-Tracks $kitFolder) }; return }
+  if ($rest -match '^api/track/(\d{1,6})$') {
+    $n = [int]$Matches[1]
+    $tracks = Get-Tracks $kitFolder
+    if ($n -ge $tracks.Count) { Send-Bytes $ctx 404 'text/plain' $none; return }
+    $f = Join-Path (Join-Path $kitFolder 'music') ($tracks[$n].Replace('/', '\'))
+    $audio = @{ '.mp3' = 'audio/mpeg'; '.ogg' = 'audio/ogg'; '.m4a' = 'audio/mp4'; '.wav' = 'audio/wav'; '.flac' = 'audio/flac' }
+    Send-Bytes $ctx 200 $audio[[System.IO.Path]::GetExtension($f).ToLowerInvariant()] ([System.IO.File]::ReadAllBytes($f)); return
   }
   # files of the kit: only these folders, only plain file names, only these kinds
   $types = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.css' = 'text/css; charset=utf-8'
@@ -1079,9 +1166,14 @@ function Start-Page {
   Say '  (The page comes from this PC only. Nothing is sent to the internet.)' Gray
   if (-not $NoBrowser) { try { Start-Process $url } catch { Say "  Open this address in your browser: $url" Yellow } }
   $last = Get-Date
+  $listed = Get-Date
   $pending = $listener.BeginGetContext($null, $null)
   try {
     while ($true) {
+      if (((Get-Date) - $listed).TotalSeconds -ge 10) {     # new music shows up in OBS also when the page is closed
+        $listed = Get-Date
+        try { [void](Update-MusicList $kitFolder) } catch { }
+      }
       if ($pending.AsyncWaitHandle.WaitOne(500)) {
         $ctx = $listener.EndGetContext($pending)
         $pending = $listener.BeginGetContext($null, $null)

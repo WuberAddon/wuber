@@ -23,8 +23,8 @@
       docks.appendChild(d);
     }
     dock("Scenes", [["Wuber - Live", lit === "live" ? "hit" : ""], ["Wuber - Starting soon"], ["Wuber - Be right back"], ["Wuber - Auto away"], ["Wuber - Privacy screen"], ["Wuber - Masks"], ["Wuber - Game feed"], ["Wuber - Login cover"]], "row");
-    dock("Sources", [["Wuber bottom bar"], ["Mic/Aux"], ["Game audio"], ["Wuber panel"], ["Wuber - Masks"], ["Wuber - Login cover"], ["Login cover backup"], ["Wuber - Game feed"]], "row");
-    dock("Audio Mixer", [["Game audio"], ["Mic/Aux"]], "row");
+    dock("Sources", [["Wuber bottom bar"], ["Mic/Aux"], ["Game audio"], ["Wuber panel"], ["Wuber - Masks"], ["Wuber - Login cover"], ["Login cover backup"], ["Wuber - Game feed"], ["Music"]], "row");
+    dock("Audio Mixer", [["Game audio"], ["Mic/Aux"], ["Music"]], "row");
     dock("Controls", [["Start Streaming", lit === "rec" ? "nope" : ""], ["Start Recording", lit === "rec" ? "hit" : ""], ["Studio Mode"], ["Settings"], ["Exit"]], "btn");
     w.appendChild(docks);
     holder.appendChild(w);
@@ -87,7 +87,61 @@
     mark("step-masks", by.masks === "ok");
     mark("step-rec", by.recording === "ok");
     showMics(state);
+    showMusic(state.tracks || 0);
   }
+
+  // ---- music: the folder, and a preview on this PC. The helper is asked for a track by its number, never by a file name.
+  var tracks = [], count = -1, order = [], at = 0, player = new Audio(), loading = 0, blob = "";
+  player.volume = 0.4;
+  function post(path, body) {
+    return fetch("../api/" + path, { method: "POST", headers: { "Content-Type": "application/json", "X-Wuber-Kit": "1" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  function showMusic(n) {
+    mark("step-music", n > 0);
+    $("music-count").textContent = n ? n + " track" + (n === 1 ? "" : "s") + " found" : "No music yet";
+    $("music-player").hidden = !n;
+    if (n === count) { return; }
+    count = n;
+    fetch("../api/tracks", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      tracks = j.tracks;
+      order = tracks.map(function (t, i) { return i; });
+      for (var i = order.length - 1; i > 0; i--) { var k = Math.floor(Math.random() * (i + 1)), x = order[i]; order[i] = order[k]; order[k] = x; }
+      at = 0;
+    }).catch(gone);
+  }
+  function playAt() {
+    if (!order.length) { return; }
+    var n = order[at % order.length], mine = ++loading;
+    var name = tracks[n].split("/").pop().replace(/\.[^.]+$/, "");
+    $("music-now").textContent = "Loading " + name + "...";
+    $("music-play").textContent = "Pause";
+    // the whole file at once, so the small helper is never left waiting on a half-read one
+    fetch("../api/track/" + n).then(function (r) { if (!r.ok) { throw new Error("gone"); } return r.blob(); }).then(function (b) {
+      if (mine !== loading) { return; }
+      if (blob) { URL.revokeObjectURL(blob); }
+      blob = URL.createObjectURL(b);
+      player.src = blob;
+      $("music-now").textContent = "Playing: " + name;
+      $("lic-track").value = tracks[n].replace(/\.[^.]+$/, "");
+      return player.play();
+    }).catch(function () { $("music-now").textContent = "This file would not play: " + name; $("music-play").textContent = "Play"; });
+  }
+  $("music-play").onclick = function () {
+    if ($("music-play").textContent === "Pause") { loading++; player.pause(); $("music-play").textContent = "Play"; return; }
+    if (player.src && !player.ended) { $("music-play").textContent = "Pause"; player.play(); } else { playAt(); }
+  };
+  $("music-skip").onclick = function () { player.pause(); at++; playAt(); };
+  player.onended = function () { at++; playAt(); };
+  $("music-vol").oninput = function () { player.volume = $("music-vol").value / 100; };
+  $("music-open").onclick = function () {
+    post("open-music", {}).then(function (j) { $("music-say").textContent = j.message; }).catch(gone);
+  };
+  $("lic-go").onclick = function () {
+    post("licence", { track: $("lic-track").value, source: $("lic-source").value, licence: $("lic-licence").value }).then(function (j) {
+      $("lic-say").className = "say " + (j.ok ? "good" : "no"); $("lic-say").textContent = j.message;
+    }).catch(gone);
+  };
 
   function gone() {
     if (!alive) { return; }
@@ -95,12 +149,17 @@
     $("offline").style.display = "block";
     $("verdict").textContent = "The setup helper is closed.";
     $("mic-go").disabled = true; $("check-go").disabled = true;
+    ["music-open", "music-play", "music-skip", "lic-go"].forEach(function (id) { $(id).disabled = true; });
+    $("music-count").textContent = "";
     showCover(null);
   }
 
   function look() {
     return fetch("../api/state", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (s) {
-      if (!alive) { alive = true; $("offline").style.display = "none"; $("check-go").disabled = false; }
+      if (!alive) {
+        alive = true; $("offline").style.display = "none"; $("check-go").disabled = false;
+        ["music-open", "music-play", "music-skip", "lic-go"].forEach(function (id) { $(id).disabled = false; });
+      }
       showState(s);
     }).catch(gone);
   }

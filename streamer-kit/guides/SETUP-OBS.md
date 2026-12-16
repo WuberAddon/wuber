@@ -34,6 +34,12 @@ You get these scenes:
 
 **Sound.** Because the game audio and the mic are inside the Live scene, OBS mixes them only while Live is on air. In every other scene they are silent by construction. Never add the whole-PC Desktop Audio: it would put every Windows sound on the stream. In OBS's Settings, Audio, leave Desktop Audio and Mic/Auxiliary Audio on Disabled: a microphone set there is on air in every scene.
 
+**Music** (optional). The source **Music** plays the audio files in the kit's `music` folder, shuffled, with a short fade between tracks. It is in Live, Starting soon, Be right back, Auto away and the Privacy screen. It is quieter in Live, and the game sound is set a little below full so the two sit well together; check by ear on a recording. The Privacy screen and the login cover do not mute it: it carries nothing private. It is not Desktop Audio: only the files in that folder play.
+
+To get free stream-safe music (optional): at https://streambeats.com open any album, press "Download for Your Stream", then "Free Google Drive download" (no sign-up, no payment). Right-click the **Lofi** folder and choose **Download**, unzip every part into the `music` folder, and save "StreamBeats Sync_Use License.pdf" there too. Only play music you're allowed to stream.
+
+If the START HERE page says there is no Music source, add one to each of those scenes: Add, Browser, name it **Music**, tick **Local file** and choose `overlay\music.html`, tick **Control audio via OBS**, and in the other scenes use **Add Existing**.
+
 **Your microphone** (step 1 of the page). The scenes start with no microphone at all. Choose yours from the list on the page while OBS is closed. A Bluetooth headset microphone is marked, because it sounds like a phone call. You can also choose inside OBS: in Wuber - Live, double-click **Mic/Aux** and pick your microphone by name, never "Default".
 
 ## 3. The game picture
@@ -117,7 +123,7 @@ To change the boxes later, press Draw my masks again: your saved boxes come back
 - [ ] The last test recording passed with the current boxes, and the game window size has not changed since.
 - [ ] The in-game settings in `PRIVACY-IN-GAME.md` are set (toasts off, whispers in line, bubbles and names off).
 - [ ] Chat, whispers and Wuber windows are where the boxes are. Friends list, mail, guild and community windows are closed.
-- [ ] Mixer: only Mic/Aux and Game audio, and they move.
+- [ ] Mixer: only Mic/Aux, Game audio and (if you added music) Music, and they move.
 - [ ] Title, description and pinned comment from `TITLES-AND-TEXTS.md`. Chat commands work (`CHAT-COMMANDS.md`).
 - [ ] No viewer chat in any scene: it stays on your own screen (`CHAT-POPUP.md`). On Twitch, never show chat or alerts from other platforms, or links to other streaming sites (Twitch's simulcasting rules; check the current rules).
 - [ ] An unlisted test stream first, with HIDE CHAT, AFK and BACK each pressed once.

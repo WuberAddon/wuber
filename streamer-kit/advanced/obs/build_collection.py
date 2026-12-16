@@ -39,6 +39,10 @@ MIC = "wuber-kit-pick-your-microphone"   # not a real device: OBS opens no micro
 # has time to put the cover up before a frame without Wuber's in-world marker (a login screen) can reach viewers. The game sound
 # is held back by the same amount so picture and sound stay together.
 DELAY_MS = 500
+# OBS's own numbers (1.0 = the slider at the top): game sound about 8 dB down; the music 9 dB down on the waiting scenes, and
+# overlay/music-core.js takes another 8 dB off in Wuber - Live (setup/wuber-kit.ps1 has the same two numbers).
+GAME_VOLUME = 0.398
+MUSIC_VOLUME = 0.355
 
 
 def abgr(hexrgb):
@@ -134,7 +138,12 @@ def build(CW, CH, name, mic=MIC):
         "color": GOLD, "font": {"face": "Segoe UI", "size": int(110 * K), "style": "Bold", "flags": 1}, "extents": False})
     # Audio sources: they live INSIDE the Live scene (see the module note), they are not global devices.
     game_audio = source("Game audio", "wasapi_process_output_capture", {"window": WINDOW, "priority": 2},
-                        extra={"sync": DELAY_MS * 1000000})
+                        extra={"sync": DELAY_MS * 1000000, "volume": GAME_VOLUME})
+    # the music: the kit's own player page, its sound mixed by OBS as a source of its own (never Desktop Audio)
+    music = source("Music", "browser_source", {
+        "is_local_file": True, "local_file": OVERLAY + "/music.html", "width": 16, "height": 16, "fps_custom": False,
+        "shutdown": False, "restart_when_active": False, "reroute_audio": True, "webpage_control_level": 2, "css": css},
+        extra={"volume": MUSIC_VOLUME})
     # the login cover's backup: a page that covers the whole picture unless the helper's watcher says, several times a second, that
     # it sees Wuber's marker (if the helper stops or hangs, this page covers the game by itself)
     cover_page = local_page("Login cover backup", "cover.html", CW, CH)
@@ -153,24 +162,25 @@ def build(CW, CH, name, mic=MIC):
     s_live = scene("Wuber - Live", [item(s_feed, 1, fit=True), item(cover_page, 2, fit=True), item(s_cover, 3, fit=True),
                                     item(s_masks, 4, fit=True),
                                     item(panel, 5, CW - PW - 20 * K, CH - PH - 68 * K, PW, PH),
-                                    item(game_audio, 6), item(mic, 7), item(bar, 8, fit=True)])
+                                    item(game_audio, 6), item(mic, 7), item(music, 9, 0, 0, 16, 16), item(bar, 8, fit=True)])
     s_soon = scene("Wuber - Starting soon", [item(night, 1, fit=True), item(soon, 2, MX, MY, MW, MH),
-                                             item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH), item(bar, 4, fit=True)])
+                                             item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH), item(music, 5, 0, 0, 16, 16),
+                                             item(bar, 4, fit=True)])
     s_priv = scene("Wuber - Privacy screen", [item(night2, 1, fit=True), item(back, 2, MX, MY, MW, MH),
-                                              item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH)])
+                                              item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH), item(music, 4, 0, 0, 16, 16)])
     # AFK scene: no game source, no mic source, no game audio source in it at all.
     def away(nm):
         return scene(nm, [item(night3, 1, fit=True),
                           item(banner, 2, (CW - 480 * K) / 2, 250 * K, 480 * K, 300 * K),
                           item(panel, 3, (CW - PW) / 2, CH - PH - 120 * K, PW, PH),
-                          item(bar, 4, fit=True)])
+                          item(music, 5, 0, 0, 16, 16), item(bar, 4, fit=True)])
 
     s_brb = away("Wuber - Be right back")
     # The auto-protect macros switch to and from this one only, so they never undo your own AFK key.
     s_auto = away("Wuber - Auto away")
 
     sources = [s_live, s_soon, s_brb, s_auto, s_priv, s_masks, s_feed, s_cover, game, masks, panic, panel, banner, bar,
-               night, night2, night3, soon, back, cover_page, game_audio, mic]
+               night, night2, night3, soon, back, cover_page, game_audio, music, mic]
     order = ["Wuber - Live", "Wuber - Starting soon", "Wuber - Be right back", "Wuber - Auto away", "Wuber - Privacy screen",
              "Wuber - Masks", "Wuber - Game feed", "Wuber - Login cover"]
     return {

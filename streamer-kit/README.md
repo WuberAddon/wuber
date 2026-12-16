@@ -28,6 +28,8 @@ That is the whole setup. START HERE puts the Wuber scenes into OBS for your own 
 3. drag boxes over the chat and other players' names on a picture of your own game;
 4. record one minute and watch it back.
 
+A fifth, optional step adds music.
+
 There is nothing to import, no file to move and no number to type. Each step turns green when it is done, and anything still missing is listed in red.
 
 ### Your login screen never reaches the stream
@@ -40,6 +42,23 @@ Wuber - Live has a **login cover**: a "Back in a moment" picture that stays up u
 - **Keep the black START HERE window open while you stream.** If it closes, the game stays covered: you never show too much, only too little.
 
 If Windows asks whether to run START HERE, choose **Run** (or **More info**, then **Run anyway**). It is a plain script that you can read: `setup\wuber-kit.ps1`.
+
+## Music (optional)
+
+Put audio files (mp3, ogg, m4a, wav or flac) in the kit's `music` folder, or press **Open music folder** on the START HERE page. They play shuffled, with a short fade between tracks, from an OBS source of their own called **Music**: under the game in Wuber - Live, louder on Starting soon and Be right back. Its slider in OBS's Audio Mixer sets how loud. An empty folder is fine. The kit never downloads music and never captures your desktop sound.
+
+**Only play music you're allowed to stream.** Good free sources: StreamBeats (made for streamers), CC0 tracks on the Free Music Archive (no credit needed). Most Spotify or chart songs will get your stream or videos muted.
+
+**Get free stream-safe music (optional):**
+
+1. Go to https://streambeats.com, open any album, press "Download for Your Stream", then "Free Google Drive download". No sign-up, no payment.
+2. Open the **Lofi** folder (calm music, 19 albums), right-click it and choose **Download**.
+3. Google sends several zip files (Lofi-...-001.zip, -002 and so on): unzip all of them into the `music` folder.
+4. From the same place, also save "StreamBeats Sync_Use License.pdf" into the `music` folder: your proof if a video gets a claim.
+
+The other official route is Bandcamp: name your price, $0 is allowed, and it asks for an email.
+
+The privacy screen, the masks and the login cover do not stop the music: it carries nothing private, and silence would only sound like a broken stream. To hear it yourself while you play: in OBS's Audio Mixer open **Advanced Audio Properties** and set Music to **Monitor and Output**.
 
 ### What START HERE does on your PC
 
@@ -61,6 +80,7 @@ Moved the kit folder? Double-click START HERE again and it puts OBS right.
 | OBS scenes | made by START HERE | Live (game capture only, under the login cover), Starting soon, Be right back (the AFK scene), Auto away (for auto-protect), Privacy screen, and the masks. No profile, no stream keys, no accounts. |
 | Wuber panel | `overlay\panel.html` | A small on-screen card with the Wuber logo and the CurseForge link. |
 | Bottom bar | `overlay\bottom-bar.html` | A purple strip along the bottom that hides where the Windows taskbar can pop up, with short lines about Wuber. Change the lines in `overlay\bottom-bar-lines.txt`. |
+| Music | `music\` and `overlay\music.html` | Your own audio files, played from the OBS source "Music". |
 | Privacy masks | `overlay\masks.html` | Solid boxes over the places other players' names can show. You drag them onto a screenshot of your own game in step 3. |
 | Guides | `guides\` | More about OBS, auto-protect, privacy settings in the game, a private chat pop-up, titles and descriptions, chat commands, Stream Deck, Shorts. |
 | Stream Deck icons | `deck\icons\` | 17 key icons in the Wuber look. |

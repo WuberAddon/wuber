@@ -98,6 +98,37 @@
         <p>Play the recording (in OBS: File, Show Recordings) and pause it on the chat. <b>If you can read any other player's name or words, go back to step 3</b>, move the boxes and record again. Check that you hear the game and your own voice.</p>
       </section>
 
+      <section class="step" id="step-music">
+        <h2><span class="num">+</span> Add music (optional)</h2>
+        <p class="big">Put audio files (mp3, ogg, m4a, wav or flac) in the music folder. They play shuffled from the OBS source called <b>Music</b>, under the game in Wuber - Live and louder on Starting soon and Be right back.</p>
+        <p><button id="music-open">Open music folder</button> <b id="music-count">Looking...</b></p>
+        <div id="music-player" hidden>
+          <p><button id="music-play">Play</button> <button id="music-skip">Skip</button>
+            <label>Volume <input type="range" id="music-vol" min="0" max="100" value="40"></label></p>
+          <p class="note" id="music-now"></p>
+          <p class="note">This preview plays on this PC only and is not on your stream. For the stream, use the Music slider in OBS's Audio Mixer.</p>
+        </div>
+        <div class="say" id="music-say"></div>
+        <div class="box"><b>Only play music you're allowed to stream.</b> Good free sources: StreamBeats (made for streamers), CC0 tracks on the Free Music Archive (no credit needed). Most Spotify or chart songs will get your stream or videos muted.</div>
+        <div class="box">
+          <b>Get free stream-safe music (optional)</b>
+          <p>1. Go to <a href="https://streambeats.com" target="_blank" rel="noopener">streambeats.com</a>, open any album, press "Download for Your Stream", then "Free Google Drive download". No sign-up, no payment.</p>
+          <p>2. Open the <b>Lofi</b> folder (calm music, 19 albums), right-click it and choose <b>Download</b>.</p>
+          <p>3. Google sends several zip files (Lofi-...-001.zip, -002 and so on): unzip all of them into the music folder.</p>
+          <p>4. From the same place, also save "StreamBeats Sync_Use License.pdf" into the music folder: your proof if a video gets a claim.</p>
+          <p>The other official route is Bandcamp: name your price, $0 is allowed, and it asks for an email.</p>
+        </div>
+        <details>
+          <summary>Note where your music came from</summary>
+          <p>This adds a line to <b>music\LICENCES.txt</b>.</p>
+          <p><input type="text" id="lic-track" placeholder="Track or album" maxlength="200">
+            <input type="text" id="lic-source" placeholder="Where it came from" maxlength="200">
+            <input type="text" id="lic-licence" placeholder="Its licence" maxlength="200">
+            <button id="lic-go">Add to the list</button></p>
+          <div class="say" id="lic-say"></div>
+        </details>
+      </section>
+
       <section class="step">
         <h2>Before you go live</h2>
         <p><b>Your scenes.</b> Starting soon: before you begin. Wuber - Live: the game. Be right back: when you step away. Privacy screen: covers everything at once. Your microphone and the game sound are on air only in Wuber - Live.</p>

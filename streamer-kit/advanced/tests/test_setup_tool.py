@@ -705,6 +705,9 @@ class Words(unittest.TestCase):
     def test_public_text_rules(self):
         for parts in (("setup", "start-here.html"), ("setup", "start-here.js"), ("setup", "draw-masks.html"), ("setup", "draw-masks.js"), ("setup", "wuber-kit.ps1"), ("START HERE.cmd",)):
             t = self.text(*parts)
+            if parts[-1] == "start-here.html":      # the music step alone may say "free", about other people's music and its licence
+                t, n = re.subn(r'<section class="step" id="step-music">.*?</section>', "", t, flags=re.S)
+                self.assertEqual(n, 1)
             self.assertIsNone(re.search(r"(?<!hands-)(?<!hands )\bfree\b|\bvip\b|\breward|\bprize", t, re.I), parts)
             self.assertIsNone(re.search(r"(?<![A-Za-z])[A-Z]:\\|\bPR ?#?\d+|\bjob \d+", t), parts)
             self.assertTrue(all(ord(c) < 128 for c in t), parts)       # Windows PowerShell 5.1 and cmd read plain ASCII safely
@@ -723,9 +726,10 @@ class Words(unittest.TestCase):
         for name in ("start-here.js", "draw-masks.js"):
             js = re.sub(r"^\s*//.*$", "", self.text("setup", name), flags=re.M)
             self.assertIsNone(re.search(r"XMLHttpRequest|sendBeacon|WebSocket|EventSource|RTCPeerConnection|localStorage|sessionStorage|indexedDB|https?://", js), name)
-            self.assertTrue(all(re.match(r'fetch\("\.\./api/(state|mic|masks)"', c) for c in re.findall(r"fetch\([^,)]*", js)), name)
+            self.assertTrue(all(re.match(r'fetch\("\.\./api/((state|mic|masks|tracks)"|track/" \+ n|" \+ path)', c) for c in re.findall(r"fetch\([^,)]*", js)), name)
+            self.assertLessEqual(set(re.findall(r'\bpost\("([^"]+)"', js)), {"open-music", "licence"}, name)
         links = set(re.findall(r'href="(https?://[^"]+)"', self.text("setup", "start-here.html")))
-        self.assertEqual(links, {"https://www.curseforge.com/wow/addons/wuber", "https://wuber.io/", "https://discord.gg/FH6d3977nS"})
+        self.assertEqual(links, {"https://www.curseforge.com/wow/addons/wuber", "https://wuber.io/", "https://discord.gg/FH6d3977nS", "https://streambeats.com"})
         self.assertIn("Use the Wuber logo however you like", self.text("setup", "start-here.html"))
 
     def test_launcher(self):
