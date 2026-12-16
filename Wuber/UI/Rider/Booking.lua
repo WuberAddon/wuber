@@ -353,15 +353,16 @@ function Mod.DialInfo(d, total, opts)
 	local wait, waitKnown = N(opts.wait), false
 	if wait then
 		waitKnown = true
-	elseif N(d.queue) == 0 then
+	elseif N(d.queue) == 0 and (N(d.ahead) or 0) == 0 then
 		wait, waitKnown = ready, true
 	end
+	local ahead = (d.state == "open" and N(d.ahead) and N(d.ahead) >= 1) and N(d.ahead) or nil
 	if type(own) == "table" and own.state == "walk" then
 		local saved = atLeast(own.total - (wait or ready))
 		if saved >= MIN_SAVED then
 			return {
 				dest = d.dest, own = own, flySecs = own.total, flyAbout = false, fare = N(total) or N(d.price) or 0,
-				flyHead = W.L["On your own"], wait = wait, ready = ready, waitKnown = waitKnown, timeSaved = saved,
+				flyHead = W.L["On your own"], wait = wait, ready = ready, waitKnown = waitKnown, timeSaved = saved, ahead = ahead,
 			}
 		end
 		own = nil -- (too little to mention: the lines as they were)
@@ -395,7 +396,7 @@ function Mod.DialInfo(d, total, opts)
 		own = own, ready = ready,
 		dest = d.dest, flySecs = flySecs, flyAbout = flyAbout, flightCost = flyCost, fare = N(total) or N(d.price) or 0,
 		crossing = crossing, flyHead = crossing and ((flyCost or 0) > 0 and (crossing == "zeppelin" and W.L["Fly + zeppelin"] or W.L["Fly + boat"]) or (crossing == "zeppelin" and W.L["Zeppelin"] or W.L["Boat"])) or nil,
-		wait = wait, waitKnown = waitKnown,
+		wait = wait, waitKnown = waitKnown, ahead = ahead,
 		timeSaved = flySecs and math.max(0, flySecs - (wait or ready)) or 0,
 		line = opts.line,
 	}
@@ -574,6 +575,8 @@ function Mod.Dial(parent, w, h)
 			if info.wait >= 60 then sum[#sum + 1] = fare > 0 and duration(info.wait) or W.Lf("about %s", duration(info.wait))
 			elseif fare > 0 then sum[#sum + 1] = W.Lf("%d sec", math.floor(info.wait + 0.5))
 			else sum[#sum + 1] = W.Lf("about %d sec", math.floor(info.wait + 0.5)) end
+		elseif info.ahead then
+			sum[#sum + 1] = W.Lf("%d ahead of you", info.ahead)
 		end
 		local bare = costing and W.Lf("costing %s", coins(fare)) or coins(fare) -- (the line without its net, when that is too wide)
 		local net, full = "", bare

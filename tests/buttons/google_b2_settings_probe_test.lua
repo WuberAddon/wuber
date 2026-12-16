@@ -97,6 +97,8 @@ local PROBES = {
 		end,
 		shown = function(ctl) return ctl.value end,
 		label = function(ctl) return ctl.label:GetText() end },
+	{ key = "drive.takeNextRider", sec = "driving", adv = true, kind = "toggle",
+		get = function(W) return W.Drive.Opt("takeNextRider") == true end },
 	{ key = "drive.autoReply", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().autoReply == true end },
 	{ key = "drive.answerPortals", sec = "driving", adv = true, kind = "toggle",

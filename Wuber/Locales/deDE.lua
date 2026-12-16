@@ -4549,6 +4549,10 @@ L["On: while you are in the world, Wuber draws a tiny two-colour block in the to
 L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "stream streaming streamer obs login anmeldung abdeckung markierung accountname ausblenden privatsphäre kit"
 -- UI/Stow/Card.lua
 L["Go to %s"] = "Gehe nach %s"
+L["Take the next rider while one is on the way"] = "Nächsten Fahrgast annehmen, während einer unterwegs ist"
+L["Off: one rider at a time. On: up to 2 more riders can book while one is on the way."] = "Aus: immer nur ein Fahrgast. An: bis zu 2 weitere Fahrgäste können buchen, während einer unterwegs ist."
+L["%d ahead of you"] = "%d vor dir"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"

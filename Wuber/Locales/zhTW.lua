@@ -4548,6 +4548,10 @@ L["On: while you are in the world, Wuber draws a tiny two-colour block in the to
 L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "直播 串流 實況主 obs 登入 遮擋 標記 帳號 名稱 隱藏 隱私 工具包"
 -- UI/Stow/Card.lua
 L["Go to %s"] = "前往 %s"
+L["Take the next rider while one is on the way"] = "有一位乘客在途中時接下一位"
+L["Off: one rider at a time. On: up to 2 more riders can book while one is on the way."] = "關：每次只接一位乘客。開：有一位乘客在途中時最多可再預約 2 位。"
+L["%d ahead of you"] = "前面有 %d 位"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"

@@ -236,11 +236,20 @@ local function netBeacon()
 	local chosen = call("Summoners")
 	if not W.IsWarlock() and (type(chosen) ~= "table" or #chosen == 0) then return nil end
 	local state = "open"
+	local takeNext = DR.Opt and DR.Opt("takeNextRider") == true
+	local ahead = takeNext and (tonumber(call("AheadCount")) or 0) or 0
+	local seats = tonumber(call("FreeSeats")) or 0
+	local isBusy
+	if takeNext then
+		isBusy = (seats <= 0) or (ahead > (DR.MAX_AHEAD or 2))
+	else
+		isBusy = call("Busy") == true
+	end
 	-- nobody in the group can invite (a helper or a stranger leads): not open to riders; nor while Wuber has paused
 	-- the driver by itself (away, on a flight, in an instance): nobody is invited then, so riders see paused
 	if call("IsPaused") or call("CanInvite") == false or crewShort or call("AutoPauseReason") ~= nil then
 		state = "paused"
-	elseif call("Busy") or parked or call("LastRide") == true then
+	elseif isBusy or parked or call("LastRide") == true then
 		state = "busy"
 	end
 	local c = charDB()
@@ -261,13 +270,14 @@ local function netBeacon()
 	local rank = tonumber(call("RankCount")) or 0
 	return {
 		dest = wuberDest(destHere()), price = myPrice(), service = c.service,
-		state = state, team = teamHere(), seats = tonumber(call("FreeSeats")) or 0,
+		state = state, team = teamHere(), seats = seats,
 		queue = math.min(40, count("queued")), summoner = summoner, only = only,
 		danger = level > 0 and level or nil, dangerSecs = level > 0 and math.floor(tonumber(secs) or 0) or nil,
 		showPass = W.PassphraseOn() or nil, -- round 9: D field 19
 		avgSummon = (call("SummonAvg")), -- FEAT-01: D field 21, the usual (2.6.0: median) summon of 3+ whole rides (nil: not sent)
 		rank = rank >= 1 and math.floor(rank) or nil, -- 2.4: D field 22, verified summons (nil when 0)
 		onCall = call("CrewOnCall") == true or nil, -- 2.6.2: D field 24, "Open with my crew on call"
+		ahead = (takeNext and state == "open" and ahead >= 1 and ahead <= (DR.MAX_AHEAD or 2)) and ahead or nil, -- 2.7.2: D field 28, riders ahead (1 or 2)
 	}
 end
 -- (building it only reads the driver's settings, through a dozen questions: they are looked up once for it, DR.CharOnce)

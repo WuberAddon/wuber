@@ -813,6 +813,21 @@ W.On("CHAT_MSG_YELL", function(text, sender, _, _, _, _, _, _, _, _, _, guid) he
 
 local inviteLog = {}
 
+DR.MAX_AHEAD = 2
+
+-- Riders currently ahead of a new booking (queued or mid-ride).
+function DR.AheadCount()
+	local n = 0
+	for _, c in pairs(DR.customers) do
+		local s = c.state
+		if s == "queued" or s == "invited" or s == "joined" or s == "summoning" or s == "waiting"
+			or (s == "arrived" and not c.walked and not c.gifted) then
+			n = n + 1
+		end
+	end
+	return n
+end
+
 -- A ride in progress: invited, in the group, being summoned, or landed and not yet paid (a gifted one is finished).
 function DR.Busy()
 	for _, c in pairs(DR.customers) do
@@ -913,7 +928,7 @@ end
 
 -- (r30) Room for an invite now, the timer's and a click's alike: false, or true and converts (to a raid).
 local function inviteRoom(opts, now, sweep)
-	if (DR.IsPaused and DR.IsPaused()) or (opts.oneAtATime and DR.Busy()) then return false end
+	if (DR.IsPaused and DR.IsPaused()) or (opts.oneAtATime and not opts.takeNextRider and DR.Busy()) then return false end
 	if DR.AutoPauseReason and DR.AutoPauseReason() then return false end -- (driver auto pause)
 	if (DR.inviteHold and now < DR.inviteHold) or now - (DR.lastInviteAt or -100) < 1.5 then return false end
 	-- a hearth or teleport on its way: nobody is invited to the place we leave

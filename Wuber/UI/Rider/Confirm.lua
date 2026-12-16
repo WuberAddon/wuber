@@ -686,7 +686,7 @@ local function buildConfirm(body)
 		elseif not d.onCall then
 			crew = W.Plural(3 - d.team, "Bring %d friend", "Bring %d friends")
 		end
-		local state = d.state == "open" and W.LC("driver state", "Open") or (chipFor(d))
+		local state = (chipFor(d))
 		local who = d.summoner and W.Format(W.LC("driver name", "%s summons"), d.summoner) or (d.creator and W.L["Founder"] or nil)
 		-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "· usually about 45 sec" at the end
 		local usual = usualSummon(d)
