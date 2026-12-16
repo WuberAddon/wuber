@@ -331,6 +331,10 @@ function DR.PortalAsk(text)
 	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
 	local words = {}
 	for w in norm:gmatch("%S+") do words[#words + 1] = w end
+	local carefulMod = W.Mod and W.Mod("Drive.Careful") or nil
+	if carefulMod and carefulMod.PublicFalsePositive and carefulMod.PublicFalsePositive(words) then
+		return nil, "no asking shape"
+	end
 	local buyer, want, sellish = false, text:find("?", 1, true) ~= nil, false
 	for _, w in ipairs(words) do
 		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
