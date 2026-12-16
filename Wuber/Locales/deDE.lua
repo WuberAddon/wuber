@@ -4547,6 +4547,8 @@ L["Streaming: login cover marker"] = "Streaming: Markierung für die Login-Abdec
 L["A tiny mark the Wuber Streamer Kit looks for."] = "Eine winzige Markierung, nach der das Wuber Streamer Kit sucht."
 L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."] = "An: Solange du in der Welt bist, zeichnet Wuber einen winzigen zweifarbigen Block in die linke obere Ecke des Spiels. Das Wuber Streamer Kit sucht ihn in OBS und zeigt dein Spiel im Stream nur, solange der Block da ist, damit der Anmeldebildschirm und dein Accountname nie bei deinen Zuschauern ankommen. Das Overlay des Kits verdeckt den Block. Nichts wird an andere Spieler gesendet. Aus: kein Block."
 L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "stream streaming streamer obs login anmeldung abdeckung markierung accountname ausblenden privatsphäre kit"
+-- UI/Stow/Card.lua
+L["Go to %s"] = "Gehe nach %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"

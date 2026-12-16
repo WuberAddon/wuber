@@ -824,6 +824,17 @@ W.Listen("DRIVE_REMOVED", function(c, why)
 			reason = "group"
 		end
 	end
+	if why == "missing" and not r.over and (r.stage or 0) >= STAGE_RANK.summoning then
+		r.over = true
+		for i = #W.incoming, 1, -1 do
+			local inc = W.incoming[i]
+			if inc.id == r.id and inc.buyerKey == key then
+				table.remove(W.incoming, i)
+				W.Fire("REQUESTS", W.incoming)
+				break
+			end
+		end
+	end
 	rideGone(key, r, reason)
 end)
 

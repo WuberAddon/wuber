@@ -4646,6 +4646,8 @@ L["Streaming: login cover marker"] = "Стрим: метка для застав
 L["A tiny mark the Wuber Streamer Kit looks for."] = "Крошечная метка, которую ищет Wuber Streamer Kit."
 L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."] = "Вкл.: пока вы в игровом мире, Wuber рисует крошечный двухцветный блок в левом верхнем углу игры. Wuber Streamer Kit ищет его в OBS и показывает игру в трансляции, только пока блок на месте, поэтому экран входа и имя вашей учётной записи никогда не попадут к зрителям. Оверлей кита закрывает блок. Другим игрокам ничего не отправляется. Выкл.: блока нет."
 L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "стрим трансляция стример obs вход заставка метка имя учётная запись скрыть приватность кит"
+-- UI/Stow/Card.lua
+L["Go to %s"] = "Отправляйтесь в %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

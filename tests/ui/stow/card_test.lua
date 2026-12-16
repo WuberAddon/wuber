@@ -39,6 +39,7 @@ test("stow card: the rows: here first, then the rare one, the driver and price, 
 	ok(L.sees(c, "Pick it up"), "its button")
 	ok(L.sees(c, "Find a summon"), "the others")
 	ok(L.sees(c, "Other continent"), "why not, across the sea")
+	ok(L.sees(c, "Go to Gadgetzan"), "same continent, not there yet")
 	ok(L.sees(c, "Ana"), "the open driver")
 	ok(not all:find("Mage") and not all:lower():find("portal"), "no Mage, no portal: " .. all)
 	local order = {}
