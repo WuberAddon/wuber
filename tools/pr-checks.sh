@@ -4,7 +4,7 @@
 # It first reads what the branch changed against --base (default origin/main; tools/pr-scope.lua decides):
 #   LIGHT gate (the maintainer, 9 Dec 2026: the hosted checks prove the rest), the DEFAULT for every branch that is not small:
 #     1. check.lua  2. only the tests for the changed files (tools/quick-check.sh --since <merge base> --no-map: the changed test files and
-#     the test files written for or naming a changed module, never the coverage map's thousands), at most 2 Lua processes; a branch that
+#     the test files written for or naming a changed module, never the coverage map's thousands), in chunks side by side by the shard rules; a branch that
 #     only adds tests or edits Markdown runs those test files once, in 1 process, with the click ratchet  3. the scrub check, both lists
 #     (--private, else WUBER_PRIVATE_PATTERNS). Below-normal priority. NO layout check, NO languages pass and NO whole suite: the hosted
 #     checks run all three on every pull request and are required to merge. Aim: under 2 minutes. It prints "pr-checks: PASS (light gate)"
@@ -223,7 +223,7 @@ if [ "$wide" = 1 ] && [ -z "$WUBER_SUITE_LOCK" ]; then
 fi
 echo "pr-checks: $gate gate: $sreason"
 if [ "$gate" = light ]; then
-  echo "pr-checks: light gate: check.lua, the changed-file tests (at most 2 Lua processes) and scrub run here; no layout check, languages pass or whole suite: the hosted checks run them and are required to merge"
+  echo "pr-checks: light gate: check.lua, the changed-file tests and scrub run here; no layout check, languages pass or whole suite: the hosted checks run them and are required to merge"
 elif [ "$light" = 1 ] && [ "$gate" = fast ]; then
   echo "pr-checks: fast gate for changed code: check.lua, the changed-file tests and a short layout check on the changed screens run here; the whole suite runs once per release on the release commit (tools/release.sh) and the hosted full suite is the required check"
 elif [ "$light" = 1 ]; then
@@ -260,6 +260,14 @@ run_scrub_local() {
 # already runs every test plain on the same commit. So outside --suite/--full-suite/--wide it gets --no-plain, only when its surface
 # group will run (its own rule: a Wuber/ Lua file or the guard's own files changed): without that group --no-plain would run no test.
 # $1: the diff base quick-check gets. Sets qcflags.
+# quick-check with $qcjobs processes since $since; sets st and fail. A chunk killed by its time limit (exit 3) is named here and
+# is its own result, quick-TIMEOUT: still not a PASS.
+quick_result() {
+  QC_JOBS="$qcjobs" bash tools/quick-check.sh . --since "$since" "${qcflags[@]}" > "$out/pr-checks-quick.txt" 2>&1
+  local rc=$?
+  grep -E '^--- .* TIMED OUT after ' "$out/pr-checks-quick.txt" | sed 's/^--- /pr-checks: /'
+  case "$rc" in 0) st=quick ;; 3) st=quick-TIMEOUT; fail=1 ;; *) st=quick-FAIL; fail=1 ;; esac
+}
 qc_once() {
   qcflags=()
   [ "$wholesuite" = 0 ] && [ -f tests/surface-guard.lua ] || return 0
@@ -292,7 +300,7 @@ if [ "$hosted" = 1 ]; then
   if "$LUA" tools/check.lua > "$out/pr-checks-check.txt" 2>&1; then chk=ok; else chk=FAIL; fail=1; fi
   cpu_phase tests
   qc_once "$mbase"
-  if bash tools/quick-check.sh . --since "$mbase" "${qcflags[@]}" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
+  qcjobs="${QC_JOBS:-8}"; since_hosted="$since"; since="$mbase"; quick_result; since="$since_hosted"
   run_scrub_local
   if [ "$fail" = 1 ]; then
     echo "pr-checks: mode=hosted check=$chk suite=$st transcript=- layout=- languages=- scrub=$pub/$prv => FAIL in $((SECONDS / 60))m$((SECONDS % 60))s"
@@ -432,9 +440,10 @@ if [ "$light" = 1 ] && ! { [ "$gate" = light ] && [ "$smode" = fast ]; }; then
   quick_ran=1
   qc_once "$since"
   qcjobs="${QC_JOBS:-8}"
-  # the light gate: at most 2 Lua processes, and only the files' own tests (no coverage map)
-  if [ "$gate" = light ]; then qcjobs=2; qcflags+=(--no-map); fi
-  if QC_JOBS="$qcjobs" bash tools/quick-check.sh . --since "$since" "${qcflags[@]}" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
+  # the light gate: only the files' own tests (no coverage map), its chunks side by side by the shard rules
+  # (tools/cpu-friendly.sh: the cores, at most 8; 4 while another suite holds the lock; 2 while the game runs)
+  if [ "$gate" = light ]; then qcjobs=$(friendly_shards 8); qcflags+=(--no-map); fi
+  quick_result
 fi
 # 2. the suite
 if [ "$suite" = 1 ] && [ "$light" = 0 ]; then

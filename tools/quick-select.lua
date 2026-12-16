@@ -7,7 +7,7 @@
 -- Reads the coverage map (tools/coverage-map.lua: test name TAB the Wuber/ files it ran code of) and writes
 -- <dir>/names-1.txt .. names-K.txt (K <= N): the exact names of every test that ran code of a changed file, plus
 -- every test whose name holds an --always substring (the cheap whole-repo checks), split into K balanced chunks
--- by the time tests/fixtures/test-times.txt gives each (0.5 s when unknown); tests/run.lua --names=<file> runs one.
+-- by the time tests/fixtures/test-times.txt gives each (20 s when unknown: a slow test); tests/run.lua --names=<file> runs one.
 -- --chunk-secs=S: no chunk is planned longer than about S seconds: K grows to total / S (at most --max-chunks, default 64), so a
 -- change every test runs (the version in Core/Base.lua or the TOC: about 5,800 tests, about 4,400 s) is many chunks the caller's
 -- queue spreads over its processes, not N huge ones that each outlive the caller's time limit (job 4696: one chunk of the whole
@@ -116,7 +116,7 @@ end
 -- balanced chunks (longest first onto the lightest chunk)
 local total = 0
 local items = {}
-for _, n in ipairs(order) do local t = times[n] or 0.5 items[#items + 1] = { n = n, t = t } total = total + t end
+for _, n in ipairs(order) do local t = times[n] or 20 items[#items + 1] = { n = n, t = t } total = total + t end
 table.sort(items, function(a, b) if a.t ~= b.t then return a.t > b.t end return a.n < b.n end)
 local k = math.max(1, math.min(jobs, math.ceil(total / 3)))
 -- --chunk-secs: enough chunks that none is planned longer than about that (a whole-suite selection becomes many queued chunks)
