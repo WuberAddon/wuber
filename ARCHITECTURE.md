@@ -72,7 +72,7 @@ not the folder.
 | `Wuber/Core/` | 13 | 6824 |
 | `Wuber/Locales/` | 9 | 42483 |
 | `Wuber/Net/` | 39 | 24881 |
-| `Wuber/Theme/` | 6 | 6335 |
+| `Wuber/Theme/` | 6 | 6368 |
 | `Wuber/FX/` | 4 | 3884 |
 | `Wuber/UI/` | 22 | 14599 |
 | `Wuber/UI/Rider/` | 17 | 14146 |
@@ -84,7 +84,7 @@ not the folder.
 | `Wuber/UI/Eats/` | 5 | 1788 |
 | `Wuber/Stow/` | 6 | 992 |
 | `Wuber/UI/Stow/` | 3 | 1441 |
-| total | 188 | 167188 |
+| total | 188 | 167221 |
 
 ### Modules in load order
 
@@ -581,7 +581,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/explore_test.lua`; standalone: no
 
 #### 62. Theme.Tokens
-`Wuber/Theme/Tokens.lua`, 1803 lines. media paths, fonts, sizes, palette (T.C, T.Hex, T.RGB), T.Try, text and fonts (T.SetFont, T.Text, T.Fit, T.MeasureText), textures, nine-slices, pill fills, T.Card.
+`Wuber/Theme/Tokens.lua`, 1836 lines. media paths, fonts, sizes, palette (T.C, T.Hex, T.RGB), T.Try, text and fonts (T.SetFont, T.Text, T.Fit, T.MeasureText), textures, nine-slices, pill fills, T.Card.
 
 - API: W.Theme, T.MEDIA, T.FONTS, T.FONT, T.SIZE, T.WEIGHT, T.SCALE, T.Snap, T.READABLE, T.DrawnSize, T.Hex, T.C, T.C.open, T.C.green, T.RGB, T.RAMP, T.RampRGB, T.Code, T.THEMES, T.THEME_ORDER, T.DEFAULT_THEME, T.ThemeId, T.ThemeInfo, T.ApplyTheme, T.SetTheme, T.OnTheme, T.RegisterBackdrop, T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshTextSoon, T.RefreshPending, T.RefreshWaiting, T.REFRESH_CHUNK (script time: a refresh sets the hidden strings again a few each frame), T.RefreshShown, T.layoutHold, T.HoldLayout, T.LayoutsHeld (speed: the refreshes lay each list card out once), T.textEpoch, T.FONT_WAIT, T.WatchFont, T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth, T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha, T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER, T.SHARE_SHORT, T.SHARE_TALL, T.ScreenSize, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take)
 - Uses: (none); Later: (none)
