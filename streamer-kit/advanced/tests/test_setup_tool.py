@@ -352,6 +352,26 @@ class SetupTool(unittest.TestCase):
         self.assertEqual(os.listdir(os.path.join(self.obs, "basic", "scenes")), ["Old_one.json"])
         self.assertEqual(read(os.path.join(self.obs, "user.ini")), ini)
 
+    def test_runs_with_obs_open_when_nothing_needs_writing(self):
+        # the everyday case: the kit is set up, OBS is already open, START HERE is double-clicked to run the login cover
+        self.setup_ok()
+        scenes = {f: read(self.scene(f)) for f in os.listdir(os.path.join(self.obs, "basic", "scenes"))}
+        ini, ws = read(os.path.join(self.obs, "user.ini")), read(self.ws_config())
+        code, out = self.run_tool("-Do", "setup", "-NoWait", obs_process="powershell")     # a program that is certainly running
+        self.assertEqual(code, 0, out)
+        self.assertIn("Nothing to change", out)
+        self.assertNotIn("Close OBS", out)
+        self.assertEqual({f: read(self.scene(f)) for f in os.listdir(os.path.join(self.obs, "basic", "scenes"))}, scenes)   # nothing written
+        self.assertEqual((read(os.path.join(self.obs, "user.ini")), read(self.ws_config())), (ini, ws))
+        # something to write (the WebSocket server switched off): it still refuses while OBS is open
+        cfg = load(self.ws_config())
+        cfg["server_enabled"] = False
+        with open(self.ws_config(), "w", encoding="utf-8") as fh:
+            json.dump(cfg, fh)
+        code, out = self.run_tool("-Do", "setup", "-NoWait", obs_process="powershell")
+        self.assertEqual(code, 3, out)
+        self.assertIn("Close OBS", out)
+
     def test_a_collection_with_the_same_name_is_never_replaced(self):
         mine = {"name": "Wuber stream", "current_scene": "S", "sources": [{"name": "S", "id": "scene", "uuid": "a", "settings": {"items": []}}]}
         with open(self.scene("Wuber_stream.json"), "w", encoding="utf-8") as fh:

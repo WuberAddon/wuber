@@ -116,7 +116,7 @@ To change the boxes later, press Draw my masks again: your saved boxes come back
 
 ## 7. Before going live: the checklist
 
-- [ ] The START HERE page shows nothing in red.
+- [ ] START HERE is running (double-click it each time you stream; OBS may already be open) and the page shows nothing in red.
 - [ ] OBS is up to date; your profile and the Wuber collection are chosen; the plugin and its two macros are set up (`AUTO-PROTECT.md`).
 - [ ] No browser window open on the game's monitor. Better: no browser open at all.
 - [ ] You saved your own boxes (section 5).

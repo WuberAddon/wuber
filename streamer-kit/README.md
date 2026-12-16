@@ -39,7 +39,7 @@ Wuber - Live has a **login cover**: a "Back in a moment" picture that stays up u
 - While you play, Wuber draws a tiny mark in the top-left corner of the game. Switch it on once in Wuber: **Settings**, **This window**, **Streaming: login cover marker**. A mask on the stream hides the mark, so viewers never see it.
 - The black START HERE window looks for the mark in OBS several times a second. At the login screen, at character select, on a loading screen, after a disconnect or a crash there is no mark, so the cover stays up and your account name never shows.
 - The game reaches your stream half a second late, so the cover is always up before the login screen could show.
-- **Keep the black START HERE window open while you stream.** If it closes, the game stays covered: you never show too much, only too little.
+- **Every time you stream, double-click START HERE first** (OBS may already be open) and **keep its black window open while you stream.** If it is not running, the game stays covered: you never show too much, only too little.
 
 If Windows asks whether to run START HERE, choose **Run** (or **More info**, then **Run anyway**). It is a plain script that you can read: `setup\wuber-kit.ps1`.
 

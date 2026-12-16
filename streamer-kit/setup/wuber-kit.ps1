@@ -806,6 +806,20 @@ function Repair-LiveOrder($data) {
   return $true
 }
 
+# Everything START HERE writes is already in place for this kit folder: returns the collection's name, else $null
+function Test-AllSet([string]$obs, [string]$kitFolder) {
+  $mine = Find-Mine $obs $kitFolder
+  if (-not $mine -or -not (Test-HasCover $mine.data)) { return $null }
+  $copy = (New-Serializer).DeserializeObject((New-Serializer).Serialize($mine.data))
+  if (Repair-LiveOrder $copy) { return $null }
+  $cfg = $null
+  $f = Get-WsConfigPath $obs
+  if (Test-Path -LiteralPath $f) { try { $cfg = Read-Json $f } catch { $cfg = $null } }
+  if (-not ($cfg -and (Get-K $cfg 'server_enabled') -eq $true -and [int](Get-K $cfg 'server_port') -gt 0 -and
+      ((Get-K $cfg 'auth_required') -ne $true -or [string](Get-K $cfg 'server_password')))) { return $null }
+  return $mine.name
+}
+
 function Invoke-Setup {
   $kitFolder = Get-KitFolder
   $overlayDir = Join-Path $kitFolder 'overlay'
@@ -827,6 +841,16 @@ function Invoke-Setup {
     return 2
   }
   if (Test-ObsRunning) {
+    # the everyday case: OBS already open, the kit already set up. Nothing to write, so no need to close OBS.
+    $ready = Test-AllSet $obs $kitFolder
+    if ($ready) {
+      [void](Update-MusicList $kitFolder)
+      $ver = Get-ObsVersion $obs
+      if ($ver -and $ver -lt $script:CoverMinObs) { Say ('  [!!] ' + (Get-OldObsText $ver)) Yellow }
+      Say ("  [ok] OBS is open and already has ""$ready"" for this kit folder. Nothing to change.") Green
+      if ((Get-ActiveName $obs) -cne $ready) { Say ("  In OBS, open the menu Scene Collection and choose ""$ready"".") Yellow }
+      return 0
+    }
     if ($NoWait) { Say '  OBS is open. Close OBS, then double-click START HERE again.' Red; return 3 }
     Say '  OBS is open. Please CLOSE OBS now.' Yellow
     Say '  (This window carries on by itself as soon as OBS is closed.)' Gray
