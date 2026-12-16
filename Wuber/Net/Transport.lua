@@ -1096,6 +1096,10 @@ end
 
 -- Whether the player is a Warlock.
 function W.IsWarlock()
+	local DR = W.Drive
+	if type(DR) == "table" and type(DR.Class) == "function" then
+		return DR.Class() == "WARLOCK"
+	end
 	if type(UnitClass) ~= "function" then return false end
 	local ok, _, class = pcall(UnitClass, "player")
 	return ok and str(class) == "WARLOCK"
