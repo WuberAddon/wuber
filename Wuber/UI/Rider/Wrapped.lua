@@ -148,7 +148,7 @@ function Mod.Slides(r)
 	if (N(r.flightSaved) or 0) > 0 then s2.lines[#s2.lines + 1] = W.Lf("%s of flights skipped", money(r.flightSaved)) end
 	s2.lines[#s2.lines + 1] = W.L["Flying you didn't have to do."]
 	slides[#slides + 1] = s2
-	local s3 = { kicker = W.L["Favourite driver"], big = S(r.topDriver) or W.L["Lots of drivers"], lines = {} }
+	local s3 = { kicker = W.L["Favourite driver"], big = S(r.topDriver) and W.ShowName(S(r.topDriver), "driver", "as") or W.L["Lots of drivers"], lines = {} }
 	if N(r.topDriverN) and r.topDriverN > 1 then s3.lines[#s3.lines + 1] = W.Lf("%s rides together", r.topDriverN) end
 	local hop = r.longestHop
 	if type(hop) == "table" and S(hop.from) and S(hop.to) then s3.lines[#s3.lines + 1] = W.Lf("Longest hop: %s to %s", hop.from, hop.to) end
@@ -173,7 +173,7 @@ function Mod.Slides(r)
 	local nPlaces = N(r.places) or 0
 	sum.lines[#sum.lines + 1] = W.Plural(rides, "%s summon", "%s summons") .. " · " .. W.Plural(nPlaces, "%s place", "%s places")
 	if saved >= 60 then sum.lines[#sum.lines + 1] = r.about and W.Lf("About %s saved", duration(saved)) or W.Lf("%s saved", duration(saved)) end
-	if S(r.topDriver) then sum.lines[#sum.lines + 1] = W.Lf("Favourite driver: %s", r.topDriver) end
+	if S(r.topDriver) then sum.lines[#sum.lines + 1] = W.Lf("Favourite driver: %s", W.ShowName(r.topDriver, "driver", "as")) end
 	if r.capped then sum.lines[#sum.lines + 1] = W.L["From your last 100 rides"] end
 	slides[#slides + 1] = sum
 	return slides

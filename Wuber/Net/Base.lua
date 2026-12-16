@@ -691,9 +691,18 @@ end
 
 -- Whether a saved entry about a driver (seenDrivers, peers, rides) may be used on this character:
 -- WuberDB is account-wide and whispers don't cross rulesets, so an entry tagged with another ruleset never counts
--- (nor any tagged one while ours is unknown). Untagged old entries count everywhere.
+-- (nor any tagged one while ours is unknown). An entry saved while the ruleset was unknown says which server heard it
+-- (.heardOn, 2.7.1): it counts on that server, and elsewhere only once that server is known to be of our ruleset.
+-- Untagged old entries without it count everywhere.
 function W.SeenHere(s)
-	return not s.ruleset or s.ruleset == W.Ruleset()
+	if s.ruleset then return s.ruleset == W.Ruleset() end
+	local on = s.heardOn
+	if not on then return true end
+	local id = W.ServerId()
+	if not id or id == on then return true end
+	local rs = W.Ruleset()
+	local known = W.db and type(W.db.serverRuleset) == "table" and W.db.serverRuleset[on] or nil
+	return rs ~= nil and known == rs
 end
 
 -- True when seenDrivers[key] has 3+ beacons (after 7-day fading) in t's hour or the next hour.
@@ -763,6 +772,7 @@ local function rememberSeen(key, name, addr, ruleset, unlisted, place)
 	s.name, s.addr, s.at = name, addr, stamp
 	-- for tools/build-seeds.js: the driver's ruleset, and whether he opted out of the starter list
 	s.ruleset = ruleset or s.ruleset
+	s.heardOn = not s.ruleset and W.ServerId() or nil
 	s.unlisted = unlisted and true or nil
 	-- driver list: the known place he was last heard at (a place name only; none when he stood somewhere unknown)
 	s.place = (type(place) == "string" and place ~= "") and place or nil

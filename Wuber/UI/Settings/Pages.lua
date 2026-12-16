@@ -65,7 +65,9 @@ function Mod.syncRealmType()
 	local rs = type(W.Ruleset) == "function" and RowsMod.call(W.Ruleset) or nil
 	local chosen = rs ~= nil and type(W.RulesetChosen) == "function" and RowsMod.call(W.RulesetChosen) == true
 	if r.SetSub then r:SetSub(realmTypeDesc()) end
-	local canChoose = (rs == nil) or chosen
+	-- 2.7.1: whenever the game names no realm type, so a wrong remembered one can be put right
+	local named = type(W.NamedRuleset) == "function" and RowsMod.call(W.NamedRuleset) or nil
+	local canChoose = (rs == nil) or chosen or named == nil
 	if r.button then
 		r.button:SetShown(canChoose)
 		if canChoose and r.SetValue then

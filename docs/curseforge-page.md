@@ -1,6 +1,6 @@
 # CurseForge page text
 
-The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.5.md`.
+The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.7.1.md`.
 
 Rules for this page: never describe Wuber's price and never call Wuber free (only the separate OpenMap addon is free); every claim must match the current release and the code; features listed under "Not yet tried in the real game" in the release notes are not promoted here; the pictures are uploaded on the project's Images tab and are retaken for each release.
 
@@ -17,11 +17,24 @@ Warlock summon service and summoning portals, plus Mage conjured food and water 
 ## Description (paste from here down)
 
 <!-- DESCRIPTION-START -->
+**Wuber 2.7.1 is here**
+
+Thank you for keeping Wuber up to date. This one brings **Streaming: hide names**, a login cover for the new **Wuber Streamer Kit**, clearer reasons when an invite can't reach you, and quick ways to turn effects down. Update through the CurseForge app as usual, then close the game fully once so the new file loads.
+
 **Never type "WTB summon" again.**
 
-WoW Forever · Command: `/wuber` · Click-gated: every cast and trade is yours · [Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber) · [Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Discord](https://discord.gg/FH6d3977nS) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
+WoW Forever · Command: `/wuber` · Click-gated: every cast and trade is yours · [Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Discord](https://discord.gg/FH6d3977nS) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
 
-Wuber is a warlock summoning service for WoW Forever: Uber for Warlock summons. Find a warlock to summon you, or sell your own summons for gold, without spamming "WTB summon" or "LFS" in trade chat.
+Wuber is a summoning service for WoW Forever: book a Warlock's summon like a ride, earn gold by selling summons, or deliver food & water to other players as a Mage.
+
+- **Riders:** see every open Warlock in one window: where to, how much and how fast they usually are.
+- **Riders:** compare the flight (boats and zeppelins included) with a summon, book in one click, and pay in the trade window.
+- **Warlocks:** one big button walks you through every summon and always says what the next click does.
+- **Warlocks:** earn gold, and see your gold per open hour and your best hours to sell.
+- **Mages:** deliver food & water with Wuber Eats: other players order conjured food and water from you for a small fee.
+- **Mages:** press one button to start delivering; the hand-over is a normal trade and you type the fee yourself.
+
+**More from the creator of Wuber:** [Potato Mode](https://www.curseforge.com/wow/addons/potato-mode): one button to turn this window, or your other game windows, down to potato graphics for more FPS (exact undo).
 
 [Enjoying Wuber? Buy me a Ko-fi](https://ko-fi.com/wuber)
 
@@ -57,6 +70,86 @@ Wuber never casts, trades or touches your gold: every cast and trade is your own
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
 
+## New in 2.7.1
+
+2.7.1 is for streamers and for clearer answers: hide other players' names on stream, a login cover marker for the new Wuber Streamer Kit, plain reasons when a driver's invite can't reach you, and quick ways to turn effects down.
+
+**Important**
+
+- **Exit the game completely and start it again once.** This update adds a new addon file, so a `/reload` is not enough.
+
+**Streaming**
+
+- **Streaming: hide names** (Settings, This window): Wuber's own windows show other players as Rider 1, Driver 2 and so on, the same number for the same player all session. Whispers, invites and trades still use real names. Off until you turn it on.
+- **Streaming: login cover marker** (Settings, This window): a small square in the top-left corner while you are in the game, so the [Wuber Streamer Kit](https://wuber.io/streamers/) can cover your login screen by itself. Off until you turn it on.
+
+**For riders**
+
+- **Clearer reasons:** when a driver's group invite can't reach you, Wuber says why, such as "You're in a group", instead of "They're busy with another ride".
+- **Remembered tip:** the Pay screen picks your last tip preset next time (you still confirm the amount yourself).
+- **Search the Group Finder** now explains itself in a one-line tooltip.
+
+**Effects and polish**
+
+- **Turn effects down fast:** type `/wuber fx off`, `/wuber fx light` or `/wuber fx on`, or use the **Effects** row in Settings, This window.
+- Report a bug and Improve Wuber draw cleanly above the driver strip, the Block toast and raid picker show full character names, portal requests in public chat are matched better, and translations are updated in all nine languages.
+
+## New in 2.7.0
+
+2.7.0 gives you more to do between rides: Explore shows the flight paths you're missing and who can summon you there, Stowaways turn up around the world to collect, 27 more towns are places you can be summoned to, and drivers get gift rides and crew rides.
+
+**Important**
+
+- **Exit the game completely and start it again once.** This update adds new addon files, so a `/reload` is not enough.
+
+**Explore**
+
+- Wuber now knows which flight paths your character has. The new **Explore** page lists the ones you're missing, with an open driver and a price where there is one. Horde and Alliance each see their own.
+- Today's Stowaways sit above your missing flight paths, and Wuber tells you when one summon gets you both.
+- **Time is gold:** fly-or-summon now counts only the flight paths your character has. Where one is missing it shows the flight to your nearest one plus the ride, and says whether the fare is worth it at your own rate. Set yours in **Settings**, "My time is worth" (Advanced mode).
+
+**Stowaways**
+
+- Little portal creatures that fell out of summons now turn up at places around the world, in new spots every day. Go there, play a short game to give one a lift, and collect all eight on your **Passenger list**.
+- One is always waiting all day in one of your own capitals.
+- A small note beside **Where to?** says how many are still out today, and tells you when one is where you stand.
+- **Settings**, **Stowaways** turns them off. **Easy pickups** makes the games easier.
+
+**Places**
+
+- 27 more towns with a flight master are now places you can be summoned to, for both factions. Each character sees the places its own faction can use.
+- Alliance riders are now offered the Alliance capitals on Home.
+- Type `/wuber tanaris` or `/ride booty bay` to jump straight to a place. Typos are forgiven. Booking still takes your own click.
+
+**For riders**
+
+- If a driver can't take you, Wuber now tells you why. A finished ride no longer leaves a 30-minute hold behind, and booking again just works.
+- A summon that does not arrive is no longer a dead end: your driver is told to summon again, you are told they are trying again, and leaving after it brings no 30-minute hold. Wuber only says "accept the summon" when the game really asks you.
+- The driver list's filter for drivers who can take you now is called **Open now**. It hides the same drivers as before.
+
+**For drivers**
+
+- **Crew rides:** you can now summon your own crew, and your alert character. It shows as a Crew ride, with no trade, and does not count toward your summon numbers, titles, earnings or ride history.
+- **Gift ride** (Advanced mode): once a ride is under way, gift it from the button beside the big button or the rider's row menu. A rider on the new Wuber is told and pays nothing.
+- **Gifted summons** (Advanced mode): stamp a ride as Gifted and Wuber asks that rider for no gold.
+- Point at **Skip** or **Gift ride** beside the big button and it now says plainly what a click will do.
+- **Earnings** now shows your best hour of the last 7 days, says which days each gold-an-hour average covers, and in Advanced mode shows your best square without a tap.
+- **Recent rides** (Advanced mode): point at a returning rider's ride count to see your last five rides with them, what they paid and tipped.
+- **Paid less than your price?** Switch on "Count a smaller payment as paid" (Advanced mode) and that ride is settled at once. With pay reminders off, Wuber no longer asks you to tell a rider they paid short.
+- A sound plays when a new customer joins your raid while you are open, and it is now the game's own party invite sound.
+- Pressing **Oops** on a wrong invite now stops Wuber inviting that person again. You can still invite them by hand.
+- A chat line asking for a portal with food or water now waits for you as a lead, unless you or a Mage in your crew can supply it through Wuber Eats. Words like "pewter" or "fodder" no longer count as asking for them.
+- A Mage advertising portals is no longer taken for someone asking for a ride.
+- **Last ride** now sends the thank-you before it closes.
+- Crew offers to a mostly offline crew give one short line instead of a chat full of errors.
+- The Drive tab, the driver console and the queue do less work on busy evenings.
+
+**Fixes**
+
+- A driver removed from a Wuber channel finds the way back by itself, and nobody waits two minutes for the driver list after opening Wuber.
+- A shortened label first shown during a fight no longer risks a blocked-action warning.
+- Pop-ups keep clear of the chat after you open another chat tab's menu.
+
 ## New in 2.6.5
 
 2.6.5 is about finding drivers: faster and more reliably, even when chat channels fail. There are new effects for every ride and a long list of fixes. **After updating, exit the game completely and start it again once:** this update adds new addon files, so a `/reload` is not enough.
@@ -64,20 +157,21 @@ Wuber never casts, trades or touches your gold: every cast and trade is your own
 - **New effects:** twelve moments of a ride have their own effect: a booking taken, a driver found, the summon opening a new portal, a portal turning on your driver's nameplate while their Warlock casts, a column of light that lifts you away when your summon arrives, your arrival, the thanks after a ride, a paid fare, a big tip, five stars, tonight's goal and milestones. With a Founder or VIG driver your summon turns gold. **Reduce motion** shows still pictures instead, and effects never play in combat.
 - **Finding drivers:** an empty list asks once and a couple of drivers answer straight away, one driver's answer fills your list while the window is open, and drivers are found soon after you log in even when the game is slow to let Wuber into its channel. On busy realms one message carries up to twelve drivers, names are sent once, drivers share one network up to 64 open drivers and busy drivers answer riders sooner.
 - **Chat channels:** Wuber uses your faction's own channel first, with WuberNet as a backup while players on older versions are around. Without the channel you can still find drivers and book rides by hidden whispers, and if a channel stops working Wuber moves on by itself. You are in the hidden channel only while the window is open or your shift is running, and for two minutes after (a Wuber Eats Mage who is delivering stays in it too). For the fastest updates, keep 3 chat channel slots free: **Check my game** shows how many you have.
-- **Tonight's goal &amp; ride coupons:** Set a gold goal for tonight on **Earnings**, watch it on a thin bar on your Drive console and see progress on **Shift complete**. It stays on your computer. Give any player a free summon from **Customers** or a queue row's Options menu: the ride is marked paid on arrival.
-- **Riders waiting &amp; pinned wishes:** Warlocks who are online and not driving see when two or more riders are waiting at places where no driver is open (a gold dot and place list on the minimap button, a mark on the **Drive** tab, and a quiet note with **Open up** or **See how**, switchable in **Settings** under **Driving**). Warlocks who are online with their crew in the group and not driving also get a quiet note with **Open my shift** when two or more riders pin a wish for the same place.
-- **Customers, Blocked, sound, Tall window &amp; `/wuber improve`:** Block or unblock a player directly from **Customers**, search **Blocked** by name with newest entries first, hear a sound when a customer's payment is ready to accept on the big button, pick **Normal** or **Tall** window height in **Settings** &gt; **Window**, and type `/wuber improve` to copy chat lines Wuber was unsure about, with player names removed (Wuber sends nothing; `/wuber improve clear` empties the list).
+- **Tonight's goal & ride coupons:** Set a gold goal for tonight on **Earnings**, watch it on a thin bar on your Drive console and see progress on **Shift complete**. It stays on your computer. Give any player a free summon from **Customers** or a queue row's Options menu: the ride is marked paid on arrival.
+- **Riders waiting & pinned wishes:** Warlocks who are online and not driving see when two or more riders are waiting at places where no driver is open (a gold dot and place list on the minimap button, a mark on the **Drive** tab, and a quiet note with **Open up** or **See how**, switchable in **Settings** under **Driving**). Warlocks who are online with their crew in the group and not driving also get a quiet note with **Open my shift** when two or more riders pin a wish for the same place.
+- **Customers, Blocked, sound, Tall window & `/wuber improve`:** Block or unblock a player directly from **Customers**, search **Blocked** by name with newest entries first, hear a sound when a customer's payment is ready to accept on the big button, pick **Normal** or **Tall** window height in **Settings** > **Window**, and type `/wuber improve` to copy chat lines Wuber was unsure about, with player names removed (Wuber sends nothing; `/wuber improve clear` empties the list).
 - **Fixes:** many fixes to finding drivers, chat channels, booking and payments, small game windows and speed. Recent early leavers now show as manual leads instead of being invited again automatically, and trainer questions are no longer read as summon leads.
 
 Upgrading from 2.6.4 or earlier: replace the folder, then exit the game completely and start it again once. A `/reload` is not enough, because this update adds new files.
 
 ## New in 2.6.4
 
-Pioneer Drivers, driving medals, clicker cards and shift summaries, Stay between portals, and faster driver finds.
+Five-step first shift for new drivers, Pioneer Driver race and claim card, ten driving medals, clicker shift summary and Stay prompt, faster driver finds, and remembered realm type.
 
-- **For drivers:** New drivers see their first shift in five steps with honest waiting-room lines and recent rider counts. Track your Pioneer Driver progress toward 420 confirmed summons, earn ten new driving medals on the Trophy shelf, see riders helped on the console and Shift complete card, and read your riders' last five thank-yous on Earnings. Warlocks with 25+ portal clicks who have never driven are asked once whether to start their own service.
-- **For clickers:** See how many portals you have clicked on the Clickers tab, get an end-of-shift card with portals clicked and the suggested share, receive a quiet toast when a Warlock needs a clicker, and choose to **Stay** a minute for the next portal when another rider is waiting.
-- **For riders & general:** Riders see open drivers sooner, drivers' clients pass the driver list around less often so busy drivers send fewer whispers, drivers whose list turns out to be false are dropped within about half a minute, and Wuber makes fewer calls into the game. Choose and remember your realm type in **Settings** (`This window` -> `Realm type`) when the game omits your realm name, recover in-progress rides cleanly across `/reload` or logout, see cross-continent drivers at docks and zeppelins, use one-button **Start delivering** and daily per-buyer rating limits in Wuber Eats, send feedback from the Help page, and see a quiet note if your Wuber Helper is out of date.
+- **First shift & waiting room:** New drivers see five steps until their first paid fare, plus honest waiting-room lines and how many riders looked in the last 10 minutes.
+- **Pioneer Drivers & medals:** Track your progress toward 420 confirmed summons (first 100 drivers; places left when this version came out), see a claim card at 420, view your Pioneer number, earn ten new driving medals, and check riders helped and your last five thank-yous.
+- **Clickers:** See your portal click count, get an end-of-shift summary card with suggested share, receive quiet clicker-request toasts, and choose to **Stay** a minute for the next portal.
+- **Faster finds & realm type:** Riders see open drivers sooner while drivers' clients pass the list around less often and drop false lists within about half a minute, Wuber remembers your realm type per server (and lets you choose it in Settings), recovers mid-ride across `/reload` or logout, and adds cross-continent dock offers, one-button **Start delivering** in Wuber Eats, in-game **Send feedback**, and an outdated Wuber Helper note.
 
 Upgrading from 2.6.3: exit the game completely and start it again once; this update adds new files.
 
@@ -85,6 +179,7 @@ Upgrading from 2.6.3: exit the game completely and start it again once; this upd
 
 Book a place with one click, clickable [Book] links on [Wuber] chat adverts, For you and Next stop suggestions, flight-master and dock offers, timed shifts, one-click chat replies, streaks, and all-time earnings.
 
+- **Drivers show up sooner:** when a driver starts driving, riders who are looking for one now see them sooner, also on a busy evening.
 - **Summon by place and [Book] from chat:** pick a place and press **Summon me** so Wuber asks an open driver for you, and the next one if the first cannot take you (or pins your wish with an alert bell if nobody can). `[Wuber]` adverts in chat end with a clickable `[Book]` link that opens that driver's page.
 - **For you, Next stop, flights, and docks:** Ride home suggests your Hearthstone city while on cooldown, quest zones, ready hand-ins, and **Next stop** (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin). Wuber also offers an open driver at flight masters for undiscovered places and at docks or zeppelin towers.
 - **Timed shifts and one-click replies:** drivers can open for 15, 30 or 60 minutes (with a post-raid 15-minute offer), reply to chat requests with one click, toggle **Whisper back**, relay requests from clickers in other cities, and credit every portal clicker.
@@ -120,7 +215,7 @@ Upgrading from 2.6.0: exit the game completely and start it again once; this upd
 
 Wuber Eats, a new flat look, a Trophy shelf and your week in one card.
 
-- **Wuber Eats:** Mages can deliver conjured water and food to other Wuber players for a small fee. A Mage signs up as a courier and switches Delivering on. "Thirsty? A Mage can bring it." shows on Ride home when a Mage is delivering with stock, when you have an order, or for a Mage who has signed up or carries conjured water or food. The hand-over is a normal trade and you type the fee yourself. Settings, "Wuber Eats: on/off", or `/wuber eats off` turns it off. [How Wuber Eats works](https://wuber.io/guides/wuber-eats/).
+- **Wuber Eats:** Mages can deliver conjured water and food to other Wuber players for a small fee. A Mage signs up as a courier and switches Delivering on. While a Mage is doing deliveries, the Ride home screen shows "Thirsty? A Mage can bring it.": no Mage delivering, no card. The hand-over is a normal trade and you type the fee yourself. Settings, "Wuber Eats: on/off", or `/wuber eats off` turns it off. [How Wuber Eats works](https://wuber.io/guides/wuber-eats/).
 - **A new flat look:** every badge, driver title, rider level and milestone is redrawn in one crisp style, with Bronze, Silver and Gold medals and matching effects. The portal marks on the map turn slowly.
 - **Trophy shelf:** the trophy button on the Milestones card in Trips shows every medal, title and rider level, and how to earn the ones you don't have yet.
 - **Your week:** once a week Wuber offers a card with your rides, time saved and medals. "Show my week" on Trips opens it any time.
@@ -181,7 +276,7 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 ## Good to know
 
-- **Upgrading to 2.6.5:** replace the folder, then exit the game completely and start it again once; a `/reload` is not enough.
+- **Upgrading to 2.7.1:** replace the folder, then exit the game completely and start it again once; a `/reload` is not enough.
 - **Chat channels:** Wuber uses at most two free chat channel slots and never leaves a channel of yours. For the fastest updates, keep 3 free.
 - In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
 - Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
@@ -195,5 +290,5 @@ Made with AI. Deal with it.
 **Got an idea or found a bug? Type it in the live chat:**
 
 - For the addon, put the word **Wuber** in your message, e.g. *"Wuber idea: a sound when a summon is ready"* or *"Wuber bug: the map button does nothing"*
-- For the stream, put the word **village** in your message, e.g. *"village idea: add a fishing pond"*. Every idea is saved and read. The best ones get built, and the stream shows them off with credit to "an idea from chat" (no names are ever shown). Cheers.
+- For the stream, put the word **village** in your message, e.g. *"village idea: add a fishing pond"* Every idea is saved and read. The best ones get built, and the stream shows them off with credit to "an idea from chat" (no names are ever shown). Cheers.
 <!-- DESCRIPTION-END -->

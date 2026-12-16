@@ -445,7 +445,8 @@ end
 W.On("CHAT_MSG_SYSTEM", function(text)
 	if not bellNotFound(text) then return end
 	if not awayAt or GetTime() - awayAt >= AWAY then
-		W.Print(W.Lf("alert character: %s is not online - quiet for %s s.", bellName() or "?", AWAY))
+		local bn = bellName()
+		W.Print(W.Lf("alert character: %s is not online - quiet for %s s.", bn and W.ShowName(bn, "driver", "full") or "?", AWAY))
 	end
 	awayAt, helloAt, queue = GetTime(), nil, {}
 end)
@@ -510,7 +511,10 @@ local function heardHello(key, sender, p)
 	if lead ~= "" then b.lead = lead end
 	if #added > 0 then
 		local names = {}
-		for _, k in ipairs(b.team) do names[#names + 1] = (k:gsub("(%a)(%a*)", function(x, y) return x:upper() .. y end)) end
+		for _, k in ipairs(b.team) do
+			local pretty = (k:gsub("(%a)(%a*)", function(x, y) return x:upper() .. y end))
+			names[#names + 1] = W.ShowName(pretty, "driver", "full")
+		end
 		W.Print(W.Lf("alert character: this window flashes for %s (%s).", svc, table.concat(names, ", ")))
 	end
 end
