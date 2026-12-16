@@ -4,6 +4,17 @@ Everything a player needs to stream World of Warcraft: Forever with Wuber, witho
 
 [Wuber](https://wuber.io/) is a World of Warcraft: Forever addon that books a Warlock summon like a ride. Get it on CurseForge: https://www.curseforge.com/wow/addons/wuber
 
+## What this kit has been tested with
+
+- **Tested:** Windows 11 and OBS 33.
+- **Picture sizes:** the setup is checked for 1080p, 1440p and 4K. The full new-user walk-through in OBS was done at 4K, where the masks followed the game picture even with dark bars beside it. That walk-through used a still picture in place of the game.
+- **Not tried yet:** capturing WoW Forever itself, the login cover with the real game, choosing a real microphone on the page, and the auto-protect macros. Windows 10 should work but has not been tried.
+- **Other screen shapes:** ultrawide and other unusual shapes (21:9, 32:9) are not tried. The masks should still fit, but the Wuber panel and bottom bar may sit oddly.
+- **OBS versions:** the login cover needs OBS 30.2 or newer; with an older OBS your game stays covered. Versions before 33 have not been tried.
+- **Not supported:** Mac and Linux.
+
+**Always:** Do a short test recording before your first stream and watch it back. Found a problem? Tell us on the Wuber Discord: https://discord.gg/FH6d3977nS
+
 ## Start here
 
 1. Install [OBS Studio](https://obsproject.com/) if you do not have it. Open it once, then close it.

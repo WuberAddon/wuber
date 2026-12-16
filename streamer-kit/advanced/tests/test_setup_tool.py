@@ -709,13 +709,23 @@ class Words(unittest.TestCase):
             self.assertIsNone(re.search(r"(?<![A-Za-z])[A-Z]:\\|\bPR ?#?\d+|\bjob \d+", t), parts)
             self.assertTrue(all(ord(c) < 128 for c in t), parts)       # Windows PowerShell 5.1 and cmd read plain ASCII safely
 
+    def test_start_here_says_what_was_tested(self):
+        page = self.text("setup", "start-here.html")
+        box = re.search(r'<section class="tested" id="tested">(.*?)</section>', page, re.S)
+        self.assertIsNotNone(box)
+        self.assertLess(box.start(), page.index('id="step-mic"'))                 # near the top, not folded away
+        self.assertNotIn("<details", box.group(1))
+        for words in ("What this kit has been tested with", "OBS 30.2 or newer", "Mac and Linux", "test recording", "discord.gg/FH6d3977nS"):
+            self.assertIn(words, box.group(1))
+        self.assertIn("## What this kit has been tested with", self.text("README.md"))
+
     def test_pages_reach_only_the_helper(self):
         for name in ("start-here.js", "draw-masks.js"):
             js = re.sub(r"^\s*//.*$", "", self.text("setup", name), flags=re.M)
             self.assertIsNone(re.search(r"XMLHttpRequest|sendBeacon|WebSocket|EventSource|RTCPeerConnection|localStorage|sessionStorage|indexedDB|https?://", js), name)
             self.assertTrue(all(re.match(r'fetch\("\.\./api/(state|mic|masks)"', c) for c in re.findall(r"fetch\([^,)]*", js)), name)
         links = set(re.findall(r'href="(https?://[^"]+)"', self.text("setup", "start-here.html")))
-        self.assertEqual(links, {"https://www.curseforge.com/wow/addons/wuber", "https://wuber.io/"})
+        self.assertEqual(links, {"https://www.curseforge.com/wow/addons/wuber", "https://wuber.io/", "https://discord.gg/FH6d3977nS"})
         self.assertIn("Use the Wuber logo however you like", self.text("setup", "start-here.html"))
 
     def test_launcher(self):
