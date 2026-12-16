@@ -228,3 +228,101 @@ test("ui.driver.rows whole names small: Block toast and 'heard by' show full nam
 	DR.Blacklist, DR.WhoIs = origBlack, origWhoIs
 	T.clean(w)
 end)
+
+test("ui.driver.rows row cache: skips widget writes on 10 unchanged redraws and repaints on state/width/theme/font/scale change", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W = a.W
+	local D, DR, Theme = W.Driver, W.Drive, W.Theme
+	local t0 = a.env.GetTime()
+	local cs = {
+		{ name = "Dan Rider", key = "dan rider", state = "queued", source = "wuber", at = t0 - 10, price = 5000, paid = 0 },
+		{ name = "Eve Night", key = "eve night", state = "joined", source = "wuber", at = t0 - 20, price = 5000, paid = 0 },
+		{ name = "Gus Hill", key = "gus hill", state = "arrived", source = "wuber", at = t0 - 30, price = 5000, paid = 0 },
+		{ name = "Ivy Moss", key = "ivy moss", state = "lead", source = "whisper", msg = "summon please", at = t0 - 40, price = 5000, paid = 0 },
+		{ name = "Leo Vance", key = "leo vance", state = "paid", source = "wuber", at = t0 - 50, price = 5000, paid = 5000 },
+	}
+	DR.Sorted = function() return cs end
+	DR.LeftEarlyList = function() return {} end
+	DR.customers = {}
+	for _, c in ipairs(cs) do DR.customers[c.key] = c end
+	DR.IsOpen = function() return true end
+	T.openDrive(a)
+	W.UI.ShowDrive("console")
+	w:advance(1)
+	D.RefreshNow()
+
+	local rows = D.ui and D.ui.console and D.ui.console.rows or {}
+	eq(#rows >= 5, true, "5 rows created")
+
+	local counts = { SetText = 0, SetWidth = 0, SetPoint = 0, SetVertexColor = 0, Show = 0, Hide = 0 }
+	local total = 0
+	local hooked = {}
+	local function hookWidget(obj)
+		if type(obj) ~= "table" or hooked[obj] then return end
+		hooked[obj] = true
+		for _, m in ipairs({ "SetText", "SetWidth", "SetPoint", "SetVertexColor", "Show", "Hide" }) do
+			local orig = obj[m]
+			if type(orig) == "function" then
+				obj[m] = function(self, ...)
+					counts[m] = counts[m] + 1
+					total = total + 1
+					return orig(self, ...)
+				end
+			end
+		end
+		if type(obj.GetRegions) == "function" then
+			for _, reg in ipairs({ obj:GetRegions() }) do hookWidget(reg) end
+		end
+		if type(obj.GetChildren) == "function" then
+			for _, ch in ipairs({ obj:GetChildren() }) do hookWidget(ch) end
+		end
+	end
+	for i = 1, 5 do hookWidget(rows[i]) end
+
+	local function resetCounts()
+		for k in pairs(counts) do counts[k] = 0 end
+		total = 0
+	end
+
+	-- 10 unchanged redraws: 0 widget calls
+	resetCounts()
+	for _ = 1, 10 do D.RefreshNow() end
+	eq(total, 0, ("0 widget calls on 10 unchanged redraws (SetText=%d SetWidth=%d SetPoint=%d SetVertexColor=%d Show=%d Hide=%d)"):format(
+		counts.SetText, counts.SetWidth, counts.SetPoint, counts.SetVertexColor, counts.Show, counts.Hide))
+
+	-- State change -> immediate repaint
+	resetCounts()
+	cs[1].state = "joined"
+	D.RefreshNow()
+	ok(total > 0, "state change triggers repaint")
+	ok(rows[1].what:GetText():find("ready to summon", 1, true) ~= nil, "state change updates row text")
+
+	-- Width change -> immediate repaint
+	resetCounts()
+	rows[2]:SetWidth(250)
+	resetCounts()
+	D.RefreshNow()
+	ok(total > 0, "width change triggers repaint")
+
+	-- Theme change -> immediate repaint
+	resetCounts()
+	Theme.ApplyTheme(Theme.ThemeId(), true)
+	D.RefreshNow()
+	ok(total > 0, "theme change triggers repaint")
+
+	-- Font/text refresh -> immediate repaint
+	resetCounts()
+	W.Fire("FONT_READY")
+	D.RefreshNow()
+	ok(total > 0, "FONT_READY triggers repaint")
+
+	-- Scale change -> immediate repaint
+	resetCounts()
+	a:fire("UI_SCALE_CHANGED")
+	D.RefreshNow()
+	ok(total > 0, "UI_SCALE_CHANGED triggers repaint")
+
+	T.clean(w)
+end)

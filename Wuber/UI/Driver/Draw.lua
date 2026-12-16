@@ -1094,7 +1094,10 @@ local function drawQueue(v, y, t)
 		for _, x in ipairs(all) do if S(x.station) == v.stationFilter then list[#list + 1] = x end end
 	end
 	if #list == 0 then
-		for _, r in ipairs(v.rows) do r:Hide() r.c = nil end
+		for _, r in ipairs(v.rows) do
+			if r:IsShown() then r:Hide() end
+			r.c, r.rowSig, r.placedY = nil, nil, nil
+		end
 		hideCards(v, 1)
 		v.more:Hide()
 		v.coach:Hide()
@@ -1203,8 +1206,11 @@ local function drawQueue(v, y, t)
 				y = view
 				seg = nil -- (look 2.6) a new card from here
 			end
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			if r.placedY ~= y or r.placedPad ~= PAD or r.placedC ~= c then
+				r:ClearAllPoints()
+				r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+				r.placedY, r.placedPad, r.placedC = y, PAD, c
+			end
 			if not seg then
 				seg = { top = y, rows = {} }
 				segs[#segs + 1] = seg
@@ -1213,8 +1219,8 @@ local function drawQueue(v, y, t)
 			y = y + rh -- (look 2.6) rows touch: a divider, not a gap, between them
 			seg.bottom = y
 		else
-			r:Hide()
-			r.c = nil
+			if r:IsShown() then r:Hide() end
+			r.c, r.rowSig, r.placedY = nil, nil, nil
 		end
 	end
 	layCards(v, segs)
