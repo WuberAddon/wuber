@@ -40,24 +40,16 @@ test("locale k4 driver1: the Add pill grows for the German word and its name box
 	eq(de.field, de.inner - 8 - de.pill, "German: the name box takes what is left of the row")
 end)
 
-test("locale k4 driver1: the heat map's hint takes two lines in German and one in English", function()
-	local out = {}
-	for _, german in ipairs({ false, true }) do
-		local w = T.newWorld()
-		local d = client(w, german)
-		T.settle(w)
-		T.openDrive(d)
-		d.W.Driver.ShowScreen("earnings")
-		w:advance(2)
-		local hm = d.W.UI.drive.screens.earnings.heat
-		out[#out + 1] = { text = hm.sub:GetText(), lines = hm.sub.wuberLines, width = hm.sub:GetWidth() }
-		T.clean(w)
-	end
-	eq(out[1].text, "tap a square", "English: the hint")
-	eq(out[1].lines, nil, "English: one line, as before")
-	eq(out[1].width, 84, "English: its 84 wide box")
-	eq(out[2].text, "tippe auf ein Quadrat", "German: the hint")
-	eq(out[2].lines, 2, "German: two lines")
+test("locale k4 driver1: the heat map drops its duplicate 'tap a square' hint", function()
+	local w = T.newWorld()
+	local d = client(w, false)
+	T.settle(w)
+	T.openDrive(d)
+	d.W.Driver.ShowScreen("earnings")
+	w:advance(2)
+	local hm = d.W.UI.drive.screens.earnings.heat
+	eq(hm.sub, nil, "duplicate tap-a-square sub removed")
+	T.clean(w)
 end)
 
 test("locale k4 driver1: the Note | Gifted buttons share the row by what their words need in German; English keeps 132 | 180", function()

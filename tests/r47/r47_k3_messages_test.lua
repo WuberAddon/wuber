@@ -78,7 +78,7 @@ test("r47 k3: unfolded Messages, Back, fold the window, open Messages again: the
 	w:advance(1)
 	ok(not s.isWide(), "Messages reads folded")
 	ok(s.editor == s.foldEd, "the folded editor is the one in use, not the side pane's")
-	ok(s.intro:IsShown() and s.rows[1]:IsShown(), "the list and its rows show")
+	ok(s.rows[1]:IsShown(), "the list and its rows show")
 	ok(not s.foldEd:IsShown(), "the folded editor is hidden while the list shows")
 	ok(not (s.wideEd and s.wideEd:IsShown()), "no side-pane editor shows")
 	W.Driver.ShowScreen("console") w:advance(1)

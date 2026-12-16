@@ -179,7 +179,7 @@ end)
 --   (c) the Messages screen UI/Driver/Messages.lua  MESSAGES (each message's name and its "when ..." line)
 local LISTBAR = { "Sort: Price", "Drivers set their own price and note. Wuber can't check them." }
 local WIZARD = { "Just me", "You need two others in your group to click.", "My friends help" }
-local MESSAGES = { "Greeting", "when you start their summon", "Thanks" }
+local MESSAGES = { "Greeting", "Welcome, please pay", "Thanks" }
 
 -- the made-up German pack: every key the code reads (as the translation tool finds them), and the words above
 local packText
