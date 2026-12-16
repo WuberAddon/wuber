@@ -4533,6 +4533,8 @@ L["What's new in Wuber 2.7"] = "Wuber 2.7의 새로운 점"
 L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "탐험: 아직 없는 비행 경로, 그곳으로 소환해 줄 수 있는 사람, 요금이 시간 값을 하는지 확인하세요."
 L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "밀항자: 작은 차원문 생물들이 매일 세계 곳곳에 나타납니다. 하나를 찾아 게임에서 이기고 승객 명단에 올리세요."
 
+L["Checks the game's Group Finder for Wuber summon listings."] = "게임의 파티 찾기에서 Wuber 소환 등록을 확인합니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"

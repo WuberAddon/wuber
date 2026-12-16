@@ -4533,6 +4533,8 @@ L["What's new in Wuber 2.7"] = "Wuber 2.7 新功能"
 L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "探索：查看你缺少的飛行路線、誰能把你召喚到那裡，以及車資是否值得你的時間。"
 L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "偷渡客：小小的傳送門生物每天出現在世界各地。找到一隻，贏下牠的小遊戲，把牠加進你的乘客名單。"
 
+L["Checks the game's Group Finder for Wuber summon listings."] = "在遊戲的小隊搜尋器中搜尋 Wuber 召喚資訊。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"
