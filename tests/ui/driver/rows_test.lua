@@ -170,3 +170,61 @@ test("ui.driver.rows: lead-age fits beside longest lead text in console and mini
 		T.clean(w)
 	end
 end)
+
+test("ui.driver.rows whole names small: Block toast and 'heard by' show full name without realm and mask when Streaming is on", function()
+	local w, a, W = driver()
+	local D, DR = W.Driver, W.Drive
+	local lastToast
+	local origToast = W.UI.Toast
+	W.UI.Toast = function(msg, kind, onClick)
+		lastToast = msg
+		if origToast then return origToast(msg, kind, onClick) end
+	end
+	local origBlack, origWhoIs = DR.Blacklist, DR.WhoIs
+	DR.Blacklist = function() return "dan rider" end
+	DR.WhoIs = function(k)
+		if k == "mia helper" then return "Mia Helper-Nordanaar" end
+		return origWhoIs and origWhoIs(k) or nil
+	end
+
+	-- 1) Block toast via D.RowAction(c, "block")
+	local c = { name = "Dan Rider-Nordanaar", key = "dan rider", state = "joined" }
+	DR.customers = DR.customers or {}
+	DR.customers[c.key] = c
+	W.db.streamHide = false
+	lastToast = nil
+	ok(D.RowAction(c, "block"), "RowAction block succeeds")
+	eq(lastToast, "Dan Rider won't be served again. Undo it in Blocked.", "Rows block toast shows full character name without realm")
+
+	W.db.streamHide = true
+	lastToast = nil
+	ok(D.RowAction(c, "block"), "RowAction block succeeds with streamHide on")
+	local expectedRider = W.ShowName("Dan Rider-Nordanaar", "rider", "full")
+	eq(lastToast, expectedRider .. " won't be served again. Undo it in Blocked.", "Rows block toast masks name when Streaming is on")
+	ok(not tostring(lastToast):find("Dan", 1, true) and not tostring(lastToast):find("Rider-Nordanaar", 1, true), "Rows block toast leaks no real name when Streaming is on")
+
+	-- 2) 'heard by' on rider row
+	local parent = a.env.CreateFrame("Frame", nil, a.env.UIParent)
+	parent:SetSize(400, 200)
+	parent:SetPoint("CENTER")
+	parent:Show()
+	local row = D.Row(parent, 340)
+	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+	local relayed = { name = "Zep Ashrender", key = "zep ashrender", state = "queued", source = "relay", heardVia = "mia helper", at = 955 }
+
+	W.db.streamHide = false
+	D.PaintRow(row, relayed, 1000)
+	local shown = (row.what:GetText() or "") .. " | " .. ((row.heard and row.heard:IsShown() and row.heard.label and row.heard.label:GetText()) or "")
+	ok(shown:find("heard by Mia Helper", 1, true) ~= nil, "heard by shows full crew name without realm: " .. shown)
+	ok(not shown:find("Nordanaar", 1, true), "heard by strips realm tail: " .. shown)
+
+	W.db.streamHide = true
+	D.PaintRow(row, relayed, 1000)
+	local shownS = (row.what:GetText() or "") .. " | " .. ((row.heard and row.heard:IsShown() and row.heard.label and row.heard.label:GetText()) or "")
+	local expectedCrew = W.ShowName("Mia Helper-Nordanaar", "driver", "full")
+	ok(shownS:find("heard by " .. expectedCrew, 1, true) ~= nil, "heard by masks via W.ShowName when Streaming is on: " .. shownS)
+	ok(not shownS:find("Mia", 1, true) and not shownS:find("Helper", 1, true), "heard by leaks no real crew name when Streaming is on: " .. shownS)
+
+	DR.Blacklist, DR.WhoIs = origBlack, origWhoIs
+	T.clean(w)
+end)
