@@ -24,6 +24,7 @@ local function setup()
 	-- what the driver answers (N reasons), as sent
 	local sent = {}
 	local decline = d.W.DeclineRequest
+	-- stub: the real W.DeclineRequest, called through, only noting the reason (the fake game has no record of N reasons)
 	d.W.DeclineRequest = function(id, reason, buyer)
 		sent[#sent + 1] = reason
 		return decline(id, reason, buyer)
