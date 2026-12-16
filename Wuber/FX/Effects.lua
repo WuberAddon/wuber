@@ -1410,13 +1410,16 @@ function FX.StopAll(fast)
 	end
 end
 
--- Settings changed: every flipbook re-checks whether it moves; "off" ends screen effects.
+-- Settings changed: every flipbook re-checks whether it moves; "off" ends all effects, "light" ends full-screen ones.
 function FX.Refresh()
-	if FX.Mode() == "off" then
+	local mode = FX.Mode()
+	if mode == "off" then
 		FX.StopAll(true)
 		local live = {}
 		for fx in pairs(playing) do live[#live + 1] = fx end -- snapshot: release edits playing
 		for _, fx in ipairs(live) do pcall(releaseEffect, fx, false) end
+	elseif mode == "light" then
+		FX.StopAll(true)
 	end
 	for book in pairs(books) do
 		if book.kind ~= "layer" then pcall(refreshBook, book) end

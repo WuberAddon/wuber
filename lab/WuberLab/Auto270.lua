@@ -624,6 +624,42 @@ check({ id = "a270_settings",
 			controls.timeValue and "the My time is worth slider is there" or "no My time is worth slider")
 	end })
 
+check({ id = "a271_fx_easy_off",
+	title = "Effects easy off: /wuber fx off|light|on and Settings > This window Effects row stay in sync",
+	run = function(W, st)
+		if not (has(W, "SlashCommand") and has(W.UI, "OpenSettings") and type(W.FX) == "table" and has(W.FX, "Mode")) then
+			return "no FX or Settings"
+		end
+		keep(W.db, "fx")
+		undo(function()
+			if has(W, "Fire") then pcall(W.Fire, "SETTINGS", "fx") end
+			if has(W.FX, "Refresh") then pcall(W.FX.Refresh) end
+		end)
+		return W.UI.OpenSettings("window") and true or "Settings > This window did not open"
+	end,
+	judge = function(W, st, out)
+		local controls = W.UI.settings and W.UI.settings.controls or {}
+		local fxWin, fxSound = controls.fxWindow, controls.fx
+		if not (fxWin and fxSound) then
+			return verdict(out, "fx_easy_off", "fail", "missing fxWindow or fx control in Settings")
+		end
+		local prevPrint = W.Print
+		W.Print = function() end
+		local okRun, err = pcall(function()
+			W.SlashCommand("fx off")
+			local offOk = W.db.fx == "off" and W.FX.Mode() == "off" and fxWin.value == "off" and fxSound.value == "off"
+				and (not has(W.FX, "Fullscreen") or W.FX.Fullscreen("paid") == nil)
+			W.SlashCommand("fx light")
+			local lightOk = W.db.fx == "light" and W.FX.Mode() == "light" and fxWin.value == "light" and fxSound.value == "light"
+			W.SlashCommand("fx on")
+			local onOk = W.db.fx == "full" and W.FX.Mode() == "full" and fxWin.value == "full" and fxSound.value == "full"
+			verdict(out, "fx_easy_off", (offOk and lightOk and onOk) and "pass" or "fail",
+				("off=%s light=%s on=%s"):format(tostring(offOk), tostring(lightOk), tostring(onOk)))
+		end)
+		W.Print = prevPrint
+		if not okRun then verdict(out, "fx_easy_off", "fail", tostring(err)) end
+	end })
+
 ---------------------------------------------------------------------------
 -- The flight map page and the Ride page's row
 ---------------------------------------------------------------------------
