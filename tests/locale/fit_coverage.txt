@@ -740,6 +740,7 @@ drawn	The summon is at %s: check your world map to see it.
 drawn	The zeppelin costs nothing, %s slower
 drawn	The zeppelin costs nothing, about %s slower
 drawn	Their crew clicks the portal
+drawn	Their group invite wasn't accepted. Ask again, then accept the invite.
 drawn	Their summon comes before the others
 drawn	Theme
 drawn	They came to click the portal: never billed

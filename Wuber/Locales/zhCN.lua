@@ -1069,6 +1069,7 @@ L["You're helping %s right now"] = "你正在帮%s的忙"
 L["Leave their group first, then ask for a ride."] = "先离开对方的队伍，再叫车。"
 L["You're on their crew, so they can't take you as a rider."] = "你是对方的队员，不能作为乘客下单。"
 L["Try again a little later."] = "请稍后再试。"
+L["Their group invite wasn't accepted. Ask again, then accept the invite."] = "对方的组队邀请未被接受。请重新叫车，然后接受邀请。"
 
 -- UI/Moments.lua
 L["Accept the summon to %s!"] = "接受召唤，前往%s！"

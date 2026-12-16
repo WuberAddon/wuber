@@ -521,6 +521,9 @@ local function heardDecline(key, f)
 		local d = W.drivers[r.driverKey]
 		if not (d and d.ver and W.VerAtLeast(d.ver, "2.7.0")) then reason = "helper" end
 	end
+	-- told busy (or words we don't know) while we are in a group without the driver: no invite can reach us, so that is
+	-- what the rider reads (an older driver says busy when the game told it we are in a group)
+	if (reason == "busy" or reason == "other") and W.InGroup() and not rideGroup(r) then reason = "group" end
 	if booking.active and r.id == booking.rideId then
 		bookingAdvanceOrEnd(r, "declined", reason)
 		return

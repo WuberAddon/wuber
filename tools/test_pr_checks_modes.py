@@ -221,7 +221,7 @@ class NoPlain(unittest.TestCase):
     reset = Modes.reset
     commit = Modes.commit
 
-    def gate(self, changed, *extra):
+    def gate(self, changed, *extra, **over):
         # the guard file is there but is not one of the branch's changes (an untracked tests/surface* file would be)
         put(self.tmp, ".git/info/exclude", "tests/surface-guard.lua\nscrub-check.py\n")
         put(self.tmp, "scrub-check.py", "")  # a scrub check that finds nothing
@@ -233,7 +233,9 @@ class NoPlain(unittest.TestCase):
         put(self.tmp, "tools/quick-check.sh", 'echo "$* QC_JOBS=$QC_JOBS" >> tools/qc-calls.txt\n')
         put(self.tmp, "tools/suite-par.sh", 'echo "5 passed, 0 failed, 0 pending, 0 skipped"\n')
         put(self.tmp, "tests/surface-guard.lua")
-        env = dict(os.environ, LUA=LUA, WUBER_LUA=fake.replace("\\", "/"), WUBER_WOW_RUNNING="0", WUBER_SUITE_LOCK="1")
+        env = dict(os.environ, LUA=LUA, WUBER_LUA=fake.replace("\\", "/"), WUBER_WOW_RUNNING="0", WUBER_SUITE_LOCK="1",
+                   WUBER_CORES="16", WUBER_SUITE_BUSY="0")
+        env.update(over)
         env.pop("QC_SURFACE", None)
         env.pop("WUBER_PRIVATE_PATTERNS", None)
         try:
@@ -251,10 +253,12 @@ class NoPlain(unittest.TestCase):
         self.assertNotIn("REFUSED", r.stdout)
         return ran, r.stdout
 
-    def test_light_gate_runs_the_changed_file_tests_in_2_processes_and_its_pass_line_is_accepted(self):
+    def test_light_gate_runs_the_changed_file_tests_by_the_shard_rules_and_its_pass_line_is_accepted(self):
         ran, out = self.gate("Wuber/Core/Base.lua")
         self.assertIn("--no-map", ran, out)
-        self.assertIn("QC_JOBS=2", ran, out)
+        self.assertIn("QC_JOBS=8", ran, out)
+        self.assertIn("QC_JOBS=4", self.gate("Wuber/Core/Base.lua", WUBER_SUITE_BUSY="1")[0])
+        self.assertIn("QC_JOBS=2", self.gate("Wuber/Core/Base.lua", WUBER_WOW_RUNNING="1")[0])
         self.assertIn("pr-checks: PASS (light gate)", out)
         last = out.strip().splitlines()[-1]
         self.assertTrue(last.startswith("pr-checks: mode=light "), out)

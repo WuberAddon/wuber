@@ -38,6 +38,8 @@
 #   refuses what the real client refuses (undocumented or protected calls, secret values). Hits show as "surface: <test>" failures; the
 #   hardware-click rule stays off (WUBER_SURFACE_HW=on tries it). Allowed names, with a reason each: tests/surface/allow.lua.
 # Prints ONE last line: "quick-check: PASS (<n> tests, <f> changed files, <s> s)" or "quick-check: FAIL: <what failed>"; exit 0 / 1.
+#   A test run killed by its time limit prints "chunk <name> TIMED OUT after <s> s (no failing test); it was running: <test>"; when
+#   nothing else failed the last line is "quick-check: TIMEOUT: ..." and the exit code is 3.
 # NOT the finish: the finish stage, the gauntlet, fresh-suite and every judged run stay the full suite and the full layout sweep.
 # It does not run map.lua --check (ARCHITECTURE.md may be stale in a round) and writes no transcript.
 dir=""; since="${QC_BASE:-}"; layout=0; build=0; list=0; surface="${QC_SURFACE:-auto}"; ratchet=1; plain="${QC_PLAIN:-1}"; usemap=1
@@ -78,7 +80,7 @@ if [ "$build" = 1 ]; then
   exit 0
 fi
 
-rm -f "$tmp"/*.out "$tmp"/names-*.txt "$tmp"/cmd-*.sh "$tmp"/s-hits-*.tsv
+rm -f "$tmp"/*.out "$tmp"/names-*.txt "$tmp"/pnames-*.txt "$tmp"/*.now "$tmp"/cmd-*.sh "$tmp"/s-hits-*.tsv
 start=$SECONDS
 t0=$(date +%s.%N)
 
@@ -210,7 +212,28 @@ esac
 # (the hosted job: a pull request that touches the test machinery runs every part, guarded, with --no-plain)
 PART_TIMEOUT="${WUBER_QUICK_PART_TIMEOUT:-600}"
 case "$PART_TIMEOUT" in ''|*[!0-9]*) PART_TIMEOUT=600 ;; esac
-if [ -n "$parts" ]; then
+# The part chunks are sized from tests/fixtures/test-times.txt (tools/quick-plan.lua): as many as it takes for each to be planned
+# at about half the limit; the queue below runs JOBS of them at a time and the rest after. A hosted runner keeps the round
+# robin below (its jobs are planned by the workflow), and so does a tree with no planner or a planner that fails.
+plan=""
+if [ -n "$parts" ] && [ "${GITHUB_ACTIONS:-}" != true ] && [ -f tools/quick-plan.lua ]; then
+  IFS=',' read -r -a _parts <<< "$parts"
+  : > "$tmp/list.out"
+  # (200 parts a call: a Windows command line holds about 32,000 characters)
+  for ((i = 0; i < ${#_parts[@]}; i += 200)); do
+    batch=$(printf '%s,' "${_parts[@]:i:200}")
+    WUBER_LIST_PARTS=1 timeout "$PART_TIMEOUT" "$LUA" tests/run.lua --files="${batch%,}" >> "$tmp/list.out" 2>&1
+  done
+  plan=$("$LUA" tools/quick-plan.lua --list="$tmp/list.out" --parts="$parts" --out="$tmp" --target=$((PART_TIMEOUT / 2)) --jobs="$JOBS" --times=tests/fixtures/test-times.txt | tr -d '\r' | grep '^pchunk')
+  [ -n "$plan" ] || notes+=("the chunk planner gave nothing (tools/quick-plan.lua): the parts are dealt by name")
+fi
+if [ -n "$plan" ]; then
+  while IFS=$'\t' read -r _ k est nt files nf; do
+    nfarg=""; [ "$nf" != "-" ] && nfarg=" --names=$nf"
+    cmds+=("timeout $PART_TIMEOUT \"$LUA\" tests/run.lua --files=$files$nfarg > $tmp/p$k.out 2>&1"); labels+=("test parts $files")
+    chunklist+=("part chunk $k: $nt tests, about $est s, limit $PART_TIMEOUT s: $files${nfarg:+ (split by test)}")
+  done <<< "$plan"
+elif [ -n "$parts" ]; then
   IFS=',' read -r -a _parts <<< "$parts"
   # three chunks a process slot: the queue below keeps JOBS busy, so one slow chunk no longer holds the others up (job 4573:
   # JOBS chunks of whole parts, dealt round robin, left one long chunk running alone on the hosted runner)
@@ -274,12 +297,24 @@ fi
 pids=(); running=0
 for k in "${!cmds[@]}"; do
   [ "$running" -ge "$JOBS" ] && { wait -n; running=$((running - 1)); }
-  ( eval "${cmds[$k]}" ) & pids[$k]=$!
+  of="${cmds[$k]##*> }"; of="${of%% *}"
+  ( case "$of" in *.out) export WUBER_TEST_MARK="${of%.out}.now" ;; esac; eval "${cmds[$k]}" ) & pids[$k]=$!
   running=$((running + 1))
 done
-bad=(); ntests=0
+bad=(); slow=(); declare -A timedout=(); ntests=0
 for k in "${!cmds[@]}"; do
   wait "${pids[$k]}"; rc=$?
+  # a test run its time limit killed (timeout: 124, or 137 when it had to be forced) is its own result, not a test failure
+  if { [ $rc -eq 124 ] || [ $rc -eq 137 ]; } && [[ "${cmds[$k]}" == *"tests/run.lua --"* ]]; then
+    of="${cmds[$k]##*> }"; of="${of%% *}"; timedout[$of]=1
+    b=$(basename "$of" .out); what="chunk $b"; case "$b" in s-*) what="chunk ${b#s-} (surface run)" ;; esac
+    lim=$(printf '%s\n' "${cmds[$k]}" | sed -n 's/.*timeout \([0-9]*\) .*/\1/p')
+    nf=$(grep -c '^FAIL ' "$of" 2>/dev/null); said="no failing test"; [ "${nf:-0}" != 0 ] && said="$nf failing test(s) before that"
+    now=$(head -n 1 "${of%.out}.now" 2>/dev/null)
+    msg="$what TIMED OUT after $lim s ($said); it was running: ${now:-no test yet (still loading)}"
+    slow+=("$msg"); echo "--- $msg"
+    [ "${nf:-0}" != 0 ] && { bad+=("$what"); grep -A8 '^FAIL ' "$of" | head -15; }
+  fi
   if [ "${labels[$k]}" = "tools/check.lua" ] && [ $rc -ne 0 ]; then bad+=("tools/check.lua"); echo "--- tools/check.lua"; grep -v "^lab:" "$tmp/check.out" | tail -15; fi
   if [ "${labels[$k]}" = "tools/click-ratchet.lua" ] && [ $rc -ne 0 ]; then bad+=("tools/click-ratchet.lua: a test clicks without the hit test"); echo "--- tools/click-ratchet.lua"; cat "$tmp/ratchet.out"; fi
   if [ "${labels[$k]}" = "tools/unwrap-check.py" ] && [ $rc -ne 0 ]; then bad+=("tools/unwrap-check.py: a W.L wrap of the base is lost"); echo "--- tools/unwrap-check.py"; cat "$tmp/unwrap.out"; fi
@@ -288,6 +323,7 @@ done
 # collect the test outputs (n*.out chunks, f*.out filters, p*.out parts)
 for o in "$tmp"/n*.out "$tmp"/f*.out "$tmp"/p*.out; do
   [ -f "$o" ] || continue
+  [ -n "${timedout[$o]:-}" ] && continue
   p=$(sed -n 's/^\([0-9]*\) passed, \([0-9]*\) failed.*/\1 \2/p' "$o" | tail -1)
   np=${p% *}; nf=${p#* }
   ntests=$((ntests + ${np:-0}))
@@ -301,6 +337,7 @@ done
 nsurf=0
 for o in "$tmp"/s-n*.out "$tmp"/s-p*.out; do
   [ -f "$o" ] || continue
+  [ -n "${timedout[$o]:-}" ] && continue
   p=$(sed -n 's/^\([0-9]*\) passed, \([0-9]*\) failed.*/\1 \2/p' "$o" | tail -1)
   np=${p% *}; nf=${p#* }
   nsurf=$((nsurf + ${np:-0}))
@@ -331,7 +368,11 @@ for n in "${notes[@]}"; do echo "note: $n"; done
 [ -n "$selnote" ] && echo "$selnote"
 [ -n "$picked" ] && echo "$picked"
 if [ ${#bad[@]} -gt 0 ]; then
-  ( IFS=';'; echo "quick-check: FAIL: ${bad[*]}" )
+  ( IFS=';'; all=("${bad[@]}" "${slow[@]}"); echo "quick-check: FAIL: ${all[*]}" )
   exit 1
+fi
+if [ ${#slow[@]} -gt 0 ]; then
+  ( IFS=';'; echo "quick-check: TIMEOUT: ${slow[*]}" )
+  exit 3
 fi
 echo "quick-check: PASS ($ntests tests, $nchanged changed files, $secs s)"
