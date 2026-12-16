@@ -783,10 +783,10 @@ end
 -- no grab handle, corner 14, a title (17 bold) at the left and the x at the right, a body, and at the foot ONE main
 -- button (sheet:MainButton, 46 high, 16 from each side, 12 above the bottom) with an optional link under it.
 -- dress: put the title, x, body and the two foot buttons on a card frame; close() is what the x does.
-local function dress(card, close)
-	-- the words sit on their own frame over the card, so the fill (a frame of its own) never covers them
-	local top = CreateFrame("Frame", nil, card)
-	top:SetAllPoints(card)
+local function dress(card, close, noTop)
+	-- the words sit on their own frame over the card when a child fill frame is used, so it never covers them
+	local top = noTop and card or CreateFrame("Frame", nil, card)
+	if not noTop then top:SetAllPoints(card) end
 	card.top = top
 	card.title = T.Text(top, "heading", "white", "LEFT", "bold")
 	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -18)
@@ -925,6 +925,40 @@ local function escGive(sh)
 		if at then list[at] = t[2] end
 	end
 end
+local function topRounded(frame, colour, radius, layer, sub)
+	local px = radius or T.CORNER.radius
+	local c = 0.25
+	local coords = {
+		TL = { 0, c, 0, c }, T = { c, 1 - c, 0, c }, TR = { 1 - c, 1, 0, c },
+		M = { c, 1 - c, c, 1 - c },
+	}
+	local parts = {}
+	for k, tc in pairs(coords) do
+		local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
+		t:SetTexture(T.MEDIA .. "rounded")
+		t:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+		parts[k] = t
+	end
+	parts.TL:SetSize(px, px)
+	parts.TL:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+	parts.TR:SetSize(px, px)
+	parts.TR:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+	parts.T:SetPoint("TOPLEFT", parts.TL, "TOPRIGHT")
+	parts.T:SetPoint("BOTTOMRIGHT", parts.TR, "BOTTOMLEFT")
+	parts.M:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -px)
+	parts.M:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+	local s = { parts = parts, colour = colour or "panel", alpha = 1 }
+	function s.SetColor(self, col, a)
+		self.colour, self.alpha = col, a or 1
+		local r, g, b, al = T.RGB(col, self.alpha)
+		for _, t in pairs(self.parts) do t:SetVertexColor(r, g, b, al) end
+	end
+	s:SetColor(s.colour)
+	if type(T.OnTheme) == "function" then
+		T.OnTheme(s, function() s:SetColor(s.colour, s.alpha) end)
+	end
+	return s
+end
 function T.Sheet(host, height, title, opts)
 	local secure = type(opts) == "table" and opts.secure
 	local head = type(opts) == "table" and tonumber(opts.head) or nil
@@ -970,14 +1004,9 @@ function T.Sheet(host, height, title, opts)
 	card:SetHeight(height or 300)
 	card:EnableMouse(true)
 	card.wuberNoTip = true
-	-- the fill reaches 14 below the card so only the top corners show (the clip of sh cuts it)
-	local fill = CreateFrame("Frame", nil, card)
-	fill:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
-	fill:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, -T.CORNER.radius)
-	card.fill = fill
-	card.bg = T.Rounded(fill, "panel", 14, "BACKGROUND", 0)
+	card.bg = topRounded(card, "panel", 14, "BACKGROUND", 0)
 	sh.card = card
-	dress(card, function() sh:Close() end)
+	dress(card, function() sh:Close() end, true)
 	sh.title, sh.sub, sh.close, sh.body = card.title, card.sub, card.close, card.body
 	sh.sheetH = height or 300
 	-- the header's buttons stand over the dim while the sheet is up (opts.head): lifted at Open, put back when it is hidden
