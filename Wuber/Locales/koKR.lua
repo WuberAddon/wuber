@@ -4547,10 +4547,6 @@ L["A tiny mark the Wuber Streamer Kit looks for."] = "Wuber Streamer Kit이 찾�
 L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."] = "켜짐: 월드에 있는 동안 Wuber가 게임 화면 왼쪽 위 구석에 아주 작은 두 가지 색 블록을 그립니다. Wuber Streamer Kit은 OBS에서 이 블록을 찾고, 블록이 있을 때만 방송에 게임을 보여 주므로 로그인 화면과 계정 이름이 시청자에게 절대 보이지 않습니다. 키트의 오버레이가 블록을 가립니다. 다른 플레이어에게는 아무것도 보내지 않습니다. 꺼짐: 블록 없음."
 L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "스트림 스트리밍 방송 obs 로그인 가림막 표식 계정 이름 숨기기 개인정보 키트"
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Hot drop"] = "위험 구역"
--- L["PvP near the summon"] = "소환 지점 근처 PvP"
--- L["PvP nearby"] = "근처 PvP"
--- L["PvP nearby · riders are warned"] = "근처 PvP · 승객에게 경고됨"
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
 -- L[" - riders bring a friend"] = " - 승객은 친구를 데려옵니다"

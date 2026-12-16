@@ -4547,10 +4547,6 @@ L["A tiny mark the Wuber Streamer Kit looks for."] = "Una marca diminuta que bus
 L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."] = "Activado: mientras estás en el mundo, Wuber dibuja un bloque diminuto de dos colores en la esquina superior izquierda del juego. El Wuber Streamer Kit lo busca en OBS y solo muestra tu juego en el directo mientras el bloque está ahí, así que la pantalla de inicio de sesión y el nombre de tu cuenta nunca llegan a tus espectadores. La superposición del kit tapa el bloque. No se envía nada a otros jugadores. Desactivado: sin bloque."
 L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "stream streaming directo obs inicio sesión cubierta marca nombre cuenta ocultar privacidad kit"
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Hot drop"] = "Zona caliente"
--- L["PvP near the summon"] = "JcJ cerca de la invocación"
--- L["PvP nearby"] = "JcJ cerca"
--- L["PvP nearby · riders are warned"] = "JcJ cerca · se avisa a los pasajeros"
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
 -- L[" - riders bring a friend"] = " - los pasajeros traen a un amigo"
