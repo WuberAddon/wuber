@@ -478,7 +478,7 @@ test("r9 c: nothing cut short: the status row's fare, a checklist line with no F
 		W.Driver.ShowScreen("earnings")
 		w:advance(2)
 		local hm = W.UI.drive.screens.earnings.heat
-		ok(fitsRoom(W, hm.sub))
+		eq(hm.sub, nil, "no duplicate tap-a-square sub")
 		T.clean(w)
 	end
 	local w, a, W = raidConsole(false)
