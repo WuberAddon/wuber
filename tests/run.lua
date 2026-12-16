@@ -61,6 +61,14 @@ local passed, failed, failures, skipped = 0, 0, {}, 0
 -- --files=a,b (in-round runs, tools/tests-for.lua): only the test parts named (e.g. ui/fold_test, round2;
 -- "run" = the tests written in this file); every other part loads as an empty chunk. Never for the final run.
 local ONLY, inPart
+-- which part is loading now ("run": the tests written in this file), for the listing below
+local CUR_PART = "run"
+-- WUBER_LIST_PARTS=1 (tools/quick-plan.lua, with --files=): run no test, print "PART&lt;tab&gt;&lt;part&gt;&lt;tab&gt;&lt;test name&gt;" for each
+local LIST = os.getenv("WUBER_LIST_PARTS") == "1"
+-- WUBER_TEST_MARK=&lt;file&gt; (tools/quick-check.sh): holds the name of the test running now, so a run killed by its time limit can say which
+local MARK = os.getenv("WUBER_TEST_MARK")
+if MARK == "" then MARK = nil end
+if MARK then io.stdout:setvbuf("line") end
 if split.files then
 	if flags["update-transcript"] then error("--files with --update-transcript would make a partial baseline: refused") end
 	ONLY = {}
@@ -76,7 +84,7 @@ if split.files then
 		if byRun and rel and not ONLY[rel] and rel:find("^[%w_/]+$") and not rel:find("^lib/") then return function() end end
 		local chunk, err = realLoad(path, ...)
 		if not chunk or not rel or not ONLY[rel] then return chunk, err end
-		return function(...) inPart = true local ok2, e = pcall(chunk, ...) inPart = false if not ok2 then error(e, 0) end return e end -- (a part that returns a value, like tools/check.lua's module, hands it on)
+		return function(...) inPart, CUR_PART = true, rel local ok2, e = pcall(chunk, ...) inPart, CUR_PART = false, "run" if not ok2 then error(e, 0) end return e end -- (a part that returns a value, like tools/check.lua's module, hands it on)
 	end
 end
 -- --names=<file> (in-round runs, tools/quick-check.sh): every part loads, only the tests named, one exact name a line, run
@@ -146,10 +154,15 @@ local function test(name, fn)
 	if filter and not name:lower():find(filter:lower(), 1, true) then skipped = skipped + 1 return end
 	if ONLY and not inPart and not ONLY.run then skipped = skipped + 1 return end
 	if NAMES and not NAMES[name] then skipped = skipped + 1 return end
+	if LIST then io.write("PART\t", CUR_PART, "\t", name, "\n") return end
 	if SH and SH.skip(name, TR) then return end -- another shard's test (the join runs none)
 	H.textMetrics, H.TEXT_PIXELS, H.ALPHA_HOLD = BASE_TEXT.metrics, BASE_TEXT.pixels, BASE_TEXT.hold
 	H.testName = name -- (the click audit names the test: tests/harness.lua Client:click)
 	if H.onTestStart then H.onTestStart(name) end -- tools/coverage-map.lua: which test is running
+	if MARK then
+		local mf = io.open(MARK, "wb")
+		if mf then mf:write(name, "\n") mf:close() end
+	end
 	local ok, err = runOne(fn)
 	H.textMetrics, H.TEXT_PIXELS, H.ALPHA_HOLD = BASE_TEXT.metrics, BASE_TEXT.pixels, BASE_TEXT.hold
 	local okr = false
