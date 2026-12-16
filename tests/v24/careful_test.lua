@@ -191,3 +191,58 @@ test("v24 careful: a seller word never invites, whatever the options", function(
 	end
 	T.clean(w)
 end)
+
+test("v24 careful: false-positive public lines do not invite", function()
+	local w, a, DR = openOrgDriver()
+	DR.opts().autoInvite = true
+	DR.opts().watchPublic = true
+	DR.opts().autoPublic = true
+	local cases = {
+		{ "LF1M tank SM, have summon pls", false },
+		{ "LF1M tank Org, have summon pls", false },
+		{ "have summon to Org pls", false },
+		{ "have summon at Org pls", false },
+		{ "can someone inv me to Org layer pls", false },
+		{ "can someone inv me to Org pls", false },
+		{ "we have summon at Org", false },
+		{ "we have summon to Org pls", false },
+		{ "LF port to Org", false },
+	}
+	for i, row in ipairs(cases) do
+		local line = row[1]
+		local verdict = DR.Careful(line, "public")
+		ok(verdict ~= "invite", "DR.Careful must not invite: " .. line .. " (got " .. tostring(verdict) .. ")")
+	end
+	-- Also check PublicLine with answerPortals = false for portal line, and default for summon/invite/false-portal lines
+	local pubCases = {
+		{ line = "LF1M tank SM, have summon pls", answerPortals = true },
+		{ line = "LF1M tank Org, have summon pls", answerPortals = true },
+		{ line = "have summon to Org pls", answerPortals = true },
+		{ line = "have summon at Org pls", answerPortals = true },
+		{ line = "can someone inv me to Org layer pls", answerPortals = true },
+		{ line = "can someone inv me to Org pls", answerPortals = true },
+		{ line = "we have summon at Org", answerPortals = true },
+		{ line = "we have summon to Org pls", answerPortals = true },
+		{ line = "LF1M SM, port to Org pls", answerPortals = true },
+		{ line = "we have port to Org pls", answerPortals = true },
+		{ line = "have port to Org pls", answerPortals = true },
+		{ line = "can someone inv me to Org layer, port pls", answerPortals = true },
+		{ line = "LF port to Org", answerPortals = false },
+	}
+	for i, row in ipairs(pubCases) do
+		DR.opts().answerPortals = row.answerPortals
+		local pName = "Fp P" .. string.char(64 + i)
+		w:addBot(pName, { spot = "Ratchet", acceptsInvites = false })
+		DR.PublicLine(row.line, pName, true)
+		w:advance(2)
+		eq(invitesTo(w, pName), 0, "PublicLine must not invite: " .. row.line)
+	end
+	eq(DR.Careful("LF1M tank Org, have summon pls", "public"), "lead", "borderline lf1m downgraded to lead, not ignore")
+	eq(DR.Careful("can i have a summon to Org pls", "public"), "invite", "real buyer 'can i have a summon' still invites")
+	DR.opts().answerPortals = true
+	w:addBot("Real Port", { spot = "Ratchet", acceptsInvites = false })
+	DR.PublicLine("WTB portal to Org", "Real Port", true)
+	w:advance(2)
+	eq(invitesTo(w, "Real Port"), 1, "real portal ask still invites with answerPortals on")
+	T.clean(w)
+end)

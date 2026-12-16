@@ -560,6 +560,31 @@ local function mageAsk(words)
 	return portal
 end
 
+local LAYER_WORD = { layer = true, layers = true }
+local function publicFalsePositive(words)
+	local kw
+	for i, w in ipairs(words) do
+		if w:match("^lf%d+m$") then return "group finder line" end
+		if LAYER_WORD[w] then return "layer invite" end
+		local nxt = words[i + 1]
+		if w == "we" and (nxt == "have" or nxt == "got") then return "already has summon" end
+		if w == "have" or w == "got" then
+			local prv = words[i - 1]
+			if prv ~= "i" and prv ~= "u" and prv ~= "you" then
+				local target = (nxt == "a") and words[i + 2] or nxt
+				if target then
+					kw = kw or driverKeywords()
+					if kw[target] or PORTAL_WORD[target] or (DR.Summonish and DR.Summonish(target)) then
+						return "already has summon"
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+Mod.PublicFalsePositive = publicFalsePositive
+
 -- Decides whether a chat line clearly asks for a summon for the sender.
 -- channel: "whisper" or "public". sender: optional player name. Returns verdict ("invite", "lead", "ignore") and a plain reason.
 function DR.Careful(text, channel, sender)
@@ -597,6 +622,8 @@ function DR.Careful(text, channel, sender)
 	local hasQ = text:find("?", 1, true) ~= nil
 	if not hasAsk and not hasQ then return "ignore", "no asking word", nil end
 	if want == "match" and hasAsk then
+		local fp = publicFalsePositive(allWords)
+		if fp then return "lead", fp, want end
 		local okW, reason = checkWhisper(text, norm, allWords)
 		if okW then
 			local oopsWhy = oopsReason(text, sender)
