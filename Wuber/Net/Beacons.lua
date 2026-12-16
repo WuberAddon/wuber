@@ -111,6 +111,14 @@ end
 -- summon in whole seconds, 10..900, or nil), rank (2.4 field 22: verified summons, 1..99999, or nil) }
 -- via: "CHANNEL", or "WHISPER" (the whisper fallback: the driver answering our Q, or telling
 -- us of a change). Field 14 (whisper fallback): "1" when the driver hears others on the channel.
+-- 2.7.2 (Item 18): 1-letter wire code for W.Ruleset() in D field 29 (<= 2 bytes on the wire).
+local RULESET_TO_CODE = {
+	["EU-PvE"] = "A", ["EU-PvP"] = "B", ["EU-RP"] = "C", ["EU-RPPvP"] = "D", ["EU-HC"] = "E",
+	["US-PvE"] = "F", ["US-PvP"] = "G", ["US-RP"] = "H", ["US-RPPvP"] = "I", ["US-HC"] = "J",
+}
+local CODE_TO_RULESET = {}
+for rs, code in pairs(RULESET_TO_CODE) do CODE_TO_RULESET[code] = rs end
+
 local function unlist(key)
 	if W.drivers[key] then
 		W.drivers[key] = nil
@@ -127,10 +135,12 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 		unlist(key)
 		return
 	end
-	-- 2.7.1: a driver whose own realm name reads as another ruleset (field 15) is not a driver for us
-	local theirs = W.RulesetOf(W.CleanRealm(f[15]))
+	-- 2.7.1/2.7.2: a driver whose trailing ruleset (field 29, 1-letter code) or own realm name (field 15) reads as another ruleset is not a driver for us
+	local raw29 = W.Str(f[29])
+	local wireRuleset = raw29 and (CODE_TO_RULESET[raw29] or W.RulesetOf(raw29)) or nil
+	local theirs = wireRuleset or W.RulesetOf(W.CleanRealm(f[15]))
 	local ours = theirs and W.Ruleset()
-	if ours and theirs ~= ours then
+	if ours and ours ~= "" and theirs ~= ours then
 		fb.rejected[key] = now()
 		W.hiddenDrivers[key] = nil
 		local saved = W.db and W.db.seenDrivers and W.db.seenDrivers[key]
@@ -225,9 +235,9 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.onCall = f[24] == "1" or nil
 	-- 2.6.3: field 25 "1" = cosmetic VIG flag (absent: off)
 	if W.VigHeard then W.Safe("vig", W.VigHeard, key, f[25]) end
-	d.ruleset = W.RulesetOf(d.realm) or W.Ruleset()
+	d.ruleset = theirs or W.Ruleset()
 	if d.ver then
-		fb.direct[key] = { name = name, at = d.heard }
+		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset }
 		rememberSeen(key, name, addr, d.ruleset, d.unlisted, d.destOk and d.dest or nil)
 		if d.state == "open" and W.HourLog then W.HourLog.HeardDriver(key) end
 		if Mod.noteDirectory then Mod.noteDirectory(key, name, d) end
@@ -265,8 +275,11 @@ end
 function W.DriversSorted()
 	local list = {}
 	local anyHidden = maybeHidden() -- nobody hidden (the usual): no key needs looking up
+	local ours = type(W.Ruleset) == "function" and W.Ruleset() or nil
+	if ours == "" then ours = nil end
 	for key, d in pairs(W.drivers) do
-		if not (anyHidden and W.IsHidden(key)) then list[#list + 1] = d end
+		local drs = type(d) == "table" and d.ruleset or nil
+		if not (anyHidden and W.IsHidden(key)) and not (ours and drs and drs ~= "" and drs ~= ours) then list[#list + 1] = d end
 	end
 	table.sort(list, function(a, b)
 		local pa, pb = a.price or 0, b.price or 0
@@ -581,8 +594,12 @@ local function beaconArgs(b)
 	-- (2.6.5 Net.ChannelScale: field 27, the place of LIVE in the walk; field 26 is the whisper order number of
 	-- Net.Transport, left empty here)
 	if Mod.scaleWire then tail[11] = Mod.scaleWire() end
+	-- field 28 (tail[12]) is reserved empty for Item 4's ahead count; field 29 (tail[13]) is the 1-letter code for W.Ruleset()
+	local rs = type(W.Ruleset) == "function" and W.Ruleset() or nil
+	local rsCode = rs and RULESET_TO_CODE[rs] or nil
+	if rsCode then tail[13] = rsCode end
 	local last = 16
-	for i = 1, 11 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 13 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -592,7 +609,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 11 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 13 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do
