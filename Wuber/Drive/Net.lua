@@ -577,7 +577,10 @@ local function onRequest(ride)
 		return
 	end
 	if call("CanInvite") == false or call("LastRide") == true then
-		decline(ride, buyer, "busy") -- nobody here can invite them now, or Last ride
+		-- Last ride: busy. Nobody here can invite them now (riders see this driver paused): a 2.7.0 rider is told to try
+		-- again a little later, not that a ride keeps us busy
+		local later = call("CanInvite") == false and W.VerAtLeast and W.VerAtLeast(str(ride.riderVer), "2.7.0")
+		decline(ride, buyer, later and "hold" or "busy")
 		return
 	end
 	-- only for where we summon to, as riders see it (several stations: any open one)
@@ -805,13 +808,23 @@ W.Listen("DRIVE", function()
 end)
 
 -- A customer left the list (A fires why: "timeout", "expired", "declined", "missing",
--- "left", "drop", "blocked", "done"): a Wuber rider not yet summoned is told N busy.
+-- "left", "drop", "blocked", "done"): a Wuber rider not yet summoned is told N busy. Our group invite that never reached a
+-- 2.7.0 rider is said as it is: "invite" (they, or the game for them, declined it) or "group" (the game said they are
+-- in a group, the row waited as a lead and expired); an older rider app reads any new word as busy, so it hears busy.
 W.Listen("DRIVE_REMOVED", function(c, why)
 	local key = type(c) == "table" and c.key
 	local r = key and NET.rides[key]
 	if not r then return end
 	if customerOf(key) == c then return end -- still listed (back in the queue)
-	rideGone(key, r, (why == "blocked" or why == "closed") and why or "busy")
+	local reason = (why == "blocked" or why == "closed") and why or "busy"
+	if W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.7.0") then
+		if why == "declined" then
+			reason = "invite"
+		elseif why == "expired" and c.busy then
+			reason = "group"
+		end
+	end
+	rideGone(key, r, reason)
 end)
 
 W.Listen("DRIVE_CREW", function() DR.NetAttach() end)

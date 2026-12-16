@@ -499,6 +499,7 @@ local REASON_TEXT = W.LWords(function() return {
 	helper = W.L["Leave their group first, then ask for a ride."],
 	crew = W.L["You're on their crew, so they can't take you as a rider."],
 	hold = W.L["Try again a little later."],
+	invite = W.L["Their group invite wasn't accepted. Ask again, then accept the invite."],
 } end)
 
 -- The cheapest open or busy driver to the same place, not the one who said no.
@@ -683,7 +684,12 @@ local function buildSorry(body)
 			else
 				s.title:SetText(W.Lf("%s can't take this one", who))
 			end
-			s.sub:SetText(REASON_TEXT[rv and rv.reason or ""] or W.L["They can't take your ride right now."])
+			if rv and rv.reason == "group" then
+				-- in a group without the driver: their invite can't reach us (what to do, not "busy")
+				s.sub:SetText(W.Lf("You're in a group. Leave it so %s can invite you.", who))
+			else
+				s.sub:SetText(REASON_TEXT[rv and rv.reason or ""] or W.L["They can't take your ride right now."])
+			end
 			T.SetIcon(s.glyph, "close")
 		end
 		local askable = UI.RaincheckAskable(rv)
