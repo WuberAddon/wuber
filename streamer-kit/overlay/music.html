@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only. Wuber Streamer Kit. Code under the GPL-3.0; the Wuber logo keeps its own terms (see NOTICE.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>Wuber music</title>
+<!--
+  Wuber MUSIC for OBS: the source named "Music" (Browser source, "Local file" and "Control audio via OBS" ticked).
+  It shows nothing and reaches nothing: it plays the audio files in the kit's own music folder, shuffled, round and round,
+  with a short fade from one track to the next. The START HERE helper writes the list of files into music-list.js next to
+  this page; the page reads it again every few seconds. An empty folder is silence.
+  The level follows the scene: lower in Wuber - Live, so the game stays on top.
+-->
+<style>html, body { margin:0; padding:0; background:transparent; overflow:hidden; }</style>
+</head>
+<body>
+<script src="music-core.js"></script>
+<script>
+(function () {
+  var M = window.WuberMusic;
+  if (!M) { return; }
+  var FADE = 3, STEP = 100;
+  var all = [], queue = [], now = null, old = null, last = "", scene = "", level = M.QUIET, turn = 0, failed = 0, waitUntil = 0;
+
+  function setScene(name) { scene = String(name || ""); }
+  window.addEventListener("obsSceneChanged", function (e) { setScene(e.detail && e.detail.name); });
+  if (window.obsstudio && window.obsstudio.getCurrentScene) {
+    window.obsstudio.getCurrentScene(function (s) { if (!scene) { setScene(s && s.name); } });
+  }
+
+  function read() {
+    window.WUBER_MUSIC = undefined;
+    var s = document.createElement("script");
+    s.onload = function () {
+      s.parentNode.removeChild(s);
+      var next = M.tracks(window.WUBER_MUSIC);
+      if (next.join("\n") === all.join("\n")) { return; }
+      all = next;
+      queue = M.shuffle(all, last);
+    };
+    s.onerror = function () { s.parentNode.removeChild(s); };     // no list yet: silence
+    s.src = "music-list.js?" + (turn++);
+    document.head.appendChild(s);
+  }
+
+  function start() {
+    if (!all.length || Date.now() < waitUntil) { return null; }
+    if (!queue.length) { queue = M.shuffle(all, last); }
+    last = queue.shift();
+    var player = { audio: new Audio(M.address(last)), mix: 0 };
+    player.audio.addEventListener("error", function () {
+      player.dead = true;
+      // a file that will not play is skipped; when many in a row fail, wait a little instead of spinning
+      if (++failed >= 5) { waitUntil = Date.now() + 15000; failed = 0; }
+    });
+    player.audio.addEventListener("playing", function () { failed = 0; });
+    player.audio.volume = 0;
+    var p = player.audio.play();
+    if (p && p.catch) { p.catch(function () {}); }
+    return player;
+  }
+
+  function stop(player) { player.audio.pause(); player.audio.removeAttribute("src"); player.audio.load(); }
+
+  function tick() {
+    var want = M.level(scene);
+    level += Math.max(-0.05, Math.min(0.05, want - level));
+    if (now && (now.dead || now.audio.ended)) { stop(now); now = null; }
+    if (now) {
+      var left = now.audio.duration - now.audio.currentTime;
+      if (left <= Math.min(FADE, now.audio.duration / 3)) {      // fade this one out under the next one
+        if (old) { stop(old); }
+        old = now; now = null;
+      }
+    }
+    if (!now) { now = start(); }
+    var by = STEP / 1000 / FADE;
+    if (now) { now.mix = Math.min(1, now.mix + by); now.audio.volume = now.mix * level; }
+    if (old) {
+      old.mix = Math.max(0, old.mix - by);
+      old.audio.volume = old.mix * level;
+      if (old.mix === 0 || old.audio.ended || old.dead) { stop(old); old = null; }
+    }
+  }
+
+  read();
+  setInterval(read, 10000);
+  setInterval(tick, STEP);
+})();
+</script>
+</body>
+</html>

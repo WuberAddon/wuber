@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only. Wuber Streamer Kit. Code under the GPL-3.0; the Wuber logo keeps its own terms (see NOTICE.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wuber bottom bar</title>
+<!--
+  A purple strip along the bottom of the stream (OBS Browser source, "Local file" ticked, on top of everything).
+  It hides the place where the Windows taskbar can pop up. Size in OBS: the same as your canvas; only the strip is drawn.
+  Change the words, the height and the clock in bottom-bar-lines.txt, next to this file. Offline: no outside requests, no web fonts.
+-->
+<style>
+  :root { --ground:#1c1633; --line:#883fda; --gold:#F9C53E; --h:48px; }
+  html, body { margin:0; padding:0; background:transparent; overflow:hidden; font-family:"Segoe UI", Arial, sans-serif; }
+  #bar { position:fixed; left:0; right:0; bottom:0; height:var(--h); box-sizing:border-box; background:var(--ground);
+         border-top:calc(var(--h) / 16) solid var(--line); }
+  #logo { position:absolute; left:calc(var(--h) * .25); top:50%; transform:translateY(-50%); height:calc(var(--h) * .8); }
+  #line, #clock { position:absolute; top:0; bottom:0; display:flex; align-items:center; color:var(--gold); font-weight:700;
+                  font-size:calc(var(--h) * .48); white-space:nowrap; }
+  #line  { left:calc(var(--h) * 3); right:calc(var(--h) * 3); justify-content:center; overflow:hidden; transition:opacity .8s ease; }
+  #clock { right:calc(var(--h) * .4); }
+  #clock[hidden] { display:none; }
+  @media (prefers-reduced-motion: reduce) { #line { transition:none; } }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <img id="logo" src="wuber-logo.png" alt="Wuber">
+    <div id="line"></div>
+    <div id="clock" hidden></div>
+  </div>
+<script>
+  var FILE = "bottom-bar-lines.txt", EVERY = 12000, FADE = 800;
+  var settings = { height: "auto", clock: "off" };
+  var lines = ["Get Wuber on CurseForge", "wuber.io"];   // shown only if the lines file cannot be read
+  var next = 0;
+
+  function parse(text) {
+    var out = [];
+    text.split(/\r?\n/).forEach(function (raw) {
+      var s = raw.replace(/^\uFEFF/, "").trim();
+      if (!s || s.charAt(0) === "#") return;
+      var m = /^@(height|clock)\s+(\S+)/i.exec(s);
+      if (m) settings[m[1].toLowerCase()] = m[2].toLowerCase();
+      else out.push(s);
+    });
+    if (out.length) lines = out;
+  }
+
+  // read the file again before every line, so a saved change shows without a refresh
+  function load(done) {
+    var x = new XMLHttpRequest();
+    x.onload = function () { if (x.responseText) { settings = { height: "auto", clock: "off" }; parse(x.responseText); } done(); };
+    x.onerror = done;
+    try { x.open("GET", FILE); x.send(); } catch (e) { done(); }
+  }
+
+  function apply() {
+    // "auto" is the taskbar's height for this canvas: 48 px at 1080, 96 px at 2160
+    var h = parseInt(settings.height, 10) || Math.round(window.innerHeight * 48 / 1080);
+    document.documentElement.style.setProperty("--h", h + "px");
+    document.getElementById("clock").hidden = settings.clock !== "on";
+  }
+
+  function clock() {
+    var d = new Date();
+    document.getElementById("clock").textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+  }
+
+  function show() {
+    apply();
+    var el = document.getElementById("line");
+    el.textContent = lines[next++ % lines.length];
+    el.style.opacity = 1;
+  }
+
+  function turn() {
+    load(function () {
+      var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById("line").style.opacity = still ? 1 : 0;
+      setTimeout(show, still ? 0 : FADE);
+    });
+  }
+
+  clock();
+  setInterval(clock, 1000);
+  load(function () { show(); setInterval(turn, EVERY); });
+</script>
+</body>
+</html>

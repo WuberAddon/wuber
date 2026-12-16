@@ -1,0 +1,13 @@
+# The words on the bar at the bottom of the stream: one line each, shown in turn. Lines that start with # are notes.
+# Height: auto (48 px on a 1080p canvas, 96 px on 4K) or a number of pixels, for example @height 72
+@height auto
+# A clock at the right: @clock on or @clock off
+@clock off
+
+Get Wuber on CurseForge
+wuber.io
+Call a summon like a ride
+See which Warlocks are online, where they are and their price
+Food and water delivery in WoW Forever
+Support Wuber: ko-fi.com/wuber
+Join the Wuber Discord: discord.gg/FH6d3977nS

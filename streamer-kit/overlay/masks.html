@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only. Wuber Streamer Kit. Code under the GPL-3.0; the Wuber logo keeps its own terms (see NOTICE.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>Wuber privacy masks</title>
+<!--
+  Wuber PRIVACY MASKS for OBS (Browser source, "Local file" ticked, the same size as your canvas). Offline: it can reach nothing.
+
+  A see-through page that paints solid boxes over the places where other players' names, chat and whispers show.
+  It sits above the game in the scene. You never type a size or a number:
+    * draw the boxes with "Draw my masks" on the START HERE page; they are saved in masks-config.js next to this file;
+    * this page works out where the game picture sits on the canvas (also when the game window is not 16:9) and puts
+      the boxes there;
+    * it looks at masks-config.js again every two seconds, so new boxes show in OBS by themselves.
+  Two levels: masks.html shows your boxes; masks-panic.html adds the extra "panic" boxes (the HIDE CHAT key).
+  The boxes are SOLID, not blurred: a page inside OBS cannot blur the game under it, and a solid box cannot be
+  read back by sharpening the video.
+
+  Until you draw your own, the boxes are STARTING GUESSES and a gold line across the picture says so.
+  FAIL CLOSED: if masks-config.js is damaged, or this page cannot work, the whole picture is hidden instead of nothing.
+-->
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%; background:transparent; overflow:hidden;
+               font-family:"Segoe UI", Arial, sans-serif; }
+  #stage { position:absolute; left:0; top:0; width:100%; height:100%; }
+  .box { position:absolute; box-sizing:border-box; display:flex; align-items:center; justify-content:center;
+         color:#F9C53E; font-weight:700; letter-spacing:.5px; text-align:center; overflow:hidden;
+         background:#0B0B16; border:2px solid #F9C53E; }
+  #todo  { position:absolute; left:0; right:0; top:8%; padding:.5em 0; background:#F9C53E; color:#0B0B16; font-weight:700;
+           font-size:3vw; text-align:center; display:none; }
+  #fail  { position:absolute; left:0; top:0; width:100%; height:100%; background:#0B0B16; color:#F9C53E;
+           font-size:28px; display:flex; align-items:center; justify-content:center; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="todo">MASKS NOT DRAWN YET - START HERE page, step 3</div>
+<div id="fail">Privacy masks could not load - screen hidden</div>
+<script src="masks-core.js"></script>
+<script>
+var SHOW_LABELS = true;      // false = plain boxes with no text on them
+(function () {
+  var stage = document.getElementById("stage"), fail = document.getElementById("fail");
+  var level = /[?&]level=panic/.test(location.search) ? "panic" : "normal";
+  var EVERY = 2000, drawn = null, misses = 0, busy = false, turn = 0;
+
+  function failClosed(why) {
+    try { console.error("Wuber masks: " + why); } catch (e) {}
+    stage.innerHTML = "";
+    fail.style.display = "flex";
+    drawn = null;
+  }
+
+  function render(cfg, key) {
+    var rects = window.WuberMasks.place(window.innerWidth, window.innerHeight, cfg, level);
+    stage.innerHTML = "";
+    rects.forEach(function (r) {
+      var el = document.createElement("div");
+      el.className = "box";
+      el.style.left = r.x + "px"; el.style.top = r.y + "px"; el.style.width = r.w + "px"; el.style.height = r.h + "px";
+      if (SHOW_LABELS) { el.textContent = r.name; }
+      stage.appendChild(el);
+    });
+    document.getElementById("todo").style.display = cfg ? "none" : "block";
+    fail.style.display = "none";
+    drawn = key;
+  }
+
+  // Look at masks-config.js (again). It is a script file, so this works from a local file with no web access at all.
+  function look() {
+    if (busy) { return; }
+    busy = true;
+    window.WUBER_MASKS = undefined;
+    var size = "@" + window.innerWidth + "x" + window.innerHeight;
+    var s = document.createElement("script");
+    s.onload = function () {                               // the file is there: it must be good, or everything is hidden
+      busy = false; misses = 0; s.parentNode.removeChild(s);
+      try {
+        var key = JSON.stringify(window.WUBER_MASKS) + size;
+        if (key !== drawn) { render(window.WuberMasks.readConfig(window.WUBER_MASKS), key); }
+      } catch (err) { failClosed(String(err && err.message || err)); }
+    };
+    s.onerror = function () {                              // no saved file: the built-in starting guesses
+      busy = false; misses++; s.parentNode.removeChild(s);
+      if (drawn !== null && drawn.indexOf("none") !== 0 && misses < 3) { return; }   // a file that was there a moment ago: wait
+      try { if (drawn !== "none" + size) { render(null, "none" + size); } } catch (err) { failClosed(String(err && err.message || err)); }
+    };
+    s.src = "masks-config.js?" + (turn++);
+    document.head.appendChild(s);
+  }
+
+  try {
+    if (!window.WuberMasks) { throw new Error("masks-core.js is missing"); }
+    look();
+    setInterval(look, EVERY);
+    window.addEventListener("resize", look);
+  } catch (err) { failClosed(String(err && err.message || err)); }
+})();
+</script>
+</body>
+</html>
