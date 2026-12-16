@@ -21,6 +21,7 @@
 -- "/wuber tips" turns the login tips on and shows one now (already on: the last tip again); "/wuber tips off" turns them off (also Settings > Riding > Tips).
 -- "/wuber advanced" switches Advanced mode on or off (W.SetAdvanced; also the switch at the top of Settings).
 -- "/wuber updates [on|off]" turns the newer-version note on or off (WuberDB.updateNotes); alone, says which it is.
+-- "/wuber fx [off|light|on]" sets the effects level (WuberDB.fx: "off", "light", or "full"); alone, says which it is.
 -- "/wuber eats off" / "/wuber eats on" switches Wuber Eats off or on at once (WuberDB.eatsOff; also Settings > Riding).
 -- "/wuber why" lists what is hidden right now (the tip card, Skip the bird, ...) and the first rule that hides each, one line each.
 --
@@ -269,6 +270,28 @@ local function updates(rest)
 		W.Fire("SETTINGS", "updateNotes")
 	end
 	say(db.updateNotes ~= false and W.L["Update notes: on."] or W.L["Update notes: off."])
+end
+
+-- /wuber fx [off|light|on|full]: WuberDB.fx ("full" | "light" | "off"). Alone, says which it is.
+local function fxCommand(rest)
+	local db = W.db or W.InitDB()
+	local v = (str(rest) or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+	if v == "off" or v == "light" or v == "on" or v == "full" then
+		db.fx = (v == "on" or v == "full") and "full" or v
+		W.Fire("SETTINGS", "fx")
+		if type(W.FX) == "table" and type(W.FX.Refresh) == "function" then W.Safe("fx", W.FX.Refresh) end
+	elseif v ~= "" then
+		W.Print(W.L["Use /wuber fx off, light or on."])
+		return
+	end
+	local cur = (db.fx == "off" or db.fx == "light") and db.fx or "full"
+	if cur == "off" then
+		W.Print(W.L["Effects: off."])
+	elseif cur == "light" then
+		W.Print(W.L["Effects: light."])
+	else
+		W.Print(W.L["Effects: full."])
+	end
 end
 
 -- /wuber why: each surface a rule can hide says (Mod.Why-style, no arguments) nil or one line naming
@@ -687,6 +710,8 @@ local function run(msg)
 		say(W.Advanced() and W.L["Advanced mode: on."] or W.L["Advanced mode: off."])
 	elseif cmd == "updates" then
 		updates(rest)
+	elseif cmd == "fx" then
+		fxCommand(rest)
 	elseif cmd == "bug" then
 		bug()
 	elseif cmd == "improve" then
