@@ -72,7 +72,7 @@ local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price",
 	"origGroup", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
 	"payee", "payto", "summoner", "summonedBy", "crew", "gifted", "finishing", "summonFailed", "crewRide",
-	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent)
+	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore", "tradeComplete", "tradeCompleteAt" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent)
 
 -- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
 local rideTimes, rideTimesOrder = {}, {}
@@ -229,6 +229,18 @@ local function revive(r)
 	r.state, r.reason, r.changed, r.heldAt = "ingroup", nil, now(), nil
 	r.acceptedAt = r.acceptedAt or now()
 	return true
+end
+
+local function reviveRide(key, id, state)
+	local r = W.ride
+	if not r or not id or r.id ~= id or r.driverKey ~= key or booking.active or r.paid or r.endedBy or r.wasGrouped or r.endedInGroup then return nil end
+	if not (r.state == "timeout" or r.state == "failed" or (r.state == "declined" and r.reason == "closed")) then return nil end
+	local limit = r.state == "declined" and 120 or 600
+	if r.changed and now() - r.changed > limit then return nil end
+	r.state = r.acceptedAt and "accepted" or state or "requesting"
+	if r.state == "accepted" then r.acceptedAt = r.acceptedAt or now() end
+	r.reason, r.heldAt, r.changed = nil, nil, now()
+	return r
 end
 
 -- The place's name when the rider already stands in dest (the same place by name, or the
@@ -465,7 +477,7 @@ end
 local function heardAccept(addr, key, f)
 	local id = rideId(f[1])
 	if not id then return end
-	local r = rideFrom(key, id)
+	local r = rideFrom(key, id) or reviveRide(key, id)
 	local w = W.ride
 	if not r and w and w.noAddon and w.state == "requesting" and w.driverKey == key then
 		-- our request went by chat only: the driver's ride id is the one to use
@@ -593,9 +605,15 @@ end
 local function heardStage(key, f)
 	if f[2] == "gift" then return heardGift(key, rideId(f[1])) end
 	if f[2] == "crew" then return heardCrew(key, rideId(f[1])) end
-	local r = rideFrom(key, rideId(f[1]))
+	local id = rideId(f[1])
 	local stage = f[2] and (STAGE_ALIAS[f[2]] or f[2])
-	if not r or not (stage and STAGES[stage]) then return end
+	if not (id and stage and STAGES[stage]) then return end
+	local r = rideFrom(key, id)
+	if not r and stage ~= "done" and stage ~= "paid" and not (stage == "invited" and W.ride and W.ride.state == "declined") then
+		r = reviveRide(key, id)
+		if r then r.acceptedAt = r.acceptedAt or now() end
+	end
+	if not r then return end
 	r.heardAt = now()
 	if stage == "failed" then
 		-- the summon did not go through: back to waiting in the group. A summon box the game has put up stands.
@@ -648,9 +666,11 @@ end
 -- every 60 s as a keep-alive: a repeat of the place the ride already has leaves a running countdown alone
 -- (r.heardAt still renews). Fires "RIDE".
 local function heardQueue(key, f)
-	local r = rideFrom(key, rideId(f[1]))
+	local id = rideId(f[1])
 	local position = W.Int(f[2])
-	if not r or not position or position < 1 then return end
+	if not id or not position or position < 1 then return end
+	local r = rideFrom(key, id) or reviveRide(key, id, "accepted")
+	if not r then return end
 	local place = clamp(position, 1, 40)
 	local same = r.position == place and r.etaAt
 	r.position = place
@@ -791,7 +811,10 @@ W.On("PARTY_INVITE_REQUEST", function(inviter)
 		booking.movedOn[key] = nil
 	end
 	local r = W.ride
-	if not W.RideActive() or (RANK[r.state] or 0) >= RANK.ingroup then return end
+	if not W.RideActive() then
+		r = key and r and r.state ~= "declined" and reviveRide(key, r.id) or nil
+	end
+	if not r or (RANK[r.state] or 0) >= RANK.ingroup then return end
 	local fromDriver = key ~= nil and key == r.driverKey
 	-- already invited (the driver's S "invited" came before the game's box, or a re-invite):
 	-- the driver's own invite still counts; anyone else's only if no inviter is known yet
@@ -837,7 +860,10 @@ end)
 -- The summon is up: from any of the driver's Warlocks.
 W.On("CONFIRM_SUMMON", function()
 	local r = W.ride
-	if not W.RideActive() or (RANK[r.state] or 0) < RANK.accepted then return end
+	if not W.RideActive() then
+		r = r and rideGroup(r) and reviveRide(r.driverKey, r.id, "accepted") or nil
+	end
+	if not r or (RANK[r.state] or 0) < RANK.accepted then return end
 	r.summonUp = true
 	r.finishing, r.summonFailed = nil, nil
 	-- who really cast it (a Warlock of the driver's): may take the fare (review 2.2 #1)
@@ -1161,7 +1187,7 @@ W.On("TRADE_SHOW", function()
 	if not W.RideActive() then return end
 	local rank = RANK[r.state] or 0
 	if rank < RANK.ingroup or rank >= RANK.done then return end
-	r.tradeBothAt, r.tradeDoneAt, r.moneyUntil, r.tradeClosedAt = nil, nil, nil, nil
+	r.tradeBothAt, r.tradeDoneAt, r.moneyUntil, r.tradeClosedAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil, nil, nil
 	if W.TradePartnerOK() == false then
 		local who = W.UnitName("npc")
 		r.moneyBefore = nil
@@ -1182,7 +1208,12 @@ end)
 W.On("TRADE_ACCEPT_UPDATE", function(mine, theirs)
 	local r = W.ride
 	if not W.RideActive() then return end
-	if num(mine) == 1 and num(theirs) == 1 then r.tradeBothAt = now() end
+	if num(mine) == 1 and num(theirs) == 1 then
+		r.tradeBothAt = now()
+		r.tradeComplete = true
+		r.tradeCompleteAt = clock()
+		persist(r)
+	end
 end)
 
 local function tradeCompleted(r)
@@ -1198,7 +1229,7 @@ local function countPaid(r)
 	if not r.moneyBefore or not m or fare <= 0 then return false end
 	local spent = r.moneyBefore - m
 	if spent <= 0 then return false end
-	r.moneyBefore, r.moneyUntil, r.tradeClosedAt = nil, nil, nil
+	r.moneyBefore, r.moneyUntil, r.tradeClosedAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil, nil
 	r.paidSoFar = (r.paidSoFar or 0) + spent
 	if r.paidSoFar >= fare then
 		r.paid = r.paidSoFar -- (r.paid: paid in full)
@@ -1224,6 +1255,9 @@ local function riderTradeLine(a, b)
 	local done = rawget(_G, "ERR_TRADE_COMPLETE")
 	if (done and message == done) or message == "Trade complete." then
 		r.tradeDoneAt = now()
+		r.tradeComplete = true
+		r.tradeCompleteAt = clock()
+		persist(r)
 		if r.moneyBefore and r.tradeClosedAt and now() - r.tradeClosedAt <= 5 then
 			-- the window closed first: count it now, or when the purse changes (3 s)
 			if not countPaid(r) then r.moneyUntil = now() + 3 end
@@ -1233,8 +1267,9 @@ local function riderTradeLine(a, b)
 	for _, k in ipairs(TRADE_FAILS) do
 		local v = rawget(_G, k)
 		if type(v) == "string" and v ~= "" and message == v then
-			r.tradeBothAt, r.tradeDoneAt = nil, nil
+			r.tradeBothAt, r.tradeDoneAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil
 			if r.tradeClosedAt or not tradeShown() then r.moneyBefore, r.moneyUntil, r.tradeClosedAt = nil, nil, nil end
+			if r == W.ride then persist(r) end
 			return
 		end
 	end
@@ -1256,7 +1291,7 @@ W.On("TRADE_CLOSED", function()
 	W.After(5, function()
 		-- no "Trade complete." in 5 s: it didn't go through
 		if r.tradeClosedAt == closedAt and not tradeCompleted(r) and not (r.moneyUntil and now() <= r.moneyUntil) then
-			r.moneyBefore, r.moneyUntil, r.tradeClosedAt = nil, nil, nil
+			r.moneyBefore, r.moneyUntil, r.tradeClosedAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil, nil
 			if r == W.ride then persist(r) end
 		end
 	end)
@@ -1352,6 +1387,12 @@ local function restoreRide()
 	if (RANK[r.state] or 0) >= RANK.accepted then r.acceptedAt = now() end -- (acceptedAt is not saved: the driver's live G is believed again after a reload)
 	for _, f in ipairs({ "paidAt", "endedAt" }) do if num(r[f]) then noteTime(r, f, num(r[f])) end end -- (2.3.0)
 	W.ride = r
+	if r.moneyBefore and r.tradeComplete and not r.paid then
+		local completeAge = clock() - (num(r.tradeCompleteAt) or 0)
+		if completeAge >= 0 and completeAge <= 120 then
+			if not countPaid(r) then r.moneyUntil = now() + 3 end
+		end
+	end
 	fireRide(r)
 end
 

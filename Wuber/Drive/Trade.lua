@@ -291,6 +291,13 @@ end)
 
 W.On("PLAYER_LOGOUT", function()
 	local t = DR.trade or savedTrade
+	local closedPending = false
+	if not t and DR.lastTrade and not DR.lastTrade.counted and completed(DR.lastTrade) then
+		if not DR.lastTrade.closedAt or now() - DR.lastTrade.closedAt <= 10 then
+			t = DR.lastTrade
+			closedPending = true
+		end
+	end
 	if not (W.db and W.db.drive) then return end
 	if not t then
 		W.db.drive.trade = nil
@@ -307,6 +314,10 @@ W.On("PLAYER_LOGOUT", function()
 		start = t.start,
 		mine = t.mine or 0,
 		theirs = t.theirs or 0,
+		closedPending = closedPending or nil,
+		complete = t.complete or nil,
+		closedBoth = t.closedBoth or nil,
+		closedAge = t.closedAt and math.max(0, now() - t.closedAt) or nil,
 	}
 end)
 
@@ -318,6 +329,26 @@ W.On("PLAYER_LOGIN", function()
 	if s.owner ~= nil and s.owner ~= W.myKey then return end
 	local age = (type(time) == "function" and time() or 0) - (num(s.savedAt) or 0)
 	if age >= 0 and age < 120 then
+		if s.closedPending and (s.complete == true or s.closedBoth == true) then
+			local t = {
+				name = s.name,
+				key = s.key,
+				money = s.money or 0,
+				mine_money = s.mine_money or 0,
+				giving = s.giving or false,
+				start = s.start,
+				mine = s.mine or 0,
+				theirs = s.theirs or 0,
+				complete = s.complete or nil,
+				closedBoth = s.closedBoth or nil,
+				closedAt = now() - (num(s.closedAge) or 0) - age,
+				at = now(),
+				late = true,
+			}
+			DR.lastTrade = t
+			W.After(0.2, function() tradeDone(t) end)
+			return
+		end
 		savedTrade = {
 			name = s.name,
 			key = s.key,
