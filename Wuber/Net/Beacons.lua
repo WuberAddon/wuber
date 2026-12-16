@@ -277,17 +277,28 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	if Mod.noteOnline then Mod.noteOnline(d, was) end
 	if Mod.noteInvite then Mod.noteInvite(d) end
 	-- 2.7.2 (Item 19): channel driver with no realm type (field 29 missing/empty and field 15 realm unknown)
-	-- gets one reachability ping whisper per 30 minutes to drop unreachable cross-realm drivers.
+	-- gets one reachability ping whisper per 30 minutes to drop unreachable cross-realm drivers,
+	-- respecting outbox room (kRoom) and Q_CAP headroom so ring/table turns are never starved.
 	if d.via == "CHANNEL" and not d.whisperAt and (not theirs or theirs == "") and not (W.DriverBeacon and W.DriverBeacon())
 		and not W.net.cantSend and addr then
 		local t = now()
 		local last = fb.reachPingAt and fb.reachPingAt[key]
-		if not last or t - last >= NETK.REACH_PING_GAP then
-			if not fb.reachPingAt then fb.reachPingAt = {} end
-			fb.reachPingAt[key] = t
-			fb.qAt[key] = t
-			fb.qAddr[key] = addr
-			W.SendTo(addr, "Q", unpack(qArgs()))
+		if (not last or t - last >= NETK.REACH_PING_GAP) and (not TransportMod.kRoom or TransportMod.kRoom()) then
+			local qSent = fb.qSent
+			if qSent then
+				for i = #qSent, 1, -1 do
+					if t - qSent[i] >= 70 then table.remove(qSent, i) end
+				end
+			end
+			if not qSent or #qSent < (NETK.Q_CAP or 16) - 4 then
+				if W.SendTo(addr, "Q", unpack(qArgs())) then
+					if not fb.reachPingAt then fb.reachPingAt = {} end
+					fb.reachPingAt[key] = t
+					fb.qAt[key] = t
+					fb.qAddr[key] = addr
+					if qSent then qSent[#qSent + 1] = t end
+				end
+			end
 		end
 	end
 end
