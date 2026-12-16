@@ -184,6 +184,7 @@ function W.AddTrip(trip)
 	local list = (W.db or W.InitDB()).rides
 	local t = totals() -- built (from the trips so far) before this one is added: counted once
 	trip.ruleset = trip.ruleset or W.Ruleset() -- whose drivers it may suggest later (W.SeenHere); stats count all
+	if not trip.ruleset then trip.heardOn = W.ServerId() end
 	list[#list + 1] = trip
 	while #list > 100 do table.remove(list, 1) end
 	countTrip(t, trip)

@@ -123,6 +123,20 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 		end
 		return
 	end
+	-- 2.7.1: a driver whose own realm name reads as another ruleset (field 15) is not a driver for us
+	local theirs = W.RulesetOf(W.CleanRealm(f[15]))
+	local ours = theirs and W.Ruleset()
+	if ours and theirs ~= ours then
+		fb.rejected[key] = now()
+		W.hiddenDrivers[key] = nil
+		local saved = W.db and W.db.seenDrivers and W.db.seenDrivers[key]
+		if saved then saved.ruleset = theirs end -- (heard before: W.SeenHere now leaves it out)
+		if W.drivers[key] then
+			W.drivers[key] = nil
+			W.Fire("DRIVERS")
+		end
+		return
+	end
 	local old = W.drivers[key] or W.hiddenDrivers[key]
 	if W.RINGS_ON and old and old.told then old = W.Mod("Net.RingRider").firstHand(old) end -- rings
 	local was = old and { state = old.state, dest = old.dest, listed = W.drivers[key] ~= nil }
