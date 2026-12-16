@@ -74,9 +74,11 @@ end
 local function scrollToRealmRow(w)
 	local st = w.UI and w.UI.settings
 	if not st then return end
-	-- (2.7.1) the Streaming row sits above the Realm type row: its height moves the realm row down by as much
+	-- (2.7.1) the Streaming and Effects rows sit above the Realm type row: their heights move the realm row down by as much
 	local streamRow = st.controls and st.controls.streamHide and st.controls.streamHide.row
-	local extra = (streamRow and type(streamRow.GetHeight) == "function" and tonumber(streamRow:GetHeight())) or 0
+	local fxRow = st.controls and st.controls.fxWindow and st.controls.fxWindow.row
+	local extra = ((streamRow and type(streamRow.GetHeight) == "function" and tonumber(streamRow:GetHeight())) or 0)
+		+ ((fxRow and type(fxRow.GetHeight) == "function" and tonumber(fxRow:GetHeight())) or 0)
 	local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (st.scrollMin or 0) + 84 + extra))
 	st.scrollTarget = target
 	st.scroll = target

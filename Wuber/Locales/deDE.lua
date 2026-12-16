@@ -4536,6 +4536,11 @@ L["Stowaways: little portal creatures turn up around the world each day. Find on
 
 L["Checks the game's Group Finder for Wuber summon listings."] = "Durchsucht die Gruppensuche des Spiels nach Wuber-Beschwörungseinträgen."
 
+-- UI/Commands.lua (2.7.1: /wuber fx)
+L["Effects: full."] = "Effekte: voll."
+L["Effects: light."] = "Effekte: leicht."
+L["Effects: off."] = "Effekte: aus."
+L["Use /wuber fx off, light or on."] = "Nutze /wuber fx off, light oder on."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"

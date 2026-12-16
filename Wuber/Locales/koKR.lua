@@ -4535,6 +4535,11 @@ L["Stowaways: little portal creatures turn up around the world each day. Find on
 
 L["Checks the game's Group Finder for Wuber summon listings."] = "게임의 파티 찾기에서 Wuber 소환 등록을 확인합니다."
 
+-- UI/Commands.lua (2.7.1: /wuber fx)
+L["Effects: full."] = "효과: 전체."
+L["Effects: light."] = "효과: 약하게."
+L["Effects: off."] = "효과: 끔."
+L["Use /wuber fx off, light or on."] = "/wuber fx off, light 또는 on을 사용하세요."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
