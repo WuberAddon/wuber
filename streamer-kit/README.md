@@ -4,40 +4,60 @@ Everything a player needs to stream World of Warcraft: Forever with Wuber, witho
 
 [Wuber](https://wuber.io/) is a World of Warcraft: Forever addon that books a Warlock summon like a ride. Get it on CurseForge: https://www.curseforge.com/wow/addons/wuber
 
+## Start here
+
+1. Install [OBS Studio](https://obsproject.com/) if you do not have it. Open it once, then close it.
+2. Unzip this kit to a place where it can stay: right-click the zip and choose **Extract All**.
+3. Open the new folder and double-click **START HERE**.
+
+That is the whole setup. START HERE puts the Wuber scenes into OBS for your own picture size and opens a page with four steps and a live checklist:
+
+1. choose your microphone from a list;
+2. open OBS and start the game;
+3. drag boxes over the chat and other players' names on a picture of your own game;
+4. record one minute and watch it back.
+
+There is nothing to import, no file to move and no number to type. Each step turns green when it is done, and anything still missing is listed in red.
+
+If Windows asks whether to run START HERE, choose **Run** (or **More info**, then **Run anyway**). It is a plain script that you can read: `setup\wuber-kit.ps1`.
+
+### What START HERE does on your PC
+
+- It adds **one** scene collection, "Wuber stream", to OBS. It never overwrites a file. Your other scene collections, your profile, your settings and your stream key are not touched.
+- It makes OBS open on "Wuber stream". Your old scenes are still in OBS's **Scene Collection** menu.
+- It keeps a copy of every file it changes in the kit's `backups` folder.
+- It waits while OBS is open, and carries on when you close OBS.
+- The page it opens comes from your own PC and talks only to your own PC. Nothing is sent to the internet, and the picture of your game never leaves the browser tab.
+- Your microphone is off until you choose one by name. The kit never uses "Windows default", which is often a headset that sounds like a phone call.
+
+Moved the kit folder? Double-click START HERE again and it puts OBS right.
+
 ## What is in the kit
 
 | Part | Where | What it does |
 |---|---|---|
-| OBS scenes | `obs\` | An importable scene collection: Live (game capture only), Starting soon, Be right back (the AFK scene), Auto away (for auto-protect), Privacy screen, and the masks. No profile, no stream keys, no accounts. |
+| START HERE | the kit folder | Sets OBS up and opens the page with the four steps and the checklist. |
+| OBS scenes | made by START HERE | Live (game capture only), Starting soon, Be right back (the AFK scene), Auto away (for auto-protect), Privacy screen, and the masks. No profile, no stream keys, no accounts. |
 | Wuber panel | `overlay\panel.html` | A small on-screen card with the Wuber logo and the CurseForge link. |
-| Bottom bar | `overlay\bottom-bar.html` | A purple strip along the bottom that hides where the Windows taskbar can pop up, with short lines about Wuber. |
-| Privacy masks | `overlay\masks.html` | Solid boxes over the places other players' names can show. You drag them onto a screenshot of your own game. |
-| Checks | `tools\check_collection.py` | Proves a scene collection has no Display Capture and no web browser in it. |
-| Guides | `guides\` | OBS setup, auto-protect, privacy settings in the game, a private chat pop-up, titles and descriptions, chat commands, Stream Deck, Shorts. |
+| Bottom bar | `overlay\bottom-bar.html` | A purple strip along the bottom that hides where the Windows taskbar can pop up, with short lines about Wuber. Change the lines in `overlay\bottom-bar-lines.txt`. |
+| Privacy masks | `overlay\masks.html` | Solid boxes over the places other players' names can show. You drag them onto a screenshot of your own game in step 3. |
+| Guides | `guides\` | More about OBS, auto-protect, privacy settings in the game, a private chat pop-up, titles and descriptions, chat commands, Stream Deck, Shorts. |
 | Stream Deck icons | `deck\icons\` | 17 key icons in the Wuber look. |
-
-## Set up in 5 minutes
-
-1. Install [OBS Studio](https://obsproject.com/) if you do not have it, and unzip this kit somewhere that will stay put (moving it later means redoing step 2).
-2. Open PowerShell in the kit folder and run `powershell -ExecutionPolicy Bypass -File obs\set-kit-folder.ps1`. It writes two `-READY.json` files that point at your folder.
-3. In OBS: Scene Collection, Import, and pick the file for your canvas (Settings, Video, Base resolution): `Wuber-stream-4k-READY.json` for 3840x2160, `Wuber-stream-1080p-READY.json` otherwise. Import, **then choose it in the Scene Collection menu** ("Wuber stream 4K" or "Wuber stream"). Until you do, OBS stays on your old collection. The purple bar at the bottom hides the Windows taskbar if it pops up; change its lines in `overlay\bottom-bar-lines.txt`.
-4. In the scene Wuber - Live, double-click Wow game capture, choose Capture specific window and pick the World of Warcraft window. Do the same for Game audio. Then open Mic/Aux and pick your microphone: it starts on the Windows default, which may not be the one you want.
-5. Set the in-game options in `guides\PRIVACY-IN-GAME.md` (a few minutes, once).
-6. In WoW press Print Screen (saved in the game's `Screenshots` folder). Open `overlay\masks.html?edit=1` in your normal browser, press **Use a screenshot**, drag boxes over the chat and anything with other players' names, and press **Save masks**. Save the downloaded `masks-config.js` into the `overlay` folder, then set the size and refresh the masks in OBS (`guides\SETUP-OBS.md`, section 5). Other players' names show in General, Trade, LookingForGroup and whispers, so the chat window needs a mask or must be moved off the streamed window.
-
-The logo file is in the download zip. If you use the files straight from the Wuber repository, copy `brand/Wuberlogo-square-512.png` to `overlay\wuber-logo.png` first.
+| Advanced | `advanced\` | For people who like to do it by hand: scene collection files to import yourself, the script that builds them, the command-line check and the kit's tests. You do not need this folder. |
 
 ## Test with a recording first
 
-Do not test live. Record a minute with your chat, whispers, trade window and friends list open, then play the file back and pause at each moment. If any other player's name or words are readable, move a box and record again. The full steps are in `guides\SETUP-OBS.md`.
+Do not test live. Step 4 of the page is a one-minute recording with your chat, whispers, trade window and friends list open. Play the file back and pause at each moment. If any other player's name or words are readable, draw the boxes again and record again.
 
 ## Do not go live with the starting boxes
 
-They are good guesses, not measurements of your screen.
+Until you draw your own boxes in step 3, the masks are guesses, not measurements of your screen. A gold line across the picture says so.
 
 ## Safety
 
 The kit is files and guides that run on your own PC. It adds nothing to Wuber and connects no players to each other: no bot, no shared Discord server, no private messages between players, and no viewer-to-player feature. Bookings stay inside the game. The chat commands in `guides\CHAT-COMMANDS.md` only answer your own viewers with a link. Please do not ask viewers for character names, Battle.net tags or personal details, and do not move them into private messages.
+
+The scenes capture the game window and nothing else: no Display Capture, no Window Capture, no web browser and no desktop sound. The checklist on the START HERE page tells you if one of those is ever added.
 
 ## Chat stays off the stream
 

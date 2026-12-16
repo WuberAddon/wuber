@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only. Wuber Streamer Kit. Code under the GPL-3.0; the Wuber logo keeps its own terms (see NOTICE.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wuber Streamer Kit: start here</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="../overlay/wuber-logo.png" alt="Wuber">
+    <div>
+      <h1>Wuber Streamer Kit: start here</h1>
+      <p>Four steps to a safe first recording of World of Warcraft: Forever. Each step turns green when it is done.</p>
+    </div>
+  </header>
+
+  <div class="offline" id="offline">
+    <b>The buttons on this page are switched off.</b> Open the kit folder and double-click <b>START HERE</b>: it sets OBS up and opens this page with working buttons. Keep the black Wuber window open while you use the page.
+  </div>
+
+  <div class="cols">
+    <main>
+      <section class="step" id="step-mic">
+        <h2><span class="num">1</span> Choose your microphone</h2>
+        <p class="big">Click the microphone you talk into, then press the button.</p>
+        <p class="note">Until you choose one, your stream has no microphone at all. The kit never guesses, because Windows often picks a headset that sounds like a phone call.</p>
+        <div class="mics" id="mics"></div>
+        <button id="mic-go" disabled>Use this microphone</button>
+        <div class="say" id="mic-say"></div>
+        <details>
+          <summary>My microphone is not in the list</summary>
+          <p>Plug it in or switch it on. It appears here by itself within a few seconds.</p>
+        </details>
+      </section>
+
+      <section class="step" id="step-obs">
+        <h2><span class="num">2</span> Open OBS and start the game</h2>
+        <p class="big">Open OBS. It opens on the Wuber scenes by itself. Click <b>Wuber - Live</b> in the Scenes list, bottom left. Then start World of Warcraft.</p>
+        <div id="pic-live"></div>
+        <p>Your game shows in OBS by itself, with boxes on top of it. The boxes are starting guesses: step 3 makes them fit.</p>
+        <details>
+          <summary>The game picture stays black</summary>
+          <p>1. Click on the game once, then look at OBS again.</p>
+          <p>2. Close OBS. Right-click the OBS icon and choose <b>Run as administrator</b>. Click Wuber - Live again.</p>
+          <p>3. In Wuber - Live, double-click <b>Wow game capture</b>, set Mode to <b>Capture specific window</b>, and pick World of Warcraft in the Window list.</p>
+          <p>Still black? Do not go live. Never add a Display Capture or a Window Capture instead: they show everything on your screen.</p>
+        </details>
+        <details>
+          <summary>OBS did not open on the Wuber scenes</summary>
+          <p>In OBS, open the menu <b>Scene Collection</b> at the top and choose <b>Wuber stream</b>.</p>
+        </details>
+        <details>
+          <summary>There are dark bars beside the game</summary>
+          <p>Your game window is a different shape from your stream. Nothing is wrong and the masks still fit. To fill the picture, give the game window the same shape as your stream (16:9 for most streams) in the game's graphics options.</p>
+        </details>
+      </section>
+
+      <section class="step" id="step-masks">
+        <h2><span class="num">3</span> Cover other players' names</h2>
+        <p class="big">Other players' names and words show in chat, whispers, party frames and lists. Solid boxes, called masks, cover them on your stream.</p>
+        <p>1. In the game, set your screen out the way you stream, with the chat window open.</p>
+        <p>2. Press <b>Print Screen</b> in the game. That saves a picture of your game.</p>
+        <p>3. Press the button below and drag the boxes over the chat and anything else that shows other players' names.</p>
+        <a class="button" id="masks-go" href="draw-masks.html" target="_blank" rel="noopener">Draw my masks</a>
+        <p class="note">Your picture stays on this PC. The boxes show in OBS by themselves a few seconds after you save: no file to move and no number to type.</p>
+      </section>
+
+      <section class="step" id="step-rec">
+        <h2><span class="num">4</span> Record one minute. Never test live.</h2>
+        <p class="big">In OBS press <b>Start Recording</b>, not Start Streaming.</p>
+        <div id="pic-rec"></div>
+        <p>Open your chat, get a whisper, open a trade and your friends list, and talk for a minute. Press <b>Stop Recording</b>.</p>
+        <p>Play the recording (in OBS: File, Show Recordings) and pause it on the chat. <b>If you can read any other player's name or words, go back to step 3</b>, move the boxes and record again. Check that you hear the game and your own voice.</p>
+      </section>
+
+      <section class="step">
+        <h2>Before you go live</h2>
+        <p><b>Your scenes.</b> Starting soon: before you begin. Wuber - Live: the game. Be right back: when you step away. Privacy screen: covers everything at once. Your microphone and the game sound are on air only in Wuber - Live.</p>
+        <p><b>If anything private shows:</b> click Privacy screen or Be right back first, fix it, then go back to Live.</p>
+        <p><b>Set the game up too:</b> a few options in the game stop pop-ups with other players' names. They are in the guide <a href="../guides/PRIVACY-IN-GAME.md" target="_blank" rel="noopener">Privacy in the game</a>.</p>
+        <p><b>Never add</b> a Display Capture, a Window Capture, a browser or Desktop Audio to these scenes. The checklist tells you if one is there.</p>
+        <p class="note">More guides are in the kit's guides folder: automatic away screen, titles and descriptions, chat commands, Stream Deck keys. If you move the kit folder later, double-click START HERE again. Your old OBS scenes are still in OBS's Scene Collection menu.</p>
+      </section>
+    </main>
+
+    <aside class="side">
+      <h2>Check my setup</h2>
+      <div class="verdict" id="verdict">Looking...</div>
+      <div id="items"></div>
+      <p><button id="check-go">Check again</button></p>
+      <p class="note">This list reads OBS's own files on this PC. Nothing is sent anywhere.</p>
+    </aside>
+  </div>
+
+  <footer>
+    Wuber is a World of Warcraft: Forever addon that books a Warlock summon like a ride: <a href="https://www.curseforge.com/wow/addons/wuber" target="_blank" rel="noopener">get Wuber on CurseForge</a>. Help: <a href="https://wuber.io/" target="_blank" rel="noopener">wuber.io</a>.
+    Use the Wuber logo however you like on your stream; please don't sell it, and don't suggest that Wuber endorses you.
+    World of Warcraft and Blizzard Entertainment are trademarks of Blizzard Entertainment, Inc. Wuber is a fan-made addon and is not made or endorsed by Blizzard.
+  </footer>
+</div>
+<script src="start-here.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 """Pop-up filter tests (stdlib unittest). Nothing here touches a network, OBS or the game."""
 import os, sys, unittest
 
-KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KIT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # tests sit in advanced/tests
 sys.path.insert(0, os.path.join(KIT, "chat"))
 import popup_filter as pf  # noqa: E402
 

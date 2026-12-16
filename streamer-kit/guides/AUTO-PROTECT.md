@@ -9,7 +9,7 @@ Nothing here reads the game's memory, sends a key or a click into the game, or t
 | # | Layer | What it does |
 |---|---|---|
 | 1 | **Game Capture of the WoW window only** | OBS hooks that one window. The Battle.net launcher, browsers, password managers, Discord, e-mail and the desktop cannot appear in the picture, because nothing captures them. |
-| 2 | **Display Capture is never used** | No Display, Window or Monitor Capture in any scene. `tools\check_collection.py` fails if one appears. |
+| 2 | **Display Capture is never used** | No Display, Window or Monitor Capture in any scene. The checklist on the START HERE page turns red if one appears. |
 | 3 | **No web browser, ever** | The same check fails on a Window Capture of Chrome, Edge, Firefox, Opera or Brave, on a Game Capture of anything but the WoW window, and on any Browser Source that is not a local file of this kit. |
 | 4 | **The panel, the masks and the banner are not your browser** | They are local .html files from the kit's `overlay\` folder, shown by OBS's own built-in Browser Source. They show only those files: no web address, nothing from Chrome or Edge, no sign-in. |
 | 5 | **Auto-protect: another window in front means AFK** | A browser, Battle.net, a password manager, Discord, e-mail or any window that is not the WoW window switches from Live to Auto away within a moment. |

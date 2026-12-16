@@ -5,7 +5,10 @@ SPDX-License-Identifier: GPL-3.0-only (Wuber Streamer Kit, see NOTICE.md)
                                                   with the placeholder folder name WUBER_KIT_FOLDER (set-kit-folder.ps1 fills it in)
   python build_collection.py --overlay "<full path of the overlay folder, forward slashes>"
                                                   writes Wuber-stream-1080p-READY.json and Wuber-stream-4k-READY.json that point at your overlay folder
-  python build_collection.py --canvas 2560x1440 --game 2560x1440 --name "Wuber stream 1440p" --out my.json
+  python build_collection.py --canvas 2560x1440 --name "Wuber stream 1440p" --out my.json
+
+Most people never run this: double-clicking START HERE in the kit folder writes the collection for their own canvas straight into OBS
+(setup/wuber-kit.ps1 holds the same layout in PowerShell; tests/test_setup_tool.py proves the two give the same collection).
 
 Scenes: Wuber - Live (game, masks, panel, game audio, mic), Wuber - Starting soon, Wuber - Be right back (the AFK scene: a Back soon
 card and the panel, no game, no mic), Wuber - Auto away (a copy of Be right back that only the auto-protect macros use), Wuber - Privacy screen, and the nested Wuber - Masks.
@@ -17,13 +20,17 @@ Safety by construction:
   * the only Browser Sources are LOCAL HTML FILES of this kit (panel, masks, banner, bottom bar): they are OBS's own embedded pages, not a web browser;
   * the game audio and the mic sit INSIDE the Live scene, so in every other scene they are not mixed at all: OBS mixes only the
     sources of the scene on air;
-  * the masks page and the game are sized to the game window and both fitted to the canvas, so the boxes scale with the canvas.
+  * the mic starts on a made-up device name, so no microphone is on air until the streamer picks one by name
+    (never "Windows default", which may be a headset in phone quality);
+  * the masks page is as big as the canvas and works out by itself where the game picture sits (the game is fitted inside the
+    canvas, centred), so there is no size to type and the boxes follow the canvas.
 """
 import argparse, json, os, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OVERLAY = "WUBER_KIT_FOLDER/overlay"   # placeholder; --overlay or set-kit-folder.ps1 replaces it
 WINDOW = "World of Warcraft:GxWindowClass:Wow.exe"
+MIC = "wuber-kit-pick-your-microphone"   # not a real device: OBS opens no microphone until one is picked
 
 
 def abgr(hexrgb):
@@ -35,8 +42,8 @@ NIGHT, GOLD = abgr("0B0B16"), abgr("F9C53E")
 U = lambda: str(uuid.uuid4())
 
 
-def build(CW, CH, GW, GH, name):
-    K = CW / 1920.0                         # everything below is written for 1920x1080 and multiplied by K
+def build(CW, CH, name, mic=MIC):
+    K = min(CW / 1920.0, CH / 1080.0)       # everything below is written for 1920x1080 and multiplied by K
     HALF = CH / 2.0                         # OBS relative units are pixels / (canvas height / 2)
 
     def source(nm, sid, settings, muted=False, extra=None):
@@ -81,7 +88,7 @@ def build(CW, CH, GW, GH, name):
                       extra={"mixers": 0, "private_settings": {}})
 
     css = "body { background-color: rgba(0, 0, 0, 0); margin: 0px auto; overflow: hidden; }"
-    zoom = " html { zoom: %s; }" % ("%g" % K) if K != 1 else ""
+    zoom = " html { zoom: %s; }" % (("%.5f" % K).rstrip("0").rstrip(".")) if K != 1 else ""
 
     def local_page(nm, fname, w, h, zoomed=False):
         return source(nm, "browser_source", {
@@ -94,8 +101,9 @@ def build(CW, CH, GW, GH, name):
         "capture_mode": "window", "window": WINDOW, "priority": 2, "capture_cursor": True,
         "allow_transparency": False, "limit_framerate": False, "capture_overlays": False,
         "anti_cheat_hook": True, "hook_rate": 1})
-    masks = local_page("Privacy masks", "masks.html", GW, GH)
-    panic = local_page("Privacy masks - PANIC", "masks-panic.html", GW, GH)
+    # canvas sized: masks.html places the boxes on the game picture itself (see the module note)
+    masks = local_page("Privacy masks", "masks.html", CW, CH)
+    panic = local_page("Privacy masks - PANIC", "masks-panic.html", CW, CH)
     panel = local_page("Wuber panel", "panel.html", 640 * K, 200 * K, zoomed=True)
     banner = local_page("Back soon banner", "brb-banner.html", 480 * K, 300 * K, zoomed=True)
     # the strip over the bottom of the picture: canvas size, only the strip is drawn; it is the last item of its scenes (on top)
@@ -111,7 +119,7 @@ def build(CW, CH, GW, GH, name):
         "color": GOLD, "font": {"face": "Segoe UI", "size": int(110 * K), "style": "Bold", "flags": 1}, "extents": False})
     # Audio sources: they live INSIDE the Live scene (see the module note), they are not global devices.
     game_audio = source("Game audio", "wasapi_process_output_capture", {"window": WINDOW, "priority": 2})
-    mic = source("Mic/Aux", "wasapi_input_capture", {"device_id": "default"})
+    mic = source("Mic/Aux", "wasapi_input_capture", {"device_id": mic})
 
     # ---- scenes (every position below is a 1920x1080 value times K)
     s_masks = scene("Wuber - Masks", [item(masks, 1, fit=True), item(panic, 2, fit=True, visible=False)])
@@ -159,7 +167,6 @@ def size(s):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--canvas")
-    ap.add_argument("--game")
     ap.add_argument("--name")
     ap.add_argument("--out")
     ap.add_argument("--overlay", help="folder that holds panel.html, masks.html and the other pages (forward slashes)")
@@ -169,17 +176,16 @@ def main():
         OVERLAY = a.overlay.replace("\\", "/").rstrip("/")
     if a.canvas:
         cw, ch = size(a.canvas)
-        gw, gh = size(a.game) if a.game else (cw, ch)
-        jobs = [(cw, ch, gw, gh, a.name or "Wuber stream", a.out or "Wuber-stream-custom.json")]
+        jobs = [(cw, ch, a.name or "Wuber stream", a.out or "Wuber-stream-custom.json")]
     else:
-        jobs = [(1920, 1080, 2560, 1440, "Wuber stream", "Wuber-stream-1080p.json"),
-                (3840, 2160, 3840, 2160, "Wuber stream 4K", "Wuber-stream-4k.json")]
-    for cw, ch, gw, gh, name, fn in jobs:
+        jobs = [(1920, 1080, "Wuber stream", "Wuber-stream-1080p.json"),
+                (3840, 2160, "Wuber stream 4K", "Wuber-stream-4k.json")]
+    for cw, ch, name, fn in jobs:
         if a.overlay and not a.out:
             fn = fn.replace(".json", "-READY.json")
         out = fn if os.path.isabs(fn) else os.path.join(HERE, fn)
         with open(out, "w", encoding="utf-8") as f:
-            json.dump(build(cw, ch, gw, gh, name), f, indent=4)
+            json.dump(build(cw, ch, name), f, indent=4)
         print("wrote", out)
 
 

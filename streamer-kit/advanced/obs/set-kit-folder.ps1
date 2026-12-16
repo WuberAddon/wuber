@@ -6,12 +6,13 @@
   This script writes Wuber-stream-1080p-READY.json and Wuber-stream-4k-READY.json next to the originals and leaves the originals alone.
   It never overwrites a file that exists already (it stops and says so).
 
-  Run it from the kit folder:   powershell -ExecutionPolicy Bypass -File obs\set-kit-folder.ps1
-  Pass -Folder with the kit folder if the overlay folder is somewhere else than next to obs\.
+  Most people never need this: double-clicking START HERE in the kit folder puts the scenes into OBS by itself.
+  Run it from the kit folder:   powershell -ExecutionPolicy Bypass -File advanced\obs\set-kit-folder.ps1
+  Pass -Folder with the kit folder if the overlay folder is somewhere else.
 #>
 param([string]$Folder = "")
 $ErrorActionPreference = 'Stop'
-if (-not $Folder) { $Folder = Split-Path -Parent $PSScriptRoot }
+if (-not $Folder) { $Folder = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }   # the kit folder: two up from advanced\obs
 $Folder = (Resolve-Path -LiteralPath $Folder).Path
 $overlay = Join-Path $Folder 'overlay'
 if (-not (Test-Path -LiteralPath (Join-Path $overlay 'masks.html'))) { throw "No overlay\masks.html in $Folder. Pass -Folder with the kit folder." }

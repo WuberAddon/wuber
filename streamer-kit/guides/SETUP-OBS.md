@@ -1,77 +1,84 @@
-# OBS setup: import, test, go live
+# OBS setup: the long version
 
-This is the longer version of the five-minute setup in the README. Do it once, then use the checklist at the end before every stream.
+Most people only need the START HERE page: double-click **START HERE** in the kit folder and follow its four steps. This guide explains what happens behind those steps, what to do when something looks wrong, and the checklist to use before every stream.
 
 ## What the kit has and has not been tested with
 
-The scene collections were built by script and checked by script (every link between scenes and sources resolves, no Display Capture and no browser anywhere, the masks scale with the canvas). Both load in OBS 33.0.3 with every scene and source. Capturing the game itself has **not** been tried by the authors, so treat your first recording as a test. If OBS refuses a file, or a source looks wrong, tell us on the Wuber Discord (see the README).
+The scenes are built by script and checked by script (every link between scenes and sources resolves, no Display Capture and no browser anywhere, the masks follow the canvas). START HERE was run against OBS 33.0.3: the scenes load with every scene and source, the masks land on the game picture, and a test recording shows them. Capturing the game itself has **not** been tried by the authors, so treat your first recording as a test. If something looks wrong, tell us on the Wuber Discord (see the README).
 
-## 1. Get OBS and make a profile
+## 1. Get OBS
 
-1. Install OBS Studio from https://obsproject.com/ and keep it up to date. The auto-protect plugin in `AUTO-PROTECT.md` needs a recent OBS (31.1.1 or newer at the time of writing).
-2. Make your own profile for streaming (Profile, New). Set Video, Base (Canvas) to the size you stream at: 1920x1080 for the 1080p collection, 3840x2160 for the 4K one. Your stream keys and output settings are yours: the kit never contains them.
+Install OBS Studio from https://obsproject.com/ and keep it up to date. Open it once and close it, so that it has made its settings. The auto-protect plugin in `AUTO-PROTECT.md` needs a recent OBS (31.1.1 or newer at the time of writing).
 
-## 2. Import the scene collection
+The picture size you stream at is yours to choose (OBS: Settings, Video, Base (Canvas) Resolution). START HERE reads it and builds the scenes for exactly that size. Your stream keys and output settings are yours too: the kit never reads or holds them.
 
-1. Run `obs\set-kit-folder.ps1` from the kit folder (see the README, step 2). OBS needs the full path of the overlay pages, so the shipped files hold the placeholder `WUBER_KIT_FOLDER` and the script fills in your folder. Prefer Python? `python obs\build_collection.py --overlay "<full path of the overlay folder, forward slashes>"` writes ready files too.
-2. In OBS: Scene Collection, Import, pick the `-READY.json` file for your canvas (if your canvas is 3840x2160 take the 4K file, `Wuber-stream-4k-READY.json`). Then choose it in the Scene Collection menu ("Wuber stream 4K" or "Wuber stream"): importing does not switch to it.
-3. You get these scenes:
-   - **Wuber - Live**: the game, the privacy masks and the Wuber panel. **The game sound and your mic are inside this scene only.**
-   - **Wuber - Starting soon**: night background and text, no game, no mic.
-   - **Wuber - Be right back**: the AFK scene. A gold "Back soon" card and the panel. **No game, no mic and no game sound.**
-   - **Wuber - Auto away**: a copy of Be right back. Only the auto-protect macros use it (`AUTO-PROTECT.md`), so they never undo your own AFK key.
-   - **Wuber - Privacy screen**: a full cover that says "Back in a moment".
-   - **Wuber - Masks**: sits inside Live. Do not use it alone.
-4. **Sound.** Because the game audio and the mic are inside the Live scene, OBS mixes them only while Live is on air. In every other scene they are silent by construction. If the mixer is missing Mic/Aux or Game audio, add the source again inside Wuber - Live: Mic/Aux is an Audio Input Capture (your microphone), Game audio is an Application Audio Capture of the World of Warcraft window. Never add the whole-PC Desktop Audio: it would put every Windows sound on the stream. In Settings, Audio, set Desktop Audio to Disabled.
-5. **Your microphone.** In Wuber - Live, open **Mic/Aux** (double-click it) and pick your microphone. It starts on the Windows default, which may be a headset you did not mean to use.
+## 2. START HERE
 
-## 3. Point the game capture at the game
+Unzip the kit (right-click the zip, Extract All), open the folder and double-click **START HERE**. A small window shows what it does:
 
-Start the game. In Wuber - Live, double-click **Wow game capture**, set Mode to **Capture specific window** and pick the World of Warcraft window. Do the same for **Game audio**. If the picture stays black:
+1. It finds OBS. If OBS is open it asks you to close it, and carries on by itself when you have.
+2. It adds one scene collection, "Wuber stream", for your picture size. It never overwrites anything. If you already have a collection with that name, the new one is called "Wuber stream 2".
+3. It makes OBS open on that collection. Your old scenes stay in OBS's Scene Collection menu.
+4. It opens the START HERE page in your browser. Leave the small window open while you use the page.
 
-- close OBS and start it with **Run as administrator**, then try again;
-- check Mode is **Capture specific window** and the World of Warcraft window is picked;
+You get these scenes:
+
+- **Wuber - Live**: the game, the privacy masks and the Wuber panel. **The game sound and your mic are inside this scene only.**
+- **Wuber - Starting soon**: night background and text, no game, no mic.
+- **Wuber - Be right back**: the AFK scene. A gold "Back soon" card and the panel. **No game, no mic and no game sound.**
+- **Wuber - Auto away**: a copy of Be right back. Only the auto-protect macros use it (`AUTO-PROTECT.md`), so they never undo your own AFK key.
+- **Wuber - Privacy screen**: a full cover that says "Back in a moment".
+- **Wuber - Masks**: sits inside Live. Do not use it alone.
+
+**Sound.** Because the game audio and the mic are inside the Live scene, OBS mixes them only while Live is on air. In every other scene they are silent by construction. Never add the whole-PC Desktop Audio: it would put every Windows sound on the stream. In OBS's Settings, Audio, leave Desktop Audio and Mic/Auxiliary Audio on Disabled: a microphone set there is on air in every scene.
+
+**Your microphone** (step 1 of the page). The scenes start with no microphone at all. Choose yours from the list on the page while OBS is closed. A Bluetooth headset microphone is marked, because it sounds like a phone call. You can also choose inside OBS: in Wuber - Live, double-click **Mic/Aux** and pick your microphone by name, never "Default".
+
+## 3. The game picture
+
+Start the game with OBS open on Wuber - Live. The scene looks for the World of Warcraft window by itself. If the picture stays black:
+
+- click on the game once, then look at OBS again;
+- close OBS and start it with **Run as administrator**, then look again;
+- in Wuber - Live, double-click **Wow game capture**, set Mode to **Capture specific window** and pick the World of Warcraft window; do the same for **Game audio**;
 - check **Use anti-cheat compatibility hook** is ticked.
 
 If Game Capture still cannot show the game, do not go live: never switch to Window Capture or Display Capture instead.
 
 Run the game as a borderless or windowed-fullscreen window, not exclusive fullscreen: exclusive fullscreen hides every pop-up window you may use later (`CHAT-POPUP.md`).
 
+**Dark bars beside the game.** If the game window is a different shape from your stream (for example a narrow window on a 16:9 stream), OBS fits the whole game inside the picture and leaves dark bars. Nothing is wrong, and the masks still land on the game. To fill the picture, give the game window the same shape as your stream in the game's graphics options, then draw the masks again.
+
 ## 4. The "no browser, no Display Capture" check
 
-The one rule of this kit is that **nothing but the game window is ever captured.** A Display Capture records everything on your screen, including toasts, e-mail and your browser. A Window Capture of a browser shows whatever page you open next. So the collection has none of them.
+The one rule of this kit is that **nothing but the game window is ever captured.** A Display Capture records everything on your screen, including toasts, e-mail and your browser. A Window Capture of a browser shows whatever page you open next. So the scenes have none of them.
 
-Check it at any time, on this kit's files or on your own collection (Scene Collection, Export, save the file):
-
-~~~
-python tools\check_collection.py obs\Wuber-stream-1080p-READY.json
-~~~
-
-It prints OK, or each problem it found (Display Capture, Window Capture, Desktop Audio, a Browser Source with a web address, Game Capture of something other than WoW, a setting that names Chrome, Edge, Firefox, Opera or Brave). It only reads the file. Run it again after you add any source of your own.
+The checklist on the START HERE page runs this check on your scenes every few seconds, as OBS has them now. The line **Only the game is captured** turns red and names the source if a Display Capture, Window Capture, Desktop Audio, a microphone set in OBS's Settings, a Browser Source with a web address, or a chat box is ever added.
 
 The panel, the masks, the banner and the bottom bar **are** Browser Sources in OBS, but they are local files of this kit shown by OBS's own built-in page engine. They are not your web browser, they show no web page and they need no sign-in. The check accepts only those.
 
 Also: do not leave a browser, Battle.net, a password manager, Discord or your e-mail open on the monitor that shows the game. The scene does not capture them, but a popping notification or a mistaken click is easier to avoid when they are closed.
 
+Prefer a command line? `advanced\tools\check_collection.py` runs the same rules on any scene collection you export from OBS.
+
 ## 5. Draw the mask boxes on a screenshot
 
-No numbers to type. You need one picture of your game and about two minutes.
+Step 3 of the page. No numbers to type and no file to move. You need one picture of your game and about two minutes.
 
-1. In WoW, set the screen out the way you stream, with the chat window open, and press **Print Screen**. The picture is saved in the game's `Screenshots` folder (inside the World of Warcraft folder).
-2. Open the masks page in your normal browser with `?edit=1` on the end. In PowerShell, in the kit folder: `Start-Process chrome ('file:///' + ("$PWD\overlay\masks.html" -replace '\\','/') + '?edit=1')`, or open `overlay\masks.html` and add `?edit=1` in the address bar.
-3. Press **Use a screenshot** and pick the picture (or drop it onto the page). The picture stays on your PC: the page sends nothing anywhere.
-4. Press **Add the usual boxes**, then drag the Chat and Whispers boxes and their corners until they fit. Drag on the picture to draw more over anything with other players' names (Wuber lists, party and raid names, friends list, mail, trade window). Pick a name from the list; **Delete box** removes the selected one.
-5. Press **Save masks**. Your browser downloads `masks-config.js`. Save it into the kit's `overlay` folder, replacing the old one. It must have exactly that name (a browser may call a second download `masks-config (1).js`).
-6. In OBS, open the Properties of **Privacy masks**, set Width and Height to the size the page told you (your picture's size), and press **Refresh cache of current page**. Do the same for **Privacy masks - PANIC**.
+1. In WoW, set the screen out the way you stream, with the chat window open, and press **Print Screen**. The game saves the picture in its `Screenshots` folder.
+2. On the START HERE page press **Draw my masks**. The page shows your newest game screenshot by itself. (No picture? Press **Choose another picture** and pick it from the game's `Screenshots` folder, or drop it onto the page.) The picture stays on your PC.
+3. Press **Add the usual boxes**, then drag the Chat and Whispers boxes and their corners until they fit. Drag on the picture to draw more over anything with other players' names (Wuber lists, party and raid names, friends list, mail, trade window). Pick a name from the list; **Delete box** removes the selected one.
+4. Press **Save masks**. OBS shows the new boxes by itself within a few seconds.
 
 **Other players' names show in General, Trade, LookingForGroup and whispers, so the chat window needs a mask, or must be moved off the streamed window.**
 
-To change the boxes later, load a screenshot again: your saved boxes come back. Only the boxes you see on the picture are saved.
+To change the boxes later, press Draw my masks again: your saved boxes come back. Only the boxes you see on the picture are saved. A copy of the old boxes is kept in the kit's `backups` folder.
 
 - The boxes are **solid, not blurred**: a web page inside OBS cannot blur the game under it.
+- The boxes follow the game picture: they fit whatever your stream size is, and also when the game window is not the same shape as the stream.
 - Your saved boxes are on all the time. The extra "panic" boxes built into the page (party frames, target frame, guild window, a big chat corner) still appear with the HIDE CHAT key (`STREAM-DECK.md`).
-- Before you save your own, the page shows starting boxes that are only guesses. Do not go live with them.
-- If `masks-config.js` is damaged, the whole screen is painted solid instead of nothing.
+- Before you save your own, the page shows starting boxes that are only guesses, with a gold line that says the masks are not drawn yet. Do not go live with them.
+- If the saved boxes file is damaged, the whole picture is hidden instead of nothing.
 - Keep the game window the size it was in the screenshot, and keep chat, whispers and the Wuber windows where they were.
 
 ## 6. Test with a RECORDING first (never test while live)
@@ -85,11 +92,11 @@ To change the boxes later, load a screenshot again: your saved boxes come back. 
 
 ## 7. Before going live: the checklist
 
+- [ ] The START HERE page shows nothing in red.
 - [ ] OBS is up to date; your profile and the Wuber collection are chosen; the plugin and its two macros are set up (`AUTO-PROTECT.md`).
-- [ ] The check in section 4 says OK for the collection you use.
 - [ ] No browser window open on the game's monitor. Better: no browser open at all.
 - [ ] You saved your own boxes (section 5).
-- [ ] The last test recording passed with the current list of boxes, and the game window size has not changed since.
+- [ ] The last test recording passed with the current boxes, and the game window size has not changed since.
 - [ ] The in-game settings in `PRIVACY-IN-GAME.md` are set (toasts off, whispers in line, bubbles and names off).
 - [ ] Chat, whispers and Wuber windows are where the boxes are. Friends list, mail, guild and community windows are closed.
 - [ ] Mixer: only Mic/Aux and Game audio, and they move.
@@ -98,3 +105,7 @@ To change the boxes later, load a screenshot again: your saved boxes come back. 
 - [ ] An unlisted test stream first, with HIDE CHAT, AFK and BACK each pressed once.
 - [ ] Switch from Starting soon to Live when your stream shows on the site.
 - [ ] If anything private shows: switch to AFK or Privacy screen, fix it, then go back.
+
+## Doing it by hand
+
+The `advanced\obs` folder has two scene collection files to import yourself (Scene Collection, Import, then choose it in the Scene Collection menu) and `set-kit-folder.ps1`, which fills in your kit folder first. `setup\wuber-kit.ps1 -Do build -Canvas 2560x1440 -Out my.json` writes one for any picture size. Opened as a plain file, `setup\draw-masks.html` downloads the boxes file instead of saving it: move it into the `overlay` folder yourself.

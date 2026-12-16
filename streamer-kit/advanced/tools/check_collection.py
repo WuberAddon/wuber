@@ -11,6 +11,7 @@ It only reads the file. To check a collection you already use: in OBS choose Sce
 The rules:
   * no Display Capture, Window Capture or Monitor Capture anywhere (they record everything on screen, toasts and browsers included);
   * no Desktop Audio (neither an Audio Output Capture source nor OBS's global Desktop Audio device): it carries every Windows sound;
+  * no microphone set in Settings, Audio (OBS's global Mic/Auxiliary Audio): it would be on air in every scene, also Be right back;
   * Game Capture only in "Capture specific window" mode, and only of the WoW window;
   * a Browser Source only as a LOCAL .html file (OBS's own built-in page engine, not your web browser), never a web address;
     with --overlay FOLDER the file must be inside that folder;
@@ -29,6 +30,8 @@ FORBIDDEN_IDS = {"window_capture", "monitor_capture", "display_capture", "screen
 CHAT_WORDS = re.compile(r"chat|social[ _-]?stream|socialstream|\bssn\b", re.I)
 DESKTOP_AUDIO_IDS = {"wasapi_output_capture", "pulse_output_capture", "coreaudio_output_capture"}
 DESKTOP_AUDIO = "Desktop Audio is not allowed (it puts every Windows sound on the stream; set it to Disabled in Settings, Audio)"
+GLOBAL_MIC = ("a microphone set in Settings, Audio is on air in every scene (set Mic/Auxiliary Audio to Disabled there; "
+              "the kit's Mic/Aux lives inside Wuber - Live)")
 GAME_EXES = ("wow.exe", "wowclassic.exe", "wow-64.exe", "wowb.exe")
 
 
@@ -51,6 +54,8 @@ def check_collection(col, overlay=None, game_exes=GAME_EXES):
     for key in col:
         if str(key).startswith("DesktopAudioDevice"):
             problems.append("%s: %s" % (key, DESKTOP_AUDIO))
+        if str(key).startswith("AuxAudioDevice"):
+            problems.append("%s: %s" % (key, GLOBAL_MIC))
     for s in col.get("sources", []):
         sid, nm, st = s.get("id", ""), s.get("name", "?"), s.get("settings", {}) or {}
         shown = [nm]

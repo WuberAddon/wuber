@@ -6,201 +6,97 @@
 <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
 <title>Wuber privacy masks</title>
 <!--
-  Wuber PRIVACY MASKS for OBS (Browser source, "Local file" ticked). Offline: no outside requests.
+  Wuber PRIVACY MASKS for OBS (Browser source, "Local file" ticked, the same size as your canvas). Offline: it can reach nothing.
 
-  What it is: a see-through page the size of the GAME WINDOW (1280x720, 1920x1080, 2560x1440 or 3840x2160) that
-  paints solid boxes over the places where other players' names, chat, whispers, mail and
-  friends can show. Put it ABOVE the game capture in the scene, with the same size as the game.
+  A see-through page that paints solid boxes over the places where other players' names, chat and whispers show.
+  It sits above the game in the scene. You never type a size or a number:
+    * draw the boxes with "Draw my masks" on the START HERE page; they are saved in masks-config.js next to this file;
+    * this page works out where the game picture sits on the canvas (also when the game window is not 16:9) and puts
+      the boxes there;
+    * it looks at masks-config.js again every two seconds, so new boxes show in OBS by themselves.
+  Two levels: masks.html shows your boxes; masks-panic.html adds the extra "panic" boxes (the HIDE CHAT key).
+  The boxes are SOLID, not blurred: a page inside OBS cannot blur the game under it, and a solid box cannot be
+  read back by sharpening the video.
 
-  Two levels (so one Stream Deck key can turn the extra boxes on at once):
-    normal : only boxes with level "always"      (masks.html as it is)
-    panic  : every box, "always" and "panic"     (masks-panic.html opens this page in panic level)
-  Set the boxes without typing numbers: open this file in your normal browser as  masks.html?edit=1 , press
-  "Use a screenshot" (or drop one on the page), drag the boxes, press "Save masks" and put the downloaded
-  masks-config.js in this folder. The screenshot stays in the browser. Other options:
-    ?edit=1            the box editor (before a picture is loaded: every box as a named rectangle with its numbers)
-    ?bg=photo.png      put a picture from this folder behind the boxes
-    ?level=panic       show the panic level
-    ?size=1920x1080    force a game window size (in edit mode the view still fits your browser window)
-
-  WHY NOT BLUR: a web page inside OBS can only blur what is on the page itself, never the game
-  under it, so a blurred box would show nothing. Solid boxes also cannot be read back by
-  sharpening the video, so solid is the safe choice. "frost" is a solid box that looks lighter.
-
-  FAIL CLOSED: if the page cannot read its list, it paints the WHOLE screen solid instead of nothing.
+  Until you draw your own, the boxes are STARTING GUESSES and a gold line across the picture says so.
+  FAIL CLOSED: if masks-config.js is damaged, or this page cannot work, the whole picture is hidden instead of nothing.
 -->
 <style>
   html, body { margin:0; padding:0; width:100%; height:100%; background:transparent; overflow:hidden;
                font-family:"Segoe UI", Arial, sans-serif; }
   #stage { position:absolute; left:0; top:0; width:100%; height:100%; }
   .box { position:absolute; box-sizing:border-box; display:flex; align-items:center; justify-content:center;
-         color:#F9C53E; font-weight:700; letter-spacing:.5px; text-align:center; overflow:hidden; }
-  .solid { background:#0B0B16; border:2px solid #F9C53E; }
-  .frost { background:#0B0B16; border:2px solid rgba(249,197,62,.55);
-           background-image:repeating-linear-gradient(45deg, rgba(249,197,62,.10) 0 6px, rgba(0,0,0,0) 6px 12px); }
-  .edit  { background:rgba(255,0,200,.18) !important; border:2px dashed #ff00c8 !important; color:#fff; flex-direction:column; }
-  .edit small { font-weight:400; opacity:.9; }
-  #bg    { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:fill; display:none; }
-  #grid  { position:absolute; left:0; top:0; width:100%; height:100%; display:none;
-           background-image:linear-gradient(rgba(255,255,255,.15) 1px, transparent 1px),
-                            linear-gradient(90deg, rgba(255,255,255,.15) 1px, transparent 1px);
-           background-size:100px 100px; }
-  #info  { position:absolute; right:8px; top:8px; background:#000c; color:#fff; padding:6px 10px; font-size:14px; display:none; }
+         color:#F9C53E; font-weight:700; letter-spacing:.5px; text-align:center; overflow:hidden;
+         background:#0B0B16; border:2px solid #F9C53E; }
+  #todo  { position:absolute; left:0; right:0; top:8%; padding:.5em 0; background:#F9C53E; color:#0B0B16; font-weight:700;
+           font-size:3vw; text-align:center; display:none; }
   #fail  { position:absolute; left:0; top:0; width:100%; height:100%; background:#0B0B16; color:#F9C53E;
-           font-size:28px; display:none; align-items:center; justify-content:center; }
-  /* the editor of ?edit=1 (masks-editor.js) */
-  .ed-bar  { position:fixed; left:0; top:0; right:0; z-index:5; display:flex; flex-wrap:wrap; gap:8px; align-items:center;
-             padding:8px 10px; background:#0B0B16; color:#fff; font-size:14px; }
-  .ed-bar button, .ed-bar select, .ed-bar input { font:inherit; padding:5px 12px; }
-  .ed-bar button { background:#F9C53E; color:#0B0B16; border:0; border-radius:4px; font-weight:700; cursor:pointer; }
-  .ed-bar button:disabled { opacity:.4; cursor:default; }
-  .ed-msg  { flex:1 1 320px; }
-  .ed-work { position:fixed; left:0; z-index:4; cursor:crosshair; touch-action:none; user-select:none; }
-  .ed-work img { display:block; width:100%; height:100%; pointer-events:none; }
-  .ed-layer { position:absolute; left:0; top:0; }
-  .ed-box  { position:absolute; box-sizing:border-box; background:rgba(11,11,22,.62); border:2px solid #F9C53E; color:#fff;
-             font-weight:700; font-size:14px; text-align:center; cursor:move; white-space:nowrap; }
-  .ed-sel  { border:2px dashed #ff00c8; z-index:2; }
-  .ed-h    { position:absolute; width:12px; height:12px; background:#ff00c8; border:1px solid #fff; }
-  .ed-h-n, .ed-h-s { left:calc(50% - 6px); cursor:ns-resize; }  .ed-h-e, .ed-h-w { top:calc(50% - 6px); cursor:ew-resize; }
-  .ed-h-n, .ed-h-nw, .ed-h-ne { top:-7px; }  .ed-h-s, .ed-h-sw, .ed-h-se { bottom:-7px; }
-  .ed-h-w, .ed-h-nw, .ed-h-sw { left:-7px; }  .ed-h-e, .ed-h-ne, .ed-h-se { right:-7px; }
-  .ed-h-nw, .ed-h-se { cursor:nwse-resize; }  .ed-h-ne, .ed-h-sw { cursor:nesw-resize; }
+           font-size:28px; display:flex; align-items:center; justify-content:center; }
 </style>
 </head>
 <body>
-<img id="bg" alt="">
-<div id="grid"></div>
 <div id="stage"></div>
-<div id="info"></div>
+<div id="todo">MASKS NOT DRAWN YET - START HERE page, step 3</div>
 <div id="fail">Privacy masks could not load - screen hidden</div>
-
-<!-- Your own boxes, saved by the editor. The file does not exist until you save one. -->
-<script src="masks-config.js" onload="window.WUBER_CONFIG_LOADED = true"></script>
-<script src="masks-editor.js"></script>
-
+<script src="masks-core.js"></script>
 <script>
-/* =====================================================================================
-   THE BUILT-IN LIST.  Once masks-config.js exists (saved by masks.html?edit=1), its boxes replace the "always"
-   boxes below; the "panic" boxes below stay. Without that file this list is used. One row per box.
-     name   : what the box hides (shown in edit mode and as the label)
-     style  : "solid" (night box, gold edge) or "frost" (lighter looking, still solid)
-     level  : "always" = shown all the time;  "panic" = shown only in panic level
-     "2560x1440": [x, y, w, h] in the pixels of a 2560x1440 game window, x and y from the top-left corner.
-     That ONE row is scaled to every game window size (16:9). Only if one size needs its own numbers, add a row
-     for it to that box, for example "3840x2160": [x, y, w, h] in that window's pixels.
-   PLACEHOLDER POSITIONS: these are guesses for a typical window layout. They are NOT measured on your screen.
-   Open this page as masks.html?edit=1 in your normal browser (to look at it, not as a stream source): the view
-   fits your browser window. Then change the numbers to cover YOUR chat, whispers and windows. Do not go live
-   with the placeholder positions: test with a recording first.
-   To add a box, copy a row. To remove one, delete its row. To hide a label, see SHOW_LABELS.
-   ===================================================================================== */
-var BOXES = [
-  { name: "chat"                        , style: "solid", level: "always",
-    "2560x1440": [0, 920, 747, 520] },
-  { name: "whispers"                    , style: "solid", level: "always",
-    "2560x1440": [0, 627, 693, 280] },
-  { name: "battlenet toast"             , style: "solid", level: "always",
-    "2560x1440": [0, 787, 453, 133] },
-  { name: "wuber list"                  , style: "solid", level: "always",
-    "2560x1440": [1867, 240, 693, 720] },
-  { name: "wuber chat lines"            , style: "solid", level: "always",
-    "2560x1440": [1867, 960, 693, 267] },
-  { name: "trade window names"          , style: "solid", level: "always",
-    "2560x1440": [53, 147, 507, 173] },
-  { name: "friends list"                , style: "solid", level: "always",
-    "2560x1440": [2000, 80, 560, 147] },
-  { name: "mail"                        , style: "solid", level: "always",
-    "2560x1440": [133, 333, 853, 560] },
-  { name: "party frames"                , style: "solid", level: "panic",
-    "2560x1440": [27, 80, 373, 440] },
-  { name: "target frame"                , style: "solid", level: "panic",
-    "2560x1440": [413, 53, 427, 147] },
-  { name: "guild and community window"  , style: "solid", level: "panic",
-    "2560x1440": [853, 200, 1013, 933] },
-  { name: "whole chat corner (panic)"   , style: "solid", level: "panic",
-    "2560x1440": [0, 693, 1040, 747] },
-];
-
 var SHOW_LABELS = true;      // false = plain boxes with no text on them
-var FORCE_SIZE  = null;      // e.g. "1920x1080" to ignore the page size; null = read the page size
-/* ===================================================================================== */
-
 (function () {
-  var q = new URLSearchParams(location.search);
-  var edit  = q.get("edit") === "1";
-  var level = q.get("level") === "panic" ? "panic" : "normal";
-  var stage = document.getElementById("stage");
+  var stage = document.getElementById("stage"), fail = document.getElementById("fail");
+  var level = /[?&]level=panic/.test(location.search) ? "panic" : "normal";
+  var EVERY = 2000, drawn = null, misses = 0, busy = false, turn = 0;
 
   function failClosed(why) {
     try { console.error("Wuber masks: " + why); } catch (e) {}
-    document.getElementById("fail").style.display = "flex";
+    stage.innerHTML = "";
+    fail.style.display = "flex";
+    drawn = null;
+  }
+
+  function render(cfg, key) {
+    var rects = window.WuberMasks.place(window.innerWidth, window.innerHeight, cfg, level);
+    stage.innerHTML = "";
+    rects.forEach(function (r) {
+      var el = document.createElement("div");
+      el.className = "box";
+      el.style.left = r.x + "px"; el.style.top = r.y + "px"; el.style.width = r.w + "px"; el.style.height = r.h + "px";
+      if (SHOW_LABELS) { el.textContent = r.name; }
+      stage.appendChild(el);
+    });
+    document.getElementById("todo").style.display = cfg ? "none" : "block";
+    fail.style.display = "none";
+    drawn = key;
+  }
+
+  // Look at masks-config.js (again). It is a script file, so this works from a local file with no web access at all.
+  function look() {
+    if (busy) { return; }
+    busy = true;
+    window.WUBER_MASKS = undefined;
+    var size = "@" + window.innerWidth + "x" + window.innerHeight;
+    var s = document.createElement("script");
+    s.onload = function () {                               // the file is there: it must be good, or everything is hidden
+      busy = false; misses = 0; s.parentNode.removeChild(s);
+      try {
+        var key = JSON.stringify(window.WUBER_MASKS) + size;
+        if (key !== drawn) { render(window.WuberMasks.readConfig(window.WUBER_MASKS), key); }
+      } catch (err) { failClosed(String(err && err.message || err)); }
+    };
+    s.onerror = function () {                              // no saved file: the built-in starting guesses
+      busy = false; misses++; s.parentNode.removeChild(s);
+      if (drawn !== null && drawn.indexOf("none") !== 0 && misses < 3) { return; }   // a file that was there a moment ago: wait
+      try { if (drawn !== "none" + size) { render(null, "none" + size); } } catch (err) { failClosed(String(err && err.message || err)); }
+    };
+    s.src = "masks-config.js?" + (turn++);
+    document.head.appendChild(s);
   }
 
   try {
-    var BASE = "2560x1440";
-    var size = q.get("size") || FORCE_SIZE || (edit ? BASE : window.innerWidth + "x" + window.innerHeight);
-    var p = size.split("x"), W = +p[0], H = +p[1];
-    if (!(W > 0 && H > 0)) { W = window.innerWidth; H = window.innerHeight; }
-    var scaleX = W / 2560, scaleY = H / 1440;
-    var list = BOXES, saved = [];
-    if (window.WUBER_CONFIG_LOADED) {                      // the saved file is there: it must be good, or hide all
-      saved = window.WUBER_MASKS;
-      if (!saved || !saved.length) { failClosed("masks-config.js has no boxes or is damaged"); return; }
-      list = saved.concat(BOXES.filter(function (b) { return b.level === "panic"; }));
-    }
-    if (!BOXES.length) { failClosed("the list is empty"); return; }
-
-    // Edit mode draws the whole picture and then shrinks it to fit the browser window.
-    var view = edit ? Math.min(window.innerWidth / W, window.innerHeight / H) : 1;
-    if (edit) {
-      ["bg", "grid", "stage"].forEach(function (id) {
-        var s = document.getElementById(id).style;
-        s.width = W + "px"; s.height = H + "px"; s.transformOrigin = "0 0"; s.transform = "scale(" + view + ")";
-      });
-    }
-
-    var notes = [];
-    if (Math.abs(W / H - 16 / 9) > 0.02) { notes.push("page is not 16:9, so the boxes will not line up with the game"); }
-    list.forEach(function (b) {
-      var own = b[size];                                   // a row of its own for this size, if there is one
-      var a = own || b[BASE];
-      var kx = own ? 1 : scaleX, ky = own ? 1 : scaleY;
-      if (!a || a.length !== 4 || !a.every(function (n) { return isFinite(n); })) { throw new Error("box '" + b.name + "' has no " + BASE + " numbers"); }
-      var show = edit || b.level === "always" || level === "panic";
-      if (!show) { return; }
-      var x = a[0] * kx, y = a[1] * ky, w = a[2] * kx, h = a[3] * ky;
-      if (x < 0 || y < 0 || x + w > W + 0.5 || y + h > H + 0.5) {
-        notes.push(b.name + " is outside the window");
-      }
-      var el = document.createElement("div");
-      el.className = "box " + (b.style === "frost" ? "frost" : "solid") + (edit ? " edit" : "");
-      el.style.left = x + "px"; el.style.top = y + "px"; el.style.width = w + "px"; el.style.height = h + "px";
-      if (edit) {
-        el.innerHTML = "<span></span><small></small>";
-        el.firstChild.textContent = b.name + "  (" + b.level + ")";
-        el.lastChild.textContent = (own ? size : BASE) + " row:  x " + a[0] + "  y " + a[1] + "  w " + a[2] + "  h " + a[3];
-      } else if (SHOW_LABELS) {
-        el.textContent = b.name;
-      }
-      stage.appendChild(el);
-    });
-
-    if (edit) {
-      var bg = q.get("bg");
-      if (bg) { var im = document.getElementById("bg"); im.src = bg; im.style.display = "block"; }
-      document.getElementById("grid").style.display = "block";
-      var info = document.getElementById("info");
-      info.style.display = "block";
-      info.textContent = "edit mode | showing " + W + "x" + H + " | change the " + BASE + " numbers | " + notes.length + " problem(s)" +
-        (notes.length ? ": " + notes.join("; ") : "");
-      info.style.top = "auto"; info.style.bottom = "8px";
-      if (window.WuberEditor) { window.WuberEditor.start({ saved: saved }); }
-    }
-  } catch (err) {
-    stage.innerHTML = "";
-    failClosed(String(err && err.message || err));
-  }
+    if (!window.WuberMasks) { throw new Error("masks-core.js is missing"); }
+    look();
+    setInterval(look, EVERY);
+    window.addEventListener("resize", look);
+  } catch (err) { failClosed(String(err && err.message || err)); }
 })();
 </script>
 </body>

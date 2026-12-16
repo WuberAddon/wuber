@@ -9,7 +9,7 @@ You have one monitor and it is full of WoW. Chat has to come to you, in a way th
 3. **A filter so nothing nasty pops up**: four layers, the first two before the message even reaches chat (part B). Because the pop-up is private, a miss costs you a bad moment on your own screen, not on stream.
 4. **A phone or tablet on a stand as the backup**, showing the same merged chat (part C).
 5. **Nothing goes inside WoW.** No YouTube or Twitch chat is ever drawn in the game, and no addon reads it.
-6. **Never on the stream.** No scene shows viewer chat, and `tools\check_collection.py` fails if a chat source is added. **On Twitch, never show chat or alerts from other platforms, or links to other streaming sites, on your stream** (Twitch's simulcasting rules). A merged YouTube and Twitch chat is for you only, off stream. Platform rules change: check each platform's current rules before you go live.
+6. **Never on the stream.** No scene shows viewer chat, and the checklist on the START HERE page turns red if a chat source is added. **On Twitch, never show chat or alerts from other platforms, or links to other streaming sites, on your stream** (Twitch's simulcasting rules). A merged YouTube and Twitch chat is for you only, off stream. Platform rules change: check each platform's current rules before you go live.
 7. **Optional** (parts D and E): a soft sound for new messages and a Stream Deck key to pause the pop-ups.
 
 ## Part A. The pop-up on your one monitor
@@ -47,7 +47,7 @@ The auto-protect rules (`AUTO-PROTECT.md`) cut away from Wuber - Live whenever t
 
 - **Game Capture** works by hooking the game's own drawing. OBS receives the pictures **the game** makes, one by one. The pop-up is another program's window, drawn by Windows on top of the screen, after and outside the game's pictures, so it is not in what OBS receives.
 - **The one case where it would be:** overlays that **inject themselves into the game** (the Discord overlay, the Steam overlay, NVIDIA and AMD overlays, Overwolf). They draw inside the game's own pictures. OBS has a Game Capture tick box for them, **"Capture third-party overlays"**. **Keep it off** (it is off by default; the kit's collection has it off).
-- **What would also show it:** Display Capture or Monitor Capture (they record the whole screen, pop-ups included). The kit never uses them, and `tools\check_collection.py` fails if one appears.
+- **What would also show it:** Display Capture or Monitor Capture (they record the whole screen, pop-ups included). The kit never uses them, and the checklist on the START HERE page turns red if one appears.
 - This comes from SSN's docs, the Streamlabs page for its own overlay ("viewers won't see the overlay if you are using a game capture source") and OBS forum reports on the tick box. It is documentation, not a measurement on your PC. Hence section 5.
 
 ### 5. The recording test (once, five minutes, before the first live stream)

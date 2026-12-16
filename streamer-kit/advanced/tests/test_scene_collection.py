@@ -1,4 +1,4 @@
-"""Scene collection checks (stdlib unittest). Run from the kit folder:  python -m unittest discover -s tests -v
+"""Scene collection checks (stdlib unittest). Run from the kit folder:  python -m unittest discover -s advanced/tests -v
 SPDX-License-Identifier: GPL-3.0-only (Wuber Streamer Kit, see NOTICE.md)
 The hard rule: no Browser Source or Window Capture of any web browser, no Display Capture, in any scene."""
 import copy
@@ -10,8 +10,9 @@ import sys
 import tempfile
 import unittest
 
-KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(KIT, "tools"))
+ADV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the kit's advanced folder
+KIT = os.path.dirname(ADV)
+sys.path.insert(0, os.path.join(ADV, "tools"))
 import check_collection as cc  # noqa: E402
 
 FILES = ["Wuber-stream-1080p.json", "Wuber-stream-4k.json"]
@@ -19,7 +20,7 @@ PLACEHOLDER = "WUBER_KIT_FOLDER/overlay"
 
 
 def load(n):
-    with open(os.path.join(KIT, "obs", n), encoding="utf-8") as f:
+    with open(os.path.join(ADV, "obs", n), encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -27,7 +28,7 @@ class Collection(unittest.TestCase):
     def test_rebuild_matches_the_shipped_file(self):
         with tempfile.TemporaryDirectory() as t:
             out = os.path.join(t, "x.json")
-            subprocess.run([sys.executable, os.path.join(KIT, "obs", "build_collection.py"), "--canvas", "3840x2160",
+            subprocess.run([sys.executable, os.path.join(ADV, "obs", "build_collection.py"), "--canvas", "3840x2160",
                             "--name", "Wuber stream 4K", "--out", out], check=True, capture_output=True)
             with open(out, encoding="utf-8") as fh:
                 fresh = json.load(fh)
@@ -96,6 +97,18 @@ class Collection(unittest.TestCase):
             col[key] = {"name": "Desktop Audio", "id": "wasapi_output_capture", "settings": {"device_id": "default"}}
             self.assertTrue([p for p in cc.check_collection(col, PLACEHOLDER) if "Desktop Audio" in p], key)
 
+    def test_a_microphone_in_obs_settings_fails(self):
+        # OBS's own Settings, Audio microphone is on air in every scene, also Be right back
+        col = load("Wuber-stream-4k.json")
+        col["AuxAudioDevice1"] = {"name": "Mic/Aux", "id": "wasapi_input_capture", "settings": {"device_id": "default"}}
+        self.assertTrue([p for p in cc.check_collection(col, PLACEHOLDER) if "every scene" in p])
+
+    def test_no_microphone_until_one_is_picked(self):
+        # never "Windows default": it may be a headset in phone quality
+        for fn in FILES:
+            by = {s["name"]: s for s in load(fn)["sources"]}
+            self.assertEqual(by["Mic/Aux"]["settings"]["device_id"], "wuber-kit-pick-your-microphone", fn)
+
     def test_auto_protect_uses_its_own_scene(self):
         with open(os.path.join(KIT, "autoprotect", "autoprotect-lists.json"), encoding="utf-8") as fh:
             lists = json.load(fh)
@@ -109,8 +122,8 @@ class Collection(unittest.TestCase):
             self.assertIn("Wuber - Auto away", [s["name"] for s in load(fn)["scene_order"]], fn)
 
     def test_command_line_exit_codes(self):
-        tool = os.path.join(KIT, "tools", "check_collection.py")
-        good = os.path.join(KIT, "obs", "Wuber-stream-4k.json")
+        tool = os.path.join(ADV, "tools", "check_collection.py")
+        good = os.path.join(ADV, "obs", "Wuber-stream-4k.json")
         r = subprocess.run([sys.executable, tool, good], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         with tempfile.TemporaryDirectory() as t:
@@ -163,7 +176,7 @@ class Collection(unittest.TestCase):
 
     def test_no_personal_or_stream_keys_in_the_collections(self):
         for fn in FILES:
-            with open(os.path.join(KIT, "obs", fn), encoding="utf-8") as fh:
+            with open(os.path.join(ADV, "obs", fn), encoding="utf-8") as fh:
                 text = fh.read().lower()
             for word in ("stream_key", "streamkey", "password", "oauth", "rtmp://", "device_id\": \"{"):
                 self.assertNotIn(word, text, fn + ": " + word)
@@ -209,9 +222,10 @@ class Collection(unittest.TestCase):
                     if it["name"] in ("Wow game capture", "Wuber - Masks", "Privacy masks", "Privacy masks - PANIC"):
                         self.assertEqual(it["bounds_type"], 2, it["name"])
                         self.assertEqual(it["bounds"]["x"], float(cw), it["name"])
-            m = by["Privacy masks"]["settings"]
-            if cw == 3840:
-                self.assertEqual((m["width"], m["height"]), (3840, 2160))
+            # the mask pages are canvas sized: masks.html finds the game picture itself, so there is no size to type
+            for page in ("Privacy masks", "Privacy masks - PANIC"):
+                m = by[page]["settings"]
+                self.assertEqual((m["width"], m["height"]), (col["resolution"]["x"], col["resolution"]["y"]), fn + ": " + page)
 
     def test_panel_scaled_for_4k(self):
         by = {s["name"]: s for s in load("Wuber-stream-4k.json")["sources"]}

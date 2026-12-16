@@ -1,12 +1,12 @@
-// SPDX-License-Identifier: GPL-3.0-only. Wuber Streamer Kit: the point-and-drag box editor of masks.html?edit=1.
-// The screenshot stays in this browser tab. It is never uploaded and never written anywhere.
+// SPDX-License-Identifier: GPL-3.0-only. Wuber Streamer Kit: the point-and-drag box editor ("Draw my masks").
+// The screenshot stays in this browser tab. This file has no way to send anything anywhere: it only hands the
+// finished list of boxes (names and numbers) to the page that started it.
 (function (root) {
   "use strict";
-  var BASE = "2560x1440", BW = 2560, BH = 1440;
-  var NAMES = ["Chat", "Whispers", "Party/raid names", "Minimap coords", "Custom"];
+  var NAMES = ["Chat", "Whispers", "Party/raid names", "Wuber list", "Friends list", "Minimap coords", "Custom"];
   var CONFIG_FILE = "masks-config.js";
 
-  /* ---- the coordinate maths: a box is {name, x, y, w, h} in the pixels of the picture (or game window) ---- */
+  /* ---- the coordinate maths: a box is {name, x, y, w, h} in the pixels of the picture (the game window) ---- */
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
   // [x, y, w, h] scaled by kx, ky and rounded OUTWARD, so a mask is never smaller than what was drawn
@@ -15,19 +15,29 @@
     return [l, t, Math.ceil((x + w) * kx - 1e-6) - l, Math.ceil((y + h) * ky - 1e-6) - t];
   }
 
-  // the rows saved for one box: always the 2560x1440 row, plus a row of its own for the picture's size
-  function toRows(b, W, H) {
-    var rows = {};
-    rows[BASE] = scaled(b.x, b.y, b.w, b.h, BW / W, BH / H);
-    if (W !== BW || H !== BH) { rows[W + "x" + H] = scaled(b.x, b.y, b.w, b.h, 1, 1); }
-    return rows;
+  // what is saved: the size of the picture and the boxes in its pixels. Names and whole numbers only.
+  function configObject(boxes, W, H) {
+    return { game: [W, H], boxes: boxes.map(function (b) {
+      var r = scaled(b.x, b.y, b.w, b.h, 1, 1);
+      return { name: String(b.name), x: r[0], y: r[1], w: r[2], h: r[3] };
+    }) };
   }
 
-  // a saved box back into the pixels of a W x H picture
-  function fromRows(entry, W, H) {
-    var own = entry[W + "x" + H], a = own || entry[BASE];
-    var r = own ? a : scaled(a[0], a[1], a[2], a[3], W / BW, H / BH);
-    return { name: entry.name, x: r[0], y: r[1], w: r[2], h: r[3] };
+  // the text of masks-config.js (the file the page OBS shows reads)
+  function configText(cfg) {
+    return "// Your mask boxes, saved by the Wuber Streamer Kit. Measured on a " + cfg.game[0] + "x" + cfg.game[1] + " picture of your game.\n" +
+      "window.WUBER_MASKS = {\"game\":" + JSON.stringify(cfg.game) + ",\"boxes\":[\n  " +
+      cfg.boxes.map(function (b) { return JSON.stringify(b); }).join(",\n  ") + "\n]};\n";
+  }
+
+  // saved boxes back onto a picture of W x H (the same picture size gives exactly the same boxes)
+  function fromConfig(cfg, W, H) {
+    if (!cfg || !cfg.game || !cfg.boxes) { return []; }
+    var kx = W / cfg.game[0], ky = H / cfg.game[1];
+    return cfg.boxes.map(function (b) {
+      var r = scaled(b.x, b.y, b.w, b.h, kx, ky);
+      return { name: b.name, x: r[0], y: r[1], w: Math.min(r[2], W - r[0]), h: Math.min(r[3], H - r[1]) };
+    });
   }
 
   // the box between two dragged points, kept inside the picture
@@ -55,7 +65,7 @@
     return out;
   }
 
-  // Chat at the bottom-left, Whispers just above it. The game's window scales its chat with its height,
+  // Chat at the bottom-left, Whispers just above it. The game scales its chat with the window's height,
   // so both are measured from the height and fit a wide or a narrow window alike.
   function usualBoxes(W, H) {
     var w = Math.min(W, Math.round(H * 0.56));
@@ -66,21 +76,15 @@
     ];
   }
 
-  function configText(boxes, W, H) {
-    var list = boxes.map(function (b) {
-      var entry = { name: b.name, style: "solid", level: "always" }, rows = toRows(b, W, H);
-      Object.keys(rows).forEach(function (k) { entry[k] = rows[k]; });
-      return "  " + JSON.stringify(entry);
-    });
-    return "// Saved by the Wuber masks page from a " + W + "x" + H + " screenshot. Put this file in the kit's overlay folder.\n" +
-      "window.WUBER_MASKS = [\n" + list.join(",\n") + "\n];\n";
-  }
-
-  /* ---- the page ---- */
+  /* ---- the page ----
+     opts.saved : the boxes saved earlier ({game, boxes}) or null
+     opts.save  : function (cfg, done) that stores the boxes and calls done(ok, text); without it the file is downloaded
+     opts.shot  : true when the page can show the newest game screenshot by itself (opts.loadShot does it) */
   function start(opts) {
+    opts = opts || {};
     var doc = root.document;
-    var saved = (opts && opts.saved) || [];
-    var boxes = [], sel = -1, W = 0, H = 0, view = 1, url = null, drag = null;
+    var saved = opts.saved || null;
+    var boxes = [], sel = -1, W = 0, H = 0, view = 1, url = null, drag = null, first = true;
 
     function make(tag, parent, text, cls) {
       var e = doc.createElement(tag);
@@ -91,15 +95,16 @@
     }
 
     var bar = make("div", doc.body, "", "ed-bar");
-    var pick = make("button", bar, "Use a screenshot");
+    var newest = opts.loadShot ? make("button", bar, "Use my newest game screenshot") : null;
+    var pick = make("button", bar, opts.loadShot ? "Choose another picture" : "Use a screenshot");
     var file = make("input", bar); file.type = "file"; file.accept = "image/*"; file.style.display = "none";
     var usual = make("button", bar, "Add the usual boxes");
     var names = make("select", bar);
     NAMES.forEach(function (n) { var o = make("option", names, n); o.value = n; });
     var custom = make("input", bar); custom.type = "text"; custom.placeholder = "Name of the box"; custom.style.display = "none";
     var del = make("button", bar, "Delete box");
-    var save = make("button", bar, "Save masks");
-    var msg = make("div", bar, "Press Use a screenshot, or drop a picture onto this page. It stays on your PC.", "ed-msg");
+    var save = make("button", bar, "Save masks", "ed-save");
+    var msg = make("div", bar, "Press Use a screenshot, or drop a picture of your game onto this page. It stays on your PC.", "ed-msg");
     var work = make("div", doc.body, "", "ed-work");
     var img = make("img", work); img.alt = ""; img.draggable = false;
     var layer = make("div", work, "", "ed-layer");
@@ -155,26 +160,33 @@
       boxes.splice(sel, 1); sel = -1; draw();
     }
 
-    function open(f) {
-      if (!f || !/^image\//.test(f.type)) { say("That is not a picture. Use a .jpg or .png screenshot."); return; }
-      var next = root.URL.createObjectURL(f);   // a link to the file inside this tab only
+    // show a picture: src is a link inside this tab (a chosen file) or the helper's copy of the newest game screenshot
+    function show(src, mine, note) {
       var probe = new root.Image();
       probe.onload = function () {
-        var first = !W;
-        var kept = boxes.map(function (b) { return toRows(b, W, H); });
-        kept.forEach(function (k, i) { k.name = boxes[i].name; });
+        var keep = first ? saved : configObject(boxes, W, H);
         if (url) { root.URL.revokeObjectURL(url); }
-        url = next; W = probe.naturalWidth; H = probe.naturalHeight;
-        boxes = (first ? saved.filter(function (e) { return e && e[BASE]; }) : kept).map(function (e) { return fromRows(e, W, H); });
-        sel = -1; img.src = url; work.style.display = "block";
-        ["stage", "bg", "grid", "info"].forEach(function (id) { doc.getElementById(id).style.display = "none"; });
-        say("Picture " + W + "x" + H + ". Drag on the picture to draw a box; drag a box or its corners to fit it.");
+        url = mine ? src : null; W = probe.naturalWidth; H = probe.naturalHeight;
+        boxes = fromConfig(keep, W, H);
+        first = false;
+        sel = -1; img.src = src; work.style.display = "block";
+        say((note ? "This is " + note + ". " : "Picture " + W + "x" + H + ". ") +
+          (boxes.length ? "Your saved boxes are back: drag them to fit. " : "Press Add the usual boxes, then drag them to fit. ") +
+          "Drag on the picture to draw a new box over anything with other players' names. Then press Save masks.");
         fit();
       };
-      probe.onerror = function () { root.URL.revokeObjectURL(next); say("That picture could not be opened. Use a .jpg or .png screenshot."); };
-      probe.src = next;
+      probe.onerror = function () {
+        if (mine) { root.URL.revokeObjectURL(src); }
+        say("That picture could not be opened. Press Print Screen in the game, then use a .jpg or .png screenshot.");
+      };
+      probe.src = src;
+    }
+    function open(f) {
+      if (!f || !/^image\//.test(f.type)) { say("That is not a picture. Use a .jpg or .png screenshot."); return; }
+      show(root.URL.createObjectURL(f), true, "");   // a link to the file inside this tab only
     }
 
+    if (newest) { newest.onclick = function () { opts.loadShot(show, say); }; }
     pick.onclick = function () { file.click(); };
     file.onchange = function () { open(file.files[0]); file.value = ""; };
     doc.addEventListener("dragover", function (ev) { ev.preventDefault(); });
@@ -185,7 +197,7 @@
         if (!boxes.some(function (b) { return b.name === u.name; })) { boxes.push(u); }
       });
       sel = -1; draw();
-      say("Now drag the boxes so they cover your chat and whispers.");
+      say("Now drag the boxes so they cover your chat and whispers. Then press Save masks.");
     };
     names.onchange = function () { if (sel >= 0) { boxes[sel].name = chosenName(); } draw(); if (names.value === "Custom") { custom.focus(); } };
     custom.oninput = function () { if (sel >= 0) { boxes[sel].name = chosenName(); draw(); } };
@@ -234,20 +246,28 @@
     work.addEventListener("pointercancel", done);
 
     save.onclick = function () {
-      var link = doc.createElement("a");
-      var href = root.URL.createObjectURL(new root.Blob([configText(boxes, W, H)], { type: "text/javascript" }));
+      var cfg = configObject(boxes, W, H);
+      if (opts.save) {                                  // the START HERE helper writes the file: nothing to move
+        save.disabled = true;
+        say("Saving...");
+        opts.save(cfg, function (ok, text) { say(text); buttons(); });
+        return;
+      }
+      var link = doc.createElement("a");                // opened as a plain file: the browser can only download it
+      var href = root.URL.createObjectURL(new root.Blob([configText(cfg)], { type: "text/javascript" }));
       link.href = href; link.download = CONFIG_FILE;
       doc.body.appendChild(link); link.click(); doc.body.removeChild(link);
       root.setTimeout(function () { root.URL.revokeObjectURL(href); }, 1000);
-      say("Downloaded " + CONFIG_FILE + ". Save it into the overlay folder, replacing the old one. In OBS, give both Privacy masks sources Width " + W +
-        " and Height " + H + ", then press Refresh cache of current page on each.");
+      say("Downloaded " + CONFIG_FILE + ". Move it into the kit's overlay folder, replacing the old one (the name must stay exactly " + CONFIG_FILE +
+        "). OBS then shows the boxes by itself. Tip: open this page with START HERE and there is no file to move.");
     };
 
     root.addEventListener("resize", fit);
     buttons();
+    return { show: show, say: say };
   }
 
-  var api = { BASE: BASE, NAMES: NAMES, scaled: scaled, toRows: toRows, fromRows: fromRows, rectFrom: rectFrom,
-    dragBox: dragBox, usualBoxes: usualBoxes, configText: configText, start: start };
+  var api = { NAMES: NAMES, scaled: scaled, configObject: configObject, configText: configText, fromConfig: fromConfig,
+    rectFrom: rectFrom, dragBox: dragBox, usualBoxes: usualBoxes, start: start };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; } else { root.WuberEditor = api; }
 })(typeof window !== "undefined" ? window : this);

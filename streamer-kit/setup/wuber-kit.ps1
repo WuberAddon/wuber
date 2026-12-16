@@ -1,0 +1,868 @@
+<#
+  SPDX-License-Identifier: GPL-3.0-only (Wuber Streamer Kit, see NOTICE.md)
+  wuber-kit.ps1: the helper behind "START HERE". Plain Windows PowerShell 5.1: nothing to install, no Python.
+
+  What "START HERE" does (-Do start, the default):
+    1. finds OBS's settings folder and waits while OBS is open (it never writes while OBS runs);
+    2. reads the picture size (canvas) of your OBS profile;
+    3. writes ONE new scene collection, "Wuber stream", into OBS's scene collections folder, already pointing at this kit folder.
+       It never overwrites a file and never touches your other scene collections, your profile, your stream key or your settings;
+    4. makes it the collection OBS opens on (two lines in OBS's user.ini; a copy of that file is kept in the kit's backups folder);
+    5. opens the START HERE page from this PC only (http://127.0.0.1, a random address) with a live checklist, a microphone
+       picker and the mask editor. The page talks to this helper and to nothing else. Nothing is sent to the internet.
+
+  Other uses (for the tests and for people who like a command line):
+    -Do setup                      steps 1 to 4 only          (-NoWait: stop instead of waiting for OBS to close)
+    -Do serve                      step 5 only                (-NoBrowser, -AddressFile FILE, -IdleMinutes N)
+    -Do check [-Json]              print the checklist; exit 0 when nothing is left to do
+    -Do build -Canvas 2560x1440 -Out FILE     write a collection file for that canvas (to import by hand)
+    -Do safety -File FILE          the "only the game is captured" rules on any exported scene collection; exit 0 = OK
+  -ObsConfig FOLDER   OBS's settings folder (default %APPDATA%\obs-studio; a portable OBS keeps it in config\obs-studio)
+  -Kit FOLDER         the kit folder (default: the folder above this script)
+#>
+param(
+  [string]$Do = 'start',
+  [string]$ObsConfig = '',
+  [string]$Kit = '',
+  [string]$ObsProcess = 'obs64,obs32,obs',
+  [string]$Canvas = '',
+  [string]$Out = '',
+  [string]$File = '',
+  [string]$Name = 'Wuber stream',
+  [string]$AddressFile = '',
+  [int]$Port = 0,
+  [int]$IdleMinutes = 240,
+  [switch]$NoBrowser,
+  [switch]$NoWait,
+  [switch]$Json
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Web.Extensions
+if ($env:WUBER_KIT_TEST_NO_BROWSER) { $NoBrowser = $true }                 # the tests run START HERE without opening a browser
+if ($env:WUBER_KIT_TEST_ADDRESS_FILE -and -not $AddressFile) { $AddressFile = $env:WUBER_KIT_TEST_ADDRESS_FILE }
+
+$script:Utf8 = New-Object System.Text.UTF8Encoding($false)
+$script:MicPlaceholder = 'wuber-kit-pick-your-microphone'
+$script:GameWindow = 'World of Warcraft:GxWindowClass:Wow.exe'
+$script:GameExes = @('wow.exe', 'wowclassic.exe', 'wow-64.exe', 'wowb.exe')
+$script:ForbiddenIds = @('window_capture', 'monitor_capture', 'display_capture', 'screen_capture', 'xshm_input',
+  'pipewire-screen-capture-source', 'pipewire-window-capture-source')
+$script:DesktopAudioIds = @('wasapi_output_capture', 'pulse_output_capture', 'coreaudio_output_capture')
+$script:BrowserWords = 'chrome|msedge|edge\.exe|firefox|opera|brave|vivaldi|chromium|iexplore|waterfox|librewolf|safari'
+$script:ChatWords = 'chat|social[ _-]?stream|socialstream|\bssn\b'
+
+# ---------------------------------------------------------------- small helpers
+function Say([string]$text, [string]$colour = 'Gray') { Write-Host $text -ForegroundColor $colour }
+
+function Get-K($dict, [string]$key) {
+  if ($null -eq $dict) { return $null }
+  if ($dict -is [System.Collections.Generic.IDictionary[string, object]]) { if ($dict.ContainsKey($key)) { return $dict[$key] } else { return $null } }
+  if ($dict -is [System.Collections.IDictionary]) { if (([System.Collections.IDictionary]$dict).Contains($key)) { return $dict[$key] } }
+  return $null
+}
+
+function New-Serializer {
+  $s = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+  $s.MaxJsonLength = [int]::MaxValue
+  $s.RecursionLimit = 200
+  return $s
+}
+function Read-Json([string]$path) { return (New-Serializer).DeserializeObject([System.IO.File]::ReadAllText($path, $script:Utf8)) }
+
+function Write-TextNew([string]$path, [string]$text) {      # never overwrites: fails if the file is there
+  $bytes = $script:Utf8.GetBytes($text)
+  $fs = New-Object System.IO.FileStream($path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
+  try { $fs.Write($bytes, 0, $bytes.Length) } finally { $fs.Dispose() }
+}
+function Write-BytesAtomic([string]$path, [byte[]]$bytes) {   # the old file is replaced in one step, never half written
+  $tmp = $path + '.new-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+  [System.IO.File]::WriteAllBytes($tmp, $bytes)
+  if (-not (Test-Path -LiteralPath $path)) { [System.IO.File]::Move($tmp, $path); return }
+  for ($try = 0; $try -lt 20; $try++) {
+    try { [System.IO.File]::Replace($tmp, $path, [NullString]::Value); return } catch { Start-Sleep -Milliseconds 100 }
+  }
+  [System.IO.File]::Copy($tmp, $path, $true)        # the file was busy every time: write it the plain way
+  [System.IO.File]::Delete($tmp)
+}
+function Write-TextAtomic([string]$path, [string]$text) { Write-BytesAtomic $path $script:Utf8.GetBytes($text) }
+
+function Same-Path([string]$a, [string]$b) {
+  if (-not $a -or -not $b) { return $false }
+  return ($a.Replace('\', '/').TrimEnd('/').ToLowerInvariant() -eq $b.Replace('\', '/').TrimEnd('/').ToLowerInvariant())
+}
+
+function Get-KitFolder {
+  $k = $Kit
+  if (-not $k) { $k = Split-Path -Parent $PSScriptRoot }
+  return (Resolve-Path -LiteralPath $k).Path.TrimEnd('\')
+}
+function Get-OverlayFwd([string]$kitFolder) { return $kitFolder.Replace('\', '/').TrimEnd('/') + '/overlay' }
+
+function Save-Backup([string]$kitFolder, [string]$path, [string]$stamp) {
+  $dir = Join-Path (Join-Path $kitFolder 'backups') $stamp
+  [void][System.IO.Directory]::CreateDirectory($dir)
+  $to = Join-Path $dir (Split-Path -Leaf $path)
+  $n = 1
+  while (Test-Path -LiteralPath $to) { $n++; $to = Join-Path $dir ((Split-Path -Leaf $path) + '.' + $n) }
+  [System.IO.File]::Copy($path, $to)
+  return $to
+}
+
+# ---------------------------------------------------------------- OBS's own files (read; two lines written in step 4)
+function Read-IniValue([string]$path, [string]$section, [string]$key) {
+  if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $null }
+  $inside = $false
+  foreach ($line in [System.IO.File]::ReadAllLines($path, $script:Utf8)) {
+    $t = $line.Trim().TrimStart([char]0xFEFF)
+    if ($t.StartsWith('[') -and $t.EndsWith(']')) { $inside = ($t.Substring(1, $t.Length - 2) -ceq $section); continue }
+    if ($inside) {
+      $i = $t.IndexOf('=')
+      if ($i -gt 0 -and $t.Substring(0, $i).Trim() -ceq $key) { return $t.Substring($i + 1).Trim() }
+    }
+  }
+  return $null
+}
+
+function Set-IniValues([string]$path, [string]$section, $pairs) {
+  $raw = [System.IO.File]::ReadAllBytes($path)
+  $bom = ($raw.Length -ge 3 -and $raw[0] -eq 0xEF -and $raw[1] -eq 0xBB -and $raw[2] -eq 0xBF)
+  $skip = 0
+  if ($bom) { $skip = 3 }
+  $text = $script:Utf8.GetString($raw, $skip, $raw.Length - $skip)
+  $nl = [string][char]10
+  if ($text.Contains([string][char]13 + [char]10)) { $nl = [string][char]13 + [char]10 }
+  $lines = New-Object System.Collections.Generic.List[string]
+  foreach ($l in $text.Split([char]10)) { $lines.Add($l.TrimEnd([char]13)) }
+  $start = -1; $end = $lines.Count
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    $t = $lines[$i].Trim()
+    if ($t.StartsWith('[') -and $t.EndsWith(']')) {
+      if ($start -ge 0) { $end = $i; break }
+      if ($t.Substring(1, $t.Length - 2) -ceq $section) { $start = $i }
+    }
+  }
+  if ($start -lt 0) {
+    if ($lines.Count -gt 0 -and $lines[$lines.Count - 1].Trim() -ne '') { $lines.Add('') }
+    $lines.Add('[' + $section + ']'); $start = $lines.Count - 1; $end = $lines.Count
+  }
+  foreach ($key in $pairs.Keys) {
+    $found = $false
+    for ($i = $start + 1; $i -lt $end; $i++) {
+      $eq = $lines[$i].IndexOf('=')
+      if ($eq -gt 0 -and $lines[$i].Substring(0, $eq).Trim() -ceq $key) { $lines[$i] = $key + '=' + $pairs[$key]; $found = $true; break }
+    }
+    if (-not $found) {
+      $at = $end
+      while ($at -gt $start + 1 -and $lines[$at - 1].Trim() -eq '') { $at-- }
+      $lines.Insert($at, $key + '=' + $pairs[$key]); $end++
+    }
+  }
+  $body = $script:Utf8.GetBytes([string]::Join($nl, $lines.ToArray()))
+  if ($bom) { $body = [byte[]](0xEF, 0xBB, 0xBF) + $body }
+  Write-BytesAtomic $path $body
+}
+
+function Get-ObsFolder {
+  if ($ObsConfig) { return $ObsConfig.TrimEnd('\') }
+  return (Join-Path $env:APPDATA 'obs-studio')
+}
+function Get-MainIni([string]$obs) {      # OBS 31 and newer keep "which collection" in user.ini, older ones in global.ini
+  $u = Join-Path $obs 'user.ini'; $g = Join-Path $obs 'global.ini'
+  if (Read-IniValue $u 'Basic' 'Profile') { return $u }
+  if (Read-IniValue $g 'Basic' 'Profile') { return $g }
+  if (Test-Path -LiteralPath $u) { return $u }
+  if (Test-Path -LiteralPath $g) { return $g }
+  return $null
+}
+function Get-ProfileIni([string]$obs) {
+  $main = Get-MainIni $obs
+  $dir = Read-IniValue $main 'Basic' 'ProfileDir'
+  $root = Join-Path (Join-Path $obs 'basic') 'profiles'
+  if ($dir) { $p = Join-Path (Join-Path $root $dir) 'basic.ini'; if (Test-Path -LiteralPath $p) { return $p } }
+  if (Test-Path -LiteralPath $root) {
+    foreach ($d in Get-ChildItem -LiteralPath $root -Directory) { $p = Join-Path $d.FullName 'basic.ini'; if (Test-Path -LiteralPath $p) { return $p } }
+  }
+  return $null
+}
+function Get-Canvas([string]$obs) {
+  $ini = Get-ProfileIni $obs
+  $w = 0; $h = 0
+  [void][int]::TryParse([string](Read-IniValue $ini 'Video' 'BaseCX'), [ref]$w)
+  [void][int]::TryParse([string](Read-IniValue $ini 'Video' 'BaseCY'), [ref]$h)
+  if ($w -lt 320 -or $h -lt 240 -or $w -gt 16384 -or $h -gt 16384) { return @(1920, 1080) }
+  return @($w, $h)
+}
+function Test-ObsRunning {
+  foreach ($n in $ObsProcess.Split(',')) {
+    $n = $n.Trim()
+    if ($n -and (Get-Process -Name $n -ErrorAction SilentlyContinue)) { return $true }
+  }
+  return $false
+}
+function Get-Collections([string]$obs) {
+  $scenes = Join-Path (Join-Path $obs 'basic') 'scenes'
+  $list = New-Object System.Collections.ArrayList
+  if (-not (Test-Path -LiteralPath $scenes)) { return $list }
+  foreach ($f in Get-ChildItem -LiteralPath $scenes -File) {
+    if ($f.Extension -ne '.json') { continue }
+    $info = @{ file = $f.FullName; fileName = $f.Name; name = ''; ours = $false; overlay = ''; data = $null }
+    try {
+      $d = Read-Json $f.FullName
+      $info.data = $d
+      $info.name = [string](Get-K $d 'name')
+      foreach ($s in @(Get-K $d 'sources')) {
+        if ((Get-K $s 'id') -eq 'browser_source' -and (Get-K $s 'name') -eq 'Privacy masks') {
+          $lf = [string](Get-K (Get-K $s 'settings') 'local_file')
+          if ($lf.Replace('\', '/') -match '^(.*)/masks\.html$') { $info.ours = $true; $info.overlay = $Matches[1] }
+        }
+      }
+    } catch { }
+    [void]$list.Add($info)
+  }
+  return $list
+}
+function Get-ActiveName([string]$obs) { return [string](Read-IniValue (Get-MainIni $obs) 'Basic' 'SceneCollection') }
+function Find-Mine([string]$obs, [string]$kitFolder) {     # the collection in OBS that points at this kit folder
+  $overlay = Get-OverlayFwd $kitFolder
+  $active = Get-ActiveName $obs
+  $mine = $null
+  foreach ($c in @(Get-Collections $obs)) {
+    if ($c.ours -and (Same-Path $c.overlay $overlay)) {
+      if ($null -eq $mine -or $c.name -eq $active) { $mine = $c }
+    }
+  }
+  return $mine
+}
+
+# ---------------------------------------------------------------- the scene collection (the same layout as advanced\obs\build_collection.py)
+function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [string]$mic) {
+  $K = [Math]::Min($CW / 1920.0, $CH / 1080.0)
+  $HALF = $CH / 2.0
+  $colNight = 4279634699; $colGold = 4282303993      # night 0B0B16 and gold F9C53E, the way OBS stores colours
+
+  function Src([string]$nm, [string]$sid, $settings, [bool]$muted = $false, [int]$mixers = 255) {
+    $hot = [ordered]@{ 'libobs.mute' = @(); 'libobs.unmute' = @(); 'libobs.push-to-mute' = @(); 'libobs.push-to-talk' = @() }
+    if ($sid -eq 'browser_source') { $hot['ObsBrowser.Refresh'] = @() }
+    return [ordered]@{
+      prev_ver = 520093699; name = $nm; uuid = [guid]::NewGuid().ToString(); id = $sid; versioned_id = $sid
+      settings = $settings; mixers = $mixers; sync = 0; flags = 0; volume = 1.0; balance = 0.5
+      enabled = $true; muted = $muted; 'push-to-mute' = $false; 'push-to-mute-delay' = 0
+      'push-to-talk' = $false; 'push-to-talk-delay' = 0; hotkeys = $hot
+      deinterlace_mode = 0; deinterlace_field_order = 0; monitoring_type = 0; private_settings = @{}
+    }
+  }
+  function It($src, [int]$idn, [double]$x = 0, [double]$y = 0, [double]$w = 0, [double]$h = 0, [bool]$fit = $false, [bool]$visible = $true) {
+    if ($fit) { $x = 0; $y = 0; $w = $CW; $h = $CH }
+    $bt = 0
+    if ($w -gt 0) { $bt = 2 }
+    return [ordered]@{
+      name = $src.name; source_uuid = $src.uuid; visible = $visible; locked = $false; rot = 0.0
+      scale_ref = [ordered]@{ x = [double]$CW; y = [double]$CH }; align = 5
+      bounds_type = $bt; bounds_align = 0; bounds_crop = $false
+      crop_left = 0; crop_top = 0; crop_right = 0; crop_bottom = 0
+      id = $idn; group_item_backup = $false
+      pos = [ordered]@{ x = $x; y = $y }
+      pos_rel = [ordered]@{ x = ($x - $CW / 2.0) / $HALF; y = ($y - $CH / 2.0) / $HALF }
+      scale = [ordered]@{ x = 1.0; y = 1.0 }; scale_rel = [ordered]@{ x = 1.0; y = 1.0 }
+      bounds = [ordered]@{ x = $w; y = $h }
+      bounds_rel = [ordered]@{ x = $w / $HALF; y = $h / $HALF }
+      scale_filter = 'disable'; blend_method = 'default'; blend_type = 'normal'
+      show_transition = @{ duration = 0 }; hide_transition = @{ duration = 0 }; private_settings = @{}
+    }
+  }
+  function Scn([string]$nm, $items) {
+    return (Src $nm 'scene' ([ordered]@{ id_counter = @($items).Count; custom_size = $false; items = @($items) }) $false 0)
+  }
+  $css = 'body { background-color: rgba(0, 0, 0, 0); margin: 0px auto; overflow: hidden; }'
+  $zoom = ''
+  if ($K -ne 1) { $zoom = ' html { zoom: ' + $K.ToString('0.#####', [System.Globalization.CultureInfo]::InvariantCulture) + '; }' }
+  function Page([string]$nm, [string]$fname, [double]$w, [double]$h, [bool]$zoomed = $false) {
+    $c = $css
+    if ($zoomed) { $c = $css + $zoom }
+    return (Src $nm 'browser_source' ([ordered]@{
+          is_local_file = $true; local_file = $overlay + '/' + $fname; width = [int][Math]::Floor($w); height = [int][Math]::Floor($h)
+          fps_custom = $false; shutdown = $false; restart_when_active = $false; reroute_audio = $false
+          css = $c
+        }) $true)
+  }
+  function Colour([string]$nm) { return (Src $nm 'color_source_v3' ([ordered]@{ color = $colNight; width = $CW; height = $CH })) }
+  function Txt([string]$nm, [string]$text, [double]$size) {
+    return (Src $nm 'text_gdiplus_v3' ([ordered]@{
+          text = $text; align = 'center'; valign = 'center'; color = $colGold
+          font = [ordered]@{ face = 'Segoe UI'; size = [int][Math]::Floor($size * $K); style = 'Bold'; flags = 1 }; extents = $false
+        }))
+  }
+
+  $game = Src 'Wow game capture' 'game_capture' ([ordered]@{
+      capture_mode = 'window'; window = $script:GameWindow; priority = 2; capture_cursor = $true
+      allow_transparency = $false; limit_framerate = $false; capture_overlays = $false; anti_cheat_hook = $true; hook_rate = 1 })
+  # the masks are canvas sized: masks.html works out where the game picture sits, so there is no size to type
+  $masks = Page 'Privacy masks' 'masks.html' $CW $CH
+  $panic = Page 'Privacy masks - PANIC' 'masks-panic.html' $CW $CH
+  $panel = Page 'Wuber panel' 'panel.html' (640 * $K) (200 * $K) $true
+  $banner = Page 'Back soon banner' 'brb-banner.html' (480 * $K) (300 * $K) $true
+  $bar = Page 'Wuber bottom bar' 'bottom-bar.html' $CW $CH
+  $night = Colour 'Night background'; $night2 = Colour 'Night cover'; $night3 = Colour 'Night away'
+  $nl = [string][char]10
+  $soon = Txt 'Starting soon text' ('Starting soon' + $nl + 'WoW Forever with Wuber') 72
+  $back = Txt 'Back in a moment text' 'Back in a moment' 110
+  # the game sound and the mic live INSIDE the Live scene, so OBS mixes them only while Live is on air
+  $gameAudio = Src 'Game audio' 'wasapi_process_output_capture' ([ordered]@{ window = $script:GameWindow; priority = 2 })
+  $micSrc = Src 'Mic/Aux' 'wasapi_input_capture' ([ordered]@{ device_id = $mic })
+
+  $sMasks = Scn 'Wuber - Masks' @((It $masks 1 -fit $true), (It $panic 2 -fit $true -visible $false))
+  $PW = 640 * $K; $PH = 200 * $K
+  $sLive = Scn 'Wuber - Live' @((It $game 1 -fit $true), (It $sMasks 2 -fit $true),
+    (It $panel 3 ($CW - $PW - 20 * $K) ($CH - $PH - 68 * $K) $PW $PH), (It $gameAudio 4), (It $micSrc 5), (It $bar 6 -fit $true))
+  $MX = 0.1 * $CW; $MY = 0.1 * $CH; $MW = 0.8 * $CW; $MH = 0.8 * $CH
+  $sSoon = Scn 'Wuber - Starting soon' @((It $night 1 -fit $true), (It $soon 2 $MX $MY $MW $MH),
+    (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH), (It $bar 4 -fit $true))
+  $sPriv = Scn 'Wuber - Privacy screen' @((It $night2 1 -fit $true), (It $back 2 $MX $MY $MW $MH),
+    (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH))
+  function Away([string]$nm) {
+    return (Scn $nm @((It $night3 1 -fit $true), (It $banner 2 (($CW - 480 * $K) / 2) (250 * $K) (480 * $K) (300 * $K)),
+        (It $panel 3 (($CW - $PW) / 2) ($CH - $PH - 120 * $K) $PW $PH), (It $bar 4 -fit $true)))
+  }
+  $sBrb = Away 'Wuber - Be right back'
+  $sAuto = Away 'Wuber - Auto away'
+
+  $order = @('Wuber - Live', 'Wuber - Starting soon', 'Wuber - Be right back', 'Wuber - Auto away', 'Wuber - Privacy screen', 'Wuber - Masks')
+  return [ordered]@{
+    current_scene = 'Wuber - Starting soon'; current_program_scene = 'Wuber - Starting soon'
+    scene_order = @($order | ForEach-Object { @{ name = $_ } })
+    name = $name
+    sources = @($sLive, $sSoon, $sBrb, $sAuto, $sPriv, $sMasks, $game, $masks, $panic, $panel, $banner, $bar,
+      $night, $night2, $night3, $soon, $back, $gameAudio, $micSrc)
+    groups = @(); quick_transitions = @(); transitions = @(); saved_projectors = @()
+    current_transition = 'Fade'; transition_duration = 300; preview_locked = $false
+    scaling_enabled = $false; scaling_level = 0; scaling_off_x = 0.0; scaling_off_y = 0.0
+    'virtual-camera' = @{ type2 = 3 }; modules = @{}; resolution = [ordered]@{ x = $CW; y = $CH }; version = 2
+  }
+}
+
+# ---------------------------------------------------------------- "only the game is captured" (the same rules as advanced\tools\check_collection.py)
+function Get-Strings($o) {
+  if ($o -is [string]) { return @($o) }
+  $out = New-Object System.Collections.ArrayList
+  if ($o -is [System.Collections.IDictionary] -or $o -is [System.Collections.Generic.IDictionary[string, object]]) {
+    foreach ($k in @($o.Keys)) { [void]$out.Add([string]$k); foreach ($s in @(Get-Strings $o[$k])) { [void]$out.Add($s) } }
+  } elseif ($o -is [System.Collections.IEnumerable]) {
+    foreach ($v in $o) { foreach ($s in @(Get-Strings $v)) { [void]$out.Add($s) } }
+  }
+  return $out
+}
+function Test-Safety($col, [string]$overlay) {
+  $p = New-Object System.Collections.ArrayList
+  foreach ($key in @($col.Keys)) {
+    if ([string]$key -like 'DesktopAudioDevice*') { [void]$p.Add("$($key): Desktop Audio is not allowed (it puts every Windows sound on the stream; set it to Disabled in Settings, Audio)") }
+    if ([string]$key -like 'AuxAudioDevice*') { [void]$p.Add("$($key): a microphone set in Settings, Audio is on air in every scene (set Mic/Auxiliary Audio to Disabled there; the kit's Mic/Aux lives inside Wuber - Live)") }
+  }
+  foreach ($s in @(Get-K $col 'sources')) {
+    $sid = [string](Get-K $s 'id'); $nm = [string](Get-K $s 'name'); $st = Get-K $s 'settings'
+    $shown = @($nm)
+    if ($sid -eq 'browser_source') { $shown += @([string](Get-K $st 'local_file'), [string](Get-K $st 'url')) }
+    elseif ($sid.StartsWith('text_') -and ((Get-K $st 'read_from_file') -or (Get-K $st 'from_file'))) { $shown += @([string](Get-K $st 'file'), [string](Get-K $st 'text_file')) }
+    if (($sid -eq 'browser_source' -or $sid.StartsWith('text_')) -and (@($shown | Where-Object { $_ -match $script:ChatWords }).Count -gt 0)) {
+      [void]$p.Add("$($nm): a chat box is not allowed (viewer chat stays off the stream, on your own screen only)")
+    }
+    if ($script:DesktopAudioIds -contains $sid) { [void]$p.Add("$($nm): Desktop Audio is not allowed (it puts every Windows sound on the stream)") }
+    if ($script:ForbiddenIds -contains $sid) { [void]$p.Add("$($nm): $sid is not allowed (no Display, Window or Monitor Capture, ever)") }
+    if ($sid -eq 'browser_source') {
+      $lf = [string](Get-K $st 'local_file')
+      if (Get-K $st 'url') { [void]$p.Add("$($nm): browser source with a web address (only local files of the kit are allowed)") }
+      if (-not (Get-K $st 'is_local_file') -or -not $lf.ToLowerInvariant().EndsWith('.html')) { [void]$p.Add("$($nm): browser source must be a local .html file (tick 'Local file')") }
+      elseif ($overlay -and -not $lf.Replace('\', '/').ToLowerInvariant().StartsWith($overlay.Replace('\', '/').TrimEnd('/').ToLowerInvariant() + '/')) {
+        [void]$p.Add("$($nm): browser source must be a local file inside $overlay")
+      }
+    } elseif ($sid -eq 'game_capture') {
+      $w = [string](Get-K $st 'window')
+      if ((Get-K $st 'capture_mode') -ne 'window') { [void]$p.Add("$($nm): game capture must be 'Capture specific window' (not any fullscreen application)") }
+      if ($w -and ($script:GameExes -notcontains $w.Split(':')[-1].ToLowerInvariant())) { [void]$p.Add("$($nm): game capture window '$w' is not the WoW window") }
+    } elseif ($sid -eq 'vlc_source') {
+      foreach ($e in @(Get-K $st 'playlist')) { if (([string](Get-K $e 'value')).Contains('://')) { [void]$p.Add("$($nm): playlist entry is a web address (use your own files)") } }
+    } elseif ($sid -eq 'ffmpeg_source' -or $sid -eq 'media_source') {
+      $ilf = Get-K $st 'is_local_file'
+      if ((Get-K $st 'input') -or ($null -ne $ilf -and $ilf -eq $false)) { [void]$p.Add("$($nm): media source from a web address") }
+    }
+    if ($sid -ne 'browser_source' -and $null -ne $st) {
+      foreach ($t in @(Get-Strings $st)) { if ($t -match $script:BrowserWords) { [void]$p.Add("$($nm): a setting mentions a web browser"); break } }
+    }
+  }
+  return $p
+}
+
+# ---------------------------------------------------------------- microphones (read from the Windows registry: nothing is opened or recorded)
+function Get-Mics {
+  $list = New-Object System.Collections.ArrayList
+  if ($env:WUBER_KIT_TEST_MICS) {      # the tests give a made-up list
+    foreach ($m in @((New-Serializer).DeserializeObject($env:WUBER_KIT_TEST_MICS))) {
+      [void]$list.Add(@{ id = [string]$m['id']; name = [string]$m['name']; phone = ([string]$m['name'] -match 'Hands-Free|Hands Free|HF Audio') })
+    }
+    return $list
+  }
+  $base = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture'
+  if (-not (Test-Path -LiteralPath $base)) { return $list }
+  foreach ($k in Get-ChildItem -LiteralPath $base -ErrorAction SilentlyContinue) {
+    try {
+      $state = (Get-ItemProperty -LiteralPath $k.PSPath -ErrorAction Stop).DeviceState
+      if (([int64]$state -band 15) -ne 1) { continue }                       # 1 = plugged in and switched on
+      $pp = Get-ItemProperty -LiteralPath (Join-Path $k.PSPath 'Properties') -ErrorAction Stop
+      $desc = [string]$pp.'{a45c254e-df1c-4efd-8020-67d146a850e0},2'
+      $iface = [string]$pp.'{b3f8fa53-0004-438e-9003-51a46e139bfc},6'
+      $nm = $desc
+      if ($iface) { $nm = "$desc ($iface)" }
+      if ($nm -match 'Stereo Mix|What U Hear|Wave Out') { continue }          # not microphones: they carry every sound of the PC
+      [void]$list.Add(@{ id = '{0.0.1.00000000}.' + $k.PSChildName.ToLowerInvariant(); name = $nm; phone = ($nm -match 'Hands-Free|Hands Free|HF Audio') })
+    } catch { }
+  }
+  return $list
+}
+
+# ---------------------------------------------------------------- steps 1 to 4
+function Get-FreeName([string]$obs, [string]$want) {
+  $taken = @{}
+  foreach ($c in @(Get-Collections $obs)) { $taken[$c.name.ToLowerInvariant()] = 1; $taken['file:' + $c.fileName.ToLowerInvariant()] = 1 }
+  $scenes = Join-Path (Join-Path $obs 'basic') 'scenes'
+  for ($n = 1; $n -lt 500; $n++) {
+    $nm = $want
+    if ($n -gt 1) { $nm = "$want $n" }
+    $fn = ($nm -replace '[^A-Za-z0-9 _-]', '').Replace(' ', '_') + '.json'
+    if (-not $taken.ContainsKey($nm.ToLowerInvariant()) -and -not $taken.ContainsKey('file:' + $fn.ToLowerInvariant()) -and -not (Test-Path -LiteralPath (Join-Path $scenes $fn))) {
+      return @($nm, $fn)
+    }
+  }
+  throw 'no unused collection name'
+}
+
+function Set-Active([string]$obs, [string]$kitFolder, [string]$name, [string]$fileName, [string]$stamp) {
+  $main = Get-MainIni $obs
+  if (-not $main) { return $false }
+  $oldName = Read-IniValue $main 'Basic' 'SceneCollection'
+  $oldFile = Read-IniValue $main 'Basic' 'SceneCollectionFile'
+  $stem = [System.IO.Path]::GetFileNameWithoutExtension($fileName)
+  $value = $fileName                                          # OBS 33 writes "Name.json"; older ones wrote the name without ".json"
+  if ($oldFile -and -not $oldFile.ToLowerInvariant().EndsWith('.json')) { $value = $stem }
+  if (-not $oldFile -and (Split-Path -Leaf $main) -eq 'global.ini') { $value = $stem }
+  if ($oldName -ceq $name -and $oldFile -ceq $value) { return $false }
+  [void](Save-Backup $kitFolder $main $stamp)
+  Set-IniValues $main 'Basic' ([ordered]@{ SceneCollection = $name; SceneCollectionFile = $value })
+  return $true
+}
+
+function Invoke-Setup {
+  $kitFolder = Get-KitFolder
+  $overlayDir = Join-Path $kitFolder 'overlay'
+  foreach ($need in 'masks.html', 'masks-core.js', 'panel.html', 'wuber-logo.png') {
+    if (-not (Test-Path -LiteralPath (Join-Path $overlayDir $need))) {
+      Say "  This kit folder is not complete: overlay\$need is missing." Red
+      Say '  Unzip the whole Wuber Streamer Kit again (right-click the zip, Extract All) and double-click START HERE in the new folder.' Yellow
+      return 4
+    }
+  }
+  $obs = Get-ObsFolder
+  $profileIni = $null
+  if (Test-Path -LiteralPath $obs) { $profileIni = Get-ProfileIni $obs }
+  if (-not $profileIni) {
+    Say '  OBS is not on this PC yet, or it has never been opened.' Red
+    Say '  1. Install OBS Studio from https://obsproject.com/' Yellow
+    Say '  2. Open OBS once (answer its first questions any way you like), then close it.' Yellow
+    Say '  3. Double-click START HERE again.' Yellow
+    return 2
+  }
+  if (Test-ObsRunning) {
+    if ($NoWait) { Say '  OBS is open. Close OBS, then double-click START HERE again.' Red; return 3 }
+    Say '  OBS is open. Please CLOSE OBS now.' Yellow
+    Say '  (This window carries on by itself as soon as OBS is closed.)' Gray
+    while (Test-ObsRunning) { Start-Sleep -Seconds 1 }
+    Start-Sleep -Seconds 2                                     # let OBS finish writing its own files
+  }
+  $canvas = Get-Canvas $obs
+  $CW = [int]$canvas[0]; $CH = [int]$canvas[1]
+  $profileName = Read-IniValue (Get-MainIni $obs) 'Basic' 'Profile'
+  Say ("  [ok] Found OBS (profile ""$profileName"", picture $CW x $CH)") Green
+
+  $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
+  $overlay = Get-OverlayFwd $kitFolder
+  $scenes = Join-Path (Join-Path $obs 'basic') 'scenes'
+  [void][System.IO.Directory]::CreateDirectory($scenes)
+  $mine = Find-Mine $obs $kitFolder
+  if (-not $mine) {
+    # the kit folder was moved: a Wuber collection whose folder is gone gets its paths put right (a copy is kept first)
+    foreach ($c in @(Get-Collections $obs)) {
+      if ($c.ours -and -not (Test-Path -LiteralPath ($c.overlay.Replace('/', '\')))) {
+        $kept = Save-Backup $kitFolder $c.file $stamp
+        $old = $c.overlay.Replace('\', '/').TrimEnd('/').ToLowerInvariant() + '/'
+        foreach ($s in @(Get-K $c.data 'sources')) {
+          $st = Get-K $s 'settings'
+          $lf = ([string](Get-K $st 'local_file')).Replace('\', '/')
+          if ((Get-K $s 'id') -eq 'browser_source' -and $lf.ToLowerInvariant().StartsWith($old)) { $st['local_file'] = [string]($overlay + '/' + $lf.Substring($old.Length)) }
+        }
+        Write-TextAtomic $c.file (New-Serializer).Serialize($c.data)
+        Say ("  [ok] You moved the kit folder: ""$($c.name)"" now points at the new place. (Copy of the old file: $kept)") Green
+        $mine = Find-Mine $obs $kitFolder
+        break
+      }
+    }
+  } else {
+    Say ("  [ok] OBS already has ""$($mine.name)"" for this kit folder. Nothing was changed in it.") Green
+  }
+  if (-not $mine) {
+    $slot = Get-FreeName $obs $Name
+    $col = New-Collection $CW $CH $slot[0] $overlay $script:MicPlaceholder
+    $target = Join-Path $scenes $slot[1]
+    Write-TextNew $target ($col | ConvertTo-Json -Depth 40)
+    $bad = @(Test-Safety (Read-Json $target) $overlay)
+    if ($bad.Count -gt 0) { Say '  The new collection did not pass its own safety check. Please tell us on wuber.io:' Red; $bad | ForEach-Object { Say "    $_" Red }; return 5 }
+    Say ("  [ok] Added the scene collection ""$($slot[0])"" to OBS. Your other scene collections were not touched.") Green
+    $mine = Find-Mine $obs $kitFolder
+  }
+  if (Set-Active $obs $kitFolder $mine.name $mine.fileName $stamp) {
+    Say ("  [ok] OBS will open on ""$($mine.name)"". Your old scenes are still in OBS's Scene Collection menu.") Green
+  } else {
+    Say ("  [ok] OBS opens on ""$($mine.name)"".") Green
+  }
+  return 0
+}
+
+# ---------------------------------------------------------------- the checklist
+function Get-LogTail([string]$obs) {
+  $dir = Join-Path $obs 'logs'
+  if (-not (Test-Path -LiteralPath $dir)) { return '' }
+  $f = Get-ChildItem -LiteralPath $dir -File -Filter '*.txt' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if (-not $f) { return '' }
+  try {
+    $fs = New-Object System.IO.FileStream($f.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    try {
+      $max = 600000
+      if ($fs.Length -gt $max) { [void]$fs.Seek(-$max, [System.IO.SeekOrigin]::End) }
+      $sr = New-Object System.IO.StreamReader($fs, $script:Utf8)
+      return $sr.ReadToEnd()
+    } finally { $fs.Dispose() }
+  } catch { return '' }
+}
+function Get-MasksInfo([string]$kitFolder) {
+  $f = Join-Path (Join-Path $kitFolder 'overlay') 'masks-config.js'
+  if (-not (Test-Path -LiteralPath $f)) { return $null }
+  $t = [System.IO.File]::ReadAllText($f, $script:Utf8)
+  $when = (Get-Item -LiteralPath $f).LastWriteTime
+  if ($t -match '"game"\s*:\s*\[\s*(\d+)\s*,\s*(\d+)\s*\]') {
+    $w = [int]$Matches[1]; $h = [int]$Matches[2]
+    $n = ([regex]::Matches($t, '"name"\s*:')).Count
+    if ($n -gt 0 -and $w -gt 0 -and $h -gt 0) { return @{ w = $w; h = $h; boxes = $n; when = $when } }
+  }
+  return @{ w = 0; h = 0; boxes = 0; when = $when }
+}
+function Get-ShotFile {
+  $dirs = New-Object System.Collections.ArrayList
+  if ($env:WUBER_KIT_SHOTS) { [void]$dirs.Add($env:WUBER_KIT_SHOTS) }
+  else {
+    foreach ($p in @(Get-Process -Name 'Wow*' -ErrorAction SilentlyContinue)) {
+      try { if ($p.Path) { [void]$dirs.Add((Join-Path (Split-Path -Parent $p.Path) 'Screenshots')) } } catch { }
+    }
+    foreach ($d in [System.IO.DriveInfo]::GetDrives()) {
+      if ($d.DriveType -ne 'Fixed') { continue }
+      foreach ($root in 'Program Files (x86)\World of Warcraft', 'Program Files\World of Warcraft', 'World of Warcraft', 'Games\World of Warcraft') {
+        $r = Join-Path $d.Name $root
+        if (Test-Path -LiteralPath $r) {
+          foreach ($sub in Get-ChildItem -LiteralPath $r -Directory -Filter '_*_' -ErrorAction SilentlyContinue) { [void]$dirs.Add((Join-Path $sub.FullName 'Screenshots')) }
+        }
+      }
+    }
+  }
+  $best = $null
+  foreach ($d in $dirs) {
+    if (-not (Test-Path -LiteralPath $d)) { continue }
+    foreach ($f in Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue) {
+      if (@('.jpg', '.jpeg', '.png') -notcontains $f.Extension.ToLowerInvariant()) { continue }
+      if ($null -eq $best -or $f.LastWriteTime -gt $best.LastWriteTime) { $best = $f }
+    }
+  }
+  return $best
+}
+function Get-Ago([datetime]$when) {
+  $m = [int][Math]::Floor(((Get-Date) - $when).TotalMinutes)
+  if ($m -lt 1) { return 'just now' }
+  if ($m -lt 60) { return "$m minute(s) ago" }
+  if ($m -lt 60 * 24) { return ([string][int][Math]::Floor($m / 60)) + ' hour(s) ago' }
+  return 'on ' + $when.ToString('d MMM')
+}
+function Get-RecordingFolder([string]$obs) {
+  $ini = Get-ProfileIni $obs
+  $dir = $null
+  if ((Read-IniValue $ini 'Output' 'Mode') -eq 'Advanced') { $dir = Read-IniValue $ini 'AdvOut' 'RecFilePath' } else { $dir = Read-IniValue $ini 'SimpleOutput' 'FilePath' }
+  if (-not $dir) { $dir = Join-Path $env:USERPROFILE 'Videos' }
+  return $dir.Replace('\\', '\').Replace('/', '\')
+}
+
+function Get-State {
+  $kitFolder = Get-KitFolder
+  $obs = Get-ObsFolder
+  $items = New-Object System.Collections.ArrayList
+  function Add([string]$id, [string]$state, [string]$title, [string]$detail) { [void]$items.Add([ordered]@{ id = $id; state = $state; title = $title; detail = $detail }) }
+  $open = Test-ObsRunning
+  $mics = @(Get-Mics)
+  $micId = ''
+  $mine = $null
+  if (Test-Path -LiteralPath $obs) { $mine = Find-Mine $obs $kitFolder }
+  $overlay = Get-OverlayFwd $kitFolder
+  if (-not $mine) {
+    Add 'setup' 'todo' 'OBS has no Wuber scenes for this kit folder yet' 'Close OBS and double-click START HERE in the kit folder.'
+  } else {
+    Add 'setup' 'ok' ("OBS has the Wuber scenes (""$($mine.name)"")") 'Your other scene collections were not touched.'
+    $active = Get-ActiveName $obs
+    if ($active -ceq $mine.name) { Add 'active' 'ok' 'OBS is on the Wuber scenes' '' }
+    else { Add 'active' 'todo' ("OBS is on another scene collection (""$active"")") ("In OBS, open the menu Scene Collection and choose ""$($mine.name)"".") }
+    $bad = @(Test-Safety $mine.data $overlay)
+    if ($bad.Count -eq 0) { Add 'safe' 'ok' 'Only the game is captured' 'No screen capture, no browser, no viewer chat and no desktop sound in any scene.' }
+    else { Add 'safe' 'bad' 'Something in your scenes could show more than the game' ([string]::Join(' | ', $bad) + ' Remove it in OBS before you go live.') }
+    # the microphone
+    $micSrc = $null
+    foreach ($s in @(Get-K $mine.data 'sources')) { if ((Get-K $s 'name') -eq 'Mic/Aux' -and (Get-K $s 'id') -eq 'wasapi_input_capture') { $micSrc = $s } }
+    if ($micSrc) { $micId = [string](Get-K (Get-K $micSrc 'settings') 'device_id') }
+    $known = $null
+    foreach ($m in $mics) { if ($m.id -eq $micId) { $known = $m } }
+    if (-not $micSrc) { Add 'mic' 'warn' 'There is no Mic/Aux in Wuber - Live' 'Your stream has no microphone.' }
+    elseif ($micId -eq $script:MicPlaceholder -or -not $micId) { Add 'mic' 'todo' 'No microphone chosen yet' 'Your stream has no microphone until you choose one in step 1. The kit never guesses.' }
+    elseif ($micId -eq 'default') { Add 'mic' 'warn' 'Mic/Aux is on "Default"' 'Windows then decides which microphone you get, and it may pick a headset in phone quality. Choose yours by name in step 1.' }
+    elseif ($known -and $known.phone) { Add 'mic' 'warn' ("Microphone: $($known.name)") 'This is a Bluetooth headset microphone: it sounds like a phone call. Use another one if you can.' }
+    elseif ($known) { Add 'mic' 'ok' ("Microphone: $($known.name)") 'It is on air only in the scene Wuber - Live.' }
+    else { Add 'mic' 'warn' 'The microphone you chose is not plugged in' 'Plug it in or switch it on. To choose another one, use step 1.' }
+    # the game picture, as far as OBS's own log tells
+    $tag = "[game-capture: 'Wow game capture']"
+    $seen = 'none'
+    if ($open) {
+      foreach ($line in (Get-LogTail $obs).Split([char]10)) {
+        if (-not $line.Contains($tag)) { continue }
+        if ($line.Contains('capture successful')) { $seen = 'yes' }
+        elseif ($line.Contains('attempting to hook')) { if ($seen -ne 'yes') { $seen = 'trying' } }
+        elseif ($line.Contains('capture stopped') -or $line.Contains('no longer exists')) { $seen = 'none' }
+      }
+    }
+    if ($seen -eq 'yes') { Add 'game' 'ok' 'OBS has the game picture' 'Look at OBS to be sure: you should see your game in Wuber - Live.' }
+    elseif ($seen -eq 'trying') { Add 'game' 'warn' 'OBS found the game but has no picture yet' 'Click on the game once. Still black? Close OBS, right-click the OBS icon, choose Run as administrator, and look again.' }
+    else { Add 'game' 'wait' 'Game picture: not seen yet' 'Open OBS, click the scene Wuber - Live and start the game. This line turns green when OBS has the picture.' }
+  }
+  # the masks
+  $mi = Get-MasksInfo $kitFolder
+  if (-not $mi) { Add 'masks' 'todo' 'You have not drawn your masks yet' 'The starting boxes are guesses and do not fit your screen. Do step 3 before you record.' }
+  elseif ($mi.boxes -lt 1) { Add 'masks' 'bad' 'The saved masks file is damaged' 'OBS hides the whole picture until it is right. Do step 3 again: Draw my masks, Save masks.' }
+  else {
+    Add 'masks' 'ok' ("$($mi.boxes) mask box(es) drawn on a $($mi.w) x $($mi.h) picture") ('Saved ' + (Get-Ago $mi.when) + '. Keep the game window that size.')
+    if ($mine) {
+      $res = Get-K $mine.data 'resolution'
+      $cw = [double](Get-K $res 'x'); $ch = [double](Get-K $res 'y')
+      if ($cw -gt 0 -and $ch -gt 0 -and [Math]::Abs(($mi.w / [double]$mi.h) - ($cw / $ch)) -gt 0.02) {
+        Add 'shape' 'warn' 'Your game window is a different shape from your stream' ("Game $($mi.w) x $($mi.h), stream $cw x $ch. Viewers see dark bars beside or above the game. The masks still fit. To fill the picture, give the game window the same shape as the stream in the game's graphics options, then draw the masks again.")
+      }
+    }
+  }
+  # a test recording
+  if ($mine) {
+    $recDir = Get-RecordingFolder $obs
+    $since = (Get-Item -LiteralPath $mine.file).CreationTime
+    if ($mi -and $mi.boxes -gt 0 -and $mi.when -gt $since) { $since = $mi.when }
+    $rec = $null
+    if (Test-Path -LiteralPath $recDir) {
+      $rec = Get-ChildItem -LiteralPath $recDir -File -ErrorAction SilentlyContinue | Where-Object { @('.mkv', '.mp4', '.mov', '.flv', '.ts') -contains $_.Extension.ToLowerInvariant() -and $_.LastWriteTime -gt $since } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    }
+    if ($rec) { Add 'recording' 'ok' ("Test recording found: $($rec.Name)") ("It is in $recDir. Play it and pause on the chat. If you can read another player's name or words, draw the masks again and record again.") }
+    else { Add 'recording' 'wait' 'No test recording yet' 'Step 4: press Start Recording in OBS (not Start Streaming), play for a minute, press Stop Recording.' }
+  }
+  $left = @($items | Where-Object { $_.state -eq 'todo' -or $_.state -eq 'bad' }).Count
+  $shot = Get-ShotFile
+  $shotInfo = @{ found = $false; note = '' }
+  if ($shot) { $shotInfo = @{ found = $true; note = ('your newest game screenshot, taken ' + (Get-Ago $shot.LastWriteTime)) } }
+  $micList = New-Object System.Collections.ArrayList
+  foreach ($m in $mics) { [void]$micList.Add([ordered]@{ id = $m.id; name = $m.name; phone = [bool]$m.phone; picked = ($m.id -eq $micId) }) }
+  return [ordered]@{ ok = $true; left = $left; obsOpen = $open; items = $items; mics = $micList; shot = $shotInfo }
+}
+
+# ---------------------------------------------------------------- what the page may ask the helper to write
+function Set-Mic([string]$id) {
+  $kitFolder = Get-KitFolder
+  $obs = Get-ObsFolder
+  if (Test-ObsRunning) { return @{ ok = $false; message = 'OBS is open. Close OBS, then press the button again. (Or choose it inside OBS: in the scene Wuber - Live, double-click Mic/Aux.)' } }
+  $pick = $null
+  foreach ($m in @(Get-Mics)) { if ($m.id -ceq $id) { $pick = $m } }
+  if (-not $pick) { return @{ ok = $false; message = 'That microphone is not plugged in any more. Choose one from the list.' } }
+  $mine = Find-Mine $obs $kitFolder
+  if (-not $mine) { return @{ ok = $false; message = 'OBS has no Wuber scenes yet. Double-click START HERE first.' } }
+  $done = $false
+  foreach ($s in @(Get-K $mine.data 'sources')) {
+    if ((Get-K $s 'name') -eq 'Mic/Aux' -and (Get-K $s 'id') -eq 'wasapi_input_capture') {
+      $st = Get-K $s 'settings'
+      if ($null -eq $st) { $st = New-Object 'System.Collections.Generic.Dictionary[string,object]'; $s['settings'] = $st }
+      $st['device_id'] = [string]$pick.id
+      $done = $true
+    }
+  }
+  if (-not $done) { return @{ ok = $false; message = 'There is no Mic/Aux source in the Wuber scenes any more.' } }
+  [void](Save-Backup $kitFolder $mine.file ((Get-Date).ToString('yyyyMMdd-HHmmss')))
+  Write-TextAtomic $mine.file (New-Serializer).Serialize($mine.data)
+  return @{ ok = $true; message = ("Done. Your microphone is $($pick.name).") }
+}
+
+function Save-Masks($body) {
+  $kitFolder = Get-KitFolder
+  $game = @(Get-K $body 'game')
+  $boxes = @(Get-K $body 'boxes')
+  if ($game.Count -ne 2) { return @{ ok = $false; message = 'No picture size: load a screenshot first.' } }
+  $picW = [int]$game[0]; $picH = [int]$game[1]
+  if ($picW -lt 200 -or $picH -lt 200 -or $picW -gt 20000 -or $picH -gt 20000) { return @{ ok = $false; message = 'That picture size is not a game screenshot.' } }
+  if ($boxes.Count -lt 1) { return @{ ok = $false; message = 'Draw at least one box first.' } }
+  if ($boxes.Count -gt 80) { return @{ ok = $false; message = 'Too many boxes.' } }
+  $rows = New-Object System.Collections.ArrayList
+  foreach ($b in $boxes) {
+    $x = [int][Math]::Floor([double](Get-K $b 'x')); $y = [int][Math]::Floor([double](Get-K $b 'y'))
+    $w = [int][Math]::Ceiling([double](Get-K $b 'w')); $h = [int][Math]::Ceiling([double](Get-K $b 'h'))
+    if ($x -lt 0 -or $y -lt 0 -or $w -lt 1 -or $h -lt 1 -or $x + $w -gt $picW -or $y + $h -gt $picH) { return @{ ok = $false; message = 'A box is outside the picture.' } }
+    $nm = ([string](Get-K $b 'name')) -replace '[^A-Za-z0-9 /()\-]', ''
+    if ($nm.Length -gt 40) { $nm = $nm.Substring(0, 40) }
+    if (-not $nm) { $nm = 'Mask' }
+    [void]$rows.Add('{"name":"' + $nm + '","x":' + $x + ',"y":' + $y + ',"w":' + $w + ',"h":' + $h + '}')
+  }
+  $nl = [string][char]10
+  $text = '// Your mask boxes, saved by the Wuber Streamer Kit. Measured on a ' + $picW + 'x' + $picH + ' picture of your game.' + $nl +
+    'window.WUBER_MASKS = {"game":[' + $picW + ',' + $picH + '],"boxes":[' + $nl + '  ' + [string]::Join(',' + $nl + '  ', $rows.ToArray()) + $nl + ']};' + $nl
+  $f = Join-Path (Join-Path $kitFolder 'overlay') 'masks-config.js'
+  if (Test-Path -LiteralPath $f) { [void](Save-Backup $kitFolder $f ((Get-Date).ToString('yyyyMMdd-HHmmss'))) }
+  Write-TextAtomic $f $text
+  return @{ ok = $true; message = ("Saved $($rows.Count) box(es). OBS shows them by itself within a few seconds: nothing to move, nothing to type.") }
+}
+
+# ---------------------------------------------------------------- step 5: the page, from this PC only
+function Send-Bytes($ctx, [int]$code, [string]$type, [byte[]]$bytes) {
+  $r = $ctx.Response
+  $r.StatusCode = $code
+  $r.ContentType = $type
+  $r.Headers['Cache-Control'] = 'no-store'
+  $r.Headers['X-Content-Type-Options'] = 'nosniff'
+  $r.Headers['Referrer-Policy'] = 'no-referrer'
+  $r.Headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+  $r.ContentLength64 = $bytes.Length
+  if ($bytes.Length -gt 0) { $r.OutputStream.Write($bytes, 0, $bytes.Length) }
+  $r.OutputStream.Close()
+}
+function Send-Json($ctx, [int]$code, $obj) { Send-Bytes $ctx $code 'application/json; charset=utf-8' $script:Utf8.GetBytes(($obj | ConvertTo-Json -Depth 8 -Compress)) }
+
+function Invoke-Request($ctx, [string]$token, [int]$port) {
+  $req = $ctx.Request
+  $path = $req.Url.AbsolutePath
+  $prefix = "/$token/"
+  $none = New-Object byte[] 0
+  if (-not $path.StartsWith($prefix)) { Send-Bytes $ctx 404 'text/plain' $none; return }
+  $rest = $path.Substring($prefix.Length)
+  $kitFolder = Get-KitFolder
+  if ($req.HttpMethod -eq 'POST') {
+    $origin = $req.Headers['Origin']
+    if ($req.Headers['X-Wuber-Kit'] -ne '1' -or ($origin -and $origin -ne "http://127.0.0.1:$port") -or $req.ContentLength64 -gt 300000) { Send-Json $ctx 403 @{ ok = $false; message = 'refused' }; return }
+    $sr = New-Object System.IO.StreamReader($req.InputStream, $script:Utf8)
+    $body = (New-Serializer).DeserializeObject($sr.ReadToEnd())
+    if ($rest -eq 'api/mic') { Send-Json $ctx 200 (Set-Mic ([string](Get-K $body 'id'))); return }
+    if ($rest -eq 'api/masks') { Send-Json $ctx 200 (Save-Masks $body); return }
+    Send-Json $ctx 404 @{ ok = $false; message = 'unknown' }; return
+  }
+  if ($req.HttpMethod -ne 'GET') { Send-Bytes $ctx 405 'text/plain' $none; return }
+  if ($rest -eq 'api/state') { Send-Json $ctx 200 (Get-State); return }
+  if ($rest -eq 'api/shot') {
+    $shot = Get-ShotFile
+    if (-not $shot) { Send-Bytes $ctx 404 'text/plain' $none; return }
+    $type = 'image/jpeg'
+    if ($shot.Extension -eq '.png') { $type = 'image/png' }
+    Send-Bytes $ctx 200 $type ([System.IO.File]::ReadAllBytes($shot.FullName)); return
+  }
+  # files of the kit: only these folders, only plain file names, only these kinds
+  $types = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.css' = 'text/css; charset=utf-8'
+    '.png' = 'image/png'; '.md' = 'text/plain; charset=utf-8'; '.txt' = 'text/plain; charset=utf-8' }
+  if ($rest -match '^(setup|overlay|guides)/([A-Za-z0-9][A-Za-z0-9._-]*)$') {
+    $ext = [System.IO.Path]::GetExtension($Matches[2]).ToLowerInvariant()
+    $f = Join-Path (Join-Path $kitFolder $Matches[1]) $Matches[2]
+    if ($types.ContainsKey($ext) -and (Test-Path -LiteralPath $f -PathType Leaf)) { Send-Bytes $ctx 200 $types[$ext] ([System.IO.File]::ReadAllBytes($f)); return }
+  }
+  Send-Bytes $ctx 404 'text/plain' $none
+}
+
+function Start-Page {
+  $listener = $null; $usePort = 0
+  $tries = @($Port) + (47800..47860)
+  foreach ($p in $tries) {
+    if ($p -le 0) { continue }
+    try {
+      $l = New-Object System.Net.HttpListener
+      $l.Prefixes.Add("http://127.0.0.1:$p/")
+      $l.Start()
+      $listener = $l; $usePort = $p; break
+    } catch { }
+  }
+  $kitFolder = Get-KitFolder
+  if (-not $listener) {
+    Say '  The live page could not start on this PC, so the page opens as a plain file (its buttons are switched off).' Yellow
+    if (-not $NoBrowser) { Start-Process (Join-Path (Join-Path $kitFolder 'setup') 'start-here.html') }
+    return 6
+  }
+  $token = [guid]::NewGuid().ToString('N')
+  $url = "http://127.0.0.1:$usePort/$token/setup/start-here.html"
+  if ($AddressFile) { [System.IO.File]::WriteAllText($AddressFile, $url, $script:Utf8) }
+  Say ''
+  Say '  The START HERE page is opening in your browser.' Cyan
+  Say '  LEAVE THIS WINDOW OPEN while you set up. Close it when you have finished.' Yellow
+  Say '  (The page comes from this PC only. Nothing is sent to the internet.)' Gray
+  if (-not $NoBrowser) { try { Start-Process $url } catch { Say "  Open this address in your browser: $url" Yellow } }
+  $last = Get-Date
+  $pending = $listener.BeginGetContext($null, $null)
+  try {
+    while ($true) {
+      if ($pending.AsyncWaitHandle.WaitOne(500)) {
+        $ctx = $listener.EndGetContext($pending)
+        $pending = $listener.BeginGetContext($null, $null)
+        $last = Get-Date
+        try { Invoke-Request $ctx $token $usePort }
+        catch { try { Send-Json $ctx 500 @{ ok = $false; message = 'The helper hit a problem. Double-click START HERE again.' } } catch { } }
+      } elseif (((Get-Date) - $last).TotalMinutes -ge $IdleMinutes) { break }
+    }
+  } finally { try { $listener.Stop(); $listener.Close() } catch { } }
+  return 0
+}
+
+# ---------------------------------------------------------------- main
+$code = 0
+switch ($Do) {
+  'start' {
+    Say ''
+    Say '  WUBER STREAMER KIT' Magenta
+    Say ''
+    $code = Invoke-Setup
+    if ($code -eq 0) { $code = Start-Page }
+  }
+  'setup' { $code = Invoke-Setup }
+  'serve' { $code = Start-Page }
+  'check' {
+    $st = Get-State
+    if ($Json) { $st | ConvertTo-Json -Depth 8 -Compress }
+    else {
+      $marks = @{ ok = '[ok]  '; todo = '[TODO]'; bad = '[STOP]'; warn = '[look]'; wait = '[ .. ]' }
+      $cols = @{ ok = 'Green'; todo = 'Red'; bad = 'Red'; warn = 'Yellow'; wait = 'Gray' }
+      foreach ($i in $st.items) {
+        Say ("  $($marks[$i.state]) $($i.title)") $cols[$i.state]
+        if ($i.detail -and $i.state -ne 'ok') { Say ("         $($i.detail)") Gray }
+      }
+    }
+    if ($st.left -gt 0) { $code = 1 }
+  }
+  'build' {
+    if ($Canvas -notmatch '^(\d+)x(\d+)$') { throw 'Give -Canvas like 1920x1080' }
+    $bw = [int]$Matches[1]; $bh = [int]$Matches[2]
+    if (-not $Out) { throw 'Give -Out FILE' }
+    $col = New-Collection $bw $bh $Name (Get-OverlayFwd (Get-KitFolder)) $script:MicPlaceholder
+    Write-TextNew $Out ($col | ConvertTo-Json -Depth 40)
+    Say "wrote $Out"
+  }
+  'safety' {
+    $ov = ''
+    if ($Kit) { $ov = Get-OverlayFwd (Get-KitFolder) }
+    $bad = @(Test-Safety (Read-Json $File) $ov)
+    if ($bad.Count -eq 0) { Say "$($File): OK (only the game is captured)" Green } else { Say "$($File): $($bad.Count) problem(s)" Red; $bad | ForEach-Object { Say "  - $_" }; $code = 1 }
+  }
+  default { throw "Unknown -Do $Do (start, setup, serve, check, build, safety)" }
+}
+exit $code
