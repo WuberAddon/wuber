@@ -76,7 +76,7 @@ NETK.UNCONFIRMED_TRIES = 2 -- Qs to an unconfirmed name before it is dropped (an
 NETK.K_SEEN_FRESH = 10     -- a known driver not answering us, whom a whispered K saw this many minutes ago or less (or no age), is asked at once
 
 fb.unconfirmed = {} -- key -> { key, name, at, from, tries }
-fb.rejected = {}    -- key -> when an unconfirmed name was dropped (not taken again for 30 min)
+fb.rejected = fb.rejected or {}    -- key -> when an unconfirmed or unreachable name was dropped (not taken again for 30 min)
 fb.direct = {}      -- key -> { name, at }: drivers whose own D we heard (for K)
 fb.kSentTo = {}     -- key -> when we last sent them a K
 fb.kSent = {}       -- times of our Ks, for the cap
@@ -1312,6 +1312,7 @@ local function pruneFallback(t)
 	older(fb.kSentTo, NETK.GOSSIP_PEER_GAP)
 	pruneHeld(t)
 	older(fb.rejected, NETK.GOSSIP_FRESH)
+	if fb.reachPingAt then older(fb.reachPingAt, NETK.REACH_PING_GAP or 1800) end
 	older(fb.direct, NETK.GOSSIP_FRESH)
 	older(fb.routeHeard, NETK.ADVERT_FRESH)
 	older(fb.bounced, NETK.BOUNCE_KEEP)

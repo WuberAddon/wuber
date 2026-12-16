@@ -36,11 +36,13 @@ local localInt, netInt, now, rememberSeen = BaseMod.localInt, BaseMod.netInt, Ba
 local CX, comm = CommunityMod.CX, CommunityMod.comm
 local whisperKind = TransportMod.whisperKind
 local plain, str, num = W.Plain, W.Str, W.Num
+local qArgs
 
 W.hiddenDrivers = W.hiddenDrivers or {} -- beacons of hidden drivers (shown again at once if unhidden)
 
 NETK.DRIVER_TTL_WHISPER = 660 -- whisper/guild/group drivers stay listed past one closed-window round (600 s) plus jitter
 NETK.PRICE_GRACE_WHISPER = 360 -- how long a whispered price counts; not tied to how long a driver is listed
+NETK.REACH_PING_GAP = 1800 -- 1-per-30m reachability ping whisper for channel drivers with no realm type
 
 local function driverTTL(d)
 	return (d and d.via ~= nil and d.via ~= "CHANNEL") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
@@ -128,6 +130,9 @@ end
 
 local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	fb.unconfirmed[key] = nil -- the driver himself: confirmed (or filtered out below)
+	if (via == "CHANNEL" or via == nil) and fb.rejected[key] and now() - fb.rejected[key] < (NETK.REACH_PING_GAP or 1800) then
+		return
+	end
 	local faction, mine = f[10], W.Faction()
 	if (faction == "H" or faction == "A") and mine ~= "" and faction ~= mine then
 		-- the other faction: not a driver for us
@@ -271,6 +276,32 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	W.DriversChanged()
 	if Mod.noteOnline then Mod.noteOnline(d, was) end
 	if Mod.noteInvite then Mod.noteInvite(d) end
+	-- 2.7.2 (Item 19): channel driver with no realm type (field 29 missing/empty and field 15 realm unknown)
+	-- gets one reachability ping whisper per 30 minutes to drop unreachable cross-realm drivers,
+	-- when our own ruleset is known, respecting outbox room (kRoom) and Q_CAP headroom.
+	local myRuleset = type(W.Ruleset) == "function" and W.Ruleset() or nil
+	if myRuleset and myRuleset ~= "" and d.via == "CHANNEL" and not d.whisperAt and (not theirs or theirs == "")
+		and not (W.DriverBeacon and W.DriverBeacon()) and not W.net.cantSend and addr then
+		local t = now()
+		local last = fb.reachPingAt and fb.reachPingAt[key]
+		if (not last or t - last >= NETK.REACH_PING_GAP) and (not TransportMod.kRoom or TransportMod.kRoom()) then
+			local qSent = fb.qSent
+			if qSent then
+				for i = #qSent, 1, -1 do
+					if t - qSent[i] >= 70 then table.remove(qSent, i) end
+				end
+			end
+			if not qSent or #qSent < (NETK.Q_CAP or 16) - 4 then
+				if W.SendTo(addr, "Q", unpack(qArgs())) then
+					if not fb.reachPingAt then fb.reachPingAt = {} end
+					fb.reachPingAt[key] = t
+					fb.qAt[key] = t
+					fb.qAddr[key] = addr
+					if qSent then qSent[#qSent + 1] = t end
+				end
+			end
+		end
+	end
 end
 
 -- All known drivers, sorted by price, the founder first among equal prices, then by name
@@ -317,7 +348,7 @@ function W.Prominence(d)
 end
 
 local lastPing, lastQHeard = -1000, -1000
-local qArgs -- (defined below, after chanFlag: the fields of every question)
+-- (qArgs is forward-declared at the top of the file, defined below after chanFlag)
 
 -- Q over the channel. Not sent within 20 s of our own Q or of hearing someone else's (the
 -- drivers are answering that one).

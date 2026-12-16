@@ -122,6 +122,7 @@ end)
 
 test("net.update: one player is not enough (nor twice); two different players are; older ones don't count", function()
 	local w, r, Mod, toasts = setup()
+	w:addBot(BOB)
 	beacon(w, BOB, "2.3.1")
 	eq(r.W.NewerVersion(), nil, "one player: not trusted")
 	beacon(w, BOB, "2.4.0")

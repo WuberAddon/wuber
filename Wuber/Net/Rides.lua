@@ -205,8 +205,17 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 			fb.rejected[key] = now()
 		end
 	end
+	local removed = false
 	if W.drivers[key] then
 		W.drivers[key] = nil
+		removed = true
+	end
+	if W.hiddenDrivers and W.hiddenDrivers[key] then
+		W.hiddenDrivers[key] = nil
+		removed = true
+	end
+	if removed then
+		if fb.rejected then fb.rejected[key] = now() end
 		W.Fire("DRIVERS")
 	end
 	local r = W.ride

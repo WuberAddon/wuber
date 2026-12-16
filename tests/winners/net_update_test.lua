@@ -151,6 +151,7 @@ test("breakit Net.Update: a newer-version notice already waiting is not shown ea
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
 	local r = T.rider(w, T.TESTCHAR, { version = "2.3.0" })
 	T.settle(w)
+	w:addBot(T.ANITA)
 	w:enterCombat(r)
 	w:inject(T.ANITA, "D~1~Ratchet~1413~500~500~5000~~open~1~0~~2.3.1", "CHANNEL")
 	w:advance(5.5)

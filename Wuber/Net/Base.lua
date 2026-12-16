@@ -618,6 +618,8 @@ local fb = {
 	booked = {},        -- key -> when they asked us for a ride or it ended paid (driver)
 	bounced = {},       -- key -> { n, at, till }: "No player named" answers to our whispers in a row (any sign she is on ends the row: backOnline)
 	gone = {},         -- key -> true: a Wuber Helper name that bounced, off the Helper's list until she is heard again
+	rejected = {},     -- key -> GetTime() when dropped/rejected (kept for 30 min)
+	reachPingAt = {},  -- key -> GetTime() of last 1-per-30m reachability ping whisper for channel drivers with no realm type
 }
 W.fallback = fb -- read by the tests and /wuber status
 
@@ -632,12 +634,12 @@ end
 
 -- She is on again (a message, a whisper or a public line from her): end the hold-back of a bounced name, the flag and the
 -- row together, and take her as a name again if the bounce had set her aside. The one place that clears either.
-local function backOnline(key)
+local function backOnline(key, keepRejected)
 	if key then fb.gone[key] = nil end -- (heard again: back on the Helper's list, also after the hold-back lapsed)
 	if not (key and (fb.offlineUntil[key] or fb.bounced[key])) then return end
 	fb.wasOff[key] = fb.offlineUntil[key] or fb.wasOff[key] -- (a message lost to that bounce stays lost: Net.Raincheck)
 	fb.offlineUntil[key], fb.bounced[key] = nil, nil
-	if fb.rejected then fb.rejected[key] = nil end
+	if fb.rejected and not keepRejected then fb.rejected[key] = nil end
 end
 
 NETK.NOT_FOUND_WINDOW = 10 -- "No player named" this soon after our whisper to them is ours
