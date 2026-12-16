@@ -2370,7 +2370,7 @@ do
 		if not (s and s.frame and s.frame:IsShown()) then return "sorry screen not shown" end
 		return true
 	end
-	for _, reason in ipairs({ "helper", "crew", "hold" }) do
+	for _, reason in ipairs({ "helper", "crew", "hold", "invite", "group" }) do
 		screen({ id = "sorry_why_" .. reason, side = "rider",
 			title = "Sorry screen: the driver's reason is '" .. reason .. "' (2.7.0)",
 			need = gate("decline reason screen (W.ride on the sorry screen)", function(W) return type(W.UI) == "table" end),
