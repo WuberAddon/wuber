@@ -1155,9 +1155,11 @@ local function maybeGossip(addr, key, kind, f)
 		return
 	end
 	if capLeft(fb.kSent, t, amFounder() and NETK.GOSSIP_CAP * 2 or NETK.GOSSIP_CAP) <= 0 then return end
+	if TransportMod.kRoom and not TransportMod.kRoom() then return end
 	fb.kSentTo[key] = t
 	fb.kSent[#fb.kSent + 1] = t
 	W.After(0.5 + math.random() * 1.5, function()
+		if TransportMod.kRoom and not TransportMod.kRoom() then return end
 		local fresh = founderQ and names or gossipNames(key)
 		if #fresh > 0 and newsFor(key, fresh, now()) then W.SendTo(addr, "K", unpack(fresh)) end
 	end)

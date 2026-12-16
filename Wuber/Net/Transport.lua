@@ -6,7 +6,7 @@
 --   W.LeaveGroup, W.AcceptInvite, W.AcceptSummon, W.IsWarlock,
 --   NETK.{CANT_SEND_PROBE,MAX_LOW,FLY_QUEUED,SAME_QUIET}, W.SendRoute / Mod.sendRoute (the guild and group route's Q or K),
 --   Mod.dropped(kind) (one message given up, counted in W.net.dropped and by kind in W.net.droppedBy), Mod.answersWaiting()
---   (Net.Beacons: the waiting whispers that are not a K), Mod.flyRoom() and
+--   (Net.Beacons: the waiting whispers that are not a K), Mod.flyRoom(), Mod.kRoom() (Net.Discovery: whether the outbox has room for a whispered K), and
 --   Mod.queuedFor(kind, key) (Net.Flights: is there room for a flight price, is one still waiting for this player),
 --   Mod.namesLeft(key, text) (set by Net.Discovery: called when a whispered K has left for that player)
 -- Internals: COALESCE, ROUTE, transmitRoute, enqueue, hideInvitePopup, money, whisperKind, ASK / ask (the "can this player be whispered?"
@@ -1113,6 +1113,16 @@ function Mod.flyRoom()
 		if item.prio == 4 then low = low + 1 end
 	end
 	return low < NETK.FLY_QUEUED
+end
+-- Net.Discovery: whether the outbox still has room for a whispered K (fewer than MAX_LOW whisper-fallback messages
+-- waiting and queue below MAX_QUEUE), so a full line is not queued only to be dropped at once.
+function Mod.kRoom()
+	if #queue >= NETK.MAX_QUEUE then return false end
+	local low = 0
+	for _, item in ipairs(queue) do
+		if item.prio == 2 and item.chan == "WHISPER" then low = low + 1 end
+	end
+	return low < NETK.MAX_LOW
 end
 function Mod.queuedFor(kind, key)
 	for _, item in ipairs(queue) do

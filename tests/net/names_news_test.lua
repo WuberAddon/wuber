@@ -279,3 +279,34 @@ for _, how in ipairs({ "at once", "late", "ride" }) do
 		end
 	end)
 end
+
+test("names for peers: a full outbox skips sending a K instead of dropping it, and sends it once room opens", function()
+	local w = T.newWorld()
+	local f = founder(w)
+	local NETK = f.W.Mod("Net.Base").NETK
+	local TM = f.W.Mod("Net.Transport")
+	directory(f, { { "Lock Aone", 30 }, { "Lock Bone", 60 } })
+	w:addBot("Old Rider")
+	for i = 1, (NETK.BURST or 10) + NETK.MAX_LOW do
+		local name = "Busy " .. string.char(64 + ((i - 1) % 26) + 1) .. string.char(64 + math.floor((i - 1) / 26) + 1) .. "one"
+		w:addBot(name)
+		TM.enqueue("WHISPER", name, "Q", "Q~1~0", nil)
+	end
+	ok(f.W.QueueLength() >= NETK.MAX_LOW, "setup: outbox is full (" .. f.W.QueueLength() .. " queued)")
+	local droppedBefore = (f.W.net.droppedBy and f.W.net.droppedBy.K) or 0
+	w:inject("Old Rider", "Q~1~0", "WHISPER", f)
+	for s = 1, 6 do
+		w:advance(0.5)
+		if f.W.QueueLength() < NETK.MAX_LOW then
+			TM.enqueue("WHISPER", "Busy AAone", "Q", "Q~1~0", nil)
+		end
+	end
+	local droppedAfter = (f.W.net.droppedBy and f.W.net.droppedBy.K) or 0
+	eq(droppedAfter - droppedBefore, 0, "no K dropped when the outbox is full")
+	eq(#left(w, ANITA, "K", "Old Rider"), 0, "no K left while the outbox was full")
+	-- drain the outbox, then ask again without waiting GOSSIP_PEER_GAP
+	w:advance(20)
+	ask(w, f, "Old Rider")
+	eq(#left(w, ANITA, "K", "Old Rider"), 1, "once room opens, her next question gets the K")
+	T.clean(w)
+end)
