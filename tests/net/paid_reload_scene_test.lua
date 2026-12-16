@@ -144,7 +144,7 @@ local function runOneScene(cfg)
 			for _ = 1, 4 do
 				dc = getDriver()
 				b = dc.env.WuberDriveButton
-				if b and H.visible(b) then dc:click(b) end
+				if b and H.visible(b) then dc:clickOn(b) end
 				if waitFor(w, function()
 					local rit = w.rituals and w.rituals[cp.name]
 					return rit and rit.stage == "channel"
@@ -227,7 +227,7 @@ local function runOneScene(cfg)
 				local dc = getDriver()
 				local b = dc.env.WuberDriveButton
 				if cust() == nil then break end
-				if b and H.visible(b) then dc:click(b) end
+				if b and H.visible(b) then dc:clickOn(b) end
 				waitFor(w, function() return cust() == nil end, 2)
 			end
 			return cust() == nil
