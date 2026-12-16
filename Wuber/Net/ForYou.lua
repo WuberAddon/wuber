@@ -79,6 +79,7 @@ local function homeSuggestion()
 	if not bind then return nil end
 	local place = type(W.ExactPlace) == "function" and W.ExactPlace(bind) or nil
 	if not place then return nil end
+	if type(W.AlreadyAt) == "function" and W.AlreadyAt(place.name) then return nil end
 	if not hearthOnCooldown() then return nil end
 	local driver = bestOpenDriver(function(d)
 		if d.dest == place.name then return true end

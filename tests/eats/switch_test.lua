@@ -113,8 +113,7 @@ test("eats switch: eatsOff saved: the card says off; /wuber eats on turns it on 
 	if type(Eats) ~= "table" then return end
 	eq(Eats.IsOn(), false, "Eats is off")
 	local card = E.card(c)
-	ok(card and H.visible(card), "the card shows")
-	eq(card and E.text(card.title), c.W.L["Wuber Eats is off (Settings)"], "the off line")
+	ok(card and not H.visible(card), "the card is hidden when off")
 	c:slash("/wuber eats on")
 	eq(Eats.IsOn(), true, "on at once, no reload")
 	eq(c.W.db.eatsOff, nil, "nothing saved for on (the default)")
@@ -127,8 +126,7 @@ test("eats switch: eatsOff saved: the card says off; /wuber eats on turns it on 
 	eq(c.W.db.eatsOff, true, "saved off")
 	n, last = E.fired(c, "EATS")
 	eq(last, "off", "EATS off")
-	ok(card and H.visible(card), "the card shows again")
-	eq(card and E.text(card.title), c.W.L["Wuber Eats is off (Settings)"], "the off line again")
+	ok(card and not H.visible(card), "the card hides again when off")
 	-- a second off fires nothing new
 	local before = E.fired(c, "EATS")
 	c:slash("/wuber eats off")

@@ -110,15 +110,15 @@ test("eats quick C3: /wuber eats on prints Wuber Eats is on. once", function()
 	T.clean(w)
 end)
 
-test("eats quick C4: Eats setting has description and off card tap opens Settings at Eats row", function()
+test("eats quick C4: Eats setting has description and off card is hidden", function()
 	if not T.HAVE_UI then return end
 	local w = T.newWorld()
 	local c = E.mage(w, T.TESTCHAR, { saved = { Wuber = { eatsOff = true } } })
 	T.settle(w)
 	local card = E.card(c, 320)
-	ok(card and H.visible(card), "off card shows")
-	ok(card and card.offTap and H.visible(card.offTap), "off card has a visible tap target")
-	if card and card.offTap then c:clickOn(card.offTap) end
+	ok(card and not H.visible(card), "off card is hidden")
+	ok(not (card and card.offTap and H.visible(card.offTap)), "off tap target is hidden")
+	c.W.UI.OpenSettings("eats")
 	w:advance(0.5)
 	ok(c.W.UI.state and c.W.UI.state.settingsOpen == true, "Settings opened")
 	local st = c.W.UI.settings

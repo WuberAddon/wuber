@@ -33,6 +33,7 @@ test("net.for_you: home only while Hearthstone (6948) is on cooldown; secret/unr
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	w:move(r.player.name, "Barrens")
 
 	r:setBindLocation("Orgrimmar")
 	-- Not on cooldown -> nothing
@@ -76,6 +77,27 @@ test("net.for_you: home only while Hearthstone (6948) is on cooldown; secret/unr
 	r:fire("BAG_UPDATE_COOLDOWN")
 	eq(#r.W.ForYou(), 0, "secret bind location gives nothing")
 	r:unsecret()
+
+	T.clean(w)
+end)
+
+test("net.for_you: home skipped when AlreadyAt the bind location", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+
+	r:setBindLocation("Orgrimmar")
+	addDriver(r, "d1", "Fastlock", "Orgrimmar", 2000, "open")
+	r:setItemCooldown(6948, r.env.GetTime(), 1800, 1)
+	r.W.ForYouInvalidate()
+	eq(#r.W.ForYou(), 0, "already in Orgrimmar: no home suggestion")
+
+	w:move(r.player.name, "Barrens")
+	r.W.ForYouInvalidate()
+	local list = r.W.ForYou()
+	eq(#list, 1, "away in The Barrens: home suggestion returns")
+	eq(list[1].kind, "home", "kind is home")
+	eq(list[1].place, "Orgrimmar", "place is Orgrimmar")
 
 	T.clean(w)
 end)
@@ -133,6 +155,7 @@ test("net.for_you: never in combat, 10s cache throttle, event invalidation, 3-it
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	w:move(r.player.name, "Barrens")
 
 	r:setBindLocation("Orgrimmar")
 	r:setItemCooldown(6948, r.env.GetTime(), 1800, 1)

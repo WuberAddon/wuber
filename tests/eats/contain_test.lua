@@ -92,8 +92,7 @@ test("eats contain: three Eats errors switch Eats off for the session with the e
 	Eats.Safe("test", function() ran = ran + 1 end)
 	eq(ran, 0, "nothing of Eats runs once it is off for the session")
 	local card = E.card(c)
-	ok(card and H.visible(card), "the card shows")
-	eq(card and E.text(card.title), W.L["Wuber Eats is unavailable on this client (it hit an error)"], "the error text")
+	ok(card and not H.visible(card), "the card hides when unavailable after errors")
 	-- nothing saved as off
 	eq(W.db.eatsOff, nil, "not saved as off")
 	for _, k in ipairs(E.keys(W.db)) do ok(not k:lower():find("eats", 1, true), "saved key " .. k) end

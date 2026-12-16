@@ -221,46 +221,12 @@ local function drawOn(card)
 end
 
 local function draw(card)
-	local state, why = Eats.CardState(), nil
-	if state == "unavailable" then state, why = Eats.State() end
-	if state == "on" then
+	if Eats.CardState() == "on" then
 		drawOn(card)
 		return
 	end
 	hideOn(card)
-	if state ~= "unavailable" and state ~= "off" then
-		card:Hide() -- hidden (the card setting)
-		return
-	end
-	if card.offTap then card.offTap:Hide() end
-	local y = PAD
-	if state == "off" then
-		y = line(card, card.title, WORDS.off, y)
-		y = line(card, card.reason, nil, y)
-		y = line(card, card.detailsLabel, nil, y)
-		y = line(card, card.details, nil, y)
-		card:SetAlpha(1)
-		if not card.offTap then
-			card.offTap = CreateFrame("Button", nil, card)
-			card.offTap:RegisterForClicks("LeftButtonUp")
-			card.offTap:SetScript("OnClick", function() Eats.Safe("card-off-tap", function()
-				local ui = W.UI
-				if type(ui) == "table" and type(ui.OpenSettings) == "function" then ui.OpenSettings("eats") end
-			end) end)
-			T.Tip(card.offTap, WORDS.off)
-		end
-		card.offTap:ClearAllPoints()
-		card.offTap:SetAllPoints(card)
-		card.offTap:Show()
-	else
-		y = line(card, card.title, why == "error" and WORDS.broken or WORDS.unavailable, y)
-		y = line(card, card.reason, why ~= "error" and REASON[why] or nil, y)
-		y = line(card, card.detailsLabel, WORDS.details, y)
-		y = line(card, card.details, detailsText(why), y)
-		card:SetAlpha(0.6) -- greyed: nothing on it can be used
-	end
-	card:SetHeight(y - GAP + PAD)
-	card:Show()
+	card:Hide()
 end
 
 -- drawn under Eats.Safe; once Eats is off for the session (the error budget spent) Eats.Safe runs nothing, so the card
