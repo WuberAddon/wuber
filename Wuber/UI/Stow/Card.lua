@@ -334,7 +334,8 @@ local function drawRow(r, e, day, w)
 	local status = ""
 	if e.done then status = WORDS.done
 	elseif here.here then status = WORDS.here
-	elseif here.reason then status = REASON[here.reason] end
+	elseif here.reason then status = REASON[here.reason]
+	else status = W.Lf("Go to %s", place) end
 	r.status:SetTextColor(T.RGB((here.here and not e.done) and "gold" or "muted"))
 	y = put(r.status, r, PAD, y, status)
 	y = put(r.surprise, r, PAD, y, spot.surprise and WORDS.another or nil)
@@ -526,8 +527,8 @@ local function buildPage()
 	local f = Stow.PageFrame(body, WORDS.title, function() UI.Show("home") end)
 	local s = { frame = f }
 	s.scroll = T.Scroll(f, { lift = 8 })
-	s.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -56)
-	s.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 6)
+	s.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -52)
+	s.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
 	s.enter = function()
 		fill()
 		local shelf = s.scroll.content.wuberStowShelf

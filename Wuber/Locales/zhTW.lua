@@ -4546,6 +4546,8 @@ L["Streaming: login cover marker"] = "直播：登入遮擋標記"
 L["A tiny mark the Wuber Streamer Kit looks for."] = "Wuber Streamer Kit 會尋找的一個小標記。"
 L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."] = "開啟：你在遊戲世界中時，Wuber 會在遊戲畫面左上角畫一個很小的雙色方塊。Wuber Streamer Kit 會在 OBS 中尋找它，只有方塊在時才在直播中顯示你的遊戲，因此登入畫面和你的帳號名稱永遠不會出現在觀眾面前。工具包的疊加層會遮住這個方塊。不會向其他玩家傳送任何內容。關閉：不畫方塊。"
 L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "直播 串流 實況主 obs 登入 遮擋 標記 帳號 名稱 隱藏 隱私 工具包"
+-- UI/Stow/Card.lua
+L["Go to %s"] = "前往 %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"
