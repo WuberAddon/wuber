@@ -47,3 +47,25 @@ test("Core.Runtime: per-event cache cuts repeat game calls and clears after OnEv
 
 	env.UnitName, env.InCombatLockdown, env.IsInGroup, env.IsInInstance = origUnit, origCombat, origGroup, origInst
 end)
+
+test("Core.Runtime: old build keys in blockedBuild and provenBuild are pruned on load while current build is kept", function()
+	local w = T.newWorld()
+	local cur = "71037"
+	local c = T.rider(w, "Bob", {
+		saved = {
+			Wuber = {
+				blockedBuild = { ["70938"] = { trade = true }, ["70959"] = { chat = true }, [cur] = { invite = true } },
+				provenBuild = { ["70938"] = { summon = true }, ["70959"] = { trade = true }, [cur] = { summon = true } },
+			},
+		},
+	})
+	local db = c.W.db
+	eq(c.W.Build(), cur, "current build matches seeded cur")
+	eq(db.blockedBuild["70938"], nil, "old blockedBuild 70938 pruned")
+	eq(db.blockedBuild["70959"], nil, "old blockedBuild 70959 pruned")
+	ok(type(db.blockedBuild[cur]) == "table" and db.blockedBuild[cur].invite == true, "current blockedBuild kept")
+	eq(db.provenBuild["70938"], nil, "old provenBuild 70938 pruned")
+	eq(db.provenBuild["70959"], nil, "old provenBuild 70959 pruned")
+	ok(type(db.provenBuild[cur]) == "table" and db.provenBuild[cur].summon == true, "current provenBuild kept")
+	T.clean(w)
+end)
