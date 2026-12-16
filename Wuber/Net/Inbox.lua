@@ -103,7 +103,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		local slots = W.Mod("Net.ChannelSlots")
 		if slots.noteVersion then W.Safe("old client", slots.noteVersion, key, kind, f) end
 	end
-	BaseMod.backOnline(key) -- over any route: she is on, whatever "No player named" said before
+	BaseMod.backOnline(key, chan ~= "WHISPER") -- over any route: she is on, whatever "No player named" said before (channel does not clear whisper-bounce rejection)
 	if chan == "GUILD" or chan == "PARTY" or chan == "RAID" then
 		-- the guild and group route (Net.GroupRoute): only a Q (answered by whisper, the asker never pushed to) and a K
 		-- (names to ask, never shown). Everything else here is dropped: no D or X counted, no contact, no K back, no
