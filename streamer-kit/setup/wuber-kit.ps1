@@ -557,9 +557,11 @@ function Set-WsConfig([string]$obs, [string]$kitFolder, [string]$stamp) {
     [void](Save-Backup $kitFolder $f $stamp)
   }
   $new['server_enabled'] = $true; $new['auth_required'] = $true; $new['first_load'] = $false
-  if (-not $new['server_password']) { $new['server_password'] = New-Password }
+  $own = [bool]$new['server_password']
+  if (-not $own) { $new['server_password'] = New-Password }
   [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $f))
   Write-TextAtomic $f ($new | ConvertTo-Json)
+  if ($own) { return 'on-own' }
   return 'on'
 }
 function Test-HasCover($col) {
@@ -923,7 +925,10 @@ function Invoke-Setup {
     Say ("  [ok] Added the scene collection ""$($slot[0])"" to OBS. Your other scene collections were not touched.") Green
     $mine = Find-Mine $obs $kitFolder
   }
-  if ((Set-WsConfig $obs $kitFolder $stamp) -eq 'on') {
+  $wsDone = Set-WsConfig $obs $kitFolder $stamp
+  if ($wsDone -eq 'on-own') {
+    Say '  [ok] Switched on OBS''s WebSocket server for the login cover (used from this PC only). Your own port and password were kept.' Green
+  } elseif ($wsDone -eq 'on') {
     Say '  [ok] Switched on OBS''s WebSocket server for the login cover (used from this PC only, with a long random password).' Green
   } else {
     Say '  [ok] OBS''s WebSocket server is on: the login cover uses it from this PC.' Green

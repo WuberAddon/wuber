@@ -452,6 +452,14 @@ class SetupTool(unittest.TestCase):
         self.assertEqual((cfg["server_enabled"], cfg["auth_required"], cfg["server_port"], cfg["alerts_enabled"]), (True, True, 4477, False))
         self.assertTrue(cfg["server_password"])
         self.assertTrue([f for d, _, fs in os.walk(os.path.join(self.kit, "backups")) for f in fs if f == "config.json"])
+        # switched off, with a password of their own (a Stream Deck, say): on, and the words say their password was kept
+        with open(self.ws_config(), "w", encoding="utf-8") as fh:
+            json.dump({"server_enabled": False, "server_port": 4478, "auth_required": True, "server_password": "my-deck-password"}, fh)
+        out = self.setup_ok()
+        cfg = load(self.ws_config())
+        self.assertEqual((cfg["server_enabled"], cfg["server_port"], cfg["server_password"]), (True, 4478, "my-deck-password"))
+        self.assertIn("Your own port and password were kept", out)
+        self.assertNotIn("random password", out)
 
     def test_the_login_cover_is_on_in_the_saved_file_and_sits_above_the_game(self):
         self.setup_ok()
