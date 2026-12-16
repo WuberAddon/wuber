@@ -74,7 +74,7 @@ end
 local function scrollToRealmRow(w)
 	local st = w.UI and w.UI.settings
 	if not st then return end
-	-- (2.7.1) the Streaming and Effects rows sit above the Realm type row: their heights move the realm row down by as much
+	-- (2.7.1) the Streaming and Effects rows sit above the Realm type row (2.7.2: the Streaming pair above Theme): their heights move the realm row down by as much
 	local streamRow = st.controls and st.controls.streamHide and st.controls.streamHide.row
 	local fxRow = st.controls and st.controls.fxWindow and st.controls.fxWindow.row
 	local markRow = st.controls and st.controls.streamMark and st.controls.streamMark.row -- (2.7.2) the login cover marker row too
