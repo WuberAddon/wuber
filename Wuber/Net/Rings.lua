@@ -564,11 +564,13 @@ end
 -- Hook 4 (Net.Discovery gossipNames): the names of a K, first-hand only, freshest first, as many as the K allows.
 function Mod.names(except)
 	local B, D = base(), W.Mod("Net.Discovery")
-	local t, me = B.now(), B.myKey()
+	local t, me, rs = B.now(), B.myKey(), type(W.Ruleset) == "function" and W.Ruleset() or nil
+	if rs == "" then rs = nil end
 	local NETK = B.NETK
 	local list = {}
-	local function add(key, name, at)
-		if key ~= except and key ~= me and not W.IsHidden(key) and D.goodName(name) then
+	local function add(key, name, at, drs)
+		if key ~= except and key ~= me and not W.IsHidden(key) and D.goodName(name)
+			and not (rs and drs and drs ~= "" and drs ~= rs) then
 			list[#list + 1] = { key = key, name = D.goodName(name), at = at }
 		end
 	end
@@ -579,11 +581,11 @@ function Mod.names(except)
 	if b then
 		local ring = current()
 		for _, d in ipairs(ring.members) do
-			if W.SamePlace(d.dest, b.dest) and t - (d.heard or 0) <= ring.window then add(d.key, d.name, d.heard or 0) end
+			if W.SamePlace(d.dest, b.dest) and t - (d.heard or 0) <= ring.window then add(d.key, d.name, d.heard or 0, d.ruleset) end
 		end
 	else
 		for key, e in pairs(B.fb.direct) do
-			if t - e.at <= K.NAMES_FRESH then add(key, e.name, e.at) end
+			if t - e.at <= K.NAMES_FRESH then add(key, e.name, e.at, e.ruleset) end
 		end
 	end
 	table.sort(list, function(a, c)
