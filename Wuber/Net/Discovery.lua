@@ -188,11 +188,13 @@ end
 local function rememberPeer(key, name, addr)
 	local list, stamp = peerList(), clock()
 	local p = list[key]
-	if type(p) ~= "table" then
+	local isNew = type(p) ~= "table"
+	if isNew then
 		p = { ruleset = W.Ruleset() }
 	elseif p.ruleset then
 		p.ruleset = W.Ruleset() or p.ruleset -- heard here now; an old untagged entry stays untagged
 	end
+	p.heardOn = not p.ruleset and (isNew or p.heardOn) and W.ServerId() or nil -- (W.SeenHere)
 	p.name, p.addr, p.at = name, addr, stamp
 	list[key] = p
 	prunePeers(stamp)

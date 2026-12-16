@@ -456,7 +456,7 @@ function W.PlaceForMe(p)
 	local usable = call(W.PlaceUsable, p) -- (the one side rule, once it is here; nil while it is not)
 	if usable ~= nil then return usable ~= false end
 	local mine = W.Faction and W.Faction() or "" -- ("H", "A", or "" while unknown)
-	return p.side == nil or (mine ~= "H" and mine ~= "A") or p.side == mine
+	return p.side == nil or p.side == "B" or (mine ~= "H" and mine ~= "A") or p.side == mine
 end
 
 -- Whether destination `dest` is a town or dungeon inside zone `zone` (both names as written in W.PLACES).
@@ -647,10 +647,11 @@ end
 -- (2.7.0) Faction, flight masters and the wire
 ---------------------------------------------------------------------------
 
--- A place's faction: "H", "A", or nil (both). p: a W.PLACES entry or a name.
+-- A place's faction: "H", "A", or nil (both). p: a W.PLACES entry, Stow.POOL entry, or a name.
 function W.PlaceSide(p)
 	if type(p) ~= "table" then p = exact(p) end
-	return type(p) == "table" and p.side or nil
+	local s = type(p) == "table" and p.side or nil
+	return (s == "H" or s == "A") and s or nil
 end
 
 -- Whether a place is for a character of side ("H" or "A"; nil: this character's): its own side's and neutral places.
@@ -664,7 +665,7 @@ function W.PlaceUsable(p, side)
 	if side ~= "H" and side ~= "A" then return true end
 	if type(p) ~= "table" then p = exact(p) end
 	if type(p) ~= "table" then return true end
-	return p.side == nil or p.side == side
+	return p.side == nil or p.side == "B" or p.side == side
 end
 
 -- A flight master's world position (W.TAXI, Core.Flights: read when asked): continent, wx, wy; nil when not known.

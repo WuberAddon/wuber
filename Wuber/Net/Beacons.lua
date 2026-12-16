@@ -111,16 +111,31 @@ end
 -- summon in whole seconds, 10..900, or nil), rank (2.4 field 22: verified summons, 1..99999, or nil) }
 -- via: "CHANNEL", or "WHISPER" (the whisper fallback: the driver answering our Q, or telling
 -- us of a change). Field 14 (whisper fallback): "1" when the driver hears others on the channel.
+local function unlist(key)
+	if W.drivers[key] then
+		W.drivers[key] = nil
+		W.Fire("DRIVERS")
+	end
+end
+
 local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	fb.unconfirmed[key] = nil -- the driver himself: confirmed (or filtered out below)
 	local faction, mine = f[10], W.Faction()
 	if (faction == "H" or faction == "A") and mine ~= "" and faction ~= mine then
 		-- the other faction: not a driver for us
 		fb.rejected[key] = now() -- and not taken from a K again for 30 min (no Q, D, Q... each K)
-		if W.drivers[key] then
-			W.drivers[key] = nil
-			W.Fire("DRIVERS")
-		end
+		unlist(key)
+		return
+	end
+	-- 2.7.1: a driver whose own realm name reads as another ruleset (field 15) is not a driver for us
+	local theirs = W.RulesetOf(W.CleanRealm(f[15]))
+	local ours = theirs and W.Ruleset()
+	if ours and theirs ~= ours then
+		fb.rejected[key] = now()
+		W.hiddenDrivers[key] = nil
+		local saved = W.db and W.db.seenDrivers and W.db.seenDrivers[key]
+		if saved then saved.ruleset = theirs end -- (heard before: W.SeenHere now leaves it out)
+		unlist(key)
 		return
 	end
 	local old = W.drivers[key] or W.hiddenDrivers[key]

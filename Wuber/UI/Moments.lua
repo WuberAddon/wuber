@@ -792,7 +792,7 @@ function UI.FirstFareCard()
 	local nextRung = type(W.RANKS) == "table" and W.RANKS[rung + 1] or nil
 	local nextAt = (info and N(info.nextAt)) or (nextRung and N(nextRung.at)) or 10
 	local nextTitle = (nextRung and S(nextRung.title)) or "Cabbie"
-	local who = S(ff.who) and W.ShowName(S(ff.who), "rider", "as") or "Rider"
+	local who = S(ff.who) and W.ShowName(S(ff.who), "rider") or "Rider"
 	local copper = N(ff.copper) or 0
 	rankCard = rankCard or buildRankCard()
 	ui.rankCard = rankCard
@@ -973,7 +973,6 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how)
 	local info = type(DR) == "table" and type(DR.RankInfo) == "function" and DR.RankInfo() or nil
 	if type(info) == "table" and (N(info.rung) or 1) >= 2 then return end
 	local who = S(name)
-	if who and type(W.Short) == "function" then who = S(call(W.Short, who)) or who end
 	ch.firstFare = { copper = copper, who = who or "Rider" }
 	UI.FirstFareCard()
 end)

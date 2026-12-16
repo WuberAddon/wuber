@@ -293,3 +293,37 @@ test("place words: a zone lists its drivers; unsure words go into Where to?; hel
 	eq(#w.errors, 0, table.concat(w.errors, "; "))
 	T.clean(w)
 end)
+
+test("place words: W.PLACES and Stow.POOL have one side per place, no cross-faction duplicates, and W.PlaceUsable honours B", function()
+	local w, _, W = sided("Horde")
+	local seenPlace = {}
+	for _, p in ipairs(W.PLACES) do
+		ok(not seenPlace[p.name], p.name .. ": no duplicate in W.PLACES")
+		seenPlace[p.name] = true
+		ok(p.side == nil or p.side == "H" or p.side == "A", p.name .. ": valid side in W.PLACES")
+	end
+	local Stow = W.Mod("Stow.Core")
+	local seenPool = {}
+	for _, spot in ipairs(Stow.POOL) do
+		ok(not seenPool[spot.name], spot.name .. ": no duplicate in Stow.POOL")
+		seenPool[spot.name] = true
+		ok(spot.side == "H" or spot.side == "A" or spot.side == "B", spot.name .. ": valid side in Stow.POOL")
+		eq(spot.side, W.PlaceSide(spot.name) or "B", spot.name .. ": Stow.POOL side matches W.PLACES")
+		eq(W.PlaceUsable(spot, "H"), spot.side == "B" or spot.side == "H", spot.name .. ": PlaceUsable for H")
+		eq(W.PlaceUsable(spot, "A"), spot.side == "B" or spot.side == "A", spot.name .. ": PlaceUsable for A")
+		eq(W.PlaceSide(spot), (spot.side == "H" or spot.side == "A") and spot.side or nil, spot.name .. ": PlaceSide normalises B")
+	end
+	for _, side in ipairs({ "H", "A" }) do
+		local other = side == "H" and "A" or "H"
+		for _, p in ipairs(W.PLACES) do
+			local hits = W.SearchPlaces(p.name, 50, side)
+			local seenHit = {}
+			for _, h in ipairs(hits) do
+				ok(not seenHit[h.name], side .. " SearchPlaces(" .. p.name .. "): no duplicate " .. h.name)
+				seenHit[h.name] = true
+				ok(h.side ~= other, side .. " SearchPlaces(" .. p.name .. "): no enemy place " .. h.name)
+			end
+		end
+	end
+	T.clean(w)
+end)
