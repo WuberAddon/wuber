@@ -648,6 +648,7 @@ test("creator: only W.CREATOR names, never claimable; W.Prominence and the tie-b
 	settle(w)
 	ok(r.W.IsCreator("Anita Lift") and r.W.IsCreator("Wuber Rocks") and not r.W.IsCreator("Wuber TestCharacter"), "W.IsCreator")
 	local prom = need(r.W.Prominence, "W.Prominence")
+	for _, n in ipairs({ "Aaron Ash", ANITA, BOB, "Cal Brown", "Evil Guy" }) do w:addBot(n) end
 	w:inject("Aaron Ash", D({ price = 5000, service = "Anita Lift" }), "CHANNEL")
 	w:inject(ANITA, D({ price = 5000, service = "Wuber" }), "CHANNEL")
 	w:inject(BOB, D({ price = 9000 }), "CHANNEL")
