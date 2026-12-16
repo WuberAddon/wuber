@@ -419,12 +419,7 @@ end
 -- (N busy) instead of being left waiting; a cancel by the rider needs no answer.
 local function rideGone(key, r, reason)
 	NET.rides[key] = nil
-	if r.over then return end
-	if (r.stage or 0) >= STAGE_RANK.summoning then
-		r.over = true
-		W.SendStage(r.id, "done", r.buyer)
-		return
-	end
+	if r.over or (r.stage or 0) >= STAGE_RANK.summoning then return end
 	if NET.cancelled[key] and now() - NET.cancelled[key] <= CANCEL_HOLD then return end
 	W.DeclineRequest(r.id, reason or "busy", r.buyer)
 end
@@ -827,6 +822,17 @@ W.Listen("DRIVE_REMOVED", function(c, why)
 			reason = "invite"
 		elseif why == "expired" and c.busy then
 			reason = "group"
+		end
+	end
+	if why == "missing" and not r.over and (r.stage or 0) >= STAGE_RANK.summoning then
+		r.over = true
+		for i = #W.incoming, 1, -1 do
+			local inc = W.incoming[i]
+			if inc.id == r.id and inc.buyerKey == key then
+				table.remove(W.incoming, i)
+				W.Fire("REQUESTS", W.incoming)
+				break
+			end
 		end
 	end
 	rideGone(key, r, reason)
