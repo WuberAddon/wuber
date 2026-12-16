@@ -134,7 +134,7 @@ test("v24 words: Messages list shows titles and short whens without body text; t
 	local d = T.driver(w, T.BOB)
 	T.settle(w)
 	openMessages(w, d)
-	ok(#d:findText("Your whispers. Tap one to change it.", nil, true) > 0, "intro line")
+	eq(#d:findText("Your whispers. Tap one to change it.", nil, true), 0, "intro line removed")
 	local titles = {
 		"Greeting", "Price", "Offer", "You're next", "Welcome, please pay", "Thanks",
 		"Thanks for the tip", "Paid too little", "Already in a group", "Blocked",
@@ -144,9 +144,9 @@ test("v24 words: Messages list shows titles and short whens without body text; t
 	for _, title in ipairs(titles) do
 		ok(#d:findText(title, nil, true) > 0, "shows title " .. title)
 	end
-	ok(#d:findText("when someone asks", nil, true) > 0, "Price shows short when")
+	eq(#d:findText("when someone asks", nil, true), 0, "Price short when hidden on list")
 	eq(#d:findText("when someone asks what it costs", nil, true), 0, "Price long when hidden on list")
-	ok(#d:findText("to a buyer in public chat", nil, true) > 0, "Offer shows short when")
+	eq(#d:findText("to a buyer in public chat", nil, true), 0, "Offer short when hidden on list")
 	eq(#d:findText("when they pay more than your price", nil, true), 0, "Thanks for the tip has no when on list")
 	eq(#d:findText("when the trade is short", nil, true), 0, "Paid too little has no when on list")
 	eq(#d:findText("please accept the summon", nil, true), 0, "no message body text on list")

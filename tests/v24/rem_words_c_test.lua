@@ -146,7 +146,7 @@ test("v24 words c: 4 Earnings: 'an hour' line, short stats line with its tooltip
 	eq(count(a, "hollow: under 30"), 0, "the rule is not on the screen")
 	-- the heatmap
 	eq(plain(e.heat.title:GetText()), "Best hours, last 7 days", "the heatmap title")
-	eq(plain(e.heat.sub:GetText()), "tap a square", "its second line")
+	eq(e.heat.sub, nil, "no duplicate tap-a-square line")
 	eq(count(a, "peak hours"), 0, "no 'peak hours'")
 	T.clean(w)
 end)
