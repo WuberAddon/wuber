@@ -780,9 +780,24 @@ end
 local loginFns = {}
 function W.OnLogin(fn) loginFns[#loginFns + 1] = fn end
 
+local function pruneBuildTable(tbl, cur)
+	if type(tbl) ~= "table" then return end
+	for k in pairs(tbl) do
+		if k ~= cur then tbl[k] = nil end
+	end
+end
+
+local function pruneOldBuilds(db)
+	if type(db) ~= "table" then return end
+	local cur = W.Build()
+	pruneBuildTable(db.blockedBuild, cur)
+	pruneBuildTable(db.provenBuild, cur)
+end
+
 W.On("ADDON_LOADED", function(name)
 	if W.Plain(name) ~= ADDON then return end
 	W.InitDB()
+	pruneOldBuilds(W.db)
 	-- the saved choice of English and the language gate's saved test switch (Core/Locale.lua): the game hands saved
 	-- settings over only now
 	if type(W.Locale) == "table" and type(W.Locale.Saved) == "function" then W.Safe("locale", W.Locale.Saved, W.db) end
@@ -807,7 +822,10 @@ W.On("PLAYER_ENTERING_WORLD", function()
 end)
 
 W.On("PLAYER_LOGIN", function()
-	if not W.db then W.InitDB() end
+	if not W.db then
+		W.InitDB()
+		pruneOldBuilds(W.db)
+	end
 	learnName()
 	if W.CheckModules then W.Safe("modules", W.CheckModules) end
 	for i = 1, #loginFns do
