@@ -9,11 +9,12 @@ SPDX-License-Identifier: GPL-3.0-only (Wuber Streamer Kit, see NOTICE.md)
 
 Scenes: Wuber - Live (game, masks, panel, game audio, mic), Wuber - Starting soon, Wuber - Be right back (the AFK scene: a Back soon
 card and the panel, no game, no mic), Wuber - Auto away (a copy of Be right back that only the auto-protect macros use), Wuber - Privacy screen, and the nested Wuber - Masks.
+The bottom bar sits on top in Live, Starting soon, Be right back and Auto away (it hides where the Windows taskbar pops up).
 
 Safety by construction:
   * the game is a Game Capture of the one WoW window; no Display Capture, no Window Capture, no web browser anywhere
     (tools/check_collection.py fails if one appears);
-  * the only Browser Sources are LOCAL HTML FILES of this kit (panel, masks, banner): they are OBS's own embedded pages, not a web browser;
+  * the only Browser Sources are LOCAL HTML FILES of this kit (panel, masks, banner, bottom bar): they are OBS's own embedded pages, not a web browser;
   * the game audio and the mic sit INSIDE the Live scene, so in every other scene they are not mixed at all: OBS mixes only the
     sources of the scene on air;
   * the masks page and the game are sized to the game window and both fitted to the canvas, so the boxes scale with the canvas.
@@ -97,6 +98,8 @@ def build(CW, CH, GW, GH, name):
     panic = local_page("Privacy masks - PANIC", "masks-panic.html", GW, GH)
     panel = local_page("Wuber panel", "panel.html", 640 * K, 200 * K, zoomed=True)
     banner = local_page("Back soon banner", "brb-banner.html", 480 * K, 300 * K, zoomed=True)
+    # the strip over the bottom of the picture: canvas size, only the strip is drawn; it is the last item of its scenes (on top)
+    bar = local_page("Wuber bottom bar", "bottom-bar.html", CW, CH)
     night = source("Night background", "color_source_v3", {"color": NIGHT, "width": CW, "height": CH})
     night2 = source("Night cover", "color_source_v3", {"color": NIGHT, "width": CW, "height": CH})
     night3 = source("Night away", "color_source_v3", {"color": NIGHT, "width": CW, "height": CH})
@@ -114,24 +117,25 @@ def build(CW, CH, GW, GH, name):
     s_masks = scene("Wuber - Masks", [item(masks, 1, fit=True), item(panic, 2, fit=True, visible=False)])
     PW, PH = 640 * K, 200 * K
     s_live = scene("Wuber - Live", [item(game, 1, fit=True), item(s_masks, 2, fit=True),
-                                    item(panel, 3, CW - PW - 20 * K, CH - PH - 20 * K, PW, PH),
-                                    item(game_audio, 4), item(mic, 5)])
+                                    item(panel, 3, CW - PW - 20 * K, CH - PH - 68 * K, PW, PH),
+                                    item(game_audio, 4), item(mic, 5), item(bar, 6, fit=True)])
     MX, MY, MW, MH = 0.1 * CW, 0.1 * CH, 0.8 * CW, 0.8 * CH     # the big texts keep a 10% margin on every side
     s_soon = scene("Wuber - Starting soon", [item(night, 1, fit=True), item(soon, 2, MX, MY, MW, MH),
-                                             item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH)])
+                                             item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH), item(bar, 4, fit=True)])
     s_priv = scene("Wuber - Privacy screen", [item(night2, 1, fit=True), item(back, 2, MX, MY, MW, MH),
                                               item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH)])
     # AFK scene: no game source, no mic source, no game audio source in it at all.
     def away(nm):
         return scene(nm, [item(night3, 1, fit=True),
                           item(banner, 2, (CW - 480 * K) / 2, 250 * K, 480 * K, 300 * K),
-                          item(panel, 3, (CW - PW) / 2, CH - PH - 120 * K, PW, PH)])
+                          item(panel, 3, (CW - PW) / 2, CH - PH - 120 * K, PW, PH),
+                          item(bar, 4, fit=True)])
 
     s_brb = away("Wuber - Be right back")
     # The auto-protect macros switch to and from this one only, so they never undo your own AFK key.
     s_auto = away("Wuber - Auto away")
 
-    sources = [s_live, s_soon, s_brb, s_auto, s_priv, s_masks, game, masks, panic, panel, banner,
+    sources = [s_live, s_soon, s_brb, s_auto, s_priv, s_masks, game, masks, panic, panel, banner, bar,
                night, night2, night3, soon, back, game_audio, mic]
     order = ["Wuber - Live", "Wuber - Starting soon", "Wuber - Be right back", "Wuber - Auto away", "Wuber - Privacy screen",
              "Wuber - Masks"]

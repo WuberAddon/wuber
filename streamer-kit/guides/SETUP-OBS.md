@@ -49,7 +49,7 @@ python tools\check_collection.py obs\Wuber-stream-1080p-READY.json
 
 It prints OK, or each problem it found (Display Capture, Window Capture, Desktop Audio, a Browser Source with a web address, Game Capture of something other than WoW, a setting that names Chrome, Edge, Firefox, Opera or Brave). It only reads the file. Run it again after you add any source of your own.
 
-The panel, the masks and the banner **are** Browser Sources in OBS, but they are local files of this kit shown by OBS's own built-in page engine. They are not your web browser, they show no web page and they need no sign-in. The check accepts only those.
+The panel, the masks, the banner and the bottom bar **are** Browser Sources in OBS, but they are local files of this kit shown by OBS's own built-in page engine. They are not your web browser, they show no web page and they need no sign-in. The check accepts only those.
 
 Also: do not leave a browser, Battle.net, a password manager, Discord or your e-mail open on the monitor that shows the game. The scene does not capture them, but a popping notification or a mistaken click is easier to avoid when they are closed.
 

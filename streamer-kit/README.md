@@ -10,6 +10,7 @@ Everything a player needs to stream World of Warcraft: Forever with Wuber, witho
 |---|---|---|
 | OBS scenes | `obs\` | An importable scene collection: Live (game capture only), Starting soon, Be right back (the AFK scene), Auto away (for auto-protect), Privacy screen, and the masks. No profile, no stream keys, no accounts. |
 | Wuber panel | `overlay\panel.html` | A small on-screen card with the Wuber logo and the CurseForge link. |
+| Bottom bar | `overlay\bottom-bar.html` | A purple strip along the bottom that hides where the Windows taskbar can pop up, with short lines about Wuber. |
 | Privacy masks | `overlay\masks.html` | Solid boxes over the places other players' names can show. You drag them onto a screenshot of your own game. |
 | Checks | `tools\check_collection.py` | Proves a scene collection has no Display Capture and no web browser in it. |
 | Guides | `guides\` | OBS setup, auto-protect, privacy settings in the game, a private chat pop-up, titles and descriptions, chat commands, Stream Deck, Shorts. |
@@ -19,7 +20,7 @@ Everything a player needs to stream World of Warcraft: Forever with Wuber, witho
 
 1. Install [OBS Studio](https://obsproject.com/) if you do not have it, and unzip this kit somewhere that will stay put (moving it later means redoing step 2).
 2. Open PowerShell in the kit folder and run `powershell -ExecutionPolicy Bypass -File obs\set-kit-folder.ps1`. It writes two `-READY.json` files that point at your folder.
-3. In OBS: Scene Collection, Import, and pick the file for your canvas (Settings, Video, Base resolution): `Wuber-stream-4k-READY.json` for 3840x2160, `Wuber-stream-1080p-READY.json` otherwise. Import, **then choose it in the Scene Collection menu** ("Wuber stream 4K" or "Wuber stream"). Until you do, OBS stays on your old collection.
+3. In OBS: Scene Collection, Import, and pick the file for your canvas (Settings, Video, Base resolution): `Wuber-stream-4k-READY.json` for 3840x2160, `Wuber-stream-1080p-READY.json` otherwise. Import, **then choose it in the Scene Collection menu** ("Wuber stream 4K" or "Wuber stream"). Until you do, OBS stays on your old collection. The purple bar at the bottom hides the Windows taskbar if it pops up; change its lines in `overlay\bottom-bar-lines.txt`.
 4. In the scene Wuber - Live, double-click Wow game capture, choose Capture specific window and pick the World of Warcraft window. Do the same for Game audio. Then open Mic/Aux and pick your microphone: it starts on the Windows default, which may not be the one you want.
 5. Set the in-game options in `guides\PRIVACY-IN-GAME.md` (a few minutes, once).
 6. In WoW press Print Screen (saved in the game's `Screenshots` folder). Open `overlay\masks.html?edit=1` in your normal browser, press **Use a screenshot**, drag boxes over the chat and anything with other players' names, and press **Save masks**. Save the downloaded `masks-config.js` into the `overlay` folder, then set the size and refresh the masks in OBS (`guides\SETUP-OBS.md`, section 5). Other players' names show in General, Trade, LookingForGroup and whispers, so the chat window needs a mask or must be moved off the streamed window.

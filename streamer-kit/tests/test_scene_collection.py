@@ -4,6 +4,7 @@ The hard rule: no Browser Source or Window Capture of any web browser, no Displa
 import copy
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -166,6 +167,37 @@ class Collection(unittest.TestCase):
                 text = fh.read().lower()
             for word in ("stream_key", "streamkey", "password", "oauth", "rtmp://", "device_id\": \"{"):
                 self.assertNotIn(word, text, fn + ": " + word)
+
+    def test_bottom_bar_is_on_top_and_the_panel_clears_it(self):
+        for fn, k in (("Wuber-stream-1080p.json", 1), ("Wuber-stream-4k.json", 2)):
+            col = load(fn)
+            by = {s["name"]: s for s in col["sources"]}
+            cw, ch = col["resolution"]["x"], col["resolution"]["y"]
+            st = by["Wuber bottom bar"]["settings"]
+            self.assertEqual((st["width"], st["height"]), (cw, ch))
+            for sc in ("Wuber - Live", "Wuber - Starting soon", "Wuber - Be right back", "Wuber - Auto away"):
+                items = by[sc]["settings"]["items"]
+                top = items[-1]                      # OBS draws the last item on top
+                self.assertEqual((top["name"], top["visible"]), ("Wuber bottom bar", True), fn + ": " + sc)
+                self.assertEqual((top["bounds"]["x"], top["bounds"]["y"]), (float(cw), float(ch)))
+                panel = [i for i in items if i["name"] == "Wuber panel"][0]
+                self.assertLessEqual(panel["pos"]["y"] + panel["bounds"]["y"], ch - 48 * k, fn + ": " + sc)
+
+    def test_bottom_bar_lines_are_public_text(self):
+        with open(os.path.join(KIT, "overlay", "bottom-bar-lines.txt"), encoding="utf-8") as fh:
+            lines = [s for s in (l.strip() for l in fh) if s and s[0] not in "#@"]
+        self.assertGreaterEqual(len(lines), 5)
+        for line in lines:
+            self.assertIsNone(re.search(r"\bfree\b|\bvip\b|reward|viewer|\bchat\b|[A-Za-z]:\\|\\", line, re.I), line)
+        # in the repository (not in the unzipped kit) the release-text rules apply to them too
+        tool = os.path.join(os.path.dirname(KIT), "tools", "release-text-check.py")
+        if os.path.isfile(tool):
+            with tempfile.TemporaryDirectory() as t:
+                out = os.path.join(t, "lines.md")
+                with open(out, "w", encoding="utf-8") as fh:
+                    fh.write("\n".join(lines) + "\n")
+                r = subprocess.run([sys.executable, tool, "--files", out], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_masks_scale_with_the_canvas(self):
         for fn, cw in (("Wuber-stream-1080p.json", 1920), ("Wuber-stream-4k.json", 3840)):
