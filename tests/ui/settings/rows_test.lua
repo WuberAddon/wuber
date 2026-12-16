@@ -33,8 +33,8 @@ test("ui.settings.rows: I26 the passphrase has its own heading, not Fair split's
 	local row = st.controls["drive.showPass"] and st.controls["drive.showPass"]:GetParent()
 	ok(row, "drive.showPass: its row")
 	eq(headingOver(d, row), "Riders and notes", "drive.showPass: under its own heading")
-	-- (the Settings diet) these rows left for good; the options live on (typed commands, the Crew page)
-	for _, key in ipairs({ "drive.watchBounty", "drive.shareNotes", "drive.cutRule", "drive.cutCaster" }) do
+	-- (the Settings diet) these split rows left for good; the options live on (typed commands, the Crew page)
+	for _, key in ipairs({ "drive.cutRule", "drive.cutCaster" }) do
 		ok(st.controls[key] == nil, key .. ": no longer a Settings row")
 	end
 	T.clean(w)
@@ -358,6 +358,42 @@ test("11c simple settings riding: Simple hides groupShare and clickersBoard whil
 	T.clean(w)
 end)
 
+test("ui.settings.rows: every DR.COMMAND_TOGGLES driver switch is in Settings and syncs with DR.Opt and SETTINGS", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.BOB)
+	T.settle(w)
+	local W = d.W
+	W.SetAdvanced(true)
+	local st = open(d, w, "driving")
+	local expected = {
+		{ key = "watchPublic", label = "Listing people who ask for a summon in public chat" },
+		{ key = "awayGuard", label = "Pausing you when you are away" },
+		{ key = "autoAccept", label = "Accepting your crew's invites" },
+		{ key = "autoTrade", label = "Opening the trade for a rider who landed" },
+		{ key = "remindPay", label = "Reminding riders who haven't paid" },
+		{ key = "needShards", label = "Only casting with a Soul Shard" },
+		{ key = "raidsum", label = "Whispering raiders when their summon starts" },
+		{ key = "raidclick", label = "Asking the raid to click the portal" },
+		{ key = "watchBounty", label = "Showing what riders want" },
+		{ key = "shareNotes", label = "Sharing notes with your own accounts" },
+	}
+	for _, item in ipairs(expected) do
+		local ctl = st.controls["drive." .. item.key]
+		ok(ctl ~= nil, "drive." .. item.key .. ": switch exists in Settings")
+		if ctl then
+			local row = ctl.row or ctl:GetParent()
+			eq(row and row.label and row.label:GetText(), item.label, "drive." .. item.key .. ": label matches DR.COMMAND_TOGGLES")
+			eq(ctl.on, true, "drive." .. item.key .. ": starts on (including OPT_LATE)")
+			W.Drive.SetOpt(item.key, false)
+			eq(ctl.on, false, "drive." .. item.key .. ": SetOpt(false) syncs switch off")
+			W.Drive.SetOpt(item.key, true)
+			eq(ctl.on, true, "drive." .. item.key .. ": SetOpt(true) syncs switch on")
+		end
+	end
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
 test("11c simple settings riding: saved OFF and ON values for groupShare and clickersBoard are preserved across Simple and Advanced", function()
 	local w = T.newWorld()
 	local rOff = w:addClient("Off Rider", { spot = "Orgrimmar", class = "MAGE",
@@ -384,6 +420,42 @@ test("11c simple settings riding: saved OFF and ON values for groupShare and cli
 	T.clean(w)
 end)
 
+test("ui.settings.rows: every DR.COMMAND_TOGGLES driver switch is in Settings and syncs with DR.Opt and SETTINGS", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.BOB)
+	T.settle(w)
+	local W = d.W
+	W.SetAdvanced(true)
+	local st = open(d, w, "driving")
+	local expected = {
+		{ key = "watchPublic", label = "Listing people who ask for a summon in public chat" },
+		{ key = "awayGuard", label = "Pausing you when you are away" },
+		{ key = "autoAccept", label = "Accepting your crew's invites" },
+		{ key = "autoTrade", label = "Opening the trade for a rider who landed" },
+		{ key = "remindPay", label = "Reminding riders who haven't paid" },
+		{ key = "needShards", label = "Only casting with a Soul Shard" },
+		{ key = "raidsum", label = "Whispering raiders when their summon starts" },
+		{ key = "raidclick", label = "Asking the raid to click the portal" },
+		{ key = "watchBounty", label = "Showing what riders want" },
+		{ key = "shareNotes", label = "Sharing notes with your own accounts" },
+	}
+	for _, item in ipairs(expected) do
+		local ctl = st.controls["drive." .. item.key]
+		ok(ctl ~= nil, "drive." .. item.key .. ": switch exists in Settings")
+		if ctl then
+			local row = ctl.row or ctl:GetParent()
+			eq(row and row.label and row.label:GetText(), item.label, "drive." .. item.key .. ": label matches DR.COMMAND_TOGGLES")
+			eq(ctl.on, true, "drive." .. item.key .. ": starts on (including OPT_LATE)")
+			W.Drive.SetOpt(item.key, false)
+			eq(ctl.on, false, "drive." .. item.key .. ": SetOpt(false) syncs switch off")
+			W.Drive.SetOpt(item.key, true)
+			eq(ctl.on, true, "drive." .. item.key .. ": SetOpt(true) syncs switch on")
+		end
+	end
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
 test("11c simple settings riding: Settings search flags moved rows as Advanced in Simple mode and normal in Advanced mode", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
@@ -405,6 +477,42 @@ test("11c simple settings riding: Settings search flags moved rows as Advanced i
 	ok(mShareA and mShareA.key == "riding" and mShareA.adv == false, "Advanced search: Share drivers has adv=false")
 	ok(mClickA and mClickA.key == "riding" and mClickA.adv == false, "Advanced search: Clickers board has adv=false")
 
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
+test("ui.settings.rows: every DR.COMMAND_TOGGLES driver switch is in Settings and syncs with DR.Opt and SETTINGS", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.BOB)
+	T.settle(w)
+	local W = d.W
+	W.SetAdvanced(true)
+	local st = open(d, w, "driving")
+	local expected = {
+		{ key = "watchPublic", label = "Listing people who ask for a summon in public chat" },
+		{ key = "awayGuard", label = "Pausing you when you are away" },
+		{ key = "autoAccept", label = "Accepting your crew's invites" },
+		{ key = "autoTrade", label = "Opening the trade for a rider who landed" },
+		{ key = "remindPay", label = "Reminding riders who haven't paid" },
+		{ key = "needShards", label = "Only casting with a Soul Shard" },
+		{ key = "raidsum", label = "Whispering raiders when their summon starts" },
+		{ key = "raidclick", label = "Asking the raid to click the portal" },
+		{ key = "watchBounty", label = "Showing what riders want" },
+		{ key = "shareNotes", label = "Sharing notes with your own accounts" },
+	}
+	for _, item in ipairs(expected) do
+		local ctl = st.controls["drive." .. item.key]
+		ok(ctl ~= nil, "drive." .. item.key .. ": switch exists in Settings")
+		if ctl then
+			local row = ctl.row or ctl:GetParent()
+			eq(row and row.label and row.label:GetText(), item.label, "drive." .. item.key .. ": label matches DR.COMMAND_TOGGLES")
+			eq(ctl.on, true, "drive." .. item.key .. ": starts on (including OPT_LATE)")
+			W.Drive.SetOpt(item.key, false)
+			eq(ctl.on, false, "drive." .. item.key .. ": SetOpt(false) syncs switch off")
+			W.Drive.SetOpt(item.key, true)
+			eq(ctl.on, true, "drive." .. item.key .. ": SetOpt(true) syncs switch on")
+		end
+	end
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)

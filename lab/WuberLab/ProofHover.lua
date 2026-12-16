@@ -256,7 +256,7 @@ local function scrollControlIntoView(st, b)
 	local clipR = rectOf(st.clip, nil)
 	local bR = rectOf(b, nil)
 	if not (clipR and bR) then return end
-	if bR.b >= clipR.b + 4 and bR.t <= clipR.t - 4 then return end
+	if bR.b >= clipR.b + 4 and bR.t <= clipR.t - 40 then return end
 	local cur = num(st.scroll) or 0
 	local delta = (clipR.t - 60) - bR.t
 	local nextScroll = math.max(num(st.scrollMin) or 0, math.min(num(st.scrollMax) or 0, cur + delta))

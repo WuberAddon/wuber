@@ -26,6 +26,16 @@ local META = {
 		{ key = "drive.lineTest", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.lineTestSource", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.answerPortals", label = "Also answer portal requests", sec = "driving", adv = true },
+		{ key = "drive.watchPublic", label = "Listing people who ask for a summon in public chat", sec = "driving", adv = true },
+		{ key = "drive.awayGuard", label = "Pausing you when you are away", sec = "driving", adv = true },
+		{ key = "drive.autoAccept", label = "Accepting your crew's invites", sec = "driving", adv = true },
+		{ key = "drive.autoTrade", label = "Opening the trade for a rider who landed", sec = "driving", adv = true },
+		{ key = "drive.remindPay", label = "Reminding riders who haven't paid", sec = "driving", adv = true },
+		{ key = "drive.needShards", label = "Only casting with a Soul Shard", sec = "driving", adv = true },
+		{ key = "drive.raidsum", label = "Whispering raiders when their summon starts", sec = "driving", adv = true },
+		{ key = "drive.raidclick", label = "Asking the raid to click the portal", sec = "driving", adv = true },
+		{ key = "drive.watchBounty", label = "Showing what riders want", sec = "driving", adv = true },
+		{ key = "drive.shareNotes", label = "Sharing notes with your own accounts", sec = "driving", adv = true },
 		-- Action buttons & info rows in Rows.lua / Panel.lua (previously skipped in reload-only gate)
 		{ key = "coach", label = "Login tips", sec = "riding", adv = false },
 		{ key = "hidden", label = "Hidden drivers", sec = "riding", adv = false },
@@ -946,6 +956,40 @@ test("probes2 b20 Settings Window: Effects Full/Light/Off buttons work via click
 	clickFx(3, "off", "fxWindow Off (realm chosen)")
 	clickFx(1, "full", "fxWindow Full (realm chosen)")
 
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 Settings Driving: all DR.COMMAND_TOGGLES driver switches toggle on click", function()
+	local ctx = Lib.newWorld()
+	local c, w, W = ctx.c, ctx.w, ctx.W
+	W.db.coach = true
+	local st = openSection(ctx, "driving", true)
+	local keys = {
+		"watchPublic", "awayGuard", "autoAccept", "autoTrade", "remindPay",
+		"needShards", "raidsum", "raidclick", "watchBounty", "shareNotes",
+	}
+	for _, key in ipairs(keys) do
+		local ctl = st.controls["drive." .. key]
+		ok(ctl ~= nil, "drive." .. key .. ": switch exists")
+		if ctl then
+			c:scrollIntoView(ctl)
+			w:advance(0.2)
+			clearOfTop(c, w, st, ctl)
+			assertTopmost(c, ctl, "drive." .. key .. " switch")
+			eq(ctl.on, true, "drive." .. key .. " starts on")
+			eq(W.Drive.Opt(key), true, "DR.Opt(" .. key .. ") starts true")
+
+			c:clickOn(ctl)
+			w:advance(0.4)
+			eq(ctl.on, false, "drive." .. key .. " toggled off")
+			eq(W.Drive.Opt(key), false, "DR.Opt(" .. key .. ") saved false")
+
+			c:clickOn(ctl)
+			w:advance(0.4)
+			eq(ctl.on, true, "drive." .. key .. " toggled back on")
+			eq(W.Drive.Opt(key), true, "DR.Opt(" .. key .. ") saved true")
+		end
+	end
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

@@ -26,14 +26,16 @@ local function tipOf(r, w, ctl)
 	return tostring(t.title) .. "\n" .. tostring(t.text)
 end
 
-test("r46 h: Share notes has left Settings; the typed command still turns it off and on", function()
+test("r46 h: Share notes is in Settings and the typed command turns it off and on", function()
 	local w, r, c = openSettings()
-	eq(c["drive.shareNotes"], nil, "no row in Settings any more")
+	ok(c["drive.shareNotes"] ~= nil, "row in Settings")
 	r:slash("/wuber drive sharenotes off")
 	eq(r.W.Drive.opts().shareNotes, false, "off, saved")
+	eq(c["drive.shareNotes"].on, false, "switch synced off")
 	ok(r:said("Sharing notes with your own accounts: off%."), "and it says so")
 	r:slash("/wuber drive sharenotes on")
 	eq(r.W.Drive.opts().shareNotes, true, "on again")
+	eq(c["drive.shareNotes"].on, true, "switch synced on")
 	T.clean(w)
 end)
 
