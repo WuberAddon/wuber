@@ -1482,7 +1482,7 @@ watch("wwhisper", "Settings: whisper Button tooltip", { "if your whispers do not
 watch("wscale", "Settings: big button size and Fit tooltips", { "small screens" }, { "a_set_driving", "settings_merged_big" }, "tip")
 watch("wkeep", "Settings: keep the big button tooltip", { "whether or not anyone is in your list" }, { "a_set_driving", "settings_merged_big" }, "tip")
 watch("whelpfoot", "Help footer: the Messages lines you switch on", { "Messages lines you switch on" }, { "help" }, "text")
-watch("wnews", "What's new 2.4: public chat buyers only if you switch that on", { "public chat buyers only if you switch that on" }, { "whatsnew_list" }, "text")
+watch("wnews", "What's new 2.4.7: Lowest price I accept", { "Lowest price I accept" }, { "whatsnew_list" }, "text")
 watch("wtipbird", "Tip skip_the_bird: the card that says Summon ... Fly", { "the card that says" }, { "a_tip_skip_the_bird" }, "text")
 watch("wtipdrive", "Tip drive_setup: Set up driving", { "Set up driving" }, { "a_tip_drive_setup" }, "text")
 
