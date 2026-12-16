@@ -4534,6 +4534,8 @@ L["What's new in Wuber 2.7"] = "Neu in Wuber 2.7"
 L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "Entdecken: Sieh, welche Flugrouten dir fehlen, wer dich dorthin beschwören kann und ob der Fahrpreis deine Zeit wert ist."
 L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "Blinde Passagiere: Kleine Portalwesen tauchen jeden Tag überall in der Welt auf. Finde eines, gewinne sein Spiel und setze es auf deine Passagierliste."
 
+L["Checks the game's Group Finder for Wuber summon listings."] = "Durchsucht die Gruppensuche des Spiels nach Wuber-Beschwörungseinträgen."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"

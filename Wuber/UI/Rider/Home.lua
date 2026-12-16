@@ -1726,7 +1726,8 @@ local function buildGroupFinder(s)
 	s.gfRows = T.FlatCard(T.RowGroup(content, INNER))
 	s.gfRows:SetFrameLevel(content:GetFrameLevel() + 3)
 	s.gfRows:Hide()
-	s.gfSearch = s.gfRows:Row({ icon = "signal", title = gfw.searchButton or "", tip = false,
+	s.gfSearch = s.gfRows:Row({ icon = "signal", title = gfw.searchButton or "",
+		tip = { body = function() return W.GroupFinder and W.GroupFinder.DRAFT_WORDS.searchTip or "" end },
 		onClick = function(row)
 			if row.disabled then return end
 			local GF = W.GroupFinder
