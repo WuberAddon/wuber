@@ -702,7 +702,7 @@ test("r8 c: settings - the new rows (flight offers, wide pages, reset; the split
 	for _, label in ipairs({ "Flight offers", "Wide pages" }) do
 		ok(#r:findText(label, true, true) > 0, label)
 	end
-	for _, key in ipairs({ "drive.cutRule", "drive.cutCaster", "drive.watchBounty" }) do
+	for _, key in ipairs({ "drive.cutRule", "drive.cutCaster" }) do
 		ok(not c[key], key .. ": no longer a Settings row")
 	end
 	ok(c.flightOffers.on, "the offers are on by default")

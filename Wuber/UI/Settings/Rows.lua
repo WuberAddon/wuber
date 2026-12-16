@@ -824,7 +824,12 @@ end
 
 local function optToggle(parent, y, key, label, desc, tip)
 	return toggleRow(parent, y, "drive." .. key, label, desc, tip,
-		function() return dopts()[key] == true end, function(on) setOpt(key, on) end)
+		function()
+			local d = DR()
+			if type(d.Opt) == "function" then return call(d.Opt, key) == true end
+			return dopts()[key] == true
+		end,
+		function(on) setOpt(key, on) end)
 end
 
 local function listText(v)
@@ -1205,6 +1210,7 @@ local function buildDriving(drive, dy)
 		W.L["While you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you. It carries on by itself when you are back. Whether you are online as a driver is not changed."],
 		function() return dopts().autoPause ~= false end,
 		function(on) setOpt("autoPause", on) end)
+	dy = optToggle(drive, dy, "awayGuard", W.L["Pausing you when you are away"], "", "")
 	-- (2.5.1) power users with several Warlocks: off by default (Drive.Service's DR.CrewParked)
 	dy = toggleRow(drive, dy, "drive.clickersOffline", W.L["Keep driving with clickers offline"], "",
 		W.L["For power users: stay open and take riders while your clickers are logged out. Log them in when a rider is waiting; nothing is summoned until enough of them can click."],
@@ -1252,6 +1258,7 @@ local function buildDriving(drive, dy)
 			if key == "drive.crewOnCall" then syncCrewOnCallRow() end
 		end)
 	end
+	dy = optToggle(drive, dy, "autoAccept", W.L["Accepting your crew's invites"], "", "")
 	local cr
 	local watchTip = W.L["The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general."]
 	local adTip = W.L["Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup."]
@@ -1293,6 +1300,7 @@ local function buildDriving(drive, dy)
 	dy = fieldRow(drive, dy, "drive.keywords", W.L["Request words"], W.L["A whisper with one of these is a request."],
 		W.L["Words that make a whisper a request, separated by spaces: summon summons summ sum inv invite ride taxi."],
 		function() return listText(dopts().keywords) end, function(t) setOpt("keywords", t) end)
+	dy = optToggle(drive, dy, "watchPublic", W.L["Listing people who ask for a summon in public chat"], "", "")
 
 	dy = section(drive, dy + 4, W.L["Driving: whispers and trades"])
 	local wr
@@ -1307,6 +1315,8 @@ local function buildDriving(drive, dy)
 	st.controls["drive.whisperMode"] = seg
 	dy = optToggle(drive, dy, "acceptUnder", W.L["Count a smaller payment as paid"], W.L["Off: they're asked for the rest."],
 		W.L["Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts."])
+	dy = optToggle(drive, dy, "autoTrade", W.L["Opening the trade for a rider who landed"], "", "")
+	dy = optToggle(drive, dy, "remindPay", W.L["Reminding riders who haven't paid"], "", "")
 	-- a crew window follows its captain's setting here, like "Show ride passphrase": a click there changes nothing
 	local kr
 	local kickNowTip = W.L["Your thank-you click also removes the rider."]
@@ -1398,6 +1408,9 @@ local function buildDriving(drive, dy)
 	dy = fieldRow(drive, dy, "drive.ritual", W.L["Summoning spell name"], W.L["Advanced: only if the button won't cast."],
 		W.L["The summoning spell's name as your game shows it, if the button can't find it (another language). Empty: found by itself."],
 		function() return S(dopts().ritual) or "" end, function(t) setOpt("ritual", t) end, { placeholder = W.L["Found by itself"] })
+	dy = optToggle(drive, dy, "needShards", W.L["Only casting with a Soul Shard"], "", "")
+	dy = optToggle(drive, dy, "raidsum", W.L["Whispering raiders when their summon starts"], "", "")
+	dy = optToggle(drive, dy, "raidclick", W.L["Asking the raid to click the portal"], "", "")
 
 	dy = section(drive, dy + 4, W.L["Driving: adverts"])
 	dy = sliderRow(drive, dy, "drive.adEvery", W.L["Advert reminder"], W.L["0: never"],
@@ -1808,6 +1821,8 @@ local function buildDriving3(drive, dy)
 			end
 			setOpt("showPass", on)
 		end)
+	dy = optToggle(drive, dy, "watchBounty", W.L["Showing what riders want"], "", "")
+	dy = optToggle(drive, dy, "shareNotes", W.L["Sharing notes with your own accounts"], "", "")
 	local cmd = T.Text(drive, "caption", "muted", "LEFT", "regular")
 	cmd:SetPoint("TOPLEFT", drive, "TOPLEFT", PAD + 4, -(dy + 10))
 	cmd.topY = dy + 10
@@ -1834,7 +1849,9 @@ end
 
 local function sync8()
 	local c = st.controls or {}
-	for _, key in ipairs({ "flightOffers", "tips", "ridersWaiting", "drive.showPass" }) do
+	for _, key in ipairs({ "flightOffers", "tips", "ridersWaiting", "drive.showPass",
+		"drive.watchPublic", "drive.awayGuard", "drive.autoAccept", "drive.autoTrade", "drive.remindPay",
+		"drive.needShards", "drive.raidsum", "drive.raidclick", "drive.watchBounty", "drive.shareNotes" }) do
 		local t = c[key]
 		if t and t.get then
 			local on = t.get() and true or false
@@ -1872,6 +1889,15 @@ end
 
 -- (round 11) a newer version trusted while Settings is open: its lines say so at once
 W.Listen("NEWER_VERSION", function() syncUpdates() end)
+W.Listen("SETTINGS", function(key)
+	if type(key) == "string" and key:sub(1, 6) == "drive." and st.panel then
+		local t = st.controls and st.controls[key]
+		if t and t.SetOn and t.get then
+			local on = t.get() and true or false
+			if t.on ~= on then t:SetOn(on) end
+		end
+	end
+end)
 
 -- a fight starting ends a key capture (the keyboard is not ours to hold in combat)
 W.On("PLAYER_REGEN_DISABLED", function() if st.cancelCapture then st.cancelCapture() end end)
