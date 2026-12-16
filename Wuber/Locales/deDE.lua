@@ -1070,6 +1070,7 @@ L["You're helping %s right now"] = "Du hilfst gerade %s"
 L["Leave their group first, then ask for a ride."] = "Verlass zuerst die Gruppe, dann frag nach einer Fahrt."
 L["You're on their crew, so they can't take you as a rider."] = "Du bist in dieser Crew und kannst hier nicht mitfahren."
 L["Try again a little later."] = "Versuch es etwas später noch mal."
+L["Their group invite wasn't accepted. Ask again, then accept the invite."] = "Die Gruppeneinladung wurde nicht angenommen. Frag noch einmal und nimm die Einladung an."
 
 -- UI/Moments.lua
 L["Accept the summon to %s!"] = "Nimm die Beschwörung nach %s an!"

@@ -1069,6 +1069,7 @@ L["You're helping %s right now"] = "지금 %s님을 돕는 중입니다"
 L["Leave their group first, then ask for a ride."] = "먼저 그 파티에서 나간 뒤 이동을 요청하세요."
 L["You're on their crew, so they can't take you as a rider."] = "같은 팀원이라 승객으로 받을 수 없습니다."
 L["Try again a little later."] = "잠시 후 다시 시도하세요."
+L["Their group invite wasn't accepted. Ask again, then accept the invite."] = "파티 초대가 수락되지 않았습니다. 다시 요청한 뒤 초대를 수락하세요."
 
 -- UI/Moments.lua
 L["Accept the summon to %s!"] = "%s(으)로 가는 소환을 수락하세요!"
