@@ -40,7 +40,7 @@ local function finish(w, L, limit)
 end
 
 local IDS = { "a270_stow_factions", "a270_stow_shelf", "a270_stow_lift", "a270_stow_address", "a270_stow_eyes", "a270_settings",
-	"a270_flightmap", "a270_oops", "a270_not_built" }
+	"a270_flightmap", "a270_oops", "a270_remember_tip", "a270_not_built" }
 
 local function look(c) return (c.env.WuberLabDB.look270 or {})["Anita Lift"] or {} end
 
@@ -57,7 +57,7 @@ end)
 test("lab look270: each check writes a named line with its value; nothing fails, nothing is sent, everything is put back", function()
 	local w, c, L = setup()
 	local db = c.W.db
-	local stowOff, easy, card, list = db.stowOff, db.stowEasy, db.flightMapCard, db.stow
+	local stowOff, easy, card, list, tipPct = db.stowOff, db.stowEasy, db.flightMapCard, db.stow, db.tipPct
 	local fly = c.W.Char().fly
 	local nothingSent = watchSends(w, c)
 	ok(L.AutoStart({ words = IDS, exact = true }), "started")
@@ -82,11 +82,12 @@ test("lab look270: each check writes a named line with its value; nothing fails,
 		eq(r.settings_flight_map_card and r.settings_flight_map_card.status, "pass", "flight map switch")
 	end
 	if c.W.Drive and c.W.Drive.OopsPortal then eq(r.oops_hold and r.oops_hold.status, "pass", "oops hold") end
+	eq(r.pay_remember_tip and r.pay_remember_tip.status, "pass", "pay remember tip: " .. tostring(r.pay_remember_tip and r.pay_remember_tip.value))
 	if not c.W.Stow then
 		eq(r.a270_stow_shelf and r.a270_stow_shelf.status, "skip", "no Stowaways: skip")
 		eq(r.a270_stow_lift and r.a270_stow_lift.status, "skip")
 	end
-	eq(db.stowOff, stowOff) eq(db.stowEasy, easy) eq(db.flightMapCard, card)
+	eq(db.stowOff, stowOff) eq(db.stowEasy, easy) eq(db.flightMapCard, card) eq(db.tipPct, tipPct, "tipPct restored")
 	eq(db.stow, list, "the Passenger list as it was")
 	eq(c.W.Char().fly == nil, fly == nil, "the flight paths as they were")
 	nothingSent()

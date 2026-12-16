@@ -1178,6 +1178,100 @@ check({ id = "a270_time_gold",
 	end })
 
 ---------------------------------------------------------------------------
+-- Pay: remembered tip preset across rides (20% quick, 15% custom in Simple mode, back to No tip)
+---------------------------------------------------------------------------
+
+check({ id = "a270_remember_tip",
+	title = "Pay: last tip preset is remembered and pre-selected on the next ride (put back after)",
+	run = function(W, st)
+		local UI = mod(W, "UI")
+		if not (UI and type(W.db) == "table" and has(UI, "SetTipPct") and has(UI, "TipPct")
+			and has(UI, "PayTotal") and has(UI, "Show") and has(UI, "Toggle") and has(UI, "RefreshNow")) then
+			return "the Pay tip controls are not in this Wuber"
+		end
+		if W.ride ~= nil then return "a ride is already under way" end
+		keep(W.db, "tipPct")
+		keep(W.db, "advanced")
+		keep(W, "ride")
+		undo(function()
+			if has(UI, "Show") then pcall(UI.Show, "home") end
+			if has(UI, "RefreshNow") then pcall(UI.RefreshNow) end
+		end)
+		st.UI = UI
+		return true
+	end,
+	judge = function(W, st, out)
+		local UI = st.UI
+		local function openRide(id, fare)
+			W.ride = {
+				id = id, state = "arrived", price = fare, fare = fare,
+				dest = "Orgrimmar", driver = "Labtest Tip", driverKey = "labtesttip",
+				payee = "Labtest Tip", payto = "Labtest Tip", summoner = "Labtest Tip",
+				at = now(),
+			}
+			UI.Toggle(true)
+			UI.Show("found")
+			UI.RefreshNow()
+			return UI.state and UI.state.screens and UI.state.screens.found or nil
+		end
+		local function closeRide()
+			W.ride = nil
+			UI.Show("home")
+			UI.RefreshNow()
+		end
+		local function dueNow()
+			return UI.PayTotal(has(UI, "Ride") and UI.Ride() or W.ride)
+		end
+		local bad = {}
+		W.db.advanced = true
+		UI.SetTipPct(0)
+		local s = openRide("labtip1", 5000)
+		if not (s and s.tipKeys and s.tipKeys[3]) then
+			return verdict(out, "pay_remember_tip", "fail", "no tip preset buttons on the Pay screen")
+		end
+		-- 1. Pick 20% on ride 1, reopen on ride 2 (80s fare -> 96s total)
+		X.press(s.tipKeys[3])
+		UI.RefreshNow()
+		if W.db.tipPct ~= 20 then bad[#bad + 1] = "20% did not save (" .. tostring(W.db.tipPct) .. ")" end
+		closeRide()
+		s = openRide("labtip2", 8000)
+		if UI.TipPct() ~= 20 or not (s and s.tipKeys[3] and s.tipKeys[3].on) or (s and s.tipKeys[1] and s.tipKeys[1].on) then
+			bad[#bad + 1] = "20% not pre-selected on next ride"
+		end
+		if dueNow() ~= 9600 then bad[#bad + 1] = "80s + 20% expected 9600, got " .. tostring(dueNow()) end
+		-- 2. Pick Custom 15% on ride 2, reopen on ride 3 in Simple mode (50s fare -> 58s total)
+		X.press(s.tipKeys[4])
+		UI.RefreshNow()
+		local stop15
+		for _, b in ipairs(s.pick and s.pick.keys or {}) do if b.pct == 15 then stop15 = b end end
+		if not stop15 then
+			bad[#bad + 1] = "no 15% stop in Custom picker"
+		else
+			X.press(stop15)
+			UI.RefreshNow()
+			closeRide()
+			W.db.advanced = false
+			s = openRide("labtip3", 5000)
+			if UI.TipPct() ~= 15 or not (s and s.tipKeys[4] and s.tipKeys[4]:IsShown() and s.tipKeys[4].on) then
+				bad[#bad + 1] = "15% custom not pre-selected on next ride"
+			end
+			if dueNow() ~= 5800 then bad[#bad + 1] = "50s + 15% expected 5800, got " .. tostring(dueNow()) end
+		end
+		-- 3. Switch back to No tip (0%), reopen on ride 4 (50s fare -> 50s total)
+		X.press(s.tipKeys[1])
+		UI.RefreshNow()
+		closeRide()
+		s = openRide("labtip4", 5000)
+		if UI.TipPct() ~= 0 or not (s and s.tipKeys[1] and s.tipKeys[1].on) then
+			bad[#bad + 1] = "No tip not pre-selected on next ride"
+		end
+		if dueNow() ~= 5000 then bad[#bad + 1] = "50s + 0% expected 5000, got " .. tostring(dueNow()) end
+		verdict(out, "pay_remember_tip", #bad == 0 and "pass" or "fail",
+			#bad == 0 and "20% quick, 15% custom (in Simple mode) and No tip each stayed pre-selected across rides with matching totals"
+				or table.concat(bad, "; "))
+	end })
+
+---------------------------------------------------------------------------
 -- What this build cannot check by itself yet
 ---------------------------------------------------------------------------
 
