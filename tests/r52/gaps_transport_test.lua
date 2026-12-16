@@ -282,3 +282,40 @@ test("net.transport: R4 AcceptSummon translates combat and no-summon lines on no
 	ok(why ~= "Leave combat first.", "combat line is translated: " .. tostring(why))
 	T.clean(w)
 end)
+
+-- 2.7.2: W.IsWarlock reuses DR.Class after PLAYER_LOGIN, re-queries on replaced UnitClass, and falls back before Drive/Core loads
+test("net.transport: W.IsWarlock caches via DR.Class after login and falls back when Drive.Class is absent", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA)
+	T.settle(w)
+	local real = d.env.UnitClass
+	local calls = 0
+	local function counted(fn)
+		return function(...)
+			calls = calls + 1
+			return fn(...)
+		end
+	end
+	d.env.UnitClass = counted(real)
+	for _ = 1, 10 do
+		eq(d.W.IsWarlock(), true, "driver is a Warlock")
+	end
+	ok(calls <= 1, "10 W.IsWarlock() calls after PLAYER_LOGIN ask UnitClass at most once, got " .. calls)
+
+	-- Replacing UnitClass re-queries the new function
+	calls = 0
+	d.env.UnitClass = counted(function() return "Mage", "MAGE", 8 end)
+	eq(d.W.IsWarlock(), false, "replaced UnitClass returning Mage is not Warlock")
+	eq(calls, 1, "re-queried once after UnitClass was replaced")
+
+	-- Fallback when W.Drive.Class is not loaded yet
+	local keepDrive = d.W.Drive
+	d.W.Drive = nil
+	d.env.UnitClass = counted(real)
+	calls = 0
+	eq(d.W.IsWarlock(), true, "fallback UnitClass returns true for Warlock")
+	eq(calls, 1, "fallback queries UnitClass directly")
+	d.W.Drive = keepDrive
+	d.env.UnitClass = real
+	T.clean(w)
+end)
