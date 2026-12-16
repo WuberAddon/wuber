@@ -274,8 +274,7 @@ test("ui.driver.earnings: 05c a new driver with no ride sees 0g in quiet colour,
 		checkRGB(e.per, or_, og, ob, view .. ": empty big figure uses quiet colour")
 		eq(e.perSub:GetText(), W.L["Open for a while to see what you make an hour."], view .. ": whole sentence under 0g")
 		local hm = (e.heatW and e.heatW:IsShown()) and e.heatW or e.heat
-		ok(hm.hollow and hm.hollow:IsVisible(), view .. ": hollow-squares caption is visible")
-		eq(hm.hollow:GetText(), W.L["Hollow: riders asked while closed."], view .. ": hollow-squares caption text")
+		eq(hm.hollow, nil, view .. ": hollow-squares caption removed (explained in tooltip)")
 		T.clean(w)
 	end
 	-- Both branches of per: when open >= 1, figure uses gold colour and target sub-line
@@ -302,7 +301,7 @@ test("ui.driver.earnings: 05c empty Earnings fits in all nine languages", functi
 		eq(e.per:GetText(), "0g", loc .. ": empty big figure is 0g")
 		eq(e.perSub:GetText(), a.W.L["Open for a while to see what you make an hour."], loc .. ": whole sentence")
 		ok(not e.perSub:IsTruncated(), loc .. ": whole sentence not truncated")
-		ok(e.heat.hollow and e.heat.hollow:IsVisible() and not e.heat.hollow:IsTruncated(), loc .. ": hollow caption visible and not truncated")
+		eq(e.heat.hollow, nil, loc .. ": hollow caption removed")
 		T.clean(w)
 	end
 end)

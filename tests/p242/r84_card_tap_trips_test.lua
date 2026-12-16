@@ -9,7 +9,7 @@ test("#84 moments: tapping the celebration card opens Wuber on Trips with the Wh
 	w:advance(5)
 	local W = c.W
 	local News = W.Mod("UI.WhatsNew")
-	ok(News.Show("2.4.2"), "the What's new card shows")
+	ok(News.Show("2.7.0"), "the What's new card shows")
 	w:advance(1)
 	W.UI.Celebrate("firstride", { "firstride" })
 	w:advance(1)
