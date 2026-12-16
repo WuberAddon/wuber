@@ -163,6 +163,7 @@ drawn	A short line riders read on your row. Empty: none.
 drawn	A short tip inside Wuber the next time you open it.
 drawn	A sound when a new chat request arrives.
 drawn	A summon that beats flying: beside the flight map, on it, and while you fly.
+drawn	A tiny mark the Wuber Streamer Kit looks for.
 drawn	A whisper with one of these is a request.
 drawn	About %s min left. A summon takes about %s sec.
 drawn	About %s saved
@@ -683,6 +684,7 @@ drawn	Stay
 drawn	Stay a minute for the next portal?
 drawn	Stay put
 drawn	Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list.
+drawn	Streaming: login cover marker
 drawn	Stronger
 drawn	Suggest places you might want to go on Ride home.
 drawn	Suggested share: %s
