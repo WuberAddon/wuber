@@ -37,6 +37,7 @@ local META = {
 		{ key = "nameplates", label = "Turn on friendly nameplates", sec = "sound", adv = false },
 		{ key = "driverSounds", label = "Driver sounds", sec = "sound", adv = false },
 		{ key = "streamHide", label = "Streaming: hide names", sec = "window", adv = false }, -- (2.7.1) off by default
+		{ key = "streamMark", label = "Streaming: login cover marker", sec = "window", adv = false }, -- (2.7.2) off by default; clicked in google_b2_settings_probe_test.lua
 		{ key = "fxWindow", label = "Effects", sec = "window", adv = false }, -- (2.7.1) same W.db.fx setting as Sound and effects
 		{ key = "resetPos", label = "Window size", sec = "window", adv = false },
 		{ key = "check", label = "Check my game", sec = "window", adv = false },

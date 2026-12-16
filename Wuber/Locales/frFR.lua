@@ -4541,6 +4541,11 @@ L["Effects: full."] = "Effets : complets."
 L["Effects: light."] = "Effets : légers."
 L["Effects: off."] = "Effets : désactivés."
 L["Use /wuber fx off, light or on."] = "Utilisez /wuber fx off, light ou on."
+-- UI/Settings/Rows.lua, UI/StreamMark.lua (2.7.2: Streaming: login cover marker)
+L["Streaming: login cover marker"] = "Streaming : repère pour le cache de connexion"
+L["A tiny mark the Wuber Streamer Kit looks for."] = "Un petit repère que cherche le Wuber Streamer Kit."
+L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."] = "Activé : tant que vous êtes dans le monde, Wuber dessine un minuscule bloc de deux couleurs dans le coin supérieur gauche du jeu. Le Wuber Streamer Kit le cherche dans OBS et ne montre votre jeu en direct que tant que le bloc est là, pour que l'écran de connexion et le nom de votre compte n'arrivent jamais à vos spectateurs. L'incrustation du kit cache le bloc. Rien n'est envoyé aux autres joueurs. Désactivé : pas de bloc."
+L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "stream streaming streamer obs connexion cache repère nom compte masquer confidentialité kit"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"

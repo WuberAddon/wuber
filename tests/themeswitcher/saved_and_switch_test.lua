@@ -121,6 +121,9 @@ test("themeswitcher: clicking each theme choice in Settings via Client:clickOn s
 		ok(btn ~= nil, id .. ": button exists")
 		ok(btn.swatch and btn.swatch.bg and btn.swatch.card and btn.swatch.accent and btn.swatch.gold,
 			id .. ": has live preview swatch")
+		-- (2.7.2) the Theme row sits below the two Streaming rows: a player scrolls the choice into view first, then clicks
+		c:scrollIntoView(btn)
+		w:advance(0.2)
 		c:clickOn(btn)
 		w:advance(0.2)
 		eq(c.W.db.theme, id, id .. ": saved to WuberDB.theme after clickOn")

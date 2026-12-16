@@ -140,6 +140,7 @@ read UnitIsVisible
 read UnitLevel
 read UnitName
 read UnitOnTaxi
+read WorldFrame
 read WorldMapFrame
 read WuberAPI
 read WuberDB
