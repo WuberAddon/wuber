@@ -724,8 +724,13 @@ function DR.PublicWant(text)
 	for i, w in ipairs(words) do
 		if SELL[w] and not (buyer and SOFT_SELL[w]) then return nil end
 		local isPort = (w == "port" or w == "ports")
-		local portOK = not isPort or words[i + 1] == "to" or words[i + 1] == "2" or words[i + 1] == "me"
-			or words[i - 1] == "mage" or (words[i + 1] ~= nil and DR.PlaceEntry(words[i + 1]) ~= nil)
+		local nxt = words[i + 1]
+		local nxt2 = nxt and words[i + 2] and (nxt .. " " .. words[i + 2]) or nil
+		local portOK = not isPort or nxt == "to" or nxt == "2" or nxt == "me"
+			or words[i - 1] == "mage"
+			or (buyer and nxt == "from")
+			or (nxt == "sum" or nxt == "summ" or nxt == "summon" or nxt == "summons")
+			or (nxt ~= nil and (DR.PlaceEntry(nxt) ~= nil or (nxt2 ~= nil and DR.PlaceEntry(nxt2) ~= nil)))
 		if (not isPort and TOPIC[w]) or (isPort and portOK) or summonish(w) or topicish(w) or mineKw[w] then topic = true end
 		if WANT[w] then want = true end
 		if SELLISH[w] then sellish = true end
