@@ -26,16 +26,9 @@ local META = {
 		{ key = "drive.lineTest", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.lineTestSource", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.answerPortals", label = "Also answer portal requests", sec = "driving", adv = true },
-		{ key = "drive.watchPublic", label = "Listing people who ask for a summon in public chat", sec = "driving", adv = true },
-		{ key = "drive.awayGuard", label = "Pausing you when you are away", sec = "driving", adv = true },
-		{ key = "drive.autoAccept", label = "Accepting your crew's invites", sec = "driving", adv = true },
-		{ key = "drive.autoTrade", label = "Opening the trade for a rider who landed", sec = "driving", adv = true },
-		{ key = "drive.remindPay", label = "Reminding riders who haven't paid", sec = "driving", adv = true },
-		{ key = "drive.needShards", label = "Only casting with a Soul Shard", sec = "driving", adv = true },
-		{ key = "drive.raidsum", label = "Whispering raiders when their summon starts", sec = "driving", adv = true },
-		{ key = "drive.raidclick", label = "Asking the raid to click the portal", sec = "driving", adv = true },
 		{ key = "drive.watchBounty", label = "Showing what riders want", sec = "driving", adv = true },
 		{ key = "drive.shareNotes", label = "Sharing notes with your own accounts", sec = "driving", adv = true },
+		{ key = "drive.takeNextRider", label = "Take the next rider while one is on the way", sec = "driving", adv = true },
 		-- Action buttons & info rows in Rows.lua / Panel.lua (previously skipped in reload-only gate)
 		{ key = "coach", label = "Login tips", sec = "riding", adv = false },
 		{ key = "hidden", label = "Hidden drivers", sec = "riding", adv = false },
@@ -990,6 +983,34 @@ test("probes2 b20 Settings Driving: all DR.COMMAND_TOGGLES driver switches toggl
 			eq(W.Drive.Opt(key), true, "DR.Opt(" .. key .. ") saved true")
 		end
 	end
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 Settings Driving: takeNextRider toggle updates drive option", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.Drive.SetOpen(true)
+	w:advance(0.5)
+
+	local st = openSection(ctx, "driving", true)
+	local ctl = st.controls["drive.takeNextRider"]
+	ok(ctl ~= nil, "drive.takeNextRider control exists")
+	eq(ctl.on, false, "takeNextRider starts off")
+	eq(W.Drive.Opt("takeNextRider"), false, "W.Drive.Opt('takeNextRider') starts false")
+
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	clearOfTop(c, w, st, ctl)
+	assertTopmost(c, ctl, "Take the next rider while one is on the way switch")
+	c:clickOn(ctl)
+	w:advance(0.4)
+	eq(ctl.on, true, "takeNextRider toggled on")
+	eq(W.Drive.Opt("takeNextRider"), true, "W.Drive.Opt('takeNextRider') is true")
+
+	c:clickOn(ctl)
+	w:advance(0.4)
+	eq(ctl.on, false, "takeNextRider toggled back off")
+	eq(W.Drive.Opt("takeNextRider"), false, "W.Drive.Opt('takeNextRider') is false again")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

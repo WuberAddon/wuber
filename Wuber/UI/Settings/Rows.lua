@@ -1107,6 +1107,8 @@ local function buildDriving(drive, dy)
 					setOpt("maxGroup", v)
 				end
 			end })
+	dy = optToggle(drive, dy, "takeNextRider", W.L["Take the next rider while one is on the way"],
+		W.L["Off: one rider at a time. On: up to 2 more riders can book while one is on the way."], "")
 	dy = optToggle(drive, dy, "autoReply", W.L["Whisper back to public requests"], W.L["Advanced: one whisper, then they whisper you."],
 		W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride."])
 	st.notes = st.notes or {}

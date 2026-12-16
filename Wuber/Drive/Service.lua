@@ -722,7 +722,7 @@ function DR.SetOpt(key, value)
 	o()[key] = clean
 	if SHARED_CFG[key] then DR.SendConfig() end
 	if key == "keywords" then DR.SendService() end
-	if key == "autoInvite" or key == "maxGroup" or key == "oneAtATime" then
+	if key == "autoInvite" or key == "maxGroup" or key == "oneAtATime" or key == "takeNextRider" then
 		if DR.PumpInvites then DR.PumpInvites() end
 	end
 	if key == "ritual" then DR.lastCd = nil end

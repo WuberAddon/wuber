@@ -143,6 +143,7 @@ local function loadCoverage()
 		["List me in Wuber's starter list"] = { "starter" },
 		["Group Finder (preview)"] = { "groupFinder" },
 		["Group size"] = { "drive.maxGroup" },
+		["Take the next rider while one is on the way"] = { "drive.takeNextRider" },
 		["Whisper back to public requests"] = { "drive.autoReply" },
 		["Also answer portal requests"] = { "drive.answerPortals" },
 		["Skip requests that offer less than my price"] = { "drive.skipLowOffers" },

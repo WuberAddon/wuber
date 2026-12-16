@@ -104,6 +104,7 @@ function DL.FreeOnly(d)
 	if type(d) ~= "table" then return false end
 	if d.state ~= "open" then return false end
 	if (d.queue or 0) > 0 then return false end
+	if (d.ahead or 0) > 0 then return false end
 	if d.seats == 0 then return false end
 	return true
 end
@@ -126,6 +127,8 @@ end
 local function bestBefore(a, b)
 	local ra, rb = readyRank(a), readyRank(b)
 	if ra ~= rb then return ra < rb end
+	local aa, ab = a.ahead or 0, b.ahead or 0
+	if ra == 0 and aa ~= ab then return aa < ab end
 	local fa, fb = crewFull(a), crewFull(b)
 	if fa ~= fb then return fa end
 	local qa, qb = a.queue or 0, b.queue or 0
@@ -176,6 +179,7 @@ function DL.Sorted(order, filter)
 		table.sort(list, function(a, b)
 			local ra, rb = readyRank(a), readyRank(b)
 			if ra ~= rb then return ra < rb end
+			if ra == 0 and (a.ahead or 0) ~= (b.ahead or 0) then return (a.ahead or 0) < (b.ahead or 0) end
 			if ra == 1 and (a.queue or 0) ~= (b.queue or 0) then return (a.queue or 0) < (b.queue or 0) end
 			local pa, pb = a.price or 0, b.price or 0
 			if pa ~= pb then return pa < pb end

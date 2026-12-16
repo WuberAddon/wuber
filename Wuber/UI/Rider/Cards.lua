@@ -605,7 +605,10 @@ local function helpersText(d)
 end
 
 local function chipFor(d)
-	if d.state == "open" then return W.LC("driver state", "Open"), "glow" end
+	if d.state == "open" then
+		if d.ahead and d.ahead >= 1 then return W.Lf("%d ahead of you", d.ahead), "muted" end
+		return W.LC("driver state", "Open"), "glow"
+	end
 	if d.state == "busy" then
 		if d.onCall and (tonumber(d.team) or 3) < 3 then return W.L["Busy · crew on call: a short extra wait"], "muted" end
 		if d.queue and d.queue > 0 then return W.Lf("Busy · %s waiting", d.queue), "muted" end
@@ -618,7 +621,7 @@ end
 -- rounding: seconds under a minute, else UI.Duration), only for a driver who is open with nobody waiting (queue 0)
 -- whose advert carries their average (d.avgSummon, D field 21: 3+ counted rides). nil in every other case.
 local function usualSummon(d)
-	if type(d) ~= "table" or d.state ~= "open" or N(d.queue) ~= 0 then return nil end
+	if type(d) ~= "table" or d.state ~= "open" or N(d.queue) ~= 0 or (N(d.ahead) or 0) > 0 then return nil end
 	local avg = N(d.avgSummon)
 	if not avg or avg < 10 or avg > 900 then return nil end
 	local wait = UI.SummonWait(d)
@@ -648,7 +651,7 @@ local function fillCard(c, d, glow, hold)
 	c.key, c.short = d.key, d.short
 	c.titleText = tostring(d.service or "")
 	local state = nil
-	if d.state ~= "open" then state = (chipFor(d)) end
+	if d.state ~= "open" or (d.ahead and d.ahead >= 1) then state = (chipFor(d)) end
 	if d.seats == 0 then state = (state and (state .. " · ") or "") .. W.L["Group full"] end
 	-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "Usually about 45 sec"
 	local usual = not state and usualSummon(d)

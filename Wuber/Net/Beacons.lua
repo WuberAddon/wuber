@@ -225,6 +225,9 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.onCall = f[24] == "1" or nil
 	-- 2.6.3: field 25 "1" = cosmetic VIG flag (absent: off)
 	if W.VigHeard then W.Safe("vig", W.VigHeard, key, f[25]) end
+	-- 2.7.2: field 28 = riders ahead while open (1 or 2; absent or out of range: nil)
+	local ahead = (f[28] or ""):match("^%d+$") and W.Int(f[28]) or nil
+	d.ahead = (d.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
 	d.ruleset = W.RulesetOf(d.realm) or W.Ruleset()
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard }
@@ -498,7 +501,7 @@ local whisperPrices = {}  -- price -> when last whispered (whisper/guild/group: 
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
 	return table.concat({ b.dest, tostring(b.mapID), b.price, b.service, b.state, b.team, b.seats,
 		b.badge or "", tostring(b.queue), b.unlisted and "u" or "", b.summoner or "", b.danger or 0, b.showPass and "s" or "",
-		b.onCall and "c" or "" }, "|")
+		b.onCall and "c" or "", b.ahead or "" }, "|")
 	-- (2.4) the verified count (b.rank) is not part of it, like the average summon time: a new count rides the next
 	-- regular beacon, it never sends one of its own
 end
@@ -581,8 +584,10 @@ local function beaconArgs(b)
 	-- (2.6.5 Net.ChannelScale: field 27, the place of LIVE in the walk; field 26 is the whisper order number of
 	-- Net.Transport, left empty here)
 	if Mod.scaleWire then tail[11] = Mod.scaleWire() end
+	-- (2.7.2: field 28 = riders ahead while open, 1 or 2; nil when off or 0)
+	if b.ahead then tail[12] = b.ahead end
 	local last = 16
-	for i = 1, 11 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 12 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -592,7 +597,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 11 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 12 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do
