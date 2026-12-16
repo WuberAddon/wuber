@@ -503,8 +503,13 @@ class SetupTool(unittest.TestCase):
         cov = [i for i in st["items"] if i["id"] == "cover"][0]
         self.assertEqual((cov["state"], cov["title"]), ("ok", "Login cover: working (the game is covered now)"))
         # the marker shows: the cover comes off and the heartbeat says "seen"
+        t_on, n0 = time.monotonic(), len(fake.beats)
         fake.marker = True
         self.assertTrue(self.wait_for(lambda: fake.sets[-1][1] is False and fake.beats[-1][1] is True), fake.sets[-3:])
+        # ... but only once the marker has been seen for longer than the delay: older frames (a login screen) must leave it first
+        off = [t for t, on in fake.sets if on is False][0]
+        self.assertGreaterEqual(off - t_on, bc.DELAY_MS / 1000.0, "the cover came off %.0f ms after the marker came back" % ((off - t_on) * 1000))
+        self.assertFalse(any(seen for t, seen in fake.beats[n0:] if t - t_on < bc.DELAY_MS / 1000.0), "no early 'seen' to the backup page")
         st, by = self.state(base)
         self.assertEqual([i["title"] for i in st["items"] if i["id"] == "cover"], ["Login cover: working"])
         # the marker goes (a loading screen, the login screen): the cover is back well inside the delay of the game picture

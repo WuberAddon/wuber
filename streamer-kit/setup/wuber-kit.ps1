@@ -25,7 +25,8 @@
   cover marker"): a tiny magenta and green block that Wuber draws in the game's top-left corner while a character is in the world. Addons
   do not run at the login screen, at character select or after a crash, so there the marker cannot be, and the cover stays on. The game
   picture reaches the stream $DelayMs ms late (a Render Delay filter on Wuber - Game feed), so the cover is up before any frame without the
-  marker can reach viewers. If the watcher stops, hangs or loses OBS, a page under the cover (overlay\cover.html) covers the game by
+  marker can reach viewers; when the marker comes back, the cover stays until the marker has been seen for longer than that delay, so
+  the last frames before it (a login screen) have left the delay too. If the watcher stops, hangs or loses OBS, a page under the cover (overlay\cover.html) covers the game by
   itself within a fraction of a second, because the watcher's heartbeat stops. Setup switches on OBS's WebSocket server with a long
   random password if it is off (its settings file is backed up first). Nothing is sent to the internet.
   -ObsConfig FOLDER   OBS's settings folder (default %APPDATA%\obs-studio; a portable OBS keeps it in config\obs-studio)
@@ -490,7 +491,7 @@ function Test-HasCover($col) {
 
 # The watcher runs on a thread of its own (a runspace), so the page never slows it down. $shared tells the page what it sees.
 $script:WatcherCode = {
-  param($shared, [string]$cfgPath, [int]$markSize, [string]$logPath, [int]$everyMs)
+  param($shared, [string]$cfgPath, [int]$markSize, [string]$logPath, [int]$everyMs, [int]$delayMs)
   $ErrorActionPreference = 'Stop'
   Add-Type -AssemblyName System.Drawing
   Add-Type -AssemblyName System.Web.Extensions
@@ -502,7 +503,10 @@ $script:WatcherCode = {
   $buf = New-Object byte[] 262144
   $state = @{ ws = $null; rid = 0 }
   $log = $null
-  if ($logPath) { $log = New-Object System.IO.StreamWriter($logPath, $true, $utf8); $log.AutoFlush = $true; $log.WriteLine('utc_start,utc_shot,utc_done,seen,cover_set,shot_ms,source_w') }
+  if ($logPath) { $log = New-Object System.IO.StreamWriter($logPath, $true, $utf8); $log.AutoFlush = $true; $log.WriteLine('utc_start,utc_shot,utc_done,seen,safe,cover_set,shot_ms,source_w') }
+  # the stream is $delayMs behind OBS: when the marker comes back, the frames of the last $delayMs (a login screen, say) are still
+  # on their way to the stream. So the cover comes off only once the marker has been seen without a break for longer than that.
+  $holdMs = $delayMs + 150
 
   function Send-Text([string]$text) {
     $b = $utf8.GetBytes($text)
@@ -572,7 +576,7 @@ $script:WatcherCode = {
     } finally { $bmp.Dispose(); $ms.Dispose() }
   }
 
-  $coverId = 0; $gameId = 0; $sw = 0.0; $lastSize = [DateTime]::MinValue; $want = $true; $lastPush = [DateTime]::MinValue
+  $coverId = 0; $gameId = 0; $sw = 0.0; $lastSize = [DateTime]::MinValue; $want = $true; $lastPush = [DateTime]::MinValue; $seenSince = $null
   while (-not $shared.stop) {
     try {
       if ($null -eq $state.ws -or $state.ws.State -ne [System.Net.WebSockets.WebSocketState]::Open) {
@@ -584,7 +588,7 @@ $script:WatcherCode = {
         $r = Ask 'GetSceneItemId' @{ sceneName = $FEED; sourceName = $GAME }
         if (-not $r['requestStatus']['result']) { throw 'no-live' }
         $gameId = [int]$r['responseData']['sceneItemId']
-        $want = $true; $lastPush = [DateTime]::MinValue; $lastSize = [DateTime]::MinValue
+        $want = $true; $lastPush = [DateTime]::MinValue; $lastSize = [DateTime]::MinValue; $seenSince = $null
         $shared.connected = $true; $shared.reason = ''
       }
       $t0 = [DateTime]::UtcNow
@@ -600,25 +604,27 @@ $script:WatcherCode = {
         $seen = Test-Mark $raw $sw
       }
       $t1 = [DateTime]::UtcNow
+      if (-not $seen) { $seenSince = $null } elseif ($null -eq $seenSince) { $seenSince = $t0 }
+      $safe = $seen -and ($t1 - $seenSince).TotalMilliseconds -ge $holdMs
       $set = ''
-      if ($want -eq $seen -or ($t1 - $lastPush).TotalMilliseconds -ge 1000) {   # cover on = not seen; again every second in case someone clicked it
-        $want = -not $seen
+      if ($want -eq $safe -or ($t1 - $lastPush).TotalMilliseconds -ge 1000) {   # cover on = not safe; again every second in case someone clicked it
+        $want = -not $safe
         [void](Ask 'SetSceneItemEnabled' @{ sceneName = $LIVE; sceneItemId = $coverId; sceneItemEnabled = $want })
         $lastPush = $t1; $set = [string]$want
       }
       # the heartbeat for the backup page (overlay\cover.html): it covers the game unless this keeps coming with seen = true
-      [void](Ask 'CallVendorRequest' @{ vendorName = 'obs-browser'; requestType = 'emit_event'; requestData = @{ event_name = 'wuber-cover'; event_data = @{ seen = $seen } } })
+      [void](Ask 'CallVendorRequest' @{ vendorName = 'obs-browser'; requestType = 'emit_event'; requestData = @{ event_name = 'wuber-cover'; event_data = @{ seen = $safe } } })
       $t2 = [DateTime]::UtcNow
-      $shared.lastCheck = $t2; $shared.seen = $seen; $shared.checks = [int]$shared.checks + 1
-      if ($seen) { $shared.lastSeen = $t2 }
-      if ($log) { $log.WriteLine(('{0:o},{1:o},{2:o},{3},{4},{5:0},{6:0}' -f $t0, $t1, $t2, $seen, $set, ($t1 - $t0).TotalMilliseconds, $sw)) }
+      $shared.lastCheck = $t2; $shared.seen = $safe; $shared.checks = [int]$shared.checks + 1
+      if ($safe) { $shared.lastSeen = $t2 }
+      if ($log) { $log.WriteLine(('{0:o},{1:o},{2:o},{3},{4},{5},{6:0},{7:0}' -f $t0, $t1, $t2, $seen, $safe, $set, ($t1 - $t0).TotalMilliseconds, $sw)) }
       $wait = $everyMs - ($t2 - $t0).TotalMilliseconds
       if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
     } catch {
       $why = [string]$_.Exception.Message
       if (@('no-obs', 'auth', 'websocket-off', 'no-live', 'stalled') -notcontains $why) { $why = 'no-obs' }
       $shared.connected = $false; $shared.reason = $why; $shared.seen = $false
-      if ($log) { $log.WriteLine(('{0:o},,,,error {1},,' -f [DateTime]::UtcNow, $why)) }
+      if ($log) { $log.WriteLine(('{0:o},,,,,error {1},,' -f [DateTime]::UtcNow, $why)) }
       try { if ($state.ws) { $state.ws.Dispose() } } catch { }
       $state.ws = $null
       Start-Sleep -Milliseconds 1000
@@ -633,7 +639,7 @@ function Start-Watcher {
   $rs.Open()
   $ps = [powershell]::Create()
   $ps.Runspace = $rs
-  [void]$ps.AddScript($script:WatcherCode).AddArgument($script:Shared).AddArgument((Get-WsConfigPath (Get-ObsFolder))).AddArgument($script:MarkSize).AddArgument($WatchLog).AddArgument($WatchEvery)
+  [void]$ps.AddScript($script:WatcherCode).AddArgument($script:Shared).AddArgument((Get-WsConfigPath (Get-ObsFolder))).AddArgument($script:MarkSize).AddArgument($WatchLog).AddArgument($WatchEvery).AddArgument($script:DelayMs)
   $script:WatcherRun = @{ ps = $ps; handle = $ps.BeginInvoke() }
 }
 function Get-CoverLine {
