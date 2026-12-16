@@ -7,7 +7,7 @@
 -- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames, UI.Bug.ImproveReport, UI.Bug.OpenImprove, UI.Bug.CloseImprove, UI.Bug.ImproveShown, UI.Bug.NetReport, UI.Bug.OpenNetReport, UI.Bug.CloseNetReport, UI.Bug.NetReportShown, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
 -- Internals: names, anonymise, ago, line, shownName, charCount, assemble, build, frame
 -- Uses: UI.Kit
--- Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Careful (DR.OopsLog, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
+-- Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Button (DR.Button.Docked), Drive.Careful (DR.OopsLog, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/ui/bug_test.lua
@@ -917,18 +917,42 @@ local function place(f)
 	holder:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, f.foot)
 end
 
+-- (#952) True while the big Drive button is docked in the Drive tab's slot (FULLSCREEN_DIALOG, win + 100): a sheet at
+-- DIALOG would sit under that docked button ("Open · waiting for riders") instead of covering the Drive tab whole.
+local function driveDocked()
+	local DR = W.Drive
+	local B = type(DR) == "table" and DR.Button or nil
+	return type(B) == "table" and type(B.Docked) == "function" and call(B.Docked) == true
+		and DR.button ~= nil and call(DR.button.IsShown, DR.button) == true
+end
+
 -- (run 2) the sheet is drawn over the window's own page, and over the game's world map too: the window rides at
--- FULLSCREEN_DIALOG while the map is open (UI.Raise), so a sheet left at DIALOG sat under the window's page and the map
-local function sheetStrata(win)
+-- FULLSCREEN_DIALOG while the map is open (UI.Raise), so a sheet left at DIALOG sat under the window's page and the map.
+-- (#952) While the Drive button is docked in the Drive tab's slot (FULLSCREEN_DIALOG, win + 100), the sheet also rides at
+-- FULLSCREEN_DIALOG (level 400+, above the docked button and below lifted header buttons at 700 and a floating button at 800).
+local function sheetLayer(win)
+	local docked = driveDocked()
 	local s = win and type(win.GetFrameStrata) == "function" and win:GetFrameStrata() or nil
-	if s == "FULLSCREEN_DIALOG" or s == "TOOLTIP" then return "FULLSCREEN_DIALOG" end
-	return "DIALOG"
+	local strata = (s == "FULLSCREEN_DIALOG" or s == "TOOLTIP" or docked) and "FULLSCREEN_DIALOG" or "DIALOG"
+	local level = 400
+	if docked then
+		local DR = W.Drive
+		local bl = DR and DR.button and tonumber((call(DR.button.GetFrameLevel, DR.button))) or 0
+		if bl >= level then level = math.min(640, bl + 20) end
+	end
+	return strata, level
 end
 local function followWindow(f)
-	local want = sheetStrata(f.win)
-	if f.holder:GetFrameStrata() ~= want then
+	local want, level = sheetLayer(f.win)
+	if f.holder:GetFrameStrata() ~= want or f.holder:GetFrameLevel() ~= level then
 		f.holder:SetFrameStrata(want)
-		f.holder:SetFrameLevel(400)
+		f.holder:SetFrameLevel(level)
+		local sl = level + 50
+		if f:GetFrameLevel() ~= sl then
+			f:SetFrameLevel(sl)
+			if f.dim then f.dim:SetFrameLevel(sl) end
+			if f.catch then f.catch:SetFrameLevel(sl) end
+		end
 	end
 end
 
@@ -938,9 +962,10 @@ local function frame()
 	if Bug.frame and Bug.frame.win == win then return Bug.frame end
 	local holder = CreateFrame("Frame", "WuberBug", win)
 	-- (design 2) the tabs stay free below it; (E3b-01) the header buttons stay free through the dim's top strip
-	-- (R49-7) DIALOG: the lifted big Drive button (FULLSCREEN_DIALOG) stays over the dim; the header buttons are lifted over it
-	holder:SetFrameStrata(sheetStrata(win))
-	holder:SetFrameLevel(400)
+	-- (R49-7) DIALOG when undocked so a floating Drive button stays over the dim; FULLSCREEN_DIALOG when docked (#952)
+	local strata, level = sheetLayer(win)
+	holder:SetFrameStrata(strata)
+	holder:SetFrameLevel(level)
 	holder:Hide()
 	local f = T.Sheet(holder, SIZE.h, W.L["Report a bug"], { head = UI.HEAD_H or 56 })
 	if T.FitOrWrap then T.FitOrWrap(f.title) end
@@ -1172,8 +1197,9 @@ local function makeFeedbackFrame()
 	if not win then return nil end
 	if Bug.feedbackFrame and Bug.feedbackFrame.win == win then return Bug.feedbackFrame end
 	local holder = CreateFrame("Frame", "WuberFeedback", win)
-	holder:SetFrameStrata(sheetStrata(win))
-	holder:SetFrameLevel(400)
+	local strata, level = sheetLayer(win)
+	holder:SetFrameStrata(strata)
+	holder:SetFrameLevel(level)
 	holder:Hide()
 	local f = T.Sheet(holder, SIZE.h, W.L["Send feedback"], { head = UI.HEAD_H or 56 })
 	f.win, f.holder = win, holder
