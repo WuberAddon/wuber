@@ -120,6 +120,13 @@ notes["2.6.5"] = {
 	W.L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
+notes["2.7.0"] = {
+	title = W.L["What's new in Wuber 2.7"],
+	W.L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."],
+	W.L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."],
+	W.L["Exit the game completely and start it again once: this update adds new files."],
+}
+notes["2.7.1"] = notes["2.7.0"] -- same card for 2.7.1 (no new WhatsNew strings; 2.7.1 adds Streaming: hide names, clearer declines, /wuber fx and polish)
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 

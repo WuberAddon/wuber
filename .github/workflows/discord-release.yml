@@ -23,6 +23,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   post:
+    # only Wuber's own v* releases: the Streamer Kit (and any other tag) is not an addon release
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -57,7 +59,7 @@ jobs:
             "$WEBHOOK"
   info:
     needs: post
-    if: ${{ !cancelled() && github.event_name == 'release' }}
+    if: ${{ !cancelled() && github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') }}
     uses: ./.github/workflows/discord-info.yml
     with:
       tag: ${{ github.event.release.tag_name }}

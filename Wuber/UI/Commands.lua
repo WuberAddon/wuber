@@ -21,6 +21,7 @@
 -- "/wuber tips" turns the login tips on and shows one now (already on: the last tip again); "/wuber tips off" turns them off (also Settings > Riding > Tips).
 -- "/wuber advanced" switches Advanced mode on or off (W.SetAdvanced; also the switch at the top of Settings).
 -- "/wuber updates [on|off]" turns the newer-version note on or off (WuberDB.updateNotes); alone, says which it is.
+-- "/wuber fx [off|light|on]" sets the effects level (WuberDB.fx: "off", "light", or "full"); alone, says which it is.
 -- "/wuber eats off" / "/wuber eats on" switches Wuber Eats off or on at once (WuberDB.eatsOff; also Settings > Riding).
 -- "/wuber why" lists what is hidden right now (the tip card, Skip the bird, ...) and the first rule that hides each, one line each.
 --
@@ -271,6 +272,28 @@ local function updates(rest)
 	say(db.updateNotes ~= false and W.L["Update notes: on."] or W.L["Update notes: off."])
 end
 
+-- /wuber fx [off|light|on|full]: WuberDB.fx ("full" | "light" | "off"). Alone, says which it is.
+local function fxCommand(rest)
+	local db = W.db or W.InitDB()
+	local v = (str(rest) or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+	if v == "off" or v == "light" or v == "on" or v == "full" then
+		db.fx = (v == "on" or v == "full") and "full" or v
+		W.Fire("SETTINGS", "fx")
+		if type(W.FX) == "table" and type(W.FX.Refresh) == "function" then W.Safe("fx", W.FX.Refresh) end
+	elseif v ~= "" then
+		W.Print(W.L["Use /wuber fx off, light or on."])
+		return
+	end
+	local cur = (db.fx == "off" or db.fx == "light") and db.fx or "full"
+	if cur == "off" then
+		W.Print(W.L["Effects: off."])
+	elseif cur == "light" then
+		W.Print(W.L["Effects: light."])
+	else
+		W.Print(W.L["Effects: full."])
+	end
+end
+
 -- /wuber why: each surface a rule can hide says (Mod.Why-style, no arguments) nil or one line naming
 -- the first rule that hides it; looked up at run time, a missing module or function is skipped, one
 -- that throws is skipped and the rest still print.
@@ -333,7 +356,7 @@ local function status()
 	end
 	local r = W.ride
 	if r then
-		say(W.Lf("Your ride: %s, %s with %s.", tostring(r.state), W.PlaceLabel(tostring(r.dest)), W.Short(r.driver)))
+		say(W.Lf("Your ride: %s, %s with %s.", tostring(r.state), W.PlaceLabel(tostring(r.dest)), W.ShowName(r.driver, "driver")))
 	end
 	local n = W.net
 	say(W.Lf("Messages: %s sent, %s heard, %s failed, %s waiting.", n.sent, n.heard, n.failed, W.QueueLength()))
@@ -687,6 +710,8 @@ local function run(msg)
 		say(W.Advanced() and W.L["Advanced mode: on."] or W.L["Advanced mode: off."])
 	elseif cmd == "updates" then
 		updates(rest)
+	elseif cmd == "fx" then
+		fxCommand(rest)
 	elseif cmd == "bug" then
 		bug()
 	elseif cmd == "improve" then
@@ -732,7 +757,7 @@ local DRIVE_PARTS = {
 }
 -- Rider-side parts that load late: a table of that name under W.UI (UI.Bug, UI.Fold, UI.Share, UI.Bird, UI.Tips).
 local UI_PARTS = { "Bug", "Fold", "Share" }
-local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" } } -- modules without a UI.* table: a function on the module
+local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" } } -- modules without a UI.* table: a function on the module
 function W.MissingParts()
 	local DR = W.Drive
 	local out = {}

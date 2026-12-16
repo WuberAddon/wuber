@@ -1609,7 +1609,7 @@ local function drawLeftEarly(v, y)
 			safeScript(row.block, "OnClick", function(self)
 				local p = self:GetParent()
 				if p and p.key and dr("BlockLeftEarly", p.key) == true then
-					StateMod.toast(W.Lf("%s won't be served again. Undo it in Blocked.", short(p.name)), "info")
+					StateMod.toast(W.Lf("%s won't be served again. Undo it in Blocked.", W.ShowName(S(p.name) or "?", "rider", "full")), "info")
 				end
 				D.Refresh()
 			end)
@@ -1625,7 +1625,7 @@ local function drawLeftEarly(v, y)
 			card.rows[i] = row
 		end
 		row.key, row.name = e.key, e.name
-		row.title:SetText(dr("CleanName", e.name) or S(e.name) or "?")
+		row.title:SetText(W.ShowName(dr("CleanName", e.name) or S(e.name) or "?", "rider", "as"))
 		row.sub:SetText(e.why == "declined" and W.L["declined the invite before the summon"] or W.L["left the group before the summon"])
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)

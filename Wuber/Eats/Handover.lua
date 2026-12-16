@@ -105,7 +105,7 @@ end
 -- or the buyer's "Type %s" with the fee; nil when the order is not accepted
 function Eats.ByHandText(o)
 	if type(o) ~= "table" or o.state ~= "accepted" then return nil end
-	if o.role == "mage" then return W.Lf("Right-click %s's portrait, then Trade.", tostring(o.buyerName or "?")) end -- drawn by a T.Para line (wraps; the console grows)
+	if o.role == "mage" then return W.Lf("Right-click %s's portrait, then Trade.", W.ShowName(tostring(o.buyerName or "?"), "rider", "as")) end -- drawn by a T.Para line (wraps; the console grows)
 	return W.Lf("Type %s", W.Money(o.fee or 0)) -- drawn by a T.Para line (wraps; the card grows)
 end
 

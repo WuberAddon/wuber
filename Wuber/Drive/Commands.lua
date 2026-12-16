@@ -162,7 +162,7 @@ C.open, C.close = C.on, C.off
 local function mayPause()
 	local role = call("Role")
 	if role == nil or role == "driver" then return true end
-	say(W.Lf("Only %s can pause or resume: you click the portal.", (DR.ShortOf and DR.ShortOf(W.Char().captain)) or W.L["your crew's Warlock"]))
+	say(W.Lf("Only %s can pause or resume: you click the portal.", (DR.ShortShown and DR.ShortShown(W.Char().captain)) or W.L["your crew's Warlock"]))
 	return false
 end
 
@@ -582,7 +582,7 @@ function C.summoners(arg)
 	local now = call("Summoners") or {}
 	local names = {}
 	for _, k in ipairs(now) do
-		names[#names + 1] = (DR.ShortOf and DR.ShortOf(k)) or k
+		names[#names + 1] = (DR.ShortShown and DR.ShortShown(k)) or k
 		if DR.KeyHasApp and not DR.KeyHasApp(k) then names[#names] = W.Lf("%s (no Wuber: your button asks them in chat)", names[#names]) end
 	end
 	say(#names > 0 and W.Lf("Summoners, in order: %s.", table.concat(names, ", "))

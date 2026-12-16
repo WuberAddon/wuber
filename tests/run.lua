@@ -61,6 +61,14 @@ local passed, failed, failures, skipped = 0, 0, {}, 0
 -- --files=a,b (in-round runs, tools/tests-for.lua): only the test parts named (e.g. ui/fold_test, round2;
 -- "run" = the tests written in this file); every other part loads as an empty chunk. Never for the final run.
 local ONLY, inPart
+-- which part is loading now ("run": the tests written in this file), for the listing below
+local CUR_PART = "run"
+-- WUBER_LIST_PARTS=1 (tools/quick-plan.lua, with --files=): run no test, print "PART&lt;tab&gt;&lt;part&gt;&lt;tab&gt;&lt;test name&gt;" for each
+local LIST = os.getenv("WUBER_LIST_PARTS") == "1"
+-- WUBER_TEST_MARK=&lt;file&gt; (tools/quick-check.sh): holds the name of the test running now, so a run killed by its time limit can say which
+local MARK = os.getenv("WUBER_TEST_MARK")
+if MARK == "" then MARK = nil end
+if MARK then io.stdout:setvbuf("line") end
 if split.files then
 	if flags["update-transcript"] then error("--files with --update-transcript would make a partial baseline: refused") end
 	ONLY = {}
@@ -76,7 +84,7 @@ if split.files then
 		if byRun and rel and not ONLY[rel] and rel:find("^[%w_/]+$") and not rel:find("^lib/") then return function() end end
 		local chunk, err = realLoad(path, ...)
 		if not chunk or not rel or not ONLY[rel] then return chunk, err end
-		return function(...) inPart = true local ok2, e = pcall(chunk, ...) inPart = false if not ok2 then error(e, 0) end return e end -- (a part that returns a value, like tools/check.lua's module, hands it on)
+		return function(...) inPart, CUR_PART = true, rel local ok2, e = pcall(chunk, ...) inPart, CUR_PART = false, "run" if not ok2 then error(e, 0) end return e end -- (a part that returns a value, like tools/check.lua's module, hands it on)
 	end
 end
 -- --names=<file> (in-round runs, tools/quick-check.sh): every part loads, only the tests named, one exact name a line, run
@@ -146,10 +154,15 @@ local function test(name, fn)
 	if filter and not name:lower():find(filter:lower(), 1, true) then skipped = skipped + 1 return end
 	if ONLY and not inPart and not ONLY.run then skipped = skipped + 1 return end
 	if NAMES and not NAMES[name] then skipped = skipped + 1 return end
+	if LIST then io.write("PART\t", CUR_PART, "\t", name, "\n") return end
 	if SH and SH.skip(name, TR) then return end -- another shard's test (the join runs none)
 	H.textMetrics, H.TEXT_PIXELS, H.ALPHA_HOLD = BASE_TEXT.metrics, BASE_TEXT.pixels, BASE_TEXT.hold
 	H.testName = name -- (the click audit names the test: tests/harness.lua Client:click)
 	if H.onTestStart then H.onTestStart(name) end -- tools/coverage-map.lua: which test is running
+	if MARK then
+		local mf = io.open(MARK, "wb")
+		if mf then mf:write(name, "\n") mf:close() end
+	end
 	local ok, err = runOne(fn)
 	H.textMetrics, H.TEXT_PIXELS, H.ALPHA_HOLD = BASE_TEXT.metrics, BASE_TEXT.pixels, BASE_TEXT.hold
 	local okr = false
@@ -2324,9 +2337,9 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"round8_e",
 	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/rider/home_stow_row_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/next_stop_card_test", "ui/stow/stage_test", "ui/stow/list_test", "ui/stow/card_test", "ui/commands_test",
 	"ui/bug_test", "ui/netreport_test", "ui/feedback_test", "ui/window_test", "ui/alpha_test",
-	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/settings/scroll_rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test", "ui/driver/scroll_blocked_test", "ui/driver/scroll_banners_test", "ui/rider/scroll_hop_card_test",
-	"drive/danger_test", "drive/plan_test", "drive/last_ride_order_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/oops_hold_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test", "drive/underpaid_setting_test",
-	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test", "fx/after_dark_test", "fx/beam_up_test",
+	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/stream_mark_test", "ui/settings/scroll_rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test", "ui/driver/scroll_blocked_test", "ui/driver/scroll_banners_test", "ui/rider/scroll_hop_card_test",
+	"drive/danger_test", "drive/plan_test", "drive/last_ride_order_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/oops_hold_test", "drive/portal_parser_957_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test", "drive/underpaid_setting_test",
+	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test", "fx/after_dark_test", "fx/beam_up_test", "fx/fx_easy_off_test",
 	"theme/tokens_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "theme/fit_test", "theme/flow_test", "ui/lists_test", "drive/button_test",
 	"drive/button_seen_test", "ui/tiny_window_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/client_calls_270_test", "fakegame/fake_shapes_270_test", "fakegame/fake_taxi_270_test", "ui/crewoffer_clear_test", "run1_h_removal",
 	"scenes/scenes_test",

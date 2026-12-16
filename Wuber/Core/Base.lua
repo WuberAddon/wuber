@@ -53,7 +53,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.6.5"
+W.VERSION = "2.7.1"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -766,6 +766,8 @@ W.DEFAULTS = {
 	showNotes = true,       -- "Show my notes on players" (Net.Notes): marks and lines from the player's own private notes; they never leave the PC
 	suggestions = true,     -- "Suggestions" (UI.Rider.Home / Cards): "For you" suggestions on Ride home
 	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
+	streamMark = false,     -- (2.7.2) "Streaming: login cover marker": a tiny block drawn while in the world, for the Streamer Kit's login cover (UI.StreamMark); off by default
+	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wuber's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default
 	theme = "classic",      -- window theme: "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean" or "rose" (Theme.Tokens)
 }
 

@@ -238,17 +238,17 @@ local function tradeDone(t)
 		local payee = DR.PayeeKey and DR.PayeeKey(c)
 		if payee and payee ~= W.myKey and DR.ShortOf then
 			-- any crew member may take it; the rider was told to pay the payee
-			W.Print(W.Lf("%s paid you instead of %s: it counts.", c.name, tostring(DR.ShortOf(payee))))
+			W.Print(W.Lf("%s paid you instead of %s: it counts.", W.ShowName(c.name, "rider", "as"), tostring(DR.ShortShown(payee))))
 		end
 		local left = tonumber(call("Due", c)) or 0
 		if left > 0 and not opts().acceptUnder then
-			W.Print(W.Lf("%s paid %s: %s still due.", c.name, W.Money(amount), W.Money(left)))
+			W.Print(W.Lf("%s paid %s: %s still due.", W.ShowName(c.name, "rider", "as"), W.Money(amount), W.Money(left)))
 		else
-			W.Print(W.Lf("%s paid %s.", c.name, W.Money(amount)))
+			W.Print(W.Lf("%s paid %s.", W.ShowName(c.name, "rider", "as"), W.Money(amount)))
 		end
 	elseif call("IsOpen") and not t.giving then -- a sale (we put something in) is no summon takings
 		call("Do", "PAID", t.name or "?", amount)
-		W.Print(W.Lf("%s gave you %s.", t.name or W.L["Somebody"], W.Money(amount)))
+		W.Print(W.Lf("%s gave you %s.", t.name and W.ShowName(t.name, "rider", "as") or W.L["Somebody"], W.Money(amount)))
 	end
 end
 DR.TradeDone = tradeDone

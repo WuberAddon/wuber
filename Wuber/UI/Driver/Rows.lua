@@ -99,7 +99,7 @@ local function describe(c, t)
 		if what then return what, right, colour end
 		return (N(c.tries) or 0) > 0 and W.L["summon again"] or W.L["ready to summon"], "", "white"
 	elseif s == "summoning" then
-		local who = c.caster == W.myKey and W.L["you"] or (S(dr("WhoIs", c.caster)) or "?")
+		local who = c.caster == W.myKey and W.L["you"] or (S(dr("WhoShown", c.caster)) or "?")
 		return W.Lf("summoning (%s)", who), "", "glow"
 	elseif s == "waiting" then
 		local what, right, colour = summonSays(c, t)
@@ -224,7 +224,7 @@ function D.RowAction(c, what, reason)
 		call(DR.Do, "DROP", name)
 	elseif what == "block" then
 		call(DR.Blacklist, name, S(reason) or "blocked by hand")
-		toast(W.Lf("%s won't be served again. Undo it in Blocked.", short(name)), "info")
+		toast(W.Lf("%s won't be served again. Undo it in Blocked.", W.ShowName(S(name) or "?", "rider", "full")), "info")
 	elseif what == "helper" then
 		call(DR.NotRider, c)
 	else
@@ -307,6 +307,8 @@ end
 function D.CopyName(c, anchor)
 	local name = type(c) == "table" and S(c.name) or nil
 	if not name then return nil end
+	-- (2.7.1) the copy box shows the whole real name: never while names are hidden
+	if W.StreamOn() then toast(W.L["Names are hidden while Streaming is on."], "info") return nil end
 	copyFrame = copyFrame or buildCopyName()
 	copyFrame.copyText = name
 	placeCopyName(copyFrame, anchor)
@@ -561,7 +563,7 @@ function D.Row(parent, w)
 		if self.raidRow then return D.RaidRowClick(self.c, button or "LeftButton") end
 		D.RowClick(self.c, button or "LeftButton", self)
 	end)
-	T.Tip(r, function(self) return S(self.c and self.c.name) or W.L["Rider"] end, function(self)
+	T.Tip(r, function(self) local n = self.c and S(self.c.name) return n and W.ShowName(n, "rider", "as") or W.L["Rider"] end, function(self)
 		if self.raidRow then return D.RaidTip(self.c) end
 		return D.RowTip(self.c)
 	end)
@@ -1095,7 +1097,7 @@ end
 -- A lead's line, longest first: the row shows the first that fits, so a chat line is
 -- the whole quote or a shorter form ("asked for Loch Modan"), never cut ('"Any summons to loch modan?" · in...').
 -- The whole line is in the row's tooltip.
-local SHORT_SRC = W.LWords(function() return { public = W.L["asked in chat"], whisper = W.L["whispered you"], manual = W.L["added by you"], group = W.L["in your group"] } end)
+local SHORT_SRC = W.LWords(function() return { public = W.L["asked in chat"], relay = W.L["asked in chat"], whisper = W.L["whispered you"], manual = W.L["added by you"], group = W.L["in your group"] } end)
 local function leadForms(c, what, src)
 	local forms = {}
 	local function add(s) if s and s ~= "" then forms[#forms + 1] = s end end
@@ -1104,8 +1106,9 @@ local function leadForms(c, what, src)
 	if not msg then
 		if src then add(what .. " · " .. src) end
 		if via and src and not S(c.helperOf) and not c.busy and not c.wantsPrice then add(src) end
+		local inline = via and src and #forms or nil
 		add(what)
-		return forms
+		return forms, inline
 	end
 	local q = "\"" .. W.Clean(msg, 120) .. "\""
 	if src then add(q .. " · " .. src) end
@@ -1115,13 +1118,15 @@ local function leadForms(c, what, src)
 		if src then add(W.Lf("asked for %s · %s", W.PlaceLabel(place), src)) end
 		if not via then add(W.Lf("asked for %s", W.PlaceLabel(place))) end
 	end
+	local inline
 	if via then
 		if src then add(src) end
+		inline = src and #forms or nil
 		add(q)
 		if place then add(W.Lf("asked for %s", W.PlaceLabel(place))) end
 	end
 	add(SHORT_SRC[c.source or ""] or W.L["asked for a summon"])
-	return forms
+	return forms, inline
 end
 
 -- (arcane fx) on a rider's row, made the first time it is wanted, each a plain click-through frame with no text over the
@@ -1211,12 +1216,12 @@ function D.PaintRow(r, c, t)
 	r.name:SetTextColor(T.RGB(colour == "off" and "muted" or "white"))
 	local via
 	if c.state ~= "done" and not S(c.helperOf) then via = S(c.heardVia) end
-	-- (the first name here: a full one drops the line from a narrow row, #752)
-	local heard = via and W.Lf("heard by %s", short(S(dr("WhoIs", via)) or via)) or nil
+	-- (2.7.1 whole names: full crew name without realm, masked via W.ShowName when Streaming is on; falls onto its own chip when narrow)
+	local heard = via and W.Lf("heard by %s", StateMod.crewName(S(dr("WhoIs", via)) or via)) or nil
 	local src = heard or SOURCE_TEXT[c.source or ""]
 	local forms, inlineHeard
 	if c.state == "lead" then
-		forms = leadForms(c, what, src)
+		forms, inlineHeard = leadForms(c, what, src)
 	else
 		local base = SUMMON.forms[what] or { what }
 		if heard then
@@ -1256,6 +1261,10 @@ function D.PaintRow(r, c, t)
 	if inlineHeard and picked > inlineHeard then
 		paintHeard(r, heard)
 		layRow(r, wdt)
+		for i = picked + 1, #forms do
+			if fits(r.what) then break end
+			r.what:SetText(" · " .. forms[i])
+		end
 	elseif not fits(r.what) then
 		layRow(r, wdt)
 	end

@@ -215,7 +215,8 @@ local function buildRow(parent)
 	T.Tip(r, function(self) return self.trip and W.Lf("To %s", W.PlaceLabel(S(self.trip.dest) or "?")) end, function(self)
 		local t = self.trip
 		if not t then return nil end
-		local parts = { day(t.at) and W.Lf("With %s on %s.", S(t.driver) or W.L["a driver"], day(t.at)) or W.Lf("With %s.", S(t.driver) or W.L["a driver"]) }
+		local who = S(t.driver) and W.ShowName(S(t.driver), "driver", "as") or nil
+		local parts = { day(t.at) and W.Lf("With %s on %s.", who or W.L["a driver"], day(t.at)) or W.Lf("With %s.", who or W.L["a driver"]) }
 		local saved = N(t.saved)
 		if saved and saved > 0 then parts[#parts + 1] = W.Lf("Saved about %s of flying.", UI.Duration(saved)) end
 		local stars = N(t.stars)
@@ -550,7 +551,7 @@ function UI.TripsHabits(raw)
 	local streak = N(raw.streakDays) or 0
 	out[2] = streak >= 2 and W.Lf("%s-day ride streak · ride tomorrow to keep it", streak) or nil
 	local favN, fav = N(raw.favouriteCount) or 0, S(raw.favouriteDriver)
-	out[1] = (fav and favN >= 2) and W.Lf("Your go-to driver: %s · %s rides", W.Short(fav), favN) or nil
+	out[1] = (fav and favN >= 2) and W.Lf("Your go-to driver: %s · %s rides", W.ShowName(fav, "driver"), favN) or nil
 	local spent = N(raw.spent) or 0
 	out[3] = spent > 0 and W.Lf("Spent %s on summons in all", money(spent)) or nil
 	out[4] = UI.FlightSavedLine and UI.FlightSavedLine() or nil
@@ -563,7 +564,7 @@ function UI.TripsChips(raw)
 	raw = raw or (type(W.Stats) == "function" and call(W.Stats)) or {}
 	local out = {}
 	local favN, fav = N(raw.favouriteCount) or 0, S(raw.favouriteDriver)
-	out[1] = (fav and favN >= 2) and W.Lf("Go-to: %s (%s)", W.Short(fav), favN) or nil
+	out[1] = (fav and favN >= 2) and W.Lf("Go-to: %s (%s)", W.ShowName(fav, "driver"), favN) or nil
 	local streak = N(raw.streakDays) or 0
 	out[2] = streak >= 2 and W.Lf("%s-day streak", streak) or nil
 	local spent = N(raw.spent) or 0
@@ -668,7 +669,7 @@ local function fillRound8(top)
 		ch:Show()
 		local tips = {}
 		for _, rc in ipairs(list) do
-			local who = S(rc.driver) and W.Short(S(rc.driver)) or S(rc.service) or W.L["a crew"]
+			local who = S(rc.driver) and W.ShowName(S(rc.driver), "driver") or S(rc.service) or W.L["a crew"]
 			local untilDay = UI.RaincheckDate and UI.RaincheckDate(rc.expires) or nil
 			tips[#tips + 1] = untilDay and W.Lf("%s: one summon at no charge, up to %s, until %s", who, money(N(rc.cover) or 0), untilDay) or W.Lf("%s: one summon at no charge, up to %s", who, money(N(rc.cover) or 0))
 		end
@@ -799,7 +800,7 @@ local function fillHistory(top)
 			r.dest:SetText(W.PlaceLabel(S(t.dest)) or W.L["Somewhere"])
 			local when = day(t.at)
 			local saved = N(t.saved)
-			local sub = W.Lf("with %s", W.Short(S(t.driver) or W.L["a driver"])) .. (when and (" · " .. when) or "")
+			local sub = W.Lf("with %s", S(t.driver) and W.ShowName(S(t.driver), "driver") or W.Short(W.L["a driver"])) .. (when and (" · " .. when) or "")
 			if saved and saved > 0 then sub = sub .. " · " .. W.Lf("saved %s", UI.Duration(saved)) end
 			r.sub:SetText(sub)
 			r.price:SetText(t.gift and W.L["Gift"] or money(N(t.price) or 0)) -- (a trip row's price)

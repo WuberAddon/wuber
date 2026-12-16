@@ -97,7 +97,7 @@ function UI.HelpingTip(key)
 	local r = W.ride
 	if r and r.driverKey == key and (r.state == "arrived" or r.state == "paid" or r.state == "done") then return nil end
 	local d = UI.Driver(key)
-	return W.Lf("You're helping %s right now", d and d.short or W.Short(key)) .. "\n"
+	return W.Lf("You're helping %s right now", d and d.short or W.ShowName(key, "driver")) .. "\n"
 		.. W.L["Leave their group first, then ask for a ride."]
 end
 
@@ -331,6 +331,7 @@ local function buildConfirm(body)
 	local favW = math.ceil(N(T.MeasureText(W.L["Favourite"], "caption", "regular")) or 42)
 	local heartW = N(card.heart:GetWidth()) or 18
 	local favRoom = 12 + math.max(0, math.ceil((favW - heartW) / 2)) + math.ceil((heartW + favW) / 2)
+	card.favRoom = favRoom -- (2.7.1) the "10th ride with ..." chip keeps out of the Favourite word's room
 	card.service = T.Text(row, "body", "white", "LEFT", "bold")
 	card.service:SetPoint("TOPLEFT", row, "TOPLEFT", 74, -17)
 	card.service.wuberMin = T.SIZE.caption
@@ -355,7 +356,7 @@ local function buildConfirm(body)
 	T.Tip(row, function() return card.service.wuberText end, function()
 		local d = s.last
 		if not d then return nil end
-		local line = W.Lf("%s summons you to %s.", d.name, W.PlaceLabel(d.dest))
+		local line = W.Lf("%s summons you to %s.", d.who or d.name, W.PlaceLabel(d.dest))
 		if d.team >= 3 then
 			return line .. " " .. W.L["Their crew clicks the portal: nobody else needed."]
 		elseif not d.onCall then
@@ -695,7 +696,13 @@ local function buildConfirm(body)
 		-- (2.3.2, I29) a returning rider: "10th ride with Mia" in the driver card, folded too (none
 		-- for a first ride; the chip is made the first time it is wanted)
 		local again = adv and Mod.againLine(d) or nil
-		if again then Mod.againChip(card):SetChip(again, "muted") end
+		local drop = 0
+		if again then
+			local chip = Mod.againChip(card)
+			chip:SetChip(again, "muted")
+			-- (2.7.1) a longer name than "Mia" ("Driver 1", a long real name): a chip that reaches under the Favourite word goes a little lower
+			if chip:GetWidth() > INNER - 74 - (card.favRoom or 0) - 2 then drop = 6 end
+		end
 		if card.again then setShown(card.again, again ~= nil) end
 		-- (HUNT-118) the grey line wrapped: the card grows a line and the chip goes down with it
 		-- (design 1) by the line's real height: wrapped lines have room between them now, and a third line counts too
@@ -720,10 +727,10 @@ local function buildConfirm(body)
 			card.note:SetText("")
 			card.note:Hide()
 		end
-		local rowH = (again and Mod.ROW_AGAIN or 70) + extra + noteH
+		local rowH = (again and Mod.ROW_AGAIN or 70) + extra + noteH + drop
 		if card.again then
 			card.again:ClearAllPoints()
-			card.again:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58 - extra - noteH)
+			card.again:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58 - extra - noteH - drop)
 		end
 		row:SetHeight(rowH)
 		card.avatar:SetVertexColor(T.RGB(d.creator and "goldDeep" or "accent"))
@@ -1060,15 +1067,15 @@ local function buildFinding(body)
 			if curKey and entry.key == curKey then break end
 			local dec = declinedByKey[entry.key]
 			if dec then
-				parts[#parts + 1] = W.Lf("Asking %s · declined", dec.name or entry.name)
+				parts[#parts + 1] = W.Lf("Asking %s · declined", W.ShowName(dec.name or entry.name, "driver", "as"))
 			else
-				parts[#parts + 1] = W.Lf("Asking %s · no answer", entry.name)
+				parts[#parts + 1] = W.Lf("Asking %s · no answer", W.ShowName(entry.name, "driver", "as"))
 			end
 		end
 		if bs.accepted then
-			parts[#parts + 1] = W.Lf("Asking %s · accepted", bs.accepted.name)
+			parts[#parts + 1] = W.Lf("Asking %s · accepted", W.ShowName(bs.accepted.name, "driver", "as"))
 		elseif bs.asking then
-			parts[#parts + 1] = W.Lf("Asking %s...", bs.asking.name)
+			parts[#parts + 1] = W.Lf("Asking %s...", W.ShowName(bs.asking.name, "driver", "as"))
 		end
 		return table.concat(parts, " · ")
 	end
@@ -1184,7 +1191,7 @@ function Mod.againLine(d)
 	if type(d) ~= "table" or not d.key then return nil end
 	local n = ridesWith(d)
 	if n < 1 then return nil end
-	return W.Lf("%s ride with %s", ordinal(n + 1), tostring(d.short or d.name or ""))
+	return W.Lf("%s ride with %s", ordinal(n + 1), tostring(d.short or d.who or ""))
 end
 
 -- "About this driver": rides with you (the trips kept), the fare against the usual one to that

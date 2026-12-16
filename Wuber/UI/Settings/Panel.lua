@@ -488,7 +488,7 @@ local function build(win)
 	end)
 	T.Tip(resetBtn, W.L["Reset"], W.L["Puts the window back at its usual place and size: the middle of the screen, or beside the chat box when the middle would cover it."])
 	st.controls.resetPos = resetBtn
-	y = PagesMod.winHeightRow(winSec, y) y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) y = PagesMod.realmTypeRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
+	y = PagesMod.winHeightRow(winSec, y) y = RowsMod.streamRow(winSec, y) y = RowsMod.streamMarkRow(winSec, y) y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) y = PagesMod.fxRow(winSec, y) y = PagesMod.realmTypeRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
 
 	-- This window: Advanced (Wide pages), then Check my game and its results card in a frame of their own,
 	-- so the check is the last row of the page in both modes, directly above the footer
@@ -618,7 +618,7 @@ function UI.UpdateSettings()
 			if t.on ~= on then t:SetOn(on) end
 		end
 	end
-	if c.fx and c.fx.value ~= T.FxLevel() then c.fx:SetValue(T.FxLevel()) end
+	local fxLvl = T.FxLevel() if c.fx and c.fx.value ~= fxLvl then c.fx:SetValue(fxLvl, true) end if c.fxWindow and c.fxWindow.value ~= fxLvl then c.fxWindow:SetValue(fxLvl, true) end
 	local dsVal = (db().driverSounds == "fares" or db().driverSounds == "off") and db().driverSounds or "all"
 	if c.driverSounds and c.driverSounds.value ~= dsVal then c.driverSounds:SetValue(dsVal) end
 	if c.timeValue and not c.timeValue.pending then
@@ -715,7 +715,7 @@ function UI.UpdateSettings()
 end
 
 W.Listen("SETTINGS", function(key)
-	if (key == "advanced" or key == "ruleset") and st.panel then
+	if (key == "advanced" or key == "ruleset" or key == "fx" or key == "reduceMotion") and st.panel then
 		if key == "advanced" and (st.query or "") ~= "" and st.find then FindMod.paint(st.query) end
 		UI.UpdateSettings()
 	end

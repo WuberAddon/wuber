@@ -26,7 +26,7 @@ Roles are named, not tools: lead, builder, test runner, reviewer. See ROLES.md. 
 ### Testing gate (the same rule as AGENTS.md)
 The heavy work runs on GitHub, not on the PC (the maintainer, 9 Dec 2026). This holds for every contributor and tool.
 - Run `bash tools/pr-checks.sh .` in your worktree. It picks the gate itself and says which on its first line.
-- Every ordinary pull request, a change under `Wuber/` too, needs the LIGHT gate to PASS: `lua5.1 tools/check.lua`, only the tests of the changed files (at most 2 Lua processes, below-normal priority), and public+private scrub. A small change runs scrub only.
+- Every ordinary pull request, a change under `Wuber/` too, needs the LIGHT gate to PASS: `lua5.1 tools/check.lua`, only the tests of the changed files (chunks side by side: at most 8, 4 beside another suite, 2 while the game runs; below-normal priority), and public+private scrub. A small change runs scrub only.
 - **One local gate at a time, never two**, in light mode; let the hosted checks prove the rest (full suite, layout, all 9 languages).
 - **Never run `--wide` or `--suite` locally unless the maintainer asks**; nor the whole suite, the whole layout check or the languages pass by hand.
 - Never pass `--mode`.

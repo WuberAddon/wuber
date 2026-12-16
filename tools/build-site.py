@@ -128,6 +128,19 @@ def git(*args):
         return ""
 
 
+WUBER_TAG = re.compile(r"^v?(\d+\.\d+\.\d+)$")   # the addon's own releases; other tags (streamer-kit-v1.0.0) are not Wuber versions
+
+
+def addon_notes(releases):
+    """{version: body} of the published Wuber releases in a GitHub releases list."""
+    out = {}
+    for x in releases:
+        m = WUBER_TAG.match(x.get("tag_name", ""))
+        if m and not x.get("draft"):
+            out[m.group(1)] = x.get("body") or ""
+    return out
+
+
 def github_releases():
     token, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
     if not token or not repo:
@@ -140,7 +153,7 @@ def github_releases():
     except Exception as e:  # the changelog still builds from the repository's notes
         print("build-site: GitHub Releases not read (%s); using the repository's notes only" % e)
         return {}
-    return {re.sub(r"^v", "", x.get("tag_name", "")): (x.get("body") or "") for x in data if not x.get("draft")}
+    return addon_notes(data)
 
 
 def release_notes():
@@ -307,6 +320,8 @@ def fetch_downloads(cfg):
             except Exception:
                 rels = json.loads(_http_text("https://api.github.com/repos/%s/releases?per_page=100" % repo))
         for rel in rels or []:
+            if not WUBER_TAG.match(rel.get("tag_name", "")):
+                continue   # not an addon download
             for a in rel.get("assets") or []:
                 if (a.get("name") or "").lower().endswith(".zip"):
                     gh_dl += int(a.get("download_count") or 0)
@@ -380,7 +395,7 @@ def render(meta, cfg, tpl, root=None):
         "addon_cards": addon_cards(cfg, root), "addon_footer": addon_footer(cfg),
         "wago": cfg["wago"], "wowup": cfg["wowup"], "github_releases": cfg["github_releases"],
         "downloads_count": html.escape(dl_count), "download_portal": dl_portal,
-        "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"], "year": str(date.today().year),
+        "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"], "kofi": cfg["kofi"], "year": str(date.today().year),
         "robots": meta.get("robots", "index,follow"), "body_class": meta.get("body_class", "page"),
         "other_stores": " · ".join('<a href="%s" rel="noopener">%s</a>' % (html.escape(s["url"]), html.escape(s["name"]))
                                    for s in cfg.get("other_stores", [])),

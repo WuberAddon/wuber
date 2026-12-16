@@ -74,7 +74,14 @@ end
 local function scrollToRealmRow(w)
 	local st = w.UI and w.UI.settings
 	if not st then return end
-	local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (st.scrollMin or 0) + 84))
+	-- (2.7.1) the Streaming and Effects rows sit above the Realm type row (2.7.2: the Streaming pair above Theme): their heights move the realm row down by as much
+	local streamRow = st.controls and st.controls.streamHide and st.controls.streamHide.row
+	local fxRow = st.controls and st.controls.fxWindow and st.controls.fxWindow.row
+	local markRow = st.controls and st.controls.streamMark and st.controls.streamMark.row -- (2.7.2) the login cover marker row too
+	local extra = ((streamRow and type(streamRow.GetHeight) == "function" and tonumber(streamRow:GetHeight())) or 0)
+		+ ((fxRow and type(fxRow.GetHeight) == "function" and tonumber(fxRow:GetHeight())) or 0)
+		+ ((markRow and type(markRow.GetHeight) == "function" and tonumber(markRow:GetHeight())) or 0)
+	local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (st.scrollMin or 0) + 84 + extra))
 	st.scrollTarget = target
 	st.scroll = target
 	if st.content and st.clip then

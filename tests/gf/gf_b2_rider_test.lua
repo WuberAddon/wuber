@@ -176,3 +176,27 @@ test("gf b2-9: switching the setting off takes the button and the lines away; on
 	ok(has(r, W_SEARCH), "the button is back")
 	T.clean(w)
 end)
+
+test("gf b2-10: hovering Search the Group Finder shows a plain one-line tooltip and hides on leave", function()
+	local w, d, r = world(true)
+	openHome(w, r)
+	local b = row(r)
+	ok(b, "Home holds the search row")
+	local onEnter = b:GetScript("OnEnter")
+	ok(type(onEnter) == "function", "search button has OnEnter")
+	if type(onEnter) == "function" then onEnter(b) end
+	local card = r.env.WuberTip
+	ok(card and T.H.visible(card), "tooltip card shows on hover")
+	eq(r.W.Theme.TipOwner(), b, "tooltip owner is the search button")
+	if card then
+		eq(card.title:GetText(), W_SEARCH, "tooltip title")
+		ok(card.lines[1] and card.lines[1]:IsShown(), "tooltip body line shows")
+		eq(card.lines[1]:GetText(), "Checks the game's Group Finder for Wuber summon listings.", "tooltip body line")
+		ok(not (card.lines[2] and card.lines[2]:IsShown()), "tooltip is one line")
+	end
+	local onLeave = b:GetScript("OnLeave")
+	if type(onLeave) == "function" then onLeave(b) end
+	ok(not (card and T.H.visible(card)), "tooltip hides on leave")
+	eq(r.W.Theme.TipOwner(), nil, "tooltip owner cleared on leave")
+	T.clean(w)
+end)

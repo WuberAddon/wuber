@@ -25,6 +25,9 @@ test("probe b6: Settings theme choices switch active theme on clickOn", function
 	local origTheme = W.Theme.ThemeId()
 	for _, tb in ipairs(themeCtl.buttons) do
 		if tb.themeId ~= origTheme then
+			-- (2.7.2) the Theme row sits below the two Streaming rows: scroll the choice into view first, as a player does
+			ctx.c:scrollIntoView(tb)
+			ctx.w:advance(0.2)
 			ctx.c:clickOn(tb)
 			ctx.w:advance(0.2)
 			eq(W.Theme.ThemeId(), tb.themeId, "clicking theme button switched to " .. tostring(tb.themeId))
@@ -33,6 +36,8 @@ test("probe b6: Settings theme choices switch active theme on clickOn", function
 	-- click original theme button back
 	local origBtn = themeCtl.byId[origTheme]
 	ok(origBtn ~= nil, "original theme button exists")
+	ctx.c:scrollIntoView(origBtn)
+	ctx.w:advance(0.2)
 	ctx.c:clickOn(origBtn)
 	ctx.w:advance(0.2)
 	eq(W.Theme.ThemeId(), origTheme, "clicking original theme button restored " .. tostring(origTheme))

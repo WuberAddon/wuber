@@ -558,7 +558,7 @@ local function pathRow(id, spots)
 	local best = e.drivers[1]
 	if best then
 		local d = best.d
-		local who = S(d.short) or S(d.name) or ""
+		local who = S(d.short) or (S(d.name) and W.ShowName(S(d.name), "driver")) or ""
 		local near = e.tier == 2 and W.Lf("%s, %d yards away", who, math.floor((best.yards or 0) + 0.5)) or W.Lf("with %s", who)
 		out.rowPara[#out.rowPara + 1] = near .. " · " .. money(N(d.price) or 0)
 		if e.tier == 1 and best.byPlace and town then

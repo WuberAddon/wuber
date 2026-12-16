@@ -36,6 +36,9 @@ local META = {
 		{ key = "drive.bellForget", label = "Alert character", sec = "driving", adv = true },
 		{ key = "nameplates", label = "Turn on friendly nameplates", sec = "sound", adv = false },
 		{ key = "driverSounds", label = "Driver sounds", sec = "sound", adv = false },
+		{ key = "streamHide", label = "Streaming: hide names", sec = "window", adv = false }, -- (2.7.1) off by default
+		{ key = "streamMark", label = "Streaming: login cover marker", sec = "window", adv = false }, -- (2.7.2) off by default; clicked in google_b2_settings_probe_test.lua
+		{ key = "fxWindow", label = "Effects", sec = "window", adv = false }, -- (2.7.1) same W.db.fx setting as Sound and effects
 		{ key = "resetPos", label = "Window size", sec = "window", adv = false },
 		{ key = "check", label = "Check my game", sec = "window", adv = false },
 		{ key = "realmTypeBtn", label = "Realm type", sec = "window", adv = false, optional = true },
@@ -886,6 +889,63 @@ test("b20 probe: Settings Realm type row Choose and Change picker", function()
 	eq(W.Ruleset(), "US-RPPvP", "probe choice saved US-RPPvP")
 	eq(W.RulesetChosen(), true, "probe choice marked chosen")
 	eq(btn.label:GetText(), W.L["Change"], "button updated to Change")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 Settings Window: Effects Full/Light/Off buttons work via clickOn in realm-unknown and realm-chosen states", function()
+	local ctx = Lib.newWorld()
+	local c, w, W = ctx.c, ctx.w, ctx.W
+	c.realm = ""
+	c.env.GetRealmName = function() return "" end
+	c.env.GetNormalizedRealmName = function() return "" end
+	c.env.UnitFullName = function() return c.name, "" end
+	c.env.UnitGUID = function() return "Player-" .. "9777-00000001" end
+	if W.db and W.db.chars and W.myKey and W.db.chars[W.myKey] then
+		W.db.chars[W.myKey].ruleset = nil
+		W.db.chars[W.myKey].rulesetChosen = nil
+	end
+	W.db.serverRuleset = {}
+	W.db.serverRulesetChosen = {}
+
+	local st = openSection(ctx, "window", false)
+	local fxWin = st.controls.fxWindow
+	local fxSound = st.controls.fx
+	ok(fxWin and fxWin.buttons and #fxWin.buttons == 3, "This window Effects segmented control has Full/Light/Off buttons")
+	ok(fxSound ~= nil, "Sound and effects Effects control exists")
+
+	local Pages = type(W.Mod) == "function" and W.Mod("UI.Settings.Pages") or nil
+	ok(Pages and type(Pages.SetRealmTypePickerOpen) == "function", "Pages.SetRealmTypePickerOpen exists")
+
+	local function clickFx(idx, want, tag)
+		local b = fxWin.buttons[idx]
+		ok(b ~= nil, tag .. " button exists")
+		c:scrollIntoView(b)
+		w:advance(0.2)
+		clearOfTop(c, w, st, b)
+		assertTopmost(c, b, tag)
+		c:clickOn(b)
+		w:advance(0.2)
+		eq(W.db.fx, want, tag .. " sets W.db.fx = " .. want)
+		eq(fxWin.value, want, tag .. " updates fxWindow.value")
+		eq(fxSound.value, want, tag .. " syncs Sound and effects control")
+	end
+
+	-- State 1: settings_realm_type_unknown (realm unknown, picker open)
+	Pages.SetRealmTypePickerOpen(true)
+	w:advance(0.2)
+	clickFx(3, "off", "fxWindow Off (realm unknown)")
+	clickFx(2, "light", "fxWindow Light (realm unknown)")
+	clickFx(1, "full", "fxWindow Full (realm unknown)")
+
+	-- State 2: settings_realm_type_chosen (realm chosen, picker closed)
+	Pages.SetRealmTypePickerOpen(false)
+	if type(W.SetRuleset) == "function" then W.SetRuleset("US-RPPvP") end
+	if type(W.UI.UpdateSettings) == "function" then W.UI.UpdateSettings() end
+	w:advance(0.2)
+	clickFx(2, "light", "fxWindow Light (realm chosen)")
+	clickFx(3, "off", "fxWindow Off (realm chosen)")
+	clickFx(1, "full", "fxWindow Full (realm chosen)")
+
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

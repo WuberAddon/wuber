@@ -988,7 +988,7 @@ do
 	end
 
 	local function driverShort(d)
-		return S(d.short) or (type(W.Short) == "function" and S(call(W.Short, d.name))) or S(d.name) or ""
+		return S(d.short) or (S(d.name) and W.ShowName(S(d.name), "driver")) or ""
 	end
 
 	local function disarm(c)

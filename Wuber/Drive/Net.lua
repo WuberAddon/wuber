@@ -577,7 +577,10 @@ local function onRequest(ride)
 		return
 	end
 	if call("CanInvite") == false or call("LastRide") == true then
-		decline(ride, buyer, "busy") -- nobody here can invite them now, or Last ride
+		-- Last ride: busy. Nobody here can invite them now (riders see this driver paused): a 2.7.0 rider is told to try
+		-- again a little later, not that a ride keeps us busy
+		local later = call("CanInvite") == false and W.VerAtLeast and W.VerAtLeast(str(ride.riderVer), "2.7.0")
+		decline(ride, buyer, later and "hold" or "busy")
 		return
 	end
 	-- only for where we summon to, as riders see it (several stations: any open one)
@@ -714,7 +717,7 @@ local function onCancel(rideId, buyer)
 	local rank = tonumber(call("Rank", c and c.state or "")) or 0
 	local summoning = tonumber(call("Rank", "summoning")) or 99
 	if type(c) == "table" and rank >= summoning then
-		W.Print(W.Lf("%s cancelled on Wuber, but the summon has begun.", c.name))
+		W.Print(W.Lf("%s cancelled on Wuber, but the summon has begun.", W.ShowName(c.name, "rider", "as")))
 		return
 	end
 	NET.rides[key] = nil
@@ -722,7 +725,7 @@ local function onCancel(rideId, buyer)
 		call("Do", "DROP", c.name) -- first: the book frees a raincheck tied to this ride while it still has its id
 		c.wuberRide, c.wuberBuyer, c.wuberPrice = nil, nil, nil
 	end
-	W.Print(W.Lf("%s cancelled their Wuber ride.", W.CleanName(buyer)))
+	W.Print(W.Lf("%s cancelled their Wuber ride.", W.ShowName(W.CleanName(buyer) or "?", "rider", "as")))
 end
 
 local function onRating(rideId, buyer, stars)
@@ -734,7 +737,8 @@ local function onRating(rideId, buyer, stars)
 	if stars < 1 or stars > 5 then return end
 	NET.rated[rideId] = true
 	DR.LogRating(rideId, buyer, stars)
-	W.Print(W.Plural(stars, "%2$s rated the ride %1$d star.", "%2$s rated the ride %1$d stars.", W.CleanName(buyer) or buyer))
+	local who = W.ShowName(W.CleanName(buyer) or buyer, "rider", "as")
+	W.Print(W.Plural(stars, "%2$s rated the ride %1$d star.", "%2$s rated the ride %1$d stars.", who))
 end
 
 local function guarded(where, fn)
@@ -804,13 +808,23 @@ W.Listen("DRIVE", function()
 end)
 
 -- A customer left the list (A fires why: "timeout", "expired", "declined", "missing",
--- "left", "drop", "blocked", "done"): a Wuber rider not yet summoned is told N busy.
+-- "left", "drop", "blocked", "done"): a Wuber rider not yet summoned is told N busy. Our group invite that never reached a
+-- 2.7.0 rider is said as it is: "invite" (they, or the game for them, declined it) or "group" (the game said they are
+-- in a group, the row waited as a lead and expired); an older rider app reads any new word as busy, so it hears busy.
 W.Listen("DRIVE_REMOVED", function(c, why)
 	local key = type(c) == "table" and c.key
 	local r = key and NET.rides[key]
 	if not r then return end
 	if customerOf(key) == c then return end -- still listed (back in the queue)
-	rideGone(key, r, (why == "blocked" or why == "closed") and why or "busy")
+	local reason = (why == "blocked" or why == "closed") and why or "busy"
+	if W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.7.0") then
+		if why == "declined" then
+			reason = "invite"
+		elseif why == "expired" and c.busy then
+			reason = "group"
+		end
+	end
+	rideGone(key, r, reason)
 end)
 
 W.Listen("DRIVE_CREW", function() DR.NetAttach() end)

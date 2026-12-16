@@ -169,7 +169,7 @@ local function printLog()
 		local e = recent[i]
 		local okTime, hhmm = pcall(date, "%H:%M", num(e.at) or 0)
 		hhmm = (okTime and type(hhmm) == "string") and hhmm or "--:--"
-		local name = (W.NameFromKey and W.NameFromKey(e.key)) or tostring(e.key or "?")
+		local name = W.ShowName((W.NameFromKey and W.NameFromKey(e.key)) or tostring(e.key or "?"), "driver", "as")
 		local howText = howLabel(e.how)
 		if e.e == "heard" then
 			W.Print(W.Lf("%s %s: heard by %s %d s after %s", hhmm, name, howText, num(e.s) or 0, boot))

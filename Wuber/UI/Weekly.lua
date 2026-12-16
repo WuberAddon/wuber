@@ -135,7 +135,7 @@ function Mod.Lines(wk, rank)
 		if saved >= 60 then
 			out[#out + 1] = { text = wk.about and W.Lf("Time saved: about %s", duration(saved)) or W.Lf("Time saved: %s", duration(saved)) }
 		end
-		if S(wk.topDriver) then out[#out + 1] = { text = W.Lf("Top driver: %s", wk.topDriver) } end
+		if S(wk.topDriver) then out[#out + 1] = { text = W.Lf("Top driver: %s", W.ShowName(wk.topDriver, "driver", "as")) } end
 		if #medals > 0 then out[#out + 1] = { text = W.Lf("Medals earned: %s", table.concat(medals, ", ")) } end
 	end
 	local summons = N(wk.summons) or 0

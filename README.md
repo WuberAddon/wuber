@@ -41,6 +41,7 @@ You need Lua 5.1 (not LuaJIT; the tests rely on 5.1's table order), Python 3, an
 - `tools/`: checks and the scripts that draw the textures.
 - `lab/`: an in-game test addon for what only the real game can show (the addon itself never mentions it).
 - `brand/`: logo art (not shipped in the addon).
+- `streamer-kit/`: OBS scenes, overlays and guides for players who stream with Wuber (not part of the addon; see its README).
 - `ARCHITECTURE.md`: what each file does and what it may use.
 - `AGENTS.md`, `ROLES.md`, `CODE-RULES.md`: how a person or an AI assistant should work in this repository.
 

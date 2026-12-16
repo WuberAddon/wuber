@@ -761,7 +761,7 @@ L["Bounty offers: drivers are online right now."] = "悬赏：现在有司机在
 L["Bounty offers: not while your raid runs summons."] = "悬赏：团队召唤进行期间不可用。"
 L["Bounty offers: only for a town or city."] = "悬赏：仅限城镇或城市。"
 L["Bounty offers: you are already there."] = "悬赏：你已经在那里了。"
-L["Bounty offers: Wuber can't send messages right now."] = "悬赏：Wuber暂时无法发送消息。"
+L["Bounty offers: Wuber can't send messages right now."] = "悬赏报价：Wuber暂时无法发送消息。"
 L["Bounty offers: you already have one pinned."] = "悬赏：你已发布了一个悬赏。"
 L["Bounty offers: you are an open driver."] = "悬赏：你是开放中的司机。"
 
@@ -1069,6 +1069,7 @@ L["You're helping %s right now"] = "你正在帮%s的忙"
 L["Leave their group first, then ask for a ride."] = "先离开对方的队伍，再叫车。"
 L["You're on their crew, so they can't take you as a rider."] = "你是对方的队员，不能作为乘客下单。"
 L["Try again a little later."] = "请稍后再试。"
+L["Their group invite wasn't accepted. Ask again, then accept the invite."] = "对方的组队邀请未被接受。请重新叫车，然后接受邀请。"
 
 -- UI/Moments.lua
 L["Accept the summon to %s!"] = "接受召唤，前往%s！"
@@ -2774,7 +2775,6 @@ L["Skip"] = "跳过"
 L["%s is skipped"] = "已跳过%s"
 L["%s is skipped and blocked"] = "已跳过并屏蔽%s"
 L["this rider"] = "这位乘客"
-L["Skip %s: off the list, nothing is said. Shift-click: skip and block."] = "跳过%s：移出列表，不发送任何消息。Shift+点击：跳过并屏蔽。"
 L["button: Open"] = "开放"
 L["Opening works after the fight"] = "战斗结束后即可开放"
 L["Starting works after the fight"] = "战斗结束后即可开始"
@@ -4304,8 +4304,8 @@ L["Rush Hour"] = "高峰时段"
 L["Complete 3 paid summons within 20 minutes."] = "在 20 分钟内完成 3 次付费召唤。"
 
 L["Your Wuber Helper is out of date: wuber.io/helper"] = "你的 Wuber Helper 已过时：wuber.io/helper"
-L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "新司机可按五步完成首次出车，并新增十枚驾驶奖章、已帮助乘客数、先驱司机进度及设置中的服务器类型记忆。"
-L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "点击者可查看点击次数、班次总结卡、求助提示及传送门间的“留下”选项，乘客也能更快看到开放的司机。"
+L["New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings."] = "新司机可按五步完成首个班次，并新增十枚驾驶奖章、已帮助乘客数、先驱司机进度及设置中的服务器类型记忆。"
+L["Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner."] = "传送门点击者可查看点击次数、班次总结卡、点击者请求提示及传送门间的“留下”选项，乘客也能更快看到开放的司机。"
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
 L["Goal reached"] = "目标已达成"
 -- FX/Moments.lua (2.6.5 after dark: the thanks after a ride)
@@ -4343,8 +4343,8 @@ L["Taller lists show more rows."] = "更高的列表可显示更多行。"
 L["Window height"] = "窗口高度"
 L["Window height changes after combat"] = "窗口高度将在战斗后更改"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "每次行程均有全新特效：全新的传送门开启效果、乘客传送光束、感谢乘坐时刻，以及创始人专属金色特效。"
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "乘客能更快、更稳定地找到司机：Wuber会优先使用本阵营频道，频道不可用时通过密语继续通信。"
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "全部 %d 条飞行路线已开。干得好！"
@@ -4509,6 +4509,43 @@ L["%s: flight path and %s, %s"] = "%s：飞行路线和%s，%s"
 L["Recent rides (%d of %d)"] = "最近行程（%d/%d）"
 L["(%s Tip)"] = "（%s小费）"
 L["Average tip: %s"] = "平均小费：%s"
+-- Core/Runtime.lua, UI/Settings/Rows.lua, UI/Driver/Rows.lua (2.7.1: Streaming: hide names)
+L["Driver %d"] = "司机 %d"
+L["Rider %d"] = "乘客 %d"
+L["Seller %d"] = "卖家 %d"
+L["Clicker %d"] = "点击者 %d"
+L["Mage %d"] = "法师 %d"
+L["Streaming: hide names"] = "直播：隐藏名字"
+L["Other players show as Rider 1 or Driver 2 in Wuber."] = "其他玩家在 Wuber 中显示为乘客 1 或司机 2。"
+L["On: Wuber's own windows show other players as Rider 1, Driver 2 and so on instead of their names, so a stream of your screen does not show them there. A player keeps the same number until you log out. Whispers, invites and trades still use their real names, and the game's own windows and chat do not change. Nothing about it is sent to other players. Off: names show as usual."] = "开启：Wuber 的窗口会把其他玩家显示为乘客 1、司机 2 等，而不是他们的名字，这样你的直播画面里不会出现。玩家在你退出游戏前保持同一个编号。密语、邀请和交易仍使用真实名字，游戏自带的窗口和聊天不会改变。不会向其他玩家发送任何相关信息。关闭：名字照常显示。"
+L["stream streaming streamer twitch youtube obs broadcast privacy private hide names rider driver anonymous"] = "stream streaming streamer twitch youtube obs 直播 主播 隐私 隐藏 名字 乘客 司机 匿名"
+L["Names are hidden while Streaming is on."] = "开启直播时，名字会被隐藏。"
+-- UI/Driver/Build.lua (2.7.0): the Skip / Gift ride tips
+L["Skip this rider"] = "跳过这位乘客"
+L["Gift this ride"] = "赠送这趟行程"
+L["%s pays no fare for this ride."] = "%s本次行程不用付车费。"
+L["No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it."] = "不发付款提醒，不屏蔽任何人。如果对方使用Wuber，会得知是你赠送的。"
+L["Adds no earnings. If they use Wuber, it can still count toward your rank."] = "不计入收入。如果对方使用Wuber，仍可能计入你的等级。"
+L["Takes %s off your list."] = "将%s从你的列表中移除。"
+L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "不发密语，不收费。如果对方使用Wuber，会看到你无法接这趟行程。对方可以再次请求。"
+L["Shift-click: skip and block them."] = "Shift+点击：跳过并屏蔽。"
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Wuber 2.7 新内容"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "探索：查看你缺少的飞行路线、谁能把你召唤到那里，以及车费是否值得你的时间。"
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "偷渡客：小小的传送门生物每天出现在世界各地。找到一只，赢下它的小游戏，把它加入你的乘客名单。"
+
+L["Checks the game's Group Finder for Wuber summon listings."] = "在游戏的队伍查找器中搜索 Wuber 召唤信息。"
+
+-- UI/Commands.lua (2.7.1: /wuber fx)
+L["Effects: full."] = "特效：完整。"
+L["Effects: light."] = "特效：轻量。"
+L["Effects: off."] = "特效：关闭。"
+L["Use /wuber fx off, light or on."] = "请使用 /wuber fx off、light 或 on。"
+-- UI/Settings/Rows.lua, UI/StreamMark.lua (2.7.2: Streaming: login cover marker)
+L["Streaming: login cover marker"] = "直播：登录遮挡标记"
+L["A tiny mark the Wuber Streamer Kit looks for."] = "Wuber Streamer Kit 会寻找的一个小标记。"
+L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."] = "开启：你在游戏世界中时，Wuber 会在游戏画面左上角画一个很小的双色方块。Wuber Streamer Kit 会在 OBS 中寻找它，只有方块在时才在直播中显示你的游戏，因此登录界面和你的账号名称永远不会出现在观众面前。工具包的叠加层会遮住这个方块。不会向其他玩家发送任何内容。关闭：不画方块。"
+L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "直播 串流 主播 obs 登录 遮挡 标记 账号 名称 隐藏 隐私 工具包"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"

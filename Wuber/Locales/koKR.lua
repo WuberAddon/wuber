@@ -1069,6 +1069,7 @@ L["You're helping %s right now"] = "지금 %s님을 돕는 중입니다"
 L["Leave their group first, then ask for a ride."] = "먼저 그 파티에서 나간 뒤 이동을 요청하세요."
 L["You're on their crew, so they can't take you as a rider."] = "같은 팀원이라 승객으로 받을 수 없습니다."
 L["Try again a little later."] = "잠시 후 다시 시도하세요."
+L["Their group invite wasn't accepted. Ask again, then accept the invite."] = "파티 초대가 수락되지 않았습니다. 다시 요청한 뒤 초대를 수락하세요."
 
 -- UI/Moments.lua
 L["Accept the summon to %s!"] = "%s(으)로 가는 소환을 수락하세요!"
@@ -2774,7 +2775,6 @@ L["Skip"] = "건너뛰기"
 L["%s is skipped"] = "%s님 건너뜀"
 L["%s is skipped and blocked"] = "%s님 건너뛰고 차단함"
 L["this rider"] = "이 승객"
-L["Skip %s: off the list, nothing is said. Shift-click: skip and block."] = "%s님 건너뛰기: 목록에서 빠지며 아무 말도 하지 않습니다. Shift+클릭: 건너뛰고 차단."
 L["button: Open"] = "열기"
 L["Opening works after the fight"] = "전투가 끝난 뒤에 열 수 있습니다"
 L["Starting works after the fight"] = "전투가 끝난 뒤에 시작할 수 있습니다"
@@ -4262,7 +4262,7 @@ L["Click to help"] = "클릭해서 돕기"
 
 -- (2.6.4 06b: riders helped, English TODO; translated in 08t)
 L["Riders you've helped: %d"] = "도움을 준 승객: %d명"
-L["Riders you've helped: %d (+%d tonight)"] = "도움을 준 승객: %d (오늘 +%d)"
+L["Riders you've helped: %d (+%d tonight)"] = "도움을 준 승객: %d (오늘 밤 +%d)"
 -- 2.6.4 04c (translated in 08t)
 L["Pioneer Driver No. %d"] = "개척자 기사 %d호"
 L["Pioneer Driver No. %d: one of Wuber's first drivers"] = "개척자 기사 %d호: Wuber 초기 기사 중 한 명"
@@ -4343,8 +4343,8 @@ L["Taller lists show more rows."] = "목록이 길어져 더 많은 줄이 보�
 L["Window height"] = "창 높이"
 L["Window height changes after combat"] = "전투 후에 창 높이가 변경됩니다"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "모든 탑승에 새 효과가 추가됩니다: 새 차원문 열림, 승객 전송 연출, 감사 인사 순간, 창립자용 황금 효과."
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "승객이 기사를 더 빠르고 안정적으로 찾습니다: Wuber는 먼저 내 진영 채널을 사용하고, 채널이 실패하면 귓속말로 이어 갑니다."
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "비행 경로 %d개 모두 완료. 잘했어요!"
@@ -4509,6 +4509,43 @@ L["%s: flight path and %s, %s"] = "%s: 비행 경로와 %s, %s"
 L["Recent rides (%d of %d)"] = "최근 탑승 (%d/%d)"
 L["(%s Tip)"] = "(팁 %s)"
 L["Average tip: %s"] = "평균 팁: %s"
+-- Core/Runtime.lua, UI/Settings/Rows.lua, UI/Driver/Rows.lua (2.7.1: Streaming: hide names)
+L["Driver %d"] = "기사 %d"
+L["Rider %d"] = "승객 %d"
+L["Seller %d"] = "판매자 %d"
+L["Clicker %d"] = "도우미 %d"
+L["Mage %d"] = "마법사 %d"
+L["Streaming: hide names"] = "스트리밍: 이름 숨기기"
+L["Other players show as Rider 1 or Driver 2 in Wuber."] = "다른 플레이어가 Wuber에서 승객 1 또는 기사 2로 표시됩니다."
+L["On: Wuber's own windows show other players as Rider 1, Driver 2 and so on instead of their names, so a stream of your screen does not show them there. A player keeps the same number until you log out. Whispers, invites and trades still use their real names, and the game's own windows and chat do not change. Nothing about it is sent to other players. Off: names show as usual."] = "켜짐: Wuber 창에서 다른 플레이어를 이름 대신 승객 1, 기사 2 등으로 표시하므로 방송 화면에 이름이 나오지 않습니다. 플레이어는 로그아웃할 때까지 같은 번호를 유지합니다. 귓속말, 초대, 거래에는 계속 실제 이름이 쓰이며, 게임 자체 창과 채팅은 바뀌지 않습니다. 다른 플레이어에게 전송되는 것은 없습니다. 꺼짐: 이름이 평소처럼 표시됩니다."
+L["stream streaming streamer twitch youtube obs broadcast privacy private hide names rider driver anonymous"] = "stream streaming streamer twitch youtube obs 스트리밍 방송 개인정보 숨기기 이름 승객 기사 익명"
+L["Names are hidden while Streaming is on."] = "스트리밍이 켜져 있는 동안에는 이름이 숨겨집니다."
+-- UI/Driver/Build.lua (2.7.0): the Skip / Gift ride tips
+L["Skip this rider"] = "이 승객 건너뛰기"
+L["Gift this ride"] = "이 탑승 선물하기"
+L["%s pays no fare for this ride."] = "%s님은 이번 탑승 요금을 내지 않습니다."
+L["No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it."] = "요금 알림이 없고 아무도 차단되지 않습니다. 상대가 Wuber를 쓰면 선물했다고 알려 줍니다."
+L["Adds no earnings. If they use Wuber, it can still count toward your rank."] = "수익은 늘지 않습니다. 상대가 Wuber를 쓰면 등급에는 반영될 수 있습니다."
+L["Takes %s off your list."] = "%s님을 목록에서 뺍니다."
+L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "귓속말도 요금도 없습니다. 상대가 Wuber를 쓰면 탑승을 맡을 수 없다고 표시됩니다. 다시 요청할 수 있습니다."
+L["Shift-click: skip and block them."] = "Shift+클릭: 건너뛰고 차단."
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Wuber 2.7의 새로운 점"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "탐험: 아직 없는 비행 경로, 그곳으로 소환해 줄 수 있는 사람, 요금이 시간 값을 하는지 확인하세요."
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "밀항자: 작은 차원문 생물들이 매일 세계 곳곳에 나타납니다. 하나를 찾아 게임에서 이기고 승객 명단에 올리세요."
+
+L["Checks the game's Group Finder for Wuber summon listings."] = "게임의 파티 찾기에서 Wuber 소환 등록을 확인합니다."
+
+-- UI/Commands.lua (2.7.1: /wuber fx)
+L["Effects: full."] = "효과: 전체."
+L["Effects: light."] = "효과: 약하게."
+L["Effects: off."] = "효과: 끔."
+L["Use /wuber fx off, light or on."] = "/wuber fx off, light 또는 on을 사용하세요."
+-- UI/Settings/Rows.lua, UI/StreamMark.lua (2.7.2: Streaming: login cover marker)
+L["Streaming: login cover marker"] = "스트리밍: 로그인 가림막 표식"
+L["A tiny mark the Wuber Streamer Kit looks for."] = "Wuber Streamer Kit이 찾는 아주 작은 표식입니다."
+L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."] = "켜짐: 월드에 있는 동안 Wuber가 게임 화면 왼쪽 위 구석에 아주 작은 두 가지 색 블록을 그립니다. Wuber Streamer Kit은 OBS에서 이 블록을 찾고, 블록이 있을 때만 방송에 게임을 보여 주므로 로그인 화면과 계정 이름이 시청자에게 절대 보이지 않습니다. 키트의 오버레이가 블록을 가립니다. 다른 플레이어에게는 아무것도 보내지 않습니다. 꺼짐: 블록 없음."
+L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "스트림 스트리밍 방송 obs 로그인 가림막 표식 계정 이름 숨기기 개인정보 키트"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"

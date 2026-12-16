@@ -1071,6 +1071,7 @@ L["You're helping %s right now"] = "Вы сейчас помогаете: %s"
 L["Leave their group first, then ask for a ride."] = "Сначала выйдите из группы, потом просите поездку."
 L["You're on their crew, so they can't take you as a rider."] = "Вы в этой команде, поэтому поездку заказать нельзя."
 L["Try again a little later."] = "Попробуйте чуть позже."
+L["Their group invite wasn't accepted. Ask again, then accept the invite."] = "Приглашение в группу не было принято. Попросите ещё раз и примите приглашение."
 
 -- UI/Moments.lua
 L["Accept the summon to %s!"] = "Примите призыв в %s!"
@@ -2777,7 +2778,6 @@ L["Skip"] = "Пропустить"
 L["%s is skipped"] = "%s пропущен"
 L["%s is skipped and blocked"] = "%s пропущен и заблокирован"
 L["this rider"] = "этот пассажир"
-L["Skip %s: off the list, nothing is said. Shift-click: skip and block."] = "Пропустить %s: убрать из списка, ничего не говоря. Shift + щелчок: пропустить и заблокировать."
 L["button: Open"] = "Открыться"
 L["Opening works after the fight"] = "Открыться можно после боя"
 L["Starting works after the fight"] = "Запуск возможен после боя"
@@ -4420,10 +4420,10 @@ L["No unsure requests recorded yet."] = "Неясных запросов пок�
 L["Requests Wuber was unsure about"] = "Запросы, в которых Wuber не уверен"
 L["Type /wuber improve clear to empty this list."] = "Введите /wuber improve clear, чтобы очистить этот список."
 -- UI/Bug.lua & UI/Settings/Panel.lua (2.6.5: /wuber netreport)
-L["/wuber netreport: a network report to copy and share (counts only, no names)"] = "/wuber netreport: отчет о сети, чтобы скопировать и поделиться (только цифры, без имен)"
-L["How Wuber's messages went this session, as counts only: no player names. Wuber never sends this anywhere. Copy it and paste it where you like, for example the Wuber Discord, to help make Wuber faster."] = "Как проходили сообщения Wuber за этот сеанс, только в цифрах: без имен игроков. Wuber никуда это не отправляет. Скопируйте и вставьте куда угодно, например в Discord Wuber, чтобы помочь сделать Wuber быстрее."
-L["Network report"] = "Отчет о сети"
-L["Nothing to report yet. Play a little longer, then try again."] = "Пока нечего сообщить. Поиграйте еще немного и попробуйте снова."
+L["/wuber netreport: a network report to copy and share (counts only, no names)"] = "/wuber netreport: отчёт о сети, чтобы скопировать и поделиться (только цифры, без имён)"
+L["How Wuber's messages went this session, as counts only: no player names. Wuber never sends this anywhere. Copy it and paste it where you like, for example the Wuber Discord, to help make Wuber faster."] = "Как проходили сообщения Wuber за этот сеанс, только в цифрах: без имён игроков. Wuber никуда это не отправляет. Скопируйте и вставьте куда угодно, например в Discord Wuber, чтобы помочь сделать Wuber быстрее."
+L["Network report"] = "Отчёт о сети"
+L["Nothing to report yet. Play a little longer, then try again."] = "Пока нечего сообщить. Поиграйте ещё немного и попробуйте снова."
 -- Drive/Raincheck.lua & UI/Driver/Customers.lua & UI/Driver/Rows.lua (2.6.5 step 09h-a: Ride coupons; translated in 09ht)
 L["Coupon available"] = "Купон доступен"
 L["Coupon redeemed"] = "Купон погашен"
@@ -4442,8 +4442,8 @@ L["Taller lists show more rows."] = "В высоком окне списки п�
 L["Window height"] = "Высота окна"
 L["Window height changes after combat"] = "Высота окна изменится после боя"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "Новые эффекты для каждой поездки: новое открытие портала, пассажиры, поднятые лучом, момент благодарности и золотые эффекты для Основателей."
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Пассажиры находят водителей быстрее и надёжнее: Wuber сначала использует канал вашей фракции и переходит на шёпот, если каналы недоступны."
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "Все %d перелётов. Отлично!"
@@ -4609,6 +4609,43 @@ L["%s: flight path and %s, %s"] = "%s: перелёт и %s, %s"
 L["Recent rides (%d of %d)"] = "Недавние поездки (%d из %d)"
 L["(%s Tip)"] = "(чаевые: %s)"
 L["Average tip: %s"] = "Средние чаевые: %s"
+-- Core/Runtime.lua, UI/Settings/Rows.lua, UI/Driver/Rows.lua (2.7.1: Streaming: hide names)
+L["Driver %d"] = "Водитель %d"
+L["Rider %d"] = "Пассажир %d"
+L["Seller %d"] = "Продавец %d"
+L["Clicker %d"] = "Кликер %d"
+L["Mage %d"] = "Маг %d"
+L["Streaming: hide names"] = "Стриминг: скрыть имена"
+L["Other players show as Rider 1 or Driver 2 in Wuber."] = "Другие игроки показываются в Wuber как Пассажир 1 или Водитель 2."
+L["On: Wuber's own windows show other players as Rider 1, Driver 2 and so on instead of their names, so a stream of your screen does not show them there. A player keeps the same number until you log out. Whispers, invites and trades still use their real names, and the game's own windows and chat do not change. Nothing about it is sent to other players. Off: names show as usual."] = "Вкл.: окна Wuber показывают других игроков как Пассажир 1, Водитель 2 и так далее вместо имён, чтобы ваша трансляция их там не показывала. Игрок сохраняет свой номер, пока вы не выйдете из игры. Шёпот, приглашения и обмен по-прежнему используют настоящие имена, а окна и чат самой игры не меняются. Другим игрокам об этом ничего не отправляется. Выкл.: имена показываются как обычно."
+L["stream streaming streamer twitch youtube obs broadcast privacy private hide names rider driver anonymous"] = "stream streaming streamer twitch youtube obs стрим стриминг трансляция приватность скрыть имена пассажир водитель аноним"
+L["Names are hidden while Streaming is on."] = "Пока включён стриминг, имена скрыты."
+-- UI/Driver/Build.lua (2.7.0): the Skip / Gift ride tips
+L["Skip this rider"] = "Пропустить этого пассажира"
+L["Gift this ride"] = "Подарить эту поездку"
+L["%s pays no fare for this ride."] = "%s не платит за эту поездку."
+L["No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it."] = "Без напоминания об оплате, никто не блокируется. Если у пассажира есть Wuber, он узнает о подарке."
+L["Adds no earnings. If they use Wuber, it can still count toward your rank."] = "Не добавляет дохода. Если у пассажира есть Wuber, поездка всё же может пойти в зачёт ранга."
+L["Takes %s off your list."] = "Убирает %s из вашего списка."
+L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "Без шёпота и без платы. Если у пассажира есть Wuber, он увидит, что вы не можете взять поездку. Он может попросить снова."
+L["Shift-click: skip and block them."] = "Shift-щелчок: пропустить и заблокировать."
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Что нового в Wuber 2.7"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "Разведка: смотрите, каких маршрутов полета вам не хватает, кто может призвать вас туда и стоит ли поездка вашего времени."
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "Безбилетники: маленькие портальные существа каждый день появляются по всему миру. Найдите одного, выиграйте его игру и добавьте в список пассажиров."
+
+L["Checks the game's Group Finder for Wuber summon listings."] = "Проверяет Поиск группы игры на наличие объявлений о призыве Wuber."
+
+-- UI/Commands.lua (2.7.1: /wuber fx)
+L["Effects: full."] = "Эффекты: полные."
+L["Effects: light."] = "Эффекты: лёгкие."
+L["Effects: off."] = "Эффекты: выкл."
+L["Use /wuber fx off, light or on."] = "Используйте /wuber fx off, light или on."
+-- UI/Settings/Rows.lua, UI/StreamMark.lua (2.7.2: Streaming: login cover marker)
+L["Streaming: login cover marker"] = "Стрим: метка для заставки входа"
+L["A tiny mark the Wuber Streamer Kit looks for."] = "Крошечная метка, которую ищет Wuber Streamer Kit."
+L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."] = "Вкл.: пока вы в игровом мире, Wuber рисует крошечный двухцветный блок в левом верхнем углу игры. Wuber Streamer Kit ищет его в OBS и показывает игру в трансляции, только пока блок на месте, поэтому экран входа и имя вашей учётной записи никогда не попадут к зрителям. Оверлей кита закрывает блок. Другим игрокам ничего не отправляется. Выкл.: блока нет."
+L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "стрим трансляция стример obs вход заставка метка имя учётная запись скрыть приватность кит"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

@@ -346,7 +346,7 @@ function D.SideChip(parent)
 	safeScript(b, "OnLeave", function(self) self.bg:SetColor("card") end)
 	T.Press(b, { fill = b.bg })
 	safeScript(b, "OnClick", function() D.ShowScreen("crew") end)
-	T.Tip(b, function(self) return S(self.m and self.m.name) or W.L["Crew"] end, function(self)
+	T.Tip(b, function(self) local n = self.m and S(self.m.name) return n and W.ShowName(n, "driver", "as") or W.L["Crew"] end, function(self)
 		local m = self.m or {}
 		local t = m.role == "lock" and W.L["Summons and clicks."] or W.L["Clicks the portal."]
 		if m.role == "lock" and m.app == false then t = t .. W.L[" No Wuber: nobody sees their Soul Shards."] end
@@ -362,7 +362,7 @@ function D.PaintSideChip(b, m, turn)
 	T.SetIcon(b.glyph, m.role == "lock" and "summon" or "ride")
 	local silent = m.silent == true
 	b.glyph:SetVertexColor(T.RGB(silent and "off" or (m.role == "lock" and "glow" or "white")))
-	b.name:SetText(m.key == W.myKey and W.L["You"] or W.Full(S(m.name) or "?"))
+	b.name:SetText(m.key == W.myKey and W.L["You"] or W.ShowName(S(m.name) or "?", "driver", "full"))
 	b.name:SetTextColor(T.RGB(silent and "off" or "white"))
 	local words, colour = D.ChipCount(m) -- (round 9) the folded chips' words
 	-- (text fit group 6) the count is as wide as its words (the game's measure, 100 at least) and the name takes the rest

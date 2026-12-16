@@ -231,6 +231,14 @@ local PROBES = {
 	-- This window (Simple)
 	{ key = "advanced", sec = "window", adv = false, kind = "toggle",
 		get = function(W) return W.Advanced() == true end },
+	-- (2.7.1) Streaming: hide names, off by default
+	{ key = "streamHide", sec = "window", adv = false, kind = "toggle",
+		get = function(W) return W.db.streamHide == true end },
+	-- (2.7.2) Streaming: login cover marker, off by default
+	{ key = "streamMark", sec = "window", adv = false, kind = "toggle",
+		get = function(W) return W.db.streamMark == true end },
+	{ key = "fxWindow", sec = "window", adv = false, kind = "segmented", alt = "light",
+		get = function(W) return W.db.fx or "full" end },
 	{ key = "scale", sec = "window", adv = false, kind = "slider", alt = 1.25, tol = 0.01,
 		get = function(W) return W.db.scale or 1 end,
 		shown = function(ctl) return ctl.value end,

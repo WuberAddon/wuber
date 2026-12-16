@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua and stow_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua, stow_screens.lua and hide_names_screens.lua,
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -419,6 +419,32 @@ do
 			undo(function(W) pcall(M.Hide) restoreStage(W) end)
 			clearStage(w)
 			if not M.Show("2.6.5", true) then return "the What's new card did not show" end
+			return true
+		end,
+		hide = function()
+			local W = L.W()
+			local M = mod(W, "UI.WhatsNew")
+			if M then pcall(M.Hide) end
+			restoreStage(W)
+		end })
+	-- (2.7.0) the card for 2.7.0 opened: its three lines
+	screen({ id = "whatsnew_list_270", side = "rider", unfold = true,
+		title = "What's new card for 2.7.0 opened by [See what's new], over the phone",
+		need = gate("What's new card for 2.7.0 (UI.WhatsNew.NOTES)", function(W)
+			local M = mod(W, "UI.WhatsNew")
+			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.7.0"] ~= nil
+		end),
+		run = function(w)
+			local M = mod(w, "UI.WhatsNew")
+			w.db.coach = true
+			local Coach = mod(w, "UI.Coach")
+			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+			w.UI.Show("home")
+			local F = w.UI.Fold
+			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+			undo(function(W) pcall(M.Hide) restoreStage(W) end)
+			clearStage(w)
+			if not M.Show("2.7.0", true) then return "the What's new card did not show" end
 			return true
 		end,
 		hide = function()
@@ -1170,7 +1196,14 @@ do
 	local function scrollToRealmRow(w)
 		local st = w.UI and w.UI.settings
 		if not st then return end
-		local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, 150))
+		-- (2.7.1) the Streaming and Effects rows sit above the Realm type row: their heights move the realm row down by as much
+		local streamRow = st.controls and st.controls.streamHide and st.controls.streamHide.row
+		local fxRow = st.controls and st.controls.fxWindow and st.controls.fxWindow.row
+		local markRow = st.controls and st.controls.streamMark and st.controls.streamMark.row -- (2.7.2) the login cover marker row too
+		local extra = ((streamRow and type(streamRow.GetHeight) == "function" and tonumber(streamRow:GetHeight())) or 0)
+			+ ((fxRow and type(fxRow.GetHeight) == "function" and tonumber(fxRow:GetHeight())) or 0)
+			+ ((markRow and type(markRow.GetHeight) == "function" and tonumber(markRow:GetHeight())) or 0)
+		local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, 150 + extra))
 		st.scrollTarget = target
 		st.scroll = target
 		if st.content and st.clip then
@@ -2339,7 +2372,7 @@ do
 		if not (s and s.frame and s.frame:IsShown()) then return "sorry screen not shown" end
 		return true
 	end
-	for _, reason in ipairs({ "helper", "crew", "hold" }) do
+	for _, reason in ipairs({ "helper", "crew", "hold", "invite", "group" }) do
 		screen({ id = "sorry_why_" .. reason, side = "rider",
 			title = "Sorry screen: the driver's reason is '" .. reason .. "' (2.7.0)",
 			need = gate("decline reason screen (W.ride on the sorry screen)", function(W) return type(W.UI) == "table" end),
@@ -3998,6 +4031,49 @@ do
 				return true
 			end,
 			hide = function() putAway(L.W()) end })
+	end
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/hide_names_screens.lua: 2.7.1 Streaming: hide names, on, over the tour's home, confirm and customers
+---------------------------------------------------------------------------
+
+do
+	local function haveHide(W)
+		return type(W.ShowName) == "function" and type(W.streamAlias) == "table"
+			and haveTour("home") and haveTour("confirm") and haveTour("customers")
+	end
+	-- the setting and the numbers put back by L.PhotoReset (WuberDB is the same text afterwards)
+	local function dressed(base)
+		return function(w)
+			local prev = w.db.streamHide
+			undo(function(W)
+				if type(W.db) == "table" then W.db.streamHide = prev end
+				local a = W.streamAlias
+				if type(a) == "table" then
+					a.byKey, a.shown = {}, {}
+					for k in pairs(a.count) do a.count[k] = 0 end
+				end
+			end)
+			w.db.streamHide = true
+			local r = runOf(base)(w)
+			if r ~= true then return r end
+			if w.ShowName("Mia Runner", "driver") == "Mia" then return "hide_names: the setting did not take" end
+			refreshUI(w)
+			return true
+		end
+	end
+	for _, s in ipairs({
+		{ "hide_names_home", "home", "rider", true, "Rider home with Streaming: hide names on, every driver as Driver n" },
+		{ "hide_names_confirm", "confirm", "rider", true, "Confirm with Streaming: hide names on, the driver as Driver n" },
+		{ "hide_names_customers", "customers", "driver", true, "Customers with Streaming: hide names on, every rider as Rider n" } }) do
+		screen({ id = s[1], side = s[3], unfold = s[4], title = s[5],
+			need = gate("Streaming: hide names (W.ShowName, the tour's home, confirm and customers)", haveHide),
+			run = dressed(s[2]),
+			hide = function()
+				local b = tourScreen(s[2])
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
 	end
 end
 

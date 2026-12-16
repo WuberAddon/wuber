@@ -701,12 +701,12 @@ D.screens.blocked = function(parent)
 			else
 				dr("Unblacklist", who)
 			end
-			toast(W.Lf("%s can ride with you again", nameOf(who)), "info")
+			toast(W.Lf("%s can ride with you again", W.ShowName(nameOf(who), "rider", "as")), "info")
 			D.Refresh(true)
 		end)
 		T.Tip(r.btn, W.L["Unblock"], W.L["They can ask you for summons again. Your crew is told too."])
 		r:EnableMouse(true)
-		T.Tip(r, function() return nameOf(r.entry and (r.entry.name or r.entry.key)) end, function() return W.Lf("Blocked: %s", W.L[S(r.entry and r.entry.reason)] or W.L["no reason given"]) end)
+		T.Tip(r, function() return W.ShowName(nameOf(r.entry and (r.entry.name or r.entry.key)), "rider", "as") end, function() return W.Lf("Blocked: %s", W.L[S(r.entry and r.entry.reason)] or W.L["no reason given"]) end)
 		return r
 	end)
 	s.more = T.Text(c, "caption", "muted", "CENTER", "regular")
@@ -758,7 +758,7 @@ D.screens.blocked = function(parent)
 				r.why.paraW = INNER - 38 - rightIn
 			end
 			r.name.wuberRoom = INNER - 38 - rightIn
-			r.name:SetText(nameOf(S(e.name) or e.key))
+			r.name:SetText(W.ShowName(nameOf(S(e.name) or e.key), "rider", "as"))
 			T.Fit(r.name)
 			local when = S(e.at)
 			if N(e.at) then

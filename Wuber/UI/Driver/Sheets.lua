@@ -20,6 +20,11 @@ local Char, INNER, Pool, call = ScreensMod.Char, ScreensMod.INNER, ScreensMod.Po
 local dr, inCombat, money, nameOf = ScreensMod.dr, ScreensMod.inCombat, ScreensMod.money, ScreensMod.nameOf
 local para, safeScript, setShown = ScreensMod.para, ScreensMod.safeScript, ScreensMod.setShown
 local short, st, toast = ScreensMod.short, ScreensMod.st, ScreensMod.toast
+-- (2.7.1) a rider's name for a sheet's title, as drawn (W.ShowName: "Streaming: hide names"); the word when there is no name
+local function riderTitle(c, word)
+	local n = type(c) == "table" and W.Str(c.name) or nil
+	return n and W.ShowName(n, "rider", "as") or word
+end
 local indexOf, isWarlock, saveOrder = WizardMod.indexOf, WizardMod.isWarlock, WizardMod.saveOrder
 local T = W.Theme
 local noGlow = T.NoGlow -- (design round 1) the shared no-op glow, Theme.Widgets
@@ -413,6 +418,8 @@ local function pickRow(parent, onTick)
 	r.name = T.Text(r, "body", "white", "LEFT", "bold")
 	r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 48, -8)
 	r.name:SetPoint("RIGHT", r, "RIGHT", -128, 0)
+	r.name.wuberRoom = 320 - 48 - 128
+	T.FitOrWrap(r.name)
 	r.app = T.Chip(r, "Wuber", "glow")
 	r.app:SetPoint("TOPRIGHT", r, "TOPRIGHT", -62, -6)
 	r.sub = T.Text(r, "caption", "muted", "LEFT", "regular")
@@ -426,7 +433,7 @@ local function pickRow(parent, onTick)
 		return W.L["On: this Warlock gets a card to say yes; then their big button summons the next raider."]
 	end)
 	r:EnableMouse(true)
-	T.Tip(r, function() return S(r.p and r.p.name) or W.L["Warlock"] end, function() return r.tipText end)
+	T.Tip(r, function() local n = r.p and S(r.p.name) return n and W.ShowName(n, "driver", "as") or W.L["Warlock"] end, function() return r.tipText end)
 	return r
 end
 
@@ -501,8 +508,15 @@ D.screens.raidpick = function(parent)
 			local o = type(DR.offers) == "table" and DR.offers[p.key] or nil
 			local waiting = not n and ((type(o) == "table" and o.state == "waiting") or p.offer == "waiting")
 			local said = not n and ((type(o) == "table" and o.state) or p.offer)
-			r.name:SetText(p.me and W.Lf("You (%s)", short(p.name)) or ScreensMod.crewName(p.name)) -- ("You" says which of mine; a full name is cut here)
+			r.name:SetText(p.me and W.Lf("You (%s)", ScreensMod.crewName(p.name)) or ScreensMod.crewName(p.name))
 			r.name:SetTextColor(T.RGB(D.ClassColour and D.ClassColour(p.class) or "glow"))
+			local wrapped = r.name.wuberWrapped == true
+			local subY = wrapped and (8 + 2 * T.DrawnSize("body") + T.Spacing("body") + 3) or 27
+			local rowH = wrapped and math.max(48, subY + T.DrawnSize("caption") + 8) or 48
+			r:SetHeight(rowH)
+			r.sub:ClearAllPoints()
+			r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 48, -subY)
+			r.sub:SetPoint("RIGHT", r, "RIGHT", -62, 0)
 			r.app:SetChip(p.app and "Wuber" or W.L["no Wuber"], p.app and "glow" or "off")
 			local bits = {}
 			if n then bits[#bits + 1] = n == 1 and W.L["summons first"] or (n == 2 and W.L["summons second"]) or (n == 3 and W.L["summons third"]) or W.Lf("summons %s", W.UI.Ordinal(n)) end
@@ -518,7 +532,7 @@ D.screens.raidpick = function(parent)
 			r:ClearAllPoints()
 			r:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
 			r:Show()
-			y = y + 54
+			y = y + rowH + 6
 		end
 		s.rows.hideFrom(#list)
 		if #list == 0 then
@@ -709,7 +723,7 @@ D.screens.menu = function(parent)
 		local look = T.PioneerLook(S(c and c.name))
 		local pioneer = look and (T.PioneerLabel(S(c and c.name), look) or T.PIONEER[look].word) or nil
 		if s.raid then
-			sh:SetTitle(S(c and c.name) or W.L["Raider"], (pioneer and (pioneer .. " · ") or "") .. W.L["Raid summon · no charge"])
+			sh:SetTitle(riderTitle(c, W.L["Raider"]), (pioneer and (pioneer .. " · ") or "") .. W.L["Raid summon · no charge"])
 			s.layout()
 			if W.db then W.db.holdTip = true end
 			return
@@ -718,7 +732,7 @@ D.screens.menu = function(parent)
 			-- (2.3) from the raincheck alert: only "Give raincheck"
 			local yes, why = nil, nil
 			if D.RaincheckRide then yes, why = D.RaincheckRide(c) end
-			sh:SetTitle(S(c.name) or W.L["Rider"], yes and W.L["Paid by trade · the summon failed before they arrived"]
+			sh:SetTitle(riderTitle(c, W.L["Rider"]), yes and W.L["Paid by trade · the summon failed before they arrived"]
 				or (S(why) or W.L["No raincheck for this ride now"]))
 			s.layout()
 			return
@@ -730,7 +744,7 @@ D.screens.menu = function(parent)
 		local pass = D.Passphrase and D.Passphrase(c) or nil
 		if pass then sub = (sub and (sub .. " · ") or "") .. pass end
 		if pioneer then sub = pioneer .. (sub and (" · " .. sub) or "") end
-		sh:SetTitle(S(c and c.name) or W.L["Rider"], sub)
+		sh:SetTitle(riderTitle(c, W.L["Rider"]), sub)
 		s.layout()
 		if W.db then W.db.holdTip = true end
 	end
@@ -838,7 +852,7 @@ function D.SplitText(cut)
 	if not text then
 		local bits = {}
 		for _, x in ipairs(cut.rows or {}) do
-			if N(x.share) and x.share > 0 then bits[#bits + 1] = W.Full(x.name) .. " " .. money(x.share) end
+			if N(x.share) and x.share > 0 then bits[#bits + 1] = W.ShowName(x.name, "driver", "full") .. " " .. money(x.share) end
 		end
 		if #bits == 0 then return nil end
 		text = "Shift split: " .. table.concat(bits, ", ")
@@ -1148,7 +1162,7 @@ function D.PaintSplit(s, sh)
 			p.lines[i] = l
 		end
 		-- one size: a line too long for 230 px drops its casts and clicks, never shrinks
-		local who = x.key == W.myKey and W.L["You"] or W.Full(x.name)
+		local who = x.key == W.myKey and W.L["You"] or W.ShowName(x.name, "driver", "full")
 		local words = " · " .. D.CutWords(x.casts, x.clicks)
 		if T.MeasureText(who .. words, "sub", "medium") * 1.04 > 230 then words = "" end
 		l.name:SetText(who .. T.Code("muted") .. words .. "|r")

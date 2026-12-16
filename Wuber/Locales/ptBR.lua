@@ -1073,6 +1073,7 @@ L["You're helping %s right now"] = "Você está ajudando %s agora"
 L["Leave their group first, then ask for a ride."] = "Saia do grupo primeiro e depois peça uma viagem."
 L["You're on their crew, so they can't take you as a rider."] = "Você é da equipe e não pode viajar como cliente."
 L["Try again a little later."] = "Tente de novo um pouco mais tarde."
+L["Their group invite wasn't accepted. Ask again, then accept the invite."] = "O convite para o grupo não foi aceito. Peça de novo e aceite o convite."
 
 -- UI/Moments.lua
 L["Accept the summon to %s!"] = "Aceite a evocação para %s!"
@@ -2782,7 +2783,6 @@ L["Skip"] = "Pular"
 L["%s is skipped"] = "%s foi ignorado"
 L["%s is skipped and blocked"] = "%s foi ignorado e bloqueado"
 L["this rider"] = "este passageiro"
-L["Skip %s: off the list, nothing is said. Shift-click: skip and block."] = "Ignorar %s: sai da lista, nada é dito. Shift + clique: ignorar e bloquear."
 L["button: Open"] = "Abrir"
 L["Opening works after the fight"] = "Abrir funciona depois da luta"
 L["Starting works after the fight"] = "Iniciar funciona depois da luta"
@@ -4318,7 +4318,7 @@ L["Portal clickers get their click count, end-of-shift summary card, clicker req
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
 L["Goal reached"] = "Meta atingida"
 -- FX/Moments.lua (2.6.5 after dark: the thanks after a ride)
-L["Thanks for riding with Wuber"] = "Obrigado por viajar com a Wuber"
+L["Thanks for riding with Wuber"] = "Obrigado por viajar com o Wuber"
 L["Set goal"] = "Definir meta"
 L["Tonight's goal"] = "Meta desta noite"
 L["Tonight: %s"] = "Esta noite: %s"
@@ -4352,8 +4352,8 @@ L["Taller lists show more rows."] = "Listas mais altas mostram mais linhas."
 L["Window height"] = "Altura da janela"
 L["Window height changes after combat"] = "A altura da janela muda após o combate"
 -- UI/WhatsNew.lua (2.6.5)
-L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."
-L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."
+L["New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders."] = "Novos efeitos em cada corrida: nova abertura de portal, passageiros teleportados, um momento de agradecimento e efeitos dourados para Fundadores."
+L["Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail."] = "Passageiros encontram motoristas mais rápido e com mais confiabilidade: o Wuber usa primeiro o canal da sua facção e continua por sussurro se os canais falharem."
 
 -- UI/Rider/FlightMap.lua
 L["All %d flight paths. Nice one!"] = "Todas as %d rotas de voo. Muito bem!"
@@ -4518,6 +4518,43 @@ L["%s: flight path and %s, %s"] = "%s: rota de voo e %s, %s"
 L["Recent rides (%d of %d)"] = "Corridas recentes (%d de %d)"
 L["(%s Tip)"] = "(gorjeta %s)"
 L["Average tip: %s"] = "Gorjeta média: %s"
+-- Core/Runtime.lua, UI/Settings/Rows.lua, UI/Driver/Rows.lua (2.7.1: Streaming: hide names)
+L["Driver %d"] = "Motorista %d"
+L["Rider %d"] = "Passageiro %d"
+L["Seller %d"] = "Vendedor %d"
+L["Clicker %d"] = "Clique %d"
+L["Mage %d"] = "Mago %d"
+L["Streaming: hide names"] = "Streaming: ocultar nomes"
+L["Other players show as Rider 1 or Driver 2 in Wuber."] = "Outros jogadores aparecem no Wuber como Passageiro 1 ou Motorista 2."
+L["On: Wuber's own windows show other players as Rider 1, Driver 2 and so on instead of their names, so a stream of your screen does not show them there. A player keeps the same number until you log out. Whispers, invites and trades still use their real names, and the game's own windows and chat do not change. Nothing about it is sent to other players. Off: names show as usual."] = "Ligado: as janelas do Wuber mostram os outros jogadores como Passageiro 1, Motorista 2 e assim por diante, em vez dos nomes, para que a sua transmissão não os mostre ali. Cada jogador mantém o mesmo número até você sair do jogo. Sussurros, convites e trocas continuam usando os nomes reais, e as janelas e o chat do jogo não mudam. Nada disso é enviado a outros jogadores. Desligado: os nomes aparecem como de costume."
+L["stream streaming streamer twitch youtube obs broadcast privacy private hide names rider driver anonymous"] = "stream streaming streamer twitch youtube obs transmissão privacidade privado ocultar nomes passageiro motorista anônimo"
+L["Names are hidden while Streaming is on."] = "Os nomes ficam ocultos enquanto o Streaming está ligado."
+-- UI/Driver/Build.lua (2.7.0): the Skip / Gift ride tips
+L["Skip this rider"] = "Pular este passageiro"
+L["Gift this ride"] = "Dar esta viagem"
+L["%s pays no fare for this ride."] = "%s não paga tarifa por esta viagem."
+L["No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it."] = "Sem lembrete de pagamento e ninguém é bloqueado. Se usar o Wuber, a pessoa fica sabendo que você deu a viagem."
+L["Adds no earnings. If they use Wuber, it can still count toward your rank."] = "Não soma ganhos. Se a pessoa usar o Wuber, ainda pode contar para seu ranque."
+L["Takes %s off your list."] = "Tira %s da sua lista."
+L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "Sem sussurro e sem cobrança. Se usar o Wuber, a pessoa vê que você não pode fazer a viagem. Ela pode pedir de novo."
+L["Shift-click: skip and block them."] = "Shift + clique: pular e bloquear."
+-- UI/WhatsNew.lua (2.7.0)
+L["What's new in Wuber 2.7"] = "Novidades do Wuber 2.7"
+L["Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time."] = "Explorar: veja as rotas de voo que faltam, quem pode evocar você até lá e se a tarifa vale o seu tempo."
+L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."] = "Clandestinos: pequenas criaturas de portal aparecem pelo mundo todo dia. Encontre uma, vença o jogo dela e adicione-a à sua lista de passageiros."
+
+L["Checks the game's Group Finder for Wuber summon listings."] = "Verifica o Localizador de Grupos do jogo em busca de anúncios de invocação do Wuber."
+
+-- UI/Commands.lua (2.7.1: /wuber fx)
+L["Effects: full."] = "Efeitos: cheios."
+L["Effects: light."] = "Efeitos: leves."
+L["Effects: off."] = "Efeitos: desligados."
+L["Use /wuber fx off, light or on."] = "Use /wuber fx off, light ou on."
+-- UI/Settings/Rows.lua, UI/StreamMark.lua (2.7.2: Streaming: login cover marker)
+L["Streaming: login cover marker"] = "Streaming: marcador da cobertura de login"
+L["A tiny mark the Wuber Streamer Kit looks for."] = "Uma marca minúscula que o Wuber Streamer Kit procura."
+L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."] = "Ligado: enquanto você está no mundo, o Wuber desenha um bloco minúsculo de duas cores no canto superior esquerdo do jogo. O Wuber Streamer Kit procura esse bloco no OBS e só mostra o seu jogo na transmissão enquanto ele está lá, para que a tela de login e o nome da sua conta nunca cheguem aos seus espectadores. A sobreposição do kit cobre o bloco. Nada é enviado a outros jogadores. Desligado: sem bloco."
+L["stream streaming streamer obs login cover marker account name hide privacy kit"] = "stream streaming transmissão obs login cobertura marcador nome conta ocultar privacidade kit"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"

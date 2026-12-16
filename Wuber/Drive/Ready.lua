@@ -219,8 +219,8 @@ function DR.NonPayer(c)
 	if o().autoBlock and not blind then
 		DR.Blacklist(c.name, DR.NONPAY_REASON .. " (" .. W.Money(due) .. ")", false, nil, true)
 	else
-		local ask = blind and c.caster and (" " .. W.Lf("Ask %s if they paid.", DR.WhoIs(c.caster))) or ""
-		DR.Alert(W.Lf("%s left without paying %s.", W.Short(c.name), W.Money(due)) .. ask, "nonpayer")
+		local ask = blind and c.caster and (" " .. W.Lf("Ask %s if they paid.", DR.WhoShown(c.caster))) or ""
+		DR.Alert(W.Lf("%s left without paying %s.", W.ShowName(c.name, "rider"), W.Money(due)) .. ask, "nonpayer")
 	end
 end
 
@@ -249,7 +249,7 @@ function DR.BlockedAskToast(name)
 	local last = askedToastAt[key]
 	if last and now - last < 60 then return false end
 	askedToastAt[key] = now
-	local who = W.Short(DR.CleanName(name) or name)
+	local who = W.ShowName(DR.CleanName(name) or name, "rider")
 	if not who or who == "" then return false end
 	DR.Alert(W.Lf("%s asked again: blocked for not paying.", who), "nonpayer")
 	return true
@@ -274,12 +274,12 @@ function DR.Readiness()
 	if lock == "provider" then add(false, W.L["Another addon drives for Wuber now."]) end
 	local runner = DR.Role() == "driver" and ch.captain == ""
 	if not DR.IsWarlock() and not runner then
-		add(ch.captain ~= "", ch.captain ~= "" and W.Lf("In %s's crew: you click the portal.", W.Full(ch.captain))
+		add(ch.captain ~= "", ch.captain ~= "" and W.Lf("In %s's crew: you click the portal.", W.ShowName(ch.captain, "driver", "full"))
 			or W.L["Set up driving to run a summoning service with a Warlock friend."])
 		local _, to = DR.LeadTarget()
 		if to then
 			add(false, W.L["You lead the group: only the leader can invite riders."],
-				{ W.Lf("Make %s leader", W.Full(to)), function() DR.HandLead(true) end })
+				{ W.Lf("Make %s leader", W.ShowName(to, "driver", "full")), function() DR.HandLead(true) end })
 		end
 		return out
 	end
@@ -299,7 +299,7 @@ function DR.Readiness()
 	if #chosen > 0 and runner then
 		local parts = {}
 		for _, k in ipairs(chosen) do
-			local s = DR.WhoIs(k)
+			local s = DR.WhoShown(k)
 			local peer = DR.peers[k]
 			if k == myKey() then
 				local n = DR.Shards()
@@ -393,11 +393,11 @@ function DR.Readiness()
 			local _, turn = DR.MayCast()
 			local okMain, why = DR.CanCast(main)
 			if okMain then
-				add(true, W.Lf("Main caster: %s. The others click the portal.", DR.WhoIs(main)))
+				add(true, W.Lf("Main caster: %s. The others click the portal.", DR.WhoShown(main)))
 			elseif turn and DR.CanCast(turn) then
-				add(true, W.Lf("%s %s: %s summons instead.", DR.WhoIs(main), why, DR.WhoIs(turn)))
+				add(true, W.Lf("%s %s: %s summons instead.", DR.WhoShown(main), why, DR.WhoShown(turn)))
 			else
-				add(false, W.Lf("Nobody can summon now (%s %s).", DR.WhoIs(main), tostring(why)))
+				add(false, W.Lf("Nobody can summon now (%s %s).", DR.WhoShown(main), tostring(why)))
 			end
 		else
 			add(nil, W.L["Whoever clicks casts."], { W.L["Me as caster"], function() DR.SetCaster(W.myName or "") end })
@@ -410,7 +410,7 @@ function DR.Readiness()
 				or W.L["Another window leads and invites; this one helps."])
 		elseif DR.Mode() ~= "raid" then -- raid summons never invite, so the lead does not matter
 			local lk, lname = DR.LeaderOf()
-			local who = lname and W.Full(lname) or W.L["Someone else"]
+			local who = lname and W.ShowName(lname, "driver", "full") or W.L["Someone else"]
 			add(false, W.Lf("%s leads the group: only the leader can invite. Ask %s to make you leader.", who, who))
 		end
 	end

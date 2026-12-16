@@ -524,7 +524,7 @@ function D.PaintCut(s, c, y, crewView, shares)
 			l.what.wuberMin = T.SIZE.sub
 			card.lines[i] = l
 		end
-		local nm = x.key == W.myKey and W.L["You"] or W.Full(x.name)
+		local nm = x.key == W.myKey and W.L["You"] or W.ShowName(x.name, "driver", "full")
 		-- the name takes what it needs, the words and the money get the rest of the row
 		local nameW = math.min(140, math.ceil(math.max(T.MeasureText(nm, "sub", "bold"), tonumber((T.FitWidth(l.name, nm))) or 0) * 1.12) + 6)
 		l.name:SetWidth(nameW)
@@ -612,7 +612,7 @@ local function paintThanks(s, c, y)
 		local entry = list[i]
 		if entry then
 			row:SetWidth(w - 28)
-			row:SetText(W.Lf("%s: %s", entry.name, entry.text))
+			row:SetText(W.Lf("%s: %s", W.ShowName(entry.name, "rider", "as"), entry.text))
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", s.thanks, "TOPLEFT", 14, -ry)
 			row:Show()
@@ -666,50 +666,65 @@ end
 local dataVer = 0 -- bumped when anything the page's words come from changes (the lift's stamp)
 for _, ev in ipairs({ "DRIVE", "DRIVE_CREW", "DRIVE_LOG", "DRIVE_PAID", "DRIVE_RANK", "SETTINGS" }) do W.Listen(ev, function() dataVer = dataVer + 1 end) end
 local CUE_STRIP = 28 -- the cue's height (22) plus a gap, kept free at the view's bottom while it may show
--- the view's bottom edge never slices a text at the top of the page (the layout checker's
--- "clipped"): it ends just above the first text it would cut, so the rest waits whole below it. Positions are
--- from the content's top, so the scroll offset doesn't matter; shown, not visible: the page may be hidden yet. Returns how far the edge goes up (px).
-local function sliceLift(content, view)
-	local top = N(content:GetTop())
-	if not top or view <= 0 then return 0 end
-	local edge = view
+-- (2.7.1, speed) the cue's poll (s.cueTick, five times a second while the page is open) only has work while a strip is kept
+-- or the cue shows; with neither, moreCue would answer "hidden" again and again. Its frame rests (hidden: the game calls no script of it)
+-- until a strip comes back: applyStrip wakes it, and the update that moved the strip runs moreCue itself right after.
+local function cueWatch(s)
+	local tick = s.cueTick
+	if tick then setShown(tick, (s.strip or 0) > 0 or (s.cue and s.cue:IsShown()) == true) end
+end
+-- (2.7.1, speed) every shown text under the content with its two edges (px below the content's top), read once and kept
+-- in `cache` for the lift and the bottom pad below: nothing moves between the two, so one look gives the answer walking the page
+-- up to four times in each did. The heatmap's squares hold no words (`wuberNoText`): the walk passes them by.
+local function pageTexts(content, top, cache)
+	if cache.list then return cache.list end
+	local list = {}
 	local function walk(f)
 		for _, r in ipairs({ f:GetRegions() }) do
 			local tx = r:GetObjectType() == "FontString" and r:IsShown() and r:GetText()
-			local t, b = N(r:GetTop()), N(r:GetBottom())
-			-- (2.7.0) a text that starts exactly on the edge counts too: the game's rounding cuts it
-			if type(tx) == "string" and tx:match("%S") and t and b and top - t < edge + 0.5 and top - b > edge + 0.5 then
-				edge = top - t - 2
+			if type(tx) == "string" and tx:match("%S") then
+				local t, b = N(r:GetTop()), N(r:GetBottom())
+				if t and b then list[#list + 1] = { top - t, top - b } end
 			end
 		end
-		for _, ch in ipairs({ f:GetChildren() }) do if ch:IsShown() then walk(ch) end end
+		for _, ch in ipairs({ f:GetChildren() }) do
+			if ch:IsShown() and not ch.wuberNoText then walk(ch) end
+		end
 	end
+	walk(content)
+	cache.list = list
+	return list
+end
+-- the view's bottom edge never slices a text at the top of the page (the layout checker's
+-- "clipped"): it ends just above the first text it would cut, so the rest waits whole below it. Positions are
+-- from the content's top, so the scroll offset doesn't matter; shown, not visible: the page may be hidden yet. Returns how far the edge goes up (px).
+local function sliceLift(content, view, cache)
+	local top = N(content:GetTop())
+	if not top or view <= 0 then return 0 end
+	local texts = pageTexts(content, top, cache or {})
+	local edge = view
 	for _ = 1, 4 do -- a lifted edge can land in a text above: again until it rests in a gap
 		local was = edge
-		walk(content)
+		for _, e in ipairs(texts) do
+			-- (2.7.0) a text that starts exactly on the edge counts too: the game's rounding cuts it
+			if e[1] < edge + 0.5 and e[2] > edge + 0.5 then edge = e[1] - 2 end
+		end
 		if edge == was then break end
 	end
 	return math.max(0, math.min(80, math.floor(view - edge + 0.5)))
 end
 -- when scrolled to the bottom, the view's top edge (at `edge` px below content's top) should not
 -- slice a text either: returns the small extra bottom padding (px) to push `edge` past it into a gap.
-local function sliceTopPad(content, edge)
+local function sliceTopPad(content, edge, cache)
 	local top = N(content:GetTop())
 	if not top or edge <= 0 then return 0 end
+	local texts = pageTexts(content, top, cache or {})
 	local cur = edge
-	local function walk(f)
-		for _, r in ipairs({ f:GetRegions() }) do
-			local tx = r:GetObjectType() == "FontString" and r:IsShown() and r:GetText()
-			local t, b = N(r:GetTop()), N(r:GetBottom())
-			if type(tx) == "string" and tx:match("%S") and t and b and top - t < cur - 0.5 and top - b > cur + 0.5 then
-				cur = top - b + 1
-			end
-		end
-		for _, ch in ipairs({ f:GetChildren() }) do if ch:IsShown() then walk(ch) end end
-	end
 	for _ = 1, 4 do -- a nudged edge can land in a text below: again until it rests in a gap
 		local was = cur
-		walk(content)
+		for _, e in ipairs(texts) do
+			if e[1] < cur - 0.5 and e[2] > cur + 0.5 then cur = e[2] + 1 end
+		end
 		if cur == was then break end
 	end
 	return math.max(0, math.min(80, math.floor(cur - edge + 0.5)))
@@ -733,9 +748,10 @@ local function applyStrip(s, c, bottom, contentH)
 			tostring(N(s.dash and s.dash:GetHeight())), tostring(heat and heat.picked),
 			tostring(heat and N(heat:GetHeight())), tostring(s.goalRow and s.goalRow:IsShown() and s.goalRow.desc:GetText()) }, "|")
 		if s.liftStamp ~= stamp then
-			s.liftValue = sliceLift(c, full - CUE_STRIP)
+			local look = {} -- (2.7.1) the page's texts, read once for both answers
+			s.liftValue = sliceLift(c, full - CUE_STRIP, look)
 			local view = full - CUE_STRIP - (s.liftValue or 0)
-			s.bottomPad = contentH and contentH > view and sliceTopPad(c, contentH - view) or 0
+			s.bottomPad = contentH and contentH > view and sliceTopPad(c, contentH - view, look) or 0
 			-- a page the game has not placed yet (no top) answers 0: asked again next time, not kept
 			s.liftStamp = N(c:GetTop()) and stamp or nil
 		end
@@ -747,6 +763,7 @@ local function applyStrip(s, c, bottom, contentH)
 		s.scroll:ClearAllPoints()
 		s.scroll:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -s.scrollY)
 		s.scroll:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 6 + strip)
+		cueWatch(s) -- (2.7.1) a strip came or went: the cue's poll wakes or rests
 	end
 	return pad
 end
@@ -757,6 +774,7 @@ local function moreCue(s)
 	-- (HUNT-114) the Settings page slides over this screen and sits under the cue's level: no pill while it is open
 	local over = D.PageOver("earnings")
 	setShown(cue, not over and (s.strip or 0) > 0 and (N(sc.max) or 0) - (N(sc.offset) or 0) > 1)
+	cueWatch(s)
 end
 
 D.screens.earnings = function(parent)
@@ -1319,6 +1337,7 @@ function D.BuildHeatmap(parent, w)
 			b.fill:SetAllPoints(b)
 			b.fill:SetColorTexture(T.RGB("panel"))
 			b.wday, b.hour, b.row = wd, h, i - 1
+			b.wuberNoText = true -- (2.7.1) a square holds a fill and no word: the lift's walk passes it by
 			T.Press(b)
 			safeScript(b, "OnClick", pick)
 			b.wuberNoTip = true

@@ -235,7 +235,11 @@ end
 function Lib.signature(ctx)
 	local c = ctx.c
 	local parts, shown = {}, 0
-	for _, t in ipairs(c:visibleTexts()) do parts[#parts + 1] = t end
+	-- the header's clock runs with the world, not with a click: a click whose one second crosses a minute is no change
+	local state = ctx.W and ctx.W.UI and ctx.W.UI.state
+	local header = state and state.phone and state.phone.clock
+	local clock = header and header:GetText()
+	for _, t in ipairs(c:visibleTexts()) do parts[#parts + 1] = (t == clock) and "clock" or t end
 	local ids = {}
 	for i, f in ipairs(c.frames) do
 		local s = S[f]

@@ -3,7 +3,7 @@
 --   small helpers split out of UI.Settings.Panel (a pure move, no change in what anything does).
 -- API: UI.HELP_TITLE, UI.HELP, UI.HELP_FOOTER (the text of the Help page)
 -- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.creditsInfo, Mod.layoutCredits, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
---   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen, Mod.winHeightRow, Mod.syncWinHeight, buildOptionsPage
+--   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen, Mod.winHeightRow, Mod.syncWinHeight, Mod.fxRow, buildOptionsPage
 -- Pages (design 2, N): st.pages is one frame the size of the window that cuts its children off; Settings, Help and
 --   a section are pushed into it (A.Push) and popped (A.PopPage). In combat the swap is at once (opts.secure).
 -- Options page: at login one plain frame "WuberOptionsPage" goes into the game's Options > AddOns list when the client
@@ -154,6 +154,17 @@ function Mod.winHeightRow(parent, y)
 	end, INNER - 28, 30, { byLabel = false })
 	seg:SetPoint("BOTTOMLEFT", hr, "BOTTOMLEFT", 16, 12)
 	st.controls.winHeight = seg
+	return y
+end
+
+-- (2.7.1) Effects (Full / Light / Off) on This window: the same W.db.fx setting as Sound and effects.
+function Mod.fxRow(parent, y)
+	local er; er, y = RowsMod.row(parent, y, W.L["Effects"], W.L["Portals, sparkles and celebrations."], W.L["Full: every effect. Light: no full-screen effects, still badges. Off: no effects at all. Only the minimap button still pulses, while your summon is up or the big button has a click for you."], 84)
+	local fxTip1, fxTip2, fxTip3 = W.L["Every effect, full screen portals included."], W.L["Effects in the window only, still badges."], W.L["No effects. Calm and quick."]
+	local fx = RowsMod.segmented(er, { { value = "full", label = W.L["Full"], tip = fxTip1 }, { value = "light", label = W.L["Light"], tip = fxTip2 }, { value = "off", label = W.L["Off"], tip = fxTip3 } }, T.FxLevel(), function(v) RowsMod.set("fx", v) end, INNER - 28, 30)
+	fx:SetPoint("BOTTOMLEFT", er, "BOTTOMLEFT", 16, 12)
+	st.controls.fxWindow = fx
+	fx.row = er
 	return y
 end
 

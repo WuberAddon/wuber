@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only. Wuber Streamer Kit. Code under the GPL-3.0; the Wuber logo keeps its own terms (see NOTICE.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wuber back soon banner</title>
+<!--
+  "Back soon" card for the Be right back scene (OBS Browser source, "Local file" ticked).
+  Size in OBS: width 480, height 300. Offline: no outside requests, no web fonts.
+  Same look as the panel and wuber.io: night #0B0B16, gold #F9C53E, cream text.
+  This is OBS's own embedded page. It is not a web browser and shows nothing from your own browser.
+-->
+<style>
+  :root { --night:#0B0B16; --gold:#F9C53E; --cream:#F4F1E8; }
+  html, body { margin:0; padding:0; background:transparent; overflow:hidden; font-family:"Segoe UI", Arial, sans-serif; }
+  .card { box-sizing:border-box; width:480px; height:300px; padding:26px 28px; display:flex; flex-direction:column;
+          justify-content:center; background:var(--night); border:3px solid var(--gold); border-radius:20px;
+          animation:pulse 4s ease-in-out infinite; }
+  .big  { color:var(--gold); font-size:78px; font-weight:800; line-height:1; letter-spacing:.5px; }
+  .sub  { color:var(--cream); font-size:26px; font-weight:600; margin-top:16px; }
+  .tag  { color:var(--cream); opacity:.75; font-size:20px; margin-top:8px; }
+  @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(249,197,62,0); } 50% { box-shadow:0 0 22px 2px rgba(249,197,62,.35); } }
+  @media (prefers-reduced-motion: reduce) { .card { animation:none; } }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="big" id="big">Back soon</div>
+    <div class="sub" id="sub">Wuber for WoW Forever</div>
+    <div class="tag" id="tag">wuber.io</div>
+  </div>
+<script>
+  // Edit the three lines here if you want other words.
+  var TEXT = { big: "Back soon", sub: "Wuber for WoW Forever", tag: "wuber.io" };
+  document.getElementById("big").textContent = TEXT.big;
+  document.getElementById("sub").textContent = TEXT.sub;
+  document.getElementById("tag").textContent = TEXT.tag;
+</script>
+</body>
+</html>

@@ -196,6 +196,9 @@ G.rider3 = {
 	{ id = "Show me <Button> @FlightMap.lua", action = "click", on = "flightmap_card", expect = "changed" },
 	{ id = "[icons] <Button> @FlightMap.lua", action = "click", on = "flightmap_card", expect = "changed" },
 	{ id = "Dan is off the list <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	-- (2.7.1) Streaming: hide names: the Confirm page drawn with the setting on
+	{ id = "[circle] <Button> @Confirm.lua", action = "click", on = "hide_names_confirm", expect = "changed" },
+	{ id = "Driver went offline <Button> @Confirm.lua", action = "click", on = "hide_names_confirm", expect = "same", why = "when the driver is offline Confirm disables the button (SetActive(false)), so a click does nothing" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
@@ -634,6 +637,9 @@ G.settings3 = {
 	{ id = "Off <Button> @Panel.lua", action = "click", on = "settings_sound", expect = "same", why = "switching Driver sounds or Effects segmented control recolours the active pill without changing visibleTexts (probed in b7_settings_effect_test.lua)" },
 	{ id = "Full <Button> @Panel.lua", action = "click", on = "settings_sound", expect = "same", why = "Effects defaults to Full on settings_sound, so clicking Full keeps the active choice (probed in b7_settings_effect_test.lua)" },
 	{ id = "Light <Button> @Panel.lua", action = "click", on = "settings_sound", expect = "same", why = "switching Effects segmented control recolours the active pill without changing visibleTexts (probed in b7_settings_effect_test.lua)" },
+	{ id = "Full <Button> @Pages.lua", action = "click", on = "settings_realm_type_unknown", expect = "same", why = "Effects defaults to Full on This window, so clicking Full keeps the active choice (probed in google_b2_settings_probe_test.lua)" },
+	{ id = "Light <Button> @Pages.lua", action = "click", on = "settings_realm_type_unknown", expect = "same", why = "switching Effects segmented control on This window recolours the active pill without changing visibleTexts (probed in google_b2_settings_probe_test.lua)" },
+	{ id = "Off <Button> @Pages.lua", action = "click", on = "settings_realm_type_unknown", expect = "changed", why = "turns Effects off from This window (probed in google_b2_settings_probe_test.lua)" },
 }
 G.simple = {
 	{ id = "Show my week <Button> @Weekly.lua", action = "click", on = "simple_trips", expect = "changed", why = "opens the weekly recap card for this week so far" },

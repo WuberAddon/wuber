@@ -194,7 +194,7 @@ local function rowLabel(c)
 	local where = c.sameZone and WORDS.here or OrderMod.zoneName(c.map) or "?"
 	-- (E5) the Mage's title in this client's language (Eats.Titles, guarded); the rank number until it is there
 	local title = type(Eats.TitleName) == "function" and Eats.TitleName(tonumber(c.rank) or 0) or nil
-	return tostring(c.name) .. " \194\183 " .. where .. " \194\183 " .. (title or W.Lf("Rank %d", tonumber(c.rank) or 0))
+	return W.ShowName(tostring(c.name), "mage", "as") .. " \194\183 " .. where .. " \194\183 " .. (title or W.Lf("Rank %d", tonumber(c.rank) or 0))
 		.. " \194\183 " .. W.Money(c.fee or 0)
 end
 
@@ -426,7 +426,7 @@ local function drawSheet(sh, y)
 	if not offers(c, "water") then st.water, st.waterId = 0, nil end
 	if not offers(c, "food") then st.food, st.foodId = 0, nil end
 	local h = sh.holder
-	y = put(h, sh.head, tostring(c.name) .. " \194\183 " .. W.Money(c.fee or 0), y)
+	y = put(h, sh.head, W.ShowName(tostring(c.name), "mage", "as") .. " \194\183 " .. W.Money(c.fee or 0), y)
 	y = drawKind(sh, c, "water", y)
 	y = drawKind(sh, c, "food", y)
 	local isOldMage = Eats.RANKS and Eats.MyLevel() ~= nil and c.maxWater == nil and c.maxFood == nil
