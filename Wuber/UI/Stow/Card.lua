@@ -527,8 +527,8 @@ local function buildPage()
 	local f = Stow.PageFrame(body, WORDS.title, function() UI.Show("home") end)
 	local s = { frame = f }
 	s.scroll = T.Scroll(f, { lift = 8 })
-	s.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -56)
-	s.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 2)
+	s.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -52)
+	s.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
 	s.enter = function()
 		fill()
 		local shelf = s.scroll.content.wuberStowShelf
