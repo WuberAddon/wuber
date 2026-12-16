@@ -1236,17 +1236,17 @@ function DR.Skip(block)
 	if mode() == "raid" then
 		-- a raider: off the raid queue (raids have no blocklist)
 		call("RaidDrop", c.name, "skip")
-		W.Print(W.Lf("%s is off the raid's summon list.", c.name))
+		W.Print(W.Lf("%s is off the raid's summon list.", W.ShowName(c.name, "rider", "as")))
 		call("Changed")
 		return c
 	end
 	if block then
 		call("Blacklist", c.name, "skipped and blocked by hand")
-		W.Print(W.Lf("%s is skipped and blocked.", c.name))
+		W.Print(W.Lf("%s is skipped and blocked.", W.ShowName(c.name, "rider", "as")))
 	else
 		call("Do", "DROP", c.name)
-		if units()[c.key] and isLeader() then W.Print(W.Lf("%s is skipped. They are still in the group: right-click their portrait to remove them.", c.name))
-		else W.Print(W.Lf("%s is skipped.", c.name)) end
+		if units()[c.key] and isLeader() then W.Print(W.Lf("%s is skipped. They are still in the group: right-click their portrait to remove them.", W.ShowName(c.name, "rider", "as")))
+		else W.Print(W.Lf("%s is skipped.", W.ShowName(c.name, "rider", "as"))) end
 	end
 	call("Changed")
 	return c

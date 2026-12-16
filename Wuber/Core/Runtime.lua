@@ -3,7 +3,7 @@
 --   and text helpers, sounds, combat/group facts, the blocked-action guard, and start-up (ADDON_LOADED ->
 --   InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
 -- API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen,
---   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.UnitName, W.Me, W.Int, W.Split,
+--   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.StreamOn, W.ShowName, W.ShowService, W.streamAlias, W.UnitName, W.Me, W.Int, W.Split,
 --   W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.InCombat, W.InGroup, W.AfterCombat,
 --   W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 -- Internals: (none)
@@ -285,6 +285,75 @@ function W.Short(name)
 	if type(name) ~= "string" then return "?" end
 	local n = W.SplitName(name) or name
 	return n:match("^(%S+) ") or n
+end
+
+-- (2.7.1) "Streaming: hide names". The ONE function every drawer calls to show another player's name. Display only:
+-- nothing sent, saved, matched or whispered ever goes through it (those keep the real name). Off (the default) it is
+-- W.Short(name) (first name), W.Full(name) with form "full" (crew, who share first names) or the name as given with form "as". On (W.db.streamHide) every
+-- player but me shows as "Rider 1", "Driver 2", ...: one number per player for the whole session, counted per role, and
+-- the role a player is first drawn in stays theirs. role: "rider", "driver", "seller" (heard in public chat, never a driver), "clicker" (the Clickers tab) or "mage" (Wuber Eats); none = a rider.
+-- A text that is no name ("", "?", a placeholder like "your driver" the caller leaves alone) is returned as it is.
+W.streamAlias = { byKey = {}, shown = {}, count = { rider = 0, driver = 0, seller = 0, clicker = 0, mage = 0 } }
+function W.StreamOn() return type(W.db) == "table" and W.db.streamHide == true end
+function W.ShowName(name, role, form)
+	if type(name) ~= "string" then return "?" end
+	local plain = form == "as" and name or form == "full" and W.Full(name) or W.Short(name)
+	if name == "" or name == "?" or not W.StreamOn() then return plain end
+	local a = W.streamAlias
+	if a.shown[name] then return name end -- already a "Rider 1": a view-model's field drawn twice is not aliased again
+	local key = W.Key(name)
+	if not key or key == W.myKey then return plain end
+	local hit = a.byKey[key]
+	if not hit then
+		if role ~= "rider" and role ~= "driver" and role ~= "seller" and role ~= "clicker" and role ~= "mage" then
+			role = "rider"
+		end
+		a.count[role] = a.count[role] + 1
+		hit = { role = role, n = a.count[role] }
+		a.byKey[key] = hit
+	end
+	local text = hit.text
+	if not text then
+		if hit.role == "driver" then text = W.Lf("Driver %d", hit.n)
+		elseif hit.role == "seller" then text = W.Lf("Seller %d", hit.n)
+		elseif hit.role == "clicker" then text = W.Lf("Clicker %d", hit.n)
+		elseif hit.role == "mage" then text = W.Lf("Mage %d", hit.n)
+		else text = W.Lf("Rider %d", hit.n) end
+		hit.text, a.shown[text] = text, true
+	end
+	return text
+end
+
+-- The name riders see for a driver: their service name, or their character's name when they set none (the beacon fills it
+-- in, W.CleanService). While names are hidden, a service that is just the character's name is shown as W.ShowName shows it.
+-- A service name the driver chose often has their own name in it ("Mia's Rides"): that part is swapped for the alias too.
+local function swapWord(text, word, alias)
+	if #word < 2 then return text end
+	local low, lw, out, at = text:lower(), word:lower(), {}, 1
+	while true do
+		local s, e = low:find(lw, at, true)
+		if not s then break end
+		local before, after = text:sub(s - 1, s - 1), text:sub(e + 1, e + 1)
+		if (s == 1 or not before:find("%w")) and (after == "" or not after:find("%w")) then
+			out[#out + 1] = text:sub(at, s - 1) .. alias
+		else
+			out[#out + 1] = text:sub(at, e)
+		end
+		at = e + 1
+	end
+	out[#out + 1] = text:sub(at)
+	return table.concat(out)
+end
+function W.ShowService(service, name, role)
+	if type(service) ~= "string" or service == "" or type(name) ~= "string" or not W.StreamOn() then
+		if type(service) == "string" and service ~= "" then return service end
+		if type(name) ~= "string" then return service end
+		return W.ShowName(name, role or "driver", "as")
+	end
+	local alias = W.ShowName(name, role or "driver", "as")
+	if alias == name then return service end -- my own name, or a name left as it is
+	if W.Key(service) == W.Key(name) then return alias end
+	return swapWord(swapWord(service, W.Full(name), alias), W.Short(name), alias)
 end
 
 -- A unit's full name. Forever: the player's own UnitName carries both parts in its first

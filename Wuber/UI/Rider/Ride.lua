@@ -200,7 +200,7 @@ function UI.RitualText(rv)
 	if type(g) ~= "table" then return nil end
 	local phase = S(g.phase)
 	local tapped, need = math.max(0, math.min(9, N(g.tapped) or 0)), math.max(0, math.min(9, N(g.need) or 2))
-	local caster = S(g.caster) and W.Short(S(g.caster)) or rv.short
+	local caster = S(g.caster) and W.ShowName(S(g.caster), "driver") or rv.short
 	if phase == "q" or phase == "w" then -- (2.5.2: w, the summon waits for a clicker; the line under the title says so)
 		local pos = N(rv.position)
 		return W.L["In the queue"] .. ((pos and pos >= 1) and (" · " .. ordinal(pos)) or ""), 0, need
@@ -1043,7 +1043,7 @@ local function buildFound(body)
 		end
 		s.tip.head:SetText(headText)
 		s.tip.body:SetText(tipText)
-		card.name:SetText(rv.driver)
+		card.name:SetText(rv.who)
 		local crew = type(rv.raw) == "table" and rv.raw.crewRide -- (2.7.0) said on the second line: no fare to show
 		card.service:SetText(crew and W.L["Crew ride"] or rv.summoner and W.Lf("Summoned by %s", rv.summoner) or (rv.service or W.L["Wuber driver"]))
 		s.tier:Update()
@@ -1105,10 +1105,10 @@ local function buildFound(body)
 			local tipC = due > 0 and UI.TipFor(due) or 0
 			local paidC = (type(rv.raw) == "table" and tonumber(rv.raw.paidSoFar)) or 0 -- part already paid: say what is left
 			pc.big:SetText(total > 0 and money(total) or W.L["Nothing to pay"])
-			pc.sub:SetText((rcLine and rcCover) and (rcLine .. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.driver))
+			pc.sub:SetText((rcLine and rcCover) and (rcLine .. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.who))
 				or (((paidC > 0 and paidC < due) and W.Lf("%s left of %s", money(due - paidC), money(due)) or W.Lf("%s fare", money(rv.price or 0)))
 				.. (tipC > 0 and (" + " .. W.Lf("%s tip", money(tipC))) or "")
-				.. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.driver)))
+				.. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.who)))
 			local subTop = pc.sub.wuberWrapped and 96 or 102
 			pc.sub:SetPoint("TOP", pc, "TOP", 0, -subTop)
 			local fl = (not (rv.raw and (rv.raw.paid or rv.raw.unpaid))) and UI.FlightLine(rv, nil, nil, true) or nil -- (round 9, S18: coin icons)
@@ -1240,7 +1240,8 @@ local function buildFound(body)
 			end
 		end
 		if not head and stranger then
-			local who = W.Short(S(call(W.UnitName, "npc")) or W.L["Someone"])
+			local npc = S(call(W.UnitName, "npc"))
+			local who = npc and W.ShowName(npc, "rider") or W.Short(W.L["Someone"])
 			head = W.Lf("%s isn't your driver", who)
 			bodyText = W.Lf("Don't pay this trade: pay %s.", rv.payto or rv.short)
 			s.alertTitle = W.L["Not your driver"]

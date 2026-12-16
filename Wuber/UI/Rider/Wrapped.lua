@@ -130,7 +130,7 @@ function Mod.ShareText(r)
 		local dur = duration(r.saved)
 		parts[#parts + 1] = W.Lf("%s saved", r.about and W.Lf("about %s", dur) or dur)
 	end
-	if S(r.topDriver) then parts[#parts + 1] = W.Lf("favourite driver %s", r.topDriver) end
+	if S(r.topDriver) then parts[#parts + 1] = W.Lf("favourite driver %s", W.ShowName(r.topDriver, "driver", "as")) end
 	local joined = table.concat(parts, ", ")
 	local line = S(r.name) and W.Lf("My %s on Wuber: %s.", r.name, joined) or W.Lf("My month on Wuber: %s.", joined)
 	if type(W.SentenceSpam) == "function" and call(W.SentenceSpam, line) then return nil end

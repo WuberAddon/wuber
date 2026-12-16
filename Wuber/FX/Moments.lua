@@ -345,7 +345,7 @@ function FX.PlayThanks(r, forced, byDriver)
 	card.art:SetSize(size, size)
 	card.title:SetPara(W.L["Thanks for riding with Wuber"])
 	local name = W.Plain(r.driver)
-	name = type(name) == "string" and (W.Short and W.Short(name) or name) or ""
+	name = type(name) == "string" and W.ShowName(name, "driver") or ""
 	card.who:SetText(name)
 	local run = { start = clock(), book = book, info = info, still = still, coupon = coupon, variant = n, gold = gold }
 	thanksRun = run

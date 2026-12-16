@@ -594,7 +594,7 @@ local function hearthLine()
 	local d = list[1]
 	if not d then return nil end
 	local rawName = W.Str(d.short or d.name)
-	local name = rawName and W.Short(rawName)
+	local name = rawName and W.ShowName(rawName, "driver")
 	local price = W.Num(d.price)
 	if not name or not price then return nil end
 	local dest = W.PlaceLabel(place.name)

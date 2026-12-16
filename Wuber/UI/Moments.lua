@@ -42,7 +42,7 @@ local UI = W.UI
 ---------------------------------------------------------------------------
 
 -- (2.7.0) a gifted ride (Net.Rides): the paid flash (FX.Moments) and one line saying who gave it
-local function giver(r) return W.Short(r.driver or "") end
+local function giver(r) return W.ShowName(r.driver or "", "driver") end
 W.Listen("GIFTED", function(r) UI.Toast(W.Lf("%s gifted you this ride!", giver(r)), "paid") end)
 W.Listen("GIFT_NOPAY", function(r) UI.Toast(W.Lf("No need to pay: %s gifted this ride", giver(r)), "warn") end)
 
@@ -362,7 +362,7 @@ W.Listen("BOUNTY", function(kind, b, why, who)
 	if not b and why == "served" then
 		local place = ui.bountyPlace
 		if place and not (ui.bountyServed and ui.bountyServed.at and now() - ui.bountyServed.at < 10) and not inCombat() then
-			UI.Toast(W.Lf("%s now summons to %s. Your bounty ended.", S(who) and W.Short(S(who)) or W.L["A driver"], W.PlaceLabel(place)), "watch")
+			UI.Toast(W.Lf("%s now summons to %s. Your bounty ended.", S(who) and W.ShowName(S(who), "driver") or W.L["A driver"], W.PlaceLabel(place)), "watch")
 			ui.bountyServed = { place = place, at = now() }
 		end
 	end
@@ -521,7 +521,7 @@ function UI.RaincheckOffer()
 				if offerFrame and offerFrame:IsShown() then offerFrame:Close(true) end
 			end
 			f.id = id
-			local who = S(rc.driver) and W.Short(S(rc.driver)) or S(rc.service) or W.L["Your driver"]
+			local who = S(rc.driver) and W.ShowName(S(rc.driver), "driver") or S(rc.service) or W.L["Your driver"]
 			f.who = who
 			f.head:SetText(W.Lf("%s offers a raincheck", who))
 			local cover, untilDay = N(rc.cover), UI.RaincheckDate(rc.expires)
@@ -792,7 +792,7 @@ function UI.FirstFareCard()
 	local nextRung = type(W.RANKS) == "table" and W.RANKS[rung + 1] or nil
 	local nextAt = (info and N(info.nextAt)) or (nextRung and N(nextRung.at)) or 10
 	local nextTitle = (nextRung and S(nextRung.title)) or "Cabbie"
-	local who = S(ff.who) or "Rider"
+	local who = S(ff.who) and W.ShowName(S(ff.who), "rider", "as") or "Rider"
 	local copper = N(ff.copper) or 0
 	rankCard = rankCard or buildRankCard()
 	ui.rankCard = rankCard

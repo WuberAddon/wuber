@@ -421,7 +421,7 @@ local function heardRating(addr, name, key, f)
 		return
 	end
 	W.Fire("RATING", id, name, stars)
-	W.Print(W.Lf("%s rated your ride %s out of 5.", W.Short(name), stars))
+	W.Print(W.Lf("%s rated your ride %s out of 5.", W.ShowName(name, "rider"), stars))
 end
 
 local function tickIncoming()

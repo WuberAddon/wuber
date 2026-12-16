@@ -466,7 +466,7 @@ local function ignore(sender, why)
 	stat.ignored = stat.ignored + 1
 	if why and not strangerHint[sender] then
 		strangerHint[sender] = true
-		W.Print(W.Lf("alert character: ignored %s (%s).", sender, why))
+		W.Print(W.Lf("alert character: ignored %s (%s).", W.ShowName(sender, "driver", "as"), why))
 	end
 end
 
@@ -759,7 +759,7 @@ function DR.BellSet(name)
 	local key = W.Key(name)
 	if not key then return false, W.L["no such name"] end
 	if key ~= myKey() and isCrewKey(key) then
-		return false, W.Lf("%s is in your crew - the alert character is a character on another account", W.Full(name))
+		return false, W.Lf("%s is in your crew - the alert character is a character on another account", W.ShowName(name, "driver", "full"))
 	end
 	b.name = name
 	queue, helloAt, awayAt = {}, nil, nil

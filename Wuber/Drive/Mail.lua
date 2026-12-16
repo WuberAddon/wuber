@@ -182,8 +182,8 @@ function DR.MailNote(name)
 	local copper = seen and N(seen.copper) or 0
 	if copper < 1 then return nil end
 	local day = dayText(seen.at)
-	if day then return W.Lf("Mail seen: %s from %s, %s.", W.Money(copper), W.Short(S(rec.name) or name), day) end
-	return W.Lf("Mail seen: %s from %s.", W.Money(copper), W.Short(S(rec.name) or name))
+	if day then return W.Lf("Mail seen: %s from %s, %s.", W.Money(copper), W.ShowName(S(rec.name) or name, "rider"), day) end
+	return W.Lf("Mail seen: %s from %s.", W.Money(copper), W.ShowName(S(rec.name) or name, "rider"))
 end
 
 -- everyone who still owes: [key] = { name, due, rec (the record, if any) }: the records (left owing), the

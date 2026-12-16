@@ -141,14 +141,14 @@ local function personRow(parent)
 	r.btn.fill:SetColor("raised")
 	r.btn:HookScript("OnLeave", function(self) if not self.inactive then self.fill:SetColor("raised") end end)
 	r:EnableMouse(true)
-	T.Tip(r, function() return S(r.person and r.person.name) or W.L["Crew"] end, function() return r.tipText end)
+	T.Tip(r, function() local n = r.person and S(r.person.name) return n and W.ShowName(n, "driver", "as") or W.L["Crew"] end, function() return r.tipText end)
 	return r
 end
 
 local function paintPerson(r, p, mode, picks)
 	r.person = p
 	r.picks = picks
-	r.name:SetText(S(p.name) or "?")
+	r.name:SetText(W.ShowName(S(p.name) or "?", "driver", "as"))
 	local role = p.role or classRole(p.class)
 	T.SetIcon(r.icon, role == "lock" and "summon" or "ride")
 	r.icon:SetVertexColor(T.RGB(role == "lock" and "glow" or "white"))
@@ -653,7 +653,7 @@ local function summonerRow(parent, onTick, onMove)
 	safeScript(r.down, "OnClick", function() onMove(r, 1) end)
 	T.Tip(r.down, W.L["Later"], W.L["Move down the order: casts only when the ones above can't."])
 	r:EnableMouse(true)
-	T.Tip(r, function() return S(r.p and r.p.name) or W.L["Warlock"] end, function() return r.tipText end)
+	T.Tip(r, function() local n = r.p and S(r.p.name) return n and W.ShowName(n, "driver", "as") or W.L["Warlock"] end, function() return r.tipText end)
 	return r
 end
 

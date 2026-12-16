@@ -221,7 +221,7 @@ function UB.Update()
 		row.asking = r
 		if r then
 			row.clickKey = r.key
-			row:SetTitle(r.name)
+			row:SetTitle(W.ShowName(r.name, "clicker", "as"))
 			local split = UB.SplitText(r.split)
 			row:SetSub(r.place .. DOT .. needText(r.need) .. DOT .. ageText(r.age) .. (split and (DOT .. split) or ""))
 			if row.button then
@@ -340,7 +340,7 @@ local function layoutAsk(card, cl)
 		local r = card.rows[i] or offerRow(card, card.width)
 		card.rows[i] = r
 		r.offer = o
-		r.name:SetText(o.name .. "  " .. WORDS.wantsTo)
+		r.name:SetText(W.ShowName(o.name, "clicker", "as") .. "  " .. WORDS.wantsTo)
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
 		r:Show()
@@ -515,7 +515,7 @@ function UB.DrawAvail(b, cl, y)
 		row.avail = r
 		if r then
 			local sent = added[r.key] ~= nil and t - added[r.key] < 60
-			row:SetTitle(r.name)
+			row:SetTitle(W.ShowName(r.name, "clicker", "as"))
 			row:SetSub(r.place .. DOT .. ageText(r.age))
 			if row.button then
 				row.button:SetLabel(sent and WORDS.offered or WORDS.add)
@@ -624,7 +624,7 @@ local function shareLine()
 	if type(rows) ~= "table" then return nil end
 	for _, r in ipairs(rows) do
 		if r.key == partner and (tonumber(r.share) or 0) > 0 then
-			return W.Lf("Wuber: suggested share for %s so far: %s", W.Full(name), W.Money(r.share))
+			return W.Lf("Wuber: suggested share for %s so far: %s", W.ShowName(name, "driver", "full"), W.Money(r.share))
 		end
 	end
 	return nil
@@ -825,7 +825,7 @@ local function maybeAskToast(key, name)
 		db.clicker.toastAt = kept
 		return false
 	end
-	local short = (type(W.Short) == "function" and W.Short(name)) or name
+	local short = W.ShowName(name, "clicker")
 	local function openTab()
 		if type(UI.Toggle) == "function" then UI.Toggle(true) end
 		if type(UI.SelectTab) == "function" then UI.SelectTab("Clickers") end

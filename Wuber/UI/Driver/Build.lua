@@ -919,7 +919,7 @@ local function crewChip(parent)
 	safeScript(b, "OnEnter", function(self) self.fill:SetColor("hover") end)
 	safeScript(b, "OnLeave", function(self) self.fill:SetColor("card") end)
 	safeScript(b, "OnClick", function() D.ShowScreen("crew") end)
-	T.Tip(b, function(self) return S(self.m and self.m.name) or W.L["Crew"] end, function(self)
+	T.Tip(b, function(self) local n = self.m and S(self.m.name) return n and W.ShowName(n, "driver", "as") or W.L["Crew"] end, function(self)
 		local m = self.m or {}
 		local t = m.role == "lock" and W.L["A Warlock in your crew: summons and clicks."] or W.L["A helper in your crew: clicks the portal."]
 		if m.role == "lock" and N(m.shards) and m.shards >= 0 then t = t .. " " .. W.Plural(m.shards, "%d Soul Shard.", "%d Soul Shards.") end

@@ -39,6 +39,8 @@ local INNER, PAD, Pool, Screen = ScreensMod.INNER, ScreensMod.PAD, ScreensMod.Po
 local dr, nameOf, para, safeScript = ScreensMod.dr, ScreensMod.nameOf, ScreensMod.para, ScreensMod.safeScript
 local setShown, short, st, toast = ScreensMod.setShown, ScreensMod.short, ScreensMod.st, ScreensMod.toast
 local T = W.Theme
+-- (2.7.1) a customer's name as drawn (W.ShowName: "Streaming: hide names")
+local function shown(n) return W.ShowName(W.Str(n) or "?", "rider", "as") end
 local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end -- n wrapped lines, spacing between them
 
 local DR = W.Drive
@@ -755,7 +757,7 @@ local function blockClick(name)
 	if not name then return nil end
 	if blockOf(name) then
 		dr("Unblock", name)
-		local who = name:find("%u") and name or nameOf(name)
+		local who = shown(name:find("%u") and name or nameOf(name))
 		toast(W.Lf("%s can ride with you again", who), "info")
 		D.Refresh(true)
 		return "unblocked"
@@ -897,7 +899,7 @@ D.screens.note = function(parent)
 	s.enter = function(c)
 		s.name = S(type(c) == "table" and c.name or c) or "?"
 		local why = appWhy(s.name, true, c) -- why no "Get Wuber", in the header
-		sh:SetTitle(s.name, why and W.Lf("Your note · %s", why) or W.L["Your note"])
+		sh:SetTitle(shown(s.name), why and W.Lf("Your note · %s", why) or W.L["Your note"])
 		s.facts:SetText(factsText(s.name))
 		if T.poppins == false then D.WrapLines(s.facts, 2) end -- (w4) no Inter: T.Lines does not wrap by itself
 		local rec = entry(s.name)
@@ -1065,7 +1067,7 @@ local function paintSide(p, name)
 	local titleW = isBlk and math.max(80, SIDE_W - ((N(p.blocked:GetWidth()) or 64) + 10)) or SIDE_W
 	p.title:SetWidth(titleW)
 	p.title.wuberRoom = titleW
-	p.title:SetText(name)
+	p.title:SetText(shown(name))
 	T.Fit(p.title)
 	p.facts:SetText(factsText(name))
 	if T.poppins == false then D.WrapLines(p.facts, 2) end -- (w4) no Inter: T.Lines does not wrap by itself
@@ -1122,7 +1124,7 @@ local function custRow(parent)
 			D.ShowSheet("note", { name = self.e.name })
 		end
 	end)
-	T.Tip(r, function(self) return self.e and self.e.name or W.L["Customer"] end, function(self)
+	T.Tip(r, function(self) return self.e and shown(self.e.name) or W.L["Customer"] end, function(self)
 		local e = self.e or {}
 		local lines = { factsText(e.name) }
 		local blk = blockOf(e.name)
@@ -1216,7 +1218,7 @@ local function paintCust(r, e)
 	end
 	r.name:SetWidth(nameW)
 	r.name.wuberRoom = nameW
-	r.name:SetText(e.name)
+	r.name:SetText(shown(e.name))
 	T.Fit(r.name)
 	local sub = {}
 	local day = dayText(e.last)

@@ -60,8 +60,9 @@ end
 local function dr(name, ...) return call(DR[name], ...) end
 local function now() return N(call(GetTime)) or 0 end
 local function money(c) return W.Money(N(c) or 0) end
-local function short(n) return W.Short(S(n) or "?") end
-local function crewName(n) return W.Full(S(n) or "?") end -- crew characters often share a first name
+-- (2.7.1) every name drawn goes through W.ShowName ("Streaming: hide names"): a customer is a rider, a crew member a driver
+local function short(n) return W.ShowName(S(n) or "?", "rider") end
+local function crewName(n) return W.ShowName(S(n) or "?", "driver", "full") end -- crew characters often share a first name
 local function setShown(f, on) if on then f:Show() else f:Hide() end end
 local function inCombat() return call(W.InCombat) == true end
 local function toast(text, kind, onClick)

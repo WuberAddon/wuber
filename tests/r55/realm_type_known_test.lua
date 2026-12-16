@@ -152,6 +152,7 @@ test("realm type known: Settings row shows Not known, opens picker on real click
 	ok(st.controls.realmTypeBtn:IsShown(), "Choose button is shown when unknown")
 
 	-- Click the real Choose button via topmost click helper
+	c:scrollIntoView(st.controls.realmTypeBtn) -- (2.7.1) the Streaming row above it pushes it down
 	c:clickOn(st.controls.realmTypeBtn)
 	w:advance(0.2)
 	ok(st.controls.realmTypePicker and st.controls.realmTypePicker:IsShown(), "picker opens on click")

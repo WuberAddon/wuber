@@ -315,6 +315,13 @@ function DR.ShortOf(key)
 	return (key:match("^(%S+)") or key):gsub("^%l", string.upper)
 end
 
+-- (2.7.1) DR.ShortOf for a screen, a line or a toast (W.ShowName: "Streaming: hide names"). Whispers and net text keep DR.ShortOf.
+function DR.ShortShown(key)
+	local real = DR.ShortOf(key)
+	if type(key) ~= "string" or key == "" or key == W.myKey or not W.StreamOn() then return real end
+	return W.ShowName(key, "driver")
+end
+
 -- Who a thanks names: the crew member the gold reached (a rider may trade the wrong one), or
 -- the payee when this window marked it paid for them (a payee without Wuber).
 local function thankedKey(c)

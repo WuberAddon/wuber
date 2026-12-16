@@ -50,7 +50,7 @@ local function newPin(tr)
 				local first, second = Eats.PinTip(id)
 				if first then T.TipShow(self, first, { { second, "glow" } }, "ANCHOR_RIGHT") end
 			elseif tr.buyerName then
-				T.TipShow(self, tr.buyerName, {}, "ANCHOR_RIGHT")
+				T.TipShow(self, W.ShowName(tostring(tr.buyerName), "rider", "as"), {}, "ANCHOR_RIGHT")
 			end
 		end)
 	end)
@@ -106,7 +106,7 @@ end
 
 -- the courier tag: the Mage's name and title (the rank its beacon carries)
 local function courierText(o)
-	local name = tostring(o.mageName or "?")
+	local name = W.ShowName(tostring(o.mageName or "?"), "mage", "as")
 	local rank
 	for _, c in ipairs(type(Eats.Couriers) == "function" and Eats.Couriers() or {}) do
 		if c.key == o.mage then rank = c.rank end

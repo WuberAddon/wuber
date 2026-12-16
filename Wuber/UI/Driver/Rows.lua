@@ -99,7 +99,7 @@ local function describe(c, t)
 		if what then return what, right, colour end
 		return (N(c.tries) or 0) > 0 and W.L["summon again"] or W.L["ready to summon"], "", "white"
 	elseif s == "summoning" then
-		local who = c.caster == W.myKey and W.L["you"] or (S(dr("WhoIs", c.caster)) or "?")
+		local who = c.caster == W.myKey and W.L["you"] or (S(dr("WhoShown", c.caster)) or "?")
 		return W.Lf("summoning (%s)", who), "", "glow"
 	elseif s == "waiting" then
 		local what, right, colour = summonSays(c, t)
@@ -307,6 +307,8 @@ end
 function D.CopyName(c, anchor)
 	local name = type(c) == "table" and S(c.name) or nil
 	if not name then return nil end
+	-- (2.7.1) the copy box shows the whole real name: never while names are hidden
+	if W.StreamOn() then toast(W.L["Names are hidden while Streaming is on."], "info") return nil end
 	copyFrame = copyFrame or buildCopyName()
 	copyFrame.copyText = name
 	placeCopyName(copyFrame, anchor)
@@ -561,7 +563,7 @@ function D.Row(parent, w)
 		if self.raidRow then return D.RaidRowClick(self.c, button or "LeftButton") end
 		D.RowClick(self.c, button or "LeftButton", self)
 	end)
-	T.Tip(r, function(self) return S(self.c and self.c.name) or W.L["Rider"] end, function(self)
+	T.Tip(r, function(self) local n = self.c and S(self.c.name) return n and W.ShowName(n, "rider", "as") or W.L["Rider"] end, function(self)
 		if self.raidRow then return D.RaidTip(self.c) end
 		return D.RowTip(self.c)
 	end)

@@ -214,14 +214,14 @@ local function driverView(d)
 	local rank = N(d.rank)
 	if rank and (rank < 1 or rank > 99999) then rank = nil end
 	return {
-		key = key, name = name, short = W.Short(name), dest = S(d.dest) or "Unknown",
-		price = math.max(0, N(d.price) or 0), service = service or name, state = state,
+		key = key, name = name, short = W.ShowName(name, "driver"), who = W.ShowName(name, "driver", "as"), dest = S(d.dest) or "Unknown",
+		price = math.max(0, N(d.price) or 0), service = W.ShowService(service, name), state = state,
 		team = team, seats = N(d.seats), heard = N(d.heard), mapID = N(d.mapID), x = x, y = y,
 		badge = S(d.badge), queue = queue, creator = creator, vig = vig, raw = d, avgSummon = avg and math.floor(avg) or nil,
 		rank = rank and math.floor(rank) or nil,
 		onCall = W.Plain(d.onCall) == true or nil,
 		-- the Warlock who casts, when the one riders talk to isn't one
-		summoner = (S(d.summoner) and W.Key(S(d.summoner)) ~= key) and W.Short(S(d.summoner)) or nil,
+		summoner = (S(d.summoner) and W.Key(S(d.summoner)) ~= key) and W.ShowName(S(d.summoner), "driver") or nil,
 	}
 end
 
@@ -309,18 +309,20 @@ local function rideView()
 		id = S(r.id) or tostring(r), driver = S(r.driver) or W.L["your driver"], driverKey = S(r.driverKey),
 		dest = S(r.dest) or W.L["your destination"], price = N(r.price), state = S(r.state) or "requesting",
 		at = N(r.at), eta = N(r.eta), etaAt = N(r.etaAt), stage = S(r.stage), reason = S(r.reason),
-		service = S(r.service), summonUp = W.Plain(r.summonUp) == true,
+		service = S(r.service) and W.ShowService(S(r.service), S(r.driver)) or nil, summonUp = W.Plain(r.summonUp) == true,
 		finishing = W.Plain(r.finishing) == true,
 		unheard = r.toldNoSummon ~= nil and r.toldNoSummon == r.stage, summonFailed = W.Plain(r.summonFailed) == true, grouped = W.Plain(r.grouped) == true,
 		stars = N(r.stars), rated = W.Plain(r.rated) == true, raw = r,
 		position = N(r.position), saved = N(r.saved),
 		-- who to pay: the summoner who cast you; who casts, when not the driver
-		payto = (S(r.payto) or S(r.payee)) and W.Short(S(r.payto) or S(r.payee)) or nil,
+		-- (2.7.1 W.ShowName: a name drawn is shown by it; the payee, not the short word saved with it, so one player is one number)
+		payto = (S(r.payto) or S(r.payee)) and (S(r.payee) and W.ShowName(S(r.payee), "driver") or W.ShowName(S(r.payto), "driver")) or nil,
 		summoner = S(r.summoner),
 	}
-	v.short = W.Short(v.driver)
+	v.short = S(r.driver) and W.ShowName(S(r.driver), "driver") or W.Short(v.driver)
+	v.who = S(r.driver) and W.ShowName(S(r.driver), "driver", "as") or v.driver -- the driver's whole name as drawn
 	if v.summoner and W.Key(v.summoner) == (v.driverKey or W.Key(v.driver)) then v.summoner = nil end
-	if v.summoner then v.summoner = W.Short(v.summoner) end
+	if v.summoner then v.summoner = W.ShowName(v.summoner, "driver") end
 	v.rank = RIDE_RANK[v.state] or 0
 	-- the summon is up and waiting to be accepted
 	v.portalUp = v.state == "portal" or (v.state == "summoning" and v.summonUp)
@@ -464,7 +466,7 @@ function UI.HabitLine(driverKey, stats)
 	local favN = N(stats.favouriteCount) or 0
 	local fav = S(stats.favouriteDriver)
 	if fav and favN >= 2 and (not driverKey or W.Key(fav) == driverKey or S(stats.favouriteKey) == driverKey) then
-		parts[#parts + 1] = W.Lf("%s rides with %s", favN, W.Short(fav))
+		parts[#parts + 1] = W.Lf("%s rides with %s", favN, W.ShowName(fav, "driver"))
 	end
 	local spent = N(stats.spent) or 0
 	if spent > 0 and (N(stats.rides) or 0) >= 2 then parts[#parts + 1] = W.Lf("%s in all", money(spent)) end
