@@ -186,7 +186,7 @@ test("driver fixes 265 (#753): clicker attribution stays on the row after invite
 			D.PaintRow(row, c, 1000)
 			local txt = row.what:GetText() or ""
 			local chip = (row.heard and row.heard:IsShown() and row.heard.label and row.heard.label:GetText()) or ""
-			ok(txt:find("heard by Mia", 1, true) ~= nil or chip == "heard by Mia", "state " .. st .. " wdt=" .. wdt .. " keeps clicker attribution: " .. txt .. " / " .. chip)
+			ok(txt:find("heard by Mia Helper", 1, true) ~= nil or chip == "heard by Mia Helper", "state " .. st .. " wdt=" .. wdt .. " keeps clicker attribution: " .. txt .. " / " .. chip)
 			if wdt == 340 then
 				ok(H.truncation(row.what) == nil and not row.what:IsTruncated(), "state " .. st .. " wdt=340 not truncated")
 			elseif row.heard and row.heard:IsShown() then
@@ -228,8 +228,12 @@ test("driver fixes 265 (#752): forwarded lead rows keep clicker attribution acro
 		local c = { name = "Zep Ashrender", state = "lead", source = "relay", heardVia = helper.W.myKey, msg = msg, at = 955 }
 		D.PaintRow(r, c, 1000)
 		local txt = r.what:GetText() or ""
-		ok(txt:find("heard by Mia", 1, true) ~= nil, "width " .. wdt .. " keeps 'heard by Mia': " .. txt)
+		local chip = (r.heard and r.heard:IsShown() and r.heard.label and r.heard.label:GetText()) or ""
+		ok(txt:find("heard by Mia Helper", 1, true) ~= nil or chip == "heard by Mia Helper", "width " .. wdt .. " keeps 'heard by Mia Helper': " .. txt .. " / " .. chip)
 		ok(H.truncation(r.what) == nil and not r.what:IsTruncated(), "width " .. wdt .. " not truncated")
+		if r.heard and r.heard:IsShown() then
+			ok(H.truncation(r.heard.label) == nil and not r.heard.label:IsTruncated(), "width " .. wdt .. " heard chip not truncated")
+		end
 		r:Hide()
 	end
 

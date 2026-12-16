@@ -1609,7 +1609,7 @@ local function drawLeftEarly(v, y)
 			safeScript(row.block, "OnClick", function(self)
 				local p = self:GetParent()
 				if p and p.key and dr("BlockLeftEarly", p.key) == true then
-					StateMod.toast(W.Lf("%s won't be served again. Undo it in Blocked.", short(p.name)), "info")
+					StateMod.toast(W.Lf("%s won't be served again. Undo it in Blocked.", W.ShowName(S(p.name) or "?", "rider", "full")), "info")
 				end
 				D.Refresh()
 			end)

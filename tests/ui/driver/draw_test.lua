@@ -478,3 +478,38 @@ test("ui.driver.draw #762: Left before the summon shows full character name with
 	eq(rowFor(kSurname), nil, "Kaelen Duskwhisper's row is gone after Block")
 	T.clean(w)
 end)
+
+test("ui.driver.draw whole names small: left-early Block toast shows full name without realm and masks when Streaming is on", function()
+	local w, a, W, DR = console({})
+	local D = W.Driver
+	local lastToast
+	local origToast = W.UI.Toast
+	W.UI.Toast = function(msg, kind, onClick)
+		lastToast = msg
+		if origToast then return origToast(msg, kind, onClick) end
+	end
+	local origList, origBlockEarly = DR.LeftEarlyList, DR.BlockLeftEarly
+	DR.LeftEarlyList = function()
+		return { { key = "zelda moon", name = "Zelda Moon-Nordanaar", why = "left" } }
+	end
+	DR.BlockLeftEarly = function() return true end
+
+	W.db.streamHide = false
+	D.RefreshNow()
+	local card = D.ui and D.ui.console and D.ui.console.leftEarly
+	ok(card and card:IsShown() and card.rows and card.rows[1] and card.rows[1].block, "left-early card Block button built")
+	lastToast = nil
+	a:clickOn(card.rows[1].block)
+	eq(lastToast, "Zelda Moon won't be served again. Undo it in Blocked.", "left-early Block toast shows full character name without realm")
+
+	W.db.streamHide = true
+	D.RefreshNow()
+	lastToast = nil
+	a:clickOn(card.rows[1].block)
+	local expected = W.ShowName("Zelda Moon-Nordanaar", "rider", "full")
+	eq(lastToast, expected .. " won't be served again. Undo it in Blocked.", "left-early Block toast masks name when Streaming is on")
+	ok(not tostring(lastToast):find("Zelda", 1, true) and not tostring(lastToast):find("Moon", 1, true), "left-early Block toast leaks no real name when Streaming is on")
+
+	DR.LeftEarlyList, DR.BlockLeftEarly = origList, origBlockEarly
+	T.clean(w)
+end)
