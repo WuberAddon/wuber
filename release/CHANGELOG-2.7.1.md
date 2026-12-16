@@ -1,11 +1,15 @@
 ## 2.7.1
 
-Restart: no (a `/reload` is enough).
+Restart: yes (new addon files were added; exit the game completely and start it again once).
 
 2.7.1 adds Streaming: hide names, clearer reasons when a group invite can't reach you, faster ways to turn effects down, and a batch of driver, rider and UI polish.
 
+### Important
+- **Exit the game completely and start it again once.** This update adds a new addon file, so a `/reload` is not enough.
+
 ### Streaming
 - **Streaming: hide names:** Turn on **Streaming: hide names** in **Settings**, **This window**. Wuber's own windows then show other players as `Rider 1`, `Driver 2` and so on instead of their names, keeping the same number for the same player all session. It is off until you turn it on. Whispers, invites and trades still use real names.
+- **Login cover marker:** Adds an optional corner marker when **Streaming: hide names** is on so streaming setups can cover the screen automatically on login.
 
 ### For riders
 - **Clearer booking decline messages:** When a ride ends because a driver's group invite could not reach you, Wuber now says why — such as *"You're in a group"* or *"Their group invite wasn't accepted"* — instead of *"They're busy with another ride"*. A driver who cannot invite anyone for a moment says to try again a little later.
