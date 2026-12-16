@@ -2328,6 +2328,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/rest_265_test", -- 2.6.5: the booked silences, cold start, the outbox points, place codes
 	"net/flight_places_wire_test", -- 2.7.0: the flight masters' new towns never reach a 2.6.5 copy by a name or code it lacks
 	"net/flight_places_old_peer_test", -- 2.7.0: an older rider's filtered list question is answered; new-town flight prices stay with 2.7.0
+	"net/beacon_ruleset_test", -- 2.7.2: D field 29 ruleset + second-hand ruleset filtering
 	"net/all_for_one_265_test", -- 2.6.5: ask one driver in turn and hear all; the version in every question; one name upward
 	"net/gemini_rings_265_test", -- 2.6.5: Gemini's review, items 2, 3, 6, 10a and 12, each proven first
 	"net/chatgpt_rings_265_test", -- 2.6.5: ChatGPT's review, items 4, 6 and 9, each proven first

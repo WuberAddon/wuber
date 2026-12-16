@@ -926,11 +926,13 @@ end
 -- `except`, not ourselves, not hidden), fitting one message.
 local function gossipNames(except)
 	if W.RINGS_ON then return W.Mod("Net.Rings").names(except) end -- rings
-	local t, me, list = now(), myKey(), {}
+	local t, me, rs, list = now(), myKey(), W.Ruleset(), {}
+	if rs == "" then rs = nil end
 	for key, e in pairs(fb.direct) do
 		if t - e.at > NETK.GOSSIP_FRESH then
 			fb.direct[key] = nil
-		elseif key ~= except and key ~= me and not W.IsHidden(key) and goodName(e.name) then
+		elseif key ~= except and key ~= me and not W.IsHidden(key) and goodName(e.name)
+			and not (rs and e.ruleset and e.ruleset ~= "" and e.ruleset ~= rs) then
 			list[#list + 1] = { key = key, name = goodName(e.name), at = e.at }
 		end
 	end
@@ -1055,7 +1057,7 @@ function W.DirectoryNames(except)
 	for key, e in pairs(directory()) do
 		local d = W.drivers[key]
 		if type(e) == "table" and key ~= except and key ~= me and not W.IsHidden(key) and goodName(e.name)
-			and (not e.ruleset or not rs or e.ruleset == rs)
+			and (not e.ruleset or e.ruleset == "" or not rs or rs == "" or e.ruleset == rs)
 			and ((d and not d.told) or stamp - (num(e.lastSeen) or 0) <= NETK.DIRECTORY_FRESH)
 			and not dirGone[key] and not BaseMod.away(key, t) then
 			all[#all + 1] = { key = key, name = goodName(e.name), at = num(e.lastSeen) or 0 }
@@ -1185,6 +1187,8 @@ end
 
 local function heardGossip(key, f, allowSelf, source)
 	local t, me = now(), myKey()
+	local rs, seen = W.Ruleset(), seenList()
+	if rs == "" then rs = nil end
 	noteNames(held.heard, key, f, t) -- (she holds these: our K need not tell her)
 	local cap = W.IsCreator(me) and NETK.UNCONFIRMED_FOUNDER or NETK.UNCONFIRMED_MAX
 	local n = 0
@@ -1212,8 +1216,11 @@ local function heardGossip(key, f, allowSelf, source)
 		local q, a = k and fb.qAt[k], k and fb.answeredAt[k]
 		local seenLately = k and known[k] and not allowSelf and (not age or age <= NETK.K_SEEN_FRESH)
 			and q ~= nil and not (a and a >= q)
+		local sd = k and seen[k]
+		local srs = type(sd) == "table" and sd.ruleset or nil
+		local wrongRuleset = rs ~= nil and srs ~= nil and srs ~= "" and srs ~= rs
 		if k and k ~= me and (allowSelf or k ~= key) and not (W.CREATOR[k] and not (allowSelf and k == key) and not seenLately)
-			and not W.IsHidden(k) then
+			and not W.IsHidden(k) and not wrongRuleset then
 			if not known[k] then
 				if not stale and not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
 					fb.unconfirmed[k] = { key = k, name = name, at = t, from = key, tries = 0, age = age or 0 }
