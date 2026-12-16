@@ -126,6 +126,7 @@ notes["2.7.0"] = {
 	W.L["Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
+notes["2.7.1"] = notes["2.7.0"] -- same card for 2.7.1 (no new WhatsNew strings; 2.7.1 adds Streaming: hide names, clearer declines, /wuber fx and polish)
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 
