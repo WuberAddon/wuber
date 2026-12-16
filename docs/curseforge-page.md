@@ -1,6 +1,6 @@
 # CurseForge page text
 
-The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.7.1.md`.
+The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.7.2.md`.
 
 Rules for this page: never describe Wuber's price and never call Wuber free (only the separate OpenMap addon is free); every claim must match the current release and the code; features listed under "Not yet tried in the real game" in the release notes are not promoted here; the pictures are uploaded on the project's Images tab and are retaken for each release.
 
@@ -17,9 +17,9 @@ Warlock summon service and summoning portals, plus Mage conjured food and water 
 ## Description (paste from here down)
 
 <!-- DESCRIPTION-START -->
-**Wuber 2.7.1 is here**
+**Wuber 2.7.2 is here**
 
-Thank you for keeping Wuber up to date. This one brings **Streaming: hide names**, a login cover for the new **Wuber Streamer Kit**, clearer reasons when an invite can't reach you, and quick ways to turn effects down. Update through the CurseForge app as usual, then close the game fully once so the new file loads.
+Thank you for keeping Wuber up to date. This update fixes realm-type detection and the danger shield wording, keeps paid rides safe across `/reload` or logout, adds optional next-rider booking while one is on the way, and brings speed, streaming, and UI polish. Update through the CurseForge app as usual — a `/reload` is enough.
 
 **Never type "WTB summon" again.**
 
@@ -69,6 +69,32 @@ Tip: put "[Wuber]" in your trade chat adverts so Wuber users can spot you.
 Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default the only chat line Wuber sends by itself is one whisper back to someone asking for a summon in public chat (switch it off in Settings, Driving); the greeting and reminder messages only send on their own if you turn them on.
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
+
+## New in 2.7.2
+
+2.7.2 fixes realm-type detection and the danger shield wording, keeps paid rides safe across `/reload` or logout, adds optional next-rider booking while one is on the way, and brings speed, streaming, and UI polish.
+
+**For riders**
+
+- Wuber now works out your realm type correctly, so PvE players see PvE drivers.
+- The shield on a driver now says Danger at the landing spot: a fight or enemy players were seen where you would land. It has nothing to do with your realm type.
+- **Cross-realm filtering:** Drivers carry a compact realm-type tag so PvE riders don't see PvP drivers across the hidden channel. Whispers that bounce with *"No player named ..."* drop that driver for 30 minutes, and channel drivers without a realm-type tag get one quiet reachability check at most once every 30 minutes.
+- **Book while a ride is on the way:** When a driver turns on *"Take the next rider while one is on the way"*, up to 2 more riders can book while a rider is on the way. You see *"1 ahead of you"* or *"2 ahead of you"*, and drivers with nobody ahead sort first.
+
+**For drivers**
+
+- **Take the next rider while one is on the way:** Optional driver setting (off by default) that lets up to 2 more riders book while one is on the way.
+- **Paid rides survive `/reload` or logout:** Your ride count, earnings log, and settlement are kept across a `/reload` or logout (you still confirm and pay in trade yourself).
+- **Offline riders cleared sooner:** Riders who log out after requesting or joining are cleared after 60 seconds so you aren't left holding an offline seat.
+- **Fewer wrong auto-invites:** Public chat lines about dungeons, layers, or players who already have a summon are skipped instead of triggering auto-invites.
+
+**Streaming, UI & performance**
+
+- **Streaming: hide names:** Now also covers Wuber Eats status, First Fare cards, Bell notices, and Wrapped.
+- **Settings & Ride Home:** All remaining driver toggles are now in Settings; Ride Home hides Wuber Eats when off or unavailable and stops suggesting your Hearthstone city when you're already there.
+- **Explore, Stowaways & places:** Stowaway spots on the same continent show *"Go to \<place\>"*, and faction-restricted places are filtered cleanly.
+- **Cleaner windows & saved data:** Earnings, Messages, and What's New trim repeated lines and old 2.4/2.5 cards (*"Open now"* instead of *"Free only"*), and stale per-build saved data is cleaned up.
+- **Speed & network polish:** The driver list skips redrawing unchanged rows, the Demand sheet and driver console do fewer widget writes, theme text and hover updates are batched, the outbox skips sending name lists when busy, and Warlock class checks reuse the cached lookup.
 
 ## New in 2.7.1
 
@@ -276,7 +302,7 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 ## Good to know
 
-- **Upgrading to 2.7.1:** replace the folder, then exit the game completely and start it again once; a `/reload` is not enough.
+- **Upgrading to 2.7.2:** replace the folder, then `/reload` (no new addon files were added).
 - **Chat channels:** Wuber uses at most two free chat channel slots and never leaves a channel of yours. For the fastest updates, keep 3 free.
 - In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
 - Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
