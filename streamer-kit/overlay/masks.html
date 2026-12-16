@@ -3,6 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
 <title>Wuber privacy masks</title>
 <!--
   Wuber PRIVACY MASKS for OBS (Browser source, "Local file" ticked). Offline: no outside requests.
@@ -14,9 +15,11 @@
   Two levels (so one Stream Deck key can turn the extra boxes on at once):
     normal : only boxes with level "always"      (masks.html as it is)
     panic  : every box, "always" and "panic"     (masks-panic.html opens this page in panic level)
-  Test it without OBS: open this file in a browser as  masks.html?edit=1
-    ?edit=1            show EVERY box as an outlined, named rectangle with its numbers
-    ?bg=photo.png      put a picture from this folder behind the boxes (to line them up with a screenshot)
+  Set the boxes without typing numbers: open this file in your normal browser as  masks.html?edit=1 , press
+  "Use a screenshot" (or drop one on the page), drag the boxes, press "Save masks" and put the downloaded
+  masks-config.js in this folder. The screenshot stays in the browser. Other options:
+    ?edit=1            the box editor (before a picture is loaded: every box as a named rectangle with its numbers)
+    ?bg=photo.png      put a picture from this folder behind the boxes
     ?level=panic       show the panic level
     ?size=1920x1080    force a game window size (in edit mode the view still fits your browser window)
 
@@ -45,6 +48,24 @@
   #info  { position:absolute; right:8px; top:8px; background:#000c; color:#fff; padding:6px 10px; font-size:14px; display:none; }
   #fail  { position:absolute; left:0; top:0; width:100%; height:100%; background:#0B0B16; color:#F9C53E;
            font-size:28px; display:none; align-items:center; justify-content:center; }
+  /* the editor of ?edit=1 (masks-editor.js) */
+  .ed-bar  { position:fixed; left:0; top:0; right:0; z-index:5; display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+             padding:8px 10px; background:#0B0B16; color:#fff; font-size:14px; }
+  .ed-bar button, .ed-bar select, .ed-bar input { font:inherit; padding:5px 12px; }
+  .ed-bar button { background:#F9C53E; color:#0B0B16; border:0; border-radius:4px; font-weight:700; cursor:pointer; }
+  .ed-bar button:disabled { opacity:.4; cursor:default; }
+  .ed-msg  { flex:1 1 320px; }
+  .ed-work { position:fixed; left:0; z-index:4; cursor:crosshair; touch-action:none; user-select:none; }
+  .ed-work img { display:block; width:100%; height:100%; pointer-events:none; }
+  .ed-layer { position:absolute; left:0; top:0; }
+  .ed-box  { position:absolute; box-sizing:border-box; background:rgba(11,11,22,.62); border:2px solid #F9C53E; color:#fff;
+             font-weight:700; font-size:14px; text-align:center; cursor:move; white-space:nowrap; }
+  .ed-sel  { border:2px dashed #ff00c8; z-index:2; }
+  .ed-h    { position:absolute; width:12px; height:12px; background:#ff00c8; border:1px solid #fff; }
+  .ed-h-n, .ed-h-s { left:calc(50% - 6px); cursor:ns-resize; }  .ed-h-e, .ed-h-w { top:calc(50% - 6px); cursor:ew-resize; }
+  .ed-h-n, .ed-h-nw, .ed-h-ne { top:-7px; }  .ed-h-s, .ed-h-sw, .ed-h-se { bottom:-7px; }
+  .ed-h-w, .ed-h-nw, .ed-h-sw { left:-7px; }  .ed-h-e, .ed-h-ne, .ed-h-se { right:-7px; }
+  .ed-h-nw, .ed-h-se { cursor:nwse-resize; }  .ed-h-ne, .ed-h-sw { cursor:nesw-resize; }
 </style>
 </head>
 <body>
@@ -54,9 +75,14 @@
 <div id="info"></div>
 <div id="fail">Privacy masks could not load - screen hidden</div>
 
+<!-- Your own boxes, saved by the editor. The file does not exist until you save one. -->
+<script src="masks-config.js" onload="window.WUBER_CONFIG_LOADED = true"></script>
+<script src="masks-editor.js"></script>
+
 <script>
 /* =====================================================================================
-   THE ONE LIST TO EDIT.  One row per box.
+   THE BUILT-IN LIST.  Once masks-config.js exists (saved by masks.html?edit=1), its boxes replace the "always"
+   boxes below; the "panic" boxes below stay. Without that file this list is used. One row per box.
      name   : what the box hides (shown in edit mode and as the label)
      style  : "solid" (night box, gold edge) or "frost" (lighter looking, still solid)
      level  : "always" = shown all the time;  "panic" = shown only in panic level
@@ -116,7 +142,13 @@ var FORCE_SIZE  = null;      // e.g. "1920x1080" to ignore the page size; null =
     var size = q.get("size") || FORCE_SIZE || (edit ? BASE : window.innerWidth + "x" + window.innerHeight);
     var p = size.split("x"), W = +p[0], H = +p[1];
     if (!(W > 0 && H > 0)) { W = window.innerWidth; H = window.innerHeight; }
-    var scale = W / 2560;
+    var scaleX = W / 2560, scaleY = H / 1440;
+    var list = BOXES, saved = [];
+    if (window.WUBER_CONFIG_LOADED) {                      // the saved file is there: it must be good, or hide all
+      saved = window.WUBER_MASKS;
+      if (!saved || !saved.length) { failClosed("masks-config.js has no boxes or is damaged"); return; }
+      list = saved.concat(BOXES.filter(function (b) { return b.level === "panic"; }));
+    }
     if (!BOXES.length) { failClosed("the list is empty"); return; }
 
     // Edit mode draws the whole picture and then shrinks it to fit the browser window.
@@ -130,14 +162,14 @@ var FORCE_SIZE  = null;      // e.g. "1920x1080" to ignore the page size; null =
 
     var notes = [];
     if (Math.abs(W / H - 16 / 9) > 0.02) { notes.push("page is not 16:9, so the boxes will not line up with the game"); }
-    BOXES.forEach(function (b) {
+    list.forEach(function (b) {
       var own = b[size];                                   // a row of its own for this size, if there is one
       var a = own || b[BASE];
-      var k = own ? 1 : scale;
-      if (!a || a.length !== 4) { throw new Error("box '" + b.name + "' has no " + BASE + " numbers"); }
+      var kx = own ? 1 : scaleX, ky = own ? 1 : scaleY;
+      if (!a || a.length !== 4 || !a.every(function (n) { return isFinite(n); })) { throw new Error("box '" + b.name + "' has no " + BASE + " numbers"); }
       var show = edit || b.level === "always" || level === "panic";
       if (!show) { return; }
-      var x = a[0] * k, y = a[1] * k, w = a[2] * k, h = a[3] * k;
+      var x = a[0] * kx, y = a[1] * ky, w = a[2] * kx, h = a[3] * ky;
       if (x < 0 || y < 0 || x + w > W + 0.5 || y + h > H + 0.5) {
         notes.push(b.name + " is outside the window");
       }
@@ -162,6 +194,8 @@ var FORCE_SIZE  = null;      // e.g. "1920x1080" to ignore the page size; null =
       info.style.display = "block";
       info.textContent = "edit mode | showing " + W + "x" + H + " | change the " + BASE + " numbers | " + notes.length + " problem(s)" +
         (notes.length ? ": " + notes.join("; ") : "");
+      info.style.top = "auto"; info.style.bottom = "8px";
+      if (window.WuberEditor) { window.WuberEditor.start({ saved: saved }); }
     }
   } catch (err) {
     stage.innerHTML = "";

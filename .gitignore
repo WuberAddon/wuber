@@ -16,6 +16,8 @@ _site/
 streamer-kit/overlay/wuber-logo.png
 # written by streamer-kit/obs/set-kit-folder.ps1 on the streamer's own PC
 streamer-kit/obs/*-READY.json
+# saved by the masks editor on the streamer's own PC
+streamer-kit/overlay/masks-config.js
 
 # private scrub list: never committed
 .scrub-patterns.private.txt

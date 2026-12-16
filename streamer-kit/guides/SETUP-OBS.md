@@ -53,32 +53,33 @@ The panel, the masks and the banner **are** Browser Sources in OBS, but they are
 
 Also: do not leave a browser, Battle.net, a password manager, Discord or your e-mail open on the monitor that shows the game. The scene does not capture them, but a popping notification or a mistaken click is easier to avoid when they are closed.
 
-## 5. Size the masks to your game window
+## 5. Draw the mask boxes on a screenshot
 
-The masks page is sized to the game window, and the game and the masks are both fitted to the canvas, so the boxes scale with the canvas. The 4K collection sets the masks page to 3840x2160; the 1080p collection assumes a 2560x1440 game window. If your game window is another size, set the two masks sources (Privacy masks and Privacy masks - PANIC) to your game window's width and height in their properties, and keep the game window 16:9. Each box has one row of numbers, for a 2560x1440 window, and the page scales it to whatever size the game window is.
+No numbers to type. You need one picture of your game and about two minutes.
 
-### Edit the boxes (the one list)
+1. In WoW, set the screen out the way you stream, with the chat window open, and press **Print Screen**. The picture is saved in the game's `Screenshots` folder (inside the World of Warcraft folder).
+2. Open the masks page in your normal browser with `?edit=1` on the end. In PowerShell, in the kit folder: `Start-Process chrome ('file:///' + ("$PWD\overlay\masks.html" -replace '\\','/') + '?edit=1')`, or open `overlay\masks.html` and add `?edit=1` in the address bar.
+3. Press **Use a screenshot** and pick the picture (or drop it onto the page). The picture stays on your PC: the page sends nothing anywhere.
+4. Press **Add the usual boxes**, then drag the Chat and Whispers boxes and their corners until they fit. Drag on the picture to draw more over anything with other players' names (Wuber lists, party and raid names, friends list, mail, trade window). Pick a name from the list; **Delete box** removes the selected one.
+5. Press **Save masks**. Your browser downloads `masks-config.js`. Save it into the kit's `overlay` folder, replacing the old one. It must have exactly that name (a browser may call a second download `masks-config (1).js`).
+6. In OBS, open the Properties of **Privacy masks**, set Width and Height to the size the page told you (your picture's size), and press **Refresh cache of current page**. Do the same for **Privacy masks - PANIC**.
 
-The list is at the top of `overlay\masks.html`: one row per box, with a name, a level and the position [x, y, width, height] in the pixels of a 2560x1440 window (if your screenshot is 3840x2160, multiply its pixel numbers by two thirds). A box can also have its own row for one size, for example `"3840x2160": [x, y, w, h]`. To look at it, open `overlay\masks.html?edit=1` in your normal browser (you are looking at a file, not using it on stream). Every box then shows as an outlined, named rectangle with its numbers, and the view fits your browser window.
+**Other players' names show in General, Trade, LookingForGroup and whispers, so the chat window needs a mask, or must be moved off the streamed window.**
 
-- `?bg=picture.png` puts a screenshot of your game (from the same folder) behind the boxes, so you can line them up.
-- `?level=panic` shows the extra boxes too.
-- `?size=3840x2160` shows the boxes as that game window size gets them (useful only if you gave a box its own row for that size).
-- To add a box, copy a row. To remove one, delete its row.
-- Level "always" boxes are on all the time. Level "panic" boxes (party frames, target frame, guild window, a big chat corner) are shown by the HIDE CHAT key (the Stream Deck plan is in `STREAM-DECK.md`), or by showing the source Privacy masks - PANIC.
-- **The boxes are solid, not blurred.** A web page inside OBS can only blur what is on the page itself, never the game under it, and solid boxes cannot be sharpened back into text.
-- If the page cannot read its list, it paints the **whole screen** solid instead of nothing.
+To change the boxes later, load a screenshot again: your saved boxes come back. Only the boxes you see on the picture are saved.
 
-**After you change the numbers, refresh OBS**, or it keeps the old page: open the Privacy masks source's Properties and press **Refresh cache of current page**, then do the same for Privacy masks - PANIC.
-
-**The shipped positions are placeholders.** They are guesses for a typical layout. Measure your own, and keep chat, whispers and the Wuber windows in the same corners each session so the boxes stay right.
+- The boxes are **solid, not blurred**: a web page inside OBS cannot blur the game under it.
+- Your saved boxes are on all the time. The extra "panic" boxes built into the page (party frames, target frame, guild window, a big chat corner) still appear with the HIDE CHAT key (`STREAM-DECK.md`).
+- Before you save your own, the page shows starting boxes that are only guesses. Do not go live with them.
+- If `masks-config.js` is damaged, the whole screen is painted solid instead of nothing.
+- Keep the game window the size it was in the screenshot, and keep chat, whispers and the Wuber windows where they were.
 
 ## 6. Test with a RECORDING first (never test while live)
 
 1. Scene Wuber - Live. Open everything you want covered: chat with a few lines (ask a friend, or use a second character, to whisper you and start a trade), the Wuber rider and driver lists, the friends list, mail, a trade window, a party.
 2. Start Recording (not Start Streaming). Do a normal summon and a minute of talking. Show the HIDE CHAT key and open the party frame.
 3. Switch to the AFK scene, wait ten seconds, switch back. Stop the recording.
-4. Open the file and pause at each moment. Look for any readable name or line. Anything readable means a box is wrong: fix the list and record again.
+4. Open the file and pause at each moment. Look for any readable name or line. Anything readable means a box is wrong: fix the boxes and record again.
 5. Check the AFK and Privacy scenes show no game, and that the AFK scene has no game or mic sound.
 6. Then do the auto-protect tests in `AUTO-PROTECT.md` (section 6).
 
@@ -87,6 +88,7 @@ The list is at the top of `overlay\masks.html`: one row per box, with a name, a 
 - [ ] OBS is up to date; your profile and the Wuber collection are chosen; the plugin and its two macros are set up (`AUTO-PROTECT.md`).
 - [ ] The check in section 4 says OK for the collection you use.
 - [ ] No browser window open on the game's monitor. Better: no browser open at all.
+- [ ] You saved your own boxes (section 5).
 - [ ] The last test recording passed with the current list of boxes, and the game window size has not changed since.
 - [ ] The in-game settings in `PRIVACY-IN-GAME.md` are set (toasts off, whispers in line, bubbles and names off).
 - [ ] Chat, whispers and Wuber windows are where the boxes are. Friends list, mail, guild and community windows are closed.
