@@ -201,6 +201,21 @@ test("ui.driver.sheets whole names small: raid picker 'You (name)' shows full na
 	eq(otherRow.name:GetText(), expectedOther, "raidpick other Warlock masked when Streaming is on")
 	ok(not tostring(otherRow.name:GetText()):find("Vex", 1, true) and not tostring(otherRow.name:GetText()):find("Shade", 1, true), "raidpick leaks no other Warlock name when Streaming is on")
 
+	-- Long two-word character name wraps cleanly without '...' truncation
+	local w2 = T.newWorld()
+	local a2 = T.driver(w2, T.TESTCHAR, { spot = "Undercity", class = "WARLOCK" })
+	w2:advance(15)
+	if a2.W.UI.WindowWide then a2.W.UI.WindowWide(false) end
+	T.openDrive(a2)
+	a2.W.UI.ShowDrive("console")
+	w2:advance(1)
+	ok(a2.W.Driver.ShowSheet("raidpick"), "raidpick opens for long character name")
+	local s2 = a2.W.UI.drive.screens.raidpick
+	local longRow = s2 and s2.rows and s2.rows.get(1)
+	eq(longRow.name:GetText(), "You (" .. T.TESTCHAR .. ")", "raidpick long You (name) shows full name")
+	ok(T.H.truncation(longRow.name) == nil and not longRow.name:IsTruncated(), "raidpick long You (name) is not truncated")
+	T.clean(w2)
+
 	DR.RaidWarlocks = origRaid
 	T.clean(w)
 end)

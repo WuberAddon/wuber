@@ -418,6 +418,8 @@ local function pickRow(parent, onTick)
 	r.name = T.Text(r, "body", "white", "LEFT", "bold")
 	r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 48, -8)
 	r.name:SetPoint("RIGHT", r, "RIGHT", -128, 0)
+	r.name.wuberRoom = 320 - 48 - 128
+	T.FitOrWrap(r.name)
 	r.app = T.Chip(r, "Wuber", "glow")
 	r.app:SetPoint("TOPRIGHT", r, "TOPRIGHT", -62, -6)
 	r.sub = T.Text(r, "caption", "muted", "LEFT", "regular")
@@ -508,6 +510,13 @@ D.screens.raidpick = function(parent)
 			local said = not n and ((type(o) == "table" and o.state) or p.offer)
 			r.name:SetText(p.me and W.Lf("You (%s)", ScreensMod.crewName(p.name)) or ScreensMod.crewName(p.name))
 			r.name:SetTextColor(T.RGB(D.ClassColour and D.ClassColour(p.class) or "glow"))
+			local wrapped = r.name.wuberWrapped == true
+			local subY = wrapped and (8 + 2 * T.DrawnSize("body") + T.Spacing("body") + 3) or 27
+			local rowH = wrapped and math.max(48, subY + T.DrawnSize("caption") + 8) or 48
+			r:SetHeight(rowH)
+			r.sub:ClearAllPoints()
+			r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 48, -subY)
+			r.sub:SetPoint("RIGHT", r, "RIGHT", -62, 0)
 			r.app:SetChip(p.app and "Wuber" or W.L["no Wuber"], p.app and "glow" or "off")
 			local bits = {}
 			if n then bits[#bits + 1] = n == 1 and W.L["summons first"] or (n == 2 and W.L["summons second"]) or (n == 3 and W.L["summons third"]) or W.Lf("summons %s", W.UI.Ordinal(n)) end
@@ -523,7 +532,7 @@ D.screens.raidpick = function(parent)
 			r:ClearAllPoints()
 			r:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
 			r:Show()
-			y = y + 54
+			y = y + rowH + 6
 		end
 		s.rows.hideFrom(#list)
 		if #list == 0 then
