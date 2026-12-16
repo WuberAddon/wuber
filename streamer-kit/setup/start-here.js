@@ -73,6 +73,7 @@
     items.innerHTML = "";
     state.items.forEach(function (i) {
       by[i.id] = i.state;
+      if (i.id === "cover") { return; }          // it has its own box above the list
       var row = el("div", "item " + i.state);
       row.appendChild(el("div", "dot"));
       var t = el("div"); t.appendChild(el("b", "", i.title)); if (i.detail) { t.appendChild(el("span", "", i.detail)); }
@@ -80,7 +81,7 @@
       items.appendChild(row);
     });
     var waiting = state.items.filter(function (i) { return i.state === "wait" || i.state === "warn"; }).length;
-    $("verdict").textContent = state.left ? state.left + " thing(s) left to do, in red." : (waiting ? "Nothing in red. Look at the yellow and grey lines." : "All green. Record a minute, watch it back, then you are ready.");
+    $("verdict").textContent = state.left ? (state.left === 1 ? "1 thing left to do, in red." : state.left + " things left to do, in red.") : (waiting ? "Nothing in red. Look at the yellow and grey lines." : "All green. Record a minute, watch it back, then you are ready.");
     $("verdict").style.color = state.left ? "#ff6b6b" : "#4fd28a";
     mark("step-mic", by.mic === "ok");
     mark("step-obs", by.active === "ok" && by.game === "ok");

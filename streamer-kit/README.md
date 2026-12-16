@@ -24,7 +24,7 @@ Everything a player needs to stream World of Warcraft: Forever with Wuber, witho
 That is the whole setup. START HERE puts the Wuber scenes into OBS for your own picture size and opens a page with four steps and a live checklist:
 
 1. choose your microphone from a list;
-2. open OBS and start the game;
+2. open OBS, start the game and switch on Wuber's login cover marker;
 3. drag boxes over the chat and other players' names on a picture of your own game;
 4. record one minute and watch it back.
 

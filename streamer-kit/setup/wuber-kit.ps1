@@ -215,6 +215,17 @@ function Get-Canvas([string]$obs) {
   if ($w -lt 320 -or $h -lt 240 -or $w -gt 16384 -or $h -gt 16384) { return @(1920, 1080) }
   return @($w, $h)
 }
+# OBS's own version, as it wrote it in global.ini (LastVersion = major << 24 | minor << 16 | patch); $null when unknown
+function Get-ObsVersion([string]$obs) {
+  $raw = Read-IniValue (Join-Path $obs 'global.ini') 'General' 'LastVersion'
+  $n = [int64]0
+  if (-not $raw -or -not [int64]::TryParse([string]$raw, [ref]$n) -or $n -le 0) { return $null }
+  return New-Object System.Version ([int]($n -shr 24)), ([int](($n -shr 16) -band 255)), ([int]($n -band 65535))
+}
+$script:CoverMinObs = New-Object System.Version 30, 2, 0     # OBS keeps its WebSocket settings where the kit writes them from 30.2 on
+function Get-OldObsText([System.Version]$v) {
+  return ("Your OBS is version $($v.Major).$($v.Minor).$($v.Build). The login cover needs OBS 30.2 or newer. Update OBS (in OBS: Help, Check For Updates, or get it from https://obsproject.com/), open it once, close it, then double-click START HERE again.")
+}
 function Test-ObsRunning {
   foreach ($n in $ObsProcess.Split(',')) {
     $n = $n.Trim()
@@ -360,8 +371,9 @@ function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [st
   # the login cover: ON in the saved file, so with nothing running the game is hidden; only the watcher takes it off
   $sCover = Scn 'Wuber - Login cover' @((It $night2 1 -fit $true), (It $back 2 $MX $MY $MW $MH),
     (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH))
-  $sLive = Scn 'Wuber - Live' @((It $sFeed 1 -fit $true), (It $coverPage 2 -fit $true), (It $sCover 3 -fit $true), (It $sMasks 4 -fit $true),
-    (It $panel 5 ($CW - $PW - 20 * $K) ($CH - $PH - 68 * $K) $PW $PH), (It $gameAudio 6), (It $micSrc 7), (It $music 9 0 0 16 16), (It $bar 8 -fit $true))
+  # the cover (and its backup page) sit above the masks and the panel: while it is up, viewers see one clean "Back in a moment" card
+  $sLive = Scn 'Wuber - Live' @((It $sFeed 1 -fit $true), (It $sMasks 4 -fit $true), (It $panel 5 ($CW - $PW - 20 * $K) ($CH - $PH - 68 * $K) $PW $PH),
+    (It $coverPage 2 -fit $true), (It $sCover 3 -fit $true), (It $gameAudio 6), (It $micSrc 7), (It $music 9 0 0 16 16), (It $bar 8 -fit $true))
   $sSoon = Scn 'Wuber - Starting soon' @((It $night 1 -fit $true), (It $soon 2 $MX $MY $MW $MH),
     (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH), (It $music 5 0 0 16 16), (It $bar 4 -fit $true))
   $sPriv = Scn 'Wuber - Privacy screen' @((It $night2 1 -fit $true), (It $back 2 $MX $MY $MW $MH),
@@ -656,7 +668,7 @@ $script:WatcherCode = {
         if (-not $r['requestStatus']['result']) { throw 'no-live' }
         $gameId = [int]$r['responseData']['sceneItemId']
         $want = $true; $lastPush = [DateTime]::MinValue; $lastSize = [DateTime]::MinValue; $seenSince = $null
-        $shared.connected = $true; $shared.reason = ''
+        $shared.connected = $true; $shared.ever = $true; $shared.reason = ''
       }
       $t0 = [DateTime]::UtcNow
       if (($t0 - $lastSize).TotalMilliseconds -ge 2000) {        # the game picture's size, every 2 s (the game window can change)
@@ -700,7 +712,7 @@ $script:WatcherCode = {
   if ($log) { $log.Dispose() }
 }
 function Start-Watcher {
-  $script:Shared = [hashtable]::Synchronized(@{ stop = $false; connected = $false; reason = 'starting'; seen = $false; checks = 0
+  $script:Shared = [hashtable]::Synchronized(@{ stop = $false; connected = $false; ever = $false; reason = 'starting'; seen = $false; checks = 0
       lastCheck = [DateTime]::MinValue; lastSeen = [DateTime]::MinValue })
   $rs = [runspacefactory]::CreateRunspace()
   $rs.Open()
@@ -714,6 +726,11 @@ function Get-CoverLine {
   $tail = ' Until it works, your stream shows "Back in a moment" instead of the game.'
   if (-not $sh) { return @('wait', 'Login cover: only the START HERE window watches', 'Keep the black START HERE window open while you stream.') }
   $age = ([DateTime]::UtcNow - [DateTime]$sh.lastCheck).TotalSeconds
+  $ver = Get-ObsVersion (Get-ObsFolder)
+  if ($ver -and $ver -lt $script:CoverMinObs -and -not ($sh.connected -and $age -lt 2)) { return @('bad', 'Login cover: your OBS is too old', ((Get-OldObsText $ver) + $tail)) }
+  if (-not $sh.ever -and -not $sh.connected -and @('no-obs', 'starting') -contains [string]$sh.reason -and -not (Test-ObsRunning)) {
+    return @('wait', 'Login cover: waiting for OBS', 'Open OBS (step 2). Until the helper sees your character in the world, your stream shows "Back in a moment" instead of the game.')
+  }
   if ($sh.connected -and $age -lt 2) {
     if ($sh.seen) { return @('ok', 'Login cover: working', 'Your game is on stream. If the game goes to the login screen, disconnects, crashes or closes, the stream shows "Back in a moment" by itself.') }
     return @('ok', 'Login cover: working (the game is covered now)', 'The stream shows "Back in a moment" until a character is in the world. Still covered in the world? In Wuber, switch on Settings, This window, "Streaming: login cover marker".')
@@ -764,6 +781,31 @@ function Set-Active([string]$obs, [string]$kitFolder, [string]$name, [string]$fi
   return $true
 }
 
+# A collection from an earlier kit had the masks and the panel above the login cover: they showed through "Back in a moment".
+# Moves the cover and its backup page up, right above the panel (nothing else changes). Returns $true when it moved something.
+function Repair-LiveOrder($data) {
+  $live = $null
+  foreach ($s in @(Get-K $data 'sources')) { if ((Get-K $s 'name') -eq 'Wuber - Live' -and (Get-K $s 'id') -eq 'scene') { $live = $s } }
+  if (-not $live) { return $false }
+  $items = @(Get-K (Get-K $live 'settings') 'items')
+  $names = @($items | ForEach-Object { [string](Get-K $_ 'name') })
+  $top = -1
+  foreach ($n in 'Wuber - Masks', 'Wuber panel') { $i = [array]::IndexOf($names, $n); if ($i -gt $top) { $top = $i } }
+  $low = [array]::IndexOf($names, 'Wuber - Login cover')
+  $b = [array]::IndexOf($names, 'Login cover backup')
+  if ($b -ge 0 -and ($low -lt 0 -or $b -lt $low)) { $low = $b }
+  if ($top -lt 0 -or $low -lt 0 -or $low -gt $top) { return $false }
+  $cover = @($items | Where-Object { @('Login cover backup', 'Wuber - Login cover') -contains [string](Get-K $_ 'name') })
+  $rest = New-Object System.Collections.ArrayList
+  foreach ($it in $items) {
+    if ($cover -contains $it) { continue }
+    [void]$rest.Add($it)
+    if ([string](Get-K $it 'name') -eq $names[$top]) { foreach ($c in $cover) { [void]$rest.Add($c) } }
+  }
+  (Get-K $live 'settings')['items'] = $rest.ToArray()
+  return $true
+}
+
 function Invoke-Setup {
   $kitFolder = Get-KitFolder
   $overlayDir = Join-Path $kitFolder 'overlay'
@@ -795,7 +837,14 @@ function Invoke-Setup {
   $canvas = Get-Canvas $obs
   $CW = [int]$canvas[0]; $CH = [int]$canvas[1]
   $profileName = Read-IniValue (Get-MainIni $obs) 'Basic' 'Profile'
-  Say ("  [ok] Found OBS (profile ""$profileName"", picture $CW x $CH)") Green
+  $ver = Get-ObsVersion $obs
+  $verText = ''
+  if ($ver) { $verText = " $($ver.Major).$($ver.Minor).$($ver.Build)" }
+  Say ("  [ok] Found OBS$verText (profile ""$profileName"", picture $CW x $CH)") Green
+  if ($ver -and $ver -lt $script:CoverMinObs) {
+    Say ('  [!!] ' + (Get-OldObsText $ver)) Yellow
+    Say '       Until then the login cover cannot work, so your stream shows "Back in a moment" instead of the game.' Yellow
+  }
 
   $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
   $overlay = Get-OverlayFwd $kitFolder
@@ -828,9 +877,14 @@ function Invoke-Setup {
     }
     $col = New-Collection $CW $CH $mine.name $overlay $micKeep
     $bad = @(Test-Safety ((New-Serializer).DeserializeObject(($col | ConvertTo-Json -Depth 40))) $overlay)
-    if ($bad.Count -gt 0) { Say '  The new collection did not pass its own safety check. Please tell us on wuber.io:' Red; $bad | ForEach-Object { Say "    $_" Red }; return 5 }
+    if ($bad.Count -gt 0) { Say '  The new collection did not pass its own safety check. Please tell us on the Wuber Discord (https://discord.gg/FH6d3977nS):' Red; $bad | ForEach-Object { Say "    $_" Red }; return 5 }
     Write-TextAtomic $mine.file ($col | ConvertTo-Json -Depth 40)
     Say ("  [ok] Added the login cover to ""$($mine.name)"". Your microphone choice was kept. (Copy of the old file: $kept)") Green
+    $mine = Find-Mine $obs $kitFolder
+  } elseif (Repair-LiveOrder $mine.data) {
+    $kept = Save-Backup $kitFolder $mine.file $stamp
+    Write-TextAtomic $mine.file (New-Serializer).Serialize($mine.data)
+    Say ("  [ok] Updated ""$($mine.name)"": the login cover now also hides the masks and the panel. Nothing else changed. (Copy of the old file: $kept)") Green
     $mine = Find-Mine $obs $kitFolder
   } else {
     Say ("  [ok] OBS already has ""$($mine.name)"" for this kit folder. Nothing was changed in it.") Green
@@ -841,7 +895,7 @@ function Invoke-Setup {
     $target = Join-Path $scenes $slot[1]
     Write-TextNew $target ($col | ConvertTo-Json -Depth 40)
     $bad = @(Test-Safety (Read-Json $target) $overlay)
-    if ($bad.Count -gt 0) { Say '  The new collection did not pass its own safety check. Please tell us on wuber.io:' Red; $bad | ForEach-Object { Say "    $_" Red }; return 5 }
+    if ($bad.Count -gt 0) { Say '  The new collection did not pass its own safety check. Please tell us on the Wuber Discord (https://discord.gg/FH6d3977nS):' Red; $bad | ForEach-Object { Say "    $_" Red }; return 5 }
     Say ("  [ok] Added the scene collection ""$($slot[0])"" to OBS. Your other scene collections were not touched.") Green
     $mine = Find-Mine $obs $kitFolder
   }
@@ -916,8 +970,11 @@ function Get-ShotFile {
 function Get-Ago([datetime]$when) {
   $m = [int][Math]::Floor(((Get-Date) - $when).TotalMinutes)
   if ($m -lt 1) { return 'just now' }
-  if ($m -lt 60) { return "$m minute(s) ago" }
-  if ($m -lt 60 * 24) { return ([string][int][Math]::Floor($m / 60)) + ' hour(s) ago' }
+  if ($m -eq 1) { return '1 minute ago' }
+  if ($m -lt 60) { return "$m minutes ago" }
+  $hrs = [int][Math]::Floor($m / 60)
+  if ($hrs -eq 1) { return '1 hour ago' }
+  if ($m -lt 60 * 24) { return "$hrs hours ago" }
   return 'on ' + $when.ToString('d MMM')
 }
 function Get-RecordingFolder([string]$obs) {
@@ -990,7 +1047,9 @@ function Get-State {
   if (-not $mi) { Add 'masks' 'todo' 'You have not drawn your masks yet' 'The starting boxes are guesses and do not fit your screen. Do step 3 before you record.' }
   elseif ($mi.boxes -lt 1) { Add 'masks' 'bad' 'The saved masks file is damaged' 'OBS hides the whole picture until it is right. Do step 3 again: Draw my masks, Save masks.' }
   else {
-    Add 'masks' 'ok' ("$($mi.boxes) mask box(es) drawn on a $($mi.w) x $($mi.h) picture") ('Saved ' + (Get-Ago $mi.when) + '. Keep the game window that size.')
+    $bx = 'boxes'
+    if ($mi.boxes -eq 1) { $bx = 'box' }
+    Add 'masks' 'ok' ("$($mi.boxes) mask $bx drawn on a $($mi.w) x $($mi.h) picture") ('Saved ' + (Get-Ago $mi.when) + '. Keep the game window that size.')
     if ($mine) {
       $res = Get-K $mine.data 'resolution'
       $cw = [double](Get-K $res 'x'); $ch = [double](Get-K $res 'y')
@@ -1070,7 +1129,9 @@ function Save-Masks($body) {
   $f = Join-Path (Join-Path $kitFolder 'overlay') 'masks-config.js'
   if (Test-Path -LiteralPath $f) { [void](Save-Backup $kitFolder $f ((Get-Date).ToString('yyyyMMdd-HHmmss'))) }
   Write-TextAtomic $f $text
-  return @{ ok = $true; message = ("Saved $($rows.Count) box(es). OBS shows them by itself within a few seconds: nothing to move, nothing to type.") }
+  $bx = 'boxes'
+  if ($rows.Count -eq 1) { $bx = 'box' }
+  return @{ ok = $true; message = ("Saved $($rows.Count) $bx. OBS shows them by itself within a few seconds: nothing to move, nothing to type.") }
 }
 
 # ---------------------------------------------------------------- step 5: the page, from this PC only

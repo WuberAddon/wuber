@@ -99,6 +99,7 @@
     var pick = make("button", bar, opts.loadShot ? "Choose another picture" : "Use a screenshot");
     var file = make("input", bar); file.type = "file"; file.accept = "image/*"; file.style.display = "none";
     var usual = make("button", bar, "Add the usual boxes");
+    make("label", bar, "Box name:", "ed-label");
     var names = make("select", bar);
     NAMES.forEach(function (n) { var o = make("option", names, n); o.value = n; });
     var custom = make("input", bar); custom.type = "text"; custom.placeholder = "Name of the box"; custom.style.display = "none";

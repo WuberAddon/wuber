@@ -438,7 +438,9 @@ class SetupTool(unittest.TestCase):
         col = load(self.scene("Wuber_stream.json"))
         by = {s["name"]: s for s in col["sources"]}
         live = [i["name"] for i in by["Wuber - Live"]["settings"]["items"]]
-        self.assertEqual(live[:4], ["Wuber - Game feed", "Login cover backup", "Wuber - Login cover", "Wuber - Masks"])
+        self.assertEqual(live[0], "Wuber - Game feed")
+        # the cover and its backup page sit above the masks and the panel too, so viewers see one clean card while it is up
+        self.assertEqual(live[:5], ["Wuber - Game feed", "Wuber - Masks", "Wuber panel", "Login cover backup", "Wuber - Login cover"])
         self.assertEqual(live[-1], "Wuber bottom bar")
         cover = [i for i in by["Wuber - Live"]["settings"]["items"] if i["name"] == "Wuber - Login cover"][0]
         self.assertTrue(cover["visible"], "the cover is ON when OBS opens: with nothing running the game is hidden")
@@ -452,6 +454,75 @@ class SetupTool(unittest.TestCase):
         self.assertEqual(holders, ["Wuber - Game feed"])
         self.assertEqual([i["name"] for i in by["Wuber - Login cover"]["settings"]["items"]], ["Night cover", "Back in a moment text", "Wuber panel"])
         self.assertEqual(by["Login cover backup"]["settings"]["local_file"], self.kit.replace("\\", "/") + "/overlay/cover.html")
+
+    def test_a_collection_with_the_cover_under_the_masks_is_put_right(self):
+        # an earlier kit put the masks and the panel above the login cover: they showed through "Back in a moment"
+        self.setup_ok()
+        path = self.scene("Wuber_stream.json")
+        col = load(path)
+        live = [s for s in col["sources"] if s["name"] == "Wuber - Live"][0]
+        was = [i["name"] for i in live["settings"]["items"]]
+        by = {i["name"]: i for i in live["settings"]["items"]}
+        old = ["Wuber - Game feed", "Login cover backup", "Wuber - Login cover", "Wuber - Masks", "Wuber panel"]
+        live["settings"]["items"] = [by[n] for n in old] + [i for i in live["settings"]["items"] if i["name"] not in old]
+        [s for s in col["sources"] if s["name"] == "Mic/Aux"][0]["settings"]["device_id"] = MICS[0]["id"]
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(col, fh)
+        out = self.setup_ok()
+        self.assertIn("the login cover now also hides the masks and the panel", out)
+        col = load(path)
+        items = [s for s in col["sources"] if s["name"] == "Wuber - Live"][0]["settings"]["items"]
+        names = [i["name"] for i in items]
+        self.assertEqual(names[:5], ["Wuber - Game feed", "Wuber - Masks", "Wuber panel", "Login cover backup", "Wuber - Login cover"])
+        self.assertEqual(sorted(names), sorted(was))                                  # nothing added, nothing lost
+        self.assertTrue([i for i in items if i["name"] == "Wuber - Login cover"][0]["visible"], "the cover stays ON in the saved file")
+        self.assertEqual([s for s in col["sources"] if s["name"] == "Mic/Aux"][0]["settings"]["device_id"], MICS[0]["id"])
+        self.assertTrue([f for d, _, fs in os.walk(os.path.join(self.kit, "backups")) for f in fs if f == "Wuber_stream.json"])
+        code, safe = self.run_tool("-Do", "safety", "-File", path, "-Kit", self.kit)
+        self.assertEqual(code, 0, safe)
+        before = read(path)
+        out = self.setup_ok()                                                          # a second run changes nothing
+        self.assertEqual(read(path), before)
+        self.assertIn("Nothing was changed", out)
+
+    def test_an_obs_too_old_for_the_login_cover_says_what_to_do(self):
+        with open(os.path.join(self.obs, "global.ini"), "w", encoding="utf-8") as fh:
+            fh.write("[General]\nLastVersion=%d\n" % ((29 << 24) | (1 << 16) | 3))
+        out = self.setup_ok()
+        self.assertIn("Found OBS 29.1.3", out)
+        self.assertIn("needs OBS 30.2 or newer", out)
+        self.assertIn("Check For Updates", out)
+        base = self.serve()
+        cov = [i for i in self.state(base)[0]["items"] if i["id"] == "cover"][0]
+        self.assertEqual((cov["state"], cov["title"]), ("bad", "Login cover: your OBS is too old"))
+        self.assertIn("Back in a moment", cov["detail"])
+        with open(os.path.join(self.obs, "global.ini"), "w", encoding="utf-8") as fh:
+            fh.write("[General]\nLastVersion=%d\n" % ((33 << 24) | 3))
+        out = self.setup_ok()
+        self.assertIn("Found OBS 33.0.3", out)
+        self.assertNotIn("30.2", out)
+
+    def test_the_cover_line_waits_quietly_until_obs_is_first_opened(self):
+        self.setup_ok()
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()                                                                      # nothing listens there: OBS is closed
+        cfg = load(self.ws_config())
+        cfg["server_port"] = port
+        with open(self.ws_config(), "w", encoding="utf-8") as fh:
+            json.dump(cfg, fh)
+        base = self.serve()
+        time.sleep(2.5)
+        cov = [i for i in self.state(base)[0]["items"] if i["id"] == "cover"][0]
+        self.assertEqual((cov["state"], cov["title"]), ("wait", "Login cover: waiting for OBS"))
+        self.assertIn("Back in a moment", cov["detail"])
+        # OBS open but not answering: red, with the reason (a program that runs stands in for OBS)
+        me = os.path.splitext(os.path.basename(sys.executable))[0]
+        base = self.serve(obs_process=me)
+        self.assertTrue(self.wait_for(lambda: [i for i in self.state(base)[0]["items"] if i["id"] == "cover"][0]["state"] == "bad", 6))
+        cov = [i for i in self.state(base)[0]["items"] if i["id"] == "cover"][0]
+        self.assertEqual(cov["title"], "Login cover: not working")
 
     def test_a_collection_from_an_older_kit_gets_the_cover_and_keeps_the_microphone(self):
         self.setup_ok()
@@ -585,8 +656,10 @@ class SetupTool(unittest.TestCase):
         base = self.serve()
         st, by = self.state(base)
         self.assertEqual((by["setup"], by["active"], by["safe"], by["mic"], by["masks"]), ("ok", "ok", "ok", "todo", "todo"))
-        self.assertEqual(by["cover"], "bad")                          # no OBS here: the login cover cannot work, and says so in red
-        self.assertEqual(st["left"], 3)
+        # no OBS open yet and never reached: the login cover waits in grey (the stream stays covered); red once OBS is open and does not
+        # answer, or was reached and lost (test_the_cover_line_waits_quietly_until_obs_is_first_opened, test_the_watcher_*)
+        self.assertEqual(by["cover"], "wait")
+        self.assertEqual(st["left"], 2)
         self.assertEqual([(m["name"], m["phone"], m["picked"]) for m in st["mics"]],
                          [("Microphone (Test USB Mic)", False, False), ("Headset (Test Buds Hands-Free)", True, False)])
         # the files of the page, and only those
@@ -636,7 +709,7 @@ class SetupTool(unittest.TestCase):
         self.assertTrue(json.loads(self.ask(base + "api/masks", boxes, hdr)[1])["ok"])
         self.assertTrue([f for d, _, fs in os.walk(os.path.join(self.kit, "backups")) for f in fs if f == "masks-config.js"])
         st, by = self.state(base)
-        self.assertEqual((by["mic"], by["masks"], by["shape"], st["left"]), ("ok", "ok", "warn", 1))      # 2688x2160 is not the canvas's shape; 1 = the login cover (no OBS here)
+        self.assertEqual((by["mic"], by["masks"], by["shape"], st["left"]), ("ok", "ok", "warn", 0))      # 2688x2160 is not the canvas's shape; the login cover waits in grey (no OBS here)
         self.assertEqual(by["recording"], "wait")
         with open(os.path.join(self.rec, "2026-12-16 10-00-00.mkv"), "wb") as fh:
             fh.write(b"x")

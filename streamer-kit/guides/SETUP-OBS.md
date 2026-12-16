@@ -8,7 +8,7 @@ The scenes are built by script and checked by script (every link between scenes 
 
 ## 1. Get OBS
 
-Install OBS Studio from https://obsproject.com/ and keep it up to date. Open it once and close it, so that it has made its settings. The auto-protect plugin in `AUTO-PROTECT.md` needs a recent OBS (31.1.1 or newer at the time of writing).
+Install OBS Studio from https://obsproject.com/ and keep it up to date. Open it once and close it, so that it has made its settings. The login cover needs OBS 30.2 or newer: START HERE names your version and tells you if it is too old. The auto-protect plugin in `AUTO-PROTECT.md` needs a recent OBS (31.1.1 or newer at the time of writing).
 
 The picture size you stream at is yours to choose (OBS: Settings, Video, Base (Canvas) Resolution). START HERE reads it and builds the scenes for exactly that size. Your stream keys and output settings are yours too: the kit never reads or holds them.
 

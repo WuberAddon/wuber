@@ -159,9 +159,10 @@ def build(CW, CH, name, mic=MIC):
     # the login cover: ON in the saved file, so with nothing running the game is hidden; only the watcher takes it off
     s_cover = scene("Wuber - Login cover", [item(night2, 1, fit=True), item(back, 2, MX, MY, MW, MH),
                                             item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH)])
-    s_live = scene("Wuber - Live", [item(s_feed, 1, fit=True), item(cover_page, 2, fit=True), item(s_cover, 3, fit=True),
-                                    item(s_masks, 4, fit=True),
+    # the cover (and its backup page) sit above the masks and the panel: while it is up, viewers see one clean "Back in a moment" card
+    s_live = scene("Wuber - Live", [item(s_feed, 1, fit=True), item(s_masks, 4, fit=True),
                                     item(panel, 5, CW - PW - 20 * K, CH - PH - 68 * K, PW, PH),
+                                    item(cover_page, 2, fit=True), item(s_cover, 3, fit=True),
                                     item(game_audio, 6), item(mic, 7), item(music, 9, 0, 0, 16, 16), item(bar, 8, fit=True)])
     s_soon = scene("Wuber - Starting soon", [item(night, 1, fit=True), item(soon, 2, MX, MY, MW, MH),
                                              item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH), item(music, 5, 0, 0, 16, 16),
