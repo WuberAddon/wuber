@@ -363,8 +363,9 @@ local function keepServer(db, id, rs)
 	db.serverRuleset[id] = rs
 end
 
--- With no realm named: the player's choice for this server, then what is known of this server, then the founders'
--- server list, then this character's memory (never one made on another server).
+-- With no realm named: the player's choice for this server, then the founders' server list (2.7.1 could save another
+-- character's type for a server), then what is known of this server, then this character's memory (never one made on
+-- another server).
 function W.Ruleset()
 	local rs, r, n = namedRuleset()
 	local db, me = W.db, W.myKey
@@ -387,18 +388,19 @@ function W.Ruleset()
 		return sr
 	end
 	local m = c and type(c.ruleset) == "string" and RULESETS[c.ruleset] and c.ruleset or nil
-	if m and id and c.rulesetServer and c.rulesetServer ~= id then m = nil end
+	local from = c and (c.rulesetServer or c.server) -- (2.7.1 saved no .rulesetServer; .server is the last one logged)
+	if m and id and from and from ~= id then m = nil end
 	-- a choice: with a server number it is the one saved for that number (above)
 	if m and c.rulesetChosen == true and (not id or c.rulesetServer == id) then return m end
 	if (r and r ~= "") or (n and n ~= "") then return nil end -- named: the name decides unless the player chose
-	if sr then
-		setChar(charEntry(chars, me), sr, id, nil)
-		return sr
-	end
 	if id and W.FOUNDER_SERVERS[id] then
 		setChar(charEntry(chars, me), W.FOUNDER_RULESET, id, nil)
 		keepServer(db, id, W.FOUNDER_RULESET)
 		return W.FOUNDER_RULESET
+	end
+	if sr then
+		setChar(charEntry(chars, me), sr, id, nil)
+		return sr
 	end
 	if m then
 		if id then keepServer(db, id, m) end
@@ -489,7 +491,11 @@ function W.SaveCharFacts()
 		end
 	end
 	local id = playerServerId()
-	if id and c.server ~= id then c.server = id end
+	if id and c.server ~= id then
+		-- the old number is what a memory without one (2.7.1) was made on: keep it beside the memory
+		if c.ruleset and not c.rulesetServer then c.rulesetServer = c.server end
+		c.server = id
+	end
 	W.Ruleset()
 	return c.faction, c.server
 end

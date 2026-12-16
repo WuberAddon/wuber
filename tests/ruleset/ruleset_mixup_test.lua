@@ -142,3 +142,95 @@ test("ruleset mix-up: a driver saved untagged on a server of unknown type is not
 	eq(pve.W.SeenHere(pve.W.db.seenDrivers[key]), true)
 	clean(w)
 end)
+
+-- Saved data as 2.7.1 wrote it: a name's memory with no server beside it (only .server, the last one logged).
+local function old271(entry, servers)
+	return { chars = { ["twin name"] = entry }, serverRuleset = servers or {}, serverRulesetChosen = {} }
+end
+
+test("ruleset mix-up: 2.7.1's wrong server memory does not beat the founders' list", function()
+	local w = newWorld()
+	local c = add(w, "Twin Name", 6945, false, old271({ ruleset = "EU-PvP", server = 6945 }, { [6945] = "EU-PvP" }))
+	settle(w)
+	eq(c.W.Ruleset(), "EU-PvE")
+	eq(c.W.db.serverRuleset[6945], "EU-PvE", "and the wrong memory is put right")
+	clean(w)
+end)
+
+test("ruleset mix-up: 2.7.1's memory last logged on another server is not copied to this one", function()
+	local w = newWorld()
+	local c = add(w, "Twin Name", 7003, false, old271({ ruleset = "EU-PvP", server = 7001 }))
+	settle(w)
+	eq(c.W.Ruleset(), nil, "not known: the player is asked")
+	eq(c.W.db.serverRuleset[7003], nil, "and nothing is saved for this server")
+	w:advance(1)
+	eq(c.W.Ruleset(), nil, "also on the next ask")
+	clean(w)
+end)
+
+test("ruleset mix-up: a choice wins over the founders' list (should a listed server be another type)", function()
+	local w = newWorld()
+	local c = add(w, "First Char", 6945, false)
+	settle(w)
+	eq(c.W.SetRuleset("EU-PvP"), true)
+	eq(c.W.Ruleset(), "EU-PvP")
+	local db = c.W.db
+	w:logout(c)
+	local other = add(w, "Second Char", 6945, false, db)
+	settle(w)
+	eq(other.W.Ruleset(), "EU-PvP", "every character of that server number")
+	clean(w)
+end)
+
+test("ruleset mix-up: saved PvP drivers, contacts and rides never reach a PvE character's lists", function()
+	local w = newWorld()
+	local c = add(w, "Pve Rider", 6945, false)
+	settle(w)
+	local at, db = c.env.time(), c.W.db
+	db.seenDrivers["seen pvp"] = { name = "Seen Pvp", at = at, ruleset = "EU-PvP" }
+	db.seenDrivers["seen pve"] = { name = "Seen Pve", at = at, ruleset = "EU-PvE" }
+	db.peers = db.peers or {}
+	db.peers["peer pvp"] = { name = "Peer Pvp", at = at, ruleset = "EU-PvP" }
+	db.rides[#db.rides + 1] = { driver = "Ride Pvp", at = at, ruleset = "EU-PvP" }
+	local known = {}
+	for _, e in ipairs(c.W.KnownDrivers()) do known[e.key] = true end
+	ok(known["seen pve"], "the PvE one is known")
+	ok(not known["seen pvp"], "not the PvP driver")
+	ok(not known["peer pvp"], "not the PvP contact")
+	ok(not known["ride pvp"], "not the PvP ride's driver")
+	clean(w)
+end)
+
+test("ruleset mix-up: choosing PvE puts a wrong remembered PvP right: list, row, relog, drivers heard again", function()
+	local w = newWorld()
+	local d = add(w, "Near Driver", 7003, false, nil, { driver = true, spot = "Ratchet" })
+	local c = add(w, "Twin Name", 7003, false,
+		old271({ ruleset = "EU-PvP", server = 7003 }, { [7003] = "EU-PvP" }))
+	settle(w)
+	eq(c.W.Ruleset(), "EU-PvP", "not told apart from a true memory on an unlisted server")
+	d.W.SetDriving(true)
+	w:advance(90)
+	c.W.Ping()
+	w:advance(30)
+	local key = c.W.Key("Near Driver")
+	eq(c.W.db.seenDrivers[key].ruleset, "EU-PvP", "tagged with the wrong type while it held")
+	c.W.UI.OpenSettings("window")
+	w:advance(0.5)
+	local row = c.W.UI.settings.realmTypeRow
+	ok((row.sub:GetText() or ""):find("EU PvP", 1, true), "the row says what Wuber believes")
+	eq(c.W.SetRuleset("EU-PvE"), true)
+	eq(c.W.SeenHere(c.W.db.seenDrivers[key]), false, "saved under PvP: left out until heard again")
+	w:advance(1)
+	eq(c.W.Ruleset(), "EU-PvE")
+	ok((row.sub:GetText() or ""):find("EU PvE", 1, true), "and what was chosen")
+	w:advance(90)
+	c.W.Ping()
+	w:advance(30)
+	eq(c.W.db.seenDrivers[key].ruleset, "EU-PvE", "heard again: tagged PvE")
+	local db = c.W.db
+	w:logout(c)
+	local again = add(w, "Twin Name", 7003, false, db)
+	settle(w)
+	eq(again.W.Ruleset(), "EU-PvE", "kept after a relog")
+	clean(w)
+end)
