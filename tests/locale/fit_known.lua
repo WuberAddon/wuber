@@ -25,7 +25,6 @@ return {
 		},
 		frFR = {
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Il vous faut deux autres per~')",
-			["messages_line_greet/unfolded | Messages.lua:207(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (top by 2) ('149 / 190')",
 			["messages_line_greet/unfolded | Messages.lua:210(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (top by 2) ('Touchez pour ajouter')",
 		},
 		esES = {
@@ -52,14 +51,7 @@ return {
 			["wizard_summoner/folded | Wizard.lua:534(Tokens.lua) sub | cut"] = "cut: cut short (\"...\") ('главный призыв�~')",
 		},
 		koKR = {
-			["console_open/unfolded | Earnings.lua:1072(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('칸을 누르세요')",
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('열려면 차원문을 클�~')",
-			["messages/folded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
-			["messages/unfolded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
-			["messages_edit/unfolded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
-			["messages_line_greet/unfolded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
-			["messages_line_pay/unfolded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
-			["messages_line_next/unfolded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
 		},
 		zhCN = {
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('开放前，你的小队中�~')",

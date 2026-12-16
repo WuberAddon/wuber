@@ -37,12 +37,6 @@ local T = W.Theme
 
 -- one to three short lines per version; a version with no entry shows no card. The title is the card's heading.
 Mod.NOTES = W.LWords(function(notes)
-notes["2.4.3"] = {
-	title = W.L["What's new in Wuber 2.4"],
-	W.L["Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead."],
-	W.L["Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off."],
-	W.L["The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon."],
-}
 notes["2.4.4"] = {
 	title = W.L["What's new in Wuber 2.4"],
 	W.L["Settings has a new Theme row: Classic, Daylight, Night or Fel. The window changes colour at once."],
@@ -52,7 +46,7 @@ notes["2.4.4"] = {
 notes["2.4.7"] = {
 	title = W.L["What's new in Wuber 2.4"],
 	W.L["Drivers: Settings, Driving has \"Skip requests that offer less than my price\" and \"Lowest price I accept\". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console."],
-	W.L["Riders: the driver list has a \"Sort: Price\" / \"Sort: Ready now\" chip, a \"Free only\" chip and drivers' notes."],
+	W.L["Riders: the driver list has a \"Sort: Price\" / \"Sort: Ready now\" chip, an \"Open now\" chip and drivers' notes."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
 notes["2.4.8"] = {
@@ -71,17 +65,6 @@ notes["2.5.0"] = {
 	W.L["Wuber now speaks your game's language: German, French, Spanish, Portuguese, Russian, Korean or Chinese. Prefer English? Settings has \"Show Wuber in English\"."],
 	W.L["New Clickers tab: a Warlock whose crew is short can ask for clickers, and you can offer to click."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
-}
-notes["2.5.1"] = {
-	title = W.L["What's new in Wuber 2.5"],
-	W.L["Drivers: while a clicker relogs, Wuber says whom you are waiting for, and driving goes on by itself once they are back online."],
-	W.L["Drivers: you can close the Wuber window while you host. The big button stays on screen."],
-	W.L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."],
-}
-notes["2.5.2"] = {
-	title = W.L["What's new in Wuber 2.5"],
-	W.L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."],
-	W.L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."],
 }
 notes["2.5.3"] = {
 	title = W.L["What's new in Wuber 2.5"],
@@ -127,7 +110,6 @@ notes["2.7.0"] = {
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
 notes["2.7.1"] = notes["2.7.0"] -- same card for 2.7.1 (no new WhatsNew strings; 2.7.1 adds Streaming: hide names, clearer declines, /wuber fx and polish)
-notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 
 local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
