@@ -22,6 +22,11 @@ streamer-kit/overlay/masks-config.js
 streamer-kit/music/*
 !streamer-kit/music/PUT YOUR MUSIC HERE.txt
 streamer-kit/overlay/music-list.js
+streamer-kit/overlay/music-skip.js
+# the streamer's own away videos, and the list of them
+streamer-kit/videos/*
+!streamer-kit/videos/PUT YOUR VIDEOS HERE.txt
+streamer-kit/overlay/videos-list.js
 # copies START HERE keeps before it changes a file
 streamer-kit/backups/
 

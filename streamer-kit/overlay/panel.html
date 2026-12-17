@@ -26,6 +26,9 @@
   .get   { color:var(--gold); font-size:32px; font-weight:800; line-height:1.1; letter-spacing:.2px; white-space:nowrap; }
   .url   { color:var(--cream); font-size:21px; font-weight:600; margin-top:8px; white-space:nowrap; }
   .tag   { color:var(--cream); opacity:.75; font-size:18px; margin-top:10px; }
+  /* away videos (videos.html) have their own words at the bottom: the panel steps aside while one plays */
+  body { transition:opacity .4s ease; }
+  body.video { opacity:0; }
   @keyframes fadein { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
   @media (prefers-reduced-motion: reduce) { .card { animation:none; } }
 </style>
@@ -39,6 +42,7 @@
       <div class="tag" id="tag">Book a Warlock summon like a ride &middot; wuber.io</div>
     </div>
   </div>
+<script src="videos-core.js"></script>
 <script>
   // Edit the three lines here if you want other words. Keep the link the same everywhere.
   var TEXT = {
@@ -49,6 +53,7 @@
   document.getElementById("get").textContent = TEXT.get;
   document.getElementById("url").textContent = TEXT.url;
   document.getElementById("tag").textContent = TEXT.tag;
+  if (window.WuberVideos) { window.WuberVideos.listen(function (s) { document.body.className = s.playing ? "video" : ""; }); }
 </script>
 </body>
 </html>
