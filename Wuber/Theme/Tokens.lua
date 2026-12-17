@@ -443,6 +443,8 @@ function T.SetFont(fs, size, weight)
 			fontDirty[fs] = true
 		end
 		T.allText[fs] = true
+		-- (a snap list watching this text asks its lines again: Theme/Forms.lua)
+		if T.WordsMoved then T.WordsMoved(fs) end
 	end
 	-- Arial Narrow runs small next to Inter: a touch larger keeps the layout
 	local draw = (type(fs) == "table" and fs.wuberFlat) and px or drawn(px)

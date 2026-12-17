@@ -124,9 +124,21 @@ local function cityRow(rng, tally, apart)
 	return r
 end
 
+-- (memory and speed pass) the timetable is a pure function of the day and the side, and the Ride page, the Explore page and
+-- the minimap ask for today's many times a minute: the last one of each side is kept. Callers only read it.
+local kept = {}
+local spotsOf
 function Stow.Spots(day, side)
 	day = W.Num(day)
 	if not day or (side ~= "H" and side ~= "A") then return nil end
+	local k = kept[side]
+	if k and k.day == day then return k end
+	k = spotsOf(day, side)
+	kept[side] = k
+	return k
+end
+
+function spotsOf(day, side)
 	local T = Stow.TIMES
 	local start = day * T.day
 

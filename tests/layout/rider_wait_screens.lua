@@ -235,12 +235,17 @@ function X.install(L, W)
 							return { place = place, maxCopper = cap, drivers = out, count = #out }
 						end
 					end
-					if w.UI.state then w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil end
+					if w.UI.state then w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil; w.UI.state.frontDoorTried = true end
+					if type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+					if type(w.UI.EndCoach) == "function" and type(w.UI.state) == "table" and w.UI.state.coaching then pcall(w.UI.EndCoach) end
+					if type(w.UI.SelectTab) == "function" and type(w.UI.state) == "table" and w.UI.state.tab ~= "Ride" then
+						w.UI.SelectTab("Ride")
+					end
 					w.UI.Show("home")
 					if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
 					if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
 					local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.home
-					if not (s and s.where and s.where:IsShown()) then return "Where to? view not shown" end
+					if not (s and s.where and s.where:IsVisible()) then return "Where to? view not visible" end
 					return true
 				end)
 			end,

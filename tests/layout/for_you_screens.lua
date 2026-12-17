@@ -55,17 +55,22 @@ function X.install(L, W)
 			w.UI.state.homeList = false
 			w.UI.state.wherePlace = nil
 			w.UI.state.filter = nil
+			w.UI.state.frontDoorTried = true
 		end
 		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and type(w.UI.EndCoach) == "function" and type(w.UI.state) == "table" and w.UI.state.coaching then pcall(w.UI.EndCoach) end
+		if w.UI and type(w.UI.SelectTab) == "function" and type(w.UI.state) == "table" and w.UI.state.tab ~= "Ride" then
+			w.UI.SelectTab("Ride")
+		end
 		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
 		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("home") end
 		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
 		local s = w.UI and w.UI.state and w.UI.state.screens and w.UI.state.screens.home
-		if not (s and s.frame and s.frame:IsShown()) then return "home screen not shown" end
+		if not (s and s.frame and s.frame:IsVisible()) then return "home screen not visible" end
 		if opts.simple then
-			if not (s.where and s.where:IsShown()) then return "Where to? view not shown" end
+			if not (s.where and s.where:IsVisible()) then return "Where to? view not visible" end
 		elseif #opts.items > 0 then
-			if not (s.forYou and s.forYou:IsShown()) then return "For you row not shown" end
+			if not (s.forYou and s.forYou:IsVisible()) then return "For you row not visible" end
 		end
 		return true
 	end

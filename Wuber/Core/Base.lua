@@ -699,7 +699,9 @@ end
 -- Asked before anything else is done with a value: even comparing a secret is an error.
 
 local function secret(v)
-	if not issecretvalue then return false end
+	-- (memory and speed pass) nil holds nothing: never secret, and it is what most of the questions are about (the
+	-- second answer of a call that gave one, a field that is not there), so the client is not asked
+	if type(v) == "nil" or not issecretvalue then return false end -- (type() is allowed on a secret; == is not)
 	local ok, is = pcall(issecretvalue, v)
 	return not ok or is == true
 end
