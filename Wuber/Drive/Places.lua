@@ -30,7 +30,7 @@ local DR = W.Drive
 -- RR's names (lower case, no apostrophes). The first is how the place is written.
 local RR_PLACES = {
 	{ "Ratchet", "ratchet", "rachet", "ratchett", "rachett", "ratchit", "ratch", "ratchet docks" },
-	{ "Orgrimmar", "orgrimmar", "orgrimar", "orgimmar", "orgrimmer", "orgri", "orgrim", "org", "og" },
+	{ "Orgrimmar", "orgrimmar", "orgrimar", "orgimmar", "orgrimmer", "orgri", "orgrim", "org", "og", "ogri", "oggri", "ogr" },
 	{ "Thunder Bluff", "thunder bluff", "thunderbluff", "thunder bluf", "tb" },
 	{ "Crossroads", "crossroads", "the crossroads", "xroads", "xr", "cross roads" },
 	{ "Gadgetzan", "gadgetzan", "gadgetzen", "gadgetsan", "gadget", "gadge", "gz" },
@@ -344,14 +344,14 @@ function DR.PlaceIn(norm)
 	return nil
 end
 
-local TO = { to = true, ["2"] = true, too = true, into = true, towards = true, toward = true, til = true, till = true }
+local TO = { to = true, ["2"] = true, too = true, into = true, towards = true, toward = true, til = true, till = true, nach = true }
 -- (AUD-57) the word before a place, stepping over "the": "I'm in the badlands" is "in", not "the"
 local function wordBefore(words, at)
 	local b = words[at - 1]
 	if b == "the" then b = words[at - 2] end
 	return b
 end
-local FROM = { from = true, frm = true, fron = true, ["in"] = true, at = true, leaving = true, outside = true, near = true }
+local FROM = { from = true, frm = true, fron = true, ["in"] = true, at = true, leaving = true, outside = true, near = true, von = true, form = true }
 
 local function spanEnd(words, m)
 	local nw = 1
@@ -637,16 +637,16 @@ local WANT = {
 	pls = true, plz = true, please = true, lookin = true, iso = true,
 }
 local WANT_PHRASES = { "can i", "could i", "can u", "can you", "could you", "can someone", "can somebody", "summon me", "sum me", "summ me", "port me", "need a", "need sum", "need summon", "need summons" }
-local ADVERT_PHRASES = { "w me", "msg me", "pm me", "pst me", "pst for", "whisper for", "for only" }
+local ADVERT_PHRASES = { "w me", "msg me", "pm me", "pst me", "pst for", "whisper for", "for only", "come to me" }
 local SELL = {
 	wts = true, selling = true, sell = true, sells = true, offering = true, offer = true, available = true,
 	avail = true, lfm = true, recruiting = true, guild = true, whisper = true, whisp = true, wisp = true,
-	cheap = true, cheapest = true, open = true, ready = true,
+	cheap = true, cheapest = true, open = true, ready = true, dispo = true,
 }
 local SOFT_SELL = { whisper = true, whisp = true, wisp = true, ready = true }
 -- (20 Nov hotfix) seller words that only count when the line doesn't ask for anything: "portal service
 -- 70s to org" is an advert, but "anyone doing a summon service to org?" is still a buyer
-local SELLISH = { service = true, services = true, svc = true, business = true, pst = true, dm = true }
+local SELLISH = { service = true, services = true, svc = true, business = true, pst = true, dm = true, mp = true }
 Mod.ADVERT_PHRASES = ADVERT_PHRASES
 Mod.SELL = SELL
 Mod.SELLISH = SELLISH
@@ -660,6 +660,12 @@ local SUMMON_WORDS = {
 	taxi = true, lfs = true,
 }
 local SUMMON_BUYER = { wtb = true, buying = true, paying = true }
+-- (real Trade lines, 17 Dec 2026) a group-finder line names a role ("LF tank ZF, summon ready"); "lock" there is the
+-- class, and "can summon" / "have summ" after anyone but the asker offers a summon to the group ("LF healer, can summon")
+local ROLE = { tank = true, tanks = true, healer = true, healers = true, heal = true, heals = true, dps = true }
+local NOT_LOCK_NEXT = { box = true, boxes = true, pick = true, picks = true, picking = true }
+local ASKER = { you = true, u = true, someone = true, somebody = true, anyone = true, anybody = true, who = true, any = true,
+	lock = true, locks = true, warlock = true, warlocks = true, mage = true }
 
 local function isTrainingAsk(words)
 	local train = false
@@ -693,12 +699,22 @@ end
 
 -- One line's words and the driver's own keywords: the same two tables for every line (nothing keeps them).
 local lineWords, mineKw = {}, {}
+-- "org > uc" and (real Trade lines, 17 Dec 2026) "OG-UC", "og - uc": an arrow, or a dash between two place
+-- names, reads as "to"
+local function arrows(text)
+	text = text:gsub("([%w']+)%s*%-+%s*([%w']+)", function(a, b)
+		if DR.PlaceEntry(a) and DR.PlaceEntry(b) then return a .. " to " .. b end
+	end)
+	return (text:gsub(">+", " to "))
+end
 function DR.PublicWant(text)
 	if type(text) ~= "string" or #text > 160 then return nil end
 	if DR.HasGameLink(text) then return nil end
 	if text:lower():find("[wuber]", 1, true) then return nil end
-	local norm = DR.Norm((text:gsub(">+", " to ")))   -- "org > uc" reads as "org to uc"
-	local topic, want, sellish = false, text:find("?", 1, true) ~= nil, false
+	local norm = DR.Norm(arrows(text))   -- "org > uc" reads as "org to uc"
+	-- (real lines) a "?" alone asks, but not past an advert phrase: "long way to X? summons for tips /w me"
+	local topic, want, sellish, asked = false, false, false, text:find("?", 1, true) ~= nil
+	local role, hasTo = false, false
 	for kw in pairs(mineKw) do mineKw[kw] = nil end
 	local o = DR.opts and DR.opts() or {}
 	for _, kw in ipairs(type(o.keywords) == "table" and o.keywords or {}) do
@@ -714,6 +730,8 @@ function DR.PublicWant(text)
 		count = count + 1
 		words[count] = w
 		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
+		if ROLE[w] then role = true end
+		if TO[w] then hasTo = true end
 		for _, p in ipairs(JOINED) do
 			local rest = w:match(p)
 			if rest and rest ~= "" and rest:find("^s?um") then buyer = true end
@@ -731,7 +749,18 @@ function DR.PublicWant(text)
 			or (buyer and nxt == "from")
 			or (nxt == "sum" or nxt == "summ" or nxt == "summon" or nxt == "summons")
 			or (nxt ~= nil and (DR.PlaceEntry(nxt) ~= nil or (nxt2 ~= nil and DR.PlaceEntry(nxt2) ~= nil)))
-		if (not isPort and TOPIC[w]) or (isPort and portOK) or summonish(w) or topicish(w) or mineKw[w] then topic = true end
+			-- (real Trade lines) "wtb uc port", "org port pls", "wtb loch modan port", "port us to", "port for UC"
+			or nxt == "us"
+			or (i > 1 and DR.PlaceEntry(words[i - 1]) ~= nil)
+			or (i > 2 and DR.PlaceEntry(words[i - 2] .. " " .. words[i - 1]) ~= nil)
+			or (nxt == "for" and words[i + 2] ~= nil and DR.PlaceEntry(words[i + 2]) ~= nil)
+		-- "lock" is the class in a group-finder line, and no summon in "lock boxes" / "lock pick"
+		local notLock = (w == "lock" or w == "locks") and (role or NOT_LOCK_NEXT[nxt or ""])
+		if (not isPort and TOPIC[w] and not notLock) or (isPort and portOK) or summonish(w) or topicish(w) or mineKw[w] then topic = true end
+		if (w == "can" or w == "have") and i > 1 and not ASKER[words[i - 1]] and nxt ~= nil
+			and (SUMMON_WORDS[nxt] or summonish(nxt)) and words[i + 2] ~= "me" and words[i + 2] ~= "us" then
+			return nil
+		end
 		if WANT[w] then want = true end
 		if SELLISH[w] then sellish = true end
 		for _, p in ipairs(JOINED) do
@@ -740,6 +769,7 @@ function DR.PublicWant(text)
 		end
 	end
 	if not topic then return nil end
+	if role and not hasTo then return nil end
 	for _, p in ipairs(WANT_PHRASES) do
 		if has(norm, p) then want = true end
 	end
@@ -747,9 +777,12 @@ function DR.PublicWant(text)
 		for _, p in ipairs(ADVERT_PHRASES) do
 			if has(norm, p) then return nil end
 		end
+	end
+	want = want or asked
+	if not want then
 		if sellish then return nil end
 		-- a price with no ask is an advert: "70s", "1g", "50 silver", "2 gold"
-		if norm:find(" %d+ ?[gs] ") or norm:find(" %d+ ?silver ") or norm:find(" %d+ ?gold ") then return nil end
+		if norm:find(" %d+ ?[gs] ") or norm:find(" %d+ ?silvers? ") or norm:find(" %d+ ?golds? ") then return nil end
 	end
 	local function notPlace(w)
 		return TOPIC[w] or WANT[w] or SELLISH[w] or mineKw[w] or summonish(w) or topicish(w)
@@ -815,7 +848,7 @@ end
 -- they go ("summon pls, I'm in Ironforge"), so it is left out. Empty: no place named.
 function DR.AskedPlaces(text)
 	if type(text) ~= "string" or text == "" or #text > 200 then return {} end
-	local norm = DR.Norm((text:gsub(">+", " to ")))
+	local norm = DR.Norm(arrows(text))
 	local words = {}
 	for w in norm:gmatch("%S+") do words[#words + 1] = w end
 	if trainsPortal(words) then return {} end
