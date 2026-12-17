@@ -155,7 +155,10 @@ local function rules(w, s)
 		self.casts = self.casts + 1
 		local r = { caster = p, target = t, guid = guid, clicks = {}, stage = "cast", t0 = self.time, n = self.casts }
 		self.rituals[p.name] = r
-		r.double, s.double = s.double, nil
+		if s.double then -- (the second by name gives way: their portal is nobody's)
+			(p.name > s.double.caster.name and r or s.double).double = true
+			s.double = nil
+		end
 		self.ritual = r
 		if client and client.alive then client:fire("UNIT_SPELLCAST_SENT", "player", nil, guid, 698) end
 		fire(p, "UNIT_SPELLCAST_START", guid, 698)
@@ -240,6 +243,7 @@ function Shift.run(o)
 				caster = me == LOCKS[1] and o.caster or nil } } } }
 		end
 		local humans = {}
+		s.facts = function(i) return humans[i].c.W.Drive.PortalFacts(), humans[i].c end -- (the window of human i: a /reload makes a new one)
 		for i, n in ipairs(names) do
 			local lock = i <= nLocks
 			local c = w:addClient(n, { spot = SPOT, class = lock and "WARLOCK" or "MAGE", shards = lock and 40 or 0, saved = saved(n) })
@@ -256,7 +260,7 @@ function Shift.run(o)
 
 		-- late and lost crew messages (the crew's own prefix only). A message on time takes 0.1 s.
 		local chaos = false
-		local send = w.sendAddon
+		local send, inOrder = w.sendAddon, {}
 		function w:sendAddon(client, prefix, text, chatType, target)
 			local was = self.latency
 			if chaos and prefix == "WUBERT" and (chatType == "PARTY" or chatType == "RAID") then
@@ -269,6 +273,11 @@ function Shift.run(o)
 					self.after = after
 					return r
 				elseif x <= 24 then self.latency = 0.1 + rnd(20) / 10 s.noted("crew message late") end
+			end
+			-- (one sender's messages arrive in the order they were sent: a late one holds up those behind it)
+			if prefix == "WUBERT" then
+				local at = math.max(self.time + (self.latency or 0.1), inOrder[client] or 0)
+				inOrder[client], self.latency = at, at - self.time
 			end
 			local r = send(self, client, prefix, text, chatType, target)
 			self.latency = was
@@ -312,8 +321,8 @@ function Shift.run(o)
 				if x.target == t and x.caster ~= p then
 					-- (both pressed in the same tenth of a second: no message can be quicker. One of the two must give way at once)
 					local same = w.time - x.t0 <= 0.11
-					if same then s.noted("both Warlocks press on one rider in the same moment") s.ties = (s.ties or 0) + 1 s.double = true end
-					if not same then s.problem("summoned twice", t.name .. ": " .. p.name .. " casts beside " .. x.caster.name) end
+					if same then s.noted("both Warlocks press on one rider in the same moment") s.ties = (s.ties or 0) + 1 s.double = x end
+					if not same and not x.double then s.problem("summoned twice", t.name .. ": " .. p.name .. " casts beside " .. x.caster.name) end
 				end
 			end
 			if other then s.overlaps = (s.overlaps or 0) + 1 end
@@ -433,7 +442,7 @@ function Shift.run(o)
 			for _, r in pairs(w.rituals) do
 				open = open + 1
 				-- (a portal for somebody who left the party brings nobody: nobody need click it)
-				if r.stage == "channel" and count(r.clicks) < 2 and r.target.group == r.caster.group and (not need or r.t1 < need.t1) then need = r end
+				if r.stage == "channel" and count(r.clicks) < 2 and not r.double and r.target.group == r.caster.group and (not need or r.t1 < need.t1) then need = r end
 			end
 			local free, told = 0, 0
 			for _, h in ipairs(humans) do
@@ -554,8 +563,8 @@ function Shift.run(o)
 			if not o.steady and gave > 0 and (log[key(r.name)] or 0) ~= 1 then s.problem("a ride is not in the log once", r.name .. ": " .. (log[key(r.name)] or 0)) end
 		end
 		-- once the game has shown that it takes one portal at a time, Wuber keeps to that
-		if s.refusedCasts > (o.mayTry or 4) then s.problem("kept casting though the game refuses a second portal", s.refusedCasts .. " refused casts") end
-		if s.endedPortals > (o.mayTry or 2) then s.problem("kept ending the other Warlock's portal", s.endedPortals .. " portals ended") end
+		if s.refusedCasts > (o.mayTry or 4) + 2 * (s.ties or 0) then s.problem("kept casting though the game refuses a second portal", s.refusedCasts .. " refused casts") end
+		if s.endedPortals > (o.mayTry or 2) + 2 * (s.ties or 0) then s.problem("kept ending the other Warlock's portal", s.endedPortals .. " portals ended") end
 		for _, e in ipairs(w.errors) do s.problem("Lua error", tostring(e):sub(1, 300)) end
 		for _, v in ipairs(w.violations) do s.problem("game rule broken", tostring(v):sub(1, 200)) end
 		s.worst = worst
