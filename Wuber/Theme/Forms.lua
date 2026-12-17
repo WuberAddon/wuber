@@ -578,7 +578,8 @@ end
 -- shown frame and text of the content is: on the driver console, drawn again about 1.5 times a second, that was about a
 -- third of a driving window's work, and almost every time the answer was the one before. So every frame and text in the
 -- content is watched. Its own methods that move or size it (and add to it, or change how its words are drawn) are wrapped,
--- and each wrapper notes what it was asked for; whether it is shown and its words are read as they are. At s:Snap() the
+-- and each wrapper notes what it was asked for (shown or hidden too); a shown text's words are read as they are (a Theme
+-- label's from what it keeps, T.Text). At s:Snap() the
 -- values are held against the ones the last reading was made with (net: a Hide and a Show again in one redraw is no
 -- change), and the rows are read again only when one differs: shown or hidden, an anchor or size set to another value, a
 -- frame or text added or moved in, a text's words changed and so did their height (or whether there are any), a method
@@ -586,9 +587,9 @@ end
 -- keeps the stops it would read again. s:LayoutChanged() makes the next s:Snap() read the rows whatever was noted.
 -- A list that holds a protected frame, or a frame anchored to a frame outside the list, reads every time, as before.
 local watchOf = setmetatable({}, { __mode = "k" }) -- an object of a watched content -> its record
-local WATCH_FRAME = { "SetPoint", "ClearAllPoints", "SetAllPoints", "SetHeight", "SetWidth", "SetSize", "SetScale",
+local WATCH_FRAME = { "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetAllPoints", "SetHeight", "SetWidth", "SetSize", "SetScale",
 	"SetParent", "CreateFontString", "SetFontString", "SetNormalFontObject", "SetFormattedText" }
-local WATCH_TEXT = { "SetPoint", "ClearAllPoints", "SetAllPoints", "SetHeight", "SetWidth", "SetSize", "SetScale",
+local WATCH_TEXT = { "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetAllPoints", "SetHeight", "SetWidth", "SetSize", "SetScale",
 	"SetParent", "SetFormattedText", "SetFont", "SetFontObject", "SetWordWrap", "SetMaxLines", "SetSpacing",
 	"SetNonSpaceWrap", "SetTextHeight", "SetIndentedWordWrap" }
 local WRAP = {}
@@ -605,6 +606,21 @@ local function prevOf(self, r, name)
 	local mt = getmetatable(self)
 	local idx = mt and mt.__index
 	return type(idx) == "table" and idx[name] or nil
+end
+WRAP.Show = function(self, ...)
+	local r = touch(self)
+	if r then r.shown = true end
+	return prevOf(self, r, "Show")(self, ...)
+end
+WRAP.Hide = function(self, ...)
+	local r = touch(self)
+	if r then r.shown = false end
+	return prevOf(self, r, "Hide")(self, ...)
+end
+WRAP.SetShown = function(self, on, ...)
+	local r = touch(self)
+	if r then r.shown = on and true or false end
+	return prevOf(self, r, "SetShown")(self, on, ...)
 end
 -- an anchor on a frame outside this list (it moves on its own): the list reads every time while it has one
 local inList -- (below)
@@ -695,6 +711,7 @@ local function watchOne(ws, obj, names, fresh)
 	if not r then
 		r = { ws = ws, obj = obj, prev = {}, ce = 0 }
 		r.shown = Try(obj, "IsShown") == true
+		r.cshown = r.shown
 		watchOf[obj] = r
 		ws.objs[obj] = r
 		if fresh then fresh[#fresh + 1] = obj end
@@ -739,12 +756,16 @@ local function watchTree(ws, c)
 	local fresh = {}
 	local function wrapOn(obj, names) return watchOne(ws, obj, names, fresh) end
 	local function walk(f, depth, isContent)
-		if not isContent and Try(f, "IsProtected") then fine = false return end
+		local known = watchOf[f]
+		if not known and not isContent and Try(f, "IsProtected") then fine = false return end
 		local r = wrapOn(f, isContent and { "CreateFontString" } or WATCH_FRAME)
 		if not r then fine = false return end
 		r.frame = true
-		r.nk, r.nr = tonumber(Try(f, "GetNumChildren")) or 0, tonumber(Try(f, "GetNumRegions")) or 0
-		local okR, regs = pcall(packRegs, f)
+		local nk, nr = tonumber(Try(f, "GetNumChildren")) or 0, tonumber(Try(f, "GetNumRegions")) or 0
+		local sameRegs = known and r.nr == nr
+		r.nk, r.nr = nk, nr
+		local okR, regs = false, nil
+		if not sameRegs then okR, regs = pcall(packRegs, f) end
 		if okR and regs then
 			for _, g in ipairs(regs) do
 				if type(g.GetText) == "function" then
@@ -752,7 +773,9 @@ local function watchTree(ws, c)
 					if not gr then
 						fine = false
 					elseif gr.mark == nil then
-						gr.text, gr.mark = Try(g, "GetText"), wordsMark(g)
+						local t = g.wuberText
+						if t == nil then t = Try(g, "GetText") end
+						gr.text, gr.mark = t, wordsMark(g)
 					end
 				end
 			end
@@ -785,6 +808,7 @@ local function layoutChanged(ws)
 		local r = watchOf[obj]
 		if r then
 			if r.moved then changed, r.moved = true, false end
+			if r.shown ~= r.cshown then changed, r.cshown = true, r.shown end
 			if r.h ~= r.ch then changed, r.ch = true, r.h end
 			if r.w ~= r.cw then changed, r.cw = true, r.w end
 			local pts = r.pts
@@ -816,24 +840,23 @@ local function layoutChanged(ws)
 		end
 	end
 	for obj, r in pairs(ws.objs) do
-		-- shown or hidden, and a text's words, as they are now (whatever path set them)
-		local shown = Try(obj, "IsShown") == true
-		if shown ~= r.shown then changed, r.shown = true, shown end
-		if r.mark ~= nil then
-			local t = Try(obj, "GetText")
+		-- a shown text's words as they are now, by whatever path they were set (a Theme label keeps them: T.Text)
+		if r.mark ~= nil and r.shown then
+			local t = obj.wuberText
+			if t == nil then t = Try(obj, "GetText") end
 			if t ~= r.text or r.words then
 				r.text, r.words = t, false
 				local m = wordsMark(obj)
 				if m ~= r.mark then changed, r.mark = true, m end
 			end
 		end
-		-- a frame or text added, or moved in from elsewhere
-		if r.frame and ((tonumber(Try(obj, "GetNumChildren")) or 0) ~= r.nk or (tonumber(Try(obj, "GetNumRegions")) or 0) ~= r.nr) then
+		-- a frame or text added to a shown frame, or moved in from elsewhere (a hidden one's are read when it is shown)
+		if r.frame and r.shown and ((tonumber(Try(obj, "GetNumChildren")) or 0) ~= r.nk or (tonumber(Try(obj, "GetNumRegions")) or 0) ~= r.nr) then
 			changed = true
 		end
 		-- a method put in place of a wrapper (it may call the wrapper; it is not wrapped again): read every time
 		for name in pairs(r.prev) do
-			if rawget(obj, name) ~= WRAP[name] then changed = true end
+			if obj[name] ~= WRAP[name] then changed = true end
 		end
 	end
 	-- an anchor outside the list that is no longer there, or whose frame is now in the list

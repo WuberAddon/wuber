@@ -78,6 +78,7 @@ test("speed: (wins 2) a snap list reads its rows again after every kind of layou
 		pills[i] = pill
 		local fs = Th.Text(row, "body", "white", "LEFT", "regular")
 		fs:SetPoint("CENTER", pill, "CENTER", 0, 0) -- (a label centred on its pill: anchored to a texture)
+		fs.themeSet = fs.SetText -- (the Theme's own setter, held before the list watches it: as a row's SetTitle holds it)
 		fs:SetText("Row " .. i)
 		labels[i] = fs
 	end
@@ -88,7 +89,8 @@ test("speed: (wins 2) a snap list reads its rows again after every kind of layou
 			place(i, rows[i].y or (i - 1) * 50)
 			rows[i]:SetHeight(rows[i].h or 40)
 			if rows[i].off then rows[i]:Hide() else rows[i]:Show() end
-			if labels[i] then labels[i]:SetText(labels[i].words or ("Row " .. i)) end
+			local l = labels[i]
+			if l then (l.held and l.themeSet or l.SetText)(l, l.words or ("Row " .. i)) end
 		end
 	end
 	-- (the first readings: the values a redraw sets that the watch did not know yet)
@@ -134,11 +136,21 @@ test("speed: (wins 2) a snap list reads its rows again after every kind of layou
 		out:SetPoint("TOPLEFT", ct, "TOPLEFT", 0, -700)
 		s:SetContentHeight(760)
 	end, true)
+	local ext = env.CreateFrame("Frame", nil, host)
+	ext:SetSize(10, 10)
+	ext:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -20)
+	step("a row hung from a frame outside the list", function()
+		local row = env.CreateFrame("Frame", nil, ct)
+		row:SetSize(200, 40)
+		row:SetPoint("TOPLEFT", ext, "BOTTOMLEFT", 0, -800)
+	end, true)
+	step("that outside frame moved (the list cannot see it: it reads every time)", function()
+		ext:ClearAllPoints()
+		ext:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -60)
+	end, true)
 	step("the view made shorter", function() host:SetHeight(150) end, true)
-	step("a text reworded past its own setter (the client's method, as a captured one is)", function()
-		local mt = getmetatable(labels[7])
-		local raw = mt and type(mt.__index) == "table" and mt.__index.SetText
-		if raw then raw(labels[7], "") else labels[7].words = "" end
+	step("a label's words gone through a setter held from before the watch", function()
+		labels[7].held = true
 		labels[7].words = ""
 	end, true)
 	step("a method put in place of a wrapper", function()
