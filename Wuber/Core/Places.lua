@@ -27,7 +27,7 @@
 --   W.SearchPlaces(text)   every place that starts with / contains what was typed
 --   W.PlaceFromWords(line)  the place a typed line means on this side ("take me to booty bay", a typo), or nil
 --                          and the places that fit equally
---   W.PlaceAt(mapID, x, y) the place at a map position, or nil
+--   W.PlaceAt(mapID, x, y, old) the place at a map position, or nil (old: only the places with a map pin)
 --   W.DestHere()           where the player stands: its name, and the place if it is one
 --   W.ValidDest(dest, mapID, x, y)  a driver's dest as riders may see it (anti-spam)
 --   W.SPAM_WORDS, W.CleanService(text, fallbackName)  a driver's service name (anti-spam)
@@ -171,7 +171,8 @@ for _, p in ipairs(W.PLACES) do p.side = SIDE_OF[p.name] end
 -- (2.7.0) The flight masters' towns that were no places before: every W.TAXI node (Core.Flights) whose name is no place
 -- above (27 towns, 28 nodes). One entry per town:
 --   side   "H" / "A" (that faction's flight master only), nil (both factions')
---   taxi   its W.TAXI.nodes ids: the flight master's world position is the town's (no map pin: no uiMapID is guessed)
+--   taxi   its W.TAXI.nodes ids: the flight master's world position is the town's (no map pin: mapID stays nil)
+--   at     { uiMapID, x, y }: where W.PlaceAt finds it (TOWN_AT below)
 --   wire   the zone a 2.6.5 copy names for a driver standing there (W.DestHere's zone, in English): what an older copy
 --          is sent instead of the town (W.PlaceWire). nil where the zone's English name is not known here.
 --   since  "2.7.0": the place is new (never sent by its name, never given a place code)
@@ -209,7 +210,25 @@ local NEW_TOWNS = {
 	F("Summit of Eternity", nil, { 559 }, "Mount Hyjal", {}),
 	F("Tainted Foothills", nil, { 3242 }, "Mount Hyjal", {}),
 }
-for _, p in ipairs(NEW_TOWNS) do W.PLACES[#W.PLACES + 1] = p end
+-- Where each new town is on its zone's map (uiMapID, x, y), for W.PlaceAt only: its flight master's world position (W.TAXI)
+-- put on the zone map's own bounds in the WoW Forever client tables (UiMap and UiMapAssignment, build 1.60.1; Mount Hyjal is
+-- 2482, the Riverglades 2548). Kept apart from mapID on purpose: a new town still has no map pin and goes out as its zone.
+-- Tidegear Coast is left out: no zone map in those tables is known to be its own (W.PlaceAt knows it by its flight master).
+local TOWN_AT = {
+	["Sentinel Hill"] = { 1436, 0.566, 0.527 }, ["Lakeshire"] = { 1433, 0.253, 0.590 }, ["Thelsamar"] = { 1432, 0.339, 0.508 },
+	["The Sepulcher"] = { 1421, 0.456, 0.424 }, ["Darkshire"] = { 1431, 0.776, 0.444 }, ["Refuge Pointe"] = { 1417, 0.458, 0.461 },
+	["Aerie Peak"] = { 1425, 0.111, 0.461 }, ["Nethergarde Keep"] = { 1419, 0.655, 0.244 }, ["Chillwind Camp"] = { 1422, 0.429, 0.850 },
+	["Flame Crest"] = { 1428, 0.656, 0.242 }, ["Morgan's Vigil"] = { 1428, 0.844, 0.683 }, ["Rog'mar"] = { 2548, 0.596, 0.451 },
+	["Powderfuse Port"] = { 2548, 0.779, 0.526 }, ["Farholde Keep"] = { 2548, 0.606, 0.816 }, ["Rut'theran Village"] = { 1438, 0.584, 0.939 },
+	["Astranaar"] = { 1440, 0.345, 0.480 }, ["Thalanaar"] = { 1444, 0.895, 0.459 }, ["Stonetalon Peak"] = { 1442, 0.365, 0.072 },
+	["Nijel's Point"] = { 1443, 0.647, 0.104 }, ["Bloodvenom Post"] = { 1448, 0.344, 0.539 }, ["Zoram'gar Outpost"] = { 1440, 0.122, 0.338 },
+	["Talrendis Point"] = { 1447, 0.119, 0.775 }, ["Talonbranch Glade"] = { 1448, 0.625, 0.242 }, ["Camp Taurajo"] = { 1413, 0.445, 0.591 },
+	["Summit of Eternity"] = { 2482, 0.686, 0.441 }, ["Tainted Foothills"] = { 2482, 0.551, 0.825 },
+}
+for _, p in ipairs(NEW_TOWNS) do
+	p.at = TOWN_AT[p.name]
+	W.PLACES[#W.PLACES + 1] = p
+end
 
 ---------------------------------------------------------------------------
 -- Names
@@ -627,8 +646,11 @@ local NEAR = 0.08
 
 -- The place at (x, y) on map `mapID`: on a city's own map, the city wherever you stand;
 -- otherwise the nearest town or dungeon on that map within 0.08, or nil. Zones are never
--- returned (a whole zone is not a summon spot).
-function W.PlaceAt(mapID, x, y)
+-- returned (a whole zone is not a summon spot). A 2.7.0 town counts by the same distance on its zone's map (p.at), never
+-- one of the other faction. old = true: the places with a map pin only, as before 2.7.6 (what a driver's own spot and a
+-- heard beacon are named by: those find a new town by yards, nearTown, on both sides of the wire).
+local nearTown
+function W.PlaceAt(mapID, x, y, old)
 	mapID, x, y = num(mapID), num(x), num(y)
 	if not (mapID and x and y) then return nil end
 	local best, bestD
@@ -638,9 +660,18 @@ function W.PlaceAt(mapID, x, y)
 			local dx, dy = p.x - x, p.y - y
 			local d = math.sqrt(dx * dx + dy * dy)
 			if d <= NEAR and (not bestD or d < bestD) then best, bestD = p, d end
+		elseif not old and p.at and p.at[1] == mapID then
+			local dx, dy = p.at[2] - x, p.at[3] - y
+			local d = math.sqrt(dx * dx + dy * dy)
+			if d <= NEAR and (not bestD or d < bestD) and W.PlaceUsable(p) then best, bestD = p, d end
 		end
 	end
-	return best
+	if best or old then return best end
+	-- a new town whose zone map is not known (no p.at): its flight master's world position says
+	local cont, wx, wy = W.WorldPos(mapID, x, y)
+	local town = cont and nearTown(cont, wx, wy) or nil
+	if town and not town.at and W.PlaceUsable(town) then return town end
+	return nil
 end
 
 ---------------------------------------------------------------------------
@@ -682,7 +713,7 @@ W.TOWN_YARDS = TOWN_YARDS
 
 -- The 2.7.0 town (a place with taxi ids) nearest a world position within TOWN_YARDS on that continent, for side (nil: any),
 -- and its yards; nil when none.
-local function nearTown(cont, wx, wy, side)
+function nearTown(cont, wx, wy, side)
 	cont, wx, wy = num(cont), num(wx), num(wy)
 	if not (cont and wx and wy) then return nil end
 	local best, bestD
@@ -827,7 +858,7 @@ function W.DestHere()
 	local mapID, x, y
 	if W.MyPosition ~= myPosition then
 		mapID, x, y = W.MyPosition()
-		p = W.PlaceAt(mapID, x, y)
+		p = W.PlaceAt(mapID, x, y, true)
 		if p then return p.name, p end
 	else
 		local CM = C_Map
@@ -841,7 +872,7 @@ function W.DestHere()
 				local ok = px ~= nil
 				if not ok then ok, px, py = pcall(getXY, pos) end
 				if ok then
-					p = W.PlaceAt(mapID, num(px), num(py))
+					p = W.PlaceAt(mapID, num(px), num(py), true)
 					if p then return p.name, p end
 				end
 			end
@@ -1020,7 +1051,7 @@ function W.ValidDest(dest, mapID, x, y)
 				end
 			end
 		end
-		local p = W.PlaceAt(mapID, x, y)
+		local p = W.PlaceAt(mapID, x, y, true)
 		if p then return p.name, false end
 	end
 	return "Unknown", false
@@ -1107,6 +1138,12 @@ local CROSSINGS = {
 	{ "Theramore", "Menethil Harbor", "by boat", A = true, a = { mapID = 1445, x = 0.7173, y = 0.5666, r = 60 }, b = { mapID = 1437, x = 0.0474, y = 0.6376, r = 60 } },
 	{ "Auberdine", "Menethil Harbor", "by boat", A = true, a = { mapID = 1439, x = 0.3234, y = 0.4413, r = 60 }, b = { mapID = 1437, x = 0.0449, y = 0.5666, r = 60 } },
 	{ "Ratchet", "Booty Bay", "by boat", A = true, a = { mapID = 1413, x = 0.6380, y = 0.3875, r = 60 }, b = { mapID = 1434, x = 0.2567, y = 0.7308, r = 60 } },
+	-- (2.7.6) the three the flight table's boats (W.TAXI.boats) and the dock card lacked. Both ends are on one continent, so
+	-- W.TravelSaved never goes by them. The Forgotten Coast is no place of W.PLACES: no driver can be there, so only its dock,
+	-- where the boat to Feathermoon Stronghold leaves, can show a card.
+	{ "Undercity", "Grom'gol", "by zeppelin", H = true, a = { mapID = 1420, x = 0.6178, y = 0.5918, r = 60 }, b = { mapID = 1434, x = 0.3154, y = 0.2936, r = 60 } },
+	{ "Auberdine", "Rut'theran Village", "by boat", A = true, a = { mapID = 1439, x = 0.3331, y = 0.3982, r = 60 }, b = { mapID = 1438, x = 0.5479, y = 0.9717, r = 60 } },
+	{ "Feathermoon Stronghold", "The Forgotten Coast", "by boat", A = true, a = { mapID = 1444, x = 0.3101, y = 0.3951, r = 60 }, b = { mapID = 1444, x = 0.4313, y = 0.4276, r = 60 } },
 }
 W.CROSSINGS = CROSSINGS
 -- How long a summon takes once the driver is ready: the ritual cast (about 5 s), the summoning channel
