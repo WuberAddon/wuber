@@ -162,6 +162,52 @@ local function showPlain(frame)
 	frame:Show()
 end
 
+-- The game walks everything drawn under a frame for each step of an animation on it. On the window, with every page drawn once,
+-- that is a lot: 1.6 s to open and 0.4 s to close, against 1 ms for a plain Show or Hide (Auto check, 17 Dec 2026, 1885 texts).
+-- So the window's own opening and closing are timed, and once they are slow, or would be with the texts made since, the window
+-- just shows and hides for the rest of the session (texts are never unmade; a /reload starts again).
+local SLOW_MS = 50   -- twice: slow
+local SLOW_ONCE = 150 -- once, or by the count of texts: slow
+local function ms()
+	local clock = _G["debugprofilestop"]
+	if type(clock) ~= "function" then return nil end
+	local ok, v = pcall(clock)
+	return ok and tonumber(v) or nil
+end
+local function textCount()
+	local n = 0
+	for _ in pairs(T.allText or {}) do n = n + 1 end
+	return n
+end
+local function tooSlow(frame)
+	local c = frame.wuberCost
+	if not c then return false end
+	if not c.slow and c.texts > 0 and c.ms * textCount() / c.texts > SLOW_ONCE then c.slow = true end
+	return c.slow == true
+end
+local function timed(fn)
+	return function(frame, ...)
+		local t0 = ms()
+		local ag = fn(frame, ...)
+		local took = t0 and (ms() or t0) - t0 or 0
+		if ag and took > 0 then
+			local c = frame.wuberCost or { ms = 0, texts = 0, over = 0 }
+			frame.wuberCost = c
+			if took >= c.ms then c.ms, c.texts = took, textCount() end
+			if took > SLOW_MS then c.over = c.over + 1 end
+			if took > SLOW_ONCE or c.over >= 2 then c.slow = true end
+		end
+		return ag
+	end
+end
+-- as stopMoves, but only what is running (a Stop is a step as well)
+local function stopRunning(frame)
+	frame.wuberToken = (frame.wuberToken or 0) + 1
+	for kind, ag in pairs(frame.wuberAnims or {}) do
+		if MOVES[kind] and Try(ag, "IsPlaying") ~= false then Try(ag, "Stop") end
+	end
+end
+
 -- FadeIn(frame, duration = 0.2, delay = 0)
 A.FadeIn = guarded("FadeIn", function(frame, duration, delay)
 	stopMoves(frame)
@@ -333,7 +379,12 @@ end
 -- ZoomIn(frame, fromX, fromY, duration = 0.32, from = 0.3): an app opening on a phone. The
 -- frame starts small at (fromX, fromY) from its place (the button that opened it; 0, 0 for
 -- its own centre), grows past full size as it glides home and fades in, then settles.
-A.ZoomIn = guarded("ZoomIn", function(frame, fromX, fromY, duration, from)
+A.ZoomIn = guarded("ZoomIn", timed(function(frame, fromX, fromY, duration, from)
+	if tooSlow(frame) then
+		stopRunning(frame)
+		showPlain(frame)
+		return nil
+	end
 	stopMoves(frame)
 	if still() then return A.FadeIn(frame, T.MOTION.reduced) end
 	local ag, new = group(frame, "zoomin")
@@ -368,11 +419,18 @@ A.ZoomIn = guarded("ZoomIn", function(frame, fromX, fromY, duration, from)
 	frame:Show()
 	ag:Play()
 	return ag
-end, showPlain)
+end), showPlain)
 
 -- ZoomOut(frame, toX, toY, duration = 0.2, to = 0.3, onDone): the app going back into its
 -- button: shrinks toward (toX, toY), fades and hides.
-A.ZoomOut = guarded("ZoomOut", function(frame, toX, toY, duration, to, onDone)
+A.ZoomOut = guarded("ZoomOut", timed(function(frame, toX, toY, duration, to, onDone)
+	if tooSlow(frame) then
+		stopRunning(frame)
+		frame:Hide()
+		frame:SetAlpha(1)
+		if onDone then W.Safe("animate done", onDone, frame) end
+		return nil
+	end
 	stopMoves(frame)
 	if still() then return A.FadeOut(frame, T.MOTION.reduced, onDone) end
 	if not frame:IsShown() then
@@ -404,7 +462,7 @@ A.ZoomOut = guarded("ZoomOut", function(frame, toX, toY, duration, to, onDone)
 	end)
 	ag:Play()
 	return ag
-end, function(frame, _, _, _, _, onDone)
+end), function(frame, _, _, _, _, onDone)
 	frame:Hide()
 	if onDone then pcall(onDone, frame) end
 end)
