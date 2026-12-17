@@ -319,14 +319,14 @@ return function(Hunt)
 		waitFor(ctx, function() b = coachCard(ctx) return b ~= nil end, 8, 0.5)
 		if not b then
 			-- (2.4) UI.MayOpen: at a known flight master the Skip the bird card stands before the tips; a player taps
-			-- "Don't show again" on it and then the tip comes
+			-- its x and then the tip comes
 			local Bird = ctx:mod("UI.Bird")
 			local card = Bird and type(Bird.Card) == "function" and Bird.Card() or nil
 			if type(card) == "table" and type(card.IsShown) == "function" and card:IsShown() == true then
-				local d = ctx.me:button("Don't show again")
-				if not (d and ctx:visible(d)) then ctx:cannot("the Skip the bird card is up and has no Don't show again button to tap") end
+				local d = card.x
+				if not (d and ctx:visible(d)) then ctx:cannot("the Skip the bird card is up and has no x to tap") end
 				ctx.me:click(d)
-				ctx:note("dismiss the Skip the bird card (Don't show again): it stands before the tips")
+				ctx:note("dismiss the Skip the bird card (its x): it stands before the tips")
 				ctx:advance(0.5)
 				waitFor(ctx, function() b = coachCard(ctx) return b ~= nil end, 8, 0.5)
 			end

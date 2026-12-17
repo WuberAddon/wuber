@@ -1,5 +1,5 @@
 -- Round 25 B1: the Skip-the-bird card spells out the saving, shows on every flight-map open, and its
--- "Don't show again" says where to turn it back on.
+-- its x says where to switch the offers off (tests/ui/offer_card_test.lua).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -32,7 +32,7 @@ test("r25 B1: message gives price, flight cost, real cost and time back", functi
 	T.clean(w)
 end)
 
-test("r25 B1: shows on every flight-map open, and Don't show again names the setting", function()
+test("r25 B1: shows on every flight-map open", function()
 	local w, r, W, Mod = setup(5000, 1750)
 	for i = 1, 3 do
 		w:openTaxiMap(r, { { name = "Undercity, Tirisfal", type = "CURRENT", cost = 0, x = 0.42, y = 0.31 } })

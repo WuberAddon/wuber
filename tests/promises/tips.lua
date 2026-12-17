@@ -129,17 +129,17 @@ return function(Hunt)
 			end
 			if waitTip(ctx, Tips, 8) then return end
 			-- (2.4) UI.MayOpen runs one card at a time and the Skip the bird card / mid-flight offer stand before the tip:
-			-- the tip waits. A player dismisses that card ("Don't show again"), and then the tip must come.
+			-- the tip waits. A player dismisses that card (its x), and then the tip must come.
 			do
 				local function up(f) return type(f) == "table" and type(f.IsShown) == "function" and f:IsShown() == true end
 				local Bird = ctx:mod("UI.Bird")
 				local bird = Bird and type(Bird.Card) == "function" and Bird.Card() or nil
 				if up(ctx.me.env.WuberInFlight) then ctx:na("the mid-flight offer is up first; the tip waits for it (UI.MayOpen)") end
 				if up(bird) then
-					local b = ctx.me:button("Don't show again")
-					if not (b and ctx:visible(b)) then ctx:cannot("the Skip the bird card is up and has no Don't show again button to tap") end
+					local b = bird.x
+					if not (b and ctx:visible(b)) then ctx:cannot("the Skip the bird card is up and has no x to tap") end
 					ctx.me:click(b)
-					ctx:note("dismiss the Skip the bird card (Don't show again): it stands before the tip")
+					ctx:note("dismiss the Skip the bird card (its x): it stands before the tip")
 					ctx:advance(0.5)
 					if waitTip(ctx, Tips, 8) then return end
 				end
@@ -207,10 +207,10 @@ return function(Hunt)
 				local bird = Bird and type(Bird.Card) == "function" and Bird.Card() or nil
 				if up(ctx.me.env.WuberInFlight) then ctx:na("the mid-flight offer is up first; the tip waits for it (UI.MayOpen)") end
 				if up(bird) then
-					local b = ctx.me:button("Don't show again")
-					if not (b and ctx:visible(b)) then ctx:cannot("the Skip the bird card is up and has no Don't show again button to tap") end
+					local b = bird.x
+					if not (b and ctx:visible(b)) then ctx:cannot("the Skip the bird card is up and has no x to tap") end
 					ctx.me:click(b)
-					ctx:note("dismiss the Skip the bird card (Don't show again): it stands before the tip")
+					ctx:note("dismiss the Skip the bird card (its x): it stands before the tip")
 					ctx:advance(0.5)
 					if waitTip(ctx, Tips, 8) then return end
 				end
@@ -335,7 +335,7 @@ return function(Hunt)
 				local function up(f) return type(f) == "table" and type(f.IsShown) == "function" and f:IsShown() == true end
 				local Bird = ctx:mod("UI.Bird")
 				local bird = Bird and type(Bird.Card) == "function" and Bird.Card() or nil
-				local b = up(bird) and ctx.me:button("Don't show again") or nil
+				local b = up(bird) and bird.x or nil
 				if not (b and ctx:visible(b)) then b = ctx.me:button("Not now") end
 				if b and ctx:visible(b) then
 					ctx.me:click(b)

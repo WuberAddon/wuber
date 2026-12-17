@@ -157,9 +157,8 @@ end)
 -- B10 proof: the flat +6% rule over-flags; the learned rule flags none of those and keeps the two cuts the game showed
 -----------------------------------------------------------------------------------------------------------------------------------------
 local probe = assert(loadfile(H.root .. "/tests/layout/probe.lua"))(H)
--- (shot prefix, window and sizes, frame pattern) of six of the texts the flat rule cut: the 43 hits of the full sweep are these six strings
+-- (shot prefix, window and sizes, frame pattern) of the texts the flat rule cut: the 43 hits of the full sweep were these strings (the bird card's Don't show again link is gone)
 local FLAT_CUTS = {
-	{ "bird", "2662x2089@1.0,ui0.7353", "^Bird%.lua:131", "Don't show again" },
 	{ "sheet_places", "3840x2160@1.0,ui1.0", "^Sheets%.lua:68", "Where I stand" },
 	{ "settings_sending", "2662x2089@1.0,ui0.7353", "^Rows%.lua:%d+.-Replay", "Replay" },
 	{ "console_summon_long", "2662x2089@1.0,ui0.7353", "^Rows%.lua:390", "Wolfgangbert" },

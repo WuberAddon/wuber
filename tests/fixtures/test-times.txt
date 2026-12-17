@@ -1305,7 +1305,7 @@
 0.119	r24 B1: clear of the minimap cluster: other side of the map, then below
 0.272	r24 B1: the label's box and the pill's box do not touch, whatever the first measure was
 0.223	r25 B1: message gives price, flight cost, real cost and time back
-0.207	r25 B1: shows on every flight-map open, and Don't show again names the setting
+0.207	r25 B1: shows on every flight-map open
 0.335	r25 F2: full wording kept
 0.173	fixbird: message starts Skip the bird, names the driver and place; longest case grows the card
 0.343	r26f bird: Thunder Bluff to Orgrimmar, ride done, real estimate
@@ -8133,7 +8133,6 @@
 0.000	v24 words rule: Working is the default, 70 folded and 120 unfolded; the floating button is 40
 0.225	v24 words: Skip the bird card shows two short lines, Book pill, and old sentence in tooltip
 0.140	v24 words: Skip the bird card writes a 75 s summon wait as Summon about 1 min.
-0.361	v24 words: Don't show again toast names Flight offers, not Flight master tip
 1.357	v24 words: non-Warlock wizard step 1 shows short wording; Warlock keeps its own
 0.712	v24 words: Messages list shows titles and short whens without body text; tapping Greeting opens editor
 0.681	v24 words: Messages list 17 cards total height is under 17 x 50
