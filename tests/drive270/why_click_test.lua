@@ -29,7 +29,7 @@ local function portalUp(opts)
 	local ana = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", shards = 10, saved = saved(ANA),
 		prepare = opts.prepareAna })
 	local bea = w:addClient(BEA, { spot = SPOT, class = "WARLOCK", shards = opts.shards or 10, saved = saved(BEA) })
-	if opts.version then ana.W.WireVersion = function() return opts.version end end
+	if opts.version then ana.W.WireVersion = function() return opts.version end end -- stub: an older Wuber's version on the wire
 	for _, n in ipairs({ BOB, CAM }) do w:addBot(n, { spot = SPOT, class = "MAGE" }) end
 	for _, n in ipairs({ DAN, EVE }) do w:addBot(n, { spot = FAR, class = "ROGUE" }) end
 	w:group({ ANA, BEA, BOB, CAM, DAN, EVE })
@@ -117,7 +117,7 @@ test("why click: no Soul Shards, then shards but the summon on cooldown", functi
 	debugSays(bea, 2, "no Soul Shards on this Warlock")
 	bea.player.shards = 5
 	local cd = 60
-	bea.W.Drive.RitualCooldown = function() return cd end
+	bea.W.Drive.RitualCooldown = function() return cd end -- stub: the game's cooldown, set by hand
 	reads(bea, "your summon is on cooldown")
 	debugSays(bea, 2, "your summon is on cooldown")
 	cd = 0
@@ -141,7 +141,7 @@ end)
 test("why click: a whisper that is due keeps its place in the line: the reason is left to /wuber debug", function()
 	local w, _, bea = portalUp({ on = true, crew = { BOB } })
 	local DR = bea.W.Drive
-	DR.Pending = function() return { { c = DR.customers[key(EVE)], kind = "price" } } end
+	DR.Pending = function() return { { c = DR.customers[key(EVE)], kind = "price" } } end -- stub: a price whisper due right now
 	local sub = DR.Plan().sub
 	ok(sub:find("also", 1, true), sub)
 	ok(not sub:find("clicker from your crew", 1, true), sub)
@@ -150,7 +150,7 @@ end)
 
 test("why click: stream mode hides the crew leader's name", function()
 	local w, _, bea = portalUp({ own = true, version = "2.7.4" })
-	bea.W.StreamOn = function() return true end
+	bea.W.StreamOn = function() return true end -- stub: streaming names hidden
 	local sub = bea.W.Drive.Plan().sub
 	ok(sub:find("Wuber is older than 2.7.5", 1, true), sub)
 	ok(not sub:find("Ana", 1, true), sub)
@@ -204,7 +204,7 @@ for _, loc in ipairs({ "enUS", "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "
 				seen[why] = true
 				local sub = click .. " · " .. why
 				local real = DR.Plan
-				DR.Plan = function() return { marks = {}, color = "alert", title = W.L["CLICK THE PORTAL"], sub = sub, subMin = "caption" } end
+				DR.Plan = function() return { marks = {}, color = "alert", title = W.L["CLICK THE PORTAL"], sub = sub, subMin = "caption" } end -- stub: the words alone, one reason at a time
 				DR.Button.Refresh()
 				DR.Plan = real
 				local px = b.sub.wuberPx or b.sub.wuberBase
