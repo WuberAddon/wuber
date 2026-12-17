@@ -354,6 +354,8 @@ for _, loc in ipairs(LOCALES) do
 			if r.more:IsShown() then
 				inside(r.more, r, tag .. ": the chip")
 				ok(r.more:GetLeft() >= r.title:GetLeft(), tag .. ": the chip is right of the title's start")
+				ok(r.more:GetTop() <= r.title:GetBottom() + 0.5 or r.more:GetLeft() >= r.title:GetLeft() + math.min(r.title:GetStringWidth(), r.title:GetWidth()) - 0.5,
+					tag .. ": the chip is clear of the title's words")
 			end
 			-- the sheet
 			ok(D.ShowSheet("reach"), tag .. ": the sheet opens")
@@ -371,6 +373,8 @@ for _, loc in ipairs(LOCALES) do
 			end
 			inside(s.again, s.frame.card, tag .. ": Check again")
 			inside(s.closeBtn, s.frame.card, tag .. ": Close")
+			ok(s.closeBtn:GetLeft() >= s.again:GetRight(), tag .. ": Close starts where Check again ends")
+			ok(spaceless or not s.closeBtn.label:IsTruncated(), tag .. ": Close is not cut")
 			s.frame:Close(true)
 			w:advance(0.5)
 		end

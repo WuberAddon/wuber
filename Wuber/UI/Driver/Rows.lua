@@ -94,6 +94,9 @@ local function describe(c, t)
 	elseif s == "invited" then
 		return W.L["invited"], secs(t - (N(c.invitedAt) or N(c.at) or t)), "muted"
 	elseif s == "joined" then
+		-- (#394) dead: the big button says "no summon can reach them", so the row does not call them ready (the words it has for who they are)
+		local unit = DR.units and DR.units[c.key]
+		if unit and dr("Dead", unit) == true then return W.L["in your group"], "", "muted" end
 		if c.summonFailed then return W.L["summon again"], "", "red" end
 		local what, right, colour = summonSays(c, t)
 		if what then return what, right, colour end

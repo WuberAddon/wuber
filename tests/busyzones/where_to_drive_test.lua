@@ -1,11 +1,11 @@
 -- "Where to drive now" (2.8, UI.Driver.Demand whereToDrive / drawWhere): a Warlock who is not open sees, where the busy-zone
 -- hint stands on the Drive page, the one place most riders want where Wuber hears nobody summoning: how many riders, how
--- recent, "Nobody summons there right now". Never from one rider, never with a driver heard open or busy there, never
+-- recent, "No driver heard there right now". Never from one rider, never with a driver heard open or busy there, never
 -- while open, and nothing is sent. Riders are heard over the wire (W, R) and the page is read as drawn.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local ANITA, R1, R2, R3, DRV = T.ANITA, "Dan Rider", "Eva Rider", "Fay Rider", "Zed Driver"
-local NOBODY = "Nobody summons there right now"
+local NOBODY = "No driver heard there right now"
 
 -- a set-up Warlock in Undercity, not open, the Drive page up (folded unless o.wide; o.simple: the Simple page)
 local function idle(o)

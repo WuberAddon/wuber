@@ -480,6 +480,7 @@ drawn	No Warlock is asking for clickers right now. Warlocks: press "I need click
 drawn	No answer: %s may not have Wuber
 drawn	No charge
 drawn	No clickers on the board right now.
+drawn	No driver heard there right now
 drawn	No driver is open right now.
 drawn	No driver is open to %s right now.
 drawn	No driver right now
@@ -498,7 +499,6 @@ drawn	No tip
 drawn	Nobody by that name.
 drawn	Nobody could take it right now
 drawn	Nobody in your group can invite. Make yourself group leader.
-drawn	Nobody summons there right now
 drawn	Nobody summons to %s right now
 drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for

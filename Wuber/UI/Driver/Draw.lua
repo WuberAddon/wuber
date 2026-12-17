@@ -1850,9 +1850,11 @@ local function drawConsoleNote(v, field, y, text, tone, lines)
 end
 
 -- (2.8) the line while Wuber cannot get on its own channel (W.ChannelNote). While Open, "Can riders see you?" says it
--- where that row is in the build (D.DrawReach): never twice.
+-- where that row is in the build (D.DrawReach): never twice. Not over riders either (they would move down; the signal bars' tooltip
+-- still says it), and not over raid summons, which do not use the channel.
 local function drawChannelNote(v, y)
-	local text = not (D.DrawReach and dr("IsOpen") == true) and W.ChannelNote and W.ChannelNote() or nil
+	local hush = (D.DrawReach and dr("IsOpen") == true) or RaidMode() or StateMod.RidersHere()
+	local text = not hush and W.ChannelNote and W.ChannelNote() or nil
 	return drawConsoleNote(v, "channelNote", y, text, "gold", 3)
 end
 

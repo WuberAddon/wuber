@@ -9,7 +9,7 @@
 --   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer,
 --   D.RidersHelpedText
 -- Internals: Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
---   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, S, SLOT_H, SLOT_W,
+--   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
 --   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
 --   toast
 -- Uses: (none)
@@ -175,6 +175,17 @@ local function Queue()
 	local list = dr("Sorted")
 	if type(list) ~= "table" then return {} end
 	return list
+end
+
+-- anything on the page about a rider: the queue, "Left after the summon", "Left before the summon", a scroll warning. Riders come
+-- first: while there is, no line about something else takes a place above them.
+local function RidersHere()
+	if #Queue() > 0 or #List("LeftUnpaidList") > 0 or #List("LeftEarlyList") > 0 then return true end
+	local abuse = W.Drive and W.Drive.scrollAbuse
+	for _, a in pairs(type(abuse) == "table" and abuse or {}) do
+		if type(a) == "table" and not a.dismissed then return true end
+	end
+	return false
 end
 
 local function Crew()
@@ -1026,6 +1037,7 @@ Mod.Queue = Queue
 Mod.ROW_GAP = ROW_GAP
 Mod.ROW_H = ROW_H
 Mod.RaidMode = RaidMode
+Mod.RidersHere = RidersHere
 Mod.S = S
 Mod.SLOT_H = SLOT_H
 Mod.SLOT_W = SLOT_W

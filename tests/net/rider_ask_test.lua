@@ -15,7 +15,7 @@ local Q = "Q~1~~~"
 
 test("rider ask: a rider's channel Q is stamped", function()
 	local w, d, W = world()
-	d:fire("CHAT_MSG_ADDON", W.PREFIX, Q, "CHANNEL", "Dan Rider", nil, nil, W.ChannelIndex(), W.CHANNEL)
+	d:fire("CHAT_MSG_ADDON", W.PREFIX, Q, "CHANNEL", "Dan Rider", nil, nil, W.ChannelIndex(), "WuberRideH") -- (a faction channel: WuberNet is no proof)
 	ok(W.net.riderAskAt ~= nil, "stamped")
 	T.clean(w)
 end)

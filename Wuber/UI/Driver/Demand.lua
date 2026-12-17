@@ -8,7 +8,7 @@
 -- API: D.screens.demand, D.DemandCard
 -- Internals: List, Range, Here, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy, maybeCrewWishToast, ridersLooking, ridersLookingTipLine, ridersLookingToastText, maybeRidersLookingToast, whereToDrive, drawWhere
 -- Uses: UI.Driver.Screens
--- Later: Net.BusyZones (W.BusyZones.Summary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time), UI.Minimap (W.UI.RefreshMinimap, run time), UI.Window (syncDriveTabMark, run time)
+-- Later: UI.Driver.State (RidersHere, run time), Net.Slots (W.ChannelNote, run time), Net.BusyZones (W.BusyZones.Summary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time), UI.Minimap (W.UI.RefreshMinimap, run time), UI.Window (syncDriveTabMark, run time)
 -- Events: listens BOUNTY, BUSYZONES, DRIVERS, DRIVE, SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD; fires (none)
 -- Standalone: no
 -- Test: tests/ui/driver/demand_test.lua
@@ -646,16 +646,16 @@ end
 
 ---------------------------------------------------------------------------
 -- (2.8) "Where to drive now": for a Warlock who is not open, the one place most riders want where Wuber hears nobody
--- summoning: "3 riders want Gadgetzan · newest 4 min ago" and under it "Nobody summons there right now". Only from
+-- summoning: "3 riders want Gadgetzan · newest 4 min ago" and under it "No driver heard there right now". Only from
 -- what this Wuber already heard (ridersLooking: pinned bounties and asks, each rider once). One rider is never enough,
--- and a place with a driver heard open or busy is left out. It informs: nothing is sent, opened or promised.
+-- and a place with a driver heard open or busy is left out. Silent while Wuber is off its channel (it hears nobody anywhere
+-- then) and while anything about a rider is on the page. It informs: nothing is sent, opened or promised.
 ---------------------------------------------------------------------------
 
 local WHERE_MIN = 2 -- riders for the same place
 local function whereToDrive()
 	if D.Role and D.Role() ~= "driver" then return nil end
-	local q = dr("Sorted")
-	if type(q) == "table" and #q > 0 then return nil end
+	if W.Mod("UI.Driver.State").RidersHere() or (W.ChannelNote and W.ChannelNote()) then return nil end
 	local info = ridersLooking()
 	for _, e in ipairs(info and info.places or {}) do -- (most riders first)
 		if e.riders >= WHERE_MIN and e.newest and not isPlaceServedByOpen(e.place, info.manned) then return e end
@@ -703,7 +703,7 @@ local function drawWhere(v, y)
 	end
 	local ago = W.Lf("newest %s", W.Ago(e.newest))
 	b.text:SetText(short and ago or (W.Plural(e.riders, "%d rider wants %s", "%d riders want %s", W.PlaceLabel(e.place)) .. " · " .. ago))
-	b.none:SetText(W.L["Nobody summons there right now"])
+	b.none:SetText(W.L["No driver heard there right now"])
 	local h = 2 + math.max(14, math.ceil(N(T.Try(b.text, "GetStringHeight")) or 14))
 		+ 2 + math.max(14, math.ceil(N(T.Try(b.none, "GetStringHeight")) or 14)) + 2
 	b:SetHeight(h)

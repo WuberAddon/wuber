@@ -4556,6 +4556,7 @@ L["Off: one rider at a time. On: up to 2 more riders can book while one is on th
 L["%d ahead of you"] = "앞에 %d명"
 -- UI/Driver/Demand.lua (where to drive now)
 L["Where to drive now"] = "지금 운행할 만한 곳"
+L["No driver heard there right now"] = "지금 그곳의 기사가 들리지 않습니다"
 L["Two or more riders asked for this place, and your Wuber hears no driver there. It only knows what it heard in the last 30 minutes: riders may have left since."] = "승객 두 명 이상이 이곳을 요청했고, 내 Wuber에는 그곳의 기사가 들리지 않습니다. 최근 30분 동안 들은 것만 알 수 있으므로 승객이 이미 떠났을 수도 있습니다."
 
 -- UI/Driver/Reach.lua

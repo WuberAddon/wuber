@@ -521,7 +521,8 @@ local showToast
 
 -- Held news. When it may come again at most HOLD.most notes show, the newest ones, one after the other, and only the first makes a
 -- sound; the rest is on the Ride screen anyway. keep: seconds after which a note is old news (no entry: kept while still() says so).
-local HOLD = { most = 2, keep = { ask = 600, offer = 600, news = 600, advert = 120, shards = 120 } }
+-- room: how many may wait (a long raid on a busy evening), the oldest go first.
+local HOLD = { most = 2, room = 20, keep = { ask = 600, offer = 600, news = 600, advert = 120, shards = 120 } }
 local held = {}
 local waitForNews -- (below)
 
@@ -529,7 +530,9 @@ local function freshNews()
 	local fresh, t = {}, now()
 	for _, h in ipairs(held) do
 		local keep = HOLD.keep[h.kind]
-		if (not keep or t - h.at < keep) and (type(h.still) ~= "function" or h.still() ~= false) then fresh[#fresh + 1] = h end
+		-- (written before "hide names" was switched on for a stream: it has a real name in it)
+		local named = not h.stream and W.StreamOn()
+		if not named and (not keep or t - h.at < keep) and (type(h.still) ~= "function" or h.still() ~= false) then fresh[#fresh + 1] = h end
 	end
 	while #fresh > HOLD.most do table.remove(fresh, 1) end
 	held = fresh
@@ -560,7 +563,9 @@ local function holdNews(h)
 	for i = #held, 1, -1 do
 		if held[i].text == h.text or (h.kind == "ask" and held[i].kind == "ask") then table.remove(held, i) end
 	end
+	h.stream = W.StreamOn()
 	held[#held + 1] = h
+	if #held > HOLD.room then table.remove(held, 1) end
 	waitForNews()
 end
 

@@ -11,7 +11,7 @@
 --   asked within 15 min). WuberNet's echoes and voices never count, the driver's own echo alone never counts; unsure is "check".
 --   Net.Channels, Net.ChannelSlots and Net.Base are only read (type-checked, under pcall).
 -- API: D.ReachState, D.ReachFacts, D.DrawReach, D.ReachSheetUp, D.ReachReset, D.ReachTicking, D.screens.reach
--- Internals: decide (the pure rule), readFacts, span, ensureRow/paintRow, ridersHere, ensureMark/paintMark, makeSheet/paintSheet, the 5 s ticker
+-- Internals: decide (the pure rule), readFacts, span, ensureRow/paintRow, ensureMark/paintMark, makeSheet/paintSheet, the 5 s ticker
 -- Uses: UI.Driver.State, UI.Driver.Draw
 -- Later: UI.Driver.Console (D.ShowSheet, D.SheetOpen, D.Refresh, D.WrapLines), UI.Driver.Screens (D.screens, UI.drive),
 --   Net.Channels, Net.ChannelSlots, Net.Base (read at run time)
@@ -386,7 +386,7 @@ local function paintRow(v, s)
 	r.title:SetText(s.line or "")
 	local below, one = false, 0
 	if chip then
-		one = math.ceil(N(T.TextWidth(r.title)) or 0)
+		one = math.ceil(math.max(N(T.TextWidth(r.title)) or 0, N(T.FitWidth(r.title, s.line or "")) or 0))
 		if one + chipW + 10 > TEXT_W then
 			below = true
 		else
@@ -421,16 +421,6 @@ end
 ---------------------------------------------------------------------------
 -- The mark in the "YOU ARE OPEN" header, while riders are on the page
 ---------------------------------------------------------------------------
-
--- anything on the page about a rider: the queue, "Left after the summon", "Left before the summon", a scroll warning
-local function ridersHere()
-	if #StateMod.Queue() > 0 or #StateMod.List("LeftUnpaidList") > 0 or #StateMod.List("LeftEarlyList") > 0 then return true end
-	local abuse = W.Drive and W.Drive.scrollAbuse
-	for _, a in pairs(type(abuse) == "table" and abuse or {}) do
-		if type(a) == "table" and not a.dismissed then return true end
-	end
-	return false
-end
 
 -- The header's words start MARK_SHIFT further right and end as much further right (Draw.lua D.PaintOpenHeader reads
 -- card.markShift): the same width, so the same lines and the same height with the mark and without it. A warning also gives the
@@ -518,7 +508,7 @@ function D.DrawReach(v, y)
 		return y
 	end
 	startTicker()
-	if ridersHere() then
+	if StateMod.RidersHere() then
 		if v.reach then v.reach:Hide() end
 		paintMark(v, s)
 		return y
@@ -597,6 +587,7 @@ local function paintSheet(s)
 	s.again:ClearAllPoints()
 	s.again:SetPoint("TOPLEFT", b, "TOPLEFT", 16, -y)
 	s.closeBtn:ClearAllPoints()
+	s.closeBtn:SetPoint("TOPLEFT", s.again, "TOPRIGHT", 8, 0) -- (from where "Check again" ends: it grows in a longer language)
 	s.closeBtn:SetPoint("TOPRIGHT", b, "TOPRIGHT", -16, -y)
 	local head = N(s.frame.card.topPad) or 66
 	s.frame:SetSheetHeight(head + y + 34 + 18)

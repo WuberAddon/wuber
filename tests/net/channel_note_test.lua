@@ -60,10 +60,14 @@ local WHO = {
 	driver = function(w, opts) return T.driver(w, ANITA, opts) end,
 }
 
--- c with its window open on the rider's or the driver's page
+-- c with its window open on the rider's or the driver's page (the driver is not Open: while Open the "Can riders see you?" row
+-- says it instead, tests/together/together_test.lua)
 local function open(w, c, who)
 	T.settle(w, 10)
-	if who == "driver" then T.goOnline(c) end
+	if who == "driver" then
+		T.goOnline(c)
+		c.W.Drive.SetOpen(false)
+	end
 	c.W.UI.Toggle(true)
 	if who == "driver" then c.W.UI.SelectTab("Drive") end
 	w:advance(2)

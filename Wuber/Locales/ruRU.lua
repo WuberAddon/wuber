@@ -4655,6 +4655,7 @@ L["Off: one rider at a time. On: up to 2 more riders can book while one is on th
 L["%d ahead of you"] = "%d впереди вас"
 -- UI/Driver/Demand.lua (where to drive now)
 L["Where to drive now"] = "Где сейчас нужны водители"
+L["No driver heard there right now"] = "Сейчас там не слышно ни одного водителя"
 L["Two or more riders asked for this place, and your Wuber hears no driver there. It only knows what it heard in the last 30 minutes: riders may have left since."] = "Сюда просились два пассажира или больше, а ваш Wuber не слышит там ни одного водителя. Он знает только то, что слышал за последние 30 минут: пассажиры могли уже уйти."
 
 -- UI/Driver/Reach.lua

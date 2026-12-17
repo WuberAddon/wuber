@@ -460,7 +460,7 @@ local function troubleWords(plan)
 	elseif kind == "mana" then return W.L["not enough mana for the summon"], "wait"
 	elseif kind == "clickers" then return W.Lf("clickers near: %d of the 2 you need", near or 0), "wait"
 	elseif kind == "moving" then return W.L["stand still to cast"]
-	elseif kind == "mounted" then return W.L["click: dismounts, targets and casts"] end
+	elseif kind == "mounted" and plan.dismounts then return W.L["click: dismounts, targets and casts"] end
 end
 
 -- The raid button's words.
@@ -626,10 +626,19 @@ function DR.Plan()
 	local chat = DR.ChatMode and DR.ChatMode() or "macro"
 	local lines, marks, doing, says = {}, plan.marks, plan.doing, plan.says
 	local function add(more)
-		local all = {}
+		local all, off = {}, nil
 		for i = 1, #lines do all[i] = lines[i] end
-		for i = 1, #more do all[#all + 1] = more[i] end
+		for i = 1, #more do
+			all[#all + 1] = more[i]
+			if more[i] == "/dismount" then off = #all end
+		end
+		-- (#394) a long greeting leaves no room for "/dismount": the click greets and casts as it did before, never one click more
+		if off and macroLength(all) > DR.MACRO_MAX then
+			table.remove(all, off)
+			off = nil
+		end
 		if macroLength(all) > DR.MACRO_MAX then return false end
+		plan.dismounts = plan.dismounts or off ~= nil
 		lines = all
 		plan.lines = #lines
 		return true
