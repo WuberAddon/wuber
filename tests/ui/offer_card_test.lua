@@ -31,8 +31,8 @@ local function setup(loc, scale)
 	W.drivers = W.drivers or {}
 	W.drivers["mia runner"] = { name = "Mia Runner", key = "mia runner", dest = "Tarren Mill", price = 5000, state = "open", team = 3,
 		service = "Mia", heard = r.env.GetTime() }
-	W.FlightCost = function() return 2300, 1 end
-	W.FlightTime = function() return 540, "est" end
+	W.FlightCost = function() return 2300, 1 end -- stub: a known flight price, so the summon beats flying
+	W.FlightTime = function() return 540, "est" end -- stub: a known flight time (9 min), so the summon beats flying
 	if scale then r.env.UIParent:SetScale(scale) end
 	return w, r, W, W.Mod("UI.Bird")
 end
@@ -74,7 +74,7 @@ test("offer card: the flight card has no Don't show again link; the x closes thi
 	eq(c.never, nil, "no link on the card")
 	eq(countText(c, "Don't show again"), 0, "no such words anywhere on the card")
 	ok(H.visible(c.open) and H.visible(c.x), "the pill and the x are there")
-	c.x:GetScript("OnClick")(c.x)
+	r:clickOn(c.x)
 	w:advance(0.5)
 	ok(not H.visible(c), "the x closes this card")
 	ok(W.db.birdTip ~= false, "and the offers stay on")
@@ -281,7 +281,7 @@ test("offer card: the zeppelin card has no Don't show again link, its x closes i
 	ok(c and H.visible(c), "the zeppelin card shows")
 	eq(c.never, nil, "no link")
 	eq(countText(c, "Don't show again"), 0, "no such words on it")
-	c.x:GetScript("OnClick")(c.x)
+	r:clickOn(c.x)
 	w:advance(0.5)
 	ok(not H.visible(c), "the x closes it")
 	ok(W.db.birdTip ~= false, "the offers stay on")
