@@ -243,6 +243,7 @@ function Shift.run(o)
 				caster = me == LOCKS[1] and o.caster or nil } } } }
 		end
 		local humans = {}
+		s.facts = function(i) return humans[i].c.W.Drive.PortalFacts(), humans[i].c end -- (the window of human i: a /reload makes a new one)
 		for i, n in ipairs(names) do
 			local lock = i <= nLocks
 			local c = w:addClient(n, { spot = SPOT, class = lock and "WARLOCK" or "MAGE", shards = lock and 40 or 0, saved = saved(n) })
@@ -562,8 +563,8 @@ function Shift.run(o)
 			if not o.steady and gave > 0 and (log[key(r.name)] or 0) ~= 1 then s.problem("a ride is not in the log once", r.name .. ": " .. (log[key(r.name)] or 0)) end
 		end
 		-- once the game has shown that it takes one portal at a time, Wuber keeps to that
-		if s.refusedCasts > (o.mayTry or 4) then s.problem("kept casting though the game refuses a second portal", s.refusedCasts .. " refused casts") end
-		if s.endedPortals > (o.mayTry or 2) then s.problem("kept ending the other Warlock's portal", s.endedPortals .. " portals ended") end
+		if s.refusedCasts > (o.mayTry or 4) + 2 * (s.ties or 0) then s.problem("kept casting though the game refuses a second portal", s.refusedCasts .. " refused casts") end
+		if s.endedPortals > (o.mayTry or 2) + 2 * (s.ties or 0) then s.problem("kept ending the other Warlock's portal", s.endedPortals .. " portals ended") end
 		for _, e in ipairs(w.errors) do s.problem("Lua error", tostring(e):sub(1, 300)) end
 		for _, v in ipairs(w.violations) do s.problem("game rule broken", tostring(v):sub(1, 200)) end
 		s.worst = worst

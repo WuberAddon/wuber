@@ -501,7 +501,7 @@ local CUT, STARTING = 1.5, 6
 
 local function startingNow(key)
 	local s = two.starting[key]
-	if s and now() - s.at < STARTING then return s end
+	if s and now() - s.at < (s.channel and 330 or STARTING) then return s end
 	return nil
 end
 
@@ -562,6 +562,7 @@ end
 local function channelBegan(key, rider)
 	if not crewed() then return end
 	two.up[key] = now()
+	if two.starting[key] then two.starting[key].channel = true end -- (their CAST never came: busy until this channel ends)
 	local first
 	for _, c in pairs(DR.customers or {}) do
 		if type(c) == "table" and c.state == "summoning" and c.caster and c.caster ~= key and not portalOver(c) and two.up[c.caster]
@@ -873,7 +874,13 @@ local function finish(ok)
 			if lineFree() then call("Send", "END", cast.name, ok and 1 or 0, "", "r") elseif tries < 5 then W.After(2, again) end
 		end
 		W.After(2, again)
-		if ok then two.last = { rider = W.Key(cast.name), at = now() } end
+		if ok then
+			two.last = { rider = W.Key(cast.name), at = now() }
+			-- (the box on the rider's screen while my portal was still open: the summon does not need the rest of the channel)
+			local e = seen[two.last.rider]
+			fact("sum")
+			if cast.stopAt and e and e.st == "waiting" and not e.first and num(e.at) and e.at >= cast.at and e.at < cast.stopAt - 0.3 then fact("early") end
+		end
 	end
 	if ok and cast.name and mode() == "raid" then call("LogRaid", cast.name) end
 	call("Changed")
@@ -960,7 +967,7 @@ function DR.CastHeard(key) two.starting[key] = nil end
 W.On("UNIT_SPELLCAST_START", function(unit, guid, spellID)
 	if mine(unit) and not theirs(spellID) and isRitual(spellID) then
 		local cast = DR.cast
-		if cast and cast.channel and not cast.stopped and cast.name and crewed() then
+		if cast and cast.channel and cast.name and crewed() and not shardProof(cast) and (not cast.stopped or now() - cast.stopAt < 0.5) then
 			-- cast again over my own open portal (the button never does that): does that rider still get the summon?
 			fact("over")
 			two.watch[#two.watch + 1] = { kind = "overGot", at = cast.at, riders = { W.Key(cast.name) } }
@@ -1090,9 +1097,10 @@ W.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, guid, spellID)
 		if DR.cast == cast and not cast.stopped and cast.shardsMid == nil then cast.shardsMid = shardCount(cast.name) or false end
 	end)
 	-- "my portal is up", now and every few seconds: a window that missed the CAST still calls its clicker
+	local first = true
 	local function say()
 		if DR.cast ~= cast or cast.stopped then return end
-		if lineFree() then call("Send", "CU", cast.name) W.After(5, say) else W.After(1, say) end
+		if first or lineFree() then first = false call("Send", "CU", cast.name) W.After(5, say) else W.After(1, say) end
 	end
 	say()
 end)
@@ -1269,6 +1277,7 @@ function DR.PortalFactLines()
 	return {
 		("Two portals at once: %d, both riders got a summon: %d. Second one refused: %d. First one ended by the second: %d."):format(n("two"), n("twoGot"), n("refused"), n("ended")),
 		("Cast within 3 s of my last portal: %d, the rider before got it: %d. Cast over my own open portal: %d, that rider got it: %d."):format(n("next"), n("nextGot"), n("over"), n("overGot")),
+		("Summon box shown before my portal closed: %d of %d."):format(n("early"), n("sum")),
 		("Now: %s. Next rider setting: %s."):format(two.one and "one portal at a time" or "two portals allowed", opts().takeNextRider == true and "on" or "off"),
 	}
 end
