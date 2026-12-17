@@ -296,7 +296,12 @@ test("net.heading: PlaceAt nil, player's own place, same zone, and capital is it
 	w:advance(11)
 	setPlayerPos(r, 1411, 0.1, 0.1)
 	target = { map = 1411, x = 0.52, y = 0.42, far = true }
+	local realSaved = r.W.TravelSaved
+	r.W.TravelSaved = function() return 119 end
 	eq(#r.W.Heading.Targets(), 0, "same map 1411 gives no target even with far")
+	r.W.TravelSaved = function() return 120 end
+	eq(#r.W.Heading.Targets(), 1, "same map, two minutes saved: a target (2.7.6)")
+	r.W.TravelSaved = realSaved
 
 	-- Different zone (1413 -> Razor Hill on 1411) -> target
 	w:advance(11)

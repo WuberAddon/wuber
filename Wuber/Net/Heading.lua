@@ -3,7 +3,7 @@
 --   short-hop filtering, and change throttling for up to six destination readers. Never sends or stores anything.
 -- API: W.Heading
 -- Internals: ORDER, ORDERED_IDS, READ_TTL, MIN_READ_GAP, LIVE_PIN_TTL, WORTH_SECONDS,
---   now, readReader, startWatch, flushListeners, onSignal
+--   now, readReader, startWatch, flushListeners, onSignal, savesTime; (rxp) onlyTownOn, hearthWait, travelGoal
 -- Uses: Core.Base, Core.Runtime, Core.Places
 -- Later: reader steps 04c/04d/04f/04g/04h/04i, UI.Rider.Home card (05d)
 -- Events: listens PLAYER_REGEN_ENABLED; fires (none)
@@ -284,6 +284,11 @@ local function readReader(entry, t)
 	return entry.cached
 end
 
+local function savesTime(placeName)
+	local saved = num(W.TravelSaved(placeName))
+	return saved ~= nil and saved >= WORTH_SECONDS
+end
+
 local function isWorthIt(group, placeName)
 	for i = 1, #group do
 		local c = group[i]
@@ -292,8 +297,7 @@ local function isWorthIt(group, placeName)
 			return c.seconds >= WORTH_SECONDS
 		end
 	end
-	local saved = num(W.TravelSaved(placeName))
-	return saved ~= nil and saved >= WORTH_SECONDS
+	return savesTime(placeName)
 end
 
 function W.Heading.Targets()
@@ -315,8 +319,10 @@ function W.Heading.Targets()
 			if c then
 				local place = c.place
 				local samePlace = myPlace and myPlace.name == place.name
-				local sameMap = place.mapID == pm
-				if not samePlace and not sameMap then
+				-- a place in the player's own zone is mostly a short walk: only one the summon really saves time to
+				-- (a guide's own "far" or seconds do not count here)
+				local sameMap = (place.mapID or (place.at and place.at[1])) == pm
+				if not samePlace and (not sameMap or savesTime(place.name)) then
 					local group = byPlace[place.name]
 					if not group then
 						group = {}
@@ -544,6 +550,10 @@ end
 --
 -- [reader:rxp] step 04h writes between these two lines and nowhere else
 do
+	-- A travel step's arrow shows where the trip begins (the flight master you leave from, the dock, the zone's edge), not
+	-- where it ends, so its spot is never the target. Where it ends is taken only from what is no guide text: the zone
+	-- number a "zone" step carries, the one zone a "fly" step is skipped in (you are there already), and for a hearthstone
+	-- step the game's own bind point. Not known that way, or not one single town: nothing is said.
 	local RXP_HOP_TAGS = {
 		fly = true,
 		zone = true,
@@ -551,6 +561,58 @@ do
 		hs = true,
 		deathskip = true,
 	}
+	local HEARTH_ITEM = 6948
+
+	-- The place a trip to this map ends at: the city whose map it is, or the only town of the player's side in the zone
+	-- (any spot in the zone ends the step); nil with none or several.
+	local function onlyTownOn(map)
+		local found
+		for _, p in ipairs(W.PLACES) do
+			if p.kind == "city" and p.mapID == map then return W.PlaceUsable(p) and p or nil end
+			if p.kind == "town" and (p.mapID or (p.at and p.at[1])) == map and W.PlaceUsable(p) then
+				if found then return nil end
+				found = p
+			end
+		end
+		return found
+	end
+
+	-- Seconds until the hearthstone is ready (0: ready, or not known: the player just uses it).
+	local function hearthWait()
+		local get = rawget(_G, "GetItemCooldown")
+			or (type(C_Container) == "table" and C_Container.GetItemCooldown)
+			or (type(C_Item) == "table" and C_Item.GetItemCooldown)
+		if type(get) ~= "function" then return 0 end
+		local ok, start, dur = pcall(get, HEARTH_ITEM)
+		start, dur = ok and num(start), ok and num(dur)
+		if not start or not dur or start <= 0 then return 0 end
+		return math.max(0, start + dur - now())
+	end
+
+	-- Where a travel step ends (a place), or nil. hop = { fly, zone, hs, deathskip: true; zoneMap: the zone step's map;
+	-- skips: the maps the step is skipped in, odd: one of them could not be read }
+	local function travelGoal(hop)
+		if hop.deathskip then return nil end
+		local goal
+		if hop.hs then
+			if hop.fly or hop.zone or hearthWait() < WORTH_SECONDS then return nil end
+			local f = rawget(_G, "GetBindLocation")
+			local ok, bind = pcall(type(f) == "function" and f or tostring)
+			bind = ok and plain(bind)
+			goal = type(bind) == "string" and W.ExactPlace(bind) or nil
+			if goal and goal.kind ~= "city" and goal.kind ~= "town" then goal = nil end
+			return goal
+		end
+		local map
+		if hop.zone then
+			map = hop.zoneMap
+		elseif hop.fly and not hop.odd and #hop.skips == 1 then
+			map = hop.skips[1]
+		end
+		map = num(map)
+		if not map or map == num((W.MyPosition())) then return nil end
+		return onlyTownOn(map)
+	end
 
 	local function rxpLoaded()
 		local f = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
@@ -593,6 +655,7 @@ do
 			end
 
 			local handin = false
+			local hop = nil
 			local elems = step.elements
 			if type(elems) == "table" then
 				local n = #elems
@@ -603,12 +666,36 @@ do
 						if not plain(e.completed) and not plain(e.skip) then
 							local tag = plain(e.tag)
 							if type(tag) == "string" then
-								if RXP_HOP_TAGS[tag] then return nil end
+								if RXP_HOP_TAGS[tag] then
+									hop = hop or { skips = {} }
+									hop[tag] = true
+									if tag == "zone" then
+										hop.zoneMap = plain(e.map)
+									elseif tag == "zoneskip" and not plain(e.reverse) then
+										local maps = plain(e.map)
+										if type(maps) ~= "table" or #maps > 10 then
+											hop.odd = true
+										else
+											for k = 1, #maps do
+												local m = num(maps[k])
+												if m then hop.skips[#hop.skips + 1] = m else hop.odd = true end
+											end
+										end
+									end
+								end
 								if tag == "turnin" then handin = true end
 							end
 						end
 					end
 				end
+			end
+
+			if hop then
+				local goal = travelGoal(hop)
+				if not goal then return nil end
+				if goal.mapID then return { map = goal.mapID, x = goal.x, y = goal.y } end
+				if not goal.at then return nil end
+				return { map = goal.at[1], x = goal.at[2], y = goal.at[3] }
 			end
 
 			local x, y = plain(el.x), plain(el.y)

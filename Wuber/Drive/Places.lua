@@ -1042,7 +1042,7 @@ local function townOf(unit, map)
 	local okXY, x, y = pcall(function() return pos:GetXY() end)
 	if not okXY then return nil end
 	x, y = W.Num(x), W.Num(y)
-	local p = W.PlaceAt and x and y and W.PlaceAt(map, x, y)
+	local p = W.PlaceAt and x and y and W.PlaceAt(map, x, y, true) -- (true: the places with a map pin, as before 2.7.6)
 	if p then return W.Str(p.name) or nil end
 	if x and y and W.PlaceAt then return false end
 	return nil
