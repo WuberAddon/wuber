@@ -188,6 +188,7 @@ end
 DR.leftEarly = DR.leftEarly or {}
 DR.LEFT_EARLY_KEEP = 1800
 -- (2.7.0) [key] = when a ride of theirs was last finished (landed, paid or done), memory only: no hold after that
+-- (rows older than DR.LEFT_EARLY_KEEP go when the next one is written, DR.SetState)
 DR.finished = DR.finished or {}
 local function leftEarly(k)
 	local e = k and DR.leftEarly and DR.leftEarly[k]
@@ -228,7 +229,14 @@ function DR.SetState(c, state)
 	if state == "summoning" or state == "waiting" or state == "arrived" or state == "paid" or state == "done" then
 		DR.driverActAt = c.at
 	end
-	if (state == "arrived" or state == "paid" or state == "done") and c.key then DR.finished[c.key] = c.at end
+	if (state == "arrived" or state == "paid" or state == "done") and c.key then
+		-- (long session) a finished ride is only read for DR.LEFT_EARLY_KEEP (noteLeftEarly): older rows go here, so a long
+		-- shift keeps no row for every rider it ever drove
+		for key, at in pairs(DR.finished) do
+			if c.at - (at or 0) > DR.LEFT_EARLY_KEEP then DR.finished[key] = nil end
+		end
+		DR.finished[c.key] = c.at
+	end
 	W.Fire("DRIVE_STATE", c, was)
 	DR.Changed()
 end
