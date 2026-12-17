@@ -95,7 +95,7 @@ test("settings effect b11: autoLeave controls leaving the group after a paid rid
 
 		ok(W.RequestRide("dan driver") ~= nil, "ride requested from Dan Driver")
 		w:advance(0.5)
-		d.env.InviteUnit("Anita Lift")
+		d.env.C_PartyInfo.InviteUnit("Anita Lift")
 		w:advance(2)
 		ok(W.InGroup(), "rider is in driver group")
 

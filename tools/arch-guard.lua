@@ -60,11 +60,15 @@ if os.getenv("WUBER_ARCH_REGEN") == "1" then
 	print("arch-guard: PASS (ARCHITECTURE.md changed; WUBER_ARCH_REGEN=1: the maintainer's regeneration after the last merge)")
 	os.exit(0)
 end
+local lua = os.getenv("WUBER_LUA")
+if not lua or lua == "" then lua = "lua5.1" end
 local mapScript = root .. "/tools/map.lua"
 local mf = io.open(mapScript, "rb")
 if mf then
 	mf:close()
-	local p = io.popen("lua5.1 " .. q(mapScript) .. " --check" .. (windows and " 2>nul" or " 2>/dev/null") .. " && echo MAPOK || echo MAPSTALE")
+	local cdCmd = windows and ("cd /d " .. q(root)) or ("cd " .. q(root))
+	local cmd = cdCmd .. " && " .. q(lua) .. " tools/map.lua --check" .. (windows and " 2>nul" or " 2>/dev/null") .. " && echo MAPOK || echo MAPSTALE"
+	local p = io.popen(cmd)
 	local res = p and p:read("*a") or ""
 	if p then p:close() end
 	if res:find("MAPOK", 1, true) then

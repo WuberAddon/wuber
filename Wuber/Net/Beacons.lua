@@ -189,7 +189,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.service, d.serviceRefused = W.CleanService(f[6], name)
 	d.state = STATES[f[7] or ""] and f[7] or "paused"
 	d.team = netInt(f[8], 1, 3, 1)
-	d.seats = netInt(f[9], 0, 40, 0)
+	d.seats = netInt(f[9], 0, 40, nil) -- (empty or garbled: unknown, never 0 = "Group full"; only her own 0 is full)
 	d.faction = (faction == "H" or faction == "A") and faction or nil
 	local ver = (f[11] or ""):gsub("%-.*$", ""):gsub("[^%d%.]", "") -- "2.3.3-rc1": 2.3.3, never 2.3.31
 	d.ver = ver ~= "" and ver:sub(1, 12) or nil
@@ -507,7 +507,7 @@ local function normaliseBeacon(b)
 		service = service,
 		state = STATES[state or ""] and state or "open",
 		team = clamp(localInt(pick(b, "team", 8)) or 1, 1, 3),
-		seats = clamp(localInt(pick(b, "seats", 9)) or 0, 0, 40),
+		seats = localInt(pick(b, "seats", 9)) and clamp(localInt(pick(b, "seats", 9)), 0, 40) or nil, -- (a driver addon that gives none: unknown, field 9 goes empty)
 		onCall = b.onCall == true or nil,
 	}
 end
@@ -543,7 +543,7 @@ local beaconedPrices = {} -- price -> when last beaconed (channel/community: 150
 local whisperPrices = {}  -- price -> when last whispered (whisper/guild/group: NETK.PRICE_GRACE_WHISPER, 360 s)
 
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
-	return table.concat({ b.dest, tostring(b.mapID), b.price, b.service, b.state, b.team, b.seats,
+	return table.concat({ b.dest, tostring(b.mapID), b.price, b.service, b.state, b.team, tostring(b.seats),
 		b.badge or "", tostring(b.queue), b.unlisted and "u" or "", b.summoner or "", b.danger or 0, b.showPass and "s" or "",
 		b.onCall and "c" or "", b.ahead or "" }, "|")
 	-- (2.4) the verified count (b.rank) is not part of it, like the average summon time: a new count rides the next

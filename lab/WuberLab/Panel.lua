@@ -457,7 +457,7 @@ function L.LeylinesNoChannel()
 		local orig = W.CheckChannel
 		L.leyCheckChannel = orig
 		W.CheckChannel = function() return false end
-		pcall(_G.LeaveChannelByName, W.CHANNEL)
+		if L.ChanGuard then L.ChanGuard.leave(W.CHANNEL) end -- (ChanGuard.lua: a name of Wuber's, tests allowed)
 		local after = type(W.After) == "function" and W.After or function(_, f) f() end
 		after(3, function() pcall(orig, false) end) -- (Wuber notices it is gone, and does not join again)
 	end
@@ -1122,6 +1122,12 @@ function L.Slash(msg)
 				L.Say("usage: /lab pioneer <n> | stop")
 			end
 		end
+	elseif cmd == "chantests" then -- (ChanGuard.lua) channel tests on the live game: on / off, account-wide
+		local r = rest:lower()
+		if r == "on" or r == "off" then L.ChanGuard.setSwitch(r == "on") end
+		L.Say("channel tests on the live game: " .. (L.ChanGuard.switchOn() and "on" or "off")
+			.. (L.ChanGuard.streaming() and " (Streaming is on in Wuber's settings: they stay off on this character)" or "")
+			.. "; usage: /lab chantests on | off")
 	elseif cmd == "leylines" then
 		local r = rest:lower()
 		if r == "on" then L.LeylinesSet(true)

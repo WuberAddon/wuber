@@ -357,7 +357,9 @@ local function buildConfirm(body)
 		local d = s.last
 		if not d then return nil end
 		local line = W.Lf("%s summons you to %s.", d.who or d.name, W.PlaceLabel(d.dest))
-		if d.team >= 3 then
+		if not d.team then
+			return line -- (crew unknown: say nothing)
+		elseif d.team >= 3 then
 			return line .. " " .. W.L["Their crew clicks the portal: nobody else needed."]
 		elseif not d.onCall then
 			return line .. " " .. W.Plural(3 - d.team, "Bring %d friend to click the portal.", "Bring %d friends to click the portal.")
@@ -681,7 +683,9 @@ local function buildConfirm(body)
 		s.map.routeDest = (not atDest) and d.dest or nil
 		card.service:SetText(d.service)
 		local crew = nil
-		if d.team >= 3 then
+		if not d.team then
+			crew = nil -- (crew unknown: say nothing)
+		elseif d.team >= 3 then
 			crew = W.L["Crew ready"]
 		elseif not d.onCall then
 			crew = W.Plural(3 - d.team, "Bring %d friend", "Bring %d friends")
@@ -1225,8 +1229,8 @@ local function aboutLines(d)
 			lines[#lines + 1] = W.Lf("%s over the usual %s to %s", money(diff), money(usual), W.PlaceLabel(d.dest))
 		end
 	end
-	local team = N(d.team) or 0
-	lines[#lines + 1] = team >= 3 and W.L["Their crew clicks the portal"] or W.L["Bring friends to click the portal"]
+	local team = N(d.team) -- (nil: crew unknown, a told row: no line)
+	if team then lines[#lines + 1] = team >= 3 and W.L["Their crew clicks the portal"] or W.L["Bring friends to click the portal"] end
 	return lines
 end
 Mod.aboutLines = aboutLines
