@@ -13,7 +13,8 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 -- asked for through a variable, which the scan cannot read (as tests/fga/f_dead_events_test.lua lists them)
 local DYNAMIC = { "CAN_LOCAL_WHISPER_TARGET_RESPONSE", "CLUB_ADDED", "CLUB_REMOVED", "CLUB_STREAMS_LOADED", "CLUB_STREAM_ADDED",
 	"CLUB_STREAM_REMOVED", "INITIAL_CLUBS_LOADED", "CLUB_MEMBER_ROLE_UPDATED", "CLUB_INVITATION_ADDED_FOR_SELF",
-	"CLUB_INVITATION_REMOVED_FOR_SELF", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER" }
+	"CLUB_INVITATION_REMOVED_FOR_SELF", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
+	"PLAYER_ALIVE", "PLAYER_UNGHOST" }
 
 -- Known to the fake, asked for by Wuber, fired by no helper of the fake (only by a test's own c:fire). Each line: why.
 local NEVER_FIRED = {
@@ -24,6 +25,9 @@ local NEVER_FIRED = {
 	UI_SCALE_CHANGED = "the fake's UI scale is fixed when a client is made",
 	ENCOUNTER_START = "the fake has no boss fights",
 	ENCOUNTER_END = "the fake has no boss fights",
+	PLAYER_DEAD = "the fake's players never die; a test sets UnitIsDeadOrGhost and fires it",
+	PLAYER_ALIVE = "the fake's players never die, so none comes back to life",
+	PLAYER_UNGHOST = "the fake's players are never ghosts",
 	CLUB_REMOVED = "World:addClub adds a community; nothing removes one",
 	CLUB_STREAMS_LOADED = "the fake's communities have their streams at once",
 	CLUB_STREAM_ADDED = "the fake's communities never gain a stream",
