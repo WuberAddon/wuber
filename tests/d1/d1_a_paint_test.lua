@@ -178,6 +178,9 @@ test("d1 a: three kinds of button: gold main, raised second, link without a fill
 	T.clean(w)
 end)
 
+-- The one exception, by the maintainer's approved drawing: "Say thanks" (violet with ink words) above the gold Done.
+local DRAWN_VIOLET = { ["UI/Rider/Done.lua"] = 'T.Pill(box, W.L["Say thanks"], "violet"' }
+
 test("d1 a: no screen builds a pill in the old violet style", function()
 	local found = {}
 	local n = 0
@@ -185,6 +188,10 @@ test("d1 a: no screen builds a pill in the old violet style", function()
 		for _, path in ipairs(T.H.listFiles(T.dir .. "/../Wuber/" .. folder, "lua")) do
 			n = n + 1
 			local src = T.readFile(path) or ""
+			for rel, line in pairs(DRAWN_VIOLET) do
+				local at, to = src:find(line, 1, true)
+				if at and path:gsub("\\", "/"):sub(-#rel) == rel then src = src:sub(1, at - 1) .. src:sub(to + 1) end -- (that one button only)
+			end
 			if src:find('T%.Pill%([^\n]-,%s*"violet"') then found[#found + 1] = path end
 		end
 	end

@@ -1717,6 +1717,21 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- (say thanks) the card after a summon from a seller heard in chat: tests/layout/thanks_screens.lua. Only when asked for (the global
+	-- WUBER_THANKS_SHOTS): tests/heard/g_thanks_layout_test.lua shoots it in every language. A screen of the whole sweep needs a row in the
+	-- Lab's Auto check first; give it one and take this condition out.
+	if rawget(_G, "WUBER_THANKS_SHOTS") or (os and os.getenv and os.getenv("WUBER_THANKS_SHOTS")) then
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/thanks_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
 	return added
 end
 

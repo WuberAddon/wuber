@@ -2126,7 +2126,7 @@ L["{service}: we summon to {places}. Where would you like to go? Whisper me the 
 L["{summoner}: please summon {name}"] = "{summoner}: bitte {name} beschwören"
 L["Summon coming from {caster} - accept it when it pops"] = "Beschwörung von {caster} kommt - nimm sie an, wenn sie erscheint"
 L["Summoning {name} - click the portal please"] = "Beschwöre {name} - bitte klickt das Portal"
-L["Book me in one tap next time: get the Wuber addon on CurseForge (search \"Wuber\")."] = "Buche mich beim nächsten Mal mit einem Klick: Hol dir das Wuber-Addon auf CurseForge (suche nach „Wuber“)."
+L["Thanks for riding with me! You can also book me with the Wuber addon."] = "Danke, dass du mit mir gefahren bist! Du kannst mich auch mit dem Wuber-Addon buchen."
 L["Sorry {name}, I've moved to {dest} - no summon to {from} right now."] = "Tut mir leid, {name}, ich bin jetzt in {dest} - gerade keine Beschwörung nach {from}."
 L["You can still pay by mail, {name}: send {due} to {payto} by mail, subject Wuber."] = "Du kannst trotzdem per Post zahlen, {name}: Schicke {due} per Post an {payto}, Betreff Wuber."
 L["You're next, {name}. I'll invite you as soon as there is room."] = "Du bist als Nächstes dran, {name}. Ich lade dich ein, sobald Platz ist."
@@ -4625,6 +4625,19 @@ L["Chat requests are read better, and status texts now say only what Wuber knows
 -- Net/Slots.lua (the line while Wuber is off its own channel)
 L["Too many chat channels for Wuber. Leave one: type /leave and its number."] = "Zu viele Chatkanäle für Wuber. Verlasse einen: gib /leave und seine Nummer ein."
 L["Wuber isn't on its channel. It keeps trying; whispers still work."] = "Wuber ist nicht in seinem Kanal. Es versucht es weiter; Flüstern geht noch."
+
+-- Wuber/Net/Heard.lua, Wuber/UI/Rider/Done.lua, Wuber/UI/Settings/Rows.lua (say thanks)
+L["You're here"] = "Du bist da"
+L["Good summon from %s?"] = "Gute Beschwörung von %s?"
+L["%s sells summons in chat and isn't on Wuber yet."] = "%s verkauft Beschwörungen im Chat und ist noch nicht bei Wuber."
+L["Say thanks"] = "Danke sagen"
+L["Puts a message in your chat box. You press Enter."] = "Schreibt eine Nachricht in dein Chatfeld. Du drückst Enter."
+L["You found %s in \"Heard in chat\""] = "Du hast %s unter „Im Chat gehört“ gefunden"
+L["Puts %s in your chat box. Nothing is sent until you press Enter."] = "Schreibt %s in dein Chatfeld. Nichts wird gesendet, bis du Enter drückst."
+L["Back to the drivers. Wuber won't ask about this player again."] = "Zurück zu den Fahrern. Wuber fragt bei diesem Spieler nicht noch einmal."
+L["Say thanks to drivers without Wuber"] = "Fahrern ohne Wuber danken"
+L["A card after a summon from a seller you found in \"Heard in chat\"."] = "Eine Karte nach der Beschwörung durch einen Anbieter aus „Im Chat gehört“."
+L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."] = "Nach der Beschwörung bietet der Fahrt-Tab an, ein Dankeschön in dein Chatfeld zu schreiben. Du drückst Enter; Wuber sendet es nie. Wuber merkt sich auf diesem PC, wem du gedankt oder bei wem du auf Fertig gedrückt hast, und fragt so nur einmal pro Spieler. Aus: keine Karte."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "DU BIST OFFEN · Fahrgäste sehen dich in %s für %s"

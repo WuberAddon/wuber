@@ -61,7 +61,7 @@ DR.TEMPLATES = {
 	raidsum = "Summon coming from {caster} - accept it when it pops",
 	raidclick = "Summoning {name} - click the portal please",
 	-- round 9 (Y1): only when the driver picks "Get Wuber" for a rider who came without the app (Drive.Book)
-	getapp = "Book me in one tap next time: get the Wuber addon on CurseForge (search \"Wuber\").",
+	getapp = "Thanks for riding with me! You can also book me with the Wuber addon.",
 	-- to a rider we told something, dropped because the driver left the place they asked for
 	-- (not in TEMPLATE_ORDER: not edited in Messages; {from} is the place they asked for)
 	moved = "Sorry {name}, I've moved to {dest} - no summon to {from} right now.",
