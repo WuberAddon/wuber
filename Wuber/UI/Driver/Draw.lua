@@ -1767,10 +1767,11 @@ function D.PaintOpenHeader(card, width, small)
 	card.title:SetWidth(math.max(40, w - 24))
 	card.title:ClearAllPoints()
 	local padY = slimOpen and 2 or ((spec.kind == "open" and not spec.sub) and 4 or 8)
-	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -padY)
-	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -padY)
+	local shift = card.markShift or 0 -- (Reach.lua: room for its mark before the words; the width stays, so the lines and the height do)
+	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12 + shift, -padY)
+	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12 + shift, -padY)
 	card.title:SetText(spec.title)
-	card.title:SetTextColor(T.RGB(spec.colour))
+	card.title:SetTextColor(T.RGB(spec.kind == "open" and card.markTone or spec.colour)) -- (no green words beside a red or amber mark)
 	if T.Fit then pcall(T.Fit, card.title) end
 	local titleH = math.max(oneLine and 18 or 14, math.ceil(N(T.Try(card.title, "GetStringHeight")) or (oneLine and 18 or 14)))
 	local hy = padY + titleH
@@ -1816,10 +1817,16 @@ local function drawOpenHeader(v, y)
 	local card = v.openHeader
 	if not card then return y end
 	local shown, h = D.PaintOpenHeader(card, SLOT_W)
-	if not shown then return y end
+	if not shown then
+		-- a sheet hides the header; under "Can riders see you?", opened from it, its place stays: no rider moves when the sheet opens or closes
+		if D.ReachSheetUp and D.ReachSheetUp() then return y + (v.openHeaderTook or 0) end
+		v.openHeaderTook = nil
+		return y
+	end
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	return y + h + (h <= 22 and 4 or 8)
+	v.openHeaderTook = h + (h <= 22 and 4 or 8)
+	return y + v.openHeaderTook
 end
 
 local function drawConsoleNote(v, field, y, text, tone)

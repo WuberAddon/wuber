@@ -1,6 +1,7 @@
 -- "Can riders see you?": the row under the Drive slot and its check sheet. Loaded by tests/run.lua with its
 -- helper table T. The row shows only while Open (also when the big button is docked over the slot), its disc takes its
--- colour from the level, a tap opens the sheet, Escape closes it; the 5 s ticker runs only while Open.
+-- colour from the level, a tap opens the sheet, Escape closes it; the 5 s ticker runs only while Open. With riders on the page
+-- the row is a mark in the header.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -164,6 +165,141 @@ test("reach row: the spinner is still with effects off, and the 5 s ticker runs 
 	ok(not D.ReachTicking(), "stopped once closed")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- Riders come first: with riders on the page the row is a mark in the header, and nothing it says moves a rider
+---------------------------------------------------------------------------
+
+-- n riders in the queue from now on (0: nobody)
+local function queue(w, W, DR, n)
+	local t0 = (w.now and w.now()) or 0
+	local cs = {}
+	for i, name in ipairs({ "Dan Rider", "Eve Night", "Gus Hill" }) do
+		if i <= n then cs[i] = { name = name, key = name:lower(), state = i == 1 and "lead" or "queued", at = t0 - 10 * i, wantsPrice = true } end
+	end
+	W.db.holdTip = true
+	DR.Sorted = function() return cs end
+	DR.customers = {}
+	for _, c in ipairs(cs) do DR.customers[c.key] = c end
+	W.Driver.RefreshNow()
+	w:advance(1)
+	W.Driver.RefreshNow()
+end
+
+local function tops(v, n)
+	local out = {}
+	for i = 1, n do
+		ok(v.rows[i] and v.rows[i]:IsShown(), "rider " .. i .. " is listed")
+		out[i] = v.rows[i]:GetTop()
+	end
+	return out
+end
+
+test("reach row: with riders waiting there is no row, and the riders stand exactly where they stand without this feature, whatever it says", function()
+	for _, n in ipairs({ 1, 3 }) do
+		local w, a, W, DR, D, open, pick = console("ok")
+		local v = D.ui.console
+		queue(w, W, DR, n)
+		local real = D.DrawReach
+		D.DrawReach = nil
+		v.reach:Hide()
+		v.openHeader.markShift = nil
+		if v.reachMark then v.reachMark:Hide() end
+		D.RefreshNow()
+		local want, high = tops(v, n), v.openHeader:GetHeight()
+		D.DrawReach = real
+		for _, lv in ipairs({ "ok", "check", "warn", "bad", "ok" }) do
+			pick.level = lv
+			D.RefreshNow()
+			w:advance(1)
+			ok(not v.reach:IsShown(), lv .. ": no full row")
+			ok(v.openHeader:IsShown() and v.reachMark and v.reachMark:IsVisible(), lv .. ": the mark is in the header")
+			eq(v.reachMark.level, lv, lv .. ": the mark's level")
+			eq(v.openHeader:GetHeight(), high, lv .. ": the header is as high as without the mark")
+			local r, g = v.openHeader.title:GetTextColor()
+			ok((g > r) == (lv == "ok" or lv == "check"), lv .. ": the header's words are green only when nothing is wrong")
+			for i, y in ipairs(tops(v, n)) do eq(y, want[i], lv .. ": rider " .. i .. " of " .. n .. " has not moved") end
+			ok(not v.reachMark.spinning, lv .. ": the mark stands still")
+		end
+		T.clean(w)
+	end
+end)
+
+test("reach row: the row goes when the first rider comes and returns when the last one has gone", function()
+	local w, a, W, DR, D = console("ok")
+	local v = D.ui.console
+	ok(v.reach:IsShown() and not (v.reachMark and v.reachMark:IsShown()), "nobody: the row, no mark")
+	local title = v.openHeader.title:GetLeft()
+	queue(w, W, DR, 1)
+	ok(not v.reach:IsShown() and v.reachMark:IsShown(), "a rider: the mark, no row")
+	ok(v.openHeader.title:GetLeft() > v.reachMark.disc:GetRight(), "the mark stands before the words")
+	queue(w, W, DR, 0)
+	ok(v.reach:IsShown() and not v.reachMark:IsShown(), "nobody again: the row, no mark")
+	eq(v.openHeader.title:GetLeft(), title, "the header's words are back in their place")
+	T.clean(w)
+end)
+
+test("reach row: cards about a rider who left count as riders: the row does not push their buttons", function()
+	local w, a, W, DR, D = console("ok")
+	local v = D.ui.console
+	DR.LeftEarlyList = function() return { { key = "dan moss", name = "Dan Moss", why = "left" } } end
+	D.RefreshNow()
+	w:advance(1)
+	ok(v.leftEarly and v.leftEarly:IsShown(), "the card shows")
+	ok(not v.reach:IsShown() and v.reachMark:IsShown(), "the mark, no row")
+	T.clean(w)
+end)
+
+test("reach row: a click on the mark opens the check sheet; no rider moves when it opens or closes", function()
+	local w, a, W, DR, D, open, pick = console("bad")
+	local v = D.ui.console
+	queue(w, W, DR, 3)
+	local before = tops(v, 3)
+	a:clickOn(v.reachMark)
+	w:advance(1)
+	D.RefreshNow()
+	ok(D.SheetOpen() and D.ReachSheetUp(), "the check sheet is open")
+	ok(has(a, "Fix first"), "with what to fix")
+	for i, y in ipairs(tops(v, 3)) do eq(y, before[i], "sheet open: rider " .. i .. " has not moved") end
+	a:pressEscape()
+	w:advance(1)
+	D.RefreshNow()
+	ok(not D.SheetOpen(), "closed")
+	for i, y in ipairs(tops(v, 3)) do eq(y, before[i], "sheet closed: rider " .. i .. " has not moved") end
+	T.clean(w)
+end)
+
+test("reach row: closed, no mark either", function()
+	local w, a, W, DR, D, open = console("bad")
+	local v = D.ui.console
+	queue(w, W, DR, 1)
+	ok(v.reachMark:IsShown(), "open: the mark")
+	open.v = false
+	D.RefreshNow()
+	w:advance(1)
+	ok(not v.reachMark:IsShown(), "closed: no mark")
+	T.clean(w)
+end)
+
+for _, loc in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+	test("reach row: " .. loc .. ": the mark takes no height from the header and cuts none of its words", function()
+		local w, a, W, DR, D = console("bad", loc)
+		local v = D.ui.console
+		queue(w, W, DR, 1)
+		local card = v.openHeader
+		local high, cut, wide = card:GetHeight(), card.title:IsTruncated(), card.title:GetWidth()
+		ok(v.reachMark:IsVisible(), "the mark shows")
+		local real = D.DrawReach
+		D.DrawReach = nil
+		card.markShift = nil
+		D.RefreshNow()
+		eq(high, card:GetHeight(), "the same height")
+		eq(cut, card.title:IsTruncated(), "the same words")
+		eq(wide, card.title:GetWidth(), "the same room for the words")
+		D.DrawReach = real
+		T.clean(w)
+	end)
+end
 
 ---------------------------------------------------------------------------
 -- Fit: the longest states in every language; nothing is cut, the row and the sheet hold their words

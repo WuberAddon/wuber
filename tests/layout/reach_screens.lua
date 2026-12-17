@@ -1,5 +1,5 @@
--- Layout scenes for "Can riders see you?": the Drive tab's row and its check sheet over sixteen states (the row alone) and seven of them with the sheet open, so the
--- sweep draws every line of the row and the sheet. Each scene runs the tour's console_open, stands in for what the game says
+-- Layout scenes for "Can riders see you?": the Drive tab's row over its states (nobody waiting: the row shows only then), the mark in the
+-- header over three riders, and the check sheet over seven states, so the sweep draws every line of the row and the sheet. Each scene runs the tour's console_open, stands in for what the game says
 -- (the facts D.ReachFacts reads: shot stubs, put back before the next screen), then opens the sheet. Installed by
 -- tests/layout/extra_screens.lua. The Lab's Auto check has its own copy of each in AutoLayout2.lua (same ids, titles and facts).
 local X = {}
@@ -15,7 +15,7 @@ local GOOD = {
 	othersLive = 60, others = nil, rider = nil, most = nil,
 }
 
--- { id, title, what the game says over GOOD, the check sheet open over the console }
+-- { id, title, what the game says over GOOD, the check sheet open over the console, riders waiting (the mark, not the row) }
 local SCENES = {
 	{ "reach_ok", "Driver console: the Can riders see you? row, all green", { }, false },
 	{ "reach_full", "Driver console: the Can riders see you? row, Group full and not on the riders' channel (the 17 Dec case)", { seats = 0, bstate = "busy", groupSize = 5, joinedLive = false, echoLive = false, echoOn = "WuberNet", othersLive = NONE }, false },
@@ -34,6 +34,9 @@ local SCENES = {
 	{ "reach_noproof", "Driver console: the Can riders see you? row, own echo, no other Wuber heard", { othersLive = NONE, others = NONE }, false },
 	{ "reach_joining", "Driver console: the Can riders see you? row, just opened, joining", { echoLive = false, echoOn = NONE, joinedLive = true, age = 20 }, false },
 	{ "reach_echo", "Driver console: the Can riders see you? row, my messages do not come back", { echoLive = false, doubt = true, echoOn = NONE, othersLive = NONE }, false },
+	{ "reach_mark_ok", "Driver console, three riders: the Can riders see you? mark in the header, all green", { }, false, true },
+	{ "reach_mark_check", "Driver console, three riders: the Can riders see you? mark in the header, checking", { othersLive = NONE, others = NONE }, false, true },
+	{ "reach_mark_full", "Driver console, three riders: the Can riders see you? mark in the header, Group full and not on the riders' channel (the 17 Dec case)", { seats = 0, bstate = "busy", groupSize = 5, joinedLive = false, echoLive = false, echoOn = "WuberNet", othersLive = NONE }, false, true },
 	{ "reach_sheet_ok", "Driver console, the Can riders see you? sheet over it: all green", { rider = 120 }, true },
 	{ "reach_sheet_full", "Driver console, the Can riders see you? sheet over it: Group full and not on the riders' channel (the 17 Dec case)", { seats = 0, bstate = "busy", groupSize = 5, joinedLive = false, echoLive = false, echoOn = "WuberNet", othersLive = NONE }, true },
 	{ "reach_sheet_away", "Driver console, the Can riders see you? sheet over it: paused: away", { bstate = "paused", auto = "away" }, true },
@@ -68,6 +71,10 @@ function X.install(L, W)
 				t.shotStubs = t.shotStubs or {}
 				t.shotStubs[#t.shotStubs + 1] = { d, "ReachFacts", d.ReachFacts }
 				K.stub(d, "ReachFacts", function() return f end)
+				if not (sc[4] or sc[5]) then -- nobody waiting: the full row
+					t.shotStubs[#t.shotStubs + 1] = { w.Drive, "Sorted", w.Drive.Sorted }
+					K.stub(w.Drive, "Sorted", function() return {} end)
+				end
 				if type(d.RefreshNow) == "function" then d.RefreshNow() end
 				if not sc[4] then return true end
 				if type(d.ShowSheet) ~= "function" or not d.ShowSheet("reach") then return "no check sheet" end

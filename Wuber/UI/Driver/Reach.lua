@@ -1,14 +1,17 @@
 -- Module: UI.Driver.Reach
 -- Purpose: "Can riders see you?": ONE row under the Drive slot while Open (a coloured disc, a body line, a muted
 --   caption, a "N more" chip, a chevron) and the check sheet it opens (six checks, a "Fix first" card, Check again, Close).
+--   Riders come first: while anyone is on the page (a rider in the queue, or a card about one) the row is gone and a small still
+--   mark before the words of the "YOU ARE OPEN" header takes its place: same colours, same sheet, its words in the tooltip. The
+--   mark takes no height and no text width, whatever it says, so it never moves a rider. (No header, as while paused: no mark.)
 --   The state is pure: D.ReachState(now, facts) decides from a facts table that D.ReachFacts reads from the game (nothing is
 --   sent, nothing is joined, nothing is written down). First match wins: not listed, paused, Group full, busy, rest or 24 h
 --   pause, the riders' channel, the driver's messages not coming back, riders elsewhere, then checking, then ok. GREEN ONLY WITH PROOF:
 --   the driver's own echo on the driver's faction channel within 10 min AND (another Wuber heard on that channel within 5 min OR a rider
 --   asked within 15 min). WuberNet's echoes and voices never count, the driver's own echo alone never counts; unsure is "check".
 --   Net.Channels, Net.ChannelSlots and Net.Base are only read (type-checked, under pcall).
--- API: D.ReachState, D.ReachFacts, D.DrawReach, D.ReachReset, D.ReachTicking, D.screens.reach
--- Internals: decide (the pure rule), readFacts, span, ensureRow/paintRow, makeSheet/paintSheet, the 5 s ticker
+-- API: D.ReachState, D.ReachFacts, D.DrawReach, D.ReachSheetUp, D.ReachReset, D.ReachTicking, D.screens.reach
+-- Internals: decide (the pure rule), readFacts, span, ensureRow/paintRow, ridersHere, ensureMark/paintMark, makeSheet/paintSheet, the 5 s ticker
 -- Uses: UI.Driver.State, UI.Driver.Draw
 -- Later: UI.Driver.Console (D.ShowSheet, D.SheetOpen, D.Refresh, D.WrapLines), UI.Driver.Screens (D.screens, UI.drive),
 --   Net.Channels, Net.ChannelSlots, Net.Base (read at run time)
@@ -297,7 +300,8 @@ function D.ReachFacts(t) return readFacts(t or now()) end
 -- The row under the Drive slot
 ---------------------------------------------------------------------------
 
-local function paintDisc(r, level)
+-- (calm: the mark in the header never turns)
+local function paintDisc(r, level, calm)
 	local col = COL[level] or COL.check
 	if level == "check" then
 		r.disc:SetVertexColor(T.RGB("line"))
@@ -312,7 +316,7 @@ local function paintDisc(r, level)
 	setShown(r.arc, level == "check")
 	-- the arc turns unless effects are off (or Reduce motion: A.Spin itself stands still then)
 	local still = W.FX and type(W.FX.Mode) == "function" and W.FX.Mode() == "off"
-	r.spinning = level == "check" and not still
+	r.spinning = level == "check" and not still and not calm
 	local sp = r.arc.wuberSpin
 	if r.spinning then A.Spin(r.arc, 1)
 	elseif sp then
@@ -370,17 +374,19 @@ local function paintRow(v, s)
 	r.title:SetTextColor(T.RGB(LINE_COL[s.level] or "white"))
 	local chipW = 0
 	if chip then
-		r.more.text:SetText(W.Lf("%d more", s.more))
-		chipW = math.ceil(N(r.more.text:GetStringWidth()) or 40) + 14
+		-- (the kit's measure, not the label's own answer: that one is short on a first draw, before the font is in)
+		local words = W.Lf("%d more", s.more)
+		r.more.text:SetText(words)
+		chipW = math.ceil(N(T.FitWidth(nil, words, "caption", "bold")) or 40) + 14
 		r.more.text:SetWidth(chipW - 6)
 	end
 	-- the chip sits after the title's last word; a title too long for that (a language with no spaces) keeps its width and the chip goes under it
 	r.title:SetWidth(TEXT_W)
 	D.WrapLines(r.title, 2)
 	r.title:SetText(s.line or "")
-	local below = false
+	local below, one = false, 0
 	if chip then
-		local one = N(r.title:GetStringWidth()) or 0
+		one = math.ceil(N(T.TextWidth(r.title)) or 0)
 		if one + chipW + 10 > TEXT_W then
 			below = true
 		else
@@ -400,7 +406,7 @@ local function paintRow(v, s)
 	local h = math.max(48, 8 + top + (ch > 0 and ch + 2 or 0) + 8)
 	r:SetHeight(h)
 	if chip then
-		local tw = math.min(math.ceil(N(r.title:GetStringWidth()) or 0), TEXT_W - chipW - 4)
+		local tw = math.min(one, TEXT_W - chipW - 4)
 		r.more:SetSize(chipW, 18)
 		r.more:ClearAllPoints()
 		if below then r.more:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -(8 + th + 2))
@@ -410,6 +416,70 @@ local function paintRow(v, s)
 		r.more:Hide()
 	end
 	return h
+end
+
+---------------------------------------------------------------------------
+-- The mark in the "YOU ARE OPEN" header, while riders are on the page
+---------------------------------------------------------------------------
+
+-- anything on the page about a rider: the queue, "Left after the summon", "Left before the summon", a scroll warning
+local function ridersHere()
+	if #StateMod.Queue() > 0 or #StateMod.List("LeftUnpaidList") > 0 or #StateMod.List("LeftEarlyList") > 0 then return true end
+	local abuse = W.Drive and W.Drive.scrollAbuse
+	for _, a in pairs(type(abuse) == "table" and abuse or {}) do
+		if type(a) == "table" and not a.dismissed then return true end
+	end
+	return false
+end
+
+-- The header's words start MARK_SHIFT further right and end as much further right (Draw.lua D.PaintOpenHeader reads
+-- card.markShift): the same width, so the same lines and the same height with the mark and without it. A warning also gives the
+-- header's words its colour (card.markTone).
+local MARK_SHIFT = 10
+
+local function ensureMark(v)
+	local card = v.openHeader
+	if v.reachMark or not card then return v.reachMark end
+	local m = CreateFrame("Button", nil, card)
+	-- the whole line is the target (a 14 px disc is a small one); the header's own pills are below it
+	m:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+	m:SetPoint("BOTTOMRIGHT", card.title, "BOTTOMRIGHT", 0, -2)
+	m.disc = T.Circle(m, 14, "line", "ARTWORK", 1)
+	m.disc:SetPoint("RIGHT", card.title, "LEFT", -3, 0)
+	m.inner = T.Circle(m, 11, "panel", "ARTWORK", 2)
+	m.inner:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
+	m.tick = T.Icon(m, "check", 10, "ink", "OVERLAY")
+	m.tick:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
+	m.bang = T.Text(m, "caption", "ink", "CENTER", "bold")
+	m.bang:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
+	m.bang:SetText("!")
+	m.arc = T.Icon(m, "arc", 8, "accent", "OVERLAY")
+	m.arc:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
+	T.Tip(m, function(self) return self.line or "" end, function(self) return self.todo or "" end)
+	safeScript(m, "OnClick", function() D.ShowSheet("reach") end)
+	T.Press(m, {})
+	v.reachMark = m
+	return m
+end
+
+-- s: the state to show, or nil (no mark: the header as it was)
+local function paintMark(v, s)
+	local card = v.openHeader
+	if not card then return end
+	local m = s and ensureMark(v) or v.reachMark
+	card.markShift = s and MARK_SHIFT or nil
+	card.markTone = s and (s.level == "bad" or s.level == "warn") and COL[s.level] or nil
+	if not m then return end
+	setShown(m, s ~= nil)
+	if not s then return end
+	m.level, m.key, m.line, m.todo = s.level, s.key, s.line, s.todo
+	paintDisc(m, s.level, true)
+end
+
+-- the check sheet is open (Draw.lua keeps the header's place then, so the riders stay where they are under it)
+function D.ReachSheetUp()
+	local s = W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
+	return type(s) == "table" and type(s.frame) == "table" and s.frame.open == true
 end
 
 local function startTicker()
@@ -436,16 +506,24 @@ function D.ReachTicking() return ticker ~= nil end
 local makeSheet -- (below)
 
 -- (drawConsole, one hook line) lays the row at y; returns the y under it. Nothing while closed, raid or a helper's window.
+-- With riders on the page: no row, the mark in the header (drawn right after this), and y comes back as it was.
 function D.DrawReach(v, y)
 	if type(v) ~= "table" or not v.scroll then return y end
 	if D.screens and not D.screens.reach then D.screens.reach = makeSheet end
 	local s = D.Role() == "driver" and D.ReachState(now()) or nil
 	if not s then
 		if v.reach then v.reach:Hide() end
+		paintMark(v, nil)
 		D.ReachStop()
 		return y
 	end
 	startTicker()
+	if ridersHere() then
+		if v.reach then v.reach:Hide() end
+		paintMark(v, s)
+		return y
+	end
+	paintMark(v, nil)
 	local h = paintRow(v, s)
 	v.reach:ClearAllPoints()
 	v.reach:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)

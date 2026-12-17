@@ -2127,7 +2127,7 @@ screen({ id = "console_on_call", side = "driver", unfold = false,
 	end })
 
 ---------------------------------------------------------------------------
--- tests/layout/reach_screens.lua: "Can riders see you?": the row over sixteen states of what the game says, and the check sheet over seven of them
+-- tests/layout/reach_screens.lua: "Can riders see you?": the row over the states of what the game says (nobody waiting), the header's mark over three riders, and the check sheet
 ---------------------------------------------------------------------------
 
 do
@@ -2140,7 +2140,7 @@ do
 		paused24 = false, pauseHours = 0, resting = false, restLeft = 0, doubt = false,
 		othersLive = 60, others = nil, rider = nil, most = nil,
 	}
-	-- { id, title, what the game says over GOOD, the check sheet open over the console }
+	-- { id, title, what the game says over GOOD, the check sheet open over the console, riders waiting (the mark, not the row) }
 	for _, sc in ipairs({
 		{ "reach_ok", "Driver console: the Can riders see you? row, all green", { }, false },
 		{ "reach_full", "Driver console: the Can riders see you? row, Group full and not on the riders' channel (the 17 Dec case)", { seats = 0, bstate = "busy", groupSize = 5, joinedLive = false, echoLive = false, echoOn = "WuberNet", othersLive = NONE }, false },
@@ -2159,6 +2159,9 @@ do
 		{ "reach_noproof", "Driver console: the Can riders see you? row, own echo, no other Wuber heard", { othersLive = NONE, others = NONE }, false },
 		{ "reach_joining", "Driver console: the Can riders see you? row, just opened, joining", { echoLive = false, echoOn = NONE, joinedLive = true, age = 20 }, false },
 		{ "reach_echo", "Driver console: the Can riders see you? row, my messages do not come back", { echoLive = false, doubt = true, echoOn = NONE, othersLive = NONE }, false },
+		{ "reach_mark_ok", "Driver console, three riders: the Can riders see you? mark in the header, all green", { }, false, true },
+		{ "reach_mark_check", "Driver console, three riders: the Can riders see you? mark in the header, checking", { othersLive = NONE, others = NONE }, false, true },
+		{ "reach_mark_full", "Driver console, three riders: the Can riders see you? mark in the header, Group full and not on the riders' channel (the 17 Dec case)", { seats = 0, bstate = "busy", groupSize = 5, joinedLive = false, echoLive = false, echoOn = "WuberNet", othersLive = NONE }, false, true },
 		{ "reach_sheet_ok", "Driver console, the Can riders see you? sheet over it: all green", { rider = 120 }, true },
 		{ "reach_sheet_full", "Driver console, the Can riders see you? sheet over it: Group full and not on the riders' channel (the 17 Dec case)", { seats = 0, bstate = "busy", groupSize = 5, joinedLive = false, echoLive = false, echoOn = "WuberNet", othersLive = NONE }, true },
 		{ "reach_sheet_away", "Driver console, the Can riders see you? sheet over it: paused: away", { bstate = "paused", auto = "away" }, true },
@@ -2177,6 +2180,7 @@ do
 				for k, v in pairs(GOOD) do f[k] = v end
 				for k, v in pairs(sc[3]) do if v == NONE then f[k] = nil else f[k] = v end end
 				if shotStub(d, "ReachFacts", function() return f end) == false then return "no shot stub (L.PhotoKit)" end
+				if not (sc[4] or sc[5]) then shotStub(w.Drive, "Sorted", function() return {} end) end -- nobody waiting: the full row
 				refreshUI(w)
 				if not sc[4] then return true end
 				if type(d.ShowSheet) ~= "function" or not d.ShowSheet("reach") then return "no check sheet" end
