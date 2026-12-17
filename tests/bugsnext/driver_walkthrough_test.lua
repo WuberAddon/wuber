@@ -1,9 +1,8 @@
 -- Driver walkthrough proof tests (expected failures on origin/main; un-pend as each issue is fixed).
 local T = ...
-local pending, ok, eq = T.pending, T.ok, T.eq
+local test, ok, eq = T.test, T.ok, T.eq
 
-pending("driver walkthrough: Simple-mode Warlock with no crew reaches console after finishing wizard",
-	"#1031: Simple-mode Warlock with no crew returns to Welcome after finishing wizard",
+test("driver walkthrough: Simple-mode Warlock with no crew reaches console after finishing wizard",
 	function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000 })
@@ -26,8 +25,7 @@ pending("driver walkthrough: Simple-mode Warlock with no crew reaches console af
 	eq(d.W.Driver.Mode(), "console", "Mode() should return console after wizard is completed")
 end)
 
-pending("driver walkthrough: /reload mid-summon clears stale summoning lock on big button",
-	"#1032: /reload mid-summon leaves RitualBusy locked for 330s",
+test("driver walkthrough: /reload mid-summon clears stale summoning lock on big button",
 	function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000 })
@@ -62,8 +60,7 @@ pending("driver walkthrough: /reload mid-summon clears stale summoning lock on b
 	eq(busy, nil, "RitualBusy should be nil after /reload mid-summon")
 end)
 
-pending("driver walkthrough: ERR_GROUP_FULL reverts invited rider to queued instead of 90s timeout",
-	"#1033: ERR_GROUP_FULL leaves rider stuck in invited until 90s timeout",
+test("driver walkthrough: ERR_GROUP_FULL reverts invited rider to queued instead of 90s timeout",
 	function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000 })

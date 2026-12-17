@@ -1411,6 +1411,9 @@ local function restore()
 				if waiting then cust.state = "queued"
 				elseif invited then cust.state = "invited"
 				elseif DR.Rank(cust.state) < DR.Rank("joined") then cust.state = "joined" end
+				if cust.state == "summoning" and (not cust.caster or cust.caster == "" or W.Key(cust.caster) == me()) then
+					cust.state, cust.caster = "joined", nil
+				end
 				cust.cameWith, cust.helperOf = nil, nil
 				cust.at = clock
 				cust.inviteAge = nil

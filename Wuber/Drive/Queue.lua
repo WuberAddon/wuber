@@ -1028,6 +1028,13 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	if not open() then return end
 	if text == rawget(_G, "ERR_GROUP_FULL") then
 		DR.inviteHold = GetTime() + 15
+		for k, c in pairs(DR.customers) do
+			if c.state == "invited" and not DR.units[k] then
+				c.invitedAt = nil
+				DR.SetState(c, "queued")
+				DR.Send("ASK", c.name, "queued")
+			end
+		end
 		return
 	end
 	if not systemPatterns then
