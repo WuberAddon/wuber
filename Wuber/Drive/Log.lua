@@ -63,7 +63,7 @@ local MINUTE = 60
 local THANKS_DAYS = 30
 local THANKS_WINDOW = 120
 local THANKS_MAX = 80
-local recentPaid = {}
+local recentPaid = {} -- [key] = now() of their last payment, for a thank-you within THANKS_WINDOW (older rows go at the next payment)
 
 local function now()
 	if type(time) == "function" then
@@ -73,7 +73,23 @@ local function now()
 	return math.floor(GetTime())
 end
 
-local function hourKey(t) return date("%Y%m%d%H", t) end
+-- (memory and speed pass) The hour key of a time, remembered by its quarter hour: every second of a quarter hour has the
+-- same date and hour in every time zone (offsets, and their summer changes, fall on quarter hours). The driver console asks
+-- for the hour of every ask in the log (up to 2,000) on each redraw: now one date() a quarter hour instead. At most
+-- BUSY_SOON_DAYS of quarter hours are kept (the most one look needs), then the memory starts again.
+local HOUR_KEYS_MAX = 28 * 96
+local hourKeys, hourKeysN = {}, 0
+local function hourKey(t)
+	if type(t) ~= "number" then return date("%Y%m%d%H", t) end
+	local q = math.floor(t / 900)
+	local k = hourKeys[q]
+	if k == nil then
+		k = date("%Y%m%d%H", t)
+		if hourKeysN >= HOUR_KEYS_MAX then hourKeys, hourKeysN = {}, 0 end
+		hourKeys[q], hourKeysN = k, hourKeysN + 1
+	end
+	return k
+end
 
 -- epoch seconds of an hour key ("2026111719" -> 19:00 that day, local time)
 local function keyTime(k)
@@ -541,7 +557,15 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 	local st = stats()
 	if mine and st and not theirs then
 		local pk = W.Key(name)
-		if pk then recentPaid[pk] = now() end
+		if pk then
+			-- (long session) a payment is only read for a thank-you within THANKS_WINDOW: older ones go, so a long shift keeps
+			-- no row for every rider who ever paid
+			local t = now()
+			for k, at in pairs(recentPaid) do
+				if t - at > THANKS_WINDOW then recentPaid[k] = nil end
+			end
+			recentPaid[pk] = t
+		end
 		-- a ride marked paid by hand counts its gold too; a later trade for the same ride only counts
 		-- what the hand mark did not already cover (HUNT-45)
 		local credit = copper
@@ -836,8 +860,17 @@ function DR.LogTotals(since, scope)
 	return t
 end
 
-local function hourOf(at) return tonumber(date("%H", at)) end
-local function wdayOf(at) return tonumber(date("%w", at)) end -- 0 = Sunday
+-- the hour (0..23) and the weekday (0 = Sunday) of a time, read from its hour key: the weekday of a calendar date is
+-- worked out (Sakamoto's rule, the Gregorian calendar), not asked of the client
+local MONTH_SHIFT = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 }
+local function hourOf(at) return tonumber(hourKey(at):sub(9, 10)) end
+local function wdayOf(at)
+	local k = hourKey(at)
+	local y, m, d = tonumber(k:sub(1, 4)), tonumber(k:sub(5, 6)), tonumber(k:sub(7, 8))
+	if not (y and m and d and MONTH_SHIFT[m]) then return tonumber(date("%w", at)) end
+	if m < 3 then y = y - 1 end
+	return (y + math.floor(y / 4) - math.floor(y / 100) + math.floor(y / 400) + MONTH_SHIFT[m] + d) % 7
+end
 
 -- By hour of day (0..23, local) over the period: gold, rides, open minutes, asks.
 function DR.Hours(days, scope)

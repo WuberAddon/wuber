@@ -4014,8 +4014,6 @@ L["%s from %s"] = "%2$s 支付 %1$s"
 L["%s · %s of %s to %s"] = "%s · %s/%s 至 %s"
 L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "點擊後在公會頻道發一行訊息慶祝你的首筆 Wuber 收入（無公會則發到小隊/團隊）。每個角色限一次。"
 -- 2.6.2 step 10b1
-L["YOU ARE OPEN · riders see you in %s for %s"] = "接單中 · 乘客看到你在 %s（%s）"
-L["Heard by riders: %d asked in the last 10 minutes"] = "乘客可見：過去 10 分鐘有 %d 人詢問"
 L["RIDERS CANNOT SEE YOU: crew not complete."] = "乘客看不到你：車隊人數不足。"
 L["RIDERS SEE YOU AS BUSY: crew on call"] = "乘客看到你為忙碌：車隊待命中"
 
@@ -4551,8 +4549,14 @@ L["Go to %s"] = "前往 %s"
 L["Take the next rider while one is on the way"] = "有一位乘客在途中時接下一位"
 L["Off: one rider at a time. On: up to 2 more riders can book while one is on the way."] = "關：每次只接一位乘客。開：有一位乘客在途中時最多可再預約 2 位。"
 L["%d ahead of you"] = "前面有 %d 位"
+-- UI/Driver/Draw.lua (status truth)
+L["YOU ARE OPEN in %s for %s"] = "接單中 · %s（%s）"
+L["%d rider asked for a ride in the last 10 minutes"] = "過去 10 分鐘有 %d 位乘客想搭車"
+L["%d riders asked for a ride in the last 10 minutes"] = "過去 10 分鐘有 %d 位乘客想搭車"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["YOU ARE OPEN · riders see you in %s for %s"] = "接單中 · 乘客看到你在 %s（%s）"
+-- L["Heard by riders: %d asked in the last 10 minutes"] = "乘客可見：過去 10 分鐘有 %d 人詢問"
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"
 -- L[" - riders bring a friend"] = " - 乘客可帶朋友"

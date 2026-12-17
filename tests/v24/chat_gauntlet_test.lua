@@ -42,10 +42,31 @@ local ALL_PLACES = {
 	"Thorium Point", "Chillwind Camp", "Aerie Peak", "Revantusk Village",
 }
 
+local PR_DIET = os.getenv("WUBER_PR_DIET") == "1"
+
 local cachedFixture
 local function loadFixture()
 	if not cachedFixture then
-		cachedFixture = assert(loadfile(T.dir .. "/fixtures/gauntlet/chat-lines.lua"))()
+		local full = assert(loadfile(T.dir .. "/fixtures/gauntlet/chat-lines.lua"))()
+		if PR_DIET and full and full.lines then
+			local kept = {}
+			local other = 0
+			for _, item in ipairs(full.lines) do
+				if item.real or item.writer == "author" then
+					kept[#kept + 1] = item
+				else
+					other = other + 1
+					if other % 5 == 0 then
+						kept[#kept + 1] = item
+					end
+				end
+			end
+			cachedFixture = {}
+			for k, v in pairs(full) do cachedFixture[k] = v end
+			cachedFixture.lines = kept
+		else
+			cachedFixture = full
+		end
 	end
 	return cachedFixture
 end
@@ -368,10 +389,15 @@ test("v24 gauntlet: lines marked invite are invited when whispered (recall)", fu
 	)
 	writeReport(reportLines)
 	ok(total > 0, "gauntlet fixture has invite lines")
-	ok(
-		recallRounded >= RECALL_FLOOR,
-		string.format("whisper recall %.1f%% (%d/%d), floor %.1f%%", recallRounded, invited, total, RECALL_FLOOR)
-	)
+	if PR_DIET then
+		print(string.format("[WUBER_PR_DIET=1] whisper recall %.1f%% (%d/%d); skipping full-corpus floor %.1f%%",
+			recallRounded, invited, total, RECALL_FLOOR))
+	else
+		ok(
+			recallRounded >= RECALL_FLOOR,
+			string.format("whisper recall %.1f%% (%d/%d), floor %.1f%%", recallRounded, invited, total, RECALL_FLOOR)
+		)
+	end
 end)
 
 test("v24 gauntlet: the author's own examples are never invited", function()
@@ -632,10 +658,15 @@ test("v24 gauntlet: a reply whisper goes only to lines marked invite (a driver w
 	writeReport(reportLines)
 	eq(#wrong, 0, #wrong == 0 and "no wrong reply whispers" or formatWrongReply(wrong))
 	ok(total > 0, "gauntlet fixture has public invite lines")
-	ok(
-		recallRounded >= REPLY_RECALL_FLOOR,
-		string.format("reply recall %.1f%% (%d/%d), floor %.1f%%", recallRounded, replied, total, REPLY_RECALL_FLOOR)
-	)
+	if PR_DIET then
+		print(string.format("[WUBER_PR_DIET=1] reply recall %.1f%% (%d/%d); skipping full-corpus floor %.1f%%",
+			recallRounded, replied, total, REPLY_RECALL_FLOOR))
+	else
+		ok(
+			recallRounded >= REPLY_RECALL_FLOOR,
+			string.format("reply recall %.1f%% (%d/%d), floor %.1f%%", recallRounded, replied, total, REPLY_RECALL_FLOOR)
+		)
+	end
 end)
 
 for part = 1, REPLY_PARTS do
@@ -726,7 +757,11 @@ for _, S in ipairs(REPLY_SPOTS) do
 			spot, replied, #wrong, askedPublic, repliedPublic)
 		writeReport(reportLines)
 		eq(#wrong, 0, #wrong == 0 and ("no wrong reply whispers in " .. spot) or formatWrongReply(wrong))
-		ok(replied >= 1, "at least one line that asks for " .. spot .. " got a reply")
+		if PR_DIET then
+			print(string.format("[WUBER_PR_DIET=1] %s: %d right replies; skipping full-corpus per-city count >= 1", spot, replied))
+		else
+			ok(replied >= 1, "at least one line that asks for " .. spot .. " got a reply")
+		end
 	end)
 end
 

@@ -49,6 +49,11 @@
 --   daylight  (tests/layout/daylight.lua) one extra run, 1920x1080 at 1, with the fake Daylight UI pack (tests/lib/fakes_daylight.lua)
 --             over the flight map and the in-flight card; its shots are "daylight/..." and its problems are counted as daylight=
 --   --no-topmost, --no-daylight, --daylight-only (just that run)
+--   The Daylight sweep (opt-in, for a human or a job looking for what Daylight UI does to every screen): set WUBER_LAYOUT_DAYLIGHT=1 and every run
+--   (any --config, --locale, --screen) has the fake pack on: its flight-map skin, its party frames and its flight bar; =banners also shows its four
+--   text banners at the top centre (error line, zone title, reputation line, level-up line: tests/lib/fakes_daylight.lua M.banners, worst case
+--   all at once). Any top-level Wuber frame drawn over a shown Daylight frame is a "daylight" problem (tests/layout/daylight.lua D.overlapTop).
+--   Not part of the gate: a Wuber card over the game's own error and zone-title spots is the same with or without Daylight.
 --   languages (language simulation): a full run also runs the nine languages (deDE frFR esES esMX ptBR ruRU koKR zhCN zhTW) at 1920x1080@1: every
 --             shot on ruRU, deDE and zhCN, and the screens the Lab's language round covers (home_search, console_open, crew, wizard_notlock,
 --             messages, messages_edit) on the other six, each with the language's own font model, glyph coverage and strings. Their problems print as

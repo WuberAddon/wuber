@@ -21,11 +21,20 @@ local function stubLab(c)
 		if cmd == "round" then
 			untilTime = c.world.time + 600 -- (long enough for the AFK nudge to come round)
 			c.env.WuberLab.lastTour = { shots = 80 }
-			c.env.WuberLabDB = { autoCheck = { counts = { pass = 3, look = 0 } } }
+			c.env.WuberLabDB = { autoCheck = { counts = { pass = 3, look = 0 } }, chanTests = true }
 		end
 	end
 	-- the fake game takes 10 channels, not 20, and says nothing about it: the game's own line is said here
 	c:fire("CHAT_MSG_SYSTEM", "You can only be in 10 channels at a time.")
+end
+-- (17 Dec 2026) the Lab's channel guard (lab/WuberLab/ChanGuard.lua), loaded as the Lab loads it, with the live game's
+-- switch on (/lab chantests on): without it every channel call of the bar is refused
+local function guard(c)
+	local chunk = assert(loadfile(H.root .. "/lab/WuberLab/ChanGuard.lua"))
+	setfenv(chunk, c.env)
+	chunk("WuberLab", { W = function() return rawget(c.env, "Wuber") end })
+	c.env.WuberLabDB = c.env.WuberLabDB or {}
+	c.env.WuberLabDB.chanTests = true
 end
 local function press(c)
 	for _, ch in ipairs({ c.env.WuberLabBarFrame:GetChildren() }) do
@@ -51,6 +60,8 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 	if hasWaiver then a.crewRule, a.testBuild, b.testBuild = true, true, true end
 	stubLab(a)
 	stubLab(b)
+	guard(a)
+	guard(b)
 	b.env.WuberDB.favs = b.env.WuberDB.favs or {}
 	b.env.WuberDB.favs["old friend"] = true
 	local nudges, asked = {}, {}
@@ -77,6 +88,7 @@ test("lab auto test: one press on each account runs every check to PASS", functi
 			b = w:reload(b)
 			b.testBuild = a.testBuild
 			stubLab(b)
+			guard(b)
 			listen(b, "B")
 		end
 		local sa = a.env.WuberLabBarDB.auto

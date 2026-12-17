@@ -227,6 +227,30 @@ local function courierByKey(key)
 	return nil
 end
 
+local function clampCount(v, max)
+	local n = tonumber(v)
+	if not n or n ~= n or n <= 0 then return 0 end -- NaN or non-positive -> 0
+	return math.min(max, math.floor(n))
+end
+
+local function saveLastStacks(water, food)
+	local db = W.db or (W.InitDB and W.InitDB())
+	if type(db) ~= "table" then return end
+	local max = (Eats.EATS and Eats.EATS.MAX_STACKS) or 6
+	local w = clampCount(water, max)
+	local f = clampCount(food, max - w)
+	db.eatsLastStacks = { waterStacks = w, foodStacks = f }
+end
+
+local function loadLastStacks(c)
+	local saved = W.db and W.db.eatsLastStacks
+	if type(saved) ~= "table" then return 0, 0 end
+	local max = (Eats.EATS and Eats.EATS.MAX_STACKS) or 6
+	local w = offers(c, "water") and clampCount(saved.waterStacks, max) or 0
+	local f = offers(c, "food") and clampCount(saved.foodStacks, max - w) or 0
+	return w, f
+end
+
 local function buildShop(card, holder, inner)
 	local sh = { holder = holder, inner = inner, st = { mode = "list", water = 0, food = 0 }, rows = {} }
 	local st = sh.st
@@ -262,7 +286,8 @@ local function buildShop(card, holder, inner)
 		sh.rows[i] = pill(holder, inner, "", "dark", act(function()
 			local c = sh.shownMages and sh.shownMages[i]
 			if not c then return end
-			st.mode, st.mage, st.water, st.food, st.waterId, st.foodId = "sheet", c.key, 0, 0, nil, nil
+			local w, f = loadLastStacks(c)
+			st.mode, st.mage, st.water, st.food, st.waterId, st.foodId = "sheet", c.key, w, f, nil, nil
 		end))
 	end
 	sh.head = para(holder, inner, "body", "white", "medium")
@@ -316,6 +341,7 @@ local function buildShop(card, holder, inner)
 		if #rows == 0 then return end
 		local id, why, secs = Eats.PlaceOrder(st.mage, rows)
 		if id then
+			saveLastStacks(st.water, st.food)
 			st.mode, st.water, st.food, st.waterId, st.foodId = "list", 0, 0, nil, nil -- (the status shows while the order is the latest)
 		else
 			st.note = note(why, secs)
