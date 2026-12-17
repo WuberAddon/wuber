@@ -102,7 +102,7 @@ test("where to drive now: a driver heard open or busy there, or going open mysel
 	for i = sent + 1, #w.addonLog do
 		ok(not tostring(w.addonLog[i].text or w.addonLog[i].msg or ""):find("Gadgetzan", 1, true), "nothing is sent about it")
 	end
-	d.W.Drive.IsOpen = function() return true end
+	d.W.Drive.IsOpen = function() return true end -- stub: what the real one returns once open; opening for real needs a crew in the group
 	ok(not has(page(w, d), NOBODY), "open: the page is about my riders")
 	T.clean(w)
 end)

@@ -481,6 +481,7 @@ drawn	No thanks
 drawn	No tip
 drawn	Nobody by that name.
 drawn	Nobody could take it right now
+drawn	Nobody summons there right now
 drawn	Nobody summons to %s right now
 drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
