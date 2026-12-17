@@ -99,6 +99,29 @@ local function anyDriver(W)
 	return best
 end
 
+-- (17 Dec 2026) which single piece of an open costs the time: each probe does ONE thing to Wuber's own window, with no Wuber
+-- code round it. part: "Alpha", "Translation" or "Scale" (1 -> 1); every probe ends where it started.
+local function probe(part)
+	return function()
+		local win = rawget(_G, "WuberFrame")
+		if type(win) ~= "table" then error("no window", 0) end
+		local ag = win:CreateAnimationGroup()
+		local a = ag:CreateAnimation(part)
+		a:SetDuration(0.1)
+		if part == "Alpha" then a:SetFromAlpha(1) a:SetToAlpha(1)
+		elseif part == "Translation" then a:SetOffset(0, 0)
+		elseif a.SetScaleFrom then a:SetScaleFrom(1, 1) a:SetScaleTo(1, 1) end
+		ag:Play()
+	end
+end
+local function shownProbe(method)
+	return function()
+		local win = rawget(_G, "WuberFrame")
+		if type(win) ~= "table" then error("no window", 0) end
+		win[method](win)
+	end
+end
+
 -- { id, label, call(W) }; the ids are stable (labreport prints them in this order)
 local CHANGES = {
 	-- (review) the tour's home screen has the window open already: close it first, so open1 is a real open
@@ -120,6 +143,11 @@ local CHANGES = {
 	{ "confirm_home", "driver's page > Home", function(W) ui(W, "Show", "home") end },
 	{ "unfold", "the fold button: unfold the window", function(W) foldButton(W) end },
 	{ "fold", "the fold button: fold it again", function(W) foldButton(W) end },
+	{ "probe_alpha", "probe: a fade alone on the window", probe("Alpha") },
+	{ "probe_slide", "probe: a slide alone on the window", probe("Translation") },
+	{ "probe_scale", "probe: a 1 to 1 zoom alone on the window", probe("Scale") },
+	{ "probe_hide", "probe: the window hidden, no animation", shownProbe("Hide") },
+	{ "probe_show", "probe: the window shown, no animation", shownProbe("Show") },
 }
 L.SPEED_CHANGES = CHANGES
 

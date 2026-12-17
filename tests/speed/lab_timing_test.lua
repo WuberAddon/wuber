@@ -12,7 +12,8 @@ end
 
 -- the changes the brief lists, in the order the report prints them
 local WANT = { "close0", "open1", "close1", "open2", "trips1", "ride1", "drive1", "earn1", "earn_back", "ride2", "settings1", "settings_back",
-	"help1", "help_back", "confirm1", "confirm_home", "unfold", "fold" }
+	"help1", "help_back", "confirm1", "confirm_home", "unfold", "fold",
+	"probe_alpha", "probe_slide", "probe_scale", "probe_hide", "probe_show" }
 
 local function serialize(v, out)
 	if type(v) ~= "table" then out[#out + 1] = tostring(v) return end
