@@ -563,8 +563,12 @@ function UI.Toast(text, kind, onClick, direct, button)
 	local what = (BACKGROUND[kind or ""] and not direct) and "toast" or "toastnow"
 	if UI.MayOpen(what) then return showToast(text, kind, onClick, button) end
 	if kind ~= "update" then
-		UI.WhenMayOpen(what, function() showToast(text, kind, onClick, button) end,
-			{ key = "toast:" .. text, every = 1, max = what ~= "toast" and 600 or nil })
+		-- (long session) an "asked for a summon" toast is news of one moment: only the newest one waits (one key for them
+		-- all), and not past 10 minutes, as a ride toast. Kept one per text and for good, every rider's toast held its own
+		-- one-second look for the rest of the session while a card of ours stayed up.
+		local key, max = "toast:" .. text, what ~= "toast" and 600 or nil
+		if kind == "ask" then key, max = "toast:ask", 600 end
+		UI.WhenMayOpen(what, function() showToast(text, kind, onClick, button) end, { key = key, every = 1, max = max })
 	end
 	return nil
 end

@@ -1,4 +1,4 @@
--- tests/fixtures/client/api/frames.lua: client API inventory for the frames family (151 names).
+-- tests/fixtures/client/api/frames.lua: client API inventory for the frames family (153 names).
 -- Generated from static scan of Wuber/Wuber.toc against tests/surface/apisurface.lua.
 -- Evidence words follow tests/fixtures/client/rules.lua (one-real-case, docs, borrowed, guess; never measured).
 return {
@@ -30,8 +30,10 @@ return {
 	{ name = ":GetHeight", calls = 110, first = "Wuber/Theme/Tokens.lua:741", fake = "Returns a number (frame/region height in pixels).", evidence = "docs", source = "tests/surface/apisurface.lua (aut,csa,sr,sw=AnchoringSecret)", build = nil, game = "lab-layout" },
 	{ name = ":GetLeft", calls = 26, first = "Wuber/Theme/Tokens.lua:465", fake = "Returns a number (left edge coordinate) when placed, or nil when unplaced.", evidence = "one-real-case", source = "tests/README.md:270 (Lab Auto check a_census: edge getters return nil on an unplaced frame)", build = "71139" },
 	{ name = ":GetName", calls = 2, first = "Wuber/Theme/Forms.lua:543", fake = "Returns the widget's global name string, or nil if unnamed.", evidence = "docs", source = "tests/surface/apisurface.lua (sas=ObjectName,sr)", build = nil, offline = "addon's own frames/widgets state only" },
+	{ name = ":GetNumChildren", calls = 2, first = "Wuber/Theme/Forms.lua:789", fake = "Returns a number (count of child frames).", evidence = "docs", source = "tests/surface/apisurface.lua (sas=Hierarchy,sr)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":GetNumLines", calls = 1, first = "Wuber/UI/Rider/Home.lua:1019", fake = "Returns a number (wrapped line count on FontString).", evidence = "docs", source = "tests/surface/apisurface.lua (sr,sw=AnchoringSecret)", build = nil, game = "a_ruler" },
 	{ name = ":GetNumPoints", calls = 5, first = "Wuber/Theme/Tokens.lua:453", fake = "Returns a number (count of anchor points on widget).", evidence = "guess", source = "tests/harness.lua widget model (no doc flags in apisurface.lua)", build = nil, offline = "addon's own frames/widgets state only" },
+	{ name = ":GetNumRegions", calls = 2, first = "Wuber/Theme/Forms.lua:789", fake = "Returns a number (count of regions: textures and font strings).", evidence = "docs", source = "tests/surface/apisurface.lua (sas=Hierarchy,sr)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":GetObjectType", calls = 3, first = "Wuber/Drive/Button.lua:255", fake = "Returns a string (widget type name, e.g. 'Frame', 'Button', 'Texture').", evidence = "docs", source = "tests/surface/apisurface.lua (sas=ObjectType,sr)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":GetParent", calls = 30, first = "Wuber/Theme/Tokens.lua:237", fake = "Returns the parent widget table, or nil.", evidence = "docs", source = "tests/surface/apisurface.lua (sas=Hierarchy,sr)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":GetPoint", calls = 10, first = "Wuber/Theme/Tokens.lua:457", fake = "Returns (point, relativeTo, relativePoint, x, y) for anchor index, or nil.", evidence = "docs", source = "tests/surface/apisurface.lua (aut,csa,sr,sw=AnchoringSecret)", build = nil, offline = "addon's own frames/widgets state only" },

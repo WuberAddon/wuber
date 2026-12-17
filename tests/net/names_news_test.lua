@@ -270,14 +270,17 @@ local function foundersAnswers(n, how)
 	return missing
 end
 
+-- (one test a world: each simulates a whole hour, about 10-40 s; as one test a kind they ran 90 s each and the hosted quick
+-- check could not spread them over its chunks)
 for _, how in ipairs({ "at once", "late", "ride" }) do
 	local what = ({ ["at once"] = "", late = ", drivers that answer 40 s late", ride = ", a founder on a ride from minute 9 to 11" })[how]
-	test("names for peers: a founder's directory names every open driver at any moment of an hour" .. what, function()
-		for n = 1, 3 do
+	for n = 1, 3 do
+		test("names for peers: a founder's directory names every open driver at any moment of an hour" .. what .. " (" .. n
+			.. (n == 1 and " driver)" or " drivers)"), function()
 			local missing = foundersAnswers(n, how)
 			eq(#missing, 0, n .. " drivers, left out of an answer: " .. table.concat(missing, ", "))
-		end
-	end)
+		end)
+	end
 end
 
 test("names for peers: a full outbox skips sending a K instead of dropping it, and sends it once room opens", function()
