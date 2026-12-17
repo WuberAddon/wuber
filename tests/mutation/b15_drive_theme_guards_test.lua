@@ -408,7 +408,7 @@ end)
 ---------------------------------------------------------------------------
 
 -- guards Wuber/Theme/Anim.lua:107 (if cond negated: scaleAnim scales frames containing text)
-test("mutation b15 anim scaleAnim forces 1 to 1 scale on frames with text", function()
+test("mutation b15 anim scaleAnim makes no scale animation on frames with text", function()
 	local w = T.newWorld()
 	local r = T.rider(w, "Dan Miller", { zone = "Undercity" })
 	local W = r.W
@@ -416,31 +416,20 @@ test("mutation b15 anim scaleAnim forces 1 to 1 scale on frames with text", func
 	local f = r.env.CreateFrame("Frame", nil, r.env.UIParent)
 	local fs = Th.Text(f, "sub", "white")
 	fs:SetText("Hello")
-	local seen = {}
+	local scales, fades = 0, 0
 	local origCreate = f.CreateAnimationGroup
 	f.CreateAnimationGroup = function(self, ...)
 		local ag = origCreate(self, ...)
 		local origCA = ag.CreateAnimation
 		ag.CreateAnimation = function(s, kind, ...)
 			local a = origCA(s, kind, ...)
-			if kind == "Scale" then
-				local origFrom = a.SetScaleFrom
-				a.SetScaleFrom = function(selfA, fx, fy)
-					seen.fromX, seen.fromY = fx, fy
-					if origFrom then return origFrom(selfA, fx, fy) end
-				end
-				local origTo = a.SetScaleTo
-				a.SetScaleTo = function(selfA, tx, ty)
-					seen.toX, seen.toY = tx, ty
-					if origTo then return origTo(selfA, tx, ty) end
-				end
-			end
+			if kind == "Scale" then scales = scales + 1 elseif kind == "Alpha" then fades = fades + 1 end
 			return a
 		end
 		return ag
 	end
 	Th.Animate.Pop(f, 0.2)
-	eq(seen.fromX, 1, "text frame scale fromX forced to 1")
-	eq(seen.toX, 1, "text frame scale toX forced to 1")
+	eq(scales, 0, "no Scale animation on a frame with text")
+	ok(fades >= 2, "it still fades in")
 	T.clean(w)
 end)
