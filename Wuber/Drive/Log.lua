@@ -73,7 +73,23 @@ local function now()
 	return math.floor(GetTime())
 end
 
-local function hourKey(t) return date("%Y%m%d%H", t) end
+-- (memory and speed pass) The hour key of a time, remembered by its quarter hour: every second of a quarter hour has the
+-- same date and hour in every time zone (offsets, and their summer changes, fall on quarter hours). The driver console asks
+-- for the hour of every ask in the log (up to 2,000) on each redraw: now one date() a quarter hour instead. At most
+-- BUSY_SOON_DAYS of quarter hours are kept (the most one look needs), then the memory starts again.
+local HOUR_KEYS_MAX = 28 * 96
+local hourKeys, hourKeysN = {}, 0
+local function hourKey(t)
+	if type(t) ~= "number" then return date("%Y%m%d%H", t) end
+	local q = math.floor(t / 900)
+	local k = hourKeys[q]
+	if k == nil then
+		k = date("%Y%m%d%H", t)
+		if hourKeysN >= HOUR_KEYS_MAX then hourKeys, hourKeysN = {}, 0 end
+		hourKeys[q], hourKeysN = k, hourKeysN + 1
+	end
+	return k
+end
 
 -- epoch seconds of an hour key ("2026111719" -> 19:00 that day, local time)
 local function keyTime(k)
@@ -844,8 +860,17 @@ function DR.LogTotals(since, scope)
 	return t
 end
 
-local function hourOf(at) return tonumber(date("%H", at)) end
-local function wdayOf(at) return tonumber(date("%w", at)) end -- 0 = Sunday
+-- the hour (0..23) and the weekday (0 = Sunday) of a time, read from its hour key: the weekday of a calendar date is
+-- worked out (Sakamoto's rule, the Gregorian calendar), not asked of the client
+local MONTH_SHIFT = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 }
+local function hourOf(at) return tonumber(hourKey(at):sub(9, 10)) end
+local function wdayOf(at)
+	local k = hourKey(at)
+	local y, m, d = tonumber(k:sub(1, 4)), tonumber(k:sub(5, 6)), tonumber(k:sub(7, 8))
+	if not (y and m and d and MONTH_SHIFT[m]) then return tonumber(date("%w", at)) end
+	if m < 3 then y = y - 1 end
+	return (y + math.floor(y / 4) - math.floor(y / 100) + math.floor(y / 400) + MONTH_SHIFT[m] + d) % 7
+end
 
 -- By hour of day (0..23, local) over the period: gold, rides, open minutes, asks.
 function DR.Hours(days, scope)

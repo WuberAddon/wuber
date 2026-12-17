@@ -130,19 +130,29 @@ local function sliceLift(content, view)
 	local top = N(content:GetTop())
 	if not top or view <= 0 then return 0 end
 	local edge = view
+	-- (speed) the page is read once: only a shown text with words has its place asked (a texture's never was needed), and
+	-- the passes below go over that list, not the frames again (the first open of Messages read every region's top and
+	-- bottom up to four times: 16.8 MB in the fake game)
+	local spans = {}
 	local function walk(f)
 		for _, r in ipairs({ f:GetRegions() }) do
-			local tx = r:GetObjectType() == "FontString" and r:IsShown() and r:GetText()
-			local t, b = N(r:GetTop()), N(r:GetBottom())
-			if type(tx) == "string" and tx:match("%S") and t and b and top - t < edge - 0.5 and top - b > edge + 0.5 then
-				edge = top - t - 2
+			if r:GetObjectType() == "FontString" and r:IsShown() then
+				local tx = r:GetText()
+				if type(tx) == "string" and tx:match("%S") then
+					local t, b = N(r:GetTop()), N(r:GetBottom())
+					if t and b then spans[#spans + 1] = top - t spans[#spans + 1] = top - b end
+				end
 			end
 		end
 		for _, ch in ipairs({ f:GetChildren() }) do if ch:IsShown() then walk(ch) end end
 	end
+	walk(content)
 	for _ = 1, 4 do -- a lifted edge can land in a text above: again until it rests in a gap
 		local was = edge
-		walk(content)
+		for i = 1, #spans, 2 do
+			local st, sb = spans[i], spans[i + 1]
+			if st < edge - 0.5 and sb > edge + 0.5 then edge = st - 2 end
+		end
 		if edge == was then break end
 	end
 	return math.max(0, math.min(80, math.floor(view - edge + 0.5)))
