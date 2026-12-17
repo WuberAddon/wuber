@@ -825,6 +825,19 @@ local function watchTree(ws, c)
 	return fine
 end
 
+-- (at a reading) every watched text's words and mark become the ones drawn now: a text whose width comes from its anchors
+-- (left and right on a row) wraps to other lines when the row, the card or the window changes width, and its own width
+-- method is never called then; the mark kept from before would make a later change back to that old height look like none
+local function markTexts(ws)
+	for obj, r in pairs(ws.objs) do
+		if r.mark ~= nil then
+			local t = obj.wuberText
+			if t == nil then t = Try(obj, "GetText") end
+			r.text, r.words, r.mark = t, false, wordsMark(obj)
+		end
+	end
+end
+
 -- whether anything the rows are read from changed since the last reading; the values now become the ones read
 local function layoutChanged(ws)
 	local changed = false
@@ -1052,6 +1065,7 @@ function T.Scroll(parent, opts)
 		if not layoutChanged(watch) and same then return end
 		local list, unplaced = collectRows(c, full)
 		watch.fine = watchTree(watch, c)
+		markTexts(watch)
 		watch.view, watch.width = full, width
 		watch.again = list == nil or (unplaced or 0) > 0
 		self.rowReads = (self.rowReads or 0) + 1 -- (how many times the rows were read: the speed tests count them)
