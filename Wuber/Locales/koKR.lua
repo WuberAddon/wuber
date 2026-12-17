@@ -4657,6 +4657,12 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "다음 목적지
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "이 카드를 닫습니다. 설정 > 탑승에서 끌 수 있습니다."
+L["You're a Mage. Riders need your food and water."] = "마법사시군요. 승객에게 당신의 음식과 물이 필요합니다."
+L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."] = "Wuber Eats로 배달하세요: 승객이 주문하고, 수수료는 직접 정합니다."
+L["Set it up"] = "설정하기"
+L["How it works"] = "사용 방법"
+L["Watch the 3-minute guide: wuber.io/mage"] = "3분 가이드 보기: wuber.io/mage"
+L["Mage tip"] = "마법사 팁"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "영업 중 · 승객에게 %s (%s)로 표시됨"

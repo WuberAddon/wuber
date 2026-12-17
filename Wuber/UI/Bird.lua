@@ -1,7 +1,8 @@
 -- Module: UI.Bird
 -- Purpose: "Skip the bird": when the flight map opens and an open driver's summon beats flying, a
 --   small card beside the map (never over it), once per open, with Open Wuber.
--- API: Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Hide, Mod.Why, Mod.HelperCard, Mod.ShowHelperNudge, Mod.HideHelperNudge, Mod.NextStopCard, Mod.TryNextStop, Mod.HideNextStop
+-- API: Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Hide, Mod.Why, Mod.HelperCard, Mod.ShowHelperNudge, Mod.HideHelperNudge, Mod.NextStopCard, Mod.TryNextStop, Mod.HideNextStop,
+--   Mod.MageTipCard, Mod.TryMageTip, Mod.HideMageTip, Mod.MageTipWhy, Mod.MageTipSetUp, Mod.MageTipHow
 --   Why(): nil, or the line /wuber why prints for a hidden card ("Skip the bird: ..."); read-only.
 -- Internals: mapFrame, lowerStrata, aboveStrata, buildCard, onOpen
 -- Uses: UI.Kit
@@ -1365,5 +1366,301 @@ do
 				UI.Show("finding")
 			end
 		end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- The Mage tip (2.7.7): a gentle card for a Mage who can conjure water or food (knows a Conjure spell), has not signed up as
+-- a courier and has Wuber Eats on: "You're a Mage. Riders need your food and water." with Set it up (the Wuber window on the
+-- Mage console, Eats.OpenMage; it ends the tip for good on that character), How it works (the guide's short address in a copy
+-- box, wuber.io/mage) and the x. About MAGE_TIP_DELAY after entering the world, once a session at most, only when nothing else
+-- is going on: no fight, instance or raid, no ride, booking, waiting summon, flight or Eats order, the Wuber window shut and no
+-- other Wuber card up (UI.MayOpen "mageTip": last in line, and the quiet rules). Again only MAGE_TIP_AGAIN after it last
+-- showed, MAGE_TIP_MAX times in all: each showing counts (the x is one time). A fight, the window, another card or a
+-- cinematic takes it away. Placed as the Next stop card (placeTop: clear of the big round button, above a toast).
+-- Saved (this character, W.Char().mageTip): n (times shown), at (time() it last showed), done (Set it up).
+-- Setting: "Mage tip" under Wuber Eats (W.db.mageTip, default on). Nothing is sent: no whisper, chat line or sound.
+---------------------------------------------------------------------------
+do
+	local MAGE_URL = "wuber.io/mage"
+	local MAGE_TIP_DELAY = 120 -- about two minutes after entering the world
+	local MAGE_TIP_AGAIN = 7 * 86400
+	local MAGE_TIP_MAX = 3
+	local MAGE_TIP_LOOK = 5 -- seconds between looks while something else is going on
+	local MAGE_TIP_WINDOW = 1800 -- the looks stop this long after the first one (the next session tries again)
+	-- the other Wuber cards that appear by themselves (by name: asking a module for its card could build it)
+	local OTHER_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard",
+		"WuberInFlight", "WuberCrewOffer" }
+	-- a "no" that lasts the session: no more looks
+	local FOR_GOOD = { ["not a Mage"] = true, ["set up"] = true, ["shown enough"] = true, ["shown this week"] = true, ["this session"] = true }
+
+	local mt = { card = nil, shownSession = false, loginAt = nil, hooked = false }
+
+	local function up(f) return type(f) == "table" and type(f.IsShown) == "function" and W.Plain(call(f.IsShown, f)) == true end
+
+	local function charData()
+		local okC, c = pcall(W.Char)
+		return okC and type(c) == "table" and c or nil
+	end
+
+	local function otherCardUp()
+		for _, name in ipairs(OTHER_CARDS) do
+			if up(rawget(_G, name)) then return name end
+		end
+		if up(card) then return "bird" end -- the flight map and dock card
+		return nil
+	end
+
+	local function summonWaiting()
+		local SI = rawget(_G, "C_SummonInfo")
+		local fn = type(SI) == "table" and SI.GetSummonConfirmTimeLeft or rawget(_G, "GetSummonConfirmTimeLeft")
+		return (N(call(fn)) or 0) > 0
+	end
+
+	-- the Mage delivers already, or an order is on the go (bought or offered)
+	local function eatsBusy(Eats)
+		if type(Eats.Delivering) == "function" and call(Eats.Delivering) == true then return true end
+		local o = type(Eats.MyOrder) == "function" and call(Eats.MyOrder) or nil
+		if type(o) == "table" and (o.state == "waiting" or o.state == "accepted") then return true end
+		local offers = type(Eats.Offers) == "function" and call(Eats.Offers) or nil
+		return type(offers) == "table" and next(offers) ~= nil
+	end
+
+	-- Mod.MageTipWhy(force) -> nil when the tip may show now, else the first rule that says no (force: no wait after login)
+	function Mod.MageTipWhy(force)
+		if not W.db or W.db.mageTip == false then return "setting" end
+		local Eats = W.Eats
+		if type(Eats) ~= "table" or type(Eats.IsOn) ~= "function" or call(Eats.IsOn) ~= true then return "eats off" end
+		if call(Eats.IsMage) ~= true then return "not a Mage" end
+		if call(Eats.SignedUp) == true then return "signed up" end
+		if (N(call(Eats.CanMake, "water", true)) or 0) <= 0 and (N(call(Eats.CanMake, "food", true)) or 0) <= 0 then return "no Conjure spell" end
+		local c = charData()
+		if not c then return "no character" end
+		local t = type(c.mageTip) == "table" and c.mageTip or {}
+		if t.done then return "set up" end
+		if (N(t.n) or 0) >= MAGE_TIP_MAX then return "shown enough" end
+		if type(t.at) == "number" and time() - t.at < MAGE_TIP_AGAIN then return "shown this week" end
+		if mt.shownSession then return "this session" end
+		if not force and (not mt.loginAt or GetTime() - mt.loginAt < MAGE_TIP_DELAY) then return "login" end
+		if W.InCombat() or InCombatLockdown() then return "combat" end
+		if inRaidOrInstance() then return "instance" end
+		if rideActive(KitMod.rideView()) then return "ride" end
+		local bs = type(W.Booking) == "table" and call(W.Booking.State) or nil
+		if type(bs) == "table" and bs.active then return "booking" end
+		if summonWaiting() then return "summon" end
+		if W.Plain(call(rawget(_G, "UnitOnTaxi"), "player")) == true then return "flight" end
+		if eatsBusy(Eats) then return "order" end
+		if UI.IsShown and UI.IsShown() then return "window" end
+		if otherCardUp() then return "card" end
+		local may, why = UI.MayOpen("mageTip")
+		if not may then return why or "wait" end
+		return nil
+	end
+
+	-- sizes the card from its real contents (the words wrap, the pills grow); returns width, height
+	local function layoutMageTip(c)
+		local pad, gap = 14, 8
+		local w = 300
+		T.GrowPill(c.setUp)
+		local pw1 = N(call(c.setUp.GetWidth, c.setUp)) or 96
+		local pw2 = 0
+		if c.how:IsShown() then
+			T.GrowPill(c.how)
+			pw2 = N(call(c.how.GetWidth, c.how)) or 96
+		end
+		local rowW = pw1 + (pw2 > 0 and (gap + pw2) or 0)
+		local stacked = false
+		if pad + rowW + pad > w then
+			if pad + rowW + pad <= 360 then w = pad + rowW + pad else stacked = true end
+		end
+		w = math.max(w, pad + pw1 + pad, pad + pw2 + pad)
+		c:SetWidth(w)
+		c.card:SetWidth(w)
+		c.title:SetWidth(w - pad - 34) -- (room for the x)
+		c.line:SetWidth(w - pad * 2)
+		c.guide:SetWidth(w - pad * 2)
+		local y = 12
+		c.title:ClearAllPoints()
+		c.title:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		y = y + math.max(14, N(call(c.title.GetStringHeight, c.title)) or 14) + 6
+		c.line:ClearAllPoints()
+		c.line:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		y = y + math.max(13, N(call(c.line.GetStringHeight, c.line)) or 13) + 10
+		if c.howOpen then
+			c.guide:Show()
+			c.guide:ClearAllPoints()
+			c.guide:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+			y = y + math.max(13, N(call(c.guide.GetStringHeight, c.guide)) or 13) + 6
+			c.box:SetWidth(w - pad * 2)
+			c.box:ClearAllPoints()
+			c.box:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+			c.box:Show()
+			y = y + 28 + 10
+		else
+			c.guide:Hide()
+			c.box:Hide()
+		end
+		c.setUp:ClearAllPoints()
+		c.setUp:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		if c.how:IsShown() then
+			c.how:ClearAllPoints()
+			if stacked then
+				y = y + 24 + 6
+				c.how:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+			else
+				c.how:SetPoint("LEFT", c.setUp, "RIGHT", gap, 0)
+			end
+		end
+		y = y + 24 + 12
+		c:SetSize(w, y)
+		c.card:SetSize(w, y)
+		return w, y
+	end
+
+	local function buildMageTip()
+		local f = CreateFrame("Frame", "WuberMageTipCard", UIParent)
+		f:SetSize(300, 120)
+		f:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
+		f:SetFrameStrata("HIGH")
+		f:SetClampedToScreen(true)
+		f:EnableMouse(true)
+		f.card = T.Card(f, 300, 120, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent" })
+		f.card:SetAllPoints(f)
+		f.title = T.Text(f.card, "body", "white", "LEFT", "bold")
+		T.Lines(f.title, 3)
+		f.line = T.Text(f.card, "caption", "muted", "LEFT", "regular")
+		T.Lines(f.line, 4)
+		f.guide = T.Text(f.card, "caption", "white", "LEFT", "medium")
+		T.Lines(f.guide, 3)
+		f.x = makeCloseBtn(f.card, function() Mod.HideMageTip() end)
+		f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
+		T.Tip(f.x, W.L["Close"])
+		f.setUp = T.Pill(f.card, W.L["Set it up"], "primary", 96, 24)
+		safeScript(f.setUp, "OnClick", function() Mod.MageTipSetUp() end)
+		f.how = T.Pill(f.card, W.L["How it works"], "dark", 96, 24)
+		safeScript(f.how, "OnClick", function() Mod.MageTipHow() end)
+		-- the address to copy, as the Helper's copy box: always the whole address, selected for Ctrl+C
+		local box = T.Field(f.card, 272, 28, { max = 64, size = "body", get = function() return MAGE_URL end })
+		local eb = box.edit
+		eb:SetAutoFocus(false)
+		local function selectUrl(self)
+			if (S(self:GetText()) or "") ~= MAGE_URL then self:SetText(MAGE_URL) end
+			pcall(self.HighlightText, self)
+		end
+		pcall(eb.HookScript, eb, "OnEditFocusGained", function(self) pcall(selectUrl, self) end)
+		pcall(eb.HookScript, eb, "OnMouseUp", function(self) pcall(selectUrl, self) end)
+		pcall(eb.HookScript, eb, "OnTextChanged", function(self, userInput)
+			if userInput then pcall(selectUrl, self) end
+		end)
+		safeScript(eb, "OnEscapePressed", function(self) pcall(self.ClearFocus, self) end)
+		T.Tip(box, W.L["Press Ctrl+C to copy, then paste in your browser."])
+		f.box, f.edit = box, eb
+		box:Hide()
+		f:Hide()
+		return f
+	end
+
+	function Mod.MageTipCard() return mt.card end
+
+	function Mod.HideMageTip(immediate)
+		local c = mt.card
+		if not c then return end
+		c.token = nil
+		pcall(c.edit.ClearFocus, c.edit)
+		if c:IsShown() then
+			if immediate then c:Hide() else A.FadeOut(c, 0.2) end
+		end
+	end
+
+	-- Set it up: the tip has done its job on this character; the Wuber window opens on the Mage console
+	function Mod.MageTipSetUp()
+		local c = charData()
+		if c then
+			local t = type(c.mageTip) == "table" and c.mageTip or {}
+			t.done = true
+			c.mageTip = t
+		end
+		Mod.HideMageTip(true)
+		if UI.Toggle and not (UI.IsShown and UI.IsShown()) then UI.Toggle(true) end
+		local Eats = W.Eats
+		if type(Eats) == "table" then call(Eats.OpenMage) end
+	end
+
+	-- How it works: the guide line and its address to copy; the card stays
+	function Mod.MageTipHow()
+		local c = mt.card
+		if not (c and c:IsShown()) then return end
+		c.howOpen = true
+		c.how:Hide()
+		c.edit:SetText(MAGE_URL)
+		placeTop(c, layoutMageTip(c))
+		pcall(c.edit.SetFocus, c.edit)
+		pcall(c.edit.HighlightText, c.edit)
+	end
+
+	function Mod.TryMageTip(force)
+		if Mod.MageTipWhy(force) then return false end
+		local c = mt.card or buildMageTip()
+		mt.card = c
+		c.title:SetText(W.L["You're a Mage. Riders need your food and water."])
+		c.line:SetText(W.L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."])
+		c.guide:SetText(W.L["Watch the 3-minute guide: wuber.io/mage"])
+		c.howOpen = false
+		c.how:Show()
+		c.edit:SetText(MAGE_URL)
+		placeTop(c, layoutMageTip(c))
+		mt.shownSession = true
+		local data = charData()
+		local t = type(data.mageTip) == "table" and data.mageTip or {}
+		t.n = (N(t.n) or 0) + 1
+		t.at = time()
+		data.mageTip = t
+		A.FadeIn(c, 0.2)
+		local token = {}
+		c.token = token
+		-- once a second: the window, another card or a fight takes it away; the big button dragged onto it moves it; a toast
+		-- over it puts it on top
+		local function watch()
+			if c.token ~= token or not c:IsShown() then return end
+			if (UI.IsShown and UI.IsShown()) or otherCardUp() or W.InCombat() or inRaidOrInstance() then
+				Mod.HideMageTip(true)
+				return
+			end
+			if coveredByBig(c) then placeTop(c, layoutMageTip(c)) end
+			liftOverToasts(c)
+			W.After(CHECK, watch)
+		end
+		W.After(CHECK, watch)
+		return true
+	end
+
+	W.OnLogin(function()
+		mt.loginAt = GetTime()
+		local win = UI.state and UI.state.win
+		if win and type(win.HookScript) == "function" and not mt.hooked then
+			mt.hooked = true
+			pcall(win.HookScript, win, "OnShow", function() W.Safe("mage_tip", Mod.HideMageTip, true) end)
+		end
+		W.After(MAGE_TIP_DELAY, function()
+			local deadline = GetTime() + MAGE_TIP_WINDOW
+			local function look()
+				if mt.shownSession then return end
+				local why = Mod.MageTipWhy()
+				if not why then
+					W.Safe("mage_tip", Mod.TryMageTip)
+					return
+				end
+				if FOR_GOOD[why] or GetTime() >= deadline then return end
+				W.After(MAGE_TIP_LOOK, look)
+			end
+			look()
+		end)
+	end)
+	W.Listen("MAYOPEN_CLOSED", function() Mod.HideMageTip(true) end)
+	W.Listen("PAGE", function()
+		if UI.IsShown and UI.IsShown() then Mod.HideMageTip(true) end
+	end)
+	W.Listen("SETTINGS", function(key)
+		if key == "mageTip" and W.db and W.db.mageTip == false then Mod.HideMageTip(true) end
 	end)
 end

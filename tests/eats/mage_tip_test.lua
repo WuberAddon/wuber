@@ -25,7 +25,10 @@ end
 local function mage(w, opts)
 	opts = opts or {}
 	local o = { level = 60, spells = opts.spells or { 5504 }, screenW = opts.screenW, screenH = opts.screenH, locale = opts.locale }
-	return E.mage(w, opts.name or MAGE, o)
+	local m = E.mage(w, opts.name or MAGE, o)
+	-- (the Helper's own login card would be up first: the Mage tip waits for it, so it is switched off here)
+	if m.W.db then m.W.db.helperNudgeOff = true end
+	return m
 end
 
 local function overlaps(a, b)
@@ -260,26 +263,34 @@ test("mage tip: nothing is sent to anyone, no chat line, no whisper, no sound", 
 	local m = mage(w)
 	T.settle(w)
 	w:advance(DELAY - 20)
-	local sends = 0
+	local sends, sounds, clicks = 0, 0, 0
 	local env = m.env
-	local function wrap(tbl, name)
+	local CLICK = 856 -- the game's own button click, played on the player's own click of any Wuber button
+	local function wrap(tbl, name, sound)
 		if type(tbl) == "table" and type(tbl[name]) == "function" then
 			local o = tbl[name]
-			tbl[name] = function(...) sends = sends + 1 return o(...) end
+			tbl[name] = function(...)
+				if not sound then sends = sends + 1
+				elseif (...) == CLICK then clicks = clicks + 1
+				else sounds = sounds + 1 end
+				return o(...)
+			end
 		end
 	end
 	wrap(env.C_ChatInfo, "SendAddonMessage")
 	wrap(env, "SendAddonMessage")
 	wrap(env, "SendChatMessage")
-	wrap(env, "PlaySound")
-	wrap(env, "PlaySoundFile")
+	wrap(env, "PlaySound", true)
+	wrap(env, "PlaySoundFile", true)
 	local whispers0, chat0 = #w.whispers, #(w.chatPosts or {})
 	-- shown, How it works, x: all in one frame, so nothing else of Wuber's runs in between
 	ok(bird(m).TryMageTip(true), "shown")
+	eq(sounds + clicks, 0, "showing makes no sound")
 	local c = card(m)
 	m:clickOn(c.how)
 	m:clickOn(c.x)
-	eq(sends, 0, "no addon message, chat line or sound")
+	eq(sends, 0, "no addon message or chat line")
+	eq(sounds, 0, "no sound but the game's own button click")
 	eq(#w.whispers, whispers0, "no whisper")
 	eq(#(w.chatPosts or {}), chat0, "no chat post")
 	T.clean(w)

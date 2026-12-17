@@ -4658,6 +4658,12 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "nächster halt q
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "Schließt diese Karte. Du kannst sie in den Einstellungen, Mitfahren, ausschalten."
+L["You're a Mage. Riders need your food and water."] = "Du bist Magier. Fahrgäste brauchen dein Essen und Wasser."
+L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."] = "Liefere es mit Wuber Eats: Fahrgäste bestellen bei dir, und du legst deine Gebühr selbst fest."
+L["Set it up"] = "Einrichten"
+L["How it works"] = "So funktioniert's"
+L["Watch the 3-minute guide: wuber.io/mage"] = "Sieh dir die 3-Minuten-Anleitung an: wuber.io/mage"
+L["Mage tip"] = "Magier-Tipp"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "DU BIST OFFEN · Fahrgäste sehen dich in %s für %s"

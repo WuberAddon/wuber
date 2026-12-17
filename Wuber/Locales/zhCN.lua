@@ -4657,6 +4657,12 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "下一站 任务
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "关闭此卡片。你可以在 设置 > 乘车 中将其关闭。"
+L["You're a Mage. Riders need your food and water."] = "你是法师。乘客需要你的食物和水。"
+L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."] = "用 Wuber Eats 配送：乘客向你下单，费用由你自己定。"
+L["Set it up"] = "去设置"
+L["How it works"] = "如何运作"
+L["Watch the 3-minute guide: wuber.io/mage"] = "观看 3 分钟指南：wuber.io/mage"
+L["Mage tip"] = "法师提示"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "接单中 · 乘客看到你在 %s（%s）"
