@@ -64,10 +64,7 @@ local WHO = {
 -- says it instead, tests/together/together_test.lua)
 local function open(w, c, who)
 	T.settle(w, 10)
-	if who == "driver" then
-		T.goOnline(c)
-		c.W.Drive.SetOpen(false)
-	end
+	if who == "driver" then c.W.Char().wizard = true end -- (the set-up is done: the tab shows the console, not "Set up driving")
 	c.W.UI.Toggle(true)
 	if who == "driver" then c.W.UI.SelectTab("Drive") end
 	w:advance(2)
