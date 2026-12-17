@@ -8,6 +8,7 @@
 ## SavedVariables: WuberLabDB
 
 Log.lua
+ChanGuard.lua
 Hooks.lua
 Versions.lua
 Checklist.lua

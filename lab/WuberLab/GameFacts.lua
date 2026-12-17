@@ -434,6 +434,8 @@ local function channelFacts()
 		a.slot = num(r[1]) or r[1]
 	end
 	local slot = type(a.slot) == "number" and a.slot > 0 and a.slot or nil
+	-- (17 Dec 2026, ChanGuard.lua) the roster only where channel tests may run: it takes a pane row, not this number
+	if slot and not (L.ChanGuard and L.ChanGuard.allowed("roster", true)) then a.owner = "not read (channel tests off)" slot = nil end
 	if slot then
 		local roster = gfn("GetChannelRosterInfo")
 		if type(roster) ~= "function" then
