@@ -4549,6 +4549,9 @@ L["Go to %s"] = "前往%s"
 L["Take the next rider while one is on the way"] = "有一位乘客在途中时接下一位"
 L["Off: one rider at a time. On: up to 2 more riders can book while one is on the way."] = "关：每次只接一位乘客。开：有一位乘客在途中时最多可再预约 2 位。"
 L["%d ahead of you"] = "前面有 %d 位"
+-- UI/Driver/Demand.lua (where to drive now)
+L["Where to drive now"] = "现在去哪里接单"
+L["Two or more riders asked for this place, and your Wuber hears no driver there. It only knows what it heard in the last 30 minutes: riders may have left since."] = "有两位或更多乘客想去这里，而你的Wuber没有听到那里有司机。它只知道最近30分钟内听到的消息：乘客可能已经离开。"
 -- UI/Driver/Draw.lua (status truth)
 L["YOU ARE OPEN in %s for %s"] = "接单中 · %s（%s）"
 L["%d rider asked for a ride in the last 10 minutes"] = "过去10分钟有 %d 位乘客想搭车"
