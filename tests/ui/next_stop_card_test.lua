@@ -839,3 +839,59 @@ test("ui.bird.next_stop hour: a guide that sends the player to a far town every 
 		eq(n, 5, g .. " stops at 5 cards in the hour (" .. at .. ")")
 	end
 end)
+
+-- Polestar points at Gadgetzan now, as a new step.
+local GADGETZAN = { map = 1446, x = 0.515, y = 0.285, next = {} }
+local function cardUp(Bd)
+	local c = Bd.NextStopCard() -- (nil until the first one)
+	return c ~= nil and H.visible(c)
+end
+local function step(state, calls, target)
+	state.target = target
+	calls.onFns[1]()
+end
+
+test("ui.bird.next_stop: never while the player is dead or a ghost; one look again once they live", function()
+	local w, r, _, Bd, state, calls = setupPolestar()
+	local dead = true
+	r.env.UnitIsDeadOrGhost = function(unit) return unit == "player" and dead end
+	r:fire("PLAYER_DEAD")
+	step(state, calls, GADGETZAN)
+	w:advance(10)
+	ok(not cardUp(Bd), "dead: no card")
+	r:fire("PLAYER_ALIVE") -- (the spirit is released: a ghost)
+	r.W.Fire("DRIVERS")
+	w:advance(30)
+	ok(not cardUp(Bd), "a ghost: no card")
+	dead = false
+	r:fire("PLAYER_UNGHOST")
+	w:advance(8)
+	ok(cardUp(Bd), "alive: the waiting step comes by itself")
+
+	dead = true
+	r:fire("PLAYER_DEAD")
+	ok(not cardUp(Bd), "dying takes a card on screen away")
+	dead = false
+	r:fire("PLAYER_ALIVE")
+	w:advance(30)
+	ok(not cardUp(Bd), "and living again is no way round the usual gap")
+	T.clean(w)
+end)
+
+test("ui.bird.next_stop: opening the window on the page it was on takes the card away; it comes back only inside its limits", function()
+	local w, _, W, Bd, state, calls = setupPolestar()
+	w:advance(1)
+	step(state, calls, GADGETZAN)
+	w:advance(1)
+	ok(cardUp(Bd), "the card is there")
+	W.UI.Toggle(true)
+	ok(W.UI.IsShown(), "the window is open")
+	ok(not cardUp(Bd), "the card is gone at once")
+	w:advance(3)
+	ok(not cardUp(Bd), "and stays away over the open window")
+	W.UI.Toggle(false)
+	w:advance(30)
+	ok(not W.UI.IsShown(), "the window is closed")
+	ok(not cardUp(Bd), "closing it at once brings no second card inside the gap")
+	T.clean(w)
+end)

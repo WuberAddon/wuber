@@ -9,7 +9,7 @@
 -- Events: listens On TAXIMAP_OPENED, On TAXIMAP_CLOSED, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS,
 --   On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD, Listen FLIGHTMAP_SHOWN (the map frame's OnShow,
 --   from Core.Flights); for the Next stop card also Listen DRIVERS, SETTINGS, MAYOPEN_CLOSED, PAGE, RIDE, On PLAYER_REGEN_ENABLED,
---   On CINEMATIC_STOP, the window's OnHide and W.Heading.OnChange; fires SETTINGS (birdTip, from "Don't show again")
+--   On CINEMATIC_STOP, On PLAYER_DEAD, On PLAYER_ALIVE, On PLAYER_UNGHOST, the window's OnShow and OnHide and W.Heading.OnChange; fires SETTINGS (birdTip, from "Don't show again")
 -- Standalone: no
 -- Test: tests/ui/bird_test.lua
 -- From: new in Wuber 2.3.0
@@ -951,9 +951,10 @@ end)
 ---------------------------------------------------------------------------
 -- "Next stop" self-appearing card (2.6.3 step 05d)
 -- Once per step: at once when the step changes, or, when no driver was open there or the card could not show (a fight, the
--- window open, a cinematic, an instance, the gap), as soon as that clears while the step is still the current one. Nothing
--- polls: driver news, the end of a fight or cinematic, the window closing, a loading screen and a heading change ask again
--- through one timer (never two). The same place again only for a new step there and NEXT_STOP_AGAIN after it last showed;
+-- window open, a cinematic, an instance, dead or a ghost, the gap), as soon as that clears while the step is still the current
+-- one. Nothing polls: driver news, the end of a fight or cinematic, the window closing, a loading screen, living again and a
+-- heading change ask again through one timer (never two). Opening the window or dying takes a card on screen away. The same
+-- place again only for a new step there and NEXT_STOP_AGAIN after it last showed;
 -- Not now, or running out unused twice, keeps a place quiet for the session.
 -- Setting (Riding): "Next stop rides" (W.db.nextStop, default on) and no other: Suggestions is the rows on Ride home, Flight
 -- offers the cards at a flight master.
@@ -1115,10 +1116,15 @@ do
 		return not W.db or W.db.nextStop == false
 	end
 
+	-- dead, or a ghost on the way back to the body: nobody can be summoned then
+	local function dead()
+		return call(rawget(_G, "UnitIsDeadOrGhost"), "player") == true
+	end
+
 	-- an event that may have cleared the way: look once, a little later (or when the gap is over). One timer at most; what
 	-- blocks for longer (a fight, the window, an instance) arms none, because its end is an event of its own
 	local function lookSoon()
-		if ns.waiting or switchedOff() or W.InCombat() or W.InInstance() then return end
+		if ns.waiting or switchedOff() or W.InCombat() or W.InInstance() or dead() then return end
 		if UI.IsShown and UI.IsShown() then return end
 		ns.waiting = true
 		W.After(math.max(NEXT_STOP_SETTLE, nextAllowedAt() - GetTime()), function()
@@ -1133,7 +1139,7 @@ do
 		local bs = type(W.Booking.State) == "function" and call(W.Booking.State) or nil
 		if (bs and bs.active) or rideActive(KitMod.rideView()) then return false end
 		if switchedOff() then return false end
-		if W.InCombat() or InCombatLockdown() or inRaidOrInstance() then return false end
+		if W.InCombat() or InCombatLockdown() or inRaidOrInstance() or dead() then return false end
 		if UI.IsShown and UI.IsShown() then return false end
 		if not UI.MayOpen("bird") then return false end
 		if card and card:IsShown() then return false end
@@ -1191,6 +1197,8 @@ do
 		local win = UI.state and UI.state.win
 		if win and type(win.HookScript) == "function" then
 			pcall(win.HookScript, win, "OnHide", function() W.Safe("next_stop", lookSoon) end)
+			-- never over the open window, whatever page it opens on (PAGE is only sent when the page changes)
+			pcall(win.HookScript, win, "OnShow", function() W.Safe("next_stop", Mod.HideNextStop, true) end)
 		end
 		-- the readers' first look, so the step saved from last time is known as old and the next one as new
 		lookSoon()
@@ -1202,6 +1210,11 @@ do
 	end)
 	for _, ev in ipairs({ "PLAYER_REGEN_ENABLED", "CINEMATIC_STOP", "PLAYER_ENTERING_WORLD" }) do
 		W.On(ev, lookSoon)
+	end
+	W.On("PLAYER_DEAD", function() Mod.HideNextStop(true) end)
+	-- alive again (a released ghost sends PLAYER_ALIVE too: still dead, no look). A moment later, when the game's answer is sure
+	for _, ev in ipairs({ "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
+		W.On(ev, function() W.After(1, lookSoon) end)
 	end
 
 	if type(W.ForYou) == "function" then
