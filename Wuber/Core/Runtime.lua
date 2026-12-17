@@ -506,8 +506,10 @@ end
 -- The quiet rules: the one answer to "may news come now?", for sounds (W.Sound's second argument) and for pop-ups
 -- (UI.MayOpen). Returns why not: "combat", "loading" (a loading screen while playing and the first seconds after it), "instance"
 -- (a dungeon, raid, battleground or arena), "away" (AFK); nil when news may come. News is what can wait: a favourite or
--- a watched place online, an advert that is due, a possible buyer heard in chat. What matters now (a summon ready, the
--- portal call, a rider who asked you) and the answer to the player's own click never ask.
+-- a watched place online, an advert that is due. What matters now (a summon ready, the portal call, a rider who asked
+-- you) and the answer to the player's own click never ask.
+-- buyer (optional, true): for a possible buyer (a line in public chat) while this player drives: only a fight and an
+-- instance hold that back. A driver who is away and still open is doing something else and waits for exactly this sound.
 local QUIET_AFTER_LOAD = 5 -- seconds
 local worldLoading, worldAt = false, nil
 W.On("PLAYER_LEAVING_WORLD", function() worldLoading = true end)
@@ -515,11 +517,11 @@ W.On("PLAYER_ENTERING_WORLD", function()
 	if worldLoading then worldLoading, worldAt = false, GetTime() end -- (not a login or a /reload: UI.MayOpen has its own wait)
 end)
 
-function W.QuietWhy()
+function W.QuietWhy(buyer)
 	if W.InCombat() then return "combat" end
-	if worldLoading or (worldAt and GetTime() - worldAt < QUIET_AFTER_LOAD) then return "loading" end
+	if not buyer and (worldLoading or (worldAt and GetTime() - worldAt < QUIET_AFTER_LOAD)) then return "loading" end
 	if W.InInstance() then return "instance" end
-	if type(UnitIsAFK) == "function" then
+	if not buyer and type(UnitIsAFK) == "function" then
 		local ok, v = pcall(UnitIsAFK, "player")
 		if ok and W.Plain(v) == true then return "away" end
 	end
