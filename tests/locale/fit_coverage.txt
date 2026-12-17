@@ -367,6 +367,7 @@ drawn	Group Finder (preview)
 drawn	Group size
 drawn	Happy to click for Warlocks?
 drawn	Has had its thumb out since the very first summon. Not fussy where to.
+drawn	Heard by riders: %d asked in the last 10 minutes
 drawn	Heard with the game's Sound Effects off.
 drawn	Help: finding drivers
 drawn	Here
@@ -854,6 +855,7 @@ drawn	Wuber whispers it without your click to a rider without the app who is fir
 drawn	Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player.
 drawn	Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride.
 drawn	Wuber's lowest fare is %s
+drawn	YOU ARE OPEN · riders see you in %s for %s
 drawn	You
 drawn	You are not listed in the Group Finder
 drawn	You are offline but still listed in the Group Finder
