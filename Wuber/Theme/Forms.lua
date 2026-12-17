@@ -427,8 +427,9 @@ local function packRegs(fr) return { fr:GetRegions() } end
 
 local function collectRows(c, view)
 	local ct = tonumber(Try(c, "GetTop"))
-	if not ct then return nil end
+	if not ct then return nil, 1 end
 	local atoms = {}
+	local unplaced = 0 -- shown frames and words the client has not placed yet (asked again at the next s:Snap)
 	-- a row's extent is its own box and the words in it that spill out of it (a label that wraps to a second line under its
 	-- card's edge): a row is whole only when all its words are. A FontString's ink: its own box, and the lines that spill out of it (words drawn in the middle of a box that holds two lines)
 	local function ink(r, rt, rb)
@@ -503,7 +504,8 @@ local function collectRows(c, view)
 	function add(fr, depth)
 		depth = depth or 0
 		local t, b = tonumber(Try(fr, "GetTop")), tonumber(Try(fr, "GetBottom"))
-		if not (t and b and t - b > 1) then return end
+		if not (t and b) then unplaced = unplaced + 1 return end
+		if t - b <= 1 then return end
 		if type(fr.GetText) == "function" and Try(fr, "GetObjectType") == "FontString" then
 			local rt, rb = ink(fr, t, b)
 			if rt then t, b = math.max(t, rt), math.min(b, rb) end
@@ -552,7 +554,7 @@ local function collectRows(c, view)
 		end
 		if not backdrop then keep[#keep + 1] = a end
 	end
-	return keep
+	return keep, unplaced
 end
 
 -- sorted by top, overlapping ones joined
@@ -570,6 +572,351 @@ local function joinRows(list)
 		end
 	end
 	return out
+end
+
+-- (speed, whole rows) The layout-changed signal of a snap list. Reading the rows (collectRows) asks the client where every
+-- shown frame and text of the content is: on the driver console, drawn again about 1.5 times a second, that was about a
+-- third of a driving window's work, and almost every time the answer was the one before. So every frame and text in the
+-- content is watched. Its own methods that move or size it (and add to it, or change how its words are drawn) are wrapped,
+-- and each wrapper notes what it was asked for (shown or hidden too); a shown text's words are read as they are (a Theme
+-- label's from what it keeps, T.Text). At s:Snap() the
+-- values are held against the ones the last reading was made with (net: a Hide and a Show again in one redraw is no
+-- change), and the rows are read again only when one differs: shown or hidden, an anchor or size set to another value, a
+-- frame or text added or moved in, a text's words changed and so did their height (or whether there are any), a method
+-- put in place of a wrapper, or the view's size. A list whose layout changed reads it at once; one whose layout did not
+-- keeps the stops it would read again. s:LayoutChanged() makes the next s:Snap() read the rows whatever was noted.
+-- A list that holds a protected frame, or a frame anchored to a frame outside the list, reads every time, as before.
+local watchOf = setmetatable({}, { __mode = "k" }) -- an object of a watched content -> its record
+local WATCH_FRAME = { "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetAllPoints", "SetHeight", "SetWidth", "SetSize", "SetScale",
+	"SetParent", "CreateFontString", "SetFontString", "SetFormattedText" }
+local WATCH_TEXT = { "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetAllPoints", "SetHeight", "SetWidth", "SetSize", "SetScale",
+	"SetParent", "SetFormattedText", "SetWordWrap", "SetMaxLines", "SetSpacing",
+	"SetNonSpaceWrap", "SetTextHeight", "SetIndentedWordWrap" }
+local WRAP = {}
+-- the record of self, noted as touched since the last reading
+local function touch(self)
+	local r = watchOf[self]
+	if r then r.ws.pend[self] = true end
+	return r
+end
+-- the method a wrapper stands in for: the object's own (a Theme label's SetWidth), or its kind's, which every object of the
+-- kind shares (kept once per kind, not per object)
+local KIND = {} -- object type -> method name -> the client's method
+local function prevOf(self, r, name)
+	local f = r and ((r.prev and r.prev[name]) or (r.kind and r.kind[name]))
+	if f then return f end
+	local kind = KIND[tostring(Try(self, "GetObjectType"))]
+	return kind and kind[name] or nil
+end
+WRAP.Show = function(self, ...)
+	local r = touch(self)
+	if r then r.shown = true end
+	return prevOf(self, r, "Show")(self, ...)
+end
+WRAP.Hide = function(self, ...)
+	local r = touch(self)
+	if r then r.shown = false end
+	return prevOf(self, r, "Hide")(self, ...)
+end
+WRAP.SetShown = function(self, on, ...)
+	local r = touch(self)
+	if r then r.shown = on and true or false end
+	return prevOf(self, r, "SetShown")(self, on, ...)
+end
+-- an anchor on a frame outside this list (it moves on its own): the list reads every time while it has one
+local inList -- (below)
+local function anchorTo(r, rel)
+	if not inList(r.ws, rel) then r.ws.outside[r.obj] = true end
+end
+local function setAnchor(r, p, a, b, x, y)
+	local pts = r.pts
+	if not pts then
+		pts = {}
+		r.pts = pts
+	end
+	local o = pts[p]
+	if o then
+		o[1], o[2], o[3], o[4], o[5] = a, b, x, y, r.ce
+	else
+		pts[p] = { a, b, x, y, r.ce }
+	end
+	anchorTo(r, a)
+end
+WRAP.SetPoint = function(self, p, a, b, x, y, ...)
+	local r = touch(self)
+	if r then setAnchor(r, tostring(p), a, b, x, y) end
+	return prevOf(self, r, "SetPoint")(self, p, a, b, x, y, ...)
+end
+WRAP.SetAllPoints = function(self, rel, ...)
+	local r = touch(self)
+	if r then setAnchor(r, "ALL", rel, ...) end
+	return prevOf(self, r, "SetAllPoints")(self, rel, ...)
+end
+WRAP.ClearAllPoints = function(self, ...)
+	local r = touch(self)
+	if r then
+		r.ce = r.ce + 1 -- every anchor set before is gone unless it is set again
+		if not r.pts then r.pts = {} end
+	end
+	return prevOf(self, r, "ClearAllPoints")(self, ...)
+end
+WRAP.SetHeight = function(self, h, ...)
+	local r = touch(self)
+	if r then r.h = h end
+	return prevOf(self, r, "SetHeight")(self, h, ...)
+end
+WRAP.SetWidth = function(self, w, ...)
+	local r = touch(self)
+	if r then
+		if r.w ~= w then r.words = true end -- (a text's words may wrap to another number of lines)
+		r.w = w
+	end
+	return prevOf(self, r, "SetWidth")(self, w, ...)
+end
+WRAP.SetSize = function(self, w, h, ...)
+	local r = touch(self)
+	if r then
+		if r.w ~= w then r.words = true end
+		r.w, r.h = w, h
+	end
+	return prevOf(self, r, "SetSize")(self, w, h, ...)
+end
+-- how the words are drawn: their height is asked at the next reading
+for _, name in ipairs({ "SetFormattedText", "SetWordWrap", "SetMaxLines", "SetSpacing",
+	"SetNonSpaceWrap", "SetTextHeight", "SetIndentedWordWrap" }) do
+	WRAP[name] = function(self, ...)
+		local r = touch(self)
+		if r then r.words = true end
+		return prevOf(self, r, name)(self, ...)
+	end
+end
+-- what the frame holds, or where it hangs: read again
+for _, name in ipairs({ "SetScale", "SetParent", "CreateFontString", "SetFontString" }) do
+	WRAP[name] = function(self, ...)
+		local r = touch(self)
+		if r then r.moved = true end
+		return prevOf(self, r, name)(self, ...)
+	end
+end
+
+-- (Theme/Tokens.lua T.SetFont, the one way a font is set) a text drawn in another font or size: its lines are asked again
+function T.WordsMoved(fs)
+	local r = watchOf[fs]
+	if r then
+		r.words = true
+		r.ws.pend[fs] = true
+	end
+end
+
+-- a text's mark for the rows: whether it has words, and how tall they are drawn
+local function wordsMark(fs)
+	if tostring(Try(fs, "GetText") or "") == "" then return -1 end
+	return math.floor((tonumber(Try(fs, "GetStringHeight")) or 0) * 100 + 0.5)
+end
+
+-- watch one object for the list ws (fresh: the new ones are added to it); nil when it is another list's
+local function watchOne(ws, obj, names, fresh)
+	local r = watchOf[obj]
+	if r and r.ws ~= ws then return nil end -- (another list's, moved here: that one is not watched for this list)
+	if not r then
+		r = { ws = ws, obj = obj, names = names, ce = 0 }
+		r.shown = Try(obj, "IsShown") == true
+		r.cshown = r.shown
+		watchOf[obj] = r
+		ws.objs[obj] = r
+		if fresh then fresh[#fresh + 1] = obj end
+	end
+	if not r.wrapped then
+		-- (once: a method put in place of a wrapper later may call it, so it is never wrapped again; the list reads every
+		-- time while it is there, layoutChanged). A method of the object's own is kept on its record, the client's once per kind.
+		r.wrapped = true
+		local ty = tostring(Try(obj, "GetObjectType"))
+		local kind = KIND[ty]
+		if not kind then
+			kind = {}
+			KIND[ty] = kind
+		end
+		r.kind = kind
+		for _, name in ipairs(names) do
+			local cur = obj[name]
+			if type(cur) == "function" and cur ~= WRAP[name] then
+				if rawget(obj, name) == nil and (kind[name] == nil or kind[name] == cur) then
+					kind[name] = cur
+				else
+					r.prev = r.prev or {}
+					r.prev[name] = cur
+				end
+				obj[name] = WRAP[name]
+			end
+		end
+	end
+	return r
+end
+
+-- whether rel, a frame something in the list is anchored to, is in the list. A texture of a frame in the list (a label
+-- centred on its pill's fill) is watched from then on, as a text is (its own anchors are checked the same way).
+local WATCH_ART = { "SetPoint", "ClearAllPoints", "SetAllPoints", "SetHeight", "SetWidth", "SetSize", "SetScale", "SetParent" }
+function inList(ws, rel, depth)
+	if rel == nil or rel == ws.content then return true end
+	if type(rel) ~= "table" then return false end
+	local q = watchOf[rel]
+	if q then return q.ws == ws end
+	if (depth or 0) > 4 or type(rel.GetParent) ~= "function" or type(rel.GetText) == "function" or Try(rel, "GetObjectType") ~= "Texture" then
+		return false
+	end
+	local p = Try(rel, "GetParent")
+	local pr = p ~= nil and watchOf[p]
+	if not (pr and pr.ws == ws) then return false end
+	watchOne(ws, rel, WATCH_ART)
+	for i = 1, tonumber(Try(rel, "GetNumPoints")) or 0 do
+		local okP, _, to = pcall(rel.GetPoint, rel, i)
+		if okP and not inList(ws, to, (depth or 0) + 1) then ws.outside[rel] = true end
+	end
+	return true
+end
+
+-- watch every frame and text under c (the ones already watched are passed by); false when one cannot be (protected)
+local function watchTree(ws, c)
+	local fine = true
+	local fresh = {}
+	local function wrapOn(obj, names) return watchOne(ws, obj, names, fresh) end
+	local function walk(f, depth, isContent)
+		local known = watchOf[f]
+		if not known and not isContent and Try(f, "IsProtected") then fine = false return end
+		local r = wrapOn(f, isContent and { "CreateFontString" } or WATCH_FRAME)
+		if not r then fine = false return end
+		r.frame = true
+		local nk, nr = tonumber(Try(f, "GetNumChildren")) or 0, tonumber(Try(f, "GetNumRegions")) or 0
+		local sameRegs = known and r.nr == nr
+		r.nk, r.nr = nk, nr
+		local okR, regs = false, nil
+		if not sameRegs then okR, regs = pcall(packRegs, f) end
+		if okR and regs then
+			for _, g in ipairs(regs) do
+				if type(g.GetText) == "function" then
+					local gr = wrapOn(g, WATCH_TEXT)
+					if not gr then
+						fine = false
+					elseif gr.mark == nil then
+						local t = g.wuberText
+						if t == nil then t = Try(g, "GetText") end
+						gr.text, gr.mark = t, wordsMark(g)
+					end
+				end
+			end
+		end
+		if depth < 12 then
+			local okK, kids = pcall(packKids, f)
+			if okK and kids then
+				for _, k in ipairs(kids) do walk(k, depth + 1) end
+			end
+		end
+	end
+	walk(c, 0, true)
+	-- anchors set before it was watched: one on a frame outside the list makes the list read every time (until it is set again)
+	for _, obj in ipairs(fresh) do
+		if obj ~= c then
+			for i = 1, tonumber(Try(obj, "GetNumPoints")) or 0 do
+				local okP, _, rel = pcall(obj.GetPoint, obj, i)
+				if okP and not inList(ws, rel) then ws.outside[obj] = true end
+			end
+		end
+	end
+	return fine
+end
+
+-- (at a reading) every watched text's words and mark become the ones drawn now: a text whose width comes from its anchors
+-- (left and right on a row) wraps to other lines when the row, the card or the window changes width, and its own width
+-- method is never called then; the mark kept from before would make a later change back to that old height look like none
+local function markTexts(ws)
+	for obj, r in pairs(ws.objs) do
+		if r.mark ~= nil then
+			local t = obj.wuberText
+			if t == nil then t = Try(obj, "GetText") end
+			r.text, r.words, r.mark = t, false, wordsMark(obj)
+		end
+	end
+end
+
+-- whether anything the rows are read from changed since the last reading; the values now become the ones read
+local function layoutChanged(ws)
+	local changed = false
+	for obj in pairs(ws.pend) do
+		ws.pend[obj] = nil
+		local r = watchOf[obj]
+		if r then
+			if r.moved then changed, r.moved = true, false end
+			if r.shown ~= r.cshown then changed, r.cshown = true, r.shown end
+			if r.h ~= r.ch then changed, r.ch = true, r.h end
+			-- (a text's width moves nothing up or down by itself: only the lines it wraps to, which its mark holds)
+			if r.w ~= r.cw then
+				if r.mark == nil then changed = true end
+				r.cw = r.w
+			end
+			local pts = r.pts
+			if pts then
+				local cpts = r.cpts
+				if not cpts then
+					cpts = {}
+					r.cpts = cpts
+					changed = true -- (the anchors it had before the first one noted are not known)
+				end
+				for p, o in pairs(pts) do
+					if o[5] ~= r.ce then
+						pts[p] = nil -- cleared and not set again
+					else
+						local q = cpts[p]
+						if not q then
+							cpts[p] = { o[1], o[2], o[3], o[4] }
+							changed = true
+						elseif q[1] ~= o[1] or q[2] ~= o[2] or q[3] ~= o[3] or q[4] ~= o[4] then
+							q[1], q[2], q[3], q[4] = o[1], o[2], o[3], o[4]
+							changed = true
+						end
+					end
+				end
+				for p in pairs(cpts) do
+					if not pts[p] then cpts[p] = nil changed = true end
+				end
+			end
+		end
+	end
+	for obj, r in pairs(ws.objs) do
+		-- a shown text's words as they are now, by whatever path they were set (a Theme label keeps them: T.Text)
+		if r.mark ~= nil and r.shown then
+			local t = obj.wuberText
+			if t == nil then t = Try(obj, "GetText") end
+			if t ~= r.text or r.words then
+				r.text, r.words = t, false
+				local m = wordsMark(obj)
+				if m ~= r.mark then changed, r.mark = true, m end
+			end
+		end
+		-- a frame or text added to a shown frame, or moved in from elsewhere (a hidden one's are read when it is shown)
+		if r.frame and r.shown and ((tonumber(Try(obj, "GetNumChildren")) or 0) ~= r.nk or (tonumber(Try(obj, "GetNumRegions")) or 0) ~= r.nr) then
+			changed = true
+		end
+		-- a method put in place of a wrapper (it may call the wrapper; it is not wrapped again): read every time
+		for _, name in ipairs(r.names) do
+			local cur = obj[name]
+			if cur ~= nil and cur ~= WRAP[name] then changed = true end
+		end
+	end
+	-- an anchor outside the list that is no longer there, or whose frame is now in the list
+	for obj in pairs(ws.outside) do
+		local r, still = watchOf[obj], false
+		for _, o in pairs(r and r.pts or {}) do
+			if o[5] == r.ce and not inList(ws, o[1]) then still = true end
+		end
+		if still or not (r and r.pts) then changed = true else ws.outside[obj] = nil end
+	end
+	return changed
+end
+
+-- a snap list's watch: nil for a plain list
+local function newWatch(c)
+	return { content = c, objs = setmetatable({}, { __mode = "k" }), pend = setmetatable({}, { __mode = "k" }),
+		outside = setmetatable({}, { __mode = "k" }), fine = false, view = nil, width = nil, again = true }
 end
 
 -- T.Scroll(parent, opts): a clipped area that scrolls its content with the mouse wheel (smoothly),
@@ -709,9 +1056,24 @@ function T.Scroll(parent, opts)
 		for i = 1, maxStop do out[i] = stops[i] end
 		return out
 	end
+	-- (speed) the rows are read again only when the layout changed since the last reading (watch: newWatch, layoutChanged)
+	local watch = snapOn and newWatch(c) or nil
 	function s.Snap(self)
-		local list = snapOn and collectRows(c, fullH())
+		if not snapOn then return end
+		local full, width = fullH(), tonumber(Try(s, "GetWidth")) or 0
+		local same = watch.fine and not watch.again and watch.view == full and watch.width == width
+		if not layoutChanged(watch) and same then return end
+		local list, unplaced = collectRows(c, full)
+		watch.fine = watchTree(watch, c)
+		markTexts(watch)
+		watch.view, watch.width = full, width
+		watch.again = list == nil or (unplaced or 0) > 0
+		self.rowReads = (self.rowReads or 0) + 1 -- (how many times the rows were read: the speed tests count them)
 		self:SetRows(list)
+	end
+	-- the next s:Snap() reads the rows whatever changed (a change the watch cannot see)
+	function s.LayoutChanged(self)
+		if watch then watch.again = true end
 	end
 	function s.SetContentHeight(self, h)
 		h = math.max(1, tonumber(h) or 1)
