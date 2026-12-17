@@ -65,7 +65,8 @@ local function plan(times, list, partNames, share)
 	local d = newdir("qc-plan")
 	put(d .. "/times.txt", times)
 	put(d .. "/list.txt", list)
-	local out = sh((share and ('WUBER_QUICK_PART=' .. share .. ' ') or "") .. '"' .. REAL_LUA .. '" "' .. ROOT .. '/tools/quick-plan.lua" --list="' .. d .. '/list.txt" --times="' .. d
+	-- (always set: the hosted job that runs this test has a share of its own in the environment)
+	local out = sh('WUBER_QUICK_PART=' .. (share or "") .. ' "' .. REAL_LUA .. '" "' .. ROOT .. '/tools/quick-plan.lua" --list="' .. d .. '/list.txt" --times="' .. d
 		.. '/times.txt" --parts=' .. partNames .. ' --out="' .. d .. '" --target=300 --jobs=2')
 	local inList = {}
 	for part, name in list:gmatch("PART\t([^\t]+)\t([^\n]+)") do
