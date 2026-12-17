@@ -2153,6 +2153,78 @@ screen({ id = "console_on_call", side = "driver", unfold = false,
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/reach_screens.lua: "Can riders see you?": the row over the states of what the game says (nobody waiting), the header's mark over three riders, and the check sheet
+---------------------------------------------------------------------------
+
+do
+	local NONE = {} -- "no value" in an override
+	local GOOD = {
+		open = true, listed = true, bstate = "open", seats = 3, price = 10000, maxGroup = 5, groupSize = 2,
+		manual = false, auto = nil, canInvite = true, parked = false, lastRide = false,
+		age = 600, live = "WuberRideH", speaking = "WuberRideH", joinedLive = true, joinedAny = true,
+		echoLive = true, echoAge = 100, echoOn = "WuberRideH", limit = false, combat = false, pending = false,
+		paused24 = false, pauseHours = 0, resting = false, restLeft = 0, doubt = false,
+		othersLive = 60, others = nil, rider = nil, most = nil,
+	}
+	-- { id, title, what the game says over GOOD, the check sheet open over the console, riders waiting (the mark, not the row) }
+	for _, sc in ipairs({
+		{ "reach_ok", "Driver console: the Can riders see you? row, all green", { }, false },
+		{ "reach_full", "Driver console: the Can riders see you? row, Group full and not on the riders' channel (the 17 Dec case)", { seats = 0, bstate = "busy", groupSize = 5, joinedLive = false, echoLive = false, echoOn = "WuberNet", othersLive = NONE }, false },
+		{ "reach_away", "Driver console: the Can riders see you? row, paused: away", { bstate = "paused", auto = "away" }, false },
+		{ "reach_flight", "Driver console: the Can riders see you? row, paused: on a flight", { bstate = "paused", auto = "flight" }, false },
+		{ "reach_instance", "Driver console: the Can riders see you? row, paused: in an instance", { bstate = "paused", auto = "instance" }, false },
+		{ "reach_crew", "Driver console: the Can riders see you? row, not listed: crew not complete", { listed = false, crew = true, seats = NONE }, false },
+		{ "reach_invite", "Driver console: the Can riders see you? row, paused: nobody can invite", { bstate = "paused", canInvite = false }, false },
+		{ "reach_busy", "Driver console: the Can riders see you? row, busy: clickers needed", { bstate = "busy", parked = true }, false },
+		{ "reach_pause24", "Driver console: the Can riders see you? row, the channel's 24 h pause", { paused24 = true, pauseHours = 9, joinedLive = false, echoLive = false }, false },
+		{ "reach_rest", "Driver console: the Can riders see you? row, the channel is resting", { resting = true, restLeft = 40, joinedLive = false, echoLive = false }, false },
+		{ "reach_limit", "Driver console: the Can riders see you? row, too many channels", { limit = true, joinedLive = false, echoLive = false }, false },
+		{ "reach_fight", "Driver console: the Can riders see you? row, joins after the fight", { combat = true, joinedLive = false, echoLive = false }, false },
+		{ "reach_pending", "Driver console: the Can riders see you? row, rejoining", { pending = true, joinedLive = false, echoLive = false, age = 20 }, false },
+		{ "reach_elsewhere", "Driver console: the Can riders see you? row, most riders listen elsewhere", { most = { name = "WuberRideA", place = 2 } }, false },
+		{ "reach_noproof", "Driver console: the Can riders see you? row, own echo, no other Wuber heard", { othersLive = NONE, others = NONE }, false },
+		{ "reach_joining", "Driver console: the Can riders see you? row, just opened, joining", { echoLive = false, echoOn = NONE, joinedLive = true, age = 20 }, false },
+		{ "reach_echo", "Driver console: the Can riders see you? row, my messages do not come back", { echoLive = false, doubt = true, echoOn = NONE, othersLive = NONE }, false },
+		{ "reach_mark_ok", "Driver console, three riders: the Can riders see you? mark in the header, all green", { }, false, true },
+		{ "reach_mark_check", "Driver console, three riders: the Can riders see you? mark in the header, checking", { othersLive = NONE, others = NONE }, false, true },
+		{ "reach_mark_full", "Driver console, three riders: the Can riders see you? mark in the header, Group full and not on the riders' channel (the 17 Dec case)", { seats = 0, bstate = "busy", groupSize = 5, joinedLive = false, echoLive = false, echoOn = "WuberNet", othersLive = NONE }, false, true },
+		{ "reach_sheet_ok", "Driver console, the Can riders see you? sheet over it: all green", { rider = 120 }, true },
+		{ "reach_sheet_full", "Driver console, the Can riders see you? sheet over it: Group full and not on the riders' channel (the 17 Dec case)", { seats = 0, bstate = "busy", groupSize = 5, joinedLive = false, echoLive = false, echoOn = "WuberNet", othersLive = NONE }, true },
+		{ "reach_sheet_away", "Driver console, the Can riders see you? sheet over it: paused: away", { bstate = "paused", auto = "away" }, true },
+		{ "reach_sheet_crew", "Driver console, the Can riders see you? sheet over it: not listed: crew not complete", { listed = false, crew = true, seats = NONE }, true },
+		{ "reach_sheet_rest", "Driver console, the Can riders see you? sheet over it: the channel is resting", { resting = true, restLeft = 40, joinedLive = false, echoLive = false }, true },
+		{ "reach_sheet_noproof", "Driver console, the Can riders see you? sheet over it: own echo, no other Wuber heard", { othersLive = NONE, others = NONE }, true },
+		{ "reach_sheet_joining", "Driver console, the Can riders see you? sheet over it: just opened, joining", { echoLive = false, echoOn = NONE, joinedLive = true, age = 20 }, true },
+	}) do
+		screen({ id = sc[1], side = "driver", unfold = false, title = sc[2],
+			need = gate("the tour's console_open and the check sheet (Driver.ReachFacts)", function(W) return type(W.Driver) == "table" and type(W.Driver.ReachFacts) == "function" and haveTour("console_open") end),
+			run = function(w)
+				local r = runOf("console_open")(w)
+				if r ~= true then return r end
+				local d = w.Driver
+				local f = {}
+				for k, v in pairs(GOOD) do f[k] = v end
+				for k, v in pairs(sc[3]) do if v == NONE then f[k] = nil else f[k] = v end end
+				if shotStub(d, "ReachFacts", function() return f end) == false then return "no shot stub (L.PhotoKit)" end
+				if not (sc[4] or sc[5]) then shotStub(w.Drive, "Sorted", function() return {} end) end -- nobody waiting: the full row
+				refreshUI(w)
+				if not sc[4] then return true end
+				if type(d.ShowSheet) ~= "function" or not d.ShowSheet("reach") then return "no check sheet" end
+				local s = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.reach
+				if type(s) == "table" and type(s.update) == "function" then s.update() end
+				return true
+			end,
+			hide = function()
+				local W = L.W()
+				local s = W and W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
+				if type(s) == "table" and type(s.frame) == "table" and type(s.frame.Close) == "function" then pcall(s.frame.Close, s.frame, true) end
+				local b = tourScreen("console_open")
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
+end
+
+---------------------------------------------------------------------------
 -- tests/layout/cant_fly_screens.lua: 2.6.3 step 06a (cant_fly_card)
 ---------------------------------------------------------------------------
 
@@ -3780,6 +3852,40 @@ do
 			return true
 		end,
 		afterShot = drop })
+
+	-- (2.8) "Where to drive now" on the Drive page of a Warlock who is not open: riders' asks (the whole line), and pinned
+	-- bounties folded (the bounty line above it names the place, so only how recent)
+	for _, sc in ipairs({
+		{ "where_to_drive", "Driver console, closed: where to drive now, from riders' asks", true },
+		{ "where_to_drive_wish", "Driver console, closed: where to drive now under the bounty line", false },
+	}) do
+		screen({ id = sc[1], side = "driver", unfold = sc[3], title = sc[2],
+			need = gate("where to drive now (UI.Driver.Demand's drawWhere, the tour's console_closed)", function(W)
+				local m = type(W.Mod) == "function" and W.Mod("UI.Driver.Demand")
+				return type(m) == "table" and type(m.drawWhere) == "function" and haveTour("console_closed")
+			end),
+			run = function(w)
+				local r = runOf("console_closed")(w)
+				if r ~= true then return r end
+				local asks = sc[3]
+				stubLooking(w, asks and {} or { { place = "Gadgetzan", riders = 3, low = 5000, high = 10000, newest = 240 } }, false)
+				if asks and type(w.BusyZones) == "table" then
+					shotStub(w.BusyZones, "Summary", function()
+						local s = { riders = 12, asking = 12, checking = 0, zones = { { zone = "Feralas", riders = 12 } }, byKey = {}, ageByKey = {} }
+						for i = 1, 12 do s.byKey["rider " .. i], s.ageByKey["rider " .. i] = "Feathermoon Stronghold", 60 * i end
+						return s
+					end)
+				end
+				if type(w.Driver.RefreshNow) == "function" then w.Driver.RefreshNow() end
+				local v = type(w.Driver.ui) == "table" and w.Driver.ui.console
+				if not (v and v.where and v.where:IsShown()) then return "the console does not say where to drive" end
+				return true
+			end,
+			hide = function()
+				local b = tourScreen("console_closed")
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -4098,6 +4204,45 @@ do
 			run = dressed(s[2]),
 			hide = function()
 				local b = tourScreen(s[2])
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/channel_note_screens.lua: the line while Wuber cannot get on its own channel (W.ChannelNote)
+---------------------------------------------------------------------------
+
+do
+	local FULL = "Too many chat channels for Wuber. Leave one: type /leave and its number."
+	local KEPT = "Wuber isn't on its channel. It keeps trying; whispers still work."
+	local function baseOf(id)
+		for _, set in ipairs({ L.PHOTO_SCREENS, L.AUTO_SCREENS }) do
+			for _, s in ipairs(set or {}) do if s.id == id then return s end end
+		end
+	end
+	for _, sc in ipairs({
+		{ "where_channel_full", "where_to_empty", "rider", "Simple Home Where to?: too many chat channels for Wuber's own", FULL },
+		{ "where_channel_kept", "where_to_three", "rider", "Simple Home Where to? with drivers open: kept off Wuber's channel", KEPT },
+		{ "home_channel_full", "home", "rider", "Rider home, the drivers' list: too many chat channels for Wuber's own", FULL },
+		{ "home_channel_empty", "home_empty", "rider", "Rider home, nobody online: kept off Wuber's channel", KEPT },
+		{ "console_channel_full", "console_open", "driver", "Driver console, open: too many chat channels for Wuber's own", FULL },
+		{ "console_channel_kept", "console_closed", "driver", "Driver console, closed: kept off Wuber's channel", KEPT },
+	}) do
+		screen({ id = sc[1], side = sc[3], unfold = false, title = sc[4],
+			need = gate("the line while Wuber is off its own channel (W.ChannelNote)", function(W)
+				local b = baseOf(sc[2])
+				return type(W.ChannelNote) == "function" and b ~= nil and (type(b.need) ~= "function" or b.need(W) == true)
+			end),
+			run = function(w)
+				local r = baseOf(sc[2]).run(w)
+				if r ~= true then return r end
+				if shotStub(w, "ChannelNote", function() return w.L[sc[5]], "full" end) == false then return "no shot stub (L.PhotoKit)" end
+				refreshUI(w)
+				return true
+			end,
+			hide = function()
+				local b = baseOf(sc[2])
 				if b and type(b.hide) == "function" then pcall(b.hide) end
 			end })
 	end

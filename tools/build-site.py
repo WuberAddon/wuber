@@ -11,6 +11,9 @@ site/assets/. It fills in, at build time:
     Release text (only when GITHUB_TOKEN and GITHUB_REPOSITORY are set, as in the Pages workflow). Only versions
     with a v<version> git tag are listed when the checkout has tags.
   * sitemap.xml, robots.txt, llms.txt and the 404 page.
+A page that shows a video names it in its meta block ("video") and places it with {{video}}; the video's id and upload
+date are two values in site/site.json. Text between <!--if key--> and <!--/if--> is built only when site.json has a value
+for that key, so nothing about a video is on the site before its id is there.
 --check then reads every built page and fails (exit 1) on an internal link or asset that does not exist,
 a missing #anchor, a page without exactly one <h1>, a title or meta description used twice, or an <img>
 without alt text, width and height.
@@ -223,6 +226,63 @@ def faq_items(body):
     return items
 
 
+# ---------- videos (a card that loads nothing from YouTube until it is pressed) ----------
+VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+def only_if(body, cfg):
+    """<!--if key-->...<!--/if-->: kept when site.json has a value for key, else left out."""
+    return re.sub(r"<!--if (\w+)-->(.*?)<!--/if-->", lambda m: m.group(2) if cfg.get(m.group(1)) else "", body, flags=re.S)
+
+
+def seconds(clock):
+    """"3:28" -> 208"""
+    total = 0
+    for part in clock.split(":"):
+        total = total * 60 + int(part)
+    return total
+
+
+def video_of(meta, cfg):
+    """(video, id, upload date) of the page's video; None while site.json has no id for it. A wrong id or date stops the build."""
+    v = meta.get("video")
+    vid = (cfg.get(v["key"]) or "").strip() if v else ""
+    if not vid:
+        return None
+    if not VIDEO_ID.match(vid):
+        sys.exit('build-site: "%s" in site.json is not a YouTube video id (11 characters)' % v["key"])
+    day = (cfg.get(v["key"] + "_date") or "").strip()
+    if day:
+        try:
+            date.fromisoformat(day)
+        except ValueError:
+            sys.exit('build-site: "%s_date" in site.json is not a date (YYYY-MM-DD)' % v["key"])
+    return v, vid, day
+
+
+def video_card(meta, cfg, root):
+    """The card: the video's own picture, a play button, the title and the length. A plain link to YouTube; site.js swaps it
+    for the youtube-nocookie.com player on a click. The chapters are links to the same video at that time."""
+    found = video_of(meta, cfg)
+    if not found:
+        return ""
+    v, vid, _ = found
+    watch = "https://www.youtube.com/watch?v=" + vid
+    img = "%sassets/img/%s" % (root, v["image"])
+    out = ['<div class="video" id="video" data-video="%s" data-title="%s">' % (vid, html.escape(v["title"])),
+           '<a class="video-card" href="%s" rel="noopener">' % watch,
+           '<span class="video-pic"><img src="%s-720.webp" srcset="%s-360.webp 360w, %s-720.webp 720w" sizes="(max-width: 780px) 92vw, 736px" '
+           'width="720" height="405" alt="%s" decoding="async">' % (img, img, img, html.escape(v["alt"])),
+           '<span class="video-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="38" height="38" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span></span>',
+           '<span class="video-bar"><span class="video-title"><span class="sr">Play video: </span>%s</span><span class="video-len"><span class="sr">Length </span>%s</span></span></a>'
+           % (html.escape(v["title"]), html.escape(v["length"]))]
+    if v.get("chapters"):
+        out.append('<details class="video-chapters"><summary>Chapters</summary><ol>%s</ol></details>' % "".join(
+            '<li><a href="%s&amp;t=%ds" data-start="%d" rel="noopener"><span class="t">%s</span> %s</a></li>'
+            % (watch, seconds(at), seconds(at), at, html.escape(name)) for at, name in v["chapters"]))
+    return "\n".join(out + ["</div>"])
+
+
 def jsonld(meta, cfg, url):
     base = cfg["base_url"]
     blocks = []
@@ -253,6 +313,13 @@ def jsonld(meta, cfg, url):
                        "author": {"@type": "Organization", "name": "The Wuber maintainers", "url": base},
                        "publisher": {"@type": "Organization", "name": "Wuber", "url": base,
                                      "logo": {"@type": "ImageObject", "url": base + "assets/img/logo-512.webp"}}})
+    found = video_of(meta, cfg)
+    if found and found[2]:  # search engines need the real upload date: without it the card is there, this block is not
+        v, vid, day = found
+        length = seconds(v["length"])
+        blocks.append({"@context": "https://schema.org", "@type": "VideoObject", "name": v["title"], "description": v["description"],
+                       "thumbnailUrl": [base + "assets/img/%s-720.webp" % v["image"]], "duration": "PT%dM%dS" % divmod(length, 60),
+                       "uploadDate": day, "embedUrl": "https://www.youtube-nocookie.com/embed/" + vid, "inLanguage": "en"})
     return "\n".join('<script type="application/ld+json">%s</script>' % json.dumps(b, ensure_ascii=False, separators=(",", ":"))
                      for b in blocks)
 
@@ -371,7 +438,7 @@ def render(meta, cfg, tpl, root=None):
     if root is None:
         root = rel_root(path)
     meta.setdefault("modified", last_modified(meta["src"]))
-    body = meta["body"]
+    body = only_if(meta["body"], cfg)
     dl_count = cfg.get("downloads_count", f"{int(cfg.get('downloads_fallback') or 0):,}")
     dl_inner = (
         '<span class="dl-glow" aria-hidden="true"></span>'
@@ -392,6 +459,7 @@ def render(meta, cfg, tpl, root=None):
         "theme_color": cfg["theme_color"], "jsonld": jsonld(meta, cfg, url),
         "crumbs": breadcrumbs_html(meta, root), "version": cfg["version"], "curseforge": cfg["curseforge"],
         "curseforge_title": html.escape(cfg["curseforge_title"]), "potato_mode": cfg["potato_mode"],
+        "video": video_card(meta, cfg, root),
         "addon_cards": addon_cards(cfg, root), "addon_footer": addon_footer(cfg),
         "wago": cfg["wago"], "wowup": cfg["wowup"], "github_releases": cfg["github_releases"],
         "downloads_count": html.escape(dl_count), "download_portal": dl_portal,

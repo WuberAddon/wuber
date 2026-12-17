@@ -594,7 +594,7 @@ function Stow.HideDemo()
 	if not (s and s.demo) then return end
 	s.game, s.pay = nil, nil
 	halt(s)
-	if s.frame:IsShown() then W.UI.Show("home") end
+	if s.frame:IsShown() then W.UI.Show("home", nil, true) end
 end
 
 W.On("PLAYER_REGEN_DISABLED", function()
@@ -618,5 +618,5 @@ W.Listen("STOW", function(what)
 	if what ~= "off" or not page then return end
 	page.game, page.pay = nil, nil
 	halt(page)
-	if page.frame:IsShown() then W.Safe("stow off", W.UI.Show, "home") end
+	if page.frame:IsShown() then W.Safe("stow off", W.UI.Show, "home", nil, true) end
 end)

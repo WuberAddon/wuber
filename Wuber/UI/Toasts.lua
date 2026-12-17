@@ -3,7 +3,7 @@
 --   UI.ClearOfChat: where the game's chat frame is now, and a spot for a Wuber frame clear of it.
 --   UI.HudBoxes and UI.ClearOfHud: the shown action bars, micro menu, bags, status bars and party frames
 --   (the game's and Daylight UI's), and a spot clear of them and the chat, with room to breathe.
--- API: UI.ToastPlace, UI.Toast, UI.ToastShowing, UI.UndoToast, UI.UndoPending, UI.ChatBox, UI.ClearOfChat, UI.HudBoxes, UI.ClearOfHud
+-- API: UI.ToastPlace, UI.Toast, UI.ToastIsNews, UI.ToastMatters, UI.ToastShowing, UI.UndoToast, UI.UndoPending, UI.ChatBox, UI.ClearOfChat, UI.HudBoxes, UI.ClearOfHud
 --   (2.6.0) UI.Toast's fifth argument, button = { label, tip, fn }: a button of its own at the toast's right (the
 --   favourite online toast's "Ride").
 --   (decisions N) UI.UndoToast(text, undo): a toast with an Undo button that stays 10 s; what was reset is kept only
@@ -269,6 +269,8 @@ local TOAST_KIND = {
 	paid = { colour = "gold", glyph = "coin" },
 	away = { colour = "muted", glyph = "clock", stay = 8 },
 	offer = { colour = "glow", glyph = "summon", stay = 6 },
+	-- looks like "info", but it can wait (BACKGROUND below)
+	news = { colour = "accent", glyph = "ride" },
 	-- (2.3) a rider asks the driver for a raincheck (UI.Driver.Mini; a click opens
 	-- "Give raincheck"): 10 s, so there is time to click; not sticky, no sound of its own
 	raincheck = { colour = "glow", glyph = "clock", stay = 10 },
@@ -499,13 +501,73 @@ end
 -- raincheck), or "update" (a newer Wuber is out); an unknown kind looks like "info". onClick (optional) runs when the toast is
 -- clicked (default: open the window). direct (optional, true): the answer to the player's own click (the bell): it asks like a ride toast,
 -- so no card of ours holds it.
--- (may it open now?) A toast asks UI.MayOpen first. A background one (a favourite or a watched place online, a newer Wuber) waits for
--- a fight, a cinematic, the world map and any other card of ours; a ride or driver alert toast, which the player must act on at once,
--- waits for a cinematic only. A held toast is not dropped: "fav" and "watch" come back by themselves (UI.WhenMayOpen, kept until
--- the card closes, one per text); "update" returns nil, which Net.Update reads as "try again later". A held one returns nil.
+-- (may it open now?) A toast asks UI.MayOpen first. News (BACKGROUND: a favourite or a watched place online, an advert that is due, a
+-- newer Wuber) waits for the quiet rules (W.QuietWhy: a fight, a loading screen, a dungeon, away), a cinematic, the world map, a toast
+-- already up and any other card of ours; a ride or driver alert toast, which the player must act on at once, waits for a cinematic only.
+-- Held news comes back by itself, never as a pile: see holdNews. "update" returns nil, which Net.Update reads as "try again later". A
+-- held one returns nil.
+-- still (optional): for news, a function asked when a held note's turn comes; false drops it (the driver has gone offline since).
 -- button (optional): { label, tip, fn }, a button at the toast's right (see showAction).
-local BACKGROUND = { fav = true, favonline = true, watch = true, update = true, ask = true }
+local BACKGROUND = { fav = true, favonline = true, watch = true, update = true, ask = true, advert = true, shards = true, offer = true, news = true }
+function UI.ToastIsNews(kind) return BACKGROUND[kind or ""] == true end
+-- whether a toast that is not news is up (the ride, a rider asking, the answer to a click): news waits for it to go
+function UI.ToastMatters()
+	for _, x in ipairs(toasts) do
+		if not x.news then return true end
+	end
+	return false
+end
 local showToast
+
+-- Held news. When it may come again at most HOLD.most notes show, the newest ones, one after the other, and only the first makes a
+-- sound; the rest is on the Ride screen anyway. keep: seconds after which a note is old news (no entry: kept while still() says so).
+-- room: how many may wait (a long raid on a busy evening), the oldest go first.
+local HOLD = { most = 2, room = 20, keep = { ask = 600, offer = 600, news = 600, advert = 120, shards = 120 } }
+local held = {}
+local waitForNews -- (below)
+
+local function freshNews()
+	local fresh, t = {}, now()
+	for _, h in ipairs(held) do
+		local keep = HOLD.keep[h.kind]
+		-- (written before "hide names" was switched on for a stream: it has a real name in it)
+		local named = not h.stream and W.StreamOn()
+		if not named and (not keep or t - h.at < keep) and (type(h.still) ~= "function" or h.still() ~= false) then fresh[#fresh + 1] = h end
+	end
+	while #fresh > HOLD.most do table.remove(fresh, 1) end
+	held = fresh
+end
+
+local function showHeld()
+	if UI.ToastShowing() then W.After(1, waitForNews) return end -- (the one before it has its full time)
+	freshNews()
+	local h = table.remove(held, 1)
+	if not h then return end
+	showToast(h.text, h.kind, h.onClick, h.button, true, h.silent)
+	for _, later in ipairs(held) do later.silent = true end
+	if #held > 0 then waitForNews() end
+end
+
+function waitForNews()
+	if #held == 0 then return end
+	local max = 0
+	for _, h in ipairs(held) do
+		local keep = HOLD.keep[h.kind]
+		max = keep and max and math.max(max, keep) or nil
+	end
+	UI.WhenMayOpen("toast", showHeld, { key = "toast:news", every = 1, max = max })
+end
+
+-- one note per text, and only the newest "asked for a summon"
+local function holdNews(h)
+	for i = #held, 1, -1 do
+		if held[i].text == h.text or (h.kind == "ask" and held[i].kind == "ask") then table.remove(held, i) end
+	end
+	h.stream = W.StreamOn()
+	held[#held + 1] = h
+	if #held > HOLD.room then table.remove(held, 1) end
+	waitForNews()
+end
 
 -- (2.6.0) a toast's own button at its right, the same kind as Undo's (the favourite online toast's "Ride"). A click on it
 -- takes the toast away and runs button.fn; a click on the rest of the toast still runs its onClick.
@@ -557,23 +619,20 @@ local function showAction(t, button)
 	t.room = TOAST_ROOM + 14 - ACTION.right - aw - ACTION.gap
 end
 
-function UI.Toast(text, kind, onClick, direct, button)
+function UI.Toast(text, kind, onClick, direct, button, still)
 	text = S(text)
 	if not text then return nil end
 	local what = (BACKGROUND[kind or ""] and not direct) and "toast" or "toastnow"
-	if UI.MayOpen(what) then return showToast(text, kind, onClick, button) end
-	if kind ~= "update" then
-		-- (long session) an "asked for a summon" toast is news of one moment: only the newest one waits (one key for them
-		-- all), and not past 10 minutes, as a ride toast. Kept one per text and for good, every rider's toast held its own
-		-- one-second look for the rest of the session while a card of ours stayed up.
-		local key, max = "toast:" .. text, what ~= "toast" and 600 or nil
-		if kind == "ask" then key, max = "toast:ask", 600 end
-		UI.WhenMayOpen(what, function() showToast(text, kind, onClick, button) end, { key = key, every = 1, max = max })
+	if UI.MayOpen(what) then return showToast(text, kind, onClick, button, what == "toast") end
+	if what == "toast" then
+		if kind ~= "update" then holdNews({ text = text, kind = kind, onClick = onClick, button = button, still = still, at = now() }) end
+	else
+		UI.WhenMayOpen(what, function() showToast(text, kind, onClick, button) end, { key = "toast:" .. text, every = 1, max = 600 })
 	end
 	return nil
 end
 
-function showToast(text, kind, onClick, button)
+function showToast(text, kind, onClick, button, news, silent)
 	local spec = TOAST_KIND[kind or "info"] or TOAST_KIND.info
 	local t0 = now()
 	for _, x in ipairs(toasts) do
@@ -594,7 +653,7 @@ function showToast(text, kind, onClick, button)
 	end
 	local t = table.remove(toastPool) or buildToast()
 	t.message, t.at, t.onClick, t.kind, t.tip = text, t0, onClick, kind or "info", nil
-	t.undoFn, t.room, t.extra, t.w = nil, nil, 0, TOAST_W
+	t.undoFn, t.room, t.extra, t.w, t.news = nil, nil, 0, TOAST_W, news
 	if t.undo then -- (decisions N) a toast that had the Undo button: a plain one again
 		t.undo:Hide()
 	end
@@ -680,7 +739,7 @@ function showToast(text, kind, onClick, button)
 	t.curX = toastX
 	A.FadeIn(t, 0.22)
 	layoutToasts()
-	if spec.sound then W.Sound(spec.sound) end
+	if spec.sound and not silent then W.Sound(spec.sound) end
 	local token = (t.token or 0) + 1
 	t.token = token
 	W.After(spec.stay or 4, function()

@@ -230,7 +230,7 @@ local function helperStatus()
 end
 
 local function signalTip()
-	local helperTip = SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0]
+	local helperTip = (W.ChannelNote and W.ChannelNote()) or SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0] -- (2.8: off Wuber's channel)
 	local hs = helperStatus()
 	if hs == "none" then
 		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: not installed."]

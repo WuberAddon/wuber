@@ -380,7 +380,7 @@ test("riders looking: [Open up] calls D.SetOnline(true) like Open button (respec
 	eq(openCalls[1], true, "console Open button passed true")
 	realSetOnline(false, nil, true)
 	d.W.UI.Toggle(false)
-	w:advance(1)
+	w:advance(5) -- (the "Shift closed" note has its time: news does not push it off)
 
 	askQ(w, R1)
 	askQ(w, R2)

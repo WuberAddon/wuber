@@ -65,8 +65,8 @@ local function short(n) return W.ShowName(S(n) or "?", "rider") end
 local function crewName(n) return W.ShowName(S(n) or "?", "driver", "full") end -- crew characters often share a first name
 local function setShown(f, on) if on then f:Show() else f:Hide() end end
 local function inCombat() return call(W.InCombat) == true end
-local function toast(text, kind, onClick)
-	if UI and type(UI.Toast) == "function" then return call(UI.Toast, text, kind, onClick) end
+local function toast(text, kind, onClick, direct)
+	if UI and type(UI.Toast) == "function" then return call(UI.Toast, text, kind, onClick, direct) end
 end
 local function safeScript(frame, script, fn)
 	frame:SetScript(script, function(...)
