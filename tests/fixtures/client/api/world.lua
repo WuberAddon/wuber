@@ -1063,5 +1063,6 @@ return {
 		evidence = "docs",
 		source = "tests/surface/apisurface.lua S.ns.C_SummonInfo.GetSummonConfirmTimeLeft (the client's own surface dump)",
 		build = nil,
+		offline = "tests/eats/mage_tip_test.lua: a summon waiting (seconds left above 0) keeps the Mage tip away",
 	},
 }
