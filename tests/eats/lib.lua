@@ -8,7 +8,7 @@ return function(T)
 	E.FILES = { "Eats\\Core.lua", "Eats\\Switch.lua", "Eats\\Probe.lua", "Eats\\Items.lua", "Eats\\Net.lua",
 		"Eats\\Mage.lua", "Eats\\Order.lua", "Eats\\Handover.lua", "Eats\\Track.lua", "Eats\\Titles.lua",
 		"Eats\\Advert.lua", "UI\\Eats\\Card.lua", "UI\\Eats\\Console.lua", "UI\\Eats\\Shop.lua",
-		"UI\\Eats\\Handover.lua", "UI\\Eats\\Tracker.lua" }
+		"UI\\Eats\\Handover.lua", "UI\\Eats\\Tracker.lua", "UI\\Eats\\Offer.lua" }
 	E.SET = {}
 	for _, f in ipairs(E.FILES) do E.SET[f] = true end
 	function E.isEats(file) return E.SET[(file:gsub("/", "\\"))] == true end
