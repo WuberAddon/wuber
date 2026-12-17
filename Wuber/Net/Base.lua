@@ -1129,7 +1129,7 @@ function Mod.leaveOurs(name)
 end
 
 -- Whether one of the numbers 1..KEEP_FREE is held by no channel but ours (a join of ours would take it).
-local keepFreeSince -- (the session's first look: a /reload loads this file again, so it starts again)
+local keepFreeSince -- (the session's first look; a /reload loads this file again: judgeReload says whether the old one goes on)
 local function gameNumbersFree()
 	if type(GetChannelList) ~= "function" then return false end
 	local res = { pcall(GetChannelList) }
@@ -1152,8 +1152,63 @@ local function keepFreeWaiting()
 	return t - keepFreeSince < KEEP_FREE_WAIT
 end
 
+-- (2.7.4 second look) A /reload is the same session and the game keeps the channel list through it. The wait's start
+-- (GetTime runs on through a /reload) and whether this login gave a number back are kept in WuberDB from PLAYER_LOGOUT to
+-- the reload's PLAYER_ENTERING_WORLD; a fresh login starts both again. What a /reload does is decided once its list can be
+-- read (judgeReload; until then a join waits and nothing is given back):
+--   a name of ours in the list: kept, also on /1 or /2, and the old clock goes on (leaving it put a player who left
+--     General and Trade off the network for most of a new wait on every /reload);
+--   but a list that lost channels (another channel above a free number, none of the game's: the stream night's 1 and 2
+--     ours, 7 and 8 the player's): a new wait and the numbers given back, at most once a login (keepFreeGave);
+--   no name of ours: a wait that was over starts again (the list was wiped, General and Trade may still come), one still
+--     running goes on.
+local entered, keepOurs = false, false
+local reloadOf -- (a /reload not judged yet: { at = its PLAYER_ENTERING_WORLD, since = the saved clock, gave })
+local gaveBack = false -- (this login gave a number back)
+W.On("PLAYER_LOGOUT", function()
+	if not W.db then return end
+	W.db.keepFreeSince = reloadOf and reloadOf.since or keepFreeSince
+	W.db.keepFreeGave = (gaveBack or (reloadOf and reloadOf.gave)) and true or nil
+end)
+W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReloadingUi)
+	if not (isInitialLogin or isReloadingUi) then return end -- (a loading screen inside the session)
+	local since, gave = W.db and num(W.db.keepFreeSince) or nil, W.db and W.db.keepFreeGave == true
+	if W.db then W.db.keepFreeSince, W.db.keepFreeGave = nil, nil end
+	entered = true
+	if isReloadingUi then
+		if since and since > now() then since = nil end
+		reloadOf = { at = now(), since = since, gave = gave }
+	end
+end)
+
+local function judgeReload()
+	local r = reloadOf
+	if not r or type(GetChannelList) ~= "function" then return end
+	local res = { pcall(GetChannelList) }
+	if not res[1] then return end
+	local used, top, mine = {}, 0, false
+	for i = 2, #res, 3 do
+		local id, name = num(res[i]), str(res[i + 1])
+		if id and id > 0 and name then
+			used[id] = true
+			if isOurChannel(name) then mine = true elseif id > top then top = id end
+		end
+	end
+	if next(used) == nil then return end -- (not readable yet)
+	if not mine and now() - r.at < JOIN_SETTLE then return end -- (ours may still show)
+	local lost = false
+	if mine and not r.gave then
+		for n = 1, top do lost = lost or not used[n] end
+		for _, c in ipairs(otherChannels()) do if c.game then lost = false end end
+	end
+	reloadOf, gaveBack, keepOurs = nil, r.gave, mine and not lost
+	if r.since and (keepOurs or (not mine and now() - r.since < KEEP_FREE_WAIT)) then keepFreeSince = r.since end
+	if lost then W.After(0, function() W.CheckChannel(false) end) end -- (given back now, not at the next 10 s check)
+end
+
 -- Whether a join of ours must still wait for /1 or /2: free, and the session's KEEP_FREE_WAIT not over.
 local function holdGameNumbers()
+	judgeReload()
 	return keepFreeWaiting() and gameNumbersFree()
 end
 
@@ -1258,13 +1313,15 @@ end
 local gaveBackName = {}
 local function giveBackGameNumbers()
 	if type(LeaveChannelByName) ~= "function" then return end
+	judgeReload()
+	if not entered or reloadOf or keepOurs then return end
 	if not keepFreeWaiting() then return end
 	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next update or the 10 s check)
 	for _, name in ipairs(ourJoined()) do
 		local id = indexOfName(name)
 		local l = name:lower()
 		if id and id <= KEEP_FREE and not gaveBackName[l] then
-			gaveBackName[l] = true
+			gaveBackName[l], gaveBack = true, true
 			W.net.gaveBack = (W.net.gaveBack or 0) + 1
 			local chan = chanMod()
 			if chan.leaveSent then chan.leaveSent(name) end
