@@ -863,6 +863,8 @@ function UI.Dismiss(quiet)
 		ui.dismissed[rv.id] = true
 		if ENDED[rv.state] then call(W.ClearRide) end
 	end
+	local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
+	if bs and bs.list then ui.dismissedBooking = bs.list end
 	ui.manual = "home"
 	ui.confirmKey = nil
 	if not quiet then UI.Refresh(true) end

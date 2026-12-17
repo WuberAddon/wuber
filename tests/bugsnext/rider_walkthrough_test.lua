@@ -32,6 +32,53 @@ test("rider walkthrough: auto-booking shows sorry screen when last remaining dri
 	w:advance(5)
 
 	eq(r.W.UI.state.screen, "sorry", "rider should see sorry screen instead of snapping back to home")
+
+	local btn = r.W.UI.state.screens.sorry and r.W.UI.state.screens.sorry.again
+	ok(btn and btn:IsShown(), "Try another driver button is visible")
+	r:clickOn(btn, "LeftButton")
+	w:advance(2)
+	eq(r.W.UI.state.screen, "home", "clicking Try another driver returns to home (2s)")
+	w:advance(30)
+	eq(r.W.UI.state.screen, "home", "clicking Try another driver stays on home (30s)")
+end)
+
+test("rider walkthrough: after sorry screen, close/reopen and book another city does not return old result",
+	function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000, lockEngine = true })
+	local c = T.driver(w, T.CAL, { spot = "Booty Bay", price = 5000, lockEngine = true })
+	T.netOnly(a)
+	T.netOnly(c)
+	local r = T.rider(w, T.ANA, { spot = "Orgrimmar" })
+	T.goOnline(a)
+	T.goOnline(c)
+	T.settle(w, 2)
+	r.W.UI.Toggle(true)
+	w:advance(2.5)
+
+	local id = r.W.Booking.Start("Ratchet", 10000)
+	ok(id ~= nil, "first auto-booking started")
+	w:advance(0.2)
+	local rideId = r.W.ride and r.W.ride.id
+	ok(rideId ~= nil, "rider has active ride id")
+	a.W.DeclineRequest(rideId, "busy")
+	w:advance(5)
+	eq(r.W.UI.state.screen, "sorry", "first booking ends on sorry screen")
+
+	-- Close and reopen without clicking Try another driver, or after dismissing
+	r:clickOn(r.W.UI.state.screens.sorry.again, "LeftButton")
+	w:advance(0.5)
+	eq(r.W.UI.state.screen, "home", "dismissed to home")
+	r.W.UI.Toggle(false)
+	w:advance(0.2)
+	r.W.UI.Toggle(true)
+	w:advance(0.5)
+	eq(r.W.UI.state.screen, "home", "reopened window stays on home, not old sorry")
+
+	local id2 = r.W.Booking.Start("Booty Bay", 10000)
+	ok(id2 ~= nil, "second auto-booking to another city started")
+	w:advance(0.2)
+	eq(r.W.UI.state.screen, "finding", "second booking moves to finding, not old sorry")
 end)
 
 test("rider walkthrough: second summon after CANCEL_SUMMON updates rider state to summoning",
