@@ -74,17 +74,17 @@ not the folder.
 | `Wuber/Net/` | 39 | 25141 |
 | `Wuber/Theme/` | 6 | 6397 |
 | `Wuber/FX/` | 4 | 3884 |
-| `Wuber/UI/` | 22 | 14583 |
+| `Wuber/UI/` | 22 | 14587 |
 | `Wuber/UI/Rider/` | 17 | 14171 |
 | `Wuber/UI/Settings/` | 4 | 4897 |
 | `Wuber/UI/Map/` | 4 | 2674 |
-| `Wuber/Drive/` | 30 | 22974 |
+| `Wuber/Drive/` | 30 | 23011 |
 | `Wuber/UI/Driver/` | 15 | 16628 |
 | `Wuber/Eats/` | 11 | 2900 |
 | `Wuber/UI/Eats/` | 5 | 1754 |
 | `Wuber/Stow/` | 6 | 992 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 188 | 167833 |
+| total | 188 | 167874 |
 
 ### Modules in load order
 
@@ -653,7 +653,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/kit_test.lua` (not written yet); standalone: yes
 
 #### 71. UI.Toasts
-`Wuber/UI/Toasts.lua`, 734 lines. UI.Toast and the toast queue (one at a time, slides from the top). UI.ChatBox and UI.ClearOfChat: where the game's chat frame is now, and a spot for a Wuber frame clear of it. UI.HudBoxes and UI.ClearOfHud: the shown action bars, micro menu, bags, status bars and party frames (the game's and Daylight UI's), and a spot clear of them and the chat, with room to breathe.
+`Wuber/UI/Toasts.lua`, 738 lines. UI.Toast and the toast queue (one at a time, slides from the top). UI.ChatBox and UI.ClearOfChat: where the game's chat frame is now, and a spot for a Wuber frame clear of it. UI.HudBoxes and UI.ClearOfHud: the shown action bars, micro menu, bags, status bars and party frames (the game's and Daylight UI's), and a spot clear of them and the chat, with room to breathe.
 
 - API: UI.ToastPlace, UI.Toast, UI.ToastShowing, UI.UndoToast, UI.UndoPending, UI.ChatBox, UI.ClearOfChat, UI.HudBoxes, UI.ClearOfHud (2.6.0) UI.Toast's fifth argument, button = { label, tip, fn }: a button of its own at the toast's right (the favourite online toast's "Ride"). (decisions N) UI.UndoToast(text, undo): a toast with an Undo button that stays 10 s; what was reset is kept only in the undo function, which is dropped when the toast goes.
 - Uses: UI.Kit; Later: (none)
@@ -997,7 +997,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/map/map_test.lua` (not written yet); standalone: no
 
 #### 114. Drive.Core
-`Wuber/Drive/Core.lua`, 1471 lines. Driver engine core (was Drive_Core.lua).
+`Wuber/Drive/Core.lua`, 1474 lines. Driver engine core (was Drive_Core.lua).
 
 - API: W.Drive, DR.SHARD_ITEM, DR.RITUAL_ID, DR.RITUAL_NAME, DR.MACRO_MAX, DR.TEXT_MAX, DR.customers, DR.units, DR.peers, DR.apps, DR.session, DR.ignored, DR.helpers, DR.comm, DR.KEYWORDS, DR.OPT_DEFAULTS, DR.OPT_LATE, DR.Opt, DR.CHAR_KEYS, DR.CleanOpt, DR.InitDB, DR.opts, DR.char, DR.CharOnce, DR.Changed, DR.Alert, DR.PUBLIC_POPUP, DR.PUBLIC_WARNING, DR.SetAutoPublic, DR.PlacePublicWarning, DR.RestorePublicWarning, DR.Lock, DR.Class, DR.IsWarlock, DR.InCrew, DR.Role, DR.Active, DR.SetRunner, DR.IsRunner, DR.CaptainKey, DR.Captain, DR.IsCaptain, DR.CrewEntry, DR.IsCrewKey, DR.IsCrew, DR.TrustKey, DR.IsBellKey, DR.Crew, DR.SetCrewMember, DR.DropCrewMember, DR.AddPlainHelper, DR.AddPlainSummoner, DR.CREW_MAX, DR.SummonerHasApp, DR.InRaid, DR.InGroup, DR.GroupSize, DR.IsLeader, DR.IsLeaderKey, DR.Roster, DR.Visible, DR.SameMap, DR.Here, DR.Online, DR.UnitClassKey, DR.Shards, DR.Ritual, DR.RitualCooldown, DR.Dest, DR.MaxGroup, DR.FinishedInGroup, DR.FreeSeats, DR.MergeRetired, DR.ImportRR, DR.Snapshot, DR.stayUntil, DR.IsStaying, DR.ClearStay, DR.ExpiredStayCrew, DR.ApplyStay, DR.RestoreQueue, DR.on
 - Uses: (none); Later: Drive.Raincheck (DR.RecentPaidSave/Load with the queue snapshot), Drive.Service (DR.SetOpt)
@@ -1037,7 +1037,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/team_test.lua` (not written yet); standalone: no
 
 #### 119. Drive.Queue
-`Wuber/Drive/Queue.lua`, 2116 lines. Riders and their states (was Drive_Queue.lua).
+`Wuber/Drive/Queue.lua`, 2142 lines. Riders and their states (was Drive_Queue.lua).
 
 - API: W.Drive, DR.customers, DR.units, DR.ignored, DR.helpers, DR.session, DR.requestFilters, DR.RANK, DR.Rank, DR.LEAD_TTL, DR.QUEUE_TTL, DR.WAIT_TTL, DR.CAST_TTL, DR.AWAY_AFTER, DR.ResolveKey, DR.Find, DR.CleanName, DR.Create, DR.SetState, DR.Remove, DR.Sorted, DR.Count, DR.Due, DR.NeverRider, DR.WuberLine, DR.Classify, DR.Wanted, DR.ResetRide, DR.Lead, DR.Request, DR.Invite, DR.ClickInvites (r30: whisper invites off, a queued rider's row click invites when the timer would), DR.SetPriority, DR.MarkPaid, DR.NotRider, DR.Market, DR.PublicLine, DR.Busy, DR.LeaderOf, DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.NextWaiting, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts), DR.leftEarly, DR.LEFT_EARLY_KEEP (riders who left or declined before the summon: a Block row for 30 minutes), DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.AppDeal, DR.OFFER_GAP, DR.offerRefused, DR.Apply, DR.QueueTick, DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep, DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor, DR.AskOK (a request naming a place we don't serve is a lead, never invited), DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record)
 - Uses: Drive.Careful, Drive.AutoReply; Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service (DR.SendConfig, DR.Summoners: a Warlock who left a typed place), Drive.Chat (DR.PlacesText), Drive.Book (DR.ServeHold: a held rider's request is a lead, never queued by itself; DR.RegularPrice: a returning rider's lower fare), Drive.Log (DR.CountRide: the lifetime count of a fare paid just after the rider left), Drive.Leads (RaidJoinSound)
@@ -1101,7 +1101,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/raid_test.lua`; standalone: no
 
 #### 127. Drive.Log
-`Wuber/Drive/Log.lua`, 1618 lines. Earnings log and stats (was Drive_Log.lua).
+`Wuber/Drive/Log.lua`, 1626 lines. Earnings log and stats (was Drive_Log.lua).
 
 - API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet, DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours, DR.BestHours, DR.TryHours, DR.BusySoon, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight, DR.EarningsRecords, DR.WDAYS, DR.Heatmap, DR.RideCount, DR.RecentRides, DR.RidersHelped, DR.ShiftCheck, DR.ShiftSummary, DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the median, so one slow ride does not move it), DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText, DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid), DR.LogRating, DR.RatingSummary, DR.MedalStats, DR.LogThankYou, DR.HearThank, DR.RecentThanks
 - Uses: (none); Later: (none)
