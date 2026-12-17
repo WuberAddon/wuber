@@ -373,24 +373,37 @@ local function paintRow(v, s)
 		r.more.text:SetText(W.Lf("%d more", s.more))
 		chipW = math.ceil(N(r.more.text:GetStringWidth()) or 40) + 14
 	end
-	r.title:SetWidth(TEXT_W - (chip and chipW + 4 or 0))
+	-- the chip sits after the title's last word; a title too long for that (a language with no spaces) keeps its width and the chip goes under it
+	r.title:SetWidth(TEXT_W)
 	D.WrapLines(r.title, 2)
 	r.title:SetText(s.line or "")
+	local below = false
+	if chip then
+		local one = N(r.title:GetStringWidth()) or 0
+		if one + chipW + 10 > TEXT_W then
+			below = true
+		else
+			r.title:SetWidth(TEXT_W - chipW - 4)
+			r.title:SetText(s.line or "")
+		end
+	end
 	r.cap:SetWidth(TEXT_W)
 	D.WrapLines(r.cap, 4)
 	r.cap:SetText(s.todo or "")
 	local th = math.max(16, math.ceil(N(r.title:GetStringHeight()) or 16))
+	local top = th + (below and 20 or 0) -- (what the title and a chip under it take)
 	local ch = (s.todo and s.todo ~= "") and math.max(14, math.ceil(N(r.cap:GetStringHeight()) or 14)) or 0
 	r.cap:ClearAllPoints()
-	r.cap:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -(8 + th + 2))
+	r.cap:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -(8 + top + 2))
 	setShown(r.cap, ch > 0)
-	local h = math.max(48, 8 + th + (ch > 0 and ch + 2 or 0) + 8)
+	local h = math.max(48, 8 + top + (ch > 0 and ch + 2 or 0) + 8)
 	r:SetHeight(h)
 	if chip then
 		local tw = math.min(math.ceil(N(r.title:GetStringWidth()) or 0), TEXT_W - chipW - 4)
 		r.more:SetSize(chipW, 18)
 		r.more:ClearAllPoints()
-		r.more:SetPoint("TOPLEFT", r, "TOPLEFT", 46 + tw + 6, -8)
+		if below then r.more:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -(8 + th + 2))
+		else r.more:SetPoint("TOPLEFT", r, "TOPLEFT", 46 + tw + 6, -8) end
 		r.more:Show()
 	else
 		r.more:Hide()
@@ -455,6 +468,15 @@ local function paintSheet(s)
 		local colour = COL[r.level] or COL.check
 		w.label:SetText(r.label)
 		w.value:SetText(r.value)
+		-- the two columns share the row: each gets the width its words need (a language with no spaces can't wrap), the label the rest
+		do
+			local total = SLOT_W - 46 - 24
+			local want = math.ceil(w.label:GetStringWidth()) + 2
+			local vneed = math.ceil(w.value:GetStringWidth()) + 2
+			local lw = math.max(150, math.min(want, total - math.min(vneed, 120)))
+			w.label:SetWidth(lw)
+			w.value:SetWidth(total - lw)
+		end
 		w.value:SetTextColor(T.RGB(r.level == "check" and "muted" or LINE_COL[r.level]))
 		if r.level == "check" then
 			w.disc:SetVertexColor(T.RGB("line"))

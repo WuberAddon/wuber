@@ -164,6 +164,7 @@ Driver console screens, queue rows, sheets, crew wizard, raid view, and earnings
 - `Wuber/UI/Driver/Rows.lua` (`UI.Driver.Rows`): queue and raid rows (`D.Row`, `D.PaintRow`, `D.Describe`, `D.RowAction`, `D.RowClick`, `D.OpenMenu`).
 - `Wuber/UI/Driver/Build.lua` (`UI.Driver.Build`): builds the driver console, status strip, big-button slot, mode bar (`D.SetMode`), welcome/provider views, and "Your business" links.
 - `Wuber/UI/Driver/Draw.lua` (`UI.Driver.Draw`): refreshes the driver console, status, fuel gauge (`D.PaintFuel`), queue, crew chips, and community strip.
+- `Wuber/UI/Driver/Reach.lua` (`UI.Driver.Reach`): the "Can riders see you?" row under the Drive slot (one hook line in `drawConsole`) and its check sheet. `decide` is the pure rule (first match wins: not listed, paused, Group full, busy, rest, channel, echo, elsewhere, checking, ok); green needs proof (own echo on a faction channel plus another Wuber heard, or a rider asking). Reads the channel facts only, never writes; a Wuber without the file just draws no row.
 - `Wuber/UI/Driver/Raid.lua` (`UI.Driver.Raid`): raid-summon console parts, summoners, not-here rows, and unfolded raid side pane (`D.DrawRaidSide`, `D.FOLD.raid`).
 - `Wuber/UI/Driver/Console.lua` (`UI.Driver.Console`): Drive tab shell, screen/sheet switching (`D.ShowScreen`, `D.ShowSheet`), big-button dock (`D.SyncDock`), and unfolded side pane (`D.DrawConsoleSide`).
 - `Wuber/UI/Driver/Screens.lua` (`UI.Driver.Screens`): shared builder kit (`D.screens`, `UI.drive`, `Screen`, `Pool`) for the driver's secondary screens.

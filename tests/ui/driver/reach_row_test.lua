@@ -23,8 +23,9 @@ local LEVELS = {
 }
 
 -- a driver with the console up and the facts stubbed (the level is what the test picks)
-local function console(level)
+local function console(level, loc)
 	local w = T.newWorld()
+	if loc then w:setLocale(loc) end
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	w:advance(15)
 	local W, DR, D = a.W, a.W.Drive, a.W.Driver
@@ -35,6 +36,7 @@ local function console(level)
 		local f = {}
 		for k, v in pairs(FACTS) do f[k] = v end
 		for k, v in pairs(LEVELS[pick.level]) do f[k] = v end
+		for k, v in pairs(pick.extra or {}) do f[k] = v end
 		f.open = open.v
 		return f
 	end
@@ -162,3 +164,80 @@ test("reach row: the spinner is still with effects off, and the 5 s ticker runs 
 	ok(not D.ReachTicking(), "stopped once closed")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- Fit: the longest states in every language; nothing is cut, the row and the sheet hold their words
+---------------------------------------------------------------------------
+
+local FIT = {
+	{ level = "ok" },
+	{ level = "check", extra = { age = 20 } },
+	{ level = "check", extra = { othersLive = false, age = 7 * 60 } },
+	{ level = "bad", extra = { seats = 0, bstate = "busy", groupSize = 5, joinedLive = false, echoLive = false } }, -- the 17 Dec case: Group full + 1 more
+	{ level = "bad", extra = { joinedLive = false, echoLive = false, limit = true } },
+	{ level = "check", extra = { joinedLive = false, echoLive = false, pending = true } },
+	{ level = "warn", extra = { bstate = "paused", auto = "flight", joinedLive = false, echoLive = false } },
+	{ level = "warn", extra = { resting = true, restLeft = 40 } },
+	{ level = "warn", extra = { paused24 = true, pauseHours = 9 } },
+	{ level = "bad", extra = { echoLive = false, doubt = true } },
+	{ level = "warn", extra = { most = { name = "WuberLiftH", place = 2 } } },
+	{ level = "warn", extra = { bstate = "paused", auto = "away", canInvite = false, joinedLive = false, echoLive = false, limit = true } },
+}
+
+-- (the fake game wraps only at spaces; Chinese has none and the real client breaks between any two characters, so for zhCN and
+-- zhTW the cut-short answer is not asked: tools/layout-check.lua --locale does the Chinese wrapping on the preview's own text model)
+local LOCALES = { "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
+
+local function inside(inner, outer, what)
+	local ib, ob, it, ot = inner:GetBottom(), outer:GetBottom(), inner:GetTop(), outer:GetTop()
+	local il, ol, ir, or_ = inner:GetLeft(), outer:GetLeft(), inner:GetRight(), outer:GetRight()
+	ok(ib >= ob - 0.5 and it <= ot + 0.5 and il >= ol - 0.5 and ir <= or_ + 0.5, what .. " is inside its frame")
+end
+
+for _, loc in ipairs(LOCALES) do
+	test("reach row: " .. loc .. ": every state fits (row, chip and sheet): nothing cut, nothing outside", function()
+		local spaceless = loc == "zhCN" or loc == "zhTW"
+		local w, a, W, DR, D, open, pick = console("ok", loc)
+		local v = D.ui.console
+		for i, case in ipairs(FIT) do
+			pick.level, pick.extra = case.level, {}
+			for k, val in pairs(case.extra or {}) do pick.extra[k] = val end
+			if pick.extra.othersLive == false then pick.extra.othersLive = nil end
+			D.RefreshNow()
+			w:advance(0.5)
+			D.RefreshNow()
+			local r = v.reach
+			local tag = loc .. " state " .. i .. " (" .. tostring(r.key) .. ")"
+			ok(r:IsShown(), tag .. ": the row")
+			ok(spaceless or not r.title:IsTruncated(), tag .. ": the title is not cut: " .. tostring(r.title:GetText()))
+			if r.cap:IsShown() then
+				ok(spaceless or not r.cap:IsTruncated(), tag .. ": the caption is not cut: " .. tostring(r.cap:GetText()))
+				inside(r.cap, r, tag .. ": the caption")
+			end
+			inside(r.title, r, tag .. ": the title")
+			if r.more:IsShown() then
+				inside(r.more, r, tag .. ": the chip")
+				ok(r.more:GetLeft() >= r.title:GetLeft(), tag .. ": the chip is right of the title's start")
+			end
+			-- the sheet
+			ok(D.ShowSheet("reach"), tag .. ": the sheet opens")
+			w:advance(1)
+			local s = W.UI.drive.screens.reach
+			s.update()
+			for n, row in ipairs(s.rows) do
+				ok(spaceless or not row.label:IsTruncated(), tag .. ": sheet label " .. n .. " not cut: " .. tostring(row.label:GetText()))
+				ok(spaceless or not row.value:IsTruncated(), tag .. ": sheet value " .. n .. " not cut: " .. tostring(row.value:GetText()))
+			end
+			if s.card:IsShown() then
+				ok(spaceless or not s.card.todo:IsTruncated(), tag .. ": the fix text is not cut: " .. tostring(s.card.todo:GetText()))
+				inside(s.card.todo, s.card, tag .. ": the fix text")
+				if s.card.next:IsShown() then inside(s.card.next, s.card, tag .. ": the 'then' text") end
+			end
+			inside(s.again, s.frame.card, tag .. ": Check again")
+			inside(s.closeBtn, s.frame.card, tag .. ": Close")
+			s.frame:Close(true)
+			w:advance(0.5)
+		end
+		T.clean(w)
+	end)
+end
