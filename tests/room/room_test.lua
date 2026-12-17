@@ -92,9 +92,9 @@ test("room: full group of finished riders accepts a new request, removes ONE on 
 		if tostring(msg):find("raid", 1, true) then raidAsked = true end
 		return origAlert(msg, kind)
 	end
-	local origInvite = a.env.InviteUnit
+	local origInvite = a.env.C_PartyInfo.InviteUnit
 	local invitedBefore = false
-	a.env.InviteUnit = function(...) invitedBefore = true return origInvite(...) end
+	a.env.C_PartyInfo.InviteUnit = function(...) invitedBefore = true return origInvite(...) end
 	DR.PumpInvites()
 	eq(invitedBefore, false, "no InviteUnit before removal")
 	eq(DR.inviteHold, nil, "no inviteHold set")
@@ -113,7 +113,7 @@ test("room: full group of finished riders accepts a new request, removes ONE on 
 	a:clickOn(btn)
 	w:advance(2)
 	-- After Bob Two leaves and timer pumps, Fay Six is invited without raid prompt
-	a.env.InviteUnit = origInvite
+	a.env.C_PartyInfo.InviteUnit = origInvite
 	DR.PumpInvites()
 	eq(raidAsked, false, "still no raid convert prompt after removal")
 	T.clean(w)
