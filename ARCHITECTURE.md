@@ -71,7 +71,7 @@ not the folder.
 |---|---|---|
 | `Wuber/Core/` | 13 | 6860 |
 | `Wuber/Locales/` | 9 | 42536 |
-| `Wuber/Net/` | 39 | 25043 |
+| `Wuber/Net/` | 39 | 25044 |
 | `Wuber/Theme/` | 6 | 6397 |
 | `Wuber/FX/` | 4 | 3884 |
 | `Wuber/UI/` | 22 | 14582 |
@@ -84,7 +84,7 @@ not the folder.
 | `Wuber/UI/Eats/` | 5 | 1754 |
 | `Wuber/Stow/` | 6 | 992 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 188 | 167727 |
+| total | 188 | 167728 |
 
 ### Modules in load order
 
@@ -437,7 +437,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/rings_inbox_test.lua`; standalone: no
 
 #### 44. Net.RingRider
-`Wuber/Net/RingRider.lua`, 1624 lines. The rider side of the rings build: who is asked first, the lighthouse and her told rows, and (2.6.5) asking in turn; all behind W.RINGS_ON, nothing at load but functions and K. Sections A, B, C: docs/MODULE-GUIDE.md "Net.RingRider".
+`Wuber/Net/RingRider.lua`, 1625 lines. The rider side of the rings build: who is asked first, the lighthouse and her told rows, and (2.6.5) asking in turn; all behind W.RINGS_ON, nothing at load but functions and K. Sections A, B, C: docs/MODULE-GUIDE.md "Net.RingRider".
 
 - API: Mod.on, Mod.tier, Mod.hold, Mod.stats, Mod.reset; section C: Mod.turnOn, Mod.turnStats; section B: Mod.listsOn, Mod.want, Mod.home, Mod.told; for the hooks and Net.RingList: Mod.tick, Mod.skip, Mod.ttl, Mod.firstHand, Mod.heardM, Mod.expects (a list I asked for); the code list: Mod.syncField, Mod.syncTab, Mod.syncNote, Mod.syncHold and Mod.syncNext (an I that came early waits for the one before it); for Net.RingTurn (section C, its own file): Mod.L, Mod.inner
 - Uses: Core.Base; Later: (nothing)
