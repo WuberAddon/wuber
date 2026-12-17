@@ -1,0 +1,4 @@
+Put your away videos in this folder (mp4, m4v or webm; folders inside it are fine).
+They play on Be right back and Auto away. Watch each one first: viewers see everything in it.
+An empty folder is fine: your stream simply shows the Back soon card.
+Only play videos you're allowed to stream.

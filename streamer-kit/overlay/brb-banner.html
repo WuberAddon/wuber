@@ -19,6 +19,11 @@
   .big  { color:var(--gold); font-size:78px; font-weight:800; line-height:1; letter-spacing:.5px; }
   .sub  { color:var(--cream); font-size:26px; font-weight:600; margin-top:16px; }
   .tag  { color:var(--cream); opacity:.75; font-size:20px; margin-top:8px; }
+  /* while an away video plays (videos.html) the card is a small line at the top of its place, so the video can be watched */
+  .card { transition:width .4s ease, height .4s ease, margin .4s ease; }
+  .video .card { width:210px; height:54px; margin-left:135px; padding:0; align-items:center; border-radius:14px; animation:none; }
+  .video .big { font-size:34px; }
+  .video .sub, .video .tag { display:none; }
   @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(249,197,62,0); } 50% { box-shadow:0 0 22px 2px rgba(249,197,62,.35); } }
   @media (prefers-reduced-motion: reduce) { .card { animation:none; } }
 </style>
@@ -29,12 +34,14 @@
     <div class="sub" id="sub">Wuber for WoW Forever</div>
     <div class="tag" id="tag">wuber.io</div>
   </div>
+<script src="videos-core.js"></script>
 <script>
   // Edit the three lines here if you want other words.
   var TEXT = { big: "Back soon", sub: "Wuber for WoW Forever", tag: "wuber.io" };
   document.getElementById("big").textContent = TEXT.big;
   document.getElementById("sub").textContent = TEXT.sub;
   document.getElementById("tag").textContent = TEXT.tag;
+  if (window.WuberVideos) { window.WuberVideos.listen(function (s) { document.body.className = s.playing ? "video" : ""; }); }
 </script>
 </body>
 </html>

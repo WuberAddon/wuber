@@ -59,6 +59,7 @@ if ($env:WUBER_KIT_TEST_ADDRESS_FILE -and -not $AddressFile) { $AddressFile = $e
 $script:Utf8 = New-Object System.Text.UTF8Encoding($false)
 $script:MicPlaceholder = 'wuber-kit-pick-your-microphone'
 $script:MusicFiles = @('.mp3', '.ogg', '.m4a', '.wav', '.flac')
+$script:VideoFiles = @('.mp4', '.m4v', '.webm')
 # OBS's own numbers (1.0 = the slider at the top). Game sound about 8 dB down (the guides' "70 percent" on a Stream Deck dial); the
 # music 9 dB down on the waiting scenes, and overlay\music-core.js takes another 8 dB off in Wuber - Live, so it sits under the game.
 $script:GameVolume = 0.398
@@ -362,6 +363,13 @@ function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [st
       fps_custom = $false; shutdown = $false; restart_when_active = $false; reroute_audio = $true; webpage_control_level = 2
       css = $css })
   $music['volume'] = $script:MusicVolume
+  # the away videos: 1920 wide at most (OBS scales the page up), and closed by OBS in every scene that does not show it
+  $s = [Math]::Min(1.0, 1920.0 / $CW)
+  $videos = Src 'Away videos' 'browser_source' ([ordered]@{
+      is_local_file = $true; local_file = $overlay + '/videos.html'; width = [int][Math]::Floor($CW * $s + 0.5); height = [int][Math]::Floor($CH * $s + 0.5)
+      fps_custom = $false; shutdown = $true; restart_when_active = $false; reroute_audio = $true; webpage_control_level = 2
+      css = $css })
+  $videos['volume'] = $script:MusicVolume
   $sMasks = Scn 'Wuber - Masks' @((It $masks 1 -fit $true), (It $panic 2 -fit $true -visible $false))
   $PW = 640 * $K; $PH = 200 * $K
   $MX = 0.1 * $CW; $MY = 0.1 * $CH; $MW = 0.8 * $CW; $MH = 0.8 * $CH
@@ -379,7 +387,7 @@ function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [st
   $sPriv = Scn 'Wuber - Privacy screen' @((It $night2 1 -fit $true), (It $back 2 $MX $MY $MW $MH),
     (It $panel 3 (($CW - $PW) / 2) ($CH - 260 * $K) $PW $PH), (It $music 4 0 0 16 16))
   function Away([string]$nm) {
-    return (Scn $nm @((It $night3 1 -fit $true), (It $banner 2 (($CW - 480 * $K) / 2) (250 * $K) (480 * $K) (300 * $K)),
+    return (Scn $nm @((It $night3 1 -fit $true), (It $videos 6 -fit $true), (It $banner 2 (($CW - 480 * $K) / 2) (250 * $K) (480 * $K) (300 * $K)),
         (It $panel 3 (($CW - $PW) / 2) ($CH - $PH - 120 * $K) $PW $PH), (It $music 5 0 0 16 16), (It $bar 4 -fit $true)))
   }
   $sBrb = Away 'Wuber - Be right back'
@@ -392,7 +400,7 @@ function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [st
     scene_order = @($order | ForEach-Object { @{ name = $_ } })
     name = $name
     sources = @($sLive, $sSoon, $sBrb, $sAuto, $sPriv, $sMasks, $sFeed, $sCover, $game, $masks, $panic, $panel, $banner, $bar,
-      $night, $night2, $night3, $soon, $back, $coverPage, $gameAudio, $music, $micSrc)
+      $night, $night2, $night3, $soon, $back, $coverPage, $gameAudio, $music, $videos, $micSrc)
     groups = @(); quick_transitions = @(); transitions = @(); saved_projectors = @()
     current_transition = 'Fade'; transition_duration = 300; preview_locked = $false
     scaling_enabled = $false; scaling_level = 0; scaling_off_x = 0.0; scaling_off_y = 0.0
@@ -401,12 +409,13 @@ function New-Collection([int]$CW, [int]$CH, [string]$name, [string]$overlay, [st
 }
 
 # ---------------------------------------------------------------- the music folder (the streamer's own files; the kit never downloads any)
-function Get-Tracks([string]$kitFolder) {          # paths below the music folder, with forward slashes
-  $dir = Join-Path $kitFolder 'music'
+function Get-Tracks([string]$kitFolder) { return , (Get-Files $kitFolder 'music' $script:MusicFiles) }
+function Get-Files([string]$kitFolder, [string]$sub, $types) {          # paths below that folder of the kit, with forward slashes
+  $dir = Join-Path $kitFolder $sub
   $list = New-Object System.Collections.Generic.List[string]
   if (Test-Path -LiteralPath $dir) {
     foreach ($f in Get-ChildItem -LiteralPath $dir -File -Recurse -ErrorAction SilentlyContinue) {
-      if ($script:MusicFiles -notcontains $f.Extension.ToLowerInvariant()) { continue }
+      if ($types -notcontains $f.Extension.ToLowerInvariant()) { continue }
       $rel = $f.FullName.Substring($dir.Length + 1).Replace('\', '/')
       if (('/' + $rel).Contains('/_to_delete/')) { continue }
       $list.Add($rel)
@@ -428,6 +437,15 @@ function Update-MusicList([string]$kitFolder) {
   $f = Join-Path (Join-Path $kitFolder 'overlay') 'music-list.js'
   if (-not (Test-Path -LiteralPath $f) -or [System.IO.File]::ReadAllText($f, $script:Utf8) -cne $text) { Write-TextAtomic $f $text }
   return , $tracks
+}
+# the away videos: the same for the videos folder and overlay\videos.html
+function Update-VideoList([string]$kitFolder) {
+  [void][System.IO.Directory]::CreateDirectory((Join-Path $kitFolder 'videos'))
+  $videos = Get-Files $kitFolder 'videos' $script:VideoFiles
+  $text = 'window.WUBER_VIDEOS = ' + (New-Serializer).Serialize(@{ videos = [object[]]$videos }) + ';' + [string][char]10
+  $f = Join-Path (Join-Path $kitFolder 'overlay') 'videos-list.js'
+  if (-not (Test-Path -LiteralPath $f) -or [System.IO.File]::ReadAllText($f, $script:Utf8) -cne $text) { Write-TextAtomic $f $text }
+  return , $videos
 }
 function Add-Licence($body) {
   $parts = @()
@@ -825,7 +843,7 @@ function Test-AllSet([string]$obs, [string]$kitFolder) {
 function Invoke-Setup {
   $kitFolder = Get-KitFolder
   $overlayDir = Join-Path $kitFolder 'overlay'
-  foreach ($need in 'masks.html', 'masks-core.js', 'panel.html', 'music.html', 'music-core.js', 'wuber-logo.png') {
+  foreach ($need in 'masks.html', 'masks-core.js', 'panel.html', 'music.html', 'music-core.js', 'videos.html', 'videos-core.js', 'wuber-logo.png') {
     if (-not (Test-Path -LiteralPath (Join-Path $overlayDir $need))) {
       Say "  This kit folder is not complete: overlay\$need is missing." Red
       Say '  Unzip the whole Wuber Streamer Kit again (right-click the zip, Extract All) and double-click START HERE in the new folder.' Yellow
@@ -847,6 +865,7 @@ function Invoke-Setup {
     $ready = Test-AllSet $obs $kitFolder
     if ($ready) {
       [void](Update-MusicList $kitFolder)
+      [void](Update-VideoList $kitFolder)
       $ver = Get-ObsVersion $obs
       if ($ver -and $ver -lt $script:CoverMinObs) { Say ('  [!!] ' + (Get-OldObsText $ver)) Yellow }
       Say ("  [ok] OBS is open and already has ""$ready"" for this kit folder. Nothing to change.") Green
@@ -860,6 +879,7 @@ function Invoke-Setup {
     Start-Sleep -Seconds 2                                     # let OBS finish writing its own files
   }
   [void](Update-MusicList $kitFolder)
+  [void](Update-VideoList $kitFolder)
   $canvas = Get-Canvas $obs
   $CW = [int]$canvas[0]; $CH = [int]$canvas[1]
   $profileName = Read-IniValue (Get-MainIni $obs) 'Basic' 'Profile'
@@ -1071,6 +1091,14 @@ function Get-State {
   if ($tracks.Count -eq 0) { Add 'music' 'warn' 'Music: none' 'Optional. No music yet: see "Add music" on this page.' }
   elseif ($mine -and -not $hasMusic) { Add 'music' 'warn' "Music: $($tracks.Count) tracks, but no Music source in OBS" 'Your Wuber scenes have no source called Music, so the stream has none. The guide SETUP-OBS says how to add it.' }
   else { Add 'music' 'ok' "Music: $($tracks.Count) tracks" 'It plays from the OBS source called Music. Its slider in the Audio Mixer sets how loud.' }
+  # the away videos (optional; nothing is said while there are none)
+  $videos = Update-VideoList $kitFolder
+  if ($videos.Count -gt 0) {
+    $hasVideos = $false
+    if ($mine) { foreach ($s in @(Get-K $mine.data 'sources')) { if ((Get-K $s 'name') -eq 'Away videos') { $hasVideos = $true } } }
+    if ($mine -and -not $hasVideos) { Add 'videos' 'warn' "Away videos: $($videos.Count), but no Away videos source in OBS" 'Your Wuber scenes have no source called Away videos, so none will play. The guide SETUP-OBS says how to add it.' }
+    else { Add 'videos' 'ok' "Away videos: $($videos.Count)" 'They play on Be right back and Auto away, from the OBS source called Away videos.' }
+  }
   # the masks
   $mi = Get-MasksInfo $kitFolder
   if (-not $mi) { Add 'masks' 'todo' 'You have not drawn your masks yet' 'The starting boxes are guesses and do not fit your screen. Do step 3 before you record.' }
@@ -1263,6 +1291,7 @@ function Start-Page {
       if (((Get-Date) - $listed).TotalSeconds -ge 10) {     # new music shows up in OBS also when the page is closed
         $listed = Get-Date
         try { [void](Update-MusicList $kitFolder) } catch { }
+        try { [void](Update-VideoList $kitFolder) } catch { }
       }
       if ($pending.AsyncWaitHandle.WaitOne(500)) {
         $ctx = $listener.EndGetContext($pending)

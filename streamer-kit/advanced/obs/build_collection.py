@@ -11,7 +11,7 @@ Most people never run this: double-clicking START HERE in the kit folder writes 
 (setup/wuber-kit.ps1 holds the same layout in PowerShell; tests/test_setup_tool.py proves the two give the same collection).
 
 Scenes: Wuber - Live (the game feed, the login cover, masks, panel, game audio, mic), Wuber - Starting soon, Wuber - Be right back (the AFK scene: a Back soon
-card and the panel, no game, no mic), Wuber - Auto away (a copy of Be right back that only the auto-protect macros use), Wuber - Privacy screen, and the nested
+card and the panel over the away videos, no game, no mic), Wuber - Auto away (a copy of Be right back that only the auto-protect macros use), Wuber - Privacy screen, and the nested
 Wuber - Masks, Wuber - Game feed (the game capture, held back DELAY_MS by a Render Delay filter) and Wuber - Login cover.
 The login cover (fail closed): Wuber - Login cover sits above the game feed in Live and is ON in the saved file. Only the helper's watcher
 takes it off, while it sees Wuber's in-world marker in the game capture; a page under it ("Login cover backup") covers the game by
@@ -144,6 +144,13 @@ def build(CW, CH, name, mic=MIC):
         "is_local_file": True, "local_file": OVERLAY + "/music.html", "width": 16, "height": 16, "fps_custom": False,
         "shutdown": False, "restart_when_active": False, "reroute_audio": True, "webpage_control_level": 2, "css": css},
         extra={"volume": MUSIC_VOLUME})
+    # the away videos (Be right back and Auto away only): 1920 wide at most, OBS scales the page up. "shutdown" closes the page in every
+    # scene that does not show it, so it costs nothing while you play.
+    s = min(1.0, 1920.0 / CW)
+    videos = source("Away videos", "browser_source", {
+        "is_local_file": True, "local_file": OVERLAY + "/videos.html", "width": int(CW * s + 0.5), "height": int(CH * s + 0.5),
+        "fps_custom": False, "shutdown": True, "restart_when_active": False, "reroute_audio": True, "webpage_control_level": 2, "css": css},
+        extra={"volume": MUSIC_VOLUME})
     # the login cover's backup: a page that covers the whole picture unless the helper's watcher says, several times a second, that
     # it sees Wuber's marker (if the helper stops or hangs, this page covers the game by itself)
     cover_page = local_page("Login cover backup", "cover.html", CW, CH)
@@ -171,7 +178,7 @@ def build(CW, CH, name, mic=MIC):
                                               item(panel, 3, (CW - PW) / 2, CH - 260 * K, PW, PH), item(music, 4, 0, 0, 16, 16)])
     # AFK scene: no game source, no mic source, no game audio source in it at all.
     def away(nm):
-        return scene(nm, [item(night3, 1, fit=True),
+        return scene(nm, [item(night3, 1, fit=True), item(videos, 6, fit=True),
                           item(banner, 2, (CW - 480 * K) / 2, 250 * K, 480 * K, 300 * K),
                           item(panel, 3, (CW - PW) / 2, CH - PH - 120 * K, PW, PH),
                           item(music, 5, 0, 0, 16, 16), item(bar, 4, fit=True)])
@@ -181,7 +188,7 @@ def build(CW, CH, name, mic=MIC):
     s_auto = away("Wuber - Auto away")
 
     sources = [s_live, s_soon, s_brb, s_auto, s_priv, s_masks, s_feed, s_cover, game, masks, panic, panel, banner, bar,
-               night, night2, night3, soon, back, cover_page, game_audio, music, mic]
+               night, night2, night3, soon, back, cover_page, game_audio, music, videos, mic]
     order = ["Wuber - Live", "Wuber - Starting soon", "Wuber - Be right back", "Wuber - Auto away", "Wuber - Privacy screen",
              "Wuber - Masks", "Wuber - Game feed", "Wuber - Login cover"]
     return {

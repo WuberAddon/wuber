@@ -1,0 +1,151 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only. Wuber Streamer Kit. Code under the GPL-3.0; the Wuber logo keeps its own terms (see NOTICE.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>Wuber away videos</title>
+<!--
+  Wuber AWAY VIDEOS for OBS: the source named "Away videos" (Browser source, "Local file", "Control audio via OBS" and
+  "Shutdown source when not visible" ticked), in Be right back and Auto away only, under the Back soon banner and the bottom bar.
+  It plays the files in the kit's own videos folder, shuffled, one after the other, with a short fade. The START HERE helper writes
+  the list of files into videos-list.js next to this page. With an empty folder, a broken file or any other scene the page is
+  empty and see-through, so the plain away card shows. Back on another scene, picture and sound stop at once.
+-->
+<style>
+  html, body { margin:0; padding:0; background:transparent; overflow:hidden; }
+  /* the picture ends above the bottom bar (48 of 1080) */
+  video { position:absolute; left:0; top:0; width:100vw; height:calc(100vh * 1032 / 1080); object-fit:contain; opacity:0; transition:opacity .5s linear; }
+  video.on { opacity:1; }
+</style>
+</head>
+<body>
+<script src="videos-core.js"></script>
+<script>
+(function () {
+  var V = window.WuberVideos;
+  if (!V) { return; }
+  var STEP = 100, FADE = 0.5;          // FADE in seconds, as the style above
+  var HUSH = 900;                      // ms the music gets to fade away before a video with sound starts
+  var LOAD_MAX = 10000, STALL_MAX = 8000;
+  var all = [], queue = [], bad = {}, silent = {}, last = "", cur = null, scene = "", turn = 0, told = false, waitUntil = 0;
+
+  // ---- the word to the music, the banner and the panel
+  var line = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(V.CHANNEL);
+  function tell(playing, sound) {
+    if (!playing && !told) { return; }
+    told = playing;
+    if (line) { line.postMessage({ playing: playing, sound: sound }); }
+  }
+
+  // ---- what is left of the round survives the page: OBS closes it when the scene is off
+  try {
+    var kept = JSON.parse(window.localStorage.getItem("wuber-away") || "{}");
+    last = String(kept.last || "");
+    queue = V.videos({ videos: kept.queue });
+  } catch (e) { queue = []; }
+  function keep() { try { window.localStorage.setItem("wuber-away", JSON.stringify({ last: last, queue: queue })); } catch (e) {} }
+
+  // ---- one video at a time
+  function drop() {
+    if (!cur) { return; }
+    var el = cur.el;
+    cur = null;
+    el.pause(); el.removeAttribute("src"); el.load();
+    if (el.parentNode) { el.parentNode.removeChild(el); }
+  }
+  function halt() { drop(); tell(false, false); }          // another scene: at once
+  function broken() { if (cur) { bad[cur.name] = true; drop(); } }
+
+  function begin() {
+    var n = V.next(all, queue, bad, last);
+    queue = n.queue;
+    if (!n.name) { return false; }
+    last = n.name;
+    keep();
+    var el = document.createElement("video"), me = { name: n.name, el: el, phase: "load", since: Date.now(), at: 0, moved: 0 };
+    el.preload = "auto"; el.volume = 0;
+    el.addEventListener("error", function () { if (cur === me) { broken(); } });
+    el.addEventListener("loadedmetadata", function () { if (cur === me && !el.videoWidth) { broken(); } });
+    el.addEventListener("canplay", function () { if (cur === me && me.phase === "load") { me.phase = "hush"; me.since = Date.now(); me.quiet = told; } });
+    el.src = V.address(n.name);
+    document.body.appendChild(el);
+    cur = me;
+    return true;
+  }
+
+  function step() {
+    if (!V.away(scene)) { halt(); return; }
+    var now = Date.now();
+    if (!cur) {
+      if (now < waitUntil) { tell(told, true); return; }
+      if (!all.length || !begin()) { tell(false, false); return; }
+    }
+    var el = cur.el, sound = !silent[cur.name];
+    if (cur.phase === "load") {
+      if (now - cur.since > LOAD_MAX) { broken(); return; }
+      if (told) { tell(true, true); }                        // between two videos the music does not come back
+      return;
+    }
+    tell(true, sound);
+    if (cur.phase === "skipped") { return; }
+    if (cur.phase === "hush") {
+      if (sound && !cur.quiet && now - cur.since < HUSH) { return; }
+      cur.phase = "play"; cur.moved = now;
+      var p = el.play();
+      if (p && p.catch) { p.catch(function () {}); }          // a video that does not start is caught by STALL_MAX
+      return;
+    }
+    if (el.currentTime !== cur.at) { cur.at = el.currentTime; cur.moved = now; }
+    if (now - cur.moved > STALL_MAX) { broken(); return; }
+    if (el.ended) { drop(); waitUntil = now + 200; return; }
+    if (cur.at > 1 && el.webkitAudioDecodedByteCount === 0) { silent[cur.name] = true; }       // no sound in it: the music may play
+    var left = el.duration - cur.at, ending = left <= FADE;
+    if (ending) { el.className = ""; } else if (cur.at > 0) { el.className = "on"; }
+    el.volume = Math.max(0, Math.min(1, el.volume + (ending ? -1 : 1) * STEP / 1000 / (ending ? FADE : 0.3)));
+  }
+
+  // ---- the scene on air. Not known yet: nothing plays.
+  function setScene(name) { scene = String(name || ""); step(); }
+  function askScene() {
+    if (window.obsstudio && window.obsstudio.getCurrentScene) { window.obsstudio.getCurrentScene(function (s) { setScene(s && s.name); }); }
+  }
+  window.addEventListener("obsSceneChanged", function (e) { setScene(e.detail && e.detail.name); });
+  window.addEventListener("pagehide", halt);
+
+  // ---- the list of files, and the Stream Deck's skip button (the same music-skip.js that the music reads)
+  function load(file, done) {
+    var s = document.createElement("script");
+    s.onload = function () { s.parentNode.removeChild(s); done(true); };
+    s.onerror = function () { s.parentNode.removeChild(s); done(false); };
+    s.src = file + "?" + (turn++);
+    document.head.appendChild(s);
+  }
+  function readList() {
+    window.WUBER_VIDEOS = undefined;
+    load("videos-list.js", function (ok) { if (ok) { all = V.videos(window.WUBER_VIDEOS); } });
+  }
+  var skipSeen = null;
+  function readSkip() {
+    window.WUBER_SKIP = undefined;
+    load("music-skip.js", function (ok) {
+      var n = ok ? String(window.WUBER_SKIP) : "none";
+      if (skipSeen !== null && n !== skipSeen && cur && cur.phase === "play") {
+        var el = cur.el;
+        el.volume = 0; el.className = "";
+        cur.phase = "skipped";
+        setTimeout(function () { if (cur && cur.el === el) { drop(); } }, FADE * 1000);
+      }
+      skipSeen = n;
+    });
+  }
+
+  readList(); readSkip(); askScene();
+  setInterval(readList, 10000);
+  setInterval(readSkip, 1000);
+  setInterval(askScene, 1000);
+  setInterval(step, STEP);
+})();
+</script>
+</body>
+</html>

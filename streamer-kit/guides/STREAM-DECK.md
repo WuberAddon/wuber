@@ -58,6 +58,7 @@ Everything is on one page, so nothing hides behind a page swap. The risky keys s
 GO LIVE sits alone in the top-left corner with a blank beside it, so a stray press does not end a live stream. AFK and BACK sit side by side in the middle. CHAT OFF is in the opposite corner from HIDE CHAT. The actions are the same as in Plan A. Two differences:
 
 - **MUSIC** is the mute toggle on the source called "Music", which START HERE puts in the Wuber scenes. It plays the files in the kit's `music` folder (see "Add music" on the START HERE page); with an empty folder it is silent. Never use the whole-PC Desktop Audio. Only play music you are allowed to stream.
+- **SKIP** (optional): a **System, Open** key on the file `deck\actions\skip-track.vbs` goes to the next track. While an away video plays it goes to the next video instead.
 - **CHAT POP** is the **Open** action on `chat\toggle-popups.vbs` (`CHAT-POPUP.md`, part E). Leave it blank if you do not use the pop-up.
 
 ### The six dials
