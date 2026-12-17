@@ -115,6 +115,7 @@ drawn	%s rides together
 drawn	%s rides with %s
 drawn	%s saved
 drawn	%s sec
+drawn	%s sells summons in chat and isn't on Wuber yet.
 drawn	%s shards
 drawn	%s summon
 drawn	%s summons
@@ -361,6 +362,7 @@ drawn	Globetrotter
 drawn	Go to %s
 drawn	Go-to: %s (%s)
 drawn	Goal reached
+drawn	Good summon from %s?
 drawn	Got an idea?
 drawn	Got it
 drawn	Greeting
@@ -570,6 +572,7 @@ drawn	Price
 drawn	Price and place
 drawn	Public chat channels you read, not whispers.
 drawn	Put %s in the trade window for %s.
+drawn	Puts a message in your chat box. You press Enter.
 drawn	PvE
 drawn	PvP
 drawn	RIDERS CANNOT SEE YOU: crew not complete.
@@ -623,6 +626,8 @@ drawn	Running
 drawn	STOWAWAYS
 drawn	Save
 drawn	Saves at least %s
+drawn	Say thanks
+drawn	Say thanks to drivers without Wuber
 drawn	Scroll for more
 drawn	Scroll for your trips
 drawn	Search by name
@@ -865,6 +870,7 @@ drawn	You are offline but still listed in the Group Finder
 drawn	You can claim a Pioneer Driver place.
 drawn	You can close this window. The big button stays on screen and keeps hosting.
 drawn	You can make
+drawn	You found %s in "Heard in chat"
 drawn	You have clicked %d portal.
 drawn	You have clicked %d portals.
 drawn	You invite and take the gold.
@@ -878,6 +884,7 @@ drawn	You set your own price (50s or more)
 drawn	You show on other players' Clickers tab. Riders see you once 2 clickers are in your group.
 drawn	You're closed
 drawn	You're helping %s right now
+drawn	You're here
 drawn	You're in a crew: your captain asks for clickers.
 drawn	You're in a group. Leave it so %s can invite you.
 drawn	You're in the group
