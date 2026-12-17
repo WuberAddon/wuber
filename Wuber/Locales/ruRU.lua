@@ -4752,6 +4752,12 @@ L["After you whisper a seller from \"Heard in chat\", Wuber accepts the group in
 L["Add rider"] = "Добавить пассажира"
 L["They want a summon too: puts them in your queue."] = "Тоже хочет призыв: попадёт в вашу очередь."
 
+-- UI/Settings/Rows.lua (the "Next stop" card's own switch)
+L["Next stop rides"] = "Поездки к следующей цели"
+L["Offer a ride when your next quest step is near an open driver."] = "Предлагает поездку, когда следующий шаг задания рядом со свободным водителем."
+L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "Следует за стрелкой заданий (Polestar, Shortest Path Forever, RestedXP, TomTom) или вашей меткой на карте. Появляется, только когда призыв экономит вам время в пути."
+L["next stop quest guide arrow waypoint map pin card offer"] = "дальше следующая остановка цель задание гайд стрелка метка карта предложение next stop"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ВЫ ОТКРЫТЫ · вас видят в %s за %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Слышно пассажирам: %d запросов за последние 10 мин"

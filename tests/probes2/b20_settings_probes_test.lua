@@ -11,6 +11,7 @@ local META = {
 		{ key = "eatsOff", label = "Wuber Eats: on/off", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "suggestions", label = "Suggestions", sec = "riding", adv = false }, -- (2.6.3 05a) on by default
+		{ key = "nextStop", label = "Next stop rides", sec = "riding", adv = false }, -- the "Next stop" card, on by default
 		{ key = "flightMapCard", label = "Flight map card", sec = "riding", adv = false }, -- (2.7.0) on by default
 		{ key = "stowOff", label = "Stowaways", sec = "riding", adv = false }, -- (2.7.0) on by default
 		{ key = "stowOpen", label = "Stowaways", sec = "riding", adv = false }, -- (2.7.0) opens the shelf
@@ -635,6 +636,38 @@ test("probes2 b20 Settings Riding: suggestions is on by default and a click turn
 	w:advance(0.5)
 	eq(ctl.on, true, "suggestions toggled back on")
 	eq(W.db.suggestions, true, "a second click turned it on")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+---------------------------------------------------------------------------
+-- 5e. Riding (Simple): nextStop ("Next stop rides", the self-appearing card's own switch, on by default)
+---------------------------------------------------------------------------
+
+test("probes2 b20 Settings Riding: nextStop (Next stop rides) is on by default and a click turns it off and on", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.coach = true
+	local st = openSection(ctx, "riding", false)
+	local ctl = st.controls.nextStop
+	ok(ctl ~= nil, "Next stop rides: its switch")
+	if not ctl then return end
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	assertTopmost(c, ctl, "Next stop rides switch")
+	eq(ctl.on, true, "nextStop starts on")
+	ok(W.db.nextStop ~= false, "the setting starts on")
+	local under = st.controls.suggestions
+	ok(ctl:GetTop() < under:GetBottom(), "it sits below Suggestions")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, false, "nextStop toggled off")
+	eq(W.db.nextStop, false, "the click turned the setting off (saved)")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, true, "nextStop toggled back on")
+	eq(W.db.nextStop, true, "a second click turned it on")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

@@ -472,6 +472,7 @@ drawn	New effects for every ride: a new portal opening, riders beamed up, a Than
 drawn	New title
 drawn	Next
 drawn	Next stop %s? %s summons there · %s.
+drawn	Next stop rides
 drawn	Next stop · %s
 drawn	Next tip
 drawn	Nice
@@ -524,6 +525,7 @@ drawn	Ocean
 drawn	Off
 drawn	Off: one rider at a time. On: up to 2 more riders can book while one is on the way.
 drawn	Offer
+drawn	Offer a ride when your next quest step is near an open driver.
 drawn	On %s
 drawn	On your own
 drawn	On your own: fly to %s, %s, then ride at least %s.
