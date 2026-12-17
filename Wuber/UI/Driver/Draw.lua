@@ -1903,6 +1903,7 @@ local function drawConsole(v)
 	drawSlot(v)
 	drawControls(v)
 	local y = 2
+	y = D.DrawReach and D.DrawReach(v, y) or y -- (Reach.lua, "Can riders see you?"; nothing after a /reload with the old file list)
 	local pioNo = T.PioneerLook(W.myKey) == "driver" and type(W.PioneerNo) == "function" and W.PioneerNo(W.myKey) or nil
 	y = drawConsoleNote(v, "pioneerLine", y, pioNo and W.Lf("Pioneer Driver No. %d", pioNo) or nil, "teal")
 	y = drawOpenHeader(v, y)

@@ -146,6 +146,7 @@ UI\Driver\State.lua
 UI\Driver\Rows.lua
 UI\Driver\Build.lua
 UI\Driver\Draw.lua
+UI\Driver\Reach.lua
 UI\Driver\Raid.lua
 UI\Driver\Console.lua
 UI\Driver\Screens.lua

@@ -151,6 +151,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		if DiscoveryMod.directoryGone then DiscoveryMod.directoryGone(key) end -- ... nor in a founder's
 		if W.RINGS_ON then W.Mod("Net.RingList").saidX(key) end -- rings
 	elseif kind == "Q" then
+		W.net.riderAskAt = now() -- (UI.Driver.Reach: a rider asked; our own echo returned above)
 		-- 2.3.2: field 2 "0" hides a listed Pioneer's emblem (FX.Emblem; it can never give one)
 		if W.EmblemHeard then W.Safe("emblem", W.EmblemHeard, key, f[2]) end
 		-- 2.6.3: field 3 "1" carries the cosmetic VIG flag
@@ -173,6 +174,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	elseif kind == "K" then
 		heardGossip(key, f)
 	elseif kind == "R" then
+		W.net.riderAskAt = now() -- (UI.Driver.Reach)
 		heardRequest(addr, name, key, f)
 	elseif kind == "C" then
 		heardCancel(key, f)
