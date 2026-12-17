@@ -412,6 +412,7 @@ DR.cast = nil -- my own ritual: { name, at, guid, channel, stopped }
 local over = {}
 
 local function portalOver(c)
+	if c.goneCast and c.goneCast == c.castAt then return true end
 	local at = c.caster and over[c.caster]
 	return at ~= nil and at > (num(c.castAt) or 0)
 end
@@ -444,6 +445,16 @@ end
 -- The driver's switch (DR.TakesNext): with it off nothing below runs, and a crew works as it always did.
 local function crewed()
 	return mode() ~= "raid" and call("TakesNext") == true
+end
+function DR.Crewed() return crewed() end
+local askedSync = -1e9
+-- A crew message that is only sent with the switch on came from `key`.
+function DR.CrewHeard(key)
+	-- they drive and this window thinks the service is closed (a /reload whose answer was lost): asked again
+	if call("IsOpen") == false and now() - askedSync > 15 and key ~= W.myKey and mode() ~= "raid" then
+		askedSync = now()
+		call("Hello", true)
+	end
 end
 
 -- The crew's line takes about one message a second: what is only said to be safe waits until it is free.
@@ -784,6 +795,7 @@ local function begin(guid, channel)
 	end
 	if name then
 		call("Do", "CAST", name)
+		if not DR.cast then call("Changed") return end -- (another Warlock has this rider: DR.SameRider)
 		local c = findName(name)
 		DR.cast.saidAt = c and c.castAt
 	end
@@ -923,6 +935,24 @@ local function partyLock(unit)
 	return key
 end
 
+-- true: this CAST is not followed, the rider is being summoned by the other Warlock already.
+function DR.SameRider(c, from, mine, t)
+	if c.state ~= "summoning" or not c.caster or c.caster == from or not crewed() or t - (num(c.castAt) or 0) >= 6 or portalOver(c) then return false end
+	if from > c.caster then
+		if mine then DR.cast, two.yielded = nil, t end -- (begin() has just set it) mine is the one too many: my button goes on
+		return true
+	end
+	local cast = DR.cast
+	if c.caster == W.myKey and cast and cast.name and W.Key(cast.name) == c.key then DR.cast, two.yielded = nil, t end
+	return false
+end
+
+function DR.CastOther(key, c)
+	for _, x in pairs(DR.customers or {}) do
+		if type(x) == "table" and x ~= c and x.state == "summoning" and x.caster == key and crewed() and not portalOver(x) then x.goneCast = x.castAt end
+	end
+end
+
 -- A CAST was heard (Drive.Queue): from now on the message says who is being summoned.
 function DR.CastHeard(key) two.starting[key] = nil end
 
@@ -937,6 +967,7 @@ W.On("UNIT_SPELLCAST_START", function(unit, guid, spellID)
 		begin(guid, false)
 	elseif not mine(unit) and num(spellID) == DR.RITUAL_ID and crewed() and partyLock(unit) then
 		local target = W.UnitName(plain(unit) .. "target")
+		over[partyLock(unit)] = nil -- (a new cast: what ended before it is not this one, whichever word came first)
 		two.starting[partyLock(unit)] = { at = now(), rider = target and findName(target) and W.Key(target) or nil }
 		call("Changed")
 	elseif not mine(unit) and DR.OnPartySpellcast then
@@ -1048,6 +1079,7 @@ W.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, guid, spellID)
 		return
 	end
 	if not isRitual(spellID) then return end
+	if not DR.cast and two.yielded and now() - two.yielded < 12 then return end -- (the one too many: its portal is nobody's)
 	begin(guid, true)
 	local cast = DR.cast
 	if not (cast and cast.name and crewed()) then return end
@@ -1070,6 +1102,7 @@ W.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, guid, spellID)
 		return
 	end
 	if not (not helping() and isRitual(spellID)) then return end
+	if not DR.cast and two.yielded and now() - two.yielded < 12 then return end
 	begin(guid, false)
 	local cast = DR.cast
 	-- a ritual that is one cast and no channel is over now
@@ -1106,7 +1139,9 @@ W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
 	-- clicked the portal has said so (HELP): that settles it.
 	-- (Another Warlock is at it too: their portal may have ended mine in this very moment, whoever had clicked. The Soul
 	-- Shard tells, now, with the bag event, or in the second below.)
-	local maybe = crewed() and othersCast(cast.stopAt)
+	-- One click alone never made a summon either (the caster moved, or a /reload): where the shards can be counted they decide.
+	local known = crewed() and num(cast.shards) and num(cast.shardsMid)
+	local maybe = crewed() and othersCast(cast.stopAt) or known and helpers(cast.name) < (DR.CLICKERS or 2)
 	if maybe and shardProof(cast) or not maybe and helpers(cast.name) >= 1 then
 		finish(true)
 		return
@@ -1124,9 +1159,9 @@ W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
 	end
 	W.After(1, function()
 		if DR.cast ~= cast then return end
-		if crewed() and cutBy(W.myKey, cast.stopAt) then
-			-- no shard went: the other portal ended mine, and this rider is next again (the count is hidden: the clicks decide)
-			local known = num(cast.shards) and num(cast.shardsMid)
+		if known or crewed() and cutBy(W.myKey, cast.stopAt) then
+			-- no shard went: nothing was summoned (another portal ended mine, say), and this rider is next again. The count is
+			-- hidden: the clicks decide.
 			finish(shardProof(cast) or not known and helpers(cast.name) >= (DR.CLICKERS or 2))
 		elseif helpers(cast.name) >= 1 then
 			finish(true)
