@@ -125,6 +125,11 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | inflight | AutoLayout.lua | folded+unfolded |
 | console_summon_long | AutoLayout.lua | folded+unfolded |
 | console_summon_seen | AutoLayout.lua | folded+unfolded |
+| console_summon_mana | AutoLayout.lua | folded |
+| console_summon_clickers | AutoLayout.lua | folded |
+| console_summon_moving | AutoLayout.lua | folded |
+| console_summon_mounted | AutoLayout.lua | folded |
+| console_summon_dead | AutoLayout.lua | folded |
 | float_summon_held | AutoLayout.lua | folded |
 | done_unpaid_mail | AutoLayout.lua | folded |
 | customers_mail | AutoLayout.lua | folded+unfolded |
