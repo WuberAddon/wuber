@@ -93,6 +93,18 @@ test("real chat lines: group finders, lock boxes and sellers are no ride request
 	})
 end)
 
+-- made up, not real lines: a "please" beside a role or "have summon" is doubtful, so the driver still sees the line as a
+-- lead (Careful never invites on it); without the "please" it is a group finder's line
+test("real chat lines: a 'please' keeps a doubtful group line as a lead, never an invite", function()
+	local w, DR = reader("Orgrimmar")
+	for _, line in ipairs({ "LF1M tank Org, have summon pls", "LF1M healer Org, have summon please" }) do
+		eq(DR.PublicWant(line), "match", "line: " .. line)
+		eq(DR.Careful(line, "public"), "lead", "careful: " .. line)
+	end
+	eq(DR.PublicWant("LF1M tank Org, have summon"), nil, "no please: a group finder's line")
+	T.clean(w)
+end)
+
 test("real chat lines: controls that still ask", function()
 	local w, DR = reader("Orgrimmar")
 	rows(w, DR, {

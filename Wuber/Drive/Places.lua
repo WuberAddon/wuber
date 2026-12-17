@@ -687,6 +687,7 @@ local SUMMON_BUYER = { wtb = true, buying = true, paying = true }
 -- (real Trade lines, 17 Dec 2026) a group-finder line names a role ("LF tank ZF, summon ready"); "lock" there is the
 -- class, and "can summon" / "have summ" after anyone but the asker offers a summon to the group ("LF healer, can summon")
 local ROLE = { tank = true, tanks = true, healer = true, healers = true, heal = true, heals = true, dps = true }
+local PLEASE = { pls = true, plz = true, please = true }
 local NOT_LOCK_NEXT = { box = true, boxes = true, pick = true, picks = true, picking = true }
 local ASKER = { you = true, u = true, someone = true, somebody = true, anyone = true, anybody = true, who = true, any = true,
 	lock = true, locks = true, warlock = true, warlocks = true, mage = true }
@@ -738,7 +739,7 @@ function DR.PublicWant(text)
 	local norm = DR.Norm(arrows(text))   -- "org > uc" reads as "org to uc"
 	-- (real lines) a "?" alone asks, but not past an advert phrase: "long way to X? summons for tips /w me"
 	local topic, want, sellish, asked = false, false, false, text:find("?", 1, true) ~= nil
-	local role, hasTo = false, false
+	local role, hasTo, offers, polite = false, false, false, false
 	for kw in pairs(mineKw) do mineKw[kw] = nil end
 	local o = DR.opts and DR.opts() or {}
 	for _, kw in ipairs(type(o.keywords) == "table" and o.keywords or {}) do
@@ -756,6 +757,7 @@ function DR.PublicWant(text)
 		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
 		if ROLE[w] then role = true end
 		if TO[w] then hasTo = true end
+		if PLEASE[w] then polite = true end
 		for _, p in ipairs(JOINED) do
 			local rest = w:match(p)
 			if rest and rest ~= "" and rest:find("^s?um") then buyer = true end
@@ -783,7 +785,7 @@ function DR.PublicWant(text)
 		if (not isPort and TOPIC[w] and not notLock) or (isPort and portOK) or summonish(w) or topicish(w) or mineKw[w] then topic = true end
 		if (w == "can" or w == "have") and i > 1 and not ASKER[words[i - 1]] and nxt ~= nil
 			and (SUMMON_WORDS[nxt] or summonish(nxt)) and words[i + 2] ~= "me" and words[i + 2] ~= "us" then
-			return nil
+			offers = true
 		end
 		if WANT[w] then want = true end
 		if SELLISH[w] then sellish = true end
@@ -793,7 +795,8 @@ function DR.PublicWant(text)
 		end
 	end
 	if not topic then return nil end
-	if role and not hasTo then return nil end
+	-- a "please" keeps a doubtful line ("LF1M tank Org, have summon pls"): the driver sees it, Careful never invites on it
+	if (offers or (role and not hasTo)) and not polite then return nil end
 	for _, p in ipairs(WANT_PHRASES) do
 		if has(norm, p) then want = true end
 	end
