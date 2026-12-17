@@ -4648,6 +4648,10 @@ L["Accept the invite of a seller I whispered"] = "接受我密语过的卖家的
 L["Only the player you just whispered from \"Heard in chat\", once, for 5 minutes."] = "仅限你刚从“聊天中听到”密语的玩家，一次，5分钟内有效。"
 L["After you whisper a seller from \"Heard in chat\", Wuber accepts the group invite if it comes from that player. Wuber can't check sellers: they are not Wuber drivers. Off: you answer the invite yourself."] = "你从“聊天中听到”密语一位卖家后，如果组队邀请来自该玩家，Wuber会接受邀请。Wuber无法核实卖家：他们不是Wuber司机。关闭：由你自己回应邀请。"
 
+-- UI/Driver/Rows.lua, UI/Driver/Sheets.lua (a rider's friend in the group, added with one click)
+L["Add rider"] = "添加乘客"
+L["They want a summon too: puts them in your queue."] = "他们也想被召唤：把他们加入你的队列。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "接单中 · 乘客看到你在 %s（%s）"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "乘客可见：过去10分钟有 %d 人询问"

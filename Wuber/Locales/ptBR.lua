@@ -4656,6 +4656,10 @@ L["Accept the invite of a seller I whispered"] = "Aceitar o convite de um vended
 L["Only the player you just whispered from \"Heard in chat\", once, for 5 minutes."] = "Só o jogador a quem você acabou de sussurrar em \"Ouvido no chat\", uma vez, por 5 minutos."
 L["After you whisper a seller from \"Heard in chat\", Wuber accepts the group invite if it comes from that player. Wuber can't check sellers: they are not Wuber drivers. Off: you answer the invite yourself."] = "Depois que você sussurra a um vendedor em \"Ouvido no chat\", o Wuber aceita o convite de grupo se ele vier desse jogador. O Wuber não pode verificar vendedores: eles não são motoristas do Wuber. Desligado: você mesmo responde ao convite."
 
+-- UI/Driver/Rows.lua, UI/Driver/Sheets.lua (a rider's friend in the group, added with one click)
+L["Add rider"] = "Adicionar passageiro"
+L["They want a summon too: puts them in your queue."] = "Também quer uma evocação: entra na sua fila."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "VOCÊ ESTÁ ABERTO · veem você em %s por %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Ouvido por passageiros: %d pediram nos últimos 10 min"
