@@ -111,6 +111,59 @@ class Post(unittest.TestCase):
         self.check_post(payload["content"], "2.5.3")
 
 
+AUDIENCE_ONLY = re.compile(r"^(for\s+)?(everyone|drivers?|riders?|mages?|clickers?|warlocks?|buyers?|players?)"
+                           r"(\s*(,|and|&)\s*(everyone|drivers?|riders?|mages?|clickers?|warlocks?|buyers?|players?))*$", re.I)
+BULLET_LINE = re.compile(r"^\u2022 \*\*(.*)\*\*$")
+
+
+class Headings(unittest.TestCase):
+    """Every bullet of the post is a whole heading: never only an audience word, never cut mid-phrase, never empty."""
+
+    def bullets(self, text):
+        out = []
+        for line in text.split("\n"):
+            if line.startswith("\u2022"):
+                m = BULLET_LINE.match(line)
+                self.assertIsNotNone(m, "a bullet that is not one bold heading: " + line)
+                out.append(m.group(1))
+        return out
+
+    def check_headings(self, text):
+        heads = self.bullets(text)
+        self.assertTrue(heads, "no bullets at all")
+        for h in heads:
+            self.assertTrue(h.strip(), "an empty heading")
+            self.assertIsNone(AUDIENCE_ONLY.match(h.strip()), "a heading that is only an audience word: " + h)
+            self.assertNotIn("**", h, "bold inside a bold heading breaks the Discord formatting: " + h)
+            self.assertFalse(h.rstrip().endswith((":", ",")), "a heading cut mid-phrase: " + h)
+
+    def test_audience_word_before_the_colon_keeps_the_rest(self):
+        self.assertEqual(D.lead_in("**Drivers: add a rider's friend with one click:** Someone who joins..."),
+                         "Drivers: add a rider's friend with one click")
+        self.assertEqual(D.lead_in("**Riders and drivers: fewer pop-ups:** text"), "Riders and drivers: fewer pop-ups")
+        self.assertEqual(D.lead_in("**Streaming: hide names:** Turn on ..."), "Streaming: hide names")
+        self.assertEqual(D.lead_in("**Time is gold:** fly-or-summon now counts ..."), "Time is gold")
+        self.assertEqual(D.lead_in("**A fix (riders):** detail."), "A fix")
+
+    def test_bold_words_inside_a_sentence_are_not_a_heading(self):
+        self.assertEqual(D.lead_in("**Settings**, **Stowaways** turns them off. **Easy pickups** makes the games easier."),
+                         "Settings, Stowaways turns them off")
+        self.assertEqual(D.lead_in("A small note beside **Where to?** says how many are still out today. More."),
+                         "A small note beside Where to? says how many are still out today")
+
+    def test_every_2_7_release_has_whole_headings(self):
+        for ver in ("2.7.0", "2.7.1", "2.7.2", "2.7.3", "2.7.4", "2.7.5", "2.7.6"):
+            with self.subTest(ver=ver):
+                self.check_headings(D.build("Wuber " + ver, url(ver), B.player_part(notes(ver))))
+
+    def test_2_7_6_post_reads_whole(self):
+        text = D.build("Wuber 2.7.6", url("2.7.6"), B.player_part(notes("2.7.6")))
+        self.assertIn("\u2022 **Drivers: add a rider's friend with one click**\n", text)
+        self.assertIn("\u2022 **Riders: a clear answer when no driver can take you**\n", text)
+        self.assertIn("2.7.6 offers you a ride while you quest", text)
+        self.assertLessEqual(len(text), D.LIMIT)
+
+
 class Body(unittest.TestCase):
     def test_player_part_drops_the_paste_instructions(self):
         for ver in VERSIONS:

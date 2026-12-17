@@ -8,7 +8,9 @@
         prints the post for a notes file (to look at one before a release)
 
 The post is short: "**<name> is out**", the summary line, the first Important point as one line, then each section's bullets with
-only their bold lead-in (the text up to the first colon, without "(everyone)"-style audience notes), then the link and a last line "Get Wuber on CurseForge: <link>". A leading block
+only their bold lead-in (the whole bold part when it ends in a colon, else the text up to the first colon, without "(everyone)"-style
+audience notes; a lead-in that is only an audience word such as "Drivers:" keeps the words after it; bold words inside a sentence are not
+a lead-in, the first sentence is used without its bold marks), then the link and a last line "Get Wuber on CurseForge: <link>". A leading block
 that holds the CurseForge paste instructions (up to and including the first "---" line) is dropped. When the post would be too long,
 whole sections are dropped from the end (then whole bullets), so it never ends with a heading or a cut-off line.
 """
@@ -39,6 +41,12 @@ HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 RULE = re.compile(r"^\s{0,3}([-*_])(\s*\1){2,}\s*$")
 BULLET = re.compile(r"^\s{0,3}[-*+]\s+(.*)$")
 AUDIENCE = re.compile(r"\s*\((everyone|drivers?|riders?|clickers?|warlocks?)(,\s*[^)]*)?\)\s*$", re.I)
+# "Drivers", "Riders and drivers", "For everyone": a lead-in that is only this keeps the words after its colon too.
+AUDIENCE_WORD = r"(?:everyone|everybody|drivers?|riders?|mages?|clickers?|warlocks?|buyers?|players?)"
+AUDIENCE_ONLY = re.compile(r"^(?:for\s+)?%s(?:\s*(?:,|and|&|/)\s*(?:for\s+)?%s)*$" % (AUDIENCE_WORD, AUDIENCE_WORD), re.I)
+# A bold start is a lead-in when it ends in : . ? ! or is followed by a colon (also "**Gift ride** (Advanced mode):").
+BOLD_START = re.compile(r"^\*\*(.+?)\*\*(\s*(?:\([^)]*\))?\s*:)?")
+IMPORTANT_PARA = re.compile(r"^\*\*important\b", re.I)
 
 
 def clean_body(body):
@@ -55,21 +63,40 @@ def clean_body(body):
     return "\n".join(lines).strip()
 
 
+def cut_at_colon(part):
+    """The words before the first colon, unless they are only an audience word ("Drivers: add a friend" stays whole)."""
+    if ":" not in part:
+        return part
+    head = part.split(":", 1)[0]
+    if AUDIENCE_ONLY.match(AUDIENCE.sub("", head).strip()):
+        return part
+    return head
+
+
 def lead_in(text):
-    """The bold lead-in of a bullet up to its first colon, without an audience note; else its first sentence."""
+    """The heading of a bullet: its bold lead-in (a whole bold part ending in a colon, else up to its first colon) without an
+    audience note; else its first sentence with the bold marks taken out. A lead-in that is only an audience word ("Drivers:")
+    keeps the words after it, so the post never shows a bare "Drivers" or "Riders"."""
     text = text.strip()
-    m = re.match(r"^\*\*(.+?)\*\*", text)
-    part = m.group(1) if m else text
-    if ":" in part:
-        part = part.split(":", 1)[0]
-    elif not m:
-        part = re.split(r"(?<=[.!?])\s", part, 1)[0]
-    part = AUDIENCE.sub("", part).strip().rstrip(".:")
+    m = BOLD_START.match(text)
+    if m and (m.group(2) or re.search(r"[:.?!]$", m.group(1).strip())):
+        part = m.group(1).strip()
+        part = part[:-1] if part.endswith(":") else cut_at_colon(part)
+    else:
+        first = re.split(r"(?<=[.!?])\s", text, 1)[0]     # split before taking the bold out: "**Where to?** says" is one sentence
+        part = cut_at_colon(re.sub(r"\*\*(.+?)\*\*", r"\1", first))
+    part = AUDIENCE.sub("", part).strip().rstrip(".:,;").strip()
     return part
 
 
 def parse(body, name):
-    """(summary, sections): sections is a list of (heading, [items]); items are bullet texts or paragraph lines."""
+    """(summary, sections), as parse_all without the opening Important paragraph (discord-info-update.py uses this)."""
+    summary, _, sections = parse_all(body, name)
+    return summary, sections
+
+
+def parse_all(body, name):
+    """(summary, important, sections): sections is a list of (heading, [items]); items are bullet texts or paragraph lines."""
     summary = []
     sections = []
     cur = None
@@ -98,16 +125,22 @@ def parse(body, name):
                 cur[1][-1] += " " + line.strip()         # a wrapped bullet
             else:
                 cur[1].append(line.strip())
+    paras = []
     para = []
     summary = [s for s in summary if not (s and is_internal(s))]
-    for s in summary:
+    for s in summary + [""]:
         if not s:
             if para:
-                break
+                paras.append(" ".join(para))
+                para = []
             continue
         para.append(s)
-    first_para = " ".join(para)
-    return first_para, [(h, items) for h, items in sections if items]
+    # notes that open with a bold "Important: ..." paragraph: that is the warning line, the next paragraph is the summary
+    important = ""
+    if paras and IMPORTANT_PARA.match(paras[0]):
+        important = paras.pop(0)
+    first_para = paras[0] if paras else ""
+    return first_para, important, [(h, items) for h, items in sections if items]
 
 
 def render(name, url, summary, important, sections):
@@ -126,8 +159,7 @@ def render(name, url, summary, important, sections):
 
 def build(name, url, body):
     name = (name or "").strip()
-    summary, sections = parse(clean_body(body), name)
-    important = ""
+    summary, important, sections = parse_all(clean_body(body), name)
     rest = []
     for title, items in sections:
         if INTERNAL_HEADINGS.match(title.strip().lower()):
