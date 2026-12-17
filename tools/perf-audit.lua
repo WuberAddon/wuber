@@ -1,5 +1,6 @@
 -- tools/perf-audit.lua: what Wuber costs a player in the fake game (job 2879, 26 Nov 2026).
---   lua5.1 tools/perf-audit.lua [--role driver|rider|control] [--minutes N] [--profile|--funcs|--own] [--addon dir] [--out path]
+--   lua5.1 tools/perf-audit.lua [--role driver|rider|control|actions] [--minutes N] [--profile|--funcs|--own] [--where name,name]
+--     [--addon dir] [--out path]     (--role actions and --where: see below, and tools/README.md)
 -- Plays N simulated minutes (default 60) of a busy session and writes a key=value report to --out (default tests/out/perf-<role>.txt):
 --   driver: a Warlock driver online with 6 riders asking, a map open, 200 chat lines a minute in Trade.
 --   rider:  a rider with the window open on Home, a driver online, a booking, the map open, chat as above.
