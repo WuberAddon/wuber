@@ -65,10 +65,11 @@ end
 
 local function listed(r, name) return r.W.drivers[r.W.Key(name)] end
 
--- a driver (a bot) tells the rider her D by whisper: a full, current one (version, realm, map and place on it)
-local function dFrom(w, r, name, price, state, dest, ver)
+-- a driver (a bot) tells the rider her D by whisper: a full, current one (version, realm, map and place on it; seats 0
+-- unless given)
+local function dFrom(w, r, name, price, state, dest, ver, seats)
 	if not w:player(name) then w:addBot(name, { spot = SPOT }) end
-	w:inject(name, "D~1~" .. (dest or SPOT) .. "~1413~500~500~" .. (price or 6000) .. "~~" .. (state or "open") .. "~1~0~~" .. (ver or r.W.VERSION) .. "~~~~Stormrage", "WHISPER", r)
+	w:inject(name, "D~1~" .. (dest or SPOT) .. "~1413~500~500~" .. (price or 6000) .. "~~" .. (state or "open") .. "~1~" .. (seats or 0) .. "~~" .. (ver or r.W.VERSION) .. "~~~~Stormrage", "WHISPER", r)
 end
 
 -- an M from a bot to the rider: what is "f", "c", "s"; rows { name, state, price, age, mark }
@@ -181,7 +182,7 @@ test("rings list rider: a told row has the fields of a first-hand row, and every
 	end
 	table.sort(lacks)
 	-- what a told row truly lacks (a map pin, a flight, a version, a realm): nothing else
-	eq(table.concat(lacks, ","), "mapID,realm,ver,x,y", "the fields a told row lacks next to a full, current driver")
+	eq(table.concat(lacks, ","), "mapID,realm,seats,ver,x,y", "the fields a told row lacks next to a full, current driver (seats: unknown, never 0)")
 	for k in pairs(told) do
 		if not internal[k] then ok(first[k] ~= nil, "no field only a told row has: " .. k) end
 	end
@@ -204,6 +205,45 @@ test("rings list rider: a told row has the fields of a first-hand row, and every
 		eq(names(r, order), names(c, order), "the order '" .. order .. "' is the same as with every driver first-hand")
 	end
 	T.clean(w) T.clean(w2)
+end)
+
+-- (2.7.2, seen live) a told row does not know the driver's seats: it must never read as "Group full", nor be left out of
+-- "Open now" (DriverList.FreeOnly); her own D, when it comes, gives the real seats.
+local function shownWith(f, word, out)
+	out = out or {}
+	for _, rg in ipairs({ f:GetRegions() }) do
+		local s = rg.GetText and rg:GetText()
+		if type(s) == "string" and s:find(word, 1, true) and (not rg.IsVisible or rg:IsVisible()) then out[#out + 1] = s end
+	end
+	for _, ch in ipairs({ f:GetChildren() }) do shownWith(ch, word, out) end
+	return out
+end
+
+test("rings list rider: a told row's seats are unknown: no Group full, it passes FreeOnly, and her own D gives the real seats", function()
+	local w, r = handHome(13, LH)
+	dFrom(w, r, LH, nil, nil, nil, nil, 4) -- (the home has room: only a told row could say Group full)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(2)
+	local d = listed(r, "Bea Told")
+	ok(d and d.told, "a told row")
+	eq(d and d.seats, nil, "its seats are unknown, not 0")
+	ok(r.W.DriverList.FreeOnly(d), "an open told row with nobody waiting is free to take a rider")
+	r.W.UI.Show("home")
+	if r.W.UI.RefreshNow then r.W.UI.RefreshNow() end
+	w:advance(2)
+	ok(#shownWith(r.env.UIParent, "Bea Told") > 0, "control: her row is on screen")
+	eq(table.concat(shownWith(r.env.UIParent, "roup full"), " | "), "", "nothing on screen says Group full")
+	-- her own D with 4 seats, then one with none: the real seats
+	dFrom(w, r, "Bea Told", 6000, "open", SPOT, nil, 4)
+	w:advance(1)
+	d = listed(r, "Bea Told")
+	ok(d and not d.told, "first-hand now") eq(d and d.seats, 4, "her own seats")
+	dFrom(w, r, "Bea Told", 6000, "open", SPOT, nil, 0)
+	w:advance(1)
+	d = listed(r, "Bea Told")
+	eq(d and d.seats, 0, "a full group, said by the driver herself")
+	ok(not r.W.DriverList.FreeOnly(d), "and that one is not free")
+	T.clean(w)
 end)
 
 test("rings list rider: a driver's own D replaces a told row at once and for good; a told row never changes a first-hand row that is alive", function()
@@ -612,8 +652,9 @@ test("rings list rider: nothing new on screen: the window with told rows shows n
 	local c = listRider(w2, {})
 	T.settle(w2)
 	c.W.UI.Toggle(true)
-	for _, e in ipairs({ { LH, 6000 }, { "Bea Told", 6100 }, { "Cy Told", 7000, "busy" }, { "Di Told", 8000, "paused" } }) do
-		dFrom(w2, c, e[1], e[2], e[3], SPOT)
+	-- (a told row's seats are unknown, which shows as a group with room: the same drivers first-hand say they have seats)
+	for _, e in ipairs({ { LH, 6000, nil, 0 }, { "Bea Told", 6100, nil, 4 }, { "Cy Told", 7000, "busy", 4 }, { "Di Told", 8000, "paused", 4 } }) do
+		dFrom(w2, c, e[1], e[2], e[3], SPOT, nil, e[4])
 	end
 	w2:advance(3)
 	local told, first = texts(r), texts(c)
