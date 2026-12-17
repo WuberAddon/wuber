@@ -174,7 +174,7 @@ local function delivered(id)
 	if rank > was and rank > (tonumber(s.toasted) or 0) then
 		s.toasted = rank
 		local UI = W.UI
-		if type(UI) == "table" and type(UI.Toast) == "function" then pcall(UI.Toast, Eats.TitleToast(rank), "info") end
+		if type(UI) == "table" and type(UI.Toast) == "function" then pcall(UI.Toast, Eats.TitleToast(rank), "news") end
 		W.Fire("EATS", "title", rank)
 	end
 end

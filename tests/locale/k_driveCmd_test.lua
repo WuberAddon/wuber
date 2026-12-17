@@ -154,6 +154,7 @@ test("locale k driveCmd: the plan's titles and lines read the pack, a rider's su
 	w:addBot("Dan Miller")
 	w:botWhisper("Dan Miller", d, "summon pls")
 	w:advance(3.5)
+	DR.SummonTrouble = nil -- (a driver alone has no clickers near: those words are tests/drive/plan_test.lua's)
 	local en = DR.Plan()
 	eq(en.title, "Summon Dan", "English title")
 	eq(en.sub, "click: tells the price, targets and casts · 10 shards", "English line")

@@ -56,6 +56,8 @@ test("reply chip: Drive tab and small window toggle autoReply and whisper-back",
 	eq(mini.reply.label:GetText(), "Whisper back: on", "small window chip says on")
 
 	-- Click Drive tab chip -> turns off
+	-- (the "Can riders see you?" row moves the page down: the player scrolls there first)
+	ok(d:scrollIntoView(dv.replyChip), "the chip scrolls into view")
 	d:clickOn(dv.replyChip)
 	w:advance(0.5)
 	eq(DR.opts().autoReply, false, "autoReply turned off")
@@ -153,6 +155,7 @@ test("reply chip: visibility by role, raid mode, and Simple vs Advanced", functi
 	eq(D.ReplyChipState(), "off", "Simple + off -> off")
 	ok(dv.replyChip and dv.replyChip:IsShown(), "Simple + off -> Drive tab shown")
 	ok(mini.reply and mini.reply:IsShown(), "Simple + off -> mini shown")
+	ok(d:scrollIntoView(dv.replyChip), "the chip scrolls into view")
 	d:clickOn(dv.replyChip)
 	w:advance(0.5)
 	eq(DR.opts().autoReply, true, "Simple click turns on")

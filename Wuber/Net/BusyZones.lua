@@ -170,7 +170,8 @@ local function ignored(key)
 end
 
 -- The riders who asked in the last WINDOW seconds: { riders = n, asking = a, checking = c, capped = bool,
--- zones = { { zone, riders }, ... } (most riders first, then by name) }, or nil when nobody asked.
+-- zones = { { zone, riders }, ... } (most riders first, then by name), byKey = { key -> the place asked for, "" for none },
+-- ageByKey = { key -> seconds since that rider named the place } }, or nil when nobody asked.
 -- only == "asking": for a caller that shows the asking count and nothing else (the driver's "you are open" header, drawn
 -- four times a second): { asking = a }, the same a, or nil when it is 0. A rider who only looked is then not checked
 -- against the lists at all, and on a busy evening they are hundreds.
@@ -185,7 +186,7 @@ local function summary(only)
 		if a == 0 then return nil end
 		return { asking = a }
 	end
-	local asking, checking, by, byKey = 0, 0, {}, {}
+	local asking, checking, by, byKey, ageByKey = 0, 0, {}, {}, {}
 	for key, r in pairs(rows) do
 		if not ignored(key) then
 			local dest = (r.dest and r.destAt and t - r.destAt <= BZ.WINDOW) and r.dest or nil
@@ -193,6 +194,7 @@ local function summary(only)
 				asking = asking + 1
 				by[r.place] = (by[r.place] or 0) + 1
 				byKey[key] = dest or r.place
+				ageByKey[key] = math.max(0, t - (dest and r.destAt or r.placeAt))
 			else
 				checking = checking + 1
 				byKey[key] = ""
@@ -208,7 +210,7 @@ local function summary(only)
 		return a.zone < b.zone
 	end)
 	local capped = droppedAt ~= nil and (t - droppedAt <= BZ.WINDOW)
-	return { riders = riders, asking = asking, checking = checking, capped = capped, zones = zones, byKey = byKey }
+	return { riders = riders, asking = asking, checking = checking, capped = capped, zones = zones, byKey = byKey, ageByKey = ageByKey }
 end
 -- (one pass over the riders heard asks "is she in my crew?" for each of them: the driver's settings are looked up once
 -- for the pass, not twice a rider)

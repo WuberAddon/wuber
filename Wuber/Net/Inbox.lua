@@ -151,6 +151,15 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		if DiscoveryMod.directoryGone then DiscoveryMod.directoryGone(key) end -- ... nor in a founder's
 		if W.RINGS_ON then W.Mod("Net.RingList").saidX(key) end -- rings
 	elseif kind == "Q" then
+		-- (UI.Driver.Reach: a rider asked, by whisper or on a faction channel; heard on WuberNet or the community's channel it is no
+		-- proof that riders on the driver's channel see them. Our own echo returned above)
+		if chan == "WHISPER" then
+			W.net.riderAskAt = now()
+		elseif not viaComm then
+			local slots = W.Mod("Net.ChannelSlots")
+			local on = slots.nameOf and slots.nameOf(chanName, localID)
+			if on and on ~= "wubernet" then W.net.riderAskAt = now() end
+		end
 		-- 2.3.2: field 2 "0" hides a listed Pioneer's emblem (FX.Emblem; it can never give one)
 		if W.EmblemHeard then W.Safe("emblem", W.EmblemHeard, key, f[2]) end
 		-- 2.6.3: field 3 "1" carries the cosmetic VIG flag
@@ -173,6 +182,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	elseif kind == "K" then
 		heardGossip(key, f)
 	elseif kind == "R" then
+		W.net.riderAskAt = now() -- (UI.Driver.Reach)
 		heardRequest(addr, name, key, f)
 	elseif kind == "C" then
 		heardCancel(key, f)

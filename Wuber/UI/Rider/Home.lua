@@ -327,7 +327,7 @@ function UI.PinBounty(place, copper)
 	local ok, why = call(B.Pin, place, copper)
 	if ok then
 		ui.bountyPlace = place
-		UI.Toast(W.Lf("Bounty pinned: drivers see you want %s", W.PlaceLabel(place)), "watch")
+		UI.Toast(W.Lf("Bounty pinned: drivers see you want %s", W.PlaceLabel(place)), "watch", nil, true) -- (the answer to the click: never held back)
 	else
 		local WHY = { served = W.L["Someone summons there now: book them"], ride = W.L["Not during a ride"], place = W.L["Pick a town or city"] }
 		UI.Toast(WHY[S(why) or ""] or W.L["Couldn't pin a bounty right now"], "warn")
@@ -956,7 +956,11 @@ local function updateWhere(s, all)
 	local w = s.where
 	local picks, openTotal, maxC = pickWhereTiles(all)
 	if W.RINGS_ON then ui.whereTiles, ui.whereOpen = {}, openTotal for i = 1, 3 do if picks[i] then ui.whereTiles[i] = { place = picks[i].place, served = picks[i].minPrice ~= nil } end end end -- rings
-	w.count:SetText(openTotal == 0 and W.L["No driver is open right now."] or W.Plural(openTotal, "%d driver open right now", "%d drivers open right now"))
+	local chanText = W.ChannelNote and W.ChannelNote() or nil -- (2.8: off Wuber's own channel; gold, and clear of the chip beside the heading)
+	w.count:SetTextColor(T.RGB(chanText and "gold" or "muted"))
+	w.countGap = chanText and 8 or 2 -- (UI.FlightMap.WhereChip places the line under the heading)
+	if not UI.FlightMap then w.count:ClearAllPoints(); w.count:SetPoint("TOPLEFT", w.heading, "BOTTOMLEFT", 0, -w.countGap) end
+	w.count:SetText(chanText or openTotal == 0 and W.L["No driver is open right now."] or W.Plural(openTotal, "%d driver open right now", "%d drivers open right now"))
 	local selected, found = ui.wherePlace, false
 	for _, pk in ipairs(picks) do if samePlace(pk.place, selected) then selected, found = pk.place, true break end end
 	if not found then selected = picks[1] and picks[1].place or nil end
@@ -1115,6 +1119,9 @@ local function buildHome(body)
 	s.usualNote = T.Text(content, "sub", "muted", "LEFT", "regular")
 	s.usualNote:SetWidth(INNER)
 	s.usualNote:Hide()
+	-- (2.8) the line while Wuber cannot get on its own channel (W.ChannelNote), at the top of the list
+	s.channelNote = whereText(content, "sub", "gold", "LEFT", "regular", INNER)
+	s.channelNote:Hide()
 	s.raidCard = UI.BuildRaidCard(content)
 	s.forYou = type(CardsMod.buildForYou) == "function" and CardsMod.buildForYou(content) or nil
 	s.bountyChip = buildBountyChip(content)
@@ -1270,6 +1277,12 @@ local function buildHome(body)
 		end
 		local mine, bc = UI.BountyMine(), s.bountyChip
 		s.emptyUnder, s.flightRow = nil, nil
+		local chanText, cn = W.ChannelNote and W.ChannelNote(), s.channelNote
+		setShown(cn, chanText ~= nil)
+		if chanText then
+			cn:SetText(chanText); cn:ClearAllPoints(); cn:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)
+			s.listTop, s.emptyUnder = s.listTop + math.ceil(N(cn:GetStringHeight()) or 30) + 8, cn
+		end
 		if UI.FlightMap then local fh, fr = UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", #list == 0, not s.wide and (ud ~= nil or (s.forYou ~= nil and type(W.ForYou) == "function" and #(W.ForYou() or {}) > 0))) s.listTop = s.listTop + fh if fr then s.emptyUnder = fr end end
 		local deferForYou = (not f) and (not s.wide) and (ud ~= nil) and (#list > 0) and s.forYou ~= nil and type(CardsMod.layoutForYou) == "function"
 		if not deferForYou then

@@ -492,6 +492,7 @@ local function asideLapse()
 	say("aside_lapse", l)
 end
 Mod.silentName = silentName -- (tests)
+Mod.nameOf = nameOf -- (Net.Inbox)
 
 local stepAside -- (below)
 

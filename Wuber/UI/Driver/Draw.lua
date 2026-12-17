@@ -1767,10 +1767,11 @@ function D.PaintOpenHeader(card, width, small)
 	card.title:SetWidth(math.max(40, w - 24))
 	card.title:ClearAllPoints()
 	local padY = slimOpen and 2 or ((spec.kind == "open" and not spec.sub) and 4 or 8)
-	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -padY)
-	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -padY)
+	local shift = card.markShift or 0 -- (Reach.lua: room for its mark before the words; the width stays, so the lines and the height do)
+	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12 + shift, -padY)
+	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12 + shift, -padY)
 	card.title:SetText(spec.title)
-	card.title:SetTextColor(T.RGB(spec.colour))
+	card.title:SetTextColor(T.RGB(spec.kind == "open" and card.markTone or spec.colour)) -- (no green words beside a red or amber mark)
 	if T.Fit then pcall(T.Fit, card.title) end
 	local titleH = math.max(oneLine and 18 or 14, math.ceil(N(T.Try(card.title, "GetStringHeight")) or (oneLine and 18 or 14)))
 	local hy = padY + titleH
@@ -1816,13 +1817,19 @@ local function drawOpenHeader(v, y)
 	local card = v.openHeader
 	if not card then return y end
 	local shown, h = D.PaintOpenHeader(card, SLOT_W)
-	if not shown then return y end
+	if not shown then
+		-- a sheet hides the header; under "Can riders see you?", opened from it, its place stays: no rider moves when the sheet opens or closes
+		if D.ReachSheetUp and D.ReachSheetUp() then return y + (v.openHeaderTook or 0) end
+		v.openHeaderTook = nil
+		return y
+	end
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	return y + h + (h <= 22 and 4 or 8)
+	v.openHeaderTook = h + (h <= 22 and 4 or 8)
+	return y + v.openHeaderTook
 end
 
-local function drawConsoleNote(v, field, y, text, tone)
+local function drawConsoleNote(v, field, y, text, tone, lines)
 	if not text then
 		if v[field] then v[field]:Hide() end
 		return y
@@ -1831,7 +1838,7 @@ local function drawConsoleNote(v, field, y, text, tone)
 	if not fs then
 		fs = T.Text(v.scroll.content, "caption", tone or "gold", "LEFT", "bold")
 		fs:SetWidth(SLOT_W)
-		T.Lines(fs, 2)
+		T.Lines(fs, lines or 2)
 		v[field] = fs
 	end
 	fs:SetTextColor(T.RGB(tone or "gold"))
@@ -1840,6 +1847,15 @@ local function drawConsoleNote(v, field, y, text, tone)
 	fs:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD + 2, -y)
 	fs:Show()
 	return y + math.max(16, math.ceil(N(fs:GetStringHeight()) or 16)) + 6
+end
+
+-- (2.8) the line while Wuber cannot get on its own channel (W.ChannelNote). While Open, "Can riders see you?" says it
+-- where that row is in the build (D.DrawReach): never twice. Not over riders either (they would move down; the signal bars' tooltip
+-- still says it), and not over raid summons, which do not use the channel.
+local function drawChannelNote(v, y)
+	local hush = (D.DrawReach and dr("IsOpen") == true) or RaidMode() or StateMod.RidersHere()
+	local text = not hush and W.ChannelNote and W.ChannelNote() or nil
+	return drawConsoleNote(v, "channelNote", y, text, "gold", 3)
 end
 
 local function drawShiftTimer(v, y)
@@ -1902,7 +1918,8 @@ local function drawConsole(v)
 	drawStatus(v)
 	drawSlot(v)
 	drawControls(v)
-	local y = 2
+	local y = drawChannelNote(v, 2)
+	y = D.DrawReach and D.DrawReach(v, y) or y -- (Reach.lua, "Can riders see you?"; nothing after a /reload with the old file list)
 	local pioNo = T.PioneerLook(W.myKey) == "driver" and type(W.PioneerNo) == "function" and W.PioneerNo(W.myKey) or nil
 	y = drawConsoleNote(v, "pioneerLine", y, pioNo and W.Lf("Pioneer Driver No. %d", pioNo) or nil, "teal")
 	y = drawOpenHeader(v, y)

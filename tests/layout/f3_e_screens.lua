@@ -5,6 +5,8 @@
 --                        longest of the new row words; the big button reads "Wolfgangbert has a summon waiting"
 --                        with its second line (a 12-letter name: the longest line the guard can make)
 --   console_summon_long  the same with a 12-letter rider name: the row takes a shorter form, never a cut one
+--   console_summon_mana, _clickers, _moving, _mounted, _dead   (#394) the console with the big button saying what stands
+--                        in the way of the next summon (Drive.Plan's words for DR.SummonTrouble; a dead rider)
 --   float_summon_held    the floating button with the same two lines, and the mini console's rows (284 wide) under it
 -- The stubs are the tour's own shot stubs (L.PhotoKit): L.PhotoReset puts everything back before the next screen.
 -- Returns install(L, W): adds the screens, returns the ids it added.
@@ -12,6 +14,15 @@ local X = {}
 
 X.TITLE = "Wolfgangbert has a summon waiting"
 X.SUB = "no second summon while it is up: it would waste a Soul Shard"
+
+-- (#394) { the scene's ending, the button's words, their number }
+X.CHECKS = {
+	{ "mana", "not enough mana for the summon" },
+	{ "clickers", "clickers near: %d of the 2 you need", 1 },
+	{ "moving", "stand still to cast" },
+	{ "mounted", "click: dismounts, targets and casts" },
+	{ "dead", "they are dead: no summon can reach them" },
+}
 
 function X.install(L, W)
 	local added = {}
@@ -87,6 +98,25 @@ function X.install(L, W)
 					if not declinedRow(w) then return "no console row shows the declined words" end
 					return true
 				end })
+		end
+	end
+	if console and type(console.run) == "function" and type(DR.SummonTrouble) == "function" then
+		for _, v in ipairs(X.CHECKS) do
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "console_summon_" .. v[1], side = "driver", title = "Driver console: the big button before a summon (" .. v[1] .. ")",
+				run = function(w)
+					local r = console.run(w)
+					if r ~= true then return r end
+					local dead, calm = v[1] == "dead", v[1] == "moving" or v[1] == "mounted"
+					local sub = v[3] and w.Lf(v[2], v[3]) or w.L[v[2]]
+					if shotStub(w.Drive, "Plan", function()
+						return { marks = {}, type = not dead and "macro" or nil, color = calm and "go" or "wait",
+							title = w.Lf(dead and "%s is in the group" or "Summon %s", "Dan"), sub = sub }
+					end) == false then return "no shot stub (L.PhotoKit)" end
+					w.Drive.Button.Refresh()
+					w.Driver.RefreshNow()
+					return true
+				end }
+			added[#added + 1] = "console_summon_" .. v[1]
 		end
 	end
 	local float = screen("float_summon_sent")

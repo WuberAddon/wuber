@@ -80,6 +80,7 @@ test("ui.driver.demand: the folded console shows one line above the queue (round
 	-- (round 13, I9) it sits above the queue (under three riders it was out of sight)
 	local qCard = (v.stayCard and v.stayCard:IsShown()) and v.stayCard or v.empty
 	ok(v.demand:GetBottom() > qCard:GetTop(), "above the queue")
+	ok(a:scrollIntoView(v.demand), "the line scrolls into view")
 	a:clickOn(v.demand)
 	w:advance(1)
 	local s = W.UI.drive.screens.demand

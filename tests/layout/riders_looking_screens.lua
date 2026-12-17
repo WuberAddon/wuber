@@ -1,6 +1,7 @@
 -- Layout scenes for 2.6.5 step 05b (Riders are looking, 265-D17 + 12 Dec named places):
 --   tip_riders_looking     minimap gold dot and minimap hover naming 5 long places + "and 1 more" (window closed)
 --   riders_looking_toast   quiet toast naming 3 long places + "and 3 more" with [Open up] and [Not now] (window closed)
+--   where_to_drive(_wish)  (2.8) the Drive page of a Warlock who is not open: "Where to drive now"
 --   riders_looking_seehow  open window showing Drive tab gold mark and count-only [See how] / [Not now] toast
 -- Installed by tests/layout/extra_screens.lua.
 local X = {}
@@ -158,6 +159,36 @@ function X.install(L, W)
 		end,
 		afterShot = drop }
 	added[#added + 1] = "riders_looking_seehow"
+
+	-- (2.8) "Where to drive now" on the Drive page of a Warlock who is not open: riders' asks (the whole line), and pinned
+	-- bounties folded (the bounty line above it names the place, so only how recent)
+	for _, sc in ipairs({
+		{ "where_to_drive", "Driver console, closed: where to drive now, from riders' asks", true },
+		{ "where_to_drive_wish", "Driver console, closed: where to drive now under the bounty line", false },
+	}) do
+		local b
+		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "console_closed" then b = s end end
+		if b then
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = sc[1], side = "driver", unfold = sc[3], title = sc[2], ready = b.ready, run = function(w)
+				local r = b.run(w)
+				if r ~= true then return r end
+				local asks = sc[3]
+				stubClosedWarlockWanted(w, asks and {} or { { place = "Gadgetzan", riders = 3, low = 5000, high = 10000, newest = 240 } }, false)
+				if asks and type(w.BusyZones) == "table" then
+					shotStub(w.BusyZones, "Summary", function()
+						local s = { riders = 12, asking = 12, checking = 0, zones = { { zone = "Feralas", riders = 12 } }, byKey = {}, ageByKey = {} }
+						for i = 1, 12 do s.byKey["rider " .. i], s.ageByKey["rider " .. i] = "Feathermoon Stronghold", 60 * i end
+						return s
+					end)
+				end
+				if type(w.Driver.RefreshNow) == "function" then w.Driver.RefreshNow() end
+				local v = type(w.Driver.ui) == "table" and w.Driver.ui.console
+				if not (v and v.where and v.where:IsShown()) then return "the console does not say where to drive" end
+				return true
+			end, afterShot = b.afterShot, hide = b.hide }
+			added[#added + 1] = sc[1]
+		end
+	end
 
 	return added
 end

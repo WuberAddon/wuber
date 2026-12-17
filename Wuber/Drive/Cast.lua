@@ -9,6 +9,7 @@
 --   the same: an id, a name, the crew clickers counted here; the words are DR.PortalWhyLine, Drive.Plan),
 --   DR.SummonLook, DR.SummonSeen (2.4: the game's own word on a group member's summon,
 --   C_IncomingSummon; looked at once a second from DR.CastWatch, never from painting),
+--   DR.SummonTrouble (#394: why a cast now would fail, for the button's words),
 --   DR.SummonPending, DR.SummonHeld (2.4, the double-summon guard: DR.NextSummon never gives a rider
 --   the game says has a summon waiting; the button's PreClick looks once more first)
 -- Internals: CALL_AGAIN, COLORS, HEIGHT, SAY, VERB, WIDTH, btnDB, call, calls, due, isLeader, mode,
@@ -704,6 +705,7 @@ local function summonable(c, unit, station)
 	if not unit then return false, "not found in the group" end
 	if call("Online", unit) == false then return false, "offline" end
 	if call("Here", unit) then return false, "already here" end
+	if call("Dead", unit) == true then return false, "dead" end -- (#394) they would never see the summon window
 	if not atStation(c, station) then return false, "another station" end
 	-- never a rider for a place we left (DR.PlaceStale: not summoned, not paying)
 	if call("PlaceStale", c) == true then return false, "place changed" end
@@ -751,6 +753,39 @@ local function ritualName()
 	local n = call("Ritual")
 	if type(n) == "string" and n ~= "" then return n end
 	return "Ritual of Summoning"
+end
+
+-- (#394) Why a summon cast now would fail, as far as the game really says: "cooldown", "mana", "moving" or "clickers"
+-- (and how many of the two are near), else nil; "mounted" when the click must dismount first. Only words on the button:
+-- the click still casts. A call that is missing, raises or answers with a secret is never a problem.
+local function sure(fn, ...)
+	if type(fn) ~= "function" then return nil end
+	local ok, a, b = pcall(fn, ...)
+	if not ok then return nil end
+	return plain(a), plain(b)
+end
+
+-- How many of the group could click the portal from here: everyone but me and the rider, except those the game says
+-- are offline or out of sight (a portal out of sight cannot be clicked). Who is unknown counts as near.
+local function clickersNear(riderKey)
+	local n = 0
+	for key, unit in pairs(units()) do
+		if key ~= W.myKey and key ~= riderKey and call("Online", unit) ~= false
+			and sure(rawget(_G, "UnitIsVisible"), unit) ~= false then n = n + 1 end
+	end
+	return n
+end
+
+function DR.SummonTrouble(riderKey)
+	if DR.SimHooks then return nil end -- (the test addon's test mode: no real cast)
+	if DR.RitualCooldown and DR.RitualCooldown() > 0 then return "cooldown" end
+	local _, noMana = sure(C_Spell and C_Spell.IsSpellUsable, ritualName())
+	if noMana == true then return "mana" end
+	local near = clickersNear(riderKey)
+	if near < 2 then return "clickers", near end
+	if sure(rawget(_G, "IsPlayerMoving")) == true then return "moving" end
+	if sure(rawget(_G, "IsMounted")) == true then return "mounted" end
+	return nil
 end
 
 local function isRitual(spellID)

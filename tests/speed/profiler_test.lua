@@ -31,7 +31,8 @@ test("speed: the profiler counts one client's widgets and calls, then puts the h
 	ok((m.calls.setPoint or 0) >= 1, "SetPoint counted")
 	eq(m.calls.setText, 2, "two SetText calls counted")
 	ok((m.calls.setSize or 0) >= 1, "SetSize counted")
-	ok(m.ms >= 0 and m.kb >= 0, "time and memory measured")
+	-- (the memory can read below zero here: after the collection a table other tests left half empty shrinks when the new frame goes in)
+	ok(m.ms >= 0 and type(m.kb) == "number", "time and memory measured")
 	T.clean(w)
 end)
 
