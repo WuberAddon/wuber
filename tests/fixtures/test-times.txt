@@ -9192,3 +9192,913 @@
 150.000	channel floor 265: A1 v3, seeds 1 to 12: a live channel is never worse than no channel
 150.000	channel floor 265: A1 v3, seeds 1 to 12: live for 5 minutes, then dead is never worse than no channel
 150.000	channel floor 265: A1 v3, seeds 1 to 12: no channel made two ways, measured
+2.251	names for peers: the same names are not whispered to the same player again; a new driver is, and after 30 minutes all are
+0.762	names for peers: the names a player told us herself are not told back to her
+0.447	names for peers: a founder's directory offers the drivers heard in the last 10 minutes and nothing older
+0.544	names for peers: an open driver asks a 'seen N minutes ago' name like a rider, only while N is under 10
+16.235	names for peers: a rider on 2.6.3 learns every open driver from a founder's driver, keeps them listed, and learns a later one
+10.231	names for peers: a founder's directory names every open driver at any moment of an hour (1 driver)
+20.434	names for peers: a founder's directory names every open driver at any moment of an hour (2 drivers)
+30.812	names for peers: a founder's directory names every open driver at any moment of an hour (3 drivers)
+11.782	names for peers: a founder's directory names every open driver at any moment of an hour, drivers that answer 40 s late (1 driver)
+19.802	names for peers: a founder's directory names every open driver at any moment of an hour, drivers that answer 40 s late (2 drivers)
+29.103	names for peers: a founder's directory names every open driver at any moment of an hour, drivers that answer 40 s late (3 drivers)
+9.830	names for peers: a founder's directory names every open driver at any moment of an hour, a founder on a ride from minute 9 to 11 (1 driver)
+18.667	names for peers: a founder's directory names every open driver at any moment of an hour, a founder on a ride from minute 9 to 11 (2 drivers)
+27.067	names for peers: a founder's directory names every open driver at any moment of an hour, a founder on a ride from minute 9 to 11 (3 drivers)
+0.213	names for peers: a full outbox skips sending a K instead of dropping it, and sends it once room opens
+0.318	starter list: WhisperRound core skips pure seeds, full whispers every kept seed while listing nobody
+0.122	swarm accounting: the game's throttle refusals are counted for the sender
+18.834	swarm accounting: list messages (M) count as discovery whispers, with a column of their own; riders ask for a place; signs of life are in the metrics
+0.965	net.explore: a second-hand driver is not offered as a driver to the flight master's town
+0.205	flight places: every town and city of 2.6.5 is for the faction the game gives it
+0.641	booking: CancelRide and Booking.Cancel during first ask stop whole booking
+0.560	hotfix 02: going offline with 60 askers sends X to all 60
+1.468	hotfix 03 (6): opening round skips driver heard on channel 30s ago, asks one heard 100s ago
+0.221	channel join 265: a join the game answers as usual never leaves
+0.354	keep general trade: a rider who left General and Trade, two old channels kept joins within ~90 s and stays with no churn
+1.103	rings inbox: switch off, a flood of 100 Qs from one sender gives exactly the traffic of the stripped addon
+0.277	rings inbox: the classes are independent; a sender over the ride limit is ignored for everything
+1.302	rings upkeep: a driver who closes is dropped at once by the others (her own X by whisper); a driver whose client dies is dropped when the check bounces, not on anybody's say-so
+2.760	rings upkeep: nothing printed, no Lua error and no new saved value: the chat lines and the saved keys of every client equal a switch-off run
+0.472	rings upkeep: the ring's 'has a ride' test equals the addon's for every rider who is not in my group (drift guard)
+0.285	rings names: with the switch on the list of drivers heard first-hand is still pruned (nothing grows all session)
+0.292	rings list: the check code is two base-36 characters from one function, and changes with key, state and price
+0.455	rings list lighthouse: subscriptions end after 150 s, and when the rider books or I stop driving
+1.213	rings list budget: a lighthouse with 20 subscribers and a ring of 40 where a member changes every 10 s stays within the 30 whispers a minute, and every subscriber gets a turn
+0.400	rings list places: a second opinion is one message (two with no place asked), a driver's check one message of six rows, any places
+0.346	rings list lighthouse: a rider whose codes show a member (she heard her on the channel) is told when that member closes
+0.811	rings list rider: a lying home: the second opinion flags the invented names, they are gone 20 s later, and she never whispered them
+1.681	rings list rider: hearsay gives no toast: a favourite told is silent and her own D gives exactly one; so a watched place
+0.735	rings list rider: a driver she holds moves from one place to another at the home: her row shows the new place after the next push or renewal
+0.744	rings list rider: a driver's own advert heard in chat replaces the told row: she is asked and answers with her own D
+0.393	rings trust gone: a suspicion older than 150 s is forgotten: a second voice after that is a first voice again; a g row about a driver I do not hold is nothing
+0.355	rings trust fall-back: an M that is garbage never raises an error, and a driver answering with the right fields still counts once per message
+0.710	rings fix protocol: a g row the home passes on as hearsay (mark 0) is no voice that a first-hand driver is gone; with mark 1 it is
+1.001	rings closure: a new driver who knows one ring member and the drivers that member knows hold each other first-hand within 45 s of her opening
+3.359	rings c review: a 2.6.5 home (subscription kept 260 s) never lapses: no resync and renewals stay about 200 s
+4.769	channel 2.6.5: guard - a healthy channel is never left
+1.363	channel cycle 265 B5: at most 6 D a minute on the channel whatever the driver does; her X always goes
+16.108	channel cycle 265 B8 v4: the first name silent for 3 minutes on a world where it lives: the drivers are back on it within 40 minutes
+0.516	channel cycle 265 one free slot, put out of her name: her tests take the slot before the control does, so the doubt resolves
+1.266	channel cycle 265 B8 v3: put out of a name: the first time a sign, twice within 10 minutes a lock; a kick she is told of is a lock at once; a kick of somebody else changes nothing
+0.421	channel cycle 265 moderation facts (in game 13 Dec) 4: no ChannelMute in this client: a MUTED notice or a mute naming her is no lock
+0.974	channel slots 265: B13 v2 a rider's refused join is tried again after a minute and takes; nothing counts after a loading screen
+1.071	channel slots 265: B13 v4 a tie goes to the place of the freshest voice; two drivers who go two names on: she is on theirs within 60 s
+0.272	slots sweep 265: the governor counts at most two a minute from one player, and only drivers' rows
+0.875	never worse 265 C: a troll sending 100 cold Qs keeps the drivers within their budget
+1.123	waiting rider 2.7.0: 60 s alone on an empty realm, then a driver opens on place 1: listed within 15 s
+1.781	channel scale 265: B7 v4 the floor: 200 steady drivers and 20 editors, seeds 1 to 12: no steady driver 10 minutes without a D
+1.604	Horde: opened 3 s after login, the first name lets her join and refuses every send: on the next name within 45 s
+5.170	faction first: a bridging driver whose LIVE is refused runs her control in the bridge's slot, never in three names
+9.523	one-slot swap: no 2.6.4 client heard and none anywhere: one try, then never again (also in her next session)
+2.637	network cells 2.6.6: a driver's look is decided once a session: none later, when her 2.6.4 client has gone quiet
+0.582	nothing unasked 265: the passphrase flag still reaches a recent asker who rides with us
+0.732	gemini 265 #8a: a rider whose drivers come back to her name during a fight is not taken out of it afterwards
+1.589	chatgpt 265 #7: a rider who opens as a driver on a name that echoes her first D stays there
+1.042	fable 265 M11 (cold ask): a rider moved off her silent saved name asks at once on WuberNet
+3.517	bounce 2.6.5: a name that bounces again is left alone longer each time: 5 min, 30 min, an hour
+0.764	bounce source: a name passed on as seen 10 minutes ago or longer is not asked; a younger one and a live one are
+0.579	lists 2.6.5: the driver answers a rider's question after their ride ended; not while it runs
+2.280	rest 2.6.5 cold rider, dead channel (red team chaos scene): Zeno Gorse lists an open starter driver from her first round
+0.349	rest 2.6.5 place codes: twelve rows at twelve places go in one Z within 250 bytes and read back at their places
+0.263	beacon ruleset: beaconArgs puts W.Ruleset() at field 29 with field 28 reserved empty, and old 27-field parser decodes cleanly
+0.730	unreachable driver: channel beacon with no realm type -> 1 ping -> bounce drops from list/map/hidden and rejects for 30m
+1.204	all for one: the maintainer's scene: no channel, the founder the only driver, a ride with her just finished: the rider lists her within 10 s of opening
+1.062	all for one: a table question gets ONE whisper when the asker holds my row; a first one gets my row and the table; with nobody else to tell, my row alone and then the table alone
+1.860	spec A6: two tables of one question swapped: the newer word of a told row stands
+3.898	spec A4 v3: 29 drivers on a live channel and one who is on none: every channel driver holds her first-hand within 15 minutes of riders' questions
+8.964	chatgpt 4: another driver's newer row of her, long after her own D, updates what I show
+5.916	rings packed: a packed row has fixed bytes, round trips, and holds every limit of an M row
+37.331	rings packed: fourteen 2.6.5 drivers at one place: a 2.6.5 rider who knows one lists all fourteen from Z alone, a 2.6.4 rider from M alone and in more whispers
+0.367	rings codes lighthouse: an I the outbox refuses uses no number and empties the table; past K.SEQ_AHEAD unconfirmed numbers she sends Z until the rider renews
+3.762	reorder: a first list in two Z parts ends the same in either order, and one part alone lists only whole rows
+2.844	reorder: A6 a channel X and a whispered D of one driver end closed in both orders; a channel D after a whispered X ends open
+0.424	rings fix limits: to make room for ring work the budget gives up a plain question, never the D or X answer Beacons already marked as told
+0.266	ui.rider.place_page: [proof 6] Finding frameTick does not call W.Mod('Net.Base') or W.Booking.State() per frame
+0.673	tiny window 2.6.5: at 1280x720 at UI scale 1.00 no two big pieces lie on each other
+0.589	tiny window 2.6.5: the sliders still win (a chosen big button size and window size are kept on a short screen)
+1.288	lab auto net: an outbox that does not empty in time: the burst row is skipped as busy and offers nothing
+0.175	lab leylines: on a build below the first Leylines version, on lets rings form in this window and off puts the floor back
+0.298	lab chan guard 273: test channels left behind are left once a login; General, Trade, Services and the rest stay
+0.246	look260 channel slot: the player's channel between Wuber's and a later LocalDefense moves down one place with it
+0.309	starter list (spec A10): once the rider lists anybody, a full round asks 2 kept seeds (NETK.SEEDS_PER_ROUND)
+3.659	swarm clients that cannot hear the channel: silent ones hear only their own echo, refused ones nothing, the others hear everybody
+0.137	net.explore: contract (registered, deps, header, public names)
+0.490	net.explore: the floor names its start, is floored, and is never under 2 minutes
+0.923	flight places: at a flight master, a driver over my price cap, one I hid and myself are not listed
+0.558	booking: only two drivers open -> nobody after both fail
+0.904	hotfix 02: kept rules (booked, 15s quiet, guild noPush, ride prio, 330s keep)
+0.795	hotfix 03 (7): known driver in contacts gets 1 Q in full round, 0 in closed round when unqualified
+0.203	channel join 265: a banned notice on our channel gives it up as well
+2.543	keep general trade: a driver on shift who left General and Trade, two old channels kept joins within ~90 s and stays with no churn
+0.767	rings inbox: switch on, the flood is answered for what the limit lets in, then not for 300 s, then again
+0.268	rings inbox: list messages (kind M by whisper) have their own limit and count inside the whisper limit
+0.590	rings upkeep: the check is one plain Q about every 60 s to ONE member, taking turns, never twice inside today's gap, byte for byte an ordinary whispered Q
+1.274	rings upkeep: members who check me are in today's asker list and today's push tells them: a price change reaches each of them exactly once
+1.062	rings upkeep: a driver with 100 askers and a ring of 40 who changes her price every 20 s still sends no more than 30 discovery whispers in any rolling minute: nothing of it is pushed to the askers (2.6.5)
+7.484	rings rider: with the switch off the rounds are the same as in the addon without the build
+0.414	rings list: a row round trips; every limit of the row holds
+0.334	rings list lighthouse: a rider whose ride with me ended asks for the list: served and kept; during the booking before the end, not
+0.395	rings list lighthouse: a push the budget dropped is staged again after 30 s, and a renewal clears the wait
+0.335	rings list places: a driver with an empty destination and a pulled row with an empty place go out with an empty place in f3
+0.623	rings list lighthouse: a g row for a driver who moved away goes only to a rider I told about her (or whose codes show her)
+0.729	rings list rider: the wanted place is the place filter of the rider list (none: everything); typing a place keeps the home
+1.080	rings list rider: hearsay does not look fresh: heard is the time told minus the age; a bare renewal does not refresh it; a newer row does; via is as for a whisper
+8.252	rings list rider: she returns to the same home after her told rows timed out: the rows come again
+2.141	rings trust strikes: six strikes distrust an informant only when at least four in five of the rows I checked were dead; an answer costs nothing; the guard is never asked
+0.256	rings trust gone: the same voice twice is one voice, and the voice of a driver who was ignored meanwhile counts for nothing
+0.949	rings trust unasked: an M of every kind (f, c, s, d) that nobody asked for changes nothing at a driver or at a rider
+0.671	rings fix protocol: the simple 'Where to?' screen asks her home for every place, whatever tile it shows picked
+0.350	rings demand: with the switches on a closed window still asks the sender of a [Wuber] advert it just saw, once
+0.366	rings c review: a second opinion does not report a driver held only as a pulled row unknown (the home's honest row is not a lie)
+23.794	channel refused 265: the game refuses WuberNet on every join: given up at once, no loop, few refused sends, seeds 1-4
+6.944	channel cycle 265 B8 v3 B2: 18 joined: no join is tried and nothing is marked; a join the game takes nowhere marks nothing dead
+0.450	channel cycle 265 B8 v4: the game's password dialog for a name of ours is never visible at the next frame; another channel's stays; a password set on LIVE while she is inside: on the next name within 10 s
+1.178	channel cycle 265 one free slot, a lock while the control waits out a fight: the control's name is not held for the session
+1.307	channel cycle 265 B5 v3: six ordinary sends in 50 s, then a missed echo: the control still goes at once, and the verdict is as with an empty budget
+10.634	channel slots 265: B1 v2 nothing at login; a driver holds LIVE and NEXT, a rider one name, while in use and 2 minutes after
+17.793	channel slots 265: B13 a lone false walker does not take the rider off the others' name
+3.700	channel slots 265: B13 v4 a silent name: twenty drivers who go two names on, she is on theirs within 120 s; voices come back when they speak
+1.286	slots sweep 265: a Horde driver's price change reaches the channel while one account floods it
+0.754	never worse 265 C: Z before D: the tagged table's rows come first, her D then lists her
+1.425	waiting rider 2.7.0: 100 s alone on an empty realm, then a driver opens on place 1: listed within 15 s
+0.182	channel scale 265: B7 the rule: below 20 a minute a small world goes at once; from 20 'still here' and changes wait
+1.471	Horde: opened 3 s after login, the first name refuses her join with a notice: on the next name within 45 s
+3.376	faction first: a bridge whose WuberNet takes her D and never echoes it (muted) is skipped, and NEXT is held again
+1.594	network cells 2.6.6: a one-slot rider among 2.6.4 drivers lists one within 16 s
+0.656	network cells 2.6.6: no driver's look when 2.6.4 was last heard longer ago than OLD_DAYS
+0.213	nothing unasked 265: a bounty still goes by whisper to a driver asked a moment ago
+0.581	gemini 265 #8b: a rider kicked from her name follows her drivers' new name although the old one stays listed
+0.598	chatgpt 265 #7: a driver who closes and opens again keeps the name her own message came back on
+0.850	fable 265 noecho (two minutes after her move): a driver muted on her name speaks where her message comes back within 60 s
+0.237	bounce 2.6.5 guard: a whisper Leylines hands over still goes to a name that bounced
+8.096	bounce source: a 'seen N minutes ago' name that bounced here is not taken again; passed on as heard just now she is
+14.661	lists 2.6.5: a guild question after the ride ended is answered too (it is not kept for pushes)
+24.461	rest 2.6.5 cold rider, dead channel (red team chaos scene): Holt Ashby lists an open starter driver from her first round
+0.364	rest 2.6.5 place codes: a code this copy does not know makes that place's rows bad, never a place made up
+4.400	beacon ruleset: all 10 rulesets encode as distinct 1-letter codes and decode back, unknown code keeps today's behaviour
+0.795	unreachable driver: reachable channel driver with no realm type stays listed and is pinged at most once per 30m
+1.320	all for one: a closed window asks nobody but its favourites, one question in 10 minutes
+0.667	spec A4 (2.6.6): no second D while the last one is on its way; after 5 s an asker who says she lacks it gets it
+39.960	spec A6: three drivers, every whisper shuffled (seeds 1 to 12): the rider lists them at their prices, and the one who closes goes
+7.046	spec A1 v3 (none itself): no channel anywhere, two open drivers she knows and her window open: the rider lists both at least 9 tenths of the time after the first minute
+2.023	chatgpt 6: a late or unasked table's header names no place; an answer's does
+0.283	rings packed: a Z is built within 250 bytes and 12 rows, read back whole, and reads as the M of the same rows
+0.336	rings codes: a code item is 3 to 11 bytes, round trips, and refuses what a row refuses
+5.175	rings codes rider: her list question carries field 8 after her version; a 2.6.4 home gets the 2.6.4 question byte for byte; below 2.6.5 or switched off there is no field 8 and an I is ignored
+1.036	reorder: an older M row that arrives after a newer one of the same driver does not win
+0.467	reorder: A6 v3 her PC clock put back an hour and a /reload: her next D and X are read by a client that held her row
+0.155	ui.rider.place_page: bookMaxGold defaults to 10 on new and old saved files, clamps 1..20
+0.779	ui.kit: shared window height getter, SetWinH RESIZE event and no-op branches
+0.674	tiny window 2.6.5: at 1280x720 at UI scale 0.80 no two big pieces lie on each other
+0.740	tiny window 2.6.5: the button is sized again when the game window shrinks
+1.288	lab auto net: stopped in the middle of the burst: the burst is over and the Lab's own counts match what left
+0.518	lab leylines: nochannel leaves the Wuber channel and Wuber does not join it again
+0.292	lab chan guard 273: the Lab Bar's Network test buttons do nothing while channel tests are off
+3.917	stream night replay: from the moment the rider opens Wuber, nothing on her list says Group full
+0.314	starter list: pure seeds keep SeedList order (its first 5 in the client's own order, then her own further down), not sorted alphabetically
+0.105	swarm accounting: the rolling 60 s window sees a burst that crosses a minute edge, the fixed minutes do not
+0.429	net.explore: a town that is a place is matched by name; tier 1 by destination, 3 with nobody
+0.139	net.explore: a flight path on the other continent is no start for the floor
+0.422	flight places: my own driver character is not listed to me at a flight master
+0.339	booking: cantSend returns nil nonet
+0.166	hotfix 02: driver's own Q queued during drain goes out within 3 s
+2.509	hotfix 03 (8): no Q while RideActive, opening round included
+0.133	channel join 265: the silence check's rejoin is refused
+0.412	keep general trade: a rider who left every channel joins within ~90 s and stays with no churn
+0.258	rings inbox: every limit is at least twice the honest maximum
+0.342	rings inbox: how a kind is classed: a new kind is a discovery kind unless it is listed as a ride kind
+0.671	rings upkeep: with 35 members the check comes about every 30 s, still to one member at a time
+0.343	rings upkeep: asking the ring between my beacon going and the next tick changes nothing: every member I told still gets my X
+0.576	rings upkeep: a ring member who asked and then stops being my target (the ring narrows to my place at 40 and she is elsewhere) is back on today's push list: not pushed a change, told my close
+2.179	rings rider: first contact order: seen names first, in a fresh random order; founders and starter names last
+0.266	rings list: an M is built within 250 bytes and 6 rows, and read back whole
+0.455	rings list lighthouse: a second opinion: the rows she lacks and her codes that match nothing; one a minute per sender; no subscription
+0.818	rings list lighthouse: f3 of a list is the place of its rows, on an everybody ring and on a place ring
+0.663	rings list owed rows: what is owed is rebuilt when its message is built: a row that changed while the push waited is sent with its new price only
+0.458	rings list lighthouse: a renewal 120 s and 132 s after the question still finds the subscription, and the rider gets the g for a member who closed in between
+0.740	rings list rider: an older-version driver who answers stays listed but is not home, and the search moves on at once
+1.287	rings list rider: the second opinion is asked only of a driver held first-hand at the place; with none she waits for the next renewal and never whispers a told name
+1.034	rings list rider: the first question to a home never has a full field of codes (at most 29), so the driver sends what she dropped
+0.725	rings trust strikes: a driver who answers every check of hers with invented names is distrusted after six, each name checked once by the asker's own whisper, nobody else asked
+0.310	rings trust gone: two false reports among eight checked are not enough to distrust a reporter; the share counts the reports that were true
+0.315	rings trust: the stats are plain numbers, the module saves nothing and prints nothing
+1.785	rings fix protocol: a row the home gave only as hearsay (mark 0) is not kept alive by her answering renewals; a first-hand row of hers is
+14.340	rings: 2.6.4 and newer clients discover each other with Leylines on
+0.853	rings c review: the rider's own check picks only rows the home gave as heard within 60 s
+26.398	channel refused 265: the waits between tries grow: 10 min, 30 min, an hour
+50.329	channel cycle 265 B9: dead is for good per world: never joined again, in the session or after a new login; only an open driver kills
+0.181	channel cycle 265 B8 v4: the walk has 400 places: place 400 with nothing above: NEXT is the lowest usable name; no name past 400
+7.479	channel cycle 265 look down with no free slot when its join comes: it could not run, so nothing is skipped
+8.634	channel cycle 265 B5 v3: a 4-minute hold during a doubt: no test sent, nothing dead, the doubt carries on after it
+0.214	channel slots 265: B1 v2 a walk name left joined by a crash is left at the first screen, nothing said
+0.427	channel slots 265: B15 the netreport counts; the test addon's channel log: off for players, the last 500 lines
+58.632	channel slots 265: B13 v4 two liars against twelve honest drivers on a quiet live name for an hour: never off it longer than 90 s
+6.981	slots sweep 265: a driver's first row after opening is never held by a busy name
+0.848	never worse 265 C: D before Z: her D lists her, the tagged table adds the others
+1.437	waiting rider 2.7.0: 120 s alone on an empty realm, then a driver opens on place 1: listed within 15 s
+1.432	channel scale 265: B7 v3 among 300 steady drivers one driver's lone price change is on LIVE within 20 s in 9 of 10 runs
+0.333	Horde: a look left over from before a reset does nothing
+1.839	rider bridge: every driver on 2.6.4: a 2.6.5 rider lists one within 45 s (WuberNet her second name only)
+0.635	network cells 2.6.6: a one-slot rider whose question never comes back does not swap sooner
+3.367	network cells 2.6.6: a rider looks at WuberNet again only while 2.6.4 was heard in the last OLD_DAYS
+0.317	nothing unasked 265: a list subscriber still gets the change of a driver in the ring, and no push of my own row
+0.797	gemini 265 #9a: a driver's price change dropped by a hold goes again as a change, not as a still-here
+1.180	chatgpt 265 #8: a Warlock short of clickers asks on a healthy channel and a player with Wuber open sees it
+3.758	fable 265 noecho (long after her move): a driver muted on her name speaks where her message comes back within 60 s
+8.430	flicker 2.6.5: a driver who stays open stays on a founder's list (no drop at 11 min and return at 15)
+8.798	bounce source: a founder's client passes on only drivers heard in the last 10 minutes
+3.409	lists 2.6.5: the note of an ended ride is pruned with its booking
+2.124	rest 2.6.5 cold rider, dead channel (red team chaos scene): Nora Frost lists an open starter driver from her first round
+0.107	flight places wire: the fixture is 2.6.5's place table (79 places, no new town)
+0.156	beacon ruleset: longest beacon still encodes under 255 bytes with every field intact
+3.729	all for one: a looking rider asks one driver at a time, a different one each time, about every 45 s (spec A3); the first driver within 10 s, all four within 30 s
+10.541	all for one: liars' scene asking in turn: liars are caught by the rider's own checks, no honest driver is
+0.684	all for one: a table discarded under load or refused does not start the gap between answers; the next question is answered
+6.615	spec A2 v2: 20 riders open in the same 10 s while a channel is live: no driver is sent more than twice her even share of the opening questions
+6.696	spec A1 v3 (none itself, 2.6.4 drivers): no channel anywhere, two drivers who answer the 2.6.4 way: how often the rider lists both after the first minute (printed, not gated)
+1.797	chatgpt 9: a saved name of unknown version gets a plain question first; a 2.6.5 driver's D gets her table asked at once, a 2.6.4 driver's none
+0.455	rings packed: the worst case stays within 250 bytes: 40-byte two-part names, the highest prices, full place and code fields
+0.328	rings codes: an I carries more than twelve drivers, new ones by name and held ones by code, and reads as the Z of the same rows
+2.260	rings codes rider: rows told by code end as the rows told by Z or M: the same drivers, states, prices; the change whisper has no name in it
+0.899	reorder: a M 'gone' that overtook the older 'open' row never brings the driver back
+0.437	reorder: A6 v3 a burst of four and a /reload one second later: her numbers still rise
+0.641	ui.rider.place_page: price limit slider on Riding page updates bookMaxGold and filters drivers
+0.520	ui.phone: 3x3 sliced screen art and bezel grow cleanly at Tall without corner smearing
+0.578	tiny window 2.6.5: at 1280x720 at UI scale 0.64 no two big pieces lie on each other
+1.225	lab auto net: on the current Wuber every network step passes, only whispers to the player's own name leave, everything is put back
+0.248	lab 263fix netwatch: channel notice writes chan line with off flag and ignores other channels
+0.267	lab 265 probe: a join notes member count and owner flags, never a name
+0.473	lab chan guard 273: without channel tests the Lab reads no roster and asks no owner (they dropped Services on 14 Dec)
+3.813	stream night replay: with Open now on, the reloaded Thunder Bluff driver is under it whenever the list has her open
+0.799	r6 review #14 (spec A9): booked with Ana, a 2.6.5 rider whispers no B; Bob tells her he opens or closes until her question is older than RIDER_KEEP; an older rider's B ends it at once
+2.044	swarm accounting: drops count only from the warm-up end on, for drivers that crash before it, after it, or never
+0.921	net.explore: the flight masters whose town is filed under another name (Rut'theran, Moonglade)
+0.859	net.explore: nothing is sent
+0.100	flight places: a flight master two places claim keeps the first name
+0.681	booking: /reload during booking keeps current ask as single ride and drops rest
+0.402	hotfix 02: state flips (open then stop 3s later -> X, changed sig: no push, asking again within 15s -> 2nd D)
+9.444	hotfix 03 (9): founders like anybody else in closed/ordinary rounds, still asked at login
+0.129	keep general trade: a login whose game channels have not come: no name of ours takes /1 or /2 during the wait
+2.638	keep general trade: a driver on shift who left every channel joins within ~90 s and stays with no churn
+0.328	rings inbox: an honest sender at the honest maximum, on every road, is never dropped
+0.281	rings inbox: the guild and group road is guarded, a road the inbox refuses is not counted, our own echo is never counted
+1.886	rings upkeep: the silence window is two worst-case check cycles (the longest a live member can wait for a check, once more), never under 150 s
+1.586	rings upkeep: a hidden member who logs off bounces once, then nobody whispers her again for 3 minutes
+0.592	rings upkeep: a ring member who asked, then says X herself (she rides now) and is no longer in what I told, still gets my X from today's push
+0.276	rings rider: the tier of each kind of name: favourites, answered, seen (random), confirm, contacts, Helper, starter, founders
+0.299	rings list: an M with garbage is read as far as it is good, or dropped, without an error
+0.684	rings list check: with lists on the ring check asks with fields 4-6 (place, d, codes); with the first switch only it is today's plain Q
+0.645	rings list lighthouse: a rider asking over and over with stale codes gets at most one list answer per 10 s; the question still renews her subscription
+0.324	rings list lighthouse: a member who only moves to another place is news: told gone at the old place, with her new place at the new one and to everything; a renewal after a lost push repairs it
+0.871	rings list budget: at the cap with list work waiting, plain answers do not take every slot that frees (only the real last slot of a minute)
+3.195	rings list rider: with no ring-capable driver she behaves as without lists: no home, no told row, each driver asked once for a list in five minutes, the rounds ask everybody
+1.354	rings list rider: the audit can say rehome: the home is left, another is chosen, the old one is not chosen again meanwhile
+0.743	rings list rider: a told open row at her bounty's place does not end the bounty; the driver's own beacon does, as today
+1.067	rings trust strikes: a check whisper that never left (the outbox replaced or refused it) is no check: no row marked checked, no strike for the informant
+0.362	rings trust hearsay: three drivers: a row a driver was told is not in an M to another driver, a K, her ring, and removes no first-hand row
+1.697	rings trust switches: with the first switch only or none, nothing of it happens: no strike, no suspicion, no list switch-off, and the stripped addon's traffic is the same
+0.287	rings fix protocol: an open driver whose ring has members does not ask the seen drivers in a window-open round; favourites and a pressed Ping still go
+17.313	rings packed: a realm of 2.6.4 and 2.6.5 clients: both find each other, the 2.6.5 clients send each other the packed list, and no Z ever goes to a 2.6.4 client
+0.925	rings 2.6.5 ring64: the ring limit is 64: 50 updated drivers over three places are one ring of everybody, 70 narrow it to my place
+3.543	channel refused 265: the try after the wait gets in: back on WuberNet, the rider hears the driver there
+7.248	channel cycle 265 B4 B9: three worlds at once: EU-PvE Horde dead on arrival (no strike), EU-PvE Alliance alive, US-PvP Horde alive then dies (one strike)
+31.887	channel cycle 265 B14: three strikes in 24 h pause channels in that world for 24 h; then they resume by themselves with no login
+7.410	channel cycle 265 look down, she closes before its echo: the looked-at name is left
+0.638	channel cycle 265 B5 v3: a driver who closes with the mark set sends her X and no D after it
+7.956	channel slots 265: B2 16 other channels: LIVE and NEXT; 17: LIVE only; 18: none and no join; never the player's
+2.891	channel slots 265: saved per world: the LIVE name proven live and when, a dead name with its time; each faction its own key
+32.658	channel slots 265: B13 v4 a passworded name her drivers still name: one join, no dialog, no second join for 30 minutes
+1.462	slots sweep 265: a cold rider is answered within 10 s though the drivers' channel rows are held
+0.736	never worse 265 C: a tagged table after the request expired, an untagged unasked one, a wrong id: all ignored
+1.617	waiting rider 2.7.0: 140 s alone on an empty realm, then a driver opens on place 1: listed within 15 s
+10.597	channel scale 265: B7 v4 300 drivers all change inside 10 s, seeds 1 to 12: LIVE stays under 30 a minute
+37.664	fresh rider 2.6.5: with no names to whisper she lists the open driver within 60 s on both factions
+2.500	rider bridge: mixed drivers: a 2.6.5 rider lists the 2.6.4 and the 2.6.5 ones within 60 s
+1.270	network cells 2.6.6: a one-slot rider's wait counts from her first question, also when it comes back late
+0.581	network means whisper 265: a rider whose channel is given up is not told the network is offline
+0.312	nothing unasked 265: a whisper or a channel row from an open driver sets off no flight price
+0.224	gemini 265 #9b: names her channels left when the world paused: the rows heard there end 150 s after the leave
+0.721	chatgpt 265 #8: a bounty with no community and no recent driver still goes on the channel her drivers hear
+0.771	fable 265 noecho (a leave that takes a second): a driver muted on her name speaks where her message comes back within 60 s
+1.556	flicker 2.6.5: guard - a driver who closed without a word still leaves the list when she always did
+0.138	bounce source: a founder's client stops passing on a driver who closed or whose whisper bounced, until she is heard again
+1.028	rest 2.6.5 T3: a driver told 'B' answers the rider's question after it (her ride elsewhere is over)
+1.829	rest 2.6.5 cold rider, dead channel (red team chaos scene): Faro Ashby lists an open starter driver from her first round
+0.104	flight places wire: every new town's beacon reads on 2.6.5 as before (its zone), never the new name, never an error
+0.095	unknown not zero: a D with an empty or garbled seats field leaves seats unknown, never Group full; 0 stays full
+1.327	all for one: every question says the version in field 7; a plain question keeps fields 4 to 6 empty
+1.833	all for one: one driver, her first answer lost: she is listed within 60 s of the loss, and the rider asks at most 4 times a minute
+0.970	all for one: a busy driver (sixty older askers a minute) still answers a table question within 15 s
+0.332	spec A2 v2: the opening's order is favourites, then drivers who answered her by whisper (the latest first), then the rest; with no channel it asks as today
+0.348	spec A5 v2 (closing): a closing driver whispers 'closed' to a driver whose own D reached her, also one last heard 400 s ago by whisper; never to a row merely staged on screen
+0.746	chatgpt 9: an opening answered through a probe asks no third driver
+0.297	rings packed: a Z with garbage is read as far as it is good, or dropped, without an error
+2.526	rings codes: the worst case stays within 250 bytes: 40-byte two-part names, the highest prices, a full place field
+0.957	rings codes rider: a lost message: the next one is not read by code, her rows stay as they were, and she asks again within seconds with a new token
+0.732	reorder: an older Z row that arrives after a newer one of the same driver does not win
+0.264	reorder: A6 v3 an X and a D with the same number end closed in both orders
+0.948	ui.rider.place_page: UI.Show('place') opens place page, Request clicks WuberRequestButton, under-limit message links to Settings
+1.109	ui.tall: scroll lists show more rows at Tall (820) than Normal (600) and never cut last visible row
+0.619	tiny window 2.6.5: at 1366x768 at UI scale 1.00 no two big pieces lie on each other
+1.011	lab auto net: on a refused character NET-2 passes (given up, not listed)
+0.479	lab 263fix netwatch: 60s ticker logs only on flag change and LeaveChannelByName logs rejoin
+0.326	lab 265 probe: a refusal keeps the game's exact word
+0.354	lab side effects: Send matrix sends no public chat line by default
+3.879	stream night replay: the rider books the reloaded driver with Request and the driver takes the ride
+6.259	swarm fast clock: the same small game on the stock clock and the fast clock gives the same addon log
+1.311	swarm scenario: the realm is an option: on the founders' realm the offline founders' names bounce, on another realm nobody asks them
+1.248	net.explore: a driver near the flight master is tier 2 with the yards; a far one is nobody
+0.228	flight places: every flight master of both factions, on both continents, has a place
+2.835	find-without-channel (a): a silent channel runs no extra whisper round (2.6.5) and never leaves the channel; working channel runs none
+0.418	booking: offline driver CHAT_MSG_SYSTEM advances booking instead of getting stuck active
+0.144	hotfix 02: fallbackWaiting includes held whispers and fb.riders caps at 600 oldest-first
+30.210	hotfix 03 (10): opening round orders same tier by e.seen descending; ordinary round keeps today's order
+0.445	keep general trade: a driver on shift whose game channels never come: neither LIVE nor NEXT takes /1 or /2
+0.522	keep general trade: a rider who left only Trade, outside a city joins within ~90 s and stays with no churn
+1.017	rings inbox: switch on, a rider asking as often as the code allows and a driver changing price every few seconds are never limited
+0.492	rings inbox: 1,000 different senders leave at most 300 entries and the cost per message stays flat
+4.435	rings upkeep: a ring member's row heard on the channel outlives today's 150 s and goes only after the silence window (2520 s with 35 members), never on anybody's say-so
+0.401	rings upkeep: no check goes while a ride is under way (as the ordinary round)
+0.456	rings upkeep: a ring member whose staged D was lost (evicted from the budget's staging) is told again by the ring, once
+0.573	rings rider: three silent rounds, then waits of about 30, 60 and 120 s, staying at 120; one answer resets it
+0.286	rings list: the extra fields of a Q are built clean and read back; anything else asked is today's question
+0.414	rings list check: I answer a member's check with my D and up to 6 first-hand rows she lacks; a pulled row is never passed on; a stranger's check is only today's question
+0.683	rings list pull: the check slot goes to a provisional row at most every other time, so member checks never fall below half
+0.569	rings list lighthouse: a renewal that spells the place another way refreshes the same subscription
+0.725	rings list budget: 20 subscribers and a ring that never stops changing fill the budget with list work; a plain asker still gets my D within 30 s
+1.117	rings list rider: with the window closed no list question is ever sent; closing the window forgets the home and its rows go after 150 s
+0.859	rings list rider: a told row is not 'a driver is listed': with only told rows in the list a silent round still counts as a failure
+0.819	rings list rider: the booking plan for a place never takes a told row
+5.234	rings trust strikes: three real drivers and a liar: only the one who was asked ever whispers an invented name, once
+2.726	rings trust lying home: a home who lists drivers that are not there is found by the second opinion, distrusted, and the rider goes to another home; her own beacon still shows and books
+0.819	rings fix protocol: a ring-capable driver who answers with her D alone (full, or the wrong place) is not home: the next driver is asked and no failure is counted
+0.818	rings where: the simple 'Where to?' screen asks her home for every place, not the tile it picked by itself
+0.849	rings c trust: a home the second opinion caught loses the rows only she vouches for at once; a row another informant also vouches for stays
+3.605	rings 2.6.5 ring64: a rider of every place asks her second opinion within 5 s of the home's first list, from a driver at another place than the home's
+3.931	channel refused 265: the name walk off (W.CHANNEL_CYCLE_ON false): nobody ever joins another name
+1.228	channel cycle 265 B8 v4: names 1 to 8 refuse the join and nobody is online: a fresh driver speaks on name 9 within 45 s of first use; 2-8 skipped (refused), nothing dead, nothing saved, no strike
+1.537	channel cycle 265 B14: strikes older than 24 h do not count; an old 'until the next version' switch is gone
+0.867	channel cycle 265 control in a fight: the next name is joined only after the silent one is left
+22.171	channel cycle 265 B9 v4: after a session of locks and silence, a /reload: on the lowest usable name, nothing new saved but the note; with CHK.DEAD_LIFE a dead name older than that is tried by a look down only, never as a start; without it never
+75.170	channel slots 265: B3 a rider sends no channel message but her cold ask; a driver's hour on name 1 is at most 6 + 12 + 2, D and X only
+7.633	channel slots 265: B1 v3 a walk name the game rejoins 8 s after login is left within 5 s, nothing said
+10.911	channel slots 265: B2 v4 a driver's NEXT is the walk's next usable name: a skipped name is never joined as NEXT
+4.013	slots sweep 265: at 200 drivers only a few answer a cold rider, known to each other or only about half
+0.819	never worse 265 C: one cold request takes tables from three drivers at most
+1.892	waiting rider 2.7.0: 185 s alone on an empty realm, then a driver opens on place 1: listed within 15 s
+0.567	channel scale 265: B7 v4 a price change while a 'still here' is held for minutes goes within 15 s, not at the old wait's end
+0.801	fresh rider 2.6.5: a cold Q inside the rider gap is answered once the gap ends, once, and never after a reset
+13.335	rider bridge: no 2.6.4 client heard for 30 minutes and drivers listed: she leaves WuberNet and stays off
+0.779	network cells 2.6.6: the swap ends on a 2.6.5 driver's answer only after OLD_ECHO on WuberNet
+8.791	network means whisper 265: a driver whose channel is given up is not told riders can't see her
+0.754	nothing unasked 265: a price she asks for is still answered, open driver or not
+0.256	gemini 265 #10c: a driver whose own message has not come back on her name names no place in her D
+0.840	chatgpt 265 #8: other kinds still never go on a walk name, and H at most 4 a minute
+0.867	fable 265 noecho (muted 20 s after a send): a driver muted on her name speaks where her message comes back within 60 s
+0.394	flicker 2.6.5: guard - an ordinary rider with the window closed asks nothing extra
+0.215	bounce source: a driver whose whisper bounced, or who closed, is in no K of this client
+0.556	rest 2.6.5 T3: an accepted ride the rider cancels does not silence the driver
+0.121	rest 2.6.5 T2: a starter name that bounced gives its place to the next one
+0.195	flight places wire: the R names the zone; the 2.7.0 driver takes it as her town
+0.270	unknown not zero: a WuberAPI driver addon that gives no seats is not Group full for riders
+2.451	all for one: drivers of 2.6.3 and 2.6.4 are asked the old way (plain questions, the rounds' schedule); an updated driver is still asked in turn beside them
+2.927	all for one: two drivers, each loses her first answer: both listed within 60 s of their loss
+0.962	all for one: a table's own row of its teller refreshes the rider's first-hand row of her (state, price, heard) and never builds one
+0.615	spec A4 v2: 30 open drivers on one live channel and a rider who hears no channel: within 10 table answers she has been told every one of them
+1.776	gemini 2: a player who updates to 2.6.5 and only types /reload (the new files not loaded) gets no Lua error, still finds a driver, and is asked to restart
+3.762	fable M5: a returning rider whose saved drivers are online but not driving finds the Helper's drivers who open a minute after she looked
+0.424	rings packed: field 7 of a list question is the asker's version; fields 4 to 6 read as before; a driver's check never has it
+0.260	rings codes: an I with garbage is read as far as it is good, or dropped, without an error
+3.160	rings codes rider: a driver logs off and another takes her code: never the first driver under it, whatever was lost on the way
+0.921	reorder: a Z 'gone' that overtook the older 'open' row never brings the driver back
+0.232	reorder: A6 v3 an X, her row gone, then her older D 60 s late: still closed
+0.326	ui.rider.place_page: UI.ArmPlaceRequest works outside Confirm and on UIParent with window hidden and in combat
+0.801	ui.tall.settings: default Normal, Tall capped by screen/scale, small-screen fallback, combat deferral, restore Normal
+0.726	tiny window 2.6.5: at 1366x768 at UI scale 0.80 no two big pieces lie on each other
+1.054	lab auto net: a given-up channel that stays listed: NET-2 says look
+3.175	lab 263fix netwatch: rejoin-watch logs joined, 80s false reasons, rule true, and FindLog
+0.412	lab 265 probe: a brand-new name is joined once a login, noted and left
+0.660	lab side effects: Send matrix sends the public lines only when asked
+4.560	stream night replay: after the /reload the driver's Wuber speaks on WuberRideH, never on WuberNet
+0.027	swarm fast clock: timers keep the stock order: ties by sequence, repeats, cancelled, dead client, errors, minimum delay
+0.002	swarm metrics: a Lua error in the fake game fails a run loudly
+0.586	net.explore: a driver on the other continent is never near
+0.189	flight places: the 27 new towns come after the 79 places of 2.6.5, each with its flight masters' faction
+1.160	find-without-channel (d): whisper-only driver stays listed across 300 s rounds; channel expires at 151 s, whisper at 661 s, X removes at once, channel does not cut whisper short
+0.840	booking: movedOn cleared on booking end, CancelRide, ClearRide, and TTL
+0.258	hotfix 02: repeat askers while owed and untold go before single askers who asked later
+5.576	hotfix 03 (11): opening window within 10s of login still runs 40-driver opening burst
+0.604	keep general trade: names of ours found at /1 and /2 are given back, and joined again after General and Trade
+2.581	keep general trade: a driver on shift who left only Trade, outside a city joins within ~90 s and stays with no churn
+1.235	rings inbox: switch on, a full ride with every stage twice in a row between the same two players is never limited
+0.326	rings inbox: an entry idle for 10 minutes is pruned by the next message, with no timer
+6.082	rings upkeep: a ring member heard by whisper who stays silent is gone after the ring's window (2520 s with 35 members), not at today's 660 s; with the switch off the same rows go at 660 s
+1.175	rings upkeep: with the real budget a driver in a ring of 40 who changes her price every 7 s (members asking her all the while) never sends more than 30 discovery whispers in any rolling minute
+0.476	rings upkeep: a ring member whose D went out of the budget but was refused by the outbox is told again, once
+0.312	rings rider: a bounce (No player named) is a failure for that driver at once, as today
+0.995	rings list: 10,000 random messages are read without an error and give only whole rows
+0.356	rings list pull: a pulled row is provisional (mark 0 in my lists, not in my ring, my K or my answers to drivers), checked by my own Q not before 45 s, and becomes first-hand when she answers
+0.390	rings list pull: a second informant about a row already provisional changes nothing of it; she is only recorded, and the row counts for her
+0.557	rings list lighthouse: a renewal's answer sends a row she was told that has changed since before the rows never told to her
+3.165	rings list rider: five lists-on drivers at one place, she knows one: within 60 s she lists all five, having asked at most two
+2.110	rings list rider: with a home she asks favourites directly and nobody else; 40 seen names and a home: a handful of whispers a minute; a told row outlives today's time-to-live while the home answers
+0.842	rings list rider: a watched place with a told open row there: another driver's own D still rings the watch, once
+0.743	rings list rider: the API for other addons does not give out a told row
+0.686	rings trust strikes: an honest informant whose row closed between her word and my check gets one strike and is not distrusted; what the strikes mean for honest drivers is in the note
+1.038	rings trust honest home (rider): a home whose rows the second driver does not know, because she hears other drivers, is left but is not distrusted: she loses her rows at once and is never punished
+1.442	rings fix protocol: an empty f makes her home with no row told, is no malformed list, and a renewal answered by her D alone keeps the home
+0.676	rings where: with only told rows, 'Where to?' whispers a told open driver, who answers and is offered and booked; one who does not answer never is
+0.893	rings c trust: nobody else at the place: a few of her rows are asked by my own plain whisper, unseen names first; two bounces mark the home, the rider leaves and her rows go
+0.927	rings 2.6.5 ring64: an honest home is not marked when the second driver (at another place) does not hold her rows
+1.125	channel cycle 265 walk: every client of a faction computes the same names; the faction's own name first; WuberNet is no place; the factions share no name
+3.846	channel cycle 265 B8 v4: names 1 to 6 refuse the join and one driver speaks on 7: a fresh driver is on 7 within 45 s; after an outage's rest the control goes on from the last name it tried (the cursor), not from NEXT
+48.871	channel cycle 265 B14 A1: a world paused mid-evening gives the whisper-only figures
+0.436	channel cycle 265 B5 v2: an X goes inside a hold
+8.177	channel cycle 265 B14 v3: an owner who lets every driver speak and then mutes them all, on three names in an hour: no dead name, no strike, no pause
+2.533	channel slots 265: B3 v2 an X whose echo is held back goes twice; one that comes back goes once
+2.156	channel slots 265: B8 v3 a driver's join that does not take with room is a sign at once; no room: no join, no sign
+0.613	channel slots 265: v4 a /reload in an open shift: the leftover look leaves none of her names
+1.249	never worse 265 B: a new rider with one free channel slot joins her one name and lists a driver within 60 s (2.6.4: 3 s)
+1.138	never worse 265 C: a cold ask carries fields 4 to 6 empty (2.6.4 reads them) and the id as field 8
+4.091	waiting rider 2.7.0: 10 minutes alone on an empty realm: on place 1 throughout, one look ahead, 13 questions and 4 leaves at most
+0.134	channel scale 265: v4 a D heard over the Wuber community is no walk channel's: no channel life from it
+23.224	full answer 2.6.6: a rider who lost everything 13 s after a D lists the driver within 60 s on both factions
+3.480	rider bridge: no 2.6.4 client anywhere: one short look, then never WuberNet again (also in her next session)
+1.056	network cells 2.6.6: a leave due in a fight waits for it and goes exactly once when it ends
+0.168	network means whisper 265: a channel never joined is on the network; an account that can't send is offline
+0.160	nothing unasked 265: an unasked price goes to a busy driver from an idle outbox, not from a full one
+0.426	gemini 265 #11b: a driver who owns another channel still steps off the first name when a stranger puts a password on it
+1.402	chatgpt 265 #11: a driver whose faction is not known yet joins no X name; once it is known she is on her own
+1.195	eats beacon 265: a delivering Mage's beacon reaches a rider on a healthy channel
+0.232	bounce 2.6.5: a driver who bounced, then logs on and advertises, gets the confirmation question at once
+0.135	bounce source: a saved driver last heard over a day ago is left alone 30 minutes after her first bounce
+12.569	rest 2.6.5 T3: an accepted ride the driver gives up does not silence her either
+8.276	rest 2.6.5 T2: a server the code cannot name still gets a starter list (no founders)
+0.161	flight places wire: ring lists carry no place code 2.6.5 does not know; 2.6.5's reader keeps every row
+0.436	second look 274: a rider who left General and Trade stays on the network through a /reload
+0.644	all for one: an open driver answers each version as it reads: row and names (2.6.3), an M and a subscription (2.6.4 list), row and names (versioned plain), a packed table and no names nor subscription (versioned list)
+2.495	all for one: one driver, her chat locked for 50 s as the rider looks: listed within 60 s of the lock ending, at most 4 questions a minute
+2.263	all for one: one updated driver is asked in turn about once a minute; never twice in a row within a minute
+0.453	spec B12 v2: a table header carries her channel place; '3' reads as hears; 'abc', '0', '-3', '2.5', '401' as no place; an M byte for byte as today
+0.900	gemini 3: three strangers whispering a rider broken lists she never asked for do not switch her lists off
+0.729	fable M5: a returning rider whose one saved driver is online but not driving asks the starter names at once, not a minute later
+0.561	rings packed lighthouse: a 2.6.4 rider gets the list as M exactly as before, a 2.6.5 rider as Z: the same 20 rows in 2 whispers instead of 4
+0.346	rings codes: two drivers with one code both go by name; a code two drivers of her table have is never read
+1.485	rings codes rider: a rider who reloads starts with no table and reads no code of the lighthouse's old numbers; a foreign token and a repeated number are not read
+0.785	reorder: an I that overtook the one before it waits for it: read by code, in order, and the token holds
+0.295	reorder: A6 v4 a lower number read after her old one lapsed is her newest: her next D is read
+1.067	ui.rider.place_page: Finding screen shows lines, 20s timer restarts, no Sorry between asks, late invite, Cancel
+0.137	ui.tall.settings: saved Tall choice restores on login
+0.690	tiny window 2.6.5: at 1366x768 at UI scale 0.64 no two big pieces lie on each other
+1.111	lab auto net: a bounced name whispered again: NET-4 says look
+1.305	lab 263fix netwatch: member count once a minute when off=false, skipped when off=true, once when no call
+0.350	lab 265 probe: a join that does nothing and says nothing is a refusal
+0.265	lab side effects: End test puts back the taint log Start test switched on
+3.014	stream night replay: General, Trade and Services get /1, /2 and /3 back once the game offers them
+3.296	swarm light clients: the same small game with full clients and with light clients gives the same addon log
+9.147	swarm scenario: the same seed gives the same metrics byte for byte, another seed gives other traffic
+0.935	net.explore: a driver going to a zone is not named as a flight master's town
+0.313	flight places: a Horde character's place lists never show an enemy-only place
+0.904	find-without-channel (g): a closed window runs no forced whisper round after a silent channel (2.6.5)
+0.466	booking: all remaining drivers failing RequestRide fires RIDE event
+0.515	hotfix 02: 330 s at send time drops asker who expired while outbox was full
+0.383	hotfix 03 (12): unhiding whisper+channel driver between 150s and 660s restores her; after 660s drops her
+0.195	keep general trade: an ordinary login is untouched: General /1, Trade /2, Wuber after the game's channels
+0.351	keep general trade: a /reload of a player who left General and Trade gives /1 back at most once, then stays
+0.765	rings inbox: switch on, a founder answering a Q with names and flight prices is not limited
+0.303	rings inbox: RG.ignore and RG.ignored: for a time, until the session ends, discovery only
+0.486	rings upkeep: with the switch off a row without a whisper time goes at 150 s (the rule the ring module's copy is pinned to)
+0.820	rings upkeep: a ring of 30 whose members all asked me lately: a price change reaches each of them exactly once (the ring tells them; today's push skips them)
+0.461	rings upkeep: a taken member whose whisper bounces is not put back on today's push list and gets no further D or X
+10.829	rings rider: with a silent crowd the per-minute Q cap holds and the build never asks more than the addon without it
+1.087	rings list: the kind M is known only with both switches on
+0.924	rings list pull: a pulled row disappears when my check bounces, and dies at K.PROV_LIFE (360 s in 2.6.5) when it is never checked; at most 6 alive per informant and 60 in all
+0.337	rings list pull: a malformed M is reported to the trust part as well as to the guard
+0.567	rings list owed rows: a pulled row that bounced before its turn is not sent to a rider
+1.331	rings list rider: a told row has the fields of a first-hand row, and every sort of the driver list puts it where a first-hand row goes
+0.943	rings list rider: the trust part can end the second opinion's home (rehome), refuse a row, and switch lists off for the session
+3.770	rings list rider: the watch's 'open driver already there' is the same with the switch on as with it off, for each condition of today's loop
+0.646	rings list rider: told rows do not count as 'by whisper' in the network health numbers
+0.722	rings trust gone: one voice only makes a suspicion: she stays listed everywhere, one checking whisper of my own, and the false report is a strike of its own kind
+1.070	rings trust honest home (rider): rows an honest home marks as told (her own hearsay, from a liar) are not hers to answer for: the second driver does not know them, the rider asks none, no strike
+0.468	rings fix protocol: a new subscriber with nothing to send gets an empty f; a renewal with nothing new gets none
+1.359	rings where: the questions to told drivers stay few: at most two in any half minute, each driver at most once in five minutes, none once one answered
+1.398	rings c trust: an honest home whose checked drivers answer is kept, and a driver is self-checked once a session however many renewals
+1.271	rings 2.6.5 ring64: drivers the second holds at her own place, or as hearsay, are no proof that the home hid them
+5.505	channel cycle 265 B8 v3: LIVE refused by the game after her echo: speaking on NEXT within 10 s of the sign, never out of LIVE during the tests; dead at the last look about 150 s later, one strike; the rider writes nothing
+0.934	channel cycle 265 B8 v4: LIVE and the two names after it silent, the fourth echoes: speaking on it within 45 s of the sign; the two silent ones skipped only once the fourth echoed
+2.591	channel cycle 265 B1: nothing visible: no chat line, every name of ours kept out of the chat windows
+1.991	channel cycle 265 B5 v2: six changes in 20 s end with the last one on the channel within 60 s and nothing older after it
+0.326	channel cycle 265 B14 v3: the PC clock put forward a day in mid-pause: still paused (server time)
+187.678	channel slots 265: B10 half the drivers move to the next name 1 minutes before the rest: no rider lists fewer than with no channel
+2.064	channel slots 265: B12 v3 a driver's voice is gone the second her X is read
+8.058	channel slots 265: B2 v4 a driver with free slots in a doubt and a control: never three Wuber names
+1.355	never worse 265 B: a new rider with two free channel slots lists a driver within 60 s (2.6.4: 3 s)
+0.173	never worse 265 C: the channel Q is not counted in the rate that holds the drivers' D
+173.382	still here 265: a new rider lists all 40 open drivers within 60 s and keeps them at 5 min (2.6.4: 100% / 100%)
+15.427	channel scale 265: B4 on the bridge (WuberNet) a driver beacons every minute as 2.6.4 did; on her LIVE name every 5 minutes
+0.922	full answer 2.6.6: her own question gets the D again after 5 s; an unasked repeat still waits 15 s
+1.126	rider bridge: returning rider, 2.6.4 heard, WuberNet join 12 s late: not stepped off place 1 before her Q there
+2.962	network cells 2.6.6: a one-slot rider among mixed drivers lists the 2.6.4 half within 60 s
+0.278	network means whisper 265: just logged in, being repaired, the quiet try after a wait: never offline on screen
+0.977	gemini 265 #1: a new rider with no Helper, no saved name and no driver heard joins the faction's first name at once
+0.418	gemini 265 #11b: the owner of WuberNet, the bridge (the game made her owner), skips it on a stranger's password
+0.204	fable 265 M1: a driver whose addon drives for her on a world whose first name is dead speaks on name 2
+4.247	eats beacon 265: a delivering Mage with the window closed for 5 minutes still sends her courier beacon
+0.207	bounce 2.6.5: a chat whisper from a name that bounced ends the back-off
+2.313	bounce source: with the window closed an open driver's rounds do not ask a saved driver last heard days ago
+0.185	rest 2.6.5 T3: a rider whose ride is accepted sends no 'B' to the other drivers she asked
+0.913	rest 2.6.5 T1: a rider who lists nobody and asked her own driver in the last 12 s asks no starter name or founder in that round; the next round does
+1.634	flight places wire: a real driver in Astranaar is listed there for my faction; 2.6.5 reads her line as Ashenvale
+1.402	second look 274: a driver on shift who left General and Trade stays on the network through a /reload
+2.167	all for one: one name upward makes two drivers who never met know each other
+1.875	all for one: one driver who answers the 2.6.4 way (no packed list, no table questions) loses her first answer: listed within 75 s, at most 4 questions a minute
+0.791	all for one: a driver's row that merely lapses is not told as gone in her tables; one who said X is, for 300 s
+0.977	spec B6 v2: a liar's 'closed' about an open channel driver costs her one question and under 60 s unbookable, never the row
+1.339	gemini 3: with a driver's lists paused, a 2.6.5 rider who asks her still gets names (K), not her D alone
+0.685	fable M8: a 2.6.5 rider whose lists are off asks an open driver a plain question and still gets the other open drivers' names
+0.414	rings packed lighthouse: a second opinion follows the asker's version; a driver's check is always answered with an M; switched off, everybody gets M
+0.314	rings codes: a driver leaves and another takes her code: read in order the code is the newcomer, and a table that missed the leaving reads nothing under it
+0.659	rings codes rider: an error while an I is being read ends her token: the half-read table is never used
+0.647	reorder: a code whose definition never arrives is never shown wrong: the token ends and she asks again
+0.158	reorder: A6 v3 the longest D there can be, with fields 26 and 27, is 250 bytes or less
+0.338	ui.rider.place_page: W.Booking.ON = false keeps single-driver Confirm and 40s Finding untouched
+0.559	tiny window 2.6.5: at 1280x720 at UI scale 1.00 no big piece takes more than its share of the screen
+0.727	tiny window 2.6.5: at 1250x700 at UI scale 1.00 no two big pieces lie on each other
+1.257	lab auto net: names for a peer in line with the questions: NET-5 says look
+0.789	lab 263fix netwatch: counter lines every 5 min and at logout, with and without results and Wuber
+0.375	lab 265 probe: never asks the game about one of the player's channels (General, Trade, a custom one)
+0.273	lab side effects: a taint log the player had on is left on
+2.986	stream night replay: no Wuber window leaves a channel that is not Wuber's own
+0.112	swarm light clients: only Core and Net are loaded; W.UI answers the window the harness sets
+4.095	swarm scenario: 60 players for 4 minutes: sane numbers, no Lua errors, the books add up
+1.887	net.explore: a paused or busy driver is nobody
+0.368	flight places: a Alliance character's place lists never show an enemy-only place
+0.193	booking: contract and switch on by default (03b); single ride untouched
+0.562	booking: invite or stage S before A clears booking.active
+34.224	hotfix 03 (1): closed window asks non-favs every 600s; favs and watches stay 300s with toasts
+0.150	channel join 265: fresh login, the game's channels come 3 s after login: WuberNet within a few seconds of them, after them
+1.230	keep general trade: Services and the other four game channels keep their numbers through a rider's session and a /reload
+0.210	keep general trade: General and Trade arriving inside the wait still get /1 and /2, Wuber lands after them
+1.538	rings inbox: a sender over the discovery limit can still complete a ride with us
+0.364	rings inbox: RG.malformed: three in a minute from one sender and she is ignored for 300 s
+0.827	rings upkeep: the expiry pass of the build equals today's for every row that is no ring member (drift guard)
+0.848	rings upkeep: on a change the ring members who also asked hear it (the outbox's one whisper a second: 15 of 20 within 15 s, all 20 within 25 s), exactly once; the 30 riders who asked are not told the change (2.6.5: nothing unasked)
+0.701	rings upkeep: a send of another part of the build that the outbox refuses does not make me offer a member's D again
+7.392	rings rider: the first question when the window opens waits 0.1 to 1.0 s, a different time each time; a closed window is unchanged
+0.314	rings list lighthouse: a rider asks for the list: my D, and up to 12 rows she lacks in at most 2 messages, freshest first
+0.315	rings list pull: an M nobody asked for, from a non-member, an old-version driver or after the answer was taken, changes nothing
+0.661	rings list codec places: f3 lists the places, rows carry the index of theirs; round trips with 1, 3 and 5 places and an empty place
+0.446	rings list check codes: the check carries the codes of my ring rows and of my provisional rows
+0.795	rings list rider: a told row's seats are unknown: no Group full, it passes FreeOnly, and her own D gives the real seats
+4.260	rings list rider: she books a driver she only knows as a told row, with full clients, and the ride sends exactly today's ride messages
+3.999	rings list rider: no place picked, six lists-on drivers at three places, she knows one: within 90 s she lists all six with the right destination each, having whispered at most two drivers
+0.812	rings list rider: the whisper rounds never ask a told name that she has not seen herself; a favourite is still asked
+0.465	rings trust gone: two different drivers say it before the check finished: removed at once; her own D brings her back; a liar who repeats is distrusted after two false reports
+1.722	rings trust hearsay (rider): a told row is never in anything this rider sends but her own plain check, once: no list or round whisper to the name, no name in a question, never an M
+0.542	rings fix protocol: a driver's check and a rider the lighthouse turns away are not enrolled as riders; an accepted rider is
+0.825	rings where: in Advanced mode and on the driver list no told driver is whispered (the list shows them already)
+2.132	rings c trust: a home whose checked names never answer is checked once only, however many renewals pass
+0.963	rings 2.6.5 ring64: a home who hid three open drivers at her own place that the second holds first-hand is still marked
+3.522	channel cycle 265 B8 v3: a refusal that passes is no death; none counts within 30 s of a loading screen; a ban is a lock (skipped, not killed)
+35.591	channel cycle 265 B8 v4: a name skipped again in the same session is skipped longer: 30 minutes, then 2 h, then 8 h (memory only)
+0.330	channel cycle 265 world: a character whose ruleset is not known keys its walk by its realm, never '?'
+0.558	channel cycle 265 B5 v2: a D dropped at second 5 goes by itself when the minute frees, once
+1.313	channel cycle 265 B15 v4: the netreport's counters exist and count; no names of players
+47.572	channel slots 265: B11 v3 a lone driver on a quiet working LIVE with two drivers heard on NEXT does not move
+17.991	channel slots 265: B13 v3 25 drivers on place 2 and one on 3: one name; a real move: both for 3 minutes, then 3 alone; two liars: 3 minutes, once
+8.322	channel slots 265: a rider with no plan yet keeps her leave tries; she leaves the old name once her drivers move
+8.382	never worse 265 B: no free slot at all: the rider joins nothing
+0.124	never worse 265 10: channels in, none of them known as the game's: the join does not wait the minute
+114.380	still here 265: a reloaded rider kicked off her name lists all 40 within 60 s, her question budget spent
+3.346	channel scale 265: B6 a row heard on a faction name lives 11 minutes, on WuberNet 150 s; her X ends it at once
+0.333	faction first: the walk is the faction's own from place 1, Horde and Alliance never share a name, WuberNet is none
+1.178	rider bridge: returning rider, no 2.6.4 heard: not stepped off place 1 in the 15 s before WuberNet
+1.470	network cells 2.6.6: a driver's look at WuberNet: only when her world heard 2.6.4 lately; once, 60 s, listening only
+0.822	network means whisper 265: Wuber opened within 30 s of logging in on a refused character shows no Network offline chip
+0.904	gemini 265 #1: after that fallback the walk still works: her drivers on name 2 bring her there
+0.176	gemini 265 #12: secret strings in channel events raise no error in the channel files
+1.346	fable 265 M4 (refused with a notice): a driver whose standby name cannot be joined keeps speaking on the first name
+0.748	eats beacon 265: every channel kind is listed, and none is held that should go
+0.212	bounce 2.6.5: a public line that names Wuber from a name that bounced ends the back-off
+8.794	bounce source: the search for a list driver leaves a bounced name alone for her whole back-off
+4.088	rest 2.6.5 T2: a new rider whose first 8 starter names are offline still finds the open ones further down the list
+1.856	rest 2.6.5 T2: the cold round's starter names not sent yet when a driver answers stay unasked
+3.088	flight places wire: a rider's list question for a new town, and the list back, name it as 2.6.5 knows it
+0.323	second look 274: a name of ours on /1 at a /reload inside the wait, no General or Trade: not left
+1.342	all for one: 'gone' in a table never removes a driver the rider heard herself; a row only one driver told, whose owner never answers, goes after 150 s and is not taken from her again
+2.696	all for one: the rider lists her only driver, then two answers in a row are lost: the list is never empty for more than 90 s
+34.698	all for one: a driver who closes tells the other drivers before any rider; riders who held her from a table lose her within 45 s; one who asks her gets an X
+1.163	spec B6 v2: a closed driver whose channel X was lost stops being bookable at the first table that says so; gone 150 s later when she never answers
+1.243	gemini 6: two drivers' tables that both say 'gone' never take away a driver the rider just heard herself
+0.676	fable M8: a rider whose opening asked a saved name that never answered asks the first 2.6.5 driver who lands for her table at once
+1.366	rings packed rider: a home of 2.6.4 gets the question byte for byte as 2.6.4 sends it, answers with M, and the rider still lists her rows
+1.030	rings codes lighthouse: only a list question with field 8 from 2.6.5 gets an I; everybody else gets byte for byte what they got without it
+0.718	rings codes rider: a table past K.TAB_MAX drivers ends her token: the rows are kept, the next question has a new token
+9.804	reorder: a morning of I whispers, all handed over at once in seeded random order, ends as when they came in order
+0.559	reorder: v4 the longest German and Russian note ends on a whole character, and the D is 250 bytes or less
+0.630	ui.rider.place_page: [proof 1] unfolded Mod.sideUpdate keeps place routeDest on UI.Show('place')
+0.589	tiny window 2.6.5: at 1280x720 at UI scale 0.80 no big piece takes more than its share of the screen
+0.529	tiny window 2.6.5: at 1250x700 at UI scale 0.80 no two big pieces lie on each other
+1.061	lab auto net: flight prices at a ride message's priority: NET-5 says look
+0.329	lab 263fix netwatch: push line counts 330s riders and 60s D whispers, ignores community channel
+0.269	lab 265 probe: old test channels left in the saved list (WuberSlot*, WuberProbe*) are left once at login
+0.556	lab side effects: an old taint log mark is put back at login, a fresh one is kept
+0.273	swarm light clients: a client loaded from another folder is as light, shares its chunks, and the fake game knows its code
+0.617	swarm scenario: the extension points: rings switch, scripted actors, per-client setup, old versions, refused channel
+0.847	net.explore: a driver the player hid is not offered
+0.727	flight places: standing at a flight master's town names it, on both continents, in any language
+1.782	booking: Plan picks up to 3 open drivers, favs first then best, sends nothing, excludes over-price/hidden/heard/group/busy/paused
+0.623	booking: late invite hideInvitePopup timers do not hide accepted driver's popup
+2.508	hotfix 03 (2): whisper listing lasts 660s while PriceOk stays 360s
+0.123	channel join 265: fresh login, the game's channels come 8 s after login: WuberNet within a few seconds of them, after them
+0.812	keep general trade: Services and the other four game channels keep their numbers through a driver on shift's session and a /reload
+0.379	faction channel 273: after a /reload with WuberNet still listed, a rider is on the faction's name, never on WuberNet
+0.637	rings inbox: the driver of our ride is never cut off, whatever the counters say; a stranger is
+0.274	rings inbox: RG.stats gives plain numbers and the guard shows nothing and keeps nothing saved
+0.310	rings upkeep: W.ExpireDrivers in Net/Beacons.lua is still the text the ring module's copy was made from (drift guard on the text)
+0.624	rings upkeep: the same for my close: the ring members who also asked hear it first (all 20 within 25 s), exactly once; the riders follow within the budget, once each
+0.339	rings upkeep: the budget tells the offering part what became of each offer: sent, refused, cancelled, replaced, dropped
+0.930	rings rider: a confirm round (names passed on in a K) is not held by the back-off; stats().backingOff follows the clock
+0.390	rings list lighthouse: a renewal sends only the rows she lacks; with every code matching nothing but my D
+0.762	rings list switches: with only the first switch no M is sent or taken and a Q never has fields 4-6; the second switch alone does nothing
+0.273	rings list codec places: f3 stays within 60 bytes and the message within 250; a bad index drops the row
+1.115	rings list budget: 30 drivers over 15 places, 20 riders ask for everything in the same minute: all of them hold all 30 rows in time, never more than 30 whispers in a minute
+0.743	rings list rider: a told row's crew is unknown: no helpers line on her row or in About, and her own D gives the crew
+1.588	rings list rider: nothing new on screen: the window with told rows shows no text that the same drivers first-hand would not show
+4.262	rings list rider: picking a place while she has an everything home keeps the home and sends no new home search; going back to no place asks the same home again at once with field 4 empty
+0.674	rings list rider: a place this client cannot validate is kept as received: the codes use it and a renewal does not send the row again
+0.612	rings trust gone: a removal by two voices whose own check never left (the outbox dropped the offer twice) is queued again until my whisper really goes
+2.019	rings trust gone (rider): one teller about a driver she heard herself starts a check of her own and no removal; two tellers remove at once; her own D wins
+0.352	rings fix protocol: the 21st rider of a full lighthouse is not enrolled as a rider either
+1.020	rings where: with the home's self-check on too, each told driver is asked at most once
+0.402	rings c trust: a lighthouse does not give pulled (provisional) rows to a rider in a list answer or a second opinion, but still checks them
+3.430	rings 2.6.5 ring64: a lying home whose invented rows the second driver (at another place) cannot judge is still marked and left within two minutes
+28.102	channel cycle 265 B8 v2: echoes 8 s late for 3 minutes kill nothing; a 3-minute outage: no dead name, no strike, the same LIVE afterwards
+4.936	channel cycle 265 B8 v4: the last look is judged on her control's echo: a 5 s freeze, a loading screen, a ban told 6 s after the rejoin: nothing dead (CHK.DEAD_ON on)
+1.408	channel cycle 265 B8 v3 B9 v3: a password on names 2 and 3: on name 4 this session, nothing saved, no strike, no pause; on the lowest usable name again at the next start after the passwords go
+13.945	channel cycle 265 B4 v2: on a live first name, three riders asking every 20 s and a driver who changes her row every 10 s: never over 6 a minute, never more than 75 s without a D there
+17.786	channel cycle 265 moderation facts (in game 13 Dec) 1: a kick or ban tells the victim nothing: her missing echo alone moves her to NEXT, the stuck name is left at most twice in its skip time, never counted live, and keeps its slot
+22.283	channel slots 265: B11 v3 one player's four alts naming place 400: no driver moves; their voices go with their rows
+7.997	channel slots 265: B13 v4 drivers split between places 2 and 3 for 15 minutes, voices alternating: two names 180 s in all
+2.533	channel slots 265: a leave put off by combat does not use up the second try
+2.204	never worse 265 C: a new rider on a live WuberNet with six open drivers lists one within 10 s of opening (2.6.4: 3 s)
+0.732	never worse 265 A: a rider with no voice whose cold ask does not come back on a silent name sets it aside
+3.414	still here 265: a confirm turn is not given to a name of unknown version on a K.UNKNOWN_EVERY-th turn
+3.982	channel scale 265: B12 field 27 is the place of LIVE in the walk, field 28 empty, the D within 250 bytes
+2.905	faction first: a 2.6.5 rider and driver meet on the faction name within 10 s while WuberNet is dead, passworded or silently killed
+1.415	rider bridge: returning rider whose WuberNet join never finishes: she still looks ahead, and stays on place 1
+9.625	network cells 2.6.6: a rider with no free slot among 14 2.6.4 drivers lists all of them within 2 minutes
+8.049	network means whisper 265: Ping drivers whispers the known drivers at once while the channel is repaired or given up
+14.140	gemini 265 #4: a driver kicked from her two names gets back on a channel of ours within 15 minutes
+6.648	gemini 265 #12: the password dialog of a name of ours is not touched in a fight, and is closed after it
+9.682	fable 265 M4 (a join that does nothing): a driver whose standby name cannot be joined keeps speaking on the first name
+0.939	eats beacon 265: a delivering Mage with her window shut (two free slots) never goes to WuberNet
+0.155	bounce 2.6.5: a D over the channel from a name that bounced ends the back-off
+5.415	lists 2.6.5: a known driver named in a whispered list as seen 4 min ago is asked at once and listed within 20 s
+0.367	rest 2.6.5 T2: two new riders keep the list's first five (newest seen first), each in her own order, and three of her own further down
+1.239	rest 2.6.5 T1: once she lists a driver, a round asks at most 2 starter names, the founders among them
+0.711	flight places wire: a ride asked of a driver in a new town names the town on the driver's side
+0.351	second look 274: a /reload inside the wait keeps the login's clock: joined by ~95 s after the login
+0.866	all for one: three tables of 12 different rows for one question list 12 of them: one teller's word alone fills at most K.TOLD_PER_TELLER rows
+1.473	all for one T1 (red team, variant 4): two saved drivers whose first answers are both lost are asked again together after the rest, not a turn apart
+2.387	all for one: an older driver a fresh table names is asked herself at most once in 300 s; with no table naming her, on the rounds' schedule
+0.971	spec B6 v2 / A5: a table's 'closed' never touches a row the driver whispered herself
+0.846	gemini 10a: a cold rider with nobody to ask when her window opens asks the first 2.6.5 driver who answers her for the table at once, not 45 s later
+1.247	fable M8: a window closed while nobody was listed and opened again asks two drivers, the third not before 5 s
+1.308	rings packed rider: a driver whose version she does not know yet gets field 7 (2.6.4 does not read it); a 2.6.5 home answers with Z and the rows are listed
+0.466	rings codes lighthouse: changes wait and go together as codes in one whisper; a newly open driver does not wait, a driver who closed does
+0.944	rings codes rider: a Z from her home between two I changes no table; a bad I counts as malformed as a bad M does
+7.476	reorder: a driver's D, D, X in one burst never leaves her listed, and D, X, D never leaves her gone or old
+0.246	rings fix limits: an honest sync of the biggest everybody ring (63 drivers since 2.6.5) plus two changes in one minute is never dropped by the guard, and the list limit is twice the honest maximum
+0.413	ui.rider.place_page: [proof 2] single-driver Confirm wins over armed UIParent button in overlayTarget('request')
+0.618	tiny window 2.6.5: at 1280x720 at UI scale 0.64 no big piece takes more than its share of the screen
+0.782	tiny window 2.6.5: at 1250x700 at UI scale 0.64 no two big pieces lie on each other
+1.397	lab auto net: a give-up not counted by kind: NET-3 says look
+0.344	lab 263fix netwatch: nf attributes SendAddonMessage, GuildInvite, SendChatMessage, and 16s expiry
+0.471	lab chan guard 273: on the live game without /lab chantests on, the Lab joins no test channel
+0.914	lab auto check: A and B run the whole check and save every step
+0.538	swarm light clients: a light client costs well under 2 MB
+0.091	swarm tool: --help prints the options and it refuses to write a result file inside the repository except tests/out
+0.920	net.explore: a driver looking at the map is not offered themselves
+0.498	flight places: standing at an enemy-only town's flight master never names it; your own side's does
+0.819	booking: 3 drivers - 1st declines, 2nd silent 20s, 3rd accepts; 3 R, 1 C, active stays true
+1.360	hotfix 02: 130 askers while offline all get open D within 140 s when driver opens, newest first, watermark <= 2
+0.398	hotfix 03 (3): whisper listing survives channel D; channel-only 150s; state changes keep table
+0.221	channel join 265: fresh login, the game's channels come 20 s after login: WuberNet within a few seconds of them, after them
+0.214	keep general trade: Services, LocalDefense and LookingForGroup arriving above Wuber are moved before it, none is lost
+0.421	faction channel 273: after a /reload with WuberNet still listed, a closed driver is on the faction's name, never on WuberNet
+1.289	rings inbox: a stranger whose request is only held is limited at the ride limit; an accepted buyer has a high ceiling for one minute only
+0.654	rings inbox: the guard registers no event and no timer, and with the switch off it does not exist for the inbox
+1.463	rings upkeep: the ring is my place when 40 or more updated drivers are known, everybody below that; an old-version driver is told but is no member; never more than 40 targets
+0.431	rings upkeep: a ring member in my group who asked me gets my D once and my X once (today's push holds back only a rider with a ride, not a group member)
+0.382	rings names: an open driver's K names only ring members at her place heard first-hand, freshest first: no hearsay, no old-version driver, no other place, no 24-hour tail
+0.763	rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row
+0.411	rings list lighthouse: a member changes her price: each subscriber gets one c row; a closed member goes as a g row; another place is not pushed
+0.381	rings list pull: the provisional rows are capped per informant and in all
+1.628	rings list codec places: 10,000 random messages with places and indexes are read without an error
+1.688	rings list budget: a ring of 39 (more rows than the 30 codes a rider can send), 20 riders: never more than 30 a minute, every rider holds all 39, rows beyond her 30 codes come again only every other renewal
+0.818	rings list rider: a driver's own D replaces a told row at once and for good; a told row never changes a first-hand row that is alive
+1.126	rings list rider: a told row is tracked or dead: hide the driver, the home dies, unhide: the row is gone, not a day later
+1.139	rings list rider: a row from an M with an empty f3 is shown as an ordinary driver with no set destination
+1.386	rings list rider: the window opening, lists on: closing the window ends the home; at the next opening her last home is asked first and, as she answers, the burst does not go
+0.461	rings trust gone: an offer the outbox does not even stage (full or refused, done never called) gives its booking back at once: the retry is not held off for the gap
+1.989	rings trust audit: the second opinion says rehome when it knew three open drivers the home hid from a short list, or three of the home's rows are unknown to it
+1.272	rings fix protocol: a told row with an empty place is hashed with the empty place in her next question, as the driver hashes it
+1.864	rings demand: with the switch on a closed window asks only favourites and seen drivers at a watched place, each at most every 10 minutes
+1.151	rings c trust: the Q a rider sends and the M a lighthouse sends keep the 2.6.4 format (fields 4-6 of a list question, the same M fields)
+0.853	rings 2.6.5 ring64: a rider of one place keeps the second opinion as before: a driver of her place, 20 to 30 s after the first list
+25.005	channel cycle 265 B14 v2: three outages in an hour pause nothing: every Wuber name silent for her, again and again
+1.053	channel cycle 265 B8 v4: CHK.DEAD_ON on, a rejoin at the last look that does not take with no notice from the game: skipped (refused), nothing saved, no strike
+6.964	channel cycle 265 B8 v3: 30 locked names: no channel for 30 minutes, then tried again
+0.494	channel cycle 265 A12 v2: six dropped channel messages in a minute delay no whisper by a second
+1.466	channel cycle 265 moderation facts (in game 13 Dec) 1: a kicked name the game lets go of later is left by her next allowed leave (one retry in its skip time, else at its end); its slot is free only once it is out of the list
+5.212	channel slots 265: B9 B12 v3 two liars naming place 300 move nobody; bad places are empty; a lone driver's flag is her place
+0.195	channel slots 265: B8 v4 a lock told through Net.Channels.sign is written down for a rider too
+0.958	slots sweep 265: a Horde driver who opened her window before GO ONLINE is not kept off her channel by the rider's wait
+0.863	never worse 265 C: a lone driver answers a cold rider within 10 s
+1.825	never worse 265: drivers kicked off place 1 and 2; a new rider still lists one within 45 s (2.6.4: 3 s)
+3.741	still here 265: a poll due within K.CONFIRM_WAIT is the confirm turn, with its reserve when the question budget is spent
+0.149	channel scale 265: B12 no channel walk: field 27 empty; a whispered D with field 27 keeps its order number in 26 (A6: one counter)
+6.579	faction first: a 2.6.5 driver who heard a 2.6.4 rider holds her faction name and WuberNet, and the 2.6.4 rider lists her
+1.533	one-slot swap: every driver on 2.6.4: a one-slot rider lists one within 45 s
+2.107	network cells 2.6.6: a rider with a free channel slot never asks a 2.6.4 driver for her list
+1.353	nothing unasked 265: three changes of her row in a ride whisper nobody who asked earlier; asking again is answered
+3.025	gemini 265 #5: three strangers whispering a far place the rider never asked about do not pull her off her drivers
+0.344	gemini 265 #5: a D heard over the Wuber community still names its place without a question of ours
+0.992	fable 265 M11: a rider whose saved name is two days old starts on the first name with her world's drivers
+0.839	eats beacon 265: a delivering Mage with her window shut (one free slot) never goes to WuberNet
+0.183	bounce 2.6.5: a Q over the channel from a name that bounced ends the back-off
+2.070	lists 2.6.5: the same for a founder on the founders' ruleset (the steps' driver)
+14.776	rest 2.6.5 T2: with the first 8 starter names offline, most new riders list an open driver within 10 s
+0.169	rest 2.6.5 outbox: a throttled channel message does not hold the whispers behind it
+0.128	beacon ruleset: PvP-tagged beacon (field 29) never lists on a PvE client and removes an already-listed driver
+1.131	second look 274: a /reload long after the wait whose list lost Wuber's names: a join waits again, /1 and /2 stay free
+0.803	all for one: one table behaves as before: its 12 rows, no more
+1.981	all for one T1 (red team, variant 5): a 2.6.4 driver whose D was lost is asked again by herself 30 s on: listed within 60 s of the loss
+2.475	all for one: the only driver, never listed yet, loses her first two answers: she is not benched for 300 s, and is listed within 90 s of the second loss
+6.964	spec A5 v3: a whispered D, her channel 'still here' 30 s later, then a liar's 'closed': she stays bookable
+3.160	gemini 12: a driver's second D to the same rider within 10 s, with its order number (field 26), stays within 250 bytes
+1.250	fable M9: a driver who opens tells the riders who asked her lately, even when one of them logged off and her name bounced
+1.465	rings packed rider: a rider below 2.6.5, or with the packed list switched off, never adds field 7 and ignores a Z
+0.556	rings codes lighthouse: in her first 90 s a rider gets every change at once, as before; after that they wait; a full table starts anew
+1.958	rings codes trust: the same rows by M and by I end in the same verdicts: the same rows held, strikes, marked home and questions
+7.657	reorder: a D with a long note that follows an X keeps its number: the note gives way, and it is shown
+1.164	rings fix limits: a ride request (queue change only) sends no D to the ring members, a price change still does
+1.602	ui.rider.place_page: [proof 3] blocked armed UIParent button outside Confirm toasts placeBlock reason, not offline driver
+0.703	tiny window 2.6.5: at 1024x768 at UI scale 1.00 no two big pieces lie on each other
+1.385	tiny window 2.6.5: the alert banner takes at most 14% of a short screen, its usual 120 on a tall one
+0.912	lab auto net: the network watch counts Wuber's own bounces, and those of a name that had bounced in the 5 minutes before
+0.238	lab 263fix netwatch: hooks preserve arguments and return values
+0.229	lab chan guard 273: /lab chantests on allows them; Wuber's Streaming settings refuse them on that character
+33.990	lab auto test: one press on each account runs every check to PASS
+0.132	swarm accounting: every message is counted for its sender and each receiver, and sent = delivered + bounced + lost + dropped
+28.692	swarm liars: a share of the drivers answer list questions with lies; with rings and lists the clients take them for fakes and the metrics say how many
+1.506	net.explore: a rider in another group is offered none of the drivers outside it
+0.116	flight places: a heard zone at a town of my side is that town again; never an enemy town, never another zone
+0.545	booking: accept above maxCopper is cancelled and next driver is asked
+1.847	hotfix 02: 3 new askers/s for 2 min then 4 min quiet has 0 drops, >= 100 fast answers, >= 300 total, watermark <= 2
+2.005	hotfix 03 (4): offline name gets 1 Q in opening round, none at 125s, 1 again after 310s
+0.191	channel join 265: no game channel at all: WuberNet never takes /1, and joins after General and Trade once they come
+0.200	keep general trade: Net.Base.leaveOurs refuses every name of the game's or the player's, sends Wuber's own
+0.544	faction channel 273: a driver who opens after a /reload speaks on the faction's name while WuberNet is listed
+0.305	rings inbox: a sender that is cut off stays cut off when 400 other names fill and churn the table
+4.881	rings upkeep: switch off, three drivers opening, a price change, one closing, one logging out, and a rider asking: the traffic is the stripped addon's
+1.427	rings upkeep: the first minute is asked for before the first push; a driver in a ring of 40 changing her price once a minute stays within 30 discovery whispers a minute after her first minute
+0.600	rings upkeep: a ring member who asked and has a ride with me gets nothing from the ring that today's push holds back
+1.082	rings names: a rider's K names only drivers heard first-hand in the last 150 s, freshest first; with the switch off the K is today's (30 minutes and the 24-hour tail)
+0.443	rings rider: the expiry pass takes a told row's life from Net.RingRider (0 for a row nobody tracks), today's rule for others
+0.606	rings list lighthouse: the 21st rider gets my D and a K with three names, no list and no subscription; a rider already served still renews
+2.041	rings list old clients: an old rider's plain Q gets from a lists-on driver what the stripped addon gives; a stripped driver asked with fields 4-6 answers as to a plain Q
+0.422	rings list places: a rider with no place picked gets 12 rows in two messages at once whatever their places; the rest follows as c, six a message
+2.426	rings list budget: one M to a rider is lost in a ring of 39 (the driver noted the rows as told): she holds all 39 again within two renewals
+0.849	rings list rider: the home's g row removes a row she told, once nobody else vouches for it; a g from another driver does not
+1.293	rings list rider: a rider who opens as a driver drops every told row at once, sends none of them in an M or a K and whispers none of them
+0.846	rings list rider: one hand-built M with three places and an empty one: every told row has its own place; the empty one has no set destination
+0.873	rings list rider: the window opening WITHOUT a home (nobody ring-capable): the burst asks every known driver, as the addon builds it
+0.457	rings trust strikes: a provisional row's check the outbox does not stage gives its booking back at once
+0.410	rings trust told rows: none from an ignored sender, at most 6 to a message, at most 40 live from one sender; they die after 150 s
+0.671	rings fix protocol: a place ring gives no rider any provisional (pulled) row, of its place or of others (2.6.5)
+4.649	rings demand: a rider's subscription ends at most 260 s after her last renewal, so a closed window gets no list message after that
+2.197	rings c review: a 2.6.4 home (subscription kept 150 s) is seen to drop me: renewed every 100 s, asked once with no codes, and a driver who left in the lapse goes
+2.961	channel 2.6.5: sends refused with 'not in that channel' -> given up after two, back after 10 min
+2.024	channel cycle 265 B8: another channel's 'not permitted' line changes nothing
+2.584	channel cycle 265 B8 v4: CHK.DEAD_ON off: a name refused at the last look is skipped and the saved table is unchanged; on: dead with a strike as before
+3.669	channel cycle 265 B14 v2: a stranger who speaks on a name and then bans the driver causes no strike
+16.090	channel cycle 265 B8 v3: LIVE silent but joinable (an owner muted her, no notice): speaking on NEXT within 10 s of the sign, skipped 30 minutes, nothing saved, no strike; with the mute lifted she is back on it at her next start
+0.543	channel cycle 265 moderation facts (in game 13 Dec) 2: a password is CHANNEL_PASSWORD_REQUEST and WRONG_PASSWORD on the joiner: a lock on the 30 min / 2 h / 8 h ladder, never dead; the dialog CHAT_CHANNEL_PASSWORD is hidden only for a name of her own walk
+0.460	channel slots 265: B9 v3 no saved place: after a /reload she is on the lowest usable name, live is only a note
+51.616	channel slots 265: B11 v4 four alts and two modified clients naming 400 for an hour: no driver joins anything but LIVE, NEXT and her own control's names
+0.891	slots sweep 265: a driver's standby name is not held by the wait from her failed join of it as a rider
+34.180	never worse 265 C: forty open drivers: about two answer one cold ask
+17.880	never worse 270: drivers kicked off place 1 and 2; a returning rider with a saved place 1 lists one as soon as a new rider
+1.514	channel scale 265: B7 the governor: 30, 300 and 3,000 drivers in one world: LIVE stays under 30 a minute
+21.121	Horde: a first-name join that gives id 0 and no notice moves to the next name within 45 s, and riders follow
+10.007	faction first: a 2.6.4 rider's Q on WuberNet is answered there when the client keeps the channel's name secret
+5.196	one-slot swap: only 2.6.5 drivers: a one-slot rider never leaves her faction name
+1.864	network cells 2.6.6: a rider with no free slot takes no home of old among 2.6.5 drivers
+0.412	nothing unasked 265: closing and opening are still told, once each
+0.610	gemini 265 #7a: a driver whose two names are locked during a fight never holds three names of ours
+2.147	gemini 265 #9a: a dropped change that waits past the next still-here time still goes as a change
+1.119	fable 265 M11: a rider whose saved name stays silent falls back to the first name within two minutes
+0.128	bounce 2.6.5: a name that just bounced is not whispered again until she is heard from; a ride's own message still goes
+0.180	bounce 2.6.5: a guild message from a name that bounced ends the back-off
+1.854	lists 2.6.5: the 2.6.3/2.6.4 list (names without an age) works the same
+1.845	rest 2.6.5 cold rider, dead channel (red team chaos scene): Wuber TestCharacter lists an open starter driver from her first round
+0.522	rest 2.6.5 update: the whispered answer to an old client's question carries the driver's version where old clients read it
+0.100	beacon ruleset: second-hand driver carrying a different ruleset is dropped
+0.371	second look 274: a /reload whose list shows only after 3 s keeps Wuber's name on /1
+0.905	all for one: a row two tables carry is merged once; a fourth table and rows past 36 are ignored
+2.836	all for one T2: with turns on, a rider who lists one driver still walks the starter list, 2 names a round
+1.887	spec A6: a D and its table swapped on the ask-in-turn path end as in order
+0.905	spec A5 v3: a whispered D 400 s ago, her channel 'still here' 30 s ago, then a liar's 'closed': she stays bookable
+1.490	chatgpt 4: her own row in a table that waited behind her newer D leaves the D's price (both orders)
+0.740	fable M10: a driver who just opened, with many riders waiting for her open-notice, answers a table question with her table
+1.868	rings packed trust: the same rows by M and by Z end in the same verdicts: the same rows held, strikes, marked home and questions
+0.465	rings codes lighthouse: a renewal in step keeps the table; a new token, or a number she never sent, starts it empty and the next rows go by name
+46.253	rings codes: fourteen 2.6.5 drivers: a 2.6.5 rider lists them from I alone, loses the driver who logged off, never breaks; a 2.6.4 rider beside the same drivers gets M alone
+1.819	reorder: an unnumbered D is not taken as older than a numbered X: read as it arrives, short or long
+0.356	rings fix limits: an older-version driver at my place who was heard on the channel lately is not whispered my D; one not heard on it still is
+0.473	ui.rider.place_page: [proof 4] placeBlock uses W.SamePlace and skips hidden drivers
+0.630	tiny window 2.6.5: at 1024x768 at UI scale 0.80 no two big pieces lie on each other
+1.395	tiny window 2.6.5: big screens keep their sizes (phone 1.15, the button's own size)
+0.687	lab auto net: the burst is never the first thing this login sends: with nothing sent yet the row is skipped and says why
+0.406	lab 263fix netwatch: realm, normalized realm, restricted flag, active flag, channel send result, and notice text
+0.303	lab chan guard 273: a test or beta client needs no switch; streaming still refuses
+0.249	look260 channel slot: a very slow login (no game channel for a minute) waits for them, then joins after them
+0.100	swarm accounting: a whisper to somebody who is gone bounces, and the bounce is counted for the sender and the kind
+19.498	swarm rings: --rings lowers the version floor for the clients under test, rings and homes form, and a run in which no ring forms fails
+0.900	net.explore: a driver only heard about from another driver is not offered
+0.235	flight places: AtFlightMaster lists drivers at and near one flight master, nearest first, my side only
+0.573	booking: late accept and late invite from moved-on driver
+0.273	hotfix 02: order serves untold before already-told, and newer untold before older untold
+26.913	hotfix 03 (5): window opens asks all 20 within 25s; burst gap 120s; cap holds after
+40.333	channel join 265: a refused join is given up at once: one leave, no second join for 10 min, seeds 1-12
+0.251	keep general trade: Net.Base.leaveOurs is the only LeaveChannelByName call in Wuber
+0.459	faction channel 273: the maintainer's list (no General, no Trade, WuberRideH /1, WuberNet /2): never on WuberNet after a /reload
+0.324	rings inbox: ignored() is the ignore list or a cut-off for discovery messages; cutOff() names the classes
+3.017	rings upkeep: three drivers who cannot hear the channel hold each other first-hand within 60 s; a price change reaches the others within 10 s by whisper with no rider involved; checks keep the rows alive
+1.443	rings upkeep: a driver with the build and one without it at one place both see each other, and a rider can book either
+0.487	rings upkeep: a rider who asked and was answered with my D, and only then showed up as a driver, is not told the same D again
+0.558	rings names: a name that came in a K is never put in a K, also after she answered once she is first-hand like any driver
+1.886	rings rider: the window opening: the burst goes out to the same names as without the build, 0.1 to 1.0 s later
+0.535	rings list lighthouse: another place than my ring's is a K of first-hand drivers there, never a list
+5.287	rings list off = unchanged: three drivers, two riders asking with and without the new fields, the traffic is the stripped addon's
+0.428	rings list places: a change at place X goes to subscribers of X and of everything, with X in f3, and to nobody else
+0.808	rings list lighthouse: a question with EMPTY codes means she holds nothing: what I noted is forgotten and everything is sent again
+1.792	rings list rider: the home dies: a failure, a new home, and the rows she told live at most 150 s unless the new home lists them
+2.276	rings list rider: the ring files skip a row marked told, whatever put it there
+1.283	rings list rider: the list question is renewed about every 200 s, not every 100 (2.6.5)
+0.913	rings list rider: with the lists switch off at run time a told row has a life of 0 (it cannot linger a day)
+0.717	rings trust gone: when my own whisper to her bounces she is gone, and the informant was right: no strike; the queue of checks is at most 8, one every few seconds
+2.312	rings trust fall-back: malformed lists from three different senders inside 600 s switch the lists off for the session; one sender cannot: today's questions go on, no error
+0.645	rings fix protocol: a place ring answers 'everything' with her other first-hand rows too, not only the ring's
+0.903	rings demand: with the budget full a staged ring message leaves before answers to plain questions, and an answer to a plain question is what the full outbox gives up
+1.976	rings c review: a 2.6.4 home whose M comes a few seconds after her D (a tick takes the D as the answer): the lapse still brings the resync and the driver who left goes
+30.343	channel 2.6.5: sends refused after every join: tried again after 10, 30 and 60 min, never repaired
+1.703	channel cycle 265 B5 B8: a throttled channel message is dropped at once, never holds a whisper and is no dead sign
+24.698	channel cycle 265 B8 v4: a troll passwords names 2 and 3 for 60 s: every driver who went to 4 is back on 2 within 40 minutes, never out of 4 before her echo on 2
+13.187	channel cycle 265 B8 v3 B2: one free slot: the same verdicts, one name at a time (LIVE refused: dead with a strike; dead on arrival: dead, no strike)
+11.594	channel cycle 265 B8 v3 seam: a name that dies mid-shift while joined is told from a mute: refused at the last look = dead; a MUTED notice is no lock (no ChannelMute in this client), refused sends after it move her, nothing dead
+1.564	channel cycle 265 moderation facts (in game 13 Dec) 3: no notice names a ban or a kick for the victim: CHK.DEAD_ON is off and a name refused at the last look is skipped, never written dead
+7.445	channel slots 265: B13 v3 a rider with a stale saved name is on the drivers' name within one opening; follows three moves once both drivers name them
+2.622	channel slots 265: B2 v4 a driver with 16 other channels in a doubt: never three Wuber names, and her control runs in NEXT's slot
+0.785	slots sweep 265: a rider whose join was refused and then found missing waits one minute, not ten
+53.940	never worse 265 C: a restart wave of 50 riders keeps every driver within her cold-answer budget
+2.813	waiting rider 2.7.0: 25 s alone on an empty realm, then a driver opens on place 1: listed within 15 s
+9.181	channel scale 265: B7 v4 the governor at 3,000 drivers, seeds 1 to 12: waits ending together never take LIVE to 30 a minute
+1.307	Horde: opened 3 s after login, the first name takes her messages and echoes nothing: on the next name within 45 s
+9.878	faction first: no 2.6.4 client heard for 30 minutes: she leaves WuberNet and holds NEXT again
+6.067	one-slot swap: nobody on WuberNet for 60 s: back to her faction name for 10 minutes, then she tries again
+1.912	network cells 2.6.6: a 2.6.4 driver known only second-hand is no home of old
+0.414	nothing unasked 265: a question's answer goes before the open notices
+0.351	gemini 265 #7b: a driver who logs in outside a city: both names of ours end after the city's game channels
+1.003	chatgpt 265 #7: a rider who opens as a driver on a name that never echoed her starts on the lowest usable name
+1.560	fable 265 M11 (place 1): a rider whose saved name is place 1 stays there while no driver is online
+0.118	bounce 2.6.5: a ride's own message is never held back by a bounce
+0.119	bounce 2.6.5: a group message from a name that bounced ends the back-off
+1.857	lists 2.6.5: a known driver the list saw long ago (72 min) is not asked again for it; a name is never listed on a list's word
+2.008	rest 2.6.5 cold rider, dead channel (red team chaos scene): Ana Smith lists an open starter driver from her first round
+0.423	rest 2.6.5 place codes: W.PLACES keeps its order (the codes are its numbers); a new place goes at the end
+0.211	beacon ruleset: missing or empty field 29 (old client) still decodes and lists as today
+0.657	second look 274: a list that lost the game's channels gives /1 back at one /reload a login, not at the next
+0.926	all for one: at most 36 rows are read for one question, however many the tables hold
+4.595	all for one: a driver only one other driver hears is listed from that table, never blinks out while open, and is the rider's own row within 150 s
+2.425	spec A6: an X overtaken by another driver's older table: the closed driver is not listed again
+0.288	spec A4 v3: a table question's one name is a driver the rider holds by whisper only, when she has one
+1.796	chatgpt 4: another driver's row of her never changes the price her own D gave; she is asked herself at the next turn (both orders)
+2.409	fable M12: one 'driver' whose tables name 40 drivers nobody else has heard of fills no more than 12 of the rider's told rows
+0.879	rings packed trust: a Z of more than twelve rows, or with a bad row, counts as malformed exactly as a bad M does
+0.813	rings codes lighthouse: a rider who comes back after her subscription ended gets the drivers she holds as codes, not names; a table kept too long is gone
+0.374	reorder: the fake network delivers a burst of whispers in a seeded random order, all of it, and only when told to
+0.184	reorder: a ride's 'invited' step that overtook the accept leaves the ride invited
+0.322	rings fix limits: a sender cut off in the route class only still has her told rows taken; one on the ignore list or cut off for whispers or lists has not
+1.623	ui.rider.place_page: [proof 5] Finding screen group warning does not overlap wrapped multi-driver sub text
+0.600	tiny window 2.6.5: at 1024x768 at UI scale 0.64 no two big pieces lie on each other
+0.629	tiny window 2.6.5: a 1366x768 laptop screen draws the big button no bigger than a 1280x720 window
+1.439	lab auto net: messages already waiting, a flight price among them, leave first and the burst then starts on an empty outbox
+1.139	lab 263fix netwatch: probe button joins on 1st press, sends on 2nd, handles refused join, silent when unpressed
+0.327	lab chan guard 273: never joins or leaves a name of the game's or the player's, even with tests allowed
+0.172	look260 channel slot: a game channel that comes in after Wuber joined (LocalDefense) and Wuber moves after it

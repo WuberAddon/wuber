@@ -21,7 +21,7 @@ local function card(state, team)
 	local W = r.W
 	W.drivers = W.drivers or {}
 	W.drivers["mia runner"] = { name = "Mia Runner", key = "mia runner", dest = "Crossroads", price = 5000, state = state,
-		team = team, service = "Mia's Rides", heard = r.env.GetTime() }
+		queue = 0, team = team, service = "Mia's Rides", heard = r.env.GetTime() }
 	W.UI.Show("confirm", "mia runner")
 	w:advance(2)
 	return w, r, W

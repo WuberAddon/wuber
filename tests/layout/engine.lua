@@ -91,7 +91,9 @@ function E.tag(dirs)
 		end
 		return obj
 	end
-	return function() H.newWidget = orig H.tagActive = nil end
+	-- (the tagger under this one is still in: it is the active one again. Forgetting it let the next E.tag for its folders stack
+	-- one more for the rest of the process, so a shard's later tests ran under two, three or more)
+	return function() H.newWidget = orig H.tagActive = on end
 end
 
 local function tagOf(obj)

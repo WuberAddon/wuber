@@ -287,7 +287,7 @@ test("settings effect: autoAccept controls automatic group invite acceptance", f
 
 		ok(W.RequestRide("dan driver") ~= nil, "ride requested from Dan Driver")
 		w:advance(0.5)
-		d.env.InviteUnit("Anita Lift")
+		d.env.C_PartyInfo.InviteUnit("Anita Lift")
 		w:advance(2)
 		local inGroup = W.InGroup()
 		eq(#w.errors, 0, "no Lua errors")

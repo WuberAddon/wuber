@@ -73,13 +73,17 @@ test("breakit Drive.Log: the shift card names the earlier of two equally good ho
 		T.openDrive(d)
 		local realDate = d.env.date
 		local base = 1700000000
+		-- the log reads the hour from its hour key ("%Y%m%d%H", remembered by quarter hour), so the stubbed hour goes
+		-- into that key too; each case is a fresh world, so no quarter hour is remembered before the stub is in place
+		local function stubHour(at)
+			at = tonumber(at) or base
+			if at >= base + 7200 then return C[1] end
+			if at >= base + 3600 then return "01" end
+			return "00"
+		end
 		d.env.date = function(fmt, at)
-			if fmt == "%H" then
-				at = tonumber(at) or base
-				if at >= base + 7200 then return C[1] end
-				if at >= base + 3600 then return "01" end
-				return "00"
-			end
+			if fmt == "%H" then return stubHour(at) end
+			if fmt == "%Y%m%d%H" then return realDate("%Y%m%d", at) .. stubHour(at) end
 			return realDate(fmt, at)
 		end
 		local l = W.Drive.Log()

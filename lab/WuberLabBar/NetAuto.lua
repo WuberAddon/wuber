@@ -190,7 +190,21 @@ local function answer()
 	send(TALK, ("R|" .. n .. "|" .. gist(r)):sub(1, 250), "WHISPER", partner)
 end
 
+-- (17 Dec 2026) every channel call goes through the Lab's guard (lab/WuberLab/ChanGuard.lua): never on a streaming
+-- character, on the live game only with /lab chantests on, never a name of the game's or the player's
+-- (looked up at each use: a test loads the bar without the Lab; no guard = every channel call refused)
+local NO_GUARD = { allowed = function() return false end, mayTouch = function() return false end,
+	join = function() return false end, leave = function() return false end }
+local G = setmetatable({}, { __index = function(_, k) return (rawget(_G, "WuberLabChanGuard") or NO_GUARD)[k] end })
+local function gjoin(name) return G ~= nil and G.join(name) end
+local function gleave(name) return G ~= nil and G.leave(name) end
+
 local function try(fname, ...)
+	local name = ...
+	if not (G and G.allowed(fname)) or (type(name) == "string" and not G.mayTouch(name)) then
+		rec.err = "not done: channel tests are off, or not a test channel"
+		return
+	end
 	local f = rawget(_G, fname)
 	if type(f) ~= "function" then
 		rec.err = "this game has no " .. fname
@@ -312,15 +326,16 @@ local function doAsB(n, verb, close)
 end
 
 local function startB(which)
+	if not (G and G.allowed("Auto check")) then return say("not started: channel tests are off (lab/WuberLab/ChanGuard.lua)") end
 	local second = which and which > 1
 	newRun("B", which)
 	closeBefore = T.closeBoxOn()
 	if second then
 		-- a fresh join: the client may still believe it is in from before
-		if type(LeaveChannelByName) == "function" then pcall(LeaveChannelByName, CH) end
-		later(1, function() if type(JoinTemporaryChannel) == "function" then pcall(JoinTemporaryChannel, CH) end end)
-	elseif not inChannel() and type(JoinTemporaryChannel) == "function" then
-		pcall(JoinTemporaryChannel, CH)
+		gleave(CH)
+		later(1, function() gjoin(CH) end)
+	elseif not inChannel() then
+		gjoin(CH)
 	end
 	local label = second and ("Auto check " .. which .. " (B)") or "Auto check (B)"
 	button(label, label .. ": ready")
@@ -387,7 +402,7 @@ local PLAN3 = {
 
 local function endA()
 	openStep(#plan + 1, "A leaves", "A")
-	if inChannel() then pcall(LeaveChannelByName, CH) end
+	if inChannel() then gleave(CH) end
 	later(2, function()
 		closeStep()
 		finish()
@@ -406,8 +421,8 @@ local function nextStep()
 		waiting = "make"
 		button("Next", "wait...", false)
 		openStep(at, "A makes the channel again", "A")
-		if inChannel() then pcall(LeaveChannelByName, CH) end
-		later(2, function() if type(JoinTemporaryChannel) == "function" then pcall(JoinTemporaryChannel, CH) end end)
+		if inChannel() then gleave(CH) end
+		later(2, function() gjoin(CH) end)
 		later(5, function()
 			closeStep()
 			nextStep()
@@ -469,11 +484,12 @@ local function clickNext()
 end
 
 local function startA(which)
+	if not (G and G.allowed("Auto check")) then return say("not started: channel tests are off (lab/WuberLab/ChanGuard.lua)") end
 	local second = which and which > 1
 	newRun("A", which)
 	plan = which == 3 and PLAN3 or second and PLAN2 or PLAN
 	local label = second and ("Auto check " .. which .. " (A)") or "Auto check (A)"
-	if not inChannel() and type(JoinTemporaryChannel) == "function" then pcall(JoinTemporaryChannel, CH) end
+	if not inChannel() then gjoin(CH) end
 	button(label, label .. ": running")
 	button("Next", "wait...", false)
 	say("looking for B (B must have pressed Auto check (B))")

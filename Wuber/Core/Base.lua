@@ -53,7 +53,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.7.3"
+W.VERSION = "2.7.4"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -699,7 +699,9 @@ end
 -- Asked before anything else is done with a value: even comparing a secret is an error.
 
 local function secret(v)
-	if not issecretvalue then return false end
+	-- (memory and speed pass) nil holds nothing: never secret, and it is what most of the questions are about (the
+	-- second answer of a call that gave one, a field that is not there), so the client is not asked
+	if type(v) == "nil" or not issecretvalue then return false end -- (type() is allowed on a secret; == is not)
 	local ok, is = pcall(issecretvalue, v)
 	return not ok or is == true
 end
