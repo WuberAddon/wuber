@@ -417,3 +417,31 @@ test("net.heading.rxp: Polestar target ranks before RestedXP arrow", function()
 
 	T.clean(w)
 end)
+
+test("net.heading.rxp: an arrow that goes away for a moment and comes back is the same step; another place between makes a new one", function()
+	local w, r = setupWorld()
+	local arrow, _, setShown = makeArrow({ element = makeElement({ zone = 1452, x = 61.5, y = 38.5 }) }) -- Everlook
+	r.env.RXPG_ARROW = arrow
+	r.W.Heading.Targets() -- the saved step: no since
+	w:advance(11)
+	arrow.element = makeElement()
+	local first = r.W.Heading.Targets()[1]
+	eq(first.place, "Gadgetzan", "the step changed to Gadgetzan")
+	ok(type(first.since) == "number", "a new step carries its time")
+	eq(first.began, first.since, "one reader: began is since")
+
+	w:advance(11)
+	setShown(false)
+	eq(#r.W.Heading.Targets(), 0, "arrow hidden: no target")
+	w:advance(60)
+	setShown(true)
+	eq(r.W.Heading.Targets()[1].since, first.since, "back after a minute: still the same step")
+
+	w:advance(11)
+	arrow.element = makeElement({ zone = 1452, x = 61.5, y = 38.5 })
+	eq(r.W.Heading.Targets()[1].place, "Everlook", "another place")
+	w:advance(11)
+	arrow.element = makeElement()
+	ok(r.W.Heading.Targets()[1].since > first.since, "back from another place: a new step")
+	T.clean(w)
+end)

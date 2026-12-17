@@ -60,6 +60,18 @@ The other official route is Bandcamp: name your price, $0 is allowed, and it ask
 
 The privacy screen, the masks and the login cover do not stop the music: it carries nothing private, and silence would only sound like a broken stream. To hear it yourself while you play: in OBS's Audio Mixer open **Advanced Audio Properties** and set Music to **Monitor and Output**.
 
+## Away videos (optional)
+
+Put video files (mp4, m4v or webm) in the kit's `videos` folder. While Be right back or Auto away is on, they play shuffled, one after the other, large on the screen, with a small "Back soon" label in the top left corner and the bottom bar on top. Your music waits while a video with sound plays. Switch to another scene and picture and sound stop at once. An empty folder is fine: you get the plain Back soon card.
+
+- They play from an OBS source of their own called **Away videos**. OBS closes it in every other scene, so it costs nothing while you play.
+- Viewers see everything in these files: watch each one first, and only play videos you're allowed to stream.
+- 1080p is enough. Bigger files only make your PC work harder.
+- A file that will not play is skipped.
+- Keep START HERE open: it tells OBS about new files.
+
+Set OBS up with an older kit? `guides\SETUP-OBS.md` says how to add the source.
+
 ### What START HERE does on your PC
 
 - It adds **one** scene collection, "Wuber stream", to OBS. It never overwrites a file. Your other scene collections, your profile, your settings and your stream key are not touched.
@@ -81,6 +93,7 @@ Moved the kit folder? Double-click START HERE again and it puts OBS right.
 | Wuber panel | `overlay\panel.html` | A small on-screen card with the Wuber logo and the CurseForge link. |
 | Bottom bar | `overlay\bottom-bar.html` | A purple strip along the bottom that hides where the Windows taskbar can pop up, with short lines about Wuber. Change the lines in `overlay\bottom-bar-lines.txt`. |
 | Music | `music\` and `overlay\music.html` | Your own audio files, played from the OBS source "Music". |
+| Away videos | `videos\` and `overlay\videos.html` | Your own video files, played on Be right back and Auto away from the OBS source "Away videos". |
 | Privacy masks | `overlay\masks.html` | Solid boxes over the places other players' names can show. You drag them onto a screenshot of your own game in step 3. |
 | Guides | `guides\` | More about OBS, auto-protect, privacy settings in the game, a private chat pop-up, titles and descriptions, chat commands, Stream Deck, Shorts. |
 | Stream Deck icons | `deck\icons\` | 17 key icons in the Wuber look. |

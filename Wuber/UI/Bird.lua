@@ -8,7 +8,8 @@
 -- Later: (none)
 -- Events: listens On TAXIMAP_OPENED, On TAXIMAP_CLOSED, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS,
 --   On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD, Listen FLIGHTMAP_SHOWN (the map frame's OnShow,
---   from Core.Flights); fires SETTINGS (birdTip, from "Don't show again")
+--   from Core.Flights); for the Next stop card also Listen DRIVERS, MAYOPEN_CLOSED, PAGE, RIDE, On PLAYER_REGEN_ENABLED,
+--   On CINEMATIC_STOP, the window's OnHide and W.Heading.OnChange; fires SETTINGS (birdTip, from "Don't show again")
 -- Standalone: no
 -- Test: tests/ui/bird_test.lua
 -- From: new in Wuber 2.3.0
@@ -949,16 +950,30 @@ end)
 
 ---------------------------------------------------------------------------
 -- "Next stop" self-appearing card (2.6.3 step 05d)
+-- Once per step: at once when the step changes, or, when no driver was open there or the card could not show (a fight, the
+-- window open, a cinematic, an instance, the gap), as soon as that clears while the step is still the current one. Nothing
+-- polls: driver news, the end of a fight or cinematic, the window closing, a loading screen and a heading change ask again
+-- through one timer (never two). The same place again only for a new step there and NEXT_STOP_AGAIN after it last showed;
+-- Not now, or running out unused twice, keeps a place quiet for the session.
 ---------------------------------------------------------------------------
 do
-	local NEXT_STOP_FRESH = 15
-	local NEXT_STOP_COOLDOWN = 300
+	local NEXT_STOP_COOLDOWN = 300 -- between any two cards
+	local NEXT_STOP_HOUR = 5 -- cards in any hour (a guide that hops from town to town gave 10 without it)
+	local NEXT_STOP_AGAIN = 1200 -- before the same place shows again
 	local NEXT_STOP_TTL = 60
+	local NEXT_STOP_UNUSED = 2 -- run out this often: the place is quiet
+	local NEXT_STOP_LOGIN = 10 -- a step named this soon after login (or a /reload) is a saved one, never a new step
+	local NEXT_STOP_MARK = 600 -- an arrow or pin older than this only marks a spot (as in Net.Heading)
+	local NEXT_STOP_SETTLE = 5 -- from an event to the look: gathers bursts, and lets a fight really be over
 
 	local ns = {
 		card = nil,
 		lastShownAt = -1000,
-		shownPlaces = {},
+		shownAt = {}, -- the times of the last NEXT_STOP_HOUR cards, oldest first
+		shownPlaces = {}, -- place -> when it last showed
+		ranOut = {}, -- place -> how often its card ran out unused
+		loginAt = nil,
+		waiting = false, -- the one timer is running
 		dismissed = {},
 		lastForYouPlace = nil,
 		lastForYouRes = nil,
@@ -1087,28 +1102,55 @@ do
 		return f
 	end
 
+	-- the first moment another card may show
+	local function nextAllowedAt()
+		local at = ns.lastShownAt + NEXT_STOP_COOLDOWN
+		if #ns.shownAt >= NEXT_STOP_HOUR then at = math.max(at, ns.shownAt[1] + 3600) end
+		return at
+	end
+
+	local function switchedOff()
+		return not W.db or W.db.suggestions == false or W.db.birdTip == false
+	end
+
+	-- an event that may have cleared the way: look once, a little later (or when the gap is over). One timer at most; what
+	-- blocks for longer (a fight, the window, an instance) arms none, because its end is an event of its own
+	local function lookSoon()
+		if ns.waiting or switchedOff() or W.InCombat() or W.InInstance() then return end
+		if UI.IsShown and UI.IsShown() then return end
+		ns.waiting = true
+		W.After(math.max(NEXT_STOP_SETTLE, nextAllowedAt() - GetTime()), function()
+			ns.waiting = false
+			W.Safe("next_stop", function() Mod.TryNextStop() end)
+		end)
+	end
+
 	function Mod.TryNextStop(force)
 		if not (type(W.Booking) == "table" and W.Booking.ON == true) then return false end
 		if W.net and W.net.cantSend then return false end
 		local bs = type(W.Booking.State) == "function" and call(W.Booking.State) or nil
 		if (bs and bs.active) or rideActive(KitMod.rideView()) then return false end
-		if not W.db or W.db.suggestions == false or W.db.birdTip == false then return false end
+		if switchedOff() then return false end
 		if W.InCombat() or InCombatLockdown() or inRaidOrInstance() then return false end
 		if UI.IsShown and UI.IsShown() then return false end
 		if not UI.MayOpen("bird") then return false end
 		if card and card:IsShown() then return false end
 		local nowT = GetTime()
-		if not force and (nowT - ns.lastShownAt) < NEXT_STOP_COOLDOWN then return false end
+		if not force and nowT < nextAllowedAt() then return false end
 		if not (type(W.Heading) == "table" and type(W.Heading.Best) == "function") then return false end
 		local entry = call(W.Heading.Best, openDriverFor)
 		if type(entry) ~= "table" or not S(entry.place) then return false end
 		if not force then
 			if type(entry.since) ~= "number" then return false end
-			local age = nowT - entry.since
-			if age < 0 or age > NEXT_STOP_FRESH then return false end
+			if not ns.loginAt or entry.since - ns.loginAt < NEXT_STOP_LOGIN then return false end
+			if entry.mark and nowT - entry.since > NEXT_STOP_MARK then return false end
 		end
 		local pk = placeKey(entry.place)
-		if not force and (ns.shownPlaces[pk] or ns.dismissed[pk]) then return false end
+		if not force then
+			if ns.dismissed[pk] or (ns.ranOut[pk] or 0) >= NEXT_STOP_UNUSED then return false end
+			local last = ns.shownPlaces[pk]
+			if last and (nowT - last < NEXT_STOP_AGAIN or (entry.began or entry.since) <= last) then return false end
+		end
 		local d = openDriverFor(entry.place)
 		if not d then return false end
 		if type(UI.ArmPlaceRequest) ~= "function" then return false end
@@ -1119,24 +1161,42 @@ do
 		c.text:SetText(W.Lf("Next stop %s? %s summons there · %s.", W.PlaceLabel(entry.place) or entry.place, driverShort(d), money(d.price)))
 		layoutNextStopCard(c)
 		ns.lastShownAt = nowT
-		ns.shownPlaces[pk] = true
+		ns.shownPlaces[pk] = nowT
+		ns.shownAt[#ns.shownAt + 1] = nowT
+		if #ns.shownAt > NEXT_STOP_HOUR then table.remove(ns.shownAt, 1) end
 		A.FadeIn(c, 0.2)
 		UI.ArmPlaceRequest(c.summon, entry.place)
 		local token = {}
 		c.token = token
 		W.After(NEXT_STOP_TTL, function()
-			if c.token == token then Mod.HideNextStop() end
+			if c.token == token then
+				ns.ranOut[pk] = (ns.ranOut[pk] or 0) + 1
+				Mod.HideNextStop()
+			end
 		end)
 		return true
 	end
 
 	W.OnLogin(function()
+		ns.loginAt = GetTime()
 		if type(W.Heading) == "table" and type(W.Heading.OnChange) == "function" then
 			W.Heading.OnChange(function()
-				W.Safe("next_stop", function() Mod.TryNextStop() end)
+				W.Safe("next_stop", function()
+					if not Mod.TryNextStop() then lookSoon() end
+				end)
 			end)
 		end
+		local win = UI.state and UI.state.win
+		if win and type(win.HookScript) == "function" then
+			pcall(win.HookScript, win, "OnHide", function() W.Safe("next_stop", lookSoon) end)
+		end
+		-- the readers' first look, so the step saved from last time is known as old and the next one as new
+		lookSoon()
 	end)
+	W.Listen("DRIVERS", lookSoon)
+	for _, ev in ipairs({ "PLAYER_REGEN_ENABLED", "CINEMATIC_STOP", "PLAYER_ENTERING_WORLD" }) do
+		W.On(ev, lookSoon)
+	end
 
 	if type(W.ForYou) == "function" then
 		local origForYou = W.ForYou

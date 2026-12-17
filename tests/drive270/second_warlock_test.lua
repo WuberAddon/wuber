@@ -13,10 +13,10 @@ local HOLD = "a moment - making sure no other summoner takes them"
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
 -- opts: helpers (names), riders (names in the group), shardsB, caster (the captain's saved choice), solo (no Bea),
--- third (Cal, a third Warlock)
+-- third (Cal, a third Warlock), atCast (a game that takes the Soul Shard as the channel begins)
 local function setup(opts)
 	opts = opts or {}
-	local w = H.NewWorld({})
+	local w = H.NewWorld({ shardAtCast = opts.atCast })
 	w.helperEvents = false -- (recorded in the game: a click on a portal sends no spell event to anybody)
 	local helpers = opts.helpers or { BOB, CAM }
 	local locks = opts.solo and { ANA } or opts.third and { ANA, BEA, CAL } or { ANA, BEA }
@@ -409,6 +409,49 @@ test("second warlock: two portals open at once, both riders get a summon: both w
 		eq(f.refused, nil) eq(f.ended, nil)
 		eq(c.W.Drive.OnePortal(), false)
 	end
+	T.clean(w)
+end)
+
+-- A game that takes the Soul Shard with the cast: the count proves nothing, so it must not fail a good summon either.
+test("second warlock: the shard went with the cast: a portal its clickers held open and closed is a summon, not a failure", function()
+	local w, ana, bea = setup({ atCast = true })
+	press(ana)
+	w:advance(4)
+	eq(w:player(ANA).shards, 9, "the shard is gone mid-channel already")
+	eq(state(ana, DAN), "summoning")
+	complete(w, ANA, true)
+	eq(#w.summons, 1)
+	w:advance(2)
+	for _, c in ipairs({ ana, bea }) do
+		ok(state(c, DAN) == "waiting" or state(c, DAN) == "arrived", "Dan has the summon: " .. tostring(state(c, DAN)))
+	end
+	ok(title(ana) ~= "Summon Dan" and title(bea) ~= "Summon Dan", "Dan is not offered a second summon")
+	T.clean(w)
+end)
+
+test("second warlock: the shard went with the cast: clickers who said so settle a quick portal at once", function()
+	local w, ana = setup({ atCast = true })
+	press(ana)
+	w:advance(1.6)
+	eq(w:player(ANA).shards, 9)
+	ana.W.Drive.Do("HELP", DAN, BOB) ana.W.Drive.Do("HELP", DAN, CAM)
+	complete(w, ANA, true)
+	w:advance(2)
+	ok(state(ana, DAN) == "waiting" or state(ana, DAN) == "arrived", "two clicks: " .. tostring(state(ana, DAN)))
+	T.clean(w)
+end)
+
+test("second warlock: the shard went with the cast, and B's portal ends A's with nobody heard: A's rider is next again", function()
+	local w, ana, bea = setup({ atCast = true })
+	press(ana)
+	w:advance(4)
+	eq(title(bea), "Summon Eve")
+	press(bea)
+	w:advance(0.55) -- (B's portal opens, and the game keeps only one)
+	w:cancelRitual(ANA)
+	w:advance(1.5)
+	eq(#w.summons, 0)
+	eq(state(ana, DAN), "joined", "nothing was summoned")
 	T.clean(w)
 end)
 

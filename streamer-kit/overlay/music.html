@@ -11,17 +11,20 @@
   with a short fade from one track to the next. The START HERE helper writes the list of files into music-list.js next to
   this page; the page reads it again every few seconds. An empty folder is silence.
   The level follows the scene: lower in Wuber - Live, so the game stays on top.
+  While an away video with sound plays (videos.html) the music fades out and waits; it goes on where it was when the video ends.
 -->
 <style>html, body { margin:0; padding:0; background:transparent; overflow:hidden; }</style>
 </head>
 <body>
 <script src="music-core.js"></script>
+<script src="videos-core.js"></script>
 <script>
 (function () {
   var M = window.WuberMusic;
   if (!M) { return; }
   var FADE = 3, STEP = 100;
   var all = [], queue = [], now = null, old = null, last = "", scene = "", level = M.QUIET, turn = 0, failed = 0, waitUntil = 0;
+  var video = { playing: false, sound: false }, hold = 1;        // hold: 1 = the music plays, 0 = it waits for the away video
 
   function setScene(name) { scene = String(name || ""); }
   window.addEventListener("obsSceneChanged", function (e) { setScene(e.detail && e.detail.name); });
@@ -64,6 +67,13 @@
   function stop(player) { player.audio.pause(); player.audio.removeAttribute("src"); player.audio.load(); }
 
   function tick() {
+    var was = hold;
+    hold = M.hold(hold, video.sound);
+    if (hold === 0) {                                            // an away video has the sound: wait, where we are
+      if (was !== 0) { [now, old].forEach(function (p) { if (p) { p.audio.volume = 0; p.audio.pause(); } }); }
+      return;
+    }
+    if (was === 0) { [now, old].forEach(function (p) { if (p) { var g = p.audio.play(); if (g && g.catch) { g.catch(function () {}); } } }); }
     var want = M.level(scene);
     level += Math.max(-0.05, Math.min(0.05, want - level));
     if (now && (now.dead || now.audio.ended)) { stop(now); now = null; }
@@ -76,15 +86,37 @@
     }
     if (!now) { now = start(); }
     var by = STEP / 1000 / FADE;
-    if (now) { now.mix = Math.min(1, now.mix + by); now.audio.volume = now.mix * level; }
+    if (now) { now.mix = Math.min(1, now.mix + by); now.audio.volume = now.mix * level * hold; }
     if (old) {
       old.mix = Math.max(0, old.mix - by);
-      old.audio.volume = old.mix * level;
+      old.audio.volume = old.mix * level * hold;
       if (old.mix === 0 || old.audio.ended || old.dead) { stop(old); old = null; }
     }
   }
 
+  // Skip: the Stream Deck's skip button rewrites music-skip.js with a new number; a new number fades to the next track.
+  var skipSeen = null, skipTurn = 0;
+  function readSkip() {
+    window.WUBER_SKIP = undefined;
+    var s = document.createElement("script");
+    s.onload = function () {
+      s.parentNode.removeChild(s);
+      var n = String(window.WUBER_SKIP);
+      if (skipSeen !== null && n !== skipSeen && now && !video.playing) {      // on a video the press is the video's
+        if (old) { stop(old); }
+        old = now; now = null;            // the tick fades this one out and starts the next
+      }
+      skipSeen = n;
+    };
+    s.onerror = function () { s.parentNode.removeChild(s); if (skipSeen === null) { skipSeen = "none"; } };
+    s.src = "music-skip.js?" + (skipTurn++);
+    document.head.appendChild(s);
+  }
+
+  if (window.WuberVideos) { window.WuberVideos.listen(function (s) { video = s; }); }
   read();
+  readSkip();
+  setInterval(readSkip, 1000);
   setInterval(read, 10000);
   setInterval(tick, STEP);
 })();

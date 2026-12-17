@@ -40,6 +40,10 @@ To get free stream-safe music (optional): at https://streambeats.com open any al
 
 If the START HERE page says there is no Music source, add one to each of those scenes: Add, Browser, name it **Music**, tick **Local file** and choose `overlay\music.html`, tick **Control audio via OBS**, and in the other scenes use **Add Existing**.
 
+**Away videos** (optional). The source **Away videos** plays the video files in the kit's `videos` folder, shuffled, in Be right back and Auto away only. It sits under the Back soon banner and the bottom bar, and it has "Shutdown source when not visible" ticked, so nothing is loaded in any other scene. The music waits while a video with sound plays.
+
+If the START HERE page says there is no Away videos source, add it by hand: in Wuber - Be right back choose Add, Browser, name it **Away videos**, tick **Local file** and choose `overlay\videos.html`, size 1920 x 1080, tick **Control audio via OBS** and **Shutdown source when not visible**, stretch it to the whole picture, and drag it under **Back soon banner**. In Wuber - Auto away use **Add Existing**. Set its slider in the Audio Mixer like Music. Or close OBS and let the script do it (it keeps a backup, and `--dry` only says what it would do): `python advanced\obs\add_away_videos.py "your scene collection file"`
+
 **Your microphone** (step 1 of the page). The scenes start with no microphone at all. Choose yours from the list on the page while OBS is closed. A Bluetooth headset microphone is marked, because it sounds like a phone call. You can also choose inside OBS: in Wuber - Live, double-click **Mic/Aux** and pick your microphone by name, never "Default".
 
 ## 3. The game picture
