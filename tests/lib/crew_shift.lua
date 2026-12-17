@@ -106,6 +106,13 @@ local function rules(w, s)
 		if early then bag() w:after(0.4, over) else over() end
 	end
 
+	-- (a kick goes to the server first: the party's numbers do not change in the middle of a macro)
+	local uninvite = w.uninvite
+	function w:uninvite(...)
+		local a = { ... }
+		self:after(0.1, function() uninvite(self, unpack(a)) end)
+	end
+
 	function w:castBy(p, spell, client)
 		local t = p.target
 		local guid = "Cast-" .. (self.casts + 1)
@@ -124,6 +131,9 @@ local function rules(w, s)
 			-- a Warlock who casts lets go of their own channel: the portal is gone
 			if t.group ~= mine.target.group and mine.target.group ~= p.group then
 				s.noted("a portal for somebody who left is cast over")
+				lose(mine)
+			elseif mine.double then
+				s.noted("the one portal too many is cast over")
 				lose(mine)
 			elseif self.time - mine.t0 > 300 then
 				s.noted("a portal nobody finished in five minutes is cast again")
@@ -145,6 +155,7 @@ local function rules(w, s)
 		self.casts = self.casts + 1
 		local r = { caster = p, target = t, guid = guid, clicks = {}, stage = "cast", t0 = self.time, n = self.casts }
 		self.rituals[p.name] = r
+		r.double, s.double = s.double, nil
 		self.ritual = r
 		if client and client.alive then client:fire("UNIT_SPELLCAST_SENT", "player", nil, guid, 698) end
 		fire(p, "UNIT_SPELLCAST_START", guid, 698)
@@ -298,7 +309,12 @@ function Shift.run(o)
 			if t.pendingSummon then s.problem("summoned twice", t.name .. ": " .. p.name .. " casts while the summon box is up") end
 			if r.boxSoon and r.boxSoon > w.time then s.problem("summoned twice", t.name .. ": " .. p.name .. " casts while the summon is on its way") end
 			for _, x in pairs(w.rituals) do
-				if x.target == t and x.caster ~= p then s.problem("summoned twice", t.name .. ": " .. p.name .. " casts beside " .. x.caster.name) end
+				if x.target == t and x.caster ~= p then
+					-- (both pressed in the same tenth of a second: no message can be quicker. One of the two must give way at once)
+					local same = w.time - x.t0 <= 0.11
+					if same then s.noted("both Warlocks press on one rider in the same moment") s.ties = (s.ties or 0) + 1 s.double = true end
+					if not same then s.problem("summoned twice", t.name .. ": " .. p.name .. " casts beside " .. x.caster.name) end
+				end
 			end
 			if other then s.overlaps = (s.overlaps or 0) + 1 end
 		end
