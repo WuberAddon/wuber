@@ -60,7 +60,7 @@ local function caster(c, name) local x = c.W.Drive.customers[key(name)] return x
 
 local function press(c)
 	c.W.Drive.Button.Refresh()
-	return c:click(c.env.WuberDriveButton)
+	return c:clickOn(c.env.WuberDriveButton)
 end
 
 -- The clickers complete this caster's portal (the fake's click goes to any portal up: the other one is put aside).
