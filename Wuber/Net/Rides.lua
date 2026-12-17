@@ -839,6 +839,7 @@ W.On("PARTY_INVITE_REQUEST", function(inviter)
 	local trusted = fromDriver
 	-- accepted first, so the "invited" toast already knows Wuber joined the rider (no "Accept the invite.")
 	local accepted = trusted and autoAcceptInvite(r)
+	if not accepted then r.autoAccepted = false end
 	advance(r, "invited")
 	if accepted then fireRide(r) end
 end)

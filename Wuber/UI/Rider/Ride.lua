@@ -990,7 +990,7 @@ local function buildFound(body)
 		if rv.raw and W.Plain(rv.raw.waitingOut) == true and rv.rank < RIDE_RANK.summoning then
 			sub = W.L["Your driver will wait until you're out."]
 		end
-		if rv.state == "invited" and not invitePending(rv) and rv.raw and W.Plain(rv.raw.autoAccepted) == true then
+		if rv.state == "invited" and not invitePending(rv) and (not rv.raw or W.Plain(rv.raw.autoAccepted) ~= false) then
 			headText, tipText = W.L["Joining the group"], W.Lf("Wuber accepted %s's invite for you.", rv.short)
 		end
 		-- the pay look has no driver card: the line under the title says who summoned you
@@ -1168,7 +1168,7 @@ local function buildFound(body)
 			a:SetLabel(W.Lf("Type %s, click Trade", money(UI.PayTotal(rv))))
 			a:SetStyle("primary")
 			a:SetActive(false)
-		elseif rv.state == "invited" and rv.raw and W.Plain(rv.raw.autoAccepted) == true then
+		elseif rv.state == "invited" and (not rv.raw or W.Plain(rv.raw.autoAccepted) ~= false) then
 			a:SetLabel(W.Lf("Joining %s's group...", rv.short))
 			a:SetStyle("dark")
 			a:SetActive(false)
