@@ -297,8 +297,9 @@ for _, mode in ipairs({ "callback", "hook" }) do
 		eq(fy1[1].place, "Gadgetzan", "ForYou place is Gadgetzan")
 		eq(fy1[1].source, "tomtom", "ForYou source is tomtom")
 
-		-- Same town in player's own zone -> none
+		-- Same town in player's own zone, a short way off -> none
 		setPlayerPos(r, 1446, 0.40, 0.40)
+		r.W.TravelSaved = function() return 60 end
 		w:advance(11)
 		eq(#r.W.Heading.Targets(), 0, "same zone -> no targets")
 		eq(#r.W.ForYou(), 0, "same zone -> no ForYou")

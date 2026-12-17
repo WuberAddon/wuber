@@ -351,14 +351,15 @@ test("net.heading.rxp: turnin sibling handin flag and hop filter tags both ways,
 end)
 
 test("net.heading.rxp: same zone ignored, out-of-range x keeps reader on, non-numeric x disables reader, combat reads nothing", function()
-	-- Same zone -> none (layer rule)
-	local w, r = setupWorld({ playerMap = 1446, playerX = 0.2, playerY = 0.2 })
+	-- Same zone, less than two minutes saved -> none (layer rule)
+	local w, r = setupWorld({ playerMap = 1446, playerX = 0.2, playerY = 0.2, travelSaved = 119 })
 	local af = makeArrow({ shown = true, element = makeElement({ zone = 1446, x = 51.5, y = 28.5 }) })
 	r.env.RXPG_ARROW = af
 	eq(#r.W.Heading.Targets(), 0, "same zone -> none")
 
 	-- Move to another zone; x = 150 -> none, reader stays enabled
 	w:advance(11)
+	r.W.TravelSaved = function() return 600 end
 	setPlayerPos(r, 1413, 0.5, 0.5)
 	af.element = makeElement({ zone = 1446, x = 150, y = 28.5 })
 	eq(#r.W.Heading.Targets(), 0, "x = 150 -> none")

@@ -516,11 +516,11 @@ test("ui.bird.next_stop: a waiting step that is over, or whose place the player 
 
 	local w2, r2, W2, Bd2, state2, calls2 = setupPolestar({ driver = false })
 	stepTo(w2, state2, calls2, GADG)
-	setPlayerPos(r2, 1446, 0.3, 0.6)
+	setPlayerPos(r2, 1446, 0.45, 0.32)
 	addOpenDriver(r2, "mia runner", "Mia Runner", "Gadgetzan", 5000)
 	W2.Fire("DRIVERS")
 	w2:advance(6)
-	eq(cardUp(Bd2), false, "already in that zone: no card")
+	eq(cardUp(Bd2), false, "already in that zone, close by: no card")
 	T.clean(w2)
 end)
 
