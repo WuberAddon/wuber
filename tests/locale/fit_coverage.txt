@@ -238,6 +238,7 @@ drawn	Change price limit
 drawn	Chat box
 drawn	Chat channel slots free: %d of 3 wanted
 drawn	Chat channels
+drawn	Chat requests are read better, and status texts now say only what Wuber knows.
 drawn	Check
 drawn	Check my game
 drawn	Choose
@@ -735,6 +736,7 @@ drawn	The Group Finder is not available
 drawn	The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent.
 drawn	The driver's summon is finishing...
 drawn	The portal is up
+drawn	The same setting brings up your next rider sooner.
 drawn	The short line a driver adds under their place.
 drawn	The summon is at %s: check your world map to see it.
 drawn	The zeppelin costs nothing, %s slower
@@ -770,6 +772,7 @@ drawn	Try %s %s
 drawn	Try again a little later.
 drawn	Try another driver
 drawn	Try another word, like sound, invite or map.
+drawn	Two Warlocks in one crew: with "Take the next rider while one is on the way" on, the free Warlock's button offers the next rider.
 drawn	Two clickers in the group
 drawn	Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board.
 drawn	Two words you and the rider both see.

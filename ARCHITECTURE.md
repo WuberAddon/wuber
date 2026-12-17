@@ -70,21 +70,21 @@ not the folder.
 | Folder | Modules | Lines |
 |---|---|---|
 | `Wuber/Core/` | 13 | 6862 |
-| `Wuber/Locales/` | 9 | 42573 |
+| `Wuber/Locales/` | 9 | 42618 |
 | `Wuber/Net/` | 39 | 25198 |
 | `Wuber/Theme/` | 6 | 6761 |
 | `Wuber/FX/` | 4 | 3884 |
-| `Wuber/UI/` | 22 | 14589 |
+| `Wuber/UI/` | 22 | 14595 |
 | `Wuber/UI/Rider/` | 17 | 14175 |
 | `Wuber/UI/Settings/` | 4 | 4897 |
 | `Wuber/UI/Map/` | 4 | 2674 |
 | `Wuber/Drive/` | 30 | 23785 |
 | `Wuber/UI/Driver/` | 15 | 16638 |
 | `Wuber/Eats/` | 11 | 2900 |
-| `Wuber/UI/Eats/` | 5 | 1780 |
+| `Wuber/UI/Eats/` | 5 | 1859 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 188 | 169162 |
+| total | 188 | 169292 |
 
 ### Modules in load order
 
@@ -101,7 +101,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/registry_test.lua`; standalone: no
 
 #### 2. Locales.deDE
-`Wuber/Locales/deDE.lua`, 4720 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/deDE.lua`, 4725 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.deDE
 - Uses: (none); Later: (none)
@@ -109,7 +109,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 3. Locales.esES
-`Wuber/Locales/esES.lua`, 4719 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esES.lua`, 4724 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esES
 - Uses: (none); Later: (none)
@@ -117,7 +117,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 4. Locales.esMX
-`Wuber/Locales/esMX.lua`, 4722 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esMX.lua`, 4727 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esMX
 - Uses: (none); Later: (none)
@@ -125,7 +125,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 5. Locales.frFR
-`Wuber/Locales/frFR.lua`, 4717 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/frFR.lua`, 4722 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.frFR
 - Uses: (none); Later: (none)
@@ -133,7 +133,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 6. Locales.koKR
-`Wuber/Locales/koKR.lua`, 4717 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/koKR.lua`, 4722 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.koKR
 - Uses: (none); Later: (none)
@@ -141,7 +141,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 7. Locales.ptBR
-`Wuber/Locales/ptBR.lua`, 4725 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ptBR.lua`, 4730 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ptBR
 - Uses: (none); Later: (none)
@@ -149,7 +149,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 8. Locales.ruRU
-`Wuber/Locales/ruRU.lua`, 4819 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ruRU.lua`, 4824 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ruRU
 - Uses: (none); Later: (none)
@@ -157,7 +157,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 9. Locales.zhCN
-`Wuber/Locales/zhCN.lua`, 4717 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhCN.lua`, 4722 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhCN
 - Uses: (none); Later: (none)
@@ -165,7 +165,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 10. Locales.zhTW
-`Wuber/Locales/zhTW.lua`, 4717 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhTW.lua`, 4722 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhTW
 - Uses: (none); Later: (none)
@@ -949,7 +949,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/r25_a_tips.lua`; standalone: no
 
 #### 108. UI.WhatsNew
-`Wuber/UI/WhatsNew.lua`, 500 lines. a "What's new" card after an update: one card per version, once per account, a couple of seconds after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card that opened by itself. The words are one table keyed by version (Mod.NOTES).
+`Wuber/UI/WhatsNew.lua`, 506 lines. a "What's new" card after an update: one card per version, once per account, a couple of seconds after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card that opened by itself. The words are one table keyed by version (Mod.NOTES).
 
 - API: Mod.NOTES, Mod.Version, Mod.Pending, Mod.Card, Mod.Show, Mod.Expand, Mod.Hide, Mod.Block, Mod.Why, Mod.Longest, Mod.Layout, Mod.PlaceBeside Show(v[, expanded]): the card as a pop-up (the title, [See what's new], [Not now]); Expand(): [See what's new] opens the same card with the lines and one button, [Got it]. [Not now], [Got it] and the cross all count as seen. Version(): this copy's version as "major.minor.patch" ("2.4.3-dev" counts as "2.4.3"), or nil. Pending(): the version whose card is due this session, or nil. Block(): the first rule that holds it back, or nil. Why(): nil, or the line /wuber why prints while the card is held back ("What's new card: ..."); read-only.
 - Uses: UI.Kit; Later: Drive (Busy); UI.MayOpen (UI.Kit) answers for the other self-opening things
@@ -1485,7 +1485,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/advert_test.lua`; standalone: no
 
 #### 175. UI.Eats.Card
-`Wuber/UI/Eats/Card.lua`, 298 lines. The Wuber Eats card on Ride home (the Eats design, "Answer 1" A and B; Q2 A: a card, no fourth tab): three states that do not take orders: unavailable (greyed: "Wuber Eats is unavailable on this client" or "... (it hit an error)", one plain reason, a Details line with the login probe's answers), off ("Wuber Eats is off (Settings)") and hidden (the card setting WuberDB.eatsCard = false: no card); and the working card (on): "Thirsty? A Mage can bring it." with how many Mages deliver, a tap opens the buyer's screens (UI.Eats.Shop: list, sheet, status) inside the card; a Mage also gets "Deliver as a Mage" (the Mage console, UI.Eats.Console, inside the card). With Eats on the card shows only when there is something to do: Mages delivering, an order, the "Orders aren't getting through" line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it: no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
+`Wuber/UI/Eats/Card.lua`, 306 lines. The Wuber Eats card on Ride home (the Eats design, "Answer 1" A and B; Q2 A: a card, no fourth tab): three states that do not take orders: unavailable (greyed: "Wuber Eats is unavailable on this client" or "... (it hit an error)", one plain reason, a Details line with the login probe's answers), off ("Wuber Eats is off (Settings)") and hidden (the card setting WuberDB.eatsCard = false: no card); and the working card (on): "Thirsty? A Mage can bring it." with how many Mages deliver, a tap opens the buyer's screens (UI.Eats.Shop: list, sheet, status) inside the card; a Mage also gets "Deliver as a Mage" (the Mage console, UI.Eats.Console, inside the card). With Eats on the card shows only when there is something to do: Mages delivering, an order, the "Orders aren't getting through" line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it: no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
 
 - API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS
 - Uses: Eats.Core, Eats.Switch, Eats.Probe; Later: UI.Rider.Home (Eats.HomeSlot through W.Eats, guarded), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console (Eats.Console), Eats.Order (Eats.MyOrder, Eats.Silent), Eats.Mage (Eats.Couriers, Eats.IsMage): all looked up at draw time
@@ -1501,15 +1501,15 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/mage_test.lua`; standalone: no
 
 #### 177. UI.Eats.Shop
-`Wuber/UI/Eats/Shop.lua`, 580 lines. Wuber Eats (2.6.0), the buyer's screens inside the Ride home card and the Mage's offers on the console. The buyer: the Mage list (Mages with stock ready: name, zone or "In your zone", title rank as a number, fee), the order sheet (conjured water and food by the stack, 6 stacks at most = one trade, the cap shown), the promise line "Your Mage comes to you. Your spot is shared with them until the order ends.", Order, then the order status (waiting, accepted, declined, no answer, cancelled) with Cancel. The Mage: each offer on console.offer (who, zone, what, fee) with Accept / Decline, and for an accepted order "Can't reach them": the sheet Try again / Hand over to another Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
+`Wuber/UI/Eats/Shop.lua`, 637 lines. Wuber Eats (2.6.0), the buyer's screens inside the Ride home card and the Mage's offers on the console. The buyer: the Mage list (Mages with stock ready: name, zone or "In your zone", title rank as a number, fee), the order sheet (conjured water and food by the stack, 6 stacks at most = one trade, the cap shown), the promise line "Your Mage comes to you. Your spot is shared with them until the order ends.", Order, then the order status (waiting, accepted, declined, no answer, cancelled) with Cancel. The Mage: each offer on console.offer (who, zone, what, fee) with Accept / Decline, and for an accepted order "Can't reach them": the sheet Try again / Hand over to another Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
 
 - API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
 - Uses: (none); Later: (none)
-- Events: (none: UI.Eats.Card and UI.Eats.Console redraw on EATS and call in here)
+- Events: listens Listen EATS, On PLAYER_REGEN_ENABLED; fires (none)
 - Test: `tests/eats/shop_layout_test.lua`; standalone: no
 
 #### 178. UI.Eats.Handover
-`Wuber/UI/Eats/Handover.lua`, 338 lines. Wuber Eats (2.6.0), the hand-over on screen. The Mage's console (console.handover, Eats.DrawHandover): the by-hand line "Right-click %s's portrait, then Trade.", a tick per ordered row the trade window can read, Open trade on proven builds only (design U6: shown only when Eats.TradeOpenable(), lit when the target is the order's buyer, "Get close first" while the range is not plainly known (U5), InitiateTrade only inside the button's own click, through W.Try("trade-open")), and the refused trade (U8: "The game refused the trade", Try again / Cancel). The buyer's strip under the order status (Eats.DrawStrip): "Type %s" with the fee and "I got it" while the order is on its way; after a delivery this client saw, the stars (1-5, an optional tag) and "Order again". Every line wraps (T.Para) and every button is a full-width T.Pill; every button refuses in combat ("After combat").
+`Wuber/UI/Eats/Handover.lua`, 339 lines. Wuber Eats (2.6.0), the hand-over on screen. The Mage's console (console.handover, Eats.DrawHandover): the by-hand line "Right-click %s's portrait, then Trade.", a tick per ordered row the trade window can read, Open trade on proven builds only (design U6: shown only when Eats.TradeOpenable(), lit when the target is the order's buyer, "Get close first" while the range is not plainly known (U5), InitiateTrade only inside the button's own click, through W.Try("trade-open")), and the refused trade (U8: "The game refused the trade", Try again / Cancel). The buyer's strip under the order status (Eats.DrawStrip): "Type %s" with the fee and "I got it" while the order is on its way; after a delivery this client saw, the stars (1-5, an optional tag) and "Order again". Every line wraps (T.Para) and every button is a full-width T.Pill; every button refuses in combat ("After combat").
 
 - API: Eats.DrawHandover, Eats.DrawStrip, Eats.HANDOVER_WORDS
 - Uses: Eats.Core, Eats.Switch, Eats.Net, Eats.Order, Eats.Handover; Later: UI.Eats.Console (calls Eats.DrawHandover for console.handover), UI.Eats.Shop (calls Eats.DrawStrip under the buyer's status)
@@ -1517,7 +1517,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/stars_test.lua`; standalone: no
 
 #### 179. UI.Eats.Tracker
-`Wuber/UI/Eats/Tracker.lua`, 213 lines. Wuber Eats (2.6.0), the map on an accepted order. The buyer's order status (Eats.TrackerDraw, called by UI.Eats.Shop under the status): the courier tag (the Mage's name and title), a map strip made by UI.Rider.HomeMap's panel builder (Mod.NewPanel) with a Mage pin at the Mage's last real reported position (the panel's driver pin look, tinted; no new art), the buyer's own spot and the straight route dots (W.Map.RouteOnPanel); under it one line for the pin's state (Eats.PinView: "Last seen %s ago", "Your Mage's position stopped arriving.", "Your Mage is in %s", the boat line, "Position not shared by the game here"), the honest estimate line (no joke number) and the joke a real fact allows (Eats.TrackJoke). The Mage's console (Eats.DrawTrack fills console.track): the buyer's pin, the same estimate line. Alpha and translation only: no frame that holds text is ever scaled. Under Reduce motion the route dots stand still (UI.Map.Route); under Effects Off no route is drawn. No trail footprints.
+`Wuber/UI/Eats/Tracker.lua`, 226 lines. Wuber Eats (2.6.0), the map on an accepted order. The buyer's order status (Eats.TrackerDraw, called by UI.Eats.Shop under the status): the courier tag (the Mage's name and title), a map strip made by UI.Rider.HomeMap's panel builder (Mod.NewPanel) with a Mage pin at the Mage's last real reported position (the panel's driver pin look, tinted; no new art), the buyer's own spot and the straight route dots (W.Map.RouteOnPanel); under it one line for the pin's state (Eats.PinView: "Last seen %s ago", "Your Mage's position stopped arriving.", "Your Mage is in %s", the boat line, "Position not shared by the game here"), the honest estimate line (no joke number) and the joke a real fact allows (Eats.TrackJoke). The Mage's console (Eats.DrawTrack fills console.track): the buyer's pin, the same estimate line. Alpha and translation only: no frame that holds text is ever scaled. Under Reduce motion the route dots stand still (UI.Map.Route); under Effects Off no route is drawn. No trail footprints.
 
 - API: Eats.TrackerDraw, Eats.DrawTrack
 - Uses: Eats.Core, Eats.Switch, Eats.Track, UI.Rider.HomeMap; Later: UI.Eats.Shop (the buyer's status), UI.Eats.Console (console.track)

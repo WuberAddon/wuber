@@ -165,8 +165,9 @@ local function drawOn(card)
 	local dismissed = card.shop and card.shop.st and card.shop.st.dismissed
 	local showOrder = order and (order.state == "waiting" or order.state == "accepted" or order.id ~= dismissed)
 	local silentText = type(Eats.SilentText) == "function" and Eats.SilentText() or nil
-	-- (a Mage sees "Deliver as a Mage" once signed up, carrying conjured food/water, or opened from Settings)
-	local isMage = type(Eats.IsMage) == "function" and Eats.IsMage() and (Eats.SignedUp() or not Eats.Stock().byHand or card.mageOpen)
+	-- (a Mage sees "Deliver as a Mage" once signed up, carrying conjured food/water, knowing a Conjure spell, or opened from Settings)
+	local canConjure = type(Eats.CanMake) == "function" and ((tonumber((Eats.CanMake("water"))) or 0) > 0 or (tonumber((Eats.CanMake("food"))) or 0) > 0)
+	local isMage = type(Eats.IsMage) == "function" and Eats.IsMage() and (Eats.SignedUp() or not Eats.Stock().byHand or canConjure or card.mageOpen)
 	if n == 0 and not showOrder and not silentText and not isMage then
 		card.isOpen = false
 		if card.shop and card.shop.st then
@@ -296,3 +297,10 @@ end
 
 W.Listen("EATS", function() Eats.RefreshCard() end)
 W.Listen("SETTINGS", function() Eats.RefreshCard() end)
+W.On("PLAYER_REGEN_ENABLED", function()
+	local any = false
+	for _, card in ipairs(cards) do
+		if card.note == WORDS.combat then card.note, any = nil, true end
+	end
+	if any and Eats.IsOn() then Eats.Safe("card-combat", Eats.RefreshCard) end
+end)
