@@ -147,6 +147,7 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | whatsnew_list_264 | AutoLayout2.lua | folded+unfolded |
 | whatsnew_list_265 | AutoLayout2.lua | folded+unfolded |
 | whatsnew_list_270 | AutoLayout2.lua | folded+unfolded |
+| whatsnew_list_275 | AutoLayout2.lua | folded+unfolded |
 | console_close_keep | AutoLayout2.lua | folded+unfolded |
 | console_close_line | AutoLayout2.lua | folded+unfolded |
 | console_last_ride_one | AutoLayout2.lua | folded+unfolded |

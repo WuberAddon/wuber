@@ -8,11 +8,11 @@
 --   Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a
 --   full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
 -- API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
--- Internals: WORDS, NOTE, MAX_ROWS, MAX_OFFERS, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
+-- Internals: WORDS, NOTE, MAX_ROWS, made, offerHolders, cancelNotice, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
 --   offers, kindChoices, pickedIndex, drawKind, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
 -- Later: (none)
--- Events: (none: UI.Eats.Card and UI.Eats.Console redraw on EATS and call in here)
+-- Events: listens Listen EATS, On PLAYER_REGEN_ENABLED; fires (none)
 -- Standalone: no
 -- Test: tests/eats/shop_layout_test.lua
 -- From: new in Wuber 2.6.0
@@ -27,7 +27,6 @@ local OrderMod = W.Mod("Eats.Order")
 
 local GAP = 8
 local MAX_ROWS = 6   -- Mages listed at most
-local MAX_OFFERS = 4 -- offers drawn at most on the console (3 waiting and an accepted one)
 
 local WORDS = W.LWords(function() return {
 	none = W.L["No Mages are delivering right now"], -- drawn by a T.Para line (wraps; the card grows)
@@ -63,6 +62,7 @@ local function note(why, secs)
 	if why == "limit" then return W.L["Too many orders. Try again in a few minutes."] end -- drawn by a T.Para line (wraps)
 	if why == "zone" then return W.L["The game didn't say which zone you're in"] end -- drawn by a T.Para line (wraps)
 	if why == "mage" then return W.L["That Mage isn't delivering any more"] end -- drawn by a T.Para line (wraps)
+	if why == "send" then return W.L["Orders aren't getting through on this client"] end -- drawn by a T.Para line (wraps)
 	return nil
 end
 
@@ -227,6 +227,11 @@ local function courierByKey(key)
 	return nil
 end
 
+local made = {} -- every built shop table (cleared on PLAYER_REGEN_ENABLED)
+local offerHolders = {} -- every offer holder (cleared on PLAYER_REGEN_ENABLED)
+local cancelNotice = nil -- last buyer cancellation notice shown on the Mage's console until the next offer/shift
+local cancelSerial = 0
+
 local function clampCount(v, max)
 	local n = tonumber(v)
 	if not n or n ~= n or n <= 0 then return 0 end -- NaN or non-positive -> 0
@@ -372,6 +377,7 @@ local function buildShop(card, holder, inner)
 	end))
 	sh.note = para(holder, inner, "sub", "muted")
 	card.shop = sh
+	made[#made + 1] = sh
 	return sh
 end
 
@@ -567,6 +573,10 @@ end
 -- Waiting offers are drawn first so an unanswered buyer always gets Accept/Decline even with 4 accepted orders (E2).
 function Eats.DrawOffers(holder, inner)
 	if type(holder) ~= "table" then return end
+	if not holder.wuberTracked then
+		holder.wuberTracked = true
+		offerHolders[#offerHolders + 1] = holder
+	end
 	holder.wuberOffers = holder.wuberOffers or {}
 	local slots = holder.wuberOffers
 	local raw = Eats.IsOn() and Eats.Offers() or {}
@@ -574,16 +584,63 @@ function Eats.DrawOffers(holder, inner)
 	for _, o in ipairs(raw) do if o.state == "waiting" then list[#list + 1] = o end end
 	for _, o in ipairs(raw) do if o.state ~= "waiting" then list[#list + 1] = o end end
 	local y = 0
-	for i = 1, MAX_OFFERS do
+	for i = 1, math.max(#slots, #list) do
 		if list[i] and not slots[i] then slots[i] = buildOffer(holder, inner, i) end
 		if slots[i] then y = drawOffer(holder, slots[i], list[i], y) end
 	end
+	if not Eats.IsOn() or not (type(Eats.Delivering) == "function" and Eats.Delivering()) then
+		cancelNotice = nil
+	end
 	holder.wuberNoteLine = holder.wuberNoteLine or para(holder, inner, "sub", "muted")
-	y = put(holder, holder.wuberNoteLine, (#list > 0 and holder.wuberNote) or false, y)
-	if #list == 0 then
+	local noteText = Eats.IsOn() and ((#list > 0 and holder.wuberNote) or (#list == 0 and cancelNotice)) or false
+	y = put(holder, holder.wuberNoteLine, noteText, y)
+	if #list == 0 and not noteText then
 		holder:Hide()
 		return
 	end
 	holder:SetHeight(math.max(1, y - GAP))
 	holder:Show()
 end
+
+W.Listen("EATS", function(ev, id, why)
+	if ev == "ended" then
+		if why == "bcancel" then
+			local o = type(Eats.Order) == "function" and Eats.Order(id) or nil
+			if o and o.role == "mage" then
+				cancelNotice = W.L["The buyer cancelled the order"] -- drawn by a T.Para line (wraps; the console grows)
+				cancelSerial = cancelSerial + 1
+				local serial = cancelSerial
+				if W.After then
+					W.After(15, function()
+						if cancelSerial == serial then
+							cancelNotice = nil
+							if Eats.IsOn() and type(Eats.RefreshConsole) == "function" then
+								Eats.Safe("cancel-fade", Eats.RefreshConsole)
+							end
+						end
+					end)
+				end
+			end
+		else
+			cancelNotice = nil
+		end
+	elseif ev == "offer" or ev == "accepted" or ev == "off" or ev == "clear"
+		or (ev == "delivering" and not (type(Eats.Delivering) == "function" and Eats.Delivering())) then
+		cancelNotice = nil
+	end
+end)
+W.On("PLAYER_REGEN_ENABLED", function()
+	local anyShop, anyOffer = false, false
+	for _, sh in ipairs(made) do
+		if sh.st.note == WORDS.combat then sh.st.note, anyShop = nil, true end
+	end
+	for _, h in ipairs(offerHolders) do
+		if h.wuberNote == WORDS.combat then h.wuberNote, anyOffer = nil, true end
+	end
+	if anyShop and Eats.IsOn() and type(Eats.RefreshCard) == "function" then
+		Eats.Safe("shop-combat", Eats.RefreshCard)
+	end
+	if anyOffer and Eats.IsOn() and type(Eats.RefreshConsole) == "function" then
+		Eats.Safe("offers-combat", Eats.RefreshConsole)
+	end
+end)

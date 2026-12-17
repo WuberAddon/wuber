@@ -25,12 +25,15 @@
 -- facts (DR.Apply, Drive_Queue.lua), so all show the same queue.
 --   HI  version, shards (-1), leader 0/1, needSync 0/1, ritual cooldown s, role L/H, class
 --   CFG open, price, maxGroup, kick, whisperMode, dest    PAU 0/1
+--       also: stations, mode, raid running, raidsum, raidclick, passphrase, clickers offline / crew on call, last ride,
+--       take the next rider "1" (2.7.5, field 15); a window that does not know a field ignores it, a missing one is off
 --   SVC service, keywords, caster|-     TPL kind, text
 --   ASK ADD DROP GR THX HELP CAST name   END name, ok   PAID name, copper, m
 --   ST name, state, caster, paid, cashier, flags, station, price, rideId (2.3.0)
 --   BLK key, reason, date   UBL key
 --   IOU op i|a|u|v, id, riderKey, cover, expires, rideId (2.3.0, the raincheck book)
 --   HRD name, kind i|l|p, text (2.6.3, what a clicker on my own window heard in chat; bulk lane, info only)
+--   CU name (a caster's portal is up, said every 5 s in a crew of two Warlocks: mends a lost CAST)   END also: d "r", said again
 --   STAY seconds (2.6.4, clicker asks to stay up to 120 s or 0 to cancel/leave)
 --   HI also: place, map, mode, danger "level:seconds:zone" (2.3.0)
 --   CRW name:L,name:H,name:P,...  (the captain's crew list; P = an "Add anyway" helper
@@ -152,6 +155,7 @@ local function pack(kind, ...)
 end
 
 -- Kinds whose newer message makes a queued older one stale: it is replaced in place.
+local URGENT = { CAST = true, END = true, CU = true }
 local LATEST = { HI = true, CFG = true, SVC = true, PAU = true, CRW = true, STAY = true }
 
 local function queue(item)
@@ -184,6 +188,19 @@ local function queue(item)
 				return
 			end
 		end
+	end
+	-- two Warlocks: who casts on whom, and that it is over, goes ahead of a sync that waits (it can take ten seconds):
+	-- only behind its own kind and behind what must come first for the same rider
+	if kind and URGENT[kind] and #outbox > 0 and DR.Crewed and DR.Crewed() then
+		local who = item.text:match("^%u+~%d+~([^~]*)")
+		local at = 1
+		for i, old in ipairs(outbox) do
+			local k, name = old.text:match("^(%u+)~%d+~?([^~]*)")
+			if old.ch ~= "WHISPER" and (URGENT[k] or (name == who and (k == "ADD" or k == "DROP" or k == "PAID"))) then at = i + 1 end
+		end
+		table.insert(outbox, at, item)
+		DR.FlushComm()
+		return
 	end
 	outbox[#outbox + 1] = item
 	DR.FlushComm()
@@ -326,15 +343,31 @@ end)
 -- CFG: open (selling), price, maxGroup, kick, whisperMode, dest; 2.1: stations, mode, raid running;
 -- round 9: field 12 "1" = riders see the ride passphrase (DR.PassWire; "" when off, so the CFG is as before);
 -- 2.5.1: field 13 "1" = "Keep driving with clickers offline" (DR.ClickersOfflineWire; "" when off, as before)
+-- 2.7.5: field 15 "1" = "Take the next rider while one is on the way" (DR.TakeNextWire; "" when off, as before)
 function DR.SendConfig()
 	local ch, o = DR.char(), DR.opts()
 	-- a helper who leads after the captain left answers with the crew's copy (DR.Selling/Mode/RaidOn follow the CFG)
 	local selling = DR.Selling()
 	local raid = DR.Mode() == "raid"
-	DR.Send("CFG", selling and 1 or 0, ch.price, DR.MaxGroup(), o.kickAfter and (o.kickNow and 2 or 1) or 0, o.whisperMode, ch.dest or "",
+	local takeNext = DR.TakeNextWire and DR.TakeNextWire() or ""
+	local f = { selling and 1 or 0, ch.price, DR.MaxGroup(), o.kickAfter and (o.kickNow and 2 or 1) or 0, o.whisperMode, ch.dest or "",
 		DR.StationsWire(), raid and "raid" or "sell", DR.RaidOn() and 1 or 0,
 		o.raidsum == false and 0 or 1, o.raidclick == false and 0 or 1, DR.PassWire and DR.PassWire() or "",
-		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "", DR.LastRideWire and DR.LastRideWire() or "")
+		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "", DR.LastRideWire and DR.LastRideWire() or "", takeNext }
+	if takeNext ~= "" then
+		-- too long for one message (many stations): the open ones stay out (a window reads only the closed ones), so the
+		-- last fields are not cut off. Still too long: they are cut, and what is not heard is off.
+		local len = 5 -- "CFG~1"
+		for i = 1, 15 do len = len + 1 + #tostring(f[i] == nil and "" or f[i]) end
+		if len > MAX_BYTES then
+			local closed = {}
+			for pair in f[7]:gmatch("[^,]+") do
+				if pair:sub(-2) == ":0" then closed[#closed + 1] = pair end
+			end
+			f[7] = table.concat(closed, ",")
+		end
+	end
+	DR.Send("CFG", unpack(f, 1, 15))
 end
 
 -- SVC: service, keywords, caster or -; 2.1: the summoners in cast order (full names)
@@ -734,6 +767,7 @@ local function forgetCrewState()
 	DR.crewOpen, DR.crewMode, DR.crewRaidRun, DR.crewStations, DR.crewSummoners = nil, nil, nil, nil, nil
 	if DR.ClearStay then DR.ClearStay() end
 	if DR.ClearLastRideFrom then DR.ClearLastRideFrom() end
+	if DR.ClearTakeNext then DR.ClearTakeNext() end
 end
 
 -- A crew member's own settings, which the captain's CFG overwrites (Drive.Queue applyConfig): kept aside, in the
@@ -996,7 +1030,9 @@ local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true
 	-- (#72) a crew window whispered an asker (Drive.AutoReply): the one hour holds on every own window
 	RPL = true,
 	-- (2.6.3 14c) what a clicker on my own window heard in public chat (Drive.Leads): info only
-	HRD = true, STAY = true }
+	HRD = true, STAY = true,
+	-- two Warlocks: "my portal is up for <name>", every few seconds while it is (an older Wuber skips it)
+	CU = true }
 local LEAD_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true }
 
 local function onAddon(prefix, text, ch, sender)
@@ -1076,6 +1112,8 @@ local function onAddon(prefix, text, ch, sender)
 	if kind == "CFG" and DR.ClickersOfflineHeard then DR.ClickersOfflineHeard(key, p[15]) end
 	-- 2.6.4: the captain's Last Ride state (CFG field 14)
 	if kind == "CFG" and DR.LastRideHeard then DR.LastRideHeard(key, p[16]) end
+	-- 2.7.5: the captain's "Take the next rider while one is on the way" (CFG field 15)
+	if kind == "CFG" and DR.TakeNextHeard then DR.TakeNextHeard(key, p[17]) end
 	if DR.Apply then DR.Apply(kind, key, p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13]) end
 end
 
