@@ -785,6 +785,10 @@ local function autoAcceptInvite(r)
 	return true
 end
 
+-- The same for an invite that belongs to no ride (Net.Heard: the seller the rider has just whispered): the same switch, the same
+-- refusals, never while in a group. Returns whether it accepted.
+function Mod.acceptInvite() return autoAcceptInvite({}) end
+
 -- (2.6.5 review item 10) Whether key is someone the ride's driver named for it: the payee, the summoner or the crew
 -- (S fields 3 on), so an invite from them is the ride's.
 local function rideTeam(r, key)

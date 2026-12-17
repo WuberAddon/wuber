@@ -3,12 +3,12 @@
 --   "Heard in chat" block. Not drivers: nothing here reaches W.drivers, a map, a count or a ride record.
 -- API: W.Heard (On, List, Line, Whisper, Whispered, WasWhispered, Hide, Clear, Card, SayThanks, CardDone, DropCard, THANKS),
 --   NETK.{HEARD_TTL, HEARD_MAX, HEARD_WHISPER_GAP, HEARD_WHISPER_CAP, HEARD_LINE_MAX, HEARD_READ_RATE, THANKS_TTL, THANKS_LAND,
---   THANKS_MAX}
+--   THANKS_MAX, HEARD_INVITE_FOR}
 -- Internals: (none)
 -- Uses: Net.Base, Net.Beacons, Net.Rides
 -- Later: Drive.Careful (DR.SellerLine at run time, through W.Drive, with a nil check), Drive.Book (DR.HasWuber), Drive.Chat
 --   (DR.ChatMode, DR.ChatBox), the same way
--- Events: listens On CHAT_MSG_CHANNEL, On CHAT_MSG_SAY, On CHAT_MSG_YELL, On CHAT_MSG_WHISPER_INFORM, On CONFIRM_SUMMON,
+-- Events: listens On CHAT_MSG_CHANNEL, On CHAT_MSG_SAY, On CHAT_MSG_YELL, On CHAT_MSG_WHISPER_INFORM, On CONFIRM_SUMMON, On PARTY_INVITE_REQUEST,
 --   On CANCEL_SUMMON, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS, On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD,
 --   On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, Listen SETTINGS, Listen RIDE, login (hooks ConfirmSummon); fires HEARD, HEARD_THANKS
 -- Standalone: no
@@ -30,6 +30,8 @@
 -- now stands at the place the seller sold (W.DestHere, as a ride's arrival). UI.Rider.Done draws it on the Ride tab.
 -- Wuber NEVER sends this thank you: Blizzard's add-on policy does not let an add-on advertise or bother other players. The button
 -- puts Heard.THANKS in the player's own chat box (DR.ChatBox); the player reads it and presses Enter, or does not.
+-- The seller's group invite is accepted for the rider (W.db.autoAccept on, as for a Wuber driver's): only from the player whispered
+-- from here in the last NETK.HEARD_INVITE_FOR seconds, once per whisper, never in a group, never with a Wuber ride on.
 -- The one thing saved: W.db.sellersThanked[key] = time, for sellers already thanked or answered with Done, so nobody is asked
 -- about twice (at most NETK.THANKS_MAX, the oldest goes first).
 
@@ -49,6 +51,7 @@ NETK.HEARD_READ_RATE = 5
 NETK.THANKS_TTL = 1800 -- how long a whisper, and then the card, is remembered
 NETK.THANKS_LAND = 120 -- from accepting the summon box to standing there (a long loading screen counts)
 NETK.THANKS_MAX = 200
+NETK.HEARD_INVITE_FOR = 300 -- an invite from the seller whispered this recently is accepted for the rider (once)
 
 local Heard = {}
 W.Heard = Heard
@@ -184,7 +187,7 @@ function Heard.Whispered(key)
 	local t = now()
 	whispered[key] = t
 	for _, r in ipairs(rows) do
-		if r.key == key then asked[key] = { key = key, name = r.name, place = r.place, at = t } end
+		if r.key == key then asked[key] = { key = key, name = r.name, place = r.place, at = t, invite = true } end
 	end
 	sentAt[#sentAt + 1] = t
 	while #sentAt > 8 do table.remove(sentAt, 1) end
@@ -280,6 +283,15 @@ local function landed()
 	card = { key = s.key, name = s.name, place = s.place, zone = W.ZoneHere(), at = now() }
 	changed()
 end
+
+-- The whispered seller invites the rider. (Net.Rides' handler ran first: it has declined an invite the rider moved on from.)
+W.On("PARTY_INVITE_REQUEST", function(inviter)
+	local key = W.Key(W.CleanName(inviter))
+	local a = key and asked[key]
+	if not (a and a.invite) or now() - a.at > NETK.HEARD_INVITE_FOR then return end
+	if W.RideActive() or W.IsHidden(key) then return end
+	if RidesMod.acceptInvite() then a.invite = nil end
+end)
 
 -- The player said yes to the box (Wuber's button or the game's own: both call ConfirmSummon).
 local function accepted()
