@@ -557,6 +557,8 @@ end
 local function joinName(name)
 	if isJoined(name) then return true end
 	if Mod.xName(name) then return false end -- (no faction yet: never an X name)
+	-- (2.7.3) never into /1 or /2 while General or Trade is not in the list (Net.Base.gameNumbersFree): no room
+	if BaseMod.gameNumbersFree and BaseMod.gameNumbersFree() then return false end
 	local list, n = listed()
 	if n >= Mod.limit() then return false end
 	-- (B2 v4: never a third name of ours, whoever holds the other two: a look down still in its name when a doubt's

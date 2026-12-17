@@ -10,7 +10,8 @@
 --   NETK.{DRIVER_TTL,OFFER_WAIT,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,SEEN_STALE,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
---   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
+--   joinReady, gameNumbersFree (2.7.3: /1 and /2 are General's and Trade's, KEEP_FREE; giveBackGameNumbers),
+--   hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, away, backOnline, longGone, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   W.NetCount, W.NetSample, NETK.COUNT_MINUTES, W.NetHeard, W.NetHeardCounts, NETK.HEARD_KEEP, NETK.HEARD_MAX (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt,drivers,most});
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome),
@@ -1054,7 +1055,13 @@ end
 -- when one of them still ends up above ours we move ours past it.
 local GAME_CHANNELS = { general = true, trade = true, services = true, lookingforgroup = true,
 	localdefense = true, worlddefense = true, guildrecruitment = true }
-local JOIN_FALLBACK = 60 -- s with no game channel at all before we join anyway
+local JOIN_FALLBACK = 60 -- s with no game channel at all before we join anyway (never into a number of KEEP_FREE's)
+-- (2.7.3, the maintainer's main window, 17 Dec 2026) /1 and /2 are General's and Trade's: in game they hold them on every
+-- login, Trade kept at /2 (suspended) outside a city, so a free /1 or /2 means one of them is not in the list yet (or was
+-- lost). A name of ours never takes one of these numbers (a join waits until another channel holds them) and gives one
+-- back when it finds itself there (left, joined again once they are taken: a join takes the lowest free number).
+local KEEP_FREE = 2
+local GIVE_BACK_GAP = 10 -- s between two leaves of the same name of ours found on a number of KEEP_FREE's
 local JOIN_SETTLE = 4    -- s a list of channels none of which is known as the game's stays the same before we join
 local SLOT_SWAPS = 40    -- swaps a session at most (another addon could keep moving channels)
 
@@ -1098,6 +1105,22 @@ local function otherChannels()
 	return out
 end
 
+-- Whether one of the numbers 1..KEEP_FREE is held by no channel but ours (a join of ours would take it).
+local function gameNumbersFree()
+	if type(GetChannelList) ~= "function" then return false end
+	local res = { pcall(GetChannelList) }
+	if not res[1] then return false end
+	local used = {}
+	for i = 2, #res, 3 do
+		local id, name = num(res[i]), str(res[i + 1])
+		if id and id > 0 and name and not isOurChannel(name) then used[id] = true end
+	end
+	for n = 1, KEEP_FREE do
+		if not used[n] then return true end
+	end
+	return false
+end
+
 -- Whether a join may go now: one of the game's own channels is in (so they keep their numbers),
 -- or none has come for a minute (the player may have left them all). No channel list: yes.
 -- (ChatGPT review 10) Channels in, none of them known as the game's (a client whose names we do not read, a player who
@@ -1107,6 +1130,11 @@ end
 local waitSince, listSince, listCount
 local function joinReady()
 	if type(GetChannelList) ~= "function" then return true end
+	-- (2.7.3) never into /1 or /2, whatever waited: whispers carry everything until General and Trade are in
+	if gameNumbersFree() then
+		waitSince = waitSince or now()
+		return false
+	end
 	local others = otherChannels()
 	for _, c in ipairs(others) do
 		if c.game then waitSince, listSince = nil, nil return true end
@@ -1186,6 +1214,29 @@ local function keepAfterGame()
 	moving = false
 end
 
+-- (2.7.3) Every name of ours found on a number of KEEP_FREE's that keepAfterGame could not move: left (never in a fight;
+-- the same name again only GIVE_BACK_GAP s later), so General and Trade get their numbers back. Net.Channels and
+-- Net.ChannelSlots are told first: it is Wuber's own leave, not the game putting her out (counted: W.net.gaveBack). The join that follows waits
+-- for those numbers to be taken (joinReady), so it lands after them.
+local giveBackAt = {}
+local function giveBackGameNumbers()
+	if type(LeaveChannelByName) ~= "function" then return end
+	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next update or the 10 s check)
+	for _, name in ipairs(ourJoined()) do
+		local id = indexOfName(name)
+		local l = name:lower()
+		if id and id <= KEEP_FREE and now() - (giveBackAt[l] or -1e9) >= GIVE_BACK_GAP then
+			giveBackAt[l] = now()
+			W.net.gaveBack = (W.net.gaveBack or 0) + 1
+			local chan = chanMod()
+			if chan.leaveSent then chan.leaveSent(name) end
+			local slots = W.modules["Net.ChannelSlots"] and W.Mod("Net.ChannelSlots") or nil
+			if slots and type(slots.noteLeft) == "function" then slots.noteLeft(name) end
+			pcall(LeaveChannelByName, name)
+		end
+	end
+end
+
 -- Looks at the channel: hides it, notices joining or losing it (fires "NETWORK" with
 -- true/false), keeps it after the game's channels, and with tryJoin joins it when not in it
 -- (at most every 10 s, and only once the game's channels are in). Returns whether we are in it.
@@ -1197,6 +1248,8 @@ function W.CheckChannel(tryJoin)
 	end
 	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: no free slot = no join, never past the limit)
 	if tryJoin and slots.blockJoin and slots.blockJoin() then tryJoin = false end
+	keepAfterGame()
+	giveBackGameNumbers()
 	if W.OnNetwork() then
 		hideChannel()
 		keepAfterGame()
@@ -1352,6 +1405,7 @@ Mod.CHANNEL_KINDS, Mod.ENDED, Mod.KINDS, Mod.NETK, Mod.RANK, Mod.REASONS = CHANN
 Mod.STAGES, Mod.STAGE_ALIAS, Mod.STATES, Mod.STATE_LIMIT, Mod.WHISPER_TOO, Mod.addFilters = STAGES, STAGE_ALIAS, STATES, STATE_LIMIT, WHISPER_TOO, addFilters
 Mod.address, Mod.call, Mod.clamp, Mod.clock, Mod.copy, Mod.fb = address, call, clamp, clock, copy, fb
 Mod.away, Mod.backOnline, Mod.longGone = away, backOnline, longGone
+Mod.gameNumbersFree = gameNumbersFree
 Mod.joinReady, Mod.hideChannel, Mod.isOurChannel, Mod.localInt, Mod.myKey, Mod.netInt = joinReady, hideChannel, isOurChannel, localInt, myKey, netInt
 Mod.now, Mod.pruneSeen, Mod.rememberSeen, Mod.rideId, Mod.seenList, Mod.whisperedRecently = now, pruneSeen, rememberSeen, rideId, seenList, whisperedRecently
 Mod.junkReply = junkReply

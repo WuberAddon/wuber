@@ -38,13 +38,17 @@ for _, after in ipairs({ 3, 8, 20 }) do
 	end)
 end
 
-test("channel join 265: no game channel at all: WuberNet joins after the fallback wait", function()
+-- (2.7.3) Never into /1 or /2 (tests/net/channels_keep_general_trade_test.lua): no join into an empty list, even
+-- after the minute's wait; once General and Trade come, the join goes after them.
+test("channel join 265: no game channel at all: WuberNet never takes /1, and joins after General and Trade once they come", function()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR, { channels = 0 })
-	local joined = until_(w, 90, function() return r.W.OnNetwork() end)
-	ok(joined ~= nil, "joined in the end")
-	ok(joined >= 60 and joined <= 75, "after the minute's wait, not before (took " .. tostring(joined) .. " s)")
-	eq(r.W.ChannelIndex(), 1, "the lowest free number")
+	eq(until_(w, 90, function() return r.W.OnNetwork() end), nil, "no join while /1 and /2 are free")
+	w:gameChannelArrives(r, "General", 1)
+	w:gameChannelArrives(r, "Trade", 2)
+	local joined = until_(w, 20, function() return r.W.OnNetwork() end)
+	ok(joined ~= nil, "joined once they came (took " .. tostring(joined) .. " s)")
+	eq(r.W.ChannelIndex(), 3, "the lowest free number after them")
 	T.clean(w)
 end)
 

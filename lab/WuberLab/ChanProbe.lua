@@ -4,6 +4,11 @@
 -- Counts and flags only. No character or channel name goes into the log: the owner is "one of my characters: yes/no"
 -- and "changed: yes/no" (the name is held in memory for that comparison only, never saved).
 -- Lines are kind "chan" and start with "cap ". New file: close the game fully and start it again once.
+-- (17 Dec 2026) The game is asked (DisplayChannelOwner, ListChannelByName) about Wuber's and the Lab's own channels only:
+-- asked about "General - Thunder Bluff" by its full name it answered INVALID_NAME and dropped General from the character's
+-- saved channel list for good (then LocalDefense, LookingForGroup, Trade), so it never came back at login. The working
+-- channel is named by its kind only. Old test channels left in the saved list (WuberSlot<letter>, WuberProbe<number>)
+-- are left once a login.
 
 local _, L = ...
 
@@ -125,8 +130,16 @@ local function ownerFlags(label, owner)
 	return string.format("owner-is-mine=%s owner-changed=%s", isMine(owner) and "yes" or "no", changed)
 end
 
+-- Whether the game may be asked about a channel: Wuber's or the Lab's own names only, never one of the player's.
+local function askable(name)
+	local low = type(name) == "string" and name:lower() or ""
+	return low:find("^wuber") ~= nil or low:find("^wlab") ~= nil
+end
+P.askable = askable
+
 -- Writes "cap <label> count=... owner-..." (the member count) for a channel, after asking the game.
 local function note(label, name)
+	if not askable(name) then return end
 	local low = name:lower()
 	if pending[low] then return end
 	local function write(count, how, owner)
@@ -167,8 +180,7 @@ local function happened(label, name, what)
 	if label ~= WORKING then
 		local other, kind = workingChannel()
 		if other then
-			L.Log("chan", "cap " .. WORKING .. " is a " .. kind .. " channel")
-			note(WORKING, other)
+			L.Log("chan", "cap " .. WORKING .. " is a " .. kind .. " channel") -- (never asked about: see the top)
 		else
 			L.Log("chan", "cap " .. WORKING .. " none joined")
 		end
@@ -237,6 +249,22 @@ local function onJoinCall(channel)
 	end)
 end
 
+-- Old test channels still in the saved list: each left once (a test channel name only, never anything else).
+P.LEFTOVER_AT = 5
+function P.leaveLeftovers()
+	local leave = gfn("LeaveChannelByName")
+	if type(leave) ~= "function" then return end
+	local n = 0
+	for _, c in ipairs(joined()) do
+		local low = c.name:lower()
+		if low:find("^wuberslot%a$") or low:find("^wuberprobe%d+$") then
+			L.call(leave, c.name)
+			n = n + 1
+		end
+	end
+	if n > 0 then L.Log("chan", "cap leftover test channels left: " .. n) end
+end
+
 local function tryFresh()
 	if type(gfn("JoinTemporaryChannel")) ~= "function" or type(gfn("LeaveChannelByName")) ~= "function" then return end
 	local W = L.W()
@@ -276,4 +304,5 @@ L.OnLogin(function()
 		end
 	end)
 	L.After(P.FRESH_AT, tryFresh)
+	L.After(P.LEFTOVER_AT, P.leaveLeftovers)
 end)
