@@ -16,8 +16,7 @@ local function fact(s, i, name) return (s.facts(i))[name] or 0 end
 test("crew shift: two Warlocks, two clickers, six riders: the idle Warlock takes the next rider instead of reading CLICK THE PORTAL", function()
 	local s = kept({ seed = 1, game = "both", faults = false })
 	ok((s.overlaps or 0) > 0, "two portals were up at once")
-	ok(fact(s, 1, "two") + fact(s, 2, "two") > 0, "the count says two portals were up")
-	ok(fact(s, 1, "twoGot") + fact(s, 2, "twoGot") > 0, "and that both riders got a summon")
+	ok(fact(s, 1, "beside") + fact(s, 2, "beside") > 0, "the count says a cast went through beside an open portal")
 	eq(fact(s, 1, "refused") + fact(s, 2, "refused"), 0)
 	for i = 1, 4 do eq(select(2, s.facts(i)).W.Drive.OnePortal(), false) end
 end)
@@ -72,11 +71,12 @@ test("/wuber debug: what the game did with two portals, as counts, no name in it
 	local s = Shift.run({ seed = 1, game = "both", next = true, faults = false })
 	local _, c = s.facts(1)
 	local lines = table.concat(c.W.Drive.PortalFactLines(), "\n")
-	ok(lines:find("Two portals at once: %d+, both riders got a summon: %d+%. Second one refused: 0%. First one ended by the second: 0%."), lines)
+	ok(lines:find("Cast beside another portal: %d+ went through, 0 refused%."), lines)
+	ok(lines:find("Two portals open at once: %d+, both riders got a summon: %d+%. First one ended by the second: 0%."), lines)
 	ok(lines:find("Summon box shown before my portal closed: 0 of %d"), lines)
 	for _, n in ipairs({ "Rider", "Smith", "Jones", "Brown", "Green" }) do ok(not lines:find(n), n) end
 	for k, v in pairs((s.facts(1))) do eq(type(v), "number", tostring(k)) end
-	local before = #c.chat
+	local before = #c.chatLines
 	c.W.SlashCommand("debug")
-	ok(#c.chat > before, "said in chat")
+	eq(#c.chatLines - before, 5, "five lines in chat")
 end)

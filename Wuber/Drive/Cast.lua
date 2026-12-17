@@ -797,6 +797,12 @@ local function begin(guid, channel)
 		seen[rk] = seen[rk] or {}
 		seen[rk].cast = t
 	end
+	if not channel and crewed() then -- another Warlock's portal is open right now (not just being cast)
+		for _, c in pairs(DR.customers or {}) do
+			if type(c) == "table" and c.state == "summoning" and c.caster and c.caster ~= W.myKey and not portalOver(c)
+				and two.up[c.caster] and two.up[c.caster] >= (num(c.castAt) or 0) - 1 then DR.cast.beside = true end
+		end
+	end
 	if name then
 		call("Do", "CAST", name)
 		if not DR.cast then call("Changed") return end -- (another Warlock has this rider: DR.SameRider)
@@ -1091,6 +1097,7 @@ W.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, guid, spellID)
 	begin(guid, true)
 	local cast = DR.cast
 	if not (cast and cast.name and crewed()) then return end
+	if cast.beside then fact("beside") end
 	channelBegan(W.myKey, W.Key(cast.name))
 	-- quick clickers close a portal in less than the second DR.CastWatch takes to count the shards
 	W.After(0.5, function()
@@ -1275,7 +1282,8 @@ function DR.PortalFactLines()
 	local f = DR.PortalFacts()
 	local function n(k) return num(f[k]) or 0 end
 	return {
-		("Two portals at once: %d, both riders got a summon: %d. Second one refused: %d. First one ended by the second: %d."):format(n("two"), n("twoGot"), n("refused"), n("ended")),
+		("Cast beside another portal: %d went through, %d refused."):format(n("beside"), n("refused")),
+		("Two portals open at once: %d, both riders got a summon: %d. First one ended by the second: %d."):format(n("two"), n("twoGot"), n("ended")),
 		("Cast within 3 s of my last portal: %d, the rider before got it: %d. Cast over my own open portal: %d, that rider got it: %d."):format(n("next"), n("nextGot"), n("over"), n("overGot")),
 		("Summon box shown before my portal closed: %d of %d."):format(n("early"), n("sum")),
 		("Now: %s. Next rider setting: %s."):format(two.one and "one portal at a time" or "two portals allowed", opts().takeNextRider == true and "on" or "off"),
