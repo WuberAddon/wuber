@@ -264,7 +264,7 @@ local function readFacts(t)
 	-- who else was heard, and where (the rows of the drivers' list know the name they were heard on)
 	local liveL, bestLive, bestAny = lower(live), nil, nil
 	for key, d in pairs(type(W.drivers) == "table" and W.drivers or {}) do
-		if type(d) == "table" and key ~= W.myKey and N(d.chanAt) and d.chanName then
+		if type(d) == "table" and key ~= W.myKey and not d.told and N(d.chanAt) and d.chanName then -- (a told row is hearsay, not a voice)
 			local age = t - d.chanAt
 			if age >= 0 then
 				local nm = lower(d.chanName)
@@ -343,9 +343,8 @@ local function ensureRow(v)
 	r.title = T.Text(r, "body", "white", "LEFT", "bold")
 	r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -8)
 	r.cap = T.Text(r, "caption", "muted", "LEFT", "regular")
-	r.chev = T.Text(r, "heading", "off", "RIGHT", "regular")
+	r.chev = T.Icon(r, "chevron", 12, "off", "OVERLAY") -- (an icon: the Korean and Chinese fonts have no "›")
 	r.chev:SetPoint("RIGHT", r, "RIGHT", -10, 0)
-	r.chev:SetText("›")
 	r.more = CreateFrame("Frame", nil, r)
 	r.more.bg = T.Rounded(r.more, "red", 10, "BACKGROUND", 2)
 	r.more.text = T.Text(r.more, "caption", "ink", "CENTER", "bold")
@@ -353,6 +352,7 @@ local function ensureRow(v)
 	r.more:Hide()
 	T.Tip(r, W.L["Can riders see you?"], W.L["Wuber only says yes when it has heard proof."])
 	safeScript(r, "OnClick", function() D.ShowSheet("reach") end)
+	T.Press(r, { fill = r.bg })
 	v.reach = r
 	return r
 end

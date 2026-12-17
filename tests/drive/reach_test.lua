@@ -291,6 +291,11 @@ test("reach facts: the 17 Dec case read from the game (list wiped, WuberNet only
 	eq(f.speaking, "WuberNet", "the driver talks on WuberNet")
 	ok(f.others and f.others.name == "wubernet" or (f.others and f.others.name == "WuberNet"), "others heard on WuberNet")
 	eq(f.othersLive, nil, "nobody heard on the faction channel")
+	-- a told row (another driver's word about her) is no voice, whatever channel it names
+	W.drivers["told one"] = { key = "told one", state = "open", told = true, chanAt = a.env.GetTime() - 5, chanName = "wubernet" }
+	local g = D.ReachFacts(a.env.GetTime())
+	eq(g.others and g.others.age, f.others.age, "a told row is never 'Other Wuber heard'")
+	W.drivers["told one"] = nil
 	local s = D.ReachState(a.env.GetTime(), f)
 	eq(s.level, "bad", "red")
 	eq(s.key, "full", "key")
