@@ -11,7 +11,7 @@
 --   Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved,
 --   Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
 -- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
---   isLive, prune, finish, toast, myZone, zoneName, polite, answerUnknown, needStacks, bagCount, otherReserved, haveStock,
+--   isLive, prune, finish, toast, myZone, zoneName, polite, answerUnknown, noteHeard, needStacks, bagCount, otherReserved, haveStock,
 --   heardO, heardA, heardD, heardX, heardOther, timeoutAnswer, timeoutOrder, eatsOff, offerRowsText
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered),
@@ -91,6 +91,13 @@ local answered, answeredN = {}, 0 -- unknown ids already answered with a cancel
 
 local function clock() return W.Num(GetTime and GetTime()) or 0 end
 local function isLive(o) return o ~= nil and LIVE[o.state] == true end
+-- a message of any kind (beacon, accept, track) from the Mage of this buyer's live order: the time is kept on that order (o.heardAt), so it goes with the order
+local function noteHeard(sender)
+	if not (sender and sender.key) then return end
+	for _, o in pairs(orders) do
+		if o.role == "buyer" and o.mage == sender.key and isLive(o) then o.heardAt = clock() end
+	end
+end
 
 -- ended orders are forgotten after Eats.TUNE.forget seconds (memory only; the buyer's latest one stays for the status)
 local function prune()
@@ -399,14 +406,26 @@ function Eats.CantReachChoices()
 	return { WORDS.tryAgain, WORDS.handOver, WORDS.cancel }
 end
 
--- Eats.CancelOrder(id[, why]) -> true when a live order ended. The buyer cancels ("c"; the 30 s wait starts); the Mage
--- cancels with "c", "r" (cannot reach) or "h" (handed over).
+-- True when an accepted order's Mage stopped answering (no message of any kind has arrived for the whole window).
+local function mageWentSilent(o)
+	if type(o) ~= "table" or o.role ~= "buyer" or o.state ~= "accepted" then return false end
+	if courier(o.mage) then return false end
+	local silentAfter = math.max(EATS.COURIER_TTL or 150, EATS.PIN_HIDE or 180)
+	local last = o.heardAt or o.acceptedAt
+	if type(last) == "number" and (clock() - last) <= silentAfter then return false end
+	return true
+end
+Mod.mageWentSilent = mageWentSilent
+
+-- Eats.CancelOrder(id[, why]) -> true when a live order ended. The buyer cancels ("c"; the 30 s wait starts unless
+-- the Mage went silent mid-delivery); the Mage cancels with "c", "r" (cannot reach) or "h" (handed over).
 function Eats.CancelOrder(id, why)
 	local o = orders[W.Plain(id) or ""]
 	if not isLive(o) or W.InCombat() then return false end
 	if o.role == "buyer" then
+		local silentMage = mageWentSilent(o)
 		Eats.Send(o.mageName, "x", { id = o.id, why = "c" })
-		lastCancelAt = clock()
+		if silentMage then lastCancelAt = nil else lastCancelAt = clock() end
 		finish(o, "cancelled")
 		return true
 	end
@@ -461,6 +480,7 @@ local function heardA(msg, sender)
 	local o = orders[msg.id]
 	if not o then answerUnknown(msg.id, sender) return end
 	if o.role ~= "buyer" or o.mage ~= sender.key then return end
+	noteHeard(sender)
 	if o.state ~= "waiting" then
 		-- (accepted too late: the order already ended here; the Mage hears so once)
 		if not o.toldLate then
@@ -499,8 +519,14 @@ end
 
 -- the later messages (positions, rating, "I got it") about an order this client does not know: a cancel, once
 local function heardOther(msg, sender)
+	noteHeard(sender)
 	if not orders[msg.id] then answerUnknown(msg.id, sender) end
 end
+
+Eats.On("E", function(b, sender)
+	local fac = W.Faction()
+	if fac == "" or (type(b) == "table" and b.faction == fac) then noteHeard(sender) end
+end)
 
 Eats.On("o", heardO)
 Eats.On("a", heardA)
