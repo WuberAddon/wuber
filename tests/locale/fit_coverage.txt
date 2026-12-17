@@ -768,6 +768,7 @@ drawn	Today's takings · %s
 drawn	Tonight's goal
 drawn	Tonight: %s
 drawn	Tonight: off
+drawn	Too many chat channels for Wuber. Leave one: type /leave and its number.
 drawn	Trade %s %s
 drawn	Trade %s after you arrive
 drawn	Trophy shelf
@@ -851,6 +852,7 @@ drawn	Wuber channel (optional)
 drawn	Wuber driver
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
 drawn	Wuber is looking for drivers. Got a Warlock, or a friend with one?
+drawn	Wuber isn't on its channel. It keeps trying; whispers still work.
 drawn	Wuber network
 drawn	Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, "Share drivers with my guild and group" turns it off.
 drawn	Wuber picks the best open driver.

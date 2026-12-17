@@ -404,7 +404,7 @@ local function plainHeading(w)
 	if head and w.chipWide then
 		w.chipWide = nil
 		head:SetWidth(INNER)
-		if w.count then w.count:ClearAllPoints(); w.count:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -2) end
+		if w.count then w.count:ClearAllPoints(); w.count:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -(w.countGap or 2)) end
 	end
 end
 
@@ -455,7 +455,7 @@ local function paintChip(c, w, kind, text, short)
 	-- a chip taller than the heading line and its gap moves the line under it down, so nothing overlaps (the chip is one
 	-- line high now, so this is 0 unless the heading's own line is shorter than the chip)
 	local extra = math.max(0, top + h - (8 + line) - 2) -- (the 2 is the gap the line already keeps)
-	if w.count then w.count:ClearAllPoints(); w.count:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -2 - extra) end
+	if w.count then w.count:ClearAllPoints(); w.count:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -(w.countGap or 2) - extra) end
 	w.chipWide = true
 	c:Show()
 end

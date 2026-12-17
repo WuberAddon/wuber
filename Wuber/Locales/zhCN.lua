@@ -4567,6 +4567,10 @@ L["Two Warlocks in one crew: with \"Take the next rider while one is on the way\
 L["The same setting brings up your next rider sooner."] = "The same setting brings up your next rider sooner."
 L["Chat requests are read better, and status texts now say only what Wuber knows."] = "Chat requests are read better, and status texts now say only what Wuber knows."
 
+-- Net/Slots.lua (the line while Wuber is off its own channel)
+L["Too many chat channels for Wuber. Leave one: type /leave and its number."] = "聊天频道太多，Wuber无法加入。请退出一个：输入 /leave 加频道编号。"
+L["Wuber isn't on its channel. It keeps trying; whispers still work."] = "Wuber不在自己的频道里。它会继续尝试，密语仍然可用。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "接单中 · 乘客看到你在 %s（%s）"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "乘客可见：过去10分钟有 %d 人询问"

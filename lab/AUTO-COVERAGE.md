@@ -218,6 +218,12 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | hide_names_home | AutoLayout2.lua | folded+unfolded |
 | hide_names_confirm | AutoLayout2.lua | folded+unfolded |
 | hide_names_customers | AutoLayout2.lua | folded+unfolded |
+| where_channel_full | AutoLayout2.lua | folded |
+| where_channel_kept | AutoLayout2.lua | folded |
+| home_channel_full | AutoLayout2.lua | folded |
+| home_channel_empty | AutoLayout2.lua | folded |
+| console_channel_full | AutoLayout2.lua | folded |
+| console_channel_kept | AutoLayout2.lua | folded |
 | pay_part | AutoLayout2.lua | folded+unfolded |
 | sorry_why_helper | AutoLayout2.lua | folded |
 | sorry_why_crew | AutoLayout2.lua | folded |

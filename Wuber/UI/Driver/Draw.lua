@@ -1822,7 +1822,7 @@ local function drawOpenHeader(v, y)
 	return y + h + (h <= 22 and 4 or 8)
 end
 
-local function drawConsoleNote(v, field, y, text, tone)
+local function drawConsoleNote(v, field, y, text, tone, lines)
 	if not text then
 		if v[field] then v[field]:Hide() end
 		return y
@@ -1831,7 +1831,7 @@ local function drawConsoleNote(v, field, y, text, tone)
 	if not fs then
 		fs = T.Text(v.scroll.content, "caption", tone or "gold", "LEFT", "bold")
 		fs:SetWidth(SLOT_W)
-		T.Lines(fs, 2)
+		T.Lines(fs, lines or 2)
 		v[field] = fs
 	end
 	fs:SetTextColor(T.RGB(tone or "gold"))
@@ -1840,6 +1840,13 @@ local function drawConsoleNote(v, field, y, text, tone)
 	fs:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD + 2, -y)
 	fs:Show()
 	return y + math.max(16, math.ceil(N(fs:GetStringHeight()) or 16)) + 6
+end
+
+-- (2.8) the line while Wuber cannot get on its own channel (W.ChannelNote). While Open, "Can riders see you?" says it
+-- where that row is in the build (D.DrawReach): never twice.
+local function drawChannelNote(v, y)
+	local text = not (D.DrawReach and dr("IsOpen") == true) and W.ChannelNote and W.ChannelNote() or nil
+	return drawConsoleNote(v, "channelNote", y, text, "gold", 3)
 end
 
 local function drawShiftTimer(v, y)
@@ -1902,7 +1909,7 @@ local function drawConsole(v)
 	drawStatus(v)
 	drawSlot(v)
 	drawControls(v)
-	local y = 2
+	local y = drawChannelNote(v, 2)
 	local pioNo = T.PioneerLook(W.myKey) == "driver" and type(W.PioneerNo) == "function" and W.PioneerNo(W.myKey) or nil
 	y = drawConsoleNote(v, "pioneerLine", y, pioNo and W.Lf("Pioneer Driver No. %d", pioNo) or nil, "teal")
 	y = drawOpenHeader(v, y)
