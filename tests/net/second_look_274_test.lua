@@ -49,3 +49,37 @@ for _, who in ipairs({ "rider", "driver on shift" }) do
 		T.clean(w)
 	end)
 end
+
+-- (fix) A /reload inside the login's wait: a name of ours already on /1 is not left, and the wait keeps the login's clock
+-- (a player who left General and Trade is on the network by ~95 s after the login, not 75 s after the /reload).
+test("second look 274: a name of ours on /1 at a /reload inside the wait, no General or Trade: not left", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR, { channels = 0 })
+	r.player.channels = {}
+	w:advance(20)
+	r.env.JoinTemporaryChannel(r.W.Mod("Net.Channels").Name(1)) -- (the player, or the game, put the faction's name on /1)
+	local B = r.W.Mod("Net.Base")
+	local low
+	for _, ch in ipairs(r.player.channels) do if B.isOurChannel(ch.name) then low = math.min(low or 99, ch.index) end end
+	ok((low or 99) <= 2, "setup: a name of ours on /1 or /2 (" .. describe(r) .. ")")
+	local r2 = w:reload(r)
+	local leaves = countLeaves(r2)
+	for _ = 1, 24 do w:advance(5) end
+	eq(leaves.count, 0, "no leave after the /reload (left: " .. table.concat(leaves.names, ", ") .. "; " .. describe(r2) .. ")")
+	ok(r2.W.OnNetwork(), "on the network (" .. describe(r2) .. ")")
+	T.clean(w)
+end)
+
+test("second look 274: a /reload inside the wait keeps the login's clock: joined by ~95 s after the login", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR, { channels = 0 })
+	-- (two old channels of the player's, none of the game's: only the wait for /1 and /2 holds the join)
+	r.player.channels = { { index = 7, name = "WuberSlotA" }, { index = 8, name = "WuberProbe8" } }
+	local t0 = w.time
+	w:advance(40)
+	ok(not r.W.OnNetwork(), "setup: still waiting at 40 s (" .. describe(r) .. ")")
+	local r2 = w:reload(r)
+	while w.time - t0 < 95 and not r2.W.OnNetwork() do w:advance(5) end
+	ok(r2.W.OnNetwork(), "on the network by 95 s after the login (" .. (w.time - t0) .. " s; " .. describe(r2) .. ")")
+	T.clean(w)
+end)

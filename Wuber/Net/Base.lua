@@ -1152,6 +1152,24 @@ local function keepFreeWaiting()
 	return t - keepFreeSince < KEEP_FREE_WAIT
 end
 
+-- (2.7.4 second look) A /reload is the same session: the game keeps the channel list as it was, so nothing of the
+-- game's is still arriving. The wait's start (GetTime runs on through a /reload) is kept in WuberDB at PLAYER_LOGOUT and
+-- taken back at the reload's PLAYER_ENTERING_WORLD; a fresh login starts it again. After a /reload nothing is given back
+-- (reloaded): a name of ours already on /1 or /2 is where the first wait left it, and leaving it put a player who left
+-- General and Trade off the network for most of a new 75 s wait on every /reload. Before PLAYER_ENTERING_WORLD it is not
+-- known which of the two this is, so nothing is given back yet (a join still waits: holdGameNumbers).
+local entered, reloaded = false, false
+W.On("PLAYER_LOGOUT", function()
+	if W.db and keepFreeSince then W.db.keepFreeSince = keepFreeSince end
+end)
+W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReloadingUi)
+	if not (isInitialLogin or isReloadingUi) then return end -- (a loading screen inside the session)
+	local saved = W.db and num(W.db.keepFreeSince) or nil
+	if W.db then W.db.keepFreeSince = nil end
+	entered, reloaded = true, isReloadingUi and true or false
+	if reloaded and saved and saved <= now() then keepFreeSince = saved end
+end)
+
 -- Whether a join of ours must still wait for /1 or /2: free, and the session's KEEP_FREE_WAIT not over.
 local function holdGameNumbers()
 	return keepFreeWaiting() and gameNumbersFree()
@@ -1258,6 +1276,7 @@ end
 local gaveBackName = {}
 local function giveBackGameNumbers()
 	if type(LeaveChannelByName) ~= "function" then return end
+	if not entered or reloaded then return end -- (a /reload keeps the list: nothing of the game's is still to come)
 	if not keepFreeWaiting() then return end
 	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next update or the 10 s check)
 	for _, name in ipairs(ourJoined()) do
