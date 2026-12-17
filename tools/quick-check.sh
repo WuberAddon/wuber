@@ -213,10 +213,13 @@ esac
 PART_TIMEOUT="${WUBER_QUICK_PART_TIMEOUT:-600}"
 case "$PART_TIMEOUT" in ''|*[!0-9]*) PART_TIMEOUT=600 ;; esac
 # The part chunks are sized from tests/fixtures/test-times.txt (tools/quick-plan.lua): as many as it takes for each to be planned
-# at about half the limit; the queue below runs JOBS of them at a time and the rest after. A hosted runner keeps the round
-# robin below (its jobs are planned by the workflow), and so does a tree with no planner or a planner that fails.
+# at about half the limit; the queue below runs JOBS of them at a time and the rest after. A hosted runner plans them too, at an
+# eighth of its limit: the recorded times are plain runs on this PC, the runner is slower and runs them under the surface guard
+# (the round robin by name put net/channel_floor_265_test and net/names_news_test in one chunk, which ran past 2400 s). A tree
+# with no planner, or a planner that fails, keeps the round robin below.
 plan=""
-if [ -n "$parts" ] && [ "${GITHUB_ACTIONS:-}" != true ] && [ -f tools/quick-plan.lua ]; then
+plan_target=$((PART_TIMEOUT / 2)); [ "${GITHUB_ACTIONS:-}" = true ] && plan_target=$((PART_TIMEOUT / 8))
+if [ -n "$parts" ] && [ -f tools/quick-plan.lua ]; then
   IFS=',' read -r -a _parts <<< "$parts"
   : > "$tmp/list.out"
   # (200 parts a call: a Windows command line holds about 32,000 characters)
@@ -224,7 +227,7 @@ if [ -n "$parts" ] && [ "${GITHUB_ACTIONS:-}" != true ] && [ -f tools/quick-plan
     batch=$(printf '%s,' "${_parts[@]:i:200}")
     WUBER_LIST_PARTS=1 timeout "$PART_TIMEOUT" "$LUA" tests/run.lua --files="${batch%,}" >> "$tmp/list.out" 2>&1
   done
-  plan=$("$LUA" tools/quick-plan.lua --list="$tmp/list.out" --parts="$parts" --out="$tmp" --target=$((PART_TIMEOUT / 2)) --jobs="$JOBS" --times=tests/fixtures/test-times.txt | tr -d '\r' | grep '^pchunk')
+  plan=$("$LUA" tools/quick-plan.lua --list="$tmp/list.out" --parts="$parts" --out="$tmp" --target="$plan_target" --jobs="$JOBS" --times=tests/fixtures/test-times.txt | tr -d '\r' | grep '^pchunk')
   [ -n "$plan" ] || notes+=("the chunk planner gave nothing (tools/quick-plan.lua): the parts are dealt by name")
 fi
 if [ -n "$plan" ]; then
