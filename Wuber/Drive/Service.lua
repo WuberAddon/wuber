@@ -677,8 +677,9 @@ function DR.NameOf(k)
 end
 
 -- Whether a key may summon for this crew: me as a Warlock, or a crew Warlock (with or
--- without Wuber).
+-- without Wuber) who can summon at all (DR.CantSummon).
 local function lockKey(k)
+	if DR.CantSummon(k) then return false end
 	if k == myKey() then return DR.IsWarlock() end
 	local m = DR.CrewEntry(k)
 	if m then return m.role == "lock" end
@@ -804,9 +805,9 @@ function DR.CastOrder(place)
 		end
 		return keys
 	end
-	if DR.IsWarlock() and atPlace(myKey(), place) then keys[1] = myKey() end
+	if DR.IsWarlock() and not DR.CantSummon(myKey()) and atPlace(myKey(), place) then keys[1] = myKey() end
 	for key in pairs(DR.peers) do
-		if DR.TrustKey(key) and DR.units[key] and peerIsLock(key) and atPlace(key, place) then keys[#keys + 1] = key end
+		if DR.TrustKey(key) and DR.units[key] and peerIsLock(key) and not DR.CantSummon(key) and atPlace(key, place) then keys[#keys + 1] = key end
 	end
 	local main = DR.MainCaster()
 	table.sort(keys, function(a, b)
@@ -851,11 +852,12 @@ function DR.CanCast(key)
 	if DR.units[key] and not DR.SummonerHasApp(key) then
 		-- a summoner without Wuber: we can't see shards or cooldown; in the group is enough
 		local m = DR.CrewEntry(key)
-		if m and m.role == "lock" then return true end
+		if m and m.role == "lock" and not DR.CantSummon(key) then return true end
 	end
 	local peer = DR.peers[key]
 	if not peer or not DR.units[key] then return false, W.L["not in the group"] end
 	if not peerIsLock(key) then return false, W.L["is not a Warlock"] end
+	if DR.CantSummon(key) then return false, W.L["does not know the summoning spell"] end
 	if now - (peer.at or 0) > 45 then return false, W.L["its window is silent"] end
 	if opts.needShards and peer.shards == 0 then return false, W.L["has no Soul Shards"] end
 	if (peer.cdUntil or 0) > now then return false, W.L["summon on cooldown"] end

@@ -150,6 +150,7 @@ local function paintPerson(r, p, mode, picks)
 	r.picks = picks
 	r.name:SetText(W.ShowName(S(p.name) or "?", "driver", "as"))
 	local role = p.role or classRole(p.class)
+	if role == "lock" and p.key and dr("CantSummon", p.key) == true then role = "helper" end -- (too low for the summoning spell: clicks)
 	T.SetIcon(r.icon, role == "lock" and "summon" or "ride")
 	r.icon:SetVertexColor(T.RGB(role == "lock" and "glow" or "white"))
 	local live, colour, anyway = offerState(p.key, p.name)

@@ -155,7 +155,7 @@ local function crewRole(key)
 	local crew = call("Crew")
 	if type(crew) ~= "table" then return nil end
 	for _, m in ipairs(crew) do
-		if type(m) == "table" and m.key == key then return m.role end
+		if type(m) == "table" and m.key == key then return m.warlock and "lock" or m.role end -- (a Warlock's window, one who only clicks too)
 	end
 	return nil
 end

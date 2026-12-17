@@ -637,7 +637,7 @@ end
 local WHY_VERSION = "2.7.5" -- the first Wuber that sends the setting to its crew (CFG field 15)
 function DR.PortalWhy(caster)
 	local n = DR.PortalClickers(W.myKey, true, caster)
-	if mode() == "raid" or not W.IsWarlock() then return nil, nil, n end
+	if mode() == "raid" or not W.IsWarlock() or call("CantSummon", W.myKey) == true then return nil, nil, n end -- (clicks, like any other class)
 	local on = call("TakesNext") == true
 	if not on and call("Opt", "takeNextRider") ~= true then return "off", nil, n end
 	if n < (DR.CLICKERS or 2) then return n == 0 and "nobody" or "clicker", nil, n end
@@ -1357,6 +1357,7 @@ local function whyLine()
 	local id, _, n = DR.PortalWhy(caster)
 	local why
 	if not W.IsWarlock() then why = "not a Warlock"
+	elseif call("CantSummon", W.myKey) == true then why = "this Warlock does not know the summoning spell"
 	elseif mode() == "raid" then why = "raid summons"
 	elseif id == "off" then why = WHY_DEBUG.off
 	elseif not caster then why = "no other Warlock in your crew"

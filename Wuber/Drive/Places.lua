@@ -1106,16 +1106,18 @@ function DR.WorkStations()
 	if #chosen > 0 then
 		for _, k in ipairs(chosen) do keys[#keys + 1] = k end
 	else
-		if DR.IsWarlock() then keys[1] = W.myKey end
 		local lst = {}
 		for k in pairs(DR.units) do
 			local m = DR.CrewEntry(k)
 			local peer = DR.peers[k]
-			if (m and m.role == "lock" and (m.app == false or peer)) or (peer and peer.role == "L" and DR.TrustKey(k)) then
+			if ((m and m.role == "lock" and (m.app == false or peer)) or (peer and peer.role == "L" and DR.TrustKey(k)))
+				and not DR.CantSummon(k) then
 				lst[#lst + 1] = k
 			end
 		end
 		table.sort(lst)
+		-- (I cannot summon and another Warlock can: I am a helper at their station)
+		if DR.IsWarlock() and (#lst == 0 or not DR.CantSummon(W.myKey)) then keys[1] = W.myKey end
 		for _, k in ipairs(lst) do keys[#keys + 1] = k end
 	end
 	local function stationAt(place, map)
