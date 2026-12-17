@@ -16,7 +16,7 @@ local function setupRide(w, opts)
 	}
 	ok(r.W.RequestRide(dkey) ~= nil, "ride requested")
 	w:advance(0.5)
-	d.env.InviteUnit(opts.rider or "Rita Rider")
+	d.env.C_PartyInfo.InviteUnit(opts.rider or "Rita Rider")
 	w:advance(1)
 	if not r.W.InGroup() then w:group({ d.player.name, r.player.name }) end
 	if r.W.ride then

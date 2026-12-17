@@ -131,7 +131,7 @@ test("pst01 noparent: W.GamepadUI is true with the gamepad style, false with the
 		local w = T.newWorld()
 		local r = T.rider(w, T.TESTCHAR, { prepare = function(env)
 			env.Enum = env.Enum or {}
-			env.Enum.InputDeviceInterfaceType = enumGamePad and { MouseKeyboard = 0, GamePad = 1 } or nil
+			env.Enum.InputDeviceInterfaceType = enumGamePad and { Mkb = 0, Gamepad = 1 } or nil
 			env.C_InputInterfaceStyle = style and { GetCurrentStyle = function() return style end } or nil
 		end })
 		T.settle(w)
