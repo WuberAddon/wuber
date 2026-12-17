@@ -518,7 +518,7 @@ function DR.PortalWhyLine(id, who)
 	if id == "nobody" then return W.Lf("no clicker from your crew is here, two are needed") end
 	if id == "old" then return W.Lf("%s's Wuber is older than 2.7.5", tostring(who or W.L["a Warlock"])) end
 	if id == "leader" then return W.Lf("your crew leader has the setting off") end
-	if id == "ticked" then return W.Lf("you are not ticked under \"Who summons?\"") end
+	if id == "ticked" then return W.Lf("you are not ticked under %s", '"' .. W.L["Who summons?"] .. '"') end
 	if id == "shards" then return W.Lf("no Soul Shards on this Warlock") end
 	if id == "cooldown" then return W.Lf("your summon is on cooldown") end
 	return nil

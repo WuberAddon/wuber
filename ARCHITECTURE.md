@@ -78,13 +78,13 @@ not the folder.
 | `Wuber/UI/Rider/` | 17 | 14175 |
 | `Wuber/UI/Settings/` | 4 | 4897 |
 | `Wuber/UI/Map/` | 4 | 2674 |
-| `Wuber/Drive/` | 30 | 23875 |
+| `Wuber/Drive/` | 30 | 23877 |
 | `Wuber/UI/Driver/` | 15 | 16638 |
 | `Wuber/Eats/` | 11 | 2900 |
 | `Wuber/UI/Eats/` | 5 | 1859 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 188 | 169456 |
+| total | 188 | 169458 |
 
 ### Modules in load order
 
@@ -1109,7 +1109,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/log_test.lua` (not written yet); standalone: no
 
 #### 128. Drive.Cast
-`Wuber/Drive/Cast.lua`, 1420 lines. Big-button helpers and state, stations, raid assignment, the ritual watcher (spellcast events, DR.CastWatch).
+`Wuber/Drive/Cast.lua`, 1422 lines. Big-button helpers and state, stations, raid assignment, the ritual watcher (spellcast events, DR.CastWatch).
 
 - API: W.Drive, DR.Button, DR.RITUAL_ID, DR.MACRO_MAX, B.state, DR.ButtonStation, DR.calls, DR.RaidAssign, DR.cast, DR.RitualBusy, DR.NextSummon, DR.CastFinish, DR.watching, DR.CastWatch, DR.CasterBusy, DR.PortalClickers, DR.PortalSpare, DR.TurnHold (two Warlocks in one crew: who is in the middle of a summon, who clicks their portal, and whether this Warlock may take the next rider meanwhile; all of it only while DR.TakesNext, "Take the next rider while one is on the way", is on), DR.PortalWhy (why this Warlock clicks all the same: an id, a name, the crew clickers counted here; the words are DR.PortalWhyLine, Drive.Plan), DR.SummonLook, DR.SummonSeen (2.4: the game's own word on a group member's summon, C_IncomingSummon; looked at once a second from DR.CastWatch, never from painting), DR.SummonPending, DR.SummonHeld (2.4, the double-summon guard: DR.NextSummon never gives a rider the game says has a summon waiting; the button's PreClick looks once more first)
 - Uses: (none); Later: (none)

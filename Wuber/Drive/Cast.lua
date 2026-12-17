@@ -1308,7 +1308,9 @@ end
 
 -- /wuber debug: the crew clickers counted here, and why this Warlock would click the other one's portal and not be offered the
 -- next rider (the button's own reason; with no portal up, as if the other Warlock's were).
-local WHY_DEBUG = { off = "the setting is off here", unheard = "the crew leader's settings were not heard yet" }
+-- (people paste it: no name in it)
+local WHY_DEBUG = { off = "the setting is off here", unheard = "the crew leader's settings were not heard yet",
+	old = "the crew leader's Wuber is older than " .. WHY_VERSION }
 local function whyLine()
 	local _, caster = DR.RitualBusy(myStation())
 	if caster == nil or caster == W.myKey then
@@ -1317,7 +1319,7 @@ local function whyLine()
 			if k ~= W.myKey then caster = k break end
 		end
 	end
-	local id, who, n = DR.PortalWhy(caster)
+	local id, _, n = DR.PortalWhy(caster)
 	local why
 	if not W.IsWarlock() then why = "not a Warlock"
 	elseif mode() == "raid" then why = "raid summons"
@@ -1325,7 +1327,7 @@ local function whyLine()
 	elseif not caster then why = "no other Warlock in your crew"
 	elseif id == "turn" and two.one then why = "this game takes one portal at a time"
 	elseif id == "turn" then why = DR.PortalSpare(myStation()) and "nothing stands in the way" or "it is another Warlock's turn"
-	else why = WHY_DEBUG[id] or call("PortalWhyLine", id, who and DR.peers[who] and short(DR.peers[who].name)) or "not known" end
+	else why = WHY_DEBUG[id] or call("PortalWhyLine", id) or "not known" end
 	return ("Crew clickers counted here: %d. Why click and not the next rider: %s."):format(n, why)
 end
 

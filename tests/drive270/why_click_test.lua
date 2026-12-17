@@ -86,6 +86,7 @@ end)
 test("why click: the crew leader's Wuber is older than the setting (only when its version was heard)", function()
 	local w, _, bea = portalUp({ own = true, version = "2.7.4" })
 	reads(bea, "Ana's Wuber is older than 2.7.5")
+	debugSays(bea, 2, "the crew leader's Wuber is older than 2.7.5")
 	bea.W.Drive.peers[key(ANA)].version = "?"
 	reads(bea, "your crew leader has the setting off", "the version is not known: not said")
 	T.clean(w)
