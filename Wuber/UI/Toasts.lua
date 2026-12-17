@@ -360,6 +360,12 @@ UI.ToastPlace = function() toastPlace() return toastX, toastTop end
 
 -- (round 11) whether a toast is on screen (Net.Update waits for it to go before its own)
 function UI.ToastShowing() return #toasts > 0 end
+-- (cards clear) the toasts on screen, top first (a copy): UI.Bird draws its cards above one that lies over them
+function UI.ToastFrames()
+	local out = {}
+	for i, t in ipairs(toasts) do out[i] = t end
+	return out
+end
 
 -- a toast grows taller to hold its whole text (never cut): a 2 line toast is TOAST_H, each line more adds TOAST_LINE
 local TOAST_LINE, TOAST_ROOM = 17, 251 -- the text's width: TOAST_W less the icon (13 + 30 + 12) and the right margin 14
