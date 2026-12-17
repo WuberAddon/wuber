@@ -72,7 +72,7 @@ not the folder.
 | `Wuber/Core/` | 13 | 6888 |
 | `Wuber/Locales/` | 9 | 43329 |
 | `Wuber/Net/` | 39 | 25475 |
-| `Wuber/Theme/` | 6 | 6772 |
+| `Wuber/Theme/` | 6 | 6829 |
 | `Wuber/FX/` | 4 | 3884 |
 | `Wuber/UI/` | 22 | 14679 |
 | `Wuber/UI/Rider/` | 17 | 14293 |
@@ -84,7 +84,7 @@ not the folder.
 | `Wuber/UI/Eats/` | 5 | 1868 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 189 | 171496 |
+| total | 189 | 171553 |
 
 ### Modules in load order
 
@@ -589,7 +589,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/theme/tokens_test.lua`; standalone: no
 
 #### 63. Theme.Anim
-`Wuber/Theme/Anim.lua`, 999 lines. T.Animate (A.*): fades, moves, slides, pops, zooms, taps, pulses, spinners, staggers; T.Tween; the motion tokens, Reduce motion, timed glides and pages that slide (A.Push, A.PopPage).
+`Wuber/Theme/Anim.lua`, 1056 lines. T.Animate (A.*): fades, moves, slides, pops, zooms, taps, pulses, spinners, staggers; T.Tween; the motion tokens, Reduce motion, timed glides and pages that slide (A.Push, A.PopPage).
 
 - API: T.Animate, T.HasText, A.Stop, A.FadeIn, A.FadeOut, A.Move, A.SlideUp, A.SlideIn, A.SlideOut, A.Pop, A.ZoomIn, A.ZoomOut, A.Tap, Pulse:Stop, Pulse:Start, Pulse:SetColor, Pulse:SetShown, A.Pulse, Spin:Start, Spin:Stop, A.Spin, A.SpinSet, A.Stagger, T.Tween, T.MOTION, T.ReduceMotion, T.Glide, T.GlideStop, A.Push, A.PopPage, A.StopPage
 - Uses: Theme.Tokens; Later: (none)
