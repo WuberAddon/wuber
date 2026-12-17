@@ -10,7 +10,7 @@ local function mk(opts)
 	local w = T.newWorld()
 	opts = opts or {}
 	local c = w:addClient("Test Pilot", { spot = "Orgrimmar", class = "WARLOCK", addons = { "WuberFxOld" }, allowMissing = true,
-		prepare = function(env) env.WuberNoSuchApi = function() return 1 end env.CastSpellByName = function() end env.C_Map.NoSuchThing = function() return 1 end end })
+		prepare = function(env) env.InviteUnit = function() end --[[ gone from the client (H.GONE); the fixture keeps the old shape ]] env.WuberNoSuchApi = function() return 1 end env.CastSpellByName = function() end env.C_Map.NoSuchThing = function() return 1 end end })
 	T.settle(w)
 	return w, c
 end
