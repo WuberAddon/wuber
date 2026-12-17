@@ -335,7 +335,7 @@ test("say thanks: off in Settings, whispers off, in combat, in an instance: no c
 	W.db.thankSellers = true W.Fire("SETTINGS", "thankSellers") w:advance(1)
 	ok(card(r), "on again")
 	local mode = W.Drive.ChatMode
-	W.Drive.ChatMode = function() return "off" end
+	W.Drive.ChatMode = function() return "off" end -- stub: the real one gives the driver's whisper mode ("off": whispers switched off); only its answer matters here
 	W.UI.Refresh(true) w:advance(1)
 	ok(not card(r), "whispers off")
 	W.Drive.ChatMode = mode
@@ -344,7 +344,7 @@ test("say thanks: off in Settings, whispers off, in combat, in an instance: no c
 	w:leaveCombat(r) w:advance(1)
 	ok(card(r), "after the fight")
 	local inside = W.InInstance
-	W.InInstance = function() return true end
+	W.InInstance = function() return true end -- stub: the real one asks IsInInstance, and the fake game has no dungeon to walk into
 	W.UI.Refresh(true) w:advance(1)
 	ok(not card(r), "in an instance")
 	W.InInstance = inside
