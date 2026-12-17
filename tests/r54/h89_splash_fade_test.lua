@@ -39,7 +39,7 @@ test("#89: universal.layout reports nothing while the splash fades out, and stil
 	ok(ui.splash:IsShown(), "control: the splash frame is still fading")
 	eq(look(ctx, p), nil, "a look inside the fade reports no layout finding")
 	-- the fade ends: the frame is hidden, so the promise judges the page again
-	ctx:advance(1.5)
+	ctx:advance(6.5) -- (and the milestone card is up: it waits 5 s after the summon's loading screen, W.QuietWhy)
 	ok(not ui.splash:IsShown(), "control: the splash frame is hidden once the fade has ended")
 	eq(look(ctx, p), nil, "control: the settled page is clean")
 	-- a real overlap after the fade: one page text moved onto another

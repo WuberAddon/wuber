@@ -43,7 +43,7 @@ test("AUD-103: dragging the big button while the phone is open keeps its place w
 	w:advance(2)
 	ok(math.abs(cy(env, b) - dropped0) < 5, ("control: full size, dragged to y %.0f, still there after a moment (y %.0f)"):format(dropped0, cy(env, b)))
 	DR.ResetPosition()
-	w:advance(1)
+	w:advance(12) -- (the "Time to advertise" note waits for the tip before it: let it go, it would lie over the button)
 	-- the phone open on the Drive tab: the button is shrunk to fit beside it
 	W.UI.Toggle(true) w:advance(1) W.UI.SelectTab("Drive") w:advance(0.5)
 	W.Driver.ShowScreen("customers") w:advance(2)
