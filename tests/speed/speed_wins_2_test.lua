@@ -10,6 +10,7 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local Scenes = dofile(T.dir .. "/speed/scenes.lua")
+local allocKB = dofile(T.dir .. "/lib/alloc.lua")(H)
 
 local function N(v) return type(v) == "number" and v == v and v or nil end
 
@@ -281,24 +282,39 @@ local function toMessages(H_, opts)
 end
 
 test("speed: (wins 2) the first open of the driver's Messages screen allocates under 6,000 KB (was 16,800)", function()
+	local w, c = toMessages(H)
+	local kb = allocKB(function() c.W.Driver.ShowScreen("messages") end)
+	print(string.format("speed: Messages, first open: %.0f KB", kb))
+	ok(kb < 6000, string.format("the first open allocates %.0f KB (budget 6,000; it was 16,800)", kb))
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
+-- guard: infra (the figure above was 2.6 to 6.6 MB for the same code, by the wrappers the shard's earlier tests had left)
+test("speed: (wins 2) the KB a screen allocates is the same under wrappers other tests left on the widget maker", function()
 	local function firstOpen()
 		local w, c = toMessages(H)
-		collectgarbage("collect")
-		collectgarbage("stop")
-		local before = collectgarbage("count")
-		c.W.Driver.ShowScreen("messages")
-		local kb = collectgarbage("count") - before
-		collectgarbage("restart")
-		print(string.format("speed: Messages, first open: %.0f KB", kb))
-		eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+		local kb = allocKB(function() c.W.Driver.ShowScreen("messages") end)
 		T.clean(w)
 		return kb
 	end
-	local kb = firstOpen()
-	-- Lua's own string table doubles in one step when a long shard has made enough strings (4 MB on a 64-bit build). That is not
-	-- the screen's, and it can land in one measurement only: over the budget, a first open in a fresh world is measured once more.
-	if kb >= 6000 then kb = math.min(kb, firstOpen()) end
-	ok(kb < 6000, string.format("the first open allocates %.0f KB (budget 6,000; it was 16,800)", kb))
+	local plain = firstOpen()
+	local real, made = H.newWidget, 0
+	-- stub: a wrapper that makes 4 KB of garbage for every widget, as a stacked tagger does, and passes the call on
+	local function costly(...)
+		made = made + 1
+		local junk = {}
+		for i = 1, 128 do junk[i] = i end
+		return real(...)
+	end
+	H.newWidget = costly
+	local ran, kb = pcall(firstOpen)
+	local left = H.newWidget
+	H.newWidget = real
+	ok(ran, "the screen opens under the wrapper: " .. tostring(kb))
+	ok(left == costly, "the wrapper is put back after the measurement")
+	ok(made > 100, "control: the wrapper was in while the world was built (" .. made .. ")")
+	ok(math.abs(kb - plain) < 100, string.format("the same figure: %.0f KB, under the wrapper %.0f KB", plain, kb))
 end)
 
 for _, size in ipairs({ { 1920, 1080 }, { 1365, 768 }, { 1024, 640 } }) do

@@ -2809,6 +2809,7 @@ function H.newWidget(client, otype, name, parent, kind)
 	if kind == "frame" then client.frames[#client.frames + 1] = obj end
 	return obj
 end
+H.bareNewWidget = H.newWidget -- (the maker itself, under any wrapper a test file leaves on H.newWidget: tests/lib/alloc.lua)
 
 -- Blizzard's templates the addon may use
 local TEMPLATES = {}
