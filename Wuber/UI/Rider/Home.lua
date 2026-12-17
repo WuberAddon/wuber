@@ -867,14 +867,14 @@ local function pickWhereTiles(all)
 	local maxC, counts, uCounts, minPrice, order, openTotal = whereMaxCopper(), {}, {}, {}, {}, 0
 	for _, d in ipairs(all or {}) do
 		if isOpenBookable(d) then
-			openTotal = openTotal + 1
 			local dest = S(d.dest)
+			local price = N(d.price) or 0
+			if price <= maxC then openTotal = openTotal + 1 end
 			if dest and dest ~= "" and dest ~= "Unknown" then
 				local p = type(W.FindPlace) == "function" and call(W.FindPlace, dest) or nil
 				local name = type(p) == "table" and S(p.name) or dest
 				if not counts[name] then counts[name], uCounts[name], order[#order + 1] = 0, 0, name end
 				counts[name] = counts[name] + 1
-				local price = N(d.price) or 0
 				if price <= maxC then uCounts[name] = uCounts[name] + 1; if not minPrice[name] or price < minPrice[name] then minPrice[name] = price end end
 			end
 		end
@@ -1234,6 +1234,10 @@ local function buildHome(body)
 		s.hintOn = (not hasOM) and ui.openMapHintOn == true and not (W.db and W.db.openMapHint) -- (design 2) the last row of the list: UI.LayoutCards shows it
 		local f = ui.filter
 		s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
+		-- the list bar: Open now leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
+		local hiddenN = 0
+		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list) end
+		s.barPushed = false
 		local open = 0
 		for _, d in ipairs(list) do
 			if d.state == "open" then open = open + 1 end
@@ -1241,10 +1245,6 @@ local function buildHome(body)
 		local showCount = adv and #list > 0
 		s.count:SetText(showCount and W.Lf("%d open · %d online", open, #list) or "")
 		setShown(s.count, showCount)
-		-- the list bar: Open now leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
-		local hiddenN = 0
-		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list) end
-		s.barPushed = false
 		-- the bell (a place searched) sits right of the header; the count moves left of it
 		local place = f and f.place
 		-- (design 1, K) with no driver listed the empty state has its own "Tell me when one opens" button

@@ -959,6 +959,7 @@ local function heardWhisper(kind, key, sender, p)
 			local app = DR.apps[key]
 			local class = (app and app.class) or (DR.UnitClassKey and DR.UnitClassKey(key))
 			local role = (class == "WARLOCK" or (app and app.role == "L") or p[3] == "L") and "lock" or "helper"
+			local fresh = DR.CrewEntry(key) == nil
 			if not DR.SetCrewMember(o.name or sender, role, true) then
 				-- the crew is full (8 beside the captain): she is not in the list, so tell her
 				o.state = "no"
@@ -968,8 +969,12 @@ local function heardWhisper(kind, key, sender, p)
 				return
 			end
 			o.state = "yes"
-			-- a raid pick summons; so does a Warlock who joins a runner that is no Warlock
-			if role == "lock" and DR.AddSummoner and (o.kind == "raid" or (DR.Role() == "driver" and not DR.IsWarlock())) then
+			-- a raid pick summons; so does a Warlock who joins a runner that is no Warlock, and one who joins after the setup
+			-- wrote down who summons (with nobody there yet: the driver alone): last in the order. One already in the crew
+			-- stays as the driver ticked them.
+			local chosen = DR.char().summoners
+			if role == "lock" and DR.AddSummoner and (o.kind == "raid" or (DR.Role() == "driver" and not DR.IsWarlock())
+				or (fresh and type(chosen) == "table" and #chosen > 0)) then
 				DR.AddSummoner(o.name or sender)
 			end
 			local list = DR.CrewList()
