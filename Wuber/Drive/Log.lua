@@ -73,7 +73,26 @@ local function now()
 	return math.floor(GetTime())
 end
 
-local function hourKey(t) return date("%Y%m%d%H", t) end
+-- (memory and speed pass) date() of a time, remembered by its minute: every second of a minute has the same date, hour
+-- and weekday in every time zone (offsets, and their summer changes, are whole minutes). The driver console asks for
+-- the hour of every ask in the log (up to 2,000) on each redraw: one call to the client a minute instead. At most 4,096
+-- minutes are kept; then the memory starts again.
+local function dateByMinute(fmt)
+	local memo, n = {}, 0
+	return function(t)
+		if type(t) ~= "number" then return date(fmt, t) end
+		local m = math.floor(t / 60)
+		local v = memo[m]
+		if v == nil then
+			v = date(fmt, t)
+			if n >= 4096 then memo, n = {}, 0 end
+			memo[m], n = v, n + 1
+		end
+		return v
+	end
+end
+local hourKey = dateByMinute("%Y%m%d%H")
+local hourText, wdayText = dateByMinute("%H"), dateByMinute("%w")
 
 -- epoch seconds of an hour key ("2026111719" -> 19:00 that day, local time)
 local function keyTime(k)
@@ -836,8 +855,8 @@ function DR.LogTotals(since, scope)
 	return t
 end
 
-local function hourOf(at) return tonumber(date("%H", at)) end
-local function wdayOf(at) return tonumber(date("%w", at)) end -- 0 = Sunday
+local function hourOf(at) return tonumber(hourText(at)) end
+local function wdayOf(at) return tonumber(wdayText(at)) end -- 0 = Sunday
 
 -- By hour of day (0..23, local) over the period: gold, rides, open minutes, asks.
 function DR.Hours(days, scope)

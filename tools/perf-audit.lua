@@ -11,6 +11,8 @@
 -- and the memory counter is read at each crossing with the collector stopped. Prints own_garbage_kb_per_minute_avg,
 -- fake_garbage_kb_per_minute_avg (the two add up to garbage_kb_per_minute_avg), own_garbage_kb_per_minute_after_10
 -- (minutes 11 on; n/a for a shorter run), calls_total and one calls_<method>=N line per game function Wuber called.
+-- --where name,name (implies --own): for each named game function (as in calls_<name>, e.g. date,issecretvalue,GetTop) also
+-- the addon lines that call it, most first: where_<name>_NN=<line> < <its caller> < ... (six deep) | calls=N.
 -- One thing runs addon code and still counts as the fake game: to answer a text's width the fake borrows Wuber's own
 -- measure (T.TextWidth); in the real game that work is the client's.
 -- --addon dir measures another copy of the addon (the folder must be named Wuber).
@@ -18,6 +20,7 @@
 local here = (arg and arg[0] or "tools/perf-audit.lua"):gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
 local root = here .. "/.."
 local role, minutes, profile, outpath, byFunc, own, addonDir = "driver", 60, false, nil, false, false, nil
+local whereOf = nil -- --where name,name: with --own, which addon lines call these game functions
 do
 	local i = 1
 	while arg[i] do
@@ -27,12 +30,17 @@ do
 		elseif arg[i] == "--funcs" then profile, byFunc = true, true -- profile by function (file:line it starts) instead of by file
 		elseif arg[i] == "--own" then own = true
 		elseif arg[i] == "--addon" then addonDir = arg[i + 1] i = i + 1
+		elseif arg[i] == "--where" then
+			own, whereOf = true, {}
+			for s in (arg[i + 1] or ""):gmatch("[^,%s]+") do whereOf[s] = {} end
+			i = i + 1
 		elseif arg[i] == "--out" then outpath = arg[i + 1] i = i + 1
-		elseif arg[i] == "--help" or arg[i] == "-h" then print("usage: lua5.1 tools/perf-audit.lua [--role driver|rider|control] [--minutes N] [--profile|--funcs|--own] [--addon dir] [--out path]") os.exit(0)
+		elseif arg[i] == "--help" or arg[i] == "-h" then print("usage: lua5.1 tools/perf-audit.lua [--role driver|rider|control|actions] [--minutes N] [--profile|--funcs|--own] [--where name,name] [--addon dir] [--out path]") os.exit(0)
 		end
 		i = i + 1
 	end
 end
+if role == "actions" then own = true end
 if own and profile then print("perf-audit: --own cannot be used with --profile or --funcs") os.exit(2) end
 outpath = outpath or (root .. "/tests/out/perf-" .. role .. (profile and "-prof" or own and "-own" or "") .. ".txt")
 package.path = root .. "/tests/?.lua;" .. package.path
@@ -94,9 +102,27 @@ if own then
 		if w then return w end
 		local calls = acct.calls
 		if name then calls[name] = calls[name] or 0 end
+		local sites = whereOf and name and whereOf[name]
 		w = function(...)
 			local was = acct.mine
-			if was and name and acct.counting then calls[name] = calls[name] + 1 end
+			if was and name and acct.counting then
+				calls[name] = calls[name] + 1
+				if sites then
+					-- the first six addon lines on the stack (C frames such as pcall, tail calls and this tool's wrappers are skipped)
+					local chain, lvl = {}, 2
+					while #chain < 6 and lvl < 24 do
+						local inf = getinfo(lvl, "Sl")
+						if not inf then break end
+						local src = inf.short_src or "?"
+						if inf.what ~= "C" and inf.what ~= "tail" and not src:find("perf-audit.lua", 1, true) and (inf.currentline or 0) > 0 then
+							chain[#chain + 1] = src:gsub("^.*/Wuber/", "") .. ":" .. inf.currentline
+						end
+						lvl = lvl + 1
+					end
+					local key = table.concat(chain, " < ")
+					sites[key] = (sites[key] or 0) + 1
+				end
+			end
 			cross(false)
 			return back(was, fn(...))
 		end
@@ -198,6 +224,19 @@ if own then
 	end
 end
 
+-- --where: the addon lines that made the named calls, most first (the first 12 of each)
+local function emitWhere()
+	local names = {}
+	for name in pairs(whereOf or {}) do names[#names + 1] = name end
+	table.sort(names)
+	for _, name in ipairs(names) do
+		local list = {}
+		for k, n in pairs(whereOf[name]) do list[#list + 1] = { k, n } end
+		table.sort(list, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+		for i = 1, math.min(12, #list) do emit(("where_%s_%02d"):format(name, i), list[i][1] .. " | calls=" .. list[i][2]) end
+	end
+end
+
 -- per-file load cost: each Wuber file's main chunk, KB allocated with the collector stopped
 local loadKB = {}
 local function gcStop() collectgarbage("stop") end
@@ -274,6 +313,103 @@ do
 	baselineKB = full()
 	bw = nil
 	H.release()
+end
+-- --role actions: what each common action costs, one row each (job of the memory and speed pass, Dec 2026). Implies --own.
+-- Rows: seconds of game time, own_kb (garbage the addon's own code made), calls (game functions the addon called; top three
+-- named), msgs / bytes (addon messages the measured window sent, and their text bytes), held_kb (memory still held after a
+-- full collect, minus before; the fake's widgets included). The rider window has 50 drivers known and one real driver window
+-- online; the driver window is a Warlock online with six riders asking and the window open on Drive.
+if role == "actions" then
+	local rows = {}
+	local function callSum()
+		local t, snap = 0, {}
+		for name, n in pairs(acct.calls) do t = t + n snap[name] = n end
+		return t, snap
+	end
+	local function measure(id, label, cl, wo, fn, seconds)
+		local sent = { n = 0, bytes = 0 }
+		local realSend = wo.sendAddon
+		wo.sendAddon = function(self, from, prefix, text, ...)
+			if from == cl then sent.n, sent.bytes = sent.n + 1, sent.bytes + #tostring(text or "") + #tostring(prefix or "") end
+			return realSend(self, from, prefix, text, ...)
+		end
+		local held0 = full()
+		collectgarbage("stop")
+		local c0, snap0 = callSum()
+		acct.start()
+		local okF, err = pcall(fn)
+		local ownKB = acct.stop()
+		local c1, snap1 = callSum()
+		collectgarbage("restart")
+		wo.sendAddon = realSend
+		local held1 = full()
+		local top = {}
+		for name, n in pairs(snap1) do
+			local d = n - (snap0[name] or 0)
+			if d > 0 then top[#top + 1] = { name, d } end
+		end
+		table.sort(top, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+		local names = {}
+		for i = 1, math.min(3, #top) do names[i] = top[i][1] .. ":" .. top[i][2] end
+		rows[#rows + 1] = id
+		emit("action_" .. id, ("secs=%g | own_kb=%.0f | calls=%d | msgs=%d | bytes=%d | held_kb=%.0f | top=%s | %s%s"):format(seconds or 0,
+			ownKB, c1 - c0, sent.n, sent.bytes, held1 - held0, table.concat(names, ","), label, okF and "" or (" | ERROR " .. tostring(err):sub(1, 200))))
+	end
+	-- the rider: 50 drivers known, one real driver window online
+	local rw, rc = Scenes.world(H, { drivers = 50, trips = 30, name = "Plain Rider" })
+	local d = rw:addClient("Drvaa Lift", { spot = "Orgrimmar", class = "WARLOCK", addons = { "Wuber" } })
+	rw:advance(10)
+	pcall(function() d.W.Driver.SetOnline(true) end)
+	rw:advance(30)
+	local U = rc.W.UI
+	measure("open", "open the window (first time)", rc, rw, function() U.Toggle(true) rw:advance(1) end, 1)
+	measure("home_idle", "Home with 50 drivers, 10 s, nothing clicked", rc, rw, function() rw:advance(10) end, 10)
+	measure("home_redraw", "Home redraw with 50 drivers", rc, rw, function() U.RefreshNow() rw:advance(0.1) end, 0.1)
+	measure("map_open", "map with pins: open it", rc, rw, function()
+		if rc.env.WorldMapFrame then rc.env.WorldMapFrame:Show() end
+		rw:advance(1)
+	end, 1)
+	measure("map_idle", "map with pins open, 10 s", rc, rw, function() rw:advance(10) end, 10)
+	measure("explore", "Explore page (open, 2 s)", rc, rw, function() U.Show("flightmap") rw:advance(2) end, 2)
+	measure("explore_back", "Explore -> Home", rc, rw, function() U.Show("home") rw:advance(1) end, 1)
+	measure("booking", "book the driver (driver's page, request, 10 s)", rc, rw, function()
+		U.Show("confirm", "drvaa lift")
+		rw:advance(1)
+		rc.W.RequestRide("drvaa lift")
+		rw:advance(9)
+	end, 10)
+	measure("busy_minute", "busy channel minute: 200 Trade lines, window open", rc, rw, function()
+		for i = 1, 200 do
+			rw:chatFrom("Talker" .. (i % 40), LINES[(i % #LINES) + 1] .. " " .. i, "CHANNEL", "Trade")
+			rw:advance(0.3)
+		end
+	end, 60)
+	measure("rider_closed_minute", "a quiet minute with the window closed", rc, rw, function() U.Toggle(false) rw:advance(60) end, 60)
+	-- the driver
+	local dw, dc = Scenes.world(H, { drivers = 0, trips = 30, name = "Anita Lift" })
+	pcall(dc.W.Driver.SetOnline, true)
+	for i = 1, 6 do
+		local r = "Rider" .. string.char(64 + i) .. "x"
+		dw:addBot(r, { spot = PLACES[(i % #PLACES) + 1] })
+		dw:inject(r, dc.W.Encode("Q", "0"), "WHISPER", dc)
+		dw:advance(1)
+	end
+	dc.W.UI.Toggle(true)
+	measure("drive_open", "Drive tab (driver online, 6 riders asking)", dc, dw, function() dc.W.UI.SelectTab("Drive") dw:advance(1) end, 1)
+	measure("console_minute", "driver console open a minute (busy Trade)", dc, dw, function()
+		for i = 1, 200 do
+			dw:chatFrom("Talker" .. (i % 40), LINES[(i % #LINES) + 1] .. " " .. i, "CHANNEL", "Trade")
+			dw:advance(0.3)
+		end
+	end, 60)
+	measure("console_quiet_minute", "driver console open a quiet minute", dc, dw, function() dw:advance(60) end, 60)
+	measure("driver_closed_minute", "driver online, window closed, a quiet minute", dc, dw, function() dc.W.UI.Toggle(false) dw:advance(60) end, 60)
+	emitWhere()
+	local f = assert(io.open(outpath, "w"))
+	f:write(table.concat(out, "\n"), "\n")
+	f:close()
+	print("perf-audit: wrote " .. outpath)
+	os.exit(0)
 end
 local w, c, riders
 local collect0 = nil
@@ -483,6 +619,7 @@ if own then
 	table.sort(names)
 	emit("calls_total", total)
 	for _, name in ipairs(names) do emit("calls_" .. name, acct.calls[name]) end
+	emitWhere()
 end
 emit("widgets_end", widgetCount())
 do
