@@ -921,6 +921,7 @@ W.On("CANCEL_SUMMON", function()
 	r.summonUp, r.summonNoName = false, nil
 	r.stage, r.stageSeen = "invited", STAGE_ORDER.invited
 	r.offerWatch = (r.offerWatch or 0) + 1
+	if r.ritual and r.ritual.phase == "s" then r.ritual = nil end
 	r.state, r.changed = (W.InGroup() and "ingroup" or "accepted"), now()
 	fireRide(r)
 	-- the game's roster update follows the group exit a moment later: if the group still counted
@@ -1434,7 +1435,7 @@ do
 		return false
 	end
 
-	local function askNext(token)
+	local function askNext(token, noFire)
 		if not booking.active or booking.token ~= token then return nil end
 		while booking.index < #booking.list do
 			booking.index = booking.index + 1
@@ -1455,8 +1456,10 @@ do
 			booking.declinedKeys[entry.key] = "gone"
 		end
 		bookingStop("nobody")
-		W.ride = nil
-		fireRide(nil)
+		if not noFire then
+			W.ride = nil
+			fireRide(nil)
+		end
 		return nil
 	end
 
@@ -1470,7 +1473,7 @@ do
 		end
 		if booking.index < #booking.list then
 			W.ride = nil
-			if askNext(booking.token) then return end
+			if askNext(booking.token, true) then return end
 			W.ride = r
 			finish(r, endState, reason)
 			return

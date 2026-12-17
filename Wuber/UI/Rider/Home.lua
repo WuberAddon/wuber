@@ -887,7 +887,6 @@ local function pickWhereTiles(all)
 	local picks, seen = {}, {}
 	local function addPlace(place, title)
 		if not place or #picks >= 3 or call(W.PlaceUsable, place) == false then return end -- (2.7.0: never another faction's own town)
-		if type(W.AlreadyAt) == "function" and call(W.AlreadyAt, place) then return end
 		for _, k in ipairs(seen) do if samePlace(k, place) then return end end
 		seen[#seen + 1] = place
 		local lp = minPrice[place]

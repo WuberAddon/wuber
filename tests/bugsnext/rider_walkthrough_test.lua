@@ -58,10 +58,12 @@ test("rider walkthrough: second summon after CANCEL_SUMMON updates rider state t
 	w:advance(0.2)
 	eq(r.W.ride.state, "portal", "first summon reached portal")
 
-	-- Summon expires / is cancelled
+	-- Summon expires / is cancelled (also clears stale summon-sent ritual card)
+	r.W.ride.ritual = { phase = "s" }
 	r:fire("CANCEL_SUMMON")
 	w:advance(0.2)
 	ok(r.W.ride.state == "ingroup" or r.W.ride.state == "accepted", "rider reverted after CANCEL_SUMMON")
+	eq(r.W.ride.ritual, nil, "CANCEL_SUMMON clears stale ritual phase s")
 
 	-- Driver starts a second summon
 	a.W.SendStage(rideId, "summoning")
@@ -93,8 +95,31 @@ test("rider walkthrough: declining invite with autoAccept off does not claim Wub
 	if r.W.UI and r.W.UI.Refresh then r.W.UI.Refresh() end
 
 	local shown = T.list(r:visibleTexts())
-	ok(not shown:find("'s group...", 1, true), "should not show Joining spinner after invite declined: " .. shown)
+	ok(not shown:find("Joining ", 1, true), "should not show Joining text/spinner after invite declined: " .. shown)
 	ok(not shown:find("Wuber accepted", 1, true), "should not claim Wuber accepted invite: " .. shown)
+end)
+
+test("rider walkthrough: auto-accepting invite with autoAccept on shows Joining spinner and Wuber accepted tip",
+	function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000, lockEngine = true })
+	T.netOnly(a)
+	local r = T.rider(w, T.ANA, { spot = "Orgrimmar" })
+	r.W.db.autoAccept = true
+	T.goOnline(a)
+	T.settle(w, 2)
+
+	T.requestVia(r, a.player.name)
+	local rideId = r.W.ride and r.W.ride.id
+	r:chatEvent("CHAT_MSG_ADDON", "Wuber", "A~" .. rideId, "WHISPER", a.player.name)
+	w:advance(0.2)
+	r:fire("PARTY_INVITE_REQUEST", a.player.name)
+	w:advance(0.2)
+	eq(r.W.ride.state, "invited", "ride is in invited state")
+	ok(r.W.ride.autoAccepted == true, "ride marked autoAccepted")
+
+	local shown = T.list(r:visibleTexts())
+	ok(shown:find("Wuber accepted", 1, true), "autoAccepted invite shows Wuber accepted tip: " .. shown)
 end)
 
 test("rider walkthrough: Simple mode Where-to count matches bookable-under-cap tiles",
@@ -148,4 +173,11 @@ test("rider walkthrough: Advanced mode header count reflects Open now filter",
 	local shown = T.list(r:visibleTexts())
 	ok(not (shown:find("0 open", 1, true) and shown:find("1 online", 1, true) and shown:find("hidden", 1, true)),
 		"header count still shows online drivers when Open now hides all rows: " .. shown)
+
+	-- Turning Open now back off shows 0 open · 1 online again
+	r:clickText("Open now")
+	w:advance(0.2)
+	local shownAll = T.list(r:visibleTexts())
+	ok(shownAll:find("0 open", 1, true) and shownAll:find("1 online", 1, true),
+		"header count shows 0 open · 1 online when Open now is off: " .. shownAll)
 end)
