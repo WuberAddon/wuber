@@ -252,8 +252,10 @@ local function Tooltip(pin)
 	elseif d.state == "paused" then
 		add(W.L["Paused"], "off")
 	end
-	local team = W.Num(d.team) or 1
-	if team >= 3 then
+	local team = W.Num(d.team) -- (nil: crew unknown, a told row: no helpers line)
+	if not team then
+		-- nothing said
+	elseif team >= 3 then
 		add(W.L["No helpers needed"], "muted")
 	else
 		local n = 3 - math.max(1, math.floor(team))

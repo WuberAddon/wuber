@@ -598,6 +598,7 @@ local function shieldChip(c, level)
 end
 
 local function helpersText(d)
+	if not d.team then return nil end -- (crew unknown: say nothing)
 	if d.team >= 3 then return W.L["No helpers needed"] end
 	if d.onCall then return nil end
 	local n = 3 - d.team
