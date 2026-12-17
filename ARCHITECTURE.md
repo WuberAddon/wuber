@@ -78,13 +78,13 @@ not the folder.
 | `Wuber/UI/Rider/` | 17 | 14280 |
 | `Wuber/UI/Settings/` | 4 | 4902 |
 | `Wuber/UI/Map/` | 4 | 2674 |
-| `Wuber/Drive/` | 30 | 23785 |
+| `Wuber/Drive/` | 30 | 23873 |
 | `Wuber/UI/Driver/` | 15 | 16638 |
 | `Wuber/Eats/` | 11 | 2926 |
 | `Wuber/UI/Eats/` | 5 | 1868 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 188 | 169777 |
+| total | 188 | 169865 |
 
 ### Modules in load order
 
@@ -1013,7 +1013,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/places_test.lua` (not written yet); standalone: no
 
 #### 116. Drive.Careful
-`Wuber/Drive/Careful.lua`, 884 lines. Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
+`Wuber/Drive/Careful.lua`, 972 lines. Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
 
 - API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsPortal, DR.OopsForget, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 - Uses: Drive.Places; Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time), UI.Bug (UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames at run time)
