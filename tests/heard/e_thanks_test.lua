@@ -405,3 +405,22 @@ test("say thanks: with names hidden for a stream the card shows the alias, never
 	ok(not W.Heard.THANKS:find("Dan", 1, true), "and none in the words that go into the chat box")
 	T.clean(w)
 end)
+
+test("say thanks: a seller who runs Wuber after all does not take the thank you for a new request", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA)
+	T.settle(w)
+	local DR = d.W.Drive
+	DR.SetOpen(true)
+	w:advance(5)
+	w:addBot("Dan Rider", {})
+	w:botWhisper("Dan Rider", d, THANKS)
+	w:advance(20)
+	local c = DR.customers[d.W.Key("Dan Rider")]
+	ok(c == nil or c.state == "lead", "at most a line to read, like any whisper: " .. tostring(c and c.state))
+	eq(#w.invites, 0, "nobody is invited")
+	w:botWhisper("Dan Rider", d, "summon pls")
+	w:advance(20)
+	ok(#w.invites > 0, "a real request still is")
+	T.clean(w)
+end)

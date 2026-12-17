@@ -797,7 +797,7 @@ local function buildThanks(body)
 		s.found:SetPara(W.Lf("You found %s in \"Heard in chat\"", who))
 		-- each part hangs under the real height of the one above it, so a longer language grows the card and cuts nothing
 		local y = 42
-		for _, part in ipairs({ { s.q, 8, T.TextHeight and T.TextHeight(s.q) }, { s.why, 14 }, { s.say, 10, 40 }, { s.hint, 18 } }) do
+		for _, part in ipairs({ { s.q, 10, T.TextHeight and T.TextHeight(s.q) }, { s.why, 14 }, { s.say, 10, 40 }, { s.hint, 18 } }) do
 			local r = part[1]
 			r:ClearAllPoints()
 			r:SetPoint("TOP", box, "TOP", 0, -y)
