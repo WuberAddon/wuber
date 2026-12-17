@@ -193,6 +193,7 @@ test("char cache: new saved data, a replaced W.Char or a default added are found
 	eq(DR.char().price, 9000, "the new data's price")
 	-- W.Char replaced: the replacement is asked
 	local real, asked = W.Char, 0
+	-- stub: counts the asks and hands each on to the real W.Char
 	W.Char = function(...) asked = asked + 1 return real(...) end
 	DR.char()
 	ok(asked >= 1, "a replaced W.Char is asked")
@@ -225,6 +226,7 @@ test("char cache: the entry is filled once; a default taken away comes back when
 	local DR = W.Drive
 	local c = DR.char()
 	local real, asked = W.Char, 0
+	-- stub: counts the asks and hands each on to the real W.Char
 	W.Char = function(...) asked = asked + 1 return real(...) end
 	DR.char()
 	local after = asked
@@ -289,6 +291,7 @@ test("char cache: a new character starts from the defaults; the other's settings
 	-- an unknown name: settings for now, nothing saved under "?"
 	W.myKey = "?"
 	local was = W.UnitName
+	-- stub: the game cannot name the player yet (as early in a login)
 	W.UnitName = function() return nil end
 	local tmp = DR.char()
 	eq(type(tmp), "table", "a table for an unknown name")

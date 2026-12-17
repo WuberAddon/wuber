@@ -394,7 +394,7 @@ local lateDefault = { __index = function(t, k)
 		for kk, vv in pairs(v) do copy[kk] = vv end
 		v = copy
 	end
-	rawset(t, k, v)
+	t[k] = v -- (the key is missing and the metatable has no __newindex: a plain write)
 	return v
 end }
 
@@ -408,7 +408,8 @@ function DR.char()
 		c = W.Char()
 		db, key = W.db, W.myKey
 		if type(c) == "table" and type(db) == "table" and type(db.chars) == "table" and key and key ~= "?"
-			and db.chars[key] == c and (getmetatable(c) == nil or getmetatable(c) == lateDefault) then
+			and db.chars[key] == c then
+			-- (a saved entry carries no metatable of its own: nothing else sets one)
 			setmetatable(c, lateDefault)
 			foundC, foundDb, foundKey, foundChar, foundDefs, foundKeys = c, db, key, W.Char, defs, keys
 		end
