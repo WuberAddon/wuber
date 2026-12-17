@@ -96,7 +96,7 @@ local UI = W.UI
 
 local screens = {}
 ui.screens = screens
-local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, sorry = 5 }
+local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, sorry = 5, thanks = 5 }
 local pages = {} -- (2.7.0) Ride pages a module made itself (UI.AddPage)
 
 -- (2.6.5) height, width: read once for all the big pieces (T.ScreenSize)
@@ -716,6 +716,11 @@ function UI.GetTab(name)
 	return nil
 end
 
+-- The rider asked for another page: the card is put away (it must never stand in the way of one).
+local function dropThanks()
+	if type(W.Heard) == "table" and W.Heard.DropCard then call(W.Heard.DropCard) end
+end
+
 function UI.SelectTab(name)
 	if not ui.win then return false end
 	local found = false
@@ -725,6 +730,7 @@ function UI.SelectTab(name)
 	if not found then return false end
 	local old = ui.tab
 	-- (r53 A) a click on the Ride tab while Ride is up leaves the driver's confirm page for Home (a ride in progress keeps its page)
+	if old == name and name == "Ride" and ui.screen == "thanks" and not ui.settingsOpen then dropThanks() end
 	if old == name and name == "Ride" and (ui.manual == "confirm" or pages[ui.manual]) and not ui.settingsOpen then
 		local rv = rideView()
 		if not (rv and not ui.dismissed[rv.id]) then
@@ -779,6 +785,8 @@ local function wantedScreen()
 	if bookActive then return "finding" end
 	if ui.manual == "confirm" and (ui.confirmKey or ui.placeName) then return "confirm" end
 	if pages[ui.manual] then return ui.manual end
+	-- (say thanks) a seller heard in chat summoned the rider: in Home's place only, so every ride, booking and page the rider opens comes first
+	if screens.thanks and type(W.Heard) == "table" and W.Heard.Card and call(W.Heard.Card) then return "thanks" end
 	return "home"
 end
 
@@ -1088,6 +1096,7 @@ local function buildWindow()
 	screens.found = RideMod.buildFound(ride)
 	screens.done = DoneMod.buildDone(ride)
 	screens.sorry = DoneMod.buildSorry(ride)
+	if DoneMod.buildThanks then screens.thanks = DoneMod.buildThanks(ride) end
 	if UI.FlightMap then UI.FlightMap.Build(ride) end -- (a Ride page: UI.AddPage)
 	ui.tab = "Ride"
 	ride:Show()
@@ -1329,6 +1338,7 @@ function UI.Show(screen, arg)
 		ui.manual = "home"
 		ui.confirmKey = nil
 		ui.placeName = nil
+		dropThanks()
 		-- a finished ride's Done or Sorry screen still up: put it away, the place's drivers come first
 		local rv0 = rideView()
 		if rv0 and ENDED[rv0.state] and not ui.dismissed[rv0.id] then UI.Dismiss(true) end
@@ -1345,6 +1355,7 @@ function UI.Show(screen, arg)
 		if want and call(W.PlaceUsable, want) == false then return false end
 		UI.Toggle(true)
 		if ui.tab ~= "Ride" then UI.SelectTab("Ride") end
+		dropThanks()
 		local rv0 = rideView()
 		if rv0 and ENDED[rv0.state] and not ui.dismissed[rv0.id] then UI.Dismiss(true) end
 		local place = S(arg)
@@ -1359,6 +1370,7 @@ function UI.Show(screen, arg)
 	end
 	UI.Toggle(true)
 	if ui.tab ~= "Ride" then UI.SelectTab("Ride") end
+	if screen ~= "thanks" then dropThanks() end
 	if screen == "confirm" then
 		local key = S(arg)
 		if key and W.Key then key = W.drivers and W.drivers[key] and key or W.Key(key) end
@@ -1427,6 +1439,7 @@ W.Listen("DRIVERS", function()
 	UI.Refresh(ui.listedNone ~= false and any)
 	ui.listedNone = not any
 end)
+W.Listen("HEARD_THANKS", function() UI.Refresh(true) end) -- (say thanks) the card came, or went
 W.Listen("FLIGHTS", function() UI.Refresh() end) -- a flight price came (own, shared or measured)
 W.Listen("RIDE", function()
 	W.Safe("ride toast", MomentsMod.onRide)

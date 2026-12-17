@@ -1,8 +1,11 @@
 #!/bin/bash
 # The quick check the lead (and a group) runs after a change or a merge. Job 2690 (23 Nov 2026): it checks what the change TOUCHES.
 # Usage: bash tools/quick-check.sh [repo or worktree] [--since <ref>] [--layout] [--build-map] [--list] [--no-ratchet] [--no-map]
-#   --no-map       leave the coverage map and the cheap whole-repo tests out: only the changed test files and the test files written
-#                  for or naming a changed file (the light gate of tools/pr-checks.sh; the hosted suite runs the rest).
+#   --no-map       leave the coverage map out (the light gate of tools/pr-checks.sh; the hosted suite runs the rest): the changed test
+#                  files, the test files written for or naming a changed file, and (17 Dec 2026, after 6 of 17 pull requests passed
+#                  here and failed the hosted suite) in seconds more: the cheap whole-repo tests in one process when Wuber/ changed,
+#                  the light bookkeeping gates (tools/gates.lua --light), and the older tests a changed function, saved key or Lab
+#                  file reaches (tools/reach-tests.lua; QC_REACH_SECS = its budget of recorded test time, default 120, 0 = off).
 #   --since <ref>  the diff base (default QC_BASE, else HEAD~1: after a merge, everything the merge brought in);
 #                  the working tree and untracked files count too.
 #   --layout       also the layout sweep of only the screens the changed files draw (tools/layout-check.lua --quick --files);
@@ -145,7 +148,18 @@ if [ -n "$MAP" ]; then
     chunklist+=("chunk $i: $(grep -c . "$nf") tests, about $est s, limit $((300 + 4 * est)) s")
   done
 elif [ "$usemap" = 0 ]; then
-  notes+=("--no-map: only the tests of the changed files; the hosted suite runs the rest")
+  notes+=("--no-map: only the tests of the changed files and what they reach; the hosted suite runs the rest")
+  # the cheap whole-repo tests, by exact name in ONE process (about 5 s): tools/check.lua runs below anyway, the gates come as parts
+  if printf '%s\n' "$changed" | grep -q '^Wuber/' && [ -f tests/fixtures/test-times.txt ]; then
+    for a in "${ALWAYS[@]}"; do
+      case "$a" in "tools/check.lua passes:"|"b4 api gate"|"guess ratchet") continue ;; esac
+      cut -f2- tests/fixtures/test-times.txt | tr -d '\r' | grep -F -- "$a"
+    done | sort -u > "$tmp/names-0.txt"
+    if [ -s "$tmp/names-0.txt" ]; then
+      cmds+=("timeout 300 \"$LUA\" tests/run.lua --names=$tmp/names-0.txt > $tmp/n0.out 2>&1"); labels+=("whole-repo tests")
+      chunklist+=("chunk 0: $(grep -c . "$tmp/names-0.txt") cheap whole-repo tests, limit 300 s")
+    else rm -f "$tmp/names-0.txt"; fi
+  fi
 else
   notes+=("no coverage map: file-name map only (bash tools/quick-check.sh --build-map builds it)")
   for k in "${!ALWAYS[@]}"; do
@@ -195,7 +209,26 @@ if [ -n "$locfiles" ]; then
   notes+=("locale files changed: $nloc locale and text fit test files (the coverage map is not used for them)")
 fi
 if [ -n "$foldertests" ]; then parts="$foldertests$parts"; fi
+if [ "$usemap" = 0 ] && [ -f tools/gates.lua ]; then
+  lp=$("$LUA" tools/gates.lua --light $changed 2>/dev/null | tr -d '\r' | sed -n 's/^part: //p' | paste -sd, -)
+  [ -n "$lp" ] && parts="${parts:+$parts,}$lp"
+fi
 parts=$(printf '%s' "$parts" | tr ',' '\n' | grep . | sort -u | paste -sd, -)
+# the older tests a changed function, saved key or Lab file reaches (tools/reach-tests.lua): the file-name map above cannot see them
+REACH_SECS="${QC_REACH_SECS:-120}"
+case "$REACH_SECS" in ''|*[!0-9]*) REACH_SECS=120 ;; esac
+if [ "$usemap" = 0 ] && [ "$REACH_SECS" -gt 0 ] && [ -f tools/reach-tests.lua ] && printf '%s\n' "$changed" | grep -qE '^(Wuber|lab)/.*\.lua$'; then
+  { git -c diff.noprefix=false -c diff.mnemonicPrefix=false diff -U0 --no-color --no-ext-diff "$diffbase" -- Wuber lab ':!Wuber/Locales'
+    for f in $(git ls-files --others --exclude-standard -- Wuber lab | grep '\.lua$'); do
+      echo "+++ b/$f"; echo "@@ -0,0 +1,$(wc -l < "$f" | tr -d ' ') @@"; sed 's/^/+/' "$f"; echo
+    done; } > "$tmp/reach-diff.txt" 2>/dev/null
+  git ls-files -co --exclude-standard -- Wuber lab tests > "$tmp/reach-tree.txt"
+  "$LUA" tools/reach-tests.lua --diff="$tmp/reach-diff.txt" --tree="$tmp/reach-tree.txt" --budget="$REACH_SECS" --have="$parts" 2>&1 | tr -d '\r' > "$tmp/reach.txt"
+  rp=$(sed -n 's/^reach: \([^[:space:]]*\).*/\1/p' "$tmp/reach.txt" | paste -sd, -)
+  if grep -q '^reached: ' "$tmp/reach.txt"; then notes+=("older tests the change reaches: $(sed -n 's/^reached: //p' "$tmp/reach.txt") (why: $tmp/reach.txt)")
+  else notes+=("tools/reach-tests.lua failed: $(tail -n 1 "$tmp/reach.txt")"); fi
+  [ -n "$rp" ] && parts=$(printf '%s,%s' "$parts" "$rp" | tr ',' '\n' | grep . | sort -u | paste -sd, -)
+fi
 # a gate test part nothing it watches changed: left to the hosted suite (tools/gates.lua)
 if [ -n "$gateparts" ] && [ -n "$parts" ]; then
   parts=$(printf '%s' "$parts" | tr ',' '\n' | grep -vxF -f <(printf '%s\n' "$gateparts") | paste -sd, -)

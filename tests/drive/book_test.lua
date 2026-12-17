@@ -70,8 +70,24 @@ test("drive.book: contract (registered, deps, header, public names); idle: nothi
 	eq(W.Drive.BookEntry(DAN), nil)
 	eq(W.db.drive.book, nil, "reading made nothing")
 	ok(not W.Drive.TEMPLATES.getapp:lower():find("free", 1, true), "the default never says free")
-	ok(W.Drive.TEMPLATES.getapp:find("CurseForge", 1, true), "it says where to get it")
+	eq(W.Drive.TEMPLATES.getapp, "Thanks for riding with me! You can also book me with the Wuber addon.", "a thank you, word for word")
 	T.clean(w)
+end)
+
+test("drive.book: Get Wuber: the new default reaches a driver without words of their own, and a saved text stays, the old default included", function()
+	for _, own in ipairs({ "My own words about Wuber.", "Book me in one tap next time: get the Wuber addon on CurseForge (search \"Wuber\")." }) do
+		local w = H.NewWorld({})
+		local a = w:addClient(ANA, { spot = SPOT, class = "WARLOCK" })
+		w:advance(2)
+		local DR = a.W.Drive
+		eq(DR.Template("getapp"), DR.TEMPLATES.getapp, "nothing saved: the default")
+		ok(DR.SetTemplate("getapp", own), "saved")
+		w:advance(1)
+		a = w:reload(a)
+		w:advance(3)
+		eq(a.W.Drive.Template("getapp"), own, "still the driver's after a /reload")
+		T.clean(w)
+	end
 end)
 
 test("drive.book: notes, the Gifted stamp (once), facts from the log, the Customers list (search, latest ride first)", function()
@@ -135,7 +151,7 @@ local function getWuber(upto, late)
 	-- never by itself: a minute of ticks and button plans, no Get Wuber whisper
 	w:advance(60)
 	for _, p in ipairs(DR.Pending()) do ok(p.kind ~= "getapp", "not owed unless picked") end
-	for _, x in ipairs(w.whispers) do ok(not x.text:find("CurseForge", 1, true), "nothing sent by itself") end
+	for _, x in ipairs(w.whispers) do ok(not x.text:find("You can also book me with the Wuber addon", 1, true), "nothing sent by itself") end
 	if upto == "asked" then return w, a, DR, c end
 	ok(DR.AskGetApp(c), "picked")
 	eq(DR.GetAppState(c), "queued")
@@ -160,9 +176,9 @@ end)
 test("drive.book: Get Wuber - picked, it waits for the big button's click; the click's macro has it", function()
 	local w, _, DR = getWuber("picked")
 	w:advance(5)
-	for _, x in ipairs(w.whispers) do ok(not x.text:find("CurseForge", 1, true), "still waits for the click") end
+	for _, x in ipairs(w.whispers) do ok(not x.text:find("You can also book me with the Wuber addon", 1, true), "still waits for the click") end
 	local plan = DR.Plan()
-	ok(plan.macrotext and plan.macrotext:find("CurseForge", 1, true), "the click's macro has it: " .. tostring(plan.macrotext))
+	ok(plan.macrotext and plan.macrotext:find("You can also book me with the Wuber addon", 1, true), "the click's macro has it: " .. tostring(plan.macrotext))
 	T.clean(w)
 end)
 
@@ -172,7 +188,7 @@ test("drive.book: Get Wuber - only through the big button's click: one whisper f
 	press(a)
 	w:advance(2)
 	local sent = {}
-	for _, x in ipairs(w.whispersTo(w, DAN)) do if x.text:find("CurseForge", 1, true) then sent[#sent + 1] = x end end
+	for _, x in ipairs(w.whispersTo(w, DAN)) do if x.text:find("You can also book me with the Wuber addon", 1, true) then sent[#sent + 1] = x end end
 	eq(#sent, 1, "one whisper")
 	eq(sent[1] and sent[1].how, "macro", "from the secure macro (the click)")
 	eq(DR.GetAppState(c), "sent", "sent today")
@@ -247,9 +263,9 @@ test("drive.book: (round 12) Get Wuber never goes to a rider Wuber knows has the
 	for _ = 1, 3 do
 		if #DR.Pending() > 0 then press(a) w:advance(2) end
 	end
-	for _, x in ipairs(w.whispersTo(w, ROCKS)) do ok(not x.text:find("CurseForge", 1, true), "Get Wuber never went to Wuber Rocks: " .. x.text) end
+	for _, x in ipairs(w.whispersTo(w, ROCKS)) do ok(not x.text:find("You can also book me with the Wuber addon", 1, true), "Get Wuber never went to Wuber Rocks: " .. x.text) end
 	local toDan = 0
-	for _, x in ipairs(w.whispersTo(w, DAN)) do if x.text:find("CurseForge", 1, true) then toDan = toDan + 1 eq(x.how, "macro", "the click") end end
+	for _, x in ipairs(w.whispersTo(w, DAN)) do if x.text:find("You can also book me with the Wuber addon", 1, true) then toDan = toDan + 1 eq(x.how, "macro", "the click") end end
 	eq(toDan, 1, "Dan got it once")
 	eq(DR.GetAppState(dan), "sent", "not again today")
 	-- what else says "has the app": an app booking, a Wuber request line, a [Wuber] advert, a crew

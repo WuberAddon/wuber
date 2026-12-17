@@ -10,6 +10,8 @@
 </ol></nav>
 
 <h2 id="no-drivers">"I can't see any drivers"</h2>
+<div class="split">
+<div>
 <ol>
 <li><strong>Nobody may be open.</strong> The list shows only Warlocks running Wuber who are open right now, on your realm and faction (and on Roleplay realms, only drivers on your own realm type). When nobody is, Wuber shows <strong>Tell me when a driver opens</strong>, with <strong>Pin a bounty</strong>, <strong>Ping drivers</strong> and <strong>Why can't I see anyone?</strong> under <strong>More</strong>.</li>
 <li><strong>Check the chips.</strong> "Open now" hides drivers who are busy or paused, and a grey line under the list says how many are hidden.</li>
@@ -20,6 +22,9 @@
 <li><strong>The realm split.</strong> WoW Forever quietly splits each realm into a few hidden parts, and custom chat channels don't reach across them (<a href="https://us.forums.blizzard.com/en/wow/t/wow-forever-custom-chat-channels-not-working-crossrealm-not-game-mode/2370263" rel="noopener">reported on Blizzard's forums</a>). Wuber works around it: it sends hidden addon whispers across the split, asks the Wuber Helper list at login, and picks up "Wuber" adverts in public chat. Wuber takes its channel slots after the game's own channels, so General and Trade keep their normal numbers. Type <code>/wuber findlog</code> to see how and when Wuber found each driver (it stays on your PC).</li>
 </ol>
 <p>Players selling summons in chat without Wuber are never in the driver list. By default they show in a separate "Heard in chat" block, and Wuber can't check them; you can turn that off with "Show sellers heard in chat" in Settings, Riding.</p>
+</div>
+<figure><img class="shot" src="{{root}}assets/img/empty-seen-360.webp" srcset="{{root}}assets/img/empty-seen-360.webp 360w, {{root}}assets/img/empty-seen-720.webp 720w" sizes="(max-width: 640px) 70vw, 260px" width="260" height="459" alt="Wuber's Ride screen when no driver is open, showing Seen earlier today, Tell me when a driver opens, and More" loading="lazy" decoding="async"><figcaption>When nobody is open, Wuber shows places seen earlier today and alert options.</figcaption></figure>
+</div>
 
 <h2 id="second-account">"My second account can't see my Warlock"</h2>
 <ol>
@@ -50,7 +55,12 @@
 </ul>
 
 <h2 id="report">Reporting a bug</h2>
+<div class="split">
+<div>
 <p>If drivers are missing, type <code>/wuber findlog</code> first to check how and when Wuber found them. You can send feedback straight from the <strong>Help</strong> page with <strong>Send feedback</strong> (delivered by Wuber Helper), or type <code>/wuber bug</code> to copy a bug report (with names hidden) and paste it on <a href="{{discord}}" rel="noopener">Discord</a>, in the comments on <a href="{{curseforge}}" rel="noopener">CurseForge</a> or as an issue on <a href="{{github}}/issues" rel="noopener">GitHub</a>.</p>
+</div>
+<figure><img class="shot" src="{{root}}assets/img/help-feedback-360.webp" srcset="{{root}}assets/img/help-feedback-360.webp 360w, {{root}}assets/img/help-feedback-720.webp 720w" sizes="(max-width: 640px) 70vw, 260px" width="260" height="459" alt="Wuber's Send feedback sheet over How Wuber finds drivers, delivered by Wuber Helper" loading="lazy" decoding="async"><figcaption>Send feedback straight from the Help page.</figcaption></figure>
+</div>
 <details class="faq"><summary>Why does Wuber show no drivers?</summary><div><p>Usually nobody running Wuber is open on your realm and faction right now. Also check the Open now chip, wait a minute after logging in, and remember that WoW Forever's hidden realm split can delay a driver showing up.</p></div></details>
 <details class="faq"><summary>Why doesn't /reload finish an update?</summary><div><p>The game finds new addon files only when it starts. After an update that adds files, exit the game completely and start it again.</p></div></details>
 {{install}}

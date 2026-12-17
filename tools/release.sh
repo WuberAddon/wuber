@@ -11,7 +11,9 @@
 # PREPARE, in this order (each step stops the script with ONE plain line "release: STOP: ..." when it fails; nothing after it runs):
 #   1. checks: the branch is release/<x.y.z>, nothing uncommitted, main is inside the branch (else merge main first: the tested tree must
 #      be the tree main gets), no tag v<x.y.z> yet, and the release texts are committed: release/CHANGELOG-<x.y.z>.md and
-#      docs/release-notes-<x.y.z>.md
+#      docs/release-notes-<x.y.z>.md. And nothing open says hold (tools/release-holds.py: a review with "Verdict: hold" for this version
+#      without a "Hold lifted:" line, in WUBER_HOLD_DIR / git config wuber.holdDir or release/, or an open pull request into this
+#      branch). It is asked again just before READY and at the start of --ship.
 #   2. the version bump FIRST: ## Version in every Wuber/*.toc and W.VERSION in Wuber/Core/Base.lua, one commit "Release <x.y.z>: set the
 #      version" (none when they already say it). That commit is the release commit; nothing is committed after it.
 #   3. ONE push of the branch and ONE release pull request into main (opened, or its text updated). Its text carries the line
@@ -108,6 +110,17 @@ build_zip() { # <ref> <zip path>
 pr_number() { "$GH" pr list --head "$branch" --base main --state open --json number -q '.[0].number' 2>/dev/null | tr -d '\r' | head -n 1; }
 pr_head() { "$GH" pr view "$1" --json headRefOid -q .headRefOid 2>/dev/null | tr -d '\r'; }
 mkdir -p "$out" || die "cannot make the out folder $out"
+# nothing open may say "hold" (17 Dec 2026: 2.7.4 was called READY with a hold verdict and its repair pull request open)
+no_holds() {
+  local h code
+  "$GH" pr list --base "$branch" --state open --json number,title > "$out/open-into-release.json" 2>/dev/null || die "gh pr list --base $branch failed: cannot tell whether a fix for $ver is still open"
+  h=$("$PY" tools/release-holds.py "$ver" --prs "$out/open-into-release.json" 2>&1); code=$?
+  h=$(printf '%s\n' "$h" | tr -d '\r')
+  printf '%s\n' "$h" | grep -E '^(open|note): ' | sed 's/^/release: /'
+  [ "$code" = 0 ] && return 0
+  [ "$code" = 1 ] && die "$ver is not ready: $(printf '%s\n' "$h" | grep -c '^open: ') open hold(s), listed above; merge or close the pull request, or write \"Hold lifted: <why>\" into the review once its fault is fixed"
+  die "cannot tell whether a hold is open for $ver: $(printf '%s\n' "$h" | tail -n 1)"
+}
 
 if [ "$ship" = 0 ]; then
   # 1. checks
@@ -120,6 +133,7 @@ if [ "$ship" = 0 ]; then
   for f in "release/CHANGELOG-$ver.md" "docs/release-notes-$ver.md"; do
     git ls-files --error-unmatch "$f" >/dev/null 2>&1 || die "$f is not committed on $branch: write and commit it first"
   done
+  no_holds
   # 2. the version bump, first
   shopt -s nullglob
   for t in Wuber/*.toc; do sed -i -E "s/^(## Version:)[^\r]*/\1 $ver/" "$t"; done
@@ -255,6 +269,7 @@ if [ "$ship" = 0 ]; then
     if git cat-file -e "$sha:$f" 2>/dev/null; then git show "$sha:$f" > "$out/$(basename "$f")"; texts+=("$out/$(basename "$f")"); fi
   done
   "$PY" tools/release-text-check.py --files "${texts[@]}" ${private:+--patterns "$private"} > "$out/text-check.txt" 2>&1 || die "the release texts from $sha fail the public-text check (log: $out/text-check.txt)"
+  no_holds
   proof="the hosted checks"; [ "$localwide" = 1 ] && proof="the hosted checks and the local wide gate"
   [ "$localwide" = 1 ] || gsum="hosted checks only (no local suite)"
   {
@@ -275,6 +290,7 @@ state=$("$GH" pr view "$n" --json state -q .state 2>/dev/null | tr -d '\r')
 [ "$state" = OPEN ] || die "pull request #$n is '$state', not open"
 [ "$(pr_head "$n")" = "$sha" ] || die "pull request #$n's head is no longer the tested commit $sha: run bash tools/release.sh $ver again"
 "$GH" pr checks "$n" > "$out/ship-checks.txt" 2>&1 || die "not every check on #$n is green (see gh pr checks $n)"
+no_holds
 git merge-base --is-ancestor "$remote/main" "$sha" || die "main moved after $sha was tested: merge main into $branch and run bash tools/release.sh $ver again"
 "$GH" pr merge "$n" --merge --match-head-commit "$sha" > "$out/merge.txt" 2>&1 || die "gh pr merge #$n refused: $(tail -n 1 "$out/merge.txt" | tr -d '\r')"
 merged=""
