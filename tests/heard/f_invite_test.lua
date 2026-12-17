@@ -203,7 +203,7 @@ test("seller invite: never while a Wuber ride or a booking is on", function()
 				at = W.Now(), changed = W.Now(), from = "Ratchet" }
 		else
 			local real = W.Booking.State
-			W.Booking.State = function() local s = real() s.active = true return s end -- (between two drivers asked: no ride yet)
+			W.Booking.State = function() local s = real() s.active = true return s end -- stub: between two drivers asked, no ride yet
 		end
 		invite(w, r, SELLER)
 		ok(not joined(r), "the " .. case .. " comes first")
@@ -239,7 +239,7 @@ test("seller invite: never while the player is open as a driver or still has a r
 	ch.runner, ch.drive = nil, false
 	eq(DR.IsOpen(), false, "closed")
 	local busy = DR.Busy
-	DR.Busy = function() return true end
+	DR.Busy = function() return true end -- stub: closed, but a rider is still on the way
 	invite(w, r, SELLER)
 	ok(not joined(r), "closed, with a rider on the way")
 	DR.Busy = busy
