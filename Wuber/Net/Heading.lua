@@ -38,6 +38,7 @@ local READ_TTL = 10
 local MIN_READ_GAP = 2
 local LIVE_PIN_TTL = 600
 local WORTH_SECONDS = 120
+local GONE_KEEP = 600 -- a step that went away and came back within this, with no signal and no other place between, is the same step
 
 local readers = {}
 local listeners = {}
@@ -164,6 +165,7 @@ function W.Heading.Register(reader)
 		lastPlace = nil,
 		since = nil,
 		sawSignal = false,
+		gone = nil, -- { place, since, at }: the step a reader with nothing to say just had (an arrow hidden while dead)
 	}
 	readers[reader.id] = entry
 	if watchArmed then
@@ -197,6 +199,7 @@ local function readReader(entry, t)
 	end
 
 	if res == nil then
+		if entry.lastPlace then entry.gone = { place = entry.lastPlace, since = entry.since, at = t } end
 		entry.cached = nil
 		entry.lastPlace = nil
 		entry.since = nil
@@ -230,6 +233,7 @@ local function readReader(entry, t)
 		entry.cached = nil
 		entry.lastPlace = nil
 		entry.since = nil
+		entry.gone = nil
 		entry.sawSignal = false
 		return nil
 	end
@@ -239,6 +243,7 @@ local function readReader(entry, t)
 		entry.cached = nil
 		entry.lastPlace = nil
 		entry.since = nil
+		entry.gone = nil
 		entry.sawSignal = false
 		return nil
 	end
@@ -256,8 +261,14 @@ local function readReader(entry, t)
 	elseif isFirstRead and entry.sawSignal then
 		entry.since = t
 	elseif entry.lastPlace ~= place.name then
-		entry.since = t
+		local g = entry.gone
+		if g and not entry.sawSignal and g.place == place.name and t - g.at <= GONE_KEEP then
+			entry.since = g.since
+		else
+			entry.since = t
+		end
 	end
+	entry.gone = nil
 	entry.lastPlace = place.name
 	entry.sawSignal = false
 
@@ -326,6 +337,7 @@ function W.Heading.Targets()
 			local handin = false
 			local mark = true
 			local newestSince = nil
+			local began = nil -- when the first of the readers naming this place did so: a second reader joining is no new step
 			for j = 1, #group do
 				local c = group[j]
 				if c.handin then handin = true end
@@ -333,6 +345,7 @@ function W.Heading.Targets()
 				if c.since ~= nil and (newestSince == nil or c.since > newestSince) then
 					newestSince = c.since
 				end
+				if c.since ~= nil and (began == nil or c.since < began) then began = c.since end
 			end
 			out[#out + 1] = {
 				source = group[1].id,
@@ -340,6 +353,7 @@ function W.Heading.Targets()
 				handin = handin,
 				mark = mark,
 				since = newestSince,
+				began = began,
 			}
 		end
 	end
