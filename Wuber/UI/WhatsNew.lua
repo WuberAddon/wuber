@@ -113,6 +113,7 @@ notes["2.7.1"] = notes["2.7.0"] -- same card for 2.7.1 (no new WhatsNew strings;
 notes["2.7.2"] = notes["2.7.0"] -- same card for 2.7.2 (no new WhatsNew strings; 2.7.2 is fixes: realm type, danger shield, unreachable drivers)
 notes["2.7.3"] = notes["2.7.0"] -- same card for 2.7.3 (a fix release: Group full)
 notes["2.7.4"] = notes["2.7.0"] -- same card for 2.7.4 (a fix release: chat channels, unknown seats and crew, long driver shifts)
+notes["2.7.5"] = notes["2.7.0"] -- same card for 2.7.5 (a fix release: two Warlocks in one crew, the next rider sooner, chat requests, status texts)
 end)
 
 local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
