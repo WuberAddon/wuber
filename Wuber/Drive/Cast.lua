@@ -651,7 +651,7 @@ function DR.PortalWhy(caster)
 	for _, k in ipairs(chosen) do mine = mine or k == W.myKey end
 	if #chosen > 0 and not mine then return "ticked", nil, n end
 	if opts().needShards and call("Shards") == 0 then return "shards", nil, n end
-	if (num(call("RitualCooldown")) or 0) > 0 then return "cooldown", nil, n end
+	if DR.RitualCooldown and (num(DR.RitualCooldown()) or 0) > 0 then return "cooldown", nil, n end
 	return "turn", nil, n
 end
 
