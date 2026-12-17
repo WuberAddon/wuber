@@ -185,7 +185,7 @@ test("lab channels check: the bar has the button, and a press shows the box", fu
 	end
 	ok(found, "a Channels check button on the bar")
 	setChannels(c, GOOD)
-	found:GetScript("OnClick")(found, "LeftButton")
+	c:clickOn(found, "LeftButton")
 	ok(c.env.WuberLabChanCheckBox and c.env.WuberLabChanCheckBox:IsShown(), "the box is up")
 	eq(#(c.errors or {}), 0, "no errors")
 end)
