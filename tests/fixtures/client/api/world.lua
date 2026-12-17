@@ -1043,7 +1043,7 @@ return {
 		evidence = "docs",
 		source = "Blizzard_APIDocumentationGenerated/PlayerScriptDocumentation.lua:1453; Blizzard_FrameXMLBase/PlayerMovementFrameFader.lua:6 (client 1.60.1.71037)",
 		build = nil,
-		game = "summon_checks: run about with a rider waiting, the big button says stand still to cast",
+		offline = "tests/drive/plan_test.lua: moving with a rider waiting, and the call missing, failing or secret",
 	},
 	{
 		name = "C_Spell.IsSpellUsable",
@@ -1053,6 +1053,6 @@ return {
 		evidence = "docs",
 		source = "Blizzard_APIDocumentationGenerated/SpellDocumentation.lua:980; Blizzard_ActionBar/Shared/SpellFlyout.lua:125 (client 1.60.1.71037)",
 		build = nil,
-		game = "summon_checks: spend the mana with a rider waiting, the big button says not enough mana",
+		offline = "tests/drive/plan_test.lua: no mana with a rider waiting, and the call missing, failing or secret",
 	},
 }
