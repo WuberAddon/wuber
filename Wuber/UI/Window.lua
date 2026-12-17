@@ -783,6 +783,7 @@ local function wantedScreen()
 		return "found"
 	end
 	if bookActive then return "finding" end
+	if bs and not bs.active and bs.status == "nobody" and type(bs.place) == "string" and bs.place ~= "" and ui.dismissedBooking ~= bs.list then return "sorry" end
 	if ui.manual == "confirm" and (ui.confirmKey or ui.placeName) then return "confirm" end
 	if pages[ui.manual] then return ui.manual end
 	-- (say thanks) a seller heard in chat summoned the rider: in Home's place only, so every ride, booking and page the rider opens comes first
@@ -870,6 +871,8 @@ function UI.Dismiss(quiet)
 		ui.dismissed[rv.id] = true
 		if ENDED[rv.state] then call(W.ClearRide) end
 	end
+	local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
+	if bs and not bs.active and bs.list then ui.dismissedBooking = bs.list end
 	ui.manual = "home"
 	ui.confirmKey = nil
 	if not quiet then UI.Refresh(true) end
@@ -1295,9 +1298,22 @@ function UI.Toggle(show, from)
 	end
 end
 
--- Show(screen, arg): opens the window on a screen: "home", "confirm" (arg = driver key),
+local function dismissEnded()
+	local rv0 = rideView()
+	if rv0 and ENDED[rv0.state] and not ui.dismissed[rv0.id] then
+		UI.Dismiss(true)
+		return
+	end
+	local bs = type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function" and call(W.Booking.State) or nil
+	if bs and not bs.active and bs.status == "nobody" and type(bs.place) == "string" and bs.place ~= "" and ui.dismissedBooking ~= bs.list then
+		UI.Dismiss(true)
+	end
+end
+
+-- Show(screen, arg, passive): opens the window on a screen: "home", "confirm" (arg = driver key),
 -- or the ride's own screens ("finding", "found", "done", "sorry"), which follow W.ride.
-function UI.Show(screen, arg)
+-- passive: opened by Wuber itself (login tip, Stowaways off), never puts a finished result away.
+function UI.Show(screen, arg, passive)
 	screen = S(screen) or "home"
 	local shut = not UI.IsShown() -- (design 2, N) a window that was shut opens on the settled page: nothing slides
 	-- Settings ("/wuber help", "/wuber settings")
@@ -1340,8 +1356,7 @@ function UI.Show(screen, arg)
 		ui.placeName = nil
 		dropThanks()
 		-- a finished ride's Done or Sorry screen still up: put it away, the place's drivers come first
-		local rv0 = rideView()
-		if rv0 and ENDED[rv0.state] and not ui.dismissed[rv0.id] then UI.Dismiss(true) end
+		if not passive then dismissEnded() end
 		local place = S(arg)
 		if type(arg) == "table" then place = S(arg.name) end
 		UI.SetSearch(place or "")
@@ -1356,8 +1371,7 @@ function UI.Show(screen, arg)
 		UI.Toggle(true)
 		if ui.tab ~= "Ride" then UI.SelectTab("Ride") end
 		dropThanks()
-		local rv0 = rideView()
-		if rv0 and ENDED[rv0.state] and not ui.dismissed[rv0.id] then UI.Dismiss(true) end
+		if not passive then dismissEnded() end
 		local place = S(arg)
 		if type(arg) == "table" then place = S(arg.name) end
 		ui.confirmKey = nil
@@ -1375,14 +1389,14 @@ function UI.Show(screen, arg)
 		local key = S(arg)
 		if key and W.Key then key = W.drivers and W.drivers[key] and key or W.Key(key) end
 		-- a finished ride's Done or Sorry screen still up: put it away, the driver's card comes first
-		local rv0 = rideView()
-		if rv0 and ENDED[rv0.state] and not ui.dismissed[rv0.id] then UI.Dismiss(true) end
+		if not passive then dismissEnded() end
 		ui.confirmKey = key
 		ui.placeName = nil
 		ui.manual = "confirm"
 		screens.confirm.last = nil
 		if wantedScreen() == "confirm" then goTo("confirm", key, shut) end
 	elseif screen == "home" then
+		if not passive then dismissEnded() end
 		ui.manual = "home"
 		ui.confirmKey = nil
 		ui.placeName = nil
@@ -1391,9 +1405,8 @@ function UI.Show(screen, arg)
 		if wantedScreen() == "home" then goTo("home", nil, shut) end
 	elseif screens[screen] then
 		if pages[screen] then
+			if not passive then dismissEnded() end
 			ui.manual, ui.confirmKey, ui.placeName = screen, nil, nil
-			local rv = rideView()
-			if rv and ENDED[rv.state] and not ui.dismissed[rv.id] then UI.Dismiss(true) ui.manual = screen end
 			if wantedScreen() == screen then goTo(screen, arg, shut) end
 		else
 			goTo(screen, arg, shut)

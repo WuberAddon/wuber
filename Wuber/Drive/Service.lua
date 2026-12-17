@@ -8,7 +8,7 @@
 --   DR.CrewWaitLine (2.5.1: a crew member relogging),
 --   DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine, DR.CrewOnCall (2.5.1/2.6.2: "Keep driving with clickers offline", "Open with my crew on call"),
 --   DR.ClickersOfflineWire, DR.ClickersOfflineHeard (2.5.1: a crew window follows its captain's setting),
---   DR.TakesNext, DR.TakeNextWire, DR.TakeNextHeard, DR.ClearTakeNext ("Take the next rider while one is on the way",
+--   DR.TakesNext, DR.TakeNextWire, DR.TakeNextHeard, DR.ClearTakeNext, DR.TakeNextKnown ("Take the next rider while one is on the way",
 --   for the summons of two Warlocks: a crew window follows its captain's setting),
 --   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
@@ -530,6 +530,7 @@ end
 -- 15, kept in memory; not heard, or an older Wuber: off), else my own setting. Off: one summon after the other, as
 -- in 2.7.4. A crew member's own setting is never touched; bookings and the beacon go by each driver's own setting.
 local crewTakeNext = {} -- [captain key] = true: that captain's CFG said on
+local crewTold = {} -- [captain key] = true: that captain's CFG was heard at all, on or off
 
 function DR.TakesNext()
 	if DR.IsCaptain() then return DR.Opt("takeNextRider") == true end
@@ -545,6 +546,7 @@ end
 function DR.TakeNextHeard(key, v)
 	local cap = DR.CaptainKey()
 	if not key or key ~= cap or key == W.myKey then return end
+	crewTold[key] = true
 	local on = v == "1"
 	if (crewTakeNext[key] == true) == on then return end
 	crewTakeNext[key] = on or nil
@@ -553,6 +555,12 @@ end
 
 function DR.ClearTakeNext()
 	for k in pairs(crewTakeNext) do crewTakeNext[k] = nil end
+	for k in pairs(crewTold) do crewTold[k] = nil end
+end
+
+-- Whether this window knows the crew's word on it: my own crew, or my captain's CFG was heard (DR.PortalWhy).
+function DR.TakeNextKnown()
+	return DR.IsCaptain() or crewTold[DR.CaptainKey() or ""] == true
 end
 
 function DR.CheckLastRide()

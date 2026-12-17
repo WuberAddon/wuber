@@ -639,6 +639,6 @@ W.Listen("SETTINGS", function(key)
 	if key ~= "stowOff" then return end
 	if not Stow.IsOn() then
 		for _, shelf in ipairs(shelves) do shelf:Hide() end
-		if page and page.frame:IsShown() then Stow.Safe("off", W.UI.Show, "home") end
+		if page and page.frame:IsShown() then Stow.Safe("off", W.UI.Show, "home", nil, true) end
 	end
 end)

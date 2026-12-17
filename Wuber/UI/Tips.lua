@@ -454,10 +454,10 @@ local function homeReady()
 end
 
 -- the Ride tab's Home (ShowNow, and a first open on another tab)
-local function goHome()
+local function goHome(passive)
 	if ui.settingsOpen and type(UI.CloseSettings) == "function" then call(UI.CloseSettings, true) end
 	if ui.tab ~= "Ride" then call(UI.SelectTab, "Ride") end
-	if ui.screen ~= "home" then call(UI.Show, "home") end
+	if ui.screen ~= "home" then call(UI.Show, "home", nil, passive) end
 end
 
 -- /wuber tips (and the layout sweep): the next unseen tip now, opening the phone on Home.
@@ -544,7 +544,7 @@ local function maybeShow()
 	-- and the tip comes at the next open
 	local asked = st.driveAsked
 	if first then st.driveAsked = false end
-	if first and not homeReady() and ui.tab ~= "Ride" and not asked then goHome() end
+	if first and not homeReady() and ui.tab ~= "Ride" and not asked then goHome(true) end
 	if not homeReady() then return end
 	st.armed = false
 	local tip, i, n = pickNext()
