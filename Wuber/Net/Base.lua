@@ -1105,6 +1105,25 @@ local function otherChannels()
 	return out
 end
 
+-- (2.7.3) The one place Wuber leaves a chat channel: a name of Wuber's own only (WuberNet, or a name of either faction's
+-- walk), never one of the game's or the player's (General, Trade, Services, LocalDefense, LookingForGroup, a custom
+-- channel of hers). Anything else is refused and counted (W.net.leaveRefused). Returns whether the leave was sent.
+function Mod.leaveOurs(name)
+	local s = str(name)
+	if not s or type(LeaveChannelByName) ~= "function" then return false end
+	s = s:gsub("^%d+%.%s*", "")
+	local low = s:lower()
+	local chan = chanMod()
+	local ours = low:find("^wuber") ~= nil
+		and (low == MAIN_CHANNEL:lower() or (chan.isName ~= nil and chan.isName(low) == true))
+	if not ours then
+		W.net.leaveRefused = (W.net.leaveRefused or 0) + 1
+		return false
+	end
+	pcall(LeaveChannelByName, s)
+	return true
+end
+
 -- Whether one of the numbers 1..KEEP_FREE is held by no channel but ours (a join of ours would take it).
 local function gameNumbersFree()
 	if type(GetChannelList) ~= "function" then return false end
@@ -1232,7 +1251,7 @@ local function giveBackGameNumbers()
 			if chan.leaveSent then chan.leaveSent(name) end
 			local slots = W.modules["Net.ChannelSlots"] and W.Mod("Net.ChannelSlots") or nil
 			if slots and type(slots.noteLeft) == "function" then slots.noteLeft(name) end
-			pcall(LeaveChannelByName, name)
+			Mod.leaveOurs(name)
 		end
 	end
 end
@@ -1347,7 +1366,7 @@ local function barChannel(why, delay, name)
 			W.After(5, leave) -- (the leave waits for the fight to end)
 			return
 		end
-		pcall(LeaveChannelByName, W.CHANNEL)
+		Mod.leaveOurs(W.CHANNEL)
 		if why == "refused" then fb.pingLost = true end -- (the question sent into it was lost: the next join asks again)
 		W.After(LEAVE_WAIT, function()
 			bar.leaving = false
