@@ -296,3 +296,10 @@ end
 
 W.Listen("EATS", function() Eats.RefreshCard() end)
 W.Listen("SETTINGS", function() Eats.RefreshCard() end)
+W.On("PLAYER_REGEN_ENABLED", function()
+	local any = false
+	for _, card in ipairs(cards) do
+		if card.note == WORDS.combat then card.note, any = nil, true end
+	end
+	if any and Eats.IsOn() then Eats.Safe("card-combat", Eats.RefreshCard) end
+end)
