@@ -413,7 +413,8 @@ function Shift.run(o)
 			local open, need = 0, nil
 			for _, r in pairs(w.rituals) do
 				open = open + 1
-				if r.stage == "channel" and count(r.clicks) < 2 and (not need or r.t1 < need.t1) then need = r end
+				-- (a portal for somebody who left the party brings nobody: nobody need click it)
+				if r.stage == "channel" and count(r.clicks) < 2 and r.target.group == r.caster.group and (not need or r.t1 < need.t1) then need = r end
 			end
 			local free, told = 0, 0
 			for _, h in ipairs(humans) do

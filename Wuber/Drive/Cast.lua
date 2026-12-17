@@ -602,13 +602,24 @@ end
 
 -- My summon just ended and another Warlock here may have taken the next rider in the same moment: for TURN_HOLD
 -- seconds the button waits for their message, so two never cast on one rider. Alone: never.
-local TURN_HOLD = 0.6
-function DR.TurnHold()
+-- "Whoever clicks" with two idle Warlocks: the first by name has the rider (`up`) for AFTER_YOU seconds, then anyone.
+local TURN_HOLD, AFTER_YOU = 0.6, 3
+function DR.TurnHold(up)
 	-- the game says another Warlock casts and not on whom: their message says it in a moment
 	if crewed() then
 		for k in pairs(two.starting) do
 			local s = startingNow(k)
 			if s and not s.rider and now() - s.at < 2.5 then return true, s.at + 2.5 - now() end
+		end
+	end
+	if up and crewed() and not call("MainCaster") then
+		for _, k in ipairs(call("CastOrder", call("MultiStation") and call("MyStation") or nil) or {}) do
+			if k == W.myKey then break end
+			if call("IsPlainSummoner", k) ~= true and call("CanCast", k) == true and not DR.CasterBusy(k) then
+				if two.offer ~= up.key then two.offer, two.offerAt = up.key, now() end
+				if now() - two.offerAt < AFTER_YOU then return true, two.offerAt + AFTER_YOU - now() end
+				break
+			end
 		end
 	end
 	local at = DR.castOver
@@ -1228,6 +1239,19 @@ function DR.CastWatch(t)
 	-- 2.4: the Soul Shard count a second or more into my channel (shardProof): still there, or gone with the cast
 	if cast and cast.channel and not cast.stopped and cast.shardsMid == nil and t - cast.channel >= 1 then
 		cast.shardsMid = shardCount(cast.name) or false
+	end
+	-- The crew says I am summoning somebody and I am not: a /reload ended my channel. They are next again.
+	if not cast and crewed() then
+		for _, c in pairs(DR.customers or {}) do
+			if type(c) == "table" and c.state == "summoning" and c.caster == W.myKey then
+				if two.ghost ~= c.key then two.ghost, two.ghostAt = c.key, t
+				elseif t - two.ghostAt >= 2 then
+					two.ghost = nil
+					call("Do", "END", c.name, 0)
+				end
+				break
+			end
+		end
 	end
 	if not cast or t - cast.at < 3 then return end
 	if t - cast.at > 330 then
