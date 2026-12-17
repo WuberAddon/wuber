@@ -229,6 +229,7 @@ local function capThenLogout(gone, mageNoPos)
 	local w, m1, m2, b = setupTwoMages()
 	local Eb = b.W.Eats
 	local n = 0
+	-- stub: W.MyPosition returns the map id, x, y of the player; the fake game has no walking player, so a new spot is made up at every call
 	m1.W.MyPosition = function() n = n + 1 return 1454, 0.2 + (n % 500) / 1000, 0.3 + (n % 300) / 1000 end
 	local id = Eb.PlaceOrder(b.W.Key(MAGE1), ROWS)
 	ok(type(id) == "string", "order placed")
@@ -267,6 +268,7 @@ for _, nopos in ipairs({ false, true }) do
 		test("eats silent cancel: logout " .. case[1] .. "s ago" .. (nopos and ", no position" or "") .. (case[2] and ": wait stays" or ": no wait"), function()
 			local w, m1, m2, b = setupTwoMages()
 			local Eb = b.W.Eats
+			-- stub: W.MyPosition returns the map id, x, y of the player; in an instance or on a boat it gives no x, y, which the fake game cannot do
 			if nopos then m1.W.MyPosition = function() return 1454, nil, nil end end
 			local id = Eb.PlaceOrder(b.W.Key(MAGE1), ROWS)
 			ok(type(id) == "string", "order placed")
