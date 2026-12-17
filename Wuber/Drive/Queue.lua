@@ -1027,7 +1027,25 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	end
 	if not open() then return end
 	if text == rawget(_G, "ERR_GROUP_FULL") then
-		DR.inviteHold = GetTime() + 15
+		local t = GetTime()
+		DR.inviteHold = t + 15
+		local recent, latest, latestAt = {}, nil, -1
+		for k, c in pairs(DR.customers) do
+			if c.state == "invited" and not DR.units[k] then
+				local invAt = tonumber(c.invitedAt) or 0
+				if (t - invAt) <= 5 then
+					recent[#recent + 1] = c
+				elseif invAt > latestAt then
+					latest, latestAt = c, invAt
+				end
+			end
+		end
+		if #recent == 0 and latest then recent[1] = latest end
+		for _, c in ipairs(recent) do
+			c.invitedAt = nil
+			DR.SetState(c, "queued")
+			DR.Send("ASK", c.name, "queued")
+		end
 		return
 	end
 	if not systemPatterns then
