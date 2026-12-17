@@ -601,7 +601,7 @@ local function touch(self)
 end
 -- the method a wrapper stands in for (the one the object had when it was watched)
 local function prevOf(self, r, name)
-	local f = r and r.prev[name]
+	local f = r and r.prev and r.prev[name]
 	if f then return f end
 	local mt = getmetatable(self)
 	local idx = mt and mt.__index
@@ -709,20 +709,29 @@ local function watchOne(ws, obj, names, fresh)
 	local r = watchOf[obj]
 	if r and r.ws ~= ws then return nil end -- (another list's, moved here: that one is not watched for this list)
 	if not r then
-		r = { ws = ws, obj = obj, prev = {}, ce = 0 }
+		r = { ws = ws, obj = obj, names = names, ce = 0 }
 		r.shown = Try(obj, "IsShown") == true
 		r.cshown = r.shown
 		watchOf[obj] = r
 		ws.objs[obj] = r
 		if fresh then fresh[#fresh + 1] = obj end
 	end
-	for _, name in ipairs(names) do
-		local cur = obj[name]
-		-- (once: a method put in place of a wrapper later may call it, so it is never wrapped again; the list reads
-		-- every time while it is there, layoutChanged)
-		if r.prev[name] == nil and type(cur) == "function" and cur ~= WRAP[name] then
-			r.prev[name] = cur
-			obj[name] = WRAP[name]
+	if not r.wrapped then
+		-- (once: a method put in place of a wrapper later may call it, so it is never wrapped again; the list reads every
+		-- time while it is there, layoutChanged). Only a method of the object's own (a Theme label's SetWidth) is kept:
+		-- the client's are found again through the object's metatable (prevOf).
+		r.wrapped = true
+		local mt = getmetatable(obj)
+		local idx = mt and type(mt.__index) == "table" and mt.__index or nil
+		for _, name in ipairs(names) do
+			local cur = obj[name]
+			if type(cur) == "function" and cur ~= WRAP[name] then
+				if not idx or idx[name] ~= cur then
+					r.prev = r.prev or {}
+					r.prev[name] = cur
+				end
+				obj[name] = WRAP[name]
+			end
 		end
 	end
 	return r
@@ -859,8 +868,9 @@ local function layoutChanged(ws)
 			changed = true
 		end
 		-- a method put in place of a wrapper (it may call the wrapper; it is not wrapped again): read every time
-		for name in pairs(r.prev) do
-			if obj[name] ~= WRAP[name] then changed = true end
+		for _, name in ipairs(r.names) do
+			local cur = obj[name]
+			if cur ~= nil and cur ~= WRAP[name] then changed = true end
 		end
 	end
 	-- an anchor outside the list that is no longer there, or whose frame is now in the list
