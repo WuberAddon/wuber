@@ -289,6 +289,7 @@ test("wishes closed crews: clicking [Open my shift] calls W.Driver.SetOnline(tru
 	-- Close shift again so the Warlock is closed for the wish toast
 	realSetOnline(false, nil, true)
 	eq(DR.IsOpen(), false, "shift closed again")
+	w:advance(5) -- (the "Shift closed" note has its time: news does not push it off)
 
 	-- Trigger wish toast
 	pinWish(w, R1, "Gadgetzan")

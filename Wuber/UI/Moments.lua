@@ -348,12 +348,18 @@ local function onlineToast(kind, driver, count)
 		end
 	end
 	local function open() UI.Show("confirm", d.key) end
+	-- held back (a fight, a dungeon): said later only if the driver still drives
+	local function still()
+		local row = type(W.drivers) == "table" and W.drivers[d.key]
+		local v = driverView(row)
+		return v ~= nil and v.state == "open" and not row.told -- (a told row is hearsay: it announces nobody)
+	end
 	if kind == "fav" then
 		-- (2.6.0) a favourite started driving: one quiet toast with a Ride button that opens the driver to book
-		UI.Toast(text, "favonline", open, nil, { label = W.L["Ride"], tip = W.L["Click to see this driver and book a ride."], fn = open })
+		UI.Toast(text, "favonline", open, nil, { label = W.L["Ride"], tip = W.L["Click to see this driver and book a ride."], fn = open }, still)
 		return
 	end
-	UI.Toast(text, kind, open)
+	UI.Toast(text, kind, open, nil, nil, still)
 end
 -- The rider's bounty ended because a driver serves the place now (Net.Bounty: BOUNTY("mine", nil,
 -- "served", driverName)): one toast, whichever of this and WATCH_HIT comes first.

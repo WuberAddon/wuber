@@ -631,6 +631,8 @@ local GATE = {
 		pay = { login = true, other = true }, toast = { login = true }, raincheck = { login = true, other = true }, toastnow = { combat = true, login = true, map = true, other = true },
 	},
 	loginAt = nil,
+	-- what asks the quiet rules too (W.QuietWhy: a loading screen, a dungeon, away): news and celebrations
+	calm = { toast = true, milestone = true, rank = true },
 	cinematicAt = nil, -- set by CINEMATIC_START, cleared by CINEMATIC_STOP (a stop that never came ends by itself; a movie is read from MovieFrame)
 	CINEMATIC_MAX = 600,
 }
@@ -692,15 +694,19 @@ end
 
 function UI.InCinematic() return inCinematic() end
 
--- UI.MayOpen(what) -> true | false, reason, who. reason: "combat" | "cinematic" | "login" | "map" | "other" (who: the thing it waits for).
+-- UI.MayOpen(what) -> true | false, reason, who. reason: "combat" | "cinematic" | "loading" | "instance" | "away" | "login" | "map" | "other" (who: the thing it waits for).
 -- Read only: it asks, it never shows or hides anything, so it is safe in a fight and around secure frames.
 function UI.MayOpen(what)
 	local skip = GATE.skip[what] or {}
 	if not skip.combat and inCombat() then return false, "combat" end
 	if inCinematic() then return false, "cinematic" end
+	local quiet = GATE.calm[what] and W.QuietWhy()
+	if quiet then return false, quiet end
 	if not skip.login and (not GATE.loginAt or now() - GATE.loginAt < GATE.LOGIN) then return false, "login" end
 	if not skip.map and mapUp() then return false, "map" end
 	if skip.other then return true end
+	-- news never pushes a toast that is not news off the screen ("Accept the summon"): it waits until that one has gone
+	if what == "toast" and UI.ToastMatters and UI.ToastMatters() then return false, "other", "toast" end
 	local mine = GATE.rank[what] or (#GATE.order + 1)
 	for _, name in ipairs(GATE.order) do
 		local up = GATE.up[name] -- (2.6.0) a name with no "is it up" answer (the toast: the weekly card asks UI.ToastShowing itself) is skipped
