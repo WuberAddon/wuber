@@ -399,14 +399,24 @@ function Eats.CantReachChoices()
 	return { WORDS.tryAgain, WORDS.handOver, WORDS.cancel }
 end
 
--- Eats.CancelOrder(id[, why]) -> true when a live order ended. The buyer cancels ("c"; the 30 s wait starts); the Mage
--- cancels with "c", "r" (cannot reach) or "h" (handed over).
+-- True when an accepted order's Mage stopped answering (beacon expired or pin hit PIN_HIDE).
+local function mageWentSilent(o)
+	if type(o) ~= "table" or o.role ~= "buyer" or o.state ~= "accepted" then return false end
+	if not courier(o.mage) then return true end
+	local pv = type(Eats.PinView) == "function" and Eats.PinView(o.id) or nil
+	return type(pv) == "table" and pv.state == "hidden"
+end
+Mod.mageWentSilent = mageWentSilent
+
+-- Eats.CancelOrder(id[, why]) -> true when a live order ended. The buyer cancels ("c"; the 30 s wait starts unless
+-- the Mage went silent mid-delivery); the Mage cancels with "c", "r" (cannot reach) or "h" (handed over).
 function Eats.CancelOrder(id, why)
 	local o = orders[W.Plain(id) or ""]
 	if not isLive(o) or W.InCombat() then return false end
 	if o.role == "buyer" then
+		local silentMage = mageWentSilent(o)
 		Eats.Send(o.mageName, "x", { id = o.id, why = "c" })
-		lastCancelAt = clock()
+		if silentMage then lastCancelAt = nil else lastCancelAt = clock() end
 		finish(o, "cancelled")
 		return true
 	end

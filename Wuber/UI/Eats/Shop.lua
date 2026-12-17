@@ -333,7 +333,11 @@ local function buildShop(card, holder, inner)
 	sh.what = para(holder, inner, "sub", "muted")
 	sh.cancel = pill(holder, inner, WORDS.cancel, "dark", act(function()
 		local o = Eats.MyOrder()
-		if o then Eats.CancelOrder(o.id) end
+		local wasSilent = o and type(OrderMod.mageWentSilent) == "function" and OrderMod.mageWentSilent(o)
+		if o and Eats.CancelOrder(o.id) and wasSilent then
+			st.dismissed = o.id
+			st.mode = "list"
+		end
 	end))
 	sh.note = para(holder, inner, "sub", "muted")
 	card.shop = sh
