@@ -131,6 +131,7 @@ end
 
 -- name, the ticks (nil: as the page shows them), "Whoever clicks first", true: the driver left Bea out
 local CHOICES = {
+	{ "the page as it comes up" },
 	{ "only Ana ticked", { ANA }, nil, true },
 	{ "Ana and Bea ticked", { ANA, BEA } },
 	{ "Ana, Bea and Cal ticked", { ANA, BEA, CAL } },
@@ -194,14 +195,27 @@ test("crew like the player: the setup first, the second Warlock after it: she su
 end)
 
 -- A crew 2.7.5 saved with the driver alone on the list looks exactly like one where the driver left Bea out on purpose: it stays.
-test("crew like the player: a crew 2.7.5 saved without her: still a clicker, told why; the setup again with both ticked cures it", function()
-	local w, cl = world()
+local function savedBy275(w, cl)
 	setupAlone(w, cl)
 	joinLate(w, cl)
 	cl[ANA].W.Drive.SetSummoners({ key(ANA) }) -- (as 2.7.5 left it)
 	on(w, cl)
+end
+
+test("crew like the player: a crew 2.7.5 saved without her stays as it was saved: a clicker, told why", function()
+	local w, cl = world()
+	savedBy275(w, cl)
+	cast(w, cl)
+	eq(title(cl[BEA]), "CLICK THE PORTAL")
+	local sub = cl[BEA].W.Drive.Plan().sub
+	ok(sub:find('you are not ticked under "Who summons?"', 1, true), sub)
+	T.clean(w)
+end)
+
+test("crew like the player: the setup run again with both ticked cures it (on 2.7.5 too)", function()
+	local w, cl = world()
+	savedBy275(w, cl)
 	local ana = cl[ANA]
-	ok(cl[BEA].W.Drive.PortalWhy(key(ANA)) == "ticked")
 	local wz = wizard(w, ana)
 	for _ = 1, 2 do ana:clickOn(wz.next:IsShown() and wz.next or wz.skip) w:advance(1) end
 	eq(ticks(w, ana, wz, nil), key(ANA), "the page shows what was saved")
@@ -209,6 +223,31 @@ test("crew like the player: a crew 2.7.5 saved without her: still a clicker, tol
 	done(w, ana, wz)
 	cast(w, cl)
 	eq(title(cl[BEA]), "Summon Eve")
+	T.clean(w)
+end)
+
+test("crew like the player: a Warlock who says Yes while the last page is open is ticked too; one the driver unticks stays off", function()
+	local w, cl = world()
+	local ana = cl[ANA]
+	local wz = wizard(w, ana)
+	ana:clickText("My other characters")
+	w:advance(1)
+	ana:clickOn(wz.next)
+	w:advance(1)
+	ana:clickOn(wz.send)
+	w:advance(3)
+	ana:clickOn(wz.next)
+	w:advance(1)
+	eq(table.concat(wz.order, ","), key(ANA), "nobody has answered yet")
+	cl[BEA]:clickText("Yes")
+	w:advance(3)
+	eq(table.concat(wz.order, ","), key(ANA) .. "," .. key(BEA))
+	ticks(w, ana, wz, { ANA })
+	cl[CAL]:clickText("Yes")
+	w:advance(3)
+	eq(table.concat(wz.order, ","), key(ANA), "the driver's tick counts from now on")
+	done(w, ana, wz)
+	eq(saved(ana), ANA)
 	T.clean(w)
 end)
 
