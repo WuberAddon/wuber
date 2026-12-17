@@ -212,3 +212,82 @@ test("rider walkthrough: Advanced mode header count reflects Open now filter",
 	ok(shownAll:find("0 open", 1, true) and shownAll:find("1 online", 1, true),
 		"header count shows 0 open · 1 online when Open now is off: " .. shownAll)
 end)
+
+local function reachSorryWithoutRide()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000, lockEngine = true })
+	local b = T.driver(w, T.BOB, { spot = "Ratchet", price = 5000, lockEngine = true })
+	local c = T.driver(w, T.CAL, { spot = "Booty Bay", price = 5000, lockEngine = true })
+	T.netOnly(a)
+	T.netOnly(b)
+	T.netOnly(c)
+	local r = T.rider(w, T.ANA, { spot = "Orgrimmar" })
+	T.goOnline(a)
+	T.goOnline(b)
+	T.goOnline(c)
+	T.settle(w, 2)
+	r.W.UI.Toggle(true)
+	w:advance(2.5)
+
+	local id = r.W.Booking.Start("Ratchet", 10000)
+	ok(id ~= nil, "auto-booking started")
+	w:advance(0.2)
+	T.goOffline(b)
+	w:advance(0.5)
+	local rideId = r.W.ride and r.W.ride.id
+	ok(rideId ~= nil, "rider has active ride id")
+	a.W.DeclineRequest(rideId, "busy")
+	w:advance(5)
+	eq(r.W.UI.state.screen, "sorry", "rider is on sorry screen")
+	-- Ensure ride is cleared so only the finished booking remains
+	eq(r.W.ride, nil, "no active ride remains on sorry screen")
+	return w, r, c
+end
+
+test("rider walkthrough: /wuber Booty Bay from sorry screen without clicking Try another driver opens Booty Bay",
+	function()
+	local w, r = reachSorryWithoutRide()
+	r.env.SlashCmdList.WUBER("Booty Bay")
+	w:advance(0.2)
+	eq(r.W.UI.state.screen, "confirm", "/wuber Booty Bay from sorry opens place page")
+	eq(r.W.UI.state.placeName, "Booty Bay", "place page is Booty Bay")
+	T.clean(w)
+end)
+
+test("rider walkthrough: /wuber Booty Bay after closing and reopening sorry screen opens Booty Bay",
+	function()
+	local w, r = reachSorryWithoutRide()
+	r.W.UI.Toggle(false)
+	w:advance(0.2)
+	r.W.UI.Toggle(true)
+	w:advance(0.2)
+	eq(r.W.UI.state.screen, "sorry", "reopening still shows sorry before leaving")
+	r.env.SlashCmdList.WUBER("Booty Bay")
+	w:advance(0.2)
+	eq(r.W.UI.state.screen, "confirm", "/wuber Booty Bay after reopen opens place page")
+	eq(r.W.UI.state.placeName, "Booty Bay", "place page is Booty Bay")
+	T.clean(w)
+end)
+
+test("rider walkthrough: opening a driver card, search, or Home from sorry screen leaves sorry",
+	function()
+	local w, r, c = reachSorryWithoutRide()
+	local calKey = r.W.Key(c.player.name)
+	r.W.UI.Show("confirm", calKey)
+	w:advance(0.2)
+	eq(r.W.UI.state.screen, "confirm", "opening driver card from sorry shows confirm")
+	eq(r.W.UI.state.confirmKey, calKey, "confirmKey is the chosen driver")
+	T.clean(w)
+
+	local w2, r2 = reachSorryWithoutRide()
+	r2.W.UI.Show("book", "Booty Bay")
+	w2:advance(0.2)
+	eq(r2.W.UI.state.screen, "home", "opening search from sorry shows home")
+	T.clean(w2)
+
+	local w3, r3 = reachSorryWithoutRide()
+	r3.W.UI.Show("home")
+	w3:advance(0.2)
+	eq(r3.W.UI.state.screen, "home", "opening Home from sorry shows home")
+	T.clean(w3)
+end)

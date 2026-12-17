@@ -1289,6 +1289,18 @@ function UI.Toggle(show, from)
 	end
 end
 
+local function dismissEnded()
+	local rv0 = rideView()
+	if rv0 and ENDED[rv0.state] and not ui.dismissed[rv0.id] then
+		UI.Dismiss(true)
+		return
+	end
+	local bs = type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function" and call(W.Booking.State) or nil
+	if bs and not bs.active and bs.status == "nobody" and type(bs.place) == "string" and bs.place ~= "" and ui.dismissedBooking ~= bs.list then
+		UI.Dismiss(true)
+	end
+end
+
 -- Show(screen, arg): opens the window on a screen: "home", "confirm" (arg = driver key),
 -- or the ride's own screens ("finding", "found", "done", "sorry"), which follow W.ride.
 function UI.Show(screen, arg)
@@ -1333,8 +1345,7 @@ function UI.Show(screen, arg)
 		ui.confirmKey = nil
 		ui.placeName = nil
 		-- a finished ride's Done or Sorry screen still up: put it away, the place's drivers come first
-		local rv0 = rideView()
-		if rv0 and ENDED[rv0.state] and not ui.dismissed[rv0.id] then UI.Dismiss(true) end
+		dismissEnded()
 		local place = S(arg)
 		if type(arg) == "table" then place = S(arg.name) end
 		UI.SetSearch(place or "")
@@ -1348,8 +1359,7 @@ function UI.Show(screen, arg)
 		if want and call(W.PlaceUsable, want) == false then return false end
 		UI.Toggle(true)
 		if ui.tab ~= "Ride" then UI.SelectTab("Ride") end
-		local rv0 = rideView()
-		if rv0 and ENDED[rv0.state] and not ui.dismissed[rv0.id] then UI.Dismiss(true) end
+		dismissEnded()
 		local place = S(arg)
 		if type(arg) == "table" then place = S(arg.name) end
 		ui.confirmKey = nil
@@ -1366,14 +1376,14 @@ function UI.Show(screen, arg)
 		local key = S(arg)
 		if key and W.Key then key = W.drivers and W.drivers[key] and key or W.Key(key) end
 		-- a finished ride's Done or Sorry screen still up: put it away, the driver's card comes first
-		local rv0 = rideView()
-		if rv0 and ENDED[rv0.state] and not ui.dismissed[rv0.id] then UI.Dismiss(true) end
+		dismissEnded()
 		ui.confirmKey = key
 		ui.placeName = nil
 		ui.manual = "confirm"
 		screens.confirm.last = nil
 		if wantedScreen() == "confirm" then goTo("confirm", key, shut) end
 	elseif screen == "home" then
+		dismissEnded()
 		ui.manual = "home"
 		ui.confirmKey = nil
 		ui.placeName = nil
@@ -1382,9 +1392,8 @@ function UI.Show(screen, arg)
 		if wantedScreen() == "home" then goTo("home", nil, shut) end
 	elseif screens[screen] then
 		if pages[screen] then
+			dismissEnded()
 			ui.manual, ui.confirmKey, ui.placeName = screen, nil, nil
-			local rv = rideView()
-			if rv and ENDED[rv.state] and not ui.dismissed[rv.id] then UI.Dismiss(true) ui.manual = screen end
 			if wantedScreen() == screen then goTo(screen, arg, shut) end
 		else
 			goTo(screen, arg, shut)
