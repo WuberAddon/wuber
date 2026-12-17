@@ -148,7 +148,19 @@ jobs:
           WUBER_QUICK_PART: ${{ matrix.part }} # this runner's share of the selected tests (tools/quick-plan.lua)
           WUBER_QUICK_PART_TIMEOUT: 2400 # seconds a whole test part may take on this runner (600 where it is not set)
           WUBER_LOGIN_MEM_WARN: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) && '1' || '' }}
-        run: QC_JOBS="$(nproc)" bash tools/quick-check.sh --no-plain --since ca8302ed30b3428f5a201daee87b36f3c159a7ca # MEASURING ONLY: the base of release 2.7.4
+        run: | # MEASURING ONLY: the exact tree of release 2.7.4 with this branch's planner and times
+          cp tools/quick-plan.lua tests/fixtures/test-times.txt /tmp/
+          git checkout -q -f 80fc28a2d77817fa133d631778475d72b5b82efe
+          cp /tmp/quick-plan.lua tools/; cp /tmp/test-times.txt tests/fixtures/
+          : > /tmp/samples
+          ( while sleep 2; do for f in tests/out/quick-check/s-*.now; do [ -f "$f" ] && { head -n 1 "$f"; echo; }; done >> /tmp/samples 2>/dev/null; done ) & sampler=$!
+          code=0
+          date
+          QC_JOBS="$(nproc)" bash tools/quick-check.sh --no-plain --since ca8302ed30b3428f5a201daee87b36f3c159a7ca || code=$?
+          kill "$sampler" || true
+          ls -l --time-style=+%H:%M:%S tests/out/quick-check/s-*.out | awk '{print "END " $6, $7}' | sort
+          grep . /tmp/samples | sort | uniq -c | sort -rn | head -40 | sed 's/^/SAMPLES(x2s) /'
+          exit $code
       - name: Test stubs of Wuber's own functions (warning only)
         if: always() && startsWith(matrix.part, '1/') # once a run
         continue-on-error: true
