@@ -1605,9 +1605,9 @@ do
 		if Mod.MageTipWhy(force) then return false end
 		local c = mt.card or buildMageTip()
 		mt.card = c
-		c.words = { title = W.L["You're a Mage. Riders need your food and water."],
-			line = W.L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."],
-			guide = W.L["Watch the 3-minute guide: wuber.io/mage"] }
+		c.words = { title = W.L["You're a Mage. Riders need your food and water."], -- drawn by a T.Para line (wraps; the card grows)
+			line = W.L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."], -- drawn by a T.Para line (wraps; the card grows)
+			guide = W.L["Watch the 3-minute guide: wuber.io/mage"] } -- drawn by a T.Para line (wraps; the card grows)
 		c.howOpen = false
 		c.how:Show()
 		c.edit:SetText(MAGE_URL)

@@ -242,7 +242,7 @@ test("mage tip: Set it up opens the Wuber window on the Mage console; How it wor
 	-- Set it up: the window opens on Ride home with the Mage console, the card goes
 	local calls = 0
 	local orig = m.W.Eats.OpenMage
-	m.W.Eats.OpenMage = function(...) calls = calls + 1 return orig(...) end
+	m.W.Eats.OpenMage = function(...) calls = calls + 1 return orig(...) end -- stub: counts the calls, then the real console opens
 	m:clickOn(c.setUp)
 	w:advance(0.5)
 	eq(calls, 1, "Set it up calls Eats.OpenMage")
@@ -322,7 +322,7 @@ test("mage tip: never in a fight, an instance, a ride or an order; a fight takes
 		m.env.C_SummonInfo.GetSummonConfirmTimeLeft = function() return 100 end
 	end)
 	blocked("with an Eats order", function(m)
-		m.W.Eats.MyOrder = function() return { state = "waiting", at = 1 } end
+		m.W.Eats.MyOrder = function() return { state = "waiting", at = 1 } end -- stub: an order waiting for its Mage
 	end)
 	blocked("with the Wuber window open", function(m) m.W.UI.Toggle(true) end)
 	-- shown, then a fight starts: it goes
