@@ -83,7 +83,7 @@ test("faction channel 273: a driver who opens after a /reload speaks on the fact
 end)
 
 -- The same with the game's General and Trade lost from the saved list (the maintainer's window): only the two old test
--- channels at /7 and /8, ours brought back at /1 and /2 by the game. (Net.Base gives /1 and /2 back: KEEP_FREE.)
+-- channels at /7 and /8, ours brought back at /1 and /2 by the game. (Net.Base gives /1 and /2 back once, inside KEEP_FREE_WAIT.)
 test("faction channel 273: the maintainer's list (no General, no Trade, WuberRideH /1, WuberNet /2): never on WuberNet after a /reload", function()
 	local w = slotWorld(2)
 	local c = T.driver(w, ANITA, { channels = 0 })

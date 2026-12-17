@@ -38,11 +38,15 @@ local function leftovers(c)
 	c.player.channels = { { index = 7, name = "WuberSlotA" }, { index = 8, name = "WuberProbe8" } }
 end
 
-test("keep general trade: a login whose game channels never come: no name of ours takes /1 or /2", function()
+-- (PR review, 17 Dec 2026) The wait for General and Trade is bounded (Net.Base KEEP_FREE_WAIT, 75 s): inside it no name
+-- of ours takes /1 or /2; after it a player who left them on purpose is not cut off from the network.
+local WAIT = 60 -- s of the session that are surely inside the wait
+
+test("keep general trade: a login whose game channels have not come: no name of ours takes /1 or /2 during the wait", function()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR, { channels = 0 })
 	leftovers(r)
-	for _ = 1, 24 do
+	for _ = 1, WAIT / 5 do
 		w:advance(5)
 		keepsGameNumbers(r, "rider, " .. w.time .. " s")
 	end
@@ -55,7 +59,7 @@ test("keep general trade: a driver on shift whose game channels never come: neit
 	leftovers(d)
 	T.settle(w, 10)
 	T.goOnline(d)
-	for _ = 1, 24 do
+	for _ = 1, (WAIT - 10) / 5 do
 		w:advance(5)
 		keepsGameNumbers(d, "driver, " .. w.time .. " s")
 	end
@@ -228,4 +232,99 @@ test("keep general trade: Net.Base.leaveOurs is the only LeaveChannelByName call
 	toc:close()
 	eq(#calls, 1, "one call site: " .. table.concat(calls, "; "))
 	ok(calls[1] and calls[1]:find("^Net[/\\]Base%.lua") ~= nil, "in Net/Base.lua (" .. tostring(calls[1]) .. ")")
+end)
+
+
+-- PR review, 17 Dec 2026: many players /leave General or Trade on purpose. A wait for /1 and /2 with no end kept those
+-- players off every channel of Wuber's for good (as a driver never found by riders, as a rider never hearing channel
+-- drivers), and a give-back without a limit would leave and rejoin /1 every 10 s. The wait is bounded and the give-back
+-- happens at most once per name a session.
+local JOINED_BY = 95 -- s after login: the wait (75 s) and one join try (every 10 s)
+
+-- Every leave of a name of ours, counted through the fake's LeaveChannelByName.
+local function countLeaves(c)
+	local n = { count = 0 }
+	local orig = c.env.LeaveChannelByName
+	c.env.LeaveChannelByName = function(name, ...)
+		n.count = n.count + 1
+		return orig(name, ...)
+	end
+	return n
+end
+
+-- Ten minutes on the network with no leave and no second join.
+local function staysTenMinutes(w, c, leaves, what)
+	local joins = c.W.net.joins or 0
+	local before = leaves.count
+	for _ = 1, 60 do
+		w:advance(10)
+		ok(c.W.OnNetwork(), what .. ": still on the network at " .. w.time .. " s (" .. describe(c) .. ")")
+	end
+	eq(leaves.count, before, what .. ": no leave in ten minutes")
+	eq(c.W.net.joins or 0, joins, what .. ": no second join in ten minutes")
+end
+
+local LEFT = {
+	{ "left General and Trade, two old channels kept", function(c) leftovers(c) end },
+	{ "left every channel", function(c) c.player.channels = {} end },
+	{ "left only Trade, outside a city", function(c)
+		c.player.channels = { { index = 1, name = "General" }, { index = 3, name = "LocalDefense" } }
+	end },
+}
+
+for _, case in ipairs(LEFT) do
+	for _, who in ipairs({ "rider", "driver on shift" }) do
+		test("keep general trade: a " .. who .. " who " .. case[1] .. " joins within ~90 s and stays with no churn", function()
+			local w = T.newWorld()
+			local c = who == "rider" and T.rider(w, TESTCHAR, { channels = 0 }) or T.driver(w, ANITA, { channels = 0 })
+			case[2](c)
+			local leaves = countLeaves(c)
+			if who ~= "rider" then T.settle(w, 10); T.goOnline(c) end
+			local t0 = w.time
+			while w.time - t0 < JOINED_BY and not c.W.OnNetwork() do w:advance(5) end
+			ok(c.W.OnNetwork(), who .. " on the network by " .. JOINED_BY .. " s (" .. describe(c) .. ")")
+			eq(leaves.count, 0, "no leave on the way in")
+			staysTenMinutes(w, c, leaves, who)
+			T.clean(w)
+		end)
+	end
+end
+
+test("keep general trade: a /reload of a player who left General and Trade gives /1 back at most once, then stays", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR, { channels = 0 })
+	leftovers(r)
+	-- (as the game brings back a session's own channels: ours at the lowest free numbers)
+	r.env.JoinTemporaryChannel(r.W.CHANNEL)
+	ok(ours(r)[1] and ours(r)[1].index == 1, "setup: ours at /1 (" .. describe(r) .. ")")
+	local leaves = countLeaves(r)
+	local t0 = w.time
+	while w.time - t0 < JOINED_BY + 10 and not (w.time - t0 > 80 and r.W.OnNetwork()) do w:advance(5) end
+	ok(r.W.OnNetwork(), "on the network after the wait (" .. describe(r) .. ")")
+	ok(leaves.count <= 1, "at most one give-back (" .. leaves.count .. ")")
+	staysTenMinutes(w, r, leaves, "after the give-back")
+	ok((r.W.net.gaveBack or 0) <= 1, "gaveBack counted at most once (" .. tostring(r.W.net.gaveBack) .. ")")
+	T.clean(w)
+end)
+
+test("keep general trade: General and Trade arriving inside the wait still get /1 and /2, Wuber lands after them", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR, { channels = 0 })
+	leftovers(r)
+	w:advance(25)
+	keepsGameNumbers(r, "before General")
+	eq(w:gameChannelArrives(r, "General", 1), 1, "General takes /1")
+	w:advance(20)
+	keepsGameNumbers(r, "before Trade")
+	eq(w:gameChannelArrives(r, "Trade", 2), 2, "Trade takes /2")
+	r:fire("ZONE_CHANGED_NEW_AREA")
+	w:advance(40)
+	keepsGameNumbers(r, "after General and Trade")
+	ok(r.W.OnNetwork(), "on the network (" .. describe(r) .. ")")
+	local s = {}
+	for _, ch in ipairs(r.player.channels) do s[ch.name:lower()] = ch.index end
+	eq(s.general, 1, "General /1")
+	eq(s.trade, 2, "Trade /2")
+	ok((r.W.ChannelIndex() or 0) > 2, "Wuber after them (" .. describe(r) .. ")")
+	T.clean(w)
 end)

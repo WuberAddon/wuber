@@ -10,7 +10,7 @@
 --   NETK.{DRIVER_TTL,OFFER_WAIT,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,SEEN_STALE,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
---   joinReady, gameNumbersFree (2.7.3: /1 and /2 are General's and Trade's, KEEP_FREE; giveBackGameNumbers),
+--   joinReady, gameNumbersFree, holdGameNumbers (2.7.3: /1 and /2 are General's and Trade's for KEEP_FREE_WAIT s; giveBackGameNumbers),
 --   hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, away, backOnline, longGone, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   W.NetCount, W.NetSample, NETK.COUNT_MINUTES, W.NetHeard, W.NetHeardCounts, NETK.HEARD_KEEP, NETK.HEARD_MAX (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt,drivers,most});
@@ -1055,13 +1055,17 @@ end
 -- when one of them still ends up above ours we move ours past it.
 local GAME_CHANNELS = { general = true, trade = true, services = true, lookingforgroup = true,
 	localdefense = true, worlddefense = true, guildrecruitment = true }
-local JOIN_FALLBACK = 60 -- s with no game channel at all before we join anyway (never into a number of KEEP_FREE's)
+local JOIN_FALLBACK = 60 -- s with no game channel at all before we join anyway
 -- (2.7.3, the maintainer's main window, 17 Dec 2026) /1 and /2 are General's and Trade's: in game they hold them on every
--- login, Trade kept at /2 (suspended) outside a city, so a free /1 or /2 means one of them is not in the list yet (or was
--- lost). A name of ours never takes one of these numbers (a join waits until another channel holds them) and gives one
--- back when it finds itself there (left, joined again once they are taken: a join takes the lowest free number).
+-- login, Trade kept at /2 (suspended) outside a city, so a free /1 or /2 early in a session means one of them is not in
+-- the list yet. For the first KEEP_FREE_WAIT s after a login or /reload a name of ours never takes one of these numbers
+-- (a join waits until another channel holds them) and gives one back, once per name, when it finds itself there (left,
+-- joined again once they are taken: a join takes the lowest free number). After that wait a free /1 or /2 is a player
+-- who left General or Trade on purpose: Wuber joins anyway (no channel = never found as a driver, never hearing one as
+-- a rider) and never leaves for those numbers again; a game channel that joins later is moved before ours by
+-- keepAfterGame's swap, never by a leave.
 local KEEP_FREE = 2
-local GIVE_BACK_GAP = 10 -- s between two leaves of the same name of ours found on a number of KEEP_FREE's
+local KEEP_FREE_WAIT = 75 -- s after the session's first look at the list (JOIN_FALLBACK and a little more)
 local JOIN_SETTLE = 4    -- s a list of channels none of which is known as the game's stays the same before we join
 local SLOT_SWAPS = 40    -- swaps a session at most (another addon could keep moving channels)
 
@@ -1125,6 +1129,7 @@ function Mod.leaveOurs(name)
 end
 
 -- Whether one of the numbers 1..KEEP_FREE is held by no channel but ours (a join of ours would take it).
+local keepFreeSince -- (the session's first look: a /reload loads this file again, so it starts again)
 local function gameNumbersFree()
 	if type(GetChannelList) ~= "function" then return false end
 	local res = { pcall(GetChannelList) }
@@ -1140,6 +1145,18 @@ local function gameNumbersFree()
 	return false
 end
 
+-- Whether this session is still in its KEEP_FREE_WAIT (the clock starts at the first ask).
+local function keepFreeWaiting()
+	local t = now()
+	keepFreeSince = keepFreeSince or t
+	return t - keepFreeSince < KEEP_FREE_WAIT
+end
+
+-- Whether a join of ours must still wait for /1 or /2: free, and the session's KEEP_FREE_WAIT not over.
+local function holdGameNumbers()
+	return keepFreeWaiting() and gameNumbersFree()
+end
+
 -- Whether a join may go now: one of the game's own channels is in (so they keep their numbers),
 -- or none has come for a minute (the player may have left them all). No channel list: yes.
 -- (ChatGPT review 10) Channels in, none of them known as the game's (a client whose names we do not read, a player who
@@ -1149,8 +1166,8 @@ end
 local waitSince, listSince, listCount
 local function joinReady()
 	if type(GetChannelList) ~= "function" then return true end
-	-- (2.7.3) never into /1 or /2, whatever waited: whispers carry everything until General and Trade are in
-	if gameNumbersFree() then
+	-- (2.7.3) not into /1 or /2 while the session's KEEP_FREE_WAIT runs: General and Trade may still come
+	if holdGameNumbers() then
 		waitSince = waitSince or now()
 		return false
 	end
@@ -1233,19 +1250,21 @@ local function keepAfterGame()
 	moving = false
 end
 
--- (2.7.3) Every name of ours found on a number of KEEP_FREE's that keepAfterGame could not move: left (never in a fight;
--- the same name again only GIVE_BACK_GAP s later), so General and Trade get their numbers back. Net.Channels and
--- Net.ChannelSlots are told first: it is Wuber's own leave, not the game putting her out (counted: W.net.gaveBack). The join that follows waits
--- for those numbers to be taken (joinReady), so it lands after them.
-local giveBackAt = {}
+-- (2.7.3) Every name of ours found on a number of KEEP_FREE's that keepAfterGame could not move: left (never in a fight),
+-- so General and Trade get their numbers back. Only during the session's KEEP_FREE_WAIT and at most once per name a
+-- session: a player who left General or Trade keeps /1 free, and a rejoin lands there again, so a repeated leave would
+-- loop forever. Net.Channels and Net.ChannelSlots are told first: it is Wuber's own leave, not the game putting her out
+-- (counted: W.net.gaveBack). The join that follows waits for those numbers to be taken (joinReady) until the wait ends.
+local gaveBackName = {}
 local function giveBackGameNumbers()
 	if type(LeaveChannelByName) ~= "function" then return end
+	if not keepFreeWaiting() then return end
 	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next update or the 10 s check)
 	for _, name in ipairs(ourJoined()) do
 		local id = indexOfName(name)
 		local l = name:lower()
-		if id and id <= KEEP_FREE and now() - (giveBackAt[l] or -1e9) >= GIVE_BACK_GAP then
-			giveBackAt[l] = now()
+		if id and id <= KEEP_FREE and not gaveBackName[l] then
+			gaveBackName[l] = true
 			W.net.gaveBack = (W.net.gaveBack or 0) + 1
 			local chan = chanMod()
 			if chan.leaveSent then chan.leaveSent(name) end
@@ -1424,7 +1443,7 @@ Mod.CHANNEL_KINDS, Mod.ENDED, Mod.KINDS, Mod.NETK, Mod.RANK, Mod.REASONS = CHANN
 Mod.STAGES, Mod.STAGE_ALIAS, Mod.STATES, Mod.STATE_LIMIT, Mod.WHISPER_TOO, Mod.addFilters = STAGES, STAGE_ALIAS, STATES, STATE_LIMIT, WHISPER_TOO, addFilters
 Mod.address, Mod.call, Mod.clamp, Mod.clock, Mod.copy, Mod.fb = address, call, clamp, clock, copy, fb
 Mod.away, Mod.backOnline, Mod.longGone = away, backOnline, longGone
-Mod.gameNumbersFree = gameNumbersFree
+Mod.gameNumbersFree, Mod.holdGameNumbers = gameNumbersFree, holdGameNumbers
 Mod.joinReady, Mod.hideChannel, Mod.isOurChannel, Mod.localInt, Mod.myKey, Mod.netInt = joinReady, hideChannel, isOurChannel, localInt, myKey, netInt
 Mod.now, Mod.pruneSeen, Mod.rememberSeen, Mod.rideId, Mod.seenList, Mod.whisperedRecently = now, pruneSeen, rememberSeen, rideId, seenList, whisperedRecently
 Mod.junkReply = junkReply
