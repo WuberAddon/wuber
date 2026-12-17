@@ -69,9 +69,9 @@ not the folder.
 
 | Folder | Modules | Lines |
 |---|---|---|
-| `Wuber/Core/` | 13 | 6892 |
+| `Wuber/Core/` | 13 | 6929 |
 | `Wuber/Locales/` | 9 | 43509 |
-| `Wuber/Net/` | 39 | 25562 |
+| `Wuber/Net/` | 39 | 25649 |
 | `Wuber/Theme/` | 6 | 6830 |
 | `Wuber/FX/` | 4 | 3884 |
 | `Wuber/UI/` | 22 | 14830 |
@@ -84,7 +84,7 @@ not the folder.
 | `Wuber/UI/Eats/` | 5 | 1868 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 189 | 172231 |
+| total | 189 | 172355 |
 
 ### Modules in load order
 
@@ -221,7 +221,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/p242/i_words_test.lua`; standalone: no
 
 #### 17. Core.Places
-`Wuber/Core/Places.lua`, 1283 lines. the place table (W.PLACES), place names and search, positions, anti-spam for driver text, world positions and travel time saved.
+`Wuber/Core/Places.lua`, 1320 lines. the place table (W.PLACES), place names and search, positions, anti-spam for driver text, world positions and travel time saved.
 
 - API: W.PLACES, W.CleanDest, W.NormPlace, W.ExactPlace, W.FindPlace, W.SearchPlaces, W.PlaceAt, W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam, W.CleanService, W.PlaceLabel, W.PlaceFromWords, W.PlaceForMe, W.InZone, W.EditDistance, W.TyposAllowed, W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue, W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceMatch, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear, W.FlightMasterPlace, W.OwnWay
 - Uses: Core.Words; Later: (none)
@@ -541,7 +541,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/for_you_test.lua`; standalone: no
 
 #### 57. Net.Heading
-`Wuber/Net/Heading.lua`, 823 lines. local-only "Next stop" heading layer (2.6.3): holds reader precedence, safety rules, short-hop filtering, and change throttling for up to six destination readers. Never sends or stores anything.
+`Wuber/Net/Heading.lua`, 910 lines. local-only "Next stop" heading layer (2.6.3): holds reader precedence, safety rules, short-hop filtering, and change throttling for up to six destination readers. Never sends or stores anything.
 
 - API: W.Heading
 - Uses: Core.Base, Core.Runtime, Core.Places; Later: reader steps 04c/04d/04f/04g/04h/04i, UI.Rider.Home card (05d)
