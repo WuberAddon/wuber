@@ -737,18 +737,10 @@ function Box.fit(fs, box)
 		return
 	end
 	fs.wuberBoxAsks = nil
-	-- (memory and speed pass) whether the box may move (Box.frozen) is asked only when a step needs it, and after the
-	-- cheap question of its own anchors: Box.leans reads the anchors of every other child of the parent, and most
-	-- labels are pinned on both sides, so it was asked on every SetText for nothing. Asked at most once, before the
-	-- box is resized, as before.
-	local frozen
-	local function isFrozen()
-		if frozen == nil then frozen = Box.frozen(box) and true or false end
-		return frozen
-	end
+	local frozen = Box.frozen(box)
 	local width = tonumber((Try(f, "GetWidth"))) or box.min
 	local raw = need / T.FIT.margin
-	if not Box.pinned(f, "LEFT", "RIGHT") and not isFrozen() then
+	if not frozen and not Box.pinned(f, "LEFT", "RIGHT") then
 		-- step 1: words that fit the width they were given (by the game's measure and Inter's) keep it; else the margin
 		width = raw <= box.min - box.pad and box.min or math.max(box.min, math.min(math.ceil(need + box.pad), Box.max(box)))
 		Box.size(box, "SetWidth", width)
@@ -758,14 +750,14 @@ function Box.fit(fs, box)
 	if fs.wuberRoom then fs.wuberRoom = fs.wuberBoxRoom end
 	local two = box.lines >= 2 and raw > fs.wuberBoxRoom
 	if two then fs.wuberLines = math.max(tonumber(fs.wuberLines) or 1, box.lines) end
-	if box.tall and not Box.pinned(f, "TOP", "BOTTOM") and not isFrozen() then
+	if box.tall and not frozen and not Box.pinned(f, "TOP", "BOTTOM") then
 		Box.size(box, "SetHeight", two and (box.minH + T.DrawnSize(fs.wuberBase) + T.Spacing(fs.wuberBase)) or box.minH)
 	end
 end
 -- the game still cuts the words: the box grows a step at a time (at most T.FIT.steps) before the words shrink
 function Box.grow(fs, box)
 	local f = box.frame
-	if Box.pinned(f, "LEFT", "RIGHT") or Box.frozen(box) then return true end
+	if Box.frozen(box) or Box.pinned(f, "LEFT", "RIGHT") then return true end
 	local maxW = Box.max(box)
 	local grew = false
 	for i = 1, T.FIT.steps do

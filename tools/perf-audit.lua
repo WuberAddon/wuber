@@ -88,7 +88,8 @@ if own then
 		if not isAddon(fn) then return fn end
 		w = function(...)
 			local was = acct.mine
-			cross(true)
+			-- (--role actions) only the measured window's own code counts as the addon; another window's is the world's
+			cross(acct.onlyEnv == nil or getfenv(fn) == acct.onlyEnv)
 			return back(was, fn(...))
 		end
 		isWrapper[w] = true
@@ -316,7 +317,7 @@ do
 end
 -- --role actions: what each common action costs, one row each (job of the memory and speed pass, Dec 2026). Implies --own.
 -- Rows: seconds of game time, own_kb (garbage the addon's own code made), calls (game functions the addon called; top three
--- named), msgs / bytes (addon messages the measured window sent, and their text bytes), held_kb (memory still held after a
+-- named; both count the measured window's own code only, not the other windows in the scene), msgs / bytes (addon messages the measured window sent, and their text bytes), held_kb (memory still held after a
 -- full collect, minus before; the fake's widgets included). The rider window has 50 drivers known and one real driver window
 -- online; the driver window is a Warlock online with six riders asking and the window open on Drive.
 if role == "actions" then
@@ -334,11 +335,13 @@ if role == "actions" then
 			return realSend(self, from, prefix, text, ...)
 		end
 		local held0 = full()
+		acct.onlyEnv = cl.env
 		collectgarbage("stop")
 		local c0, snap0 = callSum()
 		acct.start()
 		local okF, err = pcall(fn)
 		local ownKB = acct.stop()
+		acct.onlyEnv = nil
 		local c1, snap1 = callSum()
 		collectgarbage("restart")
 		wo.sendAddon = realSend
