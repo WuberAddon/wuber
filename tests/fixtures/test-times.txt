@@ -9192,3 +9192,18 @@
 150.000	channel floor 265: A1 v3, seeds 1 to 12: a live channel is never worse than no channel
 150.000	channel floor 265: A1 v3, seeds 1 to 12: live for 5 minutes, then dead is never worse than no channel
 150.000	channel floor 265: A1 v3, seeds 1 to 12: no channel made two ways, measured
+2.251	names for peers: the same names are not whispered to the same player again; a new driver is, and after 30 minutes all are
+0.762	names for peers: the names a player told us herself are not told back to her
+0.447	names for peers: a founder's directory offers the drivers heard in the last 10 minutes and nothing older
+0.544	names for peers: an open driver asks a 'seen N minutes ago' name like a rider, only while N is under 10
+16.235	names for peers: a rider on 2.6.3 learns every open driver from a founder's driver, keeps them listed, and learns a later one
+10.231	names for peers: a founder's directory names every open driver at any moment of an hour (1 driver)
+20.434	names for peers: a founder's directory names every open driver at any moment of an hour (2 drivers)
+30.812	names for peers: a founder's directory names every open driver at any moment of an hour (3 drivers)
+11.782	names for peers: a founder's directory names every open driver at any moment of an hour, drivers that answer 40 s late (1 driver)
+19.802	names for peers: a founder's directory names every open driver at any moment of an hour, drivers that answer 40 s late (2 drivers)
+29.103	names for peers: a founder's directory names every open driver at any moment of an hour, drivers that answer 40 s late (3 drivers)
+9.830	names for peers: a founder's directory names every open driver at any moment of an hour, a founder on a ride from minute 9 to 11 (1 driver)
+18.667	names for peers: a founder's directory names every open driver at any moment of an hour, a founder on a ride from minute 9 to 11 (2 drivers)
+27.067	names for peers: a founder's directory names every open driver at any moment of an hour, a founder on a ride from minute 9 to 11 (3 drivers)
+0.213	names for peers: a full outbox skips sending a K instead of dropping it, and sends it once room opens
