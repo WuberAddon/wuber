@@ -4574,6 +4574,9 @@ L["Back to the drivers. Wuber won't ask about this player again."] = "Volver a l
 L["Say thanks to drivers without Wuber"] = "Dar las gracias a conductores sin Wuber"
 L["A card after a summon from a seller you found in \"Heard in chat\"."] = "Una tarjeta tras la invocación de un vendedor que encontraste en \"Oído en el chat\"."
 L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."] = "Tras la invocación, la pestaña Viaje ofrece poner un agradecimiento en tu cuadro de chat. Tú presionas Enter; Wuber nunca lo envía. Wuber recuerda en esta PC a quién le diste las gracias o con quién presionaste Listo, así que pregunta una vez por jugador. Desactivado: sin tarjeta."
+L["Accept the invite of a seller I whispered"] = "Aceptar la invitación de un vendedor al que susurré"
+L["Only the player you just whispered from \"Heard in chat\", once, for 5 minutes."] = "Solo el jugador al que acabas de susurrar desde \"Oído en el chat\", una vez, durante 5 minutos."
+L["After you whisper a seller from \"Heard in chat\", Wuber accepts the group invite if it comes from that player. Wuber can't check sellers: they are not Wuber drivers. Off: you answer the invite yourself."] = "Cuando susurras a un vendedor desde \"Oído en el chat\", Wuber acepta la invitación de grupo si viene de ese jugador. Wuber no puede comprobar a los vendedores: no son conductores de Wuber. Desactivado: respondes tú a la invitación."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ESTÁS ABIERTO · te ven en %s por %s"

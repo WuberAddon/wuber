@@ -1669,6 +1669,11 @@ local function buildRiding8(c, y)
 	y = toggleRow(c, y, "thankSellers", W.L["Say thanks to drivers without Wuber"], W.L["A card after a summon from a seller you found in \"Heard in chat\"."],
 		thanksTip,
 		function() return db().thankSellers ~= false end, function(on) set("thankSellers", on and true or false) end)
+	-- (off by default) the whispered seller's group invite is accepted: a stranger Wuber can't check, so the player's own choice
+	local inviteTip = W.L["After you whisper a seller from \"Heard in chat\", Wuber accepts the group invite if it comes from that player. Wuber can't check sellers: they are not Wuber drivers. Off: you answer the invite yourself."]
+	y = toggleRow(c, y, "acceptSeller", W.L["Accept the invite of a seller I whispered"], W.L["Only the player you just whispered from \"Heard in chat\", once, for 5 minutes."],
+		inviteTip,
+		function() return db().acceptSeller == true end, function(on) set("acceptSeller", on and true or false) end)
 	y = Mod.eatsRow(c, y)
 	y = Mod.stowRows(c, y)
 	-- (2.6.3, 263-D3) rider price limit for one-tap place booking: 1g..20g, default 10g

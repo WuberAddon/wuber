@@ -124,6 +124,7 @@ local function loadCoverage()
 		["Show drivers' notes"] = { "showDriverNotes" },
 		["Show sellers heard in chat"] = { "heardSellers" },
 		["Say thanks to drivers without Wuber"] = { "thankSellers" },
+		["Accept the invite of a seller I whispered"] = { "acceptSeller" }, -- off by default
 		["Share drivers with my guild and group"] = { "groupShare" },
 		["Show the Clickers board"] = { "clickersBoard" }, -- (2.5.0) Clickers wanted
 		["Wuber Eats: on/off"] = { "eatsOff" }, -- (2.6.0) Wuber Eats' saved switch

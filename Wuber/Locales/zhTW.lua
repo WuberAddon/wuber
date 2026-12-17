@@ -4571,6 +4571,9 @@ L["Back to the drivers. Wuber won't ask about this player again."] = "返回司�
 L["Say thanks to drivers without Wuber"] = "向沒有 Wuber 的司機道謝"
 L["A card after a summon from a seller you found in \"Heard in chat\"."] = "在「聊天中聽到」裡找到的賣家召喚你之後顯示一張卡片。"
 L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."] = "召喚之後，「行程」分頁會提議把一句感謝放進你的聊天輸入框。由你按下 Enter；Wuber 絕不會代為送出。Wuber 會在這台電腦上記住你感謝過或按過「完成」的玩家，因此每位玩家只問一次。關閉：不顯示卡片。"
+L["Accept the invite of a seller I whispered"] = "接受我密語過的賣家的邀請"
+L["Only the player you just whispered from \"Heard in chat\", once, for 5 minutes."] = "只限你剛從「聊天中聽到」密語的玩家，一次，5 分鐘內有效。"
+L["After you whisper a seller from \"Heard in chat\", Wuber accepts the group invite if it comes from that player. Wuber can't check sellers: they are not Wuber drivers. Off: you answer the invite yourself."] = "你從「聊天中聽到」密語一位賣家後，如果組隊邀請來自該玩家，Wuber 會接受邀請。Wuber 無法查核賣家：他們不是 Wuber 司機。關閉：由你自己回應邀請。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "接單中 · 乘客看到你在 %s（%s）"

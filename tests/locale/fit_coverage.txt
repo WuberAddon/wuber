@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4285 keys in all.
-count	1853
+count	1838
 drawn	"Did someone order a spark?"
 drawn	"Going my way?"
 drawn	"Zap! Going up!"
@@ -172,6 +172,7 @@ drawn	Accept
 drawn	Accept %s from %s
 drawn	Accept summon
 drawn	Accept the driver's invite for you
+drawn	Accept the invite of a seller I whispered
 drawn	Accept the portal when it pops up.
 drawn	Add
 drawn	Add anyway
@@ -516,6 +517,7 @@ drawn	One line in public chat, by the same click.
 drawn	One summon at no charge, up to %s, until %s.
 drawn	One summon at no charge, up to %s.
 drawn	Only in Wuber
+drawn	Only the player you just whispered from "Heard in chat", once, for 5 minutes.
 drawn	Only you and your own windows see notes. Never the rider.
 drawn	Open
 drawn	Open - waiting for riders
