@@ -47,7 +47,7 @@ function page(files, opts) {
       play: function () { el.paused = false; return Promise.resolve(); }, pause: function () { el.paused = true; } };
     return el;
   }
-  var body = { appendChild: function (el) { el.parentNode = body; p.videos.push(el); el.began = p.now; }, removeChild: function (el) { el.parentNode = null; } };
+  var body = { className: "", appendChild: function (el) { el.parentNode = body; p.videos.push(el); el.began = p.now; }, removeChild: function (el) { el.parentNode = null; } };
   var win = {
     WuberVideos: V, addEventListener: function (e, f) { p.listeners[e] = f; },
     localStorage: { getItem: function (k) { return p.store[k] || null; }, setItem: function (k, v) { p.store[k] = v; } },
@@ -83,6 +83,7 @@ function page(files, opts) {
   };
   p.go = function (scene) { p.scene = scene; p.listeners.obsSceneChanged({ detail: { name: scene } }); };
   p.live = function () { return p.videos.filter(function (v) { return v.parentNode; }); };
+  p.body = body;
   p.word = function () { return p.told[p.told.length - 1]; };
   return p;
 }
@@ -118,4 +119,43 @@ p = page(["a.mp4", "b.mp4"]); p.run(3000); first = p.live()[0].src; p.skip = "2"
 check(p.videos[0].volume === 0, "skip: its sound is gone");
 p.run(1500);
 check(p.live().length === 1 && p.live()[0].src !== first, "skip: the next video");
+// ---- the small label: top left, in videos.html, and only while a video plays; the banner's card is gone then
+p = page(["a.mp4", "b.mp4"]);
+check(p.body.className === "", "no video yet: no label");
+p.run(2500);
+check(p.body.className === "away", "a video plays: the label");
+p.run(5000);
+check(p.body.className === "away", "between two videos the label stays, as the music stays away");
+p.go("Wuber - Live");
+check(p.body.className === "", "another scene: no label");
+p = page(["a.mp4"], { scene: "Wuber - Live" }); p.run(20000);
+check(p.body.className === "", "no away scene: no label");
+p = page([]); p.run(20000);
+check(p.body.className === "", "an empty folder: no label");
+p = page(["broken-1.mp4", "nopicture-2.mp4"]); p.run(60000);
+check(p.body.className === "", "only broken files: no label, the old card stays");
+
+// CSS of the two pages, read from the files (no browser here): one rule's declarations as an object
+function rule(css, selector) {
+  var out = {}, at = css.indexOf(selector + " {");
+  assert.ok(at >= 0, "rule " + selector);
+  css.slice(at).split("}")[0].split("{")[1].split(";").forEach(function (d) { var i = d.indexOf(":"); if (i > 0) { out[d.slice(0, i).trim()] = d.slice(i + 1).trim(); } });
+  return out;
+}
+function style(file) { var h = fs.readFileSync(path.join(OVERLAY, file), "utf-8"); return h.slice(h.indexOf("<style>"), h.indexOf("</style>")).replace(/\/\*[\s\S]*?\*\//g, ""); }
+var vcss = style("videos.html"), bcss = style("brb-banner.html");
+var lab = rule(vcss, "#label");
+check(lab.position === "absolute" && lab.left === "2%" && lab.top === "2%" && lab.height === "3.5vh", "label: top left, 2 % from the edges, 3.5 % of the height");
+check(lab.right === undefined && lab.bottom === undefined && lab.opacity === "0", "label: only top left, hidden until a video plays");
+check(/#F9C53E/i.test(lab.color) && /#F9C53E/i.test(lab.border) && /#0B0B16/i.test(lab.background), "label: gold line, night ground");
+check(rule(vcss, "body.away #label").opacity === "1", "label: shown only in the away state");
+check(/^html, body \{[^}]*background:transparent/.test(vcss.slice(vcss.indexOf("html, body")).replace(/^\s+/, "")), "the page itself stays see-through");
+var htmlV = fs.readFileSync(path.join(OVERLAY, "videos.html"), "utf-8");
+check((htmlV.match(/id="label"/g) || []).length === 1 && />Back soon</.test(htmlV), "one label, the banner's words");
+check(rule(bcss, "body.video").opacity === "0", "banner: nothing shows while a video plays");
+check(!/\.video\s+\.(card|big|sub|tag)/.test(bcss) && !/body\.video\s+\.|\.video\s+\.card/.test(bcss), "banner: no rule brings back a part of the card in the video state");
+var card = rule(bcss, ".card");
+check(card.width === "480px" && card.height === "300px" && /pulse/.test(card.animation), "banner: with no video the card is as before");
+check(!/body\s*\{[^}]*[{;]\s*opacity\s*:/.test(bcss.replace(/body\.video\s*\{[^}]*\}/, "")), "banner: with no video the page is fully there");
+
 console.log("away videos: " + n + " checks OK");

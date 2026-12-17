@@ -62,7 +62,7 @@ The privacy screen, the masks and the login cover do not stop the music: it carr
 
 ## Away videos (optional)
 
-Put video files (mp4, m4v or webm) in the kit's `videos` folder. While Be right back or Auto away is on, they play shuffled, one after the other, large on the screen, with "Back soon" and the bottom bar on top. Your music waits while a video with sound plays. Switch to another scene and picture and sound stop at once. An empty folder is fine: you get the plain Back soon card.
+Put video files (mp4, m4v or webm) in the kit's `videos` folder. While Be right back or Auto away is on, they play shuffled, one after the other, large on the screen, with a small "Back soon" label in the top left corner and the bottom bar on top. Your music waits while a video with sound plays. Switch to another scene and picture and sound stop at once. An empty folder is fine: you get the plain Back soon card.
 
 - They play from an OBS source of their own called **Away videos**. OBS closes it in every other scene, so it costs nothing while you play.
 - Viewers see everything in these files: watch each one first, and only play videos you're allowed to stream.

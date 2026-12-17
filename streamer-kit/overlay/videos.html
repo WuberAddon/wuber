@@ -17,9 +17,16 @@
   /* the picture ends above the bottom bar (48 of 1080) */
   video { position:absolute; left:0; top:0; width:100vw; height:calc(100vh * 1032 / 1080); object-fit:contain; opacity:0; transition:opacity .5s linear; }
   video.on { opacity:1; }
+  /* the small "Back soon" label while a video plays (brb-banner.html shows nothing then): top left, the corner our videos leave free
+     (the Wuber logo is often top right, captions at the bottom). Same look as the banner: gold line, night ground. 2 % from the edges, 3.5 % high. */
+  #label { position:absolute; left:2%; top:2%; height:3.5vh; box-sizing:border-box; padding:0 1.6vh; display:flex; align-items:center; z-index:2;
+           background:#0B0B16; border:.3vh solid #F9C53E; border-radius:1.2vh; color:#F9C53E; font:800 2.2vh/1 "Segoe UI", Arial, sans-serif;
+           letter-spacing:.02em; white-space:nowrap; opacity:0; transition:opacity .4s ease; }
+  body.away #label { opacity:1; }
 </style>
 </head>
 <body>
+<div id="label">Back soon</div>  <!-- the same words as the banner's first line; change both together -->
 <script src="videos-core.js"></script>
 <script>
 (function () {
@@ -35,6 +42,7 @@
   function tell(playing, sound) {
     if (!playing && !told) { return; }
     told = playing;
+    document.body.className = playing ? "away" : "";
     if (line) { line.postMessage({ playing: playing, sound: sound }); }
   }
 
