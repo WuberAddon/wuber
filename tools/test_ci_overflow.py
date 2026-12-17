@@ -115,6 +115,21 @@ class Identical(unittest.TestCase):
         for name in ("HEAVY", "FALLBACK", "WHERE", "WAIT", "REMOTE", "HEAD_REF"):
             self.assertIn("          " + name + ": " + E, block)
 
+    def test_quick_changed_parts(self):
+        """A release pull request deals quick-changed onto n runners: every part 1/n .. n/n once; any other has the one 1/1."""
+        block = job_block(CI, "quick-changed")
+        m = re.search(r"part: \$\{\{ fromJSON\(startsWith\(github\.head_ref, 'release/'\) && '([^']*)' \|\| '([^']*)'\) \}\}", block)
+        self.assertIsNotNone(m)
+        release, other = (json.loads(g) for g in m.groups())
+        self.assertEqual(release, ["%d/%d" % (k, len(release)) for k in range(1, len(release) + 1)])
+        self.assertEqual(other, ["1/1"])
+        # quick is done before the heavy jobs start: the parts and all 33 heavy jobs fit the 40 jobs of one release run
+        self.assertLessEqual(len(release) + common.HEAVY_JOBS, 38)
+        self.assertIn("fail-fast: false", block)
+        self.assertIn("WUBER_QUICK_PART: " + E + " matrix.part }}", block)
+        self.assertEqual(block.count("startsWith(matrix.part, '1/')"), 2)  # the scope check and the stub report, once a run
+        self.assertNotIn("continue-on-error", block.split("- name: Test stubs")[0])
+
     def test_the_two_shares_start_together_and_fallback_runs_the_overflow_share(self):
         self.assertIn("if: " + E + " !cancelled() && needs.quick.result == 'success' && needs.quick.outputs.heavy != 'no' }}",
                       job_block(CI, "heavy"))
