@@ -41,10 +41,16 @@ local function groups(frame)
 	return g
 end
 
--- One group per frame and kind, made once and reused.
+local hasText -- (below)
+
+-- One group per frame and kind, made once and reused (made again without its Scale animations when text came into the frame).
 local function group(frame, kind)
 	local g = groups(frame)
 	local ag = g[kind]
+	if ag and ag.wuberScales and hasText(frame) then
+		Try(ag, "Stop")
+		ag = nil
+	end
 	if ag then
 		Try(ag, "Stop")
 		return ag, false
@@ -81,8 +87,9 @@ end
 
 -- Whether text (a Wuber font string) sits inside the frame. This client draws text that is
 -- set while a Scale animation runs at the animated size and keeps it (tiny labels), so frames
--- with text never scale: their scale animations become 1 -> 1 (their alpha and slides stay).
-local function hasText(frame)
+-- with text never scale: they get no scale animation at all (their alpha and slides stay). A 1 -> 1 scale looks the same but
+-- is not free: opening the window took over 4 s in game once every page had been drawn (Auto check, 2.6.5 and 2.7.5).
+function hasText(frame)
 	if type(frame) ~= "table" then return false end
 	local now = GetTime and GetTime() or 0
 	if frame.wuberTextAt and now - frame.wuberTextAt < 5 then return frame.wuberHasText end
@@ -102,9 +109,11 @@ local function hasText(frame)
 end
 T.HasText = hasText
 
+-- A Scale animation, or nil on a frame with text in it.
 local function scaleAnim(ag, order, duration, from, to, delay, smooth)
 	local owner = ag and ag.GetParent and select(2, pcall(ag.GetParent, ag)) or nil
-	if hasText(owner) then from, to = 1, 1 end
+	if hasText(owner) then return nil end
+	ag.wuberScales = true
 	local a = anim(ag, "Scale", order, duration, delay, smooth)
 	-- SetScaleFrom/To on this client; SetFromScale/ToScale on some others
 	local ok, res = pcall(method, a, "SetScaleFrom", from, from)
@@ -296,10 +305,12 @@ A.Pop = guarded("Pop", function(frame, duration, delay)
 		ag.s2 = scaleAnim(ag, 3, 0.12, 1, 1 / over, nil, "IN_OUT")
 	end
 	duration = duration or 0.32
-	ag.s1:SetDuration(duration * 0.62)
+	if ag.s1 then
+		ag.s1:SetDuration(duration * 0.62)
+		ag.s2:SetDuration(duration * 0.38)
+		ag.s1:SetStartDelay(delay or 0)
+	end
 	ag.a1:SetDuration(duration * 0.45)
-	ag.s2:SetDuration(duration * 0.38)
-	ag.s1:SetStartDelay(delay or 0)
 	ag.a1:SetStartDelay(delay or 0)
 	frame:SetAlpha(1)
 	frame:Show()
@@ -307,11 +318,9 @@ A.Pop = guarded("Pop", function(frame, duration, delay)
 	return ag
 end, showPlain)
 
--- Sets a Scale animation's from/to again (the group is reused).
+-- Sets a Scale animation's from/to again (the group is reused); nothing on a frame with text (it has none).
 local function rescale(a, from, to)
-	local okP, ag = pcall(a.GetParent, a)
-	local owner = okP and ag and select(2, pcall(ag.GetParent, ag)) or nil
-	if hasText(owner) then from, to = 1, 1 end
+	if not a then return end
 	local ok, res = pcall(method, a, "SetScaleFrom", from, from)
 	if ok and res ~= MISSING then
 		Try(a, "SetScaleTo", to, to)
@@ -350,9 +359,11 @@ A.ZoomIn = guarded("ZoomIn", function(frame, fromX, fromY, duration, from)
 	rescale(ag.s0, 1, from)
 	rescale(ag.s1, 1, over / from)
 	ag.t1:SetDuration(duration * 0.68)
-	ag.s1:SetDuration(duration * 0.68)
 	ag.a1:SetDuration(duration * 0.4)
-	ag.s2:SetDuration(duration * 0.32)
+	if ag.s1 then
+		ag.s1:SetDuration(duration * 0.68)
+		ag.s2:SetDuration(duration * 0.32)
+	end
 	frame:SetAlpha(1)
 	frame:Show()
 	ag:Play()
@@ -382,7 +393,7 @@ A.ZoomOut = guarded("ZoomOut", function(frame, toX, toY, duration, to, onDone)
 	ag.t:SetOffset(toX or 0, toY or 0)
 	rescale(ag.s, 1, to)
 	ag.t:SetDuration(duration)
-	ag.s:SetDuration(duration)
+	if ag.s then ag.s:SetDuration(duration) end
 	ag.a:SetDuration(duration)
 	local token = frame.wuberToken
 	ag:SetScript("OnFinished", function()

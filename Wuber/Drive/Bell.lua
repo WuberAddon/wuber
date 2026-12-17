@@ -299,12 +299,12 @@ end
 local function helpers(caster, station)
 	local mk = myKey()
 	local keys = {}
-	if mk ~= caster and atStation(mk, station) then keys[1] = mk end
+	if mk ~= caster and call(DR.CasterBusy, mk) ~= true and atStation(mk, station) then keys[1] = mk end
 	local crew = call(DR.Crew)
 	if type(crew) == "table" then
 		for _, m in ipairs(crew) do
 			local k = type(m) == "table" and (m.key or W.Key(m.name))
-			if k and k ~= caster and k ~= mk and m.here ~= false and m.app ~= false and atStation(k, station) then
+			if k and k ~= caster and k ~= mk and call(DR.CasterBusy, k) ~= true and m.here ~= false and m.app ~= false and atStation(k, station) then
 				keys[#keys + 1] = k
 			end
 		end

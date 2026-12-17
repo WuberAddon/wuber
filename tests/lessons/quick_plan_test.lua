@@ -61,11 +61,12 @@ local function newdir(tag)
 end
 
 -- the planner over made-up parts: returns the chunks, and part/name -> how often it was planned
-local function plan(times, list, partNames)
+local function plan(times, list, partNames, share)
 	local d = newdir("qc-plan")
 	put(d .. "/times.txt", times)
 	put(d .. "/list.txt", list)
-	local out = sh('"' .. REAL_LUA .. '" "' .. ROOT .. '/tools/quick-plan.lua" --list="' .. d .. '/list.txt" --times="' .. d
+	-- (always set: the hosted job that runs this test has a share of its own in the environment)
+	local out = sh('WUBER_QUICK_PART=' .. (share or "") .. ' "' .. REAL_LUA .. '" "' .. ROOT .. '/tools/quick-plan.lua" --list="' .. d .. '/list.txt" --times="' .. d
 		.. '/times.txt" --parts=' .. partNames .. ' --out="' .. d .. '" --target=300 --jobs=2')
 	local inList = {}
 	for part, name in list:gmatch("PART\t([^\t]+)\t([^\n]+)") do
@@ -108,6 +109,43 @@ T.test("quick-plan: times far over the limit make enough chunks, and every test 
 	for _, c in ipairs(chunks) do ok(c.est <= 300, "no chunk planned over the target: " .. out) end
 	for _, n in ipairs(names) do eq(seen[n], 1, n .. ": " .. out) end
 	eq(seen["part net/empty"], 1, "a part with no listed test still runs: " .. out)
+end)
+
+T.test("quick-plan: the parts 1/4 to 4/4 of a release run together plan every test exactly once, in even shares", function()
+	local times, list, names, parts = {}, {}, {}, {}
+	local function add(part, name, secs)
+		names[#names + 1] = name
+		list[#list + 1] = "PART\t" .. part .. "\t" .. name
+		if secs then times[#times + 1] = secs .. "\t" .. name end
+	end
+	for p = 1, 20 do parts[p] = "net/p" .. p for i = 1, 6 do add("net/p" .. p, "p" .. p .. " test " .. i, 5 + p) end end
+	for i = 1, 40 do add("net/big", "big test " .. i, 30) end -- split by test
+	for i = 1, 20 do add("net/new", "new test " .. i) end -- no time recorded
+	parts[#parts + 1] = "net/big,net/new,net/empty"
+	local t, l, p = table.concat(times, "\n"), table.concat(list, "\n") .. "\n", table.concat(parts, ",")
+	local total, seen, said = {}, {}, ""
+	for k = 1, 4 do
+		local chunks, mine, out = plan(t, l, p, k .. "/4")
+		ok(#chunks > 0, "part " .. k .. " has work: " .. out)
+		ok(out:find("quick-plan: part " .. k .. " of 4: ", 1, true), "the log says the share: " .. out)
+		total[k] = 0
+		for _, c in ipairs(chunks) do total[k] = total[k] + c.est end
+		for n, c in pairs(mine) do seen[n] = (seen[n] or 0) + c end
+		said = said .. out
+	end
+	for _, n in ipairs(names) do eq(seen[n], 1, n .. " is in exactly one share: " .. said) end
+	eq(seen["part net/empty"], 1, "a part with no listed test is in one share: " .. said)
+	table.sort(total)
+	ok(total[4] <= total[1] * 1.1, "the shares are even: " .. table.concat(total, " "))
+	-- one runner: the plan as it was, word for word
+	local _, _, plain = plan(t, l, p)
+	local _, _, one = plan(t, l, p, "1/1")
+	local function tidy(s) return (s:gsub("%S*pnames", "pnames")) end
+	eq(tidy(one), tidy(plain), "1/1 is the whole plan")
+	-- a wrong share plans nothing, so quick-check.sh runs every part rather than none
+	local bad, _, why = plan(t, l, p, "5/4")
+	eq(#bad, 0, why)
+	ok(why:find("WUBER_QUICK_PART must be k/n", 1, true), why)
 end)
 
 T.test("quick-check.sh: a chunk killed by its time limit says TIMED OUT, names the test, and is not a test failure", function()

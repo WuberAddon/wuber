@@ -81,7 +81,7 @@ test("ui.rider.cards: chipFor and usualSummon word a driver's state and refuse e
 	label, colour = M.chipFor({ state = "busy", queue = 3 })
 	eq(label, "Busy · 3 waiting", "busy with a queue") eq(colour, "muted", "busy colour")
 	eq((M.chipFor({ state = "busy", queue = 0 })), "Busy · about 2 min", "busy, nobody waiting") -- Cards.lua:469
-	eq((M.chipFor({ state = "busy" })), "Busy · about 2 min", "busy, queue unknown")
+	eq((M.chipFor({ state = "busy" })), "Busy", "busy, queue unknown: no wait promised")
 	label, colour = M.chipFor({ state = "paused" })
 	eq(label, "Paused", "paused") eq(colour, "off", "paused colour")
 	eq((M.chipFor({ state = "mystery" })), "Paused", "anything else reads as paused")

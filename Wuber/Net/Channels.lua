@@ -492,7 +492,7 @@ local function leave(name, after)
 		end
 		if n then leftAt[n] = now() end
 		Mod.leaveSent(n)
-		pcall(LeaveChannelByName, name)
+		BaseMod.leaveOurs(name) -- (2.7.3: never a name of the game's or the player's)
 		local CS = slotsMod() -- (the row life after leaving counts from her own leaves too: Net.ChannelSlots.leftAt)
 		if CS and type(CS.noteLeft) == "function" then CS.noteLeft(name) end
 		if after then after() end
@@ -557,6 +557,8 @@ end
 local function joinName(name)
 	if isJoined(name) then return true end
 	if Mod.xName(name) then return false end -- (no faction yet: never an X name)
+	-- (2.7.3) not into /1 or /2 while General or Trade may still come (Net.Base.holdGameNumbers: bounded wait)
+	if BaseMod.holdGameNumbers and BaseMod.holdGameNumbers() then return false end
 	local list, n = listed()
 	if n >= Mod.limit() then return false end
 	-- (B2 v4: never a third name of ours, whoever holds the other two: a look down still in its name when a doubt's
@@ -684,7 +686,10 @@ function Mod.sync()
 	-- (a rider's old name the game keeps listed after a kick, which Wuber has let go (mayLeaveAgain was asked): not
 	-- hers any more, W.CHANNEL moves on as if it were gone)
 	local stale = list[here] and not open and unheld[here] ~= nil
-	if cur and W.CHANNEL ~= cur and (not list[here] or stale) then W.CHANNEL = cur end
+	-- (2.7.3, the maintainer's window, 17 Dec 2026) a W.CHANNEL that is no name of her faction's walk is never where she
+	-- speaks, listed or not: after a /reload Core starts it as WuberNet, the 2.6.4 name, and the game keeps the bridge's
+	-- WuberNet in the list (Net.ChannelSlots), so it stayed on WuberNet beside a joined WuberRideH
+	if cur and W.CHANNEL ~= cur and (not list[here] or stale or not Mod.indexOf(here)) then W.CHANNEL = cur end
 end
 
 -- Net.Inbox: a message (anybody's, or our own echo) heard on one of our names.

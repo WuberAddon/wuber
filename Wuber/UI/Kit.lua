@@ -200,8 +200,8 @@ local function driverView(d)
 	if y and y > 1 then y = y / 1000 end
 	local state = S(d.state)
 	if not STATE_ORDER[state or ""] then state = "paused" end
-	local team = N(d.team) or 1
-	team = clamp(math.floor(team), 1, 3)
+	local team = N(d.team) -- (nil: unknown, a told row: no helpers line either way)
+	if team then team = clamp(math.floor(team), 1, 3) end
 	local service = S(d.service)
 	local queue = N(d.queue)
 	if queue then queue = clamp(math.floor(queue), 0, 40) end

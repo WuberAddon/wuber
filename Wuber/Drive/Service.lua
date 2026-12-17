@@ -8,6 +8,8 @@
 --   DR.CrewWaitLine (2.5.1: a crew member relogging),
 --   DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine, DR.CrewOnCall (2.5.1/2.6.2: "Keep driving with clickers offline", "Open with my crew on call"),
 --   DR.ClickersOfflineWire, DR.ClickersOfflineHeard (2.5.1: a crew window follows its captain's setting),
+--   DR.TakesNext, DR.TakeNextWire, DR.TakeNextHeard, DR.ClearTakeNext ("Take the next rider while one is on the way",
+--   for the summons of two Warlocks: a crew window follows its captain's setting),
 --   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
@@ -523,6 +525,36 @@ function DR.ClearLastRideFrom()
 	for k in pairs(lastRideFrom) do lastRideFrom[k] = nil end
 end
 
+-- "Take the next rider while one is on the way" (DR.Opt("takeNextRider"), off by default) as this window obeys it at
+-- the portal (Drive.Cast, Drive.Plan, Drive.Bell, whose turn it is): in someone's crew the captain's word (CFG field
+-- 15, kept in memory; not heard, or an older Wuber: off), else my own setting. Off: one summon after the other, as
+-- in 2.7.4. A crew member's own setting is never touched; bookings and the beacon go by each driver's own setting.
+local crewTakeNext = {} -- [captain key] = true: that captain's CFG said on
+
+function DR.TakesNext()
+	if DR.IsCaptain() then return DR.Opt("takeNextRider") == true end
+	local cap = DR.CaptainKey()
+	return cap ~= nil and crewTakeNext[cap] == true
+end
+
+function DR.TakeNextWire()
+	return DR.TakesNext() and "1" or ""
+end
+
+-- A CFG's field 15 from a crew window (Drive.Team): counts only from my captain.
+function DR.TakeNextHeard(key, v)
+	local cap = DR.CaptainKey()
+	if not key or key ~= cap or key == W.myKey then return end
+	local on = v == "1"
+	if (crewTakeNext[key] == true) == on then return end
+	crewTakeNext[key] = on or nil
+	DR.Changed()
+end
+
+function DR.ClearTakeNext()
+	for k in pairs(crewTakeNext) do crewTakeNext[k] = nil end
+end
+
 function DR.CheckLastRide()
 	if DR.IsCaptain and not DR.IsCaptain() then return false end
 	if closingLastRide or not DR.LastRide() then return false end
@@ -713,7 +745,7 @@ function DR.RemoveSummoner(name)
 end
 
 local SHARED_CFG = { kickAfter = true, kickNow = true, whisperMode = true, maxGroup = true, raidsum = true, raidclick = true, showPass = true,
-	clickersOffline = true, crewOnCall = true }
+	clickersOffline = true, crewOnCall = true, takeNextRider = true }
 
 -- One habit (W.db.drive.opts[key]), cleaned; the shared ones go to the crew.
 function DR.SetOpt(key, value)
@@ -830,6 +862,20 @@ local function turnIn(order)
 	return order[1]
 end
 
+-- The same, but (DR.TakesNext) a summoner in the middle of a summon passes the turn to the next one who can cast, as long as enough
+-- others are there to click the portal that is up (DR.PortalClickers). Nobody to pass it to: it stays theirs.
+local function turnNow(order)
+	local first, busy
+	for _, key in ipairs(order) do
+		if DR.CanCast(key) then
+			first = first or key
+			if DR.CasterBusy(key) then busy = true
+			elseif not busy or DR.PortalClickers(key) >= (DR.CLICKERS or 2) then return key end
+		end
+	end
+	return first
+end
+
 -- The station place this window plans for (several stations: where I stand), or nil.
 local function myPlace()
 	if DR.MultiStation and DR.MultiStation() and DR.MyStation then return (DR.MyStation()) end
@@ -841,7 +887,8 @@ end
 function DR.MayCast()
 	local place = myPlace()
 	if not DR.IsWarlock() then
-		return false, turnIn(DR.CastOrder(place))
+		local order = DR.CastOrder(place)
+		return false, turnNow(order) or order[1]
 	end
 	local order = DR.CastOrder(place)
 	if not DR.MainCaster() then
@@ -852,9 +899,8 @@ function DR.MayCast()
 		end
 		return false, turnIn(order)
 	end
-	for _, key in ipairs(order) do
-		if DR.CanCast(key) then return key == myKey(), key end
-	end
+	local turn = turnNow(order)
+	if turn then return turn == myKey(), turn end
 	-- nobody can: this window may try (the game says why not), if it is one of the summoners
 	for _, key in ipairs(order) do
 		if key == myKey() then return true, myKey() end
@@ -870,7 +916,9 @@ function DR.NextCaster(name)
 	if c and c.caster and DR.Rank(c.state) >= DR.Rank("summoning") then return c.caster end
 	local place = c and c.station
 	if place and not (DR.MultiStation and DR.MultiStation()) then place = nil end
-	local turn = turnIn(DR.CastOrder(place))
+	local order = DR.CastOrder(place)
+	-- (in the group, ready now: the one who takes them while the first is in the middle of a summon)
+	local turn = c and c.state == "joined" and turnNow(order) or turnIn(order)
 	if turn then return turn end
 	if DR.IsWarlock() then return myKey() end
 	return DR.MainCaster()

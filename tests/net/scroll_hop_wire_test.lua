@@ -211,20 +211,20 @@ test("net.scrollhop: Mage eligibility checks (class, resting, scroll count, C_Co
 
 	-- Cooldown via C_Item.GetItemCooldown (active cooldown > 1.5s)
 	m.env.C_Container = false -- (false, as above: the harness has a C_Container too)
-	m.env.C_Item = { GetItemCooldown = function() return nowT, 300, 1 end }
+	m.env.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = function() return nowT, 300, 1 end }
 	local okC2, whyC2 = m.W.RequestScrollHop("Keldorn", 5000)
 	eq(okC2, false, "C_Item cooldown blocks hop")
 	eq(whyC2, "cooldown", "reason: cooldown (C_Item)")
 
 	-- 1.5s GCD must NOT falsely block hop
-	m.env.C_Item = { GetItemCooldown = function() return nowT, 1.5, 1 end }
+	m.env.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = function() return nowT, 1.5, 1 end }
 	local okGcd = m.W.RequestScrollHop("Keldorn", 5000)
 	eq(okGcd, true, "1.5s GCD does not block RequestScrollHop")
 
 	-- Expired cooldown (start + dur <= GetTime()) must NOT falsely block hop
 	w:advance(m.W.SCROLL_HOP_GAP + 1)
 	local laterT = m.W.Now()
-	m.env.C_Item = { GetItemCooldown = function() return laterT - 400, 300, 1 end }
+	m.env.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = function() return laterT - 400, 300, 1 end }
 	local okExp = m.W.RequestScrollHop("Keldorn", 5000)
 	eq(okExp, true, "expired cooldown does not block RequestScrollHop")
 	T.clean(w)

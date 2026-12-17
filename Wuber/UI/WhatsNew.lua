@@ -112,6 +112,13 @@ notes["2.7.0"] = {
 notes["2.7.1"] = notes["2.7.0"] -- same card for 2.7.1 (no new WhatsNew strings; 2.7.1 adds Streaming: hide names, clearer declines, /wuber fx and polish)
 notes["2.7.2"] = notes["2.7.0"] -- same card for 2.7.2 (no new WhatsNew strings; 2.7.2 is fixes: realm type, danger shield, unreachable drivers)
 notes["2.7.3"] = notes["2.7.0"] -- same card for 2.7.3 (a fix release: Group full)
+notes["2.7.4"] = notes["2.7.0"] -- same card for 2.7.4 (a fix release: chat channels, unknown seats and crew, long driver shifts)
+notes["2.7.5"] = {
+	title = W.L["What's new in Wuber 2.7"],
+	W.L["Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."],
+	W.L["The same setting brings up your next rider sooner."],
+	W.L["Chat requests are read better, and status texts now say only what Wuber knows."],
+}
 end)
 
 local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }

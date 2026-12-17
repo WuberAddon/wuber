@@ -90,7 +90,7 @@ test("mutation b2 service: with whoever-clicks mode, a Warlock may cast when tic
 	w:advance(3)
 	ok(a.W.Drive.SetSummoners({ T.BEA }), "setup: Bea is the ticked summoner")
 	a.W.Drive.SetCaster("-")
-	b.env.LeaveParty()
+	b.env.C_PartyInfo.LeaveParty()
 	w:advance(3)
 	eq(#a.W.Drive.Summoners(), 1, "control: Bea is still in Summoners")
 	eq(#a.W.Drive.CastOrder(), 0, "control: CastOrder is empty because Bea is not in group")

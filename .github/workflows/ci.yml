@@ -9,6 +9,7 @@
 # Which jobs run for which event (the required check is "all-checks"; do not rename it):
 #   pull_request (also Dependabot)     quick, quick-changed, suite x18, layout x9, layout-extra, layout-languages x5, all-checks   (36 jobs,
 #                                      20 of them in the overflow when split, plus route and overflow-wait)
+#   pull_request, head release/...     the same with quick-changed x4 (39 jobs, all here: never split)
 #   pull_request, docs only            quick, quick-changed, all-checks (route, overflow-wait and heavy are skipped)
 #   push to main or claude/look-260,   quick, suite x18, layout x9, layout-extra, layout-languages x5, all-checks (waits for every job)
 #   workflow_dispatch, nightly         (quick-changed is skipped: it only makes sense for a pull request)
@@ -20,7 +21,10 @@
 #   quick          scrub check + its tests, public-text check of the release files and the PR text, check.lua (which also fails on forbidden calls)   (about 1 minute)
 #   quick-changed  PR scope check (tools/pr-gate-check.py), then tools/quick-check.sh --no-plain for the files the PR changes
 #                  (pull_request only): the selected tests run once, with the surface guard (WUBER_SURFACE=1), one process a core;
-#                  their plain run is left to the suite jobs below, which run every test plain on the same commit
+#                  their plain run is left to the suite jobs below, which run every test plain on the same commit.
+#                  A release pull request changes the test machinery, so it selects over a thousand tests (about 155 core minutes
+#                  with the guard, and no other job runs the guard): they are dealt onto four runners (matrix "part" k/n,
+#                  WUBER_QUICK_PART, tools/quick-plan.lua), each test on exactly one. Any other pull request has one runner (1/1).
 #   suite (x18)    eighteen runners, each running 4 of the 72 shards at once on its 4 cores (tools/ci-shard.sh K 72; the split is
 #                  balanced by tests/fixtures/test-times.txt for any shard count); the failing-test names of each shard are uploaded
 #                  (36 jobs a run, at most 35 at once: one run uses GitHub Pro's 40-job limit and leaves room for another pull
@@ -114,7 +118,11 @@ jobs:
   quick-changed:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # a release pull request re-tests every file changed since main here, with the surface guard (about 30-50 minutes)
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false # every part reports its own failures; needs.quick-changed.result is success only when all parts passed
+      matrix:
+        part: ${{ fromJSON(startsWith(github.head_ref, 'release/') && '["1/4","2/4","3/4","4/4"]' || '["1/1"]') }}
     permissions:
       contents: read
       pull-requests: read
@@ -124,6 +132,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/merge-check
       - name: Pull request scope check
+        if: startsWith(matrix.part, '1/') # once a run
         env:
           GH_TOKEN: ${{ github.token }}
           PR_ACTOR: ${{ github.event.pull_request.user.login }}
@@ -136,11 +145,12 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: Quick check of the changed files
         env:
+          WUBER_QUICK_PART: ${{ matrix.part }} # this runner's share of the selected tests (tools/quick-plan.lua)
           WUBER_QUICK_PART_TIMEOUT: 2400 # seconds a whole test part may take on this runner (600 where it is not set)
           WUBER_LOGIN_MEM_WARN: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) && '1' || '' }}
         run: QC_JOBS="$(nproc)" bash tools/quick-check.sh --no-plain --since "origin/${{ github.base_ref }}"
       - name: Test stubs of Wuber's own functions (warning only)
-        if: always()
+        if: always() && startsWith(matrix.part, '1/') # once a run
         continue-on-error: true
         run: lua5.1 tools/stub-report.lua --base "origin/${{ github.base_ref }}" | tee -a "$GITHUB_STEP_SUMMARY"
   route:

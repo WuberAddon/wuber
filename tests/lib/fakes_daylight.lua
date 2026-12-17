@@ -109,8 +109,38 @@ function M.flightStarted(client)
 	return true, "on the taxi"
 end
 
+-- The text banners DaylightUI_QoL draws at the top centre (sizes and spots read from ErrorText.lua, ZoneTitle.lua, RepBanner.lua
+-- and LevelUp.lua of the installed pack: UIErrors line 512x66 at -122, zone title 360x80 and reputation line 260x74 centred at -192,
+-- level-up line 520x104 centred at -170). Only mouse-free, draw-only frames; opts.banners shows all four at once (the worst case)
+-- and M.banners(client) returns them, shown or not.
+local BANNERS = {
+	{ name = "DaylightUIErrorText", w = 512, h = 66, point = "TOP", y = -122, strata = "DIALOG" },
+	{ name = "DaylightUIZoneTitleHolder", w = 360, h = 80, point = "CENTER", y = -192, strata = "HIGH" },
+	{ name = "DaylightUIRepBanner", w = 260, h = 74, point = "CENTER", y = -192, strata = "HIGH" },
+	{ name = "DaylightUILevelUp", w = 520, h = 104, point = "CENTER", y = -170, strata = "HIGH" },
+}
+function M.banners(H, client, show)
+	local env = client.env
+	local out = {}
+	for _, b in ipairs(BANNERS) do
+		local f = rawget(env, b.name)
+		if not f then
+			f = H.createFrame(client, "Frame", b.name, env.UIParent)
+			f:SetSize(b.w, b.h)
+			f:SetFrameStrata(b.strata)
+			f:EnableMouse(false)
+			if b.point == "TOP" then f:SetPoint("TOP", env.UIParent, "TOP", 0, b.y)
+			else f:SetPoint("CENTER", env.UIParent, "TOP", 0, b.y) end
+		end
+		if show then f:Show() else f:Hide() end
+		out[#out + 1] = f
+	end
+	return out
+end
+
 function M.attach(H, world, client, opts)
 	opts = opts or {}
+	if opts.banners then M.banners(H, client, true) end
 	if opts.unitFrames then
 		if rawget(client.env, "PartyFrame") then client.env.PartyFrame:Hide() end
 		local ph = rawget(client.env, "DaylightUIPartyHeader")

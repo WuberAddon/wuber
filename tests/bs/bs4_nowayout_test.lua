@@ -53,7 +53,7 @@ test("bs4 rec04b (30s): summon ran out in the group, rider leaves 30s later: cle
 	w:summon(d, "Wuber Rocks")
 	w:advance(1)
 	eq(T.rideState(r), "portal", "summon box up")
-	r.env.CancelSummon()
+	r.env.C_SummonInfo.CancelSummon()
 	r:fire("CANCEL_SUMMON")
 	w:advance(30)
 	eq(T.rideState(r), "ingroup", "still waiting in group 30s after summon expired")

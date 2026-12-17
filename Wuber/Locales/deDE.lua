@@ -4015,8 +4015,6 @@ L["%s from %s"] = "%s von %s"
 L["%s · %s of %s to %s"] = "%s · %s von %s bis %s"
 L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Postet bei diesem Klick eine Zeile im Gildenchat: deine erste Wuber-Fahrt (Gruppe/Schlachtzug ohne Gilde). Einmal pro Charakter."
 -- 2.6.2 step 10b1
-L["YOU ARE OPEN · riders see you in %s for %s"] = "DU BIST OFFEN · Fahrgäste sehen dich in %s für %s"
-L["Heard by riders: %d asked in the last 10 minutes"] = "Von Fahrgästen gehört: %d Anfragen in den letzten 10 Min."
 L["RIDERS CANNOT SEE YOU: crew not complete."] = "UNSICHTBAR: Crew unvollständig."
 L["RIDERS SEE YOU AS BUSY: crew on call"] = "STATUS BESCHÄFTIGT: Crew auf Abruf"
 
@@ -4552,8 +4550,19 @@ L["Go to %s"] = "Gehe nach %s"
 L["Take the next rider while one is on the way"] = "Nächsten Fahrgast annehmen, während einer unterwegs ist"
 L["Off: one rider at a time. On: up to 2 more riders can book while one is on the way."] = "Aus: immer nur ein Fahrgast. An: bis zu 2 weitere Fahrgäste können buchen, während einer unterwegs ist."
 L["%d ahead of you"] = "%d vor dir"
+-- UI/Driver/Draw.lua (status truth)
+L["YOU ARE OPEN in %s for %s"] = "DU BIST OFFEN in %s für %s"
+L["%d rider asked for a ride in the last 10 minutes"] = "%d Fahrgast hat in den letzten 10 Min. nach einer Fahrt gefragt"
+L["%d riders asked for a ride in the last 10 minutes"] = "%d Fahrgäste haben in den letzten 10 Min. nach einer Fahrt gefragt"
+
+-- Wuber/UI/WhatsNew.lua, 2.7.5: in English for now
+L["Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."] = "Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."
+L["The same setting brings up your next rider sooner."] = "The same setting brings up your next rider sooner."
+L["Chat requests are read better, and status texts now say only what Wuber knows."] = "Chat requests are read better, and status texts now say only what Wuber knows."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["YOU ARE OPEN · riders see you in %s for %s"] = "DU BIST OFFEN · Fahrgäste sehen dich in %s für %s"
+-- L["Heard by riders: %d asked in the last 10 minutes"] = "Von Fahrgästen gehört: %d Anfragen in den letzten 10 Min."
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"
 -- L[" - riders bring a friend"] = " - Fahrgäste bringen einen Freund mit"

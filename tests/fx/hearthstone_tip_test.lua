@@ -124,7 +124,7 @@ test("fx.hearthstone_tip: skips combat and secret values", function()
 	gt.GetItem = nil
 	local secretVal = r.env.issecretvalue and (function()
 		r:secret("GetItemCount")
-		local sv = r.env.GetItemCount(6948)
+		local sv = r.env.C_Item.GetItemCount(6948)
 		r:unsecret()
 		return sv
 	end)()

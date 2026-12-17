@@ -71,6 +71,8 @@ jobs:
       - name: Tests, shards ${{ matrix.group }}, +18, +36, +54 of 72, all four at once
         env:
           WUBER_LOGIN_MEM_WARN: ${{ (inputs.event == 'pull_request' && !startsWith(inputs.head_ref, 'release/')) && '1' || '' }}
+          WUBER_FLOOR_SEEDS: ${{ (inputs.event == 'pull_request' && !startsWith(inputs.head_ref, 'release/')) && '2' || '' }}
+          WUBER_PR_DIET: ${{ (inputs.event == 'pull_request' && !startsWith(inputs.head_ref, 'release/')) && '1' || '' }}
         run: |
           mkdir -p tests/out
           g=${{ matrix.group }}; pids=(); ks=()
@@ -122,20 +124,31 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: Layout check, window ${{ matrix.window }} at size ${{ matrix.size }}
         if: steps.scope.outputs.layout == 'yes'
+        env:
+          EVENT: ${{ inputs.event }}
+          BRANCH_HEAD: ${{ inputs.head_ref }}
+          WINDOW: ${{ matrix.window }}
+          SIZE: ${{ matrix.size }}
         run: |
           set -o pipefail
+          if [ "$EVENT" = "pull_request" ] && [[ "$BRANCH_HEAD" != release/* ]]; then
+            if [ "${WINDOW}@${SIZE}" != "1920x1080@1" ] && [ "${WINDOW}@${SIZE}" != "2662x2089@1.5" ]; then
+              echo "PR layout diet: skipping ${WINDOW}@${SIZE} (only 1920x1080@1 and 2662x2089@1.5 run on non-release PRs)"
+              exit 0
+            fi
+          fi
           mkdir -p tests/out
           c=${{ matrix.window }}-${{ matrix.size }}
           at='@'
           lua5.1 tools/layout-check.lua --no-daylight --no-routes --config "${{ matrix.window }}${at}${{ matrix.size }}" 2>&1 | tee tests/out/layout-$c.log
       - name: Failing layout lines
-        if: always() && steps.scope.outputs.layout == 'yes'
+        if: always() && steps.scope.outputs.layout == 'yes' && (inputs.event != 'pull_request' || startsWith(inputs.head_ref, 'release/') || (matrix.window == '1920x1080' && matrix.size == '1') || (matrix.window == '2662x2089' && matrix.size == '1.5'))
         run: |
           c=${{ matrix.window }}-${{ matrix.size }}
           { grep -E ' \| ' tests/out/layout-$c.log || true; grep -E '^GAUNTLET|result [0-9]' tests/out/layout-$c.log | tail -n 2; } > tests/out/failed-layout-$c.txt
           cat tests/out/failed-layout-$c.txt
       - uses: actions/upload-artifact@v7
-        if: always() && steps.scope.outputs.layout == 'yes'
+        if: always() && steps.scope.outputs.layout == 'yes' && (inputs.event != 'pull_request' || startsWith(inputs.head_ref, 'release/') || (matrix.window == '1920x1080' && matrix.size == '1') || (matrix.window == '2662x2089' && matrix.size == '1.5'))
         with:
           name: failed-layout-${{ matrix.window }}-${{ matrix.size }}
           path: tests/out/failed-layout-${{ matrix.window }}-${{ matrix.size }}.txt
@@ -214,6 +227,8 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: Layout check, languages batch ${{ matrix.batch.name }} (${{ matrix.batch.locales }})
         if: steps.scope.outputs.run == 'yes'
+        env:
+          WUBER_NOW_FITS_WARN: ${{ (inputs.event == 'pull_request' && !startsWith(inputs.head_ref, 'release/')) && '1' || '' }}
         run: |
           set -o pipefail
           mkdir -p tests/out

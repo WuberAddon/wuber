@@ -1665,6 +1665,9 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 	elseif kind == "SVC" then
 		applyService(mine, a, b, c3, d)
 		return
+	elseif kind == "CU" and not a then
+		if not mine and b == "1" and DR.BackToOne then DR.BackToOne(true) end -- (two Warlocks) one portal at a time
+		return
 	elseif kind == "STAY" then
 		if not mine and DR.ApplyStay then DR.ApplyStay(from, a, now) end
 		return
@@ -1771,7 +1774,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 	local c, key = DR.Find(a)
 
 	-- a crew window serves a group member this window does not list: listed again
-	if not c and (kind == "ADD" or kind == "CAST") and key and DR.units[key] and not DR.NeverRider(key) then
+	if not c and (kind == "ADD" or kind == "CAST" or kind == "CU") and key and DR.units[key] and not DR.NeverRider(key) then
 		DR.ignored[key] = nil
 		c = create(W.UnitName(DR.units[key]) or a, "joined", "group")
 		if c then c.joinedAt = now end
@@ -1814,7 +1817,19 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 
 	if not c then return end
 
+	if (kind == "CU" or kind == "END" and d == "r") and not mine and DR.CrewHeard then DR.CrewHeard(from) end
+	if kind == "CU" then
+		-- "my portal is up for this rider" (said every few seconds): news only to a window that missed the CAST
+		if mine or RANK[c.state] >= RANK.arrived or c.state == "summoning" and (c.caster == from or now - (c.castAt or 0) < 8) then return end
+		if c.caster == from and c.endSeen and now - c.endSeen < 4 then return end -- (an older one, overtaken by the END)
+		return DR.Apply("CAST", from, a)
+	end
 	if kind == "CAST" then
+		if not mine and DR.CastHeard then DR.CastHeard(from) end
+		-- two Warlocks pressed on this rider in the same moment: every window keeps the same one (the first by name)
+		if DR.SameRider and not b and DR.SameRider(c, from, mine, now) then return end
+		-- (one portal a Warlock: whoever else this one was summoning is done with, though the END is late or lost)
+		if not mine and DR.CastOther then DR.CastOther(from, c) end
 		-- b: the summoner without Wuber whose cast a crew window saw
 		c.caster, c.castAt, c.endSeen, c.endAt, c.summonAccepted = namedCaster(b) or from, now, nil, nil, nil
 		c.summonFailed = nil
@@ -1829,6 +1844,8 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 			DR.Alert(W.Lf("Click the summoning portal - %s is on the way!", W.ShowName(c.name, "rider")), "portal")
 		end
 	elseif kind == "END" then
+		-- d "r": an END said again (Drive.Cast): only for the summon it belongs to
+		if d == "r" and c.caster ~= from then return end
 		-- (H24-12) a late END (the rider's state already moved on) is still counted, once per cast
 		local live = c.state == "summoning"
 		local late = not live and c.castAt and not c.endSeen and now - c.castAt <= LATE_END
@@ -1843,6 +1860,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				if not summonFailed(c) then DR.SetState(c, "joined") end
 			end
 			ritual(c, b == "1" and "s" or "f", { mine = mine })
+			if b ~= "1" and DR.PortalEnded then DR.PortalEnded(from) end
 		end
 	elseif kind == "FAIL" then
 		-- (2.7.0) a crew window knows the summon did not reach the rider

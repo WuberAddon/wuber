@@ -189,19 +189,19 @@ end)
 -- #7 (b): only LIVE was moved past the game's channels: NEXT sat below LocalDefense once the city's channels came.
 test("gemini 265 #7b: a driver who logs in outside a city: both names of ours end after the city's game channels", function()
 	local w = slotWorld(1)
-	local d = T.driver(w, ANITA, { channels = 1 }) -- (only General at login)
+	local d = T.driver(w, ANITA, { channels = 2 }) -- (General and Trade at login: in game Trade keeps /2 outside a city)
 	T.settle(w, 30)
 	T.goOnline(d)
 	local C = chan(d)
 	ok(until_(w, 120, function() return d.W.OnNetwork() and inList(d, C.Name(2)) end) ~= nil, "setup: LIVE and NEXT joined (" .. names(d) .. ")")
-	w:gameChannelArrives(d, "Trade", 2)
 	w:gameChannelArrives(d, "LocalDefense", 3)
+	w:gameChannelArrives(d, "LookingForGroup", 4)
 	d:fire("ZONE_CHANGED_NEW_AREA")
 	w:advance(25)
 	local lastGame, firstOurs = 0, 99
 	for _, ch in ipairs(d.player.channels) do
 		local l = ch.name:lower()
-		if l == "general" or l == "trade" or l == "localdefense" then lastGame = math.max(lastGame, ch.index) end
+		if l == "general" or l == "trade" or l == "localdefense" or l == "lookingforgroup" then lastGame = math.max(lastGame, ch.index) end
 		if C.isName(ch.name) then firstOurs = math.min(firstOurs, ch.index) end
 	end
 	ok(firstOurs > lastGame, "every name of ours after the game's channels (" .. names(d) .. ")")
