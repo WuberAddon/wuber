@@ -84,7 +84,7 @@ test("net.rides: asked, rider logout and invite still comes -> ingroup -> portal
 	w:summon(d, TESTCHAR)
 	w:advance(0.5)
 	eq(r2.W.ride.state, "portal", "summon box moved ride to portal")
-	r2.env.ConfirmSummon()
+	r2.env.C_SummonInfo.ConfirmSummon()
 	w:advance(3)
 	eq(r2.W.ride.state, "arrived", "rider arrived")
 
@@ -169,7 +169,7 @@ test("net.rides: invited, driver logout -> declined/closed, driver relogs and in
 
 	w:summon(d2, TESTCHAR)
 	w:advance(0.5)
-	r.env.ConfirmSummon()
+	r.env.C_SummonInfo.ConfirmSummon()
 	w:advance(3)
 	eq(r.W.ride.state, "arrived", "rider arrived")
 	payInTrade(w, r, d2, 5)
@@ -266,7 +266,7 @@ test("net.rides: arrived, rider logout cancels trade and new trade after relog c
 	if not r.W.InGroup() then r.env.AcceptGroup(); w:advance(1) end
 	w:summon(d, TESTCHAR)
 	w:advance(0.5)
-	r.env.ConfirmSummon()
+	r.env.C_SummonInfo.ConfirmSummon()
 	w:advance(3)
 	eq(r.W.ride.state, "arrived", "rider arrived")
 
@@ -301,7 +301,7 @@ test("net.rides: arrived, driver logout cancels trade and new trade after relog 
 	if not r.W.InGroup() then r.env.AcceptGroup(); w:advance(1) end
 	w:summon(d, TESTCHAR)
 	w:advance(0.5)
-	r.env.ConfirmSummon()
+	r.env.C_SummonInfo.ConfirmSummon()
 	w:advance(3)
 	eq(r.W.ride.state, "arrived", "rider arrived")
 
@@ -387,7 +387,7 @@ test("net.rides: rider /reload with trade open still records paid, paidSoFar and
 	if not r.W.InGroup() then r.env.AcceptGroup(); w:advance(1) end
 	w:summon(d, TESTCHAR)
 	w:advance(0.5)
-	r.env.ConfirmSummon()
+	r.env.C_SummonInfo.ConfirmSummon()
 	w:advance(3)
 	eq(r.W.ride.state, "arrived", "rider arrived")
 

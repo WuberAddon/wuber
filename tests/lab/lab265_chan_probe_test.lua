@@ -37,8 +37,11 @@ end
 
 local function all(c) return table.concat(lines(c), "\n") end
 
+-- (17 Dec 2026, lab/WuberLab/ChanGuard.lua) the fresh name is a channel test: on the live game only with /lab chantests on
+local function switchOn(env) env.WuberLabDB = { chanTests = true } end
+
 test("lab 265 probe: a join notes member count and owner flags, never a name", function()
-	local w, c, done = setup()
+	local w, c, done = setup(switchOn)
 	local owner = "Somebody Else"
 	answers(c, function() return owner end, 41)
 	w:advance(40)
@@ -65,7 +68,7 @@ test("lab 265 probe: a refusal keeps the game's exact word", function()
 end)
 
 test("lab 265 probe: a brand-new name is joined once a login, noted and left", function()
-	local w, c, done = setup()
+	local w, c, done = setup(switchOn)
 	answers(c, function() return "Anita Lift" end, 1)
 	w:advance(100)
 	ok(#lines(c, "cap fresh name joined") == 1, "joined: " .. all(c))
@@ -77,10 +80,55 @@ test("lab 265 probe: a brand-new name is joined once a login, noted and left", f
 end)
 
 test("lab 265 probe: a join that does nothing and says nothing is a refusal", function()
-	local w, c, done = setup()
+	local w, c, done = setup(switchOn)
 	w:advance(40)
 	c.env.JoinTemporaryChannel = function() end
 	w:advance(70)
 	eq(#lines(c, "cap fresh name refused: no notice, not joined"), 1, all(c))
+	done()
+end)
+
+-- 17 Dec 2026 (the maintainer's main window): every time the probe noted "working channel is a game channel" it asked the
+-- game who owns "General - Thunder Bluff" (DisplayChannelOwner, then ListChannelByName) by its full name; the game
+-- answered INVALID_NAME and dropped that channel from the character's saved list (General, LocalDefense,
+-- LookingForGroup, Trade (Local) one after another), so it never came back at login. The probe asks about Wuber's and
+-- its own channels only.
+test("lab 265 probe: never asks the game about one of the player's channels (General, Trade, a custom one)", function()
+	local asked = {}
+	local w, c, done = setup(function(env)
+		switchOn(env)
+		env.DisplayChannelOwner = function(name) asked[#asked + 1] = "owner " .. tostring(name) end
+		env.ListChannelByName = function(name) asked[#asked + 1] = "list " .. tostring(name) end
+	end)
+	c.env.DisplayChannelOwner = function(name) asked[#asked + 1] = "owner " .. tostring(name) end
+	c.env.ListChannelByName = function(name) asked[#asked + 1] = "list " .. tostring(name) end
+	c.env.JoinTemporaryChannel("MyGuildChat")
+	w:advance(5)
+	c:fire("CHAT_MSG_CHANNEL_NOTICE", "NOT_ALLOWED_IN_CHANNEL", "", "", "6. WuberNet", "", "", 0, 6, "WuberNet")
+	w:advance(130)
+	for _, a in ipairs(asked) do
+		local name = a:match("^%a+ (.*)$") or ""
+		local low = name:lower()
+		ok(low:find("^wuber") or low:find("^wlab"), "asked the game only about Wuber's or the Lab's own channels: " .. a)
+	end
+	ok(all(c):find("cap working channel is a game channel", 1, true) ~= nil, "the working channel is still named by kind: " .. all(c))
+	done()
+end)
+
+test("lab 265 probe: old test channels left in the saved list (WuberSlot*, WuberProbe*) are left once at login", function()
+	local left = {}
+	local w, c, done = setup(function(env, client)
+		local real = env.LeaveChannelByName
+		env.LeaveChannelByName = function(name) left[#left + 1] = name; return real(name) end
+		client.player.channels[#client.player.channels + 1] = { index = 7, name = "WuberSlotA" }
+		client.player.channels[#client.player.channels + 1] = { index = 8, name = "WuberProbe8" }
+	end)
+	w:advance(60)
+	local seen = {}
+	for _, n in ipairs(left) do seen[n] = (seen[n] or 0) + 1 end
+	eq(seen.WuberSlotA, 1, "WuberSlotA left once")
+	eq(seen.WuberProbe8, 1, "WuberProbe8 left once")
+	eq(seen.General, nil, "General never left")
+	eq(seen.Trade, nil, "Trade never left")
 	done()
 end)

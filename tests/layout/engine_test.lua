@@ -200,6 +200,25 @@ test("layout engine: chrome (design 2) - page content in the place of a header b
 	eq(kinds(E.check(c)).chrome or 0, 0, "off without a window's chrome")
 end)
 
+-- The tagger's layers: removing one leaves the one under it as the active one. It was forgotten, so the next E.tag for the same
+-- folders added a second copy for the rest of the process (a speed test's KB then depended on the shard's earlier tests).
+test("layout engine: taking a tagger off keeps the one under it as the active one, so it is never added twice", function()
+	local maker, active = H.newWidget, H.tagActive
+	local ran, err = pcall(function()
+		E.tag({ Wuber = "outer/Wuber" })
+		local outer = H.newWidget
+		local untag = E.tag({ Wuber = "inner/Wuber" })
+		ok(H.newWidget ~= outer, "control: other folders add their own tagger")
+		untag()
+		ok(H.newWidget == outer, "the inner tagger is off again")
+		eq(H.tagActive and H.tagActive.Wuber, "outer/Wuber", "the outer one is the active one")
+		E.tag({ Wuber = "outer/Wuber" })
+		ok(H.newWidget == outer, "asking for the outer one again adds nothing")
+	end)
+	H.newWidget, H.tagActive = maker, active
+	ok(ran, err)
+end)
+
 -- (job 211, D) the route walks (tests/layout/routes.lua): the real moves between pages (tabs, cog, Settings back, Options >
 -- Open Wuber settings, fold, the ride page's chevron and pill, the driver's console) leave exactly one page shown, the
 -- head visible and uncovered, and the normal layout kinds clean. Run as the checker runs them: a child process on this tree.

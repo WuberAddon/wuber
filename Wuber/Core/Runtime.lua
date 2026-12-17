@@ -763,7 +763,7 @@ local gamepadUI
 function W.GamepadUI()
 	if gamepadUI == nil then
 		local on = false
-		local pad = type(Enum) == "table" and type(Enum.InputDeviceInterfaceType) == "table" and Enum.InputDeviceInterfaceType.GamePad
+		local pad = type(Enum) == "table" and type(Enum.InputDeviceInterfaceType) == "table" and Enum.InputDeviceInterfaceType.Gamepad
 		if pad ~= nil and type(C_InputInterfaceStyle) == "table" and type(C_InputInterfaceStyle.GetCurrentStyle) == "function" then
 			local ok, style = pcall(C_InputInterfaceStyle.GetCurrentStyle)
 			on = ok and style ~= nil and style == pad
