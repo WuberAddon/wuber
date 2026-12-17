@@ -4,7 +4,8 @@
 -- API: W.Drive, DR.Button, DR.RITUAL_ID, DR.MACRO_MAX, B.state, DR.ButtonStation, DR.calls,
 --   DR.RaidAssign, DR.cast, DR.RitualBusy, DR.NextSummon, DR.CastFinish, DR.watching, DR.CastWatch,
 --   DR.CasterBusy, DR.PortalClickers, DR.PortalSpare, DR.TurnHold (two Warlocks in one crew: who is in the middle
---   of a summon, who clicks their portal, and whether this Warlock may take the next rider meanwhile),
+--   of a summon, who clicks their portal, and whether this Warlock may take the next rider meanwhile; all of it only
+--   while DR.TakesNext, "Take the next rider while one is on the way", is on),
 --   DR.SummonLook, DR.SummonSeen (2.4: the game's own word on a group member's summon,
 --   C_IncomingSummon; looked at once a second from DR.CastWatch, never from painting),
 --   DR.SummonPending, DR.SummonHeld (2.4, the double-summon guard: DR.NextSummon never gives a rider
@@ -441,23 +442,14 @@ local function needsClick(c)
 	return n < (DR.CLICKERS or 2)
 end
 
--- More than one Warlock casts here, or the setting is on: one Warlock with it off never comes past this.
--- (A clicker's window hears it from the caster: only such a crew says CU.)
-local heardCrew = {}
-local function crewed()
-	if mode() == "raid" then return false end
-	if opts().takeNextRider == true or #(call("CastOrder") or {}) >= 2 then return true end
-	for key, at in pairs(heardCrew) do
-		if now() - at < 600 and DR.units[key] then return true end
-	end
-	return false
-end
+-- The driver's switch is on here (DR.TakesNext): with it off nothing below comes past this.
+local function crewed() return mode() ~= "raid" and call("TakesNext") == true end
 function DR.Crewed() return crewed() end
 local askedSync = -1e9
+-- Only a crew with the switch on says CU (key: who said it). This window thinks it is off, or that the service is closed
+-- (a /reload whose answer was lost): asked again.
 function DR.CrewHeard(key)
-	heardCrew[key] = now()
-	-- they drive and this window thinks the service is closed (a /reload whose answer was lost): asked again
-	if call("IsOpen") == false and now() - askedSync > 15 and key ~= W.myKey and mode() ~= "raid" then
+	if (not crewed() or call("IsOpen") == false) and now() - askedSync > 15 and key ~= W.myKey and mode() ~= "raid" then
 		askedSync = now()
 		call("Hello", true)
 	end
@@ -470,16 +462,22 @@ end
 
 -- The customer a ritual is running for and the one casting it, or nil. With `station`, only
 -- a ritual for a rider of that station (another station's portal is not ours to click).
--- With two portals up: the oldest that still waits for a click.
+-- With two portals up (DR.TakesNext): the oldest that still waits for a click.
 function DR.RitualBusy(station)
 	if DR.cast then return DR.cast.name or "?", W.myKey end
 	if mode() ~= "raid" then -- (sell customers are not served in raid mode: a stale row must not lock the button)
-		local list = ritualsHere(station)
-		for _, c in ipairs(list) do
-			if needsClick(c) then return c.name, c.caster end
+		if call("TakesNext") == true then
+			local list = ritualsHere(station)
+			for _, c in ipairs(list) do
+				if needsClick(c) then return c.name, c.caster end
+			end
+			-- (a portal seen to close calls no clicker any more, however late its END is)
+			if list[1] and not (portalOver(list[1]) and not DR.IsWarlock()) then return list[1].name, list[1].caster end
+		else
+			for _, c in pairs(DR.customers or {}) do
+				if type(c) == "table" and c.state == "summoning" and atStation(c, station) then return c.name, c.caster end
+			end
 		end
-		-- (a portal seen to close calls no clicker any more, however late its END is)
-		if list[1] and not (portalOver(list[1]) and crewed() and not DR.IsWarlock()) then return list[1].name, list[1].caster end
 	end
 	if mode() == "raid" then
 		for _, r in ipairs(raidRows()) do
@@ -579,8 +577,9 @@ local function channelBegan(key, rider)
 end
 
 -- In the middle of a summon (sell mode): my own cast, or a crew caster's whose channel was not seen to end.
+-- Never with DR.TakesNext off: then nobody's turn passes on while a summon runs.
 function DR.CasterBusy(key)
-	if not key or mode() == "raid" then return false end
+	if not key or mode() == "raid" or call("TakesNext") ~= true then return false end
 	if key == W.myKey then return DR.cast ~= nil end
 	if startingNow(key) then return true end
 	for _, c in pairs(DR.customers or {}) do
@@ -612,7 +611,7 @@ end
 -- click), "over" (that portal has closed, its END is on the way), "wait" (the game takes one portal at a time and the
 -- others click it: nothing to do), or nil (click it, as ever).
 function DR.PortalSpare(station)
-	if DR.cast or mode() == "raid" or not W.IsWarlock() or call("CanCast", W.myKey) ~= true then return nil end
+	if call("TakesNext") ~= true or DR.cast or mode() == "raid" or not W.IsWarlock() or call("CanCast", W.myKey) ~= true then return nil end
 	local up = false
 	for _, c in ipairs(ritualsHere(station)) do up = up or not portalOver(c) end
 	if not up then return "over" end
@@ -653,7 +652,7 @@ function DR.TurnHold(up)
 		end
 	end
 	local at = DR.castOver
-	if not at or mode() == "raid" or now() - at >= TURN_HOLD then return false end
+	if not at or mode() == "raid" or now() - at >= TURN_HOLD or call("TakesNext") ~= true then return false end
 	for _, k in ipairs(call("CastOrder", call("MultiStation") and call("MyStation") or nil) or {}) do
 		if k ~= W.myKey and call("IsPlainSummoner", k) ~= true and call("CanCast", k) == true
 			and DR.PortalClickers(k) >= (DR.CLICKERS or 2) then return true, at + TURN_HOLD - now() end
@@ -921,8 +920,10 @@ local function helpSeen()
 end
 
 -- A portal click never shows as a cast with the summoning spell's own id: that one is mine, also while I could be
--- helping another Warlock of the crew (only a hidden spell id leaves it open).
-local function theirs(spellID) return num(spellID) ~= DR.RITUAL_ID and helping() ~= nil end
+-- helping another Warlock of the crew (only a hidden spell id leaves it open). DR.TakesNext off: helping is helping.
+local function theirs(spellID)
+	return helping() ~= nil and (num(spellID) ~= DR.RITUAL_ID or call("TakesNext") ~= true)
+end
 
 W.On("UNIT_SPELLCAST_SENT", function(unit, target, _, spellID)
 	if not mine(unit) or theirs(spellID) or not isRitual(spellID) then return end
@@ -1166,7 +1167,7 @@ W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
 	cast.stopped = true
 	-- "Take the next rider while one is on the way": the Soul Shard is already gone, or goes with the bag event that
 	-- follows in the same moment (recorded in the game): proven, so the next rider need not wait for the second below
-	if (opts().takeNextRider == true or maybe) and mode() ~= "raid" then
+	if call("TakesNext") == true and mode() ~= "raid" then
 		cast.quick = true
 		if shardProof(cast) then
 			finish(true)
@@ -1197,7 +1198,7 @@ end)
 
 W.On("BAG_UPDATE_DELAYED", function()
 	local cast = DR.cast
-	if cast and cast.quick and shardProof(cast) then finish(true) end
+	if cast and cast.quick and call("TakesNext") == true and shardProof(cast) then finish(true) end
 end)
 
 local function failed(unit, guid, spellID)

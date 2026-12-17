@@ -25,6 +25,8 @@
 -- facts (DR.Apply, Drive_Queue.lua), so all show the same queue.
 --   HI  version, shards (-1), leader 0/1, needSync 0/1, ritual cooldown s, role L/H, class
 --   CFG open, price, maxGroup, kick, whisperMode, dest    PAU 0/1
+--       also: stations, mode, raid running, raidsum, raidclick, passphrase, clickers offline / crew on call, last ride,
+--       take the next rider "1" (2.7.5, field 15); a window that does not know a field ignores it, a missing one is off
 --   SVC service, keywords, caster|-     TPL kind, text
 --   ASK ADD DROP GR THX HELP CAST name   END name, ok   PAID name, copper, m
 --   ST name, state, caster, paid, cashier, flags, station, price, rideId (2.3.0)
@@ -341,15 +343,31 @@ end)
 -- CFG: open (selling), price, maxGroup, kick, whisperMode, dest; 2.1: stations, mode, raid running;
 -- round 9: field 12 "1" = riders see the ride passphrase (DR.PassWire; "" when off, so the CFG is as before);
 -- 2.5.1: field 13 "1" = "Keep driving with clickers offline" (DR.ClickersOfflineWire; "" when off, as before)
+-- 2.7.5: field 15 "1" = "Take the next rider while one is on the way" (DR.TakeNextWire; "" when off, as before)
 function DR.SendConfig()
 	local ch, o = DR.char(), DR.opts()
 	-- a helper who leads after the captain left answers with the crew's copy (DR.Selling/Mode/RaidOn follow the CFG)
 	local selling = DR.Selling()
 	local raid = DR.Mode() == "raid"
-	DR.Send("CFG", selling and 1 or 0, ch.price, DR.MaxGroup(), o.kickAfter and (o.kickNow and 2 or 1) or 0, o.whisperMode, ch.dest or "",
+	local takeNext = DR.TakeNextWire and DR.TakeNextWire() or ""
+	local f = { selling and 1 or 0, ch.price, DR.MaxGroup(), o.kickAfter and (o.kickNow and 2 or 1) or 0, o.whisperMode, ch.dest or "",
 		DR.StationsWire(), raid and "raid" or "sell", DR.RaidOn() and 1 or 0,
 		o.raidsum == false and 0 or 1, o.raidclick == false and 0 or 1, DR.PassWire and DR.PassWire() or "",
-		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "", DR.LastRideWire and DR.LastRideWire() or "")
+		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "", DR.LastRideWire and DR.LastRideWire() or "", takeNext }
+	if takeNext ~= "" then
+		-- too long for one message (many stations): the open ones stay out (a window reads only the closed ones), so the
+		-- last fields are not cut off. Still too long: they are cut, and what is not heard is off.
+		local len = 5 -- "CFG~1"
+		for i = 1, 15 do len = len + 1 + #tostring(f[i] == nil and "" or f[i]) end
+		if len > MAX_BYTES then
+			local closed = {}
+			for pair in f[7]:gmatch("[^,]+") do
+				if pair:sub(-2) == ":0" then closed[#closed + 1] = pair end
+			end
+			f[7] = table.concat(closed, ",")
+		end
+	end
+	DR.Send("CFG", unpack(f, 1, 15))
 end
 
 -- SVC: service, keywords, caster or -; 2.1: the summoners in cast order (full names)
@@ -749,6 +767,7 @@ local function forgetCrewState()
 	DR.crewOpen, DR.crewMode, DR.crewRaidRun, DR.crewStations, DR.crewSummoners = nil, nil, nil, nil, nil
 	if DR.ClearStay then DR.ClearStay() end
 	if DR.ClearLastRideFrom then DR.ClearLastRideFrom() end
+	if DR.ClearTakeNext then DR.ClearTakeNext() end
 end
 
 -- A crew member's own settings, which the captain's CFG overwrites (Drive.Queue applyConfig): kept aside, in the
@@ -1093,6 +1112,8 @@ local function onAddon(prefix, text, ch, sender)
 	if kind == "CFG" and DR.ClickersOfflineHeard then DR.ClickersOfflineHeard(key, p[15]) end
 	-- 2.6.4: the captain's Last Ride state (CFG field 14)
 	if kind == "CFG" and DR.LastRideHeard then DR.LastRideHeard(key, p[16]) end
+	-- 2.7.5: the captain's "Take the next rider while one is on the way" (CFG field 15)
+	if kind == "CFG" and DR.TakeNextHeard then DR.TakeNextHeard(key, p[17]) end
 	if DR.Apply then DR.Apply(kind, key, p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13]) end
 end
 
