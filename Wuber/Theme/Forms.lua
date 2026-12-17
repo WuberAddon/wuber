@@ -588,9 +588,9 @@ end
 -- A list that holds a protected frame, or a frame anchored to a frame outside the list, reads every time, as before.
 local watchOf = setmetatable({}, { __mode = "k" }) -- an object of a watched content -> its record
 local WATCH_FRAME = { "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetAllPoints", "SetHeight", "SetWidth", "SetSize", "SetScale",
-	"SetParent", "CreateFontString", "SetFontString", "SetNormalFontObject", "SetFormattedText" }
+	"SetParent", "CreateFontString", "SetFontString", "SetFormattedText" }
 local WATCH_TEXT = { "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetAllPoints", "SetHeight", "SetWidth", "SetSize", "SetScale",
-	"SetParent", "SetFormattedText", "SetFont", "SetFontObject", "SetWordWrap", "SetMaxLines", "SetSpacing",
+	"SetParent", "SetFormattedText", "SetWordWrap", "SetMaxLines", "SetSpacing",
 	"SetNonSpaceWrap", "SetTextHeight", "SetIndentedWordWrap" }
 local WRAP = {}
 -- the record of self, noted as touched since the last reading
@@ -599,13 +599,14 @@ local function touch(self)
 	if r then r.ws.pend[self] = true end
 	return r
 end
--- the method a wrapper stands in for (the one the object had when it was watched)
+-- the method a wrapper stands in for: the object's own (a Theme label's SetWidth), or its kind's, which every object of the
+-- kind shares (kept once per kind, not per object)
+local KIND = {} -- object type -> method name -> the client's method
 local function prevOf(self, r, name)
-	local f = r and r.prev and r.prev[name]
+	local f = r and ((r.prev and r.prev[name]) or (r.kind and r.kind[name]))
 	if f then return f end
-	local mt = getmetatable(self)
-	local idx = mt and mt.__index
-	return type(idx) == "table" and idx[name] or nil
+	local kind = KIND[tostring(Try(self, "GetObjectType"))]
+	return kind and kind[name] or nil
 end
 WRAP.Show = function(self, ...)
 	local r = touch(self)
@@ -681,7 +682,7 @@ WRAP.SetSize = function(self, w, h, ...)
 	return prevOf(self, r, "SetSize")(self, w, h, ...)
 end
 -- how the words are drawn: their height is asked at the next reading
-for _, name in ipairs({ "SetFormattedText", "SetFont", "SetFontObject", "SetWordWrap", "SetMaxLines", "SetSpacing",
+for _, name in ipairs({ "SetFormattedText", "SetWordWrap", "SetMaxLines", "SetSpacing",
 	"SetNonSpaceWrap", "SetTextHeight", "SetIndentedWordWrap" }) do
 	WRAP[name] = function(self, ...)
 		local r = touch(self)
@@ -690,11 +691,20 @@ for _, name in ipairs({ "SetFormattedText", "SetFont", "SetFontObject", "SetWord
 	end
 end
 -- what the frame holds, or where it hangs: read again
-for _, name in ipairs({ "SetScale", "SetParent", "CreateFontString", "SetFontString", "SetNormalFontObject" }) do
+for _, name in ipairs({ "SetScale", "SetParent", "CreateFontString", "SetFontString" }) do
 	WRAP[name] = function(self, ...)
 		local r = touch(self)
 		if r then r.moved = true end
 		return prevOf(self, r, name)(self, ...)
+	end
+end
+
+-- (Theme/Tokens.lua T.SetFont, the one way a font is set) a text drawn in another font or size: its lines are asked again
+function T.WordsMoved(fs)
+	local r = watchOf[fs]
+	if r then
+		r.words = true
+		r.ws.pend[fs] = true
 	end
 end
 
@@ -718,15 +728,21 @@ local function watchOne(ws, obj, names, fresh)
 	end
 	if not r.wrapped then
 		-- (once: a method put in place of a wrapper later may call it, so it is never wrapped again; the list reads every
-		-- time while it is there, layoutChanged). Only a method of the object's own (a Theme label's SetWidth) is kept:
-		-- the client's are found again through the object's metatable (prevOf).
+		-- time while it is there, layoutChanged). A method of the object's own is kept on its record, the client's once per kind.
 		r.wrapped = true
-		local mt = getmetatable(obj)
-		local idx = mt and type(mt.__index) == "table" and mt.__index or nil
+		local ty = tostring(Try(obj, "GetObjectType"))
+		local kind = KIND[ty]
+		if not kind then
+			kind = {}
+			KIND[ty] = kind
+		end
+		r.kind = kind
 		for _, name in ipairs(names) do
 			local cur = obj[name]
 			if type(cur) == "function" and cur ~= WRAP[name] then
-				if not idx or idx[name] ~= cur then
+				if rawget(obj, name) == nil and (kind[name] == nil or kind[name] == cur) then
+					kind[name] = cur
+				else
 					r.prev = r.prev or {}
 					r.prev[name] = cur
 				end

@@ -125,6 +125,7 @@ test("speed: (wins 2) a snap list reads its rows again after every kind of layou
 	end, true)
 	step("a label's words gone", function() labels[5].words = "" end, true)
 	step("a label's words back", function() labels[5].words = "Row 5" end, true)
+	step("a label drawn twice as large (T.SetFont)", function() Th.SetFont(labels[5], 40) end, true)
 	step("the texture a label is centred on moved down out of its row", function()
 		pills[6]:ClearAllPoints()
 		pills[6]:SetPoint("TOPRIGHT", rows[6], "BOTTOMRIGHT", -8, -30)
