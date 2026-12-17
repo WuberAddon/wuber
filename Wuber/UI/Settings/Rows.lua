@@ -87,6 +87,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Share drivers with my guild and group"]] = W.L["share guild group party raid drivers hidden messages ask friends"], -- (a Row's search words: never drawn)
 	[W.L["Flight offers"]] = W.L["flight master tip flying flight path bird skip gryphon wyvern taxi"],
 	[W.L["Suggestions"]] = W.L["suggestions for you hearthstone quests next stop home"], -- (a Row's search words: never drawn)
+	[W.L["Next stop rides"]] = W.L["next stop quest guide arrow waypoint map pin card offer"], -- (a Row's search words: never drawn)
 	[W.L["Favourite drivers online"]] = W.L["favourite favorite favourites heart online driving starts note toast alert notify ride"], -- 2.6.0
 	[W.L["Weekly recap"]] = W.L["week weekly recap summary monday card stats rides summons medals title"], -- 2.6.0
 	[W.L["Hidden drivers"]] = W.L["hide hidden block ignore unhide show"],
@@ -1659,6 +1660,10 @@ local function buildRiding8(c, y)
 	y = toggleRow(c, y, "suggestions", W.L["Suggestions"], W.L["Suggest places you might want to go on Ride home."],
 		W.L["Shows suggestions on Ride home: your Hearthstone city while on cooldown, zones with your quests, and where your guide or arrow is sending you. Nothing is sent. Off: no suggestions."],
 		function() return db().suggestions ~= false end, function(on) set("suggestions", on and true or false) end)
+	-- the "Next stop" card that comes up by itself (UI.Bird), its own switch (on by default)
+	y = toggleRow(c, y, "nextStop", W.L["Next stop rides"], W.L["Offer a ride when your next quest step is near an open driver."],
+		W.L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."],
+		function() return db().nextStop ~= false end, function(on) set("nextStop", on and true or false) end)
 	y = buildNotesSwitch(c, y)
 	-- (Heard in chat, on by default when no Wuber driver is open) sellers heard in public chat, listed for a few minutes: never drivers
 	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],

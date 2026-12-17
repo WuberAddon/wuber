@@ -785,6 +785,7 @@ W.DEFAULTS = {
 	simpleNote = nil,       -- true while a player whose saved data is older than Simple mode has not been told yet
 	showNotes = true,       -- "Show my notes on players" (Net.Notes): marks and lines from the player's own private notes; they never leave the PC
 	suggestions = true,     -- "Suggestions" (UI.Rider.Home / Cards): "For you" suggestions on Ride home
+	nextStop = true,        -- "Next stop rides" (UI.Bird): the self-appearing "Next stop" card; its own switch, not under Suggestions or Flight offers
 	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
 	streamMark = false,     -- (2.7.2) "Streaming: login cover marker": a tiny block drawn while in the world, for the Streamer Kit's login cover (UI.StreamMark); off by default
 	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wuber's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default

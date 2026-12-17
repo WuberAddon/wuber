@@ -140,8 +140,7 @@ function X.install(L, W)
 			shotStub(w, "ride", nil)
 			if w.net then shotStub(w.net, "cantSend", false) end
 			if w.db then
-				shotStub(w.db, "suggestions", true)
-				shotStub(w.db, "birdTip", true)
+				shotStub(w.db, "nextStop", true)
 			end
 			shotStub(w.Booking, "ON", true)
 			shotStub(w.Booking, "State", function() return { active = false } end)

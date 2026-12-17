@@ -2373,6 +2373,8 @@ screen({ id = "next_stop_card", side = "rider", noWin = true,
 		if w.net then shotStub(w.net, "cantSend", false) end
 		shotStub(w, "ride", nil)
 		if w.db then
+			shotStub(w.db, "nextStop", true)
+			-- an older Wuber without the card's own switch
 			shotStub(w.db, "suggestions", true)
 			shotStub(w.db, "birdTip", true)
 		end

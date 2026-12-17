@@ -161,6 +161,7 @@ local function loadCoverage()
 		["Favourite drivers online"] = { "favOnline" }, -- (2.6.0) the favourite driver online toast
 		["Weekly recap"] = { "weeklyRecap" }, -- (2.6.0) the weekly recap card
 		["Suggestions"] = { "suggestions" }, -- (2.6.3 05a) For you suggestions on Ride home
+		["Next stop rides"] = { "nextStop" }, -- the "Next stop" card's own switch
 		["Flight map card"] = { "flightMapCard" }, -- (2.7.0) the flight map's row on the Ride page
 		["Chat channels"] = { "drive.watchChannels", "drive.adChannels" },
 		["Request words"] = { "drive.keywords" },

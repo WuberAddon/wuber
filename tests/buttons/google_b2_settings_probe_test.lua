@@ -41,6 +41,9 @@ local PROBES = {
 	-- (2.6.3 05a) "For you" suggestions on Ride home
 	{ key = "suggestions", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.suggestions ~= false end },
+	-- the "Next stop" card's own switch
+	{ key = "nextStop", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.nextStop ~= false end },
 	{ key = "coach", sec = "riding", adv = false,
 		skip = "action button: starts coach tip replay, no saved setting" },
 	{ key = "hidden", sec = "riding", adv = false,

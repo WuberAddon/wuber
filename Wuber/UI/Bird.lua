@@ -8,7 +8,7 @@
 -- Later: (none)
 -- Events: listens On TAXIMAP_OPENED, On TAXIMAP_CLOSED, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS,
 --   On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD, Listen FLIGHTMAP_SHOWN (the map frame's OnShow,
---   from Core.Flights); for the Next stop card also Listen DRIVERS, MAYOPEN_CLOSED, PAGE, RIDE, On PLAYER_REGEN_ENABLED,
+--   from Core.Flights); for the Next stop card also Listen DRIVERS, SETTINGS, MAYOPEN_CLOSED, PAGE, RIDE, On PLAYER_REGEN_ENABLED,
 --   On CINEMATIC_STOP, the window's OnHide and W.Heading.OnChange; fires SETTINGS (birdTip, from "Don't show again")
 -- Standalone: no
 -- Test: tests/ui/bird_test.lua
@@ -955,6 +955,8 @@ end)
 -- polls: driver news, the end of a fight or cinematic, the window closing, a loading screen and a heading change ask again
 -- through one timer (never two). The same place again only for a new step there and NEXT_STOP_AGAIN after it last showed;
 -- Not now, or running out unused twice, keeps a place quiet for the session.
+-- Setting (Riding): "Next stop rides" (W.db.nextStop, default on) and no other: Suggestions is the rows on Ride home, Flight
+-- offers the cards at a flight master.
 ---------------------------------------------------------------------------
 do
 	local NEXT_STOP_COOLDOWN = 300 -- between any two cards
@@ -1110,7 +1112,7 @@ do
 	end
 
 	local function switchedOff()
-		return not W.db or W.db.suggestions == false or W.db.birdTip == false
+		return not W.db or W.db.nextStop == false
 	end
 
 	-- an event that may have cleared the way: look once, a little later (or when the gap is over). One timer at most; what
@@ -1194,6 +1196,10 @@ do
 		lookSoon()
 	end)
 	W.Listen("DRIVERS", lookSoon)
+	W.Listen("SETTINGS", function(key)
+		if key ~= "nextStop" then return end
+		if switchedOff() then Mod.HideNextStop() else lookSoon() end
+	end)
 	for _, ev in ipairs({ "PLAYER_REGEN_ENABLED", "CINEMATIC_STOP", "PLAYER_ENTERING_WORLD" }) do
 		W.On(ev, lookSoon)
 	end

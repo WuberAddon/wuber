@@ -197,7 +197,7 @@ test("ui.bird.next_stop: no open driver, driver over price limit, Booking.ON fal
 	T.clean(w4)
 end)
 
-test("ui.bird.next_stop: combat, instance, raid, Suggestions off, birdTip off, window open give no card while they last; the waiting step comes after the instance or raid", function()
+test("ui.bird.next_stop: combat, instance, raid, Next stop rides off, window open give no card while they last; the waiting step comes after the instance or raid", function()
 	-- Combat (and not queued to pop later when combat ends)
 	local w, r, W, Bd, state, calls = setupPolestar()
 	w:enterCombat(r)
@@ -237,23 +237,15 @@ test("ui.bird.next_stop: combat, instance, raid, Suggestions off, birdTip off, w
 	ok(Bd3.NextStopCard() and H.visible(Bd3.NextStopCard()), "raid left: the step that still waits comes with the next driver news")
 	T.clean(w3)
 
-	-- Suggestions off
+	-- its own switch off ("Next stop rides")
 	local w4, r4, W4, Bd4, state4, calls4 = setupPolestar()
-	W4.db.suggestions = false
+	W4.db.nextStop = false
 	state4.target = { map = 1446, x = 0.515, y = 0.285, next = {} }
 	calls4.onFns[1]()
 	w4:advance(0.1)
-	ok(not (Bd4.NextStopCard() and H.visible(Bd4.NextStopCard())), "Suggestions off: no card")
+	ok(not (Bd4.NextStopCard() and H.visible(Bd4.NextStopCard())), "Next stop rides off: no card")
+	eq(Bd4.TryNextStop(true), false, "not by force either")
 	T.clean(w4)
-
-	-- Card switch off (birdTip = false)
-	local w5, r5, W5, Bd5, state5, calls5 = setupPolestar()
-	W5.db.birdTip = false
-	state5.target = { map = 1446, x = 0.515, y = 0.285, next = {} }
-	calls5.onFns[1]()
-	w5:advance(0.1)
-	ok(not (Bd5.NextStopCard() and H.visible(Bd5.NextStopCard())), "birdTip off: no card")
-	T.clean(w5)
 
 	-- Wuber window open
 	local w6, r6, W6, Bd6, state6, calls6 = setupPolestar()
@@ -620,7 +612,7 @@ test("ui.bird.next_stop: a step the guide tells of while the player logs in is a
 	T.clean(w)
 end)
 
-test("ui.bird.next_stop: a burst of driver news arms one timer, and none with Suggestions off", function()
+test("ui.bird.next_stop: a burst of driver news arms one timer, and none with the card switched off", function()
 	local w, r, W, Bd, state, calls = setupPolestar({ driver = false })
 	stepTo(w, state, calls, GADG)
 	w:advance(10)
@@ -632,11 +624,88 @@ test("ui.bird.next_stop: a burst of driver news arms one timer, and none with Su
 	for _ = 1, 50 do W.Fire("DRIVERS") end
 	eq(armed, 1, "one timer for 50 changes")
 	w:advance(6)
-	W.db.suggestions = false
+	W.db.nextStop = false
 	armed = 0
 	for _ = 1, 50 do W.Fire("DRIVERS") end
 	eq(armed, 0, "no timer while the setting is off")
 	W.After = orig
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- Its own setting, "Next stop rides" (W.db.nextStop): the card obeys this one only
+---------------------------------------------------------------------------
+
+test("ui.bird.next_stop setting: with Suggestions and Flight offers off the card still comes, at the step and later when a driver opens", function()
+	local w, r, W, Bd, state, calls = setupPolestar()
+	W.db.suggestions, W.db.birdTip, W.db.flightOffers = false, false, false
+	stepTo(w, state, calls, GADG)
+	eq(cardUp(Bd), true, "at the step")
+	T.clean(w)
+
+	-- and nothing else has to ask for the suggestions: W.ForYou is never called here
+	local w2, r2, W2, Bd2, state2, calls2 = setupPolestar({ driver = false })
+	W2.db.suggestions, W2.db.birdTip, W2.db.flightOffers = false, false, false
+	local asked, orig = 0, W2.ForYou
+	W2.ForYou = function(...) asked = asked + 1 return orig(...) end
+	stepTo(w2, state2, calls2, GADG)
+	pass(w2, r2, 120)
+	addOpenDriver(r2, "mia runner", "Mia Runner", "Gadgetzan", 5000)
+	W2.Fire("DRIVERS")
+	w2:advance(6)
+	eq(cardUp(Bd2), true, "a driver opened there later")
+	eq(asked, 0, "the card does not need the suggestions to be built")
+	T.clean(w2)
+end)
+
+test("ui.bird.next_stop setting: on for everybody, an old save without it and with Suggestions and Flight offers off too", function()
+	local saved = { suggestions = false, birdTip = false, flightOffers = false }
+	local w = T.newWorld()
+	local r = T.rider(w, "Rida", { prepare = function(env) env.WuberDB = saved end })
+	w:advance(4)
+	eq(r.W.db.suggestions, false, "the old save was read")
+	eq(r.W.db.nextStop, true, "the new setting is on")
+	T.clean(w)
+end)
+
+test("ui.bird.next_stop setting: switching it off takes a card on screen away; switching it on lets the waiting step come", function()
+	local w, r, W, Bd, state, calls = setupPolestar()
+	stepTo(w, state, calls, GADG)
+	eq(cardUp(Bd), true, "the card is up")
+	W.db.nextStop = false
+	W.Fire("SETTINGS", "nextStop")
+	w:advance(0.5)
+	eq(cardUp(Bd), false, "switched off: gone at once")
+	T.clean(w)
+
+	local w2, r2, W2, Bd2, state2, calls2 = setupPolestar()
+	W2.db.nextStop = false
+	stepTo(w2, state2, calls2, GADG)
+	pass(w2, r2, 30)
+	eq(cardUp(Bd2), false, "off: no card")
+	W2.db.nextStop = true
+	W2.Fire("SETTINGS", "nextStop")
+	w2:advance(6)
+	eq(cardUp(Bd2), true, "switched on: the step that still waits comes")
+	T.clean(w2)
+end)
+
+test("ui.bird.next_stop setting: the \"Next stop\" row on Ride home follows Suggestions, not this switch", function()
+	local w, r, W, Bd, state = setupPolestar()
+	state.target = GADG
+	local function rowShown()
+		W.ForYouInvalidate()
+		W.UI.Refresh(true)
+		w:advance(0.5)
+		return #r:findText("^Next stop · ") > 0
+	end
+	W.db.nextStop = false
+	W.UI.Toggle(true)
+	w:advance(11)
+	eq(rowShown(), true, "Suggestions on, the card's switch off: the row is there")
+	W.db.nextStop, W.db.suggestions = true, false
+	W.Fire("SETTINGS", "suggestions")
+	eq(rowShown(), false, "Suggestions off, the card's switch on: no row")
 	T.clean(w)
 end)
 
