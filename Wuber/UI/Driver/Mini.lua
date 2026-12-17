@@ -806,7 +806,7 @@ W.Listen("DRIVE_ALERT", function(text, kind, data, name)
 		end)
 		if type(t) == "table" then t.tip = W.L["Click to open your driver console."] end
 	end
-	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("alert") end
+	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("alert", UI.ToastIsNews(kind)) end
 	if kind == "portal" and type(UIErrorsFrame) == "table" and type(UIErrorsFrame.AddMessage) == "function" then
 		pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, text, 1, 0.36, 0.48)
 	end
@@ -948,9 +948,10 @@ local function requestToast(c)
 		W.Sound("found")
 		if type(FlashClientIcon) == "function" then pcall(FlashClientIcon) end
 	end
+	-- (a rider is waiting: never held back)
 	toast(text, "ask", function()
 		if UI.ShowDrive then UI.ShowDrive("console") end
-	end)
+	end, true)
 end
 
 W.Listen("DRIVE_REQUEST", requestToast)

@@ -1325,6 +1325,19 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- Can riders see you? row and check sheet over sixteen states: tests/layout/reach_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/reach_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
 	-- (2.6.3 step 06a) Can't fly there? Bird card and no-flight tag: tests/layout/cant_fly_screens.lua
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
@@ -1683,6 +1696,19 @@ function X.install(L, W)
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
 		local ch = dir and loadfile(dir .. "/hide_names_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.8) the line while Wuber cannot get on its own channel: tests/layout/channel_note_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/channel_note_screens.lua")
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then

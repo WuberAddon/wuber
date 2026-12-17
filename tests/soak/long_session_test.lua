@@ -86,7 +86,9 @@ local function tableMap(W, db)
 			end
 		end
 	end
-	local queue, head = { { W, "W" } }, 1
+	-- the shipped lists first (flight masters, places): their rows keep one name however a lookup table reaches them. Walked in
+	-- pairs() order alone, the same 68 flight masters had another path at hour 10 than at hour 2 and looked like growth.
+	local queue, head = { { W.TAXI, "W.TAXI" }, { W.PLACES, "W.PLACES" }, { W, "W" } }, 1
 	while queue[head] do
 		local t, path = queue[head][1], queue[head][2]
 		queue[head] = nil

@@ -150,3 +150,122 @@ test("drive.plan BRIEF20 B5: No Soul Shards on the button, 0 on the shard gauge"
 	for k, v in pairs(real) do DR[k] = v end
 	T.clean(w)
 end)
+
+-- (#394) Before a summon the big button says what would make it fail, from what the game really says, and the click still
+-- casts. Each case reads the button on the screen. Dan is in the group and the next rider.
+local function ready(opts)
+	local w = H.NewWorld({ restricted = true })
+	local names = { ANA, BEA, CAL }
+	local ana = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", saved = { Wuber = crewSaved(ANA, names, ANA) } })
+	w:addClient(BEA, { spot = SPOT, class = "WARLOCK", saved = { Wuber = crewSaved(BEA, names, ANA) } })
+	w:addClient(CAL, { spot = SPOT, class = "WARLOCK", saved = { Wuber = crewSaved(CAL, names, ANA) } })
+	w:group(names)
+	w:advance(1)
+	ana.W.Drive.SetOpen(true)
+	w:advance(2)
+	for _, name in ipairs(opts and opts.riders or { "Dan Miller" }) do
+		w:addBot(name)
+		w:botWhisper(name, ana, "summon pls")
+		w:advance(3.5)
+	end
+	local b = ana.env.WuberDriveButton
+	local function words() return b.title:GetText(), b.sub:GetText() end
+	return w, ana, b, words
+end
+local function says(sub, text, msg) ok((sub or ""):find(text, 1, true), msg .. ": " .. tostring(sub)) end
+
+test("#394 drive.plan: nothing in the way, the button reads as always", function()
+	local w, ana, _, words = ready()
+	local title, sub = words()
+	eq(title, "Summon Dan", "the button")
+	says(sub, "targets and casts", "its words")
+	eq(ana.W.Drive.Plan().color, "go", "gold")
+	T.clean(w)
+end)
+
+test("#394 drive.plan: low mana, cooldown, moving and clickers out of sight are said, go away by themselves, and never take the cast off the click", function()
+	local w, ana, b, words = ready()
+	local cal = w:player(CAL)
+	local home = cal.zone
+	local cases = {
+		{ "not enough mana for the summon", function() ana.noMana = true end, function() ana.noMana = nil end, "wait" },
+		-- (every Warlock of the crew: with one ready, the button already says that one summons)
+		{ "summon on cooldown", function() for _, n in ipairs({ ANA, BEA, CAL }) do w:player(n).cooldownUntil = w.time + 60 end end,
+			function() for _, n in ipairs({ ANA, BEA, CAL }) do w:player(n).cooldownUntil = nil end end, "wait" },
+		{ "stand still to cast", function() ana.moving = true end, function() ana.moving = nil end, "go" },
+		{ "clickers near: 1 of the 2 you need", function() cal.zone = "Tanaris" end, function() cal.zone = home end, "wait" },
+	}
+	for _, c in ipairs(cases) do
+		c[2]()
+		w:advance(4)
+		local title, sub = words()
+		eq(title, "Summon Dan", c[1] .. ": still Dan's summon")
+		says(sub, c[1], "the button says it")
+		eq(b.plan.color, c[4], c[1] .. ": the accent")
+		says(b:GetAttribute("macrotext"), "/cast ", c[1] .. ": the click still casts")
+		c[3]()
+		w:advance(4)
+		_, sub = words()
+		ok(not sub:find(c[1], 1, true), c[1] .. ": gone again: " .. sub)
+	end
+	T.clean(w)
+end)
+
+test("#394 drive.plan: a call that is missing, raises or answers with a secret is never shown as a problem", function()
+	local w, ana, _, words = ready()
+	local e = ana.env
+	local spell = e.C_Spell.IsSpellUsable
+	local SECRET = H.SECRET
+	for _, kind in ipairs({ "missing", "raises", "secret" }) do
+		local fn
+		if kind == "raises" then fn = function() error("no") end elseif kind == "secret" then fn = function() return SECRET, SECRET end end
+		e.C_Spell.IsSpellUsable, e.IsPlayerMoving, e.IsMounted, e.UnitIsDeadOrGhost = fn, fn, kind == "secret" and fn or nil, fn
+		local near = e.UnitIsVisible
+		if kind ~= "missing" then
+			e.UnitIsVisible = function(u)
+				if u == "player" then return true end
+				return fn()
+			end
+		end
+		w:advance(1.2)
+		local title, sub = words()
+		eq(title, "Summon Dan", kind .. ": the button")
+		says(sub, "click: ", kind .. ": its usual words")
+		says(ana.env.WuberDriveButton:GetAttribute("macrotext"), "/cast ", kind .. ": the cast")
+		e.UnitIsVisible = near
+	end
+	e.C_Spell.IsSpellUsable = spell
+	T.clean(w)
+end)
+
+test("#394 drive.plan: on a mount the same click gets off it and casts", function()
+	local w, ana, b, words = ready()
+	ana.mounted = true
+	w:advance(1.2)
+	local title, sub = words()
+	eq(title, "Summon Dan", "the button")
+	says(sub, "dismounts", "what the click does")
+	ana:clickOn(b)
+	w:advance(1.5)
+	eq(ana.mounted, false, "off the mount")
+	eq((words()), "Summoning Dan", "and casting")
+	T.clean(w)
+end)
+
+test("#394 drive.plan: a dead rider is passed over for the next one, the button says why when nobody else waits, and they are next again once alive", function()
+	local w, ana, _, words = ready({ riders = { "Dan Miller", "Eve Night" } })
+	eq((words()), "Summon Dan", "Dan is first")
+	w:player("Dan Miller").dead = true
+	w:advance(1.2)
+	eq((words()), "Summon Eve", "dead: Eve goes first")
+	w:player("Eve Night").dead = true
+	w:advance(1.2)
+	local title, sub = words()
+	eq(title, "Dan is in the group", "nobody to summon")
+	eq(sub, "they are dead: no summon can reach them", "and why")
+	ok(not tostring(ana.env.WuberDriveButton:GetAttribute("macrotext")):find("/cast", 1, true), "no cast on the click")
+	w:player("Dan Miller").dead = nil
+	w:advance(1.2)
+	eq((words()), "Summon Dan", "alive: Dan is next again")
+	T.clean(w)
+end)

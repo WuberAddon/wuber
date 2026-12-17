@@ -77,7 +77,7 @@ test("request alert: empty queue plays one non-alert sound, shows toast, flashes
 	T.clean(w)
 end)
 
-test("request alert: Fares only and Off stop sound and flash; combat defers toast", function()
+test("request alert: Fares only and Off stop sound and flash; a fight does not hold the toast back", function()
 	local w = T.newWorld()
 	local c = addDriver(w)
 	local W, DR = c.W, c.W.Drive
@@ -105,7 +105,7 @@ test("request alert: Fares only and Off stop sound and flash; combat defers toas
 	eq(c.flashes, f1, "Off: no flash")
 	ok(hasToast(c, "Eve", "Orgrimmar", "50s") ~= nil, "Off: toast still shows")
 
-	-- Combat: toast waits until combat ends
+	-- Combat: a rider is waiting, so the toast comes at once (the quiet rules hold back news only)
 	DR.Remove(r2, "done")
 	w:advance(65)
 	W.db.driverSounds = "all"
@@ -113,11 +113,10 @@ test("request alert: Fares only and Off stop sound and flash; combat defers toas
 	local r3 = DR.Request("Bob", "whisper", "summon pls")
 	w:advance(0.1)
 	ok(r3 ~= nil, "rider row created in combat")
-	eq(hasToast(c, "Bob", "Orgrimmar"), nil, "in combat: toast waits")
+	ok(hasToast(c, "Bob", "Orgrimmar", "50s") ~= nil, "in combat: toast shows at once")
 
 	w:leaveCombat(c)
 	w:advance(1.5)
-	ok(hasToast(c, "Bob", "Orgrimmar", "50s") ~= nil, "after combat: toast appears")
 
 	-- Lead and done rows do not block, and manual add does not alert
 	DR.Remove(r3, "done")

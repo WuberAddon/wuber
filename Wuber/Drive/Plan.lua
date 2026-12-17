@@ -94,6 +94,7 @@ local function idlePlan(plan)
 		plan.title = W.Lf("%s is in the group", short(joined.name))
 		if call("Online", u) == false then plan.sub = W.L["they are offline"]
 		elseif call("Here", u) then plan.sub = W.L["they are already here - no summon needed"]
+		elseif call("Dead", u) == true then plan.sub = W.L["they are dead: no summon can reach them"]
 		elseif call("PlaceStale", joined) == true then plan.sub = W.L["they asked for another place"]
 		else plan.sub = W.L["no summon to send right now"] end
 	else
@@ -213,6 +214,8 @@ local function summonLines(targetLine, name)
 	local faked = type(l) == "string" and l ~= line
 	if type(l) == "string" then line = l end
 	if line ~= "" then lines[2] = line end
+	-- (#394) on a mount: the same click gets off it first (the game's own /dismount)
+	if not faked and type(IsMounted) == "function" and plain(IsMounted()) == true then table.insert(lines, 1, "/dismount") end
 	return lines, false, faked -- (faked: no real cast in these lines)
 end
 
@@ -350,7 +353,7 @@ local function callStep(plan, add, whisperOf, chatMode)
 	for _, c in ipairs(sorted()) do
 		local unit = c.state == "joined" and units()[c.key]
 		-- (AUD-91) the same guards as DR.NextSummon: an offline rider, one already here or a place we left takes no call slot
-		local key = unit and call("Online", unit) ~= false and not call("Here", unit) and call("PlaceStale", c) ~= true
+		local key = unit and call("Online", unit) ~= false and not call("Here", unit) and call("Dead", unit) ~= true and call("PlaceStale", c) ~= true
 			and call("SummonPending", c) ~= true -- (2.4) nobody is asked to summon a rider who has a summon waiting
 			and str1(call("NextCaster", c.name))
 		if key and not asked[key] and DR.IsPlainSummoner(key) and not summonerBusy(key, t)
@@ -449,6 +452,17 @@ local function raidPlan(plan, add, whisperOf)
 	plan.shards = W.IsWarlock() and call("Shards") or nil
 end
 
+-- (#394) What stands in the way of the summon this click casts: the words that take the place of "click: ...", and the
+-- amber accent when waiting for it is the better choice (the shard count steps aside: it is on the console above). nil: nothing known, the button reads as always.
+local function troubleWords(plan)
+	local kind, near = call("SummonTrouble", plan.summon.key or W.Key(plan.summon.name))
+	if kind == "cooldown" then return W.L["summon on cooldown"], "wait"
+	elseif kind == "mana" then return W.L["not enough mana for the summon"], "wait"
+	elseif kind == "clickers" then return W.Lf("clickers near: %d of the 2 you need", near or 0), "wait"
+	elseif kind == "moving" then return W.L["stand still to cast"]
+	elseif kind == "mounted" and plan.dismounts then return W.L["click: dismounts, targets and casts"] end
+end
+
 -- The raid button's words.
 local function raidTitle(plan)
 	local also = #plan.doing > 0 and table.concat(plan.doing, ", ") or nil
@@ -457,8 +471,10 @@ local function raidTitle(plan)
 	if plan.summon then
 		plan.color = "go"
 		plan.title = W.Lf("Summon %s", short(plan.summon.name))
-		plan.sub = (plan.clickLine and W.L["click: calls the clickers, targets and casts"] or W.L["click: targets and casts"])
-			.. (also and ("; " .. also) or "") .. (plan.shards and (" · " .. W.Lf("%s shards", plan.shards)) or "")
+		local trouble, color = troubleWords(plan)
+		plan.color = color or plan.color
+		plan.sub = (trouble or (plan.clickLine and W.L["click: calls the clickers, targets and casts"]) or W.L["click: targets and casts"])
+			.. (also and ("; " .. also) or "") .. (not trouble and plan.shards and (" · " .. W.Lf("%s shards", plan.shards)) or "")
 	elseif also then
 		plan.color, plan.title, plan.sub = "go", also, "click"
 	elseif plan.raidHold then
@@ -536,7 +552,9 @@ local function title(plan)
 		elseif plan.greets then head = W.L["click: tells the price, targets and casts"]
 		elseif enter then head = W.L["click: targets and casts, then Enter sends the price"]
 		else head = W.L["click: targets and casts"] end
-		plan.sub = head .. (also and ("; " .. also) or "") .. (plan.shards and (" · " .. W.Lf("%s shards", plan.shards)) or "")
+		local trouble, color = troubleWords(plan)
+		head, plan.color = trouble or head, color or plan.color
+		plan.sub = head .. (also and ("; " .. also) or "") .. (not trouble and plan.shards and (" · " .. W.Lf("%s shards", plan.shards)) or "")
 	elseif also then
 		plan.color = "go"
 		plan.title = also
@@ -608,10 +626,19 @@ function DR.Plan()
 	local chat = DR.ChatMode and DR.ChatMode() or "macro"
 	local lines, marks, doing, says = {}, plan.marks, plan.doing, plan.says
 	local function add(more)
-		local all = {}
+		local all, off = {}, nil
 		for i = 1, #lines do all[i] = lines[i] end
-		for i = 1, #more do all[#all + 1] = more[i] end
+		for i = 1, #more do
+			all[#all + 1] = more[i]
+			if more[i] == "/dismount" then off = #all end
+		end
+		-- (#394) a long greeting leaves no room for "/dismount": the click greets and casts as it did before, never one click more
+		if off and macroLength(all) > DR.MACRO_MAX then
+			table.remove(all, off)
+			off = nil
+		end
 		if macroLength(all) > DR.MACRO_MAX then return false end
+		plan.dismounts = plan.dismounts or off ~= nil
 		lines = all
 		plan.lines = #lines
 		return true

@@ -2,11 +2,13 @@
 -- Purpose: what riders want (bounties) on the driver's console: the "3 riders want Gadgetzan" line
 --   (folded, above the riders), the "Wanted nearby" card (unfolded, on the left) and its sheet with "Serve it";
 --   (2.6.0) the busy-zone hint, "5 riders looking for a ride" and under it "3 of them to Orgrimmar" (Net.BusyZones);
+--   (2.8) "Where to drive now" in the busy-zone hint's place for a Warlock who is not open: the place most riders want
+--   where Wuber hears nobody summoning, how many and how recent;
 --   (2.6.5) closed-crew wish toast (05a) and Riders are looking nudge (05b: minimap gold dot + places hover, Drive tab mark, capped quiet toast).
 -- API: D.screens.demand, D.DemandCard
--- Internals: List, Range, Here, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy, maybeCrewWishToast, ridersLooking, ridersLookingTipLine, ridersLookingToastText, maybeRidersLookingToast
+-- Internals: List, Range, Here, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy, maybeCrewWishToast, ridersLooking, ridersLookingTipLine, ridersLookingToastText, maybeRidersLookingToast, whereToDrive, drawWhere
 -- Uses: UI.Driver.Screens
--- Later: Net.BusyZones (W.BusyZones.Summary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time), UI.Minimap (W.UI.RefreshMinimap, run time), UI.Window (syncDriveTabMark, run time)
+-- Later: UI.Driver.State (RidersHere, run time), Net.Slots (W.ChannelNote, run time), Net.BusyZones (W.BusyZones.Summary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time), UI.Minimap (W.UI.RefreshMinimap, run time), UI.Window (syncDriveTabMark, run time)
 -- Events: listens BOUNTY, BUSYZONES, DRIVERS, DRIVE, SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD; fires (none)
 -- Standalone: no
 -- Test: tests/ui/driver/demand_test.lua
@@ -361,6 +363,12 @@ local function busyText(s)
 end
 
 local function drawBusy(v, y)
+	-- (2.8) not open and a place is worth naming: "Where to drive now" stands here instead, never both
+	local whereY = Mod.drawWhere and Mod.drawWhere(v, y) or nil
+	if whereY then
+		if v.busy then v.busy:Hide() end
+		return whereY
+	end
 	local s = Busy()
 	if not s then
 		if v.busy then v.busy:Hide() end
@@ -419,6 +427,7 @@ end
 
 local function hideBusy(v)
 	if v and v.busy then v.busy:Hide() end
+	if v and v.where then v.where:Hide() end
 end
 
 ---------------------------------------------------------------------------
@@ -555,8 +564,9 @@ local function ridersLooking(list)
 	local UI = W.UI
 	if not (type(UI) == "table" and type(UI.Drivers) == "function") then error("UI.Drivers missing") end
 	local src = list ~= nil and list or call(UI.Drivers)
-	local openDests, anyOpen = {}, false
+	local openDests, anyOpen, manned = {}, false, {} -- manned: where any driver heard is open or busy, hearsay too (whereToDrive)
 	for _, drv in pairs(type(src) == "table" and src or {}) do
+		if type(drv) == "table" and (drv.state == "open" or drv.state == "busy") and S(drv.dest) then manned[#manned + 1] = S(drv.dest) end
 		if type(drv) == "table" and drv.state == "open" and not (drv.told or (type(drv.raw) == "table" and drv.raw.told)) then
 			anyOpen = true
 			local dest = S(drv.dest)
@@ -564,6 +574,10 @@ local function ridersLooking(list)
 		end
 	end
 	local byPlace, seenKeys, unplaced = {}, {}, 0
+	local newest = {} -- place -> seconds since the latest rider asked for it
+	local function heardAt(place, age)
+		if age and (not newest[place] or age < newest[place]) then newest[place] = age end
+	end
 	local rawB
 	if opts().watchBounty ~= false then
 		local B = W.Bounty
@@ -575,6 +589,7 @@ local function ridersLooking(list)
 			local p, r = type(e) == "table" and S(e.place) or nil, type(e) == "table" and N(e.riders) or nil
 			local cp = (p and p ~= "" and r and r >= 1) and canonWantedPlace(p) or nil
 			if cp then
+				heardAt(cp, N(e.newest))
 				local senders = live and type(live[p]) == "table" and live[p] or nil
 				if senders and next(senders) ~= nil then
 					for k in pairs(senders) do
@@ -594,7 +609,12 @@ local function ridersLooking(list)
 				if not seenKeys[k] then
 					seenKeys[k] = true
 					local cp = (type(dest) == "string" and dest ~= "") and canonWantedPlace(dest) or nil
-					if cp then byPlace[cp] = (byPlace[cp] or 0) + 1 else unplaced = unplaced + 1 end
+					if cp then
+						byPlace[cp] = (byPlace[cp] or 0) + 1
+						heardAt(cp, type(s.ageByKey) == "table" and N(s.ageByKey[k]) or nil)
+					else
+						unplaced = unplaced + 1
+					end
 				end
 			end
 		else
@@ -610,7 +630,7 @@ local function ridersLooking(list)
 	local places, placedTotal = {}, 0
 	for place, cnt in pairs(byPlace) do
 		if cnt >= 1 and not isPlaceServedByOpen(place, openDests) then
-			places[#places + 1] = { place = place, riders = cnt }
+			places[#places + 1] = { place = place, riders = cnt, newest = newest[place] }
 			placedTotal = placedTotal + cnt
 		end
 	end
@@ -621,7 +641,76 @@ local function ridersLooking(list)
 	local total = placedTotal
 	if not anyOpen then total = total + unplaced end
 	if total < 2 then return nil end
-	return { total = total, places = places }
+	return { total = total, places = places, manned = manned }
+end
+
+---------------------------------------------------------------------------
+-- (2.8) "Where to drive now": for a Warlock who is not open, the one place most riders want where Wuber hears nobody
+-- summoning: "3 riders want Gadgetzan · newest 4 min ago" and under it "No driver heard there right now". Only from
+-- what this Wuber already heard (ridersLooking: pinned bounties and asks, each rider once). One rider is never enough,
+-- and a place with a driver heard open or busy is left out. Silent while Wuber is off its channel (it hears nobody anywhere
+-- then) and while anything about a rider is on the page. It informs: nothing is sent, opened or promised.
+---------------------------------------------------------------------------
+
+local WHERE_MIN = 2 -- riders for the same place
+local function whereToDrive()
+	if D.Role and D.Role() ~= "driver" then return nil end
+	if W.Mod("UI.Driver.State").RidersHere() or (W.ChannelNote and W.ChannelNote()) then return nil end
+	local info = ridersLooking()
+	for _, e in ipairs(info and info.places or {}) do -- (most riders first)
+		if e.riders >= WHERE_MIN and e.newest and not isPlaceServedByOpen(e.place, info.manned) then return e end
+	end
+	return nil
+end
+
+-- -> the y under it, or nil when there is nothing to say (the busy-zone hint then has the place)
+local function drawWhere(v, y)
+	local e = whereToDrive()
+	local b = v.where
+	-- what the console already says of that place is not said again: unfolded, its "Wanted nearby" row has it all; folded,
+	-- the bounty line just above names the place and the riders
+	local short = false
+	if e then
+		local wide = D.Wide and D.Wide("console")
+		if wide or (v.demand and v.demand:IsShown()) then
+			local list = List(MAX_PLACES)
+			for i = 1, wide and #list or math.min(1, #list) do
+				if W.SamePlace(list[i].place, e.place) == true then
+					if wide then e = nil else short = true end
+					break
+				end
+			end
+		end
+	end
+	if not e then
+		if b then b:Hide() end
+		return nil
+	end
+	if not b then
+		b = CreateFrame("Frame", nil, v.scroll.content)
+		b:SetSize(INNER, 36)
+		b.text = T.Text(b, "caption", "white", "LEFT", "medium")
+		D.WrapLines(b.text, 2)
+		b.text:SetWidth(INNER - 8)
+		b.text:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -2)
+		b.none = T.Text(b, "caption", "muted", "LEFT", "regular")
+		D.WrapLines(b.none, 2)
+		b.none:SetWidth(INNER - 8)
+		b.none:SetPoint("TOPLEFT", b.text, "BOTTOMLEFT", 0, -2)
+		b:EnableMouse(true)
+		T.Tip(b, W.L["Where to drive now"], W.L["Two or more riders asked for this place, and your Wuber hears no driver there. It only knows what it heard in the last 30 minutes: riders may have left since."])
+		v.where = b
+	end
+	local ago = W.Lf("newest %s", W.Ago(e.newest))
+	b.text:SetText(short and ago or (W.Plural(e.riders, "%d rider wants %s", "%d riders want %s", W.PlaceLabel(e.place)) .. " · " .. ago))
+	b.none:SetText(W.L["No driver heard there right now"])
+	local h = 2 + math.max(14, math.ceil(N(T.Try(b.text, "GetStringHeight")) or 14))
+		+ 2 + math.max(14, math.ceil(N(T.Try(b.none, "GetStringHeight")) or 14)) + 2
+	b:SetHeight(h)
+	b:ClearAllPoints()
+	b:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	b:Show()
+	return y + h + 8
 end
 
 local function formatWantedPlaces(places, limit)
@@ -758,6 +847,8 @@ Mod.drawBusy = drawBusy
 Mod.hideBusy = hideBusy
 Mod.maybeCrewWishToast = maybeCrewWishToast
 Mod.ridersLooking = ridersLooking
+Mod.whereToDrive = whereToDrive
+Mod.drawWhere = drawWhere
 Mod.ridersLookingTipLine = ridersLookingTipLine
 Mod.ridersLookingToastText = ridersLookingToastText
 Mod.maybeRidersLookingToast = maybeRidersLookingToast
