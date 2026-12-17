@@ -461,9 +461,43 @@ function DR.SyncOut()
 	end)
 end
 
+-- The crew's settings (CFG and SVC) for a crew window that was here before its captain: it asked for a sync when nobody could
+-- answer, and never asks again. The captain's window sends them once, SETTINGS_WAIT s after that window's hello (hellos that
+-- come together get one answer, and nothing is added to the first seconds after a login). One group message reaches everybody,
+-- so every crew member in the group is told then; a name is forgotten when it leaves the group (Drive.Queue, DR.SyncRoster).
+local SETTINGS_WAIT = 5
+DR.told = DR.told or {} -- crew keys in my group that were sent my settings
+local settingsDue = false
+
+local function noteTold()
+	for _, m in ipairs(DR.char().crew) do
+		local k = W.Key(m.name)
+		if k and DR.units[k] then DR.told[k] = true end
+	end
+end
+
+local function settingsFor(key)
+	if settingsDue or DR.told[key] or not DR.IsCaptain() or not DR.CrewEntry(key) then return end
+	settingsDue = true
+	W.After(SETTINGS_WAIT, function()
+		settingsDue = false
+		if not DR.on or not DR.IsCaptain() then return end
+		local wanted = false
+		for _, m in ipairs(DR.char().crew) do
+			local k = W.Key(m.name)
+			if k and DR.peers[k] and DR.units[k] and not DR.told[k] then wanted = true break end
+		end
+		if not wanted then return end -- (a whole sync went meanwhile, or they left)
+		DR.SendConfig()
+		DR.SendService()
+		noteTold()
+	end)
+end
+
 function DR.SyncNow()
 	DR.SendConfig()
 	DR.SendService()
+	noteTold()
 	-- (a reloading captain who doesn't lead never sends its stale pause
 	-- over the leading Warlock's)
 	local leaderKey = DR.LeaderOf and DR.LeaderOf()
@@ -544,6 +578,8 @@ local function heardHello(key, name, p)
 		end
 		-- (AU24-05) the raid queue's order keeper reloaded: the rows this window holds go back to it
 		if DR.RaidSync then DR.RaidSync(key) end
+	else
+		settingsFor(key)
 	end
 	W.Fire("DRIVE_CREW")
 	DR.Changed()

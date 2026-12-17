@@ -1259,7 +1259,8 @@ end
 -- out of (the minimap button when it was clicked); else it grows from its own centre.
 function UI.Toggle(show, from)
 	local win = buildWindow()
-	if show == nil then show = not win:IsShown() end
+	-- (a window on its way out counts as closed: the click brings it back)
+	if show == nil then show = not win:IsShown() or ui.closing == true end
 	if show then
 		raise()
 		if win:IsShown() and not ui.closing then return end
