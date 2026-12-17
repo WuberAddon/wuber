@@ -122,7 +122,7 @@ jobs:
     strategy:
       fail-fast: false # every part reports its own failures; needs.quick-changed.result is success only when all parts passed
       matrix:
-        part: ${{ fromJSON(startsWith(github.head_ref, 'release/') && '["1/4","2/4","3/4","4/4"]' || '["1/4","2/4","3/4","4/4"]') }}
+        part: ${{ fromJSON(startsWith(github.head_ref, 'release/') && '["1/4","2/4","3/4","4/4"]' || '["1/1"]') }}
     permissions:
       contents: read
       pull-requests: read
@@ -148,7 +148,7 @@ jobs:
           WUBER_QUICK_PART: ${{ matrix.part }} # this runner's share of the selected tests (tools/quick-plan.lua)
           WUBER_QUICK_PART_TIMEOUT: 2400 # seconds a whole test part may take on this runner (600 where it is not set)
           WUBER_LOGIN_MEM_WARN: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) && '1' || '' }}
-        run: QC_JOBS="$(nproc)" bash tools/quick-check.sh --no-plain --since ca8302ed30b3428f5a201daee87b36f3c159a7ca # MEASURING ONLY: the base of release 2.7.4
+        run: QC_JOBS="$(nproc)" bash tools/quick-check.sh --no-plain --since "origin/${{ github.base_ref }}"
       - name: Test stubs of Wuber's own functions (warning only)
         if: always() && startsWith(matrix.part, '1/') # once a run
         continue-on-error: true

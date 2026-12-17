@@ -122,7 +122,7 @@ class Identical(unittest.TestCase):
         self.assertIsNotNone(m)
         release, other = (json.loads(g) for g in m.groups())
         self.assertEqual(release, ["%d/%d" % (k, len(release)) for k in range(1, len(release) + 1)])
-        self.assertEqual(other, release)  # MEASURING ONLY
+        self.assertEqual(other, ["1/1"])
         # quick is done before the heavy jobs start: the parts and all 33 heavy jobs fit the 40 jobs of one release run
         self.assertLessEqual(len(release) + common.HEAVY_JOBS, 38)
         self.assertIn("fail-fast: false", block)
