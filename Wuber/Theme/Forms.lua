@@ -810,7 +810,11 @@ local function layoutChanged(ws)
 			if r.moved then changed, r.moved = true, false end
 			if r.shown ~= r.cshown then changed, r.cshown = true, r.shown end
 			if r.h ~= r.ch then changed, r.ch = true, r.h end
-			if r.w ~= r.cw then changed, r.cw = true, r.w end
+			-- (a text's width moves nothing up or down by itself: only the lines it wraps to, which its mark holds)
+			if r.w ~= r.cw then
+				if r.mark == nil then changed = true end
+				r.cw = r.w
+			end
 			local pts = r.pts
 			if pts then
 				local cpts = r.cpts
