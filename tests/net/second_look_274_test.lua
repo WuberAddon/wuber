@@ -1,0 +1,51 @@
+-- 2.7.4 second look: a player who is worse off than on 2.7.3.
+-- 2.7.3 (Net.Base, KEEP_FREE_WAIT) gives /1 and /2 back to General and Trade: for the first 75 s of a session a name of
+-- Wuber's found there is left once, and no join goes into them. A /reload loads Net.Base again, so the session (and the
+-- once-per-name memory) starts again. A player who left General and Trade on purpose (or logged in where the game lists
+-- neither) has Wuber's channel at /1 after the first wait: every /reload then leaves it and stays off the network for
+-- the whole wait again. On 2.7.3 the channel stayed through the /reload.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local ANITA, TESTCHAR = T.ANITA, T.TESTCHAR
+
+local function describe(c)
+	local parts = {}
+	for _, ch in ipairs(c.player.channels) do parts[#parts + 1] = ch.index .. "." .. ch.name end
+	return table.concat(parts, " ")
+end
+
+local function countLeaves(c)
+	local n = { count = 0, names = {} }
+	local orig = c.env.LeaveChannelByName
+	c.env.LeaveChannelByName = function(name, ...)
+		n.count = n.count + 1
+		n.names[#n.names + 1] = tostring(name)
+		return orig(name, ...)
+	end
+	return n
+end
+
+for _, who in ipairs({ "rider", "driver on shift" }) do
+	test("second look 274: a " .. who .. " who left General and Trade stays on the network through a /reload", function()
+		local w = T.newWorld()
+		local c = who == "rider" and T.rider(w, TESTCHAR, { channels = 0 }) or T.driver(w, ANITA, { channels = 0 })
+		c.player.channels = {} -- (left every channel of the game's on purpose)
+		if who ~= "rider" then T.settle(w, 10); T.goOnline(c) end
+		local t0 = w.time
+		while w.time - t0 < 95 and not c.W.OnNetwork() do w:advance(5) end
+		ok(c.W.OnNetwork(), "setup: on the network after the first wait (" .. describe(c) .. ")")
+		ok((c.W.ChannelIndex() or 99) <= 2, "setup: Wuber's channel holds /1 or /2 (" .. describe(c) .. ")")
+		w:advance(120)
+		ok(c.W.OnNetwork(), "setup: still on the network before the /reload")
+		local c2 = w:reload(c)
+		local leaves = countLeaves(c2)
+		local off = 0
+		for _ = 1, 18 do
+			w:advance(5)
+			if not c2.W.OnNetwork() then off = off + 5 end
+		end
+		eq(leaves.count, 0, who .. ": no leave after the /reload (left: " .. table.concat(leaves.names, ", ") .. "; " .. describe(c2) .. ")")
+		ok(off <= 10, who .. ": off the network " .. off .. " s of the 90 s after the /reload (2.7.3: 0 s)")
+		T.clean(w)
+	end)
+end
