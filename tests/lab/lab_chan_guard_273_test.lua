@@ -151,3 +151,22 @@ test("lab chan guard 273: the Lab Bar's Network test buttons do nothing while ch
 	for _, ch in ipairs(c.player.channels) do ok(not ch.name:find("^zzSlot"), "filler left: " .. ch.name) end
 	clean(w)
 end)
+
+test("lab chan guard 273: without channel tests the Lab reads no roster and asks no owner (they dropped Services on 14 Dec)", function()
+	local asked = {}
+	local function note(what) return function(...) asked[#asked + 1] = what .. " " .. table.concat({ tostring((...)) }, ",") end end
+	local w, c, done = setup(function(env)
+		env.GetChannelRosterInfo = note("roster")
+		env.C_ChatInfo = env.C_ChatInfo or {}
+		env.C_ChatInfo.GetChannelRosterInfo = note("C roster")
+		env.GetNumChannelMembers = note("members")
+		env.DisplayChannelOwner = note("owner")
+		env.ListChannelByName = note("list")
+	end)
+	c.env.GetChannelRosterInfo, c.env.GetNumChannelMembers = note("roster"), note("members")
+	c.env.C_ChatInfo.GetChannelRosterInfo = note("C roster")
+	c.env.DisplayChannelOwner, c.env.ListChannelByName = note("owner"), note("list")
+	w:advance(200)
+	eq(#asked, 0, "nothing asked: " .. table.concat(asked, ", "))
+	done()
+end)

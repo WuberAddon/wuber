@@ -6,6 +6,10 @@
 --   * Wuber's Streaming settings (hide names, login cover marker) are both off: a streaming character is never a test bench;
 --   * and, on the live game, the Lab switch is on: /lab chantests on (account-wide, WuberLabDB.chanTests; /lab chantests
 --     off). A test or beta client (the portal CVar says so) needs no switch.
+-- The same holds for every roster or member-count read (GetChannelRosterInfo, GetNumChannelMembers, DisplayChannelOwner,
+-- ListChannelByName): they take the channel pane's row, not the chat number, and asked with a chat number they named a
+-- game channel: in the Lab logs of 14 Dec 2026, 12 game channels (Trade, Services, OOC in Mulgore) were dropped 0.2-0.5 s
+-- after the Lab's member count of WuberRideH (NetWatch.lua), the same way as the probe's questions of 16 Dec.
 -- Only a test channel's name (G.TEST_NAMES) or one of Wuber's own (they all start with "Wuber") is ever joined or left;
 -- a name of the game's or the player's (General, Trade, Services, LocalDefense, LookingForGroup, a custom one) never is.
 -- Once a login (G.LEFTOVER_AT s) every test channel still in the list is left: the game rejoins a character's saved
@@ -73,23 +77,27 @@ function G.setSwitch(on)
 	WuberLabDB.chanTests = on and true or nil
 end
 
-local told = {}
+local told, quietNow = {}, false
 local function refuse(what, why)
 	if L.Log then L.Log("chan", "guard refused " .. tostring(what) .. ": " .. why) end
-	if not told[why] then
+	if not told[why] and not quietNow then
 		told[why] = true
 		if L.Say then L.Say("channel tests are off: " .. why) else print("Wuber Lab: channel tests are off: " .. why) end
 	end
 	return false
 end
 
--- Whether a test may join or leave channels now (what: for the log line). False with one line in chat per reason.
-function G.allowed(what)
-	if G.streaming() then return refuse(what, "Streaming is on in Wuber's settings on this character") end
-	if not G.testClient() and not G.switchOn() then
-		return refuse(what, "this is the live game; type /lab chantests on to allow them (/lab chantests off again)")
+-- Whether a test may join or leave channels, or read a roster, now (what: for the log line). False with one line in chat
+-- per reason (quiet: a read nobody pressed a button for, the log line only).
+function G.allowed(what, quiet)
+	quietNow = quiet == true
+	local ok = true
+	if G.streaming() then ok = refuse(what, "Streaming is on in Wuber's settings on this character")
+	elseif not G.testClient() and not G.switchOn() then
+		ok = refuse(what, "this is the live game; type /lab chantests on to allow them (/lab chantests off again)")
 	end
-	return true
+	quietNow = false
+	return ok
 end
 
 -- A test's join (fn: JoinTemporaryChannel unless named, e.g. JoinChannelByName; ...: its password). Returns whether sent.

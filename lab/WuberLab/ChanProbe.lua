@@ -100,11 +100,14 @@ end
 local function readMembers(idx)
 	local row, count = displayRow(idx)
 	local how, owner = count and "channel list" or nil, nil
+	-- (17 Dec 2026) the roster and member calls only where channel tests may run (ChanGuard.lua), and only on the pane's
+	-- own row for this number (a chat number given as a row named a game channel and dropped it)
+	if not (L.ChanGuard and L.ChanGuard.allowed("member count", true)) or not row then return count, how, owner end
 	local roster = ci("GetChannelRosterInfo") or gfn("GetChannelRosterInfo")
 	if type(roster) == "function" then
 		local rows = 0
 		for i = 1, 1000 do
-			local ok, a, b = pcall(roster, row or idx, i)
+			local ok, a, b = pcall(roster, row, i)
 			if not ok then break end
 			local name, isOwner = L.plain(a), L.plain(b)
 			if type(name) == "table" then name, isOwner = name.name, name.owner end
@@ -115,7 +118,7 @@ local function readMembers(idx)
 		if not count and rows > 0 then count, how = rows, "roster" end
 	end
 	if not count then
-		local n = L.num(L.call(gfn("GetNumChannelMembers"), idx))
+		local n = L.num(L.call(gfn("GetNumChannelMembers"), row))
 		if n and n > 0 then count, how = n, "member call" end
 	end
 	return count, how, owner
@@ -140,6 +143,8 @@ P.askable = askable
 -- Writes "cap <label> count=... owner-..." (the member count) for a channel, after asking the game.
 local function note(label, name)
 	if not askable(name) then return end
+	-- (17 Dec 2026) and only where channel tests may run (ChanGuard.lua): never on the live game without /lab chantests on
+	if not (L.ChanGuard and L.ChanGuard.allowed("owner ask", true)) then return end
 	local low = name:lower()
 	if pending[low] then return end
 	local function write(count, how, owner)

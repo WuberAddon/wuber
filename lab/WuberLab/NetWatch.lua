@@ -133,6 +133,8 @@ end
 
 -- GetChannelDisplayInfo and C_ChatInfo.GetChannelInfoFromIdentifier are omitted for member counts: no member-count field found in client API notes.
 local function checkMembers()
+	-- (17 Dec 2026) a roster read, only where channel tests may run (ChanGuard.lua: it dropped game channels on 14 Dec)
+	if not (L.ChanGuard and L.ChanGuard.allowed("member count", true)) then return end
 	local name = chanName()
 	local idx, off = readChannel(name)
 	if idx <= 0 or off ~= "false" then return end

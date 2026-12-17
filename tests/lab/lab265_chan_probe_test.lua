@@ -41,7 +41,7 @@ local function all(c) return table.concat(lines(c), "\n") end
 local function switchOn(env) env.WuberLabDB = { chanTests = true } end
 
 test("lab 265 probe: a join notes member count and owner flags, never a name", function()
-	local w, c, done = setup()
+	local w, c, done = setup(switchOn)
 	local owner = "Somebody Else"
 	answers(c, function() return owner end, 41)
 	w:advance(40)
@@ -96,6 +96,7 @@ end)
 test("lab 265 probe: never asks the game about one of the player's channels (General, Trade, a custom one)", function()
 	local asked = {}
 	local w, c, done = setup(function(env)
+		switchOn(env)
 		env.DisplayChannelOwner = function(name) asked[#asked + 1] = "owner " .. tostring(name) end
 		env.ListChannelByName = function(name) asked[#asked + 1] = "list " .. tostring(name) end
 	end)
