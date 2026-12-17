@@ -8,6 +8,12 @@
 local T = {}
 WuberLabNetTest = T
 local CH, FILL, KEEP = "WuberCheckA", "zzSlot", 400
+-- (17 Dec 2026) every channel call goes through the Lab's guard (lab/WuberLab/ChanGuard.lua): never on a streaming
+-- character, on the live game only with /lab chantests on, never a name of the game's or the player's
+-- (looked up at each use: a test loads the bar without the Lab; no guard = every channel call refused)
+local NO_GUARD = { allowed = function() return false end, mayTouch = function() return false end,
+	join = function() return false end, leave = function() return false end }
+local G = setmetatable({}, { __index = function(_, k) return (rawget(_G, "WuberLabChanGuard") or NO_GUARD)[k] end })
 local frame, nameBox, listener, closeBox, closeBtn
 
 local function when() return type(date) == "function" and date("%H:%M:%S") or "?" end
@@ -38,6 +44,11 @@ end
 
 -- one game call; a missing or refused one says what to do instead
 local function call(what, fname, instead, ...)
+	local name = ...
+	if not (G and G.allowed(what)) or (type(name) == "string" and not G.mayTouch(name)) then
+		note(what .. ": not done (channel tests are off, or not a test channel)")
+		return false
+	end
 	local f = rawget(_G, fname)
 	if type(f) ~= "function" then
 		note(what .. ": this game has no " .. fname .. (instead and (": type " .. instead) or ""))
@@ -135,10 +146,11 @@ T.actions = {
 		if f then f("netreport") else note("Wuber is not loaded") end
 	end,
 	["Fill my slots"] = function()
+		if not (G and G.allowed("fill slots")) then note("not done: channel tests are off") return end
 		local have, n = #channelNames(), 0
 		for i = 1, 20 - have do
 			n = i
-			C_Timer.After(0.5 * (i - 1), function() pcall(JoinTemporaryChannel, FILL .. i) end)
+			C_Timer.After(0.5 * (i - 1), function() G.join(FILL .. i) end)
 		end
 		note("filling " .. n .. " channel slots")
 		C_Timer.After(0.5 * n + 3, function() note("channels joined now: " .. #channelNames() .. " of 20") end)
@@ -147,8 +159,7 @@ T.actions = {
 		local n = 0
 		for _, name in ipairs(channelNames()) do
 			if name:find("^" .. FILL) then
-				n = n + 1
-				pcall(LeaveChannelByName, name)
+				if G and G.leave(name) then n = n + 1 end
 			end
 		end
 		note("left " .. n .. " filler channels")

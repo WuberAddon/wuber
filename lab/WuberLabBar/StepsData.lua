@@ -1,14 +1,19 @@
--- 2.6.5 test build: the whole test is the "Auto test" button (NetFull.lua). Only what an addon cannot do is left.
+-- 2.7.4 test build: the channel fix and the "unknown is not zero" riders. About 10 minutes; the Channels check button does the reading.
 WuberLabBarSteps = {
-	name = "STEPS-2.6.5-AUTOTEST",
-	wuber = "2.6.5",
+	name = "STEPS-2.7.4",
+	wuber = "2.7.4",
 	rows = {
-		{ k = "t", t = "About 25 minutes, nearly all of it hands off. A = your Warlock driver, B = your second account as the rider. Every 8 minutes a chime asks for one key tap on each window (stops the AFK logout). The Photo tour runs by itself on A at the end: don't press it." },
-		{ k = "h", t = "Auto test" },
-		{ k = "s", n = 1, t = "Start WoW fully closed on both, log both in and stand together: same faction, not grouped. A game in English." },
-		{ k = "s", n = 2, t = "Press Auto test on the Lab bar on both, then leave them alone. At the chime, tap a key on both windows (a jump is fine). When the screen says TYPE /reload NOW (red text and a horn), type /reload on that window (B twice, then both once to save). No button to press." },
-		{ k = "h", t = "Only you can do this (optional)" },
-		{ k = "s", n = 3, t = "One paid ride (needs two more players to click the portal, so not with just your two accounts): A opens, B books, takes it and pays (Sounds on: A hears one chime, at the full price only). B opens Ride right after: A is listed within 30 seconds." },
-		{ k = "t", t = "Then say \"done\". Every check says PASS or FAIL in chat and is saved. Anything wrong: take a screenshot and say which check." },
+		{ k = "t", t = "About 10 minutes. A = your driver, in Thunder Bluff. B = your second window as the rider. The Channels check button on the Lab bar only reads the channels and shows the answer in a small box." },
+		{ k = "h", t = "A: channels at login" },
+		{ k = "s", n = 1, t = "Log A in, in Thunder Bluff, and wait one minute. Click Channels check. Are General, Trade and Services still /1 to /3, with Wuber's channel after them?" },
+		{ k = "s", n = 2, t = "Click More, then Reload. Wait one minute, open Ride, then click Channels check. Does it name WuberRideH or WuberLiftH and say Wuber is not on WuberNet?" },
+		{ k = "h", t = "Needs your second window as the rider" },
+		{ k = "s", n = 3, t = "Log B in next to A. A opens as a driver with room in the group. On B open Ride. Is A listed under \"Open now\" with no \"Group full\"?" },
+		{ k = "h", t = "A: a left channel" },
+		{ k = "s", n = 4, t = "Leave Trade yourself (chat channel list, or type /leave Trade). Click More, then Reload, wait 75 seconds, click Channels check. Is Wuber's own channel joined?" },
+		{ k = "h", t = "The Lab's own guards" },
+		{ k = "s", n = 5, t = "Click Network test, then press any channel button in it. Does chat say channel tests are off and name /lab chantests on?" },
+		{ k = "s", n = 6, t = "Type /lab chantests off to be sure. With B in your group and targeted, click More, then Send matrix. Does chat show no Say, Yell or Emote line from you?" },
+		{ k = "t", t = "Then say \"done\". Anything wrong: click Huh on the Lab bar and say which step." },
 	},
 }

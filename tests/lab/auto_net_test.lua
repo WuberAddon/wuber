@@ -195,7 +195,7 @@ test("lab auto net: on a refused character NET-2 passes (given up, not listed)",
 end)
 
 test("lab auto net: a given-up channel that stays listed: NET-2 says look", function()
-	local rewrite, hit = undo("Net/Base.lua", 'pcall(LeaveChannelByName, W.CHANNEL)\n\t\tif why ==', "if why ==")
+	local rewrite, hit = undo("Net/Base.lua", 'Mod.leaveOurs(W.CHANNEL)\n\t\tif why ==', "if why ==") -- (2.7.3: Wuber's one guarded leave)
 	local last, c, w = autoRun({ "a_net_channel" }, rewrite, refusedOnce)
 	ok(hit(), "the broken copy was made")
 	eq((last.steps or {})["NET-2"], "look", "NET-2 says look: " .. rows(last, "NET-2"))
