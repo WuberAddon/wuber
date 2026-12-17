@@ -538,8 +538,12 @@ end
 -- Is another crew Warlock casting, or has their portal just opened?
 local function othersCast(at)
 	if cutBy(W.myKey, at) then return true end
-	for _, k in ipairs(call("CastOrder") or {}) do
-		if k ~= W.myKey and DR.CasterBusy(k) then return true end
+	-- (by what is seen, not by the cast order: after a /reload the other one may not be known as a peer yet)
+	for k in pairs(two.starting) do
+		if k ~= W.myKey and startingNow(k) then return true end
+	end
+	for _, c in pairs(DR.customers or {}) do
+		if type(c) == "table" and c.state == "summoning" and c.caster and c.caster ~= W.myKey and not portalOver(c) then return true end
 	end
 	return false
 end
@@ -1199,15 +1203,11 @@ local function refused(unit, guid, spellID)
 	if cast and (cast.channel or (cast.guid and plain(guid) and cast.guid ~= plain(guid))) then return end -- another press during the cast
 	if not cast and not (intent and now() - intent.at < 3) then return end
 	if intent and intent.counted then return end
-	for _, k in ipairs(call("CastOrder") or {}) do
-		if k ~= W.myKey and DR.CasterBusy(k) then
-			if intent then intent.counted = true end
-			two.misses = two.misses + 1
-			fact("refused")
-			if two.misses >= 2 then DR.BackToOne() end
-			return
-		end
-	end
+	if not othersCast() then return end
+	if intent then intent.counted = true end
+	two.misses = two.misses + 1
+	fact("refused")
+	if two.misses >= 2 then DR.BackToOne() end
 end
 
 W.On("UNIT_SPELLCAST_FAILED", function(unit, guid, spellID)
