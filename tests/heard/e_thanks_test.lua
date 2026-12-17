@@ -215,6 +215,7 @@ test("say thanks: a Wuber driver's ride never shows it, also with a seller whisp
 	w:join(d.player, w:player(SELLER)) -- the seller clicks for the driver: in the same group, and still no card
 	w:advance(1)
 	summon(w, r, d.player.name, "accept")
+	eq(W.ZoneHere(), "The Barrens", "the summon landed")
 	ok(not card(r), "during the ride: " .. said(r))
 	W.UI.Dismiss()
 	W.ClearRide()
@@ -237,12 +238,34 @@ test("say thanks: a Wuber ride asked for while the card is up takes the window a
 	T.clean(w)
 end)
 
-test("say thanks: a seller Wuber knows as a user gets no card", function()
+test("say thanks: a seller Wuber knows as a user gets no card, whoever of their group casts", function()
+	for _, by in ipairs({ SELLER, MATE }) do
+		local w, r, W = world()
+		whisper(w, r) groupWith(w, r, SELLER)
+		w:join(w:player(SELLER), w:player(MATE))
+		w:advance(1)
+		W.db.peers = W.db.peers or {}
+		W.db.peers[W.Key(SELLER)] = { name = SELLER }
+		summon(w, r, by, "accept")
+		ok(not card(r), by .. ": " .. said(r))
+		T.clean(w)
+	end
+end)
+
+test("say thanks: a Wuber driver casts with no ride on, the whispered seller in the same group: no card", function()
 	local w, r, W = world()
-	whisper(w, r) groupWith(w, r, SELLER)
-	W.db.peers = W.db.peers or {}
-	W.db.peers[W.Key(SELLER)] = { name = SELLER }
-	summon(w, r, SELLER, "accept")
+	whisper(w, r)
+	local d = T.driver(w, T.ANITA)
+	w:placePlayer(d.player, RATCHET)
+	T.settle(w)
+	d.W.Drive.SetOpen(true)
+	w:advance(10)
+	ok(W.drivers[W.Key(d.player.name)], "the rider's Wuber knows the driver")
+	w:join(d.player, r.player)
+	w:join(d.player, w:player(SELLER))
+	w:advance(1)
+	summon(w, r, d.player.name, "accept")
+	eq(W.ZoneHere(), "The Barrens", "the summon landed")
 	ok(not card(r), said(r))
 	T.clean(w)
 end)

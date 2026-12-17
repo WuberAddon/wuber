@@ -747,10 +747,14 @@ local function buildThanks(body)
 		p:SetJustifyH("CENTER")
 		return p
 	end
-	s.q = para("title", "white", "bold")
+	s.q = T.Text(box, "title", "white", "CENTER", "bold")
+	s.q:SetWidth(INNER - 24)
+	Try(s.q, "SetWordWrap", true)
+	Try(s.q, "SetMaxLines", 3)
 	s.why = para("body", "muted")
 	s.say = T.Pill(box, W.L["Say thanks"], "violet", INNER - 32, 40)
 	safeScript(s.say, "OnClick", function() call(W.Heard and W.Heard.SayThanks) end)
+	T.SetFont(s.say.label, "body", "bold")
 	T.Tip(s.say, W.L["Say thanks"], function()
 		return W.Lf("Puts \"%s\" in your chat box. Nothing is sent until you press Enter.", W.Heard and W.Heard.THANKS or "")
 	end)
@@ -788,12 +792,12 @@ local function buildThanks(body)
 		s.title.paraW = INNER + PAD - room - 8 - 60
 		s.title:SetWidth(s.title.paraW)
 		s.title:SetPara(W.PlaceLabel(c.place) .. "\n" .. W.L["You're here"])
-		s.q:SetPara(W.Lf("Good summon from %s?", who))
+		s.q:SetText(W.Lf("Good summon from %s?", who))
 		s.why:SetPara(W.Lf("%s sells summons in chat and isn't on Wuber yet.", who))
 		s.found:SetPara(W.Lf("You found %s in \"Heard in chat\"", who))
 		-- each part hangs under the real height of the one above it, so a longer language grows the card and cuts nothing
 		local y = 42
-		for _, part in ipairs({ { s.q, 6 }, { s.why, 14 }, { s.say, 10, 40 }, { s.hint, 18 } }) do
+		for _, part in ipairs({ { s.q, 8, T.TextHeight and T.TextHeight(s.q) }, { s.why, 14 }, { s.say, 10, 40 }, { s.hint, 18 } }) do
 			local r = part[1]
 			r:ClearAllPoints()
 			r:SetPoint("TOP", box, "TOP", 0, -y)

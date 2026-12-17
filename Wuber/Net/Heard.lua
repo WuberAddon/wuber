@@ -269,7 +269,7 @@ end
 local function landed()
 	local b = box
 	if not (b and b.accepted) then return end
-	if now() - b.accepted > NETK.THANKS_LAND or W.RideActive() then
+	if now() - b.accepted > NETK.THANKS_LAND then
 		box = nil
 		return
 	end
@@ -328,7 +328,7 @@ function Heard.Card()
 		card = nil
 		return nil
 	end
-	if not Heard.On() or W.db.thankSellers == false or W.RideActive() or W.InCombat() or W.InInstance() then return nil end
+	if not Heard.On() or W.db.thankSellers == false or W.InCombat() or W.InInstance() then return nil end
 	if thanked()[c.key] or W.IsHidden(c.key) or onWuber(c.key, c.name) then return nil end
 	local DR = W.Drive
 	if type(DR) ~= "table" or type(DR.ChatBox) ~= "function" or (type(DR.ChatMode) == "function" and DR.ChatMode() == "off") then return nil end
@@ -373,6 +373,9 @@ for _, ev in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_
 	"PLAYER_REGEN_ENABLED" }) do
 	W.On(ev, look)
 end
+-- a real Wuber ride always wins: over the summon under way and over the card
 W.Listen("RIDE", function()
-	if card and W.RideActive() then Heard.DropCard() end
+	if not W.RideActive() then return end
+	box = nil
+	Heard.DropCard()
 end)
