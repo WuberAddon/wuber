@@ -99,7 +99,7 @@ function DL.Heard(d, f)
 	return s
 end
 
--- Free to take a rider now: open, nobody waiting, seats left.
+-- Free to take a rider now: open, nobody waiting, seats left (seats unknown, nil, counts as room: only a driver's own 0 is full).
 function DL.FreeOnly(d)
 	if type(d) ~= "table" then return false end
 	if d.state ~= "open" then return false end
