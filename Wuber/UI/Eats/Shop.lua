@@ -361,8 +361,13 @@ local function buildShop(card, holder, inner)
 		local o = Eats.MyOrder()
 		local wasSilent = o and type(OrderMod.mageWentSilent) == "function" and OrderMod.mageWentSilent(o)
 		if o and Eats.CancelOrder(o.id) and wasSilent then
-			st.dismissed = o.id
-			st.mode = "list"
+			card.isOpen = true
+			if #listed() > 0 then
+				st.dismissed = o.id
+				st.mode = "list"
+			else
+				st.dismissed = nil
+			end
 		end
 	end))
 	sh.note = para(holder, inner, "sub", "muted")

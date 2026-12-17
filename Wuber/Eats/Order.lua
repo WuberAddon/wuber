@@ -399,12 +399,13 @@ function Eats.CantReachChoices()
 	return { WORDS.tryAgain, WORDS.handOver, WORDS.cancel }
 end
 
--- True when an accepted order's Mage stopped answering (beacon expired or pin hit PIN_HIDE).
+-- True when an accepted order's Mage stopped answering (neither a beacon nor a position has arrived for the whole window).
 local function mageWentSilent(o)
 	if type(o) ~= "table" or o.role ~= "buyer" or o.state ~= "accepted" then return false end
-	if not courier(o.mage) then return true end
+	if courier(o.mage) then return false end
 	local pv = type(Eats.PinView) == "function" and Eats.PinView(o.id) or nil
-	return type(pv) == "table" and pv.state == "hidden"
+	local posFresh = type(pv) == "table" and (pv.state == "shown" or pv.state == "faded" or pv.state == "zone")
+	return not posFresh
 end
 Mod.mageWentSilent = mageWentSilent
 

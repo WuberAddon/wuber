@@ -50,50 +50,61 @@ test("eats silent cancel: waiting order (not accepted) still enforces 30s cancel
 	T.clean(w)
 end)
 
-test("eats silent cancel: accepted order with expired courier beacon waives 30s wait", function()
+test("eats silent cancel: Mage switching Delivering off while still sending positions keeps 30s wait", function()
 	local w, m1, m2, b = setupTwoMages()
 	local Eb = b.W.Eats
 	local id = Eb.PlaceOrder(b.W.Key(MAGE1), ROWS)
 	ok(type(id) == "string", "order placed")
 	w:advance(1)
 	ok(m1.W.Eats.AcceptOrder(id), "MAGE1 accepted")
-	w:advance(1)
-	-- MAGE1 stops delivering / disconnects; advance past COURIER_TTL (150s) while MAGE2 stays alive
+	w:advance(2)
 	m1.W.Eats.SetDelivering(false)
-	for _ = 1, 4 do
-		w:advance(40)
-		m2.W.Eats.SetDelivering(true)
-	end
-	w:advance(10)
-	ok(Eb.CancelOrder(id), "buyer cancelled silent Mage order")
-	local id2, why = Eb.PlaceOrder(b.W.Key(MAGE2), ROWS)
-	ok(type(id2) == "string", "immediate order to MAGE2 succeeds without 30s wait (got " .. tostring(why) .. ")")
+	w:advance(1)
+	ok(Eb.CancelOrder(id), "buyer cancelled order")
+	local no, why = Eb.PlaceOrder(b.W.Key(MAGE2), ROWS)
+	eq(no, nil, "Mage still sending positions keeps 30s wait")
+	eq(why, "wait", "why is wait")
 	T.clean(w)
 end)
 
-test("eats silent cancel: accepted order with hidden pin (PIN_HIDE) waives 30s wait and Shop returns to list", function()
+test("eats silent cancel: Mage without position but fresh beacons for 200s keeps 30s wait", function()
+	local w, m1, m2, b = setupTwoMages()
+	local Eb = b.W.Eats
+	m1.W.MyPosition = function() return 1454, nil, nil end
+	local id = Eb.PlaceOrder(b.W.Key(MAGE1), ROWS)
+	ok(type(id) == "string", "order placed")
+	w:advance(1)
+	ok(m1.W.Eats.AcceptOrder(id), "MAGE1 accepted")
+	w:advance(200)
+	ok(Eb.CancelOrder(id), "buyer cancelled order")
+	local no, why = Eb.PlaceOrder(b.W.Key(MAGE2), ROWS)
+	eq(no, nil, "Mage with fresh beacons keeps 30s wait")
+	eq(why, "wait", "why is wait")
+	T.clean(w)
+end)
+
+test("eats silent cancel: real logout for 200s waives 30s wait and opens folded card to Mage list", function()
 	if not T.HAVE_UI then return end
 	local w, m1, m2, b = setupTwoMages()
 	local Eb = b.W.Eats
 	local card = E.card(b, 320)
-	m1.W.Eats.TUNE.trackRepeat = 100000
+	b:clickOn(card.tap)
+	w:advance(0.1)
 	local id = Eb.PlaceOrder(b.W.Key(MAGE1), ROWS)
 	ok(type(id) == "string", "order placed")
 	w:advance(1)
 	ok(m1.W.Eats.AcceptOrder(id), "MAGE1 accepted")
-	w:advance(3)
-	-- MAGE1 stops sending position updates past PIN_HIDE (180s) while courier beacons stay alive
-	for _ = 1, 5 do
-		w:advance(40)
-	end
-	local pv = Eb.PinView(id)
-	eq(pv and pv.state, "hidden", "pin reached PIN_HIDE")
-	Eb.RefreshCard()
+	w:advance(1)
+	b:clickOn(card.tap) -- fold card shut
+	w:advance(0.1)
+	w:logout(m1)
+	w:advance(200)
 	b:clickOn(card.shop.cancel)
 	w:advance(0.1)
+	eq(card.isOpen, true, "folded card opens on silent cancel")
 	eq(card.shop.st.mode, "list", "Shop returns to Mage list after silent-Mage cancel")
 	eq(card.shop.st.dismissed, id, "cancelled silent order is dismissed")
 	local id2, why = Eb.PlaceOrder(b.W.Key(MAGE2), ROWS)
-	ok(type(id2) == "string", "immediate order to MAGE2 succeeds after PIN_HIDE cancel (got " .. tostring(why) .. ")")
+	ok(type(id2) == "string", "immediate order to MAGE2 succeeds after real logout cancel (got " .. tostring(why) .. ")")
 	T.clean(w)
 end)
