@@ -108,6 +108,8 @@ test("b8-e: rider leaves at waiting within 30s unaccepted -> owing card with Blo
 	ok(row.dismiss and H.visible(row.dismiss), "Dismiss button visible")
 
 	-- Hardware click on Block
+	-- (the "Can riders see you?" row moves the page down: the player scrolls there first)
+	ok(d:scrollIntoView(row.block), "the Block button scrolls into view")
 	local hit = d:clickOn(row.block)
 	eq(hit, row.block, "hardware click hits Block button")
 	w:advance(0.5)
@@ -129,6 +131,7 @@ test("b8-e: rider leaves at waiting within 30s unaccepted -> Dismiss clears card
 
 	local row = findOwingRow(d, c.key)
 	ok(row, "owing row shown")
+	ok(d:scrollIntoView(row.dismiss), "the Dismiss button scrolls into view")
 	local hit = d:clickOn(row.dismiss)
 	eq(hit, row.dismiss, "hardware click hits Dismiss button")
 	w:advance(0.5)

@@ -170,6 +170,7 @@ test("ride history: a click on the ride count does what the click on the row doe
 		local r = consoleRow(a, "zed return")
 		ok(T.H.visible(r.again), "the row shows the ride count")
 		eq(DR.customers["zed return"].state, "lead", "waiting for the click")
+		ok(a:scrollIntoView(r.again), "the ride count scrolls into view")
 		eq(a:clickOn(r.again, button), r, button .. ": the row takes the click, not the chip on it")
 		w:advance(1)
 		if button == "RightButton" then

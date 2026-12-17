@@ -228,6 +228,8 @@ test("17f copy name: other clicks unchanged (plain invite, right drop, shift-rig
 	D.RefreshNow()
 	local r5 = findRow(consoleRows(D), P5)
 	ok(r5 ~= nil, "row for ctrl+shift-click paid")
+	-- (the "Can riders see you?" row moves the page down: the player scrolls there first)
+	ok(a:scrollIntoView(r5), "the fifth row scrolls into view")
 	a.mods.ctrl = true
 	a.mods.shift = true
 	a:clickOn(r5, "LeftButton")

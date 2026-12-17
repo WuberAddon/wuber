@@ -128,6 +128,7 @@ test("d2 p2: folded console with three riders: the page visibly goes on (the Cre
 	DR.customers = {}
 	for _, c in ipairs(cs) do DR.customers[c.key] = c end
 	DR.IsOpen = function() return true end
+	W.Driver.DrawReach = nil -- (the page without the "Can riders see you?" row; with it: d2_h_business_test.lua)
 	W.Driver.RefreshNow()
 	w:advance(2)
 	local v = W.Driver.ui.console

@@ -37,6 +37,8 @@ local function console(queue, crew)
 		end
 	end
 	if W.UI and W.UI.WindowWide then W.UI.WindowWide(false) end
+	-- (the queue's card alone: with the "Can riders see you?" row above it the third row starts below the view, in a card of its own)
+	W.Driver.DrawReach = nil
 	T.openDrive(a)
 	W.UI.ShowDrive("console")
 	w:advance(1)
