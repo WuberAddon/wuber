@@ -137,9 +137,9 @@ local function finish(o, why)
 	W.Fire("EATS", "order")
 end
 
-local function toast(text, kind)
+local function toast(text, kind, now)
 	local ui = W.UI
-	if type(ui) == "table" and type(ui.Toast) == "function" then ui.Toast(text, kind) end
+	if type(ui) == "table" and type(ui.Toast) == "function" then ui.Toast(text, kind, nil, now) end
 end
 
 -- the cancel that goes even while Eats is switching off (Eats.Send refuses then): the same x message, the same outbox
@@ -450,7 +450,7 @@ local function heardO(msg, sender)
 		state = "waiting", at = clock() }
 	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("offer-answer", timeoutAnswer, msg.id) end)
 	W.Print(W.Lf("%s ordered food or water. Open Wuber to answer.", W.ShowName(tostring(sender.name), "rider", "as")))
-	toast(W.Lf("%s ordered. Open Wuber to answer.", W.ShowName(tostring(sender.name), "rider", "as")), "advert")
+	toast(W.Lf("%s ordered. Open Wuber to answer.", W.ShowName(tostring(sender.name), "rider", "as")), "advert", true) -- (a buyer is waiting: never held back)
 	if W.Sound then W.Sound("found") end
 	W.Fire("EATS", "offer", msg.id)
 	W.Fire("EATS", "order")

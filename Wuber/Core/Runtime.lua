@@ -4,13 +4,13 @@
 --   InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
 -- API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen,
 --   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.StreamOn, W.ShowName, W.ShowService, W.streamAlias, W.UnitName, W.Me, W.Int, W.Split,
---   W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.InCombat, W.InGroup, W.AfterCombat,
+--   W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.QuietWhy, W.InCombat, W.InGroup, W.AfterCombat,
 --   W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 -- Internals: (none)
 -- Uses: (none)
 -- Later: Core.Perf
 -- Events: listens On PLAYER_REGEN_ENABLED, On ADDON_ACTION_BLOCKED, On ADDON_ACTION_FORBIDDEN, On
---   ADDON_LOADED, On PLAYER_ENTERING_WORLD, On PLAYER_LOGIN; fires BLOCKED
+--   ADDON_LOADED, On PLAYER_LEAVING_WORLD, On PLAYER_ENTERING_WORLD, On PLAYER_LOGIN; fires BLOCKED
 -- Standalone: no
 -- Test: tests/core/runtime_test.lua
 -- From: Core.lua 530-984 (Wuber 2.2.1 + restructure step 0's W.CheckModules line)
@@ -503,8 +503,33 @@ local function playOne(id, master)
 	return pcall(PlaySound, id)
 end
 
-function W.Sound(which)
+-- The quiet rules: the one answer to "may news come now?", for sounds (W.Sound's second argument) and for pop-ups
+-- (UI.MayOpen). Returns why not: "combat", "loading" (a loading screen while playing and the first seconds after it), "instance"
+-- (a dungeon, raid, battleground or arena), "away" (AFK); nil when news may come. News is what can wait: a favourite or
+-- a watched place online, an advert that is due, a possible buyer heard in chat. What matters now (a summon ready, the
+-- portal call, a rider who asked you) and the answer to the player's own click never ask.
+local QUIET_AFTER_LOAD = 5 -- seconds
+local worldLoading, worldAt = false, nil
+W.On("PLAYER_LEAVING_WORLD", function() worldLoading = true end)
+W.On("PLAYER_ENTERING_WORLD", function()
+	if worldLoading then worldLoading, worldAt = false, GetTime() end -- (not a login or a /reload: UI.MayOpen has its own wait)
+end)
+
+function W.QuietWhy()
+	if W.InCombat() then return "combat" end
+	if worldLoading or (worldAt and GetTime() - worldAt < QUIET_AFTER_LOAD) then return "loading" end
+	if W.InInstance() then return "instance" end
+	if type(UnitIsAFK) == "function" then
+		local ok, v = pcall(UnitIsAFK, "player")
+		if ok and W.Plain(v) == true then return "away" end
+	end
+	return nil
+end
+
+-- news (optional, true): this sound can wait, so it is not played at all while W.QuietWhy() has a reason.
+function W.Sound(which, news)
 	if not (W.db and W.db.sound and PlaySound) then return end
+	if news and W.QuietWhy() then return end
 	local id = W.SOUND[which] or which
 	local master = W.db.soundMaster == true
 	local ok, willPlay = playOne(id, master)
