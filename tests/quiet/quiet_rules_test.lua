@@ -221,9 +221,28 @@ test("quiet rules: the answer to your own click comes at once in a dungeon: a fa
 	w:advance(0.3)
 	ok(sees(c, "is a favourite"), "the favourite is confirmed")
 	w:advance(8)
-	c.W.Bounty.Pin = function() return true end
 	c.W.UI.PinBounty("Ratchet", 5000)
 	w:advance(0.3)
 	ok(sees(c, "Bounty pinned"), "the bounty is confirmed")
 	T.clean(w)
+end)
+
+test("quiet rules: a held driver note is said only if she still drives first-hand: not when she closed, went, or is only hearsay", function()
+	for _, case in ipairs({ { "open", true }, { "closed", false }, { "gone", false }, { "told", false } }) do
+		local w, c = rider()
+		local W = c.W
+		local key = W.Key("Zed")
+		local row = { key = key, name = "Zed", addr = "Zed", state = "open", price = 4000, dest = "Ratchet", via = "WHISPER" }
+		row.heard, row.whisperAt = c.env.GetTime(), c.env.GetTime()
+		W.drivers[key] = row
+		c.player.instance = "party"
+		W.Fire("WATCH_HIT", row, 1)
+		w:advance(2)
+		ok(not sees(c, "A driver to Ratchet is online"), case[1] .. ": waits in the dungeon")
+		if case[1] == "closed" then row.state = "closed" elseif case[1] == "gone" then W.drivers[key] = nil elseif case[1] == "told" then row.told = true end
+		c.player.instance = nil
+		w:advance(2)
+		eq(sees(c, "A driver to Ratchet is online"), case[2], case[1])
+		T.clean(w)
+	end
 end)

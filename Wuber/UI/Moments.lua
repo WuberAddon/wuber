@@ -350,8 +350,9 @@ local function onlineToast(kind, driver, count)
 	local function open() UI.Show("confirm", d.key) end
 	-- held back (a fight, a dungeon): said later only if the driver still drives
 	local function still()
-		local v = driverView(type(W.drivers) == "table" and W.drivers[d.key])
-		return v ~= nil and v.state == "open"
+		local row = type(W.drivers) == "table" and W.drivers[d.key]
+		local v = driverView(row)
+		return v ~= nil and v.state == "open" and not row.told -- (a told row is hearsay: it announces nobody)
 	end
 	if kind == "fav" then
 		-- (2.6.0) a favourite started driving: one quiet toast with a Ride button that opens the driver to book
