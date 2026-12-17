@@ -4654,6 +4654,11 @@ L["%d rider asked for a ride in the last 10 minutes"] = "%d пассажир п�
 L["%d riders asked for a ride in the last 10 minutes"] = "%d пассажиров просили поездку за последние 10 мин"
 L["plural few: %d riders asked for a ride in the last 10 minutes"] = "%d пассажира просили поездку за последние 10 мин"
 
+-- Wuber/UI/WhatsNew.lua, 2.7.5: in English for now
+L["Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."] = "Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."
+L["The same setting brings up your next rider sooner."] = "The same setting brings up your next rider sooner."
+L["Chat requests are read better, and status texts now say only what Wuber knows."] = "Chat requests are read better, and status texts now say only what Wuber knows."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ВЫ ОТКРЫТЫ · вас видят в %s за %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Слышно пассажирам: %d запросов за последние 10 мин"
