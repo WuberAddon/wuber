@@ -91,6 +91,15 @@ local function barClient(cvar, saved)
 	c.env.GetCVar = c.env.C_CVar.GetCVar
 	c.env.SetCVar = c.env.C_CVar.SetCVar
 	c.env.Screenshot = function() end
+	local origHook = c.env.hooksecurefunc
+	c.env.hooksecurefunc = function(a, b, fn)
+		if a == "Screenshot" and type(b) == "function" then
+			local old = c.env.Screenshot
+			c.env.Screenshot = function(...) local r = { old(...) }; b(...); return unpack(r) end
+			return
+		end
+		return origHook(a, b, fn)
+	end
 	c.env.WuberLabBarDB = saved
 	local fn1 = assert(loadfile(BAR_DIR .. "/StepsData.lua"))
 	setfenv(fn1, c.env)
@@ -142,15 +151,10 @@ test("lab side effects: a taint log the player had on is left on", function()
 end)
 
 test("lab side effects: an old taint log mark is put back at login, a fresh one is kept", function()
-	local now = os.time()
+	local now = H.EPOCH -- the fake game's time() starts here
+	ok(type(now) == "number", "the fake clock's start is known")
 	local _, _, oldStore = barClient("1", { taintByLab = now - 13 * 3600 })
-	local _, cNew, newStore = barClient("1", { taintByLab = now - 600 })
-	-- the fake clock may not be os.time(): only judge the old mark when the fake time() is near the real one
-	local t = cNew.env.time and cNew.env.time() or now
-	if math.abs(t - now) < 3600 then
-		eq(oldStore.taintLog, "0", "a 13-hour-old mark: taint log put back to off")
-		eq(newStore.taintLog, "1", "a 10-minute-old mark: the test is still running, the log stays on")
-	else
-		ok(true, "fake clock far from the real one: login check not judged")
-	end
+	local _, _, newStore = barClient("1", { taintByLab = now - 600 })
+	eq(oldStore.taintLog, "0", "a 13-hour-old mark: taint log put back to off")
+	eq(newStore.taintLog, "1", "a 10-minute-old mark: the test is still running, the log stays on")
 end)
