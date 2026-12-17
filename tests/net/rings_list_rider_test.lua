@@ -182,7 +182,7 @@ test("rings list rider: a told row has the fields of a first-hand row, and every
 	end
 	table.sort(lacks)
 	-- what a told row truly lacks (a map pin, a flight, a version, a realm): nothing else
-	eq(table.concat(lacks, ","), "mapID,realm,seats,ver,x,y", "the fields a told row lacks next to a full, current driver (seats: unknown, never 0)")
+	eq(table.concat(lacks, ","), "mapID,realm,seats,team,ver,x,y", "the fields a told row lacks next to a full, current driver (seats and crew: unknown, never 0 or 1)")
 	for k in pairs(told) do
 		if not internal[k] then ok(first[k] ~= nil, "no field only a told row has: " .. k) end
 	end
@@ -243,6 +243,40 @@ test("rings list rider: a told row's seats are unknown: no Group full, it passes
 	d = listed(r, "Bea Told")
 	eq(d and d.seats, 0, "a full group, said by the driver herself")
 	ok(not r.W.DriverList.FreeOnly(d), "and that one is not free")
+	T.clean(w)
+end)
+
+-- (2.7.3 hunt) a told row does not know the driver's crew either: no "Bring 2 helpers" (or "Crew ready") from hearsay;
+-- her own D gives the real crew.
+test("rings list rider: a told row's crew is unknown: no helpers line on her row or in About, and her own D gives the crew", function()
+	local w, r = handHome(14, LH)
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(2)
+	local key = r.W.Key("Bea Told")
+	local d = listed(r, "Bea Told")
+	ok(d and d.told, "a told row")
+	eq(d and d.team, nil, "its crew is unknown, not 1 (a Warlock alone)")
+	local v = r.W.UI.Driver(key)
+	eq(v and v.team, nil, "the screens' view keeps it unknown")
+	local about = table.concat(r.W.Mod("UI.Rider.Confirm").aboutLines(v), " | ")
+	ok(not about:find("click the portal", 1, true), "About says nothing of who clicks the portal: " .. about)
+	r.W.UI.Show("home")
+	if r.W.UI.RefreshNow then r.W.UI.RefreshNow() end
+	w:advance(2)
+	local subs = {}
+	local function walk(f)
+		if f.key == key and type(f.subText) == "string" then subs[#subs + 1] = f.subText end
+		for _, ch in ipairs({ f:GetChildren() }) do walk(ch) end
+	end
+	walk(r.env.UIParent)
+	ok(#subs > 0, "control: her row is on screen")
+	for _, s in ipairs(subs) do ok(not s:find("helper", 1, true), "her row says nothing of helpers: " .. s) end
+	-- her own D (crew of 1): the real crew
+	dFrom(w, r, "Bea Told", 6000, "open", SPOT, nil, 4)
+	w:advance(1)
+	d = listed(r, "Bea Told")
+	ok(d and not d.told, "first-hand now") eq(d and d.team, 1, "her own crew")
 	T.clean(w)
 end)
 
