@@ -126,7 +126,7 @@ test("eats walkthrough: #1042 Mage tracker explains when buyer is in an instance
 	local id = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
 	w:advance(1)
 	m.W.Eats.AcceptOrder(id)
-	w:advance(2)
+	w:advance(5)
 	local cardM = E.card(m, 340)
 	cardM.mageOpen = true
 	m.W.Eats.RefreshCard()
@@ -174,5 +174,96 @@ test("eats walkthrough: #1043 Mage console shows all accepted orders even with 3
 		end
 	end
 	eq(shownAccepted, 2, "both accepted orders remain visible with Can't reach them")
+	T.clean(w)
+end)
+
+test("eats walkthrough: #1041 two buyers: A cancels, B stays live without unnamed cancel notice, then clears on delivery/expiry", function()
+	local w = T.newWorld({ tradeOrder = "real" })
+	local m = E.mage(w, MAGE, { level = 60, spells = { 5504, 587 } })
+	local a = T.rider(w, BUYER, { class = "WARRIOR" })
+	local b = T.rider(w, "Buyertwo", { class = "WARRIOR" })
+	T.settle(w)
+	m:setBag(5350, 80) m:setBag(5349, 80)
+	m.W.Eats.SignUp()
+	m.W.Eats.SetDelivering(true)
+	w:advance(3)
+	local cardM = E.card(m, 340)
+	cardM.mageOpen = true
+	m.W.Eats.RefreshCard()
+	w:advance(0.1)
+	local con = cardM.conHolder.wuberEatsConsole
+
+	local ida = a.W.Eats.PlaceOrder(a.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	local idb = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	w:advance(1)
+	m.W.Eats.AcceptOrder(ida)
+	m.W.Eats.AcceptOrder(idb)
+	w:advance(1)
+
+	a.W.Eats.CancelOrder(ida)
+	w:advance(1)
+	eq(m.W.Eats.Order(idb).state, "accepted", "B's order is still accepted")
+	ok(not E.says(con, m.W.L["The buyer cancelled the order"]), "no unnamed cancel line while B's order is live")
+
+	-- Delivering B's order clears any cancel notice
+	local cardB = E.card(b, 340)
+	w:advance(0.1)
+	b:clickOn(cardB.shop.holder.wuberStrip.got)
+	w:advance(1)
+	ok(not E.says(con, m.W.L["The buyer cancelled the order"]), "no cancel line after B's order is delivered")
+
+	-- Single buyer cancel shows the notice and auto-expires after 15s
+	w:advance(31)
+	local idc = a.W.Eats.PlaceOrder(a.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	w:advance(1)
+	m.W.Eats.AcceptOrder(idc)
+	w:advance(1)
+	a.W.Eats.CancelOrder(idc)
+	w:advance(1)
+	ok(E.says(con, m.W.L["The buyer cancelled the order"]), "single cancel shows notice")
+	w:advance(16)
+	ok(not E.says(con, m.W.L["The buyer cancelled the order"]), "cancel notice expires by itself")
+	T.clean(w)
+end)
+
+test("eats walkthrough: #1042 open console auto-shows Position not shared within 5s and ignores 1.5s lag", function()
+	local w = T.newWorld({ tradeOrder = "real" })
+	local m = E.mage(w, MAGE, { level = 60, spells = { 5504, 587 } })
+	local b = T.rider(w, BUYER, { class = "WARRIOR" })
+	T.settle(w)
+	m:setBag(5350, 80)
+	m.W.Eats.SignUp()
+	m.W.Eats.SetDelivering(true)
+	w:advance(3)
+	local cardM = E.card(m, 340)
+	cardM.mageOpen = true
+	m.W.Eats.RefreshCard()
+	w:advance(0.1)
+	local con = cardM.conHolder.wuberEatsConsole
+
+	-- 1.5s lag normal buyer: never falsely shows Position not shared
+	w.latency = 1.5
+	local id1 = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	w:advance(2)
+	m.W.Eats.AcceptOrder(id1)
+	for i = 1, 80 do
+		w:advance(0.1)
+		local tr = con.track and con.track.wuberEatsTrack
+		ok(not (tr and tr.status:IsShown() and E.text(tr.status) == m.W.L["Position not shared by the game here"]),
+			"no false Position not shared at lag 1.5s (t=" .. (i / 10) .. ")")
+	end
+	b.W.Eats.CancelOrder(id1)
+	w:advance(31)
+
+	-- Buyer without coordinates: open console shows the line by itself within 5s
+	w.latency = 0
+	b.W.MyPosition = function() return 1454, nil, nil end
+	local id2 = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	w:advance(1)
+	m.W.Eats.AcceptOrder(id2)
+	w:advance(5)
+	local tr2 = con.track and con.track.wuberEatsTrack
+	ok(tr2 and tr2.status:IsShown() and E.text(tr2.status) == m.W.L["Position not shared by the game here"],
+		"open console auto-shows Position not shared within 5s")
 	T.clean(w)
 end)

@@ -230,6 +230,7 @@ end
 local made = {} -- every built shop table (cleared on PLAYER_REGEN_ENABLED)
 local offerHolders = {} -- every offer holder (cleared on PLAYER_REGEN_ENABLED)
 local cancelNotice = nil -- last buyer cancellation notice shown on the Mage's console until the next offer/shift
+local cancelSerial = 0
 
 local function clampCount(v, max)
 	local n = tonumber(v)
@@ -582,7 +583,7 @@ function Eats.DrawOffers(holder, inner)
 		cancelNotice = nil
 	end
 	holder.wuberNoteLine = holder.wuberNoteLine or para(holder, inner, "sub", "muted")
-	local noteText = Eats.IsOn() and ((#list > 0 and holder.wuberNote) or cancelNotice) or false
+	local noteText = Eats.IsOn() and ((#list > 0 and holder.wuberNote) or (#list == 0 and cancelNotice)) or false
 	y = put(holder, holder.wuberNoteLine, noteText, y)
 	if #list == 0 and not noteText then
 		holder:Hide()
@@ -593,10 +594,26 @@ function Eats.DrawOffers(holder, inner)
 end
 
 W.Listen("EATS", function(ev, id, why)
-	if ev == "ended" and why == "bcancel" then
-		local o = type(Eats.Order) == "function" and Eats.Order(id) or nil
-		if o and o.role == "mage" then
-			cancelNotice = W.L["The buyer cancelled the order"]
+	if ev == "ended" then
+		if why == "bcancel" then
+			local o = type(Eats.Order) == "function" and Eats.Order(id) or nil
+			if o and o.role == "mage" then
+				cancelNotice = W.L["The buyer cancelled the order"] -- drawn by a T.Para line (wraps; the console grows)
+				cancelSerial = cancelSerial + 1
+				local serial = cancelSerial
+				if W.After then
+					W.After(15, function()
+						if cancelSerial == serial then
+							cancelNotice = nil
+							if Eats.IsOn() and type(Eats.RefreshConsole) == "function" then
+								Eats.Safe("cancel-fade", Eats.RefreshConsole)
+							end
+						end
+					end)
+				end
+			end
+		else
+			cancelNotice = nil
 		end
 	elseif ev == "offer" or ev == "accepted" or ev == "off" or ev == "clear"
 		or (ev == "delivering" and not (type(Eats.Delivering) == "function" and Eats.Delivering())) then

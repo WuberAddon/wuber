@@ -140,8 +140,18 @@ local function draw(tr, o)
 	end
 	y = y + PANEL_H + GAP
 	local now = W.Num(GetTime and GetTime()) or 0
-	local noBuyerPos = not buyer and not placed and (v.state == "none" or (v.state == "wait" and now - (o.acceptedAt or 0) >= 1))
-	local status = Eats.TrackLine(o.id) or (buyer and v.line) or (noBuyerPos and W.L["Position not shared by the game here"]) or nil
+	local posAge = now - (o.acceptedAt or 0)
+	local awaitingPos = not buyer and not placed and (v.state == "none" or v.state == "wait")
+	if awaitingPos and posAge < 4.5 and tr.posGraceId ~= o.id and W.After then
+		tr.posGraceId = o.id
+		W.After(math.max(0.1, 4.5 - posAge + 0.05), function()
+			if Eats.IsOn() and type(Eats.RefreshConsole) == "function" then
+				Eats.Safe("pos-grace", Eats.RefreshConsole)
+			end
+		end)
+	end
+	local noBuyerPos = awaitingPos and posAge >= 4.5
+	local status = Eats.TrackLine(o.id) or (buyer and v.line) or (noBuyerPos and W.L["Position not shared by the game here"]) or nil -- drawn by a T.Para line (wraps; the console grows)
 	y = line(tr, tr.status, status, y)
 	y = line(tr, tr.estimate, Eats.EstimateText(o.id), y)
 	local _, joke = nil, nil
