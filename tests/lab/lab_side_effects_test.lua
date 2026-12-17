@@ -123,9 +123,7 @@ end
 local function click(c, label)
 	local b = findButton(c.env.WuberLabBarFrame, label)
 	ok(b, "button " .. label .. " found")
-	local f = b and b:GetScript("OnClick")
-	ok(type(f) == "function", label .. " has a click")
-	if f then f(b, "LeftButton") end
+	if b then c:clickOn(b, "LeftButton") end
 end
 
 test("lab side effects: End test puts back the taint log Start test switched on", function()
