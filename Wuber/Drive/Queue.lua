@@ -1820,12 +1820,16 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 	if (kind == "CU" or kind == "END" and d == "r") and not mine and DR.CrewHeard then DR.CrewHeard(from) end
 	if kind == "CU" then
 		-- "my portal is up for this rider" (said every few seconds): news only to a window that missed the CAST
-		if mine or c.state == "summoning" or RANK[c.state] >= RANK.arrived then return end
+		if mine or RANK[c.state] >= RANK.arrived or c.state == "summoning" and (c.caster == from or now - (c.castAt or 0) < 8) then return end
 		if c.caster == from and c.endSeen and now - c.endSeen < 4 then return end -- (an older one, overtaken by the END)
 		return DR.Apply("CAST", from, a)
 	end
 	if kind == "CAST" then
 		if not mine and DR.CastHeard then DR.CastHeard(from) end
+		-- two Warlocks pressed on this rider in the same moment: every window keeps the same one (the first by name)
+		if DR.SameRider and not b and DR.SameRider(c, from, mine, now) then return end
+		-- (one portal a Warlock: whoever else this one was summoning is done with, though the END is late or lost)
+		if not mine and DR.CastOther then DR.CastOther(from, c) end
 		-- b: the summoner without Wuber whose cast a crew window saw
 		c.caster, c.castAt, c.endSeen, c.endAt, c.summonAccepted = namedCaster(b) or from, now, nil, nil, nil
 		c.summonFailed = nil

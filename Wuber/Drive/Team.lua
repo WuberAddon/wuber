@@ -153,6 +153,7 @@ local function pack(kind, ...)
 end
 
 -- Kinds whose newer message makes a queued older one stale: it is replaced in place.
+local URGENT = { CAST = true, END = true, CU = true }
 local LATEST = { HI = true, CFG = true, SVC = true, PAU = true, CRW = true, STAY = true }
 
 local function queue(item)
@@ -185,6 +186,19 @@ local function queue(item)
 				return
 			end
 		end
+	end
+	-- two Warlocks: who casts on whom, and that it is over, goes ahead of a sync that waits (it can take ten seconds):
+	-- only behind its own kind and behind what must come first for the same rider
+	if kind and URGENT[kind] and #outbox > 0 and DR.Crewed and DR.Crewed() then
+		local who = item.text:match("^%u+~%d+~([^~]*)")
+		local at = 1
+		for i, old in ipairs(outbox) do
+			local k, name = old.text:match("^(%u+)~%d+~?([^~]*)")
+			if old.ch ~= "WHISPER" and (URGENT[k] or (name == who and (k == "ADD" or k == "DROP" or k == "PAID"))) then at = i + 1 end
+		end
+		table.insert(outbox, at, item)
+		DR.FlushComm()
+		return
 	end
 	outbox[#outbox + 1] = item
 	DR.FlushComm()
