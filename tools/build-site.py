@@ -309,7 +309,7 @@ def jsonld(meta, cfg, url):
     if "article" in meta.get("schema", []):
         blocks.append({"@context": "https://schema.org", "@type": "Article", "headline": meta["h1"],
                        "description": meta["description"], "inLanguage": "en-GB", "mainEntityOfPage": url,
-                       "image": base + cfg["og_image"], "dateModified": meta.get("modified", str(date.today())),
+                       "image": base + meta.get("og_image", cfg["og_image"]), "dateModified": meta.get("modified", str(date.today())),
                        "author": {"@type": "Organization", "name": "The Wuber maintainers", "url": base},
                        "publisher": {"@type": "Organization", "name": "Wuber", "url": base,
                                      "logo": {"@type": "ImageObject", "url": base + "assets/img/logo-512.webp"}}})
@@ -455,7 +455,9 @@ def render(meta, cfg, tpl, root=None):
         ) % (cfg["curseforge"], html.escape(dl_count), dl_inner)
     values = {
         "root": root, "title": html.escape(meta["title"]), "description": html.escape(meta["description"]),
-        "canonical": url, "og_image": base + cfg["og_image"], "og_type": meta.get("og_type", "website"),
+        "canonical": url, "og_image": base + meta.get("og_image", cfg["og_image"]), "og_type": meta.get("og_type", "website"),
+        "og_image_width": str(meta.get("og_image_width", 1200)), "og_image_height": str(meta.get("og_image_height", 630)),
+        "og_image_alt": html.escape(meta.get("og_image_alt", "The Wuber Summons crest: a purple portal in a gold shield")),
         "theme_color": cfg["theme_color"], "jsonld": jsonld(meta, cfg, url),
         "crumbs": breadcrumbs_html(meta, root), "version": cfg["version"], "curseforge": cfg["curseforge"],
         "curseforge_title": html.escape(cfg["curseforge_title"]), "potato_mode": cfg["potato_mode"],
