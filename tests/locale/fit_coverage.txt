@@ -152,6 +152,7 @@ drawn	A Stowaway is here!
 drawn	A Warlock friend
 drawn	A Warlock of level 20+ who knows the summoning spell
 drawn	A bounty is a wish, not a payment. You still pay the driver's fare.
+drawn	A card after a summon from a seller you found in "Heard in chat".
 drawn	A card with your last week, on your first login each Monday.
 drawn	A character on another account.
 drawn	A few seconds after your payment has gone through.
