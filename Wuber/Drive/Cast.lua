@@ -3,6 +3,8 @@
 --   events, DR.CastWatch).
 -- API: W.Drive, DR.Button, DR.RITUAL_ID, DR.MACRO_MAX, B.state, DR.ButtonStation, DR.calls,
 --   DR.RaidAssign, DR.cast, DR.RitualBusy, DR.NextSummon, DR.CastFinish, DR.watching, DR.CastWatch,
+--   DR.CasterBusy, DR.PortalClickers, DR.PortalSpare, DR.TurnHold (two Warlocks in one crew: who is in the middle
+--   of a summon, who clicks their portal, and whether this Warlock may take the next rider meanwhile),
 --   DR.SummonLook, DR.SummonSeen (2.4: the game's own word on a group member's summon,
 --   C_IncomingSummon; looked at once a second from DR.CastWatch, never from painting),
 --   DR.SummonPending, DR.SummonHeld (2.4, the double-summon guard: DR.NextSummon never gives a rider
@@ -12,12 +14,13 @@
 --   watching, heldHelpers, holdStart, holdStop (2.3.0: a group member without Wuber who holds my
 --   portal 2 s or more is named in HELP field 2, once per summon), SUMMON, seen, summonRead,
 --   summonLook (2.4), shardCount, shardProof (2.4: a Soul Shard still there a second into my channel
---   and gone when it ends proves the summon went out, where no helper was heard)
+--   and gone when it ends proves the summon went out, where no helper was heard), over (a crew caster's
+--   channel this window saw end), ritualsHere, needsClick
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens On UNIT_SPELLCAST_SENT, On UNIT_SPELLCAST_START, On UNIT_SPELLCAST_CHANNEL_START, On
 --   UNIT_SPELLCAST_SUCCEEDED, On UNIT_SPELLCAST_CHANNEL_STOP, On UNIT_SPELLCAST_FAILED, On
---   UNIT_SPELLCAST_INTERRUPTED; fires DRIVE_RITUAL (2.3.0: phase "t" when this window targets a rider
+--   UNIT_SPELLCAST_INTERRUPTED, On BAG_UPDATE_DELAYED; fires DRIVE_RITUAL (2.3.0: phase "t" when this window targets a rider
 --   for the summon); skinButton and skin (old line 49) moved to Drive.Button
 -- Standalone: no
 -- Test: tests/drive/cast_test.lua
@@ -403,14 +406,51 @@ end
 
 DR.cast = nil -- my own ritual: { name, at, guid, channel, stopped }
 
+-- [caster key] = when this window saw the channel of a crew member end (the game tells it at once; their END
+-- message comes about a second later). Their portal is gone from then on.
+local over = {}
+
+local function portalOver(c)
+	local at = c.caster and over[c.caster]
+	return at ~= nil and at > (num(c.castAt) or 0)
+end
+
+-- The riders being summoned at this station, the oldest cast first (two Warlocks can have a portal up each).
+local function ritualsHere(station)
+	local out = {}
+	for _, c in pairs(DR.customers or {}) do
+		if type(c) == "table" and c.state == "summoning" and atStation(c, station) then out[#out + 1] = c end
+	end
+	table.sort(out, function(a, b)
+		local x, y = num(a.castAt) or 0, num(b.castAt) or 0
+		if x ~= y then return x < y end
+		return tostring(a.name) < tostring(b.name)
+	end)
+	return out
+end
+
+-- Does this portal still wait for a click of mine, as far as this window was told?
+local function needsClick(c)
+	if portalOver(c) then return false end
+	local n = 0
+	for k in pairs(type(c.helps) == "table" and c.helps or {}) do
+		if k == W.myKey then return false end
+		if k ~= c.caster then n = n + 1 end
+	end
+	return n < (DR.CLICKERS or 2)
+end
+
 -- The customer a ritual is running for and the one casting it, or nil. With `station`, only
 -- a ritual for a rider of that station (another station's portal is not ours to click).
+-- With two portals up: the oldest that still waits for a click.
 function DR.RitualBusy(station)
 	if DR.cast then return DR.cast.name or "?", W.myKey end
 	if mode() ~= "raid" then -- (sell customers are not served in raid mode: a stale row must not lock the button)
-		for _, c in pairs(DR.customers or {}) do
-			if type(c) == "table" and c.state == "summoning" and atStation(c, station) then return c.name, c.caster end
+		local list = ritualsHere(station)
+		for _, c in ipairs(list) do
+			if needsClick(c) then return c.name, c.caster end
 		end
+		if list[1] then return list[1].name, list[1].caster end
 	end
 	if mode() == "raid" then
 		for _, r in ipairs(raidRows()) do
@@ -418,6 +458,57 @@ function DR.RitualBusy(station)
 		end
 	end
 	return nil
+end
+
+-- In the middle of a summon (sell mode): my own cast, or a crew caster's whose channel was not seen to end.
+function DR.CasterBusy(key)
+	if not key or mode() == "raid" then return false end
+	if key == W.myKey then return DR.cast ~= nil end
+	for _, c in pairs(DR.customers or {}) do
+		if type(c) == "table" and c.state == "summoning" and c.caster == key and not portalOver(c) then return true end
+	end
+	return false
+end
+
+-- How many of the crew stand here and can click a portal while `key` casts another: not `key`, not a caster in the
+-- middle of a summon, not someone away, offline or being summoned. Riders never count (they come and go). With no
+-- main caster no other Warlock counts either: any of them may start the next summon themselves.
+function DR.PortalClickers(key)
+	local casters = {}
+	if call("MainCaster") == nil then
+		for _, k in ipairs(call("CastOrder") or {}) do casters[k] = true end
+	end
+	local n = (key ~= W.myKey and not casters[W.myKey] and not DR.CasterBusy(W.myKey)) and 1 or 0
+	for k, unit in pairs(units()) do
+		if k ~= key and k ~= W.myKey and not casters[k] and (call("IsCrewKey", k) == true or call("TrustKey", k) == true)
+			and not (DR.customers and DR.customers[k]) and not DR.CasterBusy(k)
+			and call("Online", unit) ~= false and call("Here", unit) == true then n = n + 1 end
+	end
+	return n
+end
+
+-- A crew member's portal is up and this Warlock need not click it: "free" (it is my turn to cast and enough others
+-- click), "over" (that portal has closed, its END is on the way), or nil (click it, as ever).
+function DR.PortalSpare(station)
+	if DR.cast or mode() == "raid" or not W.IsWarlock() or call("CanCast", W.myKey) ~= true then return nil end
+	local up = false
+	for _, c in ipairs(ritualsHere(station)) do up = up or not portalOver(c) end
+	if not up then return "over" end
+	if call("MayCast") == true and DR.PortalClickers(W.myKey) >= (DR.CLICKERS or 2) then return "free" end
+	return nil
+end
+
+-- My summon just ended and another Warlock here may have taken the next rider in the same moment: for TURN_HOLD
+-- seconds the button waits for their message, so two never cast on one rider. Alone: never.
+local TURN_HOLD = 0.6
+function DR.TurnHold()
+	local at = DR.castOver
+	if not at or mode() == "raid" or now() - at >= TURN_HOLD then return false end
+	for _, k in ipairs(call("CastOrder", call("MultiStation") and call("MyStation") or nil) or {}) do
+		if k ~= W.myKey and call("IsPlainSummoner", k) ~= true and call("CanCast", k) == true
+			and DR.PortalClickers(k) >= (DR.CLICKERS or 2) then return true, at + TURN_HOLD - now() end
+	end
+	return false
 end
 
 -- A rider who could be summoned now: in the group, online, not here, of my station.
@@ -600,6 +691,7 @@ local function finish(ok)
 	if not cast then return end
 	if ok and cast.holds then heldHelpers(cast, now(), true) end
 	DR.cast, DR.castIntent, DR.castIdle = nil, nil, nil
+	DR.castOver = cast.stopAt or now()
 	if cast.name then call("Do", "END", cast.name, ok and 1 or 0) end
 	if ok and cast.name and mode() == "raid" then call("LogRaid", cast.name) end
 	call("Changed")
@@ -633,8 +725,12 @@ local function helpSeen()
 	return o.helpSeen ~= nil and o.helpSeen ~= "" and o.helpSeen == W.Build()
 end
 
+-- A portal click never shows as a cast with the summoning spell's own id: that one is mine, also while I could be
+-- helping another Warlock of the crew (only a hidden spell id leaves it open).
+local function theirs(spellID) return num(spellID) ~= DR.RITUAL_ID and helping() ~= nil end
+
 W.On("UNIT_SPELLCAST_SENT", function(unit, target, _, spellID)
-	if not mine(unit) or helping() or not isRitual(spellID) then return end
+	if not mine(unit) or theirs(spellID) or not isRitual(spellID) then return end
 	target = str(target)
 	if target then
 		DR.castSent = { name = target, at = now() }
@@ -648,7 +744,7 @@ W.On("UNIT_SPELLCAST_SENT", function(unit, target, _, spellID)
 end)
 
 W.On("UNIT_SPELLCAST_START", function(unit, guid, spellID)
-	if mine(unit) and not helping() and isRitual(spellID) then
+	if mine(unit) and not theirs(spellID) and isRitual(spellID) then
 		begin(guid, false)
 	elseif not mine(unit) and DR.OnPartySpellcast then
 		DR.OnPartySpellcast("UNIT_SPELLCAST_START", unit, guid, spellID)
@@ -767,14 +863,22 @@ W.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, guid, spellID)
 	end)
 end)
 
-W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
+W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
 	if not mine(unit) then
+		local u = plain(unit)
+		local name = type(u) == "string" and (u:match("^party%d+$") or u:match("^raid%d+$")) and W.UnitName(u)
+		local key = name and W.Key(name)
+		if key and (not num(spellID) or isRitual(spellID)) and DR.CasterBusy(key) then
+			over[key] = now()
+			call("Changed")
+		end
 		holdStop(unit)
 		plainStop(unit)
 		return
 	end
 	local cast = DR.cast
 	if not (cast and cast.channel) or cast.stopped then return end
+	cast.stopAt = now()
 	-- (2.7.0) the game said the ritual was interrupted: nothing was summoned, whoever had clicked
 	if cast.broken then
 		finish(false)
@@ -789,6 +893,15 @@ W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
 	end
 	local held = now() - cast.channel
 	cast.stopped = true
+	-- "Take the next rider while one is on the way": the Soul Shard is already gone, or goes with the bag event that
+	-- follows in the same moment (recorded in the game): proven, so the next rider need not wait for the second below
+	if opts().takeNextRider == true and mode() ~= "raid" then
+		cast.quick = true
+		if shardProof(cast) then
+			finish(true)
+			return
+		end
+	end
 	W.After(1, function()
 		if DR.cast ~= cast then return end
 		if helpers(cast.name) >= 1 then
@@ -805,6 +918,11 @@ W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
 			finish(held >= 2)
 		end
 	end)
+end)
+
+W.On("BAG_UPDATE_DELAYED", function()
+	local cast = DR.cast
+	if cast and cast.quick and shardProof(cast) then finish(true) end
 end)
 
 local function failed(unit, guid, spellID)

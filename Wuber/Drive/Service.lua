@@ -830,6 +830,20 @@ local function turnIn(order)
 	return order[1]
 end
 
+-- The same, but a summoner in the middle of a summon passes the turn to the next one who can cast, as long as enough
+-- others are there to click the portal that is up (DR.PortalClickers). Nobody to pass it to: it stays theirs.
+local function turnNow(order)
+	local first, busy
+	for _, key in ipairs(order) do
+		if DR.CanCast(key) then
+			first = first or key
+			if DR.CasterBusy(key) then busy = true
+			elseif not busy or DR.PortalClickers(key) >= (DR.CLICKERS or 2) then return key end
+		end
+	end
+	return first
+end
+
 -- The station place this window plans for (several stations: where I stand), or nil.
 local function myPlace()
 	if DR.MultiStation and DR.MultiStation() and DR.MyStation then return (DR.MyStation()) end
@@ -841,7 +855,8 @@ end
 function DR.MayCast()
 	local place = myPlace()
 	if not DR.IsWarlock() then
-		return false, turnIn(DR.CastOrder(place))
+		local order = DR.CastOrder(place)
+		return false, turnNow(order) or order[1]
 	end
 	local order = DR.CastOrder(place)
 	if not DR.MainCaster() then
@@ -852,9 +867,8 @@ function DR.MayCast()
 		end
 		return false, turnIn(order)
 	end
-	for _, key in ipairs(order) do
-		if DR.CanCast(key) then return key == myKey(), key end
-	end
+	local turn = turnNow(order)
+	if turn then return turn == myKey(), turn end
 	-- nobody can: this window may try (the game says why not), if it is one of the summoners
 	for _, key in ipairs(order) do
 		if key == myKey() then return true, myKey() end
@@ -870,7 +884,9 @@ function DR.NextCaster(name)
 	if c and c.caster and DR.Rank(c.state) >= DR.Rank("summoning") then return c.caster end
 	local place = c and c.station
 	if place and not (DR.MultiStation and DR.MultiStation()) then place = nil end
-	local turn = turnIn(DR.CastOrder(place))
+	local order = DR.CastOrder(place)
+	-- (in the group, ready now: the one who takes them while the first is in the middle of a summon)
+	local turn = c and c.state == "joined" and turnNow(order) or turnIn(order)
 	if turn then return turn end
 	if DR.IsWarlock() then return myKey() end
 	return DR.MainCaster()
