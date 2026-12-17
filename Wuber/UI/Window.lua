@@ -777,6 +777,7 @@ local function wantedScreen()
 		return "found"
 	end
 	if bookActive then return "finding" end
+	if bs and not bs.active and bs.status == "nobody" and type(bs.place) == "string" and bs.place ~= "" and ui.dismissedBooking ~= bs.list then return "sorry" end
 	if ui.manual == "confirm" and (ui.confirmKey or ui.placeName) then return "confirm" end
 	if pages[ui.manual] then return ui.manual end
 	return "home"

@@ -139,22 +139,6 @@ test("rider walkthrough: Simple mode Where-to count matches bookable-under-cap t
 		"header count should not count over-cap driver as open: " .. shown)
 end)
 
-test("rider walkthrough: Simple mode Where-to does not arm Summon me for rider current city",
-	function()
-	local w = T.newWorld()
-	local a = T.driver(w, T.ANITA, { spot = "Orgrimmar", price = 5000 })
-	local r = T.rider(w, T.ANA, { spot = "Orgrimmar", simple = true })
-	T.goOnline(a)
-	T.settle(w, 2)
-	r.W.UI.Toggle(true)
-	w:advance(2.5)
-
-	local armed = r.W.UI.state.armedPlace and r.W.UI.state.armedPlace.place
-	local shown = T.list(r:visibleTexts())
-	ok(not (armed == "Orgrimmar" and shown:find("Summon me", 1, true)),
-		"should not arm active Summon me button for current city Orgrimmar: " .. shown)
-end)
-
 test("rider walkthrough: Advanced mode header count reflects Open now filter",
 	function()
 	local w = T.newWorld()

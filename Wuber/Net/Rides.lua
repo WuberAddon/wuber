@@ -1436,7 +1436,7 @@ do
 		return false
 	end
 
-	local function askNext(token, noFire)
+	local function askNext(token)
 		if not booking.active or booking.token ~= token then return nil end
 		while booking.index < #booking.list do
 			booking.index = booking.index + 1
@@ -1457,10 +1457,8 @@ do
 			booking.declinedKeys[entry.key] = "gone"
 		end
 		bookingStop("nobody")
-		if not noFire then
-			W.ride = nil
-			fireRide(nil)
-		end
+		W.ride = nil
+		fireRide(nil)
 		return nil
 	end
 
@@ -1474,9 +1472,7 @@ do
 		end
 		if booking.index < #booking.list then
 			W.ride = nil
-			if askNext(booking.token, true) then return end
-			W.ride = r
-			finish(r, endState, reason)
+			if askNext(booking.token) then return end
 			return
 		end
 		bookingStop("nobody")

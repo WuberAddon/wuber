@@ -605,6 +605,8 @@ local function buildSorry(body)
 
 	function s.leaveScreen()
 		s.nobodyOpenPlace = nil
+		local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
+		if bs and bs.list then ui.dismissedBooking = bs.list end
 	end
 
 	function s.update()
@@ -619,12 +621,12 @@ local function buildSorry(body)
 			if asked == 0 then
 				nobodyPlace = bs.place
 				nobodyNoOpen = true
-			elseif rv and (rv.state == "declined" or rv.state == "timeout")
-				and not (s.seenList == bs.list and rv.id ~= s.seenRideId) then
+			elseif (not rv or rv.state == "declined" or rv.state == "timeout")
+				and not (s.seenList == bs.list and rv and rv.id ~= s.seenRideId) then
 				nobodyPlace = bs.place
 				nobodyNoOpen = false
 				s.seenList = bs.list
-				s.seenRideId = rv.id
+				s.seenRideId = rv and rv.id or nil
 			end
 		end
 		if nobodyPlace then

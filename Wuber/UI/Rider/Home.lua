@@ -988,8 +988,7 @@ local function updateWhere(s, all)
 	for i = 1, 3 do if w.tiles[i]:IsShown() and samePlace(w.tiles[i].place, selected) then selGrey = w.tiles[i].grey break end end
 	local go, placeLabel = w.go, selected and W.PlaceLabel(selected) or ""
 	go.place, go.grey = selected, selGrey
-	local selHere = selected and type(W.AlreadyAt) == "function" and call(W.AlreadyAt, selected)
-	if selGrey or not selected or selHere then
+	if selGrey or not selected then
 		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end
 		go.title:ClearAllPoints(); go.title:SetPoint("CENTER", go, "CENTER", 0, 0); go.title:SetText(W.L["Tell me when a driver opens"]); setShown(go.sub, false)
 		go:SetHeight(math.max(46, (N(go.title:GetStringHeight()) or 16) + 20)); setShown(w.pay1, false); setShown(w.pay2, false)
