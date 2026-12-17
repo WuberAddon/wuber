@@ -517,7 +517,7 @@ return function(Hunt)
 			local spot = (tostring(ctx.me.player.zone or "") == "Orgrimmar") and "Undercity" or "Orgrimmar"
 			local runner = ctx.w:addClient(rname, { spot = spot, class = "WARLOCK", shards = 10, money = 100000 })
 			if runner.W.Char then runner.W.Char().welcomed = true end
-			ctx.me.env.InviteUnit(rname)
+			ctx.me.env.C_PartyInfo.InviteUnit(rname)
 			ctx:advance(0.2)
 			runner.env.AcceptGroup()
 			ctx:advance(0.5)
