@@ -65,10 +65,11 @@ end
 
 local function listed(r, name) return r.W.drivers[r.W.Key(name)] end
 
--- a driver (a bot) tells the rider her D by whisper: a full, current one (version, realm, map and place on it)
-local function dFrom(w, r, name, price, state, dest, ver)
+-- a driver (a bot) tells the rider her D by whisper: a full, current one (version, realm, map and place on it; seats 0
+-- unless given)
+local function dFrom(w, r, name, price, state, dest, ver, seats)
 	if not w:player(name) then w:addBot(name, { spot = SPOT }) end
-	w:inject(name, "D~1~" .. (dest or SPOT) .. "~1413~500~500~" .. (price or 6000) .. "~~" .. (state or "open") .. "~1~0~~" .. (ver or r.W.VERSION) .. "~~~~Stormrage", "WHISPER", r)
+	w:inject(name, "D~1~" .. (dest or SPOT) .. "~1413~500~500~" .. (price or 6000) .. "~~" .. (state or "open") .. "~1~" .. (seats or 0) .. "~~" .. (ver or r.W.VERSION) .. "~~~~Stormrage", "WHISPER", r)
 end
 
 -- an M from a bot to the rider: what is "f", "c", "s"; rows { name, state, price, age, mark }
@@ -220,7 +221,7 @@ end
 
 test("rings list rider: a told row's seats are unknown: no Group full, it passes FreeOnly, and her own D gives the real seats", function()
 	local w, r = handHome(13, LH)
-	dFrom(w, r, LH)
+	dFrom(w, r, LH, nil, nil, nil, nil, 4) -- (the home has room: only a told row could say Group full)
 	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
 	w:advance(2)
 	local d = listed(r, "Bea Told")
@@ -233,11 +234,11 @@ test("rings list rider: a told row's seats are unknown: no Group full, it passes
 	ok(#shownWith(r.env.UIParent, "Bea Told") > 0, "control: her row is on screen")
 	eq(table.concat(shownWith(r.env.UIParent, "roup full"), " | "), "", "nothing on screen says Group full")
 	-- her own D with 4 seats, then one with none: the real seats
-	w:inject("Bea Told", "D~1~" .. SPOT .. "~1413~500~500~6000~~open~1~4~~" .. r.W.VERSION .. "~~~~Stormrage", "WHISPER", r)
+	dFrom(w, r, "Bea Told", 6000, "open", SPOT, nil, 4)
 	w:advance(1)
 	d = listed(r, "Bea Told")
 	ok(d and not d.told, "first-hand now") eq(d and d.seats, 4, "her own seats")
-	w:inject("Bea Told", "D~1~" .. SPOT .. "~1413~500~500~6000~~open~1~0~~" .. r.W.VERSION .. "~~~~Stormrage", "WHISPER", r)
+	dFrom(w, r, "Bea Told", 6000, "open", SPOT, nil, 0)
 	w:advance(1)
 	d = listed(r, "Bea Told")
 	eq(d and d.seats, 0, "a full group, said by the driver herself")
@@ -651,8 +652,9 @@ test("rings list rider: nothing new on screen: the window with told rows shows n
 	local c = listRider(w2, {})
 	T.settle(w2)
 	c.W.UI.Toggle(true)
-	for _, e in ipairs({ { LH, 6000 }, { "Bea Told", 6100 }, { "Cy Told", 7000, "busy" }, { "Di Told", 8000, "paused" } }) do
-		dFrom(w2, c, e[1], e[2], e[3], SPOT)
+	-- (a told row's seats are unknown, which shows as a group with room: the same drivers first-hand say they have seats)
+	for _, e in ipairs({ { LH, 6000, nil, 0 }, { "Bea Told", 6100, nil, 4 }, { "Cy Told", 7000, "busy", 4 }, { "Di Told", 8000, "paused", 4 } }) do
+		dFrom(w2, c, e[1], e[2], e[3], SPOT, nil, e[4])
 	end
 	w2:advance(3)
 	local told, first = texts(r), texts(c)
