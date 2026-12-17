@@ -10,21 +10,9 @@
 -- other way (free slots, every join failing) against the 20-channels "none". Then every name dead and the pause on:
 -- riders still find drivers by whisper. Driver whispers are those to the rider. Assumed game behaviour: a dead channel
 -- refuses the join and delivers nothing (measured 13 Dec 2026, EU-PvE); whispers always arrive.
--- Loaded by tests/run.lua with its helper table T. Split in two parts by its natural seam (each judged state plays its own 12
--- "none" evenings, so the tests share no state): this file runs "dead from the start" and the measured "none made two ways";
--- tests/net/channel_floor_265b_test.lua loads this file with half "b" and runs the live, live-then-dead and every-name-dead
--- tests. As one part the four 12-seed tests held one hosted quick-changed chunk past its time limit under the surface guard.
-local T, half = ...
-half = half or "a"
-local B_TESTS = {
-	["channel floor 265: A1 v3, seeds 1 to 12: a live channel is never worse than no channel"] = true,
-	["channel floor 265: A1 v3, seeds 1 to 12: live for 5 minutes, then dead is never worse than no channel"] = true,
-	["channel floor 265: every name dead (an outage or the pause): riders still list drivers within the no-channel figures"] = true,
-}
-local function test(name, fn)
-	if (B_TESTS[name] and "b" or "a") == half then T.test(name, fn) end
-end
-local eq, ok = T.eq, T.ok
+-- Loaded by tests/run.lua with its helper table T.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, TESTCHAR, BEA = T.ANITA, T.TESTCHAR, T.BEA
 
 local DIES = 400
