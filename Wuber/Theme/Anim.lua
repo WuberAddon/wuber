@@ -169,8 +169,9 @@ end
 local SLOW_MS = 50   -- twice: slow
 local SLOW_ONCE = 150 -- once, or by the count of texts: slow
 local function ms()
-	if type(debugprofilestop) ~= "function" then return nil end
-	local ok, v = pcall(debugprofilestop)
+	local clock = _G["debugprofilestop"]
+	if type(clock) ~= "function" then return nil end
+	local ok, v = pcall(clock)
 	return ok and tonumber(v) or nil
 end
 local function textCount()
