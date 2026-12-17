@@ -4,7 +4,7 @@
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
-local ANA, BEA = "Ana Smith", "Bea Jones"
+local ANA, BEA, CAL = "Ana Smith", "Bea Jones", "Cal Brown"
 local BOB, CAM = "Bob Helper", "Cam Helper"
 local DAN, EVE, FAY = "Dan Miller", "Eve Moss", "Fay Reed"
 local SPOT, FAR = "Undercity", "Orgrimmar"
@@ -12,15 +12,17 @@ local HOLD = "a moment - making sure no other summoner takes them"
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
--- opts: helpers (names), riders (names in the group), shardsB, caster (the captain's saved choice), solo (no Bea)
+-- opts: helpers (names), riders (names in the group), shardsB, caster (the captain's saved choice), solo (no Bea),
+-- third (Cal, a third Warlock)
 local function setup(opts)
 	opts = opts or {}
 	local w = H.NewWorld({})
 	w.helperEvents = false -- (recorded in the game: a click on a portal sends no spell event to anybody)
 	local helpers = opts.helpers or { BOB, CAM }
+	local locks = opts.solo and { ANA } or opts.third and { ANA, BEA, CAL } or { ANA, BEA }
 	local function saved(me)
 		local crew = {}
-		for _, n in ipairs(opts.solo and { ANA } or { ANA, BEA }) do
+		for _, n in ipairs(locks) do
 			if n ~= me then crew[#crew + 1] = { name = n, role = "lock", app = true } end
 		end
 		for _, n in ipairs(helpers) do crew[#crew + 1] = { name = n, role = "helper", app = false } end
@@ -29,7 +31,9 @@ local function setup(opts)
 	end
 	local ana = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", shards = 10, saved = saved(ANA) })
 	local bea = not opts.solo and w:addClient(BEA, { spot = SPOT, class = "WARLOCK", shards = opts.shardsB or 10, saved = saved(BEA) }) or nil
-	local all = opts.solo and { ANA } or { ANA, BEA }
+	local cal = opts.third and w:addClient(CAL, { spot = SPOT, class = "WARLOCK", shards = 10, saved = saved(CAL) }) or nil
+	local all = {}
+	for _, n in ipairs(locks) do all[#all + 1] = n end
 	for _, n in ipairs(helpers) do
 		w:addBot(n, { spot = SPOT, class = "MAGE" })
 		all[#all + 1] = n
@@ -48,7 +52,7 @@ local function setup(opts)
 		w:advance(0.5)
 	end
 	w:advance(1)
-	return w, ana, bea
+	return w, ana, bea, cal
 end
 
 local function title(c) return c.W.Drive.Plan().title end
@@ -100,6 +104,20 @@ for _, mode in ipairs({ "me (the default)", "whoever clicks" }) do
 			ok((ana.W.Drive.Due(c) or 0) > 0, n .. " still owes the fare")
 		end
 		eq(w:player(ANA).shards, 9) eq(w:player(BEA).shards, 9)
+		T.clean(w)
+	end)
+end
+
+for _, mode in ipairs({ "me (the default)", "whoever clicks" }) do
+	test("second warlock: three Warlocks: one portal up, the next rider is offered to one idle Warlock only; main caster: " .. mode, function()
+		local w, ana, bea, cal = setup({ third = true, riders = { DAN, EVE, FAY }, caster = mode == "whoever clicks" and "-" or nil })
+		press(ana)
+		w:advance(2)
+		eq(title(bea), "Summon Eve") eq(title(cal), "CLICK THE PORTAL")
+		press(bea) press(cal)
+		w:advance(2)
+		eq(w.casts, 2, "never two casts on Eve")
+		eq(title(cal), "Summon Fay", "both are busy: the third takes the one after")
 		T.clean(w)
 	end)
 end
@@ -247,8 +265,9 @@ end)
 -- One Warlock: the second after the portal
 ---------------------------------------------------------------------------
 
-local function nextAfter(on, bag)
+local function nextAfter(on, bag, takes)
 	local w, ana = setup({ solo = true })
+	w:player(DAN).acceptsSummon = takes ~= false
 	ana.W.Drive.SetOpt("takeNextRider", on)
 	press(ana)
 	w:advance(4)
@@ -302,7 +321,7 @@ test("take the next rider ON: the channel ends with no shard gone: the same ride
 end)
 
 test("take the next rider ON: the first rider declines while the second is summoned: still listed, still owing, summoned again", function()
-	local _, w, ana = nextAfter(true, true)
+	local _, w, ana = nextAfter(true, true, false)
 	press(ana)
 	w:advance(2)
 	local DR = ana.W.Drive
@@ -312,17 +331,16 @@ test("take the next rider ON: the first rider declines while the second is summo
 	DR.Do("FAIL", DAN)
 	w:advance(0.5)
 	eq(DR.cast and DR.cast.name, EVE, "Eve's summon goes on")
-	ok(DR.customers[key(DAN)] == dan and dan.state ~= "paid" and dan.state ~= "done", "Dan is still on the list: " .. tostring(dan.state))
+	eq(DR.customers[key(DAN)] == dan and dan.state, "joined", "Dan is ready to be summoned again")
 	ok(DR.Due(dan) > 0, "and still owes the fare")
 	T.clean(w)
 end)
 
 test("take the next rider ON: the first rider's summon runs out while the second is under way: listed again, not lost", function()
-	local _, w, ana = nextAfter(true, true)
+	local _, w, ana = nextAfter(true, true, false)
 	local DR = ana.W.Drive
 	local dan = DR.customers[key(DAN)]
-	w:player(DAN).zone = FAR -- (Dan never takes the box)
-	DR.SetState(dan, "waiting")
+	eq(dan.state, "waiting", "Dan has the box and does not take it")
 	dan.endAt = ana.env.GetTime() - DR.WAIT_TTL - 1
 	press(ana)
 	w:advance(3)
@@ -359,6 +377,10 @@ for _, on in ipairs({ true, false }) do
 		if on then
 			ok(booked, "rider 2 books")
 			ok(c and c.state == "invited", "rider 2 has an invite: " .. tostring(c and c.state))
+			-- the sixth person needs a raid group: the game asks the leader, and Wuber says to answer yes
+			ok(ana.env.StaticPopup_Visible == nil or ana.popups.CONVERT_TO_RAID, "the game's own question is up")
+			w:answerConvert(ana, true)
+			w:advance(1)
 			r2.env.AcceptGroup()
 			w:advance(3)
 			eq(c.state, "joined")

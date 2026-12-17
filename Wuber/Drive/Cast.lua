@@ -502,8 +502,15 @@ function DR.PortalSpare(station)
 	local up = false
 	for _, c in ipairs(ritualsHere(station)) do up = up or not portalOver(c) end
 	if not up then return "over" end
-	if call("MayCast") == true and DR.PortalClickers(W.myKey) >= (DR.CLICKERS or 2) then return "free" end
-	return nil
+	if call("MayCast") ~= true or DR.PortalClickers(W.myKey) < (DR.CLICKERS or 2) then return nil end
+	if call("MainCaster") == nil then
+		-- (whoever clicks) two idle Warlocks would both be offered the same rider: the first by name takes them
+		for _, k in ipairs(call("CastOrder", call("MultiStation") and call("MyStation") or nil) or {}) do
+			if k == W.myKey then break end
+			if call("CanCast", k) == true and not DR.CasterBusy(k) then return nil end
+		end
+	end
+	return "free"
 end
 
 -- My summon just ended and another Warlock here may have taken the next rider in the same moment: for TURN_HOLD
