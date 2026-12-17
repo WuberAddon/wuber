@@ -35,7 +35,8 @@
 --   HRD name, kind i|l|p, text (2.6.3, what a clicker on my own window heard in chat; bulk lane, info only)
 --   CU name (a caster's portal is up, said every 5 s in a crew of two Warlocks: mends a lost CAST)   END also: d "r", said again
 --   STAY seconds (2.6.4, clicker asks to stay up to 120 s or 0 to cancel/leave)
---   HI also: place, map, mode, danger "level:seconds:zone" (2.3.0)
+--   HI also: place, map, mode, danger "level:seconds:zone" (2.3.0), ritual: a Warlock's "1" knows the summoning spell, "0" does not
+--       ("": no Warlock, or not sure yet; an older Wuber sends none: DR.CantSummon goes by the level)
 --   CRW name:L,name:H,name:P,...  (the captain's crew list; P = an "Add anyway" helper
 --       without Wuber: never a rider, never trusted, never asked)
 -- Whispers: TO service (crew offer), TY, TN, TL (left / removed); BH, BE belong to Drive_Bell.
@@ -282,10 +283,15 @@ function DR.Hello(needSync)
 	local mode = ""
 	-- (review 2.2 #9: paused raid summons don't advertise themselves)
 	if DR.RaidOn and DR.RaidOn() and not (DR.IsPaused and DR.IsPaused()) then mode = DR.char().captain == "" and "R" or "r" end
+	local ritual = ""
+	if lock then
+		local _, knows, doubt = DR.Ritual()
+		ritual = knows and "1" or (doubt and "" or "0")
+	end
 	-- 2.3.0: field 11, my PvP danger "level:seconds:zone" (only when there is some)
 	DR.Send("HI", W.WireVersion(), shards or -1, DR.IsLeader() and 1 or 0, needSync and 1 or 0, math.ceil(cd),
 		lock and "L" or "H", (DR.Class and DR.Class()) or "", place or "", map or "", mode,
-		DR.DangerWire and DR.DangerWire() or "")
+		DR.DangerWire and DR.DangerWire() or "", ritual)
 end
 
 -- Where every rider in the group stands.
@@ -501,6 +507,11 @@ local function heardHello(key, name, p)
 		cdUntil = GetTime() + math.min(cd, 7200), role = (p[8] == "L" or p[8] == "H") and p[8] or nil,
 		class = p[9], place = DR.apps[key].place, map = DR.apps[key].map,
 	}
+	if p[14] == "0" then DR.peers[key].ritual = false elseif p[14] == "1" then DR.peers[key].ritual = true end
+	-- one on my "Who summons?" list who turns out to only click, or who learned the spell: the crew hears the list again
+	local cant = p[8] == "L" and DR.CantSummon(key)
+	DR.peers[key].cant = cant
+	if cant ~= (oldPeer ~= nil and oldPeer.cant == true) and DR.IsCaptain() and #DR.char().summoners > 0 then DR.SendService() end
 	if DR.DangerHeard then DR.DangerHeard(key, p[13]) end
 	if oldPeer and (oldPeer.place ~= DR.peers[key].place or oldPeer.map ~= DR.peers[key].map) then
 		W.Fire("DRIVE_STATIONS")
@@ -825,8 +836,8 @@ function DR.AnswerOffer(fromName, yes)
 	local name = (p and p.name) or fromName
 	DR.pendingOffers[k] = nil
 	-- (TY says what this window is, L or H, so a Warlock invited out of the group
-	-- is a Warlock in the crew list at once)
-	if yes then DR.Whisper(name, "TY", (DR.IsWarlock and DR.IsWarlock()) and "L" or "H") else DR.Whisper(name, "TN") end
+	-- is a Warlock in the crew list at once; one who cannot summon only clicks: H)
+	if yes then DR.Whisper(name, "TY", (DR.IsWarlock and DR.IsWarlock() and not DR.CantSummon(W.myKey)) and "L" or "H") else DR.Whisper(name, "TN") end
 	if yes then
 		local ch = DR.char()
 		-- leaving an earlier crew: the old captain (or, if I was a captain, my crew) is told with TL
@@ -971,9 +982,9 @@ local function heardWhisper(kind, key, sender, p)
 			o.state = "yes"
 			-- a raid pick summons; so does a Warlock who joins a runner that is no Warlock, and one who joins after the setup
 			-- wrote down who summons (with nobody there yet: the driver alone): last in the order. One already in the crew
-			-- stays as the driver ticked them.
+			-- stays as the driver ticked them. One who cannot summon is never put on it.
 			local chosen = DR.char().summoners
-			if role == "lock" and DR.AddSummoner and (o.kind == "raid" or (DR.Role() == "driver" and not DR.IsWarlock())
+			if role == "lock" and p[3] ~= "H" and not DR.CantSummon(key) and DR.AddSummoner and (o.kind == "raid" or (DR.Role() == "driver" and not DR.IsWarlock())
 				or (fresh and type(chosen) == "table" and #chosen > 0)) then
 				DR.AddSummoner(o.name or sender)
 			end

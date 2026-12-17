@@ -150,6 +150,7 @@ local function paintPerson(r, p, mode, picks)
 	r.picks = picks
 	r.name:SetText(W.ShowName(S(p.name) or "?", "driver", "as"))
 	local role = p.role or classRole(p.class)
+	if role == "lock" and p.key and dr("CantSummon", p.key) == true then role = "helper" end -- (too low for the summoning spell: clicks)
 	T.SetIcon(r.icon, role == "lock" and "summon" or "ride")
 	r.icon:SetVertexColor(T.RGB(role == "lock" and "glow" or "white"))
 	local live, colour, anyway = offerState(p.key, p.name)
@@ -667,6 +668,7 @@ local function stepThree(w, c)
 	w.order = {}
 	local function onTick(r, on)
 		if not r.p then return end
+		w.allIn = nil -- (the driver's own ticks from here on)
 		local i = indexOf(w.order, r.p.key)
 		if on and not i then w.order[#w.order + 1] = r.p.key end
 		if not on and i then table.remove(w.order, i) end
@@ -748,6 +750,12 @@ local function syncOrder(w, list)
 	for _, p in ipairs(list) do can[p.key] = true end
 	for i = #w.order, 1, -1 do
 		if not can[w.order[i]] then table.remove(w.order, i) end
+	end
+	-- nothing was ever chosen and no tick touched: a Warlock who says Yes while the page is open is ticked as well
+	if w.allIn then
+		for _, p in ipairs(list) do
+			if indexOf(w.order, p.key) == nil then w.order[#w.order + 1] = p.key end
+		end
 	end
 end
 
@@ -875,11 +883,16 @@ D.screens.wizard = function(parent)
 	w.skip.label:SetTextColor(T.RGB("muted"))
 	w.skip:Hide()
 	T.Tip(w.skip, W.L["Skip for now"], W.L["Skip this. You can set it up later on the Drive tab."])
-	-- step 3 starts from the saved order (a Warlock alone: just me)
+	-- step 3 starts from the saved order. Nothing saved yet: me, then every Warlock of the crew (w.allIn, syncOrder), as they
+	-- all summon before any setup; "Just me": me alone
 	local function loadOrder()
 		w.order = summonerOrder()
 		w.orderSeen = table.concat(w.order, ",")
-		if #w.order == 0 and isWarlock() and W.myKey then w.order = { W.myKey } end
+		w.allIn = nil
+		if #w.order == 0 and isWarlock() and W.myKey then
+			w.order = { W.myKey }
+			w.allIn = w.choice ~= "solo" or nil
+		end
 	end
 	-- (design 2, N) the next step comes in from the right over the one before, a step back is the mirror (A.Push,
 	-- A.PopPage), cut off by the scroll area. Only one step is on screen during the move (opts.single): the step that goes is

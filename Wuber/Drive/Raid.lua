@@ -515,7 +515,7 @@ function DR.RaidWarlocks()
 			unit = "player", me = true }
 	end
 	for _, m in ipairs(DR.Roster()) do
-		if m.class == "WARLOCK" then
+		if m.class == "WARLOCK" and not DR.CantSummon(m.key) then
 			local app, peer = DR.apps[m.key], DR.peers[m.key]
 			local shards = (peer and (peer.shards or -1) >= 0 and peer.shards) or (app and (app.shards or -1) >= 0 and app.shards) or nil
 			local o = DR.offers[m.key]

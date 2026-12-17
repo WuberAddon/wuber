@@ -9,7 +9,7 @@
 --   DR.IsBellKey, DR.Crew, DR.SetCrewMember, DR.DropCrewMember, DR.AddPlainHelper, DR.AddPlainSummoner, DR.CREW_MAX,
 --   DR.SummonerHasApp, DR.InRaid, DR.InGroup, DR.GroupSize, DR.IsLeader, DR.IsLeaderKey, DR.Roster,
 --   DR.Visible, DR.SameMap, DR.Here, DR.Online, DR.Dead, DR.UnitClassKey, DR.Shards, DR.Ritual,
---   DR.RitualCooldown, DR.Dest, DR.MaxGroup, DR.FinishedInGroup, DR.FreeSeats, DR.MergeRetired, DR.ImportRR, DR.Snapshot,
+--   DR.CantSummon, DR.RITUAL_LEVEL, DR.RitualCooldown, DR.Dest, DR.MaxGroup, DR.FinishedInGroup, DR.FreeSeats, DR.MergeRetired, DR.ImportRR, DR.Snapshot,
 --   DR.stayUntil, DR.IsStaying, DR.ClearStay, DR.ExpiredStayCrew, DR.ApplyStay,
 --   DR.RestoreQueue, DR.on
 -- Internals: (none)
@@ -575,7 +575,8 @@ function DR.IsBellKey(k)
 end
 
 -- The crew as the UI shows it, me first:
--- { { name, key, role, app, here, heard, shards, silent, me, captain } }
+-- { { name, key, role, app, here, heard, shards, silent, me, captain, warlock } }
+-- (role: what they do here. A Warlock who cannot summon, DR.CantSummon, clicks: "helper", with warlock = true)
 function DR.Crew()
 	local out, now = {}, GetTime()
 	local c = DR.char()
@@ -583,7 +584,7 @@ function DR.Crew()
 	out[1] = {
 		name = W.myName or W.Me(), key = me(), role = DR.IsWarlock() and "lock" or "helper", app = true,
 		here = true, heard = true, shards = DR.IsWarlock() and DR.Shards() or nil, silent = false, me = true,
-		captain = capKey == me(),
+		captain = capKey == me(), warlock = DR.IsWarlock(),
 	}
 	local seen = { [me() or "?"] = true }
 	local function add(name, role, app)
@@ -594,11 +595,13 @@ function DR.Crew()
 		local heard = peer ~= nil
 		local r = role
 		if peer and peer.role == "L" then r = "lock" elseif peer and peer.role == "H" then r = "helper" end
+		local warlock = r == "lock"
+		if warlock and DR.CantSummon(k) then r = "helper" end
 		out[#out + 1] = {
 			name = (peer and peer.name) or name, key = k, role = r or "helper", app = app ~= false,
 			here = DR.units[k] ~= nil, heard = heard,
 			shards = (r == "lock" and peer and (peer.shards or -1) >= 0) and peer.shards or nil,
-			silent = not peer or now - (peer.at or 0) > 45, captain = k == capKey,
+			silent = not peer or now - (peer.at or 0) > 45, captain = k == capKey, warlock = warlock,
 		}
 	end
 	if c.captain ~= "" then
@@ -660,7 +663,7 @@ function DR.AddPlainHelper(name, role)
 	if not W.Key(name) then return nil end
 	local lock = role == "L" or role == "lock"
 	local m = DR.SetCrewMember(name, lock and "lock" or "helper", false)
-	if m and lock and DR.AddSummoner then DR.AddSummoner(name) end
+	if m and lock and DR.AddSummoner and not DR.CantSummon(W.Key(name)) then DR.AddSummoner(name) end
 	if m and DR.offers then
 		local o = DR.offers[W.Key(name)]
 		if o then o.state = "yes" end
@@ -859,6 +862,26 @@ function DR.Ritual()
 		if n ~= "" then return n, false, doubt end
 	end
 	return DR.RITUAL_NAME, false, doubt
+end
+
+-- A Warlock (me, or one in my group) who cannot summon at all: the ritual is not learned. They click the portal like any other
+-- class: nobody's turn, never on the "Who summons?" list, counted as a clicker. Their own Wuber says it (HI field 12); from an
+-- older Wuber, or none, the level tells (a trainer teaches it at 20). Not known: false, they count as a Warlock who summons.
+DR.RITUAL_LEVEL = 20
+function DR.CantSummon(key)
+	if not key then return false end
+	if key == me() then
+		if not DR.IsWarlock() then return false end
+		local _, known, doubt = DR.Ritual()
+		return not known and not doubt
+	end
+	local peer = DR.peers[key]
+	if peer and peer.ritual ~= nil then return peer.ritual == false end
+	local unit = DR.units[key]
+	if not unit or type(UnitLevel) ~= "function" then return false end
+	local ok, v = pcall(UnitLevel, unit)
+	local level = ok and num(v) or nil
+	return level ~= nil and level >= 1 and level < DR.RITUAL_LEVEL
 end
 
 -- Ask again (2 s, 5 s, the end of the window, and SPELLS_CHANGED); screens refresh only when the answer changed.
