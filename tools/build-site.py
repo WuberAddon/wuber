@@ -464,6 +464,7 @@ def render(meta, cfg, tpl, root=None):
         "wago": cfg["wago"], "wowup": cfg["wowup"], "github_releases": cfg["github_releases"],
         "downloads_count": html.escape(dl_count), "download_portal": dl_portal,
         "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"], "kofi": cfg["kofi"], "year": str(date.today().year),
+        "eats_video": cfg.get("eats_video", ""),
         "robots": meta.get("robots", "index,follow"), "body_class": meta.get("body_class", "page"),
         "other_stores": " · ".join('<a href="%s" rel="noopener">%s</a>' % (html.escape(s["url"]), html.escape(s["name"]))
                                    for s in cfg.get("other_stores", [])),
@@ -472,6 +473,20 @@ def render(meta, cfg, tpl, root=None):
     body = fill(body, dict(values, install=fill(read(os.path.join(SITE, "templates", "install.html")), values)))
     values["content"] = body
     return fill(tpl, values)
+
+
+def redirect_page(meta, cfg):
+    """A short address (wuber.io/mage, named in the addon): a page with "redirect" in its meta block sends the reader straight on
+    to that part of a guide ("guides/wuber-eats/#mages"). Not in the sitemap and not indexed; its one link works without the
+    refresh, and the link check follows it like any other."""
+    to = meta["redirect"]
+    rel = rel_root(meta["path"]) + to
+    return ('<!DOCTYPE html>\n<html lang="en-GB"><head><meta charset="utf-8"><title>%s</title>'
+            '<meta name="description" content="%s"><meta name="robots" content="noindex">'
+            '<link rel="canonical" href="%s"><meta http-equiv="refresh" content="0; url=%s"></head>'
+            '<body><h1>%s</h1><p><a href="%s">%s</a></p></body></html>\n') % (
+        html.escape(meta["title"]), html.escape(meta["description"]), html.escape(cfg["base_url"] + to.split("#")[0]),
+        html.escape(rel), html.escape(meta["h1"]), html.escape(rel), html.escape(meta["link"]))
 
 
 def changelog_page(cfg):
@@ -615,6 +630,9 @@ def main(argv):
     for meta in pages:
         if meta["path"] == "404.html":
             write(os.path.join(out, "404.html"), render(meta, cfg, tpl, root=base_path))
+            continue
+        if meta.get("redirect"):
+            write(os.path.join(out, meta["path"], "index.html"), redirect_page(meta, cfg))
             continue
         write(os.path.join(out, meta["path"], "index.html"), render(meta, cfg, tpl))
         sitemap.append((base + meta["path"], meta["modified"], meta.get("priority", "0.6")))
