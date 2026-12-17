@@ -69,7 +69,7 @@ test("locale k lines: Wuber's own messages go out in the driver's language, the 
 	eq(DR.Text("callsum", { name = "Dan Rider", summoner = "bea jones" }), "[de] Bea: bitte Dan beschwoeren", "callsum")
 	eq(DR.Text("raidsum", { name = "Dan Rider", caster = "bea jones" }), "[de] Beschwoerung von Bea - bitte annehmen", "raidsum")
 	-- a message without a translation stays English
-	eq(DR.Text("getapp", DAN), "Book me in one tap next time: get the Wuber addon on CurseForge (search \"Wuber\").", "no translation: English")
+	eq(DR.Text("getapp", DAN), "Thanks for riding with me! You can also book me with the Wuber addon.", "no translation: English")
 	-- nothing translated is saved, and the identity tables are the English
 	eq(DR.TEMPLATES.oops, "Sorry {name}, that invite was my mistake. Have a good one!", "the default stays the English")
 	eq(DR.Template("oops"), "Sorry {name}, that invite was my mistake. Have a good one!", "DR.Template gives the English default")

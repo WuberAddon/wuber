@@ -1,10 +1,10 @@
 -- Module: UI.Rider.Done
--- Purpose: Done and Sorry screens.
+-- Purpose: Done and Sorry screens, and "Say thanks" (after a summon from a seller heard in chat, Net.Heard).
 -- API: UI.RaincheckAskable
--- Internals: buildDone, buildSorry, askPill
+-- Internals: buildDone, buildSorry, buildThanks, askPill
 -- Uses: UI.Kit
 -- Later: UI.Share (the share pill's registration, at run time), Drive.Mail (Mod.RiderLine: the unpaid end's
---   "Send 5g to Anita Lift by mail, subject Wuber.")
+--   "Send 5g to Anita Lift by mail, subject Wuber."), Net.Heard (W.Heard.Card, SayThanks, CardDone at run time)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/ui/rider/done_test.lua
@@ -710,6 +710,111 @@ local function buildSorry(body)
 	return s
 end
 
+---------------------------------------------------------------------------
+-- Screen: Say thanks (a seller heard in chat, not on Wuber, summoned the rider)
+---------------------------------------------------------------------------
+
+-- The Done screen's look: the tick, the place and "You're here" on top, one card with the crest over its edge, and Done.
+-- "Say thanks" only fills the player's chat box (W.Heard.SayThanks); the player presses Enter.
+local function buildThanks(body)
+	local s = { frame = CreateFrame("Frame", nil, body) }
+	local f = s.frame
+	f:SetAllPoints(body)
+	f:Hide()
+	local badge = CreateFrame("Frame", nil, f)
+	badge:SetSize(32, 32)
+	badge:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 4, -26)
+	s.ring = A.Pulse(badge, { size = 56, colour = "magenta", alpha = 0.55, period = 1.4, rings = 1, from = 0.45, start = false })
+	local disc = CreateFrame("Frame", nil, badge)
+	disc:SetAllPoints(badge)
+	disc:SetFrameLevel(s.ring.frame:GetFrameLevel() + 2)
+	T.Circle(disc, 32, "accent", "ARTWORK"):SetPoint("CENTER", disc, "CENTER")
+	T.Icon(disc, "check", 18, "ink", "OVERLAY"):SetPoint("CENTER", disc, "CENTER")
+	s.disc = disc
+	s.title = T.Para(f, "heading", "white", 200, "bold")
+	s.title:SetPoint("TOPLEFT", badge, "TOPRIGHT", 24, 4)
+
+	local box = T.Card(f, INNER, 220, { colour = "card", radius = 22 })
+	s.box = box
+	local av = CreateFrame("Frame", nil, box)
+	av:SetSize(68, 68)
+	av:SetPoint("CENTER", box, "TOP", 0, 0)
+	av:SetFrameLevel((N(box:GetFrameLevel()) or 0) + 4)
+	T.Circle(av, 68, "panel", "ARTWORK"):SetPoint("CENTER", av, "CENTER")
+	av.art = T.Tex(av, "crest", "ARTWORK", 1)
+	av.art:SetSize(62, 62)
+	av.art:SetPoint("CENTER", av, "CENTER")
+	local function para(size, colour, weight)
+		local p = T.Para(box, size, colour, INNER - 32, weight)
+		p:SetJustifyH("CENTER")
+		return p
+	end
+	s.q = T.Text(box, "title", "white", "CENTER", "bold")
+	s.q:SetWidth(INNER - 24)
+	Try(s.q, "SetWordWrap", true)
+	Try(s.q, "SetMaxLines", 3)
+	s.why = para("body", "muted")
+	s.say = T.Pill(box, W.L["Say thanks"], "violet", INNER - 32, 40)
+	safeScript(s.say, "OnClick", function() call(W.Heard and W.Heard.SayThanks) end)
+	T.SetFont(s.say.label, "body", "bold")
+	T.Tip(s.say, W.L["Say thanks"], function()
+		local words = "\"" .. (W.Heard and W.Heard.THANKS or "") .. "\""
+		return W.Lf("Puts %s in your chat box. Nothing is sent until you press Enter.", words) -- (a Tooltip's text)
+	end)
+	s.hint = para("caption", "muted")
+	s.hint:SetPara(W.L["Puts a message in your chat box. You press Enter."])
+
+	local found = T.Card(f, INNER, 40, { colour = "card" })
+	found:SetPoint("TOP", box, "BOTTOM", 0, -14)
+	s.found = T.Para(found, "caption", "white", INNER - 32, "medium")
+	s.found:SetPoint("TOPLEFT", found, "TOPLEFT", 16, -11)
+
+	s.done = T.MainButton(f, W.L["Done"])
+	safeScript(s.done, "OnClick", function()
+		call(W.Heard and W.Heard.CardDone)
+		UI.Refresh(true)
+	end)
+	T.Tip(s.done, W.L["Done"], W.L["Back to the drivers. Wuber won't ask about this player again."], "ANCHOR_TOP")
+
+	function s.enter()
+		A.Pop(disc, 0.45)
+		s.ring:Start()
+		local token = {}
+		s.token = token
+		W.After(1.45, function() if s.token == token then s.ring:Stop() end end)
+	end
+
+	function s.leaveScreen() s.ring:Stop() end
+
+	function s.update()
+		local c = call(W.Heard and W.Heard.Card)
+		if not c then return end
+		local who = W.ShowName(c.name, "seller")
+		-- the words end 8 before the window's round buttons
+		local room = math.max(N(UI.HeadRoom()) or 0, N(UI.HeadRoom("plain")) or 0)
+		s.title.paraW = INNER + PAD - room - 8 - 60
+		s.title:SetWidth(s.title.paraW)
+		s.title:SetPara(W.PlaceLabel(c.place) .. "\n" .. W.L["You're here"])
+		s.q:SetText(W.Lf("Good summon from %s?", who))
+		s.why:SetPara(W.Lf("%s sells summons in chat and isn't on Wuber yet.", who))
+		s.found:SetPara(W.Lf("You found %s in \"Heard in chat\"", who))
+		-- each part hangs under the real height of the one above it, so a longer language grows the card and cuts nothing
+		local y = 42
+		for _, part in ipairs({ { s.q, 10, T.TextHeight and T.TextHeight(s.q) }, { s.why, 14 }, { s.say, 10, 40 }, { s.hint, 18 } }) do
+			local r = part[1]
+			r:ClearAllPoints()
+			r:SetPoint("TOP", box, "TOP", 0, -y)
+			y = y + (part[3] or r.paraH or 20) + part[2]
+		end
+		box:SetHeight(y)
+		box:ClearAllPoints()
+		box:SetPoint("TOP", f, "TOP", 0, -math.max(112, 22 + (s.title.paraH or 40) + 44))
+		found:SetHeight((s.found.paraH or 18) + 20)
+	end
+	return s
+end
+
 -- internals other modules use (bound at load by later modules, or called late)
+Mod.buildThanks = buildThanks
 Mod.buildDone = buildDone
 Mod.buildSorry = buildSorry

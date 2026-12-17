@@ -867,6 +867,19 @@ W.On("GROUP_ROSTER_UPDATE", function()
 	end
 end)
 
+-- The key of the player the game's summon box names, or nil while the game has no name yet (Net.Heard asks it too).
+local function askSummoner()
+	local SI = rawget(_G, "C_SummonInfo")
+	local fn = type(SI) == "table" and SI.GetSummonConfirmSummoner or rawget(_G, "GetSummonConfirmSummoner")
+	if type(fn) ~= "function" then return nil end
+	local okS, who = pcall(fn)
+	who = okS and str(who) or nil
+	-- (the game's own words for "not known yet" are no name)
+	if who == "" or who == "Unknown" or who == rawget(_G, "UNKNOWNOBJECT") or who == rawget(_G, "UNKNOWN") then who = nil end
+	return who and W.Key(W.CleanName(who)) or nil
+end
+Mod.askSummoner = askSummoner
+
 -- The summon is up: from any of the driver's Warlocks.
 W.On("CONFIRM_SUMMON", function()
 	local r = W.ride
@@ -878,16 +891,6 @@ W.On("CONFIRM_SUMMON", function()
 	r.finishing, r.summonFailed = nil, nil
 	-- who really cast it (a Warlock of the driver's): may take the fare (review 2.2 #1)
 	-- (the game may not have filled the name yet: askSummoner looks again each second for about 5 s)
-	local function askSummoner()
-		local SI = rawget(_G, "C_SummonInfo")
-		local fn = type(SI) == "table" and SI.GetSummonConfirmSummoner or rawget(_G, "GetSummonConfirmSummoner")
-		if type(fn) ~= "function" then return nil end
-		local okS, who = pcall(fn)
-		who = okS and str(who) or nil
-		-- (the game's own words for "not known yet" are no name)
-		if who == "" or who == "Unknown" or who == rawget(_G, "UNKNOWNOBJECT") or who == rawget(_G, "UNKNOWN") then who = nil end
-		return who and W.Key(W.CleanName(who)) or nil
-	end
 	local k = askSummoner()
 	if k then
 		r.summonedBy = k

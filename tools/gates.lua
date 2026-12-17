@@ -13,8 +13,11 @@
 --   watches  Lua patterns over repository paths; a changed path that matches one makes the gate run (COMMON is added to each)
 --   update   "findings": tools/update-gates.lua runs the gate's tests with WUBER_GATE_FINDINGS set and rewrites the rows they
 --            report; "tool": a command of its own (cmd); nil: nothing to rewrite, and noUpdate says why
--- Usage: lua5.1 tools/gates.lua --list | --affected <changed path>... | --skip <changed path>...
+--   light    the test files of the gate that take a few seconds: the LIGHT gate (quick-check.sh --no-map) runs them when something
+--            the gate watches changed (17 Dec 2026: a new client API call passed the light gate and failed the hosted suite)
+-- Usage: lua5.1 tools/gates.lua --list | --affected <changed path>... | --skip <changed path>... | --light <changed path>...
 --   --affected  the ids of the gates the changed paths make run
+--   --light     "part: <folder>/<name>_test" for every light test file of the gates the changed paths make run
 --   --skip      for every gate that need NOT run: "prefix: <name start>" and "part: <folder>/<name>_test" lines (quick-check.sh)
 -- As a library: local G = dofile("tools/gates.lua"); G.GATES, G.COMMON, G.affected(paths) -> { [id] = true }.
 local G = {}
@@ -34,6 +37,7 @@ G.GATES = {
 	{ id = "guess-ratchet",
 		files = { "tests/fakegame/b5_ledger_guess_ratchet_test.lua" },
 		names = { "guess ratchet" },
+		light = { "tests/fakegame/b5_ledger_guess_ratchet_test.lua" },
 		watches = { "^tests/fixtures/client/api/", "^tests/fixtures/client/guess%-ratchet%.txt$" },
 		update = "tool",
 		about = "tests/fixtures/client/guess-ratchet.txt: guess rows per API family (lowered freely; raised only with --raise)" },
@@ -42,6 +46,7 @@ G.GATES = {
 			"tests/fakegame/google_b4_api_frames_test.lua", "tests/fakegame/google_b4_api_units_test.lua",
 			"tests/fakegame/google_b4_api_world_test.lua" },
 		names = { "b4 api gate", "b4 api chat", "b4 api frames", "b4 api units", "b4 api world" }, -- ("b4 api facts" is the Lab's, not this gate)
+		light = { "tests/fakegame/google_b4_api_gate_test.lua" },
 		-- any addon Lua file can call a new client API; the conformance tests read the fake game
 		watches = { "^Wuber/.*%.lua$", "^Wuber/.*%.toc$", "^tests/fixtures/client/api/", "^tests/surface/" },
 		update = "findings",
@@ -75,6 +80,7 @@ G.GATES = {
 	{ id = "fakepins2",
 		files = { "tests/fakepins2/pinned_apis_test.lua" },
 		names = { "fakepins2 " },
+		light = { "tests/fakepins2/pinned_apis_test.lua" },
 		-- it reads the fake game, the API surface, the client API ledgers and the addon files it cites
 		watches = { "^tests/fakepins2/", "^tests/surface/", "^tests/fixtures/client/", "^Wuber/" },
 		noUpdate = "its citations are proofs written by hand (moving them from line numbers to statement text is separate work): nothing to recount" },
@@ -123,6 +129,12 @@ local function main(argv)
 		local hit = G.affected(paths)
 		for _, g in ipairs(G.GATES) do if hit[g.id] then print(g.id .. "\t" .. hit[g.id]) end end
 		return 0
+	elseif mode == "--light" then
+		local hit = G.affected(paths)
+		for _, g in ipairs(G.GATES) do
+			if hit[g.id] then for _, f in ipairs(g.light or {}) do print("part: " .. G.part(f)) end end
+		end
+		return 0
 	elseif mode == "--skip" then
 		local hit = G.affected(paths)
 		for _, g in ipairs(G.GATES) do
@@ -134,7 +146,7 @@ local function main(argv)
 		end
 		return 0
 	end
-	io.write("usage: lua5.1 tools/gates.lua --list | --affected <changed path>... | --skip <changed path>...\n")
+	io.write("usage: lua5.1 tools/gates.lua --list | --affected <changed path>... | --skip <changed path>... | --light <changed path>...\n")
 	return (mode == "--help" or mode == "-h") and 0 or 2
 end
 
