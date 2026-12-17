@@ -179,8 +179,14 @@ local function setOpen(on)
 	return true
 end
 
-local function join(name) if type(JoinTemporaryChannel) == "function" then pcall(JoinTemporaryChannel, name) end end
-local function leave(name) if type(LeaveChannelByName) == "function" then pcall(LeaveChannelByName, name) end end
+-- (17 Dec 2026) through the Lab's guard (lab/WuberLab/ChanGuard.lua): never on a streaming character, on the live game
+-- only with /lab chantests on, never a name of the game's or the player's
+-- (looked up at each use: a test loads the bar without the Lab; no guard = every channel call refused)
+local NO_GUARD = { allowed = function() return false end, mayTouch = function() return false end,
+	join = function() return false end, leave = function() return false end }
+local G = setmetatable({}, { __index = function(_, k) return (rawget(_G, "WuberLabChanGuard") or NO_GUARD)[k] end })
+local function join(name) return G ~= nil and G.join(name) end
+local function leave(name) return G ~= nil and G.leave(name) end
 
 local function fillSlots(done)
 	local n = math.max(0, 20 - #channelNames())
@@ -745,6 +751,7 @@ local function register()
 end
 
 local function start()
+	if not (G and G.allowed("Auto test")) then return say("not started: channel tests are off (lab/WuberLab/ChanGuard.lua)") end
 	if inCombat() then return say("not in a fight: press Auto test again after it") end
 	if not W() then return say("Wuber is not loaded") end
 	if state() then restore() end

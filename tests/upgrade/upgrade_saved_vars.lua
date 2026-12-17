@@ -21,15 +21,17 @@ local function copy(v)
 	return out
 end
 
--- every path where two saved tables differ (empty = identical)
+-- every path where two saved tables differ (empty = identical). Left out: findLog, tipsPending, and the session clock
+-- WuberDB.keepFreeSince (Net/Base.lua: the game's time at logout, for a /reload only; a fresh login throws it away)
+local SKIP = { findLog = true, tipsPending = true, keepFreeSince = true }
 local function diff(a, b, path, out)
 	out = out or {}
 	if type(a) ~= "table" or type(b) ~= "table" then
 		if a ~= b then out[#out + 1] = path .. ": " .. tostring(a) .. " -> " .. tostring(b) end
 		return out
 	end
-	for k, v in pairs(a) do if k ~= "findLog" and k ~= "tipsPending" then diff(v, b[k], path .. "." .. tostring(k), out) end end
-	for k, v in pairs(b) do if k ~= "findLog" and k ~= "tipsPending" and a[k] == nil then diff(nil, v, path .. "." .. tostring(k), out) end end
+	for k, v in pairs(a) do if not SKIP[k] then diff(v, b[k], path .. "." .. tostring(k), out) end end
+	for k, v in pairs(b) do if not SKIP[k] and a[k] == nil then diff(nil, v, path .. "." .. tostring(k), out) end end
 	return out
 end
 

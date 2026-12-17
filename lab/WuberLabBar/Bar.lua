@@ -227,10 +227,29 @@ local function setTaint(want)
 	return ok and (taintOn() == (want == "1")) or false
 end
 -- Auto check and Start test switch it on themselves (21 Nov: Auto check ran with it off, because "Taint" was a step after it)
+-- (lab side-effects audit) taintLog is a game setting the game keeps after logout (Config.wtf). The bar remembers that IT
+-- switched the log on (taintByLab = when), and End test puts it back to off; a mark older than TAINT_STALE (an Auto round has no
+-- end click) is put back at the next login. A press on the Taint log item is the player's own choice: the mark is dropped.
+local TAINT_STALE = 12 * 3600
 local function taintForRun()
 	if taintOn() then return end
-	if setTaint("1") then say("taint log turned ON for this session (blocked actions are noted from now)") end
+	if setTaint("1") then
+		WuberLabBarDB = WuberLabBarDB or {}
+		WuberLabBarDB.taintByLab = epochNow() or 0
+		say("taint log turned ON for this test (End test puts it back to off)")
+	end
 	C_Timer.After(0.2, refresh)
+end
+-- puts the taint log back to off when the bar switched it on; true when it did
+local function taintBack(why)
+	local d = WuberLabBarDB
+	if type(d) ~= "table" or d.taintByLab == nil then return false end
+	d.taintByLab = nil
+	if taintOn() and setTaint("0") then
+		say("taint log put back to off (" .. why .. ")")
+		return true
+	end
+	return false
 end
 -- (job 129) Game facts: its passive checks are switched on for good by one press of its button. Auto check and Start
 -- test do that press themselves the first time (it prints what is known so far), so no step has to ask for it.
@@ -314,6 +333,7 @@ button("End test", 104, "End test: marks \"potato end\" with a screenshot, switc
 	ding()
 	if trailOn() then lab("trail off") end
 	recStop()
+	taintBack("the test ended")
 	say("test ended - say \"potato\"; after the reload (More, then Reload) log out normally (not Alt-F4) so the logs save")
 	C_Timer.After(0.3, refresh)
 	reloadSoon("test ended")
@@ -410,7 +430,7 @@ item("Portal turn", "Portal turn: Wuber opens on the Ride page's portal and leav
 	lab("portal")
 end)
 -- (job 2609b, research B4) Send matrix: the game's chat rules, answered by the game. Two accounts only.
-item("Send matrix", "Send matrix (two accounts only): with your second account in your party, out of combat, in a quiet place, target it and click. Sends one harmless test line and one test addon message in Whisper, Party, Raid, Say, Yell, Emote and WuberNet, from this click and again from a timer, then a size test, a burst of 12 addon messages and a whisper to a name nobody has, and records what the game allowed. About 45 seconds. Never sends anything to other players.", function()
+item("Send matrix", "Send matrix (two accounts only): with your second account in your party, out of combat, in a quiet place, target it and click. Sends one harmless test line in Whisper, Party and Raid (your second account only) and one invisible test addon message in those and in Say, Yell, Emote and WuberNet, from this click and again from a timer, then a size test, a burst of 12 addon messages and a whisper to a name nobody has, and records what the game allowed. About 45 seconds. No chat line in Say, Yell, Emote or a channel: other players and the stream see none.", function()
 	factsForGood()
 	local L = rawget(_G, "WuberLab")
 	local G = type(L) == "table" and L.GameFacts
@@ -427,6 +447,7 @@ trailBtn = item("Trail: off", "Turns the usage trail on or off (saved for this a
 end)
 taintBtn = item("Taint log: off", "Taint log on or off (the same as typing /console taintLog 1). While it is on, the game notes every blocked action for Claude. Start test and Auto check turn it on by themselves. Reload after switching it on.", function()
 	local want = taintOn() and "0" or "1"
+	if type(WuberLabBarDB) == "table" then WuberLabBarDB.taintByLab = nil end -- the player's own choice from now
 	if setTaint(want) then
 		say(want == "1" and "taint log ON - now More, then Reload" or "taint log off")
 	else
@@ -751,6 +772,9 @@ ev:SetScript("OnEvent", function(_, event)
 	if WuberLabBarDB.hidden then bar:Hide() end
 	syncTicks() -- the saved variables are here now
 	if WuberLabBarDB.steps then note:Show() end
+	-- a taint log the bar switched on for a test that never ended (an Auto round, a crash) goes back to off after TAINT_STALE
+	local tb, now = WuberLabBarDB.taintByLab, epochNow()
+	if type(tb) == "number" and now and (now - tb >= TAINT_STALE or now < tb) then taintBack("left on by an earlier test") end
 	-- the usage trail comes on by itself at every login (and /reload), unless "/labbar auto off"
 	-- (job 200) the flight recorder comes on by itself too, a few seconds after the login
 	C_Timer.After(5, recAuto)

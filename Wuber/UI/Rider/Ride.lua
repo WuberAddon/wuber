@@ -1455,6 +1455,8 @@ local function buildFound(body)
 		end
 		local where = pos == 1 and W.L["You're next"] or W.Lf("You're %s in line", ordinal(pos))
 		if left and Mod.crewWait(rv) then left = nil end -- (2.5.2) no countdown while the summon waits for a clicker
+		-- (status truth) a countdown that ran out over a minute ago promises nothing more: the place alone, no 0:00
+		if left and left < -60 then left = nil end
 		if left then
 			left = math.max(0, math.floor(left + 0.5))
 			local when = left <= 0 and W.L["any moment now"] or (left < 60 and W.L["under a minute"] or W.Lf("about %d min", math.ceil(left / 60)))

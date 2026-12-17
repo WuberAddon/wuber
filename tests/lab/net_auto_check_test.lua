@@ -19,11 +19,23 @@ local function load(c)
 	return c.env.WuberLabNetTest
 end
 
+-- (17 Dec 2026) the Lab's channel guard (lab/WuberLab/ChanGuard.lua), loaded as the Lab loads it, with the live game's
+-- switch on (/lab chantests on): without it every channel call of the bar is refused
+local function guard(c)
+	local chunk = assert(loadfile(H.root .. "/lab/WuberLab/ChanGuard.lua"))
+	setfenv(chunk, c.env)
+	chunk("WuberLab", { W = function() return rawget(c.env, "Wuber") end })
+	c.env.WuberLabDB = c.env.WuberLabDB or {}
+	c.env.WuberLabDB.chanTests = true
+end
+
 test("lab auto check: A and B run the whole check and save every step", function()
 	local w = T.newWorld()
 	local a = w:addClient("Anita Lift", { spot = "Undercity", class = "WARLOCK" })
 	local b = w:addClient("Second Rider", { spot = "Undercity", class = "PRIEST" })
 	T.settle(w)
+	guard(a)
+	guard(b)
 	local PA, PB = load(a), load(b)
 	PA.actions["Make channel"]()
 	w:advance(6)

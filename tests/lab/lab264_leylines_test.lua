@@ -48,6 +48,7 @@ end)
 test("lab leylines: nochannel leaves the Wuber channel and Wuber does not join it again", function()
 	local w, c, L = makeClient()
 	local W = c.W
+	c.env.WuberLabChanGuard.setSwitch(true) -- (17 Dec 2026, ChanGuard.lua) the leave is a channel test: on the live game only after /lab chantests on
 	w:advance(30)
 	ok(W.OnNetwork(), "on the network first")
 	ok(L.LeylinesNoChannel(), "nochannel done")

@@ -697,7 +697,8 @@ function N.cycle(W)
 	-- the member count, where this client has a call for it (not proven in Forever: "?" otherwise)
 	local members = "?"
 	local getNum, getName = rawget(_G, "GetNumChannelMembers"), rawget(_G, "GetChannelName")
-	if type(getNum) == "function" and type(getName) == "function" and st.joined then
+	-- (17 Dec 2026, ChanGuard.lua) a member call only where channel tests may run: it takes a pane row, not this number
+	if type(getNum) == "function" and type(getName) == "function" and st.joined and L.ChanGuard and L.ChanGuard.allowed("member count", true) then
 		local okI, id = pcall(getName, W.CHANNEL)
 		if okI and num(id) and num(id) > 0 then
 			local okM, m = pcall(getNum, num(id))
