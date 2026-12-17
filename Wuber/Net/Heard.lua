@@ -1,7 +1,7 @@
 -- Module: Net.Heard
 -- Purpose: Sellers heard in public chat (setting heardSellers, off by default): a short-lived list in memory for the rider's
 --   "Heard in chat" block. Not drivers: nothing here reaches W.drivers, a map, a count or a ride record.
--- API: W.Heard (On, List, Line, Whisper, Whispered, WasWhispered, Hide, Clear, Card, SayThanks, CardDone, DropCard, THANKS),
+-- API: W.Heard (On, List, Line, Whisper, CapLeft, Whispered, WasWhispered, Hide, Clear, Card, SayThanks, CardDone, DropCard, THANKS),
 --   NETK.{HEARD_TTL, HEARD_MAX, HEARD_WHISPER_GAP, HEARD_WHISPER_CAP, HEARD_LINE_MAX, HEARD_READ_RATE, THANKS_TTL, THANKS_LAND,
 --   THANKS_MAX}
 -- Internals: (none)
@@ -155,6 +155,17 @@ function Heard.Line(text, sender, guid, chanName, chanBase)
 	return row
 end
 
+-- Seconds until the next whisper may go when HEARD_WHISPER_CAP went in the last minute; nil: one may go now.
+function Heard.CapLeft()
+	local t = now()
+	local recent = {}
+	for _, at in ipairs(sentAt) do
+		if t - at < 60 then recent[#recent + 1] = at end
+	end
+	local frees = recent[#recent - NETK.HEARD_WHISPER_CAP + 1]
+	return frees and 60 - (t - frees) or nil
+end
+
 -- The whisper a click may send for this seller: its words and the name to whisper, or nil and why ("gone", "gap", "cap", "off").
 -- Nothing is booked here: the click's PostClick calls Heard.Whispered.
 function Heard.Whisper(key)
@@ -167,11 +178,7 @@ function Heard.Whisper(key)
 	if not row then return nil, "gone" end
 	local t = now()
 	if whispered[key] and t - whispered[key] < NETK.HEARD_WHISPER_GAP then return nil, "gap" end
-	local n = 0
-	for _, at in ipairs(sentAt) do
-		if t - at < 60 then n = n + 1 end
-	end
-	if n >= NETK.HEARD_WHISPER_CAP then return nil, "cap" end
+	if Heard.CapLeft() then return nil, "cap" end
 	local to = W.MacroName(row.name)
 	if not to then return nil, "gone" end
 	local line = "WTB summon to " .. row.place

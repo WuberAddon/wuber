@@ -109,6 +109,75 @@ test("heard ui: a real click sends exactly one whisper and the row says so", fun
 	T.clean(w)
 end)
 
+test("heard ui: after three whispers in a minute the next Whisper button is off, says when, and works again by itself", function()
+	local w, d, r = world(true, false)
+	local names = { "Dan Seller", "Bea Seller", "Cal Seller", "Eve Seller" }
+	for _, n in ipairs(names) do w:addBot(n, { class = "WARLOCK" }) end
+	open(w, r)
+	for _, n in ipairs(names) do say(w, n, "WTS summons to Undercity 2g") w:advance(0.5) end
+	w:advance(3)
+	local pool = r.W.UI.state.screens.home.heardPool
+	local function press(row)
+		ok(r:scrollIntoView(row.button), "scrolled to the row")
+		w:advance(1.5)
+		r:clickOn(row.button)
+		w:advance(1)
+	end
+	for i = 1, 3 do
+		eq(pool[i].button.inactive and true or false, false, "button " .. i .. " is on")
+		press(pool[i])
+	end
+	eq(#w.whispers, 3, "three whispers")
+	local last = pool[4]
+	eq(last.button.inactive, true, "the fourth is off: a click would do nothing")
+	eq(r.W.UI.HeardBlock.Target(), nil, "and has no secure button over it")
+	press(last)
+	eq(#w.whispers, 3, "nothing more is sent")
+	-- its tooltip: later, and about how long
+	local left = r.W.Heard.CapLeft()
+	ok(left and left > 0 and left < 60, "seconds left: " .. tostring(left))
+	local tip = last.button.wuberTip.text()
+	ok(tip:find("Try again a little later.", 1, true), "says later: " .. tip)
+	ok(tip:find("about " .. math.ceil(left) .. " sec", 1, true), "says how long: " .. tip)
+	w:advance(left + 1.5)
+	eq(r.W.Heard.CapLeft(), nil, "the minute is over")
+	eq(last.button.inactive and true or false, false, "on again by itself")
+	ok(not last.button.wuberTip.text():find("Try again", 1, true), "no such words now")
+	press(last)
+	eq(#w.whispers, 4, "and it sends")
+	T.clean(w)
+end)
+
+test("heard ui: the limit ends in a fight: no protected change, and the button works after it", function()
+	local w, d, r = world(true, false)
+	local names = { "Dan Seller", "Bea Seller", "Cal Seller", "Eve Seller" }
+	for _, n in ipairs(names) do w:addBot(n, { class = "WARLOCK" }) end
+	open(w, r)
+	for _, n in ipairs(names) do say(w, n, "WTS summons to Undercity 2g") w:advance(0.5) end
+	w:advance(3)
+	local pool = r.W.UI.state.screens.home.heardPool
+	for i = 1, 3 do
+		r:scrollIntoView(pool[i].button)
+		w:advance(1.5)
+		r:clickOn(pool[i].button)
+		w:advance(1)
+	end
+	eq(#w.whispers, 3)
+	w:enterCombat(r)
+	w:advance(65)
+	eq(#w.violations, 0, "nothing protected was touched: " .. tostring(w.violations[1]))
+	eq(#w.blocked, 0, "nothing was blocked: " .. tostring(w.blocked[1]))
+	w:leaveCombat(r)
+	w:advance(2)
+	if not r.W.UI.state.win:IsShown() then r.W.UI.Toggle(true) w:advance(2.5) end
+	r:scrollIntoView(pool[4].button)
+	w:advance(1.5)
+	r:clickOn(pool[4].button)
+	w:advance(1)
+	eq(#w.whispers, 4, "it sends after the fight")
+	T.clean(w)
+end)
+
 test("heard ui: in combat the button sends nothing", function()
 	local w, d, r = world(true, false)
 	open(w, r)

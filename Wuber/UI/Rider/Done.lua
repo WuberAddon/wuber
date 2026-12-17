@@ -797,8 +797,10 @@ local function buildThanks(body)
 		s.why:SetPara(W.Lf("%s sells summons in chat and isn't on Wuber yet.", who))
 		s.found:SetPara(W.Lf("You found %s in \"Heard in chat\"", who))
 		-- each part hangs under the real height of the one above it, so a longer language grows the card and cuts nothing
+		-- (the question as the game draws it: Korean letters are drawn larger than the size asked for, which T.TextHeight counts with)
+		local qH = math.max(T.TextHeight and T.TextHeight(s.q) or 0, math.ceil(N(T.Try(s.q, "GetStringHeight")) or 0))
 		local y = 42
-		for _, part in ipairs({ { s.q, 10, T.TextHeight and T.TextHeight(s.q) }, { s.why, 14 }, { s.say, 10, 40 }, { s.hint, 18 } }) do
+		for _, part in ipairs({ { s.q, 10, qH > 0 and qH or nil }, { s.why, 14 }, { s.say, 10, 40 }, { s.hint, 18 } }) do
 			local r = part[1]
 			r:ClearAllPoints()
 			r:SetPoint("TOP", box, "TOP", 0, -y)
