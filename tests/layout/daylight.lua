@@ -60,6 +60,33 @@ local function overlapHits(c)
 	return out
 end
 
+-- (the Daylight sweep) the top-level Wuber frames (the window, the Drive bar, a toast, a card) drawn over any shown Daylight frame:
+-- the whole tour runs with the fake pack when WUBER_LAYOUT_DAYLIGHT is set (tests/layout/run.lua newClient)
+function D.overlapTop(c)
+	local out, foreign = {}, {}
+	local up = c.env.UIParent
+	for _, f in ipairs(c.frames) do
+		local nm = S[f].name
+		if nm and nm:find("^DaylightUI") and H.visible(f) and (f:GetEffectiveAlpha() or 0) > 0.05 and rectOf(f) then foreign[#foreign + 1] = f end
+	end
+	for _, f in ipairs(c.frames) do
+		local nm = S[f].name
+		if S[f].parent == up and not (nm and nm:find("^Daylight")) and H.visible(f) and (f:GetEffectiveAlpha() or 0) > 0.05 and E.tagOf(f) == "Wuber" then
+			local a = rectOf(f)
+			nm = nm or ("(unnamed " .. tostring(S[f].otype) .. " " .. math.floor(a and (a.r - a.l) or 0) .. "x" .. math.floor(a and (a.t - a.b) or 0) .. ")")
+			if a then
+				for _, g in ipairs(foreign) do
+					local b = rectOf(g)
+					if b and a.l < b.r and b.l < a.r and a.b < b.t and b.b < a.t then
+						out[#out + 1] = { kind = "daylight", what = nm, detail = nm .. " is drawn over " .. S[g].name, key = nm .. " over " .. S[g].name }
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
 local function record(res, shot, hits)
 	local seen = {}
 	for _, h in ipairs(hits) do

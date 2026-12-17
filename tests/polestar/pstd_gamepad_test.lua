@@ -12,7 +12,7 @@ local TM = dofile(H.root .. "/tests/lib/topmost.lua")
 local function pad(on)
 	return function(env)
 		if not on then return end
-		env.Enum.InputDeviceInterfaceType = { MouseKeyboard = 0, GamePad = 1 }
+		env.Enum.InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 }
 		env.C_InputInterfaceStyle = { GetCurrentStyle = function() return 1 end }
 	end
 end
