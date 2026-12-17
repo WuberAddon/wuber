@@ -362,15 +362,23 @@ DR.RELAY_RING_HOLD = 2
 
 local lastLeadSoundAt = nil
 
+-- May the sound for a possible buyer not come now (W.QuietWhy)? For an open driver who is not paused only a fight or an
+-- instance holds it back; for anyone else it is news like any other.
+local function buyerWaits()
+	local driving = DR.IsOpen() and not DR.IsPaused() and DR.AutoPauseReason() == nil
+	return W.QuietWhy(driving) ~= nil
+end
+
 local function ringLead()
 	if not W.Sound then return false end
 	if not (DR.Role and DR.Role() == "driver") then return false end
 	if W.db and W.db.leadSound == false then return false end
 	if W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off") then return false end
+	if buyerWaits() then return false end
 	local now = GetTime()
 	if lastLeadSoundAt and now - lastLeadSoundAt < (DR.LEAD_SOUND_GAP or 3) then return false end
 	lastLeadSoundAt = now
-	W.Sound("lead", true)
+	W.Sound("lead")
 	return true
 end
 
@@ -441,8 +449,9 @@ function Mod.RaidJoinSound(roster, isOpen, now)
 			if play and not played and not inviteRoster[m.key]
 				and not (m.guid and inviteRoster[m.guid])
 				and not (DR.NeverRider and DR.NeverRider(m.key))
-				and now - lastJoinSoundAt >= JOIN_SOUND_CD then
-				W.Sound("invite", true)
+				and now - lastJoinSoundAt >= JOIN_SOUND_CD
+				and (DR.customers[m.key] or not buyerWaits()) then -- (a rider on the list asked this driver: always heard)
+				W.Sound("invite")
 				lastJoinSoundAt = now
 				played = true
 			end

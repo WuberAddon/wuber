@@ -69,7 +69,7 @@ not the folder.
 
 | Folder | Modules | Lines |
 |---|---|---|
-| `Wuber/Core/` | 13 | 6888 |
+| `Wuber/Core/` | 13 | 6890 |
 | `Wuber/Locales/` | 9 | 43329 |
 | `Wuber/Net/` | 39 | 25475 |
 | `Wuber/Theme/` | 6 | 6772 |
@@ -78,13 +78,13 @@ not the folder.
 | `Wuber/UI/Rider/` | 17 | 14293 |
 | `Wuber/UI/Settings/` | 4 | 4902 |
 | `Wuber/UI/Map/` | 4 | 2674 |
-| `Wuber/Drive/` | 30 | 23944 |
+| `Wuber/Drive/` | 30 | 23953 |
 | `Wuber/UI/Driver/` | 16 | 17416 |
 | `Wuber/Eats/` | 11 | 2926 |
 | `Wuber/UI/Eats/` | 5 | 1868 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 189 | 171496 |
+| total | 189 | 171507 |
 
 ### Modules in load order
 
@@ -197,7 +197,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/stats_test.lua` (not written yet); standalone: no
 
 #### 14. Core.Runtime
-`Wuber/Core/Runtime.lua`, 861 lines. Print/Error/Safe/Debug, timers, the event bus (W.On, W.Listen, W.Fire, W.OnLogin), names, money and text helpers, sounds, combat/group facts, the blocked-action guard, and start-up (ADDON_LOADED -> InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
+`Wuber/Core/Runtime.lua`, 863 lines. Print/Error/Safe/Debug, timers, the event bus (W.On, W.Listen, W.Fire, W.OnLogin), names, money and text helpers, sounds, combat/group facts, the blocked-action guard, and start-up (ADDON_LOADED -> InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
 
 - API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen, W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.StreamOn, W.ShowName, W.ShowService, W.streamAlias, W.UnitName, W.Me, W.Int, W.Split, W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.QuietWhy, W.InCombat, W.InGroup, W.AfterCombat, W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 - Uses: (none); Later: Core.Perf
@@ -1045,7 +1045,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/queue_test.lua`; standalone: no
 
 #### 120. Drive.Leads
-`Wuber/Drive/Leads.lua`, 454 lines. Lead whisper-back notes, reason codes, and relayed public-request reply (Wuber 2.6.3).
+`Wuber/Drive/Leads.lua`, 463 lines. Lead whisper-back notes, reason codes, and relayed public-request reply (Wuber 2.6.3).
 
 - API: W.Drive, DR.REPLY_CODES, DR.HEARD_GAP, DR.LEAD_TTL_WHISPER, DR.LEAD_TTL_BUSY, DR.LEAD_AGAIN, DR.LEAD_SOUND_GAP, DR.RELAY_RING_HOLD, DR.ReplyNote, DR.ReplyStatus, DR.ReplyTip, DR.RelayReply, DR.ManualReplyState, DR.Forward, DR.Heard, DR.LeadLife, DR.LeadAgain
 - Uses: Drive.AutoReply, Drive.Queue; Later: (none)

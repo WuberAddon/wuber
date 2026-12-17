@@ -1,5 +1,5 @@
 -- The quiet rules (2.8): one answer, W.QuietWhy, decides when news may come (a favourite or a watched place online, an advert that
--- is due, a possible buyer heard in chat): not in a fight, a loading screen, a dungeon or while away; never as a pile; never over
+-- is due; a possible buyer heard in chat has its own rule, away_driver_test.lua): not in a fight, a loading screen, a dungeon or while away; never as a pile; never over
 -- a toast that matters now. A summon that is ready and a rider who asked always get through.
 -- Everything is read off the screen, and clicked with c:clickOn.
 local T = ...
@@ -184,7 +184,7 @@ test("quiet rules: an advert reminder from minutes ago is old news and is droppe
 	T.clean(w)
 end)
 
-test("quiet rules: a possible buyer heard in chat makes no chime in a fight, and does out of one", function()
+test("quiet rules: a sound marked as news makes no noise in a fight, and plays out of one", function()
 	local w, c = driver()
 	local W = c.W
 	w:enterCombat(c)
