@@ -27,6 +27,9 @@ local function setup(opts)
 	return w, c, function() clean(w) end
 end
 
+-- (17 Dec 2026, lab/WuberLab/ChanGuard.lua) a roster read or a join of the Lab is a channel test: on the live game it runs only after /lab chantests on
+local function chanTestsOn(c) c.env.WuberLabChanGuard.setSwitch(true) end
+
 local function lines(c, kind, part)
 	local db = c.env.WuberLabDB
 	local ch = db and db.chars and db.chars[c.player.name]
@@ -192,6 +195,7 @@ end)
 
 test("lab 263fix netwatch: member count once a minute when off=false, skipped when off=true, once when no call", function()
 	local w, c, done = setup()
+	chanTestsOn(c)
 	c.env.GetChannelRosterInfo = function(idx, i)
 		if idx == 6 and i <= 42 then return "Player" .. i, false end
 		return nil
@@ -206,6 +210,7 @@ test("lab 263fix netwatch: member count once a minute when off=false, skipped wh
 	done()
 
 	local w2, c2, done2 = setup()
+	chanTestsOn(c2)
 	c2.env.GetChannelRosterInfo = nil
 	if c2.env.C_ChatInfo then c2.env.C_ChatInfo.GetChannelRosterInfo = nil end
 	c2.env.GetNumChannelMembers = nil
@@ -368,6 +373,7 @@ end)
 
 test("lab 263fix netwatch: probe button joins on 1st press, sends on 2nd, handles refused join, silent when unpressed", function()
 	local w, c, done = setup()
+	chanTestsOn(c)
 	local btn = findPanelButton(c, "Channel probe")
 	ok(btn ~= nil, "Channel probe button exists on panel")
 
@@ -402,6 +408,7 @@ test("lab 263fix netwatch: probe button joins on 1st press, sends on 2nd, handle
 
 	-- Refused join (index 0): second press writes probe not in WuberLabNet and sends nothing
 	local w2, c2, done2 = setup()
+	chanTestsOn(c2)
 	local btn2 = findPanelButton(c2, "Channel probe")
 	c2.env.JoinTemporaryChannel = function() end
 	c2.env.JoinChannelByName = function() end
