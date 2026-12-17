@@ -4554,6 +4554,10 @@ L["YOU ARE OPEN in %s for %s"] = "영업 중 · %s (%s)"
 L["%d rider asked for a ride in the last 10 minutes"] = "최근 10분간 승객 %d명이 탑승을 요청함"
 L["%d riders asked for a ride in the last 10 minutes"] = "최근 10분간 승객 %d명이 탑승을 요청함"
 
+-- Net/Slots.lua (the line while Wuber is off its own channel)
+L["Too many chat channels for Wuber. Leave one: type /leave and its number."] = "대화 채널이 너무 많아 Wuber가 들어갈 수 없습니다. 하나에서 나가세요: /leave 뒤에 채널 번호 입력."
+L["Wuber isn't on its channel. It keeps trying; whispers still work."] = "Wuber가 자기 채널에 없습니다. 계속 시도 중이며 귓속말은 작동합니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "영업 중 · 승객에게 %s (%s)로 표시됨"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "승객 요청 수신: 최근 10분간 %d명 문의"

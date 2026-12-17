@@ -4554,6 +4554,10 @@ L["YOU ARE OPEN in %s for %s"] = "接單中 · %s（%s）"
 L["%d rider asked for a ride in the last 10 minutes"] = "過去 10 分鐘有 %d 位乘客想搭車"
 L["%d riders asked for a ride in the last 10 minutes"] = "過去 10 分鐘有 %d 位乘客想搭車"
 
+-- Net/Slots.lua (the line while Wuber is off its own channel)
+L["Too many chat channels for Wuber. Leave one: type /leave and its number."] = "聊天頻道太多，Wuber 無法加入。請退出一個：輸入 /leave 加頻道編號。"
+L["Wuber isn't on its channel. It keeps trying; whispers still work."] = "Wuber 不在自己的頻道裡。它會繼續嘗試，密語仍然可用。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "接單中 · 乘客看到你在 %s（%s）"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "乘客可見：過去 10 分鐘有 %d 人詢問"

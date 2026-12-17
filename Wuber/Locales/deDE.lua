@@ -4555,6 +4555,10 @@ L["YOU ARE OPEN in %s for %s"] = "DU BIST OFFEN in %s für %s"
 L["%d rider asked for a ride in the last 10 minutes"] = "%d Fahrgast hat in den letzten 10 Min. nach einer Fahrt gefragt"
 L["%d riders asked for a ride in the last 10 minutes"] = "%d Fahrgäste haben in den letzten 10 Min. nach einer Fahrt gefragt"
 
+-- Net/Slots.lua (the line while Wuber is off its own channel)
+L["Too many chat channels for Wuber. Leave one: type /leave and its number."] = "Zu viele Chatkanäle für Wuber. Verlasse einen: gib /leave und seine Nummer ein."
+L["Wuber isn't on its channel. It keeps trying; whispers still work."] = "Wuber ist nicht in seinem Kanal. Es versucht es weiter; Flüstern geht noch."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "DU BIST OFFEN · Fahrgäste sehen dich in %s für %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Von Fahrgästen gehört: %d Anfragen in den letzten 10 Min."

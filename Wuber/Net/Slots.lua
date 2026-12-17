@@ -5,14 +5,16 @@
 --   never count against the player. Reads the game's channel list and that one system line only: nothing is joined,
 --   left or sent. The tip waits for the login to settle (the game's channels and Wuber's own come in late), never
 --   shows in a fight, shows at most once per character (the saved flag `slotTipShown`) and not at all with tips off.
--- API: W.FreeChannelSlots
+--   (2.8) W.ChannelNote: the one calm line the window shows while Wuber cannot get on its own channel (the chat list is
+--   full, or it is kept off longer than the normal wait). Worked out when a screen asks: no timer, nothing joined or left.
+-- API: W.FreeChannelSlots, W.ChannelNote
 -- Internals: SLOTS (the constants)
 -- Uses: Core.Base, Core.Runtime
--- Later: (none)
--- Events: listens CHAT_MSG_SYSTEM (the game's own channel limit line, by the client's own string); W.OnLogin,
---   W.AfterCombat
+-- Later: Net.Base (isOurChannel), Net.Channels (mayJoin), Net.ChannelSlots (on, inUse, tester): read only, when a screen asks
+-- Events: listens CHAT_MSG_SYSTEM (the game's own channel limit line, by the client's own string), PLAYER_ENTERING_WORLD
+--   (a login or /reload starts the quiet time again); W.OnLogin, W.AfterCombat
 -- Standalone: no
--- Test: tests/net/slot_words_265_test.lua
+-- Test: tests/net/slot_words_265_test.lua, tests/net/channel_note_test.lua
 -- From: new in Wuber 2.6.5
 --
 local _, W = ...
@@ -25,6 +27,7 @@ local SLOTS = {
 	ENGLISH_LINE = "^You can only be in (%d+) channels at a time%.$", -- for a client without the global
 	WANTED = 3,  -- free slots Wuber works best with
 	SETTLE = 90, -- s after login: past the 60 s the channel join waits for the game's own channels
+	FULL_FOR = 10, -- s the chat list has to stay full before the window says so (a join or a leave is on its way)
 }
 Mod.SLOTS = SLOTS
 
@@ -91,3 +94,66 @@ local function tip()
 end
 
 W.OnLogin(function() W.After(SLOTS.SETTLE, tip) end)
+
+---------------------------------------------------------------------------
+-- The window's line while Wuber cannot get on its own channel
+---------------------------------------------------------------------------
+
+local quietFrom              -- the login or /reload the quiet time counts from
+local offSince, fullSince    -- since when Wuber wants its channel and is not on it; since when the list is full as well
+local noteShown = false      -- the line is up: a fight that starts now does not take it away and bring it back
+
+W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReloadingUi)
+	if isInitialLogin or isReloadingUi then quietFrom, offSince, fullSince, noteShown = GetTime(), nil, nil, false end
+end)
+
+local function netMod(name) return type(W.modules) == "table" and W.modules[name] and W.Mod(name) or {} end
+
+-- Whether Wuber is where it wants to be: on the channel it speaks on, or (a rider) on any of Wuber's own names.
+local function onChannel(CS)
+	if W.OnNetwork() then return true end
+	if CS.tester and CS.tester() then return false end -- (riders look for an open driver on that one name)
+	local isOurs = netMod("Net.Base").isOurChannel or ours -- (a channel of the player's own that only starts with "Wuber" is none)
+	local res = { pcall(GetChannelList) }
+	for i = 2, table.maxn(res), 3 do
+		local name = res[1] and res[i + 1]
+		if type(name) == "string" and isOurs(name) then return true end
+	end
+	return false
+end
+
+-- "full" (no room in the chat list for Wuber's channel), "kept" (off it for longer than the normal wait) or nil. Quiet for
+-- SETTLE s after a login or /reload, and it never comes up in a fight.
+local function trouble()
+	local t, CS = GetTime(), netMod("Net.ChannelSlots")
+	quietFrom = quietFrom or t
+	local walk = W.CHANNEL_CYCLE_ON == true
+	-- (no channel list, no faction yet, or Wuber not in use: no channel is wanted, so none is missing)
+	local wanted = type(GetChannelList) == "function" and (W.Faction() or "") ~= ""
+		and not (walk and CS.on and CS.on() and not CS.inUse())
+	if not wanted or onChannel(CS) then
+		offSince, fullSince = nil, nil
+		return nil
+	end
+	offSince = offSince or t
+	local C, full = netMod("Net.Channels"), false
+	if walk and C.mayJoin then full = not C.mayJoin() else full = W.FreeChannelSlots() == 0 end
+	if full then
+		fullSince = fullSince or t
+	elseif fullSince then
+		offSince, fullSince = t, nil -- (a slot came free: the join is on its way, and gets the normal wait again)
+	end
+	if t - quietFrom < SLOTS.SETTLE then return nil end
+	if full then return t - fullSince >= SLOTS.FULL_FOR and "full" or nil end
+	return t - offSince >= SLOTS.SETTLE and "kept" or nil
+end
+
+-- The line, in the player's language, or nil (nearly always). Every screen that shows it asks here.
+function W.ChannelNote()
+	local why = trouble()
+	if why and not noteShown and W.InCombat() then return nil end
+	noteShown = why ~= nil
+	if why == "full" then return W.L["Too many chat channels for Wuber. Leave one: type /leave and its number."], why end
+	if why == "kept" then return W.L["Wuber isn't on its channel. It keeps trying; whispers still work."], why end
+	return nil
+end

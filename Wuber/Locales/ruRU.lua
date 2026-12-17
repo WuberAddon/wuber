@@ -4654,6 +4654,10 @@ L["%d rider asked for a ride in the last 10 minutes"] = "%d пассажир п�
 L["%d riders asked for a ride in the last 10 minutes"] = "%d пассажиров просили поездку за последние 10 мин"
 L["plural few: %d riders asked for a ride in the last 10 minutes"] = "%d пассажира просили поездку за последние 10 мин"
 
+-- Net/Slots.lua (the line while Wuber is off its own channel)
+L["Too many chat channels for Wuber. Leave one: type /leave and its number."] = "Слишком много каналов чата для Wuber. Выйдите из одного: введите /leave и его номер."
+L["Wuber isn't on its channel. It keeps trying; whispers still work."] = "Wuber не в своем канале. Он продолжает попытки; шепот работает."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ВЫ ОТКРЫТЫ · вас видят в %s за %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Слышно пассажирам: %d запросов за последние 10 мин"

@@ -4078,6 +4078,45 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/channel_note_screens.lua: the line while Wuber cannot get on its own channel (W.ChannelNote)
+---------------------------------------------------------------------------
+
+do
+	local FULL = "Too many chat channels for Wuber. Leave one: type /leave and its number."
+	local KEPT = "Wuber isn't on its channel. It keeps trying; whispers still work."
+	local function baseOf(id)
+		for _, set in ipairs({ L.PHOTO_SCREENS, L.AUTO_SCREENS }) do
+			for _, s in ipairs(set or {}) do if s.id == id then return s end end
+		end
+	end
+	for _, sc in ipairs({
+		{ "where_channel_full", "where_to_empty", "rider", "Simple Home Where to?: too many chat channels for Wuber's own", FULL },
+		{ "where_channel_kept", "where_to_three", "rider", "Simple Home Where to? with drivers open: kept off Wuber's channel", KEPT },
+		{ "home_channel_full", "home", "rider", "Rider home, the drivers' list: too many chat channels for Wuber's own", FULL },
+		{ "home_channel_empty", "home_empty", "rider", "Rider home, nobody online: kept off Wuber's channel", KEPT },
+		{ "console_channel_full", "console_open", "driver", "Driver console, open: too many chat channels for Wuber's own", FULL },
+		{ "console_channel_kept", "console_closed", "driver", "Driver console, closed: kept off Wuber's channel", KEPT },
+	}) do
+		screen({ id = sc[1], side = sc[3], unfold = false, title = sc[4],
+			need = gate("the line while Wuber is off its own channel (W.ChannelNote)", function(W)
+				local b = baseOf(sc[2])
+				return type(W.ChannelNote) == "function" and b ~= nil and (type(b.need) ~= "function" or b.need(W) == true)
+			end),
+			run = function(w)
+				local r = baseOf(sc[2]).run(w)
+				if r ~= true then return r end
+				if shotStub(w, "ChannelNote", function() return w.L[sc[5]], "full" end) == false then return "no shot stub (L.PhotoKit)" end
+				refreshUI(w)
+				return true
+			end,
+			hide = function()
+				local b = baseOf(sc[2])
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 
