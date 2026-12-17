@@ -4244,6 +4244,8 @@ function World:runMacro(client, text)
 			if p then client:setTarget(p) end
 		elseif cmd == "/cast" then
 			self:cast(client, rest)
+		elseif cmd == "/dismount" then
+			client.mounted = false
 		elseif cmd == "/uninvite" or cmd == "/kick" then
 			self:uninvite(client, rest)
 		elseif cmd == "/invite" or cmd == "/inv" then
@@ -6405,6 +6407,7 @@ function World:addClient(name, opts)
 	env.InCombatLockdown = function() return p.combat end
 	env.GetCameraZoom = function() return client.cameraZoom or 15 end
 	env.IsMounted = function() return client.mounted == true end
+	env.IsPlayerMoving = function() return client.moving == true end
 	env.UnitAffectingCombat = function(unit) local u = client:unit(unit) return u and u.combat or false end
 	env.IsShiftKeyDown = function() return client.mods.shift == true end
 	env.IsControlKeyDown = function() return client.mods.ctrl == true end
@@ -6876,6 +6879,11 @@ function World:addClient(name, opts)
 			return -- unknown spell: no values (A1)
 		end,
 		GetSpellName = function(id) if id == 698 then return w.ritualName end end,
+		-- isUsable, insufficientPower (SpellDocumentation.lua:980); a test sets client.noMana
+		IsSpellUsable = function(spell)
+			local known = (spell == w.ritualName or spell == 698) and p.knowsRitual == true
+			return known and not client.noMana, known and client.noMana == true
+		end,
 		GetSpellCooldown = function(spell)
 			if spell ~= w.ritualName and spell ~= 698 then return end -- unknown spell: no values (A1)
 			local left = (p.cooldownUntil or 0) - w.time

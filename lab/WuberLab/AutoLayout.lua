@@ -862,7 +862,8 @@ do
 end
 
 ---------------------------------------------------------------------------
--- tests/layout/f3_e_screens.lua: the game's word on a rider's summon (console_summon_long, console_summon_seen, float_summon_held)
+-- tests/layout/f3_e_screens.lua: the game's word on a rider's summon (console_summon_long, console_summon_seen, float_summon_held,
+-- and #394's console_summon_mana, _clickers, _moving, _mounted, _dead)
 ---------------------------------------------------------------------------
 
 do
@@ -916,6 +917,30 @@ do
 				r = dress(w, v[2])
 				if r ~= true then return r end
 				if not declinedRow(w) then return "no console row shows the declined words" end
+				return true
+			end })
+	end
+	-- (#394) the big button saying what stands in the way of the next summon: { the scene's ending, the words, their number }
+	for _, v in ipairs({
+		{ "mana", "not enough mana for the summon" },
+		{ "clickers", "clickers near: %d of the 2 you need", 1 },
+		{ "moving", "stand still to cast" },
+		{ "mounted", "click: dismounts, targets and casts" },
+		{ "dead", "they are dead: no summon can reach them" },
+	}) do
+		screen({ id = "console_summon_" .. v[1], side = "driver", title = "Driver console: the big button before a summon (" .. v[1] .. ")",
+			need = gate("the checks before a summon (Drive.SummonTrouble, the tour's console_open)", function(W) return type(W.Drive) == "table" and type(W.Drive.SummonTrouble) == "function" and haveTour("console_open") end),
+			run = function(w)
+				local r = runOf("console_open")(w)
+				if r ~= true then return r end
+				local dead, calm = v[1] == "dead", v[1] == "moving" or v[1] == "mounted"
+				local sub = v[3] and w.Lf(v[2], v[3]) or w.L[v[2]]
+				if shotStub(w.Drive, "Plan", function()
+					return { marks = {}, type = not dead and "macro" or nil, color = calm and "go" or "wait",
+						title = w.Lf(dead and "%s is in the group" or "Summon %s", "Dan"), sub = sub }
+				end) == false then return "no shot stub (L.PhotoKit)" end
+				w.Drive.Button.Refresh()
+				refreshUI(w)
 				return true
 			end })
 	end

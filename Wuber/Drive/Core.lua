@@ -8,7 +8,7 @@
 --   DR.CaptainKey, DR.Captain, DR.IsCaptain, DR.CrewEntry, DR.IsCrewKey, DR.IsCrew, DR.TrustKey,
 --   DR.IsBellKey, DR.Crew, DR.SetCrewMember, DR.DropCrewMember, DR.AddPlainHelper, DR.AddPlainSummoner, DR.CREW_MAX,
 --   DR.SummonerHasApp, DR.InRaid, DR.InGroup, DR.GroupSize, DR.IsLeader, DR.IsLeaderKey, DR.Roster,
---   DR.Visible, DR.SameMap, DR.Here, DR.Online, DR.UnitClassKey, DR.Shards, DR.Ritual,
+--   DR.Visible, DR.SameMap, DR.Here, DR.Online, DR.Dead, DR.UnitClassKey, DR.Shards, DR.Ritual,
 --   DR.RitualCooldown, DR.Dest, DR.MaxGroup, DR.FinishedInGroup, DR.FreeSeats, DR.MergeRetired, DR.ImportRR, DR.Snapshot,
 --   DR.stayUntil, DR.IsStaying, DR.ClearStay, DR.ExpiredStayCrew, DR.ApplyStay,
 --   DR.RestoreQueue, DR.on
@@ -774,6 +774,15 @@ function DR.Online(unit)
 	local ok, v = pcall(UnitIsConnected, unit)
 	if not ok then return true end
 	return plain(v) ~= false
+end
+
+-- A group member the game says is dead or a ghost. The game never shows its summon window to the dead (its
+-- CONFIRM_SUMMON dialog has no whileDead), so a summon would be wasted. Unknown: not dead.
+function DR.Dead(unit)
+	local fn = rawget(_G, "UnitIsDeadOrGhost")
+	if not unit or type(fn) ~= "function" then return false end
+	local ok, v = pcall(fn, unit)
+	return ok and plain(v) == true
 end
 
 -- The class file of a group member ("WARLOCK"), or nil.

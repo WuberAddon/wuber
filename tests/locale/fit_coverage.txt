@@ -1,7 +1,7 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4285 keys in all.
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4290 keys in all.
 count	1853
 drawn	"Did someone order a spark?"
 drawn	"Going my way?"
@@ -912,9 +912,11 @@ drawn	click Trade in the trade window
 drawn	click the portal here when it opens
 drawn	click: accepts the trade
 drawn	click: calls the clickers, targets and casts
+drawn	click: dismounts, targets and casts
 drawn	click: makes %s the group leader, so riders get their invites
 drawn	click: summon next
 drawn	click: tells the price, targets and casts
+drawn	clickers near: %d of the 2 you need
 drawn	declined the invite before the summon
 drawn	for the Earnings chart
 drawn	for time saved
@@ -930,11 +932,13 @@ drawn	no rides yet
 drawn	no second summon while it is up: it would waste a Soul Shard
 drawn	nobody is summoned: tap Resume
 drawn	nobody new is invited: tap Resume
+drawn	not enough mana for the summon
 drawn	owes %s
 drawn	raiders say 123 in raid chat to ask
 drawn	right-click the portal (%s is casting)
 drawn	search
 drawn	so far
+drawn	stand still to cast
 drawn	summon %s from another window
 drawn	summoned tonight
 drawn	tap Open below
@@ -943,6 +947,7 @@ drawn	target %s
 drawn	the button works again after the fight
 drawn	the group leader invites
 drawn	the invite goes out as soon as there is room
+drawn	they are dead: no summon can reach them
 drawn	they open a trade with any of you and type the gold
 drawn	to %s
 drawn	to %s · %s
