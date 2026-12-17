@@ -872,7 +872,7 @@ function UI.Dismiss(quiet)
 		if ENDED[rv.state] then call(W.ClearRide) end
 	end
 	local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
-	if bs and bs.list then ui.dismissedBooking = bs.list end
+	if bs and not bs.active and bs.list then ui.dismissedBooking = bs.list end
 	ui.manual = "home"
 	ui.confirmKey = nil
 	if not quiet then UI.Refresh(true) end
@@ -1310,9 +1310,10 @@ local function dismissEnded()
 	end
 end
 
--- Show(screen, arg): opens the window on a screen: "home", "confirm" (arg = driver key),
+-- Show(screen, arg, passive): opens the window on a screen: "home", "confirm" (arg = driver key),
 -- or the ride's own screens ("finding", "found", "done", "sorry"), which follow W.ride.
-function UI.Show(screen, arg)
+-- passive: opened by Wuber itself (login tip, Stowaways off), never puts a finished result away.
+function UI.Show(screen, arg, passive)
 	screen = S(screen) or "home"
 	local shut = not UI.IsShown() -- (design 2, N) a window that was shut opens on the settled page: nothing slides
 	-- Settings ("/wuber help", "/wuber settings")
@@ -1355,7 +1356,7 @@ function UI.Show(screen, arg)
 		ui.placeName = nil
 		dropThanks()
 		-- a finished ride's Done or Sorry screen still up: put it away, the place's drivers come first
-		dismissEnded()
+		if not passive then dismissEnded() end
 		local place = S(arg)
 		if type(arg) == "table" then place = S(arg.name) end
 		UI.SetSearch(place or "")
@@ -1370,7 +1371,7 @@ function UI.Show(screen, arg)
 		UI.Toggle(true)
 		if ui.tab ~= "Ride" then UI.SelectTab("Ride") end
 		dropThanks()
-		dismissEnded()
+		if not passive then dismissEnded() end
 		local place = S(arg)
 		if type(arg) == "table" then place = S(arg.name) end
 		ui.confirmKey = nil
@@ -1388,14 +1389,14 @@ function UI.Show(screen, arg)
 		local key = S(arg)
 		if key and W.Key then key = W.drivers and W.drivers[key] and key or W.Key(key) end
 		-- a finished ride's Done or Sorry screen still up: put it away, the driver's card comes first
-		dismissEnded()
+		if not passive then dismissEnded() end
 		ui.confirmKey = key
 		ui.placeName = nil
 		ui.manual = "confirm"
 		screens.confirm.last = nil
 		if wantedScreen() == "confirm" then goTo("confirm", key, shut) end
 	elseif screen == "home" then
-		dismissEnded()
+		if not passive then dismissEnded() end
 		ui.manual = "home"
 		ui.confirmKey = nil
 		ui.placeName = nil
@@ -1404,7 +1405,7 @@ function UI.Show(screen, arg)
 		if wantedScreen() == "home" then goTo("home", nil, shut) end
 	elseif screens[screen] then
 		if pages[screen] then
-			dismissEnded()
+			if not passive then dismissEnded() end
 			ui.manual, ui.confirmKey, ui.placeName = screen, nil, nil
 			if wantedScreen() == screen then goTo(screen, arg, shut) end
 		else

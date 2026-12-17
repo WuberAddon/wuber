@@ -606,7 +606,7 @@ local function buildSorry(body)
 	function s.leaveScreen()
 		s.nobodyOpenPlace = nil
 		local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
-		if bs and bs.list then ui.dismissedBooking = bs.list end
+		if bs and not bs.active and bs.list then ui.dismissedBooking = bs.list end
 	end
 
 	function s.update()
