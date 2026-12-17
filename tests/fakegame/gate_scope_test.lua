@@ -57,6 +57,17 @@ test("gate scope: every gate names its tests, what it watches, and how its rows 
 	end
 end)
 
+test("gate scope: the light gates are files of their gate, and --light names them only when something they watch changed", function()
+	for _, g in ipairs(G.GATES) do
+		local own = {}
+		for _, f in ipairs(g.files) do own[f] = true end
+		for _, f in ipairs(g.light or {}) do ok(own[f], g.id .. ": light file " .. f .. " is one of its files") end
+	end
+	local lua = '"' .. luaExe() .. '" "' .. ROOT .. '/tools/gates.lua" --light '
+	ok(run(lua .. "Wuber/Theme/Forms.lua"):find("part: fakegame/google_b4_api_gate_test", 1, true), "a changed addon file runs the API ledger gate in the light gate")
+	eq(run(lua .. "docs/x.md"), "", "a document runs none")
+end)
+
 test("gate scope: each gate's failure message names its update command", function()
 	for _, g in ipairs(G.GATES) do
 		if g.update then
