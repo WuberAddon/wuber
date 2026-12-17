@@ -4017,8 +4017,6 @@ L["%s from %s"] = "%s de %s"
 L["%s · %s of %s to %s"] = "%s · %s de %s hasta %s"
 L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Envía una línea al chat de hermandad al hacer clic: tu primer viaje Wuber (grupo o banda si no tienes hermandad). Una vez por personaje."
 -- 2.6.2 step 10b1
-L["YOU ARE OPEN · riders see you in %s for %s"] = "ESTÁS ABIERTO · te ven en %s por %s"
-L["Heard by riders: %d asked in the last 10 minutes"] = "Oído por pasajeros: %d pidieron en los últimos 10 min"
 L["RIDERS CANNOT SEE YOU: crew not complete."] = "NO TE VEN: equipo incompleto."
 L["RIDERS SEE YOU AS BUSY: crew on call"] = "TE VEN OCUPADO: equipo de guardia"
 
@@ -4606,8 +4604,14 @@ L["Riders see: %s · %d seats · %s"] = "Los pasajeros ven: %s · %d plazas · %
 L["Can't tell yet: no other Wuber heard for %d min"] = "Aún no se sabe: ningún otro Wuber oído en %d min"
 L["%d more"] = "%d más"
 L["Then: %s"] = "Después: %s"
+-- UI/Driver/Draw.lua (status truth)
+L["YOU ARE OPEN in %s for %s"] = "ESTÁS ABIERTO en %s por %s"
+L["%d rider asked for a ride in the last 10 minutes"] = "%d pasajero pidió un viaje en los últimos 10 min"
+L["%d riders asked for a ride in the last 10 minutes"] = "%d pasajeros pidieron un viaje en los últimos 10 min"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["YOU ARE OPEN · riders see you in %s for %s"] = "ESTÁS ABIERTO · te ven en %s por %s"
+-- L["Heard by riders: %d asked in the last 10 minutes"] = "Oído por pasajeros: %d pidieron en los últimos 10 min"
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
 -- L[" - riders bring a friend"] = " - los pasajeros traen a un amigo"

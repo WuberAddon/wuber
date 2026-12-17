@@ -1727,13 +1727,13 @@ function D.OpenHeaderState()
 	local s = type(BZ) == "table" and call(BZ.Summary, "asking") or nil -- (the asking count is all this header shows)
 	local asking = type(s) == "table" and N(s.asking) or nil
 	if asking and asking >= 1 then
-		sub = W.Plural(math.floor(asking), "Heard by riders: %d asked in the last 10 minutes", "Heard by riders: %d asked in the last 10 minutes")
+		sub = W.Plural(math.floor(asking), "%d rider asked for a ride in the last 10 minutes", "%d riders asked for a ride in the last 10 minutes")
 	end
 	return {
 		kind = "open",
 		colour = OPEN_GREEN,
 		border = OPEN_GREEN,
-		title = W.Lf("YOU ARE OPEN · riders see you in %s for %s", W.PlaceLabel(Dest()), money(Price())),
+		title = W.Lf("YOU ARE OPEN in %s for %s", W.PlaceLabel(Dest()), money(Price())), -- (status truth) not "riders see you": unknown here
 		sub = sub,
 		invite = false,
 		find = false,

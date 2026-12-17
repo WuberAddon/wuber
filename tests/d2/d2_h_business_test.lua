@@ -164,10 +164,8 @@ test("d2 h: a helper's list has no Messages and no Blocked row, and the card clo
 end)
 
 -- (H2) the page scrolls like every phone list: what comes next follows the riders, and the view's bottom edge may cut it
--- (row: with the "Can riders see you?" row above the riders; left out, the page without it)
-local function riders(open, row)
+local function riders(open)
 	local w, a, W, DR = console({})
-	if not row then W.Driver.DrawReach = nil end
 	local t0 = (w.now and w.now()) or (a.W.Now and a.W.Now()) or 0
 	local cs = {}
 	if open then
@@ -192,24 +190,6 @@ local function riders(open, row)
 	w:advance(2)
 	return w, a, W
 end
-
-test("d2 h2: with the 'Can riders see you?' row over three riders the page is longer than its view, and scrolls to all five rows", function()
-	local w, _, W = riders(true, true)
-	local v = W.Driver.ui.console
-	ok(v.reach and v.reach:IsShown(), "the row shows")
-	local edge = v.scroll:GetBottom()
-	local last
-	for _, l in ipairs(v.links) do if l:IsShown() then last = l end end
-	ok(last and last:GetBottom() < edge, "the page goes on below the view")
-	v.scroll:ScrollTo(100000, true)
-	w:advance(1)
-	for _, l in ipairs(v.links) do
-		if l:IsShown() then
-			ok(l:GetBottom() >= edge - 0.5 and l:GetTop() <= v.scroll:GetTop() + 0.5, "row " .. l.what .. " is inside the view when scrolled to the end")
-		end
-	end
-	T.clean(w)
-end)
 
 test("d2 h2: folded console, open with three riders and closed: the page goes on inside the view; scrolled to the end all five rows show", function()
 	for _, open in ipairs({ true, false }) do

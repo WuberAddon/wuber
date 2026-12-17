@@ -4093,9 +4093,6 @@ L["%s from %s"] = "%s от %s"
 L["%s · %s of %s to %s"] = "%s · %s из %s до %s"
 L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Отправляет по клику строку в чат гильдии о вашем первом заказе Wuber (в группу или рейд без гильдии). Раз на персонажа."
 -- 2.6.2 step 10b1
-L["YOU ARE OPEN · riders see you in %s for %s"] = "ВЫ ОТКРЫТЫ · вас видят в %s за %s"
-L["Heard by riders: %d asked in the last 10 minutes"] = "Слышно пассажирам: %d запросов за последние 10 мин"
-L["plural few: Heard by riders: %d asked in the last 10 minutes"] = "Слышно пассажирам: %d запроса за последние 10 мин"
 L["RIDERS CANNOT SEE YOU: crew not complete."] = "ПАССАЖИРЫ ВАС НЕ ВИДЯТ: команда неполная."
 L["RIDERS SEE YOU AS BUSY: crew on call"] = "ПАССАЖИРЫ ВИДЯТ «ЗАНЯТ»: команда на связи"
 
@@ -4703,8 +4700,16 @@ L["Riders see: %s · %d seats · %s"] = "Пассажиры видят: %s · м
 L["Can't tell yet: no other Wuber heard for %d min"] = "Пока неясно: другой Wuber не слышен уже %d мин"
 L["%d more"] = "ещё %d"
 L["Then: %s"] = "Затем: %s"
+-- UI/Driver/Draw.lua (status truth)
+L["YOU ARE OPEN in %s for %s"] = "ВЫ ОТКРЫТЫ в %s за %s"
+L["%d rider asked for a ride in the last 10 minutes"] = "%d пассажир просил поездку за последние 10 мин"
+L["%d riders asked for a ride in the last 10 minutes"] = "%d пассажиров просили поездку за последние 10 мин"
+L["plural few: %d riders asked for a ride in the last 10 minutes"] = "%d пассажира просили поездку за последние 10 мин"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["YOU ARE OPEN · riders see you in %s for %s"] = "ВЫ ОТКРЫТЫ · вас видят в %s за %s"
+-- L["Heard by riders: %d asked in the last 10 minutes"] = "Слышно пассажирам: %d запросов за последние 10 мин"
+-- L["plural few: Heard by riders: %d asked in the last 10 minutes"] = "Слышно пассажирам: %d запроса за последние 10 мин"
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"
 -- L[" - riders bring a friend"] = " - пассажиры приводят друга"

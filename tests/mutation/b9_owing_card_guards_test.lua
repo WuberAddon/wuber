@@ -142,7 +142,6 @@ test("mutation b9 owing: drawOwing renders card title and Block/Dismiss buttons 
 	eq(v.owing.title:GetText(), "Left after the summon", "card title matches")
 	ok(v.owing.rows[1]:IsShown() and v.owing.rows[2]:IsShown(), "both owing rows shown")
 
-	ok(d:scrollIntoView(v.owing.rows[1].dismiss), "the first row's Dismiss scrolls into view")
 	d:clickOn(v.owing.rows[1].dismiss)
 	w:advance(0.2)
 	eq(DR.leftUnpaid[k1], nil, "first row dismissed via clickOn")

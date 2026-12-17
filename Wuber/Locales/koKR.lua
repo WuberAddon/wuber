@@ -4014,8 +4014,6 @@ L["%s from %s"] = "%2$s님에게서 %1$s"
 L["%s · %s of %s to %s"] = "%s · %s/%s (%s까지)"
 L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "클릭 시 길드 대화에 첫 Wuber 수익 소식을 한 줄 올립니다(길드가 없으면 파티/공격대 대화). 캐릭터당 1회."
 -- 2.6.2 step 10b1
-L["YOU ARE OPEN · riders see you in %s for %s"] = "영업 중 · 승객에게 %s (%s)로 표시됨"
-L["Heard by riders: %d asked in the last 10 minutes"] = "승객 요청 수신: 최근 10분간 %d명 문의"
 L["RIDERS CANNOT SEE YOU: crew not complete."] = "승객에게 표시되지 않음: 크루 미완성."
 L["RIDERS SEE YOU AS BUSY: crew on call"] = "승객에게 바쁨으로 표시됨: 대기 크루"
 
@@ -4603,8 +4601,14 @@ L["Riders see: %s · %d seats · %s"] = "승객에게 표시: %s · 좌석 %d ·
 L["Can't tell yet: no other Wuber heard for %d min"] = "아직 알 수 없음: %d분간 다른 Wuber 수신 없음"
 L["%d more"] = "%d개 더"
 L["Then: %s"] = "그다음: %s"
+-- UI/Driver/Draw.lua (status truth)
+L["YOU ARE OPEN in %s for %s"] = "영업 중 · %s (%s)"
+L["%d rider asked for a ride in the last 10 minutes"] = "최근 10분간 승객 %d명이 탑승을 요청함"
+L["%d riders asked for a ride in the last 10 minutes"] = "최근 10분간 승객 %d명이 탑승을 요청함"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["YOU ARE OPEN · riders see you in %s for %s"] = "영업 중 · 승객에게 %s (%s)로 표시됨"
+-- L["Heard by riders: %d asked in the last 10 minutes"] = "승객 요청 수신: 최근 10분간 %d명 문의"
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
 -- L[" - riders bring a friend"] = " - 승객은 친구를 데려옵니다"

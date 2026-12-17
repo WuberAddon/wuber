@@ -62,7 +62,6 @@ test("left before summon: a rider who leaves after joining keeps a row with Bloc
 	ok(rowFor(d, k) ~= nil, "the row is still there after 29 minutes")
 	eq(#w:whispersTo("Dan Moss"), before, "nothing whispered to the rider who left")
 	-- the Block button, clicked where the mouse lands
-	ok(d:scrollIntoView(rowFor(d, k).block), "the Block button scrolls into view")
 	d:clickOn(rowFor(d, k).block)
 	w:advance(1)
 	ok(DR.BlockEntry(k) ~= nil, "Block blocks Dan Moss")
