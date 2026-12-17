@@ -573,10 +573,9 @@ local function scan(names, from, into, skipEntry)
 		end
 	end
 end
-function DR.Mentions(words)
+local function mentions(words, dest)
 	local mine, others = {}, {}
-	local destEntry = DR.PlaceEntry(DR.Dest and DR.Dest() or "")
-	singlesNow()
+	local destEntry = DR.PlaceEntry(dest)
 	-- per word of this line: what it is near
 	for i = 1, #words do NEARS[i] = nil end
 	-- REACH[i]: the letters of words 1..i written with a space after each (a run of words' length without writing it)
@@ -618,6 +617,31 @@ function DR.Mentions(words)
 		end
 	end
 	return mine, keptOthers
+end
+-- (memory and speed pass) One chat line is read by several rules in turn (is it a request, where to, one place or
+-- two), and each asked for the line's places again: the whole place list held against every word, and where the
+-- driver stands asked of the client, three or four times a line. The last answer is kept with what it was worked
+-- out from: the line's words, the destination, its "Also called" words and the place list. The same line again gets
+-- the same answer as new lists (a caller may add to them); anything else is worked out as before.
+local last = {}
+local function copy(list)
+	local out = {}
+	for i = 1, #list do out[i] = list[i] end
+	return out
+end
+function DR.Mentions(words)
+	local dest = DR.Dest and DR.Dest() or ""
+	local alsoCalled = tostring(DR.char and DR.char().destWords or "")
+	singlesNow()
+	local key = table.concat(words, " ")
+	if last.mine and last.key == key and last.n == #words and last.dest == dest and last.also == alsoCalled
+		and last.places == SINGLES_KEY and last.singles == SINGLES then
+		return copy(last.mine), copy(last.others)
+	end
+	local mine, others = mentions(words, dest)
+	last.key, last.n, last.dest, last.also, last.places, last.singles = key, #words, dest, alsoCalled, SINGLES_KEY, SINGLES
+	last.mine, last.others = mine, others
+	return copy(mine), copy(others)
 end
 
 local TOPIC = {
