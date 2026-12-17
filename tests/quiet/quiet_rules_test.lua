@@ -211,3 +211,19 @@ test("quiet rules: a rider who asks a driver gets through a fight, with the soun
 	eq(count(c.sounds, c.W.SOUND.found, n), 1, "with its sound")
 	T.clean(w)
 end)
+
+test("quiet rules: the answer to your own click comes at once in a dungeon: a favourite picked, a bounty pinned", function()
+	local w, c = rider()
+	c.player.instance = "party"
+	w:advance(0.1)
+	eq(c.W.QuietWhy(), "instance", "news waits here")
+	c.W.UI.ToggleFav("Mia", "Mia")
+	w:advance(0.3)
+	ok(sees(c, "is a favourite"), "the favourite is confirmed")
+	w:advance(8)
+	c.W.Bounty.Pin = function() return true end
+	c.W.UI.PinBounty("Ratchet", 5000)
+	w:advance(0.3)
+	ok(sees(c, "Bounty pinned"), "the bounty is confirmed")
+	T.clean(w)
+end)

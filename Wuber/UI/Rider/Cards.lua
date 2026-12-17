@@ -64,7 +64,7 @@ local function toggleFav(key, name)
 		W.Fire("SETTINGS", "favs")
 	end
 	local who = name and W.ShowName(name, "driver") or W.L["This driver"]
-	UI.Toast(on and W.Lf("%s is a favourite. We'll tell you when they're online.", who) or W.Lf("%s is no longer a favourite", who), on and "fav" or "info")
+	UI.Toast(on and W.Lf("%s is a favourite. We'll tell you when they're online.", who) or W.Lf("%s is no longer a favourite", who), on and "fav" or "info", nil, true) -- (the answer to the click: never held back)
 	UI.Refresh(true)
 	return on
 end
