@@ -106,11 +106,11 @@ local function updates(c)
 end
 
 test("lab stow facts: source matcher ignores checkout folder names containing stow", function()
-	eq(isStowSource("@F:/wt-stow/lab/WuberLab/Init.lua"), false, "Init.lua in stow folder is not Stow")
-	eq(isStowSource("@F:/wt-stow/Wuber/Core/Base.lua"), false, "Base.lua in stow folder is not Stow")
-	eq(isStowSource("@F:/wt-stow/lab/WuberLab/StowFacts.lua"), true, "StowFacts.lua matches")
-	eq(isStowSource("@F:/wt-stow/Wuber/Stow/Core.lua"), true, "Wuber/Stow/Core.lua matches")
-	eq(isStowSource("@F:/wt-stow/tests/lab/stow_facts_test.lua"), true, "stow_facts_test.lua matches")
+	eq(isStowSource("@/tmp/wt-stow/lab/WuberLab/Init.lua"), false, "Init.lua in stow folder is not Stow")
+	eq(isStowSource("@/tmp/wt-stow/Wuber/Core/Base.lua"), false, "Base.lua in stow folder is not Stow")
+	eq(isStowSource("@/tmp/wt-stow/lab/WuberLab/StowFacts.lua"), true, "StowFacts.lua matches")
+	eq(isStowSource("@/tmp/wt-stow/Wuber/Stow/Core.lua"), true, "Wuber/Stow/Core.lua matches")
+	eq(isStowSource("@/tmp/wt-stow/tests/lab/stow_facts_test.lua"), true, "stow_facts_test.lua matches")
 end)
 
 test("lab stow facts: with the Stow files each check records what it says, and nothing is sent", function()
