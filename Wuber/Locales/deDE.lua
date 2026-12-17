@@ -4550,6 +4550,9 @@ L["Go to %s"] = "Gehe nach %s"
 L["Take the next rider while one is on the way"] = "Nächsten Fahrgast annehmen, während einer unterwegs ist"
 L["Off: one rider at a time. On: up to 2 more riders can book while one is on the way."] = "Aus: immer nur ein Fahrgast. An: bis zu 2 weitere Fahrgäste können buchen, während einer unterwegs ist."
 L["%d ahead of you"] = "%d vor dir"
+-- UI/Driver/Demand.lua (where to drive now)
+L["Where to drive now"] = "Wo du jetzt fahren kannst"
+L["Two or more riders asked for this place, and your Wuber hears no driver there. It only knows what it heard in the last 30 minutes: riders may have left since."] = "Zwei oder mehr Fahrgäste haben nach diesem Ort gefragt, und dein Wuber hört dort keinen Fahrer. Es kennt nur, was es in den letzten 30 Minuten gehört hat: Fahrgäste können inzwischen weg sein."
 -- UI/Driver/Draw.lua (status truth)
 L["YOU ARE OPEN in %s for %s"] = "DU BIST OFFEN in %s für %s"
 L["%d rider asked for a ride in the last 10 minutes"] = "%d Fahrgast hat in den letzten 10 Min. nach einer Fahrt gefragt"

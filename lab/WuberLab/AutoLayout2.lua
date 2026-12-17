@@ -3780,6 +3780,40 @@ do
 			return true
 		end,
 		afterShot = drop })
+
+	-- (2.8) "Where to drive now" on the Drive page of a Warlock who is not open: riders' asks (the whole line), and pinned
+	-- bounties folded (the bounty line above it names the place, so only how recent)
+	for _, sc in ipairs({
+		{ "where_to_drive", "Driver console, closed: where to drive now, from riders' asks", true },
+		{ "where_to_drive_wish", "Driver console, closed: where to drive now under the bounty line", false },
+	}) do
+		screen({ id = sc[1], side = "driver", unfold = sc[3], title = sc[2],
+			need = gate("where to drive now (UI.Driver.Demand's drawWhere, the tour's console_closed)", function(W)
+				local m = type(W.Mod) == "function" and W.Mod("UI.Driver.Demand")
+				return type(m) == "table" and type(m.drawWhere) == "function" and haveTour("console_closed")
+			end),
+			run = function(w)
+				local r = runOf("console_closed")(w)
+				if r ~= true then return r end
+				local asks = sc[3]
+				stubLooking(w, asks and {} or { { place = "Gadgetzan", riders = 3, low = 5000, high = 10000, newest = 240 } }, false)
+				if asks and type(w.BusyZones) == "table" then
+					shotStub(w.BusyZones, "Summary", function()
+						local s = { riders = 12, asking = 12, checking = 0, zones = { { zone = "Feralas", riders = 12 } }, byKey = {}, ageByKey = {} }
+						for i = 1, 12 do s.byKey["rider " .. i], s.ageByKey["rider " .. i] = "Feathermoon Stronghold", 60 * i end
+						return s
+					end)
+				end
+				if type(w.Driver.RefreshNow) == "function" then w.Driver.RefreshNow() end
+				local v = type(w.Driver.ui) == "table" and w.Driver.ui.console
+				if not (v and v.where and v.where:IsShown()) then return "the console does not say where to drive" end
+				return true
+			end,
+			hide = function()
+				local b = tourScreen("console_closed")
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
 end
 
 ---------------------------------------------------------------------------

@@ -4549,6 +4549,9 @@ L["Go to %s"] = "%s(으)로 가세요"
 L["Take the next rider while one is on the way"] = "한 명이 오는 동안 다음 승객 받기"
 L["Off: one rider at a time. On: up to 2 more riders can book while one is on the way."] = "끔: 한 번에 승객 한 명만 받습니다. 켬: 한 명이 오는 동안 최대 2명이 더 예약할 수 있습니다."
 L["%d ahead of you"] = "앞에 %d명"
+-- UI/Driver/Demand.lua (where to drive now)
+L["Where to drive now"] = "지금 운행할 만한 곳"
+L["Two or more riders asked for this place, and your Wuber hears no driver there. It only knows what it heard in the last 30 minutes: riders may have left since."] = "승객 두 명 이상이 이곳을 요청했고, 내 Wuber에는 그곳의 기사가 들리지 않습니다. 최근 30분 동안 들은 것만 알 수 있으므로 승객이 이미 떠났을 수도 있습니다."
 -- UI/Driver/Draw.lua (status truth)
 L["YOU ARE OPEN in %s for %s"] = "영업 중 · %s (%s)"
 L["%d rider asked for a ride in the last 10 minutes"] = "최근 10분간 승객 %d명이 탑승을 요청함"

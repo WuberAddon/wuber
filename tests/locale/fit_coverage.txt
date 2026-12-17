@@ -47,10 +47,12 @@ drawn	%d quests · %s · %s %s
 drawn	%d quests · %s · nobody yet
 drawn	%d raiders want a summon
 drawn	%d ride
+drawn	%d rider asked for a ride in the last 10 minutes
 drawn	%d rider asked for a summon in the last 10 minutes
 drawn	%d riders
 drawn	%d riders are looking for a ride. Nobody is open.
 drawn	%d riders asked
+drawn	%d riders asked for a ride in the last 10 minutes
 drawn	%d riders asked for a summon in the last 10 minutes
 drawn	%d riders want %s
 drawn	%d rides
@@ -130,8 +132,8 @@ drawn	%s · %s of %s to %s
 drawn	%s · Set by you.
 drawn	%s · level %d+
 drawn	%s, or %s
-drawn	%s. Tap to put it where the cursor is.
 drawn	%s. For example: %s. Tap to put it where the cursor is.
+drawn	%s. Tap to put it where the cursor is.
 drawn	%s: %d of %d. %s: open a flight map there to count it.
 drawn	%s: %s
 drawn	%s: %s.
@@ -482,6 +484,7 @@ drawn	No thanks
 drawn	No tip
 drawn	Nobody by that name.
 drawn	Nobody could take it right now
+drawn	Nobody summons there right now
 drawn	Nobody summons to %s right now
 drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
@@ -858,6 +861,7 @@ drawn	Wuber whispers it without your click to a rider without the app who is fir
 drawn	Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player.
 drawn	Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride.
 drawn	Wuber's lowest fare is %s
+drawn	YOU ARE OPEN in %s for %s
 drawn	YOU ARE OPEN · riders see you in %s for %s
 drawn	You
 drawn	You are not listed in the Group Finder
@@ -962,6 +966,3 @@ drawn	x%d
 drawn	your crew clicks the portal
 drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
-drawn	%d rider asked for a ride in the last 10 minutes
-drawn	%d riders asked for a ride in the last 10 minutes
-drawn	YOU ARE OPEN in %s for %s
