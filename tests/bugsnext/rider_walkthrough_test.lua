@@ -1,9 +1,8 @@
 -- Rider walkthrough proof tests (expected failures on origin/main; un-pend as each issue is fixed).
 local T = ...
-local pending, ok, eq = T.pending, T.ok, T.eq
+local test, ok, eq = T.test, T.ok, T.eq
 
-pending("rider walkthrough: auto-booking shows sorry screen when last remaining driver goes unavailable",
-	"#1024: auto-booking snaps back to home instead of sorry when last driver goes unavailable",
+test("rider walkthrough: auto-booking shows sorry screen when last remaining driver goes unavailable",
 	function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000, lockEngine = true })
@@ -35,8 +34,7 @@ pending("rider walkthrough: auto-booking shows sorry screen when last remaining 
 	eq(r.W.UI.state.screen, "sorry", "rider should see sorry screen instead of snapping back to home")
 end)
 
-pending("rider walkthrough: second summon after CANCEL_SUMMON updates rider state to summoning",
-	"#1025: CANCEL_SUMMON leaves stageSeen at portal and drops retry summoning stage",
+test("rider walkthrough: second summon after CANCEL_SUMMON updates rider state to summoning",
 	function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000, lockEngine = true })
@@ -71,8 +69,7 @@ pending("rider walkthrough: second summon after CANCEL_SUMMON updates rider stat
 	eq(r.W.ride.state, "summoning", "second summon should advance rider state back to summoning")
 end)
 
-pending("rider walkthrough: declining invite with autoAccept off does not claim Wuber accepted it",
-	"#1026: declining invite with autoAccept off shows Wuber accepted spinner",
+test("rider walkthrough: declining invite with autoAccept off does not claim Wuber accepted it",
 	function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000, lockEngine = true })
@@ -96,30 +93,28 @@ pending("rider walkthrough: declining invite with autoAccept off does not claim 
 	if r.W.UI and r.W.UI.Refresh then r.W.UI.Refresh() end
 
 	local shown = T.list(r:visibleTexts())
-	ok(not shown:find("Joining ", 1, true), "should not show Joining spinner after invite declined: " .. shown)
+	ok(not shown:find("'s group...", 1, true), "should not show Joining spinner after invite declined: " .. shown)
 	ok(not shown:find("Wuber accepted", 1, true), "should not claim Wuber accepted invite: " .. shown)
 end)
 
-pending("rider walkthrough: Simple mode Where-to count matches bookable-under-cap tiles",
-	"#1027: Simple mode Where-to header counts over-cap drivers while tile says no driver yet",
+test("rider walkthrough: Simple mode Where-to count matches bookable-under-cap tiles",
 	function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 150000 }) -- 15g
 	local r = T.rider(w, T.ANA, { spot = "Orgrimmar", simple = true })
 	r.W.db.bookMaxGold = 10
-	T.goOnline(a)
+	T.goOnline(a, { price = 150000 })
 	T.settle(w, 2)
 	r.W.UI.Toggle(true)
 	w:advance(2.5)
 
 	local shown = T.list(r:visibleTexts())
 	ok(shown:find("Ratchet", 1, true), "Ratchet tile shown: " .. shown)
-	ok(not (shown:find("1 driver open", 1, true) and shown:find("no driver yet", 1, true)),
-		"header count contradicts tile sub: " .. shown)
+	ok(not shown:find("1 driver open", 1, true),
+		"header count should not count over-cap driver as open: " .. shown)
 end)
 
-pending("rider walkthrough: Simple mode Where-to does not arm Summon me for rider current city",
-	"#1028: Simple mode Where-to arms Summon me for the city the rider is already in",
+test("rider walkthrough: Simple mode Where-to does not arm Summon me for rider current city",
 	function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Orgrimmar", price = 5000 })
@@ -135,8 +130,7 @@ pending("rider walkthrough: Simple mode Where-to does not arm Summon me for ride
 		"should not arm active Summon me button for current city Orgrimmar: " .. shown)
 end)
 
-pending("rider walkthrough: Advanced mode header count reflects Open now filter",
-	"#1029: Advanced mode header count ignores Open now filter",
+test("rider walkthrough: Advanced mode header count reflects Open now filter",
 	function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000 })

@@ -919,6 +919,8 @@ W.On("CANCEL_SUMMON", function()
 	local r = W.ride
 	if not W.RideActive() or r.state ~= "portal" then return end
 	r.summonUp, r.summonNoName = false, nil
+	r.stage, r.stageSeen = "invited", STAGE_ORDER.invited
+	r.offerWatch = (r.offerWatch or 0) + 1
 	r.state, r.changed = (W.InGroup() and "ingroup" or "accepted"), now()
 	fireRide(r)
 	-- the game's roster update follows the group exit a moment later: if the group still counted
@@ -1469,6 +1471,8 @@ do
 		if booking.index < #booking.list then
 			W.ride = nil
 			if askNext(booking.token) then return end
+			W.ride = r
+			finish(r, endState, reason)
 			return
 		end
 		bookingStop("nobody")
