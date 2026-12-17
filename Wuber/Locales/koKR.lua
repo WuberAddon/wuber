@@ -4644,6 +4644,13 @@ L["Back to the drivers. Wuber won't ask about this player again."] = "기사 목
 L["Say thanks to drivers without Wuber"] = "Wuber가 없는 기사에게 감사 인사하기"
 L["A card after a summon from a seller you found in \"Heard in chat\"."] = "\"채팅에서 확인됨\"에서 찾은 판매자에게 소환받은 뒤 카드를 표시합니다."
 L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."] = "소환 후 탑승 탭에서 감사 인사를 대화 입력창에 넣을지 묻습니다. Enter는 직접 누르며 Wuber가 보내는 일은 없습니다. 감사 인사를 했거나 완료를 누른 플레이어를 이 PC에 기억하므로 플레이어마다 한 번만 묻습니다. 끄면: 카드 없음."
+L["Accept the invite of a seller I whispered"] = "귓속말한 판매자의 초대 수락"
+L["Only the player you just whispered from \"Heard in chat\", once, for 5 minutes."] = "\"채팅에서 확인됨\"에서 방금 귓속말한 플레이어만, 한 번, 5분 동안."
+L["After you whisper a seller from \"Heard in chat\", Wuber accepts the group invite if it comes from that player. Wuber can't check sellers: they are not Wuber drivers. Off: you answer the invite yourself."] = "\"채팅에서 확인됨\"에서 판매자에게 귓속말한 뒤 그 플레이어가 보낸 파티 초대를 Wuber가 수락합니다. Wuber는 판매자를 확인할 수 없으며, 판매자는 Wuber 기사가 아닙니다. 끔: 초대에 직접 답합니다."
+
+-- UI/Driver/Rows.lua, UI/Driver/Sheets.lua (a rider's friend in the group, added with one click)
+L["Add rider"] = "승객 추가"
+L["They want a summon too: puts them in your queue."] = "이 플레이어도 소환을 원합니다. 내 대기열에 넣습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "영업 중 · 승객에게 %s (%s)로 표시됨"

@@ -17,6 +17,8 @@ local PROBES = {
 		get = function(W) return W.db.heardSellers == true end },
 	{ key = "thankSellers", sec = "riding", adv = false, kind = "toggle", -- on by default
 		get = function(W) return W.db.thankSellers ~= false end },
+	{ key = "acceptSeller", sec = "riding", adv = false, kind = "toggle", -- OFF by default
+		get = function(W) return W.db.acceptSeller == true end },
 	{ key = "eatsOff", sec = "riding", adv = false, kind = "toggle", -- (2.6.0) Wuber Eats: on/off, on by default
 		get = function(W) return W.db.eatsOff ~= true end },
 	-- (2.7.0) Stowaways (on by default), its Open button, and Easy pickups

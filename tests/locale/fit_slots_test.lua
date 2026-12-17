@@ -532,8 +532,9 @@ local function selfSizing()
 				if line:find('W%.L[fC]?[%[%(]') or line:find('W%.Plural%(') then
 					local selfLine = false
 					for _, p in ipairs(SELF) do if line:find(p) then selfLine = true break end end
-					for q in line:gmatch('W%.Lf?%[?%(?%s*("[^"]*")') do
-						local k = unquote(q)
+					-- (a key with \" in it is read whole: the quotes inside it do not end it)
+					for q in line:gsub('\\"', "\1"):gmatch('W%.Lf?%[?%(?%s*("[^"]*")') do
+						local k = unquote((q:gsub("\1", '\\"')))
 						if k then
 							local u = uses[k] or { all = 0, self = 0 }
 							u.all = u.all + 1

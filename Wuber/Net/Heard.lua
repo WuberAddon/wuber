@@ -3,16 +3,16 @@
 --   "Heard in chat" block. Not drivers: nothing here reaches W.drivers, a map, a count or a ride record.
 -- API: W.Heard (On, List, Line, Whisper, CapLeft, Whispered, WasWhispered, Hide, Clear, Card, SayThanks, CardDone, DropCard, THANKS),
 --   NETK.{HEARD_TTL, HEARD_MAX, HEARD_WHISPER_GAP, HEARD_WHISPER_CAP, HEARD_LINE_MAX, HEARD_READ_RATE, THANKS_TTL, THANKS_LAND,
---   THANKS_MAX}
+--   THANKS_MAX, HEARD_INVITE_FOR}
 -- Internals: (none)
 -- Uses: Net.Base, Net.Beacons, Net.Rides
 -- Later: Drive.Careful (DR.SellerLine at run time, through W.Drive, with a nil check), Drive.Book (DR.HasWuber), Drive.Chat
 --   (DR.ChatMode, DR.ChatBox), the same way
 -- Events: listens On CHAT_MSG_CHANNEL, On CHAT_MSG_SAY, On CHAT_MSG_YELL, On CHAT_MSG_WHISPER_INFORM, On CONFIRM_SUMMON,
---   On CANCEL_SUMMON, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS, On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD,
+--   On PARTY_INVITE_REQUEST (from the first whisper with acceptSeller on), On CANCEL_SUMMON, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS, On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD,
 --   On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, Listen SETTINGS, Listen RIDE, login (hooks ConfirmSummon); fires HEARD, HEARD_THANKS
 -- Standalone: no
--- Test: tests/heard/b_list_test.lua, tests/heard/e_thanks_test.lua
+-- Test: tests/heard/b_list_test.lua, tests/heard/e_thanks_test.lua, tests/heard/f_invite_test.lua
 -- From: new in Wuber 2.4.7
 --
 -- What it keeps: one row per sender { key, name, place, price, at, where, text }, newest first, at most NETK.HEARD_MAX, each for
@@ -30,6 +30,10 @@
 -- now stands at the place the seller sold (W.DestHere, as a ride's arrival). UI.Rider.Done draws it on the Ride tab.
 -- Wuber NEVER sends this thank you: Blizzard's add-on policy does not let an add-on advertise or bother other players. The button
 -- puts Heard.THANKS in the player's own chat box (DR.ChatBox); the player reads it and presses Enter, or does not.
+-- "Accept the invite of a seller I whispered" (setting acceptSeller, OFF by default, apart from W.db.autoAccept): the group invite is
+-- accepted for the rider, only from the player whispered from here in the last NETK.HEARD_INVITE_FOR seconds, once per whisper, never
+-- in a group, with a Wuber ride or booking on, in combat, in an instance or while driving. Wuber cannot check a seller, so it is the
+-- player's own choice. In memory only. Off, nothing waits and no invite event is listened to.
 -- The one thing saved: W.db.sellersThanked[key] = time, for sellers already thanked or answered with Done, so nobody is asked
 -- about twice (at most NETK.THANKS_MAX, the oldest goes first).
 
@@ -49,6 +53,7 @@ NETK.HEARD_READ_RATE = 5
 NETK.THANKS_TTL = 1800 -- how long a whisper, and then the card, is remembered
 NETK.THANKS_LAND = 120 -- from accepting the summon box to standing there (a long loading screen counts)
 NETK.THANKS_MAX = 200
+NETK.HEARD_INVITE_FOR = 300 -- an invite from the seller whispered this recently is accepted for the rider (once)
 
 local Heard = {}
 W.Heard = Heard
@@ -59,6 +64,9 @@ local whispered = {}   -- key -> time of the last click's whisper
 local sentAt = {}      -- the times of the last whispers (for the cap)
 local asked = {}       -- key -> { key, name, place, at }: the sellers whispered from here ("Say thanks")
 local box = nil        -- the summon box that is up, or was just accepted: { by, seller, accepted }
+local waiting = nil    -- key -> time of the whisper: the sellers whose invite is accepted (acceptSeller); nil while there is none
+local listening = false -- the invite event is listened to
+local waitInvite       -- (below)
 local card = nil       -- the card: { key, name, place, zone, at, clicked }
 local readSecond, readCount = -1, 0
 local lastFire, firePending = -1000, false
@@ -113,6 +121,7 @@ end
 function Heard.Hide(key)
 	if type(key) ~= "string" then return end
 	hidden[key] = true
+	if waiting then waiting[key] = nil end
 	for i = #rows, 1, -1 do
 		if rows[i].key == key then table.remove(rows, i) end
 	end
@@ -193,6 +202,7 @@ function Heard.Whispered(key)
 	for _, r in ipairs(rows) do
 		if r.key == key then asked[key] = { key = key, name = r.name, place = r.place, at = t } end
 	end
+	if W.db.acceptSeller == true then waitInvite(key, t) end
 	sentAt[#sentAt + 1] = t
 	while #sentAt > 8 do table.remove(sentAt, 1) end
 	fire()
@@ -214,10 +224,52 @@ W.On("CHAT_MSG_YELL", function(text, sender, _, _, _, _, _, _, _, _, _, guid) He
 W.Listen("SETTINGS", function(key)
 	if key == "heardSellers" and not Heard.On() then
 		Heard.Clear()
-		asked, box = {}, nil
+		asked, box, waiting = {}, nil, nil
 		Heard.DropCard()
+	elseif key == "acceptSeller" and W.db.acceptSeller ~= true then
+		waiting = nil
+	elseif key == "hidden" and waiting then
+		for k in pairs(waiting) do
+			if W.IsHidden(k) then waiting[k] = nil end
+		end
 	end
 end)
+
+---------------------------------------------------------------------------
+-- The whispered seller's group invite (setting acceptSeller, off by default)
+---------------------------------------------------------------------------
+
+-- The player drives: open, or closed with a rider still on the way (when in doubt: yes, and the invite is theirs to answer).
+local function driving()
+	local DR = W.Drive
+	if type(DR) ~= "table" or type(DR.IsOpen) ~= "function" or type(DR.Busy) ~= "function" then return false end
+	local okO, open = pcall(DR.IsOpen)
+	local okB, busy = pcall(DR.Busy)
+	return not (okO and okB) or open == true or busy == true
+end
+
+-- (Net.Rides' handler ran first: it has declined an invite the rider moved on from.)
+local function invited(inviter)
+	if not waiting then return end
+	local key = W.Key(W.CleanName(inviter))
+	local at = key and waiting[key]
+	if not at then return end
+	if W.db.acceptSeller ~= true or now() - at > NETK.HEARD_INVITE_FOR or W.IsHidden(key) then
+		waiting[key] = nil
+		return
+	end
+	if W.RideActive() or W.Booking.State().active or W.InCombat() or W.InInstance() or driving() then return end
+	if RidesMod.acceptInvite() then waiting[key] = nil end
+end
+
+-- A whisper went with the setting on: this seller's next invite is accepted.
+function waitInvite(key, t)
+	waiting = waiting or {}
+	waiting[key] = t
+	if listening then return end
+	listening = true
+	W.On("PARTY_INVITE_REQUEST", invited)
+end
 
 ---------------------------------------------------------------------------
 -- "Say thanks": the seller's summon worked

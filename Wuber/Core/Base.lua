@@ -780,6 +780,7 @@ W.DEFAULTS = {
 	groupShare = true,      -- "Share drivers with my guild and group" (Net.GroupRoute): on, a hidden Q or K asks the guild and group about drivers; off, none sent or answered
 	heardSellers = true,    -- the "Heard in chat" block (Net.Heard): on by default; sellers heard in public chat are listed when no Wuber driver is open (never as drivers)
 	thankSellers = true,    -- "Say thanks to drivers without Wuber" (Net.Heard): the card after a summon from a seller heard in chat; the player sends the words
+	acceptSeller = false,   -- "Accept the invite of a seller I whispered" (Net.Heard): off by default; on, the group invite of the exact player whispered from "Heard in chat", once, for 5 minutes
 	groupFinder = false,    -- the Group Finder preview (draft, Net.GroupFinder): off by default; on, Wuber may search and delist from clicks
 	simpleNote = nil,       -- true while a player whose saved data is older than Simple mode has not been told yet
 	showNotes = true,       -- "Show my notes on players" (Net.Notes): marks and lines from the player's own private notes; they never leave the PC
