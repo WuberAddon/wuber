@@ -111,6 +111,7 @@ notes["2.7.0"] = {
 }
 notes["2.7.1"] = notes["2.7.0"] -- same card for 2.7.1 (no new WhatsNew strings; 2.7.1 adds Streaming: hide names, clearer declines, /wuber fx and polish)
 notes["2.7.2"] = notes["2.7.0"] -- same card for 2.7.2 (no new WhatsNew strings; 2.7.2 is fixes: realm type, danger shield, unreachable drivers)
+notes["2.7.3"] = notes["2.7.0"] -- same card for 2.7.3 (a fix release: Group full and chat channel numbers)
 end)
 
 local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
