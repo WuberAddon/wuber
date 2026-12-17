@@ -70,11 +70,11 @@ not the folder.
 | Folder | Modules | Lines |
 |---|---|---|
 | `Wuber/Core/` | 13 | 6929 |
-| `Wuber/Locales/` | 9 | 43509 |
+| `Wuber/Locales/` | 9 | 43554 |
 | `Wuber/Net/` | 39 | 25649 |
 | `Wuber/Theme/` | 6 | 6830 |
 | `Wuber/FX/` | 4 | 3884 |
-| `Wuber/UI/` | 22 | 14844 |
+| `Wuber/UI/` | 22 | 14897 |
 | `Wuber/UI/Rider/` | 17 | 14323 |
 | `Wuber/UI/Settings/` | 4 | 4912 |
 | `Wuber/UI/Map/` | 4 | 2674 |
@@ -84,7 +84,7 @@ not the folder.
 | `Wuber/UI/Eats/` | 5 | 1868 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 189 | 172408 |
+| total | 189 | 172506 |
 
 ### Modules in load order
 
@@ -101,7 +101,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/registry_test.lua`; standalone: no
 
 #### 2. Locales.deDE
-`Wuber/Locales/deDE.lua`, 4824 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/deDE.lua`, 4829 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.deDE
 - Uses: (none); Later: (none)
@@ -109,7 +109,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 3. Locales.esES
-`Wuber/Locales/esES.lua`, 4823 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esES.lua`, 4828 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esES
 - Uses: (none); Later: (none)
@@ -117,7 +117,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 4. Locales.esMX
-`Wuber/Locales/esMX.lua`, 4826 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esMX.lua`, 4831 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esMX
 - Uses: (none); Later: (none)
@@ -125,7 +125,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 5. Locales.frFR
-`Wuber/Locales/frFR.lua`, 4821 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/frFR.lua`, 4826 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.frFR
 - Uses: (none); Later: (none)
@@ -133,7 +133,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 6. Locales.koKR
-`Wuber/Locales/koKR.lua`, 4821 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/koKR.lua`, 4826 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.koKR
 - Uses: (none); Later: (none)
@@ -141,7 +141,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 7. Locales.ptBR
-`Wuber/Locales/ptBR.lua`, 4829 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ptBR.lua`, 4834 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ptBR
 - Uses: (none); Later: (none)
@@ -149,7 +149,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 8. Locales.ruRU
-`Wuber/Locales/ruRU.lua`, 4923 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ruRU.lua`, 4928 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ruRU
 - Uses: (none); Later: (none)
@@ -157,7 +157,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 9. Locales.zhCN
-`Wuber/Locales/zhCN.lua`, 4821 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhCN.lua`, 4826 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhCN
 - Uses: (none); Later: (none)
@@ -165,7 +165,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 10. Locales.zhTW
-`Wuber/Locales/zhTW.lua`, 4821 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhTW.lua`, 4826 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhTW
 - Uses: (none); Later: (none)
@@ -653,7 +653,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/kit_test.lua` (not written yet); standalone: yes
 
 #### 71. UI.Toasts
-`Wuber/UI/Toasts.lua`, 797 lines. UI.Toast and the toast queue (one at a time, slides from the top). UI.ChatBox and UI.ClearOfChat: where the game's chat frame is now, and a spot for a Wuber frame clear of it. UI.HudBoxes and UI.ClearOfHud: the shown action bars, micro menu, bags, status bars and party frames (the game's and Daylight UI's), and a spot clear of them and the chat, with room to breathe.
+`Wuber/UI/Toasts.lua`, 803 lines. UI.Toast and the toast queue (one at a time, slides from the top). UI.ChatBox and UI.ClearOfChat: where the game's chat frame is now, and a spot for a Wuber frame clear of it. UI.HudBoxes and UI.ClearOfHud: the shown action bars, micro menu, bags, status bars and party frames (the game's and Daylight UI's), and a spot clear of them and the chat, with room to breathe.
 
 - API: UI.ToastPlace, UI.Toast, UI.ToastIsNews, UI.ToastMatters, UI.ToastShowing, UI.UndoToast, UI.UndoPending, UI.ChatBox, UI.ClearOfChat, UI.HudBoxes, UI.ClearOfHud (2.6.0) UI.Toast's fifth argument, button = { label, tip, fn }: a button of its own at the toast's right (the favourite online toast's "Ride"). (decisions N) UI.UndoToast(text, undo): a toast with an Undo button that stays 10 s; what was reset is kept only in the undo function, which is dropped when the toast goes.
 - Uses: UI.Kit; Later: (none)
@@ -917,7 +917,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/stream_mark_test.lua`; standalone: yes
 
 #### 104. UI.Bird
-`Wuber/UI/Bird.lua`, 1328 lines. "Skip the bird": when the flight map opens and an open driver's summon beats flying, a small card beside the map (never over it), once per open, with Open Wuber.
+`Wuber/UI/Bird.lua`, 1369 lines. "Skip the bird": when the flight map opens and an open driver's summon beats flying, a small card beside the map (never over it), once per open, with Open Wuber.
 
 - API: Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Hide, Mod.Why, Mod.HelperCard, Mod.ShowHelperNudge, Mod.HideHelperNudge, Mod.NextStopCard, Mod.TryNextStop, Mod.HideNextStop Why(): nil, or the line /wuber why prints for a hidden card ("Skip the bird: ..."); read-only.
 - Uses: UI.Kit; Later: (none)
@@ -949,7 +949,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/r25_a_tips.lua`; standalone: no
 
 #### 108. UI.WhatsNew
-`Wuber/UI/WhatsNew.lua`, 506 lines. a "What's new" card after an update: one card per version, once per account, a couple of seconds after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card that opened by itself. The words are one table keyed by version (Mod.NOTES).
+`Wuber/UI/WhatsNew.lua`, 512 lines. a "What's new" card after an update: one card per version, once per account, a couple of seconds after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card that opened by itself. The words are one table keyed by version (Mod.NOTES).
 
 - API: Mod.NOTES, Mod.Version, Mod.Pending, Mod.Card, Mod.Show, Mod.Expand, Mod.Hide, Mod.Block, Mod.Why, Mod.Longest, Mod.Layout, Mod.PlaceBeside Show(v[, expanded]): the card as a pop-up (the title, [See what's new], [Not now]); Expand(): [See what's new] opens the same card with the lines and one button, [Got it]. [Not now], [Got it] and the cross all count as seen. Version(): this copy's version as "major.minor.patch" ("2.4.3-dev" counts as "2.4.3"), or nil. Pending(): the version whose card is due this session, or nil. Block(): the first rule that holds it back, or nil. Why(): nil, or the line /wuber why prints while the card is held back ("What's new card: ..."); read-only.
 - Uses: UI.Kit; Later: Drive (Busy); UI.MayOpen (UI.Kit) answers for the other self-opening things
