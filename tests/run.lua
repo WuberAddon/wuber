@@ -2303,7 +2303,8 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/waiting_rider_270_test", -- 2.7.0: a rider on a quiet realm stays on her faction's first name (looks ahead from her second slot)
 	"net/still_here_265_test", -- 2.6.5: tables of 3 packed lists, a second teller confirms, the confirm turn (the still-here cadence)
 	"net/channel_scale_265_test", -- 2.6.5: the governor at 30, 300 and 3,000 drivers, WuberNet as 2.6.4, row life, field 27
-	"net/channel_floor_265_test", -- 2.6.5: whispers the same with no channel, a live one and a dead one; every name dead
+	"net/channel_floor_265_test", -- 2.6.5: whispers the same with no channel and a dead one (part a)
+	"net/channel_floor_265b_test", -- 2.6.5: a live channel, live then dead, every name dead (part b of channel_floor_265_test)
 	"net/horde_walk_265_test", -- 2.6.5: a WuberNet the game kills silently (Horde, 13 Dec): drivers step on, riders follow
 	"net/fresh_rider_265_test", -- 2.6.5: a fresh rider with no names to whisper lists the driver within 60 s
 	"net/full_answer_266_test", -- 2.6.6: a rider's own question gets the D again, also 13 s after the last one
