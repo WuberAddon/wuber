@@ -654,7 +654,7 @@ D.screens.menu = function(parent)
 			-- a rider's friend who is in the group already ("came with Dan?"): the words of the row's own pill
 			local add = D.CanAddRider and D.CanAddRider(c)
 			s.items.invite.label:SetText(add and W.L["Add rider"] or W.L["Invite"])
-			s.items.invite.sub:SetText(add and W.L["They want a summon too: puts them in your queue."] or W.L["Invite them to your group now"])
+			s.items.invite.sub:SetText(add and W.L["They want a summon too: puts them in your queue."] or W.L["Invite them to your group now"]) -- (a menu row: a long line wraps and the row grows)
 		end
 		local iou = isAdv and not s.raid and D.RaincheckRide and D.RaincheckRide(c) ~= nil
 		-- (2.3) a paid ride that failed before they arrived: one free summon later

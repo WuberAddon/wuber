@@ -1005,7 +1005,7 @@ local function paintReplyBtn(r, c)
 end
 
 -- the "Add rider" pill on the second line of a "came with Dan?" row (made on first use)
-local ADD_H = OPT_H -- as high as the Options button beside it, higher than the row's other pills
+local ADD_H = 22 -- as high as the Options button beside it (OPT_H), higher than the row's other pills
 local function addPill(r)
 	local b = T.Pill(r, W.L["Add rider"], "dark", 60, ADD_H)
 	T.SetFont(b.label, "caption", "medium") -- the size of the row's other pills

@@ -193,7 +193,9 @@ test("add rider: no click on the pill reaches the row, and a right-click does no
 	local w, a, W = story()
 	local D = W.Driver
 	local rows, menus, orig, origMenu = 0, 0, D.RowClick, D.OpenMenu
+	-- stub: D.RowClick and D.OpenMenu are only counted, then run as they are
 	D.RowClick = function(...) rows = rows + 1 return orig(...) end
+	-- stub: counted only
 	D.OpenMenu = function(...) menus = menus + 1 return origMenu(...) end
 	local b = pill(a, EVE)
 	eq(a:topAt(b), b, "the pill is on top at its own place")
@@ -311,6 +313,7 @@ for _, loc in ipairs({ "enUS", "deDE", "koKR" }) do
 				local D = W.Driver
 				local what = loc .. " " .. size[1] .. (fold and " unfolded" or " folded")
 				-- they rode before: the rides chip wants the same line
+				-- stub: twelve earlier rides without writing twelve log lines
 				D.RideCount = function() return 12 end
 				D.RefreshNow()
 				w:advance(1)
@@ -319,6 +322,7 @@ for _, loc in ipairs({ "enUS", "deDE", "koKR" }) do
 				checkRow(rowOf(a, FAY), what)
 				local with = places(rows)
 				local can = D.CanAddRider
+				-- stub: the same list as it was before this button, to compare the rows' places
 				D.CanAddRider = function() return false end
 				D.RefreshNow()
 				w:advance(1)
