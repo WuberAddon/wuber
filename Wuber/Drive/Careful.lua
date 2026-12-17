@@ -846,6 +846,88 @@ local function onePlace(words)
 	return nil
 end
 
+-- The plain advert: a line with "selling", "cheap", "gold", "dm me" or "pls" is a seller's only when ALL of it reads as
+--   [lock] selling [cheap] [lock] summon(s) [to] <one place>, then a price and / or "w me [pls]" in any order
+-- (or "cheap summons to <place> <price>", with no seller word: more than one summon and a price, as a buyer may say
+-- "cheap summon"). Every word has its turn; one that has none (an item, "boost", "guild", "portal", "who") ends it.
+local PLAIN_OFFER = { wts = true, selling = true, sellin = true, offering = true }
+local PLAIN_LOCK = { lock = true, warlock = true }
+local PLAIN_CHEAP = { cheap = true, fast = true, quick = true }
+local PLAIN_CONTACT = { w = true, whisper = true, pm = true, dm = true, msg = true, message = true, pst = true }
+local PLAIN_ALONE = { whisper = true, pm = true, pst = true } -- a contact word that needs no "me"
+local PLAIN_EACH = { each = true, ea = true, pp = true }
+
+-- "summon" or "summons" (one letter wrong at most), never "summoner" or "summoning".
+local function oneSummon(w)
+	return SHORT_SUMMON[w] or w == "sums" or (#w >= 4 and (DR.Distance(w, "summon", 1) <= 1 or DR.Distance(w, "summons", 1) <= 1))
+end
+
+-- The price that starts at word i: the word after it, or nil ("1g", "1g50s", "1g 50s", "50 silver"; three digits at most).
+local function plainPrice(words, i)
+	local w, unit = words[i] or "", words[i + 1] or ""
+	if w:match("^%d%d?%d?g%d%d?s?$") then return i + 1 end
+	local tight = w:match("^%d%d?%d?([gs])$")
+	local apart = not tight and w:match("^%d%d?%d?$") and (unit == "gold" or unit == "silver" or unit == "g" or unit == "s") and unit:sub(1, 1)
+	if not (tight or apart) then return nil end
+	local after = i + (tight and 1 or 2)
+	if (tight or apart) == "g" and (words[after] or ""):match("^%d%d?s$") then return after + 1 end
+	if (tight or apart) == "g" and (words[after] or ""):match("^%d%d?$") and words[after + 1] == "silver" then return after + 2 end
+	return after
+end
+
+-- The place such a line sells a summon to (its entry) and the price (copper or nil); nil when any word is out of turn.
+local function plainAdvert(text)
+	if text:find("[^%w%s%.,!:'>%-]") then return nil end
+	-- "1.5g" is one price, not "1" and "5g"
+	local words = {}
+	for w in DR.Norm((text:gsub("(%d)[%.,](%d)", "%1%2"):gsub(">+", " to "))):gmatch("%S+") do words[#words + 1] = w end
+	local i = PLAIN_LOCK[words[1] or ""] and 2 or 1
+	local offer = PLAIN_OFFER[words[i] or ""]
+	if offer then i = i + 1 end
+	local cheap = false
+	while PLAIN_CHEAP[words[i] or ""] or PLAIN_LOCK[words[i] or ""] do
+		cheap = cheap or words[i] == "cheap"
+		i = i + 1
+	end
+	local summon = words[i]
+	if not (summon and oneSummon(summon)) then return nil end
+	if not offer and not (cheap and summon:sub(-1) == "s") then return nil end
+	i = i + 1
+	if words[i] == "to" or words[i] == "2" then i = i + 1 end
+	-- the place, spelled as the table has it, the longest name first; "dm" alone is two dungeons and "dm me"
+	local entry
+	for n = 4, 1, -1 do
+		if i + n - 1 <= #words then
+			local name = table.concat(words, " ", i, i + n - 1)
+			entry = name ~= "dm" and DR.PlaceEntry(name) or nil
+			if entry then i = i + n break end
+		end
+	end
+	if not entry then return nil end
+	local priced, contact = false, false
+	while words[i] do
+		local w = words[i]
+		local after = not priced and plainPrice(words, w == "for" and i + 1 or i)
+		if after then
+			priced, i = true, after
+			if PLAIN_EACH[words[i] or ""] then i = i + 1 end
+		elseif not contact and PLAIN_CONTACT[w] and (words[i + 1] == "me" or PLAIN_ALONE[w]) then
+			contact, i = true, i + (words[i + 1] == "me" and 2 or 1)
+			if words[i] == "for" and (words[i + 1] == "inv" or words[i + 1] == "invite") then i = i + 2 end
+			if POLITE[words[i] or ""] then i = i + 1 end
+		elseif PLAIN_CHEAP[w] then
+			i = i + 1
+		else
+			return nil
+		end
+	end
+	-- no price and no "whisper me": it may be somebody asking who sells
+	if not (priced or (offer and contact)) then return nil end
+	local price = DR.OfferedPrice(text)
+	if priced and not price then return nil end
+	return entry, price
+end
+
 -- What a public line sells: the place (the place table's own spelling) and the price in copper (nil when it names
 -- none), or nil when the line is not clearly one seller's advert for one summon to one known place. Strict on
 -- purpose: a missed seller costs nothing, a wrong one costs trust. The careful gate's reading in reverse; it uses
@@ -858,7 +940,13 @@ function DR.SellerLine(text)
 	if text:gsub("\226\128\153", "'"):find("[\128-\255]") then return nil end
 	if text:find("?", 1, true) or text:find("[", 1, true) or text:find("]", 1, true)
 		or text:find("/", 1, true) then return nil end
-	if not W.SentenceSpam or W.SentenceSpam(text, true) then return nil end
+	if not W.SentenceSpam then return nil end
+	-- a link or a long number is never a seller's; a blocked word ("selling", "cheap", "gold") only in a plain advert
+	local spam = W.SentenceSpam(text, true)
+	if spam and spam ~= "word" then return nil end
+	local plain, plainCost = plainAdvert(text)
+	if plain then return plain[1], plainCost end
+	if spam then return nil end
 	local norm = DR.Norm((text:gsub(">+", " to ")))
 	local words = {}
 	for w in norm:gmatch("%S+") do words[#words + 1] = w end
