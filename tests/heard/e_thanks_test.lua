@@ -343,11 +343,9 @@ test("say thanks: off in Settings, whispers off, in combat, in an instance: no c
 	ok(not card(r), "in combat: " .. said(r))
 	w:leaveCombat(r) w:advance(1)
 	ok(card(r), "after the fight")
-	local inside = W.InInstance
-	W.InInstance = function() return true end -- stub: the real one asks IsInInstance, and the fake game has no dungeon to walk into
+	r.player.instance = true
 	W.UI.Refresh(true) w:advance(1)
 	ok(not card(r), "in an instance")
-	W.InInstance = inside
 	T.clean(w)
 end)
 
