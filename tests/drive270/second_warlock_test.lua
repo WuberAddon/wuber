@@ -394,3 +394,31 @@ for _, on in ipairs({ true, false }) do
 		T.clean(w)
 	end)
 end
+
+test("second warlock: two portals open at once, both riders get a summon: both windows count it; /wuber debug has no name", function()
+	local w, ana, bea = setup({})
+	press(ana)
+	w:advance(2)
+	press(bea)
+	w:advance(8)
+	complete(w, ANA) complete(w, BEA)
+	w:advance(3)
+	for _, c in ipairs({ ana, bea }) do
+		local f = c.W.Drive.PortalFacts()
+		eq(f.two, 1, "two portals were open") eq(f.twoGot, 1, "both riders got a summon")
+		eq(f.refused, nil) eq(f.ended, nil)
+		eq(c.W.Drive.OnePortal(), false)
+	end
+	T.clean(w)
+end)
+
+test("second warlock: after a /reload in the middle of a summon its rider is next again, not stuck for five minutes", function()
+	local w, ana, bea = setup({})
+	press(ana)
+	w:advance(3)
+	w.rituals[ANA] = nil -- (a /reload ends the channel)
+	ana = w:reload(ana)
+	w:advance(8)
+	ok(state(bea, DAN) ~= "summoning", "B knows it is over: " .. tostring(state(bea, DAN)))
+	T.clean(w)
+end)

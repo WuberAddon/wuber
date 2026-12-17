@@ -1665,8 +1665,9 @@ local function buildRiding8(c, y)
 		W.L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."],
 		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
 	-- (say thanks, on by default) the card after a summon from one of them: the player sends the words, never Wuber
+	local thanksTip = W.L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."]
 	y = toggleRow(c, y, "thankSellers", W.L["Say thanks to drivers without Wuber"], W.L["A card after a summon from a seller you found in \"Heard in chat\"."],
-		W.L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."],
+		thanksTip,
 		function() return db().thankSellers ~= false end, function(on) set("thankSellers", on and true or false) end)
 	y = Mod.eatsRow(c, y)
 	y = Mod.stowRows(c, y)

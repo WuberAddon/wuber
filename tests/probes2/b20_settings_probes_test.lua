@@ -257,8 +257,7 @@ test("probes2 b20 Settings Riding: thankSellers switch hides and restores the Sa
 	w:advance(8)
 
 	local function shown()
-		W.UI.CloseSettings(true)
-		W.UI.SelectTab("Ride")
+		W.UI.CloseSettings(true) -- back on the Ride tab (a second click on that tab would put the card away)
 		w:advance(1)
 		return hasText(c, "Good summon from Cal?")
 	end
