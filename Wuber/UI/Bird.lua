@@ -1476,21 +1476,27 @@ do
 		w = math.max(w, pad + pw1 + pad, pad + pw2 + pad)
 		c:SetWidth(w)
 		c.card:SetWidth(w)
-		c.title:SetWidth(w - pad - 34) -- (room for the x)
-		c.line:SetWidth(w - pad * 2)
-		c.guide:SetWidth(w - pad * 2)
+		-- every line wraps (T.Para, as the Eats card) and the card grows to hold it
+		local function para(fs, width, text)
+			fs:SetWidth(width)
+			fs.paraW = width
+			return N(fs:SetPara(text)) or 14
+		end
 		local y = 12
+		local th = para(c.title, w - pad - 34, c.words.title) -- (room for the x)
 		c.title:ClearAllPoints()
 		c.title:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
-		y = y + math.max(14, N(call(c.title.GetStringHeight, c.title)) or 14) + 6
+		y = y + th + 4
+		local lh = para(c.line, w - pad * 2, c.words.line)
 		c.line:ClearAllPoints()
 		c.line:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
-		y = y + math.max(13, N(call(c.line.GetStringHeight, c.line)) or 13) + 10
+		y = y + lh + 10
 		if c.howOpen then
+			local gh = para(c.guide, w - pad * 2, c.words.guide)
 			c.guide:Show()
 			c.guide:ClearAllPoints()
 			c.guide:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
-			y = y + math.max(13, N(call(c.guide.GetStringHeight, c.guide)) or 13) + 6
+			y = y + gh + 6
 			c.box:SetWidth(w - pad * 2)
 			c.box:ClearAllPoints()
 			c.box:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
@@ -1526,12 +1532,9 @@ do
 		f:EnableMouse(true)
 		f.card = T.Card(f, 300, 120, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent" })
 		f.card:SetAllPoints(f)
-		f.title = T.Text(f.card, "body", "white", "LEFT", "bold")
-		T.Lines(f.title, 3)
-		f.line = T.Text(f.card, "caption", "muted", "LEFT", "regular")
-		T.Lines(f.line, 4)
-		f.guide = T.Text(f.card, "caption", "white", "LEFT", "medium")
-		T.Lines(f.guide, 3)
+		f.title = T.Para(f.card, "body", "white", 252, "bold") -- drawn by a T.Para line (wraps; the card grows)
+		f.line = T.Para(f.card, "sub", "muted", 272) -- drawn by a T.Para line (wraps; the card grows)
+		f.guide = T.Para(f.card, "sub", "white", 272, "medium") -- drawn by a T.Para line (wraps; the card grows)
 		f.x = makeCloseBtn(f.card, function() Mod.HideMageTip() end)
 		f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
 		T.Tip(f.x, W.L["Close"])
@@ -1602,9 +1605,9 @@ do
 		if Mod.MageTipWhy(force) then return false end
 		local c = mt.card or buildMageTip()
 		mt.card = c
-		c.title:SetText(W.L["You're a Mage. Riders need your food and water."])
-		c.line:SetText(W.L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."])
-		c.guide:SetText(W.L["Watch the 3-minute guide: wuber.io/mage"])
+		c.words = { title = W.L["You're a Mage. Riders need your food and water."],
+			line = W.L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."],
+			guide = W.L["Watch the 3-minute guide: wuber.io/mage"] }
 		c.howOpen = false
 		c.how:Show()
 		c.edit:SetText(MAGE_URL)
