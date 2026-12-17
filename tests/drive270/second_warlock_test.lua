@@ -45,6 +45,7 @@ local function setup(opts)
 	w:group(all)
 	w:advance(1)
 	ana.W.Drive.SetOpen(true)
+	ana.W.Drive.SetOpt("takeNextRider", true) -- (only the driver's switch is on; Bea's own stays off)
 	w:advance(3)
 	for _, n in ipairs(opts.riders or { DAN, EVE }) do
 		ana.W.Drive.Do("ADD", n)
@@ -60,7 +61,7 @@ local function caster(c, name) local x = c.W.Drive.customers[key(name)] return x
 
 local function press(c)
 	c.W.Drive.Button.Refresh()
-	return c:click(c.env.WuberDriveButton)
+	return c:clickOn(c.env.WuberDriveButton)
 end
 
 -- The clickers complete this caster's portal (the fake's click goes to any portal up: the other one is put aside).
