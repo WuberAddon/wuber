@@ -53,7 +53,7 @@ local function state(c, name) local x = c.W.Drive.customers[key(name)] return x 
 local function caster(c, name) local x = c.W.Drive.customers[key(name)] return x and x.caster or nil end
 local function press(c)
 	c.W.Drive.Button.Refresh()
-	return c:click(c.env.WuberDriveButton)
+	return c:click(c.env.WuberDriveButton) -- direct-click: the big button's own macro is tested, with no driver window open over it
 end
 
 -- The clickers complete this caster's portal (the fake's click goes to any portal up: the others are put aside).
@@ -221,7 +221,8 @@ end)
 
 test("next rider switch: a crew member with an older Wuber clicks the portal as ever; never two casts on one rider", function()
 	local w, ana, bea = setup({})
-	-- (2.7.4: no word of the new field, no way to take the next rider)
+	-- stub: 2.7.4 has neither function: the new field is not read and nothing lets her take the next rider (the fake
+	-- game runs one version of Wuber for everybody)
 	bea.W.Drive.TakeNextHeard = nil
 	bea.W.Drive.TakesNext = function() return false end
 	ana.W.Drive.SetOpt("takeNextRider", true)
@@ -308,6 +309,8 @@ test("next rider switch: the crew settings fit one message with the longest valu
 	ana.W.Char().price = 99999999
 	ana.W.Char().dest = long
 	DR.SetOpt("maxGroup", 40) DR.SetOpt("kickNow", true) DR.SetOpt("showPass", true)
+	-- stub: these three give what a crew on call, a last ride and ten stations would: the longest values of each field,
+	-- which the fake game could only reach with ten Warlocks in ten places
 	DR.ClickersOfflineWire = function() return "3" end
 	DR.LastRideWire = function() return "1" end
 	local open = {}
