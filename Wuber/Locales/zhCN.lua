@@ -1792,10 +1792,7 @@ L["Skip the boat? %s summons to %s · %s."] = "不等船？%s召唤至%s · %s�
 L["You can book a summon to %s instead of waiting."] = "你可以预订前往%s的召唤，不必干等。"
 L["Book"] = "预订"
 L["Book this summon instead of flying. The flight map stays open."] = "预订这次召唤，不再飞行。飞行地图保持打开。"
-L["Hide this tip."] = "隐藏此提示。"
 L["Don't show again"] = "不再显示"
-L["No more flight master tips. Turn them back on in Settings > Riding > Flight offers."] = "不再显示飞行管理员提示。可在 设置 > 乘车 > 飞行报价 中重新开启。"
-L["No more of these tips. Turn them back on in Settings > Riding > Flight offers."] = "不再显示这些提示。可在 设置 > 乘车 > 飞行报价 中重新开启。"
 L["A Wuber driver summons there faster than the flight. Click to book."] = "Wuber司机召唤到那里比飞行更快。点击预订。"
 L["Skip the bird"] = "不用坐鸟"
 L["Skip the bird: %s summons to %s for %s. Flying is %s and %s. "] = "不用坐鸟：%s召唤到%s，车费%s。飞行需%s，花费%s。 "
@@ -4657,6 +4654,9 @@ L["Next stop rides"] = "下一站行程"
 L["Offer a ride when your next quest step is near an open driver."] = "当你的下一个任务步骤靠近开放司机时，为你提供行程。"
 L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "跟随你的任务箭头（Polestar、Shortest Path Forever、RestedXP、TomTom）或地图标记。仅在召唤能为你节省路上时间时显示。"
 L["next stop quest guide arrow waypoint map pin card offer"] = "下一站 任务 指南 箭头 路径 地图 标记 卡片 推荐 next stop"
+
+-- UI/Bird.lua (the offer card's x: where to switch the offers off)
+L["Closes this card. You can turn these off in Settings, Riding."] = "关闭此卡片。你可以在 设置 > 乘车 中将其关闭。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "接单中 · 乘客看到你在 %s（%s）"

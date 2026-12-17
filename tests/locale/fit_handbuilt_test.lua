@@ -2,7 +2,7 @@
 -- hand, each now bound to its box with T.Box(label, button, { min = <its English width>, pad = ... }):
 --   the console's Skip (UI/Driver/Build.lua), the guide card's Skip tips (UI/Coach.lua), the Trips page's "Scroll for
 --   your trips" cue (UI/Rider/Trips.lua), the pay card's tip keys (UI/Rider/Ride.lua), Home's "Why?" (UI/Rider/Home.lua),
---   the bird card's "Don't show again" (UI/Bird.lua) and the crew offer's "Hide them" (UI/Driver/Mini.lua).
+--   the bird card's Book pill (UI/Bird.lua) and the crew offer's "Hide them" (UI/Driver/Mini.lua).
 -- In each of the nine other languages every one of them shows its whole words: the label is not cut (the fake game's
 -- per-language fonts), a label hung on one point lies inside its button, and the button stays on its card. English keeps
 -- the size each one always had: the same rule runs in English (2.6.0), and the English words fit the typed width.
@@ -204,8 +204,8 @@ PROBES[#PROBES + 1] = { name = "Home Why?", english = { 324 }, run = function(lo
 	return out
 end }
 
--- the flight map open: the bird card's Don't show again
-PROBES[#PROBES + 1] = { name = "bird Don't show again", run = function(loc)
+-- the flight map open: the bird card's Book pill, alone on its row (the card has no Don't show again link any more)
+PROBES[#PROBES + 1] = { name = "bird Book", run = function(loc)
 	local w = T.newWorld()
 	local r = client(w, T.TESTCHAR, "MAGE", loc, "Thunder Bluff")
 	local W = r.W
@@ -219,9 +219,9 @@ PROBES[#PROBES + 1] = { name = "bird Don't show again", run = function(loc)
 	local c = W.Mod("UI.Bird").Card()
 	local out = {}
 	if c and H.visible(c) then
-		local o = read("Don't show again", c.never, c.never.label, c)
-		local lr, opr = H.rect(c.never.label), H.rect(c.open)
-		if over(lr, opr) then o.under = ("Book (words %.0f..%.0f, Book %.0f..%.0f)"):format(lr.l, lr.l + lr.w, opr.l, opr.l + opr.w) end
+		local o = read("Book", c.open, c.open.label, c)
+		local pr, xr = H.rect(c.open), H.rect(c.x)
+		if over(pr, xr) then o.under = "the x" end
 		out[1] = o
 	end
 	T.clean(w)
@@ -303,7 +303,7 @@ end)
 
 -- one test per language (the shard plan spreads them; together they run every probe in all nine, as the single test did)
 for _, loc in ipairs(NINE) do
-	test("fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: " .. loc, function()
+	test("fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: " .. loc, function()
 		local bad, missing, red = {}, {}, {}
 		for _, p in ipairs(PROBES) do
 			local undo = sweepText(loc)

@@ -1793,10 +1793,7 @@ L["Skip the boat? %s summons to %s · %s."] = "Boot sparen? %s beschwört nach %
 L["You can book a summon to %s instead of waiting."] = "Du kannst eine Beschwörung nach %s buchen, statt zu warten."
 L["Book"] = "Buchen"
 L["Book this summon instead of flying. The flight map stays open."] = "Diese Beschwörung statt des Fliegens buchen. Die Flugkarte bleibt offen."
-L["Hide this tip."] = "Diesen Tipp ausblenden."
 L["Don't show again"] = "Nicht mehr zeigen"
-L["No more flight master tips. Turn them back on in Settings > Riding > Flight offers."] = "Keine Flugmeister-Tipps mehr. Schalte sie in Einstellungen > Mitfahren > Flugangebote wieder ein."
-L["No more of these tips. Turn them back on in Settings > Riding > Flight offers."] = "Keine solchen Tipps mehr. Schalte sie in Einstellungen > Mitfahren > Flugangebote wieder ein."
 L["A Wuber driver summons there faster than the flight. Click to book."] = "Ein Wuber-Fahrer beschwört schneller dorthin als der Flug. Klicke zum Buchen."
 L["Skip the bird"] = "Den Vogel überspringen"
 L["Skip the bird: %s summons to %s for %s. Flying is %s and %s. "] = "Lass den Vogel stehen: %s beschwört nach %s für %s. Fliegen: %s und %s. "
@@ -4658,6 +4655,9 @@ L["Next stop rides"] = "Fahrten zum nächsten Halt"
 L["Offer a ride when your next quest step is near an open driver."] = "Bietet eine Fahrt an, wenn dein nächster Questschritt nahe bei einem offenen Fahrer liegt."
 L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "Folgt deinem Questpfeil (Polestar, Shortest Path Forever, RestedXP, TomTom) oder deiner Kartenmarkierung. Erscheint nur, wenn dir eine Beschwörung Reisezeit spart."
 L["next stop quest guide arrow waypoint map pin card offer"] = "nächster halt quest guide pfeil wegpunkt karte markierung angebot next stop"
+
+-- UI/Bird.lua (the offer card's x: where to switch the offers off)
+L["Closes this card. You can turn these off in Settings, Riding."] = "Schließt diese Karte. Du kannst sie in den Einstellungen, Mitfahren, ausschalten."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "DU BIST OFFEN · Fahrgäste sehen dich in %s für %s"

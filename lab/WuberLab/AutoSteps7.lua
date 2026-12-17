@@ -1198,7 +1198,7 @@ screen({ id = "a_paused_clicks", side = "driver", noWin = true, maxWait = 3,
 ---------------------------------------------------------------------------
 -- (job 2904) What the 2.4.4 round changed, walked by the Auto check: screens the tour did not reach, and the WATCH list
 ---------------------------------------------------------------------------
--- a_bird_card: Wuber's own "Skip the bird" card (its "Don't show again" link, #258) beside a stand-in for the flight map. The tour keeps
+-- a_bird_card: Wuber's own "Skip the bird" card (the Book pill and the x; no "Don't show again" link) beside a stand-in for the flight map. The tour keeps
 -- it behind a gate (it needs the flight map or a stand-in); the Auto check takes the stand-in version, hands off. Skipped, with the
 -- reason, when the game has its own flight map open or no flight from here is long enough for a summon to beat it.
 local function gatedShot(id)
@@ -1206,7 +1206,7 @@ local function gatedShot(id)
 	return nil
 end
 screen({ id = "a_bird_card", side = "rider", noWin = true, maxWait = 6,
-	title = "Skip the bird: Wuber's own card (Don't show again holds its words, the card is whole)",
+	title = "Skip the bird: Wuber's own card (the Book pill alone, the x and its tooltip, the card is whole)",
 	run = function(W, view)
 		local g = gatedShot("bird_card_text")
 		if not g then return "the tour has no bird_card_text shot" end
@@ -1456,7 +1456,6 @@ screen({ id = "a_pulse_map", side = "rider", maxWait = 16,
 local function watch(id, what, words, screens, on, steps)
 	L.AUTO_WATCH[#L.AUTO_WATCH + 1] = { id = id, what = what, words = words, screens = screens, on = on, steps = steps }
 end
-watch("w258", "#258 Bird card: Don't show again", { "Don't show again" }, { "a_bird_card" }, "text")
 watch("w259", "#259 World view: continent names", { "Eastern Kingdoms", "Kalimdor" }, { "worldmap", "worldmap_sea" }, "text")
 watch("w260", "#260 Drive queue rows and the floating bar", nil, { "console_open", "float_queued", "float_queued_member", "customers_queued" })
 watch("w261", "#261 Settings: Replay and Reset place buttons", { "Replay" }, { "a_set_window", "a_pos_reset" }, "text")

@@ -1792,10 +1792,7 @@ L["Skip the boat? %s summons to %s · %s."] = "Éviter le bateau ? %s invoque ve
 L["You can book a summon to %s instead of waiting."] = "Vous pouvez réserver une invocation vers %s au lieu d'attendre."
 L["Book"] = "Réserver"
 L["Book this summon instead of flying. The flight map stays open."] = "Réservez cette invocation plutôt que de voler. La carte des trajets aériens reste ouverte."
-L["Hide this tip."] = "Masquer ce conseil."
 L["Don't show again"] = "Ne plus afficher"
-L["No more flight master tips. Turn them back on in Settings > Riding > Flight offers."] = "Plus de conseils de maître de vol. Réactivez-les dans Paramètres > Course > Offres de vol."
-L["No more of these tips. Turn them back on in Settings > Riding > Flight offers."] = "Plus de ces conseils. Réactivez-les dans Paramètres > Course > Offres de vol."
 L["A Wuber driver summons there faster than the flight. Click to book."] = "Un chauffeur Wuber invoque là-bas plus vite que le vol. Cliquez pour réserver."
 L["Skip the bird"] = "Éviter l'oiseau"
 L["Skip the bird: %s summons to %s for %s. Flying is %s and %s. "] = "Éviter l'oiseau : %s invoque à %s pour %s. Voler : %s et %s. "
@@ -4657,6 +4654,9 @@ L["Next stop rides"] = "Courses vers la prochaine étape"
 L["Offer a ride when your next quest step is near an open driver."] = "Propose une course quand votre prochaine étape de quête est proche d'un chauffeur ouvert."
 L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "Suit votre flèche de quête (Polestar, Shortest Path Forever, RestedXP, TomTom) ou votre repère sur la carte. Ne s'affiche que si une invocation vous fait gagner du temps de trajet."
 L["next stop quest guide arrow waypoint map pin card offer"] = "prochaine étape quête guide flèche repère carte offre next stop"
+
+-- UI/Bird.lua (the offer card's x: where to switch the offers off)
+L["Closes this card. You can turn these off in Settings, Riding."] = "Ferme cette carte. Vous pouvez les désactiver dans Paramètres, Course."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "VOUS ÊTES OUVERT · visible à %s pour %s"

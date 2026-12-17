@@ -9,7 +9,7 @@
 -- Events: listens On TAXIMAP_OPENED, On TAXIMAP_CLOSED, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS,
 --   On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD, Listen FLIGHTMAP_SHOWN (the map frame's OnShow,
 --   from Core.Flights); for the Next stop card also Listen DRIVERS, SETTINGS, MAYOPEN_CLOSED, PAGE, RIDE, On PLAYER_REGEN_ENABLED,
---   On CINEMATIC_STOP, the window's OnHide and W.Heading.OnChange; fires SETTINGS (birdTip, from "Don't show again")
+--   On CINEMATIC_STOP, the window's OnHide and W.Heading.OnChange
 -- Standalone: no
 -- Test: tests/ui/bird_test.lua
 -- From: new in Wuber 2.3.0
@@ -18,8 +18,11 @@
 -- Not annoying: at most once per flight-map open (reset on close), and on EVERY open where a summon beats flying by at least a minute (no per-session limit); never in combat or during a
 -- ride before the summon lands (a ride that arrived, is paying, done or ended does not block); never when no driver matches; never over the map (beside TaxiFrame / FlightMapFrame's
 -- right edge, else its left edge, else below it; on screen, clear of MinimapCluster when it can), a strata below the map's, the mouse only on
--- the card. Setting (Riding): "Flight offers" (W.db.birdTip, default on); the card's x
--- offers "Don't show again". The card fades in 0.2 s and stays until the player closes it (x, Don't show again, Open Wuber), takes a flight or closes the flight map (TAXIMAP_CLOSED, or a once-a-second check that the map is still shown); no timer hides it. It fades out 0.2 s. Its click opens
+-- the card. Setting (Riding): "Flight offers" (W.db.birdTip, default on): the only place the offers are switched off. The card has
+-- no "Don't show again" link (a driver pressed it by mistake and lost every offer for good); its x closes this one card and its
+-- tooltip says where to switch the offers off. The big round button (the driver's WuberDriveButton) and its console never lie over
+-- the card: it is placed clear of them, and moved again when the player drags the button onto it. The card fades in 0.2 s and
+-- stays until the player closes it (x, Book), takes a flight or closes the flight map (TAXIMAP_CLOSED, or a once-a-second check that the map is still shown); no timer hides it. It fades out 0.2 s. Its click opens
 -- Confirm for that driver (not secure; the taxi map stays). Core.Flights keeps its own
 -- TAXIMAP listeners (learning prices).
 
@@ -38,8 +41,6 @@ local T = W.Theme
 local A = T.Animate
 local UI = W.UI
 
-local MAXW = 300
-local LABEL_MIN = 98 -- the "Don't show again" label's least width (#258: the game draws it about 6% wider than the font table: 92 at 11 px)
 local W_, H_, GAP, CHECK = 220, 74, 8, 1
 local DOCK_POLL, DOCK_TTL, DOCK_TOP_Y = 5, 60, -140
 local MIN_BACK = 60 -- the card is only worth showing when the summon gives at least a minute back
@@ -134,25 +135,8 @@ local function buildCard()
 	c.x.glyph:SetPoint("CENTER", c.x, "CENTER")
 	T.Press(c.x)
 	safeScript(c.x, "OnClick", function() Mod.Hide() end)
-	T.Tip(c.x, W.L["Close"], W.L["Hide this tip."])
-	c.never = CreateFrame("Button", nil, c.card)
-	c.never:SetSize(76, 18)
-	c.never:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -8, 9)
-	c.never:RegisterForClicks("LeftButtonUp")
-	c.never.label = T.Text(c.never, "caption", "muted", "RIGHT", "regular")
-	c.never.label:SetPoint("RIGHT", c.never, "RIGHT", 0, 0)
-	-- (text fit) Mod.Layout sizes this one from the kit's measure of its words (and puts it on its own row when the bottom
-	-- row is full): its box only checks the fit (grow = false), and shrinks the words when they still do not fit
-	T.Box(c.never.label, c.never, { min = 76, pad = 0, grow = false })
-	c.never.label:SetText(W.L["Don't show again"])
-	T.Press(c.never)
-	safeScript(c.never, "OnClick", function()
-		if W.db then W.db.birdTip = false end
-		W.Fire("SETTINGS", "birdTip")
-		UI.Toast(W.L["No more flight master tips. Turn them back on in Settings > Riding > Flight offers."], "info")
-		Mod.Hide()
-	end)
-	T.Tip(c.never, W.L["Don't show again"], W.L["No more of these tips. Turn them back on in Settings > Riding > Flight offers."])
+	-- the x closes this one card; the offers are switched off in Settings, Riding, only (there is no link on the card)
+	T.Tip(c.x, W.L["Close"], W.L["Closes this card. You can turn these off in Settings, Riding."])
 	c:RegisterForClicks("LeftButtonUp")
 	T.Press(c)
 	safeScript(c, "OnClick", function() Mod.Open() end)
@@ -164,53 +148,39 @@ end
 
 function Mod.Card() return card end
 
--- Sizes the card from its real contents: the Open Wuber pill and the "Don't show again" label
--- share the bottom row when both fit in MAXW (pill left, label right, a gap between), else the
--- label goes on its own row under the pill. Returns width, height, stacked.
+-- Sizes the card from its real contents: the words, and the Book pill alone on the bottom row under them. Returns width, height.
 function Mod.Layout(c)
-	local lw = N(call(c.never.label.GetStringWidth, c.never.label)) or 76
-	-- the font may not be loaded yet (a narrower stand-in measures about 60): never less than the real width, about 86 at 9pt
-	local fs = c.never.label
-	-- (text fit) the kit's measure of the words (the game's and Inter's, with the fit margin), so the label's
-	-- box (above) has the room it needs before it fits them
-	if fs.wuberBox then
-		lw = math.max(lw, N(call(T.FitWidth, fs, fs.wuberText or "")) or 0)
-	end
-	lw = math.max(LABEL_MIN, math.ceil(lw) + 2)
-	-- (text fit) Book's width: its box widens it for a longer word, so the row counts the width the kit gives it
+	-- (text fit) Book's width: its box widens it for a longer word, so the card counts the width the kit gives it
 	-- (its word's measure plus its height), even before Book has been fitted; 76 at least
-	local pillW, left, pad, gapRow = 76, 34, 10, 10
-	if fs.wuberBox then
-		local ol = c.open.label
-		local need = ol and N(call(T.FitWidth, ol, ol.wuberText or "")) or 0
+	local pillW, left, pad = 76, 34, 10
+	local ol = c.open.label
+	if ol and ol.wuberBox then
+		local need = N(call(T.FitWidth, ol, ol.wuberText or "")) or 0
 		pillW = math.max(pillW, N(call(c.open.GetWidth, c.open)) or 0, math.ceil(need + (N(call(c.open.GetHeight, c.open)) or 22)))
 	end
-	local w, h, stacked = math.max(W_, left + pillW + gapRow + lw + pad), H_, false
-	if w > MAXW then
-		stacked = true
-		w, h = math.max(W_, left + pillW + pad, 10 + lw + pad), H_ + 20
-	end
+	local w, h = math.max(W_, left + pillW + pad), H_
 	c:SetSize(w, h)
 	c.card:SetSize(w, h)
 	c.text:SetWidth(w - 60)
 	c.sub:SetWidth(w - 60)
 	-- the card follows the two lines: taller if either wraps (11pt text is about 13 high)
 	local th1 = N(call(c.text.GetStringHeight, c.text)) or 0
-	local th2 = N(call(c.sub.GetStringHeight, c.sub)) or 0
 	local lh = 13
 	if th1 <= 0 then th1 = lh end
-	if th2 <= 0 then th2 = lh end
-	local th = th1 + 2 + th2
-	h = math.max(h, math.ceil(th) + 8 + 8 + 29 + (stacked and 20 or 0))
+	-- no second line (the boat and zeppelin cards): no room kept for it
+	local th = th1
+	local sub = S(call(c.sub.GetText, c.sub)) or ""
+	if sub ~= "" then
+		local th2 = N(call(c.sub.GetStringHeight, c.sub)) or 0
+		if th2 <= 0 then th2 = lh end
+		th = th + 2 + th2
+	end
+	h = math.max(h, math.ceil(th) + 8 + 8 + 29)
 	c:SetSize(w, h)
 	c.card:SetSize(w, h)
-	c.never:SetSize(lw, 18)
-	c.never.label:SetWidth(lw)
-	c.never:ClearAllPoints()
-	c.never:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -pad, stacked and 5 or 9)
 	c.open:ClearAllPoints()
-	c.open:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", left, stacked and 27 or 7)
-	return w, h, stacked
+	c.open:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", left, 7)
+	return w, h
 end
 
 -- a frame's rectangle in UIParent units (l, r, t, b) or nil when it has none
@@ -226,6 +196,33 @@ end
 local function hits(x, y)
 	return x.l < y.r and y.l < x.r and x.b < y.t and y.b < x.t
 end
+
+-- the big round button (the driver's WuberDriveButton) and its console, while they show: { frame, rect } for each.
+-- Whatever the player dragged them onto, no part of the card may lie under them.
+local BIG_PIECES = { "WuberDriveButton", "WuberDriveMini" }
+local function bigPieces()
+	local out = {}
+	for _, name in ipairs(BIG_PIECES) do
+		local f = rawget(_G, name)
+		if type(f) == "table" and type(f.IsShown) == "function" and W.Plain(call(f.IsShown, f)) == true then
+			local r = rectOf(f)
+			if r then out[#out + 1] = { frame = f, rect = r } end
+		end
+	end
+	return out
+end
+
+-- true when the big button or its console lies over any part of the card
+local function coveredByBig(c)
+	local cr = rectOf(c)
+	if not cr then return false end
+	for _, o in ipairs(bigPieces()) do
+		if hits(cr, o.rect) then return true end
+	end
+	return false
+end
+
+local SHIFT, MAX_SHIFTS = 24, 60 -- how far the card slides along the map's edge, step by step, to get clear of the big button
 
 -- Puts the card beside the map, fully on screen and clear of the minimap cluster: right of the
 -- map, else left of it, else below it; a spot over MinimapCluster is skipped (if every spot
@@ -261,24 +258,59 @@ function Mod.Place(c, map)
 		for _, o in ipairs(others) do if hits(box(sp), o.rect) then return o end end
 		return nil
 	end
-	local pick, firstFit, clearOfMini
-	for _, sp in ipairs(spots) do
-		if sp.ok then
-			firstFit = firstFit or sp
-			if not (mini and hits(box(sp), mini)) then
-				clearOfMini = clearOfMini or sp
-				if not coveredBy(sp) then pick = sp break end
+	-- the big button: a spot under it is not used while any spot clear of it exists
+	local bigs = bigPieces()
+	local function underBig(sp)
+		local b = box(sp)
+		for _, o in ipairs(bigs) do if hits(b, o.rect) then return true end end
+		return false
+	end
+	local function choose(list, clearOfBig)
+		local pick, firstFit, clearOfMini
+		for _, sp in ipairs(list) do
+			if sp.ok and not (clearOfBig and underBig(sp)) then
+				firstFit = firstFit or sp
+				if not (mini and hits(box(sp), mini)) then
+					clearOfMini = clearOfMini or sp
+					if not coveredBy(sp) then pick = sp break end
+				end
 			end
 		end
+		return pick or clearOfMini or firstFit
 	end
-	pick = pick or clearOfMini or firstFit
+	local pick = choose(spots, #bigs > 0)
+	if not pick and #bigs > 0 then
+		-- every place beside the map is under the big button: slide along the map's edges, nearest first
+		local slid = {}
+		local topMax = screenH > 0 and screenH or top
+		for k = 1, MAX_SHIFTS do
+			local d = k * SHIFT
+			for _, dir in ipairs({ -1, 1 }) do
+				local t = top + dir * d
+				if t >= ch and t <= topMax then
+					slid[#slid + 1] = { ok = m.r + GAP + cw <= screenW, l = m.r + GAP, t = t, pt = "TOPLEFT", rel = "TOPRIGHT", x = GAP }
+					slid[#slid + 1] = { ok = m.l - GAP - cw >= 0, l = m.l - GAP - cw, t = t, pt = "TOPRIGHT", rel = "TOPLEFT", x = -GAP }
+				end
+				local l = below + dir * d
+				if l >= 0 and l + cw <= screenW then
+					slid[#slid + 1] = { ok = m.b - GAP - ch >= 0, l = l, t = m.b - GAP, pt = "TOPLEFT", rel = "BOTTOMLEFT", x = l - m.l, y = -GAP }
+				end
+			end
+		end
+		pick = choose(slid, true)
+	end
+	-- (no spot at all is clear of the big button: the card goes where it fits and is drawn above the button, so every control on it can be clicked)
+	pick = pick or choose(spots, false)
 	if not pick then return false end
 	c:ClearAllPoints()
 	c:SetPoint(pick.pt, map, pick.rel, pick.x, pick.y or (pick.t - m.t))
 	c:SetFrameStrata(lowerStrata(S(map:GetFrameStrata()) or "HIGH"))
 	-- no spot clear of them: draw the card above them, so every button on it can be clicked
 	local strata, level
-	for _, o in ipairs(others) do
+	local raise = {}
+	for _, o in ipairs(others) do raise[#raise + 1] = o end
+	for _, o in ipairs(bigs) do raise[#raise + 1] = o end
+	for _, o in ipairs(raise) do
 		if hits(box(pick), o.rect) then
 			local fr = o.frame
 			local s = S(call(fr.GetFrameStrata, fr)) or "FULLSCREEN_DIALOG"
@@ -364,7 +396,10 @@ function Mod.Show()
 	-- on screen once the flight map is gone without TAXIMAP_CLOSED
 	local function watch()
 		if card.token ~= token then return end
-		if not mapFrame() then Mod.Hide() return end
+		local mf = mapFrame()
+		if not mf then Mod.Hide() return end
+		-- the player dragged the big button onto the card: the card moves clear of it
+		if coveredByBig(card) then Mod.Place(card, mf) end
 		W.After(CHECK, watch)
 	end
 	W.After(CHECK, watch)
@@ -567,15 +602,50 @@ local function dockMatch()
 	return farD, farDest, farKind, farSpot
 end
 
+-- where the dock card goes: top middle, else the nearest place on the screen clear of the big button and its console
+-- (offsets from UIParent's TOP; nil when nothing is under the button or the screen's size is not known)
+local function dockOffset(cw, ch)
+	local bigs = bigPieces()
+	local sw, sh = N(call(UIParent.GetWidth, UIParent)) or 0, N(call(UIParent.GetHeight, UIParent)) or 0
+	if #bigs == 0 or sw <= 0 or sh <= 0 then return nil end
+	local function free(x, y)
+		local b = { l = sw / 2 + x - cw / 2, r = sw / 2 + x + cw / 2, t = sh + y, b = sh + y - ch }
+		if b.l < 0 or b.r > sw or b.t > sh or b.b < 0 then return false end
+		for _, o in ipairs(bigs) do if hits(b, o.rect) then return false end end
+		return true
+	end
+	if free(0, DOCK_TOP_Y) then return nil end
+	local best, bestD
+	local maxX, minY = (sw - cw) / 2, ch - sh
+	local x = -maxX
+	while x <= maxX + 0.01 do
+		local y = DOCK_TOP_Y
+		while y >= minY - 0.01 do
+			local d = x * x + (y - DOCK_TOP_Y) * (y - DOCK_TOP_Y)
+			if (not bestD or d < bestD) and free(x, y) then best, bestD = { x, y }, d end
+			y = y - SHIFT
+		end
+		y = DOCK_TOP_Y + SHIFT
+		while y <= 0 do
+			local d = x * x + (y - DOCK_TOP_Y) * (y - DOCK_TOP_Y)
+			if (not bestD or d < bestD) and free(x, y) then best, bestD = { x, y }, d end
+			y = y + SHIFT
+		end
+		x = x + SHIFT
+	end
+	return best
+end
+
 local function placeDock(c)
-	Mod.Layout(c)
+	local cw, ch = Mod.Layout(c)
+	local off = dockOffset(cw, ch)
 	c:ClearAllPoints()
-	c:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
+	c:SetPoint("TOP", UIParent, "TOP", off and off[1] or 0, off and off[2] or DOCK_TOP_Y)
 	c:SetFrameStrata("HIGH")
 	local cr = rectOf(c)
 	if not cr then return end
 	local strata, level
-	for _, fr in ipairs({ UI.state and UI.state.win or false, _G["WuberNewsCard"] or false }) do
+	for _, fr in ipairs({ UI.state and UI.state.win or false, _G["WuberNewsCard"] or false, bigPieces()[1] and bigPieces()[1].frame or false, bigPieces()[2] and bigPieces()[2].frame or false }) do
 		if type(fr) == "table" and type(fr.IsShown) == "function" and W.Plain(call(fr.IsShown, fr)) == true then
 			local r = rectOf(fr)
 			if r and hits(cr, r) then
@@ -616,6 +686,8 @@ function Mod.ShowDock(force)
 	local function watch()
 		if card.token ~= token then return end
 		if mapFrame() or GetTime() - shownAt >= DOCK_TTL or not inSpot(spot) then Mod.Hide() return end
+		-- the player dragged the big button onto the card: the card moves clear of it
+		if coveredByBig(card) then placeDock(card) end
 		W.After(CHECK, watch)
 	end
 	W.After(CHECK, watch)

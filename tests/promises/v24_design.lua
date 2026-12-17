@@ -465,7 +465,7 @@ return function(Hunt)
 			slash(ctx, "/wuber tips", 1.2)
 			local card = rawget(_G, "WuberTipCard") or ctx.me.env.WuberTipCard
 			if card and ctx:visible(card) then
-				local dont = card.never -- (the tip card's own link: the Skip the bird card has one of the same words)
+				local dont = card.never -- (the tip card's own link)
 				if dont and ctx:visible(dont) then press(ctx, dont) ctx:advance(1) ctx:note("Don't show again") end
 				ctx:advance(20) -- the "Tips are off" line stays a few seconds by itself
 				local n3, d3 = sheetReport(ctx)

@@ -1795,10 +1795,7 @@ L["Skip the boat? %s summons to %s · %s."] = "Не ждать корабль? %
 L["You can book a summon to %s instead of waiting."] = "Можно заказать призыв в %s вместо ожидания."
 L["Book"] = "Заказать"
 L["Book this summon instead of flying. The flight map stays open."] = "Закажите этот призыв вместо полета. Карта полетов остается открытой."
-L["Hide this tip."] = "Скрыть эту подсказку."
 L["Don't show again"] = "Больше не показывать"
-L["No more flight master tips. Turn them back on in Settings > Riding > Flight offers."] = "Больше никаких подсказок распорядителя полетов. Включить снова можно в «Настройки > Поездки > Предложения полётов»."
-L["No more of these tips. Turn them back on in Settings > Riding > Flight offers."] = "Больше таких подсказок не будет. Включить снова можно в «Настройки > Поездки > Предложения полётов»."
 L["A Wuber driver summons there faster than the flight. Click to book."] = "Водитель Wuber призовет туда быстрее, чем полет. Щелкните, чтобы заказать."
 L["Skip the bird"] = "Без грифона"
 L["Skip the bird: %s summons to %s for %s. Flying is %s and %s. "] = "Без перелёта: %s призывает в %s за %s. Перелёт: %s и %s. "
@@ -4757,6 +4754,9 @@ L["Next stop rides"] = "Поездки к следующей цели"
 L["Offer a ride when your next quest step is near an open driver."] = "Предлагает поездку, когда следующий шаг задания рядом со свободным водителем."
 L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "Следует за стрелкой заданий (Polestar, Shortest Path Forever, RestedXP, TomTom) или вашей меткой на карте. Появляется, только когда призыв экономит вам время в пути."
 L["next stop quest guide arrow waypoint map pin card offer"] = "дальше следующая остановка цель задание гайд стрелка метка карта предложение next stop"
+
+-- UI/Bird.lua (the offer card's x: where to switch the offers off)
+L["Closes this card. You can turn these off in Settings, Riding."] = "Закрывает эту карточку. Отключить их можно в настройках, «Поездки»."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ВЫ ОТКРЫТЫ · вас видят в %s за %s"

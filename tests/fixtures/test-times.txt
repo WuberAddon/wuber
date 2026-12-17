@@ -3937,15 +3937,15 @@
 0.003	text fit gate: a label held by two anchors, or hung beside its button, is not a pill problem; a word inside is not either
 0.286	text fit gate: kind type is quiet for the font W.Locale.font gives the language, and fires for another file or size
 6.832	fit handbuilt: English keeps every hand-built button's width (its words fit it) and shows its words whole
-6.477	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: deDE
-7.118	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: frFR
-7.336	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: esES
-7.226	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: esMX
-6.548	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: ptBR
-6.875	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: ruRU
-6.910	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: koKR
-8.316	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: zhCN
-7.944	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: zhTW
+6.477	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: deDE
+7.118	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: frFR
+7.336	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: esES
+7.226	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: esMX
+6.548	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: ptBR
+6.875	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: ruRU
+6.910	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: koKR
+8.316	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: zhCN
+7.944	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: zhTW
 3.055	fit handbuilt: in the nine other languages the Hide them words lie inside its click area and end before No thanks
 2.755	text fit slots: the scan finds the kit's slots with their typed boxes (Skip tips 90x28, Reset to default 150x34, a main button)
 2.981	text fit slots: a pill is measured at its largest size, not its typed width (the German words in the Coach's 90-wide Skip tips)
