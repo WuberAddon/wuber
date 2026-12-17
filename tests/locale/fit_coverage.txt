@@ -157,6 +157,7 @@ drawn	7 days
 drawn	A Stowaway is here!
 drawn	A Warlock friend
 drawn	A Warlock of level 20+ who knows the summoning spell
+drawn	A Warlock who joins your crew later now summons too, and the button says why it wants you to click.
 drawn	A bounty is a wish, not a payment. You still pay the driver's fare.
 drawn	A card after a summon from a seller you found in "Heard in chat".
 drawn	A card with your last week, on your first login each Monday.
@@ -166,6 +167,7 @@ drawn	A new flat look for every badge, title and medal, and a Trophy shelf on Tr
 drawn	A note with a Ride button when a favourite starts driving.
 drawn	A price
 drawn	A rider asked you
+drawn	A rider brought a friend? One click on Add rider puts them in your queue.
 drawn	A short hint on the Ride tab.
 drawn	A short line riders read on your row. Empty: none.
 drawn	A short tip inside Wuber the next time you open it.
@@ -867,6 +869,7 @@ drawn	Where I stand
 drawn	Where to get Wuber
 drawn	Where to?
 drawn	While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen.
+drawn	While you quest, Wuber offers a ride when a driver is open near your next step.
 drawn	Whisper %s
 drawn	Whisper back to public requests
 drawn	Whisper my driver a thank-you after I pay

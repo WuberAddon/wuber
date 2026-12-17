@@ -4620,6 +4620,11 @@ L["YOU ARE OPEN in %s for %s"] = "接單中 · %s（%s）"
 L["%d rider asked for a ride in the last 10 minutes"] = "過去 10 分鐘有 %d 位乘客想搭車"
 L["%d riders asked for a ride in the last 10 minutes"] = "過去 10 分鐘有 %d 位乘客想搭車"
 
+-- Wuber/UI/WhatsNew.lua, 2.7.6
+L["While you quest, Wuber offers a ride when a driver is open near your next step."] = "解任務時，如果下一步附近有開放的司機，Wuber 會為你提供行程。"
+L["A Warlock who joins your crew later now summons too, and the button says why it wants you to click."] = "之後加入車隊的術士現在也會召喚，按鈕也會說明為什麼要你點擊。"
+L["A rider brought a friend? One click on Add rider puts them in your queue."] = "乘客帶了朋友？點一下「新增乘客」，就把他加入你的佇列。"
+
 -- Wuber/UI/WhatsNew.lua, 2.7.5: in English for now
 L["Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."] = "Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."
 L["The same setting brings up your next rider sooner."] = "The same setting brings up your next rider sooner."

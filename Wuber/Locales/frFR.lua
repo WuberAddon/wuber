@@ -4620,6 +4620,11 @@ L["YOU ARE OPEN in %s for %s"] = "VOUS ÊTES OUVERT à %s pour %s"
 L["%d rider asked for a ride in the last 10 minutes"] = "%d passager a demandé un trajet ces 10 dernières min"
 L["%d riders asked for a ride in the last 10 minutes"] = "%d passagers ont demandé un trajet ces 10 dernières min"
 
+-- Wuber/UI/WhatsNew.lua, 2.7.6
+L["While you quest, Wuber offers a ride when a driver is open near your next step."] = "Pendant vos quêtes, Wuber propose une course quand un chauffeur est ouvert près de votre prochaine étape."
+L["A Warlock who joins your crew later now summons too, and the button says why it wants you to click."] = "Un démoniste qui rejoint votre équipe plus tard invoque aussi, et le bouton dit pourquoi il vous demande de cliquer."
+L["A rider brought a friend? One click on Add rider puts them in your queue."] = "Un passager vient avec un ami ? Un clic sur « Ajouter un passager » le met dans votre file."
+
 -- Wuber/UI/WhatsNew.lua, 2.7.5: in English for now
 L["Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."] = "Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."
 L["The same setting brings up your next rider sooner."] = "The same setting brings up your next rider sooner."
