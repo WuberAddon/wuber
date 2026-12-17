@@ -4638,6 +4638,10 @@ L["Say thanks to drivers without Wuber"] = "向沒有 Wuber 的司機道謝"
 L["A card after a summon from a seller you found in \"Heard in chat\"."] = "在「聊天中聽到」裡找到的賣家召喚你之後顯示一張卡片。"
 L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."] = "召喚之後，「行程」分頁會提議把一句感謝放進你的聊天輸入框。由你按下 Enter；Wuber 絕不會代為送出。Wuber 會在這台電腦上記住你感謝過或按過「完成」的玩家，因此每位玩家只問一次。關閉：不顯示卡片。"
 
+-- UI/Driver/Rows.lua, UI/Driver/Sheets.lua (a rider's friend in the group, added with one click)
+L["Add rider"] = "新增乘客"
+L["They want a summon too: puts them in your queue."] = "他們也想被召喚：把他們加入你的隊列。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "接單中 · 乘客看到你在 %s（%s）"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "乘客可見：過去 10 分鐘有 %d 人詢問"

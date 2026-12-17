@@ -3,7 +3,8 @@
 --   D.RowClick, D.OpenMenu, raid rows), D.Row / D.PaintRow.
 -- API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.CopyName, D.OpenMenu, D.RaidAction,
 --   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain, D.HookAgainTip,
---   D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp
+--   D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp,
+--   D.CanAddRider, D.AddRider (the "Add rider" pill on a "came with Dan?" row: the menu's first choice in one click)
 -- Internals: paintOwes (look 2.6: "owes 50s" as a gold-tinted tag after the state words, console rows only), paintCoupon (#766: lazy "Coupon available" / "Coupon redeemed" chip), layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
 --   the next row by its height), textW, paintGetApp (the "Invite to Wuber" pill on a chat rider's row, made
 --   on first use; a tap only queues or cancels the whisper, the big button's next click sends it),
@@ -236,6 +237,28 @@ function D.RowAction(c, what, reason)
 	call(DR.Changed)
 	D.Refresh()
 	return true
+end
+
+-- A "came with Dan?" row whose person is in the group (DR.SyncRoster): one click may make them a rider.
+function D.CanAddRider(c)
+	return type(c) == "table" and c.state == "lead" and S(c.helperOf) ~= nil and not c.iouOnly and live(c)
+		and S(c.key) ~= nil and type(DR.units) == "table" and DR.units[c.key] ~= nil and dr("Mode") ~= "raid"
+end
+
+-- The "Add rider" pill: exactly the row menu's first choice (D.RowAction "invite": they are in the group, so DR.Request
+-- lists them as ready to summon and nobody is invited). The list moves up after a click, so the second click of a
+-- double-click would land on the next friend's pill: it is ignored.
+local ADD_GAP = 0.5
+local addedAt
+function D.AddRider(c)
+	local t = now()
+	if addedAt and t >= addedAt and t - addedAt < ADD_GAP then return false end
+	if not D.CanAddRider(c) then
+		D.Refresh() -- they left, or somebody served them meanwhile
+		return false
+	end
+	addedAt = t
+	return D.RowAction(c, "invite")
 end
 
 local copyFrame
@@ -669,7 +692,7 @@ local function layRow(r, wdt) -- wdt: the row's width when this paint has read i
 	local places
 	local function flow(limit) -- limit: where the first chip line ends
 		line, x, places = 1, x0, {}
-		for _, chip in ipairs({ owesFlow, r.coupon or false, r.heard or false, r.reply or false, r.replyBtn or false, r.station, r.again, r.getapp or false }) do
+		for _, chip in ipairs({ owesFlow, r.addBtn or false, r.coupon or false, r.heard or false, r.reply or false, r.replyBtn or false, r.station, r.again, r.getapp or false }) do
 			-- (the owes tag is in the list only when shown, and its width is read above)
 			if chip and (chip == owesFlow or chip:IsShown()) then
 				local cw = chip == owesFlow and owesW or N(chip:GetWidth()) or 60
@@ -682,6 +705,11 @@ local function layRow(r, wdt) -- wdt: the row's width when this paint has read i
 		end
 	end
 	flow(stacked and column or full)
+	-- the "Add rider" pill never makes its row taller: the rides chip gives way where the two do not share a line
+	if line > 1 and r.addBtn and r.addBtn:IsShown() and r.again:IsShown() then
+		r.again:Hide()
+		flow(stacked and column or full)
+	end
 	local chips = #places > 0 or pass -- every shown chip has a place
 	local lift = 0 -- the button up 2 and the chip lines down 1: only for a chip under the button's column
 	local low = 0 -- a 44-high row: the button OPT_LOW high and up 1 (over an 18-high pill) or 2 instead
@@ -976,6 +1004,24 @@ local function paintReplyBtn(r, c)
 	b:Show()
 end
 
+-- the "Add rider" pill on the second line of a "came with Dan?" row (made on first use)
+local ADD_H = OPT_H -- as high as the Options button beside it, higher than the row's other pills
+local function addPill(r)
+	local b = T.Pill(r, W.L["Add rider"], "dark", 60, ADD_H)
+	T.SetFont(b.label, "caption", "medium") -- the size of the row's other pills
+	T.GrowPill(b) -- as wide as its words need, in every language
+	b:RegisterForClicks("LeftButtonUp")
+	safeScript(b, "OnClick", function() D.AddRider(r.c) end)
+	T.Tip(b, W.L["Add rider"], W.L["They want a summon too: puts them in your queue."])
+	return b
+end
+
+local function paintAdd(r, c)
+	local on = c ~= nil and D.CanAddRider(c)
+	if on and not r.addBtn then r.addBtn = addPill(r) end
+	if r.addBtn then r.addBtn:SetShown(on) end
+end
+
 -- the "Invite to Wuber" pill on the second line: offered (teal tint) or queued (violet,
 -- a tick, "Next click sends"); a tap toggles it. Made the first time a row offers it.
 local GETAPP_TIP = W.LWords(function() return {
@@ -1070,6 +1116,7 @@ function D.PaintRaidRow(r, row, t)
 	paintOwes(r, nil)
 	paintCoupon(r, nil)
 	paintAgain(r, nil)
+	paintAdd(r, nil)
 	paintGetApp(r, nil)
 	if D.RowArcane then D.RowArcane(r, nil) end -- (arcane fx) a raid row has no summoning circle
 	local what, right, rc = D.DescribeRaid(row, t)
@@ -1240,6 +1287,7 @@ local function rowSig(r, c, what, right, rc, wdt, hNow)
 		tostring(c.name or ""),
 		tostring(c.state or ""),
 		tostring(c.helperOf or ""),
+		tostring(D.CanAddRider(c)),
 		tostring(via or ""),
 		tostring(viaWho),
 		tostring(c.source or ""),
@@ -1342,6 +1390,7 @@ function D.PaintRow(r, c, t)
 	paintStation(r, S(c.station) and #D.Stations() >= 2 and S(c.station) or nil)
 	paintCoupon(r, c)
 	paintAgain(r, c)
+	paintAdd(r, c)
 	paintGetApp(r, c)
 	paintPass(r, D.Passphrase(c))
 	paintReply(r, c)

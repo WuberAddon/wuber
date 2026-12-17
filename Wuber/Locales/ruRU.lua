@@ -4738,6 +4738,10 @@ L["Say thanks to drivers without Wuber"] = "Благодарить водите�
 L["A card after a summon from a seller you found in \"Heard in chat\"."] = "Карточка после призыва от продавца, найденного в «Услышано в чате»."
 L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."] = "После призыва вкладка «Поездка» предложит вставить благодарность в строку чата. Enter нажимаете вы; Wuber никогда не отправляет ее сам. Wuber запоминает на этом ПК, кого вы поблагодарили или для кого нажали «Готово», и спрашивает один раз на игрока. Выкл.: без карточки."
 
+-- UI/Driver/Rows.lua, UI/Driver/Sheets.lua (a rider's friend in the group, added with one click)
+L["Add rider"] = "Добавить пассажира"
+L["They want a summon too: puts them in your queue."] = "Тоже хочет призыв: попадёт в вашу очередь."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ВЫ ОТКРЫТЫ · вас видят в %s за %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Слышно пассажирам: %d запросов за последние 10 мин"
