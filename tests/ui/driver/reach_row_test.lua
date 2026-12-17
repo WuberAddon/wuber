@@ -1,4 +1,4 @@
--- "Can riders see you?" (job 5322): the row under the Drive slot and its check sheet. Loaded by tests/run.lua with its
+-- "Can riders see you?": the row under the Drive slot and its check sheet. Loaded by tests/run.lua with its
 -- helper table T. The row shows only while Open (also when the big button is docked over the slot), its disc takes its
 -- colour from the level, a tap opens the sheet, Escape closes it; the 5 s ticker runs only while Open.
 local T = ...

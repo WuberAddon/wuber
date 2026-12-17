@@ -1,4 +1,4 @@
--- Layout scenes for "Can riders see you?" (job 5322): the Drive tab's row and its check sheet over sixteen states (the row alone) and seven of them with the sheet open, so the
+-- Layout scenes for "Can riders see you?": the Drive tab's row and its check sheet over sixteen states (the row alone) and seven of them with the sheet open, so the
 -- sweep draws every line of the row and the sheet. Each scene runs the tour's console_open, stands in for what the game says
 -- (the facts D.ReachFacts reads: shot stubs, put back before the next screen), then opens the sheet. Installed by
 -- tests/layout/extra_screens.lua. The Lab's Auto check has its own copy of each in AutoLayout2.lua (same ids, titles and facts).

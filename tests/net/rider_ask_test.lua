@@ -1,5 +1,5 @@
--- "Can riders see you?" (job 5322, plan section 3): Net.Inbox stamps W.net.riderAskAt when another player's Q (on the
--- channel or whispered) or an R reaches this driver; her own echo does not. Loaded by tests/run.lua with its helper table T.
+-- "Can riders see you?" (plan section 3): Net.Inbox stamps W.net.riderAskAt when another player's Q (on the
+-- channel or whispered) or an R reaches this driver; the driver's own echo does not. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -27,7 +27,7 @@ test("rider ask: a whispered Q from another player is stamped", function()
 	T.clean(w)
 end)
 
-test("rider ask: her own echo of her own message is not a rider asking", function()
+test("rider ask: the driver's own echo of its own message is not a rider asking", function()
 	local w, d, W = world()
 	d:fire("CHAT_MSG_ADDON", W.PREFIX, Q, "CHANNEL", d.player.name, nil, nil, W.ChannelIndex(), W.CHANNEL)
 	eq(W.net.riderAskAt, nil, "not stamped")

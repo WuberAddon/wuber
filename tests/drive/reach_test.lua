@@ -1,7 +1,7 @@
--- "Can riders see you?" (job 5322): the pure state behind the Drive tab's row and its check sheet.
+-- "Can riders see you?": the pure state behind the Drive tab's row and its check sheet.
 -- Loaded by tests/run.lua with its helper table T. D.ReachState(now, facts) decides from a facts table (D.ReachFacts reads it
 -- from the game); first match wins: not listed, paused, Group full, busy, rest / 24 h pause, channel, echo, elsewhere,
--- checking, ok. GREEN ONLY WITH PROOF: her own echo on the faction channel within 10 min AND (another Wuber heard on that
+-- checking, ok. GREEN ONLY WITH PROOF: the driver's own echo on the faction channel within 10 min AND (another Wuber heard on that
 -- channel within 5 min OR a rider asked within 15 min). Unsure is "check", never green.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -49,7 +49,7 @@ test("reach: the 17 Dec case is a plain warning, never a green tick (seats 0, fa
 	T.clean(w)
 end)
 
-test("reach: the same case with seats fine says she is not on the riders' channel (red, /join names the faction name)", function()
+test("reach: the same case with seats fine says the driver is not on the riders' channel (red, /join names the faction name)", function()
 	local w, a, W, D = driver()
 	local s = D.ReachState(1000, good({ joinedLive = false, speaking = "WuberNet", echoLive = false, echoOn = "WuberNet",
 		othersLive = NONE, others = { age = 120, name = "WuberNet" }, age = 900 }))
@@ -74,17 +74,17 @@ end)
 
 test("reach: WuberNet echoes and WuberNet voices never make it green", function()
 	local w, a, W, D = driver()
-	-- she speaks on WuberNet (no faction name known, or not joined): her echo and the others are all on WuberNet
+	-- the driver speaks on WuberNet (no faction name known, or not joined): the driver's echo and the others are all on WuberNet
 	local s = D.ReachState(1000, good({ live = NONE, speaking = "WuberNet", joinedLive = false, echoLive = false, echoOn = "WuberNet",
 		othersLive = NONE, others = { age = 30, name = "WuberNet" }, rider = NONE }))
 	ok(s.level ~= "ok", "no tick without a faction channel: " .. s.level)
 	local s2 = D.ReachState(1000, good({ joinedLive = false, echoLive = false, echoOn = "WuberNet", othersLive = NONE,
 		others = { age = 30, name = "WuberNet" }, rider = 20, age = 900 }))
-	ok(s2.level ~= "ok", "a rider asking does not turn a channel she is not on green: " .. s2.level)
+	ok(s2.level ~= "ok", "a rider asking does not turn a channel the driver is not on green: " .. s2.level)
 	T.clean(w)
 end)
 
-test("reach: green with her echo and another Wuber on the channel within 5 minutes", function()
+test("reach: green with the driver's echo and another Wuber on the channel within 5 minutes", function()
 	local w, a, W, D = driver()
 	local s = D.ReachState(1000, good({ othersLive = 4 * 60 + 59 }))
 	eq(s.level, "ok", "green")
@@ -96,14 +96,14 @@ test("reach: green with her echo and another Wuber on the channel within 5 minut
 	T.clean(w)
 end)
 
-test("reach: green with her echo and a rider who asked within 15 minutes", function()
+test("reach: green with the driver's echo and a rider who asked within 15 minutes", function()
 	local w, a, W, D = driver()
 	local s = D.ReachState(1000, good({ othersLive = NONE, rider = 14 * 60 }))
 	eq(s.level, "ok", "green")
 	local s2 = D.ReachState(1000, good({ othersLive = NONE, rider = 16 * 60 }))
 	eq(s2.level, "check", "sixteen minutes is not proof")
 	local s3 = D.ReachState(1000, good({ othersLive = 30, echoLive = false, echoAge = NONE }))
-	ok(s3.level ~= "ok", "others heard but no echo of her own: never green")
+	ok(s3.level ~= "ok", "others heard but no echo of the driver's own: never green")
 	T.clean(w)
 end)
 
@@ -288,7 +288,7 @@ test("reach facts: the 17 Dec case read from the game (list wiped, WuberNet only
 	local f = D.ReachFacts(a.env.GetTime())
 	eq(f.joinedLive, false, "the faction name is not joined")
 	eq(f.joinedAny, true, "WuberNet is")
-	eq(f.speaking, "WuberNet", "she talks on WuberNet")
+	eq(f.speaking, "WuberNet", "the driver talks on WuberNet")
 	ok(f.others and f.others.name == "wubernet" or (f.others and f.others.name == "WuberNet"), "others heard on WuberNet")
 	eq(f.othersLive, nil, "nobody heard on the faction channel")
 	local s = D.ReachState(a.env.GetTime(), f)

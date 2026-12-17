@@ -1,11 +1,11 @@
 -- Module: UI.Driver.Reach
--- Purpose: "Can riders see you?" (job 5322): ONE row under the Drive slot while Open (a coloured disc, a body line, a muted
+-- Purpose: "Can riders see you?": ONE row under the Drive slot while Open (a coloured disc, a body line, a muted
 --   caption, a "N more" chip, a chevron) and the check sheet it opens (six checks, a "Fix first" card, Check again, Close).
 --   The state is pure: D.ReachState(now, facts) decides from a facts table that D.ReachFacts reads from the game (nothing is
 --   sent, nothing is joined, nothing is written down). First match wins: not listed, paused, Group full, busy, rest or 24 h
---   pause, the riders' channel, her messages not coming back, riders elsewhere, then checking, then ok. GREEN ONLY WITH PROOF:
---   her own echo on her faction's channel within 10 min AND (another Wuber heard on that channel within 5 min OR a rider
---   asked within 15 min). WuberNet's echoes and voices never count, her own echo alone never counts; unsure is "check".
+--   pause, the riders' channel, the driver's messages not coming back, riders elsewhere, then checking, then ok. GREEN ONLY WITH PROOF:
+--   the driver's own echo on the driver's faction channel within 10 min AND (another Wuber heard on that channel within 5 min OR a rider
+--   asked within 15 min). WuberNet's echoes and voices never count, the driver's own echo alone never counts; unsure is "check".
 --   Net.Channels, Net.ChannelSlots and Net.Base are only read (type-checked, under pcall).
 -- API: D.ReachState, D.ReachFacts, D.DrawReach, D.ReachReset, D.ReachTicking, D.screens.reach
 -- Internals: decide (the pure rule), readFacts, span, ensureRow/paintRow, makeSheet/paintSheet, the 5 s ticker
@@ -79,7 +79,7 @@ local function rowsOf(f, s)
 	elseif f.limit then row("channel", L["Riders' channel"], W.Lf("not on %s", f.live), "bad")
 	elseif f.pending or f.combat then row("channel", L["Riders' channel"], W.Lf("not on %s", f.live), "check")
 	else row("channel", L["Riders' channel"], W.Lf("not on %s", f.live), "bad") end
-	-- 4 her messages come back
+	-- 4 the driver's messages come back
 	if f.echoLive and f.live then row("echo", L["Your messages come back"], W.Lf("on %s", f.live), "ok")
 	elseif f.echoOn then row("echo", L["Your messages come back"], W.Lf("on %s only", f.echoOn), "ok")
 	else row("echo", L["Your messages come back"], L["no answer"], f.doubt and "bad" or "check") end
@@ -139,7 +139,7 @@ local function decide(f)
 				add("notjoined", "bad", L["You're not on the riders' channel"], W.Lf("Type %s", "/join " .. live))
 			end
 		elseif not f.echoLive and f.doubt then
-			-- 9 her own message does not come back
+			-- 9 the driver's own message does not come back
 			add("echo", "bad", L["Your messages aren't getting through"], L["Wuber is trying the next channel name: wait about 1 min."])
 		end
 		-- 12 most riders listen elsewhere

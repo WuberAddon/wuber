@@ -1325,7 +1325,7 @@ function X.install(L, W)
 			end
 		end
 	end
-	-- (job 5322) Can riders see you? row and check sheet over sixteen states: tests/layout/reach_screens.lua
+	-- Can riders see you? row and check sheet over sixteen states: tests/layout/reach_screens.lua
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")

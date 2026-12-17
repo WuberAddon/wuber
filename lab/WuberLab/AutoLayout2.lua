@@ -2127,7 +2127,7 @@ screen({ id = "console_on_call", side = "driver", unfold = false,
 	end })
 
 ---------------------------------------------------------------------------
--- tests/layout/reach_screens.lua: "Can riders see you?" (job 5322): the row over sixteen states of what the game says, and the check sheet over seven of them
+-- tests/layout/reach_screens.lua: "Can riders see you?": the row over sixteen states of what the game says, and the check sheet over seven of them
 ---------------------------------------------------------------------------
 
 do
