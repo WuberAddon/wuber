@@ -184,6 +184,7 @@ test("speed: (wins 2) the driver console reads its rows a few times a minute whe
 	local w, d = busyDriver(0)
 	local sc = d.W.Driver.ui.console.scroll
 	local snaps, real = 0, sc.Snap
+	-- stub: counts the redraws that give the list its rows, and passes each on unchanged
 	sc.Snap = function(self) snaps = snaps + 1 return real(self) end
 	-- a reading starts by asking where the content's top is (collectRows): counted on the content itself, so the count is
 	-- the same on code without the watch
@@ -197,6 +198,7 @@ test("speed: (wins 2) the driver console reads its rows a few times a minute whe
 	ok(next(FIRST_LINE) ~= nil, "control: collectRows is found in Theme/Forms.lua")
 	w:advance(5)
 	snaps = 0
+	-- stub: counts the readings (collectRows asks the content's top first) and answers as the client does
 	sc.content.GetTop = function(self, ...)
 		-- (from the reading: through T.Try and its pcall, the function that starts at collectRows' first line)
 		for lv = 2, 7 do
@@ -222,6 +224,7 @@ test("speed: (wins 2) on a busy console every redraw's stops are the ones a fres
 	local W = d.W
 	local sc = W.Driver.ui.console.scroll
 	local real, checks, bad = sc.Snap, 0, {}
+	-- stub: the real Snap, then a reading forced at once, whose stops and rows must be the same
 	sc.Snap = function(self)
 		real(self)
 		local stops, rows = list(self:Stops()), list(self:Rows())
