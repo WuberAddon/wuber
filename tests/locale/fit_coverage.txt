@@ -959,3 +959,6 @@ drawn	x%d
 drawn	your crew clicks the portal
 drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
+drawn	%d rider asked for a ride in the last 10 minutes
+drawn	%d riders asked for a ride in the last 10 minutes
+drawn	YOU ARE OPEN in %s for %s

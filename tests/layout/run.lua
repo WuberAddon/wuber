@@ -56,6 +56,11 @@ local function newClient(cfg, name, opts)
 	if not (opts and opts.alone) then w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK", locale = Run.locale, languageOn = Run.locale ~= nil }) end
 	local c = w:addClient(name or "Anita Lift", { spot = (opts and opts.spot) or "Undercity", class = "WARLOCK", money = 100000, locale = Run.locale, languageOn = Run.locale ~= nil,
 		addons = (opts and opts.addons) or { "Wuber", "WuberLab" }, screenW = unitW, screenH = unitH, physW = cfg.w, physH = cfg.h })
+	-- (the Daylight sweep) WUBER_LAYOUT_DAYLIGHT=1: the player always has Daylight UI on: its flight-map skin, its flight bar and its party frames
+	if os.getenv("WUBER_LAYOUT_DAYLIGHT") then
+		local Daylight = dofile(root .. "/tests/lib/fakes_daylight.lua")
+		Daylight.attach(H, w, c, { flightTimer = true, unitFrames = true, taxiDelay = 0.2, moveTo = { 180, -80 }, banners = os.getenv("WUBER_LAYOUT_DAYLIGHT") == "banners" })
+	end
 	-- the chat frame where the game puts it
 	local chat = c.env.DEFAULT_CHAT_FRAME
 	if chat then
@@ -235,6 +240,10 @@ local function tour(cfg, res, sel)
 		n = n + 1
 		local ok, hits, _, nwords, fonts = pcall(E.check, c, { TL = TL, collect = Run.collectFn })
 		if not ok then res.broken[#res.broken + 1] = "the checker threw: " .. tostring(hits) hits = {} nwords = nil end
+		if ok and os.getenv("WUBER_LAYOUT_DAYLIGHT") then
+			Run.dayOverlap = Run.dayOverlap or assert(loadfile(root .. "/tests/layout/daylight.lua"))(H, E, root).overlapTop
+			for _, h in ipairs(Run.dayOverlap(c)) do hits[#hits + 1] = h end
+		end
 		byShot[n] = hits
 		wordsOf[n] = nwords
 		-- (debugging) WUBER_LAYOUT_DUMP="<lua pattern>|<file>": append the box, ink and font of every shown text matching the pattern

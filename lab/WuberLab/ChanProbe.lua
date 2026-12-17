@@ -4,6 +4,11 @@
 -- Counts and flags only. No character or channel name goes into the log: the owner is "one of my characters: yes/no"
 -- and "changed: yes/no" (the name is held in memory for that comparison only, never saved).
 -- Lines are kind "chan" and start with "cap ". New file: close the game fully and start it again once.
+-- (17 Dec 2026) The game is asked (DisplayChannelOwner, ListChannelByName) about Wuber's and the Lab's own channels only:
+-- asked about "General - Thunder Bluff" by its full name it answered INVALID_NAME and dropped General from the character's
+-- saved channel list for good (then LocalDefense, LookingForGroup, Trade), so it never came back at login. The working
+-- channel is named by its kind only. Old test channels left in the saved list (WuberSlot<letter>, WuberProbe<number>)
+-- are left once a login.
 
 local _, L = ...
 
@@ -95,11 +100,14 @@ end
 local function readMembers(idx)
 	local row, count = displayRow(idx)
 	local how, owner = count and "channel list" or nil, nil
+	-- (17 Dec 2026) the roster and member calls only where channel tests may run (ChanGuard.lua), and only on the pane's
+	-- own row for this number (a chat number given as a row named a game channel and dropped it)
+	if not (L.ChanGuard and L.ChanGuard.allowed("member count", true)) or not row then return count, how, owner end
 	local roster = ci("GetChannelRosterInfo") or gfn("GetChannelRosterInfo")
 	if type(roster) == "function" then
 		local rows = 0
 		for i = 1, 1000 do
-			local ok, a, b = pcall(roster, row or idx, i)
+			local ok, a, b = pcall(roster, row, i)
 			if not ok then break end
 			local name, isOwner = L.plain(a), L.plain(b)
 			if type(name) == "table" then name, isOwner = name.name, name.owner end
@@ -110,7 +118,7 @@ local function readMembers(idx)
 		if not count and rows > 0 then count, how = rows, "roster" end
 	end
 	if not count then
-		local n = L.num(L.call(gfn("GetNumChannelMembers"), idx))
+		local n = L.num(L.call(gfn("GetNumChannelMembers"), row))
 		if n and n > 0 then count, how = n, "member call" end
 	end
 	return count, how, owner
@@ -125,8 +133,18 @@ local function ownerFlags(label, owner)
 	return string.format("owner-is-mine=%s owner-changed=%s", isMine(owner) and "yes" or "no", changed)
 end
 
+-- Whether the game may be asked about a channel: Wuber's or the Lab's own names only, never one of the player's.
+local function askable(name)
+	local low = type(name) == "string" and name:lower() or ""
+	return low:find("^wuber") ~= nil or low:find("^wlab") ~= nil
+end
+P.askable = askable
+
 -- Writes "cap <label> count=... owner-..." (the member count) for a channel, after asking the game.
 local function note(label, name)
+	if not askable(name) then return end
+	-- (17 Dec 2026) and only where channel tests may run (ChanGuard.lua): never on the live game without /lab chantests on
+	if not (L.ChanGuard and L.ChanGuard.allowed("owner ask", true)) then return end
 	local low = name:lower()
 	if pending[low] then return end
 	local function write(count, how, owner)
@@ -167,8 +185,7 @@ local function happened(label, name, what)
 	if label ~= WORKING then
 		local other, kind = workingChannel()
 		if other then
-			L.Log("chan", "cap " .. WORKING .. " is a " .. kind .. " channel")
-			note(WORKING, other)
+			L.Log("chan", "cap " .. WORKING .. " is a " .. kind .. " channel") -- (never asked about: see the top)
 		else
 			L.Log("chan", "cap " .. WORKING .. " none joined")
 		end
@@ -237,18 +254,25 @@ local function onJoinCall(channel)
 	end)
 end
 
+-- Old test channels still in the saved list: left once a login by ChanGuard.lua (a test channel's name only, never
+-- anything else; it also covers the Lab Bar's zzSlot / zzAutoTest / WuberCheckA and the Lab's WLabF names).
+function P.leaveLeftovers() return L.ChanGuard and L.ChanGuard.cleanup() or 0 end
+
 local function tryFresh()
 	if type(gfn("JoinTemporaryChannel")) ~= "function" or type(gfn("LeaveChannelByName")) ~= "function" then return end
 	local W = L.W()
 	if W and type(W.InCombat) == "function" and L.call(W.InCombat) == true then L.After(30, tryFresh) return end
 	if #joined() >= P.MAX_CHANNELS then L.Log("chan", "cap " .. FRESH .. " skipped: no free channel slot") return end
+	-- (17 Dec 2026: never on a streaming character, and on the live game only with /lab chantests on: ChanGuard.lua)
+	local G = L.ChanGuard
+	if not (G and G.allowed("fresh name")) then return end
 	local stamp = L.num(L.call(gfn("time"))) or math.floor(L.Now())
 	fresh = "WLabF" .. tostring(stamp % 1000000) .. tostring(math.random(10, 99))
 	local name = fresh
-	L.call(gfn("JoinTemporaryChannel"), name)
+	G.join(name)
 	onJoinCall(name) -- (the hook below is not there on a client without hooksecurefunc; a second look is collapsed)
 	L.After(P.FRESH_STAY, function()
-		L.call(gfn("LeaveChannelByName"), name)
+		G.leave(name)
 		L.After(5, function() if fresh == name then fresh = nil end end)
 	end)
 end

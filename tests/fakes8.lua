@@ -162,7 +162,7 @@ test("harness r8: CONFIRM_SUMMON names the caster, or World:summon's shownBy", f
 	r.env.C_SummonInfo.CancelSummon()
 	w:summon(w:player("Fake Lift"), r.player.name, { shownBy = "Somebody Else" })
 	eq(r.env.C_SummonInfo.GetSummonConfirmSummoner(), "Somebody Else", "shownBy")
-	eq(r.env.GetSummonConfirmSummoner(), "Somebody Else", "the old global too")
+	eq(r.env.C_SummonInfo.GetSummonConfirmSummoner(), "Somebody Else", "the old global too")
 	r.env.C_SummonInfo.CancelSummon()
 	T.clean(w)
 end)

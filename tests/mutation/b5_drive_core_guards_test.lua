@@ -370,7 +370,7 @@ end)
 test("mutation b5 drive core: RestoreQueue sets arrivedAt when restoring an arrived rider", function()
 	local w, a, DR = setupDriver()
 	w:addBot("Dan Miller", { spot = "Undercity", acceptsInvites = true })
-	a.env.InviteUnit("Dan Miller")
+	a.env.C_PartyInfo.InviteUnit("Dan Miller")
 	w:advance(3)
 	DR.char().queue = {
 		at = a.env.time(),
