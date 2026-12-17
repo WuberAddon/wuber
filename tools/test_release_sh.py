@@ -36,7 +36,9 @@ def head():
 def git(cwd, *x):
     subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t" + chr(64) + "t", *x], cwd=cwd, check=True, capture_output=True)
 st.setdefault("log", []).append(" ".join(a))
-if a[:2] == ["pr", "list"]:
+if a[:2] == ["pr", "list"] and (arg("--base") or "").startswith("release/"):
+    print(os.environ.get("FAKEGH_OPEN_INTO_RELEASE", "[]"))
+elif a[:2] == ["pr", "list"]:
     if st.get("state") == "OPEN" and st.get("branch") == arg("--head"):
         print(7)
 elif a[:2] == ["pr", "create"]:
@@ -121,7 +123,7 @@ class Release(unittest.TestCase):
         self.wt = w = os.path.join(t, "work")
         os.makedirs(w)
         git(w, "init", "-q", "-b", "main")
-        for rel in ("tools/release.sh", "tools/release-body.py", "tools/release-text-check.py", "tools/release-text-rules.txt", "scrub-check.py"):
+        for rel in ("tools/release.sh", "tools/release-body.py", "tools/release-text-check.py", "tools/release-text-rules.txt", "tools/release-holds.py", "scrub-check.py"):
             os.makedirs(os.path.dirname(os.path.join(w, rel)) or w, exist_ok=True)
             shutil.copy(os.path.join(ROOT, rel), os.path.join(w, rel))
         put(os.path.join(w, "Wuber/Wuber.toc"), "## Interface: 16001\n## Version: 2.5.2\n")
@@ -149,7 +151,10 @@ class Release(unittest.TestCase):
         self.env = dict(os.environ, RELEASE_GH=os.path.join(t, "fakegh.sh").replace("\\", "/"), RELEASE_ZIP='"%s" "%s"' % (py, os.path.join(t, "fakezip.py").replace("\\", "/")),
                         RELEASE_POLL="1", RELEASE_START_WAIT="2", FAKEGH_STATE=self.state, FAKEGH_ORIGIN=self.origin, PYTHON=py,
                         RELEASE_GATE='git rev-parse HEAD > "%s"; echo "pr-checks: PASS (full gate)"; echo "pr-checks: mode=full check=ok suite=9/0 => PASS"' % self.gate_sha)
-        for k in ("FAKEGH_CHECKS_FAIL", "FAKEGH_NO_CHECKS", "FAKEGH_MAIN_MOVES", "FAKEGH_ALL_CHECKS", "WUBER_PRIVATE_PATTERNS"):
+        self.holds = os.path.join(t, "reviews")
+        os.makedirs(self.holds)
+        self.env["WUBER_HOLD_DIR"] = self.holds
+        for k in ("FAKEGH_OPEN_INTO_RELEASE", "FAKEGH_CHECKS_FAIL", "FAKEGH_NO_CHECKS", "FAKEGH_MAIN_MOVES", "FAKEGH_ALL_CHECKS", "WUBER_PRIVATE_PATTERNS"):
             self.env.pop(k, None)
 
     def tearDown(self):
@@ -291,6 +296,50 @@ class Release(unittest.TestCase):
         code, out = self.run_release()
         self.assertEqual(code, 1, out)
         self.assertIn("behind origin/main", out)
+
+    def test_an_open_hold_verdict_stops_prepare_before_the_push(self):
+        review = os.path.join(self.holds, "REVIEW-253-SECOND-LOOK.md")
+        put(review, "# %s second look\n\n**Verdict: hold because a /reload drops the channel.**\n" % VER)
+        put(os.path.join(self.holds, "REPORT-9.md"), "# %s\n\n**Verdict: ready for a yes.**\n" % VER)
+        code, out = self.run_release()
+        self.assertEqual(code, 1, out)
+        self.assertEqual(len(self.stop_lines(out)), 1, out)
+        self.assertIn("not ready", self.stop_lines(out)[0])
+        self.assertIn("REVIEW-253-SECOND-LOOK.md says: Verdict: hold because", out)
+        self.assertNotIn("READY", out)
+        self.assertEqual(git(self.wt, "--git-dir", self.origin, "branch", "--list", "release/*"), "", "nothing was pushed")
+        put(review, read(review) + "\nHold lifted: the repair is merged and its tests pass.\n")
+        code, out = self.run_release()
+        self.assertEqual(code, 0, out)
+        self.assertIn("release: READY " + VER, out)
+
+    def test_holds_of_another_version_or_in_passing_do_not_stop(self):
+        put(os.path.join(self.holds, "REVIEW-254.md"), "# 2.5.4 second look\n\nVerdict: hold because of x\n")
+        put(os.path.join(self.holds, "NOTES-253.md"), "# %s\n\nThe verdict: holding the door is fine. We hold nothing.\n" % VER)
+        code, out = self.run_release()
+        self.assertEqual(code, 0, out)
+
+    def test_an_open_pull_request_into_the_release_branch_stops_prepare_and_ship(self):
+        fix = '[{"number": 64, "title": "Channels: keep the channel"}]'
+        code, out = self.run_release(FAKEGH_OPEN_INTO_RELEASE=fix)
+        self.assertEqual(code, 1, out)
+        self.assertIn("pull request #64 into release/%s is still open" % VER, out)
+        self.assertEqual(self.run_release()[0], 0)
+        code, out = self.run_release("--ship", FAKEGH_OPEN_INTO_RELEASE=fix)
+        self.assertEqual(code, 1, out)
+        self.assertFalse(any(l.startswith("pr merge") for l in self.gh()["log"]), "nothing merged")
+
+    def test_a_hold_written_while_the_checks_run_stops_before_ready(self):
+        hold = os.path.join(self.holds, "REVIEW-253.md").replace("\\", "/")
+        code, out = self.run_release("--local-wide", RELEASE_GATE='echo "Verdict: hold, found late" > "%s"; echo "pr-checks: mode=full => PASS"' % hold)
+        self.assertEqual(code, 1, out)
+        self.assertIn("found late", out)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "TESTED.txt")))
+
+    def test_a_missing_hold_folder_is_not_a_yes(self):
+        code, out = self.run_release(WUBER_HOLD_DIR=os.path.join(self.tmp, "nowhere"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("cannot tell", self.stop_lines(out)[0])
 
     def test_bad_version_is_usage(self):
         r = subprocess.run([BASH, "tools/release.sh", "2.5"], cwd=self.wt, capture_output=True, text=True, env=self.env)

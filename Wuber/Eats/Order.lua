@@ -10,7 +10,7 @@
 -- API: Eats.PlaceOrder, Eats.AcceptOrder, Eats.DeclineOrder, Eats.CancelOrder, Eats.Order, Eats.MyOrder, Eats.Offers,
 --   Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved,
 --   Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
--- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, lastHeard, newId, clock, copy, live,
+-- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
 --   isLive, prune, finish, toast, myZone, zoneName, polite, answerUnknown, noteHeard, needStacks, bagCount, otherReserved, haveStock,
 --   heardO, heardA, heardD, heardX, heardOther, timeoutAnswer, timeoutOrder, eatsOff, offerRowsText
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
@@ -88,11 +88,16 @@ local sent = {}             -- GetTime() of each order this buyer sent (the 10-m
 local silent, silentN = {}, 0 -- Mage keys that never answered this session, and how many
 local lastCancelAt = nil    -- GetTime() of the buyer's own last cancel
 local answered, answeredN = {}, 0 -- unknown ids already answered with a cancel
-local lastHeard = {}        -- Mage key -> GetTime() of newest message of any kind (beacon, accept, track)
 
 local function clock() return W.Num(GetTime and GetTime()) or 0 end
 local function isLive(o) return o ~= nil and LIVE[o.state] == true end
-local function noteHeard(sender) if sender and sender.key then lastHeard[sender.key] = clock() end end
+-- a message of any kind (beacon, accept, track) from the Mage of this buyer's live order: the time is kept on that order (o.heardAt), so it goes with the order
+local function noteHeard(sender)
+	if not (sender and sender.key) then return end
+	for _, o in pairs(orders) do
+		if o.role == "buyer" and o.mage == sender.key and isLive(o) then o.heardAt = clock() end
+	end
+end
 
 -- ended orders are forgotten after Eats.TUNE.forget seconds (memory only; the buyer's latest one stays for the status)
 local function prune()
@@ -406,11 +411,9 @@ local function mageWentSilent(o)
 	if type(o) ~= "table" or o.role ~= "buyer" or o.state ~= "accepted" then return false end
 	if courier(o.mage) then return false end
 	local silentAfter = math.max(EATS.COURIER_TTL or 150, EATS.PIN_HIDE or 180)
-	local last = lastHeard[o.mage] or o.acceptedAt
+	local last = o.heardAt or o.acceptedAt
 	if type(last) == "number" and (clock() - last) <= silentAfter then return false end
-	local pv = type(Eats.PinView) == "function" and Eats.PinView(o.id) or nil
-	local posFresh = type(pv) == "table" and (pv.state == "shown" or pv.state == "faded" or pv.state == "zone")
-	return not posFresh
+	return true
 end
 Mod.mageWentSilent = mageWentSilent
 
@@ -535,7 +538,6 @@ Mod.heardO, Mod.heardA, Mod.heardD, Mod.heardX = heardO, heardA, heardD, heardX
 -- Eats switched off (here): every live order ends; the other side hears "o" (the Mage's buyers: "Your Mage switched
 -- Eats off"). Runs under W.Safe: after the error budget Eats.Safe runs nothing.
 local function eatsOff()
-	lastHeard = {}
 	for _, o in pairs(orders) do
 		if isLive(o) then
 			polite(o.role == "buyer" and o.mageName or o.buyerName, o.id, "o")
