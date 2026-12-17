@@ -80,11 +80,11 @@ not the folder.
 | `Wuber/UI/Map/` | 4 | 2674 |
 | `Wuber/Drive/` | 30 | 23785 |
 | `Wuber/UI/Driver/` | 15 | 16638 |
-| `Wuber/Eats/` | 11 | 2900 |
-| `Wuber/UI/Eats/` | 5 | 1859 |
+| `Wuber/Eats/` | 11 | 2926 |
+| `Wuber/UI/Eats/` | 5 | 1868 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 188 | 169742 |
+| total | 188 | 169777 |
 
 ### Modules in load order
 
@@ -1445,7 +1445,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/mage_test.lua`; standalone: no
 
 #### 170. Eats.Order
-`Wuber/Eats/Order.lua`, 603 lines. Wuber Eats (2.6.0): one order on both sides, as a state machine over the o a d x messages of Eats.Net. The buyer orders from a Mage it heard (Eats.PlaceOrder: the o message carries the zone's map id only, never a position), the Mage sees the offer (Eats.Offers) and accepts or declines; no answer in EATS.ANSWER_WAIT is "No answer from this Mage"; either side cancels (x); Eats switched off on either side cancels politely; the limits of EATS (one live order per buyer, CANCEL_WAIT after the buyer's own cancel, ORDERS_PER_10MIN, WAITING_PER_MAGE) and the "Orders aren't getting through" line after SILENT_MAGES silent Mages (design U2: nothing is ever resent). The stock of an accepted order is set aside (Eats.Reserved). The can't-reach choices are the Mage's only (Eats.CantReachChoices): Try again, Hand over to another Mage, Cancel. Nothing ever asks the buyer to move.
+`Wuber/Eats/Order.lua`, 629 lines. Wuber Eats (2.6.0): one order on both sides, as a state machine over the o a d x messages of Eats.Net. The buyer orders from a Mage it heard (Eats.PlaceOrder: the o message carries the zone's map id only, never a position), the Mage sees the offer (Eats.Offers) and accepts or declines; no answer in EATS.ANSWER_WAIT is "No answer from this Mage"; either side cancels (x); Eats switched off on either side cancels politely; the limits of EATS (one live order per buyer, CANCEL_WAIT after the buyer's own cancel, ORDERS_PER_10MIN, WAITING_PER_MAGE) and the "Orders aren't getting through" line after SILENT_MAGES silent Mages (design U2: nothing is ever resent). The stock of an accepted order is set aside (Eats.Reserved). The can't-reach choices are the Mage's only (Eats.CantReachChoices): Try again, Hand over to another Mage, Cancel. Nothing ever asks the buyer to move.
 
 - API: Eats.PlaceOrder, Eats.AcceptOrder, Eats.DeclineOrder, Eats.CancelOrder, Eats.Order, Eats.MyOrder, Eats.Offers, Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved, Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
 - Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage; Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered), Eats.Track (positions after "accepted", stop on "ended"), Eats.Titles (listens for "delivered")
@@ -1501,7 +1501,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/mage_test.lua`; standalone: no
 
 #### 177. UI.Eats.Shop
-`Wuber/UI/Eats/Shop.lua`, 637 lines. Wuber Eats (2.6.0), the buyer's screens inside the Ride home card and the Mage's offers on the console. The buyer: the Mage list (Mages with stock ready: name, zone or "In your zone", title rank as a number, fee), the order sheet (conjured water and food by the stack, 6 stacks at most = one trade, the cap shown), the promise line "Your Mage comes to you. Your spot is shared with them until the order ends.", Order, then the order status (waiting, accepted, declined, no answer, cancelled) with Cancel. The Mage: each offer on console.offer (who, zone, what, fee) with Accept / Decline, and for an accepted order "Can't reach them": the sheet Try again / Hand over to another Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
+`Wuber/UI/Eats/Shop.lua`, 646 lines. Wuber Eats (2.6.0), the buyer's screens inside the Ride home card and the Mage's offers on the console. The buyer: the Mage list (Mages with stock ready: name, zone or "In your zone", title rank as a number, fee), the order sheet (conjured water and food by the stack, 6 stacks at most = one trade, the cap shown), the promise line "Your Mage comes to you. Your spot is shared with them until the order ends.", Order, then the order status (waiting, accepted, declined, no answer, cancelled) with Cancel. The Mage: each offer on console.offer (who, zone, what, fee) with Accept / Decline, and for an accepted order "Can't reach them": the sheet Try again / Hand over to another Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
 
 - API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
 - Uses: (none); Later: (none)
