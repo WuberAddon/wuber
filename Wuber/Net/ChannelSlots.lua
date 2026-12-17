@@ -1013,7 +1013,7 @@ local function leave(name, after)
 		end
 		local C = chan()
 		if C.leaveSent then C.leaveSent(l) end -- (first: the game's list may change at once, and Net.Channels looks then)
-		pcall(LeaveChannelByName, name)
+		BaseMod.leaveOurs(name) -- (2.7.3: never a name of the game's or the player's)
 		S.leaving[l] = nil
 		S.leftAt[l] = now()
 		S.stats.leaves = S.stats.leaves + 1

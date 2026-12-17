@@ -133,6 +133,8 @@ end
 
 -- GetChannelDisplayInfo and C_ChatInfo.GetChannelInfoFromIdentifier are omitted for member counts: no member-count field found in client API notes.
 local function checkMembers()
+	-- (17 Dec 2026) a roster read, only where channel tests may run (ChanGuard.lua: it dropped game channels on 14 Dec)
+	if not (L.ChanGuard and L.ChanGuard.allowed("member count", true)) then return end
 	local name = chanName()
 	local idx, off = readChannel(name)
 	if idx <= 0 or off ~= "false" then return end
@@ -363,7 +365,7 @@ local function probePress()
 		L.After(15, function() L.Log("chan", string.format("probe echo=%s others=%d", probeEcho and "yes" or "no", countKeys(probeOthers))) end)
 	elseif not probeJoinedTried then
 		probeJoinedTried = true
-		L.call(gfn("JoinTemporaryChannel") or gfn("JoinChannelByName"), PROBE_CHANNEL)
+		if not (L.ChanGuard and L.ChanGuard.join(PROBE_CHANNEL)) then probeJoinedTried = false return end -- (ChanGuard.lua)
 		L.After(3, function() local i2, o2 = readChannel(PROBE_CHANNEL); L.Log("chan", string.format("probe joined %s index=%d off=%s notice=%s", PROBE_CHANNEL, i2, o2, probeNotice)) end)
 	else
 		L.Log("chan", "probe not in " .. PROBE_CHANNEL)
