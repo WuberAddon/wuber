@@ -673,7 +673,10 @@ test("rings list rider: nothing new on screen: the window with told rows shows n
 	local function texts(client)
 		local set = {}
 		for _, t in ipairs(H.drawnTexts(client)) do
-			if not t.text:match("^%d+:%d+$") then set[t.text] = true end -- (the clock differs between two worlds)
+			-- (the clock differs between two worlds; a told row does not know the crew, so the crew words a first-hand row
+			-- adds, " · Bring 2 helpers" and the like, are taken out of both: told text must still be first-hand text)
+			local s = t.text:gsub(" · Bring %d+ helpers?", ""):gsub(" · No helpers needed", "")
+			if not s:match("^%d+:%d+$") then set[s] = true end
 		end
 		return set
 	end
