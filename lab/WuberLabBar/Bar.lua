@@ -359,6 +359,13 @@ button("Auto test", 100, "Auto test: the whole 2.6.5 test by itself. Press it on
 	T.actions["Auto test"]()
 end, true)
 
+-- Channels check (ChanCheck.lua): one read-only look at the joined channels; the answer shows in a Lab box, never in chat
+button("Channels check", 130, "Channels check: reads the channel numbers the game already holds and tells you in a small box if General, Trade and Services (or Local Defense) have the lowest numbers, Wuber's own channel is joined after them, Wuber is not on WuberNet and no test channel is left joined. Reads only: it never joins, leaves, swaps or sends anything, and writes nothing to chat (safe with Streaming on). Click again, or click the box, to close it.", function()
+	local C = rawget(_G, "WuberLabChanCheck")
+	if not C then say("ChanCheck.lua isn't loaded: close the game fully and start it again") return end
+	C.run()
+end)
+
 button("Steps", 72, "Shows or hides the testing session steps (what is left for you to do by hand, with tick boxes).", function() toggleNote() end)
 
 local huhBtn = button("Huh", 66, "Huh: marks this moment in the log and takes a screenshot. Type a few words in the box first if you like (Enter also presses Huh).\nRight click: only a screenshot, no mark.\nShift + click: a sync mark for the voice recording (say \"potato\").", function(_, btn)

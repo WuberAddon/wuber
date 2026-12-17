@@ -63,7 +63,7 @@ local MINUTE = 60
 local THANKS_DAYS = 30
 local THANKS_WINDOW = 120
 local THANKS_MAX = 80
-local recentPaid = {}
+local recentPaid = {} -- [key] = now() of their last payment, for a thank-you within THANKS_WINDOW (older rows go at the next payment)
 
 local function now()
 	if type(time) == "function" then
@@ -541,7 +541,15 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 	local st = stats()
 	if mine and st and not theirs then
 		local pk = W.Key(name)
-		if pk then recentPaid[pk] = now() end
+		if pk then
+			-- (long session) a payment is only read for a thank-you within THANKS_WINDOW: older ones go, so a long shift keeps
+			-- no row for every rider who ever paid
+			local t = now()
+			for k, at in pairs(recentPaid) do
+				if t - at > THANKS_WINDOW then recentPaid[k] = nil end
+			end
+			recentPaid[pk] = t
+		end
 		-- a ride marked paid by hand counts its gold too; a later trade for the same ride only counts
 		-- what the hand mark did not already cover (HUNT-45)
 		local credit = copper
