@@ -40,8 +40,11 @@ test("skip_boat: W.CROSSINGS preserves first three fields and faction flags and 
 		{ "Theramore", "Menethil Harbor", "by boat", "A" },
 		{ "Auberdine", "Menethil Harbor", "by boat", "A" },
 		{ "Ratchet", "Booty Bay", "by boat", "A" },
+		{ "Undercity", "Grom'gol", "by zeppelin", "H" },
+		{ "Auberdine", "Rut'theran Village", "by boat", "A" },
+		{ "Feathermoon Stronghold", "The Forgotten Coast", "by boat", "A" },
 	}
-	eq(#W.CROSSINGS, #expected, "six crossings")
+	eq(#W.CROSSINGS, #expected, "nine crossings")
 	for i, exp in ipairs(expected) do
 		local c = W.CROSSINGS[i]
 		eq(c[1], exp[1], "row " .. i .. " [1]")
