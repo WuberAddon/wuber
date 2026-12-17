@@ -119,6 +119,12 @@ notes["2.7.5"] = {
 	W.L["The same setting brings up your next rider sooner."],
 	W.L["Chat requests are read better, and status texts now say only what Wuber knows."],
 }
+notes["2.7.6"] = {
+	title = W.L["What's new in Wuber 2.7"],
+	W.L["While you quest, Wuber offers a ride when a driver is open near your next step."],
+	W.L["A Warlock who joins your crew later now summons too, and the button says why it wants you to click."],
+	W.L["A rider brought a friend? One click on Add rider puts them in your queue."],
+}
 end)
 
 local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }

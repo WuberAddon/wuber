@@ -4720,6 +4720,11 @@ L["%d rider asked for a ride in the last 10 minutes"] = "%d пассажир п�
 L["%d riders asked for a ride in the last 10 minutes"] = "%d пассажиров просили поездку за последние 10 мин"
 L["plural few: %d riders asked for a ride in the last 10 minutes"] = "%d пассажира просили поездку за последние 10 мин"
 
+-- Wuber/UI/WhatsNew.lua, 2.7.6
+L["While you quest, Wuber offers a ride when a driver is open near your next step."] = "Пока вы выполняете задания, Wuber предлагает поездку, если рядом с вашим следующим шагом есть свободный водитель."
+L["A Warlock who joins your crew later now summons too, and the button says why it wants you to click."] = "Чернокнижник, вступивший в команду позже, теперь тоже призывает, а кнопка объясняет, зачем просит кликнуть."
+L["A rider brought a friend? One click on Add rider puts them in your queue."] = "Пассажир привёл друга? Один клик на «Добавить пассажира» — и он в вашей очереди."
+
 -- Wuber/UI/WhatsNew.lua, 2.7.5: in English for now
 L["Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."] = "Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."
 L["The same setting brings up your next rider sooner."] = "The same setting brings up your next rider sooner."

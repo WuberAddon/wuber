@@ -4620,6 +4620,11 @@ L["YOU ARE OPEN in %s for %s"] = "영업 중 · %s (%s)"
 L["%d rider asked for a ride in the last 10 minutes"] = "최근 10분간 승객 %d명이 탑승을 요청함"
 L["%d riders asked for a ride in the last 10 minutes"] = "최근 10분간 승객 %d명이 탑승을 요청함"
 
+-- Wuber/UI/WhatsNew.lua, 2.7.6
+L["While you quest, Wuber offers a ride when a driver is open near your next step."] = "퀘스트 중 다음 단계 근처에 예약 가능한 기사가 있으면 Wuber가 탑승을 제안합니다."
+L["A Warlock who joins your crew later now summons too, and the button says why it wants you to click."] = "나중에 크루에 들어온 흑마법사도 이제 소환하며, 버튼이 클릭을 요청하는 이유를 알려 줍니다."
+L["A rider brought a friend? One click on Add rider puts them in your queue."] = "승객이 친구를 데려왔나요? \"승객 추가\"를 한 번 누르면 대기열에 들어갑니다."
+
 -- Wuber/UI/WhatsNew.lua, 2.7.5: in English for now
 L["Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."] = "Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."
 L["The same setting brings up your next rider sooner."] = "The same setting brings up your next rider sooner."
