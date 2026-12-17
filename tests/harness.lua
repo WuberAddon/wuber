@@ -1799,11 +1799,11 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_EN
 	"UNIT_SPELLCAST_FAILED_QUIET", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
 	"UNIT_SPELLCAST_CHANNEL_UPDATE", "BAG_UPDATE", "BAG_UPDATE_DELAYED", "UI_INFO_MESSAGE", "UI_ERROR_MESSAGE",
 	"PLAYER_TARGET_CHANGED", "UNIT_NAME_UPDATE", "UNIT_CONNECTION", "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED",
-	"PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "NEW_WMO_CHUNK", "WORLD_MAP_OPEN", "WORLD_MAP_CLOSE",
+	"PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "NEW_WMO_CHUNK", "WORLD_MAP_OPEN",
 	"PLAYER_FLAGS_CHANGED", "PARTY_MEMBER_DISABLE", "PARTY_MEMBER_ENABLE", "SPELL_UPDATE_COOLDOWN", "PLAYER_LEVEL_UP",
 	"UPDATE_BINDINGS", "MODIFIER_STATE_CHANGED", "CVAR_UPDATE", "VARIABLES_LOADED", "SAVED_VARIABLES_TOO_LARGE",
 	"FRIENDLIST_UPDATE", "IGNORELIST_UPDATE", "PLAYER_ALIVE", "PLAYER_DEAD", "PLAYER_UNGHOST", "INSTANCE_GROUP_SIZE_CHANGED",
-	"RAID_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED", "UNIT_PORTRAIT_UPDATE", "CINEMATIC_START", "CINEMATIC_STOP",
+	"RAID_ROSTER_UPDATE", "UNIT_PORTRAIT_UPDATE", "CINEMATIC_START", "CINEMATIC_STOP",
 	"LOADING_SCREEN_ENABLED", "LOADING_SCREEN_DISABLED", "CHANNEL_COUNT_UPDATE", "CHANNEL_ROSTER_UPDATE", "CHANNEL_FLAGS_UPDATED",
 	"CHANNEL_LEFT", "CHANNEL_PASSWORD_REQUEST", "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE", "UPDATE_CHAT_WINDOWS", "UPDATE_CHAT_COLOR",
 	"PLAYER_CAMPING", "PLAYER_QUITING", "TIME_PLAYED_MSG", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "UNIT_AURA",
@@ -5434,9 +5434,21 @@ end
 -- "C_Map.GetBestMapForUnit", "C_Map.GetPlayerMapPosition", "C_ChatInfo.SendAddonMessage", "GetTradePlayerItemInfo",
 -- "CheckInteractDistance" or "UnitClass"; how is "missing" (the function is not there), "nil" (it answers nothing),
 -- "error" (it raises) or "secret" (it answers secret values). how nil puts the real function back. The item calls change
--- in C_Item and as globals alike.
+-- in C_Item (their old globals are gone, H.GONE) and in a global a test wrote itself.
 H.PROBE_CALLS = { "GetItemInfo", "GetItemCount", "C_Map.GetBestMapForUnit", "C_Map.GetPlayerMapPosition",
 	"C_ChatInfo.SendAddonMessage", "GetTradePlayerItemInfo", "CheckInteractDistance", "UnitClass" }
+-- Old globals this client no longer has, and the C_ table that holds the call now. No file Blizzard loads for this game type calls
+-- the bare name (UI source of build 71037, where every one of them has its C_ twin), so addon code that needs one must work
+-- without it. The fake game had them, so a missing C_ call went unseen; now they are nil here too. A test that wants to play an
+-- older client writes the global itself (env.LeaveParty = function() ... end).
+H.GONE = {
+	LeaveParty = "C_PartyInfo", InviteUnit = "C_PartyInfo",
+	ConfirmSummon = "C_SummonInfo", CancelSummon = "C_SummonInfo", GetSummonConfirmSummoner = "C_SummonInfo", GetSummonConfirmAreaName = "C_SummonInfo",
+	SendAddonMessage = "C_ChatInfo", RegisterAddonMessagePrefix = "C_ChatInfo",
+	GetItemInfo = "C_Item", GetItemCount = "C_Item", GetItemCooldown = "C_Container",
+	GetAddOnMetadata = "C_AddOns", IsAddOnLoaded = "C_AddOns", DisableAddOn = "C_AddOns",
+	GetCoinTextureString = "C_CurrencyInfo",
+}
 function Client:probeFail(name, how)
 	local env, api = self.env, self.api or self.env
 	-- where the call lives: a namespace (C_Map ...: a proxy table, written through, so plain reads and writes); a global
@@ -5447,9 +5459,9 @@ function Client:probeFail(name, how)
 		if type(env[ns]) ~= "table" then error("probeFail: no table for " .. name, 2) end
 		places[1] = { env[ns], fname, false }
 	else
-		places[1] = { api, name, true }
-		if rawget(env, name) ~= nil or (self.probeOrig and self.probeOrig[name .. "#env"]) then places[2] = { env, name, true, "env" } end
-		if (name == "GetItemInfo" or name == "GetItemCount") and type(env.C_Item) == "table" then places[#places + 1] = { env.C_Item, name, false, "C_Item" } end
+		if not H.GONE[name] then places[1] = { api, name, true } end
+		if rawget(env, name) ~= nil or (self.probeOrig and self.probeOrig[name .. "#env"]) then places[#places + 1] = { env, name, true, "env" } end
+		if H.GONE[name] and type(env[H.GONE[name]]) == "table" then places[#places + 1] = { env[H.GONE[name]], name, false, H.GONE[name] } end
 	end
 	self.probeOrig = self.probeOrig or {}
 	for _, pl in ipairs(places) do
@@ -6480,7 +6492,9 @@ function World:addClient(name, opts)
 	env.ERR_NOT_LEADER = "You are not the party leader."
 	env.MAX_TRADABLE_ITEMS = 6
 	env.Constants = { CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " " } }
-	env.Enum = { SendAddonMessageResult = H.SEND_RESULT, RegisterAddonMessagePrefixResult = H.REGISTER_RESULT, UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 },
+	-- (input style) Mkb / Gamepad: the spelling of the client's own list (Blizzard_APIDocumentationGenerated/
+	-- InputConstantsDocumentation.lua:27-28), and what the Lab read in the game (L13.style, build 71346)
+	env.Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 }, SendAddonMessageResult = H.SEND_RESULT, RegisterAddonMessagePrefixResult = H.REGISTER_RESULT, UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 },
 		-- (Blizzard_APIDocumentationGenerated/TaxiMapDocumentation.lua)
 		FlightPathState = { Current = 0, Reachable = 1, Unreachable = 2 },
 		FlightPathFaction = { Neutral = 0, Horde = 1, Alliance = 2 } }
@@ -7566,6 +7580,12 @@ function World:addClient(name, opts)
 			local what = table.concat(path, ".") .. "()"
 			holder[path[#path]] = function() H.forbid(client, what) end
 		end
+	end
+
+	-- (H.GONE) the old globals are not there: only their C_ calls
+	for name, ns in pairs(H.GONE) do
+		if type(api[ns]) == "table" and type(api[ns][name]) ~= "function" then api[ns][name] = api[name] end
+		api[name] = nil
 	end
 
 	-- (#233) what the client answers with a secret value (tests/fixtures/secret-api.lua): the function returns

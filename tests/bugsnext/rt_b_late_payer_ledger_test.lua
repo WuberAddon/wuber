@@ -23,7 +23,7 @@ test("rt b: a fare paid just after the rider left the group is one ride in the s
 	w:summon(d, TESTCHAR) w:advance(1)
 	r:clickText("Accept summon") w:advance(3)
 	eq(DR.Find(TESTCHAR).state, "arrived", "control: the rider landed")
-	r.env.LeaveParty()
+	r.env.C_PartyInfo.LeaveParty()
 	w:advance(4)
 	w:openTrade(r, d)
 	w:tradeMoney(r, 5000)

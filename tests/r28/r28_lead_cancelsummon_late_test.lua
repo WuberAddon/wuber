@@ -40,7 +40,7 @@ end)
 
 test("r28 REC-04: the summon box declined in the group: the later look changes nothing", function()
 	local w, d, r = boxUp()
-	r.env.CancelSummon()
+	r.env.C_SummonInfo.CancelSummon()
 	r:fire("CANCEL_SUMMON")
 	w:advance(2)
 	eq(T.rideState(r), "ingroup", "still waiting in the group")
