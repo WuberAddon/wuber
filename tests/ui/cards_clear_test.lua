@@ -49,9 +49,9 @@ end
 local function nextStop(W)
 	W.Booking = W.Booking or {}
 	W.Booking.ON = true
-	W.Booking.Plan = function() return { drivers = { { driver = W.drivers["mia"] } } } end
+	W.Booking.Plan = function() return { drivers = { { driver = W.drivers["mia"] } } } end -- stub: one open driver for the place
 	W.Heading = W.Heading or {}
-	W.Heading.Best = function() return { place = "Tarren Mill", since = GetTime and GetTime() or 0 } end
+	W.Heading.Best = function() return { place = "Tarren Mill", since = GetTime and GetTime() or 0 } end -- stub: the player heads for Tarren Mill
 	local Bd = W.Mod("UI.Bird")
 	return Bd.TryNextStop(true), Bd.NextStopCard()
 end
@@ -95,8 +95,8 @@ end)
 
 test("cards clear: the offer card's x closes it while the going-online toast is still up (Google's case)", function()
 	local w, d, W = driver(1365, 2)
-	W.FlightCost = function() return 2300, 1 end
-	W.FlightTime = function() return 540, "est" end
+	W.FlightCost = function() return 2300, 1 end -- stub: a known flight price, so the summon beats flying
+	W.FlightTime = function() return 540, "est" end -- stub: a known flight time (9 min)
 	w:openTaxiMap(d, NODES)
 	w:advance(0.5)
 	local c = W.Mod("UI.Bird").Card()
