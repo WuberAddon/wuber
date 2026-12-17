@@ -2125,7 +2125,7 @@ L["{service}: we summon to {places}. Where would you like to go? Whisper me the 
 L["{summoner}: please summon {name}"] = "{summoner} : invoquez {name} s'il vous plaît"
 L["Summon coming from {caster} - accept it when it pops"] = "Invocation de la part de {caster} - acceptez-la quand elle apparaît"
 L["Summoning {name} - click the portal please"] = "Invocation de {name} - cliquez sur le portail s'il vous plaît"
-L["Book me in one tap next time: get the Wuber addon on CurseForge (search \"Wuber\")."] = "Réservez-moi en un clic la prochaine fois : prenez l'addon Wuber sur CurseForge (cherchez « Wuber »)."
+L["Thanks for riding with me! You can also book me with the Wuber addon."] = "Merci d'avoir voyagé avec moi ! Vous pouvez aussi me réserver avec l'addon Wuber."
 L["Sorry {name}, I've moved to {dest} - no summon to {from} right now."] = "Désolé {name}, je suis parti à {dest} - pas d'invocation vers {from} pour le moment."
 L["You can still pay by mail, {name}: send {due} to {payto} by mail, subject Wuber."] = "Vous pouvez encore payer par courrier, {name} : envoyez {due} à {payto} par courrier, objet Wuber."
 L["You're next, {name}. I'll invite you as soon as there is room."] = "Vous êtes le suivant, {name}. Je vous invite dès qu'il y a de la place."
@@ -4558,6 +4558,19 @@ L["%d riders asked for a ride in the last 10 minutes"] = "%d passagers ont deman
 L["Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."] = "Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."
 L["The same setting brings up your next rider sooner."] = "The same setting brings up your next rider sooner."
 L["Chat requests are read better, and status texts now say only what Wuber knows."] = "Chat requests are read better, and status texts now say only what Wuber knows."
+
+-- Wuber/Net/Heard.lua, Wuber/UI/Rider/Done.lua, Wuber/UI/Settings/Rows.lua (say thanks)
+L["You're here"] = "Vous y êtes"
+L["Good summon from %s?"] = "Bonne invocation de %s ?"
+L["%s sells summons in chat and isn't on Wuber yet."] = "%s vend des invocations dans le chat et n'est pas encore sur Wuber."
+L["Say thanks"] = "Dire merci"
+L["Puts a message in your chat box. You press Enter."] = "Met un message dans votre fenêtre de saisie. Vous appuyez sur Entrée."
+L["You found %s in \"Heard in chat\""] = "Vous avez trouvé %s dans « Entendu dans le chat »"
+L["Puts \"%s\" in your chat box. Nothing is sent until you press Enter."] = "Met « %s » dans votre fenêtre de saisie. Rien n'est envoyé tant que vous n'appuyez pas sur Entrée."
+L["Back to the drivers. Wuber won't ask about this player again."] = "Retour aux chauffeurs. Wuber ne redemandera pas pour ce joueur."
+L["Say thanks to drivers without Wuber"] = "Remercier les chauffeurs sans Wuber"
+L["A card after a summon from a seller you found in \"Heard in chat\"."] = "Une carte après l'invocation d'un vendeur trouvé dans « Entendu dans le chat »."
+L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."] = "Après l'invocation, l'onglet Course propose de mettre un merci dans votre fenêtre de saisie. Vous appuyez sur Entrée ; Wuber ne l'envoie jamais. Wuber retient sur ce PC qui vous avez remercié ou pour qui vous avez cliqué sur Terminé, et ne demande donc qu'une fois par joueur. Désactivé : pas de carte."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "VOUS ÊTES OUVERT · visible à %s pour %s"
