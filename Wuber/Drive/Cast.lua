@@ -1287,7 +1287,7 @@ function DR.PortalFactLines()
 		("Two portals open at once: %d, both riders got a summon: %d. First one ended by the second: %d."):format(n("two"), n("twoGot"), n("ended")),
 		("Cast within 3 s of my last portal: %d, the rider before got it: %d. Cast over my own open portal: %d, that rider got it: %d."):format(n("next"), n("nextGot"), n("over"), n("overGot")),
 		("Summon box shown before my portal closed: %d of %d."):format(n("early"), n("sum")),
-		("Now: %s. Next rider setting: %s."):format(two.one and "one portal at a time" or "two portals allowed", opts().takeNextRider == true and "on" or "off"),
+		("Now: %s. Next rider setting: %s."):format(two.one and "one portal at a time" or "two portals allowed", call("TakesNext") == true and "on" or "off"),
 	}
 end
 
