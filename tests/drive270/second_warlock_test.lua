@@ -115,8 +115,10 @@ for _, mode in ipairs({ "me (the default)", "whoever clicks" }) do
 		eq(title(bea), "Summon Eve") eq(title(cal), "CLICK THE PORTAL")
 		press(bea) press(cal)
 		w:advance(2)
-		eq(w.casts, 2, "never two casts on Eve")
-		eq(title(cal), "Summon Fay", "both are busy: the third takes the one after")
+		-- Cal sees Bea casting on Eve before her message is here, and goes on with Fay at once
+		eq(w.casts, 3, "three Warlocks, three casts")
+		eq(w.rituals[ANA].target.name, DAN) eq(w.rituals[BEA].target.name, EVE, "never two casts on Eve")
+		eq(w.rituals[CAL].target.name, FAY, "both are busy: the third takes the one after")
 		T.clean(w)
 	end)
 end
@@ -177,7 +179,7 @@ test("second warlock: both press in the same moment: never two casts on one ride
 	T.clean(w)
 end)
 
-test("second warlock: A's portal closes while B presses for the next rider: A waits for B's message, then takes the one after", function()
+test("second warlock: A's portal closes while B presses for the next rider: A sees B cast and takes the one after", function()
 	local w, ana, bea = setup({ riders = { DAN, EVE, FAY } })
 	ana.W.Drive.SetOpt("takeNextRider", true)
 	press(ana)
@@ -186,12 +188,12 @@ test("second warlock: A's portal closes while B presses for the next rider: A wa
 	press(bea) -- B's CAST is on its way
 	complete(w, ANA, true)
 	eq(ana.W.Drive.cast, nil, "A's summon is proven at once")
-	local p = ana.W.Drive.Plan()
-	eq(p.title, "Summon Eve") eq(p.sub, HOLD) eq(p.type, nil, "A cannot cast on Eve too")
+	eq(title(ana), "Summon Fay", "A goes on with the one after, never Eve too")
+	w:advance(1)
 	press(ana)
 	w:advance(1)
-	eq(w.casts, 2, "A's early press cast nothing")
-	eq(title(ana), "Summon Fay", "A goes on with the one after")
+	eq(w.casts, 3)
+	eq(w.rituals[BEA].target.name, EVE) eq(w.rituals[ANA].target.name, FAY)
 	T.clean(w)
 end)
 
@@ -241,8 +243,9 @@ test("second warlock: two portals: a clicker's button names the oldest that stil
 	DR.customers[key(DAN)].helps = { [key(BOB)] = true, [key(CAM)] = true }
 	eq((DR.RitualBusy()), EVE, "Dan's has both its clicks")
 	DR.customers[key(DAN)].helps = { [key(BEA)] = true }
-	eq((DR.RitualBusy()), EVE, "I clicked Dan's already")
-	DR.customers[key(EVE)].helps = { [key(BEA)] = true }
+	eq((DR.RitualBusy()), DAN, "I clicked Dan's and it waits for its second clicker: I stay there (going to Eve's would let go of it)")
+	DR.customers[key(DAN)].helps = { [key(BOB)] = true, [key(CAM)] = true }
+	DR.customers[key(EVE)].helps = { [key(BOB)] = true, [key(CAM)] = true }
 	eq((DR.RitualBusy()), DAN, "nothing left to click: the oldest is named, as with one portal")
 	DR.cast = mine
 	T.clean(w)

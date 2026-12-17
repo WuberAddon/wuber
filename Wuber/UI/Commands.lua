@@ -726,6 +726,8 @@ local function run(msg)
 				W.FindLog.Print()
 			end
 		end
+	elseif cmd == "debug" and type(W.Drive) == "table" and type(W.Drive.PortalFactLines) == "function" then
+		for _, l in ipairs(W.Drive.PortalFactLines()) do W.Print(l) end
 	elseif cmd == "perf" and type(W.Perf) == "table" and type(W.Perf.Command) == "function" then
 		return select(2, W.Safe("perf", W.Perf.Command, rest))
 	elseif cmd == "emblem" and type(W.Emblem) == "table" then

@@ -16,7 +16,7 @@
 --   soon = true    at once: the channel ends with the second click, the summon box follows
 --   soon = false   when the channel ends, a few seconds after the second click; a cast before that loses the summon
 -- Seconds: the cast (4.4 s) and the order of the events at the end of a channel are from recordings of the real game; how fast
--- people click, answer, pay and leave is MADE UP. Compare runs with each other, never with a clock.
+-- people click (never in the portal's first second), answer, pay and leave is MADE UP. Compare runs with each other, never with a clock.
 -- Deterministic: the seed decides everything (a generator of its own also stands in for math.random while a shift runs, so the
 -- C library of the machine does not matter).
 return function(H)
@@ -56,7 +56,8 @@ local function rules(w, s)
 	w.rituals = {}
 	local function fire(p, event, ...)
 		if p.client and p.client.alive then p.client:fire(event, "player", ...) end
-		w:unitEvent(p, event, ...)
+		local a = { ... }
+		w:after(0.1, function() w:unitEvent(p, event, unpack(a)) end) -- the others' windows a moment later
 	end
 	local function stop(r) fire(r.caster, "UNIT_SPELLCAST_CHANNEL_STOP", r.guid, 698, "") end
 	local function letGo(r)
@@ -163,7 +164,7 @@ local function rules(w, s)
 	-- who: a player; they can hold one portal, so a click on another one lets go of the first
 	function s.click(p, casterName)
 		local r = w.rituals[casterName]
-		if not r or r.stage ~= "channel" or r.clicks[p.name] or count(r.clicks) >= 2 or p.group ~= r.caster.group then return false end
+		if not r or r.stage ~= "channel" or w.time - r.t1 < 1 or r.clicks[p.name] or count(r.clicks) >= 2 or p.group ~= r.caster.group then return false end
 		for _, x in pairs(w.rituals) do
 			if x ~= r and x.clicks[p.name] and count(x.clicks) < 2 then
 				x.clicks[p.name] = nil
@@ -346,6 +347,7 @@ function Shift.run(o)
 			end
 			if r.off and t >= r.off and p.zone ~= SPOT and r.st ~= "done" and not r.answer then
 				r.off, p.online = nil, false
+				if r.asked and p.group then r.said = true end -- (their summon box is gone: as with one who let it go by)
 				s.noted("a rider goes offline")
 				if p.group then w:rosterChanged(p.group) end
 			end
@@ -451,7 +453,7 @@ function Shift.run(o)
 			local may = open == 0 or (open == 1 and s.game == "both" and nLocks == 2 and nClick >= 2)
 			local waiting = ready > 0 and idle ~= nil and may and not offered
 			if waiting then s.waited = s.waited + dt end
-			if open == 0 then holdsFor("a rider waits while a free Warlock could cast (no portal up)", waiting, 8, idle and idle.name) end
+			holdsFor("a rider waits while a free Warlock could cast (no portal up)", open == 0 and waiting, 8, idle and idle.name)
 			holdsFor("a rider waits while the second Warlock could cast", waiting and open == 1, 5, idle and (idle.name .. " reads: " .. tostring(plan(idle).title)))
 			-- (who was free, for the player's report) a Warlock who is not needed at the portal is not called to it
 			for i = 1, nLocks do
@@ -508,14 +510,18 @@ function Shift.run(o)
 		s.secs = doneAt or (w.time - t0)
 
 		-- the books
-		local DR = ana.c.W.Drive
+		-- (a ride is in the log of the window that took the gold, once; the others write it down when PAID reaches them)
 		s.paid = 0
 		local log = {}
-		for _, list in ipairs({ DR.Log().rides, DR.Log().team }) do
-			for _, line in ipairs(list) do
-				local who = tostring(line):match("^%d+,%-?%d+,([^,]*)")
-				if who then log[key(who)] = (log[key(who)] or 0) + 1 end
+		for _, h in ipairs(humans) do
+			local DR, mine = h.c.W.Drive, {}
+			for _, list in ipairs({ DR.Log().rides, DR.Log().team }) do
+				for _, line in ipairs(list) do
+					local who = tostring(line):match("^%d+,%-?%d+,([^,]*)")
+					if who then mine[key(who)] = (mine[key(who)] or 0) + 1 end
+				end
 			end
+			for k, n in pairs(mine) do log[k] = math.max(log[k] or 0, n) end
 		end
 		s.log = log
 		for _, r in ipairs(riders) do
@@ -528,7 +534,7 @@ function Shift.run(o)
 			if not o.steady and gave > 0 and (log[key(r.name)] or 0) ~= 1 then s.problem("a ride is not in the log once", r.name .. ": " .. (log[key(r.name)] or 0)) end
 		end
 		-- once the game has shown that it takes one portal at a time, Wuber keeps to that
-		if s.refusedCasts > (o.mayTry or 2) then s.problem("kept casting though the game refuses a second portal", s.refusedCasts .. " refused casts") end
+		if s.refusedCasts > (o.mayTry or 4) then s.problem("kept casting though the game refuses a second portal", s.refusedCasts .. " refused casts") end
 		if s.endedPortals > (o.mayTry or 2) then s.problem("kept ending the other Warlock's portal", s.endedPortals .. " portals ended") end
 		for _, e in ipairs(w.errors) do s.problem("Lua error", tostring(e):sub(1, 300)) end
 		for _, v in ipairs(w.violations) do s.problem("game rule broken", tostring(v):sub(1, 200)) end

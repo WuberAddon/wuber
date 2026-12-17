@@ -31,6 +31,7 @@
 --   BLK key, reason, date   UBL key
 --   IOU op i|a|u|v, id, riderKey, cover, expires, rideId (2.3.0, the raincheck book)
 --   HRD name, kind i|l|p, text (2.6.3, what a clicker on my own window heard in chat; bulk lane, info only)
+--   CU name (a caster's portal is up, said every 5 s in a crew of two Warlocks: mends a lost CAST)   END also: d "r", said again
 --   STAY seconds (2.6.4, clicker asks to stay up to 120 s or 0 to cancel/leave)
 --   HI also: place, map, mode, danger "level:seconds:zone" (2.3.0)
 --   CRW name:L,name:H,name:P,...  (the captain's crew list; P = an "Add anyway" helper
@@ -996,7 +997,9 @@ local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true
 	-- (#72) a crew window whispered an asker (Drive.AutoReply): the one hour holds on every own window
 	RPL = true,
 	-- (2.6.3 14c) what a clicker on my own window heard in public chat (Drive.Leads): info only
-	HRD = true, STAY = true }
+	HRD = true, STAY = true,
+	-- two Warlocks: "my portal is up for <name>", every few seconds while it is (an older Wuber skips it)
+	CU = true }
 local LEAD_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true }
 
 local function onAddon(prefix, text, ch, sender)

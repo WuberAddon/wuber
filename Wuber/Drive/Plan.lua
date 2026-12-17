@@ -226,7 +226,7 @@ end
 local function castStep(plan, add, whisperOf, mode)
 	local o = opts()
 	local marks, doing, says = plan.marks, plan.doing, plan.says
-	local up = (not plan.busyName) and DR.NextSummon(plan.station) or nil
+	local up = (not plan.busyName and not plan.asideWait) and DR.NextSummon(plan.station) or nil
 	plan.up = up
 	if not up then return end
 	-- my summon just ended: a moment for the other Warlock's message, who may have taken this rider (DR.TurnHold)
@@ -728,8 +728,10 @@ function DR.Plan()
 	plan.station = myStation()
 	plan.busyName, plan.busyCaster = DR.RitualBusy(plan.station)
 	-- another Warlock's portal, and the others here click it: this Warlock goes on with the next rider
-	if plan.busyName and plan.busyCaster ~= W.myKey and call("PortalSpare", plan.station) then
+	local spare = plan.busyName and plan.busyCaster ~= W.myKey and call("PortalSpare", plan.station)
+	if spare then
 		plan.aside, plan.busyName, plan.busyCaster = plan.busyName, nil, nil
+		plan.asideWait = spare == "wait" -- (the game takes one portal at a time: nothing is cast beside it)
 	end
 	castStep(plan, add, whisper, chat)
 	callStep(plan, add, whisper, chat)
