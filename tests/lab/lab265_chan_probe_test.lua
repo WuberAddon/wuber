@@ -37,6 +37,9 @@ end
 
 local function all(c) return table.concat(lines(c), "\n") end
 
+-- (17 Dec 2026, lab/WuberLab/ChanGuard.lua) the fresh name is a channel test: on the live game only with /lab chantests on
+local function switchOn(env) env.WuberLabDB = { chanTests = true } end
+
 test("lab 265 probe: a join notes member count and owner flags, never a name", function()
 	local w, c, done = setup()
 	local owner = "Somebody Else"
@@ -65,7 +68,7 @@ test("lab 265 probe: a refusal keeps the game's exact word", function()
 end)
 
 test("lab 265 probe: a brand-new name is joined once a login, noted and left", function()
-	local w, c, done = setup()
+	local w, c, done = setup(switchOn)
 	answers(c, function() return "Anita Lift" end, 1)
 	w:advance(100)
 	ok(#lines(c, "cap fresh name joined") == 1, "joined: " .. all(c))
@@ -77,7 +80,7 @@ test("lab 265 probe: a brand-new name is joined once a login, noted and left", f
 end)
 
 test("lab 265 probe: a join that does nothing and says nothing is a refusal", function()
-	local w, c, done = setup()
+	local w, c, done = setup(switchOn)
 	w:advance(40)
 	c.env.JoinTemporaryChannel = function() end
 	w:advance(70)

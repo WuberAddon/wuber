@@ -249,34 +249,25 @@ local function onJoinCall(channel)
 	end)
 end
 
--- Old test channels still in the saved list: each left once (a test channel name only, never anything else).
-P.LEFTOVER_AT = 5
-function P.leaveLeftovers()
-	local leave = gfn("LeaveChannelByName")
-	if type(leave) ~= "function" then return end
-	local n = 0
-	for _, c in ipairs(joined()) do
-		local low = c.name:lower()
-		if low:find("^wuberslot%a$") or low:find("^wuberprobe%d+$") then
-			L.call(leave, c.name)
-			n = n + 1
-		end
-	end
-	if n > 0 then L.Log("chan", "cap leftover test channels left: " .. n) end
-end
+-- Old test channels still in the saved list: left once a login by ChanGuard.lua (a test channel's name only, never
+-- anything else; it also covers the Lab Bar's zzSlot / zzAutoTest / WuberCheckA and the Lab's WLabF names).
+function P.leaveLeftovers() return L.ChanGuard and L.ChanGuard.cleanup() or 0 end
 
 local function tryFresh()
 	if type(gfn("JoinTemporaryChannel")) ~= "function" or type(gfn("LeaveChannelByName")) ~= "function" then return end
 	local W = L.W()
 	if W and type(W.InCombat) == "function" and L.call(W.InCombat) == true then L.After(30, tryFresh) return end
 	if #joined() >= P.MAX_CHANNELS then L.Log("chan", "cap " .. FRESH .. " skipped: no free channel slot") return end
+	-- (17 Dec 2026: never on a streaming character, and on the live game only with /lab chantests on: ChanGuard.lua)
+	local G = L.ChanGuard
+	if not (G and G.allowed("fresh name")) then return end
 	local stamp = L.num(L.call(gfn("time"))) or math.floor(L.Now())
 	fresh = "WLabF" .. tostring(stamp % 1000000) .. tostring(math.random(10, 99))
 	local name = fresh
-	L.call(gfn("JoinTemporaryChannel"), name)
+	G.join(name)
 	onJoinCall(name) -- (the hook below is not there on a client without hooksecurefunc; a second look is collapsed)
 	L.After(P.FRESH_STAY, function()
-		L.call(gfn("LeaveChannelByName"), name)
+		G.leave(name)
 		L.After(5, function() if fresh == name then fresh = nil end end)
 	end)
 end
@@ -304,5 +295,4 @@ L.OnLogin(function()
 		end
 	end)
 	L.After(P.FRESH_AT, tryFresh)
-	L.After(P.LEFTOVER_AT, P.leaveLeftovers)
 end)
