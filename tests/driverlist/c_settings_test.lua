@@ -135,6 +135,8 @@ test("driver list C: Show drivers' notes off sets W.db.showDriverNotes = false, 
 	ok(sw, "the switch is on the Riding page")
 	eq(sw.get(), true, "on by default")
 	eq(c.W.db.showDriverNotes, nil, "nothing saved while on")
+	c:scrollIntoView(sw) -- the rows above it fill the page: a player scrolls to it
+	w:advance(0.2)
 	c:clickOn(sw)
 	w:advance(0.5)
 	eq(c.W.db.showDriverNotes, false, "off: false")
