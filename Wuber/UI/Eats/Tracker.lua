@@ -139,7 +139,10 @@ local function draw(tr, o)
 		route(tr, nil)
 	end
 	y = y + PANEL_H + GAP
-	y = line(tr, tr.status, Eats.TrackLine(o.id) or (buyer and v.line) or nil, y)
+	local now = W.Num(GetTime and GetTime()) or 0
+	local noBuyerPos = not buyer and not placed and (v.state == "none" or (v.state == "wait" and now - (o.acceptedAt or 0) >= 1))
+	local status = Eats.TrackLine(o.id) or (buyer and v.line) or (noBuyerPos and W.L["Position not shared by the game here"]) or nil
+	y = line(tr, tr.status, status, y)
 	y = line(tr, tr.estimate, Eats.EstimateText(o.id), y)
 	local _, joke = nil, nil
 	if buyer then _, joke = Eats.TrackJoke(o.id) end
