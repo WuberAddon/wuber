@@ -88,15 +88,30 @@ local function watchSends(w, c)
 	end
 end
 
--- OnUpdate scripts that come from the Lab's Stowaways checks or the stand-in's stage
+-- OnUpdate scripts that come from the Lab's Stowaways checks or the stand-in's stage.
+-- Match only the file/parent below the checkout folder so a checkout path containing "stow" never matches Init.lua.
+local function isStowSource(src)
+	local p = tostring(src or ""):gsub("^@", ""):gsub("\\", "/")
+	local rel = p:match("([^/]+/[^/]+)$") or p
+	return rel:find("[Ss]tow") ~= nil
+end
+
 local function updates(c)
 	local n = 0
 	for _, f in ipairs(c.updaters) do
 		local fn = f:GetScript("OnUpdate")
-		if fn and debug.getinfo(fn, "S").source:find("[Ss]tow") then n = n + 1 end
+		if fn and isStowSource(debug.getinfo(fn, "S").source) then n = n + 1 end
 	end
 	return n
 end
+
+test("lab stow facts: source matcher ignores checkout folder names containing stow", function()
+	eq(isStowSource("@F:/wt-stow/lab/WuberLab/Init.lua"), false, "Init.lua in stow folder is not Stow")
+	eq(isStowSource("@F:/wt-stow/Wuber/Core/Base.lua"), false, "Base.lua in stow folder is not Stow")
+	eq(isStowSource("@F:/wt-stow/lab/WuberLab/StowFacts.lua"), true, "StowFacts.lua matches")
+	eq(isStowSource("@F:/wt-stow/Wuber/Stow/Core.lua"), true, "Wuber/Stow/Core.lua matches")
+	eq(isStowSource("@F:/wt-stow/tests/lab/stow_facts_test.lua"), true, "stow_facts_test.lua matches")
+end)
 
 test("lab stow facts: with the Stow files each check records what it says, and nothing is sent", function()
 	local w, c, L, S = setup(true)
