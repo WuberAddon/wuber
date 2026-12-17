@@ -262,7 +262,7 @@ test("drive.danger: the crew's level is the highest at the station (HI field 11)
 	for _, e in ipairs(w.addonLog) do
 		if e.prefix == "WUBERT" and e.from == CAL and e.text:match("^HI~") then hi = e.text end
 	end
-	ok(hi and hi:find("~2:%d+:$"), "Cal's HI ends with field 11: " .. tostring(hi))
+	ok(hi and hi:find("~2:%d+:~1$"), "Cal's HI: field 11 the danger, 12 the summoning spell: " .. tostring(hi))
 	eq((ana.W.Drive.DangerLevel()), 2, "Ana's crew level")
 	eq((bea.W.Drive.DangerLevel()), 2, "Bea's crew level")
 	-- the beacon (Ana's window is the one on the network)

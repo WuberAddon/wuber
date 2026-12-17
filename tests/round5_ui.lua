@@ -200,11 +200,12 @@ test("r5 ui: wizard step 3 orders the summoners (ticks and arrows) and saves the
 	DR.Summoners = function() return ch.summoners or {} end
 	local rows = wz.summoners.list
 	ok(#rows >= 3, "me + 2 Warlocks: " .. #rows)
-	-- tick Bea (2nd), then move her up
-	local bea
-	for _, r in ipairs(rows) do if r:IsShown() and r.p and r.p.key == key(BEA) then bea = r end end
-	ok(bea, "Bea's row")
-	a:clickOn(bea.toggle)
+	-- nothing was ever chosen: everybody who can summon is ticked. Take Cal off, then move Bea up
+	eq(table.concat(wz.order, ","), key(T.ANA) .. "," .. key(BEA) .. ",cal brown")
+	local bea, cal
+	for _, r in ipairs(rows) do if r:IsShown() and r.p and r.p.key == "cal brown" then cal = r end end
+	ok(cal, "Cal's row")
+	a:clickOn(cal.toggle)
 	w:advance(0.5)
 	eq(saved and #saved, 2, "me + Bea")
 	eq(saved[2], key(BEA))
