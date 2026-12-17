@@ -15,6 +15,7 @@ Wuber is a World of Warcraft addon for WoW Forever (Interface 16001, Lua 5.1) th
 - Before a pull request run the gate in "Testing gate" below (check.lua, the changed-file tests and the scrub check in one command).
 - A pull request says what changed, the test that fails before and passes after, and anything not proven.
 - Review rounds: only findings a player can hit in this release start a fix round; at most two rounds per pull request after the first review, then the maintainer decides merge-or-fix. Details: the workflow skill, section 4.
+- **Dependent work: measure first, and the builder keeps it (12 Dec 2026).** Nothing is built on a draft pull request until that draft's own measurement is written in it. The session that opens a pull request keeps it until the hosted checks are green and its review is OK, fixing its own red checks and review points (still at most two rounds). A new fix session is only for a builder that has ended, or for a round the maintainer adds.
 
 ## Hard rules (never break these)
 The full list is in `CODE-RULES.md`. The ones every session needs:
@@ -93,6 +94,7 @@ The heavy work runs on GitHub, not on the PC (the maintainer, 9 Dec 2026).
 
 ## Releases
 - One branch per release: `release/<x.y.z>`, made from main. Every fix for that release goes on it as its own commit (no pull request per fix), each checked with the light gate only.
+- **Preview yes first (12 Dec 2026).** A release plan lists up front every yes-point for a change to how something looks or what it says, and the steps that wait on each. The maintainer's yes is asked before the first step that depends on it is built; until then only steps that do not need it are built. The next release's preview is asked while this one is in its release test.
 - When the branch is done: `bash tools/release.sh <x.y.z>` (PowerShell: `tools/release.ps1 <x.y.z>`). With no chat in the middle it sets the version and commits it FIRST, pushes once, opens or updates the one release pull request and waits for the hosted checks on that commit (`all-checks` green): they are the proof. Only then does it build the zip, its sha256, the release notes and the CurseForge texts from that exact commit. No local suite runs; `--local-wide` (only when the maintainer asks, or when GitHub is down) also runs the 16-shard wide gate beside the hosted checks. Any failure stops it with one plain line. It never merges, tags or releases.
 - After the maintainer's yes: `bash tools/release.sh <x.y.z> --ship` merges the release pull request (merge commit, never a bypass), checks that the merged main commit has exactly the tested tree, tags `v<x.y.z>` on that main commit and builds the zip from it. A zip is never built for players from a commit that is not on main. Details: `docs/RELEASING.md`.
 
