@@ -820,7 +820,10 @@ local NOT_SELLER = { lfm = true, lfg = true, lf = true, lfs = true, wtb = true, 
 	recruiting = true, guild = true, anyone = true, anybody = true, someone = true, somebody = true,
 	need = true, needs = true, needed = true, want = true, wanted = true, wanting = true,
 	buy = true, buying = true, pay = true, paying = true, can = true, could = true, any = true,
-	stone = true, stones = true, mail = true }
+	stone = true, stones = true, mail = true,
+	-- a carry, a farm, a boost or a dungeon run is what is sold; the summon only comes with it
+	carry = true, carries = true, carrying = true, farm = true, farms = true, farming = true,
+	boost = true, boosts = true, boosting = true, run = true, runs = true }
 -- A seller marker that cannot be read as the asker's own words ("ready", "open", "whisper" alone are not enough).
 local STRONG_SELL = { wts = true, sell = true, sells = true, sellin = true, offering = true, offer = true,
 	offers = true, available = true, avail = true, cheapest = true }
@@ -847,12 +850,12 @@ local function onePlace(words)
 end
 
 -- The plain advert: a line with "selling", "cheap", "gold", "dm me" or "pls" is a seller's only when ALL of it reads as
---   [lock] selling [cheap] [lock] summon(s) [to] <one place>, then a price and / or "w me [pls]" in any order
+--   [lock] selling [cheap] [lock] summon(s) [to] <one place>, then a price and / or "w me [pls]" in any order ("pls" may also end a line with a price)
 -- (or "cheap summons to <place> <price>", with no seller word: more than one summon and a price, as a buyer may say
 -- "cheap summon"). Every word has its turn; one that has none (an item, "boost", "guild", "portal", "who") ends it.
 local PLAIN_OFFER = { wts = true, selling = true, sellin = true, offering = true }
 local PLAIN_LOCK = { lock = true, warlock = true }
-local PLAIN_CHEAP = { cheap = true, fast = true, quick = true }
+local PLAIN_CHEAP = { cheap = true, cheapest = true, fast = true, quick = true }
 local PLAIN_CONTACT = { w = true, whisper = true, pm = true, dm = true, msg = true, message = true, pst = true }
 local PLAIN_ALONE = { whisper = true, pm = true, pst = true } -- a contact word that needs no "me"
 local PLAIN_EACH = { each = true, ea = true, pp = true }
@@ -886,7 +889,7 @@ local function plainAdvert(text)
 	if offer then i = i + 1 end
 	local cheap = false
 	while PLAIN_CHEAP[words[i] or ""] or PLAIN_LOCK[words[i] or ""] do
-		cheap = cheap or words[i] == "cheap"
+		cheap = cheap or words[i] == "cheap" or words[i] == "cheapest"
 		i = i + 1
 	end
 	local summon = words[i]
@@ -916,6 +919,8 @@ local function plainAdvert(text)
 			if words[i] == "for" and (words[i + 1] == "inv" or words[i + 1] == "invite") then i = i + 2 end
 			if POLITE[words[i] or ""] then i = i + 1 end
 		elseif PLAIN_CHEAP[w] then
+			i = i + 1
+		elseif offer and priced and POLITE[w] and i == #words then -- "selling summon to <place> 1g pls"
 			i = i + 1
 		else
 			return nil
