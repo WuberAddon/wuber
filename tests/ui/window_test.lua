@@ -599,3 +599,33 @@ test("ui.tall.settings: saved Tall choice restores on login", function()
 	eq(W.UI.state.win:GetHeight(), 820, "WuberFrame height is 820 at login")
 	T.clean(w)
 end)
+
+test("ui.window: the minimap button and /wuber while the window is closing open it again", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR)
+	w:advance(15)
+	local UI = r.W.UI
+	local ui = UI.state
+	for _, way in ipairs({ "minimap", "slash" }) do
+		local function again()
+			if way == "minimap" then r:clickOn(ui.minimap) else r:slash("/wuber") end
+		end
+		if not UI.IsShown() then UI.Toggle(true) end
+		w:advance(2)
+		ok(UI.IsShown() and not ui.closing, way .. ": the window is open")
+		r:clickOn(ui.close)
+		w:advance(0.05)
+		eq(ui.closing, true, way .. ": it is closing")
+		again()
+		w:advance(1)
+		ok(UI.IsShown(), way .. ": it is open again")
+		ok(not ui.closing, way .. ": and no longer closing")
+		again()
+		w:advance(1)
+		eq(UI.IsShown(), false, way .. ": the next click closes it as ever")
+		again()
+		w:advance(1)
+		ok(UI.IsShown(), way .. ": and the one after opens it")
+	end
+	T.clean(w)
+end)

@@ -125,6 +125,8 @@ These limits live in the constants tables of the two ring files (their `K`), so 
 
 A character Wuber already knows is offline (the group, the friends list or the guild roster says so) gets no crew whisper.
 
+A captain who comes to a group where a crew member already is sends the crew's settings there by themselves: two group messages (CFG and SVC), once for each time the two meet, 5 s after the first hello heard from a crew member (`SETTINGS_WAIT` in Wuber/Drive/Team.lua), never again on later hellos, and not at all when a whole sync that was asked for has already carried them. They go through the crew's own send budget like everything else.
+
 ## The channel and public chat
 
 A rider who lists no driver asks on her channel name (ChannelSlots `K.COLD_TRIES` 2 tries, `K.COLD_GAP` 6 s apart, then none for `K.COLD_COOL` 120 s). On her faction's first name she stays there when nobody answers, and looks ahead from her second slot at the next `K.STEP_MAX` 3 names, one question each (`K.LOOK_WAIT` 6 s on a name), at most once in `K.LOOK_REST` 600 s.

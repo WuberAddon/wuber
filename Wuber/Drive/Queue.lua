@@ -1342,6 +1342,9 @@ function DR.SyncRoster()
 	for key in pairs(DR.peers) do
 		if not units[key] then DR.peers[key] = nil end
 	end
+	for key in pairs(DR.told or {}) do
+		if not units[key] then DR.told[key] = nil end
+	end
 	for key in pairs(DR.apps) do
 		if not units[key] then DR.apps[key] = nil end
 	end

@@ -6,10 +6,12 @@ local H, S = T.H, T.S
 -- Every event name Wuber's source asks for (static scan of the TOC's .lua files for W.On("X"), RegisterEvent("X"), RegisterUnitEvent("X")),
 -- plus the ones that are asked through a variable (a loop or a constant), which the scan cannot read:
 --   Net/Transport.lua:39 ASK.EVENT (CAN_LOCAL_WHISPER_TARGET_RESPONSE; known to the fake only in a world with whisperCheck, by design:
---   harness.lua:2842-2845), Net/Inbox.lua:182-184 (the nine CLUB_ events), Drive/Raid.lua:505-507 (CHAT_MSG_RAID, _RAID_LEADER, _PARTY, _PARTY_LEADER).
+--   harness.lua:2842-2845), Net/Inbox.lua:182-184 (the nine CLUB_ events), Drive/Raid.lua:505-507 (CHAT_MSG_RAID, _RAID_LEADER, _PARTY, _PARTY_LEADER),
+--   UI/Bird.lua (PLAYER_ALIVE, PLAYER_UNGHOST: the Next stop card).
 local DYNAMIC = { "CAN_LOCAL_WHISPER_TARGET_RESPONSE", "CLUB_ADDED", "CLUB_REMOVED", "CLUB_STREAMS_LOADED", "CLUB_STREAM_ADDED",
 	"CLUB_STREAM_REMOVED", "INITIAL_CLUBS_LOADED", "CLUB_MEMBER_ROLE_UPDATED", "CLUB_INVITATION_ADDED_FOR_SELF",
-	"CLUB_INVITATION_REMOVED_FOR_SELF", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER" }
+	"CLUB_INVITATION_REMOVED_FOR_SELF", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
+	"PLAYER_ALIVE", "PLAYER_UNGHOST" }
 -- documented in the real client, left out of the fake's list on purpose
 local BY_DESIGN = { CAN_LOCAL_WHISPER_TARGET_RESPONSE = "only with w.whisperCheck (harness.lua:1657)" }
 
@@ -66,8 +68,10 @@ local DOCUMENTED = {
 	NAME_PLATE_UNIT_REMOVED = "NamePlateManagerDocumentation.lua:141",
 	PARTY_INVITE_REQUEST = "PartyInfoDocumentation.lua:767",
 	PARTY_LEADER_CHANGED = "PartyInfoDocumentation.lua:785",
+	PLAYER_ALIVE = "DeathInfoDocumentation.lua:125",
 	PLAYER_CONTROL_GAINED = "LossOfControlDocumentation.lua:134",
 	PLAYER_CONTROL_LOST = "LossOfControlDocumentation.lua:140",
+	PLAYER_DEAD = "DeathInfoDocumentation.lua:131",
 	PLAYER_ENTERING_WORLD = "SystemDocumentation.lua:136",
 	PLAYER_LEAVING_WORLD = "SystemDocumentation.lua:147",
 	PLAYER_LOGIN = "SystemDocumentation.lua:153",
@@ -77,6 +81,7 @@ local DOCUMENTED = {
 	PLAYER_REGEN_ENABLED = "UnitDocumentation.lua:3893",
 	PLAYER_TARGET_CHANGED = "UnitDocumentation.lua:3976",
 	PLAYER_TRADE_MONEY = "TradeInfoDocumentation.lua:61",
+	PLAYER_UNGHOST = "DeathInfoDocumentation.lua:147",
 	QUEST_LOG_UPDATE = "QuestLogDocumentation.lua:1985",
 	SPELLS_CHANGED = "SpellBookDocumentation.lua:968",
 	TAXIMAP_CLOSED = "TaxiMapDocumentation.lua:70",
