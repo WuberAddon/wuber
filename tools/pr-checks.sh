@@ -13,7 +13,7 @@
 #     --hosted ask for more and run the gates below.
 #   SMALL change (the maintainer, 3 Dec 2026), when every change is docs or Markdown outside Wuber/ (not the rule files), release/ text,
 #     lab/, a NEW test file in an existing tests/ folder, or a tools/ script that is not gate or CI machinery (pr-scope.lua lists them):
-#     ONLY the scrub check, in seconds; it prints "pr-checks: PASS (small change: scrub only)". The hosted checks and main's own hosted
+#     ONLY the scrub check (and the click ratchet, 2 seconds, when it adds a test file), in seconds; it prints "pr-checks: PASS (small change: scrub only)". The hosted checks and main's own hosted
 #     full suite are the safety net; a red main is fixed first. --mode small on a branch that is not small is refused (exit 2).
 #   FAST gate (--mode fast, or --layout auto|full|quick), when every change is a NEW test file in an existing tests/ folder or a Markdown file outside Wuber/ and lab/:
 #     1. lua5.1 tools/check.lua   2. the click ratchet   3. the new test files (and the test files that name a changed Markdown
@@ -358,8 +358,13 @@ fi
 # without the game it runs beside everything else from the start; while the game runs, after the other phases (below)
 [ "$langs" = run ] && ! friendly_wow && start_languages
 if [ "$smode" = small ]; then
-  # a small change: nothing but the scrub check below
+  # a small change: nothing but the scrub check below, and the click ratchet when it adds a test (17 Dec 2026: a new Lab test that
+  # clicked past the hit test passed as small and failed the hosted suite)
   chk="-"; suite=0; layout=none
+  if [ -f tools/click-ratchet.lua ] && scope_in | grep -qE $'\ttests/.*\\.lua$' && ! "$LUA" tools/click-ratchet.lua > "$out/pr-checks-ratchet.txt" 2>&1; then
+    chk="ratchet=FAIL"; fail=1
+    tail -n 5 "$out/pr-checks-ratchet.txt" | sed 's/^/pr-checks: click ratchet: /'
+  fi
 else
 # 1. check.lua
 cpu_phase check

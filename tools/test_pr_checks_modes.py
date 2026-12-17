@@ -124,6 +124,22 @@ class Modes(unittest.TestCase):
         self.commit("tools/helper.py")
         self.assertIn("plan mode=small suite=none layout=none", self.plan()[1])
 
+    def test_a_small_change_with_a_test_file_runs_the_click_ratchet_and_docs_do_not(self):
+        env = dict(os.environ, LUA=LUA, PYTHON=sys.executable.replace("\\", "/"))
+        env.pop("WUBER_PRIVATE_PATTERNS", None)
+        for rel, want in (("tests/ui/new_test.lua", 1), ("docs/guide.md", 0)):
+            self.reset()
+            put(self.tmp, "tools/click-ratchet.lua", 'print("tests/ui/new_test.lua: 1 direct click") os.exit(1)\n')
+            put(self.tmp, "scrub-check.py", "")
+            git(self.tmp, "add", "-A")
+            git(self.tmp, "commit", "-qm", "stubs")
+            git(self.tmp, "branch", "-f", "stubs")
+            self.commit(rel)
+            r = subprocess.run(["bash", "tools/pr-checks.sh", ".", "--base", "stubs"], cwd=self.tmp, capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, want, rel + r.stdout + r.stderr)
+            self.assertIn("mode=small", r.stdout)
+            self.assertEqual("ratchet=FAIL" in r.stdout, want == 1, r.stdout)
+
     def test_gate_machinery_is_never_small(self):
         for rel in ("tools/quick-check.sh", "tools/check.lua", "AGENTS.md", "Wuber/Core/Base.lua"):
             self.reset()

@@ -60,7 +60,7 @@ test("heard list: the switch is on on a fresh install and nothing is parsed when
 	T.clean(w)
 end)
 
-test("heard list: strict: selling, cheap and gold lines are not read; WTS, offering, available and whisper me lines are; a buyer line is not", function()
+test("heard list: plain adverts are listed, with selling or gold in them too; a lone cheap summon line and buyer lines are not", function()
 	local w, d, r = world(true)
 	say(w, "Dan Seller", "selling summons to Undercity 2g") w:advance(1.2)
 	say(w, "Bea Seller", "cheap summon to Orgrimmar 50s") w:advance(1.2)
@@ -77,7 +77,7 @@ test("heard list: strict: selling, cheap and gold lines are not read; WTS, offer
 	w:advance(3)
 	local got = names(r)
 	table.sort(got)
-	eq(table.concat(got, ","), "Jon Seller,Kim Seller,Lee Seller,Mo Seller", "only the lines without selling, cheap or gold; no buyer") w:advance(1.2)
+	eq(table.concat(got, ","), "Cal Seller,Dan Seller,Jon Seller,Kim Seller,Lee Seller,Mo Seller", "the plain adverts; not \"cheap summon to Orgrimmar 50s\" (a buyer may write it); no buyer") w:advance(1.2)
 	T.clean(w)
 end)
 

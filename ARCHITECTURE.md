@@ -71,20 +71,20 @@ not the folder.
 |---|---|---|
 | `Wuber/Core/` | 13 | 6863 |
 | `Wuber/Locales/` | 9 | 42735 |
-| `Wuber/Net/` | 39 | 25412 |
+| `Wuber/Net/` | 39 | 25396 |
 | `Wuber/Theme/` | 6 | 6772 |
 | `Wuber/FX/` | 4 | 3884 |
 | `Wuber/UI/` | 22 | 14608 |
 | `Wuber/UI/Rider/` | 17 | 14280 |
 | `Wuber/UI/Settings/` | 4 | 4902 |
 | `Wuber/UI/Map/` | 4 | 2674 |
-| `Wuber/Drive/` | 30 | 23785 |
+| `Wuber/Drive/` | 30 | 23873 |
 | `Wuber/UI/Driver/` | 15 | 16638 |
-| `Wuber/Eats/` | 11 | 2900 |
-| `Wuber/UI/Eats/` | 5 | 1859 |
+| `Wuber/Eats/` | 11 | 2926 |
+| `Wuber/UI/Eats/` | 5 | 1868 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 188 | 169758 |
+| total | 188 | 169865 |
 
 ### Modules in load order
 
@@ -341,7 +341,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/requests_test.lua` (not written yet); standalone: no app) field 8 = the rider's own offer in copper, kept as ride.offer; nothing sends it yet.
 
 #### 32. Net.Rides
-`Wuber/Net/Rides.lua`, 1556 lines. Rider side of a ride: W.RequestRide/CancelRide/Rate/EndRide, stage tracking, arrival, auto-accept of invites and summons, the fare and trade-window payment, restoring a ride after /reload.
+`Wuber/Net/Rides.lua`, 1552 lines. Rider side of a ride: W.RequestRide/CancelRide/Rate/EndRide, stage tracking, arrival, auto-accept of invites and summons, the fare and trade-window payment, restoring a ride after /reload.
 
 - API: W.RideActive, W.AlreadyAt, W.RequestRide, W.CancelRide, W.EndRide, W.Rate, W.ClearRide, W.RequestWhisper, W.RequestMacro, W.CancelWhisper, W.CancelMacro, W.CheckArrival, CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare, W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR, W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start, W.Booking.Cancel, W.Booking.State
 - Uses: Net.Base, Net.Community, Net.Transport; Later: Net.Raincheck (W.Raincheck.ForDriver/Using/Used), Net.Bounty (W.Bounty.Mine/Cancel), Drive.Queue (DR.Classify)
@@ -389,11 +389,11 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/outreach_test.lua` (not written yet); standalone: no
 
 #### 38. Net.Heard
-`Wuber/Net/Heard.lua`, 393 lines. Sellers heard in public chat (setting heardSellers, off by default): a short-lived list in memory for the rider's "Heard in chat" block. Not drivers: nothing here reaches W.drivers, a map, a count or a ride record.
+`Wuber/Net/Heard.lua`, 381 lines. Sellers heard in public chat (setting heardSellers, off by default): a short-lived list in memory for the rider's "Heard in chat" block. Not drivers: nothing here reaches W.drivers, a map, a count or a ride record.
 
-- API: W.Heard (On, List, Line, Whisper, Whispered, WasWhispered, Hide, Clear, Card, SayThanks, CardDone, DropCard, THANKS), NETK.{HEARD_TTL, HEARD_MAX, HEARD_WHISPER_GAP, HEARD_WHISPER_CAP, HEARD_LINE_MAX, HEARD_READ_RATE, THANKS_TTL, THANKS_LAND, THANKS_MAX, HEARD_INVITE_FOR}
+- API: W.Heard (On, List, Line, Whisper, Whispered, WasWhispered, Hide, Clear, Card, SayThanks, CardDone, DropCard, THANKS), NETK.{HEARD_TTL, HEARD_MAX, HEARD_WHISPER_GAP, HEARD_WHISPER_CAP, HEARD_LINE_MAX, HEARD_READ_RATE, THANKS_TTL, THANKS_LAND, THANKS_MAX}
 - Uses: Net.Base, Net.Beacons, Net.Rides; Later: Drive.Careful (DR.SellerLine at run time, through W.Drive, with a nil check), Drive.Book (DR.HasWuber), Drive.Chat (DR.ChatMode, DR.ChatBox), the same way
-- Events: listens On CHAT_MSG_CHANNEL, On CHAT_MSG_SAY, On CHAT_MSG_YELL, On CHAT_MSG_WHISPER_INFORM, On CONFIRM_SUMMON, On PARTY_INVITE_REQUEST, On CANCEL_SUMMON, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS, On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, Listen SETTINGS, Listen RIDE, login (hooks ConfirmSummon); fires HEARD, HEARD_THANKS
+- Events: listens On CHAT_MSG_CHANNEL, On CHAT_MSG_SAY, On CHAT_MSG_YELL, On CHAT_MSG_WHISPER_INFORM, On CONFIRM_SUMMON, On CANCEL_SUMMON, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS, On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, Listen SETTINGS, Listen RIDE, login (hooks ConfirmSummon); fires HEARD, HEARD_THANKS
 - Test: `tests/heard/b_list_test.lua,` (not written yet); standalone: no
 
 #### 39. Net.Flights
@@ -1013,7 +1013,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/places_test.lua` (not written yet); standalone: no
 
 #### 116. Drive.Careful
-`Wuber/Drive/Careful.lua`, 884 lines. Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
+`Wuber/Drive/Careful.lua`, 972 lines. Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
 
 - API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsPortal, DR.OopsForget, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 - Uses: Drive.Places; Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time), UI.Bug (UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames at run time)
@@ -1445,7 +1445,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/mage_test.lua`; standalone: no
 
 #### 170. Eats.Order
-`Wuber/Eats/Order.lua`, 603 lines. Wuber Eats (2.6.0): one order on both sides, as a state machine over the o a d x messages of Eats.Net. The buyer orders from a Mage it heard (Eats.PlaceOrder: the o message carries the zone's map id only, never a position), the Mage sees the offer (Eats.Offers) and accepts or declines; no answer in EATS.ANSWER_WAIT is "No answer from this Mage"; either side cancels (x); Eats switched off on either side cancels politely; the limits of EATS (one live order per buyer, CANCEL_WAIT after the buyer's own cancel, ORDERS_PER_10MIN, WAITING_PER_MAGE) and the "Orders aren't getting through" line after SILENT_MAGES silent Mages (design U2: nothing is ever resent). The stock of an accepted order is set aside (Eats.Reserved). The can't-reach choices are the Mage's only (Eats.CantReachChoices): Try again, Hand over to another Mage, Cancel. Nothing ever asks the buyer to move.
+`Wuber/Eats/Order.lua`, 629 lines. Wuber Eats (2.6.0): one order on both sides, as a state machine over the o a d x messages of Eats.Net. The buyer orders from a Mage it heard (Eats.PlaceOrder: the o message carries the zone's map id only, never a position), the Mage sees the offer (Eats.Offers) and accepts or declines; no answer in EATS.ANSWER_WAIT is "No answer from this Mage"; either side cancels (x); Eats switched off on either side cancels politely; the limits of EATS (one live order per buyer, CANCEL_WAIT after the buyer's own cancel, ORDERS_PER_10MIN, WAITING_PER_MAGE) and the "Orders aren't getting through" line after SILENT_MAGES silent Mages (design U2: nothing is ever resent). The stock of an accepted order is set aside (Eats.Reserved). The can't-reach choices are the Mage's only (Eats.CantReachChoices): Try again, Hand over to another Mage, Cancel. Nothing ever asks the buyer to move.
 
 - API: Eats.PlaceOrder, Eats.AcceptOrder, Eats.DeclineOrder, Eats.CancelOrder, Eats.Order, Eats.MyOrder, Eats.Offers, Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved, Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
 - Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage; Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered), Eats.Track (positions after "accepted", stop on "ended"), Eats.Titles (listens for "delivered")
@@ -1501,7 +1501,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/mage_test.lua`; standalone: no
 
 #### 177. UI.Eats.Shop
-`Wuber/UI/Eats/Shop.lua`, 637 lines. Wuber Eats (2.6.0), the buyer's screens inside the Ride home card and the Mage's offers on the console. The buyer: the Mage list (Mages with stock ready: name, zone or "In your zone", title rank as a number, fee), the order sheet (conjured water and food by the stack, 6 stacks at most = one trade, the cap shown), the promise line "Your Mage comes to you. Your spot is shared with them until the order ends.", Order, then the order status (waiting, accepted, declined, no answer, cancelled) with Cancel. The Mage: each offer on console.offer (who, zone, what, fee) with Accept / Decline, and for an accepted order "Can't reach them": the sheet Try again / Hand over to another Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
+`Wuber/UI/Eats/Shop.lua`, 646 lines. Wuber Eats (2.6.0), the buyer's screens inside the Ride home card and the Mage's offers on the console. The buyer: the Mage list (Mages with stock ready: name, zone or "In your zone", title rank as a number, fee), the order sheet (conjured water and food by the stack, 6 stacks at most = one trade, the cap shown), the promise line "Your Mage comes to you. Your spot is shared with them until the order ends.", Order, then the order status (waiting, accepted, declined, no answer, cancelled) with Cancel. The Mage: each offer on console.offer (who, zone, what, fee) with Accept / Decline, and for an accepted order "Can't reach them": the sheet Try again / Hand over to another Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
 
 - API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
 - Uses: (none); Later: (none)
