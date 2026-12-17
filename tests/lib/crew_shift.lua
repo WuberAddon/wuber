@@ -122,7 +122,10 @@ local function rules(w, s)
 		end
 		if mine then
 			-- a Warlock who casts lets go of their own channel: the portal is gone
-			if self.time - mine.t0 > 300 then
+			if t.group ~= mine.target.group and mine.target.group ~= p.group then
+				s.noted("a portal for somebody who left is cast over")
+				lose(mine)
+			elseif self.time - mine.t0 > 300 then
 				s.noted("a portal nobody finished in five minutes is cast again")
 				lose(mine)
 			else

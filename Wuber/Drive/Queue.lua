@@ -1817,6 +1817,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 
 	if not c then return end
 
+	if (kind == "CU" or kind == "END" and d == "r") and not mine and DR.CrewHeard then DR.CrewHeard(from) end
 	if kind == "CU" then
 		-- "my portal is up for this rider" (said every few seconds): news only to a window that missed the CAST
 		if mine or c.state == "summoning" or RANK[c.state] >= RANK.arrived then return end

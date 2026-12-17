@@ -441,8 +441,21 @@ local function needsClick(c)
 end
 
 -- More than one Warlock casts here, or the setting is on: one Warlock with it off never comes past this.
+-- (A clicker's window hears it from the caster: only such a crew says CU.)
+local heardCrew = {}
 local function crewed()
-	return mode() ~= "raid" and (opts().takeNextRider == true or #(call("CastOrder") or {}) >= 2)
+	if mode() == "raid" then return false end
+	if opts().takeNextRider == true or #(call("CastOrder") or {}) >= 2 then return true end
+	for key, at in pairs(heardCrew) do
+		if now() - at < 600 and DR.units[key] then return true end
+	end
+	return false
+end
+function DR.CrewHeard(key) heardCrew[key] = now() end
+
+-- The crew's line takes about one message a second: what is only said to be safe waits until it is free.
+local function lineFree()
+	return (call("CommBacklog") or 0) == 0
 end
 
 -- The customer a ritual is running for and the one casting it, or nil. With `station`, only
@@ -612,6 +625,8 @@ function DR.TurnHold(up)
 			if s and not s.rider and now() - s.at < 2.5 then return true, s.at + 2.5 - now() end
 		end
 	end
+	-- one portal at a time, and another Warlock is at it
+	if two.one and crewed() and othersCast() then return true, 1 end
 	if up and crewed() and not call("MainCaster") then
 		for _, k in ipairs(call("CastOrder", call("MultiStation") and call("MyStation") or nil) or {}) do
 			if k == W.myKey then break end
@@ -835,12 +850,14 @@ local function finish(ok)
 	if cast.name then call("Do", "END", cast.name, ok and 1 or 0) end
 	if cast.name and crewed() then
 		-- said again: a window that missed it would take this rider for "being summoned" for five minutes
-		for _, wait in ipairs({ 2, 6 }) do
-			W.After(wait, function()
-				local c = findName(cast.name)
-				if c and c.caster == W.myKey and c.state ~= "summoning" and c.castAt == cast.saidAt then call("Send", "END", cast.name, ok and 1 or 0, "", "r") end
-			end)
+		local tries = 0
+		local function again()
+			tries = tries + 1
+			local c = findName(cast.name)
+			if not (c and c.caster == W.myKey and c.state ~= "summoning" and c.castAt == cast.saidAt) then return end
+			if lineFree() then call("Send", "END", cast.name, ok and 1 or 0, "", "r") elseif tries < 5 then W.After(2, again) end
 		end
+		W.After(2, again)
 		if ok then two.last = { rider = W.Key(cast.name), at = now() } end
 	end
 	if ok and cast.name and mode() == "raid" then call("LogRaid", cast.name) end
@@ -1040,8 +1057,7 @@ W.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, guid, spellID)
 	-- "my portal is up", now and every few seconds: a window that missed the CAST still calls its clicker
 	local function say()
 		if DR.cast ~= cast or cast.stopped then return end
-		call("Send", "CU", cast.name)
-		W.After(5, say)
+		if lineFree() then call("Send", "CU", cast.name) W.After(5, say) else W.After(1, say) end
 	end
 	say()
 end)
@@ -1252,6 +1268,11 @@ function DR.CastWatch(t)
 				break
 			end
 		end
+	end
+	-- My portal is up and its rider has left the group: it can bring nobody, and the next rider need not wait for it.
+	if cast and cast.channel and not cast.stopped and cast.name and crewed() and not DR.units[W.Key(cast.name) or ""] then
+		cast.goneAt = cast.goneAt or t
+		if t - cast.goneAt >= 2 then finish(false) return end
 	end
 	if not cast or t - cast.at < 3 then return end
 	if t - cast.at > 330 then
