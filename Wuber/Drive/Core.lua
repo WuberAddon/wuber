@@ -372,9 +372,47 @@ end
 
 -- This character's driver settings (W.Char(), with the engine's keys made sane).
 local charHeld, charKept = 0, nil -- (DR.CharOnce: inside a pass that only reads, the first answer stands)
+
+-- (speed) DR.char() is asked hundreds of times a second while driving, and each ask called W.Char(), which finds the
+-- saved entry (the saved data, the character's key, the entry) and walks every default (W.CHAR_DEFAULTS) to put back
+-- any that is missing. Now the entry is found and filled once, and used again while nothing that finding depends on has
+-- changed (the saved data, the character, the entry in it, W.Char itself, both default tables): a /reload, another
+-- character, a replaced entry, new saved data or new defaults are found and filled again the long way. A default taken
+-- away later still comes back at the next look: the entry found carries a metatable whose __index answers (and puts
+-- back) the default of a missing key, the way the next ask used to. The engine's keys are still checked at every ask.
+local foundC, foundDb, foundKey, foundChar, foundDefs, foundKeys -- the entry found and what finding it depended on
+local lateDefault = { __index = function(t, k)
+	local defs, keys = W.CHAR_DEFAULTS, DR.CHAR_KEYS
+	local v, def
+	if type(defs) == "table" then v = defs[k] end
+	if type(keys) == "table" then def = keys[k] end
+	-- (the long way's order: the default first, then the engine's type check)
+	if def ~= nil and type(v) ~= type(def) then v = def end
+	if v == nil then return nil end
+	if type(v) == "table" then
+		local copy = {}
+		for kk, vv in pairs(v) do copy[kk] = vv end
+		v = copy
+	end
+	rawset(t, k, v)
+	return v
+end }
+
 function DR.char()
 	if charKept then return charKept end
-	local c = W.Char()
+	local c, db, key, defs, keys = foundC, W.db, W.myKey, W.CHAR_DEFAULTS, DR.CHAR_KEYS
+	local chars = c and db == foundDb and key == foundKey and W.Char == foundChar and defs == foundDefs
+		and keys == foundKeys and db.chars
+	if not (chars and type(chars) == "table" and chars[key] == c) then
+		foundC = nil
+		c = W.Char()
+		db, key = W.db, W.myKey
+		if type(c) == "table" and type(db) == "table" and type(db.chars) == "table" and key and key ~= "?"
+			and db.chars[key] == c and (getmetatable(c) == nil or getmetatable(c) == lateDefault) then
+			setmetatable(c, lateDefault)
+			foundC, foundDb, foundKey, foundChar, foundDefs, foundKeys = c, db, key, W.Char, defs, keys
+		end
+	end
 	for k, def in pairs(DR.CHAR_KEYS) do
 		if type(c[k]) ~= type(def) then c[k] = def end
 	end
