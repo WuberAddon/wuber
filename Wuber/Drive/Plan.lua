@@ -229,6 +229,18 @@ local function castStep(plan, add, whisperOf, mode)
 	local up = (not plan.busyName) and DR.NextSummon(plan.station) or nil
 	plan.up = up
 	if not up then return end
+	-- my summon just ended: a moment for the other Warlock's message, who may have taken this rider (DR.TurnHold)
+	if W.IsWarlock() then
+		local hold, left = call("TurnHold")
+		if hold == true then
+			plan.turnHold = up
+			if not DR.turnTimer then
+				DR.turnTimer = true
+				W.After((tonumber(left) or 0) + 0.05, function() DR.turnTimer = nil call("Changed") end)
+			end
+			return
+		end
+	end
 	-- (2.5.1) "Keep driving with clickers offline": no summon until enough of the crew can click the portal
 	if call("CrewHold") == true then plan.crewHold = true return end
 	if not W.IsWarlock() then
@@ -333,7 +345,7 @@ local function summonerBusy(key, t)
 end
 
 local function callStep(plan, add, whisperOf, chatMode)
-	if not (DR.RunnerWindow and DR.RunnerWindow()) or plan.busyName or call("CrewHold") == true then return end
+	if not (DR.RunnerWindow and DR.RunnerWindow()) or plan.busyName or plan.aside or call("CrewHold") == true then return end
 	local t, asked = now(), {}
 	for _, c in ipairs(sorted()) do
 		local unit = c.state == "joined" and units()[c.key]
@@ -531,6 +543,8 @@ local function title(plan)
 		plan.sub = plan.box and W.L["click, then press Enter to send it"] or "click"
 	elseif plan.tradeTitle then
 		plan.color, plan.title, plan.sub = "wait", plan.tradeTitle, plan.tradeSub
+	elseif plan.turnHold then
+		plan.color, plan.title, plan.sub = "wait", W.Lf("Summon %s", short(plan.turnHold.name)), W.L["a moment - making sure no other summoner takes them"]
 	elseif plan.up and plan.crewHold then
 		plan.color = "wait"
 		plan.title = W.Lf("%s is in the group", short(plan.up.name))
@@ -550,6 +564,9 @@ local function title(plan)
 		plan.title = W.Lf("%s summons %s", who or W.L["Your Warlock"], short(plan.up.name))
 		plan.sub = (now() - (plan.up.calledAt or -100) < CALL_AGAIN) and W.L["asked in chat - click the portal when it opens"]
 			or W.L["click the portal when it opens"]
+	elseif plan.aside then
+		-- another Warlock's portal is up, others click it, and nobody is next
+		plan.color, plan.title, plan.sub = "wait", W.Lf("Summoning %s", short(plan.aside)), W.L["your crew clicks the portal"]
 	else
 		idlePlan(plan)
 	end
@@ -710,6 +727,10 @@ function DR.Plan()
 	-- riders of this window's station; then the call for a summoner without Wuber
 	plan.station = myStation()
 	plan.busyName, plan.busyCaster = DR.RitualBusy(plan.station)
+	-- another Warlock's portal, and the others here click it: this Warlock goes on with the next rider
+	if plan.busyName and plan.busyCaster ~= W.myKey and call("PortalSpare", plan.station) then
+		plan.aside, plan.busyName, plan.busyCaster = plan.busyName, nil, nil
+	end
 	castStep(plan, add, whisper, chat)
 	callStep(plan, add, whisper, chat)
 
