@@ -6,6 +6,7 @@ local META = {
 		{ key = "showDriverNotes", label = "Show drivers' notes", sec = "riding", adv = false },
 		{ key = "heardSellers", label = "Show sellers heard in chat", sec = "riding", adv = false },
 		{ key = "thankSellers", label = "Say thanks to drivers without Wuber", sec = "riding", adv = false }, -- on by default
+		{ key = "acceptSeller", label = "Accept the invite of a seller I whispered", sec = "riding", adv = false }, -- off by default
 		{ key = "clickersBoard", label = "Show the Clickers board", sec = "riding", adv = true }, -- (2.5.0; 2.6.3 11c: moved to Advanced) on by default
 		{ key = "eatsOff", label = "Wuber Eats: on/off", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false }, -- (2.6.0) on by default
@@ -276,6 +277,41 @@ test("probes2 b20 Settings Riding: thankSellers switch hides and restores the Sa
 	ok(not shown(), "switched off: no card")
 	press(true)
 	ok(shown(), "switched on: the card")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 Settings Riding: acceptSeller switch starts off; on, the whispered seller's invite is accepted", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	w:addBot("Cal Seller", { class = "WARLOCK" })
+	local function press(want)
+		local ctl = openSection(ctx, "riding", false).controls.acceptSeller
+		c:scrollIntoView(ctl)
+		w:advance(0.2)
+		assertTopmost(c, ctl, "Accept the invite of a seller I whispered switch")
+		eq(ctl.on, not want, "before the click")
+		c:clickOn(ctl)
+		w:advance(0.5)
+		eq(ctl.on, want, "the switch")
+		eq(W.db.acceptSeller, want, "saved")
+	end
+	local function invited()
+		w:chatFrom("Cal Seller", "WTS summons to Ratchet 2g", "CHANNEL", "Trade")
+		w:advance(1.5)
+		W.Heard.Whispered(W.Key("Cal Seller"))
+		c.player.pendingInvite = w:player("Cal Seller")
+		c.popups.PARTY_INVITE = { which = "PARTY_INVITE" }
+		c:fire("PARTY_INVITE_REQUEST", "Cal Seller", false, false, false, true, false, false, "Player-1-x", false)
+		w:advance(2)
+		return c.player.group ~= nil
+	end
+	ok(not invited(), "off: the player answers the box")
+	press(true)
+	ok(invited(), "switched on: accepted")
+	w:leave(c.player.name)
+	w:advance(1)
+	press(false)
+	ok(not invited(), "switched off: the player answers the box")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

@@ -4644,6 +4644,13 @@ L["Back to the drivers. Wuber won't ask about this player again."] = "返回司�
 L["Say thanks to drivers without Wuber"] = "向没有Wuber的司机道谢"
 L["A card after a summon from a seller you found in \"Heard in chat\"."] = "在“聊天中听到”里找到的卖家召唤你之后显示一张卡片。"
 L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."] = "召唤之后，“行程”标签页会提议把一句感谢放进你的聊天输入框。由你按下回车；Wuber绝不会代发。Wuber会在这台电脑上记住你感谢过或点过“完成”的玩家，因此每位玩家只问一次。关闭：不显示卡片。"
+L["Accept the invite of a seller I whispered"] = "接受我密语过的卖家的邀请"
+L["Only the player you just whispered from \"Heard in chat\", once, for 5 minutes."] = "仅限你刚从“聊天中听到”密语的玩家，一次，5分钟内有效。"
+L["After you whisper a seller from \"Heard in chat\", Wuber accepts the group invite if it comes from that player. Wuber can't check sellers: they are not Wuber drivers. Off: you answer the invite yourself."] = "你从“聊天中听到”密语一位卖家后，如果组队邀请来自该玩家，Wuber会接受邀请。Wuber无法核实卖家：他们不是Wuber司机。关闭：由你自己回应邀请。"
+
+-- UI/Driver/Rows.lua, UI/Driver/Sheets.lua (a rider's friend in the group, added with one click)
+L["Add rider"] = "添加乘客"
+L["They want a summon too: puts them in your queue."] = "他们也想被召唤：把他们加入你的队列。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "接单中 · 乘客看到你在 %s（%s）"

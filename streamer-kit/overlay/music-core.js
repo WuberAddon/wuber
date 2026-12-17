@@ -19,6 +19,9 @@
   function address(t) { return "../music/" + t.split("/").map(encodeURIComponent).join("/"); }
   function level(scene) { return LOUD_SCENES.indexOf(scene) >= 0 ? LOUD : QUIET; }    // not known: the quiet one
 
+  // the music makes room for an away video with sound: gone in 0.8 s, back in 2 s (asked ten times a second)
+  function hold(now, videoHasSound) { return videoHasSound ? Math.max(0, Math.round((now - 0.125) * 1000) / 1000) : Math.min(1, now + 0.05); }
+
   // every track once in a random order; a new round never starts with the track that just ended
   function shuffle(list, last, random) {
     var a = list.slice(), r = random || Math.random;
@@ -30,6 +33,6 @@
     return a;
   }
 
-  var api = { tracks: tracks, isOwnTrack: isOwnTrack, address: address, level: level, shuffle: shuffle, QUIET: QUIET, LOUD: LOUD };
+  var api = { tracks: tracks, isOwnTrack: isOwnTrack, address: address, level: level, hold: hold, shuffle: shuffle, QUIET: QUIET, LOUD: LOUD };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; } else { root.WuberMusic = api; }
 })(this);

@@ -3,9 +3,9 @@
 --   each, under the drivers (or under the empty state's cards). They are not Wuber drivers: no card, no heart, no price
 --   type, no map, no count, no ride. Each row has a Whisper button; the real click is on UI.Secure's WuberHeardButton.
 -- API: UI.HeardBlock (Layout, Target, Key, Tick, Scrolled)
--- Internals: buildBlock, fillRow, ageText, signature
+-- Internals: buildBlock, fillRow, ageText, signature, capWords, wakeAfterCap
 -- Uses: UI.Kit
--- Later: Net.Heard (W.Heard.List, Whisper, Whispered, WasWhispered at run time)
+-- Later: Net.Heard (W.Heard.List, Whisper, CapLeft, Whispered, WasWhispered at run time)
 -- Events: listens Listen HEARD, Listen SETTINGS; fires (none)
 -- Standalone: no
 -- Test: tests/heard/c_ui_test.lua
@@ -15,6 +15,8 @@
 -- Wuber drivers), then at most W.NETK.HEARD_MAX rows from a pool. A row says the place, the price (or "no price given") and
 -- how long ago the line was heard. (2.6.0 look) The card is flat (T.FlatCard: the sheet's colour, a 1 px line edge). UI.HeardBlock.Layout(s) returns the card's height (0: nothing shows: switch off or no seller).
 -- The Whisper pill under the pointer (else the first one) is the secure overlay's target (UI.HeardBlock.Target).
+-- Over the limit (three whispers in a minute) every Whisper pill is inactive, its tooltip says about how long, and the block is
+-- drawn again when the minute is over.
 -- After the click the row says "Whispered. Watch your chat for the answer."; that is all Wuber does: it never follows the ride.
 local _, W = ...
 local Mod = W.Module("UI.Rider.HeardRows", { "UI.Kit" })
@@ -41,6 +43,7 @@ local WORDS = W.LWords(function() return {
 	noPrice = W.L["no price given"],
 	whispered = W.L["Whispered. Watch your chat for the answer."],
 	combat = W.L["Not in combat."],
+	later = W.L["Try again a little later."],
 } end)
 HB.WORDS = WORDS
 
@@ -60,7 +63,28 @@ local function signature(list)
 		parts[#parts + 1] = r.key .. ":" .. tostring(r.place) .. ":" .. tostring(r.price) .. ":" .. math.floor((t - r.at) / 60)
 			.. ":" .. ((W.Heard.WasWhispered(r.key)) and "w" or "")
 	end
+	if W.Heard.CapLeft() then parts[#parts + 1] = "cap" end
 	return table.concat(parts, "|")
+end
+
+-- The tooltip of a Whisper pill that is off because of the limit: later, and about how long ("": not over the limit).
+local function capWords(row)
+	local left = not W.Heard.WasWhispered(row.heardKey) and W.Heard.CapLeft()
+	if not left then return "" end
+	return WORDS.later .. " (" .. W.Lf("about %d sec", math.ceil(left)) .. ")"
+end
+
+-- Over the limit: the block is drawn again once the next whisper may go (one timer at a time).
+local waking = false
+local function wakeAfterCap()
+	local left = W.Heard.CapLeft()
+	if waking or not left or type(W.After) ~= "function" then return end
+	waking = true
+	W.After(left + 0.1, function()
+		waking = false
+		UI.Refresh(true)
+		HB.Scrolled() -- (a pill the list's edge cuts was not looked at while it was off: settlePill)
+	end)
 end
 
 local function onEnterRow(row)
@@ -90,6 +114,7 @@ local function buildBlock(s)
 		row:Hide()
 		if row.button then
 			row.button:HookScript("OnEnter", function() onEnterRow(row) end)
+			T.Tip(row.button, function() return tip.title end, function() return capWords(row) end)
 		end
 		s.heardPool[i] = row
 	end
@@ -106,7 +131,7 @@ local function fillRow(row, r)
 	else
 		row:SetSub(W.Lf("Summon to %s", r.place) .. DOT .. price .. DOT .. ageText(now() - r.at))
 	end
-	if row.button then row.button:SetActive(not whispered) end
+	if row.button then row.button:SetActive(not whispered and not W.Heard.CapLeft()) end
 	-- (text fit) the secure Heard overlay lies on this pill: its size is decided once, the first time its row is filled out
 	-- of a fight (laid out by then; at build the block has no width yet), for its word, and kept (T.Reserve)
 	if row.button and not row.heardReserved and not inCombat() and type(T.Reserve) == "function" then
@@ -154,6 +179,7 @@ function HB.Layout(s)
 	s.heardHead.off = false
 	setShown(s.heardHead, true)
 	s.heardSig = signature(list)
+	wakeAfterCap()
 	local h = g:Layout()
 	setShown(g, h > 0)
 	return h

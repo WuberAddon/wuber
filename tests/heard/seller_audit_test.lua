@@ -125,6 +125,8 @@ local INVENTED = {
 		"selling summon to Booty Bay 3g pst",
 		"Warlock summon to Orgrimmar 1g, whisper for invite",
 		"WTS summs to Felwood 2g",
+		"selling summon 2 Orgrimmar 1g pls",
+		"cheapest summons to Stormwind 50s, msg me",
 	},
 	not_sellers = {
 		"WTS mage portal to Orgrimmar 1g",
@@ -133,6 +135,21 @@ local INVENTED = {
 		"Haha imagine paying 5g for a summon to Orgrimmar",
 		"WTB summon to Orgrimmar 2g",
 		"LF mage water in Orgrimmar 1g",
+		-- a carry, a farm or a boost that also has a summon ready
+		"WTS Onyxia head quest carry 100g, summon to cave ready",
+		"WTS Zul'Gurub idol farm carry 50g, summon ready",
+		"WTS Zul'Gurub idol farm 50g, summon ready",
+		"WTS Scarlet Monastery boost 3g, summon ready",
+		"WTS Scholomance boosting 5g, summons ready",
+		"WTS Maraudon run 4g, summon ready",
+		"WTS Stratholme runs 5g each, summon available",
+		"WTS Onyxia carries 100g, summons included",
+		"offering Zul'Farrak farming 2g, summon ready",
+		"cheapest summon to Stormwind pls",
+		"cheapest summons to Stormwind?",
+		"cheapest summons to Stormwind",
+		"selling summon to Stormwind pls",
+		"summon to Stormwind 1g pls",
 	},
 }
 
@@ -242,7 +259,7 @@ test("seller audit: repo real chat lines match hand-sorted sellers (with known m
 		local place = DR.SellerLine(line)
 		if place ~= nil then invFP[#invFP + 1] = line .. " -> " .. tostring(place) end
 	end
-	eq(#invUnexpectedMiss, 0, "unexpected invented seller misses")
-	eq(#invFP, 0, "false positives on invented not-seller lines")
+	eq(table.concat(invFP, " | "), "", "false positives on invented not-seller lines")
+	eq(table.concat(invUnexpectedMiss, " | "), "", "unexpected invented seller misses")
 	T.clean(w)
 end)

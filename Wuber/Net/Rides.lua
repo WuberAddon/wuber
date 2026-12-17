@@ -768,13 +768,13 @@ function W.CheckRide()
 	W.CheckArrival()
 end
 
--- Accepts the ride's invite for the rider (W.db.autoAccept), the way a click on the game's
+-- Accepts the invite that is up for the rider, the way a click on the game's
 -- box would: AcceptGroup through W.Try("accept"), then the box is marked accepted and hidden
 -- (now, and again as it may open after this). If the game refuses it, that is remembered for
 -- this build and the UI's "Accept invite" button is used instead, without a message.
 -- Returns whether it accepted.
-local function autoAcceptInvite(r)
-	if not (W.db and W.db.autoAccept) or W.IsBlocked("accept") or W.InGroup() then return false end
+local function acceptInvite(r)
+	if W.IsBlocked("accept") or W.InGroup() then return false end
 	if not W.Try("accept", AcceptGroup) then return false end
 	r.autoAccepted = true
 	hideInvitePopup()
@@ -784,6 +784,16 @@ local function autoAcceptInvite(r)
 	W.After(1, function() if inviteSeq == seq then hideInvitePopup() end end)
 	return true
 end
+
+-- The booked driver's invite (W.db.autoAccept, "Auto-accept my driver's invite").
+local function autoAcceptInvite(r)
+	if not (W.db and W.db.autoAccept) then return false end
+	return acceptInvite(r)
+end
+
+-- The same for an invite that belongs to no ride (Net.Heard, behind its own setting acceptSeller): the same refusals, never while
+-- in a group. W.db.autoAccept is the booked driver's alone and is not asked. Returns whether it accepted.
+function Mod.acceptInvite() return acceptInvite({}) end
 
 -- (2.6.5 review item 10) Whether key is someone the ride's driver named for it: the payee, the summoner or the crew
 -- (S fields 3 on), so an invite from them is the ride's.

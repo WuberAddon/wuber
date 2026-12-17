@@ -1220,7 +1220,9 @@ W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
 	-- (Another Warlock is at it too: their portal may have ended mine in this very moment, whoever had clicked. The Soul
 	-- Shard tells, now, with the bag event, or in the second below.)
 	-- One click alone never made a summon either (the caster moved, or a /reload): where the shards can be counted they decide.
-	local known = crewed() and num(cast.shards) and num(cast.shardsMid)
+	-- A shard gone mid-channel already went with the cast: the count proves nothing (shardProof), so the clicks decide there too.
+	local had, mid = num(cast.shards), num(cast.shardsMid)
+	local known = crewed() and had and mid and mid >= had
 	local maybe = crewed() and othersCast(cast.stopAt) or known and helpers(cast.name) < (DR.CLICKERS or 2)
 	if maybe and shardProof(cast) or not maybe and helpers(cast.name) >= 1 then
 		finish(true)
@@ -1241,7 +1243,7 @@ W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
 		if DR.cast ~= cast then return end
 		if known or crewed() and cutBy(W.myKey, cast.stopAt) then
 			-- no shard went: nothing was summoned (another portal ended mine, say), and this rider is next again. The count is
-			-- hidden: the clicks decide.
+			-- hidden, or the shard went with the cast: the clicks decide.
 			finish(shardProof(cast) or not known and helpers(cast.name) >= (DR.CLICKERS or 2))
 		elseif helpers(cast.name) >= 1 then
 			finish(true)

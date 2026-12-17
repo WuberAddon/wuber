@@ -4744,6 +4744,13 @@ L["Back to the drivers. Wuber won't ask about this player again."] = "Назад
 L["Say thanks to drivers without Wuber"] = "Благодарить водителей без Wuber"
 L["A card after a summon from a seller you found in \"Heard in chat\"."] = "Карточка после призыва от продавца, найденного в «Услышано в чате»."
 L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."] = "После призыва вкладка «Поездка» предложит вставить благодарность в строку чата. Enter нажимаете вы; Wuber никогда не отправляет ее сам. Wuber запоминает на этом ПК, кого вы поблагодарили или для кого нажали «Готово», и спрашивает один раз на игрока. Выкл.: без карточки."
+L["Accept the invite of a seller I whispered"] = "Принимать приглашение продавца после моего шёпота"
+L["Only the player you just whispered from \"Heard in chat\", once, for 5 minutes."] = "Только игрок, которому вы только что шепнули из «Услышано в чате», один раз, в течение 5 минут."
+L["After you whisper a seller from \"Heard in chat\", Wuber accepts the group invite if it comes from that player. Wuber can't check sellers: they are not Wuber drivers. Off: you answer the invite yourself."] = "Когда вы шепнёте продавцу из «Услышано в чате», Wuber примет приглашение в группу, если оно придёт от этого игрока. Wuber не может проверить продавцов: это не водители Wuber. Выкл.: вы отвечаете на приглашение сами."
+
+-- UI/Driver/Rows.lua, UI/Driver/Sheets.lua (a rider's friend in the group, added with one click)
+L["Add rider"] = "Добавить пассажира"
+L["They want a summon too: puts them in your queue."] = "Тоже хочет призыв: попадёт в вашу очередь."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ВЫ ОТКРЫТЫ · вас видят в %s за %s"
