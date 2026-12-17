@@ -1794,10 +1794,7 @@ L["Skip the boat? %s summons to %s · %s."] = "¿Evitar el barco? %s invoca a %s
 L["You can book a summon to %s instead of waiting."] = "Puedes reservar una invocación a %s en lugar de esperar."
 L["Book"] = "Reservar"
 L["Book this summon instead of flying. The flight map stays open."] = "Reserva esta invocación en vez de volar. El mapa de vuelo sigue abierto."
-L["Hide this tip."] = "Ocultar este consejo."
 L["Don't show again"] = "No mostrar de nuevo"
-L["No more flight master tips. Turn them back on in Settings > Riding > Flight offers."] = "No más consejos del maestro de vuelo. Vuelve a activarlos en Ajustes > Viajar > Ofertas de vuelo."
-L["No more of these tips. Turn them back on in Settings > Riding > Flight offers."] = "No más de estos consejos. Vuelve a activarlos en Ajustes > Viajar > Ofertas de vuelo."
 L["A Wuber driver summons there faster than the flight. Click to book."] = "Un conductor de Wuber invoca allí más rápido que el vuelo. Haz clic para reservar."
 L["Skip the bird"] = "Sáltate el ave"
 L["Skip the bird: %s summons to %s for %s. Flying is %s and %s. "] = "Olvida el ave: %s invoca a %s por %s. Volar sale en %s y %s. "
@@ -4660,6 +4657,9 @@ L["Next stop rides"] = "Viajes a la próxima parada"
 L["Offer a ride when your next quest step is near an open driver."] = "Ofrece un viaje cuando tu próximo paso de misión está cerca de un conductor abierto."
 L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "Sigue tu flecha de misión (Polestar, Shortest Path Forever, RestedXP, TomTom) o tu pin del mapa. Solo aparece cuando una invocación te ahorra tiempo de viaje."
 L["next stop quest guide arrow waypoint map pin card offer"] = "próxima parada misión guía flecha ruta pin mapa tarjeta oferta next stop"
+
+-- UI/Bird.lua (the offer card's x: where to switch the offers off)
+L["Closes this card. You can turn these off in Settings, Riding."] = "Cierra esta tarjeta. Puedes desactivarlas en Ajustes, Viajar."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ESTÁS ABIERTO · te ven en %s por %s"

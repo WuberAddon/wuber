@@ -1305,7 +1305,7 @@
 0.119	r24 B1: clear of the minimap cluster: other side of the map, then below
 0.272	r24 B1: the label's box and the pill's box do not touch, whatever the first measure was
 0.223	r25 B1: message gives price, flight cost, real cost and time back
-0.207	r25 B1: shows on every flight-map open, and Don't show again names the setting
+0.207	r25 B1: shows on every flight-map open
 0.335	r25 F2: full wording kept
 0.173	fixbird: message starts Skip the bird, names the driver and place; longest case grows the card
 0.343	r26f bird: Thunder Bluff to Orgrimmar, ride done, real estimate
@@ -3937,15 +3937,15 @@
 0.003	text fit gate: a label held by two anchors, or hung beside its button, is not a pill problem; a word inside is not either
 0.286	text fit gate: kind type is quiet for the font W.Locale.font gives the language, and fires for another file or size
 6.832	fit handbuilt: English keeps every hand-built button's width (its words fit it) and shows its words whole
-6.477	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: deDE
-7.118	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: frFR
-7.336	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: esES
-7.226	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: esMX
-6.548	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: ptBR
-6.875	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: ruRU
-6.910	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: koKR
-8.316	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: zhCN
-7.944	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: zhTW
+6.477	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: deDE
+7.118	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: frFR
+7.336	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: esES
+7.226	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: esMX
+6.548	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: ptBR
+6.875	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: ruRU
+6.910	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: koKR
+8.316	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: zhCN
+7.944	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: zhTW
 3.055	fit handbuilt: in the nine other languages the Hide them words lie inside its click area and end before No thanks
 2.755	text fit slots: the scan finds the kit's slots with their typed boxes (Skip tips 90x28, Reset to default 150x34, a main button)
 2.981	text fit slots: a pill is measured at its largest size, not its typed width (the German words in the Coach's 90-wide Skip tips)
@@ -8133,7 +8133,6 @@
 0.000	v24 words rule: Working is the default, 70 folded and 120 unfolded; the floating button is 40
 0.225	v24 words: Skip the bird card shows two short lines, Book pill, and old sentence in tooltip
 0.140	v24 words: Skip the bird card writes a 75 s summon wait as Summon about 1 min.
-0.361	v24 words: Don't show again toast names Flight offers, not Flight master tip
 1.357	v24 words: non-Warlock wizard step 1 shows short wording; Warlock keeps its own
 0.712	v24 words: Messages list shows titles and short whens without body text; tapping Greeting opens editor
 0.681	v24 words: Messages list 17 cards total height is under 17 x 50

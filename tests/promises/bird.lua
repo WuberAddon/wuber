@@ -342,8 +342,8 @@ return function(Hunt)
 	Hunt.promise{
 		id = "bird.card_buttons",
 		area = "Bird",
-		text = "On the Skip the bird card, the close button only hides it, Don't show again turns the tip off and says where to turn it back on (Settings > Riding > Flight offers), and clicking the card opens the booking screen with the flight map still open.",
-		source = "CHANGELOG 2.3.3 (Don't show again says where to turn it back on); the card's tooltips",
+		text = "On the Skip the bird card, the close button only hides it (the offers stay on), there is no Don't show again link (the offers are switched off in Settings > Riding > Flight offers only), and clicking the card opens the booking screen with the flight map still open.",
+		source = "the offer card has the Book pill and the x only; the x's tooltip names Settings, Riding",
 		kind = "scenario",
 		when = tipOnNoRide,
 		check = function(ctx)
@@ -377,21 +377,15 @@ return function(Hunt)
 				ctx:fail("You click the Skip the bird card and the flight map closes.", onScreen(ctx))
 			end
 			closeMap(ctx)
-			-- 3. Don't show again
+			-- 3. no Don't show again link: a player who pressed it lost every offer for good; the offers are switched off in Settings, Riding
 			openMap(ctx)
 			clearCards(ctx)
 			c = cardUp(ctx, Bird)
 			if not c then ctx:na("the card did not come back after a click (skip_card says so)") end
-			ctx.me:clickOn(c.never)
-			ctx:note("click Don't show again")
-			ctx:advance(0.6)
-			if ctx.W.db.birdTip ~= false then ctx:fail("You click Don't show again on the Skip the bird card and the Flight master tip stays on.", onScreen(ctx)) end
-			local told = false
-			for _, t in ipairs(plainTexts(ctx)) do if t:find("Settings > Riding > Flight offers", 1, true) then told = true end end
-			if not told then ctx:fail("You click Don't show again and Wuber does not tell you where to turn the tip back on.", onScreen(ctx)) end
-			closeMap(ctx)
-			openMap(ctx)
-			if cardUp(ctx, Bird) then ctx:fail("You clicked Don't show again and the Skip the bird card comes back at the next flight map.", onScreen(ctx)) end
+			if c.never ~= nil or ctx.me:button("Don't show again") then
+				ctx:fail("The Skip the bird card has a Don't show again link: pressed by mistake it switches every flight, boat and zeppelin offer off for good.", onScreen(ctx))
+			end
+			if ctx.W.db.birdTip == false then ctx:fail("The Flight offers setting got switched off without you doing it in Settings.", onScreen(ctx)) end
 		end,
 	}
 

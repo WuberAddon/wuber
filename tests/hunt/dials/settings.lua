@@ -64,7 +64,7 @@ return function(Hunt)
 	dial("db", "autoAccept", "Auto-accept my driver's invite (Settings > Riding)", ONOFF)
 	dial("db", "autoLeave", "Leave the driver's group after I pay (Settings > Riding)", ONOFF)
 	dial("db", "tipsOn", "Login tips (Settings > Riding; /wuber tips on|off)", ONOFF)
-	dial("db", "birdTip", "Flight master tip (Settings > Riding; the card's Don't show again)", ONOFF)
+	dial("db", "birdTip", "Flight offers (Settings > Riding)", ONOFF)
 	dial("db", "timeValue", "My time is worth (copper an hour; slider 1g to 100g)",
 		{ { "low", 10000 }, { "high", 1000000 } })
 	-- Map and heads

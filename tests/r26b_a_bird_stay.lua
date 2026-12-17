@@ -31,7 +31,7 @@ test("r26b bird: still shown 11 s, 60 s and 10 minutes after the map opened", fu
 	T.clean(w)
 end)
 
-test("r26b bird: x hides it; Don't show again hides it and turns the tip off", function()
+test("r26b bird: x hides it, and the offers stay on (no Don't show again link)", function()
 	local w, r, W = setup()
 	local Mod = W.Mod("UI.Bird")
 	open(w, r)
@@ -42,10 +42,11 @@ test("r26b bird: x hides it; Don't show again hides it and turns the tip off", f
 	w:closeTaxiMap(r)
 	open(w, r)
 	ok(H.visible(c), "back on the next open")
-	c.never:GetScript("OnClick")(c.never)
+	eq(c.never, nil, "no link on the card")
+	c.x:GetScript("OnClick")(c.x)
 	w:advance(0.5)
-	ok(not H.visible(c), "never hides")
-	eq(W.db.birdTip, false, "birdTip off")
+	ok(not H.visible(c), "x hides it again")
+	ok(W.db.birdTip ~= false, "birdTip stays on")
 	T.clean(w)
 end)
 

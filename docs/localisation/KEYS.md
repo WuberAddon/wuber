@@ -1711,10 +1711,8 @@ word comes from the client instead.
 | Opens a short report to copy. Nothing is sent. | UI/Settings/Panel.lua:1438 | sentence |  |  |  |
 | Book | UI/Bird.lua:114 (+2) | label |  |  |  |
 | Book this summon instead of flying. The flight map stays open. | UI/Bird.lua:117 | sentence |  |  | glossary: summon |
-| Hide this tip. | UI/Bird.lua:126 | sentence |  |  | glossary: tip |
-| Don't show again | UI/Bird.lua:136 (+2) | label |  |  |  |
-| No more flight master tips. Turn them back on in Settings > Riding > Flight offers. | UI/Bird.lua:141 | sentence |  |  | glossary: flight master, tip |
-| No more of these tips. Turn them back on in Settings > Riding > Flight offers. | UI/Bird.lua:144 | sentence |  |  | glossary: tip |
+| Closes this card. You can turn these off in Settings, Riding. | UI/Bird.lua:139 | sentence |  |  | glossary: tip |
+| Don't show again | UI/Bird.lua:930 (+1) | label |  |  |  |
 | A Wuber driver summons there faster than the flight. Click to book. | UI/Bird.lua:148 (+1) | sentence |  |  | glossary: driver, summon |
 | Skip the bird | UI/Bird.lua:149 | label |  |  |  |
 | Skip the bird: %s summons to %s for %s. Flying is %s and %s.  | UI/Bird.lua:306 | format | s s s s s |  | glossary: summon |

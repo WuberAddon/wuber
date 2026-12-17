@@ -1,6 +1,6 @@
--- Round 24 B1: the Skip-the-bird card's layout. Open Wuber and "Don't show again" never overlap at
--- any label width or UI scale, the card stays on screen, and keeps clear of MinimapCluster (other
--- side of the map first, then below it).
+-- Round 24 B1: the Skip-the-bird card's layout. The Book pill stays inside the card at any word width or
+-- UI scale (no "Don't show again" link shares its row any more), the card stays on screen, and keeps clear
+-- of MinimapCluster (other side of the map first, then below it).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -24,20 +24,19 @@ local function overlaps(a, b)
 	return not (a.l + a.w <= b.l + 0.5 or b.l + b.w <= a.l + 0.5 or a.b + a.h <= b.b + 0.5 or b.b + b.h <= a.b + 0.5)
 end
 
-test("r24 B1: pill and label never overlap and sit inside the card, at several string widths", function()
+test("r24 B1: the Book pill sits alone on its row and inside the card, whatever its word's width", function()
 	local w, r, W, Mod = setup()
 	w:advance(0.5)
 	local c = Mod.Card()
 	ok(c, "card built")
-	for _, sw in ipairs({ 40, 76, 100, 150, 220, 400 }) do
-		c.never.label.GetStringWidth = function() return sw end
+	eq(c.never, nil, "no link beside it")
+	for _, word in ipairs({ "Book", "Reservieren", "Забронировать", "Prenotare adesso ora" }) do
+		c.open:SetLabel(word)
 		local cw, ch = Mod.Layout(c)
-		local lw = math.max(90, math.ceil(sw) + 2)
-		-- anchors, computed: the pill (the "Book" pill, 76 wide) spans 34..110 from the left; the label starts at cw - 10 - lw
-		local stacked = 34 + 76 + 10 + lw + 10 > 300
-		if not stacked then ok(34 + 76 < cw - 10 - lw, "row: pill ends before label starts at " .. sw) end
-		ok(cw >= 34 + 76 + 10 and cw >= lw + 20, "wide enough at " .. sw)
-		if stacked then ok(ch >= 74 + 20, "stacked card is taller at " .. sw .. " (" .. ch .. ")") else ok(ch < 74 + 20, "row card is not stacked tall at " .. sw .. " (" .. ch .. ")") end
+		local cr, p = H.rect(c), H.rect(c.open)
+		ok(p.l >= cr.l - 0.5 and p.l + p.w <= cr.l + cr.w + 0.5, "the pill is inside the card at '" .. word .. "' (" .. p.w .. " in " .. cw .. ")")
+		ok(cw >= 34 + 76 + 10, "wide enough for the pill at '" .. word .. "'")
+		ok(ch < 74 + 20, "no second row: the card stays " .. ch .. " high at '" .. word .. "'")
 	end
 	T.clean(w)
 end)
@@ -85,24 +84,6 @@ test("r24 B1: clear of the minimap cluster: other side of the map, then below", 
 		mini(0, m.b, m.l + m.w + 230, m.h) -- covers both sides
 		local s = side()
 		eq(s, "below", "both sides blocked: below")
-	end
-	T.clean(w)
-end)
-
--- the boxes the layout checker uses: the pill's full width, the label's own box (not its string width),
--- also when the font loads after the first layout (a narrower stand-in measured first)
-test("r24 B1: the label's box and the pill's box do not touch, whatever the first measure was", function()
-	local w, r, W, Mod = setup()
-	w:advance(0.5)
-	local c = Mod.Card()
-	for _, sw in ipairs({ 55, 60, 86, 140 }) do
-		c.never.label.GetStringWidth = function() return sw end
-		local cw = Mod.Layout(c)
-		local p, l = H.rect(c.open), H.rect(c.never.label)
-		local stacked = cw < 34 + 76 + 10 + 86 + 10
-		ok(l.w >= 86 - 0.5, "label box is as wide as the real text at " .. sw)
-		ok(stacked or p.l + p.w + 5 <= l.l, "pill ends before the label begins at " .. sw)
-		ok(l.l >= 0 and l.l + l.w <= H.rect(c).l + H.rect(c).w + 0.5, "label inside the card at " .. sw)
 	end
 	T.clean(w)
 end)

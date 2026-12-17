@@ -1792,10 +1792,7 @@ L["Skip the boat? %s summons to %s · %s."] = "배를 건너뛸까요? %s님이 
 L["You can book a summon to %s instead of waiting."] = "기다리지 않고 %s 소환을 예약할 수 있습니다."
 L["Book"] = "예약"
 L["Book this summon instead of flying. The flight map stays open."] = "비행하는 대신 이 소환을 예약합니다. 비행 지도는 열린 채로 유지됩니다."
-L["Hide this tip."] = "이 안내 숨기기."
 L["Don't show again"] = "다시 표시하지 않기"
-L["No more flight master tips. Turn them back on in Settings > Riding > Flight offers."] = "비행 조련사 안내를 더 표시하지 않습니다. 설정 > 탑승 > 비행 제안에서 다시 켤 수 있습니다."
-L["No more of these tips. Turn them back on in Settings > Riding > Flight offers."] = "이런 안내를 더 표시하지 않습니다. 설정 > 탑승 > 비행 제안에서 다시 켤 수 있습니다."
 L["A Wuber driver summons there faster than the flight. Click to book."] = "Wuber 기사가 비행보다 빠르게 그곳으로 소환합니다. 클릭하여 예약하세요."
 L["Skip the bird"] = "비행 건너뛰기"
 L["Skip the bird: %s summons to %s for %s. Flying is %s and %s. "] = "비행 건너뛰기: %s이(가) %s행 소환을 %s에 해 줍니다. 비행은 %s, %s입니다. "
@@ -4657,6 +4654,9 @@ L["Next stop rides"] = "다음 목적지 탑승"
 L["Offer a ride when your next quest step is near an open driver."] = "다음 퀘스트 단계가 예약 가능한 기사와 가까우면 탑승을 제안합니다."
 L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "퀘스트 화살표(Polestar, Shortest Path Forever, RestedXP, TomTom)나 지도 핀을 따릅니다. 소환으로 이동 시간을 아낄 수 있을 때만 표시됩니다."
 L["next stop quest guide arrow waypoint map pin card offer"] = "다음 목적지 퀘스트 가이드 화살표 웨이포인트 지도 핀 카드 제안 next stop"
+
+-- UI/Bird.lua (the offer card's x: where to switch the offers off)
+L["Closes this card. You can turn these off in Settings, Riding."] = "이 카드를 닫습니다. 설정 > 탑승에서 끌 수 있습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "영업 중 · 승객에게 %s (%s)로 표시됨"
