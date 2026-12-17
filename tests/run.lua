@@ -2329,6 +2329,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/flight_places_wire_test", -- 2.7.0: the flight masters' new towns never reach a 2.6.5 copy by a name or code it lacks
 	"net/flight_places_old_peer_test", -- 2.7.0: an older rider's filtered list question is answered; new-town flight prices stay with 2.7.0
 	"net/beacon_ruleset_test", -- 2.7.2: D field 29 ruleset + second-hand ruleset filtering
+	"net/unknown_not_zero_test", -- 2.7.3: a D or driver addon with no seats is not "Group full"
 	"net/unreachable_driver_test", -- 2.7.2: drop unreachable cross-realm drivers + 1-per-30m reachability ping
 	"net/all_for_one_265_test", -- 2.6.5: ask one driver in turn and hear all; the version in every question; one name upward
 	"net/gemini_rings_265_test", -- 2.6.5: Gemini's review, items 2, 3, 6, 10a and 12, each proven first

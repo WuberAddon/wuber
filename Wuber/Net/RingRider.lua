@@ -491,7 +491,7 @@ local function buildRow(r, place, from, t)
 	d.price = r.price
 	d.service, d.serviceRefused = W.CleanService("", r.name)
 	d.state = STATE[r.state]
-	d.team = 1
+	d.team = nil -- (unknown: hearsay never says the crew; 1 would read as "Bring 2 helpers". Her own D fills it)
 	d.seats = nil -- (unknown: hearsay never says the seats left; 0 would read as "Group full". Her own D fills it)
 	d.badge = W.ValidBadge("")
 	d.creator = W.IsCreator(r.key)
