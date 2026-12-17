@@ -231,7 +231,7 @@ local function castStep(plan, add, whisperOf, mode)
 	if not up then return end
 	-- my summon just ended: a moment for the other Warlock's message, who may have taken this rider (DR.TurnHold)
 	if W.IsWarlock() then
-		local hold, left = call("TurnHold")
+		local hold, left = call("TurnHold", up)
 		if hold == true then
 			plan.turnHold = up
 			if not DR.turnTimer then
