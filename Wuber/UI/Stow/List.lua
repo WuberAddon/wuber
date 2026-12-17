@@ -169,7 +169,7 @@ end
 W.Listen("STOW", function(what)
 	if not (page and page.frame:IsShown()) then return end
 	if what == "off" then
-		W.Safe("stow off", W.UI.Show, "home")
+		W.Safe("stow off", W.UI.Show, "home", nil, true)
 	else
 		Stow.Safe("list", draw)
 	end

@@ -823,6 +823,8 @@ local function paint(b, plan, combat)
 	-- (round 9) docked in the Drive tab: the words for there (never "in Wuber's Drive tab")
 	local sub = subWords(plan) or ""
 	b.words = sub
+	-- (a line with a reason after it, DR.PortalWhy: three lines at caption size where the words are too long at body size)
+	if T and T.SIZE then b.sub.wuberMin = T.SIZE[plan.subMin] or T.SIZE.body end
 	b.sub:SetText(((combat and not plan.paused) and ("|cffff8080" .. W.L["in combat"] .. "|r  ") or "") .. sub)
 	layoutWords(b)
 	local pulse = (plan.type ~= nil) or plan.color == "alert" or plan.lead ~= nil

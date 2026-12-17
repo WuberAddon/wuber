@@ -1,6 +1,6 @@
 -- Module: Drive.Plan
 -- Purpose: What the big button's next click does: DR.Plan and its steps.
--- API: DR.Plan
+-- API: DR.Plan, DR.PortalWhyLine, DR.WHY_IDS (the words for DR.PortalWhy, Drive.Cast)
 -- Internals: hook
 -- Uses: Drive.Cast
 -- Later: Drive.AutoLines (DR.LineTakes at run time: a greeting that goes by itself is not offered by the click)
@@ -526,6 +526,26 @@ local function leadStep(plan)
 	return true
 end
 
+-- Why this Warlock clicks and is not offered the next rider (DR.PortalWhy), in one short reason; nil for an id without words.
+-- `who`: the crew leader's name as it may be shown. (W.Lf: they end the button's small line, which wraps and lifts the words.)
+DR.WHY_IDS = { "clicker", "nobody", "old", "leader", "ticked", "shards", "cooldown" }
+function DR.PortalWhyLine(id, who)
+	if id == "clicker" then return W.Lf("only 1 clicker from your crew is here, two are needed") end
+	if id == "nobody" then return W.Lf("no clicker from your crew is here, two are needed") end
+	if id == "old" then return W.Lf("%s's Wuber is older than 2.7.5", tostring(who or W.L["a Warlock"])) end
+	if id == "leader" then return W.Lf("your crew leader has the setting off") end
+	if id == "ticked" then return W.Lf("you are not ticked under %s", '"' .. W.L["Who summons?"] .. '"') end
+	if id == "shards" then return W.Lf("no Soul Shards on this Warlock") end
+	if id == "cooldown" then return W.Lf("your summon is on cooldown") end
+	return nil
+end
+
+-- A crew member's name as a drawn line shows it (W.ShowName, through Drive.Cast's short): what its own window said, else the crew list's.
+local function crewName(key)
+	local p = key and DR.peers and DR.peers[key]
+	return (p and p.name and short(p.name)) or (key and call("WhoShown", key)) or nil
+end
+
 -- The words on the button once the steps are chosen.
 local function title(plan)
 	local also = #plan.doing > 0 and table.concat(plan.doing, ", ") or nil
@@ -538,9 +558,12 @@ local function title(plan)
 		else
 			plan.color = "alert"
 			plan.title = W.L["CLICK THE PORTAL"]
-			local p = busyCaster and DR.peers and DR.peers[busyCaster]
-			local who = (p and p.name and short(p.name)) or (busyCaster and call("WhoShown", busyCaster)) or W.L["your crew"]
+			local who = crewName(busyCaster) or W.L["your crew"]
 			plan.sub = W.Lf("right-click the portal (%s is casting)", tostring(who))
+			-- (a line that also names another job has no room left: /wuber debug has the reason)
+			local id, whose = call("PortalWhy", busyCaster)
+			local why = not also and id and DR.PortalWhyLine(id, crewName(whose))
+			if why then plan.sub, plan.subMin = plan.sub .. " · " .. why, "caption" end
 		end
 		if also then plan.sub = W.Lf("%s · also %s", plan.sub, also) end
 	elseif plan.summon then

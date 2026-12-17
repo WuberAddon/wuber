@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""tools/build-site.py: only Wuber's own releases reach the changelog and the download count.  python tools/test_build_site.py"""
+"""tools/build-site.py: only Wuber's own releases reach the changelog and the download count; the video card is built only
+with an id and loads nothing from YouTube.  python tools/test_build_site.py"""
 import importlib.util
 import json
 import os
+import re
+import tempfile
 import unittest
 from unittest import mock
 
@@ -54,6 +57,76 @@ class Releases(unittest.TestCase):
         with mock.patch.dict(os.environ, ENV), mock.patch.object(bs, "_http_text", http):
             total = bs.fetch_downloads({"wago": "https://example.invalid", "downloads_fallback": 0, "wowup": ""})
         self.assertEqual(total, "20,000")
+
+
+TEST_ID = "TEST_ID-000"  # not a real video
+
+
+def build(**values):
+    """The whole site built offline with these site.json values changed -> {page: html}; the builder's own link check must pass."""
+    real = bs.read
+
+    def read(path):
+        text = real(path)
+        return json.dumps(dict(json.loads(text), **values)) if os.path.basename(path) == "site.json" else text
+
+    with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bs, "read", read), mock.patch.object(bs, "github_releases", dict), \
+            mock.patch("builtins.print"):
+        code = bs.main(["--offline", "--check", "--out", os.path.join(tmp, "site")])
+        pages = {p: real(os.path.join(tmp, "site", *p.split("/"), "index.html"))
+                 for p in ("guides/wuber-eats", "guides/mage-food-and-water", "privacy")}
+    return code, pages
+
+
+def video_data(page):
+    blocks = [json.loads(b) for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)]
+    return [b for b in blocks if b["@type"] == "VideoObject"]
+
+
+class Video(unittest.TestCase):
+    def test_no_id_builds_nothing_about_a_video(self):
+        code, pages = build(eats_video="", eats_video_date="")
+        self.assertEqual(code, 0)
+        for name, page in pages.items():
+            for word in ('class="video', "#video", "youtube-nocookie", "VideoObject", "<!--if", "{{"):
+                self.assertNotIn(word, page, name)
+
+    def test_an_id_builds_the_card_the_link_and_the_data(self):
+        code, pages = build(eats_video=TEST_ID, eats_video_date="2026-01-02")
+        self.assertEqual(code, 0)  # every picture and the #video link exist
+        guide = pages["guides/wuber-eats"]
+        self.assertEqual(guide.count('id="video"'), 1)
+        self.assertLess(guide.index('id="video"'), guide.index('<h2 id="where">'))
+        self.assertIn('<a class="video-card" href="https://www.youtube.com/watch?v=%s"' % TEST_ID, guide)  # works without JavaScript
+        self.assertIn("&amp;t=32s", guide)
+        self.assertIn("guides/wuber-eats/#video", pages["guides/mage-food-and-water"])
+        self.assertIn("youtube-nocookie.com", pages["privacy"])
+        data = video_data(guide)
+        self.assertEqual(len(data), 1)
+        self.assertEqual((data[0]["duration"], data[0]["uploadDate"]), ("PT3M28S", "2026-01-02"))
+        self.assertEqual(data[0]["embedUrl"], "https://www.youtube-nocookie.com/embed/" + TEST_ID)
+        self.assertTrue(data[0]["name"] and data[0]["description"] and data[0]["thumbnailUrl"][0].startswith("https://wuber.io/"))
+
+    def test_nothing_is_loaded_from_youtube_before_the_click(self):
+        guide = build(eats_video=TEST_ID, eats_video_date="2026-01-02")[1]["guides/wuber-eats"]
+        self.assertNotIn("<iframe", guide)
+        loads = re.findall(r'<(?:link|script|img|source|iframe|video)\b[^>]*?\s(?:href|src|srcset)="([^"]+)"', guide)
+        self.assertTrue(loads)
+        self.assertEqual([u for u in loads if re.search(r"youtube|ytimg|google", u)], [])
+        js = bs.read(os.path.join(bs.SITE, "assets", "site.js"))  # the one place that names the player is the click's function
+        self.assertEqual(js.count("youtube-nocookie.com"), 1)
+        self.assertLess(js.index("function playVideo("), js.index("youtube-nocookie.com"))
+
+    def test_no_upload_date_no_search_data(self):
+        code, pages = build(eats_video=TEST_ID, eats_video_date="")
+        self.assertEqual(code, 0)
+        self.assertIn('id="video"', pages["guides/wuber-eats"])
+        self.assertEqual(video_data(pages["guides/wuber-eats"]), [])
+
+    def test_a_wrong_id_or_date_stops_the_build(self):
+        for values in ({"eats_video": "https://youtu.be/x"}, {"eats_video": TEST_ID, "eats_video_date": "17 Dec"}):
+            with self.assertRaises(SystemExit):
+                build(**values)
 
 
 if __name__ == "__main__":

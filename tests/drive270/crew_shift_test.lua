@@ -78,5 +78,6 @@ test("/wuber debug: what the game did with two portals, as counts, no name in it
 	for k, v in pairs((s.facts(1))) do eq(type(v), "number", tostring(k)) end
 	local before = #c.chatLines
 	c.W.SlashCommand("debug")
-	eq(#c.chatLines - before, 5, "five lines in chat")
+	ok(lines:find("Crew clickers counted here: %d+%. Why click and not the next rider: "), lines)
+	eq(#c.chatLines - before, 6, "six lines in chat")
 end)

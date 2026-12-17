@@ -63,10 +63,10 @@ local function onRide()
 	elseif rv.state == "accepted" then
 		UI.Toast(W.Lf("%s accepted - %s to %s", who, price, W.PlaceLabel(dest)), "found")
 	elseif rv.state == "invited" then
-		if invitePending(rv) and not (rv.raw and W.Plain(rv.raw.autoAccepted) == true) then
-			UI.Toast(W.Lf("%s invited you. Accept the invite.", who), "info")
-		else
+		if rv.raw and W.Plain(rv.raw.autoAccepted) == true then
 			UI.Toast(W.Lf("Joining %s's group", who), "info")
+		else
+			UI.Toast(W.Lf("%s invited you. Accept the invite.", who), "info")
 		end
 	elseif rv.state == "arrived" then
 		UI.Toast(W.Lf("You've arrived in %s", W.PlaceLabel(dest)), "found")

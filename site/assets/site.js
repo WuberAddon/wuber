@@ -118,6 +118,33 @@
     copy(text, b);
   });
 
+  // a video card: nothing comes from YouTube until a click puts its player in the picture's place
+  function playVideo(box, start) {
+    var pic = box.querySelector(".video-pic"), card = box.querySelector(".video-card"), f = d.createElement("iframe");
+    f.title = "Video: " + box.getAttribute("data-title");
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    f.allowFullscreen = true;
+    f.referrerPolicy = "strict-origin-when-cross-origin"; // YouTube's player refuses a page that sends no referrer
+    f.src = "https://www.youtube-nocookie.com/embed/" + box.getAttribute("data-video") + "?autoplay=1&playsinline=1&rel=0" + (start ? "&start=" + start : "");
+    if (card.tagName === "A") { // the link becomes a plain box, so a press on the title no longer leaves the page
+      var plain = d.createElement("div"), say = card.querySelector(".video-title .sr");
+      if (say) say.remove();
+      plain.className = card.className;
+      while (card.firstChild) plain.appendChild(card.firstChild);
+      card.replaceWith(plain);
+    }
+    pic.textContent = ""; pic.appendChild(f); // (a new player for each chapter: the Back button stays as it was)
+    f.focus();
+  }
+  d.addEventListener("click", function (ev) {
+    var a = ev.target.closest(".video a");
+    if (!a || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault();
+    var box = a.closest(".video");
+    playVideo(box, parseInt(a.getAttribute("data-start"), 10) || 0);
+    if (a.hasAttribute("data-start")) box.scrollIntoView({ block: "nearest" });
+  });
+
   // the dispatch preview (simulated; the plain page shows the finished ride)
   var box = d.getElementById("dispatch");
   if (box) {
