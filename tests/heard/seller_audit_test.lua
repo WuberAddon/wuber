@@ -118,23 +118,6 @@ local BOOK_CHAT_NOT_SELLERS = {
 	"[Wuber Eats] Conjured water in Orgrimmar!",
 }
 
--- In tests/chatlines/sellers.txt, rows 139-150 are marked 'never' due to strict spam/word filters
--- even though in plain English they advertise a summon to one place.
-local SELLERS_TXT_STRICT_MISSES = {
-	["selling summons to Undercity 2g"] = true,
-	["Selling summon to Stormwind, 1g"] = true,
-	["selling summon to sw 1g"] = true,
-	["Selling summons to Darn 1g"] = true,
-	["cheap summons to Stormwind 50s"] = true,
-	["WTS summons to Orgrimmar 1 gold"] = true,
-	["Selling summons to Undercity 1g. Whisper me"] = true,
-	["Selling Warlock summons - Orgrimmar - 1g"] = true,
-	["selling summons to Thunder Bluff 80s"] = true,
-	["Warlock selling summons to Stormwind 1g"] = true,
-	["WTS summons to Ironforge 1g dm me"] = true,
-	["WTS summon to Darnassus 1g w me pls"] = true,
-}
-
 -- Invented edge-case lines (kept strictly apart from repo lines; zero player names)
 local INVENTED = {
 	sellers = {
@@ -155,23 +138,10 @@ local INVENTED = {
 
 -- Known real sellers currently missed by DR.SellerLine (kept as exact audit record; Wuber/Drive/Careful.lua untouched)
 local KNOWN_MISSED_SELLERS = {
-	["sellers.txt: selling summons to Undercity 2g"] = true,
-	["sellers.txt: Selling summon to Stormwind, 1g"] = true,
-	["sellers.txt: selling summon to sw 1g"] = true,
-	["sellers.txt: Selling summons to Darn 1g"] = true,
-	["sellers.txt: cheap summons to Stormwind 50s"] = true,
-	["sellers.txt: WTS summons to Orgrimmar 1 gold"] = true,
-	["sellers.txt: Selling summons to Undercity 1g. Whisper me"] = true,
-	["sellers.txt: Selling Warlock summons - Orgrimmar - 1g"] = true,
-	["sellers.txt: selling summons to Thunder Bluff 80s"] = true,
-	["sellers.txt: Warlock selling summons to Stormwind 1g"] = true,
-	["sellers.txt: WTS summons to Ironforge 1g dm me"] = true,
-	["sellers.txt: WTS summon to Darnassus 1g w me pls"] = true,
 	["tests/chatlines/real_lines_test.lua: long way to THUNDER BLUFF? summons for tips /w me"] = true,
 }
 
 local KNOWN_INVENTED_MISSED = {
-	["selling summon to Booty Bay 3g pst"] = true,
 	["Warlock summon to Orgrimmar 1g, whisper for invite"] = true,
 }
 
@@ -184,14 +154,14 @@ test("seller audit: repo real chat lines match hand-sorted sellers (with known m
 	local stRows = loadSellersTxt("tests/chatlines/sellers.txt")
 	for _, r in ipairs(stRows) do
 		local place = DR.SellerLine(r.text)
-		if r.kind == "seller" or SELLERS_TXT_STRICT_MISSES[r.text] then
+		if r.kind == "seller" then
 			repoSellerTotal = repoSellerTotal + 1
 			local key = "sellers.txt: " .. r.text
 			if place == nil then
 				if not KNOWN_MISSED_SELLERS[key] then unexpectedMisses[#unexpectedMisses + 1] = key end
 			else
 				repoSellerHits = repoSellerHits + 1
-				if r.kind == "seller" then eq(place, r.place, "place for " .. r.text) end
+				eq(place, r.place, "place for " .. r.text)
 			end
 		else
 			repoNotSellerTotal = repoNotSellerTotal + 1
@@ -257,7 +227,7 @@ test("seller audit: repo real chat lines match hand-sorted sellers (with known m
 
 	ok(repoSellerTotal >= 60, "checked repo seller lines (" .. repoSellerTotal .. ")")
 	ok(repoNotSellerTotal >= 150, "checked repo not-seller lines (" .. repoNotSellerTotal .. ")")
-	ok(repoSellerHits >= 45, "matched repo sellers (" .. repoSellerHits .. ")")
+	ok(repoSellerHits >= 60, "matched repo sellers (" .. repoSellerHits .. ")")
 	eq(#unexpectedMisses, 0, "unexpected missed sellers:\n" .. table.concat(unexpectedMisses, "\n"))
 	eq(#falsePositives, 0, "false positives on repo not-seller lines:\n" .. table.concat(falsePositives, "\n"))
 

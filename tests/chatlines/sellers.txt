@@ -136,18 +136,18 @@ never	Selling Orgrimmar mail 1g summons	two nouns, no place word before
 never	    	only spaces
 never	WTS summons to Orgrimmar 1g Orgrimmar Undercity Stormwind Ironforge Darnassus Thunder Bluff	six places
 never	WTS summon to Orgrimmar 1g || 2g	a pipe
-never	selling summons to Undercity 2g	strict: selling, cheap and gold are still refused by the spam list
-never	Selling summon to Stormwind, 1g	strict: selling, cheap and gold are still refused by the spam list
-never	selling summon to sw 1g	strict: selling, cheap and gold are still refused by the spam list
-never	Selling summons to Darn 1g	strict: selling, cheap and gold are still refused by the spam list
-never	cheap summons to Stormwind 50s	strict: selling, cheap and gold are still refused by the spam list
-never	WTS summons to Orgrimmar 1 gold	strict: selling, cheap and gold are still refused by the spam list
-never	Selling summons to Undercity 1g. Whisper me	strict: selling, cheap and gold are still refused by the spam list
-never	Selling Warlock summons - Orgrimmar - 1g	strict: selling, cheap and gold are still refused by the spam list
-never	selling summons to Thunder Bluff 80s	strict: selling, cheap and gold are still refused by the spam list
-never	Warlock selling summons to Stormwind 1g	strict: selling, cheap and gold are still refused by the spam list
-never	WTS summons to Ironforge 1g dm me	"dm" is also a dungeon's short name, so the line names two places
-never	WTS summon to Darnassus 1g w me pls	pls is an asking word: strict on purpose, a missed seller costs nothing
+seller	selling summons to Undercity 2g	Undercity	20000	selling, cheap or gold in a plain advert
+seller	Selling summon to Stormwind, 1g	Stormwind	10000	selling, cheap or gold in a plain advert
+seller	selling summon to sw 1g	Stormwind	10000	selling, cheap or gold in a plain advert
+seller	Selling summons to Darn 1g	Darnassus	10000	selling, cheap or gold in a plain advert
+seller	cheap summons to Stormwind 50s	Stormwind	5000	selling, cheap or gold in a plain advert
+seller	WTS summons to Orgrimmar 1 gold	Orgrimmar	10000	selling, cheap or gold in a plain advert
+seller	Selling summons to Undercity 1g. Whisper me	Undercity	10000	selling, cheap or gold in a plain advert
+seller	Selling Warlock summons - Orgrimmar - 1g	Orgrimmar	10000	selling, cheap or gold in a plain advert
+seller	selling summons to Thunder Bluff 80s	Thunder Bluff	8000	selling, cheap or gold in a plain advert
+seller	Warlock selling summons to Stormwind 1g	Stormwind	10000	selling, cheap or gold in a plain advert
+seller	WTS summons to Ironforge 1g dm me	Ironforge	10000	"dm me" asks for a whisper, it is not the dungeon
+seller	WTS summon to Darnassus 1g w me pls	Darnassus	10000	"w me pls" is the seller being polite
 never	WTS [Lionheart Helm] 800g / org summon 4g	a bracketed item name: the line sells an item (found by the gauntlet)
 never	sum to silithus 6g // WTS runecloth 2g	two adverts in one line (found by the gauntlet)
 never	WTS summons to Orgrimmar 1g/2g	a slash in the line
