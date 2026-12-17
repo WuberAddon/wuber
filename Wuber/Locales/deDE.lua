@@ -4664,6 +4664,17 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "nächster halt q
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "Schließt diese Karte. Du kannst sie in den Einstellungen, Mitfahren, ausschalten."
 
+-- (2.7.7) the Wuber Eats offer cards and the minimap mark (UI.Eats.Offer)
+L["Hungry? A Mage can bring you food."] = "Hungrig? Ein Magier kann dir Essen bringen."
+L["Thirsty? A Mage can bring you water."] = "Durstig? Ein Magier kann dir Wasser bringen."
+L["A Mage can bring you food and water."] = "Ein Magier kann dir Essen und Wasser bringen."
+L["Wuber Eats: a Mage delivers food and water to you."] = "Wuber Eats: Ein Magier liefert dir Essen und Wasser."
+L["Order from Wuber, and a Mage brings it wherever you are."] = "Bestell über Wuber, und ein Magier bringt es dir, wo immer du bist."
+L["Food and water offers"] = "Angebote für Essen und Wasser"
+L["Show when Mages are delivering"] = "Zeigen, wenn Magier liefern"
+L["Wuber Eats: %d Mage delivering. Click to order."] = "Wuber Eats: %d Magier liefert. Klicken zum Bestellen."
+L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats: %d Magier liefern. Klicken zum Bestellen."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "DU BIST OFFEN · Fahrgäste sehen dich in %s für %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Von Fahrgästen gehört: %d Anfragen in den letzten 10 Min."

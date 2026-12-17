@@ -259,6 +259,7 @@ The Wuber Eats screens. Only the Ride home card draws anything so far. Covered b
 - `Wuber/UI/Eats/Shop.lua` (`UI.Eats.Shop`): The buyer's order screen (the menu of a Mage's food and water). (empty module so far; a later step fills it).
 - `Wuber/UI/Eats/Handover.lua` (`UI.Eats.Handover`): The hand-over and can't-reach sheets. (empty module so far; a later step fills it).
 - `Wuber/UI/Eats/Tracker.lua` (`UI.Eats.Tracker`): The buyer's tracker: the Mage on the map and the honest estimate line. (empty module so far; a later step fills it).
+- `Wuber/UI/Eats/Offer.lua` (`UI.Eats.Offer`): (2.7.7) Wuber Eats offers in the player's own game: the food and water card (sitting down to eat bought food, or after a fight low on health or mana), the "Wuber Eats is here" card and the Wuber Eats mark beside the minimap button; one Eats card an hour, Not now quiets them for the session, nothing is sent. New file: a full game restart.
 
 ## `Wuber/Media/`
 

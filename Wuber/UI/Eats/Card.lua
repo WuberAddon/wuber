@@ -8,7 +8,8 @@
 --   card shows only when there is something to do: Mages delivering, an order, the "Orders aren't getting through"
 --   line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it:
 --   no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
--- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS
+-- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS, Eats.CourierOffers, Eats.OpenCouriers,
+--   Eats.OpenOrder, Eats.Mark, Eats.Brand
 -- Internals: WORDS, REASON, PAD, GAP, cards, wantMage, buildOn, build, line, detailsText, draw, drawOn, redraw, relayout, slot
 -- Uses: Eats.Core, Eats.Switch, Eats.Probe
 -- Later: UI.Rider.Home (Eats.HomeSlot through W.Eats, guarded), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console
@@ -47,6 +48,60 @@ Eats.CARD_WORDS = WORDS
 
 local cards = {} -- every card made (one per holder), redrawn on EATS and SETTINGS
 local wantMage = false -- set by Eats.OpenMage() so the console opens even before conjuring or signing up
+local wantOrder = nil -- (2.7.7) set by Eats.OpenOrder() for a card drawn after it: { kinds = { water, food } | false }
+
+-- (2.7.7) Eats.CourierOffers(c, kind) -> true when one Mage heard (an Eats.Couriers row) offers that kind ("water" | "food"):
+-- ready by the stack, or (2.6.1 Mages) made to order. The one rule for "a Mage can bring it": the card's count, the order
+-- screen's list and the offer cards (UI.Eats.Offer) all ask it.
+function Eats.CourierOffers(c, kind)
+	if type(c) ~= "table" then return false end
+	local v = kind == "water" and c.water or c.food
+	if v == "r" or (tonumber(v) or 0) >= (Eats.TUNE.stackSize or 20) then return true end
+	local mx = kind == "water" and c.maxWater or c.maxFood
+	return Eats.RANKS and (tonumber(mx) or 0) > 0 or false
+end
+
+-- Eats.OpenCouriers() -> the Mages open for Wuber Eats who can bring this player something (the "%d Mages delivering" count)
+function Eats.OpenCouriers()
+	local out = {}
+	local list = type(Eats.Couriers) == "function" and Eats.Couriers() or {}
+	for _, c in ipairs(list) do
+		if Eats.CourierOffers(c, "water") or Eats.CourierOffers(c, "food") then out[#out + 1] = c end
+	end
+	return out
+end
+
+-- (2.7.7) the Wuber Eats mark: Wuber's own round face in a gold ring (the Wuber colours). A stand-in drawn from what the addon
+-- has: when a Wuber Eats logo is chosen it goes here, and every card and the minimap mark show it. size: its width and height.
+function Eats.Mark(parent, size)
+	size = tonumber(size) or 18
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(size, size)
+	f.ring = T.Circle(f, size, "gold", "ARTWORK", 0)
+	f.ring:SetPoint("CENTER", f, "CENTER")
+	f.disc = T.Circle(f, size - 3, "black", "ARTWORK", 1)
+	f.disc:SetPoint("CENTER", f, "CENTER")
+	f.face = T.Tex(f, "minimap", "ARTWORK", 2)
+	f.face:SetSize(size - 4, size - 4)
+	f.face:SetPoint("CENTER", f, "CENTER")
+	return f
+end
+
+-- (2.7.7) "Wuber Eats" with the mark, the line at the top of every Eats card: the name players learn. Never translated (a
+-- name); "Eats" in Wuber's gold. Returns the row (mark, text; its width fits them) of the given height (18).
+function Eats.Brand(parent, h)
+	h = tonumber(h) or 18
+	local row = CreateFrame("Frame", nil, parent)
+	row.mark = Eats.Mark(row, h)
+	row.mark:SetPoint("LEFT", row, "LEFT", 0, 0)
+	row.text = T.Text(row, "caption", "white", "LEFT", "bold")
+	row.text:SetPoint("LEFT", row.mark, "RIGHT", 6, 0)
+	local r, g, b = T.RGB("gold")
+	row.text:SetText(("Wuber |cff%02x%02x%02xEats|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)))
+	local tw = tonumber((row.text:GetStringWidth())) or 64
+	row:SetSize(h + 6 + math.ceil(tw) + 2, h)
+	return row
+end
 
 -- the probe's answers for Details (names of game calls: never translated), or the error count after the budget
 local function detailsText(why)
@@ -66,6 +121,8 @@ local function buildOn(card)
 	-- the working card: a tap on the title opens the buyer's screens; the holders UI.Eats.Shop and the console fill
 	card.tap = CreateFrame("Button", nil, card)
 	card.tap:RegisterForClicks("LeftButtonUp")
+	card.brand = Eats.Brand(card) -- (2.7.7) "Wuber Eats" with the mark, at the top
+	card.brand:Hide()
 	card.tap:SetScript("OnClick", function() Eats.Safe("card-tap", function()
 		if W.InCombat() then card.note = WORDS.combat else card.note, card.isOpen = nil, not card.isOpen end
 		Eats.RefreshCard()
@@ -146,21 +203,46 @@ local function place(card, f, h, y)
 end
 
 local function hideOn(card)
-	for _, k in ipairs({ "tap", "offTap", "mageBtn", "shopHolder", "conHolder", "noteLine" }) do
+	for _, k in ipairs({ "tap", "offTap", "mageBtn", "shopHolder", "conHolder", "noteLine", "brand" }) do
 		if card[k] then card[k]:Hide() end
+	end
+end
+
+-- (2.7.7) the first Mage of the order screen's list who offers every kind asked for (else the first who offers one of them)
+local function pickMage(kinds)
+	local shopMod = W.modules["UI.Eats.Shop"] and W.Mod("UI.Eats.Shop") or nil
+	local list = type(shopMod) == "table" and type(shopMod.listed) == "function" and shopMod.listed() or Eats.OpenCouriers()
+	local any
+	for _, c in ipairs(list) do
+		local w = not kinds.water or Eats.CourierOffers(c, "water")
+		local f = not kinds.food or Eats.CourierOffers(c, "food")
+		if w and f then return c end
+		if not any and ((kinds.water and Eats.CourierOffers(c, "water")) or (kinds.food and Eats.CourierOffers(c, "food"))) then any = c end
+	end
+	return any
+end
+
+-- (2.7.7) the order screen open on this card: with kinds, the sheet of the Mage who has them with one stack of each chosen;
+-- without, the list of Mages
+local function applyOrder(card, kinds)
+	card.isOpen, card.note = true, nil
+	if not card.shop and type(Eats.ShopDraw) == "function" then Eats.ShopDraw(card, card.shopHolder, card.inner) end
+	local st = card.shop and card.shop.st
+	if not st then return end
+	st.note = nil
+	local c = type(kinds) == "table" and pickMage(kinds) or nil
+	if c then
+		st.mode, st.mage, st.waterId, st.foodId = "sheet", c.key, nil, nil
+		st.water = (kinds.water and Eats.CourierOffers(c, "water")) and 1 or 0
+		st.food = (kinds.food and Eats.CourierOffers(c, "food")) and 1 or 0
+	else
+		st.mode, st.mage = "list", nil
 	end
 end
 
 -- the working card (Eats on): nothing to do = no card
 local function drawOn(card)
-	local couriers = type(Eats.Couriers) == "function" and Eats.Couriers() or {}
-	local n = 0
-	local stack = Eats.TUNE.stackSize or 20
-	for _, c in ipairs(couriers) do
-		local stock = c.water == "r" or c.food == "r" or (tonumber(c.water) or 0) >= stack or (tonumber(c.food) or 0) >= stack
-		local mto = Eats.RANKS and ((tonumber(c.maxWater) or 0) > 0 or (tonumber(c.maxFood) or 0) > 0)
-		if stock or mto then n = n + 1 end
-	end
+	local n = #Eats.OpenCouriers()
 	local order = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
 	local dismissed = card.shop and card.shop.st and card.shop.st.dismissed
 	local showOrder = order and (order.state == "waiting" or order.state == "accepted" or order.id ~= dismissed)
@@ -178,8 +260,17 @@ local function drawOn(card)
 		return
 	end
 	buildOn(card)
+	if wantOrder then
+		local want = wantOrder
+		wantOrder = nil
+		Eats.Safe("card-order", applyOrder, card, want.kinds)
+	end
 	if card.offTap then card.offTap:Hide() end
 	local y = PAD
+	card.brand:ClearAllPoints()
+	card.brand:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
+	card.brand:Show()
+	y = y + (tonumber((card.brand:GetHeight())) or 18) + GAP
 	local top = y
 	y = line(card, card.title, WORDS.title, y)
 	local count = n > 0 and W.Plural(n, "%d Mage delivering", "%d Mages delivering") or nil -- drawn by a T.Para line (wraps; the card grows)
@@ -269,6 +360,29 @@ function Eats.OpenMage()
 	if type(ui) == "table" then
 		if type(ui.CloseSettings) == "function" then ui.CloseSettings(true) end
 		if type(ui.Show) == "function" then ui.Show("home") end
+	end
+	Eats.RefreshCard()
+	return true
+end
+
+-- (2.7.7) Eats.OpenOrder(kinds) -> true: the Wuber window on Ride home with the Eats card's order screen open. kinds
+-- ({ water = true, food = true }, either or both): the order sheet of the first Mage listed who offers them, one stack of each
+-- chosen; nil: the list of Mages. Refused (false) in a fight or with Eats not on. Nothing is sent: the player orders on the sheet.
+function Eats.OpenOrder(kinds)
+	if not Eats.IsOn() or W.InCombat() then return false end
+	local ui = W.UI
+	if type(ui) ~= "table" then return false end
+	wantOrder = { kinds = type(kinds) == "table" and kinds or false }
+	if type(ui.CloseSettings) == "function" then ui.CloseSettings(true) end
+	if type(ui.Show) == "function" then ui.Show("home") end
+	-- (a card already made and drawn by Show took the wish; any other card gets it now)
+	if wantOrder then
+		local want = wantOrder
+		for _, card in ipairs(cards) do
+			buildOn(card)
+			applyOrder(card, want.kinds)
+		end
+		if #cards > 0 then wantOrder = nil end
 	end
 	Eats.RefreshCard()
 	return true

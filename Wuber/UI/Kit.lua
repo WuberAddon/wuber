@@ -716,6 +716,26 @@ function UI.MayOpen(what)
 end
 W.OnLogin(function() GATE.loginAt = now() end)
 
+-- (2.7.7) the Wuber Eats offer cards (UI.Eats.Offer): last in line and gentle (the quiet rules: never on a loading screen,
+-- in a dungeon or away)
+GATE.order[#GATE.order + 1] = "eatsOffer"
+GATE.rank.eatsOffer = 12
+GATE.calm.eatsOffer = true
+GATE.up.eatsOffer = function() return namedUp("WuberEatsOfferCard") end
+
+-- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
+-- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
+-- Wuber card on screen" rule of the self-appearing cards in one place.
+UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard",
+	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard" }
+function UI.OtherCardUp(except)
+	for _, name in ipairs(UI.SELF_CARDS) do
+		if name ~= except and namedUp(name) then return name end
+	end
+	if GATE.up.bird() then return "bird" end -- the flight map and dock card
+	return nil
+end
+
 -- UI.WhenMayOpen(what, fn, opts): calls fn() as soon as UI.MayOpen(what) says yes (at once when it already does), looking again every
 -- opts.every seconds (1). opts.max: give up after that many seconds (nil: never). opts.key: a newer call with the same key (default: what)
 -- replaces the older one, so two timers never race. opts.override(reason, waited): true to go ahead anyway (the pay window after 20 s

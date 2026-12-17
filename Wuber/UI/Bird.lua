@@ -695,6 +695,12 @@ local function placeDock(c)
 	placeTop(c, Mod.Layout(c))
 end
 
+-- (2.7.7) the same top-middle place for another module's self-appearing card (UI.Eats.Offer): clear of the big round button
+-- and its console, drawn above the window and a toast; and its once-a-second checks
+function UI.PlaceCardTop(c, cw, ch) placeTop(c, cw, ch) end
+function UI.LiftCardOverToasts(c) liftOverToasts(c) end
+function UI.CardCoveredByBig(c) return coveredByBig(c) end
+
 function Mod.ShowDock(force)
 	if (not force and dockShownThisVisit) or not W.db or W.db.birdTip == false then return false end
 	if mapFrame() then return false end
