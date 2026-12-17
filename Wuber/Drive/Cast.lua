@@ -5,7 +5,8 @@
 --   DR.RaidAssign, DR.cast, DR.RitualBusy, DR.NextSummon, DR.CastFinish, DR.watching, DR.CastWatch,
 --   DR.CasterBusy, DR.PortalClickers, DR.PortalSpare, DR.TurnHold (two Warlocks in one crew: who is in the middle
 --   of a summon, who clicks their portal, and whether this Warlock may take the next rider meanwhile; all of it only
---   while DR.TakesNext, "Take the next rider while one is on the way", is on),
+--   while DR.TakesNext, "Take the next rider while one is on the way", is on), DR.PortalWhy (why this Warlock clicks all
+--   the same: an id, a name, the crew clickers counted here; the words are DR.PortalWhyLine, Drive.Plan),
 --   DR.SummonLook, DR.SummonSeen (2.4: the game's own word on a group member's summon,
 --   C_IncomingSummon; looked at once a second from DR.CastWatch, never from painting),
 --   DR.SummonTrouble (#394: why a cast now would fail, for the button's words),
@@ -593,7 +594,8 @@ end
 -- middle of a summon, not someone away, offline or being summoned. Riders never count (they come and go). With no
 -- main caster no other Warlock counts either: any of them may start the next summon themselves.
 -- None while the game was seen to take only one portal at a time (raw = true: counted all the same).
-function DR.PortalClickers(key, raw)
+-- skip: one more who casts (DR.PortalWhy: with the switch off nobody counts as a caster in the middle of a summon).
+function DR.PortalClickers(key, raw, skip)
 	if two.one and not raw then return 0 end
 	local casters = {}
 	if call("MainCaster") == nil then
@@ -601,7 +603,7 @@ function DR.PortalClickers(key, raw)
 	end
 	local n = (key ~= W.myKey and not casters[W.myKey] and not DR.CasterBusy(W.myKey)) and 1 or 0
 	for k, unit in pairs(units()) do
-		if k ~= key and k ~= W.myKey and not casters[k] and (call("IsCrewKey", k) == true or call("TrustKey", k) == true)
+		if k ~= key and k ~= skip and k ~= W.myKey and not casters[k] and (call("IsCrewKey", k) == true or call("TrustKey", k) == true)
 			and not (DR.customers and DR.customers[k]) and not DR.CasterBusy(k)
 			and call("Online", unit) ~= false and call("Here", unit) == true then n = n + 1 end
 	end
@@ -626,6 +628,32 @@ function DR.PortalSpare(station)
 		end
 	end
 	return "free"
+end
+
+-- Why this Warlock clicks the portal of `caster` (a crew key) instead of taking the next rider, though "Take the next rider
+-- while one is on the way" is on here: for the crew, or only in this window's own settings. What the driver can change
+-- first comes first. Returns an id (its words: DR.PortalWhyLine), the crew leader's key for "old", and how many crew
+-- clickers are counted here (always). "off", "unheard" and "turn" have no words on the button.
+local WHY_VERSION = "2.7.5" -- the first Wuber that sends the setting to its crew (CFG field 15)
+function DR.PortalWhy(caster)
+	local n = DR.PortalClickers(W.myKey, true, caster)
+	if mode() == "raid" or not W.IsWarlock() then return nil, nil, n end
+	local on = call("TakesNext") == true
+	if not on and call("Opt", "takeNextRider") ~= true then return "off", nil, n end
+	if n < (DR.CLICKERS or 2) then return n == 0 and "nobody" or "clicker", nil, n end
+	if not on then
+		local cap = call("CaptainKey")
+		local peer = cap and DR.peers and DR.peers[cap]
+		local ver = peer and str(peer.version)
+		if ver and ver:find("^%d") and not W.VerAtLeast(ver, WHY_VERSION) then return "old", cap, n end
+		return call("TakeNextKnown") == true and "leader" or "unheard", nil, n
+	end
+	local chosen, mine = call("Summoners") or {}, false
+	for _, k in ipairs(chosen) do mine = mine or k == W.myKey end
+	if #chosen > 0 and not mine then return "ticked", nil, n end
+	if opts().needShards and call("Shards") == 0 then return "shards", nil, n end
+	if DR.RitualCooldown and (num(DR.RitualCooldown()) or 0) > 0 then return "cooldown", nil, n end
+	return "turn", nil, n
 end
 
 -- My summon just ended and another Warlock here may have taken the next rider in the same moment: for TURN_HOLD
@@ -1313,6 +1341,31 @@ local function watchSummons(t)
 	end
 end
 
+-- /wuber debug: the crew clickers counted here, and why this Warlock would click the other one's portal and not be offered the
+-- next rider (the button's own reason; with no portal up, as if the other Warlock's were).
+-- (people paste it: no name in it)
+local WHY_DEBUG = { off = "the setting is off here", unheard = "the crew leader's settings were not heard yet",
+	old = "the crew leader's Wuber is older than " .. WHY_VERSION }
+local function whyLine()
+	local _, caster = DR.RitualBusy(myStation())
+	if caster == nil or caster == W.myKey then
+		caster = nil
+		for _, k in ipairs(call("CastOrder") or {}) do
+			if k ~= W.myKey then caster = k break end
+		end
+	end
+	local id, _, n = DR.PortalWhy(caster)
+	local why
+	if not W.IsWarlock() then why = "not a Warlock"
+	elseif mode() == "raid" then why = "raid summons"
+	elseif id == "off" then why = WHY_DEBUG.off
+	elseif not caster then why = "no other Warlock in your crew"
+	elseif id == "turn" and two.one then why = "this game takes one portal at a time"
+	elseif id == "turn" then why = DR.PortalSpare(myStation()) and "nothing stands in the way" or "it is another Warlock's turn"
+	else why = WHY_DEBUG[id] or call("PortalWhyLine", id) or "not known" end
+	return ("Crew clickers counted here: %d. Why click and not the next rider: %s."):format(n, why)
+end
+
 -- /wuber debug: what the game did with two portals and with a cast right after the last one. Counts only, on this PC only.
 function DR.PortalFactLines()
 	local f = DR.PortalFacts()
@@ -1323,6 +1376,7 @@ function DR.PortalFactLines()
 		("Cast within 3 s of my last portal: %d, the rider before got it: %d. Cast over my own open portal: %d, that rider got it: %d."):format(n("next"), n("nextGot"), n("over"), n("overGot")),
 		("Summon box shown before my portal closed: %d of %d."):format(n("early"), n("sum")),
 		("Now: %s. Next rider setting: %s."):format(two.one and "one portal at a time" or "two portals allowed", call("TakesNext") == true and "on" or "off"),
+		whyLine(),
 	}
 end
 
