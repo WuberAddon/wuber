@@ -372,6 +372,7 @@ local function paintRow(v, s)
 	if chip then
 		r.more.text:SetText(W.Lf("%d more", s.more))
 		chipW = math.ceil(N(r.more.text:GetStringWidth()) or 40) + 14
+		r.more.text:SetWidth(chipW - 6)
 	end
 	-- the chip sits after the title's last word; a title too long for that (a language with no spaces) keeps its width and the chip goes under it
 	r.title:SetWidth(TEXT_W)
@@ -493,6 +494,7 @@ local function paintSheet(s)
 	end
 	local y = 4 + #st.rows * ROW_H + 10
 	local card = s.card
+	card.title:SetText(W.L["Fix first"])
 	if (st.level == "bad" or st.level == "warn") and st.todo and st.todo ~= "" then
 		card.todo:SetText(st.todo)
 		local th = math.ceil(N(card.todo:GetStringHeight()) or 14)
@@ -561,6 +563,7 @@ makeSheet = function(parent)
 	local card = T.Card(b, w, 90, { colour = "card", radius = 14, shadow = false })
 	card.title = T.Text(card, "body", "white", "LEFT", "bold")
 	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+	card.title:SetWidth(w - 28)
 	card.title:SetText(W.L["Fix first"])
 	card.todo = T.Text(card, "caption", "muted", "LEFT", "regular")
 	card.todo:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -34)

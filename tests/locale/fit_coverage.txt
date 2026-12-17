@@ -959,3 +959,54 @@ drawn	x%d
 drawn	your crew clicks the portal
 drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
+drawn	You're away. Move or type, and riders see you open again.
+drawn	You're on a flight. Riders see you open again when you land.
+drawn	You're in an instance. Leave it so riders can book you.
+drawn	Your crew isn't complete. Invite your clickers to the group.
+drawn	Nobody in your group can invite. Make yourself group leader.
+drawn	Listed for riders
+drawn	Not listed
+drawn	Seats riders see
+drawn	Riders' channel
+drawn	Your messages come back
+drawn	no answer
+drawn	Other Wuber heard
+drawn	not yet this shift
+drawn	A rider asked you
+drawn	Wuber is joining its channel. This takes about 30 s.
+drawn	Riders can't see you
+drawn	Riders see you as paused
+drawn	Riders see you as busy
+drawn	Log in your clickers to take new riders.
+drawn	Riders who already know you can still book you by whisper.
+drawn	Wuber's channel isn't answering
+drawn	Checking if riders can see you…
+drawn	You're not on the riders' channel
+drawn	You're not on the riders' channel yet
+drawn	Your messages aren't getting through
+drawn	Wuber is trying the next channel name: wait about 1 min.
+drawn	Riders can see you
+drawn	Your channel works. Quiet times are normal: riders who come online will see you.
+drawn	Can riders see you?
+drawn	Wuber only says yes when it has heard proof.
+drawn	Fix first
+drawn	Check again
+drawn	Riders see "Group full"
+drawn	%s ago
+drawn	%d (%s)
+drawn	not on %s
+drawn	on %s
+drawn	on %s only
+drawn	%s ago, on %s
+drawn	Your group has %d of %d places taken. Remove finished riders, or raise Group size in Settings.
+drawn	Wuber's channel is resting here for %d h
+drawn	Trying again in %d s. Riders who already know you can still book you.
+drawn	Your chat has too many channels. Leave one, and Wuber joins %s by itself.
+drawn	Wuber joins %s when this fight ends.
+drawn	Wuber is rejoining %s: wait 30 s.
+drawn	Most riders listen on %s
+drawn	Wuber is checking %s. Riders there can't see you yet.
+drawn	Riders see: %s · %d seats · %s
+drawn	Can't tell yet: no other Wuber heard for %d min
+drawn	%d more
+drawn	Then: %s
