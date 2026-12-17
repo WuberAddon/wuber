@@ -2125,7 +2125,7 @@ L["{service}: we summon to {places}. Where would you like to go? Whisper me the 
 L["{summoner}: please summon {name}"] = "{summoner}: {name}님을 소환해 주세요"
 L["Summon coming from {caster} - accept it when it pops"] = "{caster}의 소환이 옵니다 - 창이 뜨면 수락하세요"
 L["Summoning {name} - click the portal please"] = "{name}님을 소환 중입니다 - 차원문을 클릭해 주세요"
-L["Book me in one tap next time: get the Wuber addon on CurseForge (search \"Wuber\")."] = "다음에는 한 번에 예약하세요: CurseForge에서 Wuber 애드온을 받으세요 (\"Wuber\" 검색)."
+L["Thanks for riding with me! You can also book me with the Wuber addon."] = "이용해 주셔서 감사합니다! Wuber 애드온으로도 저를 예약할 수 있어요."
 L["Sorry {name}, I've moved to {dest} - no summon to {from} right now."] = "죄송해요 {name}님, 저는 {dest}(으)로 옮겼어요. 지금은 {from}행 소환이 없어요."
 L["You can still pay by mail, {name}: send {due} to {payto} by mail, subject Wuber."] = "{name}님, 우편으로도 지불할 수 있어요: {due}를 {payto}에게 우편으로 보내 주세요. 제목은 Wuber."
 L["You're next, {name}. I'll invite you as soon as there is room."] = "{name}님이 다음이에요. 자리가 나면 바로 초대할게요."
@@ -4558,6 +4558,19 @@ L["%d riders asked for a ride in the last 10 minutes"] = "최근 10분간 승객
 L["Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."] = "Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."
 L["The same setting brings up your next rider sooner."] = "The same setting brings up your next rider sooner."
 L["Chat requests are read better, and status texts now say only what Wuber knows."] = "Chat requests are read better, and status texts now say only what Wuber knows."
+
+-- Wuber/Net/Heard.lua, Wuber/UI/Rider/Done.lua, Wuber/UI/Settings/Rows.lua (say thanks)
+L["You're here"] = "도착했습니다"
+L["Good summon from %s?"] = "%s 님의 소환, 좋았나요?"
+L["%s sells summons in chat and isn't on Wuber yet."] = "%s 님은 대화창에서 소환을 판매하며 아직 Wuber를 쓰지 않습니다."
+L["Say thanks"] = "감사 인사하기"
+L["Puts a message in your chat box. You press Enter."] = "대화 입력창에 메시지를 넣습니다. Enter는 직접 누르세요."
+L["You found %s in \"Heard in chat\""] = "\"채팅에서 확인됨\"에서 %s 님을 찾았습니다"
+L["Puts %s in your chat box. Nothing is sent until you press Enter."] = "대화 입력창에 %s를 넣습니다. Enter를 누르기 전에는 아무것도 보내지 않습니다."
+L["Back to the drivers. Wuber won't ask about this player again."] = "기사 목록으로 돌아갑니다. Wuber는 이 플레이어에 대해 다시 묻지 않습니다."
+L["Say thanks to drivers without Wuber"] = "Wuber가 없는 기사에게 감사 인사하기"
+L["A card after a summon from a seller you found in \"Heard in chat\"."] = "\"채팅에서 확인됨\"에서 찾은 판매자에게 소환받은 뒤 카드를 표시합니다."
+L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."] = "소환 후 탑승 탭에서 감사 인사를 대화 입력창에 넣을지 묻습니다. Enter는 직접 누르며 Wuber가 보내는 일은 없습니다. 감사 인사를 했거나 완료를 누른 플레이어를 이 PC에 기억하므로 플레이어마다 한 번만 묻습니다. 끄면: 카드 없음."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "영업 중 · 승객에게 %s (%s)로 표시됨"

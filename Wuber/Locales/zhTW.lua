@@ -2125,7 +2125,7 @@ L["{service}: we summon to {places}. Where would you like to go? Whisper me the 
 L["{summoner}: please summon {name}"] = "{summoner}：請召喚 {name}"
 L["Summon coming from {caster} - accept it when it pops"] = "{caster} 的召喚即將到來 - 彈出時請接受"
 L["Summoning {name} - click the portal please"] = "正在召喚 {name} - 請點擊傳送門"
-L["Book me in one tap next time: get the Wuber addon on CurseForge (search \"Wuber\")."] = "下次一鍵預約：到 CurseForge 取得 Wuber 插件（搜尋「Wuber」）。"
+L["Thanks for riding with me! You can also book me with the Wuber addon."] = "感謝搭乘！你也可以用 Wuber 插件預約我。"
 L["Sorry {name}, I've moved to {dest} - no summon to {from} right now."] = "抱歉 {name}，我已移到 {dest} - 目前沒有前往 {from} 的召喚。"
 L["You can still pay by mail, {name}: send {due} to {payto} by mail, subject Wuber."] = "你仍可用郵件付款，{name}：請將 {due} 以郵件寄給 {payto}，主旨 Wuber。"
 L["You're next, {name}. I'll invite you as soon as there is room."] = "{name}，下一位就是你。有空位時我會馬上邀請你。"
@@ -4558,6 +4558,19 @@ L["%d riders asked for a ride in the last 10 minutes"] = "過去 10 分鐘有 %d
 L["Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."] = "Two Warlocks in one crew: with \"Take the next rider while one is on the way\" on, the free Warlock's button offers the next rider."
 L["The same setting brings up your next rider sooner."] = "The same setting brings up your next rider sooner."
 L["Chat requests are read better, and status texts now say only what Wuber knows."] = "Chat requests are read better, and status texts now say only what Wuber knows."
+
+-- Wuber/Net/Heard.lua, Wuber/UI/Rider/Done.lua, Wuber/UI/Settings/Rows.lua (say thanks)
+L["You're here"] = "你已抵達"
+L["Good summon from %s?"] = "%s的召喚還滿意嗎？"
+L["%s sells summons in chat and isn't on Wuber yet."] = "%s在聊天中販售召喚，還沒有使用 Wuber。"
+L["Say thanks"] = "說聲謝謝"
+L["Puts a message in your chat box. You press Enter."] = "把一則訊息放進你的聊天輸入框。由你按下 Enter。"
+L["You found %s in \"Heard in chat\""] = "你在「聊天中聽到」裡找到了%s"
+L["Puts %s in your chat box. Nothing is sent until you press Enter."] = "把%s放進你的聊天輸入框。在你按下 Enter 之前不會送出任何內容。"
+L["Back to the drivers. Wuber won't ask about this player again."] = "返回司機列表。Wuber 不會再詢問這位玩家。"
+L["Say thanks to drivers without Wuber"] = "向沒有 Wuber 的司機道謝"
+L["A card after a summon from a seller you found in \"Heard in chat\"."] = "在「聊天中聽到」裡找到的賣家召喚你之後顯示一張卡片。"
+L["After the summon the Ride tab offers to put a thank you in your chat box. You press Enter; Wuber never sends it. Wuber remembers on this PC who you thanked or pressed Done on, so it asks once per player. Off: no card."] = "召喚之後，「行程」分頁會提議把一句感謝放進你的聊天輸入框。由你按下 Enter；Wuber 絕不會代為送出。Wuber 會在這台電腦上記住你感謝過或按過「完成」的玩家，因此每位玩家只問一次。關閉：不顯示卡片。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "接單中 · 乘客看到你在 %s（%s）"
