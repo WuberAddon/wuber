@@ -474,8 +474,8 @@ local function toldCount()
 end
 
 -- A row of W.drivers for a driver I was told about: every field the beacon handler sets, with the value an ordinary driver
--- has when that field is unknown, so no screen can tell it from any other row. The internal marks are told, toldBy,
--- toldAt, toldAge. Its place is the M's place.
+-- has when that field is unknown, so no screen can tell it from any other row (seats stays nil: unknown, never "full").
+-- The internal marks are told, toldBy, toldAt, toldAge. Its place is the M's place.
 -- The place of a told row: as a beacon with no map position and this text for a place gives it (empty: no set destination).
 local function setPlace(d, place)
 	d.toldPlace = type(place) == "string" and place or "" -- (as the home wrote it, an empty place too: the codes and the checks use this, whatever this client makes of the name)
@@ -491,7 +491,8 @@ local function buildRow(r, place, from, t)
 	d.price = r.price
 	d.service, d.serviceRefused = W.CleanService("", r.name)
 	d.state = STATE[r.state]
-	d.team, d.seats = 1, 0
+	d.team = 1
+	d.seats = nil -- (unknown: hearsay never says the seats left; 0 would read as "Group full". Her own D fills it)
 	d.badge = W.ValidBadge("")
 	d.creator = W.IsCreator(r.key)
 	d.proto = W.PROTO
