@@ -2,7 +2,7 @@
 
 Restart: no (a `/reload` is enough; no new addon files were added).
 
-2.7.4 is a fix release: chat channels and drivers whose seats are not known yet.
+2.7.4 is a fix release: chat channels, drivers whose seats are not known yet, and smoother long shifts for drivers.
 
 ### For riders
 - **No more false "Group full" or "Bring 2 helpers":** When a driver's advert does not say how many seats are left, or how big their crew is, Wuber no longer guesses. Those drivers no longer show "Group full" or "Bring 2 helpers", and they appear under "Open now" again.
@@ -10,3 +10,6 @@ Restart: no (a `/reload` is enough; no new addon files were added).
 
 ### For drivers
 - **General and Trade keep /1 and /2:** Right after you log in, Wuber waits a moment for General and Trade so they keep chat channels /1 and /2, then joins its own channel after them. After a /reload Wuber stays on its own faction channel, and it never leaves General, Trade, Services or any other channel that is not its own.
+- **Invites into a full group:** If an invite fails because your group is full, the rider goes back to your queue and is told so, instead of waiting for an invite that never comes.
+- **A /reload during a summon:** A rider you were summoning when you reloaded is back in your group list, ready to summon again.
+- **Long shifts:** "Asked for a summon" pop-ups no longer pile up while one of your windows stays open: only the newest waits, for up to 10 minutes. Long shifts also keep less old ride data.
