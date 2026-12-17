@@ -133,6 +133,7 @@ do
 	else root = dir .. "/.." end
 end
 local LUA = arg and arg[-1] or "lua5.1"
+local NOW_FITS_WARN = os.getenv("WUBER_NOW_FITS_WARN") == "1"
 local args = {}
 for i = 1, #arg do args[i] = arg[i] end
 package.path = root .. "/tests/?.lua;" .. package.path
@@ -637,8 +638,13 @@ for _, k in ipairs(order) do
 	if not printed[line] then printed[line] = true print(line) end
 end
 for _, s in ipairs(fitStale) do
-	bad = bad + 1
-	print(("%s:fit_known | %s | %s (tests/locale/fit_known.lua; it was: %s)"):format(s.locale, s.key, FitKnown.NOW_FITS, tostring(s.why)))
+	local line = ("%s:fit_known | %s | %s (tests/locale/fit_known.lua; it was: %s)"):format(s.locale, s.key, FitKnown.NOW_FITS, tostring(s.why))
+	if NOW_FITS_WARN then
+		print("note: " .. line)
+	else
+		bad = bad + 1
+		print(line)
+	end
 end
 do
 	local moved = {}
@@ -669,8 +675,10 @@ for _, k in ipairs(order) do
 		if m.shot:find("^%a%a%u%u:") then languagesN = languagesN + 1 end
 	end
 end
-languagesN = languagesN + #fitStale
-if #fitStale > 0 then kindCount["now-fits"] = #fitStale end
+if not NOW_FITS_WARN then
+	languagesN = languagesN + #fitStale
+	if #fitStale > 0 then kindCount["now-fits"] = #fitStale end
+end
 do
 	local kinds = {}
 	for kd, n in pairs(kindCount) do kinds[#kinds + 1] = kd .. "=" .. n end
