@@ -222,6 +222,31 @@ local function coveredByBig(c)
 	return false
 end
 
+-- (cards clear) a Wuber toast (UI.Toast: FULLSCREEN_DIALOG, and it takes clicks) lying over the card, as one does just after
+-- the driver goes online: the card is drawn above it, so its x and its buttons still take the click. Called where the card is
+-- placed and from each card's once-a-second check (a toast that comes after the card). The card is not moved for a toast: a
+-- toast is gone in seconds, the card's place is not.
+local function liftOverToasts(c)
+	local list = type(UI.ToastFrames) == "function" and UI.ToastFrames() or nil
+	if type(list) ~= "table" then return end
+	local cr = rectOf(c)
+	if not cr then return end
+	for _, t in ipairs(list) do
+		local r = type(t) == "table" and type(t.IsShown) == "function" and W.Plain(call(t.IsShown, t)) == true and rectOf(t)
+		if r and hits(cr, r) then
+			local up = aboveStrata(S(call(t.GetFrameStrata, t)) or "FULLSCREEN_DIALOG")
+			local level = (N(call(t.GetFrameLevel, t)) or 1) + 20
+			local cs = S(call(c.GetFrameStrata, c)) or "HIGH"
+			if strataRank(up) > strataRank(cs) then
+				c:SetFrameStrata(up)
+				c:SetFrameLevel(level)
+			elseif up == cs and (N(call(c.GetFrameLevel, c)) or 0) < level then
+				c:SetFrameLevel(level)
+			end
+		end
+	end
+end
+
 local SHIFT, MAX_SHIFTS = 24, 60 -- how far the card slides along the map's edge, step by step, to get clear of the big button
 
 -- Puts the card beside the map, fully on screen and clear of the minimap cluster: right of the
@@ -324,6 +349,7 @@ function Mod.Place(c, map)
 		c:SetFrameStrata(strata)
 		c:SetFrameLevel(level)
 	end
+	liftOverToasts(c)
 	return true
 end
 
@@ -400,6 +426,7 @@ function Mod.Show()
 		if not mf then Mod.Hide() return end
 		-- the player dragged the big button onto the card: the card moves clear of it
 		if coveredByBig(card) then Mod.Place(card, mf) end
+		liftOverToasts(card)
 		W.After(CHECK, watch)
 	end
 	W.After(CHECK, watch)
@@ -636,8 +663,9 @@ local function dockOffset(cw, ch)
 	return best
 end
 
-local function placeDock(c)
-	local cw, ch = Mod.Layout(c)
+-- a card of cw x ch at the top middle (the dock card, the Next stop card): clear of the big button and its console (dockOffset), drawn
+-- above the window, the What's new card, the big pieces and a toast where it still lies under them
+local function placeTop(c, cw, ch)
 	local off = dockOffset(cw, ch)
 	c:ClearAllPoints()
 	c:SetPoint("TOP", UIParent, "TOP", off and off[1] or 0, off and off[2] or DOCK_TOP_Y)
@@ -660,6 +688,11 @@ local function placeDock(c)
 		c:SetFrameStrata(strata)
 		c:SetFrameLevel(level)
 	end
+	liftOverToasts(c)
+end
+
+local function placeDock(c)
+	placeTop(c, Mod.Layout(c))
 end
 
 function Mod.ShowDock(force)
@@ -688,6 +721,7 @@ function Mod.ShowDock(force)
 		if mapFrame() or GetTime() - shownAt >= DOCK_TTL or not inSpot(spot) then Mod.Hide() return end
 		-- the player dragged the big button onto the card: the card moves clear of it
 		if coveredByBig(card) then placeDock(card) end
+		liftOverToasts(card)
 		W.After(CHECK, watch)
 	end
 	W.After(CHECK, watch)
@@ -1143,9 +1177,8 @@ do
 		end
 		T.GrowPill(c.summon)
 		T.GrowPill(c.notNow)
-		c:ClearAllPoints()
-		c:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
-		c:SetFrameStrata("HIGH")
+		-- (cards clear) top middle, else the nearest place clear of the big button and its console, as the dock card
+		placeTop(c, w, h)
 	end
 
 	local function buildNextStopCard()
@@ -1248,6 +1281,14 @@ do
 		UI.ArmPlaceRequest(c.summon, entry.place)
 		local token = {}
 		c.token = token
+		-- (cards clear) the driver dragged the big button onto the card, or a toast came over it: as the dock card, once a second
+		local function watch()
+			if c.token ~= token then return end
+			if coveredByBig(c) then layoutNextStopCard(c) end
+			liftOverToasts(c)
+			W.After(CHECK, watch)
+		end
+		W.After(CHECK, watch)
 		W.After(NEXT_STOP_TTL, function()
 			if c.token == token then
 				ns.ranOut[pk] = (ns.ranOut[pk] or 0) + 1
