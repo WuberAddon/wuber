@@ -43,6 +43,10 @@ local NOCALL = "no such call"
 local PREFIX, LINE, NOBODY = "WLABSM", "wuberlab send matrix", "Wuberlabnobody"
 local GAP, WATCH = 1.5, 1.0 -- seconds between two steps from the timer; seconds an event is waited for
 local TYPES = { "WHISPER", "PARTY", "RAID", "SAY", "YELL", "EMOTE", "CHANNEL" }
+-- (lab side-effects audit) a visible chat line in these reaches real players nearby or in the channel (and the live stream):
+-- it is sent only when the press asks for it, G.SendMatrixPress({ public = true }). Their invisible addon messages still go.
+local PUBLIC = { SAY = true, YELL = true, EMOTE = true, CHANNEL = true }
+G.SendMatrixPublic = PUBLIC
 local WATCHED = { "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "CHAT_MSG_RESTRICTED", "UI_ERROR_MESSAGE", "CHAT_MSG_SYSTEM",
 	"CHAT_MSG_ADDON", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
 	"CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE", "CHAT_MSG_CHANNEL" }
@@ -245,6 +249,10 @@ local function runStep(run, step)
 		if type(fn) ~= "function" then fn, via = gfn("SendAddonMessage"), "SendAddonMessage" end
 	end
 	step.via = via
+	if step.kind == "chat" and PUBLIC[step.chat] and not run.public then
+		step.skipped = "public chat line not sent (other players would see it)"
+		return
+	end
 	local target = targetFor(step)
 	if (step.chat == "CHANNEL" and target == nil) or (step.chat == "WHISPER" and target == nil) then
 		step.skipped = "no target (" .. step.chat .. ")"
@@ -340,7 +348,7 @@ local function sequence(run, list, i, after)
 	L.After(GAP, function() sequence(run, list, i + 1, after) end)
 end
 
-function G.SendMatrixPress()
+function G.SendMatrixPress(opts)
 	local button = "Send matrix"
 	if S.run then say(button .. ": a run is under way (about 45 seconds)."); return end
 	if L.InCombat() then say(button .. ": leave combat first. Nothing was sent."); return end
@@ -353,7 +361,7 @@ function G.SendMatrixPress()
 	S.chan = ci and type(ci[1]) == "number" and ci[1] > 0 and ci[1] or nil
 	local en = rawget(_G, "Enum")
 	local rt = type(en) == "table" and type(en.AddOnRestrictionType) == "table" and en.AddOnRestrictionType.Chat or nil
-	local run = { t0 = L.Now(), steps = {}, events = {}, sizes = {}, pre = {
+	local run = { t0 = L.Now(), steps = {}, events = {}, sizes = {}, public = type(opts) == "table" and opts.public == true, pre = {
 		restricted = first(tfn("C_ChatInfo", "AreOutgoingAddonChatMessagesRestricted")),
 		lockdown = first(tfn("C_ChatInfo", "InChatMessagingLockdown")),
 		chatRestrictionActive = (function()
