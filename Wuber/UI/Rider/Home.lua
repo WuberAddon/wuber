@@ -923,6 +923,7 @@ local function syncTellDock(s)
 	local t = s and s.empty and s.empty.wanted and s.empty.wanted.tell; if not t then return false end
 	local prev = t.dockHold
 	if not (t:IsShown() and s.empty:IsShown() and s.empty.wanted:IsShown()) then t.dockHold = nil
+	elseif ui.coaching then t.dockHold = true
 	else
 		local tb, tt, cb, ct = N(t:GetBottom()), N(t:GetTop()), N(s.clip:GetBottom()), N(s.clip:GetTop())
 		t.dockHold = (not (not (tb and tt and cb and ct) or (tb >= cb - 0.5 and tt <= ct + 0.5))) or nil
@@ -1386,7 +1387,7 @@ local function buildHome(body)
 		local ud, udest = nil, nil
 		if not f then ud, udest = usualRide() end
 		local u, rc = s.usual, s.raidCard
-		s.listTop = UI.LIST_PAD
+		s.listTop = (#list > 0 or hiddenN > 0) and math.max(0, UI.LIST_PAD - 4) or UI.LIST_PAD
 		local headExtra, drawnLines = 0, N(Try(s.header, "GetNumLines")) or 1
 		if s.header.wuberWrapped or drawnLines >= 2 then
 			local lines = math.max(2, N(s.header.wuberLines) or 2, drawnLines)
@@ -1754,7 +1755,7 @@ local function buildHome(body)
 				end
 				local hint = false
 				if mapHintOn then
-					if need(top, true) <= room then
+					if not f and need(top, true) <= room then
 						hint = true
 					elseif not plain and need(plainTop, true) <= room then
 						dropDisc()

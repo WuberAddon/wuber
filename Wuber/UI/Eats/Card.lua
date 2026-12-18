@@ -636,6 +636,7 @@ local function reveal(viewH, scroll)
 				return 0
 			end
 			-- the list's top at t: Order whole and clear of the fades, scored by lines cut at the two edges, then by how far it moves
+			local topFits = (oB - y0) <= viewH - FADE + 0.5
 			local best, bestScore
 			local function try(t)
 				t = math.max(0, math.floor(t + 0.5))
@@ -643,10 +644,12 @@ local function reveal(viewH, scroll)
 				if oT < t + (t > 0 and FADE or 0) - 0.5 or oB > b - FADE + 0.5 then return end
 				-- an edge past the card (above it but under the list's top, or under the gap after it) may cut the list's other rows
 				local away = ((t > 0 and t < y0 - 8) and 1 or 0) + ((b > y0 + h + 8) and 1 or 0)
-				local score = (cuts(t) + cuts(b) + away) * 100000 + math.abs(t - scroll)
+				local hideTop = (topFits and t > y0 + 0.5) and 2 or 0
+				local score = (hideTop + cuts(t) + cuts(b) + away) * 100000 + math.abs(t - scroll)
 				if not bestScore or score < bestScore then best, bestScore = t, score end
 			end
 			try(scroll)
+			try(y0)
 			try(y0 - 4)
 			for _, p in ipairs(parts) do
 				try(p[1] - 2) try(p[2] + 2)

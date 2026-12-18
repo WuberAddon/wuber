@@ -491,12 +491,12 @@ local function drawKind(sh, c, kind, y)
 		if is261 then
 			parts[#parts + 1] = ch.ready and WORDS.ready or WORDS.mto
 		end
-		y = putLeft(h, subF, #parts > 0 and table.concat(parts, " \194\183 ") or false, y)
+		y = putLeft(h, subF, #parts > 0 and table.concat(parts, " \194\183 ") or false, y - GAP + 2)
 		stepF:SetValue(st[kind], st[kind] > 0, sh.total() < Eats.EATS.MAX_STACKS)
 		anchor(stepF, "TOPRIGHT", h, "TOPRIGHT", 0, -top)
 		stepF:Show()
 		mark(top, top + STEP_H)
-		y = math.max(y, top + STEP_H) + GAP
+		y = math.max(y - GAP, top + STEP_H) + GAP
 	else
 		st[idKey] = nil
 		local name = kind == "water" and W.L["Conjured water"] or W.L["Conjured food"] -- drawn in the sheet's T.Para stack line (wraps; the card grows)

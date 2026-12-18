@@ -27,7 +27,11 @@ function W.Print(...)
 	for i = 1, #parts do parts[i] = tostring(parts[i]) end
 	local text = "|cffffffffWuber|r: " .. table.concat(parts, " ")
 	local f = DEFAULT_CHAT_FRAME
-	if f and f.AddMessage then f:AddMessage(text) else print(text) end
+	if f and f.AddMessage then
+		if not pcall(f.AddMessage, f, text) then print(text) end
+	else
+		print(text)
+	end
 end
 
 local seenErrors, errorCount = {}, 0
@@ -247,12 +251,19 @@ end
 -- (A name without a "-" has one key for good: nothing in it depends on the realm, so the answer is kept per spelling. A name
 -- with a "-" may end in our own realm, which the game can still be telling us late, so it is worked out every time.)
 local keyOf, keyCount = {}, 0
+local keyHyphen, keyHyphenCount, keyHyphenRealm = {}, 0, nil
 function W.Key(name)
 	local plain = W.Str(name)
 	if not plain then return nil end
 	local cacheable = not plain:find("-", 1, true)
 	if cacheable then
 		local hit = keyOf[plain]
+		if hit ~= nil then return hit or nil end
+	else
+		local r = type(GetNormalizedRealmName) == "function" and W.Str(GetNormalizedRealmName())
+			or (type(GetRealmName) == "function" and W.Str(GetRealmName())) or ""
+		if r ~= keyHyphenRealm then keyHyphen, keyHyphenCount, keyHyphenRealm = {}, 0, r end
+		local hit = keyHyphen[plain]
 		if hit ~= nil then return hit or nil end
 	end
 	name = W.SplitName(plain)
@@ -264,6 +275,10 @@ function W.Key(name)
 		if keyCount >= 4000 then keyOf, keyCount = {}, 0 end
 		keyOf[plain] = k or false
 		keyCount = keyCount + 1
+	else
+		if keyHyphenCount >= 2000 then keyHyphen, keyHyphenCount = {}, 0 end
+		keyHyphen[plain] = k or false
+		keyHyphenCount = keyHyphenCount + 1
 	end
 	return k
 end
