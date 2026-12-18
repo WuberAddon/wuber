@@ -71,20 +71,20 @@ not the folder.
 |---|---|---|
 | `Wuber/Core/` | 13 | 6930 |
 | `Wuber/Locales/` | 9 | 44576 |
-| `Wuber/Net/` | 39 | 25649 |
+| `Wuber/Net/` | 39 | 25663 |
 | `Wuber/Theme/` | 6 | 6852 |
 | `Wuber/FX/` | 4 | 3884 |
 | `Wuber/UI/` | 22 | 15390 |
 | `Wuber/UI/Rider/` | 17 | 14328 |
 | `Wuber/UI/Settings/` | 4 | 4970 |
 | `Wuber/UI/Map/` | 4 | 2674 |
-| `Wuber/Drive/` | 30 | 24225 |
+| `Wuber/Drive/` | 30 | 24231 |
 | `Wuber/UI/Driver/` | 17 | 18325 |
 | `Wuber/Eats/` | 11 | 2926 |
 | `Wuber/UI/Eats/` | 6 | 3085 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 191 | 176260 |
+| total | 191 | 176280 |
 
 ### Modules in load order
 
@@ -333,7 +333,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/driverlist/a_roster_test.lua`; standalone: no
 
 #### 31. Net.Requests
-`Wuber/Net/Requests.lua`, 445 lines. Driver side of a ride: incoming R, accept/decline, stages, queue places, cancels and ratings (W.AcceptRequest, W.SendStage, W.SendQueue...).
+`Wuber/Net/Requests.lua`, 456 lines. Driver side of a ride: incoming R, accept/decline, stages, queue places, cancels and ratings (W.AcceptRequest, W.SendStage, W.SendQueue...).
 
 - API: W.RestoreFinished, W.RestoreIncoming, W.AcceptRequest, W.DeclineRequest, W.SendStage, W.SendGift, W.SendQueue
 - Uses: Net.Base, Net.Beacons; Later: Net.BusyZones (W.BusyZones.Heard: an R's place, run time)
@@ -341,7 +341,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/requests_test.lua` (not written yet); standalone: no app) field 8 = the rider's own offer in copper, kept as ride.offer; nothing sends it yet.
 
 #### 32. Net.Rides
-`Wuber/Net/Rides.lua`, 1566 lines. Rider side of a ride: W.RequestRide/CancelRide/Rate/EndRide, stage tracking, arrival, auto-accept of invites and summons, the fare and trade-window payment, restoring a ride after /reload.
+`Wuber/Net/Rides.lua`, 1569 lines. Rider side of a ride: W.RequestRide/CancelRide/Rate/EndRide, stage tracking, arrival, auto-accept of invites and summons, the fare and trade-window payment, restoring a ride after /reload.
 
 - API: W.RideActive, W.AlreadyAt, W.RequestRide, W.CancelRide, W.EndRide, W.Rate, W.ClearRide, W.RequestWhisper, W.RequestMacro, W.CancelWhisper, W.CancelMacro, W.CheckArrival, CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare, W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR, W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start, W.Booking.Cancel, W.Booking.State
 - Uses: Net.Base, Net.Community, Net.Transport; Later: Net.Raincheck (W.Raincheck.ForDriver/Using/Used), Net.Bounty (W.Bounty.Mine/Cancel), Drive.Queue (DR.Classify)
@@ -1141,7 +1141,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/button_test.lua`; standalone: no
 
 #### 132. Drive.Net
-`Wuber/Drive/Net.lua`, 899 lines. Engine to network bridge (was Drive_Net.lua).
+`Wuber/Drive/Net.lua`, 905 lines. Engine to network bridge (was Drive_Net.lua).
 
 - API: W.Drive, DR.net, DR.NetDriver, DR.NetBeacon, DR.NetCheck, DR.NetAfterChange, DR.NetHeldBack, DR.ENGINE, DR.NetAttach, W.PassphraseOn, DR.PassWire, DR.PassHeard
 - Uses: (none); Later: Drive.Danger (DR.DangerLevel: beacon D field 18), Drive.Raincheck (DR.RaincheckRedeem: R field 7, A's last field), Drive.Rank (DR.RankCount: beacon D field 22)
