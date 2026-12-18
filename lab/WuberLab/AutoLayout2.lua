@@ -479,6 +479,41 @@ do
 			if M then pcall(M.Hide) end
 			restoreStage(W)
 		end })
+	-- (2.8.0) the three word sets of the 2.8.0 card (A plain, B fun, C short), each opened: the maintainer picks one, so all
+	-- three are looked at; the shown set is put back on hide (UI.WhatsNew.SETS280, NOTES["2.8.0"]; nothing in WuberDB)
+	for _, set in ipairs({ "A", "B", "C" }) do
+		local saved280
+		local function put280(M)
+			if saved280 then M.NOTES["2.8.0"] = saved280[1]; saved280 = nil end
+		end
+		screen({ id = "whatsnew_list_280" .. set:lower(), side = "rider", unfold = true,
+			title = "What's new card for 2.8.0, word set " .. set .. ", opened by [See what's new], over the phone",
+			need = gate("What's new card for 2.8.0, word set " .. set .. " (UI.WhatsNew.SETS280)", function(W)
+				local M = mod(W, "UI.WhatsNew")
+				return haveNews(W) and type(M.NOTES) == "table" and type(M.SETS280) == "table" and M.SETS280[set] ~= nil
+			end),
+			run = function(w)
+				local M = mod(w, "UI.WhatsNew")
+				w.db.coach = true
+				local Coach = mod(w, "UI.Coach")
+				if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+				w.UI.Show("home")
+				local F = w.UI.Fold
+				if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+				undo(function(W) pcall(M.Hide) put280(M) restoreStage(W) end)
+				clearStage(w)
+				saved280 = saved280 or { M.NOTES["2.8.0"] }
+				M.NOTES["2.8.0"] = M.SETS280[set]
+				if not M.Show("2.8.0", true) then return "the What's new card did not show" end
+				return true
+			end,
+			hide = function()
+				local W = L.W()
+				local M = mod(W, "UI.WhatsNew")
+				if M then pcall(M.Hide) put280(M) end
+				restoreStage(W)
+			end })
+	end
 end
 
 ---------------------------------------------------------------------------
