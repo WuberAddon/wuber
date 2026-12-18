@@ -139,6 +139,28 @@ function AuraMT:Turning()
 	return self.turning == true
 end
 
+local function tickAura(self)
+	local TH = W.Theme
+	if TH and TH.ReduceMotion and TH.ReduceMotion() then return end -- (#305) Reduce motion: the aura stands still
+	local now = type(GetTime) == "function" and (W.Num(GetTime()) or 0) or 0
+	local arcs = self.arcs
+	for i = 1, 3 do
+		local arc = arcs[i]
+		if arc.SetRotation then
+			local p = AURA_PERIODS[i]
+			local ap = math.abs(p)
+			local turn = (now % ap) / ap
+			local dir = p < 0 and -1 or 1
+			arc:SetRotation(dir * turn * TWO_PI + AURA_ANGLES[i])
+		end
+	end
+end
+
+local function auraOnUpdate(self)
+	local ok = pcall(tickAura, self)
+	if not ok then self:Hide() end
+end
+
 local function Aura(host, inner)
 	local frame = NewFrame("Frame", host)
 	frame:SetPoint("CENTER", host, "CENTER", 0, 0)
@@ -165,24 +187,8 @@ local function Aura(host, inner)
 	local driver = NewFrame("Frame", frame)
 	driver:EnableMouse(false)
 	driver:Hide()
-	driver:SetScript("OnUpdate", function()
-		local ok = pcall(function()
-			local TH = W.Theme
-			if TH and TH.ReduceMotion and TH.ReduceMotion() then return end -- (#305) Reduce motion: the aura stands still
-			local now = type(GetTime) == "function" and (W.Num(GetTime()) or 0) or 0
-			for i = 1, 3 do
-				local arc = arcs[i]
-				if arc.SetRotation then
-					local p = AURA_PERIODS[i]
-					local ap = math.abs(p)
-					local turn = (now % ap) / ap
-					local dir = p < 0 and -1 or 1
-					arc:SetRotation(dir * turn * TWO_PI + AURA_ANGLES[i])
-				end
-			end
-		end)
-		if not ok then driver:Hide() end
-	end)
+	driver.arcs = arcs
+	driver:SetScript("OnUpdate", auraOnUpdate)
 
 	local aura = setmetatable({
 		frame = frame,
