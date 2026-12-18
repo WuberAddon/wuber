@@ -466,7 +466,32 @@ local function drawOn(card)
 	if card:IsVisible() and type(offer) == "table" and type(offer.Hide) == "function" then Eats.Safe("card-offer", offer.Hide, true) end
 end
 
+-- (2.8.0) a ride or a booking on: the card gives way, as the other cards on Ride home do. Its order sheet closes with it
+-- (nothing is lost: the order and the Mages stay in Eats; the card comes back, closed, when the ride or booking is over)
+local function rideOrBooking()
+	local K = W.modules["UI.Kit"] and W.Mod("UI.Kit") or nil
+	if type(K) == "table" and type(K.rideActive) == "function" and type(K.rideView) == "function" then
+		local okR, on = pcall(function() return K.rideActive(K.rideView()) end)
+		if okR and on then return true end
+	end
+	local B = W.Booking
+	if type(B) == "table" and type(B.State) == "function" then
+		local okB, bs = pcall(B.State)
+		if okB and type(bs) == "table" and bs.active then return true end
+	end
+	return false
+end
+
 local function draw(card)
+	if Eats.CardState() == "on" and rideOrBooking() then
+		card.isOpen = false
+		if card.shop and card.shop.st then
+			card.shop.st.mode, card.shop.st.mage = "list", nil
+		end
+		hideOn(card)
+		card:Hide()
+		return
+	end
 	if Eats.CardState() == "on" then
 		drawOn(card)
 		return
@@ -564,6 +589,7 @@ end
 
 W.Listen("EATS", function() Eats.RefreshCard() end)
 W.Listen("SETTINGS", function() Eats.RefreshCard() end)
+W.Listen("RIDE", function() if Eats.IsOn() then Eats.Safe("card-ride", Eats.RefreshCard) end end) -- (2.8.0) a ride or booking starting or ending
 W.On("PLAYER_REGEN_ENABLED", function()
 	local any = false
 	for _, card in ipairs(cards) do
