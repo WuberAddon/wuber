@@ -2529,6 +2529,205 @@ def gold_marks_main(args):
     return 0
 
 
+# ---------------------------------------------------------------------------
+# 2.8.1 BALLER MODE textures: Silver Badge (flat badge style) & Gold Aviator Shades (shades ONLY + sparkle)
+# ---------------------------------------------------------------------------
+#
+#     python tools/make_media.py --baller
+#
+#   Media/badge_baller_silver.tga  64 x 64: flat silver rounded-square badge tile with a crisp white
+#                                  aviator-shades glyph (for riders who use BALLER MODE).
+#   Media/fx/baller_shades.tga     128 x 128: gold aviator sunglasses with dark tinted lenses, diagonal
+#                                  sheen and a soft 4-point sparkle at the upper-right rim (over-head
+#                                  nameplate mark; shades ONLY, no coin, no diamond, no crown).
+BALLER_SILVER_TILE = ("#E9ECF4", "#6B7082")   # silver badge tile, top-left to bottom-right
+BALLER_SILVER_RIM = "#FFFFFF"
+BALLER_GOLD_FRAME = ("#FFF6D0", "#F9C53E", "#A86D00")  # gold aviator metal rim (matches GOLD_RING)
+BALLER_LENS = ("#2B2317", "#120E08", "#3D2B0D")        # dark smoked amber-tinted aviator glass
+
+# Classic aviator silhouette on the 24x24 grid (even-odd fill): brow bar, nose bridge, two teardrop lenses
+# For the small flat silver badge glyph, bold & unmistakable even at 14 px.
+BALLER_SHADES_GLYPH = (
+    "M1.2 7.6h21.6a0.95 0.95 0 0 1 0 1.9h-1.2l-0.4 1.2"
+    "c-0.6 3.6-2.5 6.0-5.4 6.0c-2.0 0-3.1-1.3-3.8-3.3"
+    "c-0.7 2.0-1.8 3.3-3.8 3.3c-2.9 0-4.8-2.4-5.4-6.0l-0.4-1.2H1.2a0.95 0.95 0 0 1 0-1.9z"
+    "M8.9 9.6c0.9 0 1.3 0.5 1.3 1.4c0 1.6-0.5 3.6-2.0 3.6c-1.8 0-3.0-1.5-3.2-3.6c-0.1-0.9 0.4-1.4 1.3-1.4z"
+    "M17.7 9.6c0.9 0 1.4 0.5 1.3 1.4c-0.2 2.1-1.4 3.6-3.2 3.6c-1.5 0-2.0-2.0-2.0-3.6c0-0.9 0.4-1.4 1.3-1.4z"
+)
+
+
+def _baller_teardrop(cx, cy, mirror=False, scale=1.0):
+    """Smooth aviator teardrop lens polygon in 128x128 coordinates, centred near (cx, cy)."""
+    pts = [
+        (-22, -13), (-16, -15), (-4, -15), (10, -14), (20, -11), (22, -4),
+        (20, 6), (14, 15), (4, 21), (-7, 21), (-15, 16), (-20, 7),
+        (-22, -4),
+    ]
+    n = len(pts)
+    out = []
+    for i in range(n):
+        p0 = pts[(i - 1) % n]
+        p1 = pts[i]
+        p2 = pts[(i + 1) % n]
+        p3 = pts[(i + 2) % n]
+        for k in range(8):
+            t = k / 8.0
+            t2, t3 = t * t, t * t * t
+            x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2
+                       + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3)
+            y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2
+                       + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+            if mirror:
+                x = -x
+            out.append((cx + x * scale, cy + y * scale))
+    return out
+
+
+def baller_silver_badge(px=64):
+    """Media/badge_baller_silver.tga: 64x64 flat silver rounded-square badge with a crisp white shades glyph."""
+    P = Paint(px)
+    side = BADGE_SIDE * px / 64.0
+    paint_tile(P, side, BALLER_SILVER_TILE)
+    size = P.size
+    sd = side * SS
+    x0 = (size - sd) / 2.0
+    m = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(m).rounded_rectangle(
+        [x0 + 1.2 * SS, x0 + 1.2 * SS, x0 + sd - 1.2 * SS, x0 + sd - 1.2 * SS],
+        radius=sd * 20.5 / 84.0, outline=255, width=max(1, int(round(1.6 * SS))),
+    )
+    P.over(_cov(m), _rgb(BALLER_SILVER_RIM), 0.35)
+    gs = 0.80 * side * SS
+    g0 = (size - gs) / 2.0
+    P.over(_cov(glyph_mask(size, BALLER_SHADES_GLYPH, "", (g0, g0 + 0.6 * SS, gs), 2.0, 0.0)), WHITE_F)
+    return P.image()
+
+
+def baller_shades(px=128):
+    """Media/fx/baller_shades.tga: 128x128 gold aviator sunglasses with soft sparkle (shades ONLY)."""
+    import numpy as np
+    P = Paint(px)
+    size = P.size
+    sc = px / 128.0
+    k = SS * sc
+
+    def pt(x, y):
+        return (x * k, y * k)
+
+    def poly(pts):
+        return [pt(x, y) for x, y in pts]
+
+    left_outer = _baller_teardrop(36.0, 68.0, mirror=True, scale=1.08)
+    right_outer = _baller_teardrop(92.0, 68.0, mirror=False, scale=1.08)
+    left_inner = _baller_teardrop(36.0, 68.0, mirror=True, scale=0.90)
+    right_inner = _baller_teardrop(92.0, 68.0, mirror=False, scale=0.90)
+
+    # 1. Soft dark bronze backing contour for clean contrast on both bright sky and dark dungeon scenes
+    shadow_m = Image.new("L", (size, size), 0)
+    sd = ImageDraw.Draw(shadow_m)
+    sd.polygon(poly(left_outer), fill=255)
+    sd.polygon(poly(right_outer), fill=255)
+    sd.line([pt(10.0, 52.0), pt(118.0, 52.0)], fill=255, width=int(round(6.8 * k)))
+    sd.ellipse([pt(7.2, 48.6), pt(14.0, 55.4)], fill=255)
+    sd.ellipse([pt(114.0, 48.6), pt(120.8, 55.4)], fill=255)
+    sd.arc([pt(50.0, 56.0), pt(78.0, 82.0)], start=205, end=335, fill=255, width=int(round(6.2 * k)))
+    shadow_blur = shadow_m.filter(ImageFilter.GaussianBlur(2.2 * k))
+    P.over(_cov(shadow_blur), _rgb("#1E1202"), 0.55)
+
+    # 2. Gold outer rims, hinges & double bridge
+    frame_m = Image.new("L", (size, size), 0)
+    fd = ImageDraw.Draw(frame_m)
+    fd.polygon(poly(left_outer), fill=255)
+    fd.polygon(poly(right_outer), fill=255)
+    fd.rounded_rectangle([pt(7.5, 51.0), pt(16.5, 58.0)], radius=int(round(2.4 * k)), fill=255)
+    fd.rounded_rectangle([pt(111.5, 51.0), pt(120.5, 58.0)], radius=int(round(2.4 * k)), fill=255)
+    fd.line([pt(11.0, 52.5), pt(117.0, 52.5)], fill=255, width=int(round(4.6 * k)))
+    fd.arc([pt(51.0, 57.5), pt(77.0, 82.0)], start=205, end=335, fill=255, width=int(round(4.2 * k)))
+    gold_grad = css_gradient(size, (0, 46 * k, size, 52 * k), 145,
+                             [(0.0, BALLER_GOLD_FRAME[0]), (0.48, BALLER_GOLD_FRAME[1]), (1.0, BALLER_GOLD_FRAME[2])])
+    P.over(_cov(frame_m), gold_grad)
+
+    brow_m = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(brow_m).line([pt(13.0, 51.2), pt(115.0, 51.2)], fill=255, width=max(1, int(round(1.5 * k))))
+    P.over(_cov(brow_m), _rgb("#FFFBE6"), 0.85)
+
+    # 3. Dark smoked amber-gold tinted aviator lenses
+    for lens_pts, lcx in ((left_inner, 36.0), (right_inner, 92.0)):
+        lm = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(lm).polygon(poly(lens_pts), fill=255)
+        lcov = _cov(lm)
+        lens_grad = css_gradient(
+            size,
+            ((lcx - 22) * k, 52 * k, 44 * k, 40 * k),
+            162,
+            [(0.0, BALLER_LENS[0]), (0.58, BALLER_LENS[1]), (1.0, BALLER_LENS[2])],
+        )
+        P.over(lcov, lens_grad)
+
+        sheen1 = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(sheen1).polygon(poly([
+            (lcx - 16, 48), (lcx - 6, 48), (lcx - 18, 86), (lcx - 26, 86),
+        ]), fill=255)
+        P.over(lcov * _cov(sheen1), _rgb("#FFF4CC"), 0.24)
+
+        sheen2 = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(sheen2).polygon(poly([
+            (lcx - 2, 48), (lcx + 2.5, 48), (lcx - 10, 86), (lcx - 14.5, 86),
+        ]), fill=255)
+        P.over(lcov * _cov(sheen2), _rgb("#FFEBA8"), 0.16)
+
+        bounce = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(bounce).ellipse([pt(lcx - 12, 74), pt(lcx + 12, 92)], fill=255)
+        bounce = bounce.filter(ImageFilter.GaussianBlur(3.2 * k))
+        P.over(lcov * _cov(bounce), _rgb("#F9C53E"), 0.18)
+
+    # 4. Soft 4-point sparkle glint off the upper-right lens rim (shades ONLY!)
+    sx, sy = 109.0, 44.0
+    yy, xx = np.mgrid[0:size, 0:size]
+    dist = np.hypot(xx - sx * k, yy - sy * k) / (16.5 * k)
+    halo = np.clip(1.0 - dist, 0.0, 1.0) ** 2.4
+    P.over(halo, _rgb("#FFE799"), 0.55)
+
+    def spark_poly(cx, cy, r_out, r_in):
+        pts = []
+        for i in range(8):
+            r = r_out if i % 2 == 0 else r_in
+            a = math.radians(-90 + i * 45)
+            pts.append(pt(cx + r * math.cos(a), cy + r * math.sin(a)))
+        return pts
+
+    sp_outer = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(sp_outer).polygon(spark_poly(sx, sy, 14.0, 2.5), fill=255)
+    P.over(_cov(sp_outer), _rgb("#FFF4C2"), 0.92)
+    sp_core = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(sp_core).polygon(spark_poly(sx, sy, 8.0, 1.6), fill=255)
+    P.over(_cov(sp_core), WHITE_F, 1.0)
+
+    lx, ly = 22.0, 56.0
+    sp_tiny = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(sp_tiny).polygon(spark_poly(lx, ly, 5.2, 1.0), fill=255)
+    P.over(_cov(sp_tiny), WHITE_F, 0.85)
+
+    return P.image()
+
+
+BALLER_TEXTURES = [
+    ("badge_baller_silver", baller_silver_badge),
+    ("fx/baller_shades", baller_shades),
+]
+
+
+def baller_main():
+    """python tools/make_media.py --baller: writes and checks the two BALLER MODE textures."""
+    for name, fn in BALLER_TEXTURES:
+        img = fn().convert("RGBA")
+        path = os.path.join(OUT, name + ".tga")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        write_tga(img, path)
+        print(check(name, img))
+    return 0
+
+
 TEXTURES = [
     ("rounded", rounded),
     ("rounded_edge", rounded_edge),  # 2.6.0: the flat cards' 1 px edge
@@ -2592,7 +2791,7 @@ TEXTURES = [
     ("chevron", chevron_glyph),
     ("click", click_glyph),  # the Clickers tab
     ("soulshard", soulshard),  # 2.6.0: the soul shard picture, design C (still; the turning sheet is Media/fx/soulshard)
-] + PHONE_TEXTURES + FLATFX_TEXTURES + GOLD_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects; the gold marks
+] + PHONE_TEXTURES + FLATFX_TEXTURES + GOLD_TEXTURES + BALLER_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects; the gold marks; 2.8.1: BALLER MODE
 
 
 def fonts():
@@ -2634,6 +2833,8 @@ def main():
         return crown_gold_main(sys.argv[2:])
     if sys.argv[1:2] == ["--gold-marks"]:
         return gold_marks_main(sys.argv[2:])
+    if sys.argv[1:2] == ["--baller"]:
+        return baller_main()
     only = set(sys.argv[1:])
     if not only:
         print("fonts:", ", ".join(fonts()) or "none")
