@@ -9,7 +9,7 @@
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
 --   self-opening thing already up that it waits for). Read-only. Each thing keeps its own extra rules.
 -- Internals: BEZEL, BODY_H, CARD_GAP, CARD_H, ENDED, HOME_H, INNER, ISLAND_H, ISLAND_W, LIST_TOP, MAP_H, N,
---   PAD, PHONE_H, PHONE_W, REFRESH_GAP, REQUEST_TIMEOUT, RIDE_RANK, S, SHEET_TOP, STATUS_H, TOP_H, WIN_H,
+--   PAD, PHONE_H, PHONE_W, REFRESH_GAP, REQUEST_TIMEOUT, RIDE_RANK, S, SEARCH_H, CHIP_ROW_H, CHIP_H, SHEET_HIDDEN, SHEET_TOP, STATUS_H, TOP_H, WIN_H,
 --   WIN_W, call, cancellable, clamp, driverView, duration, inCombat, inGroup, inGroupWith, macroSafe,
 --   money, myKey, now, onNetwork, ordinal, prominence, rideActive, rideView, safeScript, setShown, ui,
 --   WIDE_W, inRaid, threeSlice (the Fold's 3-slice backgrounds: UI.Phone, UI.Settings.Panel), WinH, BodyH, PhoneH, SetWinH
@@ -57,8 +57,14 @@ local BODY_H = WIN_H - TOP_H
 local PAD = 18
 local INNER = WIN_W - PAD * 2
 local CARD_H, CARD_GAP = 64, 8 -- calm two-line rows (the author's pick, 01 v2)
-local MAP_H, SHEET_TOP = 212, 170
-local LIST_TOP = 128 -- the list's clip starts here; its content is inset by UI.LIST_PAD so glows fit
+-- (2.8.1) Ride home: a smaller map (the sheet starts at 120, was 170) and a handle that pulls the sheet up over it.
+-- SHEET_HIDDEN: the sheet's top while the map is hidden: the window's drag strip takes the mouse over the page's top 56
+-- (UI.Window HEAD.h; the place pill and the round header buttons sit in it), and the handle's 32 high target starts 14 over
+-- the sheet's edge, so 70 keeps all of it clear of the strip. The map panel keeps the 42 it always had under the sheet's top.
+local SHEET_TOP, SHEET_HIDDEN = 120, 70
+local MAP_H = SHEET_TOP + 42
+local LIST_TOP = 114 -- the list's clip starts here; its content is inset by UI.LIST_PAD so glows fit (2.8.1: was 128)
+local SEARCH_H, CHIP_ROW_H, CHIP_H = 38, 32, 26 -- (2.8.1) "Where to?" 38 high (was 46); place chips drawn 26 (was 30) in a 32 high hit row
 UI.LIST_PAD = 14
 local REQUEST_TIMEOUT = 40
 local REFRESH_GAP = 0.25 -- at most 4 refreshes a second
@@ -253,6 +259,7 @@ UI.Prominence = prominence
 
 local function sortDrivers(list)
 	table.sort(list, function(a, b)
+		if (a.vig == true) ~= (b.vig == true) then return a.vig == true end
 		local oa, ob = STATE_ORDER[a.state] or 3, STATE_ORDER[b.state] or 3
 		if oa ~= ob then return oa < ob end
 		if a.price ~= b.price then return a.price < b.price end
@@ -785,6 +792,8 @@ end
 Mod.RIDE_RANK = RIDE_RANK
 Mod.S = S
 Mod.SHEET_TOP = SHEET_TOP
+Mod.SHEET_HIDDEN = SHEET_HIDDEN
+Mod.SEARCH_H, Mod.CHIP_ROW_H, Mod.CHIP_H = SEARCH_H, CHIP_ROW_H, CHIP_H
 Mod.STATUS_H = STATUS_H
 Mod.TOP_H = TOP_H
 Mod.WIN_H = WIN_H

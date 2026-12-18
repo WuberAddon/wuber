@@ -211,7 +211,10 @@ test("speed: (wins 2) the driver console reads its rows a few times a minute whe
 		end
 		return getTop(self, ...)
 	end
-	w:advance(60)
+	for _ = 1, 60 do
+		w:advance(1)
+		d.W.Driver.RefreshNow()
+	end
 	sc.content.GetTop = getTop
 	print(string.format("speed: quiet console, a minute: %d redraws gave the list its rows, %d read them", snaps, reads))
 	ok(snaps >= 30, "control: the console redraws (" .. snaps .. ")")
@@ -237,9 +240,9 @@ test("speed: (wins 2) on a busy console every redraw's stops are the ones a fres
 	local proto = tostring(W.PROTO)
 	for i = 1, 6 do
 		w:inject("Rider" .. string.char(96 + i) .. " Lift", "Q~" .. proto .. "~0", "WHISPER", d)
-		w:advance(4)
+		for _ = 1, 4 do w:advance(1) W.Driver.RefreshNow() end
 	end
-	w:advance(20)
+	for _ = 1, 20 do w:advance(1) W.Driver.RefreshNow() end
 	sc.Snap = real
 	ok(checks >= 20, "control: the console redrew while riders asked (" .. checks .. ")")
 	eq(#bad, 0, "no redraw rested on stops a fresh reading would not give: " .. table.concat(bad, " | "))

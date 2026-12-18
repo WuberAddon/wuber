@@ -140,17 +140,32 @@ local function eachRow(fn, t, fb)
 	end
 end
 
+local orderMe, orderFn
 local function byOrder(me)
-	return function(a, b)
-		local ha, hb = pairHash(me, a.key), pairHash(me, b.key)
-		if ha ~= hb then return ha < hb end
-		return a.key < b.key
+	if orderMe ~= me then
+		orderMe = me
+		orderFn = function(a, b)
+			local ha, hb = pairHash(me, a.key), pairHash(me, b.key)
+			if ha ~= hb then return ha < hb end
+			return a.key < b.key
+		end
 	end
+	return orderFn
 end
 
 local function interval(size)
 	return size > K.FAST_ABOVE and K.CHECK_FAST or K.CHECK_EVERY
 end
+
+local function wipeArr(t)
+	for i = #t, 1, -1 do t[i] = nil end
+end
+local function wipeMap(t)
+	for k in pairs(t) do t[k] = nil end
+end
+
+local scratchUpdated, scratchOlds, scratchFiltered = {}, {}, {}
+local ringBuf = { members = {}, set = {}, targets = {}, tset = {}, place = nil, size = 0, window = K.SILENT_MIN, interval = K.CHECK_EVERY, rows = {} }
 
 -- The ring and the targets of this second. b: my beacon (nil: not an open driver).
 local function compute(b)
@@ -159,46 +174,78 @@ local function compute(b)
 	S.ringAt = t
 	local ring = EMPTY
 	if b then
-		local updated, olds, all = {}, {}, {}
+		local updated, olds = scratchUpdated, scratchOlds
+		local all, set, targets, tset = ringBuf.rows, ringBuf.set, ringBuf.targets, ringBuf.tset
+		wipeArr(updated)
+		wipeArr(olds)
+		wipeMap(all)
+		wipeMap(set)
+		wipeArr(targets)
+		wipeMap(tset)
 		local mine = b.dest
-		eachRow(function(d)
-			if d.key and d.key ~= me and d.addr then
+		local offlineUntil, chanHeard = B.fb.offlineUntil, B.fb.chanHeard
+		for key, d in pairs(W.drivers) do
+			local off = offlineUntil[key]
+			if not (off and t < off) and not d.told and d.key and d.key ~= me and d.addr then
 				all[d.key] = d
 				if d.ver and W.VerAtLeast(d.ver, K.MIN_VER) then
 					updated[#updated + 1] = d
 				elseif W.SamePlace(d.dest, mine) then
-					-- (an older version who posted on the channel lately hears my D and my X there: no whisper to her)
-					local heardOn = B.fb.chanHeard[d.key]
+					local heardOn = chanHeard[d.key]
 					if not (heardOn and t - heardOn < B.NETK.CHANNEL_FRESH) then olds[#olds + 1] = d end
 				end
 			end
-		end, t, B.fb)
+		end
+		if W.hiddenDrivers then
+			for key, d in pairs(W.hiddenDrivers) do
+				if not W.drivers[key] then
+					local off = offlineUntil[key]
+					if not (off and t < off) and not d.told and d.key and d.key ~= me and d.addr then
+						all[d.key] = d
+						if d.ver and W.VerAtLeast(d.ver, K.MIN_VER) then
+							updated[#updated + 1] = d
+						elseif W.SamePlace(d.dest, mine) then
+							local heardOn = chanHeard[d.key]
+							if not (heardOn and t - heardOn < B.NETK.CHANNEL_FRESH) then olds[#olds + 1] = d end
+						end
+					end
+				end
+			end
+		end
 		local order = byOrder(me)
 		local members, place = updated, nil
 		if #updated >= K.RING_MAX then
-			members = {}
-			for _, d in ipairs(updated) do
+			members = scratchFiltered
+			wipeArr(members)
+			for i = 1, #updated do
+				local d = updated[i]
 				if W.SamePlace(d.dest, mine) then members[#members + 1] = d end
 			end
 			place = mine
 		end
-		table.sort(members, order)
-		while #members > K.RING_MAX do table.remove(members) end
-		local set, targets, tset = {}, {}, {}
-		for _, d in ipairs(members) do
+		if #members > 1 then table.sort(members, order) end
+		while #members > K.RING_MAX do members[#members] = nil end
+		local outMembers = ringBuf.members
+		wipeArr(outMembers)
+		for i = 1, #members do
+			local d = members[i]
+			outMembers[i] = d
 			set[d.key] = d
 			targets[#targets + 1] = d
 		end
-		table.sort(olds, order)
-		for _, d in ipairs(olds) do
+		if #olds > 1 then table.sort(olds, order) end
+		for i = 1, #olds do
 			if #targets >= K.RING_MAX then break end
-			targets[#targets + 1] = d
+			targets[#targets + 1] = olds[i]
 		end
-		for _, d in ipairs(targets) do tset[d.key] = true end
-		local size = #members
+		for i = 1, #targets do tset[targets[i].key] = true end
+		local size = #outMembers
 		local iv = interval(size)
-		ring = { members = members, set = set, targets = targets, tset = tset, place = place, size = size, interval = iv,
-			window = math.max(K.SILENT_MIN, math.ceil(K.SILENT_CYCLES * size * iv * (1 + K.JITTER))), rows = all }
+		ringBuf.place = place
+		ringBuf.size = size
+		ringBuf.interval = iv
+		ringBuf.window = math.max(K.SILENT_MIN, math.ceil(K.SILENT_CYCLES * size * iv * (1 + K.JITTER)))
+		ring = ringBuf
 	end
 	-- members that went: a bounce is counted at the hook; the rest left by her X or by silence
 	for key, at in pairs(S.lastAt) do

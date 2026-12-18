@@ -16,17 +16,44 @@ local call, now = BaseMod.call, BaseMod.now
 local str, num = W.Str, W.Num
 
 local MAX_EVENTS = 500
+local SESSION_CAP = 500
 local HINT_TTL = 1800
 local HOW_ORDER = { "channel", "whisper", "guild", "group", "helper", "directory", "advert", "gossip" }
 
 local loginAt = nil
 local sessionBooted = false
 local sessionBootKind = "login"
-local sessionHeard = {}
-local sessionDropped = {}
-local hints = {}
+local sessionHeard, sessionHeardN = {}, 0
+local sessionDropped, sessionDroppedN = {}, 0
+local hints, hintN, lastHintSweep = {}, 0, 0
 local sessionCounts = {}
 local pendingBoot = nil
+
+local function dropOldest(tbl)
+	local oldKey, oldAt
+	for k, v in pairs(tbl) do
+		local at = type(v) == "table" and v.at or nil
+		if at and (not oldAt or at < oldAt) then oldKey, oldAt = k, at end
+	end
+	if oldKey then
+		tbl[oldKey] = nil
+		return true
+	end
+	return false
+end
+
+local function sweepHints(t)
+	lastHintSweep = t
+	local n = 0
+	for k, h in pairs(hints) do
+		if t - h.at > HINT_TTL then
+			hints[k] = nil
+		else
+			n = n + 1
+		end
+	end
+	hintN = n
+end
 
 local function stamp(t)
 	t = t or now()
@@ -84,7 +111,13 @@ end
 local function hint(key, how)
 	key, how = str(key), str(how)
 	if not key or key == "" or not how or how == "" then return end
-	hints[key] = { how = how, at = now() }
+	local t = now()
+	if not hints[key] then
+		if hintN >= 64 or t - lastHintSweep >= 60 then sweepHints(t) end
+		if hintN >= SESSION_CAP and dropOldest(hints) then hintN = hintN - 1 end
+		hintN = hintN + 1
+	end
+	hints[key] = { how = how, at = t }
 end
 
 local function heard(key, how)
@@ -92,19 +125,25 @@ local function heard(key, how)
 	if not key or key == "" then return end
 	local t = now()
 	local h = hints[key]
-	if (not how or how == "whisper") and h and t - h.at <= HINT_TTL then
-		how = h.how
+	if h then
+		hints[key] = nil
+		hintN = math.max(0, hintN - 1)
+		if (not how or how == "whisper") and t - h.at <= HINT_TTL then
+			how = h.how
+		end
 	end
-	hints[key] = nil
 	how = str(how) or "whisper"
 	local epoch, s = stamp(t)
 	if sessionDropped[key] then
 		local gap = math.floor(math.max(0, t - sessionDropped[key].at) + 0.5)
 		sessionDropped[key] = nil
+		sessionDroppedN = math.max(0, sessionDroppedN - 1)
 		if sessionHeard[key] then sessionHeard[key].at = t end
 		logEvent({ at = epoch, s = s, e = "back", how = how, key = key, gap = gap })
 	elseif not sessionHeard[key] then
+		if sessionHeardN >= SESSION_CAP and dropOldest(sessionHeard) then sessionHeardN = sessionHeardN - 1 end
 		sessionHeard[key] = { at = t, how = how }
+		sessionHeardN = sessionHeardN + 1
 		sessionCounts[how] = (sessionCounts[how] or 0) + 1
 		logEvent({ at = epoch, s = s, e = "heard", how = how, key = key })
 	end
@@ -118,7 +157,9 @@ local function dropped(key, secs)
 	local t = now()
 	local epoch, s = stamp(t)
 	local listed = num(secs) or math.floor(math.max(0, t - info.at) + 0.5)
+	if sessionDroppedN >= SESSION_CAP and dropOldest(sessionDropped) then sessionDroppedN = sessionDroppedN - 1 end
 	sessionDropped[key] = { at = t, how = info.how }
+	sessionDroppedN = sessionDroppedN + 1
 	logEvent({ at = epoch, s = s, e = "dropped", how = info.how, key = key, secs = listed })
 end
 

@@ -1861,9 +1861,10 @@ end
 -- The clock and the API
 ---------------------------------------------------------------------------
 
-local function step()
+local curBuf, heldPool = {}, {}
+local function step(b)
 	local t = now()
-	local driving = openDriver()
+	local driving = (b ~= nil) and (b ~= false) or (b == nil and openDriver())
 	if S.nKept > 0 then
 		for key, e in pairs(S.kept) do
 			if t - e.at > K.TAB_KEEP then S.kept[key], S.nKept = nil, S.nKept - 1 end
@@ -1883,17 +1884,28 @@ local function step()
 		if t - at >= K.X_KEEP then S.xAt[key] = nil end
 	end
 	if driving then
-		local cur = {}
+		for k in pairs(curBuf) do curBuf[k] = nil end
 		for key, d in pairs(W.drivers) do
-			if not d.told and d.heard and key ~= myKey() then cur[key] = { name = d.name, place = d.dest or "" } end
+			if not d.told and d.heard and key ~= myKey() then
+				local e = heldPool[key]
+				if not e then
+					e = {}
+					heldPool[key] = e
+				end
+				e.name, e.place = d.name, d.dest or ""
+				curBuf[key] = e
+			end
 		end
-		for key, e in pairs(S.held1 or {}) do
-			-- (only one who said X, or whose whisper bounced: a row that merely lapsed is left out of my tables, never told as gone)
-			local off = B().fb.offlineUntil[key]
-			if not cur[key] and not hidden(key) and (S.saidX[key] or (off and off > t)) then S.closed[key] = { name = e.name, place = e.place, at = t } end
+		if S.held1 then
+			for key, e in pairs(S.held1) do
+				-- (only one who said X, or whose whisper bounced: a row that merely lapsed is left out of my tables, never told as gone)
+				local off = B().fb.offlineUntil[key]
+				if not curBuf[key] and not hidden(key) and (S.saidX[key] or (off and off > t)) then S.closed[key] = { name = e.name, place = e.place, at = t } end
+			end
 		end
-		for key in pairs(cur) do S.closed[key] = nil end
-		S.held1 = cur
+		for key in pairs(curBuf) do S.closed[key] = nil end
+		if not S.held1 then S.held1 = {} else for k in pairs(S.held1) do S.held1[k] = nil end end
+		for k, v in pairs(curBuf) do S.held1[k] = v end
 	else
 		S.held1 = nil
 	end
@@ -1946,9 +1958,9 @@ end
 
 -- The beacon clock (hook in Net.Beacons tickBeacon, once a second): registers the kind M, then the upkeep of the
 -- subscriptions and of the provisional rows. Nothing while a switch is off.
-function Mod.tick()
+function Mod.tick(b)
 	if not Mod.ensure() then return end
-	local ok, err = pcall(step)
+	local ok, err = pcall(step, b)
 	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
 	trustCall("tick") -- the trust part's one-second clock (its checks of "she is gone" reports)
 end

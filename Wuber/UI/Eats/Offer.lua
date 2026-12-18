@@ -595,8 +595,13 @@ local function placeMark(f)
 	return false
 end
 
-function Mod.RefreshMark()
-	local n = #Eats.OpenCouriers()
+local function openCount()
+	if Eats.OpenCourierCount then return Eats.OpenCourierCount() end
+	return #Eats.OpenCouriers()
+end
+
+function Mod.RefreshMark(n)
+	n = n or openCount()
 	local want = n > 0 and W.db ~= nil and W.db.eatsMark ~= false and Eats.IsOn() and call(Eats.IsMage) ~= true
 		and not W.db.minimapHidden
 	local f = st.mark
@@ -617,7 +622,7 @@ end
 
 -- the open Mages counted again: a Mage newly open (after the login settle) may bring the hello card; none, the card goes
 local function couriersChanged()
-	local n = #Eats.OpenCouriers()
+	local n = openCount()
 	local was = st.open
 	st.open = n
 	if n > 0 and was == 0 then
@@ -631,7 +636,7 @@ local function couriersChanged()
 		local d = data(true)
 		if d then d.bought = true end
 	end
-	Mod.RefreshMark()
+	Mod.RefreshMark(n)
 end
 
 W.OnLogin(function()
@@ -652,7 +657,11 @@ W.On("BAG_UPDATE_DELAYED", function() Eats.Safe("offer-bags", noteBags) end)
 W.On("PLAYER_REGEN_ENABLED", function()
 	W.After(FIGHT_DELAY, function() Eats.Safe("offer-fight", Mod.Try, "fight") end)
 end)
-W.Listen("EATS", function() Eats.Safe("offer-eats", couriersChanged) end)
+W.Listen("EATS", function(what)
+	if what == "couriers" or what == "off" then
+		Eats.Safe("offer-eats", couriersChanged)
+	end
+end)
 W.Listen("MAYOPEN_CLOSED", function() Mod.Hide(true) end)
 W.Listen("PAGE", function()
 	if UI.IsShown and UI.IsShown() then Mod.Hide(true) end

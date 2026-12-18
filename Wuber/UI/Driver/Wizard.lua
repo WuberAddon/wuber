@@ -169,7 +169,7 @@ local function paintPerson(r, p, mode, picks)
 	end
 	-- (text fit group 6) a button wider than the word Add (its longer forms in French, Spanish...) takes a line of its own under the
 	-- words, at the right: the name and its line keep the row's width
-	local under = btnShown and btnW > 104
+	local under = btnShown and (btnW > 104 or (anyway == true and T.poppins == false))
 	r.btn:ClearAllPoints()
 	if under then r.btn:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -10, 8) else r.btn:SetPoint("RIGHT", r, "RIGHT", -10, 0) end
 	local right = (btnShown and not under) and -(btnW + 16) or -12
@@ -177,7 +177,8 @@ local function paintPerson(r, p, mode, picks)
 	r.sub:SetPoint("RIGHT", r, "RIGHT", right, 0)
 	r.sub.wuberRoom = INNER - 50 + right
 	r.sub:SetText(live or ROLE_TEXT[role])
-	T.FitOrWrap(r.sub) -- (again each paint: a line given more lines below starts from two)
+	r.sub.wuberShrinkFirst = nil -- wrap onto a second line instead of shrinking to one with SetWordWrap(false)
+	T.Lines(r.sub, 2) -- (again each paint: a line given more lines below starts from two)
 	if r.sub.wuberLines and not r.sub.wuberWrapped and T.poppins == false then D.WrapLines(r.sub, r.sub.wuberLines) end
 	-- (w4) a line the two lines still cut (a wider button leaves it less room) takes the lines it needs, up to 4
 	local need = r.sub.wuberWrapped and math.min(6, N(T.ParaLines(r.sub.wuberText or "", "caption", "regular", N(r.sub.wuberRoom) or 1e4, 1)) or 2) or 1

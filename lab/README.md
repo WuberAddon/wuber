@@ -384,6 +384,21 @@ hovers are not actions) and every Huh. `report\trail-latest.txt` also has **== T
 trail line, `HH:MM:SS | screen | action` (Huh lines marked `>>>`), to line up with the voice transcript.
 Tests: `lua5.1 test/trail_test.lua` (fake frames) and `node --test test` (the pattern finder).
 
+### Auto Huh (Lab bar, `WuberLabBar/AutoHuh.lua`)
+
+The tester does not have to press Huh for every odd moment. The module only reads: it listens to the lines the Lab already writes
+(`ride`, `ridef`, `trail`, messages, whispers, clicks, `fire`), looks at Wuber's trip list (`W.db.rides`) and hooks `W.Error`
+after the fact. When the state is contradictory or unusual it writes a Huh-style mark: one `huh` line
+(`HH:MM:SS AUTO <rule>: <what> -- last 30 s: <the trail summary>`) and, at most every 20 s, one screenshot (the Lab's own `L.Huh`).
+Nothing is sent, pressed or changed; a Lab fake ride is never marked; nothing is marked while the Auto check runs; the same mark
+is not repeated within 60 s; a session makes at most 60 marks. The rules: `declined_after_invite` (a ride with an invite,
+summon or portal, or one we had already joined, ends as declined), `sorry_while_driver_active` (the Sorry screen shows while a
+driver is invited, summoning, in the portal or arrived), `no_trip_row` (a ride landed and 10 s later has no trip row),
+`button_nothing` (Order or Request summon clicked and nothing happened in 5 s; needs the trail on, which the bar does at every
+login) and `caught_error` (Wuber caught an error). The marks end up in the same `huh` timeline lines as the tester's own, so
+`labreport` and the maintainer's play-report reader list both. New file: restart the game once. Test:
+`tests/lab/auto_huh_test.lua`.
+
 ## How to add a check
 
 Checks live in `WuberLab/Checks.lua` (and `Pretend.lua`; Wuber 2.3's probes in `Probes.lua`; the 2.3.0 fix round in `Checks9.lua`); `WuberLab/Run.lua` runs them. A

@@ -298,6 +298,28 @@ function W.RiderLabel(tier, rides)
 	return table.concat(parts, " \194\183 ")
 end
 
+-- 2.8.1 BALLER MODE Silver Badge: earned on the rider's first completed BALLER ride.
+function W.HasBallerBadge()
+	local db = W.db
+	return type(db) == "table" and db.ballerBadge ~= nil and db.ballerBadge ~= false
+end
+
+function W.AwardBallerBadge()
+	local db = W.db or W.InitDB()
+	local first = not (db.ballerBadge ~= nil and db.ballerBadge ~= false)
+	if first then
+		local stamp = 1
+		if type(time) == "function" then
+			local ok, v = pcall(time)
+			if ok and type(v) == "number" and v > 0 then stamp = v end
+		end
+		db.ballerBadge = stamp
+	end
+	db.ballerRides = (tonumber(db.ballerRides) or 0) + 1
+	W.Fire("BALLER_BADGE", first)
+	return first
+end
+
 -- Driver ranks (from verified summons): rung 1..5, title, nextAt (nil on the top rung).
 W.RANKS = W.LWords(function() return {
 	{ at = 0, title = "Learner", label = W.L["Learner"] },

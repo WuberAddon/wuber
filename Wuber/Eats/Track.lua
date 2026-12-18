@@ -83,6 +83,7 @@ local function yardsBetween(am, ax, ay, bm, bx, by)
 	return math.sqrt((xa - xb) ^ 2 + (ya - yb) ^ 2)
 end
 
+local scratchVec = nil
 -- a point of another map on this client's map (0..1 both ways), else nil
 local function onMyMap(map, x, y, mine)
 	if not (map and mine) then return nil end
@@ -90,7 +91,12 @@ local function onMyMap(map, x, y, mine)
 	local c, wx, wy = worldOf(map, x, y)
 	local cm = rawget(_G, "C_Map")
 	if not c or type(cm) ~= "table" or type(cm.GetMapPosFromWorldPos) ~= "function" or type(CreateVector2D) ~= "function" then return nil end
-	local ok, a, b = pcall(cm.GetMapPosFromWorldPos, c, CreateVector2D(wx, wy), mine)
+	if scratchVec and type(scratchVec.SetXY) == "function" then
+		scratchVec:SetXY(wx, wy)
+	else
+		scratchVec = CreateVector2D(wx, wy)
+	end
+	local ok, a, b = pcall(cm.GetMapPosFromWorldPos, c, scratchVec, mine)
 	local pos = type(b) == "table" and b or a
 	if not ok or type(pos) ~= "table" or type(pos.GetXY) ~= "function" then return nil end
 	local okXY, px, py = pcall(pos.GetXY, pos)
@@ -291,13 +297,13 @@ end
 -- Eats.TrackJoke(id) -> kind, line of the joke a real fact allows now (the buyer's), else nil. Best first: "nearby"
 -- (within Eats.TUNE.nearYards), "shortcut" (a jump into a capital), "lost" (the distance grew for lostFor),
 -- "stopped" (the same reported spot for stillFor). Each changes no number and asks nothing of the buyer.
-function Eats.TrackJoke(id)
+function Eats.TrackJoke(id, yd)
 	local t = tracks[W.Plain(id) or ""]
 	local p = t and t.peer
 	if not (t and t.role == "buyer" and p and p.map) then return nil end
 	local now = clock()
 	if now - p.at > EATS.PIN_FADE then return nil end -- (only on a fresh position)
-	local yd = Eats.Distance(id)
+	if yd == nil then yd = Eats.Distance(id) end
 	if yd and yd <= Eats.TUNE.nearYards then return "nearby", WORDS.nearby end
 	local j = t.jump
 	if j and j.map == p.map and now - j.at <= Eats.TUNE.shortcutFor then
@@ -312,22 +318,39 @@ end
 -- the pin's view and joke as one string: a change fires EATS "track" so the screens redraw (the fade needs no message)
 local function viewSig(id)
 	local v = Eats.PinView(id)
-	local k = Eats.TrackJoke(id)
+	local yd = Eats.Distance(id)
+	local k = Eats.TrackJoke(id, yd)
 	return tostring(v.state) .. "|" .. tostring(v.line) .. "|" .. tostring(k) .. "|" .. tostring(Eats.TrackLine(id))
 end
 
 -- once a second: each live order's position when it is due; an order that is no longer accepted is dropped
 local function tick()
+	local now = clock()
 	for id, t in pairs(tracks) do
 		local o = Eats.Order(id)
 		if not (o and o.state == "accepted") then
 			tracks[id] = nil
 		else
 			sendNow(t)
-			local sig = viewSig(id)
-			if sig ~= t.sig then
-				t.sig = sig
-				W.Fire("EATS", "track", id)
+			local p = t.peer
+			local age = p and (now - p.at) or nil
+			local faded = age ~= nil and age > EATS.PIN_FADE
+			local hidden = age ~= nil and age > EATS.PIN_HIDE and not p.cap
+			local m, mx, my = myPos()
+			local jokeKey = 0
+			if t.role == "buyer" and p and p.map and not faded then
+				if t.jump and t.jump.map == p.map and now - t.jump.at <= Eats.TUNE.shortcutFor then jokeKey = jokeKey + 1 end
+				if t.growSince and now - t.growSince >= Eats.TUNE.lostFor then jokeKey = jokeKey + 2 end
+				if t.stillSince and now - t.stillSince >= Eats.TUNE.stillFor then jokeKey = jokeKey + 4 end
+			end
+			if t.sig == nil or faded or p ~= t.sigPeer or hidden ~= t.sigHidden
+				or m ~= t.sigMap or mx ~= t.sigX or my ~= t.sigY or jokeKey ~= t.sigJoke then
+				t.sigPeer, t.sigHidden, t.sigMap, t.sigX, t.sigY, t.sigJoke = p, hidden, m, mx, my, jokeKey
+				local sig = viewSig(id)
+				if sig ~= t.sig then
+					t.sig = sig
+					W.Fire("EATS", "track", id)
+				end
 			end
 		end
 	end

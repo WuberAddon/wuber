@@ -234,6 +234,7 @@ local function answers(loc, opts)
 		local w, c = newClient(loc)
 		w:advance(15)
 		local W = c.W
+		W.db.listButtons = true -- (2.8.1) the Sort and Open now chips are off by default: Settings, Riding turns them on (LNG-1 reads the Sort chip)
 		W.db.rides[#W.db.rides + 1] = { dest = "Ratchet", driver = "Real Driver", price = 5000, at = 1700000000, stars = 4 }
 		W.db.favs["real driver"] = true
 		W.db.tipPct = 10

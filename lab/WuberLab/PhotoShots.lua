@@ -350,6 +350,8 @@ function L.PhotoReset(W)
 	if type(st.rcOffer) == "table" and fn(st.rcOffer, "Hide") then st.rcOffer:Hide() end
 	local Wr = mod(W, "UI.Rider.Wrapped")
 	if Wr and fn(Wr, "Shown") and Wr.Shown() and fn(Wr, "Close") then pcall(Wr.Close) end
+	local Dec = mod(W, "UI.Driver.Decide")
+	if Dec and fn(Dec, "tourHide") then pcall(Dec.tourHide) end
 	local WM = mod(W, "UI.Rider.WorldMap")
 	if WM and fn(WM, "Show") then pcall(WM.Show, "here") end
 end
@@ -1357,6 +1359,15 @@ L.PHOTO_SCREENS = {
 		if type(W.db) == "table" then W.db.tipPct = 20 end
 		stub(W, "InGroup", function() return true end)
 		demoRide(W, "arrived", { acceptedAt = now() - 60, arrivedAt = now() - 5, saved = 600 })
+		return rider(W, "found")
+	end },
+	{ id = "pay_baller", side = "rider", title = "Time to pay: BALLER MODE active (+5g tip)", run = function(W)
+		foundBase(W)
+		if type(W.db) == "table" then W.db.tipPct = 0 W.db.simple = true end
+		stub(W, "InGroup", function() return true end)
+		stub(W, "Tier", function() return 0 end)
+		local r = demoRide(W, "arrived", { acceptedAt = now() - 60, arrivedAt = now() - 5, driver = "Mia", price = 10000, baller = true })
+		r.payee, r.payto = nil, nil
 		return rider(W, "found")
 	end },
 	-- (job 2858) the rider's "You've arrived" (the trade not open yet: "Waiting for Mia to open trade"), then the trade open

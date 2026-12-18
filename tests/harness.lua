@@ -574,10 +574,12 @@ end
 local function underAlphaAnim(obj)
 	local s = S[obj]
 	while s do
-		for _, g in ipairs(s.animGroups or {}) do
-			local gs = S[g]
-			if gs.playing and not gs.paused then
-				for _, a in ipairs(gs.anims) do if S[a].otype == "Alpha" then return true end end
+		if s.animGroups then
+			for _, g in ipairs(s.animGroups) do
+				local gs = S[g]
+				if gs.playing and not gs.paused then
+					for _, a in ipairs(gs.anims) do if S[a].otype == "Alpha" then return true end end
+				end
 			end
 		end
 		s = s.parent and S[s.parent]
@@ -921,15 +923,22 @@ local function relOf(self, rel, method)
 end
 
 -- would anchoring self to rel make a loop?
-local function dependsOn(rel, target, seen)
+local dependsSeen = {}
+local function dependsWalk(rel, target)
 	if rel == target then return true end
-	seen = seen or {}
-	if seen[rel] then return false end
-	seen[rel] = true
+	if dependsSeen[rel] then return false end
+	dependsSeen[rel] = true
 	for _, p in ipairs(S[rel].points) do
-		if p.rel and dependsOn(p.rel, target, seen) then return true end
+		if p.rel and dependsWalk(p.rel, target) then return true end
 	end
 	return false
+end
+local function dependsOn(rel, target)
+	if rel == target then return true end
+	for k in pairs(dependsSeen) do dependsSeen[k] = nil end
+	local hit = dependsWalk(rel, target)
+	for k in pairs(dependsSeen) do dependsSeen[k] = nil end
+	return hit
 end
 
 function Region:SetPoint(point, a, b, c, d)
@@ -1032,20 +1041,21 @@ local function effScale(obj)
 end
 H.effScale = effScale
 
-local function rect(obj, depth)
+-- Return (l, b, w, h) without allocating a Lua table (real C frames do not allocate on layout queries).
+local function rect4(obj, depth)
 	depth = (depth or 0) + 1
 	if depth > 60 then return nil end
 	local s = S[obj]
 	local e = effScale(obj)
-	if s.isUIParent then return { l = 0, b = 0, w = s.w * e, h = s.h * e } end
+	if s.isUIParent then return 0, 0, s.w * e, s.h * e end
 	if #s.points == 0 then return nil end
 	local left, right, cx, top, bottom, cy
 	for _, p in ipairs(s.points) do
-		local r = rect(p.rel, depth)
-		if not r then return nil end
+		local rl, rb, rw, rh = rect4(p.rel, depth)
+		if not rl then return nil end
 		local rp, pp = POINTS[p.relPoint], POINTS[p.point]
-		local ax = r.l + rp[1] * r.w + p.x * e
-		local ay = r.b + rp[2] * r.h + p.y * e
+		local ax = rl + rp[1] * rw + p.x * e
+		local ay = rb + rp[2] * rh + p.y * e
 		if pp[1] == 0 then left = ax elseif pp[1] == 1 then right = ax else cx = ax end
 		if pp[2] == 0 then bottom = ay elseif pp[2] == 1 then top = ay else cy = ay end
 	end
@@ -1055,6 +1065,11 @@ local function rect(obj, depth)
 	local h = (top and bottom) and (top - bottom) or ownH * e
 	local l = left or (right and right - w) or (cx and cx - w / 2) or 0
 	local b = bottom or (top and top - h) or (cy and cy - h / 2) or 0
+	return l, b, w, h
+end
+local function rect(obj, depth)
+	local l, b, w, h = rect4(obj, depth)
+	if not l then return nil end
 	return { l = l, b = b, w = w, h = h }
 end
 H.rect = rect
@@ -1063,42 +1078,42 @@ function H.STRATA_RANK(strata) return STRATA[strata] or -1 end
 function Region:GetWidth()
 	local s = st(self)
 	if s.w and not (#s.points >= 2) then return s.w end
-	local r = rect(self)
-	if r then return r.w / effScale(self) end
+	local l, _, w = rect4(self)
+	if l then return w / effScale(self) end
 	return s.w or (s.textWidth and s.textWidth(self)) or 0
 end
 function Region:GetHeight()
 	local s = st(self)
 	if s.h and not (#s.points >= 2) then return s.h end
-	local r = rect(self)
-	if r then return r.h / effScale(self) end
+	local l, _, _, h = rect4(self)
+	if l then return h / effScale(self) end
 	return s.h or (s.textHeight and s.textHeight(self)) or 0
 end
 function Region:GetSize() return self:GetWidth(), self:GetHeight() end
-local function own(self)
-	local r = rect(self)
-	if not r then return nil end
+local function own4(self)
+	local l, b, w, h = rect4(self)
+	if not l then return nil end
 	local e = effScale(self)
-	return { l = r.l / e, b = r.b / e, w = r.w / e, h = r.h / e }
+	return l / e, b / e, w / e, h / e
 end
 function Region:GetCenter()
-	local r = own(self)
-	if not r then return end -- (unplaced: no values, as the game; A1)
-	return r.l + r.w / 2, r.b + r.h / 2
+	local l, b, w, h = own4(self)
+	if not l then return end -- (unplaced: no values, as the game; A1)
+	return l + w / 2, b + h / 2
 end
-function Region:GetLeft() local r = own(self) if r then return r.l end end
-function Region:GetRight() local r = own(self) if r then return r.l + r.w end end
-function Region:GetTop() local r = own(self) if r then return r.b + r.h end end
-function Region:GetBottom() local r = own(self) if r then return r.b end end
+function Region:GetLeft() local l = own4(self) if l then return l end end
+function Region:GetRight() local l, _, w = own4(self) if l then return l + w end end
+function Region:GetTop() local l, b, _, h = own4(self) if l then return b + h end end
+function Region:GetBottom() local l, b = own4(self) if l then return b end end
 function Region:GetRect()
-	local r = own(self)
-	if not r then return end
-	return r.l, r.b, r.w, r.h
+	local l, b, w, h = own4(self)
+	if not l then return end
+	return l, b, w, h
 end
 function Region:GetScaledRect()
-	local r = rect(self)
-	if not r then return end
-	return r.l, r.b, r.w, r.h
+	local l, b, w, h = rect4(self)
+	if not l then return end
+	return l, b, w, h
 end
 -- Plain geometry once the mouse has been moved to a point (Client:moveMouse): the game's IsMouseOver ranks nothing (a frame covered
 -- by another is still over) and does not know clipping (a frame cut off by a clipping ancestor is still over). Before any
@@ -1107,8 +1122,8 @@ function Region:IsMouseOver()
 	local c = st(self).client
 	local at = c.mouseAt
 	if at and c.mouseOver == at.focus then
-		local r = rect(self)
-		return r ~= nil and at.x >= r.l and at.x <= r.l + r.w and at.y >= r.b and at.y <= r.b + r.h
+		local l, b, w, h = rect4(self)
+		return l ~= nil and at.x >= l and at.x <= l + w and at.y >= b and at.y <= b + h
 	end
 	local over = c.mouseOver
 	while over do
@@ -1117,7 +1132,7 @@ function Region:IsMouseOver()
 	end
 	return false
 end
-function Region:IsRectValid() return rect(self) ~= nil end
+function Region:IsRectValid() return rect4(self) ~= nil end
 
 -- A nameplate's size, scale and position can be secret in the game: an addon must never read
 -- them (Moo's rule). Reading one here is a violation and hands back a secret value.
@@ -1146,27 +1161,29 @@ function Layered:SetDrawLayer(layer, sub)
 	st(self).layer, st(self).sublevel = layer, sub or 0
 end
 function Layered:GetDrawLayer() return st(self).layer, st(self).sublevel or 0 end
+local DEFAULT_VERTEX = { 1, 1, 1, 1 }
 function Layered:SetVertexColor(r, g, b, a)
 	if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" or (a ~= nil and type(a) ~= "number") then
 		argerr(self, "SetVertexColor", "Usage: SetVertexColor(r, g, b [, a])")
 	end
 	local s = st(self)
 	a = a or 1
-	s.vertexAsked = { r, g, b, a }
+	local va = s.vertexAsked
+	if va then va[1], va[2], va[3], va[4] = r, g, b, a else s.vertexAsked = { r, g, b, a } end
 	-- the game keeps the alpha under an Alpha animation; with H.ALPHA_HOLD =
 	-- "drawn" also that of a texture it has drawn while it is not drawing it (opt-in, not the client's rule)
 	local old = s.vertex
 	if old and alphaHeld(self, s, old[4], a, "SetVertexColor") then
-		s.vertex = { r, g, b, old[4] }
+		old[1], old[2], old[3] = r, g, b
 		return
 	end
-	s.vertex = { r, g, b, a }
+	if old then old[1], old[2], old[3], old[4] = r, g, b, a else s.vertex = { r, g, b, a } end
 end
 -- what the game draws (the kept alpha); H.vertexAsked(region): what the addon last asked for
-function Layered:GetVertexColor() local v = st(self).vertex or { 1, 1, 1, 1 } return v[1], v[2], v[3], v[4] end
+function Layered:GetVertexColor() local v = st(self).vertex or DEFAULT_VERTEX return v[1], v[2], v[3], v[4] end
 function H.vertexAsked(region)
 	local s = S[region]
-	local v = s and (s.vertexAsked or s.vertex) or { 1, 1, 1, 1 }
+	local v = s and (s.vertexAsked or s.vertex) or DEFAULT_VERTEX
 	return v[1], v[2], v[3], v[4]
 end
 
@@ -2074,13 +2091,21 @@ function Frame:GetChildren()
 	for _, c in ipairs(st(self).children) do if S[c].kind == "frame" then out[#out + 1] = c end end
 	return unpack(out)
 end
-function Frame:GetNumChildren() return select("#", self:GetChildren()) end
+function Frame:GetNumChildren()
+	local n = 0
+	for _, c in ipairs(st(self).children) do if S[c].kind == "frame" then n = n + 1 end end
+	return n
+end
 function Frame:GetRegions()
 	local out = {}
 	for _, c in ipairs(st(self).children) do if S[c].kind == "region" then out[#out + 1] = c end end
 	return unpack(out)
 end
-function Frame:GetNumRegions() return select("#", self:GetRegions()) end
+function Frame:GetNumRegions()
+	local n = 0
+	for _, c in ipairs(st(self).children) do if S[c].kind == "region" then n = n + 1 end end
+	return n
+end
 
 function Frame:SetAttribute(k, v)
 	local s = st(self)
@@ -2955,8 +2980,12 @@ end
 local function traceback(e) return debug.traceback(tostring(e), 2) end
 
 function H.protect(world, client, where, fn, ...)
-	local args = { n = select("#", ...), ... }
-	local ok, err = xpcall(function() return fn(unpack(args, 1, args.n)) end, traceback)
+	local ok, err
+	if select("#", ...) == 0 then
+		ok, err = xpcall(fn, traceback)
+	else
+		ok, err = pcall(fn, ...)
+	end
 	if not ok then
 		world.errors[#world.errors + 1] = (client and client.player.name or "?") .. " " .. where .. ": " .. tostring(err)
 	end
@@ -6150,24 +6179,30 @@ local BASE = {
 local CLASS_NAMES = { WARLOCK = { "Warlock", 9 }, MAGE = { "Mage", 8 }, PRIEST = { "Priest", 5 }, WARRIOR = { "Warrior", 1 },
 	DRUID = { "Druid", 11 }, ROGUE = { "Rogue", 4 }, HUNTER = { "Hunter", 3 } }
 
+local VECTOR_METHODS = {
+	GetXY = function(self) return self.x, self.y end,
+	SetXY = function(self, a, b) self.x, self.y = a, b end,
+}
+local VECTOR_MT = { __index = VECTOR_METHODS }
 local function vector(x, y)
-	local v = { x = x, y = y }
-	function v.GetXY(self) return self.x, self.y end
-	function v.SetXY(self, a, b) self.x, self.y = a, b end
-	function v.Clone(self) return vector(self.x, self.y) end
+	local v = setmetatable({ x = x, y = y }, VECTOR_MT)
 	if H.object then H.object(v) end -- (perf-audit --own: its methods are the fake game's)
 	return v
 end
+VECTOR_METHODS.Clone = function(self) return vector(self.x, self.y) end
 H.vector = vector
 
+local COLOR_METHODS = {
+	GetRGB = function(self) return self.r, self.g, self.b end,
+	GetRGBA = function(self) return self.r, self.g, self.b, self.a end,
+	SetRGBA = function(self, r_, g_, b_, a_) self.r, self.g, self.b, self.a = r_, g_, b_, a_ or 1 end,
+	SetRGB = function(self, r_, g_, b_) self.r, self.g, self.b = r_, g_, b_ end,
+	GenerateHexColor = function(self) return ("ff%02x%02x%02x"):format(self.r * 255, self.g * 255, self.b * 255) end,
+	WrapTextInColorCode = function(self, text) return "|c" .. self:GenerateHexColor() .. text .. "|r" end,
+}
+local COLOR_MT = { __index = COLOR_METHODS }
 local function color(r, g, b, a)
-	local c = { r = r, g = g, b = b, a = a or 1 }
-	function c.GetRGB(self) return self.r, self.g, self.b end
-	function c.GetRGBA(self) return self.r, self.g, self.b, self.a end
-	function c.SetRGBA(self, r_, g_, b_, a_) self.r, self.g, self.b, self.a = r_, g_, b_, a_ or 1 end
-	function c.SetRGB(self, r_, g_, b_) self.r, self.g, self.b = r_, g_, b_ end
-	function c.GenerateHexColor(self) return ("ff%02x%02x%02x"):format(self.r * 255, self.g * 255, self.b * 255) end
-	function c.WrapTextInColorCode(self, text) return "|c" .. self:GenerateHexColor() .. text .. "|r" end
+	local c = setmetatable({ r = r, g = g, b = b, a = a or 1 }, COLOR_MT)
 	if H.object then H.object(c) end
 	return c
 end
@@ -6972,11 +7007,15 @@ function World:addClient(name, opts)
 			return { title = e.title, isHeader = e.isHeader, isComplete = e.isComplete, questID = e.questID }
 		end,
 	}
+	local ritualSpellInfo = { name = w.ritualName, spellID = 698, iconID = 136223, originalIconID = 136223, castTime = 5000, minRange = 0, maxRange = 0 }
+	local ritualCdZero = { startTime = 0, duration = 0, isEnabled = true, isActive = false, modRate = 1 }
+	local ritualCdActive = { startTime = 0, duration = 0, isEnabled = true, isActive = true, modRate = 1 }
 	env.C_Spell = {
 		GetSpellInfo = function(spell)
 			if client.bookBlankUntil and w.time < client.bookBlankUntil then return nil end
 			if (spell == w.ritualName or spell == 698) and p.knowsRitual then
-				return { name = w.ritualName, spellID = 698, iconID = 136223, originalIconID = 136223, castTime = 5000, minRange = 0, maxRange = 0 }
+				ritualSpellInfo.name = w.ritualName
+				return ritualSpellInfo
 			end
 			return -- unknown spell: no values (A1)
 		end,
@@ -6989,8 +7028,9 @@ function World:addClient(name, opts)
 		GetSpellCooldown = function(spell)
 			if spell ~= w.ritualName and spell ~= 698 then return end -- unknown spell: no values (A1)
 			local left = (p.cooldownUntil or 0) - w.time
-			if left <= 0 then return { startTime = 0, duration = 0, isEnabled = true, isActive = false, modRate = 1 } end
-			return { startTime = w.time, duration = left, isEnabled = true, isActive = true, modRate = 1 }
+			if left <= 0 then return ritualCdZero end
+			ritualCdActive.startTime, ritualCdActive.duration = w.time, left
+			return ritualCdActive
 		end,
 	}
 	env.IsPlayerSpell = function(id) return env.IsSpellKnown(id) end -- (PF-041 L7: the real client has it)
@@ -7049,12 +7089,15 @@ function World:addClient(name, opts)
 		end
 		return 0, nil, 0, false
 	end
+	local chanListBuf = {}
 	env.GetChannelList = function()
-		local out = {}
-		for _, c in ipairs(p.channels) do
-			out[#out + 1], out[#out + 2], out[#out + 3] = c.index, c.name, false
+		local n = 0
+		for i = 1, #p.channels do
+			local c = p.channels[i]
+			chanListBuf[n + 1], chanListBuf[n + 2], chanListBuf[n + 3] = c.index, c.name, false
+			n = n + 3
 		end
-		return unpack(out)
+		return unpack(chanListBuf, 1, n)
 	end
 	env.GetNumDisplayChannels = function() return #p.channels end
 	env.ChatFrame_RemoveChannel = function(frame, cname)
@@ -8140,6 +8183,18 @@ function World:closeClient(client, offline)
 		if c == client then table.remove(self.clients, i) break end
 	end
 	for _, ch in pairs(self.channels) do ch.members[client] = nil end
+	for i = #self.timers, 1, -1 do
+		local t = self.timers[i]
+		if t.client == client and t.where ~= "ReloadUI" then
+			t.cancelled = true
+			table.remove(self.timers, i)
+		end
+	end
+	for _, obj in ipairs(client.widgets or {}) do S[obj] = nil end
+	client.widgets, client.frames = {}, {}
+	for i = #H.made, 1, -1 do
+		if H.made[i] == client then table.remove(H.made, i) end
+	end
 	if offline ~= false then client.player.online = false end
 end
 

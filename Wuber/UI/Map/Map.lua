@@ -815,22 +815,24 @@ end
 -- Following the map: hooks, the 10 Hz tick, OpenMap callbacks and menu
 ---------------------------------------------------------------------------
 
+local function tickBody()
+	local id, st = ShownMapID(), Stitched()
+	if id ~= lastMap or st ~= lastStitched then
+		M.Refresh()
+	else
+		Layout(false)
+		UpdateRoute()
+	end
+	UpdateHover(id, st)
+	PlaceOnlyPill()
+	if hover.button and hover.button.wuberShown then PlaceCornerButton(hover.button) end
+end
+
 local function Tick(self, elapsed)
 	self.wait = (self.wait or 0) + (tonumber(elapsed) or 0)
 	if self.wait < TICK then return end
 	self.wait = 0
-	W.Safe("map tick", function()
-		local id, st = ShownMapID(), Stitched()
-		if id ~= lastMap or st ~= lastStitched then
-			M.Refresh()
-		else
-			Layout(false)
-			UpdateRoute()
-		end
-		UpdateHover(id, st)
-		PlaceOnlyPill()
-		if hover.button and hover.button.wuberShown then PlaceCornerButton(hover.button) end
-	end)
+	W.Safe("map tick", tickBody)
 end
 
 local function SetupOpenMap()

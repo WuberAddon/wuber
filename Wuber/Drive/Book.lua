@@ -709,15 +709,18 @@ end
 -- Facts from the earnings log (nothing new is recorded for them)
 ---------------------------------------------------------------------------
 
-local index, indexSig = nil, nil
+local index, indexNR, indexNT, indexLR, indexLT = nil, nil, nil, nil, nil
+local EMPTY_LIST = {}
 
 -- [key] = { name, times = { sorted }, last, place }, from the log's rides and the crew's rides
 local function logIndex()
 	local l = call("Log")
-	if type(l) ~= "table" then return {} end
-	local rides, team = type(l.rides) == "table" and l.rides or {}, type(l.team) == "table" and l.team or {}
-	local sig = #rides .. ":" .. tostring(rides[#rides]) .. ":" .. #team .. ":" .. tostring(team[#team])
-	if index and sig == indexSig then return index end
+	if type(l) ~= "table" then return EMPTY_LIST end
+	local rides = type(l.rides) == "table" and l.rides or EMPTY_LIST
+	local team = type(l.team) == "table" and l.team or EMPTY_LIST
+	local nr, nt = #rides, #team
+	local lr, lt = rides[nr], team[nt]
+	if index and nr == indexNR and nt == indexNT and lr == indexLR and lt == indexLT then return index end
 	local idx = {}
 	for _, list in ipairs({ rides, team }) do
 		for _, line in ipairs(list) do
@@ -754,7 +757,7 @@ local function logIndex()
 		end
 	end
 	for _, e in pairs(idx) do table.sort(e.times) end
-	index, indexSig = idx, sig
+	index, indexNR, indexNT, indexLR, indexLT = idx, nr, nt, lr, lt
 	return idx
 end
 
@@ -951,6 +954,7 @@ end
 
 -- (Drive.Chat's DR.Pending) the "Get Wuber" whispers asked for, after the ride's own.
 function DR.GetAppOwed(out)
+	if type(DR.customers) ~= "table" or next(DR.customers) == nil then return out end
 	local list = call("Sorted")
 	for _, c in ipairs(type(list) == "table" and list or {}) do
 		if type(c) == "table" and c.getapp and DR.GetAppState(c) == "queued" then out[#out + 1] = { c = c, kind = "getapp" } end

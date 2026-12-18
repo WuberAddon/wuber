@@ -508,6 +508,11 @@ end
 -- When
 ---------------------------------------------------------------------------
 
+local function frontDoorUp()
+	local f = rawget(_G, "WuberFrontDoorCard")
+	return type(f) == "table" and type(f.IsShown) == "function" and f:IsShown() and true or false
+end
+
 local function maybeShow()
 	if st.waiting and homeReady() then
 		local w = st.waiting
@@ -528,8 +533,9 @@ local function maybeShow()
 	if not (type(d) == "table" and d.coach == true) then return end
 	if rideActive() then return end
 	-- the common rules for opening by itself (UI.MayOpen: combat, a cinematic, just logged in, another card or the
-	-- guide up): the tip stays armed and looks again each second while the phone is open
-	if not UI.MayOpen("tip") then
+	-- guide up): the tip stays armed and looks again each second while the phone is open.
+	-- Also wait for the first-open front-door card (rank 5 < tip's rank 4 in UI.MayOpen) so the two never overlap.
+	if not UI.MayOpen("tip") or frontDoorUp() then
 		-- (the first open's move to Home is kept for the retry: a gate that is only shut for now, like the seconds
 		-- after login, must not use it up, or a first open on another tab never gets its tip)
 		if first then st.fresh = true end

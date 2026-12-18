@@ -178,11 +178,17 @@ function Eats.Encode(sub, t)
 	return text
 end
 
+local function wireBytes(kind, out)
+	local len = #kind + 1 + #tostring(W.PROTO)
+	for i = 1, #out do len = len + 1 + #out[i] end
+	return len
+end
+
 -- Eats.Send(target, sub, t) -> true when the O message was handed to the outbox (by addon whisper, to target only)
 function Eats.Send(target, sub, t)
 	if not Eats.IsOn() then return false end
 	local out = fieldsOf(sub, t)
-	if not out or #W.Encode("O", unpack(out)) >= EATS.MAX_BYTES then return false end
+	if not out or wireBytes("O", out) >= EATS.MAX_BYTES then return false end
 	return W.SendTo(target, "O", unpack(out)) == true
 end
 
@@ -193,9 +199,16 @@ end
 
 local function beaconFields(t)
 	if type(t) ~= "table" then return nil end
-	local out = { Eats.PROTO, t.on and "1" or "0", tostring(t.faction or ""), stockOut(t.water), stockOut(t.food),
-		string.format("%d", math.floor(tonumber(t.fee) or 0)), string.format("%d", math.floor(tonumber(t.map) or 0)),
-		string.format("%d", math.floor(tonumber(t.rank) or 0)) }
+	local fac = t.faction
+	if fac ~= "H" and fac ~= "A" then return nil end
+	local fee = tonumber(t.fee)
+	local map = tonumber(t.map)
+	local rank = tonumber(t.rank)
+	if not (fee and map and rank) then return nil end
+	fee, map, rank = math.floor(fee), math.floor(map), math.floor(rank)
+	if fee < 1 or fee > EATS.MAX_FEE or map < 0 or map > 99999 or rank < 0 or rank > 6 then return nil end
+	local out = { Eats.PROTO, t.on and "1" or "0", fac, stockOut(t.water), stockOut(t.food),
+		string.format("%d", fee), string.format("%d", map), string.format("%d", rank) }
 	local mw, mf = tonumber(t.maxWater), tonumber(t.maxFood)
 	local rw, rf = tonumber(t.readyWater), tonumber(t.readyFood)
 	local f9 = (mw and mf) and string.format("%d%d", math.max(0, math.min(7, math.floor(mw))), math.max(0, math.min(7, math.floor(mf)))) or ""
@@ -204,7 +217,6 @@ local function beaconFields(t)
 	if f11 ~= "" then out[9], out[10], out[11] = f9, f10, f11
 	elseif f10 ~= "" then out[9], out[10] = f9, f10
 	elseif f9 ~= "" then out[9] = f9 end
-	if not Eats.DecodeBeacon(out) then return nil end
 	return out
 end
 

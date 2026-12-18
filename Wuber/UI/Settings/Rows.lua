@@ -115,6 +115,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Show ride passphrase"]] = W.L["password code word secret phrase"], -- round 9 (D)
 	[W.L["Drivers on the world map"]] = W.L["pins map world openmap addon"],
 	[W.L["Badges over heads"]] = W.L["crowns badges pioneer emblems nameplates plates crown badge heads names"],
+	[W.L["BALLER MODE shades over head"]] = W.L["baller mode shades sunglasses aviator gold head overhead plates"],
 	[W.L["Turn on friendly nameplates"]] = W.L["nameplates plates names"],
 	[W.L["Minimap button"]] = W.L["minimap icon button"],
 	[W.L["Effects"]] = W.L["animations portals sparkles motion calm graphics fx"],
@@ -1680,6 +1681,14 @@ local function buildRiding8(c, y)
 		W.L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."],
 		function() return db().nextStop ~= false end, function(on) set("nextStop", on and true or false) end)
 	y = buildNotesSwitch(c, y)
+	-- (2.8.1) the Sort and Open now chips over Ride home's driver list: OFF by default for everyone (UI.Rider.ListBar.BarOn)
+	y = toggleRow(c, y, "listButtons", W.L["Sort and Open now buttons"], W.L["Show them above the drivers on Ride home."], W.L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."],
+		function() return db().listButtons == true end, function(on)
+			set("listButtons", on and true or nil)
+			local lb = W.Mod and W.Mod("UI.Rider.ListBar")
+			if not on and type(lb) == "table" and type(lb.SetFreeOnly) == "function" then lb.SetFreeOnly(false) end
+			if type(UI.Refresh) == "function" then UI.Refresh(true) end
+		end)
 	-- (Heard in chat, on by default when no Wuber driver is open) sellers heard in public chat, listed for a few minutes: never drivers
 	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],
 		W.L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is sent. On this PC Wuber only remembers who you already thanked. A row lasts 5 minutes. Off: nothing is listed."],

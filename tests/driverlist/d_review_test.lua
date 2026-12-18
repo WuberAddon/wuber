@@ -19,7 +19,7 @@ end
 -- Finding 1: a closed driver's name is still passed on, so the privacy words must say so.
 test("driver list D: a rider keeps passing a closed driver's name on, and the privacy words say so", function()
 	local w = T.newWorld()
-	local r = T.rider(w, TESTCHAR, { saved = { Wuber = { coach = false } } })
+	local r = T.rider(w, TESTCHAR, { saved = { Wuber = { coach = false, listButtons = true } } })
 	w:advance(15)
 	beacon(w, ANITA)
 	ok(r.W.drivers[H.key(ANITA)], "control: the rider heard the driver's D")
@@ -44,7 +44,7 @@ end)
 -- Finding 2: the Sort chip tip says the order Home really shows.
 test("driver list D: the Sort chip tip describes the order Home shows for Price and Ready now", function()
 	local w = T.newWorld()
-	local r = T.rider(w, TESTCHAR, { saved = { Wuber = { coach = false } } })
+	local r = T.rider(w, TESTCHAR, { saved = { Wuber = { coach = false, listButtons = true } } })
 	w:advance(15)
 	beacon(w, "Open Dear", { price = 500000 })
 	beacon(w, "Busy Cheap", { price = 100000, state = "busy", queue = 1 })

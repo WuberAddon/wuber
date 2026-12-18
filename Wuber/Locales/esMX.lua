@@ -4758,6 +4758,14 @@ L["Skipped"] = "Ignoradas"
 L["Answered at my price"] = "Respondidas a mi precio"
 L["Wait for two clickers"] = "Esperar a dos ayudantes"
 L["Keep driving"] = "Seguir conduciendo"
+-- (2.8.1) Ride home: the map handle and the Sort and Open now setting
+L["Hide the map"] = "Ocultar el mapa"
+L["Show the map"] = "Mostrar el mapa"
+L["Drag this bar up, or click it, to give the drivers more room."] = "Arrastra esta barra hacia arriba, o haz clic en ella, para dar más espacio a los conductores."
+L["Drag this bar down, or click it, to bring the map back."] = "Arrastra esta barra hacia abajo, o haz clic en ella, para que regrese el mapa."
+L["Sort and Open now buttons"] = "Botones Orden y Abiertos ahora"
+L["Show them above the drivers on Ride home."] = "Los muestra sobre los conductores en el inicio de Viajar."
+L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."] = "Activado: Orden y Abiertos ahora aparecen sobre los conductores en el inicio de Viajar. Desactivado: la lista conserva su orden habitual y muestra a todos los conductores."
 
 -- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
 L["What's new in Wuber 2.8"] = "Novedades de Wuber 2.8"
@@ -4770,6 +4778,24 @@ L["Park your driver window anywhere. It stays put."] = "Pon tu ventana de conduc
 L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats y su repartidor gnomo: pide agua o comida a un mago."
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: configura la conducción a tu manera."
 L["Your driver window stays where you put it."] = "Tu ventana de conductor se queda donde la pones."
+
+-- (2.8.1) BALLER MODE, /wuber mem, and What's new card
+L["BALLER MODE"] = "MODO BALLER"
+L["%s went BALLER: +5g"] = "%s activó BALLER: +5g"
+L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."] = "Agrega una propina fija de +5g a tu intercambio y obtén la Insignia de plata y los Lentes de aviador dorados. Presiona de nuevo para deshacer antes de comerciar."
+L["Silver Badge"] = "Insignia de plata"
+L["Earned by going BALLER MODE on a ride."] = "Obtenida al usar el MODO BALLER en un viaje."
+L["Memory usage isn't available right now."] = "El uso de memoria no está disponible ahora mismo."
+L["Wuber memory: %.2f MB (%d KB)."] = "Memoria de Wuber: %.2f MB (%d KB)."
+L["Wuber memory: %.0f KB."] = "Memoria de Wuber: %.0f KB."
+L["What's new in Wuber 2.8.1"] = "Novedades en Wuber 2.8.1"
+L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "La pantalla de inicio da más espacio a la lista de conductores con un mapa más pequeño que puedes ocultar o mostrar."
+L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "El MODO BALLER agrega una propina fija de +5g en un viaje y desbloquea la Insignia de plata y los Lentes de aviador dorados."
+L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "Actualizaciones más fluidas, menor uso de memoria y /wuber mem para revisar la memoria de Wuber."
+L["BALLER MODE shades over head"] = "Lentes del MODO BALLER sobre la cabeza"
+L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Muestra los lentes de aviador dorados sobre tu cabeza tras activar el MODO BALLER."
+L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Activado: los lentes de aviador dorados aparecen sobre tu cabeza durante un viaje en MODO BALLER y durante 10 minutos después. Desactivado: oculta los lentes sobre tu propia cabeza."
+L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller modo lentes gafas aviador dorados cabeza encima placas nombres"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Alguien pide en el chat de Comercio una invocación a tu lugar. ¿Wuber le susurra por ti?"
