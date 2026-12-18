@@ -263,13 +263,14 @@ function M.run(T, role)
 		if minute == 60 then floorH1 = floorNow end
 		if minute == totalMin then floorH6 = floorNow end
 
-		-- Clear unbounded test-harness event/chat history buffers between intervals
-		-- (not Wuber tables; tests/harness.lua:7755 appends to client.fired forever).
+		-- Clear unbounded test-harness event/chat/sound history buffers between intervals
+		-- (not Wuber tables; tests/harness.lua appends to these forever).
 		if c then
 			c.fired = {}
 			c.removedChannels = {}
 			c.chatLines = {}
 			c.chatShown = {}
+			c.sounds = {}
 		end
 	end
 

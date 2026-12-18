@@ -1289,7 +1289,7 @@ local function step()
 	end
 	if amOpen() then
 		if next(L.told) ~= nil then dropAllTold() end
-		L.lost = {}
+		if next(L.lost) ~= nil then L.lost = {} end
 	end
 	local on = active()
 	local place = on and wantedPlace() or nil -- "" is everything

@@ -921,15 +921,22 @@ local function relOf(self, rel, method)
 end
 
 -- would anchoring self to rel make a loop?
-local function dependsOn(rel, target, seen)
+local dependsSeen = {}
+local function dependsWalk(rel, target)
 	if rel == target then return true end
-	seen = seen or {}
-	if seen[rel] then return false end
-	seen[rel] = true
+	if dependsSeen[rel] then return false end
+	dependsSeen[rel] = true
 	for _, p in ipairs(S[rel].points) do
-		if p.rel and dependsOn(p.rel, target, seen) then return true end
+		if p.rel and dependsWalk(p.rel, target) then return true end
 	end
 	return false
+end
+local function dependsOn(rel, target)
+	if rel == target then return true end
+	for k in pairs(dependsSeen) do dependsSeen[k] = nil end
+	local hit = dependsWalk(rel, target)
+	for k in pairs(dependsSeen) do dependsSeen[k] = nil end
+	return hit
 end
 
 function Region:SetPoint(point, a, b, c, d)
@@ -6156,24 +6163,30 @@ local BASE = {
 local CLASS_NAMES = { WARLOCK = { "Warlock", 9 }, MAGE = { "Mage", 8 }, PRIEST = { "Priest", 5 }, WARRIOR = { "Warrior", 1 },
 	DRUID = { "Druid", 11 }, ROGUE = { "Rogue", 4 }, HUNTER = { "Hunter", 3 } }
 
+local VECTOR_METHODS = {
+	GetXY = function(self) return self.x, self.y end,
+	SetXY = function(self, a, b) self.x, self.y = a, b end,
+}
+local VECTOR_MT = { __index = VECTOR_METHODS }
 local function vector(x, y)
-	local v = { x = x, y = y }
-	function v.GetXY(self) return self.x, self.y end
-	function v.SetXY(self, a, b) self.x, self.y = a, b end
-	function v.Clone(self) return vector(self.x, self.y) end
+	local v = setmetatable({ x = x, y = y }, VECTOR_MT)
 	if H.object then H.object(v) end -- (perf-audit --own: its methods are the fake game's)
 	return v
 end
+VECTOR_METHODS.Clone = function(self) return vector(self.x, self.y) end
 H.vector = vector
 
+local COLOR_METHODS = {
+	GetRGB = function(self) return self.r, self.g, self.b end,
+	GetRGBA = function(self) return self.r, self.g, self.b, self.a end,
+	SetRGBA = function(self, r_, g_, b_, a_) self.r, self.g, self.b, self.a = r_, g_, b_, a_ or 1 end,
+	SetRGB = function(self, r_, g_, b_) self.r, self.g, self.b = r_, g_, b_ end,
+	GenerateHexColor = function(self) return ("ff%02x%02x%02x"):format(self.r * 255, self.g * 255, self.b * 255) end,
+	WrapTextInColorCode = function(self, text) return "|c" .. self:GenerateHexColor() .. text .. "|r" end,
+}
+local COLOR_MT = { __index = COLOR_METHODS }
 local function color(r, g, b, a)
-	local c = { r = r, g = g, b = b, a = a or 1 }
-	function c.GetRGB(self) return self.r, self.g, self.b end
-	function c.GetRGBA(self) return self.r, self.g, self.b, self.a end
-	function c.SetRGBA(self, r_, g_, b_, a_) self.r, self.g, self.b, self.a = r_, g_, b_, a_ or 1 end
-	function c.SetRGB(self, r_, g_, b_) self.r, self.g, self.b = r_, g_, b_ end
-	function c.GenerateHexColor(self) return ("ff%02x%02x%02x"):format(self.r * 255, self.g * 255, self.b * 255) end
-	function c.WrapTextInColorCode(self, text) return "|c" .. self:GenerateHexColor() .. text .. "|r" end
+	local c = setmetatable({ r = r, g = g, b = b, a = a or 1 }, COLOR_MT)
 	if H.object then H.object(c) end
 	return c
 end

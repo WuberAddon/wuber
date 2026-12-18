@@ -801,7 +801,7 @@ function D.RefreshNow() W.Safe("drive refresh", refreshNow) end
 
 local function idleRefreshGap()
 	if DR and type(DR.customers) == "table" and next(DR.customers) ~= nil then return 1 end
-	return 5
+	return 30
 end
 
 local function onUpdate()

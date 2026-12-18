@@ -472,16 +472,29 @@ function D.ReachSheetUp()
 	return type(s) == "table" and type(s.frame) == "table" and s.frame.open == true
 end
 
+local lastSig = nil
+local function reachSig()
+	local r = dr("Reach")
+	if type(r) ~= "table" then return nil end
+	return tostring(r.level or "") .. ":" .. tostring(r.key or "") .. ":" .. tostring(r.line or "")
+end
+
 local function startTicker()
 	if ticker then return end
+	lastSig = reachSig()
 	ticker = W.Every(5, function()
 		if dr("IsOpen") ~= true then
 			D.ReachStop()
 			return
 		end
-		D.Refresh()
 		local s = W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
-		if s and s.frame.open and s.update then s.update() end
+		local open = s and s.frame and s.frame.open == true
+		if open and s.update then s.update() end
+		local sig = reachSig()
+		if open or sig ~= lastSig then
+			lastSig = sig
+			D.Refresh()
+		end
 	end)
 end
 

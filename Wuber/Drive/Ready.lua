@@ -531,7 +531,7 @@ function DR.Tick()
 	end
 	if not DR.Selling() then
 		-- closed: the console only needs the odd redraw (crew going silent, shards)
-		if now - (DR.lastIdleDraw or -100) >= 5 then
+		if now - (DR.lastIdleDraw or -100) >= 30 then
 			DR.lastIdleDraw = now
 			DR.Changed()
 		end
@@ -542,7 +542,7 @@ function DR.Tick()
 	DR.PumpInvites()
 	call("PumpChat")
 	call("PumpTrade")
-	if (type(DR.customers) == "table" and next(DR.customers) ~= nil) or now - (DR.lastIdleDraw or -100) >= 5 then
+	if (type(DR.customers) == "table" and next(DR.customers) ~= nil) or now - (DR.lastIdleDraw or -100) >= 30 then
 		DR.lastIdleDraw = now
 		DR.Changed()
 	end
