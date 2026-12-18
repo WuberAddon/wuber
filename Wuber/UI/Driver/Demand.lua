@@ -561,16 +561,17 @@ local function ridersLooking(list)
 	if (K.RaidMode and K.RaidMode()) or dr("Mode") == "raid" then return nil end
 	if type(W.InInstance) ~= "function" then error("W.InInstance missing") end
 	if W.InInstance() == true then return nil end
-	local UI = W.UI
-	if not (type(UI) == "table" and type(UI.Drivers) == "function") then error("UI.Drivers missing") end
-	local src = list ~= nil and list or call(UI.Drivers)
+	local src = list ~= nil and list or (type(W.drivers) == "table" and W.drivers or {})
 	local openDests, anyOpen, manned = {}, false, {} -- manned: where any driver heard is open or busy, hearsay too (whereToDrive)
-	for _, drv in pairs(type(src) == "table" and src or {}) do
-		if type(drv) == "table" and (drv.state == "open" or drv.state == "busy") and S(drv.dest) then manned[#manned + 1] = S(drv.dest) end
-		if type(drv) == "table" and drv.state == "open" and not (drv.told or (type(drv.raw) == "table" and drv.raw.told)) then
-			anyOpen = true
+	for k, drv in pairs(type(src) == "table" and src or {}) do
+		local st = type(drv) == "table" and drv.state or nil
+		if (st == "open" or st == "busy") and (list ~= nil or (drv.name ~= nil and (drv.key ~= nil or k ~= nil))) then
 			local dest = S(drv.dest)
-			if dest and dest ~= "" and dest ~= "Unknown" then openDests[#openDests + 1] = dest end
+			if dest then manned[#manned + 1] = dest end
+			if st == "open" and not (drv.told or (type(drv.raw) == "table" and drv.raw.told)) then
+				anyOpen = true
+				if dest and dest ~= "" and dest ~= "Unknown" then openDests[#openDests + 1] = dest end
+			end
 		end
 	end
 	local byPlace, seenKeys, unplaced = {}, {}, 0
