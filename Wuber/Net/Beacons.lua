@@ -537,8 +537,9 @@ end
 -- The beacon a rider (key) may see, or nil (not driving, for them). A private beacon (b.only
 -- = { [key] = name }: the test addon's test mode, review 2.2 #3) is off the public network:
 -- no channel, community, answers, pushes or requests from anyone but the keys it names.
+local tickBOn, tickB = false, nil
 local function beaconFor(key)
-	local b = W.DriverBeacon()
+	local b = tickBOn and tickB or W.DriverBeacon()
 	if b and b.only and not (key and b.only[key]) then return nil end
 	return b
 end
@@ -1127,6 +1128,7 @@ end
 
 local function tickBeacon()
 	local raw = W.DriverBeacon()
+	tickBOn, tickB = true, raw
 	tickPrivate(raw)
 	local b = (raw and not raw.only) and raw or nil
 	if W.RINGS_ON then W.Mod("Net.Rings").tick(b, signature, beaconArgs) end -- rings
@@ -1135,6 +1137,7 @@ local function tickBeacon()
 	tickPush(b)
 	tickPass(b)
 	if W.TickAnnounce then W.TickAnnounce(b) end
+	tickBOn, tickB = false, nil
 	if not b then
 		if beacon.online then W.SendBeacon() end
 		return
