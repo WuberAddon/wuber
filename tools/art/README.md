@@ -125,3 +125,14 @@ Python 3 with Pillow.
 - Wuber/Media/eats_head_flat.tga, 32 x 32: the same head drawn in plain shapes (Eats.Mark up to 24 px: the "Wuber Eats"
   row, the minimap mark). The painted head does not read at 16 px.
 - 32-bit TGA, powers of two, as tools/make_media.py writes. A new media file needs a full game restart.
+
+## Wuber Eats: the 2.8.0 card pictures (make_280_art.py)
+
+Python 3 with Pillow.
+
+    python tools/art/make_280_art.py             writes the five card textures from tools/art/picks-280.txt
+
+- Wuber/Media/eats_pic_hungry.tga: the food card. eats_pic_thirsty.tga: the water card. eats_pic_here.tga: the "Wuber Eats
+  is here" card and the card for both kinds. eats_pic_magetip.tga: the Mage tip. eats_pic_mage.tga: the Mage's first look.
+- Each is 128 x 128, 32-bit TGA (Eats.Picture(parent, size, kind) picks eats_pic_<kind>; no kind = eats_gnome, the Ride
+  home card). A new media file needs a full game restart.

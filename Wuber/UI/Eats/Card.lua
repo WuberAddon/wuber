@@ -110,10 +110,16 @@ end
 
 -- (2.8.0) Eats.Picture(parent, size) -> the gnome courier with the flask and the bread (Media/eats_gnome, rounded corners):
 -- the picture of the Ride home card, the Mage's first look and the "Wuber Eats is here" card
-function Eats.Picture(parent, size)
+-- (2.8.0) kind (optional): "hungry", "thirsty", "here", "magetip", "mage" -> Media/eats_pic_<kind>; nil = the gnome.
+-- t:SetKind(kind) changes the picture of a card per show.
+local PICS = { hungry = true, thirsty = true, here = true, magetip = true, mage = true }
+function Eats.Picture(parent, size, kind)
 	size = tonumber(size) or 64
 	local t = parent:CreateTexture(nil, "ARTWORK", nil, 1)
-	t:SetTexture(T.MEDIA .. "eats_gnome")
+	t.SetKind = function(self, k)
+		self:SetTexture(T.MEDIA .. (PICS[k] and ("eats_pic_" .. k) or "eats_gnome"))
+	end
+	t:SetKind(kind)
 	t:SetSize(size, size)
 	return t
 end
@@ -307,7 +313,8 @@ function applyOrder(card, kinds)
 end
 
 -- (2.8.0) the first look: the gnome picture with "Wuber Eats", the line and the count beside it; returns the y below it
-local function hero(card, text, count, y)
+local function hero(card, text, count, y, kind)
+	if card.pic.SetKind then card.pic:SetKind(kind) end
 	anchor(card.pic, "TOPLEFT", card, "TOPLEFT", PAD, -y)
 	card.pic:Show()
 	local x, ty = PAD + PIC + 12, y
@@ -416,7 +423,7 @@ local function drawOn(card)
 		card.brand:Hide()
 		card.back:Hide()
 		local count = (not isMage and n > 0) and W.Plural(n, "%d Mage delivering", "%d Mages delivering") or nil -- drawn by a T.Para line (wraps; the card grows)
-		y = hero(card, isMage and WORDS.mageLine or WORDS.title, count, y)
+		y = hero(card, isMage and WORDS.mageLine or WORDS.title, count, y, isMage and "mage" or nil)
 	end
 	card.title:Hide()
 	card.reason:Hide()

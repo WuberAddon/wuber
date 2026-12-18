@@ -321,15 +321,18 @@ local function layout(c)
 	local y = 12
 	anchor(c.brandRow, "TOPLEFT", c, "TOPLEFT", pad, -y)
 	y = y + 18 + 8
-	-- (2.8.0) the "Wuber Eats is here" card: the gnome at the left, the words beside it
+	-- (2.8.0) every Eats offer card: the painted picture at the left (here / hungry / thirsty), the words beside it
 	local x = pad
 	local picTop = y
-	if c.moment == "hello" then
+	do
+		local k = "here"
+		if c.moment ~= "hello" and type(c.kinds) == "table" and not (c.kinds.food and c.kinds.water) then
+			k = c.kinds.food and "hungry" or "thirsty"
+		end
+		if c.pic.SetKind then c.pic:SetKind(k) end
 		anchor(c.pic, "TOPLEFT", c, "TOPLEFT", pad, -y)
 		c.pic:Show()
 		x = pad + PIC + 10
-	else
-		c.pic:Hide()
 	end
 	local th = para(c.title, w - x - 34, c.words.title) -- (room for the x)
 	anchor(c.title, "TOPLEFT", c, "TOPLEFT", x, -y)
@@ -337,7 +340,7 @@ local function layout(c)
 	local lh = para(c.line, w - x - pad, c.words.line)
 	anchor(c.line, "TOPLEFT", c, "TOPLEFT", x, -y)
 	y = y + lh + 10
-	if c.moment == "hello" then y = math.max(y, picTop + PIC + 10) end
+	y = math.max(y, picTop + PIC + 10)
 	anchor(c.order, "TOPLEFT", c, "TOPLEFT", pad, -y)
 	c.notNow:ClearAllPoints()
 	if stacked then

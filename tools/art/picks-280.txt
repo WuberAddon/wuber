@@ -1,0 +1,22 @@
+# 2.8.0 pictures: one line per addon picture.  <texture name> = <picture in the art folder>
+# The art folder is given with --from (the painted pictures, 1024 x 1024). To swap a picture to another take, change the
+# file on its line (for example 02-eats/01-hungry.png -> 02-eats/01-hungry-b.png) and run:
+#     python tools/art/make_280_art.py --from <art folder>
+# Without --from the script rebuilds the textures from the small sources kept in tools/art/src-280/.
+eats_pic_hungry  = 02-eats/01-hungry.png
+eats_pic_thirsty = 02-eats/02-thirsty.png
+eats_pic_here    = 02-eats/03-wuber-eats-here.png
+eats_pic_magetip = 02-eats/06-mage-console.png  # 04-mage-tip.png rejected (Blizzard-like orc and knight; mush at 56 px)
+eats_pic_mage    = 02-eats/06-mage-console.png
+# You Drive, You Decide: these pages have no picture place on main yet. When they do, take the # off a line and run again.
+# drive_pic_start    = 01-you-drive/01-start.png
+# drive_pic_bramble  = 01-you-drive/02-bramble.png
+# drive_pic_tilly    = 01-you-drive/03-tilly.png
+# drive_pic_grimble  = 01-you-drive/04-grimble.png
+# drive_pic_peter    = 01-you-drive/05-peter.png
+# drive_pic_pip      = 01-you-drive/06-pip.png
+# drive_pic_grip     = 01-you-drive/07-drag-grip.png
+# drive_pic_done     = 01-you-drive/08-done.png
+# drive_pic_clicker  = 01-you-drive/09-what-is-clicker.png
+# drive_pic_clickers = 01-you-drive/10-where-clickers-come-from.png
+# drive_pic_nobody   = 01-you-drive/11-nobody-to-click.png
