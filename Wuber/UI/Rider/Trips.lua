@@ -510,6 +510,24 @@ local function fillLevel(st)
 	-- my own Pioneer badge on the medal (the shipped list only; a founder: none)
 	local pb = T.ShowPioneer(lv, "pioneer", T.PioneerLook(W.myKey), 22, lv.medal, true, W.myKey)
 	if pb then pb:ClearAllPoints() pb:SetPoint("CENTER", lv.medal, "TOPRIGHT", -6, -6) end
+	-- 2.8.1 BALLER MODE Silver Badge on the rider's level medal
+	local hasBaller = type(W.HasBallerBadge) == "function" and call(W.HasBallerBadge) == true
+	if hasBaller then
+		if not lv.ballerBadge then
+			local bb = CreateFrame("Frame", nil, lv.medal)
+			bb:SetSize(22, 22)
+			bb:SetPoint("CENTER", lv.medal, "BOTTOMRIGHT", -6, 6)
+			bb.tex = bb:CreateTexture(nil, "OVERLAY")
+			bb.tex:SetAllPoints(bb)
+			bb.tex:SetTexture(W.BALLER_BADGE_TEX or (T.MEDIA .. "badge_baller_silver"))
+			bb:EnableMouse(true)
+			T.Tip(bb, W.L["Silver Badge"], W.L["Earned by going BALLER MODE on a ride."])
+			lv.ballerBadge = bb
+		end
+		lv.ballerBadge:Show()
+	elseif lv.ballerBadge then
+		lv.ballerBadge:Hide()
+	end
 end
 
 local function fillHero(st)
