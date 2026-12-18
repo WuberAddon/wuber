@@ -4663,6 +4663,21 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "prochaine étape
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "Ferme cette carte. Vous pouvez les désactiver dans Paramètres, Course."
 
+-- Wuber/UI/WhatsNew.lua, UI/Settings/Rows.lua (2.8.0: the small card after an update, time saved)
+L["Read more"] = "Lire la suite"
+L["Wuber has saved you about %s of travel"] = "Wuber vous a fait gagner environ %s de trajet"
+L["Your rides will count the time you save."] = "Vos trajets compteront le temps que vous gagnez."
+L["%s minute"] = "%s minute"
+L["%s minutes"] = "%s minutes"
+L["%s hour"] = "%s heure"
+L["%s hours"] = "%s heures"
+L["%s day"] = "%s jour"
+L["%s days"] = "%s jours"
+L["Update card"] = "Carte après une mise à jour"
+L["A small card after Wuber updates: your time saved and what's new."] = "Une petite carte après les mises à jour de Wuber : votre temps gagné et les nouveautés."
+L["Once after each Wuber update, shows a small card: the travel time Wuber has saved you and one line of news. Read more opens the whole list. Never in combat, on a ride or over another card. Nothing is sent. Off: no card."] = "Une fois après chaque mise à jour de Wuber, affiche une petite carte : le temps de trajet que Wuber vous a fait gagner et une ligne de nouveautés. « Lire la suite » ouvre toute la liste. Jamais en combat, pendant un trajet ni par-dessus une autre carte. Rien n'est envoyé. Désactivé : pas de carte."
+L["update new version whats new news card time saved read more"] = "mise à jour nouvelle version nouveautés carte temps gagné lire la suite update new version whats new news card time saved read more"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "VOUS ÊTES OUVERT · visible à %s pour %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Entendu par les passagers : %d demandes ces 10 dernières min"

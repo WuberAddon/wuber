@@ -25,7 +25,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b11whatsnew.updated_player_sees_popup_after_login_delay",
 		area = "WhatsNew",
-		text = "An updated player with an older newsSeen sees WuberNewsCard after login with See what's new and Not now.",
+		text = "An updated player with an older newsSeen sees WuberNewsCard after login with Read more and no Not now (2.8.0: the small update card).",
 		source = "Wuber/UI/WhatsNew.lua:287-305,419-423",
 		kind = "scenario",
 		needs = { phone = "closed" },
@@ -45,8 +45,8 @@ return function(Hunt)
 			if not (c and c:IsShown()) then
 				ctx:na("card held back by another notice or room")
 			end
-			if (c.got.label:GetText() or "") ~= "See what's new" or not c.notNow:IsShown() then
-				ctx:fail("Initial What's new card did not show See what's new and Not now.", onScreen(ctx))
+			if (c.got.label:GetText() or "") ~= "Read more" or c.notNow:IsShown() then
+				ctx:fail("Initial What's new card did not show Read more without Not now.", onScreen(ctx))
 			end
 		end,
 	}

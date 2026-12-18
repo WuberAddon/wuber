@@ -1,7 +1,7 @@
 -- Layout scene for the What's new card (UI.WhatsNew), FIX3 group J. Installed by tests/layout/extra_screens.lua at its end
 -- (X.install calls this file's install), so it works alone (--screen whatsnew) and inside a whole sweep.
---   whatsnew  the pop-up (title, [See what's new], [Not now]), beside the open phone
---   whatsnew_list  the card opened by [See what's new]: the longest entry of UI.WhatsNew.NOTES (three long lines)
+--   whatsnew  (2.8.0) the small update card (title, time saved, one news line, [Read more], the x), beside the open phone
+--   whatsnew_list  the card opened by [Read more]: the longest entry of UI.WhatsNew.NOTES (three long lines)
 --   whatsnew_list_251  (2.5.1) the card for 2.5.1 opened: its three lines (a page you chose to read, as whatsnew_list)
 --   whatsnew_list_252  (2.5.2) the card for 2.5.2 opened: its two lines (as whatsnew_list_251)
 --   whatsnew_list_253  (2.5.3) the card for 2.5.3 opened: its three lines (as whatsnew_list_251)
@@ -45,7 +45,7 @@ function X.install(L, W)
 	local ok, M = pcall(W.Mod, "UI.WhatsNew")
 	if not (ok and type(M) == "table" and type(M.Show) == "function" and type(M.Longest) == "function") then return added end
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "whatsnew", side = "rider", unfold = true,
-		title = "What's new card: the pop-up (title, See what's new, Not now), over the phone",
+		title = "What's new card: the small update card (title, time saved, news line, Read more), over the phone",
 		run = function(w)
 			w.db.coach = true
 			local okc, Coach = pcall(w.Mod, "UI.Coach") -- the first-open marks may be up already: stop them (as the tip card's scene does)

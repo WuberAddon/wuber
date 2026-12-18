@@ -15,6 +15,13 @@ local LIST = {
 	{ kind = "words", screen = "^wishes_closed_toast/unfolded", detail = "^121 words", reason = "the same crew strip, full names (the count of a whole sweep)" },
 	{ kind = "words", screen = "^console_left_early/unfolded", detail = "^123 words", reason = "the same crew strip, full names" },
 	{ kind = "words", screen = "^wishes_closed_toast/folded", detail = "^73 words", reason = "the same crew strip, full names" },
+	-- (2.8.0) the small update card (UI.WhatsNew) still up from login stands beside the phone in these scenes and its words (the time
+	-- saved and one news line) are counted with the screen's; the old pop-up had a title and two buttons. Test configuration, not the screen's text
+	{ kind = "words", screen = "^toast_long/folded", reason = "the small update card from login is counted with the toast scene (2.8.0)" },
+	{ kind = "words", screen = "^toast_longword/folded", reason = "the small update card from login is counted with the toast scene (2.8.0)" },
+	{ kind = "words", screen = "^toast_long_stack/folded", reason = "the small update card from login is counted with the toast scene (2.8.0)" },
+	{ kind = "words", screen = "^toast_stay_prompt/folded", reason = "the small update card from login is counted with the toast scene (2.8.0)" },
+	{ kind = "words", screen = "^feedback_sheet/folded", reason = "the small update card from login is counted with the feedback sheet scene (2.8.0)" },
 	{ kind = "boxes", detail = "half over HomeMap%.lua:%d+", reason = "rider home and Confirm: the sheet, the filter tags and the cards sit on the map strip on purpose" },
 	{ kind = "boxes", screen = "^tipcard", key = "^Tips%.lua:%d+%(Forms%.lua%) fill", detail = "half over Home%.lua:%d+", reason = "the login tip is a sheet over Home's page (design round 2): the page behind it is dimmed and covered on purpose" },
 	{ kind = "boxes", key = " over WorldMap%.lua:%d+", reason = "World view: price tags sit beside the pins and the OpenMap hint lies on the map strip on purpose" },

@@ -820,7 +820,7 @@ function Hunt.closeCards(ctx, withBug)
 	end
 	local news = env and rawget(env, "WuberNewsCard")
 	if news and news.IsShown and news:IsShown() then
-		local x = news.notNow
+		local x = news.close -- (2.8.0) the small update card closes by its x (no Not now)
 		if x and ctx:visible(x) then pcall(function() ctx.me:clickOn(x) end) end
 		if news:IsShown() then pcall(function() local N = ctx:mod("UI.WhatsNew") if N and N.Hide then N.Hide() end end) end
 		ctx:advance(0.4)
