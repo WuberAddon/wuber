@@ -4768,6 +4768,20 @@ L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = 
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: 운전을 원하는 대로 설정하세요."
 L["Your driver window stays where you put it."] = "기사 창이 둔 자리에 그대로 있습니다."
 
+-- (2.8.2) Whisper to riders already in a group / about paying by mail: Everyone, Wuber users only, Nobody
+L["Whisper to riders already in a group"] = "이미 파티에 있는 승객에게 귓속말"
+L["Who is told to leave their group and whisper you again."] = "파티를 나가 다시 귓속말하라는 안내를 받는 대상."
+L["Everyone: any rider who asks while you cannot invite them. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "모두: 초대할 수 없을 때 물어보는 모든 승객. Wuber 사용자만: Wuber를 쓰는 것으로 확인된 승객만. 아무도 없음: 이 귓속말은 제안되지 않습니다."
+L["Whisper about paying by mail"] = "우편 결제 안내 귓속말"
+L["Who is told they can still pay by mail. What riders owe and the mail list stay as they are."] = "우편으로 아직 지불할 수 있다는 안내를 받는 대상. 승객이 낸 금액과 우편 목록은 그대로입니다."
+L["Everyone: any rider who left owing. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "모두: 돈을 내지 않고 떠난 모든 승객. Wuber 사용자만: Wuber를 쓰는 것으로 확인된 승객만. 아무도 없음: 이 귓속말은 제안되지 않습니다."
+L["Everyone"] = "모두"
+L["Wuber users only"] = "Wuber 사용자만"
+L["Nobody"] = "아무도 없음"
+L["busy group leave whisper again wuber users only nobody everyone"] = "사용 중 파티 나가기 귓속말 다시 Wuber 사용자만 아무도 모두"
+L["mail pay owe whisper wuber users only nobody everyone"] = "우편 지불 미납 귓속말 Wuber 사용자만 아무도 모두"
+L["Choose %s, %s or %s."] = "%s, %s 또는 %s 중에서 고르세요."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"
 -- L["No, I'll answer them myself"] = "아니요, 직접 답할게요"

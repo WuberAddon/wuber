@@ -106,6 +106,8 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Request words"]] = W.L["keywords whisper words"],
 	[W.L["How whispers leave"]] = W.L["whisper send button chat"],
 	[W.L["Riders who leave without paying"]] = W.L["block blocked tell why unpaid leavers leave paying"],
+	[W.L["Whisper to riders already in a group"]] = W.L["busy group leave whisper again wuber users only nobody everyone"], -- (2.8.2)
+	[W.L["Whisper about paying by mail"]] = W.L["mail pay owe whisper wuber users only nobody everyone"], -- (2.8.2)
 	[W.L["Key for the big button"]] = W.L["keybind hotkey binding key"],
 	[W.L["Big button size"]] = W.L["scale size bigger smaller fit window"],
 	[W.L["Lock the big button"]] = W.L["lock big button position move reset middle centre center place"],
@@ -1382,6 +1384,29 @@ local function buildDriving(drive, dy)
 	lseg:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 6, 12)
 	dy = Mod.markYouDecide(lr, dy) -- (2.8.0)
 	st.controls["drive.leavers"] = lseg
+
+	-- (2.8.2) who gets the "already in a group" whisper and the "you can still pay by mail" whisper: Everyone (as
+	-- before), Wuber users only (Drive.Book's DR.HasWuber), Nobody. Only the whisper changes, never the ride or the payment.
+	local function whisperChoice(key, ctlKey, label, desc, tip)
+		local wr
+		wr, dy = row(drive, dy, label, desc, tip, 84)
+		local wseg = Mod.segmented(wr, {
+			{ value = "all", label = W.L["Everyone"], tip = tip },
+			{ value = "wuber", label = W.L["Wuber users only"], tip = tip },
+			{ value = "none", label = W.L["Nobody"], tip = tip },
+		}, DR().WhisperChoice and DR().WhisperChoice(key) or "all", function(v) setOpt(key, v) end, INNER - 12, 30, { byLabel = true, pad = 6, stackIfTight = true })
+		-- (a language whose three words do not fit side by side stacks them: the words stay whole)
+		local wh = N(wseg:GetHeight()) or 30
+		if wh > 30 then dy = dy + grow(wr, wh - 30) end
+		wseg:SetPoint("BOTTOMLEFT", wr, "BOTTOMLEFT", 6, 12)
+		st.controls[ctlKey] = wseg
+	end
+	whisperChoice("busyWhisper", "drive.busyWhisper", W.L["Whisper to riders already in a group"],
+		W.L["Who is told to leave their group and whisper you again."],
+		W.L["Everyone: any rider who asks while you cannot invite them. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."])
+	whisperChoice("mailWhisper", "drive.mailWhisper", W.L["Whisper about paying by mail"],
+		W.L["Who is told they can still pay by mail. What riders owe and the mail list stay as they are."],
+		W.L["Everyone: any rider who left owing. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."])
 
 	if W.SCROLL_HOP_ON == true then
 		dy = toggleRow(drive, dy, "drive.allowScrollHop", W.L["Allow Scroll of Liminal Passage hops"],

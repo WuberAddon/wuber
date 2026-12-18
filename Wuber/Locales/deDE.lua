@@ -4769,6 +4769,20 @@ L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = 
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: Fahren so einrichten, wie du es willst."
 L["Your driver window stays where you put it."] = "Dein Fahrerfenster bleibt, wo du es hinstellst."
 
+-- (2.8.2) Whisper to riders already in a group / about paying by mail: Everyone, Wuber users only, Nobody
+L["Whisper to riders already in a group"] = "Flüstern an Fahrgäste, die schon in einer Gruppe sind"
+L["Who is told to leave their group and whisper you again."] = "Wem gesagt wird, die Gruppe zu verlassen und dir erneut zu flüstern."
+L["Everyone: any rider who asks while you cannot invite them. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "Alle: jeder Fahrgast, der fragt, während du ihn nicht einladen kannst. Nur Wuber-Nutzer: nur Fahrgäste, von denen Wuber weiß, dass sie Wuber nutzen. Niemand: dieses Flüstern wird nie angeboten."
+L["Whisper about paying by mail"] = "Flüstern über Zahlung per Post"
+L["Who is told they can still pay by mail. What riders owe and the mail list stay as they are."] = "Wem gesagt wird, dass er noch per Post zahlen kann. Was Fahrgäste schulden und die Postliste bleiben, wie sie sind."
+L["Everyone: any rider who left owing. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "Alle: jeder Fahrgast, der mit Schulden gegangen ist. Nur Wuber-Nutzer: nur Fahrgäste, von denen Wuber weiß, dass sie Wuber nutzen. Niemand: dieses Flüstern wird nie angeboten."
+L["Everyone"] = "Alle"
+L["Wuber users only"] = "Nur Wuber-Nutzer"
+L["Nobody"] = "Niemand"
+L["busy group leave whisper again wuber users only nobody everyone"] = "besetzt Gruppe verlassen flüstern erneut Wuber-Nutzer nur niemand alle"
+L["mail pay owe whisper wuber users only nobody everyone"] = "Post zahlen schulden flüstern Wuber-Nutzer nur niemand alle"
+L["Choose %s, %s or %s."] = "Wähle %s, %s oder %s."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Jemand fragt im Handelschat nach einer Beschwörung zu deinem Ort. Soll Wuber ihm für dich flüstern?"
 -- L["No, I'll answer them myself"] = "Nein, ich antworte selbst"

@@ -116,6 +116,8 @@ function C.help()
 	say(W.Lf("%s, %s, %s, %s, %s, %s (%s, %s or %s), %s, %s", K("ad"), K("adevery 15"), K("caster"), K("lowshards 3"), K("max 10"), K("mode auto"), "macro", "box", "off", K("spell"), K("bell <name>")))
 	-- (command words only again)
 	say(kl({ "bind F5", "show", "hide", "lock", "unlock", "resetpos", "scale 1.5", "status", "stats", "log", "retry" }))
+	-- (command words only again; 2.8.2)
+	say(kl({ "busywhisper everyone|wuber|nobody", "mailwhisper everyone|wuber|nobody" }))
 	say(W.Lf("%s / %s (raid summons or selling), %s (who casts, in order; %s), %s (%s)", K("raid"), K("sell"), K("summoners Bea Jones, Cal Brown"), K("summoners clear"), K("stations"), K("stations Orgrimmar off")))
 	say(W.Lf("Someone who joins your group while you are open and leading becomes a rider (joined). %s invites a player yourself.", K("add <name>")))
 	local names = {}
@@ -401,6 +403,22 @@ function C.mode(arg)
 	if DR.SendConfig then call("SendConfig") end
 	say(W.Lf("Whispers: %s.", arg))
 end
+
+-- (2.8.2) who gets the "already in a group" whisper / the "you can still pay by mail" whisper: everyone, wuber, nobody
+local WHISPER_WORDS = { everyone = "all", all = "all", wuber = "wuber", nobody = "none", none = "none" }
+local function whisperWho(key, text, arg)
+	local v = WHISPER_WORDS[arg:lower()]
+	if v then
+		setOpt(key, v)
+	elseif arg ~= "" then
+		say(W.Lf("Choose %s, %s or %s.", K("everyone"), K("wuber"), K("nobody")))
+		return
+	end
+	local cur = call("WhisperChoice", key) or "all"
+	say(W.Lf("%s: %s.", text, cur == "wuber" and W.L["Wuber users only"] or cur == "none" and W.L["Nobody"] or W.L["Everyone"]))
+end
+function C.busywhisper(arg) whisperWho("busyWhisper", W.L["Whisper to riders already in a group"], arg) end
+function C.mailwhisper(arg) whisperWho("mailWhisper", W.L["Whisper about paying by mail"], arg) end
 
 function C.max(arg)
 	local n = tonumber(arg)

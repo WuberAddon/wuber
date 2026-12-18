@@ -683,6 +683,15 @@ function UI.UpdateSettings()
 		local v = o.autoBlock ~= true and "off" or (o.tellBlocked == true and "tell" or "quiet")
 		if lv.value ~= v then lv:SetValue(v) end
 	end
+	-- (2.8.2) the two whisper choices (Everyone / Wuber users only / Nobody)
+	for _, key in ipairs({ "busyWhisper", "mailWhisper" }) do
+		local ws = c["drive." .. key]
+		local D = W.Drive
+		if ws and ws.SetValue and D and D.WhisperChoice then
+			local v = D.WhisperChoice(key)
+			if ws.value ~= v then ws:SetValue(v) end
+		end
+	end
 	local onScr = c["drive.onScreen"]
 	if onScr then
 		local b = btn()

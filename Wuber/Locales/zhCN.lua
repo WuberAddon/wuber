@@ -4768,6 +4768,20 @@ L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = 
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide：按你的方式设置开车。"
 L["Your driver window stays where you put it."] = "司机窗口会留在你放的位置。"
 
+-- (2.8.2) Whisper to riders already in a group / about paying by mail: Everyone, Wuber users only, Nobody
+L["Whisper to riders already in a group"] = "私聊已在队伍中的乘客"
+L["Who is told to leave their group and whisper you again."] = "会被告知退出队伍并再次私聊你的对象。"
+L["Everyone: any rider who asks while you cannot invite them. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "所有人：你无法邀请时提出请求的任何乘客。仅 Wuber 用户：仅限 Wuber 确认使用 Wuber 的乘客。无人：永远不提供这条私聊。"
+L["Whisper about paying by mail"] = "私聊说明邮寄付款"
+L["Who is told they can still pay by mail. What riders owe and the mail list stay as they are."] = "会被告知仍可邮寄付款的对象。乘客所欠的金额和邮件列表保持不变。"
+L["Everyone: any rider who left owing. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "所有人：任何欠款离开的乘客。仅 Wuber 用户：仅限 Wuber 确认使用 Wuber 的乘客。无人：永远不提供这条私聊。"
+L["Everyone"] = "所有人"
+L["Wuber users only"] = "仅 Wuber 用户"
+L["Nobody"] = "无人"
+L["busy group leave whisper again wuber users only nobody everyone"] = "忙碌 队伍 离开 私聊 再次 Wuber 用户 仅 无人 所有人"
+L["mail pay owe whisper wuber users only nobody everyone"] = "邮寄 付款 欠款 私聊 Wuber 用户 仅 无人 所有人"
+L["Choose %s, %s or %s."] = "请选择 %s、%s 或 %s。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"
 -- L["No, I'll answer them myself"] = "不，我自己回复"

@@ -172,6 +172,8 @@ local function loadCoverage()
 		["Count a smaller payment as paid"] = { "drive.acceptUnder" },
 		["Remove riders after the thanks"] = { "drive.kickAfter" },
 		["Riders who leave without paying"] = { "drive.leavers" },
+		["Whisper to riders already in a group"] = { "drive.busyWhisper" }, -- (2.8.2)
+		["Whisper about paying by mail"] = { "drive.mailWhisper" }, -- (2.8.2)
 		["Warn me at this many shards"] = { "drive.lowShards" },
 		["Summoning spell name"] = { "drive.ritual" },
 		["Advert reminder"] = { "drive.adEvery" },

@@ -15,7 +15,7 @@
 --   DR.MAIL.KEEP go), dayText
 -- Uses: (none)
 -- Later: (none) (Drive.Core, Drive.Queue, Drive.Chat and Drive.Ready load earlier: reached through DR at run
---   time: DR.Due, DR.customers, DR.owing, DR.PayeeKey, DR.CrewEntry, DR.peers, DR.ChatMode, DR.Alert, DR.Changed)
+--   time: DR.Due, DR.customers, DR.owing, DR.PayeeKey, DR.CrewEntry, DR.peers, DR.ChatMode, DR.WhisperAllowed, DR.Alert, DR.Changed)
 -- Events: listens On MAIL_SHOW, On MAIL_INBOX_UPDATE (reads the headers, nothing else), Listen DRIVE_PAID (a
 --   rider who pays after all is off the list); Drive.Ready's DR.NonPayer calls DR.MailOwes; Drive.Chat's
 --   DR.Pending / DR.MarkSent call DR.MailOwed / DR.MailSent; fires DRIVE_ALERT (through DR.Alert: the note)
@@ -311,7 +311,10 @@ function DR.MailOwed(out)
 		if a.at ~= b.at then return a.at < b.at end
 		return a.key < b.key
 	end)
-	for _, e in ipairs(list) do out[#out + 1] = { c = e, kind = "mailpay" } end
+	-- (2.8.2) "Mail whisper": only the whisper is held back; the offer, the list and the payment tracking stay as they are
+	for _, e in ipairs(list) do
+		if call("WhisperAllowed", "mailWhisper", e) ~= false then out[#out + 1] = { c = e, kind = "mailpay" } end
+	end
 end
 
 -- (Drive.Chat's DR.MarkSent) the whisper went out (or was skipped): not owed again.
