@@ -411,3 +411,4 @@ a.btn[href*="curseforge"]:hover,a.btn[href*="curseforge"]:focus-visible,a.btn[hr
 @media (prefers-reduced-motion:reduce){.eats-strip:hover,.eats-banner:hover img{transform:none}}
 @media (max-width:860px){.eats-feature{grid-template-columns:1fr;gap:18px}.eats-copy{padding:0 6px 8px}}
 @media (max-width:640px){.eats-mark{width:96px;height:96px;border-radius:14px}.eats-head{gap:14px;align-items:flex-start}.eats-head h1{font-size:1.4rem}.eats-strip{padding:12px;gap:14px}.eats-strip img{width:64px;height:64px}.eats-strip i{display:none}.eats-feature{padding:12px}}
+.guide-head{display:block;width:100%;height:auto;border-radius:14px;margin:0 0 26px}
