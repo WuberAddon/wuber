@@ -804,9 +804,18 @@ local function idleRefreshGap()
 	return 30
 end
 
+local noteAt, lastNote = 0, nil
 local function onUpdate()
 	if not ui then return end
 	local t = now()
+	if t - noteAt >= 1 then
+		noteAt = t
+		local note = W.ChannelNote and W.ChannelNote() or nil
+		if note ~= lastNote then
+			lastNote = note
+			ui.dirty = true
+		end
+	end
 	if (ui.dirty and t - (ui.at or 0) >= 0.25) or t - (ui.at or 0) >= idleRefreshGap() then
 		W.Safe("drive refresh", refreshNow)
 	end

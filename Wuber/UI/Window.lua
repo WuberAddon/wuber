@@ -1149,7 +1149,7 @@ local function buildWindow()
 		if UI.Fold then W.Safe("fold", UI.Fold.Apply, true) end
 		if UI.RefreshMinimap then UI.RefreshMinimap() end -- (HUNT-46) the summon pulse comes back
 	end)
-	local tickAt = 0
+	local tickAt, noteAt, lastNote, wasSplashing = 0, 0, nil, false
 	safeScript(win, "OnUpdate", function(_, elapsed)
 		local t = now()
 		if ui.tab == "Ride" then
@@ -1162,6 +1162,22 @@ local function buildWindow()
 		if ui.animUntil > 0 and t >= ui.animUntil and ui.syncedFor ~= ui.animUntil then
 			ui.syncedFor = ui.animUntil
 			UI.SyncSecure()
+		end
+		-- refresh once when the splash ends so coach marks and front-door cards do not wait for the 30 s idle redraw
+		if ui.splashing then
+			wasSplashing = true
+		elseif wasSplashing then
+			wasSplashing = false
+			ui.dirty = true
+		end
+		-- poll channel slot state cheaply once per second and only redraw when the line changes
+		if t - noteAt >= 1 then
+			noteAt = t
+			local note = W.ChannelNote and W.ChannelNote() or nil
+			if note ~= lastNote then
+				lastNote = note
+				ui.dirty = true
+			end
 		end
 		if ui.dirty and t - ui.lastRefresh >= REFRESH_GAP then
 			UI.RefreshNow()
