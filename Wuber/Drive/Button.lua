@@ -1461,7 +1461,7 @@ W.OnLogin(function()
 		local b = DR.button
 		if not b or W.InCombat() then return end
 		watchTicks = watchTicks + 1
-		if not state.docked and not state.dragging and (not DR.customers or next(DR.customers) == nil) and watchTicks % 4 ~= 0 then return end
+		if not state.dragging and (not DR.customers or next(DR.customers) == nil) and watchTicks % 4 ~= 0 then return end
 		-- docked: follow the slot; floating: follow the window (S1) so the two never overlap.
 		-- the box settles while docked too, so undocking never uses an old one
 		local moved = settleWindow(false)
