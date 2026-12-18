@@ -170,6 +170,11 @@ local LIST = {
 	{ kind = "art", key = "^Bug%.lua:%d+.- over portal", known = "bug report: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
 	-- (2.6.2 step 14) empty Ride home below the Wuber Eats card scrolls in the folded view when the stack exceeds the clip
 	{ kind = "clipped", screen = "^home_eats_.*/folded$", key = "^Home%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame %(bottom", reason = "empty Ride home below the Wuber Eats card scrolls in the folded view when the stack is taller than the clip; whole once scrolled into view" },
+	-- (2.8.0 release fix) the order screen opened inside Ride home's list (tests/layout/eats_screens.lua home_eats_order): the list
+	-- scrolls itself so the gold Order button stands whole and clear of the edge fades (tests/eats/order_fold_test.lua); at the
+	-- normal size the screen is taller than the list, so a line of it can lie across an edge. Only the screen's text lines (Tokens),
+	-- never the Order button's own label
+	{ kind = "clipped", screen = "^home_eats_order/", key = "^Shop%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame", reason = "the Wuber Eats order screen in Ride home's scrolled list: the list brings Order into view, and a line above or under it can lie across the list's edge (the edge fades) as in any scrolled list; whole once scrolled" },
 	{ kind = "words", screen = "^settings_helper_outdated/unfolded", reason = "Settings > Driving scrolled to List me with the outdated Wuber Helper line (2.6.4 step 07h, maintainer yes 11 Dec 2026): 125 words against 120; waits for the Settings rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^pioneer_credits", reason = "the Settings Pioneer credits page (pioneer_credits and pioneer_credits_one, 2.6.4 step 04c, maintainer's yes of 11 Dec): waits for its rewrite (the word rule, plan 3)" },
 }

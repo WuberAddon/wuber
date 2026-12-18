@@ -9,7 +9,7 @@
 --   full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
 -- API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
 -- Internals: WORDS, NOTE, MAX_ROWS, made, offerHolders, cancelNotice, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
---   offers, kindChoices, pickedIndex, drawKind, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
+--   offers, kindChoices, pickedIndex, drawKind, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
 -- Later: (none)
 -- Events: listens Listen EATS, On PLAYER_REGEN_ENABLED; fires (none)
@@ -130,6 +130,13 @@ local function rankRow(parent, inner, onStronger, onWeaker)
 	return row
 end
 
+-- (2.8.0 release fix) while the buyer's screens draw: every line and control shown, as { top, bottom } in the holder
+-- (UI.Eats.Card hands them to Eats.HomeReveal, which scrolls Ride home's list so its edges fall between lines)
+local marks = nil
+local function mark(top, bottom)
+	if marks then marks[#marks + 1] = { top, bottom } end
+end
+
 -- a line (text: a string) or a frame (text: true) under the last one inside holder (x 0), or hidden (false or "");
 -- returns the y below it
 local function put(holder, f, text, y)
@@ -146,6 +153,7 @@ local function put(holder, f, text, y)
 		h = tonumber((f:GetHeight())) or 0
 	end
 	f:Show()
+	mark(y, y + h)
 	return y + h + GAP
 end
 
@@ -160,6 +168,7 @@ local function putLeft(holder, fs, text, y)
 	fs:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -(STEP_W + GAP), -y)
 	local h = fs:SetPara(text)
 	fs:Show()
+	mark(y, y + h)
 	return y + h
 end
 
@@ -320,7 +329,7 @@ local function buildShop(card, holder, inner)
 			-- (2.8.0) from Change Mage: the stacks already chosen stay
 			if st.changing and (st.water + st.food) > 0 then w, f = st.water, st.food end
 			st.mode, st.mage, st.water, st.food, st.waterId, st.foodId = "sheet", c.key, w, f, nil, nil
-			st.more, st.changing = false, nil
+			st.more, st.changing, st.reveal = false, nil, true -- (Ride home's list brings Order into view once)
 		end))
 	end
 	sh.head = para(holder, inner, "body", "white", "medium")
@@ -466,7 +475,7 @@ local function drawKind(sh, c, kind, y)
 		local ch = choices[idx]
 		st[idKey] = ch.id
 		-- (2.8.0) one row: the item at the left (its caption under it), the stepper at the right; Stronger / Weaker under
-		-- More (with the kind's heading)
+		-- More (with the kind's heading: drawMore, under the More button, so they never push Order down)
 		headF:Hide()
 		ranksF:Hide()
 		local top = y
@@ -486,13 +495,8 @@ local function drawKind(sh, c, kind, y)
 		stepF:SetValue(st[kind], st[kind] > 0, sh.total() < Eats.EATS.MAX_STACKS)
 		anchor(stepF, "TOPRIGHT", h, "TOPRIGHT", 0, -top)
 		stepF:Show()
+		mark(top, top + STEP_H)
 		y = math.max(y, top + STEP_H) + GAP
-		if st.more and #choices > 1 then
-			y = put(h, headF, kind == "water" and WORDS.water or WORDS.food, y)
-			ranksF.stronger:SetActive(idx > 1)
-			ranksF.weaker:SetActive(idx < #choices)
-			y = put(h, ranksF, true, y)
-		end
 	else
 		st[idKey] = nil
 		local name = kind == "water" and W.L["Conjured water"] or W.L["Conjured food"] -- drawn in the sheet's T.Para stack line (wraps; the card grows)
@@ -501,9 +505,25 @@ local function drawKind(sh, c, kind, y)
 		stepF:SetValue(st[kind], st[kind] > 0, sh.total() < Eats.EATS.MAX_STACKS)
 		anchor(stepF, "TOPRIGHT", h, "TOPRIGHT", 0, -top)
 		stepF:Show()
+		mark(top, top + STEP_H)
 		y = math.max(y, top + STEP_H) + GAP
 	end
 	return y
+end
+
+-- (2.8.0) under More, after the More button: the kind's heading and Stronger / Weaker (only with a choice of ranks). Drawn
+-- below Order, never above it: opened above it they pushed Order past the edge of Ride home's list.
+local function drawMore(sh, c, kind, y)
+	local st, h = sh.st, sh.holder
+	if not (st.more and offers(c, kind)) then return y end
+	local choices = kindChoices(kind, c)
+	if not (choices and #choices > 1) then return y end
+	local idx = pickedIndex(choices, st[kind == "water" and "waterId" or "foodId"])
+	local ranksF = kind == "water" and sh.waterRanks or sh.foodRanks
+	y = put(h, kind == "water" and sh.waterHead or sh.foodHead, kind == "water" and WORDS.water or WORDS.food, y)
+	ranksF.stronger:SetActive(idx > 1)
+	ranksF.weaker:SetActive(idx < #choices)
+	return put(h, ranksF, true, y)
 end
 
 local function drawSheet(sh, y)
@@ -518,7 +538,8 @@ local function drawSheet(sh, y)
 	if not offers(c, "food") then st.food, st.foodId = 0, nil end
 	local h = sh.holder
 	-- (2.8.0) the Mage picked for you (name, zone, fee; the title under it), one row per kind, Order in gold, the promise
-	-- under it, then More (Stronger / Weaker, Change Mage); the cap line only when + has stopped at the cap
+	-- under it, then More (Stronger / Weaker, Change Mage, all under the More button); the cap line only when + has stopped at
+	-- the cap. sh.orderBottom: where Order ends in the holder (UI.Eats.Card brings it into Ride home's view)
 	local where = c.sameZone and WORDS.here or OrderMod.zoneName(c.map) or nil
 	y = put(h, sh.head, W.ShowName(tostring(c.name), "mage", "as") .. (where and (" \194\183 " .. where) or "") .. " \194\183 " .. W.Money(c.fee or 0), y - 0)
 	y = put(h, sh.headSub, titleOf(c), y - GAP + 2)
@@ -527,11 +548,20 @@ local function drawSheet(sh, y)
 	local isOldMage = Eats.RANKS and Eats.MyLevel() ~= nil and c.maxWater == nil and c.maxFood == nil
 	y = put(h, sh.oldMage, isOldMage and WORDS.oldMage or false, y)
 	y = put(h, sh.cap, sh.total() >= Eats.EATS.MAX_STACKS and WORDS.cap or false, y)
+	-- (2.8.0 release fix) the fee rides on the gold button ("Order · 50s"): the Mage's line with the fee can be above the
+	-- list's top at the window's normal size once Order is brought into view, and the price must show beside Order
+	local orderText = (tonumber(c.fee) or 0) > 0 and (WORDS.order .. " \194\183 " .. W.Money(c.fee)) or WORDS.order
+	sh.order:SetLabel(orderText)
+	T.Tip(sh.order, orderText)
+	sh.orderTop = y
 	y = put(h, sh.order, sh.total() > 0, y)
+	sh.orderBottom = y - GAP
 	y = put(h, sh.promise, WORDS.promise, y)
 	sh.back:Hide()
 	T.GrowPill(sh.more)
 	y = put(h, sh.more, true, y)
+	y = drawMore(sh, c, "water", y)
+	y = drawMore(sh, c, "food", y)
 	y = put(h, sh.change, (st.more == true and #listed() > 1) and true or false, y)
 	return y
 end
@@ -555,6 +585,9 @@ function Eats.ShopDraw(card, holder, inner)
 	local sh = card.shop or buildShop(card, holder, inner)
 	local st = sh.st
 	hideAll(sh)
+	sh.orderBottom, sh.orderTop = nil, nil
+	sh.marks = {}
+	marks = sh.marks
 	if type(Eats.DrawStrip) == "function" then Eats.DrawStrip(holder, nil) end -- (UI.Eats.Handover: hidden unless the status draws it)
 	local y = 0
 	local o = Eats.MyOrder()
@@ -567,6 +600,7 @@ function Eats.ShopDraw(card, holder, inner)
 		y = drawList(sh, y)
 	end
 	y = put(holder, sh.note, st.note or false, y)
+	marks = nil
 	return math.max(0, y - GAP)
 end
 

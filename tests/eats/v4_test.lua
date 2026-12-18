@@ -164,8 +164,9 @@ test("eats v4 buyer: Order water opens the order screen on the best Mage with on
 	ok(sh and sh.st.mode == "sheet", "the order screen")
 	eq(sh and sh.st.water, 1, "one stack of water")
 	eq(sh and sh.st.food, 0, "no food")
-	local order = button(card, "Order")
+	local order = sh and sh.order and H.visible(sh.order) and sh.order or nil -- (its label carries the fee: "Order · 15s")
 	ok(order ~= nil, "Order shows")
+	ok(order and E.text(order.label):find("Order", 1, true) == 1, "the gold button says Order, then the fee")
 	eq(order and order.style, "primary", "Order is the gold main button")
 	ok(button(card, "Stronger") == nil and button(card, "Weaker") == nil, "Stronger / Weaker wait behind More")
 	ok(says(card, "Up to 6 stacks (one trade)") == nil, "no cap line below the cap")
@@ -210,7 +211,7 @@ test("eats v4 buyer: Back at the top of the order screen goes back to the card",
 	local back = button(card, "Back")
 	ok(back ~= nil, "Back shows")
 	if back then
-		ok(top(back) > top(button(card, "Order")), "Back is at the top, above Order")
+		ok(top(back) > top(card.shop.order), "Back is at the top, above Order")
 		b:clickOn(back)
 		w:advance(0.2)
 		ok(button(card, "Order water") ~= nil, "the card again")
@@ -223,7 +224,7 @@ test("eats v4 buyer: on the way, I got it is the gold main button; after the del
 	local m = ms[1]
 	b:clickOn(button(card, "Order water"))
 	w:advance(0.2)
-	b:clickOn(button(card, "Order"))
+	b:clickOn(card.shop.order)
 	w:advance(1)
 	local o = b.W.Eats.MyOrder()
 	ok(o ~= nil, "an order")

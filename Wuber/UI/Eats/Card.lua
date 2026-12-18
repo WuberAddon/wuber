@@ -12,9 +12,9 @@
 --   line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it:
 --   no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
 -- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS, Eats.CourierOffers, Eats.OpenCouriers,
---   Eats.OpenOrder, Eats.Mark, Eats.Brand, Eats.Picture
+--   Eats.OpenOrder, Eats.Mark, Eats.Brand, Eats.Picture, Eats.HomeReveal
 -- Internals: WORDS, REASON, PAD, GAP, PIC, cards, wantMage, applyOrder, buildOn, build, line, detailsText, hero, orderButtons, draw,
---   drawOn, redraw, relayout, slot
+--   drawOn, redraw, relayout, slot, reveal, FADE
 -- Uses: Eats.Core, Eats.Switch, Eats.Probe
 -- Later: UI.Rider.Home (Eats.HomeSlot through W.Eats, guarded), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console
 --   (Eats.Console), Eats.Order (Eats.MyOrder, Eats.Silent), Eats.Mage (Eats.Couriers, Eats.IsMage): all looked up at
@@ -302,6 +302,7 @@ function applyOrder(card, kinds)
 	local st = card.shop and card.shop.st
 	if not st then return end
 	st.note, st.more, st.changing = nil, false, nil
+	st.reveal = true -- (2.8.0) Ride home's list brings the order screen's Order button into view once (Eats.HomeReveal)
 	local c = type(kinds) == "table" and pickMage(kinds) or nil
 	if c then
 		st.mode, st.mage, st.waterId, st.foodId = "sheet", c.key, nil, nil
@@ -432,6 +433,17 @@ local function drawOn(card)
 	local shopH = 0
 	if screen and type(Eats.ShopDraw) == "function" then
 		shopH = Eats.ShopDraw(card, card.shopHolder, card.inner) or 0
+	end
+	-- (2.8.0) where the order screen's Order button stands in the card and every line above and under it (Eats.HomeReveal);
+	-- nil without one
+	local sh = card.shop
+	if screen and shopH > 0 and sh and tonumber(sh.orderBottom) and tonumber(sh.orderTop) then
+		card.orderTop, card.orderBottom = y + sh.orderTop, y + sh.orderBottom
+		local parts = { { PAD - 3, y - GAP } } -- (the top: Wuber Eats with Back)
+		for _, m in ipairs(sh.marks or {}) do parts[#parts + 1] = { y + m[1], y + m[2] } end
+		card.parts = parts
+	else
+		card.orderTop, card.orderBottom, card.parts = nil, nil, nil
 	end
 	y = place(card, card.shopHolder, shopH, y)
 	-- the buyer's gold main buttons on the first look
@@ -579,7 +591,7 @@ end
 local function slot(content, width, x, y)
 	local card = Eats.HomeCard(content, width)
 	if not (card and card:IsShown()) then return 0, nil end
-	card.onHome = true
+	card.onHome, card.homeY = true, y
 	anchor(card, "TOPLEFT", content, "TOPLEFT", x, -y)
 	return (tonumber((card:GetHeight())) or 0) + 8, card
 end
@@ -592,6 +604,63 @@ function Eats.HomeSlot(content, width, x, y)
 		return 0, nil
 	end
 	return room or 0, card
+end
+
+-- (2.8.0 release fix) Eats.HomeReveal(viewH, scroll) -> the scroll Ride home's list takes so the order screen just opened
+-- shows its gold Order button whole (and the card's top, Wuber Eats with Back and the Mage's name and fee, when both fit in
+-- viewH), or nil: nothing to bring into view. Once per opening (st.reveal, set when the order screen opens; it holds for
+-- the second after the first layout that uses it): a player who scrolls away afterwards is never pulled back. Ride home calls it while it lays the list out (viewH: the list's height,
+-- scroll: the scroll it keeps); never throws. Before it the order screen could open with Order below the list's edge at the
+-- window's normal size, and the player saw no way to send the order.
+local FADE = 24 -- the list fades this much at an edge with more beyond it (T.EdgeFade): Order stands clear of it
+local function reveal(viewH, scroll)
+	viewH, scroll = tonumber(viewH) or 0, tonumber(scroll) or 0
+	if viewH <= 0 then return nil end
+	for _, card in ipairs(cards) do
+		local st = card.shop and card.shop.st
+		local nowT = type(GetTime) == "function" and (tonumber(GetTime()) or 0) or 0
+		if st and type(st.reveal) == "number" and nowT > st.reveal then st.reveal = nil end -- (its second is over)
+		if st and st.reveal and card.onHome and card:IsShown() and card.orderBottom and card.homeY then
+			-- (it holds for one second from the first layout that uses it: the page can lay itself out again at once, the
+			-- window folding or a card above changing; after that the list is the player's)
+			if st.reveal == true then st.reveal = nowT + 1 end
+			local y0, h = card.homeY, tonumber((card:GetHeight())) or 0
+			local oT, oB = y0 + card.orderTop, y0 + card.orderBottom
+			local parts = {}
+			for _, p in ipairs(card.parts or {}) do parts[#parts + 1] = { y0 + p[1], y0 + p[2] } end
+			-- an edge at y cuts a line or a control in two (the card's own; above and under the card is the gap between cards)
+			local function cuts(y)
+				for _, p in ipairs(parts) do
+					if y > p[1] + 0.5 and y < p[2] - 0.5 then return 1 end
+				end
+				return 0
+			end
+			-- the list's top at t: Order whole and clear of the fades, scored by lines cut at the two edges, then by how far it moves
+			local best, bestScore
+			local function try(t)
+				t = math.max(0, math.floor(t + 0.5))
+				local b = t + viewH
+				if oT < t + (t > 0 and FADE or 0) - 0.5 or oB > b - FADE + 0.5 then return end
+				-- an edge past the card (above it but under the list's top, or under the gap after it) may cut the list's other rows
+				local away = ((t > 0 and t < y0 - 8) and 1 or 0) + ((b > y0 + h + 8) and 1 or 0)
+				local score = (cuts(t) + cuts(b) + away) * 100000 + math.abs(t - scroll)
+				if not bestScore or score < bestScore then best, bestScore = t, score end
+			end
+			try(scroll)
+			try(y0 - 4)
+			for _, p in ipairs(parts) do
+				try(p[1] - 2) try(p[2] + 2)
+				try(p[1] - 2 - viewH) try(p[2] + 2 - viewH)
+			end
+			if not best then best = oB + FADE + 4 - viewH end -- (a list too short for Order and both fades: Order at the foot)
+			return math.max(0, math.floor(best + 0.5))
+		end
+	end
+	return nil
+end
+function Eats.HomeReveal(viewH, scroll)
+	local ok, want = pcall(reveal, viewH, scroll)
+	return ok and want or nil
 end
 
 W.Listen("EATS", function() Eats.RefreshCard() end)

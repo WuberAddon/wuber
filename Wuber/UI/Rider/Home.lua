@@ -1392,6 +1392,7 @@ local function buildHome(body)
 		-- list, or Open now hid it)
 		if type(ListBarMod.LayoutBar) == "function" then s.listTop = s.listTop + ListBarMod.LayoutBar(s, #list > 0 or hiddenN > 0, s.listTop) end
 		local keepScroll = ui.scrollTarget -- (H24-14) an empty state taller than the list scrolls (below)
+		if type(W.Eats) == "table" and type(W.Eats.HomeReveal) == "function" then keepScroll = W.Eats.HomeReveal(N(clip:GetHeight()), keepScroll) or keepScroll end -- (2.8.0) the Eats order screen just opened: its Order button in view
 		s.preGfUnder, s.preGfTop = s.emptyUnder, s.listTop
 		if s.rows then s.rows.onLayout = nil end
 		UI.LayoutCards(s, list)
