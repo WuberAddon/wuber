@@ -259,6 +259,7 @@ UI.Prominence = prominence
 
 local function sortDrivers(list)
 	table.sort(list, function(a, b)
+		if (a.vig == true) ~= (b.vig == true) then return a.vig == true end
 		local oa, ob = STATE_ORDER[a.state] or 3, STATE_ORDER[b.state] or 3
 		if oa ~= ob then return oa < ob end
 		if a.price ~= b.price then return a.price < b.price end

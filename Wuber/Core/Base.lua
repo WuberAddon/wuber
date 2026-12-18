@@ -102,7 +102,7 @@ function W.IsCreator(nameOrKey)
 	if k == me then return true end
 	return type(W.OnFounderRuleset) == "function" and W.OnFounderRuleset() == true
 end
--- VIG (cosmetic gold look, unlocked account-wide by a secret code; never affects price, order, trust or counts).
+-- VIG (cosmetic gold look, unlocked account-wide by a secret code; never price, trust or counts; VIG drivers list first for a place (the maintainer, 18 Dec 2026)).
 local vigHeard = {}
 local VIG_H1, VIG_H2 = 263776935, 472934790
 W.VIG_CODES = {
