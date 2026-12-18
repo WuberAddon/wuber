@@ -541,6 +541,7 @@ drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
 drawn	None set
 drawn	Normal
+drawn	Not a ride request: their same words stay hidden until you reload
 drawn	Not a rider (a helper)
 drawn	Not known
 drawn	Not listed
@@ -572,6 +573,7 @@ drawn	One summon at no charge, up to %s.
 drawn	Only in Wuber
 drawn	Only the player you just whispered from "Heard in chat", once, for 5 minutes.
 drawn	Only you and your own windows see notes. Never the rider.
+drawn	Oops, false lead
 drawn	Open
 drawn	Open - waiting for riders
 drawn	Open a flight map here once and Wuber can compare flying with a summon.
