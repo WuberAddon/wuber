@@ -254,8 +254,10 @@ test("eats shop picker: lower Mage shows 'This Mage's best'; 2.6.0 Mage shows no
 	local words2 = table.concat(E.words(card2), "\n")
 	ok(words2:find("level 35+", 1, true) ~= nil, "2.6.0 Mage picks level 35+ for L37 buyer")
 	ok(words2:find("This Mage hasn't said what they can make.", 1, true) ~= nil, "2.6.0 Mage note shown")
-	-- Clicking Stronger never offers a rank above buyer's level (45+ or 55+)
-	if card2.shop.waterStronger then b2:clickOn(card2.shop.waterStronger) end
+	-- Clicking Stronger never offers a rank above buyer's level (45+ or 55+) ((2.8.0) Stronger waits behind More)
+	b2:clickOn(card2.shop.more)
+	w2:advance(0.2)
+	if card2.shop.waterStronger and H.visible(card2.shop.waterStronger) then b2:clickOn(card2.shop.waterStronger) end
 	local wordsAfter = table.concat(E.words(card2), "\n")
 	ok(wordsAfter:find("level 45+", 1, true) == nil and wordsAfter:find("level 55+", 1, true) == nil, "never offers rank above buyer level")
 	T.clean(w2)

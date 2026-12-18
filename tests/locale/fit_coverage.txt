@@ -248,6 +248,7 @@ drawn	Cancel ride
 drawn	Casters %d%%, clickers %d%%.
 drawn	Casters' part
 drawn	Change
+drawn	Change Mage
 drawn	Change price limit
 drawn	Chat box
 drawn	Chat channel slots free: %d of 3 wanted

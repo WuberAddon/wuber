@@ -147,7 +147,7 @@ test("eats v4 buyer: the Ride home card shows the gnome, Wuber Eats, the line, t
 end)
 
 test("eats v4 buyer: only the kinds a Mage brings get a button", function()
-	local w, ms, b, card = buyerWorld({ food = false })
+	local w, ms, b, card = buyerWorld({ food = false, spells = { 5504 } }) -- (a Mage who knows Conjure Food makes it to order)
 	ok(button(card, "Order water") ~= nil, "Order water")
 	ok(button(card, "Order food") == nil, "no Order food: no Mage brings food")
 	T.clean(w)
@@ -331,7 +331,9 @@ test("eats v4 mage: an order comes in on top, Accept (gold) and Decline side by 
 		w:advance(1)
 		m.W.Eats.RefreshCard()
 		ok(button(card, "Can't reach them") ~= nil, "Can't reach them")
-		ok(button(card, "Try again") == nil and button(card, "Hand over to another Mage") == nil, "the sheet only after Can't reach them")
+		local con = card.conHolder and card.conHolder.wuberEatsConsole
+		local slot = con and con.offer and con.offer.wuberOffers and con.offer.wuberOffers[1]
+		ok(slot and not H.visible(slot.again) and not H.visible(slot.hand), "the sheet only after Can't reach them")
 	end
 	T.clean(w)
 end)
@@ -388,8 +390,9 @@ test("eats v4 cards: the Wuber Eats is here card says A Mage can bring you food 
 	m.W.Eats.SetDelivering(true)
 	w:advance(10)
 	local Off = b.W.Mod("UI.Eats.Offer")
-	ok(Off.Try("hello", true), "the hello card shows")
+	Off.Try("hello", true) -- (it may have come by itself already: the first time a Mage is open)
 	local c = Off.Card()
+	ok(c and H.visible(c), "the hello card shows")
 	ok(c and says(c, "A Mage can bring you food and water.") ~= nil, "its title")
 	ok(c and says(c, "Wuber Eats: a Mage delivers food and water to you.") == nil, "not the old title")
 	ok(c and texture(c, "media/eats_gnome") ~= nil, "the gnome picture")

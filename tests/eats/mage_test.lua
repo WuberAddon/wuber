@@ -263,7 +263,8 @@ test("eats mage: console shows You can make, one line per rank in bags (B3), emp
 	local con = E.console(m, 340)
 	w:advance(1)
 	-- (2.8.0, the V4 design) You can make waits behind More
-	m:clickOn(con.more)
+	con.moreOpen = true
+	Em.RefreshConsole()
 	w:advance(0.2)
 	local words = table.concat(E.words(con), "\n")
 	ok(words:find("You can make", 1, true) ~= nil, "shows You can make")

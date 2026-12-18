@@ -193,6 +193,7 @@ test("eats titles: the rank 5 title wraps in the Mage's console in nine language
 		local con = Em.Console(holder, 260)
 		con:ClearAllPoints()
 		con:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+		con.moreOpen = true -- (2.8.0, the V4 design: the title waits behind More)
 		Em.RefreshConsole()
 		local t = con.title
 		ok(t and H.visible(t), loc .. ": console.title shows")

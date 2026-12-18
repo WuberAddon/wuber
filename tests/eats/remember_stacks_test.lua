@@ -79,7 +79,7 @@ test("eats remember stacks: order sheet pre-fills last ordered counts (counts on
 	ok(H.visible(sh2.order), "Order button immediately visible when pre-filled > 0")
 
 	-- Open sheet for MAGE2 who only offers water -> water = 2, food = 0
-	b:clickOn(sh2.back)
+	b:clickOn(card2.back) -- (2.8.0, the V4 design: Back is the small one at the top of the card)
 	w:advance(0.1)
 	local sh3 = openSheetFor(w, b, card2, b.W.Key(MAGE2))
 	eq(sh3.st.water, 2, "water = 2 for water-only Mage")
@@ -97,7 +97,7 @@ test("eats remember stacks: corrupted or over-cap saved counts are clamped safel
 	eq(sh.st.water, 6, "water clamped to 6")
 	eq(sh.st.food, 0, "food clamped to 0 when water already fills cap")
 
-	b:clickOn(sh.back)
+	b:clickOn(card.back) -- (2.8.0, the V4 design: Back is the small one at the top of the card)
 	w:advance(0.1)
 	b.env.WuberDB.eatsLastStacks = { waterStacks = -4, foodStacks = "bad" }
 	local sh2 = openSheetFor(w, b, card, b.W.Key(MAGE1))
