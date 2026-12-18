@@ -133,7 +133,7 @@ notes["2.7.6"] = {
 }
 -- (2.8.0) three word sets for the maintainer's pick: A plain, B fun, C short. The card shows ONE: change the letter on the
 -- PICK280 line ("A", "B" or "C"); every set is translated and drawn in the layout sweep (tests/layout/f3_j_screens.lua).
-local PICK280 = "A"
+local PICK280 = "C"
 Mod.SETS280 = {
 	A = {
 		title = W.L["What's new in Wuber 2.8"],
