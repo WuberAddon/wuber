@@ -1087,7 +1087,7 @@ local function stationOff(place)
 end
 
 local cache = { at = nil, out = nil }
-W.Listen("DRIVE_STATIONS", function() cache.at = nil end)
+W.Listen("DRIVE_STATIONS", function() cache.at, cache.solo, cache.out = nil, nil, nil end)
 
 -- Every station: { place, map, summoners = {keys}, helpers = {keys}, open, ready }. The
 -- runner's own station first, then in the summoners' order. (Worked out once per moment.)

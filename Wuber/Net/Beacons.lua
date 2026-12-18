@@ -1132,9 +1132,7 @@ local function tickPrivate(b)
 	end
 end
 
-local function tickBeacon()
-	local raw = driverBeacon(tickNorm)
-	tickBOn, tickB = true, raw
+local function runTickBeacon(raw)
 	tickPrivate(raw)
 	local b = (raw and not raw.only) and raw or nil
 	if W.RINGS_ON then W.Mod("Net.Rings").tick(b, signature, beaconArgs) end -- rings
@@ -1143,7 +1141,16 @@ local function tickBeacon()
 	tickPush(b)
 	tickPass(b)
 	if W.TickAnnounce then W.TickAnnounce(b) end
+	return b
+end
+
+local function tickBeacon()
+	local raw = driverBeacon(tickNorm)
+	tickBOn, tickB = true, raw
+	local ok, res = pcall(runTickBeacon, raw)
 	tickBOn, tickB = false, nil
+	if not ok then error(res, 0) end
+	local b = res
 	if not b then
 		if beacon.online then W.SendBeacon() end
 		return
