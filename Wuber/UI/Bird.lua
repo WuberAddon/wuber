@@ -1464,6 +1464,12 @@ do
 	end
 
 	-- sizes the card from its real contents (the words wrap, the pills grow); returns width, height
+	-- (2.8.0) one point, the old ones cleared first
+	local function anchor(f, ...)
+		f:ClearAllPoints()
+		f:SetPoint(...)
+	end
+
 	local function layoutMageTip(c)
 		local pad, gap = 14, 8
 		local w = 300
@@ -1491,36 +1497,30 @@ do
 		local y = 12
 		-- (2.8.0) the Wuber Eats row with the gnome's head at the top (the maintainer: "make sure it's got the Wuber Eats branding on it")
 		if c.brandRow then
-			c.brandRow:ClearAllPoints()
-			c.brandRow:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+			anchor(c.brandRow, "TOPLEFT", c, "TOPLEFT", pad, -y)
 			c.brandRow:Show()
 			y = y + 18 + 8
 		end
 		local th = para(c.title, w - pad - 34, c.words.title) -- (room for the x)
-		c.title:ClearAllPoints()
-		c.title:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		anchor(c.title, "TOPLEFT", c, "TOPLEFT", pad, -y)
 		y = y + th + 4
 		local lh = para(c.line, w - pad * 2, c.words.line)
-		c.line:ClearAllPoints()
-		c.line:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		anchor(c.line, "TOPLEFT", c, "TOPLEFT", pad, -y)
 		y = y + lh + 10
 		if c.howOpen then
 			local gh = para(c.guide, w - pad * 2, c.words.guide)
 			c.guide:Show()
-			c.guide:ClearAllPoints()
-			c.guide:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+			anchor(c.guide, "TOPLEFT", c, "TOPLEFT", pad, -y)
 			y = y + gh + 6
 			c.box:SetWidth(w - pad * 2)
-			c.box:ClearAllPoints()
-			c.box:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+			anchor(c.box, "TOPLEFT", c, "TOPLEFT", pad, -y)
 			c.box:Show()
 			y = y + 28 + 10
 		else
 			c.guide:Hide()
 			c.box:Hide()
 		end
-		c.setUp:ClearAllPoints()
-		c.setUp:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		anchor(c.setUp, "TOPLEFT", c, "TOPLEFT", pad, -y)
 		if c.how:IsShown() then
 			c.how:ClearAllPoints()
 			if stacked then

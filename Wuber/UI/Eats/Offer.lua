@@ -46,6 +46,11 @@ local LOGIN_SETTLE = 60  -- a Mage heard this soon after login was open already 
 local CONJ_RECENT = 15   -- conjured food or water that left the bags this recently was what they sat down with
 local CHECK = 1          -- seconds between the shown card's checks
 local PIC = 56            -- (2.8.0) the gnome picture on the "Wuber Eats is here" card
+-- (2.8.0) one point, the old ones cleared first
+local function anchor(f, ...)
+	f:ClearAllPoints()
+	f:SetPoint(...)
+end
 local MANA = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true, HUNTER = true }
 
 local WORDS = W.LWords(function() return {
@@ -314,31 +319,26 @@ local function layout(c)
 		return tonumber(fs:SetPara(text)) or 14
 	end
 	local y = 12
-	c.brandRow:ClearAllPoints()
-	c.brandRow:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+	anchor(c.brandRow, "TOPLEFT", c, "TOPLEFT", pad, -y)
 	y = y + 18 + 8
 	-- (2.8.0) the "Wuber Eats is here" card: the gnome at the left, the words beside it
 	local x = pad
 	local picTop = y
 	if c.moment == "hello" then
-		c.pic:ClearAllPoints()
-		c.pic:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		anchor(c.pic, "TOPLEFT", c, "TOPLEFT", pad, -y)
 		c.pic:Show()
 		x = pad + PIC + 10
 	else
 		c.pic:Hide()
 	end
 	local th = para(c.title, w - x - 34, c.words.title) -- (room for the x)
-	c.title:ClearAllPoints()
-	c.title:SetPoint("TOPLEFT", c, "TOPLEFT", x, -y)
+	anchor(c.title, "TOPLEFT", c, "TOPLEFT", x, -y)
 	y = y + th + 4
 	local lh = para(c.line, w - x - pad, c.words.line)
-	c.line:ClearAllPoints()
-	c.line:SetPoint("TOPLEFT", c, "TOPLEFT", x, -y)
+	anchor(c.line, "TOPLEFT", c, "TOPLEFT", x, -y)
 	y = y + lh + 10
 	if c.moment == "hello" then y = math.max(y, picTop + PIC + 10) end
-	c.order:ClearAllPoints()
-	c.order:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+	anchor(c.order, "TOPLEFT", c, "TOPLEFT", pad, -y)
 	c.notNow:ClearAllPoints()
 	if stacked then
 		y = y + 24 + 6
@@ -358,8 +358,7 @@ local function place(c)
 	if type(UI.PlaceCardTop) == "function" then
 		UI.PlaceCardTop(c, w, h)
 	else
-		c:ClearAllPoints()
-		c:SetPoint("TOP", UIParent, "TOP", 0, -140)
+		anchor(c, "TOP", UIParent, "TOP", 0, -140)
 	end
 end
 
@@ -579,8 +578,7 @@ local function placeMark(f)
 	for _, out in ipairs({ 0, 6, 12 }) do
 		for _, deg in ipairs({ 0, 15, -15, 30, -30, 45, -45, 60, -60 }) do
 			local a = base + math.rad(deg)
-			f:ClearAllPoints()
-			f:SetPoint("CENTER", mm, "CENTER", math.cos(a) * (r + out), math.sin(a) * (r + out))
+			anchor(f, "CENTER", mm, "CENTER", math.cos(a) * (r + out), math.sin(a) * (r + out))
 			local b = box(f)
 			local clear = b ~= nil and b[1] >= 0 and b[3] >= 0 and (sw <= 0 or b[2] <= sw) and (sh <= 0 or b[4] <= sh)
 			if clear then
