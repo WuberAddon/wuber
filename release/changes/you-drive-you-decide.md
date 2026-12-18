@@ -3,7 +3,7 @@ Changelog: New: You Drive, You Decide. The first time a character turns driving 
 # Wuber/UI/Driver/Decide.lua (new: D.SetupDue, D.ShowSetup; once per character, W.Char().youDecide; the pages and their settings)
 # Wuber/UI/Driver/State.lua D.SetOnline (the first Open shows the setup; driving starts when it ends), D.AdvertTarget (no advert with that click)
 # Wuber/UI/Driver/Decide.lua hold/atLogin (a driver already open is paused while it shows: nothing is sent)
-# Wuber/UI/Settings/Panel.lua (Run the setup again at the top of Driving), Rows.lua Mod.markYouDecide (the mark on the five rows)
+# Wuber/UI/Settings/Rows.lua Mod.youDecideRow (Run the setup again at the top of Driving), Mod.markYouDecide (the mark on the five rows)
 # Wuber/Theme/Forms.lua Row:SetMark (a short gold line over a row's bold name)
 # Wuber/UI/Driver/Mini.lua (the grip and the first-time "Drag to move"), Wuber/Drive/Button.lua B.StartDrag/B.StopDrag (the place is saved)
 # Defaults unchanged: Wuber/Drive/Core.lua DR.OPT_DEFAULTS (autoReply, answerPortals, autoInvite, autoBlock, tellBlocked all on)

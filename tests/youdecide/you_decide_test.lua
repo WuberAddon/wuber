@@ -392,7 +392,7 @@ test("you decide: a locked button has no grip; in a fight the grip moves nothing
 	m = floating(a)
 	ok(H.visible(m.grip), "unlocked: the grip")
 	local realCombat = a.W.InCombat
-	a.W.InCombat = function() return true end
+	a.W.InCombat = function() return true end -- stub: the real one reads InCombatLockdown(); this only needs "in combat" for the grip's refusal, no fight in the fake world
 	local before = H.rect(DR.button)
 	a:drag(m.grip, 60, -40)
 	a.W.InCombat = realCombat
