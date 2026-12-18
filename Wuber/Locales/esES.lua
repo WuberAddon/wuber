@@ -4685,7 +4685,6 @@ L["Order food"] = "Pedir comida"
 L["Change Mage"] = "Cambiar de mago"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Wuber Eats: a Mage delivers food and water to you."] = "Wuber Eats: un mago te reparte comida y agua."
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ESTÁS ABIERTO · te ven en %s por %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Oído por pasajeros: %d pidieron en los últimos 10 min"
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."

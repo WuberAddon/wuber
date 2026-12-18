@@ -4685,7 +4685,6 @@ L["Order food"] = "음식 주문"
 L["Change Mage"] = "마법사 변경"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Wuber Eats: a Mage delivers food and water to you."] = "Wuber Eats: 마법사가 음식과 물을 배달합니다."
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "영업 중 · 승객에게 %s (%s)로 표시됨"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "승객 요청 수신: 최근 10분간 %d명 문의"
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."

@@ -272,7 +272,7 @@ test("eats mage: console shows You can make, one line per rank in bags (B3), emp
 	ok(words:find("Food: up to Conjured Sweet Roll", 1, true) ~= nil, "shows Food: up to rank 6")
 	ok(words:find("In your bags", 1, true) ~= nil, "shows In your bags")
 	ok(words:find("Conjured Crystal Water  40", 1, true) ~= nil, "rank 7 water shows 40, not 60")
-	ok(words:find("Conjured Water  20", 1, true) ~= nil, "rank 1 water shows 20 on its own line")
+	ok(words:find("Conjured Water  20", 1, true) ~= nil, "rank 1 water shows 20 on its own (2.8.0: the bags on one line, each rank with its count)")
 	ok(words:find("Conjured Crystal Water  60", 1, true) == nil, "does not combine ranks into 60 (B3)")
 	ok(words:find("Conjured Sweet Roll  20", 1, true) ~= nil, "food row shows 20")
 	-- Mage with nothing in the bags still reads sensibly (no blank or broken lines)

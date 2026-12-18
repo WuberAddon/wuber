@@ -4786,7 +4786,6 @@ L["Change Mage"] = "Сменить мага"
 L["plural few: Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats: %d мага доставляют. Нажмите, чтобы заказать."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Wuber Eats: a Mage delivers food and water to you."] = "Wuber Eats: маг доставит вам еду и воду."
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ВЫ ОТКРЫТЫ · вас видят в %s за %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Слышно пассажирам: %d запросов за последние 10 мин"
 -- L["plural few: Heard by riders: %d asked in the last 10 minutes"] = "Слышно пассажирам: %d запроса за последние 10 мин"

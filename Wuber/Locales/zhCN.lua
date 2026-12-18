@@ -4685,7 +4685,6 @@ L["Order food"] = "订餐"
 L["Change Mage"] = "更换法师"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Wuber Eats: a Mage delivers food and water to you."] = "Wuber Eats：法师为你送来食物和水。"
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "接单中 · 乘客看到你在 %s（%s）"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "乘客可见：过去10分钟有 %d 人询问"
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"

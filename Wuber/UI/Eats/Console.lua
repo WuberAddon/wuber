@@ -224,9 +224,13 @@ local function drawTitle(con, signed)
 		return
 	end
 	local fs = h.line
+	local tw = con.width - 2 * PAD
 	fs:ClearAllPoints()
 	fs:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 0)
 	fs:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, 0)
+	fs:SetWidth(tw)
+	fs.paraW = tw -- (2.8.0) wraps at the console's own width
+	h:SetSize(tw, 1)
 	local lh = fs:SetPara(name)
 	fs:Show()
 	h:SetSize(con.width - 2 * PAD, math.max(1, lh))
@@ -300,7 +304,7 @@ local function draw(con)
 		con.foodReady:Hide()
 		y = line(con, con.bagsLabel, WORDS.inBags, y)
 		local parts = {}
-		for _, r in ipairs(bagRows(s)) do parts[#parts + 1] = (Eats.ItemName(r.id) or "") .. " " .. tostring(r.count) end
+		for _, r in ipairs(bagRows(s)) do parts[#parts + 1] = (Eats.ItemName(r.id) or "") .. "  " .. tostring(r.count) end
 		if #parts == 0 then
 			parts[1] = stockLine(s, "water")
 			parts[2] = stockLine(s, "food")
