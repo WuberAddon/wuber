@@ -357,28 +357,77 @@ function D.SideChip(parent)
 	return b
 end
 
+-- (2.8.1) a chip is painted again only where a value differs from what it was last given: the words, colours and
+-- widths are worked out each time (plain Lua) and compared with b.laid, so a change of anything repaints, and a
+-- refresh of an unchanged crew makes no widget call. The count's width follows its words and the font the string wears now.
 function D.PaintSideChip(b, m, turn)
 	b.m, b.turn = m, turn ~= nil and m.key == turn
-	T.SetIcon(b.glyph, m.role == "lock" and "summon" or "ride")
+	local laid = b.laid
+	if not laid then
+		laid = {}
+		b.laid = laid
+	end
 	local silent = m.silent == true
-	b.glyph:SetVertexColor(T.RGB(silent and "off" or (m.role == "lock" and "glow" or "white")))
-	b.name:SetText(m.key == W.myKey and W.L["You"] or W.ShowName(S(m.name) or "?", "driver", "full"))
-	b.name:SetTextColor(T.RGB(silent and "off" or "white"))
+	local icon = m.role == "lock" and "summon" or "ride"
+	local gr, gg, gb = T.RGB(silent and "off" or (m.role == "lock" and "glow" or "white"))
+	if laid.icon ~= icon then
+		laid.icon = icon
+		T.SetIcon(b.glyph, icon)
+	end
+	if laid.gr ~= gr or laid.gg ~= gg or laid.gb ~= gb then
+		laid.gr, laid.gg, laid.gb = gr, gg, gb
+		b.glyph:SetVertexColor(gr, gg, gb)
+	end
+	local nameText = m.key == W.myKey and W.L["You"] or W.ShowName(S(m.name) or "?", "driver", "full")
+	if laid.nameText ~= nameText then
+		laid.nameText = nameText
+		b.name:SetText(nameText)
+	end
+	local nr, ng, nb = T.RGB(silent and "off" or "white")
+	if laid.nr ~= nr or laid.ng ~= ng or laid.nb ~= nb then
+		laid.nr, laid.ng, laid.nb = nr, ng, nb
+		b.name:SetTextColor(nr, ng, nb)
+	end
 	local words, colour = D.ChipCount(m) -- (round 9) the folded chips' words
 	-- (text fit group 6) the count is as wide as its words (the game's measure, 100 at least) and the name takes the rest
-	local cw = math.max(100, math.ceil(N((T.FitWidth(b.count, S(words) or ""))) or 0) + 2)
-	b.count:SetWidth(math.min(cw, CHIP_W - 30 - 10 - 60))
-	b.name:SetWidth(CHIP_W - 30 - 10 - math.min(cw, CHIP_W - 30 - 10 - 60))
-	b.count:SetText(words)
-	b.count:SetTextColor(T.RGB(colour))
+	local c = b.count
+	local wordsKey = S(words) or ""
+	if laid.words ~= wordsKey or laid.px ~= c.wuberPx or laid.base ~= c.wuberBase or laid.weight ~= c.wuberWeight or laid.poppins ~= T.poppins then
+		local cw = math.max(100, math.ceil(N((T.FitWidth(c, wordsKey))) or 0) + 2)
+		local cwSet = math.min(cw, CHIP_W - 30 - 10 - 60)
+		if laid.cw ~= cwSet then
+			laid.cw = cwSet
+			c:SetWidth(cwSet)
+			b.name:SetWidth(CHIP_W - 30 - 10 - cwSet)
+		end
+		c:SetText(words)
+		laid.words, laid.countRaw = wordsKey, words
+		laid.px, laid.base, laid.weight, laid.poppins = c.wuberPx, c.wuberBase, c.wuberWeight, T.poppins
+	elseif laid.countRaw ~= words then
+		laid.countRaw = words
+		c:SetText(words)
+	end
+	local cr, cg, cb = T.RGB(colour)
+	if laid.cr ~= cr or laid.cg ~= cg or laid.cb ~= cb then
+		laid.cr, laid.cg, laid.cb = cr, cg, cb
+		c:SetTextColor(cr, cg, cb)
+	end
 	local casts, clicks
 	if D.CutFor then casts, clicks = D.CutFor(m.key) end
 	b.cutWords = D.CutWords and D.CutWords(casts, clicks) or nil
-	b.cut:SetText(b.cutWords or "")
-	setShown(b.star, b.turn)
+	local cutText = b.cutWords or ""
+	if laid.cut ~= cutText then
+		laid.cut = cutText
+		b.cut:SetText(cutText)
+	end
+	if laid.star ~= b.turn then
+		laid.star = b.turn
+		setShown(b.star, b.turn)
+	end
 end
 
--- lays chips one to a row (the pane's full width) from y; returns the y under them
+-- lays chips one to a row (the pane's full width) from y; returns the y under them. A chip already at its place is
+-- left there (and shown if it was hidden).
 function D.LaySideChips(pool, parent, list, y, turn)
 	for i, m in ipairs(list) do
 		local b = pool[i]
@@ -387,11 +436,17 @@ function D.LaySideChips(pool, parent, list, y, turn)
 			pool[i] = b
 		end
 		D.PaintSideChip(b, m, turn)
-		b:ClearAllPoints()
-		b:SetPoint("TOPLEFT", parent, "TOPLEFT", SIDE_PAD, -(y + (i - 1) * 46))
-		b:Show()
+		local at = -(y + (i - 1) * 46)
+		if b.layParent ~= parent or b.layAt ~= at then
+			b.layParent, b.layAt = parent, at
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", parent, "TOPLEFT", SIDE_PAD, at)
+		end
+		if not b:IsShown() then b:Show() end
 	end
-	for i = #list + 1, #pool do pool[i]:Hide() end
+	for i = #list + 1, #pool do
+		if pool[i]:IsShown() then pool[i]:Hide() end
+	end
 	return y + #list * 46
 end
 
