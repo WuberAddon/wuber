@@ -195,11 +195,11 @@ local function build(win)
 	y = buildRiding8(riding, y)
 	-- (2.8.2) BALLER MODE's Gold Aviator Shades: yours (and whether others hear of them), and other players'
 	y = toggleRow(riding, y, "ballerShades", W.L["Show my BALLER shades"], W.L["Over your head, for you and others."],
-		W.L["On: Gold Aviator Shades over your head for 3 days after a paid BALLER MODE ride. Off: no shades over your head, and nothing is sent about them."],
+		W.L["On: Gold Aviator Shades over your head for 3 days after a paid BALLER MODE ride. Off: no shades over your head, and nothing is sent about them."], -- the row's tip
 		function() return db().ballerShades ~= false end,
 		function(on) set("ballerShades", on and true or false) end)
 	y = toggleRow(riding, y, "ballerOthers", W.L["Show shades on other players"], W.L["Gold Aviator Shades over other players' heads."],
-		W.L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."],
+		W.L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
 		function() return db().ballerOthers ~= false end,
 		function(on) set("ballerOthers", on and true or false) end)
 	local hiddenBtn, hiddenRowFrame

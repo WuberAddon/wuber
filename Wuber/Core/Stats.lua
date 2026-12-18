@@ -347,16 +347,16 @@ function W.ShadesLeftWords(sec)
 	sec = math.max(0, math.floor(tonumber(sec) or 0))
 	local d, h, m = math.floor(sec / 86400), math.floor((sec % 86400) / 3600), math.floor((sec % 3600) / 60)
 	if d > 0 then
-		local s = W.Plural(d, "%s day", "%s days")
-		if h > 0 then s = s .. " " .. W.Plural(h, "%s hour", "%s hours") end
+		local s = W.Plural(d, "%s day", "%s days") -- Tooltip words (the Silver Badge's tip)
+		if h > 0 then s = s .. " " .. W.Plural(h, "%s hour", "%s hours") end -- Tooltip words
 		return s
 	end
 	if h > 0 then
-		local s = W.Plural(h, "%s hour", "%s hours")
-		if m > 0 then s = s .. " " .. W.Plural(m, "%s minute", "%s minutes") end
+		local s = W.Plural(h, "%s hour", "%s hours") -- Tooltip words
+		if m > 0 then s = s .. " " .. W.Plural(m, "%s minute", "%s minutes") end -- Tooltip words
 		return s
 	end
-	return W.Plural(math.max(1, m), "%s minute", "%s minutes")
+	return W.Plural(math.max(1, m), "%s minute", "%s minutes") -- Tooltip words
 end
 
 -- "Gold Aviator Shades: 2 days 14 hours left", or nil when the shades are over (or never earned).

@@ -222,6 +222,7 @@ drawn	Auto-accept %s · your time %dg an hour
 drawn	Auto-accept my driver's invite
 drawn	BALLER MODE
 drawn	BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades.
+drawn	BALLER MODE shades over head
 drawn	Back
 drawn	Badge: %s · advert %s
 drawn	Best for your level
@@ -396,6 +397,7 @@ drawn	Go to %s
 drawn	Go-to: %s (%s)
 drawn	Goal reached
 drawn	Gold Aviator Shades over other players' heads.
+drawn	Gold Aviator Shades: %s left
 drawn	Good summon from %s?
 drawn	Got an idea?
 drawn	Got it

@@ -1148,9 +1148,9 @@ end
 local function selfTop(h, size)
 	if not (h and h:IsShown()) or (tonumber(call(h, "GetAlpha")) or 1) <= 0 then return nil end
 	local up = W.Num(h.lastUp)
-	if not up then
-		local _, _, _, _, y = call(h, "GetPoint", 1)
-		up = W.Num(y)
+	if not up and type(h.GetPoint) == "function" then
+		local okP, _, _, _, _, y = pcall(h.GetPoint, h, 1)
+		up = okP and W.Num(y) or nil
 	end
 	if not up then return nil end
 	return up + (size or 0)
