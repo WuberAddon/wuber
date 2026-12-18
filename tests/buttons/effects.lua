@@ -375,6 +375,10 @@ G.driver1 = {
 	{ id = "Options <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
 	{ id = "Invite to Wuber <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
 	{ id = "Reply <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
+	-- (2.8.0 fix) the setup's first page over the open Drive tab (console_yd_first, tests/layout/you_decide_screens.lua)
+	{ id = "[icons] <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "changed" },
+	{ id = "Start <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "changed" },
+	{ id = "Skip: I'm happy with the defaults <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "changed" },
 }
 G.driver2 = {
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },

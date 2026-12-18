@@ -4358,31 +4358,6 @@ for _, p in ipairs({
 		end })
 end
 
--- (2.8.0 fix) the first page over the open Drive tab, as the Open click shows it (the card once drew under the docked big button)
-screen({ id = "yd_over_drive", side = "driver", title = "You Drive, You Decide: the first page over the open Drive tab (window and docked button behind it)",
-	need = gate("the drivers' first-time setup over the Drive tab (UI.Driver.Decide's tourShow, the tour's console_closed)", function(W)
-		local okm, M = pcall(W.Mod, "UI.Driver.Decide")
-		return okm and type(M) == "table" and type(M.tourShow) == "function" and haveTour("console_closed")
-	end),
-	run = function(w)
-		local r = runOf("console_closed")(w)
-		if r ~= true then return r end
-		local M0 = w.Mod("UI.Driver.Decide")
-		M0.tourShow(0)
-		-- the row checks itself: nothing of the window drawn over the card (UI.Driver.Decide's coveredBy)
-		local M = w.Mod("UI.Driver.Decide")
-		local c = type(M.card) == "function" and M.card()
-		if not (c and c:IsShown()) then return "the setup did not show over the Drive tab" end
-		local over = type(M.coveredBy) == "function" and M.coveredBy(c)
-		if over then return "drawn over the setup: " .. over end
-		return true
-	end,
-	hide = function()
-		local W = L.W()
-		local okm, M = pcall(W.Mod, "UI.Driver.Decide")
-		if okm and type(M) == "table" and type(M.tourHide) == "function" then pcall(M.tourHide) end
-	end })
-
 screen({ id = "yd_grip", side = "driver", title = "The floating driver window with its grip and the first-time Drag to move",
 	need = gate("the driver console's grip (UI.Driver.Mini, DR.Button.StartDrag)", function(W)
 		return type(W.Drive) == "table" and type(W.Drive.Button) == "table" and type(W.Drive.Button.StartDrag) == "function"
@@ -4404,6 +4379,31 @@ screen({ id = "yd_grip", side = "driver", title = "The floating driver window wi
 		local W = L.W()
 		local m = W.UI and W.UI.drive and W.UI.drive.mini
 		if m then pcall(m.Hide, m) end
+	end })
+
+-- (2.8.0 fix) the first page over the open Drive tab, as the Open click shows it (the card once drew under the docked big button)
+screen({ id = "console_yd_first", side = "driver", title = "You Drive, You Decide: the first page over the open Drive tab (window and docked button behind it)",
+	need = gate("the drivers' first-time setup over the Drive tab (UI.Driver.Decide's tourShow, the tour's console_closed)", function(W)
+		local okm, M = pcall(W.Mod, "UI.Driver.Decide")
+		return okm and type(M) == "table" and type(M.tourShow) == "function" and haveTour("console_closed")
+	end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local M0 = w.Mod("UI.Driver.Decide")
+		M0.tourShow(0)
+		-- the row checks itself: nothing of the window drawn over the card (UI.Driver.Decide's coveredBy)
+		local M = w.Mod("UI.Driver.Decide")
+		local c = type(M.card) == "function" and M.card()
+		if not (c and c:IsShown()) then return "the setup did not show over the Drive tab" end
+		local over = type(M.coveredBy) == "function" and M.coveredBy(c)
+		if over then return "drawn over the setup: " .. over end
+		return true
+	end,
+	hide = function()
+		local W = L.W()
+		local okm, M = pcall(W.Mod, "UI.Driver.Decide")
+		if okm and type(M) == "table" and type(M.tourHide) == "function" then pcall(M.tourHide) end
 	end })
 
 ---------------------------------------------------------------------------

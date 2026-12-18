@@ -403,7 +403,7 @@ local function watchCard(f)
 end
 Mod.lift = lift
 Mod.placeCard = placeCard
--- (the layout scene yd_over_drive and the in-game screen checks) the overlay drawn over the shown card, or nil: its name, strata, level
+-- (the layout scene console_yd_first and the in-game screen checks) the overlay drawn over the shown card, or nil: its name, strata, level
 local STRATA_RANK = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
 function Mod.coveredBy(f)
 	if not (f and f:IsShown()) then return nil end

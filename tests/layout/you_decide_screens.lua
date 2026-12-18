@@ -16,8 +16,9 @@
 --   yd_ready    the last page: what was chosen (Done)
 --   yd_ready_open the last page while an Open waits (Start driving)
 --   yd_grip     the floating driver window with its grip and the first-time "Drag to move"
---   yd_over_drive the first page over the open Drive tab (the window and its docked big button behind it, as the Open click
---               shows it in the game: the 2.8.0 fix for the card drawn under the docked button, half on the phone)
+--   console_yd_first  the first page over the open Drive tab: the window and its docked big button behind it, as the Open
+--               click shows it in the game (the 2.8.0 fix for the card drawn under the docked button, half on the phone); a
+--               console_ id, so the button gates walk it with the driver console's screens
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
@@ -150,11 +151,12 @@ function X.install(L, W)
 	added[#added + 1] = "yd_grip"
 	-- (2.8.0 fix) the first page over the open Drive tab: the scenes above draw the card alone, so none of them saw the
 	-- Drive tab's docked big button (FULLSCREEN_DIALOG) drawn over a card in DIALOG (tests/youdecide/over_drive_tab_test.lua)
+	-- (last of these: the button gates' walk never hides a screen, so a card shown mid-tour would stay over every screen after it)
 	local closedBase
 	for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "console_closed" then closedBase = s end end
 	if closedBase and type(closedBase.run) == "function" then
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
-			id = "yd_over_drive",
+			id = "console_yd_first",
 			side = "driver",
 			title = "You Drive, You Decide: the first page over the open Drive tab (window and docked button behind it)",
 			run = function(w)
@@ -177,7 +179,7 @@ function X.install(L, W)
 				if okm and type(M) == "table" and type(M.tourHide) == "function" then pcall(M.tourHide) end
 			end,
 		}
-		added[#added + 1] = "yd_over_drive"
+		added[#added + 1] = "console_yd_first"
 	end
 	return added
 end
