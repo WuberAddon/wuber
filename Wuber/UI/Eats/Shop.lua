@@ -530,7 +530,7 @@ local function drawSheet(sh, y)
 	sh.back:Hide()
 	T.GrowPill(sh.more)
 	y = put(h, sh.more, true, y)
-	y = put(h, sh.change, st.more and #listed() > 1, y)
+	y = put(h, sh.change, (st.more == true and #listed() > 1) and true or false, y)
 	return y
 end
 
@@ -627,10 +627,13 @@ local function drawOffer(holder, f, o, y)
 		f.accept:Hide()
 		f.decline:Hide()
 	end
-	y = put(holder, f.reach, accepted and not f.sheet, y)
-	y = put(holder, f.again, accepted and f.sheet, y)
-	y = put(holder, f.hand, accepted and f.sheet, y)
-	y = put(holder, f.stop, accepted and f.sheet, y)
+	-- (2.8.0) put shows on nil, so the sheet's flag is made a real true/false: before, Try again, Hand over and Cancel
+	-- showed from the moment of Accept (f.sheet nil), not only after "Can't reach them"
+	local sheet = (accepted and f.sheet == true) and true or false
+	y = put(holder, f.reach, accepted and not sheet, y)
+	y = put(holder, f.again, sheet, y)
+	y = put(holder, f.hand, sheet, y)
+	y = put(holder, f.stop, sheet, y)
 	return y
 end
 

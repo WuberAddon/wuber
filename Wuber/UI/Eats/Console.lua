@@ -216,7 +216,7 @@ local function drawAdvert(con, signed)
 end
 
 -- (E5) console.title: the Mage's title in the shown language (a label: wraps; the holder takes the line's height)
-local function drawTitle(con, signed)
+local function drawTitle(con, signed, shown)
 	local h = con.title
 	local name = signed and type(Eats.TitleName) == "function" and Eats.TitleName(Eats.TitleRank()) or nil
 	if not name then
@@ -234,7 +234,8 @@ local function drawTitle(con, signed)
 	local lh = fs:SetPara(name)
 	fs:Show()
 	h:SetSize(con.width - 2 * PAD, math.max(1, lh))
-	h:Show()
+	-- (2.8.0) laid out on every draw, shown only behind More (shown false: hidden, its words ready)
+	if shown == false then h:Hide() else h:Show() end
 end
 
 -- (2.8.0) the Mage has an order going (one waiting for an answer, or accepted): it goes on top and the rest folds
@@ -362,7 +363,7 @@ local function draw(con)
 	y = line(con, con.canWater, wMake, y)
 	y = line(con, con.canFood, fMake, y)
 	y = line(con, con.feeCap, more and WORDS.feeCap or nil, y)
-	drawTitle(con, more)
+	drawTitle(con, signed, more and true or false)
 	if con.title:IsShown() then y = place(con, con.title, true, y) end
 	con:SetHeight(math.max(y - GAP + PAD, 2 * PAD))
 	con:Show()

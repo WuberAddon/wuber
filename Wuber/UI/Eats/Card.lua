@@ -122,6 +122,7 @@ function Eats.Brand(parent, h)
 	row.mark:SetPoint("LEFT", row, "LEFT", 0, 0)
 	row.text = T.Text(row, "caption", "white", "LEFT", "bold")
 	row.text:SetPoint("LEFT", row.mark, "RIGHT", 6, 0)
+	if type(row.text.SetWordWrap) == "function" then row.text:SetWordWrap(false) end -- (2.8.0) the name stays on one line
 	local r, g, b = T.RGB("gold")
 	row.text:SetText(("Wuber |cff%02x%02x%02xEats|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)))
 	local tw = tonumber((row.text:GetStringWidth())) or 64
