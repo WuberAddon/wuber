@@ -395,11 +395,12 @@ function W.SetBaller(on)
 	if (r.baller == true) == (want == true) then return true, want == true end
 	r.baller = want
 	local flag = want and "1" or "0"
-	if type(W.BallerMark) == "function" then W.BallerMark(myKey(), flag) end
+	local shadesOn = not (W.db and W.db.ballerShades == false)
+	if (not want or shadesOn) and type(W.BallerMark) == "function" then W.BallerMark(myKey(), flag) end
 	if str(r.addr) and r.addr ~= "" and str(r.id) and r.id ~= "" then
 		W.SendTo(r.addr, "U", r.id, flag)
 	end
-	if type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
+	if (not want or shadesOn) and type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
 		W.SendChannel("U", r.id, flag)
 	end
 	fireRide(r)
@@ -1332,11 +1333,12 @@ local function countPaid(r)
 		if r.baller then
 			if r.paidSoFar >= fare + (W.BALLER_TIP or 50000) then
 				if type(W.AwardBallerBadge) == "function" then W.Safe("baller badge", W.AwardBallerBadge) end
-				if type(W.BallerMark) == "function" then W.BallerMark(myKey(), "2") end
+				local shadesOn = not (W.db and W.db.ballerShades == false)
+				if shadesOn and type(W.BallerMark) == "function" then W.BallerMark(myKey(), "2") end
 				if str(r.addr) and r.addr ~= "" and str(r.id) and r.id ~= "" then
 					W.SendTo(r.addr, "U", r.id, "2")
 				end
-				if type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
+				if shadesOn and type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
 					W.SendChannel("U", r.id, "2")
 				end
 			else

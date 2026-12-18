@@ -45,6 +45,7 @@ local META = {
 		{ key = "drive.resetPos", label = "Lock the big button", sec = "driving", adv = true },
 		{ key = "drive.bellForget", label = "Alert character", sec = "driving", adv = true },
 		{ key = "nameplates", label = "Turn on friendly nameplates", sec = "sound", adv = false },
+		{ key = "ballerShades", label = "BALLER MODE shades over head", sec = "sound", adv = false }, -- (2.8.1) on by default
 		{ key = "driverSounds", label = "Driver sounds", sec = "sound", adv = false },
 		{ key = "streamHide", label = "Streaming: hide names", sec = "window", adv = false }, -- (2.7.1) off by default
 		{ key = "streamMark", label = "Streaming: login cover marker", sec = "window", adv = false }, -- (2.7.2) off by default; clicked in google_b2_settings_probe_test.lua

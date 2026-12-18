@@ -202,6 +202,7 @@ local function loadCoverage()
 		["Effects"] = { "fx" },
 		["Reduce motion"] = { "reduceMotion" },
 		["Badges over heads"] = { "plates" },
+		["BALLER MODE shades over head"] = { "ballerShades" },
 		["Turn on friendly nameplates"] = { "nameplates" },
 		["Advanced mode"] = { "advanced" },
 		["Window size"] = { "scale", "resetPos" },

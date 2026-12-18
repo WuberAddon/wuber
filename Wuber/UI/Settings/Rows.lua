@@ -115,6 +115,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Show ride passphrase"]] = W.L["password code word secret phrase"], -- round 9 (D)
 	[W.L["Drivers on the world map"]] = W.L["pins map world openmap addon"],
 	[W.L["Badges over heads"]] = W.L["crowns badges pioneer emblems nameplates plates crown badge heads names"],
+	[W.L["BALLER MODE shades over head"]] = W.L["baller mode shades sunglasses aviator gold head overhead plates"],
 	[W.L["Turn on friendly nameplates"]] = W.L["nameplates plates names"],
 	[W.L["Minimap button"]] = W.L["minimap icon button"],
 	[W.L["Effects"]] = W.L["animations portals sparkles motion calm graphics fx"],

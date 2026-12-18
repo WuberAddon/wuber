@@ -1034,6 +1034,8 @@ local function ballerTryUnit(unit)
 	if not wanted() or W.InInstance() or W.InCombat() then return false end
 	local key = playerKey(unit)
 	if not key or not W.BallerMarked(key) then return false end
+	local myK = W.myKey or W.Me()
+	if myK and key == myK and W.db and W.db.ballerShades == false then return false end
 	local plate = getPlate(unit)
 	if not plate then return false end
 	local h = table.remove(ballerFree) or ballerNewHolder()
@@ -1060,8 +1062,11 @@ function P.BallerSweep()
 	for k, e in pairs(ballerActive) do
 		if t >= (e.untilAt or 0) then ballerActive[k] = nil end
 	end
+	local myK = W.myKey or W.Me()
+	local hideOwn = W.db and W.db.ballerShades == false
 	for unit, h in pairs(ballerByUnit) do
-		if not wanted() or W.InInstance() or not W.BallerMarked(h.key) or playerKey(unit) ~= h.key then
+		if not wanted() or W.InInstance() or not W.BallerMarked(h.key) or playerKey(unit) ~= h.key
+			or (hideOwn and myK and h.key == myK) then
 			ballerDrop(unit)
 		end
 	end
@@ -1130,8 +1135,10 @@ end)
 W.On("PLAYER_REGEN_ENABLED", function()
 	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end
 	if beamP.holder and not beamP.run and beamP.unit then beamRelease() end
+	local myK = W.myKey or W.Me()
+	local hideOwn = W.db and W.db.ballerShades == false
 	for _, h in pairs(ballerByUnit) do
-		if h.key and W.BallerMarked(h.key) and wanted() and not W.InInstance() then h:Show() end
+		if h.key and W.BallerMarked(h.key) and wanted() and not W.InInstance() and not (hideOwn and myK and h.key == myK) then h:Show() end
 	end
 	W.Safe("baller sweep", P.BallerSweep)
 	if ballerCount > 0 then ballerSparkleStart() end
@@ -1161,7 +1168,8 @@ W.On("PLAYER_ENTERING_WORLD", function()
 end)
 
 W.Listen("SETTINGS", function(key)
-	if key == nil or key == "plates" then P.Refresh() P.BallerSweep() end
+	if key == nil or key == "plates" then P.Refresh() P.BallerSweep()
+	elseif key == "ballerShades" then P.BallerSweep() end
 	if key == nil or key == "fx" or key == "reduceMotion" then
 		if ballerCount > 0 then ballerSparkleStart() end
 	end

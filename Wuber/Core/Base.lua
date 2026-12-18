@@ -769,6 +769,7 @@ W.DEFAULTS = {
 	-- round two (every change fires "SETTINGS" with the key)
 	fx = "full",            -- effects: "full", "light" or "off"
 	plates = true,          -- crowns and badges over heads (nameplates)
+	ballerShades = true,    -- BALLER MODE Gold Aviator Shades over your own head
 	timeValue = 100000,     -- "My time is worth": copper per hour (10g/h; slider 1g..100g)
 	bookMaxGold = 10,       -- "Most I'll pay for a one-tap ride": gold (1g..20g, default 10g)
 	favs = {},              -- favourite drivers: favs[driverKey] = true (W.ToggleFav)
@@ -914,6 +915,7 @@ function W.InitDB()
 	if not FX_LEVELS[db.fx] then db.fx = "full" end
 	if not THEME_IDS[db.theme] then db.theme = "classic" end
 	if type(db.plates) ~= "boolean" then db.plates = true end
+	if type(db.ballerShades) ~= "boolean" then db.ballerShades = true end
 	if not had then
 		db.coach = true
 		W.freshInstall = true
