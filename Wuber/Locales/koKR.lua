@@ -4755,6 +4755,14 @@ L["Skipped"] = "건너뜀"
 L["Answered at my price"] = "내 가격으로 답함"
 L["Wait for two clickers"] = "도우미 두 명 기다리기"
 L["Keep driving"] = "계속 운행"
+-- (2.8.1) Ride home: the map handle and the Sort and Open now setting
+L["Hide the map"] = "지도 숨기기"
+L["Show the map"] = "지도 보이기"
+L["Drag this bar up, or click it, to give the drivers more room."] = "이 막대를 위로 끌거나 클릭하면 기사 목록이 더 넓어집니다."
+L["Drag this bar down, or click it, to bring the map back."] = "이 막대를 아래로 끌거나 클릭하면 지도가 다시 나타납니다."
+L["Sort and Open now buttons"] = "정렬 및 지금 예약 가능 버튼"
+L["Show them above the drivers on Ride home."] = "탑승 홈의 기사 목록 위에 표시합니다."
+L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."] = "켜기: 탑승 홈의 기사 목록 위에 정렬과 지금 예약 가능이 표시됩니다. 끄기: 목록은 평소 순서를 유지하고 모든 기사를 보여 줍니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"

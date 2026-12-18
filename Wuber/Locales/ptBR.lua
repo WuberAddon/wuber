@@ -4763,6 +4763,14 @@ L["Skipped"] = "Ignoradas"
 L["Answered at my price"] = "Respondidas pelo meu preço"
 L["Wait for two clickers"] = "Esperar dois ajudantes"
 L["Keep driving"] = "Continuar dirigindo"
+-- (2.8.1) Ride home: the map handle and the Sort and Open now setting
+L["Hide the map"] = "Ocultar o mapa"
+L["Show the map"] = "Mostrar o mapa"
+L["Drag this bar up, or click it, to give the drivers more room."] = "Arraste esta barra para cima, ou clique nela, para dar mais espaço aos motoristas."
+L["Drag this bar down, or click it, to bring the map back."] = "Arraste esta barra para baixo, ou clique nela, para trazer o mapa de volta."
+L["Sort and Open now buttons"] = "Botões Ordem e Abertos agora"
+L["Show them above the drivers on Ride home."] = "Mostra os botões acima dos motoristas no início de Corridas."
+L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."] = "Ligado: Ordem e Abertos agora aparecem acima dos motoristas no início de Corridas. Desligado: a lista mantém a ordem de sempre e mostra todos os motoristas."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Alguém pede no chat de Comércio uma invocação para o seu local. O Wuber deve sussurrar para a pessoa por você?"

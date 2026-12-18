@@ -122,6 +122,7 @@ local function loadCoverage()
 		["Login tips"] = { "tips", "coach" },
 		["Flight offers"] = { "flightOffers" },
 		["Show drivers' notes"] = { "showDriverNotes" },
+		["Sort and Open now buttons"] = { "listButtons" }, -- (2.8.1) off by default
 		["Show sellers heard in chat"] = { "heardSellers" },
 		["Say thanks to drivers without Wuber"] = { "thankSellers" },
 		["Accept the invite of a seller I whispered"] = { "acceptSeller" }, -- off by default

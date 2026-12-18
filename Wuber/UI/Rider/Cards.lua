@@ -754,9 +754,10 @@ end
 
 local function buildSearch(sheet)
 	local box = CreateFrame("Frame", nil, sheet)
-	box:SetSize(INNER, 46)
+	local SEARCH_H = KitMod.SEARCH_H or 46 -- (2.8.1) 38: a bit less tall, the words and the clear button still fit
+	box:SetSize(INNER, SEARCH_H)
 	box:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -20)
-	box.fill = T.PillFill(box, "card", 46, "BACKGROUND", 1)
+	box.fill = T.PillFill(box, "card", SEARCH_H, "BACKGROUND", 1)
 	box.icon = T.Icon(box, "search", 18, "white", "ARTWORK")
 	box.icon:SetPoint("LEFT", box, "LEFT", 18, 0)
 	local e = CreateFrame("EditBox", nil, box)

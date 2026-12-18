@@ -4860,6 +4860,14 @@ L["Skipped"] = "Пропущены"
 L["Answered at my price"] = "Ответ по моей цене"
 L["Wait for two clickers"] = "Ждать двух помощников"
 L["Keep driving"] = "Продолжать водить"
+-- (2.8.1) Ride home: the map handle and the Sort and Open now setting
+L["Hide the map"] = "Скрыть карту"
+L["Show the map"] = "Показать карту"
+L["Drag this bar up, or click it, to give the drivers more room."] = "Потяните эту полоску вверх или нажмите на неё, чтобы освободить место для водителей."
+L["Drag this bar down, or click it, to bring the map back."] = "Потяните эту полоску вниз или нажмите на неё, чтобы вернуть карту."
+L["Sort and Open now buttons"] = "Кнопки «Сортировка» и «Свободны сейчас»"
+L["Show them above the drivers on Ride home."] = "Показывает их над водителями на главной Поездок."
+L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."] = "Вкл.: «Сортировка» и «Свободны сейчас» видны над водителями на главной Поездок. Выкл.: список идёт в обычном порядке и показывает всех водителей."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Кто-то в канале Торговля просит призыв к вашему месту. Пусть Wuber шепнёт ему за вас?"
