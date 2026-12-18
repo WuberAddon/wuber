@@ -40,7 +40,7 @@ end
 local function seenHello(c)
 	local d = c.W.Char()
 	d.eatsOffer = d.eatsOffer or {}
-	d.eatsOffer.ordered = true
+	d.eatsOffer.bought = true
 end
 
 -- a Mage who delivers (water and food in the bags unless opts say other), heard by the buyer
@@ -343,7 +343,7 @@ test("eats offer: Order opens the Eats order screen on the Mage with the stack c
 	ok(id ~= nil, "an order is placed")
 	eq(offer(b).Why("eat", true), "order", "no card while an order runs")
 	eq(offer(b).Why("hello", true), "order", "nor the hello card")
-	ok(b.W.Char().eatsOffer and b.W.Char().eatsOffer.ordered == true, "ordering: the hello card never again")
+	ok(b.W.Char().eatsOffer and b.W.Char().eatsOffer.bought == true, "ordering: the hello card never again")
 	T.clean(w)
 end)
 
@@ -556,7 +556,7 @@ test("eats offer: Wuber Eats is here: the first time a Mage is open, then once a
 		ok(b2.W.UI.IsShown(), "the window is open")
 		local hc = homeCard(b2)
 		ok(hc and hc.isOpen == true, "on the Eats card's order screen")
-		eq(b2.W.Char().eatsOffer.ordered, true, "they ordered: never again")
+		eq(b2.W.Char().eatsOffer.bought, true, "they ordered: never again")
 		T.clean(w2)
 	end
 	-- never for a Mage

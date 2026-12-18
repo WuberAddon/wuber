@@ -62,6 +62,14 @@ function Eats.CourierOffers(c, kind)
 end
 
 -- Eats.OpenCouriers() -> the Mages open for Wuber Eats who can bring this player something (the "%d Mages delivering" count)
+-- (2.7.7) true while an Eats home card is on screen (the player is already looking at Wuber Eats: no offer card on top)
+function Eats.HomeUp()
+	for _, card in ipairs(cards) do
+		if card.IsVisible and card:IsVisible() then return true end
+	end
+	return false
+end
+
 function Eats.OpenCouriers()
 	local out = {}
 	local list = type(Eats.Couriers) == "function" and Eats.Couriers() or {}
@@ -310,6 +318,9 @@ local function drawOn(card)
 	card:SetAlpha(1)
 	card:SetHeight(y - GAP + PAD)
 	card:Show()
+	-- (2.7.7) the player is looking at Wuber Eats now: an offer card still up goes (UI.Eats.Offer)
+	local offer = W.modules["UI.Eats.Offer"] and W.Mod("UI.Eats.Offer") or nil
+	if card:IsVisible() and type(offer) == "table" and type(offer.Hide) == "function" then Eats.Safe("card-offer", offer.Hide, true) end
 end
 
 local function draw(card)

@@ -24,7 +24,7 @@
 -- From: new in Wuber 2.7.7
 --
 -- Saved (this character, W.Char().eatsOffer): at (time() an Eats card last showed), hello (times "Wuber Eats is here"
--- showed), helloAt (time() it last showed), ordered (the player ordered: no hello card again).
+-- showed), helloAt (time() it last showed), bought (the player ordered: no hello card again).
 -- Settings (WuberDB): eatsOffers ("Food and water offers", the cards; default on), eatsMark ("Show when Mages are
 -- delivering", the minimap mark; default on). Both under Wuber Eats in Settings.
 local _, W = ...
@@ -221,7 +221,7 @@ function Mod.Why(moment, force)
 	local d = data() or {}
 	if type(d.at) == "number" and time() - d.at < HOUR then return "hour" end
 	if moment == "hello" then
-		if d.ordered then return "ordered" end
+		if d.bought then return "ordered" end
 		local n = tonumber(d.hello) or 0
 		if n >= HELLO_MAX then return "hello done" end
 		if n > 0 then
@@ -240,6 +240,7 @@ function Mod.Why(moment, force)
 	if type(bs) == "table" and bs.active then return "booking" end
 	if W.Plain(call(rawget(_G, "UnitOnTaxi"), "player")) == true then return "flight" end
 	if UI.IsShown and UI.IsShown() then return "window" end
+	if call(Eats.HomeUp) == true then return "window" end
 	if otherCardUp() then return "card" end
 	if type(UI.MayOpen) == "function" then
 		local may, why = UI.MayOpen("eatsOffer")
@@ -368,7 +369,7 @@ function Mod.Order()
 	local kinds = c and c.kinds or nil
 	if c and c.moment == "hello" then
 		local d = data(true)
-		if d then d.ordered = true end
+		if d then d.bought = true end
 	end
 	Mod.Hide(true)
 	if type(Eats.OpenOrder) == "function" then Eats.OpenOrder(kinds) end
@@ -604,7 +605,7 @@ local function couriersChanged()
 	end
 	if Eats.MyOrder and call(Eats.MyOrder) ~= nil then
 		local d = data(true)
-		if d then d.ordered = true end
+		if d then d.bought = true end
 	end
 	Mod.RefreshMark()
 end
