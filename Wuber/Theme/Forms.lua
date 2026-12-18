@@ -905,10 +905,13 @@ local function layoutChanged(ws)
 	-- an anchor outside the list that is no longer there, or whose frame is now in the list
 	for obj in pairs(ws.outside) do
 		local r, still = watchOf[obj], false
-		for _, o in pairs(r and r.pts or {}) do
-			if o[5] == r.ce and not inList(ws, o[1]) then still = true end
+		local pts = r and r.pts
+		if pts then
+			for _, o in pairs(pts) do
+				if o[5] == r.ce and not inList(ws, o[1]) then still = true end
+			end
 		end
-		if still or not (r and r.pts) then changed = true else ws.outside[obj] = nil end
+		if still or not pts then changed = true else ws.outside[obj] = nil end
 	end
 	return changed
 end

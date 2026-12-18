@@ -2091,13 +2091,21 @@ function Frame:GetChildren()
 	for _, c in ipairs(st(self).children) do if S[c].kind == "frame" then out[#out + 1] = c end end
 	return unpack(out)
 end
-function Frame:GetNumChildren() return select("#", self:GetChildren()) end
+function Frame:GetNumChildren()
+	local n = 0
+	for _, c in ipairs(st(self).children) do if S[c].kind == "frame" then n = n + 1 end end
+	return n
+end
 function Frame:GetRegions()
 	local out = {}
 	for _, c in ipairs(st(self).children) do if S[c].kind == "region" then out[#out + 1] = c end end
 	return unpack(out)
 end
-function Frame:GetNumRegions() return select("#", self:GetRegions()) end
+function Frame:GetNumRegions()
+	local n = 0
+	for _, c in ipairs(st(self).children) do if S[c].kind == "region" then n = n + 1 end end
+	return n
+end
 
 function Frame:SetAttribute(k, v)
 	local s = st(self)
