@@ -801,6 +801,44 @@ do
 			wait = (timing("home_empty")), maxWait = select(2, timing("home_empty")),
 			ready = hookIf("home_empty", "ready"), post = hookIf("home_empty", "post"), afterShot = hookIf("home_empty", "afterShot") })
 	end
+	-- (2.8.0 release fix) home_eats_order: the tour's "home" (drivers listed) with the order screen opened from Order water
+	-- (Eats.OpenOrder: the screen only, nothing is sent; no row presses Order). The gold Order button must stand whole inside
+	-- Ride home's list, also at the normal size (it was below the list's edge)
+	local homeHide = hookIf("home", "hide")
+	screen({ id = "home_eats_order", side = "rider", unfold = true,
+		title = "Rider home, drivers open: the Wuber Eats order screen opened from Order water",
+		need = gate("Wuber Eats order screen (W.Eats.OpenOrder, the tour's home)", function(W)
+			return haveEats(W) and type(W.Eats.OpenOrder) == "function" and haveTour("home")
+		end),
+		run = function(w, view)
+			local Eats = w.Eats
+			putAway(w)
+			if shotStub(w.db, "eatsCard", true) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(w.db, "eatsOff", false)
+			shotStub(Eats, "CardState", function() return "on" end)
+			shotStub(Eats, "IsOn", function() return true end)
+			shotStub(Eats, "Couriers", function() return { MAGES[1] } end)
+			shotStub(Eats, "IsMage", function() return false end)
+			shotStub(Eats, "SignedUp", function() return false end)
+			shotStub(Eats, "SilentText", function() return nil end)
+			shotStub(Eats, "MyOrder", function() return nil end)
+			shotStub(Eats, "MyLevel", function() return 60 end)
+			local r = runOf("home")(w, view)
+			if r ~= true then return r end
+			if not Eats.OpenOrder({ water = true }) then return "the order screen did not open" end
+			if w.UI.RefreshNow then w.UI.RefreshNow() end
+			local home = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.home
+			local card = home and home.content and home.content.wuberEatsCard
+			if not (card and card.shop and card.shop.st.mode == "sheet") then return "the Wuber Eats order screen is not on Ride home" end
+			shown = card
+			return true
+		end,
+		hide = function(...)
+			putAway(L.W())
+			if homeHide then return homeHide(...) end
+		end,
+		wait = (timing("home")), maxWait = select(2, timing("home")),
+		ready = hookIf("home", "ready"), post = hookIf("home", "post"), afterShot = hookIf("home", "afterShot") })
 end
 
 ---------------------------------------------------------------------------
