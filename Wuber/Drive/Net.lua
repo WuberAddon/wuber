@@ -82,11 +82,6 @@ local function call(name, ...)
 	return a, b
 end
 
-local function opts()
-	local o = call("opts")
-	return type(o) == "table" and o or {}
-end
-
 local function charDB() return W.Char() end
 
 local function myPrice()
