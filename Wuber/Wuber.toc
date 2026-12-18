@@ -202,3 +202,7 @@ Stow\Games.lua
 UI\Stow\Card.lua
 UI\Stow\Stage.lua
 UI\Stow\List.lua
+UI\Tutorial\Data.lua
+UI\Tutorial\Practice.lua
+UI\Tutorial\Overlay.lua
+UI\Tutorial\Core.lua

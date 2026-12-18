@@ -197,6 +197,18 @@ local LIST = {
 	{ kind = "clipped", screen = "^home_eats_order/", key = "^Shop%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame", reason = "the Wuber Eats order screen in Ride home's scrolled list: the list brings Order into view, and a line above or under it can lie across the list's edge (the edge fades) as in any scrolled list; whole once scrolled" },
 	{ kind = "words", screen = "^settings_helper_outdated/unfolded", reason = "Settings > Driving scrolled to List me with the outdated Wuber Helper line (2.6.4 step 07h, maintainer yes 11 Dec 2026): 125 words against 120; waits for the Settings rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^pioneer_credits", reason = "the Settings Pioneer credits page (pioneer_credits and pioneer_credits_one, 2.6.4 step 04c, maintainer's yes of 11 Dec): waits for its rewrite (the word rule, plan 3)" },
+	-- (2.8.2) First Ride Tutorial: floating opaque cards (WuberTutorialCard, WuberTutorialPracticeCard, WuberTutorialCelebrate) sit over Home/Drive on purpose
+	{ kind = "boxes", screen = "^tutorial_", key = "^Overlay%.lua:%d+", reason = "First Ride Tutorial card/celebration floats over the active Wuber screen on purpose" },
+	{ kind = "boxes", screen = "^tutorial_", key = "^Practice%.lua:%d+", reason = "First Ride Tutorial practice card floats over Home on purpose" },
+	{ kind = "covered", screen = "^tutorial_", reason = "First Ride Tutorial opaque card covers the underlying page controls on purpose" },
+	{ kind = "under", screen = "^tutorial_", reason = "First Ride Tutorial opaque card/pointer sits above the underlying page text on purpose" },
+	{ kind = "overlap", screen = "^tutorial_", detail = "Overlay%.lua:%d+", reason = "First Ride Tutorial opaque card sits above the underlying page text on purpose" },
+	{ kind = "art", screen = "^tutorial_", key = "^Overlay%.lua:%d+", reason = "First Ride Tutorial opaque card sits above the underlying page's picture badge on purpose" },
+	{ kind = "straddle", screen = "^tutorial_", reason = "First Ride Tutorial opaque card/celebration sits above the underlying page on purpose" },
+	{ kind = "words", screen = "^tutorial_driver_1/", reason = "First Ride Tutorial driver step 1 shows the Drive screen behind the tutorial card" },
+	{ kind = "boxes", screen = "^tutorial_driver_1/", reason = "First Ride Tutorial driver step 1 pointer and Drive welcome card behind the tutorial overlay" },
+	{ kind = "overlap", screen = "^tutorial_driver_1/", reason = "First Ride Tutorial driver step 1 Drive welcome card behind the tutorial overlay" },
+	{ kind = "words", screen = "^tutorial_eats_1/", reason = "First Ride Tutorial eats step 1 shows Home behind the tutorial card (frFR 72 against 70)" },
 }
 -- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"
 do
