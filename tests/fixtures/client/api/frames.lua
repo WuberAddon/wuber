@@ -169,4 +169,13 @@ return {
 	{ name = ":RegisterCallback", calls = 5, first = "Wuber/Net/Heading.lua:580", fake = "not modelled: returns nil on widgets (CallbackHandler-1.0 / addon callback method, stubbed per test).", evidence = "docs", source = "CallbackHandler-1.0 / addon public callback docs (called via pcall on TomTom.RegisterCallback)", build = nil, offline = "addon callback handler only (not a Blizzard frame API)" },
 	{ name = ":GetSize", calls = 2, first = "Wuber/UI/Minimap.lua:57", fake = "Returns (width, height) numbers, as GetWidth and GetHeight do.", evidence = "docs", source = "tests/surface/apisurface.lua (aut,csa,sr,sw=AnchoringSecret)", build = nil, game = "lab-layout" },
 	{ name = ":GetRect", calls = 1, first = "Wuber/UI/Minimap.lua:38", fake = "Returns (left, bottom, width, height) when placed, or nothing when unplaced.", evidence = "docs", source = "tests/surface/apisurface.lua (sr,sw=AnchoringSecret)", build = nil, game = "lab-layout" },
+	{
+		name = ":SetXY",
+		calls = 2,
+		first = "Wuber/Eats/Track.lua:94",
+		fake = "Vector2D:SetXY(x, y) stores self.x, self.y numbers (tests/harness.lua)",
+		evidence = "docs",
+		source = "Blizzard_SharedXMLBase/Vector2D.lua (Vector2DMixin:SetXY); called via pcall guard on scratchVec",
+		build = nil,
+	},
 }
