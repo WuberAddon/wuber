@@ -164,5 +164,40 @@ class ShortAddress(unittest.TestCase):
         self.assertNotIn("free", page.lower())
 
 
+class SitemapExclusion(unittest.TestCase):
+    """Pages marked sitemap: false or robots: noindex still build and pass --check, but stay out of sitemap.xml."""
+
+    def test_noindex_and_sitemap_false_are_omitted_from_sitemap(self):
+        real_read = bs.read
+        real_load = bs.load_pages
+
+        def fake_load():
+            pages = real_load()
+            pages.append({
+                "path": "test-hidden/",
+                "title": "Hidden test page for sitemap exclusion check",
+                "description": "A temporary page with sitemap set to false and robots set to noindex.",
+                "crumb": "Hidden test",
+                "crumbs": [],
+                "schema": [],
+                "robots": "noindex,nofollow",
+                "sitemap": False,
+                "src": "docs",
+                "body": "<header class=\"page-head\"><div class=\"wrap\"><h1>Hidden test page</h1></div></header>",
+            })
+            return pages
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bs, "load_pages", fake_load), \
+                mock.patch.object(bs, "github_releases", dict), mock.patch("builtins.print"):
+            out = os.path.join(tmp, "site")
+            code = bs.main(["--offline", "--check", "--out", out])
+            hidden = real_read(os.path.join(out, "test-hidden", "index.html"))
+            sitemap = real_read(os.path.join(out, "sitemap.xml"))
+        self.assertEqual(code, 0, "hidden page builds and passes --check")
+        self.assertIn('<meta name="robots" content="noindex,nofollow">', hidden)
+        self.assertNotIn("/test-hidden/", sitemap)
+        self.assertIn("/addons/", sitemap)
+
+
 if __name__ == "__main__":
     unittest.main()
