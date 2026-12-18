@@ -101,7 +101,7 @@ local R260 = {
 	S("v260_rows", "2.6.0 check", "Drive console list scrolls a whole row at a time", "With a few riders queued: the mouse wheel moves one row; never half a row cut at the bottom."),
 	S("v260_wrap", "2.6.0 check", "English rows wrap, not shrink", "Rank line, caster row and tracker line take two lines at full size; the Leave pill sits higher on its row."),
 	S("v260_art", "2.6.0 check", "Flat art and turning portal marks", "Flat medals, titles and rider levels; the portal marks on the map pins turn slowly anticlockwise."),
-	S("v260_eats", "2.6.0 check", "Wuber Eats shows", "Ride screen: 'Thirsty? A Mage can bring it.'; a Mage can sign up as a courier and switch Delivering on."),
+	S("v260_eats", "2.6.0 check", "Wuber Eats shows", "Ride screen: 'A Mage can bring you food and water.' with Order water and Order food; a Mage can press Start delivering and see the Wuber Eats console."),
 	S("v260_trophy", "2.6.0 check", "Trophy shelf and Your week", "Trips: the trophy button on the Milestones card opens the shelf; 'Show my week' opens the week card."),
 }
 for _, role in ipairs({ "rider", "driver", "team" }) do
