@@ -1501,12 +1501,20 @@ do
 			c.brandRow:Show()
 			y = y + 18 + 8
 		end
-		local th = para(c.title, w - pad - 34, c.words.title) -- (room for the x)
-		anchor(c.title, "TOPLEFT", c, "TOPLEFT", pad, -y)
+		-- (2.8.0) the picture at the left (56 px), title and line beside it; the copy box and buttons stay full width
+		local x, picTop = pad, y
+		if c.pic then
+			anchor(c.pic, "TOPLEFT", c, "TOPLEFT", pad, -y)
+			c.pic:Show()
+			x = pad + 56 + 10
+		end
+		local th = para(c.title, w - x - 34, c.words.title) -- (room for the x)
+		anchor(c.title, "TOPLEFT", c, "TOPLEFT", x, -y)
 		y = y + th + 4
-		local lh = para(c.line, w - pad * 2, c.words.line)
-		anchor(c.line, "TOPLEFT", c, "TOPLEFT", pad, -y)
+		local lh = para(c.line, w - x - pad, c.words.line)
+		anchor(c.line, "TOPLEFT", c, "TOPLEFT", x, -y)
 		y = y + lh + 10
+		if c.pic then y = math.max(y, picTop + 56 + 10) end
 		if c.howOpen then
 			local gh = para(c.guide, w - pad * 2, c.words.guide)
 			c.guide:Show()
@@ -1550,6 +1558,11 @@ do
 		if type(Eats) == "table" and type(Eats.Brand) == "function" then
 			local ok, row = pcall(Eats.Brand, f.card, 18)
 			if ok and type(row) == "table" then f.brandRow = row end
+		end
+		-- (2.8.0) the painted Mage picture at the left of the title and line (none when Eats is not loaded)
+		if type(Eats) == "table" and type(Eats.Picture) == "function" then
+			local ok, pic = pcall(Eats.Picture, f.card, 56, "magetip")
+			if ok and type(pic) == "table" then f.pic = pic end
 		end
 		f.title = T.Para(f.card, "body", "white", 252, "bold") -- drawn by a T.Para line (wraps; the card grows)
 		f.line = T.Para(f.card, "sub", "muted", 272) -- drawn by a T.Para line (wraps; the card grows)

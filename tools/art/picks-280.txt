@@ -6,7 +6,7 @@
 eats_pic_hungry  = 02-eats/01-hungry.png
 eats_pic_thirsty = 02-eats/02-thirsty.png
 eats_pic_here    = 02-eats/03-wuber-eats-here.png
-eats_pic_magetip = 02-eats/04-mage-tip.png
+eats_pic_magetip = 02-eats/06-mage-console.png  # 04-mage-tip.png rejected (Blizzard-like orc and knight; mush at 56 px)
 eats_pic_mage    = 02-eats/06-mage-console.png
 # You Drive, You Decide: these pages have no picture place on main yet. When they do, take the # off a line and run again.
 # drive_pic_start    = 01-you-drive/01-start.png
