@@ -644,8 +644,21 @@ end
 -- The window box the button has made room for. It follows the window only once the box has
 -- changed and then held still for one tick, so a drag or a fold tween never churns the secure
 -- button. True when it changed.
+local function sameBox(a, b)
+	if a == nil and b == nil then return true end
+	if not a or not b then return false end
+	return math.floor(a[1] + 0.5) == math.floor(b[1] + 0.5)
+		and math.floor(a[2] + 0.5) == math.floor(b[2] + 0.5)
+		and math.floor(a[3] + 0.5) == math.floor(b[3] + 0.5)
+		and math.floor(a[4] + 0.5) == math.floor(b[4] + 0.5)
+end
+
 local function settleWindow(first)
 	local live = windowBox()
+	if not first and state.winKey ~= nil and sameBox(live, state.winBox) then
+		state.winSeen = nil
+		return false
+	end
 	local k = boxKey(live)
 	if state.winKey == nil and first then
 		state.winBox, state.winKey = copyWinBox(live), k
@@ -1482,13 +1495,16 @@ W.OnLogin(function()
 		local b = DR.button
 		if not b or W.InCombat() then return end
 		watchTicks = watchTicks + 1
-		if not state.dragging and not state.watchSeen and watchTicks % 4 ~= 0 then return end
+		if state.docked and state.dockedNow and not state.dragging and watchTicks % 4 ~= 0 then return end
 		-- docked: follow the slot; floating: follow the window (S1) so the two never overlap.
 		-- the box settles while docked too, so undocking never uses an old one
 		local moved = settleWindow(false)
 		if state.docked or (not state.dockedNow and moved) then
 			B.Place(true)
 		elseif not state.dockedNow then
+			if b.pulse and b.pulse:IsPlaying() and b.plan and not ((b.plan.type ~= nil) or b.plan.color == "alert" or b.plan.lead ~= nil) then
+				B.Refresh()
+			end
 			W.Safe("drive button watch", watch, b)
 		end
 	end)

@@ -1125,6 +1125,8 @@ function D.SyncMini()
 		miniTicker = W.Every(1, function() W.Safe("drive mini", D.UpdateMini) end)
 		if mini then mini.dirty = true end
 		W.Safe("drive mini", D.UpdateMini)
+	elseif want and miniTicker then
+		W.Safe("drive mini", D.UpdateMini)
 	elseif not want and miniTicker then
 		if type(miniTicker) == "table" and miniTicker.Cancel then pcall(miniTicker.Cancel, miniTicker) end
 		miniTicker = nil
