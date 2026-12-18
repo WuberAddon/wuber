@@ -300,7 +300,7 @@ end
 local WHY = {
 	{ "UI.Tips", "Why" }, { "UI.Bird", "Why" }, { "UI.FlightPins", "Why" }, { "UI.InFlight", "Why" },
 	{ "UI.Driver.Customers", "WhyInvite" }, { "UI.Rider.Home", "WhyUsual" },
-	{ "UI.Rider.Home", "WhyBounty" }, { "UI.Coach", "Why" }, { "Net.Update", "Why" }, { "UI.Moments", "WhyMilestone" },
+	{ "UI.Rider.Home", "WhyBounty" }, { "UI.Coach", "Why" }, { "UI.Tutorial.Core", "Why" }, { "Net.Update", "Why" }, { "UI.Moments", "WhyMilestone" },
 	{ "UI.WhatsNew", "Why" },
 }
 local function why()
@@ -760,6 +760,13 @@ local function run(msg)
 		W.Safe("language", W.Locale.Command, rest)
 	elseif cmd == "eats" and type(W.Eats) == "table" and type(W.Eats.Command) == "function" then
 		W.Safe("eats", W.Eats.Command, rest) -- (2.6.0) /wuber eats on | off: Wuber Eats' saved switch (Eats/Switch.lua)
+	elseif cmd == "tutorial" then
+		local ui = W.UI
+		if type(ui) == "table" and type(ui.Tutorial) == "table" and type(ui.Tutorial.Command) == "function" then
+			W.Safe("tutorial", ui.Tutorial.Command, rest)
+		else
+			say(W.L["The tutorial isn't loaded. Restart the game to finish updating Wuber."])
+		end
 	elseif cmd == "vig" then
 		if type(W.UnlockVig) == "function" then W.Safe("vig", W.UnlockVig, rest) end
 	elseif cmd == "help" or cmd == "settings" or cmd == "options" or cmd == "perf" or cmd == "emblem"
@@ -783,7 +790,7 @@ local DRIVE_PARTS = {
 }
 -- Rider-side parts that load late: a table of that name under W.UI (UI.Bug, UI.Fold, UI.Share, UI.Bird, UI.Tips).
 local UI_PARTS = { "Bug", "Fold", "Share" }
-local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" } } -- modules without a UI.* table: a function on the module
+local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" }, { "UI.Tutorial.Data", "DB" }, { "UI.Tutorial.Practice", "Start" }, { "UI.Tutorial.Overlay", "ShowStep" }, { "UI.Tutorial.Core", "Why" } } -- modules without a UI.* table: a function on the module
 function W.MissingParts()
 	local DR = W.Drive
 	local out = {}
