@@ -75,16 +75,16 @@ not the folder.
 | `Wuber/Theme/` | 6 | 6852 |
 | `Wuber/FX/` | 4 | 3884 |
 | `Wuber/UI/` | 22 | 15390 |
-| `Wuber/UI/Rider/` | 17 | 14327 |
+| `Wuber/UI/Rider/` | 17 | 14328 |
 | `Wuber/UI/Settings/` | 4 | 4970 |
 | `Wuber/UI/Map/` | 4 | 2674 |
 | `Wuber/Drive/` | 30 | 24225 |
 | `Wuber/UI/Driver/` | 17 | 18182 |
 | `Wuber/Eats/` | 11 | 2926 |
-| `Wuber/UI/Eats/` | 6 | 2982 |
+| `Wuber/UI/Eats/` | 6 | 3085 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 191 | 176013 |
+| total | 191 | 176117 |
 
 ### Modules in load order
 
@@ -741,7 +741,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/flightmap_test.lua`; standalone: no
 
 #### 82. UI.Rider.Home
-`Wuber/UI/Rider/Home.lua`, 2042 lines. Home screen: watch bell, "your usual", raid card, empty state, place chips, buildHome, UI.LayoutCards, per-frame home animation.
+`Wuber/UI/Rider/Home.lua`, 2043 lines. Home screen: watch bell, "your usual", raid card, empty state, place chips, buildHome, UI.LayoutCards, per-frame home animation.
 
 - API: UI.IsWatching, UI.ToggleWatch, UI.RaidHere, UI.BuildRaidCard, UI.FillPlaceChips, UI.LayoutCards, UI.BountyMine, UI.BountyPlace, UI.PinBounty, UI.CancelBounty, UI.BOUNTY_PICKS, UI.BOUNTY_NOTE
 - Uses: UI.Kit, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.ListBar; Later: UI.Rider.HeardRows (UI.HeardBlock.Layout, Tick: the "Heard in chat" block under the drivers), UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World control and the world view in the side pane), UI.Share (Register, State: Tell a Warlock share pill), UI.Window (syncTabs)
@@ -1501,9 +1501,9 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/advert_test.lua`; standalone: no
 
 #### 177. UI.Eats.Card
-`Wuber/UI/Eats/Card.lua`, 606 lines. The Wuber Eats card on Ride home (the Eats design, "Answer 1" A and B; Q2 A: a card, no fourth tab): three states that do not take orders: unavailable (greyed: "Wuber Eats is unavailable on this client" or "... (it hit an error)", one plain reason, a Details line with the login probe's answers), off ("Wuber Eats is off (Settings)") and hidden (the card setting WuberDB.eatsCard = false: no card); and the working card (on). (2.8.0, the V4 design: one gold main action per screen, the gnome courier) The buyer's first look: the gnome picture with "Wuber Eats", "A Mage can bring you food and water." and how many Mages deliver, then "Order water" / "Order food" (the kinds a Mage brings), which open the order screen (UI.Eats.Shop) on the best Mage with one stack chosen; the order screen has "Wuber Eats" and a small Back at the top. A Mage: the gnome with "Deliver it with Wuber Eats: ..." and Start delivering, then the Mage console (UI.Eats.Console) straight away while delivering. With Eats on the card shows only when there is something to do: Mages delivering, an order, the "Orders aren't getting through" line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it: no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
+`Wuber/UI/Eats/Card.lua`, 675 lines. The Wuber Eats card on Ride home (the Eats design, "Answer 1" A and B; Q2 A: a card, no fourth tab): three states that do not take orders: unavailable (greyed: "Wuber Eats is unavailable on this client" or "... (it hit an error)", one plain reason, a Details line with the login probe's answers), off ("Wuber Eats is off (Settings)") and hidden (the card setting WuberDB.eatsCard = false: no card); and the working card (on). (2.8.0, the V4 design: one gold main action per screen, the gnome courier) The buyer's first look: the gnome picture with "Wuber Eats", "A Mage can bring you food and water." and how many Mages deliver, then "Order water" / "Order food" (the kinds a Mage brings), which open the order screen (UI.Eats.Shop) on the best Mage with one stack chosen; the order screen has "Wuber Eats" and a small Back at the top. A Mage: the gnome with "Deliver it with Wuber Eats: ..." and Start delivering, then the Mage console (UI.Eats.Console) straight away while delivering. With Eats on the card shows only when there is something to do: Mages delivering, an order, the "Orders aren't getting through" line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it: no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
 
-- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS, Eats.CourierOffers, Eats.OpenCouriers, Eats.OpenOrder, Eats.Mark, Eats.Brand, Eats.Picture
+- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS, Eats.CourierOffers, Eats.OpenCouriers, Eats.OpenOrder, Eats.Mark, Eats.Brand, Eats.Picture, Eats.HomeReveal
 - Uses: Eats.Core, Eats.Switch, Eats.Probe; Later: UI.Rider.Home (Eats.HomeSlot through W.Eats, guarded), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console (Eats.Console), Eats.Order (Eats.MyOrder, Eats.Silent), Eats.Mage (Eats.Couriers, Eats.IsMage): all looked up at draw time
 - Events: listens Listen EATS, Listen SETTINGS; fires (none)
 - Test: `tests/eats/card_states_test.lua`; standalone: no
@@ -1517,7 +1517,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/mage_test.lua`; standalone: no
 
 #### 179. UI.Eats.Shop
-`Wuber/UI/Eats/Shop.lua`, 715 lines. Wuber Eats (2.6.0), the buyer's screens inside the Ride home card and the Mage's offers on the console. The buyer: the Mage list (Mages with stock ready: name, zone or "In your zone", title rank as a number, fee), the order sheet (conjured water and food by the stack, 6 stacks at most = one trade, the cap shown), the promise line "Your Mage comes to you. Your spot is shared with them until the order ends.", Order, then the order status (waiting, accepted, declined, no answer, cancelled) with Cancel. The Mage: each offer on console.offer (who, zone, what, fee) with Accept / Decline, and for an accepted order "Can't reach them": the sheet Try again / Hand over to another Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
+`Wuber/UI/Eats/Shop.lua`, 749 lines. Wuber Eats (2.6.0), the buyer's screens inside the Ride home card and the Mage's offers on the console. The buyer: the Mage list (Mages with stock ready: name, zone or "In your zone", title rank as a number, fee), the order sheet (conjured water and food by the stack, 6 stacks at most = one trade, the cap shown), the promise line "Your Mage comes to you. Your spot is shared with them until the order ends.", Order, then the order status (waiting, accepted, declined, no answer, cancelled) with Cancel. The Mage: each offer on console.offer (who, zone, what, fee) with Accept / Decline, and for an accepted order "Can't reach them": the sheet Try again / Hand over to another Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
 
 - API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
 - Uses: (none); Later: (none)
