@@ -2608,388 +2608,769 @@ def baller_silver_badge(px=64):
 BALLER_SHADES_COLS = 8
 BALLER_SHADES_ROWS = 4
 BALLER_SHADES_CELL = 64
+BALLER_SHADES_CONTENT = 60
 BALLER_SHADES_FRAMES = BALLER_SHADES_COLS * BALLER_SHADES_ROWS
 
-
-def _b3d_rot_y(p, c, s):
-    x, y, z = p
-    return (x * c + z * s, y, -x * s + z * c)
-
-
-def _b3d_rot_x(p, c, s):
-    x, y, z = p
-    return (x, y * c - z * s, y * s + z * c)
+# Material IDs for the 3D Z-buffered Gold Aviator Shades G-buffer
+_B3D_MAT_NONE = 0
+_B3D_MAT_GOLD = 1       # 24k mirror-polished gold rims, double-bridge, hinges, temples
+_B3D_MAT_GOLD_BRUSH = 2 # warm satin/brushed 24k gold accents & nose pads
+_B3D_MAT_LENS = 3       # curved obsidian-to-amber-gold mirrored aviator glass
+_B3D_MAT_SLEEVE = 4     # glossy dark obsidian-tortoise acetate ear hooks
 
 
 def _b3d_wrap_z(x):
     """Subtle aviator wraparound curvature along the front frame."""
-    return 0.24 - 0.14 * (x * x)
+    return 0.30 - 0.16 * (x * x)
 
 
-def _b3d_lens_pts(side_sign, scale=1.0):
-    """3D teardrop contour points on the front aviator plane. side_sign: -1 left, +1 right."""
-    raw = _baller_teardrop(0.0, 0.0, mirror=(side_sign < 0), scale=1.0)
-    cx = side_sign * 0.43
-    cy = -0.02
-    pts = []
-    for rx, ry in raw:
-        x = cx + rx * 0.0155 * scale
-        y = cy - ry * 0.0165 * scale
-        z = _b3d_wrap_z(x)
-        pts.append((x, y, z))
-    return pts
+def _b3d_teardrop_contour(n_seg=64):
+    """Smooth iconic luxury aviator teardrop contour for the RIGHT lens (local x, y)."""
+    ctrl = [
+        (-0.27, 0.22), (-0.11, 0.255), (0.11, 0.245), (0.28, 0.205),
+        (0.365, 0.105), (0.375, -0.055), (0.305, -0.225), (0.155, -0.345),
+        (-0.045, -0.355), (-0.215, -0.240), (-0.305, -0.075), (-0.320, 0.095),
+    ]
+    n = len(ctrl)
+    dense = []
+    sub = 12
+    for i in range(n):
+        p0 = ctrl[(i - 1) % n]
+        p1 = ctrl[i]
+        p2 = ctrl[(i + 1) % n]
+        p3 = ctrl[(i + 2) % n]
+        for k in range(sub):
+            t = k / float(sub)
+            t2, t3 = t * t, t * t * t
+            x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t
+                       + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2
+                       + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3)
+            y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t
+                       + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2
+                       + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+            dense.append((x, y))
+    # Resample to uniform arc length around the closed loop
+    arc = [0.0]
+    m = len(dense)
+    for i in range(m):
+        x0, y0 = dense[i]
+        x1, y1 = dense[(i + 1) % m]
+        arc.append(arc[-1] + math.hypot(x1 - x0, y1 - y0))
+    total = arc[-1]
+    out = []
+    idx = 0
+    for j in range(n_seg):
+        target = total * j / float(n_seg)
+        while idx + 1 < m and arc[idx + 1] < target:
+            idx += 1
+        d0, d1 = arc[idx], arc[idx + 1]
+        u = (target - d0) / max(1e-9, d1 - d0)
+        x0, y0 = dense[idx]
+        x1, y1 = dense[(idx + 1) % m]
+        out.append((x0 + (x1 - x0) * u, y0 + (y1 - y0) * u))
+    return out
 
 
-def _b3d_avg_z(pts):
-    return sum(p[2] for p in pts) / len(pts)
-
-
-def _b3d_gold_shade(nx, ny, nz, yaw):
-    """Directional metallic gold shading based on surface normal."""
-    # Fixed key light from upper-front-left + warm rim fill from lower-right
-    lx, ly, lz = -0.45, 0.62, 0.64
-    ndl = max(0.0, nx * lx + ny * ly + nz * lz)
-    spec = max(0.0, nz * 0.55 + ny * 0.55 - nx * 0.28 + 0.12 * math.cos(yaw * 2.0)) ** 6
-    rx, ry, rz = 0.55, -0.35, 0.45
-    rim = max(0.0, nx * rx + ny * ry + nz * rz) * 0.40
-    t = max(0.0, min(1.0, 0.22 + 0.68 * ndl + rim))
-    # Lerp bronze (#8C5400) -> rich gold (#F9C53E) -> bright pale gold (#FFF8D8)
-    if t < 0.65:
-        u = t / 0.65
-        r = 140 + (249 - 140) * u
-        g = 84 + (197 - 84) * u
-        b = 0 + (62 - 0) * u
-    else:
-        u = (t - 0.65) / 0.35
-        r = 249 + (255 - 249) * u
-        g = 197 + (248 - 197) * u
-        b = 62 + (216 - 62) * u
-    r = min(255, int(round(r + 110 * spec)))
-    g = min(255, int(round(g + 100 * spec)))
-    b = min(255, int(round(b + 85 * spec)))
-    return (r, g, b, 255)
-
-
-def _baller_shades_frame(frame_idx, cell_px=64):
-    """Render one frame of the 3D rotating Gold Aviator Shades sprite sheet."""
+def _b3d_build_shades_mesh():
+    """Build a watertight 3D triangle mesh for the luxury 24k Gold Aviator Shades.
+    Returns dict with numpy arrays: V (M,3), N (M,3), UV (M,2), F (K,3), MAT (K,), TWOSIDED (K,)."""
     import numpy as np
 
+    verts = []
+    norms = []
+    uvs = []
+    faces = []
+    mats = []
+    twosided = []
+
+    def add_vert(p, n, uv=(0.0, 0.0)):
+        nl = math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2])
+        if nl > 1e-9:
+            n = (n[0] / nl, n[1] / nl, n[2] / nl)
+        else:
+            n = (0.0, 0.0, 1.0)
+        idx = len(verts)
+        verts.append(p)
+        norms.append(n)
+        uvs.append(uv)
+        return idx
+
+    def add_tri(a, b, c, mat, ts=False):
+        faces.append((a, b, c))
+        mats.append(mat)
+        twosided.append(ts)
+
+    def add_quad(a, b, c, d, mat, ts=False):
+        add_tri(a, b, c, mat, ts)
+        add_tri(a, c, d, mat, ts)
+
+    def add_tube(spine, radii, mat_per_seg, n_sides=10, cap_start=True, cap_end=True):
+        """Sweep an elliptical/beveled cross-section along a 3D spine with smooth normals."""
+        m = len(spine)
+        # Parallel-transport frames along the spine
+        rings = []
+        prev_u = None
+        for i in range(m):
+            if i == 0:
+                tx = spine[1][0] - spine[0][0]
+                ty = spine[1][1] - spine[0][1]
+                tz = spine[1][2] - spine[0][2]
+            elif i == m - 1:
+                tx = spine[m - 1][0] - spine[m - 2][0]
+                ty = spine[m - 1][1] - spine[m - 2][1]
+                tz = spine[m - 1][2] - spine[m - 2][2]
+            else:
+                tx = spine[i + 1][0] - spine[i - 1][0]
+                ty = spine[i + 1][1] - spine[i - 1][1]
+                tz = spine[i + 1][2] - spine[i - 1][2]
+            tl = max(1e-9, math.sqrt(tx * tx + ty * ty + tz * tz))
+            t = (tx / tl, ty / tl, tz / tl)
+            if prev_u is None:
+                up = (0.0, 1.0, 0.0) if abs(t[1]) < 0.85 else (1.0, 0.0, 0.0)
+                ux = up[1] * t[2] - up[2] * t[1]
+                uy = up[2] * t[0] - up[0] * t[2]
+                uz = up[0] * t[1] - up[1] * t[0]
+            else:
+                # Project prev_u orthogonal to t
+                dot = prev_u[0] * t[0] + prev_u[1] * t[1] + prev_u[2] * t[2]
+                ux = prev_u[0] - dot * t[0]
+                uy = prev_u[1] - dot * t[1]
+                uz = prev_u[2] - dot * t[2]
+            ul = max(1e-9, math.sqrt(ux * ux + uy * uy + uz * uz))
+            u = (ux / ul, uy / ul, uz / ul)
+            prev_u = u
+            v = (t[1] * u[2] - t[2] * u[1],
+                 t[2] * u[0] - t[0] * u[2],
+                 t[0] * u[1] - t[1] * u[0])
+            rx, ry = radii[i] if isinstance(radii[i], tuple) else (radii[i], radii[i])
+            px, py, pz = spine[i]
+            ring = []
+            for k in range(n_sides):
+                ang = 2.0 * math.pi * k / float(n_sides)
+                ca, sa = math.cos(ang), math.sin(ang)
+                # Slightly squircle cross-section for crisp luxury metallic bevels
+                sc = math.copysign(abs(ca) ** 0.85, ca)
+                ss_ = math.copysign(abs(sa) ** 0.85, sa)
+                vx = px + (u[0] * sc * rx + v[0] * ss_ * ry)
+                vy = py + (u[1] * sc * rx + v[1] * ss_ * ry)
+                vz = pz + (u[2] * sc * rx + v[2] * ss_ * ry)
+                nx = u[0] * ca / max(1e-6, rx) + v[0] * sa / max(1e-6, ry)
+                ny = u[1] * ca / max(1e-6, rx) + v[1] * sa / max(1e-6, ry)
+                nz = u[2] * ca / max(1e-6, rx) + v[2] * sa / max(1e-6, ry)
+                ring.append(add_vert((vx, vy, vz), (nx, ny, nz), (i / max(1.0, m - 1.0), k / float(n_sides))))
+            rings.append((ring, t))
+
+        for i in range(m - 1):
+            r0 = rings[i][0]
+            r1 = rings[i + 1][0]
+            mat = mat_per_seg[i] if isinstance(mat_per_seg, list) else mat_per_seg
+            for k in range(n_sides):
+                k2 = (k + 1) % n_sides
+                add_quad(r0[k], r0[k2], r1[k2], r1[k], mat, ts=False)
+
+        if cap_start:
+            r0, t0 = rings[0]
+            mat0 = mat_per_seg[0] if isinstance(mat_per_seg, list) else mat_per_seg
+            c0 = add_vert(spine[0], (-t0[0], -t0[1], -t0[2]))
+            for k in range(n_sides):
+                add_tri(c0, r0[(k + 1) % n_sides], r0[k], mat0, ts=False)
+        if cap_end:
+            rm, tm = rings[-1]
+            matm = mat_per_seg[-1] if isinstance(mat_per_seg, list) else mat_per_seg
+            cm = add_vert(spine[-1], tm)
+            for k in range(n_sides):
+                add_tri(cm, rm[k], rm[(k + 1) % n_sides], matm, ts=False)
+
+    # 1. Twin Beveled 24k Gold Rims + Curved 3D Mirrored Teardrop Lenses
+    base_contour = _b3d_teardrop_contour(n_seg=64)
+    n_c = len(base_contour)
+
+    # 10-point chamfered luxury rim cross-section: (dr_outward, dz_forward, nr_outward, nz_forward)
+    rim_prof = [
+        (-0.006,  0.036, -0.70,  0.71),
+        ( 0.004,  0.046, -0.20,  0.98),
+        ( 0.030,  0.046,  0.22,  0.97),
+        ( 0.044,  0.032,  0.78,  0.63),
+        ( 0.048,  0.008,  0.99,  0.14),
+        ( 0.048, -0.028,  0.99, -0.14),
+        ( 0.042, -0.048,  0.74, -0.67),
+        ( 0.026, -0.056,  0.18, -0.98),
+        ( 0.004, -0.056, -0.22, -0.97),
+        (-0.006, -0.042, -0.75, -0.66),
+    ]
+    n_p = len(rim_prof)
+
+    for sgn in (-1, 1):
+        cx_l = sgn * 0.445
+        cy_l = -0.015
+        # Build contour in world XY with consistent CCW winding
+        c_pts = [(cx_l + sgn * lx, cy_l + ly) for (lx, ly) in base_contour]
+        if sgn < 0:
+            c_pts = list(reversed(c_pts))
+
+        # Outward unit normals in XY for each contour vertex
+        out_n = []
+        for i in range(n_c):
+            p_prev = c_pts[(i - 1) % n_c]
+            p_next = c_pts[(i + 1) % n_c]
+            dx = p_next[0] - p_prev[0]
+            dy = p_next[1] - p_prev[1]
+            dl = max(1e-9, math.hypot(dx, dy))
+            # Check orientation: c_pts is CW or CCW; ensure normal points away from (cx_l, cy_l)
+            nx0, ny0 = dy / dl, -dx / dl
+            if nx0 * (c_pts[i][0] - cx_l) + ny0 * (c_pts[i][1] - cy_l) < 0:
+                nx0, ny0 = -nx0, -ny0
+            out_n.append((nx0, ny0))
+
+        # Sweep beveled rim mesh
+        rim_rings = []
+        for i in range(n_c):
+            x0, y0 = c_pts[i]
+            ox, oy = out_n[i]
+            z0 = _b3d_wrap_z(x0)
+            # Local wraparound surface normal tilt in XZ: dz/dx = -0.32 * x
+            slope = -0.32 * x0
+            wl = math.hypot(1.0, slope)
+            fnx, fnz = -slope / wl, 1.0 / wl
+            ring = []
+            for j in range(n_p):
+                dr, dz, nr, nz = rim_prof[j]
+                px = x0 + ox * dr
+                py = y0 + oy * dr
+                pz = z0 + dz
+                # Combine outward bevel normal + wraparound front/back normal
+                vnx = ox * nr + fnx * nz
+                vny = oy * nr
+                vnz = fnz * nz
+                ring.append(add_vert((px, py, pz), (vnx, vny, vnz), (i / float(n_c), j / float(n_p))))
+            rim_rings.append(ring)
+
+        for i in range(n_c):
+            r0 = rim_rings[i]
+            r1 = rim_rings[(i + 1) % n_c]
+            for j in range(n_p):
+                j2 = (j + 1) % n_p
+                add_quad(r0[j], r1[j], r1[j2], r0[j2], _B3D_MAT_GOLD, ts=True)
+
+        # Curved 3D dome lens (4 concentric rings from center to rim)
+        n_rings = 5
+        zc_dome = 0.036
+        zc_base = -0.006
+        slope_c = -0.32 * cx_l
+        wlc = math.hypot(1.0, slope_c)
+        center_v = add_vert(
+            (cx_l, cy_l, _b3d_wrap_z(cx_l) + zc_base + zc_dome),
+            (-slope_c / wlc, 0.0, 1.0 / wlc),
+            (0.0, 0.0),
+        )
+        lens_rings = []
+        for ri in range(1, n_rings + 1):
+            frac = ri / float(n_rings)
+            ring = []
+            for i in range(n_c):
+                x0, y0 = c_pts[i]
+                px = cx_l + (x0 - cx_l) * frac
+                py = cy_l + (y0 - cy_l) * frac
+                dome = zc_dome * (1.0 - frac * frac)
+                pz = _b3d_wrap_z(px) + zc_base + dome
+                # Analytical dome + wraparound normal
+                rx_u = (x0 - cx_l) / 0.36
+                ry_u = (y0 - cy_l) / 0.35
+                gnx = 0.32 * px + 0.24 * frac * rx_u
+                gny = 0.24 * frac * ry_u
+                gnz = 1.0
+                # UV stores normalized local lens coordinates (-1..+1), same horizontal orientation on both lenses
+                uv = (frac * rx_u, frac * ry_u)
+                ring.append(add_vert((px, py, pz), (gnx, gny, gnz), uv))
+            lens_rings.append(ring)
+
+        # Inner fan
+        r0 = lens_rings[0]
+        for i in range(n_c):
+            add_tri(center_v, r0[i], r0[(i + 1) % n_c], _B3D_MAT_LENS, ts=True)
+        # Concentric rings
+        for ri in range(n_rings - 1):
+            ra = lens_rings[ri]
+            rb = lens_rings[ri + 1]
+            for i in range(n_c):
+                i2 = (i + 1) % n_c
+                add_quad(ra[i], rb[i], rb[i2], ra[i2], _B3D_MAT_LENS, ts=True)
+
+    # 2. Sculpted 24k Gold Double-Bridge
+    # Top brow bar spanning sleekly across both upper rims
+    brow_spine = []
+    brow_radii = []
+    for i in range(17):
+        u = -1.0 + 2.0 * i / 16.0
+        x = u * 0.68
+        y = 0.290 + 0.018 * (1.0 - u * u)
+        z = _b3d_wrap_z(x) + 0.008
+        # Slight luxury thickening in the center of the brow bar
+        c_boost = 1.0 + 0.16 * math.exp(-((u / 0.28) ** 2))
+        brow_spine.append((x, y, z))
+        brow_radii.append((0.032 * c_boost, 0.028 * c_boost))
+    add_tube(brow_spine, brow_radii, _B3D_MAT_GOLD, n_sides=10)
+
+    # Lower arched nose bridge
+    bridge_spine = []
+    bridge_radii = []
+    for i in range(11):
+        u = -1.0 + 2.0 * i / 10.0
+        x = u * 0.17
+        y = 0.125 + 0.062 * math.cos(u * math.pi * 0.5)
+        z = _b3d_wrap_z(x) + 0.004
+        bridge_spine.append((x, y, z))
+        bridge_radii.append((0.026, 0.022))
+    add_tube(bridge_spine, bridge_radii, _B3D_MAT_GOLD, n_sides=10)
+
+    # 3. Delicate Gold Nose Pad Arms & Champagne-Gold Nose Pads
+    for sgn in (-1, 1):
+        nx0 = sgn * 0.145
+        nz0 = _b3d_wrap_z(nx0) - 0.025
+        pad_arm = [
+            (nx0, 0.01, nz0),
+            (sgn * 0.115, -0.025, nz0 - 0.065),
+            (sgn * 0.095, -0.065, nz0 - 0.115),
+        ]
+        add_tube(pad_arm, [(0.013, 0.013)] * 3, _B3D_MAT_GOLD_BRUSH, n_sides=6)
+        # Sculpted elliptical nose pad
+        pad_spine = [
+            (sgn * 0.092, -0.025, nz0 - 0.125),
+            (sgn * 0.090, -0.065, nz0 - 0.130),
+            (sgn * 0.092, -0.105, nz0 - 0.122),
+        ]
+        add_tube(pad_spine, [(0.018, 0.028), (0.022, 0.034), (0.016, 0.024)],
+                 _B3D_MAT_GOLD_BRUSH, n_sides=8)
+
+    # 4. Sculpted Gold Hinge Lugs & 3D Side Temples (Arms) with Curved Ear Hooks
+    for sgn in (-1, 1):
+        # Sleek gold hinge end-piece connecting outer rim to temple arm
+        hx0 = sgn * 0.77
+        hx1 = sgn * 0.87
+        hy = 0.155
+        hz0 = _b3d_wrap_z(hx0) - 0.005
+        hz1 = _b3d_wrap_z(0.84) - 0.035
+        hinge_spine = [
+            (hx0, hy, hz0),
+            (sgn * 0.83, hy, 0.5 * (hz0 + hz1)),
+            (hx1, hy, hz1),
+        ]
+        add_tube(hinge_spine, [(0.038, 0.034), (0.042, 0.036), (0.038, 0.032)],
+                 _B3D_MAT_GOLD, n_sides=8)
+
+        # Temple arm extending back along -Z and curving down into glossy ear hooks
+        n_t = 22
+        t_spine = []
+        t_radii = []
+        t_mats = []
+        for i in range(n_t):
+            u = i / float(n_t - 1)
+            # Subtle outward bow then gentle inward hug at ear tip
+            x = hx1 + sgn * (0.024 * math.sin(u * math.pi * 0.75) - 0.032 * max(0.0, (u - 0.72) / 0.28) ** 1.4)
+            z = hz1 - u * 1.02
+            if u < 0.68:
+                y = hy - 0.015 * u
+                ry_r = 0.036 * (1.0 - 0.30 * (u / 0.68))
+                rx_r = 0.022 * (1.0 - 0.20 * (u / 0.68))
+            else:
+                et = (u - 0.68) / 0.32
+                y = hy - 0.010 - 0.28 * (et ** 1.65)
+                # Sleek tapered acetate ear sleeve
+                ry_r = 0.032 * (1.0 - 0.25 * et)
+                rx_r = 0.022 * (1.0 - 0.20 * et)
+            t_spine.append((x, y, z))
+            t_radii.append((rx_r, ry_r))
+            if i < n_t - 1:
+                # Gold temple shaft -> glossy dark obsidian-tortoise sleeve -> gold end cap
+                if u < 0.66:
+                    t_mats.append(_B3D_MAT_GOLD)
+                elif u < 0.94:
+                    t_mats.append(_B3D_MAT_SLEEVE)
+                else:
+                    t_mats.append(_B3D_MAT_GOLD)
+        add_tube(t_spine, t_radii, t_mats, n_sides=10)
+
+    return {
+        "V": np.asarray(verts, dtype=np.float64),
+        "N": np.asarray(norms, dtype=np.float64),
+        "UV": np.asarray(uvs, dtype=np.float64),
+        "F": np.asarray(faces, dtype=np.int32),
+        "MAT": np.asarray(mats, dtype=np.int32),
+        "TWOSIDED": np.asarray(twosided, dtype=bool),
+    }
+
+
+_B3D_SHADES_MESH_CACHE = None
+
+
+def _b3d_get_shades_mesh():
+    global _B3D_SHADES_MESH_CACHE
+    if _B3D_SHADES_MESH_CACHE is None:
+        _B3D_SHADES_MESH_CACHE = _b3d_build_shades_mesh()
+    return _B3D_SHADES_MESH_CACHE
+
+
+def _b3d_add_star_glint(canvas_arr, sx, sy, radius, strength, tint=(1.0, 0.95, 0.72)):
+    """Add a razor-sharp 4-point diamond-gold star glint onto a float RGBA (H, W, 4) premul buffer."""
+    import numpy as np
+    if strength <= 0.02 or radius <= 1.0:
+        return
+    h, w, _ = canvas_arr.shape
+    pad = int(math.ceil(radius * 1.4))
+    x0 = max(0, int(math.floor(sx - pad)))
+    x1 = min(w, int(math.ceil(sx + pad)) + 1)
+    y0 = max(0, int(math.floor(sy - pad)))
+    y1 = min(h, int(math.ceil(sy + pad)) + 1)
+    if x1 <= x0 or y1 <= y0:
+        return
+    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float64)
+    dx = (xx + 0.5 - sx) / radius
+    dy = (yy + 0.5 - sy) / radius
+    r = np.hypot(dx, dy)
+    # Crisp needle-thin 4-point diamond spikes + subtle 45-deg micro-rays + incandescent core
+    spike_h = np.exp(-((dy / 0.065) ** 2)) * np.exp(-((dx / 0.92) ** 2))
+    spike_v = np.exp(-((dx / 0.065) ** 2)) * np.exp(-((dy / 0.92) ** 2))
+    d1 = (dx + dy) * 0.7071
+    d2 = (dx - dy) * 0.7071
+    micro = 0.42 * (np.exp(-((d1 / 0.08) ** 2)) * np.exp(-((d2 / 0.42) ** 2))
+                    + np.exp(-((d2 / 0.08) ** 2)) * np.exp(-((d1 / 0.42) ** 2)))
+    core = np.exp(-((r / 0.16) ** 2))
+    aura = 0.34 * np.exp(-((r / 0.55) ** 2))
+
+    white_k = np.clip((core * 1.25 + (spike_h + spike_v) * 0.75) * strength, 0.0, 1.0)
+    gold_k = np.clip((aura + (spike_h + spike_v) * 0.55 + micro) * strength, 0.0, 1.0)
+    col = (gold_k[..., None] * np.asarray(tint, dtype=np.float64)
+           + white_k[..., None] * np.array([1.0, 1.0, 0.98]))
+    # Screen-like additive blend into premultiplied buffer
+    a_add = np.clip(np.maximum(white_k, gold_k * 0.85), 0.0, 1.0)
+    sub = canvas_arr[y0:y1, x0:x1]
+    sub[..., :3] = np.clip(sub[..., :3] + col * (1.0 - 0.35 * sub[..., :3]), 0.0, 1.0)
+    sub[..., 3] = np.clip(sub[..., 3] + a_add * (1.0 - sub[..., 3]), 0.0, 1.0)
+
+
+def _baller_shades_frame(frame_idx, content_px=BALLER_SHADES_CONTENT):
+    """Render one frame of the 3D rotating 24k Gold Aviator Shades with true Z-buffering & PBR shading."""
+    import numpy as np
+
+    mesh = _b3d_get_shades_mesh()
     ss = 4
-    S = cell_px * ss
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    cx = S * 0.5
-    cy = S * 0.52
-    scale = S * 0.36
-    cam_d = 3.55
-    pivot_z = -0.20  # spin around volumetric center so temples never clip at 90/270 deg
+    S = content_px * ss  # 240x240 supersampled G-buffer
+    cx = S * 0.50
+    cy = S * 0.525
+    scale = S * 0.390
+    cam_d = 3.85
+    pivot_z = -0.18
 
     yaw = (2.0 * math.pi * frame_idx) / BALLER_SHADES_FRAMES
-    pitch = math.radians(-6.5)  # slight downward hero angle so top bar & temples read clearly
+    pitch = math.radians(-7.5)
     cyaw, syaw = math.cos(yaw), math.sin(yaw)
     cpit, spit = math.cos(pitch), math.sin(pitch)
 
-    def xform(p):
-        p = (p[0], p[1], p[2] - pivot_z)
-        p = _b3d_rot_y(p, cyaw, syaw)
-        p = _b3d_rot_x(p, cpit, spit)
-        return p
+    # Rotation matrices: Ry(yaw) then Rx(pitch)
+    Ry = np.array([[cyaw, 0.0, syaw],
+                   [0.0,  1.0, 0.0],
+                   [-syaw, 0.0, cyaw]], dtype=np.float64)
+    Rx = np.array([[1.0, 0.0, 0.0],
+                   [0.0, cpit, -spit],
+                   [0.0, spit,  cpit]], dtype=np.float64)
+    Rmat = Rx @ Ry
 
-    def xform_n(n):
-        p = _b3d_rot_y(n, cyaw, syaw)
-        p = _b3d_rot_x(p, cpit, spit)
-        return p
+    # Transform vertices & normals in one vectorized step
+    V0 = mesh["V"].copy()
+    V0[:, 2] -= pivot_z
+    Vt = V0 @ Rmat.T
+    Nt = mesh["N"] @ Rmat.T
+    # Renormalize normals
+    nl = np.maximum(1e-9, np.linalg.norm(Nt, axis=1, keepdims=True))
+    Nt /= nl
 
-    def proj(p):
-        xp, yp, zp = xform(p)
-        persp = cam_d / max(0.8, cam_d - zp)
-        return (cx + xp * scale * persp, cy - yp * scale * persp, zp, persp)
+    persp = cam_d / np.maximum(0.8, cam_d - Vt[:, 2])
+    sx_all = cx + Vt[:, 0] * scale * persp
+    sy_all = cy - Vt[:, 1] * scale * persp
+    sz_all = Vt[:, 2]
 
-    # Normal facing front/back of the lens plane rotated by yaw
-    fn = xform_n((0.0, 0.0, 1.0))
-    facing_front = fn[2] >= 0.0
+    # Allocate 240x240 G-buffer
+    zbuf = np.full((S, S), -1e9, dtype=np.float64)
+    nbuf = np.zeros((S, S, 3), dtype=np.float64)
+    uvbuf = np.zeros((S, S, 2), dtype=np.float64)
+    mbuf = np.zeros((S, S), dtype=np.int32)
 
-    # --- Build 3D scene items for painter's depth sorting ---
-    # Each item: (depth_z, draw_fn)
-    items = []
+    F = mesh["F"]
+    MAT = mesh["MAT"]
+    TS = mesh["TWOSIDED"]
+    UV = mesh["UV"]
 
-    def add_tube(pts3d, r_world, color_fn, tip_color=None, shadow_pass=True):
-        """Add a smooth 3D metallic rod/wire broken into depth-sorted pieces without joint beads."""
-        n = len(pts3d)
-        proj_pts = [proj(p) for p in pts3d]
-        for i in range(n - 1):
-            p0, p1 = pts3d[i], pts3d[i + 1]
-            s0, s1 = proj_pts[i], proj_pts[i + 1]
-            mid_z = 0.5 * (s0[2] + s1[2])
-            mid_p = 0.5 * (s0[3] + s1[3])
-            w_px = max(2, int(round(r_world * scale * mid_p * 2.0)))
-            nx, ny, nz = xform_n((0.0, 0.72, 0.69))
-            if tip_color is not None and i >= int((n - 1) * 0.72):
-                col = tip_color
-            else:
-                col = color_fn(nx, ny, nz, mid_z, i / max(1, n - 1))
+    # Rasterize all triangles into G-buffer (tight bbox barycentric test)
+    x0s = sx_all[F[:, 0]]; y0s = sy_all[F[:, 0]]; z0s = sz_all[F[:, 0]]
+    x1s = sx_all[F[:, 1]]; y1s = sy_all[F[:, 1]]; z1s = sz_all[F[:, 1]]
+    x2s = sx_all[F[:, 2]]; y2s = sy_all[F[:, 2]]; z2s = sz_all[F[:, 2]]
+    areas = (x1s - x0s) * (y2s - y0s) - (y1s - y0s) * (x2s - x0s)
 
-            # Draw a tiny dark shadow slightly behind each segment (no big circle caps at joints)
-            if shadow_pass:
-                ow = w_px + max(2, int(round(1.5 * ss)))
+    for ti in range(len(F)):
+        area = areas[ti]
+        if abs(area) < 1e-4:
+            continue
+        if (not TS[ti]) and area > 0.0:
+            # Screen Y is down, so front-facing CCW in world space has area < 0
+            continue
+        x0, y0, z0 = x0s[ti], y0s[ti], z0s[ti]
+        x1, y1, z1 = x1s[ti], y1s[ti], z1s[ti]
+        x2, y2, z2 = x2s[ti], y2s[ti], z2s[ti]
 
-                def _draw_sh(d, s0=s0, s1=s1, ow=ow):
-                    x0, y0 = s0[0], s0[1]
-                    x1, y1 = s1[0], s1[1]
-                    d.line([(x0, y0), (x1, y1)], fill=(28, 16, 2, 190), width=ow)
-                    r = ow * 0.5
-                    d.ellipse([x0 - r, y0 - r, x0 + r, y0 + r], fill=(28, 16, 2, 190))
-                    d.ellipse([x1 - r, y1 - r, x1 + r, y1 + r], fill=(28, 16, 2, 190))
+        bx0 = max(0, int(math.floor(min(x0, x1, x2))))
+        bx1 = min(S - 1, int(math.ceil(max(x0, x1, x2))))
+        by0 = max(0, int(math.floor(min(y0, y1, y2))))
+        by1 = min(S - 1, int(math.ceil(max(y0, y1, y2))))
+        if bx1 < bx0 or by1 < by0:
+            continue
 
-                items.append((mid_z - 0.015, _draw_sh))
+        px = np.arange(bx0, bx1 + 1, dtype=np.float64)[None, :] + 0.5
+        py = np.arange(by0, by1 + 1, dtype=np.float64)[:, None] + 0.5
+        inv_a = 1.0 / area
+        w0 = ((x1 - px) * (y2 - py) - (y1 - py) * (x2 - px)) * inv_a
+        w1 = ((x2 - px) * (y0 - py) - (y2 - py) * (x0 - px)) * inv_a
+        w2 = 1.0 - w0 - w1
+        inside = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
+        if not inside.any():
+            continue
 
-            def _draw(d, s0=s0, s1=s1, w_px=w_px, col=col):
-                x0, y0 = s0[0], s0[1]
-                x1, y1 = s1[0], s1[1]
-                d.line([(x0, y0), (x1, y1)], fill=col, width=w_px)
-                r = w_px * 0.5
-                d.ellipse([x0 - r, y0 - r, x0 + r, y0 + r], fill=col)
-                d.ellipse([x1 - r, y1 - r, x1 + r, y1 + r], fill=col)
+        z_int = w0 * z0 + w1 * z1 + w2 * z2
+        z_slice = zbuf[by0:by1 + 1, bx0:bx1 + 1]
+        hit = inside & (z_int > z_slice)
+        if not hit.any():
+            continue
 
-            items.append((mid_z, _draw))
+        z_slice[hit] = z_int[hit]
+        i0, i1, i2 = F[ti]
+        n0, n1, n2 = Nt[i0], Nt[i1], Nt[i2]
+        n_int = (w0[..., None] * n0 + w1[..., None] * n1 + w2[..., None] * n2)
+        nbuf[by0:by1 + 1, bx0:bx1 + 1][hit] = n_int[hit]
+        u0, u1, u2 = UV[i0], UV[i1], UV[i2]
+        uv_int = w0[..., None] * u0 + w1[..., None] * u1 + w2[..., None] * u2
+        uvbuf[by0:by1 + 1, bx0:bx1 + 1][hit] = uv_int[hit]
+        mbuf[by0:by1 + 1, bx0:bx1 + 1][hit] = MAT[ti]
 
-    gold_fn = lambda nx, ny, nz, mz, u: _b3d_gold_shade(nx, ny, nz, yaw)
-    gold_dark_fn = lambda nx, ny, nz, mz, u: _b3d_gold_shade(nx * 0.4, ny * 0.5 - 0.3, nz * 0.6, yaw)
+    # --- Vectorized Physically-Inspired 24k Gold & Mirrored Lens Shading ---
+    rgba = np.zeros((S, S, 4), dtype=np.float64)
+    hit_any = mbuf > 0
+    if hit_any.any():
+        N = nbuf[hit_any]
+        nlen = np.maximum(1e-9, np.linalg.norm(N, axis=1, keepdims=True))
+        N = N / nlen
+        mat_p = mbuf[hit_any]
+        uv_p = uvbuf[hit_any]
 
-    # 1. Side temples (arms) extending back along -Z with curved ear hooks
-    for sgn in (-1, 1):
-        hx = sgn * 0.80
-        hz = _b3d_wrap_z(hx)
-        hy = 0.20
-        temple_pts = []
-        n_t = 12
-        for i in range(n_t):
-            t = i / (n_t - 1)
-            x = hx + sgn * 0.03 * math.sin(t * math.pi * 0.6)
-            z = hz - t * 0.90
-            if t < 0.70:
-                y = hy - 0.012 * t
-            else:
-                et = (t - 0.70) / 0.30
-                y = hy - 0.008 - 0.22 * (et ** 1.7)
-            temple_pts.append((x, y, z))
-        tip_col = (68, 42, 14, 255)  # dark amber-bronze ear sleeve
-        add_tube(temple_pts, 0.034, gold_fn, tip_color=tip_col, shadow_pass=True)
+        # View vector points toward camera (+Z)
+        ndv_raw = N[:, 2]
+        # Flip normal for back-facing two-sided surfaces (except keep sign for lens front/back check)
+        front_lens = ndv_raw >= 0.0
+        Nf = np.where(ndv_raw[:, None] < 0.0, -N, N)
+        ndv = np.clip(Nf[:, 2], 0.0, 1.0)
+        fresnel = (1.0 - ndv) ** 2.6
 
-        # Sleek hinge block at outer upper edge
-        h_pts = [
-            (sgn * 0.74, 0.20, _b3d_wrap_z(sgn * 0.74)),
-            (sgn * 0.81, 0.20, hz - 0.05),
-        ]
-        add_tube(h_pts, 0.048, gold_fn, shadow_pass=True)
+        # Reflection vector R = 2*(N.V)*N - V
+        Rx_ = 2.0 * ndv * Nf[:, 0]
+        Ry_ = 2.0 * ndv * Nf[:, 1]
+        Rz_ = 2.0 * ndv * Nf[:, 2] - 1.0
 
-    # 2. Nose pads (behind inner lower rims)
-    for sgn in (-1, 1):
-        nx_base = sgn * 0.14
-        nz_base = _b3d_wrap_z(nx_base)
-        pad_stem = [
-            (nx_base, -0.02, nz_base),
-            (sgn * 0.09, -0.07, nz_base - 0.10),
-        ]
-        add_tube(pad_stem, 0.018, gold_dark_fn, shadow_pass=False)
-        pp = proj((sgn * 0.085, -0.09, nz_base - 0.12))
+        # Studio key lights
+        L1 = np.array([-0.42, 0.65, 0.63]); L1 /= np.linalg.norm(L1)
+        L2 = np.array([ 0.68, 0.28, 0.68]); L2 /= np.linalg.norm(L2)
+        L3 = np.array([ 0.05, -0.78, 0.62]); L3 /= np.linalg.norm(L3)
 
-        def _draw_pad(d, pp=pp):
-            pr = max(2, int(round(0.055 * scale * pp[3])))
-            d.ellipse([pp[0] - pr * 0.75, pp[1] - pr, pp[0] + pr * 0.75, pp[1] + pr],
-                      fill=(210, 178, 118, 220), outline=(92, 58, 10, 220), width=max(1, ss // 2))
+        H1 = L1 + np.array([0.0, 0.0, 1.0]); H1 /= np.linalg.norm(H1)
+        H2 = L2 + np.array([0.0, 0.0, 1.0]); H2 /= np.linalg.norm(H2)
 
-        items.append((pp[2], _draw_pad))
+        ndl1 = np.clip(Nf @ L1, 0.0, 1.0)
+        ndl2 = np.clip(Nf @ L2, 0.0, 1.0)
+        ndl3 = np.clip(Nf @ L3, 0.0, 1.0)
+        ndh1 = np.clip(Nf @ H1, 0.0, 1.0)
+        ndh2 = np.clip(Nf @ H2, 0.0, 1.0)
 
-    # 3. Double bridge: straight top brow bar + curved lower nose arch
-    brow_pts = []
-    for i in range(13):
-        u = -1.0 + 2.0 * i / 12.0
-        x = u * 0.79
-        y = 0.275 + 0.02 * (1.0 - u * u)
-        z = _b3d_wrap_z(x) + 0.01
-        brow_pts.append((x, y, z))
-    add_tube(brow_pts, 0.036, gold_fn, shadow_pass=True)
+        col = np.zeros((len(mat_p), 3), dtype=np.float64)
 
-    bridge_pts = []
-    for i in range(9):
-        u = -1.0 + 2.0 * i / 8.0
-        x = u * 0.18
-        y = 0.095 + 0.068 * math.cos(u * math.pi * 0.5)
-        z = _b3d_wrap_z(x) + 0.008
-        bridge_pts.append((x, y, z))
-    add_tube(bridge_pts, 0.030, gold_fn, shadow_pass=True)
+        # 1) 24k Mirror-Polished Gold & Brushed Gold
+        is_gold = (mat_p == _B3D_MAT_GOLD) | (mat_p == _B3D_MAT_GOLD_BRUSH)
+        if is_gold.any():
+            ry = Ry_[is_gold]
+            rx = Rx_[is_gold]
+            brushed = mat_p[is_gold] == _B3D_MAT_GOLD_BRUSH
+            # High-contrast metallic environment map: bright upper studio softbox,
+            # crisp dark mahogany-bronze horizon band, warm golden lower bounce
+            env_t = np.where(
+                ry > 0.14,
+                0.58 + 0.42 * np.clip((ry - 0.14) / 0.55, 0.0, 1.0),
+                np.where(
+                    ry > -0.18,
+                    0.12 + 0.22 * np.abs((ry + 0.02) / 0.16),
+                    0.34 + 0.36 * np.clip((-ry - 0.18) / 0.65, 0.0, 1.0),
+                ),
+            )
+            # Subtle brushed horizontal sheen modulation + rotating specular streak
+            env_t = np.clip(env_t + 0.14 * np.cos(rx * 3.8 + yaw * 1.5), 0.05, 1.0)
+            diffuse = 0.28 * ndl1[is_gold] + 0.16 * ndl2[is_gold] + 0.10 * ndl3[is_gold]
+            t = np.clip(0.68 * env_t + diffuse + 0.18 * fresnel[is_gold], 0.0, 1.0)
+            t = np.where(brushed, 0.28 + 0.55 * t, t)
 
-    # 4. Twin 3D extruded aviator rims + dark reflective amber-gold lenses
-    for sgn in (-1, 1):
-        outer_f = _b3d_lens_pts(sgn, scale=1.08)
-        inner_f = _b3d_lens_pts(sgn, scale=0.92)
-        rim_depth = 0.052
-        outer_b = [(x, y, z - rim_depth) for (x, y, z) in outer_f]
-        inner_b = [(x, y, z - rim_depth) for (x, y, z) in inner_f]
+            # 4-stop rich 24k gold ramp: deep bronze -> warm gold -> radiant 24k -> champagne white-gold
+            c_bronze = np.array([0.21, 0.085, 0.005])
+            c_amber  = np.array([0.82, 0.48, 0.03])
+            c_gold   = np.array([0.99, 0.77, 0.16])
+            c_pale   = np.array([1.00, 0.96, 0.72])
 
-        pf = [proj(p) for p in outer_f]
-        pb = [proj(p) for p in outer_b]
-        pi_f = [proj(p) for p in inner_f]
-        pi_b = [proj(p) for p in inner_b]
+            gc = np.zeros((t.shape[0], 3), dtype=np.float64)
+            m1 = t < 0.35
+            m2 = (t >= 0.35) & (t < 0.72)
+            m3 = t >= 0.72
+            if m1.any():
+                u = (t[m1] / 0.35)[:, None]
+                gc[m1] = c_bronze * (1.0 - u) + c_amber * u
+            if m2.any():
+                u = ((t[m2] - 0.35) / 0.37)[:, None]
+                gc[m2] = c_amber * (1.0 - u) + c_gold * u
+            if m3.any():
+                u = ((t[m3] - 0.72) / 0.28)[:, None]
+                gc[m3] = c_gold * (1.0 - u) + c_pale * u
 
-        zf = _b3d_avg_z([xform(p) for p in outer_f])
-        zb = _b3d_avg_z([xform(p) for p in outer_b])
-        z_lens = 0.5 * (zf + zb)
+            # Crisp white-gold specular highlights
+            sp1 = (ndh1[is_gold] ** 42) * np.where(brushed, 0.45, 1.10)
+            sp2 = (ndh2[is_gold] ** 26) * np.where(brushed, 0.25, 0.62)
+            sp_broad = (ndh1[is_gold] ** 8) * 0.20
+            gc += sp1[:, None] * np.array([1.00, 0.98, 0.88])
+            gc += sp2[:, None] * np.array([1.00, 0.88, 0.55])
+            gc += sp_broad[:, None] * np.array([1.00, 0.82, 0.28])
+            col[is_gold] = np.clip(gc, 0.0, 1.0)
 
-        # Side extrusion band (gives real 3D rim thickness during rotation)
-        n_l = len(pf)
-        for i in range(0, n_l, 2):
-            j = (i + 2) % n_l
-            quad = [(pf[i][0], pf[i][1]), (pf[j][0], pf[j][1]),
-                    (pb[j][0], pb[j][1]), (pb[i][0], pb[i][1])]
-            qz = 0.25 * (pf[i][2] + pf[j][2] + pb[j][2] + pb[i][2])
-            # Outward edge normal in XY
-            ex = outer_f[j][0] - outer_f[i][0]
-            ey = outer_f[j][1] - outer_f[i][1]
-            el = max(1e-6, math.hypot(ex, ey))
-            enx, eny, enz = xform_n((ey / el, -ex / el, 0.0))
-            ecol = _b3d_gold_shade(enx, eny, enz, yaw)
+        # 2) Deep Obsidian-to-Amber-Gold Mirrored Aviator Lenses
+        is_lens = mat_p == _B3D_MAT_LENS
+        if is_lens.any():
+            lu = uv_p[is_lens, 0]
+            lv = uv_p[is_lens, 1]
+            r_uv = np.hypot(lu, lv)
+            is_f = front_lens[is_lens]
+            ry = Ry_[is_lens]
+            rx = Rx_[is_lens]
 
-            def _draw_side(d, quad=quad, ecol=ecol):
-                d.polygon(quad, fill=ecol)
+            # Deep obsidian top-mid -> rich burnished amber-gold lower mirror
+            v_grad = np.clip(0.50 - 0.52 * lv, 0.0, 1.0)
+            base_top = np.array([0.020, 0.016, 0.018])
+            base_mid = np.array([0.045, 0.028, 0.010])
+            base_bot = np.array([0.320, 0.165, 0.018])
+            lc = np.where(
+                v_grad[:, None] < 0.56,
+                base_top * (1.0 - v_grad[:, None] / 0.56) + base_mid * (v_grad[:, None] / 0.56),
+                base_mid * (1.0 - (v_grad[:, None] - 0.56) / 0.44) + base_bot * ((v_grad[:, None] - 0.56) / 0.44),
+            )
 
-            items.append((qz - 0.002, _draw_side))
+            # Dramatic parallel diagonal horizon/sky mirror reflection on curved glass
+            hor_coord = ry * 0.88 - rx * 0.46 + 0.14 * math.sin(yaw)
+            # Crisp sunset-gold horizon band
+            hor_band = np.exp(-(((hor_coord + 0.04) / 0.12) ** 2))
+            sky_glow = np.clip((hor_coord - 0.14) / 0.72, 0.0, 1.0)
+            # Sweeping parallel diagonal specular lens flare tied to rotation angle
+            sweep_c = 0.68 * math.sin(yaw * 2.0 + 0.30)
+            diag_flare = (lu * 0.65 - lv * 0.58) - sweep_c
+            flare1 = np.exp(-((diag_flare / 0.12) ** 2))
+            flare2 = np.exp(-(((diag_flare - 0.24) / 0.052) ** 2))
+            # Sharp specular catch on curved dome
+            glass_spec = (ndh1[is_lens] ** 56) * 0.78 + (ndh2[is_lens] ** 36) * 0.30
+            # Subtle warm inner gold bounce where the lens meets the 24k gold rim
+            inner_glow = np.clip((r_uv - 0.72) / 0.30, 0.0, 1.0) ** 2.1
+            fr_l = fresnel[is_lens]
 
-        # Back rim ring (visible from rear / 3/4 rear)
-        def _draw_back_rim(d, pb=pb, pi_b=pi_b):
-            poly_o = [(p[0], p[1]) for p in pb]
-            poly_i = [(p[0], p[1]) for p in pi_b]
-            d.polygon(poly_o, fill=(28, 16, 2, 175))
-            rn = xform_n((0.0, 0.0, -1.0))
-            c = _b3d_gold_shade(rn[0], rn[1], rn[2], yaw)
-            d.polygon(poly_o, fill=c)
-            if not facing_front:
-                d.polygon(poly_i, fill=(22, 15, 8, 255))
+            # Front mirrored glass vs rear smoked anti-reflective glass
+            front_col = (
+                lc
+                + sky_glow[:, None] * np.array([0.12, 0.10, 0.16]) * (0.35 + 0.65 * fr_l[:, None])
+                + hor_band[:, None] * np.array([0.88, 0.54, 0.12]) * (0.34 + 0.46 * fr_l[:, None])
+                + flare1[:, None] * np.array([1.00, 0.88, 0.48]) * 0.52
+                + flare2[:, None] * np.array([1.00, 0.96, 0.78]) * 0.44
+                + glass_spec[:, None] * np.array([1.00, 0.96, 0.82])
+                + inner_glow[:, None] * np.array([0.72, 0.45, 0.08]) * 0.48
+            )
+            back_col = (
+                lc * 0.62
+                + hor_band[:, None] * np.array([0.40, 0.24, 0.06]) * 0.36
+                + flare1[:, None] * np.array([0.78, 0.62, 0.32]) * 0.26
+                + glass_spec[:, None] * np.array([0.92, 0.84, 0.62]) * 0.42
+                + inner_glow[:, None] * np.array([0.52, 0.32, 0.05]) * 0.36
+            )
+            col[is_lens] = np.clip(np.where(is_f[:, None], front_col, back_col), 0.0, 1.0)
 
-        items.append((zb - 0.004, _draw_back_rim))
+        # 3) Glossy Dark Obsidian-Tortoise Acetate Ear Sleeves
+        is_sl = mat_p == _B3D_MAT_SLEEVE
+        if is_sl.any():
+            sl_base = (np.array([0.10, 0.055, 0.020])
+                       + (0.24 * ndl1[is_sl] + 0.14 * ndl2[is_sl])[:, None] * np.array([0.34, 0.18, 0.06]))
+            sl_spec = ((ndh1[is_sl] ** 36) * 0.72 + (ndh2[is_sl] ** 24) * 0.32)[:, None] * np.array([1.0, 0.90, 0.68])
+            col[is_sl] = np.clip(sl_base + sl_spec + 0.14 * fresnel[is_sl][:, None] * np.array([0.45, 0.28, 0.10]), 0.0, 1.0)
 
-        # Front rim ring (visible from front / 3/4 front)
-        def _draw_front_rim(d, pf=pf, pi_f=pi_f):
-            poly_o = [(p[0], p[1]) for p in pf]
-            poly_i = [(p[0], p[1]) for p in pi_f]
-            # Crisp dark outline behind gold rim
-            d.line(poly_o + [poly_o[0]], fill=(28, 16, 2, 195), width=max(3, int(round(3.6 * ss))))
-            rn = xform_n((0.0, 0.0, 1.0))
-            c = _b3d_gold_shade(rn[0], rn[1], rn[2], yaw)
-            d.polygon(poly_o, fill=c)
-            # Inner highlight bezel line
-            d.line(poly_o + [poly_o[0]], fill=(255, 246, 200, 210), width=max(1, int(round(0.9 * ss))))
-            if facing_front:
-                d.polygon(poly_i, fill=(24, 18, 10, 255))
+        rgba[hit_any, :3] = col
+        rgba[hit_any, 3] = 1.0
 
-        items.append((zf + 0.001, _draw_front_rim))
+    # --- Premultiplied Lanczos downsample 240x240 -> 60x60 ---
+    P = np.dstack([
+        np.asarray(Image.fromarray(rgba[..., i].astype(np.float32), "F").resize((content_px, content_px), Image.LANCZOS),
+                   dtype=np.float64)
+        for i in range(4)
+    ])
+    P = np.clip(P, 0.0, 1.0)
+    a = P[..., 3]
+    rgb = np.clip(P[..., :3] / np.maximum(a, 1e-4)[..., None], 0.0, 1.0)
+    lum = rgb @ np.array([0.30, 0.55, 0.15])
 
-        # Reflective lens face with sweeping specular glint
-        lens_poly = [(p[0], p[1]) for p in (pi_f if facing_front else pi_b)]
-        lz_draw = (zf + 0.006) if facing_front else (zb - 0.006)
+    # --- Subtle crown_gold-style warm 24k gold bloom + soft halo ---
+    bright = np.clip(lum - 0.64, 0.0, None)[..., None] * rgb * a[..., None]
+    g = 0.85 * _fblur(bright, 1.1) + 0.60 * _fblur(bright, 2.6)
+    g += _fblur(a, 2.2)[..., None] * np.array([1.0, 0.76, 0.26]) * 0.26
+    ga = np.clip(g.max(axis=2), 0.0, 0.78)
+    G = np.dstack([np.clip(g / np.maximum(ga, 1e-4)[..., None], 0.0, 1.0) * ga[..., None], ga])
+    out = np.clip(P + G * (1.0 - a[..., None]), 0.0, 1.0)
 
-        def _draw_lens(d, lens_poly=lens_poly, sgn=sgn):
-            lm = Image.new("L", (S, S), 0)
-            ImageDraw.Draw(lm).polygon(lens_poly, fill=255)
-            larr = np.asarray(lm, dtype=np.float32) / 255.0
-            if larr.max() < 0.05:
-                return
-            ys, xs = np.nonzero(larr > 0.01)
-            y0, y1 = int(ys.min()), int(ys.max())
-            x0, x1 = int(xs.min()), int(xs.max())
-            h = max(1.0, float(y1 - y0))
-            w = max(1.0, float(x1 - x0))
-            yy = (np.arange(y0, y1 + 1, dtype=np.float32)[:, None] - y0) / h
-            xx = (np.arange(x0, x1 + 1, dtype=np.float32)[None, :] - x0) / w
+    # --- Sharp Animated 4-Point Diamond-Gold Star Glints ---
+    def proj_content(p):
+        v = np.array([p[0], p[1], p[2] - pivot_z], dtype=np.float64) @ Rmat.T
+        pr = cam_d / max(0.8, cam_d - v[2])
+        return (content_px * 0.50 + v[0] * (content_px * 0.390) * pr,
+                content_px * 0.525 - v[1] * (content_px * 0.390) * pr)
 
-            # Vertical dark smoked amber-gold gradient
-            if facing_front:
-                # Top warm smoke -> deep dark middle -> amber-gold bounce at bottom
-                r = np.where(yy < 0.55, 52 * (1 - yy / 0.55) + 18 * (yy / 0.55),
-                             18 * (1 - (yy - 0.55) / 0.45) + 74 * ((yy - 0.55) / 0.45))
-                g = np.where(yy < 0.55, 40 * (1 - yy / 0.55) + 13 * (yy / 0.55),
-                             13 * (1 - (yy - 0.55) / 0.45) + 50 * ((yy - 0.55) / 0.45))
-                b = np.where(yy < 0.55, 24 * (1 - yy / 0.55) + 8 * (yy / 0.55),
-                             8 * (1 - (yy - 0.55) / 0.45) + 12 * ((yy - 0.55) / 0.45))
-            else:
-                r = np.where(yy < 0.55, 42 * (1 - yy / 0.55) + 18 * (yy / 0.55),
-                             18 * (1 - (yy - 0.55) / 0.45) + 52 * ((yy - 0.55) / 0.45))
-                g = np.where(yy < 0.55, 31 * (1 - yy / 0.55) + 13 * (yy / 0.55),
-                             13 * (1 - (yy - 0.55) / 0.45) + 36 * ((yy - 0.55) / 0.45))
-                b = np.where(yy < 0.55, 18 * (1 - yy / 0.55) + 8 * (yy / 0.55),
-                             8 * (1 - (yy - 0.55) / 0.45) + 11 * ((yy - 0.55) / 0.45))
+    # Primary diamond glint on outer upper gold rim corner catching key light
+    sp1 = max(0.0, math.cos(yaw * 2.0 - 0.20)) ** 1.6
+    if sp1 > 0.15:
+        facing = (np.array([0.0, 0.0, 1.0]) @ Rmat.T)[2] >= 0.0
+        a1 = (0.76, 0.20, _b3d_wrap_z(0.76) + 0.04) if facing else (-0.76, 0.20, _b3d_wrap_z(-0.76) - 0.05)
+        gx, gy = proj_content(a1)
+        _b3d_add_star_glint(out, gx, gy, radius=4.2 + 2.6 * sp1, strength=0.92 * sp1)
 
-            # Sweeping diagonal specular glint tied to yaw angle
-            sweep = (math.sin(yaw * 2.0 + sgn * 0.35) * 0.5 + 0.5) * 1.15 - 0.08
-            diag = (xx * 0.72 + yy * 0.58) - sweep
-            sheen1 = np.exp(-((diag / 0.13) ** 2)) * (0.62 if facing_front else 0.40)
-            sheen2 = np.exp(-(((diag - 0.22) / 0.06) ** 2)) * (0.36 if facing_front else 0.22)
-            glint = np.clip(sheen1 + sheen2, 0.0, 1.0)
+    # Secondary crisp diamond twinkle on opposite brow corner / temple hinge at half-phase
+    sp2 = max(0.0, math.cos(yaw * 2.0 - math.pi + 0.45)) ** 2.2
+    if sp2 > 0.20:
+        facing = (np.array([0.0, 0.0, 1.0]) @ Rmat.T)[2] >= 0.0
+        a2 = (-0.64, 0.25, _b3d_wrap_z(-0.64) + 0.04) if facing else (0.64, 0.25, _b3d_wrap_z(0.64) - 0.05)
+        gx2, gy2 = proj_content(a2)
+        _b3d_add_star_glint(out, gx2, gy2, radius=3.4 + 2.2 * sp2, strength=0.80 * sp2)
 
-            r = np.clip(r + 255 * glint * 0.92, 0, 255)
-            g = np.clip(g + 244 * glint * 0.86, 0, 255)
-            b = np.clip(b + 185 * glint * 0.68, 0, 255)
-            a = larr[y0:y1 + 1, x0:x1 + 1] * 255.0
-
-            patch = np.dstack([r, g, b, a]).astype(np.uint8)
-            img.alpha_composite(Image.fromarray(patch, "RGBA"), dest=(x0, y0))
-
-        items.append((lz_draw, _draw_lens))
-
-    # Paint items back-to-front
-    items.sort(key=lambda it: it[0])
-    # Group consecutive vector draw calls vs alpha_composite lens calls
-    layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(layer)
-    for _, fn in items:
-        if fn.__name__ == "_draw_lens":
-            img.alpha_composite(layer)
-            layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-            draw = ImageDraw.Draw(layer)
-            fn(draw)
-        else:
-            fn(draw)
-    img.alpha_composite(layer)
-
-    # 5. Soft 4-point gold sparkle gliding across the upper outer rim as it catches the light
-    sp_strength = max(0.0, math.cos(yaw * 2.0 - 0.25)) ** 1.4
-    if sp_strength > 0.18:
-        anchor_3d = (0.76, 0.27, _b3d_wrap_z(0.76) + 0.02) if facing_front else (-0.76, 0.27, _b3d_wrap_z(-0.76) - 0.04)
-        sx, sy, _, _ = proj(anchor_3d)
-        r_out = (5.0 + 4.0 * sp_strength) * ss
-        r_in = r_out * 0.21
-        pts = []
-        for i in range(8):
-            rr = r_out if i % 2 == 0 else r_in
-            ang = math.radians(-90 + i * 45)
-            pts.append((sx + rr * math.cos(ang), sy + rr * math.sin(ang)))
-        sp_layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-        sd = ImageDraw.Draw(sp_layer)
-        sd.ellipse([sx - r_out * 0.72, sy - r_out * 0.72, sx + r_out * 0.72, sy + r_out * 0.72],
-                   fill=(255, 232, 145, int(round(60 * sp_strength))))
-        sp_layer = sp_layer.filter(ImageFilter.GaussianBlur(1.4 * ss))
-        sd2 = ImageDraw.Draw(sp_layer)
-        sd2.polygon(pts, fill=(255, 248, 200, int(round(230 * sp_strength))))
-        r_core = r_out * 0.52
-        c_pts = []
-        for i in range(8):
-            rr = r_core if i % 2 == 0 else r_core * 0.22
-            ang = math.radians(-90 + i * 45)
-            c_pts.append((sx + rr * math.cos(ang), sy + rr * math.sin(ang)))
-        sd2.polygon(c_pts, fill=(255, 255, 255, int(round(255 * sp_strength))))
-        img.alpha_composite(sp_layer)
-
-    return img.resize((cell_px, cell_px), Image.LANCZOS)
+    # Unpremultiply to straight RGBA
+    oa = out[..., 3]
+    out_rgb = np.where(oa[..., None] > 1e-4, out[..., :3] / np.maximum(oa, 1e-4)[..., None], 0.0)
+    arr = np.dstack([np.clip(out_rgb, 0.0, 1.0) * 255.0, np.clip(oa, 0.0, 1.0) * 255.0])
+    return Image.fromarray(np.clip(np.round(arr), 0, 255).astype(np.uint8), "RGBA")
 
 
 def baller_shades():
-    """Media/fx/baller_shades.tga: 512x256 8x4 32-frame 3D rotating gold aviator sunglasses sheet."""
+    """Media/fx/baller_shades.tga: 512x256 8x4 32-frame 3D rotating 24k gold aviator sunglasses sheet."""
+    import numpy as np
     cols, rows, cell = BALLER_SHADES_COLS, BALLER_SHADES_ROWS, BALLER_SHADES_CELL
+    pad = (cell - BALLER_SHADES_CONTENT) // 2
     sheet = Image.new("RGBA", (cols * cell, rows * cell), (0, 0, 0, 0))
     for i in range(BALLER_SHADES_FRAMES):
-        fr = _baller_shades_frame(i, cell_px=cell)
-        sheet.paste(fr, ((i % cols) * cell, (i // cols) * cell))
-    return sheet
+        fr = _baller_shades_frame(i, content_px=BALLER_SHADES_CONTENT)
+        sheet.paste(fr, ((i % cols) * cell + pad, (i // cols) * cell + pad))
+    # Bleed edge RGB into clear pixels (like crown_gold_sheet) so bilinear filtering never pulls a dark fringe
+    arr = np.asarray(bleed(sheet)).copy()
+    near = np.asarray(sheet.getchannel("A").point(lambda v: 255 if v else 0).filter(ImageFilter.MaxFilter(7))) > 0
+    arr[~near, :3] = (226, 164, 22)
+    return Image.fromarray(arr, "RGBA")
 
 
 BALLER_TEXTURES = [
