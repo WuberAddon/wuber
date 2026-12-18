@@ -211,7 +211,10 @@ test("eats mage: the console: sign-up, Delivering on/off, holders for later; eve
 	eq(Em.Delivering(), false, "off by the click")
 	eq(E.text(con.deliver.label), L["Delivering: off"], "the words follow")
 	eq(E.text(con.feeLabel), L["Fee per order"], "the fee label")
-	ok(con.feeCap and H.visible(con.feeCap), "the fee cap line shows")
+	-- (2.8.0, the V4 design) the fee cap line waits behind More
+	ok(not H.visible(con.feeCap), "the fee cap line waits behind More")
+	m:clickOn(con.more)
+	ok(con.feeCap and H.visible(con.feeCap), "the fee cap line shows after More")
 	eq(E.text(con.feeCap), L["Up to 6 stacks (one trade)"], "the fee cap explains up to 6 stacks")
 	m:clickOn(con.deliver)
 	eq(Em.Delivering(), true, "on by the click")
@@ -259,6 +262,9 @@ test("eats mage: console shows You can make, one line per rank in bags (B3), emp
 	m:setBag(8076, 20) -- Conjured Sweet Roll (rank 6)
 	local con = E.console(m, 340)
 	w:advance(1)
+	-- (2.8.0, the V4 design) You can make waits behind More
+	m:clickOn(con.more)
+	w:advance(0.2)
 	local words = table.concat(E.words(con), "\n")
 	ok(words:find("You can make", 1, true) ~= nil, "shows You can make")
 	ok(words:find("Water: up to Conjured Crystal Water", 1, true) ~= nil, "shows Water: up to rank 7")

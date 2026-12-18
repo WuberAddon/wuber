@@ -186,7 +186,9 @@ test("eats shop picker: levels 10, 37, 60 with 2.6.1 Mage, Stronger/Weaker, step
 		ok(words:find("Best for your level", 1, true) ~= nil, "L" .. tc.lv .. ": Best for your level shown")
 		ok(words:find("Ready now", 1, true) ~= nil, "L" .. tc.lv .. ": Ready now shown for stocked rank")
 		ok(words:find("Made to order", 1, true) ~= nil, "L" .. tc.lv .. ": Made to order shown for unstocked food")
-		-- step weaker once on water
+		-- step weaker once on water ((2.8.0, the V4 design) Stronger / Weaker wait behind More)
+		b:clickOn(card.shop.more)
+		w:advance(0.2)
 		ok(card.shop.waterWeaker and H.visible(card.shop.waterWeaker), "L" .. tc.lv .. ": Weaker button visible")
 		b:clickOn(card.shop.waterWeaker)
 		b:clickOn(card.shop.addWater)
@@ -225,7 +227,9 @@ test("eats shop picker: lower Mage shows 'This Mage's best'; 2.6.0 Mage shows no
 	local words = table.concat(E.words(card), "\n")
 	ok(words:find("level 25+", 1, true) ~= nil, "lower Mage offers level 25+ (rank 4)")
 	ok(words:find("This Mage's best", 1, true) ~= nil, "lower Mage subline says This Mage's best")
-	-- Clicking Stronger at Mage's max does not go above rank 4
+	-- Clicking Stronger at Mage's max does not go above rank 4 ((2.8.0) Stronger waits behind More)
+	b:clickOn(card.shop.more)
+	w:advance(0.2)
 	if card.shop.waterStronger then b:clickOn(card.shop.waterStronger) end
 	b:clickOn(card.shop.addWater)
 	b:clickOn(card.shop.order)

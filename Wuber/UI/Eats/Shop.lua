@@ -27,7 +27,7 @@ local OrderMod = W.Mod("Eats.Order")
 
 local GAP = 8
 local MAX_ROWS = 6   -- Mages listed at most
-local STEP_W, STEP_H = 104, 30 -- (2.8.0) the compact stepper at the right of a stack row
+local STEP_W, STEP_H = 120, 30 -- (2.8.0) the compact stepper at the right of a stack row
 
 local WORDS = W.LWords(function() return {
 	none = W.L["No Mages are delivering right now"], -- drawn by a T.Para line (wraps; the card grows)
@@ -85,11 +85,11 @@ end
 local function stepper(parent, inner, onSub, onAdd)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetSize(STEP_W, STEP_H)
-	local sub = T.Pill(row, "-", "dark", 32, STEP_H)
+	local sub = T.Pill(row, "-", "dark", 42, STEP_H)
 	sub:SetPoint("LEFT", row, "LEFT", 0, 0)
 	sub:SetScript("OnClick", function() Eats.Safe("shop-click", onSub) end)
 	T.Tip(sub, WORDS.sub)
-	local add = T.Pill(row, "+", "dark", 32, STEP_H)
+	local add = T.Pill(row, "+", "dark", 42, STEP_H)
 	add:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	add:SetScript("OnClick", function() Eats.Safe("shop-click", onAdd) end)
 	T.Tip(add, WORDS.add)
@@ -322,21 +322,21 @@ local function buildShop(card, holder, inner)
 	sh.head = para(holder, inner, "body", "white", "medium")
 	sh.headSub = para(holder, inner, "caption", "muted") -- (2.8.0) the Mage's title under the name
 	sh.waterHead = para(holder, inner, "sub", "muted")
-	sh.waterRank = para(holder, inner, "body", "white", "medium")
+	sh.waterRank = para(holder, inner - STEP_W - GAP, "body", "white", "medium") -- (2.8.0) left of the stepper
 	sh.waterRanks = rankRow(holder, inner, stepRank("water", -1), stepRank("water", 1))
 	sh.waterStronger, sh.waterWeaker = sh.waterRanks.stronger, sh.waterRanks.weaker
-	sh.waterSub = para(holder, inner, "caption", "muted")
-	sh.waterLine = para(holder, inner)
+	sh.waterSub = para(holder, inner - STEP_W - GAP, "caption", "muted")
+	sh.waterLine = para(holder, inner - STEP_W - GAP)
 	sh.waterStep = stepper(holder, inner,
 		act(function() if st.water > 0 then st.water = st.water - 1 end end),
 		act(function() if sh.total() < Eats.EATS.MAX_STACKS then st.water = st.water + 1 end end))
 	sh.addWater, sh.subWater = sh.waterStep.add, sh.waterStep.sub
 	sh.foodHead = para(holder, inner, "sub", "muted")
-	sh.foodRank = para(holder, inner, "body", "white", "medium")
+	sh.foodRank = para(holder, inner - STEP_W - GAP, "body", "white", "medium") -- (2.8.0) left of the stepper
 	sh.foodRanks = rankRow(holder, inner, stepRank("food", -1), stepRank("food", 1))
 	sh.foodStronger, sh.foodWeaker = sh.foodRanks.stronger, sh.foodRanks.weaker
-	sh.foodSub = para(holder, inner, "caption", "muted")
-	sh.foodLine = para(holder, inner)
+	sh.foodSub = para(holder, inner - STEP_W - GAP, "caption", "muted")
+	sh.foodLine = para(holder, inner - STEP_W - GAP)
 	sh.foodStep = stepper(holder, inner,
 		act(function() if st.food > 0 then st.food = st.food - 1 end end),
 		act(function() if sh.total() < Eats.EATS.MAX_STACKS then st.food = st.food + 1 end end))

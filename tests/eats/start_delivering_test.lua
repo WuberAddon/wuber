@@ -51,7 +51,7 @@ test("eats start delivering: new Mage with conjured water sees Start delivering;
 	eq(Em.Delivering(), true, "delivering after one click")
 	eq(card.mageOpen, true, "console opened after one click")
 	ok(card.conHolder and H.visible(card.conHolder), "console holder visible")
-	ok(not H.visible(card.mageBtn), "no card button once delivering (2.8.0, the V4 design: the console is the screen once open; no "Deliver as a Mage" button on the card)")
+	ok(not H.visible(card.mageBtn), "no card button once delivering (2.8.0, the V4 design: the console is the screen once open; no 'Deliver as a Mage' button on the card)")
 	eq(chat.n, 0, "nothing posted in chat")
 	T.clean(w)
 end)
@@ -73,12 +73,12 @@ test("eats start delivering: signed-up Mage after reload turns Delivering on wit
 	w:advance(0.5)
 	eq(Em.Delivering(), true, "delivering is on after one click")
 	eq(card.mageOpen, true, "console opened")
-	ok(not H.visible(card.mageBtn), "no card button once delivering (2.8.0, the V4 design: the console is the screen once open; no "Deliver as a Mage" button on the card)")
+	ok(not H.visible(card.mageBtn), "no card button once delivering (2.8.0, the V4 design: the console is the screen once open; no 'Deliver as a Mage' button on the card)")
 	eq(chat.n, 0, "nothing posted in chat")
 	T.clean(w)
 end)
 
--- (2.8.0, the V4 design: the console is the screen once open; no "Deliver as a Mage" button on the card): the old toggle button is gone; the console's Delivering pill switches it off, and the console stays
+-- (2.8.0, the V4 design: the console is the screen once open; no 'Deliver as a Mage' button on the card): the old toggle button is gone; the console's Delivering pill switches it off, and the console stays
 test("eats start delivering: while delivering, the console stays open and its Delivering pill switches it off", function()
 	if not T.HAVE_UI then return end
 	local w, m, _, chat = newMage()
@@ -139,7 +139,7 @@ test("eats start delivering: Settings Show opens console and does NOT switch Del
 	eq(card.mageOpen, true, "console opened by Show")
 	eq(Em.SignedUp(), false, "Show does not sign up")
 	eq(Em.Delivering(), false, "Show does not start Delivering")
-	ok(not H.visible(card.mageBtn), "no card button while the console is open (2.8.0, the V4 design: the console is the screen once open; no "Deliver as a Mage" button on the card)")
+	ok(not H.visible(card.mageBtn), "no card button while the console is open (2.8.0, the V4 design: the console is the screen once open; no 'Deliver as a Mage' button on the card)")
 	local con = card.conHolder and card.conHolder.wuberEatsConsole
 	ok(con and con.signup and H.visible(con.signup), "Start delivering button waiting inside console")
 	eq(E.text(con.signup.label), L["Start delivering"], "console button reads Start delivering")

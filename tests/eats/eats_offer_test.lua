@@ -490,7 +490,7 @@ test("eats offer: Wuber Eats is here: the first time a Mage is open, then once a
 	local c = card(b)
 	if not c then T.clean(w) return end
 	L = b.W.L
-	eq(E.text(c.title), L["Wuber Eats: a Mage delivers food and water to you."], "the hello title")
+	eq(E.text(c.title), L["A Mage can bring you food and water."], "the hello title (2.8.0: the maintainer's words)")
 	eq(E.text(c.line), L["Order from Wuber, and a Mage brings it wherever you are."], "the hello line")
 	eq(E.text(c.brand), "Wuber Eats", "Wuber Eats at the top")
 	eq(E.text(c.order.label), L["Order"], "Order")
@@ -659,7 +659,7 @@ end)
 
 test("eats offer: never the word free, in any language", function()
 	local keys = { "Hungry? A Mage can bring you food.", "Thirsty? A Mage can bring you water.", "A Mage can bring you food and water.",
-		"Wuber Eats: a Mage delivers food and water to you.", "Order from Wuber, and a Mage brings it wherever you are.",
+		"Order from Wuber, and a Mage brings it wherever you are.", "Order food", "Order water", "Change Mage",
 		"Food and water offers", "Show when Mages are delivering", "Wuber Eats: %d Mage delivering. Click to order.",
 		"Wuber Eats: %d Mages delivering. Click to order." }
 	local FREE = { enUS = "free", deDE = "kostenlos", frFR = "gratuit", esES = "gratis", esMX = "gratis", ptBR = "grátis", ruRU = "бесплат",

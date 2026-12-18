@@ -25,7 +25,7 @@ end
 
 local function openSheetFor(w, b, card, mageKey)
 	if not card.isOpen then
-		b:clickOn(card.tap)
+		card.open(true) -- (2.8.0, the V4 design: no hidden tap on the card; its open does what the tap did)
 		w:advance(0.1)
 	end
 	local sh = card.shop

@@ -557,6 +557,8 @@ drawn	Open · waiting for riders
 drawn	Opening rift... %s/%s clickers tapped
 drawn	Options
 drawn	Order
+drawn	Order food
+drawn	Order water
 drawn	Other Wuber heard
 drawn	Other continent
 drawn	Other players show as Rider 1 or Driver 2 in Wuber.
