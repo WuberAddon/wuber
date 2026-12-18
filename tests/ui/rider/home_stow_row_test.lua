@@ -91,10 +91,25 @@ test("stow row: the room counted after a layout: whole, one line, or held to the
 end)
 
 test("stow row: a nearly full page keeps its list where it was: the row goes to the end of the page", function()
+	-- (2.8.1) Ride home has more room: two drivers no longer nearly fill the page. The sheet is held where 2.8.0's list
+	-- began (170 + 128) with the Sort and Open now chips on, as then (the handle's snap flag keeps Home's refresh from
+	-- placing it back)
+	local function hold(w1, W1)
+		local s1 = W1.UI.state.screens.home
+		W1.db.listButtons = true
+		if s1.grab then s1.grab.snapping = true end
+		s1.sheet:ClearAllPoints()
+		s1.sheet:SetPoint("TOPLEFT", s1.frame, "TOPLEFT", 0, -(298 - W1.Mod("UI.Kit").LIST_TOP))
+		s1.sheet:SetPoint("BOTTOMRIGHT", s1.frame, "BOTTOMRIGHT", 0, 0)
+		W1.UI.Refresh(true)
+		w1:advance(2)
+	end
 	local w0, r0, W0 = home(2, false)
+	hold(w0, W0)
 	local before = firstCardTop(W0)
 	T.clean(w0)
 	local w, r, W, s = home(2, true)
+	hold(w, W)
 	eq(firstCardTop(W), before, "the first driver's row did not move for the Stowaway")
 	eq(#w.errors, 0, table.concat(w.errors, "; "))
 	T.clean(w)

@@ -260,6 +260,7 @@ local function screens(atLoad, saved)
 	T.settle(w)
 	T.goOnline(d0, { price = 5000 })
 	local r = germanClient(w, T.TESTCHAR, "MAGE", atLoad, saved)
+	r.W.db.listButtons = true -- (2.8.1) the Sort and Open now chips are off by default: Settings, Riding turns them on
 	r.W.UI.Toggle(true)
 	w:advance(3)
 	r.W.UI.Show("home")

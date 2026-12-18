@@ -63,8 +63,9 @@ end
 local ORDERS = { price = true, ready = true, best = true }
 local NEXT = { price = "ready", ready = "best", best = "price" }
 
--- "price", "ready" or "best" (the saved choice; anything else is price)
+-- "price", "ready" or "best" (the saved choice; anything else is price; price while the chips are off)
 function Mod.Order()
+	if not Mod.BarOn() then return "price" end
 	local u = W.db and W.db.ui
 	local o = type(u) == "table" and u.driverSort or nil
 	return (o ~= "price" and ORDERS[o]) and o or "price"
@@ -79,7 +80,12 @@ end
 -- The order the Sort chip goes to next: Price, Ready now, Best, Price.
 function Mod.NextOrder(order) return NEXT[order] or "price" end
 
-function Mod.FreeOnly() return Mod.freeOnly == true end
+-- (2.8.1) the Sort and Open now chips are OFF by default for everyone (W.db.listButtons == true brings them back: Settings,
+-- Riding). While they are off the list keeps its usual order (Price) and shows every driver: a choice the player can't
+-- see is never applied. The saved order stays for when they come back.
+function Mod.BarOn() return W.db ~= nil and W.db.listButtons == true end
+
+function Mod.FreeOnly() return Mod.freeOnly == true and Mod.BarOn() end
 function Mod.SetFreeOnly(on) Mod.freeOnly = on and true or false end
 
 -- The driver's note as the rider may see it, or nil: none sent, notes turned off (W.db.showDriverNotes == false), or a
@@ -101,7 +107,7 @@ function Mod.Apply(list)
 	local out, hidden = {}, 0
 	local DL = W.DriverList
 	for _, d in ipairs(list) do
-		if Mod.freeOnly and DL and not DL.FreeOnly(d) then
+		if Mod.FreeOnly() and DL and not DL.FreeOnly(d) then
 			hidden = hidden + 1
 		else
 			out[#out + 1] = d
@@ -195,14 +201,14 @@ end
 function Mod.LayoutBar(s, on, y)
 	local bar = s.listBar
 	if not bar then return 0 end
-	if not on then
+	if not on or not Mod.BarOn() then
 		bar.barUp = false
 		bar:Hide()
 		return 0
 	end
 	local order = Mod.Order()
 	setChip(bar.sort, order == "ready" and WORDS.sortReady or order == "best" and WORDS.sortBest or WORDS.sortPrice, false)
-	setChip(bar.free, WORDS.free, Mod.freeOnly and true or false)
+	setChip(bar.free, WORDS.free, Mod.FreeOnly())
 	if not bar.freePlaced then -- (the Open now chip always sits right of the Sort chip)
 		bar.freePlaced = true
 		bar.free:ClearAllPoints()
@@ -229,7 +235,7 @@ function Mod.LayoutFoot(s, hidden, shown, y)
 	local recent = {}
 	local hasSeenToday = shown == 0 and DL and type(DL.SeenToday) == "function" and #(DL.SeenToday() or {}) > 0
 	if DL and not hasSeenToday and shown <= SHORT_LIST and type(DL.RecentPlaces) == "function" then recent = DL.RecentPlaces() or {} end
-	local showHidden = Mod.freeOnly and hidden > 0
+	local showHidden = Mod.FreeOnly() and hidden > 0
 	local showNote = (hidden > 0) or (shown > 0 and shown < math.huge)
 	if not showHidden and #recent == 0 and not showNote then
 		foot.line:Hide()

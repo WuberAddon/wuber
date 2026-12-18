@@ -4755,6 +4755,14 @@ L["Skipped"] = "Ignorées"
 L["Answered at my price"] = "Répondu à mon prix"
 L["Wait for two clickers"] = "Attendre deux cliqueurs"
 L["Keep driving"] = "Continuer à conduire"
+-- (2.8.1) Ride home: the map handle and the Sort and Open now setting
+L["Hide the map"] = "Masquer la carte"
+L["Show the map"] = "Afficher la carte"
+L["Drag this bar up, or click it, to give the drivers more room."] = "Faites glisser cette barre vers le haut, ou cliquez dessus, pour laisser plus de place aux chauffeurs."
+L["Drag this bar down, or click it, to bring the map back."] = "Faites glisser cette barre vers le bas, ou cliquez dessus, pour faire revenir la carte."
+L["Sort and Open now buttons"] = "Boutons Tri et Ouverts maintenant"
+L["Show them above the drivers on Ride home."] = "Les affiche au-dessus des chauffeurs sur l'accueil de Course."
+L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."] = "Activé : Tri et Ouverts maintenant s'affichent au-dessus des chauffeurs sur l'accueil de Course. Désactivé : la liste garde son ordre habituel et montre tous les chauffeurs."
 
 -- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
 L["What's new in Wuber 2.8"] = "Nouveautés de Wuber 2.8"

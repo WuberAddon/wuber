@@ -4,6 +4,7 @@ local META = {
 	settings = {
 		-- Post-2.4.5 Settings controls & rows
 		{ key = "showDriverNotes", label = "Show drivers' notes", sec = "riding", adv = false },
+		{ key = "listButtons", label = "Sort and Open now buttons", sec = "riding", adv = false }, -- (2.8.1) off by default
 		{ key = "heardSellers", label = "Show sellers heard in chat", sec = "riding", adv = false },
 		{ key = "thankSellers", label = "Say thanks to drivers without Wuber", sec = "riding", adv = false }, -- on by default
 		{ key = "acceptSeller", label = "Accept the invite of a seller I whispered", sec = "riding", adv = false }, -- off by default
@@ -609,6 +610,58 @@ test("probes2 b20 Settings Riding: favOnline is on by default and a click turns 
 	w:advance(0.5)
 	eq(ctl.on, true, "favOnline toggled back on")
 	eq(W.db.favOnline, true, "a second click turned it on")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+---------------------------------------------------------------------------
+-- 5c2. Riding (Simple): listButtons (2.8.1, the Sort and Open now chips over Ride home's list, off by default)
+---------------------------------------------------------------------------
+
+test("probes2 b20 Settings Riding: listButtons (Sort and Open now buttons) is off by default and a click brings the chips back", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.coach = true
+	injectBeacon(w, "Mia Runner", { dest = "Ratchet", price = 5000 })
+	W.UI.Toggle(true)
+	W.UI.EndSplash()
+	W.UI.SelectTab("Ride")
+	W.UI.state.homeList = true
+	W.UI.Show("home")
+	w:advance(0.6)
+	ok(not hasText(c, "Sort: Price"), "no Sort chip on Home by default")
+	local st = openSection(ctx, "riding", false)
+	local ctl = st.controls.listButtons
+	ok(ctl ~= nil, "Sort and Open now buttons: its switch")
+	if not ctl then return end
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	clearOfTop(c, w, st, ctl)
+	assertTopmost(c, ctl, "Sort and Open now buttons switch")
+	eq(ctl.on, false, "listButtons starts off")
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, true, "listButtons toggled on")
+	eq(W.db.listButtons, true, "the click turned the setting on (saved)")
+	W.UI.CloseSettings(true)
+	W.UI.state.homeList = true
+	W.UI.Show("home")
+	W.UI.Refresh(true)
+	w:advance(0.5)
+	ok(hasText(c, "Sort: Price"), "on: the Sort chip shows on Home")
+	st = openSection(ctx, "riding", false)
+	ctl = st.controls.listButtons
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	clearOfTop(c, w, st, ctl)
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, false, "listButtons toggled off again")
+	eq(W.db.listButtons, nil, "off: nothing kept")
+	W.UI.CloseSettings(true)
+	W.UI.Show("home")
+	W.UI.Refresh(true)
+	w:advance(0.5)
+	ok(not hasText(c, "Sort: Price"), "off: the Sort chip is gone")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

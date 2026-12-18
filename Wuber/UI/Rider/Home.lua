@@ -45,6 +45,9 @@ local PAD = KitMod.PAD
 local EMPTY_GAP = 8 + 4 - (tonumber(W.UI and W.UI.LIST_PAD) or 14)
 local S = KitMod.S
 local SHEET_TOP = KitMod.SHEET_TOP
+local SHEET_HIDDEN = KitMod.SHEET_HIDDEN or SHEET_TOP -- (2.8.1) the sheet's top while the map is hidden
+local CHIP_ROW_H, CHIP_H = KitMod.CHIP_ROW_H or 30, KitMod.CHIP_H or 30
+-- (2.8.1) the "Drivers online" heading sits at KitMod.LIST_TOP - 14 (100, was 114); the list's clip starts 14 under it
 local WIN_W = KitMod.WIN_W
 local call = KitMod.call
 local clamp = KitMod.clamp
@@ -761,8 +764,8 @@ function UI.FillPlaceChips(s, all)
 		local c = row.list[i]
 		if not c then
 			c = CreateFrame("Button", nil, row)
-			c:SetSize(60, 30)
-			c.tag = T.Tag(c, "", { h = 30, size = "sub", pad = 16 })
+			c:SetSize(60, CHIP_ROW_H) -- (2.8.1) the chip is drawn CHIP_H high; the click takes the whole row (32)
+			c.tag = T.Tag(c, "", { h = CHIP_H, size = "sub", pad = 16 })
 			c.tag:SetPoint("LEFT", c, "LEFT", 0, 0)
 			c.tag:EnableMouse(false)
 			c:RegisterForClicks("LeftButtonUp")
@@ -833,8 +836,55 @@ function UI.FillPlaceChips(s, all)
 	setShown(row, #want > 1)
 end
 
+-- (2.8.1) Ride home's map shown (small) or hidden under the sheet: ONE saved setting, W.db.homeMapHidden (true = hidden;
+-- nil = shown, the default and every older save). Folded only: unfolded, the map has its own pane and the choice waits
+-- for the next fold. The handle (s.grab) drags or clicks the sheet between SHEET_TOP and SHEET_HIDDEN, never in combat.
+local function mapHidden() return (W.db and W.db.homeMapHidden == true) and true or false end
+Mod.MapHidden = mapHidden
+local function restTop() return mapHidden() and SHEET_HIDDEN or SHEET_TOP end
+local function placeSheet(s, top)
+	s.sheetTop = top
+	s.sheet:ClearAllPoints()
+	s.sheet:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -top)
+	s.sheet:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 0)
+end
+local SNAP_TIME = 0.22 -- the slide to the chosen end after a click or a release
+-- Saves the choice and slides the sheet there (at once under reduced motion); Home is laid out again at the end.
+local function setMapHidden(s, hidden)
+	if W.db then W.db.homeMapHidden = hidden and true or nil end
+	if not s or s.wide then return end
+	local g, from, to = s.grab, s.sheetTop or SHEET_TOP, hidden and SHEET_HIDDEN or SHEET_TOP
+	local still = type(T.ReduceMotion) == "function" and T.ReduceMotion() == true
+	if from == to or still or not g then
+		placeSheet(s, to)
+		UI.Refresh(true)
+		return
+	end
+	local t = 0
+	g.snapping = true
+	safeScript(g, "OnUpdate", function(self, elapsed)
+		t = t + (tonumber(elapsed) or 0)
+		local k = math.min(1, t / SNAP_TIME)
+		k = 1 - (1 - k) * (1 - k)
+		placeSheet(s, math.floor(from + (to - from) * k + 0.5))
+		if k >= 1 then
+			self:SetScript("OnUpdate", nil)
+			self.snapping = nil
+			UI.Refresh(true)
+		end
+	end)
+end
+-- the sheet where the saved choice puts it (a change from elsewhere: another window's save, a test's stub); never while the
+-- handle is held or sliding, never unfolded
+function Mod.SyncSheet(s)
+	if not (s and s.sheet) or s.wide or (s.grab and (s.grab.drag or s.grab.snapping)) then return end
+	local t = restTop()
+	if s.sheetTop ~= t then placeSheet(s, t) end
+end
+Mod.SetMapHidden = function(hidden) setMapHidden(UI.state and UI.state.screens and UI.state.screens.home, hidden) end
+
 -- the "ride" page unfolded (true) or folded (false): the map docks in the side pane or comes
--- back; the sheet starts at y 16 or under the map, as today
+-- back; the sheet starts at y 16 or under the map (2.8.1: where the handle left it)
 local WIDE_TOP = 16
 local function foldLayout(s, unfolded, holder)
 	s.wide = unfolded and true or false
@@ -846,11 +896,12 @@ local function foldLayout(s, unfolded, holder)
 			WorldMod.Build(holder, { here = s.map })
 			s.wideFocus = nil
 		end
+		s.sheetTop = nil
 		s.sheet:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -WIDE_TOP)
 		-- (design 2) the OpenMap line is the last row of the drivers list: it no longer goes with the map
 	else
 		HomeMapMod.Undock(s.map)
-		s.sheet:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -SHEET_TOP)
+		placeSheet(s, restTop())
 	end
 	s.sheet:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 0)
 	setShown(s.grab, not s.wide)
@@ -1039,6 +1090,63 @@ local function updateWhere(s, all)
 	if UI.FlightMap then UI.FlightMap.WhereSlot(w, w.allBtn, w.pay2:IsShown() and w.pay2 or go) UI.FlightMap.WhereChip(w) end
 end
 
+local function buildGrab(s, home, sheet)
+	placeSheet(s, restTop())
+	-- (2.8.1) the handle: a real one now (it was a drawn pill with no script). A 32 high target round the pill (14 over the
+	-- sheet's edge and the sheet's top 18; the sheet does not clip, so the part over the map takes the mouse too; Kit's
+	-- SHEET_HIDDEN keeps it under the window's drag strip). A child of the sheet: Confirm and the ride screens show Home's map
+	-- with their own sheet, and Home's sheet (with its handle) is hidden there.
+	-- Drag: the sheet follows the mouse and slides to the nearer end on release; a click (moved under 4) toggles.
+	-- (round 9, S9: hidden in two-pane, where the sheet doesn't slide)
+	local grab = CreateFrame("Button", nil, sheet)
+	grab:SetSize(160, 32)
+	grab:SetPoint("TOP", sheet, "TOP", 0, 14)
+	grab:SetFrameLevel(sheet:GetFrameLevel() + 20)
+	grab:EnableMouse(true)
+	grab.pill = CreateFrame("Frame", nil, grab)
+	grab.pill:SetSize(36, 5)
+	grab.pill:SetPoint("TOP", sheet, "TOP", 0, -9)
+	grab.fill = T.PillFill(grab.pill, "raised", 5, "ARTWORK")
+	s.grab = grab
+	local function cursorY()
+		local _, y = GetCursorPosition()
+		local sc = N(grab:GetEffectiveScale()) or 1
+		if sc <= 0 then sc = 1 end
+		return (N(y) or 0) / sc
+	end
+	local function stopDrag(self, back)
+		local d = self.drag
+		self.drag = nil
+		self:SetScript("OnUpdate", nil)
+		if d and back then placeSheet(s, d.top0) end
+		return d
+	end
+	safeScript(grab, "OnMouseDown", function(self, button)
+		if button ~= "LeftButton" or s.wide or self.snapping or KitMod.inCombat() then return end
+		self.drag = { y0 = cursorY(), top0 = s.sheetTop or restTop(), moved = false }
+		safeScript(self, "OnUpdate", function(f)
+			local d = f.drag
+			if not d then f:SetScript("OnUpdate", nil) return end
+			if KitMod.inCombat() then stopDrag(f, true) return end -- (combat began mid-drag: back where it was)
+			local dy = cursorY() - d.y0 -- the mouse went up: the sheet goes up
+			if math.abs(dy) >= 4 then d.moved = true end
+			if d.moved then placeSheet(s, clamp(math.floor(d.top0 - dy + 0.5), SHEET_HIDDEN, SHEET_TOP)) end
+		end)
+	end)
+	safeScript(grab, "OnMouseUp", function(self, button)
+		if button ~= "LeftButton" or not self.drag then return end
+		if KitMod.inCombat() then stopDrag(self, true) return end
+		local d = stopDrag(self, false)
+		if not d.moved then setMapHidden(s, not mapHidden()) return end
+		setMapHidden(s, (s.sheetTop or SHEET_TOP) < (SHEET_TOP + SHEET_HIDDEN) / 2)
+	end)
+	safeScript(grab, "OnHide", function(self) if self.drag then stopDrag(self, true) end end)
+	safeScript(grab, "OnEnter", function() grab.fill:SetColor("accent") end)
+	safeScript(grab, "OnLeave", function() grab.fill:SetColor("raised") end)
+	T.Tip(grab, function() return mapHidden() and W.L["Show the map"] or W.L["Hide the map"] end, function() return mapHidden() and W.L["Drag this bar down, or click it, to bring the map back."] or W.L["Drag this bar up, or click it, to give the drivers more room."] end)
+	return grab
+end
+
 local function buildHome(body)
 	local s = { frame = CreateFrame("Frame", nil, body) }
 	local home = s.frame
@@ -1050,28 +1158,22 @@ local function buildHome(body)
 	end)
 	s.map = buildMapPanel(home)
 	local sheet = T.Card(home, nil, nil, { colour = "panel", radius = 18 })
-	sheet:SetPoint("TOPLEFT", home, "TOPLEFT", 0, -SHEET_TOP)
-	sheet:SetPoint("BOTTOMRIGHT", home, "BOTTOMRIGHT", 0, 0)
 	sheet:SetFrameLevel(s.map:GetFrameLevel() + 10)
 	s.sheet = sheet
-	local grab = CreateFrame("Frame", nil, sheet)
-	grab:SetSize(36, 5)
-	grab:SetPoint("TOP", sheet, "TOP", 0, -9)
-	T.PillFill(grab, "raised", 5, "ARTWORK")
-	s.grab = grab -- (round 9, S9: hidden in two-pane, where the sheet doesn't slide)
+	buildGrab(s, home, sheet)
 	s.search = buildSearch(sheet)
 	-- the places drivers go, as chips under the search: All | Undercity | Ratchet (01 v2)
 	s.chips = CreateFrame("Frame", nil, sheet)
-	s.chips:SetSize(INNER, 30)
-	s.chips:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -74)
+	s.chips:SetSize(INNER, KitMod.CHIP_ROW_H)
+	s.chips:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -((KitMod.LIST_TOP - 14) - 7 - KitMod.CHIP_ROW_H)) -- (the drawn chip ends 10 above the heading)
 	s.chips.list = {}
 	s.header = T.Text(sheet, "heading", "white", "LEFT", "bold")
-	s.header:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -114)
+	s.header:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -(KitMod.LIST_TOP - 14))
 	T.FitOrWrap(s.header)
 	s.count = T.Text(sheet, "sub", "muted", "RIGHT", "regular")
-	s.count:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -118)
+	s.count:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -((KitMod.LIST_TOP - 14) + 4))
 	s.back = T.Pill(sheet, W.L["Back"], "ghost", 56, 24)
-	s.back:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -112)
+	s.back:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -((KitMod.LIST_TOP - 14) - 2))
 	T.Box(s.back.label, s.back, { min = 56, pad = 20 })
 	safeScript(s.back, "OnClick", function()
 		ui.homeList = false
@@ -1216,6 +1318,7 @@ local function buildHome(body)
 
 	local runUpdate
 	function runUpdate()
+		Mod.SyncSheet(s)
 		local all = UI.Drivers()
 		local list = {}
 		for _, d in ipairs(all) do
@@ -1274,7 +1377,7 @@ local function buildHome(body)
 		setShown(s.bell, bellOn)
 		if bellOn then s.bell:SetOn(isWatching(place)) end
 		s.count:ClearAllPoints()
-		s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD, -118)
+		s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD, -((KitMod.LIST_TOP - 14) + 4))
 		-- (r47, REV-r47-1) the heading keeps to the room the count and the bell leave: it shrinks first, and a place
 		-- still too long wraps, so "Drivers to Feathermoon Stronghold" never draws over "0 open · 1 online"
 		local rightW = showCount and (N(T.TextWidth(s.count)) or 0) or (showBack and (N(s.back:GetWidth()) or 56) or 0)
@@ -1290,7 +1393,7 @@ local function buildHome(body)
 			local headH = T.TextHeight and T.TextHeight(s.header, lines) or (lines * T.DrawnSize("heading") + (lines - 1) * T.Spacing("heading"))
 			local oneH = T.TextHeight and T.TextHeight(s.header, 1) or T.DrawnSize("heading")
 			local extra = math.ceil(headH - oneH)
-			if ud then extra = math.max(0, math.ceil(114 + headH + 8 - (LIST_TOP + 4 + UI.LIST_PAD))) end
+			if ud then extra = math.max(0, math.ceil((KitMod.LIST_TOP - 14) + headH + 8 - (LIST_TOP + 4 + UI.LIST_PAD))) end
 			if #list > 0 or hiddenN > 0 then headExtra = extra else s.listTop = s.listTop + extra end
 		end
 		if bellOn then

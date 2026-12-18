@@ -4755,6 +4755,14 @@ L["Skipped"] = "건너뜀"
 L["Answered at my price"] = "내 가격으로 답함"
 L["Wait for two clickers"] = "도우미 두 명 기다리기"
 L["Keep driving"] = "계속 운행"
+-- (2.8.1) Ride home: the map handle and the Sort and Open now setting
+L["Hide the map"] = "지도 숨기기"
+L["Show the map"] = "지도 보이기"
+L["Drag this bar up, or click it, to give the drivers more room."] = "이 막대를 위로 끌거나 클릭하면 기사 목록이 더 넓어집니다."
+L["Drag this bar down, or click it, to bring the map back."] = "이 막대를 아래로 끌거나 클릭하면 지도가 다시 나타납니다."
+L["Sort and Open now buttons"] = "정렬 및 지금 예약 가능 버튼"
+L["Show them above the drivers on Ride home."] = "탑승 홈의 기사 목록 위에 표시합니다."
+L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."] = "켜기: 탑승 홈의 기사 목록 위에 정렬과 지금 예약 가능이 표시됩니다. 끄기: 목록은 평소 순서를 유지하고 모든 기사를 보여 줍니다."
 
 -- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
 L["What's new in Wuber 2.8"] = "Wuber 2.8의 새로운 점"

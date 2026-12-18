@@ -25,11 +25,11 @@ local function home1(loc)
 	local untag = E.tag({ Wuber = H.ADDONS.Wuber })
 	local w = T.newWorld()
 	local opts = { spot = "Orgrimmar", class = "MAGE", money = 100000, shards = 20, screenW = 1920, screenH = 1080,
-		allowMissing = not T.HAVE_UI, saved = { Wuber = { coach = true } } }
+		allowMissing = not T.HAVE_UI, saved = { Wuber = { coach = true, listButtons = true } } } -- (2.8.1: the chips are off by default; this test is about them)
 	if loc then
 		w:setLocale(loc)
 		opts.locale = loc
-		opts.saved = { Wuber = { coach = true, languageTest = true } }
+		opts.saved = { Wuber = { coach = true, languageTest = true, listButtons = true } }
 		opts.prepare = function(env) env.GetLocale = function() return loc end end
 	end
 	local c = w:addClient(T.TESTCHAR, opts)
@@ -83,7 +83,7 @@ test("es home hint: the heading stays clear of the list (the language-rounds fix
 	local es = home("esES")
 	local sheetTop = es.s.sheet:GetTop()
 	local px, W = es.s.header.wuberPx or 17, es.c.W
-	local headBottom = 114 + 2 * W.Theme.DrawnSize(px) + W.Theme.Spacing(px)
+	local headBottom = (W.Mod("UI.Kit").LIST_TOP - 14) + 2 * W.Theme.DrawnSize(px) -- (the heading: 114, 100 from 2.8.1) + W.Theme.Spacing(px)
 	local first
 	for _, ch in ipairs({ es.s.content:GetChildren() }) do
 		if ch:IsShown() and ch:GetTop() then

@@ -4755,6 +4755,14 @@ L["Skipped"] = "已跳過"
 L["Answered at my price"] = "按我的價格回覆"
 L["Wait for two clickers"] = "等兩位點擊者"
 L["Keep driving"] = "繼續駕駛"
+-- (2.8.1) Ride home: the map handle and the Sort and Open now setting
+L["Hide the map"] = "隱藏地圖"
+L["Show the map"] = "顯示地圖"
+L["Drag this bar up, or click it, to give the drivers more room."] = "向上拖曳或點擊此條，給司機清單騰出更多空間。"
+L["Drag this bar down, or click it, to bring the map back."] = "向下拖曳或點擊此條，讓地圖回來。"
+L["Sort and Open now buttons"] = "排序和目前開放按鈕"
+L["Show them above the drivers on Ride home."] = "在乘車首頁的司機上方顯示它們。"
+L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."] = "開：排序和目前開放顯示在乘車首頁的司機上方。關：清單保持平常的順序，並顯示所有司機。"
 
 -- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
 L["What's new in Wuber 2.8"] = "Wuber 2.8 新功能"

@@ -73,6 +73,7 @@ test("player outcomes: ring-told driver appears under Open now without Group ful
 
 	-- Turn on "Open now" filter in the Rider UI
 	local ListBar = r.W.Mod("UI.Rider.ListBar")
+	r.W.db.listButtons = true r.W.UI.Refresh(true) w:advance(0.2) -- (2.8.1) the Sort and Open now chips are off by default
 	ok(r:clickText("Open now"), "player clicks Open now chip")
 	w:advance(0.5)
 	ok(ListBar.FreeOnly(), "Open now filter is active")
@@ -147,6 +148,7 @@ test("player outcomes: PvE rider never sees PvP driver in rendered Rider rows or
 	eq(#shownWith(home.frame, "Pvp Driver"), 0, "PvP driver is never rendered in Rider rows")
 
 	-- Even with Open now toggled on, PvP driver never appears
+	rider.W.db.listButtons = true rider.W.UI.Refresh(true) w:advance(0.2) -- (2.8.1) the Sort and Open now chips are off by default
 	ok(rider:clickText("Open now"), "player clicks Open now chip")
 	w:advance(0.5)
 	ok(#shownWith(home.frame, "Pve Driver") > 0, "PvE driver stays rendered under Open now")

@@ -198,6 +198,7 @@ test("rider walkthrough: Advanced mode header count reflects Open now filter",
 	w:advance(2)
 	r.W.UI.Toggle(true)
 	w:advance(2.5)
+	r.W.db.listButtons = true r.W.UI.Refresh(true) w:advance(0.2) -- (2.8.1) the Sort and Open now chips are off by default
 	r:clickText("Open now")
 	w:advance(0.2)
 
@@ -206,6 +207,7 @@ test("rider walkthrough: Advanced mode header count reflects Open now filter",
 		"header count still shows online drivers when Open now hides all rows: " .. shown)
 
 	-- Turning Open now back off shows 0 open · 1 online again
+	r.W.db.listButtons = true r.W.UI.Refresh(true) w:advance(0.2) -- (2.8.1) the Sort and Open now chips are off by default
 	r:clickText("Open now")
 	w:advance(0.2)
 	local shownAll = T.list(r:visibleTexts())
