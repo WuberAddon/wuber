@@ -19,6 +19,7 @@ test("pi282 DR.Crew reports local warlock without ritual as helper", function()
 	ok(crew[1] and crew[1].me, "first crew entry is me")
 	eq(crew[1].warlock, true, "local warlock still has warlock = true")
 	eq(crew[1].role, "helper", "local warlock who cannot summon should have role = helper")
+	eq(crew[1].shards, nil, "a helper row carries no shard count, as the crew's own rows for a helper do")
 
 	T.clean(w)
 end)

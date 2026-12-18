@@ -624,11 +624,12 @@ function DR.Crew()
 	local isLock = DR.IsWarlock()
 	e1.name = W.myName or W.Me()
 	e1.key = mk
-	e1.role = (isLock and not DR.CantSummon(mk)) and "lock" or "helper" -- as crewAdd: no Ritual of Summoning = clicks
+	local role = (isLock and not DR.CantSummon(mk)) and "lock" or "helper" -- as crewAdd: no Ritual of Summoning = clicks
+	e1.role = role
 	e1.app = true
 	e1.here = true
 	e1.heard = true
-	e1.shards = isLock and DR.Shards() or nil
+	e1.shards = role == "lock" and DR.Shards() or nil -- as crewAdd: a helper row carries no shard count
 	e1.silent = false
 	e1.me = true
 	e1.captain = capKey == mk
