@@ -190,3 +190,53 @@ test("1131: the row menu offers Oops, false lead on a lead, and the choice dismi
 	ok(DR.FalseLead(MAGE, VAGUE), "and its words are hidden")
 	T.clean(w)
 end)
+
+test("1131: with nothing marked, DR.FalseLead does no string work (no garbage per chat line); after a mark it still finds the words", function()
+	local w, a, DR = setup()
+	local W = a.W
+	local norms, keys = 0, 0
+	local norm0, key0 = DR.Norm, W.Key
+	DR.Norm = function(...) norms = norms + 1 return norm0(...) end
+	W.Key = function(...) keys = keys + 1 return key0(...) end
+	eq(DR.FalseLead(MAGE, VAGUE), false, "nothing marked: no false lead")
+	eq(norms, 0, "nothing marked: DR.Norm is not called")
+	eq(keys, 0, "nothing marked: W.Key is not called")
+	DR.Norm, W.Key = norm0, key0
+	falseLead(w, a, DR)
+	DR.Norm = function(...) norms = norms + 1 return norm0(...) end
+	eq(DR.FalseLead(MAGE, VAGUE), true, "after a mark: the same words are found")
+	ok(norms > 0, "after a mark: the words are read (DR.Norm called)")
+	eq(DR.FalseLead(MAGE, REAL), false, "after a mark: other words are not a false lead")
+	eq(DR.FalseLead(OTHER, VAGUE), false, "after a mark: another player's same words are not a false lead")
+	DR.Norm = norm0
+	T.clean(w)
+end)
+
+test("1131: on a German client the Oops, false lead line is never cut: its row grows and the rows under it move down", function()
+	local w = H.NewWorld({})
+	local a = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", shards = 10, locale = "deDE", languageOn = true })
+	w:addBot(MAGE, { spot = "Orgrimmar", class = "MAGE", acceptsInvites = false })
+	w:advance(15)
+	local DR = a.W.Drive
+	DR.opts().autoInvite, DR.opts().watchPublic, DR.opts().autoPublic = true, true, true
+	ok(DR.SetOpen(true), "open")
+	w:advance(3)
+	say(w, a, VAGUE)
+	local c = row(DR, MAGE)
+	eq(c and c.state, "lead", "control: a lead")
+	local D = a.W.Driver
+	D.OpenMenu(c)
+	w:advance(1.5)
+	local items = D.ui.sheets.menu.items
+	local fl, drop = items.falselead, items.drop
+	ok(fl:IsShown() and drop:IsShown(), "both rows shown")
+	local sub = fl.sub
+	ok(sub:GetText():find("Neuladen", 1, true), "the German words: " .. tostring(sub:GetText()))
+	eq(sub:IsTruncated() and true or false, false, "the German line is not cut short")
+	local need = a.W.Theme.ParaLines(sub:GetText(), "caption", "regular", sub:GetWidth())
+	ok(need >= 3, "the German line needs three lines or more here: " .. need)
+	ok(sub:GetHeight() >= a.W.Theme.TextHeight(sub, need) - 1, "the line has the height of its lines: " .. sub:GetHeight())
+	ok(fl:GetHeight() > 62, "the row is taller than a two-line row: " .. fl:GetHeight())
+	ok(drop:GetTop() <= fl:GetBottom(), "the next row starts under it")
+	T.clean(w)
+end)

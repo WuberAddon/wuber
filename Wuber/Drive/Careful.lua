@@ -415,6 +415,8 @@ end
 
 -- Did the driver mark these words from this player as a false lead in this session?
 function DR.FalseLead(name, text)
+	-- every public chat line comes here: nothing marked this session, no string work at all (no garbage per chat event)
+	if next(falseLeads) == nil then return false end
 	local k = falseKey(name, text)
 	return k ~= nil and falseLeads[k] == true
 end

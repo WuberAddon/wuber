@@ -705,11 +705,31 @@ D.screens.menu = function(parent)
 			local cjk = text and text:find("[\227-\237]") ~= nil
 			local scale = cjk and 0.55 or (text and text:find("[\128-\255]")) and 0.8 or 1
 			local long = text and text ~= "" and (T.MeasureText(text, "caption", "regular") * 1.04 > room or fitW > room * scale or (cjk and #text >= 30))
+			-- (#1131) a wrapped line takes the lines its words need (two as before, more in a longer language): the game is
+			-- asked whether they hold it (T.ParaFit) and the row grows with it, so the rows under it move down
+			local subH = 13
 			if r.sub then
 				r.sub:SetWordWrap(long and true or false)
-				r.sub:SetHeight(long and 28 or 13)
+				if long then
+					T.Try(r.sub, "SetNonSpaceWrap", cjk)
+					local est = type(T.ParaLines) == "function" and T.ParaLines(text, "caption", "regular", room) or 2
+					local function heightOf(n)
+						if n <= 2 or type(T.TextHeight) ~= "function" then return 28 end
+						return math.max(28, 28 + T.TextHeight(r.sub, n) - T.TextHeight(r.sub, 2))
+					end
+					if type(T.ParaFit) == "function" then
+						local _, h = T.ParaFit(r.sub, math.max(2, est), heightOf)
+						subH = N(h) or 28
+					else
+						subH = 28
+						r.sub:SetHeight(subH)
+					end
+				else
+					T.Try(r.sub, "SetMaxLines", 0)
+					r.sub:SetHeight(subH)
+				end
 			end
-			local rh = long and 62 or 46
+			local rh = long and (34 + subH) or 46
 			r:SetHeight(rh)
 			r:Show()
 			if maxView > 46 and y + rh <= maxView then fitY = y + rh end

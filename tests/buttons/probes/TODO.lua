@@ -4676,4 +4676,5 @@ return {
 	{ id = "Blocked (1) <Button> @Build.lua", screen = "sheet_falselead_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Earnings <Button> @Build.lua", screen = "sheet_falselead_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Customers <Button> @Build.lua", screen = "sheet_falselead_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Oops, false lead <Button> @Sheets.lua", screen = "sheet_falselead_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
