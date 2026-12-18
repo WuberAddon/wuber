@@ -255,9 +255,20 @@ local function activePlaceTarget()
 	return armedPlaceTarget()
 end
 
+-- True while a modal sheet (Report a bug, Improve Wuber, netreport, Send feedback) is open over the window.
+local function modalSheetUp()
+	local B = UI.Bug
+	if type(B) ~= "table" then return false end
+	return (type(B.Shown) == "function" and call(B.Shown) == true)
+		or (type(B.ImproveShown) == "function" and call(B.ImproveShown) == true)
+		or (type(B.NetReportShown) == "function" and call(B.NetReportShown) == true)
+		or (type(B.FeedbackShown) == "function" and call(B.FeedbackShown) == true)
+end
+
 -- What each overlay sits on, and whether it may be used now. The Drive tab's two (GO when
 -- it would also post the advert, and the Advertise pill) come from Driver.lua.
 local function overlayTarget(which)
+	if modalSheetUp() then return nil end
 	local win = ui.win
 	if which == "request" then
 		local placeBtn = activePlaceTarget()
