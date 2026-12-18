@@ -111,8 +111,9 @@ test("whisper wuber only: Wuber users only tells a rider who runs Wuber and keep
 	eq(clickAndCount(w, d), 0, "he is not told")
 	eq(c.busyTold, nil, "not marked told: nothing was sent")
 	leadUnchanged(DR, c)
-	-- the same rider is told as soon as Wuber learns he runs Wuber
+	-- the same rider is told as soon as Wuber learns he runs Wuber (the no is asked again after a few seconds)
 	c.wuberVer = "2.8.0"
+	w:advance(6)
 	ok(owesBusy(DR), "owed once Wuber knows he runs Wuber")
 	T.clean(w)
 end)
@@ -131,6 +132,45 @@ test("whisper wuber only: Nobody tells nobody, and the lead stays as it was", fu
 	DR.SetOpt("busyWhisper", "all")
 	ok(owesBusy(DR), "owed again under Everyone")
 	T.clean(w)
+end)
+
+-- (review) DR.Pending runs on every button refresh (each DRIVE signal: chat lines, roster changes) and once a second:
+-- under Wuber users only the answer for a busy lead is worked out once (a yes is kept for the ride; a no is asked
+-- again at most every few seconds, so a rider Wuber learns about is still told), and Everyone / Nobody never ask.
+local function countHasWuber(DR)
+	local real, n = DR.HasWuber, { 0 }
+	DR.HasWuber = function(...) n[1] = n[1] + 1 return real(...) end
+	return n, function() DR.HasWuber = real end
+end
+
+test("whisper wuber only: Wuber users only asks DR.HasWuber once per busy lead across many Pending passes", function()
+	for _, side in ipairs({ { false, "a rider Wuber does not know" }, { true, "a Wuber user" } }) do
+		local w, d, DR, c = busyLead("wuber", side[1])
+		local n, undo = countHasWuber(DR)
+		for _ = 1, 6 do owesBusy(DR) end
+		undo()
+		eq(n[1], 1, side[2] .. ": HasWuber asked once over six passes")
+		eq(owesBusy(DR), side[1], side[2] .. ": the answer is the same as before")
+		T.clean(w)
+	end
+	-- a no is asked again a few seconds later: Wuber learning he runs Wuber still owes the whisper
+	local w, d, DR, c = busyLead("wuber", false)
+	ok(not owesBusy(DR), "not owed yet")
+	c.wuberVer = "2.8.0"
+	w:advance(6)
+	ok(owesBusy(DR), "owed once Wuber knows he runs Wuber")
+	T.clean(w)
+end)
+
+test("whisper wuber only: Everyone and Nobody never ask DR.HasWuber for a busy lead", function()
+	for _, choice in ipairs({ "all", "none" }) do
+		local w, d, DR, c = busyLead(choice, false)
+		local n, undo = countHasWuber(DR)
+		for _ = 1, 4 do owesBusy(DR) end
+		undo()
+		eq(n[1], 0, choice .. ": HasWuber never asked")
+		T.clean(w)
+	end
 end)
 
 test("whisper wuber only: the busy choice leaves the other whispers alone (a price question is still answered)", function()
@@ -294,6 +334,33 @@ local function openDriving(w, d)
 	w:advance(1)
 	return d.W.UI.settings
 end
+
+-- (review: the hosted German layout pass) the scene that shows the two new rows also shows two older rows of the same
+-- card: a switch whose German name starts with one word wider than the room beside the switch, and the shard slider
+-- whose German value ("3 Seelensplitter") is wider than the slider's fixed 60 for its value. Both are whole now.
+test("whisper wuber only: in German the scroll-abuser switch name and the shard slider value are not cut", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.BOB, { locale = "deDE" })
+	T.settle(w)
+	local st = openDriving(w, d)
+	local sw = st.controls["drive.scrollProtection"]
+	ok(sw and sw.row and sw.row.title, "the scroll-abuser switch row")
+	ok(not sw.row.title:IsTruncated(), "switch name cut: " .. tostring(sw.row.title:GetText()))
+	local sl = st.controls["drive.lowShards"]
+	ok(sl and sl.label, "the shard slider")
+	ok(not sl.label:IsTruncated(), "slider value cut: " .. tostring(sl.label:GetText()))
+	ok(sw:GetParent() ~= sw.row, "German: the switch stands under the words (in the row's strip below them)")
+	T.clean(w)
+	-- English: the name fits beside the switch, so the row is as it always was
+	w = T.newWorld()
+	d = T.driver(w, T.BOB)
+	T.settle(w)
+	st = openDriving(w, d)
+	sw = st.controls["drive.scrollProtection"]
+	eq(sw:GetParent(), sw.row, "English: the switch is the row's own control at the right")
+	ok(not sw.row.title:IsTruncated(), "English name whole")
+	T.clean(w)
+end)
 
 test("whisper wuber only: the Settings rows show the saved choice and a click saves it", function()
 	local w = T.newWorld()

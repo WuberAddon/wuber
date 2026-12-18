@@ -215,12 +215,33 @@ local function row(parent, y, label, desc, tip, height, textW, more)
 	elseif tonumber(height) and height > 50 then
 		room = height - 54
 	end
+	-- (2.8.2 review) a switch row whose name has a word wider than the room beside the switch (a long German compound:
+	-- the game breaks Latin words only at spaces) gets its switch under the words instead, so the name has the whole width
+	-- and is never cut. English and every row whose words fit are laid out as before.
+	local under
+	if o.right == "switch" and not room then
+		local roomW = INNER - (T.ROW.pad + 4) - (44 + T.ROW.gap) - T.ROW.pad
+		for word in tostring(label or ""):gmatch("%S+") do
+			if (N(T.MeasureText(word, T.ROW.title, "bold")) or 0) * 1.08 > roomW then
+				under = { on = o.on, onChange = o.onChange }
+				o.right, o.on, o.onChange, room = nil, nil, nil, 26
+				break
+			end
+		end
+	end
 	if room then
 		o.below = CreateFrame("Frame", nil, parent)
 		o.below:SetSize(INNER - 28, room)
 	end
 	local r = g:Row(o)
 	r.label, r.desc = r.title, r.value or r.sub
+	if under then
+		-- the switch under the words, at their left (the row's tooltip on it too)
+		r.switch = T.Toggle(o.below, under.on, function(on, t) if under.onChange then under.onChange(on, t) end end)
+		r.switch:SetPoint("LEFT", o.below, "LEFT", 0, 0)
+		r.switch.row = r
+		T.Tip(r.switch, label, tip)
+	end
 	g:Layout()
 	local h = N(r:GetHeight()) or 44
 	g.nextY = y + h
@@ -814,6 +835,15 @@ local function sliderRow(parent, y, key, label, desc, tip, sopts, action)
 	local bw = action and (action.width or 60) or 0
 	local slW = action and (INNER - 28 - bw - 10) or (INNER - 28)
 	if action then y = y + grow(r, 4) end
+	-- (2.8.2 review) the value at the right is as wide as the widest value it can show ("3 Seelensplitter"), at least 60
+	if type(sopts.format) == "function" and not sopts.labelW then
+		local lw, lo, hi = 60, N(sopts.min) or 0, N(sopts.max) or 1
+		for _, v in ipairs({ lo, lo + (N(sopts.step) or 1), hi }) do
+			local okF, s = pcall(sopts.format, math.min(v, hi))
+			lw = math.max(lw, math.ceil((N(T.MeasureText(tostring(okF and s or ""), "sub", "bold")) or 0) * 1.1) + 4)
+		end
+		sopts.labelW = math.min(lw, math.floor(slW / 2))
+	end
 	local sl = T.Slider(r, slW, sopts)
 	sl.holder:SetPoint("LEFT", r.below, "LEFT", 0, 0)
 	T.Tip(sl, label, tip)
@@ -1917,6 +1947,9 @@ local function syncUpdates()
 	if st.about then st.about:SetText(aboutText()) end
 end
 
+-- (2.8.2) the saved keys of the two whisper choices (sync8; one table, not one per sync)
+local WHISPER_KEYS = { "busyWhisper", "mailWhisper" }
+
 local function sync8()
 	local c = st.controls or {}
 	for _, key in ipairs({ "flightOffers", "tips", "ridersWaiting", "drive.showPass",
@@ -1946,7 +1979,7 @@ local function sync8()
 		if kseg.value ~= kv then kseg:SetValue(kv) end
 	end
 	-- (2.8.2) the two whisper choices (Everyone / Wuber users only / Nobody)
-	for _, key in ipairs({ "busyWhisper", "mailWhisper" }) do
+	for _, key in ipairs(WHISPER_KEYS) do
 		local ws = c["drive." .. key]
 		if ws and ws.SetValue and DR().WhisperChoice then
 			local v = DR().WhisperChoice(key)

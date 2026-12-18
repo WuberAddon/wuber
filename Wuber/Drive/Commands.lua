@@ -123,7 +123,7 @@ function C.help()
 	table.sort(names)
 	say(W.Lf("Switches, each with %s or %s: %s.", "on", "off", table.concat(names, ", ")))
 	-- (command words only; 2.8.2)
-	say(kl({ "busywhisper everyone|wuber|nobody", "mailwhisper everyone|wuber|nobody" }))
+	say(kl({ "busywhisper everyone/wuber/nobody", "mailwhisper everyone/wuber/nobody" }))
 end
 
 local function open(on)
