@@ -79,12 +79,12 @@ not the folder.
 | `Wuber/UI/Settings/` | 4 | 4970 |
 | `Wuber/UI/Map/` | 4 | 2674 |
 | `Wuber/Drive/` | 30 | 24225 |
-| `Wuber/UI/Driver/` | 17 | 18182 |
+| `Wuber/UI/Driver/` | 17 | 18325 |
 | `Wuber/Eats/` | 11 | 2926 |
 | `Wuber/UI/Eats/` | 6 | 3085 |
 | `Wuber/Stow/` | 6 | 1004 |
 | `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 191 | 176117 |
+| total | 191 | 176260 |
 
 ### Modules in load order
 
@@ -1365,12 +1365,12 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/mini_test.lua`; standalone: no
 
 #### 160. UI.Driver.Decide
-`Wuber/UI/Driver/Decide.lua`, 613 lines. (2.8.0) "You Drive, You Decide": a short first-time setup for drivers, a little roleplay quiz, ONE story a page: whisper back to public requests, also answer Mage portal requests, invite riders who whisper, offers below the driver's price, what to do with a rider who leaves without paying, what a summon needs (two clickers) and where they come from (two info pages), what to do while the clickers are offline, where the driver window goes (its drag grip), and a last page that lists what was chosen. Every page has a square slot for a picture at the top (D.SETUP_ART, empty until the art exists: no entry, no slot, no gap). Each question page shows the answers with today's default marked "(recommended)" and the player's current choice in violet, a small Back, the page count and the setting's exact name in Settings (or the tab to find an info page in). An answer sets the same setting Settings does (DR.SetOpt plus the SETTINGS event), so there is one source of truth. The first page has Start and "Skip: I'm happy with the defaults"; the x counts as Skip. Once per character (W.Char().youDecide = D.SETUP_VERSION); drivers who drove before the update see it once too. Nothing is sent while it shows: the first Open waits until it ends (then driving starts), and a driver who is already open when it comes (after a login, or "Run the setup again") is paused until then (W.Char().youDecideHeld, so a logout keeps it right).
+`Wuber/UI/Driver/Decide.lua`, 756 lines. (2.8.0) "You Drive, You Decide": a short first-time setup for drivers, a little roleplay quiz, ONE story a page: whisper back to public requests, also answer Mage portal requests, invite riders who whisper, offers below the driver's price, what to do with a rider who leaves without paying, what a summon needs (two clickers) and where they come from (two info pages), what to do while the clickers are offline, where the driver window goes (its drag grip), and a last page that lists what was chosen. Every page has a square slot for a picture at the top (D.SETUP_ART, empty until the art exists: no entry, no slot, no gap). Each question page shows the answers with today's default marked "(recommended)" and the player's current choice in violet, a small Back, the page count and the setting's exact name in Settings (or the tab to find an info page in). An answer sets the same setting Settings does (DR.SetOpt plus the SETTINGS event), so there is one source of truth. The first page has Start and "Skip: I'm happy with the defaults"; the x counts as Skip. Once per character (W.Char().youDecide = D.SETUP_VERSION); drivers who drove before the update see it once too. Nothing is sent while it shows: the first Open waits until it ends (then driving starts), and a driver who is already open when it comes (after a login, or "Run the setup again") is paused until then (W.Char().youDecideHeld, so a logout keeps it right).
 
 - API: D.SetupDue, D.ShowSetup, D.SetupShown, D.SetupDone, D.SetupPage, D.SETUP_VERSION, D.SETUP_ART
 - Uses: UI.Driver.Screens; Later: UI.Driver.State (D.SetOnline, D.Role, D.Refresh at run time), Drive.Service (DR.SetOpt, DR.SetPaused, DR.IsPaused, DR.IsOpen), Drive.Core (DR.OPT_DEFAULTS), UI.Settings.Panel (UI.UpdateSettings at run time)
 - Events: listens Listen SETTINGS, login; fires SETTINGS (drive.<key>, as Settings does)
-- Test: `tests/youdecide/you_decide_test.lua`; standalone: no
+- Test: `tests/youdecide/you_decide_test.lua,` (not written yet); standalone: no
 
 #### 161. UI.Clickers
 `Wuber/UI/Clickers.lua`, 893 lines. "Clickers wanted" (2.5.0) on screen: the Clickers tab (Warlocks asking for clickers, an "Offer to click" button each) and, on the Warlock's Crew page while the crew is short, the "Ask for clickers" switch and the offers heard. (2.5.3) On the tab: a Warlock's "Need clickers yourself?" card (one click opens, paused for the crew, and asks; then the same switch and offers), the "Clickers available" list for a Warlock whose crew is short ("Add to crew": the usual crew offer) and anyone's "I can click" card. Its own tab and rows only: nothing on Ride, Trips, the driver list or the map. (2.6.0) A board row says the Warlock's suggested split, and a trade with a crew member shows that member's suggested share so far (Drive.Cut, read only) under the trade window.

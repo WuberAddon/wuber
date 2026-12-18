@@ -138,7 +138,7 @@ test("setup over the drive tab: nothing of the open Drive tab is drawn over the 
 	end
 	ok(at ~= nil, "a part of the window is there to click")
 	local before = win:GetFrameLevel()
-	a:click(at, "LeftButton", true)
+	a:clickOn(at)
 	ok(win:GetFrameLevel() >= before, "(the click raised the window: " .. before .. " -> " .. win:GetFrameLevel() .. ")")
 	w:advance(0.5)
 	judge(a, card, "after a click on the window")
