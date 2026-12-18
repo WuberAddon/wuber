@@ -529,7 +529,9 @@ function DR.Tick()
 		DR.Changed()
 		return
 	end
-	local openNow, pausedNow, modeNow = DR.IsOpen() == true, DR.IsPaused() == true, DR.Mode()
+	local openNow = type(DR.IsOpen) == "function" and DR.IsOpen() == true or false
+	local pausedNow = type(DR.IsPaused) == "function" and DR.IsPaused() == true or false
+	local modeNow = type(DR.Mode) == "function" and DR.Mode() or nil
 	local stateChanged = openNow ~= DR.lastTickOpen or pausedNow ~= DR.lastTickPaused or modeNow ~= DR.lastTickMode
 	DR.lastTickOpen, DR.lastTickPaused, DR.lastTickMode = openNow, pausedNow, modeNow
 	local pulsing = type(DR.button) == "table" and DR.button.pulse and DR.button.pulse:IsPlaying() == true
