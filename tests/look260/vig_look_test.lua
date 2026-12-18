@@ -295,13 +295,13 @@ test("vig nameplates: priority, over head, own crown, and tooltip lines", functi
 	T.clean(w)
 end)
 
-test("vig driver list row: badge, gold marks, reuse, and looks-only order", function()
+test("vig driver list row: badge, gold marks, reuse, and VIG lists first without changing prominence", function()
 	local w = T.newWorld()
 	local r = T.rider(w, "List Rider")
 	T.settle(w)
 	local W, UI = r.W, r.W.UI
 
-	-- Two drivers at same price: order and prominence unchanged whether one is VIG
+	-- Two drivers at same price: VIG lists first (the maintainer, 18 Dec 2026); price, trust, counts and prominence unchanged
 	W.drivers["alpha lock"] = { key = "alpha lock", name = "Alpha Lock", dest = "Undercity", price = 5000, state = "open", team = 3, badge = "star", rank = 25, heard = r.env.GetTime() }
 	W.drivers["beta lock"] = { key = "beta lock", name = "Beta Lock", dest = "Undercity", price = 5000, state = "open", team = 3, badge = "star", rank = 25, heard = r.env.GetTime() }
 	local before = UI.Drivers()
@@ -310,10 +310,10 @@ test("vig driver list row: badge, gold marks, reuse, and looks-only order", func
 
 	W.VigHeard("beta lock", "1")
 	local after = UI.Drivers()
-	eq(after[1].key, "alpha lock", "VIG does not jump ahead at same price")
-	eq(after[2].key, "beta lock")
-	eq(after[2].vig, true, "driverView carries vig = true")
-	eq(UI.Prominence(after[2], after), gBefore, "VIG does not change prominence")
+	eq(after[1].key, "beta lock", "VIG lists first at same price")
+	eq(after[2].key, "alpha lock")
+	eq(after[1].vig, true, "driverView carries vig = true")
+	eq(UI.Prominence(after[1], after), gBefore, "VIG does not change prominence")
 
 	UI.Show("home")
 	w:advance(0.2)
