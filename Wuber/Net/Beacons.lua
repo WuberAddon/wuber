@@ -304,7 +304,11 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	end
 end
 
--- All known drivers, sorted by price, the founder first among equal prices, then by name
+local function isVigKey(key)
+	return type(W.IsVig) == "function" and key ~= nil and W.IsVig(key) == true
+end
+
+-- All known drivers, VIG first, then sorted by price, the founder first among equal prices, then by name
 -- (the tables themselves: read only). Hidden drivers are never in the list.
 function W.DriversSorted()
 	local list = {}
@@ -316,6 +320,8 @@ function W.DriversSorted()
 		if not (anyHidden and W.IsHidden(key)) and not (ours and drs and drs ~= "" and drs ~= ours) then list[#list + 1] = d end
 	end
 	table.sort(list, function(a, b)
+		local va, vb = isVigKey(a.key), isVigKey(b.key)
+		if va ~= vb then return va end
 		local pa, pb = a.price or 0, b.price or 0
 		if pa ~= pb then return pa < pb end
 		local ca, cb = a.creator == true, b.creator == true
