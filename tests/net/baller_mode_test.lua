@@ -10,6 +10,7 @@ local function setupArrivedRide(rider, driverName, price)
 	price = price or 5000
 	local W = rider.W
 	W.db.tipPct = 0
+	local wall = (rider.env.time and rider.env.time()) or W.Now()
 	W.ride = {
 		id = "bal123",
 		driver = driverName,
@@ -19,9 +20,9 @@ local function setupArrivedRide(rider, driverName, price)
 		dest = "Undercity",
 		price = price,
 		state = "arrived",
-		at = W.Now(),
-		acceptedAt = W.Now() - 60,
-		arrivedAt = W.Now() - 5,
+		at = wall,
+		acceptedAt = wall - 60,
+		arrivedAt = wall - 5,
 	}
 	W.Fire("RIDE", W.ride)
 	return W.ride
@@ -104,11 +105,42 @@ test("baller mode: real parent state button visible, topmost, clickable, and <2s
 	ok(not (s.pay.dim and s.pay.dim:IsShown()), "stranger dim overlay is hidden")
 	ok(s.ballerBtn.label and s.ballerBtn.label:GetText() == "BALLER MODE", "button label is BALLER MODE")
 
+	-- Proof #1: button style/contrast when OFF vs ON, edge below fill, and survives OnEnter/OnLeave
+	eq(s.ballerBtn.style, "dark", "BALLER MODE button uses dark style when OFF")
+	local edgePart = s.ballerBtn.edge and s.ballerBtn.edge.parts and s.ballerBtn.edge.parts.M
+	ok(edgePart ~= nil, "BALLER MODE gold edge nine-slice exists")
+	local _, edgeSub = edgePart:GetDrawLayer()
+	ok((edgeSub or 0) < 0, "BALLER MODE gold edge sits underneath fill (sub < 0): got " .. tostring(edgeSub))
+	local gr, gg, gb = W.Theme.RGB("gold")
+	local ir, ig, ib = W.Theme.RGB("ink")
+	local lr, lg, lb = s.ballerBtn.label:GetTextColor()
+	ok(math.abs(lr - gr) < 0.02 and math.abs(lg - gg) < 0.02 and math.abs(lb - gb) < 0.02, "label is gold when OFF")
+	local offEnter = s.ballerBtn:GetScript("OnEnter")
+	local offLeave = s.ballerBtn:GetScript("OnLeave")
+	if offEnter then offEnter(s.ballerBtn) end
+	eq(s.ballerBtn.style, "dark", "OFF button keeps dark style on hover")
+	local lrH, lgH, lbH = s.ballerBtn.label:GetTextColor()
+	ok(math.abs(lrH - gr) < 0.02 and math.abs(lgH - gg) < 0.02 and math.abs(lbH - gb) < 0.02, "label stays gold on hover when OFF")
+	if offLeave then offLeave(s.ballerBtn) end
+	eq(s.ballerBtn.style, "dark", "OFF button keeps dark style after leave")
+	if s.ballerBtn.fill and s.ballerBtn.fill.parts and s.ballerBtn.fill.parts[1] then
+		local _, _, _, fa = s.ballerBtn.fill.parts[1]:GetVertexColor()
+		ok((fa or 1) >= 0.9, "OFF button fill is opaque dark (not transparent ghost)")
+	end
+
 	-- Click the real button via Client:clickOn
 	rider:clickOn(s.ballerBtn)
 	w:advance(0.05)
 
 	eq(W.BallerOn(), true, "clicking real button enables BALLER MODE")
+	eq(s.ballerBtn.style, "primary", "BALLER MODE button uses primary (gold) style when ON")
+	local lrOn, lgOn, lbOn = s.ballerBtn.label:GetTextColor()
+	ok(math.abs(lrOn - ir) < 0.02 and math.abs(lgOn - ig) < 0.02 and math.abs(lbOn - ib) < 0.02, "label is ink on gold when ON")
+	if offEnter then offEnter(s.ballerBtn) end
+	eq(s.ballerBtn.style, "primary", "ON button keeps primary style on hover")
+	if offLeave then offLeave(s.ballerBtn) end
+	local lrOnL, lgOnL, lbOnL = s.ballerBtn.label:GetTextColor()
+	ok(math.abs(lrOnL - ir) < 0.02 and math.abs(lgOnL - ig) < 0.02 and math.abs(lbOnL - ib) < 0.02, "label stays ink after leave when ON")
 	ok(tostring(s.pay.big:GetText()):find("5g", 1, true), "pay card big amount shows 5g+")
 	ok(tostring(s.pay.sub:GetText()):find("5g", 1, true), "pay card sub line mentions 5g tip")
 
@@ -281,7 +313,7 @@ test("baller mode: over-head Gold Aviator Shades on nameplate for ride + 10 min,
 	end
 	local distinct = 0
 	for _ in pairs(seen) do distinct = distinct + 1 end
-	ok(distinct >= 4, "shades flipbook advances through multiple distinct 3D UV frames")
+	ok(distinct >= 4, "shades flipbook advances through multiple distinct 3D UV frames (got " .. tostring(distinct) .. ", setsBefore=" .. tostring(setsBefore) .. ", setsAfter=" .. tostring(S[h.art].texCoordSets or 0) .. ")")
 	ok((S[h.art].texCoordSets or 0) > setsBefore, "SetTexCoord called repeatedly as time advances")
 
 	-- ReduceMotion holds frame 0 (front-facing)
@@ -295,16 +327,29 @@ test("baller mode: over-head Gold Aviator Shades on nameplate for ride + 10 min,
 	DW.Theme.ReduceMotion = oldRM
 	DW.Fire("SETTINGS", "reduceMotion")
 
-	-- Combat-safe: entering combat hides shades immediately; leaving combat restores them
+	-- Combat-safe: entering combat hides shades immediately; leaving combat restores them AND resumes animation
 	driver.inCombat = true
 	driver:fire("PLAYER_REGEN_DISABLED")
 	ok(not h:IsShown(), "shades hidden in combat")
 	driver.inCombat = false
 	driver:fire("PLAYER_REGEN_ENABLED")
 	w:advance(0.1)
-	ok(DP.BallerHolder(unit) and DP.BallerHolder(unit):IsShown(), "shades restored after combat")
+	local hAfter = DP.BallerHolder(unit)
+	ok(hAfter and hAfter:IsShown(), "shades restored after combat")
+	local setsPostCombat = S[hAfter.art].texCoordSets or 0
+	local seenPost = {}
+	for _ = 1, 8 do
+		w:advance(0.15)
+		local pu0, _, pv0 = hAfter.art:GetTexCoord()
+		seenPost[string.format("%.3f,%.3f", pu0, pv0)] = true
+	end
+	local distinctPost = 0
+	for _ in pairs(seenPost) do distinctPost = distinctPost + 1 end
+	ok((S[hAfter.art].texCoordSets or 0) > setsPostCombat, "shades ticker resumes SetTexCoord after PLAYER_REGEN_ENABLED")
+	ok(distinctPost >= 3, "shades UV frames advance after leaving combat")
 
 	-- Ride finishes (flag "2"): shades stay for 10 minutes (600s), then expire
+	RW.ride = nil
 	DW.BallerMark(TESTCHAR, "2")
 	w:advance(590)
 	DP.BallerSweep()
@@ -318,5 +363,136 @@ test("baller mode: over-head Gold Aviator Shades on nameplate for ride + 10 min,
 
 	-- Allow @baller-art's TGA before agy/281-baller-art is merged into this branch
 	if w.missingFiles then w.missingFiles[DW.BALLER_SHADES_TEX] = nil end
+	T.clean(w)
+end)
+
+test("baller mode: partial pay (< fare + 5g) awards no badge, shades, or trip.baller", function()
+	local w = T.newWorld()
+	local driver = T.driver(w, BOB, { dest = "Undercity", price = 5000 })
+	local rider = T.rider(w, TESTCHAR)
+	local obs = T.rider(w, "Observer")
+	T.settle(w)
+
+	local RW = rider.W
+	local DW, DR = driver.W, driver.W.Drive
+	local OW = obs.W
+
+	local c = {
+		name = TESTCHAR,
+		key = DW.Key(TESTCHAR),
+		state = "arrived",
+		price = 5000,
+		paid = 0,
+		at = DW.Now(),
+		source = "wuber",
+		wuberRide = "bal123",
+	}
+	DR.customers[c.key] = c
+
+	setupArrivedRide(rider, BOB, 5000)
+	RW.SetBaller(true)
+	w:advance(0.5)
+	eq(DW.BallerMarked(TESTCHAR), true, "driver sees shades while ride is active")
+	eq(OW.BallerMarked(TESTCHAR), true, "observer sees shades while ride is active")
+	eq(c.baller, true, "driver customer marked baller")
+
+	-- Pay only base fare (5000c), NOT fare + 5g (55000c)
+	local purse = 100000
+	rider.env.GetMoney = function() return purse end
+	rider.env.UnitName = function(u) return u == "npc" and BOB or TESTCHAR end
+	rider:fire("TRADE_SHOW")
+	rider:fire("TRADE_ACCEPT_UPDATE", 1, 1)
+	purse = purse - 5000
+	rider:fire("TRADE_CLOSED")
+	rider:fire("PLAYER_MONEY")
+	w:advance(0.5)
+
+	eq(RW.HasBallerBadge(), false, "partial pay < fare+5g awards no Silver Badge")
+	eq(RW.BallerMarked(TESTCHAR), false, "partial pay clears rider local shades")
+	eq(DW.BallerMarked(TESTCHAR), false, "partial pay clears driver shades")
+	eq(OW.BallerMarked(TESTCHAR), false, "partial pay clears observer shades")
+	eq(c.baller, nil, "partial pay clears driver c.baller")
+	local lastTrip = RW.db.trips and RW.db.trips[1]
+	eq(lastTrip and lastTrip.baller, nil, "partial pay does not save trip.baller")
+
+	T.clean(w)
+end)
+
+test("baller mode: cancel, unpaid end, and driver decline clear observer and driver baller state", function()
+	local w = T.newWorld()
+	local driver = T.driver(w, BOB, { dest = "Undercity", price = 5000 })
+	local rider = T.rider(w, TESTCHAR)
+	local obs = T.rider(w, "Observer")
+	T.settle(w)
+
+	local RW = rider.W
+	local DW, DR = driver.W, driver.W.Drive
+	local OW = obs.W
+
+	local function prime(state, id)
+		local c = {
+			name = TESTCHAR,
+			key = DW.Key(TESTCHAR),
+			state = state,
+			price = 5000,
+			paid = 0,
+			at = DW.Now(),
+			source = "wuber",
+			wuberRide = id,
+		}
+		DR.customers[c.key] = c
+		RW.db.tipPct = 0
+		local wall = (rider.env.time and rider.env.time()) or RW.Now()
+		RW.ride = {
+			id = id,
+			driver = BOB,
+			addr = BOB,
+			driverKey = RW.Key(BOB),
+			service = BOB,
+			dest = "Undercity",
+			price = 5000,
+			state = state,
+			at = wall,
+			acceptedAt = state == "arrived" and (wall - 60) or nil,
+			arrivedAt = state == "arrived" and (wall - 5) or nil,
+		}
+		RW.Fire("RIDE", RW.ride)
+		RW.SetBaller(true)
+		w:advance(0.5)
+		eq(OW.BallerMarked(TESTCHAR), true, "observer marked baller before " .. id)
+		eq(c.baller, true, "driver c.baller set before " .. id)
+		return c
+	end
+
+	-- (a) Rider cancels before arrival
+	local cA = prime("requested", "balcan")
+	RW.CancelRide()
+	w:advance(2.5)
+	eq(RW.BallerMarked(TESTCHAR), false, "cancel clears rider BallerMark")
+	eq(OW.BallerMarked(TESTCHAR), false, "cancel clears observer BallerMark")
+	eq(DW.BallerMarked(TESTCHAR), false, "cancel clears driver BallerMark")
+	eq(cA.baller, nil, "cancel clears driver c.baller")
+
+	-- (b) Rider ends unpaid after arrival
+	w:advance(5.0)
+	local cB = prime("arrived", "balunp")
+	RW.EndRide("rider")
+	w:advance(2.5)
+	eq(RW.BallerMarked(TESTCHAR), false, "unpaid end clears rider BallerMark")
+	eq(OW.BallerMarked(TESTCHAR), false, "unpaid end clears observer BallerMark")
+	eq(DW.BallerMarked(TESTCHAR), false, "unpaid end clears driver BallerMark")
+	eq(cB.baller, nil, "unpaid end clears driver c.baller")
+
+	-- (c) Driver declines (kind N)
+	w:advance(5.0)
+	local cC = prime("waiting", "baldec")
+	DW.SendTo(TESTCHAR, "N", "baldec", "busy")
+	w:advance(2.5)
+	eq(RW.ride.state, "declined", "decline moves rider ride to declined")
+	eq(RW.BallerMarked(TESTCHAR), false, "decline clears rider BallerMark")
+	eq(OW.BallerMarked(TESTCHAR), false, "decline clears observer BallerMark")
+	eq(DW.BallerMarked(TESTCHAR), false, "decline clears driver BallerMark")
+	eq(cC.baller, nil, "decline clears driver c.baller")
+
 	T.clean(w)
 end)

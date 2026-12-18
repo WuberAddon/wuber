@@ -150,9 +150,23 @@ local function rideGroup(r)
 	return W.InGroupWith(r.driverKey) or (r.inviter ~= nil and W.InGroupWith(r.inviter))
 end
 
+-- Clears BALLER MODE state locally and notifies both driver and channel observers.
+local function clearBaller(r)
+	if not (r and r.baller) then return end
+	r.baller = nil
+	if type(W.BallerMark) == "function" then W.BallerMark(myKey(), "0") end
+	if str(r.addr) and r.addr ~= "" and str(r.id) and r.id ~= "" then
+		W.SendTo(r.addr, "U", r.id, "0")
+	end
+	if type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
+		W.SendChannel("U", r.id, "0")
+	end
+end
+
 -- Ends the ride (declined, cancelled, timeout, failed). Fires "RIDE".
 local function finish(r, state, reason)
 	if r ~= W.ride or ENDED[r.state] then return false end
+	if r.baller and not r.paid then clearBaller(r) end
 	r.state, r.reason, r.changed = state, reason, now()
 	r.endedInGroup = rideGroup(r) or nil
 	r.summonUp, r.summonNoName = false, nil
@@ -345,11 +359,7 @@ function W.CancelRide()
 	booking.movedOn = {}
 	local r = W.ride
 	if not W.RideActive() or (RANK[r.state] or 0) >= RANK.arrived then return false end
-	if r.baller and not r.paid then
-		r.baller = nil
-		if type(W.BallerMark) == "function" then W.BallerMark(myKey(), "0") end
-		if str(r.addr) and str(r.id) then W.SendTo(r.addr, "U", r.id, "0") end
-	end
+	if r.baller and not r.paid then clearBaller(r) end
 	W.SendTo(r.addr, "C", r.id)
 	return finish(r, "cancelled")
 end
@@ -364,10 +374,7 @@ function W.EndRide(reason)
 	r.endedBy = (reason == "auto") and "auto" or "rider"
 	if not r.paid then
 		r.unpaid = true
-		if r.baller then
-			r.baller = nil
-			if type(W.BallerMark) == "function" then W.BallerMark(myKey(), "0") end
-		end
+		if r.baller then clearBaller(r) end
 	end
 	return advance(r, "done")
 end
@@ -1323,13 +1330,17 @@ local function countPaid(r)
 		r.paid = r.paidSoFar -- (r.paid: paid in full)
 		noteTime(r, "paidAt") -- (2.3.0: by a completed trade; a raincheck needs it)
 		if r.baller then
-			if type(W.AwardBallerBadge) == "function" then W.Safe("baller badge", W.AwardBallerBadge) end
-			if type(W.BallerMark) == "function" then W.BallerMark(myKey(), "2") end
-			if str(r.addr) and r.addr ~= "" and str(r.id) and r.id ~= "" then
-				W.SendTo(r.addr, "U", r.id, "2")
-			end
-			if type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
-				W.SendChannel("U", r.id, "2")
+			if r.paidSoFar >= fare + (W.BALLER_TIP or 50000) then
+				if type(W.AwardBallerBadge) == "function" then W.Safe("baller badge", W.AwardBallerBadge) end
+				if type(W.BallerMark) == "function" then W.BallerMark(myKey(), "2") end
+				if str(r.addr) and r.addr ~= "" and str(r.id) and r.id ~= "" then
+					W.SendTo(r.addr, "U", r.id, "2")
+				end
+				if type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
+					W.SendChannel("U", r.id, "2")
+				end
+			else
+				clearBaller(r)
 			end
 		end
 		if (RANK[r.state] or 0) >= RANK.arrived then advance(r, "done") else fireRide(r) end
