@@ -83,7 +83,7 @@ end
 local function clickAndCount(w, d)
 	local b = d.env.WuberDriveButton
 	ok(T.H.visible(b), "the big button is on screen")
-	d:click(b)
+	d:clickOn(b)
 	w:advance(1)
 	return busyTold(w)
 end
@@ -174,7 +174,7 @@ end
 local function press(c)
 	local b = c.env.WuberDriveButton
 	ok(b and H.visible(b), c.player.name .. ": the big button shows")
-	return c:click(b)
+	return c:clickOn(b)
 end
 
 -- Dan asks, is summoned, lands and walks out without paying; Ana's window decides it after the grace.
@@ -305,11 +305,11 @@ test("whisper wuber only: the Settings rows show the saved choice and a click sa
 		local seg = st.controls[row[1]]
 		ok(seg, row[1] .. " segmented control")
 		eq(seg.value, "all", row[1] .. " starts on Everyone")
-		seg.buttons[2]:Click()
+		seg.buttons[2]:Click() -- direct-click: a segment of the settings page, which scrolls; its saved value is what is proved here
 		eq(DR.opts()[row[2]], "wuber", row[1] .. " Wuber users only is saved")
-		seg.buttons[3]:Click()
+		seg.buttons[3]:Click() -- direct-click: same segment, next choice
 		eq(DR.opts()[row[2]], "none", row[1] .. " Nobody is saved")
-		seg.buttons[1]:Click()
+		seg.buttons[1]:Click() -- direct-click: same segment, first choice
 		eq(DR.opts()[row[2]], "all", row[1] .. " Everyone is saved")
 	end
 	-- a typed command moves the row, too

@@ -238,6 +238,9 @@ local function grow(r, extra)
 	return extra
 end
 
+-- the height of a segmented control (30 unless its pills stacked)
+local function segHeight(seg) return N(seg:GetHeight()) or 30 end
+
 -- (quick wins) a quiet line of plain text under a switch's own words, inside the switch's row (the same card, no divider
 -- between, no control). It wraps and the row grows; ctl is the switch (st.controls[...]), y the y under its row.
 -- Returns the new y and the text. The row's label, sub line and tooltip are not touched.
@@ -1396,7 +1399,7 @@ local function buildDriving(drive, dy)
 			{ value = "none", label = W.L["Nobody"], tip = tip },
 		}, DR().WhisperChoice and DR().WhisperChoice(key) or "all", function(v) setOpt(key, v) end, INNER - 12, 30, { byLabel = true, pad = 6, stackIfTight = true })
 		-- (a language whose three words do not fit side by side stacks them: the words stay whole)
-		local wh = N(wseg:GetHeight()) or 30
+		local wh = segHeight(wseg)
 		if wh > 30 then dy = dy + grow(wr, wh - 30) end
 		wseg:SetPoint("BOTTOMLEFT", wr, "BOTTOMLEFT", 6, 12)
 		st.controls[ctlKey] = wseg
@@ -1568,7 +1571,7 @@ local function buildDriving2(drive, dy)
 		end
 		btnChanged()
 	end, INNER - 16, 30, { byLabel = true, pad = 3, stackIfTight = true })
-	local oh = N(oseg:GetHeight()) or 30
+	local oh = segHeight(oseg)
 	if oh > 30 then dy = dy + grow(orow, oh - 30) end
 	oseg:SetPoint("BOTTOMLEFT", orow, "BOTTOMLEFT", 8, 12)
 	st.controls["drive.onScreen"] = oseg
@@ -1941,6 +1944,14 @@ local function sync8()
 		local ko = dopts()
 		local kv = ko.kickAfter == false and "off" or (ko.kickNow == true and "now" or "full")
 		if kseg.value ~= kv then kseg:SetValue(kv) end
+	end
+	-- (2.8.2) the two whisper choices (Everyone / Wuber users only / Nobody)
+	for _, key in ipairs({ "busyWhisper", "mailWhisper" }) do
+		local ws = c["drive." .. key]
+		if ws and ws.SetValue and DR().WhisperChoice then
+			local v = DR().WhisperChoice(key)
+			if ws.value ~= v then ws:SetValue(v) end
+		end
 	end
 	local fw = c.foldWide
 	if fw then

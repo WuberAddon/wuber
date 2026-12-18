@@ -116,14 +116,14 @@ function C.help()
 	say(W.Lf("%s, %s, %s, %s, %s, %s (%s, %s or %s), %s, %s", K("ad"), K("adevery 15"), K("caster"), K("lowshards 3"), K("max 10"), K("mode auto"), "macro", "box", "off", K("spell"), K("bell <name>")))
 	-- (command words only again)
 	say(kl({ "bind F5", "show", "hide", "lock", "unlock", "resetpos", "scale 1.5", "status", "stats", "log", "retry" }))
-	-- (command words only again; 2.8.2)
-	say(kl({ "busywhisper everyone|wuber|nobody", "mailwhisper everyone|wuber|nobody" }))
 	say(W.Lf("%s / %s (raid summons or selling), %s (who casts, in order; %s), %s (%s)", K("raid"), K("sell"), K("summoners Bea Jones, Cal Brown"), K("summoners clear"), K("stations"), K("stations Orgrimmar off")))
 	say(W.Lf("Someone who joins your group while you are open and leading becomes a rider (joined). %s invites a player yourself.", K("add <name>")))
 	local names = {}
 	for k in pairs(TOGGLES) do names[#names + 1] = k end
 	table.sort(names)
 	say(W.Lf("Switches, each with %s or %s: %s.", "on", "off", table.concat(names, ", ")))
+	-- (command words only; 2.8.2)
+	say(kl({ "busywhisper everyone|wuber|nobody", "mailwhisper everyone|wuber|nobody" }))
 end
 
 local function open(on)
