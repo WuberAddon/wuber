@@ -55,42 +55,7 @@ test("apply binding: clears bindings and skips binding when inactive", function(
 	T.clean(w)
 end)
 
-test("apply binding: binds non-empty key when active and unlocked", function()
-	local w, c, DR, cleared, bound = setup()
-	if not DR.button and DR.BuildButton then DR.BuildButton() end
-	ok(DR.button ~= nil, "drive button exists")
-	T.openDrive(c)
-	T.clickGo(c)
-	w:advance(2)
-	if DR.SetKey then
-		DR.SetKey("F9")
-		w:advance(0.1)
-	end
-	cleared = {}
-	bound = {}
-	c.env.ClearOverrideBindings = function(owner) cleared[#cleared + 1] = owner end
-	c.env.SetOverrideBindingClick = function(owner, isPriority, key, buttonName, mouseButton)
-		bound[#bound + 1] = {
-			owner = owner,
-			isPriority = isPriority,
-			key = key,
-			buttonName = buttonName,
-			mouseButton = mouseButton,
-		}
-	end
-	DR.ApplyBinding()
-	w:advance(0.1)
-	eq(#cleared, 1, "clears before rebinding")
-	if DR.SetKey and #bound > 0 then
-		eq(bound[1].owner, DR.button, "binds on DR.button")
-		eq(bound[1].isPriority, true, "uses priority override binding")
-		eq(bound[1].key, "F9", "binds the configured key")
-		eq(bound[1].buttonName, "WuberDriveButton", "targets WuberDriveButton")
-		eq(bound[1].mouseButton, "LeftButton", "triggers LeftButton")
-	end
-	eq(#w.errors, 0, "no Lua errors")
-	T.clean(w)
-end)test("apply binding: binds the chosen key to the Drive button when active", function()
+test("apply binding: binds the chosen key to the Drive button when active", function()
 	local w, c, DR, cleared, bound = setup()
 	if not DR.button and DR.BuildButton then DR.BuildButton() end
 	ok(DR.button ~= nil, "drive button exists")
