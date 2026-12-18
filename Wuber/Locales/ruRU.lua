@@ -4763,6 +4763,25 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "дальше с�
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "Закрывает эту карточку. Отключить их можно в настройках, «Поездки»."
 
+-- Wuber/UI/WhatsNew.lua, UI/Settings/Rows.lua (2.8.0: the small card after an update, time saved)
+L["Read more"] = "Подробнее"
+L["Wuber has saved you about %s of travel"] = "Wuber сэкономил вам около %s в пути"
+L["Your rides will count the time you save."] = "Ваши поездки будут считать сэкономленное время."
+-- (the units stand after "около" in the line above: the genitive forms)
+L["%s minute"] = "%s минуты"
+L["%s minutes"] = "%s минут"
+L["plural few: %s minutes"] = "%s минут"
+L["%s hour"] = "%s часа"
+L["%s hours"] = "%s часов"
+L["plural few: %s hours"] = "%s часов"
+L["%s day"] = "%s дня"
+L["%s days"] = "%s дней"
+L["plural few: %s days"] = "%s дней"
+L["Update card"] = "Карточка после обновления"
+L["A small card after Wuber updates: your time saved and what's new."] = "Небольшая карточка после обновлений Wuber: сэкономленное время и что нового."
+L["Once after each Wuber update, shows a small card: the travel time Wuber has saved you and one line of news. Read more opens the whole list. Never in combat, on a ride or over another card. Nothing is sent. Off: no card."] = "Один раз после каждого обновления Wuber показывает небольшую карточку: сколько времени в пути Wuber вам сэкономил, и одну строку новостей. «Подробнее» открывает весь список. Никогда в бою, во время поездки или поверх другой карточки. Ничего не отправляется. Выкл.: карточки нет."
+L["update new version whats new news card time saved read more"] = "обновление новая версия что нового новости карточка сэкономленное время подробнее update new version whats new news card time saved read more"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ВЫ ОТКРЫТЫ · вас видят в %s за %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Слышно пассажирам: %d запросов за последние 10 мин"

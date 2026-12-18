@@ -1,10 +1,15 @@
 -- Module: UI.WhatsNew
--- Purpose: a "What's new" card after an update: one card per version, once per account, a couple of seconds
+-- Purpose: a "What's new" card after an update (2.8.0: first the small update card: the time Wuber has saved this player,
+--   one news line and [Read more]): one card per version, once per account, a couple of seconds
 --   after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card
 --   that opened by itself. The words are one table keyed by version (Mod.NOTES).
--- API: Mod.NOTES, Mod.Version, Mod.Pending, Mod.Card, Mod.Show, Mod.Expand, Mod.Hide, Mod.Block, Mod.Why, Mod.Longest, Mod.Layout, Mod.PlaceBeside
---   Show(v[, expanded]): the card as a pop-up (the title, [See what's new], [Not now]); Expand(): [See what's new] opens the same card
---   with the lines and one button, [Got it]. [Not now], [Got it] and the cross all count as seen.
+-- API: Mod.NOTES, Mod.Version, Mod.Pending, Mod.Card, Mod.Show, Mod.Expand, Mod.Hide, Mod.Block, Mod.Why, Mod.Longest, Mod.Layout, Mod.PlaceBeside,
+--   Mod.Friendly, Mod.SavedLine
+--   Show(v[, expanded]): (2.8.0) the small update card (the title, the time saved, one news line, [Read more], the x); Expand():
+--   [Read more] opens the same card with the lines and one button, [Got it]. [Got it] and the cross count as seen.
+--   Friendly(sec): "3 hours" (minutes, hours up to two days, then days), nil under a minute. SavedLine(): the small card's
+--   first line ("Wuber has saved you about 3 hours of travel", or the line for none yet) and whether any time is saved.
+--   A NOTES entry may carry short = W.L[...]: the small card's news line (else its first line).
 --   Version(): this copy's version as "major.minor.patch" ("2.4.3-dev" counts as "2.4.3"), or nil.
 --   Pending(): the version whose card is due this session, or nil. Block(): the first rule that holds it back, or nil.
 --   Why(): nil, or the line /wuber why prints while the card is held back ("What's new card: ..."); read-only.
@@ -16,7 +21,8 @@
 -- Test: tests/v24/f3_j_whatsnew_test.lua
 -- From: new in Wuber 2.4 (round FIX3, group J)
 --
--- Saved per account: W.db.newsSeen, the newest version whose card the player closed (or that had nothing to show:
+-- Saved per account: W.db.newsCard (2.8.0; Settings, Riding, "Update card"; false: no card, the version counts as seen).
+-- W.db.newsSeen, the newest version whose card the player closed (or that had nothing to show:
 -- a fresh install, or a version with no entry). Fresh install: no earlier version saved and nothing used yet
 -- (the first-open guide not done, no trips, no driving log): the current version is saved silently and no card shows.
 -- A player from before this field existed (guide done, or trips, or a driving log) counts as updated. Only the player's own close (the
@@ -145,11 +151,40 @@ end
 
 local function entry(v) return v and Mod.NOTES[v] or nil end
 
+-- (2.8.0) the time Wuber has saved this player, in a friendly unit ("3 hours"), or nil under a minute: minutes up to an
+-- hour, hours up to two days, then days. W.Stats().saved (Core.Stats: seconds of travel saved, every paid ride). The
+-- "about" is in the sentence that holds it (each language puts its own word there; ruRU's units are written for it).
+local function friendly(sec)
+	sec = tonumber(sec) or 0
+	if sec ~= sec or sec < 60 then return nil end
+	local m = math.floor(sec / 60 + 0.5)
+	if m < 60 then return W.Plural(m, "%s minute", "%s minutes") end
+	local h = math.floor(sec / 3600 + 0.5)
+	if h < 48 then return W.Plural(h, "%s hour", "%s hours") end
+	return W.Plural(math.floor(sec / 86400 + 0.5), "%s day", "%s days")
+end
+Mod.Friendly = friendly
+
+-- the small card's first line: "Wuber has saved you about 3 hours of travel", or the line for a player with none yet
+function Mod.SavedLine()
+	local s = type(W.Stats) == "function" and call(W.Stats) or nil
+	local t = friendly(type(s) == "table" and s.saved or 0)
+	if t then return W.Lf("Wuber has saved you about %s of travel", t), true end
+	return W.L["Your rides will count the time you save."], false
+end
+
+-- the small card's news line: the entry's short line, else its first line
+local function newsLine(e) return e and (e.short or e[1]) or nil end
+
 -- the version whose card is due, or nil (also records a fresh install / a version with no entry as seen)
 local function decide()
 	local d = db()
 	local v = Mod.Version()
 	if type(d) ~= "table" or not v then return nil end
+	if d.newsCard == false then -- (2.8.0) Settings, Riding, "Update card" off: no card, the version counts as seen
+		d.newsSeen = v
+		return nil
+	end
 	local last = W.Str(d.newsSeen)
 	if last and W.CompareVersions(v, last) ~= 1 then return nil end -- seen (or an older copy)
 	if not last then
@@ -226,15 +261,23 @@ end
 local function layout(c)
 	c = c or card
 	if not c then return nil end
-	local texth = c.expanded and (tonumber(c.text.paraH) or c.text:GetHeight() or 0) or 0
-	local foot = c.expanded and K.FOOT or (K.FOOT + K.LINK) -- the pop-up has the link "Not now" under its button
-	local h = math.max(K.MINH, K.TOP + texth + (c.expanded and 8 or 0) + foot)
+	local texth
+	if c.expanded then
+		texth = (tonumber(c.text.paraH) or c.text:GetHeight() or 0) + 8
+	else -- (2.8.0) the small card: the time saved, 8 apart, the news line, 12 above the button
+		texth = (tonumber(c.saved.paraH) or c.saved:GetHeight() or 0) + 8 + (tonumber(c.news.paraH) or c.news:GetHeight() or 0) + 12
+	end
+	local h = math.max(K.MINH, K.TOP + texth + K.FOOT)
 	c:SetSize(K.W, h)
 	c.sheet:SetSize(K.W, h)
 	c.sheet:ClearAllPoints()
 	c.sheet:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
 	c.text:ClearAllPoints()
 	c.text:SetPoint("TOPLEFT", c.sheet.body, "TOPLEFT", K.PAD, 0)
+	c.saved:ClearAllPoints()
+	c.saved:SetPoint("TOPLEFT", c.sheet.body, "TOPLEFT", K.PAD, 0)
+	c.news:ClearAllPoints()
+	c.news:SetPoint("TOPLEFT", c.saved, "BOTTOMLEFT", 0, -8)
 	return K.W, h
 end
 Mod.Layout = layout
@@ -371,6 +414,9 @@ local function buildCard()
 	c.sheet = sc
 	c.title, c.close = sc.title, sc.close
 	c.text = T.Para(sc.body, "sub", "white", K.W - 2 * K.PAD)
+	-- (2.8.0) the small card: the time saved (big, gold) and one news line
+	c.saved = T.Para(sc.body, "heading", "gold", K.W - 2 * K.PAD, "bold")
+	c.news = T.Para(sc.body, "sub", "white", K.W - 2 * K.PAD)
 	-- (the 20 rewrites, W-20) the pop-up is a title and two buttons: [See what's new] opens the list of lines, [Not now] closes it
 	-- as seen; in the list the one button is [Got it]. c.got is the main button in both.
 	c.got = sc:MainButton(W.L["See what's new"], function() Mod.Expand() end, W.L["Show what changed in this version."])
@@ -393,6 +439,8 @@ local function setMode(c, expanded, e)
 	if c.expanded then
 		c.text:SetPara(table.concat(e, "\n\n"))
 		c.text:Show()
+		c.saved:Hide()
+		c.news:Hide()
 		c.got:SetLabel(W.L["Got it"])
 		safeScript(c.got, "OnClick", close)
 		T.Tip(c.got, W.L["Got it"], W.L["Hide this card. You won't see it again."])
@@ -401,11 +449,16 @@ local function setMode(c, expanded, e)
 	else
 		c.text:SetPara("")
 		c.text:Hide()
-		c.got:SetLabel(W.L["See what's new"])
+		-- (2.8.0) the small card: the time saved, one news line, [Read more] (the whole list) and the x; no "Not now"
+		c.saved:SetPara((Mod.SavedLine()))
+		c.saved:Show()
+		c.news:SetPara(newsLine(e) or "")
+		c.news:Show()
+		c.got:SetLabel(W.L["Read more"])
 		safeScript(c.got, "OnClick", function() Mod.Expand() end)
-		T.Tip(c.got, W.L["See what's new"], W.L["Show what changed in this version."])
-		c.sheet.card.linkBtn = c.linkSlot
-		if c.linkSlot then c.linkSlot:Show() end
+		T.Tip(c.got, W.L["Read more"], W.L["Show what changed in this version."])
+		if c.linkSlot then c.linkSlot:Hide() end
+		c.sheet.card.linkBtn = nil
 	end
 	if c.sheet.card.layFoot then c.sheet.card.layFoot() end
 end

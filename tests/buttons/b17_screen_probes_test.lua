@@ -17,7 +17,7 @@ end
 -- 1. Wuber/UI/WhatsNew.lua
 ---------------------------------------------------------------------------
 
-test("buttons b17 WhatsNew: See what's new expands card and Got it closes and marks seen", function()
+test("buttons b17 WhatsNew: Read more expands card and Got it closes and marks seen", function()
 	local ctx = Lib.newWorld()
 	local W, w, c = ctx.W, ctx.w, ctx.c
 	local WN = W.Mod("UI.WhatsNew")
@@ -26,12 +26,12 @@ test("buttons b17 WhatsNew: See what's new expands card and Got it closes and ma
 	ok(WN.Show(ver, false), "WhatsNew card shown collapsed")
 	w:advance(0.4)
 	local card = WN.Card()
-	ok(isVisible(card) and isVisible(card.got), "See what's new button is visible")
+	ok(isVisible(card) and isVisible(card.got), "Read more button is visible")
 	eq(card.expanded, false, "card starts collapsed")
 
 	c:clickOn(card.got)
 	w:advance(0.3)
-	eq(card.expanded, true, "clicking See what's new expanded the card")
+	eq(card.expanded, true, "clicking Read more expanded the card")
 	ok(isVisible(card.text), "notes text is visible after expanding")
 	ok(not isVisible(card.linkSlot), "Not now link is hidden after expanding")
 
@@ -43,22 +43,23 @@ test("buttons b17 WhatsNew: See what's new expands card and Got it closes and ma
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
-test("buttons b17 WhatsNew: Not now link and Close button close card and mark seen", function()
+test("buttons b17 WhatsNew: the small card has no Not now; Close button closes it and marks seen", function()
 	local ctx = Lib.newWorld()
 	local W, w, c = ctx.W, ctx.w, ctx.c
 	local WN = W.Mod("UI.WhatsNew")
 	local ver = WN.Version() or "2.4.7"
 
-	-- Not now link
+	-- (2.8.0) the small card: no Not now link; its x closes it
 	W.db.newsSeen = nil
 	ok(WN.Show(ver, false), "WhatsNew card shown collapsed")
 	w:advance(0.4)
 	local card = WN.Card()
-	ok(isVisible(card.notNow), "Not now link is visible")
-	c:clickOn(card.notNow)
+	ok(not isVisible(card.notNow), "no Not now link on the small card")
+	ok(isVisible(card.close), "the x is there")
+	c:clickOn(card.close)
 	w:advance(0.5)
-	ok(not isShown(card), "clicking Not now closed the card")
-	eq(W.db.newsSeen, ver, "Not now recorded newsSeen")
+	ok(not isShown(card), "clicking the x closed the small card")
+	eq(W.db.newsSeen, ver, "the x recorded newsSeen")
 
 	-- Close (x) button
 	W.db.newsSeen = nil

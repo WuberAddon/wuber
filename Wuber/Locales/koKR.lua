@@ -4663,6 +4663,21 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "다음 목적지
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "이 카드를 닫습니다. 설정 > 탑승에서 끌 수 있습니다."
 
+-- Wuber/UI/WhatsNew.lua, UI/Settings/Rows.lua (2.8.0: the small card after an update, time saved)
+L["Read more"] = "더 보기"
+L["Wuber has saved you about %s of travel"] = "Wuber가 이동 시간을 약 %s 아껴 줬어요"
+L["Your rides will count the time you save."] = "탑승할 때마다 아낀 시간을 세어 드려요."
+L["%s minute"] = "%s분"
+L["%s minutes"] = "%s분"
+L["%s hour"] = "%s시간"
+L["%s hours"] = "%s시간"
+L["%s day"] = "%s일"
+L["%s days"] = "%s일"
+L["Update card"] = "업데이트 카드"
+L["A small card after Wuber updates: your time saved and what's new."] = "Wuber 업데이트 후 작은 카드: 아낀 시간과 새로운 점."
+L["Once after each Wuber update, shows a small card: the travel time Wuber has saved you and one line of news. Read more opens the whole list. Never in combat, on a ride or over another card. Nothing is sent. Off: no card."] = "Wuber가 업데이트될 때마다 한 번 작은 카드를 보여 줍니다: Wuber가 아껴 준 이동 시간과 새 소식 한 줄. '더 보기'를 누르면 전체 목록이 열립니다. 전투 중, 탑승 중이거나 다른 카드 위에는 절대 표시하지 않습니다. 아무것도 전송하지 않습니다. 끄면: 카드 없음."
+L["update new version whats new news card time saved read more"] = "업데이트 새 버전 새로운 점 소식 카드 아낀 시간 더 보기 update new version whats new news card time saved read more"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "영업 중 · 승객에게 %s (%s)로 표시됨"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "승객 요청 수신: 최근 10분간 %d명 문의"

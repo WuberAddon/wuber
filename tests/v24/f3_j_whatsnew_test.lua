@@ -34,8 +34,8 @@ test("v24 whatsnew: an updated player gets the card a few seconds after login, a
 	eq(card:GetParent(), c.env.UIParent, "a card of its own, not inside the phone")
 	eq(W.db.newsSeen, "2.3.4", "showing is not seeing")
 	-- (the 20 rewrites, W-20) the pop-up is a title and two buttons; [See what's new] opens the lines, [Got it] closes
-	eq(card.got.label:GetText(), "See what's new", "the main button opens the list")
-	eq(card.notNow.label:GetText(), "Not now", "and the other closes the card")
+	eq(card.got.label:GetText(), "Read more", "(2.8.0) the main button, Read more, opens the list")
+	ok(not H.visible(card.notNow), "(2.8.0) no Not now on the small card: the x closes it")
 	card.got:Click()
 	w:advance(0.5)
 	ok(up(Mod), "the list is the same card")

@@ -4664,6 +4664,21 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "nächster halt q
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "Schließt diese Karte. Du kannst sie in den Einstellungen, Mitfahren, ausschalten."
 
+-- Wuber/UI/WhatsNew.lua, UI/Settings/Rows.lua (2.8.0: the small card after an update, time saved)
+L["Read more"] = "Mehr lesen"
+L["Wuber has saved you about %s of travel"] = "Wuber hat dir etwa %s Reisezeit gespart"
+L["Your rides will count the time you save."] = "Deine Fahrten zählen die Zeit, die du sparst."
+L["%s minute"] = "%s Minute"
+L["%s minutes"] = "%s Minuten"
+L["%s hour"] = "%s Stunde"
+L["%s hours"] = "%s Stunden"
+L["%s day"] = "%s Tag"
+L["%s days"] = "%s Tage"
+L["Update card"] = "Karte nach Updates"
+L["A small card after Wuber updates: your time saved and what's new."] = "Eine kleine Karte nach Wuber-Updates: deine gesparte Zeit und was neu ist."
+L["Once after each Wuber update, shows a small card: the travel time Wuber has saved you and one line of news. Read more opens the whole list. Never in combat, on a ride or over another card. Nothing is sent. Off: no card."] = "Zeigt nach jedem Wuber-Update einmal eine kleine Karte: die Reisezeit, die Wuber dir gespart hat, und eine Zeile Neuigkeiten. „Mehr lesen“ öffnet die ganze Liste. Nie im Kampf, während einer Fahrt oder über einer anderen Karte. Nichts wird gesendet. Aus: keine Karte."
+L["update new version whats new news card time saved read more"] = "update neue version neuigkeiten karte gesparte zeit mehr lesen whats new news card time saved read more"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "DU BIST OFFEN · Fahrgäste sehen dich in %s für %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Von Fahrgästen gehört: %d Anfragen in den letzten 10 Min."

@@ -243,7 +243,7 @@ do
 		return M and type(M.Show) == "function" and type(M.Longest) == "function"
 	end
 	for _, v in ipairs({
-		{ "whatsnew", false, "What's new card: the pop-up (title, See what's new, Not now), over the phone" },
+		{ "whatsnew", false, "What's new card: the small update card (title, time saved, news line, Read more), over the phone" },
 		{ "whatsnew_list", true, "What's new card opened by [See what's new]: the longest entry (three long lines), over the phone" },
 	}) do
 		screen({ id = v[1], side = "rider", unfold = true, title = v[3],
