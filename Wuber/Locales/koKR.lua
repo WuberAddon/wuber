@@ -4756,6 +4756,18 @@ L["Answered at my price"] = "내 가격으로 답함"
 L["Wait for two clickers"] = "도우미 두 명 기다리기"
 L["Keep driving"] = "계속 운행"
 
+-- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
+L["What's new in Wuber 2.8"] = "Wuber 2.8의 새로운 점"
+L["Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you."] = "Wuber Eats에 노움 배달원이 생겼습니다: \"물 주문\"이나 \"음식 주문\"을 누르면 마법사가 가져다줍니다."
+L["New to driving? You Drive, You Decide asks a few short questions and sets Wuber up your way."] = "운전이 처음인가요? You Drive, You Decide가 짧은 질문 몇 개로 Wuber를 원하는 대로 설정합니다."
+L["Your driver window now stays where you put it, even when the main window opens."] = "기사 창이 이제 둔 자리에 그대로 있습니다. 메인 창이 열려도 마찬가지입니다."
+L["Hungry? Thirsty? Our gnome courier is on it: press Order food or Order water, and a Mage delivers."] = "배고프세요? 목마르세요? 노움 배달원이 갑니다: \"음식 주문\"이나 \"물 주문\"을 누르면 마법사가 배달합니다."
+L["You Drive, You Decide: short stories from a driver's day, and you pick what Wuber does."] = "You Drive, You Decide: 기사의 하루에서 나온 짧은 이야기들, Wuber가 할 일은 직접 고르세요."
+L["Park your driver window anywhere. It stays put."] = "기사 창을 원하는 곳에 두세요. 그 자리에 그대로 있습니다."
+L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats와 노움 배달원: 마법사에게 물이나 음식을 주문하세요."
+L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: 운전을 원하는 대로 설정하세요."
+L["Your driver window stays where you put it."] = "기사 창이 둔 자리에 그대로 있습니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"
 -- L["No, I'll answer them myself"] = "아니요, 직접 답할게요"

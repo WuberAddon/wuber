@@ -4759,6 +4759,18 @@ L["Answered at my price"] = "Respondidas a mi precio"
 L["Wait for two clickers"] = "Esperar a dos ayudantes"
 L["Keep driving"] = "Seguir conduciendo"
 
+-- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
+L["What's new in Wuber 2.8"] = "Novedades de Wuber 2.8"
+L["Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you."] = "Wuber Eats tiene un repartidor gnomo: presiona \"Pedir agua\" o \"Pedir comida\" y un mago te lo lleva."
+L["New to driving? You Drive, You Decide asks a few short questions and sets Wuber up your way."] = "¿Nuevo como conductor? You Drive, You Decide te hace unas preguntas cortas y configura Wuber a tu manera."
+L["Your driver window now stays where you put it, even when the main window opens."] = "Tu ventana de conductor ahora se queda donde la pongas, incluso cuando se abre la ventana principal."
+L["Hungry? Thirsty? Our gnome courier is on it: press Order food or Order water, and a Mage delivers."] = "¿Hambre? ¿Sed? Nuestro repartidor gnomo se encarga: presiona \"Pedir comida\" o \"Pedir agua\" y un mago te lo entrega."
+L["You Drive, You Decide: short stories from a driver's day, and you pick what Wuber does."] = "You Drive, You Decide: historias cortas del día de un conductor, y tú eliges qué hace Wuber."
+L["Park your driver window anywhere. It stays put."] = "Pon tu ventana de conductor donde quieras. Ahí se queda."
+L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats y su repartidor gnomo: pide agua o comida a un mago."
+L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: configura la conducción a tu manera."
+L["Your driver window stays where you put it."] = "Tu ventana de conductor se queda donde la pones."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Alguien pide en el chat de Comercio una invocación a tu lugar. ¿Wuber le susurra por ti?"
 -- L["No, I'll answer them myself"] = "No, respondo yo"

@@ -13,6 +13,7 @@
 --   eats_card_status  an accepted order: the status line and what was ordered, Cancel
 --   eats_console      the Mage console: You can make, mixed ranks in bags, fee, advert
 --   eats_offer        the Mage console with a ranked offer: buyer level, conjure hints, Accept / Decline
+--   home_eats_order   (2.8.0) Ride home with drivers open and the order screen opened from Order water: Order in view
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
@@ -257,6 +258,51 @@ function X.install(L, W)
 	homeScene("home_eats_unavail", "Rider home, nobody online: Wuber Eats card unavailable (longest reason)", { state = "unavailable", reason = "addon" })
 	homeScene("home_eats_mage", "Rider home, nobody online: Wuber Eats card on (Mage)", { state = "on", mage = true, mages = { MAGES[1] } })
 	homeScene("home_eats_on", "Rider home, nobody online: Wuber Eats card on (not Mage)", { state = "on", mage = false, mages = { MAGES[1] } })
+
+	-- (2.8.0 release fix) the maintainer's state: Ride home with drivers open in the list (the tour's "home" scene), a level
+	-- 60 buyer pressed Order water on the gnome card, and the order screen opened inside the list. Order (gold) must stand
+	-- wholly inside the list's visible area by itself, at the normal size as at Wide (tests/eats/order_fold_test.lua proves it
+	-- with a real click; this is the shot the sweep and the languages pass judge).
+	do
+		local b
+		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "home" then b = s break end end
+		if b and type(b.run) == "function" then
+			local e = {}
+			for k, v in pairs(b) do e[k] = v end
+			e.id, e.title, e.video = "home_eats_order", "Rider home, drivers open: the Wuber Eats order screen opened from Order water", nil
+			e.run = function(w, view)
+				local Eats = w.Eats
+				if type(Eats) ~= "table" or type(Eats.OpenOrder) ~= "function" then return "W.Eats is not there" end
+				closeCard()
+				shotStub(w.db, "eatsCard", true)
+				shotStub(w.db, "eatsOff", false)
+				shotStub(Eats, "CardState", function() return "on" end)
+				shotStub(Eats, "IsOn", function() return true end)
+				shotStub(Eats, "Couriers", function() return { MAGES[1] } end)
+				shotStub(Eats, "IsMage", function() return false end)
+				shotStub(Eats, "SignedUp", function() return false end)
+				shotStub(Eats, "SilentText", function() return nil end)
+				shotStub(Eats, "MyOrder", function() return nil end)
+				shotStub(Eats, "MyLevel", function() return 60 end)
+				local r = b.run(w, view)
+				if r ~= true then return r end
+				if not Eats.OpenOrder({ water = true }) then return "the order screen did not open" end
+				if w.UI.RefreshNow then w.UI.RefreshNow() end
+				local home = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.home
+				local card = home and home.content and home.content.wuberEatsCard
+				if not (card and card.shop and card.shop.st.mode == "sheet") then return "the Wuber Eats order screen is not on Ride home" end
+				shown = card
+				return true
+			end
+			local bHide = b.hide
+			e.hide = function(...)
+				closeCard()
+				if bHide then return bHide(...) end
+			end
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = e
+			added[#added + 1] = e.id
+		end
+	end
 	return added
 end
 

@@ -4757,6 +4757,18 @@ L["Answered at my price"] = "Zu meinem Preis beantwortet"
 L["Wait for two clickers"] = "Auf zwei Klicker warten"
 L["Keep driving"] = "Weiterfahren"
 
+-- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
+L["What's new in Wuber 2.8"] = "Neu in Wuber 2.8"
+L["Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you."] = "Wuber Eats hat einen Gnom-Kurier: Drück auf „Wasser bestellen“ oder „Essen bestellen“, und ein Magier bringt es dir."
+L["New to driving? You Drive, You Decide asks a few short questions and sets Wuber up your way."] = "Neu als Fahrer? You Drive, You Decide stellt ein paar kurze Fragen und richtet Wuber so ein, wie du es willst."
+L["Your driver window now stays where you put it, even when the main window opens."] = "Dein Fahrerfenster bleibt jetzt, wo du es hingestellt hast, auch wenn sich das Hauptfenster öffnet."
+L["Hungry? Thirsty? Our gnome courier is on it: press Order food or Order water, and a Mage delivers."] = "Hunger? Durst? Unser Gnom-Kurier ist unterwegs: Drück auf „Essen bestellen“ oder „Wasser bestellen“, und ein Magier liefert."
+L["You Drive, You Decide: short stories from a driver's day, and you pick what Wuber does."] = "You Drive, You Decide: kurze Geschichten aus dem Tag eines Fahrers, und du bestimmst, was Wuber tut."
+L["Park your driver window anywhere. It stays put."] = "Stell dein Fahrerfenster hin, wo du willst. Es bleibt dort."
+L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats und sein Gnom-Kurier: Wasser oder Essen bei einem Magier bestellen."
+L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: Fahren so einrichten, wie du es willst."
+L["Your driver window stays where you put it."] = "Dein Fahrerfenster bleibt, wo du es hinstellst."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Jemand fragt im Handelschat nach einer Beschwörung zu deinem Ort. Soll Wuber ihm für dich flüstern?"
 -- L["No, I'll answer them myself"] = "Nein, ich antworte selbst"

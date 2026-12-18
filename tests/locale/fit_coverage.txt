@@ -418,6 +418,7 @@ drawn	How Wuber finds drivers
 drawn	How Wuber's messages went this session, as counts only: no player names. Wuber never sends this anywhere. Copy it and paste it where you like, for example the Wuber Discord, to help make Wuber faster.
 drawn	How the shift's gold is split
 drawn	How whispers leave
+drawn	Hungry? Thirsty? Our gnome courier is on it: press Order food or Order water, and a Mage delivers.
 drawn	I can click
 drawn	I have a second account to alert
 drawn	I need clickers
@@ -493,6 +494,7 @@ drawn	New best night!
 drawn	New drivers see their first shift in five steps, plus ten driving medals, riders helped, Pioneer Driver progress, and remembered realm type in Settings.
 drawn	New effects for every ride: a new portal opening, riders beamed up, a Thanks for riding moment, and gold effects for Founders.
 drawn	New title
+drawn	New to driving? You Drive, You Decide asks a few short questions and sets Wuber up your way.
 drawn	Next
 drawn	Next stop %s? %s summons there · %s.
 drawn	Next stop rides
@@ -593,6 +595,7 @@ drawn	Other continent
 drawn	Other players show as Rider 1 or Driver 2 in Wuber.
 drawn	Paid too little
 drawn	Parchment
+drawn	Park your driver window anywhere. It stays put.
 drawn	Parsnip the Mage offers 50s for your 1g ride. Should Wuber skip offers like that?
 drawn	Passenger list
 drawn	Passphrase: %s
@@ -908,6 +911,7 @@ drawn	What's new in Wuber 2.4
 drawn	What's new in Wuber 2.5
 drawn	What's new in Wuber 2.6
 drawn	What's new in Wuber 2.7
+drawn	What's new in Wuber 2.8
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand
@@ -933,6 +937,8 @@ drawn	World map: best with the free OpenMap addon.
 drawn	Worth at least %s of your time
 drawn	Worth it at your rate
 drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
+drawn	Wuber Eats and its gnome courier: Order water or Order food from a Mage.
+drawn	Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you.
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
 drawn	Wuber can show the %d you lack and who summons there.
 drawn	Wuber channel (optional)
@@ -962,6 +968,8 @@ drawn	YOU ARE OPEN in %s for %s
 drawn	YOU ARE OPEN · riders see you in %s for %s
 drawn	You
 drawn	You Drive, You Decide
+drawn	You Drive, You Decide: set up driving your way.
+drawn	You Drive, You Decide: short stories from a driver's day, and you pick what Wuber does.
 drawn	You are not listed in the Group Finder
 drawn	You are offline but still listed in the Group Finder
 drawn	You can claim a Pioneer Driver place.
@@ -1006,6 +1014,8 @@ drawn	Your channel works. Quiet times are normal: riders who come online will se
 drawn	Your chat has too many channels. Leave one, and Wuber joins %s by itself.
 drawn	Your crew
 drawn	Your crew isn't complete. Invite your clickers to the group.
+drawn	Your driver window now stays where you put it, even when the main window opens.
+drawn	Your driver window stays where you put it.
 drawn	Your group has %d of %d places taken. Remove finished riders, or raise Group size in Settings.
 drawn	Your messages aren't getting through
 drawn	Your messages come back

@@ -153,6 +153,9 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | whatsnew_list_265 | AutoLayout2.lua | folded+unfolded |
 | whatsnew_list_270 | AutoLayout2.lua | folded+unfolded |
 | whatsnew_list_275 | AutoLayout2.lua | folded+unfolded |
+| whatsnew_list_280a | AutoLayout2.lua | folded+unfolded |
+| whatsnew_list_280b | AutoLayout2.lua | folded+unfolded |
+| whatsnew_list_280c | AutoLayout2.lua | folded+unfolded |
 | console_close_keep | AutoLayout2.lua | folded+unfolded |
 | console_close_line | AutoLayout2.lua | folded+unfolded |
 | console_last_ride_one | AutoLayout2.lua | folded+unfolded |
@@ -236,6 +239,8 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | home_eats_unavail | AutoLayout2.lua | folded+unfolded |
 | home_eats_mage | AutoLayout2.lua | folded+unfolded |
 | home_eats_on | AutoLayout2.lua | folded+unfolded |
+| home_eats_order | AutoLayout2.lua | folded+unfolded |
+| console_yd_first | AutoLayout2.lua | folded |
 | settings_helper_outdated | AutoLayout2.lua | unfolded |
 | stow_shelf | AutoLayout2.lua | folded |
 | stow_stage_lift | AutoLayout2.lua | folded |

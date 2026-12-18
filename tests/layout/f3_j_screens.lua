@@ -216,6 +216,76 @@ function X.install(L, W)
 			if stageGame then restoreStage(stageGame) end
 		end }
 	added[#added + 1] = "whatsnew_list_275"
+	local saved280 -- the 2.8.0 entry the word-set shots put back
+	-- (2.8.0) word set A of the 2.8.0 card opened (its three lines), so every set's words are drawn in the sweep
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "whatsnew_list_280a", side = "rider", unfold = true,
+		title = "What's new card for 2.8.0, word set A, opened by [See what's new], over the phone",
+		run = function(w)
+			w.db.coach = true
+			local okc, Coach = pcall(w.Mod, "UI.Coach")
+			if okc and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+			w.UI.Show("home")
+			local F = w.UI.Fold
+			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+			clearStage(w)
+			if not (type(M.SETS280) == "table" and M.SETS280.A and type(M.NOTES) == "table") then return "UI.WhatsNew has no 2.8.0 word set A" end
+			saved280 = saved280 or { M.NOTES["2.8.0"] }
+			M.NOTES["2.8.0"] = M.SETS280.A
+			if not M.Show("2.8.0", true) then return notShown(M) end
+			return true
+		end,
+		hide = function()
+			M.Hide()
+			if saved280 then M.NOTES["2.8.0"] = saved280[1]; saved280 = nil end
+			if stageGame then restoreStage(stageGame) end
+		end }
+	added[#added + 1] = "whatsnew_list_280a"
+	-- (2.8.0) word set B of the 2.8.0 card opened (its three lines), so every set's words are drawn in the sweep
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "whatsnew_list_280b", side = "rider", unfold = true,
+		title = "What's new card for 2.8.0, word set B, opened by [See what's new], over the phone",
+		run = function(w)
+			w.db.coach = true
+			local okc, Coach = pcall(w.Mod, "UI.Coach")
+			if okc and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+			w.UI.Show("home")
+			local F = w.UI.Fold
+			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+			clearStage(w)
+			if not (type(M.SETS280) == "table" and M.SETS280.B and type(M.NOTES) == "table") then return "UI.WhatsNew has no 2.8.0 word set B" end
+			saved280 = saved280 or { M.NOTES["2.8.0"] }
+			M.NOTES["2.8.0"] = M.SETS280.B
+			if not M.Show("2.8.0", true) then return notShown(M) end
+			return true
+		end,
+		hide = function()
+			M.Hide()
+			if saved280 then M.NOTES["2.8.0"] = saved280[1]; saved280 = nil end
+			if stageGame then restoreStage(stageGame) end
+		end }
+	added[#added + 1] = "whatsnew_list_280b"
+	-- (2.8.0) word set C of the 2.8.0 card opened (its three lines), so every set's words are drawn in the sweep
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "whatsnew_list_280c", side = "rider", unfold = true,
+		title = "What's new card for 2.8.0, word set C, opened by [See what's new], over the phone",
+		run = function(w)
+			w.db.coach = true
+			local okc, Coach = pcall(w.Mod, "UI.Coach")
+			if okc and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+			w.UI.Show("home")
+			local F = w.UI.Fold
+			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+			clearStage(w)
+			if not (type(M.SETS280) == "table" and M.SETS280.C and type(M.NOTES) == "table") then return "UI.WhatsNew has no 2.8.0 word set C" end
+			saved280 = saved280 or { M.NOTES["2.8.0"] }
+			M.NOTES["2.8.0"] = M.SETS280.C
+			if not M.Show("2.8.0", true) then return notShown(M) end
+			return true
+		end,
+		hide = function()
+			M.Hide()
+			if saved280 then M.NOTES["2.8.0"] = saved280[1]; saved280 = nil end
+			if stageGame then restoreStage(stageGame) end
+		end }
+	added[#added + 1] = "whatsnew_list_280c"
 	return added
 end
 

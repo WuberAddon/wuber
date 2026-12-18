@@ -479,6 +479,41 @@ do
 			if M then pcall(M.Hide) end
 			restoreStage(W)
 		end })
+	-- (2.8.0) the three word sets of the 2.8.0 card (A plain, B fun, C short), each opened: the maintainer picks one, so all
+	-- three are looked at; the shown set is put back on hide (UI.WhatsNew.SETS280, NOTES["2.8.0"]; nothing in WuberDB)
+	for _, set in ipairs({ "A", "B", "C" }) do
+		local saved280
+		local function put280(M)
+			if saved280 then M.NOTES["2.8.0"] = saved280[1]; saved280 = nil end
+		end
+		screen({ id = "whatsnew_list_280" .. set:lower(), side = "rider", unfold = true,
+			title = "What's new card for 2.8.0, word set " .. set .. ", opened by [See what's new], over the phone",
+			need = gate("What's new card for 2.8.0, word set " .. set .. " (UI.WhatsNew.SETS280)", function(W)
+				local M = mod(W, "UI.WhatsNew")
+				return haveNews(W) and type(M.NOTES) == "table" and type(M.SETS280) == "table" and M.SETS280[set] ~= nil
+			end),
+			run = function(w)
+				local M = mod(w, "UI.WhatsNew")
+				w.db.coach = true
+				local Coach = mod(w, "UI.Coach")
+				if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+				w.UI.Show("home")
+				local F = w.UI.Fold
+				if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+				undo(function(W) pcall(M.Hide) put280(M) restoreStage(W) end)
+				clearStage(w)
+				saved280 = saved280 or { M.NOTES["2.8.0"] }
+				M.NOTES["2.8.0"] = M.SETS280[set]
+				if not M.Show("2.8.0", true) then return "the What's new card did not show" end
+				return true
+			end,
+			hide = function()
+				local W = L.W()
+				local M = mod(W, "UI.WhatsNew")
+				if M then pcall(M.Hide) put280(M) end
+				restoreStage(W)
+			end })
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -766,6 +801,44 @@ do
 			wait = (timing("home_empty")), maxWait = select(2, timing("home_empty")),
 			ready = hookIf("home_empty", "ready"), post = hookIf("home_empty", "post"), afterShot = hookIf("home_empty", "afterShot") })
 	end
+	-- (2.8.0 release fix) home_eats_order: the tour's "home" (drivers listed) with the order screen opened from Order water
+	-- (Eats.OpenOrder: the screen only, nothing is sent; no row presses Order). The gold Order button must stand whole inside
+	-- Ride home's list, also at the normal size (it was below the list's edge)
+	local homeHide = hookIf("home", "hide")
+	screen({ id = "home_eats_order", side = "rider", unfold = true,
+		title = "Rider home, drivers open: the Wuber Eats order screen opened from Order water",
+		need = gate("Wuber Eats order screen (W.Eats.OpenOrder, the tour's home)", function(W)
+			return haveEats(W) and type(W.Eats.OpenOrder) == "function" and haveTour("home")
+		end),
+		run = function(w, view)
+			local Eats = w.Eats
+			putAway(w)
+			if shotStub(w.db, "eatsCard", true) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(w.db, "eatsOff", false)
+			shotStub(Eats, "CardState", function() return "on" end)
+			shotStub(Eats, "IsOn", function() return true end)
+			shotStub(Eats, "Couriers", function() return { MAGES[1] } end)
+			shotStub(Eats, "IsMage", function() return false end)
+			shotStub(Eats, "SignedUp", function() return false end)
+			shotStub(Eats, "SilentText", function() return nil end)
+			shotStub(Eats, "MyOrder", function() return nil end)
+			shotStub(Eats, "MyLevel", function() return 60 end)
+			local r = runOf("home")(w, view)
+			if r ~= true then return r end
+			if not Eats.OpenOrder({ water = true }) then return "the order screen did not open" end
+			if w.UI.RefreshNow then w.UI.RefreshNow() end
+			local home = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.home
+			local card = home and home.content and home.content.wuberEatsCard
+			if not (card and card.shop and card.shop.st.mode == "sheet") then return "the Wuber Eats order screen is not on Ride home" end
+			shown = card
+			return true
+		end,
+		hide = function(...)
+			putAway(L.W())
+			if homeHide then return homeHide(...) end
+		end,
+		wait = (timing("home")), maxWait = select(2, timing("home")),
+		ready = hookIf("home", "ready"), post = hookIf("home", "post"), afterShot = hookIf("home", "afterShot") })
 end
 
 ---------------------------------------------------------------------------
@@ -4306,6 +4379,31 @@ screen({ id = "yd_grip", side = "driver", title = "The floating driver window wi
 		local W = L.W()
 		local m = W.UI and W.UI.drive and W.UI.drive.mini
 		if m then pcall(m.Hide, m) end
+	end })
+
+-- (2.8.0 fix) the first page over the open Drive tab, as the Open click shows it (the card once drew under the docked big button)
+screen({ id = "console_yd_first", side = "driver", title = "You Drive, You Decide: the first page over the open Drive tab (window and docked button behind it)",
+	need = gate("the drivers' first-time setup over the Drive tab (UI.Driver.Decide's tourShow, the tour's console_closed)", function(W)
+		local okm, M = pcall(W.Mod, "UI.Driver.Decide")
+		return okm and type(M) == "table" and type(M.tourShow) == "function" and haveTour("console_closed")
+	end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local M0 = w.Mod("UI.Driver.Decide")
+		M0.tourShow(0)
+		-- the row checks itself: nothing of the window drawn over the card (UI.Driver.Decide's coveredBy)
+		local M = w.Mod("UI.Driver.Decide")
+		local c = type(M.card) == "function" and M.card()
+		if not (c and c:IsShown()) then return "the setup did not show over the Drive tab" end
+		local over = type(M.coveredBy) == "function" and M.coveredBy(c)
+		if over then return "drawn over the setup: " .. over end
+		return true
+	end,
+	hide = function()
+		local W = L.W()
+		local okm, M = pcall(W.Mod, "UI.Driver.Decide")
+		if okm and type(M) == "table" and type(M.tourHide) == "function" then pcall(M.tourHide) end
 	end })
 
 ---------------------------------------------------------------------------

@@ -29,6 +29,13 @@ local LIST = {
 	{ kind = "boxes", key = "^Earnings%.lua:%d+ empty over Earnings%.lua:%d+ cells", reason = "empty Earnings: the 'Open for a few hours' note is drawn on the empty heatmap on purpose" },
 	{ kind = "straddle", key = "^Earnings%.lua:%d+.- straddles Earnings%.lua:%d+.-cells", reason = "empty Earnings: the 'Open for a few hours' note is drawn on the empty heatmap on purpose" },
 	{ kind = "boxes", screen = "^bug_window", key = "^Bug%.lua:%d+", detail = "half over Home%.lua:%d+", reason = "Report a bug is a full-height sheet over the phone (design round 2): the Home card under it is hidden whole by the sheet's solid fill, which the box check does not know" },
+	-- (2.8.0 fix) "You Drive, You Decide" over the open Drive tab (console_yd_first): where the card fits over the phone's screen it is
+	-- placed there whole, above the window and its docked big button (else beside the handset); the console under it is covered
+	-- on purpose (the card takes the clicks and nothing is sent while it shows), and the shot counts the console's words with the card's
+	{ kind = "covered", screen = "^console_yd_first/", detail = "WuberYouDecide", reason = "the setup card lies whole over the phone's screen when it fits there: the Drive console under it is covered on purpose (2.8.0)" },
+	{ kind = "covered", screen = "^console_yd_first/", detail = "Decide%.lua:%d+", reason = "the setup card's own buttons over the Drive console under it (the card lies over the phone's screen on purpose, 2.8.0)" },
+	{ kind = "windows", screen = "^console_yd_first/", key = "^WuberYouDecide", reason = "the setup card lies whole over the phone's screen when it fits there (above the window, opaque), never across its edge (2.8.0)" },
+	{ kind = "words", screen = "^console_yd_first/", reason = "the Drive console behind the setup card is counted with the card's words (a scene with the window behind it, 2.8.0)" },
 	-- (job 211, the covered kind: a button covered at its centre by another frame that takes the mouse)
 	{ kind = "covered", key = "^WuberMinimapButton covered by", reason = "the phone window lies over the minimap button at a big window size (ordinary window layering, as the windows entry below: the button stays on the minimap's rim)" },
 	{ kind = "covered", screen = "^tipcard", reason = "the login tip is a sheet over Home's page (design round 2): the Home buttons under it are covered on purpose, the sheet takes the clicks" },
@@ -170,6 +177,11 @@ local LIST = {
 	{ kind = "art", key = "^Bug%.lua:%d+.- over portal", known = "bug report: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
 	-- (2.6.2 step 14) empty Ride home below the Wuber Eats card scrolls in the folded view when the stack exceeds the clip
 	{ kind = "clipped", screen = "^home_eats_.*/folded$", key = "^Home%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame %(bottom", reason = "empty Ride home below the Wuber Eats card scrolls in the folded view when the stack is taller than the clip; whole once scrolled into view" },
+	-- (2.8.0 release fix) the order screen opened inside Ride home's list (tests/layout/eats_screens.lua home_eats_order): the list
+	-- scrolls itself so the gold Order button stands whole and clear of the edge fades (tests/eats/order_fold_test.lua); at the
+	-- normal size the screen is taller than the list, so a line of it can lie across an edge. Only the screen's text lines (Tokens),
+	-- never the Order button's own label
+	{ kind = "clipped", screen = "^home_eats_order/", key = "^Shop%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame", reason = "the Wuber Eats order screen in Ride home's scrolled list: the list brings Order into view, and a line above or under it can lie across the list's edge (the edge fades) as in any scrolled list; whole once scrolled" },
 	{ kind = "words", screen = "^settings_helper_outdated/unfolded", reason = "Settings > Driving scrolled to List me with the outdated Wuber Helper line (2.6.4 step 07h, maintainer yes 11 Dec 2026): 125 words against 120; waits for the Settings rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^pioneer_credits", reason = "the Settings Pioneer credits page (pioneer_credits and pioneer_credits_one, 2.6.4 step 04c, maintainer's yes of 11 Dec): waits for its rewrite (the word rule, plan 3)" },
 }
