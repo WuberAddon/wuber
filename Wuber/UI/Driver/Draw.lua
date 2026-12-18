@@ -133,114 +133,6 @@ function D.PaintFuel(g)
 	g.colour = n and colour or "off"
 end
 
-local function drawStatus(v)
-	local s = v.status
-	D.PaintFuel(s.fuel)
-	local key = inCombat() and "combat" or (IsOpen() and ((IsPaused() or dr("AutoPauseReason") ~= nil) and "paused" or "open") or "closed") -- (2.4.9) the automatic pause counts as a pause, as on the fuel
-	local helper = D.Role() == "helper"
-	if helper and key == "closed" then key = "open" end
-	local raid = RaidMode()
-	if raid and key ~= "combat" then key = "r" .. key end
-	local st = STATUS[key]
-	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true, W.myKey) -- mine, left of the dot
-	if pb then pb:ClearAllPoints() pb:SetPoint("LEFT", s, "LEFT", 0, 0) end
-	if (s.pioneerShift or 0) ~= (pb and 20 or 0) then
-		s.pioneerShift = pb and 20 or 0
-		s.dot:ClearAllPoints()
-		s.dot:SetPoint("LEFT", s, "LEFT", 4 + s.pioneerShift, 0)
-	end
-	s.dot:SetVertexColor(T.RGB(st[2]))
-	s.halo:SetVertexColor(T.RGB(st[2], 0.45))
-	s.halo:SetShown(key ~= "closed" and key ~= "rclosed") -- hidden when closed, never an alpha change
-	-- (arcane fx) the wisp swarm circling the status dot while the service is open: a light accent drawn on Full only
-	-- (W.FX hides it on Light / Off / Reduce motion), a plain click-through frame with no text; made on first use
-	local wantWisps = key == "open" or key == "ropen"
-	if wantWisps and not s.wisps and W.FX and type(W.FX.Flipbook) == "function" then
-		-- inside a box that clips it round the dot (4 either side, the strip's height), so it never hangs past the strip
-		-- or over a Pioneer's badge or the status word; placed below, with the dot
-		local box = type(W.FX.Clip) == "function" and W.FX.Clip(s) or s
-		if box ~= s then
-			box:SetWidth(18)
-			s.wispBox = box
-		end
-		local okW, wisps = pcall(W.FX.Flipbook, box, "wisp_swarm", 28)
-		if okW and wisps then
-			wisps:SetPoint("CENTER", s.dot, "CENTER", 0, 0)
-			wisps:SetAlpha(0.7)
-			s.wisps = wisps
-		end
-	end
-	if s.wispBox then
-		s.wispBox:ClearAllPoints()
-		s.wispBox:SetPoint("TOPLEFT", s, "TOPLEFT", s.pioneerShift or 0, 0)
-		s.wispBox:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", s.pioneerShift or 0, 0)
-	end
-	if s.wisps then setShown(s.wisps, wantWisps) end
-	local c = Char()
-	local cap = c and S(c.captain) or nil
-	local lastRide = not helper and not raid and key ~= "combat" and dr("LastRide") == true
-	local word
-	if helper then
-		word = W.Lf("%s's crew", cap and cap ~= "" and StateMod.crewName(cap) or W.L["Your captain"])
-	elseif lastRide then
-		local left = N(dr("UnfinishedCount")) or 0
-		if left == 0 then left = N(dr("LastRideOwed")) or 0 end -- (#920) only the thank-you or uninvite is left
-		word = W.Plural(left, "Last ride: %d rider to go", "Last ride: %d riders to go")
-	else
-		word = st[1]
-	end
-	s.word:SetText(word)
-	s.word:SetTextColor(T.RGB((key == "closed" or key == "rclosed") and "muted" or "white"))
-	-- (round 9) no "· " before the fare: the pill and its chevron set it apart (and the room is tight)
-	if raid then
-		if not helper then s.word:SetText(st[1]) end
-		v.fare.text:SetText(T.Code("glow") .. W.L["No charge"] .. "|r")
-		setShown(v.fare, not helper)
-		s.gold:SetText(tostring(D.RaidTonight()))
-		s.rides:SetText(W.L["summoned tonight"])
-		s.todayRides = nil
-		layStatus(v)
-		return
-	end
-	-- 2+ stations: one price, each Warlock summons where they stand
-	local nst = #D.Stations()
-	v.fare.text:SetText(nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(Price()) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(Price()) .. "|r", W.PlaceLabel(Dest())))
-	setShown(v.fare, not helper)
-	local rides, copper = D.Today()
-	s.gold:SetText(copper > 0 and money(copper) or "0g")
-	s.rides:SetText(W.Lf("today (%s)", rides))
-	s.todayRides = rides
-	layStatus(v)
-end
-
--- the hero card follows the plan: lit violet for a click, an amber or red rim while waiting
--- or for the portal, dimmer while idle ({ glow, glow alpha, rim, rim alpha, how lit })
-local HERO = {
-	go = { "accent", 0.5, "glow", 0.95, 1 }, wait = { "amber", 0.22, "amber", 0.6, 0.75 },
-	alert = { "red", 0.4, "red", 0.85, 0.7 }, off = { "accent", 0.16, "glow", 0.3, 0.42 },
-}
-D.HERO_LOOK = HERO -- (the floating button's face reads the same table)
-
--- one sweep of light across the card (position only, 0.65 s)
-local function sweep(hero)
-	if T.FxLevel and T.FxLevel() == "off" then return end
-	local t0 = now()
-	local travel = SLOT_W - 90
-	hero.shine:SetVertexColor(T.RGB("white"))
-	hero.shine:Show()
-	safeScript(hero, "OnUpdate", function(self)
-		local p = (now() - t0) / 0.65
-		if p >= 1 then
-			self.shine:SetAlpha(0)
-			self.shine:Hide()
-			self:SetScript("OnUpdate", nil)
-			return
-		end
-		self.shine:SetPoint("LEFT", self, "LEFT", travel * p, 0)
-		self.shine:SetAlpha(0.25 * math.sin(math.pi * p))
-	end)
-end
-
 local drawEpoch, themeHooked = 0, false
 local function bumpDrawEpoch() drawEpoch = drawEpoch + 1 end
 W.Listen("FONT_READY", bumpDrawEpoch)
@@ -285,6 +177,149 @@ local function wordsAt(fs, text)
 		fs.wuberWordsEpoch = drawEpoch
 		fs:SetText(text)
 	end
+end
+
+-- (2.8.2) A frame only this file places is anchored again only when its anchor, offsets or the theme / font epoch differ.
+local function placeAt(f, point, rel, x, y)
+	local at = f.wuberAt
+	if not at then
+		at = {} -- (a table, so a walk over the widget's fields does not wander off to the frame it is anchored to)
+		f.wuberAt = at
+	end
+	if at.epoch == drawEpoch and at.point == point and at.rel == rel and at.x == x and at.y == y then return end
+	at.epoch, at.point, at.rel, at.x, at.y = drawEpoch, point, rel, x, y
+	f:ClearAllPoints()
+	f:SetPoint(point, rel, point, x, y)
+end
+
+-- shown or hidden only when what this file last asked for differs (frames nothing else shows or hides)
+local function showAt(f, on)
+	on = on and true or false
+	if f.wuberOn == on and f.wuberOnEpoch == drawEpoch then return end
+	f.wuberOn, f.wuberOnEpoch = on, drawEpoch
+	setShown(f, on)
+end
+
+-- a texture's tint (SetVertexColor) and a label's colour, set again only when the colour or the epoch differ
+local function vertexAt(x, r, g, b, a)
+	if x.wuberVertEpoch == drawEpoch and x.wuberVertR == r and x.wuberVertG == g and x.wuberVertB == b and x.wuberVertA == a then return end
+	x.wuberVertEpoch, x.wuberVertR, x.wuberVertG, x.wuberVertB, x.wuberVertA = drawEpoch, r, g, b, a
+	x:SetVertexColor(r, g, b, a)
+end
+local function textColourAt(x, r, g, b, a)
+	if x.wuberTintEpoch == drawEpoch and x.wuberTintR == r and x.wuberTintG == g and x.wuberTintB == b and x.wuberTintA == a then return end
+	x.wuberTintEpoch, x.wuberTintR, x.wuberTintG, x.wuberTintB, x.wuberTintA = drawEpoch, r, g, b, a
+	x:SetTextColor(r, g, b, a)
+end
+
+local function drawStatus(v)
+	ensureDrawHooks()
+	local s = v.status
+	D.PaintFuel(s.fuel)
+	local key = inCombat() and "combat" or (IsOpen() and ((IsPaused() or dr("AutoPauseReason") ~= nil) and "paused" or "open") or "closed") -- (2.4.9) the automatic pause counts as a pause, as on the fuel
+	local helper = D.Role() == "helper"
+	if helper and key == "closed" then key = "open" end
+	local raid = RaidMode()
+	if raid and key ~= "combat" then key = "r" .. key end
+	local st = STATUS[key]
+	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true, W.myKey) -- mine, left of the dot
+	if pb then pb:ClearAllPoints() pb:SetPoint("LEFT", s, "LEFT", 0, 0) end
+	if (s.pioneerShift or 0) ~= (pb and 20 or 0) then
+		s.pioneerShift = pb and 20 or 0
+		s.dot:ClearAllPoints()
+		s.dot:SetPoint("LEFT", s, "LEFT", 4 + s.pioneerShift, 0)
+	end
+	vertexAt(s.dot, T.RGB(st[2]))
+	vertexAt(s.halo, T.RGB(st[2], 0.45))
+	showAt(s.halo, key ~= "closed" and key ~= "rclosed") -- hidden when closed, never an alpha change
+	-- (arcane fx) the wisp swarm circling the status dot while the service is open: a light accent drawn on Full only
+	-- (W.FX hides it on Light / Off / Reduce motion), a plain click-through frame with no text; made on first use
+	local wantWisps = key == "open" or key == "ropen"
+	if wantWisps and not s.wisps and W.FX and type(W.FX.Flipbook) == "function" then
+		-- inside a box that clips it round the dot (4 either side, the strip's height), so it never hangs past the strip
+		-- or over a Pioneer's badge or the status word; placed below, with the dot
+		local box = type(W.FX.Clip) == "function" and W.FX.Clip(s) or s
+		if box ~= s then
+			box:SetWidth(18)
+			s.wispBox = box
+		end
+		local okW, wisps = pcall(W.FX.Flipbook, box, "wisp_swarm", 28)
+		if okW and wisps then
+			wisps:SetPoint("CENTER", s.dot, "CENTER", 0, 0)
+			wisps:SetAlpha(0.7)
+			s.wisps = wisps
+		end
+	end
+	if s.wispBox and (s.wispPlaced ~= (s.pioneerShift or 0) or s.wispPlacedEpoch ~= drawEpoch) then
+		s.wispPlaced, s.wispPlacedEpoch = s.pioneerShift or 0, drawEpoch
+		s.wispBox:ClearAllPoints()
+		s.wispBox:SetPoint("TOPLEFT", s, "TOPLEFT", s.pioneerShift or 0, 0)
+		s.wispBox:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", s.pioneerShift or 0, 0)
+	end
+	if s.wisps then setShown(s.wisps, wantWisps) end
+	local c = Char()
+	local cap = c and S(c.captain) or nil
+	local lastRide = not helper and not raid and key ~= "combat" and dr("LastRide") == true
+	local word
+	if helper then
+		word = W.Lf("%s's crew", cap and cap ~= "" and StateMod.crewName(cap) or W.L["Your captain"])
+	elseif lastRide then
+		local left = N(dr("UnfinishedCount")) or 0
+		if left == 0 then left = N(dr("LastRideOwed")) or 0 end -- (#920) only the thank-you or uninvite is left
+		word = W.Plural(left, "Last ride: %d rider to go", "Last ride: %d riders to go")
+	else
+		word = st[1]
+	end
+	wordsAt(s.word, word)
+	textColourAt(s.word, T.RGB((key == "closed" or key == "rclosed") and "muted" or "white"))
+	-- (round 9) no "· " before the fare: the pill and its chevron set it apart (and the room is tight)
+	if raid then
+		-- (2.8.2) the state words are already set above (a raid has no last ride, so a driver's word is st[1] there too)
+		wordsAt(v.fare.text, T.Code("glow") .. W.L["No charge"] .. "|r")
+		showAt(v.fare, not helper)
+		wordsAt(s.gold, tostring(D.RaidTonight()))
+		wordsAt(s.rides, W.L["summoned tonight"])
+		s.todayRides = nil
+		layStatus(v)
+		return
+	end
+	-- 2+ stations: one price, each Warlock summons where they stand
+	local nst = #D.Stations()
+	wordsAt(v.fare.text, nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(Price()) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(Price()) .. "|r", W.PlaceLabel(Dest())))
+	showAt(v.fare, not helper)
+	local rides, copper = D.Today()
+	wordsAt(s.gold, copper > 0 and money(copper) or "0g")
+	wordsAt(s.rides, W.Lf("today (%s)", rides))
+	s.todayRides = rides
+	layStatus(v)
+end
+
+-- the hero card follows the plan: lit violet for a click, an amber or red rim while waiting
+-- or for the portal, dimmer while idle ({ glow, glow alpha, rim, rim alpha, how lit })
+local HERO = {
+	go = { "accent", 0.5, "glow", 0.95, 1 }, wait = { "amber", 0.22, "amber", 0.6, 0.75 },
+	alert = { "red", 0.4, "red", 0.85, 0.7 }, off = { "accent", 0.16, "glow", 0.3, 0.42 },
+}
+D.HERO_LOOK = HERO -- (the floating button's face reads the same table)
+
+-- one sweep of light across the card (position only, 0.65 s)
+local function sweep(hero)
+	if T.FxLevel and T.FxLevel() == "off" then return end
+	local t0 = now()
+	local travel = SLOT_W - 90
+	hero.shine:SetVertexColor(T.RGB("white"))
+	hero.shine:Show()
+	safeScript(hero, "OnUpdate", function(self)
+		local p = (now() - t0) / 0.65
+		if p >= 1 then
+			self.shine:SetAlpha(0)
+			self.shine:Hide()
+			self:SetScript("OnUpdate", nil)
+			return
+		end
+		self.shine:SetPoint("LEFT", self, "LEFT", travel * p, 0)
+		self.shine:SetAlpha(0.25 * math.sin(math.pi * p))
+	end)
 end
 
 -- the slot's own words show only while no big button is docked over it (noLine: idle or closed draws no line)
@@ -1120,17 +1155,16 @@ local function drawQueue(v, y, t)
 	local c = v.scroll.content
 	local all = Queue()
 	local helper = D.Role() == "helper"
-	v.qhead:ClearAllPoints()
-	v.qhead:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-	v.qhead:SetText(W.L["Riders"])
-	v.qhead:Show()
-	v.qcount:Show()
+	placeAt(v.qhead, "TOPLEFT", c, PAD + 4, -y)
+	wordsAt(v.qhead, W.L["Riders"])
+	showAt(v.qhead, true)
+	showAt(v.qcount, true)
 	local waiting, asking = 0, 0
 	for _, x in ipairs(all) do
 		if x.state == "lead" then asking = asking + 1
 		elseif x.state ~= "paid" and x.state ~= "done" then waiting = waiting + 1 end
 	end
-	v.qcount:SetText(#all == 0 and "" or (waiting > 0 and W.Lf("%d in progress", waiting) or (asking > 0 and W.Plural(asking, "%d asking", "%d asking") or "")))
+	wordsAt(v.qcount, #all == 0 and "" or (waiting > 0 and W.Lf("%d in progress", waiting) or (asking > 0 and W.Plural(asking, "%d asking", "%d asking") or "")))
 	local countRoom, extraY = 200, 0
 	if type(D.PlaceReplyChip) == "function" then countRoom, extraY = D.PlaceReplyChip(v, c, y, PAD, SLOT_W) end
 	T.Fit(v.qcount)
@@ -1149,8 +1183,7 @@ local function drawQueue(v, y, t)
 		local glassX = math.min(190, math.ceil(cw) + 6)
 		local glassFits = not v.replyChip or not v.replyChip:IsShown() or (extraY or 0) > 0 or (glassX + 22 <= countRoom)
 		if queued and glassFits then
-			v.qglass:ClearAllPoints()
-			v.qglass:SetPoint("LEFT", v.qcount, "LEFT", glassX, 0)
+			placeAt(v.qglass, "LEFT", v.qcount, glassX, 0)
 		end
 		setShown(v.qglass, queued and glassFits and not D.SheetOpen())
 	end
@@ -1169,8 +1202,8 @@ local function drawQueue(v, y, t)
 			r.c, r.rowSig, r.placedY = nil, nil, nil
 		end
 		hideCards(v, 1)
-		v.more:Hide()
-		v.coach:Hide()
+		showAt(v.more, false)
+		showAt(v.coach, false)
 		local open = IsOpen() or helper
 		if #all > 0 and D.StayLine then D.StayLine(true, t) end
 		local raidUp = v.raidCard and type(v.raidCard.IsShown) == "function" and call(v.raidCard.IsShown, v.raidCard) == true
@@ -1241,14 +1274,13 @@ local function drawQueue(v, y, t)
 	-- the one-time coach tip: hold a name for options
 	local db = W.db
 	if db and not db.holdTip then
-		v.coach:ClearAllPoints()
-		v.coach:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-		v.coach:Show()
+		placeAt(v.coach, "TOPLEFT", c, PAD + 4, -y)
+		showAt(v.coach, true)
 		y = y + 18
 		v.coachShown = (v.coachShown or 0) + 1
 		if v.coachShown > 40 then db.holdTip = true end
 	else
-		v.coach:Hide()
+		showAt(v.coach, false)
 	end
 	-- (decisions I, FAB-10) a row for every listed rider: rows past the first MAX_ROWS are made here, on demand
 	-- (plain Buttons, nothing secure); the page's own scroll reaches them. "+N more" stays for a row that cannot be made.
@@ -1267,11 +1299,13 @@ local function drawQueue(v, y, t)
 		local r = v.rows[i]
 		if i <= n then
 			D.FlatRow(r) -- (look 2.6) the card below is the rows' fill
+			r.paintH = nil
 			D.PaintRow(r, list[i], t)
 			-- (2.3.2, S6; r19 tour 43) a row that would straddle the bottom of the list (cut in half by the tab bar) starts below it
 			-- instead: the fade says there is more, a scroll brings it in. (look 2.6) Always now, not only under the demand line or
 			-- the PvP warning: the rows touch in one card, so a cut row cut the card, and a sheet over the console lay over half a row.
-			local rh = N(r:GetHeight()) or QROW_H -- (design 3) a row with a third line of chips is taller
+			-- (2.8.2) a row the paint left alone says its height (r.paintH, read once there); else it is read here
+			local rh = r.paintH or N(r:GetHeight()) or QROW_H -- (design 3) a row with a third line of chips is taller
 			if i > 1 and view > 0 and y < view - 2 and y + rh > view - 2 then
 				y = view
 				seg = nil -- (look 2.6) a new card from here
@@ -1296,13 +1330,12 @@ local function drawQueue(v, y, t)
 	layCards(v, segs)
 	if n > 0 then y = y + QROW_GAP end -- the gap under the card, as under the last row before
 	if #list > n then
-		v.more:ClearAllPoints()
-		v.more:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-		v.more:SetText(W.Lf("+%d more", #list - n))
-		v.more:Show()
+		placeAt(v.more, "TOPLEFT", c, PAD, -y)
+		wordsAt(v.more, W.Lf("+%d more", #list - n))
+		showAt(v.more, true)
 		y = y + 20
 	else
-		v.more:Hide()
+		showAt(v.more, false)
 	end
 	return y + 8
 end
@@ -1451,7 +1484,11 @@ local function drawCrew(v, y)
 end
 
 local function hideSell(v)
-	for _, f in ipairs({ v.qhead, v.qcount, v.empty, v.coach, v.crewHead, v.shards }) do f:Hide() end
+	for _, f in ipairs({ v.empty, v.crewHead, v.shards }) do f:Hide() end
+	-- (2.8.2) the three drawQueue keeps shown or hidden by showAt are hidden through it, so what it remembers stays true
+	showAt(v.qhead, false)
+	showAt(v.qcount, false)
+	showAt(v.coach, false)
 	if v.replyChip then v.replyChip:Hide() end
 	hideCards(v, 1)
 	hideNames(v)
@@ -1637,8 +1674,7 @@ local function drawBusiness(v, y)
 		if need <= BUSINESS.above - BUSINESS.least then top = top - need else top = top + (moved - hTop) end
 	end
 	y = top + lead
-	g:ClearAllPoints()
-	g:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	placeAt(g, "TOPLEFT", v.scroll.content, PAD, -y)
 	return y + (N(g.height) or 0)
 end
 
@@ -1855,8 +1891,7 @@ local function drawOpenHeader(v, y)
 		v.openHeaderTook = nil
 		return y
 	end
-	card:ClearAllPoints()
-	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	placeAt(card, "TOPLEFT", v.scroll.content, PAD, -y)
 	v.openHeaderTook = h + (h <= 22 and 4 or 8)
 	return y + v.openHeaderTook
 end
