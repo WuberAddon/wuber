@@ -358,6 +358,7 @@ local MINI_H = 300
 -- (round 31, HUNT-94) the console's own measures (UI.Driver.Mini, its units): 8 above the rows, 48 a row, 16 the
 -- "+N more" line and 38 the pills; at most four rows
 local MINI = { rows = 4, row = 48, base = 90 } -- (base: the foot's two lines, Pause / Close and Main window)
+local winBoxBuf = {}
 local function windowBox()
 	local win = WuberFrame
 	if type(win) ~= "table" or type(win.IsShown) ~= "function" or not win:IsShown() then return nil end
@@ -368,7 +369,11 @@ local function windowBox()
 	local bz = N(ph.bezel) or 8
 	local top = bz + (N(ph.status) or 26)
 	local bot = bz + (N(ph.home) or 15)
-	return { (l - bz) * we / ue, (r + bz) * we / ue, (bt - bot) * we / ue, (tp + top) * we / ue }
+	winBoxBuf[1] = (l - bz) * we / ue
+	winBoxBuf[2] = (r + bz) * we / ue
+	winBoxBuf[3] = (bt - bot) * we / ue
+	winBoxBuf[4] = (tp + top) * we / ue
+	return winBoxBuf
 end
 
 -- (round 244, HUNT-07) the phone's clickable controls now (every shown, mouse-taking Button or CheckButton under the
@@ -1451,9 +1456,12 @@ end)
 
 -- the docked button follows its slot while the window moves or scrolls (cheap: a signature)
 W.OnLogin(function()
+	local watchTicks = 0
 	W.Every(0.25, function()
 		local b = DR.button
 		if not b or W.InCombat() then return end
+		watchTicks = watchTicks + 1
+		if not state.docked and not state.dragging and (not DR.customers or next(DR.customers) == nil) and watchTicks % 4 ~= 0 then return end
 		-- docked: follow the slot; floating: follow the window (S1) so the two never overlap.
 		-- the box settles while docked too, so undocking never uses an old one
 		local moved = settleWindow(false)

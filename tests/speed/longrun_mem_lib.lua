@@ -11,7 +11,7 @@ M.FLOOR_GROWTH_LIMIT_KB = 1024
 M.IDLE_RATE_LIMIT_KB_MIN = 1024
 M.DEFAULT_TOTAL_MIN = tonumber(os.getenv("WUBER_LONGRUN_MINUTES") or "") or 360 -- 6 hours
 M.INTERVAL_MIN = 10
-M.RELOAD_AT_MIN = 180 -- hour 3
+M.RELOAD_AT_MIN = 181 -- hour 3 (non-multiple of INTERVAL_MIN=10 so it runs inside the loop)
 M.FRAME_STEP = tonumber(os.getenv("WUBER_LONGRUN_FRAMESTEP") or "") or 1.0
 
 local ZONES = {
@@ -110,7 +110,7 @@ local function setupRoleClient(w, T, role, c)
 	return c
 end
 
-local function injectMinuteTraffic(w, c, role, minute, proto)
+local function injectMinuteTraffic(w, c, role, minute, proto, idleProbe)
 	local di = ((minute - 1) % #DRIVER_NAMES) + 1
 	local mi = ((minute - 1) % #MAGE_NAMES) + 1
 	local ci = ((minute - 1) % #CHATTER_NAMES) + 1
@@ -142,8 +142,8 @@ local function injectMinuteTraffic(w, c, role, minute, proto)
 		c:fire("CHAT_MSG_CHANNEL", line, who, "", "2. " .. chan, who, "", 2, 2, chan, 0, minute * 10 + j)
 	end
 
-	-- 4. Role-specific whispers / addon traffic
-	if role == "driver" or role == "clicker" then
+	-- 4. Role-specific whispers / addon traffic (paused during the idle churn probe)
+	if not idleProbe and (role == "driver" or role == "clicker") then
 		local asker = CHATTER_NAMES[ci]
 		w:inject(asker, "Q~" .. proto .. "~0", "WHISPER", c, c.W.PREFIX)
 		if minute % 2 == 0 then
@@ -243,7 +243,7 @@ function M.run(T, role)
 			fullGC()
 			collectgarbage("stop")
 			local beforeProbe = collectgarbage("count")
-			injectMinuteTraffic(w, c, role, minute, proto)
+			injectMinuteTraffic(w, c, role, minute, proto, true)
 			w:advance(60)
 			local afterProbe = collectgarbage("count")
 			collectgarbage("restart")
