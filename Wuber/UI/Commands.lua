@@ -26,7 +26,7 @@
 -- "/wuber why" lists what is hidden right now (the tip card, Skip the bird, ...) and the first rule that hides each, one line each.
 --
 -- Older words still work, quietly, and are not advertised anywhere:
---   drive [on|off], price 50s, ping, map, minimap, status, test (the self-test's summary), findlog [clear], improve [clear]
+--   drive [on|off], price 50s, ping, map, minimap, status, mem, test (the self-test's summary), findlog [clear], improve [clear]
 --   emblem [1|2|3|preview|stop|on|off|mine on|off] (the Pioneers' emblem: FX.Emblem)
 --
 -- W.SelfTest() -> { { name, ok, detail }, ... }: what this game client supports, for
@@ -360,6 +360,28 @@ local function status()
 	end
 	local n = W.net
 	say(W.Lf("Messages: %s sent, %s heard, %s failed, %s waiting.", n.sent, n.heard, n.failed, W.QueueLength()))
+end
+
+-- /wuber mem: Wuber's own memory usage from the game client.
+local function mem()
+	local update = _G["UpdateAddOnMemoryUsage"]
+	local get = _G["GetAddOnMemoryUsage"]
+	if type(update) ~= "function" or type(get) ~= "function" then
+		say(W.L["Memory usage isn't available right now."])
+		return
+	end
+	pcall(update)
+	local ok, kb = pcall(get, "Wuber")
+	kb = ok and num(kb) or nil
+	if not kb or kb < 0 then
+		say(W.L["Memory usage isn't available right now."])
+		return
+	end
+	if kb >= 1024 then
+		say(W.Lf("Wuber memory: %.2f MB (%d KB).", kb / 1024, math.floor(kb + 0.5)))
+	else
+		say(W.Lf("Wuber memory: %.0f KB.", kb))
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -699,6 +721,8 @@ local function run(msg)
 		toggleSetting("minimapHidden", W.L["Minimap button"], true)
 	elseif cmd == "status" then
 		status()
+	elseif cmd == "mem" then
+		mem()
 	elseif cmd == "test" then
 		selfTest()
 	elseif cmd == "tips" then
