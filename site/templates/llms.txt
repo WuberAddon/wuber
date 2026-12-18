@@ -50,6 +50,7 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 - Sell summons for gold as a Warlock (pricing, taking less gold, calculator): {{base}}guides/sell-summons/
 - Timed shifts, Last ride, one-click Reply and streaks: {{base}}guides/timed-shifts/
 - Take the next rider while one is on the way (up to 2 riders can book, place in line, crew Warlocks): {{base}}guides/take-the-next-rider/
+- Oops, wrong invite (undo an automatic invite, who can use it, inviting them later): {{base}}guides/wrong-invite-oops/
 - Clicking the summoning portal, the Clickers tab, Crew on call and raid summons: {{base}}guides/clickers/
 - Summon macros and "123" queues compared with Wuber (with an advert builder): {{base}}guides/summon-macros/
 - Running your own summoning crew on several accounts: {{base}}guides/multibox-summoning/
