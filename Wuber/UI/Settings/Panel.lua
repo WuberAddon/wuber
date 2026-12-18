@@ -237,10 +237,20 @@ local function build(win)
 	st.drive = drive
 	st.secY.driving = { drive, 0 }
 	local dy = 6
+	-- (2.8.0) "You Drive, You Decide" asked again, at the top of Driving (UI.Driver.Decide); the rows it asks about carry its mark
+	local setupRow
+	setupRow, dy = row(drive, dy, W.L["You Drive, You Decide"], W.L["What Wuber does for you while you drive, one question at a time."],
+		W.L["Asks again, one question at a time, what Wuber does for you while you drive. Your answers are these settings. Nothing is sent while it is open."], nil, nil,
+		{ right = "button", value = W.L["Run the setup again"], onClick = function()
+			local d = W.Driver
+			if type(d) == "table" and type(d.ShowSetup) == "function" then call(d.ShowSetup, "again") end
+		end })
+	st.controls["drive.youDecide"] = setupRow.button
 	dy = optToggle(drive, dy, "autoInvite", W.L["Invite riders who whisper me"], W.L["Whispers and Wuber app requests."],
 		W.L["Invites whisperers and app requests, 1.5 s apart. A place you don't summon to waits in your list. Off: click a name to invite."])
 	st.notes = st.notes or {}
 	dy, st.notes.autoInvite = RowsMod.noteUnder(st.controls["drive.autoInvite"], dy, RowsMod.NOTES.inviteNote) -- (quick wins)
+	dy = RowsMod.markYouDecide(st.controls["drive.autoInvite"], dy) -- (2.8.0)
 	dy = toggleRow(drive, dy, "advertOnline", W.L["Post an advert when I go online"], W.L["One line in public chat, by the same click."],
 		W.L["Opening also posts one advert line in public chat. At most once every 15 minutes. Never in combat, never without your click. Change the words in Messages."],
 		function() return db().advertOnline ~= false end, function(on) set("advertOnline", on) end)

@@ -427,6 +427,10 @@ end
 -- (2.5.3) waitCrew: open with a short crew, paused for it (only the Clickers tab's "I need clickers" click)
 function D.SetOnline(on, waitCrew, noAsk)
 	on = on and true or false
+	-- (2.8.0) the first Open shows "You Drive, You Decide" (UI.Driver.Decide) first: driving starts when it ends
+	if on and not IsOpen() and type(D.SetupDue) == "function" and D.SetupDue() and type(D.ShowSetup) == "function" then
+		if D.ShowSetup("open", waitCrew) then return false end
+	end
 	if not on and not noAsk and IsOpen() and not RaidMode() and D.Role() == "driver" then
 		local n = ridersListed()
 		if n > 0 and askClose(n) then return false end
@@ -731,6 +735,8 @@ function D.AdvertTarget(which)
 	if inCombat() then return nil end
 	if which == "go" then
 		if not v.open:IsVisible() then return nil end
+		-- (2.8.0) the first Open shows "You Drive, You Decide" instead: no advert goes with that click
+		if type(D.SetupDue) == "function" and D.SetupDue() then return nil end
 		-- (AUD-130) Open would be refused (a non-Warlock with nobody to summon): no advert goes out
 		if not IsWarlock() then
 			local s = dr("Summoners")

@@ -7934,6 +7934,18 @@ function World:addClient(name, opts)
 			return false
 		end
 	end
+	-- (2.8.0) "You Drive, You Decide" (UI.Driver.Decide) comes before a character's first Open. Older tests open at once, as
+	-- before it: it is off unless the test opts in, opts.youDecide at creation or client.youDecide = true at run time
+	-- (tests/youdecide/). Only the check is wrapped (through the table); nothing is saved.
+	client.youDecide = opts.youDecide == true
+	local dv = client.W and client.W.Driver
+	if dv and type(dv.SetupDue) == "function" then
+		local realDue = dv.SetupDue
+		dv.SetupDue = function(...)
+			if client.youDecide then return realDue(...) end
+			return false
+		end
+	end
 	for _, addon in ipairs(client.addons) do client:fire("ADDON_LOADED", addon, false) end
 	client:fire("VARIABLES_LOADED")
 	client:fire("PLAYER_LOGIN")

@@ -1115,6 +1115,7 @@ local function buildDriving(drive, dy)
 		W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride."])
 	st.notes = st.notes or {}
 	dy, st.notes.autoReply = noteUnder(st.controls["drive.autoReply"], dy, NOTES.replyNote) -- (quick wins)
+	dy = Mod.markYouDecide(st.controls["drive.autoReply"], dy) -- (2.8.0)
 	-- (localisation) only on a translated client: an English client writes English anyway and has no such row
 	if W.Locale.Active() then dy = optToggle(drive, dy, "writeEnglish", W.L["Write to other players in English"], W.L["Whispers and group lines Wuber writes for you go out in English, for realms with players of many languages."], "") end
 	local function syncPortalRow()
@@ -1135,6 +1136,7 @@ local function buildDriving(drive, dy)
 			if dopts().autoReply == false then return end
 			setOpt("answerPortals", on)
 		end)
+	dy = Mod.markYouDecide(st.controls["drive.answerPortals"], dy) -- (2.8.0)
 	syncPortalRow()
 	if not st.portalSyncHooked then
 		st.portalSyncHooked = true
@@ -1371,6 +1373,7 @@ local function buildDriving(drive, dy)
 		end
 	end, INNER - 12, 30, { byLabel = true, pad = 6 })
 	lseg:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 6, 12)
+	dy = Mod.markYouDecide(lr, dy) -- (2.8.0)
 	st.controls["drive.leavers"] = lseg
 
 	if W.SCROLL_HOP_ON == true then
@@ -1510,6 +1513,7 @@ local function buildDriving2(drive, dy)
 			end, W.L["The big button is back in place"])
 		end)
 	dy = dy + grew -- (k4) the row grew when longer words wrapped beside the pill (else 0)
+	dy = Mod.markYouDecide(lockRow, dy) -- (2.8.0) the setup's window page names this row
 	local orow
 	local showTip = W.L["Shows the floating big button (with the mini list under it) while the Wuber window is closed."]
 	local keepTip = W.L["Keeps the big button on screen while you're closed and whether or not anyone is in your list."]
@@ -1939,6 +1943,20 @@ Mod.INNER = INNER
 Mod.aboutText = aboutText
 Mod.NOTES = NOTES
 Mod.noteUnder = noteUnder
+-- (2.8.0) the gold "You Drive, You Decide" mark over a row the setup asks about (Theme Row:SetMark); ctl is its switch or the
+-- row. Called right after the row is made (it is the last of its card): returns the y under it, grown by the mark.
+function Mod.markYouDecide(ctl, y)
+	local r = ctl and (ctl.row or ctl)
+	if not (r and r.group and type(r.SetMark) == "function") then return y end
+	local before = N(r:GetHeight()) or 0
+	r:SetMark(W.L["You Drive, You Decide"])
+	r.group:Layout()
+	local extra = (N(r:GetHeight()) or before) - before
+	r.group.nextY = r.group.nextY + extra
+	st.youDecideRows = st.youDecideRows or {}
+	st.youDecideRows[#st.youDecideRows + 1] = r
+	return y + extra
+end
 Mod.fitNoteUnderPara = fitNoteUnderPara
 Mod.KEYWORDS = KEYWORDS
 Mod.index = index

@@ -2,7 +2,8 @@
 -- Purpose: The secure WuberDriveButton: size, place, key binding, dock/float, paint, clicks, skin,
 --   DR.BuildButton, Skip, start-up.
 -- API: DR.AutoScale, DR.Scale, DR.SetScale, DR.ResetPosition, DR.ApplyBinding, DR.SetKey, B.Place,
---   B.Dock, B.Floating, B.Docked, B.Solo, B.MiniRows, B.SetShown, B.SetLocked, B.KeepClosed, B.Refresh, B.Clicked,
+--   B.Dock, B.Floating, B.Docked, B.Solo, B.MiniRows, B.SetShown, B.SetLocked, B.Locked, B.CanMove, B.StartDrag, B.StopDrag,
+--   B.KeepClosed, B.Refresh, B.Clicked,
 --   DR.BuildButton, DR.SkipTarget, DR.Skip
 -- Internals: (none). the ticker's watch: a wanted floating button that is hidden, faded,
 --   off the screen or under the window is re-placed; one that cannot clear the window goes above it,
@@ -783,6 +784,36 @@ function B.SetLocked(on)
 	btnDB().locked = on and true or false
 end
 
+function B.Locked() return btnDB().locked == true end
+
+-- (2.8.0) whether the floating button may be moved now: not locked, not docked in the Drive tab, not in a fight
+function B.CanMove()
+	return DR.button ~= nil and not btnDB().locked and not W.InCombat() and not state.dockedNow
+end
+
+-- (2.8.0) a drag of the button: Shift on the button itself, or the console's grip (UI.Driver.Mini) with no key held.
+-- The console follows it every frame (b.moving); let go, the place is saved (btnDB().pos) and kept after a reload.
+function B.StartDrag()
+	local b = DR.button
+	if not B.CanMove() then return false end
+	b:StartMoving()
+	b.moving = true
+	return true
+end
+
+function B.StopDrag()
+	local b = DR.button
+	if not (b and b.moving) then return false end
+	b.moving = nil
+	-- a fight that began mid-drag: the button is let go when it is over
+	W.AfterCombat(function()
+		b:StopMovingOrSizing()
+		savePosition()
+		state.sig = nil
+	end)
+	return true
+end
+
 function B.KeepClosed(on)
 	btnDB().keepClosed = on and true or false
 	W.AfterCombat(function() B.Place() end)
@@ -1160,21 +1191,10 @@ function DR.BuildButton()
 	skinButton(b)
 
 	b:SetScript("OnDragStart", function(self)
-		if btnDB().locked or W.InCombat() or state.dockedNow then return end
 		if not (type(IsShiftKeyDown) == "function" and IsShiftKeyDown()) then return end
-		self:StartMoving()
-		self.moving = true
+		B.StartDrag()
 	end)
-	b:SetScript("OnDragStop", function(self)
-		if not self.moving then return end
-		self.moving = nil
-		-- a fight that began mid-drag: the button is let go when it is over
-		W.AfterCombat(function()
-			self:StopMovingOrSizing()
-			savePosition()
-			state.sig = nil
-		end)
-	end)
+	b:SetScript("OnDragStop", function() B.StopDrag() end)
 	b:SetScript("PreClick", function(self, _, down)
 		if down then return end -- the action is on the way up (useOnKeyDown false)
 		-- (Design 1) the big button answers with the same soft click as every control. It is a secure button: no
