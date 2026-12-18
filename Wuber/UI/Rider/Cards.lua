@@ -290,6 +290,7 @@ local function buildCard(parent)
 	-- the right end: [shield] price, heart, chevron (the row's own holder, widened by fillCard)
 	local holder = c.rightFrame
 	c.price = c.value
+	if c.valueRaw then c.price.SetText = c.valueRaw end -- (cardMarks owns rightW/rightFrame; T.RefreshOne must not clobber them via Row:SetValue)
 	c.chevron = T.Icon(holder, "chevron", ROWK.chev, "offText", "OVERLAY")
 	c.chevron:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
 	c.heart = heartButton(holder, 13)
@@ -425,10 +426,10 @@ local function cardMarks(c, d)
 		if T.poppins == false then ww = math.max(ww, (N(T.FitWidth(c.title, word, T.ROW.title, "bold")) or 0) / T.FIT.margin) end
 		longW = math.max(longW, ww)
 	end
-	if not onLine and c.subText and c.subText ~= "" then
+	if T.poppins == false and not onLine and c.subText and c.subText ~= "" then
 		for word in c.subText:gmatch("%S+") do
 			local ww = N(T.MeasureText(word, T.ROW.sub, "regular")) or 0
-			if T.poppins == false then ww = math.max(ww, (N(T.FitWidth(c.sub, word, T.ROW.sub, "regular")) or 0) / T.FIT.margin) end
+			ww = math.max(ww, (N(T.FitWidth(c.sub, word, T.ROW.sub, "regular")) or 0) / T.FIT.margin)
 			longW = math.max(longW, ww)
 		end
 	end
