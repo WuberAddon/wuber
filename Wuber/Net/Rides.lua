@@ -430,10 +430,9 @@ function W.ToggleBaller()
 end
 
 -- (2.8.2) The shades I still wear are told to the channel a little after login (time to join it) and every
--- BALLER_SHADES_EVERY, so players who come by later, or /reload, see them too; my own mark is set at once (my own
+-- W.BALLER_SHADES_EVERY (Core.Base), so players who come by later, or /reload, see them too; my own mark is set at once (my own
 -- shades over my head after a /reload). "Show my BALLER shades" off sends "3" once (theirs go at once); on again
 -- sends them again.
-local BALLER_SHADES_EVERY = 1200
 local function ballerRiding()
 	local r = W.ride
 	return type(r) == "table" and r.baller and not r.paid and W.RideActive() and str(r.id) and r.id ~= "" and r or nil
@@ -445,7 +444,7 @@ W.OnLogin(function()
 		W.BallerMark(myKey(), "4", t + left)
 	end
 	W.After(30, function() W.Safe("baller shades", announceShades) end)
-	W.Every(BALLER_SHADES_EVERY, function() W.Safe("baller shades", announceShades) end)
+	W.Every(W.BALLER_SHADES_EVERY or 1200, function() W.Safe("baller shades", announceShades) end)
 end)
 W.Listen("SETTINGS", function(key)
 	if key ~= "ballerShades" then return end
@@ -466,7 +465,7 @@ end)
 -- Kind U (2.8.1 BALLER MODE): fields[1] = rideId, fields[2] = "1" (active), "0" (undone), "2" (paid: the shades;
 -- 2.8.2: fields[3] = their seconds, none from a 2.8.1 copy = its 10 minutes). 2.8.2 adds, for the shades only (the
 -- driver's row never reads them; a 2.8.1 copy drops an unknown flag): "4" (still wearing them, fields[3] = seconds
--- left: sent at login and every BALLER_SHADES_EVERY) and "3" (their owner turned "Show my BALLER shades" off).
+-- left: sent at login and every W.BALLER_SHADES_EVERY) and "3" (their owner turned "Show my BALLER shades" off).
 -- Trusts ONLY the event's sender key. Old drivers who do not know kind U simply drop it.
 function Mod.heardBaller(addr, name, key, fields)
 	key = W.Key(str(key))

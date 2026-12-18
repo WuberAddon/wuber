@@ -819,6 +819,7 @@ W.DEFAULTS = {
 -- time, for every character on the account: W.db.ballerShadesUntil), and asset paths.
 W.BALLER_TIP = 50000
 W.BALLER_SHADES_SECS = 3 * 86400
+W.BALLER_SHADES_EVERY = 1200 -- s: the shades still worn are told to the channel at most this often (Net.Rides, kind U "4")
 W.BALLER_BADGE_TEX = "Interface\\AddOns\\Wuber\\Media\\badge_baller_silver"
 W.BALLER_SHADES_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades"
 
