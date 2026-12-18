@@ -4672,6 +4672,17 @@ L["How it works"] = "Cómo funciona"
 L["Watch the 3-minute guide: wuber.io/mage"] = "Mira la guía de 3 minutos: wuber.io/mage"
 L["Mage tip"] = "Consejo para magos"
 
+-- (2.7.7) the Wuber Eats offer cards and the minimap mark (UI.Eats.Offer)
+L["Hungry? A Mage can bring you food."] = "¿Hambre? Un mago te puede llevar comida."
+L["Thirsty? A Mage can bring you water."] = "¿Sed? Un mago te puede llevar agua."
+L["A Mage can bring you food and water."] = "Un mago te puede llevar comida y agua."
+L["Wuber Eats: a Mage delivers food and water to you."] = "Wuber Eats: un mago te reparte comida y agua."
+L["Order from Wuber, and a Mage brings it wherever you are."] = "Pide desde Wuber y un mago te lo lleva estés donde estés."
+L["Food and water offers"] = "Ofertas de comida y agua"
+L["Show when Mages are delivering"] = "Mostrar cuando haya magos repartiendo"
+L["Wuber Eats: %d Mage delivering. Click to order."] = "Wuber Eats: %d mago repartiendo. Haz clic para pedir."
+L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats: %d magos repartiendo. Haz clic para pedir."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ESTÁS ABIERTO · te ven en %s por %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Oído por pasajeros: %d pidieron en los últimos 10 min"

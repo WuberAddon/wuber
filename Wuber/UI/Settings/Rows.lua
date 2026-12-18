@@ -1718,6 +1718,13 @@ function Mod.eatsRow(parent, y)
 	st.eatsY = y
 	y = toggleRow(parent, y, "eatsOff", W.L["Wuber Eats: on/off"], W.L["Mages deliver conjured water and food to you."], "",
 		function() return db().eatsOff ~= true end, function(on) call(Eats.SetOn, on and true or false) end)
+	-- (2.7.7) the offer cards and the minimap mark (UI.Eats.Offer), both on by default; not for a Mage (they deliver)
+	if not (type(Eats.IsMage) == "function" and Eats.IsMage()) then
+		y = toggleRow(parent, y, "eatsOffers", W.L["Food and water offers"], "", "",
+			function() return db().eatsOffers ~= false end, function(on) set("eatsOffers", on and true or false) end)
+		y = toggleRow(parent, y, "eatsMark", W.L["Show when Mages are delivering"], "", "",
+			function() return db().eatsMark ~= false end, function(on) set("eatsMark", on and true or false) end)
+	end
 	if type(Eats.IsMage) == "function" and Eats.IsMage() then
 		y = buttonRow(parent, y, "eatsMage", W.L["Deliver as a Mage"], nil, "", W.L["Show"], function()
 			if not (type(Eats.IsOn) == "function" and Eats.IsOn()) then

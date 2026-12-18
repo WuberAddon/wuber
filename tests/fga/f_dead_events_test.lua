@@ -97,6 +97,7 @@ local DOCUMENTED = {
 	UI_ERROR_MESSAGE = "SystemDocumentation.lua:229",
 	UI_INFO_MESSAGE = "SystemDocumentation.lua:251",
 	UI_SCALE_CHANGED = "UIManagerDocumentation.lua:91",
+	UNIT_AURA = "UnitAuraDocumentation.lua:647",
 	UNIT_SPELLCAST_CHANNEL_START = "UnitDocumentation.lua:4615",
 	UNIT_SPELLCAST_CHANNEL_STOP = "UnitDocumentation.lua:4629",
 	UNIT_SPELLCAST_FAILED = "UnitDocumentation.lua:4716",

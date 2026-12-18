@@ -4669,6 +4669,17 @@ L["How it works"] = "如何運作"
 L["Watch the 3-minute guide: wuber.io/mage"] = "觀看 3 分鐘指南：wuber.io/mage"
 L["Mage tip"] = "法師提示"
 
+-- (2.7.7) the Wuber Eats offer cards and the minimap mark (UI.Eats.Offer)
+L["Hungry? A Mage can bring you food."] = "餓了嗎？法師可以給你送來食物。"
+L["Thirsty? A Mage can bring you water."] = "渴了嗎？法師可以給你送來水。"
+L["A Mage can bring you food and water."] = "法師可以給你送來食物和水。"
+L["Wuber Eats: a Mage delivers food and water to you."] = "Wuber Eats：法師為你送來食物和水。"
+L["Order from Wuber, and a Mage brings it wherever you are."] = "在 Wuber 下單，無論你在哪裡，法師都會送到。"
+L["Food and water offers"] = "食物和水推薦"
+L["Show when Mages are delivering"] = "有法師外送時顯示"
+L["Wuber Eats: %d Mage delivering. Click to order."] = "Wuber Eats：%d 位法師正在外送。點擊下單。"
+L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats：%d 位法師正在外送。點擊下單。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "接單中 · 乘客看到你在 %s（%s）"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "乘客可見：過去 10 分鐘有 %d 人詢問"
