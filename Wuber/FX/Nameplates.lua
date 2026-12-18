@@ -921,6 +921,7 @@ local ballerByUnit = {}      -- [unit] = holder
 local ballerFree = {}
 local ballerCount = 0
 local ballerTicker
+local ballerAcc = 0
 
 local function ballerSetFrame(h, idx)
 	if not (h and h.art) then return end
@@ -943,6 +944,22 @@ local function ballerSparkleStop()
 	if ballerTicker then ballerTicker:SetScript("OnUpdate", nil) ballerTicker:Hide() end
 end
 
+local function ballerTickerOnUpdate(_, dt)
+	ballerAcc = ballerAcc + (tonumber(dt) or 0)
+	if ballerAcc < 0.05 then return end
+	ballerAcc = 0
+	if ballerCount <= 0 or W.InCombat() then ballerSparkleStop() return end
+	local now = ballerNow()
+	local pulse = 0.25 + 0.25 * (0.5 + 0.5 * math.sin(now * 2.4))
+	local frame = math.floor((now / BALLER_SPIN_SECS) * BALLER_FRAMES) % BALLER_FRAMES
+	for _, h in pairs(ballerByUnit) do
+		if h:IsShown() then
+			if h.sparkle then h.sparkle:SetAlpha(pulse) end
+			ballerSetFrame(h, frame)
+		end
+	end
+end
+
 local function ballerSparkleStart()
 	local T = W.Theme
 	if (T and type(T.ReduceMotion) == "function" and T.ReduceMotion() == true)
@@ -957,23 +974,9 @@ local function ballerSparkleStart()
 	if not ballerTicker then
 		ballerTicker = CreateFrame("Frame", nil, UIParent)
 	end
+	ballerAcc = 0
 	ballerTicker:Show()
-	local acc = 0
-	ballerTicker:SetScript("OnUpdate", function(_, dt)
-		acc = acc + (tonumber(dt) or 0)
-		if acc < 0.05 then return end
-		acc = 0
-		if ballerCount <= 0 or W.InCombat() then ballerSparkleStop() return end
-		local now = ballerNow()
-		local pulse = 0.25 + 0.25 * (0.5 + 0.5 * math.sin(now * 2.4))
-		local frame = math.floor((now / BALLER_SPIN_SECS) * BALLER_FRAMES) % BALLER_FRAMES
-		for _, h in pairs(ballerByUnit) do
-			if h:IsShown() then
-				if h.sparkle then h.sparkle:SetAlpha(pulse) end
-				ballerSetFrame(h, frame)
-			end
-		end
-	end)
+	ballerTicker:SetScript("OnUpdate", ballerTickerOnUpdate)
 end
 
 local function ballerNewHolder()
@@ -1131,6 +1134,7 @@ W.On("PLAYER_REGEN_ENABLED", function()
 		if h.key and W.BallerMarked(h.key) and wanted() and not W.InInstance() then h:Show() end
 	end
 	W.Safe("baller sweep", P.BallerSweep)
+	if ballerCount > 0 then ballerSparkleStart() end
 end)
 
 W.On("NAME_PLATE_UNIT_ADDED", function(unit)
