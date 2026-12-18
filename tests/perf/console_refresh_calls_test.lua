@@ -132,7 +132,7 @@ local function world(wide)
 		if env.cur.rank then return { title = W.RANKS and W.RANKS[1] and W.RANKS[1].title or "Rookie", n = env.cur.rankN or 12, rung = 1, nextAt = 20, toNext = 20 - (env.cur.rankN or 12) } end
 	end
 	DR.AutoRecordText = function() return env.cur.rec end
-	D.RidersHelpedText = function() return env.cur.helped end
+	D.RidersHelpedText = function() return env.cur.helped end -- stub: the real one words the riders helped from saved rides; the test steps the line through set values
 	DR.SummonAvg = function() if env.cur.avg then return 60, 40, 5 end end
 	function env.put(s)
 		env.cur = s
@@ -226,7 +226,7 @@ end)
 
 local function counts(D, w, tick)
 	local objs, v = parts(D)
-	v.scroll.Snap = function() end -- Theme/Forms.lua reads the rows back: not these files' calls
+	v.scroll.Snap = function() end -- stub: the real Snap (Theme/Forms.lua) rounds the scroll to a row; it reads the rows back: not these files' calls
 	local n = CC.count(objs)
 	if tick then w:advance(1) end
 	n.on = true

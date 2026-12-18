@@ -20,7 +20,7 @@ local function setup()
 	w:advance(15)
 	local W = d.W
 	W.Bounty = W.Bounty or {}
-	W.Bounty.Demand = function() return DATA end
+	W.Bounty.Demand = function() return DATA end -- stub: the real list comes from pinned bounties heard over the network; the test sets it
 	local parent = d.env.CreateFrame("Frame", nil, d.env.UIParent)
 	parent:SetSize(400, 600)
 	parent:SetPoint("CENTER")
@@ -90,7 +90,7 @@ test("perf demand: the card and the sheet after a change of data and back look l
 	local w, d, D, parent = setup()
 	local W = d.W
 	local standing = "Undercity"
-	W.DestHere = function() return standing end
+	W.DestHere = function() return standing end -- stub: the real answer reads the player's zone; the fake game has no moving player
 	local card = D.DemandCard(parent, 340)
 	card:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 	local sheet = D.screens.demand(parent)
