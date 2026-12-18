@@ -50,11 +50,15 @@ local ORDER_GONE_KEEP = 300   -- seconds her number is kept after her X, or afte
 local ORDER_ROW_MAX = 660     -- seconds a row lives at most after her last word (a whisper's or a channel's life)
 local heardOrder = {}         -- key -> { n, at, x }: only drivers whose last D or X was numbered
 
+local function isHeld(key)
+	return W.drivers[key] ~= nil or (W.hiddenDrivers ~= nil and W.hiddenDrivers[key] ~= nil)
+end
+
 local function overtaken(key, text, f, kind)
 	local n, t, o = W.Int(f[26]) or 0, now(), heardOrder[key]
 	local older = o and n > 0 and (n < o.n or (n == o.n and o.x and kind ~= "X"))
 	if older then
-		local held = W.drivers[key] ~= nil or (W.hiddenDrivers ~= nil and W.hiddenDrivers[key] ~= nil)
+		local held = isHeld(key)
 		local keep = o.x and ORDER_GONE_KEEP or (ORDER_ROW_MAX + ORDER_GONE_KEEP)
 		if held or t - o.at < math.max(ORDER_KEEP, keep) then return true end
 	end
@@ -66,6 +70,19 @@ local function overtaken(key, text, f, kind)
 		heardOrder[key] = nil
 	end
 	return false
+end
+
+local function pruneHeardOrder()
+	if next(heardOrder) == nil then return end
+	local t = now()
+	for key, o in pairs(heardOrder) do
+		if not isHeld(key) then
+			local keep = o.x and ORDER_GONE_KEEP or (ORDER_ROW_MAX + ORDER_GONE_KEEP)
+			if t - o.at >= math.max(ORDER_KEEP, keep) then
+				heardOrder[key] = nil
+			end
+		end
+	end
 end
 
 W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanName)
@@ -334,7 +351,10 @@ local function tick()
 	if bounty and bounty.tick then W.Safe("bounty", bounty.tick) end
 	local route = W.Mod("Net.GroupRoute") -- (the guild and group question, once a slot is due)
 	if route and route.tick then W.Safe("group route", route.tick) end
-	if ticks % 5 == 0 then W.Safe("drivers", W.ExpireDrivers) end
+	if ticks % 5 == 0 then
+		pruneHeardOrder()
+		W.Safe("drivers", W.ExpireDrivers)
+	end
 	if comm.startAt and now() >= comm.startAt and (comm.checkedAt == nil or now() - comm.checkedAt >= 30) then
 		comm.checkedAt = now()
 		W.Safe("community", W.CommunityCheck)

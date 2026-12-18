@@ -548,10 +548,27 @@ local beacon = { online = false, sig = nil, at = -1000, nextAt = 0, pending = fa
 local beaconedPrices = {} -- price -> when last beaconed (channel/community: 150 s)
 local whisperPrices = {}  -- price -> when last whispered (whisper/guild/group: NETK.PRICE_GRACE_WHISPER, 360 s)
 
+local sigParts = {}
+local function sigWith(b, price, state)
+	sigParts[1] = b.dest
+	sigParts[2] = tostring(b.mapID)
+	sigParts[3] = price
+	sigParts[4] = b.service
+	sigParts[5] = state
+	sigParts[6] = b.team
+	sigParts[7] = tostring(b.seats)
+	sigParts[8] = b.badge or ""
+	sigParts[9] = tostring(b.queue)
+	sigParts[10] = b.unlisted and "u" or ""
+	sigParts[11] = b.summoner or ""
+	sigParts[12] = b.danger or 0
+	sigParts[13] = b.showPass and "s" or ""
+	sigParts[14] = b.onCall and "c" or ""
+	sigParts[15] = b.ahead or ""
+	return table.concat(sigParts, "|")
+end
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
-	return table.concat({ b.dest, tostring(b.mapID), b.price, b.service, b.state, b.team, tostring(b.seats),
-		b.badge or "", tostring(b.queue), b.unlisted and "u" or "", b.summoner or "", b.danger or 0, b.showPass and "s" or "",
-		b.onCall and "c" or "", b.ahead or "" }, "|")
+	return sigWith(b, b.price, b.state)
 	-- (2.4) the verified count (b.rank) is not part of it, like the average summon time: a new count rides the next
 	-- regular beacon, it never sends one of its own
 end
@@ -823,7 +840,7 @@ local closedAt -- (2.6.5) when I last closed
 -- What my D says that the own row of a table does not (the table's own row carries state and price): when it differs from
 -- what an asker was told, her table goes with my D.
 local function restSig(b)
-	return signature(setmetatable({ price = "", state = "" }, { __index = b }))
+	return sigWith(b, "", "")
 end
 
 -- (2.6.5) The answer to a table question: ONE whisper, my table (hook slot Mod.turnTable, my own row in it). My D goes before
@@ -873,8 +890,9 @@ local function pruneRiders(t)
 			fb.riders[list[i].key] = nil
 		end
 	end
+	local toldKeep = math.max(NETK.RIDER_KEEP or 0, NETK.TURN_D_KEEP or 0)
 	for key, v in pairs(told) do
-		if t - v.at > NETK.RIDER_KEEP then told[key] = nil end
+		if t - v.at > toldKeep then told[key] = nil end
 	end
 end
 
@@ -1062,14 +1080,15 @@ local function ridingWithUs(key, group)
 	key = key and W.Key(key)
 	return key ~= nil and group.keys[key] == true
 end
+local passGroup = {} -- reused across ticks (.keys: filled by the first rider asked about)
 local function tickPass(b)
 	local on, t = b and b.showPass == true or false, now()
-	local group = {} -- (.keys: filled by the first rider asked about, so a tick with nobody to ask walks nothing)
+	passGroup.keys = nil -- so a tick with nobody to ask walks nothing
 	for key in pairs(passTold) do
-		if not ridingWithUs(key, group) then passTold[key] = nil end
+		if not ridingWithUs(key, passGroup) then passTold[key] = nil end
 	end
 	for key, r in pairs(fb.riders) do
-		if not passTold[key] and ridingWithUs(key, group) then passTold[key] = { addr = r.addr, on = on, at = -1000 } end
+		if not passTold[key] and ridingWithUs(key, passGroup) then passTold[key] = { addr = r.addr, on = on, at = -1000 } end
 	end
 	-- HUNT-125: a rider who booked from our [Wuber] advert alone never asked (no fb.riders row) and
 	-- never heard our beacon: he has heard nothing, so the flag goes to him once it is on
@@ -1091,7 +1110,9 @@ end
 local privateSent = {} -- [key] = { at, sig }
 local function tickPrivate(b)
 	if not (b and b.only) then
-		privateSent = {}
+		if next(privateSent) ~= nil then
+			for k in pairs(privateSent) do privateSent[k] = nil end
+		end
 		return
 	end
 	local sig, t = signature(b), now()
