@@ -230,7 +230,7 @@ local function drawTitle(con, signed, shown)
 	fs:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, 0)
 	fs:SetWidth(tw)
 	fs.paraW = tw -- (2.8.0) wraps at the console's own width
-	h:SetSize(tw, 1)
+	h:SetWidth(tw)
 	local lh = fs:SetPara(name)
 	fs:Show()
 	h:SetSize(con.width - 2 * PAD, math.max(1, lh))
@@ -363,6 +363,9 @@ local function draw(con)
 	y = line(con, con.canWater, wMake, y)
 	y = line(con, con.canFood, fMake, y)
 	y = line(con, con.feeCap, more and WORDS.feeCap or nil, y)
+	-- the title's place first, then its words: the game wraps a line only once it knows the line's width
+	con.title:ClearAllPoints()
+	con.title:SetPoint("TOPLEFT", con, "TOPLEFT", PAD, -y)
 	drawTitle(con, signed, more and true or false)
 	if con.title:IsShown() then y = place(con, con.title, true, y) end
 	con:SetHeight(math.max(y - GAP + PAD, 2 * PAD))
