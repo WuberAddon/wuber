@@ -265,6 +265,36 @@ test("baller mode: over-head Gold Aviator Shades on nameplate for ride + 10 min,
 	local unit = h.unit
 	ok(unit ~= nil, "shades holder tracks its nameplate unit")
 
+	-- 8x4 32-frame 3D flipbook: advances UV frames over time (~2.4s full turn)
+	local u0, u1, v0, v1 = h.art:GetTexCoord()
+	ok(math.abs((u1 - u0) - 0.125) < 0.001, "shades cell width is 1/8")
+	ok(math.abs((v1 - v0) - 0.25) < 0.001, "shades cell height is 1/4")
+	local setsBefore = S[h.art].texCoordSets or 0
+	local seen = {}
+	seen[string.format("%.3f,%.3f", u0, v0)] = true
+	for _ = 1, 10 do
+		w:advance(0.15)
+		local nu0, nu1, nv0, nv1 = h.art:GetTexCoord()
+		ok(math.abs((nu1 - nu0) - 0.125) < 0.001, "advancing keeps cell width 1/8")
+		ok(math.abs((nv1 - nv0) - 0.25) < 0.001, "advancing keeps cell height 1/4")
+		seen[string.format("%.3f,%.3f", nu0, nv0)] = true
+	end
+	local distinct = 0
+	for _ in pairs(seen) do distinct = distinct + 1 end
+	ok(distinct >= 4, "shades flipbook advances through multiple distinct 3D UV frames")
+	ok((S[h.art].texCoordSets or 0) > setsBefore, "SetTexCoord called repeatedly as time advances")
+
+	-- ReduceMotion holds frame 0 (front-facing)
+	local oldRM = DW.Theme.ReduceMotion
+	DW.Theme.ReduceMotion = function() return true end
+	DW.Fire("SETTINGS", "reduceMotion")
+	w:advance(0.5)
+	local ru0, ru1, rv0, rv1 = h.art:GetTexCoord()
+	ok(math.abs(ru0) < 0.001 and math.abs(ru1 - 0.125) < 0.001 and math.abs(rv0) < 0.001 and math.abs(rv1 - 0.25) < 0.001,
+		"ReduceMotion holds frame 0 (front-facing)")
+	DW.Theme.ReduceMotion = oldRM
+	DW.Fire("SETTINGS", "reduceMotion")
+
 	-- Combat-safe: entering combat hides shades immediately; leaving combat restores them
 	driver.inCombat = true
 	driver:fire("PLAYER_REGEN_DISABLED")
