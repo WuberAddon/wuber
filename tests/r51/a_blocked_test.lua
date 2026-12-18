@@ -7,6 +7,7 @@ local function scene()
 	local a = w:addClient(ANITA, { spot = "Undercity", class = "WARLOCK", allowMissing = true })
 	local DR = a.W.Drive
 	DR.SetOpen(true)
+	DR.opts().tellBlocked = true -- (block and tell them: the refusal is what these tests read)
 	w:addBot("Dan Miller", { spot = "Orgrimmar" })
 	return w, a, DR
 end

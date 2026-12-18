@@ -179,7 +179,7 @@ local function pages()
 				local v = leaversNow(opts())
 				return W.Lf("Riders who leave: %s", v == "tell" and W.L["Block and tell them"] or v == "quiet" and W.L["Block quietly"] or W.L["Do nothing"])
 			end,
-			answers = { ansRow("tell", W.L["Block and tell them"]), ansRow("quiet", W.L["Block quietly"]), ansRow("off", W.L["Do nothing"]) } },
+			answers = { ansRow("quiet", W.L["Block quietly"]), ansRow("tell", W.L["Block and tell them"]), ansRow("off", W.L["Do nothing"]) } },
 		{ id = "clickers-what", kind = "info",
 			line = W.L["Nettle the Warlock casts the portal and nobody clicks it. A summon needs two friends in your group to click it: your clickers. Riders don't count."],
 			note = W.L["You can open for riders once two clickers are in your group."], where = driveTab },
