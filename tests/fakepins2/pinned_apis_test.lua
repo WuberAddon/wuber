@@ -124,7 +124,7 @@ local PINS = {
 	{
 		rank = 9,
 		api = ":SetHeight",
-		ledgerCalls = 163,
+		ledgerCalls = 234,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "s:SetHeight(h or 32)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetHeight(",
@@ -135,15 +135,15 @@ local PINS = {
 	},
 	{
 		rank = 10,
-		api = ":SetVertexColor",
-		ledgerCalls = 159,
-		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "t:SetVertexColor(T.RGB(colour or \"white\"))", wuberAfter = "-- A white glyph from Media (summon, ride, check, star, close, back, search, ...), tinted.",
+		api = ":SetScript",
+		ledgerCalls = 187,
+		wuberFirst = "Wuber/Core/Runtime.lua", wuberText = "frame:SetScript(\"OnEvent\", function(_, event, ...)",
 		harness = "tests/harness.lua",
-		harnessToken = "function Layered:SetVertexColor(",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191",
-		blizzUI = "Blizzard_SharedXML/NineSlice.lua:323",
-		fakeGap = "FAKE-GAPS design round 1 / lab-real-facts: SetVertexColor defaults nilable alpha to 1 on LayeredRegions (absent on Frame), holds drawn vertex alpha while an Alpha animation plays on the region or ancestor, and applies once stopped",
-		test = "fakepins2 b20 :SetVertexColor [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191]: LayeredRegion inheritance, default alpha 1, held vertex alpha under playing Alpha animation, and arg validation",
+		harnessToken = "function Frame:SetScript(",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278",
+		blizzUI = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278",
+		fakeGap = "FAKE-GAPS keys.onkeydown-enables: SetScript stores/clears script handlers, rejects non-function non-nil handlers, enables keyboard input when OnKeyDown/OnKeyUp is set on a non-EditBox Frame, and tracks OnUpdate handlers",
+		test = "fakepins2 b20 :SetScript [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278]: store/clear, nilable clearing, arg validation, OnKeyDown keyboard auto-enable, and OnUpdate tracking",
 	},
 }
 
@@ -620,9 +620,34 @@ test(PINS[8].test, function()
 	T.clean(w)
 end)
 
--- 9. :SetVertexColor (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191;
---    Blizzard_SharedXML/NineSlice.lua:323; Wuber/Theme/Tokens.lua)
+-- 10. :SetScript (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278; Wuber/Core/Runtime.lua)
 test(PINS[10].test, function()
+	local w, _, env = bare()
+	local f = env.CreateFrame("Frame", nil, env.UIParent)
+	local called = 0
+	local fn = function() called = called + 1 end
+	eq(select("#", f:SetScript("OnShow", fn)), 0, "SetScript returns zero values")
+	eq(f:GetScript("OnShow"), fn, "GetScript returns stored handler")
+	f:SetScript("OnShow", nil)
+	eq(f:GetScript("OnShow"), nil, "SetScript(name, nil) clears handler")
+
+	local okBad = pcall(function() f:SetScript("OnShow", "not-a-fn") end)
+	eq(okBad, false, "SetScript rejects non-function non-nil handler")
+
+	eq(f:IsKeyboardEnabled(), false, "plain Frame starts with keyboard disabled")
+	f:SetScript("OnKeyDown", function() end)
+	eq(f:IsKeyboardEnabled(), true, "setting OnKeyDown enables keyboard on non-EditBox Frame")
+
+	f:SetScript("OnUpdate", fn)
+	eq(f:GetScript("OnUpdate"), fn, "OnUpdate handler stored")
+	f:SetScript("OnUpdate", nil)
+	eq(f:GetScript("OnUpdate"), nil, "OnUpdate handler cleared")
+	T.clean(w)
+end)
+
+-- Kept from previous rank #10: :SetVertexColor (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191;
+--    Blizzard_SharedXML/NineSlice.lua:323; Wuber/Theme/Tokens.lua)
+test("fakepins2 b20 :SetVertexColor [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191]: LayeredRegion inheritance, default alpha 1, held vertex alpha under playing Alpha animation, and arg validation", function()
 	local w, _, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
 	eq(f.SetVertexColor, nil, "plain Frame has no SetVertexColor (LayeredRegion only)")
