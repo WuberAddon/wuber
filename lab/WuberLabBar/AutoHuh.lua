@@ -8,7 +8,7 @@
 -- The rules (code = the word after "AUTO" in the mark; play-report.py lists them):
 --   declined_after_invite   a ride that had an invite / summon / portal (or that we had already accepted) ends as "declined"
 --   sorry_while_driver_active  the Sorry screen (Ride/sorry) shows while a ride is invited / summoning / portal / arrived
---   no_trip_row             a ride landed (arrived, or done) and, TRIP_WAIT seconds later, W.db.rides has no row with its id
+--   no_trip_row             a ride reached arrived or paying (never declined) and, TRIP_WAIT seconds later, W.db.rides has no row with its id
 --   button_nothing          a watched button (Order, Request summon) was clicked and nothing happened within BUTTON_WAIT seconds
 --   caught_error            Wuber caught an error (W.Error: a handler under pcall)
 -- A mark line reads: "HH:MM:SS AUTO <code>: <detail> -- last 30 s: <the trail summary>"; the same code and detail again within
@@ -131,7 +131,7 @@ function Engine:onRide(text, at)
 			self:emit("declined_after_invite", ("%s declined (%s) after %s"):format(who(r), f.reason or "no reason", was or "we had joined"), at)
 		end
 	end
-	if (f.state == "arrived" or f.state == "done") and not r.landed then
+	if (f.state == "arrived" or f.state == "paying") and not r.landed and not r.seen.declined then
 		r.landed = at
 		if self.env.tripExists then
 			self:later({ kind = "trip", at = at, due = at + A.TRIP_WAIT, id = f.id }, A.TRIP_WAIT)
@@ -208,10 +208,12 @@ function Engine:tick(now)
 		if p.kind == "click" then
 			self:emit("button_nothing", ("'%s' clicked, nothing happened in %d s"):format(p.label, A.BUTTON_WAIT), p.at)
 		elseif p.kind == "trip" then
-			local ok, exists = pcall(self.env.tripExists, p.id)
-			if ok and exists == false then
-				local r = self.rides[p.id]
-				self:emit("no_trip_row", ("the ride with %s landed %d s ago and has no trip row"):format(who(r), A.TRIP_WAIT), p.at)
+			local r = self.rides[p.id]
+			if not (r and r.seen.declined) then
+				local ok, exists = pcall(self.env.tripExists, p.id)
+				if ok and exists == false then
+					self:emit("no_trip_row", ("the ride with %s landed %d s ago and has no trip row"):format(who(r), A.TRIP_WAIT), p.at)
+				end
 			end
 		end
 	end

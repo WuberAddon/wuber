@@ -127,6 +127,28 @@ test("auto huh: landed with no trip row -> no_trip_row after TRIP_WAIT; a row, o
 	eq(#marks, 0, "unknown is not missing")
 end)
 
+test("auto huh: no_trip_row fires for arrived or paying only, never declined rides", function()
+	-- declined -> done: never reached arrived or paying, so no_trip_row must NOT fire
+	local dec = rig({})
+	dec.e:feed("ride", ride("D1", "requesting"), 100)
+	dec.e:feed("ride", ride("D1", "declined", ";reason=busy"), 101)
+	dec.e:feed("ride", ride("D1", "done"), 102)
+	dec.e:tick(200)
+	eq(codes(dec), "", "declined -> done must not fire no_trip_row")
+	-- arrived -> declined: declined rides never fire no_trip_row
+	local decAfter = rig({})
+	decAfter.e:feed("ride", ride("D2", "arrived"), 100)
+	decAfter.e:feed("ride", ride("D2", "declined", ";reason=closed"), 101)
+	decAfter.e:tick(200)
+	eq(codes(decAfter), "declined_after_invite", "arrived then declined must not fire no_trip_row")
+	-- paying without prior arrived -> no_trip_row fires
+	local pay = rig({})
+	pay.e:feed("ride", ride("P1", "paying"), 100)
+	eq(#pay.scheduled, 1, "paying schedules a trip check")
+	pay.e:tick(100 + pay.A.TRIP_WAIT + 0.5)
+	eq(codes(pay), "no_trip_row", "paying with no trip row fires no_trip_row")
+end)
+
 test("auto huh: a watched button that did nothing in 5 s -> button_nothing", function()
 	local r = rig()
 	r.e:feed("trail", '10:00:00 click "Order" on Eats @ Eats/shop', 100)
