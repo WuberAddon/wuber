@@ -1,6 +1,6 @@
 -- Tests for 2.8.1 BALLER MODE: rider +5g flat tip toggle, undo, trade amount display,
 -- <2s calm gold animation, driver line ("<rider> went BALLER: +5g"), old driver compatibility,
--- Silver Badge perk, over-head Gold Aviator Shades (ride + 10 min, combat-safe), and real-parent
+-- Silver Badge perk, over-head Gold Aviator Shades (ride + 3 days since 2.8.2, combat-safe), and real-parent
 -- button visibility/topmost check.
 local T = ...
 local test, eq, ok, S = T.test, T.eq, T.ok, T.S
@@ -267,7 +267,7 @@ test("baller mode: Silver Badge earned on first completed BALLER ride and shown 
 	T.clean(w)
 end)
 
-test("baller mode: over-head Gold Aviator Shades on nameplate for ride + 10 min, combat-safe", function()
+test("baller mode: over-head Gold Aviator Shades on nameplate for ride + 3 days, combat-safe", function()
 	local w = T.newWorld()
 	local driver = T.driver(w, BOB, { dest = "Undercity", price = 5000 })
 	local rider = T.rider(w, TESTCHAR)
@@ -348,18 +348,21 @@ test("baller mode: over-head Gold Aviator Shades on nameplate for ride + 10 min,
 	ok((S[hAfter.art].texCoordSets or 0) > setsPostCombat, "shades ticker resumes SetTexCoord after PLAYER_REGEN_ENABLED")
 	ok(distinctPost >= 3, "shades UV frames advance after leaving combat")
 
-	-- Ride finishes (flag "2"): shades stay for 10 minutes (600s), then expire
+	-- Ride finishes (flag "2"): shades stay for 3 days of real time (2.8.2), then expire
 	RW.ride = nil
 	DW.BallerMark(TESTCHAR, "2")
-	w:advance(590)
+	w:advance(620)
 	DP.BallerSweep()
-	ok(DW.BallerMarked(TESTCHAR), "shades still active 9m50s after ride")
-	ok(DP.BallerHolder(unit) and DP.BallerHolder(unit):IsShown(), "shades still visible on plate at 9m50s")
+	ok(DW.BallerMarked(TESTCHAR), "shades still active past the old 10 minutes")
+	w.realShift = (w.realShift or 0) + 3 * 86400 - 700
+	DP.BallerSweep()
+	ok(DW.BallerMarked(TESTCHAR), "shades still active just under 3 days after the ride")
+	ok(DP.BallerHolder(unit) and DP.BallerHolder(unit):IsShown(), "shades still visible on plate just under 3 days")
 
-	w:advance(20)
+	w.realShift = w.realShift + 120
 	DP.BallerSweep()
-	eq(DW.BallerMarked(TESTCHAR), false, "shades expire after 10 minutes")
-	eq(DP.BallerHolder(unit), nil, "shades holder dropped after 10 minutes")
+	eq(DW.BallerMarked(TESTCHAR), false, "shades expire after 3 days")
+	eq(DP.BallerHolder(unit), nil, "shades holder dropped after 3 days")
 
 	-- Allow @baller-art's TGA before agy/281-baller-art is merged into this branch
 	if w.missingFiles then w.missingFiles[DW.BALLER_SHADES_TEX] = nil end

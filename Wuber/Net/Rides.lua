@@ -150,6 +150,23 @@ local function rideGroup(r)
 	return W.InGroupWith(r.driverKey) or (r.inviter ~= nil and W.InGroupWith(r.inviter))
 end
 
+-- (2.8.2) The shades I still wear from an earlier paid BALLER ride (W.BallerShadesLeft: 3 days, the whole account),
+-- marked here and told to the channel with the seconds left: U <ride id> "4" <seconds>. Only with "Show my BALLER
+-- shades" on (off: nothing is sent about them), and never while a BALLER ride of mine is under way (its "1" stands).
+-- Returns whether it was sent.
+local function announceShades()
+	local left = type(W.BallerShadesLeft) == "function" and W.BallerShadesLeft() or nil
+	if not left or (W.db and W.db.ballerShades == false) then return false end
+	local r = W.ride
+	if type(r) == "table" and r.baller and not r.paid and W.RideActive() then return false end
+	local t = type(W.WallNow) == "function" and W.WallNow() or nil
+	if t and type(W.BallerMark) == "function" then W.BallerMark(myKey(), "4", t + left) end
+	local id = str(W.db and W.db.ballerShadesRide) or "-"
+	if type(W.SendChannel) == "function" then W.SendChannel("U", id, "4", tostring(left)) end
+	return true
+end
+W.BallerAnnounce = announceShades
+
 -- Clears BALLER MODE state locally and notifies both driver and channel observers.
 local function clearBaller(r)
 	if not (r and r.baller) then return end
@@ -161,6 +178,7 @@ local function clearBaller(r)
 	if type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
 		W.SendChannel("U", r.id, "0")
 	end
+	announceShades() -- (2.8.2) the shades of an earlier BALLER ride are still mine: back on
 end
 
 -- Ends the ride (declined, cancelled, timeout, failed). Fires "RIDE".
@@ -411,15 +429,64 @@ function W.ToggleBaller()
 	return W.SetBaller(not W.BallerOn())
 end
 
--- Kind U (2.8.1 BALLER MODE): fields[1] = rideId, fields[2] = "1" (active), "0" (undone), "2" (paid, 10 min shades).
+-- (2.8.2) The shades I still wear are told to the channel a little after login (time to join it) and every
+-- BALLER_SHADES_EVERY, so players who come by later, or /reload, see them too; my own mark is set at once (my own
+-- shades over my head after a /reload). "Show my BALLER shades" off sends "3" once (theirs go at once); on again
+-- sends them again.
+local BALLER_SHADES_EVERY = 1200
+local function ballerRiding()
+	local r = W.ride
+	return type(r) == "table" and r.baller and not r.paid and W.RideActive() and str(r.id) and r.id ~= "" and r or nil
+end
+W.OnLogin(function()
+	local left = type(W.BallerShadesLeft) == "function" and W.BallerShadesLeft() or nil
+	local t = type(W.WallNow) == "function" and W.WallNow() or nil
+	if left and t and not (W.db and W.db.ballerShades == false) and type(W.BallerMark) == "function" then
+		W.BallerMark(myKey(), "4", t + left)
+	end
+	W.After(30, function() W.Safe("baller shades", announceShades) end)
+	W.Every(BALLER_SHADES_EVERY, function() W.Safe("baller shades", announceShades) end)
+end)
+W.Listen("SETTINGS", function(key)
+	if key ~= "ballerShades" then return end
+	local riding = ballerRiding()
+	if W.db and W.db.ballerShades == false then
+		local left = type(W.BallerShadesLeft) == "function" and W.BallerShadesLeft() or nil
+		if (left or riding) and type(W.SendChannel) == "function" then
+			W.SendChannel("U", (riding and riding.id) or str(W.db.ballerShadesRide) or "-", "3")
+		end
+	elseif riding then
+		if type(W.BallerMark) == "function" then W.BallerMark(myKey(), "1") end
+		if type(W.SendChannel) == "function" then W.SendChannel("U", riding.id, "1") end
+	else
+		announceShades()
+	end
+end)
+
+-- Kind U (2.8.1 BALLER MODE): fields[1] = rideId, fields[2] = "1" (active), "0" (undone), "2" (paid: the shades;
+-- 2.8.2: fields[3] = their seconds, none from a 2.8.1 copy = its 10 minutes). 2.8.2 adds, for the shades only (the
+-- driver's row never reads them; a 2.8.1 copy drops an unknown flag): "4" (still wearing them, fields[3] = seconds
+-- left: sent at login and every BALLER_SHADES_EVERY) and "3" (their owner turned "Show my BALLER shades" off).
 -- Trusts ONLY the event's sender key. Old drivers who do not know kind U simply drop it.
 function Mod.heardBaller(addr, name, key, fields)
 	key = W.Key(str(key))
 	if not key or key == "" then return false end
 	local id = type(fields) == "table" and str(fields[1]) or nil
 	local flag = type(fields) == "table" and str(fields[2]) or nil
-	if flag ~= "0" and flag ~= "1" and flag ~= "2" then return false end
-	if type(W.BallerMark) == "function" then W.BallerMark(key, flag) end
+	if flag ~= "0" and flag ~= "1" and flag ~= "2" and flag ~= "3" and flag ~= "4" then return false end
+	local untilAt
+	if flag == "2" or flag == "4" then
+		local secs = num(type(fields) == "table" and fields[3] or nil)
+		local maxSecs = W.BALLER_SHADES_SECS or 259200
+		if secs then secs = math.max(0, math.min(maxSecs, math.floor(secs)))
+		elseif flag == "2" then secs = (W.Plates and W.Plates.BALLER_OLD_SECS) or 600
+		else return false end
+		local t = type(W.WallNow) == "function" and W.WallNow() or nil
+		untilAt = t and (t + secs) or nil
+		if secs <= 0 then flag = "3" end
+	end
+	if type(W.BallerMark) == "function" then W.BallerMark(key, flag, untilAt) end
+	if flag == "3" or flag == "4" then return true end -- shades only: the driver's row is not touched
 	local qMod = type(W.Mod) == "function" and W.Mod("Drive.Queue") or nil
 	if type(qMod) == "table" and type(qMod.heardBaller) == "function" then
 		qMod.heardBaller(addr, name, key, id, flag)
@@ -1333,13 +1400,18 @@ local function countPaid(r)
 		if r.baller then
 			if r.paidSoFar >= fare + (W.BALLER_TIP or 50000) then
 				if type(W.AwardBallerBadge) == "function" then W.Safe("baller badge", W.AwardBallerBadge) end
+				-- (2.8.2) the shades for 3 days of real time from now (a new BALLER ride starts the 3 days again), saved for
+				-- the whole account; "2" carries the seconds (a 2.8.1 copy reads its own 10 minutes)
+				local secs = W.BALLER_SHADES_SECS or 259200
+				local t = type(W.WallNow) == "function" and W.WallNow() or nil
+				if t and W.db then W.db.ballerShadesUntil, W.db.ballerShadesRide = t + secs, str(r.id) end
 				local shadesOn = not (W.db and W.db.ballerShades == false)
-				if shadesOn and type(W.BallerMark) == "function" then W.BallerMark(myKey(), "2") end
+				if shadesOn and type(W.BallerMark) == "function" then W.BallerMark(myKey(), "2", t and (t + secs) or nil) end
 				if str(r.addr) and r.addr ~= "" and str(r.id) and r.id ~= "" then
-					W.SendTo(r.addr, "U", r.id, "2")
+					W.SendTo(r.addr, "U", r.id, "2", tostring(secs))
 				end
 				if shadesOn and type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
-					W.SendChannel("U", r.id, "2")
+					W.SendChannel("U", r.id, "2", tostring(secs))
 				end
 			else
 				clearBaller(r)
