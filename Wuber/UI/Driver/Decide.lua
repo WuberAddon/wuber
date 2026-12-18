@@ -509,7 +509,7 @@ Mod.build = build
 Mod.layout = layout
 Mod.card = function() return card end
 Mod.answer = answer
--- (the layout check's scenes, tests/layout/you_decide_screens.lua, and the Lab's Auto check) one page shown as it is, with
+-- (the layout check's scenes, tests/layout/you_decide_screens.lua, and the in-game screen checks) one page shown as it is, with
 -- no setting changed, nothing held and nothing saved; tourHide puts it away again. id: 0 (the first page) or a page's id;
 -- open: as when an Open waits (the last page's button says Start driving)
 function Mod.tourShow(id, open)

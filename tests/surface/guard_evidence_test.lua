@@ -60,7 +60,7 @@ end)
 local function mk()
 	local w = T.newWorld()
 	local c = w:addClient("Test Pilot", { spot = "Orgrimmar", class = "WARLOCK", addons = { "WuberFxOld" }, allowMissing = true,
-		prepare = function(env) env.CastSpellByName = function() end end })
+		prepare = function(env) env.CastSpellByName = function() end env.InviteUnit = function() end --[[ gone from the client (H.GONE); the fixture keeps the old shape, as in surface_catches_test.lua ]] end })
 	T.settle(w)
 	return w, c
 end
