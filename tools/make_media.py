@@ -2537,9 +2537,11 @@ def gold_marks_main(args):
 #
 #   Media/badge_baller_silver.tga  64 x 64: flat silver rounded-square badge tile with a crisp white
 #                                  aviator-shades glyph (for riders who use BALLER MODE).
-#   Media/fx/baller_shades.tga     128 x 128: gold aviator sunglasses with dark tinted lenses, diagonal
-#                                  sheen and a soft 4-point sparkle at the upper-right rim (over-head
-#                                  nameplate mark; shades ONLY, no coin, no diamond, no crown).
+#   Media/fx/baller_shades.tga     512 x 256: 8x4 = 32-frame (64x64 each) 3D rotating gold aviator sunglasses
+#                                  sprite sheet (full 360-deg Y-axis yaw rotation, frame 0 = front-facing;
+#                                  3D perspective foreshortening, gold double-bridge, rims & side temples,
+#                                  dark amber-gold reflective lenses, sweeping specular glint, soft sparkle;
+#                                  over-head nameplate mark; shades ONLY, no coin, no diamond, no crown).
 BALLER_SILVER_TILE = ("#E9ECF4", "#6B7082")   # silver badge tile, top-left to bottom-right
 BALLER_SILVER_RIM = "#FFFFFF"
 BALLER_GOLD_FRAME = ("#FFF6D0", "#F9C53E", "#A86D00")  # gold aviator metal rim (matches GOLD_RING)
@@ -2603,112 +2605,391 @@ def baller_silver_badge(px=64):
     return P.image()
 
 
-def baller_shades(px=128):
-    """Media/fx/baller_shades.tga: 128x128 gold aviator sunglasses with soft sparkle (shades ONLY)."""
+BALLER_SHADES_COLS = 8
+BALLER_SHADES_ROWS = 4
+BALLER_SHADES_CELL = 64
+BALLER_SHADES_FRAMES = BALLER_SHADES_COLS * BALLER_SHADES_ROWS
+
+
+def _b3d_rot_y(p, c, s):
+    x, y, z = p
+    return (x * c + z * s, y, -x * s + z * c)
+
+
+def _b3d_rot_x(p, c, s):
+    x, y, z = p
+    return (x, y * c - z * s, y * s + z * c)
+
+
+def _b3d_wrap_z(x):
+    """Subtle aviator wraparound curvature along the front frame."""
+    return 0.24 - 0.14 * (x * x)
+
+
+def _b3d_lens_pts(side_sign, scale=1.0):
+    """3D teardrop contour points on the front aviator plane. side_sign: -1 left, +1 right."""
+    raw = _baller_teardrop(0.0, 0.0, mirror=(side_sign < 0), scale=1.0)
+    cx = side_sign * 0.43
+    cy = -0.02
+    pts = []
+    for rx, ry in raw:
+        x = cx + rx * 0.0155 * scale
+        y = cy - ry * 0.0165 * scale
+        z = _b3d_wrap_z(x)
+        pts.append((x, y, z))
+    return pts
+
+
+def _b3d_avg_z(pts):
+    return sum(p[2] for p in pts) / len(pts)
+
+
+def _b3d_gold_shade(nx, ny, nz, yaw):
+    """Directional metallic gold shading based on surface normal."""
+    # Fixed key light from upper-front-left + warm rim fill from lower-right
+    lx, ly, lz = -0.45, 0.62, 0.64
+    ndl = max(0.0, nx * lx + ny * ly + nz * lz)
+    spec = max(0.0, nz * 0.55 + ny * 0.55 - nx * 0.28 + 0.12 * math.cos(yaw * 2.0)) ** 6
+    rx, ry, rz = 0.55, -0.35, 0.45
+    rim = max(0.0, nx * rx + ny * ry + nz * rz) * 0.40
+    t = max(0.0, min(1.0, 0.22 + 0.68 * ndl + rim))
+    # Lerp bronze (#8C5400) -> rich gold (#F9C53E) -> bright pale gold (#FFF8D8)
+    if t < 0.65:
+        u = t / 0.65
+        r = 140 + (249 - 140) * u
+        g = 84 + (197 - 84) * u
+        b = 0 + (62 - 0) * u
+    else:
+        u = (t - 0.65) / 0.35
+        r = 249 + (255 - 249) * u
+        g = 197 + (248 - 197) * u
+        b = 62 + (216 - 62) * u
+    r = min(255, int(round(r + 110 * spec)))
+    g = min(255, int(round(g + 100 * spec)))
+    b = min(255, int(round(b + 85 * spec)))
+    return (r, g, b, 255)
+
+
+def _baller_shades_frame(frame_idx, cell_px=64):
+    """Render one frame of the 3D rotating Gold Aviator Shades sprite sheet."""
     import numpy as np
-    P = Paint(px)
-    size = P.size
-    sc = px / 128.0
-    k = SS * sc
 
-    def pt(x, y):
-        return (x * k, y * k)
+    ss = 4
+    S = cell_px * ss
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    cx = S * 0.5
+    cy = S * 0.52
+    scale = S * 0.36
+    cam_d = 3.55
+    pivot_z = -0.20  # spin around volumetric center so temples never clip at 90/270 deg
 
-    def poly(pts):
-        return [pt(x, y) for x, y in pts]
+    yaw = (2.0 * math.pi * frame_idx) / BALLER_SHADES_FRAMES
+    pitch = math.radians(-6.5)  # slight downward hero angle so top bar & temples read clearly
+    cyaw, syaw = math.cos(yaw), math.sin(yaw)
+    cpit, spit = math.cos(pitch), math.sin(pitch)
 
-    left_outer = _baller_teardrop(36.0, 68.0, mirror=True, scale=1.08)
-    right_outer = _baller_teardrop(92.0, 68.0, mirror=False, scale=1.08)
-    left_inner = _baller_teardrop(36.0, 68.0, mirror=True, scale=0.90)
-    right_inner = _baller_teardrop(92.0, 68.0, mirror=False, scale=0.90)
+    def xform(p):
+        p = (p[0], p[1], p[2] - pivot_z)
+        p = _b3d_rot_y(p, cyaw, syaw)
+        p = _b3d_rot_x(p, cpit, spit)
+        return p
 
-    # 1. Soft dark bronze backing contour for clean contrast on both bright sky and dark dungeon scenes
-    shadow_m = Image.new("L", (size, size), 0)
-    sd = ImageDraw.Draw(shadow_m)
-    sd.polygon(poly(left_outer), fill=255)
-    sd.polygon(poly(right_outer), fill=255)
-    sd.line([pt(10.0, 52.0), pt(118.0, 52.0)], fill=255, width=int(round(6.8 * k)))
-    sd.ellipse([pt(7.2, 48.6), pt(14.0, 55.4)], fill=255)
-    sd.ellipse([pt(114.0, 48.6), pt(120.8, 55.4)], fill=255)
-    sd.arc([pt(50.0, 56.0), pt(78.0, 82.0)], start=205, end=335, fill=255, width=int(round(6.2 * k)))
-    shadow_blur = shadow_m.filter(ImageFilter.GaussianBlur(2.2 * k))
-    P.over(_cov(shadow_blur), _rgb("#1E1202"), 0.55)
+    def xform_n(n):
+        p = _b3d_rot_y(n, cyaw, syaw)
+        p = _b3d_rot_x(p, cpit, spit)
+        return p
 
-    # 2. Gold outer rims, hinges & double bridge
-    frame_m = Image.new("L", (size, size), 0)
-    fd = ImageDraw.Draw(frame_m)
-    fd.polygon(poly(left_outer), fill=255)
-    fd.polygon(poly(right_outer), fill=255)
-    fd.rounded_rectangle([pt(7.5, 51.0), pt(16.5, 58.0)], radius=int(round(2.4 * k)), fill=255)
-    fd.rounded_rectangle([pt(111.5, 51.0), pt(120.5, 58.0)], radius=int(round(2.4 * k)), fill=255)
-    fd.line([pt(11.0, 52.5), pt(117.0, 52.5)], fill=255, width=int(round(4.6 * k)))
-    fd.arc([pt(51.0, 57.5), pt(77.0, 82.0)], start=205, end=335, fill=255, width=int(round(4.2 * k)))
-    gold_grad = css_gradient(size, (0, 46 * k, size, 52 * k), 145,
-                             [(0.0, BALLER_GOLD_FRAME[0]), (0.48, BALLER_GOLD_FRAME[1]), (1.0, BALLER_GOLD_FRAME[2])])
-    P.over(_cov(frame_m), gold_grad)
+    def proj(p):
+        xp, yp, zp = xform(p)
+        persp = cam_d / max(0.8, cam_d - zp)
+        return (cx + xp * scale * persp, cy - yp * scale * persp, zp, persp)
 
-    brow_m = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(brow_m).line([pt(13.0, 51.2), pt(115.0, 51.2)], fill=255, width=max(1, int(round(1.5 * k))))
-    P.over(_cov(brow_m), _rgb("#FFFBE6"), 0.85)
+    # Normal facing front/back of the lens plane rotated by yaw
+    fn = xform_n((0.0, 0.0, 1.0))
+    facing_front = fn[2] >= 0.0
 
-    # 3. Dark smoked amber-gold tinted aviator lenses
-    for lens_pts, lcx in ((left_inner, 36.0), (right_inner, 92.0)):
-        lm = Image.new("L", (size, size), 0)
-        ImageDraw.Draw(lm).polygon(poly(lens_pts), fill=255)
-        lcov = _cov(lm)
-        lens_grad = css_gradient(
-            size,
-            ((lcx - 22) * k, 52 * k, 44 * k, 40 * k),
-            162,
-            [(0.0, BALLER_LENS[0]), (0.58, BALLER_LENS[1]), (1.0, BALLER_LENS[2])],
-        )
-        P.over(lcov, lens_grad)
+    # --- Build 3D scene items for painter's depth sorting ---
+    # Each item: (depth_z, draw_fn)
+    items = []
 
-        sheen1 = Image.new("L", (size, size), 0)
-        ImageDraw.Draw(sheen1).polygon(poly([
-            (lcx - 16, 48), (lcx - 6, 48), (lcx - 18, 86), (lcx - 26, 86),
-        ]), fill=255)
-        P.over(lcov * _cov(sheen1), _rgb("#FFF4CC"), 0.24)
+    def add_tube(pts3d, r_world, color_fn, tip_color=None, shadow_pass=True):
+        """Add a smooth 3D metallic rod/wire broken into depth-sorted pieces without joint beads."""
+        n = len(pts3d)
+        proj_pts = [proj(p) for p in pts3d]
+        for i in range(n - 1):
+            p0, p1 = pts3d[i], pts3d[i + 1]
+            s0, s1 = proj_pts[i], proj_pts[i + 1]
+            mid_z = 0.5 * (s0[2] + s1[2])
+            mid_p = 0.5 * (s0[3] + s1[3])
+            w_px = max(2, int(round(r_world * scale * mid_p * 2.0)))
+            nx, ny, nz = xform_n((0.0, 0.72, 0.69))
+            if tip_color is not None and i >= int((n - 1) * 0.72):
+                col = tip_color
+            else:
+                col = color_fn(nx, ny, nz, mid_z, i / max(1, n - 1))
 
-        sheen2 = Image.new("L", (size, size), 0)
-        ImageDraw.Draw(sheen2).polygon(poly([
-            (lcx - 2, 48), (lcx + 2.5, 48), (lcx - 10, 86), (lcx - 14.5, 86),
-        ]), fill=255)
-        P.over(lcov * _cov(sheen2), _rgb("#FFEBA8"), 0.16)
+            # Draw a tiny dark shadow slightly behind each segment (no big circle caps at joints)
+            if shadow_pass:
+                ow = w_px + max(2, int(round(1.5 * ss)))
 
-        bounce = Image.new("L", (size, size), 0)
-        ImageDraw.Draw(bounce).ellipse([pt(lcx - 12, 74), pt(lcx + 12, 92)], fill=255)
-        bounce = bounce.filter(ImageFilter.GaussianBlur(3.2 * k))
-        P.over(lcov * _cov(bounce), _rgb("#F9C53E"), 0.18)
+                def _draw_sh(d, s0=s0, s1=s1, ow=ow):
+                    x0, y0 = s0[0], s0[1]
+                    x1, y1 = s1[0], s1[1]
+                    d.line([(x0, y0), (x1, y1)], fill=(28, 16, 2, 190), width=ow)
+                    r = ow * 0.5
+                    d.ellipse([x0 - r, y0 - r, x0 + r, y0 + r], fill=(28, 16, 2, 190))
+                    d.ellipse([x1 - r, y1 - r, x1 + r, y1 + r], fill=(28, 16, 2, 190))
 
-    # 4. Soft 4-point sparkle glint off the upper-right lens rim (shades ONLY!)
-    sx, sy = 109.0, 44.0
-    yy, xx = np.mgrid[0:size, 0:size]
-    dist = np.hypot(xx - sx * k, yy - sy * k) / (16.5 * k)
-    halo = np.clip(1.0 - dist, 0.0, 1.0) ** 2.4
-    P.over(halo, _rgb("#FFE799"), 0.55)
+                items.append((mid_z - 0.015, _draw_sh))
 
-    def spark_poly(cx, cy, r_out, r_in):
+            def _draw(d, s0=s0, s1=s1, w_px=w_px, col=col):
+                x0, y0 = s0[0], s0[1]
+                x1, y1 = s1[0], s1[1]
+                d.line([(x0, y0), (x1, y1)], fill=col, width=w_px)
+                r = w_px * 0.5
+                d.ellipse([x0 - r, y0 - r, x0 + r, y0 + r], fill=col)
+                d.ellipse([x1 - r, y1 - r, x1 + r, y1 + r], fill=col)
+
+            items.append((mid_z, _draw))
+
+    gold_fn = lambda nx, ny, nz, mz, u: _b3d_gold_shade(nx, ny, nz, yaw)
+    gold_dark_fn = lambda nx, ny, nz, mz, u: _b3d_gold_shade(nx * 0.4, ny * 0.5 - 0.3, nz * 0.6, yaw)
+
+    # 1. Side temples (arms) extending back along -Z with curved ear hooks
+    for sgn in (-1, 1):
+        hx = sgn * 0.80
+        hz = _b3d_wrap_z(hx)
+        hy = 0.20
+        temple_pts = []
+        n_t = 12
+        for i in range(n_t):
+            t = i / (n_t - 1)
+            x = hx + sgn * 0.03 * math.sin(t * math.pi * 0.6)
+            z = hz - t * 0.90
+            if t < 0.70:
+                y = hy - 0.012 * t
+            else:
+                et = (t - 0.70) / 0.30
+                y = hy - 0.008 - 0.22 * (et ** 1.7)
+            temple_pts.append((x, y, z))
+        tip_col = (68, 42, 14, 255)  # dark amber-bronze ear sleeve
+        add_tube(temple_pts, 0.034, gold_fn, tip_color=tip_col, shadow_pass=True)
+
+        # Sleek hinge block at outer upper edge
+        h_pts = [
+            (sgn * 0.74, 0.20, _b3d_wrap_z(sgn * 0.74)),
+            (sgn * 0.81, 0.20, hz - 0.05),
+        ]
+        add_tube(h_pts, 0.048, gold_fn, shadow_pass=True)
+
+    # 2. Nose pads (behind inner lower rims)
+    for sgn in (-1, 1):
+        nx_base = sgn * 0.14
+        nz_base = _b3d_wrap_z(nx_base)
+        pad_stem = [
+            (nx_base, -0.02, nz_base),
+            (sgn * 0.09, -0.07, nz_base - 0.10),
+        ]
+        add_tube(pad_stem, 0.018, gold_dark_fn, shadow_pass=False)
+        pp = proj((sgn * 0.085, -0.09, nz_base - 0.12))
+
+        def _draw_pad(d, pp=pp):
+            pr = max(2, int(round(0.055 * scale * pp[3])))
+            d.ellipse([pp[0] - pr * 0.75, pp[1] - pr, pp[0] + pr * 0.75, pp[1] + pr],
+                      fill=(210, 178, 118, 220), outline=(92, 58, 10, 220), width=max(1, ss // 2))
+
+        items.append((pp[2], _draw_pad))
+
+    # 3. Double bridge: straight top brow bar + curved lower nose arch
+    brow_pts = []
+    for i in range(13):
+        u = -1.0 + 2.0 * i / 12.0
+        x = u * 0.79
+        y = 0.275 + 0.02 * (1.0 - u * u)
+        z = _b3d_wrap_z(x) + 0.01
+        brow_pts.append((x, y, z))
+    add_tube(brow_pts, 0.036, gold_fn, shadow_pass=True)
+
+    bridge_pts = []
+    for i in range(9):
+        u = -1.0 + 2.0 * i / 8.0
+        x = u * 0.18
+        y = 0.095 + 0.068 * math.cos(u * math.pi * 0.5)
+        z = _b3d_wrap_z(x) + 0.008
+        bridge_pts.append((x, y, z))
+    add_tube(bridge_pts, 0.030, gold_fn, shadow_pass=True)
+
+    # 4. Twin 3D extruded aviator rims + dark reflective amber-gold lenses
+    for sgn in (-1, 1):
+        outer_f = _b3d_lens_pts(sgn, scale=1.08)
+        inner_f = _b3d_lens_pts(sgn, scale=0.92)
+        rim_depth = 0.052
+        outer_b = [(x, y, z - rim_depth) for (x, y, z) in outer_f]
+        inner_b = [(x, y, z - rim_depth) for (x, y, z) in inner_f]
+
+        pf = [proj(p) for p in outer_f]
+        pb = [proj(p) for p in outer_b]
+        pi_f = [proj(p) for p in inner_f]
+        pi_b = [proj(p) for p in inner_b]
+
+        zf = _b3d_avg_z([xform(p) for p in outer_f])
+        zb = _b3d_avg_z([xform(p) for p in outer_b])
+        z_lens = 0.5 * (zf + zb)
+
+        # Side extrusion band (gives real 3D rim thickness during rotation)
+        n_l = len(pf)
+        for i in range(0, n_l, 2):
+            j = (i + 2) % n_l
+            quad = [(pf[i][0], pf[i][1]), (pf[j][0], pf[j][1]),
+                    (pb[j][0], pb[j][1]), (pb[i][0], pb[i][1])]
+            qz = 0.25 * (pf[i][2] + pf[j][2] + pb[j][2] + pb[i][2])
+            # Outward edge normal in XY
+            ex = outer_f[j][0] - outer_f[i][0]
+            ey = outer_f[j][1] - outer_f[i][1]
+            el = max(1e-6, math.hypot(ex, ey))
+            enx, eny, enz = xform_n((ey / el, -ex / el, 0.0))
+            ecol = _b3d_gold_shade(enx, eny, enz, yaw)
+
+            def _draw_side(d, quad=quad, ecol=ecol):
+                d.polygon(quad, fill=ecol)
+
+            items.append((qz - 0.002, _draw_side))
+
+        # Back rim ring (visible from rear / 3/4 rear)
+        def _draw_back_rim(d, pb=pb, pi_b=pi_b):
+            poly_o = [(p[0], p[1]) for p in pb]
+            poly_i = [(p[0], p[1]) for p in pi_b]
+            d.polygon(poly_o, fill=(28, 16, 2, 175))
+            rn = xform_n((0.0, 0.0, -1.0))
+            c = _b3d_gold_shade(rn[0], rn[1], rn[2], yaw)
+            d.polygon(poly_o, fill=c)
+            if not facing_front:
+                d.polygon(poly_i, fill=(22, 15, 8, 255))
+
+        items.append((zb - 0.004, _draw_back_rim))
+
+        # Front rim ring (visible from front / 3/4 front)
+        def _draw_front_rim(d, pf=pf, pi_f=pi_f):
+            poly_o = [(p[0], p[1]) for p in pf]
+            poly_i = [(p[0], p[1]) for p in pi_f]
+            # Crisp dark outline behind gold rim
+            d.line(poly_o + [poly_o[0]], fill=(28, 16, 2, 195), width=max(3, int(round(3.6 * ss))))
+            rn = xform_n((0.0, 0.0, 1.0))
+            c = _b3d_gold_shade(rn[0], rn[1], rn[2], yaw)
+            d.polygon(poly_o, fill=c)
+            # Inner highlight bezel line
+            d.line(poly_o + [poly_o[0]], fill=(255, 246, 200, 210), width=max(1, int(round(0.9 * ss))))
+            if facing_front:
+                d.polygon(poly_i, fill=(24, 18, 10, 255))
+
+        items.append((zf + 0.001, _draw_front_rim))
+
+        # Reflective lens face with sweeping specular glint
+        lens_poly = [(p[0], p[1]) for p in (pi_f if facing_front else pi_b)]
+        lz_draw = (zf + 0.006) if facing_front else (zb - 0.006)
+
+        def _draw_lens(d, lens_poly=lens_poly, sgn=sgn):
+            lm = Image.new("L", (S, S), 0)
+            ImageDraw.Draw(lm).polygon(lens_poly, fill=255)
+            larr = np.asarray(lm, dtype=np.float32) / 255.0
+            if larr.max() < 0.05:
+                return
+            ys, xs = np.nonzero(larr > 0.01)
+            y0, y1 = int(ys.min()), int(ys.max())
+            x0, x1 = int(xs.min()), int(xs.max())
+            h = max(1.0, float(y1 - y0))
+            w = max(1.0, float(x1 - x0))
+            yy = (np.arange(y0, y1 + 1, dtype=np.float32)[:, None] - y0) / h
+            xx = (np.arange(x0, x1 + 1, dtype=np.float32)[None, :] - x0) / w
+
+            # Vertical dark smoked amber-gold gradient
+            if facing_front:
+                # Top warm smoke -> deep dark middle -> amber-gold bounce at bottom
+                r = np.where(yy < 0.55, 52 * (1 - yy / 0.55) + 18 * (yy / 0.55),
+                             18 * (1 - (yy - 0.55) / 0.45) + 74 * ((yy - 0.55) / 0.45))
+                g = np.where(yy < 0.55, 40 * (1 - yy / 0.55) + 13 * (yy / 0.55),
+                             13 * (1 - (yy - 0.55) / 0.45) + 50 * ((yy - 0.55) / 0.45))
+                b = np.where(yy < 0.55, 24 * (1 - yy / 0.55) + 8 * (yy / 0.55),
+                             8 * (1 - (yy - 0.55) / 0.45) + 12 * ((yy - 0.55) / 0.45))
+            else:
+                r = np.where(yy < 0.55, 42 * (1 - yy / 0.55) + 18 * (yy / 0.55),
+                             18 * (1 - (yy - 0.55) / 0.45) + 52 * ((yy - 0.55) / 0.45))
+                g = np.where(yy < 0.55, 31 * (1 - yy / 0.55) + 13 * (yy / 0.55),
+                             13 * (1 - (yy - 0.55) / 0.45) + 36 * ((yy - 0.55) / 0.45))
+                b = np.where(yy < 0.55, 18 * (1 - yy / 0.55) + 8 * (yy / 0.55),
+                             8 * (1 - (yy - 0.55) / 0.45) + 11 * ((yy - 0.55) / 0.45))
+
+            # Sweeping diagonal specular glint tied to yaw angle
+            sweep = (math.sin(yaw * 2.0 + sgn * 0.35) * 0.5 + 0.5) * 1.15 - 0.08
+            diag = (xx * 0.72 + yy * 0.58) - sweep
+            sheen1 = np.exp(-((diag / 0.13) ** 2)) * (0.62 if facing_front else 0.40)
+            sheen2 = np.exp(-(((diag - 0.22) / 0.06) ** 2)) * (0.36 if facing_front else 0.22)
+            glint = np.clip(sheen1 + sheen2, 0.0, 1.0)
+
+            r = np.clip(r + 255 * glint * 0.92, 0, 255)
+            g = np.clip(g + 244 * glint * 0.86, 0, 255)
+            b = np.clip(b + 185 * glint * 0.68, 0, 255)
+            a = larr[y0:y1 + 1, x0:x1 + 1] * 255.0
+
+            patch = np.dstack([r, g, b, a]).astype(np.uint8)
+            img.alpha_composite(Image.fromarray(patch, "RGBA"), dest=(x0, y0))
+
+        items.append((lz_draw, _draw_lens))
+
+    # Paint items back-to-front
+    items.sort(key=lambda it: it[0])
+    # Group consecutive vector draw calls vs alpha_composite lens calls
+    layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    for _, fn in items:
+        if fn.__name__ == "_draw_lens":
+            img.alpha_composite(layer)
+            layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+            draw = ImageDraw.Draw(layer)
+            fn(draw)
+        else:
+            fn(draw)
+    img.alpha_composite(layer)
+
+    # 5. Soft 4-point gold sparkle gliding across the upper outer rim as it catches the light
+    sp_strength = max(0.0, math.cos(yaw * 2.0 - 0.25)) ** 1.4
+    if sp_strength > 0.18:
+        anchor_3d = (0.76, 0.27, _b3d_wrap_z(0.76) + 0.02) if facing_front else (-0.76, 0.27, _b3d_wrap_z(-0.76) - 0.04)
+        sx, sy, _, _ = proj(anchor_3d)
+        r_out = (5.0 + 4.0 * sp_strength) * ss
+        r_in = r_out * 0.21
         pts = []
         for i in range(8):
-            r = r_out if i % 2 == 0 else r_in
-            a = math.radians(-90 + i * 45)
-            pts.append(pt(cx + r * math.cos(a), cy + r * math.sin(a)))
-        return pts
+            rr = r_out if i % 2 == 0 else r_in
+            ang = math.radians(-90 + i * 45)
+            pts.append((sx + rr * math.cos(ang), sy + rr * math.sin(ang)))
+        sp_layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(sp_layer)
+        sd.ellipse([sx - r_out * 0.72, sy - r_out * 0.72, sx + r_out * 0.72, sy + r_out * 0.72],
+                   fill=(255, 232, 145, int(round(60 * sp_strength))))
+        sp_layer = sp_layer.filter(ImageFilter.GaussianBlur(1.4 * ss))
+        sd2 = ImageDraw.Draw(sp_layer)
+        sd2.polygon(pts, fill=(255, 248, 200, int(round(230 * sp_strength))))
+        r_core = r_out * 0.52
+        c_pts = []
+        for i in range(8):
+            rr = r_core if i % 2 == 0 else r_core * 0.22
+            ang = math.radians(-90 + i * 45)
+            c_pts.append((sx + rr * math.cos(ang), sy + rr * math.sin(ang)))
+        sd2.polygon(c_pts, fill=(255, 255, 255, int(round(255 * sp_strength))))
+        img.alpha_composite(sp_layer)
 
-    sp_outer = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(sp_outer).polygon(spark_poly(sx, sy, 14.0, 2.5), fill=255)
-    P.over(_cov(sp_outer), _rgb("#FFF4C2"), 0.92)
-    sp_core = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(sp_core).polygon(spark_poly(sx, sy, 8.0, 1.6), fill=255)
-    P.over(_cov(sp_core), WHITE_F, 1.0)
+    return img.resize((cell_px, cell_px), Image.LANCZOS)
 
-    lx, ly = 22.0, 56.0
-    sp_tiny = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(sp_tiny).polygon(spark_poly(lx, ly, 5.2, 1.0), fill=255)
-    P.over(_cov(sp_tiny), WHITE_F, 0.85)
 
-    return P.image()
+def baller_shades():
+    """Media/fx/baller_shades.tga: 512x256 8x4 32-frame 3D rotating gold aviator sunglasses sheet."""
+    cols, rows, cell = BALLER_SHADES_COLS, BALLER_SHADES_ROWS, BALLER_SHADES_CELL
+    sheet = Image.new("RGBA", (cols * cell, rows * cell), (0, 0, 0, 0))
+    for i in range(BALLER_SHADES_FRAMES):
+        fr = _baller_shades_frame(i, cell_px=cell)
+        sheet.paste(fr, ((i % cols) * cell, (i // cols) * cell))
+    return sheet
 
 
 BALLER_TEXTURES = [

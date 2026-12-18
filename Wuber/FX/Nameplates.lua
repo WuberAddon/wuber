@@ -910,11 +910,29 @@ end
 local BALLER_SIZE = 44
 local BALLER_MAX = 8
 local BALLER_RIDE_TTL = 1200 -- safety cap (20 min) while ride is active
+local BALLER_COLS = 8
+local BALLER_ROWS = 4
+local BALLER_FRAMES = 32
+local BALLER_DU = 1 / BALLER_COLS
+local BALLER_DV = 1 / BALLER_ROWS
+local BALLER_SPIN_SECS = 2.4 -- full 360-deg 3D yaw turn (calm, matches crown rhythm)
 local ballerActive = {}      -- [key] = { untilAt = number, ride = bool }
 local ballerByUnit = {}      -- [unit] = holder
 local ballerFree = {}
 local ballerCount = 0
 local ballerTicker
+
+local function ballerSetFrame(h, idx)
+	if not (h and h.art) then return end
+	idx = idx % BALLER_FRAMES
+	if h.frame == idx then return end
+	h.frame = idx
+	local col = idx % BALLER_COLS
+	local row = math.floor(idx / BALLER_COLS)
+	local u0 = col * BALLER_DU
+	local v0 = row * BALLER_DV
+	h.art:SetTexCoord(u0, u0 + BALLER_DU, v0, v0 + BALLER_DV)
+end
 
 local function ballerNow()
 	if type(W.Now) == "function" then return W.Now() end
@@ -932,6 +950,7 @@ local function ballerSparkleStart()
 		ballerSparkleStop()
 		for _, h in pairs(ballerByUnit) do
 			if h.sparkle then h.sparkle:SetAlpha(0.35) end
+			ballerSetFrame(h, 0)
 		end
 		return
 	end
@@ -945,9 +964,14 @@ local function ballerSparkleStart()
 		if acc < 0.05 then return end
 		acc = 0
 		if ballerCount <= 0 or W.InCombat() then ballerSparkleStop() return end
-		local pulse = 0.25 + 0.25 * (0.5 + 0.5 * math.sin(ballerNow() * 2.4))
+		local now = ballerNow()
+		local pulse = 0.25 + 0.25 * (0.5 + 0.5 * math.sin(now * 2.4))
+		local frame = math.floor((now / BALLER_SPIN_SECS) * BALLER_FRAMES) % BALLER_FRAMES
 		for _, h in pairs(ballerByUnit) do
-			if h:IsShown() and h.sparkle then h.sparkle:SetAlpha(pulse) end
+			if h:IsShown() then
+				if h.sparkle then h.sparkle:SetAlpha(pulse) end
+				ballerSetFrame(h, frame)
+			end
 		end
 	end)
 end
@@ -965,6 +989,7 @@ local function ballerNewHolder()
 	h.art = h:CreateTexture(nil, "ARTWORK")
 	h.art:SetTexture(W.BALLER_SHADES_TEX or "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades")
 	h.art:SetAllPoints(h)
+	ballerSetFrame(h, 0)
 	h:SetSize(BALLER_SIZE, BALLER_SIZE)
 	h:Hide()
 	return h
