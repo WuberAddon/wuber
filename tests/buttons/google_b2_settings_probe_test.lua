@@ -201,6 +201,8 @@ local PROBES = {
 		get = function(W) return W.db.drive.button.locked == true end },
 	{ key = "drive.resetPos", sec = "driving", adv = true,
 		skip = "action button: resets Big button position" },
+	{ key = "drive.youDecide", sec = "driving", adv = true,
+		skip = "action button: shows the You Drive, You Decide setup again, no saved setting (clicked in tests/youdecide/you_decide_test.lua)" },
 	{ key = "drive.onScreen", sec = "driving", adv = true, kind = "segmented", alt = "always",
 		get = function(W)
 			local b = W.db.drive.button

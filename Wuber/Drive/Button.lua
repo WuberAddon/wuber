@@ -223,6 +223,18 @@ local function placedPos()
 	return validPos(c.btnPos) and c.btnPos or nil
 end
 
+-- the place the player gave the big button (this character's), or nil: automatic
+function DR.PlacedPosition() return placedPos() end
+
+-- puts a place back (Settings' Undo of Reset place); nil or not a place: automatic
+function DR.SetPlacedPosition(p)
+	if not validPos(p) then p = nil end
+	local c = charStore()
+	if c then c.btnPos = p or false else btnDB().pos = p end
+	state.sig = nil
+	B.Place()
+end
+
 function DR.ResetPosition()
 	local c = charStore()
 	if c then c.btnPos = false else btnDB().pos = nil end

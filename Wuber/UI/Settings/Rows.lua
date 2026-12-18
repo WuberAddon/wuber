@@ -1510,12 +1510,11 @@ local function buildDriving2(drive, dy)
 	local _, grew = attachSwitchButton(lockRow, "drive.resetPos", W.L["Reset place"], 90, W.L["Reset place"],
 		W.L["Puts the floating big button back where it starts."], function()
 			if inCombat() then UI.Toast(W.L["After the fight"], "warn") return end
-			local was = btn().pos -- (decisions N) kept only in the Undo
-			call(DR().ResetPosition)
+			local d = DR() -- (decisions N) the place is kept only in the Undo (this character's: Drive.Button)
+			local was = type(d.PlacedPosition) == "function" and d.PlacedPosition() or nil
+			call(d.ResetPosition)
 			resetDone(was ~= nil and 1 or 0, function()
-				btn().pos = was
-				local B = DR().Button
-				if type(B) == "table" then call(B.Place) end
+				if type(d.SetPlacedPosition) == "function" then call(d.SetPlacedPosition, was) end
 				btnChanged()
 			end, W.L["The big button is back in place"])
 		end)

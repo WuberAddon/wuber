@@ -71,9 +71,14 @@ local function cutSoon(f, again)
 end
 
 D.SETUP_VERSION = 1
--- page id -> texture path (Wuber/Media/drive/<page id>.tga, square): empty until the art is made. An entry shows the page's
--- picture in its slot at the top; with none the slot is hidden and takes no room.
+-- page id ("start": the first page) -> texture path (Wuber/Media/drive/<page id>.tga, 128 x 128, made by
+-- tools/art/make_drive_art.py). An entry shows the page's picture in its slot at the top; with none the slot is hidden and
+-- takes no room.
 D.SETUP_ART = D.SETUP_ART or {}
+for _, id in ipairs({ "start", "reply", "portals", "invite", "price", "leavers", "clickers-what", "clickers-where",
+	"clickers-none", "window", "ready" }) do
+	D.SETUP_ART[id] = D.SETUP_ART[id] or (T.MEDIA .. "drive\\" .. id)
+end
 
 local CARD_W = 440
 local PAD = 18
@@ -304,7 +309,7 @@ function layout()
 	end
 	y = y + TITLE_H + 8
 	-- the picture slot: only where the page has art (D.SETUP_ART); with none it takes no room
-	local art = p and type(D.SETUP_ART) == "table" and D.SETUP_ART[p.id] or nil
+	local art = type(D.SETUP_ART) == "table" and D.SETUP_ART[p and p.id or "start"] or nil
 	if type(art) == "string" and art ~= "" then
 		f.art.tex:SetTexture(art)
 		place(f, f.art, math.floor((CARD_W - ART) / 2), y)

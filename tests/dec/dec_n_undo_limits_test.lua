@@ -157,13 +157,15 @@ test("dec n: Big button position Reset: '1 setting reset.' and Undo puts the sav
 	local log = watch(W)
 	st.controls["drive.resetPos"]:Click()
 	w:advance(0.5)
-	eq(W.db.drive.button.pos, nil, "the place is forgotten")
+	eq(W.Drive.PlacedPosition(), nil, "the place is forgotten (this character's; Drive.Button)")
 	eq(log.said[#log.said], "1 setting reset.")
 	local t = log.last
 	ok(t and t.undo and H.visible(t.undo), "the Undo button")
 	t:Click() -- a click on the toast itself undoes too
 	w:advance(0.5)
-	eq(W.db.drive.button.pos, pos0, "Undo: the saved place is back")
+	local back = W.Drive.PlacedPosition()
+	eq(type(back) == "table" and table.concat({ tostring(back[1]), tostring(back[2]), tostring(back[3]), tostring(back[4]) }, " ") or tostring(back),
+		table.concat({ pos0[1], pos0[2], pos0[3], pos0[4] }, " "), "Undo: the saved place is back")
 	T.clean(w)
 end)
 

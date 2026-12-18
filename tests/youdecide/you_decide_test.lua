@@ -496,7 +496,7 @@ test("you decide: the console's grip moves the big button with no key held, the 
 	local after = H.rect(DR.button)
 	ok(math.abs((after.l - before.l) - 60) < 1 and math.abs((after.b - before.b) + 40) < 1,
 		"the button moved by the drag (" .. (after.l - before.l) .. ", " .. (after.b - before.b) .. ")")
-	ok(type(a.W.db.drive.button.pos) == "table", "the place is saved")
+	ok(type(a.W.Drive.PlacedPosition()) == "table", "the place is saved (this character's)")
 	eq(a.W.db.dragTipSeen, true, "the tip is seen")
 	m.dirty = true
 	D.UpdateMini()
@@ -623,9 +623,17 @@ test("you decide: under Daylight UI every page fits and the grip shows", functio
 	T.clean(w)
 end)
 
-test("you decide: the picture slot shows only where a page has art; with none no gap is left", function()
+test("you decide: every page has its picture; the slot shows only where a page has art; with none no gap is left", function()
 	local w, a, DR, D = setup()
-	eq(next(D.SETUP_ART), nil, "no art yet")
+	for _, id in ipairs({ "start", "reply", "portals", "invite", "price", "leavers", "clickers-what", "clickers-where",
+		"clickers-none", "window", "ready" }) do
+		eq(D.SETUP_ART[id], "Interface\\AddOns\\Wuber\\Media\\drive\\" .. id, "the picture of " .. id)
+		local f = io.open(T.dir .. "/../Wuber/Media/drive/" .. id .. ".tga", "rb")
+		ok(f ~= nil, "its file is there: " .. id)
+		if f then f:close() end
+	end
+	local saved = D.SETUP_ART.reply
+	D.SETUP_ART.reply = nil
 	D.ShowSetup("again")
 	w:advance(1)
 	click(w, a, card(a).start)
@@ -652,5 +660,6 @@ test("you decide: the picture slot shows only where a page has art; with none no
 	ok(not H.visible(c.art), "the entry gone: hidden again")
 	eq(H.rect(c).h, h0, "and the gap is gone: the page is as tall as before")
 	eq(lineFromTop(), top0, "the words sit where they did")
+	D.SETUP_ART.reply = saved
 	T.clean(w)
 end)
