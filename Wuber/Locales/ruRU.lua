@@ -4894,6 +4894,10 @@ L["What's new in Wuber 2.8.1"] = "Что нового в Wuber 2.8.1"
 L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "На главном экране стало больше места для списка водителей: карта меньше, и ее можно скрывать или показывать."
 L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "Режим босса добавляет фиксированные +5g чаевых в поездке и открывает Серебряный значок и золотые очки-авиаторы."
 L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "Более плавное обновление, меньший расход памяти и /wuber mem для проверки памяти Wuber."
+L["BALLER MODE shades over head"] = "Очки РЕЖИМА BALLER над головой"
+L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Показывать золотые очки-авиаторы над головой после включения РЕЖИМА BALLER."
+L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Вкл.: золотые очки-авиаторы появляются над головой во время поездки в РЕЖИМЕ BALLER и на 10 минут после. Выкл.: скрывает очки над вашей головой."
+L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller режим очки авиаторы золотые голова сверху таблички имена"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Кто-то в канале Торговля просит призыв к вашему месту. Пусть Wuber шепнёт ему за вас?"

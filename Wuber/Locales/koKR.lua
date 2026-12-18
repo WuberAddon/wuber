@@ -4789,6 +4789,10 @@ L["What's new in Wuber 2.8.1"] = "Wuber 2.8.1의 새로운 기능"
 L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "홈 화면에서 지도가 작아지고 숨기거나 표시할 수 있어 기사 목록 공간이 넓어졌습니다."
 L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "볼러 모드는 탑승에 고정 +5g 팁을 추가하고 은빛 배지와 황금 조종사 선글라스를 해금합니다."
 L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "더 부드러운 갱신, 더 낮은 메모리 사용량, 그리고 Wuber 메모리를 확인하는 /wuber mem 명령어."
+L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"
+L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "BALLER 모드 사용 후 머리 위에 황금 조종사 선글라스를 표시합니다."
+L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "켜기: BALLER 모드 탑승 중과 이후 10분 동안 머리 위에 황금 조종사 선글라스가 나타납니다. 끄기: 내 머리 위의 선글라스를 숨깁니다."
+L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 모드 선글라스 안경 조종사 황금 골드 머리 위 이름표"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"

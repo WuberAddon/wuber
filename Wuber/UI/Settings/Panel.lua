@@ -402,6 +402,11 @@ local function build(win)
 		or W.L["Shows driver badges (and the founders' crown) above players' heads. Needs friendly nameplates on."],
 		function() return db().plates ~= false and db().emblems ~= false end,
 		function(on) on = on and true or false; set("plates", on); set("emblems", on); if type(W.Emblem) == "table" and type(W.Emblem.Sweep) == "function" then W.Safe("emblem", W.Emblem.Sweep) end end)
+	y = toggleRow(sound, y, "ballerShades", W.L["BALLER MODE shades over head"],
+		W.L["Show Gold Aviator Shades above your head after going BALLER MODE."],
+		W.L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."],
+		function() return db().ballerShades ~= false end,
+		function(on) set("ballerShades", on and true or false) end)
 	st.sound = sound
 	st.soundBaseY = y
 	-- a full-width button: the game's friendly nameplates (needed for the badges over heads)
@@ -611,7 +616,7 @@ end
 function UI.UpdateSettings()
 	if not st.panel then return end
 	local c = st.controls
-	for _, key in ipairs({ "advanced", "mapPins", "plates", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip" }) do
+	for _, key in ipairs({ "advanced", "mapPins", "plates", "ballerShades", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip" }) do
 		local t = c[key]
 		if t and t.get then
 			local on = t.get() and true or false

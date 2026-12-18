@@ -4789,6 +4789,10 @@ L["What's new in Wuber 2.8.1"] = "Nouveautés de Wuber 2.8.1"
 L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "L'accueil donne plus de place à la liste des chauffeurs avec une carte plus petite que vous pouvez masquer ou afficher."
 L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "Le MODE BALLER ajoute un pourboire fixe de +5g sur un trajet et débloque l'Insigne d'argent et les Lunettes d'aviateur dorées."
 L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "Actualisations plus fluides, utilisation mémoire réduite et /wuber mem pour vérifier la mémoire de Wuber."
+L["BALLER MODE shades over head"] = "Lunettes du MODE BALLER au-dessus de la tête"
+L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Affiche les lunettes d'aviateur dorées au-dessus de votre tête après être passé en MODE BALLER."
+L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Activé : les lunettes d'aviateur dorées apparaissent au-dessus de votre tête pendant un trajet en MODE BALLER et pendant 10 minutes après. Désactivé : masque les lunettes au-dessus de votre propre tête."
+L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller mode lunettes soleil aviateur or dorées tête dessus plaques noms"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Quelqu'un demande une invocation vers votre lieu dans le canal Commerce. Wuber doit-il lui chuchoter pour vous ?"
