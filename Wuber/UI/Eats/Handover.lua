@@ -134,7 +134,7 @@ local function buildMage(holder, inner)
 	local h = { inner = inner, ticks = {} }
 	h.byHand = T.Para(holder, "sub", "white", inner)
 	for i = 1, Eats.EATS.MAX_STACKS do h.ticks[i] = T.Para(holder, "sub", "muted", inner) end
-	h.open = pill(holder, inner, WORDS.open, "violet", "open-trade", function() openClick(h) end)
+	h.open = pill(holder, inner, WORDS.open, "primary", "open-trade", function() openClick(h) end)
 	h.close = T.Para(holder, "sub", "muted", inner)
 	h.refused = T.Para(holder, "sub", "white", inner, "medium")
 	local ow = Eats.ORDER_WORDS
@@ -177,7 +177,7 @@ function Eats.DrawHandover(holder, inner)
 	local openable = Eats.TradeOpenable()
 	h.lit = openable and targetIsBuyer(o) or false
 	if openable then
-		h.open:SetStyle(h.lit and "violet" or "dark")
+		h.open:SetStyle(h.lit and "primary" or "dark") -- (2.8.0) gold: the main action of the screen
 		h.open:SetAlpha(h.lit and 1 or 0.6)
 	end
 	y = put(holder, h.open, openable, y)
