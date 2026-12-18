@@ -1126,10 +1126,11 @@ local function tickPrivate(b)
 end
 
 local function tickBeacon()
-	tickPrivate(W.DriverBeacon())
-	local b = beaconFor(nil)
+	local raw = W.DriverBeacon()
+	tickPrivate(raw)
+	local b = (raw and not raw.only) and raw or nil
 	if W.RINGS_ON then W.Mod("Net.Rings").tick(b, signature, beaconArgs) end -- rings
-	if W.RINGS_ON then W.Mod("Net.RingList").tick() end -- rings
+	if W.RINGS_ON then W.Mod("Net.RingList").tick(b or false) end -- rings
 	if W.RINGS_ON then W.Mod("Net.RingRider").tick() end -- rings
 	tickPush(b)
 	tickPass(b)
@@ -1138,8 +1139,9 @@ local function tickBeacon()
 		if beacon.online then W.SendBeacon() end
 		return
 	end
+	local sig = signature(b)
 	-- (a wait running for this same beacon: nothing new; a change while it runs is looked at at once, holdBeacon)
-	if (beacon.pending and beacon.pendSig == signature(b)) or not (W.OnNetwork() or W.CommunityIndex()) then return end
+	if (beacon.pending and beacon.pendSig == sig) or not (W.OnNetwork() or W.CommunityIndex()) then return end
 	-- (Net.Channels, B5 v2) a D of hers was dropped (budget, hold, an outage's rest): her newest D goes once, as soon as
 	-- one would pass
 	local CH = W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")
@@ -1151,7 +1153,7 @@ local function tickBeacon()
 		W.SendBeacon()
 		return
 	end
-	if not beacon.online or signature(b) ~= beacon.sig or now() >= beacon.nextAt then
+	if not beacon.online or sig ~= beacon.sig or now() >= beacon.nextAt then
 		W.SendBeacon()
 		return
 	end
