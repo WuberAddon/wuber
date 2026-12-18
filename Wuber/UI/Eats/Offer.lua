@@ -396,8 +396,8 @@ local function words(moment, kinds)
 	local n = #Eats.OpenCouriers()
 	local count = W.Plural(n, "%d Mage delivering", "%d Mages delivering") -- drawn by a T.Para line (wraps; the card grows)
 	-- (2.8.0) the button says what it orders: Order food / Order water, "Order" for both
+	if moment == "hello" or type(kinds) ~= "table" then return { title = WORDS.both, line = WORDS.helloLine, order = WORDS.order } end
 	local order = (kinds.food and not kinds.water) and WORDS.orderFood or ((kinds.water and not kinds.food) and WORDS.orderWater or WORDS.order)
-	if moment == "hello" then return { title = WORDS.both, line = WORDS.helloLine, order = WORDS.order } end
 	local title = (kinds.food and kinds.water) and WORDS.both or (kinds.food and WORDS.food or WORDS.water)
 	return { title = title, line = count, order = order }
 end

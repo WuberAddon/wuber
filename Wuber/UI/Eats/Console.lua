@@ -30,8 +30,8 @@ local HOLDERS = { "offer", "handover", "track", "advert", "title" }
 
 local WORDS = W.LWords(function() return {
 	signup = W.L["Start delivering"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
-	on = W.L["Delivering: on"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
-	off = W.L["Delivering: off"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	on = W.L["Delivering: on"], -- drawn on a small T.Pill at the top right (2.8.0; T.GrowPill: grows)
+	off = W.L["Delivering: off"], -- drawn on a small T.Pill at the top right (2.8.0; T.GrowPill: grows)
 	water = W.L["Water ready"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	food = W.L["Food ready"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	fee = W.L["Fee per order"], -- drawn by a T.Para line (wraps; the console grows)

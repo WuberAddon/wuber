@@ -91,8 +91,9 @@ local function screens(loc)
 		w:advance(0.5)
 		local tag = tostring(loc)
 		checkAll(card, tag .. " card")
-		ok(card and has(card, L["Thirsty? A Mage can bring it."]), tag .. ": the card's title")
-		if loc then ok(card and not has(card, "Thirsty? A Mage can bring it."), tag .. ": translated") end
+		-- (2.8.0, the V4 design) the card's line is "A Mage can bring you food and water." beside the gnome
+		ok(card and has(card, L["A Mage can bring you food and water."]), tag .. ": the card's line")
+		if loc then ok(card and not has(card, "A Mage can bring you food and water."), tag .. ": translated") end
 		if not (card and type(card.open) == "function") then ok(false, "card.open is there") return end
 		card.open(true)
 		w:advance(0.5)
@@ -102,9 +103,9 @@ local function screens(loc)
 		w:advance(0.5)
 		checkAll(card, tag .. " sheet")
 		ok(has(card, L["Your Mage comes to you. Your spot is shared with them until the order ends."]), tag .. ": the promise line")
-		ok(has(card, L["Up to 6 stacks (one trade)"]), tag .. ": the 6-stack cap is shown")
 		for _ = 1, 8 do b:clickOn(card.shop.addWater) end
 		eq(card.shop.total and card.shop.total(), 6, tag .. ": 6 stacks at most")
+		ok(has(card, L["Up to 6 stacks (one trade)"]), tag .. ": the 6-stack cap is shown once + stops (2.8.0: only then)")
 		checkAll(card, tag .. " sheet full")
 		b:clickOn(card.shop.order)
 		w:advance(1)

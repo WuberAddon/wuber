@@ -24,8 +24,9 @@ test("eats card dismissed: after an ended order is dismissed and no Mage deliver
 	m.W.Eats.DeclineOrder(id)
 	w:advance(1)
 	b.W.Eats.RefreshCard()
-	ok(card.shop and card.shop.back and T.H.visible(card.shop.back), "Back button visible on declined order")
-	b:clickOn(card.shop.back)
+	-- (2.8.0, the V4 design) Back is the small one at the top of the card
+	ok(card.back and T.H.visible(card.back), "Back button visible on declined order")
+	b:clickOn(card.back)
 	m.W.Eats.SetDelivering(false)
 	w:advance(2)
 	b.W.Eats.RefreshCard()

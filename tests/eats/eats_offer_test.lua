@@ -108,7 +108,7 @@ test("eats offer: a Warrior sitting down to eat bought food gets the food card a
 	eq(E.text(c.line), b.W.Plural(1, "%d Mage delivering", "%d Mages delivering"), "how many Mages deliver (the Eats card's words)")
 	eq(E.text(c.brand), "Wuber Eats", "it says Wuber Eats at the top")
 	ok(c.mark and H.visible(c.mark), "with the Wuber Eats mark")
-	eq(E.text(c.order.label), L["Order"], "Order")
+	eq(E.text(c.order.label), L["Order food"], "Order food (2.8.0: the button says what it orders)")
 	eq(E.text(c.notNow.label), L["Not now"], "Not now")
 	ok(c.x and H.visible(c.x), "an x")
 	-- standing up takes it away, and that is not a Not now
