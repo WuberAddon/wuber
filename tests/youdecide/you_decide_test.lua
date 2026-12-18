@@ -325,10 +325,10 @@ test("you decide: in Settings the rows the setup asks about carry its mark over 
 		ok(want[name], "a row the setup asks about: " .. tostring(name))
 		want[name] = nil
 		seen = seen + 1
-		eq(r.mark and r.mark:GetText(), a.W.L["You Drive, You Decide"], name .. ": the mark")
-		eq(r.mark and r.mark.wuberWeight, "bold", name .. ": the mark is bold")
+		eq(r.markLine and r.markLine:GetText(), a.W.L["You Drive, You Decide"], name .. ": the mark")
+		eq(r.markLine and r.markLine.wuberWeight, "bold", name .. ": the mark is bold")
 		eq(r.title.wuberWeight, "bold", name .. ": the name in the Theme's bold weight")
-		local mr, tr = H.rect(r.mark), H.rect(r.title)
+		local mr, tr = H.rect(r.markLine), H.rect(r.title)
 		ok(mr and tr and mr.b >= tr.b + tr.h - 0.5, name .. ": the mark is over the name")
 		ok(mr.l >= H.rect(r).l and mr.l + mr.w <= H.rect(r).l + H.rect(r).w + 0.5, name .. ": the mark inside its row")
 	end

@@ -1673,12 +1673,12 @@ end
 local function anchored(f) return f == nil or (tonumber(Try(f, "GetNumPoints")) or 0) > 0 end
 local function rowLayout(row)
 	local belowH = row.below and (tonumber(Try(row.below, "GetHeight")) or 0) or -1
-	local sig = table.concat({ row.titleText, row.subText, row.markText or "", rowRoom(row), row.textX, belowH, tostring(row.below), row.lead and 1 or 0,
+	local sig = table.concat({ row.titleText, row.subText, row.markLineText or "", rowRoom(row), row.textX, belowH, tostring(row.below), row.lead and 1 or 0,
 		row.rightFrame and 1 or 0, T.DrawnSize(ROW.title), T.DrawnSize(ROW.sub), T.Spacing(ROW.title), T.Spacing(ROW.sub),
 		T.textEpoch or 0 }, "\1") -- (a text refresh, e.g. the font arriving, lays every row out again: its words are set again)
 	-- (review) and only while every part it places still stands where it put it: other code (a card's chips) may have cleared one
 	if row.laySig == sig and row.layH and math.abs((tonumber(Try(row, "GetHeight")) or -1) - row.layH) < 0.001
-		and anchored(row.title) and (row.subText == "" or anchored(row.sub)) and ((row.markText or "") == "" or anchored(row.mark)) and anchored(row.below) and anchored(row.lead)
+		and anchored(row.title) and (row.subText == "" or anchored(row.sub)) and ((row.markLineText or "") == "" or anchored(row.markLine)) and anchored(row.below) and anchored(row.lead)
 		and anchored(row.rightFrame) then
 		return row.layH
 	end
@@ -1688,14 +1688,14 @@ local function rowLayout(row)
 	local hasSub = row.subText ~= ""
 	-- (2.8.0) a mark over the title (Row:SetMark): a short gold line, part of the words' height
 	local mh = 0
-	if row.mark then
-		if (row.markText or "") ~= "" then
-			row.mark.paraW = room
-			row.mark:SetWidth(room)
-			mh = row.mark:SetPara(row.markText) + ROW.between
-			row.mark:Show()
+	if row.markLine then
+		if (row.markLineText or "") ~= "" then
+			row.markLine.paraW = room
+			row.markLine:SetWidth(room)
+			mh = row.markLine:SetPara(row.markLineText) + ROW.between
+			row.markLine:Show()
 		else
-			row.mark:Hide()
+			row.markLine:Hide()
 		end
 	end
 	row.title.paraW = room
@@ -1716,7 +1716,7 @@ local function rowLayout(row)
 	local words = mh + th + sh
 	local top = math.max(hasSub and ROW.two or ROW.one, words + ROW.textPad * 2)
 	local y = math.floor((top - words) / 2)
-	if mh > 0 then T.PlaceOnce(row.mark, "TOPLEFT", row, "TOPLEFT", row.textX, -y) end
+	if mh > 0 then T.PlaceOnce(row.markLine, "TOPLEFT", row, "TOPLEFT", row.textX, -y) end
 	T.PlaceOnce(row.title, "TOPLEFT", row, "TOPLEFT", row.textX, -(y + mh))
 	if hasSub then T.PlaceOnce(row.sub, "TOPLEFT", row.title, "BOTTOMLEFT", 0, -ROW.between) end
 	local h = top
@@ -1746,12 +1746,12 @@ function Row:SetTitle(t)
 	self.group:Layout()
 end
 -- (2.8.0) a short gold line over the row's title ("You Drive, You Decide" on the settings its setup asks about);
--- "" takes it away. It wraps like the title and the row grows.
+-- "" takes it away. It wraps like the title and the row grows. (row.markLine: row.mark is a caller's own field, e.g. a badge)
 function Row:SetMark(t)
 	t = tostring(t or "")
-	if t == (self.markText or "") then return end
-	self.markText = t
-	if t ~= "" and not self.mark then self.mark = T.Para(self, ROW.sub, "gold", 100, "bold") end
+	if t == (self.markLineText or "") then return end
+	self.markLineText = t
+	if t ~= "" and not self.markLine then self.markLine = T.Para(self, ROW.sub, "gold", 100, "bold") end
 	self.group:Layout()
 end
 function Row:SetSub(t)

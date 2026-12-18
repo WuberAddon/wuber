@@ -41,7 +41,7 @@ F.NEW = {
 	Drive_Commands = { "Drive/Commands.lua" },	Driver = { "UI/Driver/State.lua", "UI/Driver/Rows.lua", "UI/Driver/Build.lua", "UI/Driver/Draw.lua",
 		"UI/Driver/Raid.lua", "UI/Driver/Console.lua" },
 	UI_Drive = { "UI/Driver/Screens.lua", "UI/Driver/Wizard.lua", "UI/Driver/Crew.lua", "UI/Driver/Messages.lua",
-		"UI/Driver/Earnings.lua", "UI/Driver/Sheets.lua", "UI/Driver/Mini.lua" },
+		"UI/Driver/Earnings.lua", "UI/Driver/Sheets.lua", "UI/Driver/Mini.lua", "UI/Driver/Decide.lua" },
 	Nameplates = { "FX/Nameplates.lua" },
 	Commands = { "UI/Commands.lua" },
 }

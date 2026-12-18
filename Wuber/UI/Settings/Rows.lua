@@ -258,7 +258,12 @@ local function fitNoteUnderPara(f, text)
 	f:SetHeight(ph)
 end
 
-local function noteUnder(ctl, y, text)
+-- (2.8.0) mark: the row also gets the "You Drive, You Decide" mark (Mod.markYouDecide), after the note
+local function noteUnder(ctl, y, text, mark)
+	if mark then
+		local ny, f = noteUnder(ctl, y, text)
+		return Mod.markYouDecide(ctl, ny), f
+	end
 	local r = ctl and ctl.row
 	if not (r and r.group and not r.below) then return y end
 	local f = CreateFrame("Frame", nil, r)
@@ -1943,15 +1948,34 @@ Mod.INNER = INNER
 Mod.aboutText = aboutText
 Mod.NOTES = NOTES
 Mod.noteUnder = noteUnder
+-- (2.8.0) "You Drive, You Decide" asked again (UI.Driver.Decide), at the top of Driving: returns the y under its row.
+-- The rows the setup asks about carry its mark (Mod.markYouDecide).
+function Mod.youDecideRow(drive, dy)
+	-- (the button under the words, as wide as its words: beside them a long translation squeezed the name into a narrow column)
+	local setupRow
+	local tip = W.L["Asks again, one question at a time, what Wuber does for you while you drive. Your answers are these settings. Nothing is sent while it is open."] -- (its row's tooltip and the button's)
+	setupRow, dy = row(drive, dy, W.L["You Drive, You Decide"], W.L["What Wuber does for you while you drive, one question at a time."], tip, 84)
+	local again = T.Pill(setupRow.below, W.L["Run the setup again"], "dark", Mod.pillW(W.L["Run the setup again"], 170, 30), 30)
+	again:SetPoint("TOPLEFT", setupRow.below, "TOPLEFT", 0, 0)
+	again.fill:SetColor("raised")
+	again:SetScript("OnClick", function()
+		local d = W.Driver
+		if type(d) == "table" and type(d.ShowSetup) == "function" then call(d.ShowSetup, "again") end
+	end)
+	T.Tip(again, W.L["Run the setup again"], tip)
+	st.controls["drive.youDecide"] = again
+	return dy
+end
+
 -- (2.8.0) the gold "You Drive, You Decide" mark over a row the setup asks about (Theme Row:SetMark); ctl is its switch or the
 -- row. Called right after the row is made (it is the last of its card): returns the y under it, grown by the mark.
 function Mod.markYouDecide(ctl, y)
 	local r = ctl and (ctl.row or ctl)
 	if not (r and r.group and type(r.SetMark) == "function") then return y end
-	local before = N(r:GetHeight()) or 0
+	local before = N(r.layH) or 0
 	r:SetMark(W.L["You Drive, You Decide"])
 	r.group:Layout()
-	local extra = (N(r:GetHeight()) or before) - before
+	local extra = (N(r.layH) or before) - before
 	r.group.nextY = r.group.nextY + extra
 	st.youDecideRows = st.youDecideRows or {}
 	st.youDecideRows[#st.youDecideRows + 1] = r

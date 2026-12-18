@@ -10,7 +10,7 @@
 --   starts), and a driver who is already open when it comes (after a login, or "Run the setup again") is paused until
 --   then (W.Char().youDecideHeld, so a logout keeps it right).
 -- API: D.SetupDue, D.ShowSetup, D.SetupShown, D.SetupDone, D.SetupPage, D.SETUP_VERSION
--- Internals: CARD_W, PAD, pages, build, layout, answer, finish, atLogin
+-- Internals: CARD_W, PAD, pages, build, layout, answer, finish, atLogin; Mod.tourShow, Mod.tourHide (the layout scenes)
 -- Uses: UI.Driver.Screens
 -- Later: UI.Driver.State (D.SetOnline, D.Role, D.Refresh at run time), Drive.Service (DR.SetOpt, DR.SetPaused,
 --   DR.IsPaused, DR.IsOpen), Drive.Core (DR.OPT_DEFAULTS), UI.Settings.Panel (UI.UpdateSettings at run time)
@@ -40,7 +40,10 @@ local function para(parent, px, colour, width)
 		self.wuberSetting = true
 		local ok, h = pcall(self.SetPara, self, t)
 		self.wuberSetting = nil
-		if ok and tonumber(h) then self:SetHeight(h) end
+		if ok and tonumber(h) then
+			self:SetHeight(h)
+			self.wuberH = h
+		end
 		self.wuberAsked = t
 	end
 	return fs
@@ -71,6 +74,8 @@ local PAD = 18
 local INNER = CARD_W - 2 * PAD
 local ANSWER_H = 40
 local FOOT_H = 30
+local TITLE_H = 24
+local SAMPLE_H = 24
 
 local card
 local page = 0 -- 0: the first page (Start / Skip); 1..: the questions, in PAGES order
@@ -119,26 +124,27 @@ local function onOff(key)
 end
 
 -- The pages, in the language shown now. Each: id, the scenario line, an optional note, the setting's exact name in
--- Settings, its answers (value, words) and how to read, default and set it. "portals" only while Wuber whispers back
+-- Settings, its answers (value, words, the words marked "(recommended)" for today's default) and how to read, default and set it. "portals" only while Wuber whispers back
 -- (Settings greys it then too); "window" has no answers: it ends the setup.
 local function pages()
 	local reply, portals, invite = onOff("autoReply"), onOff("answerPortals"), onOff("autoInvite")
 	return {
 		{ id = "reply", line = W.L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"],
 			setting = W.L["Whisper back to public requests"], get = reply.get, default = reply.default, set = reply.set,
-			answers = { { true, W.L["Yes, whisper them"] }, { false, W.L["No, I'll answer them myself"] } } },
+			answers = { { true, W.L["Yes, whisper them"], W.Lf("%s (recommended)", W.L["Yes, whisper them"]) }, { false, W.L["No, I'll answer them myself"], W.Lf("%s (recommended)", W.L["No, I'll answer them myself"]) } } },
 		{ id = "portals", needs = "autoReply",
 			line = W.L["Someone asks for a Mage portal to a place you summon to. A summon gets them there too. Answer them as well?"],
 			setting = W.L["Also answer portal requests"], get = portals.get, default = portals.default, set = portals.set,
-			answers = { { true, W.L["Yes, answer them too"] }, { false, W.L["No, only summon requests"] } } },
+			answers = { { true, W.L["Yes, answer them too"], W.Lf("%s (recommended)", W.L["Yes, answer them too"]) }, { false, W.L["No, only summon requests"], W.Lf("%s (recommended)", W.L["No, only summon requests"]) } } },
 		{ id = "invite", line = W.L["Someone whispers you for a summon. Invite them for you?"],
 			setting = W.L["Invite riders who whisper me"], get = invite.get, default = invite.default, set = invite.set,
-			answers = { { true, W.L["Yes, invite them"] }, { false, W.L["No, I'll invite them myself"] } } },
+			answers = { { true, W.L["Yes, invite them"], W.Lf("%s (recommended)", W.L["Yes, invite them"]) }, { false, W.L["No, I'll invite them myself"], W.Lf("%s (recommended)", W.L["No, I'll invite them myself"]) } } },
 		{ id = "leavers", line = W.L["A rider takes your summon and leaves without paying. What should Wuber do?"],
 			note = W.L["This is Wuber's own block list, not the game's ignore list. Every block shows Undo."],
 			setting = W.L["Riders who leave without paying"],
 			get = function() return leaversNow(opts()) end, default = function() return leaversNow(defaults()) end, set = setLeavers,
-			answers = { { "tell", W.L["Block and tell them"] }, { "quiet", W.L["Block quietly"] }, { "off", W.L["Do nothing"] } } },
+			answers = { { "tell", W.L["Block and tell them"], W.Lf("%s (recommended)", W.L["Block and tell them"]) }, { "quiet", W.L["Block quietly"], W.Lf("%s (recommended)", W.L["Block quietly"]) },
+				{ "off", W.L["Do nothing"], W.Lf("%s (recommended)", W.L["Do nothing"]) } } },
 		{ id = "window", line = W.L["Drag the grip to put your driver window where you like it."],
 			setting = W.L["Lock the big button"], answers = {} },
 	}
@@ -216,10 +222,10 @@ local function fitW(b, word, w, h)
 end
 
 -- a pill's words, its width w; a short pill (no second line) grows to the width the game draws its words at, up to max
-local function setButton(b, word, w, max)
+local function setButton(b, word, w, max, h)
 	b:SetWidth(w)
 	b:SetLabel(word)
-	local h = N(b:GetHeight()) or 30
+	h = h or b.wuberH or 30
 	local sw = N(T.Try(b.label, "GetStringWidth")) or 0
 	if h < 34 and sw > w - h then
 		b:SetWidth(math.min(max or INNER, math.ceil(sw) + h + 6))
@@ -251,16 +257,16 @@ function layout()
 	else
 		f.count:Hide()
 	end
-	y = y + math.max(N(f.title:GetHeight()) or 22, 22) + 10
+	y = y + TITLE_H + 8
 	-- the words of the page
 	f.line:SetText(p and p.line or W.L["A few quick questions about what Wuber does for you while you drive. Each answer is a setting you can change later."])
 	place(f, f.line, PAD, y)
-	y = y + (N(f.line:GetHeight()) or 18) + 8
+	y = y + (N(f.line.wuberH) or 18) + 8
 	if p and p.note then
 		f.note:SetText(p.note)
 		place(f, f.note, PAD, y)
 		f.note:Show()
-		y = y + (N(f.note:GetHeight()) or 14) + 8
+		y = y + (N(f.note.wuberH) or 14) + 8
 	else
 		f.note:Hide()
 	end
@@ -271,15 +277,14 @@ function layout()
 	for i, b in ipairs(f.answers) do
 		local a = p and p.answers[i]
 		if a then
-			local word = a[2]
-			if a[1] == def then word = W.Lf("%s (recommended)", word) end
+			local word = a[1] == def and a[3] or a[2] -- (today's default: its words with "(recommended)")
 			b.value = a[1]
 			b:SetStyle(a[1] == now and "violet" or "dark")
 			setButton(b, word, INNER)
 			place(f, b, PAD, y)
 			b:Show()
 			b.chosen = a[1] == now
-			y = y + (N(b:GetHeight()) or ANSWER_H) + 8
+			y = y + ANSWER_H + 8
 		else
 			b:Hide()
 			b.value, b.chosen = nil, nil
@@ -289,7 +294,7 @@ function layout()
 	if p and p.id == "window" then
 		place(f, f.sample, math.floor((CARD_W - (N(f.sample:GetWidth()) or 60)) / 2), y)
 		f.sample:Show()
-		y = y + (N(f.sample:GetHeight()) or 30) + 12
+		y = y + SAMPLE_H + 12
 	else
 		f.sample:Hide()
 	end
@@ -298,7 +303,7 @@ function layout()
 		f.where:SetText(W.Lf("Change this any time in Settings: %s", p.setting))
 		place(f, f.where, PAD, y)
 		f.where:Show()
-		y = y + (N(f.where:GetHeight()) or 14) + 14
+		y = y + (N(f.where.wuberH) or 14) + 14
 	else
 		f.where:Hide()
 	end
@@ -309,7 +314,7 @@ function layout()
 		-- (the width the game draws the words at: Chinese and Korean draw wider than the font table says)
 		local function drawnW(b, word, w)
 			setButton(b, word, INNER)
-			local h = N(b:GetHeight()) or 34
+			local h = b.wuberH or 34
 			return math.max(fitW(b, word, w, h), math.ceil(N(T.Try(b.label, "GetStringWidth")) or 0) + h + 8)
 		end
 		local sw = drawnW(f.start, W.L["Start"], 110)
@@ -362,7 +367,7 @@ end
 -- the grip as the driver window draws it (UI.Driver.Mini): six dots on a raised pill, with the words beside it
 local function buildSample(f)
 	local s = CreateFrame("Frame", nil, f)
-	s:SetSize(22, 24)
+	s:SetSize(22, SAMPLE_H)
 	s.fill = T.Rounded(s, "raised", 8, "BACKGROUND", 0)
 	for i = 0, 5 do
 		local d = T.Circle(s, 3, "muted", "ARTWORK")
@@ -403,6 +408,7 @@ local function build()
 	f.answers = {}
 	for i = 1, 3 do
 		local b = T.Pill(f, "", "dark", INNER, ANSWER_H)
+		b.wuberH = ANSWER_H
 		safeScript(b, "OnClick", function() answer(i) end)
 		T.Tip(b, function() return b.label:GetText() end, W.L["Wuber sets this for you. Change it any time in Settings."])
 		f.answers[i] = b
@@ -410,15 +416,19 @@ local function build()
 	f.sample = buildSample(f)
 	f.where = para(f, "caption", "muted", INNER)
 	f.start = T.Pill(f, W.L["Start"], "primary", 110, FOOT_H + 4)
+	f.start.wuberH = FOOT_H + 4
 	safeScript(f.start, "OnClick", function() go(1) end)
 	T.Tip(f.start, W.L["Start"], W.L["One question at a time. Nothing is sent while you answer."])
 	f.skip = T.Pill(f, W.L["Skip: I'm happy with the defaults"], "dark", 110, FOOT_H + 4)
+	f.skip.wuberH = FOOT_H + 4
 	safeScript(f.skip, "OnClick", function() finish(true) end)
 	T.Tip(f.skip, W.L["Skip: I'm happy with the defaults"], W.L["Keeps every setting as it is now. Run the setup again any time from Settings, Driving."])
 	f.back = T.Pill(f, W.L["Back"], "ghost", 80, FOOT_H)
+	f.back.wuberH = FOOT_H
 	safeScript(f.back, "OnClick", function() go(-1) end)
 	T.Tip(f.back, W.L["Back"], W.L["The page before. Your answers are kept."])
 	f.finish = T.Pill(f, W.L["Done"], "primary", 120, FOOT_H + 4)
+	f.finish.wuberH = FOOT_H + 4
 	safeScript(f.finish, "OnClick", function() finish(true) end)
 	T.Tip(f.finish, function() return f.finish.label:GetText() end, W.L["Ends the setup. Nothing was sent while it was open."])
 	f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
@@ -499,3 +509,19 @@ Mod.build = build
 Mod.layout = layout
 Mod.card = function() return card end
 Mod.answer = answer
+-- (the layout check's scenes, tests/layout/you_decide_screens.lua, and the Lab's Auto check) one page shown as it is, with
+-- no setting changed, nothing held and nothing saved; tourHide puts it away again. id: 0 (the first page) or a page's id;
+-- open: as when an Open waits (the last page's button says Start driving)
+function Mod.tourShow(id, open)
+	local f = build()
+	pending = open and "open" or nil
+	page = 0
+	for i, p in ipairs(pages()) do if p.id == id then page = i end end
+	layout()
+	f:Show()
+	return true
+end
+function Mod.tourHide()
+	if card then card:Hide() end
+	page, pending = 0, nil
+end

@@ -35,6 +35,7 @@ drawn	%d min ago
 drawn	%d more
 drawn	%d more listings mention Wuber: open the Group Finder
 drawn	%d more verified summons to %s
+drawn	%d of %d
 drawn	%d of %d in %s
 drawn	%d of %d picked up
 drawn	%d of them to %s
@@ -76,6 +77,7 @@ drawn	%drd
 drawn	%dst
 drawn	%dth
 drawn	%s %s
+drawn	%s (recommended)
 drawn	%s Rider
 drawn	%s accepted
 drawn	%s accepted. Your Mage is on the way.
@@ -162,12 +164,14 @@ drawn	A bounty is a wish, not a payment. You still pay the driver's fare.
 drawn	A card after a summon from a seller you found in "Heard in chat".
 drawn	A card with your last week, on your first login each Monday.
 drawn	A character on another account.
+drawn	A few quick questions about what Wuber does for you while you drive. Each answer is a setting you can change later.
 drawn	A few seconds after your payment has gone through.
 drawn	A new flat look for every badge, title and medal, and a Trophy shelf on Trips that shows how to earn the ones you don't have yet.
 drawn	A note with a Ride button when a favourite starts driving.
 drawn	A price
 drawn	A rider asked you
 drawn	A rider brought a friend? One click on Add rider puts them in your queue.
+drawn	A rider takes your summon and leaves without paying. What should Wuber do?
 drawn	A short hint on the Ride tab.
 drawn	A short line riders read on your row. Empty: none.
 drawn	A short tip inside Wuber the next time you open it.
@@ -226,6 +230,7 @@ drawn	Best shift: %s on %s
 drawn	Best time: %s
 drawn	Big button on screen
 drawn	Block
+drawn	Block quietly
 drawn	Block...
 drawn	Blocked
 drawn	Blocked (%d)
@@ -250,6 +255,7 @@ drawn	Casters' part
 drawn	Change
 drawn	Change Mage
 drawn	Change price limit
+drawn	Change this any time in Settings: %s
 drawn	Chat box
 drawn	Chat channel slots free: %d of 3 wanted
 drawn	Chat channels
@@ -296,12 +302,15 @@ drawn	Decline
 drawn	Delivering: on
 drawn	Dismiss
 drawn	Distances (time saved, map pins)
+drawn	Do nothing
 drawn	Don't leave now: it usually gets busy in %d minutes.
 drawn	Don't pay this trade: pay %s.
 drawn	Don't serve again until %s
 drawn	Don't show
 drawn	Don't show again
 drawn	Done
+drawn	Drag the grip to put your driver window where you like it.
+drawn	Drag to move
 drawn	Drive with Wuber
 drawn	Drive with friends or multibox
 drawn	Driver %d
@@ -504,6 +513,9 @@ drawn	No rides with you yet
 drawn	No settings match
 drawn	No thanks
 drawn	No tip
+drawn	No, I'll answer them myself
+drawn	No, I'll invite them myself
+drawn	No, only summon requests
 drawn	Nobody by that name.
 drawn	Nobody could take it right now
 drawn	Nobody in your group can invite. Make yourself group leader.
@@ -713,6 +725,10 @@ drawn	Skip for now
 drawn	Skip requests that offer less than my price
 drawn	Skip the boat? %s summons to %s · %s.
 drawn	Skip the zeppelin? %s summons to %s · %s.
+drawn	Skip: I'm happy with the defaults
+drawn	Someone asks for a Mage portal to a place you summon to. A summon gets them there too. Answer them as well?
+drawn	Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?
+drawn	Someone whispers you for a summon. Invite them for you?
 drawn	Something not working?
 drawn	Somewhere else
 drawn	Sound %s · effects %s · badges %s
@@ -721,6 +737,7 @@ drawn	Sounds
 drawn	Spent %s
 drawn	Start
 drawn	Start delivering
+drawn	Start driving
 drawn	Stay
 drawn	Stay a minute for the next portal?
 drawn	Stay put
@@ -794,6 +811,7 @@ drawn	They came to click the portal: never billed
 drawn	They paid some other way (Ctrl-click)
 drawn	Thirsty? A Mage can bring it.
 drawn	This Mage hasn't said what they can make.
+drawn	This is Wuber's own block list, not the game's ignore list. Every block shows Undo.
 drawn	This is a suggested split, not a promise of payment.
 drawn	This is my alert window
 drawn	This week so far
@@ -919,6 +937,7 @@ drawn	Wuber's lowest fare is %s
 drawn	YOU ARE OPEN in %s for %s
 drawn	YOU ARE OPEN · riders see you in %s for %s
 drawn	You
+drawn	You Drive, You Decide
 drawn	You are not listed in the Group Finder
 drawn	You are offline but still listed in the Group Finder
 drawn	You can claim a Pioneer Driver place.
@@ -983,6 +1002,7 @@ drawn	about %d min
 drawn	about %s
 drawn	auto: 5, or 10 with a crew of 3+
 drawn	casts %s
+drawn	click Open below
 drawn	click Trade in the trade window
 drawn	click the portal here when it opens
 drawn	click: accepts the trade
