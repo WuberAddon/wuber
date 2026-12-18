@@ -8159,6 +8159,18 @@ function World:closeClient(client, offline)
 		if c == client then table.remove(self.clients, i) break end
 	end
 	for _, ch in pairs(self.channels) do ch.members[client] = nil end
+	for i = #self.timers, 1, -1 do
+		local t = self.timers[i]
+		if t.client == client and t.where ~= "ReloadUI" then
+			t.cancelled = true
+			table.remove(self.timers, i)
+		end
+	end
+	for _, obj in ipairs(client.widgets or {}) do S[obj] = nil end
+	client.widgets, client.frames = {}, {}
+	for i = #H.made, 1, -1 do
+		if H.made[i] == client then table.remove(H.made, i) end
+	end
 	if offline ~= false then client.player.online = false end
 end
 
