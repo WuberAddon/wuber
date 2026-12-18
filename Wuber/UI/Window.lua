@@ -1149,7 +1149,7 @@ local function buildWindow()
 		if UI.Fold then W.Safe("fold", UI.Fold.Apply, true) end
 		if UI.RefreshMinimap then UI.RefreshMinimap() end -- (HUNT-46) the summon pulse comes back
 	end)
-	local tickAt, noteAt, lastNote, wasSplashing = 0, 0, nil, false
+	local tickAt, noteAt, lastNote, wasSplashing, wasGfPend = 0, 0, nil, false, false
 	safeScript(win, "OnUpdate", function(_, elapsed)
 		local t = now()
 		if ui.tab == "Ride" then
@@ -1163,20 +1163,38 @@ local function buildWindow()
 			ui.syncedFor = ui.animUntil
 			UI.SyncSecure()
 		end
-		-- refresh once when the splash ends so coach marks and front-door cards do not wait for the 30 s idle redraw
-		if ui.splashing then
-			wasSplashing = true
-		elseif wasSplashing then
-			wasSplashing = false
-			ui.dirty = true
-		end
-		-- poll channel slot state cheaply once per second and only redraw when the line changes
+		-- poll cheap state once per second and only redraw when something actually changes
 		if t - noteAt >= 1 then
 			noteAt = t
+			if ui.splashing then
+				wasSplashing = true
+			elseif wasSplashing then
+				wasSplashing = false
+				ui.dirty = true
+			end
+			local prevStrata = ui.strata
+			raise()
+			if ui.strata ~= prevStrata then ui.dirty = true end
 			local note = W.ChannelNote and W.ChannelNote() or nil
 			if note ~= lastNote then
 				lastNote = note
 				ui.dirty = true
+			end
+			if ui.pingAt then
+				if t - ui.pingAt >= 20 then ui.pingAt = nil end
+				ui.dirty = true
+			end
+			local gf = W.GroupFinder
+			local gfPend = type(gf) == "table" and type(gf.Pending) == "function" and gf.Pending() == true or false
+			if gfPend ~= wasGfPend then
+				wasGfPend = gfPend
+				ui.dirty = true
+			end
+			local home = screens.home
+			if ui.tab == "Ride" and ui.screen == "home" and home and home.map and home.map.artFor == nil then
+				if type(C_Map) == "table" and type(C_Map.GetBestMapForUnit) == "function" and W.Num(call(C_Map.GetBestMapForUnit, "player")) then
+					ui.dirty = true
+				end
 			end
 		end
 		if ui.dirty and t - ui.lastRefresh >= REFRESH_GAP then
@@ -1228,13 +1246,17 @@ function UI.Refresh(soon)
 end
 
 function UI.RefreshNow()
+	local t = now()
 	ui.dirty = false
-	ui.lastRefresh = now()
-	MinimapMod.wantedNow = nil
-	W.Safe("minimap", MinimapMod.refreshMinimap)
-	local known = MinimapMod.wantedNow
-	MinimapMod.wantedNow = nil
-	pcall(syncDriveTabMark, known)
+	ui.lastRefresh = t
+	if not ui.settingsOpen or t - (ui.minimapAt or -10) >= 1 then
+		ui.minimapAt = t
+		MinimapMod.wantedNow = nil
+		W.Safe("minimap", MinimapMod.refreshMinimap)
+		local known = MinimapMod.wantedNow
+		MinimapMod.wantedNow = nil
+		pcall(syncDriveTabMark, known)
+	end
 	local win = ui.win
 	if not (win and win:IsShown()) then return end
 	raise()
