@@ -21,7 +21,7 @@
 local _, W = ...
 local Mod = W.Module("UI.Driver.Decide", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
-local Char, call, dr, para = ScreensMod.Char, ScreensMod.call, ScreensMod.dr, ScreensMod.para
+local Char, call, dr = ScreensMod.Char, ScreensMod.call, ScreensMod.dr
 local safeScript = ScreensMod.safeScript
 local T = W.Theme
 local UI = W.UI
@@ -30,6 +30,39 @@ local DR = W.Drive
 local D = W.Driver
 
 local N = W.Num
+
+-- a paragraph that wraps (Chinese between characters too: T.Para), its height its lines'
+local function para(parent, px, colour, width)
+	local fs = T.Para(parent, px, colour or "muted", width)
+	local plainSet = fs.SetText
+	fs.SetText = function(self, t)
+		if self.wuberSetting then return plainSet(self, t) end
+		self.wuberSetting = true
+		local ok, h = pcall(self.SetPara, self, t)
+		self.wuberSetting = nil
+		if ok and tonumber(h) then self:SetHeight(h) end
+		self.wuberAsked = t
+	end
+	return fs
+end
+
+local relaid -- a second layout is on its way
+-- the game answers a new font and size with Arial Narrow's widths for a moment (it is loading it): a moment later, the
+-- page is laid out again if the game now says any of its words are cut (Russian, Korean and Chinese fonts)
+local function cutSoon(f, again)
+	if relaid or type(W.After) ~= "function" then return end
+	relaid = true
+	W.After(0.1, function()
+		relaid = nil
+		if not (f and f:IsShown()) then return end
+		for _, fs in ipairs({ f.line, f.note, f.where }) do
+			if fs:IsShown() and T.Try(fs, "IsTruncated") == true then return again() end
+		end
+		for _, b in ipairs({ f.answers[1], f.answers[2], f.answers[3], f.start, f.skip, f.back, f.finish }) do
+			if b:IsShown() and T.Try(b.label, "IsTruncated") == true then return again() end
+		end
+	end)
+end
 
 D.SETUP_VERSION = 1
 
@@ -176,14 +209,23 @@ local function answer(i)
 end
 
 -- a pill's width for its words (never under w), as Settings does (UI.Settings.Rows' pillW)
+-- (Russian, Korean and Chinese draw wider than Inter: 15% more, as the languages pass allows)
 local function fitW(b, word, w, h)
-	local need = math.ceil((N((T.MeasureText(word, "body", "bold"))) or 0) * 1.07) + h + 4
+	local need = math.ceil((N((T.MeasureText(word, "body", "bold"))) or 0) * 1.2) + h + 8
 	return math.max(w, need)
 end
 
-local function setButton(b, word, w)
+-- a pill's words, its width w; a short pill (no second line) grows to the width the game draws its words at, up to max
+local function setButton(b, word, w, max)
 	b:SetWidth(w)
 	b:SetLabel(word)
+	local h = N(b:GetHeight()) or 30
+	local sw = N(T.Try(b.label, "GetStringWidth")) or 0
+	if h < 34 and sw > w - h then
+		b:SetWidth(math.min(max or INNER, math.ceil(sw) + h + 6))
+		b:SetLabel(word)
+	end
+	return N(b:GetWidth()) or w
 end
 
 local function place(f, frame, x, y, point)
@@ -264,8 +306,14 @@ function layout()
 	if not p then
 		-- the first page: Start, and beside it Skip (under it where the two do not fit one line)
 		f.back:Hide()
-		local sw = fitW(f.start, W.L["Start"], 110, FOOT_H + 4)
-		local kw = fitW(f.skip, W.L["Skip: I'm happy with the defaults"], 110, FOOT_H + 4)
+		-- (the width the game draws the words at: Chinese and Korean draw wider than the font table says)
+		local function drawnW(b, word, w)
+			setButton(b, word, INNER)
+			local h = N(b:GetHeight()) or 34
+			return math.max(fitW(b, word, w, h), math.ceil(N(T.Try(b.label, "GetStringWidth")) or 0) + h + 8)
+		end
+		local sw = drawnW(f.start, W.L["Start"], 110)
+		local kw = drawnW(f.skip, W.L["Skip: I'm happy with the defaults"], 110)
 		if sw + 10 + kw <= INNER then
 			setButton(f.start, W.L["Start"], sw)
 			setButton(f.skip, W.L["Skip: I'm happy with the defaults"], kw)
@@ -286,13 +334,13 @@ function layout()
 	else
 		f.start:Hide()
 		f.skip:Hide()
-		setButton(f.back, W.L["Back"], fitW(f.back, W.L["Back"], 80, FOOT_H))
+		local bw = setButton(f.back, W.L["Back"], fitW(f.back, W.L["Back"], 80, FOOT_H), math.floor(INNER / 2) - 10)
 		place(f, f.back, PAD, y)
 		f.back:Show()
 		if p.id == "window" then
 			local word = pending == "open" and W.L["Start driving"] or W.L["Done"]
 			local fw = fitW(f.finish, word, 120, FOOT_H + 4)
-			setButton(f.finish, word, fw)
+			setButton(f.finish, word, math.min(fw, INNER - bw - 10), INNER - bw - 10)
 			f.finish:ClearAllPoints()
 			f.finish:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -y)
 			f.finish:Show()
@@ -303,6 +351,7 @@ function layout()
 	end
 	y = y + PAD - 4
 	f:SetHeight(y)
+	cutSoon(f, layout)
 end
 
 -- the x holds no words: its tooltip says what it does (a tooltip sizes itself)

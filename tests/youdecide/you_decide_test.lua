@@ -383,15 +383,13 @@ end)
 test("you decide: a locked button has no grip; in a fight the grip moves nothing", function()
 	local w, a, DR, D = setup({ char = { youDecide = 1 } })
 	local m = floating(a)
+	-- (the fake puts the console on screen again each time: the button's own ticker hides an idle floating button)
 	DR.Button.SetLocked(true)
-	m.dirty = true
-	D.UpdateMini()
-	w:advance(1)
+	m = floating(a)
+	ok(m and H.visible(m), "locked: the console shows")
 	ok(not H.visible(m.grip), "locked: no grip")
 	DR.Button.SetLocked(false)
-	m.dirty = true
-	D.UpdateMini()
-	w:advance(1)
+	m = floating(a)
 	ok(H.visible(m.grip), "unlocked: the grip")
 	local realCombat = a.W.InCombat
 	a.W.InCombat = function() return true end
