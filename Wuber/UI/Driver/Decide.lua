@@ -13,13 +13,14 @@
 --   starts), and a driver who is already open when it comes (after a login, or "Run the setup again") is paused until
 --   then (W.Char().youDecideHeld, so a logout keeps it right).
 -- API: D.SetupDue, D.ShowSetup, D.SetupShown, D.SetupDone, D.SetupPage, D.SETUP_VERSION, D.SETUP_ART
--- Internals: CARD_W, PAD, pages, build, layout, answer, finish, atLogin; Mod.tourShow, Mod.tourHide (the layout scenes)
+-- Internals: CARD_W, PAD, pages, build, layout, answer, finish, atLogin, lift, placeCard (above the Wuber window, never across
+--   the handset's edge); Mod.tourShow, Mod.tourHide, Mod.coveredBy (the layout scenes, the Lab)
 -- Uses: UI.Driver.Screens
 -- Later: UI.Driver.State (D.SetOnline, D.Role, D.Refresh at run time), Drive.Service (DR.SetOpt, DR.SetPaused,
 --   DR.IsPaused, DR.IsOpen), Drive.Core (DR.OPT_DEFAULTS), UI.Settings.Panel (UI.UpdateSettings at run time)
 -- Events: listens Listen SETTINGS, login; fires SETTINGS (drive.<key>, as Settings does)
 -- Standalone: no
--- Test: tests/youdecide/you_decide_test.lua
+-- Test: tests/youdecide/you_decide_test.lua, tests/youdecide/over_drive_tab_test.lua
 --
 local _, W = ...
 local Mod = W.Module("UI.Driver.Decide", { "UI.Driver.Screens" })
@@ -284,6 +285,137 @@ local function setButton(b, word, w, max, h)
 	return N(b:GetWidth()) or w
 end
 
+-- (2.8.0 fix, the maintainer's in-game test 18 Dec) Over the Wuber window. The card came in DIALOG with a 97% background, so
+-- the Drive tab's big secure button (docked in the tab at FULLSCREEN_DIALOG, the console's "Closed", Open/Pause and the
+-- clickers line) drew over it and the phone showed through; and it sat in the middle of the screen, half on the phone.
+-- Now: FULLSCREEN_DIALOG above the window's own overlays (the docked button is the window's level + 100, the lifted head
+-- buttons HEAD.above = 700, the open world map: UI.Kit OverMap), lifted again whenever the window is raised (WuberFrame is
+-- toplevel: the game raises it when shown or clicked), and a fully opaque background. Placed wholly over the phone's
+-- screen when it fits there, else wholly beside the handset (right, left, below, above), else made smaller to fit one of
+-- those; never across the handset's edge. A card the player dragged stays where they put it.
+local LIFT_STRATA = "FULLSCREEN_DIALOG"
+local LIFT_FLOOR = 1000 -- above every overlay of the window at its usual levels
+local LIFT_HEAD = 60 -- room above the highest overlay
+local LIFT_CAP = 9900 -- levels stop at 10000: room for the card's own parts
+local LIFT_OVER = { "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberGoButton" } -- the overlays the card goes above
+local EDGE = 12 -- from the handset and the screen's edge
+local MIN_SCALE = 0.6
+
+local function lift(f)
+	local top = LIFT_FLOOR
+	for _, name in ipairs(LIFT_OVER) do
+		local o = rawget(_G, name)
+		if type(o) == "table" and o ~= f and type(o.GetFrameLevel) == "function" then
+			local l = N(T.Try(o, "GetFrameLevel"))
+			if l and l + LIFT_HEAD > top then top = l + LIFT_HEAD end
+		end
+	end
+	local strata, level = LIFT_STRATA, math.min(LIFT_CAP, top)
+	local kit = W.Mod("UI.Kit")
+	if kit and type(kit.OverMap) == "function" then
+		local okm, s2, l2 = pcall(kit.OverMap, strata, level)
+		if okm and s2 then strata, level = s2, math.min(LIFT_CAP, N(l2) or level) end
+	end
+	if f:GetFrameStrata() ~= strata then f:SetFrameStrata(strata) end
+	-- (a click raised the card itself higher: kept)
+	if (N(f:GetFrameLevel()) or 0) < level then f:SetFrameLevel(level) end
+end
+
+-- the Wuber window's screen and its handset (bezel, status bar, home strip), in UIParent units; nil while it is shut
+local function phoneBoxes()
+	local win = UI and UI.state and UI.state.win or rawget(_G, "WuberFrame")
+	if not (win and win:IsShown()) then return nil end
+	local ue, we = N(UIParent:GetEffectiveScale()), N(win:GetEffectiveScale())
+	local l, r, b, t = N(win:GetLeft()), N(win:GetRight()), N(win:GetBottom()), N(win:GetTop())
+	if not (ue and we and ue > 0 and l and r and b and t) then return nil end
+	local k = we / ue
+	local ph = UI.PHONE or {}
+	local bz, st, hm = N(ph.bezel) or 0, N(ph.status) or 0, N(ph.home) or 0
+	local screen = { l = l * k, r = r * k, b = b * k, t = t * k }
+	local hand = { l = (l - bz) * k, r = (r + bz) * k, b = (b - bz - hm) * k, t = (t + bz + st) * k }
+	return screen, hand, ("%.1f:%.1f:%.1f:%.1f"):format(screen.l, screen.r, screen.b, screen.t)
+end
+
+local function clampTo(v, lo, hi) if hi < lo then return (lo + hi) / 2 end return math.max(lo, math.min(hi, v)) end
+
+-- where the card goes at scale s (its centre, UIParent units), or nil when it does not fit there
+local function spot(cw, ch, s, screen, hand, sw, sh)
+	local w, h = cw * s, ch * s
+	-- over the phone's screen
+	if w <= screen.r - screen.l - 2 * EDGE and h <= screen.t - screen.b - 2 * EDGE then
+		return (screen.l + screen.r) / 2, (screen.b + screen.t) / 2
+	end
+	local my = clampTo((hand.b + hand.t) / 2, EDGE + h / 2, sh - EDGE - h / 2)
+	local mx = clampTo((hand.l + hand.r) / 2, EDGE + w / 2, sw - EDGE - w / 2)
+	local fitsH = h <= sh - 2 * EDGE
+	local fitsW = w <= sw - 2 * EDGE
+	if fitsH and hand.r + EDGE + w <= sw - EDGE then return hand.r + EDGE + w / 2, my end -- right
+	if fitsH and hand.l - EDGE - w >= EDGE then return hand.l - EDGE - w / 2, my end -- left
+	if fitsW and hand.b - EDGE - h >= EDGE then return mx, hand.b - EDGE - h / 2 end -- below
+	if fitsW and hand.t + EDGE + h <= sh - EDGE then return mx, hand.t + EDGE + h / 2 end -- above
+	return nil
+end
+
+local function placeCard(f)
+	if not f or f.wuberMoved then return end
+	local screen, hand, sig = phoneBoxes()
+	local cw, ch = N(f:GetWidth()) or CARD_W, N(f:GetHeight()) or 300
+	local sw, sh = N(UIParent:GetWidth()) or 0, N(UIParent:GetHeight()) or 0
+	local s, x, y = 1, nil, nil
+	if screen and sw > 0 and sh > 0 then
+		x, y = spot(cw, ch, 1, screen, hand, sw, sh)
+		-- none at full size: the largest size (down to MIN_SCALE) that fits one of them
+		local try = 0.95
+		while not x and try >= MIN_SCALE - 0.001 do
+			x, y = spot(cw, ch, try, screen, hand, sw, sh)
+			if x then s = try end
+			try = try - 0.05
+		end
+		if not x then -- (a phone bigger than the screen) over its screen, as small as it goes
+			s = MIN_SCALE
+			x = clampTo((screen.l + screen.r) / 2, EDGE + cw * s / 2, sw - EDGE - cw * s / 2)
+			y = clampTo((screen.b + screen.t) / 2, EDGE + ch * s / 2, sh - EDGE - ch * s / 2)
+		end
+	end
+	local key = sig and ("%s:%.0f:%.0f:%.0f:%.0f"):format(sig, cw, ch, sw, sh) or "none"
+	if f.wuberPlaced == key then return end
+	f.wuberPlaced = key
+	if math.abs((N(f:GetScale()) or 1) - s) > 0.001 then f:SetScale(s) end
+	f:ClearAllPoints()
+	if x then
+		f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / s, y / s)
+	else
+		f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+	end
+end
+
+-- while it shows: above the window again after the game raised it, and placed again when the window moved or resized
+local function watchCard(f)
+	local since = 0
+	safeScript(f, "OnUpdate", function(self, el)
+		since = since + (N(el) or 0)
+		if since < 0.1 then return end
+		since = 0
+		lift(self)
+		placeCard(self)
+	end)
+end
+Mod.lift = lift
+Mod.placeCard = placeCard
+-- (the layout scene yd_over_drive and the Lab's Auto check row) the overlay drawn over the shown card, or nil: its name, strata, level
+local STRATA_RANK = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+function Mod.coveredBy(f)
+	if not (f and f:IsShown()) then return nil end
+	local function key(o) return (STRATA_RANK[o:GetFrameStrata()] or 0) * 100000 + (N(o:GetFrameLevel()) or 0) end
+	for _, name in ipairs(LIFT_OVER) do
+		local o = rawget(_G, name)
+		if type(o) == "table" and o ~= f and type(o.IsVisible) == "function" and o:IsVisible() and key(o) >= key(f) then
+			return ("%s %s/%s"):format(name, tostring(o:GetFrameStrata()), tostring(o:GetFrameLevel()))
+		end
+	end
+	return nil
+end
+
 local function place(f, frame, x, y, point)
 	frame:ClearAllPoints()
 	frame:SetPoint(point or "TOPLEFT", f, point or "TOPLEFT", x, -y)
@@ -436,6 +568,8 @@ function layout()
 	end
 	y = y + PAD - 4
 	f:SetHeight(y)
+	lift(f)
+	placeCard(f)
 	cutSoon(f, layout)
 end
 
@@ -461,14 +595,16 @@ local function build()
 	if card then return card end
 	local f = CreateFrame("Frame", "WuberYouDecide", UIParent)
 	f:SetSize(CARD_W, 300)
-	f:SetFrameStrata("DIALOG")
+	f:SetFrameStrata(LIFT_STRATA)
+	f:SetFrameLevel(LIFT_FLOOR)
+	T.Try(f, "SetToplevel", true)
 	f:SetClampedToScreen(true)
 	f:EnableMouse(true)
 	f:SetMovable(true)
 	f:RegisterForDrag("LeftButton")
 	safeScript(f, "OnDragStart", function(self) if not W.InCombat() then self:StartMoving() end end)
-	safeScript(f, "OnDragStop", function(self) self:StopMovingOrSizing() end)
-	f.bg = T.Rounded(f, { 0.07, 0.07, 0.13, 0.97 }, 16, "BACKGROUND", 0)
+	safeScript(f, "OnDragStop", function(self) self:StopMovingOrSizing() self.wuberMoved = true end)
+	f.bg = T.Rounded(f, { 0.07, 0.07, 0.13, 1 }, 16, "BACKGROUND", 0) -- (fully opaque: nothing under it reads through)
 	f.title = T.Text(f, "heading", "white", "LEFT", "bold")
 	f.count = T.Text(f, "caption", "muted", "RIGHT", "medium")
 	f.close = CreateFrame("Button", nil, f)
@@ -519,6 +655,7 @@ local function build()
 	safeScript(f.finish, "OnClick", function() go(1) end) -- (past the last page: ends it)
 	T.Tip(f.finish, function() return f.finish.label:GetText() end, function() return step(1) == nil and W.L["Ends the setup. Nothing was sent while it was open."] or W.L["One question at a time. Nothing is sent while you answer."] end)
 	f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+	watchCard(f)
 	f:Hide()
 	card = f
 	return f
@@ -563,8 +700,10 @@ function D.ShowSetup(why, wait)
 	if why == "open" then pending, pendingWait = "open", wait end
 	hold()
 	page = 0
+	f.wuberMoved, f.wuberPlaced = nil, nil
 	layout()
 	f:Show()
+	lift(f)
 	return true
 end
 
@@ -603,8 +742,10 @@ function Mod.tourShow(id, open)
 	pending = open and "open" or nil
 	page = 0
 	for i, p in ipairs(pages()) do if p.id == id then page = i end end
+	f.wuberMoved, f.wuberPlaced = nil, nil
 	layout()
 	f:Show()
+	lift(f)
 	return true
 end
 function Mod.tourHide()

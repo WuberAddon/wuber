@@ -29,6 +29,13 @@ local LIST = {
 	{ kind = "boxes", key = "^Earnings%.lua:%d+ empty over Earnings%.lua:%d+ cells", reason = "empty Earnings: the 'Open for a few hours' note is drawn on the empty heatmap on purpose" },
 	{ kind = "straddle", key = "^Earnings%.lua:%d+.- straddles Earnings%.lua:%d+.-cells", reason = "empty Earnings: the 'Open for a few hours' note is drawn on the empty heatmap on purpose" },
 	{ kind = "boxes", screen = "^bug_window", key = "^Bug%.lua:%d+", detail = "half over Home%.lua:%d+", reason = "Report a bug is a full-height sheet over the phone (design round 2): the Home card under it is hidden whole by the sheet's solid fill, which the box check does not know" },
+	-- (2.8.0 fix) "You Drive, You Decide" over the open Drive tab (yd_over_drive): where the card fits over the phone's screen it is
+	-- placed there whole, above the window and its docked big button (else beside the handset); the console under it is covered
+	-- on purpose (the card takes the clicks and nothing is sent while it shows), and the shot counts the console's words with the card's
+	{ kind = "covered", screen = "^yd_over_drive/", detail = "WuberYouDecide", reason = "the setup card lies whole over the phone's screen when it fits there: the Drive console under it is covered on purpose (2.8.0)" },
+	{ kind = "covered", screen = "^yd_over_drive/", detail = "Decide%.lua:%d+", reason = "the setup card's own buttons over the Drive console under it (the card lies over the phone's screen on purpose, 2.8.0)" },
+	{ kind = "windows", screen = "^yd_over_drive/", key = "^WuberYouDecide", reason = "the setup card lies whole over the phone's screen when it fits there (above the window, opaque), never across its edge (2.8.0)" },
+	{ kind = "words", screen = "^yd_over_drive/", reason = "the Drive console behind the setup card is counted with the card's words (a scene with the window behind it, 2.8.0)" },
 	-- (job 211, the covered kind: a button covered at its centre by another frame that takes the mouse)
 	{ kind = "covered", key = "^WuberMinimapButton covered by", reason = "the phone window lies over the minimap button at a big window size (ordinary window layering, as the windows entry below: the button stays on the minimap's rim)" },
 	{ kind = "covered", screen = "^tipcard", reason = "the login tip is a sheet over Home's page (design round 2): the Home buttons under it are covered on purpose, the sheet takes the clicks" },

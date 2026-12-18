@@ -16,6 +16,8 @@
 --   yd_ready    the last page: what was chosen (Done)
 --   yd_ready_open the last page while an Open waits (Start driving)
 --   yd_grip     the floating driver window with its grip and the first-time "Drag to move"
+--   yd_over_drive the first page over the open Drive tab (the window and its docked big button behind it, as the Open click
+--               shows it in the game: the 2.8.0 fix for the card drawn under the docked button, half on the phone)
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
@@ -146,6 +148,37 @@ function X.install(L, W)
 		end,
 	}
 	added[#added + 1] = "yd_grip"
+	-- (2.8.0 fix) the first page over the open Drive tab: the scenes above draw the card alone, so none of them saw the
+	-- Drive tab's docked big button (FULLSCREEN_DIALOG) drawn over a card in DIALOG (tests/youdecide/over_drive_tab_test.lua)
+	local closedBase
+	for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "console_closed" then closedBase = s end end
+	if closedBase and type(closedBase.run) == "function" then
+		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
+			id = "yd_over_drive",
+			side = "driver",
+			title = "You Drive, You Decide: the first page over the open Drive tab (window and docked button behind it)",
+			run = function(w)
+				local M = w.Mod("UI.Driver.Decide")
+				if type(M) ~= "table" or type(M.tourShow) ~= "function" then return "UI.Driver.Decide has no tourShow" end
+				pcall(M.tourHide)
+				local r = closedBase.run(w)
+				if r ~= true then return r end
+				M.tourShow(0)
+				-- the row checks itself: nothing of the window drawn over the card (UI.Driver.Decide's coveredBy)
+				local M = w.Mod("UI.Driver.Decide")
+				local c = type(M.card) == "function" and M.card()
+				if not (c and c:IsShown()) then return "the setup did not show over the Drive tab" end
+				local over = type(M.coveredBy) == "function" and M.coveredBy(c)
+				if over then return "drawn over the setup: " .. over end
+				return true
+			end,
+			hide = function()
+				local okm, M = pcall(W.Mod, "UI.Driver.Decide")
+				if okm and type(M) == "table" and type(M.tourHide) == "function" then pcall(M.tourHide) end
+			end,
+		}
+		added[#added + 1] = "yd_over_drive"
+	end
 	return added
 end
 
