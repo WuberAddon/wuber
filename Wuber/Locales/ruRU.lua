@@ -4861,6 +4861,18 @@ L["Answered at my price"] = "Ответ по моей цене"
 L["Wait for two clickers"] = "Ждать двух помощников"
 L["Keep driving"] = "Продолжать водить"
 
+-- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
+L["What's new in Wuber 2.8"] = "Что нового в Wuber 2.8"
+L["Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you."] = "У Wuber Eats есть курьер-гном: нажмите «Заказать воду» или «Заказать еду», и маг принесёт заказ вам."
+L["New to driving? You Drive, You Decide asks a few short questions and sets Wuber up your way."] = "Впервые за рулём? You Drive, You Decide задаёт несколько коротких вопросов и настраивает Wuber под вас."
+L["Your driver window now stays where you put it, even when the main window opens."] = "Окно водителя теперь остаётся там, куда вы его поставили, даже когда открывается главное окно."
+L["Hungry? Thirsty? Our gnome courier is on it: press Order food or Order water, and a Mage delivers."] = "Голодны? Хочется пить? Наш курьер-гном уже в пути: нажмите «Заказать еду» или «Заказать воду», и маг доставит."
+L["You Drive, You Decide: short stories from a driver's day, and you pick what Wuber does."] = "You Drive, You Decide: короткие истории из дня водителя, а вы решаете, что делает Wuber."
+L["Park your driver window anywhere. It stays put."] = "Поставьте окно водителя куда угодно. Оно там и останется."
+L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats и его курьер-гном: закажите у мага воду или еду."
+L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: настройте вождение под себя."
+L["Your driver window stays where you put it."] = "Окно водителя остаётся там, куда вы его ставите."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Кто-то в канале Торговля просит призыв к вашему месту. Пусть Wuber шепнёт ему за вас?"
 -- L["No, I'll answer them myself"] = "Нет, отвечу сам"

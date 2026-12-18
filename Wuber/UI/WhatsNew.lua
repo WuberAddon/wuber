@@ -131,6 +131,30 @@ notes["2.7.6"] = {
 	W.L["A Warlock who joins your crew later now summons too, and the button says why it wants you to click."],
 	W.L["A rider brought a friend? One click on Add rider puts them in your queue."],
 }
+-- (2.8.0) three word sets for the maintainer's pick: A plain, B fun, C short. The card shows ONE: change the letter on the
+-- PICK280 line ("A", "B" or "C"); every set is translated and drawn in the layout sweep (tests/layout/f3_j_screens.lua).
+local PICK280 = "A"
+Mod.SETS280 = {
+	A = {
+		title = W.L["What's new in Wuber 2.8"],
+		W.L["Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you."],
+		W.L["New to driving? You Drive, You Decide asks a few short questions and sets Wuber up your way."],
+		W.L["Your driver window now stays where you put it, even when the main window opens."],
+	},
+	B = {
+		title = W.L["What's new in Wuber 2.8"],
+		W.L["Hungry? Thirsty? Our gnome courier is on it: press Order food or Order water, and a Mage delivers."],
+		W.L["You Drive, You Decide: short stories from a driver's day, and you pick what Wuber does."],
+		W.L["Park your driver window anywhere. It stays put."],
+	},
+	C = {
+		title = W.L["What's new in Wuber 2.8"],
+		W.L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."],
+		W.L["You Drive, You Decide: set up driving your way."],
+		W.L["Your driver window stays where you put it."],
+	},
+}
+notes["2.8.0"] = Mod.SETS280[PICK280]
 end)
 
 local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }

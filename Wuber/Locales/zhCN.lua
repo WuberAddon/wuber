@@ -4756,6 +4756,18 @@ L["Answered at my price"] = "按我的价格回复"
 L["Wait for two clickers"] = "等两位点击者"
 L["Keep driving"] = "继续驾驶"
 
+-- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
+L["What's new in Wuber 2.8"] = "Wuber 2.8 新内容"
+L["Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you."] = "Wuber Eats 有了侏儒快递员：点“订水”或“订餐”，法师就会给你送来。"
+L["New to driving? You Drive, You Decide asks a few short questions and sets Wuber up your way."] = "刚开始当司机？You Drive, You Decide 会问几个简短的问题，按你的方式设置 Wuber。"
+L["Your driver window now stays where you put it, even when the main window opens."] = "司机窗口现在会留在你放的位置，打开主窗口时也不会移动。"
+L["Hungry? Thirsty? Our gnome courier is on it: press Order food or Order water, and a Mage delivers."] = "饿了？渴了？侏儒快递员这就出发：点“订餐”或“订水”，法师送货上门。"
+L["You Drive, You Decide: short stories from a driver's day, and you pick what Wuber does."] = "You Drive, You Decide：司机一天里的几个小故事，由你决定 Wuber 怎么做。"
+L["Park your driver window anywhere. It stays put."] = "司机窗口想放哪儿就放哪儿，它会一直待在那里。"
+L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats 和侏儒快递员：向法师订水或订餐。"
+L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide：按你的方式设置开车。"
+L["Your driver window stays where you put it."] = "司机窗口会留在你放的位置。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"
 -- L["No, I'll answer them myself"] = "不，我自己回复"
