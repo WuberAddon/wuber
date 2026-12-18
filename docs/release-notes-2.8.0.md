@@ -18,4 +18,5 @@
 ### Also in 2.8.0
 - **How much time Wuber saved you:** After an update, a small card shows how much travel time Wuber has saved you, with one line of news. Read more opens the whole list. You can turn it off in Settings, Riding: "Update card".
 - **The update card fits better:** Its title no longer gets cut off in some languages, it keeps clear of Daylight UI's party frames, and it hides while you fly.
+- **A rider's ride is no longer ended by a late "closed":** A rider whose driver had already invited them could see "They've just closed for now" while the summon still came. Wuber now keeps that ride going, and a real decline still ends it as before.
 - **New guides on the website:** The Wuber Eats guide and the Mage food and water guide on https://wuber.io/ show the new screens.
