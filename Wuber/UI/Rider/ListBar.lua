@@ -202,8 +202,10 @@ function Mod.LayoutBar(s, on, y)
 	local bar = s.listBar
 	if not bar then return 0 end
 	if not on or not Mod.BarOn() then
-		bar.barUp = false
-		bar:Hide()
+		if bar.barUp ~= false then
+			bar.barUp = false
+			bar:Hide()
+		end
 		return 0
 	end
 	local order = Mod.Order()
