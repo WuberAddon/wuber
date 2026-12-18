@@ -1202,7 +1202,7 @@ local function drawQueue(v, y, t)
 			r.c, r.rowSig, r.placedY = nil, nil, nil
 		end
 		hideCards(v, 1)
-		showAt(v.more, false)
+		v.more:Hide() -- (2.8.2: written every time: Raid.lua shows, hides and places the same label)
 		showAt(v.coach, false)
 		local open = IsOpen() or helper
 		if #all > 0 and D.StayLine then D.StayLine(true, t) end
@@ -1330,12 +1330,14 @@ local function drawQueue(v, y, t)
 	layCards(v, segs)
 	if n > 0 then y = y + QROW_GAP end -- the gap under the card, as under the last row before
 	if #list > n then
-		placeAt(v.more, "TOPLEFT", c, PAD, -y)
+		-- (2.8.2) v.more is written every time, not through placeAt/showAt: Raid.lua shows, hides and places the same label
+		v.more:ClearAllPoints()
+		v.more:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 		wordsAt(v.more, W.Lf("+%d more", #list - n))
-		showAt(v.more, true)
+		v.more:Show()
 		y = y + 20
 	else
-		showAt(v.more, false)
+		v.more:Hide()
 	end
 	return y + 8
 end
