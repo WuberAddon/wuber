@@ -1404,12 +1404,12 @@ local function buildDriving(drive, dy)
 		wseg:SetPoint("BOTTOMLEFT", wr, "BOTTOMLEFT", 6, 12)
 		st.controls[ctlKey] = wseg
 	end
+	local busyTip = W.L["Everyone: any rider who asks while you cannot invite them. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."]
+	local mailTip = W.L["Everyone: any rider who left owing. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."]
 	whisperChoice("busyWhisper", "drive.busyWhisper", W.L["Whisper to riders already in a group"],
-		W.L["Who is told to leave their group and whisper you again."],
-		W.L["Everyone: any rider who asks while you cannot invite them. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."])
+		W.L["Who is told to leave their group and whisper you again."], busyTip)
 	whisperChoice("mailWhisper", "drive.mailWhisper", W.L["Whisper about paying by mail"],
-		W.L["Who is told they can still pay by mail. What riders owe and the mail list stay as they are."],
-		W.L["Everyone: any rider who left owing. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."])
+		W.L["Who is told they can still pay by mail. What riders owe and the mail list stay as they are."], mailTip)
 
 	if W.SCROLL_HOP_ON == true then
 		dy = toggleRow(drive, dy, "drive.allowScrollHop", W.L["Allow Scroll of Liminal Passage hops"],

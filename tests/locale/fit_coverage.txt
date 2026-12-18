@@ -345,6 +345,7 @@ drawn	End ride
 drawn	Equal
 drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
+drawn	Everyone
 drawn	Exit the game completely and start it again once: this update adds new files.
 drawn	Explore
 drawn	Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time.
@@ -533,6 +534,7 @@ drawn	No, I'll invite myself
 drawn	No, I'll invite them myself
 drawn	No, answer anyway at my price
 drawn	No, only summon requests
+drawn	Nobody
 drawn	Nobody by that name.
 drawn	Nobody could take it right now
 drawn	Nobody in your group can invite. Make yourself group leader.
@@ -925,6 +927,8 @@ drawn	Whisper back: %s
 drawn	Whisper my driver a thank-you after I pay
 drawn	Whispers and Wuber app requests.
 drawn	Whispers are the backup, so a driver may show a few seconds late. A driver's price comes only from that driver's own character.
+drawn	Who is told they can still pay by mail. What riders owe and the mail list stay as they are.
+drawn	Who is told to leave their group and whisper you again.
 drawn	Whoever clicks first
 drawn	Why can't I see anyone?
 drawn	Wick takes your summon and runs off without paying. What now?
@@ -956,6 +960,7 @@ drawn	Wuber now asks your guild and group, in hidden messages, which drivers the
 drawn	Wuber only says yes when it has heard proof.
 drawn	Wuber picks the best open driver.
 drawn	Wuber summons to %s
+drawn	Wuber users only
 drawn	Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride.
 drawn	Wuber whispers it to your rider without your click, when you start their summon.
 drawn	Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride.
