@@ -680,6 +680,8 @@ G.simple = {
 	{ id = "Tell me when a driver opens <Button> @Home.lua", action = "click", on = "simple_home", expect = "changed" },
 	{ id = "More <Button> @Home.lua", action = "click", on = "simple_home", expect = "changed" },
 	{ id = "Drive with Wuber <Button> @Home.lua", action = "click", on = "simple_home", expect = "changed" },
+	{ id = "(no label) Home.lua <Button> @Home.lua", skip = "slides the sheet to hide/show the map and persists W.db.homeMapHidden across later screens in the walk; probed and restored in tests/buttons/probes/rider.lua" },
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", skip = "a click opens the Stowaways shelf over the window and hides later controls in the simple walk; clicked on home (rider1), portal (rider2), and where_to_empty" },
 	{ id = "Pin a bounty <Button> @Home.lua", action = "click", on = "simple_home_empty", expect = "changed" },
 	{ id = "Ping drivers <Button> @Home.lua", action = "click", on = "simple_home_empty", expect = "changed", sends = "an addon message into the fake world (nobody real is reached offline; in the game it is Wuber's own channel traffic)" },
 	{ id = "Why can't I see anyone? <Button> @Home.lua", action = "click", on = "simple_home_empty", expect = "changed" },

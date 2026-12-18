@@ -875,10 +875,11 @@ test('breakit Drive.Queue: a crew window ignores another crew mate fare for a ri
   c.station = 'Ratchet'
   c.price = 5000
   w:advance(1)
-  local before = table.concat(b:visibleTexts(), '|')
+  local function snap() return (table.concat(b:visibleTexts(), '|'):gsub('|%d+:%d%d|', '|TIMER|')) end
+  local before = snap()
   b.W.Drive.Apply('ASK', 'cal lock', 'Dan Miller', 'invited', 'Undercity', 9000)
   w:advance(0.1)
-  eq(table.concat(b:visibleTexts(), '|'), before, 'the crew window shows no change')
+  eq(snap(), before, 'the crew window shows no change')
   T.clean(w)
 end)
 

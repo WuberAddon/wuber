@@ -987,6 +987,7 @@ local function frame()
 		f:Hide()
 		if f.note then pcall(f.note.edit.ClearFocus, f.note.edit) end
 		if f.copy then pcall(f.copy.edit.ClearFocus, f.copy.edit) end
+		if UI.SyncSecure then call(UI.SyncSecure) end
 	end)
 	f:SetScript("OnHide", function() holder:Hide() f:HeadDown() end)
 	if type(UISpecialFrames) == "table" and not W.GamepadUI() then table.insert(UISpecialFrames, "WuberBug") end -- (PST-01 B)
@@ -1040,6 +1041,7 @@ function Bug.Open()
 	refresh(f)
 	f:Open()
 	f.holder:Show()
+	if UI.SyncSecure then call(UI.SyncSecure) end
 	selectAll(f)
 	return true
 end
@@ -1059,6 +1061,7 @@ function Bug.OpenImprove()
 	refresh(f)
 	f:Open()
 	f.holder:SetShown(true)
+	if UI.SyncSecure then call(UI.SyncSecure) end
 	selectAll(f)
 	return true
 end
@@ -1078,6 +1081,7 @@ function Bug.OpenNetReport()
 	refresh(f)
 	f:Open()
 	f.holder:SetShown(true)
+	if UI.SyncSecure then call(UI.SyncSecure) end
 	selectAll(f)
 	return true
 end
@@ -1217,6 +1221,7 @@ local function makeFeedbackFrame()
 		f.open = false
 		f:Hide()
 		if f.note then pcall(f.note.edit.ClearFocus, f.note.edit) end
+		if UI.SyncSecure then call(UI.SyncSecure) end
 	end)
 	f:SetScript("OnHide", function() holder:Hide() f:HeadDown() end)
 	if type(UISpecialFrames) == "table" and not W.GamepadUI() then table.insert(UISpecialFrames, "WuberFeedback") end
@@ -1257,6 +1262,7 @@ function Bug.OpenFeedback()
 	feedbackLayout(f)
 	f:Open()
 	f.holder:Show()
+	if UI.SyncSecure then call(UI.SyncSecure) end
 	pcall(f.note.edit.SetFocus, f.note.edit)
 	return true
 end

@@ -4755,4 +4755,10 @@ return {
 	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_280a" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_280b" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_280c" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "drivers_online_real" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_bounty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_search" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_home_online" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

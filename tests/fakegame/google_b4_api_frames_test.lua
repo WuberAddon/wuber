@@ -54,8 +54,9 @@ test("b4 api frames: inventory and fake-game conformance", function()
 	local animTrans = ag:CreateAnimation("Translation")
 	local animScale = ag:CreateAnimation("Scale")
 	local animFlip = ag:CreateAnimation("FlipBook")
+	local vec = env.CreateVector2D(0, 0)
 
-	local sampleWidgets = { f, b, eb, sf, sb, ms, actor, tex, line, fs, ag, animAlpha, animTrans, animScale, animFlip }
+	local sampleWidgets = { f, b, eb, sf, sb, ms, actor, tex, line, fs, ag, animAlpha, animTrans, animScale, animFlip, vec }
 	local function findWidget(m)
 		for _, obj in ipairs(sampleWidgets) do
 			if type(obj[m]) == "function" then return obj end
@@ -179,6 +180,11 @@ test("b4 api frames: inventory and fake-game conformance", function()
 		IsTruncated = function() eq(type(fs:IsTruncated()), "boolean", ":IsTruncated") end,
 		IsVisible = function() eq(type(f:IsVisible()), "boolean", ":IsVisible") end,
 		SetFont = function() eq(type(fs:SetFont("Fonts\\ARIALN.TTF", 12, "")), "boolean", ":SetFont") end,
+		SetXY = function()
+			vec:SetXY(3, 4)
+			eq(vec.x, 3, ":SetXY x")
+			eq(vec.y, 4, ":SetXY y")
+		end,
 	}
 
 	for _, r in ipairs(rows) do

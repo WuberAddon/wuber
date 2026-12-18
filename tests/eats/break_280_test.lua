@@ -26,6 +26,7 @@ local function eatsWorld()
 		saved = { Wuber = { coach = true, helperNudgeOff = true, newsSeen = "2.8.0" } } })
 	w:advance(0.1)
 	w:advance(2.5)
+	T.settle(w) -- wait for network join before the Mage sends its first beacon (off-net retry is 12s since 2.8.1)
 	b.W.Char().frontDoor = true
 	b.W.Char().eatsOffer = { bought = true }
 	d:setBag(6265, 10)

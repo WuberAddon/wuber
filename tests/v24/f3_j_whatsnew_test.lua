@@ -7,7 +7,7 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local SRC = dofile(T.dir .. "/lib/srctext.lua")
 local VER = SRC.release() -- "x.y.z", the number newsSeen saves
 local NEXT = VER:gsub("(%d+)$", function(p) return tostring(tonumber(p) + 1) end) -- a newer one
-local TITLE = "What's new in Wuber " .. VER:match("^(%d+%.%d+)")
+local TITLE = "What's new in Wuber " .. VER -- (2.8.1) patch releases include the full x.y.z version in the title
 
 local function login(w, saved)
 	local c = T.rider(w, T.TESTCHAR, { saved = saved })
