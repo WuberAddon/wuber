@@ -804,12 +804,6 @@ local function buildFound(body)
 	bFx.gen = 0
 	bFx.glow = T.Rounded(bFx, "gold", 20, "OVERLAY", 0)
 	bFx.glow:SetAlpha(0.28)
-	bFx.sweep = bFx:CreateTexture(nil, "OVERLAY", nil, 1)
-	bFx.sweep:SetTexture(T.MEDIA .. "glow")
-	Try(bFx.sweep, "SetBlendMode", "ADD")
-	bFx.sweep:SetVertexColor(T.RGB("gold", 0.55))
-	bFx.sweep:SetSize(120, 220)
-	bFx.sweep:SetPoint("LEFT", bFx, "LEFT", -60, 0)
 	bFx:Hide()
 	s.ballerFx = bFx
 	function s.playBallerFx()
@@ -842,21 +836,6 @@ local function buildFound(body)
 		bFx.wuberBallerOut:SetDuration(reduced and 0.25 or 0.45)
 		bFx.wuberBallerOut:SetStartDelay(reduced and 0 or 0.73)
 		Try(ag, "SetScript", "OnFinished", function() if bFx.gen == myGen then bFx:Hide() end end)
-		if not reduced then
-			local sg = bFx.wuberSweepAg
-			if not sg then
-				sg = bFx.sweep:CreateAnimationGroup()
-				bFx.wuberSweepAg = sg
-				local tr = sg:CreateAnimation("Translation")
-				tr:SetOrder(1)
-				tr:SetDuration(1.1)
-				tr:SetOffset(INNER + 80, 0)
-				tr:SetSmoothing("IN_OUT")
-			else
-				Try(sg, "Stop")
-			end
-			Try(sg, "Play")
-		end
 		Try(ag, "Play")
 		if W.After then
 			W.After(bFx.dur + 0.05, function() if bFx and bFx.gen == myGen then bFx:Hide() end end)
@@ -941,8 +920,8 @@ local function buildFound(body)
 			local ballerOn = type(UI.BallerOn) == "function" and UI.BallerOn(rv) == true
 			bBtn:Paint(ballerOn)
 			bBtn:ClearAllPoints()
-			bBtn:SetPoint("TOPLEFT", pc, "TOPLEFT", s.payRows.side, -(s.payRows.tipY + KEY_H + s.payRows.ballerGap))
-			bBtn:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -s.payRows.side, -(s.payRows.tipY + KEY_H + s.payRows.ballerGap))
+			bBtn:SetPoint("TOPLEFT", s.endRide, "BOTTOMLEFT", 0, -s.payRows.ballerGap)
+			bBtn:SetPoint("TOPRIGHT", s.endRide, "BOTTOMRIGHT", 0, -s.payRows.ballerGap)
 			bBtn:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
 		end
 		setShown(bBtn, want and not showPick)
@@ -1233,7 +1212,7 @@ local function buildFound(body)
 			pc.band:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -1, -bandY)
 			R.tipY = bandY + R.keys
 			local want = s.tipTick(rv)
-			local rows = want and (R.tipY + (s.picking and (R.pick - R.pickUp) or (KEY_H + R.ballerGap + R.ballerH))) or bandY
+			local rows = want and (R.tipY + (s.picking and (R.pick - R.pickUp) or KEY_H)) or bandY
 			local a = s.action
 			a:ClearAllPoints()
 			a:SetPoint("TOPLEFT", pc, "TOPLEFT", R.side, -(rows + R.status))
