@@ -1,8 +1,8 @@
 # Wuber - Summoning Portals, Food & Water Delivery
 
-**Wuber 2.7.2 is here**
+**Wuber 2.8.0 is here**
 
-Thank you for keeping Wuber up to date. This update fixes realm-type detection and the danger shield wording, keeps paid rides safe across `/reload` or logout, adds optional next-rider booking while one is on the way, and brings speed, streaming, and UI polish. Update through the CurseForge app as usual — a `/reload` is enough.
+2.8.0 brings Wuber Eats with our gnome courier: food and water from a Mage in a few clicks. New drivers get You Drive, You Decide, a short illustrated setup that asks how Wuber should drive for you. After updating, close the game completely and start it again once. Typing `/reload` is not enough this time, because the update adds new files.
 
 **Never type "WTB summon" again.**
 
@@ -66,31 +66,32 @@ Wuber never casts, trades or touches your gold: every cast and trade is your own
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
 
-## New in 2.7.2
+## New in 2.8.0
 
-2.7.2 fixes realm-type detection and the danger shield wording, keeps paid rides safe across `/reload` or logout, adds optional next-rider booking while one is on the way, and brings speed, streaming, and UI polish.
+2.8.0 brings Wuber Eats with our gnome courier: food and water from a Mage in a few clicks. New drivers get You Drive, You Decide, a short illustrated setup that asks how Wuber should drive for you.
+
+**Important:** After updating, close the game completely and start it again once. Typing `/reload` is not enough this time, because the update adds new files.
 
 **For riders**
 
-- Wuber now works out your realm type correctly, so PvE players see PvE drivers.
-- The shield on a driver now says Danger at the landing spot: a fight or enemy players were seen where you would land. It has nothing to do with your realm type.
-- **Cross-realm filtering:** Drivers carry a compact realm-type tag so PvE riders don't see PvP drivers across the hidden channel. Whispers that bounce with *"No player named ..."* drop that driver for 30 minutes, and channel drivers without a realm-type tag get one quiet reachability check at most once every 30 minutes.
-- **Book while a ride is on the way:** When a driver turns on *"Take the next rider while one is on the way"*, up to 2 more riders can book while a rider is on the way. You see *"1 ahead of you"* or *"2 ahead of you"*, and drivers with nobody ahead sort first.
+- **Order water or Order food:** On Ride home, press Order water or Order food, check the order and press Order. Wuber picks the best Mage and one stack for you; More lets you choose stronger or weaker food and water, or Change Mage.
+- **A Mage can bring you food:** When a Mage is delivering, a small card while you sit down to eat or drink, or after a hard fight, can offer food or water. At most one card an hour, Not now quiets them for the session, and two switches under Riding in Settings turn them off.
+- **Out of your way while you ride:** Wuber Eats steps aside while you are booking or riding, and comes back afterwards.
+- **How much time Wuber saved you:** After an update, a small card shows how much travel time Wuber has saved you. You can turn it off in Settings, Riding: Update card. Its title no longer gets cut off in some languages, it keeps clear of Daylight UI's party frames, and it hides while you fly.
+
+**For Mages**
+
+- **Deliver with one button:** Press Start delivering once, then see your stock, your fee and Advertise deliveries. An order comes in on top with Accept and Decline, and Open trade is gold when you can press it.
+- **A tip for Mages:** Mages who can conjure get a short tip about delivering food and water with Wuber Eats. It shows at most three times, a week apart, never in a fight or a dungeon, and Mage tip in Settings turns it off.
+- **New pictures:** The Wuber Eats cards and the Mage tip have new painted pictures.
 
 **For drivers**
 
-- **Take the next rider while one is on the way:** Optional driver setting (off by default) that lets up to 2 more riders book while one is on the way.
-- **Paid rides survive `/reload` or logout:** Your ride count, earnings log, and settlement are kept across a `/reload` or logout (you still confirm and pay in trade yourself).
-- **Offline riders cleared sooner:** Riders who log out after requesting or joining are cleared after 60 seconds so you aren't left holding an offline seat.
-- **Fewer wrong auto-invites:** Public chat lines about dungeons, layers, or players who already have a summon are skipped instead of triggering auto-invites.
+- **You Drive, You Decide:** New to driving? A short, illustrated setup tells a few stories from a driver's day and asks what Wuber should do: whispers, portal requests, invites, low offers, riders who leave without paying, and your clickers. Already driving? You see it once too, with your own choices marked. Every answer is a setting you can change any time in Settings, Driving, where Run the setup again asks them again.
+- **Riders who leave without paying:** They are now blocked quietly by default, with no whisper to them. If you already chose, your choice stays.
+- **Your driver window stays where you put it:** Use the grip to put it wherever you like and it stays there, even when the main Wuber window opens. Reset place in Settings, Driving gives it back its usual place.
 
-**Streaming, UI & performance**
-
-- **Streaming: hide names:** Now also covers Wuber Eats status, First Fare cards, Bell notices, and Wrapped.
-- **Settings & Ride Home:** All remaining driver toggles are now in Settings; Ride Home hides Wuber Eats when off or unavailable and stops suggesting your Hearthstone city when you're already there.
-- **Explore, Stowaways & places:** Stowaway spots on the same continent show *"Go to \<place\>"*, and faction-restricted places are filtered cleanly.
-- **Cleaner windows & saved data:** Earnings, Messages, and What's New trim repeated lines and old 2.4/2.5 cards (*"Open now"* instead of *"Free only"*), and stale per-build saved data is cleaned up.
-- **Speed & network polish:** The driver list skips redrawing unchanged rows, the Demand sheet and driver console do fewer widget writes, theme text and hover updates are batched, the outbox skips sending name lists when busy, and Warlock class checks reuse the cached lookup.
+The Wuber Eats guide and the Mage food and water guide on [wuber.io](https://wuber.io/guides/wuber-eats/) show the new screens.
 
 ## New in 2.7.1
 
@@ -298,7 +299,7 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 ## Good to know
 
-- **Upgrading to 2.7.2:** replace the folder, then `/reload` (no new addon files were added).
+- **Upgrading to 2.8.0:** replace the folder, then exit the game completely and start it again (new addon files were added).
 - **Chat channels:** Wuber uses at most two free chat channel slots and never leaves a channel of yours. For the fastest updates, keep 3 free.
 - In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
 - Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
