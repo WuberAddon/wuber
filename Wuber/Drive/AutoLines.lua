@@ -105,21 +105,23 @@ local gapRefused = false -- the last CanLine refusal was only the 2-second gap a
 local gapTimer = false   -- a second look is booked for when that gap is over
 
 local function paced(key, kind, now)
-	local L, minute = DR.LINES, 0
+	local L, minute, gap = DR.LINES, 0, false
 	for i = #sent, 1, -1 do
 		local s = sent[i]
 		local age = math.max(0, now - s.at)
 		if age < 60 then minute = minute + 1 end
-		if age < L.gap then
-			gapRefused = true
-			return string.format("another line went by itself under %s seconds ago", L.gap)
-		end
+		if age < L.gap then gap = true end
 		if s.key == key then
 			if age < L.person then return string.format("another line went to them under %s seconds ago", L.person) end
 			if s.kind == kind and age < L.same then return "the same line went to them under 10 minutes ago" end
 		end
 	end
 	if minute >= L.minute then return string.format("%s lines went by themselves in the last minute", L.minute) end
+	-- the gap last: only a refusal by the gap alone is looked at again (gapRefused)
+	if gap then
+		gapRefused = true
+		return string.format("another line went by itself under %s seconds ago", L.gap)
+	end
 	return nil
 end
 

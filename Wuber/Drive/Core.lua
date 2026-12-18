@@ -624,7 +624,7 @@ function DR.Crew()
 	local isLock = DR.IsWarlock()
 	e1.name = W.myName or W.Me()
 	e1.key = mk
-	e1.role = isLock and "lock" or "helper"
+	e1.role = (isLock and not DR.CantSummon(mk)) and "lock" or "helper" -- as crewAdd: no Ritual of Summoning = clicks
 	e1.app = true
 	e1.here = true
 	e1.heard = true

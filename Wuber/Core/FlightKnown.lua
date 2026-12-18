@@ -63,8 +63,9 @@ local function head(name)
 	return W.NormPlace((name:match("^([^,]+)") or name):gsub("%s+$", ""))
 end
 
--- The open map's node ids by the game's name for them.
-local function idsByName()
+-- The open map's node ids by the game's name for them (side s only: another side's node of the same name never
+-- hides this side's one).
+local function idsByName(all, s)
 	local out = {}
 	local fn = type(C_TaxiMap) == "table" and C_TaxiMap.GetAllTaxiNodes
 	if type(fn) ~= "function" then return out end
@@ -78,7 +79,7 @@ local function idsByName()
 				node = W.Plain(node)
 				if type(node) == "table" then
 					local id, name = num(node.nodeID), str(node.name)
-					if id and name and not out[name] then out[name] = id end
+					if id and name and not out[name] and mine(all[id], s) then out[name] = id end
 				end
 			end
 		end
@@ -108,7 +109,8 @@ function FK.MapOpened()
 	local s = W.FLIGHTMAP_ON and side()
 	local n = num(call(NumTaxiNodes))
 	if not s or not n or n <= 0 then return 0 end
-	local all, byName = nodes(), idsByName()
+	local all = nodes()
+	local byName = idsByName(all, s)
 	local rows, read, added = 0, 0, 0
 	local conts, f = {}, nil
 	for i = 1, math.min(n, 200) do

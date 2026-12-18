@@ -135,6 +135,9 @@ local function sync()
 				end
 			end
 			if cut.since and not cut.logged then writeLog() end
+			-- the old shift's saved tally is logged now: dropped, so a /reload before the new shift's first cast,
+			-- click or payment does not log it a second time
+			if type(sv0) == "table" and sv0.since ~= sh.start then sh.cut = nil end
 			cut.since, cut.stop, cut.logged, cut.gold = sh.start, nil, false, 0
 			cut.casts, cut.clicks, cut.names = {}, {}, {}
 			local sv = sh.cut

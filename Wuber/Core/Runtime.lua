@@ -384,7 +384,12 @@ function W.ShowService(service, name, role)
 	local alias = W.ShowName(name, role or "driver", "as")
 	if alias == name then return service end -- my own name, or a name left as it is
 	if W.Key(service) == W.Key(name) then return alias end
-	return swapWord(swapWord(service, W.Full(name), alias), W.Short(name), alias)
+	-- one mark per hit, the alias put in last: a first name that is also a word of the alias ("Driver") is never
+	-- matched again inside "Driver 1"
+	local full, short = W.Full(name), W.Short(name)
+	local out = swapWord(service, full, "\0")
+	if short ~= full then out = swapWord(out, short, "\0") end
+	return (out:gsub("%z", function() return alias end))
 end
 
 -- A unit's full name. Forever: the player's own UnitName carries both parts in its first

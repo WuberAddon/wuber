@@ -404,6 +404,8 @@ local function planRing()
 	end
 	local text = me() .. ": " .. clean(plan.title, 120)
 	if text == lastPlan then return end
+	-- not remembered while the bell cannot ring: the same action rings once it can
+	if not canSend() or not DR.BellActive() then return end
 	lastPlan = text
 	DR.Ring(text)
 end
