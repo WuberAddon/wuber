@@ -103,7 +103,8 @@ function W.IsCreator(nameOrKey)
 	return type(W.OnFounderRuleset) == "function" and W.OnFounderRuleset() == true
 end
 -- VIG (cosmetic gold look, unlocked account-wide by a secret code; never price, trust or counts; VIG drivers list first for a place (the maintainer, 18 Dec 2026)).
-local vigHeard = {}
+local vigHeard, vigOrder, vigHead, vigCount = {}, {}, 1, 0
+local VIG_HEARD_CAP = 500
 local VIG_H1, VIG_H2 = 263776935, 472934790
 W.VIG_CODES = {
 	[1]  = { 61443288, 1316188537 },
@@ -207,7 +208,18 @@ end
 function W.VigHeard(nameOrKey, flag)
 	local k = W.Key and W.Key(nameOrKey)
 	if not k then return end
-	if flag == "1" then vigHeard[k] = true end
+	if flag == "1" and not vigHeard[k] then
+		if vigCount >= VIG_HEARD_CAP then
+			local old = vigOrder[vigHead]
+			vigOrder[vigHead] = nil
+			vigHead = vigHead + 1
+			vigCount = vigCount - 1
+			if old then vigHeard[old] = nil end
+		end
+		vigHeard[k] = true
+		vigOrder[vigHead + vigCount] = k
+		vigCount = vigCount + 1
+	end
 end
 function W.UnlockVig(code, t1, t2)
 	local no = W.CheckVigCode(code, t1, t2)

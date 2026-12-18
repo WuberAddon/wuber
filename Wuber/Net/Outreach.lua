@@ -397,6 +397,9 @@ local function mentionHeard(sender, chanName, chanBase)
 		if t - mentionSent[i] >= 3600 then table.remove(mentionSent, i) end
 	end
 	if #mentionSent + mentionPending >= NETK.MENTION_CAP then return end
+	for k, at in pairs(mentionAt) do
+		if t - at >= NETK.MENTION_GAP then mentionAt[k] = nil end
+	end
 	mentionAt[key] = t
 	mentionPending = mentionPending + 1
 	mentionDue = math.max(t + 3 + math.random() * 12, mentionDue + NETK.MENTION_STEP)
