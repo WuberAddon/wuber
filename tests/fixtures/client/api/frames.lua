@@ -177,5 +177,6 @@ return {
 		evidence = "docs",
 		source = "Blizzard_SharedXMLBase/Vector2D.lua (Vector2DMixin:SetXY); called via pcall guard on scratchVec",
 		build = nil,
+		offline = "Vector2DMixin scratch vector only (pcall-guarded; no server/world state)",
 	},
 }

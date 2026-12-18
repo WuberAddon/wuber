@@ -51,6 +51,9 @@ local PROBES = {
 	-- the "Next stop" card's own switch
 	{ key = "nextStop", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.nextStop ~= false end },
+	-- (2.8.1) the Sort and Open now chips over Ride home's driver list (off by default)
+	{ key = "listButtons", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.listButtons == true end },
 	{ key = "coach", sec = "riding", adv = false,
 		skip = "action button: starts coach tip replay, no saved setting" },
 	{ key = "hidden", sec = "riding", adv = false,
@@ -263,6 +266,8 @@ local PROBES = {
 		get = function(W) return W.db.reduceMotion == true end },
 	{ key = "plates", sec = "sound", adv = false, kind = "toggle",
 		get = function(W) return W.db.plates ~= false and W.db.emblems ~= false end },
+	{ key = "ballerShades", sec = "sound", adv = false, kind = "toggle",
+		get = function(W) return W.db.ballerShades ~= false end },
 	{ key = "nameplates", sec = "sound", adv = false,
 		skip = "game CVar button: turns on WoW friendly nameplates CVar, not a Wuber saved setting" },
 
