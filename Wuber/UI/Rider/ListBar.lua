@@ -136,6 +136,8 @@ local function chip(parent, h, onClick, tipTitle, tipBody)
 end
 
 local function setChip(c, label, on)
+	if c.chipLabel == label and c.chipOn == on then return end -- the same words and colours: the chip is as it was
+	c.chipLabel, c.chipOn = label, on
 	local tag = c.tag
 	tag.pad, tag.lead = 16, 16
 	T.PlaceOnce(tag.label, "LEFT", tag, "LEFT", 16, 0)
@@ -194,18 +196,27 @@ function Mod.LayoutBar(s, on, y)
 	local bar = s.listBar
 	if not bar then return 0 end
 	if not on then
+		bar.barUp = false
 		bar:Hide()
 		return 0
 	end
 	local order = Mod.Order()
 	setChip(bar.sort, order == "ready" and WORDS.sortReady or order == "best" and WORDS.sortBest or WORDS.sortPrice, false)
-	setChip(bar.free, WORDS.free, Mod.freeOnly)
-	bar.free:ClearAllPoints()
-	bar.free:SetPoint("LEFT", bar.sort, "RIGHT", GAP, 0)
-	bar:SetSize(INNER, CHIP_H)
-	bar:ClearAllPoints()
-	bar:SetPoint("TOPLEFT", s.content, "TOPLEFT", KitMod.PAD, -y)
-	bar:Show()
+	setChip(bar.free, WORDS.free, Mod.freeOnly and true or false)
+	if not bar.freePlaced then -- (the Open now chip always sits right of the Sort chip)
+		bar.freePlaced = true
+		bar.free:ClearAllPoints()
+		bar.free:SetPoint("LEFT", bar.sort, "RIGHT", GAP, 0)
+	end
+	if s.barY ~= y or s.barIn ~= s.content then -- (only this function moves or shows the bar; Build sized it)
+		s.barY, s.barIn = y, s.content
+		bar:ClearAllPoints()
+		bar:SetPoint("TOPLEFT", s.content, "TOPLEFT", KitMod.PAD, -y)
+	end
+	if not bar.barUp then
+		bar.barUp = true
+		bar:Show()
+	end
 	return CHIP_H + 14 -- the list's own top gap (UI.LIST_PAD) under the bar, as above it
 end
 
