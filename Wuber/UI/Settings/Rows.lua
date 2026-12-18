@@ -1726,6 +1726,9 @@ function Mod.eatsRow(parent, y)
 			end
 			if type(Eats.OpenMage) == "function" then call(Eats.OpenMage) end
 		end)
+		-- (2.7.7) "Mage tip": the card that tells a Mage they can deliver with Wuber Eats (UI.Bird); on by default
+		y = toggleRow(parent, y, "mageTip", W.L["Mage tip"], "", "",
+			function() return db().mageTip ~= false end, function(on) set("mageTip", on and true or false) end)
 	end
 	return y
 end

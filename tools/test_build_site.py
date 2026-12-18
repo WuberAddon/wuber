@@ -129,5 +129,26 @@ class Video(unittest.TestCase):
                 build(**values)
 
 
+class ShortAddress(unittest.TestCase):
+    """wuber.io/mage (the addon's Mage tip shows it): a page that sends the reader on to the Mage part of the Wuber Eats guide."""
+
+    def test_mage_goes_to_the_mage_part_of_the_guide(self):
+        real = bs.read
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bs, "github_releases", dict), mock.patch("builtins.print"):
+            out = os.path.join(tmp, "site")
+            code = bs.main(["--offline", "--check", "--out", out])
+            page = real(os.path.join(out, "mage", "index.html"))
+            sitemap = real(os.path.join(out, "sitemap.xml"))
+            guide = real(os.path.join(out, "guides", "wuber-eats", "index.html"))
+        self.assertEqual(code, 0, "the link check passes")
+        self.assertIn('http-equiv="refresh" content="0; url=../guides/wuber-eats/#mages"', page)
+        self.assertIn('href="../guides/wuber-eats/#mages"', page)
+        self.assertIn('name="robots" content="noindex"', page)
+        self.assertNotIn("/mage/", sitemap)
+        self.assertIn('id="mages"', guide)
+        self.assertIn("t=111s", guide)
+        self.assertNotIn("free", page.lower())
+
+
 if __name__ == "__main__":
     unittest.main()

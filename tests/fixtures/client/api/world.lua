@@ -1055,4 +1055,14 @@ return {
 		build = nil,
 		offline = "tests/drive/plan_test.lua: no mana with a rider waiting, and the call missing, failing or secret",
 	},
+	{
+		name = "C_SummonInfo.GetSummonConfirmTimeLeft",
+		calls = 1,
+		first = "Wuber/UI/Bird.lua:1416",
+		fake = "C_SummonInfo.GetSummonConfirmTimeLeft() returns the seconds left on the pending summon (120 counting down), or 0 when none",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua S.ns.C_SummonInfo.GetSummonConfirmTimeLeft (the client's own surface dump)",
+		build = nil,
+		offline = "tests/eats/mage_tip_test.lua: a summon waiting (seconds left above 0) keeps the Mage tip away",
+	},
 }
