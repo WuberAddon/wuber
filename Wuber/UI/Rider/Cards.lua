@@ -418,9 +418,21 @@ local function cardMarks(c, d)
 	local onLine = tw + mw + ROWK.lead + block <= roomA -- (the medal stays with the name)
 	-- (#236) the name's longest word is one piece (the row wraps at spaces only): when the price's column would leave it
 	-- less room than it needs, the price and the heart go under the words (the row grows) and the name gets the row
+	local colRoom = roomFor(block + ROWK.gap + ROWK.chev)
 	local longW = 0
-	for word in c.titleText:gmatch("%S+") do longW = math.max(longW, N(T.MeasureText(word, T.ROW.title, "bold")) or 0) end
-	local stack = not onLine and math.ceil(longW * 1.07) > roomFor(block + ROWK.gap + ROWK.chev)
+	for word in c.titleText:gmatch("%S+") do
+		local ww = N(T.MeasureText(word, T.ROW.title, "bold")) or 0
+		if T.poppins == false then ww = math.max(ww, (N(T.FitWidth(c.title, word, T.ROW.title, "bold")) or 0) / T.FIT.margin) end
+		longW = math.max(longW, ww)
+	end
+	if not onLine and c.subText and c.subText ~= "" then
+		for word in c.subText:gmatch("%S+") do
+			local ww = N(T.MeasureText(word, T.ROW.sub, "regular")) or 0
+			if T.poppins == false then ww = math.max(ww, (N(T.FitWidth(c.sub, word, T.ROW.sub, "regular")) or 0) / T.FIT.margin) end
+			longW = math.max(longW, ww)
+		end
+	end
+	local stack = not onLine and math.ceil(longW * 1.07) > colRoom
 	c.priceOnLine = onLine
 	c.priceStacked = stack
 	c.rightW = (onLine or stack) and ROWK.chev or (block + ROWK.gap + ROWK.chev)
@@ -690,6 +702,7 @@ local function fillCard(c, d, glow, hold)
 	-- the row's own SetValue would stop at once (valueText already says p) and leave the price blank: write the words raw
 	c.valueText = p
 	local pw = math.ceil(N(T.MeasureText(p, T.ROW.title, "bold")) or 40) + 2
+	if T.poppins == false then pw = math.max(pw, math.ceil((N(T.FitWidth(c.price, p, T.ROW.title, "bold")) or 0) / T.FIT.margin) + 2) end
 	if c.priceShown ~= p or c.priceW ~= pw then -- the same price is not written again
 		c.priceShown, c.priceW = p, pw
 		c.valueRaw(c.price, p)

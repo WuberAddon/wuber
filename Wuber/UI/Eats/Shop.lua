@@ -491,7 +491,7 @@ local function drawKind(sh, c, kind, y)
 		if is261 then
 			parts[#parts + 1] = ch.ready and WORDS.ready or WORDS.mto
 		end
-		y = putLeft(h, subF, #parts > 0 and table.concat(parts, " \194\183 ") or false, y - GAP + 2)
+		y = putLeft(h, subF, #parts > 0 and table.concat(parts, " \194\183 ") or false, y)
 		stepF:SetValue(st[kind], st[kind] > 0, sh.total() < Eats.EATS.MAX_STACKS)
 		anchor(stepF, "TOPRIGHT", h, "TOPRIGHT", 0, -top)
 		stepF:Show()
