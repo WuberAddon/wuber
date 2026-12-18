@@ -4776,6 +4776,20 @@ L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = 
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide : réglez la conduite à votre façon."
 L["Your driver window stays where you put it."] = "Votre fenêtre de chauffeur reste là où vous la mettez."
 
+-- (2.8.1) BALLER MODE, /wuber mem, and What's new card
+L["BALLER MODE"] = "MODE BALLER"
+L["%s went BALLER: +5g"] = "%s passe en BALLER : +5g"
+L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."] = "Ajoute un pourboire fixe de +5g à votre échange et débloque l'Insigne d'argent et les Lunettes d'aviateur dorées. Appuyez à nouveau pour annuler avant l'échange."
+L["Silver Badge"] = "Insigne d'argent"
+L["Earned by going BALLER MODE on a ride."] = "Obtenu en activant le MODE BALLER sur un trajet."
+L["Memory usage isn't available right now."] = "L'utilisation de la mémoire n'est pas disponible pour le moment."
+L["Wuber memory: %.2f MB (%d KB)."] = "Mémoire Wuber : %.2f Mo (%d Ko)."
+L["Wuber memory: %.0f KB."] = "Mémoire Wuber : %.0f Ko."
+L["What's new in Wuber 2.8.1"] = "Nouveautés de Wuber 2.8.1"
+L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "L'accueil donne plus de place à la liste des chauffeurs avec une carte plus petite que vous pouvez masquer ou afficher."
+L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "Le MODE BALLER ajoute un pourboire fixe de +5g sur un trajet et débloque l'Insigne d'argent et les Lunettes d'aviateur dorées."
+L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "Actualisations plus fluides, utilisation mémoire réduite et /wuber mem pour vérifier la mémoire de Wuber."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Quelqu'un demande une invocation vers votre lieu dans le canal Commerce. Wuber doit-il lui chuchoter pour vous ?"
 -- L["No, I'll answer them myself"] = "Non, je réponds moi-même"

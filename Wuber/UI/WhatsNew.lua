@@ -155,6 +155,12 @@ Mod.SETS280 = {
 	},
 }
 notes["2.8.0"] = Mod.SETS280[PICK280]
+notes["2.8.1"] = {
+	title = W.L["What's new in Wuber 2.8.1"],
+	W.L["Ride home gives the drivers' list more room with a smaller map you can hide or show."],
+	W.L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."],
+	W.L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."],
+}
 end)
 
 local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
