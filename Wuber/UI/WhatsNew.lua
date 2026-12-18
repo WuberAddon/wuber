@@ -4,7 +4,7 @@
 --   after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card
 --   that opened by itself. The words are one table keyed by version (Mod.NOTES).
 -- API: Mod.NOTES, Mod.Version, Mod.Pending, Mod.Card, Mod.Show, Mod.Expand, Mod.Hide, Mod.Block, Mod.Why, Mod.Longest, Mod.Layout, Mod.PlaceBeside,
---   Mod.SavedLine
+--   Mod.SavedLine, Mod.NoRoom
 --   Show(v[, expanded]): (2.8.0) the small update card (the title, the time saved, one news line, [Read more], the x); Expand():
 --   [Read more] opens the same card with the lines and one button, [Got it]. [Got it] and the cross count as seen.
 --   SavedLine([sec]): the small card's first line ("Wuber has saved you about 3 hours of travel": minutes, hours up to two
@@ -133,10 +133,11 @@ notes["2.7.6"] = {
 }
 end)
 
-local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
+local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
 
 local st = { pending = nil, tries = 0, waiting = false, shown = false }
 local card
+local schedule, watch -- (set under "When"; Mod.Expand schedules a retry too)
 
 local function db() return W.db end
 
@@ -161,7 +162,8 @@ function Mod.SavedLine(sec)
 		sec = type(s) == "table" and s.saved or 0
 	end
 	sec = tonumber(sec) or 0
-	if sec ~= sec or sec < 60 then return nil end
+	-- (break test) not a real number (NaN, inf) or more than ten years: a broken save, read as none (never "inf days")
+	if sec ~= sec or sec < 60 or sec > K.MAXSAVED then return nil end
 	local m = math.floor(sec / 60 + 0.5)
 	if m < 60 then return W.Lf("Wuber has saved you about %s of travel", W.Plural(m, "%s minute", "%s minutes")) end
 	local h = math.floor(sec / 3600 + 0.5)
@@ -199,6 +201,8 @@ local function decide()
 end
 
 function Mod.Pending() return st.pending end
+-- NoRoom(): true while the card waits because there is no place clear of Wuber's windows (and Daylight UI's party frames)
+function Mod.NoRoom() return st.noRoom == true end
 
 -- the first rule that holds the card back, or nil: the common rules (UI.MayOpen: combat, a cinematic, the first
 -- seconds after login, another self-opening thing up) and this card's own (a ride, a flight, a toast, summoning)
@@ -263,7 +267,12 @@ local function layout(c)
 	else -- (2.8.0) the small card: the time saved, 8 apart, the news line, 12 above the button
 		texth = (tonumber(c.saved.paraH) or c.saved:GetHeight() or 0) + 8 + (tonumber(c.news.paraH) or c.news:GetHeight() or 0) + 12
 	end
-	local h = math.max(K.MINH, K.TOP + texth + K.FOOT)
+	-- (break test) a title too long for one line (French, Spanish, Portuguese, Korean) wraps: the card grows by its extra lines
+	local top = K.TOP
+	local n = tonumber((call(c.title.GetNumLines, c.title))) or 1	if n > 1 then top = top + (tonumber((call(c.title.GetStringHeight, c.title))) or 0) * (n - 1) / n end
+	c.sheet.card.topPad = top
+	if c.sheet.card.layFoot then c.sheet.card.layFoot() end
+	local h = math.max(K.MINH, top + texth + K.FOOT)
 	c:SetSize(K.W, h)
 	c.sheet:SetSize(K.W, h)
 	c.sheet:ClearAllPoints()
@@ -293,7 +302,8 @@ local function frameRect(f)
 end
 
 -- Wuber's own top-level windows that can be up with the card; it keeps K.GAP clear of every one that shows
-local WINDOWS = { "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberInFlight", "WuberWeeklyCard" } -- (2.6.0) and the weekly recap card (UI.Weekly)
+local WINDOWS = { "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberInFlight", "WuberWeeklyCard", -- (2.6.0) and the weekly recap card (UI.Weekly)
+	"DaylightUIPartyHeader" } -- (break test) and Daylight UI's party frames (the maintainer always plays with Daylight UI)
 
 local function shownRects(skip)
 	local rects = {}
@@ -409,6 +419,7 @@ local function buildCard()
 	sc:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
 	c.sheet = sc
 	c.title, c.close = sc.title, sc.close
+	c.title:SetWordWrap(true) -- (break test) a long title wraps (never "..."); layout grows the card to hold it
 	c.text = T.Para(sc.body, "sub", "white", K.W - 2 * K.PAD)
 	-- (2.8.0) the small card: the time saved (big, gold) and one news line
 	c.saved = T.Para(sc.body, "heading", "gold", K.W - 2 * K.PAD, "bold")
@@ -465,7 +476,13 @@ function Mod.Expand()
 	local e = entry(st.pending)
 	if not e then return false end
 	setMode(card, true, e)
-	place(card)
+	-- (break test) the longer card no longer fits clear of Wuber's windows: hidden (not seen) until there is room, as the watch does
+	if not place(card) then
+		hideNow()
+		st.noRoom, st.tries = true, 0
+		schedule(K.RETRY)
+		return false
+	end
 	return true
 end
 
@@ -493,6 +510,9 @@ function Mod.Show(v, expanded)
 		c.sheet:Open() -- (first: an Open ends a drop still running, which hides the frame that carries the name)
 		c:Show()
 	end
+	-- (break test) a wrapped title is measured once it is drawn at its width: laid out again a moment later (the watch does
+	-- it every K.WATCH s too), so the words always start below its last line
+	W.After(0, function() if card and card:IsShown() then W.Safe("whatsnew", place, card) end end)
 	return true
 end
 
@@ -500,11 +520,16 @@ end
 -- When
 ---------------------------------------------------------------------------
 
-local schedule
-local watch
 -- while it shows (looks every K.WATCH s, so a moved window and the flight map's price tags are not kept waiting): the phone opened or moved under it: beside the phone again, or hidden (not seen) until there is room
 watch = function(token)
 	if token ~= st.watch or not (card and card:IsShown()) then return end
+	-- (break test) the player boarded a flight while it showed: hidden, not seen; it comes back after landing
+	if type(W.OnTaxi) == "function" and W.OnTaxi() == true then
+		hideNow()
+		st.tries = 0
+		if st.pending then schedule(K.RETRY) end
+		return
+	end
 	if not place(card) then
 		hideNow()
 		st.noRoom, st.tries = true, 0
@@ -558,4 +583,5 @@ end
 W.On("PLAYER_REGEN_DISABLED", gameHid)
 -- a cinematic closes it too (UI.GameClosed): not seen, and it comes back when the rules allow
 W.Listen("MAYOPEN_CLOSED", function(reason) if reason == "cinematic" then gameHid() end end)
+W.On("PLAYER_CONTROL_LOST", function() if type(W.OnTaxi) == "function" and W.OnTaxi() == true then gameHid() end end)
 W.Listen("RIDE", function() if card and card:IsShown() and rideActive() then gameHid() end end)

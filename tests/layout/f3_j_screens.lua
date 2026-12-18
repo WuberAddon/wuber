@@ -12,6 +12,16 @@ local X = {}
 -- in a whole sweep the scenes before this one (the floating button's, the mid-flight card's) leave their windows up: the
 -- stage is cleared of Wuber's other windows first, so the card is judged against the phone alone
 local shownWas, stageGame
+
+-- (break test) the Daylight sweep (WUBER_LAYOUT_DAYLIGHT): the card keeps clear of Daylight UI's party frames too, and beside
+-- the unfolded phone there is no such place at these sizes: the card waits (not seen) until there is room. That is a shot this
+-- size does not have (a note), not a broken run; anywhere else a card that does not show stays a broken run.
+local function notShown(M)
+	if os.getenv("WUBER_LAYOUT_DAYLIGHT") and type(M.NoRoom) == "function" and M.NoRoom() then
+		return "doesn't unfold here: with Daylight UI's party frames up the card waits for room beside the unfolded phone"
+	end
+	return "the What's new card did not show"
+end
 local function clearStage(w)
 	stageGame = w
 	-- the driver's big button is held away (its saved "shown" choice) while the shot is up, then given back
@@ -57,7 +67,7 @@ function X.install(L, W)
 			clearStage(w)
 			local v = M.Longest()
 			if not v then return "UI.WhatsNew has no entry" end
-			if not M.Show(v) then return "the What's new card did not show" end
+			if not M.Show(v) then return notShown(M) end
 			return true
 		end,
 		hide = function()
@@ -78,7 +88,7 @@ function X.install(L, W)
 			clearStage(w)
 			local v = M.Longest()
 			if not v then return "UI.WhatsNew has no entry" end
-			if not M.Show(v, true) then return "the What's new card did not show" end
+			if not M.Show(v, true) then return notShown(M) end
 			return true
 		end,
 		hide = function()
@@ -98,7 +108,7 @@ function X.install(L, W)
 			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
 			clearStage(w)
 			if not (type(M.NOTES) == "table" and M.NOTES["2.5.3"]) then return "UI.WhatsNew has no 2.5.3 entry" end
-			if not M.Show("2.5.3", true) then return "the What's new card did not show" end
+			if not M.Show("2.5.3", true) then return notShown(M) end
 			return true
 		end,
 		hide = function()
@@ -118,7 +128,7 @@ function X.install(L, W)
 			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
 			clearStage(w)
 			if not (type(M.NOTES) == "table" and M.NOTES["2.6.0"]) then return "UI.WhatsNew has no 2.6.0 entry" end
-			if not M.Show("2.6.0", true) then return "the What's new card did not show" end
+			if not M.Show("2.6.0", true) then return notShown(M) end
 			return true
 		end,
 		hide = function()
@@ -138,7 +148,7 @@ function X.install(L, W)
 			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
 			clearStage(w)
 			if not (type(M.NOTES) == "table" and M.NOTES["2.6.4"]) then return "UI.WhatsNew has no 2.6.4 entry" end
-			if not M.Show("2.6.4", true) then return "the What's new card did not show" end
+			if not M.Show("2.6.4", true) then return notShown(M) end
 			return true
 		end,
 		hide = function()
@@ -158,7 +168,7 @@ function X.install(L, W)
 			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
 			clearStage(w)
 			if not (type(M.NOTES) == "table" and M.NOTES["2.6.5"]) then return "UI.WhatsNew has no 2.6.5 entry" end
-			if not M.Show("2.6.5", true) then return "the What's new card did not show" end
+			if not M.Show("2.6.5", true) then return notShown(M) end
 			return true
 		end,
 		hide = function()
@@ -178,7 +188,7 @@ function X.install(L, W)
 			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
 			clearStage(w)
 			if not (type(M.NOTES) == "table" and M.NOTES["2.7.0"]) then return "UI.WhatsNew has no 2.7.0 entry" end
-			if not M.Show("2.7.0", true) then return "the What's new card did not show" end
+			if not M.Show("2.7.0", true) then return notShown(M) end
 			return true
 		end,
 		hide = function()
@@ -198,7 +208,7 @@ function X.install(L, W)
 			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
 			clearStage(w)
 			if not (type(M.NOTES) == "table" and M.NOTES["2.7.5"]) then return "UI.WhatsNew has no 2.7.5 entry" end
-			if not M.Show("2.7.5", true) then return "the What's new card did not show" end
+			if not M.Show("2.7.5", true) then return notShown(M) end
 			return true
 		end,
 		hide = function()
