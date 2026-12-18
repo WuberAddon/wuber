@@ -262,6 +262,15 @@ function M.run(T, role)
 		floors[minute] = floorNow
 		if minute == 60 then floorH1 = floorNow end
 		if minute == totalMin then floorH6 = floorNow end
+
+		-- Clear unbounded test-harness event/chat history buffers between intervals
+		-- (not Wuber tables; tests/harness.lua:7755 appends to client.fired forever).
+		if c then
+			c.fired = {}
+			c.removedChannels = {}
+			c.chatLines = {}
+			c.chatShown = {}
+		end
 	end
 
 	-- Fallback if run with WUBER_LONGRUN_MINUTES < 60 (smoke test)

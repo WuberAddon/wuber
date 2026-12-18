@@ -574,42 +574,74 @@ function DR.IsBellKey(k)
 	return b ~= nil and k == b
 end
 
+local crewBuf, crewPool, crewSeen = {}, {}, {}
+local function crewAdd(n, capKey, now, name, role, app)
+	local k = W.Key(name)
+	if not k or crewSeen[k] then return n end
+	crewSeen[k] = true
+	local peer = DR.peers[k]
+	local heard = peer ~= nil
+	local r = role
+	if peer and peer.role == "L" then r = "lock" elseif peer and peer.role == "H" then r = "helper" end
+	local warlock = r == "lock"
+	if warlock and DR.CantSummon(k) then r = "helper" end
+	n = n + 1
+	local e = crewPool[n]
+	if not e then
+		e = {}
+		crewPool[n] = e
+	end
+	e.name = (peer and peer.name) or name
+	e.key = k
+	e.role = r or "helper"
+	e.app = app ~= false
+	e.here = DR.units[k] ~= nil
+	e.heard = heard
+	e.shards = (r == "lock" and peer and (peer.shards or -1) >= 0) and peer.shards or nil
+	e.silent = not peer or now - (peer.at or 0) > 45
+	e.captain = k == capKey
+	e.warlock = warlock
+	e.me = nil
+	crewBuf[n] = e
+	return n
+end
+
 -- The crew as the UI shows it, me first:
 -- { { name, key, role, app, here, heard, shards, silent, me, captain, warlock } }
 -- (role: what they do here. A Warlock who cannot summon, DR.CantSummon, clicks: "helper", with warlock = true)
 function DR.Crew()
-	local out, now = {}, GetTime()
+	local now = GetTime()
 	local c = DR.char()
 	local capKey = DR.CaptainKey()
-	out[1] = {
-		name = W.myName or W.Me(), key = me(), role = DR.IsWarlock() and "lock" or "helper", app = true,
-		here = true, heard = true, shards = DR.IsWarlock() and DR.Shards() or nil, silent = false, me = true,
-		captain = capKey == me(), warlock = DR.IsWarlock(),
-	}
-	local seen = { [me() or "?"] = true }
-	local function add(name, role, app)
-		local k = W.Key(name)
-		if not k or seen[k] then return end
-		seen[k] = true
-		local peer = DR.peers[k]
-		local heard = peer ~= nil
-		local r = role
-		if peer and peer.role == "L" then r = "lock" elseif peer and peer.role == "H" then r = "helper" end
-		local warlock = r == "lock"
-		if warlock and DR.CantSummon(k) then r = "helper" end
-		out[#out + 1] = {
-			name = (peer and peer.name) or name, key = k, role = r or "helper", app = app ~= false,
-			here = DR.units[k] ~= nil, heard = heard,
-			shards = (r == "lock" and peer and (peer.shards or -1) >= 0) and peer.shards or nil,
-			silent = not peer or now - (peer.at or 0) > 45, captain = k == capKey, warlock = warlock,
-		}
+	local mk = me()
+	for k in pairs(crewSeen) do crewSeen[k] = nil end
+	crewSeen[mk or "?"] = true
+	local e1 = crewPool[1]
+	if not e1 then
+		e1 = {}
+		crewPool[1] = e1
 	end
+	local isLock = DR.IsWarlock()
+	e1.name = W.myName or W.Me()
+	e1.key = mk
+	e1.role = isLock and "lock" or "helper"
+	e1.app = true
+	e1.here = true
+	e1.heard = true
+	e1.shards = isLock and DR.Shards() or nil
+	e1.silent = false
+	e1.me = true
+	e1.captain = capKey == mk
+	e1.warlock = isLock
+	crewBuf[1] = e1
+	local n = 1
 	if c.captain ~= "" then
 		local ce = DR.CrewEntry(capKey)
-		add(c.captain, ce and ce.role, true)
+		n = crewAdd(n, capKey, now, c.captain, ce and ce.role, true)
 	end
-	for _, m in ipairs(c.crew) do add(m.name, m.role, m.app) end
-	return out
+	for _, m in ipairs(c.crew) do n = crewAdd(n, capKey, now, m.name, m.role, m.app) end
+	for i = #crewBuf, n + 1, -1 do crewBuf[i] = nil end
+	return crewBuf
 end
 
 -- The most crew members beside the captain.

@@ -1032,20 +1032,21 @@ local function effScale(obj)
 end
 H.effScale = effScale
 
-local function rect(obj, depth)
+-- Return (l, b, w, h) without allocating a Lua table (real C frames do not allocate on layout queries).
+local function rect4(obj, depth)
 	depth = (depth or 0) + 1
 	if depth > 60 then return nil end
 	local s = S[obj]
 	local e = effScale(obj)
-	if s.isUIParent then return { l = 0, b = 0, w = s.w * e, h = s.h * e } end
+	if s.isUIParent then return 0, 0, s.w * e, s.h * e end
 	if #s.points == 0 then return nil end
 	local left, right, cx, top, bottom, cy
 	for _, p in ipairs(s.points) do
-		local r = rect(p.rel, depth)
-		if not r then return nil end
+		local rl, rb, rw, rh = rect4(p.rel, depth)
+		if not rl then return nil end
 		local rp, pp = POINTS[p.relPoint], POINTS[p.point]
-		local ax = r.l + rp[1] * r.w + p.x * e
-		local ay = r.b + rp[2] * r.h + p.y * e
+		local ax = rl + rp[1] * rw + p.x * e
+		local ay = rb + rp[2] * rh + p.y * e
 		if pp[1] == 0 then left = ax elseif pp[1] == 1 then right = ax else cx = ax end
 		if pp[2] == 0 then bottom = ay elseif pp[2] == 1 then top = ay else cy = ay end
 	end
@@ -1055,6 +1056,11 @@ local function rect(obj, depth)
 	local h = (top and bottom) and (top - bottom) or ownH * e
 	local l = left or (right and right - w) or (cx and cx - w / 2) or 0
 	local b = bottom or (top and top - h) or (cy and cy - h / 2) or 0
+	return l, b, w, h
+end
+local function rect(obj, depth)
+	local l, b, w, h = rect4(obj, depth)
+	if not l then return nil end
 	return { l = l, b = b, w = w, h = h }
 end
 H.rect = rect
@@ -1063,42 +1069,42 @@ function H.STRATA_RANK(strata) return STRATA[strata] or -1 end
 function Region:GetWidth()
 	local s = st(self)
 	if s.w and not (#s.points >= 2) then return s.w end
-	local r = rect(self)
-	if r then return r.w / effScale(self) end
+	local l, _, w = rect4(self)
+	if l then return w / effScale(self) end
 	return s.w or (s.textWidth and s.textWidth(self)) or 0
 end
 function Region:GetHeight()
 	local s = st(self)
 	if s.h and not (#s.points >= 2) then return s.h end
-	local r = rect(self)
-	if r then return r.h / effScale(self) end
+	local l, _, _, h = rect4(self)
+	if l then return h / effScale(self) end
 	return s.h or (s.textHeight and s.textHeight(self)) or 0
 end
 function Region:GetSize() return self:GetWidth(), self:GetHeight() end
-local function own(self)
-	local r = rect(self)
-	if not r then return nil end
+local function own4(self)
+	local l, b, w, h = rect4(self)
+	if not l then return nil end
 	local e = effScale(self)
-	return { l = r.l / e, b = r.b / e, w = r.w / e, h = r.h / e }
+	return l / e, b / e, w / e, h / e
 end
 function Region:GetCenter()
-	local r = own(self)
-	if not r then return end -- (unplaced: no values, as the game; A1)
-	return r.l + r.w / 2, r.b + r.h / 2
+	local l, b, w, h = own4(self)
+	if not l then return end -- (unplaced: no values, as the game; A1)
+	return l + w / 2, b + h / 2
 end
-function Region:GetLeft() local r = own(self) if r then return r.l end end
-function Region:GetRight() local r = own(self) if r then return r.l + r.w end end
-function Region:GetTop() local r = own(self) if r then return r.b + r.h end end
-function Region:GetBottom() local r = own(self) if r then return r.b end end
+function Region:GetLeft() local l = own4(self) if l then return l end end
+function Region:GetRight() local l, _, w = own4(self) if l then return l + w end end
+function Region:GetTop() local l, b, _, h = own4(self) if l then return b + h end end
+function Region:GetBottom() local l, b = own4(self) if l then return b end end
 function Region:GetRect()
-	local r = own(self)
-	if not r then return end
-	return r.l, r.b, r.w, r.h
+	local l, b, w, h = own4(self)
+	if not l then return end
+	return l, b, w, h
 end
 function Region:GetScaledRect()
-	local r = rect(self)
-	if not r then return end
-	return r.l, r.b, r.w, r.h
+	local l, b, w, h = rect4(self)
+	if not l then return end
+	return l, b, w, h
 end
 -- Plain geometry once the mouse has been moved to a point (Client:moveMouse): the game's IsMouseOver ranks nothing (a frame covered
 -- by another is still over) and does not know clipping (a frame cut off by a clipping ancestor is still over). Before any
@@ -1107,8 +1113,8 @@ function Region:IsMouseOver()
 	local c = st(self).client
 	local at = c.mouseAt
 	if at and c.mouseOver == at.focus then
-		local r = rect(self)
-		return r ~= nil and at.x >= r.l and at.x <= r.l + r.w and at.y >= r.b and at.y <= r.b + r.h
+		local l, b, w, h = rect4(self)
+		return l ~= nil and at.x >= l and at.x <= l + w and at.y >= b and at.y <= b + h
 	end
 	local over = c.mouseOver
 	while over do
@@ -1117,7 +1123,7 @@ function Region:IsMouseOver()
 	end
 	return false
 end
-function Region:IsRectValid() return rect(self) ~= nil end
+function Region:IsRectValid() return rect4(self) ~= nil end
 
 -- A nameplate's size, scale and position can be secret in the game: an addon must never read
 -- them (Moo's rule). Reading one here is a violation and hands back a secret value.

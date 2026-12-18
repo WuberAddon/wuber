@@ -925,16 +925,25 @@ end
 
 -- The word lists live in Core/Words.lua (W.Words.BLOCKED = W.SPAM_WORDS, ANYWHERE, ALLOWED_PLACES): edit them
 -- there. They are read on every check.
+local spamCache = {}
 local function spamSet(own)
+	local blocked = W.Words.BLOCKED
+	local allowed = own and type(W.Words.ALLOWED_OWN) == "table" and W.Words.ALLOWED_OWN or nil
+	local key = own and true or false
+	local c = spamCache[key]
+	if c and c.blocked == blocked and c.nb == #blocked and c.allowed == allowed and c.na == (allowed and #allowed or 0) then
+		return c.set
+	end
 	local set = {}
-	for _, w in ipairs(W.Words.BLOCKED) do
+	for _, w in ipairs(blocked) do
 		if type(w) == "string" and w ~= "" then set[w:lower()] = true end
 	end
-	if own and type(W.Words.ALLOWED_OWN) == "table" then
-		for _, w in ipairs(W.Words.ALLOWED_OWN) do
+	if allowed then
+		for _, w in ipairs(allowed) do
 			if type(w) == "string" then set[w:lower()] = nil end
 		end
 	end
+	spamCache[key] = { blocked = blocked, nb = #blocked, allowed = allowed, na = allowed and #allowed or 0, set = set }
 	return set
 end
 

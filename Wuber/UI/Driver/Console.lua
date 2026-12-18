@@ -799,10 +799,15 @@ do
 end
 function D.RefreshNow() W.Safe("drive refresh", refreshNow) end
 
+local function idleRefreshGap()
+	if DR and type(DR.customers) == "table" and next(DR.customers) ~= nil then return 1 end
+	return 5
+end
+
 local function onUpdate()
 	if not ui then return end
 	local t = now()
-	if (ui.dirty and t - (ui.at or 0) >= 0.25) or t - (ui.at or 0) >= 1 then
+	if (ui.dirty and t - (ui.at or 0) >= 0.25) or t - (ui.at or 0) >= idleRefreshGap() then
 		W.Safe("drive refresh", refreshNow)
 	end
 end
