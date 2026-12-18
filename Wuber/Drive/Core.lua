@@ -746,27 +746,29 @@ function DR.IsLeaderKey(k)
 	return ok and plain(v) == true
 end
 
+local function addRosterUnit(out, mine, unit)
+	local name = W.UnitName(unit)
+	local key = W.Key(name)
+	if key and key ~= mine then
+		local class
+		if type(UnitClass) == "function" then
+			local ok, _, file = pcall(UnitClass, unit)
+			class = ok and str(file) or nil
+		end
+		out[#out + 1] = { unit = unit, name = name, key = key, class = class }
+	end
+end
+
 -- Everyone else in the group: { unit, name, key }.
 function DR.Roster()
 	local out = {}
-	local mine = me()
-	local function add(unit)
-		local name = W.UnitName(unit)
-		local key = W.Key(name)
-		if key and key ~= mine then
-			local class
-			if type(UnitClass) == "function" then
-				local ok, _, file = pcall(UnitClass, unit)
-				class = ok and str(file) or nil
-			end
-			out[#out + 1] = { unit = unit, name = name, key = key, class = class }
-		end
-	end
 	if DR.InRaid() then
-		for i = 1, DR.GroupSize() do add("raid" .. i) end
+		local mine = me()
+		for i = 1, DR.GroupSize() do addRosterUnit(out, mine, "raid" .. i) end
 	elseif W.InGroup() then
+		local mine = me()
 		local n = type(GetNumSubgroupMembers) == "function" and tonumber(plain(GetNumSubgroupMembers())) or 0
-		for i = 1, (n or 0) do add("party" .. i) end
+		for i = 1, (n or 0) do addRosterUnit(out, mine, "party" .. i) end
 	end
 	return out
 end

@@ -730,7 +730,8 @@ end
 -- ride no longer drags "Usually about 45 sec" up. The name and D field 21 stay as they were. Never a made-up number.
 function DR.SummonAvg()
 	local d = driveDB()
-	local list = (d and type(d.summons) == "table") and d.summons or {}
+	local list = (d and type(d.summons) == "table") and d.summons or nil
+	if not list or #list < SUMMON.MIN then return nil, nil, list and #list or 0 end
 	local totals, casts = {}, {}
 	for i = math.max(1, #list - SUMMON.KEEP + 1), #list do
 		local s = list[i]

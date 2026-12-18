@@ -1276,7 +1276,8 @@ W.Listen("DRIVE_REMOVED", bumpPaintEpoch)
 W.On("UI_SCALE_CHANGED", bumpPaintEpoch)
 W.On("DISPLAY_SIZE_CHANGED", bumpPaintEpoch)
 
-local function rowSig(r, c, what, right, rc, wdt, hNow)
+local sigParts = {}
+local function rowBaseSig(r, c, what, owes, wdt, hNow)
 	local FXm = W.FX
 	local fxMode = FXm and type(FXm.Mode) == "function" and FXm.Mode() or ""
 	local key = S(c.key) or ""
@@ -1287,59 +1288,57 @@ local function rowSig(r, c, what, right, rc, wdt, hNow)
 	local hasGift = type(book) == "table" and N(book.gift) ~= nil
 	local db = W.db
 	local stream = (type(db) == "table" and (db.streaming and "1" or "0") .. (db.streamHide and "1" or "0")) or ""
-	return table.concat({
-		tostring(c),
-		key,
-		tostring(c.name or ""),
-		tostring(c.state or ""),
-		tostring(c.helperOf or ""),
-		tostring(D.CanAddRider(c)),
-		tostring(via or ""),
-		tostring(viaWho),
-		tostring(c.source or ""),
-		tostring(c.station or ""),
-		tostring(c.busy == true),
-		tostring(c.wantsPrice == true),
-		tostring(c.priceTold == true),
-		tostring(c.msg or ""),
-		tostring(c.askedFor or ""),
-		tostring(c.walked == true),
-		tostring(c.gifted == true),
-		tostring(c.baller == true),
-		tostring(c.payeeBlind == true),
-		tostring(c.paid or ""),
-		tostring(c.price or ""),
-		tostring(c.gone == true),
-		tostring(c.summonFailed == true),
-		tostring(c.tries or ""),
-		tostring(c.caster or ""),
-		tostring(couponTag(c) or ""),
-		tostring(c.again or ""),
-		tostring(c.reply or ""),
-		tostring(c.note or ""),
-		tostring(c.gift or ""),
-		tostring(what or ""),
-		tostring(right or ""),
-		tostring(rc or ""),
-		tostring(wdt),
-		tostring(hNow),
-		tostring(r.flat == true),
-		tostring(#D.Stations() >= 2),
-		tostring(D.Passphrase(c) or ""),
-		stream,
-		tostring(adv()),
-		tostring(fxMode),
-		tostring(landedAt[key] or ""),
-		tostring(D.RideCount(c.name)),
-		tostring(dr("ReplyStatus", c) or ""),
-		tostring(dr("ManualReplyState", c) or ""),
-		tostring(dr("GetAppState", c, true) or ""),
-		tostring(hasNote),
-		tostring(hasGift),
-		tostring(T.PioneerLook and T.PioneerLook(S(c.name)) or ""),
-		tostring(T.textEpoch or 0),
-		tostring(paintEpoch),
-	}, "\31")
+	sigParts[1] = tostring(c)
+	sigParts[2] = key
+	sigParts[3] = tostring(c.name or "")
+	sigParts[4] = tostring(c.state or "")
+	sigParts[5] = tostring(c.helperOf or "")
+	sigParts[6] = tostring(D.CanAddRider(c))
+	sigParts[7] = tostring(via or "")
+	sigParts[8] = tostring(viaWho)
+	sigParts[9] = tostring(c.source or "")
+	sigParts[10] = tostring(c.station or "")
+	sigParts[11] = tostring(c.busy == true)
+	sigParts[12] = tostring(c.wantsPrice == true)
+	sigParts[13] = tostring(c.priceTold == true)
+	sigParts[14] = tostring(c.msg or "")
+	sigParts[15] = tostring(c.askedFor or "")
+	sigParts[16] = tostring(c.walked == true)
+	sigParts[17] = tostring(c.gifted == true)
+	sigParts[18] = tostring(c.baller == true)
+	sigParts[19] = tostring(c.payeeBlind == true)
+	sigParts[20] = tostring(c.paid or "")
+	sigParts[21] = tostring(c.price or "")
+	sigParts[22] = tostring(c.gone == true)
+	sigParts[23] = tostring(c.summonFailed == true)
+	sigParts[24] = tostring(c.tries or "")
+	sigParts[25] = tostring(c.caster or "")
+	sigParts[26] = tostring(couponTag(c) or "")
+	sigParts[27] = tostring(c.again or "")
+	sigParts[28] = tostring(c.reply or "")
+	sigParts[29] = tostring(c.note or "")
+	sigParts[30] = tostring(c.gift or "")
+	sigParts[31] = tostring(what or "")
+	sigParts[32] = owes and "1" or "0"
+	sigParts[33] = tostring(wdt)
+	sigParts[34] = tostring(hNow)
+	sigParts[35] = tostring(r.flat == true)
+	sigParts[36] = tostring(#D.Stations() >= 2)
+	sigParts[37] = tostring(D.Passphrase(c) or "")
+	sigParts[38] = stream
+	sigParts[39] = tostring(adv())
+	sigParts[40] = tostring(fxMode)
+	sigParts[41] = tostring(landedAt[key] or "")
+	sigParts[42] = tostring(D.RideCount(c.name))
+	sigParts[43] = tostring(dr("ReplyStatus", c) or "")
+	sigParts[44] = tostring(dr("ManualReplyState", c) or "")
+	sigParts[45] = tostring(dr("GetAppState", c, true) or "")
+	sigParts[46] = tostring(hasNote)
+	sigParts[47] = tostring(hasGift)
+	sigParts[48] = tostring(T.PioneerLook and T.PioneerLook(S(c.name)) or "")
+	sigParts[49] = tostring(T.textEpoch or 0)
+	sigParts[50] = tostring(paintEpoch)
+	return table.concat(sigParts, "\31", 1, 50)
 end
 
 function D.PaintRow(r, c, t)
@@ -1352,12 +1351,25 @@ function D.PaintRow(r, c, t)
 	local wdt = N(r:GetWidth()) or 300
 	local hNow = N(r:GetHeight()) or ROW_H
 	local arcShown = r.arcKey and r.arcKey:IsShown()
-	local sig
+	local owes = r.flat and c.state == "arrived" and rc == "gold" and S(right) ~= nil and right ~= "" -- (look 2.6) the tag
+	local baseSig
 	if not arcShown and not r.wuberTipShown then
-		sig = rowSig(r, c, what, right, rc, wdt, hNow)
-		if r.rowSig == sig then
-			if not r:IsShown() then r:Show() end
-			return
+		baseSig = rowBaseSig(r, c, what, owes, wdt, hNow)
+		if r.rowSig == baseSig then
+			local rightStr = owes and "" or (right or "")
+			if r.rowRight == rightStr and r.rowRc == rc then
+				if not r:IsShown() then r:Show() end
+				return
+			end
+			if not owes and rightStr ~= "" and r.rowRight and r.rowRight ~= "" and #rightStr == #r.rowRight then
+				r.right:SetText(rightStr)
+				if r.rowRc ~= rc then
+					r.right:SetTextColor(T.RGB(rc == "white" and "muted" or (rc or "muted")))
+				end
+				r.rowRight, r.rowRc = rightStr, rc
+				if not r:IsShown() then r:Show() end
+				return
+			end
 		end
 	end
 	local colour = D.STATE[c.state] or "white"
@@ -1386,10 +1398,9 @@ function D.PaintRow(r, c, t)
 	r.what:SetText(" · " .. forms[1])
 	paintHeard(r, nil)
 	roomRight(r, wdt)
-	local owes = r.flat and c.state == "arrived" and rc == "gold" and S(right) ~= nil and right ~= "" -- (look 2.6) the tag
 	paintOwes(r, owes and right or nil)
-	if owes then right = "" end -- the Options button keeps the right end
-	r.right:SetText(right or "")
+	local rightStr = owes and "" or (right or "") -- the Options button keeps the right end
+	r.right:SetText(rightStr)
 	r.right:SetTextColor(T.RGB(rc == "white" and "muted" or (rc or "muted")))
 	paintDisc(r, name, (c.state == "joined") and "accent" or colour)
 	paintPioneer(r, c.name)
@@ -1422,7 +1433,7 @@ function D.PaintRow(r, c, t)
 	end
 	rowArcane(r, c)
 	r:SetAlpha((c.state == "lead" and c.busy) and 0.5 or 1)
-	r.rowSig = sig
+	r.rowSig, r.rowRight, r.rowRc = baseSig, rightStr, rc
 	r:Show()
 end
 

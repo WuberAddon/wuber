@@ -411,21 +411,33 @@ end
 -- and the shown action bars and party frames (UI.HudBoxes): one moving re-places it
 -- the minimap and Wuber's button on its rim, in UIParent units: { l, r, b, t } or nil. At its default
 -- place the big button and its console keep off it (they sat on it at size 2.2).
-local function minimapBox()
-	local ue = N(UIParent:GetEffectiveScale())
-	if not ue or ue <= 0 then return nil end
-	local box
-	for _, f in ipairs({ rawget(_G, "Minimap") or false, rawget(_G, "WuberMinimapButton") or false }) do
-		if type(f) == "table" and type(f.IsVisible) == "function" and f:IsVisible() then
-			local l, r, bt, tp, e = N(f:GetLeft()), N(f:GetRight()), N(f:GetBottom()), N(f:GetTop()), N(f:GetEffectiveScale())
-			if l and r and bt and tp and e then
-				local k = e / ue
-				l, r, bt, tp = l * k, r * k, bt * k, tp * k
-				box = box and { math.min(box[1], l), math.max(box[2], r), math.min(box[3], bt), math.max(box[4], tp) } or { l, r, bt, tp }
+local mmBox = { 0, 0, 0, 0 }
+local function addFrameBox(f, ue, has)
+	if type(f) == "table" and type(f.IsVisible) == "function" and f:IsVisible() then
+		local l, r, bt, tp, e = N(f:GetLeft()), N(f:GetRight()), N(f:GetBottom()), N(f:GetTop()), N(f:GetEffectiveScale())
+		if l and r and bt and tp and e then
+			local k = e / ue
+			l, r, bt, tp = l * k, r * k, bt * k, tp * k
+			if has then
+				if l < mmBox[1] then mmBox[1] = l end
+				if r > mmBox[2] then mmBox[2] = r end
+				if bt < mmBox[3] then mmBox[3] = bt end
+				if tp > mmBox[4] then mmBox[4] = tp end
+			else
+				mmBox[1], mmBox[2], mmBox[3], mmBox[4] = l, r, bt, tp
+				has = true
 			end
 		end
 	end
-	return box
+	return has
+end
+
+local function minimapBox()
+	local ue = N(UIParent:GetEffectiveScale())
+	if not ue or ue <= 0 then return nil end
+	local has = addFrameBox(rawget(_G, "Minimap"), ue, false)
+	has = addFrameBox(rawget(_G, "WuberMinimapButton"), ue, has)
+	return has and mmBox or nil
 end
 
 -- the console's height now (its own units), or nil while it is hidden
@@ -752,9 +764,10 @@ local function subWords(plan)
 end
 
 -- Places and shows (or hides) the button as things stand. Out of combat only.
-function B.Place()
+function B.Place(fromTick)
 	local b = DR.button
 	if not b or W.InCombat() then return end
+	local prevSig, prevShown = state.sig, b:IsShown() == true
 	local slot = state.docked
 	if slot and not (slot.IsVisible and slot:IsVisible()) then slot = nil end
 	if slot and not placeDocked(b, slot) then slot = nil end
@@ -792,7 +805,9 @@ function B.Place()
 			end
 		end
 	end
-	if B.onPlace then pcall(B.onPlace, state.dockedNow) end
+	if B.onPlace and (not fromTick or state.dockedNow ~= was or state.sig ~= prevSig or (b:IsShown() == true) ~= prevShown) then
+		pcall(B.onPlace, state.dockedNow)
+	end
 end
 
 -- (issue 11) the window is being dragged (on = true) or was let go. Out of combat the docked card is
@@ -1461,12 +1476,12 @@ W.OnLogin(function()
 		local b = DR.button
 		if not b or W.InCombat() then return end
 		watchTicks = watchTicks + 1
-		if not state.dragging and (not DR.customers or next(DR.customers) == nil) and watchTicks % 4 ~= 0 then return end
+		if not state.dragging and not state.watchSeen and watchTicks % 4 ~= 0 then return end
 		-- docked: follow the slot; floating: follow the window (S1) so the two never overlap.
 		-- the box settles while docked too, so undocking never uses an old one
 		local moved = settleWindow(false)
 		if state.docked or (not state.dockedNow and moved) then
-			B.Place()
+			B.Place(true)
 		elseif not state.dockedNow then
 			W.Safe("drive button watch", watch, b)
 		end

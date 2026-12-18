@@ -470,7 +470,7 @@ end
 -- (riders waiting 0..40; nil: Wuber's own driver mode counts its requests, a provider's is
 -- left out). The result also carries destShown (the dest as riders will show it) and
 -- serviceRefused (why the service name was refused by the anti-spam filter, or nil).
-local function normaliseBeacon(b)
+local function normaliseBeacon(b, out)
 	b = plain(b)
 	if type(b) ~= "table" then return nil end
 	local dest = W.CleanDest(pick(b, "dest", 1))
@@ -490,38 +490,37 @@ local function normaliseBeacon(b)
 	-- opted out of the starter list: the beacon's own unlisted = true, else this character's setting
 	local unlisted = plain(b.unlisted)
 	if unlisted == nil then unlisted = W.Char().starter == false end
-	return {
-		only = type(b.only) == "table" and b.only or nil, -- a private beacon: see beaconFor
-		unlisted = unlisted == true or nil,
-		summoner = str(plain(b.summoner)) and W.CleanName(str(plain(b.summoner))) or nil,
-		danger = dangerLevel(plain(b.danger)),
-		dangerSecs = clamp(localInt(plain(b.dangerSecs)) or 0, 0, 3600),
-		showPass = plain(b.showPass) == true or nil, -- round 9: riders see the ride passphrase
-		-- FEAT-01: the engine's average summon (D field 21); a provider addon's beacon never carries one
-		avgSummon = (not W.provider) and summonSecs(plain(b.avgSummon)) or nil,
-		-- 2.4: the engine's verified summons (D field 22); a provider addon's beacon never carries one
-		rank = (not W.provider) and rankCount(plain(b.rank)) or nil,
-		dest = dest,
-		destShown = (W.ValidDest(dest, cleanMap, x, y)),
-		serviceRefused = refused,
-		badge = W.ValidBadge(badge),
-		queue = queue and clamp(queue, 0, 40) or nil,
-		mapID = (mapID and mapID > 0) and mapID or nil,
-		x = x and clamp(x, 0, 1) or nil,
-		y = y and clamp(y, 0, 1) or nil,
-		price = clamp(localInt(pick(b, "price", 5)) or 0, W.MIN_PRICE, NETK.MAX_PRICE),
-		service = service,
-		state = STATES[state or ""] and state or "open",
-		team = clamp(localInt(pick(b, "team", 8)) or 1, 1, 3),
-		seats = localInt(pick(b, "seats", 9)) and clamp(localInt(pick(b, "seats", 9)), 0, 40) or nil, -- (a driver addon that gives none: unknown, field 9 goes empty)
-		onCall = b.onCall == true or nil,
-	}
+	out = out or {}
+	out.only = type(b.only) == "table" and b.only or nil -- a private beacon: see beaconFor
+	out.unlisted = unlisted == true or nil
+	out.summoner = str(plain(b.summoner)) and W.CleanName(str(plain(b.summoner))) or nil
+	out.danger = dangerLevel(plain(b.danger))
+	out.dangerSecs = clamp(localInt(plain(b.dangerSecs)) or 0, 0, 3600)
+	out.showPass = plain(b.showPass) == true or nil -- round 9: riders see the ride passphrase
+	-- FEAT-01: the engine's average summon (D field 21); a provider addon's beacon never carries one
+	out.avgSummon = (not W.provider) and summonSecs(plain(b.avgSummon)) or nil
+	-- 2.4: the engine's verified summons (D field 22); a provider addon's beacon never carries one
+	out.rank = (not W.provider) and rankCount(plain(b.rank)) or nil
+	out.dest = dest
+	out.destShown = (W.ValidDest(dest, cleanMap, x, y))
+	out.serviceRefused = refused
+	out.badge = W.ValidBadge(badge)
+	out.queue = queue and clamp(queue, 0, 40) or nil
+	out.mapID = (mapID and mapID > 0) and mapID or nil
+	out.x = x and clamp(x, 0, 1) or nil
+	out.y = y and clamp(y, 0, 1) or nil
+	out.price = clamp(localInt(pick(b, "price", 5)) or 0, W.MIN_PRICE, NETK.MAX_PRICE)
+	out.service = service
+	out.state = STATES[state or ""] and state or "open"
+	out.team = clamp(localInt(pick(b, "team", 8)) or 1, 1, 3)
+	out.seats = localInt(pick(b, "seats", 9)) and clamp(localInt(pick(b, "seats", 9)), 0, 40) or nil -- (a driver addon that gives none: unknown, field 9 goes empty)
+	out.onCall = b.onCall == true or nil
+	out.ahead = localInt(plain(b.ahead)) or nil
+	return out
 end
 
--- What this client would beacon as a driver: { dest, mapID, x, y, price, service, state,
--- team, seats, badge, queue, destShown, serviceRefused } from the provider if one is set,
--- else from Driver.lua; nil when not driving.
-function W.DriverBeacon()
+local tickNorm = {}
+local function driverBeacon(out)
 	local fn
 	local p = impl()
 	if p then fn = p.beacon else fn = localDriver end
@@ -531,7 +530,14 @@ function W.DriverBeacon()
 		W.Error("beacon", b)
 		return nil
 	end
-	return normaliseBeacon(b)
+	return normaliseBeacon(b, out)
+end
+
+-- What this client would beacon as a driver: { dest, mapID, x, y, price, service, state,
+-- team, seats, badge, queue, destShown, serviceRefused } from the provider if one is set,
+-- else from Driver.lua; nil when not driving.
+function W.DriverBeacon()
+	return driverBeacon()
 end
 
 -- The beacon a rider (key) may see, or nil (not driving, for them). A private beacon (b.only
@@ -1127,7 +1133,7 @@ local function tickPrivate(b)
 end
 
 local function tickBeacon()
-	local raw = W.DriverBeacon()
+	local raw = driverBeacon(tickNorm)
 	tickBOn, tickB = true, raw
 	tickPrivate(raw)
 	local b = (raw and not raw.only) and raw or nil

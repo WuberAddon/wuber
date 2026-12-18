@@ -270,11 +270,13 @@ function DR.Remove(c, why)
 	DR.Changed()
 end
 
+local function byOrder(a, b) return a.order < b.order end
+
 -- Riders in the order they came.
 function DR.Sorted()
 	local list = {}
 	for _, c in pairs(DR.customers) do list[#list + 1] = c end
-	table.sort(list, function(a, b) return a.order < b.order end)
+	if #list > 1 then table.sort(list, byOrder) end
 	return list
 end
 
@@ -1292,6 +1294,16 @@ end
 
 function DR.SyncRoster()
 	if not DR.db then return end
+	if not DR.InRaid() and not W.InGroup() and next(DR.units) == nil and not shortSince and not recheckDue then
+		local need = false
+		for _, c in pairs(DR.customers) do
+			if type(c) == "table" and RANK[c.state] and RANK[c.state] >= RANK.joined then
+				need = true
+				break
+			end
+		end
+		if not need then return end
+	end
 	local now = GetTime()
 	local units = {}
 	local roster = DR.Roster()

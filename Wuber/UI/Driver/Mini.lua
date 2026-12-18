@@ -647,14 +647,38 @@ local function updateMini()
 	-- the rows: when something changed, else once a second (their timers)
 	local t0 = now()
 	if f:IsShown() and not f.dirty and t0 - (f.paintedAt or 0) < 1 then return end
+	local wasDirty = f.dirty
 	f.dirty, f.paintedAt = nil, t0
 	local raid = K.RaidMode and K.RaidMode() == true
 	local list = dr(raid and "RaidQueue" or "Sorted")
 	list = type(list) == "table" and list or {}
-	local wdt = N(f.baseW) or N(f:GetWidth()) or 300
 	local open = dr("IsOpen") == true
+	local paused = dr("IsPaused") == true
 	local canPause = not D.CanPause or D.CanPause()
-	local pauseWord = canPause and (dr("IsPaused") == true and W.L["Resume"] or W.L["Pause"]) or W.L["Warlocks pause"]
+	local kind = D.PillKind()
+	local crewOff = not open and not raid and dr("IsCaptain") ~= false and dr("CrewStops") == true
+	local listN = #list
+	if not wasDirty and f:IsShown() and f.fullAt and t0 - f.fullAt < 5
+		and f.lastOpen == open and f.lastPaused == paused and f.lastCanPause == canPause
+		and f.lastRaid == raid and f.lastListN == listN and f.lastKind == kind and f.lastCrewOff == crewOff then
+		if listN == 0 then return end
+		-- only refresh row timers; fall through to full relayout if any row changed height
+		local n = f.lastN or 0
+		local t = now()
+		local heightChanged = false
+		for i = 1, n do
+			local r = f.rows[i]
+			local prevH = N(r:GetHeight()) or 44
+			if raid then D.PaintRaidRow(r, list[i], t) else D.PaintRow(r, list[i], t) end
+			if (N(r:GetHeight()) or 44) ~= prevH then heightChanged = true end
+		end
+		if not heightChanged then return end
+	end
+	f.fullAt = t0
+	f.lastOpen, f.lastPaused, f.lastCanPause, f.lastRaid, f.lastListN, f.lastKind, f.lastCrewOff =
+		open, paused, canPause, raid, listN, kind, crewOff
+	local wdt = N(f.baseW) or N(f:GetWidth()) or 300
+	local pauseWord = canPause and (paused and W.L["Resume"] or W.L["Pause"]) or W.L["Warlocks pause"]
 	local closeWord = raid and (open and W.L["Close"] or W.L["Start"]) or (open and W.L["Close"] or W.LC("button", "Open"))
 	-- laid out from measured geometry: 8 | pill | gap | gauge | gap | pill | 8, the gauge between the pills
 	if f.fuel and D.PaintFuel then call(D.PaintFuel, f.fuel) end -- (design 1 J) the words first: their width is the gauge's
@@ -697,7 +721,6 @@ local function updateMini()
 	local gripOn = gripWanted()
 	local gripRoom = gripOn and (GRIP_W + 4) or 0
 	-- (2.7.0) Skip / Gift ride beside Main window; on a line of its own where the two words do not fit one
-	local kind = D.PillKind()
 	local word, skipW, ownLine
 	if kind then
 		local function need(fs, text) return math.ceil(N((T.FitWidth(fs, text))) or 0) + MAIN_H end
@@ -759,6 +782,7 @@ local function updateMini()
 			r:Hide()
 		end
 	end
+	f.lastN = n
 	local run = type(W.FX) == "table" and type(W.FX.FareRun) == "function" and N(W.FX.FareRun()) or 0
 	local runExtra = run >= 2 and 16 or 0
 	if #list > n and (not room or y + 16 + runExtra + foot <= room) then
@@ -823,7 +847,6 @@ local function updateMini()
 	f.close:SetLabel(closeWord)
 	-- (2.4.8 crew-ready rule) closed in sell mode with the crew not in the group: Open shows disabled, as on the Drive
 	-- screen (its tip and a click say why); the fill goes back to the console's own colour when it is live again
-	local crewOff = not open and not raid and dr("IsCaptain") ~= false and dr("CrewStops") == true
 	if (f.close.inactive == true) ~= crewOff then
 		f.close:SetActive(not crewOff)
 		if not crewOff then f.close.fill:SetColor("raised") end

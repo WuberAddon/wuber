@@ -1767,10 +1767,18 @@ function D.PaintOpenHeader(card, width, small)
 	if not card then return false, 0 end
 	local spec = D.OpenHeaderState()
 	if not spec then
+		card.wuberOpenSig = nil
 		card:Hide()
 		return false, 0
 	end
 	local w = width or SLOT_W
+	local sig = tostring(spec.kind) .. "|" .. tostring(spec.title) .. "|" .. tostring(spec.sub or "") .. "|"
+		.. tostring(spec.colour) .. "|" .. tostring(spec.border) .. "|" .. (spec.invite and "1" or "0") .. "|"
+		.. (spec.find and "1" or "0") .. "|" .. tostring(w) .. "|" .. (small and "1" or "0") .. "|"
+		.. tostring(card.markShift or 0) .. "|" .. tostring(card.markTone or "")
+	if card.wuberOpenSig == sig and card.wuberOpenH and card:IsShown() then
+		return true, card.wuberOpenH
+	end
 	card:SetWidth(w)
 	if card.border and card.border.SetColor then card.border:SetColor(spec.border) end
 	local oneLine = spec.kind ~= "open"
@@ -1832,6 +1840,7 @@ function D.PaintOpenHeader(card, width, small)
 	end
 	hy = hy + padY
 	card:SetHeight(hy)
+	card.wuberOpenSig, card.wuberOpenH = sig, hy
 	setShown(card, true)
 	return true, hy
 end
