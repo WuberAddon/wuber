@@ -402,10 +402,10 @@ local function planRing()
 	for _, m in ipairs(type(plan.marks) == "table" and plan.marks or {}) do
 		if type(m) == "table" and m.kind == "cast" and not ringsForCast() then return end
 	end
+	-- not remembered while the bell cannot ring: the same action rings once it can (and no line is built for nothing)
+	if not canSend() or not DR.BellActive() then return end
 	local text = me() .. ": " .. clean(plan.title, 120)
 	if text == lastPlan then return end
-	-- not remembered while the bell cannot ring: the same action rings once it can
-	if not canSend() or not DR.BellActive() then return end
 	lastPlan = text
 	DR.Ring(text)
 end
