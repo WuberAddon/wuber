@@ -147,15 +147,17 @@ local function pages()
 	local reply, portals, invite = onOff("autoReply"), onOff("answerPortals"), onOff("autoInvite")
 	local price = onOff("skipLowOffers")
 	local inSettings = function(name) return W.Lf("Change this any time in Settings: %s", name) end
+	-- (a row only Advanced mode shows: Settings, Driving's Advanced part, UI.Settings.Panel's driveAdv)
+	local inAdvanced = function(name) return W.Lf("Change this any time in Settings (Advanced): %s", name) end
 	local driveTab = W.Lf("Find this in the %s tab.", W.L["Drive"])
 	return {
 		{ id = "reply", kind = "ask", line = W.L["Bramble shouts in Trade: 'LF summon to Booty Bay!' You summon there. Should Wuber whisper Bramble for you?"],
-			where = inSettings(W.L["Whisper back to public requests"]), get = reply.get, default = reply.default, set = reply.set,
+			where = inAdvanced(W.L["Whisper back to public requests"]), get = reply.get, default = reply.default, set = reply.set,
 			sum = function() return W.Lf("Whisper back: %s", yesNo(reply.get())) end,
 			answers = { ansRow(true, W.L["Yes, whisper Bramble"]), ansRow(false, W.L["No, I'll answer myself"]) } },
 		{ id = "portals", kind = "ask", needs = "autoReply",
 			line = W.L["Tansy asks: 'Any Mage port to Ironforge?' You can summon her there. Offer her a summon instead?"],
-			where = inSettings(W.L["Also answer portal requests"]), get = portals.get, default = portals.default, set = portals.set,
+			where = inAdvanced(W.L["Also answer portal requests"]), get = portals.get, default = portals.default, set = portals.set,
 			sum = function() return W.Lf("Portal requests: %s", yesNo(portals.get())) end,
 			answers = { ansRow(true, W.L["Yes, offer a summon"]), ansRow(false, W.L["No, only summon requests"]) } },
 		{ id = "invite", kind = "ask", line = W.L["Grimble whispers you: 'Summon to Gadgetzan please!' Invite Grimble for you?"],
@@ -166,12 +168,12 @@ local function pages()
 		-- answered at the driver's own price unless "Lowest price I accept" is set)
 		{ id = "price", kind = "ask", line = W.L["Parsnip the Mage offers 50s for your 1g ride. Should Wuber skip offers like that?"],
 			note = W.Lf("Answered riders are asked your own price. To take less, set %s.", W.L["Lowest price I accept"]),
-			where = inSettings(W.L["Skip requests that offer less than my price"]), get = price.get, default = price.default, set = price.set,
+			where = inAdvanced(W.L["Skip requests that offer less than my price"]), get = price.get, default = price.default, set = price.set,
 			sum = function() return W.Lf("Offers below my price: %s", price.get() and W.L["Skipped"] or W.L["Answered at my price"]) end,
 			answers = { ansRow(true, W.L["Yes, skip offers below my price"]), ansRow(false, W.L["No, answer anyway at my price"]) } },
 		{ id = "leavers", kind = "ask", line = W.L["Wick takes your summon and runs off without paying. What now?"],
 			note = W.L["This is Wuber's own block list, not the game's ignore list. Every block shows Undo."],
-			where = inSettings(W.L["Riders who leave without paying"]),
+			where = inAdvanced(W.L["Riders who leave without paying"]),
 			get = function() return leaversNow(opts()) end, default = function() return leaversNow(defaults()) end, set = setLeavers,
 			sum = function()
 				local v = leaversNow(opts())
@@ -185,17 +187,16 @@ local function pages()
 			line = W.Lf("Hob and Fennel will click tonight. Add them under %s: they tap Yes in their Wuber. No Wuber? %s works too. Your own other characters can click too.", W.L["Crew"], W.L["Add anyway"]),
 			note = W.Lf("No friends around? Press %s on the %s tab. In %s, the raiders click.", W.L["I need clickers"], W.L["Clickers"], W.L["Raid summons"]),
 			where = driveTab },
-		-- (Settings, Driving is in the Advanced part of Settings)
 		{ id = "clickers-none", kind = "ask", line = W.L["Hob and Fennel log off for dinner. A rider is waiting. What now?"],
 			note = W.L["Waiting: riders can't see you yet. Keep driving: riders see you as busy, and nothing is summoned until two clickers can click."],
-			where = W.Lf("Change this any time in Settings (Advanced): %s", W.L["Keep driving with clickers offline"]),
+			where = inAdvanced(W.L["Keep driving with clickers offline"]),
 			get = function() return opts().clickersOffline == true end,
 			default = function() return type(DR.OPT_LATE) == "table" and DR.OPT_LATE.clickersOffline == true end,
 			set = function(v) setOpt("clickersOffline", v and true or false) end,
 			sum = function() return W.Lf("Clickers offline: %s", opts().clickersOffline == true and W.L["Keep driving"] or W.L["Wait for two clickers"]) end,
 			answers = { ansRow(false, W.L["Wait until two clickers are back"]), ansRow(true, W.L["Keep driving with clickers offline"]) } },
 		{ id = "window", kind = "window", line = W.L["Is your driver window in the way? Grab the grip and drag it anywhere. Wuber leaves it where you put it."],
-			where = inSettings(W.L["Lock the big button"]) },
+			where = inAdvanced(W.L["Lock the big button"]) },
 		{ id = "ready", kind = "ready", line = W.L["You're ready to drive!"] },
 	}
 end

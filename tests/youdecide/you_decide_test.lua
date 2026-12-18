@@ -156,6 +156,7 @@ test("you decide: every answer sets the real setting (and the SETTINGS event Set
 	eq(D.SetupPage(), "reply", "1: whisper back")
 	eq(card(a).count:GetText(), a.W.Lf("%d of %d", 1, 10), "1 of 10")
 	ok(card(a).where:GetText():find(a.W.L["Whisper back to public requests"], 1, true), "names the setting: " .. tostring(card(a).where:GetText()))
+	eq(card(a).where:GetText(), a.W.Lf("Change this any time in Settings (Advanced): %s", a.W.L["Whisper back to public requests"]), "a row Advanced mode shows: says so")
 	click(w, a, answerFor(a, true))
 	eq(DR.opts().autoReply, true, "whisper back: on")
 	eq(D.SetupPage(), "portals", "2: portal requests (asked while whisper back is on)")
@@ -606,7 +607,7 @@ for _, loc in ipairs(NINE) do
 	test("you decide: every page fits in " .. loc .. " with its own words", function()
 		local w, a, DR, D = setup({ locale = loc })
 		everyPage(w, a, D, loc)
-		ok(card(a).where:GetText() ~= "Change this any time in Settings: Lock the big button", loc .. ": translated")
+		ok(card(a).where:GetText() ~= "Change this any time in Settings (Advanced): Lock the big button", loc .. ": translated")
 		T.clean(w)
 	end)
 end

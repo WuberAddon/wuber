@@ -19,7 +19,7 @@
 --   and its button (minimapBox, an avoid box that gives way to the chat), the watch re-placing when they move.
 --   Over the open phone it lies above the window's own sheet layers too (OVER_LEVEL).
 --   (You Drive, You Decide) a place the player gave it (W.Char().btnPos, per character; the account's old
---   btnDB().pos is taken once) is never moved for the window: it lies above the window there, and the window opens beside it (UI.Window).
+--   btnDB().pos is taken once) is never moved for the window: it lies above the window there, and the window opens beside it: UI.Window.
 -- Uses: Drive.Cast, Drive.Plan
 -- Later: (none)
 -- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, login, Listen DRIVE, Listen

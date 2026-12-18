@@ -1266,9 +1266,11 @@ local function openBesideDriver()
 	if not (win and DB and type(DB.PlacedBox) == "function") or W.InCombat() then return end
 	local d = DB.PlacedBox()
 	local ue, we = N(UIParent:GetEffectiveScale()), N(win:GetEffectiveScale())
-	local sw, sh, uh = N(UIParent:GetWidth()), N(UIParent:GetHeight()), N(UIParent:GetHeight())
-	local l, t, w, h = N(win:GetLeft()), N(win:GetTop()), N(win:GetWidth()), N(win:GetHeight())
-	if not (d and ue and we and sw and sh and l and t and w and h) or ue <= 0 or we <= 0 then return end
+	-- (UIParent's top is its height: its bottom is the screen's)
+	local sw, sh = N(UIParent:GetWidth()), N(UIParent:GetTop())
+	local l, t, w, bt = N(win:GetLeft()), N(win:GetTop()), N(win:GetWidth()), N(win:GetBottom())
+	if not (d and ue and we and sw and sh and l and t and w and bt) or ue <= 0 or we <= 0 then return end
+	local h = t - bt
 	local k = we / ue
 	local ph = UI.PHONE or {}
 	local bz = N(ph.bezel) or 8
@@ -1286,7 +1288,7 @@ local function openBesideDriver()
 	end
 	if not best then return end
 	win:ClearAllPoints()
-	win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", l + best[1] / k, t + best[2] / k - uh / k)
+	win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", l + best[1] / k, t + best[2] / k - sh / k)
 end
 
 -- Toggle(show, from): true opens, false closes, nil flips. from: the frame the app zooms

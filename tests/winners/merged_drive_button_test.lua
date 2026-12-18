@@ -129,7 +129,7 @@ test("breakit Drive.Button: dragging the big button saves its new place (2 cases
 	    ok(b, "drive button exists")
 	    local wdb = d.env.WuberDB
 	    ok(type(wdb) == "table" and type(wdb.drive) == "table" and type(wdb.drive.button) == "table", "drive button settings exist")
-	    eq(wdb.drive.button.pos, nil, "no saved button position initially")
+	    eq(d.W.Drive.PlacedPosition(), nil, "no saved button position initially")
 	    local start = b:GetScript("OnDragStart")
 	    if type(start) == "function" then
 	        d.env.IsShiftKeyDown = function() return true end
@@ -138,7 +138,7 @@ test("breakit Drive.Button: dragging the big button saves its new place (2 cases
 	    local stop = b:GetScript("OnDragStop")
 	    if type(stop) == "function" then stop(b) end
 	    w:advance(1)
-	    eq(type(wdb.drive.button.pos), "table", "button position saved after dragging")
+	    eq(type(d.W.Drive.PlacedPosition()), "table", "button position saved after dragging (this character's)")
 	    T.clean(w)
 		end)
 		if not good then failed[#failed + 1] = case[1] .. ": " .. tostring(err) end
