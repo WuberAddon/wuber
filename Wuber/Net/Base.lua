@@ -275,7 +275,7 @@ end
 
 -- /wuber netreport (UI.Bug): this session's addon messages by whole minute since login. Session only, never saved, counts only:
 -- W.net.minutes[m] = { s = sent by kind, r = received by kind, b = "No player named" bounces of our whispers }.
-NETK.COUNT_MINUTES = 1440
+NETK.COUNT_MINUTES = 360
 W.net.minutes, W.net.seen = {}, {} -- seen: the drivers listed this session, key -> their version ("?": none said)
 -- dir: "s" sent, "r" received, "b" a bounce (kind is not used)
 function W.NetCount(dir, kind)
@@ -285,8 +285,17 @@ function W.NetCount(dir, kind)
 	local all = W.net.minutes
 	local row = all[m]
 	if not row then
-		row = { s = {}, r = {}, b = 0 }
-		all[m], all[m - NETK.COUNT_MINUTES] = row, nil
+		local old = all[m - NETK.COUNT_MINUTES]
+		if old then
+			for k in pairs(old.s) do old.s[k] = nil end
+			for k in pairs(old.r) do old.r[k] = nil end
+			old.b = 0
+			row = old
+			all[m - NETK.COUNT_MINUTES] = nil
+		else
+			row = { s = {}, r = {}, b = 0 }
+		end
+		all[m] = row
 	end
 	if dir == "b" then
 		row.b = row.b + 1
