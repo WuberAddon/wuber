@@ -61,7 +61,7 @@ test("eats walkthrough: #1040 After combat note clears when combat ends on Shop 
 	w:enterCombat(b)
 	b:clickOn(sh.order)
 	eq(E.text(sh.note), b.W.L["After combat"], "Shop shows After combat during combat")
-	b:clickOn(card.tap)
+	b:clickOn(card.back) -- (2.8.0, the V4 design: the card's own Back; no hidden tap)
 	eq(E.text(card.noteLine), b.W.L["After combat"], "Card shows After combat during combat")
 	w:leaveCombat(b)
 	w:advance(0.2)

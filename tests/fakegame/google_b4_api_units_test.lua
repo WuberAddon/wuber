@@ -138,6 +138,14 @@ test("b4 api units: every row matches logged-in fake game presence and return sh
 		UnitOnTaxi = function(fn) eq(type(fn("player")), "boolean", "UnitOnTaxi returns boolean") end,
 		UnitIsAFK = function(fn) eq(type(fn("player")), "boolean", "UnitIsAFK returns boolean") end,
 		UnitIsDeadOrGhost = function(fn) eq(type(fn("player")), "boolean", "UnitIsDeadOrGhost returns boolean") end,
+		-- (2.7.7, the Wuber Eats offer card) health and mana of a Warlock (a class with mana), full by default
+		UnitHealth = function(fn) eq(fn("player"), 100, "UnitHealth returns the player's health") end,
+		UnitHealthMax = function(fn) eq(fn("player"), 100, "UnitHealthMax returns the player's most health") end,
+		UnitPower = function(fn)
+			eq(fn("player", 0), 100, "UnitPower(player, 0) returns the Warlock's mana")
+			eq(fn("player", 1), 0, "another power type returns 0")
+		end,
+		UnitPowerMax = function(fn) eq(fn("player", 0), 100, "UnitPowerMax(player, 0) returns the Warlock's most mana") end,
 	}
 
 	for _, r in ipairs(rows) do

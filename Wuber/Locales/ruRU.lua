@@ -4762,6 +4762,28 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "дальше с�
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "Закрывает эту карточку. Отключить их можно в настройках, «Поездки»."
+L["You're a Mage. Riders need your food and water."] = "Вы маг. Пассажирам нужны ваши еда и вода."
+L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."] = "Доставляйте их через Wuber Eats: пассажиры заказывают у вас, а плату вы назначаете сами."
+L["Set it up"] = "Настроить"
+L["How it works"] = "Как это работает"
+L["Watch the 3-minute guide: wuber.io/mage"] = "Посмотрите 3-минутное руководство: wuber.io/mage"
+L["Mage tip"] = "Совет для магов"
+
+-- (2.7.7) the Wuber Eats offer cards and the minimap mark (UI.Eats.Offer)
+L["Hungry? A Mage can bring you food."] = "Проголодались? Маг может принести вам еду."
+L["Thirsty? A Mage can bring you water."] = "Хочется пить? Маг может принести вам воду."
+L["A Mage can bring you food and water."] = "Маг может принести вам еду и воду."
+L["Order from Wuber, and a Mage brings it wherever you are."] = "Закажите через Wuber, и маг принесёт заказ туда, где вы находитесь."
+L["Food and water offers"] = "Предложения еды и воды"
+L["Show when Mages are delivering"] = "Показывать, когда маги доставляют"
+L["Wuber Eats: %d Mage delivering. Click to order."] = "Wuber Eats: %d маг доставляет. Нажмите, чтобы заказать."
+L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats: %d магов доставляют. Нажмите, чтобы заказать."
+
+-- (2.8.0) Wuber Eats, simpler: the gold Order buttons on the card and Change Mage on the order screen (UI.Eats.Card, UI.Eats.Shop)
+L["Order water"] = "Заказать воду"
+L["Order food"] = "Заказать еду"
+L["Change Mage"] = "Сменить мага"
+L["plural few: Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats: %d мага доставляют. Нажмите, чтобы заказать."
 
 -- Wuber/UI/WhatsNew.lua, UI/Settings/Rows.lua (2.8.0: the small card after an update, time saved)
 L["Read more"] = "Подробнее"

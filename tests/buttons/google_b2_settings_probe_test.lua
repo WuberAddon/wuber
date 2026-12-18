@@ -21,6 +21,10 @@ local PROBES = {
 		get = function(W) return W.db.acceptSeller == true end },
 	{ key = "eatsOff", sec = "riding", adv = false, kind = "toggle", -- (2.6.0) Wuber Eats: on/off, on by default
 		get = function(W) return W.db.eatsOff ~= true end },
+	{ key = "eatsOffers", sec = "riding", adv = false, kind = "toggle", -- (2.7.7) Food and water offers, on by default (not for Mages)
+		get = function(W) return W.db.eatsOffers ~= false end },
+	{ key = "eatsMark", sec = "riding", adv = false, kind = "toggle", -- (2.7.7) Show when Mages are delivering, on by default (not for Mages)
+		get = function(W) return W.db.eatsMark ~= false end },
 	-- (2.7.0) Stowaways (on by default), its Open button, and Easy pickups
 	{ key = "stowOff", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.stowOff ~= true end },

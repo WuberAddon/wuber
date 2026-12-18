@@ -250,9 +250,9 @@ end
 local function buildStrip(holder, inner)
 	local s = CreateFrame("Frame", nil, holder)
 	s:SetSize(inner, 1)
-	s.typeLine = T.Para(s, "body", "white", inner, "medium")
+	s.typeLine = T.Para(s, "body", "gold", inner, "medium") -- (2.8.0) "Type 50s" in gold: what the buyer does next
 	s.warnLine = T.Para(s, "sub", "red", inner)
-	s.got = pill(s, inner, WORDS.got, "violet", "eats-got", function()
+	s.got = pill(s, inner, WORDS.got, "primary", "eats-got", function()
 		if W.InCombat() then s.note = WORDS.combat elseif s.id then s.note = nil Eats.GotIt(s.id) end
 		refresh()
 	end)
@@ -266,7 +266,15 @@ local function buildStrip(holder, inner)
 		end)
 	end
 	s.row = starRow(s, inner)
-	s.again = pill(s, inner, WORDS.again, "violet", "eats-again", function()
+	-- (2.8.0) the optional tags wait behind More (the stars and Order again are the screen)
+	s.more = T.Pill(s, W.L["More"], "dark", 72, 24)
+	s.more:SetScript("OnClick", function() Eats.Safe("eats-more", function()
+		if W.InCombat() then s.note = WORDS.combat else s.moreOpen = not s.moreOpen end
+		refresh()
+	end) end)
+	T.Tip(s.more, W.L["More"])
+	s.more:Hide()
+	s.again = pill(s, inner, WORDS.again, "primary", "eats-again", function()
 		if W.InCombat() then s.note = WORDS.combat refresh() return end
 		local o = s.id and Eats.Order(s.id)
 		if not o then return end
@@ -291,7 +299,7 @@ function Eats.DrawStrip(holder, o, y)
 		s:Hide()
 		return y
 	end
-	if s.id ~= o.id then s.id, s.tag, s.note = o.id, nil, nil end
+	if s.id ~= o.id then s.id, s.tag, s.note, s.moreOpen = o.id, nil, nil, nil end
 	local yy = 0
 	local rated = Eats.Rated(o.id)
 	if o.state == "accepted" then
@@ -306,15 +314,19 @@ function Eats.DrawStrip(holder, o, y)
 	end
 	local stars = o.state == "delivered" and Eats.Seen(o.id) ~= nil
 	yy = put(s, s.prompt, stars and (rated and WORDS.thanks or WORDS.prompt) or nil, yy)
-	for _, tag in ipairs(Eats.TAGS) do
-		local b = s.tags[tag]
-		if stars and not rated then b:SetStyle(s.tag == tag and "violet" or "dark") end
-		yy = put(s, b, stars and not rated, yy)
-	end
-	yy = put(s, s.tap, (stars and not rated) and WORDS.tap or nil, yy)
+	s.tap:Hide() -- (2.8.0) the stars say it themselves
 	if stars then paintStars(s, rated or 0) end
 	yy = put(s, s.row, stars, yy)
 	yy = put(s, s.again, stars, yy)
+	-- (2.8.0) More (before a rating): the optional tags, picked before the star
+	local canTag = stars and not rated
+	if canTag then T.GrowPill(s.more) end
+	yy = put(s, s.more, canTag, yy)
+	for _, tag in ipairs(Eats.TAGS) do
+		local b = s.tags[tag]
+		if canTag and s.moreOpen then b:SetStyle(s.tag == tag and "violet" or "dark") end
+		yy = put(s, b, canTag and s.moreOpen and true or false, yy)
+	end
 	yy = put(s, s.noteLine, s.note, yy)
 	if yy <= 0 then
 		s:Hide()

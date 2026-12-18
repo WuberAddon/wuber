@@ -110,3 +110,18 @@ and the Effects.lua parts of test_clipcheck without Lua 5.1. The Lua suite (test
 
 test_flipbook makes its own small test clip with ffmpeg. The other four build synthetic pictures in a temp folder
 and need no ffmpeg. The Lua suite (tests/run.lua) does not run python tests, so run this by hand.
+
+## Wuber Eats: the gnome courier (make_eats_art.py)
+
+Python 3 with Pillow.
+
+    python tools/art/make_eats_art.py            writes the three textures and checks each (tools/make_media.py's check)
+    python tools/art/make_eats_art.py --sheet look.png   also a look sheet: every size, real pixels, on dark and light
+
+- Source: tools/art/eats-gnome-source.jpg, a 560 x 560 crop of the approved gnome courier painting (water flask and bread).
+- Wuber/Media/eats_gnome.tga, 128 x 128: the card picture (Eats.Picture: the Ride home card, the Mage's first look, the
+  "Wuber Eats is here" card), rounded corners.
+- Wuber/Media/eats_head.tga, 64 x 64: the painted head in a gold ring (Eats.Mark above 24 px).
+- Wuber/Media/eats_head_flat.tga, 32 x 32: the same head drawn in plain shapes (Eats.Mark up to 24 px: the "Wuber Eats"
+  row, the minimap mark). The painted head does not read at 16 px.
+- 32-bit TGA, powers of two, as tools/make_media.py writes. A new media file needs a full game restart.

@@ -4663,6 +4663,27 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "nächster halt q
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "Schließt diese Karte. Du kannst sie in den Einstellungen, Mitfahren, ausschalten."
+L["You're a Mage. Riders need your food and water."] = "Du bist Magier. Fahrgäste brauchen dein Essen und Wasser."
+L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."] = "Liefere es mit Wuber Eats: Fahrgäste bestellen bei dir, und du legst deine Gebühr selbst fest."
+L["Set it up"] = "Einrichten"
+L["How it works"] = "So funktioniert's"
+L["Watch the 3-minute guide: wuber.io/mage"] = "Sieh dir die 3-Minuten-Anleitung an: wuber.io/mage"
+L["Mage tip"] = "Magier-Tipp"
+
+-- (2.7.7) the Wuber Eats offer cards and the minimap mark (UI.Eats.Offer)
+L["Hungry? A Mage can bring you food."] = "Hungrig? Ein Magier kann dir Essen bringen."
+L["Thirsty? A Mage can bring you water."] = "Durstig? Ein Magier kann dir Wasser bringen."
+L["A Mage can bring you food and water."] = "Ein Magier kann dir Essen und Wasser bringen."
+L["Order from Wuber, and a Mage brings it wherever you are."] = "Bestell über Wuber, und ein Magier bringt es dir, wo immer du bist."
+L["Food and water offers"] = "Angebote für Essen und Wasser"
+L["Show when Mages are delivering"] = "Zeigen, wenn Magier liefern"
+L["Wuber Eats: %d Mage delivering. Click to order."] = "Wuber Eats: %d Magier liefert. Klicken zum Bestellen."
+L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats: %d Magier liefern. Klicken zum Bestellen."
+
+-- (2.8.0) Wuber Eats, simpler: the gold Order buttons on the card and Change Mage on the order screen (UI.Eats.Card, UI.Eats.Shop)
+L["Order water"] = "Wasser bestellen"
+L["Order food"] = "Essen bestellen"
+L["Change Mage"] = "Magier wechseln"
 
 -- Wuber/UI/WhatsNew.lua, UI/Settings/Rows.lua (2.8.0: the small card after an update, time saved)
 L["Read more"] = "Mehr lesen"

@@ -4662,6 +4662,27 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "다음 목적지
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "이 카드를 닫습니다. 설정 > 탑승에서 끌 수 있습니다."
+L["You're a Mage. Riders need your food and water."] = "마법사시군요. 승객에게 당신의 음식과 물이 필요합니다."
+L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."] = "Wuber Eats로 배달하세요: 승객이 주문하고, 수수료는 직접 정합니다."
+L["Set it up"] = "설정하기"
+L["How it works"] = "사용 방법"
+L["Watch the 3-minute guide: wuber.io/mage"] = "3분 가이드 보기: wuber.io/mage"
+L["Mage tip"] = "마법사 팁"
+
+-- (2.7.7) the Wuber Eats offer cards and the minimap mark (UI.Eats.Offer)
+L["Hungry? A Mage can bring you food."] = "배고프십니까? 마법사가 음식을 가져다줄 수 있습니다."
+L["Thirsty? A Mage can bring you water."] = "목마르십니까? 마법사가 물을 가져다줄 수 있습니다."
+L["A Mage can bring you food and water."] = "마법사가 음식과 물을 가져다줄 수 있습니다."
+L["Order from Wuber, and a Mage brings it wherever you are."] = "Wuber에서 주문하면 어디에 있든 마법사가 가져다줍니다."
+L["Food and water offers"] = "음식과 물 제안"
+L["Show when Mages are delivering"] = "마법사가 배달 중일 때 표시"
+L["Wuber Eats: %d Mage delivering. Click to order."] = "Wuber Eats: 배달 중인 마법사 %d명. 클릭하여 주문하세요."
+L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats: 배달 중인 마법사 %d명. 클릭하여 주문하세요."
+
+-- (2.8.0) Wuber Eats, simpler: the gold Order buttons on the card and Change Mage on the order screen (UI.Eats.Card, UI.Eats.Shop)
+L["Order water"] = "물 주문"
+L["Order food"] = "음식 주문"
+L["Change Mage"] = "마법사 변경"
 
 -- Wuber/UI/WhatsNew.lua, UI/Settings/Rows.lua (2.8.0: the small card after an update, time saved)
 L["Read more"] = "더 보기"

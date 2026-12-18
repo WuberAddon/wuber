@@ -88,14 +88,14 @@ test("eats silent cancel: real logout for 200s waives 30s wait and opens folded 
 	local w, m1, m2, b = setupTwoMages()
 	local Eb = b.W.Eats
 	local card = E.card(b, 320)
-	b:clickOn(card.tap)
+	card.open(true) -- (2.8.0, the V4 design: no hidden tap on the card; its open does what the tap did)
 	w:advance(0.1)
 	local id = Eb.PlaceOrder(b.W.Key(MAGE1), ROWS)
 	ok(type(id) == "string", "order placed")
 	w:advance(1)
 	ok(m1.W.Eats.AcceptOrder(id), "MAGE1 accepted")
 	w:advance(1)
-	b:clickOn(card.tap) -- fold card shut
+	card.open(false) -- fold card shut (2.8.0: no hidden tap)
 	w:advance(0.1)
 	w:logout(m1)
 	w:advance(200)

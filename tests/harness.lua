@@ -176,6 +176,12 @@ local CONJURED_MIN_LEVEL = {
 	[5350] = 1, [2288] = 5, [2136] = 15, [3772] = 25, [8077] = 35, [8078] = 45, [8079] = 55,
 	[5349] = 1, [1113] = 5, [1114] = 15, [1487] = 25, [8075] = 35, [8076] = 45, [22895] = 55,
 }
+-- (2.7.7, the Wuber Eats offer card) the use spell of food and drink the fake knows (C_Item.GetItemSpell): every conjured
+-- id, and bread (4540) and water (159) from a vendor. "Food" / "Drink" with the spell id (UNVERIFIED ids, the game's own names).
+H.ITEM_SPELL = { [4540] = { "Food", 433 }, [159] = { "Drink", 430 } }
+for id, name in pairs(H.CONJURED) do
+	H.ITEM_SPELL[id] = name:find("Water", 1, true) and { "Drink", 430 } or { "Food", 433 }
+end
 -- (#233) tests/fixtures/secret-api.lua, read where the file's folder is known (H.SECRET_API, H.SECRET_METHODS)
 H.SECRET_METHODS = {}
 
@@ -5916,6 +5922,13 @@ function Client:scrollIntoView(region, maxNotches)
 	return y >= cr.b and y <= cr.b + cr.h
 end
 
+-- (2.7.7) The player's buffs change: list = { { name = "Food", spellId = 433 }, ... } ({} or nil: none), then UNIT_AURA fires
+-- for "player" as the game does (C_UnitAuras.GetBuffDataByIndex reads c.player.buffs)
+function Client:setBuffs(list)
+	self.player.buffs = list or {}
+	self:fire("UNIT_AURA", "player")
+end
+
 -- Clicks the visible text (exact, or a Lua pattern with opts.pattern). Returns the frame hit.
 function Client:clickText(text, opts)
 	opts = opts or {}
@@ -6691,6 +6704,35 @@ function World:addClient(name, opts)
 	-- (UnitGUID and UnitIsPlayer: one definition each, in tests/lib/fakes8.lua, which knows NPCs and the secret-GUID mode)
 	env.UnitIsConnected = function(unit) local u = client:unit(unit) return u ~= nil and u.online end
 	env.UnitIsDeadOrGhost = function(unit) local u = client:unit(unit) return u ~= nil and u.dead == true end -- (player.dead)
+	-- (2.7.7, the Wuber Eats offer card) health and mana: a test sets c.player.health / healthMax and mana / manaMax (full when
+	-- unset); mana (power type 0) only for the classes that have it, any other power type 0
+	local MANA_CLASS = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true, HUNTER = true }
+	local function hasMana(u) return MANA_CLASS[u.class or "MAGE"] == true end
+	env.UnitHealth = function(unit) local u = client:unit(unit) if u then return u.health or u.healthMax or 100 end end
+	env.UnitHealthMax = function(unit) local u = client:unit(unit) if u then return u.healthMax or 100 end end
+	env.UnitPower = function(unit, kind)
+		local u = client:unit(unit)
+		if not u then return end
+		if (tonumber(kind) or 0) ~= 0 or not hasMana(u) then return 0 end
+		return u.mana or u.manaMax or 100
+	end
+	env.UnitPowerMax = function(unit, kind)
+		local u = client:unit(unit)
+		if not u then return end
+		if (tonumber(kind) or 0) ~= 0 or not hasMana(u) then return 0 end
+		return u.manaMax or 100
+	end
+	-- the player's buffs: c.player.buffs = { { name = "Food", spellId = 433 }, ... }, then c:fire("UNIT_AURA", "player").
+	-- C_UnitAuras.GetBuffDataByIndex(unit, i) answers an AuraData table (name, spellId, icon, duration, expirationTime) or nil
+	env.C_UnitAuras = env.C_UnitAuras or {}
+	env.C_UnitAuras.GetBuffDataByIndex = function(unit, i)
+		local u = client:unit(unit)
+		local list = u and u.buffs
+		local a = type(list) == "table" and list[tonumber(i) or 0] or nil
+		if type(a) ~= "table" then return nil end
+		return { name = a.name, spellId = a.spellId, icon = a.icon or 134062, duration = a.duration or 30, expirationTime = a.expirationTime or 0,
+			isHelpful = true, sourceUnit = "player" }
+	end
 	-- (driver auto pause) the away flag: a test sets c.player.afk = true
 	env.UnitIsAFK = function(unit) return unit == "player" and p.afk == true end
 	env.UnitIsVisible = function(unit) local u = client:unit(unit) return u ~= nil and u.online and u.zone == p.zone end
@@ -6861,6 +6903,31 @@ function World:addClient(name, opts)
 	-- the two namespaced reads of the same clock (1.60.1: enable is a number on C_Container, a boolean on C_Item)
 	local itemCooldown = env.GetItemCooldown
 	env.C_Container = { GetItemCooldown = function(id) return itemCooldown(id) end }
+	-- (2.7.7, the Wuber Eats offer card) the bags as slots: the backpack (bag 0) holds one slot per item id in the fake bag
+	-- (p.bag, lowest id first, 16 slots), the other bags none; C_Item.GetItemSpell names an item's use spell (H.ITEM_SPELL)
+	local function bagIds()
+		local ids = {}
+		for id, n in pairs(type(p.bag) == "table" and p.bag or {}) do
+			if (tonumber(n) or 0) > 0 then ids[#ids + 1] = id end
+		end
+		table.sort(ids)
+		return ids
+	end
+	env.C_Container.GetContainerNumSlots = function(bag) return (tonumber(bag) or -1) == 0 and 16 or 0 end
+	env.C_Container.GetContainerItemID = function(bag, slot)
+		if (tonumber(bag) or -1) ~= 0 then return nil end
+		return bagIds()[tonumber(slot) or 0]
+	end
+	env.C_Item.GetItemSpell = function(id)
+		local s = H.ITEM_SPELL[tonumber(id) or 0]
+		-- any other item: the old global's answer (a test that fakes GetItemSpell, as the Lab's scroll facts do, sees it here too)
+		if not s then
+			local old = env.GetItemSpell
+			if type(old) == "function" then return old(id) end
+			return nil
+		end
+		return s[1], s[2]
+	end
 	env.C_Item.GetItemCooldown = function(id)
 		local start, duration, enable = itemCooldown(id)
 		return start, duration, enable == 1

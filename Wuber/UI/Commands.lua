@@ -786,6 +786,8 @@ function W.MissingParts()
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it
 	if type(W.Theme) ~= "table" or type(W.Theme.Stack) ~= "function" then out[#out + 1] = "Theme_Stack" end
 	-- Stowaways (2.7.0): a /reload after the update keeps the old file list, so the new files are not there yet
+	-- (2.7.7) the Wuber Eats offer cards and minimap mark: nothing calls into it; without it there are no offers
+	if type(W.Eats) == "table" and not W.modules["UI.Eats.Offer"] then out[#out + 1] = "UI_Eats_Offer" end
 	for _, n in ipairs({ "Stow.Core", "Stow.Data", "Stow.Timetable", "Stow.Here", "Stow.List", "Stow.Games", "UI.Stow.Card", "UI.Stow.Stage", "UI.Stow.List" }) do
 		if not W.modules[n] then out[#out + 1] = (n:gsub("%.", "_")) end
 	end

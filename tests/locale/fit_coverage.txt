@@ -248,6 +248,7 @@ drawn	Cancel ride
 drawn	Casters %d%%, clickers %d%%.
 drawn	Casters' part
 drawn	Change
+drawn	Change Mage
 drawn	Change price limit
 drawn	Chat box
 drawn	Chat channel slots free: %d of 3 wanted
@@ -557,6 +558,8 @@ drawn	Open · waiting for riders
 drawn	Opening rift... %s/%s clickers tapped
 drawn	Options
 drawn	Order
+drawn	Order food
+drawn	Order water
 drawn	Other Wuber heard
 drawn	Other continent
 drawn	Other players show as Rider 1 or Driver 2 in Wuber.

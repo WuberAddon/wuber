@@ -179,6 +179,7 @@ UI\Eats\Console.lua
 UI\Eats\Shop.lua
 UI\Eats\Handover.lua
 UI\Eats\Tracker.lua
+UI\Eats\Offer.lua
 Stow\Core.lua
 Stow\Data.lua
 Stow\Timetable.lua

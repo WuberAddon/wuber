@@ -4670,6 +4670,27 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "próxima parada 
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "Fecha este cartão. Você pode desligá-los em Configurações, Corridas."
+L["You're a Mage. Riders need your food and water."] = "Você é mago. Os passageiros precisam da sua comida e da sua água."
+L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."] = "Entregue com o Wuber Eats: os passageiros fazem pedidos a você, e você define sua própria taxa."
+L["Set it up"] = "Configurar"
+L["How it works"] = "Como funciona"
+L["Watch the 3-minute guide: wuber.io/mage"] = "Assista ao guia de 3 minutos: wuber.io/mage"
+L["Mage tip"] = "Dica para magos"
+
+-- (2.7.7) the Wuber Eats offer cards and the minimap mark (UI.Eats.Offer)
+L["Hungry? A Mage can bring you food."] = "Com fome? Um mago pode levar comida até você."
+L["Thirsty? A Mage can bring you water."] = "Com sede? Um mago pode levar água até você."
+L["A Mage can bring you food and water."] = "Um mago pode levar comida e água até você."
+L["Order from Wuber, and a Mage brings it wherever you are."] = "Peça pelo Wuber e um mago leva até você, onde quer que esteja."
+L["Food and water offers"] = "Ofertas de comida e água"
+L["Show when Mages are delivering"] = "Mostrar quando houver magos entregando"
+L["Wuber Eats: %d Mage delivering. Click to order."] = "Wuber Eats: %d mago entregando. Clique para pedir."
+L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats: %d magos entregando. Clique para pedir."
+
+-- (2.8.0) Wuber Eats, simpler: the gold Order buttons on the card and Change Mage on the order screen (UI.Eats.Card, UI.Eats.Shop)
+L["Order water"] = "Pedir água"
+L["Order food"] = "Pedir comida"
+L["Change Mage"] = "Trocar de mago"
 
 -- Wuber/UI/WhatsNew.lua, UI/Settings/Rows.lua (2.8.0: the small card after an update, time saved)
 L["Read more"] = "Ler mais"

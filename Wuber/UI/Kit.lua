@@ -618,10 +618,10 @@ Mod.REQUEST_TIMEOUT = REQUEST_TIMEOUT
 -- the What's new card last. A name not listed waits for all of them.
 local GATE = {
 	LOGIN = 2, -- seconds after login before anything opens by itself (a thing with a longer delay keeps its own)
-	order = { "bird", "inflight", "splash", "bug", "wrapped", "tip", "coach", "frontDoor", "crew", "raincheck", "milestone", "rank", "news", "toast", "weekly", "helperNudge" },
+	order = { "bird", "inflight", "splash", "bug", "wrapped", "tip", "coach", "frontDoor", "crew", "raincheck", "milestone", "rank", "news", "toast", "weekly", "helperNudge", "mageTip" },
 	-- (bug and wrapped never open by themselves; they only must not be covered, so every self-opening thing but the two journeys waits for them)
 	rank = { bird = 1, inflight = 2, splash = 3, bug = 3, wrapped = 3, pay = 3, tip = 4, coach = 4, frontDoor = 5, crew = 5, raincheck = 5,
-		milestone = 6, rank = 4, news = 7, toast = 8, weekly = 9, helperNudge = 10 },
+		milestone = 6, rank = 4, news = 7, toast = 8, weekly = 9, helperNudge = 10, mageTip = 11 },
 	-- the rules a thing does not ask: Skip the bird lives on the flight map and the mid-flight offer sends the player to the world map; the
 	-- pay window asks only for combat, a cinematic and the map (money is owed); a toast has no login wait; a raincheck offer (the answer to the rider's own ask) asks for combat, a cinematic and the map only; a ride toast ("toastnow", the
 	-- player must act at once) waits for a cinematic only
@@ -632,7 +632,7 @@ local GATE = {
 	},
 	loginAt = nil,
 	-- what asks the quiet rules too (W.QuietWhy: a loading screen, a dungeon, away): news and celebrations
-	calm = { toast = true, milestone = true, rank = true },
+	calm = { toast = true, milestone = true, rank = true, mageTip = true }, -- (2.7.7) the Mage tip (UI.Bird) is gentle: never on a loading screen, in a dungeon or away
 	cinematicAt = nil, -- set by CINEMATIC_START, cleared by CINEMATIC_STOP (a stop that never came ends by itself; a movie is read from MovieFrame)
 	CINEMATIC_MAX = 600,
 }
@@ -662,6 +662,7 @@ GATE.up = {
 	news = function() return namedUp("WuberNewsCard") end,
 	weekly = function() return namedUp("WuberWeeklyCard") end, -- (2.6.0) the weekly recap card (UI.Weekly): waits for everything above it
 	helperNudge = function() return namedUp("WuberHelperNudgeCard") end,
+	mageTip = function() return namedUp("WuberMageTipCard") end, -- (2.7.7) the Mage tip (UI.Bird): last in line, it waits for everything
 	-- (frames asked by name or by what a module says it shows: asking a module for its card could build it; IsVisible, because the
 	-- offer and the report sit inside the window)
 	rank = function() return visibleUp(ui.rankCard) end,
@@ -715,6 +716,26 @@ function UI.MayOpen(what)
 	return true
 end
 W.OnLogin(function() GATE.loginAt = now() end)
+
+-- (2.7.7) the Wuber Eats offer cards (UI.Eats.Offer): last in line and gentle (the quiet rules: never on a loading screen,
+-- in a dungeon or away)
+GATE.order[#GATE.order + 1] = "eatsOffer"
+GATE.rank.eatsOffer = 12
+GATE.calm.eatsOffer = true
+GATE.up.eatsOffer = function() return namedUp("WuberEatsOfferCard") end
+
+-- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
+-- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
+-- Wuber card on screen" rule of the self-appearing cards in one place.
+UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard",
+	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard" }
+function UI.OtherCardUp(except)
+	for _, name in ipairs(UI.SELF_CARDS) do
+		if name ~= except and namedUp(name) then return name end
+	end
+	if GATE.up.bird() then return "bird" end -- the flight map and dock card
+	return nil
+end
 
 -- UI.WhenMayOpen(what, fn, opts): calls fn() as soon as UI.MayOpen(what) says yes (at once when it already does), looking again every
 -- opts.every seconds (1). opts.max: give up after that many seconds (nil: never). opts.key: a newer call with the same key (default: what)

@@ -91,8 +91,9 @@ local function screens(loc)
 		w:advance(0.5)
 		local tag = tostring(loc)
 		checkAll(card, tag .. " card")
-		ok(card and has(card, L["Thirsty? A Mage can bring it."]), tag .. ": the card's title")
-		if loc then ok(card and not has(card, "Thirsty? A Mage can bring it."), tag .. ": translated") end
+		-- (2.8.0, the V4 design) the card's line is "A Mage can bring you food and water." beside the gnome
+		ok(card and has(card, L["A Mage can bring you food and water."]), tag .. ": the card's line")
+		if loc then ok(card and not has(card, "A Mage can bring you food and water."), tag .. ": translated") end
 		if not (card and type(card.open) == "function") then ok(false, "card.open is there") return end
 		card.open(true)
 		w:advance(0.5)
@@ -102,9 +103,9 @@ local function screens(loc)
 		w:advance(0.5)
 		checkAll(card, tag .. " sheet")
 		ok(has(card, L["Your Mage comes to you. Your spot is shared with them until the order ends."]), tag .. ": the promise line")
-		ok(has(card, L["Up to 6 stacks (one trade)"]), tag .. ": the 6-stack cap is shown")
 		for _ = 1, 8 do b:clickOn(card.shop.addWater) end
 		eq(card.shop.total and card.shop.total(), 6, tag .. ": 6 stacks at most")
+		ok(has(card, L["Up to 6 stacks (one trade)"]), tag .. ": the 6-stack cap is shown once + stops (2.8.0: only then)")
 		checkAll(card, tag .. " sheet full")
 		b:clickOn(card.shop.order)
 		w:advance(1)
@@ -185,7 +186,9 @@ test("eats shop picker: levels 10, 37, 60 with 2.6.1 Mage, Stronger/Weaker, step
 		ok(words:find("Best for your level", 1, true) ~= nil, "L" .. tc.lv .. ": Best for your level shown")
 		ok(words:find("Ready now", 1, true) ~= nil, "L" .. tc.lv .. ": Ready now shown for stocked rank")
 		ok(words:find("Made to order", 1, true) ~= nil, "L" .. tc.lv .. ": Made to order shown for unstocked food")
-		-- step weaker once on water
+		-- step weaker once on water ((2.8.0, the V4 design) Stronger / Weaker wait behind More)
+		b:clickOn(card.shop.more)
+		w:advance(0.2)
 		ok(card.shop.waterWeaker and H.visible(card.shop.waterWeaker), "L" .. tc.lv .. ": Weaker button visible")
 		b:clickOn(card.shop.waterWeaker)
 		b:clickOn(card.shop.addWater)
@@ -224,7 +227,9 @@ test("eats shop picker: lower Mage shows 'This Mage's best'; 2.6.0 Mage shows no
 	local words = table.concat(E.words(card), "\n")
 	ok(words:find("level 25+", 1, true) ~= nil, "lower Mage offers level 25+ (rank 4)")
 	ok(words:find("This Mage's best", 1, true) ~= nil, "lower Mage subline says This Mage's best")
-	-- Clicking Stronger at Mage's max does not go above rank 4
+	-- Clicking Stronger at Mage's max does not go above rank 4 ((2.8.0) Stronger waits behind More)
+	b:clickOn(card.shop.more)
+	w:advance(0.2)
 	if card.shop.waterStronger then b:clickOn(card.shop.waterStronger) end
 	b:clickOn(card.shop.addWater)
 	b:clickOn(card.shop.order)
@@ -249,8 +254,10 @@ test("eats shop picker: lower Mage shows 'This Mage's best'; 2.6.0 Mage shows no
 	local words2 = table.concat(E.words(card2), "\n")
 	ok(words2:find("level 35+", 1, true) ~= nil, "2.6.0 Mage picks level 35+ for L37 buyer")
 	ok(words2:find("This Mage hasn't said what they can make.", 1, true) ~= nil, "2.6.0 Mage note shown")
-	-- Clicking Stronger never offers a rank above buyer's level (45+ or 55+)
-	if card2.shop.waterStronger then b2:clickOn(card2.shop.waterStronger) end
+	-- Clicking Stronger never offers a rank above buyer's level (45+ or 55+) ((2.8.0) Stronger waits behind More)
+	b2:clickOn(card2.shop.more)
+	w2:advance(0.2)
+	if card2.shop.waterStronger and H.visible(card2.shop.waterStronger) then b2:clickOn(card2.shop.waterStronger) end
 	local wordsAfter = table.concat(E.words(card2), "\n")
 	ok(wordsAfter:find("level 45+", 1, true) == nil and wordsAfter:find("level 55+", 1, true) == nil, "never offers rank above buyer level")
 	T.clean(w2)

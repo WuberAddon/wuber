@@ -128,6 +128,8 @@ local function loadCoverage()
 		["Share drivers with my guild and group"] = { "groupShare" },
 		["Show the Clickers board"] = { "clickersBoard" }, -- (2.5.0) Clickers wanted
 		["Wuber Eats: on/off"] = { "eatsOff" }, -- (2.6.0) Wuber Eats' saved switch
+		["Food and water offers"] = { "eatsOffers" }, -- (2.7.7) the Wuber Eats offer cards
+		["Show when Mages are delivering"] = { "eatsMark" }, -- (2.7.7) the Wuber Eats mark beside the minimap button
 		["Hidden drivers"] = { "hidden" },
 		["Auto-accept my driver's invite"] = { "autoAccept" },
 		["Leave the driver's group after I pay"] = { "autoLeave" },

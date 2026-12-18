@@ -4662,6 +4662,27 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "下一站 任務
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "關閉此卡片。你可以在「設定」「乘車」中將其關閉。"
+L["You're a Mage. Riders need your food and water."] = "你是法師。乘客需要你的食物和水。"
+L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."] = "用 Wuber Eats 外送：乘客向你下單，費用由你自己決定。"
+L["Set it up"] = "去設定"
+L["How it works"] = "如何運作"
+L["Watch the 3-minute guide: wuber.io/mage"] = "觀看 3 分鐘指南：wuber.io/mage"
+L["Mage tip"] = "法師提示"
+
+-- (2.7.7) the Wuber Eats offer cards and the minimap mark (UI.Eats.Offer)
+L["Hungry? A Mage can bring you food."] = "餓了嗎？法師可以給你送來食物。"
+L["Thirsty? A Mage can bring you water."] = "渴了嗎？法師可以給你送來水。"
+L["A Mage can bring you food and water."] = "法師可以給你送來食物和水。"
+L["Order from Wuber, and a Mage brings it wherever you are."] = "在 Wuber 下單，無論你在哪裡，法師都會送到。"
+L["Food and water offers"] = "食物和水推薦"
+L["Show when Mages are delivering"] = "有法師外送時顯示"
+L["Wuber Eats: %d Mage delivering. Click to order."] = "Wuber Eats：%d 位法師正在外送。點擊下單。"
+L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats：%d 位法師正在外送。點擊下單。"
+
+-- (2.8.0) Wuber Eats, simpler: the gold Order buttons on the card and Change Mage on the order screen (UI.Eats.Card, UI.Eats.Shop)
+L["Order water"] = "訂水"
+L["Order food"] = "訂餐"
+L["Change Mage"] = "更換法師"
 
 -- Wuber/UI/WhatsNew.lua, UI/Settings/Rows.lua (2.8.0: the small card after an update, time saved)
 L["Read more"] = "查看更多"

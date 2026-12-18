@@ -4662,6 +4662,27 @@ L["next stop quest guide arrow waypoint map pin card offer"] = "prochaine étape
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
 L["Closes this card. You can turn these off in Settings, Riding."] = "Ferme cette carte. Vous pouvez les désactiver dans Paramètres, Course."
+L["You're a Mage. Riders need your food and water."] = "Vous êtes mage. Les passagers ont besoin de votre nourriture et de votre eau."
+L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."] = "Livrez-les avec Wuber Eats : les passagers vous commandent, et vous fixez vos propres frais."
+L["Set it up"] = "Configurer"
+L["How it works"] = "Comment ça marche"
+L["Watch the 3-minute guide: wuber.io/mage"] = "Regardez le guide de 3 minutes : wuber.io/mage"
+L["Mage tip"] = "Conseil pour mages"
+
+-- (2.7.7) the Wuber Eats offer cards and the minimap mark (UI.Eats.Offer)
+L["Hungry? A Mage can bring you food."] = "Faim ? Un mage peut vous apporter de la nourriture."
+L["Thirsty? A Mage can bring you water."] = "Soif ? Un mage peut vous apporter de l'eau."
+L["A Mage can bring you food and water."] = "Un mage peut vous apporter de la nourriture et de l'eau."
+L["Order from Wuber, and a Mage brings it wherever you are."] = "Commandez depuis Wuber, et un mage vous l'apporte où que vous soyez."
+L["Food and water offers"] = "Offres de nourriture et d'eau"
+L["Show when Mages are delivering"] = "Afficher quand des mages livrent"
+L["Wuber Eats: %d Mage delivering. Click to order."] = "Wuber Eats : %d mage livre. Cliquez pour commander."
+L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats : %d mages livrent. Cliquez pour commander."
+
+-- (2.8.0) Wuber Eats, simpler: the gold Order buttons on the card and Change Mage on the order screen (UI.Eats.Card, UI.Eats.Shop)
+L["Order water"] = "Commander de l'eau"
+L["Order food"] = "Commander à manger"
+L["Change Mage"] = "Changer de mage"
 
 -- Wuber/UI/WhatsNew.lua, UI/Settings/Rows.lua (2.8.0: the small card after an update, time saved)
 L["Read more"] = "Lire la suite"

@@ -9,6 +9,8 @@ local META = {
 		{ key = "acceptSeller", label = "Accept the invite of a seller I whispered", sec = "riding", adv = false }, -- off by default
 		{ key = "clickersBoard", label = "Show the Clickers board", sec = "riding", adv = true }, -- (2.5.0; 2.6.3 11c: moved to Advanced) on by default
 		{ key = "eatsOff", label = "Wuber Eats: on/off", sec = "riding", adv = false }, -- (2.6.0) on by default
+		{ key = "eatsOffers", label = "Food and water offers", sec = "riding", adv = false }, -- (2.7.7) on by default
+		{ key = "eatsMark", label = "Show when Mages are delivering", sec = "riding", adv = false }, -- (2.7.7) on by default
 		{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "suggestions", label = "Suggestions", sec = "riding", adv = false }, -- (2.6.3 05a) on by default
 		{ key = "nextStop", label = "Next stop rides", sec = "riding", adv = false }, -- the "Next stop" card, on by default
