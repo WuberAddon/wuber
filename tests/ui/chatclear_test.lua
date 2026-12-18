@@ -530,9 +530,8 @@ test("UI HUD clear B4: shot 39, the unfolded Customers page at the tour's place:
 	local w, d, W = setup(size)
 	local env = d.env
 	local hud = placeHud(d)
-	-- the author's own button place, which the unfolded phone covers
+	-- the button's automatic place, which the unfolded phone covers (a place the player chose is never moved: the next test)
 	local b = env.WuberDriveButton
-	W.db.drive.button.pos = { "CENTER", "CENTER", 0, 0 }
 	W.Drive.Button.Place()
 	-- the tour's place: the wide phone centred
 	W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor((1372 / 1.15 - 720) / 2 + 0.5), -130 }
@@ -557,6 +556,29 @@ test("UI HUD clear B4: shot 39, the unfolded Customers page at the tour's place:
 		for _, k in ipairs(hud) do ok(not hits(m, k), "its console off the bars and chat") end
 		ok(not hits(m, ph), "its console off the phone")
 	end
+	T.clean(w)
+end)
+
+test("UI HUD clear B4: shot 39 with a button place the player chose: the unfolding phone does not move it, the button lies above it", function()
+	local w, d, W = setup(HUD_SIZES[1])
+	local env = d.env
+	placeHud(d)
+	local b = env.WuberDriveButton
+	W.db.drive.button.pos = { "CENTER", "CENTER", 0, 0 }
+	W.Drive.Button.Place()
+	w:advance(1)
+	local before = H.rect(b)
+	W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor((1372 / 1.15 - 720) / 2 + 0.5), -130 }
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.SelectTab("Drive")
+	w:advance(0.5)
+	W.Driver.ShowScreen("customers")
+	w:advance(2.5)
+	ok(W.UI.Fold.IsUnfolded(), "the Customers page unfolds")
+	local r = H.rect(b)
+	ok(math.abs(r.l - before.l) < 0.5 and math.abs(r.b - before.b) < 0.5, "the placed button stayed")
+	eq(b:GetFrameStrata(), "FULLSCREEN_DIALOG", "and lies above the phone where they meet")
 	T.clean(w)
 end)
 

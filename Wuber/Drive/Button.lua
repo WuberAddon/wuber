@@ -230,14 +230,16 @@ function DR.PlacedPosition() return placedPos() end
 function DR.SetPlacedPosition(p)
 	if not validPos(p) then p = nil end
 	local c = charStore()
-	if c then c.btnPos = p or false else btnDB().pos = p end
+	if c then c.btnPos = p or false end
+	btnDB().pos = p
 	state.sig = nil
 	B.Place()
 end
 
 function DR.ResetPosition()
 	local c = charStore()
-	if c then c.btnPos = false else btnDB().pos = nil end
+	if c then c.btnPos = false end
+	btnDB().pos = nil
 	state.sig = nil
 	B.Place()
 end
@@ -252,7 +254,9 @@ local function savePosition()
 		local k = (tonumber(plain(b:GetScale())) or 1) / DR.Scale()
 		local p = { point, relative or point, (tonumber(x) or 0) * k, (tonumber(y) or 0) * k }
 		local c = charStore()
-		if c then c.btnPos = p else btnDB().pos = p end
+		if c then c.btnPos = p end
+		-- the account's last placed place: the seed for a character that has none yet
+		btnDB().pos = { p[1], p[2], p[3], p[4] }
 	end
 end
 

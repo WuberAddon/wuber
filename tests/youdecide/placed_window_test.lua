@@ -63,7 +63,8 @@ test("placed driver window: the drag is saved for this character, not the accoun
 	local w, d, W, b = placedMiddle()
 	local c = W.Char()
 	ok(type(c.btnPos) == "table" and c.btnPos[1], "this character holds the place")
-	ok(W.db.drive.button.pos == nil, "the account's old place is not written again")
+	local a = W.db.drive.button.pos
+	ok(a and a[3] == c.btnPos[3] and a[4] == c.btnPos[4], "the account holds the last placed place too (the seed for a character with none)")
 	T.clean(w)
 end)
 
@@ -208,8 +209,8 @@ test("placed driver window: a character with no place of its own takes the accou
 	ok(type(W.Char().btnPos) == "table", "copied to this character")
 	-- a new place, made after the migration, belongs to this character only
 	dragTo(w, d, W, b, 600, 400)
-	eq(W.db.drive.button.pos[3], 120, "the account's old place is untouched")
 	ok(W.Char().btnPos[3] ~= 120, "this character's place is the new one")
+	eq(W.db.drive.button.pos[3], W.Char().btnPos[3], "the account's last place follows it")
 	-- the opening of the window leaves a placed button, even when the old account place is also set
 	W.UI.Toggle(true)
 	w:advance(2)
@@ -218,15 +219,22 @@ test("placed driver window: a character with no place of its own takes the accou
 	T.clean(w)
 end)
 
-test("placed driver window: a second character does not inherit a place the first made after the update", function()
+test("placed driver window: a character with its own place keeps it when another character drags; one with none starts from the account's last place", function()
 	local w, d, W, b = placedMiddle()
+	local first = W.myKey
 	local mine = W.Char().btnPos
 	ok(mine and mine[1], "the first character placed it")
-	-- another character on the same account: its own store has none, the account's old place is what it would take
-	local c2 = {}
-	W.db.chars["other-char"] = c2
-	ok(c2.btnPos == nil, "the second character has no place of its own")
-	ok(W.db.drive.button.pos == nil, "and the account holds nothing new for it to take")
+	local mx, my = mine[3], mine[4]
+	-- a second character on the same account, with none of its own: it starts from the account's last place
+	W.myKey = "other char"
+	ok(W.Char().btnPos == nil, "the second character has no place of its own")
+	local seed = W.Drive.PlacedPosition()
+	ok(seed and seed[3] == mx and seed[4] == my, "it starts from the account's last place")
+	-- and drags it: the first character's own place does not change
+	W.Drive.SetPlacedPosition({ "BOTTOMLEFT", "BOTTOMLEFT", 55, 66 })
+	W.myKey = first
+	eq(W.Char().btnPos[3], mx, "the first character keeps its own place")
+	eq(W.Char().btnPos[4], my, "(y too)")
 	T.clean(w)
 end)
 
