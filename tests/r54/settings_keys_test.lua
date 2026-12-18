@@ -111,6 +111,7 @@ test("#203 keys: the key-capture row gives the keyboard back when the player pre
 		if f.GetObjectType and f:GetObjectType() == "Button" and f.label and f.label:GetText() == "Set" then set = f end
 	end
 	ok(set ~= nil, "control: the Set button of the key row")
+	ok(a:scrollIntoView(set), "the player scrolls to the key row (2.8.0: the setup row stands above it)") w:advance(1)
 	press(a, set) w:advance(1)
 	eq(route(w, a), "swallowed", "control: while capturing, the key row takes the keys")
 	press(a, st.panel) w:advance(1)

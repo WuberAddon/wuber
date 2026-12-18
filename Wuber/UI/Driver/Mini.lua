@@ -769,8 +769,9 @@ local function updateMini()
 	else
 		f.run:Hide()
 	end
-	if placeGripTip(f, gripOn, y, wdt, room, foot) then y = y + 16 end
 	local chipState = open and D.ReplyChipState() or nil
+	-- (2.8.0) the first-time line gives way to the reply chip: it only shows where the chip would still fit under it
+	if placeGripTip(f, gripOn, y, wdt, room and (room - (chipState and 24 or 0)), foot) then y = y + 16 end
 	local chipFits = chipState and (not room or y + 24 + foot <= room)
 	if f.reply then
 		if chipFits then

@@ -16,6 +16,8 @@ local META = {
 		{ id = "Whisper <Button> @HeardRows.lua", file = "HeardRows.lua", screen = "home_heard" },
 		{ id = "(no label) Secure.lua <Button> @Secure.lua", file = "Secure.lua", name = "WuberHeardButton", screen = "home_heard" },
 		{ id = "Main window <Button> @Mini.lua", file = "Mini.lua", screen = "float_open" },
+		{ id = "[rounded] <Button> @Mini.lua", file = "Mini.lua", screen = "float_open" }, -- (2.8.0) the drag grip left of Main window
+		{ id = "Run the setup again <Button> @Rows.lua", file = "Rows.lua", screen = "settings_driving" }, -- (2.8.0) Settings > Driving: shows the setup card (probed in b20_settings_probes_test.lua)
 		{ id = "Whisper back: on <Button> @Mini.lua", file = "Mini.lua", screen = "float_open" },
 		{ id = "Open <Button> @Mini.lua", file = "Mini.lua", screen = "float_closed" },
 		{ id = "Open <Button> @Build.lua", file = "Build.lua", screen = "console_crew_short" },
@@ -413,6 +415,37 @@ test("probes2 b20 Mini: Main window pill opens Drive tab, and refuses in combat 
 	W.Driver.UpdateMini()
 	eq(W.UI.IsShown(), true, "clicking Main window opened Wuber window")
 	eq(W.UI.state.tab, "Drive", "Main window opened Drive tab")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 Mini: the grip left of Main window moves the big button when dragged, and its first-time tip goes", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.Char().wizard = true
+	W.Char().welcomed = true
+	W.Drive.Button.KeepClosed(true)
+	W.Drive.SetOpen(true)
+	if W.UI.IsShown() then W.UI.Toggle(false) end
+	w:advance(0.8)
+	if W.UI.drive and W.UI.drive.mini then W.UI.drive.mini.dirty = true end
+	W.Driver.UpdateMini()
+	w:advance(0.4)
+	-- (as tests/youdecide/you_decide_test.lua puts the console on screen: floating, the big button shown)
+	W.Drive.Button.Floating = function() return true end
+	H.state[W.Drive.button].shown = true
+	W.Drive.button:Show()
+	if W.UI.drive and W.UI.drive.mini then W.UI.drive.mini.dirty = true end
+	W.Driver.UpdateMini()
+	w:advance(1)
+	local mini = c.env.WuberDriveMini
+	ok(isShown(mini) and isVisible(mini.grip), "the console and its grip are visible")
+	assertTopmost(c, mini.grip, "WuberDriveMini grip")
+	local before = H.rect(W.Drive.button)
+	c:drag(mini.grip, 60, -40)
+	w:advance(1)
+	local after = H.rect(W.Drive.button)
+	ok(math.abs((after.l - before.l) - 60) < 1 and math.abs((after.b - before.b) + 40) < 1, "the big button moved by the drag")
+	eq(W.db.dragTipSeen, true, "the first-time tip is marked seen")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

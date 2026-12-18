@@ -260,8 +260,7 @@ local function answer(i)
 	local p = pages()[page]
 	local a = p and p.answers and p.answers[i]
 	if not a then return false end
-	p.set(a[1])
-	if W.Sound then W.Sound("click") end
+	p.set(a[1]) -- (the answer's pill gives the click, as every pill does)
 	return go(1)
 end
 
@@ -566,7 +565,6 @@ function D.ShowSetup(why, wait)
 	page = 0
 	layout()
 	f:Show()
-	if W.Sound then W.Sound("click") end
 	return true
 end
 

@@ -58,6 +58,7 @@ test("T243-4 run 2: Drive's driving page, Set takes the next key, a press elsewh
 	end
 	ok(set ~= nil, "control: Set button")
 	eq(route(a), "game", "before Set: keys reach the game")
+	ok(a:scrollIntoView(set), "the player scrolls to the key row (2.8.0: the setup row stands above it)") w:advance(1)
 	press(a, set) w:advance(1)
 	eq(route(a), "swallowed", "while capturing, the row takes the keys")
 	press(a, W.UI.settings.panel) w:advance(1)
