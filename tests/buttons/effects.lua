@@ -696,7 +696,7 @@ G.simple = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
 	{ id = "50s to Undercity <Button> @Build.lua", action = "click", on = "simple_console_open", expect = "changed" },
 	{ id = "(no label) Build.lua <Frame> @Build.lua", action = "click", on = "simple_console_open", expect = "changed" },
-	{ id = "Whisper back: off <Button> @Mini.lua", action = "click", on = "simple_console_open", expect = "changed" },
+	-- (2.8.0) the console's first-time "Drag to move" line takes the room of the reply chip on simple_console_open: the chip's row is walked on tip_edge and button_summoning
 	{ id = "Open <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "-- <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Pause <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
