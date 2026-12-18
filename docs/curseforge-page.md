@@ -42,6 +42,19 @@ Wuber is a summoning service for WoW Forever: book a Warlock's summon like a rid
 
 [Watch the launch film (6 min)](https://youtu.be/AToVRMCeT8o)
 
+## Wuber Eats: a Mage brings you food and water
+
+[Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Discord](https://discord.gg/FH6d3977nS) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
+
+Hungry or thirsty, and no Mage nearby? Open Wuber, press **Order water** or **Order food**, and a Mage comes to you with it. Our gnome courier is the face of Wuber Eats.
+
+- **Riders:** press Order water or Order food on the Ride screen. Wuber picks a Mage for you and chooses a stack. Check it, press Order, and wait where you are: the Mage opens a trade, and you type the fee yourself. Want another rank or another Mage? Press More.
+- **Mages:** press Start delivering once. Set your own fee, see your stock at a glance and accept orders as they come in. The hand-over is a normal trade.
+- **Quiet by design:** a small card may offer food or water when you sit down to eat or after a hard fight. At most one an hour, never in a fight or a dungeon, and Not now quiets them. Wuber Eats can be switched off in Settings or with `/wuber eats off`.
+- **Your gold stays yours:** Wuber never puts gold in a trade for you.
+
+[How Wuber Eats works](https://wuber.io/guides/wuber-eats/)
+
 ## Want a summon?
 
 - **See every open Warlock:** where to, how much, and, once they've done a few, how fast they usually are.
@@ -241,7 +254,7 @@ Upgrading from 2.6.0: exit the game completely and start it again once; this upd
 
 Wuber Eats, a new flat look, a Trophy shelf and your week in one card.
 
-- **Wuber Eats:** Mages can deliver conjured water and food to other Wuber players for a small fee. A Mage signs up as a courier and switches Delivering on. While a Mage is doing deliveries, the Ride home screen shows "Thirsty? A Mage can bring it.": no Mage delivering, no card. The hand-over is a normal trade and you type the fee yourself. Settings, "Wuber Eats: on/off", or `/wuber eats off` turns it off. [How Wuber Eats works](https://wuber.io/guides/wuber-eats/).
+- **Wuber Eats:** Mages can deliver conjured water and food to other Wuber players for a small fee. A Mage signs up as a courier and switches Delivering on. While a Mage is doing deliveries, the Ride home screen shows "A Mage can bring you food and water." with Order water and Order food: no Mage delivering, no card. The hand-over is a normal trade and you type the fee yourself. Settings, "Wuber Eats: on/off", or `/wuber eats off` turns it off. [How Wuber Eats works](https://wuber.io/guides/wuber-eats/).
 - **A new flat look:** every badge, driver title, rider level and milestone is redrawn in one crisp style, with Bronze, Silver and Gold medals and matching effects. The portal marks on the map turn slowly.
 - **Trophy shelf:** the trophy button on the Milestones card in Trips shows every medal, title and rider level, and how to earn the ones you don't have yet.
 - **Your week:** once a week Wuber offers a card with your rides, time saved and medals. "Show my week" on Trips opens it any time.
