@@ -866,7 +866,12 @@ local function buildFound(body)
 	safeScript(bBtn, "OnClick", function()
 		if type(UI.ToggleBaller) ~= "function" then return end
 		local ok, on = UI.ToggleBaller()
-		if ok and on then s.playBallerFx() end
+		if ok and on then
+			s.playBallerFx()
+			if W.FX and type(W.FX.OnBaller) == "function" then W.FX.OnBaller() end
+		elseif ok and not on then
+			if W.FX and type(W.FX.StopBaller) == "function" then W.FX.StopBaller() end
+		end
 	end)
 	local function ensurePick()
 		if pick.built then return end
