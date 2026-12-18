@@ -268,9 +268,19 @@ local function gripTipDone()
 end
 
 -- a drag on the grip: the big button moves (not in a fight: the game would refuse it)
+local followTick
+local function startFollowing()
+	if not mini or mini.follows then return end
+	mini.follows = true
+	mini:SetScript("OnUpdate", followTick)
+end
+
 local function gripDrag()
 	if W.InCombat() then toast(W.L["Not in combat."], "warn") return end
-	if call(DR.Button.StartDrag) == true then gripTipDone() end
+	if call(DR.Button.StartDrag) == true then
+		gripTipDone()
+		startFollowing()
+	end
 end
 
 -- the grip holds no words: its tooltip says what it does (a tooltip sizes itself)
@@ -610,6 +620,17 @@ local function miniWanted()
 	return b
 end
 
+followTick = function(self)
+	local btn = DR.button
+	if type(btn) == "table" and btn.moving then
+		local wb = miniWanted()
+		if wb and not placeMini(self, wb) then self:Hide() end
+	else
+		self.follows = nil
+		self:SetScript("OnUpdate", nil)
+	end
+end
+
 local function updateMini()
 	local b = miniWanted()
 	if not b then
@@ -618,17 +639,7 @@ local function updateMini()
 	end
 	mini = mini or buildMini()
 	local f = mini
-	if not f.follows then
-		-- while the button is dragged it moves every frame: the console follows in the same frame, not at the next tick
-		f.follows = true
-		f:SetScript("OnUpdate", function(self)
-			local btn = DR.button
-			if type(btn) == "table" and btn.moving then
-				local wb = miniWanted()
-				if wb and not placeMini(self, wb) then self:Hide() end
-			end
-		end)
-	end
+	if type(b) == "table" and b.moving then startFollowing() end
 	if not placeMini(f, b) then
 		f:Hide()
 		return
@@ -1088,7 +1099,7 @@ local miniTicker
 function D.SyncMini()
 	local want = miniWanted() ~= nil
 	if want and not miniTicker then
-		miniTicker = W.Every(0.25, function() W.Safe("drive mini", D.UpdateMini) end)
+		miniTicker = W.Every(1, function() W.Safe("drive mini", D.UpdateMini) end)
 		if mini then mini.dirty = true end
 		W.Safe("drive mini", D.UpdateMini)
 	elseif not want and miniTicker then
@@ -1116,6 +1127,7 @@ local function hookButton()
 		hooked = true
 		pcall(b.HookScript, b, "OnShow", function() W.Safe("drive mini", D.SyncMini) end)
 		pcall(b.HookScript, b, "OnHide", function() W.Safe("drive mini", D.SyncMini) end)
+		pcall(b.HookScript, b, "OnDragStart", startFollowing)
 	end
 	local map = rawget(_G, "WorldMapFrame")
 	if not hookedMap and type(map) == "table" and type(map.HookScript) == "function" then
@@ -1133,6 +1145,7 @@ W.OnLogin(function()
 end)
 W.Listen("DRIVE", function()
 	hookButton()
+	if mini then mini.dirty = true end
 	W.Safe("drive mini", D.SyncMini)
 end)
 W.Listen("SETTINGS", function(key)

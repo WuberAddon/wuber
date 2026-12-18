@@ -186,6 +186,24 @@ local function bestPlacesLine(list)
 	return table.concat(out, " · ")
 end
 
+local function dragTick(self)
+	local mx, my = Minimap:GetCenter()
+	local x, y = GetCursorPosition()
+	local scale = Minimap:GetEffectiveScale()
+	mx, my, x, y, scale = N(mx), N(my), N(x), N(y), N(scale)
+	if not (mx and my and x and y and scale and scale > 0) then return end
+	if W.db then W.db.minimapAngle = math.floor(math.deg(math.atan2(y / scale - my, x / scale - mx)) + 0.5) end
+	placeMinimap(self)
+end
+
+local function onDragUpdate(self)
+	local ok = pcall(dragTick, self)
+	if not ok then
+		self.dragging = nil
+		self:SetScript("OnUpdate", nil)
+	end
+end
+
 local function buildMinimap()
 	if ui.minimap or type(Minimap) ~= "table" then return end
 	local b = CreateFrame("Button", "WuberMinimapButton", Minimap)
@@ -233,21 +251,7 @@ local function buildMinimap()
 	end)
 	safeScript(b, "OnDragStart", function(self)
 		self.dragging = true
-		self:SetScript("OnUpdate", function()
-			local ok = pcall(function()
-				local mx, my = Minimap:GetCenter()
-				local x, y = GetCursorPosition()
-				local scale = Minimap:GetEffectiveScale()
-				mx, my, x, y, scale = N(mx), N(my), N(x), N(y), N(scale)
-				if not (mx and my and x and y and scale and scale > 0) then return end
-				if W.db then W.db.minimapAngle = math.floor(math.deg(math.atan2(y / scale - my, x / scale - mx)) + 0.5) end
-				placeMinimap(self)
-			end)
-			if not ok then
-				self.dragging = nil
-				self:SetScript("OnUpdate", nil)
-			end
-		end)
+		self:SetScript("OnUpdate", onDragUpdate)
 	end)
 	safeScript(b, "OnDragStop", function(self)
 		self.dragging = nil

@@ -268,17 +268,17 @@ end
 
 local function push(c, text)
 	local lines = c.lines
-	if #lines >= L.CAP then
-		-- drop the oldest so the newest L.CAP - 250 stay (one rebuild per 250 lines)
+	local n = #lines
+	if n >= L.CAP then
+		-- drop the oldest so the newest L.CAP - 250 stay (in-place shift, no table reallocation)
 		local keep = L.CAP - 250
-		local from = #lines - keep + 1
-		local out = {}
-		for i = from, #lines do out[#out + 1] = lines[i] end
-		c.dropped = c.dropped + (from - 1)
-		c.lines = out
-		lines = out
+		local drop = n - keep
+		for i = 1, keep do lines[i] = lines[i + drop] end
+		for i = keep + 1, n do lines[i] = nil end
+		c.dropped = c.dropped + drop
+		n = keep
 	end
-	lines[#lines + 1] = text
+	lines[n + 1] = text
 end
 
 -- L.Log(kind, text): one timeline line. Listeners (the panel's live view, the checklist) hear it.
