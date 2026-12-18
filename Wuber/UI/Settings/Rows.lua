@@ -258,7 +258,12 @@ local function fitNoteUnderPara(f, text)
 	f:SetHeight(ph)
 end
 
-local function noteUnder(ctl, y, text)
+-- (2.8.0) mark: the row also gets the "You Drive, You Decide" mark (Mod.markYouDecide), after the note
+local function noteUnder(ctl, y, text, mark)
+	if mark then
+		local ny, f = noteUnder(ctl, y, text)
+		return Mod.markYouDecide(ctl, ny), f
+	end
 	local r = ctl and ctl.row
 	if not (r and r.group and not r.below) then return y end
 	local f = CreateFrame("Frame", nil, r)
@@ -1115,6 +1120,7 @@ local function buildDriving(drive, dy)
 		W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride."])
 	st.notes = st.notes or {}
 	dy, st.notes.autoReply = noteUnder(st.controls["drive.autoReply"], dy, NOTES.replyNote) -- (quick wins)
+	dy = Mod.markYouDecide(st.controls["drive.autoReply"], dy) -- (2.8.0)
 	-- (localisation) only on a translated client: an English client writes English anyway and has no such row
 	if W.Locale.Active() then dy = optToggle(drive, dy, "writeEnglish", W.L["Write to other players in English"], W.L["Whispers and group lines Wuber writes for you go out in English, for realms with players of many languages."], "") end
 	local function syncPortalRow()
@@ -1135,6 +1141,7 @@ local function buildDriving(drive, dy)
 			if dopts().autoReply == false then return end
 			setOpt("answerPortals", on)
 		end)
+	dy = Mod.markYouDecide(st.controls["drive.answerPortals"], dy) -- (2.8.0)
 	syncPortalRow()
 	if not st.portalSyncHooked then
 		st.portalSyncHooked = true
@@ -1150,6 +1157,7 @@ local function buildDriving(drive, dy)
 		W.L["Wuber does not invite or whisper someone in public chat or in a whisper who offers less than your price, like 70s when you ask 1g. A request with no price still counts."],
 		function() return dopts().skipLowOffers ~= false end,
 		function(on) setOpt("skipLowOffers", on) end)
+	dy = Mod.markYouDecide(st.controls["drive.skipLowOffers"], dy) -- (2.8.0)
 	-- (accept lower price) the lowest price taken from someone who names their own; only with the skip switch off
 	local function lowGet()
 		local ch = W.Char and W.Char()
@@ -1220,6 +1228,7 @@ local function buildDriving(drive, dy)
 		W.L["For power users: stay open and take riders while your clickers are logged out. Log them in when a rider is waiting; nothing is summoned until enough of them can click."],
 		function() return dopts().clickersOffline == true end,
 		function(on) setOpt("clickersOffline", on) end)
+	dy = Mod.markYouDecide(st.controls["drive.clickersOffline"], dy) -- (2.8.0)
 	-- (2.6.2) "Open with my crew on call": off by default, needs at least 2 saved Crew members
 	local function hasTwoSavedCrew()
 		local dr = DR()
@@ -1371,6 +1380,7 @@ local function buildDriving(drive, dy)
 		end
 	end, INNER - 12, 30, { byLabel = true, pad = 6 })
 	lseg:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 6, 12)
+	dy = Mod.markYouDecide(lr, dy) -- (2.8.0)
 	st.controls["drive.leavers"] = lseg
 
 	if W.SCROLL_HOP_ON == true then
@@ -1500,16 +1510,16 @@ local function buildDriving2(drive, dy)
 	local _, grew = attachSwitchButton(lockRow, "drive.resetPos", W.L["Reset place"], 90, W.L["Reset place"],
 		W.L["Puts the floating big button back where it starts."], function()
 			if inCombat() then UI.Toast(W.L["After the fight"], "warn") return end
-			local was = btn().pos -- (decisions N) kept only in the Undo
-			call(DR().ResetPosition)
+			local d = DR() -- (decisions N) the place is kept only in the Undo (this character's: Drive.Button)
+			local was = type(d.PlacedPosition) == "function" and d.PlacedPosition() or nil
+			call(d.ResetPosition)
 			resetDone(was ~= nil and 1 or 0, function()
-				btn().pos = was
-				local B = DR().Button
-				if type(B) == "table" then call(B.Place) end
+				if type(d.SetPlacedPosition) == "function" then call(d.SetPlacedPosition, was) end
 				btnChanged()
 			end, W.L["The big button is back in place"])
 		end)
 	dy = dy + grew -- (k4) the row grew when longer words wrapped beside the pill (else 0)
+	dy = Mod.markYouDecide(lockRow, dy) -- (2.8.0) the setup's window page names this row
 	local orow
 	local showTip = W.L["Shows the floating big button (with the mini list under it) while the Wuber window is closed."]
 	local keepTip = W.L["Keeps the big button on screen while you're closed and whether or not anyone is in your list."]
@@ -1939,6 +1949,39 @@ Mod.INNER = INNER
 Mod.aboutText = aboutText
 Mod.NOTES = NOTES
 Mod.noteUnder = noteUnder
+-- (2.8.0) "You Drive, You Decide" asked again (UI.Driver.Decide), at the top of Driving: returns the y under its row.
+-- The rows the setup asks about carry its mark (Mod.markYouDecide).
+function Mod.youDecideRow(drive, dy)
+	-- (the button under the words, as wide as its words: beside them a long translation squeezed the name into a narrow column)
+	local setupRow
+	local tip = W.L["Asks again, one question at a time, what Wuber does for you while you drive. Your answers are these settings. Nothing is sent while it is open."] -- (its row's tooltip and the button's)
+	setupRow, dy = row(drive, dy, W.L["You Drive, You Decide"], W.L["What Wuber does for you while you drive, one question at a time."], tip, 84)
+	local again = T.Pill(setupRow.below, W.L["Run the setup again"], "dark", Mod.pillW(W.L["Run the setup again"], 170, 30), 30)
+	again:SetPoint("TOPLEFT", setupRow.below, "TOPLEFT", 0, 0)
+	again.fill:SetColor("raised")
+	again:SetScript("OnClick", function()
+		local d = W.Driver
+		if type(d) == "table" and type(d.ShowSetup) == "function" then call(d.ShowSetup, "again") end
+	end)
+	T.Tip(again, W.L["Run the setup again"], tip)
+	st.controls["drive.youDecide"] = again
+	return dy
+end
+
+-- (2.8.0) the gold "You Drive, You Decide" mark over a row the setup asks about (Theme Row:SetMark); ctl is its switch or the
+-- row. Called right after the row is made (it is the last of its card): returns the y under it, grown by the mark.
+function Mod.markYouDecide(ctl, y)
+	local r = ctl and (ctl.row or ctl)
+	if not (r and r.group and type(r.SetMark) == "function") then return y end
+	local before = N(r.layH) or 0
+	r:SetMark(W.L["You Drive, You Decide"])
+	r.group:Layout()
+	local extra = (N(r.layH) or before) - before
+	r.group.nextY = r.group.nextY + extra
+	st.youDecideRows = st.youDecideRows or {}
+	st.youDecideRows[#st.youDecideRows + 1] = r
+	return y + extra
+end
 Mod.fitNoteUnderPara = fitNoteUnderPara
 Mod.KEYWORDS = KEYWORDS
 Mod.index = index

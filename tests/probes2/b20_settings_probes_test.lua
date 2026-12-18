@@ -39,6 +39,7 @@ local META = {
 		{ key = "hidden", label = "Hidden drivers", sec = "riding", adv = false },
 		{ key = "thankReset", label = "Thank-you message", sec = "riding", adv = true },
 		{ key = "_info:sending", label = "What Wuber sends", sec = "riding", adv = true, infoOnly = true },
+		{ key = "drive.youDecide", label = "You Drive, You Decide", sec = "driving", adv = false }, -- (2.8.0) Run the setup again: shows the setup card
 		{ key = "drive.fit", label = "Big button size", sec = "driving", adv = true },
 		{ key = "drive.resetPos", label = "Lock the big button", sec = "driving", adv = true },
 		{ key = "drive.bellForget", label = "Alert character", sec = "driving", adv = true },
@@ -958,6 +959,25 @@ test("probes2 b20 Settings Riding: Stowaways switch, its Open button and Easy pi
 	click("stowOpen", "Stowaways Open button")
 	w:advance(0.6)
 	ok(hasText(c, "STOWAWAYS"), "the shelf opened")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("b20 probe: Settings Driving: You Drive, You Decide row's Run the setup again shows the setup card", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.coach = true
+	local st = openSection(ctx, "driving", false)
+	local ctl = st.controls["drive.youDecide"]
+	ok(ctl, "Run the setup again exists")
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	clearOfTop(c, w, st, ctl)
+	assertTopmost(c, ctl, "Run the setup again button")
+	eq(W.Driver.SetupShown(), false, "the setup is not up before the click")
+	c:clickOn(ctl)
+	w:advance(0.6)
+	eq(W.Driver.SetupShown(), true, "the click shows the setup card")
+	eq(W.Driver.SetupPage(), 0, "on its first page")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

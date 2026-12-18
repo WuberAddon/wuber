@@ -170,6 +170,7 @@ UI\Driver\Demand.lua
 UI\Driver\Sheets.lua
 UI\Driver\Customers.lua
 UI\Driver\Mini.lua
+UI\Driver\Decide.lua
 UI\Clickers.lua
 FX\Nameplates.lua
 FX\Emblem.lua

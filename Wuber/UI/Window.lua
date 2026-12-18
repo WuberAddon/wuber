@@ -1255,6 +1255,42 @@ local function zoomButton(from)
 	return nil
 end
 
+-- (You Drive, You Decide) the driver window the player placed is never moved for the main window. When this window
+-- opens where it would cover that place (the button and its console), it opens once beside it instead: the nearest
+-- of right, left, below, above that has room on the screen (the phone's bezel, status bar and home strip included),
+-- by this opening only (the saved place W.db.pos is left alone, the next opening starts from it again). No room:
+-- it stays where it is and the driver window lies above it. Out of combat only (the window holds secure
+-- overlays). Never run while the window is in use: the player's own drag or fold is not touched.
+local function openBesideDriver()
+	local win, DB = ui.win, W.Drive and W.Drive.Button
+	if not (win and DB and type(DB.PlacedBox) == "function") or W.InCombat() then return end
+	local d = DB.PlacedBox()
+	local ue, we = N(UIParent:GetEffectiveScale()), N(win:GetEffectiveScale())
+	-- (UIParent's top is its height: its bottom is the screen's)
+	local sw, sh = N(UIParent:GetWidth()), N(UIParent:GetTop())
+	local l, t, w, bt = N(win:GetLeft()), N(win:GetTop()), N(win:GetWidth()), N(win:GetBottom())
+	if not (d and ue and we and sw and sh and l and t and w and bt) or ue <= 0 or we <= 0 then return end
+	local h = t - bt
+	local k = we / ue
+	local ph = UI.PHONE or {}
+	local bz = N(ph.bezel) or 8
+	local top, bot = bz + (N(ph.status) or 26), bz + (N(ph.home) or 15)
+	-- the phone's box in UIParent units
+	local pl, pr, pb, pt = (l - bz) * k, (l + w + bz) * k, (t - h - bot) * k, (t + top) * k
+	if not (pl < d[2] and pr > d[1] and pb < d[4] and pt > d[3]) then return end
+	local best, bd
+	for _, c in ipairs({ { d[2] + 8 - pl, 0 }, { d[1] - 8 - pr, 0 }, { 0, d[3] - 8 - pt }, { 0, d[4] + 8 - pb } }) do
+		local dx, dy = c[1], c[2]
+		if pl + dx >= 0 and pr + dx <= sw and pb + dy >= 0 and pt + dy <= sh then
+			local dist = math.abs(dx) + math.abs(dy)
+			if not bd or dist < bd - 0.5 then best, bd = c, dist end
+		end
+	end
+	if not best then return end
+	win:ClearAllPoints()
+	win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", l + best[1] / k, t + best[2] / k - sh / k)
+end
+
 -- Toggle(show, from): true opens, false closes, nil flips. from: the frame the app zooms
 -- out of (the minimap button when it was clicked); else it grows from its own centre.
 function UI.Toggle(show, from)
@@ -1275,6 +1311,7 @@ function UI.Toggle(show, from)
 		local btn = from and zoomButton(from) or nil
 		local x, y = zoomOffset(btn)
 		A.ZoomIn(win, x, y, btn and 0.36 or 0.3, btn and 0.12 or 0.86)
+		W.Safe("beside the driver window", openBesideDriver)
 		if not ui.splashed then PhoneMod.startSplash() end
 		UI.RefreshNow()
 		if W.FindLog then W.FindLog.Window(true) end

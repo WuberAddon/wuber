@@ -1442,7 +1442,8 @@ end
 function FontString:GetJustifyV() return st(self).justifyV or "MIDDLE" end
 function FontString:SetWordWrap(v) st(self).wrap = v and true or false end
 function FontString:CanWordWrap() return st(self).wrap ~= false end
-function FontString:SetNonSpaceWrap(v) end
+-- (2.8.0) the game breaks a line between any two characters of a string that may wrap without spaces (Chinese: T.Para)
+function FontString:SetNonSpaceWrap(v) S[self].nonSpaceWrap = v and true or nil end
 function FontString:SetIndentedWordWrap(v) end
 function FontString:SetMaxLines(n) if type(n) ~= "number" then argerr(self, "SetMaxLines", "Usage: SetMaxLines(n)") end st(self).maxLines = n end
 function FontString:GetMaxLines() return st(self).maxLines or 0 end
@@ -1628,19 +1629,39 @@ end
 -- asGame: the game's own answer (IsTruncated), which a string laid out before its font
 -- loaded gets wrong; without it, what the player sees (a stale string counts as cut).
 -- H.textLines(fs): the lines its words take as the game wraps them (1 without wrap), or nil.
+-- (2.8.0) a word cut where the game may break it with SetNonSpaceWrap on: before and after each full-width character
+-- (U+3000 to U+FFFF: CJK, kana, full-width punctuation); other letters stay together
+local function breakUnits(word)
+	local out, cur = {}, ""
+	for ch in word:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+		local b = ch:byte(1)
+		if #ch == 3 and b >= 0xE3 and b <= 0xEF then
+			if cur ~= "" then out[#out + 1] = cur cur = "" end
+			out[#out + 1] = ch
+		else
+			cur = cur .. ch
+		end
+	end
+	if cur ~= "" then out[#out + 1] = cur end
+	return out
+end
 local function wrapLines(self, text, room, asGame)
 	local slop = 1
 	local lines = 0
+	local anyBreak = S[self] and S[self].nonSpaceWrap
 	for para in (text .. "\n"):gmatch("(.-)\n") do
 		local cur = ""
 		lines = lines + 1
 		for word in para:gmatch("%S+") do
-			if measureFS(self, word, asGame) > room + slop then return lines, measureFS(self, word, asGame) end
-			local try = cur == "" and word or (cur .. " " .. word)
-			if cur ~= "" and measureFS(self, try, asGame) > room + slop then
-				lines, cur = lines + 1, word
-			else
-				cur = try
+			local parts = anyBreak and breakUnits(word) or { word }
+			for i, part in ipairs(parts) do
+				if measureFS(self, part, asGame) > room + slop then return lines, measureFS(self, part, asGame) end
+				local try = cur == "" and part or (cur .. (i == 1 and " " or "") .. part)
+				if cur ~= "" and measureFS(self, try, asGame) > room + slop then
+					lines, cur = lines + 1, part
+				else
+					cur = try
+				end
 			end
 		end
 	end
@@ -7931,6 +7952,18 @@ function World:addClient(name, opts)
 		local realShort = drv.CrewShort
 		drv.CrewShort = function(...)
 			if client.crewRule then return realShort(...) end
+			return false
+		end
+	end
+	-- (2.8.0) "You Drive, You Decide" (UI.Driver.Decide) comes before a character's first Open. Older tests open at once, as
+	-- before it: it is off unless the test opts in, opts.youDecide at creation or client.youDecide = true at run time
+	-- (tests/youdecide/). Only the check is wrapped (through the table); nothing is saved.
+	client.youDecide = opts.youDecide == true
+	local dv = client.W and client.W.Driver
+	if dv and type(dv.SetupDue) == "function" then
+		local realDue = dv.SetupDue
+		dv.SetupDue = function(...)
+			if client.youDecide then return realDue(...) end
 			return false
 		end
 	end

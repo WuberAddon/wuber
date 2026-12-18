@@ -204,6 +204,7 @@ end)
 -- guards Wuber/Drive/Ready.lua:126 (cmp <-> >=: Refuse ignores 600s throttle)
 test("mutation b15 ready Refuse throttles repeat refusal whispers for 600s", function()
 	local w, c, W, DR = makeDriver()
+	DR.opts().tellBlocked = true -- (block and tell them: the throttle is on the told refusal; Block quietly is the default)
 	DR.Blacklist("Dan Miller", "no pay", true)
 	DR.Refuse("Dan Miller", "summon")
 	local first = DR.refusals["dan miller"]

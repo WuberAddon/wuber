@@ -129,7 +129,7 @@ test("breakit Drive.Button: dragging the big button saves its new place (2 cases
 	    ok(b, "drive button exists")
 	    local wdb = d.env.WuberDB
 	    ok(type(wdb) == "table" and type(wdb.drive) == "table" and type(wdb.drive.button) == "table", "drive button settings exist")
-	    eq(wdb.drive.button.pos, nil, "no saved button position initially")
+	    eq(d.W.Drive.PlacedPosition(), nil, "no saved button position initially")
 	    local start = b:GetScript("OnDragStart")
 	    if type(start) == "function" then
 	        d.env.IsShiftKeyDown = function() return true end
@@ -138,7 +138,7 @@ test("breakit Drive.Button: dragging the big button saves its new place (2 cases
 	    local stop = b:GetScript("OnDragStop")
 	    if type(stop) == "function" then stop(b) end
 	    w:advance(1)
-	    eq(type(wdb.drive.button.pos), "table", "button position saved after dragging")
+	    eq(type(d.W.Drive.PlacedPosition()), "table", "button position saved after dragging (this character's)")
 	    T.clean(w)
 		end)
 		if not good then failed[#failed + 1] = case[1] .. ": " .. tostring(err) end
@@ -169,15 +169,14 @@ test("breakit Drive.Button: shift-dragging the big button (2 cases)", function()
 		b:SetPoint("TOPLEFT", d.env.UIParent, "TOPLEFT", 111, -222)
 		local wdb = d.env.WuberDB
 		ok(type(wdb) == "table" and type(wdb.drive) == "table", "the drive settings exist")
-		local bdb = wdb.drive.button
-		eq(bdb and bdb.pos, nil, "no button position is saved before the drag")
+		eq(d.W.Drive.PlacedPosition(), nil, "no button position is saved before the drag")
 		b:GetScript("OnDragStart")(b)
 		b:GetScript("OnDragStop")(b)
 		w:advance(1)
-		bdb = wdb.drive.button
-		ok(type(bdb) == "table" and type(bdb.pos) == "table", "the button position is saved after the drag")
-		eq(bdb.pos[3], 111, "the saved x is the dragged place")
-		eq(bdb.pos[4], -222, "the saved y is the dragged place")
+		local pos = d.W.Drive.PlacedPosition() -- (You Drive, You Decide) this character's place, Drive.Button
+		ok(type(pos) == "table", "the button position is saved after the drag")
+		eq(pos and pos[3], 111, "the saved x is the dragged place")
+		eq(pos and pos[4], -222, "the saved y is the dragged place")
 		T.clean(w)
 		end)
 		if not good then failed[#failed + 1] = case[1] .. ": " .. tostring(err) end

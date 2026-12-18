@@ -788,6 +788,8 @@ function W.MissingParts()
 	-- Stowaways (2.7.0): a /reload after the update keeps the old file list, so the new files are not there yet
 	-- (2.7.7) the Wuber Eats offer cards and minimap mark: nothing calls into it; without it there are no offers
 	if type(W.Eats) == "table" and not W.modules["UI.Eats.Offer"] then out[#out + 1] = "UI_Eats_Offer" end
+	-- (2.8.0) "You Drive, You Decide": without it the first Open opens at once, as before
+	if not W.modules["UI.Driver.Decide"] then out[#out + 1] = "UI_Driver_Decide" end
 	for _, n in ipairs({ "Stow.Core", "Stow.Data", "Stow.Timetable", "Stow.Here", "Stow.List", "Stow.Games", "UI.Stow.Card", "UI.Stow.Stage", "UI.Stow.List" }) do
 		if not W.modules[n] then out[#out + 1] = (n:gsub("%.", "_")) end
 	end

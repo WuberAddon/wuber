@@ -252,6 +252,79 @@ local PILL_H = 30 -- Pause and Close: a pill keeps half its height clear at each
 local MAIN_H = 24 -- the "Main window" pill under them (its own line)
 local MAIN_LINE = PILL_H + 4 + MAIN_H -- the foot's two lines: Pause / Close, then Main window
 local FOOT = 8 + MAIN_LINE -- from the foot's top to the console's bottom edge
+local GRIP_W = 22 -- (2.8.0) the drag grip left of Main window: the button and its console move by it, no key held
+
+-- (2.8.0) the grip shows while the button can be moved by the player (not locked; the console only shows floating)
+local function gripWanted()
+	local B = DR.Button
+	if type(B) ~= "table" or type(B.StartDrag) ~= "function" then return false end
+	return not (type(B.Locked) == "function" and B.Locked() == true)
+end
+
+local function gripTipSeen() return type(W.db) ~= "table" or W.db.dragTipSeen == true end
+local function gripTipDone()
+	if type(W.db) == "table" then W.db.dragTipSeen = true end
+	if mini then mini.dirty = true end
+end
+
+-- a drag on the grip: the big button moves (not in a fight: the game would refuse it)
+local function gripDrag()
+	if W.InCombat() then toast(W.L["Not in combat."], "warn") return end
+	if call(DR.Button.StartDrag) == true then gripTipDone() end
+end
+
+-- the grip holds no words: its tooltip says what it does (a tooltip sizes itself)
+local function gripTips(g)
+	T.Tip(g, W.L["Drag to move"], W.L["Drag here to move the big button and this console anywhere on your screen. It stays where you leave it."])
+end
+
+-- the grip: six dots on a raised pill; a drag moves the big button (the console follows it, DR.Button.StopDrag saves the place)
+local function buildGrip(f)
+	local g = CreateFrame("Button", nil, f)
+	g:SetSize(GRIP_W, MAIN_H)
+	g.fill = T.Rounded(g, "raised", 8, "BACKGROUND", 0)
+	g.dots = {}
+	for i = 0, 5 do
+		local d = T.Circle(g, 3, "muted", "ARTWORK")
+		d:SetPoint("CENTER", g, "CENTER", (i % 2 == 0) and -3 or 3, 6 - math.floor(i / 2) * 6)
+		g.dots[#g.dots + 1] = d
+	end
+	g:EnableMouse(true)
+	g:RegisterForDrag("LeftButton")
+	safeScript(g, "OnDragStart", gripDrag)
+	safeScript(g, "OnDragStop", function() call(DR.Button.StopDrag) end)
+	gripTips(g)
+	-- the first time: a line in the console, over the foot, until the first drag
+	f.gripTip = T.Text(f, "caption", "gold", "LEFT", "bold")
+	f.gripTip:SetWidth(284)
+	f.gripTip:Hide()
+	return g
+end
+
+-- the grip's place in the foot (left of Main window)
+local function placeGrip(f, on, y)
+	if not f.grip then return end
+	f.grip:SetShown(on)
+	if not on then return end
+	f.grip:ClearAllPoints()
+	f.grip:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -(y + PILL_H + 4))
+end
+
+-- the first-time line ("Drag to move", over the grip at the left), where the console has room for it; true when shown
+local function placeGripTip(f, on, y, wdt, room, foot)
+	local tip = f.gripTip
+	if not tip then return false end
+	if not on or gripTipSeen() or (room and y + 16 + foot > room) then
+		tip:Hide()
+		return false
+	end
+	tip:SetWidth(wdt - 16)
+	tip:ClearAllPoints()
+	tip:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -y)
+	tip:SetText(W.L["Drag to move"])
+	tip:Show()
+	return true
+end
 
 local function buildMini()
 	local f = CreateFrame("Frame", "WuberDriveMini", UIParent)
@@ -326,6 +399,7 @@ local function buildMini()
 	end)
 	T.Tip(f.skip, function() return D.PillTipTitle() end, function() return D.PillTip() end)
 	f.skip:Hide()
+	f.grip = buildGrip(f)
 	f:Hide()
 	st.mini = f
 	return f
@@ -608,6 +682,9 @@ local function updateMini()
 		f.grow = grow
 		anchorMini(f)
 	end
+	-- (2.8.0) the drag grip takes the left end of the Main window line
+	local gripOn = gripWanted()
+	local gripRoom = gripOn and (GRIP_W + 4) or 0
 	-- (2.7.0) Skip / Gift ride beside Main window; on a line of its own where the two words do not fit one
 	local kind = D.PillKind()
 	local word, skipW, ownLine
@@ -615,7 +692,7 @@ local function updateMini()
 		local function need(fs, text) return math.ceil(N((T.FitWidth(fs, text))) or 0) + MAIN_H end
 		word = D.PillWord()
 		skipW = math.max(64, need(f.skip.label, word))
-		ownLine = skipW + 4 + need(f.main.label, W.L["Main window"]) > wdt - 16
+		ownLine = skipW + 4 + need(f.main.label, W.L["Main window"]) > wdt - 16 - gripRoom
 	end
 	local foot = FOOT + (ownLine and MAIN_H + 4 or 0)
 	local y = 8
@@ -692,6 +769,7 @@ local function updateMini()
 	else
 		f.run:Hide()
 	end
+	if placeGripTip(f, gripOn, y, wdt, room, foot) then y = y + 16 end
 	local chipState = open and D.ReplyChipState() or nil
 	local chipFits = chipState and (not room or y + 24 + foot <= room)
 	if f.reply then
@@ -749,7 +827,8 @@ local function updateMini()
 		-- (20 Nov hotfix) the gauge draws above the pills, so a pill can never cover the shard count
 		pcall(f.fuel.SetFrameLevel, f.fuel, (tonumber(f.pause:GetFrameLevel()) or 0) + 3)
 	end
-	local mainW = wdt - 16
+	local mainW = wdt - 16 - gripRoom
+	placeGrip(f, gripOn, y)
 	if kind then
 		if not ownLine then mainW = mainW - 4 - skipW end
 		f.skip:SetWidth(ownLine and wdt - 16 or skipW)
@@ -761,7 +840,7 @@ local function updateMini()
 	f.main:SetWidth(mainW)
 	f.main:SetLabel(W.L["Main window"])
 	f.main:ClearAllPoints()
-	f.main:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -(y + PILL_H + 4))
+	f.main:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + gripRoom, -(y + PILL_H + 4))
 	f:SetHeight(y + foot)
 	if not f:IsShown() then f:Show() end
 end

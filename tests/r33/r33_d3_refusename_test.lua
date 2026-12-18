@@ -8,6 +8,7 @@ local function scene(sender)
 	local DR = a.W.Drive
 	w:addBot("Dan Miller", { spot = "Orgrimmar" })
 	DR.SetOpen(true)
+	DR.opts().tellBlocked = true -- (block and tell them: the refusal is what these tests read)
 	DR.Blacklist("Dan Miller", "owes gold", false)
 	w:advance(2)
 	a:chatEvent("CHAT_MSG_WHISPER", "summon", sender)

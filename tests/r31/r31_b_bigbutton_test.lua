@@ -155,6 +155,12 @@ test("r31 b console: on Earnings the floating button never covers the Me | Crew 
 			W.db.drive.button = W.db.drive.button or {}
 			W.db.drive.button.pos = pos
 		end
+		-- (You Drive, You Decide) a place the player gave it is theirs: the window never moves it (it opens beside it, and
+		-- where they still meet the button lies above the window, clickable); the old promise holds for the automatic place
+		W.Drive.Button.Place()
+		w:advance(1)
+		local before = pos and rectK(env, env.WuberDriveButton) or nil
+		local placed = pos and true or false
 		openOn(w, W, "earnings")
 		local s = W.Mod("UI.Driver.Screens").st.screens.earnings
 		ok(s and s.who, "control: the Me | Crew switch")
@@ -164,11 +170,20 @@ test("r31 b console: on Earnings the floating button never covers the Me | Crew 
 		local b = rectK(env, env.WuberDriveButton)
 		-- (round 244) where the button alone sits is no longer fixed to a screen corner: it goes where it covers no clickable control
 		-- of the phone (tests/r244/r244_hunt07_test.lua); what this test keeps is that it is not over the Me | Crew switch
-		ok(not (env.WuberDriveMini and env.WuberDriveMini:IsVisible()), tag .. "its console waits")
+		if placed then
+			if before then ok(b and math.abs(b.l - before.l) < 0.5 and math.abs(b.b - before.b) < 0.5, tag .. "the placed button stayed (" .. fmt(b) .. " vs " .. fmt(before) .. ")") end
+		else
+			ok(not (env.WuberDriveMini and env.WuberDriveMini:IsVisible()), tag .. "its console waits")
+		end
 		for j, sb in ipairs(s.who.buttons or {}) do
 			local r = rectK(env, sb)
 			ok(r, tag .. "control: the switch's button " .. j)
-			ok(not meets(b, r), tag .. "the button (" .. fmt(b) .. ") is not over " .. (j == 1 and "Me" or "Crew") .. " (" .. fmt(r) .. ")")
+			if placed then
+				-- over the switch it lies above it and takes the click: nothing is hidden under it
+				ok(not meets(b, r) or env.WuberDriveButton:GetFrameStrata() == "FULLSCREEN_DIALOG", tag .. "the placed button is not under the switch")
+			else
+				ok(not meets(b, r), tag .. "the button (" .. fmt(b) .. ") is not over " .. (j == 1 and "Me" or "Crew") .. " (" .. fmt(r) .. ")")
+			end
 		end
 		T.clean(w)
 	end

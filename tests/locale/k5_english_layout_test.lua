@@ -215,6 +215,7 @@ test("locale k5 english layout: the refuse whisper's reason is English with 'Wri
 	local d = client(w, "Lockale", "WARLOCK", true)
 	local W = d.W
 	local DR = W.Drive
+	DR.opts().tellBlocked = true -- (block and tell them: the refusal is what this test reads; Block quietly is the default)
 	DR.Blacklist("Dan Miller", "", true)
 	DR.Refuse("Dan Miller", "summon")
 	local r = DR.refusals["dan miller"]
@@ -237,6 +238,7 @@ test("locale k5 english layout: the refuse whisper's reason is English with 'Wri
 	-- an English client: the English reason, as before
 	local w2 = T.newWorld()
 	local e = client(w2, "Lockale", "WARLOCK", false)
+	e.W.Drive.opts().tellBlocked = true -- (block and tell them)
 	e.W.Drive.Blacklist("Dan Miller", "", true)
 	e.W.Drive.Refuse("Dan Miller", "summon")
 	local line = e.W.Drive.Text("refuse", e.W.Drive.refusals["dan miller"])

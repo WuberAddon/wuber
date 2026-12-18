@@ -1436,7 +1436,7 @@ end)
 test("drive: a rider who leaves without paying is blocked in all three windows and told why when they ask again", function()
 	local w, ana, bea, cal = team()
 	-- (2.3.2: on, so "Trade: not invited" below is the block's doing, not the default's)
-	for _, c in ipairs({ ana, bea, cal }) do DRof(c).opts().autoPublic = true end
+	for _, c in ipairs({ ana, bea, cal }) do DRof(c).opts().autoPublic = true; DRof(c).opts().tellBlocked = true end -- (told why: Block and tell them)
 	ask(w, ana, "Dan Miller")
 	summon(w, ana, bea, cal)
 	land(w)
@@ -2649,6 +2649,7 @@ do
 		local a = w:addClient(ANITA, { spot = "Undercity", class = "WARLOCK", allowMissing = true })
 		local A = a.W.Drive
 		A.SetOpen(true)
+		A.opts().tellBlocked = true -- (the refusal below is the told-why whisper)
 		local blocked
 		a.W.Listen("DRIVE_BLOCKED", function(n, r, auto) blocked = { n, r, auto } end)
 		w:addBot("Dan Miller", { spot = "Orgrimmar" })

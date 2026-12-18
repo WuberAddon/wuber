@@ -198,6 +198,27 @@ G.rider3 = {
 	-- (2.7.1) Streaming: hide names: the Confirm page drawn with the setting on
 	{ id = "[circle] <Button> @Confirm.lua", action = "click", on = "hide_names_confirm", expect = "changed" },
 	{ id = "Driver went offline <Button> @Confirm.lua", action = "click", on = "hide_names_confirm", expect = "same", why = "when the driver is offline Confirm disables the button (SetActive(false)), so a click does nothing" },
+	-- (2.8.0) "You Drive, You Decide": the setup's pages; an answer sets the setting and shows the next page, Back and Next turn the page, Done closes the card
+	{ id = "[icons] <Button> @Decide.lua", action = "click", on = "yd_first", expect = "changed" },
+	{ id = "Start <Button> @Decide.lua", action = "click", on = "yd_first", expect = "changed" },
+	{ id = "Skip: I'm happy with the defaults <Button> @Decide.lua", action = "click", on = "yd_first", expect = "changed" },
+	{ id = "Yes, whisper Bramble (recommended) <Button> @Decide.lua", action = "click", on = "yd_reply", expect = "changed" },
+	{ id = "No, I'll answer myself <Button> @Decide.lua", action = "click", on = "yd_reply", expect = "changed" },
+	{ id = "Back <Button> @Decide.lua", action = "click", on = "yd_reply", expect = "changed" },
+	{ id = "Yes, offer a summon (recommended) <Button> @Decide.lua", action = "click", on = "yd_portals", expect = "changed" },
+	{ id = "No, only summon requests <Button> @Decide.lua", action = "click", on = "yd_portals", expect = "changed" },
+	{ id = "Yes, invite Grimble (recommended) <Button> @Decide.lua", action = "click", on = "yd_invite", expect = "changed" },
+	{ id = "No, I'll invite myself <Button> @Decide.lua", action = "click", on = "yd_invite", expect = "changed" },
+	{ id = "(long text) <Button> @Decide.lua", action = "click", on = "yd_price", expect = "changed" },
+	{ id = "No, answer anyway at my price <Button> @Decide.lua", action = "click", on = "yd_price", expect = "changed" },
+	{ id = "Block quietly (recommended) <Button> @Decide.lua", action = "click", on = "yd_leavers", expect = "changed" },
+	{ id = "Block and tell them <Button> @Decide.lua", action = "click", on = "yd_leavers", expect = "changed" },
+	{ id = "Do nothing <Button> @Decide.lua", action = "click", on = "yd_leavers", expect = "changed" },
+	{ id = "Got it <Button> @Decide.lua", action = "click", on = "yd_clickers_what", expect = "changed" },
+	{ id = "Keep driving with clickers offline <Button> @Decide.lua", action = "click", on = "yd_clickers_none", expect = "changed" },
+	{ id = "Next <Button> @Decide.lua", action = "click", on = "yd_window", expect = "changed" },
+	{ id = "Done <Button> @Decide.lua", action = "click", on = "yd_ready", expect = "changed" },
+	{ id = "Start driving <Button> @Decide.lua", action = "click", on = "yd_ready_open", expect = "changed" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
@@ -505,6 +526,7 @@ G.earnings4 = {
 	{ id = "[color] <Button> @Earnings.lua", action = "click", on = "earnings_empty", expect = "same", why = "nothing logged yet (hm.grid is nil) on earnings_empty, so clicking a heatmap cell returns early" },
 }
 G.settings1 = {
+	{ id = "Run the setup again <Button> @Rows.lua", skip = "a click opens the You Drive, You Decide card over the whole window, so the walk's later clicks would hit the card; its own clicks are walked on the yd_ screens (rider3) and in tests/youdecide/you_decide_test.lua" },
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Wide <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
@@ -523,8 +545,7 @@ G.settings1 = {
 	{ id = "Sound and effects <Button> @Find.lua", action = "click", on = "settings", expect = "changed" },
 	{ id = "[circle] <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "[pill] <Button> @Rows.lua", action = "click", on = "settings_driving", expect = "same", why = "toggles Invite riders who whisper me (switch state and db update, while T.Switch knob/color is not in signature; checked in google_b2_probes_test.lua)" },
-	{ id = "Set <Button> @Rows.lua", action = "click", on = "settings_driving", expect = "changed" },
-	{ id = "Clear <Button> @Rows.lua", action = "click", on = "settings_driving", expect = "same", why = "no big-button key is set on settings_driving, so Clear leaves it unset and changes nothing visible" },
+	-- (2.8.0) Set and Clear (the key row) lie below the first view of Driving now that the You Drive, You Decide row stands above them: the walk does not see them here; tests/r54/settings_keys_test.lua, tests/r54/drive_settings_keys_test.lua and google_b2_settings_probe_test.lua click them
 	{ id = "price <Frame> @Find.lua", action = "click", on = "settings_search", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "price <EditBox> @Find.lua", action = "click", on = "settings_search", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "[circle] <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
@@ -640,6 +661,7 @@ G.settings3 = {
 	{ id = "Off <Button> @Pages.lua", action = "click", on = "settings_realm_type_unknown", expect = "changed", why = "turns Effects off from This window (probed in google_b2_settings_probe_test.lua)" },
 }
 G.simple = {
+	{ id = "Run the setup again <Button> @Rows.lua", skip = "a click opens the You Drive, You Decide card over the whole window, so the walk's later clicks would hit the card; its own clicks are walked on the yd_ screens (rider3) and in tests/youdecide/you_decide_test.lua" },
 	{ id = "Show my week <Button> @Weekly.lua", action = "click", on = "simple_trips", expect = "changed", why = "opens the weekly recap card for this week so far" },
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
@@ -670,12 +692,11 @@ G.simple = {
 	{ id = "Map <Button> @Find.lua", action = "click", on = "simple_settings", expect = "changed" },
 	{ id = "Sound and effects <Button> @Find.lua", action = "click", on = "simple_settings", expect = "changed" },
 	{ id = "[pill] <Button> @Rows.lua", action = "click", on = "simple_settings_driving", expect = "same", why = "toggles Invite riders who whisper me (switch state and db update, while T.Switch knob/color is not in signature; checked in google_b2_probes_test.lua)" },
-	{ id = "Set <Button> @Rows.lua", action = "click", on = "simple_settings_driving", expect = "changed" },
-	{ id = "Clear <Button> @Rows.lua", action = "click", on = "simple_settings_driving", expect = "same", why = "no big-button key is set on simple_settings_driving, so Clear leaves it unset and changes nothing visible" },
+	-- (2.8.0) Set and Clear (the key row) lie below the first view of Driving now that the You Drive, You Decide row stands above them: the walk does not see them here; tests/r54/settings_keys_test.lua, tests/r54/drive_settings_keys_test.lua and google_b2_settings_probe_test.lua click them
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
 	{ id = "50s to Undercity <Button> @Build.lua", action = "click", on = "simple_console_open", expect = "changed" },
 	{ id = "(no label) Build.lua <Frame> @Build.lua", action = "click", on = "simple_console_open", expect = "changed" },
-	{ id = "Whisper back: off <Button> @Mini.lua", action = "click", on = "simple_console_open", expect = "changed" },
+	-- (2.8.0) the console's first-time "Drag to move" line takes the room of the reply chip on simple_console_open: the chip's row is walked on tip_edge and button_summoning
 	{ id = "Open <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "-- <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Pause <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },

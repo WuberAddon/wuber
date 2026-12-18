@@ -4251,6 +4251,64 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/you_decide_screens.lua: every page of "You Drive, You Decide" (UI.Driver.Decide), shown as it is
+---------------------------------------------------------------------------
+
+for _, p in ipairs({
+	{ "yd_first", 0, "You Drive, You Decide: the first page (Start, Skip)" },
+	{ "yd_reply", "reply", "You Drive, You Decide: whisper back to public requests" },
+	{ "yd_portals", "portals", "You Drive, You Decide: also answer Mage portal requests" },
+	{ "yd_invite", "invite", "You Drive, You Decide: invite riders who whisper" },
+	{ "yd_price", "price", "You Drive, You Decide: offers below my price" },
+	{ "yd_leavers", "leavers", "You Drive, You Decide: riders who leave without paying" },
+	{ "yd_clickers_what", "clickers-what", "You Drive, You Decide: what a summon needs (two clickers)" },
+	{ "yd_clickers_where", "clickers-where", "You Drive, You Decide: where clickers come from" },
+	{ "yd_clickers_none", "clickers-none", "You Drive, You Decide: keep driving with clickers offline" },
+	{ "yd_window", "window", "You Drive, You Decide: the driver window and its grip" },
+	{ "yd_ready", "ready", "You Drive, You Decide: the last page (what was chosen, Done)" },
+	{ "yd_ready_open", "ready", "You Drive, You Decide: the last page while an Open waits (Start driving)", true },
+}) do
+	screen({ id = p[1], side = "driver", title = p[3],
+		need = gate("the drivers' first-time setup (UI.Driver.Decide's tourShow)", function(W)
+			local okm, M = pcall(W.Mod, "UI.Driver.Decide")
+			return okm and type(M) == "table" and type(M.tourShow) == "function"
+		end),
+		run = function(w)
+			local M = w.Mod("UI.Driver.Decide")
+			M.tourShow(p[2], p[4])
+			return true
+		end,
+		hide = function()
+			local W = L.W()
+			local okm, M = pcall(W.Mod, "UI.Driver.Decide")
+			if okm and type(M) == "table" and type(M.tourHide) == "function" then pcall(M.tourHide) end
+		end })
+end
+
+screen({ id = "yd_grip", side = "driver", title = "The floating driver window with its grip and the first-time Drag to move",
+	need = gate("the driver console's grip (UI.Driver.Mini, DR.Button.StartDrag)", function(W)
+		return type(W.Drive) == "table" and type(W.Drive.Button) == "table" and type(W.Drive.Button.StartDrag) == "function"
+	end),
+	run = function(w)
+		local DR, D = w.Drive, w.Driver
+		local okd, Decide = pcall(w.Mod, "UI.Driver.Decide")
+		if okd and type(Decide) == "table" and type(Decide.tourHide) == "function" then pcall(Decide.tourHide) end
+		if shotStub(DR.Button, "Floating", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(DR.Button, "Solo", function() return false end)
+		shotStub(w.db, "dragTipSeen", false)
+		if DR.button then DR.button:Show() end -- (where the player put it: the real game's own place)
+		local m = w.UI.drive and w.UI.drive.mini
+		if m then m.dirty = true end
+		if type(D.UpdateMini) == "function" then D.UpdateMini() end
+		return true
+	end,
+	hide = function()
+		local W = L.W()
+		local m = W.UI and W.UI.drive and W.UI.drive.mini
+		if m then pcall(m.Hide, m) end
+	end })
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

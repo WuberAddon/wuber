@@ -2,7 +2,8 @@
 -- Purpose: The secure WuberDriveButton: size, place, key binding, dock/float, paint, clicks, skin,
 --   DR.BuildButton, Skip, start-up.
 -- API: DR.AutoScale, DR.Scale, DR.SetScale, DR.ResetPosition, DR.ApplyBinding, DR.SetKey, B.Place,
---   B.Dock, B.Floating, B.Docked, B.Solo, B.MiniRows, B.SetShown, B.SetLocked, B.KeepClosed, B.Refresh, B.Clicked,
+--   B.Dock, B.Floating, B.Docked, B.Solo, B.MiniRows, B.SetShown, B.SetLocked, B.Locked, B.CanMove, B.StartDrag, B.StopDrag,
+--   B.KeepClosed, B.PlacedBox, B.Refresh, B.Clicked,
 --   DR.BuildButton, DR.SkipTarget, DR.Skip
 -- Internals: (none). the ticker's watch: a wanted floating button that is hidden, faded,
 --   off the screen or under the window is re-placed; one that cannot clear the window goes above it,
@@ -17,6 +18,8 @@
 --   what the screen has, or the console as it is now on a short screen, with only the rows that fit: B.MiniRows); at its default place off the minimap
 --   and its button (minimapBox, an avoid box that gives way to the chat), the watch re-placing when they move.
 --   Over the open phone it lies above the window's own sheet layers too (OVER_LEVEL).
+--   (You Drive, You Decide) a place the player gave it (W.Char().btnPos, per character; the account's old
+--   btnDB().pos is taken once) is never moved for the window: it lies above the window there, and the window opens beside it: UI.Window.
 -- Uses: Drive.Cast, Drive.Plan
 -- Later: (none)
 -- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, login, Listen DRIVE, Listen
@@ -197,8 +200,47 @@ function DR.SetScale(n)
 	return DR.Scale()
 end
 
+-- (You Drive, You Decide) the place the player gave the big button is kept per character (W.Char().btnPos), and
+-- the main window never moves it. A character with none of its own takes the account's old place (btnDB().pos)
+-- once, so nobody's button jumps after the update; false: this character reset it (it is automatic again).
+local function validPos(p) return type(p) == "table" and type(p[1]) == "string" end
+local function charStore()
+	if not W.myKey or W.myKey == "?" or type(W.Char) ~= "function" then return nil end
+	local ok, c = pcall(W.Char)
+	return ok and type(c) == "table" and c or nil
+end
+local function placedPos()
+	local c = charStore()
+	if not c then
+		local p = btnDB().pos
+		return validPos(p) and p or nil
+	end
+	if c.btnPos == nil then
+		local a = btnDB().pos
+		if not validPos(a) then return nil end
+		c.btnPos = { a[1], a[2], a[3], a[4] }
+	end
+	return validPos(c.btnPos) and c.btnPos or nil
+end
+
+-- the place the player gave the big button (this character's), or nil: automatic
+function DR.PlacedPosition() return placedPos() end
+
+-- puts a place back (Settings' Undo of Reset place); nil or not a place: automatic
+function DR.SetPlacedPosition(p)
+	if not validPos(p) then p = nil end
+	local c = charStore()
+	if c then c.btnPos = p or false end
+	btnDB().pos = p
+	state.sig = nil
+	B.Place()
+end
+
 function DR.ResetPosition()
+	local c = charStore()
+	if c then c.btnPos = false end
 	btnDB().pos = nil
+	state.sig = nil
 	B.Place()
 end
 
@@ -210,7 +252,11 @@ local function savePosition()
 		-- (AUD-103) the offsets are in the button's own scale (shrunk beside the open phone); placeFloating
 		-- reads them at the chosen size, so convert
 		local k = (tonumber(plain(b:GetScale())) or 1) / DR.Scale()
-		btnDB().pos = { point, relative or point, (tonumber(x) or 0) * k, (tonumber(y) or 0) * k }
+		local p = { point, relative or point, (tonumber(x) or 0) * k, (tonumber(y) or 0) * k }
+		local c = charStore()
+		if c then c.btnPos = p end
+		-- the account's last placed place: the seed for a character that has none yet
+		btnDB().pos = { p[1], p[2], p[3], p[4] }
 	end
 end
 
@@ -392,7 +438,7 @@ local function chatKey()
 	return k
 end
 
-local function keepClear(b, s, free)
+local function keepClear(b, s, free, placed)
 	local ue = N(UIParent:GetEffectiveScale())
 	local sw, sh = N(UIParent:GetWidth()), N(UIParent:GetHeight())
 	local l, bt = N(b:GetLeft()), N(b:GetBottom())
@@ -403,7 +449,8 @@ local function keepClear(b, s, free)
 	l, bt = l * k, bt * k
 	local gw = math.max(240, WIDTH) * s
 	local bh = HEIGHT * s
-	local bx = state.winBox
+	-- (You Drive, You Decide) a place the player chose ignores the main window: only the screen's edge clamps it
+	local bx = (not placed) and state.winBox or nil
 	-- clear of the action bars and party frames too (UI.ClearOfHud), and not only at
 	-- the default place: a place the player chose that the open phone pushes it off is no longer
 	-- theirs, so where it goes instead keeps off the chat and the bars as well
@@ -608,8 +655,32 @@ local function fitBeside(bx, s)
 	return nil
 end
 
+-- the button and its console in UIParent units, or nil
+local function shownBox(f)
+	local ue = N(UIParent:GetEffectiveScale())
+	if type(f) ~= "table" or type(f.IsShown) ~= "function" or not f:IsShown() or not ue or ue <= 0 then return nil end
+	local l, r, bt, tp, e = N(f:GetLeft()), N(f:GetRight()), N(f:GetBottom()), N(f:GetTop()), N(f:GetEffectiveScale())
+	if not (l and r and bt and tp and e) then return nil end
+	local k = e / ue
+	return { l * k, r * k, bt * k, tp * k }
+end
+local function unionBox(b)
+	local a, m = shownBox(b), shownBox(rawget(_G, "WuberDriveMini"))
+	if a and m then return { math.min(a[1], m[1]), math.max(a[2], m[2]), math.min(a[3], m[3]), math.max(a[4], m[4]) } end
+	return a
+end
+
+-- (You Drive, You Decide) where a placed floating button and its console stand, for the main window to open
+-- beside (UI.Toggle); nil: not placed, docked or not shown
+function B.PlacedBox()
+	local b = DR.button
+	if not (b and placedPos()) or state.dockedNow then return nil end
+	return unionBox(b)
+end
+
 local function placeFloating(b)
-	local pos = btnDB().pos
+	local pos = placedPos()
+	local placed = pos ~= nil
 	local s = DR.Scale()
 	local free = not (type(pos) == "table" and type(pos[1]) == "string")
 	local key = type(pos) == "table" and table.concat({ tostring(pos[1]), tostring(pos[2]), tostring(pos[3]), tostring(pos[4]) }, ":") or "centre"
@@ -633,8 +704,13 @@ local function placeFloating(b)
 	-- no clear place at the chosen size beside the open phone (1.5 or 2.2 on a 1365 or 1331 unit wide
 	-- screen): a smaller button where it fits beside it, never under FIT_MIN; the chosen size again once the
 	-- phone shuts or moves (a new window box re-places it). Out of combat, as every place.
-	local over = keepClear(b, s, free)
-	local fit = over and fitBeside(state.winBox, s)
+	local over = keepClear(b, s, free, placed)
+	if placed then
+		-- the window never moves it: where they meet, the button lies above the window (below) and stays clickable
+		local ub, wb = unionBox(b), state.winBox
+		over = ub ~= nil and wb ~= nil and ub[1] < wb[2] and ub[2] > wb[1] and ub[3] < wb[4] and ub[4] > wb[3]
+	end
+	local fit = over and not placed and fitBeside(state.winBox, s)
 	if fit then
 		b:SetScale(fit)
 		b:ClearAllPoints()
@@ -781,6 +857,36 @@ end
 
 function B.SetLocked(on)
 	btnDB().locked = on and true or false
+end
+
+function B.Locked() return btnDB().locked == true end
+
+-- (2.8.0) whether the floating button may be moved now: not locked, not docked in the Drive tab, not in a fight
+function B.CanMove()
+	return DR.button ~= nil and not btnDB().locked and not W.InCombat() and not state.dockedNow
+end
+
+-- (2.8.0) a drag of the button: Shift on the button itself, or the console's grip (UI.Driver.Mini) with no key held.
+-- The console follows it every frame (b.moving); let go, the place is saved (btnDB().pos) and kept after a reload.
+function B.StartDrag()
+	local b = DR.button
+	if not B.CanMove() then return false end
+	b:StartMoving()
+	b.moving = true
+	return true
+end
+
+function B.StopDrag()
+	local b = DR.button
+	if not (b and b.moving) then return false end
+	b.moving = nil
+	-- a fight that began mid-drag: the button is let go when it is over
+	W.AfterCombat(function()
+		b:StopMovingOrSizing()
+		savePosition()
+		state.sig = nil
+	end)
+	return true
 end
 
 function B.KeepClosed(on)
@@ -1160,21 +1266,10 @@ function DR.BuildButton()
 	skinButton(b)
 
 	b:SetScript("OnDragStart", function(self)
-		if btnDB().locked or W.InCombat() or state.dockedNow then return end
 		if not (type(IsShiftKeyDown) == "function" and IsShiftKeyDown()) then return end
-		self:StartMoving()
-		self.moving = true
+		B.StartDrag()
 	end)
-	b:SetScript("OnDragStop", function(self)
-		if not self.moving then return end
-		self.moving = nil
-		-- a fight that began mid-drag: the button is let go when it is over
-		W.AfterCombat(function()
-			self:StopMovingOrSizing()
-			savePosition()
-			state.sig = nil
-		end)
-	end)
+	b:SetScript("OnDragStop", function() B.StopDrag() end)
 	b:SetScript("PreClick", function(self, _, down)
 		if down then return end -- the action is on the way up (useOnKeyDown false)
 		-- (Design 1) the big button answers with the same soft click as every control. It is a secure button: no

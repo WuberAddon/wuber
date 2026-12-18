@@ -43,6 +43,7 @@ local LIST = {
 	{ kind = "clipped", screen = "^console_join", key = "^Build%.lua:%d+%(Tokens%.lua%) ", detail = "view Build%.lua:%d+%(Forms%.lua%) scroll %(top", reason = "the Drive console's page scrolls: this scene scrolls it to the join card, so the heading above crosses the view's top edge, as in any scrolled list" },
 	{ kind = "clipped", screen = "^wuber_test", detail = "view Panel%.lua:%d+", reason = "Settings is one long scrolled list: the tour scrolls it to the Check my game row, and the row label above crosses the view's top edge, as on every ^settings screen" },
 	{ kind = "clipped", screen = "^settings", detail = "view Panel%.lua:%d+", reason = "Settings is one long scrolled list (no cue): rows at its top and bottom edge are cut as in any scrolled list, and the tour scrolls it to a row" },
+	{ kind = "clipped", screen = "^simple_settings_driving/", key = "^Rows%.lua:%d+", detail = "view Panel%.lua:%d+", reason = "the same Settings scrolled list in the Simple view: with the You Drive, You Decide row at the top of Driving (2.8.0) the key row's Set and Clear pills lie across the view's bottom edge, whole once scrolled (as on every ^settings screen)" },
 	{ kind = "clipped", key = "^Cards%.lua:%d+", detail = "view Home%.lua:%d+ Frame", reason = "rider's list (design 2): the drivers are rows of one scrolled card; a row at the list's top or bottom edge is cut there as in any scrolled list (the edge fades) and is whole once scrolled into view" },
 
 	-- (design 2, C: the header's buttons lie over the pages, the tab bar is under them)

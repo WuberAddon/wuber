@@ -4514,4 +4514,59 @@ return {
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "whatsnew_list_275" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Got it <Button> @WhatsNew.lua", screen = "whatsnew_list_275" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Search the Group Finder <Button> @Home.lua", screen = "whatsnew_list_275" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_first" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_first" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Start <Button> @Decide.lua", screen = "yd_first" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip: I'm happy with the defaults <Button> @Decide.lua", screen = "yd_first" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_reply" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_reply" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Yes, whisper Bramble (recommended) <Button> @Decide.lua", screen = "yd_reply" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "No, I'll answer myself <Button> @Decide.lua", screen = "yd_reply" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Back <Button> @Decide.lua", screen = "yd_reply" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_portals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_portals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Yes, offer a summon (recommended) <Button> @Decide.lua", screen = "yd_portals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "No, only summon requests <Button> @Decide.lua", screen = "yd_portals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Back <Button> @Decide.lua", screen = "yd_portals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_invite" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_invite" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Yes, invite Grimble (recommended) <Button> @Decide.lua", screen = "yd_invite" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "No, I'll invite myself <Button> @Decide.lua", screen = "yd_invite" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Back <Button> @Decide.lua", screen = "yd_invite" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_price" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_price" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Button> @Decide.lua", screen = "yd_price" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "No, answer anyway at my price <Button> @Decide.lua", screen = "yd_price" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Back <Button> @Decide.lua", screen = "yd_price" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_leavers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_leavers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Block quietly (recommended) <Button> @Decide.lua", screen = "yd_leavers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Block and tell them <Button> @Decide.lua", screen = "yd_leavers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Do nothing <Button> @Decide.lua", screen = "yd_leavers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Back <Button> @Decide.lua", screen = "yd_leavers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_clickers_what" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_clickers_what" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Back <Button> @Decide.lua", screen = "yd_clickers_what" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Got it <Button> @Decide.lua", screen = "yd_clickers_what" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_clickers_where" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_clickers_where" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Back <Button> @Decide.lua", screen = "yd_clickers_where" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Got it <Button> @Decide.lua", screen = "yd_clickers_where" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_clickers_none" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_clickers_none" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Button> @Decide.lua", screen = "yd_clickers_none" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Keep driving with clickers offline <Button> @Decide.lua", screen = "yd_clickers_none" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Back <Button> @Decide.lua", screen = "yd_clickers_none" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_window" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_window" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Back <Button> @Decide.lua", screen = "yd_window" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Decide.lua", screen = "yd_window" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_ready" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_ready" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Back <Button> @Decide.lua", screen = "yd_ready" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Done <Button> @Decide.lua", screen = "yd_ready" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "yd_ready_open" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Decide.lua", screen = "yd_ready_open" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Back <Button> @Decide.lua", screen = "yd_ready_open" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Start driving <Button> @Decide.lua", screen = "yd_ready_open" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
