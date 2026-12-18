@@ -4673,14 +4673,19 @@ L["Mage tip"] = "마법사 팁"
 L["Hungry? A Mage can bring you food."] = "배고프십니까? 마법사가 음식을 가져다줄 수 있습니다."
 L["Thirsty? A Mage can bring you water."] = "목마르십니까? 마법사가 물을 가져다줄 수 있습니다."
 L["A Mage can bring you food and water."] = "마법사가 음식과 물을 가져다줄 수 있습니다."
-L["Wuber Eats: a Mage delivers food and water to you."] = "Wuber Eats: 마법사가 음식과 물을 배달합니다."
 L["Order from Wuber, and a Mage brings it wherever you are."] = "Wuber에서 주문하면 어디에 있든 마법사가 가져다줍니다."
 L["Food and water offers"] = "음식과 물 제안"
 L["Show when Mages are delivering"] = "마법사가 배달 중일 때 표시"
 L["Wuber Eats: %d Mage delivering. Click to order."] = "Wuber Eats: 배달 중인 마법사 %d명. 클릭하여 주문하세요."
 L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats: 배달 중인 마법사 %d명. 클릭하여 주문하세요."
 
+-- (2.8.0) Wuber Eats, simpler: the gold Order buttons on the card and Change Mage on the order screen (UI.Eats.Card, UI.Eats.Shop)
+L["Order water"] = "물 주문"
+L["Order food"] = "음식 주문"
+L["Change Mage"] = "마법사 변경"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Wuber Eats: a Mage delivers food and water to you."] = "Wuber Eats: 마법사가 음식과 물을 배달합니다."
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "영업 중 · 승객에게 %s (%s)로 표시됨"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "승객 요청 수신: 최근 10분간 %d명 문의"
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."

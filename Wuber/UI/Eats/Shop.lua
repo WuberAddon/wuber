@@ -27,6 +27,7 @@ local OrderMod = W.Mod("Eats.Order")
 
 local GAP = 8
 local MAX_ROWS = 6   -- Mages listed at most
+local STEP_W, STEP_H = 104, 30 -- (2.8.0) the compact stepper at the right of a stack row
 
 local WORDS = W.LWords(function() return {
 	none = W.L["No Mages are delivering right now"], -- drawn by a T.Para line (wraps; the card grows)
@@ -51,6 +52,8 @@ local WORDS = W.LWords(function() return {
 	oldMage = W.L["This Mage hasn't said what they can make."], -- drawn by a T.Para sub line (wraps; the card grows)
 	stronger = W.L["Stronger"], -- drawn on a half-width T.Pill (T.Box: wraps to 2 lines)
 	weaker = W.L["Weaker"], -- drawn on a half-width T.Pill (T.Box: wraps to 2 lines)
+	more = W.L["More"], -- (2.8.0) drawn on a small T.Pill (T.GrowPill: grows)
+	change = W.L["Change Mage"], -- (2.8.0) drawn on a full-width T.Pill under More (T.Box: grows, then wraps)
 } end)
 Eats.SHOP_WORDS = WORDS
 
@@ -78,21 +81,21 @@ local function pill(parent, inner, text, style, fn)
 	return b
 end
 
--- compact stack stepper: [ - ]  count  [ + ] (option b)
+-- compact stack stepper: [ - ]  count  [ + ] (option b; 2.8.0: STEP_W wide at the right of the stack's row)
 local function stepper(parent, inner, onSub, onAdd)
 	local row = CreateFrame("Frame", nil, parent)
-	row:SetSize(inner, 36)
-	local sub = T.Pill(row, "-", "dark", 52, 36)
+	row:SetSize(STEP_W, STEP_H)
+	local sub = T.Pill(row, "-", "dark", 32, STEP_H)
 	sub:SetPoint("LEFT", row, "LEFT", 0, 0)
 	sub:SetScript("OnClick", function() Eats.Safe("shop-click", onSub) end)
 	T.Tip(sub, WORDS.sub)
-	local add = T.Pill(row, "+", "dark", 52, 36)
+	local add = T.Pill(row, "+", "dark", 32, STEP_H)
 	add:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	add:SetScript("OnClick", function() Eats.Safe("shop-click", onAdd) end)
 	T.Tip(add, WORDS.add)
 	local val = T.Text(row, "body", "white", "CENTER", "medium")
-	val:SetPoint("LEFT", sub, "RIGHT", GAP, 0)
-	val:SetPoint("RIGHT", add, "LEFT", -GAP, 0)
+	val:SetPoint("LEFT", sub, "RIGHT", 2, 0)
+	val:SetPoint("RIGHT", add, "LEFT", -2, 0)
 	val:SetText("0")
 	row.sub, row.add, row.val = sub, add, val
 	function row.SetValue(self, n, canSub, canAdd)
@@ -140,6 +143,20 @@ local function put(holder, f, text, y)
 	end
 	f:Show()
 	return y + h + GAP
+end
+
+-- (2.8.0) a line at the left of a stack row (room for the stepper at the right); returns the y below it
+local function putLeft(holder, fs, text, y)
+	if not text or text == "" then
+		fs:Hide()
+		return y
+	end
+	fs:ClearAllPoints()
+	fs:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
+	fs:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -(STEP_W + GAP), -y)
+	local h = fs:SetPara(text)
+	fs:Show()
+	return y + h
 end
 
 local function has(c, kind)
@@ -192,10 +209,14 @@ Mod.listed = listed
 
 local function rowLabel(c)
 	local where = c.sameZone and WORDS.here or OrderMod.zoneName(c.map) or "?"
-	-- (E5) the Mage's title in this client's language (Eats.Titles, guarded); the rank number until it is there
+	-- (2.8.0) name, zone and fee: the title is on the order screen, under the name
+	return W.ShowName(tostring(c.name), "mage", "as") .. " \194\183 " .. where .. " \194\183 " .. W.Money(c.fee or 0)
+end
+
+-- (E5) the Mage's title in this client's language (Eats.Titles, guarded); the rank number until it is there
+local function titleOf(c)
 	local title = type(Eats.TitleName) == "function" and Eats.TitleName(tonumber(c.rank) or 0) or nil
-	return W.ShowName(tostring(c.name), "mage", "as") .. " \194\183 " .. where .. " \194\183 " .. (title or W.Lf("Rank %d", tonumber(c.rank) or 0))
-		.. " \194\183 " .. W.Money(c.fee or 0)
+	return title or W.Lf("Rank %d", tonumber(c.rank) or 0)
 end
 
 ---------------------------------------------------------------------------
@@ -292,10 +313,14 @@ local function buildShop(card, holder, inner)
 			local c = sh.shownMages and sh.shownMages[i]
 			if not c then return end
 			local w, f = loadLastStacks(c)
+			-- (2.8.0) from Change Mage: the stacks already chosen stay
+			if st.changing and (st.water + st.food) > 0 then w, f = st.water, st.food end
 			st.mode, st.mage, st.water, st.food, st.waterId, st.foodId = "sheet", c.key, w, f, nil, nil
+			st.more, st.changing = false, nil
 		end))
 	end
 	sh.head = para(holder, inner, "body", "white", "medium")
+	sh.headSub = para(holder, inner, "caption", "muted") -- (2.8.0) the Mage's title under the name
 	sh.waterHead = para(holder, inner, "sub", "muted")
 	sh.waterRank = para(holder, inner, "body", "white", "medium")
 	sh.waterRanks = rankRow(holder, inner, stepRank("water", -1), stepRank("water", 1))
@@ -318,8 +343,8 @@ local function buildShop(card, holder, inner)
 	sh.addFood, sh.subFood = sh.foodStep.add, sh.foodStep.sub
 	sh.oldMage = para(holder, inner, "sub", "muted")
 	sh.cap = para(holder, inner, "caption", "muted")
-	sh.promise = para(holder, inner, "sub", "white")
-	sh.order = pill(holder, inner, WORDS.order, "violet", act(function()
+	sh.promise = para(holder, inner, "caption", "muted")
+	sh.order = pill(holder, inner, WORDS.order, "primary", act(function()
 		local c = courierByKey(st.mage)
 		if c then
 			if not offers(c, "water") then st.water, st.waterId = 0, nil end
@@ -352,13 +377,24 @@ local function buildShop(card, holder, inner)
 			st.note = note(why, secs)
 		end
 	end))
-	sh.back = pill(holder, inner, WORDS.back, "dark", act(function()
+	-- the way back (2.8.0: the card's small Back at the top calls it; this pill is no longer drawn): an order that ended is
+	-- put away, then the list
+	sh.goBack = function()
 		local o = Eats.MyOrder()
 		if o and o.state ~= "waiting" and o.state ~= "accepted" and o.id ~= st.dismissed then
 			st.dismissed = o.id
 			if #listed() == 0 then card.isOpen = false end
 		end
-		st.mode = "list"
+		st.mode, st.more, st.changing = "list", false, nil
+	end
+	sh.back = pill(holder, inner, WORDS.back, "dark", act(sh.goBack))
+	-- (2.8.0) More: Stronger / Weaker and Change Mage; Change Mage: the list (the stacks chosen stay)
+	sh.more = T.Pill(holder, WORDS.more, "dark", 72, 24)
+	sh.more:SetScript("OnClick", function() Eats.Safe("shop-click", act(function() st.more = not st.more end)) end)
+	T.Tip(sh.more, WORDS.more)
+	sh.more:Hide()
+	sh.change = pill(holder, inner, WORDS.change, "dark", act(function()
+		st.mode, st.more, st.changing = "list", false, true
 	end))
 	sh.status = para(holder, inner, "body", "white", "medium")
 	sh.what = para(holder, inner, "sub", "muted")
@@ -382,9 +418,9 @@ local function buildShop(card, holder, inner)
 end
 
 local function hideAll(sh)
-	for _, k in ipairs({ "empty", "head", "waterHead", "waterRank", "waterRanks", "waterSub", "waterLine", "waterStep",
+	for _, k in ipairs({ "empty", "head", "headSub", "waterHead", "waterRank", "waterRanks", "waterSub", "waterLine", "waterStep",
 		"foodHead", "foodRank", "foodRanks", "foodSub", "foodLine", "foodStep", "oldMage", "cap",
-		"promise", "order", "back", "status", "what", "cancel", "note" }) do sh[k]:Hide() end
+		"promise", "order", "back", "more", "change", "status", "what", "cancel", "note" }) do sh[k]:Hide() end
 	for _, r in ipairs(sh.rows) do r:Hide() end
 end
 
@@ -425,13 +461,12 @@ local function drawKind(sh, c, kind, y)
 		local idx = pickedIndex(choices, st[idKey])
 		local ch = choices[idx]
 		st[idKey] = ch.id
-		y = put(h, headF, kind == "water" and WORDS.water or WORDS.food, y)
-		y = put(h, rankF, W.Lf("%s \194\183 level %d+", Eats.ItemName(ch.id), ch.minLevel), y)
-		if #choices > 1 then
-			ranksF.stronger:SetActive(idx > 1)
-			ranksF.weaker:SetActive(idx < #choices)
-			y = put(h, ranksF, true, y)
-		end
+		-- (2.8.0) one row: the item at the left (its caption under it), the stepper at the right; Stronger / Weaker under
+		-- More (with the kind's heading)
+		headF:Hide()
+		ranksF:Hide()
+		local top = y
+		y = putLeft(h, rankF, W.Lf("%s \194\183 level %d+", Eats.ItemName(ch.id), ch.minLevel), y)
 		local is261 = (kind == "water" and c.maxWater ~= nil) or (kind == "food" and c.maxFood ~= nil)
 		local buyerBest = Eats.BestRank(kind, lv)
 		local parts = {}
@@ -443,15 +478,28 @@ local function drawKind(sh, c, kind, y)
 		if is261 then
 			parts[#parts + 1] = ch.ready and WORDS.ready or WORDS.mto
 		end
-		y = put(h, subF, #parts > 0 and table.concat(parts, " \194\183 ") or false, y)
+		y = putLeft(h, subF, #parts > 0 and table.concat(parts, " \194\183 ") or false, y)
 		stepF:SetValue(st[kind], st[kind] > 0, sh.total() < Eats.EATS.MAX_STACKS)
-		y = put(h, stepF, true, y)
+		stepF:ClearAllPoints()
+		stepF:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -top)
+		stepF:Show()
+		y = math.max(y, top + STEP_H) + GAP
+		if st.more and #choices > 1 then
+			y = put(h, headF, kind == "water" and WORDS.water or WORDS.food, y)
+			ranksF.stronger:SetActive(idx > 1)
+			ranksF.weaker:SetActive(idx < #choices)
+			y = put(h, ranksF, true, y)
+		end
 	else
 		st[idKey] = nil
 		local name = kind == "water" and W.L["Conjured water"] or W.L["Conjured food"] -- drawn in the sheet's T.Para stack line (wraps; the card grows)
-		y = put(h, lineF, name, y)
+		local top = y
+		y = putLeft(h, lineF, name, y)
 		stepF:SetValue(st[kind], st[kind] > 0, sh.total() < Eats.EATS.MAX_STACKS)
-		y = put(h, stepF, true, y)
+		stepF:ClearAllPoints()
+		stepF:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -top)
+		stepF:Show()
+		y = math.max(y, top + STEP_H) + GAP
 	end
 	return y
 end
@@ -467,15 +515,22 @@ local function drawSheet(sh, y)
 	if not offers(c, "water") then st.water, st.waterId = 0, nil end
 	if not offers(c, "food") then st.food, st.foodId = 0, nil end
 	local h = sh.holder
-	y = put(h, sh.head, W.ShowName(tostring(c.name), "mage", "as") .. " \194\183 " .. W.Money(c.fee or 0), y)
+	-- (2.8.0) the Mage picked for you (name, zone, fee; the title under it), one row per kind, Order in gold, the promise
+	-- under it, then More (Stronger / Weaker, Change Mage); the cap line only when + has stopped at the cap
+	local where = c.sameZone and WORDS.here or OrderMod.zoneName(c.map) or nil
+	y = put(h, sh.head, W.ShowName(tostring(c.name), "mage", "as") .. (where and (" \194\183 " .. where) or "") .. " \194\183 " .. W.Money(c.fee or 0), y - 0)
+	y = put(h, sh.headSub, titleOf(c), y - GAP + 2)
 	y = drawKind(sh, c, "water", y)
 	y = drawKind(sh, c, "food", y)
 	local isOldMage = Eats.RANKS and Eats.MyLevel() ~= nil and c.maxWater == nil and c.maxFood == nil
 	y = put(h, sh.oldMage, isOldMage and WORDS.oldMage or false, y)
-	y = put(h, sh.cap, WORDS.cap, y)
-	y = put(h, sh.promise, WORDS.promise, y)
+	y = put(h, sh.cap, sh.total() >= Eats.EATS.MAX_STACKS and WORDS.cap or false, y)
 	y = put(h, sh.order, sh.total() > 0, y)
-	y = put(h, sh.back, true, y)
+	y = put(h, sh.promise, WORDS.promise, y)
+	sh.back:Hide()
+	T.GrowPill(sh.more)
+	y = put(h, sh.more, true, y)
+	y = put(h, sh.change, st.more and #listed() > 1, y)
 	return y
 end
 
@@ -489,7 +544,7 @@ local function drawStatus(sh, o, y)
 	if type(Eats.DrawStrip) == "function" then y = Eats.DrawStrip(h, o, y) or y end
 	local live = o.state == "waiting" or o.state == "accepted"
 	y = put(h, sh.cancel, live, y)
-	y = put(h, sh.back, (not live), y)
+	sh.back:Hide() -- (2.8.0) the card's small Back at the top puts an ended order away
 	return y
 end
 
@@ -535,8 +590,10 @@ local function buildOffer(holder, inner, slot)
 			if type(Eats.RefreshConsole) == "function" then Eats.RefreshConsole() end
 		end
 	end
-	f.accept = pill(holder, inner, WORDS.accept, "violet", on(function(o) Eats.AcceptOrder(o.id) end))
-	f.decline = pill(holder, inner, WORDS.decline, "dark", on(function(o) Eats.DeclineOrder(o.id) end))
+	-- (2.8.0) Accept in gold and Decline side by side
+	local hw = math.floor((inner - GAP) / 2)
+	f.accept = pill(holder, hw, WORDS.accept, "primary", on(function(o) Eats.AcceptOrder(o.id) end))
+	f.decline = pill(holder, inner - GAP - hw, WORDS.decline, "dark", on(function(o) Eats.DeclineOrder(o.id) end))
 	f.reach = pill(holder, inner, WORDS.cantReach, "dark", on(function(o) f.sheet = true end))
 	local words = Eats.ORDER_WORDS
 	f.again = pill(holder, inner, words.tryAgain, "dark", on(function() f.sheet = false end))
@@ -560,8 +617,16 @@ local function drawOffer(holder, f, o, y)
 	y = put(holder, f.fee, fee, y)
 	y = put(holder, f.state, state or false, y)
 	local waiting, accepted = o.state == "waiting", o.state == "accepted"
-	y = put(holder, f.accept, waiting, y)
-	y = put(holder, f.decline, waiting, y)
+	if waiting then
+		local yy = put(holder, f.accept, true, y)
+		f.decline:ClearAllPoints()
+		f.decline:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -y)
+		f.decline:Show()
+		y = math.max(yy, y + (tonumber((f.decline:GetHeight())) or 36) + GAP)
+	else
+		f.accept:Hide()
+		f.decline:Hide()
+	end
 	y = put(holder, f.reach, accepted and not f.sheet, y)
 	y = put(holder, f.again, accepted and f.sheet, y)
 	y = put(holder, f.hand, accepted and f.sheet, y)

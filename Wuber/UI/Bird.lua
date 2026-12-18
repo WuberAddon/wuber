@@ -1489,6 +1489,13 @@ do
 			return N(fs:SetPara(text)) or 14
 		end
 		local y = 12
+		-- (2.8.0) the Wuber Eats row with the gnome's head at the top (the maintainer: "make sure it's got the Wuber Eats branding on it")
+		if c.brandRow then
+			c.brandRow:ClearAllPoints()
+			c.brandRow:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+			c.brandRow:Show()
+			y = y + 18 + 8
+		end
 		local th = para(c.title, w - pad - 34, c.words.title) -- (room for the x)
 		c.title:ClearAllPoints()
 		c.title:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
@@ -1538,6 +1545,12 @@ do
 		f:EnableMouse(true)
 		f.card = T.Card(f, 300, 120, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent" })
 		f.card:SetAllPoints(f)
+		-- (2.8.0) "Wuber Eats" with the gnome courier's head (UI.Eats.Card's Eats.Brand; none when Eats is not loaded)
+		local Eats = W.Eats
+		if type(Eats) == "table" and type(Eats.Brand) == "function" then
+			local ok, row = pcall(Eats.Brand, f.card, 18)
+			if ok and type(row) == "table" then f.brandRow = row end
+		end
 		f.title = T.Para(f.card, "body", "white", 252, "bold") -- drawn by a T.Para line (wraps; the card grows)
 		f.line = T.Para(f.card, "sub", "muted", 272) -- drawn by a T.Para line (wraps; the card grows)
 		f.guide = T.Para(f.card, "sub", "white", 272, "medium") -- drawn by a T.Para line (wraps; the card grows)

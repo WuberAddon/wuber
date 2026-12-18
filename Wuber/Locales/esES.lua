@@ -4673,14 +4673,19 @@ L["Mage tip"] = "Consejo para magos"
 L["Hungry? A Mage can bring you food."] = "¿Hambre? Un mago te puede traer comida."
 L["Thirsty? A Mage can bring you water."] = "¿Sed? Un mago te puede traer agua."
 L["A Mage can bring you food and water."] = "Un mago te puede traer comida y agua."
-L["Wuber Eats: a Mage delivers food and water to you."] = "Wuber Eats: un mago te reparte comida y agua."
 L["Order from Wuber, and a Mage brings it wherever you are."] = "Pide desde Wuber y un mago te lo lleva estés donde estés."
 L["Food and water offers"] = "Ofertas de comida y agua"
 L["Show when Mages are delivering"] = "Mostrar cuando haya magos repartiendo"
 L["Wuber Eats: %d Mage delivering. Click to order."] = "Wuber Eats: %d mago repartiendo. Haz clic para pedir."
 L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats: %d magos repartiendo. Haz clic para pedir."
 
+-- (2.8.0) Wuber Eats, simpler: the gold Order buttons on the card and Change Mage on the order screen (UI.Eats.Card, UI.Eats.Shop)
+L["Order water"] = "Pedir agua"
+L["Order food"] = "Pedir comida"
+L["Change Mage"] = "Cambiar de mago"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Wuber Eats: a Mage delivers food and water to you."] = "Wuber Eats: un mago te reparte comida y agua."
 -- L["YOU ARE OPEN · riders see you in %s for %s"] = "ESTÁS ABIERTO · te ven en %s por %s"
 -- L["Heard by riders: %d asked in the last 10 minutes"] = "Oído por pasajeros: %d pidieron en los últimos 10 min"
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."

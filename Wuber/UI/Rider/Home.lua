@@ -1284,6 +1284,10 @@ local function buildHome(body)
 			s.listTop, s.emptyUnder = s.listTop + math.ceil(N(cn:GetStringHeight()) or 30) + 8, cn
 		end
 		if UI.FlightMap then local fh, fr = UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", #list == 0, not s.wide and (ud ~= nil or (s.forYou ~= nil and type(W.ForYou) == "function" and #(W.ForYou() or {}) > 0))) s.listTop = s.listTop + fh if fr then s.emptyUnder = fr end end
+		-- (2.8.0) the Wuber Eats card goes high, above the cards and the driver list, while there is no ride business on the
+		-- page (no search, no raid summons, no bounty of yours); else it keeps its place under them
+		local eatsEarly = (not f) and (not raid) and (not mine)
+		if eatsEarly and type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end
 		local deferForYou = (not f) and (not s.wide) and (ud ~= nil) and (#list > 0) and s.forYou ~= nil and type(CardsMod.layoutForYou) == "function"
 		if not deferForYou then
 			local fyH = (not f and s.forYou and type(CardsMod.layoutForYou) == "function") and CardsMod.layoutForYou(s, s.listTop) or 0
@@ -1349,7 +1353,7 @@ local function buildHome(body)
 			u.key = nil
 			u:Hide()
 		end
-			if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
+			if not eatsEarly and type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
 		do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
 		if UI.FlightMap and #list == 0 and not f then UI.FlightMap.EmptySlot(s, content, PAD) end
 		-- (2.3.2, E2) the card is gone because no driver serves the usual place: say so, no button

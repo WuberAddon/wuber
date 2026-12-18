@@ -45,15 +45,17 @@ local HELLO_WINDOW = 1800 -- the looks stop this long after a Mage opened
 local LOGIN_SETTLE = 60  -- a Mage heard this soon after login was open already (not a new opening)
 local CONJ_RECENT = 15   -- conjured food or water that left the bags this recently was what they sat down with
 local CHECK = 1          -- seconds between the shown card's checks
+local PIC = 56            -- (2.8.0) the gnome picture on the "Wuber Eats is here" card
 local MANA = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true, HUNTER = true }
 
 local WORDS = W.LWords(function() return {
 	food = W.L["Hungry? A Mage can bring you food."], -- drawn by a T.Para line (wraps; the card grows)
 	water = W.L["Thirsty? A Mage can bring you water."], -- drawn by a T.Para line (wraps; the card grows)
 	both = W.L["A Mage can bring you food and water."], -- drawn by a T.Para line (wraps; the card grows)
-	hello = W.L["Wuber Eats: a Mage delivers food and water to you."], -- drawn by a T.Para line (wraps; the card grows)
 	helloLine = W.L["Order from Wuber, and a Mage brings it wherever you are."], -- drawn by a T.Para line (wraps; the card grows)
 	order = W.L["Order"], -- drawn on a T.Pill (T.GrowPill: grows; the pills stack when they do not fit side by side)
+	orderFood = W.L["Order food"], -- (2.8.0) the food card's button (T.GrowPill: grows; the pills stack)
+	orderWater = W.L["Order water"], -- (2.8.0) the water card's button (T.GrowPill: grows; the pills stack)
 	notNow = W.L["Not now"], -- drawn on a T.Pill (T.GrowPill: grows; the pills stack when they do not fit side by side)
 } end)
 
@@ -274,6 +276,9 @@ local function buildCard()
 	f.card = T.Card(f, 300, 130, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent" })
 	f.card:SetAllPoints(f)
 	f.brandRow = Eats.Brand(f.card, 18)
+	-- (2.8.0) the gnome courier on the "Wuber Eats is here" card
+	f.pic = type(Eats.Picture) == "function" and Eats.Picture(f.card, PIC) or f.card:CreateTexture(nil, "ARTWORK")
+	f.pic:Hide()
 	f.brand, f.mark = f.brandRow.text, f.brandRow.mark
 	f.title = T.Para(f.card, "body", "white", 272, "bold") -- drawn by a T.Para line (wraps; the card grows)
 	f.line = T.Para(f.card, "sub", "muted", 272) -- drawn by a T.Para line (wraps; the card grows)
@@ -312,14 +317,26 @@ local function layout(c)
 	c.brandRow:ClearAllPoints()
 	c.brandRow:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
 	y = y + 18 + 8
-	local th = para(c.title, w - pad - 34, c.words.title) -- (room for the x)
+	-- (2.8.0) the "Wuber Eats is here" card: the gnome at the left, the words beside it
+	local x = pad
+	local picTop = y
+	if c.moment == "hello" then
+		c.pic:ClearAllPoints()
+		c.pic:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		c.pic:Show()
+		x = pad + PIC + 10
+	else
+		c.pic:Hide()
+	end
+	local th = para(c.title, w - x - 34, c.words.title) -- (room for the x)
 	c.title:ClearAllPoints()
-	c.title:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+	c.title:SetPoint("TOPLEFT", c, "TOPLEFT", x, -y)
 	y = y + th + 4
-	local lh = para(c.line, w - pad * 2, c.words.line)
+	local lh = para(c.line, w - x - pad, c.words.line)
 	c.line:ClearAllPoints()
-	c.line:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+	c.line:SetPoint("TOPLEFT", c, "TOPLEFT", x, -y)
 	y = y + lh + 10
+	if c.moment == "hello" then y = math.max(y, picTop + PIC + 10) end
 	c.order:ClearAllPoints()
 	c.order:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
 	c.notNow:ClearAllPoints()
@@ -378,9 +395,11 @@ end
 local function words(moment, kinds)
 	local n = #Eats.OpenCouriers()
 	local count = W.Plural(n, "%d Mage delivering", "%d Mages delivering") -- drawn by a T.Para line (wraps; the card grows)
-	if moment == "hello" then return { title = WORDS.hello, line = WORDS.helloLine } end
+	-- (2.8.0) the button says what it orders: Order food / Order water, "Order" for both
+	local order = (kinds.food and not kinds.water) and WORDS.orderFood or ((kinds.water and not kinds.food) and WORDS.orderWater or WORDS.order)
+	if moment == "hello" then return { title = WORDS.both, line = WORDS.helloLine, order = WORDS.order } end
 	local title = (kinds.food and kinds.water) and WORDS.both or (kinds.food and WORDS.food or WORDS.water)
-	return { title = title, line = count }
+	return { title = title, line = count, order = order }
 end
 
 local function show(moment, kinds)
@@ -388,6 +407,8 @@ local function show(moment, kinds)
 	st.card = c
 	c.moment, c.kinds = moment, kinds
 	c.words = words(moment, kinds)
+	c.order:SetLabel(c.words.order or WORDS.order)
+	T.Tip(c.order, c.words.order or WORDS.order)
 	place(c)
 	local d = data(true)
 	if d then

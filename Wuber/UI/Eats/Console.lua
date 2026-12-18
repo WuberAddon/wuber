@@ -42,6 +42,7 @@ local WORDS = W.LWords(function() return {
 	advert = W.L["Advertise deliveries"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	canMake = W.L["You can make"], -- drawn by a T.Para line (wraps; the console grows)
 	inBags = W.L["In your bags"], -- drawn by a T.Para line (wraps; the console grows)
+	more = W.L["More"], -- (2.8.0) drawn on a small T.Pill (T.GrowPill: grows)
 } end)
 Eats.CONSOLE_WORDS = WORDS
 
@@ -74,8 +75,8 @@ local function commitFee(con, text)
 	Eats.RefreshConsole()
 end
 
-local function pill(con, inner, text, what)
-	local b = T.Pill(con, text, "dark", inner, 40)
+local function pill(con, inner, text, what, style, h)
+	local b = T.Pill(con, text, style or "dark", inner, h or 40)
 	b:SetScript("OnClick", function() Eats.Safe("console " .. what, click, con, what) end)
 	b:Hide()
 	return b
@@ -86,8 +87,20 @@ local function build(holder, width)
 	local inner = width - 2 * PAD
 	con.width = width
 	con.status = T.Para(con, "sub", "muted", inner)
-	con.signup = pill(con, inner, WORDS.signup, "signup")
-	con.deliver = pill(con, inner, WORDS.off, "deliver")
+	-- (2.8.0) "Wuber Eats" at the top left, Delivering on/off as a small pill at the top right
+	con.brand = type(Eats.Brand) == "function" and Eats.Brand(con, 18) or CreateFrame("Frame", nil, con)
+	con.brand:Hide()
+	con.signup = pill(con, inner, WORDS.signup, "signup", "primary")
+	con.deliver = pill(con, 120, WORDS.off, "deliver", "dark", 26)
+	con.stockLine = T.Para(con, "body", "white", inner) -- (2.8.0) the bags on one line
+	con.more = T.Pill(con, WORDS.more, "dark", 72, 24)
+	con.more:SetScript("OnClick", function() Eats.Safe("console more", function()
+		if refuse(con) then return end
+		con.moreOpen = not con.moreOpen
+		Eats.RefreshConsole()
+	end) end)
+	T.Tip(con.more, WORDS.more)
+	con.more:Hide()
 	con.canMakeLabel = T.Para(con, "sub", "muted", inner, "medium")
 	con.canWater = T.Para(con, "sub", "white", inner)
 	con.canFood = T.Para(con, "sub", "white", inner)
@@ -97,7 +110,7 @@ local function build(holder, width)
 	con.waterReady = pill(con, inner, WORDS.water, "water")
 	con.foodLine = T.Para(con, "body", "white", inner)
 	con.foodReady = pill(con, inner, WORDS.food, "food")
-	con.feeLabel = T.Para(con, "sub", "muted", inner, "medium")
+	con.feeLabel = T.Para(con, "sub", "muted", inner - 170, "medium") -- (2.8.0) at the left of the fee box
 	con.feeCap = T.Para(con, "caption", "muted", inner)
 	con.fee = T.Field(con, 160, 32, { max = 16, get = function() return W.Money(Eats.Fee()) end,
 		onCommit = function(text) Eats.Safe("fee", commitFee, con, text) end })
@@ -111,7 +124,7 @@ local function build(holder, width)
 	end
 	-- (E5) the advert pill: the secure overlay over it posts; a click on the pill itself (no overlay: in combat, a wait,
 	-- no channel) only says why on the console
-	con.advert.pill = T.Pill(con.advert, WORDS.advert, "dark", inner, 40)
+	con.advert.pill = T.Pill(con.advert, WORDS.advert, "primary", inner, 40)
 	con.advert.pill:SetPoint("TOPLEFT", con.advert, "TOPLEFT", 0, 0)
 	con.advert.pill:SetScript("OnClick", function() Eats.Safe("console-advert", function() refuse(con) end) end)
 	-- (E5) the title: a label line, its tip says who counted it
@@ -195,7 +208,7 @@ local function drawAdvert(con, signed)
 		end
 	end
 	b:SetLabel(label)
-	b:SetStyle("dark")
+	b:SetStyle(plan and "primary" or "dark") -- (2.8.0) gold while it can post: the Mage's main action while waiting
 	if not plan then b.label:SetTextColor(T.RGB("muted")) end
 	h:SetSize(con.width - 2 * PAD, tonumber((b:GetHeight())) or 40)
 	b:Show()
@@ -220,25 +233,118 @@ local function drawTitle(con, signed)
 	h:Show()
 end
 
+-- (2.8.0) the Mage has an order going (one waiting for an answer, or accepted): it goes on top and the rest folds
+local function busy()
+	if type(Eats.Offers) ~= "function" then return false end
+	for _, o in ipairs(Eats.Offers() or {}) do
+		if o.state == "waiting" or o.state == "accepted" then return true end
+	end
+	return false
+end
+
+-- (2.8.0, the V4 design) top: "Wuber Eats" and Delivering on/off; an order going: the order, the hand-over and the map
+-- first; else the bags on one line, the fee on one row and Advertise deliveries in gold; More: You can make, the cap line
+-- and the title (with an order going also the bags, the fee and the advert)
 local function draw(con)
 	local y = PAD
 	local on = Eats.IsOn()
 	local signed = on and Eats.SignedUp()
 	local s = signed and Eats.Stock() or nil
+	local inner = con.width - 2 * PAD
 	if not on then
 		local state, why = Eats.State()
 		y = line(con, con.status, state == "off" and WORDS.off2 or (why == "error" and Eats.CARD_WORDS and Eats.CARD_WORDS.broken) or WORDS.unavailable, y)
 	else
 		y = line(con, con.status, con.combat and WORDS.combat or nil, y)
 	end
-	y = place(con, con.signup, on and not signed, y)
+	-- the top row
+	if on then
+		con.brand:ClearAllPoints()
+		con.brand:SetPoint("TOPLEFT", con, "TOPLEFT", PAD, -y)
+		con.brand:Show()
+	else
+		con.brand:Hide()
+	end
+	local rowH = on and 18 or 0
 	if signed then
 		con.deliver:SetLabel(Eats.Delivering() and WORDS.on or WORDS.off)
 		con.deliver:SetStyle(Eats.Delivering() and "violet" or "dark")
+		T.Tip(con.deliver, (Eats.CARD_WORDS and Eats.CARD_WORDS.mage) or WORDS.on) -- ("Deliver as a Mage")
+		T.GrowPill(con.deliver)
+		con.deliver:ClearAllPoints()
+		con.deliver:SetPoint("TOPRIGHT", con, "TOPRIGHT", -PAD, -(y - 4))
+		con.deliver:Show()
+		rowH = math.max(rowH, (tonumber((con.deliver:GetHeight())) or 26) - 4)
+	else
+		con.deliver:Hide()
 	end
-	y = place(con, con.deliver, signed, y)
+	if rowH > 0 then y = y + rowH + GAP end
+	y = place(con, con.signup, on and not signed, y)
+	local going = signed and busy()
+	local more = signed and con.moreOpen
+	-- the order, the hand-over and the map (filled and sized by their screens)
+	if type(Eats.DrawOffers) == "function" then Eats.DrawOffers(con.offer, inner) end
+	if type(Eats.DrawHandover) == "function" then Eats.DrawHandover(con.handover, inner) end
+	if type(Eats.DrawTrack) == "function" then Eats.DrawTrack(con.track, inner) end
+	for _, name in ipairs({ "offer", "handover", "track" }) do
+		local f = con[name]
+		if f:IsShown() then y = place(con, f, true, y) end
+	end
+	-- the bags
+	local showStock = signed and (not going or more)
+	for _, fs in ipairs(con.bagLines) do fs:Hide() end
+	con.waterLine:Hide()
+	con.foodLine:Hide()
+	if showStock and s and not s.byHand then
+		con.waterReady:Hide()
+		con.foodReady:Hide()
+		y = line(con, con.bagsLabel, WORDS.inBags, y)
+		local parts = {}
+		for _, r in ipairs(bagRows(s)) do parts[#parts + 1] = (Eats.ItemName(r.id) or "") .. " " .. tostring(r.count) end
+		if #parts == 0 then
+			parts[1] = stockLine(s, "water")
+			parts[2] = stockLine(s, "food")
+		end
+		y = line(con, con.stockLine, table.concat(parts, " \194\183 "), y)
+	elseif showStock and s then
+		con.bagsLabel:Hide()
+		con.stockLine:Hide()
+		y = line(con, con.waterLine, stockLine(s, "water"), y)
+		con.waterReady:SetStyle(Eats.Ready("water") and "violet" or "dark")
+		y = place(con, con.waterReady, true, y)
+		y = line(con, con.foodLine, stockLine(s, "food"), y)
+		con.foodReady:SetStyle(Eats.Ready("food") and "violet" or "dark")
+		y = place(con, con.foodReady, true, y)
+	else
+		con.bagsLabel:Hide()
+		con.stockLine:Hide()
+		con.waterReady:Hide()
+		con.foodReady:Hide()
+	end
+	-- the fee: its label at the left, the box at the right
+	if showStock then
+		if type(con.fee.Sync) == "function" then con.fee:Sync() end
+		con.fee:ClearAllPoints()
+		con.fee:SetPoint("TOPRIGHT", con, "TOPRIGHT", -PAD, -y)
+		con.fee:Show()
+		con.feeLabel:ClearAllPoints()
+		con.feeLabel:SetPoint("TOPLEFT", con, "TOPLEFT", PAD, -(y + 8))
+		con.feeLabel:SetPoint("TOPRIGHT", con, "TOPRIGHT", -(PAD + 170), -(y + 8))
+		local lh = tonumber(con.feeLabel:SetPara(WORDS.fee)) or 14
+		con.feeLabel:Show()
+		y = y + math.max((tonumber((con.fee:GetHeight())) or 32), lh + 8) + GAP
+	else
+		con.feeLabel:Hide()
+		con.fee:Hide()
+	end
+	-- Advertise deliveries (gold while it can post)
+	drawAdvert(con, signed and (not going or more))
+	if con.advert:IsShown() then y = place(con, con.advert, true, y) end
+	-- More
+	if signed then T.GrowPill(con.more) end
+	y = place(con, con.more, signed, y)
 	local wMake, fMake = nil, nil
-	if signed and Eats.RANKS and type(Eats.CanMake) == "function" then
+	if more and Eats.RANKS and type(Eats.CanMake) == "function" then
 		local mw = Eats.CanMake("water")
 		local mf = Eats.CanMake("food")
 		if type(mw) == "number" and mw >= 1 then
@@ -251,53 +357,9 @@ local function draw(con)
 	y = line(con, con.canMakeLabel, (wMake or fMake) and WORDS.canMake or nil, y)
 	y = line(con, con.canWater, wMake, y)
 	y = line(con, con.canFood, fMake, y)
-	for _, fs in ipairs(con.bagLines) do fs:Hide() end
-	if signed and s and not s.byHand then
-		con.waterReady:Hide()
-		con.foodReady:Hide()
-		local rows = bagRows(s)
-		y = line(con, con.bagsLabel, WORDS.inBags, y)
-		if #rows > 0 then
-			con.waterLine:Hide()
-			con.foodLine:Hide()
-			for i, r in ipairs(rows) do
-				local fs = con.bagLines[i]
-				if not fs then
-					fs = T.Para(con, "body", "white", con.width - 2 * PAD)
-					con.bagLines[i] = fs
-				end
-				y = line(con, fs, (Eats.ItemName(r.id) or "") .. "  " .. tostring(r.count), y)
-			end
-		else
-			y = line(con, con.waterLine, stockLine(s, "water"), y)
-			y = line(con, con.foodLine, stockLine(s, "food"), y)
-		end
-	else
-		con.bagsLabel:Hide()
-		y = line(con, con.waterLine, signed and stockLine(s, "water") or nil, y)
-		if signed then con.waterReady:SetStyle(Eats.Ready("water") and "violet" or "dark") end
-		y = place(con, con.waterReady, signed and s.byHand, y)
-		y = line(con, con.foodLine, signed and stockLine(s, "food") or nil, y)
-		if signed then con.foodReady:SetStyle(Eats.Ready("food") and "violet" or "dark") end
-		y = place(con, con.foodReady, signed and s.byHand, y)
-	end
-	y = line(con, con.feeLabel, signed and WORDS.fee or nil, y)
-	y = line(con, con.feeCap, signed and WORDS.feeCap or nil, y)
-	if signed and type(con.fee.Sync) == "function" then con.fee:Sync() end
-	y = place(con, con.fee, signed, y)
-	-- (UI.Eats.Handover) the hand-over of an accepted order fills console.handover: shown and sized there, else hidden
-	if type(Eats.DrawHandover) == "function" then Eats.DrawHandover(con.handover, con.width - 2 * PAD) end
-	-- (UI.Eats.Shop) the Mage's offers fill console.offer: shown and sized there, hidden when there are none
-	if type(Eats.DrawOffers) == "function" then Eats.DrawOffers(con.offer, con.width - 2 * PAD) end
-	-- (E5) the buyer's pin on an accepted order, the advert pill, the title
-	if type(Eats.DrawTrack) == "function" then Eats.DrawTrack(con.track, con.width - 2 * PAD) end
-	drawAdvert(con, signed)
-	drawTitle(con, signed)
-	-- (the holders keep their place under the fee; a later screen shows and sizes them)
-	for _, name in ipairs(HOLDERS) do
-		local f = con[name]
-		if f:IsShown() then y = place(con, f, true, y) end
-	end
+	y = line(con, con.feeCap, more and WORDS.feeCap or nil, y)
+	drawTitle(con, more)
+	if con.title:IsShown() then y = place(con, con.title, true, y) end
 	con:SetHeight(math.max(y - GAP + PAD, 2 * PAD))
 	con:Show()
 end

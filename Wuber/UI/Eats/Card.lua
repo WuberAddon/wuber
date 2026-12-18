@@ -2,15 +2,19 @@
 -- Purpose: The Wuber Eats card on Ride home (the Eats design, "Answer 1" A and B; Q2 A: a card, no fourth tab): three
 --   states that do not take orders: unavailable (greyed: "Wuber Eats is unavailable on this client" or "... (it hit an
 --   error)", one plain reason, a Details line with the login probe's answers), off ("Wuber Eats is off (Settings)") and
---   hidden (the card setting WuberDB.eatsCard = false: no card); and the working card (on): "Thirsty? A Mage can bring
---   it." with how many Mages deliver, a tap opens the buyer's screens (UI.Eats.Shop: list, sheet, status) inside the
---   card; a Mage also gets "Deliver as a Mage" (the Mage console, UI.Eats.Console, inside the card). With Eats on the
+--   hidden (the card setting WuberDB.eatsCard = false: no card); and the working card (on). (2.8.0, the V4 design: one
+--   gold main action per screen, the gnome courier) The buyer's first look: the gnome picture with "Wuber Eats", "A Mage
+--   can bring you food and water." and how many Mages deliver, then "Order water" / "Order food" (the kinds a Mage
+--   brings), which open the order screen (UI.Eats.Shop) on the best Mage with one stack chosen; the order screen has
+--   "Wuber Eats" and a small Back at the top. A Mage: the gnome with "Deliver it with Wuber Eats: ..." and Start
+--   delivering, then the Mage console (UI.Eats.Console) straight away while delivering. With Eats on the
 --   card shows only when there is something to do: Mages delivering, an order, the "Orders aren't getting through"
 --   line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it:
 --   no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
 -- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS, Eats.CourierOffers, Eats.OpenCouriers,
---   Eats.OpenOrder, Eats.Mark, Eats.Brand
--- Internals: WORDS, REASON, PAD, GAP, cards, wantMage, buildOn, build, line, detailsText, draw, drawOn, redraw, relayout, slot
+--   Eats.OpenOrder, Eats.Mark, Eats.Brand, Eats.Picture
+-- Internals: WORDS, REASON, PAD, GAP, PIC, cards, wantMage, applyOrder, buildOn, build, line, detailsText, hero, orderButtons, draw,
+--   drawOn, redraw, relayout, slot
 -- Uses: Eats.Core, Eats.Switch, Eats.Probe
 -- Later: UI.Rider.Home (Eats.HomeSlot through W.Eats, guarded), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console
 --   (Eats.Console), Eats.Order (Eats.MyOrder, Eats.Silent), Eats.Mage (Eats.Couriers, Eats.IsMage): all looked up at
@@ -27,15 +31,20 @@ if not Eats.ENABLED then return end
 local T = W.Theme
 
 local PAD, GAP = 14, 6
+local PIC = 64 -- (2.8.0) the gnome picture on the first look
 
 local WORDS = W.LWords(function() return {
 	unavailable = W.L["Wuber Eats is unavailable on this client"], -- drawn by a T.Para line (wraps; the card grows)
 	broken = W.L["Wuber Eats is unavailable on this client (it hit an error)"], -- drawn by a T.Para line (wraps; the card grows)
 	off = W.L["Wuber Eats is off (Settings)"], -- drawn by a T.Para line (wraps; the card grows)
 	details = W.L["Details"], -- drawn by a T.Para line (wraps; the card grows)
-	title = W.L["Thirsty? A Mage can bring it."], -- drawn by a T.Para line (wraps; the card grows)
-	mage = W.L["Deliver as a Mage"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	title = W.L["A Mage can bring you food and water."], -- (2.8.0) drawn by a T.Para line beside the gnome (wraps; the card grows)
+	mageLine = W.L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."], -- (2.8.0) the Mage's first look, a T.Para line (wraps)
+	mage = W.L["Deliver as a Mage"], -- (tooltip of the console's Delivering pill since 2.8.0)
 	start = W.L["Start delivering"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	orderWater = W.L["Order water"], -- (2.8.0) drawn on a half-width T.Pill (T.Box: grows, then wraps)
+	orderFood = W.L["Order food"], -- (2.8.0) drawn on a half-width T.Pill (T.Box: grows, then wraps)
+	back = W.L["Back"], -- (2.8.0) the small Back at the top of the order screen (T.Pill, grows)
 	combat = W.L["After combat"], -- drawn by a T.Para line (wraps; the card grows)
 } end)
 -- the plain reason for each core probe item (Eats.probe.reason)
@@ -48,6 +57,7 @@ Eats.CARD_WORDS = WORDS
 
 local cards = {} -- every card made (one per holder), redrawn on EATS and SETTINGS
 local wantMage = false -- set by Eats.OpenMage() so the console opens even before conjuring or signing up
+local applyOrder -- (2.8.0) the order screen opened on a card (defined below; the card's Order buttons call it)
 local wantOrder = nil -- (2.7.7) set by Eats.OpenOrder() for a card drawn after it: { kinds = { water, food } | false }
 
 -- (2.7.7) Eats.CourierOffers(c, kind) -> true when one Mage heard (an Eats.Couriers row) offers that kind ("water" | "food"):
@@ -81,18 +91,26 @@ end
 
 -- (2.7.7) the Wuber Eats mark: Wuber's own round face in a gold ring (the Wuber colours). A stand-in drawn from what the addon
 -- has: when a Wuber Eats logo is chosen it goes here, and every card and the minimap mark show it. size: its width and height.
+-- (2.8.0) the gnome courier's head: Media/eats_head_flat (the head drawn flat, readable at 16-24 px) up to 24 px, the
+-- painted head (Media/eats_head, in a gold ring) above
 function Eats.Mark(parent, size)
 	size = tonumber(size) or 18
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetSize(size, size)
-	f.ring = T.Circle(f, size, "gold", "ARTWORK", 0)
-	f.ring:SetPoint("CENTER", f, "CENTER")
-	f.disc = T.Circle(f, size - 3, "black", "ARTWORK", 1)
-	f.disc:SetPoint("CENTER", f, "CENTER")
-	f.face = T.Tex(f, "minimap", "ARTWORK", 2)
-	f.face:SetSize(size - 4, size - 4)
-	f.face:SetPoint("CENTER", f, "CENTER")
+	f.face = f:CreateTexture(nil, "ARTWORK", nil, 2)
+	f.face:SetTexture(T.MEDIA .. (size <= 24 and "eats_head_flat" or "eats_head"))
+	f.face:SetAllPoints(f)
 	return f
+end
+
+-- (2.8.0) Eats.Picture(parent, size) -> the gnome courier with the flask and the bread (Media/eats_gnome, rounded corners):
+-- the picture of the Ride home card, the Mage's first look and the "Wuber Eats is here" card
+function Eats.Picture(parent, size)
+	size = tonumber(size) or 64
+	local t = parent:CreateTexture(nil, "ARTWORK", nil, 1)
+	t:SetTexture(T.MEDIA .. "eats_gnome")
+	t:SetSize(size, size)
+	return t
 end
 
 -- (2.7.7) "Wuber Eats" with the mark, the line at the top of every Eats card: the name players learn. Never translated (a
@@ -137,7 +155,41 @@ local function buildOn(card)
 	end) end)
 	card.tap:Hide()
 	T.Tip(card.tap, WORDS.title)
-	card.mageBtn = T.Pill(card, WORDS.mage, "dark", inner, 36)
+	-- (2.8.0) the first look: the gnome, "Wuber Eats", the line and the count beside it; the gold main buttons under
+	card.pic = Eats.Picture(card, PIC)
+	card.pic:Hide()
+	card.heroName = T.Para(card, "body", "white", inner - PIC - 12, "bold")
+	card.heroLine = T.Para(card, "sub", "white", inner - PIC - 12)
+	card.heroCount = T.Para(card, "caption", "muted", inner - PIC - 12)
+	local function order(kinds)
+		return function() Eats.Safe("card-order", function()
+			if W.InCombat() then card.note = WORDS.combat else applyOrder(card, kinds) end
+			Eats.RefreshCard()
+		end) end
+	end
+	card.orderWater = T.Pill(card, WORDS.orderWater, "primary", inner, 36)
+	card.orderWater:SetScript("OnClick", order({ water = true }))
+	T.Tip(card.orderWater, WORDS.orderWater)
+	card.orderWater:Hide()
+	card.orderFood = T.Pill(card, WORDS.orderFood, "primary", inner, 36)
+	card.orderFood:SetScript("OnClick", order({ food = true }))
+	T.Tip(card.orderFood, WORDS.orderFood)
+	card.orderFood:Hide()
+	-- (2.8.0) Back at the top right of the order screen: to the card (an order that ended is put away)
+	card.back = T.Pill(card, WORDS.back, "dark", 64, 24)
+	card.back:SetScript("OnClick", function() Eats.Safe("card-back", function()
+		if W.InCombat() then card.note = WORDS.combat
+		else
+			card.note = nil
+			local sh = card.shop
+			if sh and type(sh.goBack) == "function" then sh.goBack() end
+			card.isOpen = false
+		end
+		Eats.RefreshCard()
+	end) end)
+	T.Tip(card.back, WORDS.back)
+	card.back:Hide()
+	card.mageBtn = T.Pill(card, WORDS.start, "primary", inner, 36)
 	card.mageBtn:SetScript("OnClick", function() Eats.Safe("card-mage", function()
 		if W.InCombat() then
 			card.note = WORDS.combat
@@ -154,7 +206,7 @@ local function buildOn(card)
 		Eats.RefreshCard()
 	end) end)
 	card.mageBtn:Hide()
-	T.Tip(card.mageBtn, WORDS.mage)
+	T.Tip(card.mageBtn, WORDS.start)
 	card.shopHolder = CreateFrame("Frame", nil, card)
 	card.shopHolder:SetSize(inner, 1)
 	card.shopHolder:Hide()
@@ -211,7 +263,8 @@ local function place(card, f, h, y)
 end
 
 local function hideOn(card)
-	for _, k in ipairs({ "tap", "offTap", "mageBtn", "shopHolder", "conHolder", "noteLine", "brand" }) do
+	for _, k in ipairs({ "tap", "offTap", "mageBtn", "shopHolder", "conHolder", "noteLine", "brand", "pic", "heroName", "heroLine",
+		"heroCount", "orderWater", "orderFood", "back" }) do
 		if card[k] then card[k]:Hide() end
 	end
 end
@@ -232,12 +285,12 @@ end
 
 -- (2.7.7) the order screen open on this card: with kinds, the sheet of the Mage who has them with one stack of each chosen;
 -- without, the list of Mages
-local function applyOrder(card, kinds)
+function applyOrder(card, kinds)
 	card.isOpen, card.note = true, nil
 	if not card.shop and type(Eats.ShopDraw) == "function" then Eats.ShopDraw(card, card.shopHolder, card.inner) end
 	local st = card.shop and card.shop.st
 	if not st then return end
-	st.note = nil
+	st.note, st.more, st.changing = nil, false, nil
 	local c = type(kinds) == "table" and pickMage(kinds) or nil
 	if c then
 		st.mode, st.mage, st.waterId, st.foodId = "sheet", c.key, nil, nil
@@ -248,14 +301,65 @@ local function applyOrder(card, kinds)
 	end
 end
 
+-- (2.8.0) the first look: the gnome picture with "Wuber Eats", the line and the count beside it; returns the y below it
+local function hero(card, text, count, y)
+	card.pic:ClearAllPoints()
+	card.pic:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
+	card.pic:Show()
+	local x, ty = PAD + PIC + 12, y
+	local r, g, b = T.RGB("gold")
+	local parts = { { card.heroName, ("Wuber |cff%02x%02x%02xEats|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)), 2 },
+		{ card.heroLine, text, 2 }, { card.heroCount, count, 0 } }
+	for _, p in ipairs(parts) do
+		local fs, t = p[1], p[2]
+		if t and t ~= "" then
+			fs:ClearAllPoints()
+			fs:SetPoint("TOPLEFT", card, "TOPLEFT", x, -ty)
+			fs:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -ty)
+			ty = ty + (tonumber(fs:SetPara(t)) or 14) + p[3]
+			fs:Show()
+		else
+			fs:Hide()
+		end
+	end
+	return math.max(y + PIC, ty) + GAP + 2
+end
+
+-- (2.8.0) the gold main buttons under the first look: Order water and Order food side by side (only the kinds a Mage brings;
+-- one alone is full width; side by side they share the row, a long word wraps in its own pill)
+local function orderButtons(card, water, food, y)
+	local inner = card.inner
+	local both = water and food
+	local hw = both and math.floor((inner - GAP) / 2) or inner
+	local x = PAD
+	local h = 0
+	for _, it in ipairs({ { card.orderWater, water }, { card.orderFood, food } }) do
+		local b, on = it[1], it[2]
+		if on then
+			b:SetWidth(hw)
+			b:SetLabel(b == card.orderWater and WORDS.orderWater or WORDS.orderFood)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", card, "TOPLEFT", x, -y)
+			b:Show()
+			h = math.max(h, tonumber((b:GetHeight())) or 36)
+			x = x + hw + GAP
+		else
+			b:Hide()
+		end
+	end
+	return h > 0 and (y + h + GAP) or y
+end
+
 -- the working card (Eats on): nothing to do = no card
 local function drawOn(card)
-	local n = #Eats.OpenCouriers()
+	local open = Eats.OpenCouriers()
+	local n = #open
 	local order = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
 	local dismissed = card.shop and card.shop.st and card.shop.st.dismissed
 	local showOrder = order and (order.state == "waiting" or order.state == "accepted" or order.id ~= dismissed)
+	local live = order and (order.state == "waiting" or order.state == "accepted")
 	local silentText = type(Eats.SilentText) == "function" and Eats.SilentText() or nil
-	-- (a Mage sees "Deliver as a Mage" once signed up, carrying conjured food/water, knowing a Conjure spell, or opened from Settings)
+	-- (a Mage gets the Mage side once signed up, carrying conjured food/water, knowing a Conjure spell, or opened from Settings)
 	local canConjure = type(Eats.CanMake) == "function" and ((tonumber((Eats.CanMake("water"))) or 0) > 0 or (tonumber((Eats.CanMake("food"))) or 0) > 0)
 	local isMage = type(Eats.IsMage) == "function" and Eats.IsMage() and (Eats.SignedUp() or not Eats.Stock().byHand or canConjure or card.mageOpen)
 	if n == 0 and not showOrder and not silentText and not isMage then
@@ -274,38 +378,77 @@ local function drawOn(card)
 		Eats.Safe("card-order", applyOrder, card, want.kinds)
 	end
 	if card.offTap then card.offTap:Hide() end
+	card.tap:Hide() -- (2.8.0) no hidden tap: the card's buttons say what they do
+	local delivering = type(Eats.Delivering) == "function" and Eats.Delivering()
+	if isMage and delivering then card.mageOpen = true end
+	local mageConsole = isMage and card.mageOpen and type(Eats.Console) == "function"
+	local screen = not isMage and (card.isOpen or showOrder)
 	local y = PAD
-	card.brand:ClearAllPoints()
-	card.brand:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
-	card.brand:Show()
-	y = y + (tonumber((card.brand:GetHeight())) or 18) + GAP
-	local top = y
-	y = line(card, card.title, WORDS.title, y)
-	local count = n > 0 and W.Plural(n, "%d Mage delivering", "%d Mages delivering") or nil -- drawn by a T.Para line (wraps; the card grows)
-	y = line(card, card.reason, count, y)
-	card.tap:ClearAllPoints()
-	card.tap:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -top + PAD)
-	card.tap:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, -top + PAD)
-	card.tap:SetHeight(math.max(1, y - top))
-	card.tap:Show()
+	-- the top: the first look (the gnome) or, on the order screen, "Wuber Eats" with Back at the right
+	if screen then
+		card.pic:Hide()
+		card.heroName:Hide()
+		card.heroLine:Hide()
+		card.heroCount:Hide()
+		card.brand:ClearAllPoints()
+		card.brand:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
+		card.brand:Show()
+		local bh = tonumber((card.brand:GetHeight())) or 18
+		if not live then
+			T.GrowPill(card.back)
+			card.back:ClearAllPoints()
+			card.back:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -y + 3)
+			card.back:Show()
+			bh = math.max(bh, (tonumber((card.back:GetHeight())) or 24) - 3)
+		else
+			card.back:Hide()
+		end
+		y = y + bh + GAP
+	elseif mageConsole then
+		card.brand:Hide()
+		card.back:Hide()
+		card.pic:Hide()
+		card.heroName:Hide()
+		card.heroLine:Hide()
+		card.heroCount:Hide()
+	else
+		card.brand:Hide()
+		card.back:Hide()
+		local count = (not isMage and n > 0) and W.Plural(n, "%d Mage delivering", "%d Mages delivering") or nil -- drawn by a T.Para line (wraps; the card grows)
+		y = hero(card, isMage and WORDS.mageLine or WORDS.title, count, y)
+	end
+	card.title:Hide()
+	card.reason:Hide()
 	y = line(card, card.detailsLabel, silentText, y)
 	y = line(card, card.details, silentText and detailsText(nil) or nil, y)
 	local shopH = 0
-	if (card.isOpen or showOrder) and type(Eats.ShopDraw) == "function" then
+	if screen and type(Eats.ShopDraw) == "function" then
 		shopH = Eats.ShopDraw(card, card.shopHolder, card.inner) or 0
 	end
 	y = place(card, card.shopHolder, shopH, y)
-	if isMage then
-		local startMode = not (type(Eats.Delivering) == "function" and Eats.Delivering()) and not card.mageOpen
-		local label = startMode and WORDS.start or WORDS.mage
-		card.mageBtn:SetLabel(label)
-		T.Tip(card.mageBtn, label)
+	-- the buyer's gold main buttons on the first look
+	if not isMage and not screen then
+		local water, food = false, false
+		for _, c in ipairs(open) do
+			water = water or Eats.CourierOffers(c, "water")
+			food = food or Eats.CourierOffers(c, "food")
+		end
+		y = orderButtons(card, water, food, y)
+	else
+		card.orderWater:Hide()
+		card.orderFood:Hide()
+	end
+	-- the Mage: Start delivering in gold on the first look, else the console straight away
+	if isMage and not mageConsole then
+		card.mageBtn:SetLabel(WORDS.start)
+		card.mageBtn:SetStyle("primary")
+		T.Tip(card.mageBtn, WORDS.start)
 		y = place(card, card.mageBtn, tonumber((card.mageBtn:GetHeight())) or 36, y)
 	else
 		card.mageBtn:Hide()
 	end
 	local conH = 0
-	if isMage and card.mageOpen and type(Eats.Console) == "function" then
+	if mageConsole then
 		local con = Eats.Console(card.conHolder, card.inner)
 		if con then
 			con:ClearAllPoints()
