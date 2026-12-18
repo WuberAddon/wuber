@@ -1150,6 +1150,9 @@ function DR.DefaultAdvertLine()
 end
 
 function DR.CheckAdvert()
+	local now = GetTime()
+	if DR.adReminded and DR.adDue and now - (DR.lastAdCheck or -100) < 5 then return end
+	DR.lastAdCheck = now
 	local due = DR.AdvertDue()
 	DR.adDue = due or nil
 	if due and not DR.adReminded then

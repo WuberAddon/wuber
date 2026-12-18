@@ -954,6 +954,7 @@ end
 
 -- (Drive.Chat's DR.Pending) the "Get Wuber" whispers asked for, after the ride's own.
 function DR.GetAppOwed(out)
+	if type(DR.customers) ~= "table" or next(DR.customers) == nil then return out end
 	local list = call("Sorted")
 	for _, c in ipairs(type(list) == "table" and list or {}) do
 		if type(c) == "table" and c.getapp and DR.GetAppState(c) == "queued" then out[#out + 1] = { c = c, kind = "getapp" } end

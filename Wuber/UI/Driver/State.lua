@@ -782,13 +782,15 @@ function D.PaintAdvert(v, online)
 	local b = v and v.advert
 	if not b then return end
 	if not online then
+		b.wuberAdvertReady = false
 		b:SetLabel(W.L["Advertise"])
 		b:SetStyle("dark")
 		b:SetActive(false)
 		return
 	end
 	local plan, why, wait = D.AdvertPlan()
-	if plan then
+	local ready = plan ~= nil
+	if ready then
 		-- quiet like its neighbours (round 7: gold is the big button's); a due reminder glows violet
 		local due = dr("AdvertDue") == true
 		b:SetLabel(due and W.L["Advertise!"] or W.L["Advertise"])
@@ -809,6 +811,10 @@ function D.PaintAdvert(v, online)
 		-- paused for the crew: greyed (disabled), as Open is while closed with the crew short; its tip and a click say why
 		b:SetActive(why ~= "crew")
 		if why ~= "crew" then b.label:SetTextColor(T.RGB("muted")) end
+	end
+	if b.wuberAdvertReady ~= ready then
+		b.wuberAdvertReady = ready
+		if not inCombat() and W.UI and type(W.UI.SyncSecure) == "function" then call(W.UI.SyncSecure) end
 	end
 end
 
