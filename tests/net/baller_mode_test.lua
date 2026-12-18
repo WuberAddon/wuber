@@ -104,10 +104,8 @@ test("baller mode: real parent state button visible, topmost, clickable, and <2s
 	ok(not (s.pay.dim and s.pay.dim:IsShown()), "stranger dim overlay is hidden")
 	ok(s.ballerBtn.label and s.ballerBtn.label:GetText() == "BALLER MODE", "button label is BALLER MODE")
 
-	-- Click the real button via its OnClick handler
-	local onClick = s.ballerBtn:GetScript("OnClick")
-	ok(type(onClick) == "function", "BALLER MODE button has OnClick handler")
-	onClick(s.ballerBtn, "LeftButton")
+	-- Click the real button via Client:clickOn
+	rider:clickOn(s.ballerBtn)
 	w:advance(0.05)
 
 	eq(W.BallerOn(), true, "clicking real button enables BALLER MODE")
@@ -129,7 +127,7 @@ test("baller mode: real parent state button visible, topmost, clickable, and <2s
 	end
 
 	-- Clicking again undoes BALLER MODE
-	onClick(s.ballerBtn, "LeftButton")
+	rider:clickOn(s.ballerBtn)
 	w:advance(0.05)
 	eq(W.BallerOn(), false, "second click undoes BALLER MODE")
 	ok(tostring(s.pay.big:GetText()):find("50s", 1, true), "pay card big amount reverts to 50s")
