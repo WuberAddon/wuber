@@ -1149,7 +1149,7 @@ return {
 	{ id = "Drive <Button> @Window.lua", screen = "whatsnew" },
 	{ id = "[circle] <Button> @Minimap.lua", screen = "whatsnew" },
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "whatsnew" },
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "whatsnew" },
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "whatsnew" },
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "whatsnew" },
 	{ id = "[signal] <Frame> @Phone.lua", screen = "whatsnew_list" },
 	{ id = "Wide <Button> @Phone.lua", screen = "whatsnew_list" },
@@ -1262,7 +1262,7 @@ return {
 	{ id = "[circle] <Button> @Minimap.lua", screen = "settings_undo_news" },
 	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "settings_undo_news" },
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "settings_undo_news" },
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "settings_undo_news" },
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "settings_undo_news" },
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "settings_undo_news" },
 	{ id = "Undo <Button> @Toasts.lua", screen = "settings_undo_news" },
 	{ id = "[signal] <Frame> @Phone.lua", screen = "toast_long" },
@@ -1281,7 +1281,7 @@ return {
 	{ id = "[circle] <Button> @Minimap.lua", screen = "toast_long" },
 	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "toast_long" },
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "toast_long" },
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "toast_long" },
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "toast_long" },
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "toast_long" },
 	{ id = "Undo <Button> @Toasts.lua", screen = "toast_long" },
 	{ id = "[signal] <Frame> @Phone.lua", screen = "toast_longword" },
@@ -1300,7 +1300,7 @@ return {
 	{ id = "[circle] <Button> @Minimap.lua", screen = "toast_longword" },
 	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "toast_longword" },
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "toast_longword" },
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "toast_longword" },
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "toast_longword" },
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "toast_longword" },
 	{ id = "Undo <Button> @Toasts.lua", screen = "toast_longword" },
 	{ id = "[signal] <Frame> @Phone.lua", screen = "toast_long_stack" },
@@ -1319,7 +1319,7 @@ return {
 	{ id = "[circle] <Button> @Minimap.lua", screen = "toast_long_stack" },
 	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "toast_long_stack" },
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "toast_long_stack" },
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "toast_long_stack" },
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "toast_long_stack" },
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "toast_long_stack" },
 	{ id = "Undo <Button> @Toasts.lua", screen = "toast_long_stack" },
 	{ id = "[signal] <Frame> @Phone.lua", screen = "messages_line_greet" },
@@ -1351,7 +1351,7 @@ return {
 	{ id = "Save <Button> @Messages.lua", screen = "messages_line_greet" },
 	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "messages_line_greet" },
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "messages_line_greet" },
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "messages_line_greet" },
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "messages_line_greet" },
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "messages_line_greet" },
 	{ id = "Undo <Button> @Toasts.lua", screen = "messages_line_greet" },
 	{ id = "[signal] <Frame> @Phone.lua", screen = "messages_line_pay" },
@@ -1382,7 +1382,7 @@ return {
 	{ id = "Reset to default <Button> @Messages.lua", screen = "messages_line_pay" },
 	{ id = "Save <Button> @Messages.lua", screen = "messages_line_pay" },
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "messages_line_pay" },
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "messages_line_pay" },
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "messages_line_pay" },
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "messages_line_pay" },
 	{ id = "[signal] <Frame> @Phone.lua", screen = "messages_line_next" },
 	{ id = "Wide <Button> @Phone.lua", screen = "messages_line_next" },
@@ -1412,7 +1412,7 @@ return {
 	{ id = "Reset to default <Button> @Messages.lua", screen = "messages_line_next" },
 	{ id = "Save <Button> @Messages.lua", screen = "messages_line_next" },
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "messages_line_next" },
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "messages_line_next" },
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "messages_line_next" },
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "messages_line_next" },
 	{ id = "[signal] <Frame> @Phone.lua", screen = "simple_home" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "simple_home" },
@@ -2685,7 +2685,7 @@ return {
 	{ id = "Clickers <Button> @Window.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Undercity <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(long text) <Button> @Cards.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2772,7 +2772,7 @@ return {
 	{ id = "Sound and effects <Button> @Find.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Undo <Button> @Toasts.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "curseforge.com/wow/addons/wuber <Frame> @Panel.lua", screen = "feedback_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -3921,7 +3921,7 @@ return {
 	{ id = "Clickers <Button> @Window.lua", screen = "toast_stay_prompt" },
 	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "toast_stay_prompt" },
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "toast_stay_prompt" },
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "toast_stay_prompt" },
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "toast_stay_prompt" },
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "toast_stay_prompt" },
 	{ id = "Feathermoon Stronghold <Button> @Home.lua", screen = "toast_stay_prompt" },
 	{ id = "(long text) <Button> @Cards.lua", screen = "toast_stay_prompt" },
@@ -4008,7 +4008,7 @@ return {
 	{ id = "Sound and effects <Button> @Find.lua", screen = "feedback_sheet" },
 	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "feedback_sheet" },
 	{ id = "[circle] <Button> @WhatsNew.lua", screen = "feedback_sheet" },
-	{ id = "See what's new <Button> @WhatsNew.lua", screen = "feedback_sheet" },
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "feedback_sheet" },
 	{ id = "Not now <Button> @WhatsNew.lua", screen = "feedback_sheet" },
 	{ id = "Undo <Button> @Toasts.lua", screen = "feedback_sheet" },
 	{ id = "curseforge.com/wow/addons/wuber <Frame> @Panel.lua", screen = "feedback_sheet" },
