@@ -4881,6 +4881,20 @@ L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = 
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: настройте вождение под себя."
 L["Your driver window stays where you put it."] = "Окно водителя остаётся там, куда вы его ставите."
 
+-- (2.8.1) BALLER MODE, /wuber mem, and What's new card
+L["BALLER MODE"] = "РЕЖИМ БОССА"
+L["%s went BALLER: +5g"] = "%s включает режим босса: +5g"
+L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."] = "Добавляет фиксированные +5g чаевых к обмену и открывает Серебряный значок и золотые очки-авиаторы. Нажмите снова до обмена, чтобы отменить."
+L["Silver Badge"] = "Серебряный значок"
+L["Earned by going BALLER MODE on a ride."] = "Выдается за включение режима босса в поездке."
+L["Memory usage isn't available right now."] = "Данные об использовании памяти сейчас недоступны."
+L["Wuber memory: %.2f MB (%d KB)."] = "Память Wuber: %.2f МБ (%d КБ)."
+L["Wuber memory: %.0f KB."] = "Память Wuber: %.0f КБ."
+L["What's new in Wuber 2.8.1"] = "Что нового в Wuber 2.8.1"
+L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "На главном экране стало больше места для списка водителей: карта меньше, и ее можно скрывать или показывать."
+L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "Режим босса добавляет фиксированные +5g чаевых в поездке и открывает Серебряный значок и золотые очки-авиаторы."
+L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "Более плавное обновление, меньший расход памяти и /wuber mem для проверки памяти Wuber."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Кто-то в канале Торговля просит призыв к вашему месту. Пусть Wuber шепнёт ему за вас?"
 -- L["No, I'll answer them myself"] = "Нет, отвечу сам"

@@ -4776,6 +4776,20 @@ L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = 
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide：按你的方式设置开车。"
 L["Your driver window stays where you put it."] = "司机窗口会留在你放的位置。"
 
+-- (2.8.1) BALLER MODE, /wuber mem, and What's new card
+L["BALLER MODE"] = "土豪模式"
+L["%s went BALLER: +5g"] = "%s 开启了土豪模式：+5g"
+L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."] = "在交易中固定多加 +5g 小费，即可获得银色徽章和金色飞行员墨镜。交易前再次点击可撤销。"
+L["Silver Badge"] = "银色徽章"
+L["Earned by going BALLER MODE on a ride."] = "在行程中开启土豪模式即可获得。"
+L["Memory usage isn't available right now."] = "目前无法获取内存占用。"
+L["Wuber memory: %.2f MB (%d KB)."] = "Wuber 内存：%.2f MB（%d KB）。"
+L["Wuber memory: %.0f KB."] = "Wuber 内存：%.0f KB。"
+L["What's new in Wuber 2.8.1"] = "Wuber 2.8.1 更新内容"
+L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "首页为司机列表腾出了更多空间，地图变得更小且可隐藏或显示。"
+L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "土豪模式可为行程固定多加 +5g 小费，并解锁银色徽章和金色飞行员墨镜。"
+L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "刷新更流畅、内存占用更低，并新增 /wuber mem 查看 Wuber 内存。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"
 -- L["No, I'll answer them myself"] = "不，我自己回复"

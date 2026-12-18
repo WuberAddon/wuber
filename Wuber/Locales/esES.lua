@@ -4776,6 +4776,20 @@ L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = 
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: configura la conducción a tu manera."
 L["Your driver window stays where you put it."] = "Tu ventana de conductor se queda donde la pones."
 
+-- (2.8.1) BALLER MODE, /wuber mem, and What's new card
+L["BALLER MODE"] = "MODO BALLER"
+L["%s went BALLER: +5g"] = "%s activó BALLER: +5g"
+L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."] = "Añade una propina fija de +5g a tu intercambio y consigue la Insignia de plata y las Gafas de aviador doradas. Pulsa de nuevo para deshacer antes de comerciar."
+L["Silver Badge"] = "Insignia de plata"
+L["Earned by going BALLER MODE on a ride."] = "Obtenida al usar el MODO BALLER en un viaje."
+L["Memory usage isn't available right now."] = "El uso de memoria no está disponible ahora mismo."
+L["Wuber memory: %.2f MB (%d KB)."] = "Memoria de Wuber: %.2f MB (%d KB)."
+L["Wuber memory: %.0f KB."] = "Memoria de Wuber: %.0f KB."
+L["What's new in Wuber 2.8.1"] = "Novedades en Wuber 2.8.1"
+L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "La pantalla de inicio da más espacio a la lista de conductores con un mapa más pequeño que puedes ocultar o mostrar."
+L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "El MODO BALLER añade una propina fija de +5g en un viaje y desbloquea la Insignia de plata y las Gafas de aviador doradas."
+L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "Actualizaciones más fluidas, menor uso de memoria y /wuber mem para consultar la memoria de Wuber."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Alguien pide en el chat de Comercio una invocación a tu lugar. ¿Wuber le susurra por ti?"
 -- L["No, I'll answer them myself"] = "No, respondo yo"

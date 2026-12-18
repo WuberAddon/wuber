@@ -4776,6 +4776,20 @@ L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = 
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: 운전을 원하는 대로 설정하세요."
 L["Your driver window stays where you put it."] = "기사 창이 둔 자리에 그대로 있습니다."
 
+-- (2.8.1) BALLER MODE, /wuber mem, and What's new card
+L["BALLER MODE"] = "볼러 모드"
+L["%s went BALLER: +5g"] = "%s 볼러 모드: +5g"
+L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."] = "거래에 고정 +5g 팁을 추가하고 은빛 배지와 황금 조종사 선글라스를 획득합니다. 거래 전에 다시 누르면 취소됩니다."
+L["Silver Badge"] = "은빛 배지"
+L["Earned by going BALLER MODE on a ride."] = "탑승 시 볼러 모드를 사용하여 획득합니다."
+L["Memory usage isn't available right now."] = "지금은 메모리 사용량을 확인할 수 없습니다."
+L["Wuber memory: %.2f MB (%d KB)."] = "Wuber 메모리: %.2f MB (%d KB)."
+L["Wuber memory: %.0f KB."] = "Wuber 메모리: %.0f KB."
+L["What's new in Wuber 2.8.1"] = "Wuber 2.8.1의 새로운 기능"
+L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "홈 화면에서 지도가 작아지고 숨기거나 표시할 수 있어 기사 목록 공간이 넓어졌습니다."
+L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "볼러 모드는 탑승에 고정 +5g 팁을 추가하고 은빛 배지와 황금 조종사 선글라스를 해금합니다."
+L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "더 부드러운 갱신, 더 낮은 메모리 사용량, 그리고 Wuber 메모리를 확인하는 /wuber mem 명령어."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"
 -- L["No, I'll answer them myself"] = "아니요, 직접 답할게요"
