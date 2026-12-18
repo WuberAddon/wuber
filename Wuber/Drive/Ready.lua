@@ -538,7 +538,10 @@ function DR.Tick()
 		return
 	end
 	if DR.QueueTick then DR.QueueTick(now) end
-	DR.CheckAdvert()
+	if now - (DR.lastAdCheck or -100) >= 5 then
+		DR.lastAdCheck = now
+		DR.CheckAdvert()
+	end
 	DR.PumpInvites()
 	call("PumpChat")
 	call("PumpTrade")
