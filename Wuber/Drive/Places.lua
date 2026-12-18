@@ -1094,49 +1094,73 @@ W.Listen("DRIVE_STATIONS", function() cache.at = nil end)
 function DR.Stations()
 	local now = GetTime()
 	if cache.at == now and cache.out then return cache.out end
+	if next(DR.units) == nil then
+		local place, map = DR.PlaceOf(W.myKey)
+		local cant = DR.CantSummon(W.myKey) == true
+		local off = place and (stationOff(place) == true) or false
+		local ch = DR.char()
+		local sumN = (ch.captain == "" and type(ch.summoners) == "table" and #ch.summoners)
+			or (ch.captain ~= "" and type(DR.crewSummoners) == "table" and #DR.crewSummoners) or 0
+		if cache.solo and cache.out and cache.place == place and cache.map == map
+			and cache.cant == cant and cache.off == off and cache.sumN == sumN then
+			cache.at = now
+			return cache.out
+		end
+		local out = DR.WorkStations()
+		cache.at, cache.out, cache.solo = now, out, true
+		cache.place, cache.map, cache.cant, cache.off, cache.sumN = place, map, cant, off, sumN
+		return out
+	end
 	local out = DR.WorkStations()
-	cache.at, cache.out = now, out
+	cache.at, cache.out, cache.solo = now, out, false
 	return out
+end
+
+local function stationAt(out, byPlace, place, map)
+	local n = W.NormPlace(place)
+	local st = byPlace[n]
+	if not st then
+		st = { place = place, map = map, summoners = {}, helpers = {}, open = not stationOff(place) }
+		byPlace[n] = st
+		out[#out + 1] = st
+	end
+	st.map = st.map or map
+	return st
 end
 
 function DR.WorkStations()
 	local out, byPlace = {}, {}
 	local keys = {}
-	local chosen = DR.Summoners and DR.Summoners() or {}
-	if #chosen > 0 then
-		for _, k in ipairs(chosen) do keys[#keys + 1] = k end
+	local chosen = DR.Summoners and DR.Summoners() or nil
+	if chosen and #chosen > 0 then
+		for i = 1, #chosen do keys[i] = chosen[i] end
 	else
-		local lst = {}
-		for k in pairs(DR.units) do
-			local m = DR.CrewEntry(k)
-			local peer = DR.peers[k]
-			if ((m and m.role == "lock" and (m.app == false or peer)) or (peer and peer.role == "L" and DR.TrustKey(k)))
-				and not DR.CantSummon(k) then
-				lst[#lst + 1] = k
+		local lst
+		if next(DR.units) ~= nil then
+			lst = {}
+			for k in pairs(DR.units) do
+				local m = DR.CrewEntry(k)
+				local peer = DR.peers[k]
+				if ((m and m.role == "lock" and (m.app == false or peer)) or (peer and peer.role == "L" and DR.TrustKey(k)))
+					and not DR.CantSummon(k) then
+					lst[#lst + 1] = k
+				end
 			end
+			if #lst > 1 then table.sort(lst) end
 		end
-		table.sort(lst)
 		-- (I cannot summon and another Warlock can: I am a helper at their station)
-		if DR.IsWarlock() and (#lst == 0 or not DR.CantSummon(W.myKey)) then keys[1] = W.myKey end
-		for _, k in ipairs(lst) do keys[#keys + 1] = k end
-	end
-	local function stationAt(place, map)
-		local n = W.NormPlace(place)
-		local st = byPlace[n]
-		if not st then
-			st = { place = place, map = map, summoners = {}, helpers = {}, open = not stationOff(place) }
-			byPlace[n] = st
-			out[#out + 1] = st
+		if DR.IsWarlock() and (not lst or #lst == 0 or not DR.CantSummon(W.myKey)) then keys[1] = W.myKey end
+		if lst then
+			for i = 1, #lst do keys[#keys + 1] = lst[i] end
 		end
-		st.map = st.map or map
-		return st
 	end
 	local isSummoner = {}
-	for _, k in ipairs(keys) do
+	for i = 1, #keys do
+		local k = keys[i]
 		if k == W.myKey or DR.units[k] then
 			local place, map = DR.PlaceOf(k)
 			if place then
-				local st = stationAt(place, map)
+				local st = stationAt(out, byPlace, place, map)
 				st.summoners[#st.summoners + 1] = k
 				isSummoner[k] = true
 			end

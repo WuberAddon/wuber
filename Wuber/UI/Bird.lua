@@ -591,11 +591,15 @@ local function dockMatch()
 	local faction = W.Faction and W.Faction() or ""
 	local bestD, bestDest, bestKind, bestSpot, bestDist
 	local farD, farDest, farKind, farSpot, farDist
-	for _, c in ipairs(W.CROSSINGS or {}) do
-		if faction == "" or c[faction] then
-			for _, pair in ipairs({ { c.a, c[2], c.b }, { c.b, c[1], c.a } }) do
-				local spot, dest, otherSpot = pair[1], pair[2], pair[3]
-				if spot and spot.mapID == mapID then
+	if W.CROSSINGS then
+		for i = 1, #W.CROSSINGS do
+			local c = W.CROSSINGS[i]
+			if faction == "" or c[faction] then
+				for side = 1, 2 do
+					local spot, dest, otherSpot
+					if side == 1 then spot, dest, otherSpot = c.a, c[2], c.b
+					else spot, dest, otherSpot = c.b, c[1], c.a end
+					if spot and spot.mapID == mapID then
 					local sc, sx, sy = W.WorldPos(spot.mapID, spot.x, spot.y)
 					if sc == rc then
 						local dx, dy = rx - sx, ry - sy
@@ -625,6 +629,7 @@ local function dockMatch()
 				end
 			end
 		end
+	end
 	end
 	if bestD then return bestD, bestDest, bestKind, bestSpot end
 	return farD, farDest, farKind, farSpot

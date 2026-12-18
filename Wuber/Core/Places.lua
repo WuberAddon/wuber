@@ -960,7 +960,9 @@ local function spamReason(text, sentence, own)
 	-- Core/Words.lua not loaded (a /reload after an update that added it): refuse, never a weaker check or an error
 	local WD = W.Words
 	if type(WD) ~= "table" or type(WD.BLOCKED) ~= "table" or type(WD.ANYWHERE) ~= "table" or type(WD.ALLOWED_PLACES) ~= "table" then return "word" end
-	local low = tostring(W.Plain(text) or ""):lower()
+	local raw = W.Plain(text)
+	if raw == nil or raw == "" then return nil end
+	local low = tostring(raw):lower()
 	for _, w in ipairs(W.Words.ANYWHERE) do
 		if low:find(w, 1, true) then return "link" end
 	end

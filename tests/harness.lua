@@ -574,10 +574,12 @@ end
 local function underAlphaAnim(obj)
 	local s = S[obj]
 	while s do
-		for _, g in ipairs(s.animGroups or {}) do
-			local gs = S[g]
-			if gs.playing and not gs.paused then
-				for _, a in ipairs(gs.anims) do if S[a].otype == "Alpha" then return true end end
+		if s.animGroups then
+			for _, g in ipairs(s.animGroups) do
+				local gs = S[g]
+				if gs.playing and not gs.paused then
+					for _, a in ipairs(gs.anims) do if S[a].otype == "Alpha" then return true end end
+				end
 			end
 		end
 		s = s.parent and S[s.parent]
@@ -1159,27 +1161,29 @@ function Layered:SetDrawLayer(layer, sub)
 	st(self).layer, st(self).sublevel = layer, sub or 0
 end
 function Layered:GetDrawLayer() return st(self).layer, st(self).sublevel or 0 end
+local DEFAULT_VERTEX = { 1, 1, 1, 1 }
 function Layered:SetVertexColor(r, g, b, a)
 	if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" or (a ~= nil and type(a) ~= "number") then
 		argerr(self, "SetVertexColor", "Usage: SetVertexColor(r, g, b [, a])")
 	end
 	local s = st(self)
 	a = a or 1
-	s.vertexAsked = { r, g, b, a }
+	local va = s.vertexAsked
+	if va then va[1], va[2], va[3], va[4] = r, g, b, a else s.vertexAsked = { r, g, b, a } end
 	-- the game keeps the alpha under an Alpha animation; with H.ALPHA_HOLD =
 	-- "drawn" also that of a texture it has drawn while it is not drawing it (opt-in, not the client's rule)
 	local old = s.vertex
 	if old and alphaHeld(self, s, old[4], a, "SetVertexColor") then
-		s.vertex = { r, g, b, old[4] }
+		old[1], old[2], old[3] = r, g, b
 		return
 	end
-	s.vertex = { r, g, b, a }
+	if old then old[1], old[2], old[3], old[4] = r, g, b, a else s.vertex = { r, g, b, a } end
 end
 -- what the game draws (the kept alpha); H.vertexAsked(region): what the addon last asked for
-function Layered:GetVertexColor() local v = st(self).vertex or { 1, 1, 1, 1 } return v[1], v[2], v[3], v[4] end
+function Layered:GetVertexColor() local v = st(self).vertex or DEFAULT_VERTEX return v[1], v[2], v[3], v[4] end
 function H.vertexAsked(region)
 	local s = S[region]
-	local v = s and (s.vertexAsked or s.vertex) or { 1, 1, 1, 1 }
+	local v = s and (s.vertexAsked or s.vertex) or DEFAULT_VERTEX
 	return v[1], v[2], v[3], v[4]
 end
 
@@ -2968,8 +2972,12 @@ end
 local function traceback(e) return debug.traceback(tostring(e), 2) end
 
 function H.protect(world, client, where, fn, ...)
-	local args = { n = select("#", ...), ... }
-	local ok, err = xpcall(function() return fn(unpack(args, 1, args.n)) end, traceback)
+	local ok, err
+	if select("#", ...) == 0 then
+		ok, err = xpcall(fn, traceback)
+	else
+		ok, err = pcall(fn, ...)
+	end
 	if not ok then
 		world.errors[#world.errors + 1] = (client and client.player.name or "?") .. " " .. where .. ": " .. tostring(err)
 	end
@@ -6991,11 +6999,15 @@ function World:addClient(name, opts)
 			return { title = e.title, isHeader = e.isHeader, isComplete = e.isComplete, questID = e.questID }
 		end,
 	}
+	local ritualSpellInfo = { name = w.ritualName, spellID = 698, iconID = 136223, originalIconID = 136223, castTime = 5000, minRange = 0, maxRange = 0 }
+	local ritualCdZero = { startTime = 0, duration = 0, isEnabled = true, isActive = false, modRate = 1 }
+	local ritualCdActive = { startTime = 0, duration = 0, isEnabled = true, isActive = true, modRate = 1 }
 	env.C_Spell = {
 		GetSpellInfo = function(spell)
 			if client.bookBlankUntil and w.time < client.bookBlankUntil then return nil end
 			if (spell == w.ritualName or spell == 698) and p.knowsRitual then
-				return { name = w.ritualName, spellID = 698, iconID = 136223, originalIconID = 136223, castTime = 5000, minRange = 0, maxRange = 0 }
+				ritualSpellInfo.name = w.ritualName
+				return ritualSpellInfo
 			end
 			return -- unknown spell: no values (A1)
 		end,
@@ -7008,8 +7020,9 @@ function World:addClient(name, opts)
 		GetSpellCooldown = function(spell)
 			if spell ~= w.ritualName and spell ~= 698 then return end -- unknown spell: no values (A1)
 			local left = (p.cooldownUntil or 0) - w.time
-			if left <= 0 then return { startTime = 0, duration = 0, isEnabled = true, isActive = false, modRate = 1 } end
-			return { startTime = w.time, duration = left, isEnabled = true, isActive = true, modRate = 1 }
+			if left <= 0 then return ritualCdZero end
+			ritualCdActive.startTime, ritualCdActive.duration = w.time, left
+			return ritualCdActive
 		end,
 	}
 	env.IsPlayerSpell = function(id) return env.IsSpellKnown(id) end -- (PF-041 L7: the real client has it)
@@ -7068,12 +7081,15 @@ function World:addClient(name, opts)
 		end
 		return 0, nil, 0, false
 	end
+	local chanListBuf = {}
 	env.GetChannelList = function()
-		local out = {}
-		for _, c in ipairs(p.channels) do
-			out[#out + 1], out[#out + 2], out[#out + 3] = c.index, c.name, false
+		local n = 0
+		for i = 1, #p.channels do
+			local c = p.channels[i]
+			chanListBuf[n + 1], chanListBuf[n + 2], chanListBuf[n + 3] = c.index, c.name, false
+			n = n + 3
 		end
-		return unpack(out)
+		return unpack(chanListBuf, 1, n)
 	end
 	env.GetNumDisplayChannels = function() return #p.channels end
 	env.ChatFrame_RemoveChannel = function(frame, cname)

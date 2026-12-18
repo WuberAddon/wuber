@@ -40,11 +40,18 @@ local function boxOf(f, ue)
 	local e = N(f:GetEffectiveScale())
 	if not (l and bt and w and h and e) then return nil end
 	local k = e / ue
-	return { l * k, (l + w) * k, bt * k, (bt + h) * k }
+	return l * k, (l + w) * k, bt * k, (bt + h) * k
 end
 
-local function overlapsBox(a, b)
-	return a[1] < b[2] and a[2] > b[1] and a[3] < b[4] and a[4] > b[3]
+local function clearAt(deg, checkScreen, cx0, cy0, rk, hw, hh, sw, sh, d1, d2, d3, d4, m1, m2, m3, m4)
+	local rad = math.rad(deg)
+	local cx = cx0 + math.cos(rad) * rk
+	local cy = cy0 + math.sin(rad) * rk
+	local b1, b2, b3, b4 = cx - hw, cx + hw, cy - hh, cy + hh
+	if checkScreen and (b1 < 0 or b2 > sw or b3 < 0 or b4 > sh) then return false end
+	if d1 and b1 < d2 and b2 > d1 and b3 < d4 and b4 > d3 then return false end
+	if m1 and b1 < m2 and b2 > m1 and b3 < m4 and b4 > m3 then return false end
+	return true
 end
 
 local function dodgeAngle(b, baseDeg, r)
@@ -60,34 +67,22 @@ local function dodgeAngle(b, baseDeg, r)
 	local mx, my = Minimap:GetCenter()
 	mx, my = N(mx), N(my)
 	if not (ue and ue > 0 and sw and sh and me and me > 0 and mx and my) then return baseDeg end
-	local avoid = {}
-	avoid[#avoid + 1] = boxOf(drive, ue)
-	avoid[#avoid + 1] = boxOf(mini, ue)
-	if #avoid == 0 then return baseDeg end
+	local d1, d2, d3, d4 = boxOf(drive, ue)
+	local m1, m2, m3, m4 = boxOf(mini, ue)
+	if not (d1 or m1) then return baseDeg end
 	local k = me / ue
 	local bw, bh = b:GetSize()
-	bw, bh = (N(bw) or 32) * k, (N(bh) or 32) * k
+	local hw, hh = ((N(bw) or 32) * k) / 2, ((N(bh) or 32) * k) / 2
 	local cx0, cy0 = mx * k, my * k
 	local rk = r * k
-	local function clearAt(deg, checkScreen)
-		local rad = math.rad(deg)
-		local cx = cx0 + math.cos(rad) * rk
-		local cy = cy0 + math.sin(rad) * rk
-		local box = { cx - bw / 2, cx + bw / 2, cy - bh / 2, cy + bh / 2 }
-		if checkScreen and (box[1] < 0 or box[2] > sw or box[3] < 0 or box[4] > sh) then return false end
-		for _, a in ipairs(avoid) do
-			if overlapsBox(box, a) then return false end
-		end
-		return true
-	end
-	if clearAt(baseDeg, true) then return baseDeg end
+	if clearAt(baseDeg, true, cx0, cy0, rk, hw, hh, sw, sh, d1, d2, d3, d4, m1, m2, m3, m4) then return baseDeg end
 	for step = 15, 180, 15 do
-		if clearAt(baseDeg + step, true) then return baseDeg + step end
-		if step < 180 and clearAt(baseDeg - step, true) then return baseDeg - step end
+		if clearAt(baseDeg + step, true, cx0, cy0, rk, hw, hh, sw, sh, d1, d2, d3, d4, m1, m2, m3, m4) then return baseDeg + step end
+		if step < 180 and clearAt(baseDeg - step, true, cx0, cy0, rk, hw, hh, sw, sh, d1, d2, d3, d4, m1, m2, m3, m4) then return baseDeg - step end
 	end
 	for step = 0, 180, 15 do
-		if clearAt(baseDeg + step, false) then return baseDeg + step end
-		if step > 0 and step < 180 and clearAt(baseDeg - step, false) then return baseDeg - step end
+		if clearAt(baseDeg + step, false, cx0, cy0, rk, hw, hh, sw, sh, d1, d2, d3, d4, m1, m2, m3, m4) then return baseDeg + step end
+		if step > 0 and step < 180 and clearAt(baseDeg - step, false, cx0, cy0, rk, hw, hh, sw, sh, d1, d2, d3, d4, m1, m2, m3, m4) then return baseDeg - step end
 	end
 	return baseDeg
 end

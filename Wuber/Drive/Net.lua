@@ -213,6 +213,7 @@ local function rideGoing()
 end
 
 -- What this window tells riders, or nil (closed, locked, or not the window on the network).
+local beaconReuse
 local function netBeacon()
 	if call("Lock") ~= nil then return nil end
 	if not call("Active") then return nil end
@@ -263,17 +264,24 @@ local function netBeacon()
 	local level, secs = call("DangerLevel")
 	level = tonumber(level) or 0
 	local rank = tonumber(call("RankCount")) or 0
-	return {
-		dest = wuberDest(destHere()), price = myPrice(), service = c.service,
-		state = state, team = teamHere(), seats = seats,
-		queue = math.min(40, count("queued")), summoner = summoner, only = only,
-		danger = level > 0 and level or nil, dangerSecs = level > 0 and math.floor(tonumber(secs) or 0) or nil,
-		showPass = W.PassphraseOn() or nil, -- round 9: D field 19
-		avgSummon = (call("SummonAvg")), -- FEAT-01: D field 21, the usual (2.6.0: median) summon of 3+ whole rides (nil: not sent)
-		rank = rank >= 1 and math.floor(rank) or nil, -- 2.4: D field 22, verified summons (nil when 0)
-		onCall = call("CrewOnCall") == true or nil, -- 2.6.2: D field 24, "Open with my crew on call"
-		ahead = (takeNext and state == "open" and ahead >= 1 and ahead <= (DR.MAX_AHEAD or 2)) and ahead or nil, -- 2.7.2: D field 28, riders ahead (1 or 2)
-	}
+	local out = beaconReuse or {}
+	out.dest = wuberDest(destHere())
+	out.price = myPrice()
+	out.service = c.service
+	out.state = state
+	out.team = teamHere()
+	out.seats = seats
+	out.queue = math.min(40, count("queued"))
+	out.summoner = summoner
+	out.only = only
+	out.danger = level > 0 and level or nil
+	out.dangerSecs = level > 0 and math.floor(tonumber(secs) or 0) or nil
+	out.showPass = W.PassphraseOn() or nil -- round 9: D field 19
+	out.avgSummon = (call("SummonAvg")) -- FEAT-01: D field 21, the usual (2.6.0: median) summon of 3+ whole rides (nil: not sent)
+	out.rank = rank >= 1 and math.floor(rank) or nil -- 2.4: D field 22, verified summons (nil when 0)
+	out.onCall = call("CrewOnCall") == true or nil -- 2.6.2: D field 24, "Open with my crew on call"
+	out.ahead = (takeNext and state == "open" and ahead >= 1 and ahead <= (DR.MAX_AHEAD or 2)) and ahead or nil -- 2.7.2: D field 28, riders ahead (1 or 2)
+	return out
 end
 -- (building it only reads the driver's settings, through a dozen questions: they are looked up once for it, DR.CharOnce)
 function DR.NetBeacon()
@@ -281,14 +289,23 @@ function DR.NetBeacon()
 	return netBeacon()
 end
 
+local beaconScratch = {}
+local function netBeaconScratch()
+	beaconReuse = beaconScratch
+	local ok, b = pcall(DR.NetBeacon)
+	beaconReuse = nil
+	if not ok then error(b, 0) end
+	return b
+end
+
 local function providerBeacon()
-	local b = DR.NetBeacon()
+	local b = netBeaconScratch()
 	if b then NET.shown[b.price] = now() end
 	return b
 end
 
 local function signature()
-	local b = DR.NetBeacon()
+	local b = netBeaconScratch()
 	if not b then return "off" end
 	local peers = 0
 	for _ in pairs(type(b.only) == "table" and b.only or {}) do peers = peers + 1 end

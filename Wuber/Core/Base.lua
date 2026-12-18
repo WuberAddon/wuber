@@ -270,8 +270,12 @@ W.FOUNDER_SERVERS = { [6841] = true, [6855] = true, [6937] = true, [6939] = true
 -- region or no ruleset.
 local RULE_WORDS = { pve = "PvE", normal = "PvE", pvp = "PvP", rp = "RP", rppvp = "RPPvP", ["rp-pvp"] = "RPPvP",
 	hardcore = "HC", hc = "HC" }
+local RULE_SUFFIXES = { "rppvp", "hardcore", "normal", "pve", "pvp", "rp", "hc" }
+local rulesetCache, rulesetCacheN = {}, 0
 function W.RulesetOf(realm)
 	if type(realm) ~= "string" or realm == "" then return nil end
+	local hit = rulesetCache[realm]
+	if hit ~= nil then return hit or nil end
 	-- "Roleplay" is RP; "RP PvP" and "RP-PvP" are one ruleset, not the last word's
 	local low = realm:lower():gsub("roleplay", "rp"):gsub("%f[%a]rp[%s%-]+pvp", "rppvp")
 	local region, rule
@@ -286,15 +290,19 @@ function W.RulesetOf(realm)
 	if not (region and rule) and not low:find("%s") then
 		-- a normalised name ("CAMWOWEU5Realm5PvE")
 		region = region or ((low:find("eu%d") and "EU") or (low:find("us%d") and "US") or nil)
-		for _, w in ipairs({ "rppvp", "hardcore", "normal", "pve", "pvp", "rp", "hc" }) do
+		for i = 1, #RULE_SUFFIXES do
+			local w = RULE_SUFFIXES[i]
 			if low:sub(-#w) == w then
 				rule = rule or RULE_WORDS[w]
 				break
 			end
 		end
 	end
-	if region and rule then return region .. "-" .. rule end
-	return nil
+	local res = (region and rule) and (region .. "-" .. rule) or false
+	if rulesetCacheN >= 64 then rulesetCache, rulesetCacheN = {}, 0 end
+	rulesetCache[realm] = res
+	rulesetCacheN = rulesetCacheN + 1
+	return res or nil
 end
 
 -- A ruleset W.RulesetOf can give (an edited saved value of another shape counts for nothing).

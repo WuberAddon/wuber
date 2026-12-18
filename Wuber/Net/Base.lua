@@ -436,18 +436,32 @@ end
 -- Whether a version string ("2.3.0", as a beacon or R field 6 carries it) is at least `min`.
 -- An internal build's "-suffix" ("2.3.2-dev", PLAN-2.3.2 release rule) counts as its number:
 -- a pre-release of 2.3.2 passes every 2.3.0 gate. Missing or garbled: false.
+local verCache, verCacheN = {}, 0
 function W.VerAtLeast(ver, min)
 	ver, min = str(ver), str(min)
-	if ver then ver = ver:match("^(%d+[%d%.]*)%-%a[%w%.]*$") or ver end
-	if not ver or not min or not ver:match("^%d+[%d%.]*$") then return false end
-	local a, b = {}, {}
-	for n in ver:gmatch("%d+") do a[#a + 1] = tonumber(n) end
-	for n in min:gmatch("%d+") do b[#b + 1] = tonumber(n) end
-	for i = 1, math.max(#a, #b) do
-		local x, y = a[i] or 0, b[i] or 0
-		if x ~= y then return x > y end
+	if not ver or not min then return false end
+	local ck = ver .. "\0" .. min
+	local hit = verCache[ck]
+	if hit ~= nil then return hit end
+	local cv = ver:match("^(%d+[%d%.]*)%-%a[%w%.]*$") or ver
+	local res = true
+	if not cv:match("^%d+[%d%.]*$") then
+		res = false
+	else
+		local a, b = {}, {}
+		for n in cv:gmatch("%d+") do a[#a + 1] = tonumber(n) end
+		for n in min:gmatch("%d+") do b[#b + 1] = tonumber(n) end
+		for i = 1, math.max(#a, #b) do
+			local x, y = a[i] or 0, b[i] or 0
+			if x ~= y then res = x > y break end
+		end
 	end
-	return true
+	if verCacheN >= 256 then
+		verCache, verCacheN = {}, 0
+	end
+	verCache[ck] = res
+	verCacheN = verCacheN + 1
+	return res
 end
 
 -- The handler W.NetKind recorded for a kind, or nil (Net.Inbox: kinds it has no branch for).

@@ -545,7 +545,16 @@ function DR.Tick()
 	DR.PumpInvites()
 	call("PumpChat")
 	call("PumpTrade")
-	if (type(DR.customers) == "table" and next(DR.customers) ~= nil) or now - (DR.lastIdleDraw or -100) >= 30 then
+	local hasActive = type(DR.moved) == "table" and next(DR.moved) ~= nil
+	if not hasActive and type(DR.customers) == "table" then
+		for _, c in pairs(DR.customers) do
+			if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" then
+				hasActive = true
+				break
+			end
+		end
+	end
+	if hasActive or now - (DR.lastIdleDraw or -100) >= 30 then
 		DR.lastIdleDraw = now
 		DR.Changed()
 	end
