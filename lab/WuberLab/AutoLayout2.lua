@@ -4427,6 +4427,32 @@ screen({ id = "console_yd_first", side = "driver", title = "You Drive, You Decid
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/ride_home_room_screens.lua: 2.8.1, the smaller map and the map hidden under the sheet (W.db.homeMapHidden)
+---------------------------------------------------------------------------
+
+for _, sc in ipairs({
+	{ "home_map_small", false, "Rider home: the smaller map shown, the drivers' list under it" },
+	{ "home_map_hidden", true, "Rider home: the map hidden under the sheet (the handle pulled up)" },
+}) do
+	screen({ id = sc[1], side = "rider", unfold = true, title = sc[3],
+		need = gate("the map handle on Rider home (UI.Rider.Home SyncSheet, the tour's home)", function(W)
+			local m = type(W.Mod) == "function" and W.Mod("UI.Rider.Home")
+			return type(m) == "table" and type(m.SyncSheet) == "function" and haveTour("home")
+		end),
+		run = function(w)
+			local r = runOf("home")(w)
+			if r ~= true then return r end
+			if shotStub(w.db, "homeMapHidden", sc[2] or nil) == false then return "no shot stub (L.PhotoKit)" end
+			refreshUI(w)
+			return true
+		end,
+		hide = function()
+			local b = tourScreen("home")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

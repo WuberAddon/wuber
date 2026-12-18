@@ -121,10 +121,16 @@ local function crewFull(d)
 	return (tonumber(d.team) or 1) >= 3
 end
 
--- "Best" (2.6.0): ready now (open, then busy, then paused), a complete crew, the shorter queue, the shorter usual
+local function isVigKey(key)
+	return type(W.IsVig) == "function" and key ~= nil and W.IsVig(key) == true
+end
+
+-- "Best" (2.6.0): VIG first, then ready now (open, then busy, then paused), a complete crew, the shorter queue, the shorter usual
 -- summon (D field 21; none known goes after every known one), the lower price, more confirmed summons (D field 22),
 -- then the founder, name and key as everywhere. Only fields the rider's client already heard and cleaned.
 local function bestBefore(a, b)
+	local ga, gb = isVigKey(a.key), isVigKey(b.key)
+	if ga ~= gb then return ga end
 	local ra, rb = readyRank(a), readyRank(b)
 	if ra ~= rb then return ra < rb end
 	local aa, ab = a.ahead or 0, b.ahead or 0
@@ -177,6 +183,8 @@ function DL.Sorted(order, filter)
 	end
 	if order == "ready" then
 		table.sort(list, function(a, b)
+			local ga, gb = isVigKey(a.key), isVigKey(b.key)
+			if ga ~= gb then return ga end
 			local ra, rb = readyRank(a), readyRank(b)
 			if ra ~= rb then return ra < rb end
 			if ra == 0 and (a.ahead or 0) ~= (b.ahead or 0) then return (a.ahead or 0) < (b.ahead or 0) end

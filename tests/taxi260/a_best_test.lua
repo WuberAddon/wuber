@@ -32,8 +32,10 @@ local function names(list)
 end
 
 local function rider(saved)
+	saved = saved or { coach = false }
+	saved.listButtons = true -- (2.8.1) the Sort and Open now chips are off by default: Settings, Riding turns them on
 	local w = T.newWorld()
-	local r = T.rider(w, TESTCHAR, { screenW = 1365, screenH = 768, saved = { Wuber = saved or { coach = false } } })
+	local r = T.rider(w, TESTCHAR, { screenW = 1365, screenH = 768, saved = { Wuber = saved } })
 	w:advance(15)
 	return w, r
 end

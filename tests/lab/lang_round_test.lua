@@ -63,6 +63,8 @@ test("lab language round: a German client answers every question, then switches 
 	w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
 	local c = client(w, "deDE")
 	eq(c.W.Locale.Code(), "deDE", "the fake client shows German")
+	-- (2.8.1) Sort and Open now chips are off by default; turn them on so LNG-1 can check "Sortierung: Preis"
+	c.env.WuberDB.listButtons = true
 	local last = runRound(c, w)
 	local steps = last.steps or {}
 	local seen = {}

@@ -4860,6 +4860,14 @@ L["Skipped"] = "Пропущены"
 L["Answered at my price"] = "Ответ по моей цене"
 L["Wait for two clickers"] = "Ждать двух помощников"
 L["Keep driving"] = "Продолжать водить"
+-- (2.8.1) Ride home: the map handle and the Sort and Open now setting
+L["Hide the map"] = "Скрыть карту"
+L["Show the map"] = "Показать карту"
+L["Drag this bar up, or click it, to give the drivers more room."] = "Потяните эту полоску вверх или нажмите на неё, чтобы освободить место для водителей."
+L["Drag this bar down, or click it, to bring the map back."] = "Потяните эту полоску вниз или нажмите на неё, чтобы вернуть карту."
+L["Sort and Open now buttons"] = "Кнопки «Сортировка» и «Свободны сейчас»"
+L["Show them above the drivers on Ride home."] = "Показывает их над водителями на главной Поездок."
+L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."] = "Вкл.: «Сортировка» и «Свободны сейчас» видны над водителями на главной Поездок. Выкл.: список идёт в обычном порядке и показывает всех водителей."
 
 -- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
 L["What's new in Wuber 2.8"] = "Что нового в Wuber 2.8"
@@ -4874,6 +4882,24 @@ L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: �
 L["Your driver window stays where you put it."] = "Окно водителя остаётся там, куда вы его ставите."
 L["Oops, false lead"] = "Ой, ложная заявка"
 L["Not a ride request: their same words stay hidden until you reload"] = "Это не заявка на поездку: те же слова скрыты до перезагрузки"
+
+-- (2.8.1) BALLER MODE, /wuber mem, and What's new card
+L["BALLER MODE"] = "РЕЖИМ БОССА"
+L["%s went BALLER: +5g"] = "%s включает режим босса: +5g"
+L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."] = "Добавляет фиксированные +5g чаевых к обмену и открывает Серебряный значок и золотые очки-авиаторы. Нажмите снова до обмена, чтобы отменить."
+L["Silver Badge"] = "Серебряный значок"
+L["Earned by going BALLER MODE on a ride."] = "Выдается за включение режима босса в поездке."
+L["Memory usage isn't available right now."] = "Данные об использовании памяти сейчас недоступны."
+L["Wuber memory: %.2f MB (%d KB)."] = "Память Wuber: %.2f МБ (%d КБ)."
+L["Wuber memory: %.0f KB."] = "Память Wuber: %.0f КБ."
+L["What's new in Wuber 2.8.1"] = "Что нового в Wuber 2.8.1"
+L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "На главном экране стало больше места для списка водителей: карта меньше, и ее можно скрывать или показывать."
+L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "Режим босса добавляет фиксированные +5g чаевых в поездке и открывает Серебряный значок и золотые очки-авиаторы."
+L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "Более плавное обновление, меньший расход памяти и /wuber mem для проверки памяти Wuber."
+L["BALLER MODE shades over head"] = "Очки РЕЖИМА BALLER над головой"
+L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Показывать золотые очки-авиаторы над головой после включения РЕЖИМА BALLER."
+L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Вкл.: золотые очки-авиаторы появляются над головой во время поездки в РЕЖИМЕ BALLER и на 10 минут после. Выкл.: скрывает очки над вашей головой."
+L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller режим очки авиаторы золотые голова сверху таблички имена"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Кто-то в канале Торговля просит призыв к вашему месту. Пусть Wuber шепнёт ему за вас?"

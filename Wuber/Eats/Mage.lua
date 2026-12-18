@@ -5,7 +5,7 @@
 --   default), and on the buyer's side the Mages heard (Eats.Couriers), dropped like drivers some time after their last
 --   beacon. A Mage is never a driver: nothing here touches W.drivers, the driver map or a driver count.
 -- API: Eats.DEFAULT_FEE, Eats.IsMage, Eats.SignedUp, Eats.SignUp, Eats.Delivering, Eats.SetDelivering, Eats.Fee,
---   Eats.SetFee, Eats.BeaconFee, Eats.Couriers
+--   Eats.SetFee, Eats.BeaconFee, Eats.Couriers, Eats.OpenCourierCount
 -- Internals: delivering, nextAt, lastBeaconFee, couriers, courierCount, char, myMap, rank, availStock, readyBits, beacon,
 --   sendBeacon, tick, heardBeacon, prune, stop
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net
@@ -30,6 +30,19 @@ local nextAt = nil       -- GetTime() the next beacon is due
 local lastBeaconFee = nil -- the fee carried by the last sent beacon
 local tick
 local couriers, courierCount = {}, 0 -- buyer: senderKey -> { key, name, addr, map, water, food, fee, rank, maxWater, maxFood, readyWater, readyFood, at }
+local courierCache, courierCacheMap = nil, nil
+local OFF_NET_RETRY = 12 -- seconds between off-network beacon retries (avoids 1 Hz rebuild/encode churn)
+local function sortCouriers(a, b)
+	if a.at ~= b.at then return a.at > b.at end
+	return a.key < b.key
+end
+local function courierOffers(c, kind)
+	if type(Eats.CourierOffers) == "function" then return Eats.CourierOffers(c, kind) end
+	local v = kind == "water" and c.water or c.food
+	if v == "r" or (tonumber(v) or 0) >= (Eats.TUNE.stackSize or 20) then return true end
+	local mx = kind == "water" and c.maxWater or c.maxFood
+	return Eats.RANKS and (tonumber(mx) or 0) > 0 or false
+end
 
 local function clock() return W.Num(GetTime and GetTime()) or 0 end
 
@@ -149,7 +162,7 @@ local function sendBeacon(on)
 	return okSend
 end
 
--- once a second: the beacon when it is due (off the network it is tried again next second)
+-- once a second: the beacon when it is due (off the network it backs off to OFF_NET_RETRY s)
 tick = function()
 	if not delivering then return end
 	if not (Eats.IsOn() and Eats.SignedUp()) then
@@ -162,6 +175,8 @@ tick = function()
 	if sendBeacon(true) then
 		-- (on time: the next one a whole period after this one was due, so the rhythm does not drift by the tick)
 		if nextAt and t - nextAt < EATS.BEACON_EVERY then nextAt = nextAt + EATS.BEACON_EVERY else nextAt = t + EATS.BEACON_EVERY end
+	else
+		nextAt = t + OFF_NET_RETRY
 	end
 end
 Mod.tick = tick
@@ -194,13 +209,15 @@ end
 
 -- buyer: drop couriers whose last beacon is older than EATS.COURIER_TTL
 local function prune()
-	local t = clock()
+	local t, dropped = clock(), false
 	for k, c in pairs(couriers) do
 		if t - c.at > EATS.COURIER_TTL then
 			couriers[k] = nil
 			courierCount = courierCount - 1
+			dropped = true
 		end
 	end
+	if dropped then courierCache = nil end
 end
 
 -- buyer: a beacon heard (Eats.Net checked it; sender as the game reported it)
@@ -213,6 +230,7 @@ local function heardBeacon(b, sender)
 		if couriers[key] then
 			couriers[key] = nil
 			courierCount = courierCount - 1
+			courierCache = nil
 			W.Fire("EATS", "couriers")
 		end
 		return
@@ -225,6 +243,7 @@ local function heardBeacon(b, sender)
 	couriers[key] = { key = key, name = sender.name, addr = sender.addr, map = b.map, water = b.water, food = b.food,
 		fee = b.fee, rank = b.rank, maxWater = b.maxWater, maxFood = b.maxFood, readyWater = b.readyWater, readyFood = b.readyFood,
 		at = clock() }
+	courierCache = nil
 	W.Fire("EATS", "couriers")
 end
 Eats.On("E", heardBeacon)
@@ -234,24 +253,41 @@ Eats.On("E", heardBeacon)
 function Eats.Couriers()
 	if not Eats.IsOn() then return {} end
 	prune()
-	local out, t, here = {}, clock(), myMap()
-	for _, c in pairs(couriers) do
-		out[#out + 1] = { key = c.key, name = c.name, map = c.map, sameZone = c.map ~= nil and c.map == here,
-			water = c.water, food = c.food, fee = c.fee, rank = c.rank, maxWater = c.maxWater, maxFood = c.maxFood,
-			readyWater = c.readyWater, readyFood = c.readyFood, age = math.max(0, t - c.at) }
+	local t, here = clock(), myMap()
+	if not courierCache or courierCacheMap ~= here then
+		local out = {}
+		for _, c in pairs(couriers) do
+			out[#out + 1] = { key = c.key, name = c.name, map = c.map, sameZone = c.map ~= nil and c.map == here,
+				water = c.water, food = c.food, fee = c.fee, rank = c.rank, maxWater = c.maxWater, maxFood = c.maxFood,
+				readyWater = c.readyWater, readyFood = c.readyFood, at = c.at, age = math.max(0, t - c.at) }
+		end
+		table.sort(out, sortCouriers)
+		courierCache, courierCacheMap = out, here
+	else
+		for i = 1, #courierCache do
+			local row = courierCache[i]
+			row.age = math.max(0, t - row.at)
+		end
 	end
-	table.sort(out, function(a, b)
-		if a.age ~= b.age then return a.age < b.age end
-		return a.key < b.key
-	end)
-	return out
+	return courierCache
+end
+
+-- Zero-alloc count of open couriers who can bring water or food (matches Eats.OpenCouriers()).
+function Eats.OpenCourierCount()
+	if not Eats.IsOn() then return 0 end
+	prune()
+	local n = 0
+	for _, c in pairs(couriers) do
+		if courierOffers(c, "water") or courierOffers(c, "food") then n = n + 1 end
+	end
+	return n
 end
 
 W.Listen("EATS", function(what)
 	if what ~= "off" then return end
 	-- (Eats is off now: Eats.Safe may refuse to run once the error budget is spent, so this is W.Safe)
 	W.Safe("eats off", function()
-		couriers, courierCount = {}, 0
+		couriers, courierCount, courierCache, courierCacheMap = {}, 0, nil, nil
 		if delivering then
 			delivering, nextAt, lastBeaconFee = false, nil, nil
 			if not Eats.broken then sendBeacon(false) end

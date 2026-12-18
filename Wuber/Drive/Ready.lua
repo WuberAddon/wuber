@@ -522,16 +522,22 @@ function DR.Tick()
 		if W.InGroup() and cd ~= (DR.lastCd or false) then DR.Hello() end
 		DR.ShardsChanged()
 	end
-	if DR.Mode() == "raid" and DR.RaidOn() then
+	if DR.Mode() == "raid" and (DR.RaidOn() or DR.IsOpen()) then
 		-- raid summons: no invites, adverts, trades or riders' clocks
 		call("RaidTick", now)
 		call("PumpChat")
 		DR.Changed()
 		return
 	end
+	local openNow = type(DR.IsOpen) == "function" and DR.IsOpen() == true or false
+	local pausedNow = type(DR.IsPaused) == "function" and DR.IsPaused() == true or false
+	local modeNow = type(DR.Mode) == "function" and DR.Mode() or nil
+	local stateChanged = openNow ~= DR.lastTickOpen or pausedNow ~= DR.lastTickPaused or modeNow ~= DR.lastTickMode
+	DR.lastTickOpen, DR.lastTickPaused, DR.lastTickMode = openNow, pausedNow, modeNow
+	local pulsing = type(DR.button) == "table" and DR.button.pulse and DR.button.pulse:IsPlaying() == true
 	if not DR.Selling() then
 		-- closed: the console only needs the odd redraw (crew going silent, shards)
-		if now - (DR.lastIdleDraw or -100) >= 5 then
+		if stateChanged or pulsing or now - (DR.lastIdleDraw or -100) >= 30 then
 			DR.lastIdleDraw = now
 			DR.Changed()
 		end
@@ -542,5 +548,26 @@ function DR.Tick()
 	DR.PumpInvites()
 	call("PumpChat")
 	call("PumpTrade")
-	DR.Changed()
+	local hasActive = stateChanged or pulsing
+		or (type(DR.moved) == "table" and next(DR.moved) ~= nil)
+		or (type(DR.refusals) == "table" and next(DR.refusals) ~= nil)
+	if not hasActive and type(DR.customers) == "table" then
+		for _, c in pairs(DR.customers) do
+			if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" then
+				hasActive = true
+				break
+			end
+		end
+	end
+	if not hasActive and type(DR.GetAppOwed) == "function" then
+		local buf = DR.owedScratch
+		if not buf then buf = {}; DR.owedScratch = buf end
+		for i = #buf, 1, -1 do buf[i] = nil end
+		DR.GetAppOwed(buf)
+		if buf[1] ~= nil then hasActive = true end
+	end
+	if hasActive or now - (DR.lastIdleDraw or -100) >= 30 then
+		DR.lastIdleDraw = now
+		DR.Changed()
+	end
 end

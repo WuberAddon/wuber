@@ -172,7 +172,7 @@ end)
 test("net.transport: SendTo refuses an unknown kind, no name and ourselves; SendChannel refuses a whisper kind", function()
 	local w, r = setup()
 	local before = #w.addonLog
-	eq(r.W.SendTo(BOB, "U", "x"), false, "an unknown kind") -- KINDS (Net/Base.lua); "Z" is a kind since 2.6.5 (the packed list of Net.RingList)
+	eq(r.W.SendTo(BOB, "?", "x"), false, "an unknown kind") -- KINDS (Net/Base.lua); all A-Z are registered kinds (including "U" for BALLER MODE in 2.8.1 and "Z" for Net.RingList)
 	eq(r.W.SendTo(nil, "C", "x"), false, "no name")
 	eq(r.W.SendTo("", "C", "x"), false, "an empty name")
 	eq(r.W.SendTo(TESTCHAR, "C", "x"), false, "ourselves")

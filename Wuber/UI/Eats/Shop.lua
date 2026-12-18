@@ -496,7 +496,7 @@ local function drawKind(sh, c, kind, y)
 		anchor(stepF, "TOPRIGHT", h, "TOPRIGHT", 0, -top)
 		stepF:Show()
 		mark(top, top + STEP_H)
-		y = math.max(y, top + STEP_H) + GAP
+		y = math.max(y - GAP, top + STEP_H) + GAP
 	else
 		st[idKey] = nil
 		local name = kind == "water" and W.L["Conjured water"] or W.L["Conjured food"] -- drawn in the sheet's T.Para stack line (wraps; the card grows)

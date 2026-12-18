@@ -23,6 +23,8 @@ G.rider1 = {
 	{ id = "Tell me when a driver opens <Button> @Home.lua", action = "click", on = "home", expect = "changed" },
 	{ id = "More <Button> @Home.lua", action = "click", on = "home", expect = "changed" },
 	{ id = "Drive with Wuber <Button> @Home.lua", action = "click", on = "home", expect = "changed" },
+	{ id = "(no label) Home.lua <Button> @Home.lua", skip = "slides the sheet to hide/show the map and persists W.db.homeMapHidden across later screens in the walk; probed and restored in tests/buttons/probes/rider.lua" },
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", action = "click", on = "home", expect = "changed" },
 	{ id = "Pin a bounty <Button> @Home.lua", action = "click", on = "home_empty_more", expect = "changed" },
 	{ id = "Why can't I see anyone? <Button> @Home.lua", action = "click", on = "home_empty_more", expect = "changed" },
 	{ id = "Trips <Button> @Window.lua", action = "click", on = "home", expect = "changed" },
@@ -63,6 +65,8 @@ G.rider2 = {
 	{ id = "Tell me when a driver opens <Button> @Home.lua", action = "click", on = "portal", expect = "changed" },
 	{ id = "More <Button> @Home.lua", action = "click", on = "portal", expect = "changed" },
 	{ id = "Drive with Wuber <Button> @Home.lua", action = "click", on = "portal", expect = "changed" },
+	{ id = "(no label) Home.lua <Button> @Home.lua", skip = "slides the sheet to hide/show the map and persists W.db.homeMapHidden across later screens in the walk; probed and restored in tests/buttons/probes/rider.lua" },
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", action = "click", on = "portal", expect = "changed" },
 	{ id = "We'll tell you when one's online <Button> @Home.lua", action = "click", on = "portal_founder", expect = "changed" },
 	{ id = "No more alerts for Ratchet <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
@@ -148,11 +152,8 @@ G.rider3 = {
 	{ id = "See all drivers <Button> @Home.lua", action = "click", on = "where_to_empty", expect = "changed" },
 	{ id = "Booty Bay <Button> @Home.lua", action = "click", on = "where_to_one", expect = "same", why = "Booty Bay is already the selected tile on where_to_one, so clicking it keeps the same selection" },
 	{ id = "Summon me <Button> @Home.lua", skip = "covered by the named secure button WuberRequestButton (clicked in where_to_test.lua)" },
-	{ id = "(long text) <Button> @Toasts.lua", action = "click", on = "where_to_one", expect = "changed" },
 	{ id = "2 <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Ratchet <Button> @Home.lua", action = "click", on = "where_to_three", expect = "changed" },
-	{ id = "Sort: Price <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
-	{ id = "Open now <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "All <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "(long text) <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "[icons] <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
@@ -220,6 +221,7 @@ G.rider3 = {
 	{ id = "Next <Button> @Decide.lua", action = "click", on = "yd_window", expect = "changed" },
 	{ id = "Done <Button> @Decide.lua", action = "click", on = "yd_ready", expect = "changed" },
 	{ id = "Start driving <Button> @Decide.lua", action = "click", on = "yd_ready_open", expect = "changed" },
+	{ id = "(no label) Home.lua <Button> @Home.lua", skip = "slides the sheet to hide/show the map and persists W.db.homeMapHidden across later screens in the walk; probed and restored in tests/buttons/probes/rider.lua" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
@@ -323,6 +325,8 @@ G.rider5 = {
 	{ id = "Tell me when a driver opens <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "More <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Drive with Wuber <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "(no label) Home.lua <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Whisper back: on <Button> @Mini.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 G.driver1 = {
@@ -677,6 +681,8 @@ G.simple = {
 	{ id = "Tell me when a driver opens <Button> @Home.lua", action = "click", on = "simple_home", expect = "changed" },
 	{ id = "More <Button> @Home.lua", action = "click", on = "simple_home", expect = "changed" },
 	{ id = "Drive with Wuber <Button> @Home.lua", action = "click", on = "simple_home", expect = "changed" },
+	{ id = "(no label) Home.lua <Button> @Home.lua", skip = "slides the sheet to hide/show the map and persists W.db.homeMapHidden across later screens in the walk; probed and restored in tests/buttons/probes/rider.lua" },
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", skip = "a click opens the Stowaways shelf over the window and hides later controls in the simple walk; clicked on home (rider1), portal (rider2), and where_to_empty" },
 	{ id = "Pin a bounty <Button> @Home.lua", action = "click", on = "simple_home_empty", expect = "changed" },
 	{ id = "Ping drivers <Button> @Home.lua", action = "click", on = "simple_home_empty", expect = "changed", sends = "an addon message into the fake world (nobody real is reached offline; in the game it is Wuber's own channel traffic)" },
 	{ id = "Why can't I see anyone? <Button> @Home.lua", action = "click", on = "simple_home_empty", expect = "changed" },
@@ -768,8 +774,10 @@ G.rider6 = {
 	{ id = "Dan Rider can ride with you again <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", action = "click", on = "pay_part", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
 	{ id = "Tell me when a driver opens <Button> @Home.lua", action = "click", on = "pay_part", expect = "changed" },
-	{ id = "STOWAWAYS <Button> @FlightMap.lua", action = "click", on = "pay_part", expect = "changed" },
 	{ id = "More <Button> @Home.lua", action = "click", on = "pay_part", expect = "changed" },
+	{ id = "(no label) Home.lua <Button> @Home.lua", skip = "slides the sheet to hide/show the map and persists W.db.homeMapHidden across later screens in the walk; probed and restored in tests/buttons/probes/rider.lua" },
+	{ id = "Drive with Wuber <Button> @Home.lua", action = "click", on = "pay_part", expect = "changed" },
+	{ id = "Tell a Warlock <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Whisper back: on <Button> @Mini.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 return E

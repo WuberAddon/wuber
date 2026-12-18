@@ -144,6 +144,7 @@ end
 test("probes2 b20 ListBar: Sort chip goes Price, Ready now, Best via topmost click and reorders rows", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.listButtons = true -- (2.8.1) the Sort and Open now chips are off by default: Settings, Riding turns them on
 	injectBeacon(w, "Paused Cheap", { price = 5000, state = "paused" })
 	injectBeacon(w, "Open Dear", { price = 9000 })
 	injectBeacon(w, "Open Cheap", { price = 6000 })
@@ -180,6 +181,7 @@ end)
 test("probes2 b20 ListBar: Open now chip hides non-free drivers and Show button restores them", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.listButtons = true -- (2.8.1) the Sort and Open now chips are off by default: Settings, Riding turns them on
 	injectBeacon(w, "Open One", { price = 5000, state = "open" })
 	injectBeacon(w, "Busy One", { price = 5100, state = "busy", queue = 2 })
 	injectBeacon(w, "Paused One", { price = 5200, state = "paused" })
@@ -213,6 +215,7 @@ end)
 test("probes2 b20 ListBar: Open now with only a busy driver shows 1 busy driver hidden and toggles back", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.listButtons = true -- (2.8.1) the Sort and Open now chips are off by default: Settings, Riding turns them on
 	injectBeacon(w, "Busy Solo", { price = 5000, state = "busy", queue = 1 })
 
 	local s = openRiderHome(ctx)

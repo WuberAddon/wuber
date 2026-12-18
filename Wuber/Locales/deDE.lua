@@ -4756,6 +4756,14 @@ L["Skipped"] = "Übersprungen"
 L["Answered at my price"] = "Zu meinem Preis beantwortet"
 L["Wait for two clickers"] = "Auf zwei Klicker warten"
 L["Keep driving"] = "Weiterfahren"
+-- (2.8.1) Ride home: the map handle and the Sort and Open now setting
+L["Hide the map"] = "Karte ausblenden"
+L["Show the map"] = "Karte einblenden"
+L["Drag this bar up, or click it, to give the drivers more room."] = "Zieh diese Leiste nach oben oder klick sie an, dann haben die Fahrer mehr Platz."
+L["Drag this bar down, or click it, to bring the map back."] = "Zieh diese Leiste nach unten oder klick sie an, dann ist die Karte wieder da."
+L["Sort and Open now buttons"] = "Knöpfe Sortierung und Jetzt offen"
+L["Show them above the drivers on Ride home."] = "Zeigt sie über den Fahrern auf der Startseite."
+L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."] = "An: Sortierung und Jetzt offen stehen über den Fahrern auf der Startseite. Aus: Die Liste bleibt in ihrer üblichen Reihenfolge und zeigt alle Fahrer."
 
 -- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
 L["What's new in Wuber 2.8"] = "Neu in Wuber 2.8"
@@ -4770,6 +4778,24 @@ L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: F
 L["Your driver window stays where you put it."] = "Dein Fahrerfenster bleibt, wo du es hinstellst."
 L["Oops, false lead"] = "Hoppla, falsche Anfrage"
 L["Not a ride request: their same words stay hidden until you reload"] = "Keine Fahrtanfrage: dieselben Worte von ihnen bleiben bis zum Neuladen ausgeblendet"
+
+-- (2.8.1) BALLER MODE, /wuber mem, and What's new card
+L["BALLER MODE"] = "BALLER-MODUS"
+L["%s went BALLER: +5g"] = "%s geht auf BALLER: +5g"
+L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."] = "Fügt deinem Handel pauschal +5g Trinkgeld hinzu und bringt dir das Silber-Abzeichen und die goldene Fliegerbrille ein. Vor dem Handel erneut drücken zum Rückgängigmachen."
+L["Silver Badge"] = "Silber-Abzeichen"
+L["Earned by going BALLER MODE on a ride."] = "Verdient durch den BALLER-MODUS auf einer Fahrt."
+L["Memory usage isn't available right now."] = "Der Speicherverbrauch ist gerade nicht verfügbar."
+L["Wuber memory: %.2f MB (%d KB)."] = "Wuber-Speicher: %.2f MB (%d KB)."
+L["Wuber memory: %.0f KB."] = "Wuber-Speicher: %.0f KB."
+L["What's new in Wuber 2.8.1"] = "Neu in Wuber 2.8.1"
+L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "Die Startseite gibt der Fahrerliste mehr Platz mit einer kleineren Karte, die du ein- oder ausblenden kannst."
+L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "Der BALLER-MODUS fügt einer Fahrt pauschal +5g Trinkgeld hinzu und schaltet das Silber-Abzeichen und die goldene Fliegerbrille frei."
+L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "Flüssigere Aktualisierungen, geringerer Speicherverbrauch und /wuber mem zum Prüfen von Wubers Speicher."
+L["BALLER MODE shades over head"] = "BALLER-MODUS-Brille über dem Kopf"
+L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Zeigt die goldene Fliegerbrille nach dem BALLER-MODUS über deinem Kopf."
+L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "An: Die goldene Fliegerbrille erscheint während einer BALLER-MODUS-Fahrt und 10 Minuten danach über deinem Kopf. Aus: Blendet die Brille über deinem eigenen Kopf aus."
+L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller modus brille sonnenbrille fliegerbrille gold kopf namensplaketten plaketten"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Jemand fragt im Handelschat nach einer Beschwörung zu deinem Ort. Soll Wuber ihm für dich flüstern?"

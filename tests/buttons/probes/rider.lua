@@ -270,4 +270,26 @@ return {
 			eq(ctx.W.UI.state.screen, "confirm", "stayed on confirm screen")
 		end,
 	},
+	{
+		id = "(no label) Home.lua <Button> @Home.lua", -- (2.8.1) the map handle at the top of Home's sheet
+		on = "home",
+		does = "Clicking the handle at the top of the drivers' sheet hides the map (the sheet slides up); the choice is saved (W.db.homeMapHidden).",
+		check = function(ctx)
+			local W = ctx.W
+			eq(W.db.homeMapHidden, true, "the handle's click hid the map (saved)")
+			W.db.homeMapHidden = nil -- put back: the next refresh slides nothing, it places the sheet under the map again
+			local m = W.Mod("UI.Rider.Home")
+			local s = W.UI.state.screens and W.UI.state.screens.home
+			if s and s.grab then s.grab:SetScript("OnUpdate", nil) s.grab.snapping = nil end
+			if m and m.SyncSheet then m.SyncSheet(s) end
+		end,
+	},
+	{
+		id = "STOWAWAYS <Button> @FlightMap.lua", -- (2.8.1) the Stowaways row on Home
+		on = "home",
+		does = "Clicking the Stowaways row opens the Flight map / Stowaways screen.",
+		check = function(ctx)
+			eq(ctx.W.UI.state.screen, "flightmap", "opened the flightmap screen")
+		end,
+	},
 }

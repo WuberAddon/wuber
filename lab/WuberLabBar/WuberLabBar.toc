@@ -12,4 +12,5 @@ ChanCheck.lua
 NetTest.lua
 NetAuto.lua
 NetFull.lua
+AutoHuh.lua
 Bar.lua

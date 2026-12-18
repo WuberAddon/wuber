@@ -2,9 +2,9 @@
 -- Purpose: when effects play: the ride's screen moments, paid/rating bursts, combat and loading stops, the
 --   W.SendStage hook.
 -- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on a founder's or VIG's own cast), FX.OnVig,
---   FX.OnGoalCheck, FX.PlayThanks, FX.RiderGold (2.6.5: Tonight's goal, the thanks after a ride)
+--   FX.OnBaller, FX.StopBaller, FX.OnGoalCheck, FX.PlayThanks, FX.RiderGold (2.6.5: Tonight's goal, the thanks after a ride)
 -- Internals: Mod.markRestored (called by Net.Inbox before the ride is restored); Mod.bookingTaken, Mod.thanksWatch,
---   Mod.thanksTry, Mod.thanksStop, Mod.ThanksRun, Mod.THANKS_HOLD (2.6.5)
+--   Mod.thanksTry, Mod.thanksStop, Mod.ThanksRun, Mod.THANKS_HOLD (2.6.5); Mod.StopVig, Mod.StopBaller, Mod.BallerRun, Mod.BallerCard
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens Listen RIDE, Listen DRIVE_RITUAL, Listen RATING, Listen PAID, Listen DRIVE_PAID, Listen SETTINGS, On
@@ -803,6 +803,259 @@ function FX.OnVig(replay)
 end
 Mod.StopVig = stopVigCard
 
+---------------------------------------------------------------------------
+-- (2.8.1) The BALLER MODE celebration: modeled on VIG, lands the 32-frame
+-- 3D rotating Gold Aviator Shades with the golden burst, "BALLER MODE",
+-- and "+5g". Never in combat, never scales text or any ancestor of text.
+---------------------------------------------------------------------------
+
+local baller = { COLS = 8, ROWS = 4, FRAMES = 32, DU = 1 / 8, DV = 1 / 4, SPIN = 1.2, DUR = 2.2, CALM_DUR = 0.6 }
+
+local function ballerSetFrame(card, idx)
+	if not (card and card.shades) then return end
+	idx = idx % baller.FRAMES
+	if card.shadesFrame == idx then return end
+	card.shadesFrame = idx
+	local col = idx % baller.COLS
+	local row = math.floor(idx / baller.COLS)
+	local u0 = col * baller.DU
+	local v0 = row * baller.DV
+	card.shades:SetTexCoord(u0, u0 + baller.DU, v0, v0 + baller.DV)
+end
+
+local function stopBallerCard()
+	if baller.run then
+		local run = baller.run
+		baller.run = nil
+		if run.handle then pcall(run.handle.Stop, run.handle, true) end
+	end
+	if baller.card then
+		baller.card:SetScript("OnUpdate", nil)
+		baller.card:Hide()
+	end
+end
+
+local function buildBallerCard()
+	local T = W.Theme
+	local card = CreateFrame("Frame", nil, UIParent)
+	pcall(card.SetFrameStrata, card, "LOW")
+	pcall(card.SetFrameLevel, card, 5)
+	pcall(card.EnableMouse, card, false)
+	card:SetAllPoints(UIParent)
+	card:Hide()
+	local halo = card:CreateTexture(nil, "BACKGROUND", nil, -2)
+	pcall(halo.SetTexture, halo, "Interface\\AddOns\\Wuber\\Media\\glow")
+	pcall(halo.SetBlendMode, halo, "BLEND")
+	halo:SetVertexColor(0, 0, 0, 1)
+	card.halo = halo
+	local calmGlow = card:CreateTexture(nil, "BACKGROUND", nil, -1)
+	pcall(calmGlow.SetTexture, calmGlow, "Interface\\AddOns\\Wuber\\Media\\fx\\parts")
+	calmGlow:SetTexCoord(0, 128 / 512, 0, 128 / 256)
+	pcall(calmGlow.SetBlendMode, calmGlow, "ADD")
+	calmGlow:SetVertexColor(0.976, 0.773, 0.243, 1)
+	calmGlow:Hide()
+	card.calmGlow = calmGlow
+	local shades = card:CreateTexture(nil, "ARTWORK", nil, 1)
+	pcall(shades.SetTexture, shades, W.BALLER_SHADES_TEX or "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades")
+	card.shades = shades
+	ballerSetFrame(card, 0)
+	local streak = card:CreateTexture(nil, "OVERLAY", nil, 2)
+	pcall(streak.SetTexture, streak, "Interface\\AddOns\\Wuber\\Media\\fx\\parts")
+	streak:SetTexCoord(256 / 512, 384 / 512, 0, 128 / 256)
+	pcall(streak.SetBlendMode, streak, "ADD")
+	streak:SetVertexColor(1, 0.93, 0.70, 1)
+	streak:Hide()
+	card.streak = streak
+	local kickerSize = (T and T.SIZE and T.SIZE.title) or 22
+	local subSize = (T and T.SIZE and T.SIZE.hero) or 40
+	local kicker, subline
+	if T and type(T.Text) == "function" then
+		kicker = T.Text(card, kickerSize, "amber", "CENTER", "bold")
+		subline = T.Text(card, subSize, "goldLight", "CENTER", "bold")
+	else
+		kicker = card:CreateFontString(nil, "OVERLAY")
+		subline = card:CreateFontString(nil, "OVERLAY")
+	end
+	kicker:SetText(W.L["BALLER MODE"])
+	subline:SetText("+5g")
+	card.kicker, card.subline = kicker, subline
+	return card
+end
+
+local function stepBaller(self)
+	local run = baller.run
+	if not run then
+		self:SetScript("OnUpdate", nil)
+		self:Hide()
+		return
+	end
+	local t = clock() - run.start
+	local h, cy, cs = run.h, run.cy, run.cs
+	local kickerY = cy - cs * 0.5 - 30
+	local subY = kickerY - 46
+	if run.calm then
+		if t >= baller.CALM_DUR then
+			stopBallerCard()
+			return
+		end
+		ballerSetFrame(self, 0)
+		local a = 1
+		if t < 0.15 then a = clamp01(t / 0.15)
+		elseif t > 0.40 then a = clamp01((baller.CALM_DUR - t) / 0.20) end
+		setAlpha(self, a)
+		return
+	end
+	if t >= baller.DUR then
+		stopBallerCard()
+		return
+	end
+	-- dark halo: 0.03..0.33 fade to 0.48
+	if t >= 0.03 then
+		setAlpha(self.halo, 0.48 * clamp01((t - 0.03) / 0.30))
+		self.halo:Show()
+	else
+		setAlpha(self.halo, 0)
+	end
+	-- 32-frame 3D rotating shades drop & settle
+	if self.shades then
+		local frame = math.floor((t / baller.SPIN) * baller.FRAMES) % baller.FRAMES
+		ballerSetFrame(self, frame)
+		if t < 0.05 then
+			setAlpha(self.shades, 0)
+		else
+			setAlpha(self.shades, clamp01((t - 0.05) / 0.12))
+			local off = 0
+			if t < 0.40 then
+				local s = clamp01((t - 0.05) / 0.35)
+				off = 0.55 * h * (1 - s * s)
+			elseif t < 0.85 then
+				local u = t - 0.40
+				off = -0.055 * cs * math.sin(math.pi * u / 0.20) * math.exp(-7 * u)
+			end
+			self.shades:ClearAllPoints()
+			self.shades:SetPoint("CENTER", self, "CENTER", 0, cy + off)
+		end
+	end
+	-- kicker "BALLER MODE": 0.45..0.70 fade in + slide up 10 (no Scale on text)
+	if t >= 0.45 then
+		local s = clamp01((t - 0.45) / 0.25)
+		setAlpha(self.kicker, s)
+		self.kicker:ClearAllPoints()
+		self.kicker:SetPoint("CENTER", self, "CENTER", 0, kickerY - 10 * (1 - s))
+	else
+		setAlpha(self.kicker, 0)
+	end
+	-- gold subline "+5g": 0.58..0.85 fade in + slide up 14 (no Scale on text)
+	if t >= 0.58 then
+		local s = clamp01((t - 0.58) / 0.27)
+		setAlpha(self.subline, s)
+		self.subline:ClearAllPoints()
+		self.subline:SetPoint("CENTER", self, "CENTER", 0, subY - 14 * (1 - s))
+	else
+		setAlpha(self.subline, 0)
+	end
+	-- golden light streak: 0.95..1.55
+	if t >= 0.95 and t <= 1.55 then
+		local s = clamp01((t - 0.95) / 0.60)
+		setAlpha(self.streak, 0.9 * math.sin(math.pi * s))
+		self.streak:ClearAllPoints()
+		self.streak:SetPoint("CENTER", self, "CENTER", -220 + 440 * s, subY - 6)
+		self.streak:Show()
+	else
+		self.streak:Hide()
+	end
+	-- card fade out: 1.75..2.20
+	if t >= 1.75 then
+		setAlpha(self, clamp01((baller.DUR - t) / 0.45))
+	else
+		setAlpha(self, 1)
+	end
+end
+
+local function playBaller()
+	if W.InCombat() then return end
+	local T = W.Theme
+	local reduced = T and type(T.ReduceMotion) == "function" and T.ReduceMotion() == true
+	if (W.db and W.db.fx == "off") or (not reduced and FX.Mode() == "off") then return end
+	stopBallerCard()
+	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight())
+	if not h or h <= 0 then h = 768 end
+	local cy, cs = h * 0.16, math.floor(h * 0.22 + 0.5)
+	if not baller.card then baller.card = buildBallerCard() end
+	local card = baller.card
+	local textW = math.max(320, math.floor(h * 0.9))
+	card.kicker:SetWidth(textW)
+	card.subline:SetWidth(textW)
+	card.kicker:SetText(W.L["BALLER MODE"])
+	card.subline:SetText("+5g")
+	card.halo:SetSize(h * 1.15, h * 0.85)
+	card.halo:ClearAllPoints()
+	card.halo:SetPoint("CENTER", card, "CENTER", 0, cy - h * 0.06)
+	card.shades:SetSize(cs, cs)
+	card.shadesFrame = nil
+	ballerSetFrame(card, 0)
+	card.streak:SetSize(h * 0.34, h * 0.05)
+	card.streak:Hide()
+	local handle = nil
+	if not reduced and FX.Mode() == "full" then
+		handle = FX.Fullscreen("vig", { size = h * 0.66, y = cy, ownRandom = true })
+	end
+	local calm = reduced or handle == nil
+	local kickerY = cy - cs * 0.5 - 30
+	local subY = kickerY - 46
+	baller.run = { start = clock(), h = h, cy = cy, cs = cs, calm = calm, handle = handle }
+	if calm then
+		setAlpha(card.halo, 0.45)
+		card.halo:Show()
+		card.calmGlow:SetSize(h * 0.75, h * 0.75)
+		card.calmGlow:ClearAllPoints()
+		card.calmGlow:SetPoint("CENTER", card, "CENTER", 0, cy)
+		setAlpha(card.calmGlow, 0.32)
+		card.calmGlow:Show()
+		ballerSetFrame(card, 0)
+		setAlpha(card.shades, 1)
+		card.shades:ClearAllPoints()
+		card.shades:SetPoint("CENTER", card, "CENTER", 0, cy)
+		card.shades:Show()
+		setAlpha(card.kicker, 1)
+		card.kicker:ClearAllPoints()
+		card.kicker:SetPoint("CENTER", card, "CENTER", 0, kickerY)
+		setAlpha(card.subline, 1)
+		card.subline:ClearAllPoints()
+		card.subline:SetPoint("CENTER", card, "CENTER", 0, subY)
+		setAlpha(card, 0)
+		card:Show()
+	else
+		card.calmGlow:Hide()
+		setAlpha(card.halo, 0)
+		card.halo:Show()
+		setAlpha(card.shades, 0)
+		card.shades:ClearAllPoints()
+		card.shades:SetPoint("CENTER", card, "CENTER", 0, cy + 0.55 * h)
+		card.shades:Show()
+		setAlpha(card.kicker, 0)
+		setAlpha(card.subline, 0)
+		setAlpha(card, 0)
+		card:Show()
+	end
+	card:SetScript("OnUpdate", function(self)
+		local ok, err = pcall(stepBaller, self)
+		if not ok then
+			W.Error("fx baller", err)
+			stopBallerCard()
+		end
+	end)
+end
+
+function FX.OnBaller()
+	local ok, err = pcall(playBaller)
+	if not ok then W.Error("fx baller", err) end
+end
+FX.StopBaller = stopBallerCard
+Mod.StopBaller = stopBallerCard
+Mod.BallerRun = function() return baller.run end
+Mod.BallerCard = function() return baller.card end
+
 W.Listen("RIDE", function(r) FX.OnRide(r) end)
 W.Listen("RATING", function(id, name, stars) FX.OnRating(id, name, stars) end)
 W.Listen("PAID", function(id) FX.OnPaid(id) end) -- if NET ever fires it
@@ -820,6 +1073,7 @@ end)
 W.On("PLAYER_LEAVING_WORLD", function() loading = true end)
 W.On("PLAYER_ENTERING_WORLD", function()
 	loading = false
+	stopBallerCard()
 	if pendingArrival then
 		W.After(0.3, function()
 			if pendingArrival and not loading then playArrival() end
@@ -834,6 +1088,7 @@ end)
 W.On("PLAYER_REGEN_DISABLED", function()
 	FX.StopAll(true)
 	stopVigCard()
+	stopBallerCard()
 	thanksStop()
 	beamStop()
 end)

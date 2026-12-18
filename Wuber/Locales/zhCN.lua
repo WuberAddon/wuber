@@ -4755,6 +4755,14 @@ L["Skipped"] = "已跳过"
 L["Answered at my price"] = "按我的价格回复"
 L["Wait for two clickers"] = "等两位点击者"
 L["Keep driving"] = "继续驾驶"
+-- (2.8.1) Ride home: the map handle and the Sort and Open now setting
+L["Hide the map"] = "隐藏地图"
+L["Show the map"] = "显示地图"
+L["Drag this bar up, or click it, to give the drivers more room."] = "向上拖动或点击此条，给司机列表腾出更多空间。"
+L["Drag this bar down, or click it, to bring the map back."] = "向下拖动或点击此条，让地图回来。"
+L["Sort and Open now buttons"] = "排序和当前开放按钮"
+L["Show them above the drivers on Ride home."] = "在乘车首页的司机上方显示它们。"
+L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."] = "开：排序和当前开放显示在乘车首页的司机上方。关：列表保持平常的顺序，并显示所有司机。"
 
 -- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
 L["What's new in Wuber 2.8"] = "Wuber 2.8 新内容"
@@ -4769,6 +4777,24 @@ L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide：
 L["Your driver window stays where you put it."] = "司机窗口会留在你放的位置。"
 L["Oops, false lead"] = "糟了，线索有误"
 L["Not a ride request: their same words stay hidden until you reload"] = "不是乘车请求：在重新加载前隐藏对方的相同内容"
+
+-- (2.8.1) BALLER MODE, /wuber mem, and What's new card
+L["BALLER MODE"] = "土豪模式"
+L["%s went BALLER: +5g"] = "%s 开启了土豪模式：+5g"
+L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."] = "在交易中固定多加 +5g 小费，即可获得银色徽章和金色飞行员墨镜。交易前再次点击可撤销。"
+L["Silver Badge"] = "银色徽章"
+L["Earned by going BALLER MODE on a ride."] = "在行程中开启土豪模式即可获得。"
+L["Memory usage isn't available right now."] = "目前无法获取内存占用。"
+L["Wuber memory: %.2f MB (%d KB)."] = "Wuber 内存：%.2f MB（%d KB）。"
+L["Wuber memory: %.0f KB."] = "Wuber 内存：%.0f KB。"
+L["What's new in Wuber 2.8.1"] = "Wuber 2.8.1 更新内容"
+L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "首页为司机列表腾出了更多空间，地图变得更小且可隐藏或显示。"
+L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "土豪模式可为行程固定多加 +5g 小费，并解锁银色徽章和金色飞行员墨镜。"
+L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "刷新更流畅、内存占用更低，并新增 /wuber mem 查看 Wuber 内存。"
+L["BALLER MODE shades over head"] = "头顶 BALLER 模式墨镜"
+L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "开启 BALLER 模式后在你头顶显示金色飞行员墨镜。"
+L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "开启：在 BALLER 模式乘车期间以及之后 10 分钟内，头顶会显示金色飞行员墨镜。关闭：隐藏你自己头顶的墨镜。"
+L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 模式 墨镜 太阳镜 飞行员 金色 头顶 姓名板"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"

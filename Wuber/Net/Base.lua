@@ -154,6 +154,10 @@ W.NetKind("W", { channel = true, whisperToo = true }, lateHandler("Net.Bounty"))
 W.NetKind("L", {}, lateHandler("Drive.Rank"))         -- 2.4: landed, the rider's own arrival report (rider -> driver; an older Wuber drops it)
 W.NetKind("Y", {}, lateHandler("Drive.Queue"))        -- summon accepted report (rider -> driver; an older Wuber drops it)
 W.NetKind("J", {}, lateHandler("Drive.ScrollHop"))    -- 2.6.1: Scroll of Liminal Passage hop ask/accept/decline (Wuber-to-Wuber only)
+W.NetKind("U", { channel = true, whisperToo = true }, function(...)
+	local m = W.Mod("Net.Rides")
+	if m and type(m.heardBaller) == "function" then return m.heardBaller(...) end
+end) -- 2.8.1: BALLER MODE notice & over-head shades (old drivers drop unknown kind U)
 -- S stages on the wire; "waiting" (an older word for portal) is sent as "portal"
 -- ("failed", 2.7.0, is no step of the ride: the summon did not go through; an older rider drops it)
 local STAGES = { invited = true, summoning = true, portal = true, arrived = true, paid = true, done = true, failed = true }
@@ -271,7 +275,7 @@ end
 
 -- /wuber netreport (UI.Bug): this session's addon messages by whole minute since login. Session only, never saved, counts only:
 -- W.net.minutes[m] = { s = sent by kind, r = received by kind, b = "No player named" bounces of our whispers }.
-NETK.COUNT_MINUTES = 1440
+NETK.COUNT_MINUTES = 360
 W.net.minutes, W.net.seen = {}, {} -- seen: the drivers listed this session, key -> their version ("?": none said)
 -- dir: "s" sent, "r" received, "b" a bounce (kind is not used)
 function W.NetCount(dir, kind)
@@ -281,8 +285,17 @@ function W.NetCount(dir, kind)
 	local all = W.net.minutes
 	local row = all[m]
 	if not row then
-		row = { s = {}, r = {}, b = 0 }
-		all[m], all[m - NETK.COUNT_MINUTES] = row, nil
+		local old = all[m - NETK.COUNT_MINUTES]
+		if old then
+			for k in pairs(old.s) do old.s[k] = nil end
+			for k in pairs(old.r) do old.r[k] = nil end
+			old.b = 0
+			row = old
+			all[m - NETK.COUNT_MINUTES] = nil
+		else
+			row = { s = {}, r = {}, b = 0 }
+		end
+		all[m] = row
 	end
 	if dir == "b" then
 		row.b = row.b + 1
@@ -423,18 +436,32 @@ end
 -- Whether a version string ("2.3.0", as a beacon or R field 6 carries it) is at least `min`.
 -- An internal build's "-suffix" ("2.3.2-dev", PLAN-2.3.2 release rule) counts as its number:
 -- a pre-release of 2.3.2 passes every 2.3.0 gate. Missing or garbled: false.
+local verCache, verCacheN = {}, 0
 function W.VerAtLeast(ver, min)
 	ver, min = str(ver), str(min)
-	if ver then ver = ver:match("^(%d+[%d%.]*)%-%a[%w%.]*$") or ver end
-	if not ver or not min or not ver:match("^%d+[%d%.]*$") then return false end
-	local a, b = {}, {}
-	for n in ver:gmatch("%d+") do a[#a + 1] = tonumber(n) end
-	for n in min:gmatch("%d+") do b[#b + 1] = tonumber(n) end
-	for i = 1, math.max(#a, #b) do
-		local x, y = a[i] or 0, b[i] or 0
-		if x ~= y then return x > y end
+	if not ver or not min then return false end
+	local ck = ver .. "\0" .. min
+	local hit = verCache[ck]
+	if hit ~= nil then return hit end
+	local cv = ver:match("^(%d+[%d%.]*)%-%a[%w%.]*$") or ver
+	local res = true
+	if not cv:match("^%d+[%d%.]*$") then
+		res = false
+	else
+		local a, b = {}, {}
+		for n in cv:gmatch("%d+") do a[#a + 1] = tonumber(n) end
+		for n in min:gmatch("%d+") do b[#b + 1] = tonumber(n) end
+		for i = 1, math.max(#a, #b) do
+			local x, y = a[i] or 0, b[i] or 0
+			if x ~= y then res = x > y break end
+		end
 	end
-	return true
+	if verCacheN >= 256 then
+		verCache, verCacheN = {}, 0
+	end
+	verCache[ck] = res
+	verCacheN = verCacheN + 1
+	return res
 end
 
 -- The handler W.NetKind recorded for a kind, or nil (Net.Inbox: kinds it has no branch for).

@@ -113,9 +113,13 @@ function AuraMT:SetGold(on)
 end
 
 function AuraMT:Start()
+	local full = FxLevel() == "full"
+	-- already up and turning (or still) as asked: nothing to show, hide or reset (every way down goes through Stop,
+	-- which clears wantTurn: the frame's OnHide, the host's OnHide, Hide)
+	if self.wantTurn and self.turning == full then return end
 	self.wantTurn = true
 	self.frame:Show()
-	if FxLevel() == "full" then
+	if full then
 		self.turning = true
 		self.driver:Show()
 	else
@@ -133,6 +137,28 @@ end
 
 function AuraMT:Turning()
 	return self.turning == true
+end
+
+local function tickAura(self)
+	local TH = W.Theme
+	if TH and TH.ReduceMotion and TH.ReduceMotion() then return end -- (#305) Reduce motion: the aura stands still
+	local now = type(GetTime) == "function" and (W.Num(GetTime()) or 0) or 0
+	local arcs = self.arcs
+	for i = 1, 3 do
+		local arc = arcs[i]
+		if arc.SetRotation then
+			local p = AURA_PERIODS[i]
+			local ap = math.abs(p)
+			local turn = (now % ap) / ap
+			local dir = p < 0 and -1 or 1
+			arc:SetRotation(dir * turn * TWO_PI + AURA_ANGLES[i])
+		end
+	end
+end
+
+local function auraOnUpdate(self)
+	local ok = pcall(tickAura, self)
+	if not ok then self:Hide() end
 end
 
 local function Aura(host, inner)
@@ -161,24 +187,8 @@ local function Aura(host, inner)
 	local driver = NewFrame("Frame", frame)
 	driver:EnableMouse(false)
 	driver:Hide()
-	driver:SetScript("OnUpdate", function()
-		local ok = pcall(function()
-			local TH = W.Theme
-			if TH and TH.ReduceMotion and TH.ReduceMotion() then return end -- (#305) Reduce motion: the aura stands still
-			local now = type(GetTime) == "function" and (W.Num(GetTime()) or 0) or 0
-			for i = 1, 3 do
-				local arc = arcs[i]
-				if arc.SetRotation then
-					local p = AURA_PERIODS[i]
-					local ap = math.abs(p)
-					local turn = (now % ap) / ap
-					local dir = p < 0 and -1 or 1
-					arc:SetRotation(dir * turn * TWO_PI + AURA_ANGLES[i])
-				end
-			end
-		end)
-		if not ok then driver:Hide() end
-	end)
+	driver.arcs = arcs
+	driver:SetScript("OnUpdate", auraOnUpdate)
 
 	local aura = setmetatable({
 		frame = frame,
@@ -369,11 +379,15 @@ local function PortalSpin()
 	return portalSpin
 end
 local function StartPortalSpin(pin)
-	if not pin.portal then return end
+	if not pin.portal or pin.spinning then return end -- already in the set (StopPortalSpin takes it out)
 	local s = PortalSpin()
-	if s then s:Add(pin.glyph, pin:GetParent()) end
+	if s then
+		s:Add(pin.glyph, pin:GetParent())
+		pin.spinning = true
+	end
 end
 local function StopPortalSpin(pin)
+	pin.spinning = nil
 	if portalSpin and pin.glyph then portalSpin:Remove(pin.glyph) end
 end
 
@@ -657,6 +671,7 @@ local function ShowCrown(pin, d, look)
 		if pin.level and not plainIcon[c] and c.SetFrameLevel then pcall(c.SetFrameLevel, c, pin.level + 4) end
 		pin.crowns[ckey] = c
 	end
+	if pin.crown == c then return end -- already up, in place (HideCrown clears pin.crown)
 	for k, other in pairs(pin.crowns) do
 		if other ~= c then pcall(other.Hide, other) end
 	end
@@ -679,6 +694,8 @@ local function ShowBadge(pin, d)
 	local want = info and info.id
 	local gold = not pin.creator and type(W.VigGold) == "function" and W.VigGold(d.key) == true
 	local bkey = want and (want .. (gold and "_gold" or "")) or nil
+	if pin.badgeUp == bkey then return end -- the same badge, already up and in place (or none, none up)
+	pin.badgeUp = bkey
 	for id, b in pairs(pin.badges) do
 		if id ~= bkey then pcall(b.Hide, b) end
 	end
@@ -736,15 +753,22 @@ local function Paint(pin, d, chosen, glow, creator)
 	-- the rim says the state: open bright violet, busy amber, paused grey-violet (the creator: gold)
 	local rim = state == "open" and BRIGHT or (state == "busy" and AMBER or PAUSED)
 	if creator and state ~= "paused" then rim = GOLD end
-	pin.edge:SetVertexColor(rim[1], rim[2], rim[3], 1)
-	if state == "open" then
-		pin.glyph:SetVertexColor(1, 1, 1, 1)
-		if pin.portal then Desaturate(pin.glyph, false) end
-		pin.body:SetAlpha(1)
-	else
-		pin.glyph:SetVertexColor(0.85, 0.85, 0.85, state == "paused" and 0.7 or 0.9)
-		if pin.portal then Desaturate(pin.glyph, state == "paused") end
-		pin.body:SetAlpha(state == "paused" and 0.65 or 1)
+	-- (only Paint colours the rim, the mark and the body: the same state and rim are not written again)
+	if pin.rimSet ~= rim then
+		pin.rimSet = rim
+		pin.edge:SetVertexColor(rim[1], rim[2], rim[3], 1)
+	end
+	if pin.stateSet ~= state then
+		pin.stateSet = state
+		if state == "open" then
+			pin.glyph:SetVertexColor(1, 1, 1, 1)
+			if pin.portal then Desaturate(pin.glyph, false) end
+			pin.body:SetAlpha(1)
+		else
+			pin.glyph:SetVertexColor(0.85, 0.85, 0.85, state == "paused" and 0.7 or 0.9)
+			if pin.portal then Desaturate(pin.glyph, state == "paused") end
+			pin.body:SetAlpha(state == "paused" and 0.65 or 1)
+		end
 	end
 	-- the VIG look: the same mark on a gold disc (Media/portal_gold: same size, same place, same turn)
 	local gold = pin.portal and not creator and type(W.VigGold) == "function" and W.VigGold(d.key) == true
@@ -766,12 +790,16 @@ local function Paint(pin, d, chosen, glow, creator)
 			pin.auraRing:Hide()
 		end
 	end
-	if glow and glow > 0 then
-		pin.aura:SetAlpha(math.min(1, 0.12 + 0.88 * glow))
-		pin.auraViolet:SetAlpha(1)
-		pin.aura:Show()
-	else
-		pin.aura:Hide()
+	local glowAlpha = (glow and glow > 0) and math.min(1, 0.12 + 0.88 * glow) or false
+	if pin.glowSet ~= glowAlpha then -- (only Paint shows, hides or fades the glow)
+		pin.glowSet = glowAlpha
+		if glowAlpha then
+			pin.aura:SetAlpha(glowAlpha)
+			pin.auraViolet:SetAlpha(1)
+			pin.aura:Show()
+		else
+			pin.aura:Hide()
+		end
 	end
 	if creator then
 		StartCreator(pin)
@@ -785,16 +813,23 @@ local function Paint(pin, d, chosen, glow, creator)
 	end
 	ShowBadge(pin, d)
 	StartPortalSpin(pin)
-	if IsFav(d.key) then pin.heart:Show() else pin.heart:Hide() end
-	if chosen then
-		pin.halo:Show()
-		local price = W.Money(W.Num(d.price) or 0)
-		pin.tagText:SetText(price)
-		pin.tag:SetWidth(math.max(36, #price * 6 + 18))
-		pin.tag:Show()
-	else
-		pin.halo:Hide()
-		pin.tag:Hide()
+	local fav = IsFav(d.key) and true or false
+	if pin.heartSet ~= fav then
+		pin.heartSet = fav
+		if fav then pin.heart:Show() else pin.heart:Hide() end
+	end
+	local price = chosen and W.Money(W.Num(d.price) or 0) or false
+	if pin.priceSet ~= price then -- (the halo and the tag: only Paint shows, hides or words them)
+		pin.priceSet = price
+		if price then
+			pin.halo:Show()
+			pin.tagText:SetText(price)
+			pin.tag:SetWidth(math.max(36, #price * 6 + 18))
+			pin.tag:Show()
+		else
+			pin.halo:Hide()
+			pin.tag:Hide()
+		end
 	end
 end
 

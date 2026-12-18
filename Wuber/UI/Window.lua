@@ -1149,7 +1149,7 @@ local function buildWindow()
 		if UI.Fold then W.Safe("fold", UI.Fold.Apply, true) end
 		if UI.RefreshMinimap then UI.RefreshMinimap() end -- (HUNT-46) the summon pulse comes back
 	end)
-	local tickAt = 0
+	local tickAt, noteAt, lastNote, wasSplashing, wasGfPend = 0, 0, nil, false, false
 	safeScript(win, "OnUpdate", function(_, elapsed)
 		local t = now()
 		if ui.tab == "Ride" then
@@ -1163,10 +1163,44 @@ local function buildWindow()
 			ui.syncedFor = ui.animUntil
 			UI.SyncSecure()
 		end
+		-- poll cheap state once per second and only redraw when something actually changes
+		if t - noteAt >= 1 then
+			noteAt = t
+			if ui.splashing then
+				wasSplashing = true
+			elseif wasSplashing then
+				wasSplashing = false
+				ui.dirty = true
+			end
+			local prevStrata = ui.strata
+			raise()
+			if ui.strata ~= prevStrata then ui.dirty = true end
+			local note = W.ChannelNote and W.ChannelNote() or nil
+			if note ~= lastNote then
+				lastNote = note
+				ui.dirty = true
+			end
+			if ui.pingAt then
+				if t - ui.pingAt >= 20 then ui.pingAt = nil end
+				ui.dirty = true
+			end
+			local gf = W.GroupFinder
+			local gfPend = type(gf) == "table" and type(gf.Pending) == "function" and gf.Pending() == true or false
+			if gfPend ~= wasGfPend then
+				wasGfPend = gfPend
+				ui.dirty = true
+			end
+			local home = screens.home
+			if ui.tab == "Ride" and ui.screen == "home" and home and home.map and home.map.artFor == nil then
+				if type(C_Map) == "table" and type(C_Map.GetBestMapForUnit) == "function" and W.Num(call(C_Map.GetBestMapForUnit, "player")) then
+					ui.dirty = true
+				end
+			end
+		end
 		if ui.dirty and t - ui.lastRefresh >= REFRESH_GAP then
 			UI.RefreshNow()
-		elseif t - ui.lastRefresh >= 1 then
-			UI.RefreshNow() -- countdowns, combat and group changes
+		elseif t - ui.lastRefresh >= (rideActive() and 1 or 30) then
+			UI.RefreshNow() -- countdowns, combat and group changes (30 s when idle)
 		end
 		if t - tickAt >= 10 then
 			tickAt = t
@@ -1212,13 +1246,17 @@ function UI.Refresh(soon)
 end
 
 function UI.RefreshNow()
+	local t = now()
 	ui.dirty = false
-	ui.lastRefresh = now()
-	MinimapMod.wantedNow = nil
-	W.Safe("minimap", MinimapMod.refreshMinimap)
-	local known = MinimapMod.wantedNow
-	MinimapMod.wantedNow = nil
-	pcall(syncDriveTabMark, known)
+	ui.lastRefresh = t
+	if not ui.settingsOpen or t - (ui.minimapAt or -10) >= 1 then
+		ui.minimapAt = t
+		MinimapMod.wantedNow = nil
+		W.Safe("minimap", MinimapMod.refreshMinimap)
+		local known = MinimapMod.wantedNow
+		MinimapMod.wantedNow = nil
+		pcall(syncDriveTabMark, known)
+	end
 	local win = ui.win
 	if not (win and win:IsShown()) then return end
 	raise()
@@ -1479,7 +1517,7 @@ end
 -- (its hook slot firstSoon) and the window does not wait out the quarter second that gathers changes. ui.listedNone: the
 -- list on screen was empty when "DRIVERS" last came. Read through UI.Drivers, the list the screens draw.
 local function listedAny()
-	local list = UI.Drivers and UI.Drivers()
+	local list = UI.Drivers and UI.Drivers(1)
 	return type(list) == "table" and list[1] ~= nil
 end
 W.Mod("Net.Beacons").firstSoon = function()

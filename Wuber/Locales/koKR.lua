@@ -4755,6 +4755,14 @@ L["Skipped"] = "건너뜀"
 L["Answered at my price"] = "내 가격으로 답함"
 L["Wait for two clickers"] = "도우미 두 명 기다리기"
 L["Keep driving"] = "계속 운행"
+-- (2.8.1) Ride home: the map handle and the Sort and Open now setting
+L["Hide the map"] = "지도 숨기기"
+L["Show the map"] = "지도 보이기"
+L["Drag this bar up, or click it, to give the drivers more room."] = "이 막대를 위로 끌거나 클릭하면 기사 목록이 더 넓어집니다."
+L["Drag this bar down, or click it, to bring the map back."] = "이 막대를 아래로 끌거나 클릭하면 지도가 다시 나타납니다."
+L["Sort and Open now buttons"] = "정렬 및 지금 예약 가능 버튼"
+L["Show them above the drivers on Ride home."] = "탑승 홈의 기사 목록 위에 표시합니다."
+L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."] = "켜기: 탑승 홈의 기사 목록 위에 정렬과 지금 예약 가능이 표시됩니다. 끄기: 목록은 평소 순서를 유지하고 모든 기사를 보여 줍니다."
 
 -- Wuber/UI/WhatsNew.lua, 2.8.0 (three word sets A, B and C; the card shows one: PICK280 in WhatsNew.lua)
 L["What's new in Wuber 2.8"] = "Wuber 2.8의 새로운 점"
@@ -4769,6 +4777,24 @@ L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: �
 L["Your driver window stays where you put it."] = "기사 창이 둔 자리에 그대로 있습니다."
 L["Oops, false lead"] = "앗, 잘못된 잠재 승객"
 L["Not a ride request: their same words stay hidden until you reload"] = "탑승 요청이 아님: 같은 말은 다시 불러올 때까지 숨겨집니다"
+
+-- (2.8.1) BALLER MODE, /wuber mem, and What's new card
+L["BALLER MODE"] = "볼러 모드"
+L["%s went BALLER: +5g"] = "%s 볼러 모드: +5g"
+L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."] = "거래에 고정 +5g 팁을 추가하고 은빛 배지와 황금 조종사 선글라스를 획득합니다. 거래 전에 다시 누르면 취소됩니다."
+L["Silver Badge"] = "은빛 배지"
+L["Earned by going BALLER MODE on a ride."] = "탑승 시 볼러 모드를 사용하여 획득합니다."
+L["Memory usage isn't available right now."] = "지금은 메모리 사용량을 확인할 수 없습니다."
+L["Wuber memory: %.2f MB (%d KB)."] = "Wuber 메모리: %.2f MB (%d KB)."
+L["Wuber memory: %.0f KB."] = "Wuber 메모리: %.0f KB."
+L["What's new in Wuber 2.8.1"] = "Wuber 2.8.1의 새로운 기능"
+L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "홈 화면에서 지도가 작아지고 숨기거나 표시할 수 있어 기사 목록 공간이 넓어졌습니다."
+L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "볼러 모드는 탑승에 고정 +5g 팁을 추가하고 은빛 배지와 황금 조종사 선글라스를 해금합니다."
+L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "더 부드러운 갱신, 더 낮은 메모리 사용량, 그리고 Wuber 메모리를 확인하는 /wuber mem 명령어."
+L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"
+L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "BALLER 모드 사용 후 머리 위에 황금 조종사 선글라스를 표시합니다."
+L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "켜기: BALLER 모드 탑승 중과 이후 10분 동안 머리 위에 황금 조종사 선글라스가 나타납니다. 끄기: 내 머리 위의 선글라스를 숨깁니다."
+L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 모드 선글라스 안경 조종사 황금 골드 머리 위 이름표"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"

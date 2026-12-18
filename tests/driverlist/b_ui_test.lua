@@ -27,7 +27,7 @@ local function beacon(w, name, o)
 end
 
 local function rider(w, saved)
-	local r = T.rider(w, TESTCHAR, { screenW = 1365, screenH = 768, saved = { Wuber = saved or { coach = false } } })
+	local r = T.rider(w, TESTCHAR, { screenW = 1365, screenH = 768, saved = { Wuber = saved or { coach = false, listButtons = true } } })
 	w:advance(15)
 	return r
 end
@@ -69,7 +69,7 @@ for _, n in ipairs({ 0, 1, 12 }) do
 	for _, wide in ipairs({ false, true }) do
 		test("driver list B: the bar draws on Home with " .. n .. " drivers, " .. (wide and "unfolded" or "folded"), function()
 			local w = T.newWorld()
-			local r = T.rider(w, TESTCHAR, { screenW = wide and 1920 or 1365, screenH = wide and 1080 or 768, saved = { Wuber = { coach = false } } })
+			local r = T.rider(w, TESTCHAR, { screenW = wide and 1920 or 1365, screenH = wide and 1080 or 768, saved = { Wuber = { coach = false, listButtons = true } } })
 			w:advance(15)
 			many(w, n)
 			r.W.UI.Toggle(true)
@@ -126,7 +126,7 @@ test("driver list B: the Sort chip switches Price and Ready now, reorders and is
 	w:advance(1)
 	-- a reload: a new session with the saved value
 	local w2 = T.newWorld()
-	local r2 = rider(w2, { coach = false, ui = { driverSort = "ready" } })
+	local r2 = rider(w2, { coach = false, listButtons = true, ui = { driverSort = "ready" } })
 	beacon(w2, "Paused Cheap", { price = 5000, state = "paused" })
 	beacon(w2, "Busy Long", { price = 5000, state = "busy", queue = 5 })
 	beacon(w2, "Busy Short", { price = 9000, state = "busy", queue = 1 })
@@ -358,6 +358,14 @@ test("driver list B: Sort, Open now, Show and a recent place each take their own
 	beacon(w, "Busy One", { dest = "Ratchet", state = "busy", queue = 1 })
 	showHome(w, r)
 	local s = r.W.UI.state.screens.home
+	-- (2.8.1) Ride home has more room: the sheet is held where 2.8.0's list began (170 + 128), so the foot is under the fold
+	-- of this short window as before (the handle's snap flag keeps Home's refresh from placing it back)
+	if s.grab then s.grab.snapping = true end
+	s.sheet:ClearAllPoints()
+	s.sheet:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -(298 - r.W.Mod("UI.Kit").LIST_TOP))
+	s.sheet:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 0)
+	r.W.UI.Refresh(true)
+	w:advance(1)
 	takesItsClick(r, s.listBar.sort, "the Sort chip")
 	takesItsClick(r, s.listBar.free, "the Open now chip")
 	r:clickText("Open now")

@@ -900,6 +900,217 @@ function P.Beam()
 	return (h and h:IsShown()) and h or nil, beamP.key, beamP.unit, beamP.run
 end
 
+---------------------------------------------------------------------------
+-- 2.8.1 BALLER MODE: over-head Gold Aviator Shades with calm sparkle
+-- Attached to the rider's nameplate (same pattern as FX.Emblem), for the ride
+-- and 10 minutes after, seen by Wuber users only, combat-safe (hidden in combat,
+-- never over Blizzard's own frames), texture-only (no text, no Scale).
+---------------------------------------------------------------------------
+
+local BALLER_SIZE = 44
+local BALLER_MAX = 8
+local BALLER_RIDE_TTL = 1200 -- safety cap (20 min) while ride is active
+local BALLER_COLS = 8
+local BALLER_ROWS = 4
+local BALLER_FRAMES = 32
+local BALLER_DU = 1 / BALLER_COLS
+local BALLER_DV = 1 / BALLER_ROWS
+local BALLER_SPIN_SECS = 2.4 -- full 360-deg 3D yaw turn (calm, matches crown rhythm)
+local ballerActive = {}      -- [key] = { untilAt = number, ride = bool }
+local ballerByUnit = {}      -- [unit] = holder
+local ballerFree = {}
+local ballerCount = 0
+local ballerTicker
+local ballerAcc = 0
+
+local function ballerSetFrame(h, idx)
+	if not (h and h.art) then return end
+	idx = idx % BALLER_FRAMES
+	if h.frame == idx then return end
+	h.frame = idx
+	local col = idx % BALLER_COLS
+	local row = math.floor(idx / BALLER_COLS)
+	local u0 = col * BALLER_DU
+	local v0 = row * BALLER_DV
+	h.art:SetTexCoord(u0, u0 + BALLER_DU, v0, v0 + BALLER_DV)
+end
+
+local function ballerNow()
+	if type(W.Now) == "function" then return W.Now() end
+	return clock()
+end
+
+local function ballerSparkleStop()
+	if ballerTicker then ballerTicker:SetScript("OnUpdate", nil) ballerTicker:Hide() end
+end
+
+local function ballerTickerOnUpdate(_, dt)
+	ballerAcc = ballerAcc + (tonumber(dt) or 0)
+	if ballerAcc < 0.05 then return end
+	ballerAcc = 0
+	if ballerCount <= 0 or W.InCombat() then ballerSparkleStop() return end
+	local now = ballerNow()
+	local pulse = 0.25 + 0.25 * (0.5 + 0.5 * math.sin(now * 2.4))
+	local frame = math.floor((now / BALLER_SPIN_SECS) * BALLER_FRAMES) % BALLER_FRAMES
+	for _, h in pairs(ballerByUnit) do
+		if h:IsShown() then
+			if h.sparkle then h.sparkle:SetAlpha(pulse) end
+			ballerSetFrame(h, frame)
+		end
+	end
+end
+
+local function ballerSparkleStart()
+	local T = W.Theme
+	if (T and type(T.ReduceMotion) == "function" and T.ReduceMotion() == true)
+		or (W.FX and type(W.FX.Mode) == "function" and W.FX.Mode() == "off") then
+		ballerSparkleStop()
+		for _, h in pairs(ballerByUnit) do
+			if h.sparkle then h.sparkle:SetAlpha(0.35) end
+			ballerSetFrame(h, 0)
+		end
+		return
+	end
+	if not ballerTicker then
+		ballerTicker = CreateFrame("Frame", nil, UIParent)
+	end
+	ballerAcc = 0
+	ballerTicker:Show()
+	ballerTicker:SetScript("OnUpdate", ballerTickerOnUpdate)
+end
+
+local function ballerNewHolder()
+	local h = CreateFrame("Frame", nil, UIParent)
+	call(h, "EnableMouse", false)
+	call(h, "SetFrameStrata", "BACKGROUND")
+	h.sparkle = h:CreateTexture(nil, "BACKGROUND")
+	h.sparkle:SetTexture("Interface\\AddOns\\Wuber\\Media\\glow")
+	call(h.sparkle, "SetBlendMode", "ADD")
+	h.sparkle:SetVertexColor(0.976, 0.773, 0.243, 0.35)
+	h.sparkle:SetSize(BALLER_SIZE * 1.4, BALLER_SIZE * 1.4)
+	h.sparkle:SetPoint("CENTER", h, "CENTER", 0, 0)
+	h.art = h:CreateTexture(nil, "ARTWORK")
+	h.art:SetTexture(W.BALLER_SHADES_TEX or "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades")
+	h.art:SetAllPoints(h)
+	ballerSetFrame(h, 0)
+	h:SetSize(BALLER_SIZE, BALLER_SIZE)
+	h:Hide()
+	return h
+end
+
+local function ballerRelease(h)
+	if not h then return end
+	h:Hide()
+	h:ClearAllPoints()
+	if not W.InCombat() then pcall(h.SetParent, h, UIParent) end
+	h.unit, h.plate, h.key = nil, nil, nil
+	ballerFree[#ballerFree + 1] = h
+end
+
+local function ballerDrop(unit)
+	local h = ballerByUnit[unit]
+	if h then
+		ballerByUnit[unit] = nil
+		ballerCount = ballerCount - 1
+		ballerRelease(h)
+		if ballerCount <= 0 then ballerSparkleStop() end
+	end
+end
+
+function W.BallerMarked(nameOrKey)
+	local key = W.Key(W.Str(nameOrKey))
+	if not key then return false end
+	local e = ballerActive[key]
+	if not e then return false end
+	if ballerNow() >= (e.untilAt or 0) then
+		ballerActive[key] = nil
+		return false
+	end
+	return true
+end
+
+local function ballerTryUnit(unit)
+	if not unit or ballerByUnit[unit] or ballerCount >= BALLER_MAX then return false end
+	if not wanted() or W.InInstance() or W.InCombat() then return false end
+	local key = playerKey(unit)
+	if not key or not W.BallerMarked(key) then return false end
+	local myK = W.myKey or W.Me()
+	if myK and key == myK and W.db and W.db.ballerShades == false then return false end
+	local plate = getPlate(unit)
+	if not plate then return false end
+	local h = table.remove(ballerFree) or ballerNewHolder()
+	h:ClearAllPoints()
+	if not pcall(h.SetParent, h, plate) then pcall(h.SetParent, h, UIParent) end
+	call(h, "SetFrameStrata", "BACKGROUND")
+	call(h, "SetScale", 1)
+	local under = lookFor(key)
+	local lift = (under == "crown" and 50) or (under and 28) or 4
+	if under == "crown" and mooHere() then lift = lift + 40 end
+	h:SetSize(BALLER_SIZE, BALLER_SIZE)
+	h:SetPoint("BOTTOM", plate, "TOP", 0, lift)
+	h.unit, h.plate, h.key = unit, plate, key
+	h:Show()
+	ballerByUnit[unit] = h
+	ballerCount = ballerCount + 1
+	ballerSparkleStart()
+	return true
+end
+
+function P.BallerSweep()
+	if W.InCombat() then return end
+	local t = ballerNow()
+	for k, e in pairs(ballerActive) do
+		if t >= (e.untilAt or 0) then ballerActive[k] = nil end
+	end
+	local myK = W.myKey or W.Me()
+	local hideOwn = W.db and W.db.ballerShades == false
+	for unit, h in pairs(ballerByUnit) do
+		if not wanted() or W.InInstance() or not W.BallerMarked(h.key) or playerKey(unit) ~= h.key
+			or (hideOwn and myK and h.key == myK) then
+			ballerDrop(unit)
+		end
+	end
+	if not wanted() or W.InInstance() then return end
+	for i = 1, 40 do
+		local unit = "nameplate" .. i
+		if not ballerByUnit[unit] then ballerTryUnit(unit) end
+	end
+end
+
+function P.BallerReleaseAll()
+	for unit in pairs(ballerByUnit) do ballerDrop(unit) end
+	ballerSparkleStop()
+end
+
+function P.BallerHolder(unit)
+	local h = unit and ballerByUnit[unit]
+	return (h and h:IsShown()) and h or nil
+end
+
+function P.BallerCount()
+	return ballerCount
+end
+
+function W.BallerMark(nameOrKey, flag, expiresAt)
+	local key = W.Key(W.Str(nameOrKey))
+	if not key or key == "" then return false end
+	if flag == "0" or flag == false or flag == nil then
+		ballerActive[key] = nil
+		for unit, h in pairs(ballerByUnit) do
+			if h.key == key then ballerDrop(unit) end
+		end
+		return true
+	end
+	local t = ballerNow()
+	if flag == "2" then
+		ballerActive[key] = { untilAt = expiresAt or (t + (W.BALLER_SHADES_SECS or 600)), ride = false }
+	else
+		ballerActive[key] = { untilAt = expiresAt or (t + BALLER_RIDE_TTL), ride = true }
+	end
+	if not W.InCombat() then P.BallerSweep() end
+	return true
+end
+
 W.Listen("DRIVE_RITUAL", function(name, phase, data)
 	if phase ~= "s" or type(data) ~= "table" then return end
 	local key = W.Str(data.key) or (W.Str(name) and W.Key(W.Str(name)))
@@ -918,33 +1129,50 @@ end)
 W.On("PLAYER_REGEN_DISABLED", function()
 	if cast.holder and cast.holder:IsShown() then cast.holder:Hide() cast.unit = nil end -- our own frame only
 	if beamP.holder and beamP.holder:IsShown() then beamP.holder:Hide() beamP.run = nil end -- (released after combat)
+	for _, h in pairs(ballerByUnit) do if h:IsShown() then h:Hide() end end
+	ballerSparkleStop()
 end)
 W.On("PLAYER_REGEN_ENABLED", function()
 	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end
 	if beamP.holder and not beamP.run and beamP.unit then beamRelease() end
+	local myK = W.myKey or W.Me()
+	local hideOwn = W.db and W.db.ballerShades == false
+	for _, h in pairs(ballerByUnit) do
+		if h.key and W.BallerMarked(h.key) and wanted() and not W.InInstance() and not (hideOwn and myK and h.key == myK) then h:Show() end
+	end
+	W.Safe("baller sweep", P.BallerSweep)
+	if ballerCount > 0 then ballerSparkleStart() end
 end)
 
 W.On("NAME_PLATE_UNIT_ADDED", function(unit)
 	P.OnPlateAdded(unit)
+	ballerTryUnit(unit)
 	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end
 end)
 W.On("NAME_PLATE_UNIT_REMOVED", function(unit)
 	P.OnPlateRemoved(unit)
+	ballerDrop(unit)
 	if cast.unit == unit then castRelease() end
 	if beamP.unit == unit then beamRelease() end
 end)
 W.On("PLAYER_ENTERING_WORLD", function()
 	-- a new zone rebuilds the plates
 	P.ReleaseAll()
+	P.BallerReleaseAll()
 	emblem("ReleaseAll")
 	W.After(1, function()
 		P.Sweep()
+		P.BallerSweep()
 		P.EnsureSelf()
 	end)
 end)
 
 W.Listen("SETTINGS", function(key)
-	if key == nil or key == "plates" then P.Refresh() end
+	if key == nil or key == "plates" then P.Refresh() P.BallerSweep()
+	elseif key == "ballerShades" then P.BallerSweep() end
+	if key == nil or key == "fx" or key == "reduceMotion" then
+		if ballerCount > 0 then ballerSparkleStart() end
+	end
 	if cast.key and (key == nil or key == "fx" or key == "reduceMotion") then W.Safe("cast portal", P.CastPortalUpdate) end
 end)
 W.Listen("DRIVERS", function()
@@ -954,6 +1182,6 @@ end)
 
 W.OnLogin(function()
 	hookTooltip()
-	W.Every(2, P.Sweep)
+	W.Every(2, function() P.Sweep() P.BallerSweep() end)
 	P.EnsureSelf()
 end)

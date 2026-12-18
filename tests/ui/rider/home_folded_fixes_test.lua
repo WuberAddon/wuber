@@ -63,6 +63,16 @@ local function firstVisibleDriverRow(s)
 	return nil
 end
 
+-- (2.8.1) Ride home has more room: the empty stack and the two-row Group Finder card now fit side by side at 1080. These cases
+-- are about a page too short for both, so the sheet is held lower (as on a smaller window): the handle's snap flag keeps
+-- Home's refresh from placing it back.
+local function lowerSheet(s, top)
+	if s.grab then s.grab.snapping = true end
+	s.sheet:ClearAllPoints()
+	s.sheet:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -top)
+	s.sheet:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 0)
+end
+
 test("05c home folded: Your usual + 3 For you suggestions keeps a full driver row in view and moves note to foot", function()
 	local w, r, s = setupFoldedHome({ usual = true, forYou = true })
 	ok(H.visible(s.usual), "Your usual card is shown")
@@ -136,11 +146,13 @@ end)
 
 test("05c home folded: heading sits 4 px lower under place chips (rank 14) and Simple Where to? fits Summon me", function()
 	-- Full list (Advanced)
-	local w, _, s = setupFoldedHome({ usual = false, forYou = false })
+	local w, r, s = setupFoldedHome({ usual = false, forYou = false })
 	local sheetTop = s.sheet:GetTop()
 	local headOffset = math.floor(sheetTop - s.header:GetTop() + 0.5)
-	eq(headOffset, 114, "full list heading sits at -114 (4 px lower than -110)")
-	local gap = s.chips:GetBottom() - s.header:GetTop()
+	eq(headOffset, r.W.Mod("UI.Kit").LIST_TOP - 14, "full list heading sits at LIST_TOP - 14 (-114 until 2.8.1, -100 with the slimmer search and chips)")
+	-- (2.8.1) a chip is drawn CHIP_H high, centred in its taller clickable row: the drawn chip is what the gap is about
+	local Kit = r.W.Mod("UI.Kit")
+	local gap = s.chips:GetBottom() + (Kit.CHIP_ROW_H - Kit.CHIP_H) / 2 - s.header:GetTop()
 	ok(gap >= 9.5, "place chips end at least 10 px above heading (gap=" .. tostring(gap) .. ")")
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
@@ -240,6 +252,7 @@ test("05c home folded: belowGF + plain re-anchors e.title to -19 when preGfUnder
 	W.db.groupFinder = true
 	W.GroupFinder.Pending = function() return true end
 	W.GroupFinder.ExtraCount = function() return 999 end
+	lowerSheet(s, 220)
 	UI.RefreshNow()
 	w:advance(1)
 
@@ -273,6 +286,7 @@ test("05c home folded: belowGF + plain re-anchors e.title to -19 when preGfUnder
 	W2.db.stowOff = true
 	W2.db.groupFinder = true
 	W2.Bounty.Mine = function() return { place = "Gadgetzan", copper = 5000, at = os.time() - 120, left = 1680 } end
+	lowerSheet(s2, 220)
 	UI2.RefreshNow()
 	w2:advance(1)
 

@@ -93,8 +93,26 @@ function UI.RaincheckLine(rv)
 	return W.Lf("Raincheck covers %s · nothing to pay", W.Money(math.min(cover, fare)))
 end
 
+-- 2.8.1 BALLER MODE: flat +5g tip per ride (off until pressed; undoable before trade).
+function UI.BallerOn(rv)
+	local r = rv or rideView()
+	if type(r) ~= "table" then return false end
+	if type(r.raw) == "table" then return r.raw.baller == true end
+	return r.baller == true
+end
+
+function UI.ToggleBaller()
+	if type(W.ToggleBaller) ~= "function" then return false, false end
+	local ok, on = W.ToggleBaller()
+	if ok then
+		UI.Refresh(true)
+		W.Safe("trade pay", showTradePay)
+	end
+	return ok, on
+end
+
 -- what to type for a ride: what is due (the fare, less a raincheck the driver took: Net.Rides
--- already put that in the ride's price) plus the chosen tip
+-- already put that in the ride's price) plus the chosen tip (and +5g when BALLER MODE is on)
 function UI.PayTotal(rv)
 	local price = rv and N(rv.price) or 0
 	if price <= 0 then return 0 end
@@ -103,7 +121,8 @@ function UI.PayTotal(rv)
 	local paid = raw and N(raw.paidSoFar) or 0
 	local left = price
 	if paid > 0 and paid < price then left = price - paid end
-	return left + UI.TipFor(price)
+	local baller = (raw and raw.baller == true) or (rv and rv.baller == true)
+	return left + UI.TipFor(price) + (baller and (W.BALLER_TIP or 50000) or 0)
 end
 
 ---------------------------------------------------------------------------
