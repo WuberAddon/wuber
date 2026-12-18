@@ -81,10 +81,6 @@ return {
 			["menu_chat/folded | Sheets.lua:561(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('你下一次点击大按钮�~')",
 			["rank_own/unfolded | Console.lua:447(Tokens.lua) text | cut"] = "cut: cut short ('...') ('黑色出租车 · 73次召�~')",
 			["sheet_places/folded | Sheets.lua:125(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Eastern Plaguelands')",
-			["finding_grouped/unfolded | Cards.lua:276(Tokens.lua) FontString | overlap"] = "overlap: overlaps Cards.lua:276(Tokens.lua) sub \"前往Thunder Bluff · 无�~\" (6 x 11) ('123g 45s 67c')",
-			-- (2.8.1) the same long price beside a long Chinese "To ..." line: Ride home's list now has room for that row
-			["home/folded | Cards.lua:286(Tokens.lua) FontString | overlap"] = "overlap: overlaps Cards.lua:286(Tokens.lua) sub \"前往Thunder Bluff · 无�~\" (6 x 11) ('123g 45s 67c')",
-			["home_map_small/folded | Cards.lua:286(Tokens.lua) FontString | overlap"] = "overlap: overlaps Cards.lua:286(Tokens.lua) sub \"前往Thunder Bluff · 无�~\" (6 x 11) ('123g 45s 67c')",
 		},
 		zhTW = {
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('你的小隊中需要另外�~')",
