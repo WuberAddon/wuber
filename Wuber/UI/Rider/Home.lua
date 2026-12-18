@@ -1387,7 +1387,7 @@ local function buildHome(body)
 		local ud, udest = nil, nil
 		if not f then ud, udest = usualRide() end
 		local u, rc = s.usual, s.raidCard
-		s.listTop = (#list > 0 or hiddenN > 0) and math.max(0, UI.LIST_PAD - 4) or UI.LIST_PAD
+		s.listTop = UI.LIST_PAD
 		local headExtra, drawnLines = 0, N(Try(s.header, "GetNumLines")) or 1
 		if s.header.wuberWrapped or drawnLines >= 2 then
 			local lines = math.max(2, N(s.header.wuberLines) or 2, drawnLines)

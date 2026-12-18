@@ -573,9 +573,13 @@ function UI.LayoutSettings()
 		st.winChk.baseH = wy + 6
 	end
 	if st.winFoot then
-		local cw = N(st.winFoot:GetWidth()) or 0
-		if st.creditsW ~= cw then
-			st.creditsW = cw
+		local cw, rs = N(st.winFoot:GetWidth()) or 0, type(W.Ruleset) == "function" and call(W.Ruleset) or false
+		local p = type(W.PIONEERS) == "table" and W.PIONEERS or false
+		local dp = p and rs and type(p.drivers) == "table" and p.drivers[rs] or false
+		local rp = p and rs and type(p.riders) == "table" and p.riders[rs] or false
+		local dn, rn = dp and #dp or 0, rp and #rp or 0
+		if st.creditsW ~= cw or st.creditsRs ~= rs or st.creditsP ~= p or st.creditsDn ~= dn or st.creditsRn ~= rn then
+			st.creditsW, st.creditsRs, st.creditsP, st.creditsDn, st.creditsRn = cw, rs, p, dn, rn
 			st.about:ClearAllPoints(); st.about:SetPoint("TOP", st.winFoot, "TOP", 0, -8)
 			st.winFoot.baseH = (layoutCredits() or 0) + 60
 		end
