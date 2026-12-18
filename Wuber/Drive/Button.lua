@@ -359,6 +359,12 @@ local MINI_H = 300
 -- "+N more" line and 38 the pills; at most four rows
 local MINI = { rows = 4, row = 48, base = 90 } -- (base: the foot's two lines, Pause / Close and Main window)
 local winBoxBuf = {}
+local settledWinBox = {}
+local function copyWinBox(live)
+	if not live then return nil end
+	settledWinBox[1], settledWinBox[2], settledWinBox[3], settledWinBox[4] = live[1], live[2], live[3], live[4]
+	return settledWinBox
+end
 local function windowBox()
 	local win = WuberFrame
 	if type(win) ~= "table" or type(win.IsShown) ~= "function" or not win:IsShown() then return nil end
@@ -642,7 +648,7 @@ local function settleWindow(first)
 	local live = windowBox()
 	local k = boxKey(live)
 	if state.winKey == nil and first then
-		state.winBox, state.winKey = live, k
+		state.winBox, state.winKey = copyWinBox(live), k
 		return true
 	end
 	if k == state.winKey then
@@ -653,7 +659,7 @@ local function settleWindow(first)
 		state.winSeen = k
 		return false
 	end
-	state.winBox, state.winKey, state.winSeen = live, k, nil
+	state.winBox, state.winKey, state.winSeen = copyWinBox(live), k, nil
 	return true
 end
 
@@ -777,7 +783,7 @@ function B.Place(fromTick)
 	-- settled may be from before the window opened)
 	if was and not slot then
 		local live = windowBox()
-		state.winBox, state.winKey, state.winSeen = live, boxKey(live), nil
+		state.winBox, state.winKey, state.winSeen = copyWinBox(live), boxKey(live), nil
 	end
 	if not slot then placeFloating(b) end
 	-- (round 9) docked or floating changes the words under the title (plan.here / plan.sub);
@@ -1458,7 +1464,7 @@ W.Listen("FOLD", function()
 	local b = DR.button
 	if not b or W.InCombat() or state.dockedNow then return end
 	local live = windowBox()
-	state.winBox, state.winKey, state.winSeen = live, boxKey(live), nil
+	state.winBox, state.winKey, state.winSeen = copyWinBox(live), boxKey(live), nil
 	state.sig = nil
 	B.Place()
 end)
