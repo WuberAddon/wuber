@@ -14,7 +14,7 @@
 --   then (W.Char().youDecideHeld, so a logout keeps it right).
 -- API: D.SetupDue, D.ShowSetup, D.SetupShown, D.SetupDone, D.SetupPage, D.SETUP_VERSION, D.SETUP_ART
 -- Internals: CARD_W, PAD, pages, build, layout, answer, finish, atLogin, lift, placeCard (above the Wuber window, never across
---   the handset's edge); Mod.tourShow, Mod.tourHide, Mod.coveredBy (the layout scenes, the Lab)
+--   the handset's edge); Mod.tourShow, Mod.tourHide, Mod.coveredBy (the layout scenes, the in-game screen checks)
 -- Uses: UI.Driver.Screens
 -- Later: UI.Driver.State (D.SetOnline, D.Role, D.Refresh at run time), Drive.Service (DR.SetOpt, DR.SetPaused,
 --   DR.IsPaused, DR.IsOpen), Drive.Core (DR.OPT_DEFAULTS), UI.Settings.Panel (UI.UpdateSettings at run time)
@@ -359,8 +359,9 @@ end
 local function placeCard(f)
 	if not f or f.wuberMoved then return end
 	local screen, hand, sig = phoneBoxes()
-	local cw, ch = N(f:GetWidth()) or CARD_W, N(f:GetHeight()) or 300
-	local sw, sh = N(UIParent:GetWidth()) or 0, N(UIParent:GetHeight()) or 0
+	-- (the card's size as layout made it; the screen's from UIParent's top right corner, its bottom left is 0, 0)
+	local cw, ch = CARD_W, N(f.wuberCardH) or 300
+	local sw, sh = N(UIParent:GetRight()) or 0, N(UIParent:GetTop()) or 0
 	local s, x, y = 1, nil, nil
 	if screen and sw > 0 and sh > 0 then
 		x, y = spot(cw, ch, 1, screen, hand, sw, sh)
@@ -402,7 +403,7 @@ local function watchCard(f)
 end
 Mod.lift = lift
 Mod.placeCard = placeCard
--- (the layout scene yd_over_drive and the Lab's Auto check row) the overlay drawn over the shown card, or nil: its name, strata, level
+-- (the layout scene yd_over_drive and the in-game screen checks) the overlay drawn over the shown card, or nil: its name, strata, level
 local STRATA_RANK = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
 function Mod.coveredBy(f)
 	if not (f and f:IsShown()) then return nil end
@@ -568,6 +569,7 @@ function layout()
 	end
 	y = y + PAD - 4
 	f:SetHeight(y)
+	f.wuberCardH = y
 	lift(f)
 	placeCard(f)
 	cutSoon(f, layout)
