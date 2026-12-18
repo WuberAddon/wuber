@@ -1681,8 +1681,7 @@ local function buildRiding8(c, y)
 		function() return db().nextStop ~= false end, function(on) set("nextStop", on and true or false) end)
 	y = buildNotesSwitch(c, y)
 	-- (2.8.1) the Sort and Open now chips over Ride home's driver list: OFF by default for everyone (UI.Rider.ListBar.BarOn)
-	y = toggleRow(c, y, "listButtons", W.L["Sort and Open now buttons"], W.L["Show them above the drivers on Ride home."],
-		W.L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."],
+	y = toggleRow(c, y, "listButtons", W.L["Sort and Open now buttons"], W.L["Show them above the drivers on Ride home."], W.L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."],
 		function() return db().listButtons == true end, function(on)
 			set("listButtons", on and true or nil)
 			local lb = W.Mod and W.Mod("UI.Rider.ListBar")

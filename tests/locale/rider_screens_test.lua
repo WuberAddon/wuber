@@ -80,6 +80,7 @@ test("locale rider: the list bar, the booking card and its dial read the client'
 	T.goOnline(d, { price = 5000 })
 	local r = germanRider(w)
 	if r.W.Char then r.W.Char().frontDoor = true end
+	r.W.db.listButtons = true -- (2.8.1) the Sort and Open now chips are off by default: the switch in Settings, Riding
 	r.W.UI.Toggle(true)
 	w:advance(3)
 	r.W.UI.Show("home")

@@ -1071,11 +1071,12 @@ end
 local function buildGrab(s, home, sheet)
 	placeSheet(s, restTop())
 	-- (2.8.1) the handle: a real one now (it was a drawn pill with no script). A 32 high target round the pill (14 over the
-	-- sheet's edge and the sheet's top 18), parented to Home so the part over the map takes the mouse too (Kit's SHEET_HIDDEN
-	-- keeps it under the window's drag strip).
+	-- sheet's edge and the sheet's top 18; the sheet does not clip, so the part over the map takes the mouse too; Kit's
+	-- SHEET_HIDDEN keeps it under the window's drag strip). A child of the sheet: Confirm and the ride screens show Home's map
+	-- with their own sheet, and Home's sheet (with its handle) is hidden there.
 	-- Drag: the sheet follows the mouse and slides to the nearer end on release; a click (moved under 4) toggles.
 	-- (round 9, S9: hidden in two-pane, where the sheet doesn't slide)
-	local grab = CreateFrame("Button", nil, home)
+	local grab = CreateFrame("Button", nil, sheet)
 	grab:SetSize(160, 32)
 	grab:SetPoint("TOP", sheet, "TOP", 0, 14)
 	grab:SetFrameLevel(sheet:GetFrameLevel() + 20)
@@ -1120,9 +1121,7 @@ local function buildGrab(s, home, sheet)
 	safeScript(grab, "OnHide", function(self) if self.drag then stopDrag(self, true) end end)
 	safeScript(grab, "OnEnter", function() grab.fill:SetColor("accent") end)
 	safeScript(grab, "OnLeave", function() grab.fill:SetColor("raised") end)
-	T.Tip(grab, function() return mapHidden() and W.L["Show the map"] or W.L["Hide the map"] end, function()
-		return mapHidden() and W.L["Drag this bar down, or click it, to bring the map back."] or W.L["Drag this bar up, or click it, to give the drivers more room."]
-	end)
+	T.Tip(grab, function() return mapHidden() and W.L["Show the map"] or W.L["Hide the map"] end, function() return mapHidden() and W.L["Drag this bar down, or click it, to bring the map back."] or W.L["Drag this bar up, or click it, to give the drivers more room."] end)
 	return grab
 end
 

@@ -38,12 +38,12 @@ local function setup(opts)
 	T.settle(w)
 	local W, UI = r.W, r.W.UI
 	W.drivers = drivers(r, opts.n)
-	W.ForYou = function() return {} end
+	W.ForYou = function() return {} end -- stub: no suggestions (the real one reads quests, the hearthstone and guides the fake game has none of)
 	if opts.usual then
-		W.Usual = function() return { dest = "Undercity", driverKey = "ash-test" } end
+		W.Usual = function() return { dest = "Undercity", driverKey = "ash-test" } end -- stub: a usual ride (the real one needs weeks of trips)
 		W.drivers["ash-test"] = W.drivers["ash-test"] or drivers(r, 4)["ash-test"]
 	else
-		W.Usual = function() return nil end
+		W.Usual = function() return nil end -- stub: no usual ride (the real one reads the saved trips)
 	end
 	UI.Toggle(true)
 	w:advance(3)
