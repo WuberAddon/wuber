@@ -792,15 +792,23 @@ function UI.FillPlaceChips(s, all)
 		for i, ch in ipairs(chips) do
 			local c = ch.c
 			local tag = c.tag
-			local w
-			if c.laidPad == pad and c.laidLabel == ch.label and c.laidOn == ch.on then
-				w = c.laidW
-			else
+			-- (2.8.2) a width is kept for each padding: a row too long for the roomy look measures the roomy chips up to the one
+			-- that does not fit and then all of the tight ones, and with one kept width each refresh measured them all again.
+			-- c.tagPad/Label/On say how the tag stands now; it is set again only when the chip is placed (or asked a width it
+			-- has not kept) in a look it is not in.
+			local kept = c.laid
+			if not kept or kept.label ~= ch.label or kept.on ~= ch.on or kept.poppins ~= T.poppins then
+				kept = { label = ch.label, on = ch.on, poppins = T.poppins }
+				c.laid = kept
+			end
+			local w = kept[pad]
+			if (place or not w) and (c.tagPad ~= pad or c.tagLabel ~= ch.label or c.tagOn ~= ch.on or not w) then
 				tag.pad, tag.lead = pad, pad
 				T.PlaceOnce(tag.label, "LEFT", tag, "LEFT", pad, 0)
 				tag:SetTag(ch.label, ch.on and "accent" or "card", ch.on and "white" or "muted")
 				w = N(tag:GetWidth()) or 60
-				c.laidPad, c.laidLabel, c.laidOn, c.laidW = pad, ch.label, ch.on, w
+				kept[pad] = w
+				c.tagPad, c.tagLabel, c.tagOn = pad, ch.label, ch.on
 			end
 			local fits = x + w <= INNER or i == 1
 			if place then
@@ -2026,6 +2034,7 @@ function UI.LayoutCards(s, list)
 	local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - LIST_TOP - 8)
 	ui.scrollMax = math.max(0, height - clipH)
 	ui.scrollTarget = clamp(ui.scrollTarget, 0, ui.scrollMax)
+	local moved
 	if s.staggerNext then
 		-- the first look at Home: the first rows rise in turn
 		s.staggerNext = false
@@ -2033,14 +2042,25 @@ function UI.LayoutCards(s, list)
 		for _, d in ipairs(list) do rows[#rows + 1] = ui.cards[d.key] end
 		local shown = {}
 		for i = 1, math.min(#rows, 6) do shown[i] = rows[i] end
-		for i = 7, #rows do rows[i]:Show() rows[i]:SetAlpha(rows[i].disabled and 0.55 or 1) end
+		for i = 7, #rows do
+			local a = rows[i].disabled and 0.55 or 1
+			rows[i]:Show() rows[i]:SetAlpha(a)
+			rows[i].alphaSet = a -- (what fillCard keeps of the alpha it wrote)
+		end
 		A.Stagger(shown, 0.05, "SlideUp")
+		moved = shown
 	else
 		for _, c in ipairs(fresh) do A.FadeIn(c, 0.2) end
+		moved = fresh
 	end
-	-- the faded look of paused rows survives the animations
-	for _, c in pairs(ui.cards) do
-		if c.disabled then W.After(0.4, function() if c.disabled then c:SetAlpha(0.55) end end) end
+	-- the faded look of paused rows survives the animations: only the rows an animation moved just now (the others keep the
+	-- alpha fillCard wrote, which it writes again when it changes), by one timer for all of them
+	if #moved > 0 then
+		W.After(0.4, function()
+			for _, c in ipairs(moved) do
+				if c.disabled then c:SetAlpha(0.55) c.alphaSet = 0.55 end
+			end
+		end)
 	end
 end
 
