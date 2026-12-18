@@ -248,6 +248,10 @@ local function loadCoverage()
 		"Clear <Button> @Rows.lua",
 		"Reset place <Button> @Rows.lua",
 		"Always <Button> @Rows.lua",
+		"Everyone <Button> @Rows.lua", -- (2.8.2) Whisper to riders already in a group / Whisper about paying by mail (drive.busyWhisper, drive.mailWhisper: google_b2_settings_probe_test)
+		"Wuber users only <Button> @Rows.lua",
+		"Nobody <Button> @Rows.lua",
+		"Found by itself <Frame> @Rows.lua", -- (2.8.2) the Summoning spell name field (drive.ritual), in view on the whisper scene
 		"When riders wait <Button> @Rows.lua",
 		"Only in Wuber <Button> @Rows.lua",
 		"Name-Realm (empty: off) <Frame> @Rows.lua",
