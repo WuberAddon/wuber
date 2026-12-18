@@ -610,6 +610,7 @@ drawn	Raid summons are done. Open to everyone for 15 minutes?
 drawn	Raid summons stopped
 drawn	Raincheck
 drawn	Rare: %s, %s to %s
+drawn	Read more
 drawn	Read these
 drawn	Ready to teleport to %s
 drawn	Realm type
@@ -830,6 +831,7 @@ drawn	Undo
 drawn	Unpaid Intern
 drawn	Unpin
 drawn	Up to 6 stacks (one trade)
+drawn	Update card
 drawn	Usually %s
 drawn	Usually here %s
 drawn	VIG

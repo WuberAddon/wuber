@@ -4,11 +4,11 @@
 --   after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card
 --   that opened by itself. The words are one table keyed by version (Mod.NOTES).
 -- API: Mod.NOTES, Mod.Version, Mod.Pending, Mod.Card, Mod.Show, Mod.Expand, Mod.Hide, Mod.Block, Mod.Why, Mod.Longest, Mod.Layout, Mod.PlaceBeside,
---   Mod.Friendly, Mod.SavedLine
+--   Mod.SavedLine
 --   Show(v[, expanded]): (2.8.0) the small update card (the title, the time saved, one news line, [Read more], the x); Expand():
 --   [Read more] opens the same card with the lines and one button, [Got it]. [Got it] and the cross count as seen.
---   Friendly(sec): "3 hours" (minutes, hours up to two days, then days), nil under a minute. SavedLine(): the small card's
---   first line ("Wuber has saved you about 3 hours of travel", or the line for none yet) and whether any time is saved.
+--   SavedLine([sec]): the small card's first line ("Wuber has saved you about 3 hours of travel": minutes, hours up to two
+--   days, then days), nil under a minute (the card then says "Your rides will count the time you save.").
 --   A NOTES entry may carry short = W.L[...]: the small card's news line (else its first line).
 --   Version(): this copy's version as "major.minor.patch" ("2.4.3-dev" counts as "2.4.3"), or nil.
 --   Pending(): the version whose card is due this session, or nil. Block(): the first rule that holds it back, or nil.
@@ -151,26 +151,22 @@ end
 
 local function entry(v) return v and Mod.NOTES[v] or nil end
 
--- (2.8.0) the time Wuber has saved this player, in a friendly unit ("3 hours"), or nil under a minute: minutes up to an
--- hour, hours up to two days, then days. W.Stats().saved (Core.Stats: seconds of travel saved, every paid ride). The
--- "about" is in the sentence that holds it (each language puts its own word there; ruRU's units are written for it).
-local function friendly(sec)
+-- (2.8.0) the small card's first line, the time Wuber has saved this player in a friendly unit ("Wuber has saved you about
+-- 3 hours of travel"): minutes up to an hour, hours up to two days, then days; nil under a minute (none yet). sec: seconds,
+-- else W.Stats().saved (Core.Stats: travel time saved, every paid ride). Each unit stands in its sentence on one line: a
+-- language puts its own "about" there (ruRU's units are written for the word before them).
+function Mod.SavedLine(sec)
+	if sec == nil then
+		local s = type(W.Stats) == "function" and call(W.Stats) or nil
+		sec = type(s) == "table" and s.saved or 0
+	end
 	sec = tonumber(sec) or 0
 	if sec ~= sec or sec < 60 then return nil end
 	local m = math.floor(sec / 60 + 0.5)
-	if m < 60 then return W.Plural(m, "%s minute", "%s minutes") end
+	if m < 60 then return W.Lf("Wuber has saved you about %s of travel", W.Plural(m, "%s minute", "%s minutes")) end
 	local h = math.floor(sec / 3600 + 0.5)
-	if h < 48 then return W.Plural(h, "%s hour", "%s hours") end
-	return W.Plural(math.floor(sec / 86400 + 0.5), "%s day", "%s days")
-end
-Mod.Friendly = friendly
-
--- the small card's first line: "Wuber has saved you about 3 hours of travel", or the line for a player with none yet
-function Mod.SavedLine()
-	local s = type(W.Stats) == "function" and call(W.Stats) or nil
-	local t = friendly(type(s) == "table" and s.saved or 0)
-	if t then return W.Lf("Wuber has saved you about %s of travel", t), true end
-	return W.L["Your rides will count the time you save."], false
+	if h < 48 then return W.Lf("Wuber has saved you about %s of travel", W.Plural(h, "%s hour", "%s hours")) end
+	return W.Lf("Wuber has saved you about %s of travel", W.Plural(math.floor(sec / 86400 + 0.5), "%s day", "%s days"))
 end
 
 -- the small card's news line: the entry's short line, else its first line
@@ -450,7 +446,7 @@ local function setMode(c, expanded, e)
 		c.text:SetPara("")
 		c.text:Hide()
 		-- (2.8.0) the small card: the time saved, one news line, [Read more] (the whole list) and the x; no "Not now"
-		c.saved:SetPara((Mod.SavedLine()))
+		c.saved:SetPara(Mod.SavedLine() or W.L["Your rides will count the time you save."])
 		c.saved:Show()
 		c.news:SetPara(newsLine(e) or "")
 		c.news:Show()
