@@ -4259,9 +4259,14 @@ for _, p in ipairs({
 	{ "yd_reply", "reply", "You Drive, You Decide: whisper back to public requests" },
 	{ "yd_portals", "portals", "You Drive, You Decide: also answer Mage portal requests" },
 	{ "yd_invite", "invite", "You Drive, You Decide: invite riders who whisper" },
+	{ "yd_price", "price", "You Drive, You Decide: offers below my price" },
 	{ "yd_leavers", "leavers", "You Drive, You Decide: riders who leave without paying" },
+	{ "yd_clickers_what", "clickers-what", "You Drive, You Decide: what a summon needs (two clickers)" },
+	{ "yd_clickers_where", "clickers-where", "You Drive, You Decide: where clickers come from" },
+	{ "yd_clickers_none", "clickers-none", "You Drive, You Decide: keep driving with clickers offline" },
 	{ "yd_window", "window", "You Drive, You Decide: the driver window and its grip" },
-	{ "yd_window_open", "window", "You Drive, You Decide: the last page while an Open waits (Start driving)", true },
+	{ "yd_ready", "ready", "You Drive, You Decide: the last page (what was chosen, Done)" },
+	{ "yd_ready_open", "ready", "You Drive, You Decide: the last page while an Open waits (Start driving)", true },
 }) do
 	screen({ id = p[1], side = "driver", title = p[3],
 		need = gate("the drivers' first-time setup (UI.Driver.Decide's tourShow)", function(W)

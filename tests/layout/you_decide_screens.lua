@@ -7,9 +7,14 @@
 --   yd_reply    whisper back to public requests
 --   yd_portals  also answer Mage portal requests
 --   yd_invite   invite riders who whisper
+--   yd_price    offers below the driver's price
 --   yd_leavers  riders who leave without paying
+--   yd_clickers_what   what a summon needs: two clickers (info)
+--   yd_clickers_where  where clickers come from (info)
+--   yd_clickers_none   keep driving with clickers offline
 --   yd_window   the driver window and its grip
---   yd_window_open the last page while an Open waits (Start driving)
+--   yd_ready    the last page: what was chosen (Done)
+--   yd_ready_open the last page while an Open waits (Start driving)
 --   yd_grip     the floating driver window with its grip and the first-time "Drag to move"
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
@@ -58,9 +63,14 @@ X.PAGES = {
 	{ id = "yd_reply", page = "reply", title = "You Drive, You Decide: whisper back to public requests" },
 	{ id = "yd_portals", page = "portals", title = "You Drive, You Decide: also answer Mage portal requests" },
 	{ id = "yd_invite", page = "invite", title = "You Drive, You Decide: invite riders who whisper" },
+	{ id = "yd_price", page = "price", title = "You Drive, You Decide: offers below my price" },
 	{ id = "yd_leavers", page = "leavers", title = "You Drive, You Decide: riders who leave without paying" },
+	{ id = "yd_clickers_what", page = "clickers-what", title = "You Drive, You Decide: what a summon needs (two clickers)" },
+	{ id = "yd_clickers_where", page = "clickers-where", title = "You Drive, You Decide: where clickers come from" },
+	{ id = "yd_clickers_none", page = "clickers-none", title = "You Drive, You Decide: keep driving with clickers offline" },
 	{ id = "yd_window", page = "window", title = "You Drive, You Decide: the driver window and its grip" },
-	{ id = "yd_window_open", page = "window", open = true, title = "You Drive, You Decide: the last page while an Open waits (Start driving)" },
+	{ id = "yd_ready", page = "ready", title = "You Drive, You Decide: the last page (what was chosen, Done)" },
+	{ id = "yd_ready_open", page = "ready", open = true, title = "You Drive, You Decide: the last page while an Open waits (Start driving)" },
 }
 
 -- the floating driver window with its grip and the first-time "Drag to move" (UI.Driver.Mini): the big button floats, the

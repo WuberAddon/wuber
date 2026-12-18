@@ -1157,6 +1157,7 @@ local function buildDriving(drive, dy)
 		W.L["Wuber does not invite or whisper someone in public chat or in a whisper who offers less than your price, like 70s when you ask 1g. A request with no price still counts."],
 		function() return dopts().skipLowOffers ~= false end,
 		function(on) setOpt("skipLowOffers", on) end)
+	dy = Mod.markYouDecide(st.controls["drive.skipLowOffers"], dy) -- (2.8.0)
 	-- (accept lower price) the lowest price taken from someone who names their own; only with the skip switch off
 	local function lowGet()
 		local ch = W.Char and W.Char()
@@ -1227,6 +1228,7 @@ local function buildDriving(drive, dy)
 		W.L["For power users: stay open and take riders while your clickers are logged out. Log them in when a rider is waiting; nothing is summoned until enough of them can click."],
 		function() return dopts().clickersOffline == true end,
 		function(on) setOpt("clickersOffline", on) end)
+	dy = Mod.markYouDecide(st.controls["drive.clickersOffline"], dy) -- (2.8.0)
 	-- (2.6.2) "Open with my crew on call": off by default, needs at least 2 saved Crew members
 	local function hasTwoSavedCrew()
 		local dr = DR()
