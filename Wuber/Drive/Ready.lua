@@ -542,5 +542,8 @@ function DR.Tick()
 	DR.PumpInvites()
 	call("PumpChat")
 	call("PumpTrade")
-	DR.Changed()
+	if (type(DR.customers) == "table" and next(DR.customers) ~= nil) or now - (DR.lastIdleDraw or -100) >= 5 then
+		DR.lastIdleDraw = now
+		DR.Changed()
+	end
 end

@@ -1165,8 +1165,8 @@ local function buildWindow()
 		end
 		if ui.dirty and t - ui.lastRefresh >= REFRESH_GAP then
 			UI.RefreshNow()
-		elseif t - ui.lastRefresh >= 1 then
-			UI.RefreshNow() -- countdowns, combat and group changes
+		elseif t - ui.lastRefresh >= (rideActive() and 1 or 5) then
+			UI.RefreshNow() -- countdowns, combat and group changes (5 s when idle)
 		end
 		if t - tickAt >= 10 then
 			tickAt = t
