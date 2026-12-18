@@ -1517,7 +1517,7 @@ end
 -- (its hook slot firstSoon) and the window does not wait out the quarter second that gathers changes. ui.listedNone: the
 -- list on screen was empty when "DRIVERS" last came. Read through UI.Drivers, the list the screens draw.
 local function listedAny()
-	local list = UI.Drivers and UI.Drivers()
+	local list = UI.Drivers and UI.Drivers(1)
 	return type(list) == "table" and list[1] ~= nil
 end
 W.Mod("Net.Beacons").firstSoon = function()
