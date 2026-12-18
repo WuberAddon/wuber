@@ -31,7 +31,7 @@ After an update:
 
 Ride, Trips and Drive are tabs at the bottom. The Settings cog and the close button are at the top right. Gold is for prices and for the one main button on a screen, violet is for what you picked, and red is the only warning colour.
 
-1. **Choose an open driver on Ride.** In Simple mode, Ride shows the map, the open drivers and one main button. Each driver sits in one card with their picture, name, Founder badge, price and a heart. "Options" replaces the three dots. Once enough summons have been timed the card shows the driver's usual time, such as "Usually about 45 sec"; after 3 timed summons the driver's Wuber also tells riders the average of the last 20. Type a driver's whole name to find that driver. If nobody is open, the ride search page has "Tell me when one opens".
+1. **Choose an open driver on Ride.** In Simple mode, Ride shows the map, the open drivers and one main button. Each driver sits in one card with their picture, name, Founder badge, price and a heart. "Options" replaces the three dots. Once enough summons have been timed the card shows the driver's usual time, such as "Usually about 45 sec"; after 3 timed summons the driver's Wuber also tells riders the median of the last 20. Type a driver's whole name to find that driver. If nobody is open, the ride search page has "Tell me when one opens".
 
    Before you have picked a driver there is nothing to book yet: you pick a driver card. The main button on the list shows up in only two cases. "Your usual" shows "Ride again · <place> · <price>" for the ride you take most. During raid summons it shows "Request a summon". Booking itself is on the confirm page (next step).
 
