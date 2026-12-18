@@ -350,6 +350,8 @@ function L.PhotoReset(W)
 	if type(st.rcOffer) == "table" and fn(st.rcOffer, "Hide") then st.rcOffer:Hide() end
 	local Wr = mod(W, "UI.Rider.Wrapped")
 	if Wr and fn(Wr, "Shown") and Wr.Shown() and fn(Wr, "Close") then pcall(Wr.Close) end
+	local Dec = mod(W, "UI.Driver.Decide")
+	if Dec and fn(Dec, "tourHide") then pcall(Dec.tourHide) end
 	local WM = mod(W, "UI.Rider.WorldMap")
 	if WM and fn(WM, "Show") then pcall(WM.Show, "here") end
 end
