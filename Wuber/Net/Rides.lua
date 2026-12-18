@@ -535,6 +535,9 @@ local function heardDecline(key, f)
 	local r = rideFrom(key, rideId(f[1]))
 	if not r or (RANK[r.state] or 0) >= RANK.summoning then return end
 	local reason = f[2]
+	-- a driver who closes or pauses keeps the riders it has already invited or has in its group (closing tells only the
+	-- queue): "closed" or "paused" for a ride that far on is a late answer to a request, never the ride's end
+	if (reason == "closed" or reason == "paused") and ((RANK[r.state] or 0) >= RANK.invited or rideGroup(r)) then return end
 	-- one this version does not know: the plain words, never another reason's
 	if not (reason and REASONS[reason]) then reason = "other" end
 	-- (2.7.0) a driver before 2.7.0 answers "blocked" to a helper in their group too

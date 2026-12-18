@@ -151,6 +151,14 @@ local function providerCall(name, ...)
 	if not ok then W.Error("provider " .. name, err) end
 end
 
+-- Whether this rider is already past the queue with me: in my group, or my engine's row says invited or later.
+local function servedHere(key)
+	if W.InGroupWith(key) then return true end
+	local DR = W.Drive
+	local c = type(DR) == "table" and type(DR.customers) == "table" and DR.customers[key] or nil
+	return type(c) == "table" and c.state ~= "lead" and c.state ~= "queued" and c.state ~= "done"
+end
+
 local function sayClosed(addr, key, id)
 	local t = closedReply[key]
 	if t and now() - t < 10 then return end
@@ -199,6 +207,9 @@ local function heardRequest(addr, name, key, f, byChat)
 	end
 	local b = beaconFor(key)
 	if not b or (not impl() and b.state == "paused") then
+		-- a rider I already invited or have in my group (taken from their chat line before this request came) stays:
+		-- closing or pausing keeps them, so no "closed" that would end their ride on their screen
+		if servedHere(key) then return end
 		sayClosed(addr, key, id)
 		return
 	end

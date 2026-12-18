@@ -580,9 +580,15 @@ local function onRequest(ride)
 		decline(ride, buyer, "blocked")
 		return
 	end
+	-- a rider this driver already invited, has in its group or is summoning (taken from their chat line before their
+	-- request came): closing or pausing keeps them, so their late request is no reason to say "closed". Nothing is said;
+	-- the ride goes on as the row goes
+	local served = customerOf(key)
+	local stopped = not call("IsOpen") or call("IsPaused") or call("Lock") ~= nil or call("CrewStops") == true
+		or call("AutoPauseReason") ~= nil
+	if stopped and served and served.state ~= "lead" and served.state ~= "queued" and served.state ~= "done" then return end
 	-- (driver auto pause) away, on a flight or in an instance: nobody is invited then, so no ride is taken
-	if not call("IsOpen") or call("IsPaused") or call("Lock") ~= nil or call("CrewStops") == true
-		or call("AutoPauseReason") ~= nil then
+	if stopped then
 		decline(ride, buyer, "closed")
 		return
 	end
