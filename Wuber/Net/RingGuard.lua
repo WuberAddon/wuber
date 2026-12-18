@@ -85,7 +85,7 @@ Mod.K = K
 -- elsewhere; and the kinds added by W.NetKind that belong to a ride: G portal tracker, V raincheck, L landed, Y summon
 -- accepted, J scroll hop. Everything else (D X Q K F M, W bounty, H, E, O ...) is a discovery kind.
 local RIDE_KINDS = { R = true, A = true, N = true, C = true, S = true, T = true, P = true, B = true,
-	G = true, V = true, L = true, Y = true, J = true }
+	G = true, V = true, L = true, Y = true, J = true, U = true }
 Mod.RIDE_KINDS = RIDE_KINDS
 
 local CLASS_BY_ROAD = { WHISPER = "whisper", CHANNEL = "channel", GUILD = "route", PARTY = "route", RAID = "route" }

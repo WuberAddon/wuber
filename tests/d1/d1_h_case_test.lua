@@ -6,7 +6,7 @@ local T = ...
 local test, eq, ok, list = T.test, T.eq, T.ok, T.list
 
 -- words that stay in capitals: the driver's big button and its banner (item 19, later), key names, acronyms
-local ALLOW = { ["CLICK THE PORTAL"] = true }
+local ALLOW = { ["CLICK THE PORTAL"] = true, ["STOWAWAYS"] = true }
 local function allowed(text)
 	local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 	if ALLOW[plain] then return true end

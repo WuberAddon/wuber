@@ -361,20 +361,31 @@ end
 
 -- today's open spots for the shelf: the ones you stand at first, then the rare one, then the rest; and how many are
 -- still to pick up
+local listBuf, listPool = {}, {}
+local function listCmp(a, b)
+	if a.rank ~= b.rank then return a.rank < b.rank end
+	return a.at < b.at
+end
+
 local function listOf(spots, now)
-	local out, left = {}, 0
+	local n, left = 0, 0
 	for i, s in ipairs(Stow.Visible(spots, now)) do
 		local done = Stow.Got(spots.day, s.id)
 		local here = Stow.Here(s)
 		if not done then left = left + 1 end
 		local rank = (not done and here.here) and 1 or (not done and s.rarity == "rare") and 2 or done and 4 or 3
-		out[#out + 1] = { spot = s, here = here, done = done, rank = rank, at = i }
+		n = n + 1
+		local e = listPool[n]
+		if not e then
+			e = {}
+			listPool[n] = e
+		end
+		e.spot, e.here, e.done, e.rank, e.at = s, here, done, rank, i
+		listBuf[n] = e
 	end
-	table.sort(out, function(a, b)
-		if a.rank ~= b.rank then return a.rank < b.rank end
-		return a.at < b.at
-	end)
-	return out, left
+	for i = #listBuf, n + 1, -1 do listBuf[i] = nil end
+	table.sort(listBuf, listCmp)
+	return listBuf, left
 end
 
 -- Stow.Left() -> how many of today's open spots are still to pick up (the Explore row's count; 0 with Stowaways off)
@@ -383,7 +394,10 @@ function Stow.Left()
 	local ok, n = Stow.Safe("left", function()
 		local spots, _, now = Stow.Today()
 		if not spots then return 0 end
-		local _, left = listOf(spots, now)
+		local left = 0
+		for _, s in ipairs(Stow.Visible(spots, now)) do
+			if not Stow.Got(spots.day, s.id) then left = left + 1 end
+		end
 		return left
 	end)
 	return ok and n or 0

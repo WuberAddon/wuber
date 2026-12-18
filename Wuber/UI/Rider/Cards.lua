@@ -95,9 +95,11 @@ local function heartButton(parent, size)
 	h.fill:Hide()
 	h:RegisterForClicks("LeftButtonUp")
 	function h.SetFav(self, on)
-		self.on = on and true or false
-		setShown(self.fill, self.on)
-		setShown(self.outline, not self.on)
+		local b = on and true or false
+		if self.on == b then return end -- nothing else shows or hides the two hearts
+		self.on = b
+		setShown(self.fill, b)
+		setShown(self.outline, not b)
 	end
 	safeScript(h, "OnEnter", function(self) self.outline:SetVertexColor(T.RGB("white")) end)
 	safeScript(h, "OnLeave", function(self) self.outline:SetVertexColor(T.RGB("muted")) end)
@@ -243,9 +245,10 @@ local function rankLook(c, rank)
 		overCard(chip, c)
 		T.Tip(chip, function() return c.rankTitle end, function() return c.rankTipBody end)
 		c.rankChip = chip
-	else
+	elseif c.rankText ~= text then
 		c.rankChip:SetBadge(text, "muted")
 	end
+	c.rankText = text
 	c.rankTitle = title
 	c.rankTipBody = W.Plural(n, "%d verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", "%d verified summons. A summon is verified when a rider who asked through Wuber arrives by it.")
 	c.rankChip:Show()
@@ -287,6 +290,7 @@ local function buildCard(parent)
 	-- the right end: [shield] price, heart, chevron (the row's own holder, widened by fillCard)
 	local holder = c.rightFrame
 	c.price = c.value
+	if c.valueRaw then c.price.SetText = c.valueRaw end -- (cardMarks owns rightW/rightFrame; T.RefreshOne must not clobber them via Row:SetValue)
 	c.chevron = T.Icon(holder, "chevron", ROWK.chev, "offText", "OVERLAY")
 	c.chevron:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
 	c.heart = heartButton(holder, 13)
@@ -351,12 +355,14 @@ local function cardMarks(c, d)
 	local mkey = id and (id .. (gold and "_gold" or "")) or nil
 	if mkey and mkey ~= c.badgeId then
 		if c.mark then c.mark:Hide() end
+		c.markAt = nil
 		c.marks = c.marks or {}
 		c.mark = c.marks[mkey] or T.DriverBadge(av, id, T.ROW.disc, true, gold)
 		c.marks[mkey] = c.mark
 		c.badgeId = mkey
 	elseif not mkey and c.mark then
 		c.mark:Hide()
+		c.markAt = nil
 		c.badgeId = nil
 	end
 	-- (r54 B) a founder with no badge picked: the crown stands in the picture, not the initial
@@ -378,10 +384,11 @@ local function cardMarks(c, d)
 	end
 	if c.vigCrownMark then setShown(c.vigCrownMark, vigCrown and true or false) end
 	local has = id ~= nil and c.mark ~= nil
-	if has then
+	if has and c.markAt ~= c.mark then -- placed and shown once per badge: the picture's centre never moves
 		c.mark:ClearAllPoints()
 		c.mark:SetPoint("CENTER", av, "CENTER")
 		c.mark:Show()
+		c.markAt = c.mark
 	end
 	setShown(av.disc, not has)
 	setShown(av.initial, not has and not crown and not vigCrown)
@@ -412,9 +419,21 @@ local function cardMarks(c, d)
 	local onLine = tw + mw + ROWK.lead + block <= roomA -- (the medal stays with the name)
 	-- (#236) the name's longest word is one piece (the row wraps at spaces only): when the price's column would leave it
 	-- less room than it needs, the price and the heart go under the words (the row grows) and the name gets the row
+	local colRoom = roomFor(block + ROWK.gap + ROWK.chev)
 	local longW = 0
-	for word in c.titleText:gmatch("%S+") do longW = math.max(longW, N(T.MeasureText(word, T.ROW.title, "bold")) or 0) end
-	local stack = not onLine and math.ceil(longW * 1.07) > roomFor(block + ROWK.gap + ROWK.chev)
+	for word in c.titleText:gmatch("%S+") do
+		local ww = N(T.MeasureText(word, T.ROW.title, "bold")) or 0
+		if T.poppins == false then ww = math.max(ww, (N(T.FitWidth(c.title, word, T.ROW.title, "bold")) or 0) / T.FIT.margin) end
+		longW = math.max(longW, ww)
+	end
+	if T.poppins == false and not onLine and c.subText and c.subText ~= "" then
+		for word in c.subText:gmatch("%S+") do
+			local ww = N(T.MeasureText(word, T.ROW.sub, "regular")) or 0
+			ww = math.max(ww, (N(T.FitWidth(c.sub, word, T.ROW.sub, "regular")) or 0) / T.FIT.margin)
+			longW = math.max(longW, ww)
+		end
+	end
+	local stack = not onLine and math.ceil(longW * 1.07) > colRoom
 	c.priceOnLine = onLine
 	c.priceStacked = stack
 	c.rightW = (onLine or stack) and ROWK.chev or (block + ROWK.gap + ROWK.chev)
@@ -567,6 +586,9 @@ end
 -- the shield and the word "Danger" on a card whose summon spot is hot: amber for enemies seen, red for a fight
 -- (made the first time it is needed)
 local function shieldChip(c, level)
+	local key = level < 1 and 0 or level
+	if c.shieldLevel == key and (key == 0 or c.shield) then return end -- same look as the last paint: leave it
+	c.shieldLevel = key
 	if level < 1 then
 		if c.shield then c.shield:Hide() end
 		return
@@ -681,6 +703,7 @@ local function fillCard(c, d, glow, hold)
 	-- the row's own SetValue would stop at once (valueText already says p) and leave the price blank: write the words raw
 	c.valueText = p
 	local pw = math.ceil(N(T.MeasureText(p, T.ROW.title, "bold")) or 40) + 2
+	if T.poppins == false then pw = math.max(pw, math.ceil((N(T.FitWidth(c.price, p, T.ROW.title, "bold")) or 0) / T.FIT.margin) + 2) end
 	if c.priceShown ~= p or c.priceW ~= pw then -- the same price is not written again
 		c.priceShown, c.priceW = p, pw
 		c.valueRaw(c.price, p)
@@ -754,9 +777,10 @@ end
 
 local function buildSearch(sheet)
 	local box = CreateFrame("Frame", nil, sheet)
-	box:SetSize(INNER, 46)
+	local SEARCH_H = KitMod.SEARCH_H or 46 -- (2.8.1) 38: a bit less tall, the words and the clear button still fit
+	box:SetSize(INNER, SEARCH_H)
 	box:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -20)
-	box.fill = T.PillFill(box, "card", 46, "BACKGROUND", 1)
+	box.fill = T.PillFill(box, "card", SEARCH_H, "BACKGROUND", 1)
 	box.icon = T.Icon(box, "search", 18, "white", "ARTWORK")
 	box.icon:SetPoint("LEFT", box, "LEFT", 18, 0)
 	local e = CreateFrame("EditBox", nil, box)

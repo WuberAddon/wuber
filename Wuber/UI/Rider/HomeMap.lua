@@ -87,18 +87,20 @@ local function buildMapPanel(home, height, visible)
 	m.canvas:SetPoint("TOPLEFT", m, "TOPLEFT", 0, 0)
 	m.tiles = {}
 	m.shade = CreateFrame("Frame", nil, m)
-	m.shade:SetAllPoints(m)
+	m.shade:SetPoint("TOPLEFT", m, "TOPLEFT")
+	m.shade:SetPoint("TOPRIGHT", m, "TOPRIGHT")
+	m.shade:SetHeight(height and m.mapH or m.visH)
 	m.shade:SetFrameLevel(m.canvas:GetFrameLevel() + 2)
 	local top = T.Tex(m.shade, "fade", "ARTWORK")
-	top:SetPoint("TOPLEFT", m, "TOPLEFT")
-	top:SetPoint("TOPRIGHT", m, "TOPRIGHT")
+	top:SetPoint("TOPLEFT", m.shade, "TOPLEFT")
+	top:SetPoint("TOPRIGHT", m.shade, "TOPRIGHT")
 	top:SetHeight(56)
 	top:SetTexCoord(0, 1, 1, 0)
 	top:SetVertexColor(T.RGB("black", 0.8))
 	local bottom = T.Tex(m.shade, "fade", "ARTWORK")
-	bottom:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT")
-	bottom:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT")
-	bottom:SetHeight(height and 64 or 110)
+	bottom:SetPoint("BOTTOMLEFT", m.shade, "BOTTOMLEFT")
+	bottom:SetPoint("BOTTOMRIGHT", m.shade, "BOTTOMRIGHT")
+	bottom:SetHeight(height and 64 or math.min(64, m.visH))
 	bottom:SetVertexColor(T.RGB("black", 1))
 	m.shadeBottom = bottom
 	m.dots = CreateFrame("Frame", nil, m)
@@ -212,7 +214,16 @@ end
 
 -- (2.3.2, B4) your own pin while you are open as a driver: a violet ring with "You", never a bookable pin (a
 -- tap opens the Drive tab). Home's panel only (not Confirm's or Found's strips); hidden when you're not driving.
-local function ownPin(m, mapID, cw, ch)
+local function homePinY(m, py, up)
+	if m.strip or m.docked then return py end
+	local topClear = (UI.HEAD_H or 56) + 12
+	local botClear = (m.visH or SHEET_TOP) - 16
+	if botClear < topClear then return py end
+	local sy = py - up
+	return clamp(sy, topClear, botClear) + up
+end
+
+local function ownPin(m, mapID, cw, ch, up)
 	local b = (not m.strip) and mapID and type(W.DriverBeacon) == "function" and call(W.DriverBeacon) or nil
 	local p = m.ownPin
 	if type(b) ~= "table" or b.only or N(b.mapID) ~= mapID or not (N(b.x) and N(b.y)) then
@@ -244,7 +255,8 @@ local function ownPin(m, mapID, cw, ch)
 		m.ownPin = p
 	end
 	p:ClearAllPoints()
-	p:SetPoint("CENTER", m.canvas, "TOPLEFT", N(b.x) * cw, -N(b.y) * ch)
+	local oy = homePinY(m, N(b.y) * ch, up or 0)
+	p:SetPoint("CENTER", m.canvas, "TOPLEFT", N(b.x) * cw, -oy)
 	p:SetFrameLevel((N(m.dots:GetFrameLevel()) or 0) + 6)
 	p:Show()
 end
@@ -489,8 +501,9 @@ local function updateMap(m, list)
 				local p = mapPin(m, pins)
 				p.key = d.key
 				p:ClearAllPoints()
-				local pdx, pdy = clearOf(m, ox + d.x * cw, d.y * ch - up, 15, 15, 15)
-				p:SetPoint("CENTER", m.canvas, "TOPLEFT", d.x * cw + pdx, -d.y * ch - pdy)
+				local py0 = homePinY(m, d.y * ch, up)
+				local pdx, pdy = clearOf(m, ox + d.x * cw, py0 - up, 15, 15, 15)
+				p:SetPoint("CENTER", m.canvas, "TOPLEFT", d.x * cw + pdx, -py0 - pdy)
 				local colour = d.state == "open" and "accent" or (d.state == "busy" and "amber" or "off")
 				p.dot:SetVertexColor(T.RGB(colour))
 				local glow = prominence(d, list)
@@ -526,7 +539,7 @@ local function updateMap(m, list)
 				p:Show()
 			end
 		end
-		ownPin(m, mapID, cw, ch)
+		ownPin(m, mapID, cw, ch, up)
 		UI.RouteOnMap(m, mapID, px, py, ox, up, cw, ch)
 		m.layout = { mapID = mapID, ox = ox, up = up, cw = cw, ch = ch, px = px, py = py }
 	else
@@ -585,7 +598,7 @@ local function Dock(m, holder, opts)
 		for i = 1, (N(m:GetNumPoints()) or 0) do pts[i] = { m:GetPoint(i) } end
 		m.undocked = { parent = m:GetParent(), points = pts, w = m:GetWidth(), h = m:GetHeight(), mapW = m.mapW,
 			mapH = m.mapH, visH = m.visH, canvasW = m.canvas:GetWidth(), canvasH = m.canvas:GetHeight(),
-			shade = m.shadeBottom and m.shadeBottom:GetHeight() or nil, shown = m:IsShown() }
+			shade = m.shadeBottom and m.shadeBottom:GetHeight() or nil, shadeH = m.shade and m.shade:GetHeight() or nil, shown = m:IsShown() }
 	end
 	local w, h = N(opts.w) or DOCK.w, N(opts.h) or DOCK.h
 	local lv = m.docked ~= holder and subLevels(m) or nil
@@ -597,6 +610,7 @@ local function Dock(m, holder, opts)
 	m.mapW, m.mapH, m.visH = w, h, N(opts.vis) or h
 	m.canvas:SetSize(w, h)
 	cropHero(m)
+	if m.shade then m.shade:SetHeight(h) end
 	if m.shadeBottom then m.shadeBottom:SetHeight(DOCK.shade) end
 	local oy = N(opts.overlayTop) or DOCK.overlayTop
 	if m.zone and not m.strip then
@@ -624,6 +638,7 @@ local function Undock(m)
 	m.mapW, m.mapH, m.visH = u.mapW, u.mapH, u.visH
 	m.canvas:SetSize(u.canvasW, u.canvasH)
 	cropHero(m)
+	if m.shade and u.shadeH then m.shade:SetHeight(u.shadeH) end
 	if m.shadeBottom and u.shade then m.shadeBottom:SetHeight(u.shade) end
 	if m.zone and not m.strip then
 		m.zone:ClearAllPoints()

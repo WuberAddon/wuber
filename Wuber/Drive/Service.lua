@@ -690,10 +690,11 @@ end
 -- The summoners' keys in cast order (empty: 2.0's rule, the runner casts then the crew).
 function DR.Summoners()
 	local ch = DR.char()
-	local names = ch.captain == "" and ch.summoners or (DR.crewSummoners or {})
+	local names = ch.captain == "" and ch.summoners or DR.crewSummoners
+	if not names or #names == 0 then return {} end
 	local out, seen = {}, {}
-	for _, n in ipairs(names) do
-		local k = W.Key(n)
+	for i = 1, #names do
+		local k = W.Key(names[i])
 		if k and not seen[k] and lockKey(k) then
 			seen[k] = true
 			out[#out + 1] = k
@@ -1024,8 +1025,11 @@ local function base(name)
 	return n:match("^(%a+)")
 end
 
+local joinedAt, joinedCache
 -- The channels this character is in and may post to: { { index, name, base } }.
 local function joined()
+	local now = GetTime()
+	if joinedAt == now and joinedCache then return joinedCache end
 	local out = {}
 	if type(GetChannelList) ~= "function" then return out end
 	local list = { pcall(GetChannelList) }
@@ -1036,6 +1040,7 @@ local function joined()
 			out[#out + 1] = { index = id, name = name, base = base(name) or name:lower() }
 		end
 	end
+	joinedAt, joinedCache = now, out
 	return out
 end
 
@@ -1145,6 +1150,9 @@ function DR.DefaultAdvertLine()
 end
 
 function DR.CheckAdvert()
+	local now = GetTime()
+	if DR.adReminded and DR.adDue and now - (DR.lastAdCheck or -100) < 5 then return end
+	DR.lastAdCheck = now
 	local due = DR.AdvertDue()
 	DR.adDue = due or nil
 	if due and not DR.adReminded then

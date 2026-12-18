@@ -270,11 +270,13 @@ function DR.Remove(c, why)
 	DR.Changed()
 end
 
+local function byOrder(a, b) return a.order < b.order end
+
 -- Riders in the order they came.
 function DR.Sorted()
 	local list = {}
 	for _, c in pairs(DR.customers) do list[#list + 1] = c end
-	table.sort(list, function(a, b) return a.order < b.order end)
+	if #list > 1 then table.sort(list, byOrder) end
 	return list
 end
 
@@ -1219,6 +1221,44 @@ function Mod.unheard(_, _, key, fields)
 	return true
 end
 
+-- 2.8.1 BALLER MODE: driver-side text "<rider> went BALLER: +5g" and kind U receiver.
+function DR.BallerLine(c)
+	local who = type(c) == "table" and str(c.name) or str(c)
+	if not who or who == "" then return nil end
+	local shown = type(W.ShowName) == "function" and W.ShowName(who, "rider") or who
+	return W.Lf("%s went BALLER: +5g", shown)
+end
+
+function Mod.heardBaller(_, _, key, id, flag)
+	key = W.Key(str(key))
+	if not key or key == "" or key == myKey() then return false end
+	local c = DR.customers[key]
+	if not c then return false end
+	if c.wuberRide and id and id ~= "" and c.wuberRide ~= id then return false end
+	if flag == "1" or flag == "2" then
+		local was = c.baller == true
+		c.baller = true
+		c.ballerTip = W.BALLER_TIP or 50000
+		if not was then
+			local line = DR.BallerLine(c)
+			W.Fire("DRIVE_BALLER", c.name, c.ballerTip, c, line)
+			if type(W.UI) == "table" and type(W.UI.Toast) == "function" and line then
+				W.Safe("baller toast", W.UI.Toast, line, "gold")
+			end
+		end
+		DR.Changed()
+		return true
+	elseif flag == "0" then
+		if c.baller then
+			c.baller = nil
+			c.ballerTip = nil
+			DR.Changed()
+		end
+		return true
+	end
+	return false
+end
+
 -- Riders who left owing: blocked (or reported) once the grace is over and they still owe.
 function DR.OwingTick(now)
 	for k, e in pairs(DR.owing) do
@@ -1254,6 +1294,16 @@ end
 
 function DR.SyncRoster()
 	if not DR.db then return end
+	if not DR.InRaid() and not W.InGroup() and next(DR.units) == nil and not shortSince and not recheckDue then
+		local need = false
+		for _, c in pairs(DR.customers) do
+			if type(c) == "table" and RANK[c.state] and RANK[c.state] >= RANK.joined then
+				need = true
+				break
+			end
+		end
+		if not need then return end
+	end
 	local now = GetTime()
 	local units = {}
 	local roster = DR.Roster()

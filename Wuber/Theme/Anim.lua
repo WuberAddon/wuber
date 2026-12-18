@@ -5,7 +5,7 @@
 --   A.ZoomIn, A.ZoomOut, A.Tap, Pulse:Stop, Pulse:Start, Pulse:SetColor, Pulse:SetShown, A.Pulse, Spin:Start,
 --   Spin:Stop, A.Spin, A.SpinSet, A.Stagger, T.Tween, T.MOTION, T.ReduceMotion, T.Glide, T.GlideStop, A.Push, A.PopPage,
 --   A.StopPage
--- Internals: (none)
+-- Internals: prepareFadeOut
 -- Uses: Theme.Tokens
 -- Later: (none)
 -- Events: listens (none); fires (none)
@@ -228,13 +228,9 @@ A.FadeIn = guarded("FadeIn", function(frame, duration, delay)
 	return ag
 end, showPlain)
 
--- FadeOut(frame, duration = 0.18, onDone, keepShown): hides the frame at the end.
-A.FadeOut = guarded("FadeOut", function(frame, duration, onDone, keepShown)
-	stopMoves(frame)
-	if not frame:IsShown() then
-		if onDone then W.Safe("animate done", onDone, frame) end
-		return nil
-	end
+-- Creates and caches the fadeout AnimationGroup on a pooled frame so later FadeOut calls allocate nothing.
+local function prepareFadeOut(frame)
+	if not frame then return nil end
 	local ag, new = group(frame, "fadeout")
 	if new then
 		ag.a = anim(ag, "Alpha", 1, 0.18, nil, "IN")
@@ -242,6 +238,18 @@ A.FadeOut = guarded("FadeOut", function(frame, duration, onDone, keepShown)
 		ag.a:SetToAlpha(0)
 		Try(ag, "SetToFinalAlpha", true)
 	end
+	return ag
+end
+Mod.prepareFadeOut = prepareFadeOut
+
+-- FadeOut(frame, duration = 0.18, onDone, keepShown): hides the frame at the end.
+A.FadeOut = guarded("FadeOut", function(frame, duration, onDone, keepShown)
+	stopMoves(frame)
+	if not frame:IsShown() then
+		if onDone then W.Safe("animate done", onDone, frame) end
+		return nil
+	end
+	local ag = prepareFadeOut(frame)
 	ag.a:SetDuration(duration or 0.18)
 	local token = frame.wuberToken
 	ag:SetScript("OnFinished", function()

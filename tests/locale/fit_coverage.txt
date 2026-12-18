@@ -220,6 +220,9 @@ drawn	At most once every 15 minutes, never in combat, only when you click. Chang
 drawn	Auto
 drawn	Auto-accept %s · your time %dg an hour
 drawn	Auto-accept my driver's invite
+drawn	BALLER MODE
+drawn	BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades.
+drawn	BALLER MODE shades over head
 drawn	Back
 drawn	Badge: %s · advert %s
 drawn	Best for your level
@@ -473,6 +476,7 @@ drawn	Map pins %s · minimap %s
 drawn	Mark as paid
 drawn	Marks this summon paid at no charge
 drawn	Me
+drawn	Memory usage isn't available right now.
 drawn	Messages
 drawn	Money and where you are
 drawn	More
@@ -565,6 +569,7 @@ drawn	On %s
 drawn	On your own
 drawn	On your own: fly to %s, %s, then ride at least %s.
 drawn	On your own: fly to %s, about %s, then ride at least %s.
+drawn	On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head.
 drawn	One Warlock casts. Two more click the portal.
 drawn	One complimentary future summon
 drawn	One fare today keeps your %d-day streak.
@@ -678,6 +683,7 @@ drawn	Reset to default
 drawn	Resume
 drawn	Ride again · %s · %s
 drawn	Ride ended
+drawn	Ride home gives the drivers' list more room with a smaller map you can hide or show.
 drawn	Riders can see you
 drawn	Riders can't see you
 drawn	Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail.
@@ -735,6 +741,7 @@ drawn	Share
 drawn	Share customer notes with this window and see the chat requests it hears. Only mark your own characters.
 drawn	Shift complete
 drawn	Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings.
+drawn	Show Gold Aviator Shades above your head after going BALLER MODE.
 drawn	Show a tip
 drawn	Show drivers' notes
 drawn	Show me
@@ -750,6 +757,7 @@ drawn	Skip requests that offer less than my price
 drawn	Skip the boat? %s summons to %s · %s.
 drawn	Skip the zeppelin? %s summons to %s · %s.
 drawn	Skip: I'm happy with the defaults
+drawn	Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory.
 drawn	Someone asks for a Mage portal to a place you summon to. A summon gets them there too. Answer them as well?
 drawn	Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?
 drawn	Someone whispers you for a summon. Invite them for you?
@@ -914,6 +922,7 @@ drawn	What's new in Wuber 2.5
 drawn	What's new in Wuber 2.6
 drawn	What's new in Wuber 2.7
 drawn	What's new in Wuber 2.8
+drawn	What's new in Wuber 2.8.1
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand
@@ -1042,6 +1051,7 @@ drawn	a wish, not a payment
 drawn	about %d min
 drawn	about %s
 drawn	auto: 5, or 10 with a crew of 3+
+drawn	baller mode shades sunglasses aviator gold head overhead plates
 drawn	casts %s
 drawn	click Open below
 drawn	click Trade in the trade window

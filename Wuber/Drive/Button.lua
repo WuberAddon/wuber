@@ -358,6 +358,13 @@ local MINI_H = 300
 -- (round 31, HUNT-94) the console's own measures (UI.Driver.Mini, its units): 8 above the rows, 48 a row, 16 the
 -- "+N more" line and 38 the pills; at most four rows
 local MINI = { rows = 4, row = 48, base = 90 } -- (base: the foot's two lines, Pause / Close and Main window)
+local winBoxBuf = {}
+local settledWinBox = {}
+local function copyWinBox(live)
+	if not live then return nil end
+	settledWinBox[1], settledWinBox[2], settledWinBox[3], settledWinBox[4] = live[1], live[2], live[3], live[4]
+	return settledWinBox
+end
 local function windowBox()
 	local win = WuberFrame
 	if type(win) ~= "table" or type(win.IsShown) ~= "function" or not win:IsShown() then return nil end
@@ -368,7 +375,11 @@ local function windowBox()
 	local bz = N(ph.bezel) or 8
 	local top = bz + (N(ph.status) or 26)
 	local bot = bz + (N(ph.home) or 15)
-	return { (l - bz) * we / ue, (r + bz) * we / ue, (bt - bot) * we / ue, (tp + top) * we / ue }
+	winBoxBuf[1] = (l - bz) * we / ue
+	winBoxBuf[2] = (r + bz) * we / ue
+	winBoxBuf[3] = (bt - bot) * we / ue
+	winBoxBuf[4] = (tp + top) * we / ue
+	return winBoxBuf
 end
 
 -- (round 244, HUNT-07) the phone's clickable controls now (every shown, mouse-taking Button or CheckButton under the
@@ -406,21 +417,33 @@ end
 -- and the shown action bars and party frames (UI.HudBoxes): one moving re-places it
 -- the minimap and Wuber's button on its rim, in UIParent units: { l, r, b, t } or nil. At its default
 -- place the big button and its console keep off it (they sat on it at size 2.2).
-local function minimapBox()
-	local ue = N(UIParent:GetEffectiveScale())
-	if not ue or ue <= 0 then return nil end
-	local box
-	for _, f in ipairs({ rawget(_G, "Minimap") or false, rawget(_G, "WuberMinimapButton") or false }) do
-		if type(f) == "table" and type(f.IsVisible) == "function" and f:IsVisible() then
-			local l, r, bt, tp, e = N(f:GetLeft()), N(f:GetRight()), N(f:GetBottom()), N(f:GetTop()), N(f:GetEffectiveScale())
-			if l and r and bt and tp and e then
-				local k = e / ue
-				l, r, bt, tp = l * k, r * k, bt * k, tp * k
-				box = box and { math.min(box[1], l), math.max(box[2], r), math.min(box[3], bt), math.max(box[4], tp) } or { l, r, bt, tp }
+local mmBox = { 0, 0, 0, 0 }
+local function addFrameBox(f, ue, has)
+	if type(f) == "table" and type(f.IsVisible) == "function" and f:IsVisible() then
+		local l, r, bt, tp, e = N(f:GetLeft()), N(f:GetRight()), N(f:GetBottom()), N(f:GetTop()), N(f:GetEffectiveScale())
+		if l and r and bt and tp and e then
+			local k = e / ue
+			l, r, bt, tp = l * k, r * k, bt * k, tp * k
+			if has then
+				if l < mmBox[1] then mmBox[1] = l end
+				if r > mmBox[2] then mmBox[2] = r end
+				if bt < mmBox[3] then mmBox[3] = bt end
+				if tp > mmBox[4] then mmBox[4] = tp end
+			else
+				mmBox[1], mmBox[2], mmBox[3], mmBox[4] = l, r, bt, tp
+				has = true
 			end
 		end
 	end
-	return box
+	return has
+end
+
+local function minimapBox()
+	local ue = N(UIParent:GetEffectiveScale())
+	if not ue or ue <= 0 then return nil end
+	local has = addFrameBox(rawget(_G, "Minimap"), ue, false)
+	has = addFrameBox(rawget(_G, "WuberMinimapButton"), ue, has)
+	return has and mmBox or nil
 end
 
 -- the console's height now (its own units), or nil while it is hidden
@@ -621,11 +644,24 @@ end
 -- The window box the button has made room for. It follows the window only once the box has
 -- changed and then held still for one tick, so a drag or a fold tween never churns the secure
 -- button. True when it changed.
+local function sameBox(a, b)
+	if a == nil and b == nil then return true end
+	if not a or not b then return false end
+	return math.floor(a[1] + 0.5) == math.floor(b[1] + 0.5)
+		and math.floor(a[2] + 0.5) == math.floor(b[2] + 0.5)
+		and math.floor(a[3] + 0.5) == math.floor(b[3] + 0.5)
+		and math.floor(a[4] + 0.5) == math.floor(b[4] + 0.5)
+end
+
 local function settleWindow(first)
 	local live = windowBox()
+	if not first and state.winKey ~= nil and sameBox(live, state.winBox) then
+		state.winSeen = nil
+		return false
+	end
 	local k = boxKey(live)
 	if state.winKey == nil and first then
-		state.winBox, state.winKey = live, k
+		state.winBox, state.winKey = copyWinBox(live), k
 		return true
 	end
 	if k == state.winKey then
@@ -636,7 +672,7 @@ local function settleWindow(first)
 		state.winSeen = k
 		return false
 	end
-	state.winBox, state.winKey, state.winSeen = live, k, nil
+	state.winBox, state.winKey, state.winSeen = copyWinBox(live), k, nil
 	return true
 end
 
@@ -747,9 +783,10 @@ local function subWords(plan)
 end
 
 -- Places and shows (or hides) the button as things stand. Out of combat only.
-function B.Place()
+function B.Place(fromTick)
 	local b = DR.button
 	if not b or W.InCombat() then return end
+	local prevSig, prevShown = state.sig, b:IsShown() == true
 	local slot = state.docked
 	if slot and not (slot.IsVisible and slot:IsVisible()) then slot = nil end
 	if slot and not placeDocked(b, slot) then slot = nil end
@@ -759,7 +796,7 @@ function B.Place()
 	-- settled may be from before the window opened)
 	if was and not slot then
 		local live = windowBox()
-		state.winBox, state.winKey, state.winSeen = live, boxKey(live), nil
+		state.winBox, state.winKey, state.winSeen = copyWinBox(live), boxKey(live), nil
 	end
 	if not slot then placeFloating(b) end
 	-- (round 9) docked or floating changes the words under the title (plan.here / plan.sub);
@@ -787,7 +824,9 @@ function B.Place()
 			end
 		end
 	end
-	if B.onPlace then pcall(B.onPlace, state.dockedNow) end
+	if B.onPlace and (not fromTick or state.dockedNow ~= was or state.sig ~= prevSig or (b:IsShown() == true) ~= prevShown) then
+		pcall(B.onPlace, state.dockedNow)
+	end
 end
 
 -- (issue 11) the window is being dragged (on = true) or was let go. Out of combat the docked card is
@@ -1438,7 +1477,7 @@ W.Listen("FOLD", function()
 	local b = DR.button
 	if not b or W.InCombat() or state.dockedNow then return end
 	local live = windowBox()
-	state.winBox, state.winKey, state.winSeen = live, boxKey(live), nil
+	state.winBox, state.winKey, state.winSeen = copyWinBox(live), boxKey(live), nil
 	state.sig = nil
 	B.Place()
 end)
@@ -1451,15 +1490,21 @@ end)
 
 -- the docked button follows its slot while the window moves or scrolls (cheap: a signature)
 W.OnLogin(function()
+	local watchTicks = 0
 	W.Every(0.25, function()
 		local b = DR.button
 		if not b or W.InCombat() then return end
+		watchTicks = watchTicks + 1
+		if state.docked and state.dockedNow and not state.dragging and watchTicks % 4 ~= 0 then return end
 		-- docked: follow the slot; floating: follow the window (S1) so the two never overlap.
 		-- the box settles while docked too, so undocking never uses an old one
 		local moved = settleWindow(false)
 		if state.docked or (not state.dockedNow and moved) then
-			B.Place()
+			B.Place(true)
 		elseif not state.dockedNow then
+			if b.pulse and b.pulse:IsPlaying() and b.plan and not ((b.plan.type ~= nil) or b.plan.color == "alert" or b.plan.lead ~= nil) then
+				B.Refresh()
+			end
 			W.Safe("drive button watch", watch, b)
 		end
 	end)

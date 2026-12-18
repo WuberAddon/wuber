@@ -243,8 +243,9 @@ test("ui.rider.explore: with no flight map read the row is called Stowaways, end
 	local w, r, W, S = world("Horde")
 	W.Char().fly = nil
 	L.spots(S, { { place = "Feralas" } })
-	home(w, W, 3)
+	home(w, W, 5) -- (2.8.1) Ride home has more room: three drivers now fit, and a page that fits keeps the row off (the test above)
 	local s = W.UI.state.screens.home
+	ok(s.content:GetHeight() > s.clip:GetHeight() + 1, "five drivers scroll")
 	local wheel = s.clip:GetScript("OnMouseWheel") or (s.scroll and s.scroll:GetScript("OnMouseWheel"))
 	for _ = 1, 30 do if wheel then wheel(s.clip, -1) else s.clip:SetVerticalScroll(s.content:GetHeight() - s.clip:GetHeight()) end end
 	w:advance(1)

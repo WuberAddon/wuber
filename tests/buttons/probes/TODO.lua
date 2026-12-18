@@ -4652,4 +4652,122 @@ return {
 	{ id = "Wide <Button> @Phone.lua", screen = "settings_whispers" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[circle] <Button> @Window.lua", screen = "settings_whispers" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[signal] <Frame> @Phone.lua", screen = "settings_whispers" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "arrived" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "done_paid" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "done_unpaid" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "pass_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "pay_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "portal_founder" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "raincheck" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "stranger" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "tracker" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "worldmap" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "chat_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_usual" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "tipcard" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "worldmap_sea" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "sheet_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "sheet_home_online" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "simple_home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "whatsnew" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "whatsnew_list" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "whatsnew_list_253" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "whatsnew_list_260" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "whatsnew_list_265" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "whatsnew_list_275" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "where_chip_count" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "where_chip_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "where_chip_here" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "where_to_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "where_to_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "where_to_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "where_to_three" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive with Wuber <Button> @Home.lua", screen = "sheet_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive with Wuber <Button> @Home.lua", screen = "sheet_home_online" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_253" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_260" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_264" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_265" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_270" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_275" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "simple_home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Tell a Warlock <Button> @Home.lua", screen = "sheet_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Tell a Warlock <Button> @Home.lua", screen = "sheet_home_online" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "flightmap_row" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "hide_names_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_heard_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "hide_names_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_heard_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "simple_home_empty_more" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive with Wuber <Button> @Home.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "More <Button> @Home.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Tell me when a driver opens <Button> @Home.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "pay_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "whatsnew_list_280a" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "whatsnew_list_280b" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "whatsnew_list_280c" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_280a" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_280b" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "whatsnew_list_280c" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "drivers_online_real" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_bounty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_search" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_home_online" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

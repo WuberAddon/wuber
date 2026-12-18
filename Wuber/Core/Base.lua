@@ -53,7 +53,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.8.0"
+W.VERSION = "2.8.1"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -102,8 +102,9 @@ function W.IsCreator(nameOrKey)
 	if k == me then return true end
 	return type(W.OnFounderRuleset) == "function" and W.OnFounderRuleset() == true
 end
--- VIG (cosmetic gold look, unlocked account-wide by a secret code; never affects price, order, trust or counts).
-local vigHeard = {}
+-- VIG (cosmetic gold look, unlocked account-wide by a secret code; never price, trust or counts; VIG drivers list first for a place (the maintainer, 18 Dec 2026)).
+local vigHeard, vigOrder, vigHead, vigCount = {}, {}, 1, 0
+local VIG_HEARD_CAP = 500
 local VIG_H1, VIG_H2 = 263776935, 472934790
 W.VIG_CODES = {
 	[1]  = { 61443288, 1316188537 },
@@ -207,7 +208,18 @@ end
 function W.VigHeard(nameOrKey, flag)
 	local k = W.Key and W.Key(nameOrKey)
 	if not k then return end
-	if flag == "1" then vigHeard[k] = true end
+	if flag == "1" and not vigHeard[k] then
+		if vigCount >= VIG_HEARD_CAP then
+			local old = vigOrder[vigHead]
+			vigOrder[vigHead] = nil
+			vigHead = vigHead + 1
+			vigCount = vigCount - 1
+			if old then vigHeard[old] = nil end
+		end
+		vigHeard[k] = true
+		vigOrder[vigHead + vigCount] = k
+		vigCount = vigCount + 1
+	end
 end
 function W.UnlockVig(code, t1, t2)
 	local no = W.CheckVigCode(code, t1, t2)
@@ -258,8 +270,12 @@ W.FOUNDER_SERVERS = { [6841] = true, [6855] = true, [6937] = true, [6939] = true
 -- region or no ruleset.
 local RULE_WORDS = { pve = "PvE", normal = "PvE", pvp = "PvP", rp = "RP", rppvp = "RPPvP", ["rp-pvp"] = "RPPvP",
 	hardcore = "HC", hc = "HC" }
+local RULE_SUFFIXES = { "rppvp", "hardcore", "normal", "pve", "pvp", "rp", "hc" }
+local rulesetCache, rulesetCacheN = {}, 0
 function W.RulesetOf(realm)
 	if type(realm) ~= "string" or realm == "" then return nil end
+	local hit = rulesetCache[realm]
+	if hit ~= nil then return hit or nil end
 	-- "Roleplay" is RP; "RP PvP" and "RP-PvP" are one ruleset, not the last word's
 	local low = realm:lower():gsub("roleplay", "rp"):gsub("%f[%a]rp[%s%-]+pvp", "rppvp")
 	local region, rule
@@ -274,15 +290,19 @@ function W.RulesetOf(realm)
 	if not (region and rule) and not low:find("%s") then
 		-- a normalised name ("CAMWOWEU5Realm5PvE")
 		region = region or ((low:find("eu%d") and "EU") or (low:find("us%d") and "US") or nil)
-		for _, w in ipairs({ "rppvp", "hardcore", "normal", "pve", "pvp", "rp", "hc" }) do
+		for i = 1, #RULE_SUFFIXES do
+			local w = RULE_SUFFIXES[i]
 			if low:sub(-#w) == w then
 				rule = rule or RULE_WORDS[w]
 				break
 			end
 		end
 	end
-	if region and rule then return region .. "-" .. rule end
-	return nil
+	local res = (region and rule) and (region .. "-" .. rule) or false
+	if rulesetCacheN >= 64 then rulesetCache, rulesetCacheN = {}, 0 end
+	rulesetCache[realm] = res
+	rulesetCacheN = rulesetCacheN + 1
+	return res or nil
 end
 
 -- A ruleset W.RulesetOf can give (an edited saved value of another shape counts for nothing).
@@ -749,6 +769,7 @@ W.DEFAULTS = {
 	-- round two (every change fires "SETTINGS" with the key)
 	fx = "full",            -- effects: "full", "light" or "off"
 	plates = true,          -- crowns and badges over heads (nameplates)
+	ballerShades = true,    -- BALLER MODE Gold Aviator Shades over your own head
 	timeValue = 100000,     -- "My time is worth": copper per hour (10g/h; slider 1g..100g)
 	bookMaxGold = 10,       -- "Most I'll pay for a one-tap ride": gold (1g..20g, default 10g)
 	favs = {},              -- favourite drivers: favs[driverKey] = true (W.ToggleFav)
@@ -792,6 +813,12 @@ W.DEFAULTS = {
 	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wuber's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default
 	theme = "classic",      -- window theme: "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean" or "rose" (Theme.Tokens)
 }
+
+-- 2.8.1 BALLER MODE: flat +5g tip (copper), 10-minute post-ride Gold Aviator Shades, and asset paths.
+W.BALLER_TIP = 50000
+W.BALLER_SHADES_SECS = 600
+W.BALLER_BADGE_TEX = "Interface\\AddOns\\Wuber\\Media\\badge_baller_silver"
+W.BALLER_SHADES_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades"
 
 -- Driver mode settings belong to one character (logging in on another Warlock must not
 -- put it online by itself).
@@ -888,6 +915,7 @@ function W.InitDB()
 	if not FX_LEVELS[db.fx] then db.fx = "full" end
 	if not THEME_IDS[db.theme] then db.theme = "classic" end
 	if type(db.plates) ~= "boolean" then db.plates = true end
+	if type(db.ballerShades) ~= "boolean" then db.ballerShades = true end
 	if not had then
 		db.coach = true
 		W.freshInstall = true

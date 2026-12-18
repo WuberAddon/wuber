@@ -74,7 +74,7 @@ def build(**values):
             mock.patch("builtins.print"):
         code = bs.main(["--offline", "--check", "--out", os.path.join(tmp, "site")])
         pages = {p: real(os.path.join(tmp, "site", *p.split("/"), "index.html"))
-                 for p in ("guides/wuber-eats", "guides/mage-food-and-water", "privacy")}
+                 for p in ("guides/wuber-eats", "guides/mage-food-and-water", "privacy", "")}
     return code, pages
 
 
@@ -85,7 +85,7 @@ def video_data(page):
 
 class Video(unittest.TestCase):
     def test_no_id_builds_nothing_about_a_video(self):
-        code, pages = build(eats_video="", eats_video_date="")
+        code, pages = build(eats_video="", eats_video_date="", baller_video="", baller_video_date="")
         self.assertEqual(code, 0)
         for name, page in pages.items():
             for word in ('class="video', "#video", "youtube-nocookie", "VideoObject", "<!--if", "{{"):
@@ -106,6 +106,20 @@ class Video(unittest.TestCase):
         self.assertEqual((data[0]["duration"], data[0]["uploadDate"]), ("PT3M28S", "2026-01-02"))
         self.assertEqual(data[0]["embedUrl"], "https://www.youtube-nocookie.com/embed/" + TEST_ID)
         self.assertTrue(data[0]["name"] and data[0]["description"] and data[0]["thumbnailUrl"][0].startswith("https://wuber.io/"))
+
+    def test_the_home_page_shows_the_baller_mode_video(self):
+        code, pages = build(eats_video="", eats_video_date="", baller_video=TEST_ID, baller_video_date="2026-01-03")
+        self.assertEqual(code, 0)
+        home = pages[""]
+        self.assertEqual(home.count('id="video"'), 1)
+        self.assertLess(home.index('id="baller"'), home.index('id="video"'))
+        self.assertLess(home.index('id="video"'), home.index('id="eats"'))
+        self.assertNotIn("<iframe", home)
+        self.assertIn("#baller", pages["privacy"])
+        self.assertNotIn("guides/wuber-eats/#video", pages["privacy"])
+        data = video_data(home)
+        self.assertEqual(len(data), 1)
+        self.assertEqual((data[0]["duration"], data[0]["uploadDate"]), ("PT2M59S", "2026-01-03"))
 
     def test_nothing_is_loaded_from_youtube_before_the_click(self):
         guide = build(eats_video=TEST_ID, eats_video_date="2026-01-02")[1]["guides/wuber-eats"]

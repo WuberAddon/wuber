@@ -463,6 +463,8 @@ local function buildToast()
 		if self.onClick then return W.L["Click to see this driver and book a ride."] end
 		return W.L["Click to open Wuber."]
 	end)
+	local animMod = W.Mod and W.Mod("Theme.Anim")
+	if animMod and animMod.prepareFadeOut then animMod.prepareFadeOut(t) end
 	return t
 end
 

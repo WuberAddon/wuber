@@ -1066,29 +1066,52 @@ local function hideCards(v, from)
 end
 
 -- segs: { { top, bottom, rows = { row, ... } }, ... } in content units; one card round each, dividers between its rows
+-- (2.8.1) a card already laid as asked (same level, place, size, same rows under the same dividers) is left alone: the
+-- card keeps what it was last given in card.laid, and a divider is placed again only when its row is not the one it follows.
 local function layCards(v, segs)
 	local c = v.scroll.content
 	for k, sg in ipairs(segs) do
 		local card = queueCard(v, k)
-		local lvl = N(sg.rows[1]:GetFrameLevel()) or 1
-		card:SetFrameLevel(math.max(0, lvl - 1)) -- under the rows (they take the mouse; the card does not)
-		card:ClearAllPoints()
-		card:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -sg.top)
-		card:SetSize(SLOT_W, math.max(1, sg.bottom - sg.top))
+		local laid = card.laid
+		if not laid then
+			laid = { rows = {} }
+			card.laid = laid
+		end
+		local lvl = math.max(0, (N(sg.rows[1]:GetFrameLevel()) or 1) - 1)
+		if laid.lvl ~= lvl then
+			laid.lvl = lvl
+			card:SetFrameLevel(lvl) -- under the rows (they take the mouse; the card does not)
+		end
+		local h = math.max(1, sg.bottom - sg.top)
+		if laid.c ~= c or laid.top ~= sg.top or laid.h ~= h then
+			laid.c, laid.top, laid.h = c, sg.top, h
+			card:ClearAllPoints()
+			card:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -sg.top)
+			card:SetSize(SLOT_W, h)
+		end
 		for j = 2, #sg.rows do
 			local ln = card.lines[j - 1]
 			if not ln then
 				ln = T.Line(card, "line", nil, "ARTWORK")
 				card.lines[j - 1] = ln
+				laid.rows[j] = nil
 			end
-			ln:ClearAllPoints()
-			ln:SetPoint("TOPLEFT", sg.rows[j], "TOPLEFT", 12, 0)
-			ln:SetPoint("TOPRIGHT", sg.rows[j], "TOPRIGHT", -12, 0)
-			ln:SetHeight(1)
-			ln:Show()
+			if laid.rows[j] ~= sg.rows[j] or not laid.shown or laid.shown < j then
+				laid.rows[j] = sg.rows[j]
+				ln:ClearAllPoints()
+				ln:SetPoint("TOPLEFT", sg.rows[j], "TOPLEFT", 12, 0)
+				ln:SetPoint("TOPRIGHT", sg.rows[j], "TOPRIGHT", -12, 0)
+				ln:SetHeight(1)
+				ln:Show()
+			end
 		end
-		for j = #sg.rows, #card.lines do card.lines[j]:Hide() end
-		card:Show()
+		if laid.shown ~= #sg.rows then
+			for j = #sg.rows, #card.lines do card.lines[j]:Hide() end
+			laid.shown = #sg.rows
+			-- a divider hidden here is placed and shown again when its row comes back
+			for j = #sg.rows + 1, #card.lines + 1 do laid.rows[j] = nil end
+		end
+		if not card:IsShown() then card:Show() end
 	end
 	hideCards(v, #segs + 1)
 end
@@ -1239,6 +1262,7 @@ local function drawQueue(v, y, t)
 	end
 	if made and W.After then W.After(0.05, function() D.Refresh(true) end) end
 	local segs, seg = {}, nil
+	local view = N(v.scroll:GetHeight()) or 0 -- (2.8.1) read once: a row's paint does not change the list's view
 	for i = 1, #v.rows do
 		local r = v.rows[i]
 		if i <= n then
@@ -1247,7 +1271,6 @@ local function drawQueue(v, y, t)
 			-- (2.3.2, S6; r19 tour 43) a row that would straddle the bottom of the list (cut in half by the tab bar) starts below it
 			-- instead: the fade says there is more, a scroll brings it in. (look 2.6) Always now, not only under the demand line or
 			-- the PvP warning: the rows touch in one card, so a cut row cut the card, and a sheet over the console lay over half a row.
-			local view = N(v.scroll:GetHeight()) or 0
 			local rh = N(r:GetHeight()) or QROW_H -- (design 3) a row with a third line of chips is taller
 			if i > 1 and view > 0 and y < view - 2 and y + rh > view - 2 then
 				y = view
@@ -1744,10 +1767,18 @@ function D.PaintOpenHeader(card, width, small)
 	if not card then return false, 0 end
 	local spec = D.OpenHeaderState()
 	if not spec then
+		card.wuberOpenSig = nil
 		card:Hide()
 		return false, 0
 	end
 	local w = width or SLOT_W
+	local sig = tostring(spec.kind) .. "|" .. tostring(spec.title) .. "|" .. tostring(spec.sub or "") .. "|"
+		.. tostring(spec.colour) .. "|" .. tostring(spec.border) .. "|" .. (spec.invite and "1" or "0") .. "|"
+		.. (spec.find and "1" or "0") .. "|" .. tostring(w) .. "|" .. (small and "1" or "0") .. "|"
+		.. tostring(card.markShift or 0) .. "|" .. tostring(card.markTone or "")
+	if card.wuberOpenSig == sig and card.wuberOpenH and card:IsShown() then
+		return true, card.wuberOpenH
+	end
 	card:SetWidth(w)
 	if card.border and card.border.SetColor then card.border:SetColor(spec.border) end
 	local oneLine = spec.kind ~= "open"
@@ -1809,6 +1840,7 @@ function D.PaintOpenHeader(card, width, small)
 	end
 	hy = hy + padY
 	card:SetHeight(hy)
+	card.wuberOpenSig, card.wuberOpenH = sig, hy
 	setShown(card, true)
 	return true, hy
 end

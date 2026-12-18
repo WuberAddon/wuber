@@ -402,6 +402,11 @@ local function build(win)
 		or W.L["Shows driver badges (and the founders' crown) above players' heads. Needs friendly nameplates on."],
 		function() return db().plates ~= false and db().emblems ~= false end,
 		function(on) on = on and true or false; set("plates", on); set("emblems", on); if type(W.Emblem) == "table" and type(W.Emblem.Sweep) == "function" then W.Safe("emblem", W.Emblem.Sweep) end end)
+	y = toggleRow(sound, y, "ballerShades", W.L["BALLER MODE shades over head"],
+		W.L["Show Gold Aviator Shades above your head after going BALLER MODE."],
+		W.L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."],
+		function() return db().ballerShades ~= false end,
+		function(on) set("ballerShades", on and true or false) end)
 	st.sound = sound
 	st.soundBaseY = y
 	-- a full-width button: the game's friendly nameplates (needed for the badges over heads)
@@ -550,9 +555,12 @@ function UI.LayoutSettings()
 	local adv = type(W.Advanced) == "function" and W.Advanced() == true
 
 	if st.hiddenRowFrame and st.ridingGroup and st.riding then
-		st.hiddenRowFrame:SetShown(hiddenCount() > 0)
-		local gh = N(st.ridingGroup:Layout()) or 0
-		st.riding.baseH = (N(st.ridingGroup.topY) or 6) + gh + 6
+		local showHid = hiddenCount() > 0
+		if st.hiddenShown ~= showHid then
+			st.hiddenShown = showHid
+			st.hiddenRowFrame:SetShown(showHid)
+			st.riding.baseH = (N(st.ridingGroup.topY) or 6) + (N(st.ridingGroup:Layout()) or 0) + 6
+		end
 	end
 	if st.sound and st.platesBtn then
 		local showBtn = not RowsMod.friendlyPlatesOn()
@@ -565,10 +573,16 @@ function UI.LayoutSettings()
 		st.winChk.baseH = wy + 6
 	end
 	if st.winFoot then
-		st.about:ClearAllPoints()
-		st.about:SetPoint("TOP", st.winFoot, "TOP", 0, -8)
-		local fy = layoutCredits() or 0
-		st.winFoot.baseH = fy + 60
+		local cw, rs = N(st.winFoot:GetWidth()) or 0, type(W.Ruleset) == "function" and call(W.Ruleset) or false
+		local p = type(W.PIONEERS) == "table" and W.PIONEERS or false
+		local dp = p and rs and type(p.drivers) == "table" and p.drivers[rs] or false
+		local rp = p and rs and type(p.riders) == "table" and p.riders[rs] or false
+		local dn, rn = dp and #dp or 0, rp and #rp or 0
+		if st.creditsW ~= cw or st.creditsRs ~= rs or st.creditsP ~= p or st.creditsDn ~= dn or st.creditsRn ~= rn then
+			st.creditsW, st.creditsRs, st.creditsP, st.creditsDn, st.creditsRn = cw, rs, p, dn, rn
+			st.about:ClearAllPoints(); st.about:SetPoint("TOP", st.winFoot, "TOP", 0, -8)
+			st.winFoot.baseH = (layoutCredits() or 0) + 60
+		end
 	end
 
 	-- (#295) a Driving page is as tall as its lowest card really stands: a note that wraps at a big Wuber size makes a card taller
@@ -607,11 +621,12 @@ function UI.LayoutSettings()
 	return Mod.viewLayout()
 end
 
+local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerShades", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip", "drive.autoInvite", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
 -- The controls show the saved values (something else may have changed them).
 function UI.UpdateSettings()
 	if not st.panel then return end
 	local c = st.controls
-	for _, key in ipairs({ "advanced", "mapPins", "plates", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip" }) do
+	for _, key in ipairs(TOGGLE_KEYS) do
 		local t = c[key]
 		if t and t.get then
 			local on = t.get() and true or false
@@ -630,39 +645,25 @@ function UI.UpdateSettings()
 		if math.abs((c.scale.value or 0) - v) > 0.001 then c.scale:Set(v) end
 	end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end if PagesMod.syncWinHeight then PagesMod.syncWinHeight() end
 	local n = hiddenCount()
-	if st.hiddenRow then
+	if st.hiddenRow and st.lastHidden ~= n then
+		st.lastHidden = n
 		st.hiddenRow:SetActive(n > 0)
 		st.hiddenRow:SetLabel(n > 0 and W.L["Show all"] or W.L["None"])
 		local parent = st.hiddenRow:GetParent()
-		if parent and parent.desc then
-			parent.desc:SetText(n > 0 and W.Plural(n, "%d driver is hidden.", "%d drivers are hidden.") or W.L["In Advanced mode, right-click a card to hide a driver."])
-		end
+		if parent and parent.desc then parent.desc:SetText(n > 0 and W.Plural(n, "%d driver is hidden.", "%d drivers are hidden.") or W.L["In Advanced mode, right-click a card to hide a driver."]) end
 	end
 	-- the map row says whether OpenMap is installed
 	local mr = st.mapRow
 	if mr and mr.desc then
 		local has = UI.HasOpenMap()
-		mr.desc:SetText(has and W.L["Best with OpenMap: installed"] or W.L["Best with OpenMap: not installed"])
-		mr.desc:SetTextColor(T.RGB("muted"))
+		if st.lastOpenMap ~= has then
+			st.lastOpenMap = has
+			mr.desc:SetText(has and W.L["Best with OpenMap: installed"] or W.L["Best with OpenMap: not installed"])
+			mr.desc:SetTextColor(T.RGB("muted"))
+		end
 	end
 	-- Driving
-	if type(RowsMod.syncStarterNote) == "function" and RowsMod.syncStarterNote() then
-		UI.LayoutSettings()
-	end
-	for _, key in ipairs({ "autoInvite", "autoReply", "autoPublic", "acceptUnder", "kickAfter" }) do
-		local t = c["drive." .. key]
-		if t and t.get then
-			local on = t.get() and true or false
-			if t.on ~= on then t:SetOn(on) end
-		end
-	end
-	for _, key in ipairs({ "drive.locked" }) do
-		local t = c[key]
-		if t and t.get then
-			local on = t.get() and true or false
-			if t.on ~= on then t:SetOn(on) end
-		end
-	end
+	if type(RowsMod.syncStarterNote) == "function" then RowsMod.syncStarterNote() end
 	for _, f in ipairs(st.fields or {}) do f:Sync() end
 	FindMod.summaries()
 	for _, sl in ipairs(st.sliders or {}) do
@@ -696,20 +697,21 @@ function UI.UpdateSettings()
 	sync8()
 	local ch = type(W.Char) == "function" and call(W.Char)
 	local badge = type(ch) == "table" and S(ch.badge) or ""
-	local chosenName
-	for _, b in ipairs(st.badges or {}) do
-		local on = (b.founder and badge == "") or b.id == badge -- the crown tile (id "") is on while no badge is picked
-		b.ring:SetShown(on)
-		b.ringOff:SetShown(not on)
-		b.bg:SetVertexColor(T.RGB(on and "raised" or "panel"))
-		b.chosen = on
-		if on then chosenName = b.badgeName end
-		badgeMotion(b)
-	end
-	if st.badgeName then st.badgeName:SetText(chosenName or "") end
-	if st.badgeRow and st.founderPick then
-		st.badgeRow.desc:SetText(badge == "" and W.L["Founder (automatic): the crown shows on your card."]
-			or W.L["Your badge shows on your card. Pick the crown to show it again."])
+	local rm = type(T.ReduceMotion) == "function" and T.ReduceMotion() == true or false
+	if st.lastBadge ~= badge or st.lastReduce ~= rm then
+		st.lastBadge, st.lastReduce = badge, rm
+		local chosenName
+		for _, b in ipairs(st.badges or {}) do
+			local on = (b.founder and badge == "") or b.id == badge -- the crown tile (id "") is on while no badge is picked
+			b.ring:SetShown(on); b.ringOff:SetShown(not on)
+			b.bg:SetVertexColor(T.RGB(on and "raised" or "panel")); b.chosen = on
+			if on then chosenName = b.badgeName end
+			badgeMotion(b)
+		end
+		if st.badgeName then st.badgeName:SetText(chosenName or "") end
+		if st.badgeRow and st.founderPick then
+			st.badgeRow.desc:SetText(badge == "" and W.L["Founder (automatic): the crown shows on your card."] or W.L["Your badge shows on your card. Pick the crown to show it again."])
+		end
 	end
 	UI.LayoutSettings()
 end
@@ -1441,19 +1443,13 @@ function Mod.foldLayout(unfolded, holder)
 	st.wide = unfolded and true or false
 	local clip = st.clip
 	clip:ClearAllPoints()
-	if st.wide then
-		clip:SetParent(st.panel)
-		clip:SetPoint("TOPLEFT", st.panel, "TOPLEFT", WIDE.clipX, -WIDE.clipTop)
-		clip:SetWidth(WIN_W)
-		st.secShown = nil
-		st.nav:Show()
-	else
-		clip:SetParent(st.panel)
-		clip:SetPoint("TOPLEFT", st.panel, "TOPLEFT", 0, -WIDE.clipTop)
-		clip:SetWidth(WIN_W)
-		st.nav:Hide()
-		st.secShown = nil
-	end
+	local x = 0
+	if st.wide then x = WIDE.clipX end
+	clip:SetParent(st.panel)
+	clip:SetPoint("TOPLEFT", st.panel, "TOPLEFT", x, -WIDE.clipTop)
+	clip:SetWidth(WIN_W)
+	st.secShown = nil
+	if st.wide then st.nav:Show() else st.nav:Hide() end
 	UI.LayoutSettings()
 	if UI.HelpShown() then Mod.helpWide(st.wide) end
 end

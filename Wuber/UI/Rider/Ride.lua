@@ -703,7 +703,7 @@ local function buildFound(body)
 	-- keys (or the Custom stops), then the status bar (s.action) 10 under them, the card ending 14 under the bar. band: the
 	-- band's place at the least; flightGap: the gap over the flying line; keys: band to keys; status: rows to the bar; side: the
 	-- keys' and the bar's inset; foot: under the bar; pick: the Custom stops' height and how far over the keys they start
-	s.payRows = { band = 126, flightGap = 6, keys = 10, status = 10, side = 14, foot = 14, pick = 84, pickUp = 6, tipY = 136 }
+	s.payRows = { band = 126, flightGap = 6, keys = 10, ballerGap = 8, ballerH = 34, status = 10, side = 14, foot = 14, pick = 84, pickUp = 6, tipY = 136 }
 	local function tipKey(parent, w, h)
 		local b = CreateFrame("Button", nil, parent)
 		b:SetSize(w, h)
@@ -779,6 +779,79 @@ local function buildFound(body)
 	pick.keys = {}
 	pick:Hide()
 	s.pick = pick
+	-- 2.8.1 BALLER MODE button (per ride, off until pressed; +5g flat tip; press again to undo before trade)
+	local bBtn = T.Pill(pc, W.L["BALLER MODE"], "dark", INNER - 28, s.payRows.ballerH)
+	bBtn:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
+	bBtn.edge = T.Rounded(bBtn, "gold", 12, "BACKGROUND", -2, 1)
+	bBtn:EnableMouse(true)
+	bBtn:RegisterForClicks("LeftButtonUp")
+	function bBtn.Paint(self, on)
+		self.on = on and true or false
+		self:SetLabel(W.L["BALLER MODE"])
+		self:SetStyle(self.on and "primary" or "dark")
+		if self.edge then self.edge:SetColor("gold") end
+		if self.label then self.label:SetTextColor(T.RGB(self.on and "ink" or "gold")) end
+	end
+	T.Tip(bBtn, W.L["BALLER MODE"], W.L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."])
+	bBtn:Hide()
+	s.ballerBtn = bBtn
+	-- Short (<2s) Wuber-branded gold/swagger animation on the pay card (texture-only, no text, no Scale, mouse-off)
+	local bFx = CreateFrame("Frame", nil, pc)
+	bFx:SetAllPoints(pc)
+	bFx:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 8)
+	bFx:EnableMouse(false)
+	bFx.dur = 1.4
+	bFx.gen = 0
+	bFx.glow = T.Rounded(bFx, "gold", 20, "OVERLAY", 0)
+	bFx.glow:SetAlpha(0.28)
+	bFx:Hide()
+	s.ballerFx = bFx
+	function s.playBallerFx()
+		if not bFx or not pc:IsShown() then return false end
+		local reduced = T.ReduceMotion and T.ReduceMotion() == true
+		bFx.dur = reduced and 0.4 or 1.4
+		bFx.gen = (bFx.gen or 0) + 1
+		local myGen = bFx.gen
+		bFx.lastPlayed = (type(GetTime) == "function" and N(GetTime())) or 1
+		bFx:Show()
+		bFx:SetAlpha(0)
+		local ag = bFx.wuberBallerAg
+		if not ag then
+			ag = bFx:CreateAnimationGroup()
+			bFx.wuberBallerAg = ag
+			local aIn = ag:CreateAnimation("Alpha")
+			aIn:SetOrder(1)
+			aIn:SetFromAlpha(0)
+			aIn:SetToAlpha(1)
+			local aOut = ag:CreateAnimation("Alpha")
+			aOut:SetOrder(2)
+			aOut:SetFromAlpha(1)
+			aOut:SetToAlpha(0)
+			bFx.wuberBallerIn, bFx.wuberBallerOut = aIn, aOut
+			Try(ag, "SetScript", "OnFinished", function() if bFx.gen == myGen then bFx:Hide() end end)
+		else
+			Try(ag, "Stop")
+		end
+		bFx.wuberBallerIn:SetDuration(reduced and 0.15 or 0.22)
+		bFx.wuberBallerOut:SetDuration(reduced and 0.25 or 0.45)
+		bFx.wuberBallerOut:SetStartDelay(reduced and 0 or 0.73)
+		Try(ag, "SetScript", "OnFinished", function() if bFx.gen == myGen then bFx:Hide() end end)
+		Try(ag, "Play")
+		if W.After then
+			W.After(bFx.dur + 0.05, function() if bFx and bFx.gen == myGen then bFx:Hide() end end)
+		end
+		return true
+	end
+	safeScript(bBtn, "OnClick", function()
+		if type(UI.ToggleBaller) ~= "function" then return end
+		local ok, on = UI.ToggleBaller()
+		if ok and on then
+			s.playBallerFx()
+			if W.FX and type(W.FX.OnBaller) == "function" then W.FX.OnBaller() end
+		elseif ok and not on then
+			if W.FX and type(W.FX.StopBaller) == "function" then W.FX.StopBaller() end
+		end
+	end)
 	local function ensurePick()
 		if pick.built then return end
 		pick.built = true
@@ -843,6 +916,15 @@ local function buildFound(body)
 			s.pick:SetPoint("TOPLEFT", pc, "TOPLEFT", 10, -(s.payRows.tipY - s.payRows.pickUp))
 			s.pick:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -10, -(s.payRows.tipY - s.payRows.pickUp))
 		end
+		if want then
+			local ballerOn = type(UI.BallerOn) == "function" and UI.BallerOn(rv) == true
+			bBtn:Paint(ballerOn)
+			bBtn:ClearAllPoints()
+			bBtn:SetPoint("TOPLEFT", s.endRide, "BOTTOMLEFT", 0, -s.payRows.ballerGap)
+			bBtn:SetPoint("TOPRIGHT", s.endRide, "BOTTOMRIGHT", 0, -s.payRows.ballerGap)
+			bBtn:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
+		end
+		setShown(bBtn, want and not showPick)
 		setShown(s.pick, showPick)
 		return want
 	end
@@ -1102,7 +1184,8 @@ local function buildFound(body)
 			local rcCover, rcTaken = nil, nil
 			if UI.RaincheckCover then rcCover, rcTaken = UI.RaincheckCover(rv) end
 			local due = rv.price or 0
-			local tipC = due > 0 and UI.TipFor(due) or 0
+			local ballerOn = type(UI.BallerOn) == "function" and UI.BallerOn(rv) == true
+			local tipC = (due > 0 and UI.TipFor(due) or 0) + (ballerOn and (W.BALLER_TIP or 50000) or 0)
 			local paidC = (type(rv.raw) == "table" and tonumber(rv.raw.paidSoFar)) or 0 -- part already paid: say what is left
 			pc.big:SetText(total > 0 and money(total) or W.L["Nothing to pay"])
 			pc.sub:SetText((rcLine and rcCover) and (rcLine .. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.who))

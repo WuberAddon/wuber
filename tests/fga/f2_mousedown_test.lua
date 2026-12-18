@@ -81,7 +81,7 @@ test("fga f2: the card menu: a press on its own button keeps it for the click; a
 	w:advance(0.6)
 	local hide = r:findText("Hide this driver", false, true)[1]
 	ok(hide and H.visible(hide), "a right click opens the card menu (the press came before the menu was up)")
-	r:click(r.env.WuberFrame)
+	r:click(r.W.UI.state.top or r.env.WuberFrame)
 	ok(not H.visible(hide), "a press outside the menu closes it")
 	r:click(card, "RightButton")
 	w:advance(0.6)

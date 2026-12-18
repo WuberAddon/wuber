@@ -304,7 +304,11 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	end
 end
 
--- All known drivers, sorted by price, the founder first among equal prices, then by name
+local function isVigKey(key)
+	return type(W.IsVig) == "function" and key ~= nil and W.IsVig(key) == true
+end
+
+-- All known drivers, VIG first, then sorted by price, the founder first among equal prices, then by name
 -- (the tables themselves: read only). Hidden drivers are never in the list.
 function W.DriversSorted()
 	local list = {}
@@ -316,6 +320,8 @@ function W.DriversSorted()
 		if not (anyHidden and W.IsHidden(key)) and not (ours and drs and drs ~= "" and drs ~= ours) then list[#list + 1] = d end
 	end
 	table.sort(list, function(a, b)
+		local va, vb = isVigKey(a.key), isVigKey(b.key)
+		if va ~= vb then return va end
 		local pa, pb = a.price or 0, b.price or 0
 		if pa ~= pb then return pa < pb end
 		local ca, cb = a.creator == true, b.creator == true
@@ -464,7 +470,7 @@ end
 -- (riders waiting 0..40; nil: Wuber's own driver mode counts its requests, a provider's is
 -- left out). The result also carries destShown (the dest as riders will show it) and
 -- serviceRefused (why the service name was refused by the anti-spam filter, or nil).
-local function normaliseBeacon(b)
+local function normaliseBeacon(b, out)
 	b = plain(b)
 	if type(b) ~= "table" then return nil end
 	local dest = W.CleanDest(pick(b, "dest", 1))
@@ -484,38 +490,37 @@ local function normaliseBeacon(b)
 	-- opted out of the starter list: the beacon's own unlisted = true, else this character's setting
 	local unlisted = plain(b.unlisted)
 	if unlisted == nil then unlisted = W.Char().starter == false end
-	return {
-		only = type(b.only) == "table" and b.only or nil, -- a private beacon: see beaconFor
-		unlisted = unlisted == true or nil,
-		summoner = str(plain(b.summoner)) and W.CleanName(str(plain(b.summoner))) or nil,
-		danger = dangerLevel(plain(b.danger)),
-		dangerSecs = clamp(localInt(plain(b.dangerSecs)) or 0, 0, 3600),
-		showPass = plain(b.showPass) == true or nil, -- round 9: riders see the ride passphrase
-		-- FEAT-01: the engine's average summon (D field 21); a provider addon's beacon never carries one
-		avgSummon = (not W.provider) and summonSecs(plain(b.avgSummon)) or nil,
-		-- 2.4: the engine's verified summons (D field 22); a provider addon's beacon never carries one
-		rank = (not W.provider) and rankCount(plain(b.rank)) or nil,
-		dest = dest,
-		destShown = (W.ValidDest(dest, cleanMap, x, y)),
-		serviceRefused = refused,
-		badge = W.ValidBadge(badge),
-		queue = queue and clamp(queue, 0, 40) or nil,
-		mapID = (mapID and mapID > 0) and mapID or nil,
-		x = x and clamp(x, 0, 1) or nil,
-		y = y and clamp(y, 0, 1) or nil,
-		price = clamp(localInt(pick(b, "price", 5)) or 0, W.MIN_PRICE, NETK.MAX_PRICE),
-		service = service,
-		state = STATES[state or ""] and state or "open",
-		team = clamp(localInt(pick(b, "team", 8)) or 1, 1, 3),
-		seats = localInt(pick(b, "seats", 9)) and clamp(localInt(pick(b, "seats", 9)), 0, 40) or nil, -- (a driver addon that gives none: unknown, field 9 goes empty)
-		onCall = b.onCall == true or nil,
-	}
+	out = out or {}
+	out.only = type(b.only) == "table" and b.only or nil -- a private beacon: see beaconFor
+	out.unlisted = unlisted == true or nil
+	out.summoner = str(plain(b.summoner)) and W.CleanName(str(plain(b.summoner))) or nil
+	out.danger = dangerLevel(plain(b.danger))
+	out.dangerSecs = clamp(localInt(plain(b.dangerSecs)) or 0, 0, 3600)
+	out.showPass = plain(b.showPass) == true or nil -- round 9: riders see the ride passphrase
+	-- FEAT-01: the engine's average summon (D field 21); a provider addon's beacon never carries one
+	out.avgSummon = (not W.provider) and summonSecs(plain(b.avgSummon)) or nil
+	-- 2.4: the engine's verified summons (D field 22); a provider addon's beacon never carries one
+	out.rank = (not W.provider) and rankCount(plain(b.rank)) or nil
+	out.dest = dest
+	out.destShown = (W.ValidDest(dest, cleanMap, x, y))
+	out.serviceRefused = refused
+	out.badge = W.ValidBadge(badge)
+	out.queue = queue and clamp(queue, 0, 40) or nil
+	out.mapID = (mapID and mapID > 0) and mapID or nil
+	out.x = x and clamp(x, 0, 1) or nil
+	out.y = y and clamp(y, 0, 1) or nil
+	out.price = clamp(localInt(pick(b, "price", 5)) or 0, W.MIN_PRICE, NETK.MAX_PRICE)
+	out.service = service
+	out.state = STATES[state or ""] and state or "open"
+	out.team = clamp(localInt(pick(b, "team", 8)) or 1, 1, 3)
+	out.seats = localInt(pick(b, "seats", 9)) and clamp(localInt(pick(b, "seats", 9)), 0, 40) or nil -- (a driver addon that gives none: unknown, field 9 goes empty)
+	out.onCall = b.onCall == true or nil
+	out.ahead = localInt(plain(b.ahead)) or nil
+	return out
 end
 
--- What this client would beacon as a driver: { dest, mapID, x, y, price, service, state,
--- team, seats, badge, queue, destShown, serviceRefused } from the provider if one is set,
--- else from Driver.lua; nil when not driving.
-function W.DriverBeacon()
+local tickNorm = {}
+local function driverBeacon(out)
 	local fn
 	local p = impl()
 	if p then fn = p.beacon else fn = localDriver end
@@ -525,14 +530,22 @@ function W.DriverBeacon()
 		W.Error("beacon", b)
 		return nil
 	end
-	return normaliseBeacon(b)
+	return normaliseBeacon(b, out)
+end
+
+-- What this client would beacon as a driver: { dest, mapID, x, y, price, service, state,
+-- team, seats, badge, queue, destShown, serviceRefused } from the provider if one is set,
+-- else from Driver.lua; nil when not driving.
+function W.DriverBeacon()
+	return driverBeacon()
 end
 
 -- The beacon a rider (key) may see, or nil (not driving, for them). A private beacon (b.only
 -- = { [key] = name }: the test addon's test mode, review 2.2 #3) is off the public network:
 -- no channel, community, answers, pushes or requests from anyone but the keys it names.
+local tickBOn, tickB = false, nil
 local function beaconFor(key)
-	local b = W.DriverBeacon()
+	local b = tickBOn and tickB or W.DriverBeacon()
 	if b and b.only and not (key and b.only[key]) then return nil end
 	return b
 end
@@ -542,10 +555,27 @@ local beacon = { online = false, sig = nil, at = -1000, nextAt = 0, pending = fa
 local beaconedPrices = {} -- price -> when last beaconed (channel/community: 150 s)
 local whisperPrices = {}  -- price -> when last whispered (whisper/guild/group: NETK.PRICE_GRACE_WHISPER, 360 s)
 
+local sigParts = {}
+local function sigWith(b, price, state)
+	sigParts[1] = b.dest
+	sigParts[2] = tostring(b.mapID)
+	sigParts[3] = price
+	sigParts[4] = b.service
+	sigParts[5] = state
+	sigParts[6] = b.team
+	sigParts[7] = tostring(b.seats)
+	sigParts[8] = b.badge or ""
+	sigParts[9] = tostring(b.queue)
+	sigParts[10] = b.unlisted and "u" or ""
+	sigParts[11] = b.summoner or ""
+	sigParts[12] = b.danger or 0
+	sigParts[13] = b.showPass and "s" or ""
+	sigParts[14] = b.onCall and "c" or ""
+	sigParts[15] = b.ahead or ""
+	return table.concat(sigParts, "|")
+end
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
-	return table.concat({ b.dest, tostring(b.mapID), b.price, b.service, b.state, b.team, tostring(b.seats),
-		b.badge or "", tostring(b.queue), b.unlisted and "u" or "", b.summoner or "", b.danger or 0, b.showPass and "s" or "",
-		b.onCall and "c" or "", b.ahead or "" }, "|")
+	return sigWith(b, b.price, b.state)
 	-- (2.4) the verified count (b.rank) is not part of it, like the average summon time: a new count rides the next
 	-- regular beacon, it never sends one of its own
 end
@@ -817,7 +847,7 @@ local closedAt -- (2.6.5) when I last closed
 -- What my D says that the own row of a table does not (the table's own row carries state and price): when it differs from
 -- what an asker was told, her table goes with my D.
 local function restSig(b)
-	return signature(setmetatable({ price = "", state = "" }, { __index = b }))
+	return sigWith(b, "", "")
 end
 
 -- (2.6.5) The answer to a table question: ONE whisper, my table (hook slot Mod.turnTable, my own row in it). My D goes before
@@ -867,8 +897,9 @@ local function pruneRiders(t)
 			fb.riders[list[i].key] = nil
 		end
 	end
+	local toldKeep = math.max(NETK.RIDER_KEEP or 0, NETK.TURN_D_KEEP or 0)
 	for key, v in pairs(told) do
-		if t - v.at > NETK.RIDER_KEEP then told[key] = nil end
+		if t - v.at > toldKeep then told[key] = nil end
 	end
 end
 
@@ -1056,14 +1087,15 @@ local function ridingWithUs(key, group)
 	key = key and W.Key(key)
 	return key ~= nil and group.keys[key] == true
 end
+local passGroup = {} -- reused across ticks (.keys: filled by the first rider asked about)
 local function tickPass(b)
 	local on, t = b and b.showPass == true or false, now()
-	local group = {} -- (.keys: filled by the first rider asked about, so a tick with nobody to ask walks nothing)
+	passGroup.keys = nil -- so a tick with nobody to ask walks nothing
 	for key in pairs(passTold) do
-		if not ridingWithUs(key, group) then passTold[key] = nil end
+		if not ridingWithUs(key, passGroup) then passTold[key] = nil end
 	end
 	for key, r in pairs(fb.riders) do
-		if not passTold[key] and ridingWithUs(key, group) then passTold[key] = { addr = r.addr, on = on, at = -1000 } end
+		if not passTold[key] and ridingWithUs(key, passGroup) then passTold[key] = { addr = r.addr, on = on, at = -1000 } end
 	end
 	-- HUNT-125: a rider who booked from our [Wuber] advert alone never asked (no fb.riders row) and
 	-- never heard our beacon: he has heard nothing, so the flag goes to him once it is on
@@ -1085,7 +1117,9 @@ end
 local privateSent = {} -- [key] = { at, sig }
 local function tickPrivate(b)
 	if not (b and b.only) then
-		privateSent = {}
+		if next(privateSent) ~= nil then
+			for k in pairs(privateSent) do privateSent[k] = nil end
+		end
 		return
 	end
 	local sig, t = signature(b), now()
@@ -1098,21 +1132,32 @@ local function tickPrivate(b)
 	end
 end
 
-local function tickBeacon()
-	tickPrivate(W.DriverBeacon())
-	local b = beaconFor(nil)
+local function runTickBeacon(raw)
+	tickPrivate(raw)
+	local b = (raw and not raw.only) and raw or nil
 	if W.RINGS_ON then W.Mod("Net.Rings").tick(b, signature, beaconArgs) end -- rings
-	if W.RINGS_ON then W.Mod("Net.RingList").tick() end -- rings
+	if W.RINGS_ON then W.Mod("Net.RingList").tick(b or false) end -- rings
 	if W.RINGS_ON then W.Mod("Net.RingRider").tick() end -- rings
 	tickPush(b)
 	tickPass(b)
 	if W.TickAnnounce then W.TickAnnounce(b) end
+	return b
+end
+
+local function tickBeacon()
+	local raw = driverBeacon(tickNorm)
+	tickBOn, tickB = true, raw
+	local ok, res = pcall(runTickBeacon, raw)
+	tickBOn, tickB = false, nil
+	if not ok then error(res, 0) end
+	local b = res
 	if not b then
 		if beacon.online then W.SendBeacon() end
 		return
 	end
+	local sig = signature(b)
 	-- (a wait running for this same beacon: nothing new; a change while it runs is looked at at once, holdBeacon)
-	if (beacon.pending and beacon.pendSig == signature(b)) or not (W.OnNetwork() or W.CommunityIndex()) then return end
+	if (beacon.pending and beacon.pendSig == sig) or not (W.OnNetwork() or W.CommunityIndex()) then return end
 	-- (Net.Channels, B5 v2) a D of hers was dropped (budget, hold, an outage's rest): her newest D goes once, as soon as
 	-- one would pass
 	local CH = W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")
@@ -1124,7 +1169,7 @@ local function tickBeacon()
 		W.SendBeacon()
 		return
 	end
-	if not beacon.online or signature(b) ~= beacon.sig or now() >= beacon.nextAt then
+	if not beacon.online or sig ~= beacon.sig or now() >= beacon.nextAt then
 		W.SendBeacon()
 		return
 	end

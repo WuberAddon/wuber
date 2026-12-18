@@ -196,6 +196,7 @@ test("stream night replay: with Open now on, the reloaded Thunder Bluff driver i
 	local s = scene()
 	local w, r = s.w, s.r
 	local dk = key(DRIVER)
+	r.W.db.listButtons = true -- (2.8.1) the Sort and Open now chips are off by default: Settings, Riding turns them on
 	r.W.UI.Toggle(true)
 	w:advance(0.5)
 	if r.W.UI.EndCoach then r.W.UI.EndCoach() end

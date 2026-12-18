@@ -28,7 +28,7 @@ local PINS = {
 	{
 		rank = 1,
 		api = ":SetPoint",
-		ledgerCalls = 1514,
+		ledgerCalls = 2302,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "p.TL:SetPoint(\"TOPLEFT\", to, \"TOPLEFT\", -out, out)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetPoint(",
@@ -40,7 +40,7 @@ local PINS = {
 	{
 		rank = 2,
 		api = ":Hide",
-		ledgerCalls = 631,
+		ledgerCalls = 1142,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "f:Hide()", wuberAfter = "local function probeWidth()",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:Hide()",
@@ -52,7 +52,7 @@ local PINS = {
 	{
 		rank = 3,
 		api = ":SetText",
-		ledgerCalls = 541,
+		ledgerCalls = 783,
 		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "b.label:SetText(text or \"\")",
 		harness = "tests/harness.lua",
 		harnessToken = "function FontString:SetText(",
@@ -64,7 +64,7 @@ local PINS = {
 	{
 		rank = 4,
 		api = ":ClearAllPoints",
-		ledgerCalls = 440,
+		ledgerCalls = 780,
 		wuberFirst = "Wuber/Theme/Anim.lua", wuberText = "frame:ClearAllPoints()",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:ClearAllPoints()",
@@ -76,7 +76,7 @@ local PINS = {
 	{
 		rank = 5,
 		api = ":SetWidth",
-		ledgerCalls = 363,
+		ledgerCalls = 522,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "self.parts[1]:SetWidth(h / 2)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetWidth(",
@@ -87,20 +87,8 @@ local PINS = {
 	},
 	{
 		rank = 6,
-		api = ":SetSize",
-		ledgerCalls = 361,
-		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "t:SetSize(size or 16, size or 16)", wuberAfter = "-- A white glyph from Media (summon, ride, check, star, close, back, search, ...), tinted.",
-		harness = "tests/harness.lua",
-		harnessToken = "function Region:SetSize(",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163",
-		blizzUI = "Blizzard_SharedXML/PixelUtil.lua:49",
-		fakeGap = "FAKE-GAPS job 102: SetSize updates GetWidth/GetHeight immediately, coalesces OnSizeChanged into one call only when dimensions change, yields to two-point opposite anchors until cleared, and blocks protected frames in combat",
-		test = "fakepins2 b20 :SetSize [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163]: single OnSizeChanged dispatch, idempotence, two-anchor span override, strict numeric args, and combat lockdown",
-	},
-	{
-		rank = 7,
 		api = ":Show",
-		ledgerCalls = 305,
+		ledgerCalls = 508,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "if shown then t:Show() else t:Hide() end",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:Show()",
@@ -110,9 +98,21 @@ local PINS = {
 		test = "fakepins2 b20 :Show [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539]: default shown state, hidden-parent OnShow deferral, SetToplevel strata raise, tooltip-hook guard, and combat lockdown",
 	},
 	{
+		rank = 7,
+		api = ":SetSize",
+		ledgerCalls = 503,
+		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "t:SetSize(size or 16, size or 16)", wuberAfter = "-- A white glyph from Media (summon, ride, check, star, close, back, search, ...), tinted.",
+		harness = "tests/harness.lua",
+		harnessToken = "function Region:SetSize(",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163",
+		blizzUI = "Blizzard_SharedXML/PixelUtil.lua:49",
+		fakeGap = "FAKE-GAPS job 102: SetSize updates GetWidth/GetHeight immediately, coalesces OnSizeChanged into one call only when dimensions change, yields to two-point opposite anchors until cleared, and blocks protected frames in combat",
+		test = "fakepins2 b20 :SetSize [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163]: single OnSizeChanged dispatch, idempotence, two-anchor span override, strict numeric args, and combat lockdown",
+	},
+	{
 		rank = 8,
 		api = ":IsShown",
-		ledgerCalls = 275,
+		ledgerCalls = 420,
 		wuberFirst = "Wuber/Core/Flights.lua", wuberText = "if type(f.IsShown) == \"function\" and W.Plain(call(f.IsShown, f)) == true then W.Safe(\"flight map shown\", mapShown) end",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:IsShown()",
@@ -124,7 +124,7 @@ local PINS = {
 	{
 		rank = 9,
 		api = ":SetHeight",
-		ledgerCalls = 163,
+		ledgerCalls = 237,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "s:SetHeight(h or 32)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetHeight(",
@@ -135,15 +135,15 @@ local PINS = {
 	},
 	{
 		rank = 10,
-		api = ":SetVertexColor",
-		ledgerCalls = 159,
-		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "t:SetVertexColor(T.RGB(colour or \"white\"))", wuberAfter = "-- A white glyph from Media (summon, ride, check, star, close, back, search, ...), tinted.",
+		api = ":SetScript",
+		ledgerCalls = 192,
+		wuberFirst = "Wuber/Core/Runtime.lua", wuberText = "frame:SetScript(\"OnEvent\", function(_, event, ...)",
 		harness = "tests/harness.lua",
-		harnessToken = "function Layered:SetVertexColor(",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191",
-		blizzUI = "Blizzard_SharedXML/NineSlice.lua:323",
-		fakeGap = "FAKE-GAPS design round 1 / lab-real-facts: SetVertexColor defaults nilable alpha to 1 on LayeredRegions (absent on Frame), holds drawn vertex alpha while an Alpha animation plays on the region or ancestor, and applies once stopped",
-		test = "fakepins2 b20 :SetVertexColor [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191]: LayeredRegion inheritance, default alpha 1, held vertex alpha under playing Alpha animation, and arg validation",
+		harnessToken = "function Frame:SetScript(",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278",
+		blizzUI = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278",
+		fakeGap = "FAKE-GAPS keys.onkeydown-enables: SetScript stores/clears script handlers, rejects non-function non-nil handlers, enables keyboard input when OnKeyDown/OnKeyUp is set on a non-EditBox Frame, and tracks OnUpdate handlers",
+		test = "fakepins2 b20 :SetScript [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278]: store/clear, nilable clearing, arg validation, OnKeyDown keyboard auto-enable, and OnUpdate tracking",
 	},
 }
 
@@ -403,9 +403,9 @@ test(PINS[4].test, function()
 	T.clean(w)
 end)
 
--- 5. :SetSize (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163;
+-- 7. :SetSize (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163;
 --    Blizzard_SharedXML/PixelUtil.lua:49; Wuber/Theme/Tokens.lua)
-test(PINS[6].test, function()
+test(PINS[7].test, function()
 	local w, c, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
 	f:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 10, -10)
@@ -509,9 +509,9 @@ test(PINS[5].test, function()
 	T.clean(w)
 end)
 
--- 7. :Show (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539;
+-- 6. :Show (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539;
 --    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:751; Wuber/Theme/Tokens.lua)
-test(PINS[7].test, function()
+test(PINS[6].test, function()
 	local w, c, env = bare()
 	local parent = env.CreateFrame("Frame", nil, env.UIParent)
 	local child = env.CreateFrame("Frame", nil, parent)
@@ -620,9 +620,34 @@ test(PINS[8].test, function()
 	T.clean(w)
 end)
 
--- 9. :SetVertexColor (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191;
---    Blizzard_SharedXML/NineSlice.lua:323; Wuber/Theme/Tokens.lua)
+-- 10. :SetScript (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278; Wuber/Core/Runtime.lua)
 test(PINS[10].test, function()
+	local w, _, env = bare()
+	local f = env.CreateFrame("Frame", nil, env.UIParent)
+	local called = 0
+	local fn = function() called = called + 1 end
+	eq(select("#", f:SetScript("OnShow", fn)), 0, "SetScript returns zero values")
+	eq(f:GetScript("OnShow"), fn, "GetScript returns stored handler")
+	f:SetScript("OnShow", nil)
+	eq(f:GetScript("OnShow"), nil, "SetScript(name, nil) clears handler")
+
+	local okBad = pcall(function() f:SetScript("OnShow", "not-a-fn") end)
+	eq(okBad, false, "SetScript rejects non-function non-nil handler")
+
+	eq(f:IsKeyboardEnabled(), false, "plain Frame starts with keyboard disabled")
+	f:SetScript("OnKeyDown", function() end)
+	eq(f:IsKeyboardEnabled(), true, "setting OnKeyDown enables keyboard on non-EditBox Frame")
+
+	f:SetScript("OnUpdate", fn)
+	eq(f:GetScript("OnUpdate"), fn, "OnUpdate handler stored")
+	f:SetScript("OnUpdate", nil)
+	eq(f:GetScript("OnUpdate"), nil, "OnUpdate handler cleared")
+	T.clean(w)
+end)
+
+-- Kept from previous rank #10: :SetVertexColor (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191;
+--    Blizzard_SharedXML/NineSlice.lua:323; Wuber/Theme/Tokens.lua)
+test("fakepins2 b20 :SetVertexColor [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191]: LayeredRegion inheritance, default alpha 1, held vertex alpha under playing Alpha animation, and arg validation", function()
 	local w, _, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
 	eq(f.SetVertexColor, nil, "plain Frame has no SetVertexColor (LayeredRegion only)")
