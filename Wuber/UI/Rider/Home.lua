@@ -1143,7 +1143,7 @@ local function buildHome(body)
 	-- the places drivers go, as chips under the search: All | Undercity | Ratchet (01 v2)
 	s.chips = CreateFrame("Frame", nil, sheet)
 	s.chips:SetSize(INNER, KitMod.CHIP_ROW_H)
-	s.chips:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -((KitMod.LIST_TOP - 14) - 6 - KitMod.CHIP_ROW_H))
+	s.chips:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -((KitMod.LIST_TOP - 14) - 7 - KitMod.CHIP_ROW_H)) -- (the drawn chip ends 10 above the heading)
 	s.chips.list = {}
 	s.header = T.Text(sheet, "heading", "white", "LEFT", "bold")
 	s.header:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -(KitMod.LIST_TOP - 14))
