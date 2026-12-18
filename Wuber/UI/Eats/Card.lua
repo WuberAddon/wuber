@@ -32,6 +32,11 @@ local T = W.Theme
 
 local PAD, GAP = 14, 6
 local PIC = 64 -- (2.8.0) the gnome picture on the first look
+-- (2.8.0) one point, the old ones cleared first
+local function anchor(f, ...)
+	f:ClearAllPoints()
+	f:SetPoint(...)
+end
 
 local WORDS = W.LWords(function() return {
 	unavailable = W.L["Wuber Eats is unavailable on this client"], -- drawn by a T.Para line (wraps; the card grows)
@@ -256,8 +261,7 @@ local function place(card, f, h, y)
 		f:Hide()
 		return y
 	end
-	f:ClearAllPoints()
-	f:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
+	anchor(f, "TOPLEFT", card, "TOPLEFT", PAD, -y)
 	f:SetHeight(h)
 	f:Show()
 	return y + h + GAP
@@ -304,8 +308,7 @@ end
 
 -- (2.8.0) the first look: the gnome picture with "Wuber Eats", the line and the count beside it; returns the y below it
 local function hero(card, text, count, y)
-	card.pic:ClearAllPoints()
-	card.pic:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
+	anchor(card.pic, "TOPLEFT", card, "TOPLEFT", PAD, -y)
 	card.pic:Show()
 	local x, ty = PAD + PIC + 12, y
 	local r, g, b = T.RGB("gold")
@@ -339,8 +342,7 @@ local function orderButtons(card, water, food, y)
 		if on then
 			b:SetWidth(hw)
 			b:SetLabel(b == card.orderWater and WORDS.orderWater or WORDS.orderFood)
-			b:ClearAllPoints()
-			b:SetPoint("TOPLEFT", card, "TOPLEFT", x, -y)
+			anchor(b, "TOPLEFT", card, "TOPLEFT", x, -y)
 			b:Show()
 			h = math.max(h, tonumber((b:GetHeight())) or 36)
 			x = x + hw + GAP
@@ -391,14 +393,12 @@ local function drawOn(card)
 		card.heroName:Hide()
 		card.heroLine:Hide()
 		card.heroCount:Hide()
-		card.brand:ClearAllPoints()
-		card.brand:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
+		anchor(card.brand, "TOPLEFT", card, "TOPLEFT", PAD, -y)
 		card.brand:Show()
 		local bh = tonumber((card.brand:GetHeight())) or 18
 		if not live then
 			T.GrowPill(card.back)
-			card.back:ClearAllPoints()
-			card.back:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -y + 3)
+			anchor(card.back, "TOPRIGHT", card, "TOPRIGHT", -PAD, -y + 3)
 			card.back:Show()
 			bh = math.max(bh, (tonumber((card.back:GetHeight())) or 24) - 3)
 		else
@@ -452,8 +452,7 @@ local function drawOn(card)
 	if mageConsole then
 		local con = Eats.Console(card.conHolder, card.inner)
 		if con then
-			con:ClearAllPoints()
-			con:SetPoint("TOPLEFT", card.conHolder, "TOPLEFT", 0, 0)
+			anchor(con, "TOPLEFT", card.conHolder, "TOPLEFT", 0, 0)
 			conH = tonumber((con:GetHeight())) or 0
 		end
 	end
@@ -549,8 +548,7 @@ local function slot(content, width, x, y)
 	local card = Eats.HomeCard(content, width)
 	if not (card and card:IsShown()) then return 0, nil end
 	card.onHome = true
-	card:ClearAllPoints()
-	card:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
+	anchor(card, "TOPLEFT", content, "TOPLEFT", x, -y)
 	return (tonumber((card:GetHeight())) or 0) + 8, card
 end
 

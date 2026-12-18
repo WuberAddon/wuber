@@ -28,6 +28,11 @@ local OrderMod = W.Mod("Eats.Order")
 local GAP = 8
 local MAX_ROWS = 6   -- Mages listed at most
 local STEP_W, STEP_H = 120, 30 -- (2.8.0) the compact stepper at the right of a stack row
+-- (2.8.0) one point, the old ones cleared first
+local function anchor(f, ...)
+	f:ClearAllPoints()
+	f:SetPoint(...)
+end
 
 local WORDS = W.LWords(function() return {
 	none = W.L["No Mages are delivering right now"], -- drawn by a T.Para line (wraps; the card grows)
@@ -132,8 +137,7 @@ local function put(holder, f, text, y)
 		f:Hide()
 		return y
 	end
-	f:ClearAllPoints()
-	f:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
+	anchor(f, "TOPLEFT", holder, "TOPLEFT", 0, -y)
 	local h
 	if type(text) == "string" then
 		f:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -y) -- (both sides: the line wraps inside the card)
@@ -480,8 +484,7 @@ local function drawKind(sh, c, kind, y)
 		end
 		y = putLeft(h, subF, #parts > 0 and table.concat(parts, " \194\183 ") or false, y)
 		stepF:SetValue(st[kind], st[kind] > 0, sh.total() < Eats.EATS.MAX_STACKS)
-		stepF:ClearAllPoints()
-		stepF:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -top)
+		anchor(stepF, "TOPRIGHT", h, "TOPRIGHT", 0, -top)
 		stepF:Show()
 		y = math.max(y, top + STEP_H) + GAP
 		if st.more and #choices > 1 then
@@ -496,8 +499,7 @@ local function drawKind(sh, c, kind, y)
 		local top = y
 		y = putLeft(h, lineF, name, y)
 		stepF:SetValue(st[kind], st[kind] > 0, sh.total() < Eats.EATS.MAX_STACKS)
-		stepF:ClearAllPoints()
-		stepF:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -top)
+		anchor(stepF, "TOPRIGHT", h, "TOPRIGHT", 0, -top)
 		stepF:Show()
 		y = math.max(y, top + STEP_H) + GAP
 	end
@@ -619,8 +621,7 @@ local function drawOffer(holder, f, o, y)
 	local waiting, accepted = o.state == "waiting", o.state == "accepted"
 	if waiting then
 		local yy = put(holder, f.accept, true, y)
-		f.decline:ClearAllPoints()
-		f.decline:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -y)
+		anchor(f.decline, "TOPRIGHT", holder, "TOPRIGHT", 0, -y)
 		f.decline:Show()
 		y = math.max(yy, y + (tonumber((f.decline:GetHeight())) or 36) + GAP)
 	else

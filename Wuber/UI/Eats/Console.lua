@@ -26,6 +26,11 @@ if not Eats.ENABLED then return end
 local T = W.Theme
 
 local PAD, GAP = 14, 8
+-- (2.8.0) one point, the old ones cleared first
+local function anchor(f, ...)
+	f:ClearAllPoints()
+	f:SetPoint(...)
+end
 local HOLDERS = { "offer", "handover", "track", "advert", "title" }
 
 local WORDS = W.LWords(function() return {
@@ -160,8 +165,7 @@ local function place(con, f, shown, y)
 		f:Hide()
 		return y
 	end
-	f:ClearAllPoints()
-	f:SetPoint("TOPLEFT", con, "TOPLEFT", PAD, -y)
+	anchor(f, "TOPLEFT", con, "TOPLEFT", PAD, -y)
 	f:Show()
 	return y + (tonumber((f:GetHeight())) or 0) + GAP
 end
@@ -264,8 +268,7 @@ local function draw(con)
 	end
 	-- the top row
 	if on then
-		con.brand:ClearAllPoints()
-		con.brand:SetPoint("TOPLEFT", con, "TOPLEFT", PAD, -y)
+		anchor(con.brand, "TOPLEFT", con, "TOPLEFT", PAD, -y)
 		con.brand:Show()
 	else
 		con.brand:Hide()
@@ -276,8 +279,7 @@ local function draw(con)
 		con.deliver:SetStyle(Eats.Delivering() and "violet" or "dark")
 		T.Tip(con.deliver, (Eats.CARD_WORDS and Eats.CARD_WORDS.mage) or WORDS.on) -- ("Deliver as a Mage")
 		T.GrowPill(con.deliver)
-		con.deliver:ClearAllPoints()
-		con.deliver:SetPoint("TOPRIGHT", con, "TOPRIGHT", -PAD, -(y - 4))
+		anchor(con.deliver, "TOPRIGHT", con, "TOPRIGHT", -PAD, -(y - 4))
 		con.deliver:Show()
 		rowH = math.max(rowH, (tonumber((con.deliver:GetHeight())) or 26) - 4)
 	else
@@ -329,8 +331,7 @@ local function draw(con)
 	-- the fee: its label at the left, the box at the right
 	if showStock then
 		if type(con.fee.Sync) == "function" then con.fee:Sync() end
-		con.fee:ClearAllPoints()
-		con.fee:SetPoint("TOPRIGHT", con, "TOPRIGHT", -PAD, -y)
+		anchor(con.fee, "TOPRIGHT", con, "TOPRIGHT", -PAD, -y)
 		con.fee:Show()
 		con.feeLabel:ClearAllPoints()
 		con.feeLabel:SetPoint("TOPLEFT", con, "TOPLEFT", PAD, -(y + 8))
@@ -364,8 +365,7 @@ local function draw(con)
 	y = line(con, con.canFood, fMake, y)
 	y = line(con, con.feeCap, more and WORDS.feeCap or nil, y)
 	-- the title's place first, then its words: the game wraps a line only once it knows the line's width
-	con.title:ClearAllPoints()
-	con.title:SetPoint("TOPLEFT", con, "TOPLEFT", PAD, -y)
+	anchor(con.title, "TOPLEFT", con, "TOPLEFT", PAD, -y)
 	drawTitle(con, signed, more and true or false)
 	if con.title:IsShown() then y = place(con, con.title, true, y) end
 	con:SetHeight(math.max(y - GAP + PAD, 2 * PAD))
