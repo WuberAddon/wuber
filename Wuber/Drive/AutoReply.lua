@@ -2,8 +2,8 @@
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
 --   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
---   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply
--- Internals: NeedsMageSupplies
+--   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply, DR.SupplyAsk
+-- Internals: NeedsMageSupplies, arrowWords, supplyWords, NOT_SUPPLY, SUPPLY_SELL
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
@@ -292,12 +292,23 @@ local function hasPhrase(norm, p)
 	return (" " .. norm .. " "):find(" " .. p .. " ", 1, true) ~= nil
 end
 
+-- (2.8.2, Pi's idea 7) ")" "-)" "--)" typed for an arrow ("LF port TB)UC", "LF Port Org --) UC"): read as "to" only
+-- when a known place stands on both sides, so a smiley or a closing bracket stays what it is ("to uc)", "org? :)").
+local function arrowWords(text)
+	if not text:find(")", 1, true) or not DR.PlaceEntry then return text end
+	return (text:gsub("([%w']+)(%s*[-=]*%)+%s*)([%w']+)", function(a, arrow, b)
+		if DR.PlaceEntry(a) and DR.PlaceEntry(b) then return a .. " to " .. b end
+		return a .. arrow .. b
+	end))
+end
+
 -- (#862) A Mage selling portals, in a line that asks for nothing: "tips", "portals up", or the advert shape plural
 -- "Ports"/"Portals" + "to <place>" + "from <place>" in either order (the maintainer, 14 Dec). "WTS", "selling",
 -- "port service" and a price are refused elsewhere in DR.PortalAsk. One "port from X to Y" is a buyer.
 function DR.PortalSeller(text)
 	text = W.Str(text)
 	if not text or text:find("?", 1, true) then return false end
+	text = arrowWords(text)
 	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
 	local words, me = {}, false
 	for w in norm:gmatch("%S+") do
@@ -328,6 +339,7 @@ function DR.PortalAsk(text)
 	if not text or text == "" or #text > 160 then return nil, "no text" end
 	if DR.HasGameLink and DR.HasGameLink(text) then return nil, "game link" end
 	if text:lower():find("[wuber]", 1, true) then return nil, "wuber tag" end
+	text = arrowWords(text)
 	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
 	local words = {}
 	for w in norm:gmatch("%S+") do words[#words + 1] = w end
@@ -952,9 +964,14 @@ end
 -- "foodandwater", "waterpls"), so "fodder" and "pewter" ask for nothing. A longer piece comes before its start.
 local SUPPLY_PIECES = {
 	water = { "watter", "waetr", "watre", "water", "watr", "wter" },
-	food = { "foood", "food", "fodo", "fod" },
+	food = { "foood", "food", "fodo", "fod", "bread" },
 	other = { "conjured", "conj", "mage", "and", "n", "stacks", "stack", "please", "pls", "plz" },
 }
+
+-- (2.8.2, Pi's idea 8) words that name water or food but ask for no Mage's: "water breathing", "water walking",
+-- "water elemental" (one word or two); "underwater" and "waterfall" never match (no piece is "under" or "fall")
+local NOT_SUPPLY = { "water breathing", "waterbreathing", "water walking", "waterwalking", "water elemental", "water elementals",
+	"water totem", "water shield" }
 
 -- what one word asks for: water, food (nothing when any part of it is something else)
 local function supplyWord(word)
@@ -981,13 +998,38 @@ local function supplyWord(word)
 	return water, food
 end
 
-function Mod.NeedsMageSupplies(text)
-	if type(text) ~= "string" then return false end
+-- the water and food a line names ("magewater", "watter", "lvl 55 foodwater"), past the NOT_SUPPLY phrases
+local function supplyWords(text)
+	local lower = " " .. text:lower():gsub("[^%a%d]+", " ") .. " "
+	for _, p in ipairs(NOT_SUPPLY) do lower = lower:gsub(" " .. p .. " ", " ") end
 	local water, food = false, false
-	for word in text:lower():gmatch("%a+") do
+	for word in lower:gmatch("%a+") do
 		local w, f = supplyWord(word)
 		water, food = water or w, food or f
 	end
+	return water, food
+end
+
+-- (2.8.2, Pi's idea 8) DR.SupplyAsk(text) -> water, food: a buyer's line asking for a Mage's water or food, misspelt
+-- or run together ("WTB magewater", "lf watter pls", "wtb lvl 55 foodwater"); a line with no asking word ("magewater is
+-- nice"), a seller's ("WTS water") or one that only names "water breathing" asks for nothing (false, false).
+local SUPPLY_SELL = { wts = true, selling = true, sell = true, sells = true, wuber = true }
+function DR.SupplyAsk(text)
+	text = W.Str(text)
+	if not text or text == "" or #text > 160 then return false, false end
+	if DR.HasGameLink and DR.HasGameLink(text) then return false, false end
+	local want = text:find("?", 1, true) ~= nil
+	for w in text:lower():gmatch("%a+") do
+		if SUPPLY_SELL[w] then return false, false end
+		if PORTAL_WANT[w] then want = true end
+	end
+	if not want then return false, false end
+	return supplyWords(text)
+end
+
+function Mod.NeedsMageSupplies(text)
+	if type(text) ~= "string" then return false end
+	local water, food = supplyWords(text)
 	if not water and not food then return false end
 	local E = type(W.Eats) == "table" and W.Eats or nil
 	if not E then return true end
