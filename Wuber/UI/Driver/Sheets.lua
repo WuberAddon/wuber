@@ -584,6 +584,7 @@ D.screens.menu = function(parent)
 	item("paid", W.L["Mark as paid"], W.L["They paid some other way (Ctrl-click)"], "coin", "glow")
 	item("helper", W.L["Not a rider (a helper)"], W.L["They came to click the portal: never billed"], "star", "glow")
 	item("oops", W.L["Oops, wrong invite"], W.L["Says sorry and removes them"], "close", "glow")
+	item("falselead", W.L["Oops, false lead"], W.L["Not a ride request: their same words stay hidden until you reload"], "close", "glow")
 	item("drop", W.L["Take off the list"], W.L["Nothing is said (right-click)"], "close", "muted")
 	item("block", W.L["Block..."], W.L["Never serve them again (shift-right-click)"], "lock", "red")
 	-- raid summons: no money, no blocks
@@ -674,7 +675,8 @@ D.screens.menu = function(parent)
 				if iou then list[#list + 1] = "raincheck" end
 				list[#list + 1] = "helper"
 			end
-			if dr("CanOops", c) == true then list[#list + 1] = "oops" end
+			if dr("CanOops", c) == true then list[#list + 1] = "oops"
+			elseif dr("CanFalseLead", c) == true then list[#list + 1] = "falselead" end -- (#1131)
 			s.items.drop.sub:SetText(isAdv and W.L["Nothing is said (right-click)"] or W.L["Nothing is said"])
 			s.items.block.sub:SetText(isAdv and W.L["Never serve them again (shift-right-click)"] or W.L["Never serve them again"])
 			list[#list + 1] = "drop"

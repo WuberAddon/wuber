@@ -4872,6 +4872,8 @@ L["Park your driver window anywhere. It stays put."] = "Поставьте ок�
 L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats и его курьер-гном: закажите у мага воду или еду."
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: настройте вождение под себя."
 L["Your driver window stays where you put it."] = "Окно водителя остаётся там, куда вы его ставите."
+L["Oops, false lead"] = "Ой, ложная заявка"
+L["Not a ride request: their same words stay hidden until you reload"] = "Это не заявка на поездку: те же слова скрыты до перезагрузки"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Кто-то в канале Торговля просит призыв к вашему месту. Пусть Wuber шепнёт ему за вас?"

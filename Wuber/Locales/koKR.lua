@@ -4767,6 +4767,8 @@ L["Park your driver window anywhere. It stays put."] = "기사 창을 원하는 
 L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats와 노움 배달원: 마법사에게 물이나 음식을 주문하세요."
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: 운전을 원하는 대로 설정하세요."
 L["Your driver window stays where you put it."] = "기사 창이 둔 자리에 그대로 있습니다."
+L["Oops, false lead"] = "앗, 잘못된 잠재 승객"
+L["Not a ride request: their same words stay hidden until you reload"] = "탑승 요청이 아님: 같은 말은 다시 불러올 때까지 숨겨집니다"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"

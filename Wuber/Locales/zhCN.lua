@@ -4767,6 +4767,8 @@ L["Park your driver window anywhere. It stays put."] = "司机窗口想放哪儿
 L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats 和侏儒快递员：向法师订水或订餐。"
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide：按你的方式设置开车。"
 L["Your driver window stays where you put it."] = "司机窗口会留在你放的位置。"
+L["Oops, false lead"] = "糟了，线索有误"
+L["Not a ride request: their same words stay hidden until you reload"] = "不是乘车请求：在重新加载前隐藏对方的相同内容"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"

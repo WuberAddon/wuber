@@ -4768,6 +4768,8 @@ L["Park your driver window anywhere. It stays put."] = "Stell dein Fahrerfenster
 L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats und sein Gnom-Kurier: Wasser oder Essen bei einem Magier bestellen."
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: Fahren so einrichten, wie du es willst."
 L["Your driver window stays where you put it."] = "Dein Fahrerfenster bleibt, wo du es hinstellst."
+L["Oops, false lead"] = "Hoppla, falsche Anfrage"
+L["Not a ride request: their same words stay hidden until you reload"] = "Keine Fahrtanfrage: dieselben Worte von ihnen bleiben bis zum Neuladen ausgeblendet"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Jemand fragt im Handelschat nach einer Beschwörung zu deinem Ort. Soll Wuber ihm für dich flüstern?"
