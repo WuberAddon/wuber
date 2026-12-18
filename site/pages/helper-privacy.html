@@ -3,7 +3,7 @@
 <div class="wrap narrow prose">
 <h2 id="reads">What it reads</h2>
 <p>The Helper reads only Wuber's saved-variables file on your PC. It reads that file as plain text and never runs it.</p>
-<p>From that file it takes only your characters' names, their "List me" switches, your realm type, the drivers your Wuber heard, any feedback you typed in Wuber, and the names of the Wuber chat channels that were or were not working for each realm type and faction. It never reads the game's memory, screen or network.</p>
+<p>From that file it takes only your characters' names, their "List me in Wuber's starter list" switches, your realm type, the drivers your Wuber heard, any feedback you typed in Wuber, and the names of the Wuber chat channels that were or were not working for each realm type and faction. It never reads the game's memory, screen or network.</p>
 
 <h2 id="sends">What it sends</h2>
 <p>When your saved file changes, the Helper sends six things only:</p>
@@ -40,7 +40,7 @@
 <h2 id="leave">Five ways to take your names off</h2>
 <ol>
 <li>Untick a character in the Helper, or press "Take all my names off". That is sent at once.</li>
-<li>Turn off "List me" in the game. Every Wuber that hears your beacon drops your name on the spot, and the Helper removes it at your next logout or <code>/reload</code>.</li>
+<li>Turn off "List me in Wuber's starter list" in the game. Every Wuber that hears your beacon drops your name on the spot, and the Helper removes it at your next logout or <code>/reload</code>.</li>
 <li>Use the <a href="#takeoff">Take me off form</a> below with your character's name and realm type. No proof is asked, and it works on both factions of that realm type.</li>
 <li>Before you delete the Helper, press Take all my names off and wait until it says done. Or use Take me off on this website at any time.</li>
 <li>Ask the maintainer on <a href="{{discord}}" rel="noopener">Discord</a>.</li>
@@ -72,7 +72,7 @@
 <h2 id="removal">What removal means</h2>
 <p>When a name is removed, it is deleted from the service, not hidden.</p>
 <p>A name taken off on the website stays off until you tick it again in the Helper that first listed it (the Helper unticks it for you). A name the Wuber team took off stays off for good.</p>
-<p>At every moment, the in-game "List me" switch wins: Wuber never shows a driver whose own Wuber says "not listed".</p>
+<p>At every moment, the in-game "List me in Wuber's starter list" switch wins: Wuber never shows a driver whose own Wuber says "not listed".</p>
 
 <h2 id="source">Source code</h2>
 <p>The Wuber Helper and its list service are open source on <a href="https://github.com/WuberAddon/wuber-helper" rel="noopener">GitHub</a>, so anyone can check all of this.</p>

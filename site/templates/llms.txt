@@ -43,11 +43,14 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 ## Guides
 - How to get a summon in WoW Forever: {{base}}guides/get-a-summon/
 - Finding drivers and chat channels (faction channel first, few free channel slots, Check my game): {{base}}guides/finding-drivers/
+- When a driver cannot take you (the reasons Wuber gives, Open now, Busy and Group full): {{base}}guides/when-a-driver-cannot-take-you/
 - Ride effects (the 12 moments, gold rides, Reduce motion): {{base}}guides/ride-effects/
 - For you, Next stop and one-click booking: {{base}}guides/for-you-and-next-stop/
 - Wuber Eats (order conjured water and food from a Mage): {{base}}guides/wuber-eats/
 - Sell summons for gold as a Warlock (pricing, taking less gold, calculator): {{base}}guides/sell-summons/
 - Timed shifts, Last ride, one-click Reply and streaks: {{base}}guides/timed-shifts/
+- Take the next rider while one is on the way (up to 2 riders can book, place in line, crew Warlocks): {{base}}guides/take-the-next-rider/
+- Oops, wrong invite (undo an automatic invite, who can use it, inviting them later): {{base}}guides/wrong-invite-oops/
 - Clicking the summoning portal, the Clickers tab, Crew on call and raid summons: {{base}}guides/clickers/
 - Summon macros and "123" queues compared with Wuber (with an advert builder): {{base}}guides/summon-macros/
 - Running your own summoning crew on several accounts: {{base}}guides/multibox-summoning/
