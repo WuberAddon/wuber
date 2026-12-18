@@ -735,7 +735,11 @@ function DR.NextSummon(station)
 			text[#text + 1] = tostring(c.name) .. ": " .. tostring(reason)
 		end
 	end
-	DR.whyNoSummonText = #text > 0 and table.concat(text, "; ") or (best and nil or "nobody listed")
+	if #text > 0 then
+		DR.whyNoSummonText = table.concat(text, "; ")
+	elseif not best then
+		DR.whyNoSummonText = "nobody listed"
+	end
 	return best
 end
 
