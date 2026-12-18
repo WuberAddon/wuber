@@ -1062,6 +1062,13 @@ function P.BallerSweep()
 	for k, e in pairs(ballerActive) do
 		if t >= (e.untilAt or 0) then ballerActive[k] = nil end
 	end
+	-- (2.8.2) nobody BALLER: drop any shades still held and walk no nameplate (this runs every 2 s and on events)
+	if next(ballerActive) == nil then
+		if ballerCount > 0 or next(ballerByUnit) ~= nil then
+			for unit in pairs(ballerByUnit) do ballerDrop(unit) end
+		end
+		return
+	end
 	local myK = W.myKey or W.Me()
 	local hideOwn = W.db and W.db.ballerShades == false
 	for unit, h in pairs(ballerByUnit) do

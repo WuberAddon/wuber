@@ -1234,7 +1234,10 @@ function Mod.heardBaller(_, _, key, id, flag)
 	if not key or key == "" or key == myKey() then return false end
 	local c = DR.customers[key]
 	if not c then return false end
-	if c.wuberRide and id and id ~= "" and c.wuberRide ~= id then return false end
+	-- (2.8.2) only the customer's own ride: both ids present and equal (c.rideId: the ride id learned for a customer who
+	-- did not come by a Wuber request, as kind Y matches it)
+	local mine = c.wuberRide or c.rideId
+	if not mine or not id or id == "" or mine ~= id then return false end
 	if flag == "1" or flag == "2" then
 		local was = c.baller == true
 		c.baller = true

@@ -97,9 +97,21 @@ function Lib.part(ctx, k, n)
 	return mine, all
 end
 
+-- (2.8.2) scenes whose subject is put up by their post hook, as the tour does once the page has settled: the walk runs it
+-- too, so the control the scene is about is on screen and clicked (toast_long: the toast of a long typed place,
+-- tests/layout/toast_fit_screens.lua). The next show takes it away with the scene's afterShot, as the tour does after its shot.
+-- (One toast at a time: a scene with two toasts up at once makes the game's toast pool hand later screens other frames, and
+-- the toasts of later screens' clicks are then listed, and clicked, in another order.)
+Lib.POST = { toast_long = true }
+
 -- put the screen up the way the tour does; false (and why) when this screen can't be shown here
 function Lib.show(ctx, s, view)
 	local L, W, w = ctx.L, ctx.W, ctx.w
+	if ctx.afterPost then
+		local after = ctx.afterPost
+		ctx.afterPost = nil
+		pcall(after, W)
+	end
 	if W.db and W.db.winHeight == "tall" then
 		W.db.winHeight = "normal"
 		if W.UI and type(W.UI.ApplyHeight) == "function" then pcall(W.UI.ApplyHeight) end
@@ -108,6 +120,12 @@ function Lib.show(ctx, s, view)
 	local ok, res = pcall(s.run, W, view or "folded")
 	w:advance(1.5)
 	if not ok or res ~= true then return false, tostring(res) end
+	if Lib.POST[s.id] and type(s.post) == "function" then
+		local okp, resp = pcall(s.post, W, view or "folded")
+		w:advance(0.5)
+		if type(s.afterShot) == "function" then ctx.afterPost = s.afterShot end
+		if not okp or resp ~= true then return false, tostring(resp) end
+	end
 	return true
 end
 

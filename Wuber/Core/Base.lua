@@ -817,6 +817,7 @@ W.DEFAULTS = {
 -- 2.8.1 BALLER MODE: flat +5g tip (copper), 10-minute post-ride Gold Aviator Shades, and asset paths.
 W.BALLER_TIP = 50000
 W.BALLER_SHADES_SECS = 600
+W.BALLER_TIP_WINDOW = 180 -- (2.8.2) seconds after the fare is paid in which the BALLER tip may still come in a second trade
 W.BALLER_BADGE_TEX = "Interface\\AddOns\\Wuber\\Media\\badge_baller_silver"
 W.BALLER_SHADES_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades"
 
