@@ -782,22 +782,38 @@ function UI.FillPlaceChips(s, all)
 		chips[i] = { c = c, label = it.label, on = it.on }
 	end
 	-- the roomy look (16 px inside, 8 between) while everything fits, else tighter (10 and 5)
+	-- (a chip whose words, colours and padding are as the last time is not measured again: its width is kept, and the
+	-- first pass's widths serve the second)
 	local function lay(pad, gap, place)
 		local x = 0
 		for i, ch in ipairs(chips) do
-			local tag = ch.c.tag
-			tag.pad, tag.lead = pad, pad
-			T.PlaceOnce(tag.label, "LEFT", tag, "LEFT", pad, 0)
-			tag:SetTag(ch.label, ch.on and "accent" or "card", ch.on and "white" or "muted")
-			local w = N(tag:GetWidth()) or 60
+			local c = ch.c
+			local tag = c.tag
+			local w
+			if c.laidPad == pad and c.laidLabel == ch.label and c.laidOn == ch.on then
+				w = c.laidW
+			else
+				tag.pad, tag.lead = pad, pad
+				T.PlaceOnce(tag.label, "LEFT", tag, "LEFT", pad, 0)
+				tag:SetTag(ch.label, ch.on and "accent" or "card", ch.on and "white" or "muted")
+				w = N(tag:GetWidth()) or 60
+				c.laidPad, c.laidLabel, c.laidOn, c.laidW = pad, ch.label, ch.on, w
+			end
 			local fits = x + w <= INNER or i == 1
 			if place then
 				if fits then
-					ch.c:SetWidth(w)
-					T.PlaceOnce(ch.c, "LEFT", row, "LEFT", x, 0)
-					ch.c:Show()
-				else
-					ch.c:Hide()
+					if c.chipW ~= w then
+						c.chipW = w
+						c:SetWidth(w)
+					end
+					T.PlaceOnce(c, "LEFT", row, "LEFT", x, 0)
+					if not c.chipUp then
+						c.chipUp = true
+						c:Show()
+					end
+				elseif c.chipUp ~= false then
+					c.chipUp = false
+					c:Hide()
 				end
 			elseif not fits then
 				return false
@@ -807,7 +823,13 @@ function UI.FillPlaceChips(s, all)
 		return true
 	end
 	if lay(16, 8, false) then lay(16, 8, true) else lay(10, 5, true) end
-	for i = #want + 1, #row.list do row.list[i]:Hide() end
+	for i = #want + 1, #row.list do
+		local c = row.list[i]
+		if c.chipUp ~= false then
+			c.chipUp = false
+			c:Hide()
+		end
+	end
 	setShown(row, #want > 1)
 end
 

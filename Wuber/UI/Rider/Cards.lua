@@ -95,9 +95,11 @@ local function heartButton(parent, size)
 	h.fill:Hide()
 	h:RegisterForClicks("LeftButtonUp")
 	function h.SetFav(self, on)
-		self.on = on and true or false
-		setShown(self.fill, self.on)
-		setShown(self.outline, not self.on)
+		local b = on and true or false
+		if self.on == b then return end -- nothing else shows or hides the two hearts
+		self.on = b
+		setShown(self.fill, b)
+		setShown(self.outline, not b)
 	end
 	safeScript(h, "OnEnter", function(self) self.outline:SetVertexColor(T.RGB("white")) end)
 	safeScript(h, "OnLeave", function(self) self.outline:SetVertexColor(T.RGB("muted")) end)
@@ -243,9 +245,10 @@ local function rankLook(c, rank)
 		overCard(chip, c)
 		T.Tip(chip, function() return c.rankTitle end, function() return c.rankTipBody end)
 		c.rankChip = chip
-	else
+	elseif c.rankText ~= text then
 		c.rankChip:SetBadge(text, "muted")
 	end
+	c.rankText = text
 	c.rankTitle = title
 	c.rankTipBody = W.Plural(n, "%d verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", "%d verified summons. A summon is verified when a rider who asked through Wuber arrives by it.")
 	c.rankChip:Show()
@@ -351,12 +354,14 @@ local function cardMarks(c, d)
 	local mkey = id and (id .. (gold and "_gold" or "")) or nil
 	if mkey and mkey ~= c.badgeId then
 		if c.mark then c.mark:Hide() end
+		c.markAt = nil
 		c.marks = c.marks or {}
 		c.mark = c.marks[mkey] or T.DriverBadge(av, id, T.ROW.disc, true, gold)
 		c.marks[mkey] = c.mark
 		c.badgeId = mkey
 	elseif not mkey and c.mark then
 		c.mark:Hide()
+		c.markAt = nil
 		c.badgeId = nil
 	end
 	-- (r54 B) a founder with no badge picked: the crown stands in the picture, not the initial
@@ -378,10 +383,11 @@ local function cardMarks(c, d)
 	end
 	if c.vigCrownMark then setShown(c.vigCrownMark, vigCrown and true or false) end
 	local has = id ~= nil and c.mark ~= nil
-	if has then
+	if has and c.markAt ~= c.mark then -- placed and shown once per badge: the picture's centre never moves
 		c.mark:ClearAllPoints()
 		c.mark:SetPoint("CENTER", av, "CENTER")
 		c.mark:Show()
+		c.markAt = c.mark
 	end
 	setShown(av.disc, not has)
 	setShown(av.initial, not has and not crown and not vigCrown)
@@ -567,6 +573,9 @@ end
 -- the shield and the word "Danger" on a card whose summon spot is hot: amber for enemies seen, red for a fight
 -- (made the first time it is needed)
 local function shieldChip(c, level)
+	local key = level < 1 and 0 or level
+	if c.shieldLevel == key and (key == 0 or c.shield) then return end -- same look as the last paint: leave it
+	c.shieldLevel = key
 	if level < 1 then
 		if c.shield then c.shield:Hide() end
 		return

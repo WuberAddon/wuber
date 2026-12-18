@@ -1,0 +1,89 @@
+-- Home's destination chips (Wuber/UI/Rider/Home.lua, UI.FillPlaceChips): filled again for the same drivers and filter,
+-- the chips are left alone, with fewer game calls. What must not change: a chip row filled through many lists (few
+-- places, many places that no longer fit the roomy look, a searched place, none) looks exactly like a fresh row filled
+-- once with the last of them. Daylight UI is on.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local CC = dofile(T.dir .. "/lib/callcount.lua")
+local Daylight = dofile(T.dir .. "/lib/fakes_daylight.lua")
+
+local PLACES = { "Undercity", "Orgrimmar", "Ratchet", "Thunder Bluff", "Booty Bay", "Gadgetzan", "Everlook", "Tarren Mill",
+	"Crossroads", "Stonard", "Brill", "Razor Hill", "Splintertree Post", "Sepulcher", "Hammerfall", "Shadowprey Village",
+	"Camp Taurajo", "Freewind Post", "Bloodhoof Village", "Sun Rock Retreat" }
+
+local function setup()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
+	w:advance(15)
+	Daylight.attach(T.H, w, r, { unitFrames = true, flightTimer = false })
+	return w, r
+end
+
+local function newRow(r)
+	local sheet = r.env.CreateFrame("Frame", nil, r.env.UIParent)
+	sheet:SetSize(400, 200)
+	sheet:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
+	local row = r.env.CreateFrame("Frame", nil, sheet)
+	row:SetSize(r.W.Mod("UI.Kit").INNER, 30)
+	row:SetPoint("TOPLEFT", sheet, "TOPLEFT", 16, -74)
+	row.list = {}
+	return { chips = row }, sheet
+end
+
+local function drivers(n, paused)
+	local out = {}
+	for i = 1, n do
+		out[#out + 1] = { key = "d" .. i, dest = PLACES[(i - 1) % #PLACES + 1], state = (paused and i % 3 == 0) and "paused" or "open" }
+	end
+	return out
+end
+
+local STEPS = {
+	{ n = 3 },
+	{ n = 9 },
+	{ n = 9, filter = { place = "Ratchet" } },
+	{ n = 20, paused = true },
+	{ n = 20, filter = { place = "Everlook" } },
+	{ n = 5, filter = { place = "Nowhere Yet" } },
+	{ n = 0 },
+	{ n = 4 },
+}
+
+local function fill(r, s, step)
+	r.W.UI.state.filter = step.filter
+	r.W.UI.FillPlaceChips(s, drivers(step.n, step.paused))
+end
+
+test("perf chips: a chip row filled through many lists looks like a fresh row filled once with the last", function()
+	local w, r = setup()
+	local used = newRow(r)
+	for round = 1, 2 do
+		for si, step in ipairs(STEPS) do
+			fill(r, used, step)
+			fill(r, used, step) -- and again, as a refresh does
+			local twin = newRow(r)
+			fill(r, twin, step)
+			eq(CC.look(CC.collect(used.chips)), CC.look(CC.collect(twin.chips)), ("step %d, round %d"):format(si, round))
+			twin.chips:Hide()
+		end
+	end
+	r.W.UI.state.filter = nil
+	T.clean(w)
+end)
+
+test("perf chips: filling the chips again for the same drivers makes far fewer game calls", function()
+	local w, r = setup()
+	local s = newRow(r)
+	local step = { n = 20, paused = true }
+	fill(r, s, step)
+	local objs = CC.collect(s.chips)
+	for _, c in ipairs(s.chips.list) do for _, x in ipairs(CC.collect(c)) do objs[#objs + 1] = x end end
+	local n = CC.count(objs)
+	n.on = true
+	for _ = 1, 10 do fill(r, s, step) end
+	n.on = false
+	print(("perf chips: 10 fills of the same 20 drivers (%d chips): %d calls (%d per fill)"):format(#s.chips.list, n.all, n.all / 10))
+	-- before this change: 2000 calls for 10 fills (200 each); after: 730 (the rest is T.PlaceOnce asking each shown chip where it is)
+	ok(n.all <= 760, "calls: " .. n.all)
+	T.clean(w)
+end)
