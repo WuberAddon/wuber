@@ -1446,19 +1446,13 @@ function Mod.foldLayout(unfolded, holder)
 	st.wide = unfolded and true or false
 	local clip = st.clip
 	clip:ClearAllPoints()
-	if st.wide then
-		clip:SetParent(st.panel)
-		clip:SetPoint("TOPLEFT", st.panel, "TOPLEFT", WIDE.clipX, -WIDE.clipTop)
-		clip:SetWidth(WIN_W)
-		st.secShown = nil
-		st.nav:Show()
-	else
-		clip:SetParent(st.panel)
-		clip:SetPoint("TOPLEFT", st.panel, "TOPLEFT", 0, -WIDE.clipTop)
-		clip:SetWidth(WIN_W)
-		st.nav:Hide()
-		st.secShown = nil
-	end
+	local x = 0
+	if st.wide then x = WIDE.clipX end
+	clip:SetParent(st.panel)
+	clip:SetPoint("TOPLEFT", st.panel, "TOPLEFT", x, -WIDE.clipTop)
+	clip:SetWidth(WIN_W)
+	st.secShown = nil
+	if st.wide then st.nav:Show() else st.nav:Hide() end
 	UI.LayoutSettings()
 	if UI.HelpShown() then Mod.helpWide(st.wide) end
 end
