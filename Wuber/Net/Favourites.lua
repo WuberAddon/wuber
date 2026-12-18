@@ -72,7 +72,7 @@ local function onRide()
 end
 
 local function watchToastsOn()
-	return not W.InInstance() and not inRaid() and not onRide()
+	return not W.NewsHeldInside() and not inRaid() and not onRide()
 end
 
 local function hasOpenAt(wk, skipKey)
@@ -135,8 +135,9 @@ local function recent(what, gap)
 end
 
 -- (2.6.0) whether a favourite online toast may show now: the setting is on and the player is not in an instance
+-- (2.8.2: a battleground lets it through with "Alerts in battlegrounds" on, W.NewsHeldInside)
 local function favToastsOn(d0)
-	return d0.favOnline ~= false and not W.InInstance()
+	return d0.favOnline ~= false and not W.NewsHeldInside()
 end
 
 local function byPrice(a, b)
