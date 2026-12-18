@@ -5922,6 +5922,13 @@ function Client:scrollIntoView(region, maxNotches)
 	return y >= cr.b and y <= cr.b + cr.h
 end
 
+-- (2.7.7) The player's buffs change: list = { { name = "Food", spellId = 433 }, ... } ({} or nil: none), then UNIT_AURA fires
+-- for "player" as the game does (C_UnitAuras.GetBuffDataByIndex reads c.player.buffs)
+function Client:setBuffs(list)
+	self.player.buffs = list or {}
+	self:fire("UNIT_AURA", "player")
+end
+
 -- Clicks the visible text (exact, or a Lua pattern with opts.pattern). Returns the frame hit.
 function Client:clickText(text, opts)
 	opts = opts or {}
@@ -6913,7 +6920,12 @@ function World:addClient(name, opts)
 	end
 	env.C_Item.GetItemSpell = function(id)
 		local s = H.ITEM_SPELL[tonumber(id) or 0]
-		if not s then return nil end
+		-- any other item: the old global's answer (a test that fakes GetItemSpell, as the Lab's scroll facts do, sees it here too)
+		if not s then
+			local old = env.GetItemSpell
+			if type(old) == "function" then return old(id) end
+			return nil
+		end
 		return s[1], s[2]
 	end
 	env.C_Item.GetItemCooldown = function(id)

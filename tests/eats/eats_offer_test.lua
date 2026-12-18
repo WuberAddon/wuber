@@ -71,12 +71,10 @@ local function world(opts)
 end
 
 local function sit(b, what)
-	b.player.buffs = { { name = what or "Food", spellId = (what == "Drink") and 430 or 433 } }
-	b:fire("UNIT_AURA", "player")
+	b:setBuffs({ { name = what or "Food", spellId = (what == "Drink") and 430 or 433 } })
 end
 local function stand(b)
-	b.player.buffs = {}
-	b:fire("UNIT_AURA", "player")
+	b:setBuffs({})
 end
 
 local function overlaps(a, b)
