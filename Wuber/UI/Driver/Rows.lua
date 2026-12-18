@@ -115,6 +115,7 @@ local function describe(c, t)
 		if c.gifted then return W.L["Gifted"], "", "glow" end
 		-- they pay the summoner who cast them; one without Wuber can't see the trade
 		local payee = D.PayeeName(c)
+		if c.baller then return W.Lf("%s went BALLER: +5g", short(c.name)), W.Lf("owes %s", money(due(c) + (W.BALLER_TIP or 50000))), "gold" end
 		if c.payeeBlind and payee then return W.Lf("paid? ask %s", payee), W.Lf("owes %s", money(due(c))), "gold" end
 		if (N(c.paid) or 0) > 0 then return W.Lf("paid %s", money(c.paid)), W.Lf("owes %s", money(due(c))), "gold" end
 		return payee and W.Lf("landed · pays %s", payee) or W.L["landed"], W.Lf("owes %s", money(due(c))), "gold"
@@ -122,6 +123,11 @@ local function describe(c, t)
 		return c.gone and W.L["paid, left"] or W.L["paid"], (N(c.paid) or 0) > 0 and money(c.paid) or "", "glow"
 	end
 	return W.L["done"], (N(c.paid) or 0) > 0 and money(c.paid) or "", "muted"
+end
+
+function D.BallerLine(c)
+	if type(c) ~= "table" or not c.baller then return nil end
+	return W.Lf("%s went BALLER: +5g", short(c.name))
 end
 
 -- (2.7.0) a crew ride says so in place of the waiting words (queued, ready to summon, landed); a row with news of
@@ -1299,6 +1305,7 @@ local function rowSig(r, c, what, right, rc, wdt, hNow)
 		tostring(c.askedFor or ""),
 		tostring(c.walked == true),
 		tostring(c.gifted == true),
+		tostring(c.baller == true),
 		tostring(c.payeeBlind == true),
 		tostring(c.paid or ""),
 		tostring(c.price or ""),

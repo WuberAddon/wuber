@@ -793,6 +793,12 @@ W.DEFAULTS = {
 	theme = "classic",      -- window theme: "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean" or "rose" (Theme.Tokens)
 }
 
+-- 2.8.1 BALLER MODE: flat +5g tip (copper), 10-minute post-ride Gold Aviator Shades, and asset paths.
+W.BALLER_TIP = 50000
+W.BALLER_SHADES_SECS = 600
+W.BALLER_BADGE_TEX = "Interface\\AddOns\\Wuber\\Media\\badge_baller_silver"
+W.BALLER_SHADES_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades"
+
 -- Driver mode settings belong to one character (logging in on another Warlock must not
 -- put it online by itself).
 W.CHAR_DEFAULTS = {

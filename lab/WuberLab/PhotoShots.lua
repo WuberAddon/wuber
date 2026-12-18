@@ -1359,6 +1359,15 @@ L.PHOTO_SCREENS = {
 		demoRide(W, "arrived", { acceptedAt = now() - 60, arrivedAt = now() - 5, saved = 600 })
 		return rider(W, "found")
 	end },
+	{ id = "pay_baller", side = "rider", title = "Time to pay: BALLER MODE active (+5g tip)", run = function(W)
+		foundBase(W)
+		if type(W.db) == "table" then W.db.tipPct = 0 W.db.simple = true end
+		stub(W, "InGroup", function() return true end)
+		stub(W, "Tier", function() return 0 end)
+		local r = demoRide(W, "arrived", { acceptedAt = now() - 60, arrivedAt = now() - 5, driver = "Mia", price = 10000, baller = true })
+		r.payee, r.payto = nil, nil
+		return rider(W, "found")
+	end },
 	-- (job 2858) the rider's "You've arrived" (the trade not open yet: "Waiting for Mia to open trade"), then the trade open
 	{ id = "arrived", side = "rider", video = true, title = "You've arrived: Pay Mia, waiting for her to open trade", run = function(W)
 		foundBase(W)

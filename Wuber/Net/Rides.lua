@@ -72,7 +72,7 @@ local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price",
 	"origGroup", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
 	"payee", "payto", "summoner", "summonedBy", "crew", "gifted", "finishing", "summonFailed", "crewRide",
-	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore", "tradeComplete", "tradeCompleteAt" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent)
+	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore", "tradeComplete", "tradeCompleteAt", "baller" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent; 2.8.1: baller)
 
 -- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
 local rideTimes, rideTimesOrder = {}, {}
@@ -113,6 +113,7 @@ local function saveTrip(r)
 		savedValue = r.saved and W.TimeValue(r.saved) or nil, fromZone = r.fromZone,
 		flightCost = r.flightCost, flightExact = r.flightExact, unpaid = r.unpaid or nil, -- (ended by the rider or by itself, never paid through Wuber)
 		gift = r.gifted or nil, -- (2.7.0) the driver gifted it: no fare
+		baller = (r.baller and r.paid) and true or nil, -- (2.8.1) BALLER MODE ride
 		savedHow = r.saved and (r.savedHow == "own" or r.savedHow == "shared") and r.savedHow or nil } -- (2.3.0: none = about)
 	W.AddTrip(r.trip)
 	W.Safe("milestones", W.CheckMilestones)
@@ -344,6 +345,11 @@ function W.CancelRide()
 	booking.movedOn = {}
 	local r = W.ride
 	if not W.RideActive() or (RANK[r.state] or 0) >= RANK.arrived then return false end
+	if r.baller and not r.paid then
+		r.baller = nil
+		if type(W.BallerMark) == "function" then W.BallerMark(myKey(), "0") end
+		if str(r.addr) and str(r.id) then W.SendTo(r.addr, "U", r.id, "0") end
+	end
 	W.SendTo(r.addr, "C", r.id)
 	return finish(r, "cancelled")
 end
@@ -356,8 +362,61 @@ function W.EndRide(reason)
 	local r = W.ride
 	if not W.RideActive() or (RANK[r.state] or 0) < RANK.arrived then return false end
 	r.endedBy = (reason == "auto") and "auto" or "rider"
-	if not r.paid then r.unpaid = true end
+	if not r.paid then
+		r.unpaid = true
+		if r.baller then
+			r.baller = nil
+			if type(W.BallerMark) == "function" then W.BallerMark(myKey(), "0") end
+		end
+	end
 	return advance(r, "done")
+end
+
+-- 2.8.1 BALLER MODE: per-ride +5g flat tip toggle (off until pressed; undoable before trade).
+function W.BallerOn(ride)
+	local r = ride or W.ride
+	if type(r) ~= "table" then return false end
+	if type(r.raw) == "table" then r = r.raw end
+	return r.baller == true
+end
+
+function W.SetBaller(on)
+	local r = W.ride
+	if not W.RideActive() or r.paid or r.unpaid then return false, false end
+	if (num(r.price) or 0) <= 0 then return false, false end
+	local want = on and true or nil
+	if (r.baller == true) == (want == true) then return true, want == true end
+	r.baller = want
+	local flag = want and "1" or "0"
+	if type(W.BallerMark) == "function" then W.BallerMark(myKey(), flag) end
+	if str(r.addr) and r.addr ~= "" and str(r.id) and r.id ~= "" then
+		W.SendTo(r.addr, "U", r.id, flag)
+	end
+	if type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
+		W.SendChannel("U", r.id, flag)
+	end
+	fireRide(r)
+	return true, want == true
+end
+
+function W.ToggleBaller()
+	return W.SetBaller(not W.BallerOn())
+end
+
+-- Kind U (2.8.1 BALLER MODE): fields[1] = rideId, fields[2] = "1" (active), "0" (undone), "2" (paid, 10 min shades).
+-- Trusts ONLY the event's sender key. Old drivers who do not know kind U simply drop it.
+function Mod.heardBaller(addr, name, key, fields)
+	key = W.Key(str(key))
+	if not key or key == "" then return false end
+	local id = type(fields) == "table" and str(fields[1]) or nil
+	local flag = type(fields) == "table" and str(fields[2]) or nil
+	if flag ~= "0" and flag ~= "1" and flag ~= "2" then return false end
+	if type(W.BallerMark) == "function" then W.BallerMark(key, flag) end
+	local qMod = type(W.Mod) == "function" and W.Mod("Drive.Queue") or nil
+	if type(qMod) == "table" and type(qMod.heardBaller) == "function" then
+		qMod.heardBaller(addr, name, key, id, flag)
+	end
+	return true
 end
 
 -- Rates the ride 1-5 stars (once, after arrival): whispers T and keeps the stars with the
@@ -1263,6 +1322,16 @@ local function countPaid(r)
 	if r.paidSoFar >= fare then
 		r.paid = r.paidSoFar -- (r.paid: paid in full)
 		noteTime(r, "paidAt") -- (2.3.0: by a completed trade; a raincheck needs it)
+		if r.baller then
+			if type(W.AwardBallerBadge) == "function" then W.Safe("baller badge", W.AwardBallerBadge) end
+			if type(W.BallerMark) == "function" then W.BallerMark(myKey(), "2") end
+			if str(r.addr) and r.addr ~= "" and str(r.id) and r.id ~= "" then
+				W.SendTo(r.addr, "U", r.id, "2")
+			end
+			if type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
+				W.SendChannel("U", r.id, "2")
+			end
+		end
 		if (RANK[r.state] or 0) >= RANK.arrived then advance(r, "done") else fireRide(r) end
 	else
 		fireRide(r) -- part paid: the pay strip shows what is left

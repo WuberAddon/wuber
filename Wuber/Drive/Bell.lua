@@ -367,6 +367,11 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how)
 	safe(function() DR.Ring(me() .. ": " .. tostring(name) .. " paid " .. W.Money(tonumber(copper) or 0)) end)
 end)
 
+W.Listen("DRIVE_BALLER", function(name, tip, c, line)
+	if locked() then return end
+	safe(function() DR.Ring(me() .. ": " .. (W.Str(line) or (tostring(name) .. " went BALLER: +5g"))) end)
+end)
+
 W.Listen("DRIVE_ALERT", function(text, kind)
 	if locked() then return end
 	safe(function()
