@@ -1248,4 +1248,33 @@ Mod.askerBooked = askerBooked
 Mod.beaconFor, Mod.chanFlag, Mod.driverTTL, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, driverTTL, heardBeacon, heardPing, heardWhisperPing, impl
 Mod.tickBeacon, Mod.whisperBeacon = tickBeacon, whisperBeacon
 Mod.signature = signature -- (2.6.5, Net.ChannelSlots' bridge: a change goes on WuberNet at once)
+-- 2.9.0 GLOW UP: the bars-to-tier sum for both sides (0..4); "X" or 10 = SUPERNOVA
+function W.GlowTier(bars)
+	if bars == "X" then return 4 end
+	bars = tonumber(bars) or 0
+	local tiers = W.GLOW and W.GLOW.TIERS or { 1, 3, 6, 10 }
+	for i = #tiers, 1, -1 do
+		if bars >= tiers[i] then return i end
+	end
+	return 0
+end
+
+-- W.GlowOf(key) -> tier 0..4, bars (nil when unknown): the own character from DR.GlowInfo, anyone else from
+-- W.drivers[key].glow (field 30; nil, "0", hidden or a stale row: 0)
+function W.GlowOf(key)
+	if key == nil then return 0, nil end
+	if key == W.myKey then
+		local DR = W.Drive
+		local info = type(DR) == "table" and type(DR.GlowInfo) == "function" and DR.GlowInfo() or nil
+		if type(info) ~= "table" then return 0, nil end
+		return info.tier or 0, info.bars
+	end
+	local d = W.drivers and W.drivers[key]
+	if type(d) ~= "table" or d.glow == nil or d.glow == "0" then return 0, nil end
+	if W.IsHidden(key) then return 0, nil end
+	if not W.VerAtLeast(d.ver, W.GLOW.VER) then return 0, nil end
+	local bars = d.glow == "X" and 10 or tonumber(d.glow)
+	return d.glowTier or W.GlowTier(bars), bars
+end
+
 Mod.beaconArgs = beaconArgs -- (2.6.5, Net.ChannelSlots: a public D when her cold answers are spent)
