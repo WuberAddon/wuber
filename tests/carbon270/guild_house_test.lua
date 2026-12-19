@@ -77,7 +77,7 @@ test("guild house: the setting is off by default and then nothing changes for a 
 	eq(s.d.W.DriverBeacon().guildHouse, nil, "the beacon says nothing of it")
 	local heard = r.W.drivers[key(DRIVER)]
 	ok(heard, "the rider hears the driver")
-	eq(heard.guildHouse, nil, "no field 30")
+	eq(heard.guildHouse, nil, "no field 31")
 	eq(r.W.GuildRideWith(heard), false, "the rider's screens show the fare")
 	local c = request(s)
 	ok(not c.guildHouse and not c.gifted, "a normal ride")
@@ -92,7 +92,7 @@ test("guild house: on, a rider of the driver's own guild rides on the house and 
 	local w, DR, r = s.w, s.DR, s.r
 	eq(s.d.W.DriverBeacon().guildHouse, true, "the beacon carries the flag")
 	local heard = r.W.drivers[key(DRIVER)]
-	eq(heard and heard.guildHouse, true, "D field 30 heard")
+	eq(heard and heard.guildHouse, true, "D field 31 heard")
 	eq(r.W.GuildRideWith(heard), true, "the rider's screens say on the house")
 	eq(DR.GuildHouseLabel(RIDER), "Guildie: on the house", "the driver's request card words before it is taken")
 	local c = request(s)

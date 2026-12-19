@@ -7,7 +7,7 @@
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
 --   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
---   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 30), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
+--   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
@@ -245,8 +245,8 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- 2.7.2: field 28 = riders ahead while open (1 or 2; absent or out of range: nil)
 	local ahead = (f[28] or ""):match("^%d+$") and W.Int(f[28]) or nil
 	d.ahead = (d.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
-	-- 2.8.2: field 30 "1" = this driver's guild rides on the house (absent, an older driver or off: nil)
-	d.guildHouse = f[30] == "1" or nil
+	-- 2.8.2: field 31 "1" = this driver's guild rides on the house (absent, an older driver or off: nil)
+	d.guildHouse = f[31] == "1" or nil
 	d.ruleset = theirs or W.Ruleset()
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset }
@@ -520,7 +520,7 @@ local function normaliseBeacon(b, out)
 	out.seats = localInt(pick(b, "seats", 9)) and clamp(localInt(pick(b, "seats", 9)), 0, 40) or nil -- (a driver addon that gives none: unknown, field 9 goes empty)
 	out.onCall = b.onCall == true or nil
 	out.ahead = localInt(plain(b.ahead)) or nil
-	out.guildHouse = plain(b.guildHouse) == true or nil -- (2.8.2) D field 30: "Guild rides on the house"
+	out.guildHouse = plain(b.guildHouse) == true or nil -- (2.8.2) D field 31: "Guild rides on the house"
 	return out
 end
 
@@ -639,7 +639,7 @@ function W.InMyGuild(name)
 	return (str(myRealm) or "") == (str(theirRealm) or "")
 end
 
--- (rider) Whether driver d's rides are on the house for us: the driver says so (D field 30) and is in our own
+-- (rider) Whether driver d's rides are on the house for us: the driver says so (D field 31) and is in our own
 -- guild. Only words on the rider's screens: the driver's own check when it takes the ride decides. The guild
 -- answer is kept 30 s per driver (screens ask on every paint).
 local guildSeen = {}
@@ -738,10 +738,11 @@ local function beaconArgs(b)
 	local rs = type(W.Ruleset) == "function" and W.Ruleset() or nil
 	local rsCode = rs and RULESET_TO_CODE[rs] or nil
 	if rsCode then tail[13] = rsCode end
-	-- (2.8.2) field 30 "1" = this driver's guild rides on the house (no guild name is sent; absent: off)
-	if b.guildHouse then tail[14] = "1" end
+	-- (2.8.2) field 31 "1" = this driver's guild rides on the house (no guild name is sent; absent: off). Field 30
+	-- (tail[14]) is kept for GLOW UP (2.9.0, planned): empty here until that sets it
+	if b.guildHouse then tail[15] = "1" end
 	local last = 16
-	for i = 1, 14 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 15 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -751,7 +752,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 14 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 15 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do
