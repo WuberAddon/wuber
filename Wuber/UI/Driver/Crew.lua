@@ -65,6 +65,8 @@ local function stationRow(parent)
 	r.who = T.Text(r, "caption", "muted", "LEFT", "regular")
 	r.who:SetPoint("TOPLEFT", r, "TOPLEFT", 20, -23)
 	r.who:SetPoint("RIGHT", r, "RIGHT", -56, 0)
+	-- (2.8.2) the names and " · riders bring a friend" run past one line in German: two lines, and the row grows (drawStations)
+	T.Lines(r.who, 2)
 	r.toggle = T.Toggle(r, true, function(on)
 		if r.placeName then
 			dr("SetStation", r.placeName, on)
@@ -158,6 +160,8 @@ local function drawStations(s, c, y, captain)
 		r.place:SetText(W.PlaceLabel(S(st.place))) -- (w4) the client's own name of a city or zone; r.placeName stays the English identity
 		r.place:SetTextColor(T.RGB(on and "white" or "muted"))
 		r.who:SetText(whoText(st) .. (on and (ready and W.L[" · ready"] or W.L[" · riders bring a friend"]) or W.L[" · off"]))
+		local extra = r.who.wuberWrapped and (T.DrawnSize("caption") + T.Spacing("caption")) or 0
+		r:SetHeight(44 + extra)
 		r.dot:SetVertexColor(T.RGB(not on and "off" or (ready and "glow" or "muted")))
 		r.toggle:SetOn(on)
 		setShown(r.toggle, captain)
@@ -166,7 +170,7 @@ local function drawStations(s, c, y, captain)
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -ry)
 		r:Show()
-		ry = ry + 46
+		ry = ry + 46 + extra
 	end
 	card.rows.hideFrom(#list)
 	card:SetHeight(ry + 6)
@@ -275,7 +279,8 @@ D.screens.crew = function(parent)
 		local y = 4
 		s.intro:SetText(captain and W.L["Warlocks cast and click; others click the portal. Each says yes once."]
 			or W.Lf("You're in %s's crew: you get the call to click the portal, and their invites are accepted for you.", nameOf(capName)))
-		y = y + 40
+		-- (2.8.2) the intro is three lines in German (a member's, with the captain's name): what follows starts under it
+		y = y + math.max(40, (N(s.intro.paraH) or 30) + 8)
 		y = drawStations(s, c, y, captain)
 		s.head1:ClearAllPoints()
 		s.head1:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
