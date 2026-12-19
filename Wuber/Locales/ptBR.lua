@@ -4807,7 +4807,7 @@ L["On the house (guild)"] = "Por conta da casa (guilda)"
 L["On the house"] = "Por conta da casa"
 L["%s's guild ride: on the house"] = "Viagem da guilda com %s: por conta da casa"
 L["On the house (guild): nothing to pay, no trade."] = "Por conta da casa (guilda): nada a pagar, sem troca."
-L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that you give free rides to your guild."] = "Enquanto você está aberto com \"Viagens da guilda por conta da casa\" ligado, qualquer usuário do Wuber no seu reino e facção também vê que você leva a sua guilda de graça."
+L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "Enquanto você está aberto com \"Viagens da guilda por conta da casa\" ligado, qualquer usuário do Wuber no seu reino e facção também vê que as viagens com você ficam por conta da casa para a sua guilda."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Alguém pede no chat de Comércio uma invocação para o seu local. O Wuber deve sussurrar para a pessoa por você?"

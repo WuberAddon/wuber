@@ -4799,7 +4799,7 @@ L["On the house (guild)"] = "本店請客（公會）"
 L["On the house"] = "本店請客"
 L["%s's guild ride: on the house"] = "%s 的公會乘車：本店請客"
 L["On the house (guild): nothing to pay, no trade."] = "本店請客（公會）：無需付款，無需交易。"
-L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that you give free rides to your guild."] = "當你開啟\"公會成員乘車由我請客\"並在接單時，你所在伺服器和陣營的每位 Wuber 使用者也能看到你免費接送公會成員。"
+L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "當你開啟\"公會成員乘車由我請客\"並在接單時，你所在伺服器和陣營的每位 Wuber 使用者也能看到你的公會成員乘車由你請客。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易頻道請求召喚到你的地點。要讓 Wuber 替你密語對方嗎？"
