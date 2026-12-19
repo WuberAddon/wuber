@@ -4797,6 +4797,8 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "W
 L["Change it in the Helper, then type /reload."] = "请在 Helper 中修改，然后输入 /reload。"
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper 正在运行，但它的列表是 %s 的，而 Wuber 还不知道此角色的服务器类型。"
 L["Pick your realm type in Settings, or change it in the Helper."] = "请在设置中选择服务器类型，或在 Helper 中修改。"
+L["Which server type are you on?"] = "你在哪种服务器类型上？"
+L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] = "游戏在此服务器上不显示类型。点一次，Wuber 就会在这里记住。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"

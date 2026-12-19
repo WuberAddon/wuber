@@ -6,7 +6,8 @@
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
---   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
+--   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
+--   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.8.2: realm type learned from other players), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
@@ -120,6 +121,62 @@ local RULESET_TO_CODE = {
 }
 local CODE_TO_RULESET = {}
 for rs, code in pairs(RULESET_TO_CODE) do CODE_TO_RULESET[code] = rs end
+
+-- 2.8.2: learning the realm type from other Wuber players. A client whose own realm type is known (W.RulesetKnown: the
+-- game named it, the player picked it, or the founders' list holds the server; never a guess) adds "<code><server id>"
+-- to its D (field 30) and Q (field 9), as "B6939"; older clients read no such field. A client with no known type keeps,
+-- for its own server id only, each other player's latest claim this session (never from the community channel, which
+-- crosses worlds); once one type has CLAIM_NEED players and more than twice the players of any other, it is saved as
+-- that server's heard type (W.db.serverRulesetHeard, a guess in W.Ruleset: never sent on, never above the player's own
+-- pick). Returns the tag, or nil.
+local CLAIM_NEED, CLAIM_MAX = 3, 200
+local claims = { n = 0, by = {}, server = nil }
+function W.RealmClaimTag()
+	local rs = type(W.RulesetKnown) == "function" and W.RulesetKnown() or nil
+	local id = rs and type(W.ServerId) == "function" and W.ServerId() or nil
+	local code = rs and RULESET_TO_CODE[rs]
+	if not (code and id and id > 0 and id < 10000000) then return nil end
+	return code .. string.format("%d", id)
+end
+
+function W.HeardRealmClaim(key, tag)
+	if type(key) ~= "string" or type(tag) ~= "string" or #tag > 9 then return false end
+	local code, sid = tag:match("^(%u)(%d+)$")
+	local rs, id = code and CODE_TO_RULESET[code], tonumber(sid)
+	local mine = W.ServerId()
+	if not (rs and id and mine and id == mine) then return false end
+	if W.RulesetKnown() then return false end -- (known here already: nothing to learn)
+	if claims.server ~= mine then claims.n, claims.by, claims.server = 0, {}, mine end
+	if claims.by[key] == nil then
+		if claims.n >= CLAIM_MAX then return false end
+		claims.n = claims.n + 1
+	end
+	claims.by[key] = rs
+	local count = {}
+	for _, v in pairs(claims.by) do count[v] = (count[v] or 0) + 1 end
+	local top, topN, second = nil, 0, 0
+	for v, c in pairs(count) do
+		if c > topN or (c == topN and top and v < top) then
+			if top then second = math.max(second, topN) end
+			top, topN = v, c
+		else
+			second = math.max(second, c)
+		end
+	end
+	if not top or topN < CLAIM_NEED or topN <= 2 * second then return false end
+	local d0 = W.db
+	if type(d0) ~= "table" then return false end
+	if type(d0.serverRulesetHeard) ~= "table" then d0.serverRulesetHeard = {} end
+	if d0.serverRulesetHeard[mine] == top then return false end
+	d0.serverRulesetHeard[mine] = top
+	W.Fire("SETTINGS", "ruleset")
+	W.Fire("DRIVERS")
+	return true
+end
+
+-- Tests: what this session heard ({ [key] = ruleset }), and a fresh start.
+function W.RealmClaims() return claims.by end
+function W.ResetRealmClaims() claims.n, claims.by, claims.server = 0, {}, nil end
 
 local function unlist(key)
 	if W.drivers[key] then
@@ -243,7 +300,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- 2.7.2: field 28 = riders ahead while open (1 or 2; absent or out of range: nil)
 	local ahead = (f[28] or ""):match("^%d+$") and W.Int(f[28]) or nil
 	d.ahead = (d.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
-	d.ruleset = theirs or W.Ruleset()
+	d.ruleset = theirs or W.RulesetKnown() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset }
 		rememberSeen(key, name, addr, d.ruleset, d.unlisted, d.destOk and d.dest or nil)
@@ -605,6 +662,8 @@ end
 -- reads field 5 as "a list question" (l, s, d) and field 6 as codes, so anything there would turn a plain question into a
 -- list question on a 2.6.4 driver. No released version reads field 7 (2.5.3 reads 1 and 2, 2.6.3 1 to 3, 2.6.4 also 5 and
 -- 6; the decoder has no field count); a 2.6.5 driver reads it as "this asker reads tables and needs no name lists".
+-- Field 8 is a 2.6.5 cold ask's id (Net.ChannelSlots fills it); 9 (2.8.2) the realm claim (W.RealmClaimTag), only with a
+-- version, field 8 then "" (a cold ask's id needs 4 letters or digits: an empty one is no cold ask).
 function qArgs(first)
 	if first == nil then first = chanFlag() end
 	local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
@@ -615,6 +674,8 @@ function qArgs(first)
 		if emblemOff then return { first, emblemOff } end
 		return { first }
 	end
+	local claim = W.RealmClaimTag and W.RealmClaimTag()
+	if claim then return { first, emblemOff or "", vig or "", "", "", "", ver, "", claim } end
 	return { first, emblemOff or "", vig or "", "", "", "", ver }
 end
 
@@ -658,13 +719,15 @@ local function beaconArgs(b)
 	-- (2.6.5 Net.ChannelScale: field 27, the place of LIVE in the walk; field 26 is the whisper order number of
 	-- Net.Transport, left empty here)
 	if Mod.scaleWire then tail[11] = Mod.scaleWire() end
-	-- (2.7.2: field 28 = riders ahead while open, 1 or 2; nil when off or 0); field 29 (tail[13]) is the 1-letter code for W.Ruleset()
+	-- (2.7.2: field 28 = riders ahead while open, 1 or 2; nil when off or 0); field 29 (tail[13]) is the 1-letter code for
+	-- W.RulesetKnown() (2.8.2: never a guess), field 30 (tail[14]) the realm claim, code and server id (W.RealmClaimTag)
 	if b.ahead then tail[12] = b.ahead end
-	local rs = type(W.Ruleset) == "function" and W.Ruleset() or nil
+	local rs = type(W.RulesetKnown) == "function" and W.RulesetKnown() or nil
 	local rsCode = rs and RULESET_TO_CODE[rs] or nil
 	if rsCode then tail[13] = rsCode end
+	tail[14] = W.RealmClaimTag()
 	local last = 16
-	for i = 1, 13 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 14 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -674,7 +737,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 13 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 14 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do

@@ -731,11 +731,17 @@ GATE.rank.eatsOffer = 12
 GATE.calm.eatsOffer = true
 GATE.up.eatsOffer = function() return namedUp("WuberEatsOfferCard") end
 
+-- (2.8.2) the one-tap realm type question (UI.Bird): only the player's own journey and the cards that must never be
+-- covered go before it (it decides which drivers the lists show); the guide, the front door and the rest wait for it
+GATE.order[#GATE.order + 1] = "realmAsk"
+GATE.rank.realmAsk = 3
+GATE.up.realmAsk = function() return namedUp("WuberRealmAskCard") end
+
 -- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
 -- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
 -- Wuber card on screen" rule of the self-appearing cards in one place.
 UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard",
-	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard" }
+	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard", "WuberRealmAskCard" }
 function UI.OtherCardUp(except)
 	for _, name in ipairs(UI.SELF_CARDS) do
 		if name ~= except and namedUp(name) then return name end

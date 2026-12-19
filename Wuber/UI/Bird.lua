@@ -2,7 +2,8 @@
 -- Purpose: "Skip the bird": when the flight map opens and an open driver's summon beats flying, a
 --   small card beside the map (never over it), once per open, with Open Wuber.
 -- API: Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Hide, Mod.Why, Mod.HelperCard, Mod.ShowHelperNudge, Mod.HideHelperNudge, Mod.NextStopCard, Mod.TryNextStop, Mod.HideNextStop,
---   Mod.MageTipCard, Mod.TryMageTip, Mod.HideMageTip, Mod.MageTipWhy, Mod.MageTipSetUp, Mod.MageTipHow
+--   Mod.MageTipCard, Mod.TryMageTip, Mod.HideMageTip, Mod.MageTipWhy, Mod.MageTipSetUp, Mod.MageTipHow,
+--   Mod.RealmAskCard, Mod.TryRealmAsk, Mod.HideRealmAsk, Mod.RealmAskWhy, Mod.RealmAskPick, Mod.RealmAskWanted (2.8.2)
 --   Why(): nil, or the line /wuber why prints for a hidden card ("Skip the bird: ..."); read-only.
 -- Internals: mapFrame, lowerStrata, aboveStrata, buildCard, onOpen
 -- Uses: UI.Kit
@@ -1702,5 +1703,215 @@ do
 	end)
 	W.Listen("SETTINGS", function(key)
 		if key == "mageTip" and W.db and W.db.mageTip == false then Mod.HideMageTip(true) end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- (2.8.2) "Which server type are you on?": the one-tap question
+-- The game names no realm on WoW Forever, and Wuber knows a server's realm type from the player's pick, its memory, the
+-- founders' servers, the Wuber Helper's servers table or 3 or more other Wuber players there (Core.Base W.Ruleset).
+-- Only when none of those knows it, the first time it matters (the player opens Wuber's window, REALM_ASK_DELAY s or
+-- more after login, so other players had time to say it), this card asks once a session, until it is known: the region
+-- (EU picked first, or the region most players here claimed), then one tap on the type sets it for this server
+-- (W.SetRuleset, as Settings' Realm type does). Not now or the x close it for the session. Drawn above the window
+-- (UI.PlaceCardTop); a fight, a cinematic or an instance takes it away, unseen, and it asks again when that ends.
+---------------------------------------------------------------------------
+do
+	local REALM_ASK_DELAY = 60
+	local REALM_TYPES = { { id = "PvE", label = "PvE" }, { id = "PvP", label = "PvP" }, { id = "RP", label = "RP" },
+		{ id = "RPPvP", label = "RP-PvP" }, { id = "HC", label = "Hardcore" } }
+	local ra = { card = nil, shownSession = false, loginAt = nil, wanted = false, hooked = false, region = "EU" }
+
+	local function rulesetNow()
+		return type(W.Ruleset) == "function" and call(W.Ruleset) or nil
+	end
+
+	-- the region most players here claimed this session (W.RealmClaims), else EU; and that type, to mark first
+	local function guessRegion()
+		local by = type(W.RealmClaims) == "function" and call(W.RealmClaims) or nil
+		local count, best, bestN = {}, nil, 0
+		for _, rs in pairs(type(by) == "table" and by or {}) do
+			if type(rs) == "string" then
+				count[rs] = (count[rs] or 0) + 1
+				if count[rs] > bestN or (count[rs] == bestN and best and rs < best) then best, bestN = rs, count[rs] end
+			end
+		end
+		local reg, typ = (best or ""):match("^(%u%u)%-(%a+)$")
+		return reg or "EU", typ
+	end
+
+	-- Mod.RealmAskWhy(force) -> nil when the question may show now, else the first rule that says no (force: no login wait,
+	-- no window needed)
+	function Mod.RealmAskWhy(force)
+		if rulesetNow() ~= nil then return "known" end
+		if not W.db then return "no db" end
+		if ra.shownSession then return "this session" end
+		if not force and (not ra.loginAt or GetTime() - ra.loginAt < REALM_ASK_DELAY) then return "login" end
+		if not force and not ra.wanted then return "not needed yet" end
+		if W.InCombat() or InCombatLockdown() then return "combat" end
+		if inRaidOrInstance() then return "instance" end
+		local may, why = UI.MayOpen("realmAsk")
+		if not may then return why or "wait" end
+		return nil
+	end
+
+	local function layoutRealmAsk(c)
+		local pad, gap, w = 14, 6, 312
+		local y = 12
+		local th = N(c.title:SetPara(c.words.title)) or 16
+		c.title:ClearAllPoints()
+		c.title:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		y = y + th + 4
+		local lh = N(c.line:SetPara(c.words.line)) or 14
+		c.line:ClearAllPoints()
+		c.line:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		y = y + lh + 10
+		c.region:ClearAllPoints()
+		c.region:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		y = y + 28 + 8
+		local cols, btnH = 3, 26
+		local btnW = math.floor((w - pad * 2 - gap * (cols - 1)) / cols)
+		for i, t in ipairs(REALM_TYPES) do
+			local b = c.types[t.id]
+			local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+			b:SetWidth(btnW)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", c, "TOPLEFT", pad + col * (btnW + gap), -(y + row * (btnH + gap)))
+		end
+		-- (Not now in the free sixth place of the grid)
+		c.notNow:SetWidth(btnW)
+		c.notNow:ClearAllPoints()
+		c.notNow:SetPoint("TOPLEFT", c, "TOPLEFT", pad + 2 * (btnW + gap), -(y + btnH + gap))
+		y = y + 2 * btnH + gap + 12
+		c:SetSize(w, y)
+		c.card:SetSize(w, y)
+		return w, y
+	end
+
+	local function markGuess(c, typ)
+		for id, b in pairs(c.types) do
+			b.markColour = id == typ and "accent" or "raised"
+			if b.fill and b.fill.SetColor then b.fill:SetColor(b.markColour) end
+		end
+	end
+
+	function Mod.RealmAskCard() return ra.card end
+
+	function Mod.HideRealmAsk(immediate)
+		local c = ra.card
+		if not (c and c:IsShown()) then return end
+		c.token = nil
+		if immediate then c:Hide() else A.FadeOut(c, 0.2) end
+	end
+
+	-- One tap: this server's realm type (W.SetRuleset: remembered for the server, never asked again there)
+	function Mod.RealmAskPick(id)
+		local rs = (ra.region == "US" and "US" or "EU") .. "-" .. tostring(id)
+		local ok = type(W.SetRuleset) == "function" and call(W.SetRuleset, rs) == true
+		Mod.HideRealmAsk(true)
+		return ok
+	end
+
+	local function buildRealmAsk()
+		local f = CreateFrame("Frame", "WuberRealmAskCard", UIParent)
+		f:SetSize(312, 180)
+		f:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
+		f:SetFrameStrata("HIGH")
+		f:SetClampedToScreen(true)
+		f:EnableMouse(true)
+		f.card = T.Card(f, 312, 180, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent" })
+		f.card:SetAllPoints(f)
+		f.title = T.Para(f.card, "body", "white", 312 - 28 - 24, "bold") -- drawn by a T.Para line (wraps; the card grows)
+		f.line = T.Para(f.card, "sub", "muted", 312 - 28) -- drawn by a T.Para line (wraps; the card grows)
+		f.x = makeCloseBtn(f.card, function() Mod.HideRealmAsk() end)
+		f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
+		T.Tip(f.x, W.L["Close"])
+		f.region = T.Segmented(f.card, { { value = "EU", label = W.L["EU"] }, { value = "US", label = W.L["US"] } }, ra.region,
+			function(v) ra.region = v == "US" and "US" or "EU" end, 312 - 28, 28)
+		f.types = {}
+		for _, t in ipairs(REALM_TYPES) do
+			local b = T.Pill(f.card, W.L[t.label], "dark", 88, 26)
+			b.fill:SetColor("raised")
+			b:HookScript("OnLeave", function(self) self.fill:SetColor(self.markColour or "raised") end)
+			local id = t.id
+			safeScript(b, "OnClick", function() Mod.RealmAskPick(id) end)
+			f.types[id] = b
+		end
+		f.notNow = T.Pill(f.card, W.L["Not now"], "ghost", 88, 26)
+		safeScript(f.notNow, "OnClick", function() Mod.HideRealmAsk() end)
+		f:Hide()
+		return f
+	end
+
+	function Mod.TryRealmAsk(force)
+		if Mod.RealmAskWhy(force) then return false end
+		local c = ra.card or buildRealmAsk()
+		ra.card = c
+		local typ
+		ra.region, typ = guessRegion()
+		if c.region.SetValue then c.region:SetValue(ra.region, true) end
+		markGuess(c, typ)
+		c.words = { title = W.L["Which server type are you on?"], -- drawn by a T.Para line (wraps; the card grows)
+			line = W.L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] } -- drawn by a T.Para line (wraps; the card grows)
+		UI.PlaceCardTop(c, layoutRealmAsk(c))
+		ra.shownSession = true
+		A.FadeIn(c, 0.2)
+		local token = {}
+		c.token = token
+		-- once a second: known by now (picked in Settings, or learned) takes it away; a fight or an instance too, unseen
+		local function watch()
+			if c.token ~= token or not c:IsShown() then return end
+			if rulesetNow() ~= nil then
+				Mod.HideRealmAsk(true)
+				return
+			end
+			if W.InCombat() or inRaidOrInstance() then
+				Mod.HideRealmAsk(true)
+				ra.shownSession = false
+				return
+			end
+			W.After(CHECK, watch)
+		end
+		W.After(CHECK, watch)
+		return true
+	end
+
+	-- the moment it matters: the window opens (now, or once the login wait is over while it is still open; after the
+	-- first-open guide or another card in front of it has gone)
+	local function wanted()
+		ra.wanted = true
+		if ra.shownSession or rulesetNow() ~= nil then return end
+		local wait = ra.loginAt and (REALM_ASK_DELAY - (GetTime() - ra.loginAt)) or REALM_ASK_DELAY
+		if wait > 0 then
+			W.After(wait + 0.5, function()
+				if UI.IsShown and UI.IsShown() then W.Safe("realm ask", wanted) end
+			end)
+			return
+		end
+		if not Mod.TryRealmAsk() and not ra.shownSession then
+			UI.WhenMayOpen("realmAsk", function()
+				if UI.IsShown and UI.IsShown() then W.Safe("realm ask", Mod.TryRealmAsk) end
+			end, { key = "realmAsk", every = 2, max = 600 })
+		end
+	end
+	Mod.RealmAskWanted = wanted -- (tests)
+
+	W.OnLogin(function()
+		ra.loginAt = GetTime()
+		local win = UI.state and UI.state.win
+		if win and type(win.HookScript) == "function" and not ra.hooked then
+			ra.hooked = true
+			pcall(win.HookScript, win, "OnShow", function() W.Safe("realm ask", wanted) end)
+		end
+	end)
+	W.Listen("MAYOPEN_CLOSED", function()
+		local c = ra.card
+		if c and c:IsShown() then
+			Mod.HideRealmAsk(true)
+			ra.shownSession = false -- (put away unseen: asked again when the window next opens)
+		end
+	end)
+	W.Listen("SETTINGS", function(key)
+		if key == "ruleset" and rulesetNow() ~= nil then Mod.HideRealmAsk(true) end
 	end)
 end

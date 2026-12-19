@@ -4797,6 +4797,8 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "W
 L["Change it in the Helper, then type /reload."] = "Helper에서 바꾼 다음 /reload를 입력하세요."
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper가 실행 중이지만 목록은 %s용이며, Wuber는 아직 이 캐릭터의 서버 유형을 모릅니다."
 L["Pick your realm type in Settings, or change it in the Helper."] = "설정에서 서버 유형을 고르거나 Helper에서 바꾸세요."
+L["Which server type are you on?"] = "어떤 서버 유형에서 플레이하나요?"
+L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] = "이 서버에서는 게임이 알려주지 않습니다. 한 번만 누르면 Wuber가 여기서 기억합니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"

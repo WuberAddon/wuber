@@ -1356,7 +1356,7 @@ function Mod.lookTick()
 			local args = B.qArgs("")
 			for i = #args + 1, 7 do args[i] = "" end
 			args[8] = L.cold.id
-			if W.SendChannelOn(name, "Q", unpack(args, 1, 8)) then
+			if W.SendChannelOn(name, "Q", unpack(args, 1, math.max(8, #args))) then
 				-- (her open request's newest try: a tagged table is taken for K.COLD_KEEP s from now)
 				L.asked, L.cold.sentAt = t, t
 				S.stats.lookAsks = S.stats.lookAsks + 1
@@ -1434,7 +1434,7 @@ function Mod.coldAsk()
 	local id = c and c.id or coldId()
 	args[8] = id
 	S.coldSending = true
-	local ok, sent = pcall(W.SendChannel, "Q", unpack(args, 1, 8))
+	local ok, sent = pcall(W.SendChannel, "Q", unpack(args, 1, math.max(8, #args)))
 	S.coldSending = false
 	if not (ok and sent) then return false end -- (not sent: no wait starts)
 	c = c or { id = id, tries = 0, senders = {} }
@@ -1659,7 +1659,7 @@ function Mod.riderOldTick()
 	local args = B.qArgs("")
 	for i = #args + 1, 7 do args[i] = "" end
 	args[8] = S.cold and S.cold.id or coldId()
-	if not W.SendChannelOn(name, "Q", unpack(args, 1, 8)) then return end
+	if not W.SendChannelOn(name, "Q", unpack(args, 1, math.max(8, #args))) then return end
 	S.rOldQIn, S.rOldQAt = since, t
 	S.stats.riderOldQ = S.stats.riderOldQ + 1
 	say("rider_old_q", l)

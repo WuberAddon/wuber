@@ -4797,6 +4797,8 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "W
 L["Change it in the Helper, then type /reload."] = "Change-le dans le Helper, puis tape /reload."
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper fonctionne, mais sa liste est pour %s, et Wuber ne connaît pas encore le type de royaume de ce personnage."
 L["Pick your realm type in Settings, or change it in the Helper."] = "Choisis ton type de royaume dans les Paramètres, ou change-le dans le Helper."
+L["Which server type are you on?"] = "Sur quel type de serveur joues-tu ?"
+L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] = "Le jeu ne l'indique pas sur ce serveur. Touche-le une fois et Wuber s'en souviendra ici."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Quelqu'un demande une invocation vers votre lieu dans le canal Commerce. Wuber doit-il lui chuchoter pour vous ?"
