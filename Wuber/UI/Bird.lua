@@ -1888,23 +1888,8 @@ do
 		placeRealmAsk(c, layoutRealmAsk(c))
 		ra.shownSession = true
 		A.FadeIn(c, 0.2)
-		local token = {}
-		c.token = token
-		-- once a second: known by now (picked in Settings, or learned) takes it away; a fight or an instance too, unseen
-		local function watch()
-			if c.token ~= token or not c:IsShown() then return end
-			if rulesetNow() ~= nil then
-				Mod.HideRealmAsk(true)
-				return
-			end
-			if W.InCombat() or inRaidOrInstance() then
-				Mod.HideRealmAsk(true)
-				ra.shownSession = false
-				return
-			end
-			W.After(CHECK, watch)
-		end
-		W.After(CHECK, watch)
+		-- (no timer watches it: a type picked in Settings or learned from other players fires SETTINGS "ruleset", a fight or a
+		-- cinematic MAYOPEN_CLOSED, a loading screen PLAYER_ENTERING_WORLD: each takes it away)
 		return true
 	end
 
@@ -1945,5 +1930,12 @@ do
 	end)
 	W.Listen("SETTINGS", function(key)
 		if key == "ruleset" and rulesetNow() ~= nil then Mod.HideRealmAsk(true) end
+	end)
+	W.On("PLAYER_ENTERING_WORLD", function()
+		local c = ra.card
+		if c and c:IsShown() then
+			Mod.HideRealmAsk(true)
+			ra.shownSession = false -- (a loading screen, an instance perhaps: asked again when the window next opens)
+		end
 	end)
 end
