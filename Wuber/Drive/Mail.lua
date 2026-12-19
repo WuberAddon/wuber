@@ -77,6 +77,15 @@ local function hidden(v)
 	return not ok or is == true
 end
 
+local function prune(list)
+	local t = stamp()
+	for k, rec in pairs(list) do
+		if type(rec) ~= "table" or t - (N(rec.at) or 0) > MAIL.KEEP then list[k] = nil end
+	end
+end
+
+-- (every read prunes: a record past DR.MAIL.KEEP is gone for the book and the mailbox scan too, not only once
+-- another rider leaves owing)
 local function owed(make)
 	local db = W.db
 	local d = type(db) == "table" and db.drive or nil
@@ -85,14 +94,8 @@ local function owed(make)
 		if not make then return nil end
 		d.mailOwed = {}
 	end
+	prune(d.mailOwed)
 	return d.mailOwed
-end
-
-local function prune(list)
-	local t = stamp()
-	for k, rec in pairs(list) do
-		if type(rec) ~= "table" or t - (N(rec.at) or 0) > MAIL.KEEP then list[k] = nil end
-	end
 end
 
 -- "21 Nov" (an epoch), or nil
@@ -155,7 +158,6 @@ function DR.MailOwes(c, due)
 	local key = S(c.key) or W.Key(c.name)
 	local list = owed(true)
 	if due < 1 or not key or not list then return nil end
-	prune(list)
 	local to = payeeName(c)
 	local was = type(list[key]) == "table" and list[key] or nil
 	list[key] = { name = c.name, due = due, at = stamp(), payto = to, seen = was and was.seen or nil }

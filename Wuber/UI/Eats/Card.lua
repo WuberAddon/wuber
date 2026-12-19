@@ -14,7 +14,7 @@
 -- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS, Eats.CourierOffers, Eats.OpenCouriers,
 --   Eats.OpenOrder, Eats.Mark, Eats.Brand, Eats.Picture, Eats.HomeReveal
 -- Internals: WORDS, REASON, PAD, GAP, PIC, cards, wantMage, applyOrder, buildOn, build, line, detailsText, hero, orderButtons, draw,
---   drawOn, redraw, relayout, slot, reveal, FADE
+--   drawOn, redraw, relayout, slot, reveal, FADE, cardPage
 -- Uses: Eats.Core, Eats.Switch, Eats.Probe
 -- Later: UI.Rider.Home (Eats.HomeSlot through W.Eats, guarded), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console
 --   (Eats.Console), Eats.Order (Eats.MyOrder, Eats.Silent), Eats.Mage (Eats.Couriers, Eats.IsMage): all looked up at
@@ -549,15 +549,31 @@ function Eats.RefreshCard()
 	for _, card in ipairs(cards) do redraw(card) end
 end
 
+-- (2.8.2) Simple mode, where every player starts: Ride home opens on the "Where to?" tiles, and the cards (this one too)
+-- are on the page behind "See all drivers". Whoever asks for Wuber Eats (the mark beside the minimap button, Order on a
+-- food or water card, Settings' Show, the Mage tip's Set it up) and whoever has an order to answer or one just accepted
+-- gets that page, exactly as "See all drivers" gives it; its Back leads to the tiles as before. Before this the window
+-- opened on the tiles with no Eats card: a buyer found no Order, a Mage no Start delivering and no Accept.
+-- Returns true when the page was turned (the caller draws Ride home again). Nothing changes in Advanced.
+local function cardPage()
+	local K = W.modules["UI.Kit"] and W.Mod("UI.Kit") or nil
+	local kui = type(K) == "table" and K.ui or nil
+	if type(kui) ~= "table" or kui.homeList == true then return false end
+	kui.homeList = true
+	return true
+end
+
 -- open the Mage console on Ride home (called from Settings > Riding > Deliver as a Mage)
 function Eats.OpenMage()
 	if not (type(Eats.IsMage) == "function" and Eats.IsMage() and Eats.IsOn()) then return false end
 	wantMage = true
 	for _, card in ipairs(cards) do card.mageOpen = true end
 	local ui = W.UI
+	local turned = cardPage()
 	if type(ui) == "table" then
 		if type(ui.CloseSettings) == "function" then ui.CloseSettings(true) end
 		if type(ui.Show) == "function" then ui.Show("home") end
+		if turned and type(ui.Refresh) == "function" then W.Safe("eats-card-page", ui.Refresh, true) end
 	end
 	Eats.RefreshCard()
 	return true
@@ -571,8 +587,10 @@ function Eats.OpenOrder(kinds)
 	local ui = W.UI
 	if type(ui) ~= "table" then return false end
 	wantOrder = { kinds = type(kinds) == "table" and kinds or false }
+	local turned = cardPage()
 	if type(ui.CloseSettings) == "function" then ui.CloseSettings(true) end
 	if type(ui.Show) == "function" then ui.Show("home") end
+	if turned and type(ui.Refresh) == "function" then W.Safe("eats-card-page", ui.Refresh, true) end
 	-- (a card already made and drawn by Show took the wish; any other card gets it now)
 	if wantOrder then
 		local want = wantOrder
@@ -590,8 +608,13 @@ end
 -- no card) and the card when it shows
 local function slot(content, width, x, y)
 	local card = Eats.HomeCard(content, width)
+	-- (2.8.2) Ride home's card from its first placing on, shown or not. A card with nothing to show when the page was drawn
+	-- (no Mage heard yet: the usual case, a rider hears the Mages only once the window is open) shows on the first beacon,
+	-- and redraw then asks Ride home to place it. Before, onHome was set only once the card showed, so that card was shown
+	-- without a place on the page (not drawn at all) until something else drew Ride home again.
+	if card then card.onHome = true end
 	if not (card and card:IsShown()) then return 0, nil end
-	card.onHome, card.homeY = true, y
+	card.homeY = y
 	anchor(card, "TOPLEFT", content, "TOPLEFT", x, -y)
 	return (tonumber((card:GetHeight())) or 0) + 8, card
 end
@@ -669,7 +692,14 @@ function Eats.HomeReveal(viewH, scroll)
 	return ok and want or nil
 end
 
-W.Listen("EATS", function() Eats.RefreshCard() end)
+W.Listen("EATS", function(what)
+	-- (2.8.2) an order for this Mage to answer, or the buyer's order just accepted: Ride home is on the card's page
+	if (what == "offer" or what == "accepted") and Eats.IsOn() and cardPage() then
+		local ui = W.UI
+		if type(ui) == "table" and type(ui.Refresh) == "function" then W.Safe("eats-card-page", ui.Refresh, true) end
+	end
+	Eats.RefreshCard()
+end)
 W.Listen("SETTINGS", function() Eats.RefreshCard() end)
 W.Listen("RIDE", function() if Eats.IsOn() then Eats.Safe("card-ride", Eats.RefreshCard) end end) -- (2.8.0) a ride or booking starting or ending
 W.On("PLAYER_REGEN_ENABLED", function()

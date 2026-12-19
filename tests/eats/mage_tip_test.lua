@@ -143,7 +143,7 @@ test("mage tip: the setting is under Wuber Eats in Settings for a Mage, and swit
 	m:clickOn(ctl)
 	w:advance(0.5)
 	eq(m.W.db.mageTip, false, "a click turns it off (saved)")
-	ok(not up(m), "the card is gone")
+	ok(not up(m), "the card is gone (the open window hides it anyway: the next test is the one for the setting alone)")
 	T.clean(w)
 	-- not for a Warrior
 	local w2 = T.newWorld()
@@ -357,7 +357,7 @@ test("mage tip: never over the window or another card, and clear of the big roun
 		ok(up(m), "comes once the other card has gone")
 		T.clean(w)
 	end
-	for _, name in ipairs({ "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox" }) do
+	for _, name in ipairs({ "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox", "WuberEatsOfferCard", "WuberTipCard" }) do
 		local w = T.newWorld()
 		local m = mage(w)
 		T.settle(w)
@@ -441,15 +441,44 @@ test("mage tip: the card fits its words in every language at the smallest and la
 	end
 end)
 
-test("mage tip: never the word free, in any language", function()
+test("mage tip: switching the setting off while the window is closed takes the card away", function()
 	if not T.HAVE_UI then return end
 	local w = T.newWorld()
 	local m = mage(w)
 	T.settle(w)
+	w:advance(DELAY + 10)
+	ok(up(m), "the card is up")
+	ok(not m.W.UI.IsShown(), "the Wuber window is closed (so only the setting can take the card away)")
+	m.W.db.mageTip = false
+	m.W.Fire("SETTINGS", "mageTip")
+	w:advance(0.5)
+	ok(not up(m), "the card is gone")
+	T.clean(w)
+	-- another setting changing leaves it be
+	local w2 = T.newWorld()
+	local m2 = mage(w2)
+	T.settle(w2)
+	w2:advance(DELAY + 10)
+	ok(up(m2), "the card is up")
+	m2.W.Fire("SETTINGS", "somethingElse")
+	w2:advance(0.5)
+	ok(up(m2), "another setting leaves it be")
+	T.clean(w2)
+end)
+
+test("mage tip: never the word free, in any language", function()
+	if not T.HAVE_UI then return end
 	local keys = { "You're a Mage. Riders need your food and water.", "Deliver it with Wuber Eats: riders order from you, and you set your own fee.",
 		"Set it up", "How it works", "Watch the 3-minute guide: wuber.io/mage", "Mage tip" }
-	for _, k in ipairs(keys) do
-		ok(not k:lower():find("free", 1, true), "no free in " .. k)
+	for _, loc in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+		local w = T.newWorld()
+		local m = mage(w, { locale = loc })
+		T.settle(w)
+		for _, k in ipairs(keys) do
+			local text = m.W.L[k]
+			ok(type(text) == "string" and text ~= "", loc .. ": a text for " .. k)
+			if type(text) == "string" then ok(not text:lower():find("free", 1, true), loc .. ": no free in " .. k) end
+		end
+		T.clean(w)
 	end
-	T.clean(w)
 end)
