@@ -51,6 +51,7 @@ local WORDS = W.LWords(function() return {
 	orderFood = W.L["Order food"], -- (2.8.0) drawn on a half-width T.Pill (T.Box: grows, then wraps)
 	back = W.L["Back"], -- (2.8.0) the small Back at the top of the order screen (T.Pill, grows)
 	combat = W.L["After combat"], -- drawn by a T.Para line (wraps; the card grows)
+	noSpell = W.L["Learn Conjure Water or Conjure Food to deliver."], -- (2.8.2) drawn by the card's note T.Para line (wraps; the card grows)
 } end)
 -- the plain reason for each core probe item (Eats.probe.reason)
 local REASON = W.LWords(function() return {
@@ -205,6 +206,9 @@ local function buildOn(card)
 	card.mageBtn:SetScript("OnClick", function() Eats.Safe("card-mage", function()
 		if W.InCombat() then
 			card.note = WORDS.combat
+		elseif not (type(Eats.Delivering) == "function" and Eats.Delivering()) and not card.mageOpen
+			and type(Eats.CanDeliver) == "function" and not Eats.CanDeliver() then
+			card.note = nil -- (2.8.2) no Conjure spell: the button is off, its reason is under it
 		elseif not (type(Eats.Delivering) == "function" and Eats.Delivering()) and not card.mageOpen then
 			card.note = nil
 			local signed = (type(Eats.SignedUp) == "function" and Eats.SignedUp()) or (type(Eats.SignUp) == "function" and Eats.SignUp())
@@ -458,10 +462,15 @@ local function drawOn(card)
 		card.orderWater:Hide()
 		card.orderFood:Hide()
 	end
-	-- the Mage: Start delivering in gold on the first look, else the console straight away
+	-- the Mage: Start delivering in gold on the first look, else the console straight away; (2.8.2) off, with the reason
+	-- under it, for a Mage with no Conjure spell and nothing conjured (Eats.CanDeliver)
+	local noSpell = nil
 	if isMage and not mageConsole then
+		local canDeliver = type(Eats.CanDeliver) ~= "function" or Eats.CanDeliver()
+		noSpell = not canDeliver and WORDS.noSpell or nil
 		card.mageBtn:SetLabel(WORDS.start)
-		card.mageBtn:SetStyle("primary")
+		card.mageBtn:SetStyle(canDeliver and "primary" or "off")
+		card.mageBtn.disabled = (not canDeliver) or nil
 		T.Tip(card.mageBtn, WORDS.start)
 		y = place(card, card.mageBtn, tonumber((card.mageBtn:GetHeight())) or 36, y)
 	else
@@ -476,7 +485,7 @@ local function drawOn(card)
 		end
 	end
 	y = place(card, card.conHolder, conH, y)
-	y = line(card, card.noteLine, card.note, y)
+	y = line(card, card.noteLine, card.note or noSpell, y)
 	card:SetAlpha(1)
 	card:SetHeight(y - GAP + PAD)
 	card:Show()
