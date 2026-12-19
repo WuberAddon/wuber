@@ -180,16 +180,6 @@ return {
 		offline = "Vector2DMixin scratch vector only (pcall-guarded; no server/world state)",
 	},
 	{
-		name = ":SetDegrees",
-		calls = 8,
-		first = "Wuber/FX/Nameplates.lua:1510",
-		fake = "Exists on Rotation animations (tests/harness.lua RotAnim:SetDegrees): checks a number and keeps it (returns nil).",
-		evidence = "docs",
-		source = "tests/surface/apisurface.lua (aut)",
-		build = nil,
-		game = "a_anim",
-	},
-	{
 		name = ":SetScaleFrom",
 		calls = 9,
 		first = "Wuber/FX/Nameplates.lua:1480",

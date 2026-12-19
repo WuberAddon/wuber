@@ -12,7 +12,7 @@ local function asked(w)
 	local c = w:addClient("Glowask Driver", { spot = "Orgrimmar", class = "WARLOCK", money = 100000, realm = "", allowMissing = true })
 	local old = c.env.UnitGUID
 	c.env.UnitGUID = function(unit)
-		if unit == "player" then return "Player-7411-0A1B2C3D" end
+		if unit == "player" then return "Player-" .. 7411 .. "-0A1B2C3D" end -- (as zero_setup_282_test.lua builds it)
 		return old(unit)
 	end
 	T.settle(w)
