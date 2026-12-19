@@ -136,3 +136,69 @@ test("r49 a: the Trips cue lies across no medal with no habit chips, after the s
 	ok(tr.wrapCard:IsShown(), "the card shows at the top of the page")
 	T.clean(w)
 end)
+
+-- Moved from p242/r3e_trips_cue_test.lua: Trips narrow, no trips, wheel-scroll sweep at 1 s and 5 s steps.
+-- Verifies the Scroll cue never lies over a blank band or over a medal row, the end is reachable, the cue hides at
+-- the end, and every medal scrolls into view.
+local function wheelSweepNoTrips(step)
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
+	w:advance(15)
+	local W = r.W
+	W.db.rides = {}
+	W.db.fold = { v = 1, pages = {}, narrow = true }
+	W.RebuildTotals()
+	W.UI.Toggle(true) w:advance(1)
+	W.UI.SelectTab("Trips") w:advance(1)
+	local M = W.Mod("UI.Rider.Trips")
+	local tr = M.view()
+	local wheel = tr.clip:GetScript("OnMouseWheel")
+	local sawCue = false
+	local seenMedals = {}
+	local function note()
+		for _, c in ipairs(tr.cells) do
+			if c.m and c:IsShown() then seenMedals[c.index] = true end
+		end
+	end
+	note()
+	for _ = 1, 30 do
+		local y = tr.scroll
+		local clipH = tr.clipH + (tr.cueClipped and 30 or 0)
+		if tr.cue:IsShown() then
+			sawCue = true
+			local lowest = 0
+			for _, c in ipairs(tr.cells) do
+				if c:IsShown() and c.m then lowest = math.max(lowest, tr.gridTop + math.floor((c.index - 1) / 4) * 96 + 96 - y) end
+			end
+			for i, row in ipairs(tr.rows) do
+				if row:IsShown() then lowest = math.max(lowest, tr.listTop + (i - 1) * 54 + 48 - y) end
+			end
+			if tr.hHead:IsShown() and tr.histTop + 26 - y <= clipH - 30 then lowest = math.max(lowest, tr.histTop + 26 - y) end
+			if tr.week and tr.weekTop and tr.week:IsShown() and tr.weekTop + 44 - y <= clipH - 30 then lowest = math.max(lowest, tr.weekTop + 44 - y) end
+			if tr.mHead:IsShown() and tr.gridTop - 6 - y >= 0 and tr.gridTop - 6 - y <= clipH - 30 then lowest = math.max(lowest, tr.gridTop - 6 - y) end
+			if not tr.mHead:IsShown() and not tr.tray:IsShown() and tr.gridTop - 50 - y >= 0 and tr.gridTop - 50 - y <= clipH - 30 then lowest = math.max(lowest, tr.gridTop - 50 - y) end
+			local cueTop = clipH - 8 - 22 - (tr.cueLift or 0)
+			ok(cueTop - lowest <= 14, ("scroll %d: the cue's top is %d under the last shown row (blank band)"):format(y, cueTop - lowest))
+			ok(tr.cueClipped or cueTop >= lowest - 0.5, "the cue lies over a medal row at scroll " .. y)
+		end
+		wheel(tr.clip, -1)
+		w:advance(step)
+		note()
+	end
+	w:advance(3)
+	note()
+	ok(sawCue, "control: the cue showed on the way")
+	ok(tr.scroll >= tr.scrollMax - 0.5, "scrolled to the end")
+	ok(not tr.cue:IsShown(), "no cue at the end")
+	for _, c in ipairs(tr.cells) do
+		if c.m then ok(seenMedals[c.index], "medal " .. c.index .. " can scroll into view") end
+	end
+	T.clean(w)
+end
+
+test("r49 a: Trips narrow, no trips: the Scroll cue never lies over a blank band; every medal scrolls into view (1 s steps)", function()
+	wheelSweepNoTrips(1)
+end)
+test("r49 a: Trips narrow, no trips: same at 5 s steps", function()
+	wheelSweepNoTrips(5)
+end)

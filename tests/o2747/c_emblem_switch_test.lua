@@ -7,6 +7,7 @@ local function open()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
+	r.W.PIONEERS = { riders = { ["EU-PvE"] = { T.TESTCHAR } }, drivers = { ["EU-PvE"] = {} } }
 	r.W.UI.settings.panel = nil
 	r.W.UI.BuildSettings(r.W.UI.state.win)
 	r.W.UI.Toggle(true)
@@ -40,5 +41,13 @@ test("o2747 #12: Badges over heads shows on only when badges and emblems are bot
 	sw:Click()
 	eq(sw.on, true, "a click from the half state turns both on")
 	eq(r.W.db.emblems ~= false and r.W.db.plates ~= false, true)
+	-- Moved from r34 c3 (HUNT-73): /wuber emblem mine off|on moves the open Settings switch at once
+	local myEmblem = r.W.UI.settings.controls.myEmblem
+	ok(myEmblem, "mine row exists")
+	eq(myEmblem.on, true, "mine switch starts on")
+	r.W.SlashCommand("emblem mine off")
+	eq(myEmblem.on, false, "mine switch follows the command")
+	r.W.SlashCommand("emblem mine on")
+	eq(myEmblem.on, true, "and back")
 	T.clean(w)
 end)
