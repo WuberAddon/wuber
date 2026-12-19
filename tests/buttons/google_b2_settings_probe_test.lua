@@ -1,12 +1,10 @@
 -- Tests: every setting control in Settings (Rows.lua / Panel.lua) is probed:
--- saved in saved variables, shown on screen, kept over a /reload, and restored;
--- plus a gate that fails if a setting control has no probe row (or a probe row's control is gone).
+-- saved in saved variables, shown on screen, kept over a /reload, and restored.
+-- The single Settings control/row registry lives in tests/buttons/effects.lua (E.settings)
+-- and the merged Settings coverage gate lives in tests/probes2/b20_probe_gate_test.lua.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
-local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
 
--- Every control in UI.settings.controls (plus st.badges).
--- Controls that send to other players, need a second account, or are action/reset buttons have skip = "<why>".
+-- Probe bodies keyed by setting key (coverage list is in tests/buttons/effects.lua E.settings).
 local PROBES = {
 	-- Riding (Simple)
 	{ key = "tips", sec = "riding", adv = false, kind = "toggle",
@@ -339,6 +337,16 @@ local PROBES = {
 		skip = "action button: resets per-page wide/narrow choices" },
 }
 
+local BODIES = {}
+for _, p in ipairs(PROBES) do
+	if not p.skip then BODIES[p.key] = p end
+end
+if not T then return BODIES end
+
+local test, eq, ok = T.test, T.eq, T.ok
+local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
+local Eff = dofile(T.dir .. "/buttons/effects.lua")
+
 local function openSection(ctx, sec, adv)
 	local W = ctx.W
 	if adv ~= nil then W.SetAdvanced(adv and true or false) end
@@ -566,49 +574,13 @@ local function probeOne(p)
 	eq(#w.errors, 0, p.key .. ": no Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 end
 
-for _, p in ipairs(PROBES) do
-	if not p.skip then
-		test("settings probe: " .. p.key .. " (saved, shown, reload, restore)", function()
-			probeOne(p)
-		end)
+for _, row in ipairs(Eff.settings) do
+	if row.probe == "b2" and not row.skip and not row.infoOnly then
+		local body = BODIES[row.key]
+		if body then
+			test("settings probe: " .. row.key .. " (saved, shown, reload, restore)", function()
+				probeOne(body)
+			end)
+		end
 	end
 end
-
-test("settings probe gate: every built setting control has a probe row and every probe row has its control", function()
-	local ctx = Lib.newWorld()
-	openSection(ctx, "riding", true)
-	local st = ctx.W.UI.settings
-	local byKey = {}
-	for _, p in ipairs(PROBES) do byKey[p.key] = p end
-
-	local missing, stale = {}, {}
-	for k in pairs(st.controls) do
-		if not byKey[k] then missing[#missing + 1] = k end
-	end
-	if #(st.badges or {}) > 0 and not byKey.badges then
-		missing[#missing + 1] = "badges"
-	end
-	for _, p in ipairs(PROBES) do
-		if not p.optional then
-			if p.key == "badges" then
-				if #(st.badges or {}) == 0 then stale[#stale + 1] = p.key end
-			elseif not st.controls[p.key] then
-				stale[#stale + 1] = p.key
-			end
-		end
-	end
-	table.sort(missing)
-	table.sort(stale)
-	ok(#missing == 0, #missing .. " setting control(s) with no probe row: " .. table.concat(missing, ", "))
-	ok(#stale == 0, #stale .. " probe row(s) whose control is gone: " .. table.concat(stale, ", "))
-
-	-- Also verify the buttons walk on settings groups produces zero Lua errors across Simple and Advanced
-	for _, g in ipairs({ "settings1", "settings2", "settings3" }) do
-		for _, s in ipairs(Lib.screens(ctx)) do
-			if Lib.groupOf(s.id) == g then
-				Lib.show(ctx, s)
-			end
-		end
-	end
-	eq(#ctx.w.errors, 0, "no Lua errors during walk")
-end)

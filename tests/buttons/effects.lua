@@ -243,11 +243,11 @@ G.rider3 = {
 	-- (2.9.0) the size card on its scene, beside the Ride page (its picks are probed in tests/buttons/probes/size.lua)
 	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", action = "click", on = "size_card", expect = "changed" },
 	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", action = "click", on = "size_card", expect = "changed" },
-	{ id = "[circle] <Button> @Coach.lua", action = "click", on = "size_card", expect = "changed" },
-	{ id = "Small <Button> @Coach.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
-	{ id = "Medium <Button> @Coach.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
-	{ id = "Large <Button> @Coach.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
-	{ id = "Fit my screen <Button> @Coach.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
+	{ id = "[circle] <Button> @Coach.lua", action = "click", on = "size_card", expect = "changed", probe = "size" },
+	{ id = "Small <Button> @Coach.lua", probe = "size", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
+	{ id = "Medium <Button> @Coach.lua", probe = "size", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
+	{ id = "Large <Button> @Coach.lua", probe = "size", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
+	{ id = "Fit my screen <Button> @Coach.lua", probe = "size", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
 	{ id = "Done <Button> @Coach.lua", action = "click", on = "size_card", expect = "changed" },
 }
 G.rider4 = {
@@ -831,4 +831,244 @@ G.rider6 = {
 	{ id = "Tell a Warlock <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Whisper back: on <Button> @Mini.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
+
+-- Screen-prefix rule rows: one row covers a whole scene prefix (either via probe = "<file>" or todo = "<reason>"),
+-- replacing per-control TODO.lua repetition (e.g. living_quick_setup is 1 row instead of 141).
+-- Optional file = "@Module.lua" scopes the rule to controls from that file.
+E.screenRules = {
+	{ screen = "living_quick_setup", todo = "Quick Setup card controls are clicked in rider3 effects; dedicated click probes pending" },
+	{ screen = "living_showcase", todo = "Effects showcase controls are clicked in rider3 effects; dedicated click probes pending" },
+	{ screen = "size_card", file = "@Coach.lua", probe = "size" },
+	{ screen = "size_card", todo = "background Ride/chrome controls underneath the size card overlay" },
+	{ screen = "settings_living_skins", todo = "Living skins screen chrome and skin buttons (first 3 probed in b20_settings_probes_test.lua)" },
+	{ screen = "settings_size", todo = "Settings size scene chrome underneath Settings panel" },
+	{ screen = "settings_drive_size", todo = "Settings driving-size scene chrome underneath Settings panel" },
+	{ screen = "finding_booking", todo = "Confirm booking state controls (Cancel request, Leave group) during tour walk" },
+	{ screen = "sheet_coupon_", todo = "Coupon sheet and customer menu controls (clicked in rider3 effects; dedicated probes pending)" },
+	{ screen = "sheet_falselead_menu", todo = "False-lead driver menu controls during tour walk" },
+}
+
+-- Tour-carryover dynamic-label controls: the same underlying control as an existing E.groups row,
+-- shown with tour-mutated text (e.g. saved destination or blocked count) on later tour screens.
+E.tourTodo = {
+	{ id = "50s to Feathermoon Stronghold <Button> @Build.lua", todo = "driver price/place button after tour visits sheet_places (same control as 50s to Undercity)" },
+	{ id = "Blocked (1) <Button> @Build.lua", todo = "driver Blocked button with count 1 after tour blocks a rider (same control as Blocked)" },
+	{ id = "Feathermoon Stronghold <EditBox> @Sheets.lua", todo = "place EditBox on simple_sheet after tour visits sheet_places" },
+	{ id = "Feathermoon Stronghold <Frame> @Sheets.lua", todo = "place Frame on simple_sheet after tour visits sheet_places" },
+}
+
+-- Single Settings control and row registry (read by google_b2_settings_probe_test.lua and b20_probe_gate_test.lua).
+-- Each row: { key, label, sec, adv, probe = "b2"|"b20", skip = "<why>", optional = bool, infoOnly = bool }.
+E.settings = {
+	-- Riding (Simple)
+	{ key = "tips", label = "Login tips", sec = "riding", adv = false, probe = "b2" },
+	{ key = "showDriverNotes", label = "Show drivers' notes", sec = "riding", adv = false, probe = "b2" },
+	{ key = "heardSellers", label = "Show sellers heard in chat", sec = "riding", adv = false, probe = "b2" },
+	{ key = "thankSellers", label = "Say thanks to drivers without Wuber", sec = "riding", adv = false, probe = "b2" },
+	{ key = "acceptSeller", label = "Accept the invite of a seller I whispered", sec = "riding", adv = false, probe = "b2" },
+	{ key = "eatsOff", label = "Wuber Eats: on/off", sec = "riding", adv = false, probe = "b2" },
+	{ key = "eatsOffers", label = "Food and water offers", sec = "riding", adv = false, probe = "b2" },
+	{ key = "eatsMark", label = "Show when Mages are delivering", sec = "riding", adv = false, probe = "b2" },
+	{ key = "stowOff", label = "Stowaways", sec = "riding", adv = false, probe = "b2" },
+	{ key = "stowOpen", label = "Stowaways", sec = "riding", adv = false, probe = "b20",
+		skip = "action button: opens the Stowaways shelf, no saved setting (clicked in tests/probes2/b20_settings_probes_test.lua)" },
+	{ key = "stowEasy", label = "Easy pickups", sec = "riding", adv = false, probe = "b2" },
+	{ key = "flightOffers", label = "Flight offers", sec = "riding", adv = false, probe = "b2" },
+	{ key = "flightMapCard", label = "Flight map card", sec = "riding", adv = false, probe = "b2" },
+	{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false, probe = "b2" },
+	{ key = "weeklyRecap", label = "Weekly recap", sec = "riding", adv = false, probe = "b2" },
+	{ key = "newsCard", label = "Update card", sec = "riding", adv = false, probe = "b2" },
+	{ key = "suggestions", label = "Suggestions", sec = "riding", adv = false, probe = "b2" },
+	{ key = "nextStop", label = "Next stop rides", sec = "riding", adv = false, probe = "b2" },
+	{ key = "listButtons", label = "Sort and Open now buttons", sec = "riding", adv = false, probe = "b2" },
+	{ key = "coach", label = "Login tips", sec = "riding", adv = false, probe = "b20",
+		skip = "action button: starts coach tip replay, no saved setting" },
+	{ key = "hidden", label = "Hidden drivers", sec = "riding", adv = false, probe = "b20",
+		skip = "action button: clears hidden drivers list; only active when drivers are hidden" },
+	{ key = "bookMaxGold", label = "Most I'll pay for a one-tap ride", sec = "riding", adv = false, probe = "b2" },
+	{ key = "ballerShades", label = "Show my BALLER shades", sec = "riding", adv = false, probe = "b2" },
+	{ key = "ballerOthers", label = "Show shades on other players", sec = "riding", adv = false, probe = "b2" },
+	{ key = "glowMine", label = "Show my GLOW UP", sec = "riding", adv = false, probe = "b2" },
+	{ key = "glowOthers", label = "Show GLOW UP on other players", sec = "riding", adv = false, probe = "b2" },
+
+	-- Riding (Advanced)
+	{ key = "groupShare", label = "Share drivers with my guild and group", sec = "riding", adv = true, probe = "b2" },
+	{ key = "clickersBoard", label = "Show the Clickers board", sec = "riding", adv = true, probe = "b2" },
+	{ key = "autoAccept", label = "Auto-accept my driver's invite", sec = "riding", adv = true, probe = "b2" },
+	{ key = "autoLeave", label = "Leave the driver's group after I pay", sec = "riding", adv = true, probe = "b2" },
+	{ key = "thankWhisper", label = "Whisper my driver a thank-you after I pay", sec = "riding", adv = true, probe = "b2" },
+	{ key = "thankText", label = "Thank-you message", sec = "riding", adv = true, probe = "b2" },
+	{ key = "thankReset", label = "Thank-you message", sec = "riding", adv = true, probe = "b20",
+		skip = "action button: resets thank-you message to default" },
+	{ key = "timeValue", label = "My time is worth", sec = "riding", adv = true, probe = "b2" },
+	{ key = "_info:sending", label = "What Wuber sends", sec = "riding", adv = true, infoOnly = true },
+
+	-- Driving (Simple)
+	{ key = "drive.autoInvite", label = "Invite riders who whisper me", sec = "driving", adv = false, probe = "b2" },
+	{ key = "advertOnline", label = "Post an advert when I go online", sec = "driving", adv = false, probe = "b2" },
+	{ key = "badges", label = "Your badge", sec = "driving", adv = false, probe = "b2" },
+	{ key = "drive.guildHouse", label = "Guild rides on the house", sec = "driving", adv = false, probe = "b2" },
+	{ key = "drive.key", label = "Key for the big button", sec = "driving", adv = false, probe = "b2" },
+	{ key = "ridersWaiting", label = "Tell me when riders are waiting", sec = "driving", adv = false, probe = "b2" },
+	{ key = "bgAlerts", label = "Alerts in battlegrounds", sec = "driving", adv = false, probe = "b2" },
+
+	-- Driving (Advanced)
+	{ key = "drive.autoPublic", label = "Invite public chat riders", sec = "driving", adv = true, probe = "b2" },
+	{ key = "starter", label = "List me in Wuber's starter list", sec = "driving", adv = true, probe = "b2" },
+	{ key = "driverNote", label = "Note for riders", sec = "driving", adv = true, probe = "b2" },
+	{ key = "_info:seen", label = "What riders see about you", sec = "driving", adv = true, infoOnly = true },
+	{ key = "groupFinder", label = "Group Finder (preview)", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.maxGroup", label = "Group size", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.takeNextRider", label = "Take the next rider while one is on the way", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.autoReply", label = "Whisper back to public requests", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.answerPortals", label = "Also answer portal requests", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.skipLowOffers", label = "Skip requests that offer less than my price", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.lowestPrice", label = "Lowest price I accept", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.regularsAfter", label = "Regulars: rides needed", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.regularsOff", label = "Regulars: percent off", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.autoPause", label = "Pause driving when I am away, in an instance or on a flight", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.clickersOffline", label = "Keep driving with clickers offline", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.crewOnCall", label = "Open with my crew on call", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.allowScrollHop", label = "Allow Scroll of Liminal Passage hops", sec = "driving", adv = true, optional = true,
+		skip = "hidden while W.SCROLL_HOP_ON is false" },
+	{ key = "drive.scrollHopFee", label = "Hop fee", sec = "driving", adv = true, optional = true,
+		skip = "hidden while W.SCROLL_HOP_ON is false" },
+	{ key = "drive.scrollProtection", label = "Auto-block summon scroll abusers", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.lineTest", label = "What would this line do?", sec = "driving", adv = true, probe = "b20",
+		skip = "dry run: the typed line is kept for this window only and nothing is sent or saved" },
+	{ key = "drive.lineTestSource", label = "What would this line do?", sec = "driving", adv = true, probe = "b20",
+		skip = "dry run: the source choice is kept for this window only and nothing is sent or saved" },
+	{ key = "drive.watchChannels", label = "Chat channels", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.adChannels", label = "Chat channels", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.keywords", label = "Request words", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.whisperMode", label = "How whispers leave", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.acceptUnder", label = "Count a smaller payment as paid", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.kickAfter", label = "Remove riders after the thanks", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.leavers", label = "Riders who leave without paying", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.busyWhisper", label = "Whisper to riders already in a group", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.mailWhisper", label = "Whisper about paying by mail", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.lowShards", label = "Warn me at this many shards", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.ritual", label = "Summoning spell name", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.adEvery", label = "Advert reminder", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.scale", label = "Big button size", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.fit", label = "Big button size", sec = "driving", adv = true, probe = "b20",
+		skip = "action button: resets Big button size to Fit" },
+	{ key = "drive.miniSize", label = "Driving window size", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.miniSizeReset", label = "Driving window size", sec = "driving", adv = true, probe = "b20",
+		skip = "action button: puts the driving window size back to Medium, with Undo (clicked in tests/size/size_card_test.lua)" },
+	{ key = "drive.locked", label = "Lock the big button", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.resetPos", label = "Lock the big button", sec = "driving", adv = true, probe = "b20",
+		skip = "action button: resets Big button position" },
+	{ key = "drive.youDecide", label = "You Drive, You Decide", sec = "driving", adv = true, probe = "b20",
+		skip = "action button: shows the You Drive, You Decide setup again, no saved setting (clicked in tests/youdecide/you_decide_test.lua)" },
+	{ key = "drive.onScreen", label = "Big button on screen", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.bell", label = "Alert character", sec = "driving", adv = true, probe = "b11",
+		skip = "needs a second account: BellSet sends hello to the alert character" },
+	{ key = "drive.bellTest", label = "Alert character", sec = "driving", adv = true, probe = "b11",
+		skip = "needs a second account: BellTest sends a test alert to the alert character" },
+	{ key = "drive.bellForget", label = "Alert character", sec = "driving", adv = true, probe = "b20",
+		skip = "needs a second account: clears alert character's learned drivers" },
+	{ key = "drive.alertWindow", label = "This is my alert window", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.showPass", label = "Show ride passphrase", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.watchPublic", label = "Listing people who ask for a summon in public chat", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.awayGuard", label = "Pausing you when you are away", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.autoAccept", label = "Accepting your crew's invites", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.autoTrade", label = "Opening the trade for a rider who landed", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.remindPay", label = "Reminding riders who haven't paid", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.needShards", label = "Only casting with a Soul Shard", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.raidsum", label = "Whispering raiders when their summon starts", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.raidclick", label = "Asking the raid to click the portal", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.watchBounty", label = "Showing what riders want", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.shareNotes", label = "Sharing notes with your own accounts", sec = "driving", adv = true, probe = "b2" },
+
+	-- Map (Simple + Pioneer Advanced)
+	{ key = "mapPins", label = "Drivers on the world map", sec = "map", adv = false, probe = "b2" },
+	{ key = "minimap", label = "Minimap button", sec = "map", adv = false, probe = "b2" },
+	{ key = "myEmblem", label = "Show my Pioneer emblem", sec = "map", adv = true, probe = "b20", optional = true,
+		skip = "Pioneer-only: only built when W.Emblem.Mine() is true" },
+
+	-- Sound and effects (Simple)
+	{ key = "sound", label = "Sounds", sec = "sound", adv = false, probe = "b2" },
+	{ key = "soundMaster", label = "Play Wuber sounds on the Master channel", sec = "sound", adv = false, probe = "b2" },
+	{ key = "driverSounds", label = "Driver sounds", sec = "sound", adv = false, probe = "b2" },
+	{ key = "leadSound", label = "Zensunim ping", sec = "sound", adv = false, probe = "b2" },
+	{ key = "fx", label = "Effects", sec = "sound", adv = false, probe = "b2" },
+	{ key = "reduceMotion", label = "Reduce motion", sec = "sound", adv = false, probe = "b2" },
+	{ key = "plates", label = "Badges over heads", sec = "sound", adv = false, probe = "b2" },
+	{ key = "xmasHat", label = "Christmas hat", sec = "sound", adv = false, probe = "b2" },
+	{ key = "nameplates", label = "Turn on friendly nameplates", sec = "sound", adv = false, probe = "b20",
+		skip = "game CVar button: turns on WoW friendly nameplates CVar, not a Wuber saved setting" },
+
+	-- This window (Simple)
+	{ key = "advanced", label = "Advanced mode", sec = "window", adv = false, probe = "b2" },
+	{ key = "streamHide", label = "Streaming: hide names", sec = "window", adv = false, probe = "b2" },
+	{ key = "streamMark", label = "Streaming: login cover marker", sec = "window", adv = false, probe = "b2" },
+	{ key = "fxWindow", label = "Effects", sec = "window", adv = false, probe = "b2" },
+	{ key = "scale", label = "Window size", sec = "window", adv = false, probe = "b2" },
+	{ key = "sizeChoice", label = "Size", sec = "window", adv = false, probe = "b2" },
+	{ key = "resetPos", label = "Window size", sec = "window", adv = false, probe = "b20",
+		skip = "action button: resets window position and size" },
+	{ key = "winHeight", label = "Window height", sec = "window", adv = false, probe = "b2" },
+	{ key = "theme", label = "Theme", sec = "window", adv = false, probe = "b2" },
+	{ key = "colorblind", label = "Colourblind-safe palette", sec = "window", adv = false, probe = "b2" },
+	{ key = "particleIntensity", label = "Particle intensity", sec = "window", adv = false, probe = "b2", optional = true },
+	{ key = "themeTestBtn", label = "Test living effects", sec = "window", adv = false, probe = "b20",
+		skip = "action button: plays the 20 second effects showcase, no saved setting (clicked in tests/probes2/b20_settings_probes_test.lua)" },
+	{ key = "_info:livingSkins", label = "Living skins", sec = "window", adv = false, infoOnly = true },
+	{ key = "realmTypeBtn", label = "Realm type", sec = "window", adv = false, probe = "b20", optional = true,
+		skip = "opens realm type picker when unknown or player-chosen (probed in b20_settings_probes_test.lua)" },
+	{ key = "check", label = "Check my game", sec = "window", adv = false, probe = "b20",
+		skip = "action button: runs Check my game diagnostics, no saved setting" },
+
+	-- This window (Advanced)
+	{ key = "foldWide", label = "Wide pages", sec = "window", adv = true, probe = "b2" },
+	{ key = "foldReset", label = "Wide pages", sec = "window", adv = true, probe = "b20",
+		skip = "action button: resets per-page wide/narrow choices" },
+}
+
+-- Match a tour screen against E.screenRules (prefix match on rule.screen, optional suffix match on rule.file).
+function E.matchScreenRule(screen, id)
+	for _, r in ipairs(E.screenRules or {}) do
+		if r.screen and screen:sub(1, #r.screen) == r.screen then
+			if not r.file or (id and id:sub(-#r.file) == r.file) then
+				return r
+			end
+		end
+	end
+	return nil
+end
+
+-- Build a cached lookup of all control ids registered in E.groups (across all page groups).
+local _allIds
+function E.allIds()
+	if not _allIds then
+		_allIds = {}
+		for g, list in pairs(E.groups) do
+			for _, row in ipairs(list) do
+				_allIds[row.id] = _allIds[row.id] or g
+			end
+		end
+		for _, row in ipairs(E.tourTodo or {}) do
+			if row.id and row.todo then
+				_allIds[row.id] = _allIds[row.id] or "tourTodo"
+			end
+		end
+	end
+	return _allIds
+end
+
+-- Single tour-control coverage check used by google_b4_button_gate_test.lua and b20_probe_gate_test.lua's self-check.
+-- A control (screen, id) is covered if:
+--   1. it has a probe row in tests/buttons/probes/*.lua (probesIndex[screen][id]), OR
+--   2. it matches a screen rule in E.screenRules (probe = ... or todo = ...), OR
+--   3. it has a row in E.groups (in effects.lua).
+function E.tourCovered(screen, id, groupOf, probesIndex)
+	if probesIndex and probesIndex[screen] and probesIndex[screen][id] then return true, "probe" end
+	local rule = E.matchScreenRule(screen, id)
+	if rule and (rule.probe or rule.todo) then return true, rule.probe and "screen-probe" or "screen-todo" end
+	local g = E.allIds()[id]
+	if g then return true, "effects:" .. g end
+	return false, nil
+end
+
 return E

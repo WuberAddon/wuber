@@ -1,14 +1,14 @@
--- Gate test for tests/probes2/: scans live tour-screen controls (Lib.screens / Lib.controls),
--- live post-2.4.5 dynamic screens (ListBar, HeardRows, WuberDriveMini), and Settings rows/controls
--- (UI/Settings/Rows.lua, Panel.lua, Find.lua, and Simple mode).
--- Checks coverage across tests/buttons/probes/*.lua, existing settings gates/probes, and tests/probes2/,
--- failing whenever any new button or Settings row has no probe.
--- Includes self-checks proving a synthetic unprobed button or Settings row/control causes the gate to fail.
+-- Gate test for Settings coverage (merged with google_b2_settings_probe_test.lua) and post-2.4.5
+-- dynamic screens (ListBar, HeardRows, WuberDriveMini), reading the single control registry in
+-- tests/buttons/effects.lua (E.settings, E.groups, E.screenRules).
+-- Tour-screen button coverage lives in tests/buttons/google_b4_button_gate_test.lua.
+-- Includes self-checks proving a synthetic unprobed button or Settings control/row fails the single gate.
 local T = ...
 local H, test, ok, eq = T.H, T.test, T.ok, T.eq
 local S = H.state
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
-local GF = dofile(T.dir .. "/lib/gatefix.lua") -- (tools/update-gates.sh b20-probes writes TODO.lua lines for tour controls)
+local Eff = dofile(T.dir .. "/buttons/effects.lua")
+local GF = dofile(T.dir .. "/lib/gatefix.lua")
 
 local function readAll(path)
 	local f = io.open(path, "rb")
@@ -18,339 +18,92 @@ local function readAll(path)
 	return text
 end
 
-local function isSettingsControl(screen, id)
-	if not (screen:match("^settings") or screen:match("^simple_settings")) then
-		return false
-	end
-	return id:match("@Rows%.lua$") ~= nil
-		or id:match("@Panel%.lua$") ~= nil
-		or id:match("@Find%.lua$") ~= nil
-		or id:match("@Pages%.lua$") ~= nil
-end
-
--- Extract non-skipped setting keys from tests/buttons/google_b2_settings_probe_test.lua,
--- plus settings probed in b7_settings_effect_test.lua, b11_settings_effect_test.lua, and tests/probes2/.
-local function loadCoverage()
-	local cov = {
-		tourProbed = {},        -- [screen][id] = true (from tests/buttons/probes/*.lua)
-		tourTodo = {},          -- [screen][id] = true (legacy TODO.lua entries)
-		probes2ById = {},       -- [id] = true (from tests/probes2/b20_button_probes_test.lua)
-		probes2ByFile = {},     -- [file] = count
-		settingKeys = {},       -- [key] = source
-		settingLabels = {},     -- [label] = source
-		settingsScreenCtrl = {}, -- [id] = true (covered Settings screen controls from Rows/Panel/Find)
-	}
-
-	-- 1. tests/buttons/probes/*.lua + TODO.lua
+local function loadProbesIndex()
+	local probed = {}
 	local probesDir = T.dir .. "/buttons/probes"
 	for _, path in ipairs(H.listFiles(probesDir, "lua")) do
-		local list = assert(loadfile(path))()
-		if path:match("[/\\]TODO%.lua$") then
-			for _, entry in ipairs(list) do
-				if type(entry) == "table" and entry.id and entry.screen then
-					cov.tourTodo[entry.screen] = cov.tourTodo[entry.screen] or {}
-					cov.tourTodo[entry.screen][entry.id] = true
-				end
-			end
-		elseif type(list) == "table" then
-			for _, row in ipairs(list) do
-				if type(row) == "table" and row.id and row.on then
-					cov.tourProbed[row.on] = cov.tourProbed[row.on] or {}
-					cov.tourProbed[row.on][row.id] = true
+		if not path:match("[/\\]TODO%.lua$") then
+			local list = assert(loadfile(path))()
+			if type(list) == "table" then
+				for _, row in ipairs(list) do
+					if type(row) == "table" and row.id and row.on then
+						probed[row.on] = probed[row.on] or {}
+						probed[row.on][row.id] = true
+					end
 				end
 			end
 		end
 	end
+	return probed
+end
 
-	-- 2. tests/probes2/b20_button_probes_test.lua META (loadstring avoids run.lua --files loadfile wrapper)
+local function loadCoverage()
+	local cov = {
+		tourProbed = loadProbesIndex(),
+		probes2ById = {},
+		settingsByKey = {},
+		settingsByLabel = {},
+		b2Bodies = {},
+		b20Keys = {},
+	}
+
+	-- 1. tests/probes2/b20_button_probes_test.lua META (dynamic button probes)
 	local btnPath = T.dir .. "/probes2/b20_button_probes_test.lua"
 	local btnMeta = assert(loadstring(readAll(btnPath), "@" .. btnPath))()
 	for _, entry in ipairs(btnMeta and btnMeta.buttons or {}) do
 		cov.probes2ById[entry.id] = true
-		if entry.file then
-			cov.probes2ByFile[entry.file] = (cov.probes2ByFile[entry.file] or 0) + 1
-		end
 		if entry.screen then
 			cov.tourProbed[entry.screen] = cov.tourProbed[entry.screen] or {}
 			cov.tourProbed[entry.screen][entry.id] = true
 		end
-		if entry.file == "Find.lua" or entry.file == "Rows.lua" or entry.file == "Panel.lua" then
-			cov.settingsScreenCtrl[entry.id] = true
-		end
 	end
-
-	-- 2b. Live dynamic controls already probed in tests/buttons/b12_screen_probes_test.lua
+	-- Live dynamic controls already probed in tests/buttons/b12_screen_probes_test.lua
 	cov.tourProbed["float_open"] = cov.tourProbed["float_open"] or {}
 	cov.tourProbed["float_open"]["Pause <Button> @Mini.lua"] = true
 	cov.tourProbed["float_open"]["Close <Button> @Mini.lua"] = true
 
-	-- 3. tests/buttons/google_b2_settings_probe_test.lua (parse non-skipped PROBES entries)
-	local b2Src = readAll(T.dir .. "/buttons/google_b2_settings_probe_test.lua")
-	for block in b2Src:gmatch("{%s*key%s*=%s*\"[^\"]+\".-}") do
-		local k = block:match("key%s*=%s*\"([^\"]+)\"")
-		local isSkip = block:match("skip%s*=%s*\"") ~= nil
-		if k and not isSkip then
-			cov.settingKeys[k] = "google_b2_settings_probe_test.lua"
+	-- 2. Single Settings registry in tests/buttons/effects.lua (E.settings)
+	for _, row in ipairs(Eff.settings or {}) do
+		if row.key and not row.infoOnly then
+			cov.settingsByKey[row.key] = row
+		end
+		if row.label and row.label ~= "" then
+			cov.settingsByLabel[row.label] = row
 		end
 	end
 
-	-- 4. tests/buttons/b7_settings_effect_test.lua and b11_settings_effect_test.lua
-	for _, fname in ipairs({ "b7_settings_effect_test.lua", "b11_settings_effect_test.lua" }) do
-		local src = readAll(T.dir .. "/buttons/" .. fname)
-		for k in src:gmatch("st%.controls%.([%w_]+)") do
-			cov.settingKeys[k] = cov.settingKeys[k] or fname
-		end
-		for k in src:gmatch("st%.controls%[\"([^\"]+)\"%]") do
-			cov.settingKeys[k] = cov.settingKeys[k] or fname
-		end
-	end
+	-- 3. Probe bodies in google_b2_settings_probe_test.lua and b20_settings_probes_test.lua
+	local b2Path = T.dir .. "/buttons/google_b2_settings_probe_test.lua"
+	cov.b2Bodies = assert(loadstring(readAll(b2Path), "@" .. b2Path))() or {}
 
-	-- 5. tests/probes2/b20_settings_probes_test.lua META (active click probes)
 	local setPath = T.dir .. "/probes2/b20_settings_probes_test.lua"
 	local setMeta = assert(loadstring(readAll(setPath), "@" .. setPath))()
 	for _, entry in ipairs(setMeta and setMeta.settings or {}) do
 		if entry.key and not entry.infoOnly then
-			cov.settingKeys[entry.key] = "b20_settings_probes_test.lua"
+			cov.b20Keys[entry.key] = true
 		end
-		if entry.label then
-			cov.settingLabels[entry.label] = "b20_settings_probes_test.lua"
-		end
-	end
-
-	-- 6. Settings index labels backed by probed st.controls keys (from existing settings gates + b20)
-	local LABEL_TO_KEYS = {
-		["Login tips"] = { "tips", "coach" },
-		["Flight offers"] = { "flightOffers" },
-		["Show drivers' notes"] = { "showDriverNotes" },
-		["Sort and Open now buttons"] = { "listButtons" }, -- (2.8.1) off by default
-		["Show sellers heard in chat"] = { "heardSellers" },
-		["Say thanks to drivers without Wuber"] = { "thankSellers" },
-		["Accept the invite of a seller I whispered"] = { "acceptSeller" }, -- off by default
-		["Share drivers with my guild and group"] = { "groupShare" },
-		["Show the Clickers board"] = { "clickersBoard" }, -- (2.5.0) Clickers wanted
-		["Wuber Eats: on/off"] = { "eatsOff" }, -- (2.6.0) Wuber Eats' saved switch
-		["Food and water offers"] = { "eatsOffers" }, -- (2.7.7) the Wuber Eats offer cards
-		["Show when Mages are delivering"] = { "eatsMark" }, -- (2.7.7) the Wuber Eats mark beside the minimap button
-		["Hidden drivers"] = { "hidden" },
-		["Auto-accept my driver's invite"] = { "autoAccept" },
-		["Leave the driver's group after I pay"] = { "autoLeave" },
-		["Whisper my driver a thank-you after I pay"] = { "thankWhisper" },
-		["Thank-you message"] = { "thankText", "thankReset" },
-		["My time is worth"] = { "timeValue" },
-		["Most I'll pay for a one-tap ride"] = { "bookMaxGold" },
-		["Invite riders who whisper me"] = { "drive.autoInvite" },
-		["Post an advert when I go online"] = { "advertOnline" },
-		["Your badge"] = { "badges" },
-		["Key for the big button"] = { "drive.key" },
-		["Guild rides on the house"] = { "drive.guildHouse" }, -- (2.8.2) off by default
-		["Tell me when riders are waiting"] = { "ridersWaiting" }, -- (2.6.5 05b) Riders are looking switch
-		["Alerts in battlegrounds"] = { "bgAlerts" }, -- (2.8.2) news inside a battleground
-		["Invite public chat riders"] = { "drive.autoPublic" },
-		["Note for riders"] = { "driverNote" },
-		["List me in Wuber's starter list"] = { "starter" },
-		["Group Finder (preview)"] = { "groupFinder" },
-		["Group size"] = { "drive.maxGroup" },
-		["Take the next rider while one is on the way"] = { "drive.takeNextRider" },
-		["Whisper back to public requests"] = { "drive.autoReply" },
-		["Also answer portal requests"] = { "drive.answerPortals" },
-		["Skip requests that offer less than my price"] = { "drive.skipLowOffers" },
-		["Lowest price I accept"] = { "drive.lowestPrice" },
-		["Regulars: rides needed"] = { "drive.regularsAfter" },
-		["Regulars: percent off"] = { "drive.regularsOff" },
-		["Pause driving when I am away, in an instance or on a flight"] = { "drive.autoPause" },
-		["Keep driving with clickers offline"] = { "drive.clickersOffline" }, -- (2.5.1) power users
-		["Open with my crew on call"] = { "drive.crewOnCall" }, -- (2.6.2) crew on call
-		["Allow Scroll of Liminal Passage hops"] = { "drive.allowScrollHop" },
-		["Hop fee"] = { "drive.scrollHopFee" },
-		["Auto-block summon scroll abusers"] = { "drive.scrollProtection" },
-		["Favourite drivers online"] = { "favOnline" }, -- (2.6.0) the favourite driver online toast
-		["Weekly recap"] = { "weeklyRecap" }, -- (2.6.0) the weekly recap card
-		["Update card"] = { "newsCard" }, -- (2.8.0) the small card after an update (UI.WhatsNew)
-		["Suggestions"] = { "suggestions" }, -- (2.6.3 05a) For you suggestions on Ride home
-		["Next stop rides"] = { "nextStop" }, -- the "Next stop" card's own switch
-		["Flight map card"] = { "flightMapCard" }, -- (2.7.0) the flight map's row on the Ride page
-		["Chat channels"] = { "drive.watchChannels", "drive.adChannels" },
-		["Request words"] = { "drive.keywords" },
-		["How whispers leave"] = { "drive.whisperMode" },
-		["Count a smaller payment as paid"] = { "drive.acceptUnder" },
-		["Remove riders after the thanks"] = { "drive.kickAfter" },
-		["Riders who leave without paying"] = { "drive.leavers" },
-		["Whisper to riders already in a group"] = { "drive.busyWhisper" }, -- (2.8.2)
-		["Whisper about paying by mail"] = { "drive.mailWhisper" }, -- (2.8.2)
-		["Warn me at this many shards"] = { "drive.lowShards" },
-		["Summoning spell name"] = { "drive.ritual" },
-		["Advert reminder"] = { "drive.adEvery" },
-		["What would this line do?"] = { "drive.lineTest", "drive.lineTestSource" },
-		["Big button size"] = { "drive.scale", "drive.fit" },
-		["Lock the big button"] = { "drive.locked", "drive.resetPos" },
-		["Big button on screen"] = { "drive.onScreen" },
-		["Alert character"] = { "drive.bell", "drive.bellTest", "drive.bellForget" },
-		["This is my alert window"] = { "drive.alertWindow" },
-		["Show ride passphrase"] = { "drive.showPass" },
-		["Listing people who ask for a summon in public chat"] = { "drive.watchPublic" },
-		["Pausing you when you are away"] = { "drive.awayGuard" },
-		["Accepting your crew's invites"] = { "drive.autoAccept" },
-		["Opening the trade for a rider who landed"] = { "drive.autoTrade" },
-		["Reminding riders who haven't paid"] = { "drive.remindPay" },
-		["Only casting with a Soul Shard"] = { "drive.needShards" },
-		["Whispering raiders when their summon starts"] = { "drive.raidsum" },
-		["Asking the raid to click the portal"] = { "drive.raidclick" },
-		["Showing what riders want"] = { "drive.watchBounty" },
-		["Sharing notes with your own accounts"] = { "drive.shareNotes" },
-		["Drivers on the world map"] = { "mapPins" },
-		["Minimap button"] = { "minimap" },
-		["Show my Pioneer emblem"] = { "myEmblem" },
-		["Sounds"] = { "sound" },
-		["Play Wuber sounds on the Master channel"] = { "soundMaster" },
-		["Zensunim ping"] = { "leadSound" },
-		["Effects"] = { "fx" },
-		["Reduce motion"] = { "reduceMotion" },
-		["Badges over heads"] = { "plates" },
-		["Christmas hat"] = { "xmasHat" },
-		["Show my BALLER shades"] = { "ballerShades" },
-		["Show shades on other players"] = { "ballerOthers" },
-		["Show my GLOW UP"] = { "glowMine" },
-		["Show GLOW UP on other players"] = { "glowOthers" },
-		["Turn on friendly nameplates"] = { "nameplates" },
-		["Advanced mode"] = { "advanced" },
-		["Size"] = { "sizeChoice" }, -- (2.9.0) the window's size by name
-		["Driving window size"] = { "drive.miniSize", "drive.miniSizeReset" }, -- (2.9.0) the driving window's size by name, and its Reset
-		["Window size"] = { "scale", "resetPos" },
-		["Window height"] = { "winHeight" },
-		["Theme"] = { "theme" },
-		["Wide pages"] = { "foldWide", "foldReset" },
-		["Check my game"] = { "check" },
-		["Realm type"] = { "realmTypeBtn" },
-	}
-	for label, keys in pairs(LABEL_TO_KEYS) do
-		local allCovered = true
-		for _, k in ipairs(keys) do
-			if not cov.settingKeys[k] then allCovered = false break end
-		end
-		if allCovered then
-			cov.settingLabels[label] = cov.settingLabels[label] or "mapped-controls"
-		end
-	end
-
-	-- 7. Settings screen chrome/widget patterns covered by b16_screen_probes_test.lua,
-	--    google_b2_probes_test.lua, google_b2_settings_probe_test.lua, b6_probes_test.lua, and b20.
-	local knownSettingsScreenControls = {
-		"[circle] <Button> @Panel.lua",
-		"[circle] <Slider> @Panel.lua",
-		"[circle] <Slider> @Rows.lua",
-		"Reset <Button> @Panel.lua",
-		"Ask or search: how do I mute sounds? <Frame> @Find.lua",
-		"(no label) Find.lua <EditBox> @Find.lua",
-		"[pill] <Button> @Find.lua",
-		"Riding <Button> @Find.lua",
-		"Driving <Button> @Find.lua",
-		"Map <Button> @Find.lua",
-		"Sound and effects <Button> @Find.lua",
-		"price <Frame> @Find.lua",
-		"price <EditBox> @Find.lua",
-		"[circle] <Button> @Find.lua",
-		"My time is worth <Button> @Find.lua",
-		"zzqx <Frame> @Find.lua",
-		"zzqx <EditBox> @Find.lua",
-		"Clear <Button> @Find.lua",
-		"[pill] <Button> @Rows.lua",
-		"Set <Button> @Rows.lua",
-		"Clear <Button> @Rows.lua",
-		"Reset place <Button> @Rows.lua",
-		"Always <Button> @Rows.lua",
-		"Everyone <Button> @Rows.lua", -- (2.8.2) Whisper to riders already in a group / Whisper about paying by mail (drive.busyWhisper, drive.mailWhisper: google_b2_settings_probe_test)
-		"Wuber users only <Button> @Rows.lua",
-		"Nobody <Button> @Rows.lua",
-		"Found by itself <Frame> @Rows.lua", -- (2.8.2) the Summoning spell name field (drive.ritual), in view on the whisper scene
-		"When riders wait <Button> @Rows.lua",
-		"Only in Wuber <Button> @Rows.lua",
-		"Name-Realm (empty: off) <Frame> @Rows.lua",
-		"(no label) Rows.lua <EditBox> @Rows.lua",
-		"Test <Button> @Rows.lua",
-		"Forget <Button> @Rows.lua",
-		"Choose <Button> @Rows.lua",
-		"Change <Button> @Rows.lua",
-		"Check <Button> @Rows.lua",
-		"EU <Button> @Pages.lua",
-		"US <Button> @Pages.lua",
-		"PvE <Button> @Pages.lua",
-		"PvP <Button> @Pages.lua",
-		"RP <Button> @Pages.lua",
-		"RP-PvP <Button> @Pages.lua", -- (2.9.0) in view on the realm type scenes now they scroll by the row's real place (settings3 rows)
-		"Hardcore <Button> @Pages.lua",
-		"Run test <Button> @Rows.lua", -- (2.9.0) Test living effects (themeTestBtn: google_b2_settings_probe_test, b20_settings_probes_test)
-		"Normal <Button> @Pages.lua",
-		"Tall <Button> @Pages.lua",
-		"Small <Button> @Pages.lua", -- (2.9.0) Size (sizeChoice: google_b2_settings_probe_test)
-		"Medium <Button> @Pages.lua",
-		"Large <Button> @Pages.lua",
-		"Fit my screen <Button> @Pages.lua",
-		"Small <Button> @Rows.lua", -- (2.9.0) Driving window size (drive.miniSize: google_b2_settings_probe_test)
-		"Medium <Button> @Rows.lua",
-		"Large <Button> @Rows.lua",
-		"Full <Button> @Pages.lua",
-		"Light <Button> @Pages.lua",
-		"Off <Button> @Pages.lua",
-		"No note <Frame> @Rows.lua",
-		"Classic <Button> @Rows.lua",
-		"Daylight <Button> @Rows.lua",
-		"Night <Button> @Rows.lua",
-		"Fel <Button> @Rows.lua",
-		"Ember <Button> @Rows.lua",
-		"Contrast <Button> @Rows.lua",
-		"Parchment <Button> @Rows.lua",
-		"Ocean <Button> @Rows.lua",
-		"Rose <Button> @Rows.lua",
-		"Auto <Button> @Rows.lua",
-		"Always narrow <Button> @Rows.lua",
-		"Reset <Button> @Rows.lua",
-		"(long text) <Frame> @Rows.lua",
-		"(long text) <EditBox> @Rows.lua",
-		"services, trade, lookingforgroup <Frame> @Rows.lua",
-		"services, trade, lookingforgroup <EditBox> @Rows.lua",
-		"Thank you, {driver}! o/ <Frame> @Rows.lua",
-		"Thank you, {driver}! o/ <EditBox> @Rows.lua",
-		"Button <Button> @Rows.lua",
-		"Chat box <Button> @Rows.lua",
-		"Off <Button> @Rows.lua",
-		"All <Button> @Panel.lua",
-		"Fares only <Button> @Panel.lua",
-		"Full <Button> @Panel.lua",
-		"Light <Button> @Panel.lua",
-		"Off <Button> @Panel.lua",
-	}
-	for _, id in ipairs(knownSettingsScreenControls) do
-		cov.settingsScreenCtrl[id] = true
 	end
 
 	return cov
 end
 
--- Pure gate evaluator: given scanned live controls/settings and coverage tables,
--- returns { ok, missingButtons, missingSettingsControls, missingSettingsKeys, missingSettingsRows }.
+-- Pure gate evaluator reading tests/buttons/effects.lua:
+-- returns { ok, missingButtons, missingSettingsKeys, missingSettingsRows, staleSettingsKeys, missingBodies }.
 local function evaluateCoverage(scan, cov)
 	local missingButtons = {}
-	local missingSettingsControls = {}
 	local missingSettingsKeys = {}
 	local missingSettingsRows = {}
+	local staleSettingsKeys = {}
+	local missingBodies = {}
 
-	-- 1. Tour-screen non-settings controls
+	-- 1. Tour controls (checked against tests/buttons/effects.lua via Eff.tourCovered)
 	for _, item in ipairs(scan.tourControls or {}) do
-		local sid, id = item.screen, item.id
-		if isSettingsControl(sid, id) then
-			if not cov.settingsScreenCtrl[id] then
-				missingSettingsControls[#missingSettingsControls + 1] = id .. " (on " .. sid .. ")"
-			end
-		else
-			local hasProbe = (cov.tourProbed[sid] and cov.tourProbed[sid][id]) or cov.probes2ById[id]
-			local hasTodo = cov.tourTodo[sid] and cov.tourTodo[sid][id]
-			if not hasProbe and not hasTodo then
-				missingButtons[#missingButtons + 1] = id .. " (on " .. sid .. ")"
-			end
+		if not Eff.tourCovered(item.screen, item.id, Lib.groupOf, cov.tourProbed) then
+			missingButtons[#missingButtons + 1] = item.id .. " (on " .. item.screen .. ")"
 		end
 	end
 
-	-- 2. Live post-2.4.5 dynamic controls (must be probed; TODO.lua cannot excuse them)
+	-- 2. Live post-2.4.5 dynamic controls (must be probed)
 	for _, item in ipairs(scan.dynamicControls or {}) do
 		local id = item.id
 		local hasProbe = cov.probes2ById[id]
@@ -360,36 +113,55 @@ local function evaluateCoverage(scan, cov)
 		end
 	end
 
-	-- 3. Settings st.controls keys (Rows.lua, Panel.lua, Simple + Advanced)
-	for _, k in ipairs(scan.settingKeys or {}) do
-		if not cov.settingKeys[k] then
-			missingSettingsKeys[#missingSettingsKeys + 1] = k
+	-- 3. Settings st.controls keys against E.settings
+	if scan.settingKeys then
+		local liveKeys = {}
+		for _, k in ipairs(scan.settingKeys) do
+			liveKeys[k] = true
+			if not cov.settingsByKey[k] then
+				missingSettingsKeys[#missingSettingsKeys + 1] = k
+			end
+		end
+		if scan.checkStale then
+			for _, row in ipairs(Eff.settings or {}) do
+				if row.key and not row.infoOnly and not row.optional and not liveKeys[row.key] then
+					staleSettingsKeys[#staleSettingsKeys + 1] = row.key
+				end
+				if row.probe == "b2" and not row.skip and not cov.b2Bodies[row.key] then
+					missingBodies[#missingBodies + 1] = row.key .. " (probe = b2 missing body in google_b2_settings_probe_test.lua)"
+				elseif row.probe == "b20" and not cov.b20Keys[row.key] then
+					missingBodies[#missingBodies + 1] = row.key .. " (probe = b20 missing META in b20_settings_probes_test.lua)"
+				end
+			end
 		end
 	end
 
-	-- 4. Settings st.index row labels (catches info-only rows or rows not wired into st.controls)
+	-- 4. Settings st.index row labels against E.settings
 	for _, label in ipairs(scan.settingRows or {}) do
-		if not cov.settingLabels[label] then
+		if not cov.settingsByLabel[label] then
 			missingSettingsRows[#missingSettingsRows + 1] = label
 		end
 	end
 
 	table.sort(missingButtons)
-	table.sort(missingSettingsControls)
 	table.sort(missingSettingsKeys)
 	table.sort(missingSettingsRows)
+	table.sort(staleSettingsKeys)
+	table.sort(missingBodies)
 
 	local passed = #missingButtons == 0
-		and #missingSettingsControls == 0
 		and #missingSettingsKeys == 0
 		and #missingSettingsRows == 0
+		and #staleSettingsKeys == 0
+		and #missingBodies == 0
 
 	return {
 		ok = passed,
 		missingButtons = missingButtons,
-		missingSettingsControls = missingSettingsControls,
 		missingSettingsKeys = missingSettingsKeys,
 		missingSettingsRows = missingSettingsRows,
+		staleSettingsKeys = staleSettingsKeys,
+		missingBodies = missingBodies,
 	}
 end
 
@@ -421,7 +193,7 @@ local function scanLiveSettings(ctx)
 	end
 	table.sort(rows)
 
-	-- Also verify Simple mode shows only non-advanced rows and all Simple controls are in keys
+	-- Verify Simple mode builds cleanly across all 5 sections
 	W.SetAdvanced(false)
 	W.UI.LayoutSettings()
 	w:advance(0.3)
@@ -503,54 +275,36 @@ local function scanDynamicPost245Controls()
 	return out
 end
 
--- (speed) the gate in parts the shard plan can spread: the tour's screens in B20_TOUR_PARTS parts (each walked in a world of
--- its own), the Settings scan, and the post-2.4.5 dynamic buttons. Each part is judged by evaluateCoverage with the same
--- checks; together they cover what the single test scanned.
 local function judge(scan, cov, ctx)
 	local res = evaluateCoverage(scan, cov)
-	-- a tour control may wait in tests/buttons/probes/TODO.lua (the updater writes that line); a dynamic button or a Settings row needs a real probe
-	for _, m in ipairs(res.missingButtons) do
-		local id, sid = m:match("^(.*) %(on ([%w_]+)%)$")
-		if id then GF.note("b20-probes", "todo-add", sid, id) else GF.note("b20-probes", "hand", m) end
-	end
-	for _, m in ipairs(res.missingSettingsControls) do GF.note("b20-probes", "hand", "Settings control " .. m) end
+	for _, m in ipairs(res.missingButtons) do GF.note("b20-probes", "hand", m) end
 	for _, m in ipairs(res.missingSettingsKeys) do GF.note("b20-probes", "hand", "Settings key " .. m) end
 	for _, m in ipairs(res.missingSettingsRows) do GF.note("b20-probes", "hand", "Settings row " .. m) end
-	ok(#res.missingButtons == 0, #res.missingButtons .. " unprobed button(s):\n  " .. table.concat(res.missingButtons, "\n  ")
+	ok(#res.missingButtons == 0, #res.missingButtons .. " unprobed button(s) missing from tests/buttons/effects.lua:\n  " .. table.concat(res.missingButtons, "\n  ")
 		.. (#res.missingButtons > 0 and GF.hint("b20-probes") or ""))
-	ok(#res.missingSettingsControls == 0, #res.missingSettingsControls .. " unprobed Settings screen control(s):\n  " .. table.concat(res.missingSettingsControls, "\n  "))
-	ok(#res.missingSettingsKeys == 0, #res.missingSettingsKeys .. " unprobed Settings control key(s):\n  " .. table.concat(res.missingSettingsKeys, "\n  "))
-	ok(#res.missingSettingsRows == 0, #res.missingSettingsRows .. " unprobed Settings row label(s):\n  " .. table.concat(res.missingSettingsRows, "\n  "))
+	ok(#res.missingSettingsKeys == 0, #res.missingSettingsKeys .. " Settings control key(s) missing from tests/buttons/effects.lua (E.settings):\n  " .. table.concat(res.missingSettingsKeys, "\n  "))
+	ok(#res.missingSettingsRows == 0, #res.missingSettingsRows .. " Settings row label(s) missing from tests/buttons/effects.lua (E.settings):\n  " .. table.concat(res.missingSettingsRows, "\n  "))
+	ok(#res.staleSettingsKeys == 0, #res.staleSettingsKeys .. " stale E.settings row(s) in tests/buttons/effects.lua:\n  " .. table.concat(res.staleSettingsKeys, "\n  "))
+	ok(#res.missingBodies == 0, #res.missingBodies .. " E.settings row(s) missing probe body:\n  " .. table.concat(res.missingBodies, "\n  "))
 	eq(res.ok, true, "overall probe coverage gate passed")
 	if ctx then eq(#ctx.w.errors, ctx.errors0, "no Lua errors during gate walk") end
-end
-
-local B20_TOUR_PARTS = 4
-for part = 1, B20_TOUR_PARTS do
-	test("probes2 b20 gate: every live tour control has a probe (tour part " .. part .. " of " .. B20_TOUR_PARTS .. ")", function()
-		local cov = loadCoverage()
-		local ctx = Lib.newWorld()
-		local tourControls = {}
-		for _, s in ipairs((Lib.part(ctx, part, B20_TOUR_PARTS))) do
-			if Lib.show(ctx, s) then
-				local seen = {}
-				for _, ctl in ipairs(Lib.controls(ctx)) do
-					if not seen[ctl.id] then
-						seen[ctl.id] = true
-						tourControls[#tourControls + 1] = { screen = s.id, id = ctl.id }
-					end
-				end
-			end
-		end
-		judge({ tourControls = tourControls }, cov, ctx)
-	end)
 end
 
 test("probes2 b20 gate: every Settings row and control has a probe", function()
 	local cov = loadCoverage()
 	local ctx = Lib.newWorld()
 	local settingKeys, settingRows = scanLiveSettings(ctx)
-	judge({ settingKeys = settingKeys, settingRows = settingRows }, cov, ctx)
+	judge({ settingKeys = settingKeys, settingRows = settingRows, checkStale = true }, cov, ctx)
+
+	-- Also verify the buttons walk on settings groups produces zero Lua errors across Simple and Advanced
+	for _, g in ipairs({ "settings1", "settings2", "settings3" }) do
+		for _, s in ipairs(Lib.screens(ctx)) do
+			if Lib.groupOf(s.id) == g then
+				Lib.show(ctx, s)
+			end
+		end
+	end
+	eq(#ctx.w.errors, ctx.errors0, "no Lua errors during settings walk")
 end)
 
 test("probes2 b20 gate: every post-2.4.5 dynamic button has a probe", function()
@@ -591,8 +345,8 @@ test("probes2 b20 gate self-check: synthetic unprobed button and Settings row ca
 	ok(#foundSynthetic == 1, "Lib.controls discovered the synthetic live button")
 
 	local btnFail = evaluateCoverage({ tourControls = foundSynthetic }, cov)
-	eq(btnFail.ok, false, "gate helper MUST fail on synthetic unprobed button")
-	eq(#btnFail.missingButtons, 1, "gate helper reported exactly 1 missing button")
+	eq(btnFail.ok, false, "single effects.lua gate MUST fail on synthetic unprobed button")
+	eq(#btnFail.missingButtons, 1, "gate reported exactly 1 missing button")
 	ok(btnFail.missingButtons[1]:find("Synthetic Unprobed Action", 1, true) ~= nil, "error names the synthetic button")
 
 	-- 2. Inject a synthetic unprobed Settings control and Settings index row
@@ -608,9 +362,9 @@ test("probes2 b20 gate self-check: synthetic unprobed button and Settings row ca
 		settingKeys = synKeys,
 		settingRows = synRows,
 	}, cov)
-	eq(setFail.ok, false, "gate helper MUST fail on synthetic unprobed Settings control/row")
-	ok(#setFail.missingSettingsKeys >= 1, "gate helper caught synthetic unprobed st.controls key")
-	ok(#setFail.missingSettingsRows >= 1, "gate helper caught synthetic unprobed st.index row")
+	eq(setFail.ok, false, "single effects.lua gate MUST fail on synthetic unprobed Settings control/row")
+	ok(#setFail.missingSettingsKeys >= 1, "gate caught synthetic unprobed st.controls key")
+	ok(#setFail.missingSettingsRows >= 1, "gate caught synthetic unprobed st.index row")
 	eq(setFail.missingSettingsKeys[1], "b20SyntheticSetting", "error names synthetic st.controls key")
 	eq(setFail.missingSettingsRows[1], "Synthetic Unprobed Setting Row", "error names synthetic st.index row")
 
