@@ -202,6 +202,15 @@ local function build(win)
 		W.L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
 		function() return db().ballerOthers ~= false end,
 		function(on) set("ballerOthers", on and true or false) end)
+	-- (2.9.0) GLOW UP: your own (off: tier 0 everywhere, field 30 says "0"; the count keeps running), and other drivers'
+	y = toggleRow(riding, y, "glowMine", W.L["Show my GLOW UP"], W.L["Over your head and on your row, for you and others."],
+		W.L["On: riders' tips light a GLOW UP over your head and a small badge on your row. Off: no glow on you, for anyone."], -- the row's tip
+		function() return db().glowMine ~= false end,
+		function(on) set("glowMine", on and true or false) end)
+	y = toggleRow(riding, y, "glowOthers", W.L["Show GLOW UP on other players"], W.L["The lights over other drivers' heads."],
+		W.L["Shows other drivers' GLOW UP over their heads. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
+		function() return db().glowOthers ~= false end,
+		function(on) set("glowOthers", on and true or false) end)
 	local hiddenBtn, hiddenRowFrame
 	y, hiddenBtn, hiddenRowFrame = buttonRow(riding, y, "hidden", W.L["Hidden drivers"], W.L["Drivers you chose to hide."],
 		W.L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."], W.L["Show all"], function()
@@ -625,7 +634,7 @@ function UI.LayoutSettings()
 	return Mod.viewLayout()
 end
 
-local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerShades", "ballerOthers", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip", "drive.autoInvite", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
+local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerShades", "ballerOthers", "glowMine", "glowOthers", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip", "drive.autoInvite", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
 -- The controls show the saved values (something else may have changed them).
 function UI.UpdateSettings()
 	if not st.panel then return end

@@ -1,0 +1,14 @@
+Version: 2.9.0
+For: everyone
+Changelog: GLOW UP: riders' tips now light up their driver. A ride whose tip is at least 10% of the fare adds one bar to the driver's GLOW UP (a BALLER MODE tip adds three and always at least one whole tier). Bars make four tiers, LIT (1), GLOWING (3), BLAZING (6) and SUPERNOVA (10), and each tier adds a part to the light over the driver's head: a gold roof light, a beam, an amber aura with sparks, then two searchlights and a starburst. Everyone nearby with Wuber 2.9.0 sees it and sees the tier go up. It fades only with time on the road: one tier down after 60 minutes open with no tipped ride (it waits while the driver is closed), SUPERNOVA lasts 30 minutes, each tipped ride adds 10 more (60 at most), then it burns out to BLAZING. The driver's console shows a chip with the tier and the minutes left; its tooltip shows the ten bars. Quiet chat lines say when a ride keeps the tier, when it cools and when SUPERNOVA burns out; no toast or sound for those. A ride with no tip changes nothing and is never mentioned. Two settings under Riding: "Show my GLOW UP" and "Show GLOW UP on other players". New files: close the game fully once.
+# The numbers, all from W.GLOW (Wuber/Core/Base.lua): 10% = MIN_PCT (Base.lua:831); tiers 1, 3, 6, 10 = TIERS (Base.lua:832); ten bars = MAX (Base.lua:834);
+#   BALLER three bars = BALLER_BARS (Base.lua:835); 60 minutes = FADE_SECS / 60 (Base.lua:836); 30 minutes = NOVA_SECS / 60 (Base.lua:837);
+#   10 more = NOVA_ADD / 60 (Base.lua:838); 60 at most = NOVA_MAX / 60 (Base.lua:840); burns out to BLAZING = NOVA_BACK 6 bars (Base.lua:841)
+# Driver's screens and settings (part D): Wuber/UI/Driver/Mini.lua (D.GlowChip, D.PaintGlowChip, D.GlowChipInfo, D.GlowMeter, D.GlowTipLines; the
+#   floating console's chip), Wuber/UI/Driver/Console.lua (D.DrawGlowChip on the Drive tab, chained onto D.DrawReach), Wuber/Drive/Bell.lua
+#   (DR.GlowBellLine: quiet chat lines, never rung to the alert character), Wuber/UI/Settings/Panel.lua (two rows under the BALLER shades rows,
+#   glowMine/glowOthers in TOGGLE_KEYS), Wuber/UI/Settings/Rows.lua (search words), Wuber/Locales/*.lua (every GLOW UP line, by hand)
+# tests/ui/driver/glow_driver_chip_test.lua, tests/drive/glow_driver_bell_test.lua, tests/layout/glow_up_screens.lua (settings_glow, console_glow),
+#   probes: tests/buttons/google_b2_settings_probe_test.lua, tests/probes2/b20_probe_gate_test.lua, tests/probes2/b20_settings_probes_test.lua
+Player text: GLOW UP: riders' tips now light up their driver. Tip 10% or more and your driver's light over their head grows, from a gold roof light all the way to SUPERNOVA, for everyone nearby with Wuber to see. Drivers see their tier and how long it lasts on their console. Two new switches under Settings, Riding: "Show my GLOW UP" and "Show GLOW UP on other players". This update adds new files: close the game fully once (not just /reload) after updating.
+Restart: yes

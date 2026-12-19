@@ -96,6 +96,9 @@ local LIST = {
 	{ kind = "words", screen = "^confirm/", known = "53 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^gold_", reason = "time is gold (2.7.0): the fly-then-ride figures, the saving, its worth, the gold per minute, the verdict and the player's rate are all asked for, as in the approved wireframe" },
 	{ kind = "words", screen = "^confirm_avg", known = "99 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
+	-- (2.9.0) GLOW UP, the rider's scenes (tests/layout/glow_up_rider_screens.lua)
+	{ kind = "words", screen = "^confirm_glow/", known = "as confirm/ (53-54 words today, budget 40): the request card waits for its rewrite (the word rule, plan 3); the GLOW UP badge itself adds no word" },
+	{ kind = "words", screen = "^done_glow/", reason = "(2.9.0) the GLOW UP row under the thank-you card is the brief's (section 5): its one line (\"Your tip took Mia to GLOWING\", 6 words) takes done_paid's 39 words to 45" },
 	{ kind = "words", screen = "^confirm_dial", known = "123 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^confirm_usual_", known = "140 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^console_open/", known = "125 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },

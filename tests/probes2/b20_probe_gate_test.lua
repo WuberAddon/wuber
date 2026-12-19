@@ -204,6 +204,8 @@ local function loadCoverage()
 		["Badges over heads"] = { "plates" },
 		["Show my BALLER shades"] = { "ballerShades" },
 		["Show shades on other players"] = { "ballerOthers" },
+		["Show my GLOW UP"] = { "glowMine" },
+		["Show GLOW UP on other players"] = { "glowOthers" },
 		["Turn on friendly nameplates"] = { "nameplates" },
 		["Advanced mode"] = { "advanced" },
 		["Window size"] = { "scale", "resetPos" },

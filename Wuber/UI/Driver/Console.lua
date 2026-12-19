@@ -2,7 +2,8 @@
 -- Purpose: Screens, sheets and the big button's dock (D.ShowScreen, D.ShowSheet, D.Slot, D.SyncDock),
 --   refresh, D.Build, the Drive tab, wiring.
 -- API: D.ShowScreen, D.CurrentScreen, D.ShowSheet, D.SheetOpen, D.PageOver, D.Slot, D.SyncDock, D.Refresh,
---   D.RefreshNow, D.Build, D.Toggle, D.SideChip, D.PaintSideChip, D.LaySideChips, D.SidePane,
+--   D.RefreshNow, D.Build, D.Toggle, D.SideChip, D.PaintSideChip, D.LaySideChips, D.SidePane, D.DrawGlowChip (2.9.0, the
+--   GLOW UP chip at the top of the console; chained onto D.DrawReach),
 --   D.DrawConsoleSide, D.WideLayout, D.FOLD.console (r18: unfolded, the riders stay on the left under the
 --   buttons; the side pane has the crew, today's takings and the best hours; r46: a grey "Your summons: about 45 sec"
 --   line under the takings figure from DR.SummonAvg, once 3 summons are counted, with its own tip; 2.4 p2: the
@@ -448,6 +449,34 @@ function D.LaySideChips(pool, parent, list, y, turn)
 		if pool[i]:IsShown() then pool[i]:Hide() end
 	end
 	return y + #list * 46
+end
+
+-- (2.9.0) GLOW UP: the chip at the top of the Drive tab's console (UI.Driver.Mini builds and paints it: D.GlowChip,
+-- D.PaintGlowChip), under "Can riders see you?" and above everything else on the page. Nothing while the glow is off.
+-- It is chained onto D.DrawReach (Reach.lua) because the console's draw (Draw.lua drawConsole) already calls that hook
+-- with the page's running y; a /reload with the old file list (no Reach.lua) still draws the chip.
+function D.DrawGlowChip(v, y)
+	if type(v) ~= "table" or not (v.scroll and v.scroll.content) then return y end
+	local info = type(D.GlowChipInfo) == "function" and D.GlowChipInfo() or nil
+	if not info then
+		if v.glowChip then v.glowChip:Hide() end
+		return y
+	end
+	v.glowChip = v.glowChip or D.GlowChip(v.scroll.content)
+	local _, h = D.PaintGlowChip(v.glowChip, info)
+	v.glowChip:ClearAllPoints()
+	v.glowChip:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", N(StateMod.PAD) or 10, -y)
+	v.glowChip:Show()
+	return y + (N(h) or 22) + 8
+end
+do
+	local reach = D.DrawReach
+	function D.DrawReach(v, y)
+		if type(reach) == "function" then y = reach(v, y) or y end
+		local ok, ny = pcall(D.DrawGlowChip, v, y)
+		if ok and type(ny) == "number" then return ny end
+		return y
+	end
 end
 
 local sides = {} -- page -> the side pane's parts (made by the page's build)

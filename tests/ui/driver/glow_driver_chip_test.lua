@@ -1,0 +1,121 @@
+-- GLOW UP (2.9.0), the driver's own console: the chip (tier badge, the tier's name, minutes left on the road) at the top of
+-- the Drive tab's console and on the floating console, its tooltip (the whole meter), and the two Settings rows under
+-- Riding. Nothing while the glow is off, while "Show my GLOW UP" is off, or in raid mode. Loaded by tests/run.lua with
+-- its helper table T; lua tests/run.lua "glow driver chip"
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+
+local function plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+
+-- a driver with the console up, DR.GlowInfo stubbed to what info() says now
+local function console(info)
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W, DR = a.W, a.W.Drive
+	DR.Shards = function() return 12 end
+	DR.Sorted = function() return {} end
+	DR.customers = {}
+	DR.IsOpen = function() return true end
+	local now = { info = info }
+	DR.GlowInfo = function() return now.info end
+	T.openDrive(a)
+	W.UI.ShowDrive("console")
+	w:advance(1)
+	W.Driver.RefreshNow()
+	return w, a, W, DR, now
+end
+
+local function chip(W)
+	local v = W.Driver.ui and W.Driver.ui.console
+	return v and v.glowChip
+end
+
+test("glow driver chip: nothing on the console while the glow is off (tier 0), and nothing built", function()
+	local w, a, W = console({ tier = 0, bars = 0, toNext = 1 })
+	local c = chip(W)
+	ok(c == nil or not c:IsShown(), "no chip at tier 0")
+	ok(W.Driver.GlowChipInfo() == nil, "no chip state")
+	T.clean(w)
+end)
+
+test("glow driver chip: GLOWING with 41 min left reads 'GLOWING · 41 min', on a solid panel, at the top of the console", function()
+	local w, a, W = console({ tier = 2, bars = 4, toNext = 2, left = 41 * 60 - 5 })
+	local c = chip(W)
+	ok(c and c:IsShown(), "the chip shows")
+	eq(plain(c.text:GetText()), W.Lf("%s · %d min", "GLOWING", 41), "the chip's words")
+	ok(not c.text:IsTruncated(), "the words are whole")
+	ok(c.fill ~= nil, "a solid panel under the words")
+	T.clean(w)
+end)
+
+test("glow driver chip: the tooltip is the whole meter: the tier, ten bars with four taller tier marks, progress, fade line", function()
+	local w, a, W, DR = console({ tier = 2, bars = 4, toNext = 2, left = 600 })
+	DR.GlowProgress = function() return "PROGRESS LINE" end
+	local info = W.Driver.GlowChipInfo()
+	local lines = W.Driver.GlowTipLines(info)
+	local meter = lines[1][1]
+	local bars, tall, lit = 0, 0, 0
+	for h, r in meter:gmatch("|T[^:]+:(%d+):4:0:0:8:8:0:8:0:8:(%d+):%d+:%d+|t") do
+		bars = bars + 1
+		if tonumber(h) == 14 then tall = tall + 1 end
+	end
+	eq(bars, W.GLOW.MAX, "ten bars")
+	eq(tall, #W.GLOW.TIERS, "four tier marks")
+	local gr = math.floor(select(1, W.Theme.RGB("gold")) * 255 + 0.5)
+	for r in meter:gmatch("|T[^|]+:(%d+):%d+:%d+|t") do if tonumber(r) == gr then lit = lit + 1 end end
+	eq(lit, 4, "four bars lit")
+	eq(lines[2][1], "PROGRESS LINE", "the progress line (DR.GlowProgress)")
+	eq(lines[3], W.Lf("Fades one tier after %d min on the road with no tip. It waits while you're off the road.", W.GLOW.FADE_SECS / 60), "the fade line from W.GLOW.FADE_SECS")
+	-- hovered: the tip card's title is the tier's name
+	local c = chip(W)
+	c.wuberTipShown = true
+	W.Theme.RefreshTip(c)
+	eq(W.Theme.TipOwner(), c, "the tooltip shows")
+	-- SUPERNOVA burns out on its own clock: no fade line
+	local nova = W.Driver.GlowTipLines({ tier = 4, bars = 10, left = 1800, nova = true })
+	eq(#nova, 2, "SUPERNOVA: the meter and the progress line only")
+	T.clean(w)
+end)
+
+test("glow driver chip: 'Show my GLOW UP' off or raid mode: no chip; DRIVE_GLOW repaints it at once", function()
+	local w, a, W, DR, now = console({ tier = 0, bars = 0, toNext = 1 })
+	now.info = { tier = 1, bars = 1, toNext = 2, left = 3600 }
+	W.Fire("DRIVE_GLOW", 1, 0, "tip")
+	w:advance(1)
+	local c = chip(W)
+	ok(c and c:IsShown(), "DRIVE_GLOW: the chip comes")
+	eq(plain(c.text:GetText()), W.Lf("%s · %d min", "LIT", 60), "LIT · 60 min")
+	W.db.glowMine = false
+	W.Fire("SETTINGS", "glowMine")
+	w:advance(1)
+	ok(not c:IsShown(), "setting off: the chip goes")
+	W.db.glowMine = true
+	W.Driver.kit.RaidMode = function() return true end
+	ok(W.Driver.GlowChipInfo() == nil, "raid mode: no chip")
+	T.clean(w)
+end)
+
+test("glow driver chip: Settings, Riding has the two rows under the BALLER shades rows; each saves and fires SETTINGS", function()
+	local w = T.newWorld()
+	local a = T.rider(w, T.TESTCHAR)
+	w:advance(15)
+	local W = a.W
+	W.UI.OpenSettings("riding")
+	local st = W.UI.settings
+	local mine, others, shades = st.controls.glowMine, st.controls.glowOthers, st.controls.ballerOthers
+	ok(mine and others and shades, "the rows")
+	ok(mine.row:GetTop() < shades.row:GetTop(), "Show my GLOW UP under Show shades on other players")
+	ok(others.row:GetTop() < mine.row:GetTop(), "Show GLOW UP on other players under Show my GLOW UP")
+	ok(W.db.glowMine ~= false and W.db.glowOthers ~= false, "both on by default")
+	local fired = {}
+	W.Listen("SETTINGS", function(k) fired[#fired + 1] = k end)
+	for _, k in ipairs({ "glowMine", "glowOthers" }) do
+		local t = st.controls[k]
+		local tg = t.toggle or t
+		tg:GetScript("OnClick")(tg, "LeftButton")
+		eq(W.db[k], false, k .. " saved off")
+	end
+	ok(table.concat(fired, ","):find("glowMine", 1, true) and table.concat(fired, ","):find("glowOthers", 1, true), "SETTINGS with each key: " .. table.concat(fired, ","))
+	T.clean(w)
+end)
