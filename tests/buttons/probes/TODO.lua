@@ -4761,10 +4761,4 @@ return {
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_search" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_home_online" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Arcane Plasma <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Arcane Plasma <Button> @ThemePicker.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Fel Fire <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Fel Fire <Button> @ThemePicker.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Liquid Gold <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Liquid Gold <Button> @ThemePicker.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

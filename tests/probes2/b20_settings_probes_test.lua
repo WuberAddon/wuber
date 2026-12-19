@@ -1239,4 +1239,45 @@ test("probes2 b20 Settings Window: living themes controls (colorblind, particleI
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
+-- (living themes) each skin button of Settings > Window > Living skins, clicked as the player does: the skin applies and is saved,
+-- the classic look comes back by the Classic choice, no Lua errors. (The three buttons the realm-type screens show.)
+local SKIN_BUTTONS = {
+	{ name = "Arcane Plasma", id = "arcane_plasma" },
+	{ name = "Fel Fire", id = "fel_fire" },
+	{ name = "Liquid Gold", id = "liquid_gold" },
+}
+for _, sk in ipairs(SKIN_BUTTONS) do
+	test("b20 probe: Settings Window: Living skins button " .. sk.name .. " applies the skin, Classic puts the old look back", function()
+		local ctx = Lib.newWorld()
+		local w, c, W = ctx.w, ctx.c, ctx.W
+		local st = openSection(ctx, "window", false)
+		local btn
+		for _, f in ipairs(c.frames) do
+			if rawget(f, "skinId") == sk.id then btn = f end
+		end
+		ok(btn, sk.name .. " skin button is in the Window page")
+		local classic = st.controls.theme and st.controls.theme.byId and st.controls.theme.byId.classic
+		ok(classic, "the Classic choice of the Theme row exists")
+		eq(W.Theme.activeTheme, "classic", "the look is classic before the click")
+		c:scrollIntoView(btn)
+		w:advance(0.2)
+		clearOfTop(c, w, st, btn)
+		assertTopmost(c, btn, sk.name .. " skin button")
+		c:clickOn(btn)
+		w:advance(0.5)
+		eq(W.Theme.activeTheme, sk.id, "the click applies the skin")
+		eq(W.db.theme, sk.id, "and saves it")
+		-- Classic, clicked back as the player does
+		c:scrollIntoView(classic)
+		w:advance(0.2)
+		clearOfTop(c, w, st, classic)
+		assertTopmost(c, classic, "Classic choice")
+		c:clickOn(classic)
+		w:advance(0.5)
+		eq(W.Theme.activeTheme, "classic", "classic again")
+		eq(W.db.theme, "classic", "classic saved")
+		eq(#w.errors, ctx.errors0, "no Lua errors")
+	end)
+end
+
 return META
