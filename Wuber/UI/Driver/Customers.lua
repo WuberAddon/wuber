@@ -825,6 +825,12 @@ D.screens.note = function(parent)
 	s.facts:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -2)
 	s.facts:SetWidth(320)
 	T.Lines(s.facts, 2) -- (#81) the tip words may take a second line; the note box sits one line lower
+	-- (the line is cut at two lines in a longer language: hovering it reads all of it)
+	s.factsTip = CreateFrame("Frame", nil, b)
+	s.factsTip:SetPoint("TOPLEFT", s.facts, "TOPLEFT", 0, 0)
+	s.factsTip:SetSize(320, 30)
+	s.factsTip:EnableMouse(true)
+	T.Tip(s.factsTip, function() return shown(s.name) end, function() return factsText(s.name) end)
 	s.field = T.Field(b, 320, 92, { multi = true, max = 200, size = "sub",
 		placeholder = W.L["Anything you want to remember (200 letters)"], onChange = function(t) s.cap(t) end })
 	s.cap = capNote(s.field)
@@ -934,6 +940,11 @@ local function buildSide(p)
 	p.facts:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -34)
 	p.facts:SetWidth(SIDE_W)
 	T.Lines(p.facts, 2) -- (playtest) the tip words may take a second line
+	p.factsTip = CreateFrame("Frame", nil, c) -- (the whole line, when it is cut at two: as the Note sheet's)
+	p.factsTip:SetPoint("TOPLEFT", p.facts, "TOPLEFT", 0, 0)
+	p.factsTip:SetSize(SIDE_W, 30)
+	p.factsTip:EnableMouse(true)
+	T.Tip(p.factsTip, function() return shown(p.name) end, function() return p.name and factsText(p.name) or "" end)
 	p.field = T.Field(c, SIDE_W, 110, { multi = true, max = 200, size = "sub",
 		placeholder = W.L["Anything you want to remember (200 letters)"], onChange = function(t) p.cap(t) end })
 	p.cap = capNote(p.field)
@@ -954,6 +965,7 @@ local function buildSide(p)
 	p.app = T.Text(c, "caption", "muted", "LEFT", "medium")
 	p.app:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -278)
 	p.app:SetWidth(SIDE_W)
+	D.WrapLines(p.app, 2) -- (the line takes a second line in a longer language; paintSide moves what is under it)
 	-- the Invite to Wuber action, as the queue row's pill (D.ToggleGetApp), for a rider in the queue
 	p.invite = T.Pill(c, W.L["Invite to Wuber"], "dark", SIDE_W, 36)
 	p.invite:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -278)
@@ -1008,7 +1020,7 @@ end
 -- the right pane for one customer (name), or its empty state (nil)
 local function paintSide(p, name)
 	local has = name ~= nil
-	for _, f in ipairs({ p.title, p.facts, p.field, p.save, p.gift, p.privacy }) do setShown(f, has) end
+	for _, f in ipairs({ p.title, p.facts, p.factsTip, p.field, p.save, p.gift, p.privacy }) do setShown(f, has) end
 	setShown(p.none, not has)
 	local hasServe = serveLook(p.serve, has and name or nil)
 	local hasBlock, isBlk = blockLook(p.block, p.blocked, has and name or nil)
@@ -1041,7 +1053,7 @@ local function paintSide(p, name)
 	elseif why ~= nil then
 		p.app:ClearAllPoints()
 		p.app:SetPoint("TOPLEFT", p.content, "TOPLEFT", PAD, -y)
-		y = y + 24
+		y = y + math.max(24, math.ceil(tonumber(p.app:GetStringHeight()) or 0) + 10)
 	end
 	y = y + CP.paintBlock(p, p.content, name, PAD, y, 36)
 	if hasServe then
