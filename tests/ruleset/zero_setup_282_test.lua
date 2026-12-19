@@ -1,6 +1,6 @@
 -- 2.8.2: nobody has to pick a realm type. The game names no realm on WoW Forever; Wuber knows a server's realm type from
 -- the player's pick, its memory, the founders' servers, the Wuber Helper's servers table (WuberHelperData.servers), what
--- 3 or more other Wuber players on the same server id said (D field 30, Q field 9), or the Helper's one list; only when
+-- 3 or more other Wuber players on the same server id said (D field 32, Q field 9), or the Helper's one list; only when
 -- none knows it, one card asks the first time it matters (the window opens). A guess is never sent on, never saved as
 -- this character's or this server's own type, and never beats the player's own pick.
 -- Loaded by tests/run.lua with its helper table T.
@@ -150,13 +150,14 @@ test("zero setup 282: the wire carries a known type only; older clients read the
 	local B = known.W.Mod("Net.Beacons")
 	local f = { B.beaconArgs(B.beaconFor(nil)) }
 	eq(f[29], "B", "field 29: the known type's code")
-	eq(f[30], "B7301", "field 30: code and server id")
+	eq(f[32], "B7301", "field 32: code and server id")
+	ok(f[30] == nil or f[30] == "", "field 30 stays GLOW UP's: no claim there")
 	local text = known.W.Encode("D", B.beaconArgs(B.beaconFor(nil)))
 	ok(#text <= 250, "the D still fits in 250 bytes")
 	local GB = guess.W.Mod("Net.Beacons")
 	local g = { GB.beaconArgs(GB.beaconFor(nil)) }
 	ok(g[29] == nil or g[29] == "", "a guess puts no type in field 29")
-	ok(g[30] == nil or g[30] == "", "nor a claim in field 30")
+	ok(g[32] == nil or g[32] == "", "nor a claim in field 32")
 	-- the question: field 8 stays empty (no cold-ask id), the claim is field 9
 	local q = B.qArgs("")
 	eq(q[7], known.W.VERSION, "field 7: the version as before")
@@ -164,11 +165,11 @@ test("zero setup 282: the wire carries a known type only; older clients read the
 	eq(q[9], "B7301", "field 9: the claim")
 	local slots = known.W.Mod("Net.ChannelSlots")
 	eq(slots.coldHeard("Asker", "Asker", q, nil, nil), false, "a plain question with a claim is no cold ask")
-	-- an older client's D (no field 30) and Q (no field 9) teach nothing and break nothing
+	-- an older client's D (no field 32) and Q (no field 9) teach nothing and break nothing
 	local r = add(w, "Old Peer Rider", 7301)
 	settle(w)
 	local short = { B.beaconArgs(B.beaconFor(nil)) }
-	short[30] = nil
+	short[32] = nil
 	r.W.Mod("Net.Beacons").heardBeacon("Known Drivera", "Known Drivera", r.W.Key("Known Drivera"), short, 1, "CHANNEL")
 	ok(r.W.drivers[r.W.Key("Known Drivera")] ~= nil, "the driver is listed from an old-style beacon")
 	eq(r.W.Ruleset(), nil, "and nothing is learned from it")

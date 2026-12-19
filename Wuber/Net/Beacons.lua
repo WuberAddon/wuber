@@ -7,7 +7,7 @@
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
 --   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
---   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.8.2: realm type learned from other players),
+--   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9),
 --   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
@@ -126,7 +126,7 @@ for rs, code in pairs(RULESET_TO_CODE) do CODE_TO_RULESET[code] = rs end
 
 -- 2.8.2: learning the realm type from other Wuber players. A client whose own realm type is known (W.RulesetKnown: the
 -- game named it, the player picked it, or the founders' list holds the server; never a guess) adds "<code><server id>"
--- to its D (field 30) and Q (field 9), as "B6939"; older clients read no such field. A client with no known type keeps,
+-- to its D (field 32; 30 is GLOW UP's, 31 the guild flag) and Q (field 9), as "B6939"; older clients read no such field. A client with no known type keeps,
 -- for its own server id only, each other player's latest claim this session (never from the community channel, which
 -- crosses worlds); once one type has CLAIM_NEED players and more than twice the players of any other, it is saved as
 -- that server's heard type (W.db.serverRulesetHeard, a guess in W.Ruleset: never sent on, never above the player's own
@@ -777,6 +777,12 @@ end
 -- driver's average summon in whole seconds (only with 3 or more whole rides), 22 (2.4) the
 -- driver's verified summons (1..99999, omitted when 0), 23 (driver list) the driver's note (Net.DriverList; only while set, and
 -- left out of a beacon that would pass 250 bytes with it: nothing else is shortened for it).
+-- 2.9.0, the D past field 22 (tail[7] to tail[16]; each "" below the last one in use): 23 the note, 24 "1" on call, 25 "1"
+-- VIG, 26 the order number (Net.Transport writes it; empty here), 27 the place of LIVE in the walk (Net.ChannelScale), 28
+-- riders ahead (1 or 2), 29 the realm type's 1-letter code, 30 GLOW UP's one character ("1".."9", "X", "0"), 31 "1" guild
+-- rides on the house, 32 the realm claim (code and server id, as "B6939"). A reader takes each by its place and reads an
+-- absent or garbled one as nothing; 2.8.2 and older read nothing past 31 (tests/beacon290/fields_test.lua: a driver's D of
+-- each release against a rider of each).
 local function beaconArgs(b)
 	local x = b.x and math.floor(b.x * 1000 + 0.5) or nil
 	local y = b.y and math.floor(b.y * 1000 + 0.5) or nil
@@ -796,17 +802,17 @@ local function beaconArgs(b)
 	-- Net.Transport, left empty here)
 	if Mod.scaleWire then tail[11] = Mod.scaleWire() end
 	-- (2.7.2: field 28 = riders ahead while open, 1 or 2; nil when off or 0); field 29 (tail[13]) is the 1-letter code for
-	-- W.RulesetKnown() (2.8.2: never a guess), field 30 (tail[14]) the realm claim, code and server id (W.RealmClaimTag)
+	-- W.RulesetKnown() (2.9.0: never a guess), field 32 (tail[16]) the realm claim, code and server id (W.RealmClaimTag)
 	if b.ahead then tail[12] = b.ahead end
 	local rs = type(W.RulesetKnown) == "function" and W.RulesetKnown() or nil
+	tail[16] = W.RealmClaimTag() -- (nil: no known type, nothing sent; never field 30, which 2.8.2 kept for GLOW UP)
 	local rsCode = rs and RULESET_TO_CODE[rs] or nil
 	if rsCode then tail[13] = rsCode end
-	tail[14] = W.RealmClaimTag()
-	-- (2.8.2) field 31 "1" = this driver's guild rides on the house (no guild name is sent; absent: off). Field 30 (tail[14])
-	-- is the realm claim above, so GLOW UP (2.9.0, planned) needs another field
+	-- (2.8.2) field 31 "1" = this driver's guild rides on the house (no guild name is sent; absent: off). Field 30
+	-- (tail[14]) is kept for GLOW UP (2.9.0, planned): empty here until that sets it
 	if b.guildHouse then tail[15] = "1" end
 	local last = 16
-	for i = 1, 15 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 16 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -816,7 +822,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 15 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 16 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do

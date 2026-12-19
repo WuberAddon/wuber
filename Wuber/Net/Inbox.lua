@@ -140,9 +140,10 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then return end -- rings
 	if (chan == "WHISPER" or (chan == "CHANNEL" and not viaComm)) and (kind == "D" or kind == "X")
 		and overtaken(key, str(text), f, kind) then return end
-	-- (2.8.2) another player's realm claim (D field 30, Q field 9): never over the community channel, which crosses worlds
+	-- (2.9.0) another player's realm claim (D field 32, Q field 9): never over the community channel, which crosses worlds.
+	-- Never D field 30, which is GLOW UP's; a list question's field 9 is a driver's name, which is no claim (letters only)
 	if (kind == "D" or kind == "Q") and not viaComm and W.HeardRealmClaim then
-		local tag = f[kind == "D" and 30 or 9]
+		local tag = f[kind == "D" and 32 or 9]
 		if tag and tag ~= "" then W.Safe("realm claim", W.HeardRealmClaim, key, tag) end
 	end
 	if chan == "CHANNEL" and not viaComm then -- (2.6.5 Net.ChannelSlots: names heard, NEXT's news, the scale guard's count)
