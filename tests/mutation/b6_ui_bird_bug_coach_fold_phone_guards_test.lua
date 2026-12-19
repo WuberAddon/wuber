@@ -276,7 +276,7 @@ test("mutation b6 ui: fold button dims alpha when Paint receives a why reason", 
 	c.W.UI.Toggle(true)
 	local b = c.W.Mod("UI.Kit").ui.phone.fold
 	b:Paint(false, "combat")
-	eq(b:GetAlpha(), 0.4, "dimmed to 0.4 when why is set")
+	eq(b:GetAlpha(), 0.7, "dimmed to 0.7 when why is set (2.9.0: the dimmed word stays readable)")
 	b:Paint(false, nil)
 	eq(b:GetAlpha(), 1, "restored to 1 when why is nil")
 	T.clean(w)
