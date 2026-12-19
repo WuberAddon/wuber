@@ -156,7 +156,9 @@ local function placeRow(parent, w)
 	end)
 	r:EnableMouse(true)
 	T.Tip(r, function() return r.e and W.PlaceLabel(r.e.place) or W.L["Wanted"] end, function()
-		return W.L["Riders pinned a bounty for this place: nobody summons there right now. A bounty is a wish, not a payment: they still pay your fare."]
+		-- (the full line under the place is read here too, for a place or a range the row has to shrink)
+		local line = r.e and (detail(r.e) .. "\n") or ""
+		return line .. W.L["Riders pinned a bounty for this place: nobody summons there right now. A bounty is a wish, not a payment: they still pay your fare."]
 	end)
 	-- (2.8.2) what each part holds is written when it differs from what it holds (the words, the font set, the
 	-- theme); a row whose place, line and "here" are the same as last time is left alone. at: hereName() of this refresh.
@@ -204,6 +206,7 @@ local function drawLine(v, y)
 		b.text = T.Text(b, "sub", "white", "LEFT", "medium")
 		b.text:SetPoint("LEFT", b, "LEFT", 32, 0)
 		b.text:SetPoint("RIGHT", b, "RIGHT", -26, 0)
+		T.FitOrWrap(b.text) -- (one line while a smaller size holds the place and the count, else two)
 		b.chev = T.Icon(b, "back", 9, "muted", "OVERLAY")
 		b.chev:SetPoint("RIGHT", b, "RIGHT", -10, 0)
 		T.Try(b.chev, "SetRotation", math.pi)
@@ -238,7 +241,7 @@ D.screens.demand = function(parent)
 	local b = sh.body
 	s.note = T.Text(b, "caption", "muted", "LEFT", "regular")
 	s.note:SetWidth(320)
-	T.Lines(s.note, 2)
+	T.Lines(s.note, 3) -- (a longer language takes a third line; the sheet is as tall as the lines drawn)
 	s.note:SetText(W.L["A bounty is a wish, not a payment: riders still pay your fare. Wuber never moves gold."])
 	s.update = function()
 		local list = List(MAX_PLACES)
@@ -278,7 +281,8 @@ D.screens.demand = function(parent)
 		end
 		s.note:ClearAllPoints()
 		s.note:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(y + 4))
-		sh:SetSheetHeight(66 + y + 40)
+		local noteH = math.max(28, math.ceil(tonumber(s.note:GetStringHeight()) or 28))
+		sh:SetSheetHeight(66 + y + 12 + noteH)
 	end
 	s.enter = function()
 		sh:SetTitle(W.L["What riders want"], W.L["Places nobody summons to right now"])
