@@ -4846,6 +4846,7 @@ L["First ride tutorial: shows when you open Wuber."] = "첫 탑승 튜토리얼:
 L["First ride tutorial: waits for the card on screen to close."] = "첫 탑승 튜토리얼: 화면의 카드가 닫힐 때까지 대기합니다."
 L["First ride tutorial: not during a cinematic."] = "첫 탑승 튜토리얼: 영상 재생 중에는 표시되지 않습니다."
 L["First ride tutorial: shows a few seconds after login."] = "첫 탑승 튜토리얼: 로그인 몇 초 후 표시됩니다."
+L["First ride tutorial: waits until you leave the instance."] = "첫 탑승 튜토리얼: 인스턴스에서 나올 때까지 대기합니다."
 L["The tutorial isn't loaded. Restart the game to finish updating Wuber."] = "튜토리얼이 로드되지 않았습니다. Wuber 업데이트를 완료하려면 게임을 다시 시작하세요."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

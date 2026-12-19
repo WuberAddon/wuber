@@ -4951,6 +4951,7 @@ L["First ride tutorial: shows when you open Wuber."] = "Обучение пер�
 L["First ride tutorial: waits for the card on screen to close."] = "Обучение первой поездке: ждёт закрытия карточки на экране."
 L["First ride tutorial: not during a cinematic."] = "Обучение первой поездке: не показывается во время ролика."
 L["First ride tutorial: shows a few seconds after login."] = "Обучение первой поездке: появится через несколько секунд после входа."
+L["First ride tutorial: waits until you leave the instance."] = "Обучение первой поездке: ждёт, пока вы не выйдете из подземелья."
 L["The tutorial isn't loaded. Restart the game to finish updating Wuber."] = "Обучение не загружено. Перезапустите игру, чтобы завершить обновление Wuber."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

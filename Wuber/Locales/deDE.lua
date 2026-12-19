@@ -4847,6 +4847,7 @@ L["First ride tutorial: shows when you open Wuber."] = "Erste-Fahrt-Einführung:
 L["First ride tutorial: waits for the card on screen to close."] = "Erste-Fahrt-Einführung: wartet, bis die aktuelle Karte geschlossen wird."
 L["First ride tutorial: not during a cinematic."] = "Erste-Fahrt-Einführung: nicht während einer Zwischensequenz."
 L["First ride tutorial: shows a few seconds after login."] = "Erste-Fahrt-Einführung: erscheint wenige Sekunden nach dem Login."
+L["First ride tutorial: waits until you leave the instance."] = "Erste-Fahrt-Einführung: wartet, bis du die Instanz verlässt."
 L["The tutorial isn't loaded. Restart the game to finish updating Wuber."] = "Die Einführung ist nicht geladen. Starte das Spiel neu, um das Update von Wuber abzuschließen."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

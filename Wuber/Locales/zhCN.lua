@@ -4846,6 +4846,7 @@ L["First ride tutorial: shows when you open Wuber."] = "首程引导：打开 Wu
 L["First ride tutorial: waits for the card on screen to close."] = "首程引导：等待当前卡片关闭后再显示。"
 L["First ride tutorial: not during a cinematic."] = "首程引导：过场动画期间不显示。"
 L["First ride tutorial: shows a few seconds after login."] = "首程引导：登录几秒后显示。"
+L["First ride tutorial: waits until you leave the instance."] = "首程引导：等你离开副本后显示。"
 L["The tutorial isn't loaded. Restart the game to finish updating Wuber."] = "引导未加载。请重启游戏以完成 Wuber 更新。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

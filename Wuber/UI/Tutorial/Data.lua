@@ -7,7 +7,7 @@
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/tutorial/tutorial_test.lua
--- From: new in Wuber 2.8.2
+-- From: new in Wuber 2.9.0
 --
 local _, W = ...
 local Mod = W.Module("UI.Tutorial.Data", { "UI.Kit" })

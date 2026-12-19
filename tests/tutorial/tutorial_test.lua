@@ -227,21 +227,22 @@ test("tutorial: rider path advances all 4 steps on real events and celebrates", 
 	eq(W.UI.Tutorial.State().step, 2, "step 2 after PAGE confirm")
 	eq(frames.card.title:GetText(), "Press Summon me", "step 2 title")
 
-	-- Step 3 via RIDE -> requested
-	W.Fire("RIDE", "requested")
+	-- Step 3 via RIDE (Net.Rides fires the ride table) -> requesting
+	W.Fire("RIDE", { state = "requesting" })
 	eq(W.UI.Tutorial.State().step, 3, "step 3 after RIDE requested")
 	eq(frames.card.title:GetText(), "Click the portal when it appears", "step 3 title")
 
 	-- Step 4 via RIDE -> arrived (also verify paying works)
-	W.Fire("RIDE", "arrived")
+	W.Fire("RIDE", { state = "arrived" })
 	eq(W.UI.Tutorial.State().step, 4, "step 4 after RIDE arrived")
 	eq(frames.card.title:GetText(), "Trade the driver when you arrive", "step 4 title")
 
-	-- Celebration via RIDE -> paid
-	W.Fire("RIDE", "paid")
+	-- Celebration via RIDE -> done (the trip saved)
+	W.Fire("RIDE", { state = "done" })
 	local st = W.UI.Tutorial.State()
 	eq(st.celebrating, true, "celebrating after RIDE paid")
 	eq(st.celebrated, true, "celebrated saved")
+	eq(st.done, true, "saved as done at once (a /reload during the celebration never starts it again)")
 	ok(frames.celebrate and frames.celebrate:IsShown(), "celebration card shown")
 	eq(frames.celebrate.title:GetText(), "First ride done!", "celebration title")
 
@@ -259,7 +260,7 @@ end)
 -- Warlock Driver path (4 steps)
 ---------------------------------------------------------------------------
 
-test("tutorial: driver path walks all 4 steps via DRIVE_MODE, SETTINGS, DRIVE_QUEUE, and Next", function()
+test("tutorial: driver path walks all 4 steps on the events Wuber really fires (SETTINGS drive, a price key, DRIVE_REQUEST, DRIVE_PAID)", function()
 	local w, _, W = newDriver()
 	W.UI.Toggle(true)
 	w:advance(1)
@@ -275,10 +276,16 @@ test("tutorial: driver path walks all 4 steps via DRIVE_MODE, SETTINGS, DRIVE_QU
 	eq(W.UI.Tutorial.State().step, 1, "driver step 1")
 	eq(frames.card.title:GetText(), "Go open for riders", "driver step 1 title")
 
-	-- Step 2 via DRIVE_MODE
+	-- DRIVE_MODE is the crew's sell/raid mode, not "driving on": it moves nothing
+	W.Fire("DRIVE_MODE", "sell")
+	eq(W.UI.Tutorial.State().step, 1, "DRIVE_MODE does not move the guide")
+	-- "drive" with driving still off moves nothing
+	W.Fire("SETTINGS", "drive")
+	eq(W.UI.Tutorial.State().step, 1, "SETTINGS drive with driving off: still step 1")
+	-- Step 2: W.SetDriving(true) sets W.Char().drive and fires SETTINGS "drive"
 	W.Char().drive = true
-	W.Fire("DRIVE_MODE", true)
-	eq(W.UI.Tutorial.State().step, 2, "driver step 2 after DRIVE_MODE")
+	W.Fire("SETTINGS", "drive")
+	eq(W.UI.Tutorial.State().step, 2, "driver step 2 after driving on")
 	eq(frames.card.title:GetText(), "Set a price", "driver step 2 title")
 
 	-- Step 3 via SETTINGS
@@ -286,16 +293,17 @@ test("tutorial: driver path walks all 4 steps via DRIVE_MODE, SETTINGS, DRIVE_QU
 	eq(W.UI.Tutorial.State().step, 3, "driver step 3 after SETTINGS")
 	eq(frames.card.title:GetText(), "Accept a request", "driver step 3 title")
 
-	-- Step 4 via DRIVE_QUEUE
-	W.Fire("DRIVE_QUEUE")
-	eq(W.UI.Tutorial.State().step, 4, "driver step 4 after DRIVE_QUEUE")
+	-- Step 4 via DRIVE_REQUEST (a rider asked)
+	W.Fire("DRIVE_REQUEST", { name = "Rider" })
+	eq(W.UI.Tutorial.State().step, 4, "driver step 4 after DRIVE_REQUEST")
 	eq(frames.card.title:GetText(), "Cast the summon", "driver step 4 title")
 
-	-- Complete via Next
-	W.UI.Tutorial.Next()
-	eq(W.UI.Tutorial.State().celebrating, true, "celebrating after driver step 4")
-	W.UI.Tutorial.Next()
+	-- Complete via a paid summon: no "First ride done!" celebration on the driver path
+	W.Fire("DRIVE_PAID", "Rider", 10000)
+	eq(W.UI.Tutorial.State().celebrating, false, "no rider celebration on the driver path")
 	eq(W.UI.Tutorial.State().done, true, "driver tutorial done")
+	eq(W.UI.Tutorial.State().active, false, "driver tutorial closed")
+	ok(not frames.card:IsShown(), "card hidden")
 	T.clean(w)
 end)
 
@@ -328,8 +336,7 @@ test("tutorial: mage eats path walks all 3 steps", function()
 	eq(frames.card.title:GetText(), "Go open for orders", "eats step 3 title")
 
 	W.UI.Tutorial.Next()
-	eq(W.UI.Tutorial.State().celebrating, true, "celebrating after eats step 3")
-	W.UI.Tutorial.Next()
+	eq(W.UI.Tutorial.State().celebrating, false, "no rider celebration on the eats path")
 	eq(W.UI.Tutorial.State().done, true, "eats tutorial done")
 	T.clean(w)
 end)
@@ -589,5 +596,141 @@ test("tutorial: combat hides practice card and resumes celebration (not step 4) 
 	eq(W.UI.Tutorial.State().celebrating, true, "still celebrating after combat")
 	ok(frames.celebrate:IsShown(), "celebration re-shown after combat")
 	eq(frames.card:IsShown(), false, "step card stays hidden")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- Review fixes (2.9.0): guards, real ride states, secure targets, combat, words on solid panels
+---------------------------------------------------------------------------
+
+test("tutorial: never auto-starts inside an instance, says why, and starts once the player is out", function()
+	local w, r, W = newRider()
+	r.player.instance = "party"
+	W.UI.Toggle(true)
+	w:advance(1)
+	eq(W.UI.Tutorial.State().active, false, "no auto-start in a dungeon")
+	eq(W.Mod("UI.Tutorial.Core").Why(), "First ride tutorial: waits until you leave the instance.", "/wuber why names the instance")
+	r.player.instance = nil
+	w:advance(3)
+	eq(W.UI.Tutorial.State().active, true, "starts on its own once out (a timer look while the window shows)")
+	T.clean(w)
+end)
+
+test("tutorial: never auto-starts while the game's own tutorial frame is up", function()
+	local w, r, W = newRider()
+	local shown = true
+	local env = r.env
+	rawset(env, "TutorialFrame", { IsShown = function() return shown end })
+	W.UI.Toggle(true)
+	w:advance(1)
+	eq(W.UI.Tutorial.State().active, false, "waits for the game's tutorial")
+	shown = false
+	w:advance(3)
+	eq(W.UI.Tutorial.State().active, true, "starts after the game's tutorial closed")
+	rawset(env, "TutorialFrame", nil)
+	T.clean(w)
+end)
+
+test("tutorial: the retry look stops when the window is closed (no timer left running)", function()
+	local w, r, W = newRider()
+	r.player.instance = "party"
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.Toggle(false)
+	w:advance(1)
+	r.player.instance = nil
+	w:advance(10)
+	eq(W.UI.Tutorial.State().active, false, "nothing starts while the window is closed")
+	W.UI.Toggle(true)
+	w:advance(1)
+	eq(W.UI.Tutorial.State().active, true, "starts on the next open")
+	T.clean(w)
+end)
+
+test("tutorial: a ride that ends without a trip takes the guide back to step 1; ride states of other rides are ignored", function()
+	local w, _, W = newRider()
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.Fire("PAGE", "confirm")
+	W.Fire("RIDE", { state = "accepted" })
+	eq(W.UI.Tutorial.State().step, 3, "step 3 once a driver accepted")
+	W.Fire("RIDE", { state = "declined" })
+	eq(W.UI.Tutorial.State().step, 1, "back to step 1 after a declined ride")
+	eq(W.UI.Tutorial.State().done, false, "not done")
+	T.clean(w)
+end)
+
+test("tutorial: the marks never anchor to a secure button (request, summon)", function()
+	local w, r, W = newRider()
+	W.UI.Toggle(true)
+	w:advance(1)
+	local Overlay = W.Mod("UI.Tutorial.Overlay")
+	local req = rawget(r.env, "WuberRequestButton")
+	ok(req == nil or Overlay.ResolveTarget("confirm_req") ~= req, "the request target is never WuberRequestButton")
+	eq(Overlay.ResolveTarget("drive_cast"), W.UI.state.win, "the summon step points with words only (WuberDriveButton is secure)")
+	for _, key in ipairs({ "home_search", "confirm_req", "ride_portal", "ride_pay", "drive_open", "drive_price", "drive_queue", "drive_cast", "eats_card", "eats_menu", "eats_deliver" }) do
+		local f = Overlay.ResolveTarget(key)
+		local okp, p = pcall(f.IsProtected, f)
+		ok(not (okp and p), key .. ": target is a plain frame")
+	end
+	W.UI.Tutorial.Start("rider", 2)
+	local frames = Overlay.Frames()
+	local okp, p = pcall(frames.ring.IsProtected, frames.ring)
+	ok(not (okp and p), "the ring is never protected")
+	T.clean(w)
+end)
+
+test("tutorial: a ride finished in combat saves done and celebrates only after the fight", function()
+	local w, r, W = newRider()
+	W.UI.Toggle(true)
+	w:advance(1)
+	local frames = W.Mod("UI.Tutorial.Overlay").Frames()
+	w:enterCombat(r)
+	W.Fire("RIDE", { state = "done" })
+	local st = W.UI.Tutorial.State()
+	eq(st.done, true, "done saved at once")
+	eq(st.celebrating, true, "the celebration waits")
+	ok(not (frames.celebrate and frames.celebrate:IsShown()), "nothing shows in combat")
+	w:leaveCombat(r)
+	ok(frames.celebrate and frames.celebrate:IsShown(), "the celebration shows after the fight")
+	local click = frames.celebrate.done:GetScript("OnClick") -- direct-click: the celebration's Done pill
+	click(frames.celebrate.done, "LeftButton")
+	st = W.UI.Tutorial.State()
+	eq(st.active, false, "closed")
+	eq(st.done, true, "still done")
+	ok(not frames.celebrate:IsShown(), "celebration hidden")
+	T.clean(w)
+end)
+
+test("tutorial: closing the window during the celebration ends it (done, nothing left showing)", function()
+	local w, _, W = newRider()
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.Tutorial.OnRealRideDone()
+	eq(W.UI.Tutorial.State().celebrating, true, "celebrating")
+	W.UI.Toggle(false)
+	w:advance(1)
+	local st = W.UI.Tutorial.State()
+	eq(st.celebrating, false, "celebration over")
+	eq(st.done, true, "done")
+	W.UI.Toggle(true)
+	w:advance(1)
+	eq(W.UI.Tutorial.State().active, false, "does not come back")
+	T.clean(w)
+end)
+
+test("tutorial: celebration sparkles sit in their own row above the words and only fade", function()
+	local w, _, W = newRider()
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.Tutorial.OnRealRideDone()
+	w:advance(0.5)
+	local frames = W.Mod("UI.Tutorial.Overlay").Frames()
+	local titleTop = frames.celebrate.title:GetTop()
+	ok(titleTop ~= nil, "title placed")
+	for i, dot in ipairs(frames.sparkles) do
+		local bottom = dot:GetBottom()
+		ok(bottom ~= nil and bottom >= titleTop, "sparkle " .. i .. " is above the title (" .. tostring(bottom) .. " >= " .. tostring(titleTop) .. ")")
+	end
 	T.clean(w)
 end)

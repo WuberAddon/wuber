@@ -7,7 +7,7 @@
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/tutorial/tutorial_test.lua
--- From: new in Wuber 2.8.2
+-- From: new in Wuber 2.9.0
 --
 local _, W = ...
 local Mod = W.Module("UI.Tutorial.Practice", { "UI.Kit", "UI.Window", "UI.Tutorial.Data" })
@@ -114,7 +114,7 @@ local function buildCard()
 	f:EnableMouse(true)
 	f:SetPoint("TOP", win, "TOPLEFT", WIN_W / 2, -56)
 
-	f.card = T.Card(f, CARD_W, CARD_H, { colour = { 0.10, 0.09, 0.20, 0.98 }, radius = 14, border = "glow" })
+	f.card = T.Card(f, CARD_W, CARD_H, { colour = { 0.10, 0.09, 0.20, 1 }, radius = 14, border = "glow" })
 	f.card:SetAllPoints(f)
 
 	f.badge = T.Text(f.card, "caption", "glow", "LEFT", "bold")

@@ -1,13 +1,13 @@
 -- Module: UI.Tutorial.Overlay
 -- Purpose: Highlight ring, bobbing pointer, dynamic step card, and celebration overlay for the First Ride Tutorial.
 -- API: Mod.ShowStep, Mod.ShowCelebrate, Mod.HideAll, Mod.ResolveTarget, Mod.Frames
--- Internals: buildRing, buildPointer, buildCard, buildCelebrate, stopGroup, wrapH
+-- Internals: buildRing, buildPointer, buildCard, buildCelebrate, stopGroup, wrapH, findEatsFrame, driverConsole, isProtected
 -- Uses: UI.Kit, UI.Window, UI.Tutorial.Data
--- Later: UI.Driver.Console (ui.drive), UI.Eats.Card / UI.Eats.Console (holder frames when built)
+-- Later: UI.Driver.Console (W.Driver.ui.console), UI.Eats.Card / UI.Eats.Console (Home content holder when built)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/tutorial/tutorial_test.lua
--- From: new in Wuber 2.8.2
+-- From: new in Wuber 2.9.0
 --
 local _, W = ...
 local Mod = W.Module("UI.Tutorial.Overlay", { "UI.Kit", "UI.Window", "UI.Tutorial.Data" })
@@ -25,13 +25,16 @@ local UI = W.UI
 
 local CARD_W, CARD_BASE_H = WIN_W - 24, 128
 local TITLE_LINE = 18
+-- the celebration's sparkle row: a strip at the card's top with no words in it (text always sits on the solid card,
+-- nothing moves behind it); the dots only fade, they never travel
+local CELEBRATE_H, SPARKLE_ROW = 150, 16
 local SPARKLE_OFFSETS = {
-	{ x = -96, y = 42, dx = -16, dy = 14, color = "glow" },
-	{ x = -54, y = 52, dx = -8, dy = 18, color = "accent" },
-	{ x = 0, y = 58, dx = 0, dy = 20, color = "white" },
-	{ x = 54, y = 52, dx = 8, dy = 18, color = "accent" },
-	{ x = 96, y = 42, dx = 16, dy = 14, color = "glow" },
-	{ x = 112, y = 8, dx = 18, dy = 8, color = "white" },
+	{ x = -100, color = "glow" },
+	{ x = -60, color = "accent" },
+	{ x = -20, color = "white" },
+	{ x = 20, color = "white" },
+	{ x = 60, color = "accent" },
+	{ x = 100, color = "glow" },
 }
 
 local frames = {
@@ -81,60 +84,63 @@ local function isShownFrame(f)
 	return false
 end
 
+-- the Wuber Eats card and console on Ride home (Eats.HomeSlot puts the card on Home's scrolled content)
 local function findEatsFrame(kind)
-	local holder = screens.home and screens.home.eatsSlot
-	if not holder and screens.home then holder = screens.home end
-	if holder and holder.wuberEatsConsole then
-		local con = holder.wuberEatsConsole
+	local home = screens.home
+	local holder = home and home.content
+	local card = holder and holder.wuberEatsCard
+	local con = card and card.conHolder and card.conHolder.wuberEatsConsole
+	if con and isShownFrame(con) then
 		if kind == "eats_deliver" and con.deliver then return con.deliver end
-		if kind == "eats_menu" and (con.waterReady or con.foodReady or con.canMakeLabel) then
-			return con.waterReady or con.foodReady or con.canMakeLabel
-		end
-		if kind == "eats_card" then return con end
-	end
-	if holder and holder.wuberEatsCard then return holder.wuberEatsCard end
-	local con = ui.eatsConsole
-	if con then
-		if kind == "eats_deliver" and con.deliver then return con.deliver end
-		if kind == "eats_menu" and (con.waterReady or con.foodReady) then
-			return con.waterReady or con.foodReady
-		end
+		if kind == "eats_menu" and (con.waterReady or con.foodReady) then return con.waterReady or con.foodReady end
 		return con
 	end
-	return screens.home and screens.home.card or nil
+	return card
 end
 
--- Safely resolves a tutorial target key to a real Wuber frame, falling back to ui.win.
+-- the driver console view (UI.Driver.Console keeps it in W.Driver.ui.console)
+local function driverConsole()
+	local D = W.Driver
+	local dui = type(D) == "table" and D.ui or nil
+	return type(dui) == "table" and dui.console or nil
+end
+
+-- a protected (secure) frame, or one anchored to one: the marks never take an anchor on it
+local function isProtected(f)
+	if type(f) ~= "table" or type(f.IsProtected) ~= "function" then return false end
+	local ok, p = pcall(f.IsProtected, f)
+	return ok and p and true or false
+end
+
+-- Safely resolves a tutorial target key to a real, plain (never secure) Wuber frame on screen, else ui.win.
 function Mod.ResolveTarget(targetKey)
 	local win = ui.win
 	local candidate = nil
 	if targetKey == "home_search" then
 		candidate = screens.home and screens.home.search
 	elseif targetKey == "confirm_req" then
-		candidate = (screens.confirm and screens.confirm.req) or rawget(_G, "WuberRequestButton")
+		-- the visible main button (the secure WuberRequestButton lies over it and is never a target)
+		candidate = screens.confirm and screens.confirm.request
 	elseif targetKey == "ride_portal" then
 		candidate = (screens.found and screens.found.hero) or (screens.found and screens.found.action)
 	elseif targetKey == "ride_pay" then
-		candidate = (screens.found and (screens.found.payCard or screens.found.pay))
-			or (screens.found and screens.found.action)
+		candidate = (screens.found and screens.found.pay) or (screens.found and screens.found.action)
 	elseif targetKey == "drive_open" then
-		local drv = ui.drive
-		candidate = (drv and drv.open) or tabButton("Drive")
+		local con = driverConsole()
+		candidate = (con and isShownFrame(con.open) and con.open) or tabButton("Drive")
 	elseif targetKey == "drive_price" then
-		local drv = ui.drive
-		candidate = drv and drv.fare
+		local con = driverConsole()
+		candidate = con and con.fare
 	elseif targetKey == "drive_queue" then
-		local drv = ui.drive
-		candidate = drv and drv.qcards and drv.qcards[1]
+		local con = driverConsole()
+		candidate = con and con.qcards and con.qcards[1]
 	elseif targetKey == "drive_cast" then
-		candidate = rawget(_G, "WuberDriveButton") or (ui.drive and ui.drive.open)
+		-- the summon button (WuberDriveButton) is secure: the card points with words only
+		candidate = nil
 	elseif targetKey == "eats_card" or targetKey == "eats_menu" or targetKey == "eats_deliver" then
 		candidate = findEatsFrame(targetKey)
 	end
-	if candidate and isShownFrame(candidate) then
-		return candidate
-	end
-	if candidate and not win then
+	if candidate and not isProtected(candidate) and isShownFrame(candidate) then
 		return candidate
 	end
 	return win
@@ -247,19 +253,19 @@ local function buildCelebrate()
 	local win = ui.win
 	if not win then return nil end
 	local f = CreateFrame("Frame", "WuberTutorialCelebrate", win)
-	f:SetSize(CARD_W, 132)
+	f:SetSize(CARD_W, CELEBRATE_H)
 	f:SetFrameStrata(ui.strata or "HIGH")
 	f:SetFrameLevel((N(win:GetFrameLevel()) or 0) + 93)
 	f:SetClampedToScreen(true)
 	f:EnableMouse(true)
 	f:SetPoint("CENTER", win, "CENTER", 0, 0)
 
-	f.card = T.Card(f, CARD_W, 132, { colour = { 0.10, 0.08, 0.20, 1 }, radius = 16, border = "glow" })
+	f.card = T.Card(f, CARD_W, CELEBRATE_H, { colour = { 0.10, 0.08, 0.20, 1 }, radius = 16, border = "glow" })
 	f.card:SetAllPoints(f)
 
 	local copy = DataMod.Celebrate()
 	f.title = T.Text(f.card, "body", "white", "CENTER", "bold")
-	f.title:SetPoint("TOP", f, "TOP", 0, -18)
+	f.title:SetPoint("TOP", f, "TOP", 0, -(SPARKLE_ROW + 20))
 	f.title:SetWidth(CARD_W - 32)
 	Try(f.title, "SetWordWrap", true)
 	f.title:SetText(copy.title)
@@ -276,12 +282,12 @@ local function buildCelebrate()
 	T.Box(f.done.label, f.done, { min = 84, max = 128, pad = 28 })
 	T.Tip(f.done, W.L["Done"], W.L["Close the celebration card."])
 
-	-- 6 small non-text sparkle dots (pure Alpha + Translation, never Scale on text).
+	-- 6 small sparkle dots in their own row above the title: alpha only, no words under or over them
 	frames.sparkles = {}
 	for i, sp in ipairs(SPARKLE_OFFSETS) do
 		local dot = CreateFrame("Frame", nil, f)
 		dot:SetSize(8, 8)
-		dot:SetPoint("CENTER", f, "CENTER", sp.x, sp.y)
+		dot:SetPoint("CENTER", f, "TOP", sp.x, -SPARKLE_ROW)
 		dot:EnableMouse(false)
 		local tex = dot:CreateTexture(nil, "OVERLAY")
 		tex:SetAllPoints(dot)
@@ -289,9 +295,6 @@ local function buildCelebrate()
 		tex:SetColorTexture(r, g, b, 0.95)
 		local ag = dot:CreateAnimationGroup()
 		ag:SetLooping("BOUNCE")
-		local mv = ag:CreateAnimation("Translation")
-		mv:SetOffset(sp.dx, sp.dy)
-		mv:SetDuration(0.75 + i * 0.08)
 		local al = ag:CreateAnimation("Alpha")
 		al:SetFromAlpha(0.25)
 		al:SetToAlpha(1)
