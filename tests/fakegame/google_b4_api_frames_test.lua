@@ -54,9 +54,10 @@ test("b4 api frames: inventory and fake-game conformance", function()
 	local animTrans = ag:CreateAnimation("Translation")
 	local animScale = ag:CreateAnimation("Scale")
 	local animFlip = ag:CreateAnimation("FlipBook")
+	local animRot = ag:CreateAnimation("Rotation") -- (the ledger's :SetDegrees, GLOW UP's turning starburst)
 	local vec = env.CreateVector2D(0, 0)
 
-	local sampleWidgets = { f, b, eb, sf, sb, ms, actor, tex, line, fs, ag, animAlpha, animTrans, animScale, animFlip, vec }
+	local sampleWidgets = { f, b, eb, sf, sb, ms, actor, tex, line, fs, ag, animAlpha, animTrans, animScale, animFlip, animRot, vec }
 	local function findWidget(m)
 		for _, obj in ipairs(sampleWidgets) do
 			if type(obj[m]) == "function" then return obj end
