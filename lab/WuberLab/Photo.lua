@@ -355,6 +355,10 @@ local DR_SINKS = { "Send", "Whisper", "Ring", "BellAlert", "Tick", "QueueTick", 
 	"SendService", "SendBlocklist", "SendCrew", "OfferCrew", "AnswerOffer", "CheckAdvert", "MarkAdvert", "RaidAsk", "RaidCancel",
 	"MarkPaid", "LogRide", "LogTeamRide", "LogRaid", "LogAsk", "LogNet", "LogRivals", "SetOpen", "SetPaused", "OpenBox", "Alert",
 	"Request", "Lead", "Apply", "SyncRoster", "Do", "StartTeam", "ShardsChanged" }
+-- (2.8.3) Wuber Eats' "any Mages?" ask: the tour opens Ride home and the order screen, each an opening of Wuber Eats. With
+-- W.SendChannel dropped the ask found no channel and tried again every 2 s, and a try after the tour had put W.SendChannel
+-- back went out for real (hosted l26 lab auto coverage, parts 1, 3 and 4: "E~1~e1~a~H"; tests/lab/tour_eats_ask_test.lua)
+local EATS_SINKS = { "AskMages", "SendAsk" }
 -- held while the tour runs (real messages already queued go after it)
 local W_HOLD = { "FlushQueue" }
 local DR_HOLD = { "FlushComm" }
@@ -398,6 +402,9 @@ local function quiet(W)
 	local DR = W.Drive
 	for _, n in ipairs(W_SINKS) do if fn(W, n) then stub(W, n, sink) end end
 	for _, n in ipairs(W_HOLD) do if fn(W, n) then stub(W, n, sink) end end
+	if type(W.Eats) == "table" then
+		for _, n in ipairs(EATS_SINKS) do if fn(W.Eats, n) then stub(W.Eats, n, sink) end end
+	end
 	if type(DR) == "table" then
 		for _, n in ipairs(DR_SINKS) do if fn(DR, n) then stub(DR, n, sink) end end
 		for _, n in ipairs(DR_HOLD) do if fn(DR, n) then stub(DR, n, sink) end end
@@ -1053,6 +1060,18 @@ finish = function(reason)
 		-- the Fold as the player's own choices say (at once), then the window's own place
 		if not lockdown() then pcall(applyFold, W, true) end
 		putBack(W, t.pos)
+		-- (2.8.3) Wuber Eats asks for Mages once per opening of the window, on the first draw of Ride home (UI.Eats.Card). The
+		-- window put back above is drawn on a later frame (UI.Refresh), with the real ask back: when the tour's own opening
+		-- had not drawn Ride home, that draw sent an "any Mages?" as the tour ended (hosted l26 lab auto coverage, part 1:
+		-- "E~1~e1~a~H"). It is drawn now, the ask still dropped: the opening counts as asked, and the later draw sends nothing.
+		if fn(UI, "RefreshNow") and fn(UI, "IsShown") and UI.IsShown() then
+			local E, held = W.Eats, {}
+			if type(E) == "table" then
+				for _, n in ipairs(EATS_SINKS) do if fn(E, n) then held[n], E[n] = E[n], sink end end
+			end
+			pcall(UI.RefreshNow)
+			for n, f in pairs(held) do E[n] = f end
+		end
 	end
 	if W then
 		local DR, D = W.Drive, W.Driver

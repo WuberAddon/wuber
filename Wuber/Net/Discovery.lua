@@ -395,7 +395,10 @@ local function loadHelperList()
 	local list = use and type(raw[use]) == "table" and raw[use][fac] or nil
 	if type(list) ~= "table" then
 		-- Loaded, just not for this character: the signal bars say why, never "not installed".
-		if #held > 0 then helperState.elsewhere, helperState.checked = { held = held, rs = rs, fac = fac }, checked end
+		if #held > 0 then helperState.elsewhere, helperState.checked = { held = held, rs = rs, fac = fac }, checked
+		-- (2.9.0) a well-formed file with no list at all: the Helper is installed and has written, but holds no list yet
+		-- (no character ticked in it, or no list fetched yet). Still not "not installed".
+		else helperState.nolist, helperState.checked = true, checked end
 		return
 	end
 	local count, drivers, seenIdx = 0, {}, {}
@@ -450,6 +453,7 @@ end
 function W.HelperStatus()
 	local isMac = rawget(_G, "IsMacClient")
 	if type(isMac) == "function" and W.Plain(isMac()) == true then return "mac" end
+	if helperState.nolist then return "nolist" end -- (2.9.0) before stale: a Helper with no list writes only now and then
 	if not helperState.valid and not helperState.elsewhere then return "none" end
 	-- (2.8.2) stale first: a stopped Helper whose last list was for another realm type or side never says it is running
 	if type(helperState.checked) == "number" then

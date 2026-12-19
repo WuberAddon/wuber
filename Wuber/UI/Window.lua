@@ -4,7 +4,7 @@
 --   start-up listeners and the login build. the default place keeps the handset off the chat frame
 --   and the action bars (UI.ClearOfHud, UI.Toasts, at run time); a saved place (W.db.pos) is never moved.
 -- API: UI.WantedScale, UI.ApplyScale, UI.MigrateScale, UI.SIZES, UI.SizeChoice, UI.SetSize, UI.WantedHeight, UI.ApplyHeight, UI.Raise, UI.AddTab, UI.GetTab, UI.SelectTab,
---   UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown,
+--   UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown, UI.Opens, UI.Closing,
 --   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.AddPage, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
 --   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove, UI.AddPage
 -- Internals: savePosition, screens, tabShown, syncTabs, syncDriveTabMark
@@ -1388,6 +1388,12 @@ local function openBesideDriver()
 	win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", l + best[1] / k, t + best[2] / k - sh / k)
 end
 
+-- (2.8.3) UI.Opens() -> how many times the window has opened this session (a shut window opening counts; one already open
+-- does not). UI.Eats.Card's "any Mages?" goes once per opening, however often Ride home is drawn while it stays open.
+function UI.Opens() return ui.opens or 0 end
+-- (2.8.3) UI.Closing() -> true while the window zooms out (UI.IsShown is still true until the zoom ends)
+function UI.Closing() return ui.closing == true end
+
 -- Toggle(show, from): true opens, false closes, nil flips. from: the frame the app zooms
 -- out of (the minimap button when it was clicked); else it grows from its own centre.
 function UI.Toggle(show, from)
@@ -1399,6 +1405,7 @@ function UI.Toggle(show, from)
 		if win:IsShown() and not ui.closing then return end
 
 		ui.closing = false
+		ui.opens = (ui.opens or 0) + 1 -- (2.8.3) UI.Opens
 		if (ui.heightPending or (W.db and W.db.winHeight == "tall")) and not KitMod.inCombat() then W.Safe("height", applyHeight) end
 		applyScale()
 		placeWindow()
