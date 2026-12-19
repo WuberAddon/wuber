@@ -48,6 +48,8 @@ local WORDS = W.LWords(function() return {
 	canMake = W.L["You can make"], -- drawn by a T.Para line (wraps; the console grows)
 	inBags = W.L["In your bags"], -- drawn by a T.Para line (wraps; the console grows)
 	more = W.L["More"], -- (2.8.0) drawn on a small T.Pill (T.GrowPill: grows)
+	paused = W.L["Delivering is paused while you are Away."], -- (2.8.2) drawn by the status T.Para line (wraps; the console grows)
+	noSpell = W.L["Learn Conjure Water or Conjure Food to deliver."], -- (2.8.2) drawn by the status T.Para line (wraps; the console grows)
 } end)
 Eats.CONSOLE_WORDS = WORDS
 
@@ -63,6 +65,11 @@ end
 
 local function click(con, what)
 	if refuse(con) then return end
+	-- (2.8.2) no Conjure spell and nothing conjured: Start delivering (and Delivering: off) stay off, the reason shows
+	if (what == "signup" or (what == "deliver" and not Eats.Delivering())) and type(Eats.CanDeliver) == "function" and not Eats.CanDeliver() then
+		Eats.RefreshConsole()
+		return
+	end
 	if what == "signup" then
 		if Eats.SignUp() then Eats.SetDelivering(true) end
 	elseif what == "deliver" then
@@ -264,7 +271,14 @@ local function draw(con)
 		local state, why = Eats.State()
 		y = line(con, con.status, state == "off" and WORDS.off2 or (why == "error" and Eats.CARD_WORDS and Eats.CARD_WORDS.broken) or WORDS.unavailable, y)
 	else
-		y = line(con, con.status, con.combat and WORDS.combat or nil, y)
+		-- (2.8.2) Away pauses Delivering (Eats.PauseReason); a Mage with no Conjure spell is told why she cannot start
+		local canDeliver = type(Eats.CanDeliver) ~= "function" or Eats.CanDeliver()
+		local why = con.combat and WORDS.combat
+			or (Eats.Delivering() and type(Eats.PauseReason) == "function" and Eats.PauseReason() and WORDS.paused)
+			or (not Eats.Delivering() and not canDeliver and WORDS.noSpell) or nil
+		y = line(con, con.status, why, y)
+		con.signup:SetStyle(canDeliver and "primary" or "off")
+		con.signup.disabled = (not canDeliver) or nil
 	end
 	-- the top row
 	if on then

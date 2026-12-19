@@ -4796,10 +4796,14 @@ L["What's new in Wuber 2.8.1"] = "Wuber 2.8.1의 새로운 기능"
 L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "홈 화면에서 지도가 작아지고 숨기거나 표시할 수 있어 기사 목록 공간이 넓어졌습니다."
 L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "볼러 모드는 탑승에 고정 +5g 팁을 추가하고 은빛 배지와 황금 조종사 선글라스를 해금합니다."
 L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "더 부드러운 갱신, 더 낮은 메모리 사용량, 그리고 Wuber 메모리를 확인하는 /wuber mem 명령어."
-L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"
-L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "BALLER 모드 사용 후 머리 위에 황금 조종사 선글라스를 표시합니다."
-L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "켜기: BALLER 모드 탑승 중과 이후 10분 동안 머리 위에 황금 조종사 선글라스가 나타납니다. 끄기: 내 머리 위의 선글라스를 숨깁니다."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 모드 선글라스 안경 조종사 황금 골드 머리 위 이름표"
+-- (2.8.2) BALLER MODE shades: two settings, 3 days, time left
+L["Show my BALLER shades"] = "내 볼러 선글라스 표시"
+L["On: Gold Aviator Shades over your head for 3 days after a paid BALLER MODE ride. Off: no shades over your head, and nothing is sent about them."] = "켜기: 볼러 모드 탑승 요금을 낸 뒤 3일 동안 머리 위에 황금 조종사 선글라스가 표시됩니다. 끄기: 머리 위에 선글라스가 없고, 선글라스에 관한 정보도 보내지 않습니다."
+L["Show shades on other players"] = "다른 플레이어의 선글라스 표시"
+L["Gold Aviator Shades over other players' heads."] = "다른 플레이어 머리 위의 황금 조종사 선글라스."
+L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."] = "볼러 모드를 사용한 다른 플레이어 머리 위에 황금 조종사 선글라스를 표시합니다. 아군 이름표가 켜져 있어야 합니다. 전투 중과 인스턴스 안에서는 숨겨집니다."
+L["Gold Aviator Shades: %s left"] = "황금 조종사 선글라스: %s 남음"
 L["Wuber Helper is running, but its list is for %s; this character is %s."] = "Wuber Helper가 실행 중이지만 목록은 %s용입니다. 이 캐릭터는 %s입니다."
 L["Change it in the Helper, then type /reload."] = "Helper에서 바꾼 다음 /reload를 입력하세요."
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper가 실행 중이지만 목록은 %s용이며, Wuber는 아직 이 캐릭터의 서버 유형을 모릅니다."
@@ -4807,6 +4811,10 @@ L["Pick your realm type in Settings, or change it in the Helper."] = "설정에�
 L["Alerts in battlegrounds"] = "전장 알림"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "끔: Wuber는 모든 던전, 공격대, 전장, 투기장 안에서 알림을 조용히 둡니다. 켬: 전장 안에서만 탑승자와 구매 가능성이 있는 사람을 바깥 세상에서처럼 계속 듣고 봅니다. 창은 전투가 끝날 때까지 기다립니다. 투기장, 던전, 공격대는 조용하게 유지되며, Wuber는 전장에서 절대로 대신 초대하거나 귓속말하지 않습니다."
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "전장 bg pvp 전쟁노래 아라시 알터랙 알림 소리 창 소식 인스턴스"
+L["Your Mage went offline. The order ended."] = "마법사가 접속을 종료했습니다. 주문이 끝났습니다."
+L["You missed %d orders in a row, so Delivering is off. Turn it on again when you're back."] = "주문 %d개를 연속으로 놓쳐서 배달이 꺼졌습니다. 돌아오면 다시 켜세요."
+L["Delivering is paused while you are Away."] = "자리 비움 상태인 동안 배달이 일시 중지됩니다."
+L["Learn Conjure Water or Conjure Food to deliver."] = "배달하려면 물 창조 또는 음식 창조를 배우세요."
 
 -- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
 L["Guild rides on the house"] = "길드원 탑승 요금 면제"
@@ -4819,6 +4827,9 @@ L["On the house (guild): nothing to pay, no trade."] = "요금 면제 (길드): 
 L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "\"길드원 탑승 요금 면제\"를 켜고 운행 중인 동안에는 같은 서버와 진영의 모든 Wuber 사용자가 내 길드원은 탑승 요금이 면제된다는 것도 볼 수 있습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"
+-- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "BALLER 모드 사용 후 머리 위에 황금 조종사 선글라스를 표시합니다."
+-- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "켜기: BALLER 모드 탑승 중과 이후 10분 동안 머리 위에 황금 조종사 선글라스가 나타납니다. 끄기: 내 머리 위의 선글라스를 숨깁니다."
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"
 -- L["No, I'll answer them myself"] = "아니요, 직접 답할게요"
 -- L["Someone asks for a Mage portal to a place you summon to. A summon gets them there too. Answer them as well?"] = "누군가 당신이 소환하는 장소로 가는 마법사 차원문을 찾습니다. 소환으로도 갈 수 있어요. 그분에게도 답할까요?"

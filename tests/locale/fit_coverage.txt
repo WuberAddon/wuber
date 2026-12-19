@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4290 keys in all.
-count	1838
+count	1830
 drawn	"Did someone order a spark?"
 drawn	"Going my way?"
 drawn	"Zap! Going up!"
@@ -399,6 +399,8 @@ drawn	Globetrotter
 drawn	Go to %s
 drawn	Go-to: %s (%s)
 drawn	Goal reached
+drawn	Gold Aviator Shades over other players' heads.
+drawn	Gold Aviator Shades: %s left
 drawn	Good summon from %s?
 drawn	Got an idea?
 drawn	Got it
@@ -756,10 +758,12 @@ drawn	Show Gold Aviator Shades above your head after going BALLER MODE.
 drawn	Show a tip
 drawn	Show drivers' notes
 drawn	Show me
+drawn	Show my BALLER shades
 drawn	Show my claim
 drawn	Show my week
 drawn	Show ride passphrase
 drawn	Show sellers heard in chat
+drawn	Show shades on other players
 drawn	Showing what riders want
 drawn	Shown on the end-of-shift card.
 drawn	Skip

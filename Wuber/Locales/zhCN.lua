@@ -4796,10 +4796,14 @@ L["What's new in Wuber 2.8.1"] = "Wuber 2.8.1 更新内容"
 L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "首页为司机列表腾出了更多空间，地图变得更小且可隐藏或显示。"
 L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "土豪模式可为行程固定多加 +5g 小费，并解锁银色徽章和金色飞行员墨镜。"
 L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "刷新更流畅、内存占用更低，并新增 /wuber mem 查看 Wuber 内存。"
-L["BALLER MODE shades over head"] = "头顶 BALLER 模式墨镜"
-L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "开启 BALLER 模式后在你头顶显示金色飞行员墨镜。"
-L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "开启：在 BALLER 模式乘车期间以及之后 10 分钟内，头顶会显示金色飞行员墨镜。关闭：隐藏你自己头顶的墨镜。"
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 模式 墨镜 太阳镜 飞行员 金色 头顶 姓名板"
+-- (2.8.2) BALLER MODE shades: two settings, 3 days, time left
+L["Show my BALLER shades"] = "显示我的土豪墨镜"
+L["On: Gold Aviator Shades over your head for 3 days after a paid BALLER MODE ride. Off: no shades over your head, and nothing is sent about them."] = "开启：付费的土豪模式行程后，金色飞行员墨镜会在你头顶显示 3 天。关闭：头顶不显示墨镜，也不会发送任何相关信息。"
+L["Show shades on other players"] = "显示其他玩家的墨镜"
+L["Gold Aviator Shades over other players' heads."] = "其他玩家头顶的金色飞行员墨镜。"
+L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."] = "在开启过土豪模式的其他玩家头顶显示金色飞行员墨镜。需要开启友方姓名板。战斗中和副本内隐藏。"
+L["Gold Aviator Shades: %s left"] = "金色飞行员墨镜：剩余 %s"
 L["Wuber Helper is running, but its list is for %s; this character is %s."] = "Wuber Helper 正在运行，但它的列表是 %s 的；此角色是 %s。"
 L["Change it in the Helper, then type /reload."] = "请在 Helper 中修改，然后输入 /reload。"
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper 正在运行，但它的列表是 %s 的，而 Wuber 还不知道此角色的服务器类型。"
@@ -4807,6 +4811,10 @@ L["Pick your realm type in Settings, or change it in the Helper."] = "请在设�
 L["Alerts in battlegrounds"] = "战场中的提醒"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "关：Wuber 在所有地下城、团队副本、战场和竞技场中都不推送消息。开：仅在战场中，你仍会像在野外一样听到和看到乘客与可能的买家。弹窗会等你的战斗结束后再出现。竞技场、地下城和团队副本仍保持安静，Wuber 也绝不会在战场中替你邀请或密语任何人。"
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "战场 bg pvp 战歌峡谷 阿拉希 奥特兰克 提醒 声音 弹窗 消息 副本"
+L["Your Mage went offline. The order ended."] = "你的法师已下线。订单已结束。"
+L["You missed %d orders in a row, so Delivering is off. Turn it on again when you're back."] = "你连续错过了 %d 个订单，所以配送已关闭。回来后再打开。"
+L["Delivering is paused while you are Away."] = "你处于暂离状态时，配送已暂停。"
+L["Learn Conjure Water or Conjure Food to deliver."] = "学会造水术或造食术后才能配送。"
 
 -- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
 L["Guild rides on the house"] = "公会成员乘车由我请客"
@@ -4819,6 +4827,9 @@ L["On the house (guild): nothing to pay, no trade."] = "本店请客（公会）
 L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "当你开启\"公会成员乘车由我请客\"并在接单时，你所在服务器和阵营的每位 Wuber 用户也能看到你的公会成员乘车由你请客。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["BALLER MODE shades over head"] = "头顶 BALLER 模式墨镜"
+-- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "开启 BALLER 模式后在你头顶显示金色飞行员墨镜。"
+-- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "开启：在 BALLER 模式乘车期间以及之后 10 分钟内，头顶会显示金色飞行员墨镜。关闭：隐藏你自己头顶的墨镜。"
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"
 -- L["No, I'll answer them myself"] = "不，我自己回复"
 -- L["Someone asks for a Mage portal to a place you summon to. A summon gets them there too. Answer them as well?"] = "有人想要法师传送门去你召唤的地点。召唤也能把他带到那里。也回复他吗？"

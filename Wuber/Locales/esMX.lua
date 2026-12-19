@@ -4799,10 +4799,14 @@ L["What's new in Wuber 2.8.1"] = "Novedades en Wuber 2.8.1"
 L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "La pantalla de inicio da más espacio a la lista de conductores con un mapa más pequeño que puedes ocultar o mostrar."
 L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "El MODO BALLER agrega una propina fija de +5g en un viaje y desbloquea la Insignia de plata y los Lentes de aviador dorados."
 L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "Actualizaciones más fluidas, menor uso de memoria y /wuber mem para revisar la memoria de Wuber."
-L["BALLER MODE shades over head"] = "Lentes del MODO BALLER sobre la cabeza"
-L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Muestra los lentes de aviador dorados sobre tu cabeza tras activar el MODO BALLER."
-L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Activado: los lentes de aviador dorados aparecen sobre tu cabeza durante un viaje en MODO BALLER y durante 10 minutos después. Desactivado: oculta los lentes sobre tu propia cabeza."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller modo lentes gafas aviador dorados cabeza encima placas nombres"
+-- (2.8.2) BALLER MODE shades: two settings, 3 days, time left
+L["Show my BALLER shades"] = "Mostrar mis lentes BALLER"
+L["On: Gold Aviator Shades over your head for 3 days after a paid BALLER MODE ride. Off: no shades over your head, and nothing is sent about them."] = "Activado: los lentes de aviador dorados sobre tu cabeza durante 3 días después de un viaje pagado en MODO BALLER. Desactivado: sin lentes sobre tu cabeza y no se envía nada sobre ellos."
+L["Show shades on other players"] = "Mostrar lentes en otros jugadores"
+L["Gold Aviator Shades over other players' heads."] = "Lentes de aviador dorados sobre la cabeza de otros jugadores."
+L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."] = "Muestra los lentes de aviador dorados sobre otros jugadores que usaron el MODO BALLER. Requiere placas de nombre de aliados activadas. Ocultos en combate y dentro de instancias."
+L["Gold Aviator Shades: %s left"] = "Lentes de aviador dorados: quedan %s"
 L["Wuber Helper is running, but its list is for %s; this character is %s."] = "Wuber Helper está funcionando, pero su lista es para %s; este personaje es %s."
 L["Change it in the Helper, then type /reload."] = "Cámbialo en el Helper y luego escribe /reload."
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper está funcionando, pero su lista es para %s, y Wuber aún no sabe el tipo de reino de este personaje."
@@ -4810,6 +4814,10 @@ L["Pick your realm type in Settings, or change it in the Helper."] = "Elige tu t
 L["Alerts in battlegrounds"] = "Avisos en campos de batalla"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Desactivado: Wuber guarda silencio con sus novedades en cada calabozo, banda, campo de batalla y arena. Activado: solo dentro de un campo de batalla, sigues oyendo y viendo a los viajeros y posibles compradores, igual que en el mundo abierto. Las ventanas esperan a que termine tu combate. Las arenas, calabozos y bandas siguen en silencio, y Wuber nunca invita ni susurra a nadie por ti en un campo de batalla."
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "campo de batalla bg jcj pvp grito de guerra arathi alterac avisos sonidos ventanas novedades instancia"
+L["Your Mage went offline. The order ended."] = "Tu mago se desconectó. El pedido terminó."
+L["You missed %d orders in a row, so Delivering is off. Turn it on again when you're back."] = "Perdiste %d pedidos seguidos, así que la entrega está desactivada. Vuelve a activarla cuando regreses."
+L["Delivering is paused while you are Away."] = "La entrega está en pausa mientras estás ausente."
+L["Learn Conjure Water or Conjure Food to deliver."] = "Aprende Conjurar agua o Conjurar comida para entregar."
 
 -- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
 L["Guild rides on the house"] = "Viajes de la hermandad: invita la casa"
@@ -4822,6 +4830,9 @@ L["On the house (guild): nothing to pay, no trade."] = "Invita la casa (hermanda
 L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "Mientras estás disponible con \"Viajes de la hermandad: invita la casa\" activado, cualquier usuario de Wuber de tu reino y facción también puede ver que los viajes contigo corren a cuenta de la casa para tu hermandad."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["BALLER MODE shades over head"] = "Lentes del MODO BALLER sobre la cabeza"
+-- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Muestra los lentes de aviador dorados sobre tu cabeza tras activar el MODO BALLER."
+-- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Activado: los lentes de aviador dorados aparecen sobre tu cabeza durante un viaje en MODO BALLER y durante 10 minutos después. Desactivado: oculta los lentes sobre tu propia cabeza."
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Alguien pide en el chat de Comercio una invocación a tu lugar. ¿Wuber le susurra por ti?"
 -- L["No, I'll answer them myself"] = "No, respondo yo"
 -- L["Someone asks for a Mage portal to a place you summon to. A summon gets them there too. Answer them as well?"] = "Alguien pide un portal de mago a un lugar al que invocas. Una invocación también lo lleva allí. ¿Le respondes también?"

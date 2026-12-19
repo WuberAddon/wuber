@@ -4901,10 +4901,14 @@ L["What's new in Wuber 2.8.1"] = "Что нового в Wuber 2.8.1"
 L["Ride home gives the drivers' list more room with a smaller map you can hide or show."] = "На главном экране стало больше места для списка водителей: карта меньше, и ее можно скрывать или показывать."
 L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."] = "Режим босса добавляет фиксированные +5g чаевых в поездке и открывает Серебряный значок и золотые очки-авиаторы."
 L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."] = "Более плавное обновление, меньший расход памяти и /wuber mem для проверки памяти Wuber."
-L["BALLER MODE shades over head"] = "Очки РЕЖИМА BALLER над головой"
-L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Показывать золотые очки-авиаторы над головой после включения РЕЖИМА BALLER."
-L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Вкл.: золотые очки-авиаторы появляются над головой во время поездки в РЕЖИМЕ BALLER и на 10 минут после. Выкл.: скрывает очки над вашей головой."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller режим очки авиаторы золотые голова сверху таблички имена"
+-- (2.8.2) BALLER MODE shades: two settings, 3 days, time left
+L["Show my BALLER shades"] = "Показывать мои очки босса"
+L["On: Gold Aviator Shades over your head for 3 days after a paid BALLER MODE ride. Off: no shades over your head, and nothing is sent about them."] = "Вкл.: золотые очки-авиаторы над головой 3 дня после оплаченной поездки в режиме босса. Выкл.: никаких очков над головой, и о них ничего не отправляется."
+L["Show shades on other players"] = "Показывать очки у других игроков"
+L["Gold Aviator Shades over other players' heads."] = "Золотые очки-авиаторы над головами других игроков."
+L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."] = "Показывает золотые очки-авиаторы над другими игроками, включившими режим босса. Нужны включённые индикаторы союзников. Скрыты в бою и в подземельях."
+L["Gold Aviator Shades: %s left"] = "Золотые очки-авиаторы: осталось %s"
 L["Wuber Helper is running, but its list is for %s; this character is %s."] = "Wuber Helper работает, но его список для %s; этот персонаж — %s."
 L["Change it in the Helper, then type /reload."] = "Измените это в Helper, затем введите /reload."
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper работает, но его список для %s, а Wuber пока не знает тип игрового мира этого персонажа."
@@ -4912,6 +4916,10 @@ L["Pick your realm type in Settings, or change it in the Helper."] = "Выбер
 L["Alerts in battlegrounds"] = "Оповещения на полях боя"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Выкл.: Wuber молчит о новостях в каждом подземелье, рейде, на поле боя и арене. Вкл.: только на поле боя вы по-прежнему слышите и видите пассажиров и возможных покупателей, как в открытом мире. Окна ждут, пока закончится бой. Арены, подземелья и рейды остаются тихими, и Wuber никогда не приглашает и не шепчет никому за вас на поле боя."
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "поле боя бг pvp ущелье песни войны арати альтерак оповещения звуки окна новости подземелье"
+L["Your Mage went offline. The order ended."] = "Ваш маг вышел из игры. Заказ завершён."
+L["You missed %d orders in a row, so Delivering is off. Turn it on again when you're back."] = "Вы пропустили заказов подряд: %d, поэтому доставка выключена. Включите её снова, когда вернётесь."
+L["Delivering is paused while you are Away."] = "Доставка приостановлена, пока вы отошли."
+L["Learn Conjure Water or Conjure Food to deliver."] = "Изучите «Сотворение воды» или «Сотворение пищи», чтобы доставлять."
 
 -- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
 L["Guild rides on the house"] = "Поездки для гильдии за счёт заведения"
@@ -4924,6 +4932,9 @@ L["On the house (guild): nothing to pay, no trade."] = "За счёт завед
 L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "Пока вы открыты с включённым \"Поездки для гильдии за счёт заведения\", каждый пользователь Wuber в вашем игровом мире и фракции также видит, что для вашей гильдии поездки с вами за счёт заведения."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["BALLER MODE shades over head"] = "Очки РЕЖИМА BALLER над головой"
+-- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Показывать золотые очки-авиаторы над головой после включения РЕЖИМА BALLER."
+-- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Вкл.: золотые очки-авиаторы появляются над головой во время поездки в РЕЖИМЕ BALLER и на 10 минут после. Выкл.: скрывает очки над вашей головой."
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Кто-то в канале Торговля просит призыв к вашему месту. Пусть Wuber шепнёт ему за вас?"
 -- L["No, I'll answer them myself"] = "Нет, отвечу сам"
 -- L["Someone asks for a Mage portal to a place you summon to. A summon gets them there too. Answer them as well?"] = "Кто-то ищет портал мага туда, куда вы призываете. Призыв тоже доставит его туда. Ответить и ему?"

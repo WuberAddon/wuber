@@ -137,6 +137,7 @@ A rider who lists no driver asks on her channel name (ChannelSlots `K.COLD_TRIES
 | An advert line is at most this many bytes. | `NETK.ADVERT_MAX` | 200 | `Wuber/Net/Outreach.lua` |
 | A periodic D goes to the community this many seconds after the last copy. | `CX.EVERY` | 80 | `Wuber/Net/Community.lua` |
 | A rider's Q copy to the community goes at most this often (seconds). | `CX.Q_GAP` | 60 | `Wuber/Net/Community.lua` |
+| (2.8.2) A player still wearing BALLER MODE's Gold Aviator Shades (3 days after a paid BALLER ride) tells the channel at most once per this many seconds, with the time left (kind U "4"), plus once about 30 s after logging in; never with "Show my BALLER shades" off (turning it off sends one "3"), never in combat, in an instance or while this account cannot send (that one is skipped, the next comes at its time). A player who is not driving sends every U on the channel inside the side window that H, W and E share (Net.ChannelSlots `K.SIDE_MAX` = 4 in `K.SIDE_WINDOW` = 60 s), only while Wuber is in use. | `W.BALLER_SHADES_EVERY` | 1200 | `Wuber/Core/Base.lua` |
 
 Channel slots (Wuber/Net/ChannelSlots.lua; these live in its constants table `K`, so they are written as sentences):
 

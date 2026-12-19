@@ -521,7 +521,14 @@ local function fillLevel(st)
 			bb.tex:SetAllPoints(bb)
 			bb.tex:SetTexture(W.BALLER_BADGE_TEX or (T.MEDIA .. "badge_baller_silver"))
 			bb:EnableMouse(true)
-			T.Tip(bb, W.L["Silver Badge"], W.L["Earned by going BALLER MODE on a ride."])
+			-- (2.8.2) and how long the Gold Aviator Shades still last ("Gold Aviator Shades: 2 days 14 hours left"), read
+			-- each time the tip opens
+			T.Tip(bb, W.L["Silver Badge"], function()
+				local lines = { W.L["Earned by going BALLER MODE on a ride."] } -- Tip lines
+				local left = type(W.BallerShadesLine) == "function" and W.BallerShadesLine() or nil
+				if left then lines[2] = { left, "gold" } end
+				return lines
+			end)
 			lv.ballerBadge = bb
 		end
 		lv.ballerBadge:Show()

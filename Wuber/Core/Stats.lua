@@ -322,6 +322,52 @@ function W.AwardBallerBadge()
 	return first
 end
 
+-- (2.8.2) The Gold Aviator Shades last W.BALLER_SHADES_SECS (3 days of real time) after a paid BALLER ride. The end is
+-- saved account-wide (W.db.ballerShadesUntil, a time() value), so it survives /reload and logging out, and every
+-- character on the account wears them until then. W.BallerShadesLeft(): whole seconds left, or nil (none, or over).
+local function wallNow()
+	if type(time) == "function" then
+		local ok, v = pcall(time)
+		if ok and type(v) == "number" then return v end
+	end
+	return nil
+end
+W.WallNow = wallNow
+
+function W.BallerShadesLeft()
+	local db = W.db
+	local untilAt = type(db) == "table" and tonumber(db.ballerShadesUntil) or nil
+	local t = wallNow()
+	if not untilAt or not t then return nil end
+	local left = math.floor(untilAt - t)
+	if left <= 0 then return nil end
+	return left
+end
+
+-- "2 days 14 hours", "5 hours 20 minutes", "12 minutes" (the language's own words and plurals)
+function W.ShadesLeftWords(sec)
+	sec = math.max(0, math.floor(tonumber(sec) or 0))
+	local d, h, m = math.floor(sec / 86400), math.floor((sec % 86400) / 3600), math.floor((sec % 3600) / 60)
+	if d > 0 then
+		local s = W.Plural(d, "%s day", "%s days") -- Tooltip words (the Silver Badge's tip)
+		if h > 0 then s = s .. " " .. W.Plural(h, "%s hour", "%s hours") end -- Tooltip words
+		return s
+	end
+	if h > 0 then
+		local s = W.Plural(h, "%s hour", "%s hours") -- Tooltip words
+		if m > 0 then s = s .. " " .. W.Plural(m, "%s minute", "%s minutes") end -- Tooltip words
+		return s
+	end
+	return W.Plural(math.max(1, m), "%s minute", "%s minutes") -- Tooltip words
+end
+
+-- "Gold Aviator Shades: 2 days 14 hours left", or nil when the shades are over (or never earned).
+function W.BallerShadesLine()
+	local left = W.BallerShadesLeft()
+	if not left then return nil end
+	return W.Lf("Gold Aviator Shades: %s left", W.ShadesLeftWords(left))
+end
+
 -- Driver ranks (from verified summons): rung 1..5, title, nextAt (nil on the top rung).
 W.RANKS = W.LWords(function() return {
 	{ at = 0, title = "Learner", label = W.L["Learner"] },
