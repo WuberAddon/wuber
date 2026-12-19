@@ -1359,19 +1359,20 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 --   LIT        the stars (25 % bigger and brighter than the art: W.GLOW.STAR_BOOST) and a halo behind them that pulses
 --              gently; a rare glint (one star lights up again every GL.GLINT_MIN..GLINT_MAX s)
 --   GLOWING    the halo + a warm gold sky beam rising from the feet; the stars pulse, one after another
---   BLAZING    an amber beam, an amber aura at the FEET and embers IN FRONT of the body (the halo goes); the stars orbit
---              slowly over the head
+--   BLAZING    an amber beam, an amber aura at the FEET and embers IN FRONT of the body (the halo goes); a wave runs
+--              slowly along the stars over the head (each star in its own place)
 --   SUPERNOVA  the SUPERNOVA sheet at the CHEST, a vortex at the FEET and flares IN FRONT of the body, their colour
---              turning gold, white-hot, violet-prism (GL.NOVA_CYCLE s); over the head: white-gold stars orbiting fast
+--              turning gold, white-hot, violet-prism (GL.NOVA_CYCLE s); over the head: white-gold stars, the wave fast
 --   tier-up    its own three: a floor shockwave, the burst at the chest and a core flash (1x to 4.5x to 0.2x in 0.65 s);
 --              the new tier's parts come in one by one after them (GL.IN_FIRST)
 -- The front layers (embers, flares) are dimmed (alpha 0.4) so they never hide the armour close up.
 -- The art is the painted sheets in Media/fx/glow_up (W.GLOW.ART; GL.SHEETS: columns x rows of frames, fps, the still).
--- Readable: the stars sit in the holder (a frame on the plate) and never leave it: the orbit is a flat ellipse and the
--- pulse fits inside it, so nothing covers the name under the stack. Everything else is ONE backdrop frame per head,
+-- Readable: the stars sit in the holder (a frame on the plate) and never leave it: each keeps its place in the row (the
+-- wave and the pulse only move it a little up and down and never wider than its place), so nothing covers the name under the stack. Everything else is ONE backdrop frame per head,
 -- BEHIND the whole stack and the plate's name (a lower frame level than every mark). The halo never reaches below the
 -- plate's top: what would is cut at GL.GAP above it (GL.put). The body parts sit where the v4 pack says (GL.PLACE,
--- GL.body: over the feet, against the character's height GL.CHAR_H), whole, behind the name.
+-- GL.body: over the feet, against the character's height GL.CHAR_H; BLAZING and SUPERNOVA bigger, GL.SCALE), whole, behind
+-- the name.
 -- Your own head (mid-screen, no name there) is neither cut nor lifted.
 -- Its own pool (W.GLOW.MAX_PLATES), at most W.GLOW.MAX_MOVING of them moving (yours first, then the plates in the order
 -- the sweep meets them), the rest stills. How it moves (the effects study's top 10, only what is proven in this client):
@@ -1409,6 +1410,12 @@ local GL = {
 	-- centre is UP x CHAR_H over the feet, its size S x CHAR_H (TALL: the 8 x 4 sheets' cells are 1 wide to 2 tall, so
 	-- the width is half the height; W x H: the beam's own width and height)
 	CHAR_H = 80,
+	-- BLAZING and SUPERNOVA BIGGER, round the body (the maintainer: "MAKE BLAZING AND SUPER NOVA BIGGER BUT POSITIONED
+	-- LOWER SO THEY BOTH APPEAR AROUND THE PLAYER"): each tier's body parts are SCALE[tier] x the pack's size (the art
+	-- untouched). A ground part (feet = true: the aura, the vortex, the shockwave, the beam's foot) grows from the feet,
+	-- so its ring stays on the floor; the rest grow round their own middle (the chest, the body). SUPERNOVA's sheet is
+	-- 2.0 x 80 x 1.75 = 280 wide (the old v3 one was 262), BLAZING's aura 1.85 x 80 x 1.4 = 207 (168).
+	SCALE = { 1, 1, 1.4, 1.75 },
 	-- where the body is. On a plate: the game draws a plate with its bottom on the unit's over-head point and sizes it
 	-- 110 x 45 (Blizzard_NamePlates: baseNamePlateWidth 110, baseNamePlateHeight 45, times the plate scale); the plate's
 	-- own height is read (GetHeight; PLATE_H when it has none), and the body's middle is BODY_DROP more under the head.
@@ -1416,14 +1423,14 @@ local GL = {
 	-- body's middle is SELF_BODY over the middle of the screen in your crown's units (22 higher mounted, as the crown).
 	PLATE_H = 45, BODY_DROP = 36, SELF_BODY = -8,
 	PLACE = {
-		beam = { up = 0.55, w = 0.7, h = 2.4 },     -- 1.4 x the character's width (half its height) x 2.4 its height
-		aura = { up = 0.35, s = 1.85 },             -- the feet
+		beam = { up = 0.55, w = 0.7, h = 2.4, feet = true }, -- 1.4 x the character's width (half its height) x 2.4 its height
+		aura = { up = 0.35, s = 1.85, feet = true }, -- the feet
 		embers = { up = 0.52, s = 1.65, tall = true }, -- in front of the body
 		snova = { up = 0.52, s = 2.0 },             -- the chest
-		vortex = { up = 0.25, s = 1.95 },           -- the feet
+		vortex = { up = 0.25, s = 1.95, feet = true }, -- the feet
 		flares = { up = 0.50, s = 1.9, tall = true }, -- in front of the body
 		burst = { up = 0.52, s = 2.0 },             -- the tier-up at the chest
-		shock = { up = 0.06, s = 2.2 },             -- the tier-up on the floor
+		shock = { up = 0.06, s = 2.2, feet = true }, -- the tier-up on the floor
 		flash = { up = 0.52, s = 0.25 * 4.5 },      -- the core flash at its biggest (it grows 1x to 4.5x, then 0.2x)
 	},
 	HALO = 1.35,                -- the halo behind the stars: this x the stars' width
@@ -1775,14 +1782,21 @@ function GL.row(h)
 	h.posed = "row"
 end
 
--- a body part placed as Google's pack says (GL.PLACE): its centre UP x CHAR_H over the feet, S x CHAR_H big
-function GL.body(h, t, pl)
-	local H = GL.CHAR_H
+-- a body part's box for a tier as Google's pack says (GL.PLACE), grown by GL.SCALE[tier]: its centre's height over the
+-- body's middle, its width and height. The pack: centre UP x CHAR_H over the feet, S x CHAR_H big; a ground part grows
+-- from the feet (its centre k x UP x CHAR_H over them), the others round their centre.
+function GL.bodyBox(pl, tier)
+	local H, k = GL.CHAR_H, GL.SCALE[tonumber(tier) or 0] or 1
 	local w, hh
 	if pl.w then w, hh = pl.w * H, pl.h * H
 	elseif pl.tall then hh = pl.s * H w = hh / 2
 	else w = pl.s * H hh = w end
-	GL.low(h, t, pl.up * H - H / 2, math.floor(w + 0.5), math.floor(hh + 0.5))
+	local up = pl.up * H * (pl.feet and k or 1)
+	return up - H / 2, math.floor(w * k + 0.5), math.floor(hh * k + 0.5)
+end
+function GL.body(h, t, pl)
+	local cy, w, hh = GL.bodyBox(pl, h.tier)
+	GL.low(h, t, cy, w, hh)
 end
 
 -- where the parts sit, for star size S (the backdrop's centre is the stars' centre, h.coreY px over the plate's top)
@@ -1940,7 +1954,7 @@ function GL.runShots(h, t)
 	return #list > 0 or #ins > 0
 end
 
--- the stars' motion for the tier: still row (LIT), pulse (GLOWING), slow orbit (BLAZING), fast orbit (SUPERNOVA)
+-- the stars' motion for the tier: still row (LIT), pulse (GLOWING), slow wave (BLAZING), fast wave (SUPERNOVA)
 function GL.starMotion(h, t)
 	local tier = h.tier or 0
 	local S, n = h.star or GL.starPx(false), #h.stars
@@ -1949,21 +1963,24 @@ function GL.starMotion(h, t)
 		if tier < 2 then return end
 		for i = 1, n do
 			local k = 1 + GL.PULSE * 0.5 * (1 - math.cos(2 * math.pi * (t / GL.PULSE_SECS - (i - 1) * 0.12)))
-			local px = math.floor(S * k + 0.5)
+			local px = math.min(math.floor(S * k + 0.5), S + GL.STAR_GAP) -- (never wider than its place: no star on another)
 			local s = h.stars[i]
 			if s.px ~= px then s.px = px s:SetSize(px, px) end
 		end
 		return
 	end
-	h.posed = "orbit"
+	-- BLAZING / SUPERNOVA: a wave runs along the row (slow / fast). Each star keeps its own place in the row and only
+	-- rises, falls and swells a little: never on top of another. (An orbit on a flat ellipse, seen side on, put two
+	-- stars at the same place twice a turn and left gaps elsewhere.)
+	h.posed = "wave"
 	local base = 2 * math.pi * t / (tier >= 4 and GL.ORBIT_FAST or GL.ORBIT_SLOW)
 	for i = 1, n do
 		local a = base + 2 * math.pi * (i - 1) / n
 		local sn = math.sin(a)
 		local s = h.stars[i]
 		s:ClearAllPoints()
-		s:SetPoint("CENTER", h, "CENTER", h.rx * math.cos(a), h.ry * sn) -- (lower on the screen = in front)
-		local px = math.floor(S * (1 - GL.DEPTH * sn) + 0.5)
+		s:SetPoint("CENTER", h, "CENTER", (i - (n + 1) / 2) * (S + GL.STAR_GAP), h.ry * sn) -- (lower on the screen = in front)
+		local px = math.min(math.floor(S * (1 - GL.DEPTH * sn) + 0.5), S + GL.STAR_GAP)
 		if s.px ~= px then s.px = px s:SetSize(px, px) end
 		local front = sn < 0
 		if s.front ~= front then

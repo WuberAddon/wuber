@@ -807,16 +807,18 @@ test("glow up: readable: the stars never leave the holder, the halo never reache
 	-- the plate's height plus BODY_DROP under the plate's top), S x CHAR_H big; drawn behind the plate and its name
 	local function check(h, name)
 		local t, pl, H = h[name], GL.PLACE[name], GL.CHAR_H
+		local k = GL.SCALE[h.tier] or 1 -- (BLAZING and SUPERNOVA bigger; a ground part grows from the feet)
 		ok(t and t:IsShown(), "tier " .. h.tier .. " shows " .. name)
 		local body = h.plate:GetTop() - h.plate:GetHeight() - GL.BODY_DROP
 		local y, x = mid(t)
-		local want = body - H / 2 + pl.up * H
+		local want = body - H / 2 + pl.up * H * (pl.feet and k or 1)
 		ok(math.abs(y - want) < 1e-6, name .. " sits " .. pl.up .. " of the height over the feet: middle " .. y .. ", want " .. want)
 		ok(math.abs(x - select(2, mid(h.plate))) < 1e-6, name .. " is centred under the plate")
 		local hh = pl.h and pl.h * H or pl.s * H
 		local wd = pl.w and pl.w * H or (pl.tall and hh / 2 or hh)
-		ok(math.abs(t:GetHeight() - math.floor(hh + 0.5)) < 1e-6 and math.abs(t:GetWidth() - math.floor(wd + 0.5)) < 1e-6,
-			name .. " is " .. math.floor(wd + 0.5) .. " x " .. math.floor(hh + 0.5) .. " (" .. t:GetWidth() .. " x " .. t:GetHeight() .. ")")
+		hh, wd = math.floor(hh * k + 0.5), math.floor(wd * k + 0.5)
+		ok(math.abs(t:GetHeight() - hh) < 1e-6 and math.abs(t:GetWidth() - wd) < 1e-6,
+			name .. " is " .. wd .. " x " .. hh .. " (" .. t:GetWidth() .. " x " .. t:GetHeight() .. ")")
 	end
 	local h = litHolder(obs, names[1], 10)
 	for _, name in ipairs({ "snova", "vortex", "flares" }) do check(h, name) end
@@ -1106,6 +1108,62 @@ test("glow up: an old client's beacon (no glow field) shows nothing; the two swi
 	P.GlowSweep()
 	eq(P.GlowSelf(), nil, "Show my GLOW UP off: nothing over your head")
 	DR.Selling = oldSell
+	noErrors(w)
+	T.clean(w)
+end)
+
+-- (2.9.0) BLAZING and SUPERNOVA bigger, round the body (the maintainer: "MAKE BLAZING AND SUPER NOVA BIGGER BUT POSITIONED
+-- LOWER SO THEY BOTH APPEAR AROUND THE PLAYER"): BLAZING clearly bigger than GLOWING, SUPERNOVA the biggest and at least
+-- as wide as the old SUPERNOVA sheet (262); the ground rings stay at the feet. And the five stars never sit on top of
+-- each other while they move: each keeps its own place in the row at every tier.
+test("glow up: BLAZING and SUPERNOVA bigger round the body; the moving stars never overlap", function()
+	local w = T.newWorld()
+	local obs, W, P, GL = observer(w)
+	local names = bots(w, obs, 1)
+	local function widest(h)
+		local m = 0
+		for _, name in ipairs({ "beam", "aura", "embers", "snova", "vortex", "flares" }) do
+			if shown(h[name]) then m = math.max(m, h[name]:GetWidth()) end
+		end
+		return m
+	end
+	local wide, feet = {}, {}
+	for tier, bars in ipairs(BARS_OF_TIER) do
+		local h = litHolder(obs, names[1], bars)
+		eq(h.tier, tier, bars .. " bars: tier " .. tier)
+		wide[tier] = widest(h)
+		feet[tier] = h.plate:GetTop() - h.plate:GetHeight() - GL.BODY_DROP - GL.CHAR_H / 2
+		-- the stars while they move: 8 frames over a few seconds, every pair apart
+		h.moving = true
+		GL.wake(h)
+		local t0 = obs.env.GetTime()
+		for f = 0, 7 do
+			GL.step(t0 + 0.37 * f)
+			for i = 1, #h.stars do
+				for j = i + 1, #h.stars do
+					local a, b = h.stars[i], h.stars[j]
+					local apart = a:GetRight() <= b:GetLeft() + 1e-6 or b:GetRight() <= a:GetLeft() + 1e-6
+					ok(apart, "tier " .. tier .. " frame " .. f .. ": stars " .. i .. " and " .. j .. " do not overlap ("
+						.. a:GetLeft() .. ".." .. a:GetRight() .. " / " .. b:GetLeft() .. ".." .. b:GetRight() .. ")")
+				end
+				if i > 1 then
+					ok(h.stars[i]:GetLeft() > h.stars[i - 1]:GetLeft(), "tier " .. tier .. " frame " .. f .. ": star " .. i .. " right of star " .. (i - 1))
+				end
+			end
+		end
+		if tier == 3 then
+			ok(h.aura:GetBottom() < feet[3] and h.aura:GetTop() > feet[3], "BLAZING: the aura round the feet")
+			ok(h.embers:GetBottom() < feet[3] + GL.CHAR_H / 2 and h.embers:GetTop() > feet[3] + GL.CHAR_H / 2, "BLAZING: the embers round the body")
+		elseif tier == 4 then
+			ok(h.snova:GetWidth() >= 262, "SUPERNOVA at least as wide as the old sheet: " .. h.snova:GetWidth() .. " >= 262")
+			ok(h.vortex:GetBottom() < feet[4] and h.vortex:GetTop() > feet[4], "SUPERNOVA: the vortex round the feet")
+			local chest = feet[4] + GL.CHAR_H * GL.PLACE.snova.up
+			ok(math.abs(select(1, mid(h.snova)) - chest) < 1, "SUPERNOVA: its sheet on the chest")
+		end
+		w:advance(1.5)
+	end
+	ok(wide[3] >= wide[2] * 1.3, "BLAZING clearly bigger than GLOWING (" .. wide[3] .. " against " .. wide[2] .. ")")
+	ok(wide[4] > wide[3], "SUPERNOVA the biggest (" .. wide[4] .. " against " .. wide[3] .. ")")
 	noErrors(w)
 	T.clean(w)
 end)
