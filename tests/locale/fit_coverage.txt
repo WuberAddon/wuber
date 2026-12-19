@@ -260,6 +260,7 @@ drawn	Casters %d%%, clickers %d%%.
 drawn	Casters' part
 drawn	Change
 drawn	Change Mage
+drawn	Change it in the Helper, then type /reload.
 drawn	Change price limit
 drawn	Change this any time in Settings (Advanced): %s
 drawn	Change this any time in Settings: %s
@@ -620,6 +621,7 @@ drawn	Pay your helpers by trade.
 drawn	People in your group now. Warlocks summon and click; anyone else clicks the portal.
 drawn	Pick a customer on the left: their note, rides and Gifted stamp show here.
 drawn	Pick it up
+drawn	Pick your realm type in Settings, or change it in the Helper.
 drawn	Picked up!
 drawn	Pictures
 drawn	Pin %s
@@ -952,6 +954,8 @@ drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this 
 drawn	Wuber Eats and its gnome courier: Order water or Order food from a Mage.
 drawn	Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you.
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
+drawn	Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet.
+drawn	Wuber Helper is running, but its list is for %s; this character is %s.
 drawn	Wuber can show the %d you lack and who summons there.
 drawn	Wuber channel (optional)
 drawn	Wuber driver
