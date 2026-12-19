@@ -256,8 +256,9 @@ end)
 ---------------------------------------------------------------------------
 
 -- the layout check's hits on these screens: a client in `locale` (nil: English) with the window at `scale`; stretch: the
--- languages pass's margin in per cent (the words that much wider), as the gate's own run of that language
-local function shoot(locale, scale, screens, stretch)
+-- languages pass's margin in per cent (the words that much wider), as the gate's own run of that language; drive: the
+-- driving window's own size (1.25: Large)
+local function shoot(locale, scale, screens, stretch, drive)
 	local keep = { H.textMetrics, H.TEXT_PIXELS, H.ALPHA_HOLD }
 	local lab, untag = H.ADDONS.WuberLab, nil
 	H.ADDONS.WuberLab = H.root .. "/lab/WuberLab" -- (as tools/layout-check.lua sets it: the tour takes the shots)
@@ -267,7 +268,7 @@ local function shoot(locale, scale, screens, stretch)
 		E.tag = function(...) untag = tag(...) return untag end
 		local Run = assert(loadfile(H.root .. "/tests/layout/run.lua"))(H, E, H.root)
 		-- 1920x1080 at the game's UI scale 0.71, as the sweep: every size fits the screen there
-		return Run.config({ w = 1920, h = 1080, ui = 0.71, scale = scale }, { screens = screens, scenes = false, locale = locale, stretch = stretch, sizeLang = locale ~= nil and not stretch })
+		return Run.config({ w = 1920, h = 1080, ui = 0.71, scale = scale, drive = drive }, { screens = screens, scenes = false, locale = locale, stretch = stretch, sizeLang = locale ~= nil and not stretch })
 	end)
 	H.ADDONS.WuberLab = lab
 	if type(untag) == "function" then untag() end
@@ -343,4 +344,14 @@ test("any size: in a language at another size, a row across a scrolled list's ed
 	eq(Run.allowed("nowhere/folded", hit(nil, side)), nil, "a text cut at a side, or by a view that does not scroll, is")
 	eq(Run.allowed("nowhere/folded", { kind = "cut", key = "Nowhere.lua:1(Tokens.lua) x cut", what = "x", detail = "cut short", scrolled = true }), nil, "and so is a text cut short")
 	Run.sizeLang = nil
+end)
+
+test("any size: a Large driving window beside the unfolded window keeps on the screen and off the window (the room kept is the console's width)", function()
+	-- the console hangs from the button's left and at Large is a quarter wider than it: the button's place kept room
+	-- for its own width only, so beside the wide window the console ran 19 off the screen's right edge
+	local res = shoot(nil, 1, { "console_open", "settings_glow" }, nil, 1.25)
+	local seen = 0
+	for _, s in ipairs(res.words or {}) do if tostring(s.shot):find("settings_glow/unfolded", 1, true) then seen = seen + 1 end end
+	eq(seen, 1, "the unfolded Settings shot was taken")
+	eq(faults(res, { offscreen = true, windows = true }, "."), "", "nothing off the screen, no window over another")
 end)

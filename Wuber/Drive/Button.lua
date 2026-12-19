@@ -470,7 +470,10 @@ local function keepClear(b, s, free, placed)
 	if not (ue and ue > 0 and sw and sh and l and bt and be) then return end
 	local k = be / ue
 	l, bt = l * k, bt * k
-	local gw = math.max(240, WIDTH) * s
+	-- (2.9.0, any size) a Large console is wider than the button it hangs from (their left edges are one line): the
+	-- room kept is as wide as the wider of the two, so it keeps off the window and on the screen at every size
+	local dsz = W.UI and type(W.UI.DriveScale) == "function" and N(W.UI.DriveScale()) or 1
+	local gw = math.max(240, WIDTH) * s * math.max(1, dsz)
 	local bh = HEIGHT * s
 	-- (You Drive, You Decide) a place the player chose ignores the main window: only the screen's edge clamps it
 	local bx = (not placed) and state.winBox or nil
@@ -529,7 +532,7 @@ local function keepClear(b, s, free, placed)
 	-- and when the whole console can't fit under it anyway, room for the console as it is now (so a short box
 	-- can still keep off the chat and the minimap)
 	-- (2.9.0) the console has its own size on top of the button's (W.UI.DriveScale: Small, Medium = 1, Large)
-	local ms = s * (W.UI and type(W.UI.DriveScale) == "function" and N(W.UI.DriveScale()) or 1)
+	local ms = s * dsz
 	local room = MINI_H * ms
 	local mh = miniHeight()
 	local function asNow() state.miniKey = tostring(mh and math.floor(mh + 0.5) or "-") end -- the watch re-places when it changes

@@ -697,9 +697,15 @@ local MINI_GAP = 10 -- clear space between a pill and the shard gauge
 -- fit that does it take more (f.grow, set by D.UpdateMini), and then evenly on both sides: centred on the button
 local function anchorMini(f)
 	local grow = N(f.grow) or 0
-	f:SetWidth((N(f.baseW) or 300) + grow)
+	local w = (N(f.baseW) or 300) + grow
+	f:SetWidth(w)
+	-- (2.9.0, any size) wider than its button (Large, or grown for its words) and beside the screen's edge, it steps
+	-- back onto the screen itself; the game's clamp would move it too, but then nothing laid out against it knows
+	local x = (N(f.ax) or 0) - grow / 2
+	local sw, s = N(Try(UIParent, "GetWidth")), N(Try(f, "GetScale"))
+	if sw and s and s > 0 then x = math.max(0, math.min(x, sw / s - w)) end
 	f:ClearAllPoints()
-	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", (N(f.ax) or 0) - grow / 2, N(f.ay) or 0)
+	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, N(f.ay) or 0)
 end
 
 -- (2.9.0) The driving window's own size: Small, Medium (the big button's size, as before) or Large, picked in the size

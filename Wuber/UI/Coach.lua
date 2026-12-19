@@ -57,6 +57,9 @@ local COACH_W, COACH_H = WIN_W - 24, 126
 -- each line more (a longer title wrapping, a third line of text) makes the card taller, never cuts or shrinks
 local COACH_TITLE_LINE = 18 -- a 14 px title line (COACH_H holds two lines of the text: wrapH(2, "sub"); a third adds one more line)
 
+-- a card of the coach takes the mouse: a click between its buttons never falls through to the world behind it
+local function takesMouse(fr) fr:EnableMouse(true) end
+
 local function buildCoach()
 	-- inside the window (never off the screen's edge), over everything in it
 	local b = CreateFrame("Frame", nil, ui.win)
@@ -64,7 +67,7 @@ local function buildCoach()
 	b:SetFrameStrata(ui.strata or "HIGH") -- (run 1, item 2) the window's strata, never over another page
 	b:SetFrameLevel(ui.win:GetFrameLevel() + 90)
 	b:SetClampedToScreen(true)
-	b:EnableMouse(true)
+	takesMouse(b)
 	b.card = T.Card(b, COACH_W, COACH_H, { colour = { 0.09, 0.08, 0.17, 1 }, radius = 16, border = "accent" })
 	b.card:SetAllPoints(b)
 	local host = b.card
@@ -613,7 +616,7 @@ local function buildSize()
 	f:SetSize(w, 200)
 	f:SetFrameStrata("DIALOG")
 	f:SetClampedToScreen(true)
-	f:EnableMouse(true)
+	takesMouse(f)
 	f.card = T.Card(f, w, 200, { colour = "card", radius = 14, border = "accent" })
 	f.card:SetAllPoints(f)
 	f.title = T.Para(f.card, "body", "white", w - pad * 2 - 34, "bold") -- drawn by a T.Para line (wraps; the card grows)
