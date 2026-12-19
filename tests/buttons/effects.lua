@@ -50,6 +50,11 @@ G.rider1 = {
 	{ id = "Close <Button> @Practice.lua", action = "click", on = "home_tutorial_practice", expect = "changed" },
 	{ id = "Summon me (practice) <Button> @Practice.lua", action = "click", on = "home_tutorial_practice", expect = "changed" },
 	{ id = "Done <Button> @Overlay.lua", action = "click", on = "home_tutorial_celebrate", expect = "changed" },
+	{ id = "Eats <Button> @Overlay.lua", action = "click", on = "home_tutorial_rider_1_mage", expect = "changed" },
+	{ id = "Practice <Button> @Overlay.lua", action = "click", on = "home_tutorial_rider_1_other", expect = "changed" },
+	{ id = "Click practice portal <Button> @Practice.lua", action = "click", on = "home_tutorial_practice_portal", expect = "changed" },
+	{ id = "Trade practice driver <Button> @Practice.lua", action = "click", on = "home_tutorial_practice_trade", expect = "changed" },
+	{ id = "Done <Button> @Practice.lua", action = "click", on = "home_tutorial_practice_done", expect = "changed" },
 }
 G.rider2 = {
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },

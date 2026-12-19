@@ -119,6 +119,8 @@ local function buildCard()
 
 	f.badge = T.Text(f.card, "caption", "glow", "LEFT", "bold")
 	f.badge:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -12)
+	f.badge:SetWidth(CARD_W - 28 - 104) -- (clear of the Close pill: at most 96 wide, 8 apart)
+	Try(f.badge, "SetWordWrap", false)
 	f.badge:SetText(W.L["Practice driver"])
 
 	f.close = T.Pill(f.card, W.L["Close"], "ghost", 62, 24)

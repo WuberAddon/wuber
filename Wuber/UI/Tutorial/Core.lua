@@ -172,10 +172,13 @@ showCurrent = function()
 	end
 	local step = steps[db.step]
 	local secLabel, secTip, secFn = secondaryForStep(db.path, db.step)
+	-- while the practice card shows, it is the thing to look at: the step card goes under it, with no ring or pointer
+	local practicing = PracticeMod.State().active == true
 	OverlayMod.ShowStep({
 		step = step,
 		index = db.step,
 		total = total,
+		practicing = practicing,
 		secondaryLabel = secLabel,
 		secondaryTip = secTip,
 		onSecondary = secFn,
@@ -322,7 +325,7 @@ function Tutorial.Next()
 end
 
 function Tutorial.StartPractice()
-	return PracticeMod.Start(function(stage)
+	local stage0 = PracticeMod.Start(function(stage)
 		local db = DataMod.DB()
 		if not runtime.active or db.path ~= "rider" then return end
 		if stage == "portal" and db.step < 3 then
@@ -337,6 +340,8 @@ function Tutorial.StartPractice()
 			finishTutorial(true)
 		end
 	end)
+	if runtime.active and not runtime.celebrating and not runtime.pausedCombat and not inCombat() then showCurrent() end
+	return stage0
 end
 
 function Tutorial.StopPractice()

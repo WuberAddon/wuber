@@ -424,7 +424,8 @@ function Mod.ShowStep(opts)
 		c.secondary:Hide()
 	end
 
-	local target = Mod.ResolveTarget(step.target)
+	-- (the practice card is up: no marks, and the card at the bottom, under the practice card at the top)
+	local target = opts.practicing and win or Mod.ResolveTarget(step.target)
 	local wt = N(win:GetTop()) or KitMod.WinH()
 	local wb = N(win:GetBottom()) or 0
 	local ty = wt
@@ -446,7 +447,7 @@ function Mod.ShowStep(opts)
 			c:SetPoint("TOP", win, "TOPLEFT", WIN_W / 2, -((N(W.UI.HEAD_ROW) or 44) + 8))
 		end
 	end
-	local bottom = target ~= win and ty > (wt + wb) / 2
+	local bottom = opts.practicing or (target ~= win and ty > (wt + wb) / 2)
 	placeAt(bottom)
 	if underDocked(c) then
 		placeAt(not bottom)

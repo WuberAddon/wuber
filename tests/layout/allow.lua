@@ -209,6 +209,7 @@ local LIST = {
 	{ kind = "boxes", screen = "^console_tutorial_driver_%d/", reason = "First Ride Tutorial driver steps: pointer and Drive welcome card behind the tutorial overlay" },
 	{ kind = "overlap", screen = "^console_tutorial_driver_%d/", reason = "First Ride Tutorial driver steps: Drive welcome card behind the tutorial overlay" },
 	{ kind = "words", screen = "^home_tutorial_eats_1/", reason = "First Ride Tutorial eats step 1 shows Home behind the tutorial card (frFR 72 against 70)" },
+	{ kind = "words", screen = "^home_tutorial_practice", reason = "First Ride Tutorial practice scenes: the practice card and the step card over Home (frFR 74, esMX 71 against 70)" },
 	{ kind = "words", screen = "^home_tutorial_rider_4/", reason = "First Ride Tutorial rider step 4 (the trade line) shows Home behind the tutorial card (frFR 73 against 70)" },
 }
 -- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"
