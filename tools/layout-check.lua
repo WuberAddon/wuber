@@ -38,6 +38,18 @@
 --   lua tools/layout-check.lua --probe tests/fixtures/probe/<fixture>.lua   strings the probe measured in their box are cut or not as the game answered
 --                                                 (tests/lib/probe_learn.lua); the others stay on the metric and the run says "N of M current strings unmeasured"
 --   lua tools/layout-check.lua --comfort          the small and large end of the window size slider: 0.65, 0.8 and 1.15 on two game windows (6 runs)
+--   lua tools/layout-check.lua --sizes            (2.9.0, any size) the size sweep: every size a player can pick. Every shot at the seven window sizes
+--                                                 0.6 0.75 0.85 1 1.15 1.3 1.6 on 1920x1080 at the game's UI scale 0.71 (1082 units high: every size fits
+--                                                 there, and a screen pixel is a unit, so the smallest sizes draw the smallest letters), "named": the size
+--                                                 card's Small (0.8) on 1366x768 and Large (1.25) on 2560x1440 at UI scale 0.53, and "drive": the driving
+--                                                 window's Small (0.8) and Large (1.25) on the shots that show it (11 runs; no Daylight, routes or languages)
+--   lua tools/layout-check.lua --sizes 0.6,named,drive   only those parts of it (the hosted checks split it across their layout jobs)
+--   lua tools/layout-check.lua --config 1920x1080@1.5 --sizes 0.85   that part next to the runs named with --config (one hosted job runs both at once)
+--   lua tools/layout-check.lua --sizes [list] --languages-only [--locales ...]   the languages pass at those window sizes instead of 1920x1080@1: each
+--                                                 language's usual screens (every shot on ruRU, deDE and zhCN) at each size, WITHOUT the margin (the
+--                                                 words as wide as that size draws them) and judged by the same known list; "now fits" is not judged,
+--                                                 nor which row lies across the top or bottom edge of a list that scrolls (run.lua, allowed()).
+--                                                 With --few-screens every language walks only the usual screens (ruRU, deDE and zhCN too)
 --   lua tools/layout-check.lua --selftest         the checker's own rules on small made-up screens (seconds)
 --   lua tools/layout-check.lua --regress          the regression cases (tests/layout/regress.lua): old code from
 --                                                 git must fail with its known problem, today's must pass.
@@ -166,6 +178,13 @@ local LANG_SCREENS = "home_search,console_open,crew,wizard_notlock,welcome_notlo
 local LANG_CFG = "1920x1080@1"
 local WINDOWS = { { 2662, 2089, 0.7353 }, { 1920, 1080, 1.0 }, { 3840, 2160, 1.0 } }
 local SCALES = { 1, 1.5, 2.2 }
+-- (2.9.0, any size) the size sweep (--sizes): the Window size slider goes from 0.6 to 1.6 and the size card picks 0.8, 1 or 1.25; the
+-- driving window has its own Small 0.8 and Large 1.25 (UI.DRIVE_SIZES) on top of the big button's size
+local SIZE_STEPS = { "0.6", "0.75", "0.85", "1", "1.15", "1.3", "1.6" }
+local SIZE_WINDOW = "1920x1080@%s,ui0.71"
+local SIZE_NAMED = { "1366x768@0.8", "2560x1440@1.25,ui0.53" }
+local SIZE_DRIVE = { "1920x1080@1,ui0.71,drive0.8", "1920x1080@1,ui0.71,drive1.25" }
+local DRIVE_SCREENS = "float_,chat_float,login_,button_,console_,size_card_drive,settings_drive_size"
 local QUICK = { "2662x2089@1", "1920x1080@2.2" }
 
 -- which shots a Wuber file draws (a Lua pattern on the path -> shot id prefixes; side:<x> = the lab's side).
@@ -204,6 +223,26 @@ do
 			for _, win in ipairs({ "1920x1080", "2662x2089" }) do
 				for _, sc in ipairs({ "0.65", "0.8", "1.15" }) do opt.configs[#opt.configs + 1] = win .. "@" .. sc end
 			end
+		elseif a == "--sizes" then -- (2.9.0, any size) the size sweep, or the parts of it named (0.6,1.3,named,drive)
+			opt.sizes = { steps = {}, named = false, drive = false }
+			local v = args[i + 1]
+			if v and not v:match("^%-%-") then
+				i = i + 1
+				for part in v:gmatch("[^,%s]+") do
+					if part == "named" then opt.sizes.named = true
+					elseif part == "drive" then opt.sizes.drive = true
+					else
+						local known = false
+						for _, s in ipairs(SIZE_STEPS) do if tonumber(s) == tonumber(part) then opt.sizes.steps[#opt.sizes.steps + 1] = s known = true end end
+						if not known then die("--sizes [" .. table.concat(SIZE_STEPS, ",") .. ",named,drive] (" .. part .. ")") end
+					end
+				end
+			else
+				for _, s in ipairs(SIZE_STEPS) do opt.sizes.steps[#opt.sizes.steps + 1] = s end
+				opt.sizes.named, opt.sizes.drive = true, true
+			end
+		elseif a == "--few-screens" then opt.fewScreens = true -- (2.9.0, any size) the languages pass: the usual screens for every language
+		elseif a == "--size-lang" then opt.sizeLangChild = true -- (a child of --sizes --languages-only: tests/layout/run.lua Run.sizeLang)
 		elseif a == "--stretch" then opt.stretch = tonumber(args[i + 1]) i = i + 1
 			if not opt.stretch or opt.stretch <= 0 then die("--stretch N (percent wider, e.g. 15 or 30)") end
 		elseif a == "--locale" then opt.locale = args[i + 1] i = i + 1 -- (localisation) the client's language, e.g. deDE
@@ -266,13 +305,15 @@ opt.lab = (opt.lab or os.getenv("WUBER_LAB_DIR") or (root .. "/lab/WuberLab")):g
 if not io.open(root .. "/tests/harness.lua", "r") then die("can't find the checkout (no " .. root .. "/tests/harness.lua)") end
 
 local function parseConfig(s)
-	local w, h, sc, uis = tostring(s):match("^(%d+)x(%d+)@([%d.]+),?u?i?([%d.]*)$")
-	if not w then die("--config WxH@scale[,uiN], e.g. 1920x1080@1.5 or 1920x1080@1.15,ui0.71 (" .. tostring(s) .. ")") end
+	-- (2.9.0, any size) ",driveN" after the rest: the driving window's own size (W.db.miniScale: 0.8 Small, 1.25 Large)
+	local head, drive = tostring(s):match("^(.-),drive([%d.]+)$")
+	local w, h, sc, uis = (head or tostring(s)):match("^(%d+)x(%d+)@([%d.]+),?u?i?([%d.]*)$")
+	if not w or (head and not tonumber(drive)) then die("--config WxH@scale[,uiN][,driveN], e.g. 1920x1080@1.5, 1920x1080@1.15,ui0.71 or 1920x1080@1,ui0.71,drive0.8 (" .. tostring(s) .. ")") end
 	w, h, sc = tonumber(w), tonumber(h), tonumber(sc)
 	local ui = 1.0
 	for _, win in ipairs(WINDOWS) do if win[1] == w and win[2] == h then ui = win[3] end end
 	if tonumber(uis) then ui = tonumber(uis) end -- (job 2885) the game's UI scale given on the command line (1920x1080@1.15,ui0.71)
-	return { w = w, h = h, ui = ui, scale = sc, id = s }
+	return { w = w, h = h, ui = ui, scale = sc, drive = tonumber(drive), id = s }
 end
 
 -- the screens a list of changed files draws: a list of selectors, or nil = every shot
@@ -319,7 +360,7 @@ local function runChild(cfgText)
 	if not opt.noTopmost then dofile(root .. "/tests/layout/topmost.lua").wrap(H, E) end
 	if opt.daylightChild then return assert(loadfile(root .. "/tests/layout/daylight.lua"))(H, E, root).config(cfg, {}) end
 	local Run = assert(loadfile(root .. "/tests/layout/run.lua"))(H, E, root)
-	local res = Run.config(cfg, { screens = opt.screens, scenes = not opt.noScenes, verbose = opt.verbose, stretch = opt.stretch, locale = opt.locale, textRule = opt.textRule, probe = opt.probe, labels = opt.labelsOut ~= nil })
+	local res = Run.config(cfg, { screens = opt.screens, scenes = not opt.noScenes, verbose = opt.verbose, stretch = opt.stretch, locale = opt.locale, textRule = opt.textRule, probe = opt.probe, labels = opt.labelsOut ~= nil, sizeLang = opt.sizeLangChild })
 	if res.probeNote then res.notes[#res.notes + 1] = res.probeNote end
 	return res
 end
@@ -410,7 +451,19 @@ if opt.files then
 end
 
 local configs = {}
-if #opt.configs > 0 then configs = opt.configs
+local sizeLang -- (2.9.0, any size) --sizes with --languages-only or --locales: the window sizes the languages pass runs at
+if opt.sizes then
+	for _, s in ipairs(opt.sizes.steps) do configs[#configs + 1] = SIZE_WINDOW:format(s) end
+	if opt.languagesOnly or opt.locales then
+		if #configs == 0 then die("--sizes with --languages-only needs a window size (" .. table.concat(SIZE_STEPS, ",") .. ")") end
+		sizeLang = configs
+	else
+		if opt.sizes.named then for _, c in ipairs(SIZE_NAMED) do configs[#configs + 1] = c end end
+		if opt.sizes.drive then for _, c in ipairs(SIZE_DRIVE) do configs[#configs + 1] = c end end
+		for i, c in ipairs(opt.configs) do table.insert(configs, i, c) end -- the runs named with --config, first
+		opt.noDaylight, opt.noRoutes, opt.noLanguages = true, true, true
+	end
+elseif #opt.configs > 0 then configs = opt.configs
 elseif opt.quick then configs = QUICK
 else
 	for _, win in ipairs(WINDOWS) do
@@ -443,14 +496,17 @@ local function childCmd(cfg)
 	local parts = { q(LUA), q(SCRIPT), "--child", cfg }
 	if isDay then parts[#parts + 1] = "--daylight-child" end
 	if opt.screens then parts[#parts + 1] = "--screen" parts[#parts + 1] = q(table.concat(opt.screens, ","))
-	elseif langLoc and not langFull and not FULL_LOCALES[langLoc] then parts[#parts + 1] = "--screen" parts[#parts + 1] = q(LANG_SCREENS) end
+	elseif langLoc and not langFull and (opt.fewScreens or not FULL_LOCALES[langLoc]) then parts[#parts + 1] = "--screen" parts[#parts + 1] = q(LANG_SCREENS)
+	elseif cfg:find(",drive", 1, true) then parts[#parts + 1] = "--screen" parts[#parts + 1] = q(DRIVE_SCREENS) end -- (2.9.0) the shots that show the driving window
 	if opt.wuber then parts[#parts + 1] = "--wuber" parts[#parts + 1] = q(opt.wuber) end
 	parts[#parts + 1] = "--lab" parts[#parts + 1] = q(opt.lab)
 	if opt.noScenes then parts[#parts + 1] = "--no-scenes" end
 	if opt.noTopmost then parts[#parts + 1] = "--no-topmost" end
 	if opt.stretch then parts[#parts + 1] = "--stretch" parts[#parts + 1] = tostring(opt.stretch)
-	elseif langLoc and not opt.noMargin and FitKnown.STRETCH[langLoc] then parts[#parts + 1] = "--stretch" parts[#parts + 1] = tostring(FitKnown.STRETCH[langLoc]) end
+	-- (2.9.0, any size) a language at another window size runs without the margin: its words as wide as that size draws them
+	elseif langLoc and not opt.noMargin and not sizeLang and FitKnown.STRETCH[langLoc] then parts[#parts + 1] = "--stretch" parts[#parts + 1] = tostring(FitKnown.STRETCH[langLoc]) end
 	if opt.locale or langLoc then parts[#parts + 1] = "--locale" parts[#parts + 1] = langLoc or opt.locale end
+	if langLoc and sizeLang then parts[#parts + 1] = "--size-lang" end
 	if opt.labelsOut then parts[#parts + 1] = "--collect-labels" parts[#parts + 1] = "1" end
 	if opt.textRule then parts[#parts + 1] = "--text-rule" parts[#parts + 1] = opt.textRule end
 	if opt.probe then parts[#parts + 1] = "--probe" parts[#parts + 1] = q(opt.probe) end
@@ -485,7 +541,10 @@ local results = {}
 local pending = {}
 for i, c in ipairs(configs) do pending[i] = c end
 if runDaylight then pending[#pending + 1] = "daylight:" .. DAYLIGHT_CFG end
-for _, l in ipairs(langRuns) do pending[#pending + 1] = "lang:" .. l .. ":" .. LANG_CFG end
+for _, l in ipairs(langRuns) do
+	for _, c in ipairs(sizeLang or { LANG_CFG }) do pending[#pending + 1] = "lang:" .. l .. ":" .. c end
+end
+local langRunCount = #langRuns * #(sizeLang or { LANG_CFG })
 local jobs = opt.jobs or math.min(#pending, 4)
 local running = {}
 local function startNext()
@@ -549,7 +608,7 @@ for _, r in ipairs(results) do
 					order[#order + 1] = k
 				end
 				m.n = m.n + 1
-				m.scales[tostring(cfg.scale)] = true
+				m.scales[tostring(cfg.scale) .. (cfg.drive and ("/drive" .. cfg.drive) or "")] = true
 				m.wins[cfg.w .. "x" .. cfg.h] = true
 			end
 		elseif f[1] == "WORDS" then
@@ -574,7 +633,8 @@ end
 -- (only on an unfiltered pass: a --screen or --files tour starts at another screen and can reach other states, so a line not seen there
 -- proves nothing)
 local fitStale = {}
-if fitJ and not opt.screens and not opt.files then fitStale = fitJ.stale(ranLoc) end
+-- (2.9.0, any size) nor at another window size: a line known at the gate's own size and margin may well fit elsewhere
+if fitJ and not opt.screens and not opt.files and not sizeLang and not opt.fewScreens then fitStale = fitJ.stale(ranLoc) end
 
 local function keys(t)
 	local out = {}
@@ -691,7 +751,7 @@ do
 	io.stderr:write("layout-check: problems per kind: " .. (#kinds > 0 and table.concat(kinds, " ") or "none") .. "\n")
 end
 io.stderr:write(("layout-check: %d runs (%s), %d shots, %d problems, %d known (reported, not failing: --known), %d allowed, %d Lua errors in the fake game, %d broken, %d s%s\n")
-	:format(#configs + #langRuns, table.concat(configs, " ") .. (#langRuns > 0 and ((#configs > 0 and " " or "") .. "languages: " .. table.concat(langRuns, ",")) or ""), shots, bad, knownN, allowedN, #errors, #broken, secs, opt.screens and (", screens " .. table.concat(opt.screens, ",")) or ""))
+	:format(#configs + langRunCount, table.concat(configs, " ") .. (#langRuns > 0 and ((#configs > 0 and " " or "") .. "languages: " .. table.concat(langRuns, ",")) or ""), shots, bad, knownN, allowedN, #errors, #broken, secs, opt.screens and (", screens " .. table.concat(opt.screens, ",")) or ""))
 for _, f in ipairs(failed) do io.stderr:write("layout-check: could not run " .. f .. "\n") end
 if shots == 0 and #failed == 0 then
 	io.stderr:write("layout-check: no shot was taken (--screen " .. table.concat(opt.screens or {}, ",") .. " matches none? --list shows the ids)\n")

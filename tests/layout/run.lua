@@ -1,7 +1,7 @@
 -- The layout checker's runs (tools/layout-check.lua): one game window and Wuber size, the photo
 -- tour of Wuber Lab with E.check at every shot, then the late-font scenes (the font arrives after login).
 --   local Run = dofile("tests/layout/run.lua")(H, E, root)
---   Run.config({ w, h, ui, scale }, { screens = { "trips", "side:driver" }, scenes = true })
+--   Run.config({ w, h, ui, scale[, drive] }, { screens = { "trips", "side:driver" }, scenes = true })
 --     -> { hits, errors, broken, notes, words, shots, secs }   (words: { shot, n, budget, kind } per tour shot: the word rule)
 --   errors: Lua errors in the fake game; broken: the run itself went wrong (the checker threw, the tour did not
 --   finish, a screen errored or a wanted screen got no shot); notes: the rest (a page that doesn't unfold here)
@@ -80,6 +80,11 @@ local function sizes(c, cfg)
 	end
 	local DR = W.Drive
 	if DR and type(DR.SetScale) == "function" then pcall(DR.SetScale, cfg.scale) end
+	-- (2.9.0, any size) the driving window's own size (cfg.drive: 0.8 Small, 1.25 Large), saved as the size card saves it
+	if cfg.drive then
+		W.db.miniScale = cfg.drive ~= 1 and cfg.drive or nil
+		if type(W.Fire) == "function" then pcall(W.Fire, "SETTINGS", "miniScale") end
+	end
 	if W.UI and type(W.UI.ApplyScale) == "function" then pcall(W.UI.ApplyScale) end
 end
 
@@ -105,6 +110,13 @@ local function allowed(shot, h)
 			if a.known then return a.known, true end
 			return a.reason or "allowed"
 		end
+	end
+	-- (2.9.0, any size) a language at another window size (tools/layout-check.lua --sizes --languages-only): which row lies across
+	-- the top or bottom edge of a list that scrolls changes with every size and language (the rows above are a line taller or
+	-- shorter), and the row is whole once scrolled. Those edges are judged at the gate's own size, by the entries above and the
+	-- known list; here only what no scrolling mends is: a text cut short, overlapping, off the screen, or cut at a side
+	if Run.sizeLang and h.kind == "clipped" and h.scrolled then
+		return "the size sweep in the languages: a scrolled list's top or bottom edge (whole once scrolled; judged at the gate's own size)"
 	end
 	return nil
 end
@@ -370,6 +382,7 @@ function Run.config(cfg, opts)
 	local res = { hits = {}, errors = {}, broken = {}, notes = {}, words = {}, shots = 0, screens = opts.screens }
 	TL.STRETCH = opts.stretch and (1 + opts.stretch / 100) or 1 -- (tools/layout-check.lua --stretch N)
 	Run.locale = opts.locale -- (tools/layout-check.lua --locale xxYY) the clients' language
+	Run.sizeLang = opts.sizeLang and true or nil -- (2.9.0, any size) a language at another window size: allowed() above
 	-- (job 2893) --text-rule flat: the first draft's flat 6%; --probe <fixture>: what a probe run measured decides "cut" for the strings it measured
 	-- (tests/lib/probe_learn.lua); opts.collect(fs, t, name): called for every shown text (tools/rec/probe-labels.lua)
 	TL.FLAT = opts.textRule == "flat" or nil
