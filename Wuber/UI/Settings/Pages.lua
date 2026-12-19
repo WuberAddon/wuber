@@ -3,7 +3,7 @@
 --   small helpers split out of UI.Settings.Panel (a pure move, no change in what anything does).
 -- API: UI.HELP_TITLE, UI.HELP, UI.HELP_FOOTER (the text of the Help page)
 -- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.creditsInfo, Mod.layoutCredits, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
---   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen, Mod.winHeightRow, Mod.syncWinHeight, Mod.fxRow, buildOptionsPage
+--   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen, Mod.winHeightRow, Mod.syncWinHeight, Mod.sizeRow, Mod.syncSizes, Mod.fxRow, buildOptionsPage
 -- Pages (design 2, N): st.pages is one frame the size of the window that cuts its children off; Settings, Help and
 --   a section are pushed into it (A.Push) and popped (A.PopPage). In combat the swap is at once (opts.secure).
 -- Options page: at login one plain frame "WuberOptionsPage" goes into the game's Options > AddOns list when the client
@@ -141,6 +141,38 @@ function Mod.syncWinHeight()
 	local v = db().winHeight == "tall" and "tall" or "normal"
 	if seg.value ~= v and seg.SetValue then seg:SetValue(v, true) end
 end
+
+-- (2.9.0) "Size": the window's size by name, as the size card asks it (UI.SetSize); one click, the window changes at once.
+-- The Window size slider under it stays for any size between.
+function Mod.sizeRow(parent, y)
+	local sizeTip = W.L["Small, Medium and Large are fixed sizes, and the game's own UI scale makes them smaller or bigger with the rest of your interface. Fit my screen picks a size for your screen by itself."]
+	local fitTip = W.L["A size made for your screen by itself."]
+	local sr
+	sr, y = RowsMod.row(parent, y, W.L["Size"], W.L["Small, Medium, Large, or a size made for your screen."], sizeTip, 84)
+	local seg = RowsMod.segmented(sr, {
+		{ value = "small", label = W.L["Small"], tip = sizeTip },
+		{ value = "medium", label = W.L["Medium"], tip = sizeTip },
+		{ value = "large", label = W.L["Large"], tip = sizeTip },
+		{ value = "fit", label = W.L["Fit my screen"], tip = fitTip },
+	}, UI.SizeChoice and UI.SizeChoice() or "fit", function(v)
+		if UI.SetSize then UI.SetSize(v) end
+	end, INNER - 12, 30, { byLabel = true, pad = 6 })
+	seg:SetPoint("BOTTOMLEFT", sr, "BOTTOMLEFT", 6, 12)
+	st.controls.sizeChoice = seg
+	return y
+end
+
+-- (2.9.0) the sizes by name show the saved ones (the window's, the driving window's), wherever they were set; the slider too
+function Mod.syncSizes()
+	local c = st.controls or {}
+	if c.sizeChoice and UI.SizeChoice and c.sizeChoice.value ~= UI.SizeChoice() then c.sizeChoice:SetValue(UI.SizeChoice()) end
+	local dsz = c["drive.miniSize"]
+	if dsz and UI.DriveSizeChoice and dsz.value ~= UI.DriveSizeChoice() then dsz:SetValue(UI.DriveSizeChoice()) end
+	if c.scale and not c.scale.pending and Mod.scaleNow and math.abs((c.scale.value or 0) - Mod.scaleNow()) > 0.001 then c.scale:Set(Mod.scaleNow()) end
+end
+W.Listen("SETTINGS", function(key)
+	if (key == "scale" or key == "miniScale") and st.panel then Mod.syncSizes() end
+end)
 
 function Mod.winHeightRow(parent, y)
 	local tip = W.L["Tall makes the window taller so lists show more rows, within your screen height."]

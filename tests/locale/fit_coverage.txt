@@ -277,6 +277,7 @@ drawn	Choose
 drawn	Classic
 drawn	Clean pickup
 drawn	Clear
+drawn	Click a size: the window changes at once. You can change it any time in Settings, This window.
 drawn	Click to help
 drawn	Clickers
 drawn	Clickers available
@@ -338,6 +339,8 @@ drawn	Drivers: %s
 drawn	Drivers: Settings, Driving has "Skip requests that offer less than my price" and "Lowest price I accept". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console.
 drawn	Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players' Wuber reads it.
 drawn	Driving
+drawn	Driving window size
+drawn	Driving window: the console under your big button.
 drawn	Driving: %s · %s · %s today
 drawn	EU
 drawn	Each ruleset is its own world. You only see your own.
@@ -378,6 +381,7 @@ drawn	First Shift
 drawn	First Tip
 drawn	First fare!
 drawn	First picked up: %s, %s
+drawn	Fit my screen
 drawn	Five in a Shift
 drawn	Fix first
 drawn	Flight map %d of %d
@@ -428,6 +432,7 @@ drawn	Home · %s · %s %s
 drawn	Hour Saver
 drawn	How Wuber finds drivers
 drawn	How Wuber's messages went this session, as counts only: no player names. Wuber never sends this anywhere. Copy it and paste it where you like, for example the Wuber Discord, to help make Wuber faster.
+drawn	How big should Wuber be?
 drawn	How the shift's gold is split
 drawn	How whispers leave
 drawn	Hungry? Thirsty? Our gnome courier is on it: press Order food or Order water, and a Mage delivers.
@@ -457,6 +462,7 @@ drawn	Kalimdor
 drawn	Keep this window open to summon. The big button is set to show only in Wuber.
 drawn	Key for the big button
 drawn	Knows a quicker way. Always.
+drawn	Large
 drawn	Last ride: %d rider to go
 drawn	Last ride: %d riders to go
 drawn	Leave
@@ -484,6 +490,7 @@ drawn	Map pins %s · minimap %s
 drawn	Mark as paid
 drawn	Marks this summon paid at no charge
 drawn	Me
+drawn	Medium
 drawn	Memory usage isn't available right now.
 drawn	Messages
 drawn	Money and where you are
@@ -768,12 +775,15 @@ drawn	Show sellers heard in chat
 drawn	Show shades on other players
 drawn	Showing what riders want
 drawn	Shown on the end-of-shift card.
+drawn	Size
 drawn	Skip
 drawn	Skip for now
 drawn	Skip requests that offer less than my price
 drawn	Skip the boat? %s summons to %s · %s.
 drawn	Skip the zeppelin? %s summons to %s · %s.
 drawn	Skip: I'm happy with the defaults
+drawn	Small
+drawn	Small, Medium, Large, or a size made for your screen.
 drawn	Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory.
 drawn	Someone asks for a Mage portal to a place you summon to. A summon gets them there too. Answer them as well?
 drawn	Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?
@@ -845,6 +855,7 @@ drawn	The %s costs nothing, %s slower
 drawn	The %s costs nothing, about %s slower
 drawn	The Group Finder is not available
 drawn	The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent.
+drawn	The console under the big button.
 drawn	The driver's summon is finishing...
 drawn	The portal is up
 drawn	The same setting brings up your next rider sooner.

@@ -359,7 +359,7 @@ local DR_SINKS = { "Send", "Whisper", "Ring", "BellAlert", "Tick", "QueueTick", 
 local W_HOLD = { "FlushQueue" }
 local DR_HOLD = { "FlushComm" }
 -- no toasts or celebration cards over the shots
-local UI_SINKS = { "Toast", "Celebrate", "ShowNextPop" }
+local UI_SINKS = { "Toast", "Celebrate", "ShowNextPop", "MaybeSize" } -- (2.9.0) MaybeSize: the size card (a scene shows it itself)
 
 -- game events Wuber does not hear while the tour runs
 -- (review) and a real trade or summon: Wuber holds demo data while the tour runs, so it must not see
@@ -405,6 +405,9 @@ local function quiet(W)
 	if type(W.UI) == "table" then
 		for _, n in ipairs(UI_SINKS) do if fn(W.UI, n) then stub(W.UI, n, function() end) end end
 	end
+	-- (2.9.0) the size card up from before the tour goes away for it (UI.MaybeSize, sunk above, brings it back after)
+	local coach = fn(W, "Mod") and W.Mod("UI.Coach") or nil
+	if type(coach) == "table" and fn(coach, "hideSize") then pcall(coach.hideSize, false) end
 	local bird = fn(W, "Mod") and W.Mod("UI.Bird") or nil
 	if type(bird) == "table" and fn(bird, "ShowHelperNudge") then stub(bird, "ShowHelperNudge", function() return true end) end
 	if type(W.net) == "table" then stub(W.net, "rejoined", true) end

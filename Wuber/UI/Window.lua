@@ -117,14 +117,10 @@ local function fitScale()
 end
 
 -- (2.6.5) Small game windows: with no size chosen, the whole phone (at its Normal height) takes at most 36% of the
--- screen's width on a short screen (1280x720 or 1366x768 at UI scale 1), a share that grows to the whole width on a
--- tall one (T.ScreenShare). Never under PHONE_MIN (its smallest texts stay readable), unless the screen itself is
--- smaller still (fitScale). A size the player picked wins over this.
--- (2.9.0) and at most 66% of the screen's height on every screen (it was 78% on a short one, growing to the whole
--- height on a tall one). The old growth undid the game's UI scale: at 1080p, UI scale 1 drew the phone at 78% of the
--- screen, 0.9 at 82% and 0.8 at 79%, so a player who lowered the UI scale saw Wuber stay as big or grow. Now (with
--- UI.DEFAULT_SCALE 0.9): 68% at UI scale 1 (PHONE_MIN holds it), 66% at 0.9, 62% at 0.8, 55% at 0.71, 49% at 0.64.
-local PHONE_SHARE_SHORT, PHONE_SHARE_TALL, PHONE_MIN = { 0.36, 0.66 }, { 1, 0.66 }, 0.8
+-- screen's width and 78% of its height on a short screen (1280x720 or 1366x768 at UI scale 1), a share that grows to
+-- the whole screen on a tall one (T.ScreenShare), so big screens keep 1.15. Never under PHONE_MIN (its smallest
+-- texts stay readable), unless the screen itself is smaller still (fitScale). The Window size slider wins over this.
+local PHONE_SHARE_SHORT, PHONE_SHARE_TALL, PHONE_MIN = { 0.36, 0.78 }, { 1, 1 }, 0.8
 local function shareScale()
 	local T = W.Theme
 	local s = T and T.ScreenShare and T.ScreenShare(PHONE_W, KitMod.WIN_H + KitMod.PhoneH() - KitMod.WinH(), PHONE_SHARE_SHORT, PHONE_SHARE_TALL)
@@ -203,14 +199,13 @@ local function applyScale()
 end
 UI.ApplyScale = applyScale
 
--- Round two saved 1.0 as "the usual size": that is now 1.15 (only once, only that value). (2.9.0) 1.15 written out: the
--- usual size of that time, not today's default.
+-- Round two saved 1.0 as "the usual size": that is now 1.15 (only once, only that value).
 function UI.MigrateScale()
 	local db = W.db
 	if type(db) ~= "table" then return end
 	if (N(db.scaleV) or 1) >= 2 then return end
 	local s = N(db.scale)
-	if s and math.abs(s - 1) < 0.001 then db.scale = 1.15 end
+	if s and math.abs(s - 1) < 0.001 then db.scale = UI.DEFAULT_SCALE end
 	db.scaleV = 2
 end
 

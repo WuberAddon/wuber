@@ -89,6 +89,10 @@ local LIST = {
 	-- the word rule (tests/layout/words.lua): shots over their word budget on 22 Nov, the most words at any size.
 	-- Delete an entry when its rewrite lands (the rule then guards it). Never raise a budget to hide a shot.
 	{ kind = "words", screen = "^bird/", known = "17 words today, budget 12: waits for its rewrite (the word rule, plan 3)" },
+	-- (2.9.0) the settings_drive_size scene is the first to scroll Driving down to these older rows in the nine languages:
+	-- the Lock the big button row's name under its Reset place pill (frFR, esES) and the Test pill's word (koKR), both as on main
+	{ kind = "under", screen = "^settings_drive_size/", what = "^Rows%.lua:%d+%(Tokens%.lua%) label ", detail = "Rows%.lua:%d+%(Widgets%.lua%) Button", known = "older Driving rows, untouched by the size rows: the Lock the big button name runs under Reset place in French and Spanish" },
+	{ kind = "cut", screen = "^settings_drive_size/", what = "^Rows%.lua:%d+%(Tokens%.lua%) label ", known = "older Driving row, untouched by the size rows: the Test pill's Korean word is cut" },
 	{ kind = "words", screen = "^button_portal/", known = "126 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^button_summoning/", known = "123 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^button_waiting/", known = "128 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },

@@ -4699,6 +4699,7 @@ return {
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "tracker" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "worldmap" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	-- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "chat_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_usual" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "tipcard" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -4825,4 +4826,62 @@ return {
 	{ id = "Drive <Button> @Window.lua", screen = "settings_guild_seen" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[circle] <Button> @Minimap.lua", screen = "settings_guild_seen" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Clickers <Button> @Window.lua", screen = "settings_guild_seen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "size_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "size_card_drive" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "settings_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "settings_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "settings_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "settings_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "settings_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "settings_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "settings_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "settings_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "settings_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "settings_drive_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "settings_drive_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "settings_drive_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "settings_drive_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "settings_drive_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "settings_drive_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "settings_drive_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "settings_drive_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "settings_drive_size" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

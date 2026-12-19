@@ -43,35 +43,14 @@ local function rider(saved, o)
 	return w, r
 end
 
-test("size 2.9.0: the default size is 0.9 on a 1080-unit screen; a saved size is never changed", function()
+test("size 2.9.0: a saved size is never changed; no saved size is Fit my screen", function()
 	local w, r = rider()
-	near(r.W.UI.WantedScale(), 0.9, "default at UI scale 0.71 (1080 units)")
 	eq(r.W.UI.SizeChoice(), "fit", "no size saved: Fit my screen")
 	T.clean(w)
-	local w2, r2 = rider({ coach = true, scale = 1.15, scaleV = 2 })
-	near(r2.W.UI.WantedScale(), 1.15, "a saved 1.15 stays")
-	eq(r2.W.UI.SizeChoice(), "custom", "1.15 is none of the named sizes")
+	local w2, r2 = rider({ coach = true, scale = 1.2, scaleV = 2 })
+	near(r2.W.UI.WantedScale(), 1.2, "a saved 1.2 stays")
+	eq(r2.W.UI.SizeChoice(), "custom", "1.2 is none of the named sizes")
 	T.clean(w2)
-end)
-
-test("size 2.9.0: the default's share of the screen shrinks as the game's UI scale goes down (it grew from 0.9 to 0.8 before)", function()
-	local last
-	for _, sh in ipairs({ 768, 853, 960, 1080, 1200 }) do
-		local w, r = rider(nil, { screenW = math.floor(sh * 16 / 9), screenH = sh })
-		local share = r.W.UI.WantedScale() * r.W.UI.PHONE.h / sh
-		ok(share <= 0.69, "at most 68% of the screen's height at " .. sh .. ": " .. share)
-		if last then ok(share < last, sh .. " units: a smaller share than the screen before (" .. share .. " < " .. last .. ")") end
-		last = share
-		T.clean(w)
-	end
-end)
-
-test("size 2.9.0: round two's saved 1.0 still becomes 1.15, not today's default", function()
-	local w, r = rider({ coach = true, scale = 1 })
-	r.W.db.scale, r.W.db.scaleV = 1, nil
-	r.W.UI.MigrateScale()
-	near(r.W.db.scale, 1.15, "migrated")
-	T.clean(w)
 end)
 
 test("size 2.9.0: the size card shows once beside the window; a size applies at once; Done ends it for good", function()

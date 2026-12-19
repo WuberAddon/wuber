@@ -455,20 +455,25 @@ end)
 -- Small / Medium / Large / Fit my screen apply at once (UI.SetSize); a Warlock (or a crew member) picks the driving
 -- window's size too (UI.SetDriveSize). Done or the x end it for good, and so does closing the window after a pick; a
 -- fight, a cinematic, a ride or closing the window put it away for now (the next open brings it back). It never holds
--- a ride up, and waits its turn with the first-open guide and the login tip card (UI.MayOpen("size"), rank 4).
+-- a ride up and is last in line (UI.MayOpen("size"), rank 13): it waits for every other card and for the first-open
+-- guide, and steps aside (comes back later) when one of them comes while it shows. It keeps off the big button.
 ---------------------------------------------------------------------------
 
 local SIZE = { w = 320, pad = 14, gap = 16, look = 1 }
 
-local function sizeChoices() return {
+local function sizeChoices()
+	local fitTip = W.L["A size made for your screen by itself."]
+	return {
 	{ value = "small", label = W.L["Small"] },
 	{ value = "medium", label = W.L["Medium"] },
 	{ value = "large", label = W.L["Large"] },
-	{ value = "fit", label = W.L["Fit my screen"], tip = W.L["A size made for your screen by itself."] },
+	{ value = "fit", label = W.L["Fit my screen"], tip = fitTip },
 } end
-local function driveChoices() return {
+local function driveChoices()
+	local medTip = W.L["The big button's own size."]
+	return {
 	{ value = "small", label = W.L["Small"] },
-	{ value = "medium", label = W.L["Medium"], tip = W.L["The big button's own size."] },
+	{ value = "medium", label = W.L["Medium"], tip = medTip },
 	{ value = "large", label = W.L["Large"] },
 } end
 
@@ -488,26 +493,66 @@ local function drivesToo()
 	return role == "driver" or role == "helper"
 end
 
--- beside the window: right of the handset, else left of it, else under the top of the screen; in UIParent units
+-- the big button, its console, the minimap, the action bars and party frames where they show: { left, right, bottom, top }
+-- in UIParent units
+local function buttonBoxes(ue)
+	local out = {}
+	for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "Minimap" }) do
+		local g = rawget(_G, name)
+		if type(g) == "table" and W.Plain(Try(g, "IsVisible")) == true then
+			local l, r, b, t, e = N(Try(g, "GetLeft")), N(Try(g, "GetRight")), N(Try(g, "GetBottom")), N(Try(g, "GetTop")), N(Try(g, "GetEffectiveScale"))
+			if l and r and b and t and e then out[#out + 1] = { l * e / ue, r * e / ue, b * e / ue, t * e / ue } end
+		end
+	end
+	-- and the game's bars and party frames, Daylight UI's too (UI.HudBoxes, the toasts' list)
+	if type(UI.HudBoxes) == "function" then
+		local okh, hud = pcall(UI.HudBoxes)
+		if okh and type(hud) == "table" then for _, bx in ipairs(hud) do out[#out + 1] = bx end end
+	end
+	return out
+end
+
+-- beside the window: right of the handset, else left of it (at its top, else at its bottom), else at the top or the
+-- bottom of the screen: the spot that covers least, the window first of all, then all of buttonBoxes; in UIParent units
 local function placeSize(f)
 	local win = ui.win
 	local ue, we = N(Try(UIParent, "GetEffectiveScale")), win and N(Try(win, "GetEffectiveScale"))
-	local sw = N(Try(UIParent, "GetWidth")) or 0
-	local l, r, t = win and N(Try(win, "GetLeft")), win and N(Try(win, "GetRight")), win and N(Try(win, "GetTop"))
-	f:ClearAllPoints()
-	if l and r and t and ue and we and ue > 0 then
+	local sw, sh = N(Try(UIParent, "GetWidth")) or 0, N(Try(UIParent, "GetHeight")) or 0
+	local l, r, t, b = win and N(Try(win, "GetLeft")), win and N(Try(win, "GetRight")), win and N(Try(win, "GetTop")), win and N(Try(win, "GetBottom"))
+	local h = N(f:GetHeight()) or 200
+	local spots, winBox = {}, nil
+	if l and r and t and b and ue and we and ue > 0 then
 		local k = we / ue
 		local edge = ((N((UI.PHONE or {}).bezel) or 0) * k) + SIZE.gap
-		local top = (t + (N((UI.PHONE or {}).status) or 0)) * k
-		if r * k + edge + SIZE.w <= sw - 8 then
-			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r * k + edge, top)
-			return
-		elseif l * k - edge - SIZE.w >= 8 then
-			f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", l * k - edge, top)
-			return
+		local top = math.min(sh - 8, (t + (N((UI.PHONE or {}).status) or 0)) * k)
+		local low = math.max(h + 8, b * k + h)
+		winBox = { l * k - edge + SIZE.gap, r * k + edge - SIZE.gap, b * k, top }
+		for _, x in ipairs({ r * k + edge, l * k - edge - SIZE.w }) do
+			if x >= 8 and x + SIZE.w <= sw - 8 then
+				spots[#spots + 1] = { x, top }
+				spots[#spots + 1] = { x, low }
+			end
 		end
 	end
-	f:SetPoint("TOP", UIParent, "TOP", 0, -80)
+	spots[#spots + 1] = { (sw - SIZE.w) / 2, sh - 80 }
+	spots[#spots + 1] = { (sw - SIZE.w) / 2, h + 120 }
+	spots[#spots + 1] = { 8, sh - 80 }
+	spots[#spots + 1] = { sw - SIZE.w - 8, sh - 80 }
+	local boxes = (ue and ue > 0) and buttonBoxes(ue) or {}
+	local function over(s, bx)
+		local w = math.min(s[1] + SIZE.w, bx[2]) - math.max(s[1], bx[1])
+		local hh = math.min(s[2], bx[4]) - math.max(s[2] - h, bx[3])
+		return (w > 0 and hh > 0) and w * hh or 0
+	end
+	local pick, best = spots[1], math.huge
+	for _, s in ipairs(spots) do
+		local cost = winBox and over(s, winBox) * 100 or 0
+		for _, bx in ipairs(boxes) do cost = cost + over(s, bx) end
+		if cost < best then pick, best = s, cost end
+		if cost == 0 then break end
+	end
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pick[1], pick[2])
 end
 
 local function layoutSize(f)
@@ -625,7 +670,9 @@ local function maybeSize()
 			hideSize(f.picked)
 			return
 		end
-		if rideActive() or KitMod.inCombat() then
+		-- (a ride, a fight, the first-open guide or another card that came by itself: it steps aside and comes back later)
+		local other = type(UI.OtherCardUp) == "function" and UI.OtherCardUp("WuberSizeCard") or nil
+		if rideActive() or KitMod.inCombat() or ui.coaching or other then
 			hideSize(false)
 			return sizeLater()
 		end
@@ -643,7 +690,7 @@ function UI.SizeCard() return ui.sizeCard end
 function UI.EndSize() hideSize(true) end
 
 W.Listen("PAGE", function()
-	if ui.win and ui.win:IsShown() then maybeSize() end
+	if ui.win and ui.win:IsShown() then UI.MaybeSize() end
 end)
 W.Listen("MAYOPEN_CLOSED", function()
 	if not ui.sizeUp then return end
@@ -655,17 +702,19 @@ local function hookWindow()
 	local win = ui.win
 	if ui.sizeHooked or not (win and type(win.HookScript) == "function") then return end
 	ui.sizeHooked = true
-	pcall(win.HookScript, win, "OnShow", function() W.After(0.5, function() W.Safe("size card", maybeSize) end) end)
+	pcall(win.HookScript, win, "OnShow", function() W.After(0.5, function() W.Safe("size card", UI.MaybeSize) end) end)
 end
 W.OnLogin(function()
 	W.After(0, hookWindow)
 	W.After(3, function()
 		hookWindow()
-		W.Safe("size card", maybeSize)
+		W.Safe("size card", UI.MaybeSize)
 	end)
 end)
 
 -- internals other modules use (bound at load by later modules, or called late)
+-- (2.9.0) the size card's own show and hide: the layout scenes call them (the Lab's tour sinks UI.MaybeSize, the way in)
+Mod.maybeSize, Mod.hideSize = maybeSize, hideSize
 Mod.maybeCoach = maybeCoach
 Mod.stopCoachForNow = stopCoachForNow
 Mod.maybeFrontDoor = maybeFrontDoor

@@ -440,23 +440,8 @@ local function build(win)
 			if type(W.SetAdvanced) == "function" then W.SetAdvanced(on) end
 			UI.UpdateSettings()
 		end)
-	-- (2.9.0) the size by name, as the size card asks it (UI.SetSize): one click, the window changes at once
-	local sizeTip = W.L["Small, Medium and Large are fixed sizes, and the game's own UI scale makes them smaller or bigger with the rest of your interface. Fit my screen picks a size for your screen by itself."]
-	local cr
-	cr, y = row(winSec, y, W.L["Window size"], W.L["Small, Medium, Large, or a size made for your screen."], sizeTip, 84)
-	local cseg = RowsMod.segmented(cr, {
-		{ value = "small", label = W.L["Small"], tip = sizeTip },
-		{ value = "medium", label = W.L["Medium"], tip = sizeTip },
-		{ value = "large", label = W.L["Large"], tip = sizeTip },
-		{ value = "fit", label = W.L["Fit my screen"], tip = W.L["A size made for your screen by itself."] },
-	}, UI.SizeChoice and UI.SizeChoice() or "fit", function(v)
-		if UI.SetSize then UI.SetSize(v) end
-		if st.controls.scale then st.controls.scale:Set(scaleNow()) end
-	end, INNER - 12, 30, { byLabel = true, pad = 6 })
-	cseg:SetPoint("BOTTOMLEFT", cr, "BOTTOMLEFT", 6, 12)
-	st.controls.sizeChoice = cseg
-	local wr
-	wr, y = row(winSec, y, W.L["Exact window size"], W.L["let go to apply"],
+	local wr if PagesMod.sizeRow then y = PagesMod.sizeRow(winSec, y) end -- (2.9.0) Size: Small / Medium / Large / Fit my screen
+	wr, y = row(winSec, y, W.L["Window size"], W.L["let go to apply"],
 		W.L["Makes the Wuber window bigger or smaller."], "slider")
 	y = y + RowsMod.grow(wr, 4)
 	local resetW = RowsMod.pillW(W.L["Reset"], 64, 26) -- (k4) as wide as its words need, 64 at least
@@ -662,11 +647,7 @@ function UI.UpdateSettings()
 	if c.scale and not c.scale.pending then
 		local v = scaleNow()
 		if math.abs((c.scale.value or 0) - v) > 0.001 then c.scale:Set(v) end
-	end
-	-- (2.9.0) the sizes by name: the window's and the driving window's
-	if c.sizeChoice and UI.SizeChoice and c.sizeChoice.value ~= UI.SizeChoice() then c.sizeChoice:SetValue(UI.SizeChoice()) end
-	local dsz = c["drive.miniSize"]
-	if dsz and UI.DriveSizeChoice and dsz.value ~= UI.DriveSizeChoice() then dsz:SetValue(UI.DriveSizeChoice()) end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end if PagesMod.syncWinHeight then PagesMod.syncWinHeight() end
+	end if PagesMod.syncSizes then PagesMod.syncSizes() end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end if PagesMod.syncWinHeight then PagesMod.syncWinHeight() end
 	local n = hiddenCount()
 	if st.hiddenRow and st.lastHidden ~= n then
 		st.lastHidden = n
@@ -743,16 +724,6 @@ W.Listen("SETTINGS", function(key)
 	if (key == "advanced" or key == "ruleset" or key == "fx" or key == "reduceMotion") and st.panel then
 		if key == "advanced" and (st.query or "") ~= "" and st.find then FindMod.paint(st.query) end
 		UI.UpdateSettings()
-	end
-end)
-
--- (2.9.0) the size by name follows a size set elsewhere (the size card, the slider, Reset)
-W.Listen("SETTINGS", function(key)
-	if (key == "scale" or key == "miniScale") and st.panel then
-		local c = st.controls or {}
-		if c.sizeChoice and UI.SizeChoice and c.sizeChoice.value ~= UI.SizeChoice() then c.sizeChoice:SetValue(UI.SizeChoice()) end
-		local dsz = c["drive.miniSize"]
-		if dsz and UI.DriveSizeChoice and dsz.value ~= UI.DriveSizeChoice() then dsz:SetValue(UI.DriveSizeChoice()) end
 	end
 end)
 
