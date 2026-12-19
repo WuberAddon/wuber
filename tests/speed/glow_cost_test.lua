@@ -89,3 +89,24 @@ test("glow up speed: one sweep with eight glows up allocates nothing", function(
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)
+
+test("glow up speed: the shared driver's steps with three moving heads make no frame; a step with nothing active puts it to sleep", function()
+	local w, obs, names = setup(8)
+	local W, P, GL = obs.W, obs.W.Plates, obs.W.Plates.GLOW
+	for i = 1, 8 do light(obs, names[i], ({ 1, 3, 6, 10, 2, 5, 9, 10 })[i]) end
+	P.GlowSweep()
+	local moving = 0
+	for _, h in pairs(GL.byUnit) do if h.moving then moving = moving + 1 end end
+	eq(moving, W.GLOW.MAX_MOVING, "three move")
+	for _, h in pairs(GL.byUnit) do eq(#h.stars, W.GLOW.STARS, "five stars on every head") end
+	local t0 = obs.env.GetTime()
+	GL.step(t0) -- (warm: every sheet frame and orbit place is set once)
+	local frames = #obs.frames
+	for i = 1, 60 do GL.step(t0 + i * 0.07) end
+	eq(#obs.frames, frames, "sixty steps make no frame")
+	P.GlowReleaseAll()
+	eq(GL.step(t0 + 10), false, "nothing active: the step says so")
+	eq(GL.driver:GetScript("OnUpdate"), nil, "and the driver sleeps")
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)

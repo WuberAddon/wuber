@@ -4831,11 +4831,6 @@ L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLA
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up 小费 灯 星星 光束 光环 supernova 超新星 头顶 姓名板"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Cooled to %s. One tipped ride takes you back to %s."] = "已降到 %s。一趟带小费的行程即可回到 %s。"
--- L["Your GLOW UP is resting. The next tipped ride switches it on."] = "你的 GLOW UP 正在休息。下一趟带小费的行程会重新点亮它。"
--- L["Your GLOW UP cooled while you were away: %s."] = "你离开期间 GLOW UP 降温了：%s。"
--- L["Fades one tier after %d min on the road with no tip. It waits while you're off the road."] = "出车时连续 %d 分钟没有小费会降一级。不出车时会暂停。"
--- L["glow up tip light roof beam aura supernova head overhead plates"] = "glow up 小费 灯 车顶灯 光束 光环 supernova 超新星 头顶 姓名板"
 -- L["BALLER MODE shades over head"] = "头顶 BALLER 模式墨镜"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "开启 BALLER 模式后在你头顶显示金色飞行员墨镜。"
 -- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "开启：在 BALLER 模式乘车期间以及之后 10 分钟内，头顶会显示金色飞行员墨镜。关闭：隐藏你自己头顶的墨镜。"

@@ -1,6 +1,6 @@
 -- Layout scenes for 2.9.0 GLOW UP, the rider's screens (part C; brief section 9). Each is the shipped tour scene of the
 -- same page (lab/WuberLab/PhotoShots.lua) drawn in its real parent window, with the demo driver rows a 2.9.0 driver sends:
---   pay_glow         the pay card, 10 % chosen: the roof-light sign lit, with the up arrow (2 bars + 1 = GLOWING)
+--   pay_glow         the pay card, 10 % chosen: the five-star sign lit, with the up arrow (2 bars + 1 = GLOWING)
 --   pay_glow_baller  the pay card with BALLER MODE on: the sign white-gold, with the up arrow (3 bars + 3 = BLAZING)
 --   done_glow        the Done screen: the GLOW UP row under the thank-you card ("Your tip took Mia to GLOWING")
 --   home_glow_rows   the driver list: one row of each tier (LIT, GLOWING, BLAZING, SUPERNOVA) and two without
@@ -59,11 +59,12 @@ function X.install(L, W)
 		local s = screens(w).found
 		local sign = s and s.glowSign
 		if not (sign and sign:IsVisible()) then return "the GLOW UP sign does not show" end
-		if sign.state ~= "lit" then return "the sign is " .. tostring(sign.state) .. ", not lit" end		if not sign.arrow:IsShown() then return "no up arrow" end
+		if sign.state ~= "lit" then return "the sign is " .. tostring(sign.state) .. ", not lit" end
+		if not sign.arrow:IsShown() then return "no up arrow" end
 		return true
 	end)
 
-	derive("pay_baller", "pay_glow_baller", "Time to pay, BALLER MODE on: the GLOW UP sign white-gold, with the up arrow", function(w)
+	derive("pay_baller", "pay_glow_baller", "Time to pay, BALLER MODE on: the GLOW UP sign white-gold, the tip a tier up", function(w)
 		lit(w, w.drivers and w.drivers["mia runner"], "3")
 	end, function(w)
 		local s = screens(w).found

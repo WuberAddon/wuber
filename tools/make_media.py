@@ -3406,12 +3406,14 @@ def baller_main():
 #                        (off: dark, only inside windows; lit: gold; baller: white-gold, SUPERNOVA too)
 #   badge1..4 0,32 / 32,32 / 64,32 / 96,32, 32 x 32 each: the five stars as a little crown, plus the beam from tier 2,
 #                        the amber arc from tier 3, white-gold stars and a violet spark from tier 4
+#   chevron 192,0,32,16  the pay card's small up arrow (white: tinted in code)
 # Flat look: solid fills, one dark outline, a light top edge; drawn SS x larger and scaled down.
 # ---------------------------------------------------------------------------
 
 GLOW_CELLS = {
     "sign_off": (0, 0, 64, 32), "sign_lit": (64, 0, 64, 32), "sign_baller": (128, 0, 64, 32),
     "badge1": (0, 32, 32, 32), "badge2": (32, 32, 32, 32), "badge3": (64, 32, 32, 32), "badge4": (96, 32, 32, 32),
+    "chevron": (192, 0, 32, 16),
 }
 GLOW_INK = (0x2A, 0x20, 0x12, 255)          # the outline (a dark brown-black)
 GLOW_BODY = {
@@ -3502,11 +3504,18 @@ def glow_badge(tier):
     return bleed(_g_down(img, 32, 32))
 
 
+def glow_chevron():
+    img = _g_big(32, 16)
+    thick_line(ImageDraw.Draw(img), [(5, 12.5), (16, 3.5), (27, 12.5)], 3.6, (255, 255, 255, 255))
+    return _g_down(img, 32, 16, colour=False)
+
+
 def glow_ui_atlas():
     """Media/fx/glow_ui.tga: the screens' GLOW UP pictures in one 256 x 64 atlas (cells: GLOW_CELLS)."""
     art = {
         "sign_off": glow_sign("off"), "sign_lit": glow_sign("lit"), "sign_baller": glow_sign("baller"),
         "badge1": glow_badge(1), "badge2": glow_badge(2), "badge3": glow_badge(3), "badge4": glow_badge(4),
+        "chevron": glow_chevron(),
     }
     sheet = Image.new("RGBA", (256, 64), (255, 255, 255, 0))
     for name, (x, y, w, h) in GLOW_CELLS.items():

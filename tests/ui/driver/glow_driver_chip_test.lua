@@ -49,7 +49,7 @@ test("glow driver chip: GLOWING with 41 min left reads 'GLOWING · 41 min', on a
 	T.clean(w)
 end)
 
-test("glow driver chip: the tooltip is the whole meter: the tier, ten bars with four taller tier marks, progress, fade line", function()
+test("glow driver chip: the tooltip is the whole meter: the tier, ten bars with four taller tier marks, progress, keep line", function()
 	local w, a, W, DR = console({ tier = 2, bars = 4, toNext = 2, left = 600 })
 	DR.GlowProgress = function() return "PROGRESS LINE" end
 	local info = W.Driver.GlowChipInfo()
@@ -66,14 +66,16 @@ test("glow driver chip: the tooltip is the whole meter: the tier, ten bars with 
 	for r in meter:gmatch("|T[^|]+:(%d+):%d+:%d+|t") do if tonumber(r) == gr then lit = lit + 1 end end
 	eq(lit, 4, "four bars lit")
 	eq(lines[2][1], "PROGRESS LINE", "the progress line (DR.GlowProgress)")
-	eq(lines[3], W.Lf("Fades one tier after %d min on the road with no tip. It waits while you're off the road.", W.GLOW.FADE_SECS / 60), "the fade line from W.GLOW.FADE_SECS")
+	eq(lines[3], W.Lf("Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLAZING again.", W.GLOW.NOVA_SECS / 60), "the last line: bars never fade, from W.GLOW.NOVA_SECS")
+	eq(lines[3], "Your bars never fade. SUPERNOVA burns for 60 min on the road, then you're BLAZING again.", "60 min in words")
+	ok(not lines[3]:find("Fades", 1, true), "no fade line")
 	-- hovered: the tip card's title is the tier's name
 	local c = chip(W)
 	c.wuberTipShown = true
 	W.Theme.RefreshTip(c)
 	eq(W.Theme.TipOwner(), c, "the tooltip shows")
-	-- SUPERNOVA burns out on its own clock: no fade line
-	local nova = W.Driver.GlowTipLines({ tier = 4, bars = 10, left = 1800, nova = true })
+	-- SUPERNOVA says its minutes left in the progress line instead: no keep line
+	local nova = W.Driver.GlowTipLines({ tier = 4, bars = 10, left = 3600, nova = true })
 	eq(#nova, 2, "SUPERNOVA: the meter and the progress line only")
 	T.clean(w)
 end)

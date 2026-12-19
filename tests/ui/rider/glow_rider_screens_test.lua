@@ -1,4 +1,4 @@
--- Tests of 2.9.0 GLOW UP on the rider's screens (brief section 5, 8 "tests/ui/rider"): the pay card's roof-light sign,
+-- Tests of 2.9.0 GLOW UP on the rider's screens (brief section 5, 8 "tests/ui/rider"): the pay card's five-star sign,
 -- the badges on the driver rows and the request card, and that the list never reads the glow. Driver rows are put in
 -- W.drivers by hand (no real driver beacons over them), with the version and field 30 a 2.9.0 driver would send.
 local T = ...

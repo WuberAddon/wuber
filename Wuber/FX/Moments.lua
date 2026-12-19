@@ -1071,6 +1071,7 @@ local GLOW_W, GLOW_H = 256, 64
 FX.GLOW_CELLS = {
 	sign_off = { 0, 0, 64, 32 }, sign_lit = { 64, 0, 64, 32 }, sign_baller = { 128, 0, 64, 32 },
 	badge1 = { 0, 32, 32, 32 }, badge2 = { 32, 32, 32, 32 }, badge3 = { 64, 32, 32, 32 }, badge4 = { 96, 32, 32, 32 },
+	chevron = { 192, 0, 32, 16 }, -- (the pay card's up arrow, white: tinted in code)
 }
 
 -- left, right, top, bottom of a named cell (nil for an unknown name)

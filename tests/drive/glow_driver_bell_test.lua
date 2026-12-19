@@ -1,6 +1,6 @@
 -- GLOW UP (2.9.0), the bell lines (Wuber/Drive/Bell.lua, DR.GlowBellLine and its DRIVE_GLOW listener): a quiet line on
--- this window's chat for a tipped ride that keeps the tier (the progress line), a fade (the Cooled line, or the resting
--- line when the last light went out), a burn-out and the steps lost while parked (ONE line for where it ended). A tier-up
+-- this window's chat for a tipped ride that keeps the tier (the progress line), and the SUPERNOVA burn-out (bars never fade below it: no
+-- Cooled, resting or parked line). A tier-up
 -- is the moment's (FX.OnGlow): no bell line. No toast, no sound, nothing rung to the alert character, nothing at all
 -- while "Show my GLOW UP" is off. Loaded by tests/run.lua with its helper table T; lua tests/run.lua "glow driver bell"
 local T = ...
@@ -43,37 +43,24 @@ test("glow driver bell: a tipped ride that keeps the tier prints the progress li
 	T.clean(w)
 end)
 
-test("glow driver bell: a fade says Cooled to the tier with the way back; the last light out says resting; burn-out its line", function()
+test("glow driver bell: burn-out says its line; no other reason (fade, parked, resting, cooled) has one", function()
 	local w, a, W, DR, seen = setup()
-	fire(w, W, 2, 3, "fade")
-	eq(seen.prints[1], W.Lf("Cooled to %s. One tipped ride takes you back to %s.", "GLOWING", "BLAZING"), "BLAZING to GLOWING")
-	fire(w, W, 0, 1, "fade")
-	eq(seen.prints[2], W.L["Your GLOW UP is resting. The next tipped ride switches it on."], "LIT to off")
 	fire(w, W, 3, 4, "burnout")
-	eq(seen.prints[3], W.Lf("SUPERNOVA burned out. You're BLAZING: %d more tipped rides to light it again.", 4), "burn-out: 4 more")
+	eq(seen.prints[1], W.Lf("SUPERNOVA burned out. You're BLAZING: %d more tipped rides to light it again.", 4), "burn-out: 4 more")
 	eq(W.GLOW.TIERS[4] - W.GLOW.NOVA_BACK, 4, "the 4 is W.GLOW's")
+	for _, e in ipairs({ { 2, 3, "fade" }, { 0, 1, "fade" }, { 3, 4, "parked" }, { 0, 1, "parked" }, { 1, 0, "resting" }, { 2, 3, "cooled" } }) do
+		fire(w, W, e[1], e[2], e[3])
+		ok(DR.GlowBellLine(e[1], e[2], e[3]) == nil, "no line for " .. e[3])
+	end
+	eq(#seen.prints, 1, "only the burn-out line was printed")
 	eq(seen.toasts + seen.sounds + seen.rings, 0, "no toast, no sound, nothing rung")
-	T.clean(w)
-end)
-
-test("glow driver bell: parked steps at the first tick back are one line, for where the glow ended", function()
-	local w, a, W, DR, seen = setup()
-	W.Fire("DRIVE_GLOW", 3, 4, "parked")
-	W.Fire("DRIVE_GLOW", 2, 3, "parked")
-	w:advance(1)
-	eq(#seen.prints, 1, "one line for two steps")
-	eq(seen.prints[1], W.Lf("Your GLOW UP cooled while you were away: %s.", "GLOWING"), "where it ended")
-	W.Fire("DRIVE_GLOW", 1, 2, "parked")
-	W.Fire("DRIVE_GLOW", 0, 1, "parked")
-	w:advance(1)
-	eq(seen.prints[2], W.L["Your GLOW UP is resting. The next tipped ride switches it on."], "parked to off: the resting line")
 	T.clean(w)
 end)
 
 test("glow driver bell: nothing at all while 'Show my GLOW UP' is off", function()
 	local w, a, W, DR, seen = setup()
 	W.db.glowMine = false
-	for _, e in ipairs({ { 2, 2, "tip" }, { 2, 3, "fade" }, { 0, 1, "fade" }, { 3, 4, "burnout" }, { 1, 2, "parked" } }) do
+	for _, e in ipairs({ { 2, 2, "tip" }, { 3, 4, "burnout" }, { 2, 3, "fade" }, { 1, 2, "parked" } }) do
 		fire(w, W, e[1], e[2], e[3])
 	end
 	eq(#seen.prints, 0, "no line")

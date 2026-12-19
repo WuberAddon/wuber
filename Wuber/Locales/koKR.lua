@@ -4831,11 +4831,6 @@ L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLA
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up 글로우업 팁 빛 별 광선 오라 supernova 슈퍼노바 머리 이름표"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Cooled to %s. One tipped ride takes you back to %s."] = "%s 단계로 식었습니다. 팁 받은 운행 한 번이면 %s 단계로 돌아갑니다."
--- L["Your GLOW UP is resting. The next tipped ride switches it on."] = "GLOW UP이 쉬는 중입니다. 다음 팁 받은 운행에 다시 켜집니다."
--- L["Your GLOW UP cooled while you were away: %s."] = "자리를 비운 동안 GLOW UP이 식었습니다: %s."
--- L["Fades one tier after %d min on the road with no tip. It waits while you're off the road."] = "팁 없이 운행 중 %d분이 지나면 한 단계 내려갑니다. 운행하지 않는 동안에는 멈춰 있습니다."
--- L["glow up tip light roof beam aura supernova head overhead plates"] = "glow up 글로우업 팁 빛 지붕등 광선 오라 supernova 슈퍼노바 머리 이름표"
 -- L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "BALLER 모드 사용 후 머리 위에 황금 조종사 선글라스를 표시합니다."
 -- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "켜기: BALLER 모드 탑승 중과 이후 10분 동안 머리 위에 황금 조종사 선글라스가 나타납니다. 끄기: 내 머리 위의 선글라스를 숨깁니다."

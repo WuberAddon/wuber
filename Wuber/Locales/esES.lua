@@ -4831,11 +4831,6 @@ L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLA
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up propina luz estrellas haz aura supernova cabeza placas"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Cooled to %s. One tipped ride takes you back to %s."] = "Bajaste a %s. Un viaje con propina te devuelve a %s."
--- L["Your GLOW UP is resting. The next tipped ride switches it on."] = "Tu GLOW UP está en reposo. El próximo viaje con propina lo enciende."
--- L["Your GLOW UP cooled while you were away: %s."] = "Tu GLOW UP se enfrió mientras no estabas: %s."
--- L["Fades one tier after %d min on the road with no tip. It waits while you're off the road."] = "Baja un nivel tras %d min en ruta sin propina. Espera mientras no estás en ruta."
--- L["glow up tip light roof beam aura supernova head overhead plates"] = "glow up propina luz techo haz aura supernova cabeza placas"
 -- L["BALLER MODE shades over head"] = "Gafas del MODO BALLER sobre la cabeza"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Muestra las gafas de aviador doradas sobre tu cabeza tras activar el MODO BALLER."
 -- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Activado: las gafas de aviador doradas aparecen sobre tu cabeza durante un viaje en MODO BALLER y durante 10 minutos después. Desactivado: oculta las gafas sobre tu propia cabeza."

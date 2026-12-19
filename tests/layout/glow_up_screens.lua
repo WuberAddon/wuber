@@ -1,10 +1,11 @@
 -- Layout scenes for 2.9.0 GLOW UP, the driver's own screens and the settings (part D):
 --   settings_glow   Settings, Riding: the two new rows "Show my GLOW UP" and "Show GLOW UP on other players", right
 --                   under the two BALLER shades rows, scrolled into view
---   console_glow    the Drive tab's console with the GLOW UP chip ("GLOWING · 41 min") and its tooltip open: the tier,
---                   the ten bars with the four tier marks, the progress line and the fade line. LAST in this file: a
+--   console_glow    the Drive tab's console with the GLOW UP chip ("GLOWING", no clock: only SUPERNOVA has minutes) and its
+--                   tooltip open: the tier, the ten bars with the four tier marks, the progress line and the "Your bars
+--                   never fade" line. LAST in this file: a
 --                   scene that shows the console has a console_ id and comes last (tools/update-gates.sh)
--- The glow is stubbed for the shot (L.PhotoKit's shot stubs, undone after it): GLOWING at 4 bars, 41 minutes left.
+-- The glow is stubbed for the shot (L.PhotoKit's shot stubs, undone after it): GLOWING at 4 bars, no minutes (DR.GlowInfo().left is set only at SUPERNOVA).
 -- Installed by tests/layout/extra_screens.lua.
 local X = {}
 
@@ -73,13 +74,13 @@ function X.install(L, W)
 			id = "console_glow",
 			side = "driver",
 			unfold = true,
-			title = "Driver console: the GLOW UP chip (GLOWING, 41 min) with its tooltip open, the whole meter",
+			title = "Driver console: the GLOW UP chip (GLOWING) with its tooltip open: the meter, the progress line, the never-fade line",
 			run = function(w)
 				local r = console.run(w)
 				if r ~= true then return r end
 				local dr, d = w.Drive, w.Driver
 				if type(d.GlowChipInfo) ~= "function" then return "no GLOW UP chip (UI.Driver.Mini)" end
-				local info = { tier = 2, bars = 4, toNext = 2, left = 41 * 60 - 5 }
+				local info = { tier = 2, bars = 4, toNext = 2 }
 				if shotStub(dr, "GlowInfo", function() return info end) == false then return "no shot stub (L.PhotoKit)" end
 				local progress = dr.GlowProgress
 				shotStub(dr, "GlowProgress", function(i)

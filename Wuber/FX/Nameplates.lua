@@ -1651,6 +1651,7 @@ function GL.buildBurst(h)
 		h.calmIn[i] = g
 	end
 	h.burstGroups = { h.pop, h.bloom, h.calmIn[1], h.calmIn[2] }
+	h.laidTier = nil -- (GL.layout places the new parts: without this its early return leaves them unplaced on the first burst)
 end
 
 -- places a backdrop texture centred cy px over the stars' centre, w x hh; on a plate, the part under the plate's top

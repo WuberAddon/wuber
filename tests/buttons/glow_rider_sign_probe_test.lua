@@ -1,10 +1,10 @@
 -- Probes for 2.9.0 GLOW UP's new hover targets on the rider's screens, in the real parent window of the button walk's
 -- world (tests/buttons/lib.lua Lib.newWorld; the scenes' demo rows need the Lab's tour, so the rows are put in here):
---   the pay card's roof-light sign: a tooltip only. It is no control (no click script: Lib.controls does not list it, so the
+--   the pay card's five-star sign: a tooltip only. It is no control (no click script: Lib.controls does not list it, so the
 --     button gates need no row for it), the topmost frame at its place is the sign, hovering shows its tooltip, and a real
 --     click changes nothing on the screen and sends nothing.
 --   a row's GLOW UP badge: its tooltip on hover; a real click on it is the row's click (the request card opens for that
---     driver), as the row's Founder and rank badges do. It IS a control ("[glow_up] <Frame> @Pay.lua", made by
+--     driver), as the row's Founder and rank badges do. It IS a control ("[glow_ui] <Frame> @Pay.lua", made by
 --     UI.GlowBadgeFrame) wherever a lit driver's row shows.
 local T = ...
 local H, test, ok, eq = T.H, T.test, T.ok, T.eq
@@ -71,7 +71,7 @@ test("buttons glow rider: a row's GLOW UP badge shows its tooltip, and a click o
 	local found
 	for _, ctl in ipairs(Lib.controls(ctx)) do if ctl.f == badge then found = ctl end end
 	ok(found, "the badge is a control of the walk")
-	eq(found and found.id, "[glow_up] <Frame> @Pay.lua", "its id in the button gates")
+	eq(found and found.id, "[glow_ui] <Frame> @Pay.lua", "its id in the button gates")
 	eq(c:topAt(badge), badge, "the topmost frame at the badge's place is the badge")
 	c:hoverOn(badge)
 	w:advance(0.2)
