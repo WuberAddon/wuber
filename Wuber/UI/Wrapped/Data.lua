@@ -45,16 +45,9 @@ local function yearRange(year)
 	return a, b
 end
 
--- Today's date as the game shows it: the realm's calendar (C_DateAndTime.GetCurrentCalendarTime), else the server's
--- clock (GetServerTime) read as a date, else the PC's clock. Returns year, month, day or nil.
+-- Today's date by the game's clock: the server's time (GetServerTime, ledgered) read as a date, else the PC's clock
+-- (a PC set to the wrong day does not move the window). Returns year, month, day or nil.
 local function gameToday()
-	local cdt = rawget(_G, "C_DateAndTime")
-	if type(cdt) == "table" and type(cdt.GetCurrentCalendarTime) == "function" then
-		local ok, t = pcall(cdt.GetCurrentCalendarTime)
-		if ok and type(t) == "table" and num(t.year) and num(t.month) and num(t.monthDay) then
-			return int(t.year), int(t.month), int(t.monthDay)
-		end
-	end
 	if type(date) ~= "function" then return nil end
 	local ts
 	local gst = rawget(_G, "GetServerTime")
@@ -76,7 +69,7 @@ Mod.GameToday = gameToday
 -- The pop-up's dates, inclusive: 20 Dec 2026 to 15 Jan 2027 (the game's calendar day).
 Mod.WINDOW = { from = 20261220, to = 20270115 }
 
--- True from 20 Dec 2026 through 15 Jan 2027. With nowTs: that moment's local date (tests); without: the game's date.
+-- True from 20 Dec 2026 through 15 Jan 2027. With nowTs: that moment's date (tests); without: the server clock's date.
 function Mod.IsWindow(nowTs)
 	local y, m, d
 	local ts = num(nowTs)

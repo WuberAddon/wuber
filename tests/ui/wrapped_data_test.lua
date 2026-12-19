@@ -403,6 +403,7 @@ test("Wrapped Data (2.8.2): the driver title is the game's (DR.RankInfo), not on
 	W.db = { drive = { log = { rides = { at(2026, 10, 5, 20) .. ",10000,Dan,Undercity,t,5000" } } } }
 	W.Drive = W.Drive or {}
 	local orig = W.Drive.RankInfo
+	-- stub: DR.RankInfo answers as for a driver with 300 verified summons (Drive.Rank's own tests cover the count)
 	W.Drive.RankInfo = function() return { n = 300, rung = 4, title = "Chauffeur" } end
 	local d = Mod.Build(2026).driver
 	eq(d.rankRung, 4, "rung from RankInfo")
@@ -428,19 +429,21 @@ test("Wrapped Data (2.8.2): a big history is read once and kept until it changes
 	T.clean(w)
 end)
 
-test("Wrapped Data (2.8.2): the window follows the game's calendar day", function()
+test("Wrapped Data (2.8.2): the window follows the server's clock, not the PC's", function()
 	local W, w, r, Mod = newDataEnv()
 	local env = r.env
-	local origCal = env.C_DateAndTime
-	local day = { year = 2026, month = 12, monthDay = 19 }
-	env.C_DateAndTime = { GetCurrentCalendarTime = function() return { year = day.year, month = day.month, monthDay = day.monthDay, hour = 23, minute = 59 } end }
-	eq(Mod.IsWindow(), false, "19 Dec on the realm: not yet")
-	day.monthDay = 20
-	eq(Mod.IsWindow(), true, "20 Dec on the realm: open")
-	day.year, day.month, day.monthDay = 2027, 1, 15
-	eq(Mod.IsWindow(), true, "15 Jan on the realm: still open")
-	day.monthDay = 16
-	eq(Mod.IsWindow(), false, "16 Jan on the realm: over")
-	env.C_DateAndTime = origCal
+	local origSrv, origTime = env.GetServerTime, env.time
+	local server = at(2026, 12, 19, 12)
+	env.GetServerTime = function() return server end
+	-- the PC clock says the window is open; the server says it is not yet
+	env.time = function(tbl) if tbl == nil then return at(2026, 12, 25, 12) end return origTime(tbl) end
+	eq(Mod.IsWindow(), false, "19 Dec on the server: not yet (PC clock ignored)")
+	server = at(2026, 12, 20, 12)
+	eq(Mod.IsWindow(), true, "20 Dec on the server: open")
+	server = at(2027, 1, 15, 12)
+	eq(Mod.IsWindow(), true, "15 Jan on the server: still open")
+	server = at(2027, 1, 16, 12)
+	eq(Mod.IsWindow(), false, "16 Jan on the server: over")
+	env.GetServerTime, env.time = origSrv, origTime
 	T.clean(w)
 end)

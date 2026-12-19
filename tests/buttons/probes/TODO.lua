@@ -4655,7 +4655,7 @@ return {
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "stranger" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "tracker" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "worldmap" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	-- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "chat_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_usual" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "tipcard" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -4761,4 +4761,357 @@ return {
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_search" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_home_online" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Story.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Done <Button> @Story.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Done <Button> @Story.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver <Button> @Story.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Story.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Story.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Story.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Story.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Story.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Story.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Story.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Story.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Story.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Story.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Story.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Not now <Button> @Prompt.lua", screen = "wrapped_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open Wrapped <Button> @Prompt.lua", screen = "wrapped_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Prev <Button> @Story.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Rider <Button> @Story.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Show my character name <Button> @Story.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @Story.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[WHITE8X8] <Button> @Story.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Prompt.lua", screen = "wrapped_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_driver_gold" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_driver_peak" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_eats" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_intro" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_medals" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_share" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_spent" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "wrapped_time" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
