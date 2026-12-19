@@ -119,7 +119,13 @@ F.ADDED = { "Core/Registry.lua",
 	-- 2.6.3: Lead whisper-back notes and relayed public-request reply
 	"Drive/Leads.lua",
 	-- 2.6.4: the rings build (all behind W.RINGS_ON, off)
-	"Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingTurn.lua", "Net/RingList.lua", "Net/RingTrust.lua" }
+	"Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingTurn.lua", "Net/RingList.lua", "Net/RingTrust.lua",
+	-- living themes
+	"Theme/Skins/Registry.lua", "Theme/Skins/ArcanePlasma.lua", "Theme/Skins/FelFire.lua",
+	"Theme/Skins/LiquidGold.lua", "Theme/Skins/Molten.lua", "Theme/Skins/Frost.lua",
+	"Theme/Skins/Shadow.lua", "Theme/Skins/DaylightDeluxe.lua", "Theme/Skins/MidnightNeon.lua",
+	"Theme/Skins/ColorblindSafe.lua", "FX/Living/Motion.lua", "FX/Living/Particles.lua",
+	"UI/QuickSetup.lua", "UI/Settings/ThemePicker.lua" }
 
 local H -- set by F.init (the harness: H.tocFiles, H.ADDONS, H.exists)
 
