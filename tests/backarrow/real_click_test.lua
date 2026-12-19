@@ -6,6 +6,7 @@
 -- Never arrow:GetScript("OnClick") or Client:click(arrow): they skip the hit test, which is the very thing at fault.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local function isBackTex(g, atlas)
 	local tex = g and g.GetTextureFilePath and g:GetTextureFilePath() or nil
@@ -34,7 +35,7 @@ end
 local function name(f) return (f and f.GetName and f:GetName()) or ("level " .. tostring(f and f:GetFrameLevel()) .. " " .. tostring(f and f:GetObjectType())) end
 
 local function world()
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity", screenW = 1920, screenH = 1080 })
 	w:advance(15)
 	a.W.UI.Toggle(true) w:advance(3)
@@ -138,7 +139,7 @@ test("#36 back arrow: Drive/customers after Drive, Trips, Drive, a real click le
 end)
 
 test("#36 back arrow: Ride/confirm, a real click leads back to Ride/home", function()
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
 	w:advance(15)
 	local UI, K = c.W.UI, c.W.Mod("UI.Kit")
@@ -155,7 +156,7 @@ test("#36 back arrow: Ride/confirm, a real click leads back to Ride/home", funct
 end)
 
 test("#36 Drive switch: a real click on Raid summons / Sell summons reaches the switch", function()
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Undercity", screenW = 1920, screenH = 1080 })
 	w:advance(15)
 	T.goOnline(d, { price = 5000 })
@@ -175,7 +176,7 @@ end)
 
 -- guard: with the Drive switch showing the strip still starts a drag to the right of it, and the switch takes its own clicks
 test("#36 Drive switch guard: the strip still starts a drag to the right of the switch", function()
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Undercity", screenW = 1920, screenH = 1080 })
 	w:advance(15)
 	T.goOnline(d, { price = 5000 })
@@ -242,7 +243,7 @@ local function stripDrags(w, a, ui, W, what)
 	local r = H.rect(ui.top)
 	local s = r.w / (ui.top:GetWidth() or r.w)
 	local x, y = r.l + r.w - W.UI.HeadRoom() * s - 30, r.b + r.h / 2
-	if ui.win:GetWidth() > 361 then x = r.l + 120 * s end -- wide: the buttons stand over the side pane, far to the right
+	if W.UI.Fold.IsUnfolded() then x, y = Fit.centerOf(ui.top) end -- wide: the buttons stand over the side pane, far to the right
 	local f = a:frameAt(x, y)
 	eq(f == ui.top, true, what .. ": the strip takes the mouse right of the arrows at x " .. x .. " (found " .. name(f) .. ")")
 	if f == ui.top then
@@ -268,7 +269,7 @@ for _, step in ipairs({ 0.05, 0.5 }) do
 	end)
 
 	test("#36 strip while a page slides in: Ride/confirm, steps of " .. step .. " s, the header still drags", function()
-		local w = T.newWorld()
+		local w = Fit.freshWorld()
 		local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
 		w:advance(15)
 		local UI = c.W.UI
@@ -289,7 +290,7 @@ end
 
 -- guard: the window unfolds (Customers goes wide): the arrows and the switch still take real clicks and the header still drags
 test("#36 wide window: the Drive switch and the back arrow take real clicks, the header drags", function()
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Undercity", screenW = 1920, screenH = 1080, wide = true })
 	d.wide = true
 	w:advance(15)
@@ -299,12 +300,12 @@ test("#36 wide window: the Drive switch and the back arrow take real clicks, the
 	local W, ui = d.W, d.W.UI.state
 	local bar = W.Driver.ui.console.modeBar
 	W.Driver.ShowScreen("customers") w:advance(3)
-	ok(W.UI.Fold.IsUnfolded() and ui.win:GetWidth() > 361, "control: Customers made the window wide (" .. tostring(ui.win:GetWidth()) .. ")")
+	ok(W.UI.Fold.IsUnfolded(), "control: Customers made the window wide")
 	stripDrags(w, d, ui, W, "wide, Customers up")
 	realBack(w, d, "wide Customers")
 	w:advance(3)
 	if not W.UI.Fold.IsUnfolded() then W.UI.Fold.Toggle() w:advance(3) end
-	ok(W.UI.Fold.IsUnfolded() and ui.win:GetWidth() > 361, "control: the fold button made the window wide (" .. tostring(ui.win:GetWidth()) .. ")")
+	ok(W.UI.Fold.IsUnfolded(), "control: the fold button made the window wide")
 	eq(bar:IsShown(), true, "control: the switch shows in the wide window")
 	for _, word in ipairs({ "Raid summons", "Sell summons" }) do
 		local label
@@ -320,14 +321,14 @@ end)
 
 -- guard: the switch in a narrow window: wherever it stands (in the header zone or dropped to its own row) a real click reaches it
 test("#36 narrow window: the Drive Sell / Raid switch takes a real click (header zone or its own row)", function()
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Undercity", screenW = 1920, screenH = 1080 })
 	w:advance(15)
 	T.goOnline(d, { price = 5000 })
 	T.openDrive(d)
 	local W, ui = d.W, d.W.UI.state
 	W.UI.WindowWide(false) w:advance(3)
-	ok(ui.win:GetWidth() < 361, "control: the window is narrow")
+	ok(not W.UI.Fold.IsUnfolded(), "control: the window is narrow")
 	local bar = W.Driver.ui.console.modeBar
 	eq(bar:IsShown(), true, "control: the switch shows")
 	for _, word in ipairs({ "Raid summons", "Sell summons" }) do

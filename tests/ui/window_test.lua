@@ -5,6 +5,7 @@
 -- no pill at all; still no alpha changes after the build.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 -- In the game a texture of these pills kept the alpha it had (the tour changed the tab while the window
 -- was shut, and a later SetVertexColor changed the colour, not the alpha). Here every alpha change after
@@ -573,12 +574,14 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 
 	-- Settings home summary reflects Tall in Simple mode and stays unchanged at Normal
 	local FindMod = W.Mod("UI.Settings.Find")
+	local defS = Fit.defaultScale(a)
+	local defPct = math.floor(defS * 100 + 0.5)
 	W.db.advanced = false
-	W.db.scale = 1.15
+	W.db.scale = defS
 	W.db.winHeight = "normal"
-	eq(FindMod.summary("window"), "Size 115%", "Settings home summary unchanged at Normal")
+	eq(FindMod.summary("window"), ("Size %d%%"):format(defPct), "Settings home summary unchanged at Normal")
 	W.db.winHeight = "tall"
-	eq(FindMod.summary("window"), "Size 115% · tall", "Settings home summary shows tall when Tall is on")
+	eq(FindMod.summary("window"), ("Size %d%% · tall"):format(defPct), "Settings home summary shows tall when Tall is on")
 
 	-- UI.UpdateSettings syncs segmented control from W.db.winHeight
 	W.db.winHeight = "normal"

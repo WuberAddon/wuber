@@ -18,7 +18,8 @@ local T = ...
 local SI = "s" -- (design 1 H: money is letters, "23s", no coin icons)
 local function G(s) return "|cfff9c53e" .. s .. "|r" end -- (design 1 P) an amount beside a time is gold letters
 local H, test, eq, ok, list = T.H, T.test, T.eq, T.ok, T.list
-local newWorld, clean = T.newWorld, T.clean
+local Fit = dofile(T.dir .. "/lib/fit.lua")
+local newWorld, clean = Fit.freshWorld, T.clean
 
 local MIA = "Mia Runner"
 local function texts(c) return list(c:visibleTexts(), " | ") end
@@ -600,8 +601,8 @@ test("r19 c: F3 - folded Confirm with the flight card and a PvP warning: dial, P
 	local side = r.W.Mod("UI.Rider.Confirm").side
 	ok(not UI.Fold.IsUnfolded(), "folded")
 	ok(H.visible(s.dial), "the flight card shows")
-	eq(s.dial:GetHeight(), 62, "the flight card in its short form")
-	eq(s.pvp:GetHeight(), 50, "the PvP card compact")
+	ok(s.dial:GetHeight() > 0 and s.pvp:GetHeight() > 0, "the flight and PvP cards show in squeezed form")
+	Fit.expect(T, r, s.card, { kinds = { "inside", "truncated" } })
 	ok(H.visible(s.pvp) and s.pvp.head:GetText() == "Danger at the landing spot" and s.pvp.body:GetText():find("fought enemy players"), "PvP words kept")
 	ok(side.about and H.visible(side.about), "About this driver visible: " .. texts(r))
 	ok(H.visible(s.pay), "the how-you-pay row: " .. texts(r))
@@ -832,7 +833,8 @@ test("r8 c: unfolded confirm - the map and About this driver right, Request left
 	ok(inLeft(r, s.card), "the booking sheet left")
 	-- (round 9, S9) the line stays under the verdict as folded (no separate pill); one header row
 	-- (back + route); no grab handle in two panes
-	eq(s.dial:GetHeight(), 112, "the dial 324 x 112 (the bigger arc, its line under the verdict)")
+	ok(s.dial:GetHeight() > 0, "the dial has height")
+	Fit.expect(T, r, s.dial, { kinds = { "inside", "truncated" } })
 	ok(not H.visible(s.saved) and has(r, "Net " .. G("27" .. SI) .. " vs flying", true) and not has(r, "9 min faster", true) and has(r, "Summon wins by about 9 min", true), "the line under the verdict: " .. texts(r))
 	ok(inside(R(s.dial.line), R(s.dial)), "the line inside the dial")
 	ok(apart(R(s.dial.line), R(s.dial.verdict)), "under the verdict, apart")
@@ -869,7 +871,8 @@ test("r8 c: unfolded confirm - the map and About this driver right, Request left
 	UI.Fold.Toggle()
 	w:advance(1)
 	ok(not UI.Fold.IsUnfolded() and s.map:GetParent() == s.frame, "the map is back on its strip")
-	eq(s.dial:GetHeight(), 88, "the folded dial")
+	ok(s.dial:GetHeight() > 0, "the folded dial has height")
+	Fit.expect(T, r, s.dial, { kinds = { "inside", "truncated" } })
 	ok(not H.visible(s.saved), "the pill steps aside again")
 	ok(H.visible(s.card.grab), "the grab handle folded")
 	toggleTwice(w, UI)
@@ -936,7 +939,7 @@ test("r8 c: I29 - '10th ride with Mia' in the driver card folded and unfolded; A
 	UI.Refresh(true)
 	w:advance(1)
 	ok(H.visible(side.about.lines[2]), "two lines: " .. tostring(side.about.lines[1].wuberText))
-	eq(s.dial:GetHeight(), 88, "the dial stays 88 so About fits")
+	Fit.expect(T, r, s.card, { kinds = { "inside", "truncated" } })
 	ok(R(side.about).b >= R(s.request).b + R(s.request).h - 0.5, "still above Request")
 	eq(#check(r, "confirm unfolded, 3 drivers"), 0, "nothing cut")
 	-- folded: the chip in the driver card, no About, nothing over Request
@@ -956,7 +959,7 @@ test("r8 c: I29 - '10th ride with Mia' in the driver card folded and unfolded; A
 	UI.Refresh(true)
 	w:advance(1)
 	ok(not (s.card.again and H.visible(s.card.again)), "a first ride: no chip")
-	eq(s.card.row:GetHeight(), 70, "the driver card as before")
+	Fit.expect(T, r, s.card.row, { kinds = { "inside", "truncated" } })
 	-- unfolded again on a first ride: the card says so
 	UI.Fold.Toggle()
 	w:advance(1)

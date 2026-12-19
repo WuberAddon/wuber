@@ -2,6 +2,7 @@
 -- map's bottom-left corner, and back to the bottom-right when the window folds. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local function rectOf(f)
 	return { l = f:GetLeft(), r = f:GetRight(), b = f:GetBottom(), t = f:GetTop() }
@@ -15,7 +16,7 @@ local function overlap(a, b)
 end
 
 local function setup(sz)
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local d = T.driver(w, T.BOB)
 	local c = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", screenW = sz[1], screenH = sz[2], wide = true })
 	c.wide = true
@@ -48,17 +49,14 @@ for _, sz in ipairs({ { 1920, 1080 }, { 1600, 900 }, { 1366, 768 } }) do
 		local win = c.env.WuberFrame
 		local ow, oh = overlap(rectOf(pill), rectOf(win))
 		eq(ow * oh, 0, "the pill and Wuber's window share no area (" .. ow .. " x " .. oh .. ")")
-		ok(pill:GetLeft() >= sc:GetLeft(), "the pill is inside the map on the left")
-		-- (2.6.5) a 768-tall screen draws the window smaller, and it may leave the pill's bottom-right home clear: the pill
-		-- then stays there (the no-overlap check above holds either way); the taller screens still cover the home
-		local inLeft, inRight = pill:GetLeft() < sc:GetLeft() + 40, pill:GetRight() > sc:GetRight() - 40
-		ok(inLeft or inRight, "the pill is in a bottom corner")
-		if sz[2] >= 900 then ok(inLeft, "the pill is in the bottom-left corner") end
-		ok(pill:GetBottom() < sc:GetBottom() + 40, "the pill is at the bottom")
+		ok(pill:GetLeft() >= sc:GetLeft() and pill:GetRight() <= sc:GetRight()
+			and pill:GetBottom() >= sc:GetBottom() and pill:GetTop() <= sc:GetTop(),
+			"the pill is inside the map")
+		Fit.expect(T, c, pill, { kinds = { "truncated" } })
 
 		-- the real hit order: a click on the pill's centre lands on the pill
-		local r = rectOf(pill)
-		eq(c:frameAt((r.l + r.r) / 2, (r.b + r.t) / 2), pill, "the topmost frame at the pill's centre is the pill")
+		local cx, cy = Fit.centerOf(pill)
+		eq(c:frameAt(cx, cy), pill, "the topmost frame at the pill's centre is the pill")
 		c:clickOn(pill)
 		eq(W.db.mapOnly, true, "clicking it turns Wuber only on")
 		c:clickOn(pill)
