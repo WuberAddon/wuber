@@ -899,6 +899,7 @@ W.GLOW = {
 	STAR_BOOST = 1.25,     -- the stars drawn this much bigger and brighter than the art's own size and light
 	MAX_PLATES = 8,        -- at most this many glows over heads at once (pooled)
 	MAX_MOVING = 3,        -- at most this many of them animated; the rest are stills
+	MAX_LAYERS = 3,        -- at most this many effect layers at once over one head (the five stars not counted)
 }
 
 -- Driver mode settings belong to one character (logging in on another Warlock must not

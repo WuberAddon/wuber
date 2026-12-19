@@ -3,8 +3,8 @@
 -- the painted sheets in W.GLOW.ART and the screens' 256 x 64 atlas W.GLOW.TEX. Here: the atlas and its cells, the pooled
 -- holders (one per lit plate, eight at most, three moving at most), where they never show, the stack (glow above shades
 -- above mark, small stars with both, the backdrop under every mark, the shades' sparkle resting at tier 3-4), the parts
--- of each tier, the readable rule (stars never leave the holder, nothing of the head parts under the plate's top + GL.GAP,
--- the BLAZING and SUPERNOVA parts bigger and centred on the body under the plate, whole, behind the name),
+-- of each tier (Google's v4 layers, three at most at once), the readable rule (stars never leave the holder, the halo never
+-- under the plate's top + GL.GAP, the body parts where the v4 pack says, centred under the plate, whole, behind the name),
 -- the one shared driver (OnUpdate only while something moves), the tier-up burst (on a rise only, done by GL.BURST_DONE,
 -- calm: the fade only, never in combat), a release in the middle of a burst, no Scale on a frame with text, your own
 -- head, old clients and the two switches, and FX.OnGlow (kicker, line, toast, sound, the queue).
@@ -317,12 +317,24 @@ test("glow up: the burst plays on a rise, not on the first beacon or a fall, don
 	eq(starShots, W.GLOW.STARS, "the five stars light up one after another")
 	ok(burstShot, "the burst sheet plays")
 	for i = 1, W.GLOW.STARS do ok(h.busyStar[i], "star " .. i .. " is in its light-up") end
-	eq(#h.ins, 2, "the new tier's two parts (aura, sparks) fade in")
+	eq(#h.ins, 3, "the new tier's three parts (beam, aura, embers) come in after the tier-up")
+	local shockShot = false
+	for _, s in ipairs(h.shot) do if s.kind == "tex" and s.what == h.shockTex then shockShot = true end end
+	ok(shockShot, "the floor shockwave plays with it")
+	for _, e in ipairs(h.ins) do ok(e.t:GetAlpha() == 0, "a part of the tier waits, see-through, for the tier-up's own three") end
 	ok(GL.driver and GL.driver:GetScript("OnUpdate"), "the one shared driver runs it")
 	-- the white pop is for BALLER only
 	local r, g, b = h.popF.tex:GetVertexColor()
 	ok(g < 0.9 and b < 0.5, "a gold pop for a bystander (" .. tostring(r) .. " " .. tostring(g) .. " " .. tostring(b) .. ")")
-	w:advance(GL.BURST_DONE + 0.1)
+	-- (v4) never more than W.GLOW.MAX_LAYERS effect layers at once, through the whole tier-up
+	local most = 0
+	for _ = 1, math.ceil((GL.BURST_DONE + 0.1) / 0.05) do
+		most = math.max(most, GL.layers(h))
+		ok(GL.layers(h) <= W.GLOW.MAX_LAYERS, "at most " .. W.GLOW.MAX_LAYERS .. " effect layers at once (" .. GL.layers(h) .. ")")
+		w:advance(0.05)
+	end
+	eq(W.GLOW.MAX_LAYERS, 3, "three at most (Google's v4 pack)")
+	ok(most >= 2, "control: the tier-up's layers were counted (" .. most .. ")")
 	for _, g2 in ipairs(h.burstGroups) do
 		if g2 ~= h.calmIn[1] and g2 ~= h.calmIn[2] then ok(not g2:IsPlaying(), "a burst group is done by BURST_DONE") end
 	end
@@ -330,8 +342,10 @@ test("glow up: the burst plays on a rise, not on the first beacon or a fall, don
 	eq(#h.ins, 0, "no fade-in left")
 	ok(not h.burstTex:IsShown(), "the burst sheet is hidden again")
 	for _, g2 in ipairs(h.burstGroups) do ok(g2:GetDuration() <= GL.BURST_DONE + 1e-6, "a burst group lasts at most BURST_DONE") end
-	eq(GL.BURST_DONE, 1.0, "BURST_DONE is a second")
-	ok(h.aura:GetAlpha() == h.aura.base and h.sparks:GetAlpha() == h.sparks.base, "the new parts arrived at their full alpha")
+	eq(GL.BURST_DONE, 1.3, "BURST_DONE: the tier-up's 0.8 s sheets, then the tier's three parts one after another")
+	ok(h.aura:GetAlpha() == h.aura.base and h.embers:GetAlpha() == h.embers.base and h.beam:GetAlpha() == h.beam.base, "the new parts arrived at their full alpha")
+	ok(not h.shockTex:IsShown(), "the shockwave is hidden again")
+	eq(GL.layers(h), 3, "BLAZING: three layers")
 	-- a fall: no burst
 	h.burstAt = nil
 	light(obs, names[1], 3)
@@ -427,8 +441,8 @@ test("glow up: the paying rider sees the driver's head go up at once from RIDE_G
 	ok(h.burstAt and h.pop:IsPlaying(), "the burst")
 	local _, pg, pb = h.popF.tex:GetVertexColor()
 	ok(pg > 0.99 and pb > 0.99, "with the BALLER white pop")
-	eq(#h.ins, 1, "one new part: the beam")
-	ok(h.ins[1] and h.ins[1].t == h.beam, "the beam fades in")
+	eq(#h.ins, 2, "GLOWING's two parts come in after the tier-up: the halo and the beam")
+	ok(h.ins[1] and h.ins[1].t == h.halo and h.ins[2] and h.ins[2].t == h.beam, "the halo, then the beam")
 	eq(#h.stars, W.GLOW.STARS, "still five stars")
 	P.GlowSweep()
 	eq(h.tier, 2, "the forecast holds until the beacon says it")
@@ -635,27 +649,30 @@ test("glow up: every tier shows exactly five stars, never fewer, also at 1 and 9
 	T.clean(w)
 end)
 
-test("glow up: the parts of each tier: beam from 2, aura and sparks from 3, the SUPERNOVA sheet and rays at 4, the nova stars at 4, tinted per tier", function()
+test("glow up: the parts of each tier (v4): halo; halo and beam; beam, aura and embers; the SUPERNOVA sheet, vortex and flares; three at most, tinted per tier", function()
 	local w = T.newWorld()
 	local obs, W, P, GL = observer(w)
 	local S = T.S or T.H.S
 	local names = bots(w, obs, 1)
+	local want = { { halo = true }, { halo = true, beam = true }, { beam = true, aura = true, embers = true },
+		{ snova = true, vortex = true, flares = true } }
+	local function same(col, r, g, b) return math.abs(r - col[1]) < 1e-6 and math.abs(g - col[2]) < 1e-6 and math.abs(b - col[3]) < 1e-6 end
 	local function check(tier, label, bars)
-		w:advance(1.2) -- (a tier-up's burst lights the stars with its own sheet for a second)
+		w:advance(1.5) -- (a tier-up's burst lights the stars with its own sheet, then brings the parts in)
 		litHolder(obs, names[1], bars) -- (heard again: a row not heard for a while is let go)
 		local h = GL.byUnit["nameplate" .. obs:plateIndexOf(names[1])]
 		eq(h.tier, tier, label .. ": tier")
-		ok(shown(h.glow), label .. ": the soft glow always shows")
-		eq(shown(h.beam), tier >= 2, label .. ": beam")
-		eq(shown(h.aura), tier >= 3, label .. ": aura")
-		eq(shown(h.sparks), tier >= 3, label .. ": sparks")
-		eq(shown(h.rays), tier >= 4, label .. ": rays")
-		eq(shown(h.snova), tier >= 4, label .. ": the SUPERNOVA sheet")
-		if h.beam then
-			local r, g, b = h.beam:GetVertexColor()
-			local col = tier >= 4 and GL.NOVA or GL.GOLD
-			ok(math.abs(r - col[1]) < 1e-6 and math.abs(g - col[2]) < 1e-6 and math.abs(b - col[3]) < 1e-6,
-				label .. ": the white beam is tinted " .. (tier >= 4 and "white-gold" or "gold") .. " (" .. r .. " " .. g .. " " .. b .. ")")
+		for name in pairs(GL.PART) do
+			eq(shown(h[name]), want[tier][name] == true, label .. ": " .. name)
+		end
+		ok(GL.layers(h) <= W.GLOW.MAX_LAYERS, label .. ": at most three effect layers (" .. GL.layers(h) .. ")")
+		eq(h.glow, nil, label .. ": no v3 soft glow")
+		eq(h.sparks, nil, label .. ": no v3 sparks")
+		eq(h.rays, nil, label .. ": no v3 starburst")
+		if tier == 2 then local r, g, b = h.beam:GetVertexColor() ok(same(GL.WARM, r, g, b), label .. ": the beam warm gold") end
+		if tier == 3 then
+			local r, g, b = h.beam:GetVertexColor() ok(same(GL.AMBER, r, g, b), label .. ": the beam amber")
+			r, g, b = h.aura:GetVertexColor() ok(same(GL.AMBER, r, g, b), label .. ": the aura amber")
 		end
 		local sheet = tier >= 4 and GL.SHEETS.nova or GL.SHEETS.shimmer
 		for i = 1, W.GLOW.STARS do
@@ -669,26 +686,29 @@ test("glow up: the parts of each tier: beam from 2, aura and sparks from 3, the 
 	litHolder(obs, names[1], 3) check(2, "GLOWING", 3)
 	litHolder(obs, names[1], 6) check(3, "BLAZING", 6)
 	local h = litHolder(obs, names[1], 10) check(4, "SUPERNOVA", 10)
-	eq(S[h.beam].texture, W.GLOW.ART .. "beam_v3", "the beam's painted sheet")
-	eq(S[h.snova].texture, W.GLOW.ART .. "supernova_body_v3", "the SUPERNOVA sheet")
-	eq(S[h.aura].texture, W.GLOW.ART .. "aura_body_v3", "the aura's sheet")
-	eq(S[h.rays].texture, W.GLOW.ART .. "starburst", "the picked starburst under it")
-	eq(h.lights, nil, "no separate searchlights (one flipbook)")
-	eq(h.ring, nil, "no spark rings")
-	eq(h.wave, nil, "no shockwave texture")
-	local r, g, b = h.aura:GetVertexColor()
-	ok(math.abs(r - GL.AMBER[1]) < 1e-6 and math.abs(g - GL.AMBER[2]) < 1e-6 and math.abs(b - GL.AMBER[3]) < 1e-6, "the white aura is tinted amber")
-	r, g, b = h.snova:GetVertexColor()
-	ok(math.abs(r - GL.GOLD[1]) < 1e-6 and math.abs(g - GL.GOLD[2]) < 1e-6 and math.abs(b - GL.GOLD[3]) < 1e-6, "the SUPERNOVA sheet is tinted gold")
-	local loops = 0
-	for _, g in ipairs(h.groups) do if g.tier == 4 then loops = loops + 1 end end
-	eq(loops, 1, "SUPERNOVA turns one texture only (the starburst); the rest is the flipbook")
-	-- a fall takes the parts away again
-	litHolder(obs, names[1], 6) check(3, "back to BLAZING", 6)
-	litHolder(obs, names[1], 1) check(1, "back to LIT", 1)
-	-- SUPERNOVA moves by its flipbook: its frames change with time, and no one-shot recurs (no gold glint on nova stars)
-	h = litHolder(obs, names[1], 10)
-	w:advance(1.2) -- (the tier-up's own burst is over)
+	-- the v4 sheets (Google's pack), and the five head stars kept
+	local files = { halo = "glow_halo_v4", beam = "beam_epic_v4", aura = "aura_epic_v4", embers = "embers_wrap_v4",
+		snova = "supernova_epic_v4", vortex = "nova_vortex_v4", flares = "nova_flares_front_v4" }
+	for name, f in pairs(files) do
+		eq(GL.SHEETS[name].file, f, name .. "'s v4 sheet")
+		if h[name] then eq(S[h[name]].texture, W.GLOW.ART .. f, name .. "'s texture") end
+	end
+	-- Google's grids and frames a second (README), and the still frames Reduce motion shows
+	local grid = { halo = { 1, 1, 1, 0, 0 }, beam = { 8, 2, 16, 16, 0 }, aura = { 4, 4, 16, 14, 4 }, embers = { 8, 4, 32, 24, 0 },
+		snova = { 4, 4, 16, 14, 4 }, vortex = { 4, 4, 16, 14, 4 }, flares = { 8, 4, 32, 24, 0 }, burst = { 4, 4, 16, 20, 6 },
+		shock = { 4, 4, 16, 20, 6 }, lightup = { 4, 2, 8, 12, 6 }, shimmer = { 4, 2, 8, 8, 3 }, nova = { 4, 2, 8, 12, 3 }, fade = { 4, 2, 8, 10, 0 } }
+	for name, g in pairs(grid) do
+		local sh = GL.SHEETS[name]
+		eq(sh.cols .. "x" .. sh.rows .. " " .. sh.n, g[1] .. "x" .. g[2] .. " " .. g[3], name .. ": grid and frames")
+		if g[3] > 1 then eq(sh.fps, g[4], name .. ": frames a second") end
+		eq(sh.still, g[5], name .. ": the still frame")
+	end
+	-- the front layers are dimmed (never hide the armour close up); no turning texture: every part is a flipbook
+	ok(h.flares.base <= 0.5 and GL.PART.embers.a <= 0.5, "the front layers are dimmed")
+	eq(GL.PART.embers.layer .. GL.PART.flares.layer, "BORDERBORDER", "the front layers draw over the back ones")
+	eq(#h.groups, 0, "no turning texture")
+	-- SUPERNOVA's colour turns gold, white-hot, violet-prism while it moves
+	w:advance(1.5)
 	h = litHolder(obs, names[1], 10)
 	ok(h.moving, "it moves")
 	local t0 = obs.env.GetTime()
@@ -696,11 +716,29 @@ test("glow up: the parts of each tier: beam from 2, aura and sparks from 3, the 
 	local f1 = h.snova.fi
 	GL.step(t0 + 0.1 + 1 / GL.SHEETS.snova.fps)
 	ok(h.snova.fi ~= f1, "the SUPERNOVA sheet steps its frames (" .. tostring(f1) .. " -> " .. tostring(h.snova.fi) .. ")")
+	local tv = GL.NOVA_CYCLE * 2 / 3 -- (a whole cycle in: violet-prism)
+	GL.step(math.floor(t0 / GL.NOVA_CYCLE + 1) * GL.NOVA_CYCLE + tv)
+	local r, g, b = h.snova:GetVertexColor()
+	ok(same(GL.VIOLET, r, g, b), "SUPERNOVA turns violet-prism (" .. r .. " " .. g .. " " .. b .. ")")
+	r, g, b = h.flares:GetVertexColor()
+	ok(same(GL.VIOLET, r, g, b), "its flares too")
 	GL.step(t0 + GL.GLINT_MAX + 5)
 	eq(#h.shot, 0, "no recurring one-shot under SUPERNOVA")
+	-- Reduce motion: every sheet shows its still frame, SUPERNOVA stays gold, still three layers
+	W.db.reduceMotion = true
+	W.Fire("SETTINGS", "reduceMotion")
+	for _, p in ipairs(h.loops) do eq(p.fi, p.sheet.still, "Reduce motion: " .. p.sheet.file .. " on its still frame") end
+	r, g, b = h.snova:GetVertexColor()
+	ok(same(GL.GOLD, r, g, b), "Reduce motion: SUPERNOVA gold, no turn")
+	eq(GL.layers(h), 3, "Reduce motion: the same three layers, still")
+	W.db.reduceMotion = false
+	W.Fire("SETTINGS", "reduceMotion")
+	-- a fall takes the parts away again
+	litHolder(obs, names[1], 6) check(3, "back to BLAZING", 6)
+	litHolder(obs, names[1], 1) check(1, "back to LIT", 1)
 	-- GLOWING: the rare glint still comes
 	h = litHolder(obs, names[1], 3)
-	w:advance(1.2)
+	w:advance(1.5)
 	h = litHolder(obs, names[1], 3)
 	t0 = obs.env.GetTime()
 	GL.step(t0 + GL.GLINT_MAX + 1)
@@ -716,21 +754,21 @@ local function over(t, plate) return (t:GetBottom() or -999) - plate:GetTop() en
 
 -- the middle of a texture or frame, up and across
 local function mid(t) return ((t:GetTop() or 0) + (t:GetBottom() or 0)) / 2, ((t:GetLeft() or 0) + (t:GetRight() or 0)) / 2 end
--- the BLAZING and SUPERNOVA parts (around the body) and their first sizes (before the maintainer's 19 Dec "bigger")
-local BODY = { aura = 96, sparks = 72, rays = 110, snova = 150 }
+-- (v4) the body parts and where Google's pack puts them (GL.PLACE: over the feet, against the character's height)
+local BODY = { "beam", "aura", "embers", "snova", "vortex", "flares" }
 
-test("glow up: readable: the stars never leave the holder, the head parts never reach under the plate's top + GAP, at every step", function()
+test("glow up: readable: the stars never leave the holder, the halo never reaches under the plate's top + GAP, the body parts sit as the v4 pack says", function()
 	local w = T.newWorld()
 	local obs, W, P, GL = observer(w)
 	local names = bots(w, obs, 1)
 	for _, bars in ipairs({ 3, 6, 10 }) do
 		local h = litHolder(obs, names[1], bars)
 		ok(h.coreY, "tier " .. h.tier .. ": a plate holder knows its height over the plate")
-		-- a burst puts the burst sheet (at the chest) and the shine (over the head) on the stage too
 		h.burstAt = nil
 		GL.burst(h, false)
 		ok(h.burstTex:GetNumPoints() >= 1, "tier " .. h.tier .. ": the burst sheet has its place on the very first burst")
-		ok(h.popF:GetNumPoints() >= 1, "tier " .. h.tier .. ": the shine has its place on the very first burst")
+		ok(h.shockTex:GetNumPoints() >= 1, "tier " .. h.tier .. ": the shockwave has its place on the very first burst")
+		ok(h.popF:GetNumPoints() >= 1, "tier " .. h.tier .. ": the core flash has its place on the very first burst")
 		local t0 = obs.env.GetTime()
 		local seen = 0
 		for _, dt in ipairs({ 0, 0.2, 0.45, 0.8, 1.3, 1.9, 2.7, 3.4, 4.6, 6.1, 9.9 }) do
@@ -743,70 +781,67 @@ test("glow up: readable: the stars never leave the holder, the head parts never 
 				ok(s:GetTop() <= h:GetTop() + 1e-6, "tier " .. h.tier .. " t+" .. dt .. ": star " .. i .. " top inside the holder")
 				ok(s:GetLeft() >= h:GetLeft() - 1e-6 and s:GetRight() <= h:GetRight() + 1e-6, "tier " .. h.tier .. " t+" .. dt .. ": star " .. i .. " sideways inside the holder")
 			end
-			for _, name in ipairs({ "glow", "beam", "popF" }) do
-				local t = h[name]
-				if t and (t:IsShown() or name == "popF") then
+			if h.halo:IsShown() then
+				seen = seen + 1
+				ok(over(h.halo, h.plate) >= GL.GAP - 1e-6, "tier " .. h.tier .. " t+" .. dt .. ": the halo's bottom " .. over(h.halo, h.plate) .. " over the plate's top >= " .. GL.GAP)
+			end
+			for _, name in ipairs(BODY) do
+				if h[name] and h[name]:IsShown() then
 					seen = seen + 1
-					ok(over(t, h.plate) >= GL.GAP - 1e-6, "tier " .. h.tier .. " t+" .. dt .. ": " .. name .. " bottom " .. over(t, h.plate) .. " over the plate's top >= " .. GL.GAP)
+					ok(h[name].frac == nil or h[name].frac == 1, "tier " .. h.tier .. " t+" .. dt .. ": " .. name .. " is whole (on the body, never cut)")
 				end
 			end
-			for name in pairs(BODY) do
-				if h[name] and h[name]:IsShown() then seen = seen + 1 end
-			end
+			-- (the core flash is a frame group on the game's own clock, which these GL.step times do not move: past its
+			-- 0.65 s it is over in the game, so it is not counted then; the burst test counts it on the game's clock)
+			local flashOver = h.pop:IsPlaying() and dt >= GL.FLASH_IN + GL.FLASH_OUT
+			ok(GL.layers(h) - (flashOver and 1 or 0) <= W.GLOW.MAX_LAYERS, "tier " .. h.tier .. " t+" .. dt .. ": at most three layers (" .. GL.layers(h) .. ")")
 			if h.burstTex:IsShown() then
 				seen = seen + 1
 				ok(h.burstTex.frac == nil or h.burstTex.frac == 1, "tier " .. h.tier .. " t+" .. dt .. ": the burst is whole (at the chest, never cut)")
 			end
 		end
 		ok(seen >= 10, "tier " .. h.tier .. ": the parts were looked at")
-		w:advance(1.2)
+		w:advance(1.5)
 	end
-	-- BLAZING and SUPERNOVA: around the body, not on the head (the maintainer, 19 Dec 2026: "bigger but positioned
-	-- lower"): every part 1.6x-2x its first size, whole, on the body (the plate's height plus BODY_DROP under the
-	-- plate's top: the SUPERNOVA core there; the aura's ground ring FEET lower, at the feet), under the stars, and drawn
-	-- behind the plate and its name
-	local h = litHolder(obs, names[1], 10)
-	local plateTop, plateH = h.plate:GetTop(), h.plate:GetHeight()
-	ok(plateH and plateH > 0, "the plate has a height")
-	local body = plateTop - plateH - GL.BODY_DROP
-	local starsY = mid(h)
-	for name, first in pairs(BODY) do
-		local t = h[name]
-		ok(t and t:IsShown(), "SUPERNOVA shows " .. name)
-		local wd = t:GetWidth()
-		ok(wd >= 1.6 * first - 1e-6 and wd <= 2 * first + 1e-6, name .. " is 1.6x-2x its first size (" .. wd .. " vs " .. first .. ")")
-		ok(t.frac == nil or t.frac == 1, name .. " is whole (never cut at the plate)")
+	-- every body part: centred under the plate, its middle UP x CHAR_H over the feet (CHAR_H / 2 under the body's middle,
+	-- the plate's height plus BODY_DROP under the plate's top), S x CHAR_H big; drawn behind the plate and its name
+	local function check(h, name)
+		local t, pl, H = h[name], GL.PLACE[name], GL.CHAR_H
+		ok(t and t:IsShown(), "tier " .. h.tier .. " shows " .. name)
+		local body = h.plate:GetTop() - h.plate:GetHeight() - GL.BODY_DROP
 		local y, x = mid(t)
-		local want = body + (name == "snova" and GL.NOVA_BODY * GL.NOVA_CORE or name == "sparks" and GL.SPARKS * 0.2
-			or name == "aura" and GL.AURA * GL.AURA_RING - GL.FEET or 0)
-		ok(math.abs(y - want) < 1e-6, name .. " sits on the body: middle " .. y .. ", want " .. want)
+		local want = body - H / 2 + pl.up * H
+		ok(math.abs(y - want) < 1e-6, name .. " sits " .. pl.up .. " of the height over the feet: middle " .. y .. ", want " .. want)
 		ok(math.abs(x - select(2, mid(h.plate))) < 1e-6, name .. " is centred under the plate")
-		if name ~= "sparks" then
-			ok(y < plateTop and y < starsY, name .. "'s middle is under the plate's top and the stars")
-		end
+		local hh = pl.h and pl.h * H or pl.s * H
+		local wd = pl.w and pl.w * H or (pl.tall and hh / 2 or hh)
+		ok(math.abs(t:GetHeight() - math.floor(hh + 0.5)) < 1e-6 and math.abs(t:GetWidth() - math.floor(wd + 0.5)) < 1e-6,
+			name .. " is " .. math.floor(wd + 0.5) .. " x " .. math.floor(hh + 0.5) .. " (" .. t:GetWidth() .. " x " .. t:GetHeight() .. ")")
 	end
-	ok(math.abs(select(1, mid(h)) - starsY) < 1e-6 and h:GetBottom() >= plateTop - 1e-6, "the five stars stay over the head")
-	-- the aura's ground ring at the feet (under the SUPERNOVA core), the tier-up burst at the chest
-	local ring = mid(h.aura) - GL.AURA * GL.AURA_RING
-	ok(math.abs(ring - (body - GL.FEET)) < 1e-6, "the aura's ground ring is at the feet (" .. ring .. ")")
-	ok(ring < mid(h.snova) - GL.NOVA_BODY * GL.NOVA_CORE, "the feet are under the SUPERNOVA core")
+	local h = litHolder(obs, names[1], 10)
+	for _, name in ipairs({ "snova", "vortex", "flares" }) do check(h, name) end
+	local plateTop = h.plate:GetTop()
+	ok(mid(h.vortex) < mid(h.snova), "the vortex is at the feet, under the SUPERNOVA sheet at the chest")
+	ok(math.abs(select(1, mid(h)) - select(1, mid(h))) < 1e-6 and h:GetBottom() >= plateTop - 1e-6, "the five stars stay over the head")
 	h.burstAt = nil
 	GL.burst(h, false)
-	ok(math.abs(mid(h.burstTex) - body) < 1e-6, "the tier-up burst is at the chest")
-	ok(h.burstTex:GetWidth() >= 1.6 * 120 - 1e-6 and h.burstTex:GetWidth() <= 2 * 120 + 1e-6, "the burst is 1.6x-2x its first size")
+	w:advance(0.1) -- (the sheets show from their first step)
+	check(setmetatable({ burst = h.burstTex }, { __index = h }), "burst")
+	check(setmetatable({ shock = h.shockTex }, { __index = h }), "shock")
+	ok(mid(h.shockTex) < mid(h.burstTex), "the shockwave on the floor, the burst at the chest")
 	local br, bg, bb = h.burstTex:GetVertexColor()
 	ok(math.abs(br - GL.GOLD[1]) < 1e-6 and math.abs(bg - GL.GOLD[2]) < 1e-6 and math.abs(bb - GL.GOLD[3]) < 1e-6, "a bystander's burst is gold")
-	w:advance(1.2)
+	w:advance(1.1)
+	h = litHolder(obs, names[1], 10) -- (heard again: a row not heard for a while is let go)
 	local lv, plv = h.back:GetFrameLevel(), h.plate:GetFrameLevel()
 	ok(lv and plv and lv <= plv, "the backdrop is drawn behind the plate's name (level " .. tostring(lv) .. " <= " .. tostring(plv) .. ")")
-	-- BLAZING (another driver): its aura and sparks on the body too
+	-- BLAZING (another driver): its beam, aura and embers on the body too
 	local blazeName = "Glowblaze"
 	w:addBot(blazeName)
 	obs:showPlate(blazeName, { force = true })
 	h = litHolder(obs, blazeName, 6)
 	eq(h.tier, 3, "6 bars: BLAZING")
-	ok(math.abs(mid(h.aura) - (h.plate:GetTop() - h.plate:GetHeight() - GL.BODY_DROP + GL.AURA * GL.AURA_RING - GL.FEET)) < 1e-6, "BLAZING's aura sits on the feet")
-	ok(h.aura:GetWidth() >= 1.6 * BODY.aura - 1e-6, "BLAZING's aura is bigger")
+	for _, name in ipairs({ "beam", "aura", "embers" }) do check(h, name) end
 	-- your own head: no name under it, nothing cut
 	local DR = W.Drive
 	local oldNow, oldSell = DR.GlowTierNow, DR.Selling
@@ -815,10 +850,10 @@ test("glow up: readable: the stars never leave the holder, the head parts never 
 	W.Fire("DRIVE_GLOW", 4, 3, "tip")
 	local me = P.GlowSelf()
 	ok(me and me.coreY == nil, "your own head: no plate, nothing cut")
-	for _, name in ipairs({ "glow", "beam", "aura", "snova", "rays" }) do
-		ok(me[name].frac == nil or me[name].frac == 1, "your own " .. name .. " is whole")
+	for _, name in ipairs({ "halo", "beam", "aura", "embers", "snova", "vortex", "flares" }) do
+		if me[name] then ok(me[name].frac == nil or me[name].frac == 1, "your own " .. name .. " is whole") end
 	end
-	ok(mid(me.aura) < mid(me) and mid(me.snova) < mid(me), "your own BLAZING and SUPERNOVA parts sit lower than your stars, on your body")
+	ok(mid(me.vortex) < mid(me) and mid(me.snova) < mid(me), "your own SUPERNOVA parts sit lower than your stars, on your body")
 	DR.GlowTierNow, DR.Selling = oldNow, oldSell
 	noErrors(w)
 	T.clean(w)

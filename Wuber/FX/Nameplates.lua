@@ -1354,34 +1354,37 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 -- (2.9.0) GLOW UP over heads: riders' tips light up their driver. FIVE GOLD STARS at every tier, from the first tipped
 -- ride (never fewer, never counting bars: the maintainer, 19 Dec 2026; the gold taxi roof light is gone). They are the
 -- top layer of the one stack (P.StackBottom "glow": above the mark, the emblem and the shades; smaller stars with a mark
--- AND shades under them). Each tier adds more on top of the five stars:
---   LIT        the stars (25 % bigger and brighter than the art: W.GLOW.STAR_BOOST) and a soft glow behind them; a
---              rare glint (one star lights up again every GL.GLINT_MIN..GLINT_MAX s) instead of a constant pulse
---   GLOWING    + a gold beam into the sky; the stars pulse, one after another
---   BLAZING    + an amber aura ring on the ground at the driver's FEET with ribbons rising round the body, and rising
---              sparks AROUND THE BODY (bigger, placed low: GL.low); the stars orbit slowly over the head
---   SUPERNOVA  + AT THE CHEST (bigger): one flipbook of a gold starburst with searchlights sweeping from it, over
---              the picked starburst (gold and violet) turning slowly; over the head: white-gold stars orbiting fast
--- The art is the painted sheets in Media/fx/glow_up (W.GLOW.ART; GL.SHEETS: columns x rows of frames, fps).
+-- AND shades under them). Each tier adds Google's v4 effect layers (Media/fx/glow_up, the v4 pack's README), NEVER MORE
+-- THAN THREE AT ONCE (W.GLOW.MAX_LAYERS; the stars not counted; GL.TIER_PARTS):
+--   LIT        the stars (25 % bigger and brighter than the art: W.GLOW.STAR_BOOST) and a halo behind them that pulses
+--              gently; a rare glint (one star lights up again every GL.GLINT_MIN..GLINT_MAX s)
+--   GLOWING    the halo + a warm gold sky beam rising from the feet; the stars pulse, one after another
+--   BLAZING    an amber beam, an amber aura at the FEET and embers IN FRONT of the body (the halo goes); the stars orbit
+--              slowly over the head
+--   SUPERNOVA  the SUPERNOVA sheet at the CHEST, a vortex at the FEET and flares IN FRONT of the body, their colour
+--              turning gold, white-hot, violet-prism (GL.NOVA_CYCLE s); over the head: white-gold stars orbiting fast
+--   tier-up    its own three: a floor shockwave, the burst at the chest and a core flash (1x to 4.5x to 0.2x in 0.65 s);
+--              the new tier's parts come in one by one after them (GL.IN_FIRST)
+-- The front layers (embers, flares) are dimmed (alpha 0.4) so they never hide the armour close up.
+-- The art is the painted sheets in Media/fx/glow_up (W.GLOW.ART; GL.SHEETS: columns x rows of frames, fps, the still).
 -- Readable: the stars sit in the holder (a frame on the plate) and never leave it: the orbit is a flat ellipse and the
 -- pulse fits inside it, so nothing covers the name under the stack. Everything else is ONE backdrop frame per head,
--- BEHIND the whole stack and the plate's name (a lower frame level than every mark). The head parts (glow, beam, shine)
--- never reach below the plate's top: a part that would is cut at GL.GAP above it (GL.put), a turning one is lifted
--- (GL.spin). The BLAZING and SUPERNOVA parts and the tier-up burst sit on the body under the plate (GL.low: the aura
--- at the feet, the SUPERNOVA sheet and the burst at the chest), whole, behind the name.
+-- BEHIND the whole stack and the plate's name (a lower frame level than every mark). The halo never reaches below the
+-- plate's top: what would is cut at GL.GAP above it (GL.put). The body parts sit where the v4 pack says (GL.PLACE,
+-- GL.body: over the feet, against the character's height GL.CHAR_H), whole, behind the name.
 -- Your own head (mid-screen, no name there) is neither cut nor lifted.
 -- Its own pool (W.GLOW.MAX_PLATES), at most W.GLOW.MAX_MOVING of them moving (yours first, then the plates in the order
 -- the sweep meets them), the rest stills. How it moves (the effects study's top 10, only what is proven in this client):
 --   * ONE shared driver (GL.driver) whose OnUpdate exists only while a holder moves or a one-shot plays, at most GL.FPS
 --     steps a second, that touches a texture only when its frame changed (the sheets' frames by SetTexCoord; the
 --     engine FlipBook on a head waits until it is seen working in the real game);
---   * one flipbook per part instead of many moving textures (SUPERNOVA is one sheet, not five parts); white sheets
---     tinted per tier with SetVertexColor (GL.tint: the beam, the aura, the SUPERNOVA sheet, the burst);
---     engine Rotation (one group, REPEAT) only on the picked starburst under the SUPERNOVA sheet;
---   * the tier-up: the five stars light up one after another, the burst sheet at the chest (GL.low), a shine burst (a soft
---     white-gold pop that grows while fading in and shrinks while fading out: one frame group, after OmniCC's shine,
---     MIT), the stars bloom 1.2x and settle (one frame group, origin at the bottom so they never dip), and the new
---     tier's parts bolt on one by one (start delays, after LibButtonGlow's bloom-then-settle, BSD-3-Clause);
+--   * one flipbook per part instead of many moving textures; white sheets tinted per tier with SetVertexColor (GL.tint,
+--     GL.tints); no engine Rotation;
+--   * the tier-up: the five stars light up one after another, the burst sheet at the chest and the shockwave on the
+--     floor (GL.body), the core flash (grows while fading in and shrinks while fading out: one frame group, after
+--     OmniCC's shine, MIT), the stars bloom 1.2x and settle (one frame group, origin at the bottom so they never dip),
+--     and the new tier's parts come in one by one after the tier-up's own three (start delays, after LibButtonGlow's
+--     bloom-then-settle, BSD-3-Clause);
 --     all done by GL.BURST_DONE s;
 --   * pooled holders, released when their plate goes (NAME_PLATE_UNIT_REMOVED): every group, one-shot and fade-in
 --     stopped, both frames' points cleared (a burst never replays on the next driver).
@@ -1393,7 +1396,7 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 -- holder starts quiet; a stale row released the holder), your own from DRIVE_GLOW, the paying rider's at once from
 -- RIDE_GLOW (a forecast, held GL.FORECAST s at most, until the beacon says it); bystanders on the beacon. A SUPERNOVA
 -- that burns out: the stars dim and come back gold. Reduce motion or effects Light/Off (FX.Mode): five still stars in a
--- row and the tier's still parts; a tier-up is one 0.6 s fade.
+-- row and the tier's parts on the v4 pack's still frames (SUPERNOVA gold, not turning); a tier-up is one 0.6 s fade.
 ---------------------------------------------------------------------------
 
 local GL = {
@@ -1401,38 +1404,67 @@ local GL = {
 	active = {}, driver = nil, acc = 0, FPS = 30,
 	STAR = 14, SMALL_STAR = 10, STAR_GAP = 2, BRIGHT = 0.25, PULSE = 0.15, PULSE_SECS = 1.6, ORBIT_K = 0.22,
 	ORBIT_SLOW = 9, ORBIT_FAST = 3.2, DEPTH = 0.1, STAR_STEP = 0.06, GAP = 2,
-	BEAM_W = 28, BEAM_H = 112, NOVA_BEAM_W = 36, NOVA_BEAM_H = 144,
-	-- BLAZING and SUPERNOVA sit AROUND the driver, not on the head (the maintainer, 19 Dec 2026: "bigger but positioned
-	-- lower"): 1.75x their first sizes (aura 96, sparks 72, SUPERNOVA 150, starburst 110, tier-up burst 120), on the
-	-- body (GL.low, h.bodyY): the aura's ground ring at the feet (FEET under the body's middle; the ring is AURA_RING of
-	-- its frame under the frame's middle), the SUPERNOVA sheet and the tier-up burst at the chest (the SUPERNOVA core is
-	-- NOVA_CORE of its frame under the frame's middle)
-	AURA = 168, SPARKS = 126, NOVA_BODY = 262, RAYS = 192, BURST = 210,
-	FEET = 40, AURA_RING = 0.35, NOVA_CORE = 0.1,
+	-- (v4) the body parts sit on the driver as Google's pack says (README: anchor, offset and scale against the character):
+	-- CHAR_H is the character's height in plate units, the feet CHAR_H / 2 under the body's middle (h.bodyY); a part's
+	-- centre is UP x CHAR_H over the feet, its size S x CHAR_H (TALL: the 8 x 4 sheets' cells are 1 wide to 2 tall, so
+	-- the width is half the height; W x H: the beam's own width and height)
+	CHAR_H = 80,
 	-- where the body is. On a plate: the game draws a plate with its bottom on the unit's over-head point and sizes it
 	-- 110 x 45 (Blizzard_NamePlates: baseNamePlateWidth 110, baseNamePlateHeight 45, times the plate scale); the plate's
 	-- own height is read (GetHeight; PLATE_H when it has none), and the body's middle is BODY_DROP more under the head.
 	-- These are plate units: the backdrop is the plate's child, so it shrinks and grows with the plate. Yours: the
 	-- body's middle is SELF_BODY over the middle of the screen in your crown's units (22 higher mounted, as the crown).
 	PLATE_H = 45, BODY_DROP = 36, SELF_BODY = -8,
-	RAYS_SECS = 14,
-	SHINE = 64, IN_SECS = 0.25, IN_FIRST = 0.3, IN_STEP = 0.15, BURST_DONE = 1.0, CALM = 0.6, FORECAST = 20,
+	PLACE = {
+		beam = { up = 0.55, w = 0.7, h = 2.4 },     -- 1.4 x the character's width (half its height) x 2.4 its height
+		aura = { up = 0.35, s = 1.85 },             -- the feet
+		embers = { up = 0.52, s = 1.65, tall = true }, -- in front of the body
+		snova = { up = 0.52, s = 2.0 },             -- the chest
+		vortex = { up = 0.25, s = 1.95 },           -- the feet
+		flares = { up = 0.50, s = 1.9, tall = true }, -- in front of the body
+		burst = { up = 0.52, s = 2.0 },             -- the tier-up at the chest
+		shock = { up = 0.06, s = 2.2 },             -- the tier-up on the floor
+		flash = { up = 0.52, s = 0.25 * 4.5 },      -- the core flash at its biggest (it grows 1x to 4.5x, then 0.2x)
+	},
+	HALO = 1.35,                -- the halo behind the stars: this x the stars' width
+	FLASH_MAX = 4.5, FLASH_END = 0.2, FLASH_IN = 0.2, FLASH_OUT = 0.45, -- the core flash: 1x to 4.5x to 0.2x in 0.65 s
+	NOVA_CYCLE = 6, HALO_PULSE = 2.4,
+	IN_SECS = 0.25, IN_FIRST = 0.85, IN_STEP = 0.1, BURST_DONE = 1.3, CALM = 0.6, FORECAST = 20,
 	GLINT_MIN = 6, GLINT_MAX = 10,
-	GOLD = { 0.976, 0.773, 0.243 }, AMBER = { 0.976, 0.635, 0.243 }, NOVA = { 1, 0.95, 0.82 }, WHITE = { 1, 1, 1 },
-	-- the painted sheets (W.GLOW.ART .. file): columns, rows, frames, frames a second, the frame a still shows. The
-	-- "_v3" sheets are white (tinted in code); the stars, sparks and starburst keep their painted colours.
+	GOLD = { 0.976, 0.773, 0.243 }, WARM = { 1, 0.847, 0.4 }, AMBER = { 0.976, 0.635, 0.243 }, NOVA = { 1, 0.95, 0.82 },
+	HOT = { 1, 0.984, 0.902 }, VIOLET = { 0.784, 0.635, 1 }, WHITE = { 1, 1, 1 },
+	-- the painted sheets (W.GLOW.ART .. file): columns, rows, frames, frames a second, the frame a still shows (Reduce
+	-- motion and effects Light/Off: Google's still frames). The v4 sheets are white (tinted in code); the stars keep
+	-- their painted colours.
 	SHEETS = {
 		shimmer = { file = "star_gold_shimmer", cols = 4, rows = 2, n = 8, fps = 8, still = 3 },
 		nova = { file = "star_nova_shimmer", cols = 4, rows = 2, n = 8, fps = 12, still = 3 },
-		lightup = { file = "star_gold_lightup", cols = 4, rows = 2, n = 8, fps = 12, still = 7 },
+		lightup = { file = "star_gold_lightup", cols = 4, rows = 2, n = 8, fps = 12, still = 6 },
 		fade = { file = "star_gold_fade", cols = 4, rows = 2, n = 8, fps = 10, still = 0 },
-		glow = { file = "glow_soft", cols = 1, rows = 1, n = 1, fps = 1, still = 0 },
-		beam = { file = "beam_v3", cols = 4, rows = 2, n = 8, fps = 10, still = 0 },
-		aura = { file = "aura_body_v3", cols = 4, rows = 4, n = 16, fps = 12, still = 4 },
-		sparks = { file = "sparks_rise", cols = 4, rows = 2, n = 8, fps = 12, still = 3 },
-		snova = { file = "supernova_body_v3", cols = 4, rows = 4, n = 16, fps = 12, still = 4 },
-		rays = { file = "starburst", cols = 1, rows = 1, n = 1, fps = 1, still = 0 },
-		burst = { file = "tier_up_burst_v3", cols = 4, rows = 4, n = 16, fps = 20, still = 15 },
+		halo = { file = "glow_halo_v4", cols = 1, rows = 1, n = 1, fps = 1, still = 0 },
+		beam = { file = "beam_epic_v4", cols = 8, rows = 2, n = 16, fps = 16, still = 0 },
+		aura = { file = "aura_epic_v4", cols = 4, rows = 4, n = 16, fps = 14, still = 4 },
+		embers = { file = "embers_wrap_v4", cols = 8, rows = 4, n = 32, fps = 24, still = 0 },
+		snova = { file = "supernova_epic_v4", cols = 4, rows = 4, n = 16, fps = 14, still = 4 },
+		vortex = { file = "nova_vortex_v4", cols = 4, rows = 4, n = 16, fps = 14, still = 4 },
+		flares = { file = "nova_flares_front_v4", cols = 8, rows = 4, n = 32, fps = 24, still = 0 },
+		burst = { file = "tier_up_epic_v4", cols = 4, rows = 4, n = 16, fps = 20, still = 6 },
+		shock = { file = "ground_shockwave_v4", cols = 4, rows = 4, n = 16, fps = 20, still = 6 },
+		flash = { file = "core_flash_v4", cols = 1, rows = 1, n = 1, fps = 1, still = 0 },
+	},
+	-- (v4) the effect layers each tier shows: never more than W.GLOW.MAX_LAYERS (3) at once, the stars not counted;
+	-- a tier-up shows its own three (shock, burst, flash) and the tier's parts come in after them
+	TIER_PARTS = { { "halo" }, { "halo", "beam" }, { "beam", "aura", "embers" }, { "snova", "vortex", "flares" } },
+	-- each part's draw layer and alpha: the back ones BACKGROUND, the front ones (Google's "front" sheets) BORDER, DIMMED
+	-- (alpha 0.4) so they never hide the armour close up (Google's own doubt, REPORT.md)
+	PART = {
+		halo = { layer = "BACKGROUND", sub = 2, a = 0.6 },
+		beam = { layer = "BACKGROUND", sub = 1, a = 0.85, phase = 0 },
+		aura = { layer = "BACKGROUND", sub = 0, a = 0.8, phase = 2 },
+		embers = { layer = "BORDER", sub = 1, a = 0.4, phase = 5, front = true },
+		snova = { layer = "BACKGROUND", sub = -1, a = 0.6, phase = 0 },
+		vortex = { layer = "BACKGROUND", sub = 0, a = 0.7, phase = 3 },
+		flares = { layer = "BORDER", sub = 1, a = 0.4, phase = 7, front = true },
 	},
 	UNITS = {},
 }
@@ -1585,7 +1617,7 @@ function GL.new()
 	call(back, "SetFrameStrata", "BACKGROUND")
 	back:SetSize(2, 2)
 	h.back, h.groups, h.loops, h.built, h.shot, h.ins = back, {}, {}, 1, {}, {}
-	h.glow = GL.sheetTex(back, "BACKGROUND", -1, "glow", 0.55)
+	h.halo = GL.sheetTex(back, GL.PART.halo.layer, GL.PART.halo.sub, "halo", GL.PART.halo.a)
 	h:Hide()
 	back:Hide()
 	return h
@@ -1597,60 +1629,69 @@ local function loopPart(h, t, phase)
 	return t
 end
 
--- the parts a tier needs, built once per holder (tier 1 is the stars and the soft glow, there from the start)
+-- the parts a tier needs, built once per holder (the halo is there from the start)
 function GL.build(h, tier)
-	local b = h.back
-	if tier >= 2 and h.built < 2 then
-		h.beam = loopPart(h, GL.sheetTex(b, "BACKGROUND", 1, "beam", 0.85), 0)
-		h.built = 2
-	end
-	if tier >= 3 and h.built < 3 then
-		h.aura = loopPart(h, GL.sheetTex(b, "BACKGROUND", 0, "aura", 0.8), 2)
-		GL.tint(h.aura, GL.AMBER)
-		h.sparks = loopPart(h, GL.sheetTex(b, "BORDER", 0, "sparks", 1), 5)
-		h.built = 3
-	end
-	if tier >= 4 and h.built < 4 then
-		h.rays = GL.sheetTex(b, "BACKGROUND", -2, "rays", 0.65) -- (the picked starburst: its violet shows through)
-		GL.anim(GL.group(h, h.rays, "loop", 4), "Rotation", GL.RAYS_SECS, 1):SetDegrees(-360) -- a slow starburst
-		h.snova = loopPart(h, GL.sheetTex(b, "BACKGROUND", 0, "snova", 0.5), 0) -- (half: added over the aura, never blown out)
-		GL.tint(h.snova, GL.GOLD)
-		h.built = 4
+	local list = GL.TIER_PARTS[tier]
+	if not list then return end
+	for _, name in ipairs(list) do
+		if not h[name] then
+			local pd = GL.PART[name]
+			local t = GL.sheetTex(h.back, pd.layer, pd.sub, name, pd.a)
+			h[name] = t
+			if GL.SHEETS[name].n > 1 then loopPart(h, t, pd.phase or 0) end
+		end
 	end
 end
 
--- the parts each tier brings (the ones that bolt on at a tier-up)
+-- the parts each tier shows (the ones that come in after a tier-up)
 function GL.tierParts(h, tier)
-	if tier == 2 then return { h.beam } end
-	if tier == 3 then return { h.aura, h.sparks } end
-	if tier >= 4 then return { h.snova, h.rays } end
-	return {}
+	local out = {}
+	for _, name in ipairs(GL.TIER_PARTS[tier] or {}) do
+		if h[name] then out[#out + 1] = h[name] end
+	end
+	return out
+end
+
+-- the effect layers drawn now (shown, not see-through): never more than W.GLOW.MAX_LAYERS (the tests count them)
+function GL.layers(h)
+	local n = 0
+	local function count(t)
+		if t and t:IsShown() and (tonumber(t:GetAlpha()) or 0) > 0.001 then n = n + 1 end
+	end
+	for name in pairs(GL.PART) do count(h[name]) end
+	count(h.burstTex)
+	count(h.shockTex)
+	if h.pop and h.pop:IsPlaying() then n = n + 1 end -- (the core flash, while it plays)
+	return n
 end
 
 -- (the burst parts, built the first time a burst plays on this holder)
 function GL.buildBurst(h)
 	if h.burstTex then return end
 	local b = h.back
-	h.burstTex = GL.sheetTex(b, "BORDER", 3, "burst", 0.85)
-	-- the shine burst: a soft pop that grows while fading in and shrinks while fading out (one frame group)
+	h.burstTex = GL.sheetTex(b, "BORDER", 3, "burst", 0.85) -- (in front: the chest's rings and lances)
+	h.shockTex = GL.sheetTex(b, "BACKGROUND", 3, "shock", 0.8) -- (behind: the floor's shockwave)
+	-- the core flash: grows 1x to 4.5x while fading in, then shrinks to 0.2x while fading out, 0.65 s (one frame group,
+	-- after OmniCC's shine, MIT)
 	local pf = CreateFrame("Frame", nil, b)
 	call(pf, "EnableMouse", false)
-	pf:SetSize(GL.SHINE, GL.SHINE)
+	pf:SetSize(2, 2)
 	pf:SetAlpha(0)
 	pf.tex = pf:CreateTexture(nil, "OVERLAY")
 	pf.tex:SetAllPoints(pf)
-	pf.tex:SetTexture(W.GLOW.ART .. GL.SHEETS.glow.file)
+	pf.tex:SetTexture(W.GLOW.ART .. GL.SHEETS.flash.file)
 	call(pf.tex, "SetBlendMode", "ADD")
 	h.popF = pf
 	local g = GL.group(h, pf, "once", 1)
-	local a = GL.anim(g, "Alpha", 0.25, 1, 0, "OUT")
+	local k0, k1 = 1 / GL.FLASH_MAX, GL.FLASH_END / GL.FLASH_MAX
+	local a = GL.anim(g, "Alpha", GL.FLASH_IN, 1, 0, "OUT")
 	a:SetFromAlpha(0) a:SetToAlpha(1)
-	local s = GL.anim(g, "Scale", 0.25, 1, 0, "OUT")
-	s:SetScaleFrom(0.3, 0.3) s:SetScaleTo(1, 1)
-	a = GL.anim(g, "Alpha", 0.5, 2, 0, "IN")
+	local s = GL.anim(g, "Scale", GL.FLASH_IN, 1, 0, "OUT")
+	s:SetScaleFrom(k0, k0) s:SetScaleTo(1, 1)
+	a = GL.anim(g, "Alpha", GL.FLASH_OUT, 2, 0, "IN")
 	a:SetFromAlpha(1) a:SetToAlpha(0)
-	s = GL.anim(g, "Scale", 0.5, 2, 0, "IN")
-	s:SetScaleFrom(1, 1) s:SetScaleTo(0.3, 0.3)
+	s = GL.anim(g, "Scale", GL.FLASH_OUT, 2, 0, "IN")
+	s:SetScaleFrom(1, 1) s:SetScaleTo(k1, k1)
 	g:SetToFinalAlpha(true)
 	h.pop = g
 	-- the stars bloom and settle (the holder: a frame with no text; from its bottom, so nothing dips)
@@ -1734,6 +1775,16 @@ function GL.row(h)
 	h.posed = "row"
 end
 
+-- a body part placed as Google's pack says (GL.PLACE): its centre UP x CHAR_H over the feet, S x CHAR_H big
+function GL.body(h, t, pl)
+	local H = GL.CHAR_H
+	local w, hh
+	if pl.w then w, hh = pl.w * H, pl.h * H
+	elseif pl.tall then hh = pl.s * H w = hh / 2
+	else w = pl.s * H hh = w end
+	GL.low(h, t, pl.up * H - H / 2, math.floor(w + 0.5), math.floor(hh + 0.5))
+end
+
 -- where the parts sit, for star size S (the backdrop's centre is the stars' centre, h.coreY px over the plate's top)
 function GL.layout(h, S)
 	if h.star == S and h.laidTier == h.tier and h.laidCore == h.coreY and h.laidBody == h.bodyY then return end
@@ -1742,48 +1793,56 @@ function GL.layout(h, S)
 	h.rx, h.ry, h.rw, h.rh = rx, ry, rw, rh
 	h:SetSize(rw, rh)
 	GL.row(h)
-	GL.put(h, h.glow, 0, rw + 24, rh * 2)
-	if h.beam then
-		local nova = (h.tier or 0) >= 4
-		local bw, bh = nova and GL.NOVA_BEAM_W or GL.BEAM_W, nova and GL.NOVA_BEAM_H or GL.BEAM_H
-		GL.put(h, h.beam, bh / 2, bw, bh)
-	end
-	if h.aura then
-		GL.low(h, h.aura, GL.AURA * GL.AURA_RING - GL.FEET, GL.AURA) -- (its ground ring on the feet)
-		GL.low(h, h.sparks, GL.SPARKS * 0.2, GL.SPARKS) -- (they rise from the body up past the head)
-	end
-	if h.snova then
-		GL.low(h, h.snova, GL.NOVA_BODY * GL.NOVA_CORE, GL.NOVA_BODY) -- (its core on the chest)
-		GL.low(h, h.rays, 0, GL.RAYS)
-	end
-	if h.burstTex then
-		GL.low(h, h.burstTex, 0, GL.BURST) -- (at the chest)
-		GL.spin(h, h.popF, GL.SHINE)
+	local hs = math.floor(rw * GL.HALO + 0.5)
+	GL.put(h, h.halo, 0, hs, hs) -- (behind the stars; on a plate, cut at its top: never behind the name)
+	for name, pl in pairs(GL.PLACE) do
+		local t = (name == "flash" and h.popF) or (name == "burst" and h.burstTex) or (name == "shock" and h.shockTex)
+			or (GL.PART[name] and h[name]) or nil
+		if t then GL.body(h, t, pl) end
 	end
 	if h.moving then GL.wake(h) end
 end
 
--- shows the parts of a tier (no burst)
+-- SUPERNOVA's colour, t s into the cycle: gold, white-hot, violet-prism and back (GL.NOVA_CYCLE s); a still: gold
+function GL.novaColour(t)
+	local cols = { GL.GOLD, GL.HOT, GL.VIOLET }
+	local k = ((tonumber(t) or 0) / GL.NOVA_CYCLE) % 1 * 3
+	local i = math.floor(k)
+	local f = k - i
+	local a, b = cols[i + 1], cols[(i + 1) % 3 + 1]
+	return { a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f }
+end
+
+-- the tints a tier gives its white sheets (SUPERNOVA's turn with GL.novaColour while it moves)
+function GL.tints(h, tier, novaCol)
+	GL.tint(h.halo, GL.GOLD)
+	GL.tint(h.beam, tier >= 3 and GL.AMBER or GL.WARM)
+	GL.tint(h.aura, GL.AMBER)
+	GL.tint(h.embers, GL.AMBER)
+	local c = novaCol or GL.GOLD
+	GL.tint(h.snova, c)
+	GL.tint(h.vortex, c)
+	GL.tint(h.flares, c)
+end
+
+-- shows the parts of a tier (no burst): exactly GL.TIER_PARTS[tier], every other part hidden
 function GL.setTier(h, tier)
+	tier = math.max(1, math.min(4, tonumber(tier) or 1))
 	GL.build(h, tier)
 	h.tier = tier
 	local sh = GL.starSheet(tier)
 	for i = 1, #h.stars do
 		if not h.busyStar[i] then GL.starFrame(h, i, sh, sh.still) end
 	end
-	local col = tier >= 4 and GL.NOVA or GL.GOLD
-	h.glow:SetVertexColor(col[1], col[2], col[3], 1) -- (the soft glow is white: tinted per tier)
-	h.glow:Show()
-	if h.beam then
-		GL.tint(h.beam, col) -- (the white beam: gold, white-gold at SUPERNOVA)
-		if tier >= 2 then h.beam:Show() else h.beam:Hide() end
+	local want = {}
+	for _, name in ipairs(GL.TIER_PARTS[tier]) do want[name] = true end
+	for name in pairs(GL.PART) do
+		local t = h[name]
+		if t then
+			if want[name] then t:Show() else t:Hide() end
+		end
 	end
-	if h.aura then
-		if tier >= 3 then h.aura:Show() h.sparks:Show() else h.aura:Hide() h.sparks:Hide() end
-	end
-	if h.snova then
-		if tier >= 4 then h.snova:Show() h.rays:Show() else h.snova:Hide() h.rays:Hide() end
-	end
+	GL.tints(h, tier)
 	h.laidTier = nil
 	if h.star then GL.layout(h, h.star) end
 	GL.motion(h, h.moving == true)
@@ -1927,6 +1986,10 @@ function GL.animate(h, t)
 	for _, p in ipairs(h.loops) do
 		if p:IsShown() then GL.frame(p, math.floor(t * p.sheet.fps + p.phase) % p.sheet.n) end
 	end
+	if (h.tier or 0) >= 4 then GL.tints(h, h.tier, GL.novaColour(t)) end -- (SUPERNOVA: gold, white-hot, violet-prism)
+	if h.halo and h.halo:IsShown() and #h.ins == 0 then -- (LIT and GLOWING: the halo's gentle pulse)
+		h.halo:SetAlpha(h.halo.base * (0.85 + 0.15 * math.sin(2 * math.pi * t / GL.HALO_PULSE)))
+	end
 	GL.starMotion(h, t)
 	if (h.tier or 0) < 4 and t >= (h.glintAt or 0) then -- a rare glint: one gold star lights up again
 		h.glintAt = t + GL.GLINT_MIN + math.random() * (GL.GLINT_MAX - GL.GLINT_MIN)
@@ -1959,6 +2022,8 @@ function GL.still(h)
 		if not h.busyStar[i] then GL.starFrame(h, i, sh, sh.still) end
 	end
 	for _, p in ipairs(h.loops) do GL.frame(p, p.sheet.still) end
+	GL.tints(h, h.tier or 1) -- (SUPERNOVA still: gold, no turn)
+	if h.halo and #h.ins == 0 then h.halo:SetAlpha(h.halo.base) end
 	GL.row(h)
 end
 
@@ -1977,11 +2042,14 @@ function GL.burst(h, baller)
 	local t0 = clock()
 	for i = 1, #h.stars do GL.play(h, "star", "lightup", (i - 1) * GL.STAR_STEP, i) end
 	local col = baller and GL.WHITE or GL.GOLD
-	GL.tint(h.burstTex, col) -- (the white burst sheet: gold, white for a BALLER tip)
+	GL.tint(h.burstTex, col) -- (the white sheets: gold, white for a BALLER tip)
+	GL.tint(h.shockTex, col)
 	GL.play(h, "tex", "burst", 0, h.burstTex)
+	GL.play(h, "tex", "shock", 0, h.shockTex)
 	h.popF.tex:SetVertexColor(col[1], col[2], col[3], 1)
 	h.pop:Play()
 	h.bloom:Play()
+	for i = #h.ins, 1, -1 do h.ins[i] = nil end -- (an earlier tier-up's parts: they come in with this one's)
 	local d = GL.IN_FIRST
 	for _, p in ipairs(GL.tierParts(h, h.tier or 0)) do
 		p:SetAlpha(0)
